@@ -29,8 +29,9 @@ struct FileUnit {
 };
 inline constexpr std::array<FileUnit, 4> fileUnits = {{{"mm", 0.1}, {"cm", 1.0}, {"m", 100.0}, {"inch", 2.54}}};
 
-// How large a surface's box is along each of its file's axes, in the file's
-// units; zero for one with no points.
+// How large the box round a surface's faces is along each of its file's axes,
+// in the file's units; zero for one with no faces. A point no face uses does not
+// count, here and in standing().
 Vec3 sizeOf(const BodySurface& file);
 // The size along an axis: of a box that size, how tall with that axis up.
 double along(Vec3 size, Axis axis);

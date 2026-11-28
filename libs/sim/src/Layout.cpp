@@ -36,9 +36,10 @@ private:
     double cosRoll_, sinRoll_, cosTilt_, sinTilt_, cosTurn_, sinTurn_;
 };
 
-// Where the table has a panel whose own centre is `centre`, a step in front of the body.
-Arrangement standingWhereTheTableHasIt(const Panel& panel, Vec2 centre) {
-    const Vec2 there = onTable(panel, centre);
+// Standing upright a step in front of the body, where the table has the spot
+// `anchor` of a panel.
+Arrangement standingWhereTheTableHasIt(const Panel& panel, Vec2 anchor) {
+    const Vec2 there = onTable(panel, anchor);
     // Into [low, high): how many times round it went, and where it lands.
     const auto wrapped = [](double at, double low, double high) {
         const double times = std::floor((at - low) / (high - low));
@@ -64,7 +65,7 @@ Arrangement arrangementOf(const Document& doc, const PanelMesh& mesh) {
 }
 
 Arrangement firstPlace(const Panel& panel, const Pattern& outline) {
-    if (outline.vertices.empty() || !bounds(outline)) return {};
+    if (!bounds(outline)) return {};
     // A panel placed again keeps the anchor it has: the mesh already uses it.
     const Vec2 anchor = anchorOf(panel.arrangement, outline);
     Arrangement place = standingWhereTheTableHasIt(panel, anchor);

@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <limits>
 #include <tuple>
 #include <vector>
 
@@ -458,4 +459,84 @@ TEST_CASE("the seams of a panel left out hold nothing, and are drawn closed when
     double widest = 0.0;
     for (const Stitch& s : mesh.stitches) widest = std::max(widest, length(cloth.positions()[s.panelA][s.pointA] - cloth.positions()[s.panelB][s.pointB]));
     EXPECT((cloth.sound() && widest < 0.5), "and closes");
+}
+
+TEST_CASE("a panel that has no cloth for a while takes its drape back when it has some again")
+{
+    Document doc;
+    const PanelId panel = doc.add(Panel{.name = "cloth"});
+    const OpRef<Rect> rect = doc.add(panel, Rect{.width = 30_cm, .height = 30_cm});
+    const OpRef<AdjustPoint> corner = doc.add(panel, AdjustPoint{.corner = rect.topRight(), .dx = 0_cm, .dy = 0_cm});
+    doc.arrange(panel, Arrangement{.placed = true, .at = {0, 20, 0}, .tilt = 80, .anchor = Vec2{15, 15}});
+    const ClothMesh whole = meshOf(doc, evaluate(doc), {.particleDistance = 2_cm});
+    Cloth draped(whole, arranged(doc, whole));
+    run(draped, Body{}, 3.0);
+
+    // The corner dragged past the opposite side: the outline crosses itself.
+    doc.set(corner, &AdjustPoint::dx, Expr(-45));
+    const ClothMesh crossed = meshOf(doc, evaluate(doc), {.particleDistance = 2_cm});
+    REQUIRE((crossed.panels[0].triangles.empty() && !crossed.panels[0].problem.empty()));
+    Cloth waiting = Cloth::continued(crossed, arranged(doc, crossed), draped, whole);
+    EXPECT(waiting.positions()[0].empty(), "while it cannot be meshed it has no cloth");
+    run(waiting, Body{}, 0.5);
+    // Further, still crossed: it waits through any number of changes.
+    doc.set(corner, &AdjustPoint::dx, Expr(-50));
+    const ClothMesh further = meshOf(doc, evaluate(doc), {.particleDistance = 2_cm});
+    const Cloth still = Cloth::continued(further, arranged(doc, further), waiting, crossed);
+
+    doc.set(corner, &AdjustPoint::dx, Expr(0));
+    const ClothMesh mended = meshOf(doc, evaluate(doc), {.particleDistance = 2_cm});
+    const Cloth back = Cloth::continued(mended, arranged(doc, mended), still, further);
+    REQUIRE(back.positions()[0].size() == draped.positions()[0].size());
+    double off = 0.0;
+    for (std::size_t i = 0; i < draped.positions()[0].size(); ++i) off = std::max(off, length(back.positions()[0][i] - draped.positions()[0][i]));
+    EXPECT(off < 1e-9, "its drape is back as it hung");
+
+    // Moved in space while it waits: the drape goes along.
+    const Arrangement was = doc.get(panel).arrangement;
+    Arrangement now = was;
+    now.at.y += 40.0;
+    now.turn += 90.0;
+    const Motion motion{.before = was, .after = now};
+    doc.arrange(panel, now);
+    const Cloth carried = Cloth::continued(further, arranged(doc, further), still, further, {Moved{panel, motion}});
+    const Cloth moved = Cloth::continued(mended, arranged(doc, mended), carried, further);
+    REQUIRE(moved.positions()[0].size() == draped.positions()[0].size());
+    off = 0.0;
+    for (std::size_t i = 0; i < draped.positions()[0].size(); ++i) off = std::max(off, length(moved.positions()[0][i] - motion(draped.positions()[0][i])));
+    EXPECT(off < 1e-9, "a panel moved while it had no cloth took its drape along");
+}
+
+TEST_CASE("a held particle that is pinned stays where it was pinned when it is let go")
+{
+    Document doc;
+    const PanelId panel = doc.add(Panel{.name = "cloth"});
+    doc.add(panel, Rect{.width = 10_cm, .height = 10_cm});
+    doc.arrange(panel, Arrangement{.placed = true, .at = {0, 50, 0}});
+    const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = 2_cm});
+    Cloth cloth(mesh, arranged(doc, mesh));
+    const Vec3 start = cloth.positions()[0][0];
+    cloth.hold(0, 0, start);
+    cloth.pin(0, 0);
+    EXPECT(!cloth.holding(), "pinned, the hand has let go of it");
+    cloth.letGo();
+    run(cloth, Body{}, 1.0);
+    EXPECT(length(cloth.positions()[0][0] - start) < 1e-12, "and it stays");
+}
+
+TEST_CASE("a hand led to no place takes hold of nothing")
+{
+    Document doc;
+    const PanelId panel = doc.add(Panel{.name = "cloth"});
+    doc.add(panel, Rect{.width = 10_cm, .height = 10_cm});
+    doc.arrange(panel, Arrangement{.placed = true, .at = {0, 50, 0}});
+    const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = 2_cm});
+    Cloth cloth(mesh, arranged(doc, mesh));
+    const double nowhere = std::numeric_limits<double>::quiet_NaN();
+    cloth.hold(0, 0, {nowhere, 0, 0});
+    EXPECT(!cloth.holding(), "a place that is no number is ignored");
+    cloth.hold(0, 0, {0, 60, 0});
+    cloth.hold(0, 0, {0, std::numeric_limits<double>::infinity(), 0});
+    run(cloth, Body{}, 0.5);
+    EXPECT(cloth.sound(), "and every particle is still somewhere");
 }

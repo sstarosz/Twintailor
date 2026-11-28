@@ -163,10 +163,11 @@ only ones other code may include), `src/` (sources and private headers) and
 - **Nothing starts a panel's cloth again but Reset**, and another avatar. A
   panel moved in space takes its drape along (`sim::Motion`); undo and redo
   bring the drape back (`Session` keeps it per `Editor::step`), an avatar's
-  drape too; an opened file hangs its saved drape. Pulling the cloth and
-  Reset change no document, and each is an undo step of its own
-  (`Editor::addStep`): a state that Reset left with no cloth comes back with
-  none.
+  drape too; an opened file hangs its saved drape. A panel with no cloth for a
+  while (`PanelMesh::problem`) keeps its drape in `sim::Cloth` and takes it
+  back. Pulling the cloth and Reset change no document, and each is an undo
+  step of its own (`Editor::addStep`): a state that Reset left with no cloth
+  comes back with none.
 
 ### Performance
 

@@ -6,6 +6,7 @@
 #include <array>
 #include <cmath>
 #include <cstdio>
+#include <limits>
 #include <string>
 #include <vector>
 
@@ -222,4 +223,36 @@ TEST_CASE("a surface's grid knows how steeply its distance can change: 1 for one
     const double overlapping = bodyFrom(limbs).field->steepest();
     std::printf("      steepest: %.2f for a cube, %.2f for overlapping limbs\n", clean, overlapping);
     EXPECT((overlapping > 1.5), "overlapping surfaces: the distance jumps where they cross, and the cloth asks the body every time");
+}
+
+TEST_CASE("a text that begins with a byte-order mark is read as one without")
+{
+    const auto read = readObj("\xEF\xBB\xBFv 9 9 9\nv 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\n");
+    REQUIRE(read.has_value());
+    EXPECT((read->points.size() == 4 && read->points[0] == Vec3{9, 9, 9}), "its first vertex is the first");
+}
+
+TEST_CASE("a point that is no number is far from every body")
+{
+    const Body body = bodyFrom(tests::limb({0, 10, 0}, {0, 150, 0}, 20, 20));
+    const double nowhere = std::numeric_limits<double>::quiet_NaN();
+    EXPECT((distanceTo(body, {nowhere, nowhere, nowhere}) > 1e20), "all of it");
+    EXPECT((distanceTo(body, {0, nowhere, 0}) > 1e20), "or one of its numbers");
+}
+
+TEST_CASE("a body's grid is laid round its faces: a far point none uses does not count, and a far face does no harm")
+{
+    const BodySurface limb = tests::limb({0, 10, 0}, {0, 150, 0}, 20, 20, 48);
+    BodySurface stray = limb;
+    stray.points.push_back({100000, 100000, 100000});
+    const Body body = bodyFrom(stray);
+    EXPECT((std::abs(distanceTo(body, {0, 80, 22.5}) - 2.5) < 0.1), "2.5 cm in front of it is 2.5 cm away");
+
+    for (const double far : {1e7, 1e10, 1e200}) {
+        INFO(far << " cm");
+        BodySurface spoilt = stray;
+        spoilt.points.back() = {far, far, far};
+        spoilt.triangles.push_back({0, 1, static_cast<uint32_t>(spoilt.points.size() - 1)});
+        CHECK_NOTHROW(bodyFrom(spoilt));
+    }
 }

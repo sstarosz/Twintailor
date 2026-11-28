@@ -1,5 +1,6 @@
 #include "twintailor/sim/Body.h"
 
+#include "Faces.h"
 #include "twintailor/core/File.h"
 #include "twintailor/sim/AvatarImport.h"
 
@@ -154,6 +155,8 @@ void read(ObjPiece& piece, std::vector<Vec3>& points) {
 } // namespace
 
 std::expected<BodySurface, std::string> readObj(std::string_view text) {
+    constexpr std::string_view byteOrderMark = "\xEF\xBB\xBF";  // some editors begin a UTF-8 file with it
+    if (text.starts_with(byteOrderMark)) text.remove_prefix(byteOrderMark.size());
     // Cut at line ends into pieces of about a megabyte or more, for the cores to read side by side.
     const std::size_t aim = std::max<std::size_t>(text.size() / (4 * threadsToUse()), 1 << 20);
     std::vector<ObjPiece> pieces;
@@ -210,6 +213,7 @@ namespace {
 constexpr double finestCell = 1.0_cm;  // between the points of a distance field's grid
 constexpr double usualBand = 4.0_cm;   // how far from the surface its distances are exact
 constexpr double mostGridPoints = 6.0e7;
+constexpr double largestBody = 1.0e7;  // cm: 100 km. No grid is laid round anything larger.
 
 // The point of triangle abc nearest to p.
 constexpr Vec3 nearestOn(Vec3 p, Vec3 a, Vec3 b, Vec3 c) {
@@ -236,8 +240,9 @@ constexpr Vec3 nearestOn(Vec3 p, Vec3 a, Vec3 b, Vec3 c) {
 
 DistanceField::DistanceField(const BodySurface& surface, Progress* progress) : cell_(finestCell), band_(usualBand) {
     if (surface.points.empty() || surface.triangles.empty()) return;
-    const Bounds3 box = *bounds(surface.points);
+    const Bounds3 box = boxOfFaces(surface);
     const Vec3 size = box.max - box.min;
+    if (std::max({size.x, size.y, size.z}) > largestBody) return;
     while (true) {
         const double margin = band_ + 2.0 * cell_;
         origin_ = box.min - Vec3{margin, margin, margin};
@@ -395,7 +400,10 @@ Contact DistanceField::contact(Vec3 point) const {
     Contact contact;
     if (distance_.empty()) return contact;
     const Vec3 local = (point - origin_) * (1.0 / cell_);
-    if (local.x < 0.0 || local.y < 0.0 || local.z < 0.0 || local.x >= nx_ - 1 || local.y >= ny_ - 1 || local.z >= nz_ - 1) return contact;  // far away
+    // Outside the grid is far away, and so is a point that is no number, which
+    // fails every comparison.
+    const bool within = local.x >= 0.0 && local.y >= 0.0 && local.z >= 0.0 && local.x < nx_ - 1 && local.y < ny_ - 1 && local.z < nz_ - 1;
+    if (!within) return contact;
     const int x = static_cast<int>(local.x), y = static_cast<int>(local.y), z = static_cast<int>(local.z);
     const double fx = local.x - x, fy = local.y - y, fz = local.z - z;
     const double c000 = at(x, y, z), c100 = at(x + 1, y, z), c010 = at(x, y + 1, z), c110 = at(x + 1, y + 1, z);

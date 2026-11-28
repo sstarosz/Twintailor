@@ -111,7 +111,8 @@ read from a mesh: it is +Z with Y up, and -Y with Z up, as Blender has it.
   off again. Undo and redo show the cloth as it was at that point of the
   history, so going back to a change made right after a Reset shows no cloth.
 - **Live link**: edit the pattern while the cloth is draped and it stays
-  draped.
+  draped. A panel that cannot be made into cloth for a while (its outline
+  crosses itself, say) comes back as it hung when the shape is put right.
 - **Dragging cloth in 3D**: while the cloth plays, a drag pulls it by the
   particle under the mouse, whatever the tool. Each pull is an undo step:
   Ctrl+Z puts the cloth back as it was before it. Paused, it stands still: with

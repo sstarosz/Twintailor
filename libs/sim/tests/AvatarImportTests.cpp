@@ -154,3 +154,12 @@ TEST_CASE("a usual facing never lies along the axis that is up")
     for (const Axis up : {Axis::X, Axis::Y, Axis::Z, Axis::MinusX, Axis::MinusY, Axis::MinusZ})
         EXPECT(!alongOneLine(up, usualFacing(up)), "it can be chosen");
 }
+
+TEST_CASE("a point no face uses does not count when a body is measured and stood on the floor")
+{
+    const BodySurface file = standingFigure(1.75);
+    BodySurface stray = file;
+    stray.points.push_back({900.0, -50.0, 40.0});
+    EXPECT((sizeOf(stray) == sizeOf(file)), "it is as large as its faces");
+    EXPECT((guessImport(stray) == guessImport(file)), "taken in the same unit, and stood where they stand");
+}

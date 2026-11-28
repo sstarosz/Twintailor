@@ -72,16 +72,23 @@ public:
     // each particle goes where `arrangedNow` puts its spot, as far from it (and
     // turned with it) as it hung from the old arrangement. Seams draw closed again from
     // wherever their two sides now are. Pins and a hold are not carried over.
+    //
+    // A panel that has no cloth just now (PanelMesh::problem: its outline
+    // crosses itself, or it is too large) keeps what it last had, through any
+    // number of changes, moved along if the panel is, and takes it back, at
+    // rest, when it has a mesh again.
     static Cloth continued(const ClothMesh& mesh, const Placement& arrangedNow, const Cloth& before, const ClothMesh& beforeMesh,
                            const std::vector<Moved>& moved = {});
 
-    // Holds a particle where it is now. `panel` indexes the mesh's panels.
+    // Holds a particle where it is now, for good; a hand that has hold of it
+    // lets go. `panel` indexes the mesh's panels.
     void pin(uint32_t panel, uint32_t point);
 
     // Takes hold of a particle and leads it to `to`, as a hand pulling the
-    // cloth: it goes there at no more than leadSpeed, and the cloth follows.
-    // One particle at a time; holding another lets go of the first.
-    // `panel` indexes the mesh's panels; a particle that is not there is ignored.
+    // cloth: it goes there at no more than 3 m a second, and the cloth follows.
+    // One particle at a time; holding another lets go of the first. `panel`
+    // indexes the mesh's panels; a particle that is not there is ignored, and
+    // so is a place that is no number.
     void hold(uint32_t panel, uint32_t point, Vec3 to);
     void letGo();
     bool holding() const { return held_.has_value(); }
@@ -170,6 +177,13 @@ private:
         Vec3 to;
     };
     std::optional<Held> held_;
+    // A panel with no cloth just now, with the mesh and the places it had when
+    // it last had some: continued() carries it over from these.
+    struct Waiting {
+        PanelMesh mesh;
+        std::vector<Vec3> at;
+    };
+    std::vector<Waiting> waiting_;
     bool seamsClosed_ = false;
     double drawnInAt_ = -1.0;  // when the last thread was drawn in; below zero while some still are
     void checkTheSeams();

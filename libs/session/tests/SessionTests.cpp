@@ -1121,3 +1121,31 @@ TEST_CASE("an export leaves out hidden panels, keeps deactivated ones, and says 
     base.add(construction, Rect{.width = 20_cm, .height = 20_cm});
     EXPECT(!Session(base, Threading::OneStepPerAdvance).hasGarment(), "a construction panel is not cut from cloth");
 }
+
+TEST_CASE("a corner dragged past the opposite side and back leaves the drape as it was")
+{
+    Document doc;
+    const PanelId panel = doc.add(Panel{.name = "cloth"});
+    const OpRef<Rect> rect = doc.add(panel, Rect{.width = 40_cm, .height = 40_cm});
+    doc.arrange(panel, Arrangement{.placed = true, .at = {0, 30, 0}, .tilt = 80, .anchor = Vec2{20, 20}});
+    Session session(doc, Threading::OneStepPerAdvance);
+    session.simulate(true);
+    frames(session, 120);
+    session.simulate(false);
+    session.update();
+    const std::vector<Vec3> draped = session.cloth().positions.at(0);
+
+    const Edit drag = session.begin();
+    REQUIRE(session.preview(drag, MoveCorners{panel, {rect.topRight()}, {-60.0, 0.0}}));
+    session.update();
+    REQUIRE(!session.mesh()->panels.at(0).problem.empty());
+    REQUIRE(session.preview(drag, MoveCorners{panel, {rect.topRight()}, {0.0, 0.0}}));
+    session.update();
+    session.commit(drag);
+    session.update();
+
+    REQUIRE(session.cloth().positions.at(0).size() == draped.size());
+    double off = 0.0;
+    for (std::size_t i = 0; i < draped.size(); ++i) off = std::max(off, length(session.cloth().positions[0][i] - draped[i]));
+    EXPECT(off < 1e-6, "every particle where it hung");
+}

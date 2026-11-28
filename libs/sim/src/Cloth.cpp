@@ -30,6 +30,9 @@ constexpr double givingUpAfter = 3.0;  // seconds after the last thread is drawn
 constexpr double heldWhileSewing = 0.03;  // how much of its weight cloth feels while its seams are closing
 constexpr double topSpeed = 600.0;    // cm per second: nothing moves faster than this
 
+// Whether each of a point's numbers is one.
+bool somewhere(const Vec3& point) { return std::isfinite(point.x) && std::isfinite(point.y) && std::isfinite(point.z); }
+
 } // namespace
 
 Cloth::Cloth(const ClothMesh& mesh, const Placement& start, Fabric fabric) : fabric_(fabric) {
@@ -296,31 +299,48 @@ Cloth Cloth::continued(const ClothMesh& mesh, const Placement& arrangedNow, cons
     Placement start = arrangedNow;
     start.resize(mesh.panels.size());
     std::vector<std::vector<Vec3>> speed(mesh.panels.size());
+    std::vector<Waiting> waiting;
     for (std::size_t p = 0; p < mesh.panels.size(); ++p) {
         const PanelMesh& panel = mesh.panels[p];
         speed[p].assign(panel.points.size(), Vec3{});
-        if (start[p].size() != panel.points.size()) continue;
         const auto motion = std::ranges::find(moved, panel.panel, &Moved::panel);
-        // The same panel in the cloth so far, if it was part of it.
+        // The same panel's cloth: in the cloth so far, or else what has waited
+        // since it last had some.
+        const PanelMesh* was = nullptr;
+        const Vec3* wasAt = nullptr;
+        const Vec3* wasSpeed = nullptr;  // none: it has waited, at rest
         const auto earlier = std::ranges::find(beforeMesh.panels, panel.panel, &PanelMesh::panel);
         const auto old = static_cast<std::size_t>(earlier - beforeMesh.panels.begin());
-        if (old >= beforeMesh.panels.size() || old >= before.firstOf_.size() || before.firstOf_[old] == none) continue;
-        const PanelMesh& was = *earlier;
-        const Vec3* wasAt = before.at_.data() + before.firstOf_[old];
-        const Vec3* wasSpeed = before.speed_.data() + before.firstOf_[old];
-        const Locator locator(was);
+        if (old < beforeMesh.panels.size() && old < before.firstOf_.size() && before.firstOf_[old] != none) {
+            was = &*earlier;
+            wasAt = before.at_.data() + before.firstOf_[old];
+            wasSpeed = before.speed_.data() + before.firstOf_[old];
+        } else {
+            const auto kept = std::ranges::find(before.waiting_, panel.panel, [](const Waiting& w) { return w.mesh.panel; });
+            if (kept == before.waiting_.end()) continue;
+            was = &kept->mesh;
+            wasAt = kept->at.data();
+        }
+        if (panel.triangles.empty()) {  // no cloth for now: what it had waits
+            Waiting& kept = waiting.emplace_back(*was, std::vector<Vec3>(wasAt, wasAt + was->points.size()));
+            if (motion != moved.end())
+                for (Vec3& at : kept.at) at = motion->motion(at);
+            continue;
+        }
+        if (start[p].size() != panel.points.size()) continue;
+        const Locator locator(*was);
         // Spots are matched relative to the anchor, which moves with the
         // panel's sewn edges: a longer skirt keeps its waist and grows at the hem.
-        const Vec2 shift = was.anchor - panel.anchor;
+        const Vec2 shift = was->anchor - panel.anchor;
         // A new wrap bends the panel itself, which no motion through space does:
         // each particle goes where the new arrangement puts its spot, plus how
         // far it hung from where the old arrangement put it.
         std::vector<Vec3> arrangedBefore;
-        if (motion != moved.end() && motion->motion.before.wrap != motion->motion.after.wrap) arrangedBefore = arrangedPanel(motion->motion.before, was);
+        if (motion != moved.end() && motion->motion.before.wrap != motion->motion.after.wrap) arrangedBefore = arrangedPanel(motion->motion.before, *was);
         for (std::size_t i = 0; i < panel.points.size(); ++i) {
             const Locator::Found found = locator.find(panel.points[i] + shift);
             start[p][i] = found.blend(wasAt);
-            speed[p][i] = found.blend(wasSpeed);
+            if (wasSpeed) speed[p][i] = found.blend(wasSpeed);
             if (motion == moved.end()) continue;
             if (arrangedBefore.empty()) {
                 start[p][i] = motion->motion(start[p][i]);
@@ -334,6 +354,7 @@ Cloth Cloth::continued(const ClothMesh& mesh, const Placement& arrangedNow, cons
     for (std::size_t p = 0; p < mesh.panels.size(); ++p)
         if (cloth.firstOf_[p] != none) std::ranges::copy(speed[p], cloth.speed_.begin() + cloth.firstOf_[p]);
     cloth.time_ = before.time_;
+    cloth.waiting_ = std::move(waiting);
     return cloth;
 }
 
@@ -346,7 +367,7 @@ double Cloth::gapOf(const Thread& thread) const { return length(at_[thread.b] - 
 
 void Cloth::hold(uint32_t panel, uint32_t point, Vec3 to) {
     const std::optional<uint32_t> particle = particleAt(panel, point);
-    if (!particle || out_[panel]) return;
+    if (!particle || out_[panel] || !somewhere(to)) return;
     if (held_ && held_->particle == *particle) {
         held_->to = to;
         return;
@@ -363,7 +384,10 @@ void Cloth::letGo() {
 }
 
 void Cloth::pin(uint32_t panel, uint32_t point) {
-    if (const std::optional<uint32_t> particle = particleAt(panel, point)) own_[*particle] = lightness_[*particle] = 0.0;
+    const std::optional<uint32_t> particle = particleAt(panel, point);
+    if (!particle) return;
+    if (held_ && held_->particle == *particle) letGo();
+    own_[*particle] = lightness_[*particle] = 0.0;
 }
 
 // How a correction to a link is shared between its two ends: by their
@@ -557,7 +581,7 @@ void Cloth::measureOpenSeams() {
 }
 
 bool Cloth::sound() const {
-    return std::ranges::all_of(at_, [](const Vec3& p) { return std::isfinite(p.x) && std::isfinite(p.y) && std::isfinite(p.z); });
+    return std::ranges::all_of(at_, somewhere);
 }
 
 } // namespace twintailor::sim

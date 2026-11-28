@@ -170,7 +170,7 @@ TEST_CASE("a panel of an absurd size is refused before anything is made for it")
         INFO(size << " cm");
         Document doc;
         const PanelId huge = doc.add(Panel{.name = "huge"});
-        const OpRef<Rect> rect = doc.add(huge, Rect{.width = size, .height = size});
+        doc.add(huge, Rect{.width = size, .height = size});
         const PanelId disc = doc.add(Panel{.name = "disc"});
         doc.add(disc, Circle{.radius = size});
         const PanelId strip = doc.add(Panel{.name = "strip"});
@@ -224,4 +224,23 @@ TEST_CASE("a stitch says whether its seam is reversed")
     bool right = true;
     for (const Stitch& stitch : mesh.stitches) right = right && stitch.reversed == !(stitch.seam == plain);
     EXPECT(right, "as its seam has it");
+}
+
+// A closed edge gets at least three pieces, and so does what is sewn to it.
+TEST_CASE("a seam to a very small circle sews it")
+{
+    Document doc;
+    const PanelId dot = doc.add(Panel{.name = "dot"});
+    const OpRef<Circle> circle = doc.add(dot, Circle{.radius = 0.5_cm});
+    const PanelId strip = doc.add(Panel{.name = "strip"});
+    const OpRef<Rect> rect = doc.add(strip, Rect{.width = 3_cm, .height = 3_cm});
+    doc.add(Seam{.a = {dot, circle.arc()}, .b = {strip, rect.top()}});
+    const Result shapes = evaluate(doc);
+    REQUIRE((shapes.seams.size() == 1 && shapes.seams[0].sewn()));
+    const ClothMesh cloth = meshOf(doc, shapes);
+    const EdgeParticles* round = cloth.find(dot)->along(circle.arc());
+    const EdgeParticles* straight = cloth.find(strip)->along(rect.top());
+    REQUIRE((round && straight));
+    EXPECT((round->points.size() == straight->points.size()), "both sides have as many particles");
+    EXPECT((cloth.stitches.size() == round->points.size()), "and they are sewn");
 }

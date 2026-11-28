@@ -3,6 +3,8 @@
 #include <algorithm>
 #include <cmath>
 
+#include "Faces.h"
+
 namespace twintailor::sim {
 
 namespace {
@@ -31,13 +33,19 @@ struct Frame {
     constexpr Vec3 turnBack(Vec3 here) const { return right * here.x + up * here.y + facing * here.z; }
 };
 
-// The box of a surface's points; of nothing, a box of no size at the origin.
-Bounds3 boxOf(const BodySurface& surface) { return bounds(surface.points).value_or(Bounds3{}); }
-
 } // namespace
 
+Bounds3 boxOfFaces(const BodySurface& surface) {
+    if (surface.triangles.empty()) return {};
+    const Vec3 first = surface.points[surface.triangles.front().front()];
+    Bounds3 box{first, first};
+    for (const std::array<std::uint32_t, 3>& triangle : surface.triangles)
+        for (const std::uint32_t corner : triangle) box.include(surface.points[corner]);
+    return box;
+}
+
 Vec3 sizeOf(const BodySurface& file) {
-    const Bounds3 box = boxOf(file);
+    const Bounds3 box = boxOfFaces(file);
     return box.max - box.min;
 }
 
@@ -71,7 +79,7 @@ AvatarImport guessImport(const BodySurface& file) {
 
 AvatarImport standing(const BodySurface& file, AvatarImport how) {
     // The file's box, turned: its corners stay corners, as the turn only swaps and flips axes.
-    const Bounds3 own = boxOf(file);
+    const Bounds3 own = boxOfFaces(file);
     const Frame frame(how);
     const std::array corners{frame.turn(own.min) * how.cmPerUnit(), frame.turn(own.max) * how.cmPerUnit()};
     const Bounds3 box = *bounds(corners);

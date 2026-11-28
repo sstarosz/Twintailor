@@ -77,9 +77,9 @@ struct Progress {
 // How far any point near a surface is from it, worked out once on a grid so
 // that asking is quick. Exact within 4 cm of the surface (further for a body
 // so large that its grid is coarse); further away it only says which side the
-// point is on. Working it out uses all the cores but
-// one, and takes seconds for a surface of millions of triangles. Called off
-// (Progress::stop), it holds nothing and every point is far from it.
+// point is on. Working it out uses all the cores but one, and takes seconds for
+// a surface of millions of triangles. Called off (Progress::stop), or for a
+// surface larger than 100 km, it holds nothing and every point is far from it.
 class DistanceField {
 public:
     explicit DistanceField(const BodySurface& surface, Progress* progress = nullptr);
