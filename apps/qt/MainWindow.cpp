@@ -83,9 +83,9 @@ const char* const waitingHint = "Preparing the avatar. The cloth starts when it 
 
 // The surface in an OBJ file, in the file's own numbers; or why there is none.
 std::expected<BodySurface, QString> readSurface(const QString& path) {
-    sim::LoadedSurface loaded = sim::loadObj(path.toStdString());
-    if (!loaded.problem.empty()) return std::unexpected(QString::fromStdString(loaded.problem) + ". Choose another Wavefront OBJ file.");
-    return std::move(loaded.surface);
+    std::expected<BodySurface, std::string> read = sim::loadObj(path.toStdString());
+    if (!read) return std::unexpected(QString::fromStdString(read.error()) + ". Choose another Wavefront OBJ file.");
+    return std::move(*read);
 }
 
 // A surface read from `path` as an avatar, named as the file is.

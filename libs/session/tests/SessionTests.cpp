@@ -64,7 +64,7 @@ void waitForTheBody(Session& session) {
 // The particles' places an OBJ's text holds.
 std::vector<Vec3> verticesOf(const std::expected<sim::Obj, std::string>& obj) {
     REQUIRE(obj.has_value());
-    return sim::readObj(obj->text).surface.points;
+    return sim::readObj(obj->text).value().points;
 }
 
 double heightOf(const std::vector<Vec3>& points) {

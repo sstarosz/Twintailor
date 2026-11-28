@@ -114,8 +114,8 @@ int main(int argc, char** argv) {
     // Choosing an avatar waits for its file to be read: a detailed body, as modelling
     // programs write it, with a UV and a normal for every point.
     const std::string obj = objText(egg(450, 440));
-    report.time("read a body's OBJ text, 396,000 triangles", 250.0, [&] { readObj(obj); }, 5);
-    const BodySurface detailed = readObj(obj).surface;
+    report.time("read a body's OBJ text, 396,000 triangles", 250.0, [&] { (void)readObj(obj); }, 5);
+    const BodySurface detailed = readObj(obj).value();
     report.time("guess its unit and stand it on the floor", 25.0, [&] { imported(detailed, guessImport(detailed)); });
     // After OK the cloth waits for this, with a bar in the status line.
     report.time("prepare that body to collide with", 1500.0, [&] { DistanceField field(detailed); }, 3);

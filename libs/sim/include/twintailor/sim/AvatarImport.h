@@ -4,13 +4,13 @@
 // guessed and then chosen by a person; what was done is kept with the avatar
 // (core::AvatarImport) and can be undone for what is written back.
 //
-//   sim::LoadedSurface file = sim::loadObj("me.obj");
-//   AvatarImport how = sim::guessImport(file.surface);     // metres, say
+//   const BodySurface file = sim::loadObj("me.obj").value();
+//   AvatarImport how = sim::guessImport(file);             // metres, say
 //   how.rescale = 1.1;                                     // a taller body than the file has
 //   how.up = Axis::Z;                                      // a person knows better
 //   how.facing = Axis::MinusY;
-//   how = sim::standing(file.surface, how);                // feet on the floor
-//   doc.setAvatar(std::make_shared<const Avatar>(sim::avatarOf(file.surface, "me.obj", how)));
+//   how = sim::standing(file, how);                        // feet on the floor
+//   doc.setAvatar(std::make_shared<const Avatar>(sim::avatarOf(file, "me.obj", how)));
 //   sim::inFile(how, point)                                // a point of the document, as the file would have it
 
 #include <array>

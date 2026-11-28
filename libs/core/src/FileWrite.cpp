@@ -27,7 +27,7 @@ void add(std::string& out, std::format_string<Values...> format, Values&&... val
 
 std::string quoted(const std::string& text) {
     std::string out = "\"";
-    for (char c : text) {
+    for (const char c : text) {
         if (c == '"' || c == '\\') out += '\\';
         if (c == '\n') out += "\\n";
         else out += c;

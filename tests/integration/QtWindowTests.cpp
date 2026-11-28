@@ -4994,16 +4994,16 @@ TEST_CASE("File > Export OBJ writes the garment, says how many panels went where
 
     const QString path = folder.filePath(QString::fromUtf8("koszulka 衣.obj"));
     REQUIRE(w.window.exportObj(path));
-    const sim::LoadedSurface read = sim::loadObj(path.toStdString());
-    REQUIRE(read.problem.empty());
-    EXPECT(read.surface.triangles.size() == trianglesOf(w.window.session().shownMesh()), "every triangle of the garment");
+    const auto read = sim::loadObj(path.toStdString());
+    REQUIRE(read.has_value());
+    EXPECT(read->triangles.size() == trianglesOf(w.window.session().shownMesh()), "every triangle of the garment");
     EXPECT((w.window.helpLine().contains("2 panels") && w.window.helpLine().contains(QDir::toNativeSeparators(path))), "and says so");
     EXPECT(!w.window.isWindowModified(), "exporting leaves the pattern saved");
 
     const PanelId hidden = w.doc().panels().front();
     emit w.window.outliner()->panelShownChanged(hidden, false);
     REQUIRE(w.window.exportObj(path));
-    EXPECT(sim::loadObj(path.toStdString()).surface.triangles.size() ==
+    EXPECT(sim::loadObj(path.toStdString()).value().triangles.size() ==
                trianglesOf(w.window.session().shownMesh(), w.doc().get(hidden).name, &w.doc()),
            "a hidden panel is not written");
     EXPECT((w.window.helpLine().contains("1 panel ") && w.window.helpLine().contains("1 hidden")), "and that is said");
@@ -5075,7 +5075,7 @@ TEST_CASE("Export OBJ writes the pattern as it is, also with only the table show
     setChest(w, "120 cm");
     w.window.tick();
     REQUIRE(w.window.exportObj(path));
-    const std::size_t written = sim::loadObj(path.toStdString()).surface.triangles.size();
+    const std::size_t written = sim::loadObj(path.toStdString()).value().triangles.size();
     EXPECT(written > before, "the wider chest is in the file");
     EXPECT(written == trianglesOf(sim::meshOf(w.doc(), evaluate(w.doc()))), "as the pattern is now");
 

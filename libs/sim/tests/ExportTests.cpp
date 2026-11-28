@@ -119,16 +119,16 @@ TEST_CASE("an OBJ read back has the particles where they are and the same triang
     const Two start;
     const Meshed made(start.doc);
     const Obj obj = objOf(start.doc, made.mesh, made.positions);
-    const LoadedSurface loaded = readObj(obj.text);
-    REQUIRE(loaded.problem.empty());
-    REQUIRE(loaded.surface.points.size() == made.particles);
-    REQUIRE(loaded.surface.triangles.size() == made.triangles);
+    const auto loaded = readObj(obj.text);
+    REQUIRE(loaded.has_value());
+    REQUIRE(loaded->points.size() == made.particles);
+    REQUIRE(loaded->triangles.size() == made.triangles);
     std::size_t point = 0, triangle = 0, first = 0;
     bool there = true, same = true;
     for (std::size_t p = 0; p < made.mesh.panels.size(); ++p) {
-        for (const Vec3& at : made.positions[p]) there = there && length(loaded.surface.points[point++] - at) < 1e-5;
+        for (const Vec3& at : made.positions[p]) there = there && length(loaded->points[point++] - at) < 1e-5;
         for (const auto& t : made.mesh.panels[p].triangles) {
-            const auto& got = loaded.surface.triangles[triangle++];
+            const auto& got = loaded->triangles[triangle++];
             for (int c = 0; c < 3; ++c) same = same && got[c] == first + t[c];  // in the same order: the front stays the front
         }
         first += made.mesh.panels[p].points.size();
@@ -244,8 +244,8 @@ TEST_CASE("a panel left out of an OBJ is not in it, and the others keep their UV
     for (std::size_t k = 0; k < read.vt.size(); ++k)
         kept = kept && read.vt[k].x == all.vt[skipped + k].x && read.vt[k].y == all.vt[skipped + k].y;
     EXPECT(kept, "its UVs are where they were with both");
-    const LoadedSurface loaded = readObj(obj.text);
-    EXPECT((loaded.problem.empty() && loaded.surface.triangles.size() == made.mesh.panels[1].triangles.size()), "and its faces count from 1 again");
+    const auto loaded = readObj(obj.text);
+    EXPECT((loaded && loaded->triangles.size() == made.mesh.panels[1].triangles.size()), "and its faces count from 1 again");
 }
 
 TEST_CASE("group names are made safe for OBJ and no two are the same")
@@ -283,7 +283,7 @@ TEST_CASE("a panel without cloth, one the positions do not fit and one that is g
     start.doc.remove(start.front);
     const Obj none = objOf(start.doc, made.mesh, made.positions);
     EXPECT(none.panels == 0, "a mesh may be of a panel that has been removed");
-    EXPECT(readObj(none.text).surface.points.empty(), "nothing is written for it");
+    EXPECT(Read(none.text).v.empty(), "nothing is written for it");
 }
 
 TEST_CASE("a mirrored instance placed as its source's mirror image faces the mirrored way")

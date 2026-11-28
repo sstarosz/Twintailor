@@ -25,6 +25,16 @@ using namespace twintailor;
 using namespace twintailor::sim;
 using namespace twintailor::sim::testing;
 
+namespace {
+
+// Why an OBJ text is no body; empty if it is one.
+std::string whyNot(std::string_view text) {
+    const std::expected<BodySurface, std::string> read = readObj(text);
+    return read ? std::string() : read.error();
+}
+
+} // namespace
+
 TEST_CASE("a surface goes into a document as its avatar, as it is")
 {
     const BodySurface surface = tests::limb({0, 10, 0}, {0, 150, 0}, 10, 12);
@@ -35,15 +45,16 @@ TEST_CASE("a surface goes into a document as its avatar, as it is")
 TEST_CASE("a surface read from OBJ text is a body")
 {
     // A cube as OBJ text, with quads, like a modelling program writes them.
-    const LoadedSurface cube = readObj("# a cube 20 cm across, standing on the floor\nv -10 0 -10\nv 10 0 -10\nv 10 20 -10\nv -10 20 -10\nv -10 0 10\nv 10 0 10\nv 10 20 10\nv -10 20 10\n"
+    const auto cube = readObj("# a cube 20 cm across, standing on the floor\nv -10 0 -10\nv 10 0 -10\nv 10 20 -10\nv -10 20 -10\nv -10 0 10\nv 10 0 10\nv 10 20 10\nv -10 20 10\n"
                                        "vn 0 0 1\nf 5//1 6//1 7//1 8//1\nf 2 1 4 3\nf 6/1 2/1 3/1 7/1\nf 1 5 8 4\nf -1 -2 -6 -5\nf 1 2 6 5\n");
-    EXPECT((cube.problem.empty() && cube.surface.points.size() == 8 && cube.surface.triangles.size() == 12), "eight corners and six quads become twelve triangles");
-    EXPECT((readObj("v 0 0 0\nv 1 0 0\nf 1 2 3\n").problem.starts_with("line 3")), "a face naming a vertex that is not there is reported, with its line");
-    EXPECT((readObj("v 0 0\n").problem.starts_with("line 1")), "so is a vertex without three numbers");
-    EXPECT((!readObj("v 0 0 0\n").problem.empty()), "and text with no faces");
+    REQUIRE(cube.has_value());
+    EXPECT((cube->points.size() == 8 && cube->triangles.size() == 12), "eight corners and six quads become twelve triangles");
+    EXPECT((whyNot("v 0 0 0\nv 1 0 0\nf 1 2 3\n").starts_with("line 3")), "a face naming a vertex that is not there is reported, with its line");
+    EXPECT((whyNot("v 0 0\n").starts_with("line 1")), "so is a vertex without three numbers");
+    EXPECT((!whyNot("v 0 0 0\n").empty()), "and text with no faces");
 
     EXPECT((distanceTo(Body{}, {0, 0, 0}) > 1e20), "no body is far from everything");
-    const Body body = bodyFrom(cube.surface);
+    const Body body = bodyFrom(*cube);
     EXPECT((std::abs(distanceTo(body, {0, 10, 12.5}) - 2.5) < 0.05), "2.5 cm in front of a face is 2.5 cm away");
     EXPECT((std::abs(distanceTo(body, {0, 10, 8}) + 2.0) < 0.05), "2 cm behind it is 2 cm inside");
     EXPECT((distanceTo(body, {0, 10, 0}) < -3.0), "the middle is inside");
@@ -76,24 +87,24 @@ TEST_CASE("a surface read from OBJ text is a body")
 
 TEST_CASE("an OBJ's lines may end in CR LF or nothing, be set out with tabs and spaces, and sign their numbers")
 {
-    const LoadedSurface read = readObj("o body\r\n  v\t+1.5   -2e1 .25  \r\nv 0 0 0 1.0\r\nv 0 1 0 # the third\r\n\r\nvt 0 0\r\nvn 0 0 1\r\nusemtl skin\r\n\tf +1/1/1 2//1 -1");
-    REQUIRE(read.problem.empty());
-    REQUIRE((read.surface.points.size() == 3 && read.surface.triangles.size() == 1));
-    const Vec3 first = read.surface.points[0];
+    const auto read = readObj("o body\r\n  v\t+1.5   -2e1 .25  \r\nv 0 0 0 1.0\r\nv 0 1 0 # the third\r\n\r\nvt 0 0\r\nvn 0 0 1\r\nusemtl skin\r\n\tf +1/1/1 2//1 -1");
+    REQUIRE(read.has_value());
+    REQUIRE((read->points.size() == 3 && read->triangles.size() == 1));
+    const Vec3 first = read->points[0];
     EXPECT((first.x == 1.5 && first.y == -20.0 && first.z == 0.25), "the numbers as written");
-    EXPECT((read.surface.triangles[0] == std::array<uint32_t, 3>{0, 1, 2}), "the last line is read though nothing ends it");
+    EXPECT((read->triangles[0] == std::array<uint32_t, 3>{0, 1, 2}), "the last line is read though nothing ends it");
 
-    EXPECT((readObj("v 0 0 0\nv nan 0 0\n").problem.starts_with("line 2")), "a vertex that is no number is refused, with its line");
-    EXPECT((readObj("v 0 inf 0\n").problem.starts_with("line 1")), "nor one without end");
-    EXPECT((readObj("v 0 0 1e999\n").problem.starts_with("line 1")), "or too large to hold");
-    EXPECT((readObj("v 0 zero 0\n").problem.starts_with("line 1")), "or a word");
-    EXPECT((readObj("v 0 0\n0 0 0\n").problem.starts_with("line 1")), "a vertex does not go on in the next line");
+    EXPECT((whyNot("v 0 0 0\nv nan 0 0\n").starts_with("line 2")), "a vertex that is no number is refused, with its line");
+    EXPECT((whyNot("v 0 inf 0\n").starts_with("line 1")), "nor one without end");
+    EXPECT((whyNot("v 0 0 1e999\n").starts_with("line 1")), "or too large to hold");
+    EXPECT((whyNot("v 0 zero 0\n").starts_with("line 1")), "or a word");
+    EXPECT((whyNot("v 0 0\n0 0 0\n").starts_with("line 1")), "a vertex does not go on in the next line");
     const std::string three = "v 0 0 0\nv 1 0 0\nv 0 1 0\n";
-    EXPECT((readObj(three + "f 1 2 x\n").problem.starts_with("line 4")), "a corner that is no number");
-    EXPECT((readObj(three + "f 0 1 2\n").problem.starts_with("line 4")), "vertices count from 1");
-    EXPECT((readObj(three + "f 1 2 -4\n").problem.starts_with("line 4")), "or back from the latest, no further than the first");
-    EXPECT((readObj(three + "f 1 2 99999999999999999999\n").problem.starts_with("line 4")), "or far beyond");
-    EXPECT((!readObj("").problem.empty()), "nothing is no body");
+    EXPECT((whyNot(three + "f 1 2 x\n").starts_with("line 4")), "a corner that is no number");
+    EXPECT((whyNot(three + "f 0 1 2\n").starts_with("line 4")), "vertices count from 1");
+    EXPECT((whyNot(three + "f 1 2 -4\n").starts_with("line 4")), "or back from the latest, no further than the first");
+    EXPECT((whyNot(three + "f 1 2 99999999999999999999\n").starts_with("line 4")), "or far beyond");
+    EXPECT((!whyNot("").empty()), "nothing is no body");
 }
 
 TEST_CASE("a large OBJ is read in pieces and comes out as written, faces counting back across the pieces")
@@ -108,14 +119,14 @@ TEST_CASE("a large OBJ is read in pieces and comes out as written, faces countin
         else text += "f " + std::to_string(3 * i + 1) + " " + std::to_string(3 * i + 2) + " " + std::to_string(3 * i + 3) + "\n";
     }
     REQUIRE(text.size() > 5'000'000);
-    const LoadedSurface read = readObj(text);
-    REQUIRE(read.problem.empty());
-    REQUIRE((read.surface.points.size() == 3 * many && read.surface.triangles.size() == many));
+    const auto read = readObj(text);
+    REQUIRE(read.has_value());
+    REQUIRE((read->points.size() == 3 * many && read->triangles.size() == many));
     bool right = true;
     for (int i = 0; i < many; ++i) {
         const uint32_t first = static_cast<uint32_t>(3 * i);
-        right = right && read.surface.triangles[i] == std::array<uint32_t, 3>{first, first + 1, first + 2};
-        right = right && read.surface.points[first].x == i && read.surface.points[first + 1].y == 1.0 && read.surface.points[first + 2].z == 1.0;
+        right = right && read->triangles[i] == std::array<uint32_t, 3>{first, first + 1, first + 2};
+        right = right && read->points[first].x == i && read->points[first + 1].y == 1.0 && read->points[first + 2].z == 1.0;
     }
     EXPECT(right, "every vertex in its place, every face on its own three");
 
@@ -130,11 +141,11 @@ TEST_CASE("a large OBJ is read in pieces and comes out as written, faces countin
     std::string broken = text;
     const std::size_t at = spoil(broken, late);
     const std::string said = "line " + std::to_string(lineAt(at)) + ":";
-    EXPECT(readObj(broken).problem.starts_with(said), "far into the file");
+    EXPECT(whyNot(broken).starts_with(said), "far into the file");
     const std::size_t sooner = spoil(broken, early);
-    EXPECT(readObj(broken).problem.starts_with("line " + std::to_string(lineAt(sooner)) + ":"), "the earlier of two");
+    EXPECT(whyNot(broken).starts_with("line " + std::to_string(lineAt(sooner)) + ":"), "the earlier of two");
     // A face before the vertices it names, in a later piece, is as wrong as in the first.
-    EXPECT(readObj(text + "f 1 2 " + std::to_string(3 * many + 1) + "\n").problem.starts_with("line " + std::to_string(lineAt(text.size())) + ":"),
+    EXPECT(whyNot(text + "f 1 2 " + std::to_string(3 * many + 1) + "\n").starts_with("line " + std::to_string(lineAt(text.size())) + ":"),
            "a vertex that is not there yet");
 }
 
@@ -161,15 +172,15 @@ TEST_CASE("a body made while someone watches ends at 1; called off, it is nothin
 TEST_CASE("a field's distances near a surface are the true ones")
 {
     // A tetrahedron with faces of very different sizes, and a small one beside it.
-    const LoadedSurface read = readObj("v 0 0 0\nv 30 0 0\nv 0 25 0\nv 0 0 6\nv 33 2 2\nv 34 2 2\nv 33 3 2\nv 33 2 3\n"
+    const auto read = readObj("v 0 0 0\nv 30 0 0\nv 0 25 0\nv 0 0 6\nv 33 2 2\nv 34 2 2\nv 33 3 2\nv 33 2 3\n"
                                        "f 1 3 2\nf 1 2 4\nf 1 4 3\nf 2 3 4\nf 5 7 6\nf 5 6 8\nf 5 8 7\nf 6 7 8\n");
-    REQUIRE(read.problem.empty());
-    const DistanceField field(read.surface);
+    REQUIRE(read.has_value());
+    const DistanceField field(*read);
     // The nearest of all the triangles, by looking at points spread finely over each.
     const auto truly = [&](Vec3 p) {
         double nearest = 1e30;
-        for (const auto& t : read.surface.triangles) {
-            const Vec3 a = read.surface.points[t[0]], b = read.surface.points[t[1]], c = read.surface.points[t[2]];
+        for (const auto& t : read->triangles) {
+            const Vec3 a = read->points[t[0]], b = read->points[t[1]], c = read->points[t[2]];
             for (int i = 0; i <= 150; ++i)
                 for (int k = 0; k <= 150 - i; ++k) nearest = std::min(nearest, length(p - (a + (b - a) * (i / 150.0) + (c - a) * (k / 150.0))));
         }
@@ -195,10 +206,10 @@ TEST_CASE("a surface's grid knows how steeply its distance can change: 1 for one
 {
     // The cloth skips asking the body while a particle cannot have reached it
     // (Cloth::step): how far it can have come nearer follows from this.
-    const LoadedSurface cube = readObj("v -10 0 -10\nv 10 0 -10\nv 10 20 -10\nv -10 20 -10\nv -10 0 10\nv 10 0 10\nv 10 20 10\nv -10 20 10\n"
+    const auto cube = readObj("v -10 0 -10\nv 10 0 -10\nv 10 20 -10\nv -10 20 -10\nv -10 0 10\nv 10 0 10\nv 10 20 10\nv -10 20 10\n"
                                        "f 5 6 7 8\nf 2 1 4 3\nf 6 2 3 7\nf 1 5 8 4\nf 8 7 3 4\nf 1 2 6 5\n");
-    REQUIRE(cube.problem.empty());
-    const double clean = bodyFrom(cube.surface).field->steepest();
+    REQUIRE(cube.has_value());
+    const double clean = bodyFrom(*cube).field->steepest();
     EXPECT((clean > 0.9 && clean < 1.0 + 1e-6), "one closed surface: the distance changes no faster than a point moves");
 
     // A trunk and an arm, each closed, the arm's end inside the trunk: inside

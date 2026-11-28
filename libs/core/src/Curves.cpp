@@ -82,7 +82,7 @@ std::vector<double> rayHits(const Pattern& p, const Edge& e, Vec2 origin, Vec2 d
         const double discriminant = b * b - (dot(f, f) - arc.radius * arc.radius);
         if (discriminant < 0.0) return hits;
         const double root = std::sqrt(discriminant);
-        for (double s : {-b - root, -b + root}) {
+        for (const double s : {-b - root, -b + root}) {
             const Vec2 point = origin + direction * s;
             const double angle = angleOf(point - arc.center);
             const double slack = tolerance / std::max(arc.radius * std::abs(radians(arc.sweep)), tolerance);

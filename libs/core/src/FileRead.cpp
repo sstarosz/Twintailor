@@ -129,8 +129,8 @@ Expr readExpr(Words& words, int depth = 0) {
     const auto next = [&] { return readExpr(words, depth + 1); };
     if (head == "neg") return ExprAccess::make(ExprNode{Kind::Negate, 0.0, {}, ExprAccess::share(next()), nullptr});
     if (head == "abs") return abs(next());
-    Expr a = next();
-    Expr b = next();
+    const Expr a = next();
+    const Expr b = next();
     if (head == "+") return a + b;
     if (head == "-") return a - b;
     if (head == "*") return a * b;

@@ -53,7 +53,7 @@ std::string save(const Document& doc, const std::string& path, const SceneState&
 }
 
 std::variant<SavedScene, FileError> open(const std::string& path) {
-    std::ifstream file(filePath(path), std::ios::binary);
+    std::ifstream file(filePath(path), std::ios::binary);  // NOLINT(misc-const-correctness): reading moves it on, through its buffer
     if (!file) return FileError{0, std::format("could not open \"{}\"", path)};
     std::ostringstream text;
     text << file.rdbuf();

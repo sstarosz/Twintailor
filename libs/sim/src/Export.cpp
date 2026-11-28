@@ -49,9 +49,9 @@ std::string groupName(const std::string& name, std::set<std::string>& taken) {
 
 // The unit of the avatar's file, as the first line names it.
 std::string unitName(double cm) {
-    for (const FileUnit& unit : fileUnits)
-        if (cm == unit.cm) return std::string(unit.name);
-    return "1 unit = " + formatValue(cm, Unit::Length);
+    const auto unit = std::ranges::find(fileUnits, cm, &FileUnit::cm);
+    if (unit != fileUnits.end()) return std::string(unit->name);
+    return std::format("1 unit = {}", formatValue(cm, Unit::Length));
 }
 
 } // namespace

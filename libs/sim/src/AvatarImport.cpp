@@ -11,7 +11,7 @@ constexpr double shortestPerson = 120.0, tallestPerson = 230.0;  // cm
 constexpr double usualPerson = 170.0;
 constexpr double barelyLonger = 0.9;  // a side this much of the longest counts as long as it
 
-Vec3 directionOf(Axis axis) {
+constexpr Vec3 directionOf(Axis axis) {
     switch (axis) {
     case Axis::X: return {1, 0, 0};
     case Axis::Y: return {0, 1, 0};
@@ -26,9 +26,9 @@ Vec3 directionOf(Axis axis) {
 // The file's directions that become the document's x, y and z.
 struct Frame {
     Vec3 right, up, facing;
-    explicit Frame(const AvatarImport& how) : up(directionOf(how.up)), facing(directionOf(how.facing)) { right = cross(up, facing); }
-    Vec3 turn(Vec3 file) const { return {dot(file, right), dot(file, up), dot(file, facing)}; }
-    Vec3 turnBack(Vec3 here) const { return right * here.x + up * here.y + facing * here.z; }
+    constexpr explicit Frame(const AvatarImport& how) : up(directionOf(how.up)), facing(directionOf(how.facing)) { right = cross(up, facing); }
+    constexpr Vec3 turn(Vec3 file) const { return {dot(file, right), dot(file, up), dot(file, facing)}; }
+    constexpr Vec3 turnBack(Vec3 here) const { return right * here.x + up * here.y + facing * here.z; }
 };
 
 // The box of a surface's points; of nothing, a box of no size at the origin.

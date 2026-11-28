@@ -49,8 +49,8 @@ struct PanelMesh {
 
 // Two particles sewn together.
 struct Stitch {
-    uint32_t panelA, pointA;  // panelA and panelB index ClothMesh::panels
-    uint32_t panelB, pointB;
+    uint32_t panelA = 0, pointA = 0;  // panelA and panelB index ClothMesh::panels
+    uint32_t panelB = 0, pointB = 0;
     SeamId seam;
     bool reversed = false;  // its seam sews start to start: the two panels' fronts face opposite ways across it
 };

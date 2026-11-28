@@ -27,7 +27,8 @@ function(twintailor_find_clang_tidy)
 endfunction()
 
 # Checks a target's sources with clang-tidy as they are compiled. The checks are
-# in the .clang-tidy file in the library's folder.
+# in libs/.clang-tidy, whose HeaderFilterRegex names the libraries whose
+# headers are checked: a library that asks for this is named there.
 #
 #   twintailor_clang_tidy(twintailor_core)
 function(twintailor_clang_tidy target)

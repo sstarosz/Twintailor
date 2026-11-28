@@ -59,6 +59,9 @@ What comes next is in the [roadmap](../ROADMAP.md).
 
 ## Editing
 
+- A corner can be dragged, or a value typed, so that an outline crosses itself.
+  Nothing refuses it: the panel has no cloth until the shape is put right, and
+  its drape is lost (Undo brings it back).
 - Delete on a corner works only for corners added with the Point tool; any
   other corner is part of a shape, and the help line names the layer to
   change or remove. Deleting a panel that an instance or a seam uses

@@ -31,12 +31,12 @@ struct Vec2 {
     friend bool operator==(const Vec2&, const Vec2&) = default;
 };
 
-inline Vec2 operator+(Vec2 a, Vec2 b) { return {a.x + b.x, a.y + b.y}; }
-inline Vec2 operator-(Vec2 a, Vec2 b) { return {a.x - b.x, a.y - b.y}; }
-inline Vec2 operator*(Vec2 a, double s) { return {a.x * s, a.y * s}; }
-inline double dot(Vec2 a, Vec2 b) { return a.x * b.x + a.y * b.y; }
+constexpr Vec2 operator+(Vec2 a, Vec2 b) { return {a.x + b.x, a.y + b.y}; }
+constexpr Vec2 operator-(Vec2 a, Vec2 b) { return {a.x - b.x, a.y - b.y}; }
+constexpr Vec2 operator*(Vec2 a, double s) { return {a.x * s, a.y * s}; }
+constexpr double dot(Vec2 a, Vec2 b) { return a.x * b.x + a.y * b.y; }
 // Above 0 when b points counter-clockwise of a, below 0 when clockwise.
-inline double cross(Vec2 a, Vec2 b) { return a.x * b.y - a.y * b.x; }
+constexpr double cross(Vec2 a, Vec2 b) { return a.x * b.y - a.y * b.x; }
 inline double length(Vec2 a) { return std::hypot(a.x, a.y); }
 // The direction of `a`, one long; `a` itself when it has no length.
 inline Vec2 normalized(Vec2 a) {
@@ -44,7 +44,7 @@ inline Vec2 normalized(Vec2 a) {
     return l > 0.0 ? a * (1.0 / l) : a;
 }
 // `a` turned a quarter turn counter-clockwise.
-inline Vec2 leftOf(Vec2 a) { return {-a.y, a.x}; }
+constexpr Vec2 leftOf(Vec2 a) { return {-a.y, a.x}; }
 // The direction at an angle from the x axis, one long; and the angle of a
 // direction, from -pi to pi. Angles in radians, counter-clockwise.
 inline Vec2 unitAt(double angle) { return {std::cos(angle), std::sin(angle)}; }
@@ -69,16 +69,16 @@ inline double distanceToSegment(Vec2 point, Vec2 a, Vec2 b) {
 struct Bounds {
     Vec2 min;
     Vec2 max;
-    Vec2 middle() const { return (min + max) * 0.5; }
+    constexpr Vec2 middle() const { return (min + max) * 0.5; }
     // Grows the box to hold a point too.
-    void include(Vec2 point) {
+    constexpr void include(Vec2 point) {
         min = {std::min(min.x, point.x), std::min(min.y, point.y)};
         max = {std::max(max.x, point.x), std::max(max.y, point.y)};
     }
 };
 
 // The smallest box that holds all the points; empty if there are none.
-inline std::optional<Bounds> bounds(std::span<const Vec2> points) {
+constexpr std::optional<Bounds> bounds(std::span<const Vec2> points) {
     if (points.empty()) return std::nullopt;
     Bounds box{points.front(), points.front()};
     for (const Vec2& point : points) box.include(point);
@@ -93,11 +93,11 @@ struct Vec3 {
     friend bool operator==(const Vec3&, const Vec3&) = default;
 };
 
-inline Vec3 operator+(Vec3 a, Vec3 b) { return {a.x + b.x, a.y + b.y, a.z + b.z}; }
-inline Vec3 operator-(Vec3 a, Vec3 b) { return {a.x - b.x, a.y - b.y, a.z - b.z}; }
-inline Vec3 operator*(Vec3 a, double s) { return {a.x * s, a.y * s, a.z * s}; }
-inline double dot(Vec3 a, Vec3 b) { return a.x * b.x + a.y * b.y + a.z * b.z; }
-inline Vec3 cross(Vec3 a, Vec3 b) { return {a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x}; }
+constexpr Vec3 operator+(Vec3 a, Vec3 b) { return {a.x + b.x, a.y + b.y, a.z + b.z}; }
+constexpr Vec3 operator-(Vec3 a, Vec3 b) { return {a.x - b.x, a.y - b.y, a.z - b.z}; }
+constexpr Vec3 operator*(Vec3 a, double s) { return {a.x * s, a.y * s, a.z * s}; }
+constexpr double dot(Vec3 a, Vec3 b) { return a.x * b.x + a.y * b.y + a.z * b.z; }
+constexpr Vec3 cross(Vec3 a, Vec3 b) { return {a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x}; }
 inline double length(Vec3 a) { return std::sqrt(dot(a, a)); }
 // The direction of `a`, one long; `a` itself when it has no length.
 inline Vec3 normalized(Vec3 a) {
@@ -109,16 +109,16 @@ inline Vec3 normalized(Vec3 a) {
 struct Bounds3 {
     Vec3 min;
     Vec3 max;
-    Vec3 middle() const { return (min + max) * 0.5; }
+    constexpr Vec3 middle() const { return (min + max) * 0.5; }
     // Grows the box to hold a point too.
-    void include(Vec3 point) {
+    constexpr void include(Vec3 point) {
         min = {std::min(min.x, point.x), std::min(min.y, point.y), std::min(min.z, point.z)};
         max = {std::max(max.x, point.x), std::max(max.y, point.y), std::max(max.z, point.z)};
     }
 };
 
 // The smallest box that holds all the points; empty if there are none.
-inline std::optional<Bounds3> bounds(std::span<const Vec3> points) {
+constexpr std::optional<Bounds3> bounds(std::span<const Vec3> points) {
     if (points.empty()) return std::nullopt;
     Bounds3 box{points.front(), points.front()};
     for (const Vec3& point : points) box.include(point);

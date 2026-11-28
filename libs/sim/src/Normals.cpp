@@ -27,7 +27,7 @@ std::vector<std::vector<Vec3>> clothNormals(const ClothMesh& mesh, const Placeme
     // points towards its group's first, and says whether it is turned round
     // against the one it points to.
     std::vector<std::uint32_t> towards(first.back());
-    std::iota(towards.begin(), towards.end(), 0u);
+    std::iota(towards.begin(), towards.end(), 0U);  // NOLINT(modernize-use-ranges): GCC 13 has no std::ranges::iota
     std::vector<char> turned(first.back(), 0);
     const auto firstOfGroup = [&](std::uint32_t particle) {
         bool flipped = false;
@@ -49,7 +49,7 @@ std::vector<std::vector<Vec3>> clothNormals(const ClothMesh& mesh, const Placeme
         const auto [groupB, flippedB] = firstOfGroup(first[b] + stitch.pointB);
         if (groupA != groupB) {
             towards[groupB] = groupA;
-            turned[groupB] = (flippedA != flippedB) != stitch.reversed;
+            turned[groupB] = static_cast<char>((flippedA != flippedB) != stitch.reversed);
         }
         members.push_back({stitch.panelA, stitch.pointA});
         members.push_back({stitch.panelB, stitch.pointB});

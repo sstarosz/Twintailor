@@ -41,9 +41,9 @@ void frames(session::Session& session, int count) {
 
 // Puts the project's avatar in the session and waits until it can be collided with.
 void onTheAvatar(session::Session& session) {
-    LoadedSurface loaded = loadObj(project::avatarPath());
-    REQUIRE(loaded.problem.empty());
-    REQUIRE(tests::change(session, [&](Document& doc) { doc.setAvatar(std::make_shared<const Avatar>(avatarOf(loaded.surface, "avatarV1.obj"))); },
+    const auto loaded = loadObj(project::avatarPath());
+    REQUIRE(loaded.has_value());
+    REQUIRE(tests::change(session, [&](Document& doc) { doc.setAvatar(std::make_shared<const Avatar>(avatarOf(*loaded, "avatarV1.obj"))); },
                                    {.touches = session::Touches::PlacementOnly}));
     for (int i = 0; i < 1000 && !session.bodyReady(); ++i) {
         session.update();
@@ -56,10 +56,10 @@ void onTheAvatar(session::Session& session) {
 
 TEST_CASE("the project's avatar is a body")
 {
-    const LoadedSurface loaded = loadObj(project::avatarPath());
-    REQUIRE(loaded.problem.empty());
-    EXPECT((!loadObj(project::avatarPath() + ".missing").problem.empty()), "a file that is not there is reported");
-    EXPECT((loaded.surface.triangles.size() > 10000), "it is read whole");
+    const auto loaded = loadObj(project::avatarPath());
+    REQUIRE(loaded.has_value());
+    EXPECT((!loadObj(project::avatarPath() + ".missing")), "a file that is not there is reported");
+    EXPECT((loaded->triangles.size() > 10000), "it is read whole");
     const Body& body = project::avatar();
     EXPECT((distanceTo(body, {0, project::avatarWaist, 0}) < -3.0), "the middle of the waist is well inside");
     EXPECT((distanceTo(body, {0, project::avatarWaist, 40}) > 20.0), "a point in front is outside");

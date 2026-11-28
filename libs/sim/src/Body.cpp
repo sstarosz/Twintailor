@@ -7,8 +7,8 @@
 #include <atomic>
 #include <charconv>
 #include <cmath>
-#include <cstring>
 #include <exception>
+#include <format>
 #include <fstream>
 #include <limits>
 #include <mutex>
@@ -75,7 +75,7 @@ public:
     }
 
 private:
-    static bool blank(char c) { return c == ' ' || c == '\t' || c == '\r' || c == '\f' || c == '\v'; }
+    static constexpr bool blank(char c) { return c == ' ' || c == '\t' || c == '\r' || c == '\f' || c == '\v'; }
 
     const char* at_;
     const char* end_;
@@ -92,10 +92,9 @@ bool startsWith(std::string_view word, Number& value) {
 template <class Each>
 void forLines(std::string_view text, const Each& each) {
     while (!text.empty()) {
-        const auto* newline = static_cast<const char*>(std::memchr(text.data(), '\n', text.size()));
-        const std::size_t length = newline ? static_cast<std::size_t>(newline - text.data()) : text.size();
-        if (!each(text.substr(0, length))) return;
-        text.remove_prefix(newline ? length + 1 : length);
+        const std::size_t newline = text.find('\n');
+        if (!each(text.substr(0, newline))) return;
+        text.remove_prefix(newline == std::string_view::npos ? text.size() : newline + 1);
     }
 }
 
@@ -123,7 +122,7 @@ void read(ObjPiece& piece, std::vector<Vec3>& points) {
     std::size_t lineNumber = piece.linesBefore;
     std::size_t known = piece.pointsBefore;  // vertices up to this line
     const auto refuse = [&](const char* why) {
-        piece.problem = "line " + std::to_string(lineNumber) + ": " + why;
+        piece.problem = std::format("line {}: {}", lineNumber, why);
         return false;
     };
     forLines(piece.text, [&](std::string_view text) {
@@ -141,7 +140,7 @@ void read(ObjPiece& piece, std::vector<Vec3>& points) {
             for (std::string_view corner = line.word(); !corner.empty(); corner = line.word()) {
                 long long index = 0;
                 if (!startsWith(corner, index)) index = 0;
-                const long long before = static_cast<long long>(known);
+                const auto before = static_cast<long long>(known);
                 if (index < 0) index = before + index + 1;  // counted back from the latest vertex
                 if (index < 1 || index > before) return refuse("a face names a vertex that is not there");
                 corners.push_back(static_cast<uint32_t>(index - 1));
@@ -154,7 +153,7 @@ void read(ObjPiece& piece, std::vector<Vec3>& points) {
 
 } // namespace
 
-LoadedSurface readObj(std::string_view text) {
+std::expected<BodySurface, std::string> readObj(std::string_view text) {
     // Cut at line ends into pieces of about a megabyte or more, for the cores to read side by side.
     const std::size_t aim = std::max<std::size_t>(text.size() / (4 * threadsToUse()), 1 << 20);
     std::vector<ObjPiece> pieces;
@@ -173,31 +172,31 @@ LoadedSurface readObj(std::string_view text) {
         points += piece.points;
     }
 
-    LoadedSurface loaded;
-    loaded.surface.points.resize(points);
-    spread(pieces.size(), [&](std::size_t i) { read(pieces[i], loaded.surface.points); });
+    BodySurface surface;
+    surface.points.resize(points);
+    spread(pieces.size(), [&](std::size_t i) { read(pieces[i], surface.points); });
     std::size_t triangles = 0;
     for (const ObjPiece& piece : pieces) {
-        if (!piece.problem.empty()) return {.surface = {}, .problem = piece.problem};  // the first in the file
+        if (!piece.problem.empty()) return std::unexpected(piece.problem);  // the first in the file
         triangles += piece.triangles.size();
     }
-    loaded.surface.triangles.reserve(triangles);
-    for (const ObjPiece& piece : pieces) loaded.surface.triangles.insert(loaded.surface.triangles.end(), piece.triangles.begin(), piece.triangles.end());
-    if (loaded.surface.triangles.empty()) loaded.problem = "it has no faces";
-    return loaded;
+    surface.triangles.reserve(triangles);
+    for (const ObjPiece& piece : pieces) surface.triangles.insert(surface.triangles.end(), piece.triangles.begin(), piece.triangles.end());
+    if (surface.triangles.empty()) return std::unexpected("it has no faces");
+    return surface;
 }
 
-LoadedSurface loadObj(const std::string& path) {
+std::expected<BodySurface, std::string> loadObj(const std::string& path) {
     // All of it at once, straight into the string it is read from.
     std::ifstream file(filePath(path), std::ios::binary | std::ios::ate);
     const std::streamoff size = file ? static_cast<std::streamoff>(file.tellg()) : -1;
-    if (size < 0) return {.surface = {}, .problem = "could not open \"" + path + "\""};
+    if (size < 0) return std::unexpected(std::format("could not open \"{}\"", path));
     std::string text(static_cast<std::size_t>(size), '\0');
     file.seekg(0);
-    if (!file.read(text.data(), size)) return {.surface = {}, .problem = "could not read \"" + path + "\""};
-    LoadedSurface loaded = readObj(text);
-    if (!loaded.problem.empty()) loaded.problem = "\"" + path + "\": " + loaded.problem;
-    return loaded;
+    if (!file.read(text.data(), size)) return std::unexpected(std::format("could not read \"{}\"", path));
+    std::expected<BodySurface, std::string> surface = readObj(text);
+    if (!surface) return std::unexpected(std::format("\"{}\": {}", path, surface.error()));
+    return surface;
 }
 
 // ---- The avatar of a document ----------------------------------------------
@@ -213,7 +212,7 @@ constexpr double usualBand = 4.0_cm;   // how far from the surface its distances
 constexpr double mostGridPoints = 6.0e7;
 
 // The point of triangle abc nearest to p.
-Vec3 nearestOn(Vec3 p, Vec3 a, Vec3 b, Vec3 c) {
+constexpr Vec3 nearestOn(Vec3 p, Vec3 a, Vec3 b, Vec3 c) {
     const Vec3 ab = b - a, ac = c - a, ap = p - a;
     const double d1 = dot(ab, ap), d2 = dot(ac, ap);
     if (d1 <= 0.0 && d2 <= 0.0) return a;
@@ -251,7 +250,7 @@ DistanceField::DistanceField(const BodySurface& surface, Progress* progress) : c
         cell_ = cell_ * std::cbrt(points / mostGridPoints) * 1.01;
         band_ = std::max(band_, 2.0 * cell_);
     }
-    const float unknown = std::numeric_limits<float>::quiet_NaN();
+    constexpr float unknown = std::numeric_limits<float>::quiet_NaN();
     distance_.assign(static_cast<std::size_t>(nx_) * ny_ * nz_, unknown);
     if (!measure(surface, progress)) {  // called off: nothing of it is kept
         distance_.clear();
@@ -275,13 +274,13 @@ DistanceField::DistanceField(const BodySurface& surface, Progress* progress) : c
         const uint32_t from = reached.back();
         reached.pop_back();
         const int x = static_cast<int>(from % nx_), y = static_cast<int>((from / nx_) % ny_), z = static_cast<int>(from / (static_cast<std::size_t>(nx_) * ny_));
-        const int next[6][3] = {{x - 1, y, z}, {x + 1, y, z}, {x, y - 1, z}, {x, y + 1, z}, {x, y, z - 1}, {x, y, z + 1}};
+        const std::array<std::array<int, 3>, 6> next{{{x - 1, y, z}, {x + 1, y, z}, {x, y - 1, z}, {x, y + 1, z}, {x, y, z - 1}, {x, y, z + 1}}};
         for (const auto& n : next) {
             if (n[0] < 0 || n[1] < 0 || n[2] < 0 || n[0] >= nx_ || n[1] >= ny_ || n[2] >= nz_) continue;
             const std::size_t i = indexOf(n[0], n[1], n[2]);
             if (seen[i]) continue;
             if (std::isnan(distance_[i])) distance_[i] = static_cast<float>(band_);
-            else if (distance_[i] <= 0.0f) continue;  // the surface: no way through
+            else if (distance_[i] <= 0.0F) continue;  // the surface: no way through
             seen[i] = 1;
             reached.push_back(static_cast<uint32_t>(i));
         }
@@ -300,7 +299,7 @@ DistanceField::DistanceField(const BodySurface& surface, Progress* progress) : c
                 if (z + 1 < nz_) most = std::max(most, std::abs(at(x, y, z + 1) - here));
             }
     steepest_ = most / cell_;
-    if (progress) progress->done = 1.0f;
+    if (progress) progress->done = 1.0F;
 }
 
 // Every grid point within the band of a triangle gets its distance to the
@@ -311,7 +310,7 @@ bool DistanceField::measure(const BodySurface& surface, Progress* progress) {
     // How squarely each grid point faces its nearest triangle so far: between
     // two triangles equally near (across their shared edge), the one faced
     // more squarely tells the side correctly.
-    std::vector<float> facing(distance_.size(), 0.0f);
+    std::vector<float> facing(distance_.size(), 0.0F);
 
     const int height = std::max(1, ny_ / static_cast<int>(threadsToUse() * 4));  // of a slab, in grid points; several per thread, as some take longer
     const int slabs = (ny_ + height - 1) / height;
@@ -332,7 +331,7 @@ bool DistanceField::measure(const BodySurface& surface, Progress* progress) {
         std::size_t counted = 0;
         // The last twentieth of the whole is what follows the triangles.
         const auto report = [&] {
-            const float now = 0.95f * static_cast<float>(finished += counted) / static_cast<float>(listed);
+            const float now = 0.95F * static_cast<float>(finished += counted) / static_cast<float>(listed);
             counted = 0;
             // Threads report side by side: only ever forwards.
             for (float was = progress->done; was < now && !progress->done.compare_exchange_weak(was, now);) {}

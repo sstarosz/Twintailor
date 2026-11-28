@@ -7,6 +7,7 @@
 #include <cmath>
 #include <limits>
 #include <map>
+#include <numbers>
 #include <utility>
 
 #include "Arranging.h"
@@ -16,7 +17,7 @@ namespace twintailor::sim {
 
 namespace {
 
-constexpr uint32_t none = 0xFFFFFFFFu;
+constexpr uint32_t none = 0xFFFFFFFFU;
 constexpr double outOfReach = std::numeric_limits<double>::infinity();  // a body too far to be met this step
 constexpr double stepSeconds = 1.0 / 60.0;  // how far Cloth::step moves time on
 constexpr int subSteps = 30;
@@ -37,7 +38,7 @@ Cloth::Cloth(const ClothMesh& mesh, const Placement& start, Fabric fabric) : fab
     for (std::size_t p = 0; p < mesh.panels.size(); ++p) {
         const PanelMesh& panel = mesh.panels[p];
         if (p >= start.size() || start[p].size() != panel.points.size() || panel.triangles.empty()) continue;
-        const uint32_t first = static_cast<uint32_t>(at_.size());
+        const auto first = static_cast<uint32_t>(at_.size());
         firstOf_[p] = first;
         at_.insert(at_.end(), start[p].begin(), start[p].end());
         panelOf_.insert(panelOf_.end(), panel.points.size(), static_cast<uint32_t>(p));
@@ -52,7 +53,7 @@ Cloth::Cloth(const ClothMesh& mesh, const Placement& start, Fabric fabric) : fab
         for (const std::array<uint32_t, 3>& t : panel.triangles) {
             const Vec2 a = panel.points[t[0]], b = panel.points[t[1]], c = panel.points[t[2]];
             const double area = std::abs(cross(b - a, c - a)) / 2.0;
-            for (uint32_t corner : t) mass[corner] += area * fabric_.weight / 3.0;
+            for (const uint32_t corner : t) mass[corner] += area * fabric_.weight / 3.0;
             for (int i = 0; i < 3; ++i) {
                 const uint32_t from = t[i], to = t[(i + 1) % 3], far = t[(i + 2) % 3];
                 const auto side = std::minmax(from, to);
@@ -65,7 +66,7 @@ Cloth::Cloth(const ClothMesh& mesh, const Placement& start, Fabric fabric) : fab
                 }
             }
         }
-        for (double m : mass) lightness_.push_back(m > 0.0 ? 1.0 / m : 0.0);
+        for (const double m : mass) lightness_.push_back(m > 0.0 ? 1.0 / m : 0.0);
     }
     before_ = at_;
     speed_.assign(at_.size(), Vec3{});
@@ -89,8 +90,9 @@ Cloth::Cloth(const ClothMesh& mesh, const Placement& start, Fabric fabric) : fab
         std::vector<double> lengths;
         lengths.reserve(edges_.size());
         for (const Link& edge : edges_) lengths.push_back(edge.rest);
-        std::nth_element(lengths.begin(), lengths.begin() + lengths.size() / 2, lengths.end());
-        apart_ = 0.6 * lengths[lengths.size() / 2];
+        const auto median = lengths.begin() + std::ssize(lengths) / 2;
+        std::ranges::nth_element(lengths, median);
+        apart_ = 0.6 * *median;
     }
 }
 
@@ -149,7 +151,7 @@ void Cloth::findClosePairs(double fastestNow) {
     // step to step.
     const std::size_t table = std::bit_ceil(at_.size() * 2 + 1);
     const auto slot = [mask = table - 1](std::int64_t x, std::int64_t y, std::int64_t z) {
-        std::uint64_t h = static_cast<std::uint64_t>(x) * 92837111ull ^ static_cast<std::uint64_t>(y) * 689287499ull ^ static_cast<std::uint64_t>(z) * 283923481ull;
+        std::uint64_t h = static_cast<std::uint64_t>(x) * 92837111ULL ^ static_cast<std::uint64_t>(y) * 689287499ULL ^ static_cast<std::uint64_t>(z) * 283923481ULL;
         h ^= h >> 29;  // the high bits too, which a mask alone would not see
         return static_cast<std::size_t>(h & mask);
     };
@@ -218,7 +220,7 @@ public:
         for (std::size_t t = 0; t < mesh.triangles.size(); ++t) {
             const auto& corners = mesh.triangles[t];
             Bounds around{mesh.points[corners[0]], mesh.points[corners[0]]};
-            for (uint32_t c : corners) around.include(mesh.points[c]);
+            for (const uint32_t c : corners) around.include(mesh.points[c]);
             for (int row = rowOf(around.min.y); row <= rowOf(around.max.y); ++row)
                 for (int column = columnOf(around.min.x); column <= columnOf(around.max.x); ++column)
                     cells_[static_cast<std::size_t>(row) * columns_ + column].push_back(static_cast<uint32_t>(t));
@@ -230,12 +232,12 @@ public:
         std::array<uint32_t, 3> corners{};
         std::array<double, 3> weight{1.0, 0.0, 0.0};
         // A value at the spot, from the values at the mesh's points.
-        Vec3 blend(const Vec3* values) const { return values[corners[0]] * weight[0] + values[corners[1]] * weight[1] + values[corners[2]] * weight[2]; }
+        constexpr Vec3 blend(const Vec3* values) const { return values[corners[0]] * weight[0] + values[corners[1]] * weight[1] + values[corners[2]] * weight[2]; }
     };
     Found find(Vec2 spot) const {
         if (cells_.empty()) return {};
         if (spot.x >= box_.min.x && spot.x <= box_.max.x && spot.y >= box_.min.y && spot.y <= box_.max.y)
-            for (uint32_t t : cells_[static_cast<std::size_t>(rowOf(spot.y)) * columns_ + columnOf(spot.x)]) {
+            for (const uint32_t t : cells_[static_cast<std::size_t>(rowOf(spot.y)) * columns_ + columnOf(spot.x)]) {
                 const std::array<double, 3> weight = weights(t, spot);
                 if (weight[0] >= -1e-9 && weight[1] >= -1e-9 && weight[2] >= -1e-9) return {mesh_.triangles[t], weight};
             }
@@ -298,12 +300,12 @@ Cloth Cloth::continued(const ClothMesh& mesh, const Placement& arrangedNow, cons
         const PanelMesh& panel = mesh.panels[p];
         speed[p].assign(panel.points.size(), Vec3{});
         if (start[p].size() != panel.points.size()) continue;
-        const auto motion = std::find_if(moved.begin(), moved.end(), [&](const Moved& m) { return m.panel == panel.panel; });
+        const auto motion = std::ranges::find(moved, panel.panel, &Moved::panel);
         // The same panel in the cloth so far, if it was part of it.
-        std::size_t old = 0;
-        while (old < beforeMesh.panels.size() && !(beforeMesh.panels[old].panel == panel.panel)) ++old;
+        const auto earlier = std::ranges::find(beforeMesh.panels, panel.panel, &PanelMesh::panel);
+        const auto old = static_cast<std::size_t>(earlier - beforeMesh.panels.begin());
         if (old >= beforeMesh.panels.size() || old >= before.firstOf_.size() || before.firstOf_[old] == none) continue;
-        const PanelMesh& was = beforeMesh.panels[old];
+        const PanelMesh& was = *earlier;
         const Vec3* wasAt = before.at_.data() + before.firstOf_[old];
         const Vec3* wasSpeed = before.speed_.data() + before.firstOf_[old];
         const Locator locator(was);
@@ -330,7 +332,7 @@ Cloth Cloth::continued(const ClothMesh& mesh, const Placement& arrangedNow, cons
     }
     Cloth cloth(mesh, start, before.fabric_);
     for (std::size_t p = 0; p < mesh.panels.size(); ++p)
-        if (cloth.firstOf_[p] != none) std::copy(speed[p].begin(), speed[p].end(), cloth.speed_.begin() + cloth.firstOf_[p]);
+        if (cloth.firstOf_[p] != none) std::ranges::copy(speed[p], cloth.speed_.begin() + cloth.firstOf_[p]);
     cloth.time_ = before.time_;
     return cloth;
 }
@@ -393,7 +395,7 @@ void Cloth::solve(const std::vector<Link>& links) {
 }
 
 void Cloth::step(const Body& body) {
-    const double h = stepSeconds / subSteps;
+    constexpr double h = stepSeconds / subSteps;
     const double thickness = fabric_.thickness;
 
     // What each particle could reach during this step: only that is looked at
@@ -406,7 +408,7 @@ void Cloth::step(const Body& body) {
     // How much nearer the body can come, at most, for each cm a particle
     // moves: what the grid of its distances allows.
     const DistanceField* const field = body.field.get();
-    const double nearing = field ? std::max(1.0, std::sqrt(3.0) * field->steepest()) : 1.0;
+    const double nearing = field ? std::max(1.0, std::numbers::sqrt3 * field->steepest()) : 1.0;
     for (std::size_t i = 0; field && i < at_.size(); ++i) {
         if (lightness_[i] == 0.0) continue;
         if (const double away = field->contact(at_[i]).distance; away < reach) clearance_[i] = away;
@@ -477,7 +479,7 @@ void Cloth::step(const Body& body) {
             // pushed out is also held back sideways, by friction.
             for (std::size_t i = 0; i < at_.size(); ++i) {
                 if (lightness_[i] == 0.0) continue;
-                const bool bodyInReach = clearance_[i] < outOfReach;
+                const bool bodyInReach = field && clearance_[i] < outOfReach;
                 if (!bodyInReach && at_[i].y >= thickness) continue;  // nothing within reach
                 const auto pushOut = [&](Vec3 outward, double depth) {
                     at_[i] = at_[i] + outward * depth;
@@ -492,7 +494,8 @@ void Cloth::step(const Body& body) {
                     // push it out. Most of a garment is clear most of the time.
                     const Vec3 moved = at_[i] - stepFrom_[i];
                     const double room = clearance_[i] - thickness;
-                    if (!(room > 0.0 && nearing * nearing * dot(moved, moved) < room * room)) {
+                    const bool clear = room > 0.0 && nearing * nearing * dot(moved, moved) < room * room;
+                    if (!clear) {
                         const Contact contact = field->contact(at_[i]);
                         if (contact.distance < thickness) pushOut(contact.outward, thickness - contact.distance);
                     }
@@ -516,7 +519,7 @@ void Cloth::step(const Body& body) {
     measureOpenSeams();
     checkTheSeams();
     for (std::size_t p = 0; p < firstOf_.size(); ++p)
-        if (firstOf_[p] != none) std::copy_n(at_.begin() + firstOf_[p], positions_[p].size(), positions_[p].begin());
+        if (firstOf_[p] != none) std::ranges::copy_n(at_.begin() + firstOf_[p], std::ssize(positions_[p]), positions_[p].begin());
 }
 
 double Cloth::fastest() const {
@@ -527,9 +530,9 @@ double Cloth::fastest() const {
 
 void Cloth::checkTheSeams() {
     if (seamsClosed_) return;
-    if (std::any_of(threads_.begin(), threads_.end(), [](const Thread& t) { return t.holds && t.left > 0.0; })) return;
+    if (std::ranges::any_of(threads_, [](const Thread& t) { return t.holds && t.left > 0.0; })) return;
     if (drawnInAt_ < 0.0) drawnInAt_ = time_;
-    const bool allClosed = std::all_of(threads_.begin(), threads_.end(), [&](const Thread& t) { return !t.holds || gapOf(t) <= closedWithin; });
+    const bool allClosed = std::ranges::all_of(threads_, [&](const Thread& t) { return !t.holds || gapOf(t) <= closedWithin; });
     seamsClosed_ = allClosed || time_ - drawnInAt_ >= givingUpAfter;
     if (seamsClosed_ && !allClosed) listOpenSeams();
 }
@@ -538,7 +541,7 @@ void Cloth::listOpenSeams() {
     open_.clear();
     for (const Thread& thread : threads_) {
         if (!thread.holds || gapOf(thread) <= joinedWithin) continue;
-        if (std::none_of(open_.begin(), open_.end(), [&](const OpenSeam& open) { return open.seam == thread.seam; })) open_.push_back({thread.seam});
+        if (std::ranges::find(open_, thread.seam, &OpenSeam::seam) == open_.end()) open_.push_back({thread.seam});
     }
     measureOpenSeams();
 }
@@ -554,9 +557,7 @@ void Cloth::measureOpenSeams() {
 }
 
 bool Cloth::sound() const {
-    for (const Vec3& p : at_)
-        if (!std::isfinite(p.x) || !std::isfinite(p.y) || !std::isfinite(p.z)) return false;
-    return true;
+    return std::ranges::all_of(at_, [](const Vec3& p) { return std::isfinite(p.x) && std::isfinite(p.y) && std::isfinite(p.z); });
 }
 
 } // namespace twintailor::sim

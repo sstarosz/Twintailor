@@ -2,8 +2,8 @@
 // The body the cloth is put on: an avatar's surface read from a file, made
 // ready to collide with.
 //
-//   sim::LoadedSurface avatar = sim::loadObj("assets/avatarV1.obj");
-//   sim::Body body = sim::bodyFrom(avatar.surface);
+//   auto avatar = sim::loadObj("assets/avatarV1.obj");   // the surface, or why not
+//   sim::Body body = sim::bodyFrom(*avatar);
 //   sim::distanceTo(body, point)    // negative inside the body
 //
 // The body stands on the floor (y = 0) at x = 0, z = 0, facing +z.
@@ -11,6 +11,7 @@
 #include <array>
 #include <atomic>
 #include <cstdint>
+#include <expected>
 #include <memory>
 #include <string>
 #include <string_view>
@@ -41,22 +42,19 @@ struct Contact {
 
 // ---- A body from a file ----------------------------------------------------
 //
-//   sim::LoadedSurface avatar = sim::loadObj("assets/avatarV1.obj");
-//   if (avatar.problem.empty()) body = sim::bodyFrom(avatar.surface);
+//   auto avatar = sim::loadObj("assets/avatarV1.obj");
+//   if (avatar) body = sim::bodyFrom(*avatar);
+//   else say(avatar.error());
 //
 // The numbers are read as the file has them; AvatarImport.h makes them cm, y
 // up and facing +z. The surface should be closed, with its faces
 // counter-clockwise seen from outside, as modelling programs export them.
 
-struct LoadedSurface {
-    BodySurface surface;
-    std::string problem;  // why the file could not be used; empty if it could
-};
-// The vertices and faces of a Wavefront OBJ file's text. Faces with more
-// than three corners are split into triangles.
-LoadedSurface readObj(std::string_view text);
+// The vertices and faces of a Wavefront OBJ file's text, or why it cannot be
+// used. Faces with more than three corners are split into triangles.
+std::expected<BodySurface, std::string> readObj(std::string_view text);
 // The same, read from a file; the path is UTF-8.
-LoadedSurface loadObj(const std::string& path);
+std::expected<BodySurface, std::string> loadObj(const std::string& path);
 
 // ---- The avatar of a document ----------------------------------------------
 // A file's surface as the avatar a document holds (Document::setAvatar), under
@@ -72,7 +70,7 @@ Avatar avatarOf(const BodySurface& file, std::string name, const AvatarImport& r
 //   progress.done          // from 0 to 1
 //   progress.stop = true;  // soon over, with a body that is nothing
 struct Progress {
-    std::atomic<float> done{0.0f};
+    std::atomic<float> done{0.0F};
     std::atomic<bool> stop{false};
 };
 

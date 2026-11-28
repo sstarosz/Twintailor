@@ -103,7 +103,7 @@ Vec2 anchorAfterChange(const Document& doc, PanelId panel, const Pattern& before
         const Vec2 a = pattern.vertices[e.start].position, b = pattern.vertices[e.end].position;
         return (a + b) * 0.5;
     };
-    for (SeamId id : doc.seams()) {
+    for (const SeamId id : doc.seams()) {
         const Seam& seam = doc.get(id);
         for (const SeamSide& side : {seam.a, seam.b}) {
             if (!(side.panel == panel) || !before.contains(side.edge) || !after.contains(side.edge)) continue;
@@ -111,7 +111,7 @@ Vec2 anchorAfterChange(const Document& doc, PanelId panel, const Pattern& before
             sewn.push_back({to - from, std::abs(after.length(side.edge) - before.length(side.edge)) < 0.01_cm});
         }
     }
-    const bool someKeptTheirLength = std::any_of(sewn.begin(), sewn.end(), [](const SewnEdge& m) { return m.sameLength; });
+    const bool someKeptTheirLength = std::ranges::any_of(sewn, &SewnEdge::sameLength);
     Vec2 by{};
     int counted = 0;
     for (const SewnEdge& m : sewn)

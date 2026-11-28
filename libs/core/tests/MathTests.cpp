@@ -86,3 +86,18 @@ TEST_CASE("a point's distance to a segment is to the nearest of its points, an e
     EXPECT_NEAR(distanceToSegment({-3.0, -4.0}, a, b), 5.0, "and before the other");
     EXPECT_NEAR(distanceToSegment({3.0, 4.0}, a, a), 5.0, "a segment of no length is a point");
 }
+
+// Worked out while this file is compiled, where undefined behaviour stops the
+// build: what these say cannot even be built if it is not so.
+namespace {
+
+static_assert(Vec2{3.0, 4.0} + Vec2{1.0, 2.0} * 2.0 - Vec2{1.0, 1.0} == Vec2{4.0, 7.0}, "vectors in the plane");
+static_assert(cross(Vec2{1.0, 0.0}, leftOf(Vec2{1.0, 0.0})) == 1.0 && dot(Vec2{2.0, 0.0}, leftOf(Vec2{2.0, 0.0})) == 0.0, "left of a direction");
+static_assert(cross(Vec3{1.0, 0.0, 0.0}, Vec3{0.0, 1.0, 0.0}) + Vec3{1.0, 1.0, 1.0} * 2.0 - Vec3{2.0, 2.0, 2.0} == Vec3{0.0, 0.0, 1.0}, "vectors in space");
+constexpr std::array corners{Vec2{3.0, -2.0}, Vec2{-1.0, 5.0}};
+static_assert(bounds(corners)->middle() == Vec2{1.0, 1.5}, "the box of points, and its middle");
+constexpr std::array deep{Vec3{3.0, -2.0, 4.0}, Vec3{-1.0, 5.0, 6.0}};
+static_assert(bounds(deep)->middle() == Vec3{1.0, 1.5, 5.0}, "in space too");
+static_assert(!bounds(std::span<const Vec2>{}), "no points, no box");
+
+} // namespace

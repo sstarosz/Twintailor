@@ -19,7 +19,7 @@ namespace twintailor::tests {
 // points round it (6 at least).
 inline BodySurface limb(Vec3 from, Vec3 to, double fromRadius, double toRadius, int around = 14) {
     around = std::max(around, 6);
-    const int rings = 4;  // from an end's pole to its widest ring
+    constexpr int rings = 4;  // from an end's pole to its widest ring
     BodySurface surface;
     Vec3 along = to - from;
     const double span = length(along);

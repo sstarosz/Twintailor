@@ -151,7 +151,7 @@ bool stillMade(OpId operation, const std::vector<OpId>& via, const Document& doc
 // after. Every one of them must still be there.
 std::string viaWords(const std::vector<OpId>& via, const Document& doc) {
     std::string words;
-    for (OpId op : via) {
+    for (const OpId op : via) {
         const OpData& passed = doc.get(op);
         if (std::holds_alternative<Cut>(passed)) words += "far part of ";
         else if (std::holds_alternative<AddPoint>(passed)) words += "part after the point of ";

@@ -5,6 +5,7 @@
 #include <cmath>
 #include <exception>
 #include <limits>
+#include <numbers>
 #include <optional>
 
 #include <CDT.h>
@@ -112,7 +113,7 @@ struct EdgeKey {
 class PieceCounts {
 public:
     PieceCounts(const Document& doc, const Result& shapes, double fallbackDistance, const std::vector<PanelId>& tooLarge) {
-        const auto refused = [&](PanelId panel) { return std::find(tooLarge.begin(), tooLarge.end(), panel) != tooLarge.end(); };
+        const auto refused = [&](PanelId panel) { return std::ranges::find(tooLarge, panel) != tooLarge.end(); };
         for (const SeamResult& sewn : shapes.seams) {
             if (!sewn.sewn() || !doc.contains(sewn.seam)) continue;
             const Seam& seam = doc.get(sewn.seam);
@@ -132,15 +133,15 @@ public:
 
     // 0 when the edge is in no seam.
     std::size_t of(const EdgeKey& key) const {
-        for (std::size_t i = 0; i < keys_.size(); ++i)
-            if (keys_[i] == key) return pieces_[i];
-        return 0;
+        const std::size_t i = find(key);
+        return i < keys_.size() ? pieces_[i] : 0;
     }
 
 private:
+    // Where an edge is among the sewn ones; their number for one that is not.
+    std::size_t find(const EdgeKey& key) const { return static_cast<std::size_t>(std::ranges::find(keys_, key) - keys_.begin()); }
     std::size_t indexOf(const EdgeKey& key, double length, double distance) {
-        for (std::size_t i = 0; i < keys_.size(); ++i)
-            if (keys_[i] == key) return i;
+        if (const std::size_t i = find(key); i < keys_.size()) return i;
         keys_.push_back(key);
         length_.push_back(length);
         distance_.push_back(distance);
@@ -174,10 +175,9 @@ PanelMesh meshPanel(PanelId panel, const Pattern& pattern, const Outline& outlin
     std::vector<uint32_t> cornerPoint(pattern.vertices.size());
     for (std::size_t i = 0; i < pattern.vertices.size(); ++i) {
         const Vec2 at = pattern.vertices[i].position;
-        std::size_t same = 0;
-        while (same < mesh.points.size() && length(at - mesh.points[same]) >= weld) ++same;
-        if (same == mesh.points.size()) mesh.points.push_back(at);
-        cornerPoint[i] = static_cast<uint32_t>(same);
+        const auto same = std::ranges::find_if(mesh.points, [&](Vec2 point) { return length(at - point) < weld; });
+        cornerPoint[i] = static_cast<uint32_t>(same - mesh.points.begin());
+        if (same == mesh.points.end()) mesh.points.push_back(at);
     }
 
     // Then how many pieces each edge is cut into: nothing is put along an
@@ -221,7 +221,7 @@ PanelMesh meshPanel(PanelId panel, const Pattern& pattern, const Outline& outlin
 
     // How large the mesh would be.
     const Bounds box = *bounds(mesh.points);
-    const double rowHeight = d * std::sqrt(3.0) / 2.0;
+    const double rowHeight = d * std::numbers::sqrt3 / 2.0;
     if ((box.max.x - box.min.x) / d * ((box.max.y - box.min.y) / rowHeight) > static_cast<double>(mostPoints)) {
         mesh.problem = panelTooLarge;
         return mesh;
@@ -255,12 +255,14 @@ PanelMesh meshPanel(PanelId panel, const Pattern& pattern, const Outline& outlin
         return in;
     };
     const auto clearOfBoundary = [&](Vec2 p) {
-        for (const Segment& s : boundary)
-            if (distanceToSegment(p, mesh.points[s.a], mesh.points[s.b]) < 0.6 * d) return false;
-        return true;
+        return std::ranges::none_of(boundary, [&](const Segment& s) { return distanceToSegment(p, mesh.points[s.a], mesh.points[s.b]) < 0.6 * d; });
     };
+    // Each spot is the one before it plus a step. Worked out from a count
+    // instead, spots would differ in their last digits, and so would every mesh.
     int row = 0;
+    // NOLINTNEXTLINE(bugprone-float-loop-counter,clang-analyzer-security.FloatLoopCounter)
     for (double y = box.min.y + rowHeight / 2.0; y < box.max.y; y += rowHeight, ++row)
+        // NOLINTNEXTLINE(bugprone-float-loop-counter,clang-analyzer-security.FloatLoopCounter)
         for (double x = box.min.x + (row % 2 == 0 ? d / 2.0 : d); x < box.max.x; x += d) {
             const Vec2 p{x, y};
             if (inside(p) && clearOfBoundary(p)) mesh.points.push_back(p);
@@ -271,7 +273,7 @@ PanelMesh meshPanel(PanelId panel, const Pattern& pattern, const Outline& outlin
         CDT::Triangulation<double> cdt(CDT::VertexInsertionOrder::Auto, CDT::IntersectingConstraintEdges::NotAllowed, 0.0);
         std::vector<CDT::V2d<double>> vertices;
         vertices.reserve(mesh.points.size());
-        for (const Vec2& p : mesh.points) vertices.push_back(CDT::V2d<double>(p.x, p.y));
+        for (const Vec2& p : mesh.points) vertices.emplace_back(p.x, p.y);
         std::vector<CDT::Edge> edges;
         edges.reserve(boundary.size());
         for (const Segment& s : boundary) edges.emplace_back(s.a, s.b);
@@ -298,9 +300,8 @@ PanelMesh meshPanel(PanelId panel, const Pattern& pattern, const Outline& outlin
 } // namespace
 
 const EdgeParticles* PanelMesh::along(const EdgeRef& edge) const {
-    for (const EdgeParticles& e : edges)
-        if (e.edge == edge) return &e;
-    return nullptr;
+    const auto found = std::ranges::find(edges, edge, &EdgeParticles::edge);
+    return found == edges.end() ? nullptr : &*found;
 }
 
 double PanelMesh::area() const {
@@ -313,9 +314,8 @@ double PanelMesh::area() const {
 }
 
 const PanelMesh* ClothMesh::find(PanelId panel) const {
-    for (const PanelMesh& mesh : panels)
-        if (mesh.panel == panel) return &mesh;
-    return nullptr;
+    const auto found = std::ranges::find(panels, panel, &PanelMesh::panel);
+    return found == panels.end() ? nullptr : &*found;
 }
 
 ClothMesh meshOf(const Document& doc, const Result& shapes, MeshSettings settings) {
@@ -336,9 +336,9 @@ ClothMesh meshOf(const Document& doc, const Result& shapes, MeshSettings setting
     }
 
     const auto indexOf = [&](PanelId panel) -> std::optional<uint32_t> {
-        for (std::size_t i = 0; i < cloth.panels.size(); ++i)
-            if (cloth.panels[i].panel == panel) return static_cast<uint32_t>(i);
-        return std::nullopt;
+        const PanelMesh* const found = cloth.find(panel);
+        if (!found) return std::nullopt;
+        return static_cast<uint32_t>(found - cloth.panels.data());
     };
     for (const SeamResult& sewn : shapes.seams) {
         if (!sewn.sewn() || !doc.contains(sewn.seam)) continue;

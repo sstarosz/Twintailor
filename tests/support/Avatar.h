@@ -20,7 +20,7 @@ inline std::string avatarPath() { return std::string(TWINTAILOR_ASSETS_DIR) + "/
 
 // Read and made ready to collide with once in a test program: that takes a moment.
 inline const sim::Body& avatar() {
-    static const sim::Body body = sim::bodyFrom(sim::loadObj(avatarPath()).surface);
+    static const sim::Body body = sim::bodyFrom(sim::loadObj(avatarPath()).value());
     return body;
 }
 
