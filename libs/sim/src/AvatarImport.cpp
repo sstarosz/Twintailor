@@ -31,25 +31,14 @@ struct Frame {
     Vec3 turnBack(Vec3 here) const { return right * here.x + up * here.y + facing * here.z; }
 };
 
-struct Box {
-    Vec3 low, high;
-};
-
-Box boxOf(const std::vector<Vec3>& points) {
-    if (points.empty()) return {};
-    Box box{points.front(), points.front()};
-    for (const Vec3& p : points) {
-        box.low = {std::min(box.low.x, p.x), std::min(box.low.y, p.y), std::min(box.low.z, p.z)};
-        box.high = {std::max(box.high.x, p.x), std::max(box.high.y, p.y), std::max(box.high.z, p.z)};
-    }
-    return box;
-}
+// The box of a surface's points; of nothing, a box of no size at the origin.
+Bounds3 boxOf(const BodySurface& surface) { return bounds(surface.points).value_or(Bounds3{}); }
 
 } // namespace
 
-Vec3 sizeOf(const Surface& file) {
-    const Box box = boxOf(file.points);
-    return box.high - box.low;
+Vec3 sizeOf(const BodySurface& file) {
+    const Bounds3 box = boxOf(file);
+    return box.max - box.min;
 }
 
 double along(Vec3 size, Axis axis) { return std::abs(dot(size, directionOf(axis))); }
@@ -62,7 +51,7 @@ Axis usualFacing(Axis up) {
     }
 }
 
-AvatarImport guessImport(const Surface& file) {
+AvatarImport guessImport(const BodySurface& file) {
     const Vec3 size = sizeOf(file);
     const double longest = std::max({size.x, size.y, size.z});
     AvatarImport how;
@@ -80,28 +69,27 @@ AvatarImport guessImport(const Surface& file) {
     return standing(file, how);
 }
 
-AvatarImport standing(const Surface& file, AvatarImport how) {
+AvatarImport standing(const BodySurface& file, AvatarImport how) {
     // The file's box, turned: its corners stay corners, as the turn only swaps and flips axes.
-    const Box own = boxOf(file.points);
+    const Bounds3 own = boxOf(file);
     const Frame frame(how);
-    const Box box = boxOf({frame.turn(own.low) * how.cmPerUnit(), frame.turn(own.high) * how.cmPerUnit()});
-    how.moved = {-(box.low.x + box.high.x) / 2.0, -box.low.y, -(box.low.z + box.high.z) / 2.0};
+    const std::array corners{frame.turn(own.min) * how.cmPerUnit(), frame.turn(own.max) * how.cmPerUnit()};
+    const Bounds3 box = *bounds(corners);
+    how.moved = {-box.middle().x, -box.min.y, -box.middle().z};
     return how;
 }
 
-Surface imported(const Surface& file, const AvatarImport& how) {
+BodySurface imported(const BodySurface& file, const AvatarImport& how) {
     const Frame frame(how);
-    const Vec3 moved{how.moved.x, how.moved.y, how.moved.z};
-    Surface surface{.points = {}, .triangles = file.triangles};
+    BodySurface surface{.points = {}, .triangles = file.triangles};
     surface.points.reserve(file.points.size());
     const double scale = how.cmPerUnit();
-    for (const Vec3& p : file.points) surface.points.push_back(frame.turn(p) * scale + moved);
+    for (const Vec3& p : file.points) surface.points.push_back(frame.turn(p) * scale + how.moved);
     return surface;
 }
 
 Vec3 inFile(const AvatarImport& how, Vec3 point) {
-    const Vec3 moved{how.moved.x, how.moved.y, how.moved.z};
-    return Frame(how).turnBack((point - moved) * (1.0 / how.cmPerUnit()));
+    return Frame(how).turnBack((point - how.moved) * (1.0 / how.cmPerUnit()));
 }
 
 Vec3 directionInFile(const AvatarImport& how, Vec3 direction) { return Frame(how).turnBack(direction); }

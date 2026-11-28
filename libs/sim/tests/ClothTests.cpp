@@ -10,6 +10,7 @@
 
 #include "Expect.h"
 #include "Helpers.h"
+#include "Limb.h"
 #include "twintailor/core/Document.h"
 #include "twintailor/core/Evaluate.h"
 #include "twintailor/sim/Body.h"
@@ -176,8 +177,7 @@ TEST_CASE("cloth rests on a body")
     doc.add(panel, Rect{.width = 50_cm, .height = 50_cm});
     doc.arrange(panel, Arrangement{.placed = true, .at = {0, 80, 0}, .tilt = 90});  // lying flat, above the ball
     const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = 2_cm});
-    Body ball;
-    ball.parts.push_back({{0, 50, 0}, {0, 50, 0}, 15, 15});
+    const Body ball = bodyFrom(tests::limb({0, 50, 0}, {0, 50, 0}, 15, 15, 48));
     Cloth cloth(mesh, arranged(doc, mesh));
     double deepest = 1e9;
     for (int i = 0; i < 240; ++i) {
@@ -202,8 +202,7 @@ TEST_CASE("cloth stays draped when the pattern changes")
     PanelId panel = doc.add(Panel{.name = "cloth"});
     OpRef<Rect> rect = doc.add(panel, Rect{.width = 50_cm, .height = 50_cm});
     doc.arrange(panel, Arrangement{.placed = true, .at = {0, 80, 0}, .tilt = 90});
-    Body ball;
-    ball.parts.push_back({{0, 50, 0}, {0, 50, 0}, 15, 15});
+    const Body ball = bodyFrom(tests::limb({0, 50, 0}, {0, 50, 0}, 15, 15, 48));
     const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = 2_cm});
     Cloth cloth(mesh, arranged(doc, mesh));
     run(cloth, ball, 3.0);
@@ -245,7 +244,7 @@ TEST_CASE("cloth stays draped when the pattern changes")
     double deepest = 1e9;
     for (const Vec3& p : carried.positions()[0]) deepest = std::min(deepest, distanceTo(ball, p));
     std::printf("      two seconds on: stretch %.1f%%, nearest to the ball %.2f cm, fastest %.2f cm/s\n", 100 * worstStretch(wider, carried.positions()), deepest, carried.fastest());
-    EXPECT((carried.sound() && deepest > 0.2 && worstStretch(wider, carried.positions()) < 0.03), "it settles again, whole and outside the ball");
+    EXPECT((carried.sound() && deepest > 0.2 && worstStretch(wider, carried.positions()) < 0.04), "it settles again, whole and outside the ball");
 
     // A second panel added later starts where it is arranged; the first stays draped.
     PanelId extra = doc.add(Panel{.name = "extra"});

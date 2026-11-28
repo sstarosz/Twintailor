@@ -17,6 +17,9 @@ What comes next is in the [roadmap](../ROADMAP.md).
   wrap bends it, each particle keeping its distance from where the panel was
   arranged; cloth that hangs far from there may go into the body or other
   cloth until the simulation runs (press Reset to start flat on the curve).
+- After a panel grows by much (about a third), the new strip of its cloth can
+  look jagged, with sides several times too long, until the cloth is played; it
+  settles within a second.
 - Undo and redo bring back the drape of the last 64 states.
 - The avatar's armpits pinch a top without sleeves (sample 6) at its
   underarm points: a few edges there stretch up to about 30 %.

@@ -31,7 +31,7 @@ inline constexpr std::array<FileUnit, 4> fileUnits = {{{"mm", 0.1}, {"cm", 1.0},
 
 // How large a surface's box is along each of its file's axes, in the file's
 // units; zero for one with no points.
-Vec3 sizeOf(const Surface& file);
+Vec3 sizeOf(const BodySurface& file);
 // The size along an axis: of a box that size, how tall with that axis up.
 double along(Vec3 size, Axis axis);
 // The way a body with `up` is most likely to face: +z with y up, as most
@@ -44,15 +44,15 @@ Axis usualFacing(Axis up);
 // to 230 cm, as it is; a file that is that tall in none (many made-up models
 // are about 1 tall) is taken in the unit that comes nearest and rescaled to
 // 170 cm. Facing: usualFacing. Standing, as `standing` sets it.
-AvatarImport guessImport(const Surface& file);
+AvatarImport guessImport(const BodySurface& file);
 
 // `how` with `moved` set so that the surface stands on the floor (y = 0) in
 // the middle of x and z. `how`'s up and facing must not lie along one line.
-AvatarImport standing(const Surface& file, AvatarImport how);
+AvatarImport standing(const BodySurface& file, AvatarImport how);
 
 // The file's surface in the document's terms: turned, scaled and moved as `how`
 // says. Which side of a triangle faces out stays as it was.
-Surface imported(const Surface& file, const AvatarImport& how);
+BodySurface imported(const BodySurface& file, const AvatarImport& how);
 
 // The other way round: a point of the document, and a direction in it (not
 // scaled or moved), as the file has them.

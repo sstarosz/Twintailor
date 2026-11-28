@@ -3610,7 +3610,7 @@ TEST_CASE("the file holds the avatar: it opens on its body wherever it is, with 
     REQUIRE(w.window.openFile(onAvatar));
     w.waitForTheBody();
     EXPECT((w.doc().avatar() && *w.doc().avatar() == project), "the project's avatar, every point of it, out of the file");
-    EXPECT((w.window.session().bodySurface().triangles.size() == project.triangles.size()), "and it is the body");
+    EXPECT((w.window.session().bodySurface().triangles.size() == project.surface.triangles.size()), "and it is the body");
     REQUIRE(w.window.openFile(onCube));
     w.waitForTheBody();
     EXPECT((w.window.session().bodySurface().points.size() == 8 && w.window.outliner()->bodyShown() == "cube.obj"),
@@ -3687,7 +3687,7 @@ std::pair<double, double> reachOf(const Points& points) {
 }
 std::pair<double, double> reach(const Document& doc) {
     REQUIRE(doc.avatar());
-    return reachOf(doc.avatar()->points);
+    return reachOf(doc.avatar()->surface.points);
 }
 // The body the 3D view is given to draw.
 std::pair<double, double> shown(Window& w) { return reachOf(w.window.session().shownBody().points); }
@@ -3731,7 +3731,7 @@ TEST_CASE("choosing an avatar's file shows it in 3D beside a dialog with a guess
     EXPECT_NEAR(reach(w.doc()).second, 175.0, "175 cm tall");
     EXPECT((w.doc().avatar()->readAs.unit == 100.0 && w.doc().avatar()->readAs.moved != Vec3{}), "and how its file was read is kept");
     double middle = 0.0;
-    for (const Vec3& p : w.doc().avatar()->points) middle += p.x;
+    for (const Vec3& p : w.doc().avatar()->surface.points) middle += p.x;
     EXPECT_NEAR(middle, 0.0, "in the middle");
 
     w.window.shelf()->undo()->trigger();

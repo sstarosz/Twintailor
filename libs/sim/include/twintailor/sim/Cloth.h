@@ -58,7 +58,7 @@ public:
     // A cloth draped before, back as it was (undo brings a drape back): its
     // particles where `positions` puts them, at rest, `time` seconds on. With
     // `sewn` its seams count as closed already; else they are drawn in again.
-    static Cloth resumed(const ClothMesh& mesh, const Placement& positions, double time, bool sewn, Fabric fabric = {});
+    static Cloth resumed(const ClothMesh& mesh, const Placement& positions, double time, bool sewn);
 
     // The cloth carried over to a pattern that has changed, so that it stays
     // draped instead of starting again. `mesh` and `arrangedNow` describe the
@@ -93,9 +93,8 @@ public:
     // none out. A hold on a panel that is left out ends.
     void leaveOut(const std::vector<uint32_t>& panels);
 
-    // Moves time on by `seconds` (a sixtieth by default; values are kept
-    // between a 240th and a 30th).
-    void step(const Body& body, double seconds = 1.0 / 60.0);
+    // Moves time on by a sixtieth of a second.
+    void step(const Body& body);
 
     const Placement& positions() const { return positions_; }
     double time() const { return time_; }
@@ -130,6 +129,9 @@ private:
         bool holds = true;  // false while a panel it sews is left out
     };
 
+    // The particle at a point of a panel; empty if the cloth has none there.
+    std::optional<uint32_t> particleAt(uint32_t panel, uint32_t point) const;
+    double gapOf(const Thread& thread) const;  // how far apart the two it sews are
     void share(std::vector<Link>& links, double compliance, double stepSquared) const;
     void solve(const std::vector<Link>& links);
 
@@ -141,13 +143,11 @@ private:
     std::vector<char> out_;          // per panel: whether it is left out
     std::vector<Link> edges_, folds_;
     std::vector<Thread> threads_;
-    std::vector<uint32_t> near_, firstNear_;  // per particle: the limbs within reach this step
-    std::vector<char> nearScan_;              // per particle: whether the scanned surface is within reach this step
-    std::vector<double> clearance_;           // per particle: how far the body within reach was when this step began
+    std::vector<double> clearance_;           // per particle: how far the body was when this step began, if within reach
     std::vector<Vec3> stepFrom_;              // per particle: where it was when this step began
 
     // Cloth against cloth.
-    void findClosePairs(double seconds);
+    void findClosePairs(double fastestNow);
     double apart_ = 0.0;                 // how far apart particles are kept
     std::vector<uint32_t> panelOf_;      // per particle: its panel
     std::vector<Vec2> flat_;             // per particle: where it is in its panel's flat pattern

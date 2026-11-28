@@ -28,13 +28,6 @@ bool insideQuad(Vec2 p, const std::array<Vec2, 4>& quad) {
     return !(positive && negative);
 }
 
-double distanceToSegment(Vec2 p, Vec2 a, Vec2 b) {
-    const Vec2 ab = b - a;
-    const double lengthSquared = dot(ab, ab);
-    const double t = lengthSquared > 0.0 ? std::clamp(dot(p - a, ab) / lengthSquared, 0.0, 1.0) : 0.0;
-    return length(a + ab * t - p);
-}
-
 } // namespace
 
 Vec2 handleEnd(const TableGizmo& gizmo, TableHandle along) {

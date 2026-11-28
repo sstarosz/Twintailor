@@ -9,6 +9,7 @@
 
 #include "Change.h"
 #include "Expect.h"
+#include "Limb.h"
 #include "twintailor/render/Renderer.h"
 #include "twintailor/render/SceneOf.h"
 
@@ -18,14 +19,10 @@ using namespace twintailor::render;
 namespace {
 
 // A body made in memory: one rounded limb standing on the floor, 160 cm tall.
-sim::Surface figure() {
-    sim::Body body;
-    body.parts.push_back({{0, 10, 0}, {0, 150, 0}, 10, 10});
-    return sim::surfaceOf(body);
-}
+BodySurface figure() { return tests::limb({0, 10, 0}, {0, 150, 0}, 10, 10); }
 
 // Puts a body made in memory into the session's document, as loading an avatar does.
-void putOn(session::Session& session, const sim::Surface& body) {
+void putOn(session::Session& session, const BodySurface& body) {
     REQUIRE(tests::change(session, [&](Document& doc) { doc.setAvatar(std::make_shared<const Avatar>(sim::avatarOf(body, "figure.obj"))); },
                                    {.touches = session::Touches::PlacementOnly}));
 }

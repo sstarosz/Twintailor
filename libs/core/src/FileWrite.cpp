@@ -79,12 +79,12 @@ void write(std::string& out, const Reference& reference) {
 // follow, how its file was read (only if not as it was), then a line for each
 // point and triangle.
 void write(std::string& out, const Avatar& avatar) {
-    add(out, "avatar {} {} {}\n", quoted(avatar.name), avatar.points.size(), avatar.triangles.size());
+    add(out, "avatar {} {} {}\n", quoted(avatar.name), avatar.surface.points.size(), avatar.surface.triangles.size());
     if (const AvatarImport& as = avatar.readAs; as != AvatarImport{})
         add(out, "import {} {} {} {} {} {} {}\n", as.unit, as.rescale, axisNames[std::to_underlying(as.up)],
             axisNames[std::to_underlying(as.facing)], as.moved.x, as.moved.y, as.moved.z);
-    for (const Vec3& p : avatar.points) add(out, "v {} {} {}\n", p.x, p.y, p.z);
-    for (const auto& [a, b, c] : avatar.triangles) add(out, "t {} {} {}\n", a, b, c);
+    for (const Vec3& p : avatar.surface.points) add(out, "v {} {} {}\n", p.x, p.y, p.z);
+    for (const auto& [a, b, c] : avatar.surface.triangles) add(out, "t {} {} {}\n", a, b, c);
 }
 
 // How the scene was left: a line for each thing frozen or hidden, then the

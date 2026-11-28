@@ -15,6 +15,7 @@
 
 #include "Change.h"
 #include "Expect.h"
+#include "Limb.h"
 #include "twintailor/session/Session.h"
 
 using namespace twintailor;
@@ -44,9 +45,7 @@ void frames(Session& session, int count) {
 
 // An avatar made in memory, as one read from a file is: a ball at chest height.
 std::shared_ptr<const Avatar> ball(double radius) {
-    sim::Body body;
-    body.parts.push_back({{0, 100, 0}, {0, 100, 0}, radius, radius});
-    return std::make_shared<const Avatar>(sim::avatarOf(sim::surfaceOf(body), "ball.obj"));
+    return std::make_shared<const Avatar>(sim::avatarOf(tests::limb({0, 100, 0}, {0, 100, 0}, radius, radius), "ball.obj"));
 }
 
 // Puts another avatar into the document, as loading one does.
@@ -234,7 +233,7 @@ TEST_CASE("the body is the document's avatar: shown at once, and collided with a
     putOn(session, avatar);
     EXPECT((!session.bodyReady()), "a body the session has not seen yet is not ready");
     session.update();
-    EXPECT((session.bodySurface().triangles.size() == avatar->triangles.size()), "its surface is there at the next frame");
+    EXPECT((session.bodySurface().triangles.size() == avatar->surface.triangles.size()), "its surface is there at the next frame");
     EXPECT((session.sceneVersion() > version), "and is something new to draw");
     waitForTheBody(session);
 
@@ -245,8 +244,8 @@ TEST_CASE("the body is the document's avatar: shown at once, and collided with a
     Document doc;
     doc.setAvatar(ball(20));
     session.open(doc);
-    EXPECT((session.bodySurface().points.size() == doc.avatar()->points.size()), "a document that is opened has its body at once");
-    EXPECT((Session(doc).bodySurface().points.size() == doc.avatar()->points.size()), "as has one the session starts with");
+    EXPECT((session.bodySurface().points.size() == doc.avatar()->surface.points.size()), "a document that is opened has its body at once");
+    EXPECT((Session(doc).bodySurface().points.size() == doc.avatar()->surface.points.size()), "as has one the session starts with");
     session.open(Document{});
     EXPECT((session.bodySurface().triangles.empty() && session.bodyReady()), "and one without an avatar has none");
 }
@@ -266,11 +265,11 @@ TEST_CASE("a body shown while another is chosen is only drawn: the document, the
     const std::size_t worn = session.bodySurface().points.size();
     EXPECT((!session.previewingBody() && session.shownBody().points.size() == worn), "the avatar's is shown");
 
-    const std::shared_ptr<const sim::Surface> own = session.sharedBody();
+    const std::shared_ptr<const BodySurface> own = session.sharedBody();
     frames(session, 2);
     EXPECT(session.sharedBody() == own, "the same body is the same snapshot, frame after frame");
-    const auto other = std::make_shared<const sim::Surface>(
-        sim::Surface{.points = {{0, 0, 0}, {10, 0, 0}, {0, 10, 0}}, .triangles = {{0, 1, 2}}});
+    const auto other = std::make_shared<const BodySurface>(
+        BodySurface{.points = {{0, 0, 0}, {10, 0, 0}, {0, 10, 0}}, .triangles = {{0, 1, 2}}});
     const std::uint64_t before = session.sceneVersion();
     session.previewBody(other);
     EXPECT((session.previewingBody() && &session.shownBody() == other.get() && session.sceneVersion() > before), "the other one is shown, and drawn anew");
@@ -347,7 +346,7 @@ TEST_CASE("a body being worked out says how far it is; another avatar gives it u
     const double waited = std::chrono::duration<double>(std::chrono::steady_clock::now() - changed).count();
     waitForTheBody(session);
     EXPECT(!session.bodyProgress(), "ready: nothing is being worked out");
-    EXPECT((session.bodySurface().points.size() == ball(15)->points.size()), "the small one is the body");
+    EXPECT((session.bodySurface().points.size() == ball(15)->surface.points.size()), "the small one is the body");
 
     // The same large one worked out to the end, to know how long that is here.
     const auto whole = std::chrono::steady_clock::now();

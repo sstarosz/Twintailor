@@ -130,7 +130,7 @@ void take(std::optional<Box>& box, Vec3 p) {
     box->second = {std::max(box->second.x, p.x), std::max(box->second.y, p.y), std::max(box->second.z, p.z)};
 }
 
-BodyShape shapeOf(const std::shared_ptr<const sim::Surface>& body) {
+BodyShape shapeOf(const std::shared_ptr<const BodySurface>& body) {
     Shape shape;
     std::optional<Box> box;
     shape.points.reserve(body->points.size());

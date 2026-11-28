@@ -287,7 +287,7 @@ private:
         if (!started_) return FileError{0, "the file is empty"};
         if (state_.drape && !drape_.whole(*state_.drape)) return FileError{drape_.line, "the draped cloth is cut short: the file is incomplete"};
         if (body_.avatar) {
-            if (body_.avatar->points.size() != body_.points || body_.avatar->triangles.size() != body_.triangles)
+            if (body_.avatar->surface.points.size() != body_.points || body_.avatar->surface.triangles.size() != body_.triangles)
                 return FileError{body_.line, "the avatar is cut short: the file is incomplete"};
             doc_.setAvatar(std::move(body_.avatar));
         }
@@ -462,13 +462,13 @@ private:
     // These two fill the avatar through its pointer, so they could be const; they
     // are not, to stand in readLine's table with the rest.
     void readAvatarPoint(Words& words) {  // NOLINT(readability-make-member-function-const)
-        if (!body_.avatar || body_.avatar->points.size() == body_.points) throw Problem{"there is a point more than the avatar announces"};
-        body_.avatar->points.push_back(words.vec3());
+        if (!body_.avatar || body_.avatar->surface.points.size() == body_.points) throw Problem{"there is a point more than the avatar announces"};
+        body_.avatar->surface.points.push_back(words.vec3());
     }
 
     void readAvatarTriangle(Words& words) {  // NOLINT(readability-make-member-function-const)
-        if (!body_.avatar || body_.avatar->triangles.size() == body_.triangles) throw Problem{"there is a triangle more than the avatar announces"};
-        body_.avatar->triangles.push_back(readTriangle(words, body_.points, "a triangle of the avatar names a point that is not there"));
+        if (!body_.avatar || body_.avatar->surface.triangles.size() == body_.triangles) throw Problem{"there is a triangle more than the avatar announces"};
+        body_.avatar->surface.triangles.push_back(readTriangle(words, body_.points, "a triangle of the avatar names a point that is not there"));
     }
 
     Document doc_;

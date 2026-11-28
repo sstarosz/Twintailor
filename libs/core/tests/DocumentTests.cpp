@@ -393,11 +393,11 @@ TEST_CASE("the avatar is part of the document: a copy shares it, and putting on 
 {
     Document doc;
     EXPECT((!doc.avatar()), "a new document has no body");
-    const auto first = std::make_shared<const Avatar>(Avatar{.name = "first.obj", .points = {{0, 0, 0}, {1, 0, 0}, {0, 1, 0}}, .triangles = {{0, 1, 2}}});
+    const auto first = std::make_shared<const Avatar>(Avatar{.name = "first.obj", .surface = {.points = {{0, 0, 0}, {1, 0, 0}, {0, 1, 0}}, .triangles = {{0, 1, 2}}}});
     doc.setAvatar(first);
     const Document before = doc;
     EXPECT((before.avatar() == first), "the copy has the same one, not a copy of its points");
-    doc.setAvatar(std::make_shared<const Avatar>(Avatar{.name = "second.obj", .points = {}, .triangles = {}}));
+    doc.setAvatar(std::make_shared<const Avatar>(Avatar{.name = "second.obj", .surface = {}}));
     EXPECT((before.avatar() == first && doc.avatar()->name == "second.obj"), "as undo needs it");
     doc.setAvatar(nullptr);
     EXPECT((!doc.avatar()), "and it can be taken off");

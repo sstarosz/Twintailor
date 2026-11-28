@@ -66,7 +66,8 @@ struct Square {
 // A tetrahedron to wear: working out how to collide with it takes a large grid.
 std::shared_ptr<const Avatar> body() {
     return std::make_shared<const Avatar>(
-        Avatar{.name = "body.obj", .points = {{-20, 0, -20}, {20, 0, -20}, {0, 150, 0}, {0, 0, 20}}, .triangles = {{0, 2, 1}, {0, 1, 3}, {0, 3, 2}, {1, 2, 3}}});
+        Avatar{.name = "body.obj",
+               .surface = {.points = {{-20, 0, -20}, {20, 0, -20}, {0, 150, 0}, {0, 0, 20}}, .triangles = {{0, 2, 1}, {0, 1, 3}, {0, 3, 2}, {1, 2, 3}}}});
 }
 
 // Frames until update() has something to tell, or a few seconds have passed.

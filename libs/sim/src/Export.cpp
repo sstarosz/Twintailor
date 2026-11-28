@@ -6,7 +6,7 @@
 #include <iterator>
 #include <set>
 
-#include "twintailor/core/Drawing.h"
+#include "Arranging.h"
 #include "twintailor/core/Text.h"
 #include "twintailor/sim/AvatarImport.h"
 #include "twintailor/sim/Normals.h"
@@ -14,12 +14,6 @@
 namespace twintailor::sim {
 
 namespace {
-
-// Where the table has a panel's own point: turned about the panel's origin, then moved there.
-Vec2 onTable(const Panel& panel, Vec2 own) {
-    const Vec2 at = turned(own, panel.angle);
-    return at + panel.at;
-}
 
 // The square of the table that the UVs' 0-1 square stands for.
 struct Layout {
@@ -30,17 +24,14 @@ struct Layout {
 
 // Around every panel with cloth, those left out too: the others' UVs stay where they are.
 Layout layoutOf(const Document& doc, const ClothMesh& mesh) {
-    Vec2 low{1e30, 1e30}, high{-1e30, -1e30};
+    std::vector<Vec2> there;
     for (const PanelMesh& panel : mesh.panels) {
         if (panel.triangles.empty() || !doc.contains(panel.panel)) continue;
-        for (const Vec2& point : panel.points) {
-            const Vec2 at = onTable(doc.get(panel.panel), point);
-            low = {std::min(low.x, at.x), std::min(low.y, at.y)};
-            high = {std::max(high.x, at.x), std::max(high.y, at.y)};
-        }
+        for (const Vec2& point : panel.points) there.push_back(onTable(doc.get(panel.panel), point));
     }
-    const double side = std::max(high.x - low.x, high.y - low.y);
-    return side > 0.0 ? Layout{low, side} : Layout{};
+    const Bounds box = bounds(there).value_or(Bounds{});
+    const double side = std::max(box.max.x - box.min.x, box.max.y - box.min.y);
+    return side > 0.0 ? Layout{box.min, side} : Layout{};
 }
 
 // A panel's name as a group name: one word, with nothing an OBJ reader takes
@@ -82,7 +73,7 @@ Obj objOf(const Document& doc, const ClothMesh& mesh, const Placement& positions
     auto out = std::back_inserter(obj.text);
     // Written as the avatar's file was, so that the two line up where both are opened.
     const AvatarImport readAs = doc.avatar() ? doc.avatar()->readAs : AvatarImport{};
-    std::format_to(out, "# Twintailor 0.1, {} panel{}, {}\n", written.size(), written.size() == 1 ? "" : "s", unitName(readAs.cmPerUnit()));
+    std::format_to(out, "# Twintailor, {} panel{}, {}\n", written.size(), written.size() == 1 ? "" : "s", unitName(readAs.cmPerUnit()));
     std::set<std::string> taken;
     std::size_t first = 1;  // OBJ counts from 1, through the whole file
     for (const std::size_t i : written) {

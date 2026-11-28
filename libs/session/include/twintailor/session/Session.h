@@ -146,7 +146,7 @@ public:
     // being worked out. Another avatar gives the work up at once and starts
     // again: nothing waits for a body that is no longer wanted.
     std::optional<double> bodyProgress() const;
-    const sim::Surface& bodySurface() const { return *bodySurface_; }
+    const BodySurface& bodySurface() const { return *bodySurface_; }
     // Whether the cloth meets the body. A hidden body is out of the simulation.
     void setBodyPresent(bool present);
     bool bodyPresent() const { return bodyPresent_; }
@@ -156,12 +156,12 @@ public:
     // A body shown in place of the avatar's while another is being chosen. It is
     // only drawn: the document, the cloth and what it collides with stay as they
     // are. Null: the avatar's own again. Opening a document ends it.
-    void previewBody(std::shared_ptr<const sim::Surface> body);
+    void previewBody(std::shared_ptr<const BodySurface> body);
     bool previewingBody() const { return preview_ != nullptr; }
     // What to draw as the body: the one being chosen, else bodySurface(). As a
     // snapshot, which a view may keep: another body is another one.
-    const std::shared_ptr<const sim::Surface>& sharedBody() const { return preview_ ? preview_ : bodySurface_; }
-    const sim::Surface& shownBody() const { return *sharedBody(); }
+    const std::shared_ptr<const BodySurface>& sharedBody() const { return preview_ ? preview_ : bodySurface_; }
+    const BodySurface& shownBody() const { return *sharedBody(); }
 
     // ---- Panels hidden and deactivated, seams hidden ----
     // None of this changes the document, is an undo step or starts a drape
@@ -270,8 +270,8 @@ private:
 
     std::shared_ptr<const Avatar> bodyOf_;  // the avatar the body is of
     sim::Body body_;
-    std::shared_ptr<const sim::Surface> bodySurface_ = std::make_shared<const sim::Surface>();
-    std::shared_ptr<const sim::Surface> preview_;  // shown instead of it
+    std::shared_ptr<const BodySurface> bodySurface_ = std::make_shared<const BodySurface>();
+    std::shared_ptr<const BodySurface> preview_;  // shown instead of it
     std::future<sim::Body> preparing_;
     std::shared_ptr<sim::Progress> progress_;  // of the body being worked out; the work holds it too
     std::optional<std::string> bodyProblem_;   // why that work failed
@@ -281,8 +281,7 @@ private:
     bool bodySeeThrough_ = false;
     struct BodyInUse {
         bool present = true;
-        const sim::DistanceField* scanned = nullptr;
-        std::size_t limbs = 0;
+        const sim::DistanceField* field = nullptr;
         friend bool operator==(const BodyInUse&, const BodyInUse&) = default;
     };
     BodyInUse bodyInUse_;

@@ -49,7 +49,7 @@ using Box = std::pair<Vec3, Vec3>;
 
 // The body as the latest scene showed it, with what it was made from.
 struct BodyShape {
-    std::shared_ptr<const sim::Surface> of;  // held, so that no other body is ever taken for it
+    std::shared_ptr<const BodySurface> of;  // held, so that no other body is ever taken for it
     std::shared_ptr<const Shape> shape;
     std::optional<Box> box;  // around it
 };

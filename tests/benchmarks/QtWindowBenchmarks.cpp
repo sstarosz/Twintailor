@@ -74,7 +74,7 @@ void mouse(QWidget* widget, QEvent::Type type, QPointF at, Qt::MouseButtons held
 // where the skirt hangs.
 std::shared_ptr<const Avatar> detailedAvatar() {
     constexpr int around = 850, rings = 850;
-    sim::Surface egg;
+    BodySurface egg;
     for (int r = 0; r <= rings; ++r)
         for (int a = 0; a < around; ++a) {
             const double up = pi * r / rings, turn = 2.0 * pi * a / around;

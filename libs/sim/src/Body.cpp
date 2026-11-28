@@ -17,74 +17,7 @@
 
 namespace twintailor::sim {
 
-Contact contactWith(const Capsule& c, Vec3 point) {
-    const Vec3 axis = c.b - c.a;
-    const double lengthSquared = dot(axis, axis);
-    const double t = lengthSquared > 0.0 ? std::clamp(dot(point - c.a, axis) / lengthSquared, 0.0, 1.0) : 0.0;
-    const double radius = c.radiusA + (c.radiusB - c.radiusA) * t;
-    const Vec3 from = point - (c.a + axis * t);
-    const double away = length(from);
-    // Exactly on the axis there is no way out to prefer: take any direction square to it.
-    Vec3 outward = away > 1e-9 ? from * (1.0 / away) : normalized(cross(axis, std::abs(axis.y) < 0.9 * length(axis) ? Vec3{0, 1, 0} : Vec3{1, 0, 0}));
-    if (away <= 1e-9 && lengthSquared <= 0.0) outward = {0.0, 1.0, 0.0};
-    return {away - radius, outward};
-}
-
-double distanceTo(const Body& body, Vec3 point) {
-    double nearest = 1e30;
-    for (const Capsule& c : body.parts) nearest = std::min(nearest, contactWith(c, point).distance);
-    if (body.scanned) nearest = std::min(nearest, body.scanned->contact(point).distance);
-    return nearest;
-}
-
-Surface surfaceOf(const Body& body, int around) {
-    around = std::max(around, 6);
-    const int rings = 4;  // from an end's pole to its widest ring
-    Surface surface;
-    for (const Capsule& c : body.parts) {
-        Vec3 along = c.b - c.a;
-        const double span = length(along);
-        along = span > 1e-9 ? along * (1.0 / span) : Vec3{0, 1, 0};
-        // Two directions square to the limb.
-        const Vec3 helper = std::abs(along.y) < 0.9 ? Vec3{0, 1, 0} : Vec3{1, 0, 0};
-        const Vec3 u = normalized(cross(helper, along)), v = cross(along, u);
-
-        // Rings of points from the pole at a to the pole at b.
-        struct Ring {
-            Vec3 centre;
-            double radius;
-        };
-        std::vector<Ring> profile;
-        for (int k = 1; k <= rings; ++k) {
-            const double angle = (pi / 2.0) * k / rings;
-            profile.push_back({c.a - along * (c.radiusA * std::cos(angle)), c.radiusA * std::sin(angle)});
-        }
-        for (int k = rings; k >= 1; --k) {
-            const double angle = (pi / 2.0) * k / rings;
-            profile.push_back({c.b + along * (c.radiusB * std::cos(angle)), c.radiusB * std::sin(angle)});
-        }
-        const uint32_t first = static_cast<uint32_t>(surface.points.size());
-        surface.points.push_back(c.a - along * c.radiusA);
-        for (const Ring& ring : profile)
-            for (int i = 0; i < around; ++i) {
-                const double angle = 2.0 * pi * i / around;
-                surface.points.push_back(ring.centre + (u * std::cos(angle) + v * std::sin(angle)) * ring.radius);
-            }
-        const uint32_t last = static_cast<uint32_t>(surface.points.size());
-        surface.points.push_back(c.b + along * c.radiusB);
-
-        const auto at = [&](std::size_t ring, int i) { return first + 1 + static_cast<uint32_t>(ring) * around + static_cast<uint32_t>(i % around); };
-        for (int i = 0; i < around; ++i) {
-            surface.triangles.push_back({first, at(0, i + 1), at(0, i)});
-            for (std::size_t r = 0; r + 1 < profile.size(); ++r) {
-                surface.triangles.push_back({at(r, i), at(r, i + 1), at(r + 1, i + 1)});
-                surface.triangles.push_back({at(r, i), at(r + 1, i + 1), at(r + 1, i)});
-            }
-            surface.triangles.push_back({last, at(profile.size() - 1, i), at(profile.size() - 1, i + 1)});
-        }
-    }
-    return surface;
-}
+double distanceTo(const Body& body, Vec3 point) { return body.field ? body.field->contact(point).distance : Contact{}.distance; }
 
 // ---- Work spread over the cores --------------------------------------------
 
@@ -269,16 +202,15 @@ LoadedSurface loadObj(const std::string& path) {
 
 // ---- The avatar of a document ----------------------------------------------
 
-Avatar avatarOf(const Surface& file, std::string name, const AvatarImport& readAs) {
-    const Surface surface = imported(file, readAs);
-    return {.name = std::move(name), .points = surface.points, .triangles = surface.triangles, .readAs = readAs};
-}
-
-Surface surfaceOf(const Avatar& avatar) {
-    return {.points = avatar.points, .triangles = avatar.triangles};
+Avatar avatarOf(const BodySurface& file, std::string name, const AvatarImport& readAs) {
+    return {.name = std::move(name), .surface = imported(file, readAs), .readAs = readAs};
 }
 
 namespace {
+
+constexpr double finestCell = 1.0_cm;  // between the points of a distance field's grid
+constexpr double usualBand = 4.0_cm;   // how far from the surface its distances are exact
+constexpr double mostGridPoints = 6.0e7;
 
 // The point of triangle abc nearest to p.
 Vec3 nearestOn(Vec3 p, Vec3 a, Vec3 b, Vec3 c) {
@@ -303,23 +235,21 @@ Vec3 nearestOn(Vec3 p, Vec3 a, Vec3 b, Vec3 c) {
 
 } // namespace
 
-DistanceField::DistanceField(const Surface& surface, double cell, double band, Progress* progress)
-    : cell_(std::max(cell, 0.05)), band_(std::max(band, 2.0 * cell)) {
+DistanceField::DistanceField(const BodySurface& surface, Progress* progress) : cell_(finestCell), band_(usualBand) {
     if (surface.points.empty() || surface.triangles.empty()) return;
-    Vec3 low = surface.points.front(), high = low;
-    for (const Vec3& p : surface.points) {
-        low = {std::min(low.x, p.x), std::min(low.y, p.y), std::min(low.z, p.z)};
-        high = {std::max(high.x, p.x), std::max(high.y, p.y), std::max(high.z, p.z)};
-    }
-    const double margin = band_ + 2.0 * cell_;
-    origin_ = low - Vec3{margin, margin, margin};
-    nx_ = static_cast<int>(std::ceil((high.x - low.x + 2.0 * margin) / cell_)) + 1;
-    ny_ = static_cast<int>(std::ceil((high.y - low.y + 2.0 * margin) / cell_)) + 1;
-    nz_ = static_cast<int>(std::ceil((high.z - low.z + 2.0 * margin) / cell_)) + 1;
-    if (static_cast<double>(nx_) * ny_ * nz_ > 6.0e7) {  // too fine for a body this large: coarsen
-        const double coarser = std::cbrt(static_cast<double>(nx_) * ny_ * nz_ / 6.0e7);
-        *this = DistanceField(surface, cell_ * coarser * 1.01, band_, progress);
-        return;
+    const Bounds3 box = *bounds(surface.points);
+    const Vec3 size = box.max - box.min;
+    while (true) {
+        const double margin = band_ + 2.0 * cell_;
+        origin_ = box.min - Vec3{margin, margin, margin};
+        nx_ = static_cast<int>(std::ceil((size.x + 2.0 * margin) / cell_)) + 1;
+        ny_ = static_cast<int>(std::ceil((size.y + 2.0 * margin) / cell_)) + 1;
+        nz_ = static_cast<int>(std::ceil((size.z + 2.0 * margin) / cell_)) + 1;
+        const double points = static_cast<double>(nx_) * ny_ * nz_;
+        if (points <= mostGridPoints) break;
+        // Too fine for a body this large: coarsen.
+        cell_ = cell_ * std::cbrt(points / mostGridPoints) * 1.01;
+        band_ = std::max(band_, 2.0 * cell_);
     }
     const float unknown = std::numeric_limits<float>::quiet_NaN();
     distance_.assign(static_cast<std::size_t>(nx_) * ny_ * nz_, unknown);
@@ -348,7 +278,7 @@ DistanceField::DistanceField(const Surface& surface, double cell, double band, P
         const int next[6][3] = {{x - 1, y, z}, {x + 1, y, z}, {x, y - 1, z}, {x, y + 1, z}, {x, y, z - 1}, {x, y, z + 1}};
         for (const auto& n : next) {
             if (n[0] < 0 || n[1] < 0 || n[2] < 0 || n[0] >= nx_ || n[1] >= ny_ || n[2] >= nz_) continue;
-            const std::size_t i = (static_cast<std::size_t>(n[2]) * ny_ + n[1]) * nx_ + n[0];
+            const std::size_t i = indexOf(n[0], n[1], n[2]);
             if (seen[i]) continue;
             if (std::isnan(distance_[i])) distance_[i] = static_cast<float>(band_);
             else if (distance_[i] <= 0.0f) continue;  // the surface: no way through
@@ -377,7 +307,7 @@ DistanceField::DistanceField(const Surface& surface, double cell, double band, P
 // nearest one. The grid is cut into slabs along y, which threads take one at a
 // time: each point is worked out by one thread, from the triangles in the
 // order the surface has them, so the field is the same however many there are.
-bool DistanceField::measure(const Surface& surface, Progress* progress) {
+bool DistanceField::measure(const BodySurface& surface, Progress* progress) {
     // How squarely each grid point faces its nearest triangle so far: between
     // two triangles equally near (across their shared edge), the one faced
     // more squarely tells the side correctly.
@@ -436,7 +366,7 @@ bool DistanceField::measure(const Surface& surface, Progress* progress) {
                     const int from = std::max(x0, static_cast<int>(std::ceil((middle.x - half - origin_.x) / cell_)));
                     const int to = std::min({x1, nx_ - 1, static_cast<int>(std::floor((middle.x + half - origin_.x) / cell_))});
                     for (int x = from; x <= to; ++x) {
-                        const std::size_t i = (static_cast<std::size_t>(z) * ny_ + y) * nx_ + x;
+                        const std::size_t i = indexOf(x, y, z);
                         const bool unset = std::isnan(distance_[i]);
                         const double sofar = std::abs(distance_[i]);
                         // The ball is farther than the distance found already: nothing here can change it.
@@ -482,9 +412,9 @@ Contact DistanceField::contact(Vec3 point) const {
     return contact;
 }
 
-Body bodyFrom(const Surface& surface, Progress* progress) {
+Body bodyFrom(const BodySurface& surface, Progress* progress) {
     Body body;
-    body.scanned = std::make_shared<const DistanceField>(surface, 1.0_cm, 4.0_cm, progress);
+    body.field = std::make_shared<const DistanceField>(surface, progress);
     return body;
 }
 

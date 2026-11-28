@@ -2,7 +2,7 @@
 // The body a garment is made on, and how its file was read. The document
 // holds it (Document::setAvatar).
 //
-//   doc.setAvatar(std::make_shared<const Avatar>(Avatar{.name = "me.obj", .points = points, .triangles = triangles}));
+//   doc.setAvatar(std::make_shared<const Avatar>(Avatar{.name = "me.obj", .surface = {.points = points, .triangles = triangles}}));
 
 #include <array>
 #include <cstdint>
@@ -36,13 +36,19 @@ struct AvatarImport {
     friend bool operator==(const AvatarImport&, const AvatarImport&) = default;
 };
 
-// The body the garment is made on: its surface as triangles, standing on the
-// floor and facing +z, counter-clockwise seen from outside. It is part of the
-// document and saved in its file, so that one file holds the whole scene.
+// A body's surface as triangles, each naming three of the points,
+// counter-clockwise seen from outside.
+struct BodySurface {
+    std::vector<Vec3> points;
+    std::vector<std::array<std::uint32_t, 3>> triangles;
+    friend bool operator==(const BodySurface&, const BodySurface&) = default;
+};
+
+// The body the garment is made on. It is part of the document and saved in its
+// file, so that one file holds the whole scene.
 struct Avatar {
     std::string name;  // display label: the file it was read from
-    std::vector<Vec3> points;  // in cm, y up, whatever the file had
-    std::vector<std::array<std::uint32_t, 3>> triangles;  // each names three of the points
+    BodySurface surface;  // in cm and y up, whatever the file had; standing on the floor, facing +z
     AvatarImport readAs{};
     friend bool operator==(const Avatar&, const Avatar&) = default;
 };

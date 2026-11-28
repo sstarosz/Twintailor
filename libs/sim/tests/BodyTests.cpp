@@ -1,5 +1,5 @@
-// Unit tests of Body.cpp: bodies the cloth rests on: rounded limbs and surfaces
-// read from OBJ text. Reading the project's avatar from its file is in
+// Unit tests of Body.cpp: bodies the cloth rests on, made of surfaces read
+// from OBJ text. Reading the project's avatar from its file is in
 // tests/integration/AvatarTests.cpp.
 
 #include <algorithm>
@@ -13,6 +13,7 @@
 
 #include "Expect.h"
 #include "Helpers.h"
+#include "Limb.h"
 #include "twintailor/core/Document.h"
 #include "twintailor/core/Evaluate.h"
 #include "twintailor/sim/Body.h"
@@ -24,45 +25,11 @@ using namespace twintailor;
 using namespace twintailor::sim;
 using namespace twintailor::sim::testing;
 
-TEST_CASE("rounded limbs are a body, and can be drawn")
+TEST_CASE("a surface goes into a document as its avatar, as it is")
 {
-    // A trunk that narrows towards the top, and an arm held out from it.
-    Body body;
-    body.parts.push_back({{0, 80, 0}, {0, 120, 0}, 15, 12});
-    body.parts.push_back({{12, 115, 0}, {40, 100, 0}, 5, 4});
-    EXPECT((distanceTo(body, {0, 100, 0}) < -10.0), "the middle of the trunk is well inside");
-    EXPECT((std::abs(distanceTo(body, {0, 80, 20}) - 5.0) < 1e-9), "a point in front is as far out as it is from the surface");
-    EXPECT((std::abs(distanceTo(body, {0, 120, 20}) - 8.0) < 1e-9), "where the trunk is narrower too");
-    EXPECT((distanceTo(body, {40, 100, 0}) < 0.0), "the end of the arm is inside");
-    EXPECT((distanceTo(Body{}, {0, 0, 0}) > 1e20), "no body is far from everything");
-
-    const Surface surface = surfaceOf(body);
-    EXPECT((!surface.triangles.empty()), "it can be drawn");
-    bool onSurface = true, outward = true;
-    for (const Vec3& p : surface.points) onSurface = onSurface && distanceTo(body, p) < 0.5;
-    for (std::size_t i = 0; i < surface.triangles.size(); i += 7) {
-        const auto& t = surface.triangles[i];
-        const Vec3 a = surface.points[t[0]], b = surface.points[t[1]], c = surface.points[t[2]];
-        const Vec3 normal = normalized(cross(b - a, c - a));
-        const Vec3 middle = (a + b + c) * (1.0 / 3.0);
-        // A step outward from a limb's own surface moves away from that limb's axis; checking against the whole body is enough off the overlaps.
-        if (distanceTo(body, middle + normal * 0.5) < distanceTo(body, middle - normal * 0.5) - 1e-9 && distanceTo(body, middle) > -0.2) outward = false;
-    }
-    EXPECT((onSurface), "no drawn point floats off the body");
-    EXPECT((outward), "its triangles face outward");
-}
-
-TEST_CASE("a surface goes into a document as its avatar, and comes out the same")
-{
-    Body limb;
-    limb.parts.push_back({{0, 10, 0}, {0, 150, 0}, 10, 12});
-    const Surface surface = surfaceOf(limb);
+    const BodySurface surface = tests::limb({0, 10, 0}, {0, 150, 0}, 10, 12);
     const Avatar avatar = avatarOf(surface, "limb.obj");
-    EXPECT((avatar.name == "limb.obj" && avatar.points.size() == surface.points.size() && avatar.triangles == surface.triangles), "every point and triangle, named");
-    const Surface back = surfaceOf(avatar);
-    bool same = back.points.size() == surface.points.size() && back.triangles == surface.triangles;
-    for (std::size_t i = 0; same && i < back.points.size(); ++i) same = length(back.points[i] - surface.points[i]) == 0.0;
-    EXPECT(same, "and back again, exactly");
+    EXPECT((avatar.name == "limb.obj" && avatar.surface == surface), "named, with every point and triangle, exactly");
 }
 
 TEST_CASE("a surface read from OBJ text is a body")
@@ -75,13 +42,14 @@ TEST_CASE("a surface read from OBJ text is a body")
     EXPECT((readObj("v 0 0\n").problem.starts_with("line 1")), "so is a vertex without three numbers");
     EXPECT((!readObj("v 0 0 0\n").problem.empty()), "and text with no faces");
 
+    EXPECT((distanceTo(Body{}, {0, 0, 0}) > 1e20), "no body is far from everything");
     const Body body = bodyFrom(cube.surface);
     EXPECT((std::abs(distanceTo(body, {0, 10, 12.5}) - 2.5) < 0.05), "2.5 cm in front of a face is 2.5 cm away");
     EXPECT((std::abs(distanceTo(body, {0, 10, 8}) + 2.0) < 0.05), "2 cm behind it is 2 cm inside");
     EXPECT((distanceTo(body, {0, 10, 0}) < -3.0), "the middle is inside");
     EXPECT((distanceTo(body, {0, 60, 0}) > 3.0 && distanceTo(body, {500, 0, 0}) > 3.0), "far away is outside");
     EXPECT((std::abs(distanceTo(body, {11.5, 21.5, 0}) - std::hypot(1.5, 1.5)) < 0.15), "beyond an edge the distance is to the edge, and outside");
-    const Contact front = body.scanned->contact({0, 10, 11});
+    const Contact front = body.field->contact({0, 10, 11});
     EXPECT((front.outward.z > 0.99), "the way out of a face is square to it");
 
     // A cloth dropped on it stays on top.
@@ -172,9 +140,7 @@ TEST_CASE("a large OBJ is read in pieces and comes out as written, faces countin
 
 TEST_CASE("a body made while someone watches ends at 1; called off, it is nothing")
 {
-    Body limb;
-    limb.parts.push_back({{0, 10, 0}, {0, 150, 0}, 20, 20});
-    const Surface surface = surfaceOf(limb, 60);
+    const BodySurface surface = tests::limb({0, 10, 0}, {0, 150, 0}, 20, 20, 60);
     Progress watched;
     const Body made = bodyFrom(surface, &watched);
     EXPECT(watched.done == 1.0f, "done");
@@ -232,15 +198,17 @@ TEST_CASE("a surface's grid knows how steeply its distance can change: 1 for one
     const LoadedSurface cube = readObj("v -10 0 -10\nv 10 0 -10\nv 10 20 -10\nv -10 20 -10\nv -10 0 10\nv 10 0 10\nv 10 20 10\nv -10 20 10\n"
                                        "f 5 6 7 8\nf 2 1 4 3\nf 6 2 3 7\nf 1 5 8 4\nf 8 7 3 4\nf 1 2 6 5\n");
     REQUIRE(cube.problem.empty());
-    const double clean = bodyFrom(cube.surface).scanned->steepest();
+    const double clean = bodyFrom(cube.surface).field->steepest();
     EXPECT((clean > 0.9 && clean < 1.0 + 1e-6), "one closed surface: the distance changes no faster than a point moves");
 
     // A trunk and an arm, each closed, the arm's end inside the trunk: inside
     // the trunk, the arm's surface is nearer and says "outside".
-    Body limbs;
-    limbs.parts.push_back({{0, 80, 0}, {0, 120, 0}, 15, 12});
-    limbs.parts.push_back({{0, 115, 0}, {40, 100, 0}, 5, 4});
-    const double overlapping = bodyFrom(surfaceOf(limbs)).scanned->steepest();
+    BodySurface limbs = tests::limb({0, 80, 0}, {0, 120, 0}, 15, 12);
+    const BodySurface arm = tests::limb({0, 115, 0}, {40, 100, 0}, 5, 4);
+    const auto trunk = static_cast<uint32_t>(limbs.points.size());
+    limbs.points.insert(limbs.points.end(), arm.points.begin(), arm.points.end());
+    for (const auto& [a, b, c] : arm.triangles) limbs.triangles.push_back({trunk + a, trunk + b, trunk + c});
+    const double overlapping = bodyFrom(limbs).field->steepest();
     std::printf("      steepest: %.2f for a cube, %.2f for overlapping limbs\n", clean, overlapping);
     EXPECT((overlapping > 1.5), "overlapping surfaces: the distance jumps where they cross, and the cloth asks the body every time");
 }

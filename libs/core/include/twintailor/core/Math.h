@@ -5,9 +5,13 @@
 //   Vec2 corner = turned(Vec2{10_cm, 0_cm}, 90_deg);
 //   Vec3 side = normalized(cross(forward, up));
 //   double heading = degrees(angleOf(corner));
+//   std::optional<Bounds> box = bounds(points);   // box->middle()
 
+#include <algorithm>
 #include <cmath>
 #include <numbers>
+#include <optional>
+#include <span>
 
 namespace twintailor {
 
@@ -53,11 +57,33 @@ inline Vec2 turned(Vec2 point, double degrees) {
     return {point.x * c - point.y * s, point.x * s + point.y * c};
 }
 
+// How far a point is from the straight line between a and b, ends included.
+inline double distanceToSegment(Vec2 point, Vec2 a, Vec2 b) {
+    const Vec2 along = b - a;
+    const double squared = dot(along, along);
+    const double t = squared > 0.0 ? std::clamp(dot(point - a, along) / squared, 0.0, 1.0) : 0.0;
+    return length(point - (a + along * t));
+}
+
 // An axis-aligned box, from its lowest x and y to its highest.
 struct Bounds {
     Vec2 min;
     Vec2 max;
+    Vec2 middle() const { return (min + max) * 0.5; }
+    // Grows the box to hold a point too.
+    void include(Vec2 point) {
+        min = {std::min(min.x, point.x), std::min(min.y, point.y)};
+        max = {std::max(max.x, point.x), std::max(max.y, point.y)};
+    }
 };
+
+// The smallest box that holds all the points; empty if there are none.
+inline std::optional<Bounds> bounds(std::span<const Vec2> points) {
+    if (points.empty()) return std::nullopt;
+    Bounds box{points.front(), points.front()};
+    for (const Vec2& point : points) box.include(point);
+    return box;
+}
 
 // ---- In space ----
 
@@ -77,6 +103,26 @@ inline double length(Vec3 a) { return std::sqrt(dot(a, a)); }
 inline Vec3 normalized(Vec3 a) {
     const double l = length(a);
     return l > 0.0 ? a * (1.0 / l) : a;
+}
+
+// An axis-aligned box in space, as Bounds is in the plane.
+struct Bounds3 {
+    Vec3 min;
+    Vec3 max;
+    Vec3 middle() const { return (min + max) * 0.5; }
+    // Grows the box to hold a point too.
+    void include(Vec3 point) {
+        min = {std::min(min.x, point.x), std::min(min.y, point.y), std::min(min.z, point.z)};
+        max = {std::max(max.x, point.x), std::max(max.y, point.y), std::max(max.z, point.z)};
+    }
+};
+
+// The smallest box that holds all the points; empty if there are none.
+inline std::optional<Bounds3> bounds(std::span<const Vec3> points) {
+    if (points.empty()) return std::nullopt;
+    Bounds3 box{points.front(), points.front()};
+    for (const Vec3& point : points) box.include(point);
+    return box;
 }
 
 } // namespace twintailor
