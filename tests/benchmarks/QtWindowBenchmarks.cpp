@@ -322,7 +322,7 @@ void atFourK(MainWindow& window, perf::Report& report) {
                 at += QPointF(step, 0);
                 space.moveTo(at, Qt::LeftButton, Qt::AltModifier);
             });
-            space.release();
+            space.release(Qt::LeftButton);
             return spent;
         };
         report.frames("4K: frames while the 3D view is orbited (read back)", 120.0, orbited(4));
@@ -420,7 +420,7 @@ void tshirt(MainWindow& window, perf::Report& report) {
                     space.moveTo(at, Qt::LeftButton, Qt::NoModifier);
                 },
                 &run.halves);
-            space.release();
+            space.release(Qt::LeftButton);
             report.expect(window.session().sceneVersion() - sceneBefore >= 20, "carrying a panel in 3D changes the scene on most frames");
             window.shelf()->undo()->trigger();
             for (int i = 0; i < 5; ++i) frame(window);
@@ -511,7 +511,7 @@ int main(int argc, char** argv) {
                     QApplication::processEvents();
                 },
                 40);
-            space.release();
+            space.release(Qt::LeftButton);
             report.record("3D view orbited (drawn off screen and read back)", 60.0, orbit);
             report.expect(space.camera().yaw != yaw, "orbiting turns the camera");
         } else {

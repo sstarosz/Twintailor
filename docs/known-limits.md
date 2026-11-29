@@ -65,6 +65,8 @@ What comes next is in the [roadmap](../ROADMAP.md).
   drape waits for that, but it is not saved with the file, and after an undo or
   redo to a state where the panel has no cloth it starts flat when mended. A
   wrap changed while the panel has no cloth is not bent into the waiting drape.
+- A drag taken back with Escape (or a typed length, taken back) does not bring
+  back what could be redone before it began.
 - A typed value or a drag that would break a panel or parameter that works is
   refused. In a panel that already has a problem, a change that mends one step
   and breaks another is taken, if there are no more problems than before.

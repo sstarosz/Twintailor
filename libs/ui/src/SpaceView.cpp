@@ -81,7 +81,6 @@ public:
     ~SpaceWindow() override { swapchain_.reset(); }
 
     void draw() { requestUpdate(); }
-    std::optional<QString> problem;  // why it could not draw, once it tried
 
 protected:
     bool event(QEvent* event) override {
@@ -100,7 +99,7 @@ protected:
     }
     void mousePressEvent(QMouseEvent* event) override { view_.press(where(event), event->button(), event->modifiers()); }
     void mouseMoveEvent(QMouseEvent* event) override { view_.moveTo(where(event), event->buttons(), event->modifiers()); }
-    void mouseReleaseEvent(QMouseEvent*) override { view_.release(); }
+    void mouseReleaseEvent(QMouseEvent* event) override { view_.release(event->button()); }
     void wheelEvent(QWheelEvent* event) override { view_.wheel(event->angleDelta().y() / 120.0); }
     void keyPressEvent(QKeyEvent* event) override { view_.key(event->keyCombination()); }
 
@@ -111,12 +110,12 @@ private:
         if (!swapchain_) {
             VkSurfaceKHR surface = QVulkanInstance::surfaceForWindow(this);
             if (!surface) {
-                problem = "The window gave Vulkan no surface to draw in.";
+                view_.couldNotDraw("The window gave Vulkan no surface to draw in.");
                 return;
             }
             auto made = view_.renderer()->swapchainFor(surface);
             if (!made) {
-                problem = QString::fromStdString(made.error());
+                view_.couldNotDraw(QString::fromStdString(made.error()));
                 return;
             }
             swapchain_ = std::move(*made);
@@ -126,7 +125,7 @@ private:
         const qreal scale = devicePixelRatio();
         const int width = static_cast<int>(std::lround(this->width() * scale)), height = static_cast<int>(std::lround(this->height() * scale));
         const render::View view = view_.view({width, height});
-        if (const auto shown = swapchain_->present(view_.scene(), view, view_.overlay(view)); !shown) problem = QString::fromStdString(shown.error());
+        if (const auto shown = swapchain_->present(view_.scene(), view, view_.overlay(view)); !shown) view_.couldNotDraw(QString::fromStdString(shown.error()));
         else emit view_.drawn(took.nsecsElapsed() / 1e6);
 #endif
     }
@@ -152,7 +151,7 @@ public:
         took.start();
         const render::View view = view_.view({width, height});
         auto drawn = view_.renderer()->draw(view_.scene(), view, view_.overlay(view));
-        if (!drawn) return;
+        if (!drawn) return view_.couldNotDraw(QString::fromStdString(drawn.error()));
         picture = std::move(*drawn);
         image_ = QImage(picture->pixels.data(), picture->width, picture->height, picture->width * 4, QImage::Format_RGBA8888);
         image_.setDevicePixelRatio(scale);
@@ -170,7 +169,7 @@ protected:
     void resizeEvent(QResizeEvent*) override { draw(); }
     void mousePressEvent(QMouseEvent* event) override { view_.press(where(event), event->button(), event->modifiers()); }
     void mouseMoveEvent(QMouseEvent* event) override { view_.moveTo(where(event), event->buttons(), event->modifiers()); }
-    void mouseReleaseEvent(QMouseEvent*) override { view_.release(); }
+    void mouseReleaseEvent(QMouseEvent* event) override { view_.release(event->button()); }
     void wheelEvent(QWheelEvent* event) override { view_.wheel(event->angleDelta().y() / 120.0); }
     void keyPressEvent(QKeyEvent* event) override { view_.key(event->keyCombination()); }
 
@@ -230,7 +229,15 @@ SpaceView::SpaceView(QWidget* parent) : QWidget(parent) {
         why_->setAlignment(Qt::AlignCenter);
         why_->setStyleSheet(QString("color: %1; padding: 24px").arg(theme::quiet.name()));
         column->addWidget(why_, 1);
+    } else {
+        connect(this, &SpaceView::drawn, this, [this] { problem_.clear(); });
     }
+}
+
+void SpaceView::couldNotDraw(const QString& why) {
+    if (why == problem_) return;  // said already: it is tried again with every picture
+    problem_ = why;
+    emit told(why + (why.endsWith('.') ? "" : ".") + " Save your work and start Twintailor again.");
 }
 
 SpaceView::~SpaceView() {
@@ -329,6 +336,11 @@ void SpaceView::redraw() {
 // the right dollies. The left button alone picks a panel, or takes hold of
 // the selected panel's gizmo.
 void SpaceView::press(QPointF at, Qt::MouseButton button, Qt::KeyboardModifiers keys) {
+    if (hand_ != Hand::None) {
+        if (button != held_) return;  // another button changes nothing while one holds
+        release(button);              // its release never came
+    }
+    held_ = button;
     hand_ = Hand::None;
     carrying_.reset();
     pulling_.reset();
@@ -362,7 +374,8 @@ void SpaceView::press(QPointF at, Qt::MouseButton button, Qt::KeyboardModifiers 
 }
 
 void SpaceView::moveTo(QPointF at, Qt::MouseButtons held, Qt::KeyboardModifiers keys) {
-    if (hand_ == Hand::None || held == Qt::NoButton) {
+    if (hand_ != Hand::None && !(held & held_)) release(held_);  // its release never came
+    if (hand_ == Hand::None) {
         // Only hovering: light the gizmo's handle under the mouse.
         std::optional<render::GizmoHandle> under;
         if (const std::optional<render::Gizmo> shown = gizmo()) under = render::handleAt(*shown, view(), inPicture(at));
@@ -424,7 +437,8 @@ void SpaceView::moveTo(QPointF at, Qt::MouseButtons held, Qt::KeyboardModifiers 
     redraw();
 }
 
-void SpaceView::release() {
+void SpaceView::release(Qt::MouseButton button) {
+    if (hand_ == Hand::None || button != held_) return;
     if (hand_ == Hand::Pick) {
         if (carrying_ && carryingStarted_) {
             const session::DragPhase end = session::DragPhase::End;
@@ -447,6 +461,16 @@ void SpaceView::release() {
     redraw();
 }
 
+void SpaceView::cancel() {
+    if (hand_ != Hand::Pick) return;  // the camera's drags change nothing that could be taken back
+    hand_ = Hand::None;
+    carrying_.reset();
+    carryingStarted_ = false;
+    pulling_.reset();
+    pullingStarted_ = false;
+    redraw();
+}
+
 void SpaceView::wheel(double steps) {
     camera_.dolly(std::pow(0.88, steps));
     redraw();
@@ -454,6 +478,7 @@ void SpaceView::wheel(double steps) {
 
 void SpaceView::key(QKeyCombination pressed) {
     if (pressed == QKeyCombination(Qt::Key_F)) frame();
+    else if (pressed == QKeyCombination(Qt::Key_Escape) && (carryingStarted_ || pullingStarted_)) emit gestured(session::CancelDrag{});
     else emit keyed(pressed);
 }
 

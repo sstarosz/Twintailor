@@ -1331,8 +1331,10 @@ void TableView::keyPressEvent(QKeyEvent* event) {
     if (event->key() == Qt::Key_Escape && choosing_) {
         choose(std::nullopt);
         emit choosingDropped();
-    } else if (event->key() == Qt::Key_Escape) cancel();
-    else if (event->key() == Qt::Key_F) fit();  // as in Maya
+    } else if (event->key() == Qt::Key_Escape) {
+        if (drag_) emit gestured(session::CancelDrag{});
+        cancel();
+    } else if (event->key() == Qt::Key_F) fit();  // as in Maya
     else if (choosing_ || drag_) QWidget::keyPressEvent(event);  // a click is wanted, or a drag is in the hands: no editing now
     else if (event->key() == Qt::Key_Delete || event->key() == Qt::Key_Backspace) emit gestured(session::DeleteSelection{});
     else if (event->matches(QKeySequence::Copy)) emit gestured(session::CopySelection{});

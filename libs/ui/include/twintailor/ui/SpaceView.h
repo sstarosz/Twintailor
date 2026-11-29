@@ -14,6 +14,8 @@
 // whatever the tool; paused, only the Pull tool (H) does,
 // and Move carries the selected panel, drape and all (session::clothDrag). The
 // view only reports these; the main window hands them to session::Drafting.
+// While one button holds something another changes nothing, and Escape reports
+// that the drag of a panel or of the cloth is taken back.
 //
 // Where the system lets Vulkan draw into a window, the picture goes straight
 // to the screen. Where it does not (the off-screen platform the tests use),
@@ -64,13 +66,16 @@ public:
     Drawing drawing() const { return drawing_; }
     QString problem() const { return problem_; }
     const render::OrbitCamera& camera() const { return camera_; }
+    // A picture could not be drawn, and why: told once, until one is drawn again.
+    void couldNotDraw(const QString& why);
     // The last picture drawn off screen (Drawing::Picture), for tests.
     const render::Picture* picture() const;
 
     // What the hands do to the camera, from whichever surface they are on.
     void press(QPointF at, Qt::MouseButton button, Qt::KeyboardModifiers keys);
     void moveTo(QPointF at, Qt::MouseButtons held, Qt::KeyboardModifiers keys);
-    void release();
+    void release(Qt::MouseButton button);
+    void cancel();  // forgets a drag of a panel or of the cloth
     void wheel(double steps);
     void key(QKeyCombination pressed);
 
@@ -102,6 +107,7 @@ signals:
     void clothPulled(twintailor::PanelId panel, std::uint32_t point, twintailor::Vec3 to, twintailor::session::DragPhase phase);
     // What the handle under the mouse does.
     void hinted(const QString& next);
+    void told(const QString& why);  // why the view cannot draw, and what to do
     // A key the view does not use itself (Q, W, E, R, Space, Delete, Ctrl+C ...): the window may.
     void keyed(QKeyCombination pressed);
     // A new picture was drawn, which took that long (View > Frame times).
@@ -146,6 +152,7 @@ private:
 
     enum class Hand { None, Orbit, Pan, Dolly, Pick };
     Hand hand_ = Hand::None;
+    Qt::MouseButton held_ = Qt::NoButton;  // the button that does it
     QPointF handAt_;
     QPointF pressedAt_;
     bool movedFromPress_ = false;  // the button held has moved beyond a click

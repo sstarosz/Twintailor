@@ -35,6 +35,7 @@
 #include <QToolButton>
 #include <QWheelEvent>
 #include <chrono>
+#include <clocale>
 #include <cmath>
 #include <cstdlib>
 #include <fstream>
@@ -54,6 +55,7 @@
 #include "twintailor/ui/Application.h"
 #include "twintailor/ui/AttributeEditor.h"
 #include "twintailor/ui/AvatarDialog.h"
+#include "twintailor/ui/LengthCard.h"
 #include "twintailor/ui/MainWindow.h"
 #include "twintailor/ui/Outliner.h"
 #include "twintailor/ui/ParametersPanel.h"
@@ -1340,18 +1342,18 @@ TEST_CASE("Alt with the mouse turns, pans and dollies the camera; F frames every
 
     space->press({100, 100}, Qt::LeftButton, Qt::AltModifier);
     space->moveTo({160, 100}, Qt::LeftButton, Qt::AltModifier);
-    space->release();
+    space->release(Qt::LeftButton);
     EXPECT((std::abs(space->camera().yaw - (framed.yaw - 18.0)) < 1e-9), "Alt and the left button orbit");
 
     space->press({100, 100}, Qt::LeftButton, {});
     space->moveTo({160, 100}, Qt::LeftButton, {});
-    space->release();
+    space->release(Qt::LeftButton);
     EXPECT((std::abs(space->camera().yaw - (framed.yaw - 18.0)) < 1e-9), "the left button alone leaves the camera: it is for the cloth");
 
     const Vec3 target = space->camera().target;
     space->press({100, 100}, Qt::MiddleButton, Qt::AltModifier);
     space->moveTo({100, 140}, Qt::MiddleButton, Qt::AltModifier);
-    space->release();
+    space->release(Qt::MiddleButton);
     EXPECT((space->camera().target.y > target.y), "Alt and the middle button pan: dragging down moves the view's middle up");
 
     const double distance = space->camera().distance;
@@ -1359,7 +1361,7 @@ TEST_CASE("Alt with the mouse turns, pans and dollies the camera; F frames every
     EXPECT((space->camera().distance < distance), "the wheel comes nearer");
     space->press({100, 100}, Qt::RightButton, Qt::AltModifier);
     space->moveTo({60, 100}, Qt::RightButton, Qt::AltModifier);
-    space->release();
+    space->release(Qt::RightButton);
     EXPECT((space->camera().distance > distance * 0.88 * 0.88), "Alt and the right button dragged left go farther");
 
     space->key(Qt::Key_F);
@@ -1377,7 +1379,7 @@ QPointF onView(const SpaceView& space, render::PicturePoint at) {
 
 void click(SpaceView& space, QPointF at) {
     space.press(at, Qt::LeftButton, {});
-    space.release();
+    space.release(Qt::LeftButton);
 }
 
 } // namespace
@@ -1419,7 +1421,7 @@ TEST_CASE("a click in the 3D view selects the panel under it; its gizmo carries 
         space.moveTo(onView(space, out(40.0 + 20.0 * step)), Qt::LeftButton, {});
         w.window.tick();
     }
-    space.release();
+    space.release(Qt::LeftButton);
     w.window.tick();
     const Arrangement after = w.doc().get(front).arrangement;
     EXPECT((after.at.x > before.at.x + 1.0), "pulling the x arrow moves the panel along x");
@@ -1485,7 +1487,7 @@ TEST_CASE("in 3D the rotate gizmo turns the selected panel in space; the scale g
         space.moveTo(onView(space, onRing(-15.0 * step)), Qt::LeftButton, Qt::ControlModifier);
         w.window.tick();
     }
-    space.release();
+    space.release(Qt::LeftButton);
     w.window.tick();
     const Arrangement after = w.doc().get(front).arrangement;
     // The line of sight through the panel's anchor, from it to the eye.
@@ -1505,7 +1507,7 @@ TEST_CASE("in 3D the rotate gizmo turns the selected panel in space; the scale g
         space.moveTo(onView(space, {ball.x + 12.0 * pixel * step, ball.y}), Qt::LeftButton, {});
         w.window.tick();
     }
-    space.release();
+    space.release(Qt::LeftButton);
     w.window.tick();
     const Arrangement rolled = w.doc().get(front).arrangement;
     EXPECT((std::abs(rolled.turn - before.turn) > 20.0), "dragged 60 pixels to the right, the panel turns about the vertical, freely");
@@ -1528,7 +1530,7 @@ TEST_CASE("in 3D the rotate gizmo turns the selected panel in space; the scale g
         space.moveTo(onView(space, out(40.0 + 5.0 * step)), Qt::LeftButton, {});
         w.window.tick();
     }
-    space.release();
+    space.release(Qt::LeftButton);
     w.window.tick();
     const std::vector<OpId> operations = w.doc().operations(front);
     REQUIRE(operations.size() == layers + 1);
@@ -1553,12 +1555,12 @@ TEST_CASE("in 3D the selected panel is carried by dragging it; draped cloth is p
 
     const Arrangement before = w.doc().get(front).arrangement;
     dragBy(w, onPanel, {40.0, 0.0});
-    space.release();
+    space.release(Qt::LeftButton);
     w.window.tick();
     EXPECT((w.doc().get(front).arrangement == before), "with Select, dragging the panel only selects it");
     w.window.shelf()->action(Tool::Move)->trigger();
     dragBy(w, onPanel, {40.0, 0.0});
-    space.release();
+    space.release(Qt::LeftButton);
     w.window.tick();
     EXPECT((w.doc().get(front).arrangement.at.x != before.at.x), "with Move, dragging the selected panel carries it");
     EXPECT((w.window.selected() == front), "and it stays selected");
@@ -1573,7 +1575,7 @@ TEST_CASE("in 3D the selected panel is carried by dragging it; draped cloth is p
     const double scale = space.inPicture({1, 1}).x;
     dragBy(w, onView(space, {nowMiddle.x - 30.0 * scale, nowMiddle.y + 30.0 * scale}), {0.0, -40.0});
     EXPECT((w.window.session().pulling()), "while the button is held the cloth is held");
-    space.release();
+    space.release(Qt::LeftButton);
     w.window.tick();
     EXPECT((!w.window.session().pulling()), "let go, it is not");
     EXPECT((toText(w.doc()) == pattern), "pulling the cloth changes nothing in the document");
@@ -1614,7 +1616,7 @@ TEST_CASE("with the cloth paused a drag in 3D selects or carries; it is pulled w
             held = held || session.pulling();
         }
         if (surface) send(surface, QEvent::MouseButtonRelease, from + QPointF(40.0, -20.0), Qt::LeftButton, Qt::NoButton, {});
-        else space.release();
+        else space.release(Qt::LeftButton);
         w.window.tick();
     };
     const auto moved = [&](const sim::Placement& was) {
@@ -1744,7 +1746,7 @@ TEST_CASE("the 3D gizmo follows cloth that has fallen; moving and turning work a
     space.press(middle, Qt::LeftButton, {});
     for (int i = 0; i < 5; ++i) w.window.tick();
     EXPECT((length(space.gizmo()->centre - falling) < 1e-9), "held, it stays where it was taken hold of");
-    space.release();
+    space.release(Qt::LeftButton);
     w.window.tick();
     w.window.shelf()->simulate()->setChecked(false);
     w.window.tick();
@@ -1769,7 +1771,7 @@ TEST_CASE("the 3D gizmo follows cloth that has fallen; moving and turning work a
     }
     const double moved = w.doc().get(front).arrangement.at.x - before.at.x;
     EXPECT((moved > 1.0 && length(space.gizmo()->centre - (fallen + Vec3{moved, 0.0, 0.0})) < 1e-6), "the gizmo goes with the hand");
-    space.release();
+    space.release(Qt::LeftButton);
     w.window.tick();
     const Vec3 carried = space.gizmo()->centre;
     EXPECT((length(carried - (fallen + Vec3{moved, 0.0, 0.0})) < 1e-6 && fromCloth(carried) < 1e-6), "and is still on the cloth when let go");
@@ -1788,7 +1790,7 @@ TEST_CASE("the 3D gizmo follows cloth that has fallen; moving and turning work a
         space.moveTo(onRing(-15.0 * step), Qt::LeftButton, Qt::ControlModifier);
         w.window.tick();
     }
-    space.release();
+    space.release(Qt::LeftButton);
     w.window.tick();
     double turned = 0.0;
     for (std::size_t p = 0; p < drape.size(); ++p)
@@ -4466,7 +4468,7 @@ TEST_CASE("every sample meshes; random clicks, drags and keys on both views and 
                 const Qt::KeyboardModifiers keys = round % 3 == 0 ? Qt::AltModifier : Qt::NoModifier;
                 space.press(at, round % 5 == 0 ? Qt::MiddleButton : Qt::LeftButton, keys);
                 space.moveTo(at + QPointF(below(80) - 40, below(80) - 40), Qt::LeftButton, keys);
-                space.release();
+                space.release(Qt::LeftButton);
             }
             if (round % 11 == 0) {
                 QKeyEvent escape(QEvent::KeyPress, Qt::Key_Escape, Qt::NoModifier);
@@ -5147,4 +5149,327 @@ TEST_CASE("a layer of another pattern that has the same number is shown as what 
     // The same numbers name a shape with two now: its card is made for it, and no third number is read.
     EXPECT(cardOf(Rect{.width = 40_cm, .height = 20_cm}) == "Rectangle", "two numbers");
     EXPECT(cardOf(Circle{.radius = 10_cm}) == "Circle", "and another two, called by their own name");
+}
+
+namespace {
+
+// Types into a field of an active window and stays in it: no Enter, as a hand
+// that goes for something else with the mouse.
+void startTyping(Window& w, QLineEdit* field, const QString& text) {
+    REQUIRE(field != nullptr);
+    w.window.activateWindow();
+    QApplication::processEvents();
+    field->setFocus();
+    REQUIRE(field->hasFocus());
+    field->selectAll();
+    QTest::keyClicks(field, text);
+}
+
+// A click in the middle of a widget, as the mouse makes it.
+void clickOn(QWidget* widget) {
+    REQUIRE(widget != nullptr);
+    const QPointF at = widget->rect().center();
+    send(widget, QEvent::MouseButtonPress, at, Qt::LeftButton, Qt::LeftButton, {});
+    send(widget, QEvent::MouseButtonRelease, at, Qt::LeftButton, Qt::NoButton, {});
+    QApplication::processEvents();
+}
+
+QToolButton* buttonOfLayer(Window& w, OpId layer, const char* button) {
+    QWidget* card = w.window.attributes()->findChild<QWidget*>(QString("layer%1").arg(layer.value));
+    REQUIRE(card != nullptr);
+    return card->findChild<QToolButton*>(button);
+}
+
+QToolButton* addParameterButton(Window& w) {
+    for (QToolButton* button : w.window.parameters()->findChildren<QToolButton*>())
+        if (button->toolTip() == "Add a parameter") return button;
+    FAIL("no button adds a parameter");
+}
+
+} // namespace
+
+TEST_CASE("a number typed in a layer is taken before a click on another layer's eye or bin does anything", "[qt]")
+{
+    Window w;
+    const PanelId front = w.panel("front");
+    w.window.select(front);
+    const OpId rect = first<Rect>(w.doc(), front);
+    const OpId armhole = first<Curve>(w.doc(), front);
+    const auto width = [&] { return asNumber(std::get<Rect>(w.doc().get(rect)).width); };
+
+    startTyping(w, w.window.attributes()->field(rect, FieldId{0}), "33");
+    clickOn(buttonOfLayer(w, armhole, "eye"));
+    EXPECT((!w.doc().enabled(armhole) && width() == 33.0), "the width is taken and the layer switched off");
+    EXPECT((w.window.attributes()->field(rect, FieldId{0})->text() == "33 cm"), "and the field shows it");
+    w.window.shelf()->undo()->trigger();
+    EXPECT((w.doc().enabled(armhole) && width() == 33.0), "the width was taken first: one undo switches the layer on and leaves it");
+
+    startTyping(w, w.window.attributes()->field(rect, FieldId{0}), "34");
+    clickOn(buttonOfLayer(w, armhole, "remove"));
+    EXPECT((!w.doc().contains(armhole) && width() == 34.0), "the width is taken and the layer removed");
+    w.window.shelf()->undo()->trigger();
+    EXPECT((w.doc().contains(armhole) && width() == 34.0), "one undo brings the layer back and leaves the width");
+}
+
+// Not every change comes from a click: rows may be made again under a field that is typed in.
+TEST_CASE("rows made again while a number is typed in one report it afterwards, and nothing is lost", "[qt]")
+{
+    Window w;
+    const PanelId front = w.panel("front");
+    w.window.select(front);
+    const OpId rect = first<Rect>(w.doc(), front);
+    const OpId armhole = first<Curve>(w.doc(), front);
+    startTyping(w, w.window.attributes()->field(rect, FieldId{0}), "33");
+    w.window.attributes()->switchLayer(armhole, false);
+    QApplication::processEvents();
+    EXPECT((!w.doc().enabled(armhole) && asNumber(std::get<Rect>(w.doc().get(rect)).width) == 33.0), "the layer is off and the width taken");
+    EXPECT((w.window.attributes()->field(rect, FieldId{0})->text() == "33 cm"), "the new row shows it");
+
+    const Param chest = w.parameter("chest");
+    const std::size_t parameters = w.doc().parameters().size();
+    startTyping(w, w.window.parameters()->field(chest), "104");
+    emit w.window.parameters()->addRequested();
+    QApplication::processEvents();
+    EXPECT((w.doc().parameters().size() == parameters + 1 && asNumber(w.doc().get(chest).value) == 104.0), "a parameter is added and the chest taken");
+}
+
+TEST_CASE("a parameter typed but not entered is kept when '+' or a bin is clicked", "[qt]")
+{
+    Window w;
+    const Param chest = w.parameter("chest");
+    const std::size_t parameters = w.doc().parameters().size();
+    startTyping(w, w.window.parameters()->field(chest), "104");
+    clickOn(addParameterButton(w));
+    EXPECT((w.doc().parameters().size() == parameters + 1), "'+' adds a parameter");
+    EXPECT((asNumber(w.doc().get(chest).value) == 104.0), "and the chest typed before it is kept");
+
+    const Param added = w.doc().parameters().back();
+    startTyping(w, w.window.parameters()->field(chest), "110");
+    const QList<QToolButton*> bins = w.window.parameters()->findChildren<QToolButton*>("removeParameter");
+    REQUIRE(!bins.isEmpty());
+    clickOn(bins.back());
+    EXPECT((!w.doc().contains(added) && asNumber(w.doc().get(chest).value) == 110.0), "a bin removes its parameter and the chest is kept");
+}
+
+TEST_CASE("Escape or a tool chosen while a panel is dragged on the table puts it back, with nothing to undo", "[qt]")
+{
+    for (const bool escape : {true, false}) {
+        Table w;
+        const PanelId plain = w.panel("plain");
+        const Vec2 was = w.doc().get(plain).at;
+        const QPointF at = w.table()->toScreen(w.middle(plain));
+        send(w.table(), QEvent::MouseButtonPress, at, Qt::LeftButton, Qt::LeftButton, {});
+        send(w.table(), QEvent::MouseMove, by(at, w.table(), 8, 0), Qt::NoButton, Qt::LeftButton, {});
+        REQUIRE(w.doc().get(plain).at.x != was.x);
+        if (escape) pressKey(w.table(), Qt::Key_Escape);
+        else choose(w, Tool::Rectangle);
+        const char* how = escape ? "Escape" : "a tool chosen";
+        EXPECT((w.doc().get(plain).at == was), std::string(how) + " puts the panel back");
+        // The button is still down: the rest of the drag is over.
+        send(w.table(), QEvent::MouseMove, by(at, w.table(), 12, 3), Qt::NoButton, Qt::LeftButton, {});
+        send(w.table(), QEvent::MouseButtonRelease, by(at, w.table(), 12, 3), Qt::LeftButton, Qt::NoButton, {});
+        EXPECT((w.doc().get(plain).at == was), std::string(how) + " ends the drag");
+        EXPECT((!w.window.shelf()->undo()->isEnabled() && !w.window.shelf()->redo()->isEnabled()), std::string(how) + " leaves nothing to undo or redo");
+    }
+}
+
+TEST_CASE("Escape in the 3D view, or a tool chosen, while the gizmo is dragged puts the panel back", "[qt]")
+{
+    for (const bool escape : {true, false}) {
+        Window w;
+        SpaceView& space = *w.window.space();
+        const PanelId front = frontPanel(w).first;
+        w.window.select(front);
+        w.window.shelf()->action(Tool::Move)->trigger();
+        w.window.tick();
+        const Arrangement was = w.doc().get(front).arrangement;
+        REQUIRE(space.gizmo().has_value());
+        // The square in the middle of the gizmo.
+        const std::optional<render::PicturePoint> middle = render::pictureOf(space.view(), space.gizmo()->centre);
+        REQUIRE(middle.has_value());
+        const QPointF at = onView(space, *middle);
+        space.press(at, Qt::LeftButton, {});
+        space.moveTo(at + QPointF(40.0, 0.0), Qt::LeftButton, {});
+        w.window.tick();
+        REQUIRE(!(w.doc().get(front).arrangement == was));
+        if (escape) space.key(QKeyCombination(Qt::Key_Escape));
+        else w.window.shelf()->action(Tool::Rotate)->trigger();
+        space.moveTo(at + QPointF(60.0, 10.0), Qt::LeftButton, {});
+        space.release(Qt::LeftButton);
+        w.window.tick();
+        const char* how = escape ? "Escape" : "a tool chosen";
+        EXPECT((w.doc().get(front).arrangement == was), std::string(how) + " puts the panel back and ends the drag");
+        EXPECT((!w.window.shelf()->undo()->isEnabled()), std::string(how) + " leaves nothing to undo");
+        EXPECT((w.window.selected() == front), "the panel stays selected");
+    }
+}
+
+TEST_CASE("another button pressed and let go while the cloth is pulled changes nothing; its own button lets it go", "[qt]")
+{
+    Window w;
+    SpaceView& space = *w.window.space();
+    const PanelId front = frontPanel(w).first;
+    w.window.select(front);
+    w.window.shelf()->simulate()->setChecked(true);
+    for (int i = 0; i < 5; ++i) w.window.tick();
+    const session::Session& session = w.window.session();
+    REQUIRE(session.clothShown());
+    // Real mouse events on the surface the picture is drawn on; without Vulkan there is none.
+    QWidget* surface = space.findChild<QWidget*>("spacePicture");
+    const auto press = [&](QPointF at, Qt::MouseButton button, Qt::MouseButtons held) {
+        if (surface) send(surface, QEvent::MouseButtonPress, at, button, held, {});
+        else space.press(at, button, {});
+    };
+    const auto move = [&](QPointF at, Qt::MouseButtons held) {
+        if (surface) send(surface, QEvent::MouseMove, at, Qt::NoButton, held, {});
+        else space.moveTo(at, held, {});
+        w.window.tick();
+    };
+    const auto release = [&](QPointF at, Qt::MouseButton button, Qt::MouseButtons held) {
+        if (surface) send(surface, QEvent::MouseButtonRelease, at, button, held, {});
+        else space.release(button);
+        w.window.tick();
+    };
+    const render::PicturePoint middle = frontPanel(w).second;
+    const double scale = space.inPicture({1, 1}).x;
+    const QPointF from = onView(space, {middle.x - 30.0 * scale, middle.y + 30.0 * scale});
+    press(from, Qt::LeftButton, Qt::LeftButton);
+    move(from + QPointF(20.0, -10.0), Qt::LeftButton);
+    REQUIRE(session.pulling());
+    press(from + QPointF(20.0, -10.0), Qt::RightButton, Qt::LeftButton | Qt::RightButton);
+    release(from + QPointF(20.0, -10.0), Qt::RightButton, Qt::LeftButton);
+    EXPECT(session.pulling(), "the other button leaves the cloth held");
+    move(from + QPointF(40.0, -20.0), Qt::LeftButton);
+    release(from + QPointF(40.0, -20.0), Qt::LeftButton, Qt::NoButton);
+    EXPECT((!session.pulling()), "its own button lets it go");
+
+    press(from, Qt::LeftButton, Qt::LeftButton);
+    move(from + QPointF(20.0, -10.0), Qt::LeftButton);
+    press(from + QPointF(20.0, -10.0), Qt::RightButton, Qt::LeftButton | Qt::RightButton);
+    release(from + QPointF(20.0, -10.0), Qt::LeftButton, Qt::RightButton);
+    release(from + QPointF(20.0, -10.0), Qt::RightButton, Qt::NoButton);
+    EXPECT((!session.pulling()), "also when the other button is let go last");
+}
+
+TEST_CASE("Escape in the 3D view while the cloth is pulled takes the pull back", "[qt]")
+{
+    Window w;
+    SpaceView& space = *w.window.space();
+    const PanelId front = frontPanel(w).first;
+    w.window.select(front);
+    w.window.shelf()->simulate()->setChecked(true);
+    for (int i = 0; i < 5; ++i) w.window.tick();
+    w.window.shelf()->simulate()->setChecked(false);
+    w.window.shelf()->action(Tool::Pull)->trigger();
+    w.window.tick();
+    const session::Session& session = w.window.session();
+    const std::uint64_t step = session.editor().step();
+    const render::PicturePoint middle = frontPanel(w).second;
+    const double scale = space.inPicture({1, 1}).x;
+    const QPointF from = onView(space, {middle.x - 30.0 * scale, middle.y + 30.0 * scale});
+    space.press(from, Qt::LeftButton, {});
+    for (int i = 1; i <= 4; ++i) {
+        space.moveTo(from + QPointF(10.0 * i, -5.0 * i), Qt::LeftButton, {});
+        w.window.tick();
+    }
+    REQUIRE((session.pulling() && session.editor().step() != step));
+    space.key(QKeyCombination(Qt::Key_Escape));
+    w.window.tick();
+    EXPECT((!session.pulling() && session.editor().step() == step), "the cloth is let go and the pull is no step to undo");
+    space.moveTo(from + QPointF(60.0, -30.0), Qt::LeftButton, {});
+    space.release(Qt::LeftButton);
+    w.window.tick();
+    EXPECT((!session.pulling() && session.editor().step() == step), "the rest of the drag is over");
+}
+
+TEST_CASE("an instance's list of sources follows a rename of another panel", "[qt]")
+{
+    Window w;
+    const PanelId back = w.panel("back");
+    w.window.select(w.panel("front"));
+    w.window.shelf()->instance()->trigger();
+    const auto listed = [&] {
+        QApplication::processEvents();  // rows that were just made are shown
+        QStringList entries;
+        for (const QComboBox* list : w.window.attributes()->findChildren<QComboBox*>("panelReference"))
+            if (list->parentWidget() && list->isVisible())
+                for (int i = 0; i < list->count(); ++i) entries << list->itemText(i);
+        return entries;
+    };
+    REQUIRE(listed().contains("back"));
+    w.window.outliner()->rename(back, "yoke");
+    REQUIRE(w.doc().get(back).name == "yoke");
+    EXPECT((listed().contains("yoke") && !listed().contains("back")), "the list offers the panel by its new name");
+}
+
+TEST_CASE("Save waits while the length bar shows what cannot be used, and says why", "[qt]")
+{
+    Table w;
+    const PanelId plain = w.panel("plain");
+    QTemporaryDir folder;
+    REQUIRE(folder.isValid());
+    const QString file = folder.filePath("length.twintail");
+    REQUIRE(w.window.saveAs(file));
+    const auto savedWidth = [&] {
+        const std::variant<SavedScene, FileError> read = twintailor::open(file.toStdString());
+        const Document& saved = std::get<SavedScene>(read).document;
+        return *asNumber(std::get<Rect>(saved.get(first<Rect>(saved, plain))).width);
+    };
+    w.window.select(plain);
+    const OpRef<Rect> rect(first<Rect>(w.doc(), plain));
+    emit w.table()->gestured(session::EditLength{plain, rect.bottom()});
+    QLineEdit* field = w.table()->lengthEditor();
+    REQUIRE(field != nullptr);
+    field->setText("42");
+    field->setText("42 +");
+    REQUIRE(!w.table()->lengthCard()->problem().isEmpty());
+    choose(static_cast<Window&>(w), "fileSave");
+    EXPECT((savedWidth() == 30.0), "nothing is saved");
+    EXPECT((w.window.helpLine().contains("cannot be used") && w.window.helpLine().contains("Esc")), "the help line says why, and what to do");
+    EXPECT((w.table()->lengthEditor() && w.table()->lengthEditor()->text() == "42 +"), "the bar stays as it was typed");
+    field->setText("45");
+    choose(static_cast<Window&>(w), "fileSave");
+    EXPECT((savedWidth() == 45.0 && w.window.helpLine() == "Saved."), "put right, it is saved");
+}
+
+TEST_CASE("a length is dragged from the number typed, whatever sign the system writes decimals with", "[qt]")
+{
+    application();
+    // The C library reads numbers the way the system's language writes them, once a program asks it to.
+    struct Locale {
+        std::string was = std::setlocale(LC_ALL, nullptr);
+        ~Locale() { std::setlocale(LC_ALL, was.c_str()); }
+    } restored;
+    if (!std::setlocale(LC_ALL, "de-DE")) SKIP("This machine has no German locale.");
+    ValueField field(Unit::Length);
+    field.setDragWhileTyping(true);
+    field.resize(100, 24);
+    field.setText("12.5 cm");
+    double dragged = 0.0;
+    QObject::connect(&field, &ValueField::dragged, [&](double value, session::DragPhase) { dragged = value; });
+    send(&field, QEvent::MouseButtonPress, {10, 10}, Qt::LeftButton, Qt::LeftButton, {});
+    send(&field, QEvent::MouseMove, {20, 10}, Qt::NoButton, Qt::LeftButton, {});
+    send(&field, QEvent::MouseButtonRelease, {20, 10}, Qt::LeftButton, Qt::NoButton, {});
+    EXPECT((std::abs(dragged - 13.5) < 1e-9), "ten pixels on from 12.5 cm");
+}
+
+TEST_CASE("the 3D view says why it could not draw, once until it draws again", "[qt]")
+{
+    Window w;
+    SpaceView& space = *w.window.space();
+    const auto fail = [&] {
+        space.couldNotDraw("The graphics card is gone");
+        QApplication::processEvents();
+    };
+    fail();
+    EXPECT((w.window.helpLine() == "The graphics card is gone. Save your work and start Twintailor again."), "why, and what to do");
+    EXPECT((space.problem() == "The graphics card is gone"), "the view keeps why");
+    emit w.window.table()->told("Something else.");  // words that draw nothing
+    const QString other = w.window.helpLine();
+    fail();
+    EXPECT((w.window.helpLine() == other), "tried again with the next picture, it is not said again");
+    emit space.drawn(1.0);
+    EXPECT(space.problem().isEmpty(), "a picture drawn: there is no problem");
+    fail();
+    EXPECT(w.window.helpLine().startsWith("The graphics card is gone"), "failing after that is news");
 }

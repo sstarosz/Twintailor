@@ -11,6 +11,7 @@
 #include "twintailor/ui/Theme.h"
 #include "twintailor/ui/ValueField.h"
 #include "Icons.h"
+#include "Retire.h"
 
 namespace twintailor::ui {
 
@@ -83,7 +84,7 @@ void ParametersPanel::show(const Document& doc, const Result& shapes) {
         same = rows_[i].parameter == parameters[i] && rows_[i].field->unit() == doc.get(parameters[i]).unit;
     if (!same) {
         while (QLayoutItem* item = grid_->takeAt(0)) {
-            delete item->widget();
+            retire(item->widget());
             delete item;
         }
         rows_.clear();

@@ -9,7 +9,8 @@
 // It owns the session. The docks and views only report what the user did;
 // what that changes in the document is decided here, through the session,
 // so that every change can be undone and one that would break the pattern
-// is refused, with why in the help line.
+// is refused, with why in the help line. What is typed in a field is taken
+// before a click anywhere else does anything.
 //
 //   MainWindow window;
 //   window.openSample(5);
@@ -142,6 +143,8 @@ signals:
 
 protected:
     void closeEvent(QCloseEvent* event) override;
+    // Every press of a mouse button in the program: what is typed is taken first.
+    bool eventFilter(QObject* watched, QEvent* event) override;
 
 private:
     // Saves to the document's file, asking for one if it has none yet. False if
@@ -153,8 +156,17 @@ private:
     // The document's name in the title, with "*" while it has unsaved changes.
     void showTitle(const QString& title);
     void showUnsaved();
-    // A field being typed in takes what is typed, as Enter does; false if that was refused.
+    // A field being typed in takes what is typed, as Enter does; false if that was refused,
+    // or if the length bar shows something that cannot be used.
     bool takeWhatIsTyped();
+    // A field says what was typed as it loses the focus, which showing the document can make it
+    // do (its row goes, or is hidden). It is then taken once all is shown: the document must not
+    // change while it is being shown.
+    template <class Take>
+    void onceShown(Take take) {
+        if (refreshing_) QMetaObject::invokeMethod(this, std::move(take), Qt::QueuedConnection);
+        else take();
+    }
     void offerRecovery(const QString& folder);
     void endRecovery();  // no copy, and no more of them: the window is closed
     // Writes a recovery copy of unsaved work now; how that went, in words.
@@ -230,6 +242,8 @@ private:
     bool editInSpace(QKeyCombination pressed);
     // The tool in use: kept by Drafting, shown by the shelf and both views.
     void useTool(Tool tool);
+    // Escape, or a tool chosen, while something is held: all the drag has made is taken back.
+    void takeBackTheDrag();
 
     session::Session session_;
     Shelf* shelf_;
@@ -264,6 +278,7 @@ private:
     QAction* seeThroughAction_ = nullptr;
     QAction* markInstancesAction_ = nullptr;  // checked: instances are violet in 3D
     std::uint64_t problemsSaid_ = 0;  // how many times the help line has said that something cannot be
+    bool refreshing_ = false;         // the document is being shown
     // Recovery copies: the folder this run keeps them in, held by a lock while it runs.
     QString recoveryFolder_;
     std::unique_ptr<QLockFile> recoveryLock_;

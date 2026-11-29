@@ -46,6 +46,32 @@ TEST_CASE("a drag whose edit something else ended is over until the mouse is pre
     EXPECT((at().x == 8.0), "pressed again, it drags");
 }
 
+TEST_CASE("a drag taken back leaves nothing to undo or redo, and the rest of it does nothing")
+{
+    Row row;
+    Session session(row.doc, Threading::OneStepPerAdvance);
+    Drafting drafting;
+    const auto at = [&] { return session.document().get(row.a).at; };
+
+    drafting.handle(session, MovePanel{row.a, {0.0, 0.0}, DragPhase::Begin});
+    drafting.handle(session, MovePanel{row.a, {5.0, 0.0}, DragPhase::Continue});
+    drafting.handle(session, CancelDrag{});
+    EXPECT((at().x == 0.0 && !session.editor().canUndo() && !session.editor().canRedo()), "the panel is back, and there is no step");
+    drafting.handle(session, MovePanel{row.a, {6.0, 0.0}, DragPhase::Continue});
+    drafting.handle(session, MovePanel{row.a, {7.0, 0.0}, DragPhase::End});
+    EXPECT((at().x == 0.0 && !session.editor().canUndo()), "the rest of the drag does nothing");
+
+    drafting.handle(session, MoveInSpace{row.a, {1, 0, 0}, DragPhase::Begin});
+    drafting.handle(session, MoveInSpace{row.a, {2, 0, 0}, DragPhase::End});
+    const double moved = session.document().get(row.a).arrangement.at.x;
+    drafting.handle(session, CancelDrag{});
+    EXPECT((session.document().get(row.a).arrangement.at.x == moved && session.editor().canUndo()), "a drag that has ended stays");
+
+    drafting.handle(session, MovePanel{row.a, {5.0, 0.0}, DragPhase::Begin});
+    drafting.handle(session, MovePanel{row.a, {8.0, 0.0}, DragPhase::End});
+    EXPECT((at().x == 8.0), "pressed again, it drags");
+}
+
 TEST_CASE("a length is typed in one edit: all of it is kept or taken back, and what is done meanwhile stays")
 {
     Document doc;

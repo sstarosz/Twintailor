@@ -71,6 +71,19 @@ constexpr const char* markInstancesKey = "instancesInViolet";
 // A file named in a folder; the name alone where there is no folder to name.
 QString inFolder(const QString& folder, const QString& name) { return folder.isEmpty() ? name : QDir(folder).filePath(name); }
 
+// A flag that is up for as long as this is there.
+class Raised {
+public:
+    explicit Raised(bool& flag) : flag_(flag), was_(std::exchange(flag, true)) {}
+    ~Raised() { flag_ = was_; }
+    Raised(const Raised&) = delete;
+    Raised& operator=(const Raised&) = delete;
+
+private:
+    bool& flag_;
+    bool was_;
+};
+
 // The pointer that says "wait", for as long as this is there.
 struct Waiting {
     Waiting() { QGuiApplication::setOverrideCursor(Qt::WaitCursor); }
@@ -240,6 +253,8 @@ MainWindow::MainWindow(session::Threading threading, QWidget* parent) : QMainWin
         else if (session_.preview(*pulled_, session::PullCloth{panel, point, to}) && phase == session::DragPhase::Begin) refresh();  // there is something to undo
     });
     connect(table_, &TableView::told, this, [this](const QString& why) { say(why, true); });
+    // Not at once: it may come out of the middle of showing something, whose words it is to follow.
+    connect(space_, &SpaceView::told, this, [this](const QString& why) { say(why, true); }, Qt::QueuedConnection);
     connect(table_, &TableView::hinted, this, [this](const QString& next) { say(next); });
     connect(attributes_, &AttributeEditor::referenceClicked, this, [this](OpId layer, ReferenceId reference) { startPicking(layer, reference); });
     connect(attributes_, &AttributeEditor::operationOffered, this, [this](PanelId panel, session::Offer offer) {
@@ -273,9 +288,12 @@ MainWindow::MainWindow(session::Threading threading, QWidget* parent) : QMainWin
     });
 
     connect(parameters_, &ParametersPanel::valueTyped, this, [this](Param parameter, QString text) {
-        ValueField* field = parameters_->field(parameter);
-        if (const std::optional<Expr> value = read(text, session_.document().get(parameter).unit, field))
-            answer(session_.run(session::SetField{parameter, *value}), field);
+        onceShown([this, parameter, text] {
+            if (!session_.document().contains(parameter)) return;
+            ValueField* field = parameters_->field(parameter);
+            if (const std::optional<Expr> value = read(text, session_.document().get(parameter).unit, field))
+                answer(session_.run(session::SetField{parameter, *value}), field);
+        });
     });
     connect(parameters_, &ParametersPanel::addRequested, this, [this] { answer(session_.run(session::AddParameter{})); });
 
@@ -293,16 +311,17 @@ MainWindow::MainWindow(session::Threading threading, QWidget* parent) : QMainWin
         if (session_.document().contains(panel)) dragField(phase, session::SetField{session::PanelField{panel, field}, Expr(value)});
     });
     connect(parameters_, &ParametersPanel::renamed, this, [this](Param parameter, QString name) {
-        const std::string wanted = name.toStdString();
-        if (!session_.document().contains(parameter) || wanted == session_.document().get(parameter).name) return;
-        QLineEdit* field = parameters_->nameField(parameter);
-        const auto renamed = session_.run(session::RenameParameter{parameter, wanted});
-        if (renamed) {
-            answer(renamed);
-            return;
-        }
-        say(QString::fromStdString(renamed.error()), true);
-        if (field) field->setText(QString::fromStdString(session_.document().get(parameter).name));
+        onceShown([this, parameter, wanted = name.toStdString()] {
+            if (!session_.document().contains(parameter) || wanted == session_.document().get(parameter).name) return;
+            QLineEdit* field = parameters_->nameField(parameter);
+            const auto renamed = session_.run(session::RenameParameter{parameter, wanted});
+            if (renamed) {
+                answer(renamed);
+                return;
+            }
+            say(QString::fromStdString(renamed.error()), true);
+            if (field) field->setText(QString::fromStdString(session_.document().get(parameter).name));
+        });
     });
     connect(parameters_, &ParametersPanel::removeRequested, this, [this](Param parameter) {
         if (session_.document().contains(parameter)) answer(session_.run(session::RemoveParameter{parameter}));
@@ -365,7 +384,9 @@ MainWindow::MainWindow(session::Threading threading, QWidget* parent) : QMainWin
         say(layer ? "Showing the panel as it was at this step. Nothing is changed on the table until you show all steps again." : QString());
         refresh();
     });
-    connect(attributes_, &AttributeEditor::fieldTyped, this, [this](OpId layer, FieldId id, QString text) { typed(layer, id, text, attributes_->field(layer, id)); });
+    connect(attributes_, &AttributeEditor::fieldTyped, this, [this](OpId layer, FieldId id, QString text) {
+        onceShown([this, layer, id, text] { typed(layer, id, text, attributes_->field(layer, id)); });
+    });
     connect(table_, &TableView::keepingChosen, this, [this](OpId layer, SetLength::Keeping keeping) {
         if (!session_.document().contains(layer)) return;
         const auto done = session_.run(drafting_.typingIn(session_),
@@ -388,10 +409,10 @@ MainWindow::MainWindow(session::Threading threading, QWidget* parent) : QMainWin
     });
     connect(table_, &TableView::lengthCancelled, this, [this] { cancelLength(); });
     connect(attributes_, &AttributeEditor::spaceTyped, this, [this](PanelId panel, session::SpaceField field, QString text) {
-        typed({panel, field}, text, attributes_->spaceField(field));
+        onceShown([this, panel, field, text] { typed({panel, field}, text, attributes_->spaceField(field)); });
     });
     connect(attributes_, &AttributeEditor::tableTyped, this, [this](PanelId panel, session::TableField field, QString text) {
-        typed({panel, field}, text, attributes_->tableField(field));
+        onceShown([this, panel, field, text] { typed({panel, field}, text, attributes_->tableField(field)); });
     });
     connect(outliner_, &Outliner::copyRequested, this, [this](PanelId panel) { on(session::AddBeside{panel, session::Follow::Copy}); });
     // Instances and their seams are made for every selected panel; the rest of the shelf acts on the shown one.
@@ -417,9 +438,11 @@ MainWindow::MainWindow(session::Threading threading, QWidget* parent) : QMainWin
     });
 
     connect(attributes_, &AttributeEditor::particleDistanceTyped, this, [this](PanelId panel, QString text) {
-        if (!session_.document().contains(panel)) return;
-        ValueField* field = attributes_->particleDistance();
-        if (const std::optional<Expr> value = read(text, Unit::Length, field)) answer(session_.run(session::SetParticleDistance{panel, *value}), field);
+        onceShown([this, panel, text] {
+            if (!session_.document().contains(panel)) return;
+            ValueField* field = attributes_->particleDistance();
+            if (const std::optional<Expr> value = read(text, Unit::Length, field)) answer(session_.run(session::SetParticleDistance{panel, *value}), field);
+        });
     });
     connect(attributes_, &AttributeEditor::particleDistanceDragged, this, [this](PanelId panel, double value, session::DragPhase phase) {
         if (!session_.document().contains(panel)) return;
@@ -447,6 +470,7 @@ MainWindow::MainWindow(session::Threading threading, QWidget* parent) : QMainWin
     connect(timer_, &QTimer::timeout, this, &MainWindow::tick);
     timer_->start(session::FrameTimes::tickMilliseconds(screen()->refreshRate()));
     refresh();
+    QCoreApplication::instance()->installEventFilter(this);
 }
 
 MainWindow::~MainWindow() {
@@ -688,7 +712,24 @@ void MainWindow::closeEvent(QCloseEvent* event) {
     QMainWindow::closeEvent(event);
 }
 
+// A button of a dock or of the toolbar takes no focus, so a click on it would leave the field
+// typed in as it is, and change the pattern under it.
+bool MainWindow::eventFilter(QObject* watched, QEvent* event) {
+    if (event->type() == QEvent::MouseButtonPress && !failed_ && !QApplication::activePopupWidget()) {  // a field's own menu leaves it
+        const auto* typing = qobject_cast<QLineEdit*>(QApplication::focusWidget());
+        const auto* pressed = qobject_cast<QWidget*>(watched);
+        // The length bar is left as it is: leaving it is for the bar to decide.
+        if (typing && pressed && typing->window() == this && typing != table_->lengthEditor() && pressed != typing && !typing->isAncestorOf(pressed))
+            takeWhatIsTyped();
+    }
+    return QMainWindow::eventFilter(watched, event);
+}
+
 bool MainWindow::takeWhatIsTyped() {
+    if (table_->lengthEditor() && !table_->lengthCard()->problem().isEmpty()) {
+        say(QString("The length being typed cannot be used (%1). Correct it or press Esc, then try again.").arg(table_->lengthCard()->problem()), true);
+        return false;
+    }
     auto* typing = qobject_cast<QLineEdit*>(QApplication::focusWidget());
     // The length bar on the table shows what is typed in it already, and leaving it would cancel it.
     if (!typing || typing == table_->lengthEditor()) return true;
@@ -1171,6 +1212,7 @@ std::optional<Expr> MainWindow::read(const QString& text, Unit unit, ValueField*
 }
 
 void MainWindow::refresh() {
+    const Raised showing(refreshing_);
     const Document& doc = session_.document();
     if (!gesturing_) closeLengthIfOver();  // (a gesture that took the length away opens the bar again on another)
     const Result& shapes = session_.editor().shapes();
@@ -1283,6 +1325,11 @@ QString MainWindow::lengthStatus(const session::Outcome::LengthField& what) cons
 }
 
 void MainWindow::on(const session::Gesture& gesture) {
+    if (std::holds_alternative<session::CancelDrag>(gesture)) {
+        takeBackTheDrag();
+        refresh();
+        return;
+    }
     // Looking back at an earlier step, the pattern does not change; placing panels in space still does.
     const bool placesInSpace = std::holds_alternative<session::MoveInSpace>(gesture) || std::holds_alternative<session::TurnInSpace>(gesture);
     const bool changesNothing = std::holds_alternative<session::SelectPanel>(gesture) || std::holds_alternative<session::SelectPanels>(gesture) ||
@@ -1292,11 +1339,7 @@ void MainWindow::on(const session::Gesture& gesture) {
         say("Showing an earlier step: press Escape to show all steps and change the pattern again.", true);
         return;
     }
-    struct Running {
-        bool& flag;
-        explicit Running(bool& f) : flag(f) { flag = true; }
-        ~Running() { flag = false; }
-    } running(gesturing_);
+    const Raised handling(gesturing_);
     const bool lengthGesture = std::holds_alternative<session::EditLength>(gesture) || std::holds_alternative<session::UseShapeLength>(gesture);
     QElapsedTimer took;  // a drag's every step is a change, shown again in every dock
     took.start();
@@ -1342,7 +1385,15 @@ bool MainWindow::editInSpace(QKeyCombination pressed) {
     return true;
 }
 
+void MainWindow::takeBackTheDrag() {
+    drafting_.handle(session_, session::CancelDrag{});
+    if (pulled_) session_.cancel(*pulled_);  // pulling the cloth is an edit of the window's own
+    table_->cancel();
+    space_->cancel();
+}
+
 void MainWindow::useTool(Tool tool) {
+    takeBackTheDrag();
     drafting_.tool = tool;
     shelf_->setTool(tool);
     refresh();

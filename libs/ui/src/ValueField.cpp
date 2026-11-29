@@ -3,9 +3,9 @@
 #include <QKeyEvent>
 #include <QMouseEvent>
 #include <QStyle>
-#include <cmath>
 #include <cctype>
-#include <cstdlib>
+#include <charconv>
+#include <cmath>
 #include <string>
 
 #include "twintailor/core/Text.h"
@@ -74,8 +74,8 @@ void ValueField::showCursor() { setCursor(number_ && !hasFocus() ? Qt::SizeHorCu
 // formula, or a number in another unit, is not one to drag.
 std::optional<double> ValueField::typedNumber() const {
     const std::string typed = text().trimmed().toStdString();
-    // An optional sign, digits and a decimal point, as a person writes a number: not "nan", "inf",
-    // "0x10" or an exponent, which strtod would take.
+    // An optional sign, digits and a decimal point, as a person writes a number: not "nan", "inf"
+    // or an exponent, which from_chars would take.
     std::size_t end = 0;
     std::size_t digits = 0;
     if (end < typed.size() && (typed[end] == '-' || typed[end] == '+')) ++end;
@@ -85,7 +85,10 @@ std::optional<double> ValueField::typedNumber() const {
         while (end < typed.size() && std::isdigit(static_cast<unsigned char>(typed[end]))) ++end, ++digits;
     }
     if (digits == 0) return std::nullopt;
-    const double value = std::strtod(typed.substr(0, end).c_str(), nullptr);
+    // from_chars reads a point as the decimal sign whatever the system's language is; it takes no "+".
+    const char* const first = typed.data() + (typed.front() == '+' ? 1 : 0);
+    double value = 0.0;
+    if (std::from_chars(first, typed.data() + end, value).ec != std::errc{}) return std::nullopt;
     const std::string after = QString::fromStdString(typed.substr(end)).trimmed().toStdString();
     const std::string unit = formatValue(1.0, unit_);  // "1 cm": what follows the number
     const std::string own = unit.substr(unit.find(' ') == std::string::npos ? unit.size() : unit.find(' ') + 1);

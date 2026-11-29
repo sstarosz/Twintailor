@@ -221,10 +221,14 @@ struct PastePanel {
     std::optional<Vec2> at;
 };
 
+// Escape, or a tool chosen, while something is held: all the drag has made is
+// taken back, and what is left of it, until the next Begin, does nothing.
+struct CancelDrag {};
+
 using Gesture = std::variant<SelectPanel, MovePanel, MoveCorner, MoveHandle, DrawRect, DrawCircle, PlaceRing, BendEdge,
                              DrawLine, CutAway, SplitAt, MirrorAcross, EditLength, UseShapeLength, RotatePanel, SelectCorners, SewEdges, AddPointOn,
                              ScalePanel, MoveInSpace, TurnInSpace, AddBeside, DeletePanel, DeleteSelection, CopySelection, DuplicateSelection, PastePanel, SelectPanels,
-                             SewAsSource, SelectSeam>;
+                             SewAsSource, SelectSeam, CancelDrag>;
 
 // What a gesture came to, beyond the document: words for the help line, and
 // what the window should do next.
@@ -313,6 +317,7 @@ private:
     Outcome on(Session&, const PastePanel&);
     Outcome on(Session&, const SewAsSource&) const;
     Outcome on(Session&, const SelectSeam&);
+    Outcome on(Session&, const CancelDrag&);
     // `panel` joins the selection as the one shown, or goes out of it; the others stay.
     void join(PanelId panel);
     void drop(PanelId panel);

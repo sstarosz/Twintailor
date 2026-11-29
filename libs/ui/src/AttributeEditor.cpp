@@ -24,22 +24,12 @@
 #include "twintailor/ui/ValueField.h"
 #include "Icons.h"
 #include "Lists.h"
+#include "Retire.h"
 #include "Section.h"
 
 namespace twintailor::ui {
 
 namespace {
-
-// A row that is being replaced may be in the middle of its own signal: a list
-// reporting a pick goes on to use itself once the slot has returned, and the
-// slot is what made the rows again. So the old row is hidden and let go now,
-// and deleted when the signal is over.
-void retire(QWidget* row) {
-    if (!row) return;
-    row->hide();
-    row->setParent(nullptr);
-    row->deleteLater();
-}
 
 Icon iconOf(const OpData& op) {
     return std::visit([](const auto& typed) {
@@ -90,7 +80,12 @@ QString summaryStyleOf(const OpData& op) {
 // the rows are made again so that they show it.
 std::string choicesOf(const OpData& op, const Document& doc) {
     std::string words;
-    for (const ReferenceField& reference : references(op)) words += "|" + nameOf(reference.value, doc);
+    for (const ReferenceField& reference : references(op)) {
+        words += "|" + nameOf(reference.value, doc);
+        // A panel is chosen from a list of them: with another list, the row is another.
+        if (std::holds_alternative<PanelId>(reference.value))
+            for (const PanelId panel : doc.panels()) words += "," + std::to_string(panel.value) + doc.get(panel).name;
+    }
     if (const Cut* cut = std::get_if<Cut>(&op)) words += cut->keep == Cut::Side::Left ? "|L" : "|R";
     if (const SetLength* set = std::get_if<SetLength>(&op)) words += "|keeps" + std::to_string(static_cast<int>(set->keeping));
     if (const Mirror* mirror = std::get_if<Mirror>(&op)) words += mirror->appliedLast ? "|last" : "|inplace";

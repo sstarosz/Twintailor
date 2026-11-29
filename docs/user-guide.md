@@ -58,7 +58,7 @@ read from a mesh: it is +Z with Y up, and -Y with Z up, as Blender has it.
   it and an arrow for each end that moved. Enter (or the tick) keeps it,
   Escape (the cross, or a click elsewhere) takes all of it back, even a
   layer that was made for it; a length that cannot be is said under the field
-  and Enter waits. Another change made while the bar is open (undo, a number
+  and Enter waits, as Save, New, Open and closing do. Another change made while the bar is open (undo, a number
   dragged in a panel at the side) closes it: what was typed before is kept as
   an undo step of its own. A drag cut off in the same way (undo, or Ctrl+D in
   3D, while the mouse is held) keeps what it had done and moves nothing more
@@ -121,8 +121,9 @@ read from a mesh: it is +Z with Y up, and -Y with Z up, as Blender has it.
   Ctrl+Z puts the cloth back as it was before it. Paused, it stands still: with
   Move (W) a drag on the selected panel moves it in space, drape and all, with
   Select (Q) a drag does nothing, and the Pull tool (H) pulls the cloth, which
-  runs while it is held. The help line says which happens. A draped panel whose
-  wrap you change bends with it and keeps how it hangs.
+  runs while it is held. The help line says which happens. Escape while the
+  cloth is held takes the pull back. A draped panel whose wrap you change bends
+  with it and keeps how it hangs.
 - **Front and back**: a panel's front is the side the table shows, drawn in
   the panel's colour; its back is a darker, cooler shade of it (grey cloth,
   the amber selection and violet instances alike). A panel that has not been
@@ -203,6 +204,10 @@ read from a mesh: it is +Z with Y up, and -Y with Z up, as Blender has it.
   whichever the pointer moved furthest along first; a dashed line in that
   axis's colour shows it. The other coordinate does not change at all. With
   Ctrl as well, the free one is put on the grid.
+- **Taking a drag back**: Escape while something is held, on the table or in
+  3D (a panel, corners, a handle, a gizmo), puts it back where the drag began,
+  and so does choosing a tool; the drag leaves no undo step. In 3D another
+  mouse button pressed meanwhile changes nothing.
 
 ### Files and keeping your work
 
@@ -224,8 +229,9 @@ read from a mesh: it is +Z with Y up, and -Y with Z up, as Blender has it.
   the cloth too: playing or pulling it shows "*". Undone, or put back, counts
   as saved. Hiding, deactivating and the body's looks are not undo steps. Not
   in the file, so no "*": the selection, the tool, the cameras and which views
-  are shown. Save first takes what is typed in a field, and writes the new file
-  beside the old one before it takes its place. If another program holds the
+  are shown. Save first takes what is typed in a field, as a click anywhere
+  else does, and writes the new file beside the old one before it takes its
+  place. If another program holds the
   old file, Save and Export OBJ try again for about half a second; then they say
   that the file could not be written, and the old one is as it was.
 - **After a crash**: while there are unsaved changes, a recovery copy is
