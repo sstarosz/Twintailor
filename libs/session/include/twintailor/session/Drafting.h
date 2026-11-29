@@ -8,11 +8,11 @@
 // tool in use, what is selected and the drags in progress.
 //
 //   Drafting drafting;
-//   const Outcome done = drafting.handle(session, MoveCorner{panel, corner, 2.0, 0.0, DragPhase::Begin});
+//   const Outcome done = drafting.handle(session, MoveCorner{panel, corner, {2.0, 0.0}, DragPhase::Begin});
 //   if (!done.notice.empty()) say(done.notice);
 //
-// On a symmetric panel (a mirror applied last), what is done on the mirrored
-// side is done on the drawn side, the mirrored way.
+// On a symmetric panel (mirrors applied last), what is done on a mirrored side
+// is done on the drawn side, the mirrored way.
 
 #include <optional>
 #include <string>
@@ -59,19 +59,19 @@ struct SelectPanels {
 // all move by as much, as one undo step (MovePanels).
 struct MovePanel {
     PanelId panel;
-    double x, y;  // where the panel's origin should now be on the table
+    Vec2 at;  // where the panel's origin should now be on the table
     DragPhase phase;
 };
 // Which way a dragged corner may go on the table: both ways, or only along its x or its y.
 enum class Along { Both, X, Y };
 // The axis a drag has gone furthest along (X when it went further sideways than up or down;
 // a tie is X). It is for a window to decide once, when a drag with Shift has gone far enough.
-Along axisOf(double dx, double dy);
+Along axisOf(Vec2 by);
 
 struct MoveCorner {
     PanelId panel;
     CornerRef corner;
-    double dx, dy;  // how far it has been dragged since the drag began, on the table
+    Vec2 by;  // how far it has been dragged since the drag began, on the table
     DragPhase phase;
     Along along = Along::Both;  // X or Y: the other coordinate does not change at all
 };
@@ -79,7 +79,7 @@ struct MoveHandle {
     PanelId panel;
     EdgeRef edge;
     bool endHandle;  // the handle at the edge's end, not its start
-    double dx, dy;   // how far it has been dragged since the drag began, on the table
+    Vec2 by;         // how far it has been dragged since the drag began, on the table
     DragPhase phase;
 };
 // A panel turned by the rotate gizmo: `angle` is where it now points, in degrees.
@@ -104,13 +104,15 @@ struct SelectCorners {
     Pick how;
 };
 struct DrawRect {
-    double x, y, width, height;  // on the table; x, y is the bottom-left corner
+    Vec2 at;  // the bottom-left corner, on the table
+    double width, height;
 };
 struct DrawCircle {
-    double x, y, radius;  // on the table; x, y is the centre
+    Vec2 centre;  // on the table
+    double radius;
 };
 struct PlaceRing {
-    double x, y;  // where the ring's centre goes
+    Vec2 centre;  // where the ring's centre goes
 };
 struct BendEdge {
     PanelId panel;
@@ -229,7 +231,6 @@ using Gesture = std::variant<SelectPanel, MovePanel, MoveCorner, MoveHandle, Dra
 struct Outcome {
     std::string notice{};       // empty: nothing to say
     bool refused = false;       // the notice says why nothing changed
-    bool toolDone = false;      // the tool has done its work: Drafting is back to Select
     struct LengthField {        // EditLength: the field that is this edge's length
         OpId operation;
         FieldId field;

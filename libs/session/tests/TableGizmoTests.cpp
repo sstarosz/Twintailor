@@ -34,11 +34,11 @@ TEST_CASE("the move gizmo's middle and arrows can be taken hold of, and move alo
     EXPECT((!handleAt(move, {10.0 + arrow * 0.6, 20.0 + arrow * 0.6}).has_value()), "between them, nothing: the middle moves freely already");
     EXPECT((!handleAt(move, {10.0 + arrow * 1.3, 20.0}).has_value()), "past the end of an arrow, nothing");
 
-    const Vec2 alongX = moveBy(move, TableHandle::AlongX, {30.0, 20.0}, {36.0, 27.0});
+    const Vec2 alongX = moveBy(TableHandle::AlongX, {30.0, 20.0}, {36.0, 27.0});
     EXPECT((alongX.x == 6.0 && alongX.y == 0.0), "the x arrow moves along x only");
-    const Vec2 alongY = moveBy(move, TableHandle::AlongY, {10.0, 45.0}, {16.0, 41.0});
+    const Vec2 alongY = moveBy(TableHandle::AlongY, {10.0, 45.0}, {16.0, 41.0});
     EXPECT((alongY.x == 0.0 && alongY.y == -4.0), "the y arrow along y only");
-    const Vec2 free = moveBy(move, TableHandle::Middle, {10.0, 20.0}, {13.0, 18.0});
+    const Vec2 free = moveBy(TableHandle::Middle, {10.0, 20.0}, {13.0, 18.0});
     EXPECT((free.x == 3.0 && free.y == -2.0), "the middle moves with the pointer");
 }
 

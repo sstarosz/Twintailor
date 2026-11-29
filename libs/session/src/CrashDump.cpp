@@ -14,6 +14,7 @@
 #include <cstdint>
 #include <cstdlib>
 #include <iterator>
+#include <string_view>
 
 #include "twintailor/core/File.h"
 #endif
@@ -112,7 +113,7 @@ void writeCrashDumpTo(const std::string& file) {
     const std::wstring path = filePath(file).wstring();
     dumpPath[0] = L'\0';
     if (path.empty() || path.size() >= std::size(dumpPath)) return;
-    std::copy(path.begin() + 1, path.end(), dumpPath + 1);
+    std::ranges::copy(std::wstring_view(path).substr(1), std::next(std::begin(dumpPath)));
     dumpPath[path.size()] = L'\0';
     dumpPath[0] = path.front();  // last: a path half written is not used
 }

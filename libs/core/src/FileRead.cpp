@@ -14,9 +14,9 @@
 #include "internal/ExprNode.h"
 #include "internal/FieldAccess.h"
 #include "internal/FileFormat.h"
-#include "internal/Find.h"
 #include "internal/ReadNumber.h"
 #include "twintailor/core/Fields.h"
+#include "twintailor/core/Find.h"
 
 namespace twintailor {
 

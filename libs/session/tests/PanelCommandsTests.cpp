@@ -76,6 +76,22 @@ TEST_CASE("panels are scaled by one command: the lengths of a plain shape change
     EXPECT((editor.shapes()[start.a].length(start.rect.bottom()) == 20.0 && editor.document().operations(start.a).size() == 1), "by 1 nothing changes");
 }
 
+TEST_CASE("one turned panel is scaled about where its gizmo stands: the middle of its own box, turned with it")
+{
+    Document doc;
+    const PanelId panel = doc.add(Panel{.name = "ring", .angle = 30});
+    doc.add(panel, RingSector{.innerLength = 40_cm, .sweep = 90_deg, .depth = 30_cm});
+    Editor editor(doc);
+    const auto gizmo = [&] { return *middleOfPanels(editor.document(), editor.shapes(), {panel}); };
+    const Vec2 before = gizmo();
+    const Panel& placed = editor.document().get(panel);
+    EXPECT((length(before - (placed.at + turned(bounds(editor.shapes()[panel])->middle(), 30.0))) < 1e-9), "where it stands");
+    REQUIRE(editor.run(ScalePanels{{panel}, 2.0, 2.0}));
+    EXPECT((length(gizmo() - before) < 2e-3), "twice as big, it has not moved");  // lengths are kept to a thousandth
+    REQUIRE(editor.run(TurnPanels{{panel}, 50}));
+    EXPECT((length(gizmo() - before) < 2e-3), "nor does a turn move it");
+}
+
 TEST_CASE("a panel is moved and turned in space; one without a place starts from where the table has it")
 {
     Two start;

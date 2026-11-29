@@ -56,7 +56,7 @@ void putOn(Session& session, std::shared_ptr<const Avatar> avatar) {
 }
 
 void waitForTheBody(Session& session) {
-    for (int i = 0; i < 500 && !session.bodyReady(); ++i) {
+    for (int i = 0; i < 3000 && !session.bodyReady(); ++i) {  // a large body takes many seconds in a Debug build
         session.update();
         std::this_thread::sleep_for(std::chrono::milliseconds(10));
     }
@@ -1087,7 +1087,7 @@ TEST_CASE("an export is the panels where they are arranged until simulated, then
     Session session(start.doc, Threading::OneStepPerAdvance);
     EXPECT(session.hasGarment(), "there is a panel to export");
     session.update();
-    const sim::Placement arranged = session.arranged();
+    const sim::Placement arranged = session.shownPositions();  // with no cloth, where the panels are arranged
     EXPECT(alike(verticesOf(session.obj()), arranged), "flat, where it is arranged");
 
     session.simulate(true);

@@ -4,7 +4,8 @@
 
 #include "twintailor/core/Fields.h"
 #include "twintailor/core/Text.h"
-#include "twintailor/session/Locks.h"
+#include "LengthSettings.h"
+#include "Symmetry.h"
 
 namespace twintailor::session {
 
@@ -46,6 +47,13 @@ std::optional<LengthSetting> lengthSetBy(const Document& doc, const Result& shap
         if (gives(fields(operation)[dimension.field.index].value)) return LengthSetting{edge.op, dimension.field};
     }
     return std::nullopt;
+}
+
+std::vector<OpId> ownLengthsOf(const Document& doc, PanelId panel, const EdgeRef& drawn) {
+    std::vector<OpId> own;
+    for (OpId op : doc.operations(panel))
+        if (const SetLength* set = std::get_if<SetLength>(&doc.get(op)); set && set->edge == drawn && doc.enabled(op)) own.push_back(op);
+    return own;
 }
 
 std::vector<EdgeLength> lengthsOf(const Document& doc, const Result& shapes, PanelId panel) {

@@ -2,10 +2,12 @@
 
 #include <algorithm>
 #include <exception>
+#include <format>
 #include <utility>
 
 #include "twintailor/core/Drawing.h"
 #include "twintailor/core/Fields.h"
+#include "twintailor/core/Find.h"
 #include "twintailor/sim/Layout.h"
 
 namespace twintailor::session {
@@ -25,8 +27,7 @@ void placeNewPanels(Document& doc, const Result& shapes) {
 }
 
 bool sewn(const Document& doc, PanelId panel) {
-    const std::vector<SeamId> seams = doc.seams();
-    return std::any_of(seams.begin(), seams.end(), [&](SeamId id) { return doc.get(id).a.panel == panel || doc.get(id).b.panel == panel; });
+    return std::ranges::any_of(doc.seams(), [&](SeamId id) { return doc.get(id).a.panel == panel || doc.get(id).b.panel == panel; });
 }
 
 // Moves each reshaped panel's anchor, and its place on the table, with the
@@ -37,8 +38,8 @@ void keepSeamsInPlace(Document& doc, const Result& before, const Result& after, 
         if (!doc.contains(now.panel) || now.pattern.vertices.empty()) continue;
         if (grows == Grows::InPlaceUnlessSewn && !sewn(doc, now.panel)) continue;
         const Panel& panel = doc.get(now.panel);
-        const auto was = std::find_if(before.panels.begin(), before.panels.end(), [&](const PanelResult& r) { return r.panel == now.panel; });
-        if (was == before.panels.end() || was->pattern.vertices.empty()) continue;
+        const PanelResult* was = findBy(before.panels, now.panel, &PanelResult::panel);
+        if (!was || was->pattern.vertices.empty()) continue;
         const Vec2 from = sim::anchorOf(panel.arrangement, was->pattern);
         const Vec2 to = sim::anchorAfterChange(doc, now.panel, was->pattern, now.pattern, from);
         if (to == from) continue;  // its outline did not move under it
@@ -56,17 +57,16 @@ void keepSeamsInPlace(Document& doc, const Result& before, const Result& after, 
 // The first problem in `after` that the outlines before did not have, in words.
 std::string newProblemIn(const Result& after, const Result& before, const Document& changed) {
     for (const Error& error : after.errors) {
-        const bool known = std::any_of(before.errors.begin(), before.errors.end(),
-                                       [&](const Error& old) { return old.where == error.where && old.message == error.message; });
+        const bool known = std::ranges::any_of(before.errors, [&](const Error& old) { return old.where == error.where && old.message == error.message; });
         if (known) continue;
         if (const Param* parameter = std::get_if<Param>(&error.where))
-            return changed.contains(*parameter) ? changed.get(*parameter).name + " " + error.message : error.message;
+            return changed.contains(*parameter) ? std::format("{} {}", changed.get(*parameter).name, error.message) : error.message;
         const OpId operation = std::get<OpId>(error.where);
         if (!changed.contains(operation)) return error.message;
         const PanelId panel = changed.panelOf(operation);
         const std::vector<OpId> siblings = changed.operations(panel);
-        const auto number = static_cast<std::size_t>(std::find(siblings.begin(), siblings.end(), operation) - siblings.begin()) + 1;
-        return "in " + changed.get(panel).name + ", " + std::to_string(number) + ". " + std::string(label(changed.get(operation))) + ": " + error.message;
+        return std::format("in {}, {}. {}: {}", changed.get(panel).name, std::ranges::find(siblings, operation) - siblings.begin() + 1,
+                           label(changed.get(operation)), error.message);
     }
     return "it would cause a problem";
 }

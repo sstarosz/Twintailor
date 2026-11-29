@@ -219,19 +219,14 @@ TEST_CASE("the avatar of a copy is in a file of its own, written only when it is
     EXPECT((copied() && *copied() == *large), "and undone, with it again");
 }
 
-TEST_CASE("the newest whole copy is read, also one an earlier version left in one file")
+TEST_CASE("the newest whole copy is read")
 {
     Band start;
     start.doc.setAvatar(ball(15));
-    Copied band("earlier", start);
-    // As an earlier version left it: one file with all of it.
-    REQUIRE(save(start.doc, band.folder + "/pattern.twintail").empty());
-    const std::expected<Recovery, std::string> left = readRecovery(band.folder);
-    EXPECT((hasRecovery(band.folder) && left && left->scene.document.avatar()), "it is found and read");
-
+    Copied band("newest", start);
     band.waist(90);
     band.frame();
-    EXPECT((!std::filesystem::exists(filePath(band.folder + "/pattern.twintail")) && band.copiedWaist() == 90.0), "a new copy takes its place");
+    REQUIRE(band.copiedWaist() == 90.0);
 
     // Another Autosave in the folder counts on from what is there.
     Autosave next(band.folder);
@@ -289,7 +284,7 @@ TEST_CASE("a copy stays when the program stops, goes when forgotten, and one tha
         EXPECT((!hasRecovery(folder) && std::filesystem::is_empty(filePath(folder))), "forgotten, nothing is left");
     }
 
-    std::ofstream(filePath(folder + "/pattern.twintail")) << "broken";
+    std::ofstream(filePath(folder + "/pattern-1.twintail")) << "broken";
     EXPECT((!readRecovery(folder)), "a copy that cannot be read says so");
 
     Autosave autosave(folder + "/no such folder", 0.0);

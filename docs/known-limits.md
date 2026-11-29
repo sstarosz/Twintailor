@@ -20,7 +20,8 @@ What comes next is in the [roadmap](../ROADMAP.md).
 - After a panel grows by much (about a third), the new strip of its cloth can
   look jagged, with sides several times too long, until the cloth is played; it
   settles within a second.
-- Undo and redo bring back the drape of the last 64 states.
+- Undo and redo bring back the drape of the newest 64 states that they can
+  come to.
 - The avatar's armpits pinch a top without sleeves (sample 6) at its
   underarm points: a few edges there stretch up to about 30 %.
 - Cloth does not resist folding across a seam as it does inside a panel, and a
@@ -59,6 +60,9 @@ What comes next is in the [roadmap](../ROADMAP.md).
 
 ## Editing
 
+- A quarter of a pattern, mirrored across two sides that meet, gets no cloth:
+  the second mirror leaves the first one's image of its edge inside the
+  outline, which then crosses itself. Draw a half and mirror it once.
 - A corner can be dragged, or a value typed, so that an outline crosses itself.
   Nothing refuses it: the panel has no cloth until the shape is put right. Its
   drape waits for that, but it is not saved with the file, and after an undo or

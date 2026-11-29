@@ -8,6 +8,7 @@
 #include "Expect.h"
 #include "twintailor/core/Evaluate.h"
 #include "twintailor/session/Offers.h"
+#include "Offering.h"
 
 using namespace twintailor;
 using namespace twintailor::session;

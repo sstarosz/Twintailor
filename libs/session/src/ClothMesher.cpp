@@ -1,0 +1,106 @@
+#include "ClothMesher.h"
+
+#include <algorithm>
+#include <chrono>
+#include <exception>
+#include <format>
+#include <utility>
+
+namespace twintailor::session {
+
+namespace {
+
+// Whether every panel of the mesh is one the document has.
+bool fits(const sim::ClothMesh& mesh, const Document& doc) {
+    return std::ranges::all_of(mesh.panels, [&](const sim::PanelMesh& panel) { return doc.contains(panel.panel); });
+}
+
+std::vector<Placed> placesOf(const Document& doc, const sim::ClothMesh& mesh) {
+    std::vector<Placed> places;
+    for (const sim::PanelMesh& panelMesh : mesh.panels) {
+        if (!doc.contains(panelMesh.panel)) continue;
+        // The table places a panel that has no place in space of its own yet.
+        Arrangement where = sim::arrangementOf(doc, panelMesh);
+        where.anchor.reset();
+        where.placed = true;  // standing where the table has it, or given that same place: no move
+        places.push_back({panelMesh.panel, where});
+    }
+    return places;
+}
+
+} // namespace
+
+// A mesh is made again only when the outlines were evaluated again. Where a
+// panel is, on the table or in space, does not change its mesh. In the
+// background a mesh takes 8 to 50 ms to make, which a frame cannot wait for
+// while a corner is dragged: the last one made is shown until the next is done,
+// and the next is always made from the newest outlines.
+bool ClothMesher::remesh(const Editor& editor, bool now) {
+    const bool wait = now || threading_ == Threading::OneStepPerAdvance;
+    const Document& doc = editor.document();
+    bool changed = takeIfMade(doc, wait);
+    // A panel taken away must leave the mesh at once: everything that shows
+    // the mesh looks its panels up in the document.
+    if (!fits(*mesh_, doc)) {
+        if (making_.mesh.valid()) changed |= takeIfMade(doc, true);
+        if (!fits(*mesh_, doc)) {
+            make(editor);
+            changed = true;
+        }
+    }
+    if (!making_.mesh.valid() && meshedShapes_ != editor.shapesVersion()) {
+        // The work has its own copies; nothing is shared with it but the outlines, which never change.
+        making_.shapes = editor.shapesVersion();
+        making_.mesh = std::async(wait ? std::launch::deferred : std::launch::async, [copy = doc, shapes = editor.sharedShapes()] {
+            return std::make_shared<const sim::ClothMesh>(sim::meshOf(copy, *shapes));
+        });
+        changed |= takeIfMade(doc, wait);
+    }
+    return changed;
+}
+
+void ClothMesher::make(const Editor& editor) {
+    mesh_ = std::make_shared<const sim::ClothMesh>(sim::meshOf(editor.document(), editor.shapes()));
+    meshedShapes_ = editor.shapesVersion();
+    failed_.reset();
+    ++made_;
+}
+
+bool ClothMesher::takeIfMade(const Document& doc, bool wait) {
+    if (!making_.mesh.valid()) return false;
+    if (!wait && making_.mesh.wait_for(std::chrono::seconds(0)) != std::future_status::ready) return false;
+    std::shared_ptr<const sim::ClothMesh> made;
+    try {
+        made = making_.mesh.get();
+    } catch (const std::exception& problem) {
+        // Not tried again until the outlines change: each try could take as long, and fail the same.
+        meshedShapes_ = making_.shapes;
+        failed_ = making_.shapes;
+        problem_ = std::format("The cloth mesh could not be made ({}), so the one before is shown. Undo the last change, or save your work and start Twintailor again.",
+                               problem.what());
+        return false;
+    }
+    // Made before a panel was taken away: of no use; the next one is made at once.
+    if (!fits(*made, doc)) return false;
+    mesh_ = std::move(made);
+    meshedShapes_ = making_.shapes;
+    ++made_;
+    return true;
+}
+
+bool ClothMesher::arrange(const Document& doc, bool remeshed) {
+    std::vector<Placed> places = placesOf(doc, *mesh_);
+    if (!remeshed && places == places_) return false;
+    arranged_ = sim::arranged(doc, *mesh_);
+    places_ = std::move(places);
+    return true;
+}
+
+void ClothMesher::drop() {
+    if (making_.mesh.valid()) making_.mesh.wait();
+    making_ = {};
+}
+
+std::optional<std::string> ClothMesher::takeProblem() { return std::exchange(problem_, std::nullopt); }
+
+} // namespace twintailor::session

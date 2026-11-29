@@ -39,9 +39,9 @@ std::expected<SewInstances::Done, std::string> SewInstances::apply(Document& doc
     if (added > 0) return Done{added};
 
     const std::vector<SeamId> seams = doc.seams();
-    const bool sourcesSewn = std::any_of(followers.begin(), followers.end(), [&](PanelId panel) {
+    const bool sourcesSewn = std::ranges::any_of(followers, [&](PanelId panel) {
         const PanelId source = doc.instanceOf(panel)->source;
-        return std::any_of(seams.begin(), seams.end(), [&](SeamId id) { return doc.get(id).a.panel == source || doc.get(id).b.panel == source; });
+        return std::ranges::any_of(seams, [&](SeamId id) { return doc.get(id).a.panel == source || doc.get(id).b.panel == source; });
     });
     if (!sourcesSewn)
         return std::unexpected("Nothing to sew: the selected instances follow panels without seams. Sew those panels first, then try again.");

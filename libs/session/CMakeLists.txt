@@ -5,10 +5,13 @@ find_package(Threads REQUIRED)
 twintailor_library(session
     SOURCES
         src/Autosave.cpp
+        src/AvatarBody.cpp
+        src/ClothMesher.cpp
         src/Commands.cpp
         src/CrashDump.cpp
         src/CrashReport.cpp
         src/Drafting.cpp
+        src/Drapes.cpp
         src/DrawingCommands.cpp
         src/Editor.cpp
         src/FrameTimes.cpp
@@ -22,6 +25,7 @@ twintailor_library(session
         src/Session.cpp
         src/SettingCommands.cpp
         src/Simulation.cpp
+        src/Symmetry.cpp
         src/TableGizmo.cpp
     DEPENDS twintailor::core twintailor::sim Threads::Threads
 )

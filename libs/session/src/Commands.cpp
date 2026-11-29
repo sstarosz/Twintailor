@@ -1,22 +1,24 @@
 #include "twintailor/session/Commands.h"
 
 #include <algorithm>
+#include <cmath>
+#include <format>
 
 #include "twintailor/core/Drawing.h"
-#include "twintailor/session/Lengths.h"
 #include "twintailor/session/Locks.h"
 #include "twintailor/sim/Layout.h"
 #include "Corners.h"
+#include "LengthSettings.h"
+#include "Symmetry.h"
 
 namespace twintailor::session {
 
 bool panelNamed(const Document& doc, const std::string& name) {
-    const std::vector<PanelId> panels = doc.panels();
-    return std::any_of(panels.begin(), panels.end(), [&](PanelId panel) { return doc.get(panel).name == name; });
+    return std::ranges::any_of(doc.panels(), [&](PanelId panel) { return doc.get(panel).name == name; });
 }
 
 std::expected<std::vector<MovingCorner>, std::string> movableCorners(const Document& doc, const Result& shapes, PanelId panel,
-                                                                     const std::vector<CornerRef>& corners, Movement own) {
+                                                                     const std::vector<CornerRef>& corners, Vec2 own) {
     const Pattern& shape = shapes[panel];
     std::vector<MovingCorner> moving;
     std::string locked;
@@ -24,46 +26,41 @@ std::expected<std::vector<MovingCorner>, std::string> movableCorners(const Docum
         if (!shape.contains(corner)) continue;
         const DrawnCorner drawn = drawnSide(doc, panel, corner);
         // A corner and its own image count once.
-        if (std::any_of(moving.begin(), moving.end(), [&](const MovingCorner& m) { return m.corner == drawn.corner; })) continue;
+        if (std::ranges::contains(moving, drawn.corner, &MovingCorner::corner)) continue;
         // Corners that come from a formula stay where they are.
         if (std::string why = cornerLock(doc, shapes, panel, drawn.corner); !why.empty()) {
             locked = std::move(why);
             continue;
         }
-        const Vec2 where = shape.position(corner);
-        moving.push_back({drawn.corner, acrossTheMirror(doc, shapes, panel, own, drawn.wasImage, &where)});
+        // Where the drawn one is says which axes it lies on.
+        const Vec2 where = shape.position(shape.contains(drawn.corner) ? drawn.corner : corner);
+        moving.push_back({drawn.corner, acrossTheMirrors(doc, shapes, panel, own, drawn.through, where)});
     }
     if (moving.empty()) return std::unexpected(std::move(locked));
     return moving;
 }
 
-std::vector<OpId> ownLengthsOf(const Document& doc, PanelId panel, const EdgeRef& drawn) {
-    std::vector<OpId> own;
-    for (OpId op : doc.operations(panel))
-        if (const SetLength* set = std::get_if<SetLength>(&doc.get(op)); set && set->edge == drawn && doc.enabled(op)) own.push_back(op);
-    return own;
-}
-
 namespace {
 
 // Which end of an edge stays where it is when the edge is given a length: the
-// end on the mirror of a symmetric panel (the fold), else neither, and both
-// ends move.
+// end on a mirror of a symmetric panel (a fold), else neither, and both ends
+// move.
 SetLength::Keeping keepingFor(const Document& doc, PanelId panel, const EdgeRef& drawn, const Pattern& shape) {
-    const std::optional<OpRef<Mirror>> mirror = symmetryOf(doc, panel);
-    if (!mirror || !shape.contains(drawn)) return SetLength::Keeping::Middle;
-    // The mirror's own edge is gone from the finished outline: look at the half it was made from.
-    const Pattern half = outlineBefore(doc, *mirror);
-    const EdgeRef& across = doc.get(*mirror).across;
-    if (!half.contains(across)) return SetLength::Keeping::Middle;
-    const Edge& fold = half.edge(across);
+    if (!shape.contains(drawn)) return SetLength::Keeping::Middle;
     const Edge& edge = shape.edge(drawn);
-    const auto onFold = [&](uint32_t corner) {
-        const CornerRef& name = shape.vertices[corner].name;
-        return half.vertices[fold.start].name == name || half.vertices[fold.end].name == name;
-    };
-    if (onFold(edge.start)) return SetLength::Keeping::Start;
-    if (onFold(edge.end)) return SetLength::Keeping::End;
+    for (const OpId mirror : mirrorsOf(doc, panel)) {
+        // The mirror's own edge is gone from the finished outline: look at the half it was made from.
+        const Pattern half = outlineBefore(doc, mirror);
+        const EdgeRef& across = doc.get(OpRef<Mirror>(mirror)).across;
+        if (!half.contains(across)) continue;
+        const Edge& fold = half.edge(across);
+        const auto onFold = [&](uint32_t corner) {
+            const CornerRef& name = shape.vertices[corner].name;
+            return half.vertices[fold.start].name == name || half.vertices[fold.end].name == name;
+        };
+        if (onFold(edge.start)) return SetLength::Keeping::Start;
+        if (onFold(edge.end)) return SetLength::Keeping::End;
+    }
     return SetLength::Keeping::Middle;
 }
 
@@ -71,7 +68,7 @@ SetLength::Keeping keepingFor(const Document& doc, PanelId panel, const EdgeRef&
 std::string firstFreeName(const Document& doc, const std::string& wanted) {
     if (!panelNamed(doc, wanted)) return wanted;
     for (int n = 2;; ++n)
-        if (!panelNamed(doc, wanted + " " + std::to_string(n))) return wanted + " " + std::to_string(n);
+        if (const std::string numbered = std::format("{} {}", wanted, n); !panelNamed(doc, numbered)) return numbered;
 }
 
 // The box a panel that follows `source` takes up about its own origin: a copy
@@ -99,21 +96,23 @@ Vec2 besideSource(const Document& doc, const Result& shapes, PanelId source, Fol
 // where it is. Mirrored instances are laid out as the mirror image of the
 // group, so that each stands to the others as its source does, flipped.
 std::vector<Vec2> groupPlaces(const Document& doc, const Result& shapes, const std::vector<PanelId>& sources, const std::optional<Vec2>& at, Follow how) {
-    Vec2 low{1e300, 1e300}, high{-1e300, -1e300};
+    const auto onTable = [&](PanelId source) {
+        const Vec2 from = doc.get(source).at;
+        const Bounds own = boxOfOneLike(doc, shapes, source, how).value_or(Bounds{});
+        return Bounds{from + own.min, from + own.max};
+    };
+    Bounds group = onTable(sources.front());
     for (PanelId source : sources) {
-        const Panel& from = doc.get(source);
-        const std::optional<Bounds> box = boxOfOneLike(doc, shapes, source, how);
-        const Bounds own = box ? *box : Bounds{};
-        const Vec2 first = from.at + own.min, last = from.at + own.max;
-        low = {std::min(low.x, first.x), std::min(low.y, first.y)};
-        high = {std::max(high.x, last.x), std::max(high.y, last.y)};
+        const Bounds one = onTable(source);
+        group.include(one.min);
+        group.include(one.max);
     }
-    const Vec2 by = at ? Vec2{at->x - (low.x + high.x) / 2.0, at->y - (low.y + high.y) / 2.0} : Vec2{high.x - low.x + 12_cm, 0.0};
+    const Vec2 by = at ? *at - group.middle() : Vec2{group.max.x - group.min.x + 12_cm, 0.0};
     std::vector<Vec2> places;
     for (PanelId source : sources) {
         const Panel& from = doc.get(source);
         // A mirrored instance's origin mirrors its source's, about the middle of the group.
-        const double x = how == Follow::MirroredInstance ? low.x + high.x - from.at.x : from.at.x;
+        const double x = how == Follow::MirroredInstance ? group.min.x + group.max.x - from.at.x : from.at.x;
         places.push_back(Vec2{x, from.at.y} + by);
     }
     return places;
@@ -137,8 +136,7 @@ std::optional<Arrangement> mirrorImageInSpace(const Document& doc, const Result&
 // "2. Curve": a layer by its place in its panel and its label, as the window names it.
 std::string layerName(const Document& doc, OpId layer) {
     const std::vector<OpId> siblings = doc.operations(doc.panelOf(layer));
-    const auto index = static_cast<std::size_t>(std::find(siblings.begin(), siblings.end(), layer) - siblings.begin());
-    return std::to_string(index + 1) + ". " + std::string(label(doc.get(layer)));
+    return std::format("{}. {}", std::ranges::find(siblings, layer) - siblings.begin() + 1, label(doc.get(layer)));
 }
 
 // The adjustment that goes on moving `corner`: its own, of plain numbers, with
@@ -208,15 +206,15 @@ std::expected<Nothing, std::string> SetField::apply(Document& doc, const Result&
 
 std::expected<Nothing, std::string> MoveCorners::apply(Document& doc, const Result& before) const {
     const Vec2 own = turned(by, -doc.get(panel).angle);  // the movement in the panel's own coordinates
-    const std::expected<std::vector<MovingCorner>, std::string> moving = movableCorners(doc, before, panel, corners, {own.x, own.y});
+    const std::expected<std::vector<MovingCorner>, std::string> moving = movableCorners(doc, before, panel, corners, own);
     if (!moving) return std::unexpected(moving.error().empty() ? std::string("there is no such corner") : moving.error());
     for (const MovingCorner& m : *moving) {
         const std::optional<OpRef<AdjustPoint>> kept = adjustmentOf(doc, panel, m.corner);
         if (!kept) {
-            doc.add(panel, AdjustPoint{.corner = m.corner, .dx = Expr(m.by.dx), .dy = Expr(m.by.dy)});
+            doc.add(panel, AdjustPoint{.corner = m.corner, .dx = Expr(m.by.x), .dy = Expr(m.by.y)});
             continue;
         }
-        const double x = *asNumber(doc.get(*kept).dx) + m.by.dx, y = *asNumber(doc.get(*kept).dy) + m.by.dy;
+        const double x = *asNumber(doc.get(*kept).dx) + m.by.x, y = *asNumber(doc.get(*kept).dy) + m.by.y;
         doc.set(*kept, &AdjustPoint::dx, Expr(x));
         doc.set(*kept, &AdjustPoint::dy, Expr(y));
     }
@@ -269,7 +267,7 @@ std::expected<Nothing, std::string> DeleteCorners::apply(Document& doc, const Re
             return std::unexpected("This corner comes from the panel " + doc.get(doc.panelOf(made)).name + ". Change that panel instead.");
         if (!std::holds_alternative<AddPoint>(doc.get(made)))
             return std::unexpected("This corner belongs to the " + layerName(doc, made) + " layer. Remove or change that layer instead.");
-        if (std::find(points.begin(), points.end(), made) == points.end()) points.push_back(made);
+        if (!std::ranges::contains(points, made)) points.push_back(made);
     }
     if (points.empty()) return std::unexpected("There is no such corner to delete.");
     for (OpId point : points) doc.remove(point);

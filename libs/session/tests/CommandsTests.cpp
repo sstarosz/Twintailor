@@ -1,7 +1,9 @@
 // Unit tests of Commands.cpp: what each command does to the work, run as a
 // window, a script or a test would run it.
 
+#include <array>
 #include <string>
+#include <variant>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -13,6 +15,18 @@ using namespace twintailor;
 using namespace twintailor::session;
 
 namespace {
+
+// The names of the commands, for the log.
+template <class... C>
+constexpr bool eachNamedApart(std::variant<C...>*) {
+    constexpr std::array names{C::logName..., PullCloth::logName, ResetCloth::logName};
+    for (std::size_t i = 0; i < names.size(); ++i)
+        for (std::size_t j = i + 1; j < names.size(); ++j)
+            if (names[i].empty() || names[i] == names[j]) return false;
+    return true;
+}
+static_assert(eachNamedApart(static_cast<DocumentCommand*>(nullptr)), "no two commands are noted alike");
+static_assert(SetField::logName == "SetField" && ResetCloth::logName == "ResetCloth", "a command is noted by its name");
 
 // A front 20 by 40 cm, its width a parameter.
 struct Front {

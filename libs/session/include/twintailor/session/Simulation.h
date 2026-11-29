@@ -65,7 +65,6 @@ public:
     // Forgets the cloth.
     void stop();
     bool exists() const { return exists_; }
-    Threading threading() const { return threading_; }
 
     // With Threading::OneStepPerAdvance: one step, if running. Otherwise nothing.
     void advance();

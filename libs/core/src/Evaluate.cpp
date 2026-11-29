@@ -9,8 +9,8 @@
 #include <utility>
 
 #include "twintailor/core/Fields.h"
+#include "twintailor/core/Find.h"
 #include "internal/ExprNode.h"
-#include "internal/Find.h"
 #include "internal/Outline.h"
 #include "internal/Shapes.h"
 

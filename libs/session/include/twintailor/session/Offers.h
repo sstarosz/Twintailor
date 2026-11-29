@@ -5,8 +5,8 @@
 // which to choose next on the table.
 //
 //   for (const session::Offered& offer : session::offersFor(doc, panel)) menu.add(offer.name, offer.hint);
-//   const session::Added added = session::addOffered(doc, panel, session::Offer::Curve);
-//   if (added.toChoose) startPicking(added.operation, *added.toChoose);
+//   const auto added = session.run(session::AddLayer{panel, session::Offer::Curve});
+//   if (added && added->toChoose) startPicking(added->operation, *added->toChoose);
 
 #include <optional>
 #include <vector>
@@ -34,7 +34,4 @@ struct Added {
     OpId operation;
     std::optional<ReferenceId> toChoose;  // an edge, corner or line it needs and has not got yet
 };
-// Adds the offered operation at the end of the panel's operations.
-Added addOffered(Document& doc, PanelId panel, Offer offer);
-
 } // namespace twintailor::session

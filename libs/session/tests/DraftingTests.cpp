@@ -1,6 +1,7 @@
 // Unit tests of Drafting.cpp: what a gesture on the table changes, shared by
 // every window. The gestures are given as a window reports them.
 
+#include <algorithm>
 #include <cmath>
 
 #include <catch2/catch_test_macros.hpp>
@@ -9,6 +10,7 @@
 #include "Expect.h"
 #include "twintailor/session/Drafting.h"
 #include "twintailor/session/Locks.h"
+#include "Corners.h"
 #include "twintailor/sim/Layout.h"
 #include "twintailor/sim/Mesh.h"
 
@@ -33,9 +35,9 @@ template <class T> const T& last(const Document& doc, PanelId panel) {
 
 // A drag as a window reports it: begun, moved once, ended.
 void drag(Drafting& drafting, Session& session, auto gesture, double dx, double dy) {
-    gesture.dx = 0, gesture.dy = 0, gesture.phase = DragPhase::Begin;
+    gesture.by = {}, gesture.phase = DragPhase::Begin;
     drafting.handle(session, gesture);
-    gesture.dx = dx, gesture.dy = dy, gesture.phase = DragPhase::Continue;
+    gesture.by = {dx, dy}, gesture.phase = DragPhase::Continue;
     drafting.handle(session, gesture);
     gesture.phase = DragPhase::End;
     drafting.handle(session, gesture);
@@ -61,7 +63,7 @@ TEST_CASE("on a symmetric panel a mirrored corner moves its original, the mirror
     Half half;
     Session session(half.doc, Threading::OneStepPerAdvance);
     Drafting drafting;
-    drag(drafting, session, MoveCorner{half.panel, half.fold.image(half.rect.bottomRight()), 0, 0, DragPhase::Begin}, -4.0, 0.0);
+    drag(drafting, session, MoveCorner{half.panel, half.fold.image(half.rect.bottomRight()), {}, DragPhase::Begin}, -4.0, 0.0);
     const Document& doc = session.document();
     EXPECT((count<AdjustPoint>(doc, half.panel) == 1 && last<AdjustPoint>(doc, half.panel).corner == half.rect.bottomRight()), "the drawn corner is adjusted");
     const Pattern& shape = session.editor().shapes()[half.panel];
@@ -75,7 +77,7 @@ TEST_CASE("a corner on the mirror's axis only slides along it")
     Half half;
     Session session(half.doc, Threading::OneStepPerAdvance);
     Drafting drafting;
-    drag(drafting, session, MoveCorner{half.panel, half.rect.topLeft(), 0, 0, DragPhase::Begin}, 5.0, 3.0);
+    drag(drafting, session, MoveCorner{half.panel, half.rect.topLeft(), {}, DragPhase::Begin}, 5.0, 3.0);
     const Vec2 top = session.editor().shapes()[half.panel].position(half.rect.topLeft());
     EXPECT((session.editor().shapes().ok() && std::abs(top.x) < 1e-9 && std::abs(top.y - 23.0) < 1e-9), "it goes up with the mouse, and not off the axis");
     EXPECT((session.editor().shapes()[half.panel].axes.size() == 1), "the mirror still holds");
@@ -86,8 +88,9 @@ TEST_CASE("bending a mirrored edge bends its original; a line may not cross the 
     Half half;
     Session session(half.doc, Threading::OneStepPerAdvance);
     Drafting drafting;
-    const Outcome bent = drafting.handle(session, BendEdge{half.panel, half.fold.image(half.rect.right())});
-    EXPECT((bent.toolDone && count<Bezier>(session.document(), half.panel) == 1 && last<Bezier>(session.document(), half.panel).edge == half.rect.right()), "the original edge is made a curve");
+    drafting.tool = Tool::Curve;
+    drafting.handle(session, BendEdge{half.panel, half.fold.image(half.rect.right())});
+    EXPECT((drafting.tool == Tool::Select && count<Bezier>(session.document(), half.panel) == 1 && last<Bezier>(session.document(), half.panel).edge == half.rect.right()), "the original edge is made a curve");
     EXPECT((session.editor().shapes()[half.panel].edge(half.fold.image(half.rect.right())).cubic.has_value()), "so both sides are curves");
 
     const Outcome across = drafting.handle(session, DrawLine{half.panel, {half.rect.bottom(), 0.5, {}}, {half.fold.image(half.rect.bottom()), 0.5, {}}});
@@ -111,7 +114,7 @@ TEST_CASE("bending an arc follows it; a whole circle has no ends to bend between
 
     const Outcome refused = drafting.handle(session, BendEdge{whole, circle.arc()});
     EXPECT((!refused.notice.empty() && count<Bezier>(session.document(), whole) == 0), "a whole circle is left as it is, and says why");
-    drag(drafting, session, MoveCorner{whole, circle.start(), 0, 0, DragPhase::Begin}, 3.0, 0.0);
+    drag(drafting, session, MoveCorner{whole, circle.start(), {}, DragPhase::Begin}, 3.0, 0.0);
     EXPECT((count<AdjustPoint>(session.document(), whole) == 0 && session.editor().shapes().ok()), "its only point stays put");
 }
 
@@ -132,7 +135,7 @@ TEST_CASE("a panel turns about the middle of its box; a corner of a turned panel
 
     // Turned a quarter clockwise, the panel's own +x points down the table.
     const Vec2 before = session.editor().shapes()[box].position(rect.topRight());
-    drag(drafting, session, MoveCorner{box, rect.topRight(), 0, 0, DragPhase::Begin}, 0.0, -3.0);
+    drag(drafting, session, MoveCorner{box, rect.topRight(), {}, DragPhase::Begin}, 0.0, -3.0);
     const Vec2 after = session.editor().shapes()[box].position(rect.topRight());
     EXPECT((std::abs(after.x - before.x - 3.0) < 1e-9 && std::abs(after.y - before.y) < 1e-9), "dragged down the table, the corner moves along the panel's own x");
 }
@@ -152,19 +155,19 @@ TEST_CASE("a corner held to one axis does not move along the other, even on a tu
     const Vec2 before = onTable(rect.topRight());
 
     // The pointer wanders in y as well, but only x counts.
-    drag(drafting, session, MoveCorner{box, rect.topRight(), 0, 0, DragPhase::Begin, Along::X}, 5.0, 2.7);
+    drag(drafting, session, MoveCorner{box, rect.topRight(), {}, DragPhase::Begin, Along::X}, 5.0, 2.7);
     Vec2 after = onTable(rect.topRight());
     EXPECT((std::abs(after.x - before.x - 5.0) < 1e-9), "it follows the pointer along x");
     EXPECT((std::abs(after.y - before.y) < 1e-9), "and its y on the table does not change by even 1e-9 cm");
     EXPECT((count<AdjustPoint>(session.document(), box) == 1), "as one layer, in one undo step");
     EXPECT((session.undo() && count<AdjustPoint>(session.document(), box) == 0), "which one undo takes back");
 
-    drag(drafting, session, MoveCorner{box, rect.topRight(), 0, 0, DragPhase::Begin, Along::Y}, 1.9, -4.0);
+    drag(drafting, session, MoveCorner{box, rect.topRight(), {}, DragPhase::Begin, Along::Y}, 1.9, -4.0);
     after = onTable(rect.topRight());
     EXPECT((std::abs(after.x - before.x) < 1e-9 && std::abs(after.y - before.y + 4.0) < 1e-9), "held to y, only y changes");
     EXPECT((session.undo()), "and one undo takes it back");
 
-    drag(drafting, session, MoveCorner{box, rect.topRight(), 0, 0, DragPhase::Begin}, 1.9, -4.0);
+    drag(drafting, session, MoveCorner{box, rect.topRight(), {}, DragPhase::Begin}, 1.9, -4.0);
     after = onTable(rect.topRight());
     EXPECT((std::abs(after.x - before.x - 1.9) < 1e-9 && std::abs(after.y - before.y + 4.0) < 1e-9), "not held, it goes both ways");
 }
@@ -178,7 +181,7 @@ TEST_CASE("selected corners held to one axis all keep their other coordinate")
     Drafting drafting;
     drafting.handle(session, SelectCorners{box, {rect.topRight(), rect.bottomRight()}, Pick::Replace});
     const Vec2 top = session.editor().shapes()[box].position(rect.topRight()), bottom = session.editor().shapes()[box].position(rect.bottomRight());
-    drag(drafting, session, MoveCorner{box, rect.topRight(), 0, 0, DragPhase::Begin, Along::Y}, 3.3, 2.0);
+    drag(drafting, session, MoveCorner{box, rect.topRight(), {}, DragPhase::Begin, Along::Y}, 3.3, 2.0);
     const Vec2 top2 = session.editor().shapes()[box].position(rect.topRight()), bottom2 = session.editor().shapes()[box].position(rect.bottomRight());
     EXPECT((top2.x == top.x && bottom2.x == bottom.x), "neither corner moves sideways");
     EXPECT((std::abs(top2.y - top.y - 2.0) < 1e-9 && std::abs(bottom2.y - bottom.y - 2.0) < 1e-9), "both move up together");
@@ -186,9 +189,9 @@ TEST_CASE("selected corners held to one axis all keep their other coordinate")
 
 TEST_CASE("the axis a drag went furthest along")
 {
-    EXPECT((axisOf(5.0, 1.0) == Along::X && axisOf(-5.0, 1.0) == Along::X), "sideways, either way, is x");
-    EXPECT((axisOf(1.0, -5.0) == Along::Y && axisOf(0.0, 2.0) == Along::Y), "up or down is y");
-    EXPECT((axisOf(3.0, 3.0) == Along::X), "a tie is x");
+    EXPECT((axisOf({5.0, 1.0}) == Along::X && axisOf({-5.0, 1.0}) == Along::X), "sideways, either way, is x");
+    EXPECT((axisOf({1.0, -5.0}) == Along::Y && axisOf({0.0, 2.0}) == Along::Y), "up or down is y");
+    EXPECT((axisOf({3.0, 3.0}) == Along::X), "a tie is x");
 }
 
 TEST_CASE("corners are picked to replace, to add or to toggle what is selected")
@@ -220,7 +223,7 @@ TEST_CASE("selected corners move together, as one undo step")
     drafting.handle(session, SelectCorners{box, {rect.topRight()}, Pick::Replace});
     drafting.handle(session, SelectCorners{box, {rect.bottomRight()}, Pick::Add});
     EXPECT((drafting.selection.corners.size() == 2 && drafting.selection.panel == box), "a second corner is added");
-    drag(drafting, session, MoveCorner{box, rect.topRight(), 0, 0, DragPhase::Begin}, 5.0, 0.0);
+    drag(drafting, session, MoveCorner{box, rect.topRight(), {}, DragPhase::Begin}, 5.0, 0.0);
     EXPECT((count<AdjustPoint>(session.document(), box) == 2 && std::abs(session.editor().shapes()[box].length(rect.bottom()) - 25.0) < 1e-9), "dragging one moves both");
     EXPECT((session.undo() && count<AdjustPoint>(session.document(), box) == 0), "and one undo takes them both back");
     drafting.handle(session, SelectCorners{box, {rect.topRight()}, Pick::Toggle});
@@ -242,12 +245,12 @@ TEST_CASE("two edges are sewn once; a locked corner says why, and a length that 
     const Outcome again = drafting.handle(session, SewEdges{{back, backRect.left()}, {front, frontRect.right()}});
     EXPECT((session.document().seams().size() == 1 && !again.notice.empty()), "the same two, either way round, are not sewn twice");
 
-    const Outcome locked = drafting.handle(session, MoveCorner{front, frontRect.bottomRight(), 0, 0, DragPhase::Begin});
+    const Outcome locked = drafting.handle(session, MoveCorner{front, frontRect.bottomRight(), {}, DragPhase::Begin});
     EXPECT((count<AdjustPoint>(session.document(), front) == 0 && locked.notice.find("formula") != std::string::npos), "a corner a formula places is locked, and says so");
 
     const Outcome typed = drafting.handle(session, EditLength{back, backRect.bottom()});
     EXPECT((typed.typeLength && typed.typeLength->operation == OpId(backRect)), "a rectangle's width is a setting to type");
-    drag(drafting, session, MoveCorner{back, backRect.bottomRight(), 0, 0, DragPhase::Begin}, 2.0, 0.0);
+    drag(drafting, session, MoveCorner{back, backRect.bottomRight(), {}, DragPhase::Begin}, 2.0, 0.0);
     const Outcome moved = drafting.handle(session, EditLength{back, backRect.bottom()});
     EXPECT((moved.typeLength && !(moved.typeLength->operation == OpId(backRect)) && count<SetLength>(session.document(), back) == 1),
            "once a corner was dragged the length follows the corners: the edge is given a length of its own to type");
@@ -446,7 +449,7 @@ TEST_CASE("a refused scale change does not take the next accepted one into an ea
     const OpRef<Scale> layer = doc.add(circle, Scale{.x = 1.2, .y = 1.2});
     Session session(doc, Threading::OneStepPerAdvance);
     Drafting drafting;
-    drafting.handle(session, DrawRect{50.0, 50.0, 5.0, 5.0});  // an earlier step, which must stay
+    drafting.handle(session, DrawRect{{50.0, 50.0}, 5.0, 5.0});  // an earlier step, which must stay
     drafting.handle(session, ScalePanel{circle, 1.0, 1.0, DragPhase::Begin});
     EXPECT((drafting.handle(session, ScalePanel{circle, 1.5, 1.0, DragPhase::Continue}).refused), "stretching one way is refused");
     drafting.handle(session, ScalePanel{circle, 1.5, 1.5, DragPhase::End});
@@ -465,7 +468,7 @@ TEST_CASE("a handle dragged under a later Scale follows the pointer")
     const OpRef<Bezier> curve = *curveOf(session.document(), box, rect.bottom());
     const double before = *asNumber(session.document().get(curve).startHandle.x);
     EXPECT((tests::change(session, [&](Document& d) { d.add(box, Scale{.x = 2.0, .y = 1.0}); }).has_value()), "a Scale after the curve");
-    drag(drafting, session, MoveHandle{box, rect.bottom(), false, 0, 0, DragPhase::Begin}, 4.0, 0.0);
+    drag(drafting, session, MoveHandle{box, rect.bottom(), false, {}, DragPhase::Begin}, 4.0, 0.0);
     EXPECT_NEAR((*asNumber(session.document().get(curve).startHandle.x) - before), (2.0), "4 cm of drag moves a handle that is drawn twice as wide by 2 cm of offset");
 }
 
@@ -542,7 +545,7 @@ TEST_CASE("Drafting keeps the tool in use; a drawing tool that has done its work
             gizmoOf(Tool::Scale) == GizmoMode::Scale && !gizmoOf(Tool::Rectangle)),
            "W, E and R show their gizmo; Select and the drawing tools none");
     drafting.tool = Tool::Rectangle;
-    drafting.handle(session, DrawRect{0, 0, 20, 10});
+    drafting.handle(session, DrawRect{{0, 0}, 20, 10});
     EXPECT((drafting.tool == Tool::Select && drafting.selection.panel.has_value()), "a rectangle drawn, the new panel is selected with Select");
     drafting.tool = Tool::Rotate;
     drafting.handle(session, SelectPanel{std::nullopt});
@@ -880,9 +883,9 @@ TEST_CASE("several selected panels move together by as much as the one taken hol
     Session session(row.doc, Threading::OneStepPerAdvance);
     Drafting drafting;
     drafting.handle(session, SelectPanels{{row.a, row.b}, Pick::Replace});
-    drafting.handle(session, MovePanel{row.b, 40.0, 0.0, DragPhase::Begin});
-    drafting.handle(session, MovePanel{row.b, 52.0, -3.0, DragPhase::Continue});
-    drafting.handle(session, MovePanel{row.b, 52.0, -3.0, DragPhase::End});
+    drafting.handle(session, MovePanel{row.b, {40.0, 0.0}, DragPhase::Begin});
+    drafting.handle(session, MovePanel{row.b, {52.0, -3.0}, DragPhase::Continue});
+    drafting.handle(session, MovePanel{row.b, {52.0, -3.0}, DragPhase::End});
     const Document& doc = session.document();
     EXPECT((doc.get(row.b).at.x == 52.0 && doc.get(row.b).at.y == -3.0), "the panel taken hold of is where it was dragged");
     EXPECT((doc.get(row.a).at.x == 12.0 && doc.get(row.a).at.y == -3.0), "the other selected panel moved by the same");
@@ -890,8 +893,8 @@ TEST_CASE("several selected panels move together by as much as the one taken hol
     EXPECT((session.undo() && session.document().get(row.a).at.x == 0.0 && session.document().get(row.b).at.x == 40.0), "one undo puts both back");
 
     // A panel that is not selected is moved alone, even if others are selected.
-    drafting.handle(session, MovePanel{row.c, 80.0, 0.0, DragPhase::Begin});
-    drafting.handle(session, MovePanel{row.c, 90.0, 0.0, DragPhase::End});
+    drafting.handle(session, MovePanel{row.c, {80.0, 0.0}, DragPhase::Begin});
+    drafting.handle(session, MovePanel{row.c, {90.0, 0.0}, DragPhase::End});
     EXPECT((session.document().get(row.c).at.x == 90.0 && session.document().get(row.a).at.x == 0.0 && session.document().get(row.b).at.x == 40.0), "a panel outside the selection moves alone");
 }
 
@@ -903,11 +906,11 @@ TEST_CASE("a drag whose edit something else ended is over until the mouse is pre
     const auto at = [&] { return session.document().get(row.a).at; };
     const auto inSpace = [&] { return session.document().get(row.a).arrangement.at.x; };
 
-    drafting.handle(session, MovePanel{row.a, 0.0, 0.0, DragPhase::Begin});
-    drafting.handle(session, MovePanel{row.a, 5.0, 0.0, DragPhase::Continue});
+    drafting.handle(session, MovePanel{row.a, {0.0, 0.0}, DragPhase::Begin});
+    drafting.handle(session, MovePanel{row.a, {5.0, 0.0}, DragPhase::Continue});
     drafting.handle(session, AddBeside{row.c, Follow::Copy});  // something else, while the panel is dragged
-    drafting.handle(session, MovePanel{row.a, 6.0, 0.0, DragPhase::Continue});
-    drafting.handle(session, MovePanel{row.a, 7.0, 0.0, DragPhase::End});
+    drafting.handle(session, MovePanel{row.a, {6.0, 0.0}, DragPhase::Continue});
+    drafting.handle(session, MovePanel{row.a, {7.0, 0.0}, DragPhase::End});
     EXPECT((at().x == 5.0), "on the table: what was dragged stays, and the rest of the drag moves nothing");
 
     const double before = inSpace();
@@ -917,16 +920,16 @@ TEST_CASE("a drag whose edit something else ended is over until the mouse is pre
     drafting.handle(session, MoveInSpace{row.a, {6, 0, 0}, DragPhase::End});
     EXPECT((inSpace() == before + 5.0), "in space: the way dragged so far is not gone a second time");
 
-    drafting.handle(session, MovePanel{row.a, 5.0, 0.0, DragPhase::Begin});
-    drafting.handle(session, MovePanel{row.a, 9.0, 0.0, DragPhase::Continue});
+    drafting.handle(session, MovePanel{row.a, {5.0, 0.0}, DragPhase::Begin});
+    drafting.handle(session, MovePanel{row.a, {9.0, 0.0}, DragPhase::Continue});
     REQUIRE(session.undo());
     drafting.forget(session.document());
-    drafting.handle(session, MovePanel{row.a, 12.0, 0.0, DragPhase::Continue});
-    drafting.handle(session, MovePanel{row.a, 12.0, 0.0, DragPhase::End});
+    drafting.handle(session, MovePanel{row.a, {12.0, 0.0}, DragPhase::Continue});
+    drafting.handle(session, MovePanel{row.a, {12.0, 0.0}, DragPhase::End});
     EXPECT((at().x == 5.0), "an undo ends it too");
 
-    drafting.handle(session, MovePanel{row.a, 5.0, 0.0, DragPhase::Begin});
-    drafting.handle(session, MovePanel{row.a, 8.0, 0.0, DragPhase::End});
+    drafting.handle(session, MovePanel{row.a, {5.0, 0.0}, DragPhase::Begin});
+    drafting.handle(session, MovePanel{row.a, {8.0, 0.0}, DragPhase::End});
     EXPECT((at().x == 8.0), "pressed again, it drags");
 }
 
@@ -1076,10 +1079,9 @@ TEST_CASE("a mirrored instance of a panel at one side stands in space as its mir
     REQUIRE(mesh.panels.size() == 2);
     const auto at = [&](std::size_t panel, Vec2 own) {
         const std::vector<Vec2>& points = mesh.panels[panel].points;
-        for (std::size_t i = 0; i < points.size(); ++i)
-            if (std::hypot(points[i].x - own.x, points[i].y - own.y) < 1e-6) return placed[panel][i];
-        FAIL("no particle at that corner");
-        return Vec3{};
+        const auto found = std::ranges::find_if(points, [&](Vec2 point) { return length(point - own) < 1e-6; });
+        REQUIRE(found != points.end());  // a particle is at that corner
+        return placed[panel][static_cast<std::size_t>(found - points.begin())];
     };
     for (const Vec2 corner : {Vec2{0, 0}, Vec2{30, 0}, Vec2{30, 50}, Vec2{0, 50}}) {
         const Vec3 source = at(0, corner), image = at(1, {-corner.x, corner.y});
@@ -1334,7 +1336,7 @@ TEST_CASE("the Length tool gives an edge a length of its own even where its shap
     const Outcome made = drafting.handle(session, EditLength{panel, rect.top(), true});
     REQUIRE(made.typeLength.has_value());
     EXPECT((count<SetLength>(session.document(), panel) == 1 && last<SetLength>(session.document(), panel).edge == rect.top()), "the top is given a length, though the rectangle's width sets it");
-    EXPECT((made.toolDone && drafting.tool == Tool::Select), "the tool has done its work");
+    EXPECT((drafting.tool == Tool::Select), "the tool has done its work");
     EXPECT_NEAR((session.editor().shapes()[panel].length(rect.top())), (40.0), "the shape has not changed yet");
 
     REQUIRE(tests::change(session, [&](Document& d) { d.set(made.typeLength->operation, made.typeLength->field, Expr(50_cm)); }));
@@ -1355,7 +1357,7 @@ TEST_CASE("the Length tool gives an edge a length of its own even where its shap
     Session bentSession(curved, Threading::OneStepPerAdvance);
     drafting.tool = Tool::Length;
     const Outcome refused = drafting.handle(bentSession, EditLength{bent, bentRect.top(), true});
-    EXPECT((refused.refused && !refused.toolDone && drafting.tool == Tool::Length), "an edge that cannot have a length is refused, and the tool stays for another");
+    EXPECT((refused.refused && drafting.tool == Tool::Length), "an edge that cannot have a length is refused, and the tool stays for another");
 }
 
 TEST_CASE("a length is the shape's setting or the edge's own, and either can be chosen again")

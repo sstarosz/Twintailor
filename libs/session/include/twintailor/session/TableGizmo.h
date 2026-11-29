@@ -13,7 +13,7 @@
 //
 //   const session::TableGizmo gizmo{.mode = GizmoMode::Move, .centre = pivot, .angle = panel.angle, .cmPerPixel = 1.0 / scale};
 //   if (const std::optional<session::TableHandle> held = session::handleAt(gizmo, pressed))
-//       Vec2 by = session::moveBy(gizmo, *held, pressed, now);
+//       Vec2 by = session::moveBy(*held, pressed, now);
 
 #include <array>
 #include <optional>
@@ -56,7 +56,7 @@ std::optional<TableHandle> handleAt(const TableGizmo& gizmo, Vec2 at);
 
 // How far the panel moves when `handle`, taken hold of at `pressed`, is
 // dragged to `now`: along that axis only, or freely for the middle.
-Vec2 moveBy(const TableGizmo& gizmo, TableHandle handle, Vec2 pressed, Vec2 now);
+Vec2 moveBy(TableHandle handle, Vec2 pressed, Vec2 now);
 
 // How many degrees, counter-clockwise, the ring has been turned about the centre.
 double turnBy(const TableGizmo& gizmo, Vec2 pressed, Vec2 now);

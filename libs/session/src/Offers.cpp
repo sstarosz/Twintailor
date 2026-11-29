@@ -3,7 +3,7 @@
 #include <array>
 
 #include "twintailor/core/Fields.h"
-#include "twintailor/core/Text.h"
+#include "Offering.h"
 
 namespace twintailor::session {
 
@@ -73,7 +73,7 @@ Added addOffered(Document& doc, PanelId panel, Offer offer) {
     // An edge, corner or line it needs and has not got yet is chosen next.
     std::optional<ReferenceId> toChoose;
     const std::vector<ReferenceField> slots = references(doc.get(added));
-    if (!slots.empty() && !std::holds_alternative<PanelId>(slots[0].value) && nameOf(slots[0].value, doc) == "nothing chosen") toChoose = slots[0].id;
+    if (!slots.empty() && !std::holds_alternative<PanelId>(slots[0].value) && !isChosen(slots[0].value)) toChoose = slots[0].id;
     return {added, toChoose};
 }
 

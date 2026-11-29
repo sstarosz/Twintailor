@@ -1888,7 +1888,7 @@ TEST_CASE("a step is looked back at; the table changes nothing meanwhile, and Es
     editor.viewStep(hem.line);
     EXPECT((w.window.viewedStep() == hem.line), "Alt+click looks back to that step");
     const std::uint64_t version = w.window.session().editor().version();
-    w.window.table()->gestured(session::MovePanel{hem.skirt, 10.0, 0.0, session::DragPhase::Begin});
+    w.window.table()->gestured(session::MovePanel{hem.skirt, {10.0, 0.0}, session::DragPhase::Begin});
     EXPECT((w.window.session().editor().version() == version), "while looking back, the table moves nothing");
 
     editor.viewStep(hem.line);
@@ -4657,8 +4657,8 @@ TEST_CASE("carrying a panel in 3D does not paint the table again, for nothing on
     EXPECT_NEAR(w.doc().get(front).arrangement.at.x, xBefore + 5.0, "the panel was carried 5 cm in space");
     EXPECT((paints == 0), "and the table, where nothing moved, was not painted again: at 4K that is 3 ms of every frame of the carry");
 
-    emit w.window.table()->gestured(session::MovePanel{front, 5.0, 0.0, session::DragPhase::Begin});
-    emit w.window.table()->gestured(session::MovePanel{front, 5.0, 0.0, session::DragPhase::End});
+    emit w.window.table()->gestured(session::MovePanel{front, {5.0, 0.0}, session::DragPhase::Begin});
+    emit w.window.table()->gestured(session::MovePanel{front, {5.0, 0.0}, session::DragPhase::End});
     QCoreApplication::processEvents();
     EXPECT((paints > 0), "a panel moved on the table is painted where it is now");
 }

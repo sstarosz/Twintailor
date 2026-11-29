@@ -2,6 +2,8 @@
 
 #include <algorithm>
 
+#include "Offering.h"
+
 namespace twintailor::session {
 
 std::expected<Added, std::string> AddLayer::apply(Document& doc, const Result&) const {
@@ -21,7 +23,7 @@ std::expected<Nothing, std::string> SwitchLayer::apply(Document& doc, const Resu
 
 std::expected<Nothing, std::string> MoveLayer::apply(Document& doc, const Result&) const {
     const std::vector<OpId> layers = doc.operations(doc.panelOf(layer));
-    const auto from = static_cast<std::size_t>(std::find(layers.begin(), layers.end(), layer) - layers.begin());
+    const auto from = static_cast<std::size_t>(std::ranges::find(layers, layer) - layers.begin());
     if (from == 0 || to == 0) return std::unexpected("the starting shape stays first, and nothing goes before it");
     if (to >= layers.size()) return std::unexpected("there is no such place among the layers");
     if (to == from) return std::unexpected("the layer is there already");

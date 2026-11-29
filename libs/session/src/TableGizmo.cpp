@@ -31,16 +31,14 @@ bool insideQuad(Vec2 p, const std::array<Vec2, 4>& quad) {
 } // namespace
 
 Vec2 handleEnd(const TableGizmo& gizmo, TableHandle along) {
-    const Vec2 direction = directionOf(gizmo, along);
-    const double length = tableArrowPixels * gizmo.cmPerPixel;
-    return {gizmo.centre.x + direction.x * length, gizmo.centre.y + direction.y * length};
+    return gizmo.centre + directionOf(gizmo, along) * (tableArrowPixels * gizmo.cmPerPixel);
 }
 
 std::array<Vec2, 4> planeCorners(const TableGizmo& gizmo) {
     const Vec2 a = directionOf(gizmo, TableHandle::AlongX), b = directionOf(gizmo, TableHandle::AlongY);
     const double out = 0.3 * tableArrowPixels * gizmo.cmPerPixel, half = tablePlanePixels * gizmo.cmPerPixel;
-    const Vec2 middle{gizmo.centre.x + (a.x + b.x) * out, gizmo.centre.y + (a.y + b.y) * out};
-    const auto corner = [&](double alongA, double alongB) { return Vec2{middle.x + (a.x * alongA + b.x * alongB) * half, middle.y + (a.y * alongA + b.y * alongB) * half}; };
+    const Vec2 middle = gizmo.centre + (a + b) * out;
+    const auto corner = [&](double alongA, double alongB) { return middle + (a * alongA + b * alongB) * half; };
     return {corner(-1, -1), corner(1, -1), corner(1, 1), corner(-1, 1)};
 }
 
@@ -48,7 +46,7 @@ std::optional<TableHandle> handleAt(const TableGizmo& gizmo, Vec2 at) {
     const double reach = tableReachPixels * gizmo.cmPerPixel;
     const Vec2 off = at - gizmo.centre;
     if (gizmo.mode == GizmoMode::Rotate) {
-        if (std::abs(std::hypot(off.x, off.y) - tableRingPixels * gizmo.cmPerPixel) <= reach) return TableHandle::Ring;
+        if (std::abs(length(off) - tableRingPixels * gizmo.cmPerPixel) <= reach) return TableHandle::Ring;
         return std::nullopt;
     }
     // The middle square stands square to the screen, whatever the panel's angle.
@@ -65,7 +63,7 @@ std::optional<TableHandle> handleAt(const TableGizmo& gizmo, Vec2 at) {
     return nearest;
 }
 
-Vec2 moveBy(const TableGizmo&, TableHandle handle, Vec2 pressed, Vec2 now) {
+Vec2 moveBy(TableHandle handle, Vec2 pressed, Vec2 now) {
     const Vec2 by = now - pressed;
     if (handle == TableHandle::AlongX) return {by.x, 0.0};
     if (handle == TableHandle::AlongY) return {0.0, by.y};

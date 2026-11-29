@@ -41,6 +41,7 @@
 #include "twintailor/core/File.h"
 #include "twintailor/core/Text.h"
 #include "twintailor/session/CrashDump.h"
+#include "twintailor/session/CrashReport.h"
 #include "twintailor/session/Samples.h"
 #include "twintailor/sim/AvatarImport.h"
 #include "twintailor/sim/Body.h"

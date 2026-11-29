@@ -8,8 +8,8 @@
 #include <type_traits>
 
 #include "twintailor/core/Document.h"
+#include "twintailor/core/Find.h"
 #include "internal/FieldAccess.h"
-#include "internal/Find.h"
 
 namespace twintailor {
 

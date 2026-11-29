@@ -26,9 +26,8 @@ std::expected<ScalePart, std::string> scalePartOf(const Document& doc, const Res
     const Panel& placed = doc.get(panel);
     ScalePart part{.panel = panel, .anchor = placed.arrangement.anchor};
     if (const std::optional<Bounds> box = bounds(shapes[panel])) {
-        part.ownMiddle = {(box->min.x + box->max.x) / 2.0, (box->min.y + box->max.y) / 2.0};
-        const Vec2 own = turned(part.ownMiddle, placed.angle);
-        part.middle = placed.at + own;
+        part.ownMiddle = box->middle();
+        part.middle = placed.at + turned(part.ownMiddle, placed.angle);
     }
     const std::string name = "the panel " + placed.name;
     const std::vector<OpId> layers = doc.operations(panel);
@@ -50,7 +49,7 @@ std::expected<ScalePart, std::string> scalePartOf(const Document& doc, const Res
     }
     // No Scale layer to change: scale the starting shape's own lengths, so nothing is added.
     // Not when an edge has a length of its own (SetLength): that would stay as it is.
-    const bool setsLengths = std::any_of(layers.begin(), layers.end(), [&](OpId op) { return doc.enabled(op) && std::holds_alternative<SetLength>(doc.get(op)); });
+    const bool setsLengths = std::ranges::any_of(layers, [&](OpId op) { return doc.enabled(op) && std::holds_alternative<SetLength>(doc.get(op)); });
     const OpId first = layers.front();
     if (doc.enabled(first) && !setsLengths) {
         const OpData& data = doc.get(first);
@@ -101,18 +100,25 @@ std::expected<Arrangement, std::string> placeInSpace(const Document& doc, const 
 } // namespace
 
 std::optional<Vec2> middleOfPanels(const Document& doc, const Result& shapes, const std::vector<PanelId>& panels) {
+    if (panels.size() == 1) {
+        if (!doc.contains(panels.front())) return std::nullopt;
+        const std::optional<Bounds> own = bounds(shapes[panels.front()]);
+        if (!own) return std::nullopt;
+        const Panel& placed = doc.get(panels.front());
+        return placed.at + turned(own->middle(), placed.angle);
+    }
     std::optional<Bounds> all;
     for (PanelId panel : panels) {
         if (!doc.contains(panel)) continue;
         const Panel& placed = doc.get(panel);
         const std::optional<Bounds> box = bounds(turned(shapes[panel], placed.angle));
         if (!box) continue;
-        const Bounds here{box->min + placed.at, box->max + placed.at};
-        if (!all) all = here;
-        else all = Bounds{{std::min(all->min.x, here.min.x), std::min(all->min.y, here.min.y)}, {std::max(all->max.x, here.max.x), std::max(all->max.y, here.max.y)}};
+        if (!all) all = Bounds{box->min + placed.at, box->max + placed.at};
+        all->include(box->min + placed.at);
+        all->include(box->max + placed.at);
     }
     if (!all) return std::nullopt;
-    return Vec2{(all->min.x + all->max.x) / 2.0, (all->min.y + all->max.y) / 2.0};
+    return all->middle();
 }
 
 std::expected<Nothing, std::string> MovePanels::apply(Document& doc, const Result&) const {
@@ -122,16 +128,8 @@ std::expected<Nothing, std::string> MovePanels::apply(Document& doc, const Resul
 
 std::expected<Nothing, std::string> TurnPanels::apply(Document& doc, const Result& before) const {
     for (PanelId panel : panels) static_cast<void>(doc.get(panel));  // each is there
-    Vec2 pivot{};
-    if (panels.size() == 1) {
-        // About the middle of the panel's own box, which a turn leaves where it is.
-        const Panel& placed = doc.get(panels.front());
-        const std::optional<Bounds> own = bounds(before[panels.front()]);
-        const Vec2 centre = turned(own ? Vec2{(own->min.x + own->max.x) / 2.0, (own->min.y + own->max.y) / 2.0} : Vec2{}, placed.angle);
-        pivot = placed.at + centre;
-    } else {
-        pivot = middleOfPanels(doc, before, panels).value_or(Vec2{});
-    }
+    // One panel with no outline turns where it is.
+    const Vec2 pivot = middleOfPanels(doc, before, panels).value_or(panels.size() == 1 ? doc.get(panels.front()).at : Vec2{});
     for (PanelId panel : panels) {
         const Panel& placed = doc.get(panel);
         const Vec2 offset = turned(placed.at - pivot, degrees);
@@ -172,13 +170,12 @@ std::expected<Nothing, std::string> ScalePanels::apply(Document& doc, const Resu
         const std::optional<Bounds> box = bounds(after[part.panel]);
         if (!box) continue;
         const Panel& placed = doc.get(part.panel);
-        const Vec2 middle{(box->min.x + box->max.x) / 2.0, (box->min.y + box->max.y) / 2.0};
-        const Vec2 own = turned(middle, placed.angle);
-        const Vec2 want{pivot.x + x * (part.middle.x - pivot.x), pivot.y + x * (part.middle.y - pivot.y)};
-        const Vec2 at = want - own;
+        const Vec2 middle = box->middle();
+        const Vec2 want = pivot + (part.middle - pivot) * x;
+        const Vec2 at = want - turned(middle, placed.angle);
         // With no anchor said, the middle of the box is the anchor and follows by itself.
         Arrangement arranged = placed.arrangement;
-        if (part.anchor) arranged.anchor = Vec2{part.anchor->x + (middle.x - part.ownMiddle.x), part.anchor->y + (middle.y - part.ownMiddle.y)};
+        if (part.anchor) arranged.anchor = *part.anchor + (middle - part.ownMiddle);
         const bool moves = std::abs(at.x - placed.at.x) > 1e-9 || std::abs(at.y - placed.at.y) > 1e-9;
         const bool anchored = !(arranged == placed.arrangement);
         if (moves) doc.place(part.panel, at);

@@ -23,9 +23,9 @@
 // begin ends it first, and what it made stays. A call with an edit that is over
 // changes nothing.
 //
-// A new command is a struct here, with what it hands back (Done), how it may
-// change the document (rules) and what it does (apply), and a place in
-// DocumentCommand.
+// A new command is a struct here, with its name for the log (logName), what it
+// hands back (Done), how it may change the document (rules) and what it does
+// (apply), and a place in DocumentCommand.
 
 #include <cstddef>
 #include <cstdint>
@@ -33,6 +33,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <variant>
 #include <vector>
 
@@ -106,6 +107,8 @@ struct PanelField {
 // set to a number or a formula. A place keeps plain numbers: a formula for it is
 // worked out once. Setting a number in space gives the panel a place there.
 struct SetField {
+    static constexpr std::string_view logName = "SetField";
+
     std::variant<Param, OperationField, PanelField> field;
     Expr value;
     Grows grows = Grows::AwayFromSeams;  // how the panels it reshapes grow
@@ -125,6 +128,8 @@ struct SetField {
 // after it but adjustments of other corners (and layers that are off, and a
 // mirror applied last); then it gets a new one.
 struct MoveCorners {
+    static constexpr std::string_view logName = "MoveCorners";
+
     PanelId panel;
     std::vector<CornerRef> corners;
     Vec2 by;  // on the table, in cm
@@ -148,6 +153,8 @@ enum class Follow { Copy, Instance, MirroredInstance };
 // where the table has it. This is the new panel's first place: it does not
 // follow the source's later moves.
 struct DuplicatePanels {
+    static constexpr std::string_view logName = "DuplicatePanels";
+
     std::vector<PanelId> panels;
     Follow how = Follow::Copy;
     std::optional<Vec2> at{};  // on the table
@@ -163,6 +170,8 @@ struct DuplicatePanels {
 // Panels removed with what they hold. Whatever used one (an instance, a seam)
 // stays and shows a problem.
 struct DeletePanels {
+    static constexpr std::string_view logName = "DeletePanels";
+
     std::vector<PanelId> panels;
 
     using Done = Nothing;
@@ -174,6 +183,8 @@ struct DeletePanels {
 // made it, and only one added as a point is only that corner: any other is part
 // of a shape, and the command says which operation to change instead.
 struct DeleteCorners {
+    static constexpr std::string_view logName = "DeleteCorners";
+
     PanelId panel;
     std::vector<CornerRef> corners;
 
@@ -187,6 +198,8 @@ struct DeleteCorners {
 // On a symmetric panel it is given to the drawn side. It keeps the end on the
 // mirror of a symmetric panel, else both ends move.
 struct GiveEdgeLength {
+    static constexpr std::string_view logName = "GiveEdgeLength";
+
     PanelId panel;
     EdgeRef edge;
 
@@ -202,6 +215,8 @@ struct GiveEdgeLength {
 // of its own, or if the shape's setting would not give it a length, its corners
 // having been moved.
 struct RemoveEdgeLength {
+    static constexpr std::string_view logName = "RemoveEdgeLength";
+
     PanelId panel;
     EdgeRef edge;
 
@@ -212,6 +227,8 @@ struct RemoveEdgeLength {
 
 // Which end stays where it is when an edge is given its length.
 struct SetKeeping {
+    static constexpr std::string_view logName = "SetKeeping";
+
     OpRef<SetLength> layer;
     SetLength::Keeping keeping;
     Grows grows = Grows::AwayFromSeams;
@@ -231,6 +248,8 @@ struct SetKeeping {
 // `at` on the table, a circle or a ring its centre. With no name it gets the
 // first free one of its kind: "panel1", "circle1", "skirt1".
 struct AddPanel {
+    static constexpr std::string_view logName = "AddPanel";
+
     std::variant<Rect, Circle, RingSector> shape;
     Vec2 at;
     std::string name{};
@@ -247,6 +266,8 @@ struct AddPanel {
 // straight one stays straight until a handle moves, an arc is followed. Refused
 // for an edge that is a free curve already, and for a whole circle.
 struct CurveEdge {
+    static constexpr std::string_view logName = "CurveEdge";
+
     PanelId panel;
     EdgeRef edge;
 
@@ -260,6 +281,8 @@ struct CurveEdge {
 // A handle of a free curve moved by as much, on the table. A handle that a
 // formula sets is refused, with why (handleLock).
 struct MoveCurveHandle {
+    static constexpr std::string_view logName = "MoveCurveHandle";
+
     PanelId panel;
     EdgeRef edge;
     bool endHandle;  // the handle at the edge's end, not its start
@@ -272,6 +295,8 @@ struct MoveCurveHandle {
 
 // A corner added on an edge (an AddPoint layer), splitting it in two.
 struct AddCorner {
+    static constexpr std::string_view logName = "AddCorner";
+
     PanelId panel;
     EdgePoint at;
 
@@ -286,6 +311,8 @@ struct AddCorner {
 // An internal line between two points of the outline (a LineBetween layer).
 // Refused across the mirror of a symmetric panel.
 struct AddLine {
+    static constexpr std::string_view logName = "AddLine";
+
     PanelId panel;
     EdgePoint from, to;
 
@@ -298,6 +325,8 @@ struct AddLine {
 
 // A panel cut along a line, keeping one side.
 struct CutPanel {
+    static constexpr std::string_view logName = "CutPanel";
+
     PanelId panel;
     LineRef line;
     Cut::Side keep = Cut::Side::Left;
@@ -312,6 +341,8 @@ struct CutPanel {
 // A panel cut along a line into two: it keeps what is left of the line, and a new
 // panel, "<name> part1", is what the cut takes off it.
 struct SplitPanel {
+    static constexpr std::string_view logName = "SplitPanel";
+
     PanelId panel;
     LineRef line;
 
@@ -324,6 +355,8 @@ struct SplitPanel {
 
 // A half panel completed by its mirror image across one of its edges.
 struct AddMirror {
+    static constexpr std::string_view logName = "AddMirror";
+
     PanelId panel;
     EdgeRef across;
 
@@ -340,6 +373,8 @@ struct AddMirror {
 // hands back the layer, and what it still needs to have chosen (SetReference).
 // Until then it shows a problem.
 struct AddLayer {
+    static constexpr std::string_view logName = "AddLayer";
+
     PanelId panel;
     Offer offer;
 
@@ -350,6 +385,8 @@ struct AddLayer {
 
 // A layer removed. What used something it made shows a problem.
 struct RemoveLayer {
+    static constexpr std::string_view logName = "RemoveLayer";
+
     OpId layer;
 
     using Done = Nothing;
@@ -359,6 +396,8 @@ struct RemoveLayer {
 
 // A layer switched on or off: one that is off stays, and is skipped.
 struct SwitchLayer {
+    static constexpr std::string_view logName = "SwitchLayer";
+
     OpId layer;
     bool on;
 
@@ -370,6 +409,8 @@ struct SwitchLayer {
 // A layer moved to place `to` among its panel's layers, the oldest being 0. The
 // starting shape stays first.
 struct MoveLayer {
+    static constexpr std::string_view logName = "MoveLayer";
+
     OpId layer;
     std::size_t to;
 
@@ -380,6 +421,8 @@ struct MoveLayer {
 
 // What a layer uses (an edge, a corner, a line, a panel) set to another.
 struct SetReference {
+    static constexpr std::string_view logName = "SetReference";
+
     OpId layer;
     ReferenceId reference;  // from references(doc.get(layer))
     Reference value;
@@ -391,6 +434,8 @@ struct SetReference {
 
 // Which side of its line a cut keeps.
 struct SetCutSide {
+    static constexpr std::string_view logName = "SetCutSide";
+
     OpRef<Cut> layer;
     Cut::Side keep;
 
@@ -401,6 +446,8 @@ struct SetCutSide {
 
 // Whether a mirror is applied after every other layer of its panel.
 struct SetMirrorLast {
+    static constexpr std::string_view logName = "SetMirrorLast";
+
     OpRef<Mirror> layer;
     bool last;
 
@@ -411,6 +458,8 @@ struct SetMirrorLast {
 
 // Whether an instance is the mirror image of its source.
 struct SetInstanceMirrored {
+    static constexpr std::string_view logName = "SetInstanceMirrored";
+
     OpRef<Instance> layer;
     bool mirrored;
 
@@ -422,6 +471,8 @@ struct SetInstanceMirrored {
 // Every formula of a panel's layers replaced by the number it comes to. Refused,
 // saying so, when there is none.
 struct BakePanel {
+    static constexpr std::string_view logName = "BakePanel";
+
     PanelId panel;
 
     struct Done {
@@ -436,6 +487,8 @@ struct BakePanel {
 // Two edges sewn together. Refused if they are sewn together already, either
 // way round.
 struct AddSeam {
+    static constexpr std::string_view logName = "AddSeam";
+
     Seam seam;
 
     struct Done {
@@ -448,6 +501,8 @@ struct AddSeam {
 // Whether a seam sews start to start (Seam::reversed), which twists the two
 // pieces against each other.
 struct SetSeamReversed {
+    static constexpr std::string_view logName = "SetSeamReversed";
+
     SeamId seam;
     bool reversed;
 
@@ -457,6 +512,8 @@ struct SetSeamReversed {
 };
 
 struct RemoveSeam {
+    static constexpr std::string_view logName = "RemoveSeam";
+
     SeamId seam;
 
     using Done = Nothing;
@@ -468,6 +525,8 @@ struct RemoveSeam {
 // after its instance (Document::sewAsSource). Panels that follow none are left.
 // Refused, saying why, if there is nothing to add.
 struct SewInstances {
+    static constexpr std::string_view logName = "SewInstances";
+
     std::vector<PanelId> instances;
 
     struct Done {
@@ -481,6 +540,8 @@ struct SewInstances {
 
 // A name of spaces only is refused.
 struct RenamePanel {
+    static constexpr std::string_view logName = "RenamePanel";
+
     PanelId panel;
     std::string name;
 
@@ -491,6 +552,8 @@ struct RenamePanel {
 
 // Whether a panel is only a base for instances, not a piece cut from cloth.
 struct SetConstruction {
+    static constexpr std::string_view logName = "SetConstruction";
+
     PanelId panel;
     bool construction;
 
@@ -502,6 +565,8 @@ struct SetConstruction {
 // How fine a panel's cloth is meshed: a plain number from finestParticleDistance
 // to coarsestParticleDistance, in cm.
 struct SetParticleDistance {
+    static constexpr std::string_view logName = "SetParticleDistance";
+
     PanelId panel;
     Expr distance;
 
@@ -513,6 +578,8 @@ struct SetParticleDistance {
 // A new parameter. With no name it gets the first free of "p1", "p2" ...; a
 // name must be one that formulas can use and that no other parameter has.
 struct AddParameter {
+    static constexpr std::string_view logName = "AddParameter";
+
     std::string name{};
     Expr value = 10_cm;
     Unit unit = Unit::Length;
@@ -526,6 +593,8 @@ struct AddParameter {
 
 // A parameter renamed, by the rules of AddParameter; formulas follow it.
 struct RenameParameter {
+    static constexpr std::string_view logName = "RenameParameter";
+
     Param parameter;
     std::string name;
 
@@ -536,6 +605,8 @@ struct RenameParameter {
 
 // A parameter removed. What used it shows a problem.
 struct RemoveParameter {
+    static constexpr std::string_view logName = "RemoveParameter";
+
     Param parameter;
 
     using Done = Nothing;
@@ -545,6 +616,8 @@ struct RemoveParameter {
 
 // The body the pattern is for (Document::setAvatar); none takes it off.
 struct SetAvatar {
+    static constexpr std::string_view logName = "SetAvatar";
+
     std::shared_ptr<const Avatar> avatar;
 
     using Done = Nothing;
@@ -554,13 +627,16 @@ struct SetAvatar {
 
 // ---- Placing panels --------------------------------------------------------------
 
-// The middle of the box that holds these panels where the table has them: what a
-// group turns and is scaled about, and where its gizmo stands. Empty if none has
-// an outline.
+// What panels turn and are scaled about, and where their gizmo stands on the
+// table: for one, the middle of its own box, turned as the panel is; for
+// several, the middle of the box that holds them where the table has them. Empty
+// if none has an outline.
 std::optional<Vec2> middleOfPanels(const Document& doc, const Result& shapes, const std::vector<PanelId>& panels);
 
 // Panels moved on the table, each by as much. Their places in space stay.
 struct MovePanels {
+    static constexpr std::string_view logName = "MovePanels";
+
     std::vector<PanelId> panels;
     Vec2 by;  // in cm
 
@@ -569,9 +645,11 @@ struct MovePanels {
     std::expected<Done, std::string> apply(Document& doc, const Result& before) const;
 };
 
-// Panels turned on the table by as many degrees: one about the middle of its own
-// box, several about the middle of their group (middleOfPanels).
+// Panels turned on the table by as many degrees, about their middle
+// (middleOfPanels).
 struct TurnPanels {
+    static constexpr std::string_view logName = "TurnPanels";
+
     std::vector<PanelId> panels;
     double degrees;
 
@@ -589,13 +667,15 @@ struct TurnPanels {
 //   - else a new Scale layer at the end (a formula that sets a length is never
 //     overwritten, and an Instance has no lengths of its own).
 // A Scale layer set by a formula refuses the command and says where to change it.
-// Whichever way, the middle of a single panel's box stays where it was on the
-// table (the panel's place moves to keep it there) and in space (its anchor
+// Whichever way, the middle of a single panel's own box stays where it was on
+// the table (the panel's place moves to keep it there) and in space (its anchor
 // moves by as much as that middle moved in the panel's own coordinates).
 // Several panels are scaled evenly (x and y the same): on the table about the
-// middle of the group, each panel's middle moving away from it by as much; in
-// space each about its own place.
+// middle of the group (middleOfPanels), each panel's middle moving away from it
+// by as much; in space each about its own place.
 struct ScalePanels {
+    static constexpr std::string_view logName = "ScalePanels";
+
     std::vector<PanelId> panels;
     double x = 1.0, y = 1.0;
 
@@ -607,6 +687,8 @@ struct ScalePanels {
 // A panel carried through space, by as much in cm. One without a place of its
 // own starts from where the table has it. Its shape stays.
 struct MovePanelInSpace {
+    static constexpr std::string_view logName = "MovePanelInSpace";
+
     PanelId panel;
     Vec3 by;
 
@@ -619,6 +701,8 @@ struct MovePanelInSpace {
 // (counter-clockwise looking down the axis), about an axis through `about`,
 // else through its anchor. It starts as MovePanelInSpace does.
 struct TurnPanelInSpace {
+    static constexpr std::string_view logName = "TurnPanelInSpace";
+
     PanelId panel;
     Vec3 axis;
     double degrees;
@@ -632,6 +716,8 @@ struct TurnPanelInSpace {
 // A panel's place in space given up, so that it gets one again from where the
 // table has it now (sim::firstPlace). Its anchor is kept.
 struct PlaceFromTable {
+    static constexpr std::string_view logName = "PlaceFromTable";
+
     PanelId panel;
 
     using Done = Nothing;
@@ -661,6 +747,8 @@ concept DocumentChange = isAlternative<C, DocumentCommand>;
 //   session.preview(pull, PullCloth{panel, point, further});
 //   session.commit(pull);                                // lets go; or cancel(pull)
 struct PullCloth {
+    static constexpr std::string_view logName = "PullCloth";
+
     PanelId panel;
     std::uint32_t point;  // indexes the panel's particles in Session::cloth().mesh
     Vec3 to;
@@ -673,6 +761,8 @@ struct PullCloth {
 //
 //   session.run(ResetCloth{});
 //   session.undo();  // the drape is back at the next update()
-struct ResetCloth {};
+struct ResetCloth {
+    static constexpr std::string_view logName = "ResetCloth";
+};
 
 } // namespace twintailor::session

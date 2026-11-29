@@ -1,18 +1,17 @@
 #include "twintailor/session/Commands.h"
 
+#include <algorithm>
+#include <format>
 #include <optional>
 
 #include "twintailor/core/Text.h"
-#include "Corners.h"
 
 namespace twintailor::session {
 
 namespace {
 
 bool parameterNamed(const Document& doc, const std::string& name, std::optional<Param> but = std::nullopt) {
-    for (Param other : doc.parameters())
-        if (!(but && other == *but) && doc.get(other).name == name) return true;
-    return false;
+    return std::ranges::any_of(doc.parameters(), [&](Param other) { return !(but && other == *but) && doc.get(other).name == name; });
 }
 
 // Why `name` can't be the name of a parameter (`self`, if it exists already); empty if it can.
@@ -49,8 +48,8 @@ std::expected<AddParameter::Done, std::string> AddParameter::apply(Document& doc
     std::string chosen = name;
     if (chosen.empty()) {
         int number = 1;
-        while (parameterNamed(doc, "p" + std::to_string(number))) ++number;
-        chosen = "p" + std::to_string(number);
+        while (parameterNamed(doc, std::format("p{}", number))) ++number;
+        chosen = std::format("p{}", number);
     } else if (std::string why = nameProblem(doc, chosen); !why.empty()) {
         return std::unexpected(std::move(why));
     }

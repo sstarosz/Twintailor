@@ -131,7 +131,7 @@ void Simulation::leaveOut(std::vector<PanelId> panels) {
     hand([this, panels = std::move(panels)]() mutable {
         leftOut_ = std::move(panels);
         if (!cloth_) return;
-        if (held_ && mesh_ && std::find(leftOut_.begin(), leftOut_.end(), mesh_->panels[held_->panel].panel) != leftOut_.end()) held_.reset();
+        if (held_ && mesh_ && std::ranges::contains(leftOut_, mesh_->panels[held_->panel].panel)) held_.reset();
         leaveThemOut();
         publish();
     });
@@ -142,7 +142,7 @@ void Simulation::leaveThemOut() {
     if (!cloth_ || !mesh_) return;
     std::vector<std::uint32_t> panels;
     for (std::size_t i = 0; i < mesh_->panels.size(); ++i)
-        if (std::find(leftOut_.begin(), leftOut_.end(), mesh_->panels[i].panel) != leftOut_.end()) panels.push_back(static_cast<std::uint32_t>(i));
+        if (std::ranges::contains(leftOut_, mesh_->panels[i].panel)) panels.push_back(static_cast<std::uint32_t>(i));
     cloth_->leaveOut(panels);
 }
 

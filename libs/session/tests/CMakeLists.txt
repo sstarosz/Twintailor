@@ -1,7 +1,10 @@
 # One test file per source file of the library.
 twintailor_unit_tests(session SOURCES
+    AvatarBodyTests.cpp
+    ClothMesherTests.cpp
     CommandsTests.cpp
     DraftingTests.cpp
+    DrapesTests.cpp
     DrawingCommandsTests.cpp
     EditorTests.cpp
     FrameTimesTests.cpp
@@ -14,5 +17,6 @@ twintailor_unit_tests(session SOURCES
     SessionTests.cpp
     SettingCommandsTests.cpp
     SimulationTests.cpp
+    SymmetryTests.cpp
     TableGizmoTests.cpp
 )
