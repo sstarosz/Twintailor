@@ -1,52 +1,53 @@
 # Times in yardsticks (see tests/Perf.h). Written by --update; do not edit by hand.
-frame, table only, nothing changing	0.000312703
-frame, both views, nothing changing	0.000360811
-3D view orbited (drawn off screen and read back)	0.510981
-frame while dragging a panel on the table	0.133693
-frame while dragging a corner, 3D shown, 1 cm particles	0.452414
-frame with a cloth step in it, 3D shown	3.64259
-own-thread cloth: a frame with a new state	0.605
-phase (skirt): the Outliner shows the document	0.000336757
+frame, table only, nothing changing	0.000301799
+frame, both views, nothing changing	0.000352099
+3D view orbited (drawn off screen and read back)	0.506357
+frame while dragging a panel on the table	0.124291
+frame while dragging a corner, 3D shown, 1 cm particles	0.926709
+frame with a cloth step in it, 3D shown	2.82513
+own-thread cloth: a frame with a new state	0.615454
+phase (skirt): the Outliner shows the document	0.000440124
 phase (skirt): the Parameters dock shows the document	0
-phase (skirt): the Attribute Editor shows a panel	0.00451014
-phase (skirt): the table is given a document	0.000865947
-phase (skirt): the document is evaluated to outlines	0.000288649
-phase (skirt): the outlines are meshed at 2 cm	2.67084
-phase (skirt): the table paints itself	0.0419263
-phase (skirt): the 3D scene is made from the session	0.108508
-phase (skirt): the scene is copied for a drawing (with the gizmo)	0.0042696
-phase (skirt): the renderer draws it and reads it back	0.459998
-4K: frame, both views, nothing changing	0.000360811
-4K: the table paints itself	0.330383
-4K: frames while the 3D view is orbited (read back)	5.03636
-4K: frames while dragging a panel on the table	0.539524
-4K: frames while dragging a corner, 3D shown	0.53303
-4K: frames while dragging a corner, table only	0.839446
-4K: frames while the table is zoomed, table only	1.37697
-4K: frames while dragging a corner, panel fills the table	1.05283
-4K, panel fills the table: the move, the change shown in every dock	0.0377568
-phase (T-shirt): the Outliner shows the document	0.000577298
-phase (T-shirt): the Parameters dock shows the document	0.00155149
-phase (T-shirt): the Attribute Editor shows a panel	0.00894812
-phase (T-shirt): the table is given a document	0.00356
-phase (T-shirt): the document is evaluated to outlines	0.00192433
-phase (T-shirt): the outlines are meshed at 2 cm	0.599488
-phase (T-shirt): the table paints itself	0.0934621
-phase (T-shirt): the 3D scene is made from the session	0.04895
-phase (T-shirt): the scene is copied for a drawing (with the gizmo)	0.00485892
-phase (T-shirt): the renderer draws it and reads it back	0.466228
-frames while a panel is carried in 3D	0.798869
-carried in 3D: the move, the change shown in every dock	0.0381492
-frames while a parameter is dragged, 3D shown	1.01434
-parameter dragged: the move, the change shown in every dock	0.0539867
-phase (trousers): the Outliner shows the document	0.0011546
-phase (trousers): the Parameters dock shows the document	0.00151541
-phase (trousers): the Attribute Editor shows a panel	0.00731244
-phase (trousers): the table is given a document	0.00328338
-phase (trousers): the document is evaluated to outlines	0.00150338
-phase (trousers): the outlines are meshed at 2 cm	0.941537
-phase (trousers): the table paints itself	0.102254
-phase (trousers): the 3D scene is made from the session	0.0546148
-phase (trousers): the scene is copied for a drawing (with the gizmo)	0.00398095
-phase (trousers): the renderer draws it and reads it back	0.463077
-frame with a cloth step in it, 3D shown, avatar of 1,445,000 triangles	2.03998
+phase (skirt): the Attribute Editor shows a panel	0.00450184
+phase (skirt): the table is given a document	0.000905398
+phase (skirt): the document is evaluated to outlines	0.000264075
+phase (skirt): the outlines are meshed at 2 cm	0.970537
+phase (skirt): the table paints itself	0.0442262
+phase (skirt): the 3D scene is made from the session	0.111704
+phase (skirt): the gizmo and axes are made for a drawing	0.00118205
+phase (skirt): the renderer draws it and reads it back	0.503452
+4K: frame, both views, nothing changing	0.000352099
+4K: the table paints itself	0.344064
+4K: frames while the 3D view is orbited (read back)	5.15994
+4K: frames while the 3D view is orbited, the body see-through (read back)	4.89936
+4K: frames while dragging a panel on the table	0.553427
+4K: frames while dragging a corner, 3D shown	0.557267
+4K: frames while dragging a corner, table only	0.865547
+4K: frames while the table is zoomed, table only	1.46739
+4K: frames while dragging a corner, panel fills the table	1.0801
+4K, panel fills the table: the move, the change shown in every dock	0.0389441
+phase (T-shirt): the Outliner shows the document	0.000829949
+phase (T-shirt): the Parameters dock shows the document	0.00248985
+phase (T-shirt): the Attribute Editor shows a panel	0.0100726
+phase (T-shirt): the table is given a document	0.00399884
+phase (T-shirt): the document is evaluated to outlines	0.0019617
+phase (T-shirt): the outlines are meshed at 2 cm	0.359896
+phase (T-shirt): the table paints itself	0.0991789
+phase (T-shirt): the 3D scene is made from the session	0.0565497
+phase (T-shirt): the gizmo and axes are made for a drawing	0.00287967
+phase (T-shirt): the renderer draws it and reads it back	0.476516
+frames while a panel is carried in 3D	0.725978
+carried in 3D: the move, the change shown in every dock	0.0449153
+frames while a parameter is dragged, 3D shown	1.03729
+parameter dragged: the move, the change shown in every dock	0.0601442
+phase (trousers): the Outliner shows the document	0.0017605
+phase (trousers): the Parameters dock shows the document	0.00254015
+phase (trousers): the Attribute Editor shows a panel	0.00938093
+phase (trousers): the table is given a document	0.00541982
+phase (trousers): the document is evaluated to outlines	0.00159702
+phase (trousers): the outlines are meshed at 2 cm	0.597626
+phase (trousers): the table paints itself	0.124568
+phase (trousers): the 3D scene is made from the session	0.0629881
+phase (trousers): the gizmo and axes are made for a drawing	0.00127007
+phase (trousers): the renderer draws it and reads it back	0.505791
+frame with a cloth step in it, 3D shown, avatar of 1,445,000 triangles	1.85603
