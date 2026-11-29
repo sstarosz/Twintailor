@@ -19,7 +19,6 @@
 #include <optional>
 #include <string>
 #include <string_view>
-#include <typeinfo>
 
 namespace twintailor::session {
 
@@ -44,9 +43,6 @@ private:
     std::ofstream out_;
     std::chrono::steady_clock::time_point began_ = std::chrono::steady_clock::now();
 };
-
-// A type's name without its namespaces, for the log: "MoveCorners".
-std::string_view plainName(const std::type_info& type);
 
 // The log's file in the folder of a run.
 std::string actionLogIn(const std::string& run);

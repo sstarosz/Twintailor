@@ -13,15 +13,24 @@
 //
 //   const session::TableGizmo gizmo{.mode = GizmoMode::Move, .centre = pivot, .angle = panel.angle, .cmPerPixel = 1.0 / scale};
 //   if (const std::optional<session::TableHandle> held = session::handleAt(gizmo, pressed))
-//       Vec2 by = session::moveBy(gizmo, *held, pressed, now);
+//       Vec2 by = session::moveBy(*held, pressed, now);
 
 #include <array>
 #include <optional>
+#include <vector>
 
+#include "twintailor/core/Document.h"
+#include "twintailor/core/Evaluate.h"
 #include "twintailor/core/Pattern.h"
 #include "twintailor/session/Tools.h"
 
 namespace twintailor::session {
+
+// What panels turn and are scaled about, and where their gizmo stands on the
+// table: for one, the middle of its own box, turned as the panel is; for
+// several, the middle of the box that holds them where the table has them. Empty
+// if none has an outline.
+std::optional<Vec2> middleOfPanels(const Document& doc, const Result& shapes, const std::vector<PanelId>& panels);
 
 enum class TableHandle {
     Middle,  // Move: anywhere on the table; Scale: evenly
@@ -56,7 +65,7 @@ std::optional<TableHandle> handleAt(const TableGizmo& gizmo, Vec2 at);
 
 // How far the panel moves when `handle`, taken hold of at `pressed`, is
 // dragged to `now`: along that axis only, or freely for the middle.
-Vec2 moveBy(const TableGizmo& gizmo, TableHandle handle, Vec2 pressed, Vec2 now);
+Vec2 moveBy(TableHandle handle, Vec2 pressed, Vec2 now);
 
 // How many degrees, counter-clockwise, the ring has been turned about the centre.
 double turnBy(const TableGizmo& gizmo, Vec2 pressed, Vec2 now);

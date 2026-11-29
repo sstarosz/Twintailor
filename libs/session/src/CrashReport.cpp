@@ -6,6 +6,7 @@
 #include <filesystem>
 #include <format>
 #include <functional>
+#include <ranges>
 #include <system_error>
 #include <utility>
 #include <vector>
@@ -40,8 +41,8 @@ void ActionLog::note(std::string_view what) {
     try {
         const std::chrono::duration<double> after = std::chrono::steady_clock::now() - began_;
         std::string line = std::format("{:9.2f} s  {}", after.count(), what);
-        std::replace(line.begin(), line.end(), '\n', ' ');
-        std::replace(line.begin(), line.end(), '\r', ' ');
+        std::ranges::replace(line, '\n', ' ');
+        std::ranges::replace(line, '\r', ' ');
         lines_.push_back(std::move(line));
         if (lines_.size() > kept_) lines_.pop_front();
         if (written_ >= 2 * kept_) {
@@ -49,16 +50,10 @@ void ActionLog::note(std::string_view what) {
             return;
         }
         // Handed to the system at once: it is there though the program stops right after.
-        out_ << lines_.back() << std::endl;
+        out_ << lines_.back() << '\n' << std::flush;
         ++written_;
-    } catch (const std::exception&) {  // out of memory, most likely: the program goes on without the line
+    } catch (const std::exception&) {  // NOLINT(bugprone-empty-catch): out of memory, most likely: the program goes on without the line
     }
-}
-
-std::string_view plainName(const std::type_info& type) {
-    const std::string_view full = type.name();
-    const std::size_t last = full.find_last_of(": ");
-    return last == std::string_view::npos ? full : full.substr(last + 1);
 }
 
 std::string actionLogIn(const std::string& run) { return run + "/actions.log"; }
@@ -69,12 +64,12 @@ std::optional<std::string> keepCrashReport(const std::string& run, const std::st
     const auto leftIn = [](const std::string& folder) { return std::array{filePath(actionLogIn(folder)), filePath(crashDumpIn(folder))}; };
     const std::array left = leftIn(run);
     const auto any = [&](const std::array<std::filesystem::path, 2>& files) {
-        return std::any_of(files.begin(), files.end(), [&](const std::filesystem::path& file) { return std::filesystem::exists(file, problem); });
+        return std::ranges::any_of(files, [&](const std::filesystem::path& file) { return std::filesystem::exists(file, problem); });
     };
     if (!any(left)) return std::nullopt;
 
     std::string folder = reports + "/" + name;
-    for (int again = 2; std::filesystem::exists(filePath(folder), problem); ++again) folder = reports + "/" + name + " (" + std::to_string(again) + ")";
+    for (int again = 2; std::filesystem::exists(filePath(folder), problem); ++again) folder = std::format("{}/{} ({})", reports, name, again);
     std::filesystem::create_directories(filePath(folder), problem);
     if (problem) return std::nullopt;
     std::error_code ignored;
@@ -91,8 +86,8 @@ std::optional<std::string> keepCrashReport(const std::string& run, const std::st
         const std::u8string utf8 = at->path().u8string();
         if (any(leftIn({utf8.begin(), utf8.end()}))) made.push_back(at->path());
     }
-    std::sort(made.begin(), made.end(), std::greater<>());
-    for (std::size_t i = kept; i < made.size(); ++i) std::filesystem::remove_all(made[i], ignored);
+    std::ranges::sort(made, std::greater<>());
+    for (const std::filesystem::path& old : made | std::views::drop(kept)) std::filesystem::remove_all(old, ignored);
     return folder;
 }
 

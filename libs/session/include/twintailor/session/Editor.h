@@ -56,6 +56,9 @@ public:
     // new undo step, while undo and redo come back to the numbers they had.
     // What is kept per state (the session keeps the drape) is kept by it.
     std::uint64_t step() const { return step_; }
+    // Whether this state of the history is the one the document is in, or one
+    // that undo or redo can come to.
+    bool reaches(std::uint64_t step) const;
 
     // Whether the document differs from the one last saved. Undo and redo back
     // to the saved state count as saved. A new or newly opened document starts
@@ -128,7 +131,7 @@ private:
     using Verb = std::function<std::expected<void, std::string>(Document&, const Result& before)>;
 
     template <DocumentChange C>
-    static Verb verbOf(const C& command, typename C::Done& done) {
+    static Verb verbOf(const C& command, C::Done& done) {
         return [&command, &done](Document& doc, const Result& before) -> std::expected<void, std::string> {
             std::expected<typename C::Done, std::string> made = command.apply(doc, before);
             if (!made) return std::unexpected(std::move(made.error()));
@@ -149,18 +152,21 @@ private:
     std::expected<void, std::string> shown(Edit edit, const Verb& verb, ChangeRules rules);
     // Makes `verb`'s change to a copy of `from`, and takes it as the document if
     // all of it can be done; with `newStep` the document as it is now stays for undo.
-    std::expected<void, std::string> make(const Document& from, std::shared_ptr<const Result> before, const Verb& verb, ChangeRules rules, bool newStep);
+    std::expected<void, std::string> make(const Document& from, const std::shared_ptr<const Result>& before, const Verb& verb, ChangeRules rules,
+                                          bool newStep);
     void takeStep(Document&& left);
-    void evaluateAgain();
 
     Document document_;
     std::shared_ptr<const Result> shapes_;
     struct Kept {
         Document document;
-        std::uint64_t step;
-        std::uint64_t content;
+        std::uint64_t step{};
+        std::uint64_t content{};
     };
     std::vector<Kept> undo_, redo_;
+    static void makeRoom(std::vector<Kept>& steps);  // for one more
+    // Makes the nearest state kept in `from` the document, and keeps the one there was in `to`; false: none is kept.
+    bool goTo(std::vector<Kept>& from, std::vector<Kept>& to);
     // What each preview of an edit starts from.
     struct PreviewFrom {
         Document document;
@@ -172,6 +178,8 @@ private:
         std::optional<PreviewFrom> previewFrom{};
     };
     std::optional<Open> open_;
+    // The open edit, if it is this one; else none.
+    Open* openOf(Edit edit) { return open_ && open_->edit == edit ? &*open_ : nullptr; }
     std::uint64_t lastEdit_ = 0;
     std::uint64_t shapesVersion_ = 1;
     std::uint64_t version_ = 1;

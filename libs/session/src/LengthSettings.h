@@ -1,0 +1,31 @@
+#pragma once
+// Private to the library: what sets an edge's length, so that it can be typed.
+//
+//   if (std::optional<LengthSetting> s = lengthSetBy(doc, shapes, panel, edge))
+//       typeInto(s->operation, s->field);
+
+#include <optional>
+#include <vector>
+
+#include "twintailor/core/Document.h"
+#include "twintailor/core/Evaluate.h"
+
+namespace twintailor::session {
+
+// The field that is an edge's length: a SetLength's, or a setting of the
+// operation that made the edge (a rectangle's width).
+struct LengthSetting {
+    OpId operation;
+    FieldId field;
+};
+
+// What sets the length of `edge` of `panel` now, if anything does. A SetLength
+// of the edge wins, the last one of them; else a setting of the shape itself.
+// Only a setting that still gives the edge its length counts: when a later
+// step (a cut, a dragged corner) changed the edge, nothing sets it.
+std::optional<LengthSetting> lengthSetBy(const Document& doc, const Result& shapes, PanelId panel, const EdgeRef& edge);
+
+// The layers that give the drawn edge `drawn` a length of its own, but those that are off.
+std::vector<OpId> ownLengthsOf(const Document& doc, PanelId panel, const EdgeRef& drawn);
+
+} // namespace twintailor::session

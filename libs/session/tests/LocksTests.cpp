@@ -62,3 +62,44 @@ TEST_CASE("only the length that is in force locks: a formula that a later length
     EXPECT((lockOf(rect.topRight()).empty() && lockOf(rect.topLeft()).empty()), "a corner moved after it leaves the formula with nothing to hold");
     (void)formula;
 }
+
+TEST_CASE("a formula adjustment locks the corner it moves: not while it is off, and not from a panel made after this one")
+{
+    Document doc;
+    const Param move = doc.add(Parameter{.name = "move", .value = 1_cm});
+    const PanelId source = doc.add(Panel{.name = "source"});
+    const OpRef<Rect> rect = doc.add(source, Rect{.width = 20_cm, .height = 30_cm});
+    const PanelId follower = doc.add(Panel{.name = "follower"});
+    doc.add(follower, Instance{.source = source});
+    const auto locked = [&](PanelId panel) { return !session::cornerLock(doc, evaluate(doc), panel, rect.topRight()).empty(); };
+
+    const OpRef<AdjustPoint> later = doc.add(follower, AdjustPoint{.corner = rect.topRight(), .dx = move, .dy = 0_cm});
+    EXPECT((locked(follower) && !locked(source)), "an instance's own adjustment does not move its source");
+    doc.setEnabled(later, false);
+    EXPECT((!locked(follower)), "switched off, it locks nothing");
+    doc.remove(later);
+
+    const OpRef<AdjustPoint> earlier = doc.add(source, AdjustPoint{.corner = rect.topRight(), .dx = move, .dy = 0_cm});
+    EXPECT((locked(source) && locked(follower)), "a source's adjustment moves it and what follows it");
+    doc.setEnabled(earlier, false);
+    EXPECT((!locked(source) && !locked(follower)), "switched off, neither");
+}
+
+TEST_CASE("a piece cut off is locked by what moved its corner before the cut, not after")
+{
+    Document doc;
+    const Param move = doc.add(Parameter{.name = "move", .value = 1_cm});
+    const PanelId source = doc.add(Panel{.name = "source"});
+    const OpRef<Rect> rect = doc.add(source, Rect{.width = 20_cm, .height = 30_cm});
+    const OpRef<Line> line = doc.add(source, Line{.from = rect.bottomLeft(), .angle = 45_deg});
+    const OpRef<Cut> cut = doc.add(source, Cut{.along = line.line(), .keep = Cut::Side::Left});
+    const PanelId piece = doc.add(Panel{.name = "piece"});
+    doc.add(piece, Offcut{.of = cut});
+    const auto locked = [&] { return !session::cornerLock(doc, evaluate(doc), piece, rect.bottomRight()).empty(); };
+    REQUIRE(evaluate(doc)[piece].contains(rect.bottomRight()));
+
+    const OpRef<AdjustPoint> adjust = doc.add(source, AdjustPoint{.corner = rect.bottomRight(), .dx = move, .dy = 0_cm});
+    EXPECT((!locked()), "after the cut it is the source's alone");
+    doc.move(adjust, 1);
+    EXPECT((locked()), "before the cut it moved the piece's corner too");
+}

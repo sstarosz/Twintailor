@@ -44,7 +44,8 @@ read from a mesh: it is +Z with Y up, and -Y with Z up, as Blender has it.
 
 - **Patterns in 2D**: rectangles, circles, rings, points added on any edge
   (the Point tool) to shape a shoulder, a waist or an armhole, free curves, internal
-  lines, cuts and splits, mirrors that keep both halves in step, instances
+  lines, cuts and splits, mirrors that keep both halves in step (also two, for a
+  piece drawn as a quarter), instances
   and mirrored instances, moving single corners or groups of them, and
   scaling a panel along its own x and y (the scale gizmo changes the lengths
   of its rectangle, circle or ring, or a Scale layer), and giving any one
@@ -59,7 +60,9 @@ read from a mesh: it is +Z with Y up, and -Y with Z up, as Blender has it.
   layer that was made for it; a length that cannot be is said under the field
   and Enter waits. Another change made while the bar is open (undo, a number
   dragged in a panel at the side) closes it: what was typed before is kept as
-  an undo step of its own. Where the shape has a setting for the edge (a rectangle's
+  an undo step of its own. A drag cut off in the same way (undo, or Ctrl+D in
+  3D, while the mouse is held) keeps what it had done and moves nothing more
+  until the mouse is pressed again. Where the shape has a setting for the edge (a rectangle's
   width or height) a list in the bar says which is typed: "Edge only", a
   length of its own, so the top and bottom of a rectangle can differ, or the
   shape's setting, where the opposite edge follows (the tool starts on "Edge
@@ -168,7 +171,8 @@ read from a mesh: it is +Z with Y up, and -Y with Z up, as Blender has it.
   panel starts with an instance, the scale is a Scale layer, which can be
   edited, switched off or undone like any other. A Scale layer you add by hand
   stays yours: the gizmo changes it. Whichever way, the middle of the panel's
-  box stays where it was on the table and in space. Several selected panels
+  box, where the table's gizmo stands, stays where it was on the table and in
+  space. Several selected panels
   scale together (evenly): on the table about the middle of the group, in 3D
   each about its own place.
 - **Editing on the table**, and in 3D on the selected panels: Delete removes

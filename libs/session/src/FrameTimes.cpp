@@ -2,24 +2,22 @@
 
 #include <algorithm>
 #include <cmath>
-#include <cstdio>
+#include <format>
+#include <functional>
+#include <span>
 
 namespace twintailor::session {
 
 namespace {
 
-std::size_t indexOf(FrameTimes::View view) { return static_cast<std::size_t>(view); }
-std::size_t indexOf(FrameTimes::Work work) { return static_cast<std::size_t>(work); }
+constexpr std::size_t indexOf(FrameTimes::View view) { return static_cast<std::size_t>(view); }
+constexpr std::size_t indexOf(FrameTimes::Work work) { return static_cast<std::size_t>(work); }
 
-std::string milliseconds(double value) {
-    char text[32];
-    std::snprintf(text, sizeof text, value < 10.0 ? "%.2f ms" : "%.1f ms", value);
-    return text;
-}
+std::string milliseconds(double value) { return value < 10.0 ? std::format("{:.2f} ms", value) : std::format("{:.1f} ms", value); }
 
 // 2925 as "2,925".
 std::string count(std::size_t value) {
-    std::string digits = std::to_string(value);
+    std::string digits = std::format("{}", value);
     for (std::size_t at = digits.size(); at > 3; at -= 3) digits.insert(at - 3, ",");
     return digits;
 }
@@ -35,9 +33,8 @@ void FrameTimes::Latest::add(double milliseconds) {
 FrameTimes::Times FrameTimes::Latest::times() const {
     if (count_ == 0) return {};
     std::array<double, kept> sorted = times_;
-    double sum = 0.0;
-    for (std::size_t i = 0; i < count_; ++i) sum += times_[i];
-    std::sort(sorted.begin(), sorted.begin() + static_cast<std::ptrdiff_t>(count_));
+    const double sum = std::ranges::fold_left(std::span(times_).first(count_), 0.0, std::plus<>());
+    std::ranges::sort(std::span(sorted).first(count_));
     // As Perf.h's Frames: the time that one in twenty is slower than.
     const double slowest = sorted[static_cast<std::size_t>(static_cast<double>(count_ - 1) * 0.95)];
     return {.mean = sum / static_cast<double>(count_), .slowest = slowest, .count = count_};
@@ -62,17 +59,18 @@ FrameTimes::Times FrameTimes::of(Work work) const { return work_[indexOf(work)].
 std::string FrameTimes::text(const std::optional<Cloth>& cloth) const {
     const auto frames = [&](const char* name, View view) {
         const Times t = of(view);
-        return std::string(name) + (t.count == 0 ? " still" : " " + milliseconds(t.mean) + " a frame, 1 in 20 over " + milliseconds(t.slowest));
+        if (t.count == 0) return std::format("{} still", name);
+        return std::format("{} {} a frame, 1 in 20 over {}", name, milliseconds(t.mean), milliseconds(t.slowest));
     };
     const auto work = [&](const char* name, Work kind) {
         const Times t = of(kind);
-        return t.count == 0 ? std::string() : std::string("  ·  ") + name + " " + milliseconds(t.mean);
+        return t.count == 0 ? std::string() : std::format("  ·  {} {}", name, milliseconds(t.mean));
     };
     std::string line = frames("3D", View::Space) + "  ·  " + frames("table", View::Table);
     line += work("change", Work::Change) + work("tick", Work::Tick) + work("table painting", Work::TablePainting) + work("3D drawing", Work::SpaceDrawing);
     if (cloth) {
-        line += "  ·  cloth step " + milliseconds(cloth->stepMilliseconds) + ", " + count(cloth->particles) + " particles, ";
-        line += cloth->sewing ? "sewing" : cloth->running ? "running" : "paused";
+        line += std::format("  ·  cloth step {}, {} particles, {}", milliseconds(cloth->stepMilliseconds), count(cloth->particles),
+                            cloth->sewing ? "sewing" : cloth->running ? "running" : "paused");
     }
     return line;
 }

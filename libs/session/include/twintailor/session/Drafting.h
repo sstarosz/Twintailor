@@ -8,11 +8,11 @@
 // tool in use, what is selected and the drags in progress.
 //
 //   Drafting drafting;
-//   const Outcome done = drafting.handle(session, MoveCorner{panel, corner, 2.0, 0.0, DragPhase::Begin});
+//   const Outcome done = drafting.handle(session, MoveCorner{panel, corner, {2.0, 0.0}, DragPhase::Begin});
 //   if (!done.notice.empty()) say(done.notice);
 //
-// On a symmetric panel (a mirror applied last), what is done on the mirrored
-// side is done on the drawn side, the mirrored way.
+// On a symmetric panel (mirrors applied last), what is done on a mirrored side
+// is done on the drawn side, the mirrored way.
 
 #include <optional>
 #include <string>
@@ -29,7 +29,8 @@
 namespace twintailor::session {
 
 // A drag is reported every time it moves: once as Begin, then Continue,
-// and End when the button is released.
+// and End when the button is released. One whose edit something else ended
+// (a command, undo) is over: nothing more of it is done until the next Begin.
 enum class DragPhase { Begin, Continue, End };
 
 // How what a click or a box picks joins what is selected already.
@@ -58,43 +59,43 @@ struct SelectPanels {
 // all move by as much, as one undo step (MovePanels).
 struct MovePanel {
     PanelId panel;
-    double x, y;  // where the panel's origin should now be on the table
-    DragPhase phase;
+    Vec2 at;  // where the panel's origin should now be on the table
+    DragPhase phase{};
 };
 // Which way a dragged corner may go on the table: both ways, or only along its x or its y.
 enum class Along { Both, X, Y };
 // The axis a drag has gone furthest along (X when it went further sideways than up or down;
 // a tie is X). It is for a window to decide once, when a drag with Shift has gone far enough.
-Along axisOf(double dx, double dy);
+Along axisOf(Vec2 by);
 
 struct MoveCorner {
     PanelId panel;
     CornerRef corner;
-    double dx, dy;  // how far it has been dragged since the drag began, on the table
-    DragPhase phase;
+    Vec2 by;  // how far it has been dragged since the drag began, on the table
+    DragPhase phase{};
     Along along = Along::Both;  // X or Y: the other coordinate does not change at all
 };
 struct MoveHandle {
     PanelId panel;
     EdgeRef edge;
-    bool endHandle;  // the handle at the edge's end, not its start
-    double dx, dy;   // how far it has been dragged since the drag began, on the table
-    DragPhase phase;
+    bool endHandle{};  // the handle at the edge's end, not its start
+    Vec2 by;           // how far it has been dragged since the drag began, on the table
+    DragPhase phase{};
 };
 // A panel turned by the rotate gizmo: `angle` is where it now points, in degrees.
 // If it is one of several selected panels, they all turn by as much (TurnPanels).
 struct RotatePanel {
     PanelId panel;
-    double angle;
-    DragPhase phase;
+    double angle{};
+    DragPhase phase{};
 };
 // A panel scaled by the scale gizmo, along its own x and y: how many times as
 // big as when the drag began (1 is as it was). If it is one of several selected
 // panels, they are all scaled. What changes: see ScalePanels.
 struct ScalePanel {
     PanelId panel;
-    double x, y;
-    DragPhase phase;
+    double x{}, y{};
+    DragPhase phase{};
 };
 // A click or a box dragged over corners of one panel.
 struct SelectCorners {
@@ -103,13 +104,15 @@ struct SelectCorners {
     Pick how;
 };
 struct DrawRect {
-    double x, y, width, height;  // on the table; x, y is the bottom-left corner
+    Vec2 at;  // the bottom-left corner, on the table
+    double width{}, height{};
 };
 struct DrawCircle {
-    double x, y, radius;  // on the table; x, y is the centre
+    Vec2 centre;  // on the table
+    double radius{};
 };
 struct PlaceRing {
-    double x, y;  // where the ring's centre goes
+    Vec2 centre;  // where the ring's centre goes
 };
 struct BendEdge {
     PanelId panel;
@@ -127,7 +130,7 @@ struct DrawLine {
 struct CutAway {
     PanelId panel;
     LineRef line;
-    Cut::Side keep;
+    Cut::Side keep{};
 };
 struct SplitAt {
     PanelId panel;
@@ -152,7 +155,7 @@ bool sewsReversed(double aAlong, double bAlong);
 struct MoveInSpace {
     PanelId panel;
     Vec3 by;
-    DragPhase phase;
+    DragPhase phase{};
 };
 // The selected panel turned in space by the rotate gizmo: about which axis,
 // how many degrees since the drag began (counter-clockwise looking down the
@@ -162,8 +165,8 @@ struct MoveInSpace {
 struct TurnInSpace {
     PanelId panel;
     Vec3 axis;
-    double degrees;
-    DragPhase phase;
+    double degrees{};
+    DragPhase phase{};
     std::optional<Vec3> about{};
 };
 // A double-click on an edge's length: the user wants to type it. With
@@ -185,7 +188,7 @@ struct UseShapeLength {
 // A new panel just right of `source`, selected (see DuplicatePanels).
 struct AddBeside {
     PanelId source;
-    Follow how;
+    Follow how{};
 };
 // A panel removed with what it holds. Whatever used it (an instance, a seam)
 // stays and shows a problem; undo brings everything back.
@@ -228,16 +231,15 @@ using Gesture = std::variant<SelectPanel, MovePanel, MoveCorner, MoveHandle, Dra
 struct Outcome {
     std::string notice{};       // empty: nothing to say
     bool refused = false;       // the notice says why nothing changed
-    bool toolDone = false;      // the tool has done its work: Drafting is back to Select
     struct LengthField {        // EditLength: the field that is this edge's length
         OpId operation;
         FieldId field;
         EdgeRef edge;           // the edge, so that a window can type on its label
-        std::string label;      // "Width of 1. Rectangle"
-        std::string caption;    // "Width of top edge": what a window names the field by
+        std::string label{};    // "Width of 1. Rectangle"
+        std::string caption{};  // "Width of top edge": what a window names the field by
         bool ownLength = false;  // the field is a length given to this edge alone (SetLength)
         bool canSwitch = false;  // the edge also has a setting of its shape: the window offers the other one
-        std::string shapeSetting;  // what the shape calls that setting ("Width"), when canSwitch
+        std::string shapeSetting{};  // what the shape calls that setting ("Width"), when canSwitch
         std::optional<SetLength::Keeping> keeping{};  // of an own length: which end stays; the window shows it
     };
     std::optional<LengthField> typeLength{};
@@ -298,7 +300,7 @@ private:
     Outcome on(Session&, const CutAway&);
     Outcome on(Session&, const SplitAt&);
     Outcome on(Session&, const MirrorAcross&);
-    Outcome on(Session&, const SewEdges&);
+    static Outcome on(Session&, const SewEdges&);
     Outcome on(Session&, const EditLength&);
     Outcome on(Session&, const UseShapeLength&);
     Outcome on(Session&, const MoveInSpace&);
@@ -309,13 +311,16 @@ private:
     Outcome on(Session&, const CopySelection&);
     Outcome on(Session&, const DuplicateSelection&);
     Outcome on(Session&, const PastePanel&);
-    Outcome on(Session&, const SewAsSource&);
+    Outcome on(Session&, const SewAsSource&) const;
     Outcome on(Session&, const SelectSeam&);
     // `panel` joins the selection as the one shown, or goes out of it; the others stay.
     void join(PanelId panel);
     void drop(PanelId panel);
-    // The edit the drag in progress is made in; handle() commits it as the drag ends.
+    // `panel` is worked on: it is shown, with no corners of another. One that was not selected becomes the only one.
+    void show(const Document& doc, PanelId panel);
+    // The edit the drag in progress is made in; and its end, which keeps what it made.
     Edit dragIn(Session& session);
+    void endDrag(Session& session);
     std::optional<Edit> dragged_, typed_;
 
     // The new panels become the selection; the help line says how they were sewn.
@@ -333,8 +338,9 @@ private:
         double angle;
     };
     std::optional<Carried> carried_;
-    // Starts one: of the selected panels if `panel` is one of them, else of it alone.
-    void carry(const Document& doc, PanelId panel);
+    // What a drag of `panel` carries, if it carries panels; else none. One that begins takes hold of the
+    // selected panels if `panel` is one of them, else of it alone; those that are gone are let go.
+    const Carried* carries(const Document& doc, PanelId panel, DragPhase phase);
     // Whether a drag of `panel` is in progress.
     bool carrying(PanelId panel) const { return carried_ && carried_->grabbed == panel; }
     std::vector<PanelId> copied_;              // what CopySelection remembered

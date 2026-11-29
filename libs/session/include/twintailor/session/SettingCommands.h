@@ -1,0 +1,140 @@
+#pragma once
+// Commands that set what the work holds: parameters, a layer's fields, a panel's
+// settings and numbers of its place, and the avatar (Commands.h).
+//
+//   session.run(SetField{.field = waist, .value = 80_cm});
+
+#include <expected>
+#include <memory>
+#include <string>
+#include <string_view>
+#include <variant>
+
+#include "twintailor/core/Document.h"
+#include "twintailor/core/Evaluate.h"
+#include "twintailor/core/Fields.h"
+#include "twintailor/session/ChangeRules.h"
+
+namespace twintailor::session {
+
+// A formula field of an operation.
+struct OperationField {
+    OpId operation;
+    FieldId field;
+};
+
+// The numbers of a panel's place on the table, and of its place in space
+// (Arrangement).
+enum class TableField { X, Y, Angle };
+enum class SpaceField { X, Y, Z, Turn, Tilt, Roll, Wrap };
+struct PanelField {
+    PanelId panel;
+    std::variant<TableField, SpaceField> field;
+};
+
+// A parameter's value, a field of an operation, or a number of a panel's place,
+// set to a number or a formula. A place keeps plain numbers: a formula for it is
+// worked out once. Setting a number in space gives the panel a place there.
+struct SetField {
+    static constexpr std::string_view logName = "SetField";
+
+    std::variant<Param, OperationField, PanelField> field;
+    Expr value;
+    Grows grows = Grows::AwayFromSeams;  // how the panels it reshapes grow
+
+    using Done = Nothing;
+    ChangeRules rules() const {
+        if (std::holds_alternative<PanelField>(field)) return {.touches = Touches::PlacementOnly};
+        return {.grows = grows};
+    }
+    std::expected<Done, std::string> apply(Document& doc, const Result& before) const;
+};
+
+// A name of spaces only is refused.
+struct RenamePanel {
+    static constexpr std::string_view logName = "RenamePanel";
+
+    PanelId panel;
+    std::string name;
+
+    using Done = Nothing;
+    static constexpr ChangeRules rules() { return {}; }
+    std::expected<Done, std::string> apply(Document& doc, const Result& before) const;
+};
+
+// Whether a panel is only a base for instances, not a piece cut from cloth.
+struct SetConstruction {
+    static constexpr std::string_view logName = "SetConstruction";
+
+    PanelId panel;
+    bool construction{};
+
+    using Done = Nothing;
+    static constexpr ChangeRules rules() { return {}; }
+    std::expected<Done, std::string> apply(Document& doc, const Result& before) const;
+};
+
+// How fine a panel's cloth is meshed: a plain number from finestParticleDistance
+// to coarsestParticleDistance, in cm.
+struct SetParticleDistance {
+    static constexpr std::string_view logName = "SetParticleDistance";
+
+    PanelId panel;
+    Expr distance;
+
+    using Done = Nothing;
+    static constexpr ChangeRules rules() { return {}; }
+    std::expected<Done, std::string> apply(Document& doc, const Result& before) const;
+};
+
+// A new parameter. With no name it gets the first free of "p1", "p2" ...; a
+// name must be one that formulas can use and that no other parameter has.
+struct AddParameter {
+    static constexpr std::string_view logName = "AddParameter";
+
+    std::string name{};
+    Expr value = 10_cm;
+    Unit unit = Unit::Length;
+
+    struct Done {
+        Param parameter;
+    };
+    static constexpr ChangeRules rules() { return {}; }
+    std::expected<Done, std::string> apply(Document& doc, const Result& before) const;
+};
+
+// A parameter renamed, by the rules of AddParameter; formulas follow it.
+struct RenameParameter {
+    static constexpr std::string_view logName = "RenameParameter";
+
+    Param parameter;
+    std::string name;
+
+    using Done = Nothing;
+    static constexpr ChangeRules rules() { return {}; }
+    std::expected<Done, std::string> apply(Document& doc, const Result& before) const;
+};
+
+// A parameter removed. What used it shows a problem.
+struct RemoveParameter {
+    static constexpr std::string_view logName = "RemoveParameter";
+
+    Param parameter;
+
+    using Done = Nothing;
+    static constexpr ChangeRules rules() { return {.ifItBreaks = IfItBreaks::Allow}; }
+    std::expected<Done, std::string> apply(Document& doc, const Result& before) const;
+};
+
+// The body the pattern is for (Document::setAvatar); none takes it off.
+struct SetAvatar {
+    static constexpr std::string_view logName = "SetAvatar";
+
+    std::shared_ptr<const Avatar> avatar;
+
+    using Done = Nothing;
+    static constexpr ChangeRules rules() { return {.touches = Touches::PlacementOnly}; }
+    std::expected<Done, std::string> apply(Document& doc, const Result& before) const;
+};
+
+} // namespace twintailor::session

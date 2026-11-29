@@ -8,8 +8,8 @@
 #include <type_traits>
 
 #include "twintailor/core/Document.h"
+#include "twintailor/core/Find.h"
 #include "internal/FieldAccess.h"
-#include "internal/Find.h"
 
 namespace twintailor {
 
@@ -131,13 +131,6 @@ std::string_view cornerRoleName(const OpData& operation, uint16_t role) {
     return "corner";
 }
 
-// "2. Curve": the operation's place in its panel and its label.
-std::string numbered(OpId operation, const Document& doc) {
-    const std::vector<OpId> siblings = doc.operations(doc.panelOf(operation));
-    const auto place = std::ranges::find(siblings, operation) - siblings.begin();
-    return std::format("{}. {}", place + 1, label(doc.get(operation)));
-}
-
 std::string missing(OpId operation) { return operation == OpId{} ? "nothing chosen" : "something that was removed"; }
 
 // Whether every operation that made a name is still there: its own, and each
@@ -230,6 +223,12 @@ void remapReferences(OpData& operation, const std::vector<std::pair<OpId, OpId>>
     if (Offcut* offcut = std::get_if<Offcut>(&operation)) remap(offcut->of.id);
 }
 
+std::string layerName(OpId operation, const Document& doc) {
+    const std::vector<OpId> siblings = doc.operations(doc.panelOf(operation));
+    const auto place = std::ranges::find(siblings, operation) - siblings.begin();
+    return std::format("{}. {}", place + 1, label(doc.get(operation)));
+}
+
 std::string edgeName(const EdgeRef& edge, const Document& doc) {
     if (!stillMade(edge.op, edge.via, doc)) return {};
     return std::format("{}{}", viaWords(edge.via, doc), edgeRoleName(doc.get(edge.op), edge.role));
@@ -246,15 +245,15 @@ std::string shortName(const CornerRef& corner, const Document& doc) {
 std::string nameOf(const Reference& reference, const Document& doc) {
     if (const EdgeRef* edge = std::get_if<EdgeRef>(&reference)) {
         if (!stillMade(edge->op, edge->via, doc)) return missing(edge->op);
-        return std::format("{} of {}", edgeName(*edge, doc), numbered(edge->op, doc));
+        return std::format("{} of {}", edgeName(*edge, doc), layerName(edge->op, doc));
     }
     if (const CornerRef* corner = std::get_if<CornerRef>(&reference)) {
         if (!stillMade(corner->op, corner->via, doc)) return missing(corner->op);
-        return std::format("{}{} of {}", viaWords(corner->via, doc), cornerRoleName(doc.get(corner->op), corner->role), numbered(corner->op, doc));
+        return std::format("{}{} of {}", viaWords(corner->via, doc), cornerRoleName(doc.get(corner->op), corner->role), layerName(corner->op, doc));
     }
     if (const LineRef* line = std::get_if<LineRef>(&reference)) {
         if (!doc.contains(line->op)) return missing(line->op);
-        return std::format("line of {}", numbered(line->op, doc));
+        return std::format("line of {}", layerName(line->op, doc));
     }
     const PanelId panel = std::get<PanelId>(reference);
     if (!doc.contains(panel)) return panel == PanelId{} ? "nothing chosen" : "a panel that was removed";

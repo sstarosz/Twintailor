@@ -2,8 +2,8 @@
 
 #include <algorithm>
 
+#include "twintailor/core/Find.h"
 #include "internal/Curves.h"
-#include "internal/Find.h"
 
 namespace twintailor {
 

@@ -69,7 +69,8 @@ Problem cut(Pattern& pattern, Vec2 from, Vec2 to, bool keepLeft,
 // splitting it: the first part keeps the edge's name, the second is `after`.
 Problem addPoint(Pattern& pattern, const EdgeRef& edge, double along, const CornerRef& corner, const EdgeRef& after);
 
-// Reflects the outline across one of its straight edges and joins the halves.
+// Reflects the outline across the straight side that one of its edges is part
+// of, and joins the halves.
 Problem mirror(Pattern& pattern, const EdgeRef& axis, OpId mirrorOp);
 
 // Flips the whole pattern left-to-right about the vertical axis.

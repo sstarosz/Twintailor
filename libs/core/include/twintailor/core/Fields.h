@@ -64,6 +64,9 @@ std::vector<ReferenceField> references(const OpData& operation);
 
 class Document;
 
+// An operation by its place in its panel and its label: "2. Curve".
+std::string layerName(OpId operation, const Document& doc);
+
 // What a reference points at, in words: "top edge of 1. Rectangle",
 // "mirrored bottom edge of 1. Rectangle", "line of 3. Line", a panel's name.
 // Says so when nothing is chosen yet or the target has been removed.

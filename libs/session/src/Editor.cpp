@@ -2,11 +2,15 @@
 
 #include <algorithm>
 #include <exception>
+#include <format>
+#include <type_traits>
 #include <utility>
 
 #include "twintailor/core/Drawing.h"
 #include "twintailor/core/Fields.h"
+#include "twintailor/core/Find.h"
 #include "twintailor/sim/Layout.h"
+#include "Sewn.h"
 
 namespace twintailor::session {
 
@@ -24,11 +28,6 @@ void placeNewPanels(Document& doc, const Result& shapes) {
     }
 }
 
-bool sewn(const Document& doc, PanelId panel) {
-    const std::vector<SeamId> seams = doc.seams();
-    return std::any_of(seams.begin(), seams.end(), [&](SeamId id) { return doc.get(id).a.panel == panel || doc.get(id).b.panel == panel; });
-}
-
 // Moves each reshaped panel's anchor, and its place on the table, with the
 // sewn edges that kept their length (Grows::AwayFromSeams, and the sewn panels
 // of Grows::InPlaceUnlessSewn).
@@ -37,8 +36,8 @@ void keepSeamsInPlace(Document& doc, const Result& before, const Result& after, 
         if (!doc.contains(now.panel) || now.pattern.vertices.empty()) continue;
         if (grows == Grows::InPlaceUnlessSewn && !sewn(doc, now.panel)) continue;
         const Panel& panel = doc.get(now.panel);
-        const auto was = std::find_if(before.panels.begin(), before.panels.end(), [&](const PanelResult& r) { return r.panel == now.panel; });
-        if (was == before.panels.end() || was->pattern.vertices.empty()) continue;
+        const PanelResult* was = findBy(before.panels, now.panel, &PanelResult::panel);
+        if (!was || was->pattern.vertices.empty()) continue;
         const Vec2 from = sim::anchorOf(panel.arrangement, was->pattern);
         const Vec2 to = sim::anchorAfterChange(doc, now.panel, was->pattern, now.pattern, from);
         if (to == from) continue;  // its outline did not move under it
@@ -53,20 +52,37 @@ void keepSeamsInPlace(Document& doc, const Result& before, const Result& after, 
     }
 }
 
-// The first problem in `after` that the outlines before did not have, in words.
-std::string newProblemIn(const Result& after, const Result& before, const Document& changed) {
+// A problem and where it is, in words.
+std::string inWords(const Error& error, const Document& changed) {
+    if (const Param* parameter = std::get_if<Param>(&error.where))
+        return changed.contains(*parameter) ? std::format("{} {}", changed.get(*parameter).name, error.message) : error.message;
+    const OpId operation = std::get<OpId>(error.where);
+    if (!changed.contains(operation)) return error.message;
+    return std::format("in {}, {}: {}", changed.get(changed.panelOf(operation)).name, layerName(operation, changed), error.message);
+}
+
+// Whether the place of a problem worked before the change: a parameter without a problem, or a panel
+// with an outline and without one. A panel that had no outline, or a problem already, did not: mending
+// it may bring out what else is wrong with it.
+bool worked(const Error& error, const Document& changed, const Document& from, const Result& before) {
+    if (const Param* parameter = std::get_if<Param>(&error.where)) return from.contains(*parameter) && !before.failed(*parameter);
+    const OpId operation = std::get<OpId>(error.where);
+    if (!changed.contains(operation)) return false;
+    const PanelId panel = changed.panelOf(operation);
+    const PanelResult* was = findBy(before.panels, panel, &PanelResult::panel);
+    if (!was || was->pattern.edges.empty()) return false;
+    return std::ranges::none_of(from.operations(panel), [&](OpId one) { return before.failed(one); });
+}
+
+// Why a change is refused, in words; empty if it is not. It is when something that worked has a problem
+// after it, or when there are more problems than before.
+std::optional<std::string> refusal(const Result& after, const Document& changed, const Result& before, const Document& from) {
+    for (const Error& error : after.errors)
+        if (worked(error, changed, from, before)) return inWords(error, changed);
+    if (after.errors.size() <= before.errors.size()) return std::nullopt;
     for (const Error& error : after.errors) {
-        const bool known = std::any_of(before.errors.begin(), before.errors.end(),
-                                       [&](const Error& old) { return old.where == error.where && old.message == error.message; });
-        if (known) continue;
-        if (const Param* parameter = std::get_if<Param>(&error.where))
-            return changed.contains(*parameter) ? changed.get(*parameter).name + " " + error.message : error.message;
-        const OpId operation = std::get<OpId>(error.where);
-        if (!changed.contains(operation)) return error.message;
-        const PanelId panel = changed.panelOf(operation);
-        const std::vector<OpId> siblings = changed.operations(panel);
-        const auto number = static_cast<std::size_t>(std::find(siblings.begin(), siblings.end(), operation) - siblings.begin()) + 1;
-        return "in " + changed.get(panel).name + ", " + std::to_string(number) + ". " + std::string(label(changed.get(operation))) + ": " + error.message;
+        const bool known = std::ranges::any_of(before.errors, [&](const Error& old) { return old.where == error.where && old.message == error.message; });
+        if (!known) return inWords(error, changed);
     }
     return "it would cause a problem";
 }
@@ -77,20 +93,22 @@ Editor::Editor(Document document) : document_(std::move(document)), shapes_(std:
     placeNewPanels(document_, *shapes_);
 }
 
-void Editor::evaluateAgain() {
-    shapes_ = std::make_shared<const Result>(evaluate(document_));
-    ++shapesVersion_;
+// A document moves between the history and the editor without fail.
+static_assert(std::is_nothrow_move_constructible_v<Document> && std::is_nothrow_move_assignable_v<Document>);
+
+void Editor::makeRoom(std::vector<Kept>& steps) {
+    if (steps.size() == steps.capacity()) steps.reserve(std::max<std::size_t>(16, 2 * steps.capacity()));
 }
 
 // Room for a step is made first: it is the last thing that can fail, and until here nothing has changed.
 void Editor::takeStep(Document&& left) {
-    if (undo_.size() == undo_.capacity()) undo_.reserve(std::max<std::size_t>(16, 2 * undo_.capacity()));
+    makeRoom(undo_);
     undo_.push_back({std::move(left), step_, content_});
     step_ = ++lastStep_;
 }
 
-std::expected<void, std::string> Editor::make(const Document& from, std::shared_ptr<const Result> before, const Verb& verb, ChangeRules rules,
-                                              bool newStep) {
+std::expected<void, std::string> Editor::make(const Document& from, const std::shared_ptr<const Result>& before, const Verb& verb,
+                                              ChangeRules rules, bool newStep) {
     Document next = from;
     try {
         if (std::expected<void, std::string> done = verb(next, *before); !done) return done;
@@ -100,8 +118,8 @@ std::expected<void, std::string> Editor::make(const Document& from, std::shared_
     std::shared_ptr<const Result> shapes = before;
     if (rules.touches == Touches::Shapes) {
         shapes = std::make_shared<const Result>(evaluate(next));
-        if (rules.ifItBreaks == IfItBreaks::Refuse && shapes->errors.size() > before->errors.size())
-            return std::unexpected(newProblemIn(*shapes, *before, next));
+        if (rules.ifItBreaks == IfItBreaks::Refuse)
+            if (std::optional<std::string> why = refusal(*shapes, next, *before, from)) return std::unexpected(std::move(*why));
         if (rules.grows != Grows::WhereDragged) keepSeamsInPlace(next, *before, *shapes, rules.grows);
     }
     placeNewPanels(next, *shapes);
@@ -137,19 +155,22 @@ std::expected<void, std::string> Editor::alone(const Verb& verb, ChangeRules rul
 }
 
 std::expected<void, std::string> Editor::added(Edit edit, const Verb& verb, ChangeRules rules) {
-    if (!editing(edit)) return std::unexpected(editIsOver);
-    std::expected<void, std::string> made = make(document_, shapes_, verb, rules, !open_->stepTaken);
+    Open* const open = openOf(edit);
+    if (!open) return std::unexpected(editIsOver);
+    std::expected<void, std::string> made = make(document_, shapes_, verb, rules, !open->stepTaken);
     if (!made) return made;
-    open_->stepTaken = true;
-    open_->previewFrom.reset();  // the next preview starts from here
+    open->stepTaken = true;
+    open->previewFrom.reset();  // the next preview starts from here
     return made;
 }
 
 std::expected<void, std::string> Editor::shown(Edit edit, const Verb& verb, ChangeRules rules) {
-    if (!editing(edit)) return std::unexpected(editIsOver);
-    if (!open_->previewFrom) open_->previewFrom = PreviewFrom{document_, shapes_};
-    std::expected<void, std::string> made = make(open_->previewFrom->document, open_->previewFrom->shapes, verb, rules, !open_->stepTaken);
-    if (made) open_->stepTaken = true;
+    Open* const open = openOf(edit);
+    if (!open) return std::unexpected(editIsOver);
+    if (!open->previewFrom) open->previewFrom = PreviewFrom{document_, shapes_};
+    const PreviewFrom& from = *open->previewFrom;
+    std::expected<void, std::string> made = make(from.document, from.shapes, verb, rules, !open->stepTaken);
+    if (made) open->stepTaken = true;
     return made;
 }
 
@@ -167,9 +188,10 @@ Edit Editor::begin() {
 }
 
 void Editor::addStep(Edit edit) {
-    if (!editing(edit) || open_->stepTaken) return;
+    Open* const open = openOf(edit);
+    if (!open || open->stepTaken) return;
     takeStep(Document(document_));
-    open_->stepTaken = true;
+    open->stepTaken = true;
     redo_.clear();
     ++version_;
 }
@@ -179,8 +201,9 @@ void Editor::commit(Edit edit) {
 }
 
 bool Editor::cancel(Edit edit) {
-    if (!editing(edit)) return false;
-    const bool taken = open_->stepTaken;
+    const Open* const open = openOf(edit);
+    if (!open) return false;
+    const bool taken = open->stepTaken;
     open_.reset();
     if (!taken) return false;
     undo();  // an edit has one step
@@ -188,37 +211,41 @@ bool Editor::cancel(Edit edit) {
     return true;
 }
 
-bool Editor::undo() {
-    open_.reset();
-    if (undo_.empty()) return false;
-    const Kept& back = undo_.back();
-    redo_.push_back({std::exchange(document_, std::move(undo_.back().document)), std::exchange(step_, back.step), std::exchange(content_, back.content)});
-    undo_.pop_back();
-    evaluateAgain();
-    ++version_;
-    return true;
+bool Editor::reaches(std::uint64_t step) const {
+    const auto isIt = [&](const Kept& kept) { return kept.step == step; };
+    return step == step_ || std::ranges::any_of(undo_, isIt) || std::ranges::any_of(redo_, isIt);
 }
 
-bool Editor::redo() {
+bool Editor::undo() { return goTo(undo_, redo_); }
+
+bool Editor::redo() { return goTo(redo_, undo_); }
+
+bool Editor::goTo(std::vector<Kept>& from, std::vector<Kept>& to) {
     open_.reset();
-    if (redo_.empty()) return false;
-    const Kept& next = redo_.back();
-    undo_.push_back({std::exchange(document_, std::move(redo_.back().document)), std::exchange(step_, next.step), std::exchange(content_, next.content)});
-    redo_.pop_back();
-    evaluateAgain();
+    if (from.empty()) return false;
+    // All that can fail comes first: until it is done, nothing has changed.
+    std::shared_ptr<const Result> shapes = std::make_shared<const Result>(evaluate(from.back().document));
+    makeRoom(to);
+    Kept& next = from.back();
+    to.push_back({std::exchange(document_, std::move(next.document)), std::exchange(step_, next.step), std::exchange(content_, next.content)});
+    from.pop_back();
+    shapes_ = std::move(shapes);
+    ++shapesVersion_;
     ++version_;
     return true;
 }
 
 void Editor::replace(Document document) {
+    std::shared_ptr<const Result> shapes = std::make_shared<const Result>(evaluate(document));
+    placeNewPanels(document, *shapes);
     open_.reset();
     document_ = std::move(document);
     undo_.clear();
     redo_.clear();
     step_ = ++lastStep_;
     content_ = saved_ = ++lastContent_;
-    evaluateAgain();
-    placeNewPanels(document_, *shapes_);
+    shapes_ = std::move(shapes);
+    ++shapesVersion_;
     ++version_;
 }
 

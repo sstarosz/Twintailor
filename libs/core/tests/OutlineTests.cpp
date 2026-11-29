@@ -1,6 +1,7 @@
 // Unit tests of Outline.cpp: the geometry of cutting, lines and mirrors, through evaluate().
 
 #include <cmath>
+#include <cstddef>
 #include <stdexcept>
 #include <variant>
 #include <vector>
@@ -190,6 +191,69 @@ TEST_CASE("sleeve cap is smooth across the mirror")
     EXPECT((sleeve.length(half.top()) > std::hypot(15.0, 5.0)), "the cap is longer than a straight line");
     EXPECT((std::abs(result[right].length(half.top()) - sleeve.length(half.top())) < 1e-9), "the other arm has the same cap");
     EXPECT_NEAR((result[right].edge(half.top()).cubic->control1.x), (-drawn.cubic->control2.x), "flipped");
+}
+
+namespace {
+
+// The area inside an outline of straight edges.
+double areaOf(const Pattern& shape) {
+    double twice = 0.0;
+    for (const Edge& e : shape.edges) twice += cross(shape.vertices[e.start].position, shape.vertices[e.end].position);
+    return twice / 2.0;
+}
+
+bool closedLoop(const Pattern& shape) {
+    for (std::size_t i = 0; i < shape.edges.size(); ++i)
+        if (shape.edges[i].end != shape.edges[(i + 1) % shape.edges.size()].start) return false;
+    return true;
+}
+
+} // namespace
+
+TEST_CASE("a quarter mirrored across two sides that meet is one whole outline, whichever half of the side the second mirror names")
+{
+    for (const bool namingTheImage : {false, true}) {
+        Document doc;
+        const PanelId panel = doc.add(Panel{.name = "quarter"});
+        const OpRef<Rect> quarter = doc.add(panel, Rect{.width = 10_cm, .height = 10_cm});
+        const OpRef<Mirror> first = doc.add(panel, Mirror{.across = quarter.left()});
+        const OpRef<Mirror> second = doc.add(panel, Mirror{.across = namingTheImage ? first.image(quarter.bottom()) : quarter.bottom()});
+
+        const Result result = evaluate(doc);
+        const Pattern& shape = result[panel];
+        EXPECT((result.ok()), "no errors");
+        EXPECT((closedLoop(shape) && shape.edges.size() == 8 && shape.vertices.size() == 8), "two edges a side, and no double edge inside");
+        EXPECT_NEAR((areaOf(shape)), (400.0), "the whole square");
+        EXPECT((!shape.contains(quarter.bottom()) && !shape.contains(first.image(quarter.bottom()))), "all of the side folded along is gone");
+        EXPECT((!shape.contains(quarter.bottomLeft())), "and the corner in the middle of it");
+        EXPECT((shape.contains(second.image(first.image(quarter.topRight())))), "the corner opposite the drawn one has its name");
+        EXPECT((shape.axes.size() == 2), "both axes");
+        for (const SymmetryAxis& axis : shape.axes) EXPECT_NEAR((length(axis.end - axis.start)), (20.0), "each right across the panel");
+    }
+}
+
+TEST_CASE("a mirror folds along the whole straight side that its edge is part of, also one split by a point, and again and again")
+{
+    Document doc;
+    const PanelId panel = doc.add(Panel{.name = "half"});
+    const OpRef<Rect> half = doc.add(panel, Rect{.width = 10_cm, .height = 20_cm});
+    const OpRef<AddPoint> point = doc.add(panel, AddPoint{.at = {half.left(), 0.5}});
+    const OpRef<Mirror> mirror = doc.add(panel, Mirror{.across = point.after(half.left())});
+
+    Result result = evaluate(doc);
+    EXPECT((result.ok() && closedLoop(result[panel]) && result[panel].edges.size() == 6), "as a mirror across the side unsplit");
+    EXPECT((!result[panel].contains(half.left()) && !result[panel].contains(point.corner())), "both pieces of the side and the point are gone");
+    EXPECT_NEAR((areaOf(result[panel])), (400.0), "twice the half");
+    EXPECT_NEAR((length(result[panel].axes[0].end - result[panel].axes[0].start)), (20.0), "the axis is as long as the side");
+
+    // The bottom, then the right side: each is by then in two pieces.
+    const OpRef<Mirror> across = doc.add(panel, Mirror{.across = half.bottom()});
+    doc.add(panel, Mirror{.across = half.right()});
+    result = evaluate(doc);
+    EXPECT((result.ok() && closedLoop(result[panel])), "a third mirror works as the second does");
+    EXPECT_NEAR((areaOf(result[panel])), (1600.0), "eight times the half");
+    EXPECT((!result[panel].contains(half.right()) && !result[panel].contains(across.image(half.right()))), "both pieces of the right side are gone");
+    EXPECT((result[panel].contains(across.image(mirror.image(half.right())))), "the side across from it stays");
 }
 
 TEST_CASE("mirror records its axis")

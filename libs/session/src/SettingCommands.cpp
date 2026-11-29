@@ -1,18 +1,17 @@
-#include "twintailor/session/Commands.h"
+#include "twintailor/session/SettingCommands.h"
 
+#include <algorithm>
 #include <optional>
 
 #include "twintailor/core/Text.h"
-#include "Corners.h"
+#include "Names.h"
 
 namespace twintailor::session {
 
 namespace {
 
 bool parameterNamed(const Document& doc, const std::string& name, std::optional<Param> but = std::nullopt) {
-    for (Param other : doc.parameters())
-        if (!(but && other == *but) && doc.get(other).name == name) return true;
-    return false;
+    return std::ranges::any_of(doc.parameters(), [&](Param other) { return !(but && other == *but) && doc.get(other).name == name; });
 }
 
 // Why `name` can't be the name of a parameter (`self`, if it exists already); empty if it can.
@@ -24,7 +23,52 @@ std::string nameProblem(const Document& doc, const std::string& name, std::optio
     return {};
 }
 
+constexpr double& numberOf(Arrangement& place, SpaceField field) {
+    switch (field) {
+    case SpaceField::X: return place.at.x;
+    case SpaceField::Y: return place.at.y;
+    case SpaceField::Z: return place.at.z;
+    case SpaceField::Turn: return place.turn;
+    case SpaceField::Tilt: return place.tilt;
+    case SpaceField::Roll: return place.roll;
+    case SpaceField::Wrap: break;
+    }
+    return place.wrap;
+}
+
+void setPlace(Document& doc, const PanelField& of, double number) {
+    const Panel& panel = doc.get(of.panel);
+    if (const SpaceField* space = std::get_if<SpaceField>(&of.field)) {
+        Arrangement next = panel.arrangement;
+        next.placed = true;
+        numberOf(next, *space) = number;
+        doc.arrange(of.panel, next);
+        return;
+    }
+    const TableField table = std::get<TableField>(of.field);
+    if (table == TableField::Angle) {
+        doc.turn(of.panel, number);
+        return;
+    }
+    Vec2 at = panel.at;
+    (table == TableField::X ? at.x : at.y) = number;
+    doc.place(of.panel, at);
+}
+
 } // namespace
+
+std::expected<Nothing, std::string> SetField::apply(Document& doc, const Result& before) const {
+    if (const Param* parameter = std::get_if<Param>(&field)) {
+        doc.set(*parameter, value);
+    } else if (const OperationField* of = std::get_if<OperationField>(&field)) {
+        doc.set(of->operation, of->field, value);
+    } else {
+        const std::optional<double> number = valueOf(value, before);
+        if (!number) return std::unexpected("This works out to no number now.");
+        setPlace(doc, std::get<PanelField>(field), *number);
+    }
+    return Nothing{};
+}
 
 std::expected<Nothing, std::string> RenamePanel::apply(Document& doc, const Result&) const {
     if (name.find_first_not_of(" \t") == std::string::npos) return std::unexpected("A panel needs a name. Type one, or press Escape to keep the old one.");
@@ -48,9 +92,7 @@ std::expected<Nothing, std::string> SetParticleDistance::apply(Document& doc, co
 std::expected<AddParameter::Done, std::string> AddParameter::apply(Document& doc, const Result&) const {
     std::string chosen = name;
     if (chosen.empty()) {
-        int number = 1;
-        while (parameterNamed(doc, "p" + std::to_string(number))) ++number;
-        chosen = "p" + std::to_string(number);
+        chosen = firstFreeNumbered("p", 1, [&](const std::string& free) { return parameterNamed(doc, free); });
     } else if (std::string why = nameProblem(doc, chosen); !why.empty()) {
         return std::unexpected(std::move(why));
     }

@@ -1,6 +1,7 @@
 #include "internal/Outline.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstddef>
 #include <limits>
@@ -73,6 +74,25 @@ void compact(Pattern& p) {
 Vec2 reflect(Vec2 point, Vec2 a, Vec2 unitAlong) {
     const Vec2 v = point - a;
     return a + unitAlong * (2.0 * dot(v, unitAlong)) - v;
+}
+
+// Whether a straight edge runs on along the line through `a`, the way `unitAlong` points.
+bool runsAlong(const Pattern& p, const Edge& e, Vec2 a, Vec2 unitAlong) {
+    if (e.arc || e.cubic) return false;
+    const Vec2 from = startOf(p, e), to = endOf(p, e);
+    return std::abs(cross(from - a, unitAlong)) < tolerance && std::abs(cross(to - a, unitAlong)) < tolerance && dot(to - from, unitAlong) > 0.0;
+}
+
+// An axis that a new mirror reflects onto its own line, as one crossing the new
+// axis at a right angle is, goes on into the image.
+void reachIntoImage(SymmetryAxis& axis, Vec2 a, Vec2 unitAlong) {
+    const Vec2 start = axis.start;
+    const Vec2 own = normalized(axis.end - start);
+    const std::array<Vec2, 4> ends{start, axis.end, reflect(start, a, unitAlong), reflect(axis.end, a, unitAlong)};
+    if (std::ranges::any_of(ends, [&](Vec2 end) { return std::abs(cross(end - start, own)) >= tolerance; })) return;
+    const auto [first, last] = std::ranges::minmax(ends, {}, [&](Vec2 end) { return dot(end - start, own); });
+    axis.start = first;
+    axis.end = last;
 }
 
 } // namespace
@@ -200,22 +220,32 @@ Problem mirror(Pattern& pattern, const EdgeRef& axis, OpId mirrorOp) {
     if (found == pattern.edges.end()) return "the edge to mirror across does not exist";
     const auto axisIndex = static_cast<std::size_t>(found - pattern.edges.begin());
 
-    const Edge axisEdge = pattern.edges[axisIndex];
-    if (axisEdge.arc || axisEdge.cubic) return "the edge to mirror across must be straight";
-    const Vec2 a = startOf(pattern, axisEdge);
-    const Vec2 along = endOf(pattern, axisEdge) - a;
+    const Edge named = pattern.edges[axisIndex];
+    if (named.arc || named.cubic) return "the edge to mirror across must be straight";
+    const Vec2 along = endOf(pattern, named) - startOf(pattern, named);
     if (length(along) < tolerance) return "the edge to mirror across has no length";
     const Vec2 unitAlong = normalized(along);
 
-    // Everything except the axis edge, walked from the axis' end to its start.
+    // The outline is folded along the whole straight side the edge is part of:
+    // the pieces before and after it that run on along its line go too, such as
+    // the image an earlier mirror made of it. One left would lie inside the
+    // joined outline, walked once each way.
+    const auto goesOn = [&](std::size_t index) { return runsAlong(pattern, pattern.edges[index % count], startOf(pattern, named), unitAlong); };
+    std::size_t first = axisIndex, pieces = 1;
+    for (; pieces < count && goesOn(first + count - 1); ++pieces) first = (first + count - 1) % count;
+    while (pieces < count && goesOn(first + pieces)) ++pieces;
+    const uint32_t from = pattern.edges[first].start, to = pattern.edges[(first + pieces - 1) % count].end;
+    const Vec2 a = pattern.vertices[from].position, b = pattern.vertices[to].position;
+
+    // Everything except that side, walked from its end to its start.
     std::vector<Edge> half;
-    for (std::size_t step = 1; step < count; ++step) half.push_back(pattern.edges[(axisIndex + step) % count]);
+    for (std::size_t step = pieces; step < count; ++step) half.push_back(pattern.edges[(first + step) % count]);
     if (half.empty()) return "there is nothing to mirror";
 
     const uint32_t none = std::numeric_limits<uint32_t>::max();
     std::vector<uint32_t> image(pattern.vertices.size(), none);
-    image[axisEdge.start] = axisEdge.start;  // points on the axis are their own image
-    image[axisEdge.end] = axisEdge.end;
+    image[from] = from;  // points on the axis are their own image
+    image[to] = to;
     const auto imageOf = [&](uint32_t vertex) {
         if (image[vertex] == none) {
             Vertex copy = pattern.vertices[vertex];
@@ -244,7 +274,9 @@ Problem mirror(Pattern& pattern, const EdgeRef& axis, OpId mirrorOp) {
         whole.push_back(std::move(copy));
     }
     pattern.edges = std::move(whole);
-    pattern.axes.push_back({mirrorOp, a, a + along});
+    if (pieces > 1) compact(pattern);  // the corners between the pieces of the side are gone
+    for (SymmetryAxis& earlier : pattern.axes) reachIntoImage(earlier, a, unitAlong);
+    pattern.axes.push_back({mirrorOp, a, b});
     return std::nullopt;
 }
 

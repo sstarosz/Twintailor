@@ -11,9 +11,9 @@ is a new choice.
 
 | Folder | Holds | May use |
 | --- | --- | --- |
-| `libs/core/` | The document (parameters, panels, operations, seams, the avatar), formulas, evaluation to 2D outlines, files, and the vector maths every library shares (`core/Math.h`) | the standard library only |
+| `libs/core/` | The document (parameters, panels, operations, seams, the avatar), formulas, evaluation to 2D outlines, files, and what every library shares: the vector maths (`core/Math.h`) and finding one of many (`core/Find.h`) | the standard library only |
 | `libs/sim/` | Meshing, arrangement in space, bodies (an avatar's file read in its unit and axes), the cloth solver, the garment as OBJ text | `core`, CDT |
-| `libs/session/` | One document being edited and everything worked out from it: `Commands` (what can be done to it), `Editor` (changes, refusals, undo, redo), `Simulation` (the cloth's thread), `Session` (mesh, arrangement, body, cloth kept in step), `Drafting` (what a gesture on the table or in the 3D view changes, and the tool in use, from `Tools`), `TableGizmo` (the table's gizmo), `Lengths` (an outline's lengths and the formulas that set them), `Offers` (the operations a panel can be given from a list), `Locks`, `Samples`, `Autosave` (the recovery copy of unsaved work), `CrashReport` (the log of what is done, and the report of a run that crashed), `CrashDump` (the dump a crash writes), `FrameTimes` (what the window's frames take, for View > Frame times) | `core`, `sim` |
+| `libs/session/` | One document being edited and everything worked out from it: `Commands` (what can be done to it, each kind in a header and source of its own), `Editor` (changes, refusals, undo, redo), `Simulation` (the cloth's thread), `Session` (mesh, arrangement, body, cloth kept in step), `Drafting` (what a gesture on the table or in the 3D view changes, and the tool in use, from `Tools`), `TableGizmo` (the table's gizmo), `Lengths` (an outline's lengths and the formulas that set them), `Offers` (the operations a panel can be given from a list), `Locks`, `Samples`, `Autosave` (the recovery copy of unsaved work), `CrashReport` (the log of what is done, and the report of a run that crashed), `CrashDump` (the dump a crash writes), `FrameTimes` (what the window's frames take, for View > Frame times) | `core`, `sim` |
 | `libs/render/` | The 3D view's drawing with Vulkan through Vulkan-Hpp (`vk::raii`, loaded at run time, no VMA): `Scene` is plain data, `Renderer` draws it into a picture (tests) or a window's `Swapchain`; `sceneOf` turns a session into a scene; `Picking` finds what is under the mouse, `Gizmo` is the move, rotate and scale gizmo. Built when the Vulkan SDK is found; its tests skip where there is no Vulkan | `session`, Vulkan headers |
 | `apps/qt/` | The window (`twintailor`, Qt 6 Widgets), laid out as Maya is: `MainWindow` owns the session and decides; `Shelf`, `Outliner`, `ParametersPanel`, `AttributeEditor`, `TableView`, `SpaceView` only show and report. Built when Qt 6 and the Vulkan SDK are found | `session`, `render`, Qt 6 Widgets |
 | `examples/` | Seven garments as small programs; they also run as tests | `core` |
@@ -119,7 +119,9 @@ only ones other code may include), `src/` (sources and private headers) and
   opens it, `run` adds to it, `preview` takes the place of the preview before
   (what follows the mouse), `commit` keeps it and `cancel` takes all of it
   back. One edit is open at a time, and anything else that changes the history
-  ends it, so a forgotten edit cannot gather later changes.
+  ends it, so a forgotten edit cannot gather later changes. A drag whose edit
+  was ended is over until the next begins
+  ([decision 0034](decisions/0034-a-drag-cut-off-is-over.md)).
 - **A drag leaves one change.** A command says the whole change
   (`MoveCorners::by` is all of a drag) and each preview takes the place of the
   one before: the table and the 3D view show the result as it goes, while the
@@ -143,9 +145,9 @@ only ones other code may include), `src/` (sources and private headers) and
   say `IfItBreaks::Allow`. Moving panels is `Touches::PlacementOnly`, so
   nothing is evaluated again.
 - **What a formula drives is locked** in the viewport (`libs/session/Locks`).
-- **On a symmetric panel** (a mirror applied last), what is done on the
-  mirrored side is done on the drawn side, the mirrored way (`drawnSide`,
-  `acrossTheMirror`).
+- **On a symmetric panel** (mirrors applied last), what is done on a mirrored
+  side is done on the drawn side, the mirrored way (`drawnSide`,
+  `acrossTheMirrors`).
 
 ### Placing and the cloth
 
@@ -162,7 +164,8 @@ only ones other code may include), `src/` (sources and private headers) and
   table (`Grows::WhereDragged`) keeps its own coordinates instead.
 - **Nothing starts a panel's cloth again but Reset**, and another avatar. A
   panel moved in space takes its drape along (`sim::Motion`); undo and redo
-  bring the drape back (`Session` keeps it per `Editor::step`), an avatar's
+  bring the drape back (`Session` keeps it per `Editor::step`, for states they
+  can come to, the newest 64), an avatar's
   drape too; an opened file hangs its saved drape. A panel with no cloth for a
   while (`PanelMesh::problem`) keeps its drape in `sim::Cloth` and takes it
   back. Pulling the cloth and Reset change no document, and each is an undo
@@ -190,10 +193,11 @@ The budgets and the measured times are in
   the project's avatar are in `tests/integration/AvatarTests.cpp`.
 - **Every feature and every fix arrives with a test that fails without it.**
 - **Warnings are defects:** they stop the build (`twintailor_warnings()`).
-- **Core and sim are checked by clang-tidy** as they are built
-  (`libs/.clang-tidy`, decisions [0029](decisions/0029-clang-tidy-on-core.md)
-  and [0033](decisions/0033-clang-tidy-on-sim-and-const.md)); a finding stops
-  the build as a warning does.
+- **Core, sim and session are checked by clang-tidy** as they are built
+  (`libs/.clang-tidy`, decisions [0029](decisions/0029-clang-tidy-on-core.md),
+  [0033](decisions/0033-clang-tidy-on-sim-and-const.md) and
+  [0036](decisions/0036-clang-tidy-on-session.md)); a finding stops the build
+  as a warning does.
 - **What does not change is `const`, a constant is `constexpr`**, and so is a
   function that can run while the program is compiled, where its body is in a
   header already or local to a `.cpp`.

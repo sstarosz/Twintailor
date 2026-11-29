@@ -63,3 +63,6 @@ Write "reason not recorded" rather than guessing one.
 | 0031 | [Until 0.1 is released, no earlier file is promised to open](0031-no-earlier-file-before-0-1.md) | 28 November 2026 |
 | 0032 | [A body is a surface, and there is one type for it](0032-a-body-is-a-surface.md) | 28 November 2026 |
 | 0033 | [Sim is checked too, and const and constexpr are asked for](0033-clang-tidy-on-sim-and-const.md) | 28 November 2026 |
+| 0034 | [A drag that was cut off is over, and what editing keeps](0034-a-drag-cut-off-is-over.md) | 29 November 2026 |
+| 0035 | [A mirror folds along the whole straight side](0035-a-mirror-folds-along-the-whole-side.md) | 29 November 2026 |
+| 0036 | [Session is checked by clang-tidy too](0036-clang-tidy-on-session.md) | 29 November 2026 |

@@ -5,6 +5,7 @@
 #include <chrono>
 #include <exception>
 #include <filesystem>
+#include <format>
 #include <fstream>
 #include <string_view>
 #include <system_error>
@@ -19,14 +20,12 @@ namespace twintailor::session {
 namespace {
 
 // The files of a copy: the pattern with its scene and the avatar, numbered, and
-// whose they are. A copy without a number is one file that holds all of it, as
-// earlier versions of the program left it.
+// whose they are.
 constexpr std::string_view patternKind = "pattern-", avatarKind = "avatar-", ending = ".twintail";
 std::string numbered(const std::string& folder, std::string_view kind, std::uint64_t number) {
-    return folder + "/" + std::string(kind) + std::to_string(number) + std::string(ending);
+    return std::format("{}/{}{}{}", folder, kind, number, ending);
 }
-std::string unnumberedIn(const std::string& folder) { return folder + "/pattern.twintail"; }
-std::string aboutIn(const std::string& folder) { return folder + "/belongs-to.txt"; }
+constexpr std::string aboutIn(const std::string& folder) { return folder + "/belongs-to.txt"; }
 
 // A file of a numbered copy, by its name: "avatar-3.twintail", or one being
 // saved, "avatar-3.twintail.saving".
@@ -69,13 +68,12 @@ void removeCopies(const std::string& folder, std::optional<std::uint64_t> kept) 
     std::error_code ignored;
     for (const CopyFile& file : copyFilesIn(folder))
         if (!kept || file.number != *kept) std::filesystem::remove(file.path, ignored);
-    for (const std::string& file : {unnumberedIn(folder), unnumberedIn(folder) + ".saving"}) std::filesystem::remove(filePath(file), ignored);
 }
 
 std::expected<SavedScene, std::string> read(const std::string& file) {
     std::variant<SavedScene, FileError> opened = twintailor::open(file);
     if (const FileError* problem = std::get_if<FileError>(&opened))
-        return std::unexpected(problem->line ? "line " + std::to_string(problem->line) + ": " + problem->message : problem->message);
+        return std::unexpected(problem->line ? std::format("line {}: {}", problem->line, problem->message) : problem->message);
     return std::move(std::get<SavedScene>(opened));
 }
 
@@ -83,8 +81,6 @@ std::expected<SavedScene, std::string> read(const std::string& file) {
 
 std::optional<std::filesystem::path> newestPatternIn(const std::string& folder) {
     if (const std::optional<std::uint64_t> number = newestIn(folder)) return filePath(numbered(folder, patternKind, *number));
-    std::error_code ignored;
-    if (std::filesystem::exists(filePath(unnumberedIn(folder)), ignored)) return filePath(unnumberedIn(folder));
     return std::nullopt;
 }
 
@@ -94,13 +90,12 @@ bool hasRecovery(const std::string& folder) {
 
 std::expected<Recovery, std::string> readRecovery(const std::string& folder) {
     const std::optional<std::uint64_t> number = newestIn(folder);
-    std::expected<SavedScene, std::string> pattern = read(number ? numbered(folder, patternKind, *number) : unnumberedIn(folder));
+    if (!number) return std::unexpected("there is none");
+    std::expected<SavedScene, std::string> pattern = read(numbered(folder, patternKind, *number));
     if (!pattern) return std::unexpected(pattern.error());
-    if (number) {
-        const std::expected<SavedScene, std::string> avatar = read(numbered(folder, avatarKind, *number));
-        if (!avatar) return std::unexpected("its avatar: " + avatar.error());
-        pattern->document.setAvatar(avatar->document.avatar());
-    }
+    const std::expected<SavedScene, std::string> avatar = read(numbered(folder, avatarKind, *number));
+    if (!avatar) return std::unexpected("its avatar: " + avatar.error());
+    pattern->document.setAvatar(avatar->document.avatar());
     Recovery found{.title = {}, .path = {}, .scene = std::move(*pattern)};
     std::ifstream about(filePath(aboutIn(folder)));
     std::getline(about, found.title);
@@ -111,10 +106,6 @@ std::expected<Recovery, std::string> readRecovery(const std::string& folder) {
 
 Autosave::Autosave(std::string folder, double waitSeconds) : folder_(std::move(folder)), wait_(waitSeconds) {
     for (const CopyFile& file : copyFilesIn(folder_)) numbers_ = std::max(numbers_, file.number);
-}
-
-Autosave::~Autosave() {
-    if (writing_.valid()) writing_.wait();
 }
 
 std::optional<std::string> Autosave::update(const Session& session, double now, const std::string& title, const std::string& path) {
@@ -159,7 +150,7 @@ void Autosave::write(const Session& session, const std::string& title, const std
     // The work has its own copies; the avatar it shares with them is never changed.
     writing_ = std::async(std::launch::async,
                           [folder = folder_, pattern = std::move(pattern), state = session.state(), avatar, another = writingAvatar_,
-                           number = avatar_->number, title, path]() -> std::string {
+                           number = avatar_->number, title = title, path = path]() -> std::string {
                               // Whatever goes wrong is the answer: an error left in the future would come out wherever that is asked.
                               try {
                                   // Whose it is first: a pattern with nothing beside it would come back without its name.
@@ -175,9 +166,9 @@ void Autosave::write(const Session& session, const std::string& title, const std
                                   }
                                   std::string failed = save(pattern, numbered(folder, patternKind, number), state);
                                   if (another) {
-                                      std::error_code ignored;
+                                      std::error_code unheeded;
                                       // A new avatar file with no pattern is of no use, and may be large.
-                                      if (!failed.empty()) std::filesystem::remove(filePath(numbered(folder, avatarKind, number)), ignored);
+                                      if (!failed.empty()) std::filesystem::remove(filePath(numbered(folder, avatarKind, number)), unheeded);
                                       else removeCopies(folder, number);
                                   }
                                   return failed;

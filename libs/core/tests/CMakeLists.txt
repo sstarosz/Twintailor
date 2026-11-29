@@ -8,6 +8,7 @@ twintailor_unit_tests(core SOURCES
     ExprTests.cpp
     FieldsTests.cpp
     FileTests.cpp
+    FindTests.cpp
     MathTests.cpp
     OutlineTests.cpp
     PatternTests.cpp

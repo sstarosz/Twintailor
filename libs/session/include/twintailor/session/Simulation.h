@@ -65,7 +65,6 @@ public:
     // Forgets the cloth.
     void stop();
     bool exists() const { return exists_; }
-    Threading threading() const { return threading_; }
 
     // With Threading::OneStepPerAdvance: one step, if running. Otherwise nothing.
     void advance();
@@ -75,7 +74,7 @@ public:
 
     struct News {
         std::uint64_t version = 0;                  // goes up with every piece of news
-        std::uint64_t cloth = 0;                    // goes up with every start() and stop()
+        std::uint64_t cloth = 0;                    // goes up with every start(), resume(), restore() and stop()
         std::shared_ptr<const sim::ClothMesh> mesh;  // what the positions are positions of; empty when there is no cloth
         sim::Placement positions;
         double time = 0.0;                          // seconds of cloth time so far
@@ -87,7 +86,7 @@ public:
     };
     // Copies the latest news into `into` if it is newer than what `into`
     // holds; returns whether it did. News of a cloth from before the latest
-    // start() or stop(), still on its way, is never handed out.
+    // start(), resume(), restore() or stop(), still on its way, is never handed out.
     bool fetch(News& into);
 
 private:
@@ -105,7 +104,7 @@ private:
 
     const Threading threading_;
     bool exists_ = false;
-    std::uint64_t asked_ = 0;  // which cloth was asked for last: counted by start() and stop()
+    std::uint64_t asked_ = 0;  // which cloth was asked for last: counted by start(), resume(), restore() and stop()
 
     // The cloth's own things: touched only by whoever runs the cloth.
     std::optional<sim::Cloth> cloth_;
@@ -117,6 +116,9 @@ private:
         Vec3 to;
     };
     std::optional<Held> held_;
+    // Takes `cloth` on `mesh` as the cloth there is, holding on to `held`, and tells of it.
+    void take(sim::Cloth cloth, std::shared_ptr<const sim::ClothMesh> mesh, std::optional<Held> held = std::nullopt);
+    void forget();  // no cloth, no mesh, nothing held
     bool failed_ = false;
     std::string problem_;  // the error that failed it
     double stepMilliseconds_ = 0.0;

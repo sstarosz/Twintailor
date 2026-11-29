@@ -305,9 +305,7 @@ void TableView::show(const Document& doc, const Result& shapes, std::optional<Pa
                 if (side.panel == result.panel && d.pattern.contains(side.edge)) d.sewn.push_back({id, edgePoints(d.pattern, d.pattern.edge(side.edge))});
         }
         for (OpId op : doc.operations(result.panel)) d.instance = d.instance || std::holds_alternative<Instance>(doc.get(op));
-        const std::optional<Bounds> own = bounds(result.pattern);
-        const Vec2 middle = own ? turned(Vec2{(own->min.x + own->max.x) / 2.0, (own->min.y + own->max.y) / 2.0}, panel.angle) : Vec2{};
-        d.pivot = middle + panel.at;
+        d.pivot = session::middleOfPanels(doc, shapes, {result.panel}).value_or(panel.at);
         if (selected && *selected == result.panel && others.empty()) {
             for (const Vertex& v : d.pattern.vertices) d.cornerLocks.push_back(session::cornerLock(doc, shapes, result.panel, v.name));
             for (const Edge& e : d.pattern.edges)
@@ -834,7 +832,7 @@ void TableView::dragTo(QPointF screen, bool snapping, bool oneAxis, bool release
     const auto holdToAxis = [&](double& dx, double& dy) {
         if (!oneAxis) drag.along = session::Along::Both;
         else if (drag.along == session::Along::Both && distance(screen, drag.pressedOnScreen) >= axisChosenAfter)
-            drag.along = session::axisOf(at.x - drag.pressedAt.x, at.y - drag.pressedAt.y);
+            drag.along = session::axisOf(at - drag.pressedAt);
         if (oneAxis && drag.along == session::Along::Both) dx = dy = 0.0;
         if (drag.along == session::Along::X) dy = 0.0;
         if (drag.along == session::Along::Y) dx = 0.0;
@@ -847,13 +845,13 @@ void TableView::dragTo(QPointF screen, bool snapping, bool oneAxis, bool release
         const session::TableGizmo& held = *drag.gizmo;
         if (held.mode == session::GizmoMode::Move) {
             // As a drag of the panel, along one axis only for an arrow.
-            const Vec2 by = session::moveBy(held, grab.handle, drag.pressedAt, at);
+            const Vec2 by = session::moveBy(grab.handle, drag.pressedAt, at);
             const Vec2 target = snapped({grab.thingWasAt.x + by.x, grab.thingWasAt.y + by.y}, snapping);
             double dx = grab.handle == session::TableHandle::AlongY ? 0.0 : roundTo(target.x - grab.thingWasAt.x, snapping ? 1e-6 : 0.1);
             double dy = grab.handle == session::TableHandle::AlongX ? 0.0 : roundTo(target.y - grab.thingWasAt.y, snapping ? 1e-6 : 0.1);
             if (grab.handle == session::TableHandle::Middle) holdToAxis(dx, dy);  // the arrows are held to their axis already
             readout_ = signedCm(dx) + ", " + signedCm(dy) + " cm";
-            emit gestured(session::MovePanel{grab.panel, grab.thingWasAt.x + dx, grab.thingWasAt.y + dy, phase});
+            emit gestured(session::MovePanel{grab.panel, grab.thingWasAt + Vec2{dx, dy}, phase});
         } else if (held.mode == session::GizmoMode::Rotate) {
             double angle = drag.angleWas + session::turnBy(held, drag.pressedAt, at);
             angle = std::remainder(roundTo(angle, snapping ? 15.0 : 0.1), 360.0);
@@ -877,9 +875,9 @@ void TableView::dragTo(QPointF screen, bool snapping, bool oneAxis, bool release
         double dy = roundTo(target.y - grab.thingWasAt.y, snapping ? 1e-6 : 0.1);
         holdToAxis(dx, dy);
         readout_ = signedCm(dx) + ", " + signedCm(dy) + " cm";
-        if (grab.kind == Grab::Kind::Panel) emit gestured(session::MovePanel{grab.panel, grab.thingWasAt.x + dx, grab.thingWasAt.y + dy, phase});
-        if (grab.kind == Grab::Kind::Corner) emit gestured(session::MoveCorner{grab.panel, grab.corner, dx, dy, phase, drag.along});
-        if (grab.kind == Grab::Kind::Handle) emit gestured(session::MoveHandle{grab.panel, grab.edge, grab.endHandle, dx, dy, phase});
+        if (grab.kind == Grab::Kind::Panel) emit gestured(session::MovePanel{grab.panel, grab.thingWasAt + Vec2{dx, dy}, phase});
+        if (grab.kind == Grab::Kind::Corner) emit gestured(session::MoveCorner{grab.panel, grab.corner, {dx, dy}, phase, drag.along});
+        if (grab.kind == Grab::Kind::Handle) emit gestured(session::MoveHandle{grab.panel, grab.edge, grab.endHandle, {dx, dy}, phase});
     }
     }
     update();
@@ -931,10 +929,10 @@ void TableView::mouseReleaseEvent(QMouseEvent* event) {
         if (tool_ == Tool::Rectangle) {
             const double width = roundTo(std::abs(to.x - from.x), step), height = roundTo(std::abs(to.y - from.y), step);
             if (width >= 1.0 && height >= 1.0)
-                emit gestured(session::DrawRect{roundTo(std::min(from.x, to.x), step), roundTo(std::min(from.y, to.y), step), width, height});
+                emit gestured(session::DrawRect{{roundTo(std::min(from.x, to.x), step), roundTo(std::min(from.y, to.y), step)}, width, height});
         } else if (tool_ == Tool::Circle) {
             const double radius = roundTo(std::hypot(to.x - from.x, to.y - from.y), step);
-            if (radius >= 1.0) emit gestured(session::DrawCircle{from.x, from.y, radius});
+            if (radius >= 1.0) emit gestured(session::DrawCircle{from, radius});
         }
         return;
     }
@@ -1081,7 +1079,7 @@ void TableView::pressWithTool(QPointF screen, bool snapping) {
     case Tool::Circle: drawFrom_ = snapped({roundTo(at.x, 0.5), roundTo(at.y, 0.5)}, snapping); break;
     case Tool::Ring: {
         const Vec2 centre = snapped({roundTo(at.x, 0.5), roundTo(at.y, 0.5)}, snapping);
-        emit gestured(session::PlaceRing{centre.x, centre.y});
+        emit gestured(session::PlaceRing{centre});
         break;
     }
     default: {

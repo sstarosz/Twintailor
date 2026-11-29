@@ -1,8 +1,9 @@
 # What clang-tidy checks as a library is built, for those that ask for it
 # (twintailor_clang_tidy in cmake/Twintailor.cmake); a finding stops the build,
 # as a compiler warning does. Why these:
-# docs/decisions/0029-clang-tidy-on-core.md and
-# docs/decisions/0033-clang-tidy-on-sim-and-const.md
+# docs/decisions/0029-clang-tidy-on-core.md,
+# docs/decisions/0033-clang-tidy-on-sim-and-const.md and
+# docs/decisions/0036-clang-tidy-on-session.md
 #
 # Whole families are on, and what is off is listed with the reason:
 #
@@ -65,4 +66,4 @@ CheckOptions:
   bugprone-unused-return-value.AllowCastToVoid: true
 
 # The headers of the libraries that are checked, and no one else's.
-HeaderFilterRegex: 'libs[\\/](core|sim)[\\/](include|src)[\\/]'
+HeaderFilterRegex: 'libs[\\/](core|sim|session)[\\/](include|src)[\\/]'

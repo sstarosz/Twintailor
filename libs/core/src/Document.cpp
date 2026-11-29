@@ -5,8 +5,8 @@
 #include <ranges>
 #include <stdexcept>
 
+#include "twintailor/core/Find.h"
 #include "internal/FieldAccess.h"
-#include "internal/Find.h"
 
 namespace twintailor {
 

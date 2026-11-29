@@ -92,6 +92,17 @@ struct FieldId {
 // What an operation works on.
 using Reference = std::variant<EdgeRef, CornerRef, LineRef, PanelId>;
 
+// Whether something has been chosen for a reference: an operation added from a
+// list has none until then. What was chosen may have been removed since.
+constexpr bool isChosen(const Reference& reference) {
+    return std::visit(
+        [](const auto& named) {
+            if constexpr (requires { named.op; }) return !(named.op == OpId{});
+            else return !(named == PanelId{});
+        },
+        reference);
+}
+
 // Which reference of an operation: its position in references().
 struct ReferenceId {
     std::size_t index = 0;

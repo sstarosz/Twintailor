@@ -5,6 +5,7 @@
 #include "Expect.h"
 #include "twintailor/core/Evaluate.h"
 #include "twintailor/session/Lengths.h"
+#include "LengthSettings.h"
 
 using namespace twintailor;
 

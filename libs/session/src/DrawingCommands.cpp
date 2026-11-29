@@ -1,11 +1,14 @@
-#include "twintailor/session/Commands.h"
+#include "twintailor/session/DrawingCommands.h"
 
 #include <algorithm>
 #include <cmath>
 
 #include "twintailor/core/Drawing.h"
 #include "twintailor/session/Locks.h"
-#include "Corners.h"
+#include "Drags.h"
+#include "Names.h"
+#include "Sewn.h"
+#include "Symmetry.h"
 
 namespace twintailor::session {
 
@@ -13,23 +16,20 @@ namespace {
 
 // "panel1", "panel2" ...: the first name of this kind that is free.
 std::string numberedName(const Document& doc, const std::string& base) {
-    for (int number = 1;; ++number) {
-        const std::string name = base + std::to_string(number);
-        if (!panelNamed(doc, name)) return name;
-    }
+    return firstFreeNumbered(base, 1, [&](const std::string& name) { return panelNamed(doc, name); });
 }
 
 // A point of the shown outline, on the drawn side of a symmetric panel: a
 // mirrored edge runs the other way.
 struct DrawnPoint {
     EdgePoint at;
-    bool wasImage;
+    std::vector<OpId> through;  // the mirrors whose image it was shown in
 };
 DrawnPoint onDrawnSide(const Document& doc, PanelId panel, const EdgePoint& shown) {
     const DrawnEdge drawn = drawnSide(doc, panel, shown.edge);
-    if (!drawn.wasImage) return {{drawn.edge, shown.along}, false};
+    if (!drawn.reversed()) return {{drawn.edge, shown.along}, drawn.through};
     const std::optional<double> number = asNumber(shown.along);
-    return {{drawn.edge, number ? Expr(1.0 - *number) : Expr(1.0) - shown.along}, true};
+    return {{drawn.edge, number ? Expr(1.0 - *number) : Expr(1.0) - shown.along}, drawn.through};
 }
 
 } // namespace
@@ -68,14 +68,14 @@ std::expected<Nothing, std::string> MoveCurveHandle::apply(Document& doc, const 
     // On a symmetric panel, a handle on the mirrored side is the opposite
     // handle of the original edge, moved the mirrored way.
     const DrawnEdge drawn = drawnSide(doc, panel, edge);
-    const bool atEnd = drawn.wasImage ? !endHandle : endHandle;
+    const bool atEnd = drawn.reversed() ? !endHandle : endHandle;
     const Vec2 own = turned(by, -doc.get(panel).angle);
-    const Movement moved = acrossTheMirror(doc, before, panel, {own.x, own.y}, drawn.wasImage, nullptr);
+    const Vec2 moved = acrossTheMirrors(doc, before, panel, own, drawn.through, std::nullopt);
     const OpRef<Bezier> curve = *curveOf(doc, panel, drawn.edge);
     // A Scale after the curve stretches the handle's offset, so the offset moves by the drag divided by it.
     double stretchX = 1.0, stretchY = 1.0;
     bool later = false;
-    for (OpId op : doc.operations(panel)) {
+    for (const OpId op : doc.operations(panel)) {
         if (later && doc.enabled(op))
             if (const Scale* scale = std::get_if<Scale>(&doc.get(op)); scale && asNumber(scale->x) && asNumber(scale->y)) {
                 stretchX *= *asNumber(scale->x);
@@ -86,7 +86,7 @@ std::expected<Nothing, std::string> MoveCurveHandle::apply(Document& doc, const 
     if (stretchX < 1e-9) stretchX = 1.0;
     if (stretchY < 1e-9) stretchY = 1.0;
     const Offset& was = atEnd ? doc.get(curve).endHandle : doc.get(curve).startHandle;
-    const Offset handle{*asNumber(was.x) + moved.dx / stretchX, *asNumber(was.y) + moved.dy / stretchY};
+    const Offset handle{*asNumber(was.x) + moved.x / stretchX, *asNumber(was.y) + moved.y / stretchY};
     doc.set(curve, atEnd ? &Bezier::endHandle : &Bezier::startHandle, handle);
     return Nothing{};
 }
@@ -94,18 +94,14 @@ std::expected<Nothing, std::string> MoveCurveHandle::apply(Document& doc, const 
 std::expected<AddCorner::Done, std::string> AddCorner::apply(Document& doc, const Result&) const {
     // On a symmetric panel the point goes on the half that was drawn, and the mirror makes its image.
     const EdgePoint drawn = onDrawnSide(doc, panel, at).at;
-    const std::vector<SeamId> seams = doc.seams();
-    const bool sewn = std::any_of(seams.begin(), seams.end(), [&](SeamId id) {
-        const Seam& seam = doc.get(id);
-        return (seam.a.panel == panel && seam.a.edge == drawn.edge) || (seam.b.panel == panel && seam.b.edge == drawn.edge);
-    });
+    const bool splitsSeam = sewn(doc, SeamSide{panel, drawn.edge});
     const OpRef<AddPoint> point = doc.add(panel, AddPoint{.at = drawn});
-    return Done{point.corner(), sewn};
+    return Done{point.corner(), splitsSeam};
 }
 
 std::expected<AddLine::Done, std::string> AddLine::apply(Document& doc, const Result&) const {
     const DrawnPoint first = onDrawnSide(doc, panel, from), second = onDrawnSide(doc, panel, to);
-    if (first.wasImage != second.wasImage)
+    if (first.through != second.through)
         return std::unexpected("a line can't cross the mirror of a symmetric panel. Draw it on one half, or switch off \"Applied last\" on the mirror.");
     return Done{doc.add(panel, LineBetween{.from = first.at, .to = second.at})};
 }

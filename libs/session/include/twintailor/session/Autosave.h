@@ -50,7 +50,6 @@ public:
     // `waitSeconds`: how long until a copy that could not be written is tried
     // again, and until what an unfinished edit has changed is copied all the same.
     explicit Autosave(std::string folder, double waitSeconds = 30.0);
-    ~Autosave();  // waits for a copy that is being written
 
     // Writes a copy if the unsaved work has changed since the last one and none
     // is being written. Work that is saved (or undone back to what is) takes the
@@ -89,7 +88,7 @@ private:
     };
     std::optional<AvatarFile> avatar_;
     std::uint64_t numbers_ = 0;  // the highest number used in the folder
-    std::future<std::string> writing_;
+    std::future<std::string> writing_;  // from std::async: an Autosave that goes waits for it
     bool writingAvatar_ = false;         // the copy being written writes the avatar's file too
     bool failed_ = false;                // a copy has failed, and update() has not seen to it
     bool kept_ = false;                  // the folder may hold a copy of this Autosave's

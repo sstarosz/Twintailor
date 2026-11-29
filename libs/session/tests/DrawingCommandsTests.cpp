@@ -143,3 +143,20 @@ TEST_CASE("a panel is split along a line into itself and a new part; a mirror co
     const Bounds box = *bounds(editor.shapes()[start.panel]);
     EXPECT((std::abs(box.max.x - box.min.x - 40.0) < 1e-9), "twice as wide");
 }
+
+TEST_CASE("a free curve that is switched off counts as absent: its handles are not dragged, and the edge can be made a curve again")
+{
+    Box start;
+    Editor editor(start.doc);
+    const auto first = editor.run(CurveEdge{start.panel, start.rect.top()});
+    REQUIRE(first);
+    REQUIRE(editor.run(SwitchLayer{first->curve, false}));
+    const Offset before = editor.document().get(first->curve).startHandle;
+    EXPECT((!editor.run(MoveCurveHandle{start.panel, start.rect.top(), false, {0, 5}})), "there is no handle to drag");
+    EXPECT((asNumber(editor.document().get(first->curve).startHandle.y) == asNumber(before.y)), "the switched-off layer stays as it was");
+    const auto second = editor.run(CurveEdge{start.panel, start.rect.top()});
+    REQUIRE(second);
+    EXPECT((editor.run(MoveCurveHandle{start.panel, start.rect.top(), false, {0, 5}}) &&
+            asNumber(editor.document().get(second->curve).startHandle.y) == 5.0),
+           "the new curve is the one that is shaped");
+}

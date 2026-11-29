@@ -3,7 +3,7 @@
 #include <array>
 
 #include "twintailor/core/Fields.h"
-#include "twintailor/core/Text.h"
+#include "Offering.h"
 
 namespace twintailor::session {
 
@@ -34,7 +34,7 @@ OpData startOf(const Document& doc, PanelId panel, Offer offer) {
     case Offer::RingSector: return RingSector{.innerLength = 70_cm, .sweep = 180_deg, .depth = 60_cm};
     case Offer::Instance: {
         Instance instance{};
-        for (PanelId other : doc.panels())
+        for (const PanelId other : doc.panels())
             if (!(other == panel) && instance.source == PanelId{}) instance.source = other;
         return instance;
     }
@@ -43,10 +43,11 @@ OpData startOf(const Document& doc, PanelId panel, Offer offer) {
     case Offer::Line: return LineBetween{.from = {{}, 0.5}, .to = {{}, 0.5}};
     case Offer::AngledLine: return Line{.from = {}, .angle = 45_deg};
     case Offer::Cut: {
-        // Along the panel's most recent line, if it has one.
+        // Along the panel's latest line that is on, if it has one.
         Cut cut{};
-        for (OpId op : doc.operations(panel))
-            if (std::holds_alternative<Line>(doc.get(op))) cut.along = LineRef{op};
+        for (const OpId op : doc.operations(panel))
+            if (doc.enabled(op) && (std::holds_alternative<Line>(doc.get(op)) || std::holds_alternative<LineBetween>(doc.get(op))))
+                cut.along = LineRef{op};
         return cut;
     }
     case Offer::Mirror: return Mirror{.across = {}};
@@ -73,7 +74,7 @@ Added addOffered(Document& doc, PanelId panel, Offer offer) {
     // An edge, corner or line it needs and has not got yet is chosen next.
     std::optional<ReferenceId> toChoose;
     const std::vector<ReferenceField> slots = references(doc.get(added));
-    if (!slots.empty() && !std::holds_alternative<PanelId>(slots[0].value) && nameOf(slots[0].value, doc) == "nothing chosen") toChoose = slots[0].id;
+    if (!slots.empty() && !std::holds_alternative<PanelId>(slots[0].value) && !isChosen(slots[0].value)) toChoose = slots[0].id;
     return {added, toChoose};
 }
 
