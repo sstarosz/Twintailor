@@ -44,8 +44,8 @@ public:
     // Arranges the mesh again if it is another (`remeshed`) or a panel of it
     // stands elsewhere. Whether it did.
     bool arrange(const Document& doc, bool remeshed);
-    // Forgets the work under way, which is of another document.
-    void drop();
+    // No mesh, and none under way: what there was is of another document.
+    void forget();
 
     // Why a mesh could not be made, the one time it could not.
     std::optional<std::string> takeProblem();

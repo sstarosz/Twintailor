@@ -139,6 +139,12 @@ void Drafting::drop(PanelId panel) {
     }
 }
 
+void Drafting::show(const Document& doc, PanelId panel) {
+    if (selection.panel == panel || !doc.contains(panel)) return;
+    if (selection.has(panel)) join(panel);
+    else selection = {.panel = panel, .corners = {}, .others = {}, .seam = {}};
+}
+
 void Drafting::forget(const Document& doc) {
     draggingCorners_ = false;
     draggingHandle_ = false;
@@ -186,8 +192,7 @@ Outcome Drafting::on(Session& session, const SelectSeam& g) {
 
 Outcome Drafting::on(Session& session, const SelectCorners& g) {
     if (!session.document().contains(g.panel)) return {};
-    if (selection.panel != g.panel) selection.corners.clear();
-    selection.panel = g.panel;
+    show(session.document(), g.panel);
     std::vector<CornerRef>& chosen = selection.corners;
     if (g.how == Pick::Replace) {
         chosen = g.corners;
@@ -205,7 +210,7 @@ Outcome Drafting::on(Session& session, const SewEdges& g) {
     const Document& doc = session.document();
     if (!doc.contains(g.a.panel) || !doc.contains(g.b.panel)) return outcome;
     const Seam seam{.a = g.a, .b = g.b, .reversed = sewsReversed(g.aAlong, g.bAlong)};
-    if (const auto sewn = session.run(AddSeam{seam}); !sewn) outcome.notice = sewn.error();
+    if (const auto sewn = session.run(AddSeam{seam}); !sewn) refuse(outcome, sewn.error());
     return outcome;
 }
 
@@ -256,6 +261,7 @@ Outcome Drafting::on(Session& session, const MoveCorner& g) {
     Outcome outcome;
     const Document& doc = session.document();
     if (!doc.contains(g.panel)) return outcome;
+    if (g.phase == DragPhase::Begin) show(doc, g.panel);
     std::vector<CornerRef>& chosen = selection.corners;
     const auto isSelected = [&](const CornerRef& c) { return std::ranges::contains(chosen, c); };
 
@@ -323,7 +329,7 @@ Outcome Drafting::on(Session& session, const BendEdge& g) {
     tool = Tool::Select;  // so the handles can be dragged straight away
     const Document& doc = session.document();
     if (!doc.contains(g.panel)) return outcome;
-    selection.panel = g.panel;
+    show(doc, g.panel);
     const EdgeRef drawn = drawnSide(doc, g.panel, g.edge).edge;
     if (curveOf(doc, g.panel, drawn) || !session.editor().shapes()[g.panel].contains(drawn)) return outcome;  // a free curve already shows its handles
     taken(session.run(CurveEdge{g.panel, g.edge}), outcome);
@@ -333,7 +339,7 @@ Outcome Drafting::on(Session& session, const BendEdge& g) {
 Outcome Drafting::on(Session& session, const AddPointOn& g) {
     Outcome outcome;
     tool = Tool::Select;  // to drag the new corner straight away
-    selection.panel = g.panel;
+    show(session.document(), g.panel);
     const auto added = session.run(AddCorner{g.panel, {g.at.edge, Expr(g.at.along)}});
     if (taken(added, outcome) && added->splitsSeam)
         outcome.notice = "This edge was sewn: the seam now sews only the part before the new point. Sew the part after it too, if it should be sewn.";
@@ -342,7 +348,7 @@ Outcome Drafting::on(Session& session, const AddPointOn& g) {
 
 Outcome Drafting::on(Session& session, const DrawLine& g) {
     Outcome outcome;
-    selection.panel = g.panel;
+    show(session.document(), g.panel);
     taken(session.run(AddLine{g.panel, {g.from.edge, Expr(g.from.along)}, {g.to.edge, Expr(g.to.along)}}), outcome);
     return outcome;
 }
@@ -376,7 +382,7 @@ Outcome Drafting::on(Session& session, const EditLength& g) {
     Outcome outcome;
     const Document& doc = session.document();
     if (!doc.contains(g.panel)) return outcome;
-    selection.panel = g.panel;
+    show(doc, g.panel);
     const Pattern& shape = session.editor().shapes()[g.panel];
     if (!shape.contains(g.edge)) return outcome;
     // The Length tool (`ownLength`) has done its work once there is a length to type.
@@ -404,7 +410,7 @@ Outcome Drafting::on(Session& session, const UseShapeLength& g) {
     Outcome outcome;
     const Document& doc = session.document();
     if (!doc.contains(g.panel)) return outcome;
-    selection.panel = g.panel;
+    show(doc, g.panel);
     if (!ownLengthsOf(doc, g.panel, drawnSide(doc, g.panel, g.edge).edge).empty()) {
         if (!taken(session.run(typingIn(session), RemoveEdgeLength{g.panel, g.edge}), outcome)) {
             // The edge's own length stays what is typed.
@@ -422,7 +428,7 @@ Outcome Drafting::on(Session& session, const UseShapeLength& g) {
 
 Outcome Drafting::on(Session& session, const CutAway& g) {
     Outcome outcome;
-    selection.panel = g.panel;
+    show(session.document(), g.panel);
     taken(session.run(CutPanel{g.panel, g.line, g.keep}), outcome);
     return outcome;
 }
@@ -430,7 +436,7 @@ Outcome Drafting::on(Session& session, const CutAway& g) {
 Outcome Drafting::on(Session& session, const SplitAt& g) {
     Outcome outcome;
     tool = Tool::Select;
-    selection.panel = g.panel;
+    show(session.document(), g.panel);
     taken(session.run(SplitPanel{g.panel, g.line}), outcome);
     return outcome;
 }
@@ -438,7 +444,7 @@ Outcome Drafting::on(Session& session, const SplitAt& g) {
 Outcome Drafting::on(Session& session, const MirrorAcross& g) {
     Outcome outcome;
     tool = Tool::Select;
-    selection.panel = g.panel;
+    show(session.document(), g.panel);
     taken(session.run(AddMirror{g.panel, g.edge}), outcome);
     return outcome;
 }

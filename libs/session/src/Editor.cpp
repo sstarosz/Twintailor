@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <exception>
 #include <format>
+#include <type_traits>
 #include <utility>
 
 #include "twintailor/core/Drawing.h"
@@ -51,16 +52,37 @@ void keepSeamsInPlace(Document& doc, const Result& before, const Result& after, 
     }
 }
 
-// The first problem in `after` that the outlines before did not have, in words.
-std::string newProblemIn(const Result& after, const Result& before, const Document& changed) {
+// A problem and where it is, in words.
+std::string inWords(const Error& error, const Document& changed) {
+    if (const Param* parameter = std::get_if<Param>(&error.where))
+        return changed.contains(*parameter) ? std::format("{} {}", changed.get(*parameter).name, error.message) : error.message;
+    const OpId operation = std::get<OpId>(error.where);
+    if (!changed.contains(operation)) return error.message;
+    return std::format("in {}, {}: {}", changed.get(changed.panelOf(operation)).name, layerName(operation, changed), error.message);
+}
+
+// Whether the place of a problem worked before the change: a parameter without a problem, or a panel
+// with an outline and without one. A panel that had no outline, or a problem already, did not: mending
+// it may bring out what else is wrong with it.
+bool worked(const Error& error, const Document& changed, const Document& from, const Result& before) {
+    if (const Param* parameter = std::get_if<Param>(&error.where)) return from.contains(*parameter) && !before.failed(*parameter);
+    const OpId operation = std::get<OpId>(error.where);
+    if (!changed.contains(operation)) return false;
+    const PanelId panel = changed.panelOf(operation);
+    const PanelResult* was = findBy(before.panels, panel, &PanelResult::panel);
+    if (!was || was->pattern.edges.empty()) return false;
+    return std::ranges::none_of(from.operations(panel), [&](OpId one) { return before.failed(one); });
+}
+
+// Why a change is refused, in words; empty if it is not. It is when something that worked has a problem
+// after it, or when there are more problems than before.
+std::optional<std::string> refusal(const Result& after, const Document& changed, const Result& before, const Document& from) {
+    for (const Error& error : after.errors)
+        if (worked(error, changed, from, before)) return inWords(error, changed);
+    if (after.errors.size() <= before.errors.size()) return std::nullopt;
     for (const Error& error : after.errors) {
         const bool known = std::ranges::any_of(before.errors, [&](const Error& old) { return old.where == error.where && old.message == error.message; });
-        if (known) continue;
-        if (const Param* parameter = std::get_if<Param>(&error.where))
-            return changed.contains(*parameter) ? std::format("{} {}", changed.get(*parameter).name, error.message) : error.message;
-        const OpId operation = std::get<OpId>(error.where);
-        if (!changed.contains(operation)) return error.message;
-        return std::format("in {}, {}: {}", changed.get(changed.panelOf(operation)).name, layerName(operation, changed), error.message);
+        if (!known) return inWords(error, changed);
     }
     return "it would cause a problem";
 }
@@ -71,14 +93,16 @@ Editor::Editor(Document document) : document_(std::move(document)), shapes_(std:
     placeNewPanels(document_, *shapes_);
 }
 
-void Editor::evaluateAgain() {
-    shapes_ = std::make_shared<const Result>(evaluate(document_));
-    ++shapesVersion_;
+// A document moves between the history and the editor without fail.
+static_assert(std::is_nothrow_move_constructible_v<Document> && std::is_nothrow_move_assignable_v<Document>);
+
+void Editor::makeRoom(std::vector<Kept>& steps) {
+    if (steps.size() == steps.capacity()) steps.reserve(std::max<std::size_t>(16, 2 * steps.capacity()));
 }
 
 // Room for a step is made first: it is the last thing that can fail, and until here nothing has changed.
 void Editor::takeStep(Document&& left) {
-    if (undo_.size() == undo_.capacity()) undo_.reserve(std::max<std::size_t>(16, 2 * undo_.capacity()));
+    makeRoom(undo_);
     undo_.push_back({std::move(left), step_, content_});
     step_ = ++lastStep_;
 }
@@ -94,8 +118,8 @@ std::expected<void, std::string> Editor::make(const Document& from, const std::s
     std::shared_ptr<const Result> shapes = before;
     if (rules.touches == Touches::Shapes) {
         shapes = std::make_shared<const Result>(evaluate(next));
-        if (rules.ifItBreaks == IfItBreaks::Refuse && shapes->errors.size() > before->errors.size())
-            return std::unexpected(newProblemIn(*shapes, *before, next));
+        if (rules.ifItBreaks == IfItBreaks::Refuse)
+            if (std::optional<std::string> why = refusal(*shapes, next, *before, from)) return std::unexpected(std::move(*why));
         if (rules.grows != Grows::WhereDragged) keepSeamsInPlace(next, *before, *shapes, rules.grows);
     }
     placeNewPanels(next, *shapes);
@@ -199,23 +223,29 @@ bool Editor::redo() { return goTo(redo_, undo_); }
 bool Editor::goTo(std::vector<Kept>& from, std::vector<Kept>& to) {
     open_.reset();
     if (from.empty()) return false;
+    // All that can fail comes first: until it is done, nothing has changed.
+    std::shared_ptr<const Result> shapes = std::make_shared<const Result>(evaluate(from.back().document));
+    makeRoom(to);
     Kept& next = from.back();
     to.push_back({std::exchange(document_, std::move(next.document)), std::exchange(step_, next.step), std::exchange(content_, next.content)});
     from.pop_back();
-    evaluateAgain();
+    shapes_ = std::move(shapes);
+    ++shapesVersion_;
     ++version_;
     return true;
 }
 
 void Editor::replace(Document document) {
+    std::shared_ptr<const Result> shapes = std::make_shared<const Result>(evaluate(document));
+    placeNewPanels(document, *shapes);
     open_.reset();
     document_ = std::move(document);
     undo_.clear();
     redo_.clear();
     step_ = ++lastStep_;
     content_ = saved_ = ++lastContent_;
-    evaluateAgain();
-    placeNewPanels(document_, *shapes_);
+    shapes_ = std::move(shapes);
+    ++shapesVersion_;
     ++version_;
 }
 

@@ -244,6 +244,7 @@ TEST_CASE("two edges are sewn once; a locked corner says why, and a length that 
     EXPECT((session.document().seams().size() == 1 && session.editor().shapes().seams.front().sewn()), "two edges are sewn");
     const Outcome again = drafting.handle(session, SewEdges{{back, backRect.left()}, {front, frontRect.right()}});
     EXPECT((session.document().seams().size() == 1 && !again.notice.empty()), "the same two, either way round, are not sewn twice");
+    EXPECT((again.refused), "and it is marked as refused");
 
     const Outcome locked = drafting.handle(session, MoveCorner{front, frontRect.bottomRight(), {}, DragPhase::Begin});
     EXPECT((count<AdjustPoint>(session.document(), front) == 0 && locked.notice.find("formula") != std::string::npos), "a corner a formula places is locked, and says so");
@@ -1503,3 +1504,41 @@ TEST_CASE("a length is typed in one edit: all of it is kept or taken back, and w
     EXPECT((session.editor().shapes()[panel].length(rect.top()) == 30.0), "what was typed after it is taken back");
 }
 
+TEST_CASE("selected corners stay with their panel: work on another panel lets go of them")
+{
+    Document doc;
+    const PanelId left = doc.add(Panel{.name = "left"});
+    const OpRef<Rect> leftRect = doc.add(left, Rect{.width = 10_cm, .height = 10_cm});
+    const PanelId right = doc.add(Panel{.name = "right", .at = {30, 0}});
+    const OpRef<Rect> rect = doc.add(right, Rect{.width = 10_cm, .height = 10_cm});
+    const OpRef<Line> line = doc.add(right, Line{.from = rect.bottomLeft(), .angle = 45_deg});
+    Session session(doc, Threading::OneStepPerAdvance);
+    Drafting drafting;
+    const auto withCorners = [&] { drafting.handle(session, SelectCorners{left, {leftRect.topRight()}, Pick::Replace}); };
+    const OutlinePoint bottom{.edge = rect.bottom(), .along = 0.5, .position = {}}, top{.edge = rect.top(), .along = 0.5, .position = {}};
+    const std::vector<Gesture> work{BendEdge{right, rect.top()},      AddPointOn{right, bottom},     DrawLine{right, bottom, top},
+                                    CutAway{right, line.line(), Cut::Side::Left}, SplitAt{right, line.line()}, MirrorAcross{right, rect.left()},
+                                    EditLength{right, rect.top()},     UseShapeLength{right, rect.top()}};
+    for (const Gesture& gesture : work) {
+        withCorners();
+        drafting.handle(session, gesture);
+        INFO("gesture " << gesture.index());
+        EXPECT((drafting.selection.panel == right && drafting.selection.corners.empty()), "the panel worked on is shown, with no corners of another");
+        EXPECT((drafting.selection.panels() == std::vector<PanelId>{right}), "and it is the one selected, so Delete is about it");
+        drafting.cancelTyping(session);
+        while (session.undo()) {}
+    }
+
+    // On a panel that is selected too, the others stay selected.
+    drafting.handle(session, SelectPanel{right});
+    drafting.handle(session, SelectPanel{left, Pick::Add});
+    withCorners();
+    drafting.handle(session, AddPointOn{right, bottom});
+    EXPECT((drafting.selection.panel == right && drafting.selection.others == std::vector<PanelId>{left} && drafting.selection.corners.empty()),
+           "shown in place of the one that was");
+
+    // A corner dragged is a corner of the panel that is shown.
+    withCorners();
+    drag(drafting, session, MoveCorner{right, rect.bottomRight(), {}, DragPhase::Begin}, 1.0, 0.0);
+    EXPECT((drafting.selection.panel == right && drafting.selection.corners == std::vector<CornerRef>{rect.bottomRight()}), "dragged, it is selected on its panel");
+}

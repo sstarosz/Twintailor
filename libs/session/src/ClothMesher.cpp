@@ -96,9 +96,15 @@ bool ClothMesher::arrange(const Document& doc, bool remeshed) {
     return true;
 }
 
-void ClothMesher::drop() {
+void ClothMesher::forget() {
     if (making_.mesh.valid()) making_.mesh.wait();
     making_ = {};
+    mesh_ = std::make_shared<const sim::ClothMesh>();
+    meshedShapes_ = 0;
+    arranged_.clear();
+    places_.clear();
+    failed_.reset();
+    problem_.reset();
 }
 
 std::optional<std::string> ClothMesher::takeProblem() { return std::exchange(problem_, std::nullopt); }

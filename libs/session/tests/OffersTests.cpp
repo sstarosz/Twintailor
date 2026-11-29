@@ -89,3 +89,18 @@ TEST_CASE("a length for one edge is offered for a shape, and asks for its edge")
     EXPECT((result.ok() && std::get<SetLength>(doc.get(added.operation)).edge == rect.top()), "once the edge is chosen it works");
     EXPECT_NEAR((result[panel].length(rect.top())), (20.0), "the top gets the 20 cm the added length starts at");
 }
+
+TEST_CASE("a cut is along the latest line that is on, however it was drawn")
+{
+    Document doc;
+    const PanelId panel = doc.add(Panel{.name = "piece"});
+    const OpRef<Rect> r = doc.add(panel, Rect{.width = 40_cm, .height = 30_cm});
+    const OpRef<Line> angled = doc.add(panel, Line{.from = r.bottomLeft(), .angle = 30_deg});
+    const OpRef<LineBetween> between = doc.add(panel, LineBetween{.from = {r.bottom(), 0.5}, .to = {r.top(), 0.5}});
+    const Added first = addOffered(doc, panel, Offer::Cut);
+    EXPECT((std::get<Cut>(doc.get(first.operation)).along == between.line() && !first.toChoose), "the line drawn between two points");
+    doc.remove(first.operation);
+    doc.setEnabled(between, false);
+    const Added second = addOffered(doc, panel, Offer::Cut);
+    EXPECT((std::get<Cut>(doc.get(second.operation)).along == angled.line()), "switched off, the one before it");
+}

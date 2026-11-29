@@ -55,7 +55,7 @@ struct Edit {
 
 // What a change may do to the document's problems.
 enum class IfItBreaks {
-    Refuse,  // a change that adds a problem is not made
+    Refuse,  // a change that breaks something that works, or adds a problem, is not made
     Allow,   // made anyway: adding or removing things, where a problem is the honest result
 };
 

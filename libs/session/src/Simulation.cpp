@@ -48,11 +48,17 @@ void Simulation::forget() {
     held_.reset();
 }
 
+// It must not fail: it is how a failure on the cloth's thread is told.
 void Simulation::drop(const char* why) {
     forget();
     failed_ = true;
-    problem_ = why;
-    publish();  // with no cloth, nothing large is copied
+    try {
+        problem_ = why;
+        publish();  // with no cloth, nothing large is copied
+    } catch (const std::exception&) {
+        problem_ = "out of memory";  // short enough for a string to hold without asking for any
+        publish();
+    }
 }
 
 void Simulation::hand(Change change) {
@@ -113,8 +119,12 @@ void Simulation::letGo() {
 }
 
 void Simulation::restore(std::shared_ptr<const sim::ClothMesh> mesh, sim::Placement positions, double time, bool sewing) {
-    hand([this, mesh = std::move(mesh), positions = std::move(positions), time, sewing]() mutable {
-        if (!cloth_) return;
+    hand([this, asked = ++asked_, mesh = std::move(mesh), positions = std::move(positions), time, sewing]() mutable {
+        made_ = asked;
+        if (!cloth_) {
+            publish();  // it failed before this was taken: told of under the new number, or never heard
+            return;
+        }
         sim::Cloth cloth = sim::Cloth::resumed(*mesh, positions, time, !sewing);
         take(std::move(cloth), std::move(mesh));
     });

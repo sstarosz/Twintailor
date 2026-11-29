@@ -15,6 +15,23 @@ bool usesAFormula(const OpData& operation) {
     return std::ranges::any_of(fields(operation), [](const Field& field) { return !asNumber(field.value); });
 }
 
+// Whether a formula's adjustment of `corner` is among the layers that shape `panel`: its own that are
+// on, up to `until`, and those of the panel it is an instance of, or was cut from (up to the cut).
+bool adjustedByAFormula(const Document& doc, PanelId panel, const CornerRef& corner, std::optional<OpId> until = std::nullopt, int depth = 0) {
+    if (depth > 16) return false;  // panels made from each other in a loop
+    for (const OpId op : doc.operations(panel)) {
+        if (op == until) break;
+        if (!doc.enabled(op)) continue;
+        const OpData& data = doc.get(op);
+        if (const AdjustPoint* adjust = std::get_if<AdjustPoint>(&data); adjust && adjust->corner == corner && usesAFormula(data)) return true;
+        if (const Instance* instance = std::get_if<Instance>(&data); instance && doc.contains(instance->source))
+            if (adjustedByAFormula(doc, instance->source, corner, std::nullopt, depth + 1)) return true;
+        if (const Offcut* offcut = std::get_if<Offcut>(&data); offcut && doc.contains(offcut->of.id))
+            if (adjustedByAFormula(doc, doc.panelOf(offcut->of.id), corner, offcut->of.id, depth + 1)) return true;
+    }
+    return false;
+}
+
 } // namespace
 
 std::string cornerLock(const Document& doc, const Result& shapes, PanelId panel, const CornerRef& corner) {
@@ -34,12 +51,8 @@ std::string cornerLock(const Document& doc, const Result& shapes, PanelId panel,
         if (shape.vertices[edge.start].name == drawn || shape.vertices[edge.end].name == drawn)
             return "Locked: this corner is an end of an edge whose length comes from a formula. Change the formula in its layer.";
     }
-    // So does any adjustment already made to it.
-    for (const PanelId anyPanel : doc.panels())
-        for (const OpId op : doc.operations(anyPanel))
-            if (const AdjustPoint* adjust = std::get_if<AdjustPoint>(&doc.get(op)))
-                if (adjust->corner == drawn && usesAFormula(doc.get(op)))
-                    return "Locked: this corner is moved by a formula. Change the formula in its layer.";
+    // So does an adjustment already made to it.
+    if (adjustedByAFormula(doc, panel, drawn)) return "Locked: this corner is moved by a formula. Change the formula in its layer.";
     return {};
 }
 

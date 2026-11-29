@@ -22,13 +22,23 @@
 namespace {
 
 std::atomic<bool> outOfMemory{false};
-thread_local bool spared = false;  // the thread the test runs on
+std::atomic<std::size_t> tooLarge{4096};  // from this size on nothing can be had
+std::atomic<bool> wordy{false};           // the error has many words, which take memory to keep
+thread_local bool spared = false;         // the thread the test runs on
+thread_local long left = -1;              // how many more allocations this thread gets; negative: any number
+thread_local long asked = 0;              // how many this thread has asked for
+
+struct LongWinded : std::bad_alloc {
+    const char* what() const noexcept override { return "a long way of saying that there is no memory left to be had at all"; }
+};
 
 // While there is one, nothing large can be had on any thread but this one.
 // Small things still can: the library's own bookkeeping for its threads.
 struct NoMemoryElsewhere {
-    NoMemoryElsewhere() {
+    explicit NoMemoryElsewhere(std::size_t from = 4096, bool longWinded = false) {
         spared = true;
+        tooLarge = from;
+        wordy = longWinded;
         outOfMemory = true;
     }
     ~NoMemoryElsewhere() { outOfMemory = false; }
@@ -36,10 +46,24 @@ struct NoMemoryElsewhere {
     NoMemoryElsewhere& operator=(const NoMemoryElsewhere&) = delete;
 };
 
+// While there is one, this thread gets so many allocations and then none.
+struct MemoryFor {
+    explicit MemoryFor(long allocations) { left = allocations; }
+    ~MemoryFor() { left = -1; }
+    MemoryFor(const MemoryFor&) = delete;
+    MemoryFor& operator=(const MemoryFor&) = delete;
+};
+
 }  // namespace
 
 void* operator new(std::size_t size) {
-    if (size >= 4096 && outOfMemory && !spared) throw std::bad_alloc();
+    ++asked;
+    if (left == 0) throw std::bad_alloc();
+    if (left > 0) --left;
+    if (outOfMemory && !spared && size >= tooLarge) {
+        if (wordy) throw LongWinded();
+        throw std::bad_alloc();
+    }
     if (void* made = std::malloc(size ? size : 1)) return made;
     throw std::bad_alloc();
 }
@@ -186,4 +210,70 @@ TEST_CASE("an avatar file that runs out of memory on one of the cores gives the 
     while (text.size() < 40u << 20) text += "f 1 2 3\n";
     const NoMemoryElsewhere failing;
     CHECK_THROWS_AS(sim::readObj(text), std::bad_alloc);
+}
+
+TEST_CASE("an undo or a redo that runs out of memory changes nothing")
+{
+    const Square start;
+    Document one = start.doc;
+    const long askedFirst = asked;
+    const Document moved = std::move(one);
+    // A Debug build's containers take memory even to be moved, which they promise cannot fail.
+    if (asked != askedFirst) SKIP("in this build running out of memory in a move ends the program, whatever it does");
+    for (const bool redoing : {false, true})
+        for (long allocations = 0;; ++allocations) {
+            Editor editor(start.doc);
+            REQUIRE(editor.run(SetField{start.width, Expr(90)}));
+            if (redoing) REQUIRE(editor.undo());
+            const auto width = [&] { return *asNumber(editor.document().get(start.width).value); };
+            const double before = redoing ? 100.0 : 90.0, after = redoing ? 90.0 : 100.0;
+            const std::uint64_t step = editor.step();
+            bool failed = false;
+            try {
+                const MemoryFor memory(allocations);
+                static_cast<void>(redoing ? editor.redo() : editor.undo());
+            } catch (const std::bad_alloc&) {
+                failed = true;
+            }
+            if (!failed) break;
+            INFO((redoing ? "redo" : "undo") << " with memory for " << allocations);
+            REQUIRE(editor.document().panels().size() == 1);
+            EXPECT((width() == before && editor.step() == step && (redoing ? editor.canRedo() : editor.canUndo())), "the document and the history are as they were");
+            REQUIRE((redoing ? editor.redo() : editor.undo()));
+            EXPECT((width() == after), "and with memory again it is done");
+        }
+}
+
+TEST_CASE("an error on the cloth's thread whose words cannot be kept is still said, and the program goes on")
+{
+    const Square start;
+    Session session(start.doc, Threading::OwnThread);
+    for (int frame = 0; frame < 1000 && session.meshesMade() == 0; ++frame) {
+        session.update();
+        std::this_thread::sleep_for(std::chrono::milliseconds(5));
+    }
+    REQUIRE(session.meshesMade() == 1);
+    const NoMemoryElsewhere failing(32, true);
+    session.simulate(true);
+    const std::optional<std::string> news = told(session);
+    EXPECT((says(news, "simulation stopped") && says(news, "out of memory")), "told, in words that take no memory");
+    EXPECT((!session.clothShown() && !session.simulating()), "the cloth is gone");
+}
+
+TEST_CASE("a cloth that failed before a restore reached it is still told of")
+{
+    const Square start;
+    const auto mesh = std::make_shared<const sim::ClothMesh>(sim::meshOf(start.doc, evaluate(start.doc)));
+    const sim::Placement at = sim::arranged(start.doc, *mesh);
+    Simulation simulation(Threading::OwnThread);
+    Simulation::News news;
+    {
+        const NoMemoryElsewhere failing;
+        simulation.start(mesh, at, {});
+        simulation.waitForChanges();
+    }
+    // Not heard of yet, and an undo hands a drape back.
+    simulation.restore(mesh, at, 0.0, false);
+    simulation.waitForChanges();
+    EXPECT((simulation.fetch(news) && news.failed && news.problem == "bad allocation"), "told, and why");
 }

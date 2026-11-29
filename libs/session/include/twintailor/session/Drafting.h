@@ -316,6 +316,8 @@ private:
     // `panel` joins the selection as the one shown, or goes out of it; the others stay.
     void join(PanelId panel);
     void drop(PanelId panel);
+    // `panel` is worked on: it is shown, with no corners of another. One that was not selected becomes the only one.
+    void show(const Document& doc, PanelId panel);
     // The edit the drag in progress is made in; and its end, which keeps what it made.
     Edit dragIn(Session& session);
     void endDrag(Session& session);

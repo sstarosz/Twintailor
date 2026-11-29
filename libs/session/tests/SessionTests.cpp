@@ -1206,3 +1206,88 @@ TEST_CASE("a corner dragged past the opposite side and back leaves the drape as 
     for (std::size_t i = 0; i < draped.size(); ++i) off = std::max(off, length(session.cloth().positions[0][i] - draped[i]));
     EXPECT(off < 1e-6, "every particle where it hung");
 }
+
+TEST_CASE("another document's mesh is there as it is opened, so that Play starts from it")
+{
+    Skirt start, other;
+    other.doc.set(other.length, Expr(80));
+    Session session(start.doc, Threading::OneStepPerAdvance);
+    session.update();
+    const std::size_t shorter = session.mesh()->panels.front().points.size();
+    session.open(other.doc);
+    EXPECT((session.mesh()->panels.size() == 1 && session.mesh()->panels.front().points.size() > shorter), "before any frame");
+    session.simulate(true);
+    session.update();
+    EXPECT((session.cloth().mesh && session.cloth().mesh->panels.front().points.size() == session.mesh()->panels.front().points.size()),
+           "and the cloth is of it");
+}
+
+TEST_CASE("an undo brings its drape back also where nothing shows the cloth, so that a save writes it")
+{
+    Skirt start;
+    Session session(start.doc, Threading::OneStepPerAdvance);
+    session.simulate(true);
+    frames(session, 30);
+    session.simulate(false);
+    session.update();
+    const sim::Placement before = session.cloth().positions;
+    const Edit pull = session.begin();
+    REQUIRE(session.preview(pull, PullCloth{start.panel, 0, before.front()[0] + Vec3{0, 0, 15}}));
+    frames(session, 20);
+    session.commit(pull);
+    session.update();
+    REQUIRE(apart(session.cloth().positions, before) > 1.0);
+
+    REQUIRE(session.undo());
+    session.update(false);  // the 3D view is hidden
+    const SceneState saved = session.state();
+    EXPECT((saved.drape && apart({saved.drape->panels.front().at}, before) < 1e-5), "the file holds the drape of the state there is");
+}
+
+TEST_CASE("undone twice before the cloth has told of the first, each state keeps its own drape")
+{
+    Skirt start;
+    start.doc.setParticleDistance(start.panel, 0.7);  // enough particles that the cloth is not done at once
+    Session session(start.doc, Threading::OwnThread);
+    // Frames until the cloth holds still.
+    const auto settle = [&] {
+        std::uint64_t version = 0;
+        for (int still = 0, frame = 0; still < 20 && frame < 2000; ++frame) {
+            session.update();
+            still = session.cloth().version == version ? still + 1 : 0;
+            version = session.cloth().version;
+            std::this_thread::sleep_for(std::chrono::milliseconds(5));
+        }
+    };
+    session.simulate(true);
+    for (int frame = 0; frame < 2000 && !(session.clothShown() && session.cloth().time > 0.2); ++frame) {
+        session.update();
+        std::this_thread::sleep_for(std::chrono::milliseconds(5));
+    }
+    session.simulate(false);
+    settle();
+    const auto pullBy = [&](Vec3 by) {
+        const Edit pull = session.begin();
+        REQUIRE(session.preview(pull, PullCloth{start.panel, 0, session.cloth().positions.front()[0] + by}));
+        for (int frame = 0; frame < 30; ++frame) {
+            session.update();
+            std::this_thread::sleep_for(std::chrono::milliseconds(5));
+        }
+        session.commit(pull);
+        settle();
+    };
+    pullBy({0, 0, 15});
+    const sim::Placement once = session.cloth().positions;
+    pullBy({0, 10, 5});
+    REQUIRE(apart(session.cloth().positions, once) > 1.0);
+
+    REQUIRE(session.undo());
+    session.update();
+    REQUIRE(session.undo());
+    session.update();
+    settle();
+    REQUIRE(session.redo());
+    session.update();
+    settle();
+    EXPECT((apart(session.cloth().positions, once) < 1e-5), "the state between comes back as it was left");
+}

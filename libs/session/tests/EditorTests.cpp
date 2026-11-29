@@ -277,3 +277,37 @@ TEST_CASE("cancelling an edit takes back what it made, leaves none to redo and k
     EXPECT((!editor.cancel(edit)), "an edit that is over takes nothing back");
     EXPECT_NEAR(width(editor, start.panel, start.rect), 90.0, "and leaves the document alone");
 }
+
+TEST_CASE("a change that mends one problem and breaks something that works is refused")
+{
+    Document doc;
+    const Param first = doc.add(Parameter{.name = "first", .value = -1});
+    const Param second = doc.add(Parameter{.name = "second", .value = 10});
+    const PanelId front = doc.add(Panel{.name = "front"});
+    const PanelId back = doc.add(Panel{.name = "back"});
+    const OpRef<Rect> frontRect = doc.add(front, Rect{.width = first, .height = 4_cm});
+    const OpRef<Rect> backRect = doc.add(back, Rect{.width = second, .height = 4_cm});
+    // A layer of the broken panel that is wrong too: unheard of while there is no outline for it.
+    doc.add(front, AdjustPoint{.corner = backRect.topRight(), .dx = 1_cm, .dy = 0_cm});
+    Editor editor(doc);
+    REQUIRE(editor.shapes().errors.size() == 1);
+
+    const auto swapped = editor.change([&](Document& changed) { changed.set(first, Expr(10)), changed.set(second, Expr(-1)); });
+    EXPECT((!swapped && swapped.error().find("back") != std::string::npos), "refused, naming the panel that worked");
+    EXPECT_NEAR(width(editor, back, backRect), 10.0, "and nothing changed");
+
+    const auto mended = editor.change([&](Document& changed) { changed.set(first, Expr(10)); });
+    EXPECT(mended.has_value(), "mending is not refused, though it brings out a problem the broken panel had all along");
+    EXPECT((editor.shapes().errors.size() == 1), "which is shown");
+    EXPECT_NEAR(width(editor, front, frontRect), 10.0, "on the panel that has its outline back");
+}
+
+TEST_CASE("a parameter that worked is not broken by a change that mends another")
+{
+    Document doc;
+    const Param first = doc.add(Parameter{.name = "first", .value = Expr(1) / Expr(0)});
+    const Param second = doc.add(Parameter{.name = "second", .value = 10});
+    Editor editor(doc);
+    const auto swapped = editor.change([&](Document& changed) { changed.set(first, Expr(10)), changed.set(second, Expr(1) / Expr(0)); });
+    EXPECT((!swapped && swapped.error().find("second") != std::string::npos), "refused, naming it");
+}

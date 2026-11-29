@@ -155,7 +155,6 @@ private:
     std::expected<void, std::string> make(const Document& from, const std::shared_ptr<const Result>& before, const Verb& verb, ChangeRules rules,
                                           bool newStep);
     void takeStep(Document&& left);
-    void evaluateAgain();
 
     Document document_;
     std::shared_ptr<const Result> shapes_;
@@ -165,6 +164,7 @@ private:
         std::uint64_t content{};
     };
     std::vector<Kept> undo_, redo_;
+    static void makeRoom(std::vector<Kept>& steps);  // for one more
     // Makes the nearest state kept in `from` the document, and keeps the one there was in `to`; false: none is kept.
     bool goTo(std::vector<Kept>& from, std::vector<Kept>& to);
     // What each preview of an edit starts from.

@@ -121,7 +121,7 @@ void Session::notePreview(Edit edit, std::string_view name) {
 void Session::open(Document document, SceneState state) {
     note("Open a pattern");
     dropCloth();
-    state_->mesher.drop();
+    state_->mesher.forget();
     state_->drapes.clear();
     state_->body.showInstead(nullptr);
     editor_.replace(std::move(document));
@@ -131,7 +131,13 @@ void Session::open(Document document, SceneState state) {
     state_->simulation->leaveOut(state_->scene.frozen);
     followAvatar();
     state_->shownStep = editor_.step();
-    if (drape) hang(*drape);
+    // The mesh is of this document before any frame: the views and Play have no other to start from.
+    if (drape) {
+        hang(*drape);
+    } else {
+        state_->mesher.remesh(editor_, true);
+        state_->mesher.arrange(editor_.document(), true);
+    }
     markSaved();
     ++state_->sceneVersion;
 }
@@ -201,13 +207,21 @@ void Session::hang(const SavedDrape& drape) {
     state_->simulation->resume(mesh, positions, drape.time, drape.sewing, state_->bodyForCloth());
     state_->bodyInUse = state_->bodyNow();
     state_->clothPlaced = mesher.places();
-    // Shown at once, before the cloth's thread has taken it.
+    holdAsTold(mesh, std::move(positions), drape.time, drape.sewing);
+}
+
+// A cloth handed to the thread is the cloth there is from that moment, before the thread has told of
+// it: a state of the history left in between keeps it, and a file holds it.
+void Session::holdAsTold(std::shared_ptr<const sim::ClothMesh> mesh, sim::Placement positions, double time, bool sewing) {
     Simulation::News& cloth = state_->cloth;
-    cloth.mesh = mesh;
+    cloth.mesh = std::move(mesh);
     cloth.positions = std::move(positions);
-    cloth.time = drape.time;
-    cloth.sewing = drape.sewing;
+    cloth.time = time;
+    cloth.sewing = sewing;
+    cloth.open.clear();
     cloth.failed = false;
+    state_->clothMoved = state_->saved.cloth && !clothAsSaved();
+    ++state_->sceneVersion;
 }
 
 bool Session::clothAsSaved() const {
@@ -470,6 +484,9 @@ std::optional<std::string> Session::update(bool meshWanted) {
         news = takeNews();
     } else {
         state_->simulation->run(false);
+        // An undo or redo brings its drape back all the same: a file holds the cloth there is.
+        if (editor_.step() != state_->shownStep) followShapes(false);
+        news = takeNews();
     }
     if (!news) news = std::exchange(state_->toTell, std::nullopt);  // anything else is told next time
     if (news) {
@@ -511,14 +528,15 @@ void Session::followShapes(bool now) {
     if (drapeBack) {
         state_->held.reset();
         // With other panels taking part than took part in it, its seams may stand open: drawn in again.
-        const bool others = !std::ranges::is_permutation(state_->scene.frozen, drapeBack->inactive);
+        const bool sewing = drapeBack->sewing || !std::ranges::is_permutation(state_->scene.frozen, drapeBack->inactive);
         if (simulation.exists()) {
-            simulation.restore(drapeBack->mesh, std::move(drapeBack->positions), drapeBack->time, drapeBack->sewing || others);
+            simulation.restore(drapeBack->mesh, drapeBack->positions, drapeBack->time, sewing);
         } else {  // a Reset or another body ended the cloth
-            simulation.resume(drapeBack->mesh, std::move(drapeBack->positions), drapeBack->time, drapeBack->sewing || others, state_->bodyForCloth());
+            simulation.resume(drapeBack->mesh, drapeBack->positions, drapeBack->time, sewing, state_->bodyForCloth());
             state_->bodyInUse = state_->bodyNow();
         }
         state_->clothPlaced = placed;  // placed as it was then
+        holdAsTold(drapeBack->mesh, std::move(drapeBack->positions), drapeBack->time, sewing);
     }
 
     // The cloth follows the pattern: when the mesh has changed it is carried

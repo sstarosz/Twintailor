@@ -205,7 +205,8 @@ public:
 
     // Brings everything up to date with the document and picks up news from
     // the cloth; call it once a frame. With `meshWanted` false the mesh, the
-    // arrangement and the cloth are left alone (nothing shows them).
+    // arrangement and the cloth are left alone (nothing shows them) and the
+    // cloth holds still, but an undo or redo is followed.
     // Returns a problem to tell the user, if one came up: work in the
     // background that failed (the body, the mesh, the cloth) comes out here,
     // once, and the rest goes on.
@@ -222,6 +223,7 @@ private:
     void keepDrape();  // the cloth as it hangs, for the state of the history it is of
     void dropCloth();  // stops the cloth and forgets it: no undo step
     void hang(const SavedDrape& drape);
+    void holdAsTold(std::shared_ptr<const sim::ClothMesh> mesh, sim::Placement positions, double time, bool sewing);
     bool clothAsSaved() const;
     void forgetTheGone();
     // Follows what has not been followed or heard of yet: after it the cloth held is that of the state there is.

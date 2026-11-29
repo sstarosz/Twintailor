@@ -43,10 +43,11 @@ OpData startOf(const Document& doc, PanelId panel, Offer offer) {
     case Offer::Line: return LineBetween{.from = {{}, 0.5}, .to = {{}, 0.5}};
     case Offer::AngledLine: return Line{.from = {}, .angle = 45_deg};
     case Offer::Cut: {
-        // Along the panel's most recent line, if it has one.
+        // Along the panel's latest line that is on, if it has one.
         Cut cut{};
         for (const OpId op : doc.operations(panel))
-            if (std::holds_alternative<Line>(doc.get(op))) cut.along = LineRef{op};
+            if (doc.enabled(op) && (std::holds_alternative<Line>(doc.get(op)) || std::holds_alternative<LineBetween>(doc.get(op))))
+                cut.along = LineRef{op};
         return cut;
     }
     case Offer::Mirror: return Mirror{.across = {}};
