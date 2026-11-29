@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <utility>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -65,17 +66,32 @@ TEST_CASE("on a panel with two mirrors, a corner dragged in any quarter follows 
     }
 }
 
-TEST_CASE("a corner on one of two axes slides along it, and the corner on both stays")
+TEST_CASE("a corner on one of two axes slides along it")
 {
     const Quarter q;
     Session session(q.doc, Threading::OneStepPerAdvance);
-    REQUIRE(session.run(MoveCorners{.panel = q.panel, .corners = {q.rect.bottomLeft()}, .by = {1, 1}}));
-    EXPECT(near(session.editor().shapes()[q.panel].position(q.rect.bottomLeft()), {0, 0}), "the middle of the panel stays");
-
-    const CornerRef image = q.bottom.image(q.left.image(q.rect.bottomRight()));  // on the bottom axis, left of the middle
+    const CornerRef image = q.left.image(q.rect.bottomRight());  // on the bottom axis, left of the middle
     REQUIRE(session.run(MoveCorners{.panel = q.panel, .corners = {image}, .by = {-2, 3}}));
     const Pattern& shape = session.editor().shapes()[q.panel];
-    EXPECT((near(shape.position(q.rect.bottomRight()), {12, 0}) && shape.axes.size() == 2), "it slides out along the axis, and not off it");
+    EXPECT((near(shape.position(image), {-12, 0}) && near(shape.position(q.rect.bottomRight()), {12, 0})), "it slides out along the axis, and not off it");
+
+    REQUIRE(session.run(MoveCorners{.panel = q.panel, .corners = {q.rect.topLeft()}, .by = {5, 1}}));
+    EXPECT((near(session.editor().shapes()[q.panel].position(q.rect.topLeft()), {0, 11})), "and so does one on the other axis");
+}
+
+TEST_CASE("a quarter has cloth, and a length given to an edge that ends on a fold keeps that end")
+{
+    const Quarter q;
+    Session session(q.doc, Threading::OneStepPerAdvance);
+    session.update();
+    const sim::PanelMesh& cloth = session.mesh()->panels.front();
+    EXPECT((cloth.problem.empty() && !cloth.triangles.empty()), "it is meshed whole");
+
+    for (const auto& [edge, keeping] : {std::pair{q.rect.top(), SetLength::Keeping::End}, std::pair{q.rect.right(), SetLength::Keeping::Start}}) {
+        const auto given = session.run(GiveEdgeLength{q.panel, edge});
+        REQUIRE(given);
+        EXPECT((session.document().get(given->layer).keeping == keeping), "the end on the fold stays");
+    }
 }
 
 TEST_CASE("on a panel with two mirrors, a curve's handle follows the mouse in a mirrored quarter, and a line may not join two quarters")

@@ -36,7 +36,7 @@ DrawnEdge drawnSide(const Document& doc, PanelId panel, const EdgeRef& edge);
 // A movement in the panel's own coordinates, as it comes to the drawn side: made
 // where the image of the mirrors `through` is, it is mirrored back by each. With
 // `position`, where the drawn point is, a point on a mirror's axis only slides
-// along it, and one on two axes that cross stays.
+// along it.
 Vec2 acrossTheMirrors(const Document& doc, const Result& shapes, PanelId panel, Vec2 moved, const std::vector<OpId>& through, std::optional<Vec2> position);
 
 } // namespace twintailor::session

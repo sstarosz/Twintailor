@@ -44,7 +44,8 @@ read from a mesh: it is +Z with Y up, and -Y with Z up, as Blender has it.
 
 - **Patterns in 2D**: rectangles, circles, rings, points added on any edge
   (the Point tool) to shape a shoulder, a waist or an armhole, free curves, internal
-  lines, cuts and splits, mirrors that keep both halves in step, instances
+  lines, cuts and splits, mirrors that keep both halves in step (also two, for a
+  piece drawn as a quarter), instances
   and mirrored instances, moving single corners or groups of them, and
   scaling a panel along its own x and y (the scale gizmo changes the lengths
   of its rectangle, circle or ring, or a Scale layer), and giving any one

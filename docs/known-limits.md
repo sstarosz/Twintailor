@@ -60,9 +60,6 @@ What comes next is in the [roadmap](../ROADMAP.md).
 
 ## Editing
 
-- A quarter of a pattern, mirrored across two sides that meet, gets no cloth:
-  the second mirror leaves the first one's image of its edge inside the
-  outline, which then crosses itself. Draw a half and mirror it once.
 - A corner can be dragged, or a value typed, so that an outline crosses itself.
   Nothing refuses it: the panel has no cloth until the shape is put right. Its
   drape waits for that, but it is not saved with the file, and after an undo or

@@ -18,7 +18,7 @@ the mouse and the history showed. Each needed a choice about how it behaves.
   dragged, and Curve gives the edge a new one.
 - A panel may have several mirrors applied last. What is done in the image of
   any of them is done on the drawn side, through each (`drawnSide`,
-  `acrossTheMirrors`); a point on two axes that cross stays.
+  `acrossTheMirrors`).
 - One panel is turned and scaled about the spot its gizmo stands on, the middle
   of its own box turned with it (`middleOfPanels`).
 
@@ -36,6 +36,4 @@ the mouse and the history showed. Each needed a choice about how it behaves.
 
 ## What we gave up
 
-A drag cut off by a key must be begun again with the mouse. Two mirrors across
-two sides of a quarter still leave an outline that cannot be meshed
-([`known-limits.md`](../known-limits.md)): joining them is a change of `core`.
+A drag cut off by a key must be begun again with the mouse.

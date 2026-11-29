@@ -224,10 +224,17 @@ struct Offcut {
 };
 
 // Completes a half outline by reflecting it across one of its straight
-// edges. That edge disappears; everything else exists twice: the original
-// keeps its name, the copy is mirror.image(name).
+// edges. The whole straight side that edge is part of disappears, with the
+// corners between its pieces; everything else exists twice: the original keeps
+// its name, the copy is mirror.image(name).
 //
 //   Mirror{.across = half.left()}
+//
+// A panel may have several: a quarter is mirrored across one side, then across
+// the other, whose two halves are one side by then.
+//
+//   OpRef<Mirror> first = doc.add(panel, Mirror{.across = quarter.left()});
+//   doc.add(panel, Mirror{.across = quarter.bottom()});
 //
 // By default a mirror is applied last, after every other operation of its
 // panel wherever it stands in the list. So you keep working on the half you

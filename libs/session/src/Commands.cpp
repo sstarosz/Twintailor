@@ -47,20 +47,15 @@ namespace {
 // move.
 SetLength::Keeping keepingFor(const Document& doc, PanelId panel, const EdgeRef& drawn, const Pattern& shape) {
     if (!shape.contains(drawn)) return SetLength::Keeping::Middle;
+    const std::vector<OpId> mirrors = mirrorsOf(doc, panel);
+    const auto onFold = [&](uint32_t corner) {
+        return std::ranges::any_of(shape.axes, [&](const SymmetryAxis& axis) {
+            return std::ranges::contains(mirrors, axis.mirror) && distanceToSegment(shape.vertices[corner].position, axis.start, axis.end) < 1e-6;
+        });
+    };
     const Edge& edge = shape.edge(drawn);
-    for (const OpId mirror : mirrorsOf(doc, panel)) {
-        // The mirror's own edge is gone from the finished outline: look at the half it was made from.
-        const Pattern half = outlineBefore(doc, mirror);
-        const EdgeRef& across = doc.get(OpRef<Mirror>(mirror)).across;
-        if (!half.contains(across)) continue;
-        const Edge& fold = half.edge(across);
-        const auto onFold = [&](uint32_t corner) {
-            const CornerRef& name = shape.vertices[corner].name;
-            return half.vertices[fold.start].name == name || half.vertices[fold.end].name == name;
-        };
-        if (onFold(edge.start)) return SetLength::Keeping::Start;
-        if (onFold(edge.end)) return SetLength::Keeping::End;
-    }
+    if (onFold(edge.start)) return SetLength::Keeping::Start;
+    if (onFold(edge.end)) return SetLength::Keeping::End;
     return SetLength::Keeping::Middle;
 }
 

@@ -64,3 +64,4 @@ Write "reason not recorded" rather than guessing one.
 | 0032 | [A body is a surface, and there is one type for it](0032-a-body-is-a-surface.md) | 28 November 2026 |
 | 0033 | [Sim is checked too, and const and constexpr are asked for](0033-clang-tidy-on-sim-and-const.md) | 28 November 2026 |
 | 0034 | [A drag that was cut off is over, and what editing keeps](0034-a-drag-cut-off-is-over.md) | 29 November 2026 |
+| 0035 | [A mirror folds along the whole straight side](0035-a-mirror-folds-along-the-whole-side.md) | 29 November 2026 |
