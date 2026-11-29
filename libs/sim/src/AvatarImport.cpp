@@ -2,6 +2,10 @@
 
 #include <algorithm>
 #include <cmath>
+#include <utility>
+#include <vector>
+
+#include "Faces.h"
 
 namespace twintailor::sim {
 
@@ -11,7 +15,7 @@ constexpr double shortestPerson = 120.0, tallestPerson = 230.0;  // cm
 constexpr double usualPerson = 170.0;
 constexpr double barelyLonger = 0.9;  // a side this much of the longest counts as long as it
 
-Vec3 directionOf(Axis axis) {
+constexpr Vec3 directionOf(Axis axis) {
     switch (axis) {
     case Axis::X: return {1, 0, 0};
     case Axis::Y: return {0, 1, 0};
@@ -26,30 +30,41 @@ Vec3 directionOf(Axis axis) {
 // The file's directions that become the document's x, y and z.
 struct Frame {
     Vec3 right, up, facing;
-    explicit Frame(const AvatarImport& how) : up(directionOf(how.up)), facing(directionOf(how.facing)) { right = cross(up, facing); }
-    Vec3 turn(Vec3 file) const { return {dot(file, right), dot(file, up), dot(file, facing)}; }
-    Vec3 turnBack(Vec3 here) const { return right * here.x + up * here.y + facing * here.z; }
+    constexpr explicit Frame(const AvatarImport& how) : up(directionOf(how.up)), facing(directionOf(how.facing)) { right = cross(up, facing); }
+    constexpr Vec3 turn(Vec3 file) const { return {dot(file, right), dot(file, up), dot(file, facing)}; }
+    constexpr Vec3 turnBack(Vec3 here) const { return right * here.x + up * here.y + facing * here.z; }
 };
 
-struct Box {
-    Vec3 low, high;
-};
-
-Box boxOf(const std::vector<Vec3>& points) {
-    if (points.empty()) return {};
-    Box box{points.front(), points.front()};
-    for (const Vec3& p : points) {
-        box.low = {std::min(box.low.x, p.x), std::min(box.low.y, p.y), std::min(box.low.z, p.z)};
-        box.high = {std::max(box.high.x, p.x), std::max(box.high.y, p.y), std::max(box.high.z, p.z)};
-    }
-    return box;
+// `how` with `moved` set so that a surface whose faces lie in the box `own`, as
+// its file has it, stands on the floor in the middle of x and z.
+AvatarImport stoodOn(const Bounds3& own, AvatarImport how) {
+    // The file's box, turned: its corners stay corners, as the turn only swaps and flips axes.
+    const Frame frame(how);
+    const std::array corners{frame.turn(own.min) * how.cmPerUnit(), frame.turn(own.max) * how.cmPerUnit()};
+    const Bounds3 box = *bounds(corners);
+    how.moved = {-box.middle().x, -box.min.y, -box.middle().z};
+    return how;
 }
 
 } // namespace
 
-Vec3 sizeOf(const Surface& file) {
-    const Box box = boxOf(file.points);
-    return box.high - box.low;
+Bounds3 boxOfFaces(const BodySurface& surface) {
+    if (surface.triangles.empty()) return {};
+    // The points are marked and then taken once each: faces name every point
+    // several times over, and a body can have millions of them.
+    std::vector<char> used(surface.points.size(), 0);
+    for (const std::array<std::uint32_t, 3>& triangle : surface.triangles)
+        for (const std::uint32_t corner : triangle) used[corner] = 1;
+    const Vec3 first = surface.points[surface.triangles.front().front()];
+    Bounds3 box{first, first};
+    for (std::size_t i = 0; i < used.size(); ++i)
+        if (used[i]) box.include(surface.points[i]);
+    return box;
+}
+
+Vec3 sizeOf(const BodySurface& file) {
+    const Bounds3 box = boxOfFaces(file);
+    return box.max - box.min;
 }
 
 double along(Vec3 size, Axis axis) { return std::abs(dot(size, directionOf(axis))); }
@@ -62,8 +77,9 @@ Axis usualFacing(Axis up) {
     }
 }
 
-AvatarImport guessImport(const Surface& file) {
-    const Vec3 size = sizeOf(file);
+AvatarImport guessImport(const BodySurface& file) {
+    const Bounds3 own = boxOfFaces(file);
+    const Vec3 size = own.max - own.min;
     const double longest = std::max({size.x, size.y, size.z});
     AvatarImport how;
     how.up = size.y >= barelyLonger * longest ? Axis::Y : size.z >= barelyLonger * longest ? Axis::Z : Axis::X;
@@ -77,31 +93,26 @@ AvatarImport guessImport(const Surface& file) {
         const double nearest = tall * how.unit;
         if (nearest < shortestPerson || nearest > tallestPerson) how.rescale = usualPerson / nearest;
     }
-    return standing(file, how);
+    return stoodOn(own, how);
 }
 
-AvatarImport standing(const Surface& file, AvatarImport how) {
-    // The file's box, turned: its corners stay corners, as the turn only swaps and flips axes.
-    const Box own = boxOf(file.points);
-    const Frame frame(how);
-    const Box box = boxOf({frame.turn(own.low) * how.cmPerUnit(), frame.turn(own.high) * how.cmPerUnit()});
-    how.moved = {-(box.low.x + box.high.x) / 2.0, -box.low.y, -(box.low.z + box.high.z) / 2.0};
-    return how;
-}
+AvatarImport standing(const BodySurface& file, AvatarImport how) { return stoodOn(boxOfFaces(file), how); }
 
-Surface imported(const Surface& file, const AvatarImport& how) {
+BodySurface imported(const BodySurface& file, const AvatarImport& how) {
     const Frame frame(how);
-    const Vec3 moved{how.moved.x, how.moved.y, how.moved.z};
-    Surface surface{.points = {}, .triangles = file.triangles};
+    BodySurface surface{.points = {}, .triangles = file.triangles};
     surface.points.reserve(file.points.size());
     const double scale = how.cmPerUnit();
-    for (const Vec3& p : file.points) surface.points.push_back(frame.turn(p) * scale + moved);
+    for (const Vec3& p : file.points) surface.points.push_back(frame.turn(p) * scale + how.moved);
     return surface;
 }
 
+Avatar avatarOf(const BodySurface& file, std::string name, const AvatarImport& readAs) {
+    return {.name = std::move(name), .surface = imported(file, readAs), .readAs = readAs};
+}
+
 Vec3 inFile(const AvatarImport& how, Vec3 point) {
-    const Vec3 moved{how.moved.x, how.moved.y, how.moved.z};
-    return Frame(how).turnBack((point - moved) * (1.0 / how.cmPerUnit()));
+    return Frame(how).turnBack((point - how.moved) * (1.0 / how.cmPerUnit()));
 }
 
 Vec3 directionInFile(const AvatarImport& how, Vec3 direction) { return Frame(how).turnBack(direction); }

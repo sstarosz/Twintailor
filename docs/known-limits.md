@@ -17,6 +17,9 @@ What comes next is in the [roadmap](../ROADMAP.md).
   wrap bends it, each particle keeping its distance from where the panel was
   arranged; cloth that hangs far from there may go into the body or other
   cloth until the simulation runs (press Reset to start flat on the curve).
+- After a panel grows by much (about a third), the new strip of its cloth can
+  look jagged, with sides several times too long, until the cloth is played; it
+  settles within a second.
 - Undo and redo bring back the drape of the last 64 states.
 - The avatar's armpits pinch a top without sleeves (sample 6) at its
   underarm points: a few edges there stretch up to about 30 %.
@@ -56,6 +59,11 @@ What comes next is in the [roadmap](../ROADMAP.md).
 
 ## Editing
 
+- A corner can be dragged, or a value typed, so that an outline crosses itself.
+  Nothing refuses it: the panel has no cloth until the shape is put right. Its
+  drape waits for that, but it is not saved with the file, and after an undo or
+  redo to a state where the panel has no cloth it starts flat when mended. A
+  wrap changed while the panel has no cloth is not bent into the waiting drape.
 - Delete on a corner works only for corners added with the Point tool; any
   other corner is part of a shape, and the help line names the layer to
   change or remove. Deleting a panel that an instance or a seam uses

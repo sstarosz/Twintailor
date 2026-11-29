@@ -45,6 +45,7 @@
 #include "twintailor/sim/AvatarImport.h"
 #include "twintailor/sim/Body.h"
 #include "twintailor/sim/Layout.h"
+#include "twintailor/sim/ObjRead.h"
 
 namespace twintailor::ui {
 
@@ -82,14 +83,14 @@ const char* const playingHint = "Playing: drag the cloth in 3D to pull it.";
 const char* const waitingHint = "Preparing the avatar. The cloth starts when it is ready.";
 
 // The surface in an OBJ file, in the file's own numbers; or why there is none.
-std::expected<sim::Surface, QString> readSurface(const QString& path) {
-    sim::LoadedSurface loaded = sim::loadObj(path.toStdString());
-    if (!loaded.problem.empty()) return std::unexpected(QString::fromStdString(loaded.problem) + ". Choose another Wavefront OBJ file.");
-    return std::move(loaded.surface);
+std::expected<BodySurface, QString> readSurface(const QString& path) {
+    std::expected<BodySurface, std::string> read = sim::loadObj(path.toStdString());
+    if (!read) return std::unexpected(QString::fromStdString(read.error()) + ". Choose another Wavefront OBJ file.");
+    return std::move(*read);
 }
 
 // A surface read from `path` as an avatar, named as the file is.
-std::shared_ptr<const Avatar> avatarFrom(const sim::Surface& file, const QString& path, const AvatarImport& readAs) {
+std::shared_ptr<const Avatar> avatarFrom(const BodySurface& file, const QString& path, const AvatarImport& readAs) {
     return std::make_shared<const Avatar>(sim::avatarOf(file, QFileInfo(path).fileName().toStdString(), readAs));
 }
 
@@ -844,7 +845,7 @@ void MainWindow::showUnsaved() {
 
 bool MainWindow::loadAvatar(const QString& path, const AvatarImport& readAs) {
     session_.note("Read an avatar file");
-    const std::expected<sim::Surface, QString> file = readSurface(path);
+    const std::expected<BodySurface, QString> file = readSurface(path);
     if (!file) {
         say(file.error(), true);
         return false;
@@ -895,20 +896,20 @@ void MainWindow::chooseAvatar(const QString& path) {
     sayAtOnce("Reading " + QFileInfo(path).fileName() + "…");
     const Waiting waiting;
     session_.note("Read an avatar file");
-    std::expected<sim::Surface, QString> read = readSurface(path);
+    std::expected<BodySurface, QString> read = readSurface(path);
     if (!read) {
         say(read.error(), true);
         return;
     }
     // Read once: kept while the dialog is open, for the preview and for OK.
-    const auto file = std::make_shared<const sim::Surface>(std::move(*read));
+    const auto file = std::make_shared<const BodySurface>(std::move(*read));
     choosing_ = holdTheRest();  // before the dialog is made: what is its own stays usable
     auto* dialog = new AvatarDialog(sim::sizeOf(*file), sim::guessImport(*file), this);
     choosing_->dialog = dialog;
     dialog->setObjectName("avatarImport");
     dialog->setAttribute(Qt::WA_DeleteOnClose);
     const auto preview = [this, file](const AvatarImport& chosen) {
-        session_.previewBody(std::make_shared<const sim::Surface>(sim::imported(*file, sim::standing(*file, chosen))));
+        session_.previewBody(std::make_shared<const BodySurface>(sim::imported(*file, sim::standing(*file, chosen))));
         showSpace();
     };
     connect(dialog, &AvatarDialog::changed, this, preview);
@@ -978,7 +979,7 @@ void MainWindow::openSample(std::size_t index) {
     Document document = sample.build();
     // The project's avatars are read as they are: in cm, y up, where they should stand.
     const QString path = assetsFolder() + "/" + sample.avatar;
-    const std::expected<sim::Surface, QString> file = readSurface(path);
+    const std::expected<BodySurface, QString> file = readSurface(path);
     if (file) document.setAvatar(avatarFrom(*file, path, {}));
     open(std::move(document), sample.name);
     if (!file) say(file.error(), true);  // opened all the same, on the body that was there

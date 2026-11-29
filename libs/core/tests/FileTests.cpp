@@ -95,8 +95,8 @@ TEST_CASE("the avatar is saved in the file: one file holds the whole scene")
 
     // A tetrahedron, with numbers that need all their digits.
     const Avatar made{.name = "my \"own\" body.obj",
-                      .points = {{-6.312365, 0.0, 1.0 / 3.0}, {10, 0, 0}, {0, 158.25, 0}, {0, 0, -1e-7}},
-                      .triangles = {{0, 2, 1}, {0, 1, 3}, {0, 3, 2}, {1, 2, 3}}};
+                      .surface = {.points = {{-6.312365, 0.0, 1.0 / 3.0}, {10, 0, 0}, {0, 158.25, 0}, {0, 0, -1e-7}},
+                                  .triangles = {{0, 2, 1}, {0, 1, 3}, {0, 3, 2}, {1, 2, 3}}}};
     doc.setAvatar(std::make_shared<const Avatar>(made));
     const Document copy = doc;
     EXPECT((copy.avatar() == doc.avatar()), "a copy of the document shares it: no triangle is copied");
@@ -135,7 +135,7 @@ TEST_CASE("the avatar is saved in the file: one file holds the whole scene")
 TEST_CASE("how the avatar's file was read is saved with it; one read as it is says nothing of it")
 {
     Document doc;
-    Avatar made{.name = "me.obj", .points = {{0, 0, 0}, {10, 0, 0}, {0, 170, 0}}, .triangles = {{0, 1, 2}}};
+    Avatar made{.name = "me.obj", .surface = {.points = {{0, 0, 0}, {10, 0, 0}, {0, 170, 0}}, .triangles = {{0, 1, 2}}}};
     doc.setAvatar(std::make_shared<const Avatar>(made));
     EXPECT((toText(doc).find("import") == std::string::npos), "no line for the plain one");
 
@@ -530,8 +530,8 @@ TEST_CASE("the kept trousers open, with their lengths, seams and avatar")
     EXPECT_NEAR(shapes[leftFront].length(frontBody.top()), (19.0), "the left leg, a mirrored instance");
     EXPECT((doc.get(front).name == "right front" && doc.get(front).arrangement.at.x == -11.5 && doc.get(front).arrangement.wrap == 180.0), "where it stands in space");
     REQUIRE(doc.avatar());
-    EXPECT((doc.avatar()->name == "avatar.obj" && doc.avatar()->points.size() == 4 && doc.avatar()->triangles.size() == 4 &&
-            doc.avatar()->points[0] == Vec3{-6.312365, 0.0, 7.981731}),
+    EXPECT((doc.avatar()->name == "avatar.obj" && doc.avatar()->surface.points.size() == 4 && doc.avatar()->surface.triangles.size() == 4 &&
+            doc.avatar()->surface.points[0] == Vec3{-6.312365, 0.0, 7.981731}),
            "its avatar, out of the file");
 
     // And its formulas are formulas still: a wider waist.
@@ -646,8 +646,7 @@ TEST_CASE("a file is written to the letter")
     doc.add(rest, Offcut{.of = cut});
     const SeamId seam = doc.add(Seam{.a = {half, mirror.image(rect.top())}, .b = {twin, rect.bottom()}, .reversed = true});
     doc.setAvatar(std::make_shared<const Avatar>(Avatar{.name = "me.obj",
-                                                        .points = {{0, 0, 0}, {100000, 1.0 / 7.0, -1e-9}, {0.1, 1e21, -0.0}},
-                                                        .triangles = {{0, 1, 2}},
+                                                        .surface = {.points = {{0, 0, 0}, {100000, 1.0 / 7.0, -1e-9}, {0.1, 1e21, -0.0}}, .triangles = {{0, 1, 2}}},
                                                         .readAs = {.unit = 2.54, .rescale = 1.0 / 3.0, .up = Axis::Z, .facing = Axis::MinusY, .moved = {1, -2.5, 100000}}}));
     const SceneState state{.frozen = {twin},
                            .hidden = {rest},

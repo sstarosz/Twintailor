@@ -11,7 +11,6 @@
 #include "Helpers.h"
 #include "twintailor/core/Document.h"
 #include "twintailor/core/Evaluate.h"
-#include "twintailor/sim/Body.h"
 #include "twintailor/sim/Cloth.h"
 #include "twintailor/sim/Layout.h"
 #include "twintailor/sim/Mesh.h"

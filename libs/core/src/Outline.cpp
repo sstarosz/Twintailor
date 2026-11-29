@@ -131,7 +131,7 @@ Problem scale(Pattern& pattern, double x, double y) {
         return "a whole circle can only be scaled evenly: give x and y the same scale, or change its radius instead";
     const std::optional<Bounds> box = bounds(pattern);
     if (!box) return std::nullopt;
-    const Vec2 middle = (box->min + box->max) * 0.5;
+    const Vec2 middle = box->middle();
     forEachPoint(pattern, [&](Vec2& p) { p = {middle.x + (p.x - middle.x) * x, middle.y + (p.y - middle.y) * y}; });
     for (Edge& e : pattern.edges) {
         if (!e.arc) continue;

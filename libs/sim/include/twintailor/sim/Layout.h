@@ -99,9 +99,9 @@ struct Moved {
     Motion motion;
 };
 
-// Every particle where its panel's arrangement puts it: the panel is bent
-// by its wrap, rolled, tilted and turned about its centre, and its centre
-// put at the arrangement's position.
+// Every particle where its panel's arrangement puts it: the panel is bent by
+// its wrap, rolled, tilted and turned about its anchor, and its anchor put at
+// the arrangement's place.
 Placement arranged(const Document& doc, const ClothMesh& cloth);
 
 } // namespace twintailor::sim

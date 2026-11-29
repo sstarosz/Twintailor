@@ -5,7 +5,7 @@
 #include <cmath>
 #include <exception>
 #include <limits>
-#include <numeric>
+#include <numbers>
 #include <optional>
 
 #include <CDT.h>
@@ -19,15 +19,9 @@ namespace {
 constexpr double weld = 1e-6;         // points closer than this are one point
 constexpr std::size_t mostPoints = 400000;
 constexpr std::size_t mostAlongTheOutline = 20000;
+constexpr std::size_t fewestRoundALoop = 3;  // pieces of an edge that ends where it starts: fewer enclose nothing
 constexpr const char* panelTooLarge = "the particle distance is too small for a panel this large";
-
-double distanceToSegment(Vec2 p, Vec2 a, Vec2 b) {
-    const double dx = b.x - a.x, dy = b.y - a.y;
-    const double lengthSquared = dx * dx + dy * dy;
-    double t = lengthSquared > 0.0 ? ((p.x - a.x) * dx + (p.y - a.y) * dy) / lengthSquared : 0.0;
-    t = std::clamp(t, 0.0, 1.0);
-    return std::hypot(p.x - (a.x + dx * t), p.y - (a.y + dy * t));
-}
+constexpr const char* outlineCrosses = "the outline crosses itself, so it cannot be meshed";
 
 double lengthOf(const std::vector<Vec2>& line) {
     double sum = 0.0;
@@ -45,20 +39,40 @@ std::size_t piecesOf(double length, double distance) {
     return pieces > 1.0 ? static_cast<std::size_t>(pieces) : 1;
 }
 
-// An edge as straight pieces, close enough for particles that far apart.
-std::vector<Vec2> lineOf(const Pattern& pattern, const Edge& edge, double distance) {
-    return edgePoints(pattern, edge, std::min(0.01, distance / 50.0));
+// An edge of an outline that gets particles, as straight pieces.
+struct OutlineEdge {
+    const Edge* edge;
+    std::vector<Vec2> line;
+    double length;
+    bool closed;  // it ends where it starts
+};
+
+// A panel's outline as it is meshed: how far apart its particles are, and its
+// edges, close enough to their curves for particles that far apart. A full
+// ring's closing slit and an edge squeezed to nothing get none.
+struct Outline {
+    double distance;
+    std::vector<OutlineEdge> edges;
+};
+
+Outline outlineOf(const Pattern& pattern, double distance) {
+    Outline outline{distance, {}};
+    for (const Edge& edge : pattern.edges) {
+        if (edge.seam) continue;
+        std::vector<Vec2> line = edgePoints(pattern, edge, std::min(0.01, distance / 50.0));
+        const bool closed = length(pattern.vertices[edge.start].position - pattern.vertices[edge.end].position) < weld;
+        const double along = lengthOf(line);
+        if (along >= weld) outline.edges.push_back({&edge, std::move(line), along, closed});
+    }
+    return outline;
 }
 
 // Whether the outline needs more pieces than a mesh may have, by its own
 // lengths alone.
-bool tooLongToMesh(const Pattern& pattern, double distance) {
+bool tooLongToMesh(const Outline& outline) {
     std::size_t along = 0;
-    for (const Edge& edge : pattern.edges) {
-        if (edge.seam) continue;
-        const double length = lengthOf(lineOf(pattern, edge, distance));
-        if (length < weld) continue;  // an edge squeezed to nothing
-        along += piecesOf(length, distance);
+    for (const OutlineEdge& side : outline.edges) {
+        along += piecesOf(side.length, outline.distance);
         if (along > mostAlongTheOutline) return true;
     }
     return false;
@@ -78,8 +92,7 @@ std::vector<Vec2> spreadAlong(const std::vector<Vec2>& line, std::size_t pieces)
         }
         const double span = length(line[segment] - line[segment - 1]);
         const double t = span > 0.0 ? std::clamp((target - before) / span, 0.0, 1.0) : 0.0;
-        points.push_back({line[segment - 1].x + (line[segment].x - line[segment - 1].x) * t,
-                          line[segment - 1].y + (line[segment].y - line[segment - 1].y) * t});
+        points.push_back(line[segment - 1] + (line[segment] - line[segment - 1]) * t);
     }
     return points;
 }
@@ -98,12 +111,14 @@ struct EdgeKey {
 
 // How many pieces each sewn edge is divided into. Edges joined by seams,
 // directly or through other seams, share one count: that of the longest,
-// cut as finely as the finest panel among them asks. A seam to a panel that is
-// too large to mesh counts for nothing: its other side is cut as if alone.
+// cut as finely as the finest panel among them asks, and into no fewer than a
+// closed edge among them needs. A seam to a panel that is too large to mesh
+// counts for nothing: its other side is cut as if alone.
 class PieceCounts {
 public:
-    PieceCounts(const Document& doc, const Result& shapes, double fallbackDistance, const std::vector<PanelId>& tooLarge) {
-        const auto refused = [&](PanelId panel) { return std::find(tooLarge.begin(), tooLarge.end(), panel) != tooLarge.end(); };
+    PieceCounts(const Document& doc, const Result& shapes, double fallbackDistance, const std::vector<PanelId>& tooLarge,
+                const std::vector<EdgeKey>& closed) {
+        const auto refused = [&](PanelId panel) { return std::ranges::find(tooLarge, panel) != tooLarge.end(); };
         for (const SeamResult& sewn : shapes.seams) {
             if (!sewn.sewn() || !doc.contains(sewn.seam)) continue;
             const Seam& seam = doc.get(sewn.seam);
@@ -117,21 +132,24 @@ public:
             longest[root(i)] = std::max(longest[root(i)], length_[i]);
             finest[root(i)] = std::min(finest[root(i)], distance_[i]);
         }
+        std::vector<std::size_t> fewest(keys_.size(), 1);
+        for (std::size_t i = 0; i < keys_.size(); ++i)
+            if (std::ranges::find(closed, keys_[i]) != closed.end()) fewest[root(i)] = fewestRoundALoop;
         pieces_.resize(keys_.size());
-        for (std::size_t i = 0; i < keys_.size(); ++i) pieces_[i] = piecesOf(longest[root(i)], finest[root(i)]);
+        for (std::size_t i = 0; i < keys_.size(); ++i) pieces_[i] = std::max(piecesOf(longest[root(i)], finest[root(i)]), fewest[root(i)]);
     }
 
     // 0 when the edge is in no seam.
     std::size_t of(const EdgeKey& key) const {
-        for (std::size_t i = 0; i < keys_.size(); ++i)
-            if (keys_[i] == key) return pieces_[i];
-        return 0;
+        const std::size_t i = find(key);
+        return i < keys_.size() ? pieces_[i] : 0;
     }
 
 private:
+    // Where an edge is among the sewn ones; their number for one that is not.
+    std::size_t find(const EdgeKey& key) const { return static_cast<std::size_t>(std::ranges::find(keys_, key) - keys_.begin()); }
     std::size_t indexOf(const EdgeKey& key, double length, double distance) {
-        for (std::size_t i = 0; i < keys_.size(); ++i)
-            if (keys_[i] == key) return i;
+        if (const std::size_t i = find(key); i < keys_.size()) return i;
         keys_.push_back(key);
         length_.push_back(length);
         distance_.push_back(distance);
@@ -154,7 +172,8 @@ struct Segment {
     uint32_t a, b;
 };
 
-PanelMesh meshPanel(PanelId panel, const Pattern& pattern, const PieceCounts& counts, double d) {
+PanelMesh meshPanel(PanelId panel, const Pattern& pattern, const Outline& outline, const PieceCounts& counts) {
+    const double d = outline.distance;
     PanelMesh mesh;
     mesh.panel = panel;
     std::vector<Segment> boundary;
@@ -164,42 +183,37 @@ PanelMesh meshPanel(PanelId panel, const Pattern& pattern, const PieceCounts& co
     std::vector<uint32_t> cornerPoint(pattern.vertices.size());
     for (std::size_t i = 0; i < pattern.vertices.size(); ++i) {
         const Vec2 at = pattern.vertices[i].position;
-        std::size_t same = 0;
-        while (same < mesh.points.size() && length(at - mesh.points[same]) >= weld) ++same;
-        if (same == mesh.points.size()) mesh.points.push_back(at);
-        cornerPoint[i] = static_cast<uint32_t>(same);
+        const auto same = std::ranges::find_if(mesh.points, [&](Vec2 point) { return length(at - point) < weld; });
+        cornerPoint[i] = static_cast<uint32_t>(same - mesh.points.begin());
+        if (same == mesh.points.end()) mesh.points.push_back(at);
     }
 
     // Then how many pieces each edge is cut into: nothing is put along an
     // outline that needs more than a mesh may have.
     struct Division {
-        const Edge& edge;
-        std::vector<Vec2> line;
+        const OutlineEdge& side;
         std::size_t pieces;
     };
     std::vector<Division> divisions;
     std::size_t alongTheOutline = 0;
-    for (const Edge& edge : pattern.edges) {
-        if (edge.seam) continue;
-        std::vector<Vec2> line = lineOf(pattern, edge, d);
-        const double length = lengthOf(line);
-        if (length < weld) continue;  // an edge squeezed to nothing
+    for (const OutlineEdge& side : outline.edges) {
+        const Edge& edge = *side.edge;
         std::size_t pieces = counts.of({panel, edge.name});
-        if (pieces == 0) pieces = piecesOf(length, d);
-        const bool closed = cornerPoint[edge.start] == cornerPoint[edge.end];
-        if (closed) pieces = std::max<std::size_t>(pieces, 3);
+        if (pieces == 0) pieces = piecesOf(side.length, d);
+        if (side.closed) pieces = std::max(pieces, fewestRoundALoop);
         alongTheOutline += pieces;
         if (alongTheOutline > mostAlongTheOutline) {
             mesh.problem = panelTooLarge;
             return mesh;
         }
-        divisions.push_back({edge, std::move(line), pieces});
+        divisions.push_back({side, pieces});
     }
 
     // Then particles along each edge.
-    for (const auto& [edge, line, pieces] : divisions) {
+    for (const auto& [side, pieces] : divisions) {
+        const Edge& edge = *side.edge;
         EdgeParticles along{edge.name, {cornerPoint[edge.start]}};
-        for (const Vec2& point : spreadAlong(line, pieces)) {
+        for (const Vec2& point : spreadAlong(side.line, pieces)) {
             along.points.push_back(static_cast<uint32_t>(mesh.points.size()));
             mesh.points.push_back(point);
         }
@@ -213,19 +227,16 @@ PanelMesh meshPanel(PanelId panel, const Pattern& pattern, const PieceCounts& co
     }
 
     // How large the mesh would be.
-    Vec2 low = mesh.points.front(), high = mesh.points.front();
-    for (const Vec2& p : mesh.points) {
-        low = {std::min(low.x, p.x), std::min(low.y, p.y)};
-        high = {std::max(high.x, p.x), std::max(high.y, p.y)};
-    }
-    const double rowHeight = d * std::sqrt(3.0) / 2.0;
-    if ((high.x - low.x) / d * ((high.y - low.y) / rowHeight) > static_cast<double>(mostPoints)) {
+    const Bounds box = *bounds(mesh.points);
+    const double rowHeight = d * std::numbers::sqrt3 / 2.0;
+    if ((box.max.x - box.min.x) / d * ((box.max.y - box.min.y) / rowHeight) > static_cast<double>(mostPoints)) {
         mesh.problem = panelTooLarge;
         return mesh;
     }
 
     // An outline that crosses itself has no inside to fill.
-    const auto side = [&](Vec2 a, Vec2 b, Vec2 c) { return (b.x - a.x) * (c.y - a.y) - (c.x - a.x) * (b.y - a.y); };
+    // Above 0 when c is left of the line from a to b, below 0 when right.
+    const auto side = [](Vec2 a, Vec2 b, Vec2 c) { return cross(b - a, c - a); };
     for (std::size_t i = 0; i < boundary.size(); ++i)
         for (std::size_t j = i + 1; j < boundary.size(); ++j) {
             const Segment& s = boundary[i];
@@ -236,7 +247,7 @@ PanelMesh meshPanel(PanelId panel, const Pattern& pattern, const PieceCounts& co
             if (std::max(a.y, b.y) < std::min(c.y, e.y) || std::max(c.y, e.y) < std::min(a.y, b.y)) continue;
             const double d1 = side(a, b, c), d2 = side(a, b, e), d3 = side(c, e, a), d4 = side(c, e, b);
             if (((d1 > 0) != (d2 > 0)) && ((d3 > 0) != (d4 > 0))) {
-                mesh.problem = "the outline crosses itself, so it cannot be meshed";
+                mesh.problem = outlineCrosses;
                 return mesh;
             }
         }
@@ -251,13 +262,15 @@ PanelMesh meshPanel(PanelId panel, const Pattern& pattern, const PieceCounts& co
         return in;
     };
     const auto clearOfBoundary = [&](Vec2 p) {
-        for (const Segment& s : boundary)
-            if (distanceToSegment(p, mesh.points[s.a], mesh.points[s.b]) < 0.6 * d) return false;
-        return true;
+        return std::ranges::none_of(boundary, [&](const Segment& s) { return distanceToSegment(p, mesh.points[s.a], mesh.points[s.b]) < 0.6 * d; });
     };
+    // Each spot is the one before it plus a step. Worked out from a count
+    // instead, spots would differ in their last digits, and so would every mesh.
     int row = 0;
-    for (double y = low.y + rowHeight / 2.0; y < high.y; y += rowHeight, ++row)
-        for (double x = low.x + (row % 2 == 0 ? d / 2.0 : d); x < high.x; x += d) {
+    // NOLINTNEXTLINE(bugprone-float-loop-counter,clang-analyzer-security.FloatLoopCounter)
+    for (double y = box.min.y + rowHeight / 2.0; y < box.max.y; y += rowHeight, ++row)
+        // NOLINTNEXTLINE(bugprone-float-loop-counter,clang-analyzer-security.FloatLoopCounter)
+        for (double x = box.min.x + (row % 2 == 0 ? d / 2.0 : d); x < box.max.x; x += d) {
             const Vec2 p{x, y};
             if (inside(p) && clearOfBoundary(p)) mesh.points.push_back(p);
         }
@@ -267,7 +280,7 @@ PanelMesh meshPanel(PanelId panel, const Pattern& pattern, const PieceCounts& co
         CDT::Triangulation<double> cdt(CDT::VertexInsertionOrder::Auto, CDT::IntersectingConstraintEdges::NotAllowed, 0.0);
         std::vector<CDT::V2d<double>> vertices;
         vertices.reserve(mesh.points.size());
-        for (const Vec2& p : mesh.points) vertices.push_back(CDT::V2d<double>(p.x, p.y));
+        for (const Vec2& p : mesh.points) vertices.emplace_back(p.x, p.y);
         std::vector<CDT::Edge> edges;
         edges.reserve(boundary.size());
         for (const Segment& s : boundary) edges.emplace_back(s.a, s.b);
@@ -277,14 +290,14 @@ PanelMesh meshPanel(PanelId panel, const Pattern& pattern, const PieceCounts& co
         for (const CDT::Triangle& t : cdt.triangles) {
             std::array<uint32_t, 3> corners{t.vertices[0], t.vertices[1], t.vertices[2]};
             const Vec2 a = mesh.points[corners[0]], b = mesh.points[corners[1]], c = mesh.points[corners[2]];
-            const double twiceArea = (b.x - a.x) * (c.y - a.y) - (c.x - a.x) * (b.y - a.y);
+            const double twiceArea = cross(b - a, c - a);
             if (std::abs(twiceArea) < 1e-12) continue;
             if (twiceArea < 0.0) std::swap(corners[1], corners[2]);
             mesh.triangles.push_back(corners);
         }
     } catch (const std::exception&) {
         mesh.triangles.clear();
-        mesh.problem = "the outline crosses itself, so it cannot be meshed";
+        mesh.problem = outlineCrosses;
         return mesh;
     }
     if (mesh.triangles.empty()) mesh.problem = "the outline encloses no area";
@@ -294,43 +307,48 @@ PanelMesh meshPanel(PanelId panel, const Pattern& pattern, const PieceCounts& co
 } // namespace
 
 const EdgeParticles* PanelMesh::along(const EdgeRef& edge) const {
-    for (const EdgeParticles& e : edges)
-        if (e.edge == edge) return &e;
-    return nullptr;
+    const auto found = std::ranges::find(edges, edge, &EdgeParticles::edge);
+    return found == edges.end() ? nullptr : &*found;
 }
 
 double PanelMesh::area() const {
     double sum = 0.0;
     for (const std::array<uint32_t, 3>& t : triangles) {
         const Vec2 a = points[t[0]], b = points[t[1]], c = points[t[2]];
-        sum += ((b.x - a.x) * (c.y - a.y) - (c.x - a.x) * (b.y - a.y)) / 2.0;
+        sum += cross(b - a, c - a) / 2.0;
     }
     return sum;
 }
 
 const PanelMesh* ClothMesh::find(PanelId panel) const {
-    for (const PanelMesh& mesh : panels)
-        if (mesh.panel == panel) return &mesh;
-    return nullptr;
+    const auto found = std::ranges::find(panels, panel, &PanelMesh::panel);
+    return found == panels.end() ? nullptr : &*found;
 }
 
 ClothMesh meshOf(const Document& doc, const Result& shapes, MeshSettings settings) {
     ClothMesh cloth;
-    std::vector<PanelId> refused;  // too large by their own outlines
-    for (const PanelResult& result : shapes.panels)
-        if (tooLongToMesh(result.pattern, distanceOf(doc, result.panel, settings.particleDistance))) refused.push_back(result.panel);
-    const PieceCounts counts(doc, shapes, settings.particleDistance, refused);
+    std::vector<Outline> outlines;  // as shapes.panels
+    std::vector<PanelId> refused;   // too large by their own outlines
+    std::vector<EdgeKey> closed;    // the edges that end where they start
     for (const PanelResult& result : shapes.panels) {
+        outlines.push_back(outlineOf(result.pattern, distanceOf(doc, result.panel, settings.particleDistance)));
+        if (tooLongToMesh(outlines.back())) refused.push_back(result.panel);
+        for (const OutlineEdge& side : outlines.back().edges)
+            if (side.closed) closed.push_back({result.panel, side.edge->name});
+    }
+    const PieceCounts counts(doc, shapes, settings.particleDistance, refused, closed);
+    for (std::size_t i = 0; i < shapes.panels.size(); ++i) {
+        const PanelResult& result = shapes.panels[i];
         if (!doc.contains(result.panel) || doc.get(result.panel).construction) continue;
         if (result.pattern.edges.empty()) continue;
-        cloth.panels.push_back(meshPanel(result.panel, result.pattern, counts, distanceOf(doc, result.panel, settings.particleDistance)));
+        cloth.panels.push_back(meshPanel(result.panel, result.pattern, outlines[i], counts));
         cloth.panels.back().anchor = anchorOf(doc.get(result.panel).arrangement, result.pattern);
     }
 
     const auto indexOf = [&](PanelId panel) -> std::optional<uint32_t> {
-        for (std::size_t i = 0; i < cloth.panels.size(); ++i)
-            if (cloth.panels[i].panel == panel) return static_cast<uint32_t>(i);
-        return std::nullopt;
+        const PanelMesh* const found = cloth.find(panel);
+        if (!found) return std::nullopt;
+        return static_cast<uint32_t>(found - cloth.panels.data());
     };
     for (const SeamResult& sewn : shapes.seams) {
         if (!sewn.sewn() || !doc.contains(sewn.seam)) continue;

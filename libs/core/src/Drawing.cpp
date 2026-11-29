@@ -2,7 +2,6 @@
 
 #include <algorithm>
 #include <cmath>
-#include <ranges>
 
 #include "internal/Curves.h"
 #include "internal/Outline.h"
@@ -44,13 +43,7 @@ std::vector<Vec2> outlinePoints(const Pattern& pattern, double tolerance) {
 
 Vec2 midpoint(const Pattern& pattern, const Edge& edge) { return outline::pointAt(pattern, edge, 0.5); }
 
-std::optional<Bounds> bounds(const Pattern& pattern) {
-    const std::vector<Vec2> points = outlinePoints(pattern);
-    if (points.empty()) return std::nullopt;
-    const auto [left, right] = std::ranges::minmax(points | std::views::transform(&Vec2::x));
-    const auto [bottom, top] = std::ranges::minmax(points | std::views::transform(&Vec2::y));
-    return Bounds{{left, bottom}, {right, top}};
-}
+std::optional<Bounds> bounds(const Pattern& pattern) { return bounds(outlinePoints(pattern)); }
 
 std::optional<OutlinePoint> nearestOnOutline(const Pattern& pattern, Vec2 point) {
     const std::optional<outline::Place> found = outline::nearest(pattern, point);

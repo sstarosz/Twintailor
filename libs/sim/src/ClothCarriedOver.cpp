@@ -1,0 +1,171 @@
+// A cloth made from an earlier one: carried over to a pattern that has
+// changed, or brought back as it was.
+
+#include "twintailor/sim/Cloth.h"
+
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <cstdint>
+
+#include "Arranging.h"
+#include "ClothShared.h"
+
+namespace twintailor::sim {
+
+namespace {
+
+// Finds, for a spot on a panel, the triangle of a mesh it lies in, and how
+// its three corners share it (weights adding up to one). Off the mesh, it is
+// the nearest triangle, and the weights carry on beyond it.
+class Locator {
+public:
+    explicit Locator(const PanelMesh& mesh) : mesh_(mesh) {
+        if (mesh.points.empty() || mesh.triangles.empty()) return;
+        box_ = *bounds(mesh.points);
+        // About two triangles to a cell.
+        const Vec2 size = box_.max - box_.min;
+        const double area = std::max(size.x * size.y, 1e-9);
+        cell_ = std::max(std::sqrt(area / static_cast<double>(mesh.triangles.size())) * 1.5, 1e-6);
+        columns_ = std::clamp(static_cast<int>(size.x / cell_) + 1, 1, 2000);
+        rows_ = std::clamp(static_cast<int>(size.y / cell_) + 1, 1, 2000);
+        cells_.resize(static_cast<std::size_t>(columns_) * rows_);
+        for (std::size_t t = 0; t < mesh.triangles.size(); ++t) {
+            const auto& corners = mesh.triangles[t];
+            Bounds around{mesh.points[corners[0]], mesh.points[corners[0]]};
+            for (const uint32_t c : corners) around.include(mesh.points[c]);
+            for (int row = rowOf(around.min.y); row <= rowOf(around.max.y); ++row)
+                for (int column = columnOf(around.min.x); column <= columnOf(around.max.x); ++column)
+                    cells_[static_cast<std::size_t>(row) * columns_ + column].push_back(static_cast<uint32_t>(t));
+        }
+    }
+
+    // A spot as the corners of a triangle share it.
+    struct Found {
+        std::array<uint32_t, 3> corners{};
+        std::array<double, 3> weight{1.0, 0.0, 0.0};
+        // A value at the spot, from the values at the mesh's points.
+        constexpr Vec3 blend(const Vec3* values) const { return values[corners[0]] * weight[0] + values[corners[1]] * weight[1] + values[corners[2]] * weight[2]; }
+    };
+    Found find(Vec2 spot) const {
+        if (cells_.empty()) return {};
+        if (spot.x >= box_.min.x && spot.x <= box_.max.x && spot.y >= box_.min.y && spot.y <= box_.max.y)
+            for (const uint32_t t : cells_[static_cast<std::size_t>(rowOf(spot.y)) * columns_ + columnOf(spot.x)]) {
+                const std::array<double, 3> weight = weights(t, spot);
+                if (weight[0] >= -1e-9 && weight[1] >= -1e-9 && weight[2] >= -1e-9) return {mesh_.triangles[t], weight};
+            }
+        // Off the mesh (or in a hole): the triangle that comes nearest.
+        double nearest = 1e300;
+        uint32_t closest = 0;
+        for (std::size_t t = 0; t < mesh_.triangles.size(); ++t) {
+            const auto& c = mesh_.triangles[t];
+            const double away = std::min({distanceToSegment(spot, mesh_.points[c[0]], mesh_.points[c[1]]), distanceToSegment(spot, mesh_.points[c[1]], mesh_.points[c[2]]),
+                                          distanceToSegment(spot, mesh_.points[c[2]], mesh_.points[c[0]])});
+            if (away < nearest) {
+                nearest = away;
+                closest = static_cast<uint32_t>(t);
+            }
+        }
+        return {mesh_.triangles[closest], weights(closest, spot)};
+    }
+
+private:
+    int columnOf(double x) const { return std::clamp(static_cast<int>((x - box_.min.x) / cell_), 0, columns_ - 1); }
+    int rowOf(double y) const { return std::clamp(static_cast<int>((y - box_.min.y) / cell_), 0, rows_ - 1); }
+    // How the corners of a triangle share a point; all to the first for one with no area.
+    std::array<double, 3> weights(uint32_t t, Vec2 p) const {
+        const auto& c = mesh_.triangles[t];
+        const Vec2 a = mesh_.points[c[0]], b = mesh_.points[c[1]], d = mesh_.points[c[2]];
+        const double whole = cross(b - a, d - a);
+        if (std::abs(whole) < 1e-14) return {1.0, 0.0, 0.0};
+        const double second = cross(p - a, d - a) / whole, third = cross(b - a, p - a) / whole;
+        return {1.0 - second - third, second, third};
+    }
+    const PanelMesh& mesh_;
+    Bounds box_;
+    double cell_ = 1.0;
+    int columns_ = 0, rows_ = 0;
+    std::vector<std::vector<uint32_t>> cells_;
+};
+
+} // namespace
+
+Cloth Cloth::resumed(const ClothMesh& mesh, const Placement& positions, double time, bool sewn) {
+    Cloth cloth(mesh, positions);
+    cloth.time_ = time;
+    if (sewn) {
+        for (Thread& thread : cloth.threads_) thread.left = 0.0;
+        cloth.seamsClosed_ = true;
+        cloth.listOpenSeams();  // sewn as far as it got: what is open was given up on
+    } else if (cloth.drawnInAt_ >= 0.0) {
+        cloth.drawnInAt_ = time;  // the threads were drawn in just now, not at time zero
+    }
+    return cloth;
+}
+
+Cloth Cloth::continued(const ClothMesh& mesh, const Placement& arrangedNow, const Cloth& before, const ClothMesh& beforeMesh,
+                       const std::vector<Moved>& moved) {
+    // Where every particle starts, and how fast it is moving.
+    Placement start = arrangedNow;
+    start.resize(mesh.panels.size());
+    std::vector<std::vector<Vec3>> speed(mesh.panels.size());
+    std::vector<Waiting> waiting;
+    for (std::size_t p = 0; p < mesh.panels.size(); ++p) {
+        const PanelMesh& panel = mesh.panels[p];
+        speed[p].assign(panel.points.size(), Vec3{});
+        const auto motion = std::ranges::find(moved, panel.panel, &Moved::panel);
+        // The same panel's cloth: in the cloth so far, or else what has waited
+        // since it last had some.
+        const PanelMesh* was = nullptr;
+        const Vec3* wasAt = nullptr;
+        const Vec3* wasSpeed = nullptr;  // none: it has waited, at rest
+        const auto earlier = std::ranges::find(beforeMesh.panels, panel.panel, &PanelMesh::panel);
+        const auto old = static_cast<std::size_t>(earlier - beforeMesh.panels.begin());
+        if (old < beforeMesh.panels.size() && old < before.firstOf_.size() && before.firstOf_[old] != none) {
+            was = &*earlier;
+            wasAt = before.at_.data() + before.firstOf_[old];
+            wasSpeed = before.speed_.data() + before.firstOf_[old];
+        } else {
+            const auto kept = std::ranges::find(before.waiting_, panel.panel, [](const Waiting& w) { return w.mesh.panel; });
+            if (kept == before.waiting_.end()) continue;
+            was = &kept->mesh;
+            wasAt = kept->at.data();
+        }
+        if (panel.triangles.empty()) {  // no cloth for now: what it had waits
+            Waiting& kept = waiting.emplace_back(*was, std::vector<Vec3>(wasAt, wasAt + was->points.size()));
+            if (motion != moved.end())
+                for (Vec3& at : kept.at) at = motion->motion(at);
+            continue;
+        }
+        if (start[p].size() != panel.points.size()) continue;
+        const Locator locator(*was);
+        // Spots are matched relative to the anchor, which moves with the
+        // panel's sewn edges: a longer skirt keeps its waist and grows at the hem.
+        const Vec2 shift = was->anchor - panel.anchor;
+        // A new wrap bends the panel itself, which no motion through space does:
+        // each particle goes where the new arrangement puts its spot, plus how
+        // far it hung from where the old arrangement put it.
+        std::vector<Vec3> arrangedBefore;
+        if (motion != moved.end() && motion->motion.before.wrap != motion->motion.after.wrap) arrangedBefore = arrangedPanel(motion->motion.before, *was);
+        for (std::size_t i = 0; i < panel.points.size(); ++i) {
+            const Locator::Found found = locator.find(panel.points[i] + shift);
+            start[p][i] = found.blend(wasAt);
+            if (wasSpeed) speed[p][i] = found.blend(wasSpeed);
+            if (motion == moved.end()) continue;
+            if (arrangedBefore.empty()) {
+                start[p][i] = motion->motion(start[p][i]);
+            } else {
+                start[p][i] = arrangedNow[p][i] + motion->motion.turned(start[p][i] - found.blend(arrangedBefore.data()));
+            }
+            speed[p][i] = motion->motion.turned(speed[p][i]);
+        }
+    }
+    Cloth cloth(mesh, start, before.fabric_);
+    for (std::size_t p = 0; p < mesh.panels.size(); ++p)
+        if (cloth.firstOf_[p] != none) std::ranges::copy(speed[p], cloth.speed_.begin() + cloth.firstOf_[p]);
+    cloth.time_ = before.time_;
+    cloth.waiting_ = std::move(waiting);
+    return cloth;
+}
+
+} // namespace twintailor::sim

@@ -19,6 +19,7 @@
 #include "twintailor/sim/Layout.h"
 #include "twintailor/sim/Mesh.h"
 #include "twintailor/session/Samples.h"
+#include "twintailor/sim/ObjRead.h"
 #include "Perf.h"
 
 using namespace twintailor;
@@ -58,8 +59,8 @@ static Document manyPanels() {
 
 // A closed, smooth surface with about as many triangles as an avatar: an
 // egg 30 cm wide and 60 cm tall, standing at chest height.
-static Surface egg(int around = 140, int rings = 70) {
-    Surface surface;
+static BodySurface egg(int around = 140, int rings = 70) {
+    BodySurface surface;
     for (int r = 0; r <= rings; ++r)
         for (int a = 0; a < around; ++a) {
             const double up = pi * r / rings, turn = 2.0 * pi * a / around;
@@ -76,7 +77,7 @@ static Surface egg(int around = 140, int rings = 70) {
 
 // A surface as the text of an OBJ file, with a UV and a normal for every
 // point, as modelling programs write one.
-static std::string objText(const Surface& surface) {
+static std::string objText(const BodySurface& surface) {
     std::string text;
     auto out = std::back_inserter(text);
     for (const Vec3& p : surface.points) std::format_to(out, "v {:.6f} {:.6f} {:.6f}\n", p.x, p.y, p.z);
@@ -107,15 +108,15 @@ int main(int argc, char** argv) {
     report.time("arrange its particles in space", 0.5, [&] { arranged(doc, mesh); });
 
     // ---- Bodies ----
-    const Surface surface = egg();
+    const BodySurface surface = egg();
     report.time("prepare a 19,600-triangle body to collide with", 900.0, [&] { DistanceField field(surface); }, 3);
     const Body scanned = bodyFrom(surface), nobody;
 
     // Choosing an avatar waits for its file to be read: a detailed body, as modelling
     // programs write it, with a UV and a normal for every point.
     const std::string obj = objText(egg(450, 440));
-    report.time("read a body's OBJ text, 396,000 triangles", 250.0, [&] { readObj(obj); }, 5);
-    const Surface detailed = readObj(obj).surface;
+    report.time("read a body's OBJ text, 396,000 triangles", 250.0, [&] { (void)readObj(obj); }, 5);
+    const BodySurface detailed = readObj(obj).value();
     report.time("guess its unit and stand it on the floor", 25.0, [&] { imported(detailed, guessImport(detailed)); });
     // After OK the cloth waits for this, with a bar in the status line.
     report.time("prepare that body to collide with", 1500.0, [&] { DistanceField field(detailed); }, 3);

@@ -61,3 +61,5 @@ Write "reason not recorded" rather than guessing one.
 | 0029 | [Core is checked by clang-tidy as it is built](0029-clang-tidy-on-core.md) | 28 November 2026 |
 | 0030 | [The piece a cut removes needs its cut](0030-a-piece-needs-its-cut.md) | 28 November 2026 |
 | 0031 | [Until 0.1 is released, no earlier file is promised to open](0031-no-earlier-file-before-0-1.md) | 28 November 2026 |
+| 0032 | [A body is a surface, and there is one type for it](0032-a-body-is-a-surface.md) | 28 November 2026 |
+| 0033 | [Sim is checked too, and const and constexpr are asked for](0033-clang-tidy-on-sim-and-const.md) | 28 November 2026 |

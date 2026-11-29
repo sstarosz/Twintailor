@@ -58,8 +58,8 @@ Value compute(const ExprNode& n, const Parameter& parameter) {
 class Evaluator {
 public:
     explicit Evaluator(const Document& doc) : doc_(doc) {
-        for (Param p : doc.parameters()) parameters_.push_back({p, State::Pending, 0.0});
-        for (PanelId p : doc.panels()) panels_.push_back({p, State::Pending, {}});
+        for (const Param p : doc.parameters()) parameters_.push_back({p, State::Pending, 0.0});
+        for (const PanelId p : doc.panels()) panels_.push_back({p, State::Pending, {}});
     }
 
     // A panel's outline as `operation`, one of its own, gets to work on it.
@@ -71,12 +71,12 @@ public:
     }
 
     Result run() {
-        for (Param p : doc_.parameters()) (void)valueOf(p);  // each keeps its value, or reports why not
+        for (const Param p : doc_.parameters()) (void)valueOf(p);  // each keeps its value, or reports why not
         for (const ParameterState& s : parameters_)
             if (s.state == State::Done) result_.values.push_back({s.parameter, s.value});
-        for (PanelId panel : doc_.panels()) (void)patternOf(panel);  // an instance may have built it already
+        for (const PanelId panel : doc_.panels()) (void)patternOf(panel);  // an instance may have built it already
         for (PanelState& s : panels_) result_.panels.push_back({s.panel, std::move(s.pattern)});
-        for (SeamId id : doc_.seams()) {
+        for (const SeamId id : doc_.seams()) {
             const Seam& seam = doc_.get(id);
             SeamResult sewn{id, {}, 0.0, 0.0};
             const Pattern* a = shapeOf(seam.a.panel);
@@ -214,7 +214,7 @@ private:
                 std::visit([&](const auto& typed) { apply(typed, *values, op, first, pattern); }, data);
             first = false;
         }
-        for (OpId op : waiting) {
+        for (const OpId op : waiting) {
             apply(std::get<Mirror>(doc_.get(op)), {}, op, first, pattern);
             first = false;
         }
@@ -451,7 +451,7 @@ std::optional<double> valueOf(const Expr& expr, const Result& result) {
 std::size_t bake(Document& doc, PanelId panel) {
     const Result result = evaluate(doc);
     std::size_t replaced = 0;
-    for (OpId op : doc.operations(panel))
+    for (const OpId op : doc.operations(panel))
         for (const Field& field : fields(doc.get(op))) {
             if (asNumber(field.value)) continue;
             if (const std::optional<double> value = valueOf(field.value, result)) {
@@ -471,7 +471,7 @@ Result evaluateUpTo(const Document& doc, OpId last) {
     if (!doc.contains(last)) return evaluate(doc);
     Document shortened = doc;
     bool past = false;
-    for (OpId op : doc.operations(doc.panelOf(last))) {
+    for (const OpId op : doc.operations(doc.panelOf(last))) {
         const Mirror* mirror = std::get_if<Mirror>(&doc.get(op));
         if (past && !(mirror && mirror->appliedLast)) shortened.setEnabled(op, false);
         past = past || op == last;

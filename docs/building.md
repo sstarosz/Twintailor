@@ -1,7 +1,7 @@
 # Building, testing and releasing
 
 Needs CMake 3.25 or newer, a C++23 compiler (Visual Studio 2022 17.10 or newer;
-core also compiles with GCC 13), clang-tidy (in the Visual Studio Installer,
+core and sim also compile with GCC 13), clang-tidy (in the Visual Studio Installer,
 "C++ Clang tools for Windows") and vcpkg; the libraries in `vcpkg.json`
 (Catch2, CDT) are built by vcpkg the first time. The window also needs Qt 6
 (6.12 on Windows: the presets point `CMAKE_PREFIX_PATH` at it; its tests use Qt
@@ -30,9 +30,11 @@ Without the presets: `cmake -S . -B build -DCMAKE_TOOLCHAIN_FILE=<vcpkg>/scripts
 `-DTWINTAILOR_WINDOW=OFF` builds everything but the program that opens a
 window, for machines without a display. A warning stops the build;
 `-DTWINTAILOR_WARNINGS_AS_ERRORS=OFF` lets it through, only for trying
-something out with another compiler. clang-tidy checks core as it is built, and
-a finding stops the build as a warning does; `-DTWINTAILOR_CLANG_TIDY=OFF`
-builds without it, as on a machine that has none.
+something out with another compiler. clang-tidy checks core and sim as they are
+built, and a finding stops the build as a warning does;
+`-DTWINTAILOR_CLANG_TIDY=OFF` builds without it, as on a machine that has none.
+A change of `libs/.clang-tidy` alone builds nothing again: build from clean to
+check everything with it.
 
 A package to hand out, with the program, Qt's libraries, the compiler's
 runtime, the avatars and the licences in `<folder>` (Qt's plugins in

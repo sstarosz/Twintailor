@@ -1,0 +1,13 @@
+#pragma once
+// What the cloth's own sources share.
+//
+//   if (firstOf_[panel] == none) continue;   // the panel has no cloth
+
+#include <cstdint>
+
+namespace twintailor::sim {
+
+inline constexpr std::uint32_t none = 0xFFFFFFFFU;   // as a panel's first particle: it has none
+inline constexpr double stepSeconds = 1.0 / 60.0;  // how far Cloth::step moves time on
+
+} // namespace twintailor::sim

@@ -1,11 +1,12 @@
-# What clang-tidy checks as core is built (cmake/Twintailor.cmake); a finding
-# stops the build, as a compiler warning does. Why these:
-# docs/decisions/0029-clang-tidy-on-core.md
+# What clang-tidy checks as a library is built, for those that ask for it
+# (twintailor_clang_tidy in cmake/Twintailor.cmake); a finding stops the build,
+# as a compiler warning does. Why these:
+# docs/decisions/0029-clang-tidy-on-core.md and
+# docs/decisions/0033-clang-tidy-on-sim-and-const.md
 #
 # Whole families are on, and what is off is listed with the reason:
 #
 # bugprone-easily-swappable-parameters  x and y, low and high: pairs that belong together
-# misc-const-correctness                const is written where it helps a reader
 # misc-include-cleaner                  a header's includes are for its users too
 # misc-no-recursion                     formulas are trees, and panels are made from panels
 # misc-non-private-member-variables-in-classes   plain structs describe things
@@ -36,7 +37,6 @@ Checks: >
   cppcoreguidelines-pro-type-vararg,
   cppcoreguidelines-slicing,
   misc-*,
-  -misc-const-correctness,
   -misc-include-cleaner,
   -misc-no-recursion,
   -misc-non-private-member-variables-in-classes,
@@ -64,5 +64,5 @@ CheckOptions:
   # `(void)` says that a result is meant to be dropped.
   bugprone-unused-return-value.AllowCastToVoid: true
 
-# The headers of this library; those it uses are checked where they belong.
-HeaderFilterRegex: 'libs[\\/]core[\\/](include|src)[\\/]'
+# The headers of the libraries that are checked, and no one else's.
+HeaderFilterRegex: 'libs[\\/](core|sim)[\\/](include|src)[\\/]'

@@ -13,7 +13,9 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "Expect.h"
+#include "Limb.h"
 #include "twintailor/session/Autosave.h"
+#include "twintailor/sim/AvatarImport.h"
 
 using namespace twintailor;
 using namespace twintailor::session;
@@ -42,9 +44,7 @@ struct Band {
 
 // An avatar made in memory, as one read from a file is: a ball at chest height.
 std::shared_ptr<const Avatar> ball(double radius) {
-    sim::Body body;
-    body.parts.push_back({{0, 100, 0}, {0, 100, 0}, radius, radius});
-    return std::make_shared<const Avatar>(sim::avatarOf(sim::surfaceOf(body), "ball.obj"));
+    return std::make_shared<const Avatar>(sim::avatarOf(tests::limb({0, 100, 0}, {0, 100, 0}, radius, radius), "ball.obj"));
 }
 
 // A band being worked on, and the copy of it in a folder of its own.

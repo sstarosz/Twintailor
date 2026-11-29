@@ -28,6 +28,12 @@ bool keep(std::vector<Id>& list, Id id, bool in) {
     else std::erase(list, id);
     return true;
 }
+
+// The avatar's own surface, which lasts as long as it is held; an empty one for no avatar.
+std::shared_ptr<const BodySurface> surfaceOf(const std::shared_ptr<const Avatar>& avatar) {
+    if (!avatar) return std::make_shared<const BodySurface>();
+    return {avatar, &avatar->surface};
+}
 }  // namespace
 
 Session::Session(Document document, Threading threading)
@@ -153,7 +159,7 @@ void Session::hang(const SavedDrape& drape) {
     }
 
     simulation_->resume(mesh_, positions, drape.time, drape.sewing, bodyInSimulation());
-    bodyInUse_ = {bodyPresent_, body_.scanned.get(), body_.parts.size()};
+    bodyInUse_ = {bodyPresent_, body_.field.get()};
     clothPlaced_ = arrangedFrom_;
     // Shown at once, before the cloth's thread has taken it.
     cloth_.mesh = mesh_;
@@ -257,7 +263,7 @@ std::optional<double> Session::bodyProgress() const {
     return static_cast<double>(progress_->done.load());
 }
 
-void Session::previewBody(std::shared_ptr<const sim::Surface> body) {
+void Session::previewBody(std::shared_ptr<const BodySurface> body) {
     if (preview_ == body) return;
     preview_ = std::move(body);
     ++sceneVersion_;
@@ -267,7 +273,7 @@ void Session::followAvatar() {
     const std::shared_ptr<const Avatar>& wanted = document().avatar();
     if (wanted == bodyOf_) return;
     // The same shape read again (a sample opened after another) is the body that is there already.
-    const bool same = wanted && bodyOf_ && wanted->points == bodyOf_->points && wanted->triangles == bodyOf_->triangles;
+    const bool same = wanted && bodyOf_ && wanted->surface == bodyOf_->surface;
     bodyOf_ = wanted;
     if (same) return;
     bodyProblem_.reset();
@@ -275,7 +281,7 @@ void Session::followAvatar() {
     keepDrape();
     dropCloth();
     body_ = sim::Body{};
-    bodySurface_ = std::make_shared<const sim::Surface>(wanted ? sim::surfaceOf(*wanted) : sim::Surface{});
+    bodySurface_ = surfaceOf(wanted);
     // A body still being worked out is given up first: replacing its future waits for the work to end.
     if (progress_) progress_->stop = true;
     progress_ = wanted ? std::make_shared<sim::Progress>() : nullptr;
@@ -544,7 +550,7 @@ void Session::followShapes(bool now) {
             simulation_->restore(drapeBack->mesh, std::move(drapeBack->positions), drapeBack->time, drapeBack->sewing || others);
         } else {  // a Reset or another body ended the cloth
             simulation_->resume(drapeBack->mesh, std::move(drapeBack->positions), drapeBack->time, drapeBack->sewing || others, bodyInSimulation());
-            bodyInUse_ = {bodyPresent_, body_.scanned.get(), body_.parts.size()};
+            bodyInUse_ = {bodyPresent_, body_.field.get()};
         }
         clothPlaced_ = placed;  // placed as it was then
     }
@@ -565,7 +571,7 @@ void Session::followShapes(bool now) {
         }
     }
     // The body the cloth meets: none while it is hidden.
-    const BodyInUse bodyNow{bodyPresent_, body_.scanned.get(), body_.parts.size()};
+    const BodyInUse bodyNow{bodyPresent_, body_.field.get()};
     if (simulation_->exists() && !(bodyNow == bodyInUse_)) {
         simulation_->setBody(bodyInSimulation());
         bodyInUse_ = bodyNow;

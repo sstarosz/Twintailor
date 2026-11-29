@@ -10,7 +10,9 @@
 
 #include "Change.h"
 #include "Expect.h"
+#include "Limb.h"
 #include "twintailor/render/SceneOf.h"
+#include "twintailor/sim/AvatarImport.h"
 
 using namespace twintailor;
 using namespace twintailor::render;
@@ -18,14 +20,10 @@ using namespace twintailor::render;
 namespace {
 
 // A body made in memory: one rounded limb standing on the floor, 160 cm tall.
-sim::Surface figure() {
-    sim::Body body;
-    body.parts.push_back({{0, 10, 0}, {0, 150, 0}, 10, 10});
-    return sim::surfaceOf(body);
-}
+BodySurface figure() { return tests::limb({0, 10, 0}, {0, 150, 0}, 10, 10); }
 
 // Puts a body made in memory into the session's document, as loading an avatar does.
-void putOn(session::Session& session, const sim::Surface& body) {
+void putOn(session::Session& session, const BodySurface& body) {
     REQUIRE(tests::change(session, [&](Document& doc) { doc.setAvatar(std::make_shared<const Avatar>(sim::avatarOf(body, "figure.obj"))); },
                                    {.touches = session::Touches::PlacementOnly}));
 }
@@ -80,8 +78,8 @@ TEST_CASE("a body being chosen is drawn in the avatar's place, also when that is
     putOn(session, figure());
     session.update();
     OrbitCamera camera;
-    const sim::Surface tall{.points = {{0, 0, 0}, {10, 0, 0}, {0, 400, 0}}, .triangles = {{0, 1, 2}}};
-    session.previewBody(std::make_shared<const sim::Surface>(tall));
+    const BodySurface tall{.points = {{0, 0, 0}, {10, 0, 0}, {0, 400, 0}}, .triangles = {{0, 1, 2}}};
+    session.previewBody(std::make_shared<const BodySurface>(tall));
     for (const bool body : {true, false}) {
         const Scene scene = sceneOf(session, camera, 1.5, {.body = body});
         REQUIRE(scene.surfaces.size() == 3);
@@ -122,8 +120,8 @@ TEST_CASE("a view that keeps the body's shape has it made once, until the body i
     EXPECT((length(framed->first - plain->first) == 0.0 && length(framed->second - plain->second) == 0.0), "and framed as without it");
     EXPECT(sceneOf(session, camera, 1.5, {.body = false}, &kept).surfaces.size() == 2, "hidden, it is not shown");
 
-    const sim::Surface tall{.points = {{0, 0, 0}, {10, 0, 0}, {0, 400, 0}}, .triangles = {{0, 1, 2}}};
-    session.previewBody(std::make_shared<const sim::Surface>(tall));
+    const BodySurface tall{.points = {{0, 0, 0}, {10, 0, 0}, {0, 400, 0}}, .triangles = {{0, 1, 2}}};
+    session.previewBody(std::make_shared<const BodySurface>(tall));
     const Scene choosing = sceneOf(session, camera, 1.5, {}, &kept);
     EXPECT((choosing.surfaces[0].shape != shape && choosing.surfaces[0].shownPoints().size() == 3), "another body, another shape");
     EXPECT_NEAR(extentOf(session, &kept)->second.y, 400.0, "framed with it");

@@ -15,9 +15,6 @@
 
 namespace twintailor::sim {
 
-// cm: a stitch this short has brought its two sides together.
-inline constexpr double joinedWithin = 0.5;
-
 // For every particle, the faces around it added up, weighted by their area.
 // Particles a closed stitch (see joinedWithin) pairs share theirs, so that
 // cloth is shaded across a seam as it is inside a panel; where three seams
