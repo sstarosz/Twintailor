@@ -1,11 +1,11 @@
-#include "twintailor/session/Commands.h"
+#include "twintailor/session/DrawingCommands.h"
 
 #include <algorithm>
 #include <cmath>
 
 #include "twintailor/core/Drawing.h"
 #include "twintailor/session/Locks.h"
-#include "Corners.h"
+#include "Drags.h"
 #include "Names.h"
 #include "Sewn.h"
 #include "Symmetry.h"

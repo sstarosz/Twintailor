@@ -60,7 +60,7 @@ struct SelectPanels {
 struct MovePanel {
     PanelId panel;
     Vec2 at;  // where the panel's origin should now be on the table
-    DragPhase phase;
+    DragPhase phase{};
 };
 // Which way a dragged corner may go on the table: both ways, or only along its x or its y.
 enum class Along { Both, X, Y };
@@ -72,30 +72,30 @@ struct MoveCorner {
     PanelId panel;
     CornerRef corner;
     Vec2 by;  // how far it has been dragged since the drag began, on the table
-    DragPhase phase;
+    DragPhase phase{};
     Along along = Along::Both;  // X or Y: the other coordinate does not change at all
 };
 struct MoveHandle {
     PanelId panel;
     EdgeRef edge;
-    bool endHandle;  // the handle at the edge's end, not its start
-    Vec2 by;         // how far it has been dragged since the drag began, on the table
-    DragPhase phase;
+    bool endHandle{};  // the handle at the edge's end, not its start
+    Vec2 by;           // how far it has been dragged since the drag began, on the table
+    DragPhase phase{};
 };
 // A panel turned by the rotate gizmo: `angle` is where it now points, in degrees.
 // If it is one of several selected panels, they all turn by as much (TurnPanels).
 struct RotatePanel {
     PanelId panel;
-    double angle;
-    DragPhase phase;
+    double angle{};
+    DragPhase phase{};
 };
 // A panel scaled by the scale gizmo, along its own x and y: how many times as
 // big as when the drag began (1 is as it was). If it is one of several selected
 // panels, they are all scaled. What changes: see ScalePanels.
 struct ScalePanel {
     PanelId panel;
-    double x, y;
-    DragPhase phase;
+    double x{}, y{};
+    DragPhase phase{};
 };
 // A click or a box dragged over corners of one panel.
 struct SelectCorners {
@@ -105,11 +105,11 @@ struct SelectCorners {
 };
 struct DrawRect {
     Vec2 at;  // the bottom-left corner, on the table
-    double width, height;
+    double width{}, height{};
 };
 struct DrawCircle {
     Vec2 centre;  // on the table
-    double radius;
+    double radius{};
 };
 struct PlaceRing {
     Vec2 centre;  // where the ring's centre goes
@@ -130,7 +130,7 @@ struct DrawLine {
 struct CutAway {
     PanelId panel;
     LineRef line;
-    Cut::Side keep;
+    Cut::Side keep{};
 };
 struct SplitAt {
     PanelId panel;
@@ -155,7 +155,7 @@ bool sewsReversed(double aAlong, double bAlong);
 struct MoveInSpace {
     PanelId panel;
     Vec3 by;
-    DragPhase phase;
+    DragPhase phase{};
 };
 // The selected panel turned in space by the rotate gizmo: about which axis,
 // how many degrees since the drag began (counter-clockwise looking down the
@@ -165,8 +165,8 @@ struct MoveInSpace {
 struct TurnInSpace {
     PanelId panel;
     Vec3 axis;
-    double degrees;
-    DragPhase phase;
+    double degrees{};
+    DragPhase phase{};
     std::optional<Vec3> about{};
 };
 // A double-click on an edge's length: the user wants to type it. With
@@ -188,7 +188,7 @@ struct UseShapeLength {
 // A new panel just right of `source`, selected (see DuplicatePanels).
 struct AddBeside {
     PanelId source;
-    Follow how;
+    Follow how{};
 };
 // A panel removed with what it holds. Whatever used it (an instance, a seam)
 // stays and shows a problem; undo brings everything back.

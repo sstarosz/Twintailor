@@ -30,6 +30,28 @@ constexpr bool insideQuad(Vec2 p, const std::array<Vec2, 4>& quad) {
 
 } // namespace
 
+std::optional<Vec2> middleOfPanels(const Document& doc, const Result& shapes, const std::vector<PanelId>& panels) {
+    if (panels.size() == 1) {
+        if (!doc.contains(panels.front())) return std::nullopt;
+        const std::optional<Bounds> own = bounds(shapes[panels.front()]);
+        if (!own) return std::nullopt;
+        const Panel& placed = doc.get(panels.front());
+        return placed.at + turned(own->middle(), placed.angle);
+    }
+    std::optional<Bounds> all;
+    for (const PanelId panel : panels) {
+        if (!doc.contains(panel)) continue;
+        const Panel& placed = doc.get(panel);
+        const std::optional<Bounds> box = bounds(turned(shapes[panel], placed.angle));
+        if (!box) continue;
+        if (!all) all = Bounds{box->min + placed.at, box->max + placed.at};
+        all->include(box->min + placed.at);
+        all->include(box->max + placed.at);
+    }
+    if (!all) return std::nullopt;
+    return all->middle();
+}
+
 Vec2 handleEnd(const TableGizmo& gizmo, TableHandle along) {
     return gizmo.centre + directionOf(gizmo, along) * (tableArrowPixels * gizmo.cmPerPixel);
 }

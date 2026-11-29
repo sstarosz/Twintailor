@@ -213,7 +213,7 @@ public:
     std::optional<std::string> update(bool meshWanted = true);
 
 private:
-    struct State;  // all a session keeps beside its editor (Session.cpp)
+    struct State;  // all a session keeps beside its editor (SessionState.h)
 
     void noteCommand(std::string_view name);
     void notePreview(Edit edit, std::string_view name);  // once for each command an edit previews

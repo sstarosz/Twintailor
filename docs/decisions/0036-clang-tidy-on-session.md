@@ -26,5 +26,5 @@ cloth's thread.
 
 ## What we gave up
 
-Time: built from nothing on 8 logical processors, session took 43 to 55 s
-without clang-tidy and 129 to 150 s with it.
+Time: built from nothing on 8 logical processors, session's 34 sources took 33
+to 42 s without clang-tidy and 91 to 94 s with it.

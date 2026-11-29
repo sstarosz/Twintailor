@@ -3,19 +3,30 @@ twintailor_unit_tests(session SOURCES
     AvatarBodyTests.cpp
     ClothMesherTests.cpp
     CommandsTests.cpp
+    CornerCommandsTests.cpp
     DraftingTests.cpp
+    DraftingDragsTests.cpp
+    DraftingLengthsTests.cpp
+    DraftingPanelsTests.cpp
+    DraftingSelectionTests.cpp
+    DraftingToolsTests.cpp
     DrapesTests.cpp
     DrawingCommandsTests.cpp
     EditorTests.cpp
     FrameTimesTests.cpp
     LayerCommandsTests.cpp
+    LengthCommandsTests.cpp
     LengthsTests.cpp
     LocksTests.cpp
     NamesTests.cpp
     OffersTests.cpp
     PanelCommandsTests.cpp
+    PlacingCommandsTests.cpp
     SeamCommandsTests.cpp
     SessionTests.cpp
+    SessionClothTests.cpp
+    SessionFileTests.cpp
+    SessionSceneTests.cpp
     SettingCommandsTests.cpp
     SimulationTests.cpp
     SymmetryTests.cpp

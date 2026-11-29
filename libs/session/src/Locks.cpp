@@ -1,9 +1,10 @@
 #include "twintailor/session/Locks.h"
 
 #include <algorithm>
+#include <optional>
 
 #include "twintailor/core/Fields.h"
-#include "Corners.h"
+#include "Drags.h"
 #include "LengthSettings.h"
 #include "Symmetry.h"
 
@@ -54,14 +55,6 @@ std::string cornerLock(const Document& doc, const Result& shapes, PanelId panel,
     // So does an adjustment already made to it.
     if (adjustedByAFormula(doc, panel, drawn)) return "Locked: this corner is moved by a formula. Change the formula in its layer.";
     return {};
-}
-
-std::optional<OpRef<Bezier>> curveOf(const Document& doc, PanelId panel, const EdgeRef& edge) {
-    std::optional<OpRef<Bezier>> found;
-    for (const OpId op : doc.operations(panel))
-        if (const Bezier* bezier = std::get_if<Bezier>(&doc.get(op)))
-            if (bezier->edge == edge && doc.enabled(op)) found = OpRef<Bezier>(op);  // the last one wins, as it does when evaluated
-    return found;
 }
 
 std::string handleLock(const Document& doc, PanelId panel, const EdgeRef& edge, bool endHandle) {

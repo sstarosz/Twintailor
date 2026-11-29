@@ -1,4 +1,4 @@
-#include "twintailor/session/Commands.h"
+#include "twintailor/session/SeamCommands.h"
 
 #include <algorithm>
 

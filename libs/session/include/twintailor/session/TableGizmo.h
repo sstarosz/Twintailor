@@ -17,11 +17,20 @@
 
 #include <array>
 #include <optional>
+#include <vector>
 
+#include "twintailor/core/Document.h"
+#include "twintailor/core/Evaluate.h"
 #include "twintailor/core/Pattern.h"
 #include "twintailor/session/Tools.h"
 
 namespace twintailor::session {
+
+// What panels turn and are scaled about, and where their gizmo stands on the
+// table: for one, the middle of its own box, turned as the panel is; for
+// several, the middle of the box that holds them where the table has them. Empty
+// if none has an outline.
+std::optional<Vec2> middleOfPanels(const Document& doc, const Result& shapes, const std::vector<PanelId>& panels);
 
 enum class TableHandle {
     Middle,  // Move: anywhere on the table; Scale: evenly

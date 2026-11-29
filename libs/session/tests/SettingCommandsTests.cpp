@@ -1,5 +1,5 @@
-// Unit tests of SettingCommands.cpp: panel names and settings, parameters and
-// the avatar.
+// Unit tests of SettingCommands.cpp: names and settings, parameters, fields, a
+// panel's place by its numbers, and the avatar.
 
 #include <memory>
 #include <string>
@@ -9,9 +9,11 @@
 #include "Expect.h"
 #include "twintailor/session/Commands.h"
 #include "twintailor/session/Editor.h"
+#include "CommandsHelpers.h"
 
 using namespace twintailor;
 using namespace twintailor::session;
+using namespace twintailor::session::testing;
 
 namespace {
 
@@ -25,6 +27,18 @@ struct Box {
 };
 
 } // namespace
+
+TEST_CASE("a parameter or a layer's field is set by one command, one undo step")
+{
+    Front start;
+    Editor editor(start.doc);
+    REQUIRE(editor.run(SetField{start.width, 30_cm}));
+    EXPECT((editor.shapes()[start.panel].length(start.rect.bottom()) == 30.0), "the outlines follow the parameter");
+    REQUIRE(editor.run(SetField{OperationField{start.rect, FieldId{1}}, 50_cm}));
+    EXPECT((editor.shapes()[start.panel].length(start.rect.left()) == 50.0), "a field of a layer is set the same way");
+    EXPECT((editor.undo() && editor.shapes()[start.panel].length(start.rect.left()) == 40.0), "each command is one undo step");
+    EXPECT((editor.undo() && !editor.canUndo()), "and there are no others");
+}
 
 TEST_CASE("a panel is renamed, but not to nothing")
 {
@@ -80,4 +94,22 @@ TEST_CASE("putting on an avatar is a command and an undo step, and no outline is
     REQUIRE(editor.run(SetAvatar{avatar}));
     EXPECT((editor.document().avatar() == avatar && editor.shapesVersion() == shapes), "worn");
     EXPECT((editor.undo() && !editor.document().avatar()), "undo takes it off");
+}
+
+TEST_CASE("a number of a panel's place is set by its name; a formula for it is worked out once")
+{
+    Two start;
+    const Param wide = start.doc.add(Parameter{.name = "wide", .value = 30.0, .unit = Unit::Length});
+    Editor editor(start.doc);
+    const std::uint64_t shapes = editor.shapesVersion();
+    REQUIRE(editor.run(SetField{PanelField{start.a, SpaceField::Wrap}, 120_deg}));
+    REQUIRE(editor.run(SetField{PanelField{start.a, SpaceField::Y}, wide}));
+    REQUIRE(editor.run(SetField{PanelField{start.a, TableField::X}, 7_cm}));
+    REQUIRE(editor.run(SetField{PanelField{start.a, TableField::Angle}, 45_deg}));
+    const Panel& placed = editor.document().get(start.a);
+    EXPECT((placed.arrangement.wrap == 120.0 && placed.arrangement.at.y == 30.0), "in space");
+    EXPECT((placed.at.x == 7.0 && placed.at.y == 0.0 && placed.angle == 45.0), "and on the table, the other numbers as they were");
+    EXPECT((editor.shapesVersion() == shapes), "no outline is worked out again");
+    REQUIRE(editor.run(SetField{wide, 50_cm}));
+    EXPECT((editor.document().get(start.a).arrangement.at.y == 30.0), "the place keeps the number the formula came to");
 }
