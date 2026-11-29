@@ -235,7 +235,10 @@ private:
     std::vector<Placed> placedNow() const;
     sim::Body bodyInSimulation() const { return bodyPresent_ ? body_ : sim::Body{}; }
     void followAvatar();
-    void keepDrape();
+    void keepDrape();   // the cloth as it hangs, for the state of the history it is of
+    void trimDrapes();  // drops those of states that cannot be come to, then the oldest beyond those kept
+    // Follows what has not been followed or heard of yet: after it the cloth held is that of the state there is.
+    void catchUp();
     void dropCloth();  // stops the cloth and forgets it: no undo step
     void hang(const SavedDrape& drape);
     bool clothAsSaved() const;
@@ -304,7 +307,7 @@ private:
 
     // The cloth as it was when each state of the history was left, so that undo
     // and redo bring it back (keyed by Editor::step). Empty: a Reset left that
-    // state with no cloth.
+    // state with no cloth. Only states that undo or redo can come to are kept.
     struct Drape {
         std::shared_ptr<const sim::ClothMesh> mesh;
         sim::Placement positions;

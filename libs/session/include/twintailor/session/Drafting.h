@@ -29,7 +29,8 @@
 namespace twintailor::session {
 
 // A drag is reported every time it moves: once as Begin, then Continue,
-// and End when the button is released.
+// and End when the button is released. One whose edit something else ended
+// (a command, undo) is over: nothing more of it is done until the next Begin.
 enum class DragPhase { Begin, Continue, End };
 
 // How what a click or a box picks joins what is selected already.
@@ -314,8 +315,9 @@ private:
     // `panel` joins the selection as the one shown, or goes out of it; the others stay.
     void join(PanelId panel);
     void drop(PanelId panel);
-    // The edit the drag in progress is made in; handle() commits it as the drag ends.
+    // The edit the drag in progress is made in; and its end, which keeps what it made.
     Edit dragIn(Session& session);
+    void endDrag(Session& session);
     std::optional<Edit> dragged_, typed_;
 
     // The new panels become the selection; the help line says how they were sewn.

@@ -895,6 +895,41 @@ TEST_CASE("several selected panels move together by as much as the one taken hol
     EXPECT((session.document().get(row.c).at.x == 90.0 && session.document().get(row.a).at.x == 0.0 && session.document().get(row.b).at.x == 40.0), "a panel outside the selection moves alone");
 }
 
+TEST_CASE("a drag whose edit something else ended is over until the mouse is pressed again")
+{
+    Row row;
+    Session session(row.doc, Threading::OneStepPerAdvance);
+    Drafting drafting;
+    const auto at = [&] { return session.document().get(row.a).at; };
+    const auto inSpace = [&] { return session.document().get(row.a).arrangement.at.x; };
+
+    drafting.handle(session, MovePanel{row.a, 0.0, 0.0, DragPhase::Begin});
+    drafting.handle(session, MovePanel{row.a, 5.0, 0.0, DragPhase::Continue});
+    drafting.handle(session, AddBeside{row.c, Follow::Copy});  // something else, while the panel is dragged
+    drafting.handle(session, MovePanel{row.a, 6.0, 0.0, DragPhase::Continue});
+    drafting.handle(session, MovePanel{row.a, 7.0, 0.0, DragPhase::End});
+    EXPECT((at().x == 5.0), "on the table: what was dragged stays, and the rest of the drag moves nothing");
+
+    const double before = inSpace();
+    drafting.handle(session, MoveInSpace{row.a, {5, 0, 0}, DragPhase::Begin});
+    drafting.handle(session, AddBeside{row.c, Follow::Copy});
+    drafting.handle(session, MoveInSpace{row.a, {6, 0, 0}, DragPhase::Continue});
+    drafting.handle(session, MoveInSpace{row.a, {6, 0, 0}, DragPhase::End});
+    EXPECT((inSpace() == before + 5.0), "in space: the way dragged so far is not gone a second time");
+
+    drafting.handle(session, MovePanel{row.a, 5.0, 0.0, DragPhase::Begin});
+    drafting.handle(session, MovePanel{row.a, 9.0, 0.0, DragPhase::Continue});
+    REQUIRE(session.undo());
+    drafting.forget(session.document());
+    drafting.handle(session, MovePanel{row.a, 12.0, 0.0, DragPhase::Continue});
+    drafting.handle(session, MovePanel{row.a, 12.0, 0.0, DragPhase::End});
+    EXPECT((at().x == 5.0), "an undo ends it too");
+
+    drafting.handle(session, MovePanel{row.a, 5.0, 0.0, DragPhase::Begin});
+    drafting.handle(session, MovePanel{row.a, 8.0, 0.0, DragPhase::End});
+    EXPECT((at().x == 8.0), "pressed again, it drags");
+}
+
 TEST_CASE("several selected panels turn about the middle of the group; the shapes do not change")
 {
     Row row;

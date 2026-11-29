@@ -296,11 +296,7 @@ void Session::followAvatar() {
 
 bool Session::run(const ResetCloth& command) {
     noteCommand(typeid(command));
-    // The cloth kept is that of the state being left: what has not been followed or heard of yet comes first.
-    followBody();
-    if (editor_.step() != shownStep_) followShapes(false);
-    simulation_->waitForChanges();
-    if (std::optional<std::string> problem = takeNews()) toTell_ = std::move(problem);
+    catchUp();  // the cloth kept is that of the state being left
     const bool there = clothShown();
     if (there) {
         keepDrape();
@@ -309,6 +305,7 @@ bool Session::run(const ResetCloth& command) {
         editor_.commit(reset);  // not commit(): the log has the Reset already
         shownStep_ = editor_.step();
         drapes_[shownStep_] = std::nullopt;
+        trimDrapes();
     }
     dropCloth();
     return there;
@@ -333,9 +330,10 @@ bool Session::preview(Edit edit, const PullCloth& pull) {
         if (held_) simulation_->hold(held_->panel, held_->point, pull.to);
         return held_.has_value();
     }
+    // An undo or redo that no frame has shown yet may bring another drape, or none.
+    if (editor_.step() != shownStep_) catchUp();
     // While a body is being worked out there is nothing under the cloth yet: pulled, it would fall through.
     if (!clothShown() || !panelActive(pull.panel) || !bodyReady()) return false;
-    if (editor_.step() != shownStep_) followShapes(false);  // a change not followed yet comes first
     const std::vector<sim::PanelMesh>& panels = cloth_.mesh->panels;
     const auto found = std::find_if(panels.begin(), panels.end(), [&](const sim::PanelMesh& p) { return p.panel == pull.panel; });
     if (found == panels.end() || pull.point >= found->points.size()) return false;
@@ -348,6 +346,13 @@ bool Session::preview(Edit edit, const PullCloth& pull) {
     held_ = Held{static_cast<std::uint32_t>(found - panels.begin()), pull.point};
     simulation_->hold(held_->panel, held_->point, pull.to);
     return true;
+}
+
+void Session::catchUp() {
+    followBody();
+    if (editor_.step() != shownStep_) followShapes(false);
+    simulation_->waitForChanges();
+    if (std::optional<std::string> problem = takeNews()) toTell_ = std::move(problem);
 }
 
 void Session::release() {
@@ -478,10 +483,14 @@ std::vector<Session::Placed> Session::placedNow() const {
     return placed;
 }
 
-// The cloth as it hangs now, kept for the state of the history it is of.
 void Session::keepDrape() {
     if (!clothShown()) return;
     drapes_[shownStep_] = Drape{cloth_.mesh, cloth_.positions, cloth_.time, cloth_.sewing, inactive_};
+    trimDrapes();
+}
+
+void Session::trimDrapes() {
+    std::erase_if(drapes_, [&](const auto& kept) { return !editor_.reaches(kept.first); });
     while (drapes_.size() > keptDrapes) drapes_.erase(drapes_.begin());  // the oldest first
 }
 

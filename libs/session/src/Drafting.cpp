@@ -44,8 +44,11 @@ Outcome Drafting::handle(Session& session, const Gesture& gesture) {
             if constexpr (requires { g.phase; }) {
                 // Each drag is an edit of its own, from its beginning to its end.
                 if (g.phase == DragPhase::Begin) dragged_.reset();
-                const Outcome done = on(session, g);
-                if (g.phase == DragPhase::End && dragged_) session.commit(*dragged_);
+                // One whose edit something else ended is over until the mouse is pressed again: the rest of
+                // it, said from where it began, would be done on top of what it has done already.
+                Outcome done;
+                if (!dragged_ || session.editing(*dragged_)) done = on(session, g);
+                if (g.phase == DragPhase::End) endDrag(session);
                 return done;
             } else {
                 return on(session, g);
@@ -58,8 +61,16 @@ Outcome Drafting::handle(Session& session, const Gesture& gesture) {
 }
 
 Edit Drafting::dragIn(Session& session) {
-    if (!dragged_ || !session.editing(*dragged_)) dragged_ = session.begin();
+    if (!dragged_) dragged_ = session.begin();
     return *dragged_;
+}
+
+void Drafting::endDrag(Session& session) {
+    if (dragged_) session.commit(*dragged_);
+    dragged_.reset();
+    carried_.reset();
+    draggingCorners_ = false;
+    draggingHandle_ = false;
 }
 
 Edit Drafting::typingIn(Session& session) {
@@ -192,7 +203,6 @@ Outcome Drafting::on(Session& session, const RotatePanel& g) {
     if (!carrying(g.panel)) return outcome;
     std::erase_if(carried_->panels, [&](PanelId panel) { return !session.document().contains(panel); });
     taken(session.preview(dragIn(session), TurnPanels{carried_->panels, g.angle - carried_->angle}), outcome);
-    if (g.phase == DragPhase::End) carried_.reset();
     return outcome;
 }
 
@@ -205,10 +215,10 @@ Outcome Drafting::on(Session& session, const ScalePanel& g) {
     if (g.x == 1.0 && g.y == 1.0) {
         // A drag that is where it began has changed nothing: no layer and no undo step.
         if (dragged_) session.cancel(*dragged_);
+        dragged_.reset();
     } else {
         taken(session.preview(dragIn(session), ScalePanels{carried_->panels, g.x, g.y}), outcome);
     }
-    if (g.phase == DragPhase::End) carried_.reset();
     return outcome;
 }
 
@@ -219,7 +229,6 @@ Outcome Drafting::on(Session& session, const MoveInSpace& g) {
     if (g.phase == DragPhase::Begin) carry(session.document(), g.panel);
     if (!carrying(g.panel)) return outcome;
     taken(session.preview(dragIn(session), MovePanelInSpace{g.panel, g.by}), outcome);
-    if (g.phase == DragPhase::End) carried_.reset();
     return outcome;
 }
 
@@ -229,7 +238,6 @@ Outcome Drafting::on(Session& session, const TurnInSpace& g) {
     if (g.phase == DragPhase::Begin) carry(session.document(), g.panel);
     if (!carrying(g.panel)) return outcome;
     taken(session.preview(dragIn(session), TurnPanelInSpace{g.panel, g.axis, g.degrees, g.about}), outcome);
-    if (g.phase == DragPhase::End) carried_.reset();
     return outcome;
 }
 
@@ -240,7 +248,6 @@ Outcome Drafting::on(Session& session, const MovePanel& g) {
     if (g.phase == DragPhase::Begin || !carrying(g.panel)) carry(session.document(), g.panel);
     std::erase_if(carried_->panels, [&](PanelId panel) { return !session.document().contains(panel); });
     taken(session.preview(dragIn(session), MovePanels{carried_->panels, Vec2{g.x, g.y} - carried_->at}), outcome);
-    if (g.phase == DragPhase::End) carried_.reset();
     return outcome;
 }
 
@@ -268,7 +275,6 @@ Outcome Drafting::on(Session& session, const MoveCorner& g) {
         outcome.notice = "Not changed: " + moved.error();  // for instance the only point of a whole circle
         outcome.refused = true;
     }
-    if (g.phase == DragPhase::End) draggingCorners_ = false;
     return outcome;
 }
 
@@ -283,7 +289,6 @@ Outcome Drafting::on(Session& session, const MoveHandle& g) {
     }
     if (!draggingHandle_) return outcome;
     taken(session.preview(dragIn(session), MoveCurveHandle{g.panel, g.edge, g.endHandle, {g.dx, g.dy}}), outcome);
-    if (g.phase == DragPhase::End) draggingHandle_ = false;
     return outcome;
 }
 

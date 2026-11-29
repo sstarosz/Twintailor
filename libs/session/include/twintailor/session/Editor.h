@@ -56,6 +56,9 @@ public:
     // new undo step, while undo and redo come back to the numbers they had.
     // What is kept per state (the session keeps the drape) is kept by it.
     std::uint64_t step() const { return step_; }
+    // Whether this state of the history is the one the document is in, or one
+    // that undo or redo can come to.
+    bool reaches(std::uint64_t step) const;
 
     // Whether the document differs from the one last saved. Undo and redo back
     // to the saved state count as saved. A new or newly opened document starts

@@ -188,6 +188,11 @@ bool Editor::cancel(Edit edit) {
     return true;
 }
 
+bool Editor::reaches(std::uint64_t step) const {
+    const auto isIt = [&](const Kept& kept) { return kept.step == step; };
+    return step == step_ || std::ranges::any_of(undo_, isIt) || std::ranges::any_of(redo_, isIt);
+}
+
 bool Editor::undo() {
     open_.reset();
     if (undo_.empty()) return false;

@@ -869,6 +869,61 @@ TEST_CASE("a Reset follows a change not looked at yet first, and undo brings bac
     EXPECT((session.clothShown() && session.cloth().mesh == session.mesh()), "the drape is back, on the longer skirt");
 }
 
+TEST_CASE("a pull just after a redo to a Reset, before a frame has shown it, takes hold of nothing")
+{
+    Hung hung;
+    Session& session = hung.session;
+    const PullCloth up{hung.start.panel, 0, hung.drape.front()[0] + Vec3{0, 0, 15}};
+    REQUIRE((session.run(ResetCloth{}) && session.undo()));
+    session.update();
+    REQUIRE(session.redo());  // no update(): the cloth shown is still the one that the redo takes off
+    EXPECT((!session.preview(session.begin(), up) && !session.pulling() && !session.clothShown()), "there is no cloth to take hold of");
+    REQUIRE(session.undo());
+    session.update();
+    EXPECT((hung.asHung()), "and undo brings the drape back");
+}
+
+TEST_CASE("a pull just after an undo, before a frame has shown it, takes hold of the drape that came back")
+{
+    Hung hung;
+    Session& session = hung.session;
+    REQUIRE(session.run(SetField{hung.start.length, 55_cm}));
+    session.update();
+    REQUIRE(session.undo());
+    const Edit pull = session.begin();
+    REQUIRE(session.preview(pull, PullCloth{hung.start.panel, 0, hung.drape.front()[0] + Vec3{0, 0, 15}}));
+    EXPECT((session.cloth().mesh->panels.front().points.size() == hung.drape.front().size()), "the cloth held is the one of the shorter skirt");
+    REQUIRE(session.cancel(pull));
+    session.update();
+    EXPECT((apart(session.cloth().positions, hung.drape) < 1e-5), "taken back, it hangs as it did");
+}
+
+TEST_CASE("drapes of states that undo and redo cannot reach take none of the places of those that they can")
+{
+    Skirt start;
+    Session session(start.doc, Threading::OneStepPerAdvance);
+    session.simulate(true);
+    const auto change = [&](double length) {
+        REQUIRE(session.run(SetField{start.length, Expr(length)}));
+        frames(session, 2);
+    };
+    frames(session, 20);
+    const sim::Placement first = session.cloth().positions;  // as the first state is left
+    for (int i = 1; i <= 10; ++i) change(40.0 + 0.1 * i);
+    // 70 changes that are each taken back: more than the drapes that are kept, and the history stays 10 long.
+    for (int i = 0; i < 70; ++i) {
+        change(50.0 + 0.1 * i);
+        REQUIRE(session.undo());
+        session.update();
+    }
+    session.simulate(false);
+    while (session.editor().canUndo()) {
+        REQUIRE(session.undo());
+        session.update();
+    }
+    EXPECT((apart(session.cloth().positions, first) == 0.0), "the first state comes back with its drape");
+}
+
 TEST_CASE("undo and redo bring the drape back")
 {
     Skirt start;
