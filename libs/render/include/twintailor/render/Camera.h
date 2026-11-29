@@ -32,8 +32,8 @@ using PicturePoint = Vec2;
 // A 4 by 4 matrix, column after column, as the shaders read it.
 struct Matrix {
     std::array<float, 16> values{};
-    float& at(int row, int column) { return values[static_cast<std::size_t>(column * 4 + row)]; }
-    float at(int row, int column) const { return values[static_cast<std::size_t>(column * 4 + row)]; }
+    constexpr float& at(int row, int column) { return values[static_cast<std::size_t>(column) * 4 + static_cast<std::size_t>(row)]; }
+    constexpr float at(int row, int column) const { return values[static_cast<std::size_t>(column) * 4 + static_cast<std::size_t>(row)]; }
 };
 
 struct Ray {

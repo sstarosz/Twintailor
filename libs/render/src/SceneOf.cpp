@@ -13,26 +13,34 @@ namespace twintailor::render {
 namespace {
 
 // The meaning of colours, as on the table.
-constexpr Colour bodyColour{0.55f, 0.56f, 0.6f};
-constexpr Colour clothColour{0.82f, 0.83f, 0.86f};
-constexpr Colour selectedColour{1.0f, 0.75f, 0.27f};
-constexpr Colour instanceColour{0.75f, 0.62f, 0.95f};
+constexpr Colour bodyColour{0.55F, 0.56F, 0.6F};
+constexpr Colour clothColour{0.82F, 0.83F, 0.86F};
+constexpr Colour selectedColour{1.0F, 0.75F, 0.27F};
+constexpr Colour instanceColour{0.75F, 0.62F, 0.95F};
 // The table's seam blue, deeper: it is seen against pale cloth, not the dark table.
-constexpr Colour seamColour{0.18f, 0.46f, 0.98f};
-constexpr Colour openColour{0.92f, 0.22f, 0.18f};  // the window's error red, deeper in the same way
+constexpr Colour seamColour{0.18F, 0.46F, 0.98F};
+constexpr Colour openColour{0.92F, 0.22F, 0.18F};  // the window's error red, deeper in the same way
 
-constexpr float seamWidth = 2.0f, selectedSeamWidth = 4.0f;      // a seam's edges, in pixels of the screen's own scale
-constexpr float threadWidth = 1.0f;                              // the lines from each particle to the one it is sewn to: thin, so a cross reads
-constexpr float threadAlpha = 0.75f;                             // many lie close together: a little of what is behind shows
-constexpr float seamLift = 0.5f;                             // cm
-constexpr float inactiveAlpha = 0.3f;  // a deactivated panel is seen through
-constexpr float seeThroughBodyAlpha = 0.35f;
+constexpr float seamWidth = 2.0F, selectedSeamWidth = 4.0F;      // a seam's edges, in pixels of the screen's own scale
+constexpr float threadWidth = 1.0F;                              // the lines from each particle to the one it is sewn to: thin, so a cross reads
+constexpr float threadAlpha = 0.75F;                             // many lie close together: a little of what is behind shows
+constexpr float seamLift = 0.5F;                             // cm
+constexpr float inactiveAlpha = 0.3F;  // a deactivated panel is seen through
+constexpr float seeThroughBodyAlpha = 0.35F;
 
 Point normalOf(Vec3 sum) { return pointOf(length(sum) > 0.0 ? normalized(sum) : Vec3{0.0, 1.0, 0.0}); }
 
+// Places in space as the card takes them.
+std::vector<Point> pointsOf(std::span<const Vec3> places) {
+    std::vector<Point> points;
+    points.reserve(places.size());
+    for (const Vec3& place : places) points.push_back(pointOf(place));
+    return points;
+}
+
 // A panel's back: its colour, darker and cooler, so that which way it faces
 // shows at a glance and what it is (selected, an instance) still does.
-Colour behind(Colour front) { return {front.red * 0.58f, front.green * 0.61f, front.blue * 0.77f, front.alpha}; }
+constexpr Colour behind(Colour front) { return {front.red * 0.58F, front.green * 0.61F, front.blue * 0.77F, front.alpha}; }
 
 // The lines of every seam there is something to see of: one along both its sewn
 // edges, and one from each particle to the particle it is sewn to, which shows
@@ -45,7 +53,7 @@ void addSeams(Scene& scene, const session::Session& session, const SceneOptions&
     const Document& doc = session.document();
     const sim::ClothMesh& mesh = session.shownMesh();
     const sim::Placement& positions = session.shownPositions();
-    const float pixel = static_cast<float>(options.pixel);
+    const auto pixel = static_cast<float>(options.pixel);
     const auto placed = [&](std::size_t panel, std::uint32_t point) {
         return panel < positions.size() && panel < mesh.panels.size() && positions[panel].size() == mesh.panels[panel].points.size() && point < positions[panel].size();
     };
@@ -58,7 +66,7 @@ void addSeams(Scene& scene, const session::Session& session, const SceneOptions&
         if (!doc.contains(id) || !session.seamShown(id)) continue;
         const bool chosen = options.seam == id;
         const bool leftOpen = findBy(session.cloth().open, id, &sim::OpenSeam::seam) != nullptr;
-        Colour colour = chosen ? selectedColour : leftOpen ? openColour : seamColour;
+        const Colour colour = chosen ? selectedColour : leftOpen ? openColour : seamColour;
         Lines threads{.points = {}, .colour = colour, .width = threadWidth * pixel, .lift = seamLift};
         if (!chosen) threads.colour.alpha = threadAlpha;
         bool closed = true;
@@ -92,12 +100,13 @@ void addSeams(Scene& scene, const session::Session& session, const SceneOptions&
 
 // The floor: a line every 10 cm for two metres around the middle, stronger every metre.
 void addFloor(Scene& scene) {
-    Lines fine{{}, {1.0f, 1.0f, 1.0f, 0.06f}}, metres{{}, {1.0f, 1.0f, 1.0f, 0.18f}};
+    Lines fine{{}, {1.0F, 1.0F, 1.0F, 0.06F}}, metres{{}, {1.0F, 1.0F, 1.0F, 0.18F}};
     constexpr int reach = 200;
     for (int at = -reach; at <= reach; at += 10) {
         Lines& into = at % 100 == 0 ? metres : fine;
-        const float a = static_cast<float>(at), r = static_cast<float>(reach);
-        into.points.insert(into.points.end(), {{a, 0.0f, -r}, {a, 0.0f, r}, {-r, 0.0f, a}, {r, 0.0f, a}});
+        const auto a = static_cast<float>(at);
+        constexpr auto r = static_cast<float>(reach);
+        into.points.insert(into.points.end(), {{a, 0.0F, -r}, {a, 0.0F, r}, {-r, 0.0F, a}, {r, 0.0F, a}});
     }
     scene.lines.push_back(std::move(fine));
     scene.lines.push_back(std::move(metres));
@@ -123,20 +132,19 @@ std::vector<Point> normalsOf(const std::vector<Point>& points, const std::vector
 namespace {
 
 // A box grown to take a point in, made by the first.
-void include(std::optional<Bounds3>& box, Vec3 point) {
+constexpr void include(std::optional<Bounds3>& box, Vec3 point) {
     if (box) box->include(point);
     else box = Bounds3{point, point};
 }
 
 BodyShape shapeOf(const std::shared_ptr<const BodySurface>& body) {
     Shape shape;
-    shape.points.reserve(body->points.size());
-    for (const Vec3& p : body->points) shape.points.push_back(pointOf(p));
+    shape.points = pointsOf(body->points);
     shape.triangles.reserve(body->triangles.size() * 3);
     for (const auto& t : body->triangles) shape.triangles.insert(shape.triangles.end(), t.begin(), t.end());
     shape.normals = normalsOf(shape.points, shape.triangles);
     return {.of = body, .shape = std::make_shared<const Shape>(std::move(shape)), .box = bounds(std::span<const Vec3>(body->points))};
-}
+}  // NOLINT(clang-analyzer-cplusplus.NewDeleteLeaks): a false alarm: the shared pointer owns the Shape it made
 
 } // namespace
 
@@ -163,29 +171,27 @@ Scene sceneOf(const session::Session& session, const SceneOptions& options, Body
     const Document& doc = session.document();
     const sim::ClothMesh& mesh = session.shownMesh();
     const sim::Placement& positions = session.shownPositions();
-    Lines wire{{}, {0.1f, 0.12f, 0.16f, 0.55f}};
+    Lines wire{{}, {0.1F, 0.12F, 0.16F, 0.55F}};
     const std::vector<std::vector<Vec3>> normals = sim::clothNormals(mesh, positions);
     for (std::size_t i = 0; i < mesh.panels.size() && i < positions.size(); ++i) {
         const sim::PanelMesh& panel = mesh.panels[i];
         if (positions[i].size() != panel.points.size() || panel.triangles.empty() || !session.panelShown(panel.panel)) continue;
-        bool instance = false;
-        if (doc.contains(panel.panel))
-            for (OpId op : doc.operations(panel.panel)) instance = instance || std::holds_alternative<Instance>(doc.get(op));
+        const bool instance = doc.contains(panel.panel) && std::ranges::any_of(doc.operations(panel.panel), [&](OpId op) {
+                                  return std::holds_alternative<Instance>(doc.get(op));
+                              });
         const bool selected = options.selected && *options.selected == panel.panel;
         Surface surface;
         surface.colour = selected ? selectedColour : instance && options.markInstances ? instanceColour : clothColour;
         if (!session.panelActive(panel.panel)) surface.colour.alpha = inactiveAlpha;
         surface.back = behind(surface.colour);
         surface.panel = panel.panel;
-        surface.points.reserve(panel.points.size());
-        for (const Vec3& p : positions[i]) surface.points.push_back(pointOf(p));
+        surface.points = pointsOf(positions[i]);
         for (const auto& t : panel.triangles) {
             surface.triangles.insert(surface.triangles.end(), t.begin(), t.end());
             if (options.mesh)
                 for (int side = 0; side < 3; ++side) wire.points.insert(wire.points.end(), {surface.points[t[side]], surface.points[t[(side + 1) % 3]]});
         }
-        surface.normals.reserve(panel.points.size());
-        for (const Vec3& n : normals[i]) surface.normals.push_back(pointOf(n));
+        surface.normals = pointsOf(normals[i]);
         scene.surfaces.push_back(std::move(surface));
     }
     addFloor(scene);

@@ -200,10 +200,11 @@ The budgets and the measured times are in
 - **Render's tests run under Vulkan's validation layers too**, where the SDK
   has them, and any report fails them: a picture that looks right does not say
   that Vulkan was used right.
-- **Core, sim and session are checked by clang-tidy** as they are built
+- **The libraries are checked by clang-tidy** as they are built
   (`libs/.clang-tidy`, decisions [0029](decisions/0029-clang-tidy-on-core.md),
-  [0033](decisions/0033-clang-tidy-on-sim-and-const.md) and
-  [0036](decisions/0036-clang-tidy-on-session.md)); a finding stops the build
+  [0033](decisions/0033-clang-tidy-on-sim-and-const.md),
+  [0036](decisions/0036-clang-tidy-on-session.md) and
+  [0038](decisions/0038-clang-tidy-on-render.md)); a finding stops the build
   as a warning does.
 - **What does not change is `const`, a constant is `constexpr`**, and so is a
   function that can run while the program is compiled, where its body is in a

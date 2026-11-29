@@ -29,7 +29,7 @@ struct Card {
     vk::raii::Queue queue{nullptr};
     std::uint32_t family = 0;
     vk::Format depthFormat = vk::Format::eUndefined;
-    float widestLine = 1.0f;  // pixels
+    float widestLine = 1.0F;  // pixels
 
     // Chooses a card, a real one before a software one, and gets it ready; with
     // `forWindows`, for drawing into windows too. On failure, why.
@@ -59,7 +59,7 @@ struct Card {
 
 private:
     void handOver(vk::Semaphore after, vk::Semaphore then);
-    void waitFor(vk::Semaphore signalled);  // takes a signal, with no commands
+    void waitFor(vk::Semaphore signalled) const;  // takes a signal, with no commands
 
     vk::raii::CommandPool pool{nullptr};
     vk::raii::CommandBuffer commands{nullptr};

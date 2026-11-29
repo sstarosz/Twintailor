@@ -36,6 +36,7 @@ twintailor_library(render
     DEPENDS twintailor::session
     PRIVATE_DEPENDS Vulkan::Headers
 )
+twintailor_clang_tidy(twintailor_render)
 target_include_directories(twintailor_render PRIVATE ${CMAKE_CURRENT_BINARY_DIR})
 # Vulkan-Hpp finds Vulkan's functions when the program runs.
 target_compile_definitions(twintailor_render PRIVATE VULKAN_HPP_DISPATCH_LOADER_DYNAMIC=1)

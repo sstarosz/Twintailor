@@ -24,7 +24,7 @@ std::vector<const char*> offered(const std::vector<vk::ExtensionProperties>& hav
 std::uint32_t memoryType(const Card& card, std::uint32_t allowed, vk::MemoryPropertyFlags wanted) {
     const vk::PhysicalDeviceMemoryProperties memory = card.physical.getMemoryProperties();
     for (std::uint32_t i = 0; i < memory.memoryTypeCount; ++i)
-        if ((allowed & (1u << i)) && (memory.memoryTypes[i].propertyFlags & wanted) == wanted) return i;
+        if ((allowed & (1U << i)) && (memory.memoryTypes[i].propertyFlags & wanted) == wanted) return i;
     throw std::runtime_error("The graphics card has no memory of the kind needed.");
 }
 
@@ -46,13 +46,13 @@ std::expected<void, std::string> Card::open(bool forWindows) {
     bool found = false;
     for (vk::raii::PhysicalDevice& card : cards) {
         const std::vector<vk::QueueFamilyProperties> families = card.getQueueFamilyProperties();
-        for (std::uint32_t i = 0; i < families.size() && !found; ++i)
-            if (families[i].queueFlags & vk::QueueFlagBits::eGraphics) {
-                physical = std::move(card);
-                family = i;
-                found = true;
-            }
-        if (found) break;
+        const auto drawing = std::ranges::find_if(
+            families, [](const vk::QueueFamilyProperties& one) { return static_cast<bool>(one.queueFlags & vk::QueueFlagBits::eGraphics); });
+        if (drawing == families.end()) continue;
+        family = static_cast<std::uint32_t>(drawing - families.begin());
+        physical = std::move(card);
+        found = true;
+        break;
     }
     if (!found) return std::unexpected("The graphics card cannot draw with Vulkan. Update the graphics driver.");
 
@@ -67,7 +67,7 @@ std::expected<void, std::string> Card::open(bool forWindows) {
         constexpr std::array swapchain{VK_KHR_SWAPCHAIN_EXTENSION_NAME};
         deviceExtensions = offered(physical.enumerateDeviceExtensionProperties(), swapchain);
     }
-    const float priority = 1.0f;
+    const float priority = 1.0F;
     const vk::DeviceQueueCreateInfo oneQueue({}, family, 1, &priority);
     // Wider lines where the card draws them (the seams); one pixel where it does not.
     vk::PhysicalDeviceFeatures features;
@@ -96,7 +96,7 @@ void Card::handOver(vk::Semaphore after, vk::Semaphore then) {
     atWork = true;
 }
 
-void Card::waitFor(vk::Semaphore signalled) {
+void Card::waitFor(vk::Semaphore signalled) const {
     const vk::PipelineStageFlags waitAt = vk::PipelineStageFlagBits::eAllCommands;
     vk::SubmitInfo info;
     info.setWaitSemaphores(signalled).setWaitDstStageMask(waitAt);
@@ -113,7 +113,7 @@ void Card::waitUntilDone() {
 void waitBeforeGoing(const vk::raii::Device& device) {
     try {
         device.waitIdle();
-    } catch (const std::exception&) {
+    } catch (const std::exception&) {  // NOLINT(bugprone-empty-catch): the card is lost, and nothing is left to wait for (Card.h)
     }
 }
 
@@ -130,7 +130,7 @@ Buffer Buffer::of(const Card& card, vk::DeviceSize bytes, vk::BufferUsageFlags u
 void Buffer::fit(const Card& card, vk::DeviceSize needed, vk::BufferUsageFlags usage) {
     if (needed <= size) return;
     *this = Buffer{};  // the old one goes first: two big ones at once may be too many
-    Buffer made = of(card, std::max<vk::DeviceSize>(needed + needed / 2, 64 * 1024), usage,
+    Buffer made = of(card, std::max(needed + needed / 2, vk::DeviceSize{64} * 1024), usage,
                      vk::MemoryPropertyFlagBits::eHostVisible | vk::MemoryPropertyFlagBits::eHostCoherent);
     made.mapped = made.memory.mapMemory(0, made.size);
     *this = std::move(made);

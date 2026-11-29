@@ -25,25 +25,25 @@ constexpr double smallest = 0.01;        // a scale never goes below a hundredth
 
 constexpr std::array<Vec3, 3> axes{{{1, 0, 0}, {0, 1, 0}, {0, 0, 1}}};
 // The axes' colours: x red, y green, z blue, as Maya has them; strong, to stand out on cloth and body.
-constexpr Colour axisColours[3] = {{1.0f, 0.24f, 0.24f}, {0.30f, 0.95f, 0.30f}, {0.25f, 0.52f, 1.0f}};
-constexpr Colour selectedColour{1.0f, 0.75f, 0.27f};
-constexpr Colour middleColour{0.97f, 0.97f, 0.97f};
-constexpr Colour viewRingColour{0.55f, 0.85f, 1.0f};  // Maya's light blue for the line of sight
-constexpr Colour unusedColour{0.52f, 0.53f, 0.56f};   // the scale gizmo's z: there is no thickness to scale
-constexpr Colour ballColour{0.75f, 0.76f, 0.80f, 0.12f};  // the rotate gizmo's ball: faint, the panel shows through
+constexpr std::array<Colour, 3> axisColours{{{1.0F, 0.24F, 0.24F}, {0.30F, 0.95F, 0.30F}, {0.25F, 0.52F, 1.0F}}};
+constexpr Colour selectedColour{1.0F, 0.75F, 0.27F};
+constexpr Colour middleColour{0.97F, 0.97F, 0.97F};
+constexpr Colour viewRingColour{0.55F, 0.85F, 1.0F};  // Maya's light blue for the line of sight
+constexpr Colour unusedColour{0.52F, 0.53F, 0.56F};   // the scale gizmo's z: there is no thickness to scale
+constexpr Colour ballColour{0.75F, 0.76F, 0.80F, 0.12F};  // the rotate gizmo's ball: faint, the panel shows through
 
 constexpr std::array alongHandles{GizmoHandle::AlongX, GizmoHandle::AlongY, GizmoHandle::AlongZ};
 constexpr std::array planeHandles{GizmoHandle::PlaneYZ, GizmoHandle::PlaneXZ, GizmoHandle::PlaneXY};  // by the axis they face
 constexpr std::array aboutHandles{GizmoHandle::AboutX, GizmoHandle::AboutY, GizmoHandle::AboutZ};
 
 // Which of the three a handle is.
-std::optional<std::size_t> indexIn(const std::array<GizmoHandle, 3>& handles, GizmoHandle handle) {
+constexpr std::optional<std::size_t> indexIn(const std::array<GizmoHandle, 3>& handles, GizmoHandle handle) {
     const auto found = std::ranges::find(handles, handle);
     if (found == handles.end()) return std::nullopt;
     return static_cast<std::size_t>(found - handles.begin());
 }
 
-Colour dimmed(Colour colour, float by) { return {colour.red * by, colour.green * by, colour.blue * by, colour.alpha}; }
+constexpr Colour dimmed(Colour colour, float by) { return {colour.red * by, colour.green * by, colour.blue * by, colour.alpha}; }
 
 // How the gizmo is seen now: where its centre is drawn and how big a screen pixel is there.
 struct Seen {
@@ -87,16 +87,17 @@ struct Plane {
 std::vector<Plane> planesOf(const Gizmo& gizmo) {
     if (gizmo.mode == GizmoMode::Move) {
         std::vector<Plane> planes;
+        planes.reserve(3);
         for (int facing = 0; facing < 3; ++facing)
-            planes.push_back({planeHandles[facing], axes[(facing + 1) % 3], axes[(facing + 2) % 3], dimmed(axisColours[facing], 0.85f)});
+            planes.push_back({planeHandles[facing], axes[(facing + 1) % 3], axes[(facing + 2) % 3], dimmed(axisColours[facing], 0.85F)});
         return planes;
     }
     if (gizmo.mode == GizmoMode::Scale)
-        return {{GizmoHandle::PlaneXY, normalized(gizmo.ownX), normalized(gizmo.ownY), dimmed(axisColours[2], 0.85f)}};
+        return {{GizmoHandle::PlaneXY, normalized(gizmo.ownX), normalized(gizmo.ownY), dimmed(axisColours[2], 0.85F)}};
     return {};
 }
 // The square's corners in order.
-std::array<Vec3, 4> planeCorners(const Gizmo& gizmo, const Seen& seen, const Plane& plane) {
+constexpr std::array<Vec3, 4> planeCorners(const Gizmo& gizmo, const Seen& seen, const Plane& plane) {
     const Vec3 a = plane.a, b = plane.b;
     const Vec3 middle = gizmo.centre + (a + b) * (seen.arrow * 0.3);
     const double half = seen.arrow * 0.09;
@@ -216,7 +217,8 @@ void addBox(Surface& into, Vec3 centre, Vec3 a, Vec3 b, Vec3 c, double half) {
     for (int corner = 0; corner < 8; ++corner)
         into.points.push_back(pointOf(centre + a * (corner & 1 ? half : -half) + b * (corner & 2 ? half : -half) + c * (corner & 4 ? half : -half)));
     // Two triangles for each face, the corners numbered by their bits a, b, c.
-    constexpr std::uint32_t faces[6][4] = {{0, 2, 3, 1}, {4, 5, 7, 6}, {0, 1, 5, 4}, {2, 6, 7, 3}, {0, 4, 6, 2}, {1, 3, 7, 5}};
+    constexpr std::array<std::array<std::uint32_t, 4>, 6> faces{
+        {{0, 2, 3, 1}, {4, 5, 7, 6}, {0, 1, 5, 4}, {2, 6, 7, 3}, {0, 4, 6, 2}, {1, 3, 7, 5}}};
     for (const auto& f : faces) into.triangles.insert(into.triangles.end(), {first + f[0], first + f[1], first + f[2], first + f[0], first + f[2], first + f[3]});
 }
 
@@ -400,7 +402,7 @@ void addGizmo(std::vector<Surface>& overlay, const Gizmo& gizmo, const View& vie
         // The ball between the rings: a faint disc facing the eye, drawn last so
         // that the parts of the rings just behind it show through it.
         const auto [right, up] = axesAlong(seen->toEye * -1.0);
-        Surface ball{.colour = lit == GizmoHandle::Free ? Colour{selectedColour.red, selectedColour.green, selectedColour.blue, 0.22f} : ballColour,
+        Surface ball{.colour = lit == GizmoHandle::Free ? Colour{selectedColour.red, selectedColour.green, selectedColour.blue, 0.22F} : ballColour,
                      .lit = false};
         const double radius = gizmoRingPixels * seen->perPixel;
         ball.points.push_back(pointOf(gizmo.centre));

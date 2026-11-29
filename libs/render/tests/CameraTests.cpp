@@ -1,6 +1,7 @@
 // Unit tests of Camera.cpp: where things land in the picture.
 
 #include <cmath>
+#include <utility>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -38,6 +39,12 @@ bool inView(const OrbitCamera& camera, ViewSize size, const Bounds3& box) {
 }
 
 } // namespace
+
+static_assert([] {
+    Matrix m;
+    m.at(1, 2) = 5.0F;
+    return m.values[9] == 5.0F && std::as_const(m).at(1, 2) == 5.0F;
+}(), "a matrix keeps its numbers column after column");
 
 TEST_CASE("the camera looks at its target from the front, with y up")
 {

@@ -14,8 +14,8 @@
 
 namespace twintailor::render {
 
-inline Point pointOf(Vec3 v) { return {static_cast<float>(v.x), static_cast<float>(v.y), static_cast<float>(v.z)}; }
-inline Vec3 spaceOf(Point p) { return {p.x, p.y, p.z}; }
+constexpr Point pointOf(Vec3 v) { return {static_cast<float>(v.x), static_cast<float>(v.y), static_cast<float>(v.z)}; }
+constexpr Vec3 spaceOf(Point p) { return {p.x, p.y, p.z}; }
 
 // A picture's right and up in space.
 struct Axes {
@@ -40,7 +40,7 @@ inline std::optional<Vec3> onPlane(const Ray& ray, Vec3 through, Vec3 normal) {
 }
 
 // Whether a place is inside a convex shape of the picture, its corners in order.
-inline bool insideConvex(PicturePoint at, std::span<const PicturePoint> corners) {
+constexpr bool insideConvex(PicturePoint at, std::span<const PicturePoint> corners) {
     bool positive = false, negative = false;
     for (std::size_t i = 0; i < corners.size(); ++i) {
         const PicturePoint a = corners[i], b = corners[(i + 1) % corners.size()];

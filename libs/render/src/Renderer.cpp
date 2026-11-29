@@ -79,9 +79,14 @@ struct Pass {
     vk::raii::Pipeline lines{nullptr};
 };
 
+// Writes points as the card reads them, each with its normal; one that has none faces +z.
+void writeVertices(Vertex* into, std::span<const Point> points, std::span<const Point> normals) {
+    for (std::size_t i = 0; i < points.size(); ++i) into[i] = {points[i], i < normals.size() ? normals[i] : Point{0, 0, 1}};
+}
+
 // Older Vulkan-Hpp gives a std::pair, newer a vk::ResultValue: either, as a pair.
 template <class Given>
-std::pair<vk::Result, std::uint32_t> resultAndValue(const Given& given) {
+constexpr std::pair<vk::Result, std::uint32_t> resultAndValue(const Given& given) {
     if constexpr (requires { given.first; }) return {given.first, given.second};
     else return {given.result, given.value};
 }
@@ -90,7 +95,8 @@ std::pair<vk::Result, std::uint32_t> resultAndValue(const Given& given) {
 
 Colour Picture::at(int x, int y) const {
     const std::size_t i = (static_cast<std::size_t>(y) * static_cast<std::size_t>(width) + static_cast<std::size_t>(x)) * 4;
-    return {pixels[i] / 255.0f, pixels[i + 1] / 255.0f, pixels[i + 2] / 255.0f, pixels[i + 3] / 255.0f};
+    const auto part = [&](std::size_t of) { return static_cast<float>(pixels[i + of]) / 255.0F; };
+    return {part(0), part(1), part(2), part(3)};
 }
 
 struct Renderer::Inside {
@@ -196,7 +202,7 @@ const Pass& Renderer::Inside::passFor(vk::Format format, vk::ImageLayout finalLa
         const vk::PipelineInputAssemblyStateCreateInfo assembly({}, topology);
         // Cloth has two sides: nothing is culled.
         const vk::PipelineRasterizationStateCreateInfo raster({}, VK_FALSE, VK_FALSE, vk::PolygonMode::eFill, vk::CullModeFlagBits::eNone,
-                                                              vk::FrontFace::eCounterClockwise, VK_FALSE, 0.0f, 0.0f, 0.0f, 1.0f);
+                                                              vk::FrontFace::eCounterClockwise, VK_FALSE, 0.0F, 0.0F, 0.0F, 1.0F);
         return vk::raii::Pipeline(card.device, nullptr,
                                   vk::GraphicsPipelineCreateInfo({}, stages, &vertexInput, &assembly, nullptr, &viewport, &raster, &samples, &depth, &blending,
                                                                  &dynamicState, *layout, *pass.renderPass, 0));
@@ -218,8 +224,7 @@ const OnTheCard& Renderer::Inside::onTheCard(const std::shared_ptr<const Shape>&
     // Written where the processor can, then copied by the card into its own memory.
     Buffer staging;
     staging.fit(card, vertexBytes + indexBytes, vk::BufferUsageFlagBits::eTransferSrc);
-    auto* vertex = static_cast<Vertex*>(staging.mapped);
-    for (std::size_t i = 0; i < shape->points.size(); ++i) vertex[i] = {shape->points[i], i < shape->normals.size() ? shape->normals[i] : Point{0, 0, 1}};
+    writeVertices(static_cast<Vertex*>(staging.mapped), shape->points, shape->normals);
     std::memcpy(static_cast<char*>(staging.mapped) + vertexBytes, shape->triangles.data(), indexBytes);
     made->vertices = Buffer::of(card, vertexBytes, vk::BufferUsageFlagBits::eVertexBuffer | vk::BufferUsageFlagBits::eTransferDst,
                                 vk::MemoryPropertyFlagBits::eDeviceLocal);
@@ -256,7 +261,7 @@ void Renderer::Inside::fill(Sent& into, std::span<const Surface> surfaces, std::
                                      &onTheCard(s.shape)});
             continue;
         }
-        for (std::size_t i = 0; i < s.points.size(); ++i) vertex[vertexAt + i] = {s.points[i], i < s.normals.size() ? s.normals[i] : Point{0, 0, 1}};
+        writeVertices(vertex + vertexAt, s.points, s.normals);
         std::ranges::copy(s.triangles, index + indexAt);
         into.surfaces.push_back({static_cast<std::uint32_t>(s.triangles.size()), indexAt, static_cast<std::int32_t>(vertexAt), s.colour,
                                  s.back.value_or(s.colour), s.lit, s.nearestOnly});
@@ -265,7 +270,7 @@ void Renderer::Inside::fill(Sent& into, std::span<const Surface> surfaces, std::
     }
     for (const Lines& l : lines) {
         if (l.points.size() < 2) continue;
-        for (std::size_t i = 0; i < l.points.size(); ++i) vertex[vertexAt + i] = {l.points[i], {}};
+        writeVertices(vertex + vertexAt, l.points, {});  // a line's shader reads no normal
         into.lines.push_back({static_cast<std::uint32_t>(l.points.size() / 2 * 2), vertexAt, l.colour, l.width, l.lift});
         vertexAt += static_cast<std::uint32_t>(l.points.size());
     }
@@ -284,49 +289,49 @@ void Renderer::Inside::send(const std::shared_ptr<const Scene>& shown, std::span
 
 void Renderer::Inside::record(const vk::raii::CommandBuffer& commands, const View& view, Colour background, const Pass& pass, vk::Framebuffer framebuffer,
                               vk::Extent2D extent) const {
-    const std::array clear{vk::ClearValue(vk::ClearColorValue(std::array<float, 4>{background.red, background.green, background.blue, 1.0f})),
-                           vk::ClearValue(vk::ClearDepthStencilValue(1.0f, 0))};
+    const std::array clear{vk::ClearValue(vk::ClearColorValue(std::array<float, 4>{background.red, background.green, background.blue, 1.0F})),
+                           vk::ClearValue(vk::ClearDepthStencilValue(1.0F, 0))};
     commands.beginRenderPass(vk::RenderPassBeginInfo(*pass.renderPass, framebuffer, vk::Rect2D({0, 0}, extent), clear), vk::SubpassContents::eInline);
-    commands.setViewport(0, vk::Viewport(0.0f, 0.0f, static_cast<float>(extent.width), static_cast<float>(extent.height), 0.0f, 1.0f));
+    commands.setViewport(0, vk::Viewport(0.0F, 0.0F, static_cast<float>(extent.width), static_cast<float>(extent.height), 0.0F, 1.0F));
     commands.setScissor(0, vk::Rect2D({0, 0}, extent));
     const Point toLight = pointOf(view.toLight), eye = pointOf(view.eye);
-    Push push{view.matrix, {}, {toLight.x, toLight.y, toLight.z, 0.0f}, {}};
+    Push push{view.matrix, {}, {toLight.x, toLight.y, toLight.z, 0.0F}, {}};
     const vk::ShaderStageFlags stages = vk::ShaderStageFlagBits::eVertex | vk::ShaderStageFlagBits::eFragment;
     const auto drawSurface = [&](const vk::raii::Pipeline& pipeline, const Sent& from, const Indexed& d) {
         commands.bindPipeline(vk::PipelineBindPoint::eGraphics, *pipeline);
         push.colour = d.colour;
         push.back = d.back;
-        push.toLight[3] = d.lit ? 0.0f : 1.0f;  // the light's w: lit (0), or drawn in its colour alone (1)
+        push.toLight[3] = d.lit ? 0.0F : 1.0F;  // the light's w: lit (0), or drawn in its colour alone (1)
         commands.pushConstants<Push>(*layout, stages, 0, push);
-        commands.bindVertexBuffers(0, {d.shape ? *d.shape->vertices.buffer : *from.vertices.buffer}, {vk::DeviceSize(0)});
+        commands.bindVertexBuffers(0, {d.shape ? *d.shape->vertices.buffer : *from.vertices.buffer}, {vk::DeviceSize{0}});
         commands.bindIndexBuffer(d.shape ? *d.shape->indices.buffer : *from.indices.buffer, 0, vk::IndexType::eUint32);
         commands.drawIndexed(d.count, 1, d.first, d.base, 0);
     };
     for (const Indexed& d : scene.surfaces)
-        if (d.colour.alpha >= 1.0f) drawSurface(pass.surfaces, scene, d);
+        if (d.colour.alpha >= 1.0F) drawSurface(pass.surfaces, scene, d);
     commands.bindPipeline(vk::PipelineBindPoint::eGraphics, *pass.lines);
-    commands.bindVertexBuffers(0, {*scene.vertices.buffer}, {vk::DeviceSize(0)});  // the scene's lines are all in its shared buffer
+    commands.bindVertexBuffers(0, {*scene.vertices.buffer}, {vk::DeviceSize{0}});  // the scene's lines are all in its shared buffer
     Push forLines = push;
     for (const Plain& d : scene.lines) {
         forLines.colour = d.colour;
         forLines.toLight = {eye.x, eye.y, eye.z, d.lift};
-        commands.setLineWidth(std::clamp(d.width, 1.0f, card.widestLine));
+        commands.setLineWidth(std::clamp(d.width, 1.0F, card.widestLine));
         commands.pushConstants<Push>(*layout, stages, 0, forLines);
         commands.draw(d.count, 1, d.first, 0);
     }
     // Then what lets light through, over everything it is in front of.
     for (const Indexed& d : scene.surfaces)
-        if (d.colour.alpha < 1.0f && !d.nearestOnly) drawSurface(pass.seeThrough, scene, d);
+        if (d.colour.alpha < 1.0F && !d.nearestOnly) drawSurface(pass.seeThrough, scene, d);
     // Of these the depth first, so that only the nearest side is then blended in.
     for (const Indexed& d : scene.surfaces)
-        if (d.colour.alpha < 1.0f && d.nearestOnly) {
+        if (d.colour.alpha < 1.0F && d.nearestOnly) {
             drawSurface(pass.depthOnly, scene, d);
             drawSurface(pass.surfaces, scene, d);
         }
     if (!overlay.surfaces.empty()) {
         // In front of everything drawn so far: the depth starts again, so the
         // overlay hides only its own parts behind each other.
-        commands.clearAttachments(vk::ClearAttachment(vk::ImageAspectFlagBits::eDepth, 0, vk::ClearValue(vk::ClearDepthStencilValue(1.0f, 0))),
+        commands.clearAttachments(vk::ClearAttachment(vk::ImageAspectFlagBits::eDepth, 0, vk::ClearValue(vk::ClearDepthStencilValue(1.0F, 0))),
                                   vk::ClearRect(vk::Rect2D({0, 0}, extent), 0, 1));
         for (const Indexed& d : overlay.surfaces) drawSurface(pass.surfaces, overlay, d);
     }
@@ -349,13 +354,14 @@ std::expected<Picture, std::string> Renderer::draw(const std::shared_ptr<const S
         o.depth = Image(in.card, extent, in.card.depthFormat, vk::ImageUsageFlagBits::eDepthStencilAttachment, vk::ImageAspectFlagBits::eDepth);
         const std::array views{*o.colour.view, *o.depth.view};
         o.framebuffer = vk::raii::Framebuffer(in.card.device, vk::FramebufferCreateInfo({}, *pass.renderPass, views, extent.width, extent.height, 1));
-        o.readBack.fit(in.card, vk::DeviceSize(extent.width) * extent.height * 4, vk::BufferUsageFlagBits::eTransferDst);
+        o.readBack.fit(in.card, vk::DeviceSize{extent.width} * extent.height * 4, vk::BufferUsageFlagBits::eTransferDst);
         in.offscreen = std::move(o);
     }
+    const Inside::Offscreen& target = *in.offscreen;
     in.send(scene, overlay);
     in.card.submit([&](const vk::raii::CommandBuffer& commands) {
-        in.record(commands, view, scene->background, pass, *in.offscreen->framebuffer, extent);
-        commands.copyImageToBuffer(*in.offscreen->colour.image, vk::ImageLayout::eTransferSrcOptimal, *in.offscreen->readBack.buffer,
+        in.record(commands, view, scene->background, pass, *target.framebuffer, extent);
+        commands.copyImageToBuffer(*target.colour.image, vk::ImageLayout::eTransferSrcOptimal, *target.readBack.buffer,
                                    vk::BufferImageCopy(0, 0, 0, vk::ImageSubresourceLayers(vk::ImageAspectFlagBits::eColor, 0, 0, 1), {0, 0, 0},
                                                        vk::Extent3D(extent, 1)));
         // The processor reads the copy.
@@ -364,7 +370,7 @@ std::expected<Picture, std::string> Renderer::draw(const std::shared_ptr<const S
     });
     in.card.waitUntilDone();
     Picture picture{width, height, std::vector<std::uint8_t>(static_cast<std::size_t>(width) * static_cast<std::size_t>(height) * 4)};
-    std::memcpy(picture.pixels.data(), in.offscreen->readBack.mapped, picture.pixels.size());
+    std::memcpy(picture.pixels.data(), target.readBack.mapped, picture.pixels.size());
     return picture;
 } catch (const std::exception& problem) {
     return std::unexpected(std::format("The 3D view could not be drawn: {}", problem.what()));

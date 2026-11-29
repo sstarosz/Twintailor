@@ -1,6 +1,7 @@
 #include "twintailor/render/Camera.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 
 #include "Geometry.h"
@@ -13,13 +14,13 @@ constexpr double nearest = 10.0, farthest = 20000.0;  // cm the camera may come 
 constexpr double lightAbove = 0.4;                    // how far above the eye the light stands
 
 // Width over height, never so narrow that nothing can be worked out.
-double aspectOf(ViewSize size) { return std::max(size.width / static_cast<double>(std::max(size.height, 1)), 0.01); }
+constexpr double aspectOf(ViewSize size) { return std::max(size.width / static_cast<double>(std::max(size.height, 1)), 0.01); }
 
-Matrix operator*(const Matrix& a, const Matrix& b) {
+constexpr Matrix operator*(const Matrix& a, const Matrix& b) {
     Matrix m;
     for (int row = 0; row < 4; ++row)
         for (int column = 0; column < 4; ++column) {
-            float sum = 0.0f;
+            float sum = 0.0F;
             for (int k = 0; k < 4; ++k) sum += a.at(row, k) * b.at(k, column);
             m.at(row, column) = sum;
         }
@@ -27,16 +28,16 @@ Matrix operator*(const Matrix& a, const Matrix& b) {
 }
 
 // From space to the eye's own: right, up and back from the eye.
-Matrix fromEye(const View& view) {
+constexpr Matrix fromEye(const View& view) {
     Matrix m;
-    const Vec3 rows[3] = {view.right, view.up, view.forward * -1.0};
+    const std::array<Vec3, 3> rows{view.right, view.up, view.forward * -1.0};
     for (int row = 0; row < 3; ++row) {
         m.at(row, 0) = static_cast<float>(rows[row].x);
         m.at(row, 1) = static_cast<float>(rows[row].y);
         m.at(row, 2) = static_cast<float>(rows[row].z);
         m.at(row, 3) = static_cast<float>(-dot(rows[row], view.eye));
     }
-    m.at(3, 3) = 1.0f;
+    m.at(3, 3) = 1.0F;
     return m;
 }
 
@@ -48,7 +49,7 @@ Matrix perspective(double fieldOfView, double aspect, double nearPlane, double f
     m.at(1, 1) = static_cast<float>(-focal);
     m.at(2, 2) = static_cast<float>(farPlane / (nearPlane - farPlane));
     m.at(2, 3) = static_cast<float>(nearPlane * farPlane / (nearPlane - farPlane));
-    m.at(3, 2) = -1.0f;
+    m.at(3, 2) = -1.0F;
     return m;
 }
 
