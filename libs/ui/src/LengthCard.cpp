@@ -1,4 +1,4 @@
-#include "LengthCard.h"
+#include "twintailor/ui/LengthCard.h"
 
 #include <QApplication>
 #include <QComboBox>
@@ -12,10 +12,10 @@
 #include <QVBoxLayout>
 #include <QWheelEvent>
 
-#include "Lists.h"
-#include "Theme.h"
-#include "ValueField.h"
 #include "twintailor/core/Text.h"
+#include "twintailor/ui/Theme.h"
+#include "twintailor/ui/ValueField.h"
+#include "Lists.h"
 
 namespace twintailor::ui {
 

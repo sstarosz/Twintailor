@@ -1,4 +1,4 @@
-#include "AttributeEditor.h"
+#include "twintailor/ui/AttributeEditor.h"
 
 #include <QCheckBox>
 #include <QComboBox>
@@ -20,11 +20,11 @@
 
 #include <cmath>
 
+#include "twintailor/core/Text.h"
+#include "twintailor/ui/ValueField.h"
 #include "Icons.h"
 #include "Lists.h"
 #include "Section.h"
-#include "ValueField.h"
-#include "twintailor/core/Text.h"
 
 namespace twintailor::ui {
 

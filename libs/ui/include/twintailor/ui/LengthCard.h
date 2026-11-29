@@ -20,8 +20,8 @@
 #include <QFrame>
 #include <optional>
 
-#include "ValueField.h"
 #include "twintailor/session/Drafting.h"
+#include "twintailor/ui/ValueField.h"
 
 class QComboBox;
 class QLabel;

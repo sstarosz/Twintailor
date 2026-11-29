@@ -1,4 +1,4 @@
-#include "MainWindow.h"
+#include "twintailor/ui/MainWindow.h"
 
 #include <QAction>
 #include <QApplication>
@@ -28,15 +28,6 @@
 #include <chrono>
 #include <thread>
 
-#include "AttributeEditor.h"
-#include "AvatarDialog.h"
-#include "Outliner.h"
-#include "ParametersPanel.h"
-#include "SpaceView.h"
-#include "TableView.h"
-#include "Theme.h"
-#include "ValueField.h"
-#include "Version.h"
 #include "twintailor/core/Drawing.h"
 #include "twintailor/core/File.h"
 #include "twintailor/core/Text.h"
@@ -47,6 +38,15 @@
 #include "twintailor/sim/Body.h"
 #include "twintailor/sim/Layout.h"
 #include "twintailor/sim/ObjRead.h"
+#include "twintailor/ui/AttributeEditor.h"
+#include "twintailor/ui/AvatarDialog.h"
+#include "twintailor/ui/Outliner.h"
+#include "twintailor/ui/ParametersPanel.h"
+#include "twintailor/ui/SpaceView.h"
+#include "twintailor/ui/TableView.h"
+#include "twintailor/ui/Theme.h"
+#include "twintailor/ui/ValueField.h"
+#include "twintailor/ui/Version.h"
 
 namespace twintailor::ui {
 
@@ -61,7 +61,7 @@ QDockWidget* makeDock(const QString& title, QWidget* content, QMainWindow* windo
 }
 
 // The avatars that come with the program: the build and an installed
-// package put the project's assets/ beside it (apps/qt/CMakeLists.txt).
+// package put the project's assets/ beside it (cmake/Twintailor.cmake).
 QString assetsFolder() { return QCoreApplication::applicationDirPath() + "/assets"; }
 
 // The names the folders are kept under in the settings file, in MainWindow::Files' order.

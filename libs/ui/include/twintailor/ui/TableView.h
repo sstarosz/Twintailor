@@ -38,8 +38,6 @@ class QPainter;
 #include <string>
 #include <vector>
 
-#include "LengthCard.h"
-#include "Shelf.h"
 #include "twintailor/core/Document.h"
 #include "twintailor/core/Drawing.h"
 #include "twintailor/core/Evaluate.h"
@@ -48,6 +46,8 @@ class QPainter;
 #include "twintailor/session/Lengths.h"
 #include "twintailor/session/TableGizmo.h"
 #include "twintailor/sim/Mesh.h"
+#include "twintailor/ui/LengthCard.h"
+#include "twintailor/ui/Shelf.h"
 
 namespace twintailor::ui {
 

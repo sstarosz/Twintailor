@@ -18,9 +18,9 @@ option(TWINTAILOR_WINDOW "Build the program that opens a window" ON)
 # Warnings are defects: a warning stops the build. Off only to try something
 # out with a compiler that warns about things the project's compilers do not.
 option(TWINTAILOR_WARNINGS_AS_ERRORS "Treat compiler warnings as errors" ON)
-# The libraries in libs/ are checked by clang-tidy as they are built; its
-# findings count as warnings.
-option(TWINTAILOR_CLANG_TIDY "Check the libraries with clang-tidy" ON)
+# core, sim, session and render are checked by clang-tidy as they are built;
+# its findings count as warnings.
+option(TWINTAILOR_CLANG_TIDY "Check core, sim, session and render with clang-tidy" ON)
 
 # Debug symbols for a release too, in .pdb files that are not part of the
 # package: a crash dump is read with them. They leave the code as fast.
@@ -45,7 +45,14 @@ add_subdirectory(libs/sim)
 add_subdirectory(libs/session)
 add_subdirectory(libs/render)
 if(TWINTAILOR_BUILD_QT_APP)
-    add_subdirectory(apps/qt)
+    # The Windows package is flat: whoever unpacks the zip finds twintailor.exe
+    # at its top, not in bin. Set before Qt is first looked for: its deploy
+    # script takes the program's folder from here.
+    if(WIN32)
+        set(CMAKE_INSTALL_BINDIR ".")
+    endif()
+    add_subdirectory(libs/ui)
+    add_subdirectory(apps/twintailor)
 endif()
 if(TWINTAILOR_BUILD_EXAMPLES)
     add_subdirectory(examples)

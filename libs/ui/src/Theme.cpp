@@ -1,4 +1,4 @@
-#include "Theme.h"
+#include "twintailor/ui/Theme.h"
 
 #include <QApplication>
 #include <QPalette>

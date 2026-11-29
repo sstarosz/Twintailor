@@ -28,20 +28,20 @@
 #include <thread>
 #include <vector>
 
-#include "AttributeEditor.h"
-#include "Avatar.h"
-#include "MainWindow.h"
-#include "ParametersPanel.h"
-#include "Perf.h"
-#include "SpaceView.h"
-#include "TableView.h"
-#include "Theme.h"
 #include "twintailor/render/Camera.h"
 #include "twintailor/render/Gizmo.h"
 #include "twintailor/render/SceneOf.h"
 #include "twintailor/session/Samples.h"
 #include "twintailor/sim/AvatarImport.h"
 #include "twintailor/sim/Mesh.h"
+#include "twintailor/ui/AttributeEditor.h"
+#include "twintailor/ui/MainWindow.h"
+#include "twintailor/ui/ParametersPanel.h"
+#include "twintailor/ui/SpaceView.h"
+#include "twintailor/ui/TableView.h"
+#include "twintailor/ui/Theme.h"
+#include "Avatar.h"
+#include "Perf.h"
 
 using namespace twintailor;
 using namespace twintailor::ui;

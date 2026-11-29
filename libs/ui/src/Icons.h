@@ -7,7 +7,7 @@
 #include <QColor>
 #include <QIcon>
 
-#include "Theme.h"
+#include "twintailor/ui/Theme.h"
 
 namespace twintailor::ui {
 

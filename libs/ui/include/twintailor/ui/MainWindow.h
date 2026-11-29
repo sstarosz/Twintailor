@@ -23,12 +23,12 @@
 #include <optional>
 #include <vector>
 
-#include "Outliner.h"
-#include "Shelf.h"
 #include "twintailor/session/Autosave.h"
 #include "twintailor/session/Drafting.h"
 #include "twintailor/session/FrameTimes.h"
 #include "twintailor/session/Session.h"
+#include "twintailor/ui/Outliner.h"
+#include "twintailor/ui/Shelf.h"
 
 class QDockWidget;
 class QLabel;

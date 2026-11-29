@@ -16,10 +16,10 @@ add_test(NAME "benchmark: core and sim" COMMAND twintailor_core_and_sim_benchmar
 set_tests_properties("benchmark: core and sim" PROPERTIES LABELS benchmark RUN_SERIAL TRUE)
 
 # The window, without a screen. Qt's libraries are put on the path for it.
-if(TARGET twintailor_qt_ui)
+if(TARGET twintailor_ui)
     find_package(Qt6 6.2 REQUIRED COMPONENTS Core)
     add_executable(twintailor_qt_window_benchmarks QtWindowBenchmarks.cpp)
-    target_link_libraries(twintailor_qt_window_benchmarks PRIVATE twintailor::qt_ui)
+    target_link_libraries(twintailor_qt_window_benchmarks PRIVATE twintailor::ui)
     twintailor_warnings(twintailor_qt_window_benchmarks)
     # On the project's avatar: tests/support/Avatar.h.
     target_include_directories(twintailor_qt_window_benchmarks PRIVATE ${PROJECT_SOURCE_DIR}/tests/support)

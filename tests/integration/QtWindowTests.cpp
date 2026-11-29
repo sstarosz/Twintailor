@@ -44,17 +44,6 @@
 
 #include <catch2/catch_test_macros.hpp>
 
-#include "Application.h"
-#include "AttributeEditor.h"
-#include "AvatarDialog.h"
-#include "Expect.h"
-#include "MainWindow.h"
-#include "Outliner.h"
-#include "ParametersPanel.h"
-#include "SpaceView.h"
-#include "TableView.h"
-#include "Theme.h"
-#include "ValueField.h"
 #include "twintailor/core/Fields.h"
 #include "twintailor/core/File.h"
 #include "twintailor/core/Text.h"
@@ -62,6 +51,17 @@
 #include "twintailor/sim/AvatarImport.h"
 #include "twintailor/sim/Layout.h"
 #include "twintailor/sim/ObjRead.h"
+#include "twintailor/ui/Application.h"
+#include "twintailor/ui/AttributeEditor.h"
+#include "twintailor/ui/AvatarDialog.h"
+#include "twintailor/ui/MainWindow.h"
+#include "twintailor/ui/Outliner.h"
+#include "twintailor/ui/ParametersPanel.h"
+#include "twintailor/ui/SpaceView.h"
+#include "twintailor/ui/TableView.h"
+#include "twintailor/ui/Theme.h"
+#include "twintailor/ui/ValueField.h"
+#include "Expect.h"
 
 using namespace twintailor;
 using namespace twintailor::ui;

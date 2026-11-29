@@ -1,4 +1,4 @@
-#include "TableView.h"
+#include "twintailor/ui/TableView.h"
 
 #include <QApplication>
 #include <QElapsedTimer>
@@ -16,10 +16,10 @@
 #include <cmath>
 #include <numbers>
 
-#include "Theme.h"
 #include "twintailor/core/Drawing.h"
 #include "twintailor/core/Text.h"
 #include "twintailor/session/Locks.h"
+#include "twintailor/ui/Theme.h"
 
 namespace twintailor::ui {
 

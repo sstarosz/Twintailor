@@ -1,4 +1,4 @@
-#include "SpaceView.h"
+#include "twintailor/ui/SpaceView.h"
 
 #include <QElapsedTimer>
 #include <QGuiApplication>
@@ -14,8 +14,8 @@
 #include <QVulkanInstance>
 #endif
 
-#include "Theme.h"
 #include "twintailor/render/SceneOf.h"
+#include "twintailor/ui/Theme.h"
 
 namespace twintailor::ui {
 

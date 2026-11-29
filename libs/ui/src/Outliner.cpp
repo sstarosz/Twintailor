@@ -1,4 +1,4 @@
-#include "Outliner.h"
+#include "twintailor/ui/Outliner.h"
 
 #include <QHeaderView>
 #include <QKeyEvent>

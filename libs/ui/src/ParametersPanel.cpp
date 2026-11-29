@@ -1,4 +1,4 @@
-#include "ParametersPanel.h"
+#include "twintailor/ui/ParametersPanel.h"
 
 #include <QFocusEvent>
 #include <QGridLayout>
@@ -8,9 +8,9 @@
 #include <QToolButton>
 #include <QVBoxLayout>
 
+#include "twintailor/ui/Theme.h"
+#include "twintailor/ui/ValueField.h"
 #include "Icons.h"
-#include "Theme.h"
-#include "ValueField.h"
 
 namespace twintailor::ui {
 

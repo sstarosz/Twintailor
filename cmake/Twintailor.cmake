@@ -80,3 +80,14 @@ function(twintailor_unit_tests name)
     twintailor_warnings(twintailor_${name}_tests)
     catch_discover_tests(twintailor_${name}_tests TEST_PREFIX "${name}: " PROPERTIES LABELS unit)
 endfunction()
+
+# The samples are draped on the avatars in assets/; the window looks for them
+# in an assets/ folder beside the program, so that a build folder or an
+# installed package works wherever it is. Only the OBJ files are needed.
+function(twintailor_avatars_beside target)
+    file(GLOB avatars CONFIGURE_DEPENDS "${PROJECT_SOURCE_DIR}/assets/*.obj")
+    add_custom_command(TARGET ${target} POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E make_directory "$<TARGET_FILE_DIR:${target}>/assets"
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different ${avatars} "$<TARGET_FILE_DIR:${target}>/assets"
+        COMMENT "Putting the avatars beside ${target}")
+endfunction()

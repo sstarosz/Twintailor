@@ -1,4 +1,4 @@
-#include "AvatarDialog.h"
+#include "twintailor/ui/AvatarDialog.h"
 
 #include <QComboBox>
 #include <QDialogButtonBox>
@@ -6,9 +6,9 @@
 #include <QPushButton>
 #include <QSignalBlocker>
 
-#include "ValueField.h"
 #include "twintailor/core/Text.h"
 #include "twintailor/sim/AvatarImport.h"
+#include "twintailor/ui/ValueField.h"
 
 namespace twintailor::ui {
 
