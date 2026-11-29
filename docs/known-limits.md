@@ -65,6 +65,12 @@ What comes next is in the [roadmap](../ROADMAP.md).
   drape waits for that, but it is not saved with the file, and after an undo or
   redo to a state where the panel has no cloth it starts flat when mended. A
   wrap changed while the panel has no cloth is not bent into the waiting drape.
+- A typed value or a drag that would break a panel or parameter that works is
+  refused. In a panel that already has a problem, a change that mends one step
+  and breaks another is taken, if there are no more problems than before.
+- A mirror folds along the whole straight side its edge is part of, not along
+  one piece of it. The corners between the pieces go, and a seam or layer that
+  used one of them or one of the pieces shows a problem.
 - Delete on a corner works only for corners added with the Point tool; any
   other corner is part of a shape, and the help line names the layer to
   change or remove. Deleting a panel that an instance or a seam uses
