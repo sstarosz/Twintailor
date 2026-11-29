@@ -96,6 +96,34 @@ TEST_CASE("curved and hollow panels mesh")
     EXPECT((std::abs(cloth.find(half)->area() - halfArea) < 0.01 * halfArea), "half a ring within 1%");
 }
 
+TEST_CASE("the particles inside a panel fill it, none nearer its outline than 0.6 of the particle distance")
+{
+    Document doc;
+    PanelId half = doc.add(Panel{.name = "half ring"});
+    doc.add(half, RingSector{.innerLength = 70_cm, .sweep = 180_deg, .depth = 30_cm});
+    PanelId slice = doc.add(Panel{.name = "slice"});
+    doc.add(slice, Circle{.radius = 40_cm, .sweep = 25_deg});
+    PanelId curved = doc.add(Panel{.name = "curved"});
+    const OpRef<Rect> rect = doc.add(curved, Rect{.width = 30_cm, .height = 50_cm});
+    doc.add(curved, Bezier{.edge = rect.top(), .startHandle = {-8, -14}, .endHandle = {8, -14}});
+    doc.add(curved, AdjustPoint{.corner = rect.bottomRight(), .dx = 11_cm, .dy = 7_cm});
+    const double distance = 1.5;
+    const ClothMesh cloth = meshOf(doc, evaluate(doc), {.particleDistance = distance});
+
+    for (const PanelMesh& mesh : cloth.panels) {
+        std::vector<bool> onOutline(mesh.points.size(), false);
+        for (const EdgeParticles& edge : mesh.edges)
+            for (const auto point : edge.points) onOutline[point] = true;
+        double nearest = distance;
+        for (std::size_t i = 0; i < mesh.points.size(); ++i)
+            for (const EdgeParticles& edge : mesh.edges)
+                for (std::size_t k = 1; !onOutline[i] && k < edge.points.size(); ++k)
+                    nearest = std::min(nearest, distanceToSegment(mesh.points[i], mesh.points[edge.points[k - 1]], mesh.points[edge.points[k]]));
+        EXPECT((mesh.problem.empty() && nearest >= 0.6 * distance), "no particle inside is nearer the outline than that");
+        EXPECT((longestSide(mesh) < 2.0 * distance), "and none is missing: no triangle is much larger than asked");
+    }
+}
+
 TEST_CASE("sewn edges pair up")
 {
     Document doc;

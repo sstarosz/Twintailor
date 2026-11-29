@@ -1,18 +1,19 @@
 # Times in yardsticks (see tests/Perf.h). Written by --update; do not edit by hand.
-evaluate 40 panels of 6 operations	0.0534476
-copy that document (an undo step)	0.00130666
-write it as text	0.0372274
-read it back	0.0431576
-mesh the skirt at 2 cm (2,800 particles)	1.06658
-mesh the skirt at 1 cm (10,600 particles)	6.32027
-arrange its particles in space	0.0084305
-prepare a 19,600-triangle body to collide with	4.10605
-read a body's OBJ text, 396,000 triangles	4.21955
-guess its unit and stand it on the floor	0.776249
-prepare that body to collide with	49.4231
-cloth step, 2,800 particles, no body	1.10786
-cloth step, 2,800 particles, scanned body	1.18861
-cloth step, cloth passing through cloth	0.870552
-carry the cloth over to the same mesh	0.512941
-mesh the trousers at 2 cm	1.02269
-cloth step, the trousers on the avatar	1.21115
+evaluate 40 panels of 6 operations	0.0543172
+copy that document (an undo step)	0.00129566
+write it as text	0.0295109
+read it back	0.0403794
+mesh the skirt at 2 cm (2,800 particles)	0.585753
+mesh the skirt at 1 cm (10,600 particles)	2.27489
+mesh a 120 x 160 cm panel at 1 cm (22,200 particles)	4.61047
+arrange its particles in space	0.00874258
+prepare a 19,600-triangle body to collide with	4.51159
+read a body's OBJ text, 396,000 triangles	2.80164
+guess its unit and stand it on the floor	0.476099
+prepare that body to collide with	38.7848
+cloth step, 2,800 particles, no body	1.09388
+cloth step, 2,800 particles, scanned body	1.19924
+cloth step, cloth passing through cloth	0.880774
+carry the cloth over to the same mesh	0.506629
+mesh the trousers at 2 cm	0.604546
+cloth step, the trousers on the avatar	1.20285
