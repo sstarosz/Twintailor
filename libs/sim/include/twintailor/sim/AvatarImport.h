@@ -4,7 +4,7 @@
 // guessed and then chosen by a person; what was done is kept with the avatar
 // (core::AvatarImport) and can be undone for what is written back.
 //
-//   const BodySurface file = sim::loadObj("me.obj").value();
+//   const BodySurface file = sim::loadObj("me.obj").value();   // ObjRead.h
 //   AvatarImport how = sim::guessImport(file);             // metres, say
 //   how.rescale = 1.1;                                     // a taller body than the file has
 //   how.up = Axis::Z;                                      // a person knows better
@@ -14,11 +14,11 @@
 //   sim::inFile(how, point)                                // a point of the document, as the file would have it
 
 #include <array>
+#include <string>
 #include <string_view>
 
 #include "twintailor/core/Avatar.h"
 #include "twintailor/core/Math.h"
-#include "twintailor/sim/Body.h"
 
 namespace twintailor::sim {
 
@@ -54,6 +54,11 @@ AvatarImport standing(const BodySurface& file, AvatarImport how);
 // The file's surface in the document's terms: turned, scaled and moved as `how`
 // says. Which side of a triangle faces out stays as it was.
 BodySurface imported(const BodySurface& file, const AvatarImport& how);
+
+// A file's surface as the avatar a document holds (Document::setAvatar), under
+// a name for people to read, turned, scaled and moved as `readAs` says
+// (sim::imported) and keeping that.
+Avatar avatarOf(const BodySurface& file, std::string name, const AvatarImport& readAs = {});
 
 // The other way round: a point of the document, and a direction in it (not
 // scaled or moved), as the file has them.

@@ -8,6 +8,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "Expect.h"
+#include "Limb.h"
 #include "twintailor/sim/AvatarImport.h"
 
 using namespace twintailor;
@@ -162,4 +163,11 @@ TEST_CASE("a point no face uses does not count when a body is measured and stood
     stray.points.push_back({900.0, -50.0, 40.0});
     EXPECT((sizeOf(stray) == sizeOf(file)), "it is as large as its faces");
     EXPECT((guessImport(stray) == guessImport(file)), "taken in the same unit, and stood where they stand");
+}
+
+TEST_CASE("a surface goes into a document as its avatar, as it is")
+{
+    const BodySurface surface = tests::limb({0, 10, 0}, {0, 150, 0}, 10, 12);
+    const Avatar avatar = avatarOf(surface, "limb.obj");
+    EXPECT((avatar.name == "limb.obj" && avatar.surface == surface), "named, with every point and triangle, exactly");
 }

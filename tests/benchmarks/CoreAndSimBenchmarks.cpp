@@ -19,6 +19,7 @@
 #include "twintailor/sim/Layout.h"
 #include "twintailor/sim/Mesh.h"
 #include "twintailor/session/Samples.h"
+#include "twintailor/sim/ObjRead.h"
 #include "Perf.h"
 
 using namespace twintailor;

@@ -1,25 +1,21 @@
 #pragma once
-// The body the cloth is put on: an avatar's surface read from a file, made
-// ready to collide with.
+// The body the cloth is put on: a surface made ready to collide with.
 //
-//   auto avatar = sim::loadObj("assets/avatarV1.obj");   // the surface, or why not
+//   const auto avatar = sim::loadObj("assets/avatarV1.obj");   // ObjRead.h
 //   sim::Body body = sim::bodyFrom(*avatar);
 //   sim::distanceTo(body, point)    // negative inside the body
 //
-// The body stands on the floor (y = 0) at x = 0, z = 0, facing +z.
+// The body stands on the floor (y = 0) at x = 0, z = 0, facing +z. Its surface
+// should be closed, with its faces counter-clockwise seen from outside, as
+// modelling programs export them.
 
-#include <array>
 #include <atomic>
-#include <cstdint>
-#include <expected>
+#include <cstddef>
 #include <memory>
-#include <string>
-#include <string_view>
 #include <vector>
 
 #include "twintailor/core/Avatar.h"
 #include "twintailor/core/Math.h"
-#include "twintailor/core/Units.h"
 
 namespace twintailor::sim {
 
@@ -39,28 +35,6 @@ struct Contact {
     double distance = 1e30;
     Vec3 outward{0.0, 1.0, 0.0};
 };
-
-// ---- A body from a file ----------------------------------------------------
-//
-//   auto avatar = sim::loadObj("assets/avatarV1.obj");
-//   if (avatar) body = sim::bodyFrom(*avatar);
-//   else say(avatar.error());
-//
-// The numbers are read as the file has them; AvatarImport.h makes them cm, y
-// up and facing +z. The surface should be closed, with its faces
-// counter-clockwise seen from outside, as modelling programs export them.
-
-// The vertices and faces of a Wavefront OBJ file's text, or why it cannot be
-// used. Faces with more than three corners are split into triangles.
-std::expected<BodySurface, std::string> readObj(std::string_view text);
-// The same, read from a file; the path is UTF-8.
-std::expected<BodySurface, std::string> loadObj(const std::string& path);
-
-// ---- The avatar of a document ----------------------------------------------
-// A file's surface as the avatar a document holds (Document::setAvatar), under
-// a name for people to read, turned, scaled and moved as `readAs` says
-// (sim::imported) and keeping that.
-Avatar avatarOf(const BodySurface& file, std::string name, const AvatarImport& readAs = {});
 
 // How far making a body has got, for whoever waits for it, and a way to call
 // it off. The one who makes it writes `done`; any thread may set `stop`.

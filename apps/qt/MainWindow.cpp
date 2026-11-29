@@ -45,6 +45,7 @@
 #include "twintailor/sim/AvatarImport.h"
 #include "twintailor/sim/Body.h"
 #include "twintailor/sim/Layout.h"
+#include "twintailor/sim/ObjRead.h"
 
 namespace twintailor::ui {
 

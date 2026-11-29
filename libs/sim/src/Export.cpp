@@ -16,14 +16,14 @@ namespace twintailor::sim {
 namespace {
 
 // The square of the table that the UVs' 0-1 square stands for.
-struct Layout {
+struct UvSquare {
     Vec2 low;
     double side = 1.0;
     Vec2 uv(Vec2 point) const { return {(point.x - low.x) / side, (point.y - low.y) / side}; }
 };
 
 // Around every panel with cloth, those left out too: the others' UVs stay where they are.
-Layout layoutOf(const Document& doc, const ClothMesh& mesh) {
+UvSquare squareOf(const Document& doc, const ClothMesh& mesh) {
     std::vector<Vec2> there;
     for (const PanelMesh& panel : mesh.panels) {
         if (panel.triangles.empty() || !doc.contains(panel.panel)) continue;
@@ -31,7 +31,7 @@ Layout layoutOf(const Document& doc, const ClothMesh& mesh) {
     }
     const Bounds box = bounds(there).value_or(Bounds{});
     const double side = std::max(box.max.x - box.min.x, box.max.y - box.min.y);
-    return side > 0.0 ? Layout{box.min, side} : Layout{};
+    return side > 0.0 ? UvSquare{box.min, side} : UvSquare{};
 }
 
 // A panel's name as a group name: one word, with nothing an OBJ reader takes
@@ -68,7 +68,7 @@ Obj objOf(const Document& doc, const ClothMesh& mesh, const Placement& positions
     }
     obj.panels = written.size();
 
-    const Layout layout = layoutOf(doc, mesh);
+    const UvSquare square = squareOf(doc, mesh);
     const std::vector<std::vector<Vec3>> normals = clothNormals(mesh, positions);
     auto out = std::back_inserter(obj.text);
     // Written as the avatar's file was, so that the two line up where both are opened.
@@ -85,7 +85,7 @@ Obj objOf(const Document& doc, const ClothMesh& mesh, const Placement& positions
             std::format_to(out, "v {:.6f} {:.6f} {:.6f}\n", p.x, p.y, p.z);
         }
         for (const Vec2& point : panel.points) {
-            const Vec2 uv = layout.uv(onTable(described, point));
+            const Vec2 uv = square.uv(onTable(described, point));
             std::format_to(out, "vt {:.6f} {:.6f}\n", uv.x, uv.y);
         }
         for (const Vec3& here : normals[i]) {

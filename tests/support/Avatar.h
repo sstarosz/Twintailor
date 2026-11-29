@@ -13,6 +13,7 @@
 #include <string>
 
 #include "twintailor/sim/Body.h"
+#include "twintailor/sim/ObjRead.h"
 
 namespace twintailor::project {
 

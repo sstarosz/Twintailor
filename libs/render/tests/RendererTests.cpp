@@ -12,6 +12,7 @@
 #include "Limb.h"
 #include "twintailor/render/Renderer.h"
 #include "twintailor/render/SceneOf.h"
+#include "twintailor/sim/AvatarImport.h"
 
 using namespace twintailor;
 using namespace twintailor::render;

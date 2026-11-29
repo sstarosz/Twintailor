@@ -2,9 +2,14 @@
 twintailor_unit_tests(sim SOURCES
     AvatarImportTests.cpp
     BodyTests.cpp
+    ClothAgainstClothTests.cpp
+    ClothCarriedOverTests.cpp
+    ClothSeamsTests.cpp
+    ClothStepTests.cpp
     ClothTests.cpp
     ExportTests.cpp
     LayoutTests.cpp
     MeshTests.cpp
     NormalsTests.cpp
+    ObjReadTests.cpp
 )

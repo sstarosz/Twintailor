@@ -38,6 +38,7 @@
 #include "twintailor/render/Gizmo.h"
 #include "twintailor/render/SceneOf.h"
 #include "twintailor/session/Samples.h"
+#include "twintailor/sim/AvatarImport.h"
 #include "twintailor/sim/Mesh.h"
 
 using namespace twintailor;

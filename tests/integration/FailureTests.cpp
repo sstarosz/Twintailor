@@ -17,7 +17,7 @@
 #include "Expect.h"
 #include "twintailor/session/Autosave.h"
 #include "twintailor/session/Session.h"
-#include "twintailor/sim/Body.h"
+#include "twintailor/sim/ObjRead.h"
 
 namespace {
 

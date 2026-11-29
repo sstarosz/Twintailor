@@ -24,10 +24,12 @@
 #include "twintailor/session/Drafting.h"
 #include "twintailor/session/Samples.h"
 #include "twintailor/session/Session.h"
+#include "twintailor/sim/AvatarImport.h"
 #include "twintailor/sim/Body.h"
 #include "twintailor/sim/Cloth.h"
 #include "twintailor/sim/Layout.h"
 #include "twintailor/sim/Mesh.h"
+#include "twintailor/sim/ObjRead.h"
 
 using namespace twintailor;
 using namespace twintailor::sim;

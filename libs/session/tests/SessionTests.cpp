@@ -17,6 +17,8 @@
 #include "Expect.h"
 #include "Limb.h"
 #include "twintailor/session/Session.h"
+#include "twintailor/sim/AvatarImport.h"
+#include "twintailor/sim/ObjRead.h"
 
 using namespace twintailor;
 using namespace twintailor::session;

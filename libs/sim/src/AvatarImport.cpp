@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <utility>
 
 #include "Faces.h"
 
@@ -94,6 +95,10 @@ BodySurface imported(const BodySurface& file, const AvatarImport& how) {
     const double scale = how.cmPerUnit();
     for (const Vec3& p : file.points) surface.points.push_back(frame.turn(p) * scale + how.moved);
     return surface;
+}
+
+Avatar avatarOf(const BodySurface& file, std::string name, const AvatarImport& readAs) {
+    return {.name = std::move(name), .surface = imported(file, readAs), .readAs = readAs};
 }
 
 Vec3 inFile(const AvatarImport& how, Vec3 point) {

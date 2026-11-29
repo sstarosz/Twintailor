@@ -11,7 +11,8 @@
 #include <cstdint>
 #include <vector>
 
-#include "twintailor/sim/Body.h"
+#include "twintailor/core/Avatar.h"
+#include "twintailor/core/Math.h"
 
 namespace twintailor::tests {
 

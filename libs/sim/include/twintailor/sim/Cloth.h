@@ -26,6 +26,7 @@
 #include <optional>
 #include <vector>
 
+#include "twintailor/core/Units.h"
 #include "twintailor/sim/Body.h"
 #include "twintailor/sim/Layout.h"
 #include "twintailor/sim/Mesh.h"
@@ -114,7 +115,7 @@ public:
     // stitch has closed, or a few seconds after its thread was drawn in if
     // one cannot close (the pieces do not fit).
     bool sewing() const { return !seamsClosed_; }
-    // The seams that could not close: those wider than joinedWithin when
+    // The seams that could not close: those wider than joinedWithin (Mesh.h) when
     // sewing gave up on them, each listed for as long as it stays that wide
     // (it can close later: its threads keep pulling). Empty while sewing.
     // Seams are drawn in, and listed, anew by continued() and when a panel is
@@ -125,71 +126,85 @@ public:
 
 private:
     struct Link {
-        uint32_t a, b;
-        double rest;
+        uint32_t a = 0, b = 0;
+        double rest = 0.0;
         double shareA = 0.0, shareB = 0.0;  // how much of a correction each end takes; set at the start of every step
     };
     struct Thread {
-        uint32_t a, b;
-        double left;  // how much thread is still to be drawn in
+        uint32_t a = 0, b = 0;
+        double left = 0.0;  // how much thread is still to be drawn in
         SeamId seam;
         bool holds = true;  // false while a panel it sews is left out
     };
-
-    // The particle at a point of a panel; empty if the cloth has none there.
-    std::optional<uint32_t> particleAt(uint32_t panel, uint32_t point) const;
-    double gapOf(const Thread& thread) const;  // how far apart the two it sews are
-    void share(std::vector<Link>& links, double compliance, double stepSquared) const;
-    void solve(const std::vector<Link>& links);
-
-    Fabric fabric_;
-    std::vector<uint32_t> firstOf_;  // per panel: its first particle, or none
-    std::vector<Vec3> at_, before_, speed_;
-    std::vector<double> lightness_;  // one over a particle's mass; zero when it stands still: pinned, held or left out
-    std::vector<double> own_;        // per particle: its lightness while it takes part and is not held
-    std::vector<char> out_;          // per panel: whether it is left out
-    std::vector<Link> edges_, folds_;
-    std::vector<Thread> threads_;
-    std::vector<double> clearance_;           // per particle: how far the body was when this step began, if within reach
-    std::vector<Vec3> stepFrom_;              // per particle: where it was when this step began
-
-    // Cloth against cloth.
-    void findClosePairs(double fastestNow);
-    double apart_ = 0.0;                 // how far apart particles are kept
-    std::vector<uint32_t> panelOf_;      // per particle: its panel
-    std::vector<Vec2> flat_;             // per particle: where it is in its panel's flat pattern
-    std::vector<char> alone_;            // per particle: cloth against cloth passes it by (a stitch holds it, or its panel is left out)
-    void findAlone();
     struct Pair {
         uint32_t a, b;
     };
-    std::vector<Pair> close_;            // the pairs that could touch during this step
-    // The search for them, kept from step to step: each particle's cell, the
-    // first of each slot of the hashed table, the particles by slot, and the
-    // last particle (plus one) whose search looked through each slot.
-    std::vector<std::array<std::int64_t, 3>> cellOf_;
-    std::vector<uint32_t> slotFirst_, bySlot_, lookedBy_;
-    Placement positions_;
-    double time_ = 0.0;
     struct Held {
         uint32_t particle;
         double lightness;  // what it had before it was taken hold of
         Vec3 to;
     };
-    std::optional<Held> held_;
     // A panel with no cloth just now, with the mesh and the places it had when
     // it last had some: continued() carries it over from these.
     struct Waiting {
         PanelMesh mesh;
         std::vector<Vec3> at;
     };
-    std::vector<Waiting> waiting_;
-    bool seamsClosed_ = false;
-    double drawnInAt_ = -1.0;  // when the last thread was drawn in; below zero while some still are
+
+    // The particle at a point of a panel; empty if the cloth has none there.
+    std::optional<uint32_t> particleAt(uint32_t panel, uint32_t point) const;
+
+    // The step (ClothStep.cpp).
+    void share(std::vector<Link>& links, double compliance, double stepSquared) const;
+    void solve(const std::vector<Link>& links);
+
+    // Cloth against cloth (ClothAgainstCloth.cpp).
+    void findAlone();
+    void findClosePairs(double fastestNow);
+
+    // The seams (ClothSeams.cpp).
+    double gapOf(const Thread& thread) const;  // how far apart the two it sews are
     void checkTheSeams();
-    std::vector<OpenSeam> open_;
     void listOpenSeams();     // when sewing ends: those that are open now
     void measureOpenSeams();  // the listed ones again; those that have closed leave the list
+
+    Fabric fabric_;
+    double time_ = 0.0;
+
+    // Per panel.
+    std::vector<uint32_t> firstOf_;  // its first particle, or none
+    std::vector<char> out_;          // whether it is left out
+    Placement positions_;            // at_, panel by panel, as it is handed out
+    std::vector<Waiting> waiting_;
+
+    // Per particle.
+    std::vector<Vec3> at_, before_, speed_;
+    std::vector<double> lightness_;  // one over its mass; zero when it stands still: pinned, held or left out
+    std::vector<double> own_;        // its lightness while it takes part and is not held
+    std::vector<double> clearance_;  // how far the body was when this step began, if within reach
+    std::vector<Vec3> stepFrom_;     // where it was when this step began
+    std::vector<uint32_t> panelOf_;  // its panel
+    std::vector<Vec2> flat_;         // where it is in its panel's flat pattern
+    std::vector<char> alone_;        // cloth against cloth passes it by (a stitch holds it, or its panel is left out)
+
+    // What holds the particles together.
+    std::vector<Link> edges_, folds_;
+    std::vector<Thread> threads_;
+    std::optional<Held> held_;
+
+    // Cloth against cloth.
+    double apart_ = 0.0;       // how far apart particles are kept
+    std::vector<Pair> close_;  // the pairs that could touch during this step
+    // The search for them, kept from step to step: each particle's cell, the
+    // first of each slot of the hashed table, the particles by slot, and the
+    // last particle (plus one) whose search looked through each slot.
+    std::vector<std::array<std::int64_t, 3>> cellOf_;
+    std::vector<uint32_t> slotFirst_, bySlot_, lookedBy_;
+
+    // The seams.
+    bool seamsClosed_ = false;
+    double drawnInAt_ = -1.0;  // when the last thread was drawn in; below zero while some still are
+    std::vector<OpenSeam> open_;
 };
 
 } // namespace twintailor::sim

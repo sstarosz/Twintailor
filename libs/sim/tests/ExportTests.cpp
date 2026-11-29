@@ -12,9 +12,9 @@
 #include "Expect.h"
 #include "twintailor/core/Drawing.h"
 #include "twintailor/sim/AvatarImport.h"
-#include "twintailor/sim/Body.h"
 #include "twintailor/sim/Export.h"
 #include "twintailor/sim/Normals.h"
+#include "twintailor/sim/ObjRead.h"
 
 using namespace twintailor;
 using namespace twintailor::sim;

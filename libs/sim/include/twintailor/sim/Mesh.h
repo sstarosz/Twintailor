@@ -55,6 +55,9 @@ struct Stitch {
     bool reversed = false;  // its seam sews start to start: the two panels' fronts face opposite ways across it
 };
 
+// cm: a stitch this short has brought its two sides together.
+inline constexpr double joinedWithin = 0.5;
+
 struct ClothMesh {
     std::vector<PanelMesh> panels;  // every panel cut from cloth that has an outline, in document order
     std::vector<Stitch> stitches;
