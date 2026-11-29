@@ -3,9 +3,12 @@
 twintailor_unit_tests(render SOURCES
     CameraTests.cpp
     CardTests.cpp
+    GizmoDrawingTests.cpp
     GizmoTests.cpp
     PickingTests.cpp
+    RendererGeometryTests.cpp
     RendererTests.cpp
+    RendererWindowTests.cpp
     SceneOfTests.cpp
     WindowChainTests.cpp
 )

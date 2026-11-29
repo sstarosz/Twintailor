@@ -28,8 +28,12 @@ twintailor_library(render
         src/Camera.cpp
         src/Card.cpp
         src/Gizmo.cpp
+        src/GizmoDrawing.cpp
+        src/GizmoParts.cpp
         src/Picking.cpp
         src/Renderer.cpp
+        src/RendererGeometry.cpp
+        src/RendererWindow.cpp
         src/SceneOf.cpp
         src/WindowChain.cpp
         ${shader_headers}

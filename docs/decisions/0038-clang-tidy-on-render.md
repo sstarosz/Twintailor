@@ -24,5 +24,5 @@ or with what is still alive shows late, and on one machine and not another.
 
 ## What we gave up
 
-Time: built from nothing on 8 logical processors, render's 7 sources took 13 to
-14 s without clang-tidy and 42 to 46 s with it.
+Time: built from nothing on 8 logical processors, render's 11 sources took 14 s
+without clang-tidy and 33 to 34 s with it.

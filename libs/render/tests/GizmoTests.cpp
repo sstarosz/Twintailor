@@ -1,5 +1,5 @@
-// Unit tests of Gizmo.cpp: the move, rotate and scale gizmos' handles, what
-// a drag on each does, and what is drawn.
+// Unit tests of Gizmo.cpp: taking hold of the move, rotate and scale gizmos'
+// handles, and what a drag on each does.
 
 #include <cmath>
 #include <numbers>
@@ -7,23 +7,15 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "Expect.h"
-#include "twintailor/render/Gizmo.h"
+#include "GizmoHelpers.h"
 #include "twintailor/sim/Layout.h"
 
 using namespace twintailor;
 using namespace twintailor::render;
+using namespace twintailor::tests;
 using session::GizmoMode;
 
 namespace {
-
-OrbitCamera aslant() {
-    OrbitCamera camera;
-    camera.target = {0.0, 100.0, 0.0};
-    camera.yaw = 25.0;
-    camera.pitch = 15.0;
-    camera.distance = 400.0;
-    return camera;
-}
 
 // Looking straight along -z, at the gizmo's centre.
 OrbitCamera fromTheFront() {
@@ -31,15 +23,6 @@ OrbitCamera fromTheFront() {
     camera.yaw = 0.0;
     camera.pitch = 0.0;
     return camera;
-}
-
-constexpr ViewSize size{.width = 1200, .height = 900};
-const Gizmo gizmo{.centre = {0.0, 100.0, 0.0}, .pixel = 1.0};
-
-Gizmo inMode(GizmoMode mode) {
-    Gizmo shown = gizmo;
-    shown.mode = mode;
-    return shown;
 }
 
 // How many cm one pixel is at the gizmo's centre, which the camera looks at.
@@ -81,49 +64,6 @@ TEST_CASE("an arrow pointing at the eye, or a plane seen edge on, is not shown a
     addGizmo(overlay, gizmo, camera.view(size), std::nullopt);
     EXPECT((overlay.size() == 4), "two arrows, the square between them, and the middle");
     EXPECT((handleAt(gizmo, camera.view(size), drawnAt(camera, {0.0, 100.0, 10.0})) != GizmoHandle::AlongZ), "the z arrow is not there to take");
-}
-
-TEST_CASE("the gizmo is drawn flat, without light and shade, so it stands out")
-{
-    for (const GizmoMode mode : {GizmoMode::Move, GizmoMode::Rotate, GizmoMode::Scale}) {
-        std::vector<Surface> overlay;
-        addGizmo(overlay, inMode(mode), aslant().view(size), std::nullopt);
-        REQUIRE(!overlay.empty());
-        bool flat = true;
-        for (const Surface& part : overlay) flat = flat && !part.lit;
-        EXPECT(flat, "every part of it is drawn in its colour alone");
-    }
-    EXPECT((gizmoArrowPixels >= 120.0 && gizmoRingPixels >= 95.0), "and big enough: arrows of at least 120 pixels, rings of at least 95");
-}
-
-TEST_CASE("the gizmo is as big on the screen near and far, and bigger on a denser screen")
-{
-    OrbitCamera camera = aslant();
-    std::vector<Surface> near_, far_, dense;
-    addGizmo(near_, gizmo, camera.view(size), std::nullopt);
-    camera.distance = 1200.0;
-    addGizmo(far_, gizmo, camera.view(size), std::nullopt);
-    Gizmo denser = gizmo;
-    denser.pixel = 2.0;
-    addGizmo(dense, denser, camera.view(size), std::nullopt);
-    const auto reach = [](const std::vector<Surface>& drawn) {
-        double most = 0.0;
-        for (const Point& p : drawn.front().points) most = std::max(most, static_cast<double>(p.x));
-        return most;
-    };
-    EXPECT((std::abs(reach(far_) / reach(near_) - 3.0) < 0.05), "three times as far, three times as long in space");
-    EXPECT((std::abs(reach(dense) / reach(far_) - 2.0) < 0.05), "twice the pixels, twice as long");
-}
-
-TEST_CASE("the handle held is drawn in the selection colour")
-{
-    const OrbitCamera camera = aslant();
-    std::vector<Surface> overlay;
-    addGizmo(overlay, gizmo, camera.view(size), GizmoHandle::AlongY);
-    REQUIRE(overlay.size() == 6);  // three arrows, the two planes not seen edge on, the middle
-    const Colour y = overlay[1].colour, x = overlay[0].colour;
-    EXPECT((y.red == 1.0f && y.green == 0.75f), "the y arrow is amber");
-    EXPECT((x.green != 0.75f), "the x arrow keeps its own colour");
 }
 
 TEST_CASE("dragging an arrow moves along its axis only; a plane in its plane; the middle across the view")
@@ -373,26 +313,4 @@ TEST_CASE("the gizmo of cloth that has fallen stands on the cloth, at the spot t
     session.run(session::ResetCloth{});
     session.update();
     EXPECT(near(gizmoOf(session, sheet)->centre, {5.0, 150.0, 25.0}, 1e-9), "after Reset it is back at the arrangement");
-}
-
-TEST_CASE("the axes in the corner stay in the bottom left, x red, y green, z blue, however the camera turns")
-{
-    for (const double yaw : {0.0, 90.0, -135.0}) {
-        OrbitCamera camera = aslant();
-        camera.yaw = yaw;
-        camera.distance = yaw == 90.0 ? 150.0 : 900.0;
-        std::vector<Surface> overlay;
-        addCornerAxes(overlay, camera.view(size), 1.0);
-        REQUIRE(overlay.size() == 3);
-        EXPECT((overlay[0].colour.red > overlay[0].colour.green && overlay[1].colour.green > overlay[1].colour.red &&
-                overlay[2].colour.blue > overlay[2].colour.red),
-               "x red, y green, z blue");
-        bool inCorner = true;
-        for (const Surface& arrow : overlay)
-            for (const Point& p : arrow.points) {
-                const std::optional<PicturePoint> at = pictureOf(camera.view(size), {p.x, p.y, p.z});
-                inCorner = inCorner && at && at->x > 0.0 && at->x < 80.0 && at->y > size.height - 80.0 && at->y < size.height;
-            }
-        EXPECT(inCorner, "every point of them is drawn within 80 pixels of the bottom left corner");
-    }
 }

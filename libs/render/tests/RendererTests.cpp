@@ -1,7 +1,6 @@
-// Unit tests of Renderer.cpp: pictures drawn off screen and read back, and (on
-// Windows) into a window that is never shown. They use whatever Vulkan the
-// machine has (a software one such as lavapipe is enough) and are skipped where
-// there is none.
+// Unit tests of Renderer.cpp: pictures drawn off screen and read back. They use
+// whatever Vulkan the machine has (a software one such as lavapipe is enough)
+// and are skipped where there is none.
 
 #include <cmath>
 #include <memory>
@@ -10,14 +9,14 @@
 
 #include "Change.h"
 #include "Expect.h"
-#include "HiddenWindow.h"
 #include "Limb.h"
-#include "twintailor/render/Renderer.h"
+#include "RendererHelpers.h"
 #include "twintailor/render/SceneOf.h"
 #include "twintailor/sim/AvatarImport.h"
 
 using namespace twintailor;
 using namespace twintailor::render;
+using namespace twintailor::tests;
 
 namespace {
 
@@ -30,154 +29,9 @@ void putOn(session::Session& session, const BodySurface& body) {
                                    {.touches = session::Touches::PlacementOnly}));
 }
 
-// One renderer for all the tests: starting Vulkan takes a moment.
-Renderer* renderer() {
-    static std::expected<std::unique_ptr<Renderer>, std::string> made = Renderer::create({});
-    return made ? made->get() : nullptr;
-}
-
-std::string whyNoVulkan() {
-    const auto made = Renderer::create({});
-    return made ? std::string() : made.error();
-}
-
 bool near(Colour a, Colour b) { return std::abs(a.red - b.red) < 0.02f && std::abs(a.green - b.green) < 0.02f && std::abs(a.blue - b.blue) < 0.02f; }
 
-// A square facing the camera, `size` cm across, at depth z.
-Surface square(float size, float z, Colour colour) {
-    const float h = size / 2.0f;
-    return {.points = {{-h, 100.0f - h, z}, {h, 100.0f - h, z}, {h, 100.0f + h, z}, {-h, 100.0f + h, z}},
-            .normals = {{0, 0, 1}, {0, 0, 1}, {0, 0, 1}, {0, 0, 1}},
-            .triangles = {0, 1, 2, 0, 2, 3},
-            .colour = colour};
-}
-
-// A camera level with what it looks at, in front of it, and its picture of
-// this size, lit from straight ahead.
-View facing(int width, int height) {
-    OrbitCamera camera;
-    camera.pitch = 0.0;
-    View view = camera.view({width, height});
-    view.toLight = {0.0, 0.0, 1.0};
-    return view;
-}
-
-std::expected<Picture, std::string> draw(const Scene& scene, const View& view, const std::vector<Surface>& overlay = {}) {
-    return renderer()->draw(std::make_shared<const Scene>(scene), view, overlay);
-}
-std::expected<Picture, std::string> draw(const Scene& scene, int width, int height) { return draw(scene, facing(width, height)); }
-
 } // namespace
-
-TEST_CASE("a surface with a shared shape is drawn as one with its own points, picture after picture, and another takes its place")
-{
-    if (!renderer()) SKIP("No Vulkan on this machine: " << whyNoVulkan());
-    const auto shapeOfSquare = [](float size, float z, Colour colour) {
-        const Surface own = square(size, z, colour);
-        Surface shared{.points = {}, .normals = {}, .triangles = {}, .colour = colour};
-        shared.shape = std::make_shared<const Shape>(Shape{.points = own.points, .normals = own.normals, .triangles = own.triangles});
-        return shared;
-    };
-    const Colour red{1.0f, 0.0f, 0.0f}, green{0.0f, 1.0f, 0.0f};
-    const Lines line{{{-40, 100, 40}, {40, 100, 40}}, {0.0f, 0.0f, 1.0f, 1.0f}};
-    const auto pictureOf = [&](std::vector<Surface> surfaces) {
-        Scene scene;
-        scene.surfaces = std::move(surfaces);
-        scene.lines = {line};
-        const auto picture = draw(scene, 96, 72);
-        REQUIRE(picture);
-        return picture->pixels;
-    };
-    const auto plain = pictureOf({square(60.0f, 0.0f, red), square(20.0f, 20.0f, green)});
-    {
-        // A shape behind, a surface of its own in front, and a line: each from its own buffer.
-        const Surface behind = shapeOfSquare(60.0f, 0.0f, red);
-        EXPECT(pictureOf({behind, square(20.0f, 20.0f, green)}) == plain, "the same picture");
-        EXPECT(pictureOf({behind, square(20.0f, 20.0f, green)}) == plain, "and again, from the card");
-        const Surface front = shapeOfSquare(20.0f, 20.0f, green);
-        EXPECT(pictureOf({behind, front}) == plain, "two shapes");
-        Surface again = behind;
-        again.colour = green;
-        again.back = std::nullopt;
-        EXPECT(pictureOf({again}) == pictureOf({square(60.0f, 0.0f, green)}), "a shape takes the colour it is drawn in");
-    }
-    // Those are gone; others are made, which may take their places in memory.
-    for (const float size : {40.0f, 10.0f, 50.0f}) {
-        const Surface next = shapeOfSquare(size, 0.0f, red);
-        EXPECT(pictureOf({next}) == pictureOf({square(size, 0.0f, red)}), "the new shape, not what was there before");
-    }
-    EXPECT(pictureOf({square(60.0f, 0.0f, red), square(20.0f, 20.0f, green)}) == plain, "and without any, as at first");
-}
-
-TEST_CASE("a scene is handed to the card once: it is drawn from wherever it is seen, with whatever is in front of it, until another is drawn")
-{
-    if (!renderer()) SKIP("No Vulkan on this machine: " << whyNoVulkan());
-    const Colour red{1.0f, 0.0f, 0.0f}, green{0.0f, 1.0f, 0.0f}, blue{0.0f, 0.0f, 1.0f};
-    Scene made;
-    made.surfaces.push_back(square(60.0f, 0.0f, red));
-    made.lines.push_back({.points = {{-40, 100, 40}, {40, 100, 40}}, .colour = blue, .lift = 0.5f});
-    Surface inFront = square(10.0f, 30.0f, green);
-    inFront.lit = false;
-    OrbitCamera camera;
-    camera.yaw = 30.0;
-    const View ahead = facing(96, 72), aside = camera.view({96, 72});
-
-    const auto kept = std::make_shared<Scene>(made);
-    const auto straight = renderer()->draw(kept, ahead);
-    REQUIRE(straight);
-    // The same scene, kept, against one that is handed over afresh.
-    const auto again = [&](const View& view, const std::vector<Surface>& overlay) {
-        const auto picture = renderer()->draw(kept, view, overlay);
-        REQUIRE(picture);
-        return picture->pixels;
-    };
-    const auto fromAside = again(aside, {});
-    const auto covered = again(ahead, {inFront});
-    const auto uncovered = again(ahead, {});
-    EXPECT((fromAside == draw(made, aside)->pixels), "from another side, as a fresh one");
-    EXPECT((covered == draw(made, ahead, {inFront})->pixels && covered != straight->pixels), "with something in front");
-    EXPECT((uncovered == straight->pixels), "and without it again");
-
-    // A scene is not changed once drawn: what is changed in it all the same is not sent to the card.
-    REQUIRE(renderer()->draw(kept, ahead));  // `draw` above has drawn others since
-    kept->surfaces[0].colour = green;
-    EXPECT((again(ahead, {}) == straight->pixels), "it is the one the card holds");
-    const auto changed = renderer()->draw(std::make_shared<const Scene>(*kept), ahead);
-    REQUIRE(changed);
-    EXPECT(changed->pixels != straight->pixels, "another scene is drawn as it is");
-}
-
-#ifdef _WIN32
-TEST_CASE("a window is drawn into, picture after picture, also when it changes size")
-{
-    auto made = Renderer::create({.forWindows = true});
-    if (!made) SKIP("No Vulkan on this machine: " << made.error());
-    Renderer& drawing = **made;
-    const tests::HiddenWindow window(drawing.instance(), 400, 300);  // goes after the swapchain, before the renderer
-    auto chain = drawing.swapchainFor(window.surface());
-    REQUIRE(chain);
-    Scene first;
-    first.surfaces.push_back(square(60.0f, 0.0f, {1.0f, 0.0f, 0.0f}));
-    first.lines.push_back({.points = {{-40, 100, 40}, {40, 100, 40}}, .colour = {0.0f, 0.0f, 1.0f}});
-    const auto scene = std::make_shared<const Scene>(first);
-    const std::vector<Surface> overlay{square(10.0f, 30.0f, {0.0f, 1.0f, 0.0f})};
-    const auto shown = [&](int width, int height) {
-        const std::expected<void, std::string> presented = (*chain)->present(scene, facing(width, height), overlay);
-        INFO((presented ? std::string() : presented.error()));
-        return presented.has_value();
-    };
-    for (int i = 0; i < 5; ++i) EXPECT(shown(400, 300), "picture after picture");
-    for (int i = 0; i < 3; ++i) EXPECT(shown(401, 300), "also asked for a size the window does not quite have");
-    window.resize(500, 300);
-    for (int i = 0; i < 3; ++i) EXPECT(shown(500, 300), "a window of a new size");
-    window.resize(0, 0);
-    EXPECT(shown(0, 0), "one with no size has nothing to show");
-    EXPECT(shown(400, 300), "even if it is asked for a picture");
-    window.resize(400, 300);
-    EXPECT(shown(400, 300), "and shows again");
-    EXPECT(drawing.draw(scene, facing(64, 48)), "the same renderer still draws off screen");
-}
-#endif
 
 TEST_CASE("an empty scene is the background")
 {
@@ -427,13 +281,6 @@ TEST_CASE("cloth inside a see-through body shows through it, and a deactivated p
     const auto without = draw(sceneOf(session, {.body = false, .seeThroughBody = true}), camera.view({160, 120}));
     REQUIRE(without);
     EXPECT((std::abs(faded.red - without->at(80 + 1, 60).red) > 0.03f), "the body is seen where a deactivated panel is in front of it");
-}
-
-TEST_CASE("a renderer not made to draw into windows says so when asked for one")
-{
-    if (!renderer()) SKIP("No Vulkan on this machine: " << whyNoVulkan());
-    const auto chain = renderer()->swapchainFor(nullptr);  // refused before the window is looked at
-    EXPECT((!chain && chain.error().find("window") != std::string::npos), "words, not a crash");
 }
 
 TEST_CASE("the body is in the picture of a session")
