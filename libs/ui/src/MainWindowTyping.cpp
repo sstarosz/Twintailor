@@ -45,7 +45,8 @@ void MainWindow::typed(OpId layer, FieldId id, const QString& text, ValueField* 
 
 void MainWindow::typed(const session::PanelField& place, const QString& text, ValueField* field) {
     if (!session_.document().contains(place.panel)) return;
-    if (const std::optional<Expr> value = read(text, field->unit(), field)) answer(session_.run(session::SetField{place, *value}), field);
+    ValueField* marked = selected() == place.panel ? field : nullptr;  // by now the field may show another panel
+    if (const std::optional<Expr> value = read(text, field->unit(), marked)) answer(session_.run(session::SetField{place, *value}), marked);
 }
 
 std::optional<Expr> MainWindow::read(const QString& text, Unit unit, ValueField* field) {

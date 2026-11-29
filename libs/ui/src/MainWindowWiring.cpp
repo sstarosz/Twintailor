@@ -272,7 +272,7 @@ void MainWindow::connectParts() {
     connect(attributes_, &AttributeEditor::particleDistanceTyped, this, [this](PanelId panel, const QString& text) {
         onceShown([this, panel, text] {
             if (!session_.document().contains(panel)) return;
-            ValueField* field = attributes_->particleDistance();
+            ValueField* field = selected() == panel ? attributes_->particleDistance() : nullptr;  // by now it may show another panel's
             if (const std::optional<Expr> value = read(text, Unit::Length, field)) answer(session_.run(session::SetParticleDistance{panel, *value}), field);
         });
     });

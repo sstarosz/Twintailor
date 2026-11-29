@@ -3,6 +3,7 @@
 
 #include "twintailor/ui/AttributeEditor.h"
 
+#include <QApplication>
 #include <QFrame>
 #include <QGridLayout>
 #include <QLabel>
@@ -163,7 +164,11 @@ AttributeEditor::AttributeEditor(QWidget* parent) : QScrollArea(parent) {
 
 void AttributeEditor::show(const Document& doc, const Result& shapes, std::optional<PanelId> panel, std::optional<OpId> viewed) {
     if (panel && !doc.contains(*panel)) panel.reset();
-    if (panel != panel_) closed_.clear();
+    if (panel != panel_) {
+        // What is being typed is for the panel shown so far, or one of its layers: taken before another is shown.
+        if (QWidget* typing = QApplication::focusWidget(); typing && page_->isAncestorOf(typing)) typing->clearFocus();
+        closed_.clear();
+    }
     panel_ = panel;
     viewed_ = viewed;
     offers_ = panel ? session::offersFor(doc, *panel) : std::vector<session::Offered>{};

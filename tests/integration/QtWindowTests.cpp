@@ -5513,3 +5513,37 @@ TEST_CASE("only a plain number in the field's own unit is dragged from what is t
         CHECK(!pulled(Unit::Length, odd).has_value());
     }
 }
+
+TEST_CASE("a number typed for a panel is taken for it when another panel comes to be shown without a click", "[qt]")
+{
+    Window w;
+    const PanelId front = w.panel("front"), back = w.panel("back");
+    w.window.select(front);
+    AttributeEditor* editor = w.window.attributes();
+    // Opens a section of the Attribute Editor by its header, as a click does.
+    const auto open = [&](const QString& title) {
+        for (QPushButton* header : editor->findChildren<QPushButton*>("sectionHeader"))
+            if (header->text().endsWith(title)) header->click();
+    };
+    const auto x = [&](PanelId panel) { return w.doc().get(panel).arrangement.at.x; };
+    const double backX = x(back);
+    ValueField* field = editor->spaceField(session::SpaceField::X);
+    open("In space");
+    startTyping(w, field, "250");
+    w.window.select(back);  // not by a click, which would take the number first
+    QApplication::processEvents();
+    EXPECT((x(front) == 250.0 && x(back) == backX), "the number goes to the panel it was typed for");
+    EXPECT((!field->hasFocus() && field->text() == QString::fromStdString(formatValue(backX, Unit::Length))), "and the field shows the other panel's");
+
+    open("Particles");
+    startTyping(w, editor->particleDistance(), "2");
+    w.window.select(front);
+    QApplication::processEvents();
+    EXPECT((w.doc().get(back).particleDistance == 2.0 && !w.doc().get(front).particleDistance), "so does a particle distance");
+
+    startTyping(w, field, "1 / 0");
+    w.window.select(back);
+    QApplication::processEvents();
+    EXPECT((x(front) == 250.0 && x(back) == backX), "what cannot be taken changes neither panel");
+    EXPECT((w.window.helpLine().startsWith("Not changed") && !field->refused()), "it is said, and the field, which shows the other panel, is not marked");
+}

@@ -20,6 +20,9 @@ Save said "Saved." while the length bar showed something it could not use.
 - In 3D, while one mouse button holds something, another changes nothing.
 - What is typed in a field is taken, as Enter takes it, before a click anywhere
   else does anything. The length bar on the table is left to itself.
+- What is being typed in the Attribute Editor is taken for its panel before the
+  editor shows another one, also when no click chose it. A field that shows
+  another panel by then is not marked; the help line says why it was refused.
 - Whatever would take what is typed (Save, New, Open, closing, Export) waits
   while the length bar shows a problem.
 
