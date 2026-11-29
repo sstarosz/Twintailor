@@ -35,7 +35,7 @@ std::optional<LengthSetting> lengthSetBy(const Document& doc, const Result& shap
     // A SetLength is made for the drawn edge; on a symmetric panel the mirrored side has the same length.
     const EdgeRef drawn = drawnSide(doc, panel, edge).edge;
     std::optional<OpId> last;
-    for (OpId op : doc.operations(panel))
+    for (const OpId op : doc.operations(panel))
         if (doc.enabled(op))
             if (const SetLength* set = std::get_if<SetLength>(&doc.get(op)); set && set->edge == drawn) last = op;
     if (last && gives(std::get<SetLength>(doc.get(*last)).length)) return LengthSetting{*last, FieldId{0}};
@@ -51,7 +51,7 @@ std::optional<LengthSetting> lengthSetBy(const Document& doc, const Result& shap
 
 std::vector<OpId> ownLengthsOf(const Document& doc, PanelId panel, const EdgeRef& drawn) {
     std::vector<OpId> own;
-    for (OpId op : doc.operations(panel))
+    for (const OpId op : doc.operations(panel))
         if (const SetLength* set = std::get_if<SetLength>(&doc.get(op)); set && set->edge == drawn && doc.enabled(op)) own.push_back(op);
     return own;
 }

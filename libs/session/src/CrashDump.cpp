@@ -9,6 +9,7 @@
 #include <intrin.h>
 
 #include <algorithm>
+#include <array>
 #include <atomic>
 #include <csignal>
 #include <cstdint>
@@ -29,7 +30,7 @@ namespace {
 
 // Kept for the whole process (see the header), and made without allocating, which
 // a crash may not be able to do.
-wchar_t dumpPath[2048] = {};            // empty: nowhere
+std::array<wchar_t, 2048> dumpPath{};  // empty: nowhere
 std::atomic<DWORD> crashedThread = 0;  // the first one to crash; 0: none yet
 
 struct Crash {
@@ -39,10 +40,11 @@ struct Crash {
 
 DWORD WINAPI writeDump(void* given) {
     const Crash& crash = *static_cast<const Crash*>(given);
-    const HANDLE file = CreateFileW(dumpPath, GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+    HANDLE file = CreateFileW(dumpPath.data(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
     if (file == INVALID_HANDLE_VALUE) return 0;
     MINIDUMP_EXCEPTION_INFORMATION information{crash.thread, crash.what, FALSE};
     // The stacks and what they point at: enough to see where it was and with what, and not all of the memory.
+    // NOLINTNEXTLINE(clang-analyzer-optin.core.EnumCastOutOfRange): flags, which Windows takes combined
     const auto kind = static_cast<MINIDUMP_TYPE>(MiniDumpNormal | MiniDumpWithIndirectlyReferencedMemory | MiniDumpWithThreadInfo);
     MiniDumpWriteDump(GetCurrentProcess(), GetCurrentProcessId(), file, kind, &information, nullptr, nullptr);
     CloseHandle(file);
@@ -60,7 +62,7 @@ void dump(EXCEPTION_POINTERS* what) {
     }
     // Written by a thread of its own: the one that crashed may have no stack left.
     Crash crash{what, here};
-    if (const HANDLE writer = CreateThread(nullptr, 0, writeDump, &crash, 0, nullptr)) {
+    if (HANDLE writer = CreateThread(nullptr, 0, writeDump, &crash, 0, nullptr)) {
         WaitForSingleObject(writer, 30000);
         CloseHandle(writer);
     }
@@ -112,8 +114,8 @@ void catchCrashes() {
 void writeCrashDumpTo(const std::string& file) {
     const std::wstring path = filePath(file).wstring();
     dumpPath[0] = L'\0';
-    if (path.empty() || path.size() >= std::size(dumpPath)) return;
-    std::ranges::copy(std::wstring_view(path).substr(1), std::next(std::begin(dumpPath)));
+    if (path.empty() || path.size() >= dumpPath.size()) return;
+    std::ranges::copy(std::wstring_view(path).substr(1), std::next(dumpPath.begin()));
     dumpPath[path.size()] = L'\0';
     dumpPath[0] = path.front();  // last: a path half written is not used
 }

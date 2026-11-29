@@ -17,7 +17,7 @@ Vec2 directionOf(const TableGizmo& gizmo, TableHandle along) {
     return gizmo.mode == GizmoMode::Scale ? turned(axis, gizmo.angle) : axis;
 }
 
-bool insideQuad(Vec2 p, const std::array<Vec2, 4>& quad) {
+constexpr bool insideQuad(Vec2 p, const std::array<Vec2, 4>& quad) {
     bool positive = false, negative = false;
     for (std::size_t i = 0; i < 4; ++i) {
         const Vec2 a = quad[i], b = quad[(i + 1) % 4];

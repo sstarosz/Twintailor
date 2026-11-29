@@ -14,11 +14,11 @@ namespace {
 // ScalePanels), and what it was like before.
 struct ScalePart {
     PanelId panel;
-    std::optional<OpId> layer;  // the Scale layer changed; empty to add one
-    std::optional<OpId> shape;  // the starting operation whose lengths are scaled instead of a layer
+    std::optional<OpId> layer{};  // the Scale layer changed; empty to add one
+    std::optional<OpId> shape{};  // the starting operation whose lengths are scaled instead of a layer
     double baseA = 1.0, baseB = 1.0;  // the layer's x and y, or the shape's two lengths
-    Vec2 middle;                // the middle of its box on the table
-    Vec2 ownMiddle;             // the same in the panel's own coordinates
+    Vec2 middle{};              // the middle of its box on the table
+    Vec2 ownMiddle{};           // the same in the panel's own coordinates
     std::optional<Vec2> anchor;  // the anchor it is placed in space by, if one is said
 };
 
@@ -33,7 +33,7 @@ std::expected<ScalePart, std::string> scalePartOf(const Document& doc, const Res
     const std::vector<OpId> layers = doc.operations(panel);
     // The last operation that runs and is on: a mirror applied last waits until the end, so look past it.
     std::optional<OpId> last;
-    for (OpId op : layers) {
+    for (const OpId op : layers) {
         const Mirror* mirror = std::get_if<Mirror>(&doc.get(op));
         if (doc.enabled(op) && !(mirror && mirror->appliedLast)) last = op;
     }
@@ -108,7 +108,7 @@ std::optional<Vec2> middleOfPanels(const Document& doc, const Result& shapes, co
         return placed.at + turned(own->middle(), placed.angle);
     }
     std::optional<Bounds> all;
-    for (PanelId panel : panels) {
+    for (const PanelId panel : panels) {
         if (!doc.contains(panel)) continue;
         const Panel& placed = doc.get(panel);
         const std::optional<Bounds> box = bounds(turned(shapes[panel], placed.angle));
@@ -122,15 +122,15 @@ std::optional<Vec2> middleOfPanels(const Document& doc, const Result& shapes, co
 }
 
 std::expected<Nothing, std::string> MovePanels::apply(Document& doc, const Result&) const {
-    for (PanelId panel : panels) doc.place(panel, doc.get(panel).at + by);
+    for (const PanelId panel : panels) doc.place(panel, doc.get(panel).at + by);
     return Nothing{};
 }
 
 std::expected<Nothing, std::string> TurnPanels::apply(Document& doc, const Result& before) const {
-    for (PanelId panel : panels) static_cast<void>(doc.get(panel));  // each is there
+    for (const PanelId panel : panels) static_cast<void>(doc.get(panel));  // each is there
     // One panel with no outline turns where it is.
     const Vec2 pivot = middleOfPanels(doc, before, panels).value_or(panels.size() == 1 ? doc.get(panels.front()).at : Vec2{});
-    for (PanelId panel : panels) {
+    for (const PanelId panel : panels) {
         const Panel& placed = doc.get(panel);
         const Vec2 offset = turned(placed.at - pivot, degrees);
         const double angle = placed.angle + degrees;
@@ -143,12 +143,12 @@ std::expected<Nothing, std::string> TurnPanels::apply(Document& doc, const Resul
 std::expected<Nothing, std::string> ScalePanels::apply(Document& doc, const Result& before) const {
     if (x == 1.0 && y == 1.0) return Nothing{};
     std::vector<ScalePart> parts;
-    for (PanelId panel : panels) {
+    for (const PanelId panel : panels) {
         static_cast<void>(doc.get(panel));  // it is there
         if (doc.operations(panel).empty()) continue;  // nothing to scale
         std::expected<ScalePart, std::string> part = scalePartOf(doc, before, panel);
         if (!part) return std::unexpected(std::move(part.error()));
-        parts.push_back(std::move(*part));
+        parts.push_back(*part);
     }
     const bool evenly = std::abs(x - y) < 1e-9;
     if (panels.size() > 1 && !evenly)

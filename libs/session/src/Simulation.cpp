@@ -15,7 +15,7 @@ Simulation::Simulation(Threading threading) : threading_(threading) {
 Simulation::~Simulation() {
     if (threading_ != Threading::OwnThread) return;
     {
-        const std::lock_guard<std::mutex> hold(lock_);
+        const std::scoped_lock hold(lock_);
         quit_ = true;
     }
     news_.notify_all();
@@ -61,7 +61,7 @@ void Simulation::hand(Change change) {
         return;
     }
     {
-        const std::lock_guard<std::mutex> hold(lock_);
+        const std::scoped_lock hold(lock_);
         changes_.push_back(std::move(change));
     }
     news_.notify_all();
@@ -145,7 +145,7 @@ void Simulation::leaveThemOut() {
 
 void Simulation::run(bool on) {
     {
-        const std::lock_guard<std::mutex> hold(lock_);
+        const std::scoped_lock hold(lock_);
         if (running_ == on) return;
         running_ = on;
     }
@@ -165,7 +165,7 @@ void Simulation::stop() {
 
 // Tells the interface where everything is now.
 void Simulation::publish() {
-    const std::lock_guard<std::mutex> hold(lock_);
+    const std::scoped_lock hold(lock_);
     latest_.cloth = 0;  // of no cloth, so not handed out, until all of it is here: copying may fail
     latest_.failed = failed_;
     latest_.problem = problem_;
@@ -201,9 +201,9 @@ bool Simulation::stepOnce() {
 
 void Simulation::advance() {
     if (threading_ == Threading::OwnThread) return;
-    bool running;
+    bool running = false;
     {
-        const std::lock_guard<std::mutex> hold(lock_);
+        const std::scoped_lock hold(lock_);
         running = running_;
     }
     if (running || held_) stepOnce();  // a held cloth runs, told to or not
@@ -213,13 +213,13 @@ void Simulation::waitForChanges() {
     if (threading_ == Threading::OneStepPerAdvance) return;  // taken as they were handed over
     // Changes are taken in the order they came: when this one runs, so has all before it.
     const auto taken = std::make_shared<std::promise<void>>();
-    std::future<void> done = taken->get_future();
+    const std::future<void> done = taken->get_future();
     hand([taken] { taken->set_value(); });
     done.wait();
 }
 
 bool Simulation::fetch(News& into) {
-    const std::lock_guard<std::mutex> hold(lock_);
+    const std::scoped_lock hold(lock_);
     if (latest_.version == into.version || latest_.cloth != asked_) return false;
     into = latest_;
     return true;
@@ -235,7 +235,7 @@ void Simulation::work() {
     auto next = std::chrono::steady_clock::now();
     while (true) {
         std::vector<Change> changes;
-        bool running;
+        bool running = false;
         {
             std::unique_lock<std::mutex> hold(lock_);
             news_.wait(hold, [&] { return quit_ || !changes_.empty() || running_ || held_; });

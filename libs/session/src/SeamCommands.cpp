@@ -17,7 +17,7 @@ bool sewn(const Document& doc, const SeamSide& side) {
 std::expected<AddSeam::Done, std::string> AddSeam::apply(Document& doc, const Result&) const {
     static_cast<void>(doc.get(seam.a.panel));  // both are there
     static_cast<void>(doc.get(seam.b.panel));
-    for (SeamId id : doc.seams()) {
+    for (const SeamId id : doc.seams()) {
         const Seam& sewn = doc.get(id);
         if ((sewn.a == seam.a && sewn.b == seam.b) || (sewn.a == seam.b && sewn.b == seam.a))
             return std::unexpected("These two edges are already sewn together.");
@@ -39,13 +39,13 @@ std::expected<Nothing, std::string> RemoveSeam::apply(Document& doc, const Resul
 
 std::expected<SewInstances::Done, std::string> SewInstances::apply(Document& doc, const Result&) const {
     std::vector<PanelId> followers;
-    for (PanelId panel : instances) {
+    for (const PanelId panel : instances) {
         static_cast<void>(doc.get(panel));  // it is there
         if (doc.instanceOf(panel)) followers.push_back(panel);
     }
     if (followers.empty()) return std::unexpected("None of these panels follows another: only an instance can be sewn as its source is.");
     std::size_t added = 0;
-    for (PanelId panel : followers) added += doc.sewAsSource(panel).size();
+    for (const PanelId panel : followers) added += doc.sewAsSource(panel).size();
     if (added > 0) return Done{added};
 
     const bool sourcesSewn = std::ranges::any_of(followers, [&](PanelId panel) { return sewn(doc, doc.instanceOf(panel)->source); });

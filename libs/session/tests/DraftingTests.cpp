@@ -598,8 +598,8 @@ TEST_CASE("Delete removes corners added with the Point tool and refuses the corn
     const OpRef<Rect> rect = doc.add(front, Rect{.width = 20_cm, .height = 10_cm});
     Session session(doc, Threading::OneStepPerAdvance);
     Drafting drafting;
-    drafting.handle(session, AddPointOn{front, OutlinePoint{.edge = rect.bottom(), .along = 0.25}});
-    drafting.handle(session, AddPointOn{front, OutlinePoint{.edge = rect.top(), .along = 0.5}});
+    drafting.handle(session, AddPointOn{front, OutlinePoint{.edge = rect.bottom(), .along = 0.25, .position = {}}});
+    drafting.handle(session, AddPointOn{front, OutlinePoint{.edge = rect.top(), .along = 0.5, .position = {}}});
     REQUIRE(session.document().operations(front).size() == 3);
     const std::vector<OpId> layers = session.document().operations(front);
     const CornerRef first = OpRef<AddPoint>(layers[1]).corner(), second = OpRef<AddPoint>(layers[2]).corner();

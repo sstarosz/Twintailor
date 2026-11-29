@@ -25,7 +25,7 @@ constexpr std::string_view patternKind = "pattern-", avatarKind = "avatar-", end
 std::string numbered(const std::string& folder, std::string_view kind, std::uint64_t number) {
     return std::format("{}/{}{}{}", folder, kind, number, ending);
 }
-std::string aboutIn(const std::string& folder) { return folder + "/belongs-to.txt"; }
+constexpr std::string aboutIn(const std::string& folder) { return folder + "/belongs-to.txt"; }
 
 // A file of a numbered copy, by its name: "avatar-3.twintail", or one being
 // saved, "avatar-3.twintail.saving".
@@ -108,10 +108,6 @@ Autosave::Autosave(std::string folder, double waitSeconds) : folder_(std::move(f
     for (const CopyFile& file : copyFilesIn(folder_)) numbers_ = std::max(numbers_, file.number);
 }
 
-Autosave::~Autosave() {
-    if (writing_.valid()) writing_.wait();
-}
-
 std::optional<std::string> Autosave::update(const Session& session, double now, const std::string& title, const std::string& path) {
     std::optional<std::string> problem = std::exchange(toTell_, std::nullopt);
     if (writing_.valid() && writing_.wait_for(std::chrono::seconds(0)) == std::future_status::ready)
@@ -154,7 +150,7 @@ void Autosave::write(const Session& session, const std::string& title, const std
     // The work has its own copies; the avatar it shares with them is never changed.
     writing_ = std::async(std::launch::async,
                           [folder = folder_, pattern = std::move(pattern), state = session.state(), avatar, another = writingAvatar_,
-                           number = avatar_->number, title, path]() -> std::string {
+                           number = avatar_->number, title = title, path = path]() -> std::string {
                               // Whatever goes wrong is the answer: an error left in the future would come out wherever that is asked.
                               try {
                                   // Whose it is first: a pattern with nothing beside it would come back without its name.
@@ -170,9 +166,9 @@ void Autosave::write(const Session& session, const std::string& title, const std
                                   }
                                   std::string failed = save(pattern, numbered(folder, patternKind, number), state);
                                   if (another) {
-                                      std::error_code ignored;
+                                      std::error_code unheeded;
                                       // A new avatar file with no pattern is of no use, and may be large.
-                                      if (!failed.empty()) std::filesystem::remove(filePath(numbered(folder, avatarKind, number)), ignored);
+                                      if (!failed.empty()) std::filesystem::remove(filePath(numbered(folder, avatarKind, number)), unheeded);
                                       else removeCopies(folder, number);
                                   }
                                   return failed;

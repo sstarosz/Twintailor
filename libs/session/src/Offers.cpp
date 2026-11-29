@@ -34,7 +34,7 @@ OpData startOf(const Document& doc, PanelId panel, Offer offer) {
     case Offer::RingSector: return RingSector{.innerLength = 70_cm, .sweep = 180_deg, .depth = 60_cm};
     case Offer::Instance: {
         Instance instance{};
-        for (PanelId other : doc.panels())
+        for (const PanelId other : doc.panels())
             if (!(other == panel) && instance.source == PanelId{}) instance.source = other;
         return instance;
     }
@@ -45,7 +45,7 @@ OpData startOf(const Document& doc, PanelId panel, Offer offer) {
     case Offer::Cut: {
         // Along the panel's most recent line, if it has one.
         Cut cut{};
-        for (OpId op : doc.operations(panel))
+        for (const OpId op : doc.operations(panel))
             if (std::holds_alternative<Line>(doc.get(op))) cut.along = LineRef{op};
         return cut;
     }

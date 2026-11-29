@@ -6,6 +6,7 @@
 #include <filesystem>
 #include <format>
 #include <functional>
+#include <ranges>
 #include <system_error>
 #include <utility>
 #include <vector>
@@ -49,9 +50,9 @@ void ActionLog::note(std::string_view what) {
             return;
         }
         // Handed to the system at once: it is there though the program stops right after.
-        out_ << lines_.back() << std::endl;
+        out_ << lines_.back() << '\n' << std::flush;
         ++written_;
-    } catch (const std::exception&) {  // out of memory, most likely: the program goes on without the line
+    } catch (const std::exception&) {  // NOLINT(bugprone-empty-catch): out of memory, most likely: the program goes on without the line
     }
 }
 
@@ -86,7 +87,7 @@ std::optional<std::string> keepCrashReport(const std::string& run, const std::st
         if (any(leftIn({utf8.begin(), utf8.end()}))) made.push_back(at->path());
     }
     std::ranges::sort(made, std::greater<>());
-    for (std::size_t i = kept; i < made.size(); ++i) std::filesystem::remove_all(made[i], ignored);
+    for (const std::filesystem::path& old : made | std::views::drop(kept)) std::filesystem::remove_all(old, ignored);
     return folder;
 }
 

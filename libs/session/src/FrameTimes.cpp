@@ -3,20 +3,21 @@
 #include <algorithm>
 #include <cmath>
 #include <format>
+#include <functional>
 #include <span>
 
 namespace twintailor::session {
 
 namespace {
 
-std::size_t indexOf(FrameTimes::View view) { return static_cast<std::size_t>(view); }
-std::size_t indexOf(FrameTimes::Work work) { return static_cast<std::size_t>(work); }
+constexpr std::size_t indexOf(FrameTimes::View view) { return static_cast<std::size_t>(view); }
+constexpr std::size_t indexOf(FrameTimes::Work work) { return static_cast<std::size_t>(work); }
 
 std::string milliseconds(double value) { return value < 10.0 ? std::format("{:.2f} ms", value) : std::format("{:.1f} ms", value); }
 
 // 2925 as "2,925".
 std::string count(std::size_t value) {
-    std::string digits = std::to_string(value);
+    std::string digits = std::format("{}", value);
     for (std::size_t at = digits.size(); at > 3; at -= 3) digits.insert(at - 3, ",");
     return digits;
 }
@@ -32,8 +33,7 @@ void FrameTimes::Latest::add(double milliseconds) {
 FrameTimes::Times FrameTimes::Latest::times() const {
     if (count_ == 0) return {};
     std::array<double, kept> sorted = times_;
-    double sum = 0.0;
-    for (std::size_t i = 0; i < count_; ++i) sum += times_[i];
+    const double sum = std::ranges::fold_left(std::span(times_).first(count_), 0.0, std::plus<>());
     std::ranges::sort(std::span(sorted).first(count_));
     // As Perf.h's Frames: the time that one in twenty is slower than.
     const double slowest = sorted[static_cast<std::size_t>(static_cast<double>(count_ - 1) * 0.95)];

@@ -75,7 +75,7 @@ std::expected<Nothing, std::string> MoveCurveHandle::apply(Document& doc, const 
     // A Scale after the curve stretches the handle's offset, so the offset moves by the drag divided by it.
     double stretchX = 1.0, stretchY = 1.0;
     bool later = false;
-    for (OpId op : doc.operations(panel)) {
+    for (const OpId op : doc.operations(panel)) {
         if (later && doc.enabled(op))
             if (const Scale* scale = std::get_if<Scale>(&doc.get(op)); scale && asNumber(scale->x) && asNumber(scale->y)) {
                 stretchX *= *asNumber(scale->x);

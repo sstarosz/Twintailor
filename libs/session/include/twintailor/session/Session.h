@@ -72,7 +72,7 @@ public:
     // While it is held the cloth runs, even when it is not being simulated.
     // False: there is nothing to take hold of, the hold is over (a new mesh, a
     // reset), or the edit is.
-    bool preview(Edit edit, const PullCloth& command);
+    bool preview(Edit edit, const PullCloth& pull);
     // Takes the cloth off and stops it. False: there was no cloth, and there is
     // no undo step.
     bool run(const ResetCloth& command);

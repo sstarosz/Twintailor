@@ -27,6 +27,9 @@ constexpr bool eachNamedApart(std::variant<C...>*) {
 }
 static_assert(eachNamedApart(static_cast<DocumentCommand*>(nullptr)), "no two commands are noted alike");
 static_assert(SetField::logName == "SetField" && ResetCloth::logName == "ResetCloth", "a command is noted by its name");
+static_assert(MoveCorners::rules().grows == Grows::WhereDragged, "corners dragged leave the panel's own coordinates where they are");
+static_assert(DeletePanels::rules().ifItBreaks == IfItBreaks::Allow, "what used a deleted panel shows a problem");
+static_assert(SetKeeping{.layer = {}, .grows = Grows::WhereDragged}.rules().grows == Grows::WhereDragged, "a length's layer grows as it is told to");
 
 // A front 20 by 40 cm, its width a parameter.
 struct Front {

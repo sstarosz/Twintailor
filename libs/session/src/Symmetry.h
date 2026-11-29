@@ -28,7 +28,7 @@ struct DrawnEdge {
     EdgeRef edge;
     std::vector<OpId> through;
     // Through an odd number of mirrors the edge runs the other way: its start is the image's end.
-    bool reversed() const { return through.size() % 2 == 1; }
+    constexpr bool reversed() const { return through.size() % 2 == 1; }
 };
 DrawnCorner drawnSide(const Document& doc, PanelId panel, const CornerRef& corner);
 DrawnEdge drawnSide(const Document& doc, PanelId panel, const EdgeRef& edge);

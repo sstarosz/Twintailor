@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <format>
+#include <ranges>
 
 #include "twintailor/core/Drawing.h"
 #include "twintailor/session/Locks.h"
@@ -93,14 +94,14 @@ std::vector<Vec2> groupPlaces(const Document& doc, const Result& shapes, const s
         return Bounds{from + own.min, from + own.max};
     };
     Bounds group = onTable(sources.front());
-    for (PanelId source : sources) {
+    for (const PanelId source : sources) {
         const Bounds one = onTable(source);
         group.include(one.min);
         group.include(one.max);
     }
     const Vec2 by = at ? *at - group.middle() : Vec2{group.max.x - group.min.x + 12_cm, 0.0};
     std::vector<Vec2> places;
-    for (PanelId source : sources) {
+    for (const PanelId source : sources) {
         const Panel& from = doc.get(source);
         // A mirrored instance's origin mirrors its source's, about the middle of the group.
         const double x = how == Follow::MirroredInstance ? group.min.x + group.max.x - from.at.x : from.at.x;
@@ -129,20 +130,20 @@ std::optional<Arrangement> mirrorImageInSpace(const Document& doc, const Result&
 // come to the same), layers that are off and a mirror applied last.
 std::optional<OpRef<AdjustPoint>> adjustmentOf(const Document& doc, PanelId panel, const CornerRef& corner) {
     const std::vector<OpId> operations = doc.operations(panel);
-    for (auto op = operations.rbegin(); op != operations.rend(); ++op) {
-        if (!doc.enabled(*op)) continue;
-        const OpData& data = doc.get(*op);
+    for (const OpId op : operations | std::views::reverse) {
+        if (!doc.enabled(op)) continue;
+        const OpData& data = doc.get(op);
         if (const Mirror* mirror = std::get_if<Mirror>(&data); mirror && mirror->appliedLast) continue;
         const AdjustPoint* adjust = std::get_if<AdjustPoint>(&data);
         if (!adjust) break;
         if (!(adjust->corner == corner)) continue;
-        if (asNumber(adjust->dx) && asNumber(adjust->dy)) return OpRef<AdjustPoint>(*op);
+        if (asNumber(adjust->dx) && asNumber(adjust->dy)) return OpRef<AdjustPoint>(op);
         break;
     }
     return std::nullopt;
 }
 
-double& numberOf(Arrangement& place, SpaceField field) {
+constexpr double& numberOf(Arrangement& place, SpaceField field) {
     switch (field) {
     case SpaceField::X: return place.at.x;
     case SpaceField::Y: return place.at.y;
@@ -208,7 +209,7 @@ std::expected<Nothing, std::string> MoveCorners::apply(Document& doc, const Resu
 
 std::expected<DuplicatePanels::Done, std::string> DuplicatePanels::apply(Document& doc, const Result& before) const {
     if (panels.empty()) return std::unexpected("there is no panel to make another of");
-    for (PanelId source : panels) static_cast<void>(doc.get(source));  // each is there, before anything is added
+    for (const PanelId source : panels) static_cast<void>(doc.get(source));  // each is there, before anything is added
     // The places are worked out from the document as it was.
     const std::vector<Vec2> places = panels.size() == 1 && !at ? std::vector<Vec2>{besideSource(doc, before, panels.front(), how)}
                                                                : groupPlaces(doc, before, panels, at, how);
@@ -233,13 +234,13 @@ std::expected<DuplicatePanels::Done, std::string> DuplicatePanels::apply(Documen
         }
     }
     // Only when they are all there can they be sewn to each other. A copy is not an instance: it gets none.
-    for (PanelId panel : done.panels) done.seams += doc.sewAsSource(panel).size();
+    for (const PanelId panel : done.panels) done.seams += doc.sewAsSource(panel).size();
     return done;
 }
 
 std::expected<Nothing, std::string> DeletePanels::apply(Document& doc, const Result&) const {
     if (panels.empty()) return std::unexpected("there is no panel to delete");
-    for (PanelId panel : panels) doc.remove(panel);
+    for (const PanelId panel : panels) doc.remove(panel);
     return Nothing{};
 }
 
@@ -255,7 +256,7 @@ std::expected<Nothing, std::string> DeleteCorners::apply(Document& doc, const Re
         if (!std::ranges::contains(points, made)) points.push_back(made);
     }
     if (points.empty()) return std::unexpected("There is no such corner to delete.");
-    for (OpId point : points) doc.remove(point);
+    for (const OpId point : points) doc.remove(point);
     return Nothing{};
 }
 
@@ -270,7 +271,7 @@ std::expected<GiveEdgeLength::Done, std::string> GiveEdgeLength::apply(Document&
 std::expected<Nothing, std::string> RemoveEdgeLength::apply(Document& doc, const Result&) const {
     const std::vector<OpId> own = ownLengthsOf(doc, panel, drawnSide(doc, panel, edge).edge);
     if (own.empty()) return std::unexpected("this edge has no length of its own");
-    for (OpId op : own) doc.remove(op);
+    for (const OpId op : own) doc.remove(op);
     // The command runs on a copy: refused here, nothing is taken away.
     if (!lengthSetBy(doc, evaluate(doc), panel, edge))
         return std::unexpected("the edge's corners were moved after the shape made it, so the shape's setting no longer gives it a length. "

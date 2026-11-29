@@ -83,8 +83,8 @@ void Editor::takeStep(Document&& left) {
     step_ = ++lastStep_;
 }
 
-std::expected<void, std::string> Editor::make(const Document& from, std::shared_ptr<const Result> before, const Verb& verb, ChangeRules rules,
-                                              bool newStep) {
+std::expected<void, std::string> Editor::make(const Document& from, const std::shared_ptr<const Result>& before, const Verb& verb,
+                                              ChangeRules rules, bool newStep) {
     Document next = from;
     try {
         if (std::expected<void, std::string> done = verb(next, *before); !done) return done;
@@ -131,19 +131,22 @@ std::expected<void, std::string> Editor::alone(const Verb& verb, ChangeRules rul
 }
 
 std::expected<void, std::string> Editor::added(Edit edit, const Verb& verb, ChangeRules rules) {
-    if (!editing(edit)) return std::unexpected(editIsOver);
-    std::expected<void, std::string> made = make(document_, shapes_, verb, rules, !open_->stepTaken);
+    Open* const open = openOf(edit);
+    if (!open) return std::unexpected(editIsOver);
+    std::expected<void, std::string> made = make(document_, shapes_, verb, rules, !open->stepTaken);
     if (!made) return made;
-    open_->stepTaken = true;
-    open_->previewFrom.reset();  // the next preview starts from here
+    open->stepTaken = true;
+    open->previewFrom.reset();  // the next preview starts from here
     return made;
 }
 
 std::expected<void, std::string> Editor::shown(Edit edit, const Verb& verb, ChangeRules rules) {
-    if (!editing(edit)) return std::unexpected(editIsOver);
-    if (!open_->previewFrom) open_->previewFrom = PreviewFrom{document_, shapes_};
-    std::expected<void, std::string> made = make(open_->previewFrom->document, open_->previewFrom->shapes, verb, rules, !open_->stepTaken);
-    if (made) open_->stepTaken = true;
+    Open* const open = openOf(edit);
+    if (!open) return std::unexpected(editIsOver);
+    if (!open->previewFrom) open->previewFrom = PreviewFrom{document_, shapes_};
+    const PreviewFrom& from = *open->previewFrom;
+    std::expected<void, std::string> made = make(from.document, from.shapes, verb, rules, !open->stepTaken);
+    if (made) open->stepTaken = true;
     return made;
 }
 
@@ -161,9 +164,10 @@ Edit Editor::begin() {
 }
 
 void Editor::addStep(Edit edit) {
-    if (!editing(edit) || open_->stepTaken) return;
+    Open* const open = openOf(edit);
+    if (!open || open->stepTaken) return;
     takeStep(Document(document_));
-    open_->stepTaken = true;
+    open->stepTaken = true;
     redo_.clear();
     ++version_;
 }
@@ -173,8 +177,9 @@ void Editor::commit(Edit edit) {
 }
 
 bool Editor::cancel(Edit edit) {
-    if (!editing(edit)) return false;
-    const bool taken = open_->stepTaken;
+    const Open* const open = openOf(edit);
+    if (!open) return false;
+    const bool taken = open->stepTaken;
     open_.reset();
     if (!taken) return false;
     undo();  // an edit has one step

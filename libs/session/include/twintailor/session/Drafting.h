@@ -235,11 +235,11 @@ struct Outcome {
         OpId operation;
         FieldId field;
         EdgeRef edge;           // the edge, so that a window can type on its label
-        std::string label;      // "Width of 1. Rectangle"
-        std::string caption;    // "Width of top edge": what a window names the field by
+        std::string label{};    // "Width of 1. Rectangle"
+        std::string caption{};  // "Width of top edge": what a window names the field by
         bool ownLength = false;  // the field is a length given to this edge alone (SetLength)
         bool canSwitch = false;  // the edge also has a setting of its shape: the window offers the other one
-        std::string shapeSetting;  // what the shape calls that setting ("Width"), when canSwitch
+        std::string shapeSetting{};  // what the shape calls that setting ("Width"), when canSwitch
         std::optional<SetLength::Keeping> keeping{};  // of an own length: which end stays; the window shows it
     };
     std::optional<LengthField> typeLength{};
@@ -300,7 +300,7 @@ private:
     Outcome on(Session&, const CutAway&);
     Outcome on(Session&, const SplitAt&);
     Outcome on(Session&, const MirrorAcross&);
-    Outcome on(Session&, const SewEdges&);
+    static Outcome on(Session&, const SewEdges&);
     Outcome on(Session&, const EditLength&);
     Outcome on(Session&, const UseShapeLength&);
     Outcome on(Session&, const MoveInSpace&);
@@ -311,7 +311,7 @@ private:
     Outcome on(Session&, const CopySelection&);
     Outcome on(Session&, const DuplicateSelection&);
     Outcome on(Session&, const PastePanel&);
-    Outcome on(Session&, const SewAsSource&);
+    Outcome on(Session&, const SewAsSource&) const;
     Outcome on(Session&, const SelectSeam&);
     // `panel` joins the selection as the one shown, or goes out of it; the others stay.
     void join(PanelId panel);
@@ -336,9 +336,9 @@ private:
         double angle;
     };
     std::optional<Carried> carried_;
-    // Whether a drag of `panel` carries panels. One that begins takes hold of the selected panels if
-    // `panel` is one of them, else of it alone; those that are gone are let go.
-    bool carries(const Document& doc, PanelId panel, DragPhase phase);
+    // What a drag of `panel` carries, if it carries panels; else none. One that begins takes hold of the
+    // selected panels if `panel` is one of them, else of it alone; those that are gone are let go.
+    const Carried* carries(const Document& doc, PanelId panel, DragPhase phase);
     // Whether a drag of `panel` is in progress.
     bool carrying(PanelId panel) const { return carried_ && carried_->grabbed == panel; }
     std::vector<PanelId> copied_;              // what CopySelection remembered

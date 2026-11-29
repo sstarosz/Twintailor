@@ -135,7 +135,7 @@ struct MoveCorners {
     Vec2 by;  // on the table, in cm
 
     using Done = Nothing;
-    ChangeRules rules() const { return {.grows = Grows::WhereDragged}; }
+    static constexpr ChangeRules rules() { return {.grows = Grows::WhereDragged}; }
     std::expected<Done, std::string> apply(Document& doc, const Result& before) const;
 };
 
@@ -163,7 +163,7 @@ struct DuplicatePanels {
         std::vector<PanelId> panels;  // the new ones, in the order of their sources
         std::size_t seams = 0;        // how many they were sewn with
     };
-    ChangeRules rules() const { return {.ifItBreaks = IfItBreaks::Allow}; }
+    static constexpr ChangeRules rules() { return {.ifItBreaks = IfItBreaks::Allow}; }
     std::expected<Done, std::string> apply(Document& doc, const Result& before) const;
 };
 
@@ -175,7 +175,7 @@ struct DeletePanels {
     std::vector<PanelId> panels;
 
     using Done = Nothing;
-    ChangeRules rules() const { return {.ifItBreaks = IfItBreaks::Allow}; }
+    static constexpr ChangeRules rules() { return {.ifItBreaks = IfItBreaks::Allow}; }
     std::expected<Done, std::string> apply(Document& doc, const Result& before) const;
 };
 
@@ -189,7 +189,7 @@ struct DeleteCorners {
     std::vector<CornerRef> corners;
 
     using Done = Nothing;
-    ChangeRules rules() const { return {.ifItBreaks = IfItBreaks::Allow}; }
+    static constexpr ChangeRules rules() { return {.ifItBreaks = IfItBreaks::Allow}; }
     std::expected<Done, std::string> apply(Document& doc, const Result& before) const;
 };
 
@@ -206,7 +206,7 @@ struct GiveEdgeLength {
     struct Done {
         OpRef<SetLength> layer;
     };
-    ChangeRules rules() const { return {}; }
+    static constexpr ChangeRules rules() { return {}; }
     std::expected<Done, std::string> apply(Document& doc, const Result& before) const;
 };
 
@@ -221,7 +221,7 @@ struct RemoveEdgeLength {
     EdgeRef edge;
 
     using Done = Nothing;
-    ChangeRules rules() const { return {}; }
+    static constexpr ChangeRules rules() { return {}; }
     std::expected<Done, std::string> apply(Document& doc, const Result& before) const;
 };
 
@@ -230,11 +230,11 @@ struct SetKeeping {
     static constexpr std::string_view logName = "SetKeeping";
 
     OpRef<SetLength> layer;
-    SetLength::Keeping keeping;
+    SetLength::Keeping keeping{};
     Grows grows = Grows::AwayFromSeams;
 
     using Done = Nothing;
-    ChangeRules rules() const { return {.grows = grows}; }
+    constexpr ChangeRules rules() const { return {.grows = grows}; }
     std::expected<Done, std::string> apply(Document& doc, const Result& before) const;
 };
 
@@ -258,7 +258,7 @@ struct AddPanel {
         PanelId panel;
         OpId shape;  // the starting layer: OpRef<Rect>(shape) names its edges
     };
-    ChangeRules rules() const { return {.ifItBreaks = IfItBreaks::Allow}; }
+    static constexpr ChangeRules rules() { return {.ifItBreaks = IfItBreaks::Allow}; }
     std::expected<Done, std::string> apply(Document& doc, const Result& before) const;
 };
 
@@ -274,7 +274,7 @@ struct CurveEdge {
     struct Done {
         OpRef<Bezier> curve;
     };
-    ChangeRules rules() const { return {.ifItBreaks = IfItBreaks::Allow}; }
+    static constexpr ChangeRules rules() { return {.ifItBreaks = IfItBreaks::Allow}; }
     std::expected<Done, std::string> apply(Document& doc, const Result& before) const;
 };
 
@@ -285,11 +285,11 @@ struct MoveCurveHandle {
 
     PanelId panel;
     EdgeRef edge;
-    bool endHandle;  // the handle at the edge's end, not its start
-    Vec2 by;         // on the table, in cm
+    bool endHandle{};  // the handle at the edge's end, not its start
+    Vec2 by;           // on the table, in cm
 
     using Done = Nothing;
-    ChangeRules rules() const { return {.grows = Grows::WhereDragged}; }
+    static constexpr ChangeRules rules() { return {.grows = Grows::WhereDragged}; }
     std::expected<Done, std::string> apply(Document& doc, const Result& before) const;
 };
 
@@ -304,7 +304,7 @@ struct AddCorner {
         CornerRef corner;
         bool splitsSeam = false;  // the edge was sewn: its seam now sews only the part before the corner
     };
-    ChangeRules rules() const { return {.ifItBreaks = IfItBreaks::Allow}; }
+    static constexpr ChangeRules rules() { return {.ifItBreaks = IfItBreaks::Allow}; }
     std::expected<Done, std::string> apply(Document& doc, const Result& before) const;
 };
 
@@ -319,7 +319,7 @@ struct AddLine {
     struct Done {
         OpRef<LineBetween> line;
     };
-    ChangeRules rules() const { return {.ifItBreaks = IfItBreaks::Allow}; }
+    static constexpr ChangeRules rules() { return {.ifItBreaks = IfItBreaks::Allow}; }
     std::expected<Done, std::string> apply(Document& doc, const Result& before) const;
 };
 
@@ -334,7 +334,7 @@ struct CutPanel {
     struct Done {
         OpRef<Cut> cut;
     };
-    ChangeRules rules() const { return {.ifItBreaks = IfItBreaks::Allow}; }
+    static constexpr ChangeRules rules() { return {.ifItBreaks = IfItBreaks::Allow}; }
     std::expected<Done, std::string> apply(Document& doc, const Result& before) const;
 };
 
@@ -349,7 +349,7 @@ struct SplitPanel {
     struct Done {
         PanelId part;
     };
-    ChangeRules rules() const { return {.ifItBreaks = IfItBreaks::Allow}; }
+    static constexpr ChangeRules rules() { return {.ifItBreaks = IfItBreaks::Allow}; }
     std::expected<Done, std::string> apply(Document& doc, const Result& before) const;
 };
 
@@ -363,7 +363,7 @@ struct AddMirror {
     struct Done {
         OpRef<Mirror> mirror;
     };
-    ChangeRules rules() const { return {.ifItBreaks = IfItBreaks::Allow}; }
+    static constexpr ChangeRules rules() { return {.ifItBreaks = IfItBreaks::Allow}; }
     std::expected<Done, std::string> apply(Document& doc, const Result& before) const;
 };
 
@@ -376,10 +376,10 @@ struct AddLayer {
     static constexpr std::string_view logName = "AddLayer";
 
     PanelId panel;
-    Offer offer;
+    Offer offer{};
 
     using Done = Added;
-    ChangeRules rules() const { return {.ifItBreaks = IfItBreaks::Allow}; }
+    static constexpr ChangeRules rules() { return {.ifItBreaks = IfItBreaks::Allow}; }
     std::expected<Done, std::string> apply(Document& doc, const Result& before) const;
 };
 
@@ -390,7 +390,7 @@ struct RemoveLayer {
     OpId layer;
 
     using Done = Nothing;
-    ChangeRules rules() const { return {.ifItBreaks = IfItBreaks::Allow}; }
+    static constexpr ChangeRules rules() { return {.ifItBreaks = IfItBreaks::Allow}; }
     std::expected<Done, std::string> apply(Document& doc, const Result& before) const;
 };
 
@@ -399,10 +399,10 @@ struct SwitchLayer {
     static constexpr std::string_view logName = "SwitchLayer";
 
     OpId layer;
-    bool on;
+    bool on{};
 
     using Done = Nothing;
-    ChangeRules rules() const { return {.ifItBreaks = IfItBreaks::Allow}; }
+    static constexpr ChangeRules rules() { return {.ifItBreaks = IfItBreaks::Allow}; }
     std::expected<Done, std::string> apply(Document& doc, const Result& before) const;
 };
 
@@ -412,10 +412,10 @@ struct MoveLayer {
     static constexpr std::string_view logName = "MoveLayer";
 
     OpId layer;
-    std::size_t to;
+    std::size_t to{};
 
     using Done = Nothing;
-    ChangeRules rules() const { return {.ifItBreaks = IfItBreaks::Allow}; }
+    static constexpr ChangeRules rules() { return {.ifItBreaks = IfItBreaks::Allow}; }
     std::expected<Done, std::string> apply(Document& doc, const Result& before) const;
 };
 
@@ -428,7 +428,7 @@ struct SetReference {
     Reference value;
 
     using Done = Nothing;
-    ChangeRules rules() const { return {}; }
+    static constexpr ChangeRules rules() { return {}; }
     std::expected<Done, std::string> apply(Document& doc, const Result& before) const;
 };
 
@@ -437,10 +437,10 @@ struct SetCutSide {
     static constexpr std::string_view logName = "SetCutSide";
 
     OpRef<Cut> layer;
-    Cut::Side keep;
+    Cut::Side keep{};
 
     using Done = Nothing;
-    ChangeRules rules() const { return {}; }
+    static constexpr ChangeRules rules() { return {}; }
     std::expected<Done, std::string> apply(Document& doc, const Result& before) const;
 };
 
@@ -449,10 +449,10 @@ struct SetMirrorLast {
     static constexpr std::string_view logName = "SetMirrorLast";
 
     OpRef<Mirror> layer;
-    bool last;
+    bool last{};
 
     using Done = Nothing;
-    ChangeRules rules() const { return {}; }
+    static constexpr ChangeRules rules() { return {}; }
     std::expected<Done, std::string> apply(Document& doc, const Result& before) const;
 };
 
@@ -461,10 +461,10 @@ struct SetInstanceMirrored {
     static constexpr std::string_view logName = "SetInstanceMirrored";
 
     OpRef<Instance> layer;
-    bool mirrored;
+    bool mirrored{};
 
     using Done = Nothing;
-    ChangeRules rules() const { return {}; }
+    static constexpr ChangeRules rules() { return {}; }
     std::expected<Done, std::string> apply(Document& doc, const Result& before) const;
 };
 
@@ -478,7 +478,7 @@ struct BakePanel {
     struct Done {
         std::size_t replaced = 0;
     };
-    ChangeRules rules() const { return {}; }
+    static constexpr ChangeRules rules() { return {}; }
     std::expected<Done, std::string> apply(Document& doc, const Result& before) const;
 };
 
@@ -494,7 +494,7 @@ struct AddSeam {
     struct Done {
         SeamId seam;
     };
-    ChangeRules rules() const { return {.ifItBreaks = IfItBreaks::Allow}; }
+    static constexpr ChangeRules rules() { return {.ifItBreaks = IfItBreaks::Allow}; }
     std::expected<Done, std::string> apply(Document& doc, const Result& before) const;
 };
 
@@ -504,10 +504,10 @@ struct SetSeamReversed {
     static constexpr std::string_view logName = "SetSeamReversed";
 
     SeamId seam;
-    bool reversed;
+    bool reversed{};
 
     using Done = Nothing;
-    ChangeRules rules() const { return {}; }
+    static constexpr ChangeRules rules() { return {}; }
     std::expected<Done, std::string> apply(Document& doc, const Result& before) const;
 };
 
@@ -517,7 +517,7 @@ struct RemoveSeam {
     SeamId seam;
 
     using Done = Nothing;
-    ChangeRules rules() const { return {.ifItBreaks = IfItBreaks::Allow}; }
+    static constexpr ChangeRules rules() { return {.ifItBreaks = IfItBreaks::Allow}; }
     std::expected<Done, std::string> apply(Document& doc, const Result& before) const;
 };
 
@@ -532,7 +532,7 @@ struct SewInstances {
     struct Done {
         std::size_t seams = 0;  // how many were added
     };
-    ChangeRules rules() const { return {.ifItBreaks = IfItBreaks::Allow}; }
+    static constexpr ChangeRules rules() { return {.ifItBreaks = IfItBreaks::Allow}; }
     std::expected<Done, std::string> apply(Document& doc, const Result& before) const;
 };
 
@@ -546,7 +546,7 @@ struct RenamePanel {
     std::string name;
 
     using Done = Nothing;
-    ChangeRules rules() const { return {}; }
+    static constexpr ChangeRules rules() { return {}; }
     std::expected<Done, std::string> apply(Document& doc, const Result& before) const;
 };
 
@@ -555,10 +555,10 @@ struct SetConstruction {
     static constexpr std::string_view logName = "SetConstruction";
 
     PanelId panel;
-    bool construction;
+    bool construction{};
 
     using Done = Nothing;
-    ChangeRules rules() const { return {}; }
+    static constexpr ChangeRules rules() { return {}; }
     std::expected<Done, std::string> apply(Document& doc, const Result& before) const;
 };
 
@@ -571,7 +571,7 @@ struct SetParticleDistance {
     Expr distance;
 
     using Done = Nothing;
-    ChangeRules rules() const { return {}; }
+    static constexpr ChangeRules rules() { return {}; }
     std::expected<Done, std::string> apply(Document& doc, const Result& before) const;
 };
 
@@ -587,7 +587,7 @@ struct AddParameter {
     struct Done {
         Param parameter;
     };
-    ChangeRules rules() const { return {}; }
+    static constexpr ChangeRules rules() { return {}; }
     std::expected<Done, std::string> apply(Document& doc, const Result& before) const;
 };
 
@@ -599,7 +599,7 @@ struct RenameParameter {
     std::string name;
 
     using Done = Nothing;
-    ChangeRules rules() const { return {}; }
+    static constexpr ChangeRules rules() { return {}; }
     std::expected<Done, std::string> apply(Document& doc, const Result& before) const;
 };
 
@@ -610,7 +610,7 @@ struct RemoveParameter {
     Param parameter;
 
     using Done = Nothing;
-    ChangeRules rules() const { return {.ifItBreaks = IfItBreaks::Allow}; }
+    static constexpr ChangeRules rules() { return {.ifItBreaks = IfItBreaks::Allow}; }
     std::expected<Done, std::string> apply(Document& doc, const Result& before) const;
 };
 
@@ -621,7 +621,7 @@ struct SetAvatar {
     std::shared_ptr<const Avatar> avatar;
 
     using Done = Nothing;
-    ChangeRules rules() const { return {.touches = Touches::PlacementOnly}; }
+    static constexpr ChangeRules rules() { return {.touches = Touches::PlacementOnly}; }
     std::expected<Done, std::string> apply(Document& doc, const Result& before) const;
 };
 
@@ -641,7 +641,7 @@ struct MovePanels {
     Vec2 by;  // in cm
 
     using Done = Nothing;
-    ChangeRules rules() const { return {.touches = Touches::PlacementOnly}; }
+    static constexpr ChangeRules rules() { return {.touches = Touches::PlacementOnly}; }
     std::expected<Done, std::string> apply(Document& doc, const Result& before) const;
 };
 
@@ -654,7 +654,7 @@ struct TurnPanels {
     double degrees;
 
     using Done = Nothing;
-    ChangeRules rules() const { return {.touches = Touches::PlacementOnly}; }
+    static constexpr ChangeRules rules() { return {.touches = Touches::PlacementOnly}; }
     std::expected<Done, std::string> apply(Document& doc, const Result& before) const;
 };
 
@@ -680,7 +680,7 @@ struct ScalePanels {
     double x = 1.0, y = 1.0;
 
     using Done = Nothing;
-    ChangeRules rules() const { return {.grows = Grows::WhereDragged}; }
+    static constexpr ChangeRules rules() { return {.grows = Grows::WhereDragged}; }
     std::expected<Done, std::string> apply(Document& doc, const Result& before) const;
 };
 
@@ -693,7 +693,7 @@ struct MovePanelInSpace {
     Vec3 by;
 
     using Done = Nothing;
-    ChangeRules rules() const { return {.touches = Touches::PlacementOnly}; }
+    static constexpr ChangeRules rules() { return {.touches = Touches::PlacementOnly}; }
     std::expected<Done, std::string> apply(Document& doc, const Result& before) const;
 };
 
@@ -705,11 +705,11 @@ struct TurnPanelInSpace {
 
     PanelId panel;
     Vec3 axis;
-    double degrees;
+    double degrees{};
     std::optional<Vec3> about{};
 
     using Done = Nothing;
-    ChangeRules rules() const { return {.touches = Touches::PlacementOnly}; }
+    static constexpr ChangeRules rules() { return {.touches = Touches::PlacementOnly}; }
     std::expected<Done, std::string> apply(Document& doc, const Result& before) const;
 };
 
@@ -721,7 +721,7 @@ struct PlaceFromTable {
     PanelId panel;
 
     using Done = Nothing;
-    ChangeRules rules() const { return {.touches = Touches::PlacementOnly}; }
+    static constexpr ChangeRules rules() { return {.touches = Touches::PlacementOnly}; }
     std::expected<Done, std::string> apply(Document& doc, const Result& before) const;
 };
 
@@ -750,7 +750,7 @@ struct PullCloth {
     static constexpr std::string_view logName = "PullCloth";
 
     PanelId panel;
-    std::uint32_t point;  // indexes the panel's particles in Session::cloth().mesh
+    std::uint32_t point{};  // indexes the panel's particles in Session::cloth().mesh
     Vec3 to;
 };
 

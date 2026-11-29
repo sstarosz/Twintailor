@@ -36,7 +36,7 @@ std::string sewnAsOn(std::size_t seams, std::size_t panels, const std::string& s
 // The selected panels in the document's order; only those that are still there.
 std::vector<PanelId> selectedInOrder(const Document& doc, const Drafting::Selection& selection) {
     std::vector<PanelId> panels;
-    for (PanelId panel : doc.panels())
+    for (const PanelId panel : doc.panels())
         if (selection.has(panel)) panels.push_back(panel);
     return panels;
 }
@@ -96,22 +96,22 @@ void Drafting::cancelTyping(Session& session) {
     typed_.reset();
 }
 
-bool Drafting::carries(const Document& doc, PanelId panel, DragPhase phase) {
-    if (!doc.contains(panel)) return false;
+const Drafting::Carried* Drafting::carries(const Document& doc, PanelId panel, DragPhase phase) {
+    if (!doc.contains(panel)) return nullptr;
     if (phase == DragPhase::Begin) {
         const Panel& placed = doc.get(panel);
         std::vector<PanelId> panels = selection.has(panel) ? selectedInOrder(doc, selection) : std::vector<PanelId>{panel};
         carried_ = Carried{panel, std::move(panels), placed.at, placed.angle};
     }
-    if (!carrying(panel)) return false;
+    if (!carried_ || carried_->grabbed != panel) return nullptr;
     std::erase_if(carried_->panels, [&](PanelId one) { return !doc.contains(one); });
-    return true;
+    return &*carried_;
 }
 
 std::vector<PanelId> Drafting::Selection::panels() const {
     std::vector<PanelId> all;
     if (panel) all.push_back(*panel);
-    for (PanelId other : others)
+    for (const PanelId other : others)
         if (!std::ranges::contains(all, other)) all.push_back(other);
     return all;
 }
@@ -144,7 +144,7 @@ void Drafting::forget(const Document& doc) {
     draggingHandle_ = false;
     carried_.reset();
     selection.corners.clear();
-    for (PanelId gone : selection.panels())
+    for (const PanelId gone : selection.panels())
         if (!doc.contains(gone)) drop(gone);
     if (selection.seam && !doc.contains(*selection.seam)) selection.seam.reset();
 }
@@ -170,7 +170,7 @@ Outcome Drafting::on(Session& session, const SelectPanels& g) {
         selection.corners.clear();
         selection.seam.reset();
     }
-    for (PanelId panel : g.panels) {
+    for (const PanelId panel : g.panels) {
         if (!doc.contains(panel)) continue;
         if (g.how == Pick::Toggle && selection.has(panel)) drop(panel);
         else join(panel);
@@ -211,20 +211,21 @@ Outcome Drafting::on(Session& session, const SewEdges& g) {
 
 Outcome Drafting::on(Session& session, const RotatePanel& g) {
     Outcome outcome;
-    if (carries(session.document(), g.panel, g.phase))
-        taken(session.preview(dragIn(session), TurnPanels{carried_->panels, g.angle - carried_->angle}), outcome);
+    if (const Carried* carried = carries(session.document(), g.panel, g.phase))
+        taken(session.preview(dragIn(session), TurnPanels{carried->panels, g.angle - carried->angle}), outcome);
     return outcome;
 }
 
 Outcome Drafting::on(Session& session, const ScalePanel& g) {
     Outcome outcome;
-    if (!carries(session.document(), g.panel, g.phase)) return outcome;
+    const Carried* const carried = carries(session.document(), g.panel, g.phase);
+    if (!carried) return outcome;
     if (g.x == 1.0 && g.y == 1.0) {
         // A drag that is where it began has changed nothing: no layer and no undo step.
         if (dragged_) session.cancel(*dragged_);
         dragged_.reset();
     } else {
-        taken(session.preview(dragIn(session), ScalePanels{carried_->panels, g.x, g.y}), outcome);
+        taken(session.preview(dragIn(session), ScalePanels{carried->panels, g.x, g.y}), outcome);
     }
     return outcome;
 }
@@ -246,8 +247,8 @@ Outcome Drafting::on(Session& session, const TurnInSpace& g) {
 Outcome Drafting::on(Session& session, const MovePanel& g) {
     Outcome outcome;
     // A move says where the panel is to be, so one that was not seen to begin can start here.
-    if (carries(session.document(), g.panel, carrying(g.panel) ? g.phase : DragPhase::Begin))
-        taken(session.preview(dragIn(session), MovePanels{carried_->panels, g.at - carried_->at}), outcome);
+    if (const Carried* carried = carries(session.document(), g.panel, carrying(g.panel) ? g.phase : DragPhase::Begin))
+        taken(session.preview(dragIn(session), MovePanels{carried->panels, g.at - carried->at}), outcome);
     return outcome;
 }
 
@@ -260,8 +261,9 @@ Outcome Drafting::on(Session& session, const MoveCorner& g) {
 
     // Dragging a selected corner moves the whole selection; dragging any
     // other corner selects just that one.
-    if (g.phase == DragPhase::Begin && !(chosen.size() > 1 && isSelected(g.corner))) chosen = {g.corner};
-    const std::vector<CornerRef> grabbed = chosen.size() > 1 && isSelected(g.corner) ? chosen : std::vector<CornerRef>{g.corner};
+    const bool together = chosen.size() > 1 && isSelected(g.corner);
+    if (g.phase == DragPhase::Begin && !together) chosen = {g.corner};
+    const std::vector<CornerRef> grabbed = together ? chosen : std::vector<CornerRef>{g.corner};
 
     if (g.phase == DragPhase::Begin) {
         const auto movable = movableCorners(session.document(), session.editor().shapes(), g.panel, grabbed, Vec2{});
@@ -473,7 +475,7 @@ Outcome Drafting::on(Session& session, const DeleteSelection& g) {
     }
     if (g.wholePanels || selection.corners.empty() || !selection.panel || !doc.contains(*selection.panel)) {
         if (taken(session.run(DeletePanels{panels}), outcome))
-            for (PanelId panel : panels) drop(panel);
+            for (const PanelId panel : panels) drop(panel);
         return outcome;
     }
     if (const auto done = session.run(DeleteCorners{.panel = *selection.panel, .corners = selection.corners}); !done)
@@ -525,12 +527,16 @@ Outcome Drafting::on(Session& session, const PastePanel& g) {
     return outcome;
 }
 
-Outcome Drafting::on(Session& session, const SewAsSource&) {
+Outcome Drafting::on(Session& session, const SewAsSource&) const {
     Outcome outcome;
     const Document& doc = session.document();
     std::vector<PanelId> instances;
-    for (PanelId panel : selectedInOrder(doc, selection))
-        if (doc.instanceOf(panel)) instances.push_back(panel);
+    PanelId followed{};  // by the first of them
+    for (const PanelId panel : selectedInOrder(doc, selection))
+        if (const auto instance = doc.instanceOf(panel)) {
+            if (instances.empty()) followed = instance->source;
+            instances.push_back(panel);
+        }
     if (instances.empty()) {
         refuse(outcome, "Select an instance first: only a panel that follows another can be sewn as that one is.");
         return outcome;
@@ -541,8 +547,7 @@ Outcome Drafting::on(Session& session, const SewAsSource&) {
         refuse(outcome, sewn.error());
         return outcome;
     }
-    const PanelId source = session.document().instanceOf(instances.front())->source;
-    outcome.notice = sewnAsOn(sewn->seams, instances.size(), session.document().get(source).name);
+    outcome.notice = sewnAsOn(sewn->seams, instances.size(), session.document().get(followed).name);
     return outcome;
 }
 

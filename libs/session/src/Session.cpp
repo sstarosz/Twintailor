@@ -372,8 +372,8 @@ const sim::ClothMesh& Session::shownMesh() const { return clothShown() ? *state_
 const sim::Placement& Session::shownPositions() const { return clothShown() ? state_->cloth.positions : state_->mesher.arranged(); }
 std::uint64_t Session::sceneVersion() const { return state_->sceneVersion; }
 
-bool Session::run(const ResetCloth& command) {
-    noteCommand(command.logName);
+bool Session::run(const ResetCloth&) {
+    noteCommand(ResetCloth::logName);
     catchUp();  // the cloth kept is that of the state being left
     const bool there = clothShown();
     if (there) {
@@ -414,7 +414,7 @@ bool Session::preview(Edit edit, const PullCloth& pull) {
     const std::vector<sim::PanelMesh>& panels = state_->cloth.mesh->panels;
     const auto found = std::ranges::find(panels, pull.panel, &sim::PanelMesh::panel);
     if (found == panels.end() || pull.point >= found->points.size()) return false;
-    noteCommand(pull.logName);
+    noteCommand(PullCloth::logName);
     // The pull is an undo step: the drape as it is now is kept for the state before it.
     keepDrape();
     editor_.addStep(edit);
