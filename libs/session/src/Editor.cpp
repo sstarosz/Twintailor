@@ -9,6 +9,7 @@
 #include "twintailor/core/Fields.h"
 #include "twintailor/core/Find.h"
 #include "twintailor/sim/Layout.h"
+#include "Sewn.h"
 
 namespace twintailor::session {
 
@@ -24,10 +25,6 @@ void placeNewPanels(Document& doc, const Result& shapes) {
         const Arrangement place = sim::firstPlace(panel, shape.pattern);
         if (place.placed) doc.arrange(shape.panel, place);
     }
-}
-
-bool sewn(const Document& doc, PanelId panel) {
-    return std::ranges::any_of(doc.seams(), [&](SeamId id) { return doc.get(id).a.panel == panel || doc.get(id).b.panel == panel; });
 }
 
 // Moves each reshaped panel's anchor, and its place on the table, with the
@@ -63,10 +60,7 @@ std::string newProblemIn(const Result& after, const Result& before, const Docume
             return changed.contains(*parameter) ? std::format("{} {}", changed.get(*parameter).name, error.message) : error.message;
         const OpId operation = std::get<OpId>(error.where);
         if (!changed.contains(operation)) return error.message;
-        const PanelId panel = changed.panelOf(operation);
-        const std::vector<OpId> siblings = changed.operations(panel);
-        return std::format("in {}, {}. {}: {}", changed.get(panel).name, std::ranges::find(siblings, operation) - siblings.begin() + 1,
-                           label(changed.get(operation)), error.message);
+        return std::format("in {}, {}: {}", changed.get(changed.panelOf(operation)).name, layerName(operation, changed), error.message);
     }
     return "it would cause a problem";
 }
@@ -193,23 +187,16 @@ bool Editor::reaches(std::uint64_t step) const {
     return step == step_ || std::ranges::any_of(undo_, isIt) || std::ranges::any_of(redo_, isIt);
 }
 
-bool Editor::undo() {
-    open_.reset();
-    if (undo_.empty()) return false;
-    const Kept& back = undo_.back();
-    redo_.push_back({std::exchange(document_, std::move(undo_.back().document)), std::exchange(step_, back.step), std::exchange(content_, back.content)});
-    undo_.pop_back();
-    evaluateAgain();
-    ++version_;
-    return true;
-}
+bool Editor::undo() { return goTo(undo_, redo_); }
 
-bool Editor::redo() {
+bool Editor::redo() { return goTo(redo_, undo_); }
+
+bool Editor::goTo(std::vector<Kept>& from, std::vector<Kept>& to) {
     open_.reset();
-    if (redo_.empty()) return false;
-    const Kept& next = redo_.back();
-    undo_.push_back({std::exchange(document_, std::move(redo_.back().document)), std::exchange(step_, next.step), std::exchange(content_, next.content)});
-    redo_.pop_back();
+    if (from.empty()) return false;
+    Kept& next = from.back();
+    to.push_back({std::exchange(document_, std::move(next.document)), std::exchange(step_, next.step), std::exchange(content_, next.content)});
+    from.pop_back();
     evaluateAgain();
     ++version_;
     return true;

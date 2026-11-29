@@ -31,10 +31,25 @@ void Simulation::carryOut(const Work& work) {
     }
 }
 
-void Simulation::drop(const char* why) {
+void Simulation::take(sim::Cloth cloth, std::shared_ptr<const sim::ClothMesh> mesh, std::optional<Held> held) {
+    cloth_.emplace(std::move(cloth));
+    mesh_ = std::move(mesh);
+    held_ = held;
+    if (held_) cloth_->hold(held_->panel, held_->point, held_->to);
+    leaveThemOut();
+    failed_ = false;
+    problem_.clear();
+    publish();
+}
+
+void Simulation::forget() {
     cloth_.reset();
     mesh_.reset();
     held_.reset();
+}
+
+void Simulation::drop(const char* why) {
+    forget();
     failed_ = true;
     problem_ = why;
     publish();  // with no cloth, nothing large is copied
@@ -57,13 +72,8 @@ void Simulation::start(std::shared_ptr<const sim::ClothMesh> mesh, sim::Placemen
     hand([this, asked = ++asked_, mesh = std::move(mesh), arranged = std::move(arranged), body = std::move(body)]() mutable {
         made_ = asked;
         body_ = std::move(body);
-        cloth_.emplace(*mesh, arranged);
-        held_.reset();
-        mesh_ = std::move(mesh);
-        leaveThemOut();
-        failed_ = false;
-        problem_.clear();
-        publish();
+        sim::Cloth cloth(*mesh, arranged);
+        take(std::move(cloth), std::move(mesh));
     });
 }
 
@@ -72,26 +82,18 @@ void Simulation::resume(std::shared_ptr<const sim::ClothMesh> mesh, sim::Placeme
     hand([this, asked = ++asked_, mesh = std::move(mesh), positions = std::move(positions), time, sewing, body = std::move(body)]() mutable {
         made_ = asked;
         body_ = std::move(body);
-        cloth_.emplace(sim::Cloth::resumed(*mesh, positions, time, !sewing));
-        held_.reset();
-        mesh_ = std::move(mesh);
-        leaveThemOut();
-        failed_ = false;
-        problem_.clear();
-        publish();
+        sim::Cloth cloth = sim::Cloth::resumed(*mesh, positions, time, !sewing);
+        take(std::move(cloth), std::move(mesh));
     });
 }
 
 void Simulation::follow(std::shared_ptr<const sim::ClothMesh> mesh, sim::Placement arranged, std::vector<sim::Moved> moved) {
     hand([this, mesh = std::move(mesh), arranged = std::move(arranged), moved = std::move(moved)]() mutable {
         if (!cloth_ || !mesh_) return;
-        cloth_.emplace(sim::Cloth::continued(*mesh, arranged, *cloth_, *mesh_, moved));
         // The same mesh, its panels only carried: the same particle can be held still.
-        if (held_ && mesh == mesh_) cloth_->hold(held_->panel, held_->point, held_->to);
-        else held_.reset();
-        mesh_ = std::move(mesh);
-        leaveThemOut();
-        publish();
+        const std::optional<Held> held = mesh == mesh_ ? held_ : std::nullopt;
+        sim::Cloth cloth = sim::Cloth::continued(*mesh, arranged, *cloth_, *mesh_, moved);
+        take(std::move(cloth), std::move(mesh), held);
     });
 }
 
@@ -113,13 +115,8 @@ void Simulation::letGo() {
 void Simulation::restore(std::shared_ptr<const sim::ClothMesh> mesh, sim::Placement positions, double time, bool sewing) {
     hand([this, mesh = std::move(mesh), positions = std::move(positions), time, sewing]() mutable {
         if (!cloth_) return;
-        cloth_.emplace(sim::Cloth::resumed(*mesh, positions, time, !sewing));
-        mesh_ = std::move(mesh);
-        leaveThemOut();
-        held_.reset();
-        failed_ = false;
-        problem_.clear();
-        publish();
+        sim::Cloth cloth = sim::Cloth::resumed(*mesh, positions, time, !sewing);
+        take(std::move(cloth), std::move(mesh));
     });
 }
 
@@ -159,9 +156,7 @@ void Simulation::stop() {
     exists_ = false;
     hand([this, asked = ++asked_] {
         made_ = asked;
-        cloth_.reset();
-        held_.reset();
-        mesh_.reset();
+        forget();
         failed_ = false;  // said, if it had: this is news of there being no cloth
         problem_.clear();
         publish();
@@ -198,13 +193,8 @@ bool Simulation::stepOnce() {
         const auto began = std::chrono::steady_clock::now();
         cloth_->step(body_);
         stepMilliseconds_ = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - began).count();
-        if (!cloth_->sound()) {
-            cloth_.reset();
-            mesh_.reset();
-            failed_ = true;
-            problem_.clear();
-        }
-        publish();
+        if (cloth_->sound()) publish();
+        else drop("");  // failed, with no error's words
     });
     return true;
 }

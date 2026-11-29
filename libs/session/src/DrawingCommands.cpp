@@ -2,11 +2,12 @@
 
 #include <algorithm>
 #include <cmath>
-#include <format>
 
 #include "twintailor/core/Drawing.h"
 #include "twintailor/session/Locks.h"
 #include "Corners.h"
+#include "Names.h"
+#include "Sewn.h"
 #include "Symmetry.h"
 
 namespace twintailor::session {
@@ -15,9 +16,7 @@ namespace {
 
 // "panel1", "panel2" ...: the first name of this kind that is free.
 std::string numberedName(const Document& doc, const std::string& base) {
-    for (int number = 1;; ++number) {
-        if (const std::string name = std::format("{}{}", base, number); !panelNamed(doc, name)) return name;
-    }
+    return firstFreeNumbered(base, 1, [&](const std::string& name) { return panelNamed(doc, name); });
 }
 
 // A point of the shown outline, on the drawn side of a symmetric panel: a
@@ -95,12 +94,9 @@ std::expected<Nothing, std::string> MoveCurveHandle::apply(Document& doc, const 
 std::expected<AddCorner::Done, std::string> AddCorner::apply(Document& doc, const Result&) const {
     // On a symmetric panel the point goes on the half that was drawn, and the mirror makes its image.
     const EdgePoint drawn = onDrawnSide(doc, panel, at).at;
-    const bool sewn = std::ranges::any_of(doc.seams(), [&](SeamId id) {
-        const Seam& seam = doc.get(id);
-        return (seam.a.panel == panel && seam.a.edge == drawn.edge) || (seam.b.panel == panel && seam.b.edge == drawn.edge);
-    });
+    const bool splitsSeam = sewn(doc, SeamSide{panel, drawn.edge});
     const OpRef<AddPoint> point = doc.add(panel, AddPoint{.at = drawn});
-    return Done{point.corner(), sewn};
+    return Done{point.corner(), splitsSeam};
 }
 
 std::expected<AddLine::Done, std::string> AddLine::apply(Document& doc, const Result&) const {

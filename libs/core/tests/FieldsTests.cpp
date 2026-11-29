@@ -125,6 +125,7 @@ TEST_CASE("references can be read, named and set without knowing the type")
     EXPECT((shortName(fold.image(rect.topRight()), doc) == "mirrored top-right"), "a mirror image says so still");
     EXPECT((shortName(CornerRef{}, doc).empty()), "of nothing there is nothing to say");
     EXPECT((nameOf(Reference(line.line()), doc) == "line of 4. Angled line"), "a line");
+    EXPECT((layerName(line, doc) == "4. Angled line"), "an operation by its place and its label");
     EXPECT((nameOf(Reference(cut.edge()), doc) == "cut edge of 5. Cut"), "an edge made by a cut");
     EXPECT((nameOf(references(doc.get(OpId(instance)))[0].value, doc) == "sleeve"), "a panel");
 

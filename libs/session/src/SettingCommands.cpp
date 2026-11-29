@@ -1,10 +1,10 @@
 #include "twintailor/session/Commands.h"
 
 #include <algorithm>
-#include <format>
 #include <optional>
 
 #include "twintailor/core/Text.h"
+#include "Names.h"
 
 namespace twintailor::session {
 
@@ -47,9 +47,7 @@ std::expected<Nothing, std::string> SetParticleDistance::apply(Document& doc, co
 std::expected<AddParameter::Done, std::string> AddParameter::apply(Document& doc, const Result&) const {
     std::string chosen = name;
     if (chosen.empty()) {
-        int number = 1;
-        while (parameterNamed(doc, std::format("p{}", number))) ++number;
-        chosen = std::format("p{}", number);
+        chosen = firstFreeNumbered("p", 1, [&](const std::string& free) { return parameterNamed(doc, free); });
     } else if (std::string why = nameProblem(doc, chosen); !why.empty()) {
         return std::unexpected(std::move(why));
     }

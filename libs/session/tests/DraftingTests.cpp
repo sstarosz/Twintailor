@@ -296,7 +296,7 @@ TEST_CASE("the scale gizmo scales a Rect, a Circle or a RingSector itself and ad
     EXPECT((asNumber(session.document().get(rect).width) == 30.0 && asNumber(session.document().get(rect).height) == 10.0), "half as wide again, as tall");
     const auto middleOf = [&]() {
         const Bounds own = *bounds(session.editor().shapes()[box]);
-        return Vec2{session.document().get(box).at.x + (own.min.x + own.max.x) / 2.0, session.document().get(box).at.y + (own.min.y + own.max.y) / 2.0};
+        return session.document().get(box).at + own.middle();
     };
     EXPECT_NEAR((middleOf().x), (20.0), "the middle of the panel's box stays where it was on the table (10 + 10)");
     EXPECT_NEAR((middleOf().y), (15.0), "in y as well");

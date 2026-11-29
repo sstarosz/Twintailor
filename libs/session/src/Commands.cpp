@@ -9,13 +9,10 @@
 #include "twintailor/sim/Layout.h"
 #include "Corners.h"
 #include "LengthSettings.h"
+#include "Names.h"
 #include "Symmetry.h"
 
 namespace twintailor::session {
-
-bool panelNamed(const Document& doc, const std::string& name) {
-    return std::ranges::any_of(doc.panels(), [&](PanelId panel) { return doc.get(panel).name == name; });
-}
 
 std::expected<std::vector<MovingCorner>, std::string> movableCorners(const Document& doc, const Result& shapes, PanelId panel,
                                                                      const std::vector<CornerRef>& corners, Vec2 own) {
@@ -61,9 +58,8 @@ SetLength::Keeping keepingFor(const Document& doc, PanelId panel, const EdgeRef&
 
 // "front copy", or "front copy 2" if that is taken.
 std::string firstFreeName(const Document& doc, const std::string& wanted) {
-    if (!panelNamed(doc, wanted)) return wanted;
-    for (int n = 2;; ++n)
-        if (const std::string numbered = std::format("{} {}", wanted, n); !panelNamed(doc, numbered)) return numbered;
+    const auto taken = [&](const std::string& name) { return panelNamed(doc, name); };
+    return taken(wanted) ? firstFreeNumbered(wanted + " ", 2, taken) : wanted;
 }
 
 // The box a panel that follows `source` takes up about its own origin: a copy
@@ -126,12 +122,6 @@ std::optional<Arrangement> mirrorImageInSpace(const Document& doc, const Result&
     // Said, though it may be the middle of the box: the instance's anchor is the image of this spot.
     from.anchor = sim::anchorOf(from, outline);
     return sim::mirrored(from);
-}
-
-// "2. Curve": a layer by its place in its panel and its label, as the window names it.
-std::string layerName(const Document& doc, OpId layer) {
-    const std::vector<OpId> siblings = doc.operations(doc.panelOf(layer));
-    return std::format("{}. {}", std::ranges::find(siblings, layer) - siblings.begin() + 1, label(doc.get(layer)));
 }
 
 // The adjustment that goes on moving `corner`: its own, of plain numbers, with
@@ -261,7 +251,7 @@ std::expected<Nothing, std::string> DeleteCorners::apply(Document& doc, const Re
         if (!(doc.panelOf(made) == panel))
             return std::unexpected("This corner comes from the panel " + doc.get(doc.panelOf(made)).name + ". Change that panel instead.");
         if (!std::holds_alternative<AddPoint>(doc.get(made)))
-            return std::unexpected("This corner belongs to the " + layerName(doc, made) + " layer. Remove or change that layer instead.");
+            return std::unexpected("This corner belongs to the " + layerName(made, doc) + " layer. Remove or change that layer instead.");
         if (!std::ranges::contains(points, made)) points.push_back(made);
     }
     if (points.empty()) return std::unexpected("There is no such corner to delete.");

@@ -2,7 +2,17 @@
 
 #include <algorithm>
 
+#include "Sewn.h"
+
 namespace twintailor::session {
+
+bool sewn(const Document& doc, PanelId panel) {
+    return std::ranges::any_of(doc.seams(), [&](SeamId id) { return doc.get(id).a.panel == panel || doc.get(id).b.panel == panel; });
+}
+
+bool sewn(const Document& doc, const SeamSide& side) {
+    return std::ranges::any_of(doc.seams(), [&](SeamId id) { return doc.get(id).a == side || doc.get(id).b == side; });
+}
 
 std::expected<AddSeam::Done, std::string> AddSeam::apply(Document& doc, const Result&) const {
     static_cast<void>(doc.get(seam.a.panel));  // both are there
@@ -38,11 +48,7 @@ std::expected<SewInstances::Done, std::string> SewInstances::apply(Document& doc
     for (PanelId panel : followers) added += doc.sewAsSource(panel).size();
     if (added > 0) return Done{added};
 
-    const std::vector<SeamId> seams = doc.seams();
-    const bool sourcesSewn = std::ranges::any_of(followers, [&](PanelId panel) {
-        const PanelId source = doc.instanceOf(panel)->source;
-        return std::ranges::any_of(seams, [&](SeamId id) { return doc.get(id).a.panel == source || doc.get(id).b.panel == source; });
-    });
+    const bool sourcesSewn = std::ranges::any_of(followers, [&](PanelId panel) { return sewn(doc, doc.instanceOf(panel)->source); });
     if (!sourcesSewn)
         return std::unexpected("Nothing to sew: the selected instances follow panels without seams. Sew those panels first, then try again.");
     return std::unexpected("Nothing to add: each seam is there already, or the panel on its other side has no free instance of the same kind "

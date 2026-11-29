@@ -11,6 +11,7 @@ twintailor_unit_tests(session SOURCES
     LayerCommandsTests.cpp
     LengthsTests.cpp
     LocksTests.cpp
+    NamesTests.cpp
     OffersTests.cpp
     PanelCommandsTests.cpp
     SeamCommandsTests.cpp

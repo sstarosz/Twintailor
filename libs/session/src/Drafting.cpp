@@ -14,17 +14,24 @@ namespace twintailor::session {
 
 namespace {
 
+// The outcome of something that cannot be done: why, in words.
+void refuse(Outcome& outcome, std::string why) {
+    outcome.notice = std::move(why);
+    outcome.refused = true;
+}
+
 // Whether a change was taken; on refusal the outcome says why.
 template <class Done>
 bool taken(const std::expected<Done, std::string>& done, Outcome& outcome) {
     if (done) return true;
-    outcome.notice = "Not changed: " + done.error();
-    outcome.refused = true;
+    refuse(outcome, "Not changed: " + done.error());
     return false;
 }
 
-// "1 seam", "2 seams".
-std::string seamCount(std::size_t count) { return std::format("{} {}", count, count == 1 ? "seam" : "seams"); }
+// "2 seams sewn as on front.": what was sewn for as many `panels` as follow, `source` being the first one's.
+std::string sewnAsOn(std::size_t seams, std::size_t panels, const std::string& source) {
+    return std::format("{} {} sewn as on {}.", seams, seams == 1 ? "seam" : "seams", panels == 1 ? source : "the panels they follow");
+}
 
 // The selected panels in the document's order; only those that are still there.
 std::vector<PanelId> selectedInOrder(const Document& doc, const Drafting::Selection& selection) {
@@ -89,10 +96,16 @@ void Drafting::cancelTyping(Session& session) {
     typed_.reset();
 }
 
-void Drafting::carry(const Document& doc, PanelId panel) {
-    const Panel& placed = doc.get(panel);
-    std::vector<PanelId> panels = selection.has(panel) ? selectedInOrder(doc, selection) : std::vector<PanelId>{panel};
-    carried_ = Carried{panel, std::move(panels), placed.at, placed.angle};
+bool Drafting::carries(const Document& doc, PanelId panel, DragPhase phase) {
+    if (!doc.contains(panel)) return false;
+    if (phase == DragPhase::Begin) {
+        const Panel& placed = doc.get(panel);
+        std::vector<PanelId> panels = selection.has(panel) ? selectedInOrder(doc, selection) : std::vector<PanelId>{panel};
+        carried_ = Carried{panel, std::move(panels), placed.at, placed.angle};
+    }
+    if (!carrying(panel)) return false;
+    std::erase_if(carried_->panels, [&](PanelId one) { return !doc.contains(one); });
+    return true;
 }
 
 std::vector<PanelId> Drafting::Selection::panels() const {
@@ -198,20 +211,14 @@ Outcome Drafting::on(Session& session, const SewEdges& g) {
 
 Outcome Drafting::on(Session& session, const RotatePanel& g) {
     Outcome outcome;
-    if (!session.document().contains(g.panel)) return outcome;
-    if (g.phase == DragPhase::Begin) carry(session.document(), g.panel);
-    if (!carrying(g.panel)) return outcome;
-    std::erase_if(carried_->panels, [&](PanelId panel) { return !session.document().contains(panel); });
-    taken(session.preview(dragIn(session), TurnPanels{carried_->panels, g.angle - carried_->angle}), outcome);
+    if (carries(session.document(), g.panel, g.phase))
+        taken(session.preview(dragIn(session), TurnPanels{carried_->panels, g.angle - carried_->angle}), outcome);
     return outcome;
 }
 
 Outcome Drafting::on(Session& session, const ScalePanel& g) {
     Outcome outcome;
-    if (!session.document().contains(g.panel)) return outcome;
-    if (g.phase == DragPhase::Begin) carry(session.document(), g.panel);
-    if (!carrying(g.panel)) return outcome;
-    std::erase_if(carried_->panels, [&](PanelId panel) { return !session.document().contains(panel); });
+    if (!carries(session.document(), g.panel, g.phase)) return outcome;
     if (g.x == 1.0 && g.y == 1.0) {
         // A drag that is where it began has changed nothing: no layer and no undo step.
         if (dragged_) session.cancel(*dragged_);
@@ -222,32 +229,25 @@ Outcome Drafting::on(Session& session, const ScalePanel& g) {
     return outcome;
 }
 
+// Carrying or turning a panel in space only places it: its shape stays, and a draped panel takes its drape along.
 Outcome Drafting::on(Session& session, const MoveInSpace& g) {
-    // Carrying or turning a panel in space only places it: its shape stays, and a draped panel takes its drape along.
     Outcome outcome;
-    if (!session.document().contains(g.panel)) return outcome;
-    if (g.phase == DragPhase::Begin) carry(session.document(), g.panel);
-    if (!carrying(g.panel)) return outcome;
-    taken(session.preview(dragIn(session), MovePanelInSpace{g.panel, g.by}), outcome);
+    if (carries(session.document(), g.panel, g.phase)) taken(session.preview(dragIn(session), MovePanelInSpace{g.panel, g.by}), outcome);
     return outcome;
 }
 
 Outcome Drafting::on(Session& session, const TurnInSpace& g) {
     Outcome outcome;
-    if (!session.document().contains(g.panel)) return outcome;
-    if (g.phase == DragPhase::Begin) carry(session.document(), g.panel);
-    if (!carrying(g.panel)) return outcome;
-    taken(session.preview(dragIn(session), TurnPanelInSpace{g.panel, g.axis, g.degrees, g.about}), outcome);
+    if (carries(session.document(), g.panel, g.phase))
+        taken(session.preview(dragIn(session), TurnPanelInSpace{g.panel, g.axis, g.degrees, g.about}), outcome);
     return outcome;
 }
 
 Outcome Drafting::on(Session& session, const MovePanel& g) {
     Outcome outcome;
-    if (!session.document().contains(g.panel)) return outcome;
     // A move says where the panel is to be, so one that was not seen to begin can start here.
-    if (g.phase == DragPhase::Begin || !carrying(g.panel)) carry(session.document(), g.panel);
-    std::erase_if(carried_->panels, [&](PanelId panel) { return !session.document().contains(panel); });
-    taken(session.preview(dragIn(session), MovePanels{carried_->panels, g.at - carried_->at}), outcome);
+    if (carries(session.document(), g.panel, carrying(g.panel) ? g.phase : DragPhase::Begin))
+        taken(session.preview(dragIn(session), MovePanels{carried_->panels, g.at - carried_->at}), outcome);
     return outcome;
 }
 
@@ -271,10 +271,8 @@ Outcome Drafting::on(Session& session, const MoveCorner& g) {
     if (!draggingCorners_) return outcome;
     // Held to one axis, the other coordinate is not moved at all, whatever the pointer does.
     const Vec2 by{g.along == Along::Y ? 0.0 : g.by.x, g.along == Along::X ? 0.0 : g.by.y};
-    if (const auto moved = session.preview(dragIn(session), MoveCorners{.panel = g.panel, .corners = grabbed, .by = by}); !moved) {
-        outcome.notice = "Not changed: " + moved.error();  // for instance the only point of a whole circle
-        outcome.refused = true;
-    }
+    // Refused, for instance, for the only point of a whole circle.
+    taken(session.preview(dragIn(session), MoveCorners{.panel = g.panel, .corners = grabbed, .by = by}), outcome);
     return outcome;
 }
 
@@ -394,11 +392,7 @@ Outcome Drafting::on(Session& session, const EditLength& g) {
     // corners were dragged), or the tool wants one of its own: give it one, as
     // long as it is now, and type that. On a symmetric panel it is made for the drawn side.
     const auto given = session.run(typingIn(session), GiveEdgeLength{g.panel, g.edge});
-    if (!given) {
-        outcome.notice = "Not changed: " + given.error();
-        outcome.refused = true;
-        return outcome;  // the tool stays, to try another edge
-    }
+    if (!taken(given, outcome)) return outcome;  // the tool stays, to try another edge
     done();
     outcome.typeLength = lengthFieldFor(session.document(), g.edge, LengthSetting{given->layer, FieldId{0}});
     return outcome;
@@ -410,10 +404,8 @@ Outcome Drafting::on(Session& session, const UseShapeLength& g) {
     if (!doc.contains(g.panel)) return outcome;
     selection.panel = g.panel;
     if (!ownLengthsOf(doc, g.panel, drawnSide(doc, g.panel, g.edge).edge).empty()) {
-        if (const auto removed = session.run(typingIn(session), RemoveEdgeLength{g.panel, g.edge}); !removed) {
+        if (!taken(session.run(typingIn(session), RemoveEdgeLength{g.panel, g.edge}), outcome)) {
             // The edge's own length stays what is typed.
-            outcome.notice = "Not changed: " + removed.error();
-            outcome.refused = true;
             if (const std::optional<LengthSetting> now = lengthSetBy(doc, session.editor().shapes(), g.panel, g.edge)) outcome.typeLength = lengthFieldFor(doc, g.edge, *now);
             return outcome;
         }
@@ -451,15 +443,9 @@ Outcome Drafting::on(Session& session, const MirrorAcross& g) {
 
 std::vector<PanelId> Drafting::add(Session& session, const DuplicatePanels& command, Outcome& outcome) {
     const std::expected<DuplicatePanels::Done, std::string> made = session.run(command);
-    if (!made) {
-        outcome.notice = "Not changed: " + made.error();
-        outcome.refused = true;
-        return {};
-    }
+    if (!taken(made, outcome)) return {};
     selection = {made->panels.front(), {}, {made->panels.begin() + 1, made->panels.end()}};
-    if (made->seams > 0)
-        outcome.notice = std::format("{} sewn as on {}.", seamCount(made->seams),
-                                     command.panels.size() == 1 ? session.document().get(command.panels.front()).name : std::string("the panels they follow"));
+    if (made->seams > 0) outcome.notice = sewnAsOn(made->seams, command.panels.size(), session.document().get(command.panels.front()).name);
     return made->panels;
 }
 
@@ -473,12 +459,7 @@ Outcome Drafting::on(Session& session, const AddBeside& g) {
 Outcome Drafting::on(Session& session, const DeletePanel& g) {
     Outcome outcome;
     if (!session.document().contains(g.panel)) return outcome;
-    if (const auto done = session.run(DeletePanels{{g.panel}}); !done) {
-        outcome.notice = "Not changed: " + done.error();
-        outcome.refused = true;
-        return outcome;
-    }
-    drop(g.panel);
+    if (taken(session.run(DeletePanels{{g.panel}}), outcome)) drop(g.panel);
     return outcome;
 }
 
@@ -487,25 +468,17 @@ Outcome Drafting::on(Session& session, const DeleteSelection& g) {
     const Document& doc = session.document();
     const std::vector<PanelId> panels = selectedInOrder(doc, selection);
     if (panels.empty()) {
-        outcome.notice = "Nothing is selected. Click a panel, or some of its corners, and press Delete again.";
-        outcome.refused = true;
+        refuse(outcome, "Nothing is selected. Click a panel, or some of its corners, and press Delete again.");
         return outcome;
     }
     if (g.wholePanels || selection.corners.empty() || !selection.panel || !doc.contains(*selection.panel)) {
-        if (const auto done = session.run(DeletePanels{panels}); !done) {
-            outcome.notice = "Not changed: " + done.error();
-            outcome.refused = true;
-            return outcome;
-        }
-        for (PanelId panel : panels) drop(panel);
+        if (taken(session.run(DeletePanels{panels}), outcome))
+            for (PanelId panel : panels) drop(panel);
         return outcome;
     }
-    if (const auto done = session.run(DeleteCorners{.panel = *selection.panel, .corners = selection.corners}); !done) {
-        outcome.notice = done.error();  // a sentence that says what to do instead
-        outcome.refused = true;
-        return outcome;
-    }
-    selection.corners.clear();
+    if (const auto done = session.run(DeleteCorners{.panel = *selection.panel, .corners = selection.corners}); !done)
+        refuse(outcome, done.error());  // a sentence that says what to do instead
+    else selection.corners.clear();
     return outcome;
 }
 
@@ -514,8 +487,7 @@ Outcome Drafting::on(Session& session, const CopySelection&) {
     const Document& doc = session.document();
     const std::vector<PanelId> panels = selectedInOrder(doc, selection);
     if (panels.empty()) {
-        outcome.notice = "Nothing to copy. Click a panel first, then press Ctrl+C.";
-        outcome.refused = true;
+        refuse(outcome, "Nothing to copy. Click a panel first, then press Ctrl+C.");
         return outcome;
     }
     copied_ = panels;
@@ -528,8 +500,7 @@ Outcome Drafting::on(Session& session, const DuplicateSelection& g) {
     Outcome outcome;
     const std::vector<PanelId> panels = selectedInOrder(session.document(), selection);
     if (panels.empty()) {
-        outcome.notice = "Nothing to duplicate. Click a panel first, then press Ctrl+D.";
-        outcome.refused = true;
+        refuse(outcome, "Nothing to duplicate. Click a panel first, then press Ctrl+D.");
         return outcome;
     }
     add(session, DuplicatePanels{.panels = panels, .how = g.how}, outcome);
@@ -539,17 +510,15 @@ Outcome Drafting::on(Session& session, const DuplicateSelection& g) {
 Outcome Drafting::on(Session& session, const PastePanel& g) {
     Outcome outcome;
     if (copied_.empty()) {
-        outcome.notice = "Nothing has been copied. Select a panel and press Ctrl+C first.";
-        outcome.refused = true;
+        refuse(outcome, "Nothing has been copied. Select a panel and press Ctrl+C first.");
         return outcome;
     }
     // Panels deleted since they were copied are left out.
     const std::size_t copiedBefore = copied_.size();
     std::erase_if(copied_, [&](PanelId panel) { return !session.document().contains(panel); });
     if (copied_.empty()) {
-        outcome.notice = copiedBefore == 1 ? "The panel that was copied is gone. Select a panel and press Ctrl+C again."
-                                           : "The panels that were copied are gone. Select a panel and press Ctrl+C again.";
-        outcome.refused = true;
+        refuse(outcome, copiedBefore == 1 ? "The panel that was copied is gone. Select a panel and press Ctrl+C again."
+                                          : "The panels that were copied are gone. Select a panel and press Ctrl+C again.");
         return outcome;
     }
     add(session, DuplicatePanels{.panels = copied_, .how = Follow::Copy, .at = g.at}, outcome);
@@ -563,20 +532,17 @@ Outcome Drafting::on(Session& session, const SewAsSource&) {
     for (PanelId panel : selectedInOrder(doc, selection))
         if (doc.instanceOf(panel)) instances.push_back(panel);
     if (instances.empty()) {
-        outcome.notice = "Select an instance first: only a panel that follows another can be sewn as that one is.";
-        outcome.refused = true;
+        refuse(outcome, "Select an instance first: only a panel that follows another can be sewn as that one is.");
         return outcome;
     }
 
     const auto sewn = session.run(SewInstances{instances});
     if (!sewn) {
-        outcome.notice = sewn.error();
-        outcome.refused = true;
+        refuse(outcome, sewn.error());
         return outcome;
     }
-    outcome.notice = std::format("{} sewn as on {}.", seamCount(sewn->seams),
-                                 instances.size() == 1 ? session.document().get(session.document().instanceOf(instances.front())->source).name
-                                                       : std::string("the panels they follow"));
+    const PanelId source = session.document().instanceOf(instances.front())->source;
+    outcome.notice = sewnAsOn(sewn->seams, instances.size(), session.document().get(source).name);
     return outcome;
 }
 

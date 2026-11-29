@@ -8,6 +8,7 @@
 #include "Expect.h"
 #include "twintailor/session/Commands.h"
 #include "twintailor/session/Editor.h"
+#include "Sewn.h"
 
 using namespace twintailor;
 using namespace twintailor::session;
@@ -43,6 +44,16 @@ TEST_CASE("two edges are sewn once; the seam is twisted and removed by commands"
     REQUIRE(editor.run(RemoveSeam{sewn->seam}));
     EXPECT((editor.document().seams().empty()), "removed");
     EXPECT((editor.undo() && editor.undo() && editor.undo() && !editor.canUndo()), "one undo step each");
+}
+
+TEST_CASE("a panel is sewn when a seam joins it, and an edge when a seam joins that one")
+{
+    Two start;
+    Document doc = start.doc;
+    EXPECT((!sewn(doc, start.front) && !sewn(doc, SeamSide{start.front, start.a.right()})), "nothing is sewn yet");
+    doc.add(Seam{.a = {start.front, start.a.right()}, .b = {start.back, start.b.left()}});
+    EXPECT((sewn(doc, start.front) && sewn(doc, start.back)), "both panels");
+    EXPECT((sewn(doc, SeamSide{start.back, start.b.left()}) && !sewn(doc, SeamSide{start.back, start.b.right()})), "and only the edges joined");
 }
 
 TEST_CASE("instances are sewn as their sources are; with nothing to add it says why, with no undo step")

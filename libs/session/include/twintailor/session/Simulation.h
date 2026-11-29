@@ -116,6 +116,9 @@ private:
         Vec3 to;
     };
     std::optional<Held> held_;
+    // Takes `cloth` on `mesh` as the cloth there is, holding on to `held`, and tells of it.
+    void take(sim::Cloth cloth, std::shared_ptr<const sim::ClothMesh> mesh, std::optional<Held> held = std::nullopt);
+    void forget();  // no cloth, no mesh, nothing held
     bool failed_ = false;
     std::string problem_;  // the error that failed it
     double stepMilliseconds_ = 0.0;

@@ -336,8 +336,9 @@ private:
         double angle;
     };
     std::optional<Carried> carried_;
-    // Starts one: of the selected panels if `panel` is one of them, else of it alone.
-    void carry(const Document& doc, PanelId panel);
+    // Whether a drag of `panel` carries panels. One that begins takes hold of the selected panels if
+    // `panel` is one of them, else of it alone; those that are gone are let go.
+    bool carries(const Document& doc, PanelId panel, DragPhase phase);
     // Whether a drag of `panel` is in progress.
     bool carrying(PanelId panel) const { return carried_ && carried_->grabbed == panel; }
     std::vector<PanelId> copied_;              // what CopySelection remembered

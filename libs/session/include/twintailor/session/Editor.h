@@ -164,6 +164,8 @@ private:
         std::uint64_t content;
     };
     std::vector<Kept> undo_, redo_;
+    // Makes the nearest state kept in `from` the document, and keeps the one there was in `to`; false: none is kept.
+    bool goTo(std::vector<Kept>& from, std::vector<Kept>& to);
     // What each preview of an edit starts from.
     struct PreviewFrom {
         Document document;

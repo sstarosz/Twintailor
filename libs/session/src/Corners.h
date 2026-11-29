@@ -32,7 +32,4 @@ std::expected<std::vector<MovingCorner>, std::string> movableCorners(const Docum
 // from the other side of a mirror has none here.
 std::optional<OpRef<Bezier>> curveOf(const Document& doc, PanelId panel, const EdgeRef& edge);
 
-// Whether the document has a panel of this name.
-bool panelNamed(const Document& doc, const std::string& name);
-
 } // namespace twintailor::session
