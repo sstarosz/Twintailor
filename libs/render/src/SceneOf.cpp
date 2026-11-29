@@ -2,14 +2,15 @@
 
 #include <algorithm>
 #include <cmath>
+#include <ranges>
 
+#include "Geometry.h"
+#include "twintailor/core/Find.h"
 #include "twintailor/sim/Normals.h"
 
 namespace twintailor::render {
 
 namespace {
-
-Point pointOf(Vec3 v) { return {static_cast<float>(v.x), static_cast<float>(v.y), static_cast<float>(v.z)}; }
 
 // The meaning of colours, as on the table.
 constexpr Colour bodyColour{0.55f, 0.56f, 0.6f};
@@ -50,20 +51,18 @@ void addSeams(Scene& scene, const session::Session& session, const SceneOptions&
     };
     std::vector<Lines> selected;
     // A seam's stitches follow each other.
-    for (std::size_t from = 0, to = 0; from < mesh.stitches.size(); from = to) {
-        const SeamId id = mesh.stitches[from].seam;
-        for (to = from + 1; to < mesh.stitches.size() && mesh.stitches[to].seam == id; ++to) {}
+    const auto ofOneSeam = [](const sim::Stitch& a, const sim::Stitch& b) { return a.seam == b.seam; };
+    for (const auto& stitches : mesh.stitches | std::views::chunk_by(ofOneSeam)) {
+        const SeamId id = stitches.front().seam;
         // A mesh a few frames old may name a seam that is gone.
         if (!doc.contains(id) || !session.seamShown(id)) continue;
         const bool chosen = options.seam == id;
-        const std::vector<sim::OpenSeam>& open = session.cloth().open;
-        const bool leftOpen = std::any_of(open.begin(), open.end(), [&](const sim::OpenSeam& o) { return o.seam == id; });
+        const bool leftOpen = findBy(session.cloth().open, id, &sim::OpenSeam::seam) != nullptr;
         Colour colour = chosen ? selectedColour : leftOpen ? openColour : seamColour;
         Lines threads{.points = {}, .colour = colour, .width = threadWidth * pixel, .lift = seamLift};
         if (!chosen) threads.colour.alpha = threadAlpha;
         bool closed = true;
-        for (std::size_t k = from; k < to; ++k) {
-            const sim::Stitch& stitch = mesh.stitches[k];
+        for (const sim::Stitch& stitch : stitches) {
             if (!placed(stitch.panelA, stitch.pointA) || !placed(stitch.panelB, stitch.pointB)) continue;
             const Vec3 a = positions[stitch.panelA][stitch.pointA], b = positions[stitch.panelB][stitch.pointB];
             closed = closed && length(a - b) <= sim::joinedWithin;
@@ -108,7 +107,7 @@ void addFloor(Scene& scene) {
 
 std::vector<Point> normalsOf(const std::vector<Point>& points, const std::vector<std::uint32_t>& triangles) {
     std::vector<Vec3> sums(points.size());
-    const auto at = [&](std::uint32_t i) { return Vec3{points[i].x, points[i].y, points[i].z}; };
+    const auto at = [&](std::uint32_t i) { return spaceOf(points[i]); };
     for (std::size_t t = 0; t + 2 < triangles.size(); t += 3) {
         const std::uint32_t a = triangles[t], b = triangles[t + 1], c = triangles[t + 2];
         if (a >= points.size() || b >= points.size() || c >= points.size()) continue;
@@ -123,34 +122,26 @@ std::vector<Point> normalsOf(const std::vector<Point>& points, const std::vector
 
 namespace {
 
-// A box grown to take a point in.
-void take(std::optional<Box>& box, Vec3 p) {
-    if (!box) box = Box{p, p};
-    box->first = {std::min(box->first.x, p.x), std::min(box->first.y, p.y), std::min(box->first.z, p.z)};
-    box->second = {std::max(box->second.x, p.x), std::max(box->second.y, p.y), std::max(box->second.z, p.z)};
+// A box grown to take a point in, made by the first.
+void include(std::optional<Bounds3>& box, Vec3 point) {
+    if (box) box->include(point);
+    else box = Bounds3{point, point};
 }
 
 BodyShape shapeOf(const std::shared_ptr<const BodySurface>& body) {
     Shape shape;
-    std::optional<Box> box;
     shape.points.reserve(body->points.size());
-    for (const Vec3& p : body->points) {
-        shape.points.push_back(pointOf(p));
-        take(box, p);
-    }
+    for (const Vec3& p : body->points) shape.points.push_back(pointOf(p));
     shape.triangles.reserve(body->triangles.size() * 3);
     for (const auto& t : body->triangles) shape.triangles.insert(shape.triangles.end(), t.begin(), t.end());
     shape.normals = normalsOf(shape.points, shape.triangles);
-    return {.of = body, .shape = std::make_shared<const Shape>(std::move(shape)), .box = box};
+    return {.of = body, .shape = std::make_shared<const Shape>(std::move(shape)), .box = bounds(std::span<const Vec3>(body->points))};
 }
 
 } // namespace
 
-Scene sceneOf(const session::Session& session, const OrbitCamera& camera, double aspect, const SceneOptions& options, BodyShape* body) {
+Scene sceneOf(const session::Session& session, const SceneOptions& options, BodyShape* body) {
     Scene scene;
-    scene.viewProjection = camera.viewProjection(aspect);
-    // A light at the camera, a little above it: the side facing the eye is lit.
-    scene.toLight = pointOf(normalized(camera.toEye() + Vec3{0.0, 0.4, 0.0}));
 
     // A body being chosen is shown also while the avatar's is hidden: it is what is looked at.
     const bool shown = options.body || session.previewingBody();
@@ -203,16 +194,13 @@ Scene sceneOf(const session::Session& session, const OrbitCamera& camera, double
     return scene;
 }
 
-std::optional<Box> extentOf(const session::Session& session, const BodyShape* body) {
-    std::optional<Box> box;
-    if (body && body->of == session.sharedBody()) box = body->box;
-    else
-        for (const Vec3& p : session.shownBody().points) take(box, p);
+std::optional<Bounds3> extentOf(const session::Session& session, const BodyShape* body) {
+    std::optional<Bounds3> box = body && body->of == session.sharedBody() ? body->box : bounds(std::span<const Vec3>(session.shownBody().points));
     const std::vector<sim::PanelMesh>& panels = session.shownMesh().panels;
     const sim::Placement& positions = session.shownPositions();
     for (std::size_t i = 0; i < positions.size() && i < panels.size(); ++i)
         if (session.panelShown(panels[i].panel))
-            for (const Vec3& p : positions[i]) take(box, p);
+            for (const Vec3& p : positions[i]) include(box, p);
     return box;
 }
 

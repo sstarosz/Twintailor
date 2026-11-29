@@ -178,8 +178,9 @@ What comes next is in the [roadmap](../ROADMAP.md).
   cloth: it is not shown in 3D, and the table says why only with Cloth mesh
   switched on.
 - The 3D view draws without smoothing of edges (no multisampling) and one
-  picture at a time (the processor waits for each before the next). Drawing
-  into a window is checked only by hand: the tests draw off screen.
+  picture at a time (the processor waits for each before the next). The tests
+  draw into a window only on Windows with a graphics card, and into one that is
+  never shown: what appears on a screen is checked by hand.
 
 See `ROADMAP.md` for what comes next.
 

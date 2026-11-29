@@ -26,10 +26,12 @@ endforeach()
 twintailor_library(render
     SOURCES
         src/Camera.cpp
+        src/Card.cpp
         src/Gizmo.cpp
         src/Picking.cpp
         src/Renderer.cpp
         src/SceneOf.cpp
+        src/WindowChain.cpp
         ${shader_headers}
     DEPENDS twintailor::session
     PRIVATE_DEPENDS Vulkan::Headers

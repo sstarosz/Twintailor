@@ -6,17 +6,25 @@
 //
 //   std::expected<std::unique_ptr<render::Renderer>, std::string> made = render::Renderer::create({});
 //   if (made) {
-//       std::expected<render::Picture, std::string> picture = (*made)->draw(scene, 640, 480);
+//       auto scene = std::make_shared<const render::Scene>(render::sceneOf(session, {}));
+//       std::expected<render::Picture, std::string> picture = (*made)->draw(scene, camera.view({640, 480}));
 //   }
+//
+// A scene is handed to the graphics card once, and stays there while it is the
+// one drawn: a picture that differs only in how it is seen, or in what is in
+// front of it, costs no more than that. So a scene is not changed once it has
+// been drawn; what has changed is another scene.
 //
 // Nothing here throws: problems come back as words.
 
 #include <cstdint>
 #include <expected>
 #include <memory>
+#include <span>
 #include <string>
 #include <vector>
 
+#include "twintailor/render/Camera.h"
 #include "twintailor/render/Scene.h"
 
 // Vulkan's handles, without its headers.
@@ -46,14 +54,15 @@ public:
     Renderer(const Renderer&) = delete;
     Renderer& operator=(const Renderer&) = delete;
 
-    // The graphics card it draws with, for people to read: "llvmpipe (LLVM 15.0.7, 256 bits)".
-    const std::string& deviceName() const;
     // The widest line the card draws, in pixels; 1 where it draws none wider.
     float widestLine() const;
     // Vulkan's instance, for a toolkit that makes the surface of a window.
     VkInstance_T* instance() const;
 
-    std::expected<Picture, std::string> draw(const Scene& scene, int width, int height);
+    // A picture of the view's size: the scene as the view sees it, and the
+    // overlay in front of everything whatever its depth (the gizmo), so that it
+    // can always be seen and taken hold of. The scene must not be null.
+    std::expected<Picture, std::string> draw(const std::shared_ptr<const Scene>& scene, const View& view, std::span<const Surface> overlay = {});
 
     // Draws into a window's surface, which the toolkit made with instance()
     // and keeps. The swapchain must go before the surface and the renderer.
@@ -73,9 +82,10 @@ public:
     ~Swapchain();
     Swapchain(const Swapchain&) = delete;
     Swapchain& operator=(const Swapchain&) = delete;
-    // Empty when it was shown, or could not be this time (the window was
-    // being resized or hidden); words when something went wrong.
-    std::expected<void, std::string> present(const Scene& scene, int width, int height);
+    // As Renderer::draw, with the view's size the window's. Empty when it was
+    // shown, or could not be this time (the window was being resized or
+    // hidden); words when something went wrong.
+    std::expected<void, std::string> present(const std::shared_ptr<const Scene>& scene, const View& view, std::span<const Surface> overlay = {});
 
 private:
     friend class Renderer;

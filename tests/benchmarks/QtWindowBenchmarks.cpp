@@ -24,7 +24,9 @@
 #include <QMouseEvent>
 #include <QWheelEvent>
 #include <chrono>
+#include <memory>
 #include <thread>
+#include <vector>
 
 #include "AttributeEditor.h"
 #include "Avatar.h"
@@ -285,12 +287,18 @@ void phases(MainWindow& window, perf::Report& report, const std::string& of) {
     report.record(phase + "the table paints itself", 8.0, perf::bestMilliseconds([&] { window.table()->render(&image); }, runs));
     SpaceView& space = *window.space();
     report.record(phase + "the 3D scene is made from the session", 8.0,
-                  perf::bestMilliseconds([&] { (void)render::sceneOf(window.session(), space.camera(), 1.0, {.selected = front, .body = true, .mesh = false}); }, runs));
+                  perf::bestMilliseconds([&] { (void)render::sceneOf(window.session(), {.selected = front, .body = true, .mesh = false}); }, runs));
     if (space.drawing() != SpaceView::Drawing::Nothing && space.renderer()) {
         const int width = std::max(1, space.width()), height = std::max(1, space.height());
-        report.record(phase + "the scene is copied for a drawing (with the gizmo)", 8.0, perf::bestMilliseconds([&] { (void)space.sceneFor(width, height); }, runs));
-        const render::Scene scene = space.sceneFor(width, height);
-        report.record(phase + "the renderer draws it and reads it back", 60.0, perf::bestMilliseconds([&] { (void)space.renderer()->draw(scene, width, height); }, runs));
+        const render::View view = space.view({width, height});
+        report.record(phase + "the gizmo and axes are made for a drawing", 8.0, perf::bestMilliseconds([&] { (void)space.overlay(view); }, runs));
+        // A scene of its own for every run: each is handed to the card, as one that has just changed is.
+        std::vector<std::shared_ptr<const render::Scene>> scenes;
+        for (int i = 0; i < runs; ++i) scenes.push_back(std::make_shared<const render::Scene>(*space.scene()));
+        const std::vector<render::Surface> overlay = space.overlay(view);
+        std::size_t next = 0;
+        report.record(phase + "the renderer draws it and reads it back", 60.0,
+                      perf::bestMilliseconds([&] { (void)space.renderer()->draw(scenes[next++], view, overlay); }, runs));
     }
 }
 
@@ -396,12 +404,12 @@ void tshirt(MainWindow& window, perf::Report& report) {
 
     // ---- A panel carried in 3D by the middle of its move gizmo ----
     SpaceView& space = *window.space();
-    if (space.drawing() != SpaceView::Drawing::Nothing && space.picture() && render::gizmoOf(window.session(), panel, session::GizmoMode::Move, 1.0)) {
+    if (space.drawing() != SpaceView::Drawing::Nothing && space.picture() && render::gizmoOf(window.session(), panel)) {
         const Run carried = bestOf(3, [&] {
-            const render::Gizmo gizmo = *render::gizmoOf(window.session(), panel, session::GizmoMode::Move, 1.0);
+            const render::Gizmo gizmo = *render::gizmoOf(window.session(), panel);
             const render::Picture& picture = *space.picture();
-            const render::Projected centre = render::project(space.camera().viewProjection(picture.width / static_cast<double>(picture.height)), gizmo.centre);
-            QPointF at((centre.x + 1.0) / 2.0 * picture.width, (centre.y + 1.0) / 2.0 * picture.height);
+            const render::PicturePoint centre = *render::pictureOf(space.view({picture.width, picture.height}), gizmo.centre);
+            QPointF at(centre.x, centre.y);
             const std::uint64_t sceneBefore = window.session().sceneVersion();
             space.press(at, Qt::LeftButton, Qt::NoModifier);
             Run run;

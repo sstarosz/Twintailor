@@ -4,25 +4,11 @@
 #include <array>
 #include <cmath>
 
+#include "Geometry.h"
+
 namespace twintailor::render {
 
 namespace {
-
-// The camera's directions, as its view matrix has them.
-struct Frame {
-    Vec3 forward, side, upright;
-};
-Frame frameOf(const OrbitCamera& camera) {
-    const Vec3 forward = camera.toEye() * -1.0;
-    const Vec3 side = normalized(cross(forward, {0.0, 1.0, 0.0}));
-    return {forward, side, cross(side, forward)};
-}
-
-// The picture's focal length in its pixels: what one cm sideways at one cm
-// ahead spans, as the projection has it.
-double focalOf(const OrbitCamera& camera, ViewSize size) {
-    return std::max(size.height, 1) / 2.0 / std::tan(radians(camera.fieldOfView) / 2.0);
-}
 
 // The nearest triangle of the scene's surfaces the ray meets (Möller and Trumbore).
 // A see-through body is passed through: what shows behind it can be clicked.
@@ -38,7 +24,7 @@ std::optional<Met> nearestMet(const Scene& scene, const Ray& ray) {
         if (surface.nearestOnly && !surface.panel) continue;
         const std::vector<Point>& points = surface.shownPoints();
         const std::vector<std::uint32_t>& triangles = surface.shownTriangles();
-        const auto at = [&](std::uint32_t i) { return Vec3{points[i].x, points[i].y, points[i].z}; };
+        const auto at = [&](std::uint32_t i) { return spaceOf(points[i]); };
         for (std::size_t t = 0; t + 2 < triangles.size(); t += 3) {
             const std::array<std::uint32_t, 3> corners{triangles[t], triangles[t + 1], triangles[t + 2]};
             if (corners[0] >= points.size() || corners[1] >= points.size() || corners[2] >= points.size()) continue;
@@ -59,56 +45,28 @@ std::optional<Met> nearestMet(const Scene& scene, const Ray& ray) {
     return nearest;
 }
 
-// Where the ray meets the plane through `point` facing along `normal`.
-std::optional<Vec3> onPlane(const Ray& ray, Vec3 point, Vec3 normal) {
-    const double facing = dot(ray.direction, normal);
-    if (std::abs(facing) < 1e-9) return std::nullopt;
-    return ray.from + ray.direction * (dot(point - ray.from, normal) / facing);
-}
-
 } // namespace
 
-Ray rayThrough(const OrbitCamera& camera, ViewSize size, PicturePoint at) {
-    const Frame frame = frameOf(camera);
-    const double focal = focalOf(camera, size);
-    return {camera.eye(), normalized(frame.forward * focal + frame.side * (at.x - size.width / 2.0) - frame.upright * (at.y - size.height / 2.0))};
-}
-
-std::optional<PicturePoint> pictureOf(const OrbitCamera& camera, ViewSize size, Vec3 point) {
-    const Frame frame = frameOf(camera);
-    const Vec3 fromEye = point - camera.eye();
-    const double ahead = dot(fromEye, frame.forward);
-    if (ahead <= 1e-9) return std::nullopt;
-    const double focal = focalOf(camera, size);
-    return PicturePoint{size.width / 2.0 + focal * dot(fromEye, frame.side) / ahead, size.height / 2.0 - focal * dot(fromEye, frame.upright) / ahead};
-}
-
-std::optional<PanelId> panelAt(const Scene& scene, const OrbitCamera& camera, ViewSize size, PicturePoint at) {
-    const std::optional<Met> met = nearestMet(scene, rayThrough(camera, size, at));
+std::optional<PanelId> panelAt(const Scene& scene, const View& view, PicturePoint at) {
+    const std::optional<Met> met = nearestMet(scene, rayThrough(view, at));
     if (!met) return std::nullopt;
     return scene.surfaces[met->surface].panel;
 }
 
-std::optional<ClothHit> clothAt(const Scene& scene, const OrbitCamera& camera, ViewSize size, PicturePoint at) {
-    const Ray ray = rayThrough(camera, size, at);
+std::optional<ClothHit> clothAt(const Scene& scene, const View& view, PicturePoint at) {
+    const Ray ray = rayThrough(view, at);
     const std::optional<Met> met = nearestMet(scene, ray);
     if (!met || !scene.surfaces[met->surface].panel) return std::nullopt;  // nothing, or the body in front
     const Surface& surface = scene.surfaces[met->surface];
     const Vec3 spot = ray.from + ray.direction * met->distance;
-    std::uint32_t nearest = met->corners[0];
-    double best = 1e300;
-    for (const std::uint32_t corner : met->corners) {
-        const Point& point = surface.shownPoints()[corner];
-        const Vec3 there{point.x, point.y, point.z};
-        if (const double away = length(there - spot); away < best) best = away, nearest = corner;
-    }
+    const std::uint32_t nearest =
+        std::ranges::min(met->corners, {}, [&](std::uint32_t corner) { return length(spaceOf(surface.shownPoints()[corner]) - spot); });
     return ClothHit{*surface.panel, nearest, spot};
 }
 
-std::optional<Vec3> acrossTheView(const OrbitCamera& camera, ViewSize size, Vec3 held, PicturePoint pressed, PicturePoint now) {
-    const Vec3 facing = camera.toEye();
-    const std::optional<Vec3> from = onPlane(rayThrough(camera, size, pressed), held, facing);
-    const std::optional<Vec3> to = onPlane(rayThrough(camera, size, now), held, facing);
+std::optional<Vec3> acrossTheView(const View& view, Vec3 held, PicturePoint pressed, PicturePoint now) {
+    const std::optional<Vec3> from = onPlane(rayThrough(view, pressed), held, view.forward);
+    const std::optional<Vec3> to = onPlane(rayThrough(view, now), held, view.forward);
     if (!from || !to) return std::nullopt;
     return *to - *from;
 }
