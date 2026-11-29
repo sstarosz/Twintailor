@@ -238,6 +238,8 @@ private:
     void typed(const session::PanelField& place, const QString& text, ValueField* field);
     void say(const QString& words, bool problem = false);
     void setViewLayout(ViewLayout layout);
+    // Connects what each part reports to what it changes.
+    void connectParts();
     void buildMenus();
     void showSpace();  // the 3D view as the window has it now, if it is seen
     Outliner::Body bodyNow() const;
@@ -254,7 +256,7 @@ private:
     session::Session session_;
     Shelf* shelf_;
     Outliner* outliner_;
-    QShortcut* showAllSteps_;  // Escape, while an earlier step is shown
+    QShortcut* showAllSteps_ = nullptr;  // Escape, while an earlier step is shown
     ParametersPanel* parameters_;
     AttributeEditor* attributes_;
     TableView* table_;

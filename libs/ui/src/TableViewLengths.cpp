@@ -1,0 +1,191 @@
+// A length typed on the table: the bar by the edge's label, the anchors that say
+// which end stays, and the outline as it was.
+
+#include "twintailor/ui/TableView.h"
+
+#include <QFontMetricsF>
+#include <QLineF>
+#include <QPainter>
+#include <algorithm>
+#include <cmath>
+
+#include "twintailor/core/Drawing.h"
+#include "twintailor/ui/Theme.h"
+#include "TableViewShared.h"
+
+namespace twintailor::ui {
+
+void TableView::closeLength() {
+    card_->dismiss();
+    typing_.reset();
+    update();
+}
+
+void TableView::showKeeping(SetLength::Keeping keeping) {
+    if (!typing_ || !typing_->keeping) return;
+    typing_->keeping = keeping;
+    update();
+}
+
+void TableView::typeLength(const session::Outcome::LengthField& what, const QString& text) {
+    // The panel as it is when the bar first opens is what the preview is shown against.
+    if (!card_->isVisible()) {
+        const Drawn* d = chosen();
+        ghost_ = d ? d->pattern : Pattern{};
+    }
+    typing_ = what;
+    card_->open(what, text);
+    placeEditor();
+    update();
+}
+
+std::optional<TableView::Anchors> TableView::anchors() const {
+    const Drawn* d = chosen();
+    if (!typing_ || !typing_->keeping || !card_->isVisible() || !d || !d->pattern.contains(typing_->edge)) return std::nullopt;
+    const Edge& edge = d->pattern.edge(typing_->edge);
+    const QPointF start = toScreen(d->pattern.vertices[edge.start].position), end = toScreen(d->pattern.vertices[edge.end].position);
+    const QPointF along = end - start;
+    // The ends are told apart by where they are on the screen: left and right for an edge that runs
+    // across, top and bottom for one that runs up.
+    const bool across = std::abs(along.x()) >= std::abs(along.y());
+    const bool startFirst = across ? along.x() >= 0.0 : along.y() >= 0.0;
+    Anchors set;
+    set.at[0] = startFirst ? start : end;
+    set.at[2] = startFirst ? end : start;
+    set.at[1] = (start + end) / 2.0;
+    set.keeps[0] = startFirst ? SetLength::Keeping::Start : SetLength::Keeping::End;
+    set.keeps[1] = SetLength::Keeping::Middle;
+    set.keeps[2] = startFirst ? SetLength::Keeping::End : SetLength::Keeping::Start;
+    set.word[0] = across ? "Left" : "Top";
+    set.word[1] = "Midpoint";
+    set.word[2] = across ? "Right" : "Bottom";
+    set.outward = stepAway(*this, d->pattern, edge);
+    // On a short edge the three would lie on top of each other: they go in a row beside it, with a line from each.
+    const double length = std::hypot(along.x(), along.y());
+    set.beside = length < 190.0;
+    if (!set.beside) {
+        for (int i = 0; i < 3; ++i) set.target[i] = set.at[i];
+    } else {
+        const QPointF unit = length > 1e-6 ? (set.at[2] - set.at[0]) / std::hypot(set.at[2].x() - set.at[0].x(), set.at[2].y() - set.at[0].y()) : QPointF(1, 0);
+        const QPointF centre = set.at[1] - set.outward * 44.0;
+        set.target[0] = centre - unit * 68.0;
+        set.target[1] = centre;
+        set.target[2] = centre + unit * 68.0;
+    }
+    return set;
+}
+
+QString TableView::anchorWord(SetLength::Keeping keeping) const {
+    const std::optional<Anchors> set = anchors();
+    if (set)
+        for (int i = 0; i < 3; ++i)
+            if (set->keeps[i] == keeping) return set->word[i];
+    return {};
+}
+
+QPointF TableView::anchorPosition(SetLength::Keeping keeping) const {
+    const std::optional<Anchors> set = anchors();
+    if (set)
+        for (int i = 0; i < 3; ++i)
+            if (set->keeps[i] == keeping) return set->target[i];
+    return {};
+}
+
+std::optional<SetLength::Keeping> TableView::anchorAt(QPointF screen) const {
+    const std::optional<Anchors> set = anchors();
+    if (!set) return std::nullopt;
+    for (int i = 0; i < 3; ++i)
+        if (QLineF(screen, set->target[i]).length() <= 16.0) return set->keeps[i];
+    return std::nullopt;
+}
+
+void TableView::placeEditor() {
+    if (!typing_ || !card_->isVisible()) return;
+    // By the edge's label, on the side away from the panel; where it has none (it was left out for
+    // lying over another), by the pointer.
+    QPointF anchor = pointer_;
+    QPointF outward(0, -1);
+    const Drawn* d = chosen();
+    for (const auto& [box, edge] : lengthLabels_) {
+        if (!(edge == typing_->edge)) continue;
+        anchor = box.center();
+        if (d && d->pattern.contains(edge)) outward = stepAway(*this, d->pattern, d->pattern.edge(edge));
+    }
+    const QSize size = card_->size();
+    QPointF at = anchor - QPointF(size.width() / 2.0, size.height() / 2.0);
+    if (std::abs(outward.y()) >= std::abs(outward.x())) at.ry() += outward.y() * (size.height() / 2.0 + 18);
+    else at.rx() += outward.x() * (size.width() / 2.0 + 24);
+    const int margin = 6;
+    const int x = std::clamp(qRound(at.x()), margin, std::max(margin, width() - size.width() - margin));
+    const int y = std::clamp(qRound(at.y()), margin, std::max(margin, height() - size.height() - margin));
+    if (card_->pos() != QPoint(x, y)) card_->move(x, y);
+}
+
+void TableView::paintLengthEdit(QPainter& p) {
+    const Drawn* d = chosen();
+    if (!typing_ || !card_->isVisible() || !d) return;
+    // The outline as it was, dashed, where the preview has moved it.
+    QColor faint = theme::quiet;
+    faint.setAlpha(150);
+    p.setBrush(Qt::NoBrush);
+    p.setPen(QPen(faint, 1.0, Qt::DashLine));
+    for (const Edge& edge : ghost_.edges) {
+        if (edge.seam) continue;
+        p.drawPolyline(onScreen(edgePoints(ghost_, edge)));
+    }
+    if (!d->pattern.contains(typing_->edge)) return;
+    const Edge& edge = d->pattern.edge(typing_->edge);
+    const std::optional<Anchors> set = anchors();
+    const QPointF out = set ? set->outward : stepAway(*this, d->pattern, edge);
+    // How far each end of the edge has moved: an arrow from where it was.
+    p.setPen(QPen(theme::selected, 1.5));
+    for (const uint32_t corner : {edge.start, edge.end}) {
+        const CornerRef& name = d->pattern.vertices[corner].name;
+        if (!ghost_.contains(name)) continue;
+        const QPointF was = toScreen(ghost_.position(name)), now = toScreen(d->pattern.vertices[corner].position);
+        const QPointF shift = now - was;
+        const double length = std::hypot(shift.x(), shift.y());
+        if (length < 6.0) continue;
+        const QPointF from = was + out * 20.0, to = now + out * 20.0, unit = shift / length;
+        p.drawLine(from, to);
+        const QPointF side(-unit.y(), unit.x());
+        p.drawLine(to, to - unit * 6.0 + side * 4.0);
+        p.drawLine(to, to - unit * 6.0 - side * 4.0);
+    }
+    if (!set) return;
+    // The anchors: which end stays where it is. The one chosen is filled and marked on the edge itself.
+    QFont small = p.font();
+    small.setPointSizeF(std::max(6.5, small.pointSizeF() - 2.0));
+    p.setFont(small);
+    const QFontMetricsF metrics(small);
+    for (int i = 0; i < 3; ++i) {
+        const bool on = *typing_->keeping == set->keeps[i];
+        if (set->beside) {
+            p.setPen(QPen(faint, 1.0));
+            p.drawLine(set->at[i], set->target[i] + (set->at[i] - set->target[i]) * (10.0 / std::max(1.0, std::hypot(set->at[i].x() - set->target[i].x(), set->at[i].y() - set->target[i].y()))));
+        }
+        if (on) {
+            p.setBrush(theme::selected);
+            p.setPen(QPen(theme::table, 2.0));
+            p.drawEllipse(set->at[i], 4.0, 4.0);  // fixed, on the edge
+        }
+        p.setBrush(on ? theme::chosenFill : theme::panel);
+        p.setPen(QPen(on ? theme::selected : theme::quiet, 2.0));
+        p.drawEllipse(set->target[i], on ? 9.0 : 6.5, on ? 9.0 : 6.5);
+        if (on) {
+            p.setBrush(theme::selected);
+            p.setPen(Qt::NoPen);
+            p.drawEllipse(set->target[i], 3.0, 3.0);  // the pin
+        }
+        const QString words = set->word[i] + (on ? " fixed" : "");
+        const QSizeF size = metrics.size(0, words) + QSizeF(10, 4);
+        const QRectF label(set->target[i] + QPointF(-size.width() / 2.0, 13.0), size);
+        p.setPen(Qt::NoPen);
+        p.setBrush(theme::table);
+        p.drawRoundedRect(label, 3, 3);
+        p.setPen(on ? theme::selected : theme::quiet);
+        p.drawText(label, Qt::AlignCenter, words);
+    }
+}
+
+} // namespace twintailor::ui

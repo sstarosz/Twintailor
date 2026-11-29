@@ -70,7 +70,7 @@ public:
     struct Choice {
         enum class Kind { Edge, Corner, Line };
         PanelId panel;
-        Kind kind;
+        Kind kind{};
         Pattern candidates;
     };
     void choose(std::optional<Choice> choice);
