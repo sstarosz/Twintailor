@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <utility>
+#include <vector>
 
 #include "Faces.h"
 
@@ -34,14 +35,30 @@ struct Frame {
     constexpr Vec3 turnBack(Vec3 here) const { return right * here.x + up * here.y + facing * here.z; }
 };
 
+// `how` with `moved` set so that a surface whose faces lie in the box `own`, as
+// its file has it, stands on the floor in the middle of x and z.
+AvatarImport stoodOn(const Bounds3& own, AvatarImport how) {
+    // The file's box, turned: its corners stay corners, as the turn only swaps and flips axes.
+    const Frame frame(how);
+    const std::array corners{frame.turn(own.min) * how.cmPerUnit(), frame.turn(own.max) * how.cmPerUnit()};
+    const Bounds3 box = *bounds(corners);
+    how.moved = {-box.middle().x, -box.min.y, -box.middle().z};
+    return how;
+}
+
 } // namespace
 
 Bounds3 boxOfFaces(const BodySurface& surface) {
     if (surface.triangles.empty()) return {};
+    // The points are marked and then taken once each: faces name every point
+    // several times over, and a body can have millions of them.
+    std::vector<char> used(surface.points.size(), 0);
+    for (const std::array<std::uint32_t, 3>& triangle : surface.triangles)
+        for (const std::uint32_t corner : triangle) used[corner] = 1;
     const Vec3 first = surface.points[surface.triangles.front().front()];
     Bounds3 box{first, first};
-    for (const std::array<std::uint32_t, 3>& triangle : surface.triangles)
-        for (const std::uint32_t corner : triangle) box.include(surface.points[corner]);
+    for (std::size_t i = 0; i < used.size(); ++i)
+        if (used[i]) box.include(surface.points[i]);
     return box;
 }
 
@@ -61,7 +78,8 @@ Axis usualFacing(Axis up) {
 }
 
 AvatarImport guessImport(const BodySurface& file) {
-    const Vec3 size = sizeOf(file);
+    const Bounds3 own = boxOfFaces(file);
+    const Vec3 size = own.max - own.min;
     const double longest = std::max({size.x, size.y, size.z});
     AvatarImport how;
     how.up = size.y >= barelyLonger * longest ? Axis::Y : size.z >= barelyLonger * longest ? Axis::Z : Axis::X;
@@ -75,18 +93,10 @@ AvatarImport guessImport(const BodySurface& file) {
         const double nearest = tall * how.unit;
         if (nearest < shortestPerson || nearest > tallestPerson) how.rescale = usualPerson / nearest;
     }
-    return standing(file, how);
+    return stoodOn(own, how);
 }
 
-AvatarImport standing(const BodySurface& file, AvatarImport how) {
-    // The file's box, turned: its corners stay corners, as the turn only swaps and flips axes.
-    const Bounds3 own = boxOfFaces(file);
-    const Frame frame(how);
-    const std::array corners{frame.turn(own.min) * how.cmPerUnit(), frame.turn(own.max) * how.cmPerUnit()};
-    const Bounds3 box = *bounds(corners);
-    how.moved = {-box.middle().x, -box.min.y, -box.middle().z};
-    return how;
-}
+AvatarImport standing(const BodySurface& file, AvatarImport how) { return stoodOn(boxOfFaces(file), how); }
 
 BodySurface imported(const BodySurface& file, const AvatarImport& how) {
     const Frame frame(how);
