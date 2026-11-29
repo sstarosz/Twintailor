@@ -2113,7 +2113,6 @@ TEST_CASE("View > See-through body and the button on the body's row draw the bod
         for (const render::Surface& surface : w.window.space()->scene()->surfaces)
             if (!surface.panel) return surface;
         FAIL("no body in the scene");
-        return render::Surface{};
     };
     int drawn = 0;
     QObject::connect(w.window.space(), &SpaceView::drawn, [&] { ++drawn; });
@@ -5406,7 +5405,7 @@ TEST_CASE("Save waits while the length bar shows what cannot be used, and says w
 {
     Table w;
     const PanelId plain = w.panel("plain");
-    QTemporaryDir folder;
+    QTemporaryDir folder(QCoreApplication::applicationDirPath() + "/twintailor-length-XXXXXX");
     REQUIRE(folder.isValid());
     const QString file = folder.filePath("length.twintail");
     REQUIRE(w.window.saveAs(file));
