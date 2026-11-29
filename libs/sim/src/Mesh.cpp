@@ -7,6 +7,7 @@
 #include <limits>
 #include <numbers>
 #include <optional>
+#include <utility>
 
 #include <CDT.h>
 
@@ -252,28 +253,36 @@ PanelMesh meshPanel(PanelId panel, const Pattern& pattern, const Outline& outlin
             }
         }
 
-    // Then particles inside, on a triangular grid, which gives even triangles.
-    const auto inside = [&](Vec2 p) {
-        bool in = false;
-        for (const Segment& s : boundary) {
-            const Vec2 a = mesh.points[s.a], b = mesh.points[s.b];
-            if ((a.y > p.y) != (b.y > p.y) && p.x < (b.x - a.x) * (p.y - a.y) / (b.y - a.y) + a.x) in = !in;
-        }
-        return in;
-    };
-    const auto clearOfBoundary = [&](Vec2 p) {
-        return std::ranges::none_of(boundary, [&](const Segment& s) { return distanceToSegment(p, mesh.points[s.a], mesh.points[s.b]) < 0.6 * d; });
-    };
+    // Then particles inside, on a triangular grid, which gives even triangles:
+    // the spots inside the outline and not too close to it. A row of the grid
+    // asks only the pieces of the outline that cross it or come near it: every
+    // spot asking every piece takes most of the time of a large panel.
+    std::vector<double> crossings;               // where the outline crosses the row
+    std::vector<std::pair<Vec2, Vec2>> nearby;   // its pieces that a spot of the row may be too close to
     // Each spot is the one before it plus a step. Worked out from a count
     // instead, spots would differ in their last digits, and so would every mesh.
     int row = 0;
     // NOLINTNEXTLINE(bugprone-float-loop-counter,clang-analyzer-security.FloatLoopCounter)
-    for (double y = box.min.y + rowHeight / 2.0; y < box.max.y; y += rowHeight, ++row)
+    for (double y = box.min.y + rowHeight / 2.0; y < box.max.y; y += rowHeight, ++row) {
+        crossings.clear();
+        nearby.clear();
+        for (const Segment& s : boundary) {
+            const Vec2 a = mesh.points[s.a], b = mesh.points[s.b];
+            if ((a.y > y) != (b.y > y)) crossings.push_back((b.x - a.x) * (y - a.y) / (b.y - a.y) + a.x);
+            if (y > std::min(a.y, b.y) - d && y < std::max(a.y, b.y) + d) nearby.emplace_back(a, b);
+        }
         // NOLINTNEXTLINE(bugprone-float-loop-counter,clang-analyzer-security.FloatLoopCounter)
         for (double x = box.min.x + (row % 2 == 0 ? d / 2.0 : d); x < box.max.x; x += d) {
             const Vec2 p{x, y};
-            if (inside(p) && clearOfBoundary(p)) mesh.points.push_back(p);
+            // Inside: an odd number of crossings lie to the right of the spot.
+            if (std::ranges::count_if(crossings, [&](double at) { return x < at; }) % 2 == 0) continue;
+            const bool tooClose = std::ranges::any_of(nearby, [&](const auto& piece) {
+                const auto& [a, b] = piece;
+                return x > std::min(a.x, b.x) - d && x < std::max(a.x, b.x) + d && distanceToSegment(p, a, b) < 0.6 * d;
+            });
+            if (!tooClose) mesh.points.push_back(p);
         }
+    }
 
     // Triangulate, keeping the outline's segments as triangle sides.
     try {

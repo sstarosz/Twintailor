@@ -104,6 +104,14 @@ int main(int argc, char** argv) {
     const Result shapes = evaluate(doc);
     report.time("mesh the skirt at 2 cm (2,800 particles)", 25.0, [&] { meshOf(doc, shapes, {.particleDistance = 2_cm}); });
     report.time("mesh the skirt at 1 cm (10,600 particles)", 220.0, [&] { meshOf(doc, shapes, {.particleDistance = 1_cm}); }, 3);
+    // One large panel, drawn as a quarter and mirrored twice: many spots inside a long outline.
+    Document large;
+    const PanelId cloak = large.add(Panel{.name = "large"});
+    const OpRef<Rect> quarter = large.add(cloak, Rect{.width = 60_cm, .height = 80_cm});
+    large.add(cloak, Mirror{.across = quarter.left()});
+    large.add(cloak, Mirror{.across = quarter.bottom()});
+    const Result outline = evaluate(large);
+    report.time("mesh a 120 x 160 cm panel at 1 cm (22,200 particles)", 100.0, [&] { meshOf(large, outline, {.particleDistance = 1_cm}); }, 3);
     const ClothMesh mesh = meshOf(doc, shapes, {.particleDistance = 2_cm});
     report.time("arrange its particles in space", 0.5, [&] { arranged(doc, mesh); });
 
