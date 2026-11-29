@@ -1396,7 +1396,7 @@ TEST_CASE("a click in the 3D view selects the panel under it; its gizmo carries 
         if (w.doc().get(p).arrangement.at.z > w.doc().get(front).arrangement.at.z) front = p;
     const Arrangement before = w.doc().get(front).arrangement;
     const Vec3 centre = before.at;
-    const std::optional<render::PicturePoint> middle = render::pictureOf(space.camera(), space.pictureSize(), centre);
+    const std::optional<render::PicturePoint> middle = render::pictureOf(space.view(), centre);
     REQUIRE(middle.has_value());
 
     click(space, onView(space, *middle));
@@ -1408,11 +1408,11 @@ TEST_CASE("a click in the 3D view selects the panel under it; its gizmo carries 
     REQUIRE(gizmo.has_value());
 
     // Take the x arrow a little way out from the middle and pull it outwards.
-    const render::PicturePoint tip = *render::pictureOf(space.camera(), space.pictureSize(), centre + Vec3{1.0, 0.0, 0.0});
+    const render::PicturePoint tip = *render::pictureOf(space.view(), centre + Vec3{1.0, 0.0, 0.0});
     const double dx = tip.x - middle->x, dy = tip.y - middle->y, length = std::hypot(dx, dy);
     REQUIRE(length > 0.0);
     const auto out = [&](double pixels) { return render::PicturePoint{middle->x + dx / length * pixels * gizmo->pixel, middle->y + dy / length * pixels * gizmo->pixel}; };
-    REQUIRE(render::handleAt(*gizmo, space.camera(), space.pictureSize(), out(40.0)) == render::GizmoHandle::AlongX);
+    REQUIRE(render::handleAt(*gizmo, space.view(), out(40.0)) == render::GizmoHandle::AlongX);
     const double yaw = space.camera().yaw;
     space.press(onView(space, out(40.0)), Qt::LeftButton, {});
     for (int step = 1; step <= 5; ++step) {
@@ -1446,7 +1446,7 @@ std::pair<PanelId, render::PicturePoint> frontPanel(const Window& w) {
     for (PanelId p : w.doc().panels())
         if (w.doc().get(p).arrangement.at.z > w.doc().get(front).arrangement.at.z) front = p;
     const Vec3 at = w.doc().get(front).arrangement.at;
-    const std::optional<render::PicturePoint> middle = render::pictureOf(space.camera(), space.pictureSize(), at);
+    const std::optional<render::PicturePoint> middle = render::pictureOf(space.view(), at);
     REQUIRE(middle.has_value());
     return {front, *middle};
 }
@@ -1479,7 +1479,7 @@ TEST_CASE("in 3D the rotate gizmo turns the selected panel in space; the scale g
         const double radians = degrees * std::numbers::pi / 180.0;
         return render::PicturePoint{middle.x + render::gizmoViewRingPixels * pixel * std::cos(radians), middle.y - render::gizmoViewRingPixels * pixel * std::sin(radians)};
     };
-    REQUIRE(render::handleAt(*space.gizmo(), space.camera(), space.pictureSize(), onRing(0.0)) == render::GizmoHandle::AboutView);
+    REQUIRE(render::handleAt(*space.gizmo(), space.view(), onRing(0.0)) == render::GizmoHandle::AboutView);
     space.press(onView(space, onRing(0.0)), Qt::LeftButton, {});
     for (int step = 1; step <= 6; ++step) {
         space.moveTo(onView(space, onRing(-15.0 * step)), Qt::LeftButton, Qt::ControlModifier);
@@ -1499,7 +1499,7 @@ TEST_CASE("in 3D the rotate gizmo turns the selected panel in space; the scale g
 
     // The ball between the rings: dragged to the right, the panel turns about the screen's up, freely.
     const render::PicturePoint ball{middle.x + 40.0 * pixel, middle.y - 40.0 * pixel};
-    REQUIRE(render::handleAt(*space.gizmo(), space.camera(), space.pictureSize(), ball) == render::GizmoHandle::Free);
+    REQUIRE(render::handleAt(*space.gizmo(), space.view(), ball) == render::GizmoHandle::Free);
     space.press(onView(space, ball), Qt::LeftButton, {});
     for (int step = 1; step <= 5; ++step) {
         space.moveTo(onView(space, {ball.x + 12.0 * pixel * step, ball.y}), Qt::LeftButton, {});
@@ -1518,10 +1518,10 @@ TEST_CASE("in 3D the rotate gizmo turns the selected panel in space; the scale g
     w.window.tick();
     REQUIRE((space.gizmo() && space.gizmo()->mode == session::GizmoMode::Scale));
     const render::Gizmo scale = *space.gizmo();
-    const render::PicturePoint tip = *render::pictureOf(space.camera(), space.pictureSize(), scale.centre + scale.ownX);
+    const render::PicturePoint tip = *render::pictureOf(space.view(), scale.centre + scale.ownX);
     const double dx = tip.x - middle.x, dy = tip.y - middle.y, length = std::hypot(dx, dy);
     const auto out = [&](double pixels) { return render::PicturePoint{middle.x + dx / length * pixels * pixel, middle.y + dy / length * pixels * pixel}; };
-    REQUIRE(render::handleAt(scale, space.camera(), space.pictureSize(), out(40.0)) == render::GizmoHandle::AlongX);
+    REQUIRE(render::handleAt(scale, space.view(), out(40.0)) == render::GizmoHandle::AlongX);
     const std::size_t layers = w.doc().operations(front).size();
     space.press(onView(space, out(40.0)), Qt::LeftButton, {});
     for (int step = 1; step <= 4; ++step) {
@@ -1732,7 +1732,7 @@ TEST_CASE("the 3D gizmo follows cloth that has fallen; moving and turning work a
                 for (const Vec3& particle : session.shownPositions()[p]) least = std::min(least, length(particle - at));
         return least;
     };
-    const auto onGizmo = [&](Vec3 point) { return *render::pictureOf(space.camera(), space.pictureSize(), point); };
+    const auto onGizmo = [&](Vec3 point) { return *render::pictureOf(space.view(), point); };
 
     w.window.shelf()->simulate()->setChecked(true);
     for (int i = 0; i < 90; ++i) w.window.tick();  // past the seams being drawn shut, and falling
@@ -2004,7 +2004,7 @@ TEST_CASE("a seam's row in the Outliner lights the seam on the table and in 3D; 
     };
     const auto amberLines = [&] {
         int count = 0;
-        for (const render::Lines& lines : w.window.space()->sceneFor(200, 200).lines)
+        for (const render::Lines& lines : w.window.space()->scene()->lines)
             count += lines.lift > 0.0f && lines.colour.red == 1.0f && lines.colour.blue < 0.5f;
         return count;
     };
@@ -2060,7 +2060,7 @@ TEST_CASE("a panel's eye hides it in 3D and its other button takes it out of the
     };
     const auto surfacesOf = [&](PanelId panel) {
         std::vector<render::Surface> found;
-        for (const render::Surface& surface : w.window.space()->sceneFor(200, 200).surfaces)
+        for (const render::Surface& surface : w.window.space()->scene()->surfaces)
             if (surface.panel == panel) found.push_back(surface);
         return found;
     };
@@ -2108,7 +2108,7 @@ TEST_CASE("View > See-through body and the button on the body's row draw the bod
     EXPECT((action->text() == "See-through body" && action->isCheckable() && !action->isChecked()), "in the View menu, off at first");
     // The body's surface as the view has it: the one that is no panel's.
     const auto body = [&] {
-        for (const render::Surface& surface : w.window.space()->sceneFor(200, 200).surfaces)
+        for (const render::Surface& surface : w.window.space()->scene()->surfaces)
             if (!surface.panel) return surface;
         FAIL("no body in the scene");
         return render::Surface{};
@@ -2172,7 +2172,7 @@ TEST_CASE("a seam's eye hides its lines in 3D, and the eye on Seams hides them a
     };
     const auto seamLines = [&] {
         int count = 0;
-        for (const render::Lines& lines : w.window.space()->sceneFor(200, 200).lines) count += lines.lift > 0.0f;
+        for (const render::Lines& lines : w.window.space()->scene()->lines) count += lines.lift > 0.0f;
         return count;
     };
     const int all = seamLines();
@@ -2669,7 +2669,7 @@ TEST_CASE("the body is hidden in 3D and taken out of the simulation together; th
     Window w;
     w.window.showBody(false);
     EXPECT((!w.window.bodyShown()), "the body is hidden");
-    const render::Scene scene = w.window.space()->sceneFor(400, 300);
+    const render::Scene& scene = *w.window.space()->scene();
     bool anyBody = false;
     for (const render::Surface& surface : scene.surfaces) anyBody = anyBody || !surface.panel.has_value();
     EXPECT((!anyBody), "and not drawn in 3D");
@@ -3938,7 +3938,7 @@ TEST_CASE("View > Instances in violet marks instances in 3D, is off at first and
     // How many panels the 3D view draws violet; the trousers' left leg is two instances.
     const auto violet = [](Window& w) {
         int count = 0;
-        for (const render::Surface& surface : w.window.space()->sceneFor(200, 200).surfaces)
+        for (const render::Surface& surface : w.window.space()->scene()->surfaces)
             if (surface.panel && surface.colour.blue > surface.colour.green + 0.1f) ++count;
         return count;
     };

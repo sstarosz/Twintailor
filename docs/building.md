@@ -1,8 +1,8 @@
 # Building, testing and releasing
 
 Needs CMake 3.25 or newer, a C++23 compiler (Visual Studio 2022 17.10 or newer;
-core, sim and session also compile with GCC 13), clang-tidy (in the Visual Studio
-Installer, "C++ Clang tools for Windows") and vcpkg; the libraries in `vcpkg.json`
+the libraries in `libs/` also compile with GCC 13), clang-tidy (in the Visual
+Studio Installer, "C++ Clang tools for Windows") and vcpkg; the libraries in `vcpkg.json`
 (Catch2, CDT) are built by vcpkg the first time. The window also needs Qt 6
 (6.12 on Windows: the presets point `CMAKE_PREFIX_PATH` at it; its tests use Qt
 Test, which comes with Qt) and the Vulkan SDK (its headers, with Vulkan-Hpp,
@@ -30,8 +30,8 @@ Without the presets: `cmake -S . -B build -DCMAKE_TOOLCHAIN_FILE=<vcpkg>/scripts
 `-DTWINTAILOR_WINDOW=OFF` builds everything but the program that opens a
 window, for machines without a display. A warning stops the build;
 `-DTWINTAILOR_WARNINGS_AS_ERRORS=OFF` lets it through, only for trying
-something out with another compiler. clang-tidy checks core, sim and session as
-they are built, and a finding stops the build as a warning does;
+something out with another compiler. clang-tidy checks the libraries in `libs/`
+as they are built, and a finding stops the build as a warning does;
 `-DTWINTAILOR_CLANG_TIDY=OFF` builds without it, as on a machine that has none.
 A change of `libs/.clang-tidy` alone builds nothing again: build from clean to
 check everything with it.

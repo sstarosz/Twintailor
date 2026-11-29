@@ -49,16 +49,15 @@ TEST_CASE("the scene has the body, every panel and the floor")
     session::Session session(start.doc, session::Threading::OneStepPerAdvance);
     putOn(session, figure());
     session.update();
-    OrbitCamera camera;
-    const Scene scene = sceneOf(session, camera, 1.5, {.selected = start.front, .markInstances = true});
+    const Scene scene = sceneOf(session, {.selected = start.front, .markInstances = true});
     REQUIRE(scene.surfaces.size() == 3);
     EXPECT((!scene.surfaces[0].shownTriangles().empty() && scene.surfaces[0].shownTriangles().size() == session.bodySurface().triangles.size() * 3),
            "the body first, whole");
     const Surface& front = scene.surfaces[1];
     EXPECT((front.colour.red == 1.0f && front.colour.blue < 0.5f), "the selected panel is amber");
     EXPECT((scene.surfaces[2].colour.blue > scene.surfaces[2].colour.green + 0.1f), "an instance is violet when instances are marked");
-    const Scene unmarked = sceneOf(session, camera, 1.5, {});
-    const Scene one = sceneOf(session, camera, 1.5, {.selected = start.copy});
+    const Scene unmarked = sceneOf(session, {});
+    const Scene one = sceneOf(session, {.selected = start.copy});
     EXPECT((unmarked.surfaces[2].colour.red == unmarked.surfaces[1].colour.red && unmarked.surfaces[2].colour.blue == unmarked.surfaces[1].colour.blue),
            "and otherwise has the colour of other cloth");
     EXPECT((one.surfaces[2].colour.red == 1.0f && one.surfaces[2].colour.blue < 0.5f), "selected, it is amber all the same");
@@ -67,7 +66,7 @@ TEST_CASE("the scene has the body, every panel and the floor")
     EXPECT(level, "a panel stands where it is arranged");
     EXPECT((!scene.lines.empty() && scene.lines[0].points.front().y == 0.0f), "the floor is at y = 0");
 
-    const Scene bare = sceneOf(session, camera, 1.5, {.body = false, .mesh = true});
+    const Scene bare = sceneOf(session, {.body = false, .mesh = true});
     EXPECT((bare.surfaces.size() == 2 && bare.lines.size() == 3), "without the body, and with the mesh's sides as lines");
 }
 
@@ -77,20 +76,19 @@ TEST_CASE("a body being chosen is drawn in the avatar's place, also when that is
     session::Session session(start.doc, session::Threading::OneStepPerAdvance);
     putOn(session, figure());
     session.update();
-    OrbitCamera camera;
     const BodySurface tall{.points = {{0, 0, 0}, {10, 0, 0}, {0, 400, 0}}, .triangles = {{0, 1, 2}}};
     session.previewBody(std::make_shared<const BodySurface>(tall));
     for (const bool body : {true, false}) {
-        const Scene scene = sceneOf(session, camera, 1.5, {.body = body});
+        const Scene scene = sceneOf(session, {.body = body});
         REQUIRE(scene.surfaces.size() == 3);
         EXPECT((scene.surfaces[0].shownPoints().size() == 3 && scene.surfaces[0].shownPoints()[2].y == 400.0f && !scene.surfaces[0].panel),
                "the one being chosen, whether the avatar's is shown or hidden");
     }
     const auto box = extentOf(session);
     REQUIRE(box);
-    EXPECT_NEAR(box->second.y, 400.0, "framing takes it in");
+    EXPECT_NEAR(box->max.y, 400.0, "framing takes it in");
     session.previewBody(nullptr);
-    EXPECT(sceneOf(session, camera, 1.5, {.body = false}).surfaces.size() == 2, "then the avatar's is hidden again");
+    EXPECT(sceneOf(session, {.body = false}).surfaces.size() == 2, "then the avatar's is hidden again");
 }
 
 TEST_CASE("a view that keeps the body's shape has it made once, until the body is another")
@@ -103,9 +101,8 @@ TEST_CASE("a view that keeps the body's shape has it made once, until the body i
         std::this_thread::sleep_for(std::chrono::milliseconds(5));
     }
     REQUIRE(session.bodyReady());
-    OrbitCamera camera;
     BodyShape kept;
-    const Scene first = sceneOf(session, camera, 1.5, {}, &kept);
+    const Scene first = sceneOf(session, {}, &kept);
     REQUIRE((first.surfaces.size() == 3 && first.surfaces[0].shape));
     const std::shared_ptr<const Shape> shape = first.surfaces[0].shape;
     EXPECT((first.surfaces[0].points.empty() && first.surfaces[0].shownPoints().size() == session.bodySurface().points.size()), "the body is a shape");
@@ -113,21 +110,21 @@ TEST_CASE("a view that keeps the body's shape has it made once, until the body i
 
     session.simulate(true);
     for (int i = 0; i < 5; ++i) session.update();
-    const Scene moved = sceneOf(session, camera, 1.5, {.seeThroughBody = true}, &kept);
+    const Scene moved = sceneOf(session, {.seeThroughBody = true}, &kept);
     EXPECT(moved.surfaces[0].shape == shape, "the cloth has moved, however it is looked at: the same shape");
     const auto framed = extentOf(session, &kept), plain = extentOf(session);
     REQUIRE((framed && plain));
-    EXPECT((length(framed->first - plain->first) == 0.0 && length(framed->second - plain->second) == 0.0), "and framed as without it");
-    EXPECT(sceneOf(session, camera, 1.5, {.body = false}, &kept).surfaces.size() == 2, "hidden, it is not shown");
+    EXPECT((length(framed->min - plain->min) == 0.0 && length(framed->max - plain->max) == 0.0), "and framed as without it");
+    EXPECT(sceneOf(session, {.body = false}, &kept).surfaces.size() == 2, "hidden, it is not shown");
 
     const BodySurface tall{.points = {{0, 0, 0}, {10, 0, 0}, {0, 400, 0}}, .triangles = {{0, 1, 2}}};
     session.previewBody(std::make_shared<const BodySurface>(tall));
-    const Scene choosing = sceneOf(session, camera, 1.5, {}, &kept);
+    const Scene choosing = sceneOf(session, {}, &kept);
     EXPECT((choosing.surfaces[0].shape != shape && choosing.surfaces[0].shownPoints().size() == 3), "another body, another shape");
-    EXPECT_NEAR(extentOf(session, &kept)->second.y, 400.0, "framed with it");
+    EXPECT_NEAR(extentOf(session, &kept)->max.y, 400.0, "framed with it");
     session.previewBody(nullptr);
-    EXPECT_NEAR(extentOf(session, &kept)->second.y, extentOf(session)->second.y, "a shape of another body is not taken for the one shown");
-    EXPECT(sceneOf(session, camera, 1.5, {}, &kept).surfaces[0].shownPoints().size() == session.bodySurface().points.size(), "and the avatar's is made again");
+    EXPECT_NEAR(extentOf(session, &kept)->max.y, extentOf(session)->max.y, "a shape of another body is not taken for the one shown");
+    EXPECT(sceneOf(session, {}, &kept).surfaces[0].shownPoints().size() == session.bodySurface().points.size(), "and the avatar's is made again");
 }
 
 TEST_CASE("a see-through body lets light through, its nearest side alone; the cloth stays solid")
@@ -136,9 +133,8 @@ TEST_CASE("a see-through body lets light through, its nearest side alone; the cl
     session::Session session(start.doc, session::Threading::OneStepPerAdvance);
     putOn(session, figure());
     session.update();
-    OrbitCamera camera;
-    const Scene solid = sceneOf(session, camera, 1.5, {});
-    const Scene through = sceneOf(session, camera, 1.5, {.seeThroughBody = true});
+    const Scene solid = sceneOf(session, {});
+    const Scene through = sceneOf(session, {.seeThroughBody = true});
     REQUIRE((solid.surfaces.size() == 3 && through.surfaces.size() == 3));
     EXPECT((solid.surfaces[0].colour.alpha == 1.0f && !solid.surfaces[0].nearestOnly), "the body is solid unless asked");
     const Surface& body = through.surfaces[0];
@@ -153,18 +149,17 @@ TEST_CASE("every panel has a darker, cooler back; the body has none")
     session::Session session(start.doc, session::Threading::OneStepPerAdvance);
     putOn(session, figure());
     session.update();
-    OrbitCamera camera;
     const auto coolerAndDarker = [](const Surface& s) {
         if (!s.back) return false;
         const Colour front = s.colour, back = *s.back;
         return back.red < front.red && back.green < front.green && back.blue < front.blue && back.blue / back.red > front.blue / front.red;
     };
-    const Scene plain = sceneOf(session, camera, 1.5, {});
+    const Scene plain = sceneOf(session, {});
     REQUIRE(plain.surfaces.size() == 3);
     EXPECT(!plain.surfaces[0].back, "the body is one colour");
     EXPECT(coolerAndDarker(plain.surfaces[1]), "a grey panel");
     EXPECT(coolerAndDarker(plain.surfaces[2]), "an instance");
-    const Scene chosen = sceneOf(session, camera, 1.5, {.selected = start.front});
+    const Scene chosen = sceneOf(session, {.selected = start.front});
     EXPECT(coolerAndDarker(chosen.surfaces[1]), "the selected panel");
 }
 
@@ -180,11 +175,10 @@ TEST_CASE("an open seam is lined along both edges; a closed one has no lines unl
     const SeamId seam = doc.add(Seam{.a = {left, leftRect.right()}, .b = {right, rightRect.left()}});
     session::Session session(doc, session::Threading::OneStepPerAdvance);
     session.update();
-    OrbitCamera camera;
     // The lines along the seams' edges: those drawn nearer than they are, and wide.
     const auto seams = [&](const SceneOptions& options) {
         std::vector<Lines> found;
-        for (const Lines& lines : sceneOf(session, camera, 1.5, options).lines)
+        for (const Lines& lines : sceneOf(session, options).lines)
             if (lines.lift > 0.0f && lines.width >= 2.0f * static_cast<float>(options.pixel)) found.push_back(lines);
         return found;
     };
@@ -259,10 +253,9 @@ TEST_CASE("a seam the cloth could not close is lined in red; selected it stays a
     session.preview(session.begin(), session::PullCloth{session.cloth().mesh->panels[stitch.panelA].panel, stitch.pointA, {0, -40, 0}});
     for (int i = 0; i < 600; ++i) session.update();
     REQUIRE(!session.cloth().open.empty());
-    OrbitCamera camera;
     const auto seamLines = [&](const SceneOptions& options) {
         std::vector<Lines> found;
-        for (const Lines& lines : sceneOf(session, camera, 1.5, options).lines)
+        for (const Lines& lines : sceneOf(session, options).lines)
             if (lines.lift > 0.0f) found.push_back(lines);
         return found;
     };
@@ -278,11 +271,10 @@ TEST_CASE("a hidden panel is not drawn while the cloth still runs; a deactivated
     TwoPanels start;
     session::Session session(start.doc, session::Threading::OneStepPerAdvance);
     session.update();
-    OrbitCamera camera;
     session.setPanelShown(start.front, false);
     session.simulate(true);
     for (int i = 0; i < 20; ++i) session.update();
-    const Scene without = sceneOf(session, camera, 1.5, {.body = false, .mesh = true});
+    const Scene without = sceneOf(session, {.body = false, .mesh = true});
     REQUIRE(without.surfaces.size() == 1);
     EXPECT(without.surfaces[0].panel == start.copy, "only the panel that is shown");
     std::size_t sides = 0;
@@ -292,11 +284,11 @@ TEST_CASE("a hidden panel is not drawn while the cloth still runs; a deactivated
     EXPECT((session.cloth().time > 0.2 && session.shownMesh().panels.size() == 2u), "the hidden panel is still in the cloth, which runs");
     const auto box = extentOf(session);
     REQUIRE(box);
-    EXPECT(box->second.z < 0.0, "framing leaves the hidden panel out");
+    EXPECT(box->max.z < 0.0, "framing leaves the hidden panel out");
 
     session.setPanelShown(start.front, true);
     session.setPanelActive(start.front, false);
-    const Scene faded = sceneOf(session, camera, 1.5, {.body = false});
+    const Scene faded = sceneOf(session, {.body = false});
     REQUIRE(faded.surfaces.size() == 2);
     EXPECT((faded.surfaces[0].colour.alpha < 0.5f && faded.surfaces[0].back && faded.surfaces[0].back->alpha < 0.5f), "seen through from both sides");
     EXPECT(faded.surfaces[1].colour.alpha == 1.0f, "the active one is solid");
@@ -317,7 +309,7 @@ TEST_CASE("an open seam joins each particle to the one it is sewn to, so that a 
         session::Session session(doc, session::Threading::OneStepPerAdvance);
         session.update();
         std::vector<Lines> threads;
-        for (const Lines& lines : sceneOf(session, OrbitCamera{}, 1.5, {}).lines)
+        for (const Lines& lines : sceneOf(session, {}).lines)
             if (lines.lift > 0.0f && lines.width < 2.0f) threads.push_back(lines);
         REQUIRE(threads.size() == 1);
         REQUIRE(threads[0].points.size() == session.shownMesh().stitches.size() * 2);
@@ -344,11 +336,10 @@ TEST_CASE("a hidden panel's side of a seam has no line")
     doc.add(Seam{.a = {left, leftRect.right()}, .b = {right, rightRect.left()}});
     session::Session session(doc, session::Threading::OneStepPerAdvance);
     session.update();
-    OrbitCamera camera;
     // The points of the seam's lines along its edges (wide) or between them (thin).
     const auto seamPoints = [&](bool wide) {
         std::size_t points = 0;
-        for (const Lines& lines : sceneOf(session, camera, 1.5, {}).lines)
+        for (const Lines& lines : sceneOf(session, {}).lines)
             if (lines.lift > 0.0f && (lines.width >= 2.0f) == wide) points += lines.points.size();
         return points;
     };
@@ -392,7 +383,7 @@ struct Bent {
 
 // The normals the scene shades the two ends of every stitch with.
 std::vector<std::pair<Point, Point>> acrossTheSeams(const session::Session& session) {
-    const Scene scene = sceneOf(session, OrbitCamera{}, 1.5, {.body = false});
+    const Scene scene = sceneOf(session, {.body = false});
     const auto at = [&](std::uint32_t panel, std::uint32_t point) {
         for (const Surface& surface : scene.surfaces)
             if (surface.panel == session.shownMesh().panels[panel].panel) return surface.normals[point];
@@ -456,7 +447,7 @@ TEST_CASE("where seams meet in a corner all its sides share one normal, also wit
     // The normals at the corner the three panels share, of those shown.
     const auto atTheCorner = [&] {
         std::vector<Point> found;
-        for (const Surface& surface : sceneOf(session, OrbitCamera{}, 1.5, {.body = false}).surfaces)
+        for (const Surface& surface : sceneOf(session, {.body = false}).surfaces)
             for (std::size_t i = 0; i < surface.points.size(); ++i)
                 if (std::abs(surface.points[i].x) < 0.01f && std::abs(surface.points[i].y - 110.0f) < 0.01f && std::abs(surface.points[i].z) < 0.01f)
                     found.push_back(surface.normals[i]);
@@ -487,11 +478,11 @@ TEST_CASE("the extent holds the body and the cloth")
     session.update();
     const auto cloth = extentOf(session);
     REQUIRE(cloth);
-    EXPECT((cloth->first.y > 1.0 && cloth->first.z <= -30.0 && cloth->second.z >= 30.0), "with no body, only the cloth: it does not reach the floor");
+    EXPECT((cloth->min.y > 1.0 && cloth->min.z <= -30.0 && cloth->max.z >= 30.0), "with no body, only the cloth: it does not reach the floor");
     putOn(session, figure());
     session.update();
     const auto box = extentOf(session);
     REQUIRE(box);
-    EXPECT((box->first.y < 1.0 && box->second.y > 150.0), "from the floor to the top of the head");
-    EXPECT((box->first.z <= -30.0 && box->second.z >= 30.0), "and both panels");
+    EXPECT((box->min.y < 1.0 && box->max.y > 150.0), "from the floor to the top of the head");
+    EXPECT((box->min.z <= -30.0 && box->max.z >= 30.0), "and both panels");
 }

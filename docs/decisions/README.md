@@ -66,3 +66,5 @@ Write "reason not recorded" rather than guessing one.
 | 0034 | [A drag that was cut off is over, and what editing keeps](0034-a-drag-cut-off-is-over.md) | 29 November 2026 |
 | 0035 | [A mirror folds along the whole straight side](0035-a-mirror-folds-along-the-whole-side.md) | 29 November 2026 |
 | 0036 | [Session is checked by clang-tidy too](0036-clang-tidy-on-session.md) | 29 November 2026 |
+| 0037 | [The 3D view's scene is kept apart from how it is seen](0037-the-scene-and-the-view-are-apart.md) | 29 November 2026 |
+| 0038 | [Render is checked by clang-tidy too](0038-clang-tidy-on-render.md) | 29 November 2026 |

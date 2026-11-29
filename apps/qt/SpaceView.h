@@ -28,6 +28,7 @@
 #include <cstdint>
 #include <memory>
 #include <optional>
+#include <vector>
 
 #include "twintailor/render/Camera.h"
 #include "twintailor/render/Gizmo.h"
@@ -73,14 +74,20 @@ public:
     void wheel(double steps);
     void key(QKeyCombination pressed);
 
-    // The scene as it should be drawn into a picture of this size, in pixels.
-    render::Scene sceneFor(int width, int height) const;
+    // What a picture is drawn from: the scene, which stays the same one until
+    // what it shows changes, how a picture of this many pixels sees it, and what
+    // is in front of it (the gizmo and the axes in the corner).
+    const std::shared_ptr<const render::Scene>& scene() const { return scene_; }
+    render::View view(render::ViewSize size) const { return camera_.view(size); }
+    std::vector<render::Surface> overlay(const render::View& view) const;
     render::Renderer* renderer() const { return renderer_.get(); }
 
     // Where a place given in the view's own coordinates (as press() takes
-    // them) is in the picture, and the picture's size: for picking, and for tests.
+    // them) is in the picture, the picture's size, and how it sees space: for
+    // picking, and for tests.
     render::PicturePoint inPicture(QPointF at) const;
     render::ViewSize pictureSize() const;
+    render::View view() const { return view(pictureSize()); }
     // The selected panel's gizmo, as it is drawn now; empty when no panel is
     // selected or the tool has no gizmo.
     std::optional<render::Gizmo> gizmo() const;
@@ -118,9 +125,9 @@ private:
     QString problem_;
 
     render::OrbitCamera camera_;
-    render::Scene scene_;  // without its camera, which is put in when it is drawn
+    std::shared_ptr<const render::Scene> scene_ = std::make_shared<const render::Scene>();
     render::BodyShape body_;  // made once for a body, however often the scene is
-    std::optional<std::pair<Vec3, Vec3>> extent_;
+    std::optional<Bounds3> extent_;
     std::optional<PanelId> selected_;          // the panel the gizmo moves
     // What a drag on cloth does depends on these (session::clothDrag).
     session::Tool tool_ = session::Tool::Select;

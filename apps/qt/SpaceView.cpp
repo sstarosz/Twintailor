@@ -125,7 +125,8 @@ private:
         took.start();
         const qreal scale = devicePixelRatio();
         const int width = static_cast<int>(std::lround(this->width() * scale)), height = static_cast<int>(std::lround(this->height() * scale));
-        if (const auto shown = swapchain_->present(view_.sceneFor(width, height), width, height); !shown) problem = QString::fromStdString(shown.error());
+        const render::View view = view_.view({width, height});
+        if (const auto shown = swapchain_->present(view_.scene(), view, view_.overlay(view)); !shown) problem = QString::fromStdString(shown.error());
         else emit view_.drawn(took.nsecsElapsed() / 1e6);
 #endif
     }
@@ -149,7 +150,8 @@ public:
         if (!view_.renderer() || width <= 0 || height <= 0) return;
         QElapsedTimer took;
         took.start();
-        auto drawn = view_.renderer()->draw(view_.sceneFor(width, height), width, height);
+        const render::View view = view_.view({width, height});
+        auto drawn = view_.renderer()->draw(view_.scene(), view, view_.overlay(view));
         if (!drawn) return;
         picture = std::move(*drawn);
         image_ = QImage(picture->pixels.data(), picture->width, picture->height, picture->width * 4, QImage::Format_RGBA8888);
@@ -257,19 +259,20 @@ void SpaceView::show(const session::Session& session, session::Tool tool, render
     shown_ = now;
     selected_ = options.selected;
     // A hidden panel has nothing to take hold of.
-    gizmo_ = selected_ && session.panelShown(*selected_) ? render::gizmoOf(session, *selected_, session::GizmoMode::Move, 1.0) : std::nullopt;
-    scene_ = render::sceneOf(session, camera_, 1.0, options, &body_);
-    scene_.background = background;
+    gizmo_ = selected_ && session.panelShown(*selected_) ? render::gizmoOf(session, *selected_) : std::nullopt;
+    render::Scene made = render::sceneOf(session, options, &body_);
+    made.background = background;
+    scene_ = std::make_shared<const render::Scene>(std::move(made));
     extent_ = render::extentOf(session, &body_);
     if (!framed_ && extent_) {
-        camera_.frame(extent_->first, extent_->second);
+        camera_.frame(*extent_, pictureSize());
         framed_ = true;
     }
     redraw();
 }
 
 void SpaceView::frame() {
-    if (extent_) camera_.frame(extent_->first, extent_->second);
+    if (extent_) camera_.frame(*extent_, pictureSize());
     redraw();
 }
 
@@ -278,15 +281,12 @@ void SpaceView::showTime(std::optional<double> seconds, bool sewing) {
     if (now != time_->text()) time_->setText(now);
 }
 
-render::Scene SpaceView::sceneFor(int width, int height) const {
-    render::Scene scene = scene_;
-    scene.viewProjection = camera_.viewProjection(width / std::max(1.0, static_cast<double>(height)));
-    const Vec3 light = normalized(camera_.toEye() + Vec3{0.0, 0.4, 0.0});
-    scene.toLight = {static_cast<float>(light.x), static_cast<float>(light.y), static_cast<float>(light.z)};
+std::vector<render::Surface> SpaceView::overlay(const render::View& view) const {
+    std::vector<render::Surface> front;
     if (const std::optional<render::Gizmo> shown = gizmo())
-        render::addGizmo(scene, *shown, camera_, {width, height}, carrying_ && carrying_->byGizmo ? std::optional(carrying_->handle) : hovered_);
-    render::addCornerAxes(scene, camera_, {width, height}, pixelScale());
-    return scene;
+        render::addGizmo(front, *shown, view, carrying_ && carrying_->byGizmo ? std::optional(carrying_->handle) : hovered_);
+    render::addCornerAxes(front, view, pixelScale());
+    return front;
 }
 
 double SpaceView::pixelScale() const {
@@ -339,10 +339,10 @@ void SpaceView::press(QPointF at, Qt::MouseButton button, Qt::KeyboardModifiers 
         // (session::clothDrag); anything else is a click.
         hand_ = Hand::Pick;
         const std::optional<render::Gizmo> shown = gizmo();
-        const std::optional<render::GizmoHandle> handle = shown ? render::handleAt(*shown, camera_, pictureSize(), inPicture(at)) : std::nullopt;
+        const std::optional<render::GizmoHandle> handle = shown ? render::handleAt(*shown, view(), inPicture(at)) : std::nullopt;
         if (handle && selected_) {
             carrying_ = Carrying{.panel = *selected_, .gizmo = *shown, .handle = *handle, .byGizmo = true, .by = {}, .turn = {}, .scale = {}};
-        } else if (const std::optional<render::ClothHit> hit = render::clothAt(scene_, camera_, pictureSize(), inPicture(at))) {
+        } else if (const std::optional<render::ClothHit> hit = render::clothAt(*scene_, view(), inPicture(at))) {
             const session::ClothDrag drag = session::clothDrag(tool_, draped_, playing_, hit->panel == selected_);
             if (drag == session::ClothDrag::Pull) pulling_ = Pulling{*hit, hit->at};
             else if (drag == session::ClothDrag::Carry)
@@ -365,7 +365,7 @@ void SpaceView::moveTo(QPointF at, Qt::MouseButtons held, Qt::KeyboardModifiers 
     if (hand_ == Hand::None || held == Qt::NoButton) {
         // Only hovering: light the gizmo's handle under the mouse.
         std::optional<render::GizmoHandle> under;
-        if (const std::optional<render::Gizmo> shown = gizmo()) under = render::handleAt(*shown, camera_, pictureSize(), inPicture(at));
+        if (const std::optional<render::Gizmo> shown = gizmo()) under = render::handleAt(*shown, view(), inPicture(at));
         if (under != hovered_) {
             hovered_ = under;
             if (under && mode_) emit hinted(hintFor(*under, *mode_));
@@ -382,7 +382,7 @@ void SpaceView::moveTo(QPointF at, Qt::MouseButtons held, Qt::KeyboardModifiers 
     case Hand::Dolly: camera_.dolly(std::pow(1.005, -(moved.x() + moved.y()))); break;  // right or down comes nearer
     case Hand::Pick:
         if (pulling_ && movedFromPress_) {
-            if (const std::optional<Vec3> by = render::acrossTheView(camera_, pictureSize(), pulling_->held.at, inPicture(pressedAt_), inPicture(at))) {
+            if (const std::optional<Vec3> by = render::acrossTheView(view(), pulling_->held.at, inPicture(pressedAt_), inPicture(at))) {
                 pulling_->to = pulling_->held.at + *by;
                 const session::DragPhase phase = pullingStarted_ ? session::DragPhase::Continue : session::DragPhase::Begin;
                 pullingStarted_ = true;
@@ -396,21 +396,21 @@ void SpaceView::moveTo(QPointF at, Qt::MouseButtons held, Qt::KeyboardModifiers 
             switch (carrying_->gizmo.mode) {
             case session::GizmoMode::Move:
                 // Whole centimetres with Ctrl, else millimetres.
-                if (const std::optional<Vec3> by = render::moveBy(carrying_->gizmo, carrying_->handle, camera_, pictureSize(), from, to, snapping ? 1.0 : 0.1)) {
+                if (const std::optional<Vec3> by = render::moveBy(carrying_->gizmo, carrying_->handle, view(), from, to, snapping ? 1.0 : 0.1)) {
                     carrying_->by = *by;
                     carryingStarted_ = true;
                     emit gestured(session::MoveInSpace{carrying_->panel, *by, phase});
                 }
                 break;
             case session::GizmoMode::Rotate:
-                if (const std::optional<render::Turn> turn = render::turnBy(carrying_->gizmo, carrying_->handle, camera_, pictureSize(), from, to, snapping ? 15.0 : 0.1)) {
+                if (const std::optional<render::Turn> turn = render::turnBy(carrying_->gizmo, carrying_->handle, view(), from, to, snapping ? 15.0 : 0.1)) {
                     carrying_->turn = *turn;
                     carryingStarted_ = true;
                     emit gestured(session::TurnInSpace{carrying_->panel, turn->axis, turn->degrees, phase, carrying_->gizmo.centre});
                 }
                 break;
             case session::GizmoMode::Scale:
-                if (const std::optional<session::Factors> scale = render::scaleBy(carrying_->gizmo, carrying_->handle, camera_, pictureSize(), from, to, snapping ? 0.1 : 0.01)) {
+                if (const std::optional<session::Factors> scale = render::scaleBy(carrying_->gizmo, carrying_->handle, view(), from, to, snapping ? 0.1 : 0.01)) {
                     carrying_->scale = *scale;
                     carryingStarted_ = true;
                     emit gestured(session::ScalePanel{carrying_->panel, scale->x, scale->y, phase});
@@ -437,7 +437,7 @@ void SpaceView::release() {
             }
         }
         else if (pulling_ && pullingStarted_) emit clothPulled(pulling_->held.panel, pulling_->held.point, pulling_->to, session::DragPhase::End);
-        else if (!(carrying_ && carrying_->byGizmo) && !movedFromPress_) emit panelClicked(render::panelAt(scene_, camera_, pictureSize(), inPicture(pressedAt_)));
+        else if (!(carrying_ && carrying_->byGizmo) && !movedFromPress_) emit panelClicked(render::panelAt(*scene_, view(), inPicture(pressedAt_)));
     }
     hand_ = Hand::None;
     carrying_.reset();
