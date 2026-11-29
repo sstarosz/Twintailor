@@ -19,10 +19,11 @@ endif()
 
 # The same tests with Vulkan's validation layers watching, which report what
 # passing pictures do not show: use of Vulkan against its rules, and work not
-# waited for. Added where the SDK has the layer. Left out: the test that asks
-# for more memory than there is.
+# waited for. Added where the SDK has the layer. Left out: the tests that ask
+# for more memory than there is, or break Vulkan's rules to see a failure
+# handled.
 if(EXISTS "$ENV{VULKAN_SDK}/Bin/VkLayer_khronos_validation.json")
-    add_test(NAME "render: Vulkan's validation layers find nothing" COMMAND twintailor_render_tests "~[beyond-memory]")
+    add_test(NAME "render: Vulkan's validation layers find nothing" COMMAND twintailor_render_tests "~[beyond-memory]~[breaks-rules]")
     set_tests_properties("render: Vulkan's validation layers find nothing" PROPERTIES LABELS unit
         ENVIRONMENT "VK_LOADER_LAYERS_ENABLE=*validation;VK_LAYER_VALIDATE_SYNC=1"
         FAIL_REGULAR_EXPRESSION "VUID-;SYNC-HAZARD-")

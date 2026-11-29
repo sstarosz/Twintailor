@@ -401,6 +401,10 @@ Swapchain::~Swapchain() {
 
 std::expected<std::unique_ptr<Swapchain>, std::string> Renderer::swapchainFor(VkSurfaceKHR_T* surface) try {
     const Card& card = inside_->card;
+    // Vulkan's functions for windows are there only then: calling one would end the program.
+    if (!card.drawsIntoWindows)
+        return std::unexpected("This renderer cannot draw into windows: it was made without them, or the graphics driver offers none. "
+                               "Update the graphics driver.");
     if (!card.physical.getSurfaceSupportKHR(card.family, vk::SurfaceKHR(surface)))
         return std::unexpected("The graphics card cannot show pictures in this window. Update the graphics driver.");
     std::unique_ptr<Swapchain> made(new Swapchain(*this, surface));

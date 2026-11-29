@@ -18,8 +18,9 @@
 //
 // It stands at the point the panel's arrangement places (its x, y and z in
 // space), or, while there is cloth, on the panel's cloth at the spot that
-// point has in the flat pattern. It is turned as the panel is arranged, is drawn in front of everything in flat colours, without light and
-// shade, and is the same size on the screen at any distance.
+// point has in the flat pattern. It is turned as the panel is arranged, is
+// drawn in front of everything in flat colours, without light and shade, and
+// is the same size on the screen at any distance.
 //
 //   std::optional<render::Gizmo> gizmo = render::gizmoOf(session, panel);
 //   gizmo->mode = session::GizmoMode::Rotate;

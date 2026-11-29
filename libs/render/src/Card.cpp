@@ -76,6 +76,7 @@ std::expected<void, std::string> Card::open(bool forWindows) {
         widestLine = physical.getProperties().limits.lineWidthRange[1];
     }
     device = vk::raii::Device(physical, vk::DeviceCreateInfo({}, oneQueue, {}, deviceExtensions, &features));
+    drawsIntoWindows = !extensions.empty() && !deviceExtensions.empty();
     queue = vk::raii::Queue(device, family, 0);
     pool = vk::raii::CommandPool(device, vk::CommandPoolCreateInfo(vk::CommandPoolCreateFlagBits::eResetCommandBuffer, family));
     commands = std::move(vk::raii::CommandBuffers(device, vk::CommandBufferAllocateInfo(*pool, vk::CommandBufferLevel::ePrimary, 1)).front());

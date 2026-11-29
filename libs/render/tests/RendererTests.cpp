@@ -429,6 +429,13 @@ TEST_CASE("cloth inside a see-through body shows through it, and a deactivated p
     EXPECT((std::abs(faded.red - without->at(80 + 1, 60).red) > 0.03f), "the body is seen where a deactivated panel is in front of it");
 }
 
+TEST_CASE("a renderer not made to draw into windows says so when asked for one")
+{
+    if (!renderer()) SKIP("No Vulkan on this machine: " << whyNoVulkan());
+    const auto chain = renderer()->swapchainFor(nullptr);  // refused before the window is looked at
+    EXPECT((!chain && chain.error().find("window") != std::string::npos), "words, not a crash");
+}
+
 TEST_CASE("the body is in the picture of a session")
 {
     if (!renderer()) SKIP("No Vulkan on this machine: " << whyNoVulkan());

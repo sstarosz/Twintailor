@@ -22,10 +22,12 @@ void WindowChain::make(const Card& card, vk::Extent2D wanted) {
             alpha = a;
             break;
         }
+    // Making a swapchain retires the one it is made from, even when it fails,
+    // and a retired one makes no other: the old one is let go of either way.
+    const vk::raii::SwapchainKHR old = std::move(swapchain);
     const vk::SwapchainCreateInfoKHR info({}, surface, count, format, vk::ColorSpaceKHR::eSrgbNonlinear, extent, 1, vk::ImageUsageFlagBits::eColorAttachment,
-                                          vk::SharingMode::eExclusive, {}, can.currentTransform, alpha, vk::PresentModeKHR::eFifo, VK_TRUE, *swapchain);
-    vk::raii::SwapchainKHR next(card.device, info);
-    swapchain = std::move(next);
+                                          vk::SharingMode::eExclusive, {}, can.currentTransform, alpha, vk::PresentModeKHR::eFifo, VK_TRUE, *old);
+    swapchain = vk::raii::SwapchainKHR(card.device, info);
     for (const auto image : swapchain.getImages()) images.emplace_back(image);
     asked = wanted;
     stale = false;

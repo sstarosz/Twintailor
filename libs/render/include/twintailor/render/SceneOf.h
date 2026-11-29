@@ -2,8 +2,9 @@
 // What the 3D view shows of a session: the body, the cloth (draped, or the
 // panels where they are arranged), the floor, and the mesh's triangles when
 // asked. Colours keep their meaning: the selected panel amber, and, when
-// instances are marked, an instance violet. A panel's front (the side the table shows) has that colour; its back
-// is a darker, cooler shade of it. A seam that is still open is lined in blue
+// instances are marked, an instance violet. A panel's front (the side the
+// table shows) has that colour; its back is a darker, cooler shade of it. A
+// seam that is still open is lined in blue
 // along both its edges, with a thin line from each particle to the one it is
 // sewn to, where the cloth has them now. A closed seam has no lines, and both
 // its sides are shaded as one cloth, with the same normals; the selected seam

@@ -30,6 +30,7 @@ struct Card {
     std::uint32_t family = 0;
     vk::Format depthFormat = vk::Format::eUndefined;
     float widestLine = 1.0F;  // pixels
+    bool drawsIntoWindows = false;  // it was opened for windows, and the driver offers what that needs
 
     // Chooses a card, a real one before a software one, and gets it ready; with
     // `forWindows`, for drawing into windows too. On failure, why.

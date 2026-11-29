@@ -66,6 +66,7 @@ public:
 
     // Draws into a window's surface, which the toolkit made with instance()
     // and keeps. The swapchain must go before the surface and the renderer.
+    // A renderer not made for windows says that it cannot.
     std::expected<std::unique_ptr<Swapchain>, std::string> swapchainFor(VkSurfaceKHR_T* surface);
 
 private:

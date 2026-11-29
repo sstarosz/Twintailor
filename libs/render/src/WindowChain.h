@@ -28,7 +28,8 @@ struct WindowChain {
     // whether another is asked for.
     bool outgrown(vk::Extent2D wanted) const { return stale || asked != wanted; }
     // Waits for the card, and makes it for this size. A minimised window gives
-    // no pictures: it stays stale.
+    // no pictures: it stays stale. So it does when one cannot be made, which
+    // throws; there is then no swapchain, and the next is made anew.
     void make(const Card& card, vk::Extent2D wanted);
 };
 

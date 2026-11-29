@@ -237,7 +237,7 @@ void put(std::vector<Surface>& overlay, Surface surface) {
 } // namespace
 
 std::optional<Gizmo> gizmoOf(const session::Session& session, PanelId panel) {
-    if (!session.mesh() || !session.document().contains(panel)) return std::nullopt;
+    if (!session.document().contains(panel)) return std::nullopt;
     const sim::PanelMesh* mesh = session.mesh()->find(panel);
     const sim::PanelMesh* shown = session.shownMesh().find(panel);
     if (!mesh || !shown || shown->triangles.empty()) return std::nullopt;
