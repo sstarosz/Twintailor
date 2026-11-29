@@ -150,6 +150,8 @@ private:
     // Saves to the document's file, asking for one if it has none yet. False if
     // that was cancelled or the file could not be written.
     bool save();
+    // Asks for the file, in a dialog called `dialog`, and saves to it.
+    bool saveWhereAsked(const QString& dialog);
     // Whether the document may be left behind, `before` doing something: yes if
     // it is saved; otherwise the user is asked to save it, drop it or cancel.
     bool mayDiscard(const QString& before);
@@ -183,6 +185,8 @@ private:
     // The status line's bar while the body is being made ready for the cloth
     // (Session::bodyProgress, 0 to 1); none: no bar.
     void showPreparing(std::optional<double> done);
+    // The surface in an avatar's file the user chose; none, with why in the help line, if it cannot be read.
+    std::optional<BodySurface> readChosenAvatar(const QString& path);
     // An avatar into the document, as one undo step; nothing if it is the one worn.
     bool wear(std::shared_ptr<const Avatar> avatar);
     // While an avatar is chosen: the dialog, what was switched off so that
@@ -221,8 +225,10 @@ private:
     // (Drafting::typingIn), so that Escape takes all of it back and Enter keeps it.
     void previewLength(OpId layer, FieldId id, const QString& text);
     void cancelLength();
-    // What the bar says is going to happen to the ends of the edge.
+    // What the bar says as it opens, and what keeping one end or the middle does to the edge.
     QString lengthStatus(const session::Outcome::LengthField& what) const;
+    QString endsSaid(SetLength::Keeping keeping) const;
+    Unit unitOf(OpId layer, FieldId id) const;  // what a field of a layer measures
     bool gesturing_ = false;                       // a gesture is being handled: the bar may be reopened on something else
     void closeLengthIfOver();                      // its length was undone or removed, or something else was done
     QString lengthText_;                           // the text that is applied now

@@ -2891,7 +2891,7 @@ TEST_CASE("a panel is placed in space again where the table has it", "[qt]")
     const PanelId plain = w.panel("plain");
     w.window.select(plain);
     const double was = w.doc().get(plain).arrangement.at.x;
-    emit w.window.attributes()->spaceTyped(plain, session::SpaceField::X, "250");
+    emit w.window.attributes()->placeTyped({plain, session::SpaceField::X}, "250");
     REQUIRE(w.doc().get(plain).arrangement.at.x == 250.0);
     REQUIRE(w.window.shelf()->placeFromTable()->isEnabled());
     w.window.shelf()->placeFromTable()->trigger();
@@ -5472,4 +5472,44 @@ TEST_CASE("the 3D view says why it could not draw, once until it draws again", "
     EXPECT(space.problem().isEmpty(), "a picture drawn: there is no problem");
     fail();
     EXPECT(w.window.helpLine().startsWith("The graphics card is gone"), "failing after that is news");
+}
+
+// A field that is open for typing is dragged from the number in it, if it is a plain one in its own unit.
+TEST_CASE("only a plain number in the field's own unit is dragged from what is typed", "[qt]")
+{
+    application();
+    // The number a pull of ten pixels to the right gives, from `typed`; none if it gives nothing.
+    const auto pulled = [](Unit unit, const char* typed) {
+        ValueField field(unit);
+        field.setDragWhileTyping(true);
+        field.setDragStep(1.0);
+        field.resize(100, 24);
+        field.setText(typed);
+        std::optional<double> value;
+        QObject::connect(&field, &ValueField::dragged, [&](double to, session::DragPhase) { value = to; });
+        send(&field, QEvent::MouseButtonPress, {10, 10}, Qt::LeftButton, Qt::LeftButton, {});
+        send(&field, QEvent::MouseMove, {20, 10}, Qt::NoButton, Qt::LeftButton, {});
+        send(&field, QEvent::MouseButtonRelease, {20, 10}, Qt::LeftButton, Qt::NoButton, {});
+        return value;
+    };
+    const auto from = [&](Unit unit, const char* typed, double number) {
+        const std::optional<double> value = pulled(unit, typed);
+        INFO("'" << typed << "'");
+        REQUIRE(value.has_value());
+        CHECK(std::abs(*value - (number + 10.0)) < 1e-9);
+    };
+    from(Unit::Length, "5", 5.0);
+    from(Unit::Length, "-5", -5.0);
+    from(Unit::Length, "+5", 5.0);
+    from(Unit::Length, ".5", 0.5);
+    from(Unit::Length, "-.5", -0.5);
+    from(Unit::Length, "5.", 5.0);
+    from(Unit::Length, "  12.5  ", 12.5);
+    from(Unit::Length, "12.5 cm", 12.5);
+    from(Unit::Length, "12.5cm", 12.5);
+    from(Unit::Fraction, "50 %", 50.0);
+    for (const char* odd : {"", "-", "+", ".", "+-5", "-+5", "--5", "++5", "5 mm", "5 cm x", "5 5", "5..", "inf", "-inf", "infinity", "nan", "0x10", "1e3", "= 5", "2*3", "width"}) {
+        INFO("'" << odd << "'");
+        CHECK(!pulled(Unit::Length, odd).has_value());
+    }
 }

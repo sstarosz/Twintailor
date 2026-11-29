@@ -169,6 +169,8 @@ private:
         session::Factors scale;     // the last scale reported
     };
     std::optional<Carrying> carrying_;
+    // What such a drag reports: all of it so far, as the gizmo's mode has it.
+    static session::Gesture reportOf(const Carrying& held, session::DragPhase phase);
     // The draped cloth held by a particle.
     struct Pulling {
         render::ClothHit held;

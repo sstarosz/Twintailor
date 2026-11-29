@@ -22,8 +22,10 @@
 #include "twintailor/session/Offers.h"
 #include "twintailor/sim/Cloth.h"
 
+class QFrame;
 class QLabel;
 class QPropertyAnimation;
+class QPushButton;
 class QVBoxLayout;
 
 namespace twintailor::ui {
@@ -51,7 +53,7 @@ public:
     QString openShown(SeamId seam) const;  // what its card says of it; empty if nothing
 
     // The layers as shown, top first; and whether one shows its fields.
-    std::vector<OpId> layersShown() const { return layers_; }
+    std::vector<OpId> layersShown() const;
     bool isOpen(OpId layer) const;
     void openLayer(OpId layer);              // shows its fields, if closed
     void toggleLayer(OpId layer);            // as a click on its name
@@ -81,13 +83,11 @@ signals:
     // Show the panel as of a step; empty: as it is now, with every step.
     void stepViewed(std::optional<twintailor::OpId> layer);
     void fieldTyped(twintailor::OpId layer, twintailor::FieldId field, QString text);
-    // A number of the panel's place in space, or on the table.
-    void spaceTyped(twintailor::PanelId panel, twintailor::session::SpaceField field, QString text);
-    void tableTyped(twintailor::PanelId panel, twintailor::session::TableField field, QString text);
+    // A number of a panel's place, in space or on the table.
+    void placeTyped(twintailor::session::PanelField place, QString text);
     // The same fields dragged: the number, in the field's unit, and where in one drag it is.
     void fieldDragged(twintailor::OpId layer, twintailor::FieldId field, double value, twintailor::session::DragPhase phase);
-    void spaceDragged(twintailor::PanelId panel, twintailor::session::SpaceField field, double value, twintailor::session::DragPhase phase);
-    void tableDragged(twintailor::PanelId panel, twintailor::session::TableField field, double value, twintailor::session::DragPhase phase);
+    void placeDragged(twintailor::session::PanelField place, double value, twintailor::session::DragPhase phase);
     // The panel's particle distance, typed or dragged.
     void particleDistanceTyped(twintailor::PanelId panel, QString text);
     void particleDistanceDragged(twintailor::PanelId panel, double value, twintailor::session::DragPhase phase);
@@ -119,7 +119,14 @@ private:
         OpId above;
     };
     std::optional<Drop> dropAt(OpId layer, int y) const;
-    QRect rowOf(OpId layer) const;            // where the layout puts a layer's row
+    // A layer's row as shown: its card, the name it is dragged by, and its summary.
+    struct LayerRow {
+        OpId layer;
+        QFrame* card;
+        QPushButton* name;
+        QLabel* summary;
+    };
+    QRect placeOf(OpId layer) const;          // where the layout puts a layer's row
     void makeRoom(QWidget* row, OpId above);  // the other rows slide to make a gap for it
     void endDrag(bool drop);
 
@@ -147,12 +154,6 @@ private:
     std::vector<SeamCard> seamCards_;  // in the order of seams_
     std::vector<sim::OpenSeam> openSeams_;
     void sayOpenSeams();
-    // A layer's summary (its first value, as the row shows it), for the same reason.
-    struct LayerSummary {
-        OpId layer;
-        QLabel* label;
-    };
-    std::vector<LayerSummary> summaries_;
     std::vector<ValueField*> space_;  // in the order of session::SpaceField
     std::vector<ValueField*> table_;  // in the order of session::TableField
     struct OpenField {
@@ -163,7 +164,7 @@ private:
     std::vector<OpenField> openFields_;
 
     std::optional<PanelId> panel_;
-    std::vector<OpId> layers_;
+    std::vector<LayerRow> rows_;  // newest on top, as shown
     std::vector<OpId> made_;   // the same, oldest first: the order they are applied in
     std::vector<OpId> onTop_;  // the mirrors applied last: they stay on top
     std::vector<OpId> closed_;  // layers the user closed; every other one shows its fields

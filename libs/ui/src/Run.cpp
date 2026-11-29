@@ -2,6 +2,7 @@
 
 #include <QMessageBox>
 #include <QStandardPaths>
+#include <cstddef>
 #include <cstdlib>
 #include <exception>
 
@@ -11,6 +12,12 @@
 #include "twintailor/ui/Theme.h"
 
 namespace twintailor::ui {
+
+namespace {
+
+constexpr std::size_t tShirtBody = 5;  // its place in session::samples()
+
+} // namespace
 
 int run(int argc, char** argv) {
     Application app(argc, argv);
@@ -26,7 +33,7 @@ int run(int argc, char** argv) {
         QObject::connect(&window, &MainWindow::mustEnd, &window, [] { std::_Exit(EXIT_FAILURE); });
         app.handleErrors([&window](const QString& error) { window.cannotGoOn(error); });
         try {
-            window.openSample(5);  // the T-shirt body
+            window.openSample(tShirtBody);
             window.show();
             const QString own = QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation);
             window.keepSettingsIn(own + "/settings.ini");

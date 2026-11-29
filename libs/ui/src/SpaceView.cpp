@@ -24,9 +24,6 @@ namespace {
 // The view's background: between the two greys of the approved layout.
 constexpr render::Colour background{0.2f, 0.21f, 0.235f};
 
-// What a mouse event's position is, as a point.
-QPointF where(const QMouseEvent* event) { return event->position(); }
-
 // How far, in screen pixels, the mouse may move while pressed and still click.
 constexpr double clickSlack = 4.0;
 
@@ -97,8 +94,8 @@ protected:
     void exposeEvent(QExposeEvent*) override {
         if (isExposed()) present();
     }
-    void mousePressEvent(QMouseEvent* event) override { view_.press(where(event), event->button(), event->modifiers()); }
-    void mouseMoveEvent(QMouseEvent* event) override { view_.moveTo(where(event), event->buttons(), event->modifiers()); }
+    void mousePressEvent(QMouseEvent* event) override { view_.press(event->position(), event->button(), event->modifiers()); }
+    void mouseMoveEvent(QMouseEvent* event) override { view_.moveTo(event->position(), event->buttons(), event->modifiers()); }
     void mouseReleaseEvent(QMouseEvent* event) override { view_.release(event->button()); }
     void wheelEvent(QWheelEvent* event) override { view_.wheel(event->angleDelta().y() / 120.0); }
     void keyPressEvent(QKeyEvent* event) override { view_.key(event->keyCombination()); }
@@ -122,9 +119,7 @@ private:
         }
         QElapsedTimer took;
         took.start();
-        const qreal scale = devicePixelRatio();
-        const int width = static_cast<int>(std::lround(this->width() * scale)), height = static_cast<int>(std::lround(this->height() * scale));
-        const render::View view = view_.view({width, height});
+        const render::View view = view_.view(view_.pictureSize());
         if (const auto shown = swapchain_->present(view_.scene(), view, view_.overlay(view)); !shown) view_.couldNotDraw(QString::fromStdString(shown.error()));
         else emit view_.drawn(took.nsecsElapsed() / 1e6);
 #endif
@@ -144,17 +139,15 @@ public:
         setObjectName("spacePicture");  // for tests, which send it real mouse events
     }
     void draw() {
-        const qreal scale = devicePixelRatioF();
-        const int width = static_cast<int>(std::lround(this->width() * scale)), height = static_cast<int>(std::lround(this->height() * scale));
-        if (!view_.renderer() || width <= 0 || height <= 0) return;
+        if (!view_.renderer() || width() <= 0 || height() <= 0) return;
         QElapsedTimer took;
         took.start();
-        const render::View view = view_.view({width, height});
+        const render::View view = view_.view(view_.pictureSize());
         auto drawn = view_.renderer()->draw(view_.scene(), view, view_.overlay(view));
         if (!drawn) return view_.couldNotDraw(QString::fromStdString(drawn.error()));
         picture = std::move(*drawn);
         image_ = QImage(picture->pixels.data(), picture->width, picture->height, picture->width * 4, QImage::Format_RGBA8888);
-        image_.setDevicePixelRatio(scale);
+        image_.setDevicePixelRatio(devicePixelRatioF());
         update();
         emit view_.drawn(took.nsecsElapsed() / 1e6);
     }
@@ -167,8 +160,8 @@ protected:
         else painter.drawImage(QPointF(0, 0), image_);
     }
     void resizeEvent(QResizeEvent*) override { draw(); }
-    void mousePressEvent(QMouseEvent* event) override { view_.press(where(event), event->button(), event->modifiers()); }
-    void mouseMoveEvent(QMouseEvent* event) override { view_.moveTo(where(event), event->buttons(), event->modifiers()); }
+    void mousePressEvent(QMouseEvent* event) override { view_.press(event->position(), event->button(), event->modifiers()); }
+    void mouseMoveEvent(QMouseEvent* event) override { view_.moveTo(event->position(), event->buttons(), event->modifiers()); }
     void mouseReleaseEvent(QMouseEvent* event) override { view_.release(event->button()); }
     void wheelEvent(QWheelEvent* event) override { view_.wheel(event->angleDelta().y() / 120.0); }
     void keyPressEvent(QKeyEvent* event) override { view_.key(event->keyCombination()); }
@@ -190,7 +183,7 @@ SpaceView::SpaceView(QWidget* parent) : QWidget(parent) {
     time_->setObjectName("spaceTime");
     time_->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
     time_->setContentsMargins(8, 2, 8, 2);
-    time_->setStyleSheet(QString("color: %1").arg(theme::quiet.name()));
+    time_->setStyleSheet(theme::textColour(theme::quiet));
     column->addWidget(time_);
 
     // A window of its own where the system has one for Vulkan; the off-screen
@@ -406,29 +399,25 @@ void SpaceView::moveTo(QPointF at, Qt::MouseButtons held, Qt::KeyboardModifiers 
             const bool snapping = keys & Qt::ControlModifier;
             const render::PicturePoint from = inPicture(pressedAt_), to = inPicture(at);
             const session::DragPhase phase = carryingStarted_ ? session::DragPhase::Continue : session::DragPhase::Begin;
+            bool taken = false;  // the hand is somewhere the handle can follow
             switch (carrying_->gizmo.mode) {
             case session::GizmoMode::Move:
                 // Whole centimetres with Ctrl, else millimetres.
-                if (const std::optional<Vec3> by = render::moveBy(carrying_->gizmo, carrying_->handle, view(), from, to, snapping ? 1.0 : 0.1)) {
-                    carrying_->by = *by;
-                    carryingStarted_ = true;
-                    emit gestured(session::MoveInSpace{carrying_->panel, *by, phase});
-                }
+                if (const std::optional<Vec3> by = render::moveBy(carrying_->gizmo, carrying_->handle, view(), from, to, snapping ? 1.0 : 0.1))
+                    carrying_->by = *by, taken = true;
                 break;
             case session::GizmoMode::Rotate:
-                if (const std::optional<render::Turn> turn = render::turnBy(carrying_->gizmo, carrying_->handle, view(), from, to, snapping ? 15.0 : 0.1)) {
-                    carrying_->turn = *turn;
-                    carryingStarted_ = true;
-                    emit gestured(session::TurnInSpace{carrying_->panel, turn->axis, turn->degrees, phase, carrying_->gizmo.centre});
-                }
+                if (const std::optional<render::Turn> turn = render::turnBy(carrying_->gizmo, carrying_->handle, view(), from, to, snapping ? 15.0 : 0.1))
+                    carrying_->turn = *turn, taken = true;
                 break;
             case session::GizmoMode::Scale:
-                if (const std::optional<session::Factors> scale = render::scaleBy(carrying_->gizmo, carrying_->handle, view(), from, to, snapping ? 0.1 : 0.01)) {
-                    carrying_->scale = *scale;
-                    carryingStarted_ = true;
-                    emit gestured(session::ScalePanel{carrying_->panel, scale->x, scale->y, phase});
-                }
+                if (const std::optional<session::Factors> scale = render::scaleBy(carrying_->gizmo, carrying_->handle, view(), from, to, snapping ? 0.1 : 0.01))
+                    carrying_->scale = *scale, taken = true;
                 break;
+            }
+            if (taken) {
+                carryingStarted_ = true;
+                emit gestured(reportOf(*carrying_, phase));
             }
         }
         return;  // the picture follows the document
@@ -440,16 +429,7 @@ void SpaceView::moveTo(QPointF at, Qt::MouseButtons held, Qt::KeyboardModifiers 
 void SpaceView::release(Qt::MouseButton button) {
     if (hand_ == Hand::None || button != held_) return;
     if (hand_ == Hand::Pick) {
-        if (carrying_ && carryingStarted_) {
-            const session::DragPhase end = session::DragPhase::End;
-            switch (carrying_->gizmo.mode) {
-            case session::GizmoMode::Move: emit gestured(session::MoveInSpace{carrying_->panel, carrying_->by, end}); break;
-            case session::GizmoMode::Rotate:
-                emit gestured(session::TurnInSpace{carrying_->panel, carrying_->turn.axis, carrying_->turn.degrees, end, carrying_->gizmo.centre});
-                break;
-            case session::GizmoMode::Scale: emit gestured(session::ScalePanel{carrying_->panel, carrying_->scale.x, carrying_->scale.y, end}); break;
-            }
-        }
+        if (carrying_ && carryingStarted_) emit gestured(reportOf(*carrying_, session::DragPhase::End));
         else if (pulling_ && pullingStarted_) emit clothPulled(pulling_->held.panel, pulling_->held.point, pulling_->to, session::DragPhase::End);
         else if (!(carrying_ && carrying_->byGizmo) && !movedFromPress_) emit panelClicked(render::panelAt(*scene_, view(), inPicture(pressedAt_)));
     }
@@ -459,6 +439,15 @@ void SpaceView::release(Qt::MouseButton button) {
     pulling_.reset();
     pullingStarted_ = false;
     redraw();
+}
+
+session::Gesture SpaceView::reportOf(const Carrying& held, session::DragPhase phase) {
+    switch (held.gizmo.mode) {
+    case session::GizmoMode::Move: return session::MoveInSpace{held.panel, held.by, phase};
+    case session::GizmoMode::Rotate: return session::TurnInSpace{held.panel, held.turn.axis, held.turn.degrees, phase, held.gizmo.centre};
+    case session::GizmoMode::Scale: break;
+    }
+    return session::ScalePanel{held.panel, held.scale.x, held.scale.y, phase};
 }
 
 void SpaceView::cancel() {

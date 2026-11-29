@@ -3,7 +3,6 @@
 #include <QKeyEvent>
 #include <QMouseEvent>
 #include <QStyle>
-#include <cctype>
 #include <charconv>
 #include <cmath>
 #include <string>
@@ -74,22 +73,16 @@ void ValueField::showCursor() { setCursor(number_ && !hasFocus() ? Qt::SizeHorCu
 // formula, or a number in another unit, is not one to drag.
 std::optional<double> ValueField::typedNumber() const {
     const std::string typed = text().trimmed().toStdString();
-    // An optional sign, digits and a decimal point, as a person writes a number: not "nan", "inf"
-    // or an exponent, which from_chars would take.
-    std::size_t end = 0;
-    std::size_t digits = 0;
-    if (end < typed.size() && (typed[end] == '-' || typed[end] == '+')) ++end;
-    while (end < typed.size() && std::isdigit(static_cast<unsigned char>(typed[end]))) ++end, ++digits;
-    if (end < typed.size() && typed[end] == '.') {
-        ++end;
-        while (end < typed.size() && std::isdigit(static_cast<unsigned char>(typed[end]))) ++end, ++digits;
-    }
-    if (digits == 0) return std::nullopt;
-    // from_chars reads a point as the decimal sign whatever the system's language is; it takes no "+".
-    const char* const first = typed.data() + (typed.front() == '+' ? 1 : 0);
+    if (typed.starts_with("+-")) return std::nullopt;
+    // An optional sign, digits and a decimal point, as a person writes a number. from_chars reads the
+    // point as the decimal sign whatever the system's language is, and takes no "+"; "fixed" leaves an
+    // exponent unread, and "inf" and "nan", which it reads, are no numbers to drag.
+    const char* const first = typed.data() + (typed.starts_with('+') ? 1 : 0);
+    const char* const end = typed.data() + typed.size();
     double value = 0.0;
-    if (std::from_chars(first, typed.data() + end, value).ec != std::errc{}) return std::nullopt;
-    const std::string after = QString::fromStdString(typed.substr(end)).trimmed().toStdString();
+    const auto [stopped, error] = std::from_chars(first, end, value, std::chars_format::fixed);
+    if (error != std::errc{} || !std::isfinite(value)) return std::nullopt;
+    const std::string after = QString::fromStdString(std::string(stopped, end)).trimmed().toStdString();
     const std::string unit = formatValue(1.0, unit_);  // "1 cm": what follows the number
     const std::string own = unit.substr(unit.find(' ') == std::string::npos ? unit.size() : unit.find(' ') + 1);
     if (!after.empty() && after != own) return std::nullopt;

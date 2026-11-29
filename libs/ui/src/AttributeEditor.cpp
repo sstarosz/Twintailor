@@ -20,6 +20,7 @@
 
 #include <cmath>
 
+#include "twintailor/core/Find.h"
 #include "twintailor/core/Text.h"
 #include "twintailor/ui/ValueField.h"
 #include "Icons.h"
@@ -55,25 +56,23 @@ bool appliedLast(const OpData& op) {
     return mirror && mirror->appliedLast;
 }
 
-// A layer's value at a glance: its first field with its unit.
-QString summaryOf(const OpData& op, const Document& doc, const Result& shapes) {
+// A layer's value at a glance: its first field with its unit, and a rectangle's two.
+QString summaryOf(const OpData& op, const Result& shapes) {
     if (appliedLast(op)) return "on top";
     const std::vector<Field> all = fields(op);
     if (all.empty()) return {};
     const std::optional<double> value = valueOf(all[0].value, shapes);
     if (!value) return "?";
-    QString text = QString::fromStdString(formatValue(*value, all[0].unit));
-    if (all.size() == 2 && all[0].unit == Unit::Length && all[1].unit == Unit::Length && std::string_view(label(op)) == "Rectangle")
+    if (std::holds_alternative<Rect>(op))
         if (const std::optional<double> second = valueOf(all[1].value, shapes))
-            text = QString::fromStdString(formatValue(*value, Unit::None) + " × " + formatValue(*second, Unit::Length));
-    (void)doc;
-    return text;
+            return QString::fromStdString(formatValue(*value, Unit::None) + " × " + formatValue(*second, Unit::Length));
+    return QString::fromStdString(formatValue(*value, all[0].unit));
 }
 
 // The colour of a layer's summary: a value set by a formula is in the formula colour.
 QString summaryStyleOf(const OpData& op) {
-    const bool driven = !fields(op).empty() && !asNumber(fields(op)[0].value);
-    return QString("color: %1").arg((driven ? theme::formula : theme::quiet).name());
+    const std::vector<Field> all = fields(op);
+    return theme::textColour(!all.empty() && !asNumber(all[0].value) ? theme::formula : theme::quiet);
 }
 
 // What a layer uses and chooses, in words: when it changes (undo, a choice),
@@ -99,6 +98,13 @@ QString cardStyle(const QString& selector, bool open, bool lookedBackTo) {
         .arg(selector, open ? theme::header.name() : theme::panel.name(), (lookedBackTo ? theme::cardEdgeViewed : open ? theme::cardEdgeOpen : theme::cardEdge).name());
 }
 
+// A name before what it names, quieter than it.
+QLabel* quietLabel(const QString& words, QWidget* parent) {
+    auto* label = new QLabel(words, parent);
+    label->setStyleSheet(theme::textColour(theme::quiet));
+    return label;
+}
+
 QToolButton* smallButton(Icon picture, QColor colour, const QString& tip, QWidget* parent) {
     auto* button = new QToolButton(parent);
     button->setIcon(icon(picture, colour));
@@ -118,96 +124,60 @@ AttributeEditor::AttributeEditor(QWidget* parent) : QScrollArea(parent) {
     column->setContentsMargins(0, 0, 0, 0);
     column->setSpacing(0);
 
-    // Where it is in space: lengths in cm, turns in degrees.
-    spaceSection_ = new Section("In space", page_);
-    auto* space = new QGridLayout(spaceSection_->content());
-    space->setContentsMargins(8, 6, 8, 6);
-    space->setSpacing(4);
-    // As in Maya: one row per attribute, its name on the left and its numbers
-    // side by side, without saying which axis each is (the tooltip does).
-    const char* spaceRows[] = {"Position", "Rotation", "Wrap"};
-    for (int row = 0; row < 3; ++row) {
-        auto* label = new QLabel(spaceRows[row], spaceSection_->content());
-        label->setStyleSheet(QString("color: %1").arg(theme::quiet.name()));
-        space->addWidget(label, row, 0);
-    }
-    space->setColumnStretch(1, 1);
-    space->setColumnStretch(2, 1);
-    space->setColumnStretch(3, 1);
-    // Position x y z, rotation turn tilt roll, wrap alone; a pull sideways changes half a
-    // centimetre or a degree a pixel.
-    struct InSpace {
-        session::SpaceField field;
+    // A number of the panel's place, and where it stands among its section's rows.
+    struct Number {
+        std::variant<session::TableField, session::SpaceField> field;
         const char* tip;
         Unit unit;
-        double dragStep;
         int row, place;
     };
+    // As in Maya: one row per attribute, its name on the left and its numbers side by side, without
+    // saying which axis each is (the tooltip does). A pull sideways changes half a centimetre or a
+    // degree a pixel.
+    const auto placeSection = [&](const char* title, std::initializer_list<const char*> names, std::initializer_list<Number> numbers,
+                                  std::vector<ValueField*>& made) {
+        auto* section = new Section(title, page_);
+        auto* grid = new QGridLayout(section->content());
+        grid->setContentsMargins(8, 6, 8, 6);
+        grid->setSpacing(4);
+        int row = 0;
+        for (const char* name : names) grid->addWidget(quietLabel(name, section->content()), row++, 0);
+        for (int place = 1; place <= 3; ++place) grid->setColumnStretch(place, 1);
+        for (const Number& number : numbers) {
+            auto* field = new ValueField(number.unit, section->content());
+            field->setToolTip(number.tip);
+            grid->addWidget(field, number.row, 1 + number.place);
+            made.push_back(field);
+            field->setDragStep(number.unit == Unit::Length ? 0.5 : 1.0);
+            connect(field, &ValueField::typed, this, [this, which = number.field](QString text) {
+                if (panel_) emit placeTyped({*panel_, which}, text);
+            });
+            connect(field, &ValueField::dragged, this, [this, which = number.field](double value, session::DragPhase phase) {
+                if (panel_) emit placeDragged({*panel_, which}, value, phase);
+            });
+        }
+        section->setOpen(false);
+        column->addWidget(section);
+        return section;
+    };
+    // Lengths in cm, turns in degrees. Each section's numbers are in the order of its fields.
     using session::SpaceField;
-    for (const InSpace& in : {InSpace{SpaceField::X, "x", Unit::Length, 0.5, 0, 0}, InSpace{SpaceField::Y, "y", Unit::Length, 0.5, 0, 1},
-                              InSpace{SpaceField::Z, "z", Unit::Length, 0.5, 0, 2}, InSpace{SpaceField::Turn, "Turn (about y)", Unit::Angle, 1.0, 1, 0},
-                              InSpace{SpaceField::Tilt, "Tilt", Unit::Angle, 1.0, 1, 1}, InSpace{SpaceField::Roll, "Roll", Unit::Angle, 1.0, 1, 2},
-                              InSpace{SpaceField::Wrap, "Wrap", Unit::Angle, 1.0, 2, 0}}) {
-        auto* field = new ValueField(in.unit, spaceSection_->content());
-        field->setToolTip(in.tip);
-        space->addWidget(field, in.row, 1 + in.place);
-        space_.push_back(field);
-        field->setDragStep(in.dragStep);
-        connect(field, &ValueField::typed, this, [this, which = in.field](QString text) {
-            if (panel_) emit spaceTyped(*panel_, which, text);
-        });
-        connect(field, &ValueField::dragged, this, [this, which = in.field](double value, session::DragPhase phase) {
-            if (panel_) emit spaceDragged(*panel_, which, value, phase);
-        });
-    }
-    spaceSection_->setOpen(false);
-    column->addWidget(spaceSection_);
-
-    tableSection_ = new Section("On the table", page_);
-    auto* table = new QGridLayout(tableSection_->content());
-    table->setContentsMargins(8, 6, 8, 6);
-    table->setSpacing(4);
-    for (int row = 0; row < 2; ++row) {
-        auto* label = new QLabel(row == 0 ? "Position" : "Rotation", tableSection_->content());
-        label->setStyleSheet(QString("color: %1").arg(theme::quiet.name()));
-        table->addWidget(label, row, 0);
-    }
-    table->setColumnStretch(1, 1);
-    table->setColumnStretch(2, 1);
-    table->setColumnStretch(3, 1);
-    struct OnTable {
-        session::TableField field;
-        const char* tip;
-        Unit unit;
-        double dragStep;
-        int row, place;
-    };
+    spaceSection_ = placeSection("In space", {"Position", "Rotation", "Wrap"},
+                                 {{SpaceField::X, "x", Unit::Length, 0, 0}, {SpaceField::Y, "y", Unit::Length, 0, 1}, {SpaceField::Z, "z", Unit::Length, 0, 2},
+                                  {SpaceField::Turn, "Turn (about y)", Unit::Angle, 1, 0}, {SpaceField::Tilt, "Tilt", Unit::Angle, 1, 1},
+                                  {SpaceField::Roll, "Roll", Unit::Angle, 1, 2}, {SpaceField::Wrap, "Wrap", Unit::Angle, 2, 0}},
+                                 space_);
     using session::TableField;
-    for (const OnTable& on : {OnTable{TableField::X, "x", Unit::Length, 0.5, 0, 0}, OnTable{TableField::Y, "y", Unit::Length, 0.5, 0, 1},
-                              OnTable{TableField::Angle, "Angle", Unit::Angle, 1.0, 1, 0}}) {
-        auto* field = new ValueField(on.unit, tableSection_->content());
-        field->setToolTip(on.tip);
-        table->addWidget(field, on.row, 1 + on.place);
-        table_.push_back(field);
-        field->setDragStep(on.dragStep);
-        connect(field, &ValueField::typed, this, [this, which = on.field](QString text) {
-            if (panel_) emit tableTyped(*panel_, which, text);
-        });
-        connect(field, &ValueField::dragged, this, [this, which = on.field](double value, session::DragPhase phase) {
-            if (panel_) emit tableDragged(*panel_, which, value, phase);
-        });
-    }
-    tableSection_->setOpen(false);
-    column->addWidget(tableSection_);
+    tableSection_ = placeSection("On the table", {"Position", "Rotation"},
+                                 {{TableField::X, "x", Unit::Length, 0, 0}, {TableField::Y, "y", Unit::Length, 0, 1}, {TableField::Angle, "Angle", Unit::Angle, 1, 0}},
+                                 table_);
 
     // How fine this panel's cloth is. What the mesh came to is shown beneath.
     particlesSection_ = new Section("Particles", page_);
     auto* particles = new QGridLayout(particlesSection_->content());
     particles->setContentsMargins(8, 6, 8, 6);
     particles->setSpacing(4);
-    auto* distanceLabel = new QLabel("Distance", particlesSection_->content());
-    distanceLabel->setStyleSheet(QString("color: %1").arg(theme::quiet.name()));
-    particles->addWidget(distanceLabel, 0, 0);
+    particles->addWidget(quietLabel("Distance", particlesSection_->content()), 0, 0);
     distance_ = new ValueField(Unit::Length, particlesSection_->content());
     distance_->setObjectName("particleDistance");
     distance_->setToolTip("Roughly how far apart this panel's cloth particles are. Smaller is finer and slower. Where a seam joins panels of different distances, the finer one is used.");
@@ -220,9 +190,8 @@ AttributeEditor::AttributeEditor(QWidget* parent) : QScrollArea(parent) {
     connect(distance_, &ValueField::dragged, this, [this](double value, session::DragPhase phase) {
         if (panel_) emit particleDistanceDragged(*panel_, value, phase);
     });
-    meshCounts_ = new QLabel(particlesSection_->content());
+    meshCounts_ = quietLabel({}, particlesSection_->content());
     meshCounts_->setObjectName("meshCounts");
-    meshCounts_->setStyleSheet(QString("color: %1").arg(theme::quiet.name()));
     particles->addWidget(meshCounts_, 1, 0, 1, 2);
     particlesSection_->setOpen(false);
     column->addWidget(particlesSection_);
@@ -419,16 +388,16 @@ void AttributeEditor::rebuildSeams(const Document& doc, const Result& shapes) {
         auto* sew = new QLabel(card);
         sew->setPixmap(icon(Icon::Sew, row.broken ? theme::error : theme::seam).pixmap(16, 16));
         auto* partner = new QLabel(row.partner, card);
-        partner->setStyleSheet(QString("color: %1").arg((row.broken ? theme::error : theme::seam).name()));
+        partner->setStyleSheet(theme::textColour(row.broken ? theme::error : theme::seam));
         // Uneven lengths in orange, so a gathered seam stands out from an even one.
         const QColor said = row.broken ? theme::error : row.uneven ? theme::uneven : theme::text;
         auto* lengths = new QLabel(row.lengths, card);
         lengths->setObjectName("seamLengths");
         lengths->setWordWrap(true);
-        lengths->setStyleSheet(QString("color: %1").arg(said.name()));
+        lengths->setStyleSheet(theme::textColour(said));
         auto* gathered = new QLabel(row.gathered, card);
         gathered->setWordWrap(true);
-        gathered->setStyleSheet(QString("color: %1").arg((row.uneven ? theme::uneven : theme::quiet).name()));
+        gathered->setStyleSheet(theme::textColour(row.uneven ? theme::uneven : theme::quiet));
         // Checked: start meets start, which twists the pieces.
         auto* reversed = new QToolButton(card);
         reversed->setObjectName("reversed");
@@ -455,7 +424,7 @@ void AttributeEditor::rebuildSeams(const Document& doc, const Result& shapes) {
             open = new QLabel(card);
             open->setObjectName("seamOpen");
             open->setWordWrap(true);
-            open->setStyleSheet(QString("color: %1").arg(theme::error.name()));
+            open->setStyleSheet(theme::textColour(theme::error));
             open->hide();
             grid->addWidget(open, 2, 1, 1, 2);
         }
@@ -470,8 +439,8 @@ void AttributeEditor::reverseSeam(SeamId seam, bool reversed) { emit seamReverse
 void AttributeEditor::rebuildLayers(const Document& doc, const Result& shapes) {
     // Newest on top; a mirror applied last is on top of everything.
     std::vector<OpId> order = doc.operations(*panel_);
-    std::reverse(order.begin(), order.end());
-    std::stable_partition(order.begin(), order.end(), [&](OpId op) { return appliedLast(doc.get(op)); });
+    std::ranges::reverse(order);
+    std::ranges::stable_partition(order, [&](OpId op) { return appliedLast(doc.get(op)); });
     const std::vector<OpId> made = doc.operations(*panel_);  // oldest first: the order they are applied in
     // What each layer's problem is now, if it has one.
     std::vector<std::pair<OpId, QString>> problems;
@@ -493,7 +462,7 @@ void AttributeEditor::rebuildLayers(const Document& doc, const Result& shapes) {
         // Everything is made, laid out and then painted at once, so that the rows never show blank.
         page_->setUpdatesEnabled(false);
         shownLayers_ = signature;
-        layers_ = order;
+        rows_.clear();
         made_ = made;
         onTop_.clear();
         for (OpId op : order)
@@ -507,15 +476,14 @@ void AttributeEditor::rebuildLayers(const Document& doc, const Result& shapes) {
             delete item;
         }
         openFields_.clear();
-        summaries_.clear();
         const OpId base = made.empty() ? OpId{} : made.front();
-        const auto indexOf = [&](OpId op) { return static_cast<int>(std::find(made.begin(), made.end(), op) - made.begin()); };
+        const auto indexOf = [&](OpId op) { return static_cast<int>(std::ranges::find(made, op) - made.begin()); };
         const int viewedIndex = viewed_ ? indexOf(*viewed_) : static_cast<int>(made.size());
         if (viewed_) {
             // Looking back: say so, and how to come back.
             auto* words = new QLabel("Showing an earlier step  ·  Esc shows all", layerPage_);
             words->setContentsMargins(6, 2, 2, 4);
-            words->setStyleSheet(QString("color: %1").arg(theme::formula.name()));
+            words->setStyleSheet(theme::textColour(theme::formula));
             layerRows_->addWidget(words);
         }
         for (OpId op : order) {
@@ -556,16 +524,15 @@ void AttributeEditor::rebuildLayers(const Document& doc, const Result& shapes) {
             // Taken by its name and moved; the base shape and a mirror applied last stay where they are.
             if (op != base && !appliedLast(operation)) {
                 name->setCursor(Qt::OpenHandCursor);
-                name->setProperty("layer", op.value);
                 name->installEventFilter(this);
             }
             connect(name, &QPushButton::clicked, this, [this, op] {
                 if (QGuiApplication::keyboardModifiers() & Qt::AltModifier) viewStep(op);
                 else toggleLayer(op);
             });
-            auto* summary = new QLabel(summaryOf(operation, doc, shapes), box);
+            auto* summary = new QLabel(summaryOf(operation, shapes), box);
             summary->setStyleSheet(summaryStyleOf(operation));
-            summaries_.push_back({op, summary});
+            rows_.push_back({op, box, name, summary});
             // The base shape stays first and stays.
             QToolButton* bin = smallButton(Icon::Delete, theme::quiet, "Remove this layer", box);
             bin->setObjectName("remove");
@@ -580,7 +547,7 @@ void AttributeEditor::rebuildLayers(const Document& doc, const Result& shapes) {
                 why->setObjectName("problem");
                 why->setWordWrap(true);
                 why->setContentsMargins(26, 0, 8, 2);
-                why->setStyleSheet(QString("color: %1").arg(theme::error.name()));
+                why->setStyleSheet(theme::textColour(theme::error));
                 boxColumn->addWidget(why);
             }
             if (showsFields) {
@@ -709,16 +676,22 @@ void AttributeEditor::rebuildLayers(const Document& doc, const Result& shapes) {
         // Same rows: only the values change, and the open fields keep what is being typed.
         for (const OpenField& open : openFields_)
             if (doc.contains(open.layer)) open.value->show(fields(doc.get(open.layer))[open.id.index].value, doc, shapes);
-        for (const LayerSummary& one : summaries_) {
-            if (!doc.contains(one.layer)) continue;
-            const QString words = summaryOf(doc.get(one.layer), doc, shapes), style = summaryStyleOf(doc.get(one.layer));
-            if (one.label->text() != words) one.label->setText(words);
-            if (one.label->styleSheet() != style) one.label->setStyleSheet(style);
+        for (const LayerRow& row : rows_) {
+            if (!doc.contains(row.layer)) continue;
+            const QString words = summaryOf(doc.get(row.layer), shapes), style = summaryStyleOf(doc.get(row.layer));
+            if (row.summary->text() != words) row.summary->setText(words);
+            if (row.summary->styleSheet() != style) row.summary->setStyleSheet(style);
         }
     }
 }
 
-bool AttributeEditor::isOpen(OpId layer) const { return std::find(closed_.begin(), closed_.end(), layer) == closed_.end(); }
+std::vector<OpId> AttributeEditor::layersShown() const {
+    std::vector<OpId> shown;
+    for (const LayerRow& row : rows_) shown.push_back(row.layer);
+    return shown;
+}
+
+bool AttributeEditor::isOpen(OpId layer) const { return !std::ranges::contains(closed_, layer); }
 
 void AttributeEditor::openLayer(OpId layer) {
     if (isOpen(layer)) return;
@@ -727,7 +700,7 @@ void AttributeEditor::openLayer(OpId layer) {
 
 void AttributeEditor::toggleLayer(OpId layer) {
     if (isOpen(layer)) closed_.push_back(layer);
-    else closed_.erase(std::find(closed_.begin(), closed_.end(), layer));
+    else std::erase(closed_, layer);
     shownLayers_.clear();
     emit layerOpened();
 }
@@ -736,37 +709,33 @@ void AttributeEditor::switchLayer(OpId layer, bool on) { emit layerSwitched(laye
 
 void AttributeEditor::moveLayer(OpId layer, std::size_t to) { emit layerMoved(layer, to); }
 
-QRect AttributeEditor::rowOf(OpId layer) const {
-    const QString name = QString("layer%1").arg(layer.value);
-    for (int i = 0; i < layerRows_->count(); ++i)
-        if (const QWidget* row = layerRows_->itemAt(i)->widget(); row && row->objectName() == name) return layerRows_->itemAt(i)->geometry();
-    return {};
+QRect AttributeEditor::placeOf(OpId layer) const {
+    const LayerRow* row = findBy(rows_, layer, &LayerRow::layer);
+    return row ? layerRows_->itemAt(layerRows_->indexOf(row->card))->geometry() : QRect();
 }
 
 // Where a dragged layer lands is read off the rows as the layout places them (not
 // as they slide): the free rows whose middle is above `y` are newer than it, the
 // rest older. A mirror applied last never moves, and nothing goes below the base.
 std::optional<AttributeEditor::Drop> AttributeEditor::dropAt(OpId layer, int y) const {
-    std::vector<OpId> rows;  // the other layers that can be passed, newest first
-    for (OpId op : layers_)
-        if (!(op == layer) && std::find(onTop_.begin(), onTop_.end(), op) == onTop_.end()) rows.push_back(op);
-    if (rows.empty()) return std::nullopt;
+    std::vector<OpId> passed;  // the other layers that can be passed, newest first
+    for (const LayerRow& row : rows_)
+        if (!(row.layer == layer) && !std::ranges::contains(onTop_, row.layer)) passed.push_back(row.layer);
+    if (passed.empty()) return std::nullopt;
     std::size_t newer = 0;
-    while (newer + 1 < rows.size() && rowOf(rows[newer]).center().y() < y) ++newer;
+    while (newer + 1 < passed.size() && placeOf(passed[newer]).center().y() < y) ++newer;
     std::vector<OpId> others = made_;  // without the dragged one: where it goes is counted among these
-    others.erase(std::remove(others.begin(), others.end(), layer), others.end());
+    std::erase(others, layer);
     // Right after the newest layer that stays older.
-    return Drop{static_cast<std::size_t>(std::find(others.begin(), others.end(), rows[newer]) - others.begin()) + 1, rows[newer]};
+    return Drop{static_cast<std::size_t>(std::ranges::find(others, passed[newer]) - others.begin()) + 1, passed[newer]};
 }
 
 // The dragged row moves to just above `above` in the layout and every row that
 // has to move slides to its new place, so that the gap follows the mouse.
 void AttributeEditor::makeRoom(QWidget* row, OpId above) {
-    const QString aboveName = QString("layer%1").arg(above.value);
-    QWidget* target = nullptr;
-    for (int i = 0; i < layerRows_->count(); ++i)
-        if (QWidget* other = layerRows_->itemAt(i)->widget(); other && other->objectName() == aboveName) target = other;
-    if (!target || layerRows_->indexOf(row) == layerRows_->indexOf(target) - 1) return;
+    const LayerRow* found = findBy(rows_, above, &LayerRow::layer);
+    if (!found || layerRows_->indexOf(row) == layerRows_->indexOf(found->card) - 1) return;
+    QWidget* target = found->card;
     std::vector<std::pair<QWidget*, QPoint>> before;
     for (int i = 0; i < layerRows_->count(); ++i)
         if (QWidget* other = layerRows_->itemAt(i)->widget()) before.push_back({other, other->pos()});
@@ -798,7 +767,7 @@ void AttributeEditor::endDrag(bool drop) {
     if (!was.started) return;
     QGuiApplication::restoreOverrideCursor();
     if (was.row) was.row->setGraphicsEffect(nullptr);  // the gap is full again, where it will land
-    const std::size_t now = static_cast<std::size_t>(std::find(made_.begin(), made_.end(), was.layer) - made_.begin());
+    const auto now = static_cast<std::size_t>(std::ranges::find(made_, was.layer) - made_.begin());
     // Reported after this event: the rows are made again, and this button goes with them.
     const auto later = [this](auto what) { QMetaObject::invokeMethod(this, what, Qt::QueuedConnection); };
     if (drop && was.drop && was.drop->to != now) later([this, layer = was.layer, to = was.drop->to] { moveLayer(layer, to); });
@@ -806,9 +775,9 @@ void AttributeEditor::endDrag(bool drop) {
 }
 
 bool AttributeEditor::eventFilter(QObject* watched, QEvent* event) {
-    const QVariant layerOf = watched->property("layer");
-    if (!layerOf.isValid()) return QScrollArea::eventFilter(watched, event);
-    const OpId layer{layerOf.toUInt()};
+    const LayerRow* taken = findBy(rows_, watched, &LayerRow::name);
+    if (!taken) return QScrollArea::eventFilter(watched, event);
+    const OpId layer = taken->layer;
     const QEvent::Type type = event->type();
     if (type != QEvent::MouseButtonPress && type != QEvent::MouseMove && type != QEvent::MouseButtonRelease) return false;
     const auto* mouse = static_cast<QMouseEvent*>(event);
@@ -817,8 +786,7 @@ bool AttributeEditor::eventFilter(QObject* watched, QEvent* event) {
         dragging_ = Dragging{.layer = layer, .from = where};
     } else if (type == QEvent::MouseMove && dragging_ && (mouse->buttons() & Qt::LeftButton)) {
         if (!dragging_->started && (where - dragging_->from).manhattanLength() >= QGuiApplication::styleHints()->startDragDistance()) {
-            QWidget* row = layerPage_->findChild<QWidget*>(QString("layer%1").arg(layer.value));
-            if (!row) return false;
+            QWidget* row = taken->card;
             dragging_->started = true;
             dragging_->row = row;
             dragging_->grabbed = layerPage_->mapFromGlobal(dragging_->from).y() - row->y();

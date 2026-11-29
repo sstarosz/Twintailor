@@ -13,7 +13,7 @@ namespace twintailor::ui {
 
 enum class Icon {
     Select, Move, Rotate, Scale, Rectangle, Circle, Ring, Point, Curve, Line, Mirror, Cut, Split, Sew, Pull,
-    Undo, Redo, Play, Pause, Reset, Body, Avatar, Mesh, Grid, Lengths, Fit,
+    Undo, Redo, Play, Pause, Reset, Body, Mesh, Lengths,
     SpaceOnly, TableOnly, SideBySide, Stacked, Eye, EyeShut, Lock, Plus, Copy, Instance, Delete, Folder, Twist,
     Active, Inactive, Solid, SeeThrough,
 };

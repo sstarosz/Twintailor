@@ -16,7 +16,6 @@
 #include <QMessageBox>
 #include <QProgressBar>
 #include <QPushButton>
-#include <QSaveFile>
 #include <QScreen>
 #include <QSettings>
 #include <QShortcut>
@@ -25,18 +24,14 @@
 #include <QTimer>
 #include <QToolBar>
 #include <QUuid>
-#include <chrono>
-#include <thread>
+#include <algorithm>
 
-#include "twintailor/core/Drawing.h"
 #include "twintailor/core/File.h"
 #include "twintailor/core/Text.h"
 #include "twintailor/session/CrashDump.h"
 #include "twintailor/session/CrashReport.h"
 #include "twintailor/session/Samples.h"
 #include "twintailor/sim/AvatarImport.h"
-#include "twintailor/sim/Body.h"
-#include "twintailor/sim/Layout.h"
 #include "twintailor/sim/ObjRead.h"
 #include "twintailor/ui/AttributeEditor.h"
 #include "twintailor/ui/AvatarDialog.h"
@@ -67,6 +62,7 @@ QString assetsFolder() { return QCoreApplication::applicationDirPath() + "/asset
 // The names the folders are kept under in the settings file, in MainWindow::Files' order.
 constexpr std::array<const char*, 3> folderKeys = {"patternFolder", "avatarFolder", "exportFolder"};
 constexpr const char* markInstancesKey = "instancesInViolet";
+constexpr const char* patternFiles = "Patterns (*.twintail)";
 
 // A file named in a folder; the name alone where there is no folder to name.
 QString inFolder(const QString& folder, const QString& name) { return folder.isEmpty() ? name : QDir(folder).filePath(name); }
@@ -160,11 +156,11 @@ MainWindow::MainWindow(session::Threading threading, QWidget* parent) : QMainWin
     help_->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
     pointerAt_ = new QLabel(this);
     pointerAt_->setObjectName("pointerAt");
-    pointerAt_->setStyleSheet(QString("color: %1").arg(theme::quiet.name()));
+    pointerAt_->setStyleSheet(theme::textColour(theme::quiet));
     frameTimesLine_ = new QLabel(this);
     frameTimesLine_->setObjectName("frameTimes");
     frameTimesLine_->setMinimumWidth(1);  // whole where there is room; cut, after the help line, where there is not
-    frameTimesLine_->setStyleSheet(QString("color: %1").arg(theme::quiet.name()));
+    frameTimesLine_->setStyleSheet(theme::textColour(theme::quiet));
     frameTimesLine_->hide();
     clock_.start();
     statusBar()->addWidget(help_, 1);
@@ -189,20 +185,16 @@ MainWindow::MainWindow(session::Threading threading, QWidget* parent) : QMainWin
         useTool(tool);
         say(QString(nameOf(tool)) + ": " + hintFor(tool));
     });
-    connect(shelf_->undo(), &QAction::triggered, this, [this] {
-        if (!session_.undo()) return;
+    // Undo and redo: what was half done is dropped, and what is shown follows.
+    const auto stepped = [this](bool moved) {
+        if (!moved) return;
         stopPicking();
         drafting_.forget(session_.document());
         table_->cancel();
         refresh();
-    });
-    connect(shelf_->redo(), &QAction::triggered, this, [this] {
-        if (!session_.redo()) return;
-        stopPicking();
-        drafting_.forget(session_.document());
-        table_->cancel();
-        refresh();
-    });
+    };
+    connect(shelf_->undo(), &QAction::triggered, this, [this, stepped] { stepped(session_.undo()); });
+    connect(shelf_->redo(), &QAction::triggered, this, [this, stepped] { stepped(session_.redo()); });
     connect(shelf_->simulate(), &QAction::toggled, this, [this](bool on) {
         session_.simulate(on);
         // What a drag on the cloth does changes with Play and Pause.
@@ -304,11 +296,8 @@ MainWindow::MainWindow(session::Threading threading, QWidget* parent) : QMainWin
     connect(attributes_, &AttributeEditor::fieldDragged, this, [this](OpId layer, FieldId id, double value, session::DragPhase phase) {
         if (session_.document().contains(layer)) dragField(phase, session::SetField{session::OperationField{layer, id}, Expr(value)});
     });
-    connect(attributes_, &AttributeEditor::spaceDragged, this, [this](PanelId panel, session::SpaceField field, double value, session::DragPhase phase) {
-        if (session_.document().contains(panel)) dragField(phase, session::SetField{session::PanelField{panel, field}, Expr(value)});
-    });
-    connect(attributes_, &AttributeEditor::tableDragged, this, [this](PanelId panel, session::TableField field, double value, session::DragPhase phase) {
-        if (session_.document().contains(panel)) dragField(phase, session::SetField{session::PanelField{panel, field}, Expr(value)});
+    connect(attributes_, &AttributeEditor::placeDragged, this, [this](session::PanelField place, double value, session::DragPhase phase) {
+        if (session_.document().contains(place.panel)) dragField(phase, session::SetField{place, Expr(value)});
     });
     connect(parameters_, &ParametersPanel::renamed, this, [this](Param parameter, QString name) {
         onceShown([this, parameter, wanted = name.toStdString()] {
@@ -395,10 +384,7 @@ MainWindow::MainWindow(session::Threading threading, QWidget* parent) : QMainWin
         // The anchor shown is the one the document has, whether or not the change was taken.
         const SetLength::Keeping now = std::get<SetLength>(session_.document().get(layer)).keeping;
         table_->showKeeping(now);
-        const QString word = table_->anchorWord(now);
-        say(now == SetLength::Keeping::Middle ? "Midpoint fixed · both ends move. Enter applies, Esc cancels."
-                                              : word + " end fixed · the other end moves. Enter applies, Esc cancels.",
-            !done);
+        say(endsSaid(now) + ". Enter applies, Esc cancels.", !done);
         refresh();
     });
     connect(table_, &TableView::lengthEdited, this, [this](OpId layer, FieldId id, QString text) { previewLength(layer, id, text); });
@@ -408,11 +394,11 @@ MainWindow::MainWindow(session::Threading threading, QWidget* parent) : QMainWin
         say({});
     });
     connect(table_, &TableView::lengthCancelled, this, [this] { cancelLength(); });
-    connect(attributes_, &AttributeEditor::spaceTyped, this, [this](PanelId panel, session::SpaceField field, QString text) {
-        onceShown([this, panel, field, text] { typed({panel, field}, text, attributes_->spaceField(field)); });
-    });
-    connect(attributes_, &AttributeEditor::tableTyped, this, [this](PanelId panel, session::TableField field, QString text) {
-        onceShown([this, panel, field, text] { typed({panel, field}, text, attributes_->tableField(field)); });
+    connect(attributes_, &AttributeEditor::placeTyped, this, [this](session::PanelField place, QString text) {
+        onceShown([this, place, text] {
+            const auto* inSpace = std::get_if<session::SpaceField>(&place.field);
+            typed(place, text, inSpace ? attributes_->spaceField(*inSpace) : attributes_->tableField(std::get<session::TableField>(place.field)));
+        });
     });
     connect(outliner_, &Outliner::copyRequested, this, [this](PanelId panel) { on(session::AddBeside{panel, session::Follow::Copy}); });
     // Instances and their seams are made for every selected panel; the rest of the shelf acts on the shown one.
@@ -505,15 +491,12 @@ void MainWindow::buildMenus() {
     })->setObjectName("fileNew");
     item(file, "Open…", QKeySequence::Open, this, [this] {
         if (!mayDiscard("opening another pattern")) return;
-        const QString path = QFileDialog::getOpenFileName(this, "Open", folderFor(Files::Patterns), "Patterns (*.twintail)");
+        const QString path = QFileDialog::getOpenFileName(this, "Open", folderFor(Files::Patterns), patternFiles);
         if (!path.isEmpty()) openFile(path);
     })->setObjectName("fileOpen");
     item(file, "Save", QKeySequence::Save, this, [this] { save(); })->setObjectName("fileSave");
     item(file, "Save as…", QKeySequence::SaveAs, this, [this] {
-        if (!takeWhatIsTyped()) return;
-        const QString path =
-            QFileDialog::getSaveFileName(this, "Save as", inFolder(folderFor(Files::Patterns), title_ + ".twintail"), "Patterns (*.twintail)");
-        if (!path.isEmpty()) saveAs(path);
+        if (takeWhatIsTyped()) saveWhereAsked("Save as");
     })->setObjectName("fileSaveAs");
     exportAction_ = item(file, "Export OBJ…", QKeySequence("Ctrl+E"), this, [this] {
         if (!takeWhatIsTyped()) return;
@@ -655,19 +638,9 @@ bool MainWindow::exportObj(const QString& path) {
         say(QString::fromStdString(obj.error()), true);
         return false;
     }
-    // Written beside the file and then put in its place: one that fails leaves the old file.
-    // Another program may hold the file for a moment, so a replacing that fails is tried
-    // again after growing waits, about half a second in all, as twintailor::save does.
-    const auto size = static_cast<qint64>(obj->text.size());
-    for (std::chrono::milliseconds wait{1};; wait *= 2) {
-        QSaveFile file(path);
-        const bool written = file.open(QIODevice::WriteOnly) && file.write(obj->text.data(), size) == size;
-        if (written && file.commit()) break;
-        if (!written || wait > std::chrono::milliseconds{256}) {
-            say(QString("Could not write %1 (%2). Choose another place and export again.").arg(QDir::toNativeSeparators(path), file.errorString()), true);
-            return false;
-        }
-        std::this_thread::sleep_for(wait);
+    if (const std::string problem = twintailor::writeFile(path.toStdString(), obj->text); !problem.empty()) {
+        say(QString("Could not write the OBJ file: %1. Choose another place and export again.").arg(QString::fromStdString(problem)), true);
+        return false;
     }
     QString words = QString("Exported %1 %2 to %3.").arg(obj->panels).arg(obj->panels == 1 ? "panel" : "panels", QDir::toNativeSeparators(path));
     if (obj->leftOut > 0) words += QString(" Left out: %1 hidden.").arg(obj->leftOut);
@@ -678,9 +651,11 @@ bool MainWindow::exportObj(const QString& path) {
 
 bool MainWindow::save() {
     if (!takeWhatIsTyped()) return false;
-    const QString path = path_.isEmpty() ? QFileDialog::getSaveFileName(this, "Save", inFolder(folderFor(Files::Patterns), title_ + ".twintail"),
-                                                                        "Patterns (*.twintail)")
-                                         : path_;
+    return path_.isEmpty() ? saveWhereAsked("Save") : saveAs(path_);
+}
+
+bool MainWindow::saveWhereAsked(const QString& dialog) {
+    const QString path = QFileDialog::getSaveFileName(this, dialog, inFolder(folderFor(Files::Patterns), title_ + ".twintail"), patternFiles);
     return !path.isEmpty() && saveAs(path);
 }
 
@@ -886,13 +861,18 @@ void MainWindow::showUnsaved() {
 }
 
 bool MainWindow::loadAvatar(const QString& path, const AvatarImport& readAs) {
+    const std::optional<BodySurface> file = readChosenAvatar(path);
+    return file && wear(avatarFrom(*file, path, readAs));
+}
+
+std::optional<BodySurface> MainWindow::readChosenAvatar(const QString& path) {
     session_.note("Read an avatar file");
-    const std::expected<BodySurface, QString> file = readSurface(path);
-    if (!file) {
-        say(file.error(), true);
-        return false;
+    std::expected<BodySurface, QString> read = readSurface(path);
+    if (!read) {
+        say(read.error(), true);
+        return std::nullopt;
     }
-    return wear(avatarFrom(*file, path, readAs));
+    return std::move(*read);
 }
 
 void MainWindow::keepSettingsIn(const QString& file) {
@@ -937,12 +917,8 @@ void MainWindow::chooseAvatar(const QString& path) {
     rememberFolder(Files::Avatars, path);
     sayAtOnce("Reading " + QFileInfo(path).fileName() + "…");
     const Waiting waiting;
-    session_.note("Read an avatar file");
-    std::expected<BodySurface, QString> read = readSurface(path);
-    if (!read) {
-        say(read.error(), true);
-        return;
-    }
+    std::optional<BodySurface> read = readChosenAvatar(path);
+    if (!read) return;
     // Read once: kept while the dialog is open, for the preview and for OK.
     const auto file = std::make_shared<const BodySurface>(std::move(*read));
     choosing_ = holdTheRest();  // before the dialog is made: what is its own stays usable
@@ -1191,8 +1167,7 @@ bool MainWindow::answer(const std::expected<void, std::string>& done, ValueField
 
 void MainWindow::typed(OpId layer, FieldId id, const QString& text, ValueField* field) {
     if (!session_.document().contains(layer)) return;
-    const Unit unit = fields(session_.document().get(layer))[id.index].unit;
-    if (const std::optional<Expr> value = read(text, unit, field)) answer(session_.run(session::SetField{session::OperationField{layer, id}, *value}), field);
+    if (const std::optional<Expr> value = read(text, unitOf(layer, id), field)) answer(session_.run(session::SetField{session::OperationField{layer, id}, *value}), field);
 }
 
 void MainWindow::typed(const session::PanelField& place, const QString& text, ValueField* field) {
@@ -1229,7 +1204,7 @@ void MainWindow::refresh() {
     exportAction_->setEnabled(session_.hasGarment());
     for (QAction* onPanel : {shelf_->instance(), shelf_->mirroredInstance(), shelf_->bake(), shelf_->placeFromTable()}) onPanel->setEnabled(selected.has_value());
     const std::vector<PanelId> chosen = drafting_.selection.panels();
-    shelf_->sewAsSource()->setEnabled(std::any_of(chosen.begin(), chosen.end(), [&](PanelId panel) { return doc.contains(panel) && doc.instanceOf(panel); }));
+    shelf_->sewAsSource()->setEnabled(std::ranges::any_of(chosen, [&](PanelId panel) { return doc.contains(panel) && doc.instanceOf(panel); }));
     parameters_->show(doc, shapes);
     // Looking back only at a step of the selected panel.
     if (viewUntil_ && (!selected || !doc.contains(*viewUntil_) || !(doc.panelOf(*viewUntil_) == *selected))) viewUntil_.reset();
@@ -1279,8 +1254,7 @@ void MainWindow::previewLength(OpId layer, FieldId id, const QString& text) {
         table_->showLengthProblem({});
         return;
     }
-    const Unit unit = fields(session_.document().get(layer))[id.index].unit;
-    const std::variant<Expr, TextError> parsed = parseValue(text.toStdString(), unit, session_.document());
+    const std::variant<Expr, TextError> parsed = parseValue(text.toStdString(), unitOf(layer, id), session_.document());
     if (const TextError* problem = std::get_if<TextError>(&parsed)) {
         table_->showLengthProblem(QString::fromStdString(problem->message));
         return;
@@ -1320,9 +1294,15 @@ void MainWindow::cancelLength() {
 
 QString MainWindow::lengthStatus(const session::Outcome::LengthField& what) const {
     if (!what.keeping) return QString::fromStdString("Type the " + what.label + ". Enter applies, Esc cancels.");
-    const QString word = table_->anchorWord(*what.keeping);
-    return (*what.keeping == SetLength::Keeping::Middle ? QString("Midpoint fixed · both ends move") : word + " end fixed · the other end moves") + ". Click another anchor to change it. Enter applies, Esc cancels.";
+    return endsSaid(*what.keeping) + ". Click another anchor to change it. Enter applies, Esc cancels.";
 }
+
+QString MainWindow::endsSaid(SetLength::Keeping keeping) const {
+    if (keeping == SetLength::Keeping::Middle) return "Midpoint fixed · both ends move";
+    return table_->anchorWord(keeping) + " end fixed · the other end moves";
+}
+
+Unit MainWindow::unitOf(OpId layer, FieldId id) const { return fields(session_.document().get(layer))[id.index].unit; }
 
 void MainWindow::on(const session::Gesture& gesture) {
     if (std::holds_alternative<session::CancelDrag>(gesture)) {
@@ -1409,7 +1389,7 @@ void MainWindow::say(const QString& words, bool problem) {
     if (problem) ++problemsSaid_;
     help_->setText(words);
     help_->setToolTip(words);
-    help_->setStyleSheet(QString("color: %1").arg((problem ? theme::error : theme::text).name()));
+    help_->setStyleSheet(theme::textColour(problem ? theme::error : theme::text));
 }
 
 QString MainWindow::helpLine() const { return help_->text(); }

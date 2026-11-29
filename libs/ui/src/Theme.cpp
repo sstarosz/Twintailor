@@ -17,27 +17,30 @@ void apply(QApplication& app) {
     p.setColor(QPalette::PlaceholderText, quiet);
     p.setColor(QPalette::Button, header);
     p.setColor(QPalette::ButtonText, text);
-    p.setColor(QPalette::Highlight, QColor(74, 61, 31));
-    p.setColor(QPalette::HighlightedText, QColor(255, 210, 122));
+    p.setColor(QPalette::Highlight, selectedFill);
+    p.setColor(QPalette::HighlightedText, selectedText);
     p.setColor(QPalette::ToolTipBase, QColor(15, 16, 18));
     p.setColor(QPalette::ToolTipText, text);
-    p.setColor(QPalette::Mid, QColor(58, 61, 68));
+    p.setColor(QPalette::Mid, edge);
     p.setColor(QPalette::Dark, QColor(18, 19, 21));
     p.setColor(QPalette::Disabled, QPalette::Text, quiet.darker(140));
     p.setColor(QPalette::Disabled, QPalette::ButtonText, quiet.darker(140));
     app.setPalette(p);
     // Only what the palette cannot say: dock titles, the shelf, fields.
-    app.setStyleSheet(R"(
-        QDockWidget::title { background: #2b2d32; padding: 4px 8px; }
-        QToolBar#shelfRow { background: #2b2d32; border: 0; spacing: 3px; padding: 4px 6px; }
+    app.setStyleSheet(QString(R"(
+        QDockWidget::title { background: %1; padding: 4px 8px; }
+        QToolBar#shelfRow { background: %1; border: 0; spacing: 3px; padding: 4px 6px; }
         QToolBar#shelfRow QToolButton { border-radius: 6px; padding: 4px; }
-        QToolBar#shelfRow QToolButton:checked { background: #4a3d1f; border: 1px solid #ffbf45; }
-        QLineEdit { border: 1px solid #3a3d44; border-radius: 3px; padding: 1px 6px; }
-        QLineEdit[formula="true"] { color: #39c5bb; border-color: #1f635e; }
-        QLineEdit[refused="true"] { border-color: #ff6b61; }
+        QToolBar#shelfRow QToolButton:checked { background: %2; border: 1px solid %3; }
+        QLineEdit { border: 1px solid %4; border-radius: 3px; padding: 1px 6px; }
+        QLineEdit[formula="true"] { color: %5; border-color: #1f635e; }
+        QLineEdit[refused="true"] { border-color: %6; }
         QPushButton#sectionHeader { text-align: left; background: #26282c; border: 0; border-top: 1px solid #1a1b1e; padding: 4px 8px; font-weight: 600; }
         QStatusBar { background: #121315; }
-    )");
+    )")
+                          .arg(header.name(), selectedFill.name(), selected.name(), edge.name(), formula.name(), error.name()));
 }
+
+QString textColour(const QColor& colour) { return QString("color: %1").arg(colour.name()); }
 
 } // namespace twintailor::ui::theme

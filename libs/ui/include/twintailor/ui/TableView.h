@@ -35,6 +35,7 @@
 class QPainter;
 #include <memory>
 #include <optional>
+#include <span>
 #include <string>
 #include <vector>
 
@@ -207,6 +208,12 @@ private:
 
     const Drawn* chosen() const;
     const Drawn* drawnOf(PanelId panel) const;
+    // The panel a place on the table is in; the selected one where they overlap.
+    const Drawn* under(Vec2 at) const;
+    // Places on the table, where they are on the screen.
+    QPolygonF onScreen(std::span<const Vec2> points) const;
+    // How far, in pixels, a place on the screen is from a point of the table, or from a line through several.
+    double pixelsFrom(QPointF screen, std::span<const Vec2> shape) const;
     std::optional<Offer> offerAt(QPointF screen) const;
     void pressWithTool(QPointF screen, bool snapping);
     std::optional<Reference> choiceAt(QPointF screen) const;
@@ -245,7 +252,7 @@ private:
     std::optional<SeamId> seam_;             // the selected seam
     std::optional<std::size_t> litLinks_;    // the first of its two links in seamLinks_
     // Where the length labels were painted, for a double-click on one.
-    mutable std::vector<std::pair<QRectF, EdgeRef>> lengthLabels_;
+    std::vector<std::pair<QRectF, EdgeRef>> lengthLabels_;
     LengthCard* card_ = nullptr;
     std::optional<session::Outcome::LengthField> typing_;  // the length being typed, while the bar is open
     Pattern ghost_;                                        // the panel as it was when the bar opened
@@ -284,14 +291,14 @@ private:
     QPointF pointer_;
     bool pointerInside_ = false;  // the pointer has moved over the table and not left it since
 
-    // A layer's reference being chosen: the candidates placed on the table.
-    struct Choosing {
-        PanelId panel;
-        Choice::Kind kind;
-        Pattern candidates;
-        friend bool operator==(const Choosing&, const Choosing&) = default;
+    // A layer's reference being chosen: what can be clicked, where it is on the table (a corner is one
+    // point, an edge or a line is the points it goes through).
+    struct Candidate {
+        Reference reference;
+        std::vector<Vec2> shape;
+        friend bool operator==(const Candidate&, const Candidate&) = default;
     };
-    std::optional<Choosing> choosing_;
+    std::optional<std::vector<Candidate>> choosing_;
     std::optional<Reference> choiceOffered_;
 
     // A drawing tool's work in progress.

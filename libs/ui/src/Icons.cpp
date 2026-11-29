@@ -119,11 +119,8 @@ void draw(Icon which, Pen& d) {
         break;
     }
     case Icon::Body: p.drawEllipse(QPointF(12, 5), 3, 3); d.lines({{8, 10}, {16, 10}, {15, 21}, {9, 21}, {8, 10}}); break;
-    case Icon::Avatar: p.drawEllipse(QPointF(10, 5), 3, 3); d.lines({{6, 10}, {14, 10}, {13, 21}, {7, 21}, {6, 10}}); d.line({19, 12}, {19, 20}); d.line({15, 16}, {23, 16}); break;
     case Icon::Mesh: p.drawRect(QRectF(3, 3, 18, 18)); d.line({3, 3}, {21, 21}); d.line({12, 3}, {12, 21}); d.line({3, 12}, {21, 12}); break;
-    case Icon::Grid: for (double v : {9.0, 15.0}) { d.line({3, v}, {21, v}); d.line({v, 3}, {v, 21}); } break;
     case Icon::Lengths: d.line({3, 12}, {21, 12}); d.line({3, 8}, {3, 16}); d.line({21, 8}, {21, 16}); break;
-    case Icon::Fit: d.lines({{4, 9}, {4, 4}, {9, 4}}); d.lines({{15, 4}, {20, 4}, {20, 9}}); d.lines({{4, 15}, {4, 20}, {9, 20}}); d.lines({{15, 20}, {20, 20}, {20, 15}}); break;
     case Icon::SpaceOnly:  // a view with a cube in it
         p.drawRoundedRect(QRectF(3, 4, 18, 16), 1, 1);
         d.lines({{12, 7}, {17, 9.5}, {17, 14.5}, {12, 17}, {7, 14.5}, {7, 9.5}, {12, 7}});

@@ -1,22 +1,19 @@
 #include "twintailor/ui/TableView.h"
 
-#include <QApplication>
 #include <QElapsedTimer>
 #include <QFontMetricsF>
-#include <QLineEdit>
-#include <QTimer>
 #include <QKeyEvent>
 #include <QKeySequence>
+#include <QLineEdit>
 #include <QMouseEvent>
-#include <QToolTip>
 #include <QPainter>
 #include <QPainterPath>
 #include <algorithm>
 #include <array>
 #include <cmath>
-#include <numbers>
 
 #include "twintailor/core/Drawing.h"
+#include "twintailor/core/Find.h"
 #include "twintailor/core/Text.h"
 #include "twintailor/session/Locks.h"
 #include "twintailor/ui/Theme.h"
@@ -184,9 +181,7 @@ void TableView::paintLengthEdit(QPainter& p) {
     p.setPen(QPen(faint, 1.0, Qt::DashLine));
     for (const Edge& edge : ghost_.edges) {
         if (edge.seam) continue;
-        QPolygonF along;
-        for (const Vec2& v : edgePoints(ghost_, edge)) along << toScreen(v);
-        p.drawPolyline(along);
+        p.drawPolyline(onScreen(edgePoints(ghost_, edge)));
     }
     if (!d->pattern.contains(typing_->edge)) return;
     const Edge& edge = d->pattern.edge(typing_->edge);
@@ -224,7 +219,7 @@ void TableView::paintLengthEdit(QPainter& p) {
             p.setPen(QPen(theme::table, 2.0));
             p.drawEllipse(set->at[i], 4.0, 4.0);  // fixed, on the edge
         }
-        p.setBrush(on ? QColor(61, 51, 32) : theme::panel);
+        p.setBrush(on ? theme::chosenFill : theme::panel);
         p.setPen(QPen(on ? theme::selected : theme::quiet, 2.0));
         p.drawEllipse(set->target[i], on ? 9.0 : 6.5, on ? 9.0 : 6.5);
         if (on) {
@@ -248,7 +243,7 @@ namespace {
 // A panel's pattern turned and moved to where the table has it.
 Pattern placedOnTable(const Pattern& own, double angle, Vec2 place) {
     Pattern pattern = turned(own, angle);
-    const auto moved = [&](Vec2 v) { return Vec2{v.x + place.x, v.y + place.y}; };
+    const auto moved = [&](Vec2 v) { return v + place; };
     for (Vertex& v : pattern.vertices) v.position = moved(v.position);
     for (Edge& e : pattern.edges) {
         if (e.arc) e.arc->center = moved(e.arc->center);
@@ -304,7 +299,7 @@ void TableView::show(const Document& doc, const Result& shapes, std::optional<Pa
             for (const SeamSide& side : {seam.a, seam.b})
                 if (side.panel == result.panel && d.pattern.contains(side.edge)) d.sewn.push_back({id, edgePoints(d.pattern, d.pattern.edge(side.edge))});
         }
-        for (OpId op : doc.operations(result.panel)) d.instance = d.instance || std::holds_alternative<Instance>(doc.get(op));
+        d.instance = doc.instanceOf(result.panel).has_value();
         d.pivot = session::middleOfPanels(doc, shapes, {result.panel}).value_or(panel.at);
         if (selected && *selected == result.panel && others.empty()) {
             for (const Vertex& v : d.pattern.vertices) d.cornerLocks.push_back(session::cornerLock(doc, shapes, result.panel, v.name));
@@ -362,15 +357,17 @@ void TableView::cancel() {
 }
 
 void TableView::fit() {
-    if (drawn_.empty() || width() <= 0) return;
-    Vec2 low{1e300, 1e300}, high{-1e300, -1e300};
+    if (width() <= 0) return;
+    std::optional<Bounds> all;
     for (const Drawn& d : drawn_)
         if (const std::optional<Bounds> b = bounds(d.pattern)) {
-            low = {std::min(low.x, b->min.x), std::min(low.y, b->min.y)};
-            high = {std::max(high.x, b->max.x), std::max(high.y, b->max.y)};
+            if (!all) all = b;
+            all->include(b->min);
+            all->include(b->max);
         }
-    centre_ = {(low.x + high.x) / 2, (low.y + high.y) / 2};
-    const double w = std::max(high.x - low.x, 1.0), h = std::max(high.y - low.y, 1.0);
+    if (!all) return;
+    centre_ = all->middle();
+    const double w = std::max(all->max.x - all->min.x, 1.0), h = std::max(all->max.y - all->min.y, 1.0);
     scale_ = std::clamp(0.85 * std::min(width() / w, height() / h), 0.2, 200.0);
     fitted_ = true;
     update();
@@ -391,13 +388,6 @@ constexpr double axisChosenAfter = 6.0;  // how far, in pixels, a corner is drag
 
 double distance(QPointF a, QPointF b) { return std::hypot(a.x() - b.x(), a.y() - b.y()); }
 
-double distanceToSegment(QPointF p, QPointF a, QPointF b) {
-    const QPointF ab = b - a;
-    const double length2 = ab.x() * ab.x() + ab.y() * ab.y();
-    const double t = length2 > 0 ? std::clamp(((p - a).x() * ab.x() + (p - a).y() * ab.y()) / length2, 0.0, 1.0) : 0.0;
-    return distance(p, a + t * ab);
-}
-
 double roundTo(double value, double step) { return std::round(value / step) * step; }
 
 // A thick smoothed line is slow when it is long and drawn as one polygon or
@@ -416,14 +406,30 @@ QString signedCm(double v) { return (v >= 0 ? "+" : "") + QString::number(v, 'f'
 
 } // namespace
 
-bool TableView::isSelected(PanelId panel) const {
-    return (selected_ && *selected_ == panel) || std::find(others_.begin(), others_.end(), panel) != others_.end();
+bool TableView::isSelected(PanelId panel) const { return selected_ == panel || std::ranges::contains(others_, panel); }
+
+const TableView::Drawn* TableView::chosen() const { return selected_ ? drawnOf(*selected_) : nullptr; }
+
+const TableView::Drawn* TableView::drawnOf(PanelId panel) const { return findBy(drawn_, panel, &Drawn::panel); }
+
+const TableView::Drawn* TableView::under(Vec2 at) const {
+    const Drawn* found = nullptr;
+    for (const Drawn& d : drawn_)
+        if (encloses(d.pattern, at) && (!found || selected_ == d.panel)) found = &d;
+    return found;
 }
 
-const TableView::Drawn* TableView::chosen() const {
-    for (const Drawn& d : drawn_)
-        if (selected_ && d.panel == *selected_) return &d;
-    return nullptr;
+QPolygonF TableView::onScreen(std::span<const Vec2> points) const {
+    QPolygonF screen;
+    for (const Vec2& point : points) screen << toScreen(point);
+    return screen;
+}
+
+double TableView::pixelsFrom(QPointF screen, std::span<const Vec2> shape) const {
+    const Vec2 at = toTable(screen);
+    double off = shape.size() == 1 ? length(at - shape.front()) : 1e300;
+    for (std::size_t i = 1; i < shape.size(); ++i) off = std::min(off, distanceToSegment(at, shape[i - 1], shape[i]));
+    return off * scale_;
 }
 
 bool TableView::selecting() const { return tool_ == Tool::Select || session::gizmoOf(tool_).has_value(); }
@@ -475,13 +481,8 @@ std::optional<EdgeRef> TableView::edgeAt(QPointF screen) const {
     if (!d) return std::nullopt;
     std::optional<EdgeRef> nearest;
     double best = reach;
-    for (const Edge& edge : d->pattern.edges) {
-        const std::vector<Vec2> points = edgePoints(d->pattern, edge);
-        for (std::size_t i = 1; i < points.size(); ++i) {
-            const double off = distanceToSegment(screen, toScreen(points[i - 1]), toScreen(points[i]));
-            if (off < best) best = off, nearest = edge.name;
-        }
-    }
+    for (const Edge& edge : d->pattern.edges)
+        if (const double off = pixelsFrom(screen, edgePoints(d->pattern, edge)); off < best) best = off, nearest = edge.name;
     return nearest;
 }
 
@@ -566,8 +567,7 @@ void TableView::paintEvent(QPaintEvent*) {
 
     for (const Drawn& d : drawn_) {
         const bool isChosen = isSelected(d.panel);
-        QPolygonF outline;
-        for (const Vec2& v : outlinePoints(d.pattern)) outline << toScreen(v);
+        const QPolygonF outline = onScreen(outlinePoints(d.pattern));
         const QColor line = isChosen ? theme::selected : d.instance ? theme::instance : QColor(196, 199, 206);
         QColor fill = line;
         fill.setAlpha(isChosen ? 40 : 22);
@@ -586,10 +586,7 @@ void TableView::paintEvent(QPaintEvent*) {
         if (const sim::PanelMesh* mesh = mesh_ ? mesh_->find(d.panel) : nullptr) {
             std::vector<QPointF> at;
             at.reserve(mesh->points.size());
-            for (const Vec2& point : mesh->points) {
-                const Vec2 on = turned(point, d.angle);
-                at.push_back(toScreen({on.x + d.place.x, on.y + d.place.y}));
-            }
+            for (const Vec2& point : mesh->points) at.push_back(toScreen(turned(point, d.angle) + d.place));
             // Thousands of thin lines: one batch, without smoothing.
             QVector<QLineF> sides;
             sides.reserve(static_cast<qsizetype>(mesh->triangles.size() * 2));
@@ -616,12 +613,10 @@ void TableView::paintEvent(QPaintEvent*) {
             p.setPen(QPen(lit ? theme::selected : theme::seam, lit ? 5 : 4, Qt::SolidLine, Qt::SquareCap));
             for (const Drawn::Sewn& edge : d.sewn) {
                 if ((seam_ == edge.seam) != lit) continue;
-                QPolygonF along;
-                for (const Vec2& v : edge.along) along << toScreen(v);
-                strokeSegments(p, along, false);
+                strokeSegments(p, onScreen(edge.along), false);
             }
         }
-        p.setPen(isChosen ? QColor(255, 210, 122) : theme::text);
+        p.setPen(isChosen ? theme::selectedText : theme::text);
         if (const std::optional<Bounds> b = bounds(d.pattern)) {
             QFont font = p.font();
             font.setBold(true);
@@ -651,18 +646,12 @@ void TableView::paintEvent(QPaintEvent*) {
             if (!d->pattern.contains(l.edge)) continue;
             const Edge& edge = d->pattern.edge(l.edge);
             const QString text = QString::fromStdString(formatValue(l.length, Unit::Length) + (l.formula.empty() ? "" : "  = " + l.formula));
-            // Outlines run counter-clockwise: outside is to the right of each edge.
-            const Vec2 a = d->pattern.vertices[edge.start].position, b = d->pattern.vertices[edge.end].position;
-            const double chord = std::max(std::hypot(b.x - a.x, b.y - a.y), 1e-9);
-            const Vec2 middle = midpoint(d->pattern, edge);
-            const QPointF at = toScreen(middle);
-            QPointF outward = toScreen({middle.x + (b.y - a.y) / chord, middle.y - (b.x - a.x) / chord}) - at;
-            outward /= std::max(std::hypot(outward.x(), outward.y()), 1e-9);
+            const QPointF at = toScreen(midpoint(d->pattern, edge)), outward = stepAway(*this, d->pattern, edge);
             const QSizeF size = metrics.size(0, text) + QSizeF(8, 4);
             const double away = size.height() * 0.8 + std::abs(outward.x()) * size.width() * 0.5;
             const QRectF box(at + outward * away - QPointF(size.width() / 2, size.height() / 2), size);
             // Two edges lying on top of each other would print one label over the other.
-            if (std::any_of(taken.begin(), taken.end(), [&](const QRectF& other) { return other.intersects(box); })) continue;
+            if (std::ranges::any_of(taken, [&](const QRectF& other) { return other.intersects(box); })) continue;
             taken.push_back(box);
             lengthLabels_.push_back({box, l.edge});
             p.setPen(Qt::NoPen);
@@ -697,7 +686,7 @@ void TableView::paintEvent(QPaintEvent*) {
         }
         for (std::size_t i = 0; i < d->pattern.vertices.size(); ++i) {
             const Vertex& vertex = d->pattern.vertices[i];
-            const bool picked = std::find(corners_.begin(), corners_.end(), vertex.name) != corners_.end();
+            const bool picked = std::ranges::contains(corners_, vertex.name);
             const QColor colour = picked ? theme::selected : !d->cornerLocks[i].empty() ? theme::formula : theme::text;
             p.setPen(QPen(colour, 1.5));
             p.setBrush(picked ? colour : theme::table);
@@ -710,9 +699,8 @@ void TableView::paintEvent(QPaintEvent*) {
     else paintTool(p);
 
     // What the pointer would take hold of, and what a drag is doing.
-    const QColor offered(255, 226, 150);
     if (offered_ && !drag_) {
-        p.setPen(QPen(offered, 2.5));
+        p.setPen(QPen(theme::offered, 2.5));
         p.setBrush(Qt::NoBrush);
         p.drawEllipse(*offered_, 9, 9);
     }
@@ -725,9 +713,9 @@ void TableView::paintEvent(QPaintEvent*) {
             p.setBrush(inside);
             p.drawRect(QRectF(toScreen(drag_->pressedAt), pointer_).normalized());
         } else if (drag_->grab.kind == Grab::Kind::Gizmo && drag_->gizmo && drag_->gizmo->mode == session::GizmoMode::Rotate) {
-            p.setPen(QPen(offered, 1.5));
+            p.setPen(QPen(theme::offered, 1.5));
             p.drawLine(toScreen(drag_->gizmo->centre), pointer_);
-            p.setBrush(offered);
+            p.setBrush(theme::offered);
             p.drawEllipse(toScreen(drag_->gizmo->centre), 4, 4);
         } else if (drag_->grab.kind != Grab::Kind::Panel && drag_->grab.kind != Grab::Kind::Gizmo) {
             p.setPen(QPen(theme::quiet, 1.5));
@@ -743,7 +731,7 @@ void TableView::paintEvent(QPaintEvent*) {
             else p.drawLine(QPointF(was.x(), 0), QPointF(was.x(), height()));
         }
         if (!readout_.isEmpty()) {
-            p.setPen(offered);
+            p.setPen(theme::offered);
             p.drawText(pointer_ + QPointF(14, 22), readout_);
         }
     }
@@ -793,17 +781,13 @@ void TableView::mousePressEvent(QMouseEvent* event) {
         if (!grouped())
             for (const auto& [box, edge] : lengthLabels_)
                 if (box.contains(event->position())) return;
-        // The panel under the pointer; the selected one wins where they overlap.
-        const Drawn* under = nullptr;
-        for (const Drawn& d : drawn_)
-            if (encloses(d.pattern, at) && (!under || (selected_ && d.panel == *selected_))) under = &d;
-        if (under) {
-            grab = Grab{Grab::Kind::Panel, under->panel, {}, {}, false, under->place, session::TableHandle::Middle};
+        if (const Drawn* inside = under(at)) {
+            grab = Grab{Grab::Kind::Panel, inside->panel, {}, {}, false, inside->place, session::TableHandle::Middle};
             // A panel that is selected stays so for now: a drag moves it with the others, and what a click
             // does is told on release. One that is not selected is added (Shift or Ctrl) or chosen alone at
             // once, so that a drag moves it.
-            if (isSelected(under->panel)) onClick = additive ? session::Pick::Toggle : session::Pick::Replace;
-            else emit gestured(session::SelectPanel{under->panel, additive ? session::Pick::Add : session::Pick::Replace});
+            if (isSelected(inside->panel)) onClick = additive ? session::Pick::Toggle : session::Pick::Replace;
+            else emit gestured(session::SelectPanel{inside->panel, additive ? session::Pick::Add : session::Pick::Replace});
         } else {
             // On empty table a drag draws a box. Whether it was only a click (which chooses nothing)
             // is told on release; with no panel chosen the box's panel is not used.
@@ -813,8 +797,7 @@ void TableView::mousePressEvent(QMouseEvent* event) {
     if (grab) drag_ = Drag{*grab, at, event->position(), 0.0, false, grab->kind == Grab::Kind::Gizmo ? gizmo() : std::nullopt};
     if (drag_) drag_->onClick = onClick;
     if (drag_ && drag_->grab.kind == Grab::Kind::Gizmo)
-        for (const Drawn& d : drawn_)
-            if (d.panel == drag_->grab.panel) drag_->angleWas = d.angle;
+        if (const Drawn* d = drawnOf(drag_->grab.panel)) drag_->angleWas = d->angle;
     offered_.reset();
     update();
 }
@@ -846,7 +829,7 @@ void TableView::dragTo(QPointF screen, bool snapping, bool oneAxis, bool release
         if (held.mode == session::GizmoMode::Move) {
             // As a drag of the panel, along one axis only for an arrow.
             const Vec2 by = session::moveBy(grab.handle, drag.pressedAt, at);
-            const Vec2 target = snapped({grab.thingWasAt.x + by.x, grab.thingWasAt.y + by.y}, snapping);
+            const Vec2 target = snapped(grab.thingWasAt + by, snapping);
             double dx = grab.handle == session::TableHandle::AlongY ? 0.0 : roundTo(target.x - grab.thingWasAt.x, snapping ? 1e-6 : 0.1);
             double dy = grab.handle == session::TableHandle::AlongX ? 0.0 : roundTo(target.y - grab.thingWasAt.y, snapping ? 1e-6 : 0.1);
             if (grab.handle == session::TableHandle::Middle) holdToAxis(dx, dy);  // the arrows are held to their axis already
@@ -870,7 +853,7 @@ void TableView::dragTo(QPointF screen, bool snapping, bool oneAxis, bool release
     default: {
         // Where the thing ends up: on the grid when snapping; otherwise whole
         // millimetres, so the recorded numbers stay readable.
-        const Vec2 target = snapped({grab.thingWasAt.x + at.x - drag.pressedAt.x, grab.thingWasAt.y + at.y - drag.pressedAt.y}, snapping);
+        const Vec2 target = snapped(grab.thingWasAt + at - drag.pressedAt, snapping);
         double dx = roundTo(target.x - grab.thingWasAt.x, snapping ? 1e-6 : 0.1);
         double dy = roundTo(target.y - grab.thingWasAt.y, snapping ? 1e-6 : 0.1);
         holdToAxis(dx, dy);
@@ -950,8 +933,7 @@ void TableView::mouseReleaseEvent(QMouseEvent* event) {
             for (const Drawn& d : drawn_)
                 if (const std::optional<Bounds> b = bounds(d.pattern); b && b->max.x >= x0 && b->min.x <= x1 && b->max.y >= y0 && b->min.y <= y1) touched.push_back(d.panel);
             // One panel selected, and the box touches only it: the box is for its corners. Anything else: panels.
-            const bool corners = chosen() && !grouped() && !touched.empty() &&
-                                 std::all_of(touched.begin(), touched.end(), [&](PanelId panel) { return panel == chosen()->panel; });
+            const bool corners = chosen() && !grouped() && !touched.empty() && std::ranges::all_of(touched, [&](PanelId panel) { return panel == chosen()->panel; });
             std::vector<CornerRef> inside;
             if (corners)
                 for (const Vertex& v : chosen()->pattern.vertices)
@@ -980,23 +962,10 @@ void TableView::mouseReleaseEvent(QMouseEvent* event) {
     update();
 }
 
-const TableView::Drawn* TableView::drawnOf(PanelId panel) const {
-    for (const Drawn& d : drawn_)
-        if (d.panel == panel) return &d;
-    return nullptr;
-}
-
 std::optional<TableView::Offer> TableView::offerAt(QPointF screen) const {
     const Vec2 at = toTable(screen);
     std::optional<Offer> best;
     double nearest = reach * 1.5;
-    const auto distanceToEdge = [&](const Drawn& d, const Edge& edge) {
-        const std::vector<Vec2> points = edgePoints(d.pattern, edge);
-        double off = 1e300;
-        for (std::size_t i = 1; i < points.size(); ++i) off = std::min(off, distanceToSegment(screen, toScreen(points[i - 1]), toScreen(points[i])));
-        return off;
-    };
-
     switch (tool_) {
     case Tool::Curve:
     case Tool::Length:
@@ -1008,7 +977,7 @@ std::optional<TableView::Offer> TableView::offerAt(QPointF screen) const {
                 if (edge.seam) continue;                                         // a ring's closing slit is not an edge of the cloth
                 if (tool_ == Tool::Mirror && (edge.arc || edge.cubic)) continue;  // a mirror needs a straight edge
                 if (sewFrom_ && sewFrom_->side.panel == d.panel && sewFrom_->side.edge == edge.name) continue;
-                if (const double off = distanceToEdge(d, edge); off < nearest) {
+                if (const double off = pixelsFrom(screen, edgePoints(d.pattern, edge)); off < nearest) {
                     nearest = off;
                     best = Offer{.panel = d.panel, .edge = edge.name};
                     if (tool_ == Tool::Sew) {
@@ -1050,14 +1019,12 @@ std::optional<TableView::Offer> TableView::offerAt(QPointF screen) const {
     case Tool::Cut:
     case Tool::Split: {
         // Split takes any line near the pointer; Cut a line of the panel the pointer is in.
-        const Drawn* under = nullptr;
-        for (const Drawn& d : drawn_)
-            if (encloses(d.pattern, at) && (!under || (selected_ && d.panel == *selected_))) under = &d;
+        const Drawn* inside = under(at);
         if (tool_ == Tool::Cut) nearest = 1e300;
         for (const Drawn& d : drawn_) {
-            if (tool_ == Tool::Cut && &d != under) continue;
+            if (tool_ == Tool::Cut && &d != inside) continue;
             for (const InternalLine& line : d.pattern.lines) {
-                const double off = distanceToSegment(screen, toScreen(line.start), toScreen(line.end));
+                const double off = pixelsFrom(screen, std::array{line.start, line.end});
                 if (off >= nearest) continue;
                 nearest = off;
                 // The pointer's side of the line is cut away; looking along the line, left is where the turn is positive.
@@ -1065,7 +1032,7 @@ std::optional<TableView::Offer> TableView::offerAt(QPointF screen) const {
                 best = Offer{.panel = d.panel, .line = line.name, .keep = side > 0 ? Cut::Side::Right : Cut::Side::Left};
             }
         }
-        if (!best && under && tool_ == Tool::Cut) best = Offer{.panel = under->panel, .note = "Draw a line across it first."};
+        if (!best && inside && tool_ == Tool::Cut) best = Offer{.panel = inside->panel, .note = "Draw a line across it first."};
         return best;
     }
     default: return std::nullopt;
@@ -1159,11 +1126,9 @@ void TableView::paintGizmo(QPainter& p) const {
     }
     if (shown->mode == session::GizmoMode::Scale) {
         // The square between x and y: blue, as the axis it faces in Maya.
-        QPolygonF square;
-        for (const Vec2& corner : session::planeCorners(*shown)) square << toScreen(corner);
         p.setPen(Qt::NoPen);
         p.setBrush(colourOf(session::TableHandle::Plane, theme::axisZ));
-        p.drawPolygon(square);
+        p.drawPolygon(onScreen(session::planeCorners(*shown)));
     }
     const double half = session::tableMiddlePixels;
     p.setPen(QPen(theme::table, 1.0));
@@ -1183,17 +1148,13 @@ std::vector<std::pair<Vec2, Vec2>> TableView::previewLinks() const {
 }
 
 void TableView::paintTool(QPainter& p) const {
-    const QColor offered(255, 226, 150);
     const auto polyline = [&](const Drawn& d, const EdgeRef& edge) {
-        QPolygonF along;
-        if (d.pattern.contains(edge))
-            for (const Vec2& v : edgePoints(d.pattern, d.pattern.edge(edge))) along << toScreen(v);
-        return along;
+        return d.pattern.contains(edge) ? onScreen(edgePoints(d.pattern, d.pattern.edge(edge))) : QPolygonF();
     };
     p.setBrush(Qt::NoBrush);
     if (drawFrom_) {
         const Vec2 to = toTable(pointer_);
-        p.setPen(QPen(offered, 2));
+        p.setPen(QPen(theme::offered, 2));
         if (tool_ == Tool::Rectangle) {
             p.drawRect(QRectF(toScreen(*drawFrom_), toScreen(to)).normalized());
             p.drawText(pointer_ + QPointF(14, 22), QString::number(std::abs(to.x - drawFrom_->x), 'f', 1) + " × " +
@@ -1220,35 +1181,50 @@ void TableView::paintTool(QPainter& p) const {
     if (lineFrom_)
         if (drawnOf(lineFrom_->panel)) {
             const QPointF from = toScreen(lineFrom_->point.position);
-            p.setPen(QPen(offered, 2, Qt::DashLine));
+            p.setPen(QPen(theme::offered, 2, Qt::DashLine));
             p.drawLine(from, offer_ && offer_->point ? toScreen(offer_->point->position) : pointer_);
-            p.setBrush(offered);
+            p.setBrush(theme::offered);
             p.drawEllipse(from, 5, 5);
             p.setBrush(Qt::NoBrush);
         }
     if (!offer_) return;
     if (const Drawn* d = drawnOf(offer_->panel)) {
-        p.setPen(QPen(offered, 6, Qt::SolidLine, Qt::RoundCap));
+        p.setPen(QPen(theme::offered, 6, Qt::SolidLine, Qt::RoundCap));
         if (offer_->edge) p.drawPolyline(polyline(*d, *offer_->edge));
         if (offer_->line)
             for (const InternalLine& line : d->pattern.lines)
                 if (line.name == *offer_->line) p.drawLine(toScreen(line.start), toScreen(line.end));
         if (offer_->point) {
             p.setPen(Qt::NoPen);
-            p.setBrush(offered);
+            p.setBrush(theme::offered);
             p.drawEllipse(toScreen(offer_->point->position), 5, 5);
         }
     }
     if (!offer_->note.isEmpty()) {
-        p.setPen(offer_->edge || offer_->point || offer_->line ? offered : theme::quiet);
+        p.setPen(offer_->edge || offer_->point || offer_->line ? theme::offered : theme::quiet);
         p.drawText(pointer_ + QPointF(14, 22), offer_->note);
     }
 }
 
 void TableView::choose(std::optional<Choice> choice) {
-    std::optional<Choosing> now;
+    std::optional<std::vector<Candidate>> now;
     if (choice)
-        if (const Drawn* d = drawnOf(choice->panel)) now = Choosing{choice->panel, choice->kind, placedOnTable(choice->candidates, d->angle, d->place)};
+        if (const Drawn* d = drawnOf(choice->panel)) {
+            const Pattern placed = placedOnTable(choice->candidates, d->angle, d->place);
+            now.emplace();
+            switch (choice->kind) {
+            case Choice::Kind::Edge:
+                for (const Edge& edge : placed.edges)
+                    if (!edge.seam) now->push_back({Reference(edge.name), edgePoints(placed, edge)});
+                break;
+            case Choice::Kind::Corner:
+                for (const Vertex& vertex : placed.vertices) now->push_back({Reference(vertex.name), {vertex.position}});
+                break;
+            case Choice::Kind::Line:
+                for (const InternalLine& line : placed.lines) now->push_back({Reference(line.name), {line.start, line.end}});
+                break;
+            }
+        }
     if (now == choosing_) return;  // offered again after every change: painted only when it is another choice
     choosing_ = std::move(now);
     if (!choosing_) choiceOffered_.reset();
@@ -1257,61 +1233,29 @@ void TableView::choose(std::optional<Choice> choice) {
 
 std::optional<Reference> TableView::choiceAt(QPointF screen) const {
     if (!choosing_) return std::nullopt;
-    const Pattern& candidates = choosing_->candidates;
     std::optional<Reference> nearest;
     double best = reach;
-    const auto consider = [&](const Reference& candidate, const std::vector<Vec2>& shape) {
-        double off = shape.size() == 1 ? distance(screen, toScreen(shape[0])) : 1e300;
-        for (std::size_t i = 1; i < shape.size(); ++i) off = std::min(off, distanceToSegment(screen, toScreen(shape[i - 1]), toScreen(shape[i])));
-        if (off < best) best = off, nearest = candidate;
-    };
-    switch (choosing_->kind) {
-    case Choice::Kind::Edge:
-        for (const Edge& edge : candidates.edges)
-            if (!edge.seam) consider(Reference(edge.name), edgePoints(candidates, edge));
-        break;
-    case Choice::Kind::Corner:
-        for (const Vertex& vertex : candidates.vertices) consider(Reference(vertex.name), {vertex.position});
-        break;
-    case Choice::Kind::Line:
-        for (const InternalLine& line : candidates.lines) consider(Reference(line.name), {line.start, line.end});
-        break;
-    }
+    for (const Candidate& candidate : *choosing_)
+        if (const double off = pixelsFrom(screen, candidate.shape); off < best) best = off, nearest = candidate.reference;
     return nearest;
 }
 
 void TableView::paintChoice(QPainter& p) const {
     if (!choosing_) return;
-    const Pattern& candidates = choosing_->candidates;
     // Every candidate in faint teal; the one under the pointer brighter and thicker.
     QColor faint = theme::formula;
     faint.setAlpha(150);
-    const QColor offered(255, 226, 150);
-    const auto draw = [&](const Reference& candidate, const std::vector<Vec2>& shape) {
-        const bool lit = choiceOffered_ && *choiceOffered_ == candidate;
+    for (const auto& [reference, shape] : *choosing_) {
+        const bool lit = choiceOffered_ && *choiceOffered_ == reference;
         if (shape.size() == 1) {
             p.setPen(Qt::NoPen);
-            p.setBrush(lit ? offered : faint);
-            p.drawEllipse(toScreen(shape[0]), lit ? 8 : 6, lit ? 8 : 6);
-            return;
+            p.setBrush(lit ? theme::offered : faint);
+            p.drawEllipse(toScreen(shape.front()), lit ? 8 : 6, lit ? 8 : 6);
+            continue;
         }
-        QPolygonF along;
-        for (const Vec2& v : shape) along << toScreen(v);
         p.setBrush(Qt::NoBrush);
-        p.setPen(QPen(lit ? offered : faint, lit ? 6 : 3, Qt::SolidLine, Qt::RoundCap));
-        p.drawPolyline(along);
-    };
-    switch (choosing_->kind) {
-    case Choice::Kind::Edge:
-        for (const Edge& edge : candidates.edges)
-            if (!edge.seam) draw(Reference(edge.name), edgePoints(candidates, edge));
-        break;
-    case Choice::Kind::Corner:
-        for (const Vertex& vertex : candidates.vertices) draw(Reference(vertex.name), {vertex.position});
-        break;
-    case Choice::Kind::Line:
-        for (const InternalLine& line : candidates.lines) draw(Reference(line.name), {line.start, line.end});
-        break;
+        p.setPen(QPen(lit ? theme::offered : faint, lit ? 6 : 3, Qt::SolidLine, Qt::RoundCap));
+        p.drawPolyline(onScreen(shape));
     }
 }
 
@@ -1350,10 +1294,9 @@ void TableView::leaveEvent(QEvent*) { pointerInside_ = false; }
 
 void TableView::wheelEvent(QWheelEvent* event) {
     // Zoom about the point under the mouse, so it stays under it.
-    const Vec2 under = toTable(event->position());
+    const Vec2 before = toTable(event->position());
     scale_ = std::clamp(scale_ * std::pow(1.0015, event->angleDelta().y()), 0.2, 200.0);
-    const Vec2 now = toTable(event->position());
-    centre_ = {centre_.x + under.x - now.x, centre_.y + under.y - now.y};
+    centre_ = centre_ + before - toTable(event->position());
     update();
 }
 

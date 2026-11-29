@@ -39,7 +39,7 @@ LengthCard::LengthCard(QWidget* parent) : QFrame(parent) {
         "#lengthCard QToolButton:disabled { color: %3; border-color: %2; background: %1; }"
         "#lengthProblem { color: %8; background: %1; border-radius: 4px; padding: 3px 8px; }")
                       .arg(theme::panel.name(), theme::cardEdgeOpen.name(), theme::quiet.name(), theme::field.name(), theme::text.name(), theme::selected.name(),
-                           QColor(61, 51, 32).name(), theme::error.name()));
+                           theme::chosenFill.name(), theme::error.name()));
 
     auto* column = new QVBoxLayout(this);
     column->setContentsMargins(0, 0, 0, 0);
@@ -141,7 +141,6 @@ void LengthCard::showProblem(const QString& problem) {
     problem_->setText(problem);
     problem_->setVisible(!problem.isEmpty());
     apply_->setEnabled(problem.isEmpty());
-    field_->setProperty("invalid", !problem.isEmpty());
     adjustSize();
 }
 

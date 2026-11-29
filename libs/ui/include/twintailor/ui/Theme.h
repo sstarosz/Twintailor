@@ -9,6 +9,7 @@
 //   painter.setPen(theme::seam);
 
 #include <QColor>
+#include <QString>
 
 class QApplication;
 
@@ -31,6 +32,13 @@ inline const QColor panel{32, 34, 38};
 inline const QColor header{43, 45, 50};
 inline const QColor field{20, 21, 23};
 inline const QColor table{23, 24, 27};
+inline const QColor edge{58, 61, 68};  // around a field
+
+// What goes with amber: behind what is selected, its words, and what the pointer would take hold of.
+inline const QColor selectedFill{74, 61, 31};
+inline const QColor selectedText{255, 210, 122};
+inline const QColor chosenFill{61, 51, 32};  // behind a chosen anchor and the length bar's apply
+inline const QColor offered{255, 226, 150};
 
 // A layer's card in the Attribute Editor: its outline (shut, open, and while
 // the panel is shown as of that step) and the band its name sits on.
@@ -41,5 +49,7 @@ inline const QColor cardBand{26, 27, 30};
 inline const QColor cardBandOpen{35, 37, 41};
 
 void apply(QApplication& app);
+// The style sheet that writes a widget's words in this colour.
+QString textColour(const QColor& colour);
 
 } // namespace twintailor::ui::theme

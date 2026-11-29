@@ -8,6 +8,7 @@
 #include <QToolButton>
 #include <QVBoxLayout>
 
+#include "twintailor/core/Find.h"
 #include "twintailor/ui/Theme.h"
 #include "twintailor/ui/ValueField.h"
 #include "Icons.h"
@@ -109,7 +110,7 @@ void ParametersPanel::show(const Document& doc, const Result& shapes) {
             connect(bin, &QToolButton::clicked, this, [this, parameter] { remove(parameter); });
             auto* problem = new QLabel(this);
             problem->setWordWrap(true);
-            problem->setStyleSheet(QString("color: %1").arg(theme::error.name()));
+            problem->setStyleSheet(theme::textColour(theme::error));
             problem->hide();
             grid_->addWidget(name, row, 0);
             grid_->addWidget(field, row, 1);
@@ -133,21 +134,18 @@ void ParametersPanel::show(const Document& doc, const Result& shapes) {
 }
 
 ValueField* ParametersPanel::field(Param parameter) const {
-    for (const Row& row : rows_)
-        if (row.parameter == parameter) return row.field;
-    return nullptr;
+    const Row* row = findBy(rows_, parameter, &Row::parameter);
+    return row ? row->field : nullptr;
 }
 
 QLineEdit* ParametersPanel::nameField(Param parameter) const {
-    for (const Row& row : rows_)
-        if (row.parameter == parameter) return row.name;
-    return nullptr;
+    const Row* row = findBy(rows_, parameter, &Row::parameter);
+    return row ? row->name : nullptr;
 }
 
 QString ParametersPanel::problemShown(Param parameter) const {
-    for (const Row& row : rows_)
-        if (row.parameter == parameter) return row.problem->text();
-    return {};
+    const Row* row = findBy(rows_, parameter, &Row::parameter);
+    return row ? row->problem->text() : QString();
 }
 
 void ParametersPanel::remove(Param parameter) { emit removeRequested(parameter); }
