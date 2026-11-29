@@ -62,7 +62,8 @@ What comes next is in the [roadmap](../ROADMAP.md).
 - A corner can be dragged, or a value typed, so that an outline crosses itself.
   Nothing refuses it: the panel has no cloth until the shape is put right. Its
   drape waits for that, but it is not saved with the file, and after an undo or
-  redo to a state where the panel has no cloth it starts flat when mended.
+  redo to a state where the panel has no cloth it starts flat when mended. A
+  wrap changed while the panel has no cloth is not bent into the waiting drape.
 - Delete on a corner works only for corners added with the Point tool; any
   other corner is part of a shape, and the help line names the layer to
   change or remove. Deleting a panel that an instance or a seam uses
