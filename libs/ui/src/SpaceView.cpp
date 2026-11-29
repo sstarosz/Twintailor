@@ -225,9 +225,9 @@ SpaceView::SpaceView(QWidget* parent) : QWidget(parent) {
         why_->setAlignment(Qt::AlignCenter);
         why_->setStyleSheet(QString("color: %1; padding: 24px").arg(theme::quiet.name()));
         column->addWidget(why_, 1);
-    } else {
-        connect(this, &SpaceView::drawn, this, [this] { problem_.clear(); });
     }
+    // A picture drawn: what stood in the way is over, and failing again is news.
+    connect(this, &SpaceView::drawn, this, [this] { problem_.clear(); });
 }
 
 void SpaceView::couldNotDraw(const QString& why) {
