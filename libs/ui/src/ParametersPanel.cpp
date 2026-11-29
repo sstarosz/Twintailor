@@ -84,13 +84,13 @@ void ParametersPanel::show(const Document& doc, const Result& shapes) {
     for (std::size_t i = 0; same && i < parameters.size(); ++i)
         same = rows_[i].parameter == parameters[i] && rows_[i].field->unit() == doc.get(parameters[i]).unit;
     if (!same) {
-        while (QLayoutItem* item = grid_->takeAt(0)) {
+        while (const QLayoutItem* item = grid_->takeAt(0)) {
             retire(item->widget());
             delete item;
         }
         rows_.clear();
         int row = 0;
-        for (Param parameter : parameters) {
+        for (const Param parameter : parameters) {
             auto* name = new NameField(this);
             name->setObjectName("parameterName");
             name->setFrame(false);
@@ -100,7 +100,7 @@ void ParametersPanel::show(const Document& doc, const Result& shapes) {
             });
             auto* field = new ValueField(doc.get(parameter).unit, this);
             field->setMinimumWidth(96);
-            connect(field, &ValueField::typed, this, [this, parameter](QString text) { emit valueTyped(parameter, text); });
+            connect(field, &ValueField::typed, this, [this, parameter](const QString& text) { emit valueTyped(parameter, text); });
             connect(field, &ValueField::dragged, this, [this, parameter](double value, session::DragPhase phase) { emit valueDragged(parameter, value, phase); });
             auto* bin = new QToolButton(this);
             bin->setObjectName("removeParameter");

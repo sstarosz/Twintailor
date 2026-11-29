@@ -136,6 +136,8 @@ public:
     QDockWidget* dock(const QString& name) const;
     QString helpLine() const;
     ViewLayout viewLayout() const { return layout_; }
+    // Every press of a mouse button in the program: what is typed is taken first.
+    bool eventFilter(QObject* watched, QEvent* event) override;
 
 signals:
     // After cannotGoOn(), once its message has been read.
@@ -143,8 +145,6 @@ signals:
 
 protected:
     void closeEvent(QCloseEvent* event) override;
-    // Every press of a mouse button in the program: what is typed is taken first.
-    bool eventFilter(QObject* watched, QEvent* event) override;
 
 private:
     // Saves to the document's file, asking for one if it has none yet. False if
@@ -188,7 +188,7 @@ private:
     // The surface in an avatar's file the user chose; none, with why in the help line, if it cannot be read.
     std::optional<BodySurface> readChosenAvatar(const QString& path);
     // An avatar into the document, as one undo step; nothing if it is the one worn.
-    bool wear(std::shared_ptr<const Avatar> avatar);
+    bool wear(const std::shared_ptr<const Avatar>& avatar);
     // While an avatar is chosen: the dialog, what was switched off so that
     // nothing else takes the hand, and what to put back.
     struct ChoosingAvatar {

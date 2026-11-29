@@ -5,6 +5,7 @@
 #include <QFormLayout>
 #include <QPushButton>
 #include <QSignalBlocker>
+#include <array>
 
 #include "twintailor/core/Text.h"
 #include "twintailor/sim/AvatarImport.h"
@@ -22,7 +23,7 @@ struct Offered {
     Axis axis;
     const char* name;
 };
-constexpr Offered axes[] = {{Axis::Y, "Y"}, {Axis::Z, "Z"}, {Axis::X, "X"}, {Axis::MinusY, "-Y"}, {Axis::MinusZ, "-Z"}, {Axis::MinusX, "-X"}};
+constexpr std::array<Offered, 6> axes{{{Axis::Y, "Y"}, {Axis::Z, "Z"}, {Axis::X, "X"}, {Axis::MinusY, "-Y"}, {Axis::MinusZ, "-Z"}, {Axis::MinusX, "-X"}}};
 
 Axis axisAt(const QComboBox* box) { return static_cast<Axis>(box->currentData().toInt()); }
 void choose(QComboBox* box, Axis axis) { box->setCurrentIndex(box->findData(static_cast<int>(axis))); }
@@ -87,17 +88,25 @@ double AvatarDialog::fileHeight() const { return sim::along(fileSize_, choice_.u
 void AvatarDialog::take(ValueField* field, const QString& text) {
     const Document none;  // the numbers here are numbers: there are no parameters
     const std::variant<Expr, TextError> read = parseValue(text.toStdString(), field->unit(), none);
-    if (const TextError* problem = std::get_if<TextError>(&read)) return field->refuse(QString::fromStdString(problem->message));
+    if (const TextError* problem = std::get_if<TextError>(&read)) {
+        field->refuse(QString::fromStdString(problem->message));
+        return;
+    }
     use(field, valueOf(std::get<Expr>(read), Result{}).value_or(0.0));
 }
 
 void AvatarDialog::use(ValueField* field, double value) {
     const bool height = field == height_;
-    if (height && !(fileHeight() > 0.0)) return field->refuse("The body is flat this way up. Choose another up axis.");
+    if (height && !(fileHeight() > 0.0)) {
+        field->refuse("The body is flat this way up. Choose another up axis.");
+        return;
+    }
     // A height sets the scale: so many cm over what the file's unit alone would make it.
     const double rescale = height ? value / (fileHeight() * choice_.unit) : value;
-    if (!(rescale > 0.0) || !(fileHeight() * choice_.unit * rescale <= tooTall))
-        return field->refuse(rescale > 0.0 ? "That is too large for a body. Type less." : "Type a number above 0.");
+    if (!(rescale > 0.0) || !(fileHeight() * choice_.unit * rescale <= tooTall)) {
+        field->refuse(rescale > 0.0 ? "That is too large for a body. Type less." : "Type a number above 0.");
+        return;
+    }
     choice_.rescale = rescale;
     chosen();
 }

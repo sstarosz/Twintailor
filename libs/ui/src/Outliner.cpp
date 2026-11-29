@@ -113,20 +113,26 @@ Outliner::Outliner(QWidget* parent) : QTreeWidget(parent) {
     });
 }
 
-std::optional<PanelId> Outliner::panelOf(const QTreeWidgetItem* item) const {
+std::optional<PanelId> Outliner::panelOf(const QTreeWidgetItem* item) {
     if (!item || !item->data(0, panelRole).isValid()) return std::nullopt;
     return PanelId{item->data(0, panelRole).toUInt()};
 }
 
-std::optional<SeamId> Outliner::seamOf(const QTreeWidgetItem* item) const {
+std::optional<SeamId> Outliner::seamOf(const QTreeWidgetItem* item) {
     if (!item || !item->data(0, seamRole).isValid()) return std::nullopt;
     return SeamId{item->data(0, seamRole).toUInt()};
 }
 
 void Outliner::keyPressEvent(QKeyEvent* event) {
     if (event->key() == Qt::Key_Delete && state() != EditingState) {
-        if (const std::optional<PanelId> panel = panelOf(currentItem())) return emit deleteRequested(*panel);
-        if (const std::optional<SeamId> seam = seamOf(currentItem())) return emit seamDeleteRequested(*seam);
+        if (const std::optional<PanelId> panel = panelOf(currentItem())) {
+            emit deleteRequested(*panel);
+            return;
+        }
+        if (const std::optional<SeamId> seam = seamOf(currentItem())) {
+            emit seamDeleteRequested(*seam);
+            return;
+        }
     }
     QTreeWidget::keyPressEvent(event);
 }
@@ -270,15 +276,15 @@ void Outliner::show(const Document& doc, const Result& shapes, std::optional<Pan
     const std::vector<PanelId> panels = doc.panels();
     std::string signature = selected ? std::to_string(selected->value) : "-";
     signature += seam ? "," + std::to_string(seam->value) : ",-";
-    for (PanelId panel : panels) {
+    for (const PanelId panel : panels) {
         QColor colour;
         const Icon picture = iconOf(doc, panel, colour);
         bool failed = false;
-        for (OpId op : doc.operations(panel)) failed = failed || shapes.failed(op);
+        for (const OpId op : doc.operations(panel)) failed = failed || shapes.failed(op);
         signature += "|p" + std::to_string(panel.value) + doc.get(panel).name + "," + std::to_string(doc.operations(panel).size()) + "," + std::to_string(static_cast<int>(picture)) +
                      colour.name().toStdString() + (doc.get(panel).construction ? "c" : "") + (failed ? "f" : "");
     }
-    for (SeamId id : doc.seams()) {
+    for (const SeamId id : doc.seams()) {
         const Seam& sewn = doc.get(id);
         signature += "|s" + std::to_string(id.value) + nameOf(Reference(sewn.a.edge), doc) + nameOf(Reference(sewn.b.edge), doc);
         for (const SeamSide& side : {sewn.a, sewn.b}) signature += doc.contains(side.panel) ? doc.get(side.panel).name : "?";
@@ -292,7 +298,7 @@ void Outliner::show(const Document& doc, const Result& shapes, std::optional<Pan
     showing_ = true;
     qDeleteAll(panels_->takeChildren());
     qDeleteAll(seams_->takeChildren());
-    for (PanelId panel : doc.panels()) {
+    for (const PanelId panel : doc.panels()) {
         QColor colour;
         const Icon picture = iconOf(doc, panel, colour);
         auto* item = new QTreeWidgetItem(panels_, {QString::fromStdString(doc.get(panel).name), QString::number(doc.operations(panel).size())});
@@ -302,12 +308,12 @@ void Outliner::show(const Document& doc, const Result& shapes, std::optional<Pan
         item->setFlags(item->flags() | Qt::ItemIsEditable);
         item->setForeground(1, theme::quiet);
         // A panel with a problem in one of its steps says so in its colour.
-        for (OpId op : doc.operations(panel))
+        for (const OpId op : doc.operations(panel))
             if (shapes.failed(op)) item->setData(0, failedRole, true);
         showState(item);
         if (selected && *selected == panel) setCurrentItem(item);
     }
-    for (SeamId id : doc.seams()) {
+    for (const SeamId id : doc.seams()) {
         const Seam& sewn = doc.get(id);
         const auto side = [&](const SeamSide& s) {
             return doc.contains(s.panel) ? doc.get(s.panel).name : std::string("?");
@@ -326,12 +332,14 @@ void Outliner::show(const Document& doc, const Result& shapes, std::optional<Pan
 
 std::vector<SeamId> Outliner::seamsShown() const {
     std::vector<SeamId> shown;
+    shown.reserve(static_cast<std::size_t>(seams_->childCount()));
     for (int i = 0; i < seams_->childCount(); ++i) shown.push_back(SeamId{seams_->child(i)->data(0, seamRole).toUInt()});
     return shown;
 }
 
 std::vector<PanelId> Outliner::panelsShown() const {
     std::vector<PanelId> shown;
+    shown.reserve(static_cast<std::size_t>(panels_->childCount()));
     for (int i = 0; i < panels_->childCount(); ++i) shown.push_back(PanelId{panels_->child(i)->data(0, panelRole).toUInt()});
     return shown;
 }

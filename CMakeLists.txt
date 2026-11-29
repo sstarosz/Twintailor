@@ -18,9 +18,9 @@ option(TWINTAILOR_WINDOW "Build the program that opens a window" ON)
 # Warnings are defects: a warning stops the build. Off only to try something
 # out with a compiler that warns about things the project's compilers do not.
 option(TWINTAILOR_WARNINGS_AS_ERRORS "Treat compiler warnings as errors" ON)
-# core, sim, session and render are checked by clang-tidy as they are built;
-# its findings count as warnings.
-option(TWINTAILOR_CLANG_TIDY "Check core, sim, session and render with clang-tidy" ON)
+# The libraries are checked by clang-tidy as they are built; its findings count
+# as warnings.
+option(TWINTAILOR_CLANG_TIDY "Check the libraries with clang-tidy" ON)
 
 # Debug symbols for a release too, in .pdb files that are not part of the
 # package: a crash dump is read with them. They leave the code as fast.

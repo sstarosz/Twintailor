@@ -16,7 +16,7 @@ struct Pen {
     void lines(std::initializer_list<QPointF> points) {
         QPainterPath path;
         bool first = true;
-        for (QPointF point : points) {
+        for (const QPointF point : points) {
             if (first) path.moveTo(point);
             else path.lineTo(point);
             first = false;
@@ -38,7 +38,7 @@ struct Pen {
         p.restore();
     }
     void filled(std::initializer_list<QPointF> points) {
-        QPolygonF shape(points);
+        const QPolygonF shape(points);
         p.save();
         p.setBrush(colour);
         p.setPen(Qt::NoPen);
@@ -93,7 +93,7 @@ void draw(Icon which, Pen& d) {
         d.line({4, 6}, {20, 18}); d.line({4, 18}, {20, 6});
         d.lines({{15, 6}, {20, 6}, {20, 11}}); d.lines({{15, 18}, {20, 18}, {20, 13}});
         break;
-    case Icon::Sew: d.line({4, 7}, {20, 7}); d.line({4, 17}, {20, 17}); for (double x : {8.0, 12.0, 16.0}) d.dashed({x, 7}, {x, 17}); break;
+    case Icon::Sew: d.line({4, 7}, {20, 7}); d.line({4, 17}, {20, 17}); for (const double x : {8.0, 12.0, 16.0}) d.dashed({x, 7}, {x, 17}); break;
     case Icon::Pull: {
         QPainterPath hand;
         hand.moveTo(8, 13); hand.lineTo(8, 5); hand.arcTo(QRectF(8, 3.5, 3, 3), 180, -180); hand.lineTo(11, 11);
@@ -179,7 +179,7 @@ QIcon icon(Icon which, QColor colour) {
         QPainter painter(&pixmap);
         painter.setRenderHint(QPainter::Antialiasing);
         painter.scale(size / 24.0, size / 24.0);
-        QPen pen(colour, 2.0, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin);
+        const QPen pen(colour, 2.0, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin);
         painter.setPen(pen);
         painter.setBrush(Qt::NoBrush);
         Pen d{painter, colour};

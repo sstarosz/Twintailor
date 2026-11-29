@@ -45,6 +45,7 @@ twintailor_library(ui
         include/twintailor/ui/ValueField.h
     DEPENDS twintailor::core twintailor::sim twintailor::session twintailor::render Qt6::Widgets)
 set_target_properties(twintailor_ui PROPERTIES AUTOMOC ON)
+twintailor_clang_tidy(twintailor_ui)
 
 # The version and the commit, for this library only (Help > About, --version).
 set(commit unknown)

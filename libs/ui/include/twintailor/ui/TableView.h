@@ -33,6 +33,7 @@
 #include <QImage>
 #include <QWidget>
 class QPainter;
+#include <array>
 #include <memory>
 #include <optional>
 #include <span>
@@ -146,6 +147,9 @@ protected:
     void resizeEvent(QResizeEvent* event) override;
 
 private:
+    // Delete, copy, paste and duplicate; false for any other key.
+    bool edit(const QKeyEvent& event);
+
     // A panel as drawn: its outline turned and moved to its place on the table.
     struct Drawn {
         PanelId panel;
@@ -259,10 +263,10 @@ private:
     // The three places on the edge being typed where an end can be kept, and where to click on them
     // (on the edge, or in a row beside it when the edge is short on the screen).
     struct Anchors {
-        QPointF at[3];      // on the edge: the end that comes first on the screen, the middle, the other
-        QPointF target[3];  // where each is drawn and clicked
-        SetLength::Keeping keeps[3];
-        QString word[3];    // "Left", "Midpoint", "Right" (or Top, Bottom for an edge that runs up)
+        std::array<QPointF, 3> at;      // on the edge: the end that comes first on the screen, the middle, the other
+        std::array<QPointF, 3> target;  // where each is drawn and clicked
+        std::array<SetLength::Keeping, 3> keeps{};
+        std::array<QString, 3> word;    // "Left", "Midpoint", "Right" (or Top, Bottom for an edge that runs up)
         bool beside = false;
         QPointF outward;    // away from the panel, as a unit step on the screen
     };

@@ -7,6 +7,7 @@
 #include <QTabBar>
 #include <QToolBar>
 #include <QVBoxLayout>
+#include <array>
 
 #include "Icons.h"
 
@@ -15,15 +16,16 @@ namespace twintailor::ui {
 namespace {
 
 struct ToolInfo {
-    Tool tool;
-    Icon icon;
+    Tool tool{};
+    Icon icon{};
     QColor colour;
-    const char* name;
-    const char* key;
-    const char* hint;
+    const char* name = nullptr;
+    const char* key = nullptr;
+    const char* hint = nullptr;
 };
 
-const ToolInfo toolInfo[] = {
+// NOLINTNEXTLINE(bugprone-throwing-static-initialization): colours and literals only, nothing that can throw
+const auto toolInfo = std::to_array<ToolInfo>({
     {Tool::Select, Icon::Select, theme::text, "Select", "Q", "Shift holds a drag to one axis, Ctrl snaps to the grid. Shift-click or a box selects several panels; a box on one panel selects its corners. Delete removes; Ctrl+C, V and D copy."},
     {Tool::Move, Icon::Move, theme::text, "Move", "W", "Drag an arrow to move along it, a square to move in its plane. Ctrl: whole centimetres."},
     {Tool::Rotate, Icon::Rotate, theme::text, "Rotate", "E", "Drag a ring to turn about its axis. Ctrl: steps of 15°."},
@@ -40,7 +42,7 @@ const ToolInfo toolInfo[] = {
     {Tool::Split, Icon::Split, theme::text, "Split", "", "Click an internal line."},
     {Tool::Sew, Icon::Sew, theme::seam, "Sew", "S", "Click two edges, each near the end that should meet."},
     {Tool::Pull, Icon::Pull, theme::text, "Pull", "H", "Drag the cloth in 3D, playing or paused."},
-};
+});
 
 const ToolInfo& infoOf(Tool tool) {
     for (const ToolInfo& info : toolInfo)
@@ -68,14 +70,14 @@ Shelf::Shelf(QWidget* parent) : QWidget(parent) {
     toolGroup_ = new QActionGroup(this);
     toolGroup_->setExclusive(true);
     for (const ToolInfo& info : toolInfo) {
-        QAction* action = new QAction(icon(info.icon, info.colour), info.name, this);
+        auto* action = new QAction(icon(info.icon, info.colour), info.name, this);
         action->setCheckable(true);
         action->setToolTip(QString(info.name) + (info.key[0] ? QString("  ·  ") + info.key : QString()));
         if (info.key[0]) action->setShortcut(QKeySequence(info.key));
         action->setActionGroup(toolGroup_);
         const Tool tool = info.tool;
         connect(action, &QAction::triggered, this, [this, tool] { emit toolChosen(tool); });
-        tools_.push_back({tool, action});
+        tools_.emplace_back(tool, action);
     }
     action(Tool::Select)->setChecked(true);
 
@@ -117,12 +119,12 @@ Shelf::Shelf(QWidget* parent) : QWidget(parent) {
                                                 std::tuple{ViewLayout::TableOnly, Icon::TableOnly, "Table only"},
                                                 std::tuple{ViewLayout::SideBySide, Icon::SideBySide, "Side by side"},
                                                 std::tuple{ViewLayout::Stacked, Icon::Stacked, "Stacked"}}) {
-        QAction* action = new QAction(icon(picture, theme::quiet), name, this);
+        auto* action = new QAction(icon(picture, theme::quiet), name, this);
         action->setCheckable(true);
         action->setActionGroup(layoutGroup_);
         const ViewLayout chosen = which;
         connect(action, &QAction::triggered, this, [this, chosen] { emit layoutChosen(chosen); });
-        layouts_.push_back({which, action});
+        layouts_.emplace_back(which, action);
     }
     layout(ViewLayout::SideBySide)->setChecked(true);
 
@@ -199,6 +201,7 @@ QAction* Shelf::action(Tool tool) const {
     return nullptr;
 }
 
+// NOLINTNEXTLINE(readability-make-member-function-const): it changes the buttons shown
 void Shelf::setTool(Tool tool) { action(tool)->setChecked(true); }
 
 Tool Shelf::tool() const {

@@ -18,7 +18,9 @@
 #include <QToolButton>
 #include <QVBoxLayout>
 
+#include <array>
 #include <cmath>
+#include <utility>
 
 #include "twintailor/core/Find.h"
 #include "twintailor/core/Text.h"
@@ -127,9 +129,9 @@ AttributeEditor::AttributeEditor(QWidget* parent) : QScrollArea(parent) {
     // A number of the panel's place, and where it stands among its section's rows.
     struct Number {
         std::variant<session::TableField, session::SpaceField> field;
-        const char* tip;
-        Unit unit;
-        int row, place;
+        const char* tip = nullptr;
+        Unit unit{};
+        int row = 0, place = 0;
     };
     // As in Maya: one row per attribute, its name on the left and its numbers side by side, without
     // saying which axis each is (the tooltip does). A pull sideways changes half a centimetre or a
@@ -149,7 +151,7 @@ AttributeEditor::AttributeEditor(QWidget* parent) : QScrollArea(parent) {
             grid->addWidget(field, number.row, 1 + number.place);
             made.push_back(field);
             field->setDragStep(number.unit == Unit::Length ? 0.5 : 1.0);
-            connect(field, &ValueField::typed, this, [this, which = number.field](QString text) {
+            connect(field, &ValueField::typed, this, [this, which = number.field](const QString& text) {
                 if (panel_) emit placeTyped({*panel_, which}, text);
             });
             connect(field, &ValueField::dragged, this, [this, which = number.field](double value, session::DragPhase phase) {
@@ -184,7 +186,7 @@ AttributeEditor::AttributeEditor(QWidget* parent) : QScrollArea(parent) {
     distance_->setDragStep(0.05);
     particles->addWidget(distance_, 0, 1);
     particles->setColumnStretch(1, 1);
-    connect(distance_, &ValueField::typed, this, [this](QString text) {
+    connect(distance_, &ValueField::typed, this, [this](const QString& text) {
         if (panel_) emit particleDistanceTyped(*panel_, text);
     });
     connect(distance_, &ValueField::dragged, this, [this](double value, session::DragPhase phase) {
@@ -220,7 +222,7 @@ AttributeEditor::AttributeEditor(QWidget* parent) : QScrollArea(parent) {
     connect(menu, &QMenu::aboutToShow, this, [this, menu] {
         menu->clear();
         for (const session::Offered& offer : offers_) {
-            QAction* action = menu->addAction(QString(offer.name) + "   —   " + offer.hint);
+            const QAction* action = menu->addAction(QString(offer.name) + "   —   " + offer.hint);
             const session::Offer which = offer.offer;
             connect(action, &QAction::triggered, this, [this, which] { addOperation(which); });
         }
@@ -260,15 +262,15 @@ void AttributeEditor::show(const Document& doc, const Result& shapes, std::optio
     rebuildLayers(doc, shapes);
 
     const Arrangement& in = p.arrangement;
-    const double space[] = {in.at.x, in.at.y, in.at.z, in.turn, in.tilt, in.roll, in.wrap};
+    const std::array space{in.at.x, in.at.y, in.at.z, in.turn, in.tilt, in.roll, in.wrap};
     for (std::size_t i = 0; i < space_.size(); ++i) space_[i]->show(Expr(space[i]), doc, shapes);
-    const double table[] = {p.at.x, p.at.y, p.angle};
+    const std::array table{p.at.x, p.at.y, p.angle};
     for (std::size_t i = 0; i < table_.size(); ++i) table_[i]->show(Expr(table[i]), doc, shapes);
     // A base for instances is not cut from cloth: it has no particles.
     particlesSection_->setVisible(!p.construction);
     distance_->show(Expr(p.particleDistance.value_or(defaultParticleDistance)), doc, shapes);
 
-    rebuildSeams(doc, shapes);
+    rebuildSeams(doc, shapes, *panel);
 }
 
 void AttributeEditor::showMesh(std::optional<MeshCounts> counts) {
@@ -307,10 +309,10 @@ QString AttributeEditor::openShown(SeamId seam) const {
 // The seams that touch the panel, one small card each: the panel it is sewn
 // to, both lengths and what is gathered, and a button that twists it. Which
 // edges are sewn is in the card's tooltip; removing a seam is the Outliner's.
-void AttributeEditor::rebuildSeams(const Document& doc, const Result& shapes) {
+void AttributeEditor::rebuildSeams(const Document& doc, const Result& shapes, PanelId own) {
     std::vector<SeamId> mine;
-    for (SeamId id : doc.seams())
-        if (doc.get(id).a.panel == *panel_ || doc.get(id).b.panel == *panel_) mine.push_back(id);
+    for (const SeamId id : doc.seams())
+        if (doc.get(id).a.panel == own || doc.get(id).b.panel == own) mine.push_back(id);
     const auto sewnOf = [&](SeamId id) -> const SeamResult* {
         for (const SeamResult& r : shapes.seams)
             if (r.seam == id) return &r;
@@ -328,15 +330,15 @@ void AttributeEditor::rebuildSeams(const Document& doc, const Result& shapes) {
         bool uneven = false;  // the edges differ in length: one side is gathered
     };
     std::vector<Shown> rows;
-    std::string signature = std::to_string(panel_->value);
-    for (SeamId id : mine) {
+    std::string signature = std::to_string(own.value);
+    for (const SeamId id : mine) {
         const Seam& seam = doc.get(id);
-        const bool swap = !(seam.a.panel == *panel_);  // this panel's edge first
+        const bool swap = !(seam.a.panel == own);  // this panel's edge first
         const SeamSide& here = swap ? seam.b : seam.a;
         const SeamSide& there = swap ? seam.a : seam.b;
         const SeamResult* sewn = sewnOf(id);
         Shown row{.id = id,
-                  .partner = there.panel == *panel_   ? QString("Itself")
+                  .partner = there.panel == own       ? QString("Itself")
                              : doc.contains(there.panel) ? QString::fromStdString(doc.get(there.panel).name)
                                                          : QString("A removed panel"),
                   .edges = edgeName(here) + "\nsewn to " + edgeName(there),
@@ -371,7 +373,7 @@ void AttributeEditor::rebuildSeams(const Document& doc, const Result& shapes) {
     shownSeams_ = signature;
     seams_ = mine;
     seamCards_.clear();
-    while (QLayoutItem* item = seamRows_->takeAt(0)) {
+    while (const QLayoutItem* item = seamRows_->takeAt(0)) {
         retire(item->widget());
         delete item;
     }
@@ -446,7 +448,7 @@ void AttributeEditor::rebuildLayers(const Document& doc, const Result& shapes) {
     std::vector<std::pair<OpId, QString>> problems;
     for (const Error& error : shapes.errors)
         if (const OpId* where = std::get_if<OpId>(&error.where); where && doc.contains(*where) && doc.panelOf(*where) == *panel_)
-            problems.push_back({*where, QString::fromStdString(error.message)});
+            problems.emplace_back(*where, QString::fromStdString(error.message));
     const auto problemOf = [&](OpId op) {
         for (const auto& [which, words] : problems)
             if (which == op) return words;
@@ -455,7 +457,7 @@ void AttributeEditor::rebuildLayers(const Document& doc, const Result& shapes) {
     // A number does not say which operation it is: numbers start again in another pattern, and after an undo.
     // So each row's kind is part of what it was made from, or its fields would be read from another operation.
     std::string signature = std::to_string(panel_->value) + "@" + (viewed_ ? std::to_string(viewed_->value) : "-");
-    for (OpId op : order)
+    for (const OpId op : order)
         signature += "," + std::to_string(op.value) + ":" + std::to_string(doc.get(op).index()) + (doc.enabled(op) ? "+" : "-") + (isOpen(op) ? "o" : "c") +
                      problemOf(op).toStdString() + choicesOf(doc.get(op), doc);
     if (signature != shownLayers_) {
@@ -465,13 +467,13 @@ void AttributeEditor::rebuildLayers(const Document& doc, const Result& shapes) {
         rows_.clear();
         made_ = made;
         onTop_.clear();
-        for (OpId op : order)
+        for (const OpId op : order)
             if (appliedLast(doc.get(op))) onTop_.push_back(op);
         problems_ = problems;
-        for (QPointer<QPropertyAnimation>& slide : slides_)
+        for (const QPointer<QPropertyAnimation>& slide : slides_)
             if (slide) slide->stop();  // its row is about to go
         slides_.clear();
-        while (QLayoutItem* item = layerRows_->takeAt(0)) {
+        while (const QLayoutItem* item = layerRows_->takeAt(0)) {
             retire(item->widget());
             delete item;
         }
@@ -486,7 +488,7 @@ void AttributeEditor::rebuildLayers(const Document& doc, const Result& shapes) {
             words->setStyleSheet(theme::textColour(theme::formula));
             layerRows_->addWidget(words);
         }
-        for (OpId op : order) {
+        for (const OpId op : order) {
             const OpData& operation = doc.get(op);
             const bool on = doc.enabled(op);
             const bool showsFields = isOpen(op);
@@ -513,8 +515,8 @@ void AttributeEditor::rebuildLayers(const Document& doc, const Result& shapes) {
             eye->setObjectName("eye");
             eye->setEnabled(op != base);
             connect(eye, &QToolButton::clicked, this, [this, op, on] { emit layerSwitched(op, !on); });
-            QColor colour = !problem.isEmpty() ? theme::error : appliedLast(operation) ? theme::symmetry : on && !afterViewed ? theme::text : theme::quiet;
-            auto* name = new QPushButton(icon(iconOf(operation), colour), QString(label(operation).data()), box);
+            const QColor colour = !problem.isEmpty() ? theme::error : appliedLast(operation) ? theme::symmetry : on && !afterViewed ? theme::text : theme::quiet;
+            auto* name = new QPushButton(icon(iconOf(operation), colour), QString::fromUtf8(label(operation)), box);
             name->setObjectName("layerName");
             name->setFlat(true);
             name->setStyleSheet(QString("text-align: left; color: %1; %2").arg(colour.name(), on ? "" : "text-decoration: line-through;"));
@@ -557,7 +559,7 @@ void AttributeEditor::rebuildLayers(const Document& doc, const Result& shapes) {
                 grid->setColumnStretch(1, 1);  // what is chosen or typed has the room the names leave
                 int line = 0;
                 for (const ReferenceField& reference : references(operation)) {
-                    grid->addWidget(new QLabel(QString(reference.label.data()), box), line, 0);
+                    grid->addWidget(new QLabel(QString::fromUtf8(reference.label), box), line, 0);
                     const QString used = QString::fromStdString(nameOf(reference.value, doc));
                     if (std::holds_alternative<PanelId>(reference.value)) {
                         // Any other panel can be chosen; one that would follow itself is refused when chosen.
@@ -655,11 +657,11 @@ void AttributeEditor::rebuildLayers(const Document& doc, const Result& shapes) {
                     grid->addWidget(mirrored, line++, 0, 1, 2);
                 }
                 for (const Field& f : fields(operation)) {
-                    grid->addWidget(new QLabel(QString(f.label.data()), box), line, 0);
+                    grid->addWidget(new QLabel(QString::fromUtf8(f.label), box), line, 0);
                     auto* value = new ValueField(f.unit, box);
                     value->show(f.value, doc, shapes);
                     const FieldId id = f.id;
-                    connect(value, &ValueField::typed, this, [this, op, id](QString text) { emit fieldTyped(op, id, text); });
+                    connect(value, &ValueField::typed, this, [this, op, id](const QString& text) { emit fieldTyped(op, id, text); });
                     connect(value, &ValueField::dragged, this,
                             [this, op, id](double number, session::DragPhase phase) { emit fieldDragged(op, id, number, phase); });
                     grid->addWidget(value, line++, 1);
@@ -687,6 +689,7 @@ void AttributeEditor::rebuildLayers(const Document& doc, const Result& shapes) {
 
 std::vector<OpId> AttributeEditor::layersShown() const {
     std::vector<OpId> shown;
+    shown.reserve(rows_.size());
     for (const LayerRow& row : rows_) shown.push_back(row.layer);
     return shown;
 }
@@ -735,17 +738,17 @@ std::optional<AttributeEditor::Drop> AttributeEditor::dropAt(OpId layer, int y) 
 void AttributeEditor::makeRoom(QWidget* row, OpId above) {
     const LayerRow* found = findBy(rows_, above, &LayerRow::layer);
     if (!found || layerRows_->indexOf(row) == layerRows_->indexOf(found->card) - 1) return;
-    QWidget* target = found->card;
+    const QWidget* target = found->card;
     std::vector<std::pair<QWidget*, QPoint>> before;
     for (int i = 0; i < layerRows_->count(); ++i)
-        if (QWidget* other = layerRows_->itemAt(i)->widget()) before.push_back({other, other->pos()});
+        if (QWidget* other = layerRows_->itemAt(i)->widget()) before.emplace_back(other, other->pos());
     layerRows_->removeWidget(row);
     layerRows_->insertWidget(layerRows_->indexOf(target), row);
     layerPage_->layout()->activate();
     for (const auto& [other, from] : before) {
         const QPoint to = other->pos();
         if (from == to) continue;
-        for (QPointer<QPropertyAnimation>& old : slides_)
+        for (const QPointer<QPropertyAnimation>& old : slides_)
             if (old && old->targetObject() == other) old->stop();
         std::erase_if(slides_, [](const QPointer<QPropertyAnimation>& slide) { return slide.isNull(); });
         other->move(from);
@@ -755,13 +758,13 @@ void AttributeEditor::makeRoom(QWidget* row, OpId above) {
         slide->setStartValue(from);
         slide->setEndValue(to);
         slide->start(QAbstractAnimation::DeleteWhenStopped);
-        slides_.push_back(slide);
+        slides_.emplace_back(slide);
     }
 }
 
 void AttributeEditor::endDrag(bool drop) {
     if (!dragging_) return;
-    const Dragging was = *dragging_;
+    const Dragging was = std::move(*dragging_);
     dragging_.reset();
     if (was.picture) was.picture->deleteLater();
     if (!was.started) return;
@@ -836,6 +839,7 @@ void AttributeEditor::removeLayer(OpId layer) { emit layerRemoved(layer); }
 
 std::vector<session::Offer> AttributeEditor::offered() const {
     std::vector<session::Offer> offers;
+    offers.reserve(offers_.size());
     for (const session::Offered& offer : offers_) offers.push_back(offer.offer);
     return offers;
 }

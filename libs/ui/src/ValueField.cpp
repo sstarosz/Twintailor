@@ -84,7 +84,7 @@ std::optional<double> ValueField::typedNumber() const {
     if (error != std::errc{} || !std::isfinite(value)) return std::nullopt;
     const std::string after = QString::fromStdString(std::string(stopped, end)).trimmed().toStdString();
     const std::string unit = formatValue(1.0, unit_);  // "1 cm": what follows the number
-    const std::string own = unit.substr(unit.find(' ') == std::string::npos ? unit.size() : unit.find(' ') + 1);
+    const std::string own = unit.substr(unit.contains(' ') ? unit.find(' ') + 1 : unit.size());
     if (!after.empty() && after != own) return std::nullopt;
     return value;
 }
@@ -107,7 +107,10 @@ void ValueField::mousePressEvent(QMouseEvent* event) {
 }
 
 void ValueField::mouseMoveEvent(QMouseEvent* event) {
-    if (!drag_ || !(event->buttons() & Qt::LeftButton)) return QLineEdit::mouseMoveEvent(event);
+    if (!drag_ || !(event->buttons() & Qt::LeftButton)) {
+        QLineEdit::mouseMoveEvent(event);
+        return;
+    }
     const double pulled = event->position().x() - drag_->pressedX;  // right is more
     if (!drag_->moving && std::abs(pulled) <= dragSlack) return;
     const double step = drag_->step * (event->modifiers() & Qt::ShiftModifier ? 10.0 : event->modifiers() & Qt::AltModifier ? 0.1 : 1.0);
@@ -121,7 +124,10 @@ void ValueField::mouseMoveEvent(QMouseEvent* event) {
 }
 
 void ValueField::mouseReleaseEvent(QMouseEvent* event) {
-    if (!drag_) return QLineEdit::mouseReleaseEvent(event);
+    if (!drag_) {
+        QLineEdit::mouseReleaseEvent(event);
+        return;
+    }
     const Drag was = *drag_;
     drag_.reset();
     if (dragWhileTyping_) {

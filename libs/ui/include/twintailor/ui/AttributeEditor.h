@@ -69,7 +69,7 @@ public:
     void addOperation(session::Offer offer);
     std::vector<SeamId> seamsShown() const { return seams_; }
     void reverseSeam(SeamId seam, bool reversed);  // as a click on its twist button
-    ValueField* field(OpId layer, FieldId field) const;  // of an open layer
+    ValueField* field(OpId layer, FieldId id) const;  // of an open layer
     ValueField* spaceField(session::SpaceField field) const;
     ValueField* tableField(session::TableField field) const;
     ValueField* particleDistance() const { return distance_; }
@@ -111,7 +111,7 @@ protected:
 
 private:
     void rebuildLayers(const Document& doc, const Result& shapes);
-    void rebuildSeams(const Document& doc, const Result& shapes);
+    void rebuildSeams(const Document& doc, const Result& shapes, PanelId own);
     // Where a layer dragged with its middle at height `y` (in the layers' coordinates) would go:
     // its place among the operations, and the layer it would sit just above.
     struct Drop {
@@ -122,9 +122,9 @@ private:
     // A layer's row as shown: its card, the name it is dragged by, and its summary.
     struct LayerRow {
         OpId layer;
-        QFrame* card;
-        QPushButton* name;
-        QLabel* summary;
+        QFrame* card = nullptr;
+        QPushButton* name = nullptr;
+        QLabel* summary = nullptr;
     };
     QRect placeOf(OpId layer) const;          // where the layout puts a layer's row
     void makeRoom(QWidget* row, OpId above);  // the other rows slide to make a gap for it
@@ -159,7 +159,7 @@ private:
     struct OpenField {
         OpId layer;
         FieldId id;
-        ValueField* value;
+        ValueField* value = nullptr;
     };
     std::vector<OpenField> openFields_;
 

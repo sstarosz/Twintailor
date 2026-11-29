@@ -87,8 +87,8 @@ protected:
     void mouseReleaseEvent(QMouseEvent* event) override;
 
 private:
-    std::optional<PanelId> panelOf(const QTreeWidgetItem* item) const;
-    std::optional<SeamId> seamOf(const QTreeWidgetItem* item) const;
+    static std::optional<PanelId> panelOf(const QTreeWidgetItem* item);
+    static std::optional<SeamId> seamOf(const QTreeWidgetItem* item);
     // A press on one of a row's buttons: does what it says. False: not on one.
     bool pressButton(const QMouseEvent* event);
     void showState(QTreeWidgetItem* item);  // a panel row's buttons and colour

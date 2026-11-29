@@ -22,7 +22,7 @@ namespace twintailor::ui {
 namespace {
 
 // The view's background: between the two greys of the approved layout.
-constexpr render::Colour background{0.2f, 0.21f, 0.235f};
+constexpr render::Colour background{0.2F, 0.21F, 0.235F};
 
 // How far, in screen pixels, the mouse may move while pressed and still click.
 constexpr double clickSlack = 4.0;
@@ -121,7 +121,7 @@ private:
         took.start();
         const render::View view = view_.view(view_.pictureSize());
         if (const auto shown = swapchain_->present(view_.scene(), view, view_.overlay(view)); !shown) view_.couldNotDraw(QString::fromStdString(shown.error()));
-        else emit view_.drawn(took.nsecsElapsed() / 1e6);
+        else emit view_.drawn(static_cast<double>(took.nsecsElapsed()) / 1e6);
 #endif
     }
 
@@ -144,12 +144,15 @@ public:
         took.start();
         const render::View view = view_.view(view_.pictureSize());
         auto drawn = view_.renderer()->draw(view_.scene(), view, view_.overlay(view));
-        if (!drawn) return view_.couldNotDraw(QString::fromStdString(drawn.error()));
+        if (!drawn) {
+            view_.couldNotDraw(QString::fromStdString(drawn.error()));
+            return;
+        }
         picture = std::move(*drawn);
-        image_ = QImage(picture->pixels.data(), picture->width, picture->height, picture->width * 4, QImage::Format_RGBA8888);
+        image_ = QImage(picture->pixels.data(), picture->width, picture->height, qsizetype{picture->width} * 4, QImage::Format_RGBA8888);
         image_.setDevicePixelRatio(devicePixelRatioF());
         update();
-        emit view_.drawn(took.nsecsElapsed() / 1e6);
+        emit view_.drawn(static_cast<double>(took.nsecsElapsed()) / 1e6);
     }
     std::optional<render::Picture> picture;
 

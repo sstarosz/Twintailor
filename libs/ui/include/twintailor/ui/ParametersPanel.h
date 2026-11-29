@@ -42,9 +42,9 @@ private:
     QGridLayout* grid_;
     struct Row {
         Param parameter;
-        NameField* name;
-        ValueField* field;
-        QLabel* problem;
+        NameField* name = nullptr;
+        ValueField* field = nullptr;
+        QLabel* problem = nullptr;
     };
     std::vector<Row> rows_;
 };

@@ -83,7 +83,7 @@ QPointF stepAway(const TableView& view, const Pattern& pattern, const Edge& edge
     const double chord = std::max(std::hypot(b.x - a.x, b.y - a.y), 1e-9);
     const Vec2 middle = midpoint(pattern, edge);
     const QPointF from = view.toScreen(middle);
-    QPointF out = view.toScreen({middle.x + (b.y - a.y) / chord, middle.y - (b.x - a.x) / chord}) - from;
+    const QPointF out = view.toScreen({middle.x + (b.y - a.y) / chord, middle.y - (b.x - a.x) / chord}) - from;
     return out / std::max(std::hypot(out.x(), out.y()), 1e-9);
 }
 
@@ -293,8 +293,8 @@ void TableView::show(const Document& doc, const Result& shapes, std::optional<Pa
         const Panel& panel = doc.get(result.panel);
         Drawn d{result.panel, panel.name, placedOnTable(result.pattern, panel.angle, panel.at), {}, {}, false, panel.at, panel.angle, {}, {}, {}, {}};
         for (const SymmetryAxis& axis : d.pattern.axes)
-            d.axes.push_back({axis.start, axis.end});
-        for (SeamId id : doc.seams()) {
+            d.axes.emplace_back(axis.start, axis.end);
+        for (const SeamId id : doc.seams()) {
             const Seam& seam = doc.get(id);
             for (const SeamSide& side : {seam.a, seam.b})
                 if (side.panel == result.panel && d.pattern.contains(side.edge)) d.sewn.push_back({id, edgePoints(d.pattern, d.pattern.edge(side.edge))});
@@ -373,8 +373,8 @@ void TableView::fit() {
     update();
 }
 
-QPointF TableView::toScreen(Vec2 p) const {
-    return {width() / 2.0 + (p.x - centre_.x) * scale_, height() / 2.0 - (p.y - centre_.y) * scale_};
+QPointF TableView::toScreen(Vec2 tablePoint) const {
+    return {width() / 2.0 + (tablePoint.x - centre_.x) * scale_, height() / 2.0 - (tablePoint.y - centre_.y) * scale_};
 }
 
 Vec2 TableView::toTable(QPointF s) const {
@@ -526,16 +526,21 @@ void TableView::paintFloor(QPainter& painter) {
             const double step = gridStep();
             const Vec2 low = toTable({0, static_cast<double>(height())}), high = toTable({static_cast<double>(width()), 0});
             const auto onGrid = [&](double at) { return std::abs(roundTo(at, step * 10) - at) < step * 0.01; };
-            for (double x = std::floor(low.x / step) * step; x <= high.x; x += step) {
+            // Each line's place between two on the table, counted in whole steps.
+            const auto eachLine = [step](double from, double to, const auto& draw) {
+                for (long long line = std::llround(std::floor(from / step)); static_cast<double>(line) * step <= to; ++line)
+                    draw(static_cast<double>(line) * step);
+            };
+            eachLine(low.x, high.x, [&](double x) {
                 const int column = static_cast<int>(std::lround(std::round(toScreen({x, 0}).x()) * ratio));
-                for (int t = 0; t < thickness; ++t)
-                    if (column + t >= 0 && column + t < wide) plain[static_cast<std::size_t>(column + t)] = fineRow[static_cast<std::size_t>(column + t)] = onGrid(x) ? strongColour : fineColour;
-            }
-            for (double y = std::floor(low.y / step) * step; y <= high.y; y += step) {
+                for (int pixel = column; pixel < column + thickness; ++pixel)
+                    if (pixel >= 0 && pixel < wide) plain[static_cast<std::size_t>(pixel)] = fineRow[static_cast<std::size_t>(pixel)] = onGrid(x) ? strongColour : fineColour;
+            });
+            eachLine(low.y, high.y, [&](double y) {
                 const int row = static_cast<int>(std::lround(std::round(toScreen({0, y}).y()) * ratio));
-                for (int t = 0; t < thickness; ++t)
-                    if (row + t >= 0 && row + t < tall) kind[static_cast<std::size_t>(row + t)] = std::max<std::uint8_t>(kind[static_cast<std::size_t>(row + t)], onGrid(y) ? 2 : 1);
-            }
+                for (int pixel = row; pixel < row + thickness; ++pixel)
+                    if (pixel >= 0 && pixel < tall) kind[static_cast<std::size_t>(pixel)] = std::max<std::uint8_t>(kind[static_cast<std::size_t>(pixel)], onGrid(y) ? 2 : 1);
+            });
         }
         // The origin: the x axis (the line y = 0) in red and the y axis (x = 0)
         // in green, quieter than the panels. They come with the grid, and are
@@ -547,7 +552,7 @@ void TableView::paintFloor(QPainter& painter) {
         for (int y = 0; y < tall; ++y) {
             const std::vector<QRgb>& from = kind[static_cast<std::size_t>(y)] == 2 ? strongRow : kind[static_cast<std::size_t>(y)] == 1 ? fineRow : plain;
             QRgb* line = reinterpret_cast<QRgb*>(floor_.image.scanLine(y));
-            std::copy(from.begin(), from.end(), line);
+            std::ranges::copy(from, line);
             if (!gridShown_) continue;
             if (y >= originRow && y < originRow + thickness) std::fill(line, line + wide, xAxis);
             else
@@ -653,7 +658,7 @@ void TableView::paintEvent(QPaintEvent*) {
             // Two edges lying on top of each other would print one label over the other.
             if (std::ranges::any_of(taken, [&](const QRectF& other) { return other.intersects(box); })) continue;
             taken.push_back(box);
-            lengthLabels_.push_back({box, l.edge});
+            lengthLabels_.emplace_back(box, l.edge);
             p.setPen(Qt::NoPen);
             p.setBrush(QColor(20, 21, 23, 200));
             p.drawRoundedRect(box, 3, 3);
@@ -673,9 +678,9 @@ void TableView::paintEvent(QPaintEvent*) {
         for (std::size_t i = 0; i < d->pattern.edges.size(); ++i) {
             const Edge& edge = d->pattern.edges[i];
             if (!edge.cubic) continue;
-            const Vec2 ends[2] = {d->pattern.vertices[edge.start].position, d->pattern.vertices[edge.end].position};
-            const Vec2 controls[2] = {edge.cubic->control1, edge.cubic->control2};
-            for (int which = 0; which < 2; ++which) {
+            const std::array ends{d->pattern.vertices[edge.start].position, d->pattern.vertices[edge.end].position};
+            const std::array controls{edge.cubic->control1, edge.cubic->control2};
+            for (std::size_t which = 0; which < ends.size(); ++which) {
                 const bool locked = !(which ? d->handleLocks[i].second : d->handleLocks[i].first).empty();
                 const QColor colour = locked ? theme::formula : theme::text;
                 p.setPen(QPen(colour, 1));
@@ -738,7 +743,7 @@ void TableView::paintEvent(QPaintEvent*) {
     paintLengthEdit(p);
     p.end();
     placeEditor();  // the labels have their places now
-    emit painted(took.nsecsElapsed() / 1e6);
+    emit painted(static_cast<double>(took.nsecsElapsed()) / 1e6);
 }
 
 void TableView::mousePressEvent(QMouseEvent* event) {
@@ -1261,13 +1266,19 @@ void TableView::paintChoice(QPainter& p) const {
 
 void TableView::mouseDoubleClickEvent(QMouseEvent* event) {
     // Two quick clicks with a drawing tool are two clicks, not a double-click.
-    if (!selecting() || choosing_) return mousePressEvent(event);
+    if (!selecting() || choosing_) {
+        mousePressEvent(event);
+        return;
+    }
     // A double-click on an edge of the selected panel types its length.
     if (event->button() != Qt::LeftButton || grouped()) return;
     std::string locked;
     if (grabAt(event->position(), locked) || !locked.empty()) return;
     for (const auto& [box, edge] : lengthLabels_)
-        if (box.contains(event->position())) return emit gestured(session::EditLength{*selected_, edge});
+        if (box.contains(event->position())) {
+            emit gestured(session::EditLength{*selected_, edge});
+            return;
+        }
     if (const std::optional<EdgeRef> edge = edgeAt(event->position())) emit gestured(session::EditLength{*selected_, *edge});
 }
 
@@ -1279,15 +1290,20 @@ void TableView::keyPressEvent(QKeyEvent* event) {
         if (drag_) emit gestured(session::CancelDrag{});
         cancel();
     } else if (event->key() == Qt::Key_F) fit();  // as in Maya
-    else if (choosing_ || drag_) QWidget::keyPressEvent(event);  // a click is wanted, or a drag is in the hands: no editing now
-    else if (event->key() == Qt::Key_Delete || event->key() == Qt::Key_Backspace) emit gestured(session::DeleteSelection{});
-    else if (event->matches(QKeySequence::Copy)) emit gestured(session::CopySelection{});
-    else if (event->matches(QKeySequence::Paste)) {
+    // While a click is wanted or a drag is in the hands there is no editing.
+    else if (choosing_ || drag_ || !edit(*event)) QWidget::keyPressEvent(event);
+}
+
+bool TableView::edit(const QKeyEvent& event) {
+    if (event.key() == Qt::Key_Delete || event.key() == Qt::Key_Backspace) emit gestured(session::DeleteSelection{});
+    else if (event.matches(QKeySequence::Copy)) emit gestured(session::CopySelection{});
+    else if (event.matches(QKeySequence::Paste)) {
         // Where the pointer is; with the pointer away from the table there is no place, so beside the original.
         emit gestured(session::PastePanel{pointerInside_ ? std::optional<Vec2>(toTable(pointer_)) : std::nullopt});
-    } else if (event->key() == Qt::Key_D && event->modifiers() == Qt::ControlModifier) {
+    } else if (event.key() == Qt::Key_D && event.modifiers() == Qt::ControlModifier) {
         emit gestured(session::DuplicateSelection{});
-    } else QWidget::keyPressEvent(event);
+    } else return false;
+    return true;
 }
 
 void TableView::leaveEvent(QEvent*) { pointerInside_ = false; }

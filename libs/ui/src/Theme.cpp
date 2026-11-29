@@ -7,7 +7,7 @@
 namespace twintailor::ui::theme {
 
 void apply(QApplication& app) {
-    app.setStyle(QStyleFactory::create("Fusion"));
+    QApplication::setStyle(QStyleFactory::create("Fusion"));
     QPalette p;
     p.setColor(QPalette::Window, panel);
     p.setColor(QPalette::WindowText, text);
@@ -25,7 +25,7 @@ void apply(QApplication& app) {
     p.setColor(QPalette::Dark, QColor(18, 19, 21));
     p.setColor(QPalette::Disabled, QPalette::Text, quiet.darker(140));
     p.setColor(QPalette::Disabled, QPalette::ButtonText, quiet.darker(140));
-    app.setPalette(p);
+    QApplication::setPalette(p);
     // Only what the palette cannot say: dock titles, the shelf, fields.
     app.setStyleSheet(QString(R"(
         QDockWidget::title { background: %1; padding: 4px 8px; }

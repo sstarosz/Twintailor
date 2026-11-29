@@ -30,8 +30,8 @@ Without the presets: `cmake -S . -B build -DCMAKE_TOOLCHAIN_FILE=<vcpkg>/scripts
 `-DTWINTAILOR_WINDOW=OFF` builds everything but the program that opens a
 window, for machines without a display. A warning stops the build;
 `-DTWINTAILOR_WARNINGS_AS_ERRORS=OFF` lets it through, only for trying
-something out with another compiler. clang-tidy checks `core`, `sim`, `session`
-and `render` as they are built, and a finding stops the build as a warning does;
+something out with another compiler. clang-tidy checks the libraries as they are
+built, and a finding stops the build as a warning does;
 `-DTWINTAILOR_CLANG_TIDY=OFF` builds without it, as on a machine that has none.
 A change of `libs/.clang-tidy` alone builds nothing again: build from clean to
 check everything with it.

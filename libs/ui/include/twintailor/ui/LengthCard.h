@@ -49,6 +49,7 @@ public:
     // The length being typed, while the bar is open.
     const std::optional<session::Outcome::LengthField>& what() const { return what_; }
     QLineEdit* field() const { return field_; }
+    bool eventFilter(QObject* watched, QEvent* event) override;
 
 signals:
     void edited(const QString& text);     // every change of the text
@@ -57,7 +58,6 @@ signals:
     void scopeChosen(bool thisEdgeOnly);
 
 protected:
-    bool eventFilter(QObject* watched, QEvent* event) override;
     // The wheel stays on the bar, as clicks do: the table zoomed under it would move what is being typed about.
     void wheelEvent(QWheelEvent* event) override;
 

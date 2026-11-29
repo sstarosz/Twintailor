@@ -279,7 +279,7 @@ MainWindow::MainWindow(session::Threading threading, QWidget* parent) : QMainWin
         frameTimes_.took(session::FrameTimes::Work::SpaceDrawing, milliseconds);
     });
 
-    connect(parameters_, &ParametersPanel::valueTyped, this, [this](Param parameter, QString text) {
+    connect(parameters_, &ParametersPanel::valueTyped, this, [this](Param parameter, const QString& text) {
         onceShown([this, parameter, text] {
             if (!session_.document().contains(parameter)) return;
             ValueField* field = parameters_->field(parameter);
@@ -299,7 +299,7 @@ MainWindow::MainWindow(session::Threading threading, QWidget* parent) : QMainWin
     connect(attributes_, &AttributeEditor::placeDragged, this, [this](session::PanelField place, double value, session::DragPhase phase) {
         if (session_.document().contains(place.panel)) dragField(phase, session::SetField{place, Expr(value)});
     });
-    connect(parameters_, &ParametersPanel::renamed, this, [this](Param parameter, QString name) {
+    connect(parameters_, &ParametersPanel::renamed, this, [this](Param parameter, const QString& name) {
         onceShown([this, parameter, wanted = name.toStdString()] {
             if (!session_.document().contains(parameter) || wanted == session_.document().get(parameter).name) return;
             QLineEdit* field = parameters_->nameField(parameter);
@@ -315,7 +315,7 @@ MainWindow::MainWindow(session::Threading threading, QWidget* parent) : QMainWin
     connect(parameters_, &ParametersPanel::removeRequested, this, [this](Param parameter) {
         if (session_.document().contains(parameter)) answer(session_.run(session::RemoveParameter{parameter}));
     });
-    connect(outliner_, &Outliner::renamed, this, [this](PanelId panel, QString name) {
+    connect(outliner_, &Outliner::renamed, this, [this](PanelId panel, const QString& name) {
         if (!session_.document().contains(panel)) return;
         const std::string wanted = name.trimmed().toStdString();
         if (wanted == session_.document().get(panel).name) return;
@@ -373,7 +373,7 @@ MainWindow::MainWindow(session::Threading threading, QWidget* parent) : QMainWin
         say(layer ? "Showing the panel as it was at this step. Nothing is changed on the table until you show all steps again." : QString());
         refresh();
     });
-    connect(attributes_, &AttributeEditor::fieldTyped, this, [this](OpId layer, FieldId id, QString text) {
+    connect(attributes_, &AttributeEditor::fieldTyped, this, [this](OpId layer, FieldId id, const QString& text) {
         onceShown([this, layer, id, text] { typed(layer, id, text, attributes_->field(layer, id)); });
     });
     connect(table_, &TableView::keepingChosen, this, [this](OpId layer, SetLength::Keeping keeping) {
@@ -387,14 +387,14 @@ MainWindow::MainWindow(session::Threading threading, QWidget* parent) : QMainWin
         say(endsSaid(now) + ". Enter applies, Esc cancels.", !done);
         refresh();
     });
-    connect(table_, &TableView::lengthEdited, this, [this](OpId layer, FieldId id, QString text) { previewLength(layer, id, text); });
-    connect(table_, &TableView::lengthCommitted, this, [this](OpId layer, FieldId id, QString text) {
+    connect(table_, &TableView::lengthEdited, this, [this](OpId layer, FieldId id, const QString& text) { previewLength(layer, id, text); });
+    connect(table_, &TableView::lengthCommitted, this, [this](OpId layer, FieldId id, const QString& text) {
         previewLength(layer, id, text);  // what is in the field, if it was not shown yet
         drafting_.commitTyping(session_);
         say({});
     });
     connect(table_, &TableView::lengthCancelled, this, [this] { cancelLength(); });
-    connect(attributes_, &AttributeEditor::placeTyped, this, [this](session::PanelField place, QString text) {
+    connect(attributes_, &AttributeEditor::placeTyped, this, [this](session::PanelField place, const QString& text) {
         onceShown([this, place, text] {
             const auto* inSpace = std::get_if<session::SpaceField>(&place.field);
             typed(place, text, inSpace ? attributes_->spaceField(*inSpace) : attributes_->tableField(std::get<session::TableField>(place.field)));
@@ -409,7 +409,10 @@ MainWindow::MainWindow(session::Threading threading, QWidget* parent) : QMainWin
         const std::optional<PanelId> panel = drafting_.selection.panel;
         if (!panel) return;
         const auto baked = session_.run(session::BakePanel{*panel});
-        if (!baked) return say(QString::fromStdString(baked.error()));
+        if (!baked) {
+            say(QString::fromStdString(baked.error()));
+            return;
+        }
         refresh();
         say(QString("Baked %1 formula%2 into numbers.").arg(baked->replaced).arg(baked->replaced == 1 ? "" : "s"));
     });
@@ -423,7 +426,7 @@ MainWindow::MainWindow(session::Threading threading, QWidget* parent) : QMainWin
         on(session::DeletePanel{panel});
     });
 
-    connect(attributes_, &AttributeEditor::particleDistanceTyped, this, [this](PanelId panel, QString text) {
+    connect(attributes_, &AttributeEditor::particleDistanceTyped, this, [this](PanelId panel, const QString& text) {
         onceShown([this, panel, text] {
             if (!session_.document().contains(panel)) return;
             ValueField* field = attributes_->particleDistance();
@@ -475,7 +478,7 @@ namespace {
 
 // A menu item that calls `does`; the same in every Qt 6.
 template <class Does>
-QAction* item(QMenu* menu, const QString& text, QKeySequence shortcut, QObject* owner, Does does) {
+QAction* item(QMenu* menu, const QString& text, const QKeySequence& shortcut, QObject* owner, Does does) {
     QAction* action = menu->addAction(text);
     action->setShortcut(shortcut);
     QObject::connect(action, &QAction::triggered, owner, does);
@@ -562,7 +565,7 @@ void MainWindow::buildMenus() {
     });
 
     QMenu* windows = menuBar()->addMenu("Windows");
-    for (QDockWidget* dock : docks_) windows->addAction(dock->toggleViewAction());
+    for (const QDockWidget* dock : docks_) windows->addAction(dock->toggleViewAction());
 
     QMenu* help = menuBar()->addMenu("Help");
     item(help, "About Twintailor", {}, this, [this] {
@@ -601,11 +604,11 @@ bool MainWindow::openFile(const QString& path) {
     const Waiting waiting;  // a pattern with a detailed avatar takes seconds
     session_.note("Read a pattern file");
     std::variant<SavedScene, FileError> opened = twintailor::open(path.toStdString());
-    if (FileError* problem = std::get_if<FileError>(&opened)) {
+    if (const FileError* problem = std::get_if<FileError>(&opened)) {
         say(QString::fromStdString(problem->line ? "Line " + std::to_string(problem->line) + ": " + problem->message : problem->message), true);
         return false;
     }
-    SavedScene& scene = std::get<SavedScene>(opened);
+    auto& scene = std::get<SavedScene>(opened);
     say({});  // opening says what there is to say
     open(std::move(scene.document), QFileInfo(path).completeBaseName(), std::move(scene.state));
     path_ = path;
@@ -822,7 +825,7 @@ void MainWindow::cannotGoOn(const QString& error) {
     timer_->stop();
     try {
         session_.note("Error: " + error.toStdString());
-    } catch (const std::exception&) {  // out of memory, most likely: the report goes without the words
+    } catch (const std::exception&) {  // NOLINT(bugprone-empty-catch): out of memory, most likely: the report goes without the words
     }
     const QString words = QString("Twintailor met an error it cannot go on from, and has to close (%1).\n\n").arg(error) + copyBeforeEnding();
     // The message not at once: the error may have come out of the middle of drawing.
@@ -952,7 +955,7 @@ MainWindow::ChoosingAvatar MainWindow::holdTheRest() {
     for (QAction* action : findChildren<QAction*>())
         if (action->isEnabled()) {
             action->setEnabled(false);
-            held.actions.push_back(action);
+            held.actions.emplace_back(action);
         }
     std::vector<QWidget*> rest{menuBar(), table_};
     rest.insert(rest.end(), docks_.begin(), docks_.end());
@@ -960,7 +963,7 @@ MainWindow::ChoosingAvatar MainWindow::holdTheRest() {
     for (QWidget* widget : rest)
         if (widget->isEnabled()) {
             widget->setEnabled(false);
-            held.widgets.push_back(widget);
+            held.widgets.emplace_back(widget);
         }
     return held;
 }
@@ -984,7 +987,7 @@ void MainWindow::stopChoosing() {
     if (choosing_ && choosing_->dialog) choosing_->dialog->reject();
 }
 
-bool MainWindow::wear(std::shared_ptr<const Avatar> avatar) {
+bool MainWindow::wear(const std::shared_ptr<const Avatar>& avatar) {
     const std::shared_ptr<const Avatar>& worn = session_.document().avatar();
     if (worn && *worn == *avatar) return true;  // the one that is on: nothing to change
     shelf_->simulate()->setChecked(false);      // the cloth starts again on another body
