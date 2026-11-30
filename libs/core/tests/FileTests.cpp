@@ -626,6 +626,18 @@ TEST_CASE("the kept texts are written back to the letter")
     }
 }
 
+TEST_CASE("cloth that was draped before its seams began to close again says so, and is written back to the letter")
+{
+    const std::string text = "twintailor 1\nnext 3\npanel 1 \"a\" 0 0 0 0\npanel 2 \"b\" 0 0 0 0\n"
+                             "drape 2 1 2\ncloth 1 0 0 1 0 draped\nd 0 0 0 90 0\ncloth 2 0 0 1 0\nd 0 0 5 90 0\n";
+    const SavedScene read = scene(text.c_str());
+    REQUIRE((read.state.drape && read.state.drape->panels.size() == 2));
+    EXPECT((read.state.drape->panels[0].draped && !read.state.drape->panels[1].draped), "the first keeps its weight, the second is being sewn");
+    EXPECT(toText(read.document, read.state) == text, "written back");
+    const std::variant<SavedScene, FileError> other = fromText("twintailor 1\npanel 1 \"a\" 0 0 0 0\ndrape 1 1 1\ncloth 1 0 0 0 0 pinned\n");
+    EXPECT((std::holds_alternative<FileError>(other) && std::get<FileError>(other).line == 4), "a word that is not known is refused");
+}
+
 TEST_CASE("a file is written to the letter")
 {
     Document doc;

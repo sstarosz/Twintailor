@@ -254,6 +254,7 @@ TEST_CASE("a panel is hidden without leaving the cloth; deactivated, it stands s
     version = session.sceneVersion();
     session.setPanelActive(start.panel, false);
     EXPECT((!session.panelActive(start.panel) && session.sceneVersion() > version), "deactivated is something to draw again");
+    session.simulate(true);  // the change paused the cloth
     frames(session, 2);
     const double stoodAt = heightOf(start.panel), othersAt = heightOf(other);
     frames(session, 10);
@@ -276,6 +277,7 @@ TEST_CASE("a panel is hidden without leaving the cloth; deactivated, it stands s
     EXPECT(heightOf(start.panel) == standsAt, "in a new cloth it stands where it is arranged");
     session.setPanelActive(start.panel, true);
     const double before = heightOf(start.panel);
+    session.simulate(true);
     frames(session, 20);
     EXPECT(heightOf(start.panel) < before, "active again, it falls");
 

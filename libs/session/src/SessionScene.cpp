@@ -33,6 +33,7 @@ const std::vector<PanelId>& Session::hiddenPanels() const { return state_->scene
 void Session::setPanelActive(PanelId panel, bool active) {
     if (!document().contains(panel) || !keep(state_->scene.frozen, panel, !active)) return;
     note(active ? "Activate a panel" : "Deactivate a panel");
+    pauseForChange();
     if (!active && state_->held && state_->cloth.mesh->panels[state_->held->panel].panel == panel) release();
     state_->simulation->leaveOut(state_->scene.frozen);
     ++state_->sceneVersion;
@@ -74,6 +75,7 @@ const std::shared_ptr<const BodySurface>& Session::sharedBody() const { return s
 void Session::setBodyPresent(bool present) {
     if (bodyPresent() == present) return;
     note(present ? "Show the body" : "Hide the body");
+    pauseForChange();  // hidden, the body takes no part
     state_->scene.bodyHidden = !present;
     ++state_->sceneVersion;
 }

@@ -2480,6 +2480,79 @@ void dragField(QWidget& field, double pixels) {
 
 } // namespace
 
+TEST_CASE("a change on the table, in a dock or in 3D, and undo and redo, pause the cloth, and the help line says how to go on (#137)", "[qt]")
+{
+    Table w;
+    const session::Session& session = w.window.session();
+    QAction* simulate = w.window.shelf()->simulate();
+    const PanelId plain = w.panel("plain");
+    const auto frames = [&] {
+        for (int i = 0; i < 5; ++i) w.window.tick();
+    };
+    const auto play = [&] {
+        simulate->setChecked(true);
+        frames();
+        REQUIRE((session.simulating() && session.clothShown() && !w.window.helpLine().contains("paused")));
+    };
+    // Play is up, no time passes, and the help line says what happened and what to do.
+    const auto paused = [&] {
+        w.window.tick();  // undo and redo bring back the drape of that state, with its time
+        const double time = session.cloth().time;
+        frames();
+        return !simulate->isChecked() && simulate->text() == "Simulate" && !session.simulating() && session.cloth().time == time &&
+               w.window.helpLine().contains("paused the cloth") && w.window.helpLine().contains("Space");
+    };
+
+    play();
+    const QPointF at = w.table()->toScreen(w.middle(plain));
+    click(w.table(), at);
+    frames();
+    EXPECT((w.window.selected() == plain && simulate->isChecked()), "selecting leaves it playing");
+
+    // A drag on the table pauses it as it begins, and it stays paused as it goes on.
+    send(w.table(), QEvent::MouseButtonPress, at, Qt::LeftButton, Qt::LeftButton, {});
+    send(w.table(), QEvent::MouseMove, by(at, w.table(), 6, 0), Qt::NoButton, Qt::LeftButton, {});
+    EXPECT(paused(), "as the drag begins");
+    send(w.table(), QEvent::MouseMove, by(at, w.table(), 12, 0), Qt::NoButton, Qt::LeftButton, {});
+    EXPECT(paused(), "as it goes on");
+    send(w.table(), QEvent::MouseButtonRelease, by(at, w.table(), 12, 0), Qt::LeftButton, Qt::NoButton, {});
+    EXPECT(paused(), "and once it is let go");
+
+    play();
+    w.window.shelf()->undo()->trigger();
+    EXPECT(paused(), "undo");
+    play();
+    w.window.shelf()->redo()->trigger();
+    EXPECT(paused(), "redo");
+
+    play();
+    type(w.window.parameters()->field(w.widthParameter), "25");
+    EXPECT(paused(), "a number typed");
+    play();
+    dragField(*w.window.parameters()->field(w.widthParameter), 30.0);
+    EXPECT(paused(), "a number dragged");
+
+    play();
+    emit w.window.space()->gestured(session::MoveInSpace{plain, {0, 3, 0}, session::DragPhase::Begin});
+    emit w.window.space()->gestured(session::MoveInSpace{plain, {0, 3, 0}, session::DragPhase::End});
+    EXPECT(paused(), "a panel carried in 3D");
+
+    play();
+    emit w.window.outliner()->panelActiveChanged(plain, false);
+    EXPECT(paused(), "a panel deactivated");
+    emit w.window.outliner()->panelActiveChanged(plain, true);
+
+    play();
+    emit w.window.outliner()->panelShownChanged(plain, false);
+    w.window.showBodySeeThrough(true);
+    frames();
+    EXPECT(simulate->isChecked(), "what only changes the view leaves it playing");
+
+    // Paused by hand, the help line says what a drag in 3D does, as ever.
+    simulate->setChecked(false);
+    EXPECT(w.window.helpLine().startsWith("Paused:"), "paused by hand");
+}
+
 TEST_CASE("a number is dragged sideways to change it, as one undo step; a formula is not dragged", "[qt]")
 {
     Window w;

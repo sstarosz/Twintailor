@@ -423,6 +423,11 @@ private:
         cloth.anchor = words.vec2();
         drape_.particles = words.count(mostOfAnAvatar);
         drape_.triangles = words.count(mostOfAnAvatar);
+        if (!words.done()) {
+            if (const std::string how = words.word(); how != "draped")
+                throw Problem{std::format("\"{}\" is not a way of draping this version knows", how)};
+            cloth.draped = true;
+        }
         state_.drape->panels.push_back(std::move(cloth));
     }
 

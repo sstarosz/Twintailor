@@ -58,6 +58,8 @@ Cloth::Cloth(const ClothMesh& mesh, const Placement& start, Fabric fabric) : fab
     speed_.assign(at_.size(), Vec3{});
     own_ = lightness_;
     out_.assign(mesh.panels.size(), 0);
+    draped_.assign(at_.size(), 0);
+    put_.assign(mesh.panels.size(), Put::Arranged);
     for (const Stitch& stitch : mesh.stitches) {
         if (stitch.panelA >= firstOf_.size() || stitch.panelB >= firstOf_.size()) continue;
         if (firstOf_[stitch.panelA] == none || firstOf_[stitch.panelB] == none) continue;
@@ -105,11 +107,8 @@ void Cloth::leaveOut(const std::vector<uint32_t>& panels) {
         }
         thread.holds = holds;
     }
-    if (joined) {
-        seamsClosed_ = false;
-        drawnInAt_ = -1.0;
-        open_.clear();
-    }
+    if (joined) sewAgain();
+    if (!sewing()) markDraped();
     measureOpenSeams();  // a seam of a panel left out holds nothing: it is not open any more
     findAlone();
 }
@@ -142,6 +141,18 @@ void Cloth::pin(uint32_t panel, uint32_t point) {
     if (!particle) return;
     if (held_ && held_->particle == *particle) letGo();
     own_[*particle] = lightness_[*particle] = 0.0;
+}
+
+std::vector<uint32_t> Cloth::draped() const {
+    std::vector<uint32_t> panels;
+    for (std::size_t p = 0; p < firstOf_.size(); ++p)
+        if (firstOf_[p] != none && draped_[firstOf_[p]] != 0) panels.push_back(static_cast<uint32_t>(p));
+    return panels;
+}
+
+void Cloth::drape(uint32_t panel) {
+    if (panel < firstOf_.size() && firstOf_[panel] != none)
+        std::ranges::fill_n(draped_.begin() + firstOf_[panel], std::ssize(positions_[panel]), std::uint8_t{1});
 }
 
 double Cloth::fastest() const {

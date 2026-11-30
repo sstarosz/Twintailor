@@ -146,12 +146,13 @@ TEST_CASE("the cloth is copied as it comes to rest, not as it moves")
     for (int i = 0; i < 20; ++i) band.frame();
     EXPECT((!band.copiedState().drape), "the cloth in motion writes nothing: the copy from before Play stays");
 
-    band.waist(100);
+    band.waist(100);  // the change pauses the cloth
     band.frame();
     REQUIRE(band.copiedState().drape);
     const double atChange = band.copiedState().drape->time;
+    session.simulate(true);
     for (int i = 0; i < 10; ++i) band.frame();
-    EXPECT((band.copiedState().drape->time == atChange), "a change while it plays is copied, with the cloth of that moment");
+    EXPECT((band.copiedState().drape->time == atChange), "a change while it plays is copied, with the cloth of that moment; played on, the copy waits");
 
     session.simulate(false);
     band.frame();

@@ -116,6 +116,20 @@ read from a mesh: it is +Z with Y up, and -Y with Z up, as Blender has it.
 - **Live link**: edit the pattern while the cloth is draped and it stays
   draped. A panel that cannot be made into cloth for a while (its outline
   crosses itself, say) comes back as it hung when the shape is put right.
+- **A change pauses the cloth**: any change on the table, in 3D or in a dock,
+  undo and redo, deactivating or activating a panel and hiding or showing the
+  body stop a playing cloth, a drag as soon as it begins. The help line says
+  so; press Space to play it again. What does not pause it: the camera,
+  selecting, what is only looked at (hiding a panel or a seam, a see-through
+  body) and pulling the cloth.
+- **Sewing in stages**: draped cloth keeps its weight and its friction while a
+  new seam is drawn closed, so what hangs stays where it is. Sew a part, play
+  until it rests, add the next seam and play again: for a long edge, add a
+  point on it and sew the two parts one after the other. Only cloth that has
+  not been sewn yet is held nearly weightless while its seams close.
+- **Under the floor, or in the body**: a panel arranged or moved under the
+  floor is lifted as a whole to stand on it when the cloth next plays. Cloth
+  moved into the body is put outside it. Neither throws it into the air.
 - **Dragging cloth in 3D**: while the cloth plays, a drag pulls it by the
   particle under the mouse, whatever the tool. Each pull is an undo step:
   Ctrl+Z puts the cloth back as it was before it. Paused, it stands still: with
@@ -238,12 +252,11 @@ read from a mesh: it is +Z with Y up, and -Y with Z up, as Blender has it.
   written after every change (on Windows in
   `%LOCALAPPDATA%\Twintailor\recovery`); your file changes only when you save.
   A change here is a finished drag or typed value, undo and redo, hiding or
-  deactivating, and the cloth as it comes to rest: Pause, the end of a pull,
-  Reset. While the cloth plays or is pulled, only a change of the pattern is
-  copied, with the cloth as it hangs then, so after a crash the cloth is as it
-  was before Play, or as at that change; the rest is copied when it stops. A
-  drag or a typing that goes on for half a minute is copied too. If the program
-  stopped before
+  deactivating, and the cloth as it comes to rest: Pause (a change pauses it),
+  the end of a pull, Reset. While the cloth plays or is pulled nothing of its
+  motion is copied, so after a crash the cloth is as it was before Play; it is
+  copied when it stops. A drag or a typing that goes on for half a minute is
+  copied too. If the program stopped before
   the work was saved, the next start offers the copy: Open (Save then writes it
   to the pattern's own file), Delete, or Not Now, which asks again at the next
   start. The undo history does not come back.

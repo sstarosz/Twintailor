@@ -165,6 +165,13 @@ they are in `tests/integration/`.
   is carried over by the same anchor. A moved anchor is a change of shape,
   never a reason to place the cloth again. A shape dragged by hand on the
   table (`Grows::WhereDragged`) keeps its own coordinates instead.
+- **A change pauses the cloth**
+  ([decision 0043](decisions/0043-a-change-pauses-the-cloth.md)): every command
+  and preview, undo, redo, and what takes part. `Session` does it, in one place;
+  a window only shows it. Pulling the cloth is no change.
+- **Draped cloth keeps its weight and friction** while new seams close
+  (`sim::Cloth::draped`); the drapes kept for undo and the file say which cloth
+  is draped.
 - **Nothing starts a panel's cloth again but Reset**, and another avatar. A
   panel moved in space takes its drape along (`sim::Motion`); undo and redo
   bring the drape back (`Session` keeps it per `Editor::step`, for states they
@@ -218,7 +225,8 @@ The budgets and the measured times are in
 
 - Lengths in cm, angles in degrees, with the literals `_cm`, `_mm`, `_deg`.
 - Outlines run counter-clockwise; an edge's start and end follow the outline.
-- In space y is up, the floor is y = 0 and the body faces +z.
+- In space y is up, the floor is y = 0 (`floorHeight` in the cloth) and the body
+  faces +z.
 - Colours with a meaning live in `libs/ui/include/twintailor/ui/Theme.h` (and,
   for the 3D view, `libs/render`): teal = driven by a formula, violet = instance (in 3D only
   when asked, View > Instances in violet), pink = symmetry, blue = seam, amber =

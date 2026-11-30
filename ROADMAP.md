@@ -126,7 +126,7 @@ these come into 0.2.
 
 | # | Step | Size | Issues |
 | --- | --- | --- | --- |
-| 20 | **A drape that stays put:** any change in 2D or 3D pauses the cloth; draped cloth keeps its weight and friction, so that it can be sewn in stages; a panel under the floor or in the body is not thrown out of it | M | #137, #260, #259 |
+| 20 | **Done.** **A drape that stays put:** any change in 2D or 3D pauses the cloth; draped cloth keeps its weight and friction, so that it can be sewn in stages; a panel under the floor or moved into the body is not thrown out of it | M | #137, #260, #259 |
 | 21 | The Attribute Editor holds still: a closed section moves up, and switching a layer does not shift the list | S | #257, #256 |
 | 22 | **A stocking drapes:** a tapered panel wraps all the way down, Reset for the selected panels only, the ground can be switched off | M | #212, #258, #251 |
 | 23 | A point keeps a seam whole, and several edges are sewn to several in one go | M | #96, #252 |

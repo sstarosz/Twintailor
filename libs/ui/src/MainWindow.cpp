@@ -220,8 +220,9 @@ void MainWindow::tick() {
     took.start();
     const bool meshShown = shelf_->mesh()->isChecked();
     if (const std::optional<std::string> problem = session_.update(space_->isVisible() || meshShown)) say(QString::fromStdString(*problem), true);
-    // A cloth that went wrong, or a Reset that was redone, has stopped it: Play shows that.
-    if (!session_.simulating()) shelf_->simulate()->setChecked(false);
+    // A change, a cloth that went wrong or a Reset that was redone has stopped it: Play shows that.
+    if (pausedByChange()) say({});
+    else if (!session_.simulating()) shelf_->simulate()->setChecked(false);
     table_->setMesh(meshShown ? session_.mesh() : nullptr);
     if (session_.bodyReady() && helpLine() == waitingHint) say(shelf_->simulate()->isChecked() ? playingHint : "");
     if (session_.editor().version() != shownVersion_) refresh();
@@ -296,7 +297,7 @@ bool MainWindow::answer(const std::expected<void, std::string>& done, ValueField
         if (marked) marked->refuse(why);
         return false;
     }
-    say({});
+    if (helpLine() != pausedHint) say({});  // a drag's next step leaves that said
     refresh();
     if (since) frameTimes_.took(session::FrameTimes::Work::Change, static_cast<double>(since->nsecsElapsed()) / 1e6);
     return true;
@@ -361,6 +362,7 @@ void MainWindow::refresh() {
     if (bodyAction_) bodyAction_->setChecked(session_.bodyPresent());  // as the file that was opened has it
     if (seeThroughAction_) seeThroughAction_->setChecked(session_.bodySeeThrough());
     showUnsaved();
+    if (pausedByChange()) say({});  // after a change that had nothing else to say, as undo
     shownVersion_ = session_.editor().version();
 }
 
@@ -383,9 +385,10 @@ void MainWindow::on(const session::Gesture& gesture) {
     const bool lengthGesture = std::holds_alternative<session::EditLength>(gesture) || std::holds_alternative<session::UseShapeLength>(gesture);
     QElapsedTimer took;  // a drag's every step is a change, shown again in every dock
     took.start();
+    const bool played = session_.simulating();
     const session::Outcome done = drafting_.handle(session_, gesture);
     if (!done.notice.empty()) say(QString::fromStdString(done.notice), done.refused);
-    else if (std::holds_alternative<session::MoveCorner>(gesture) || std::holds_alternative<session::MovePanel>(gesture)) say({});
+    else if ((std::holds_alternative<session::MoveCorner>(gesture) || std::holds_alternative<session::MovePanel>(gesture)) && helpLine() != pausedHint) say({});
     shelf_->setTool(drafting_.tool);  // a drawing tool that has done its work is back to Select
     refresh();
     frameTimes_.took(session::FrameTimes::Work::Change, static_cast<double>(took.nsecsElapsed()) / 1e6);
@@ -398,7 +401,8 @@ void MainWindow::on(const session::Gesture& gesture) {
         const std::string now = number ? formatValue(*number, field.unit) : "= " + formatExpr(field.value, session_.document());
         lengthText_ = QString::fromStdString(now);
         table_->typeLength(wanted, lengthText_);
-        if (done.notice.empty()) say(lengthStatus(wanted));  // a refusal's words stay
+        const QString paused = played && !session_.simulating() ? QString(" ") + pausedHint : QString();
+        if (done.notice.empty()) say(lengthStatus(wanted) + paused);  // a refusal's words stay
     } else if (lengthGesture && !table_->lengthEditor()) {
         drafting_.commitTyping(session_);  // nothing to type: the gesture was refused, or has nothing to say
     }
@@ -445,10 +449,17 @@ void MainWindow::stopPicking() {
     table_->choose(std::nullopt);
 }
 
+bool MainWindow::pausedByChange() const { return shelf_->simulate()->isChecked() && !session_.simulating() && session_.clothShown(); }
+
 void MainWindow::say(const QString& words, bool problem) {
+    QString line = words;
+    if (pausedByChange()) {
+        shelf_->simulate()->setChecked(false);
+        line = words.isEmpty() ? QString(pausedHint) : words + " " + pausedHint;
+    }
     if (problem) ++problemsSaid_;
-    help_->setText(words);
-    help_->setToolTip(words);
+    help_->setText(line);
+    help_->setToolTip(line);
     help_->setStyleSheet(theme::textColour(problem ? theme::error : theme::text));
 }
 

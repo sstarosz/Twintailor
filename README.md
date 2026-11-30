@@ -73,8 +73,9 @@ right. It opens on a T-shirt.
    the trousers settle on the body in a few seconds.
 4. While they play, drag the cloth in 3D to pull it.
 5. Change a measurement: in Parameters, on the left, type `80` in `waist` and
-   press Enter. The panels on the table and the cloth on the body follow.
-   Ctrl+Z takes it back.
+   press Enter. The panels on the table follow, and the change pauses the
+   cloth: press Space, and the cloth on the body follows too. Ctrl+Z takes it
+   back.
 6. Press Space to pause. Paused, the cloth stands still: the Pull tool (H)
    pulls it, and Move (W) carries the selected panel with its drape. Reset,
    beside Play, drops the cloth again from where the panels are placed.
