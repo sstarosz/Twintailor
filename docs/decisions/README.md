@@ -71,3 +71,4 @@ Write "reason not recorded" rather than guessing one.
 | 0039 | [The window is a library, and the program only starts it](0039-the-window-is-a-library.md) | 29 November 2026 |
 | 0040 | [A drag can be taken back, and what is typed is taken first](0040-a-drag-is-taken-back-and-typing-is-taken-first.md) | 29 November 2026 |
 | 0041 | [The window's library is checked by clang-tidy too](0041-clang-tidy-on-the-window.md) | 29 November 2026 |
+| 0042 | [0.2 is about drafting on the table; placing and cloth wait for 0.3](0042-0-2-is-about-drafting-on-the-table.md) | 30 November 2026 |

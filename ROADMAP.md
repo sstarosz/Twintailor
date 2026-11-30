@@ -2,9 +2,9 @@
 
 Small steps, each useful on its own. Within a group they are in the order I
 would do them. Sizes: S is an evening, M a weekend, L more than that. A
-number like #54 is a GitHub issue, and the milestones "0.1", "0.2" and
-"0.x" (after 0.2) on GitHub hold the issues of each version. GitHub says what is open; this file
-says why and in which order.
+number like #54 is a GitHub issue, and the milestones "0.2", "0.3" and
+"0.x" (after 0.3) on GitHub hold the issues of each version. GitHub says what
+is open; this file says why and in which order.
 
 ## Where it stands (30 November 2026)
 
@@ -12,11 +12,10 @@ Patterns, formulas, seams, instances, the drape on an avatar, and the Qt
 window with its Vulkan 3D view all work. A skirt, a T-shirt body and a pair of
 trousers can be made.
 
-Nothing has been released yet. The code is under the MIT licence, a garment
-can be taken out of the program as an OBJ file, and a version tag makes a
-draft release with a zip to download. Every step planned for 0.1 is made; what
-is left is the release itself and the checks by hand, listed under "Also before
-the tag" and "Before the tag" below.
+0.1.0 is tagged: a zip to download, under the MIT licence, and a garment can
+be taken out of the program as an OBJ file. 0.2 is about drafting on the
+table, with five target garments as its goal; placing on the body and the
+cloth follow in 0.3.
 
 ## 0.1 - the first release
 
@@ -108,102 +107,166 @@ In pull requests, in this order:
 **0.1 is out when** all of the above is done, the tests pass in CI, the
 benchmarks pass on my machine, and the Release is published.
 
-## 0.2 - comfortable to work with
+## 0.2 - drafting on the table
 
-**The aim:** a garment like the trousers or a T-shirt is made without detours.
-Seams are worked on the table, a panel goes onto the body in one click, and
-the cloth is quick and can be held and tuned. What users of 0.1 report comes
-first and may push steps out.
+**The aim:** a fitted garment is drafted by hand on the table, without
+writing code, and stays parametric: a changed bust or waist is followed by
+every piece. The docks only show and fine-tune. Why this aim, and what it
+leaves for 0.3, is in
+[decision 0042](docs/decisions/0042-0-2-is-about-drafting-on-the-table.md).
 
-### Seams on the table
+**0.2 is out when** the five target garments below can be drafted on the
+table, each is an example and a sample, and the steps they needed are done.
+
+### What drafting by hand found
+
+I drafted stockings and a shirt by hand in 0.1.0. A pattern cannot be judged
+on a drape that moves by itself, and the stockings do not go round a leg, so
+these come into 0.2.
 
 | # | Step | Size | Issues |
 | --- | --- | --- | --- |
-| 1 | A click on a seam, on the table or its lines in 3D, chooses it; Delete removes it; the Attribute Editor shows its card | M | #80, #79, #78 |
-| 2 | Tell seams apart: uneven seams in orange on the table and in 3D, rows that name their edges, a card's edges lit while it is hovered | M | #10, #12, #9 |
-| 3 | Move one side of a seam to another edge | S | #13 |
-| 4 | Copies come sewn: a paste or duplicate brings the seams among the copied panels; Sew as source leaves an edge that is sewn elsewhere alone | S | #72, #70 |
+| 20 | **A drape that stays put:** any change in 2D or 3D pauses the cloth; draped cloth keeps its weight and friction, so that it can be sewn in stages; a panel under the floor or in the body is not thrown out of it | M | #137, #260, #259 |
+| 21 | The Attribute Editor holds still: a closed section moves up, and switching a layer does not shift the list | S | #257, #256 |
+| 22 | **A stocking drapes:** a tapered panel wraps all the way down, Reset for the selected panels only, the ground can be switched off | M | #212, #258, #251 |
+| 23 | A point keeps a seam whole, and several edges are sewn to several in one go | M | #96, #252 |
+| 24 | A girth measured on the avatar becomes a parameter, and a line across a panel sets its width at a height | M | #250, #249 |
+
+### The target garments
+
+Each becomes an example in `examples/` and a sample in File > Samples, when
+the steps it needs are in.
+
+| # | Garment | Size | Needs steps | Issues |
+| --- | --- | --- | --- | --- |
+| T1 | **Thigh-high stockings:** a leg shaped by points, a top band as long as the leg's top | S | 20, 22, 2, 23, 24 | #229 |
+| T2 | **A pleated skirt:** twelve panels whose tops fold to a third, fold lines in place, a waistband as long as the waist | M | 2, 12, 13 | #228 |
+| T3 | **A shirt:** front and back with waist darts, a front placket, set-in sleeves whose cap fits the armhole, cuffs, a collar stand as long as the neckline and a collar | L | 9, 10, 11, 12 | #227 |
+| T4 | **A cropped jacket:** open fronts, a back with a V-shaped hem, set-in sleeves, lapels and a collar | M | 8, 9, 12 | #226 |
+| T5 | **The school uniform:** T1 to T4 on one avatar as one sample, parametric from one set of measurements | M | T1-T4 | #225 |
+
+### Working on the table
+
+| # | Step | Size | Issues |
+| --- | --- | --- | --- |
+| 1 | **A card for each drawing tool.** The length bar becomes a card that every tool uses: Rectangle (width, height), Circle (radius or diameter, sweep), Ring (inner length, fullness, depth). Numbers with units and formulas; Enter keeps, Escape takes it all back. A number typed during a drag sets that distance exactly | M | #242, #241, #21, #22, #38 |
+| 2 | **Cards for the other tools, and the last step adjusted.** Point (where on the edge, as a fraction or in cm from either end, and several points at once), Curve, Line, Mirror, Cut, Scale. After a click the card stays to change the step just made, until the next action | M | #240, #134, #133 |
+| 3 | **Exact moves.** Guides to snap to while dragging, a gizmo on the chosen corner, its place typed in cm, and the readout names the axis a corner is held to | M | #141, #204, #203, #202 |
+| 4 | **Edges selected, and a right-click menu.** A click or a box selects edges as well as corners. A right-click on an edge, a corner or a panel offers what can be done there (add a point, curve, length, mirror, sew, dart) | M | #201, #239 |
+| 5 | **Smaller things on the table:** a whole ring has no line across it, a paste follows the pointer, instances stand out from the background, the shelf shows what the pointer is over, F frames the selection, a panel's name is not hidden under a length, long names end in "…", Delete on a shape's corner opens its layer, number fields drag past the screen's edge, the shelf gets room for the new tools | M | #138, #142, #135, #140, #207, #35, #126, #61, #5, #196, #32, #255 |
+
+### Shapes that behave
+
+| # | Step | Size | Issues |
+| --- | --- | --- | --- |
+| 6 | **No impossible outlines, and lines that follow.** An outline that would cross itself is refused, as any change that breaks a panel is. Internal lines drawn before a corner moves follow it | M | #190, #199 |
+| 7 | **Locks and instances.** The ends that a formula's length places stay locked after a point is added. A Set length starts at the edge's own length. An instance is an exact copy or a base for its own edits. Scaling a panel leaves its instances in place, and an instance of a turned panel is turned | M | #198, #197, #192, #117, #127 |
+| 8 | **A piece becomes a shape of its own.** A piece cut from a panel can be drafted further by itself (the lapel cut from the jacket's front). The design is agreed first, since decision 0030 ties a piece to its cut | M | #209 |
+
+### New ways to draft
+
+| # | Step | Size | Issues |
+| --- | --- | --- | --- |
+| 9 | **Measure, and use what is measured.** The length of any edge, a free curve too, and of several edges together (a neckline in four parts). The two sides of a seam compared. A formula can use an edge's length: a sleeve cap as long as the armhole plus ease, a collar stand as long as the neckline | L | #238, #237, #200 |
+| 10 | **Darts:** a V into an edge, and a diamond inside a panel, as an operation and a tool. Their width and length are numbers or formulas | M | #100 |
+| 11 | **Curves and lines of several parts.** One edge shaped by a smooth curve through several points (an armhole, a neckline). Internal lines with free points and curves. A mirror across an internal line | M | #236, #235, #234 |
+| 12 | **A band along an edge:** a panel one of whose edges follows another panel's edge or edges, at a width: a collar stand, a waistband, a cuff, a placket, a lapel's facing | M | #233 |
+| 13 | **Pleats:** knife and box pleats added to a panel at a place on its edge, with a depth. The panel widens by the pleats, and their fold lines are drawn | M | #232 |
+| 14 | **Construction lines set by measurements:** waist, hip, bust and knee lines and the grain line, at heights in cm, with points put on them | L | #99 |
+| 15 | **Smaller operations:** a circle stretched one way is an ellipse; an arrow shows which way a panel will grow before a parameter changes it. A pen tool that draws an outline point by point, if step 0 shows that a rectangle and its points are not enough | M | #132, #231, #230 |
+
+### Seams, as far as the targets need them
+
+| # | Step | Size | Issues |
+| --- | --- | --- | --- |
+| 16 | A click on a seam on the table chooses it, and Delete removes it. The Attribute Editor shows its card, and hovering the card lights its edges. The card deletes the seam or switches it off | M | #80, #79, #78, #9, #254, #253 |
+| 17 | Copies come sewn, and Sew as source leaves an edge that is sewn elsewhere alone. The selected panels are hidden or deactivated with a key, for a table that holds a whole outfit | S | #72, #70, #77 |
+
+### Never lose work
+
+These come first when they collide with anything above.
+
+| # | Step | Size | Issues |
+| --- | --- | --- | --- |
+| 18 | **Crashes and files.** A failing mesh does not end the program. An avatar or a pattern too large for memory is refused, not a crash, and running out of memory leaves the panels as they were. A file cut short is reported. A long chain of parameters cannot overflow the stack. A huge avatar saves a file that opens. A power cut during a save keeps the old file | M | #193, #157, #194, #155, #154, #147, #215 |
+| 19 | The window tests stop crashing as the program ends, and the Attribute Editor is tested with every section open | S | #165, #36 |
+
+### Also in 0.2
+
+- The program's icon, and its name and version in the file's properties
+  (#161).
+- If the table is slow with a whole outfit on it, measured with View > Frame
+  times: repaint only what changed, and square caps on thick lines (#58,
+  #59).
+
+**Order:** 20, 21, 18, 16, 22, 1, 6, 2, 23, 24, T1, 3, 4, 9, 10, 11, 12, T3,
+13, T2, 14, 7, 8, T4, 17, 5, 15, T5. Step 19 goes with the first window step,
+and step 5's issues fill gaps between the larger steps.
+
+## 0.3 - placing and cloth
+
+**The aim:** a garment drafted in 0.2 goes onto the body without detours,
+and the cloth is quick and can be held and tuned. These are the steps of the
+old 0.2 that are not about drafting. What users of 0.1 and 0.2 report comes
+first and may push steps out.
 
 ### Placing and fitting
 
 | # | Step | Size | Issues |
 | --- | --- | --- | --- |
-| 5 | Alignment points on the avatar (chest, waist, hips, sides, shoulders, arms, legs): one click puts a panel there instead of seven numbers | M | #90 |
-| 6 | Pins: click particles in 3D to hold them while the rest drapes | S | |
-| 7 | Several panels selected in the 3D view and the Outliner, as on the table | M | #89 |
-| 8 | Hide and deactivate the selected panels with a key; the table shows a deactivated panel faded; pulling reaches the cloth behind it | S | #77, #76 |
-| 9 | A copy or an instance of a draped panel starts with its source's drape, mirrored for a mirrored instance. A copy keeps its wrap and turn in space, and an instance of a turned panel is turned on the table | M | #91, #128, #127 |
-| 10 | Stretch shown as colour on the cloth, to see where a garment is tight, and a word when the pieces do not fit though their seams closed | M | #129 |
-| 11 | Avatars that are not one closed surface (game characters, scans), since the point is to dress one's own character | M | |
-| 12 | Show which way a panel will grow before a parameter changes it (an arrow on the edges that move) | S | |
+| 1 | Alignment points on the avatar (chest, waist, hips, sides, shoulders, arms, legs): one click puts a panel there instead of seven numbers | M | #90 |
+| 2 | Pins: click particles in 3D to hold them while the rest drapes. Freeze a panel: it keeps still and cloth rests on it | S | #211 |
+| 3 | Several panels selected in the 3D view and the Outliner, as on the table; the scale gizmo's point chosen; F frames the selection in 3D | M | #89, #139 |
+| 4 | A deactivated panel in front does not stop the cloth behind it being pulled | S | #76 |
+| 5 | A copy or an instance of a draped panel starts with its source's drape, mirrored for a mirrored instance. A copy keeps its wrap and turn in space | M | #91, #128 |
+| 6 | Stretch shown as colour on the cloth, to see where a garment is tight, and a word when the pieces do not fit though their seams closed | M | #129 |
+| 7 | Avatars that are not one closed surface (game characters, scans); the avatar can be removed, and read again with other settings without loading it again; a detailed avatar does not make the file huge | M | #119, #146, #148 |
 
 ### A cloth that is pleasant to work with
 
 | # | Step | Size | Issues |
 | --- | --- | --- | --- |
-| 13 | The solver on several threads: finer meshes at the same speed (after #54 in 0.1) | M | |
-| 14 | Fabric in the window: presets (cotton, denim, jersey, silk) and weight, stretch, bend and friction, saved in the file | M | |
-| 15 | Cloth resists folding across a seam as it does inside a panel | S | #74 |
-| 16 | The particle distance of all, or the selected, panels at once; dragging it does not mesh again on every move | S | #24, #23 |
+| 8 | The solver on several threads: finer meshes at the same speed | M | #104, #29 |
+| 9 | Fabric in the window: presets (cotton, denim, jersey, silk) and weight, stretch, bend and friction, saved in the file | M | |
+| 10 | Cloth resists folding across a seam as it does inside a panel | S | #74 |
+| 11 | The particle distance of all, or the selected, panels at once; dragging it does not mesh again on every move | S | #24, #23 |
+| 12 | Back to the start of the simulation with the pattern kept, easy to find | S | #136 |
+| 13 | The cloth's faults: one particle moving fast for ever; the trousers' widened ankle bunching between the legs; a panel changed on the table showing in 3D more slowly than it did | M | #206, #208, #221 |
+| 14 | Pleats that hold their folds in 3D, and layers of cloth that stay apart (the targets of 0.2 worn together) | L | #248 |
 
-### The window
-
-| # | Step | Size | Issues |
-| --- | --- | --- | --- |
-| 17 | A copy of the document saved every few minutes and offered after a crash; recent files in the File menu | S | |
-| 18 | The window opens as it was left; one key folds the docks away | S | #37, #27 |
-| 19 | The shelf's Sew and Simulate tabs get what belongs to them (seam actions, fabric, Reset), or go | S | #32 |
-| 20 | Number fields drag past the screen's edge; long names end in "…", and parameter names get more room; Delete on a shape's corner opens that layer | S | #5, #35, #61, #126 |
-| 21 | The table repaints only the part a change touched, and its last thick lines get square caps, if View > Frame times shows its painting slow on a garment (2-4 ms at 4K in 0.1) | M | #58, #59 |
-
-### Taking a garment out
+### Seams, the window and taking a garment out
 
 | # | Step | Size | Issues |
 | --- | --- | --- | --- |
-| 22 | Export options for OBJ: panels as separate objects or one, seams welded or not, and what else users of 0.1 ask for | M | #124 |
-| 23 | Export only the selected panels (after step 7) | S | #125 |
+| 15 | Tell seams apart: uneven seams in orange on the table and in 3D, rows in the Outliner that name their edges; move one side of a seam to another edge | M | #10, #12, #13 |
+| 16 | The window opens as it was left; one key folds the docks away; the window is checked with a screen too | S | #37, #27, #34 |
+| 17 | A panel with no cloth says why without the cloth mesh shown; a 3D view that can no longer draw says so | S | #158, #156 |
+| 18 | Export options for OBJ: panels as separate objects or one, seams welded or not; only the selected panels | M | #124, #125 |
 
-### Name and looks
-
-| # | Step | Size | Issues |
-| --- | --- | --- | --- |
-| 24 | A brand to go with the name Twintailor: the program's icon, and its name and version in the program's file properties | M | #161 |
-
-### From my notes of 26 November
-
-| # | Step | Size | Issues |
-| --- | --- | --- | --- |
-| 25 | On the table: adding points is easy, a paste follows the pointer until a click, guides to snap to, instances easy to tell from the background; the shelf and the toolbox show what the pointer is over | M | #133, #138, #141, #142, #135 |
-| 26 | The cloth: back to the start of the simulation with the pattern kept; a change half made while the cloth runs does not pull it apart | M | #136, #137 |
-| 27 | In 3D: F frames the selection; choose the point the scale gizmo scales about | S | #140, #139 |
-
-### Cleanups, done with the step that touches the same code
-
-- With step 14 (new fields): plain numbers in `ValueField` (#21), the limits
-  of a panel's numbers in one place (#22).
-- With step 19: the views stop including `Shelf.h` (#38).
-- With 0.1's PR 2 or step 13: `setThreading` goes (#29).
-- With any window step: the Attribute Editor tested with every section open
-  (#36), a picture of the window left by the tests (#34).
-
-## After 0.2
+## After 0.3
 
 Sorted for clothes for 3D characters. The order between these groups is
-decided when 0.2 is out; their issues are in the milestone "0.x".
+decided when 0.3 is out; their issues are in the milestone "0.x".
 
 ### Patterns and seams
 
 | Step | Size | Issues | Why |
 | --- | --- | --- | --- |
-| Seams along part of an edge, and one edge to several: the seam itself, sewing one edge to several in the Sew tool, a point added to a sewn edge keeping it sewn | M | #15: #98, #97, #96 | A waistband in two pieces sewn to four trouser panels, sleeves into armholes, collars, gathers in one place |
+| Seams along part of an edge, and one edge to several: the seam itself, and sewing one edge to several in the Sew tool | M | #15: #98, #97 | A waistband sewn to twelve pleats without splitting it, sleeves into armholes, collars, gathers in one place. Moves into 0.2 if the targets are too slow to sew without it |
 | An instance's seams worked out from its source, not copied once. With the step above, since both change what a seam is | L | #71 | Nothing baked in |
-| Darts as an operation, with a tool, closed in 3D; then pleats | M | #100 | Shaping that a flat pattern cannot do: a trousers' back waist, skirts, bodices |
-| Construction lines set by measurements (waist, hip, crotch, knee), with points put on them | L | #99 | Drafting as a pattern book does, and seeing the knee and hip lines on the table |
-| Internal lines with free points, several segments, curves | M | | Pleats, pockets |
-| Curves of several segments per edge | M | | Armholes and necklines need more than one cubic |
-| Mirror across an internal line | S | | Fold lines inside a panel |
-| Positions along an edge in cm, not only as a fraction | S | #134 | "3 cm from the corner" stays 3 cm when the edge grows |
-| A circle stretched one way becomes an ellipse | M | #132 | A circle can only be scaled evenly |
+
+### Trims and hard parts
+
+What the target garments of 0.2 wear besides cloth panels. Wanted, after
+0.3, since 0.2 drafts the panels and 0.3 makes layers and pleats hold.
+
+| Step | Size | Issues | Why |
+| --- | --- | --- | --- |
+| Binding and piping: a narrow strip that follows one or more edges (a jacket's front and hem, a lapel, a belt's edges), sewn on or shown as a line in its colour | M | #247 | Trim on a jacket's edges is part of its look; a strip a few mm wide is too narrow for the cloth's particles |
+| Hard parts: a buckle, buttons or a badge as a rigid mesh fixed to a place on a panel, carried by the cloth and not simulated as cloth | L | #246 | A belt's buckle, a shirt's buttons |
+| A belt: a band worn round the hips (also on a slant) and closed with an overlap through its buckle, with a keeper loop | M | #245 | Needs hard parts and friction between layers |
+| A tie: a pre-tied tie of small sewn pieces, its blade gathered into the knot, worn under a collar | S | #244 | Needs gathers (#16) and layers of cloth |
+| Boots and shoes: cloth draped over a rigid last, from the avatar's feet or an imported mesh, as a second body to collide with | L | #243 | Boot covers and shoes cannot be cloth alone |
 
 ### Fitting tools
 
