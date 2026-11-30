@@ -184,8 +184,6 @@ What comes next is in the [roadmap](../ROADMAP.md).
   draw into a window only on Windows with a graphics card, and into one that is
   never shown: what appears on a screen is checked by hand.
 
-See `ROADMAP.md` for what comes next.
-
 ## Files and recovery
 
 - The saved cloth is the one drape that is shown. The drapes kept for undo are
