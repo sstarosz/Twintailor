@@ -1,0 +1,325 @@
+// The table painted: its floor and grid, the panels, their lengths and corners,
+// the gizmo, and what a drag is doing.
+
+#include "twintailor/ui/TableView.h"
+
+#include <QElapsedTimer>
+#include <QFontMetricsF>
+#include <QPainter>
+#include <algorithm>
+#include <array>
+#include <cmath>
+
+#include "twintailor/core/Text.h"
+#include "twintailor/ui/Theme.h"
+#include "TableViewShared.h"
+
+namespace twintailor::ui {
+
+namespace {
+
+// A thick smoothed line is slow when it is long and drawn as one polygon or
+// polyline, or with round caps: 10 ms for the four sides of a panel that fills
+// a 4K table. The same segments drawn one by one with square caps (which also
+// fill the outer corner where two meet) cost a twentieth of that.
+void strokeSegments(QPainter& painter, const QPolygonF& points, bool closed) {
+    QVector<QLineF> segments;
+    segments.reserve(points.size());
+    for (qsizetype i = 1; i < points.size(); ++i) segments.append(QLineF(points[i - 1], points[i]));
+    if (closed && points.size() > 2) segments.append(QLineF(points.back(), points.front()));
+    painter.drawLines(segments);
+}
+
+} // namespace
+
+void TableView::paintFloor(QPainter& painter) {
+    const qreal ratio = devicePixelRatioF();
+    const bool current = !floor_.image.isNull() && floor_.size == size() && floor_.ratio == ratio && floor_.centre.x == centre_.x && floor_.centre.y == centre_.y &&
+                         floor_.scale == scale_ && floor_.grid == gridShown_;
+    if (!current) {
+        floor_ = {QImage(size() * ratio, QImage::Format_RGB32), size(), ratio, centre_, scale_, gridShown_};
+        floor_.image.setDevicePixelRatio(ratio);
+        // The grid, in real measurements; every tenth line stronger. Each
+        // pixel row of the picture is copied from one of three prepared rows
+        // (no line, a fine line, a strong line), so the picture is written
+        // once: stroking hundreds of lines took most of a frame.
+        const int wide = floor_.image.width(), tall = floor_.image.height();
+        const QRgb background = theme::table.rgb(), fineColour = QColor(32, 34, 39).rgb(), strongColour = QColor(44, 47, 54).rgb();
+        std::vector<QRgb> plain(static_cast<std::size_t>(wide), background), fineRow(static_cast<std::size_t>(wide), fineColour), strongRow(static_cast<std::size_t>(wide), strongColour);
+        std::vector<std::uint8_t> kind(static_cast<std::size_t>(tall), 0);  // of each pixel row: 0 no line, 1 a fine one, 2 a strong one
+        const int thickness = std::max(1, static_cast<int>(std::lround(ratio)));
+        if (gridShown_) {
+            const double step = gridStep();
+            const Vec2 low = toTable({0, static_cast<double>(height())}), high = toTable({static_cast<double>(width()), 0});
+            const auto onGrid = [&](double at) { return std::abs(roundTo(at, step * 10) - at) < step * 0.01; };
+            // Each line's place between two on the table, counted in whole steps.
+            const auto eachLine = [step](double from, double to, const auto& draw) {
+                for (long long line = std::llround(std::floor(from / step)); static_cast<double>(line) * step <= to; ++line)
+                    draw(static_cast<double>(line) * step);
+            };
+            eachLine(low.x, high.x, [&](double x) {
+                const int column = static_cast<int>(std::lround(std::round(toScreen({x, 0}).x()) * ratio));
+                for (int pixel = column; pixel < column + thickness; ++pixel)
+                    if (pixel >= 0 && pixel < wide) plain[static_cast<std::size_t>(pixel)] = fineRow[static_cast<std::size_t>(pixel)] = onGrid(x) ? strongColour : fineColour;
+            });
+            eachLine(low.y, high.y, [&](double y) {
+                const int row = static_cast<int>(std::lround(std::round(toScreen({0, y}).y()) * ratio));
+                for (int pixel = row; pixel < row + thickness; ++pixel)
+                    if (pixel >= 0 && pixel < tall) kind[static_cast<std::size_t>(pixel)] = std::max<std::uint8_t>(kind[static_cast<std::size_t>(pixel)], onGrid(y) ? 2 : 1);
+            });
+        }
+        // The origin: the x axis (the line y = 0) in red and the y axis (x = 0)
+        // in green, quieter than the panels. They come with the grid, and are
+        // written into the same picture, so they cost nothing more per frame.
+        const auto dimmed = [&](const QColor& axis) { return QColor((axis.red() * 6 + theme::table.red() * 4) / 10, (axis.green() * 6 + theme::table.green() * 4) / 10, (axis.blue() * 6 + theme::table.blue() * 4) / 10).rgb(); };
+        const QRgb xAxis = dimmed(theme::axisX), yAxis = dimmed(theme::axisY);
+        const QPointF origin = toScreen({0, 0});
+        const int originRow = static_cast<int>(std::lround(std::round(origin.y()) * ratio)), originColumn = static_cast<int>(std::lround(std::round(origin.x()) * ratio));
+        for (int y = 0; y < tall; ++y) {
+            const std::vector<QRgb>& from = kind[static_cast<std::size_t>(y)] == 2 ? strongRow : kind[static_cast<std::size_t>(y)] == 1 ? fineRow : plain;
+            QRgb* line = reinterpret_cast<QRgb*>(floor_.image.scanLine(y));
+            std::ranges::copy(from, line);
+            if (!gridShown_) continue;
+            if (y >= originRow && y < originRow + thickness) std::fill(line, line + wide, xAxis);
+            else
+                for (int t = 0; t < thickness; ++t)
+                    if (originColumn + t >= 0 && originColumn + t < wide) line[originColumn + t] = yAxis;
+        }
+    }
+    painter.drawImage(QPointF(0, 0), floor_.image);
+}
+
+void TableView::paintEvent(QPaintEvent*) {
+    QElapsedTimer took;
+    took.start();
+    QPainter p(this);
+    paintFloor(p);
+    p.setRenderHint(QPainter::Antialiasing);
+
+    for (const Drawn& d : drawn_) {
+        const bool isChosen = isSelected(d.panel);
+        const QPolygonF outline = onScreen(outlinePoints(d.pattern));
+        const QColor line = isChosen ? theme::selected : d.instance ? theme::instance : QColor(196, 199, 206);
+        QColor fill = line;
+        fill.setAlpha(isChosen ? 40 : 22);
+        // The fill without smoothing, and the outline over its edge with it:
+        // smoothing a fill of millions of pixels takes tens of milliseconds
+        // when the panel fills a 4K table.
+        p.setRenderHint(QPainter::Antialiasing, false);
+        p.setPen(Qt::NoPen);
+        p.setBrush(fill);
+        p.drawPolygon(outline);
+        p.setRenderHint(QPainter::Antialiasing, true);
+        p.setPen(QPen(line, isChosen ? 2.5 : 1.8, Qt::SolidLine, Qt::SquareCap));
+        p.setBrush(Qt::NoBrush);
+        strokeSegments(p, outline, true);
+        // The cloth mesh: triangle sides, or why there are none.
+        if (const sim::PanelMesh* mesh = mesh_ ? mesh_->find(d.panel) : nullptr) {
+            std::vector<QPointF> at;
+            at.reserve(mesh->points.size());
+            for (const Vec2& point : mesh->points) at.push_back(toScreen(turned(point, d.angle) + d.place));
+            // Thousands of thin lines: one batch, without smoothing.
+            QVector<QLineF> sides;
+            sides.reserve(static_cast<qsizetype>(mesh->triangles.size() * 2));
+            for (const std::array<std::uint32_t, 3>& t : mesh->triangles)
+                for (int i = 0; i < 3; ++i)
+                    if (t[i] < t[(i + 1) % 3]) sides.append(QLineF(at[t[i]], at[t[(i + 1) % 3]]));  // a side inside two triangles once
+            p.setRenderHint(QPainter::Antialiasing, false);
+            p.setPen(QPen(QColor(200, 205, 215, 70), 1));
+            p.drawLines(sides);
+            p.setRenderHint(QPainter::Antialiasing, true);
+            if (!mesh->problem.empty())
+                if (const std::optional<Bounds> b = bounds(d.pattern)) {
+                    p.setPen(theme::error);
+                    p.drawText(QRectF(toScreen({b->min.x, b->max.y}), toScreen({b->max.x, b->min.y})).normalized(), Qt::AlignCenter | Qt::TextWordWrap,
+                               QString::fromStdString("No mesh: " + mesh->problem));
+                }
+        }
+        p.setPen(QPen(theme::quiet, 1.2, Qt::DashLine));
+        for (const InternalLine& internal : d.pattern.lines) p.drawLine(toScreen(internal.start), toScreen(internal.end));
+        p.setPen(QPen(theme::symmetry, 1.5, Qt::DashLine));
+        for (const auto& [from, to] : d.axes) p.drawLine(toScreen(from), toScreen(to));
+        // The selected seam's edge last, so that it lies over any other seam on it.
+        for (const bool lit : {false, true}) {
+            p.setPen(QPen(lit ? theme::selected : theme::seam, lit ? 5 : 4, Qt::SolidLine, Qt::SquareCap));
+            for (const Drawn::Sewn& edge : d.sewn) {
+                if ((seam_ == edge.seam) != lit) continue;
+                strokeSegments(p, onScreen(edge.along), false);
+            }
+        }
+        p.setPen(isChosen ? theme::selectedText : theme::text);
+        if (const std::optional<Bounds> b = bounds(d.pattern)) {
+            QFont font = p.font();
+            font.setBold(true);
+            p.setFont(font);
+            p.drawText(toScreen({b->min.x, b->min.y}) + QPointF(4, 18), QString::fromStdString(d.name));
+        }
+    }
+
+    // Which ends of a seam's edges meet: thin dashed links.
+    QColor link = theme::seam;
+    link.setAlpha(150);
+    p.setPen(QPen(link, 1.0, Qt::DashLine));
+    for (const auto& [from, to] : seamLinks_) p.drawLine(toScreen(from), toScreen(to));
+    if (litLinks_) {
+        p.setPen(QPen(theme::selected, 1.5, Qt::DashLine));
+        for (std::size_t i = *litLinks_; i < *litLinks_ + 2 && i < seamLinks_.size(); ++i)
+            p.drawLine(toScreen(seamLinks_[i].first), toScreen(seamLinks_[i].second));
+    }
+
+    // The selected panel's lengths, beside each edge, outside the outline; one
+    // set by a formula in the formula colour, with its formula.
+    lengthLabels_.clear();
+    if (const Drawn* d = chosen()) {
+        const QFontMetricsF metrics(p.font());
+        std::vector<QRectF> taken;
+        for (const session::EdgeLength& l : d->lengths) {
+            if (!d->pattern.contains(l.edge)) continue;
+            const Edge& edge = d->pattern.edge(l.edge);
+            const QString text = QString::fromStdString(formatValue(l.length, Unit::Length) + (l.formula.empty() ? "" : "  = " + l.formula));
+            const QPointF at = toScreen(midpoint(d->pattern, edge)), outward = stepAway(*this, d->pattern, edge);
+            const QSizeF size = metrics.size(0, text) + QSizeF(8, 4);
+            const double away = size.height() * 0.8 + std::abs(outward.x()) * size.width() * 0.5;
+            const QRectF box(at + outward * away - QPointF(size.width() / 2, size.height() / 2), size);
+            // Two edges lying on top of each other would print one label over the other.
+            if (std::ranges::any_of(taken, [&](const QRectF& other) { return other.intersects(box); })) continue;
+            taken.push_back(box);
+            lengthLabels_.emplace_back(box, l.edge);
+            p.setPen(Qt::NoPen);
+            p.setBrush(QColor(20, 21, 23, 200));
+            p.drawRoundedRect(box, 3, 3);
+            p.setPen(l.formula.empty() ? theme::text : theme::formula);
+            p.drawText(box, Qt::AlignCenter, text);
+        }
+    }
+
+    // The grid's step, for reading sizes off the table.
+    if (gridShown_) {
+        p.setPen(theme::quiet);
+        p.drawText(QPointF(8, height() - 8), gridKey());
+    }
+
+    // The selected panel's handles and corners.
+    if (const Drawn* d = chosen(); d && selecting() && !choosing_ && !grouped()) {
+        for (std::size_t i = 0; i < d->pattern.edges.size(); ++i) {
+            const Edge& edge = d->pattern.edges[i];
+            if (!edge.cubic) continue;
+            const std::array ends{d->pattern.vertices[edge.start].position, d->pattern.vertices[edge.end].position};
+            const std::array controls{edge.cubic->control1, edge.cubic->control2};
+            for (std::size_t which = 0; which < ends.size(); ++which) {
+                const bool locked = !(which ? d->handleLocks[i].second : d->handleLocks[i].first).empty();
+                const QColor colour = locked ? theme::formula : theme::text;
+                p.setPen(QPen(colour, 1));
+                p.drawLine(toScreen(ends[which]), toScreen(controls[which]));
+                p.setBrush(colour);
+                p.drawEllipse(toScreen(controls[which]), 3.5, 3.5);
+            }
+        }
+        for (std::size_t i = 0; i < d->pattern.vertices.size(); ++i) {
+            const Vertex& vertex = d->pattern.vertices[i];
+            const bool picked = std::ranges::contains(corners_, vertex.name);
+            const QColor colour = picked ? theme::selected : !d->cornerLocks[i].empty() ? theme::formula : theme::text;
+            p.setPen(QPen(colour, 1.5));
+            p.setBrush(picked ? colour : theme::table);
+            p.drawRect(QRectF(toScreen(vertex.position) - QPointF(4, 4), QSizeF(8, 8)));
+        }
+    }
+    paintGizmo(p);
+
+    if (choosing_) paintChoice(p);
+    else paintTool(p);
+
+    // What the pointer would take hold of, and what a drag is doing.
+    if (offered_ && !drag_) {
+        p.setPen(QPen(theme::offered, 2.5));
+        p.setBrush(Qt::NoBrush);
+        p.drawEllipse(*offered_, 9, 9);
+    }
+    if (drag_ && drag_->moved) {
+        p.setBrush(Qt::NoBrush);
+        if (drag_->grab.kind == Grab::Kind::Box) {
+            p.setPen(QPen(theme::selected, 1.5));
+            QColor inside = theme::selected;
+            inside.setAlpha(30);
+            p.setBrush(inside);
+            p.drawRect(QRectF(toScreen(drag_->pressedAt), pointer_).normalized());
+        } else if (drag_->grab.kind == Grab::Kind::Gizmo && drag_->gizmo && drag_->gizmo->mode == session::GizmoMode::Rotate) {
+            p.setPen(QPen(theme::offered, 1.5));
+            p.drawLine(toScreen(drag_->gizmo->centre), pointer_);
+            p.setBrush(theme::offered);
+            p.drawEllipse(toScreen(drag_->gizmo->centre), 4, 4);
+        } else if (drag_->grab.kind != Grab::Kind::Panel && drag_->grab.kind != Grab::Kind::Gizmo) {
+            p.setPen(QPen(theme::quiet, 1.5));
+            p.drawEllipse(toScreen(drag_->grab.thingWasAt), 5, 5);  // where it was
+        }
+        if (drag_->along != session::Along::Both) {
+            // The line it is held to, in the colour of its axis: through the corner, or through where a panel was taken hold of.
+            const bool ofPanel = drag_->grab.kind == Grab::Kind::Panel || drag_->grab.kind == Grab::Kind::Gizmo;
+            const QPointF was = toScreen(ofPanel ? drag_->pressedAt : drag_->grab.thingWasAt);
+            const bool alongX = drag_->along == session::Along::X;
+            p.setPen(QPen(alongX ? theme::axisX : theme::axisY, 1.0, Qt::DashLine));
+            if (alongX) p.drawLine(QPointF(0, was.y()), QPointF(width(), was.y()));
+            else p.drawLine(QPointF(was.x(), 0), QPointF(was.x(), height()));
+        }
+        if (!readout_.isEmpty()) {
+            p.setPen(theme::offered);
+            p.drawText(pointer_ + QPointF(14, 22), readout_);
+        }
+    }
+    paintLengthEdit(p);
+    p.end();
+    placeEditor();  // the labels have their places now
+    emit painted(static_cast<double>(took.nsecsElapsed()) / 1e6);
+}
+
+std::optional<session::TableGizmo> TableView::gizmoDrawn() const {
+    // A ring or a scale handle that is dragged stays as it was taken hold of, so that the drag is measured
+    // from the same place; a move goes with the panel, so the gizmo follows the pointer.
+    const bool held = drag_ && drag_->gizmo && drag_->gizmo->mode != session::GizmoMode::Move;
+    return held ? drag_->gizmo : gizmo();
+}
+
+void TableView::paintGizmo(QPainter& p) const {
+    const std::optional<session::TableGizmo> shown = gizmoDrawn();
+    if (!shown) return;
+    const std::optional<session::TableHandle> lit = drag_ && drag_->grab.kind == Grab::Kind::Gizmo ? std::optional(drag_->grab.handle) : gizmoOffered_;
+    const auto colourOf = [&](session::TableHandle handle, QColor own) { return lit == handle ? theme::selected : own; };
+    const QPointF centre = toScreen(shown->centre);
+    p.save();
+    p.setBrush(Qt::NoBrush);
+    if (shown->mode == session::GizmoMode::Rotate) {
+        // The ring about z, the table's upright axis: blue, as in Maya.
+        p.setPen(QPen(colourOf(session::TableHandle::Ring, theme::axisZ), 3.0));
+        p.drawEllipse(centre, session::tableRingPixels, session::tableRingPixels);
+        p.restore();
+        return;
+    }
+    for (const session::TableHandle along : {session::TableHandle::AlongX, session::TableHandle::AlongY}) {
+        const QColor colour = colourOf(along, along == session::TableHandle::AlongX ? theme::axisX : theme::axisY);
+        const QPointF end = toScreen(session::handleEnd(*shown, along));
+        const QPointF unit = (end - centre) / session::tableArrowPixels;  // one pixel along it
+        const QPointF across(-unit.y(), unit.x());
+        p.setPen(QPen(colour, 3.0));
+        p.drawLine(centre + unit * session::tableMiddlePixels, end - unit * (shown->mode == session::GizmoMode::Move ? 16.0 : 6.0));
+        p.setPen(Qt::NoPen);
+        p.setBrush(colour);
+        if (shown->mode == session::GizmoMode::Move)
+            p.drawPolygon(QPolygonF({end, end - unit * 19.0 + across * 7.0, end - unit * 19.0 - across * 7.0}));  // the head
+        else
+            p.drawPolygon(QPolygonF({end + (unit + across) * 6.0, end + (unit - across) * 6.0, end - (unit + across) * 6.0, end - (unit - across) * 6.0}));
+        p.setBrush(Qt::NoBrush);
+    }
+    if (shown->mode == session::GizmoMode::Scale) {
+        // The square between x and y: blue, as the axis it faces in Maya.
+        p.setPen(Qt::NoPen);
+        p.setBrush(colourOf(session::TableHandle::Plane, theme::axisZ));
+        p.drawPolygon(onScreen(session::planeCorners(*shown)));
+    }
+    const double half = session::tableMiddlePixels;
+    p.setPen(QPen(theme::table, 1.0));
+    p.setBrush(colourOf(session::TableHandle::Middle, QColor(235, 235, 235)));
+    p.drawRect(QRectF(centre - QPointF(half, half), QSizeF(2 * half, 2 * half)));
+    p.restore();
+}
+
+} // namespace twintailor::ui

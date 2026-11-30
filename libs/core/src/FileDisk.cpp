@@ -30,7 +30,7 @@ std::error_code replaceFile(const std::filesystem::path& from, const std::filesy
 
 std::filesystem::path filePath(std::string_view utf8) { return std::filesystem::path(std::u8string(utf8.begin(), utf8.end())); }
 
-std::string save(const Document& doc, const std::string& path, const SceneState& state) {
+std::string writeFile(const std::string& path, std::string_view text) {
     const std::filesystem::path target = filePath(path);
     std::filesystem::path beside = target;
     beside += ".saving";
@@ -38,7 +38,7 @@ std::string save(const Document& doc, const std::string& path, const SceneState&
     {
         std::ofstream file(beside, std::ios::binary | std::ios::trunc);
         if (!file) return std::format("could not open \"{}\" for writing", path);
-        file << toText(doc, state);
+        file << text;
         file.close();
         if (!file) {
             std::filesystem::remove(beside, ignored);
@@ -51,6 +51,8 @@ std::string save(const Document& doc, const std::string& path, const SceneState&
     }
     return {};
 }
+
+std::string save(const Document& doc, const std::string& path, const SceneState& state) { return writeFile(path, toText(doc, state)); }
 
 std::variant<SavedScene, FileError> open(const std::string& path) {
     std::ifstream file(filePath(path), std::ios::binary);  // NOLINT(misc-const-correctness): reading moves it on, through its buffer

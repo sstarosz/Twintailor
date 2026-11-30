@@ -68,3 +68,6 @@ Write "reason not recorded" rather than guessing one.
 | 0036 | [Session is checked by clang-tidy too](0036-clang-tidy-on-session.md) | 29 November 2026 |
 | 0037 | [The 3D view's scene is kept apart from how it is seen](0037-the-scene-and-the-view-are-apart.md) | 29 November 2026 |
 | 0038 | [Render is checked by clang-tidy too](0038-clang-tidy-on-render.md) | 29 November 2026 |
+| 0039 | [The window is a library, and the program only starts it](0039-the-window-is-a-library.md) | 29 November 2026 |
+| 0040 | [A drag can be taken back, and what is typed is taken first](0040-a-drag-is-taken-back-and-typing-is-taken-first.md) | 29 November 2026 |
+| 0041 | [The window's library is checked by clang-tidy too](0041-clang-tidy-on-the-window.md) | 29 November 2026 |

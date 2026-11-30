@@ -121,7 +121,7 @@ jobs:
           cmake -E tar cf "$env:PACKAGE.zip" --format=zip $env:PACKAGE
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           # The debug symbols, apart from the package: a crash dump is read with them.
-          Set-Location "$env:GITHUB_WORKSPACE/out/build/x64-win-msvc2026/apps/qt/Release"
+          Set-Location "$env:GITHUB_WORKSPACE/out/build/x64-win-msvc2026/apps/twintailor/Release"
           cmake -E tar cf "$env:GITHUB_WORKSPACE/package/$env:PACKAGE-symbols.zip" --format=zip twintailor.pdb
 
       - name: Keep the package

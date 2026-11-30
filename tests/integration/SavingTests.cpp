@@ -45,6 +45,17 @@ Document band(double waist) {
 
 }  // namespace
 
+TEST_CASE("any text is written whole in the place of the old file, with nothing left beside it")
+{
+    const std::string folder = emptyFolder("text");
+    const std::string path = folder + "/shirt.obj";
+    REQUIRE(writeFile(path, "first").empty());
+    EXPECT(writeFile(path, "v 0 0 0\n").empty(), "the old file is replaced");
+    EXPECT(textOf(path) == "v 0 0 0\n", "byte for byte");
+    EXPECT(std::distance(std::filesystem::directory_iterator(filePath(folder)), std::filesystem::directory_iterator{}) == 1, "and nothing beside it");
+    EXPECT(!writeFile(folder + "/no such folder/shirt.obj", "x").empty(), "where it cannot be written, why is said");
+}
+
 TEST_CASE("a file that another program holds for a moment is saved")
 {
     const std::string path = emptyFolder("moment") + "/band.twintail";

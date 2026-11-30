@@ -1,0 +1,119 @@
+// What is typed: taken before anything else is done, read as a value, and shown
+// as it is typed where it is a length typed on the table.
+
+#include "twintailor/ui/MainWindow.h"
+
+#include <QApplication>
+#include <QLineEdit>
+
+#include "twintailor/core/Text.h"
+#include "twintailor/ui/TableView.h"
+#include "twintailor/ui/ValueField.h"
+
+namespace twintailor::ui {
+
+// A button of a dock or of the toolbar takes no focus, so a click on it would leave the field
+// typed in as it is, and change the pattern under it.
+bool MainWindow::eventFilter(QObject* watched, QEvent* event) {
+    if (event->type() == QEvent::MouseButtonPress && !failed_ && !QApplication::activePopupWidget()) {  // a field's own menu leaves it
+        const auto* typing = qobject_cast<QLineEdit*>(QApplication::focusWidget());
+        const auto* pressed = qobject_cast<QWidget*>(watched);
+        // The length bar is left as it is: leaving it is for the bar to decide.
+        if (typing && pressed && typing->window() == this && typing != table_->lengthEditor() && pressed != typing && !typing->isAncestorOf(pressed))
+            takeWhatIsTyped();
+    }
+    return QMainWindow::eventFilter(watched, event);
+}
+
+bool MainWindow::takeWhatIsTyped() {
+    if (table_->lengthEditor() && !table_->lengthCard()->problem().isEmpty()) {
+        say(QString("The length being typed cannot be used (%1). Correct it or press Esc, then try again.").arg(table_->lengthCard()->problem()), true);
+        return false;
+    }
+    auto* typing = qobject_cast<QLineEdit*>(QApplication::focusWidget());
+    // The length bar on the table shows what is typed in it already, and leaving it would cancel it.
+    if (!typing || typing == table_->lengthEditor()) return true;
+    const std::uint64_t before = problemsSaid_;
+    typing->clearFocus();
+    return problemsSaid_ == before;
+}
+
+void MainWindow::typed(OpId layer, FieldId id, const QString& text, ValueField* field) {
+    if (!session_.document().contains(layer)) return;
+    if (const std::optional<Expr> value = read(text, unitOf(layer, id), field)) answer(session_.run(session::SetField{session::OperationField{layer, id}, *value}), field);
+}
+
+void MainWindow::typed(const session::PanelField& place, const QString& text, ValueField* field) {
+    if (!session_.document().contains(place.panel)) return;
+    ValueField* marked = selected() == place.panel ? field : nullptr;  // by now the field may show another panel
+    if (const std::optional<Expr> value = read(text, field->unit(), marked)) answer(session_.run(session::SetField{place, *value}), marked);
+}
+
+std::optional<Expr> MainWindow::read(const QString& text, Unit unit, ValueField* field) {
+    const std::variant<Expr, TextError> value = parseValue(text.toStdString(), unit, session_.document());
+    if (const TextError* problem = std::get_if<TextError>(&value)) {
+        const QString why = QString::fromStdString(problem->message);
+        say(why, true);
+        if (field) field->refuse(why);
+        return std::nullopt;
+    }
+    return std::get<Expr>(value);
+}
+
+void MainWindow::previewLength(OpId layer, FieldId id, const QString& text) {
+    if (!session_.document().contains(layer)) return;
+    if (text == lengthText_) {  // back to what is applied: whatever was said against what was typed since is over
+        table_->showLengthProblem({});
+        return;
+    }
+    const std::variant<Expr, TextError> parsed = parseValue(text.toStdString(), unitOf(layer, id), session_.document());
+    if (const TextError* problem = std::get_if<TextError>(&parsed)) {
+        table_->showLengthProblem(QString::fromStdString(problem->message));
+        return;
+    }
+    const Expr value = std::get<Expr>(parsed);
+    // A preview: what is typed so far takes the place of what was typed before.
+    const auto done = session_.preview(drafting_.typingIn(session_),
+                                       session::SetField{session::OperationField{layer, id}, value, session::Grows::InPlaceUnlessSewn});
+    if (!done) {
+        table_->showLengthProblem(QString::fromStdString(done.error()));  // the document is as it was
+        return;
+    }
+    table_->showLengthProblem({});
+    lengthText_ = text;
+    refresh();
+}
+
+void MainWindow::closeLengthIfOver() {
+    const auto& typing = table_->lengthBeingTyped();
+    if (!typing || (session_.document().contains(typing->operation) && !drafting_.typingEnded(session_))) return;
+    table_->closeLength();
+    drafting_.commitTyping(session_);
+}
+
+void MainWindow::cancelLength() {
+    // All of the edit goes, and is forgotten: it must not be left to redo.
+    drafting_.cancelTyping(session_);
+    // A length moves corners and makes none, so the corners that are chosen stay chosen: the click that
+    // left the bar may be the one that adds to them.
+    const std::vector<CornerRef> corners = drafting_.selection.corners;
+    drafting_.forget(session_.document());
+    drafting_.selection.corners = corners;
+    table_->cancel();
+    say({});
+    refresh();
+}
+
+QString MainWindow::lengthStatus(const session::Outcome::LengthField& what) const {
+    if (!what.keeping) return QString::fromStdString("Type the " + what.label + ". Enter applies, Esc cancels.");
+    return endsSaid(*what.keeping) + ". Click another anchor to change it. Enter applies, Esc cancels.";
+}
+
+QString MainWindow::endsSaid(SetLength::Keeping keeping) const {
+    if (keeping == SetLength::Keeping::Middle) return "Midpoint fixed · both ends move";
+    return table_->anchorWord(keeping) + " end fixed · the other end moves";
+}
+
+Unit MainWindow::unitOf(OpId layer, FieldId id) const { return fields(session_.document().get(layer))[id.index].unit; }
+
+} // namespace twintailor::ui

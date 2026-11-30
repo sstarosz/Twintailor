@@ -73,12 +73,12 @@ catch_discover_tests(twintailor_failure_tests TEST_PREFIX "failures: " PROPERTIE
 # Built when the window is. Its tests are listed when ctest runs (not when
 # built), with Qt's libraries on the path; the avatars are put beside them,
 # as beside the program.
-if(TARGET twintailor_qt_ui)
+if(TARGET twintailor_ui)
     # Targets are seen only where Qt was found. Qt Test sends keys as the system does;
     # it is for the tests only and is not shipped.
     find_package(Qt6 6.2 REQUIRED COMPONENTS Core Test)
     add_executable(twintailor_qt_window_tests QtWindowTests.cpp)
-    target_link_libraries(twintailor_qt_window_tests PRIVATE twintailor::qt_ui Qt6::Test Catch2::Catch2WithMain)
+    target_link_libraries(twintailor_qt_window_tests PRIVATE twintailor::ui Qt6::Test Catch2::Catch2WithMain)
     target_include_directories(twintailor_qt_window_tests PRIVATE ${PROJECT_SOURCE_DIR}/tests/support)
     twintailor_warnings(twintailor_qt_window_tests)
     twintailor_avatars_beside(twintailor_qt_window_tests)

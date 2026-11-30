@@ -15,7 +15,8 @@ is a new choice.
 | `libs/sim/` | Meshing, arrangement in space, bodies (an avatar's file read in its unit and axes), the cloth solver, the garment as OBJ text | `core`, CDT |
 | `libs/session/` | One document being edited and everything worked out from it: `Commands` (what can be done to it, each kind in a header and source of its own), `Editor` (changes, refusals, undo, redo), `Simulation` (the cloth's thread), `Session` (mesh, arrangement, body, cloth kept in step), `Drafting` (what a gesture on the table or in the 3D view changes, and the tool in use, from `Tools`), `TableGizmo` (the table's gizmo), `Lengths` (an outline's lengths and the formulas that set them), `Offers` (the operations a panel can be given from a list), `Locks`, `Samples`, `Autosave` (the recovery copy of unsaved work), `CrashReport` (the log of what is done, and the report of a run that crashed), `CrashDump` (the dump a crash writes), `FrameTimes` (what the window's frames take, for View > Frame times) | `core`, `sim` |
 | `libs/render/` | The 3D view's drawing with Vulkan through Vulkan-Hpp (`vk::raii`, loaded at run time, no VMA): `Scene` is plain data, `View` (from `OrbitCamera`) says how a picture of one size sees it, and `Renderer` draws the two, with what is in front, into a picture (tests) or a window's `Swapchain`; `sceneOf` turns a session into a scene; `Picking` finds what is under the mouse, `Gizmo` is the move, rotate and scale gizmo. Built when the Vulkan SDK is found; its tests skip where there is no Vulkan | `session`, Vulkan headers |
-| `apps/qt/` | The window (`twintailor`, Qt 6 Widgets), laid out as Maya is: `MainWindow` owns the session and decides; `Shelf`, `Outliner`, `ParametersPanel`, `AttributeEditor`, `TableView`, `SpaceView` only show and report. Built when Qt 6 and the Vulkan SDK are found | `session`, `render`, Qt 6 Widgets |
+| `libs/ui/` | The window's parts (Qt 6 Widgets), laid out as Maya is: `MainWindow` owns the session and decides; `Shelf`, `Outliner`, `ParametersPanel`, `AttributeEditor`, `TableView`, `SpaceView` only show and report; `run` is the program as it runs ([decision 0039](decisions/0039-the-window-is-a-library.md)). Built when Qt 6 and the Vulkan SDK are found | `session`, `render`, Qt 6 Widgets |
+| `apps/twintailor/` | The program, `twintailor`: `--version`, a call of `ui::run`, and what goes into the package | `ui` |
 | `examples/` | Seven garments as small programs; they also run as tests | `core` |
 | `tests/integration/` | Tests across libraries, and the whole window driven through its widgets without a screen (`QtWindowTests`) | anything |
 | `tests/benchmarks/` | Frame and step times against baselines (`Perf.h`) | anything |
@@ -32,7 +33,9 @@ only ones other code may include), `src/` (sources and private headers) and
 `tests/EditorTests.cpp`). Implementation details stay in `src/` or in the
 `.cpp`, never under `include/`. CMake makes a library with
 `twintailor_library()` from `cmake/Twintailor.cmake`, as
-`twintailor::<library>`; its unit tests with `twintailor_unit_tests()`.
+`twintailor::<library>`; its unit tests with `twintailor_unit_tests()`. `ui`
+has no `tests/`: its tests run the whole window on the project's avatar, so
+they are in `tests/integration/`.
 
 ## How data flows
 
@@ -200,12 +203,13 @@ The budgets and the measured times are in
 - **Render's tests run under Vulkan's validation layers too**, where the SDK
   has them, and any report fails them: a picture that looks right does not say
   that Vulkan was used right.
-- **The libraries are checked by clang-tidy** as they are built
+- **Every library is checked by clang-tidy** as it is built
   (`libs/.clang-tidy`, decisions [0029](decisions/0029-clang-tidy-on-core.md),
   [0033](decisions/0033-clang-tidy-on-sim-and-const.md),
-  [0036](decisions/0036-clang-tidy-on-session.md) and
-  [0038](decisions/0038-clang-tidy-on-render.md)); a finding stops the build
-  as a warning does.
+  [0036](decisions/0036-clang-tidy-on-session.md),
+  [0038](decisions/0038-clang-tidy-on-render.md) and
+  [0041](decisions/0041-clang-tidy-on-the-window.md)); a finding stops the build
+  as a warning does. A check is turned off as locally as it can be.
 - **What does not change is `const`, a constant is `constexpr`**, and so is a
   function that can run while the program is compiled, where its body is in a
   header already or local to a `.cpp`.
@@ -215,8 +219,8 @@ The budgets and the measured times are in
 - Lengths in cm, angles in degrees, with the literals `_cm`, `_mm`, `_deg`.
 - Outlines run counter-clockwise; an edge's start and end follow the outline.
 - In space y is up, the floor is y = 0 and the body faces +z.
-- Colours with a meaning live in `apps/qt/Theme.h` (and, for the 3D view,
-  `libs/render`): teal = driven by a formula, violet = instance (in 3D only
+- Colours with a meaning live in `libs/ui/include/twintailor/ui/Theme.h` (and,
+  for the 3D view, `libs/render`): teal = driven by a formula, violet = instance (in 3D only
   when asked, View > Instances in violet), pink = symmetry, blue = seam, amber =
   selected; x red, y green, z blue.
 - The 3D view works in picture pixels (`SpaceView::pixelScale`), so its gizmo

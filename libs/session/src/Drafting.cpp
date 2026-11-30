@@ -27,6 +27,15 @@ Outcome Drafting::handle(Session& session, const Gesture& gesture) {
     return outcome;
 }
 
+Outcome Drafting::on(Session& session, const CancelDrag&) {
+    // The edit stays in hand though it is over: the rest of the drag finds it ended (handle).
+    if (dragged_) session.cancel(*dragged_);
+    carried_.reset();
+    draggingCorners_ = false;
+    draggingHandle_ = false;
+    return {};
+}
+
 Edit Drafting::dragIn(Session& session) {
     if (!dragged_) dragged_ = session.begin();
     return *dragged_;
