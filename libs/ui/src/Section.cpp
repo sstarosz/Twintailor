@@ -16,7 +16,7 @@ Section::Section(const QString& title, QWidget* parent) : QWidget(parent), title
     column->setContentsMargins(0, 0, 0, 0);
     column->setSpacing(0);
     column->addWidget(header_);
-    column->addWidget(content_, 1);  // a content that is given more room, uses it
+    column->addWidget(content_);
     connect(header_, &QPushButton::toggled, this, &Section::setOpen);
     setOpen(true);
 }
@@ -24,6 +24,8 @@ Section::Section(const QString& title, QWidget* parent) : QWidget(parent), title
 void Section::setOpen(bool open) {
     header_->setChecked(open);
     content_->setVisible(open);
+    // Closed, it takes no more than its header, however much room it was given.
+    setSizePolicy(QSizePolicy::Preferred, open ? QSizePolicy::Preferred : QSizePolicy::Maximum);
     header_->setText(QString(open ? QChar(0x25BE) : QChar(0x25B8)) + "  " + title_);  // the arrow says which way it folds
 }
 

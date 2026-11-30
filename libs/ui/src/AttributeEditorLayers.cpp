@@ -179,7 +179,8 @@ void AttributeEditor::rebuildLayers(const Document& doc, const Result& shapes) {
             name->setObjectName("layerName");
             name->setFlat(true);
             name->setStyleSheet(QString("text-align: left; color: %1; %2").arg(colour.name(), on ? "" : "text-decoration: line-through;"));
-            name->setToolTip("Click: close or open.  Alt+click: show the panel as it was at this step.  Drag: move the layer.");
+            const QString how = "Click: close or open.  Alt+click: show the panel as it was at this step.  Drag: move the layer.";
+            name->setToolTip(problem.isEmpty() ? how : problem + "\n" + how);
             // The name gives way before the buttons beside it, so a narrow dock needs no scroll bar.
             name->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
             // Taken by its name and moved; the base shape and a mirror applied last stay where they are.
@@ -191,8 +192,17 @@ void AttributeEditor::rebuildLayers(const Document& doc, const Result& shapes) {
                 if (QGuiApplication::keyboardModifiers() & Qt::AltModifier) viewStep(op);
                 else toggleLayer(op);
             });
-            auto* summary = new QLabel(summaryOf(operation, shapes), box);
-            summary->setStyleSheet(summaryStyleOf(operation));
+            // A layer with a problem has a warning sign where its value is, and says what is wrong in its
+            // tooltip: its card keeps its height, so that no layer below it moves.
+            auto* summary = new QLabel(box);
+            summary->setObjectName("layerSummary");
+            if (problem.isEmpty()) {
+                summary->setText(summaryOf(operation, shapes));
+                summary->setStyleSheet(summaryStyleOf(operation));
+            } else {
+                summary->setPixmap(icon(Icon::Problem, theme::error).pixmap(16, 16));
+            }
+            box->setToolTip(problem);
             rows_.push_back({op, box, name, summary});
             // The base shape stays first and stays.
             QToolButton* bin = smallButton(Icon::Delete, theme::quiet, "Remove this layer", box);
@@ -203,14 +213,6 @@ void AttributeEditor::rebuildLayers(const Document& doc, const Result& shapes) {
             row->addWidget(summary);
             row->addWidget(bin);
             row->addWidget(eye);  // top right, where the eye of a layer is expected
-            if (!problem.isEmpty()) {
-                auto* why = new QLabel(problem, box);
-                why->setObjectName("problem");
-                why->setWordWrap(true);
-                why->setContentsMargins(26, 0, 8, 2);
-                why->setStyleSheet(theme::textColour(theme::error));
-                boxColumn->addWidget(why);
-            }
             if (showsFields) {
                 auto* grid = new QGridLayout();
                 grid->setContentsMargins(26, 2, 8, 0);
@@ -338,7 +340,7 @@ void AttributeEditor::rebuildLayers(const Document& doc, const Result& shapes) {
         for (const OpenField& open : openFields_)
             if (doc.contains(open.layer)) open.value->show(fields(doc.get(open.layer))[open.id.index].value, doc, shapes);
         for (const LayerRow& row : rows_) {
-            if (!doc.contains(row.layer)) continue;
+            if (!doc.contains(row.layer) || !problemOf(row.layer).isEmpty()) continue;
             const QString words = summaryOf(doc.get(row.layer), shapes), style = summaryStyleOf(doc.get(row.layer));
             if (row.summary->text() != words) row.summary->setText(words);
             if (row.summary->styleSheet() != style) row.summary->setStyleSheet(style);

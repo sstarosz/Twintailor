@@ -73,3 +73,5 @@ Write "reason not recorded" rather than guessing one.
 | 0041 | [The window's library is checked by clang-tidy too](0041-clang-tidy-on-the-window.md) | 29 November 2026 |
 | 0042 | [0.2 is about drafting on the table; placing and cloth wait for 0.3](0042-0-2-is-about-drafting-on-the-table.md) | 30 November 2026 |
 | 0043 | [A change pauses the cloth](0043-a-change-pauses-the-cloth.md) | 30 November 2026 |
+| 0044 | [The Attribute Editor holds still](0044-the-attribute-editor-holds-still.md) | 30 November 2026 |
+| 0045 | [Claude opens pull requests, the owner merges](0045-claude-opens-pull-requests-the-owner-merges.md) | 30 November 2026 |

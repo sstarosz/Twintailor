@@ -115,6 +115,11 @@ These are goals. Where the program falls short of them is in
 - Start on a clear request without asking for permission; ask only when a
   wrong guess would be expensive. When a requirement is unclear and you had
   to choose, say what you chose and why.
+- When a change is built and tested, commit, push the branch and open the pull
+  request without asking. Never merge: the owner does
+  ([decision 0045](docs/decisions/0045-claude-opens-pull-requests-the-owner-merges.md)).
+  Ask before filing issues, writing benchmark baselines, tagging or forcing a
+  push.
 - Report briefly: what changed, how to use it, what is limited, what was and
   was not verified. Plain words; English is not the owner's first language.
 - When something is a real limitation, write it down

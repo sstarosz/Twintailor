@@ -1,12 +1,14 @@
 #pragma once
 // The selected panel, as Maya's Attribute Editor: where it is in space and
-// on the table, its seams (a seam the cloth could not close says so on its
-// card), and at the bottom its operations as layers (newest
+// on the table, its seams, and at the bottom its operations as layers (newest
 // on top, the base shape last). Every layer is open, showing its fields; a
-// click on its name closes it. The eye switches one off, dragging a name
-// moves the layer, the bin removes it, Alt+click on a name shows the panel as
-// it was at that step (Escape shows all steps again), and a layer's problem
-// shows in red under it. Everything typed or clicked is only reported.
+// click on its name closes it. The eye switches one off, dragging a name moves
+// the layer, the bin removes it, Alt+click on a name shows the panel as it was
+// at that step (Escape shows all steps again). A seam that is broken or left
+// open says so in red in few words, a layer with a problem has a red name and
+// a warning sign, and the card's tooltip says why: no card changes its height,
+// so the eye of a layer stays where it is on screen. Everything typed or
+// clicked is only reported.
 //
 //   editor->show(doc, shapes, panel, viewedStep);
 //   connect(editor, &AttributeEditor::fieldTyped, ...);
@@ -50,7 +52,7 @@ public:
     // The seams the cloth could not close, as it hangs now: each one's card
     // says how far apart it is and what to do. Cheap to call every frame.
     void showOpenSeams(const std::vector<sim::OpenSeam>& open);
-    QString openShown(SeamId seam) const;  // what its card says of it; empty if nothing
+    QString openShown(SeamId seam) const;  // why its card says it is left open; empty if it does not
 
     // The layers as shown, top first; and whether one shows its fields.
     std::vector<OpId> layersShown() const;
@@ -63,7 +65,7 @@ public:
     void removeLayer(OpId layer);            // as a click on its bin
     void viewStep(OpId layer);               // as Alt+click on its name
     void showAllSteps();                     // as Escape while looking back
-    QString problemShown(OpId layer) const;  // the red words under a layer; empty if none
+    QString problemShown(OpId layer) const;  // what a layer's tooltip says is wrong; empty if nothing
     // What "+ Add operation" offers now, and choosing one as from its menu.
     std::vector<session::Offer> offered() const;
     void addOperation(session::Offer offer);
@@ -144,12 +146,16 @@ private:
     QVBoxLayout* seamRows_;
     std::vector<SeamId> seams_;
     std::string shownSeams_;  // what the seam rows were made from
-    // The words on a seam's card that change with a number alone: these are
-    // set again in place, so that the card is not made again for each step of a drag.
+    // What a seam's card says that changes without it being made again: a
+    // number during a drag, and what the cloth leaves open.
     struct SeamCard {
-        QLabel* lengths;
-        QLabel* gathered;
-        QLabel* open;  // hidden while there is nothing to say; none for a broken seam
+        QFrame* card = nullptr;
+        QLabel* lengths = nullptr;
+        QLabel* state = nullptr;  // what is gathered, or how far apart the cloth left the seam
+        QString gathered;         // the state's words while the seam is not left open
+        QString about;            // the tooltip then: why it is broken, and which edges it sews
+        QString open;             // why it is left open and what to do; empty while it is not
+        bool broken = false, uneven = false;
     };
     std::vector<SeamCard> seamCards_;  // in the order of seams_
     std::vector<sim::OpenSeam> openSeams_;
@@ -181,7 +187,7 @@ private:
     std::optional<Dragging> dragging_;
     std::vector<QPointer<QPropertyAnimation>> slides_;
     std::optional<OpId> viewed_;
-    std::vector<std::pair<OpId, QString>> problems_;  // as shown under the layers
+    std::vector<std::pair<OpId, QString>> problems_;  // as the layers' tooltips say them
     std::vector<session::Offered> offers_;             // what "+ Add operation" offers
     std::string shownLayers_;  // what the layer rows were made from, to make them again only when it changes
 };
