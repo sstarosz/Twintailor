@@ -81,9 +81,9 @@ public:
     uint32_t id() { return idFrom(1, "an id is out of range"); }
     // The id a reference names: 0 while nothing is chosen.
     uint32_t chosen() { return idFrom(0, "a reference is out of range"); }
-    std::size_t count(long long most = 1000) {
+    std::size_t count(std::size_t most = 1000) {
         const long long value = whole();
-        if (value < 0 || value > most) throw Problem{"a count is out of range"};
+        if (value < 0 || std::cmp_greater(value, most)) throw Problem{"a count is out of range"};
         return static_cast<std::size_t>(value);
     }
     // A number: every one in a file is a real one, so "nan" and "inf" are not.
@@ -165,8 +165,6 @@ EdgeRef readEdge(Words& words) {
     throw Problem{"an edge was expected"};
 }
 
-constexpr long long mostOfAnAvatar = 10'000'000;  // points, or triangles
-
 // An avatar as far as it has been read.
 struct ReadingAvatar {
     std::shared_ptr<Avatar> avatar;
@@ -234,10 +232,11 @@ public:
                 Words words(line);
                 if (words.done()) continue;
                 const std::string what = words.word();
-                if (!started_) {
+                if (version_ == 0) {
                     readFirstLine(what, words);
                     continue;
                 }
+                if (ended_) throw Problem{"there is more after the end of the file"};
                 readLine(what, words);
                 if (!words.done()) throw Problem{"there is more on the line than expected"};
             } catch (const Problem& problem) {
@@ -249,9 +248,10 @@ public:
 
 private:
     void readFirstLine(const std::string& what, Words& words) {
-        if (what != "twintailor") throw Problem{"this is not a Twintailor file"};
-        if (words.whole() != 1) throw Problem{"this file was written by a newer version"};
-        started_ = true;
+        if (what != programWord) throw Problem{"this is not a Twintailor file"};
+        const long long version = words.whole();
+        if (version < 1 || version > formatVersion) throw Problem{"this file was written by a newer version"};
+        version_ = version;
     }
 
     // A line after the first, by the word it begins with.
@@ -276,6 +276,7 @@ private:
             {"import", &Reader::readAvatarImport},
             {"v", &Reader::readAvatarPoint},
             {"t", &Reader::readAvatarTriangle},
+            {lastLine, &Reader::readEnd},
         });
         const auto* kind = findBy(kinds, what, &std::pair<std::string_view, Read>::first);
         if (!kind) throw Problem{std::format("\"{}\" is not something this version knows", what)};
@@ -284,13 +285,15 @@ private:
 
     // What can only be told once the last line has been read.
     std::variant<SavedScene, FileError> finish() {
-        if (!started_) return FileError{0, "the file is empty"};
+        if (version_ == 0) return FileError{0, "the file is empty"};
         if (state_.drape && !drape_.whole(*state_.drape)) return FileError{drape_.line, "the draped cloth is cut short: the file is incomplete"};
         if (body_.avatar) {
             if (body_.avatar->surface.points.size() != body_.points || body_.avatar->surface.triangles.size() != body_.triangles)
                 return FileError{body_.line, "the avatar is cut short: the file is incomplete"};
             doc_.setAvatar(std::move(body_.avatar));
         }
+        if (version_ >= 2 && !ended_)
+            return FileError{lineNumber_, "the file is incomplete: its end is missing, as after a copy or a download that broke off. Open another copy of it"};
         return SavedScene{std::move(doc_), std::move(state_)};
     }
 
@@ -476,6 +479,9 @@ private:
         body_.avatar->surface.triangles.push_back(readTriangle(words, body_.points, "a triangle of the avatar names a point that is not there"));
     }
 
+    // The word is all of its line; that nothing follows it is checked as for every line.
+    void readEnd(Words&) { ended_ = true; }
+
     Document doc_;
     SceneState state_;
     ReadingDrape drape_;
@@ -483,7 +489,8 @@ private:
     std::vector<uint32_t> seen_;      // every id read so far
     std::optional<PanelId> panel_;    // the panel the "op" lines belong to
     std::size_t lineNumber_ = 0;
-    bool started_ = false;            // the first line has been read
+    long long version_ = 0;           // as the first line says; 0 until it has been read
+    bool ended_ = false;              // the last line has come
 };
 
 } // namespace

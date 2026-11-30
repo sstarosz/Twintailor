@@ -11,7 +11,7 @@ is a new choice.
 
 | Folder | Holds | May use |
 | --- | --- | --- |
-| `libs/core/` | The document (parameters, panels, operations, seams, the avatar), formulas, evaluation to 2D outlines, files, and what every library shares: the vector maths (`core/Math.h`) and finding one of many (`core/Find.h`) | the standard library only |
+| `libs/core/` | The document (parameters, panels, operations, seams, the avatar), formulas, evaluation to 2D outlines, files, and what every library shares: the vector maths (`core/Math.h`) and finding one of many (`core/Find.h`) | the standard library; to put a saved file on the disk, the system ([decision 0046](decisions/0046-a-saved-file-is-whole-and-on-the-disk.md)) |
 | `libs/sim/` | Meshing, arrangement in space, bodies (an avatar's file read in its unit and axes), the cloth solver, the garment as OBJ text | `core`, CDT |
 | `libs/session/` | One document being edited and everything worked out from it: `Commands` (what can be done to it, each kind in a header and source of its own), `Editor` (changes, refusals, undo, redo), `Simulation` (the cloth's thread), `Session` (mesh, arrangement, body, cloth kept in step), `Drafting` (what a gesture on the table or in the 3D view changes, and the tool in use, from `Tools`), `TableGizmo` (the table's gizmo), `Lengths` (an outline's lengths and the formulas that set them), `Offers` (the operations a panel can be given from a list), `Locks`, `Samples`, `Autosave` (the recovery copy of unsaved work), `CrashReport` (the log of what is done, and the report of a run that crashed), `CrashDump` (the dump a crash writes), `FrameTimes` (what the window's frames take, for View > Frame times) | `core`, `sim` |
 | `libs/render/` | The 3D view's drawing with Vulkan through Vulkan-Hpp (`vk::raii`, loaded at run time, no VMA): `Scene` is plain data, `View` (from `OrbitCamera`) says how a picture of one size sees it, and `Renderer` draws the two, with what is in front, into a picture (tests) or a window's `Swapchain`; `sceneOf` turns a session into a scene; `Picking` finds what is under the mouse, `Gizmo` is the move, rotate and scale gizmo. Built when the Vulkan SDK is found; its tests skip where there is no Vulkan | `session`, Vulkan headers |
@@ -73,6 +73,12 @@ they are in `tests/integration/`.
 - **One file holds the whole scene.** What a pattern needs is saved in its
   file, never as a path to another file: the avatar's mesh is part of the
   document (`Document::setAvatar`), and putting on another is an undo step.
+- **The document holds only what a file gives back.** An avatar larger than a
+  file holds (`mostOfAnAvatar`) is refused (`session::SetAvatar`).
+- **A file is saved whole or not at all**: written beside the old one, put on
+  the disk, then put in its place (`writeFile`). Its last line is `end`, and a
+  file without it is not opened
+  ([decision 0046](decisions/0046-a-saved-file-is-whole-and-on-the-disk.md)).
 - **How the scene is left is saved, but is not the document.** Hidden and
   deactivated panels, hidden seams, the body hidden or see-through and the
   drape are `SceneState` (`core/SceneState.h`): saved in the file beside the

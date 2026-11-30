@@ -1,6 +1,7 @@
 #include "twintailor/session/SettingCommands.h"
 
 #include <algorithm>
+#include <format>
 #include <optional>
 
 #include "twintailor/core/Text.h"
@@ -112,6 +113,10 @@ std::expected<Nothing, std::string> RemoveParameter::apply(Document& doc, const 
 }
 
 std::expected<Nothing, std::string> SetAvatar::apply(Document& doc, const Result&) const {
+    if (avatar && std::max(avatar->surface.points.size(), avatar->surface.triangles.size()) > mostOfAnAvatar)
+        return std::unexpected(std::format("this avatar has {} points and {} triangles, and a pattern holds at most {} of each. "
+                                           "Reduce the model in the program it came from and load it again.",
+                                           avatar->surface.points.size(), avatar->surface.triangles.size(), mostOfAnAvatar));
     doc.setAvatar(avatar);
     return Nothing{};
 }

@@ -112,7 +112,7 @@ void write(std::string& out, const SceneState& state) {
 } // namespace
 
 std::string toText(const Document& doc, const SceneState& state) {
-    std::string out = std::format("{}\nnext {}\n", firstLine, DocumentAccess::nextId(doc));
+    std::string out = std::format("{} {}\nnext {}\n", programWord, formatVersion, DocumentAccess::nextId(doc));
     for (Param id : doc.parameters()) {
         const Parameter& parameter = doc.get(id);
         add(out, "parameter {} {}", id.value, quoted(parameter.name));
@@ -156,6 +156,7 @@ std::string toText(const Document& doc, const SceneState& state) {
     }
     write(out, state);
     if (doc.avatar()) write(out, *doc.avatar());
+    add(out, "{}\n", lastLine);
     return out;
 }
 

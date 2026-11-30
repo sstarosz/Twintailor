@@ -220,9 +220,7 @@ What comes next is in the [roadmap](../ROADMAP.md).
 - A crash can still lose the change that is being made or copied, and the
   motion of cloth that was playing or being pulled. With a very detailed avatar
   the first copy after it is put on, and after each save, takes a second or two.
-- A recovery copy is offered when the program starts, one at a time. A power
-  cut at the very moment of a save or a copy may still lose that file: the
-  program does not wait for the disk to have it.
+- A recovery copy is offered when the program starts, one at a time.
 - A crash that is not an error the program raises (memory used wrongly, a
   fault in a driver, a power cut) still ends it without a word: there is the
   recovery copy of the last change, and a crash report.
@@ -232,9 +230,9 @@ What comes next is in the [roadmap](../ROADMAP.md).
   crashes.
 - A program ended from outside gets a crash report all the same. One that stops
   while it starts, before its recovery folder is there, gets none.
-- A file cut short between two lines (a copy or a download that broke off)
-  opens with what is left in it, without a word, unless the cut is inside the
-  avatar or the draped cloth.
+- A file saved by 0.1 that was cut short between two lines (a copy or a
+  download that broke off) opens with what is left in it, without a word, unless
+  the cut is inside the avatar or the draped cloth.
 
 ## Export
 

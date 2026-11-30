@@ -11,7 +11,8 @@
 //   save(doc, "skirt.twintail", state);  // empty on success, else why not
 //   auto opened = open("skirt.twintail");
 //
-// The format is one thing per line; its first line carries a version number.
+// The format is one thing per line; its first line carries a version number, and
+// its last says that the file is whole: one that lost its end is not opened.
 // Paths are UTF-8, whatever the system's own code page is.
 
 #include <cstddef>
@@ -41,9 +42,10 @@ std::string toText(const Document& doc, const SceneState& state = {});
 std::variant<SavedScene, FileError> fromText(std::string_view text);
 
 // Writes `text` to a file. Returns why it could not, or nothing. The file is
-// written beside the old one and then takes its place, so that a write which
-// fails leaves the old file as it was. Where another program holds the old
-// file, that is tried again for about half a second before it fails.
+// written beside the old one and, once the disk has it, takes its place, so that
+// a write which fails, or a power cut, leaves the old file or the new one.
+// Where another program holds the old file, that is tried again for about half a
+// second before it fails.
 std::string writeFile(const std::string& path, std::string_view text);
 
 // Saves a document and its scene, as writeFile writes.
