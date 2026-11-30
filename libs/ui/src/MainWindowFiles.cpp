@@ -13,6 +13,7 @@
 #include <QSettings>
 #include <QStatusBar>
 #include <array>
+#include <new>
 
 #include "twintailor/core/File.h"
 #include "twintailor/session/Samples.h"
@@ -29,16 +30,24 @@ constexpr const char* markInstancesKey = "instancesInViolet";
 
 } // namespace
 
-void MainWindow::open(Document document, const QString& title, SceneState state) {
+bool MainWindow::open(Document document, const QString& title, SceneState state) {
     stopChoosing();
     // A document that names no body (a new one, or a file from before avatars were saved) takes the one shown.
     if (!document.avatar()) document.setAvatar(session_.document().avatar());
-    session::layOutOnTheTable(document);
+    bool laidOut = true;
+    try {
+        session::layOutOnTheTable(document);
+    } catch (const std::bad_alloc&) {
+        laidOut = false;
+    }
     // A bar for a length of the document that is going has nothing to type into, and the next document may
     // have a layer with the same number.
     table_->closeLength();
+    if (!laidOut || !session_.open(std::move(document), std::move(state))) {
+        say("There is not enough memory to open " + title + ", so the pattern before it is as it was. Close other programs and try again.", true);
+        return false;
+    }
     if (autosave_) autosave_->forget();  // what was there is saved, or thrown away
-    session_.open(std::move(document), std::move(state));
     shelf_->simulate()->setChecked(false);
     showTitle(title);
     path_.clear();
@@ -48,6 +57,7 @@ void MainWindow::open(Document document, const QString& title, SceneState state)
     refresh();
     table_->fit();
     if (session_.document().panels().empty()) say("The table is empty: choose Rectangle on the shelf and drag on the table to draw a panel.");
+    return true;
 }
 
 bool MainWindow::openFile(const QString& path) {
@@ -55,14 +65,20 @@ bool MainWindow::openFile(const QString& path) {
     sayAtOnce("Opening " + QFileInfo(path).fileName() + "…");
     const Waiting waiting;  // a pattern with a detailed avatar takes seconds
     session_.note("Read a pattern file");
-    std::variant<SavedScene, FileError> opened = twintailor::open(path.toStdString());
+    std::variant<SavedScene, FileError> opened;
+    try {
+        opened = twintailor::open(path.toStdString());
+    } catch (const std::bad_alloc&) {
+        say("There is not enough memory to read " + QFileInfo(path).fileName() + ". Close other programs and try again.", true);
+        return false;
+    }
     if (const FileError* problem = std::get_if<FileError>(&opened)) {
         say(QString::fromStdString(problem->line ? "Line " + std::to_string(problem->line) + ": " + problem->message : problem->message), true);
         return false;
     }
     auto& scene = std::get<SavedScene>(opened);
     say({});  // opening says what there is to say
-    open(std::move(scene.document), QFileInfo(path).completeBaseName(), std::move(scene.state));
+    if (!open(std::move(scene.document), QFileInfo(path).completeBaseName(), std::move(scene.state))) return false;
     path_ = path;
     return true;
 }
@@ -72,7 +88,12 @@ bool MainWindow::saveAs(const QString& path) {
     sayAtOnce("Saving " + QFileInfo(path).fileName() + "…");
     const Waiting waiting;
     session_.note("Save");
-    const std::string problem = twintailor::save(session_.document(), path.toStdString(), session_.state());
+    std::string problem;
+    try {
+        problem = twintailor::save(session_.document(), path.toStdString(), session_.state());
+    } catch (const std::bad_alloc&) {  // while the text is put together: the file is not touched yet
+        problem = "There is not enough memory to save, so nothing was saved. Close other programs and save again.";
+    }
     if (!problem.empty()) {
         say(QString::fromStdString(problem), true);
         return false;

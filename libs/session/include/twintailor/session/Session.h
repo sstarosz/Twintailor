@@ -97,7 +97,9 @@ public:
     bool redo();
     // Another document, with no history: opening a file. The scene is as
     // `state` leaves it: its drape hangs again, paused. It starts saved.
-    void open(Document document, SceneState state = {});
+    // False: there is not enough memory to work out its outlines, and the
+    // document that was open stays, with its history and cloth.
+    bool open(Document document, SceneState state = {});
 
     // ---- The log of what is done (CrashReport.h) ----
     // From now on what is done here is noted in `file` before it is done:

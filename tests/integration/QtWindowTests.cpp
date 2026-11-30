@@ -34,11 +34,13 @@
 #include <QToolBar>
 #include <QToolButton>
 #include <QWheelEvent>
+#include <atomic>
 #include <chrono>
 #include <clocale>
 #include <cmath>
 #include <cstdlib>
 #include <fstream>
+#include <new>
 #include <numbers>
 #include <random>
 #include <thread>
@@ -5815,4 +5817,73 @@ TEST_CASE("switching any layer of any sample off and on moves no layer, with eve
         }
     }
     EXPECT((switched > 50), "the samples have layers to switch");
+}
+
+// #157: this program's own operator new, so that memory can run out on purpose.
+namespace {
+
+std::atomic<std::size_t> noPieceOf{0};  // from this size on nothing can be had; 0: all can
+
+// While there is one, nothing as large as `from` bytes can be had.
+struct NoMemory {
+    explicit NoMemory(std::size_t from) { noPieceOf = from; }
+    ~NoMemory() { noPieceOf = 0; }
+    NoMemory(const NoMemory&) = delete;
+    NoMemory& operator=(const NoMemory&) = delete;
+};
+
+}  // namespace
+
+void* operator new(std::size_t size) {
+    if (const std::size_t from = noPieceOf.load(std::memory_order_relaxed); from != 0 && size >= from) throw std::bad_alloc();
+    if (void* made = std::malloc(size ? size : 1)) return made;
+    throw std::bad_alloc();
+}
+void operator delete(void* made) noexcept { std::free(made); }
+void operator delete(void* made, std::size_t) noexcept { std::free(made); }
+
+// #157
+TEST_CASE("a pattern or an avatar too large for memory is said in the help line; the pattern stays as it was, and the program goes on", "[qt]")
+{
+    Window w;
+    QTemporaryDir folder(QCoreApplication::applicationDirPath() + "/twintailor-memory-XXXXXX");
+    REQUIRE(folder.isValid());
+    const QString path = folder.filePath("shirt.twintail");
+    REQUIRE(w.window.saveAs(path));  // with the avatar in it: a large file
+    const auto bytes = [&](const QString& which) {
+        QFile file(which);
+        REQUIRE(file.open(QIODevice::ReadOnly));
+        return file.readAll();
+    };
+    const QByteArray saved = bytes(path);
+    setChest(w, "120 cm");
+    const std::string before = toText(w.doc());
+    constexpr std::size_t large = 64u << 10;
+    const auto stays = [&](const char* what) {
+        INFO(what << ": " << w.window.helpLine().toStdString());
+        EXPECT((w.window.helpLine().contains("not enough memory")), "the help line says why");
+        EXPECT((toText(w.doc()) == before && w.window.isWindowModified()), "the pattern is as it was, still unsaved");
+    };
+    bool done = true;
+    {
+        const NoMemory none(large);
+        done = w.window.openFile(path);
+    }
+    EXPECT((!done), "the file is not opened");
+    stays("opening");
+    {
+        const NoMemory none(large);
+        done = w.window.saveAs(path);
+    }
+    EXPECT((!done && bytes(path) == saved), "nothing is saved, and the file is as it was");
+    stays("saving");
+    {
+        const NoMemory none(large);
+        done = w.window.loadAvatar(QCoreApplication::applicationDirPath() + "/assets/" + session::samples()[5].avatar);
+    }
+    EXPECT((!done), "the avatar is not put on");
+    stays("reading an avatar");
+
+    w.window.tick();
+    EXPECT((w.window.openFile(path)), "with memory again, the file opens");
 }

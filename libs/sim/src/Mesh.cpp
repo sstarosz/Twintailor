@@ -5,6 +5,7 @@
 #include <cmath>
 #include <exception>
 #include <limits>
+#include <new>
 #include <numbers>
 #include <optional>
 #include <utility>
@@ -304,6 +305,8 @@ PanelMesh meshPanel(PanelId panel, const Pattern& pattern, const Outline& outlin
             if (twiceArea < 0.0) std::swap(corners[1], corners[2]);
             mesh.triangles.push_back(corners);
         }
+    } catch (const std::bad_alloc&) {
+        throw;  // no fault of the shape
     } catch (const std::exception&) {
         mesh.triangles.clear();
         mesh.problem = outlineCrosses;

@@ -15,6 +15,7 @@
 
 #include "Change.h"
 #include "Expect.h"
+#include "twintailor/core/File.h"
 #include "twintailor/session/Autosave.h"
 #include "twintailor/session/Session.h"
 #include "twintailor/sim/ObjRead.h"
@@ -27,6 +28,7 @@ std::atomic<bool> wordy{false};           // the error has many words, which tak
 thread_local bool spared = false;         // the thread the test runs on
 thread_local long left = -1;              // how many more allocations this thread gets; negative: any number
 thread_local long asked = 0;              // how many this thread has asked for
+thread_local long failsAfter = -1;        // after this many more, one allocation of this thread fails; negative: none
 
 struct LongWinded : std::bad_alloc {
     const char* what() const noexcept override { return "a long way of saying that there is no memory left to be had at all"; }
@@ -46,6 +48,19 @@ struct NoMemoryElsewhere {
     NoMemoryElsewhere& operator=(const NoMemoryElsewhere&) = delete;
 };
 
+// While there is one, nothing large can be had on this thread either.
+struct NoMemoryHere {
+    explicit NoMemoryHere(std::size_t from) {
+        spared = false;
+        tooLarge = from;
+        wordy = false;
+        outOfMemory = true;
+    }
+    ~NoMemoryHere() { outOfMemory = false; }
+    NoMemoryHere(const NoMemoryHere&) = delete;
+    NoMemoryHere& operator=(const NoMemoryHere&) = delete;
+};
+
 // While there is one, this thread gets so many allocations and then none.
 struct MemoryFor {
     explicit MemoryFor(long allocations) { left = allocations; }
@@ -54,11 +69,22 @@ struct MemoryFor {
     MemoryFor& operator=(const MemoryFor&) = delete;
 };
 
+// While there is one, this thread's allocation after so many fails, and no other: a single
+// large piece that cannot be had, with the small ones after it still there.
+struct MemoryFailsAt {
+    explicit MemoryFailsAt(long after) { failsAfter = after; }
+    ~MemoryFailsAt() { failsAfter = -1; }
+    MemoryFailsAt(const MemoryFailsAt&) = delete;
+    MemoryFailsAt& operator=(const MemoryFailsAt&) = delete;
+    bool failed() const { return failsAfter < 0; }  // whether it came to that allocation
+};
+
 }  // namespace
 
 void* operator new(std::size_t size) {
     ++asked;
     if (left == 0) throw std::bad_alloc();
+    if (failsAfter >= 0 && failsAfter-- == 0) throw std::bad_alloc();
     if (left > 0) --left;
     if (outOfMemory && !spared && size >= tooLarge) {
         if (wordy) throw LongWinded();
@@ -276,4 +302,186 @@ TEST_CASE("a cloth that failed before a restore reached it is still told of")
     simulation.restore(mesh, at, 0.0, false);
     simulation.waitForChanges();
     EXPECT((simulation.fetch(news) && news.failed && news.problem == "bad allocation"), "told, and why");
+}
+
+namespace {
+
+// Whether this build's containers take memory even to be moved, which they promise cannot fail:
+// running out of it there ends the program, whatever it does.
+bool movingTakesMemory(const Document& doc) {
+    Document one = doc;
+    const long askedFirst = asked;
+    const Document moved = std::move(one);
+    return asked != askedFirst;
+}
+
+}  // namespace
+
+// #194
+TEST_CASE("a change that runs out of memory while the outlines are worked out changes nothing, and says so")
+{
+    const Square start;
+    if (movingTakesMemory(start.doc)) SKIP("in this build running out of memory in a move ends the program");
+    std::size_t refused = 0;
+    for (long after = 0;; ++after) {
+        Editor editor(start.doc);
+        const std::uint64_t step = editor.step();
+        // A change that may break things: it would be taken with whatever the outlines came to.
+        std::optional<std::expected<void, std::string>> done;
+        bool reached = false;
+        {
+            const MemoryFailsAt memory(after);
+            done = editor.change([&](Document& doc) { doc.set(start.width, Expr(90)); }, {.ifItBreaks = IfItBreaks::Allow});
+            reached = memory.failed();
+        }
+        if (!reached) break;
+        INFO("the allocation after " << after);
+        REQUIRE((editor.shapes().panels.size() == 1 && editor.shapes().ok()));
+        if (*done) continue;  // what failed was not needed
+        ++refused;
+        EXPECT((done->error().find("not enough memory") != std::string::npos), done->error());
+        EXPECT((*asNumber(editor.document().get(start.width).value) == 100.0 && editor.step() == step && !editor.canUndo()),
+               "the document and the history are as they were");
+    }
+    EXPECT((refused > 0), "some of them could not be done");
+}
+
+// #194
+TEST_CASE("an undo, a redo or an opening that runs out of memory keeps the outlines as they were")
+{
+    const Square start;
+    if (movingTakesMemory(start.doc)) SKIP("in this build running out of memory in a move ends the program");
+    for (const int what : {0, 1, 2})  // undo, redo, another document
+        for (long after = 0;; ++after) {
+            Editor editor(start.doc);
+            REQUIRE(editor.run(SetField{start.width, Expr(90)}));
+            if (what == 1) REQUIRE(editor.undo());
+            Document other = start.doc;
+            other.set(start.width, Expr(70));
+            const double before = *asNumber(editor.document().get(start.width).value);
+            const std::uint64_t version = editor.version();
+            bool failed = false, reached = false;
+            {
+                const MemoryFailsAt memory(after);
+                try {
+                    if (what == 0) static_cast<void>(editor.undo());
+                    else if (what == 1) static_cast<void>(editor.redo());
+                    else editor.replace(std::move(other));
+                } catch (const std::bad_alloc&) {
+                    failed = true;
+                }
+                reached = memory.failed();
+            }
+            if (!reached) break;
+            INFO("case " << what << ", the allocation after " << after);
+            REQUIRE((editor.shapes().panels.size() == 1 && editor.shapes().ok()));
+            if (failed) EXPECT((*asNumber(editor.document().get(start.width).value) == before && editor.version() == version), "nothing is changed");
+        }
+}
+
+// #157
+TEST_CASE("a pattern that runs out of memory while it is opened keeps the one that is open, and its cloth")
+{
+    const Square start;
+    if (movingTakesMemory(start.doc)) SKIP("in this build running out of memory in a move ends the program");
+    Square other;
+    other.doc.set(other.width, Expr(70));
+    Session session(start.doc, Threading::OneStepPerAdvance);
+    session.simulate(true);
+    for (int frame = 0; frame < 5; ++frame) session.update();
+    REQUIRE(session.clothShown());
+    const double time = session.cloth().time;
+    Document next = other.doc;  // copied while there is memory
+    bool opened = true;
+    {
+        const MemoryFailsAt memory(0);  // the first the opening asks for
+        opened = session.open(std::move(next));
+        REQUIRE(memory.failed());
+    }
+    EXPECT((!opened), "it says that it was not opened");
+    EXPECT((*asNumber(session.document().get(start.width).value) == 100.0), "the pattern is the one that was open");
+    EXPECT((session.clothShown() && session.cloth().time == time), "and its cloth hangs as it did");
+}
+
+// #193
+TEST_CASE("a mesh that cannot be made as a panel is removed is said; the rest of the cloth stays, and the program goes on")
+{
+    Square start;
+    const PanelId second = start.doc.add(Panel{.name = "second", .at = {150, 0}});
+    start.doc.add(second, Rect{.width = 50_cm, .height = 50_cm});
+    if (movingTakesMemory(start.doc)) SKIP("in this build running out of memory in a move ends the program");
+    std::size_t told = 0;
+    for (long after = 0; after < 40; ++after) {
+        Session session(start.doc, Threading::OneStepPerAdvance);
+        session.update();
+        REQUIRE(session.mesh()->panels.size() == 2);
+        REQUIRE((tests::change(session, [&](Document& doc) { doc.remove(second); })));
+        std::optional<std::string> news;
+        {
+            const MemoryFailsAt memory(after);
+            try {
+                news = session.update();
+            } catch (const std::bad_alloc&) {
+                continue;  // outside the mesher: not what this is about
+            }
+        }
+        if (!says(news, "mesh could not be made")) continue;
+        ++told;
+        INFO("the allocation after " << after);
+        EXPECT((session.mesh()->panels.size() == 1 && session.mesh()->panels[0].panel == start.panel && !session.mesh()->panels[0].triangles.empty()),
+               "the mesh holds the panel that is left, as it was");
+        EXPECT((!session.obj().has_value()), "an export does not pass it off as the pattern as it is");
+        REQUIRE((tests::change(session, [&](Document& doc) { doc.set(start.width, Expr(90)); })));
+        EXPECT((!session.update() && session.obj().has_value()), "and the next change is meshed");
+    }
+    EXPECT((told > 0), "the mesher ran out of memory and said so");
+}
+
+TEST_CASE("running out of memory while a panel is meshed is told as that, not as an outline that crosses itself")
+{
+    const Square start;
+    if (movingTakesMemory(start.doc)) SKIP("in this build running out of memory in a move ends the program");
+    const Result shapes = evaluate(start.doc);
+    for (long after = 0;; ++after) {
+        bool failed = false, reached = false;
+        std::string problem;
+        {
+            const MemoryFailsAt memory(after);
+            try {
+                const sim::ClothMesh mesh = sim::meshOf(start.doc, shapes);
+                reached = memory.failed();
+                if (reached && !mesh.panels.empty()) problem.swap(const_cast<std::string&>(mesh.panels[0].problem));  // NOLINT: takes no memory
+            } catch (const std::bad_alloc&) {
+                failed = reached = true;
+            }
+        }
+        if (!reached) break;
+        INFO("the allocation after " << after);
+        REQUIRE((failed || problem.empty()));
+    }
+}
+
+// #157
+TEST_CASE("a pattern file that runs out of memory while it is read is never opened in part")
+{
+    const std::filesystem::path folder = filePath(TWINTAILOR_TEST_FOLDER);
+    std::filesystem::create_directories(folder);
+    Square start;
+    for (int i = 0; i < 2000; ++i) start.doc.add(Parameter{.name = "parameter " + std::to_string(i), .value = i});  // a large file
+    const std::u8string utf8 = (folder / "large.twintail").generic_u8string();
+    const std::string path(utf8.begin(), utf8.end());
+    REQUIRE(save(start.doc, path).empty());
+    const std::string whole = toText(start.doc);
+    for (const std::size_t from : {std::size_t{512}, std::size_t{4096}, std::size_t{32768}}) {
+        INFO("nothing of " << from << " bytes or more");
+        std::optional<std::variant<SavedScene, FileError>> opened;
+        try {
+            const NoMemoryHere failing(from);
+            opened = open(path);
+        } catch (const std::bad_alloc&) {  // as a whole: nothing was opened
+        }
+        if (!opened) continue;
+        const SavedScene* scene = std::get_if<SavedScene>(&*opened);
+        EXPECT((scene && toText(scene->document) == whole), "what is opened is the whole file, and the file is not blamed for the memory");
+    }
 }

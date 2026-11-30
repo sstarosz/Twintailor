@@ -4,6 +4,7 @@
 #include <chrono>
 #include <exception>
 #include <format>
+#include <optional>
 #include <utility>
 
 namespace twintailor::session {
@@ -13,6 +14,26 @@ namespace {
 // Whether every panel of the mesh is one the document has.
 bool fits(const sim::ClothMesh& mesh, const Document& doc) {
     return std::ranges::all_of(mesh.panels, [&](const sim::PanelMesh& panel) { return doc.contains(panel.panel); });
+}
+
+// The mesh without the panels the document no longer has, and their stitches.
+sim::ClothMesh withoutTheGone(const sim::ClothMesh& mesh, const Document& doc) {
+    sim::ClothMesh kept;
+    std::vector<std::optional<std::uint32_t>> now;  // each panel's place among those kept
+    for (const sim::PanelMesh& panel : mesh.panels) {
+        now.emplace_back();
+        if (!doc.contains(panel.panel)) continue;
+        now.back() = static_cast<std::uint32_t>(kept.panels.size());
+        kept.panels.push_back(panel);
+    }
+    for (sim::Stitch stitch : mesh.stitches) {
+        const std::optional<std::uint32_t> a = now[stitch.panelA], b = now[stitch.panelB];
+        if (!a || !b) continue;
+        stitch.panelA = *a;
+        stitch.panelB = *b;
+        kept.stitches.push_back(stitch);
+    }
+    return kept;
 }
 
 std::vector<Placed> placesOf(const Document& doc, const sim::ClothMesh& mesh) {
@@ -44,16 +65,26 @@ bool ClothMesher::remesh(const Editor& editor, bool now) {
     if (!fits(*mesh_, doc)) {
         if (making_.mesh.valid()) changed |= takeIfMade(doc, true);
         if (!fits(*mesh_, doc)) {
-            make(editor);
+            try {
+                make(editor);
+            } catch (const std::exception& problem) {
+                couldNotMake(editor.shapesVersion(), problem.what());
+                mesh_ = std::make_shared<const sim::ClothMesh>(withoutTheGone(*mesh_, doc));
+                ++made_;
+            }
             changed = true;
         }
     }
     if (!making_.mesh.valid() && meshedShapes_ != editor.shapesVersion()) {
         // The work has its own copies; nothing is shared with it but the outlines, which never change.
         making_.shapes = editor.shapesVersion();
-        making_.mesh = std::async(wait ? std::launch::deferred : std::launch::async, [copy = doc, shapes = editor.sharedShapes()] {
-            return std::make_shared<const sim::ClothMesh>(sim::meshOf(copy, *shapes));
-        });
+        try {
+            making_.mesh = std::async(wait ? std::launch::deferred : std::launch::async, [copy = doc, shapes = editor.sharedShapes()] {
+                return std::make_shared<const sim::ClothMesh>(sim::meshOf(copy, *shapes));
+            });
+        } catch (const std::exception& problem) {  // no memory for the copy, or no thread
+            couldNotMake(making_.shapes, problem.what());
+        }
         changed |= takeIfMade(doc, wait);
     }
     return changed;
@@ -73,11 +104,7 @@ bool ClothMesher::takeIfMade(const Document& doc, bool wait) {
     try {
         made = making_.mesh.get();
     } catch (const std::exception& problem) {
-        // Not tried again until the outlines change: each try could take as long, and fail the same.
-        meshedShapes_ = making_.shapes;
-        failed_ = making_.shapes;
-        problem_ = std::format("The cloth mesh could not be made ({}), so the one before is shown. Undo the last change, or save your work and start Twintailor again.",
-                               problem.what());
+        couldNotMake(making_.shapes, problem.what());
         return false;
     }
     // Made before a panel was taken away: of no use; the next one is made at once.
@@ -86,6 +113,13 @@ bool ClothMesher::takeIfMade(const Document& doc, bool wait) {
     meshedShapes_ = making_.shapes;
     ++made_;
     return true;
+}
+
+// Not tried again until the outlines change: each try could take as long, and fail the same.
+void ClothMesher::couldNotMake(std::uint64_t shapes, const char* why) {
+    meshedShapes_ = shapes;
+    failed_ = shapes;
+    problem_ = std::format("The cloth mesh could not be made ({}), so the one before is shown. Undo the last change, or save your work and start Twintailor again.", why);
 }
 
 bool ClothMesher::arrange(const Document& doc, bool remeshed) {

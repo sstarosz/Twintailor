@@ -9,6 +9,7 @@
 #include <QLineEdit>
 #include <QShortcut>
 #include <algorithm>
+#include <new>
 
 #include "twintailor/core/Text.h"
 #include "twintailor/ui/AttributeEditor.h"
@@ -36,8 +37,17 @@ void MainWindow::connectParts() {
         table_->cancel();
         refresh();
     };
-    connect(shelf_->undo(), &QAction::triggered, this, [this, stepped] { stepped(session_.undo()); });
-    connect(shelf_->redo(), &QAction::triggered, this, [this, stepped] { stepped(session_.redo()); });
+    const auto step = [this, stepped](bool (session::Session::*which)(), const QString& what) {
+        bool moved = false;
+        try {
+            moved = (session_.*which)();
+        } catch (const std::bad_alloc&) {  // nothing is changed (Editor)
+            say("There is not enough memory to " + what + ", so nothing was changed. Close other programs and try again.", true);
+        }
+        stepped(moved);
+    };
+    connect(shelf_->undo(), &QAction::triggered, this, [step] { step(&session::Session::undo, "undo"); });
+    connect(shelf_->redo(), &QAction::triggered, this, [step] { step(&session::Session::redo, "redo"); });
     connect(shelf_->simulate(), &QAction::toggled, this, [this](bool on) {
         const bool followed = session_.simulating() == on;  // the button follows the session: the words are not for a hand that paused it
         session_.simulate(on);

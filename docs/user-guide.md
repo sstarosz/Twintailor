@@ -279,11 +279,15 @@ read from a mesh: it is +Z with Y up, and -Y with Z up, as Blender has it.
   or of your files, though an error's words may name a file; the pattern is
   your work; and the dump holds pieces of the program's memory, such as parts
   of your work and your user name. Look at a report before you share it.
-- **After an error**: if the program meets an error it cannot go on from (out
-  of memory in the middle of a change), it writes the recovery copy at once,
-  says what happened and where the work is, and closes. If what fails is
-  making the avatar ready for the cloth, the cloth mesh, the cloth or a
-  recovery copy, the help line says so and the program goes on.
+- **Not enough memory**: a change, undo or redo, opening or saving a pattern,
+  or reading an avatar that there is not enough memory for does nothing, and
+  the help line says so.
+- **After an error**: if the program meets an error it cannot go on from, it
+  writes the recovery copy at once, says what happened and where the work is,
+  and closes. If what fails is making the avatar ready for the cloth, the cloth
+  mesh, the cloth or a recovery copy, the help line says so and the program goes
+  on. A mesh that cannot be made as a panel is removed leaves the other panels'
+  cloth as it was.
 
 ### The window
 

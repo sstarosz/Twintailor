@@ -100,7 +100,8 @@ void MainWindow::offerRecovery(const QString& folder) {
             sayOfReport();
             return;
         }
-        open(std::move(copy->scene.document), title, std::move(copy->scene.state));
+        // Without the memory for it, the copy stays, to be offered at the next start.
+        if (!open(std::move(copy->scene.document), title, std::move(copy->scene.state))) return;
         path_ = QString::fromStdString(copy->path);  // Save writes it to its own file, if it had one
         session_.markUnsaved();
         // Copied again before the old copy goes, so that there is one all along.

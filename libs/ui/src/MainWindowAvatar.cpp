@@ -8,6 +8,7 @@
 #include <QFileInfo>
 #include <QMenuBar>
 #include <QToolBar>
+#include <new>
 
 #include "twintailor/session/Samples.h"
 #include "twintailor/sim/AvatarImport.h"
@@ -21,23 +22,37 @@ namespace twintailor::ui {
 
 namespace {
 
+constexpr const char* noMemoryForAvatar =
+    "There is not enough memory for this avatar. Close other programs, or choose a model with fewer triangles.";
+
 // The surface in an OBJ file, in the file's own numbers; or why there is none.
 std::expected<BodySurface, QString> readSurface(const QString& path) {
-    std::expected<BodySurface, std::string> read = sim::loadObj(path.toStdString());
-    if (!read) return std::unexpected(QString::fromStdString(read.error()) + ". Choose another Wavefront OBJ file.");
-    return std::move(*read);
+    try {
+        std::expected<BodySurface, std::string> read = sim::loadObj(path.toStdString());
+        if (!read) return std::unexpected(QString::fromStdString(read.error()) + ". Choose another Wavefront OBJ file.");
+        return std::move(*read);
+    } catch (const std::bad_alloc&) {
+        return std::unexpected(noMemoryForAvatar);
+    }
 }
 
-// A surface read from `path` as an avatar, named as the file is.
-std::shared_ptr<const Avatar> avatarFrom(const BodySurface& file, const QString& path, const AvatarImport& readAs) {
-    return std::make_shared<const Avatar>(sim::avatarOf(file, QFileInfo(path).fileName().toStdString(), readAs));
+// A surface read from `path` as an avatar, named as the file is; or why there is none.
+std::expected<std::shared_ptr<const Avatar>, QString> avatarFrom(const BodySurface& file, const QString& path, const AvatarImport& readAs) {
+    try {
+        return std::make_shared<const Avatar>(sim::avatarOf(file, QFileInfo(path).fileName().toStdString(), readAs));
+    } catch (const std::bad_alloc&) {
+        return std::unexpected(noMemoryForAvatar);
+    }
 }
 
 } // namespace
 
 bool MainWindow::loadAvatar(const QString& path, const AvatarImport& readAs) {
     const std::optional<BodySurface> file = readChosenAvatar(path);
-    return file && wear(avatarFrom(*file, path, readAs));
+    if (!file) return false;
+    const auto avatar = avatarFrom(*file, path, readAs);
+    if (!avatar) say(avatar.error(), true);
+    return avatar && wear(*avatar);
 }
 
 std::optional<BodySurface> MainWindow::readChosenAvatar(const QString& path) {
@@ -65,17 +80,24 @@ void MainWindow::chooseAvatar(const QString& path) {
     dialog->setObjectName("avatarImport");
     dialog->setAttribute(Qt::WA_DeleteOnClose);
     const auto preview = [this, file](const AvatarImport& chosen) {
-        session_.previewBody(std::make_shared<const BodySurface>(sim::imported(*file, sim::standing(*file, chosen))));
-        showSpace();
+        try {
+            session_.previewBody(std::make_shared<const BodySurface>(sim::imported(*file, sim::standing(*file, chosen))));
+            showSpace();
+        } catch (const std::bad_alloc&) {
+            say(noMemoryForAvatar, true);
+        }
     };
     connect(dialog, &AvatarDialog::changed, this, preview);
     connect(dialog, &QDialog::finished, this, [this, dialog, file, path](int result) {
         const AvatarImport chosen = dialog->choice();
         endChoosing();
-        if (result == QDialog::Accepted) wear(avatarFrom(*file, path, sim::standing(*file, chosen)));
+        if (result != QDialog::Accepted) return;
+        const auto avatar = avatarFrom(*file, path, sim::standing(*file, chosen));
+        if (avatar) wear(*avatar);
+        else say(avatar.error(), true);
     });
-    preview(dialog->choice());
     say("The 3D view shows the avatar as you choose it: Alt and the mouse turn the view. OK puts it on.");
+    preview(dialog->choice());
     dialog->show();
     // Beside the 3D view, not on it: over the table.
     const QWidget* beside = table_->isVisible() ? static_cast<QWidget*>(table_) : attributes_;
@@ -136,9 +158,11 @@ void MainWindow::openSample(std::size_t index) {
     // The project's avatars are read as they are: in cm, y up, where they should stand.
     const QString path = assetsFolder() + "/" + sample.avatar;
     const std::expected<BodySurface, QString> file = readSurface(path);
-    if (file) document.setAvatar(avatarFrom(*file, path, {}));
-    open(std::move(document), sample.name);
-    if (!file) say(file.error(), true);  // opened all the same, on the body that was there
+    const std::expected<std::shared_ptr<const Avatar>, QString> avatar =
+        file ? avatarFrom(*file, path, {}) : std::unexpected(file.error());
+    if (avatar) document.setAvatar(*avatar);
+    if (!open(std::move(document), sample.name)) return;
+    if (!avatar) say(avatar.error(), true);  // opened all the same, on the body that was there
 }
 
 } // namespace twintailor::ui

@@ -118,6 +118,8 @@ public:
     bool unfinished() const { return open_ && open_->stepTaken; }
 
     // ---- The history ----
+    // Undo, redo and replace() throw std::bad_alloc, and change nothing, when
+    // there is not enough memory for the outlines. A change is refused then.
     bool canUndo() const { return !undo_.empty(); }
     bool canRedo() const { return !redo_.empty(); }
     bool undo();

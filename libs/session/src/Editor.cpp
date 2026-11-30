@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <exception>
 #include <format>
+#include <new>
 #include <type_traits>
 #include <utility>
 
@@ -15,6 +16,8 @@
 namespace twintailor::session {
 
 namespace {
+
+constexpr const char* noMemory = "There is not enough memory for this change, so nothing was changed. Close other programs and try again.";
 
 // Panels that have an outline and no place in space yet get one. Pieces only
 // used as a base are never in space.
@@ -87,6 +90,14 @@ std::optional<std::string> refusal(const Result& after, const Document& changed,
     return "it would cause a problem";
 }
 
+// The outlines of a document that is to be the one edited; without the memory
+// for them, std::bad_alloc, as for anything else there is no memory for.
+std::shared_ptr<const Result> outlinesOf(const Document& doc) {
+    auto shapes = std::make_shared<const Result>(evaluate(doc));
+    if (shapes->outOfMemory) throw std::bad_alloc();
+    return shapes;
+}
+
 } // namespace
 
 Editor::Editor(Document document) : document_(std::move(document)), shapes_(std::make_shared<const Result>(evaluate(document_))) {
@@ -108,22 +119,25 @@ void Editor::takeStep(Document&& left) {
 }
 
 std::expected<void, std::string> Editor::make(const Document& from, const std::shared_ptr<const Result>& before, const Verb& verb,
-                                              ChangeRules rules, bool newStep) {
+                                              ChangeRules rules, bool newStep) try {
     Document next = from;
     try {
         if (std::expected<void, std::string> done = verb(next, *before); !done) return done;
+    } catch (const std::bad_alloc&) {
+        throw;
     } catch (const std::exception& problem) {
         return std::unexpected(std::string(problem.what()));
     }
     std::shared_ptr<const Result> shapes = before;
     if (rules.touches == Touches::Shapes) {
         shapes = std::make_shared<const Result>(evaluate(next));
+        if (shapes->outOfMemory) return std::unexpected(noMemory);  // whatever the rules: there are no outlines
         if (rules.ifItBreaks == IfItBreaks::Refuse)
             if (std::optional<std::string> why = refusal(*shapes, next, *before, from)) return std::unexpected(std::move(*why));
         if (rules.grows != Grows::WhereDragged) keepSeamsInPlace(next, *before, *shapes, rules.grows);
     }
     placeNewPanels(next, *shapes);
-    if (newStep) takeStep(std::move(document_));
+    if (newStep) takeStep(std::move(document_));  // the last that can fail
     document_ = std::move(next);
     if (shapes != shapes_) {
         shapes_ = std::move(shapes);
@@ -133,6 +147,8 @@ std::expected<void, std::string> Editor::make(const Document& from, const std::s
     redo_.clear();
     ++version_;
     return {};
+} catch (const std::bad_alloc&) {
+    return std::unexpected(noMemory);
 }
 
 namespace {
@@ -224,7 +240,7 @@ bool Editor::goTo(std::vector<Kept>& from, std::vector<Kept>& to) {
     open_.reset();
     if (from.empty()) return false;
     // All that can fail comes first: until it is done, nothing has changed.
-    std::shared_ptr<const Result> shapes = std::make_shared<const Result>(evaluate(from.back().document));
+    std::shared_ptr<const Result> shapes = outlinesOf(from.back().document);
     makeRoom(to);
     Kept& next = from.back();
     to.push_back({std::exchange(document_, std::move(next.document)), std::exchange(step_, next.step), std::exchange(content_, next.content)});
@@ -236,7 +252,7 @@ bool Editor::goTo(std::vector<Kept>& from, std::vector<Kept>& to) {
 }
 
 void Editor::replace(Document document) {
-    std::shared_ptr<const Result> shapes = std::make_shared<const Result>(evaluate(document));
+    std::shared_ptr<const Result> shapes = outlinesOf(document);
     placeNewPanels(document, *shapes);
     open_.reset();
     document_ = std::move(document);

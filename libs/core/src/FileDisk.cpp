@@ -4,7 +4,6 @@
 #include <chrono>
 #include <format>
 #include <fstream>
-#include <sstream>
 #include <system_error>
 #include <thread>
 
@@ -55,11 +54,15 @@ std::string writeFile(const std::string& path, std::string_view text) {
 std::string save(const Document& doc, const std::string& path, const SceneState& state) { return writeFile(path, toText(doc, state)); }
 
 std::variant<SavedScene, FileError> open(const std::string& path) {
-    std::ifstream file(filePath(path), std::ios::binary);  // NOLINT(misc-const-correctness): reading moves it on, through its buffer
-    if (!file) return FileError{0, std::format("could not open \"{}\"", path)};
-    std::ostringstream text;
-    text << file.rdbuf();
-    return fromText(text.str());
+    // All of it at once, into a string of its size: running out of memory is then
+    // thrown, where a stream that grows would stop short without a word.
+    std::ifstream file(filePath(path), std::ios::binary | std::ios::ate);
+    const std::streamoff size = file ? static_cast<std::streamoff>(file.tellg()) : -1;
+    if (size < 0) return FileError{0, std::format("could not open \"{}\"", path)};
+    std::string text(static_cast<std::size_t>(size), '\0');
+    file.seekg(0);
+    if (!file.read(text.data(), size)) return FileError{0, std::format("could not read \"{}\"", path)};
+    return fromText(text);
 }
 
 } // namespace twintailor
