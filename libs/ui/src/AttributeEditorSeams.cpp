@@ -148,6 +148,7 @@ void AttributeEditor::rebuildSeams(const Document& doc, const Result& shapes, Pa
         auto* state = new QLabel(card);
         state->setObjectName("seamState");
         // One line, cut off at the dock's edge rather than wrapped or widening it.
+        lengths->setMinimumWidth(1);
         state->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
         // Checked: start meets start, which twists the pieces.
         auto* reversed = new QToolButton(card);

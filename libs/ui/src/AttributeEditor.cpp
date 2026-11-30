@@ -106,6 +106,8 @@ AttributeEditor::AttributeEditor(QWidget* parent) : QScrollArea(parent) {
     });
     meshCounts_ = quietLabel({}, particlesSection_->content());
     meshCounts_->setObjectName("meshCounts");
+    // Cut off at the dock's edge: long counts do not widen the editor, which would move what is in it.
+    meshCounts_->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
     particles->addWidget(meshCounts_, 1, 0, 1, 2);
     particlesSection_->setOpen(false);
     column->addWidget(particlesSection_);

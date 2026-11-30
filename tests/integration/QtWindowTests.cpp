@@ -1839,7 +1839,7 @@ TEST_CASE("layers are dragged to a new place, are removed, show their problem, a
 
     editor.moveLayer(hem.line, 2);
     EXPECT((indexOf(w.doc(), hem.skirt, hem.line) == 2), "dropped above the cut, the line is applied after it");
-    EXPECT((!editor.problemShown(hem.cut).isEmpty()), "the cut, before its line now, says what is wrong under it");
+    EXPECT((!editor.problemShown(hem.cut).isEmpty()), "the cut, before its line now, says what is wrong");
     w.window.shelf()->undo()->trigger();
     EXPECT((indexOf(w.doc(), hem.skirt, hem.line) == 1 && editor.problemShown(hem.cut).isEmpty()), "undo puts it back");
 
@@ -5733,4 +5733,81 @@ TEST_CASE("the eye of a layer is at the same place on screen before and after sw
         REQUIRE(w.doc().enabled(layer));
         EXPECT((eye() == before), "and switched on again, too");
     }
+}
+
+// #256: three layers only, so the list has nothing to scroll.
+TEST_CASE("a layer with a problem keeps its height and says why in its tooltip, so the eye of the layer below stays", "[qt]")
+{
+    Window w;
+    Document doc;
+    const PanelId panel = doc.add(Panel{.name = "panel"});
+    const OpRef<Rect> rect = doc.add(panel, Rect{.width = 30_cm, .height = 40_cm});
+    const OpRef<AddPoint> point = doc.add(panel, AddPoint{.at = {rect.top(), 0.5}});
+    const OpRef<Curve> curve = doc.add(panel, Curve{.edge = point.after(rect.top()), .bulge = 3_cm});
+    w.window.open(std::move(doc), "short");
+    w.window.select(panel);
+    settle(w);
+    const OpId layer = point;
+    const auto eye = [&] { return buttonOfLayer(w, layer, "eye")->mapToGlobal(QPoint()); };
+    const auto above = [&] {
+        QWidget* card = w.window.attributes()->findChild<QWidget*>(QString("layer%1").arg(OpId(curve).value));
+        REQUIRE(card != nullptr);
+        return card;
+    };
+    const auto summary = [&] { return above()->findChild<QLabel*>("layerSummary")->text(); };
+    const QPoint before = eye();
+    const int high = above()->height();
+    const QString value = summary();
+    for (int round = 0; round < 2; ++round) {
+        clickOn(buttonOfLayer(w, layer, "eye"));
+        settle(w);
+        const QString wrong = w.window.attributes()->problemShown(curve);
+        REQUIRE((!w.doc().enabled(layer) && !wrong.isEmpty()));
+        EXPECT((eye() == before && above()->height() == high), "switched off, the eye is where it was");
+        EXPECT((summary() == "problem" && above()->toolTip() == wrong), "the layer above says it has a problem, and its tooltip what it is");
+        EXPECT((above()->findChild<QPushButton*>("layerName")->toolTip().startsWith(wrong)), "its name's tooltip too");
+        clickOn(buttonOfLayer(w, layer, "eye"));
+        settle(w);
+        REQUIRE((w.doc().enabled(layer) && w.window.attributes()->problemShown(curve).isEmpty()));
+        EXPECT((eye() == before && above()->height() == high), "and switched on again, too");
+        EXPECT((summary() == value && above()->toolTip().isEmpty()), "with its value back and nothing to say");
+    }
+}
+
+// #256
+TEST_CASE("switching any layer of any sample off and on moves no layer, with every section open", "[qt]")
+{
+    Window w;
+    AttributeEditor& editor = *w.window.attributes();
+    // Where each layer's eye is on screen, top first.
+    const auto eyes = [&] {
+        std::vector<QPoint> at;
+        for (const OpId layer : editor.layersShown()) at.push_back(buttonOfLayer(w, layer, "eye")->mapToGlobal(QPoint()));
+        return at;
+    };
+    std::size_t switched = 0;
+    for (std::size_t sample = 0; sample < session::samples().size(); ++sample) {
+        w.window.openSample(sample);
+        w.waitForTheBody();
+        for (const PanelId panel : w.doc().panels()) {
+            w.window.select(panel);
+            for (const char* title : {"In space", "On the table", "Particles"})
+                if (sectionHeader(w, title)->parentWidget()->height() == sectionHeader(w, title)->height()) sectionHeader(w, title)->click();
+            settle(w);
+            const std::vector<OpId> made = w.doc().operations(panel);
+            for (std::size_t i = 1; i < made.size(); ++i) {
+                INFO(session::samples()[sample].name << ", " << w.doc().get(panel).name << ", layer " << i + 1);
+                const std::vector<QPoint> before = eyes();
+                editor.switchLayer(made[i], false);
+                settle(w);
+                if (w.doc().enabled(made[i])) continue;  // refused
+                ++switched;
+                EXPECT((eyes() == before), "switched off, every eye is where it was");
+                editor.switchLayer(made[i], true);
+                settle(w);
+                EXPECT((eyes() == before), "and switched on again");
+            }
+        }
+    }
+    EXPECT((switched > 50), "the samples have layers to switch");
 }

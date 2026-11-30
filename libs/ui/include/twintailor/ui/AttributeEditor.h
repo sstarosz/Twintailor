@@ -1,14 +1,13 @@
 #pragma once
 // The selected panel, as Maya's Attribute Editor: where it is in space and
-// on the table, its seams (a seam that is broken, or that the cloth could not
-// close, says so on its card; the card keeps its height, and its tooltip says
-// why), and at the bottom its operations as layers (newest on top, the base
-// shape last). Every layer is open, showing its fields; a click on its name
-// closes it. The eye switches one off and stays where it is on screen,
-// dragging a name moves the layer, the bin removes it, Alt+click on a name
-// shows the panel as it was at that step (Escape shows all steps again), and a
-// layer's problem shows in red under it. Everything typed or clicked is only
-// reported.
+// on the table, its seams, and at the bottom its operations as layers (newest
+// on top, the base shape last). Every layer is open, showing its fields; a
+// click on its name closes it. The eye switches one off, dragging a name moves
+// the layer, the bin removes it, Alt+click on a name shows the panel as it was
+// at that step (Escape shows all steps again). A seam that is broken or left
+// open, and a layer with a problem, says so in red in few words, and its
+// tooltip says why: no card changes its height, so the eye of a layer stays
+// where it is on screen. Everything typed or clicked is only reported.
 //
 //   editor->show(doc, shapes, panel, viewedStep);
 //   connect(editor, &AttributeEditor::fieldTyped, ...);
@@ -65,7 +64,7 @@ public:
     void removeLayer(OpId layer);            // as a click on its bin
     void viewStep(OpId layer);               // as Alt+click on its name
     void showAllSteps();                     // as Escape while looking back
-    QString problemShown(OpId layer) const;  // the red words under a layer; empty if none
+    QString problemShown(OpId layer) const;  // what a layer's tooltip says is wrong; empty if nothing
     // What "+ Add operation" offers now, and choosing one as from its menu.
     std::vector<session::Offer> offered() const;
     void addOperation(session::Offer offer);
@@ -127,7 +126,6 @@ private:
         QFrame* card = nullptr;
         QPushButton* name = nullptr;
         QLabel* summary = nullptr;
-        bool on = true;  // switched on, as shown
     };
     QRect placeOf(OpId layer) const;          // where the layout puts a layer's row
     void makeRoom(QWidget* row, OpId above);  // the other rows slide to make a gap for it
@@ -188,7 +186,7 @@ private:
     std::optional<Dragging> dragging_;
     std::vector<QPointer<QPropertyAnimation>> slides_;
     std::optional<OpId> viewed_;
-    std::vector<std::pair<OpId, QString>> problems_;  // as shown under the layers
+    std::vector<std::pair<OpId, QString>> problems_;  // as the layers' tooltips say them
     std::vector<session::Offered> offers_;             // what "+ Add operation" offers
     std::string shownLayers_;  // what the layer rows were made from, to make them again only when it changes
 };

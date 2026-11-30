@@ -3,7 +3,6 @@
 
 #include "twintailor/ui/AttributeEditor.h"
 
-#include <QApplication>
 #include <QCheckBox>
 #include <QComboBox>
 #include <QFrame>
@@ -13,7 +12,6 @@
 #include <QLabel>
 #include <QPropertyAnimation>
 #include <QPushButton>
-#include <QScrollBar>
 #include <QToolButton>
 #include <QVBoxLayout>
 #include <algorithm>
@@ -125,13 +123,6 @@ void AttributeEditor::rebuildLayers(const Document& doc, const Result& shapes) {
         // Everything is made, laid out and then painted at once, so that the rows never show blank.
         page_->setUpdatesEnabled(false);
         shownLayers_ = signature;
-        // A layer switched on or off stays where it is on screen, whatever the rows above it come to say.
-        std::optional<std::pair<OpId, int>> held;  // the layer, and where its row was
-        for (const LayerRow& row : rows_)
-            if (doc.contains(row.layer) && doc.panelOf(row.layer) == *panel_ && doc.enabled(row.layer) != row.on) {
-                held.emplace(row.layer, row.card->y());
-                break;
-            }
         rows_.clear();
         made_ = made;
         onTop_.clear();
@@ -155,7 +146,6 @@ void AttributeEditor::rebuildLayers(const Document& doc, const Result& shapes) {
             words->setContentsMargins(6, 2, 2, 4);
             words->setStyleSheet(theme::textColour(theme::formula));
             layerRows_->addWidget(words);
-            words->show();
         }
         for (const OpId op : order) {
             const OpData& operation = doc.get(op);
@@ -189,7 +179,8 @@ void AttributeEditor::rebuildLayers(const Document& doc, const Result& shapes) {
             name->setObjectName("layerName");
             name->setFlat(true);
             name->setStyleSheet(QString("text-align: left; color: %1; %2").arg(colour.name(), on ? "" : "text-decoration: line-through;"));
-            name->setToolTip("Click: close or open.  Alt+click: show the panel as it was at this step.  Drag: move the layer.");
+            const QString how = "Click: close or open.  Alt+click: show the panel as it was at this step.  Drag: move the layer.";
+            name->setToolTip(problem.isEmpty() ? how : problem + "\n" + how);
             // The name gives way before the buttons beside it, so a narrow dock needs no scroll bar.
             name->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
             // Taken by its name and moved; the base shape and a mirror applied last stay where they are.
@@ -201,9 +192,13 @@ void AttributeEditor::rebuildLayers(const Document& doc, const Result& shapes) {
                 if (QGuiApplication::keyboardModifiers() & Qt::AltModifier) viewStep(op);
                 else toggleLayer(op);
             });
-            auto* summary = new QLabel(summaryOf(operation, shapes), box);
-            summary->setStyleSheet(summaryStyleOf(operation));
-            rows_.push_back({op, box, name, summary, on});
+            // A layer with a problem says so where its value is, and what is wrong in its tooltip: its card
+            // keeps its height, so that no layer below it moves.
+            auto* summary = new QLabel(problem.isEmpty() ? summaryOf(operation, shapes) : QString("problem"), box);
+            summary->setObjectName("layerSummary");
+            summary->setStyleSheet(problem.isEmpty() ? summaryStyleOf(operation) : theme::textColour(theme::error));
+            box->setToolTip(problem);
+            rows_.push_back({op, box, name, summary});
             // The base shape stays first and stays.
             QToolButton* bin = smallButton(Icon::Delete, theme::quiet, "Remove this layer", box);
             bin->setObjectName("remove");
@@ -213,14 +208,6 @@ void AttributeEditor::rebuildLayers(const Document& doc, const Result& shapes) {
             row->addWidget(summary);
             row->addWidget(bin);
             row->addWidget(eye);  // top right, where the eye of a layer is expected
-            if (!problem.isEmpty()) {
-                auto* why = new QLabel(problem, box);
-                why->setObjectName("problem");
-                why->setWordWrap(true);
-                why->setContentsMargins(26, 0, 8, 2);
-                why->setStyleSheet(theme::textColour(theme::error));
-                boxColumn->addWidget(why);
-            }
             if (showsFields) {
                 auto* grid = new QGridLayout();
                 grid->setContentsMargins(26, 2, 8, 0);
@@ -339,27 +326,16 @@ void AttributeEditor::rebuildLayers(const Document& doc, const Result& shapes) {
                 boxColumn->addLayout(grid);
             }
             layerRows_->addWidget(box);
-            box->show();  // at once: a hidden row has no place in the layout yet
         }
         layerPage_->layout()->activate();
         page_->layout()->activate();
-        if (held) {
-            // The list takes its new height at once, so that it can be scrolled that far.
-            QEvent laidOut(QEvent::LayoutRequest);
-            QApplication::sendEvent(layerScroll_, &laidOut);
-            for (const LayerRow& row : rows_)
-                if (row.layer == held->first) {
-                    QScrollBar* bar = layerScroll_->verticalScrollBar();
-                    bar->setValue(bar->value() + row.card->y() - held->second);
-                }
-        }
         page_->setUpdatesEnabled(true);
     } else {
         // Same rows: only the values change, and the open fields keep what is being typed.
         for (const OpenField& open : openFields_)
             if (doc.contains(open.layer)) open.value->show(fields(doc.get(open.layer))[open.id.index].value, doc, shapes);
         for (const LayerRow& row : rows_) {
-            if (!doc.contains(row.layer)) continue;
+            if (!doc.contains(row.layer) || !problemOf(row.layer).isEmpty()) continue;
             const QString words = summaryOf(doc.get(row.layer), shapes), style = summaryStyleOf(doc.get(row.layer));
             if (row.summary->text() != words) row.summary->setText(words);
             if (row.summary->styleSheet() != style) row.summary->setStyleSheet(style);

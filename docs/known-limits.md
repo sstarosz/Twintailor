@@ -112,10 +112,8 @@ What comes next is in the [roadmap](../ROADMAP.md).
   which on a ring or a cut panel may be near an edge), and the scale gizmo's
   handles keep the directions the panel is arranged in, not the drape's. The scale gizmo's z handle does nothing; seen from the
   front it points at the eye and is too short to show.
-- A layer switched on near the top of the list, with the list scrolled less
-  far than the problem words above it are high, moves up when those words go:
-  the list cannot be scrolled past its top. A seam card's reason is only in its
-  tooltip.
+- Why a layer has a problem, or a seam is broken or left open, is said only in
+  its card's tooltip.
 - Set length moves the two corners of an edge along the edge until it has
   the length; the edges beside it slant. It keeps both ends moving evenly, or
   the start or the end where it is (the anchors on the table, or the layer's
