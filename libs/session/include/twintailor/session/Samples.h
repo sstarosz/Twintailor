@@ -1,7 +1,8 @@
 #pragma once
 // The example garments, as documents a window can open, each with the body
 // it is draped on; the same garments as examples/, built through the same
-// verbs, and one that wears two of them together.
+// verbs, and two that build on them: the T-shirt body worn over the trousers,
+// and the same body with sleeves.
 //
 //   for (const Sample& sample : samples()) menu.add(sample.name, sample.build);
 

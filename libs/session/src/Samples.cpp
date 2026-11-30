@@ -92,10 +92,19 @@ Document sharedBase() {
     return doc;
 }
 
-// What another sample needs of the T-shirt body to wear it with something else.
+// One panel of the T-shirt body, and what is needed to sew something to it.
+struct BodyHalf {
+    PanelId panel;
+    OpRef<Rect> body;
+    OpRef<Mirror> fold;
+    EdgeRef armhole;  // the drawn half's; the other is fold.image(armhole)
+};
+
+// What other samples need of the T-shirt body: to give it sleeves, or to wear
+// it with something else.
 struct Shirt {
     Param ease, length;
-    PanelId front, back;
+    BodyHalf front, back;
 };
 
 // A T-shirt body, front and back, each a mirrored half shaped by adding
@@ -112,11 +121,6 @@ Shirt addTshirtBody(Document& doc) {
     const Param armholeDepth  = doc.add(Parameter{.name = "armhole_depth", .value = 22_cm});
     const Expr quarter = (chest + ease) / 4;
 
-    struct Half {
-        PanelId panel;
-        OpRef<Rect> body;
-        OpRef<Mirror> fold;
-    };
     const auto half = [&](const char* name, Param neckDrop) {
         const PanelId panel = doc.add(Panel{.name = name});
         const OpRef<Rect> body = doc.add(panel, Rect{.width = quarter, .height = length});
@@ -124,13 +128,14 @@ Shirt addTshirtBody(Document& doc) {
         const OpRef<AddPoint> neck = doc.add(panel, AddPoint{.at = {body.top(), (quarter - neckWidth) / quarter}});
         const OpRef<AddPoint> underarm = doc.add(panel, AddPoint{.at = {body.right(), (length - armholeDepth) / length}});
         doc.add(panel, AdjustPoint{.corner = body.topRight(), .dx = -3_cm, .dy = -shoulderDrop});  // the shoulder slopes
-        doc.add(panel, Curve{.edge = underarm.after(body.right()), .bulge = -2_cm});              // the armhole
+        const EdgeRef armhole = underarm.after(body.right());
+        doc.add(panel, Curve{.edge = armhole, .bulge = -2_cm});
         doc.add(panel, AdjustPoint{.corner = body.topLeft(), .dx = 0_cm, .dy = -neckDrop});         // the neckline drops
         doc.add(panel, Bezier{.edge = neck.after(body.top()), .startHandle = {0_cm, -neckDrop * 0.6}, .endHandle = {neckWidth / 2, 0_cm}});
-        return Half{panel, body, doc.add(panel, Mirror{.across = body.left()})};
+        return BodyHalf{.panel = panel, .body = body, .fold = doc.add(panel, Mirror{.across = body.left()}), .armhole = armhole};
     };
-    const Half front = half("front", frontNeckDrop);
-    const Half back = half("back", backNeckDrop);
+    const BodyHalf front = half("front", frontNeckDrop);
+    const BodyHalf back = half("back", backNeckDrop);
     // The back is turned round in space: the front's drawn half meets the back's mirrored half.
     const auto sew = [&](EdgeRef a, EdgeRef b) { doc.add(Seam{.a = {front.panel, a}, .b = {back.panel, b}}); };
     sew(front.body.right(), back.fold.image(back.body.right()));
@@ -139,12 +144,59 @@ Shirt addTshirtBody(Document& doc) {
     sew(front.fold.image(front.body.top()), back.body.top());
     doc.arrange(front.panel, Arrangement{.placed = true, .at = {0, 104, 14}, .wrap = 165});
     doc.arrange(back.panel, Arrangement{.placed = true, .at = {0, 104, -14}, .turn = 180, .wrap = 165});
-    return Shirt{.ease = ease, .length = length, .front = front.panel, .back = back.panel};
+    return Shirt{.ease = ease, .length = length, .front = front, .back = back};
 }
 
 Document tshirtBody() {
     Document doc;
     addTshirtBody(doc);
+    return doc;
+}
+
+// Short sleeves for the T-shirt body. The left one is drawn as a half, as in
+// the mirrored sleeve: its left edge is the centre line, and the cap rises to
+// it. The right one is a mirrored instance. The cap is not measured from the
+// armhole: the default sizes make the two about as long. Right and left are
+// the wearer's: the left arm is at +x.
+void addSleeves(Document& doc, const Shirt& shirt) {
+    const Param bicep     = doc.add(Parameter{.name = "bicep", .value = 32_cm});
+    const Param length    = doc.add(Parameter{.name = "sleeve_length", .value = 12_cm});  // under the arm
+    const Param capHeight = doc.add(Parameter{.name = "cap_height", .value = 9_cm});
+    const Param opening   = doc.add(Parameter{.name = "sleeve_opening", .value = 29_cm});
+
+    const PanelId     left = doc.add(Panel{.name = "left sleeve"});
+    const OpRef<Rect> half = doc.add(left, Rect{.width = bicep / 2, .height = length});
+    doc.add(left, AdjustPoint{.corner = half.topLeft(), .dx = 0_cm, .dy = capHeight});
+    doc.add(left, Bezier{.edge = half.top(), .startHandle = {-bicep / 4, 0_cm}, .endHandle = {bicep / 4, 0_cm}});
+    doc.add(left, AdjustPoint{.corner = half.bottomRight(), .dx = (opening - bicep) / 2, .dy = 0_cm});
+    const OpRef<Mirror> fold = doc.add(left, Mirror{.across = half.left()});
+    doc.add(Seam{.a = {left, half.right()}, .b = {left, fold.image(half.right())}});  // under the arm
+
+    const PanelId right = doc.add(Panel{.name = "right sleeve"});
+    doc.add(right, Instance{.source = left, .mirrored = true});
+    doc.sewAsSource(right);
+
+    // The caps into the armholes. On both arms the half of the sleeve that
+    // faces the front is the mirrored one.
+    const BodyHalf &front = shirt.front, &back = shirt.back;
+    const auto sew = [&](const BodyHalf& to, EdgeRef armhole, PanelId sleeve, EdgeRef cap) {
+        doc.add(Seam{.a = {to.panel, armhole}, .b = {sleeve, cap}});
+    };
+    sew(front, front.armhole, left, fold.image(half.top()));
+    sew(back, back.fold.image(back.armhole), left, half.top());
+    sew(front, front.fold.image(front.armhole), right, fold.image(half.top()));
+    sew(back, back.armhole, right, half.top());
+
+    // Each sleeve bent most of the way round its upper arm, its centre line
+    // outwards, leaning as the arm does.
+    doc.arrange(left, Arrangement{.placed = true, .at = {25, 121, -4}, .turn = 90, .tilt = -21, .wrap = 300});
+    doc.arrange(right, Arrangement{.placed = true, .at = {-25, 121, -4}, .turn = -90, .tilt = -21, .wrap = 300});
+}
+
+Document tshirt() {
+    Document doc;
+    const Shirt shirt = addTshirtBody(doc);
+    addSleeves(doc, shirt);
     return doc;
 }
 
@@ -248,7 +300,7 @@ Document tshirtAndTrousers() {
     doc.rename(shirt.ease, "shirt_ease");
     doc.rename(shirt.length, "shirt_length");
     doc.set(shirt.length, 52_cm);
-    for (const PanelId panel : {shirt.front, shirt.back}) {
+    for (const PanelId panel : {shirt.front.panel, shirt.back.panel}) {
         Arrangement raised = doc.get(panel).arrangement;
         raised.at.y = 111;  // the shoulders stay where they were: half of what was taken off
         raised.at.z = raised.at.z > 0 ? 36 : -37;  // well outside the trousers' fronts and backs
@@ -272,6 +324,7 @@ const std::vector<Sample>& samples() {
         {"6. T-shirt body", tshirtBody, avatar},
         {"7. Trousers", trousers, avatar},
         {"8. T-shirt and trousers", tshirtAndTrousers, avatar},
+        {"9. T-shirt", tshirt, avatar},
     };
     return all;
 }
