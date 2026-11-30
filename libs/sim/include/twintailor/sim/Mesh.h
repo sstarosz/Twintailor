@@ -8,7 +8,8 @@
 //
 // Every point is a cloth particle. Along a seam both edges get the same
 // number of particles, so they pair up one to one even when the edges differ
-// in length. Like evaluate(), this recomputes everything and never throws.
+// in length. Like evaluate(), this recomputes everything and never throws for a
+// problem of the pattern; running out of memory comes out as std::bad_alloc.
 
 #include <array>
 #include <cstdint>

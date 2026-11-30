@@ -98,10 +98,15 @@ they are in `tests/integration/`.
 
 ### Computing
 
-- **`evaluate`, `sim::meshOf`, `sim::Cloth` never throw.** Problems are
-  reported where they are (`Result::errors`, `SeamResult::problem`,
-  `PanelMesh::problem`). Document verbs throw only for an unknown handle.
-  Errors a caller must handle come back as `std::expected<T, std::string>`.
+- **`evaluate`, `sim::meshOf`, `sim::Cloth` never throw** for a problem of the
+  pattern. Problems are reported where they are (`Result::errors`,
+  `SeamResult::problem`, `PanelMesh::problem`). Document verbs throw only for
+  an unknown handle. Errors a caller must handle come back as
+  `std::expected<T, std::string>`.
+- **Running out of memory is told, and nothing is left half done.** `evaluate`
+  says it in `Result::outOfMemory`; `meshOf` and `Cloth` let `std::bad_alloc`
+  through. A change is refused then, and undo, redo and opening change
+  nothing. `session` and the window catch it where nothing is half done.
 - **`core` recomputes from scratch.** No caches, dirty flags or threads in
   `core`. `session` keeps results and works them out again only when their
   inputs change.

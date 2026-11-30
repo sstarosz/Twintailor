@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <format>
+#include <new>
 
 #include "twintailor/core/Find.h"
 #include "SessionState.h"
@@ -11,13 +12,17 @@ namespace twintailor::session {
 
 // ---- Another document, and saving ----------------------------------------------------
 
-void Session::open(Document document, SceneState state) {
+bool Session::open(Document document, SceneState state) {
     note("Open a pattern");
+    try {
+        editor_.replace(std::move(document));  // first: until it is done, nothing has changed
+    } catch (const std::bad_alloc&) {
+        return false;
+    }
     dropCloth();
     state_->mesher.forget();
     state_->drapes.clear();
     state_->body.showInstead(nullptr);
-    editor_.replace(std::move(document));
     const std::optional<SavedDrape> drape = std::exchange(state.drape, std::nullopt);
     state_->scene = std::move(state);
     forgetTheGone();
@@ -33,6 +38,7 @@ void Session::open(Document document, SceneState state) {
     }
     markSaved();
     ++state_->sceneVersion;
+    return true;
 }
 
 SceneState Session::state() const {

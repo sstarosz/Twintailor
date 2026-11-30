@@ -4,6 +4,7 @@
 #include <cmath>
 #include <expected>
 #include <format>
+#include <new>
 #include <optional>
 #include <stdexcept>
 #include <utility>
@@ -482,6 +483,11 @@ Result evaluateUpTo(const Document& doc, OpId last) {
 Result evaluate(const Document& doc) {
     try {
         return Evaluator(doc).run();
+    } catch (const std::bad_alloc&) {
+        Result failed;
+        failed.outOfMemory = true;
+        failed.errors.push_back({Param{}, "out of memory"});
+        return failed;
     } catch (const std::exception& e) {
         Result failed;
         failed.errors.push_back({Param{}, std::format("internal error: {}", e.what())});

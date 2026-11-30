@@ -213,6 +213,10 @@ What comes next is in the [roadmap](../ROADMAP.md).
   change of the pattern, and may move a little.
 - Because the cloth is part of the file, a running simulation always shows
   "*", also when it has come to rest.
+- Running out of memory is not told everywhere. While an OBJ file is exported,
+  while the cloth of an opened file is hung on its panels, and while the cloth
+  or the views follow a change, the program still writes the recovery copy and
+  closes.
 - A crash can still lose the change that is being made or copied, and the
   motion of cloth that was playing or being pulled. With a very detailed avatar
   the first copy after it is put on, and after each save, takes a second or two.

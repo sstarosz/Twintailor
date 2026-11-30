@@ -56,8 +56,9 @@ public:
 
     // Another document in the window, at once, with its scene as `state` leaves
     // it: the File menu asks first about unsaved changes, these do not. It
-    // starts saved.
-    void open(Document document, const QString& title, SceneState state = {});
+    // starts saved. False, with why in the help line: there is not enough memory
+    // for it, and the document that was there stays.
+    bool open(Document document, const QString& title, SceneState state = {});
     // A sample, on the body it is draped on (its avatar from assets/).
     void openSample(std::size_t index);
     // What the File and Body menus do once a file is chosen. Each says why in

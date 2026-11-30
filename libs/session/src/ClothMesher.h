@@ -8,7 +8,7 @@
 //
 // With Threading::OwnThread a mesh is made in the background: the last one made
 // is held until the next is done. It never names a panel the document no longer
-// has.
+// has: if the next cannot be made, the one before goes on without that panel.
 
 #include <cstdint>
 #include <future>
@@ -39,7 +39,7 @@ public:
 
     // Follows the outlines; `now`: waiting for the mesh of them. Whether the mesh changed.
     bool remesh(const Editor& editor, bool now);
-    // The mesh of the outlines as they are, made at once.
+    // The mesh of the outlines as they are, made at once. Throws if it cannot be.
     void make(const Editor& editor);
     // Arranges the mesh again if it is another (`remeshed`) or a panel of it
     // stands elsewhere. Whether it did.
@@ -59,6 +59,7 @@ public:
 
 private:
     bool takeIfMade(const Document& doc, bool wait);
+    void couldNotMake(std::uint64_t shapes, const char* why);  // for takeProblem() and failed()
 
     std::shared_ptr<const sim::ClothMesh> mesh_ = std::make_shared<const sim::ClothMesh>();
     std::uint64_t meshedShapes_ = 0;

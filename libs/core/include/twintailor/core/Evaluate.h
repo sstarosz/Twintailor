@@ -51,6 +51,9 @@ struct Result {
     std::vector<PanelResult> panels;     // every panel, in document order
     std::vector<Error> errors;
     std::vector<SeamResult> seams;       // every seam, in document order
+    // There was not enough memory to work it out: there are no outlines, only
+    // the one error that says so.
+    bool outOfMemory = false;
 
     bool ok() const { return errors.empty(); }
     bool failed(Param parameter) const;
@@ -61,7 +64,8 @@ struct Result {
     const SeamResult& operator[](SeamId seam) const;  // throws std::out_of_range if unknown
 };
 
-// Never throws: problems are reported in Result::errors.
+// Never throws: problems are reported in Result::errors, running out of memory
+// in Result::outOfMemory too.
 Result evaluate(const Document& doc);
 
 // A panel's outline as it is just before one of its operations runs: what
