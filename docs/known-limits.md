@@ -23,7 +23,13 @@ What comes next is in the [roadmap](../ROADMAP.md).
 - Undo and redo bring back the drape of the newest 64 states that they can
   come to.
 - The avatar's armpits pinch a top without sleeves (sample 6) at its
-  underarm points: a few edges there stretch up to about 30 %.
+  underarm points: a few edges there stretch up to about 30 %. The T-shirt
+  with sleeves (sample 9) is pinched there too.
+- The sleeve caps of sample 9 are not measured from the armholes: after a
+  change of `armhole_depth`, `shoulder_drop` or the sleeve's `bicep` or
+  `cap_height`, the two may differ in length, and one is eased onto the other.
+  Draped from the start with a `sleeve_length` of 14 or 16 cm, its cloth does
+  not come to rest.
 - Cloth does not resist folding across a seam as it does inside a panel, and a
   pressed seam is shaded round like any other fold.
 

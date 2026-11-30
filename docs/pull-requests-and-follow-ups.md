@@ -50,8 +50,8 @@ follows `.github/pull_request_template.md`:
   where they apply, and each part it changes (`Core`, `Sim`, `Session`,
   `Render`, `Qt`). `Tests` is for work about the tests themselves, not for the
   tests every change brings.
-- **Milestone** is that of the issues it closes or moves forward (`0.1`,
-  `0.2`, `0.x`); with no issue, the one `ROADMAP.md` puts the work in. If that
+- **Milestone** is that of the issues it closes or moves forward (`0.2`,
+  `0.3`, `0.x`); with no issue, the one `ROADMAP.md` puts the work in. If that
   is not clear, ask.
 - Check with `gh pr view <number> --json labels,milestone`, and say in the
   report what was set.

@@ -283,6 +283,46 @@ TEST_CASE("the T-shirt and trousers sample sews shut on the avatar, the shirt ov
     EXPECT((waistband > project::avatarHips + 10.0), "the trousers hang from the waist");
 }
 
+TEST_CASE("the T-shirt sample sews shut on the avatar, a sleeve round each arm")
+{
+    const Document doc = session::samples()[8].build();
+    const Result shapes = evaluate(doc);
+    REQUIRE(shapes.ok());
+    const ClothMesh mesh = meshOf(doc, shapes, {.particleDistance = 2_cm});
+    REQUIRE(mesh.panels.size() == 4);  // front, back, left sleeve, right sleeve
+    Cloth cloth(mesh, arranged(doc, mesh));
+    const Body& body = project::avatar();
+    run(cloth, body, 6.0);
+    double widest = 0.0, deepest = 1e9;
+    for (const Stitch& stitch : mesh.stitches)
+        widest = std::max(widest, length(cloth.positions()[stitch.panelA][stitch.pointA] - cloth.positions()[stitch.panelB][stitch.pointB]));
+    for (const auto& panel : cloth.positions())
+        for (const Vec3& p : panel) deepest = std::min(deepest, distanceTo(body, p));
+    std::printf("      sleeved T-shirt: widest stitch %.2f cm, nearest to the body %.2f cm, stretch %.1f%%, fastest %.1f cm/s\n", widest, deepest,
+                100 * worstStretch(mesh, cloth.positions()), cloth.fastest());
+    // An arm goes through a sleeve if the middle of the sleeve's particles is
+    // inside the body.
+    for (std::size_t p = 2; p < 4; ++p) {
+        const double side = p == 2 ? 1.0 : -1.0;  // the left arm is at +x
+        Vec3 sum{}, low{1e9, 1e9, 1e9}, high{-1e9, -1e9, -1e9};
+        for (const Vec3& at : cloth.positions()[p]) {
+            sum = sum + at;
+            low = {std::min(low.x, at.x), std::min(low.y, at.y), std::min(low.z, at.z)};
+            high = {std::max(high.x, at.x), std::max(high.y, at.y), std::max(high.z, at.z)};
+        }
+        const Vec3 middle = sum * (1.0 / static_cast<double>(cloth.positions()[p].size()));
+        std::printf("      sleeve: x %.1f..%.1f, y %.1f..%.1f, z %.1f..%.1f, its middle %.2f cm from the skin\n", low.x, high.x, low.y, high.y, low.z, high.z,
+                    distanceTo(body, middle));
+        INFO((side > 0 ? "left" : "right") << " sleeve");
+        EXPECT((side * middle.x > 15.0), "it is on its own side");
+        EXPECT((distanceTo(body, middle) < 0.0), "the arm goes through it");
+    }
+    EXPECT((cloth.sound() && !cloth.sewing()), "it is sewn, and every position is a number");
+    EXPECT((widest < 0.6), "every stitch is closed");
+    EXPECT((deepest > 0.1), "no particle is inside the body");
+    EXPECT((cloth.fastest() < 5.0), "it has settled");
+}
+
 TEST_CASE("trousers with only the right leg arranged, the left made as mirrored instances, hang as well")
 {
     // The sample without its left leg, which is then made as in the window:
