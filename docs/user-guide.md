@@ -241,9 +241,12 @@ read from a mesh: it is +Z with Y up, and -Y with Z up, as Blender has it.
   carries on from there. A new pattern, or a file saved without an avatar,
   takes the body that is shown. With the shipped avatar a file is about 650 kB,
   about 950 kB with the trousers draped. Names of files and folders may use any
-  letters. Files saved by 0.1 open in every later version. A file with a
-  line that cannot be right (a number that is not one, a particle distance
-  outside 0.5 to 5 cm) is not opened, and the line is named.
+  letters. Files saved by 0.1 open in every later version; 0.1 does not open
+  files saved by a later one. A file with a line that cannot be right (a number
+  that is not one, a particle distance outside 0.5 to 5 cm) is not opened, and
+  the line is named. Neither is a file that lost its end, as after a copy or a
+  download that broke off. An avatar holds at most 10 million points and 10
+  million triangles: a larger one is refused when it is put on.
 - **Unsaved work is not lost by accident**: the title shows "*" while the
   file differs from what you see, and closing the window, New, Open and a
   sample ask first (Save, Don't Save, Cancel). Whatever the file holds counts,
@@ -251,8 +254,9 @@ read from a mesh: it is +Z with Y up, and -Y with Z up, as Blender has it.
   as saved. Hiding, deactivating and the body's looks are not undo steps. Not
   in the file, so no "*": the selection, the tool, the cameras and which views
   are shown. Save first takes what is typed in a field, as a click anywhere
-  else does, and writes the new file beside the old one before it takes its
-  place. If another program holds the
+  else does, and writes the new file beside the old one and puts it on the disk
+  before it takes the old one's place, so that a power cut leaves the one or the
+  other. If another program holds the
   old file, Save and Export OBJ try again for about half a second; then they say
   that the file could not be written, and the old one is as it was.
 - **After a crash**: while there are unsaved changes, a recovery copy is

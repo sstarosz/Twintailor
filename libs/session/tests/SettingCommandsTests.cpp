@@ -1,8 +1,10 @@
 // Unit tests of SettingCommands.cpp: names and settings, parameters, fields, a
 // panel's place by its numbers, and the avatar.
 
+#include <array>
 #include <memory>
 #include <string>
+#include <vector>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -94,6 +96,21 @@ TEST_CASE("putting on an avatar is a command and an undo step, and no outline is
     REQUIRE(editor.run(SetAvatar{avatar}));
     EXPECT((editor.document().avatar() == avatar && editor.shapesVersion() == shapes), "worn");
     EXPECT((editor.undo() && !editor.document().avatar()), "undo takes it off");
+}
+
+// #147
+TEST_CASE("an avatar with more than a file holds is refused with why, and the pattern stays as it was")
+{
+    Box start;
+    Editor editor(start.doc);
+    const std::uint64_t version = editor.version();
+    const auto with = [](std::size_t triangles) {
+        return std::make_shared<const Avatar>(Avatar{.name = "huge.obj", .surface = {.points = {{0, 0, 0}, {1, 0, 0}, {0, 1, 0}}, .triangles = std::vector<std::array<std::uint32_t, 3>>(triangles, {0, 1, 2})}});
+    };
+    const auto refused = editor.run(SetAvatar{with(mostOfAnAvatar + 1)});
+    EXPECT((!refused && refused.error().find("Reduce the model") != std::string::npos), "refused, with what to do");
+    EXPECT((!editor.document().avatar() && editor.version() == version && !editor.canUndo()), "nothing is changed");
+    EXPECT((editor.run(SetAvatar{with(mostOfAnAvatar)}).has_value()), "as many as a file holds is taken");
 }
 
 TEST_CASE("a number of a panel's place is set by its name; a formula for it is worked out once")

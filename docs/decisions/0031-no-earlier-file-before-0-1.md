@@ -1,5 +1,7 @@
 # 0031. Until 0.1 is released, no earlier file is promised to open
 
+**0.1 is released: [0012](0012-saved-files-keep-opening.md) holds.**
+
 **Date:** 28 November 2026, with the owner
 **Issues/PRs:** none
 

@@ -354,9 +354,10 @@ TEST_CASE("a set length survives saving and opening, with what it keeps")
 
 // ---- Kept texts ----
 //
-// Whole files, holding everything a file can: each is read, comes to the same
-// shapes and is written back to the letter. A change of the format changes them,
-// on purpose and in the same change, until 0.1 is released (decision 0031).
+// Whole files, holding everything a file can: each is read and comes to the same
+// shapes. Those of version 1 are as 0.1 saved them and never change (decision
+// 0012); they are written back as a file of today. A new kind of line has a
+// kept text of its own.
 
 namespace {
 
@@ -492,6 +493,18 @@ panel 2 "band" 0 0 0 0
 op 3 Rect 1 2 / p 1 n 2 n 4 0 0
 )file";
 
+// The band as version 2 has it: whole files end with a line that says so.
+constexpr const char* endedBandText = R"file(twintailor 2
+next 4
+parameter 1 "waist" n 76
+panel 2 "band" 0 0 0 0
+op 3 Rect 1 2 / p 1 n 2 n 4 0 0
+end
+)file";
+
+// A text of version 1 as it is written today.
+std::string today(std::string_view text) { return "twintailor 2" + std::string(text.substr(text.find('\n'))) + "end\n"; }
+
 SavedScene scene(const char* text) {
     std::variant<SavedScene, FileError> read = fromText(text);
     if (const FileError* problem = std::get_if<FileError>(&read)) FAIL("line " << problem->line << ": " << problem->message);
@@ -507,7 +520,7 @@ TEST_CASE("a file says that Twintailor wrote it, and one that does opens")
     const Result shapes = evaluate(doc);
     REQUIRE(shapes.errors.empty());
     EXPECT_NEAR((shapes[PanelId{2}].length(OpRef<Rect>(OpId{3}).top())), (38.0), "half the waist");
-    EXPECT((toText(doc).starts_with("twintailor 1\n")), "a file is written under the program's name");
+    EXPECT((toText(doc).starts_with("twintailor 2\n")), "a file is written under the program's name");
 }
 
 TEST_CASE("the kept trousers open, with their lengths, seams and avatar")
@@ -622,8 +635,43 @@ TEST_CASE("the kept texts are written back to the letter")
 {
     for (const char* text : {trousersText, piecesText, bandText}) {
         const SavedScene read = scene(text);
-        CHECK(toText(read.document, read.state) == text);
+        CHECK(toText(read.document, read.state) == today(text));
     }
+    const SavedScene read = scene(endedBandText);
+    CHECK(toText(read.document, read.state) == endedBandText);
+}
+
+// #155
+TEST_CASE("a saved file cut short between two lines is not opened, and says that its end is missing")
+{
+    for (const char* text : {trousersText, piecesText, bandText}) {
+        const SavedScene read = scene(text);
+        const std::string whole = toText(read.document, read.state);
+        for (std::size_t cut = whole.find('\n'); cut + 1 < whole.size(); cut = whole.find('\n', cut + 1)) {
+            const std::variant<SavedScene, FileError> opened = fromText(std::string_view(whole).substr(0, cut + 1));
+            INFO(whole.substr(0, cut + 1));
+            const FileError* problem = std::get_if<FileError>(&opened);
+            REQUIRE(problem != nullptr);
+            CHECK(problem->line > 0);
+        }
+    }
+    const auto said = [](const std::string& text) {
+        const std::variant<SavedScene, FileError> opened = fromText(text);
+        const FileError* problem = std::get_if<FileError>(&opened);
+        return problem ? problem->message : std::string();
+    };
+    const std::string whole = endedBandText;
+    EXPECT((said(whole.substr(0, whole.size() - 4)).find("incomplete") != std::string::npos), "the end alone is missed");
+    EXPECT((said(whole).empty() && said(whole.substr(0, whole.size() - 1)).empty() && said(whole + "\n\n").empty()),
+           "a whole file opens, with or without the last line's end, and with empty lines after it");
+    EXPECT((said(whole + "panel 5 \"more\" 0 0 0 0\n").find("after the end") != std::string::npos), "nothing comes after the end");
+}
+
+TEST_CASE("a file of a version this program does not know says that it is newer")
+{
+    const std::variant<SavedScene, FileError> opened = fromText("twintailor 3\nend\n");
+    REQUIRE(std::holds_alternative<FileError>(opened));
+    EXPECT((std::get<FileError>(opened).message.find("newer") != std::string::npos), "and nothing is read of it");
 }
 
 TEST_CASE("cloth that was draped before its seams began to close again says so, and is written back to the letter")
@@ -633,7 +681,7 @@ TEST_CASE("cloth that was draped before its seams began to close again says so, 
     const SavedScene read = scene(text.c_str());
     REQUIRE((read.state.drape && read.state.drape->panels.size() == 2));
     EXPECT((read.state.drape->panels[0].draped && !read.state.drape->panels[1].draped), "the first keeps its weight, the second is being sewn");
-    EXPECT(toText(read.document, read.state) == text, "written back");
+    EXPECT(toText(read.document, read.state) == today(text), "written back");
     const std::variant<SavedScene, FileError> other = fromText("twintailor 1\npanel 1 \"a\" 0 0 0 0\ndrape 1 1 1\ncloth 1 0 0 0 0 pinned\n");
     EXPECT((std::holds_alternative<FileError>(other) && std::get<FileError>(other).line == 4), "a word that is not known is refused");
 }
@@ -674,7 +722,7 @@ TEST_CASE("a file is written to the letter")
                                                            .triangles = {{0, 1, 2}}}}}};
 
     const std::string written = toText(doc, state);
-    const std::string expected = R"(twintailor 1
+    const std::string expected = R"(twintailor 2
 next 15
 parameter 1 "waist \"w\"" n 70.1
 parameter 2 "share" - * min max neg p 1 n 1e-07 abs / p 1 n 3 n 1e+05 n 1e+20 unit fraction
@@ -708,6 +756,7 @@ v 0 0 0
 v 1e+05 0.14285714285714285 -1e-09
 v 0.1 1e+21 -0
 t 0 1 2
+end
 )";
     INFO(written);
     CHECK(written == expected);

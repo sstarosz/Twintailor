@@ -1,5 +1,6 @@
 # The document model: parameters, panels, operations, seams; formulas;
-# evaluation to 2D outlines; files. Uses nothing but the standard library.
+# evaluation to 2D outlines; files. Uses nothing but the standard library, and
+# the system's calls that put a saved file on the disk (src/FileDisk.cpp).
 twintailor_library(core SOURCES
     src/Curves.cpp
     src/Document.cpp

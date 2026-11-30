@@ -5,6 +5,7 @@
 //   doc.setAvatar(std::make_shared<const Avatar>(Avatar{.name = "me.obj", .surface = {.points = points, .triangles = triangles}}));
 
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <string>
 #include <vector>
@@ -35,6 +36,10 @@ struct AvatarImport {
     double cmPerUnit() const { return unit * rescale; }
     friend bool operator==(const AvatarImport&, const AvatarImport&) = default;
 };
+
+// The most points, and the most triangles, of an avatar that a pattern's file
+// holds: a file with more does not open.
+inline constexpr std::size_t mostOfAnAvatar = 10'000'000;
 
 // A body's surface as triangles, each naming three of the points,
 // counter-clockwise seen from outside.
