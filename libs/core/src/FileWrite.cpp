@@ -89,7 +89,8 @@ void write(std::string& out, const Avatar& avatar) {
 
 // How the scene was left: a line for each thing frozen or hidden, then the
 // drape: how many panels' cloth follows, and for each its anchor, how many
-// particles (flat u v, space x y z) and triangles, then a line for each.
+// particles (flat u v, space x y z) and triangles, "draped" if it is so while
+// seams are closing, then a line for each.
 void write(std::string& out, const SceneState& state) {
     for (PanelId panel : state.frozen) add(out, "frozen {}\n", panel.value);
     for (PanelId panel : state.hidden) add(out, "hidden {}\n", panel.value);
@@ -100,7 +101,8 @@ void write(std::string& out, const SceneState& state) {
     add(out, "drape {} {:d} {}\n", state.drape->time, state.drape->sewing, state.drape->panels.size());
     for (const DrapedPanel& cloth : state.drape->panels) {
         const std::size_t particles = std::min(cloth.flat.size(), cloth.at.size());
-        add(out, "cloth {} {} {} {} {}\n", cloth.panel.value, cloth.anchor.x, cloth.anchor.y, particles, cloth.triangles.size());
+        add(out, "cloth {} {} {} {} {}", cloth.panel.value, cloth.anchor.x, cloth.anchor.y, particles, cloth.triangles.size());
+        out += cloth.draped ? " draped\n" : "\n";
         for (std::size_t i = 0; i < particles; ++i)
             add(out, "d {} {} {} {} {}\n", cloth.flat[i].x, cloth.flat[i].y, cloth.at[i].x, cloth.at[i].y, cloth.at[i].z);
         for (const auto& [a, b, c] : cloth.triangles) add(out, "f {} {} {}\n", a, b, c);

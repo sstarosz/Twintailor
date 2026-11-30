@@ -15,6 +15,10 @@
 // The document is changed by commands run here, and in no other way: the
 // editor that holds it is handed out for reading.
 //
+// A change pauses the cloth: a command (also as it is previewed, so a drag
+// pauses it as it begins), undo, redo and what takes part. It is simulated
+// again when it is told to. Pulling the cloth does not pause it.
+//
 // What it hands out stays valid until the next call that changes it; the
 // mesh is shared, so a view may keep it as long as it likes.
 
@@ -53,6 +57,7 @@ public:
     std::expected<typename C::Done, std::string> run(const C& command) {
         noteCommand(C::logName);
         auto done = editor_.run(command);
+        if (done) pauseForChange();
         letGoAfterThePull();
         return done;
     }
@@ -60,12 +65,16 @@ public:
     template <DocumentChange C>
     std::expected<typename C::Done, std::string> run(Edit edit, const C& command) {
         noteCommand(C::logName);
-        return editor_.run(edit, command);
+        auto done = editor_.run(edit, command);
+        if (done) pauseForChange();
+        return done;
     }
     template <DocumentChange C>
     std::expected<typename C::Done, std::string> preview(Edit edit, const C& command) {
         notePreview(edit, C::logName);
-        return editor_.preview(edit, command);
+        auto done = editor_.preview(edit, command);
+        if (done) pauseForChange();
+        return done;
     }
     // Takes hold of a particle of the cloth shown, or leads the one held, as a
     // hand would; `command.panel` and `.point` matter only as it takes hold.
@@ -218,12 +227,13 @@ private:
     void noteCommand(std::string_view name);
     void notePreview(Edit edit, std::string_view name);  // once for each command an edit previews
     void letGoAfterThePull();                            // lets go of the held particle once its edit is over
+    void pauseForChange();                               // a change pauses the cloth, at once
     void release();                                      // lets go of it
     void followAvatar();
     void keepDrape();  // the cloth as it hangs, for the state of the history it is of
     void dropCloth();  // stops the cloth and forgets it: no undo step
     void hang(const SavedDrape& drape);
-    void holdAsTold(std::shared_ptr<const sim::ClothMesh> mesh, sim::Placement positions, double time, bool sewing);
+    void holdAsTold(std::shared_ptr<const sim::ClothMesh> mesh, sim::Placement positions, double time, bool sewing, std::vector<std::uint32_t> draped);
     bool clothAsSaved() const;
     void forgetTheGone();
     // Follows what has not been followed or heard of yet: after it the cloth held is that of the state there is.

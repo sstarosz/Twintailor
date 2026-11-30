@@ -83,12 +83,14 @@ void Simulation::start(std::shared_ptr<const sim::ClothMesh> mesh, sim::Placemen
     });
 }
 
-void Simulation::resume(std::shared_ptr<const sim::ClothMesh> mesh, sim::Placement positions, double time, bool sewing, sim::Body body) {
+void Simulation::resume(std::shared_ptr<const sim::ClothMesh> mesh, sim::Placement positions, double time, bool sewing, sim::Body body,
+                        std::vector<std::uint32_t> draped) {
     exists_ = true;
-    hand([this, asked = ++asked_, mesh = std::move(mesh), positions = std::move(positions), time, sewing, body = std::move(body)]() mutable {
+    hand([this, asked = ++asked_, mesh = std::move(mesh), positions = std::move(positions), time, sewing, body = std::move(body),
+          draped = std::move(draped)]() mutable {
         made_ = asked;
         body_ = std::move(body);
-        sim::Cloth cloth = sim::Cloth::resumed(*mesh, positions, time, !sewing);
+        sim::Cloth cloth = sim::Cloth::resumed(*mesh, positions, time, !sewing, draped);
         take(std::move(cloth), std::move(mesh));
     });
 }
@@ -118,14 +120,15 @@ void Simulation::letGo() {
     });
 }
 
-void Simulation::restore(std::shared_ptr<const sim::ClothMesh> mesh, sim::Placement positions, double time, bool sewing) {
-    hand([this, asked = ++asked_, mesh = std::move(mesh), positions = std::move(positions), time, sewing]() mutable {
+void Simulation::restore(std::shared_ptr<const sim::ClothMesh> mesh, sim::Placement positions, double time, bool sewing,
+                         std::vector<std::uint32_t> draped) {
+    hand([this, asked = ++asked_, mesh = std::move(mesh), positions = std::move(positions), time, sewing, draped = std::move(draped)]() mutable {
         made_ = asked;
         if (!cloth_) {
             publish();  // it failed before this was taken: told of under the new number, or never heard
             return;
         }
-        sim::Cloth cloth = sim::Cloth::resumed(*mesh, positions, time, !sewing);
+        sim::Cloth cloth = sim::Cloth::resumed(*mesh, positions, time, !sewing, draped);
         take(std::move(cloth), std::move(mesh));
     });
 }
@@ -185,12 +188,14 @@ void Simulation::publish() {
         latest_.positions = cloth_->positions();
         latest_.time = cloth_->time();
         latest_.sewing = cloth_->sewing();
+        latest_.draped = cloth_->draped();
         latest_.open = cloth_->openSeams();
     } else {
         latest_.mesh.reset();
         latest_.positions.clear();
         latest_.time = 0.0;
         latest_.sewing = false;
+        latest_.draped.clear();
         latest_.open.clear();
     }
     latest_.cloth = made_;

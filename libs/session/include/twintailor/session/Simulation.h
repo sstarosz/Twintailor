@@ -43,7 +43,8 @@ public:
     void start(std::shared_ptr<const sim::ClothMesh> mesh, sim::Placement arranged, sim::Body body);
     // A new cloth that is one draped before, as restore() puts it back: where
     // there is no cloth to put it back into.
-    void resume(std::shared_ptr<const sim::ClothMesh> mesh, sim::Placement positions, double time, bool sewing, sim::Body body);
+    void resume(std::shared_ptr<const sim::ClothMesh> mesh, sim::Placement positions, double time, bool sewing, sim::Body body,
+                std::vector<std::uint32_t> draped = {});
     // The pattern changed, or panels were carried through space: the cloth is
     // carried over to the new mesh and stays draped; the panels in `moved` go
     // where they were carried, drape and all.
@@ -54,8 +55,8 @@ public:
     void hold(std::uint32_t panel, std::uint32_t point, Vec3 to);
     void letGo();
     // The cloth as it was before (undo and redo): `positions` on `mesh`,
-    // at rest, `time` seconds on; `sewing` as it was then.
-    void restore(std::shared_ptr<const sim::ClothMesh> mesh, sim::Placement positions, double time, bool sewing);
+    // at rest, `time` seconds on; `sewing` and `draped` (News) as they were then.
+    void restore(std::shared_ptr<const sim::ClothMesh> mesh, sim::Placement positions, double time, bool sewing, std::vector<std::uint32_t> draped = {});
     void setBody(sim::Body body);
     // The panels that take no part (see sim::Cloth::leaveOut); the others do.
     // Kept for every cloth from now on, until told otherwise.
@@ -79,6 +80,7 @@ public:
         sim::Placement positions;
         double time = 0.0;                          // seconds of cloth time so far
         bool sewing = false;
+        std::vector<std::uint32_t> draped;          // the mesh's panels whose cloth is draped (sim::Cloth::draped)
         std::vector<sim::OpenSeam> open;            // the seams that could not close (sim::Cloth::openSeams)
         bool failed = false;                        // the cloth was dropped: it stopped being numbers (should never happen), or an error stopped it
         std::string problem;                        // that error's words, if it was one (out of memory)

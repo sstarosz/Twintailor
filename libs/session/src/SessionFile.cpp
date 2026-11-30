@@ -48,7 +48,9 @@ SceneState Session::state() const {
         const sim::PanelMesh& panel = panels[p];
         const std::vector<Vec3>& at = cloth.positions[p];
         if (panel.triangles.empty() || at.size() != panel.points.size() || !document().contains(panel.panel)) continue;
-        drape.panels.push_back({.panel = panel.panel, .anchor = panel.anchor, .flat = panel.points, .at = at, .triangles = panel.triangles});
+        // Which cloth is draped matters only while seams are closing.
+        const bool draped = cloth.sewing && std::ranges::contains(cloth.draped, static_cast<std::uint32_t>(p));
+        drape.panels.push_back({.panel = panel.panel, .anchor = panel.anchor, .flat = panel.points, .at = at, .triangles = panel.triangles, .draped = draped});
     }
     if (!drape.panels.empty()) state.drape = std::move(drape);
     return state;
@@ -81,10 +83,13 @@ void Session::hang(const SavedDrape& drape) {
     sim::Placement positions = mesher.arranged();
     positions.resize(mesh->panels.size());
     std::vector<std::size_t> otherwise;  // panels meshed differently now
+    std::vector<std::uint32_t> draped;   // panels whose cloth keeps its weight while seams close
     for (std::size_t p = 0; p < mesh->panels.size(); ++p) {
         const sim::PanelMesh& now = mesh->panels[p];
         const auto was = std::ranges::find(then.panels, now.panel, &sim::PanelMesh::panel);
         if (was == then.panels.end()) continue;
+        const auto saved = std::ranges::find(drape.panels, now.panel, &DrapedPanel::panel);
+        if (saved != drape.panels.end() && (saved->draped || !drape.sewing)) draped.push_back(static_cast<std::uint32_t>(p));
         const bool same = was->triangles == now.triangles && std::ranges::equal(was->points, now.points, [](const Vec2& a, const Vec2& b) {
                               return std::abs(a.x - b.x) < 1e-9 && std::abs(a.y - b.y) < 1e-9;
                           });
@@ -97,10 +102,10 @@ void Session::hang(const SavedDrape& drape) {
         for (std::size_t p : otherwise) positions[p] = carried.positions()[p];
     }
 
-    state_->simulation->resume(mesh, positions, drape.time, drape.sewing, state_->bodyForCloth());
+    state_->simulation->resume(mesh, positions, drape.time, drape.sewing, state_->bodyForCloth(), draped);
     state_->bodyInUse = state_->bodyNow();
     state_->clothPlaced = mesher.places();
-    holdAsTold(mesh, std::move(positions), drape.time, drape.sewing);
+    holdAsTold(mesh, std::move(positions), drape.time, drape.sewing, std::move(draped));
 }
 
 bool Session::clothAsSaved() const {

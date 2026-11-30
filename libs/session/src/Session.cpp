@@ -64,6 +64,7 @@ bool Session::cancel(Edit edit) {
 bool Session::undo() {
     if (editor_.canUndo()) note("Undo");
     const bool moved = editor_.undo();
+    if (moved) pauseForChange();
     letGoAfterThePull();
     return moved;
 }
@@ -71,6 +72,7 @@ bool Session::undo() {
 bool Session::redo() {
     if (editor_.canRedo()) note("Redo");
     const bool moved = editor_.redo();
+    if (moved) pauseForChange();
     letGoAfterThePull();
     return moved;
 }

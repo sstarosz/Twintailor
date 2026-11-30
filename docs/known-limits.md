@@ -11,6 +11,16 @@ What comes next is in the [roadmap](../ROADMAP.md).
 - Pulling the cloth holds one particle; the cloth runs while it is held and
   stops again when it is let go, if it was paused.
 - Reset drops the whole cloth, not one panel's.
+- Every change pauses the cloth, also one it does not see, such as a new name
+  for a panel or a new parameter.
+- A panel arranged inside the body is pushed out fast as the cloth falls, as is
+  cloth that finds itself in the body because the body was hidden and shown
+  again, or because the panel grew into it. Only cloth that is moved there, or
+  brought back there by undo or a file, is put outside at rest. Moved deep
+  into the body (more than about 4 cm), it may come out higher up than it went
+  in, and stretched cloth springs back.
+- A panel under the floor is lifted by itself: panels sewn to it are not lifted
+  with it, and its seams draw it to them again.
 - A panel cannot be frozen so that it keeps still while cloth rests on it: a
   deactivated panel is touched by nothing.
 - Moving a draped panel's place carries its drape rigidly. A change of its
@@ -47,12 +57,15 @@ What comes next is in the [roadmap](../ROADMAP.md).
   two sewn instances later twists their seams (reverse them). A panel made an
   instance by adding the layer, or given another source, is not sewn by itself:
   press "Sew as source".
-- While seams are pulled shut the cloth slides on the body without friction.
+- While a cloth is first sewn it slides on the body without friction and
+  weighs almost nothing. Draped cloth keeps both, so a seam added to it has to
+  close against them.
   A stitch pulls its two ends together firmly, so where pieces do not fit the
   cloth usually stretches, even into the body, and the seam closes: no seam is
   then reported as open. Only a seam still open when the cloth gives up (3
   seconds after the thread is drawn in) is reported; one that opens later is
-  not. A change of the pattern or a move in space draws the seams in again.
+  not. After a change of the pattern or a move in space, a seam whose sides are
+  apart is drawn in again.
 - Where three or more panel corners are sewn into one point (a band's side
   seam meeting a skirt), the stitches there pull against each other and that
   corner stays up to about 0.8 cm open. Pulling such a corner shut at once

@@ -30,5 +30,7 @@ struct Waiting {
 // The help line while the cloth plays, and while Play waits for a new body.
 inline constexpr const char* playingHint = "Playing: drag the cloth in 3D to pull it.";
 inline constexpr const char* waitingHint = "Preparing the avatar. The cloth starts when it is ready.";
+// After a change has paused the cloth (Session).
+inline constexpr const char* pausedHint = "The change paused the cloth: press Space to play it again.";
 
 } // namespace twintailor::ui

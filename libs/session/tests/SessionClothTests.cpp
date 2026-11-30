@@ -70,6 +70,129 @@ TEST_CASE("simulating moves the cloth, and an edit keeps it draped")
     EXPECT((!session.clothShown() && !session.simulating()), "reset, the panels are back where they are arranged");
 }
 
+TEST_CASE("a change to the pattern, a place or what takes part, and undo and redo, pause the cloth")
+{
+    Pair two;
+    Session session(two.start.doc, Threading::OneStepPerAdvance);
+    const PanelId panel = two.start.panel;
+    const auto play = [&] {
+        session.simulate(true);
+        frames(session, 5);
+        REQUIRE((session.simulating() && session.clothShown()));
+    };
+    // The change has stopped the cloth, and frames after it let no time pass.
+    const auto paused = [&] {
+        if (session.simulating()) return false;
+        session.update();
+        const double time = session.cloth().time;
+        frames(session, 5);
+        return session.clothShown() && session.cloth().time == time;
+    };
+
+    play();
+    REQUIRE(session.run(SetField{two.start.length, 45_cm}));
+    EXPECT(paused(), "a command pauses it");
+    play();
+    EXPECT(session.cloth().time > 0.0, "and Play goes on with it");
+    REQUIRE(session.undo());
+    EXPECT(paused(), "so does undo");
+    play();
+    REQUIRE(session.redo());
+    EXPECT(paused(), "and redo");
+
+    play();
+    const Edit drag = session.begin();
+    REQUIRE(session.preview(drag, MovePanelInSpace{panel, {0, 1, 0}}));
+    EXPECT(paused(), "a drag pauses it as it begins");
+    play();
+    REQUIRE(session.preview(drag, MovePanelInSpace{panel, {0, 2, 0}}));
+    EXPECT(paused(), "and each of its steps");
+    session.commit(drag);
+    play();
+    const Edit typing = session.begin();
+    REQUIRE(session.run(typing, MovePanels{{panel}, {1, 0}}));
+    EXPECT(paused(), "a command in an edit pauses it, on the table too");
+    session.commit(typing);
+
+    play();
+    REQUIRE(session.run(RemoveSeam{two.seam}));
+    EXPECT(paused(), "a change of the seams");
+    play();
+    session.setPanelActive(panel, false);
+    EXPECT(paused(), "deactivating a panel");
+    play();
+    session.setPanelActive(panel, true);
+    EXPECT(paused(), "activating it");
+    play();
+    session.setBodyPresent(false);
+    EXPECT(paused(), "taking the body out");
+
+    // What changes nothing of the cloth leaves it playing.
+    play();
+    session.setPanelShown(panel, false);
+    session.setPanelActive(panel, true);  // as it is already
+    session.setBodySeeThrough(true);
+    EXPECT(!session.run(SetField{two.start.length, Expr(-1)}), "a refused change");
+    const Edit pull = session.begin();
+    REQUIRE(session.preview(pull, PullCloth{panel, 0, session.cloth().positions.front()[0] + Vec3{0, 0, 5}}));
+    frames(session, 5);
+    session.commit(pull);
+    EXPECT(session.simulating(), "what is only looked at, a change that is refused and a pull of the cloth do not pause it");
+}
+
+TEST_CASE("a change before there is any cloth leaves Play as it was told")
+{
+    Skirt start;
+    Session session(start.doc, Threading::OneStepPerAdvance);
+    session.simulate(true);
+    REQUIRE(session.run(SetField{start.length, 45_cm}));
+    frames(session, 5);
+    EXPECT((session.simulating() && session.clothShown()), "there was nothing it could disturb");
+}
+
+TEST_CASE("which cloth is draped is kept through undo and in a file while a new seam closes")
+{
+    // A skirt and two panels that are sewn only once all of it hangs.
+    Skirt start;
+    const PanelId left = start.doc.add(Panel{.name = "left"});
+    const OpRef<Rect> leftRect = start.doc.add(left, Rect{.width = 10_cm, .height = 10_cm});
+    start.doc.arrange(left, Arrangement{.placed = true, .at = {60, 140, 0}});
+    const PanelId right = start.doc.add(Panel{.name = "right"});
+    const OpRef<Rect> rightRect = start.doc.add(right, Rect{.width = 10_cm, .height = 10_cm});
+    start.doc.arrange(right, Arrangement{.placed = true, .at = {90, 140, 0}});
+    Session session(start.doc, Threading::OneStepPerAdvance);
+    session.simulate(true);
+    frames(session, 5);
+    const std::vector<std::uint32_t> all{0, 1, 2};
+    REQUIRE((!session.cloth().sewing && session.cloth().draped == all));
+
+    REQUIRE(session.run(AddSeam{Seam{.a = {left, leftRect.right()}, .b = {right, rightRect.left()}}}));
+    session.update();
+    REQUIRE((session.cloth().sewing && session.cloth().draped == all));
+    const SceneState saved = session.state();
+    REQUIRE(saved.drape);
+    EXPECT(std::ranges::all_of(saved.drape->panels, &DrapedPanel::draped), "the file says what is draped");
+    Session again({}, Threading::OneStepPerAdvance);
+    again.open(session.document(), saved);
+    again.update();
+    EXPECT((again.cloth().sewing && again.cloth().draped == all), "opened, it still is");
+
+    REQUIRE(session.run(MovePanels{{left}, {1, 0}}));
+    session.update();
+    REQUIRE(session.undo());
+    session.update();
+    EXPECT((session.cloth().sewing && session.cloth().draped == all), "and an undo brings it back so");
+
+    REQUIRE(session.run(ResetCloth{}));
+    session.simulate(true);
+    session.update();
+    REQUIRE((session.clothShown() && session.cloth().sewing));
+    const SceneState fresh = session.state();
+    REQUIRE(fresh.drape);
+    EXPECT((session.cloth().draped.empty() && std::ranges::none_of(fresh.drape->panels, &DrapedPanel::draped)),
+           "a cloth started where it is arranged is not draped while it is first sewn");
+}
+
 TEST_CASE("a seam that cannot close is in the cloth's news, until it closes or the cloth is reset")
 {
     Pair two;

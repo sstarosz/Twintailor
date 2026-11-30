@@ -69,3 +69,106 @@ TEST_CASE("cloth rests on a body")
     EXPECT((highest > 64.5 && highest < 66.5), "its middle rests on top of the ball");
     EXPECT((lowest < 55.0 && lowest > 30.0), "its sides hang down around it");
 }
+
+namespace {
+
+// A panel 20 cm wide and 30 cm high, standing upright with its middle at `height` above the floor.
+struct Standing {
+    Document doc;
+    PanelId panel;
+    explicit Standing(double height) {
+        panel = doc.add(Panel{.name = "standing"});
+        doc.add(panel, Rect{.width = 20_cm, .height = 30_cm});
+        doc.arrange(panel, Arrangement{.placed = true, .at = {0, height, 0}});
+    }
+    ClothMesh mesh() const { return meshOf(doc, evaluate(doc), {.particleDistance = 2_cm}); }
+};
+
+double lowestOf(const Cloth& cloth) {
+    double lowest = 1e9;
+    for (const Vec3& p : cloth.positions()[0]) lowest = std::min(lowest, p.y);
+    return lowest;
+}
+
+// The most any side of a triangle differs from its flat length, as a part of it.
+double outOfShape(const ClothMesh& mesh, const Placement& now) {
+    double most = 0.0;
+    for (const auto& t : mesh.panels[0].triangles)
+        for (int i = 0; i < 3; ++i) {
+            const Vec2 side = mesh.panels[0].points[t[(i + 1) % 3]] - mesh.panels[0].points[t[i]];
+            most = std::max(most, std::abs(length(now[0][t[(i + 1) % 3]] - now[0][t[i]]) / std::hypot(side.x, side.y) - 1.0));
+        }
+    return most;
+}
+
+constexpr double freeFall = 981.0 / 60.0 + 0.1;  // cm per second: what one step of falling gives, and no more
+
+} // namespace
+
+TEST_CASE("a panel under the floor is lifted to stand on it, at rest and in shape")
+{
+    for (const double height : {0.0, -30.0}) {  // half under the floor, and wholly
+        const Standing under(height);
+        const ClothMesh mesh = under.mesh();
+        Cloth cloth(mesh, arranged(under.doc, mesh));
+        cloth.step(Body{});
+        std::printf("      from %.0f cm: lowest %.2f, out of shape %.2f%%, fastest %.1f cm/s\n", height, lowestOf(cloth),
+                    100 * outOfShape(mesh, cloth.positions()), cloth.fastest());
+        EXPECT(lowestOf(cloth) > 0.25, "above the floor after one step");
+        EXPECT(outOfShape(mesh, cloth.positions()) < 0.01, "it keeps its shape");
+        EXPECT(cloth.fastest() <= freeFall, "nowhere faster than free fall would make it");
+    }
+}
+
+TEST_CASE("draped cloth carried under the floor is lifted when it next steps, not while it is carried")
+{
+    Standing standing(15.4);
+    const ClothMesh mesh = standing.mesh();
+    Cloth cloth(mesh, arranged(standing.doc, mesh));
+    run(cloth, Body{}, 0.1);
+    const Arrangement was = standing.doc.get(standing.panel).arrangement;
+    Arrangement down = was;
+    down.at.y -= 10.0;
+    standing.doc.arrange(standing.panel, down);
+    const Cloth under = Cloth::continued(mesh, arranged(standing.doc, mesh), cloth, mesh, {Moved{standing.panel, Motion{.before = was, .after = down}}});
+    EXPECT(lowestOf(under) < -9.0, "carried, it is where it was carried to");
+    // Carried back up before it steps, it is as it was: nothing was added on the way.
+    standing.doc.arrange(standing.panel, was);
+    const Cloth back = Cloth::continued(mesh, arranged(standing.doc, mesh), under, mesh, {Moved{standing.panel, Motion{.before = down, .after = was}}});
+    EXPECT(std::abs(lowestOf(back) - lowestOf(cloth)) < 1e-9, "carried back, it is where it was");
+
+    Cloth played = under;
+    played.step(Body{});
+    EXPECT((lowestOf(played) > 0.25 && played.fastest() < 100.0), "played, it stands on the floor without jumping");
+    // Brought back as it was under the floor, as by undo, it is lifted all the same.
+    Cloth resumed = Cloth::resumed(mesh, under.positions(), under.time(), true);
+    resumed.step(Body{});
+    EXPECT((lowestOf(resumed) > 0.25 && resumed.fastest() < 100.0), "and so is a drape brought back");
+}
+
+TEST_CASE("cloth carried into the body is put outside it without being thrown out")
+{
+    // A box, and a panel flat against its front, 2 cm inside it.
+    BodySurface box;
+    for (const double z : {-20.0, 20.0})
+        for (const double y : {10.0, 90.0})
+            for (const double x : {-30.0, 30.0}) box.points.push_back({x, y, z});
+    box.triangles = {{0, 2, 1}, {1, 2, 3}, {4, 5, 6}, {5, 7, 6}, {0, 1, 4}, {1, 5, 4}, {2, 6, 3}, {3, 6, 7}, {0, 4, 2}, {2, 4, 6}, {1, 3, 5}, {3, 7, 5}};
+    const Body body = bodyFrom(box);
+    REQUIRE((distanceTo(body, {0, 50, 18}) < -1.9 && distanceTo(body, {0, 50, 22}) > 1.9));
+
+    Standing standing(50.0);
+    const ClothMesh mesh = standing.mesh();
+    const Arrangement was = standing.doc.get(standing.panel).arrangement;
+    Arrangement into = was;
+    into.at.z += 18.0;
+    Cloth before(mesh, arranged(standing.doc, mesh));
+    standing.doc.arrange(standing.panel, into);
+    Cloth cloth = Cloth::continued(mesh, arranged(standing.doc, mesh), before, mesh, {Moved{standing.panel, Motion{.before = was, .after = into}}});
+    cloth.step(body);
+    double nearest = 1e9;
+    for (const Vec3& p : cloth.positions()[0]) nearest = std::min(nearest, distanceTo(body, p));
+    std::printf("      inside the body: nearest %.2f cm, fastest %.1f cm/s\n", nearest, cloth.fastest());
+    EXPECT(nearest > 0.25, "outside after one step");
+    EXPECT(cloth.fastest() <= freeFall, "nowhere faster than free fall would make it");
+}

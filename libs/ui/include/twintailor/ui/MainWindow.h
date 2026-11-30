@@ -236,7 +236,9 @@ private:
     void typed(OpId layer, FieldId id, const QString& text, ValueField* field);
     // What was typed for a number of a panel's place.
     void typed(const session::PanelField& place, const QString& text, ValueField* field);
+    // The help line. The first words after a change paused the cloth say so as well, and Play comes up.
     void say(const QString& words, bool problem = false);
+    bool pausedByChange() const;  // the session has paused the cloth, and Play does not show it yet
     void setViewLayout(ViewLayout layout);
     // Connects what each part reports to what it changes.
     void connectParts();

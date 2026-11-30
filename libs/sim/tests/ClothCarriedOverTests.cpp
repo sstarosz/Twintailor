@@ -179,3 +179,104 @@ TEST_CASE("a panel that has no cloth for a while takes its drape back when it ha
     for (std::size_t i = 0; i < draped.positions()[0].size(); ++i) off = std::max(off, length(moved.positions()[0][i] - motion(draped.positions()[0][i])));
     EXPECT(off < 1e-9, "a panel moved while it had no cloth took its drape along");
 }
+
+namespace {
+
+// A loose tube round a limb that is wider below, its sides parted by a point
+// halfway up so that they can be sewn a part at a time; and two panels well
+// away from it that a change can sew.
+struct Stocking {
+    Document doc;
+    PanelId tube, left, right;
+    EdgeRef lowerA, lowerB, upperA, upperB;
+    OpRef<Rect> leftRect, rightRect;
+    Body leg = bodyFrom(tests::limb({0, 30, 0}, {0, 110, 0}, 14, 8, 48));
+    Stocking() {
+        tube = doc.add(Panel{.name = "tube"});
+        const OpRef<Rect> rect = doc.add(tube, Rect{.width = 70_cm, .height = 40_cm});
+        const OpRef<AddPoint> onRight = doc.add(tube, AddPoint{.at = {rect.right(), 0.5}});
+        const OpRef<AddPoint> onLeft = doc.add(tube, AddPoint{.at = {rect.left(), 0.5}});
+        // The right side runs upwards, the left side downwards.
+        lowerA = rect.right();
+        lowerB = onLeft.after(rect.left());
+        upperA = onRight.after(rect.right());
+        upperB = rect.left();
+        doc.arrange(tube, Arrangement{.placed = true, .at = {0, 80, 70.0 / radians(340.0)}, .wrap = 340});
+        left = doc.add(Panel{.name = "left"});
+        leftRect = doc.add(left, Rect{.width = 10_cm, .height = 10_cm});
+        right = doc.add(Panel{.name = "right"});
+        rightRect = doc.add(right, Rect{.width = 10_cm, .height = 10_cm});
+        doc.arrange(left, Arrangement{.placed = true, .at = {80, 120, 0}});
+        doc.arrange(right, Arrangement{.placed = true, .at = {100, 120, 0}});
+    }
+    ClothMesh mesh() const { return meshOf(doc, evaluate(doc), {.particleDistance = 2_cm}); }
+};
+
+// The furthest any particle of the first panel lower than `below` on its
+// pattern gets from where it is now, while the cloth plays for 3 s.
+double strays(Cloth& cloth, const ClothMesh& mesh, const Body& body, double below = 1e9) {
+    const std::vector<Vec3> from = cloth.positions()[0];
+    double most = 0.0;
+    for (int step = 0; step < 180; ++step) {
+        cloth.step(body);
+        for (std::size_t i = 0; i < from.size(); ++i)
+            if (mesh.panels[0].points[i].y < below) most = std::max(most, length(cloth.positions()[0][i] - from[i]));
+    }
+    return most;
+}
+
+} // namespace
+
+TEST_CASE("draped cloth keeps its weight and friction while a seam elsewhere is drawn closed")
+{
+    Stocking stocking;
+    stocking.doc.add(Seam{.a = {stocking.tube, stocking.lowerA}, .b = {stocking.tube, stocking.lowerB}});
+    stocking.doc.add(Seam{.a = {stocking.tube, stocking.upperA}, .b = {stocking.tube, stocking.upperB}});
+    const ClothMesh mesh = stocking.mesh();
+    Cloth cloth(mesh, arranged(stocking.doc, mesh));
+    EXPECT(cloth.draped().empty(), "a cloth started where it is arranged is not draped yet");
+    run(cloth, stocking.leg, 8.0);
+    std::printf("      draped: fastest %.2f cm/s\n", cloth.fastest());
+    REQUIRE((!cloth.sewing() && cloth.fastest() < 1.0));
+
+    // The panels well away from it are sewn.
+    stocking.doc.add(Seam{.a = {stocking.left, stocking.leftRect.right()}, .b = {stocking.right, stocking.rightRect.left()}});
+    const ClothMesh sewn = stocking.mesh();
+    Cloth carried = Cloth::continued(sewn, arranged(stocking.doc, sewn), cloth, mesh);
+    REQUIRE(carried.sewing());
+    EXPECT((carried.draped() == std::vector<std::uint32_t>{0, 1, 2}), "cloth that was draped still is, also on the panels just sewn");
+    const double moved = strays(carried, sewn, stocking.leg);
+    std::printf("      a seam elsewhere: the tube strays %.2f cm\n", moved);
+    EXPECT(moved < 0.5, "nothing moves of the cloth that was not changed");
+}
+
+TEST_CASE("with the first part of a split edge sewn and draped, sewing the second part closes it and leaves the first where it was")
+{
+    Stocking stocking;
+    stocking.doc.add(Seam{.a = {stocking.tube, stocking.lowerA}, .b = {stocking.tube, stocking.lowerB}});
+    const ClothMesh mesh = stocking.mesh();
+    Cloth cloth(mesh, arranged(stocking.doc, mesh));
+    run(cloth, stocking.leg, 8.0);
+    std::printf("      draped: fastest %.2f cm/s\n", cloth.fastest());
+    REQUIRE((!cloth.sewing() && cloth.fastest() < 1.0));
+
+    const SeamId upper = stocking.doc.add(Seam{.a = {stocking.tube, stocking.upperA}, .b = {stocking.tube, stocking.upperB}});
+    const ClothMesh both = stocking.mesh();
+    Cloth carried = Cloth::continued(both, arranged(stocking.doc, both), cloth, mesh);
+    const auto widest = [&](const Cloth& now) {
+        double gap = 0.0;
+        for (const Stitch& s : both.stitches)
+            if (s.seam == upper) gap = std::max(gap, length(now.positions()[s.panelA][s.pointA] - now.positions()[s.panelB][s.pointB]));
+        return gap;
+    };
+    const double apart = widest(carried);
+    REQUIRE(apart > 1.0);
+    // Brought back as it is now, as by undo or from a file, it behaves the same.
+    Cloth back = Cloth::resumed(both, carried.positions(), carried.time(), false, carried.draped());
+    for (Cloth* now : {&carried, &back}) {
+        const double moved = strays(*now, both, stocking.leg, 10.0);
+        std::printf("      the second part: %.2f cm apart, then %.2f; the first part strays %.2f cm\n", apart, widest(*now), moved);
+        EXPECT((!now->sewing() && widest(*now) < joinedWithin && now->openSeams().empty()), "the second part closes");
+        EXPECT(moved < 0.5, "the first part stays where it was");
+    }
+}

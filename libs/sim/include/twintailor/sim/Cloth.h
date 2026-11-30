@@ -58,21 +58,24 @@ public:
 
     // A cloth draped before, back as it was (undo brings a drape back): its
     // particles where `positions` puts them, at rest, `time` seconds on. With
-    // `sewn` its seams count as closed already; else they are drawn in again.
-    static Cloth resumed(const ClothMesh& mesh, const Placement& positions, double time, bool sewn);
+    // `sewn` its seams count as closed already, and all of it as draped; else
+    // they are drawn in again, and the panels in `draped` (see draped()) keep
+    // their weight and friction meanwhile.
+    static Cloth resumed(const ClothMesh& mesh, const Placement& positions, double time, bool sewn, const std::vector<uint32_t>& draped = {});
 
     // The cloth carried over to a pattern that has changed, so that it stays
-    // draped instead of starting again. `mesh` and `arrangedNow` describe the
-    // pattern as it is now; `before` is the cloth so far and `beforeMesh` the
-    // mesh it was made from. Each particle takes the place the same spot of
+    // draped instead of starting again; seams closed there stay closed.
+    // `mesh` and `arrangedNow` describe the pattern as it is now; `before` is
+    // the cloth so far and `beforeMesh` the mesh it was made from. Each particle takes the place the same spot of
     // its panel had before (panels are matched by id, spots by the panel's own
     // flat coordinates measured from its anchor); cloth that is new, because a panel grew or was just
     // added, continues from the nearest cloth there was, or starts where it
     // is arranged. Panels listed in `moved` were carried through space: their
     // cloth goes with them, drape and all. One whose wrap changed is bent too:
     // each particle goes where `arrangedNow` puts its spot, as far from it (and
-    // turned with it) as it hung from the old arrangement. Seams draw closed again from
-    // wherever their two sides now are. Pins and a hold are not carried over.
+    // turned with it) as it hung from the old arrangement. A seam whose two
+    // sides are apart is drawn closed from wherever they are. Pins and a hold
+    // are not carried over.
     //
     // A panel that has no cloth just now (PanelMesh::problem: its outline
     // crosses itself, or it is too large) keeps what it last had, through any
@@ -101,7 +104,12 @@ public:
     // none out. A hold on a panel that is left out ends.
     void leaveOut(const std::vector<uint32_t>& panels);
 
-    // Moves time on by a sixtieth of a second.
+    // Moves time on by a sixtieth of a second. A panel that was put under the
+    // floor (arranged, carried or brought back there) is first lifted as a
+    // whole, at rest, to stand on it, unless some of it is pinned or held.
+    // Cloth under the floor, or carried or brought back into the body, is put
+    // outside without gaining speed from it. A panel arranged inside the body
+    // is pushed out as it falls.
     void step(const Body& body);
 
     const Placement& positions() const { return positions_; }
@@ -109,12 +117,16 @@ public:
     // The speed of the fastest particle, in cm per second: near zero once
     // the cloth has come to rest.
     double fastest() const;
-    // Whether the seams are still closing. Until they have, the cloth is held
-    // nearly weightless and slides freely on the body, so that it meets where
-    // it was arranged and nothing holds a seam open. Sewing ends when every
-    // stitch has closed, or a few seconds after its thread was drawn in if
-    // one cannot close (the pieces do not fit).
+    // Whether the seams are still closing. Until they have, cloth that is not
+    // draped yet is held nearly weightless and slides freely on the body, so
+    // that it meets where it was arranged and nothing holds a seam open. Sewing
+    // ends when every stitch has closed, or a few seconds after its thread was
+    // drawn in if one cannot close (the pieces do not fit).
     bool sewing() const { return !seamsClosed_; }
+    // The panels, by their index in the mesh, whose cloth is draped: it took
+    // part when a sewing ended. Draped cloth keeps its weight and friction,
+    // also while a new seam is drawn closed; continued() carries it over.
+    std::vector<uint32_t> draped() const;
     // The seams that could not close: those wider than joinedWithin (Mesh.h) when
     // sewing gave up on them, each listed for as long as it stays that wide
     // (it can close later: its threads keep pulling). Empty while sewing.
@@ -149,12 +161,22 @@ private:
     struct Waiting {
         PanelMesh mesh;
         std::vector<Vec3> at;
+        bool draped = false;
     };
 
     // The particle at a point of a panel; empty if the cloth has none there.
     std::optional<uint32_t> particleAt(uint32_t panel, uint32_t point) const;
 
+    // How a panel came to be where it is, if no step has moved it since.
+    enum class Put : char {
+        No,        // the last step left it there
+        Arranged,  // where its arrangement has it
+        Carried,   // moved through space, or brought back: it comes with its drape
+    };
+
     // The step (ClothStep.cpp).
+    void liftPlacedPanels();  // those put under the floor since the last step
+    void putOutside(const DistanceField& field, Vec3& at) const;
     void share(std::vector<Link>& links, double compliance, double stepSquared) const;
     void solve(const std::vector<Link>& links);
 
@@ -165,6 +187,10 @@ private:
     // The seams (ClothSeams.cpp).
     double gapOf(const Thread& thread) const;  // how far apart the two it sews are
     void checkTheSeams();
+    void sewAgain();             // some threads are to be drawn in: sewing begins again
+    void keepClosedSeams();      // a stitch whose two sides are together is closed already
+    void markDraped();           // what takes part is draped
+    void drape(uint32_t panel);  // one panel's cloth is draped
     void listOpenSeams();     // when sewing ends: those that are open now
     void measureOpenSeams();  // the listed ones again; those that have closed leave the list
 
@@ -174,6 +200,7 @@ private:
     // Per panel.
     std::vector<uint32_t> firstOf_;  // its first particle, or none
     std::vector<char> out_;          // whether it is left out
+    std::vector<Put> put_;           // how it came to be where it is
     Placement positions_;            // at_, panel by panel, as it is handed out
     std::vector<Waiting> waiting_;
 
@@ -186,6 +213,7 @@ private:
     std::vector<uint32_t> panelOf_;  // its panel
     std::vector<Vec2> flat_;         // where it is in its panel's flat pattern
     std::vector<char> alone_;        // cloth against cloth passes it by (a stitch holds it, or its panel is left out)
+    std::vector<uint8_t> draped_;    // one: it keeps its weight and friction while seams are drawn closed
 
     // What holds the particles together.
     std::vector<Link> edges_, folds_;

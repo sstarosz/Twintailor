@@ -81,6 +81,7 @@ void MainWindow::previewLength(OpId layer, FieldId id, const QString& text) {
     }
     table_->showLengthProblem({});
     lengthText_ = text;
+    if (pausedByChange()) say(helpLine());  // how to apply or cancel the length stays said
     refresh();
 }
 

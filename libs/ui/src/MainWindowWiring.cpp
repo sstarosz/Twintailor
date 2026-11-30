@@ -39,11 +39,12 @@ void MainWindow::connectParts() {
     connect(shelf_->undo(), &QAction::triggered, this, [this, stepped] { stepped(session_.undo()); });
     connect(shelf_->redo(), &QAction::triggered, this, [this, stepped] { stepped(session_.redo()); });
     connect(shelf_->simulate(), &QAction::toggled, this, [this](bool on) {
+        const bool followed = session_.simulating() == on;  // the button follows the session: the words are not for a hand that paused it
         session_.simulate(on);
         // What a drag on the cloth does changes with Play and Pause.
         if (on && session_.bodyProblem()) say(QString::fromStdString(*session_.bodyProblem()), true);
         else if (on) say(session_.bodyReady() ? playingHint : waitingHint);
-        else if (session_.clothShown()) say("Paused: in 3D, Move (W) moves the selected panel, drape and all; Pull (H) pulls the cloth.");
+        else if (!followed && session_.clothShown()) say("Paused: in 3D, Move (W) moves the selected panel, drape and all; Pull (H) pulls the cloth.");
         else if (helpLine() == playingHint || helpLine() == waitingHint) say({});  // reset, or another garment: no cloth to drag
     });
     connect(shelf_->reset(), &QAction::triggered, this, [this] {
@@ -256,8 +257,8 @@ void MainWindow::connectParts() {
             say(QString::fromStdString(baked.error()));
             return;
         }
-        refresh();
         say(QString("Baked %1 formula%2 into numbers.").arg(baked->replaced).arg(baked->replaced == 1 ? "" : "s"));
+        refresh();
     });
     connect(shelf_, &Shelf::placeFromTableRequested, this, [this] {
         if (const std::optional<PanelId> selected = drafting_.selection.panel) answer(session_.run(session::PlaceFromTable{*selected}));

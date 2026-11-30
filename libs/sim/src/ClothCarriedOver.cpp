@@ -90,15 +90,18 @@ private:
 
 } // namespace
 
-Cloth Cloth::resumed(const ClothMesh& mesh, const Placement& positions, double time, bool sewn) {
+Cloth Cloth::resumed(const ClothMesh& mesh, const Placement& positions, double time, bool sewn, const std::vector<uint32_t>& draped) {
     Cloth cloth(mesh, positions);
     cloth.time_ = time;
+    std::ranges::fill(cloth.put_, Put::Carried);
     if (sewn) {
         for (Thread& thread : cloth.threads_) thread.left = 0.0;
         cloth.seamsClosed_ = true;
+        cloth.markDraped();
         cloth.listOpenSeams();  // sewn as far as it got: what is open was given up on
-    } else if (cloth.drawnInAt_ >= 0.0) {
-        cloth.drawnInAt_ = time;  // the threads were drawn in just now, not at time zero
+    } else {
+        for (const uint32_t panel : draped) cloth.drape(panel);
+        if (cloth.drawnInAt_ >= 0.0) cloth.drawnInAt_ = time;  // the threads were drawn in just now, not at time zero
     }
     return cloth;
 }
@@ -110,6 +113,8 @@ Cloth Cloth::continued(const ClothMesh& mesh, const Placement& arrangedNow, cons
     start.resize(mesh.panels.size());
     std::vector<std::vector<Vec3>> speed(mesh.panels.size());
     std::vector<Waiting> waiting;
+    std::vector<uint32_t> draped;  // the panels whose cloth is draped
+    std::vector<Put> put(mesh.panels.size(), Put::Arranged);
     for (std::size_t p = 0; p < mesh.panels.size(); ++p) {
         const PanelMesh& panel = mesh.panels[p];
         speed[p].assign(panel.points.size(), Vec3{});
@@ -119,25 +124,31 @@ Cloth Cloth::continued(const ClothMesh& mesh, const Placement& arrangedNow, cons
         const PanelMesh* was = nullptr;
         const Vec3* wasAt = nullptr;
         const Vec3* wasSpeed = nullptr;  // none: it has waited, at rest
+        bool wasDraped = false;
         const auto earlier = std::ranges::find(beforeMesh.panels, panel.panel, &PanelMesh::panel);
         const auto old = static_cast<std::size_t>(earlier - beforeMesh.panels.begin());
         if (old < beforeMesh.panels.size() && old < before.firstOf_.size() && before.firstOf_[old] != none) {
             was = &*earlier;
             wasAt = before.at_.data() + before.firstOf_[old];
             wasSpeed = before.speed_.data() + before.firstOf_[old];
+            wasDraped = before.draped_[before.firstOf_[old]] != 0;
+            put[p] = motion == moved.end() ? before.put_[old] : Put::Carried;
         } else {
             const auto kept = std::ranges::find(before.waiting_, panel.panel, [](const Waiting& w) { return w.mesh.panel; });
             if (kept == before.waiting_.end()) continue;
             was = &kept->mesh;
             wasAt = kept->at.data();
+            wasDraped = kept->draped;
+            put[p] = Put::Carried;
         }
         if (panel.triangles.empty()) {  // no cloth for now: what it had waits
-            Waiting& kept = waiting.emplace_back(*was, std::vector<Vec3>(wasAt, wasAt + was->points.size()));
+            Waiting& kept = waiting.emplace_back(*was, std::vector<Vec3>(wasAt, wasAt + was->points.size()), wasDraped);
             if (motion != moved.end())
                 for (Vec3& at : kept.at) at = motion->motion(at);
             continue;
         }
         if (start[p].size() != panel.points.size()) continue;
+        if (wasDraped) draped.push_back(static_cast<uint32_t>(p));
         const Locator locator(*was);
         // Spots are matched relative to the anchor, which moves with the
         // panel's sewn edges: a longer skirt keeps its waist and grows at the hem.
@@ -165,6 +176,9 @@ Cloth Cloth::continued(const ClothMesh& mesh, const Placement& arrangedNow, cons
         if (cloth.firstOf_[p] != none) std::ranges::copy(speed[p], cloth.speed_.begin() + cloth.firstOf_[p]);
     cloth.time_ = before.time_;
     cloth.waiting_ = std::move(waiting);
+    for (const uint32_t panel : draped) cloth.drape(panel);
+    cloth.put_ = std::move(put);
+    cloth.keepClosedSeams();
     return cloth;
 }
 

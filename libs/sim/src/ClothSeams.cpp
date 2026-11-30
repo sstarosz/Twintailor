@@ -6,11 +6,12 @@
 #include <algorithm>
 #include <vector>
 
+#include "ClothShared.h"
+
 namespace twintailor::sim {
 
 namespace {
 
-constexpr double closedWithin = 0.2;   // cm: a stitch this short is closed
 constexpr double givingUpAfter = 3.0;  // seconds after the last thread is drawn in, a stitch that will not close is left as it is
 
 } // namespace
@@ -23,7 +24,26 @@ void Cloth::checkTheSeams() {
     if (drawnInAt_ < 0.0) drawnInAt_ = time_;
     const bool allClosed = std::ranges::all_of(threads_, [&](const Thread& t) { return !t.holds || gapOf(t) <= closedWithin; });
     seamsClosed_ = allClosed || time_ - drawnInAt_ >= givingUpAfter;
-    if (seamsClosed_ && !allClosed) listOpenSeams();
+    if (!seamsClosed_) return;
+    markDraped();
+    if (!allClosed) listOpenSeams();
+}
+
+void Cloth::sewAgain() {
+    seamsClosed_ = false;
+    drawnInAt_ = -1.0;
+    open_.clear();
+}
+
+void Cloth::keepClosedSeams() {
+    for (Thread& thread : threads_)
+        if (gapOf(thread) <= closedWithin) thread.left = 0.0;
+    checkTheSeams();
+}
+
+void Cloth::markDraped() {
+    for (std::size_t i = 0; i < at_.size(); ++i)
+        if (out_[panelOf_[i]] == 0) draped_[i] = 1;
 }
 
 void Cloth::listOpenSeams() {
