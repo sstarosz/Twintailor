@@ -6,18 +6,17 @@ number like #54 is a GitHub issue, and the milestones "0.1", "0.2" and
 "0.x" (after 0.2) on GitHub hold the issues of each version. GitHub says what is open; this file
 says why and in which order.
 
-## Where it stands (26 November 2026)
+## Where it stands (30 November 2026)
 
 Patterns, formulas, seams, instances, the drape on an avatar, and the Qt
 window with its Vulkan 3D view all work. A skirt, a T-shirt body and a pair of
-trousers can be made. Of the list from making trousers (#41 to #54), what is
-left is the speed of the window and of the cloth, and seeing the body inside
-the cloth.
+trousers can be made.
 
 Nothing has been released yet. The code is under the MIT licence, a garment
 can be taken out of the program as an OBJ file, and a version tag makes a
-draft release with a zip to download. What is left for 0.1 is listed under
-"Also before the tag" below.
+draft release with a zip to download. Every step planned for 0.1 is made; what
+is left is the release itself and the checks by hand, listed under "Also before
+the tag" and "Before the tag" below.
 
 ## 0.1 - the first release
 
@@ -64,8 +63,8 @@ In pull requests, in this order:
   recovery copy at once, says so and closes (#151).
 - Done: housekeeping. The tools a release is built with are named exactly, the
   Vulkan SDK by number and each action by commit (#162), and the zip holds
-  `twintailor.exe` at its top (#160). Left: the merged branches are removed
-  (#159). The icon and the program's file properties are for 0.2 (#161).
+  `twintailor.exe` at its top (#160). The icon and the program's file
+  properties are for 0.2 (#161).
 - Done: the program has its name, Twintailor, in the window, the files, the
   release and the code. A formula's teal is now #39C5BB.
 - Done: three window fixes from my notes. The mouse wheel passes over a list
@@ -82,19 +81,25 @@ In pull requests, in this order:
   with the last actions, the error and, for a crash, a dump; each release keeps
   its debug symbols
   ([decision 0028](docs/decisions/0028-recovery-copy-after-every-change.md)).
-- The release workflow is tried with a tag `v0.1.0-rc1`, and its zip on
-  another PC (#82).
+- Done: every library was reviewed, simplified, put under clang-tidy and split
+  into clearer files, and the faults found are fixed (decisions
+  [0029](docs/decisions/0029-clang-tidy-on-core.md) to
+  [0041](docs/decisions/0041-clang-tidy-on-the-window.md)). The window is a
+  library, `libs/ui`.
+- Done: the release workflow makes a draft from a tag (tried up to
+  `v0.1.0-rc3`), and a zip started on another PC (#82; that PC has Vulkan and
+  developer tools).
 - Last, the release's own pull request, when all of the above is done: the
   changelog and the README's part for users read again and brought up to date
   (#81), and 0.1 marked done here.
 
 **Before the tag**, checked by hand on the 4K display:
 
-- Alt pressed during a number drag does not open the menu bar (#6).
+- Done: Alt pressed during a number drag does not open the menu bar (#6).
 - Done: Space and the tool keys typed into a field, a parameter's name, the
   Outliner's rename box and the box for a length on the table do only that. A
   test sends them as the system does (#33).
-- The window looks right after the Cloth tab change (#30).
+- Done: the window looks right after the Cloth tab change (#30).
 - The zip, unpacked on a Windows PC that never built the project, starts,
   opens every sample, and drapes the trousers on the shipped avatar and on
   another OBJ. The exported OBJ opens in Blender with its UVs.
@@ -244,6 +249,11 @@ Tools that help a pattern fit real body proportions, kept together.
   in the File menu and a file dropped on the window, or a list of recent
   projects at start to pick from. Which, is still to be decided.
 
+## Things to keep true
+
+The rules every step must keep are in
+[`docs/architecture.md`](docs/architecture.md) ("Rules that must stay true").
+
 ## Done before the first release
 
 ### 0.1.1 - consistency
@@ -266,8 +276,3 @@ Agreed on 16 November. In this order; each step is something to try.
 - Native file dialogs for open, save and the avatar.
 - The trousers list (#42 to #52): delete, copy and paste on the table, the origin on the grid; a corner or panels held to one axis, several panels selected and worked on together; Set length, the Length tool and the length bar; instances that come sewn, and Sew as source.
 - Legibility in 3D: a panel's back is a darker, cooler shade of its front; an open seam is lined along both edges, with a line from each point to the one it is sewn to, a seam chosen in the Outliner is shown in amber there and on the table, and each seam's lines can be hidden; each panel can be hidden (it stays in the simulation) or deactivated (it stands still, seen through, and nothing touches it), neither saved in the file; the two sides of a closed seam are shaded as one cloth.
-
-## Things to keep true
-
-The rules every step must keep are in
-[`docs/architecture.md`](docs/architecture.md) ("Rules that must stay true").
