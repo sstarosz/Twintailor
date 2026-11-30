@@ -139,6 +139,12 @@ void typeOnTable(TableView* table, const QString& text) {
     emit table->lengthEditor()->returnPressed();
 }
 
+// A frame, and the layouts it asked for done, one pass of events after another.
+void settle(Window& w) {
+    w.window.tick();
+    for (int i = 0; i < 5; ++i) QApplication::processEvents();
+}
+
 template <class T> OpId first(const Document& doc, PanelId panel) {
     for (OpId op : doc.operations(panel))
         if (std::holds_alternative<T>(doc.get(op))) return op;
@@ -2837,7 +2843,7 @@ TEST_CASE("the ends of a seam's edges that meet are linked; reversing the seam c
     EXPECT((!(table->seamLinks()[0].second == wentTo)), "reversed, each end goes to the other end");
 }
 
-TEST_CASE("a seam the cloth could not close says so on its card, until the cloth is reset", "[qt]")
+TEST_CASE("a seam the cloth could not close says so on its card, which keeps its height, until the cloth is reset", "[qt]")
 {
     Window w;
     Document doc;
@@ -2852,6 +2858,14 @@ TEST_CASE("a seam the cloth could not close says so on its card, until the cloth
     w.window.select(front);
     w.window.tick();
     EXPECT((w.window.attributes()->openShown(seam).isEmpty()), "with no cloth the card says nothing of it");
+    settle(w);
+    const auto card = [&] {
+        QWidget* found = w.window.attributes()->findChild<QWidget*>(QString("seam%1").arg(seam.value));
+        REQUIRE(found != nullptr);
+        return found;
+    };
+    const auto state = [&] { return card()->findChild<QLabel*>("seamState")->text(); };
+    const int high = card()->height();
 
     const session::Session& session = w.window.session();
     w.window.shelf()->simulate()->setChecked(true);
@@ -2863,12 +2877,15 @@ TEST_CASE("a seam the cloth could not close says so on its card, until the cloth
     for (int i = 0; i < 600; ++i) w.window.tick();
     const QString said = w.window.attributes()->openShown(seam);
     EXPECT((said.startsWith("Left open: ") && said.endsWith(" cm apart. Move the panels closer, then Reset.")), said.toStdString());
+    settle(w);
+    EXPECT((state().endsWith(" cm open") && card()->toolTip().startsWith(said)), "on the card in few words, the whole of it in its tooltip");
+    EXPECT((card()->height() == high), "and the card is no higher");
 
     w.window.select(back);
     EXPECT((w.window.attributes()->openShown(seam) == said), "the other panel's card of the same seam says it too, at once");
     w.window.shelf()->reset()->trigger();
     w.window.tick();
-    EXPECT((w.window.attributes()->openShown(seam).isEmpty()), "after Reset there is nothing to say");
+    EXPECT((w.window.attributes()->openShown(seam).isEmpty() && state() == "even"), "after Reset there is nothing to say");
 }
 
 TEST_CASE("a T-shirt side seam is sewn by two clicks near the hem, without a twist; the links show it before the second", "[qt]")
@@ -4850,12 +4867,6 @@ void wheelDown(QWidget* widget) {
     QApplication::processEvents();
 }
 
-// A frame, and the layouts it asked for done, one pass of events after another.
-void settle(Window& w) {
-    w.window.tick();
-    for (int i = 0; i < 5; ++i) QApplication::processEvents();
-}
-
 // Two panels with every list the Attribute Editor has: an instance's source, a cut's side, what a set length keeps.
 struct Lists : Window {
     PanelId cut, instance;
@@ -5618,4 +5629,108 @@ TEST_CASE("a number typed for a panel is taken for it when another panel comes t
     QApplication::processEvents();
     EXPECT((x(front) == 250.0 && x(back) == backX), "what cannot be taken changes neither panel");
     EXPECT((w.window.helpLine().startsWith("Not changed") && !field->refused()), "it is said, and the field, which shows the other panel, is not marked");
+}
+
+namespace {
+
+// The header of a section of the Attribute Editor, by the title after its arrow.
+QPushButton* sectionHeader(Window& w, const QString& title) {
+    for (QPushButton* header : w.window.attributes()->findChildren<QPushButton*>("sectionHeader"))
+        if (header->text().endsWith(title)) return header;
+    FAIL("no section " << title.toStdString());
+}
+
+} // namespace
+
+// #257
+TEST_CASE("a closed section of the Attribute Editor gives up its room: closed, the Layers header sits directly under the section above", "[qt]")
+{
+    Window w;
+    w.window.select(w.panel("front"));
+    QWidget* layers = sectionHeader(w, "Layers")->parentWidget();
+    // The foot of what is shown above the Layers section.
+    const auto above = [&] {
+        int foot = 0;
+        for (const QPushButton* header : w.window.attributes()->findChildren<QPushButton*>("sectionHeader")) {
+            const QWidget* section = header->parentWidget();
+            if (section != layers && section->isVisible() && section->y() < layers->y()) foot = std::max(foot, section->y() + section->height());
+        }
+        return foot;
+    };
+    for (const int height : {700, 1300}) {
+        INFO("a window " << height << " high");
+        w.window.resize(1400, height);
+        settle(w);
+        sectionHeader(w, "Layers")->click();
+        settle(w);
+        EXPECT((layers->y() == above()), "closed, it sits directly under the section above");
+        EXPECT((sectionHeader(w, "Layers")->y() == 0 && layers->height() == sectionHeader(w, "Layers")->height()), "and is its header only");
+        for (const QPushButton* header : w.window.attributes()->findChildren<QPushButton*>("sectionHeader")) {
+            const QWidget* section = header->parentWidget();
+            if (section->isVisible()) EXPECT((section->height() <= section->sizeHint().height()), "no other section is stretched into the room");
+        }
+        sectionHeader(w, "Layers")->click();
+        settle(w);
+        EXPECT((layers->y() + layers->height() == layers->parentWidget()->height()), "opened again, it reaches the foot of the editor");
+    }
+}
+
+// #256
+TEST_CASE("the eye of a layer is at the same place on screen before and after switching it off, with a seam that the layer breaks", "[qt]")
+{
+    Window w;
+    Document doc;
+    const PanelId cut = doc.add(Panel{.name = "cut"});
+    const OpRef<Rect> rect = doc.add(cut, Rect{.width = 30_cm, .height = 40_cm});
+    // Under the cut, layers enough that their list has to be scrolled.
+    for (int i = 0; i < 10; ++i) doc.add(cut, Scale{.x = 1.0, .y = 1.0});
+    const OpRef<LineBetween> line = doc.add(cut, LineBetween{.from = {rect.left(), 0.5}, .to = {rect.right(), 0.5}});
+    const OpRef<Cut> half = doc.add(cut, Cut{.along = line.line()});
+    // On the cut, a step that has a problem without it, shown above it.
+    doc.add(cut, AddPoint{.at = {half.edge(), 0.5}});
+    const PanelId other = doc.add(Panel{.name = "other", .at = {50, 0}});
+    const OpRef<Rect> band = doc.add(other, Rect{.width = 30_cm, .height = 10_cm});
+    const SeamId seam = doc.add(Seam{.a = {cut, half.edge()}, .b = {other, band.top()}});
+    w.window.open(std::move(doc), "broken");
+    w.window.select(cut);
+    settle(w);
+
+    auto* list = w.window.attributes()->findChild<QScrollArea*>("layerScroll");
+    const auto card = [&] {
+        QWidget* found = w.window.attributes()->findChild<QWidget*>(QString("seam%1").arg(seam.value));
+        REQUIRE(found != nullptr);
+        return found;
+    };
+    const int high = card()->height();
+    const OpId layer = half;
+    const auto eye = [&] { return buttonOfLayer(w, layer, "eye")->mapToGlobal(QPoint()); };
+    for (const bool scrolled : {false, true}) {
+        INFO((scrolled ? "the list scrolled" : "the list at its top"));
+        if (scrolled) {
+            list->verticalScrollBar()->setValue(30);
+            settle(w);
+            REQUIRE(list->verticalScrollBar()->value() == 30);
+        }
+        const QPoint before = eye();
+        clickOn(buttonOfLayer(w, layer, "eye"));
+        settle(w);
+        REQUIRE(!w.doc().enabled(layer));
+        REQUIRE(!w.window.session().editor().shapes().errors.empty());
+        const auto sewn = std::ranges::find(w.window.session().editor().shapes().seams, seam, &SeamResult::seam);
+        REQUIRE((sewn != w.window.session().editor().shapes().seams.end() && !sewn->sewn()));
+        EXPECT((eye() == before), "switched off, the eye is where it was");
+        EXPECT((card()->height() == high), "the broken seam's card keeps its height");
+        EXPECT((card()->findChild<QLabel*>("seamLengths")->text() == "Broken" && card()->toolTip().startsWith("Broken: ")),
+               "it says that it is broken, and its tooltip why");
+        w.window.shelf()->undo()->trigger();
+        settle(w);
+        EXPECT((w.doc().enabled(layer) && eye() == before), "and stays through undo");
+        w.window.shelf()->redo()->trigger();
+        settle(w);
+        EXPECT((!w.doc().enabled(layer) && eye() == before), "and through redo");
+        clickOn(buttonOfLayer(w, layer, "eye"));
+        settle(w);
+        REQUIRE(w.doc().enabled(layer));
+        EXPECT((eye() == before), "and switched on again, too");
+    }
 }

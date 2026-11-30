@@ -26,28 +26,36 @@ void AttributeEditor::showOpenSeams(const std::vector<sim::OpenSeam>& open) {
 
 void AttributeEditor::sayOpenSeams() {
     for (std::size_t i = 0; i < seamCards_.size() && i < seams_.size(); ++i) {
-        QLabel* label = seamCards_[i].open;
-        if (!label) continue;
-        QString words;
+        SeamCard& card = seamCards_[i];
+        QString state = card.gathered;
+        card.open.clear();
+        // A broken seam sews nothing, so the cloth has nothing to say of it.
         for (const sim::OpenSeam& open : openSeams_)
-            if (open.seam == seams_[i]) {
+            if (open.seam == seams_[i] && !card.broken) {
                 const double rounded = std::round(open.widest * 10.0) / 10.0;  // a tenth of a cm: it settles quietly
-                words = QString::fromStdString("Left open: " + formatValue(rounded, Unit::Length) + " apart. Move the panels closer, then Reset.");
+                const std::string apart = formatValue(rounded, Unit::Length);
+                state = QString::fromStdString(apart + " open");
+                card.open = QString::fromStdString("Left open: " + apart + " apart. Move the panels closer, then Reset.");
             }
-        if (label->text() != words) label->setText(words);
-        label->setVisible(!words.isEmpty());
+        if (card.state->text() != state) card.state->setText(state);
+        const QString colour = theme::textColour(!card.open.isEmpty() ? theme::error : card.uneven ? theme::uneven : theme::quiet);
+        if (card.state->styleSheet() != colour) card.state->setStyleSheet(colour);
+        const QString tip = card.open.isEmpty() ? card.about : card.open + "\n" + card.about;
+        if (card.card->toolTip() != tip) card.card->setToolTip(tip);
     }
 }
 
 QString AttributeEditor::openShown(SeamId seam) const {
     for (std::size_t i = 0; i < seamCards_.size() && i < seams_.size(); ++i)
-        if (seams_[i] == seam && seamCards_[i].open && !seamCards_[i].open->isHidden()) return seamCards_[i].open->text();
+        if (seams_[i] == seam) return seamCards_[i].open;
     return {};
 }
 
 // The seams that touch the panel, one small card each: the panel it is sewn
 // to, both lengths and what is gathered, and a button that twists it. Which
-// edges are sewn is in the card's tooltip; removing a seam is the Outliner's.
+// edges are sewn, and why a seam is broken or left open, is in the card's
+// tooltip, so that every card has the same height and the layers below stay
+// where they are. Removing a seam is the Outliner's.
 void AttributeEditor::rebuildSeams(const Document& doc, const Result& shapes, PanelId own) {
     std::vector<SeamId> mine;
     for (const SeamId id : doc.seams())
@@ -64,7 +72,7 @@ void AttributeEditor::rebuildSeams(const Document& doc, const Result& shapes, Pa
     // The words each card shows; the cards are made again only when they change.
     struct Shown {
         SeamId id;
-        QString partner, lengths, gathered, edges;
+        QString partner, lengths, gathered, about;
         bool broken, reversed;
         bool uneven = false;  // the edges differ in length: one side is gathered
     };
@@ -80,12 +88,13 @@ void AttributeEditor::rebuildSeams(const Document& doc, const Result& shapes, Pa
                   .partner = there.panel == own       ? QString("Itself")
                              : doc.contains(there.panel) ? QString::fromStdString(doc.get(there.panel).name)
                                                          : QString("A removed panel"),
-                  .edges = edgeName(here) + "\nsewn to " + edgeName(there),
+                  .about = edgeName(here) + "\nsewn to " + edgeName(there),
                   .broken = sewn && !sewn->sewn(),
                   .reversed = seam.reversed};
         if (row.broken) {
-            row.lengths = QString::fromStdString("Broken: " + sewn->problem + ".");
-            row.gathered = "It comes back if the edge does.";
+            row.lengths = "Broken";
+            row.gathered = "point here for why";
+            row.about = QString::fromStdString("Broken: " + sewn->problem + ".\nIt comes back if the edge does.\n") + row.about;
         } else if (sewn) {
             const double mineLong = swap ? sewn->lengthB : sewn->lengthA, otherLong = swap ? sewn->lengthA : sewn->lengthB;
             if (std::abs(mineLong - otherLong) < 0.05) {
@@ -97,16 +106,18 @@ void AttributeEditor::rebuildSeams(const Document& doc, const Result& shapes, Pa
                 row.uneven = true;
             }
         }
-        // The numbers are not in it: a card whose only change is its numbers is set in place.
-        signature += "," + std::to_string(id.value) + row.partner.toStdString() + row.edges.toStdString() + (row.reversed ? "r" : "") + (row.broken ? "b" : "") + (row.uneven ? "u" : "");
+        // The numbers and the tooltip are not in it: a card whose only change is in them is set in place.
+        signature += "," + std::to_string(id.value) + row.partner.toStdString() + (row.reversed ? "r" : "") + (row.broken ? "b" : "") + (row.uneven ? "u" : "");
         rows.push_back(row);
     }
     seamsSection_->setVisible(!rows.empty());
     if (signature == shownSeams_) {
         for (std::size_t i = 0; i < rows.size() && i < seamCards_.size(); ++i) {
             if (seamCards_[i].lengths->text() != rows[i].lengths) seamCards_[i].lengths->setText(rows[i].lengths);
-            if (seamCards_[i].gathered->text() != rows[i].gathered) seamCards_[i].gathered->setText(rows[i].gathered);
+            seamCards_[i].gathered = rows[i].gathered;
+            seamCards_[i].about = rows[i].about;
         }
+        sayOpenSeams();
         return;
     }
     shownSeams_ = signature;
@@ -121,7 +132,6 @@ void AttributeEditor::rebuildSeams(const Document& doc, const Result& shapes, Pa
         const QString name = QString("seam%1").arg(row.id.value);
         card->setObjectName(name);
         card->setStyleSheet(cardStyle("QFrame#" + name, false, false));
-        card->setToolTip(row.edges);
         auto* grid = new QGridLayout(card);
         grid->setContentsMargins(6, 4, 4, 4);
         grid->setHorizontalSpacing(6);
@@ -134,11 +144,11 @@ void AttributeEditor::rebuildSeams(const Document& doc, const Result& shapes, Pa
         const QColor said = row.broken ? theme::error : row.uneven ? theme::uneven : theme::text;
         auto* lengths = new QLabel(row.lengths, card);
         lengths->setObjectName("seamLengths");
-        lengths->setWordWrap(true);
         lengths->setStyleSheet(theme::textColour(said));
-        auto* gathered = new QLabel(row.gathered, card);
-        gathered->setWordWrap(true);
-        gathered->setStyleSheet(theme::textColour(row.uneven ? theme::uneven : theme::quiet));
+        auto* state = new QLabel(card);
+        state->setObjectName("seamState");
+        // One line, cut off at the dock's edge rather than wrapped or widening it.
+        state->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
         // Checked: start meets start, which twists the pieces.
         auto* reversed = new QToolButton(card);
         reversed->setObjectName("reversed");
@@ -156,21 +166,12 @@ void AttributeEditor::rebuildSeams(const Document& doc, const Result& shapes, Pa
         auto* numbers = new QHBoxLayout();
         numbers->setSpacing(10);
         numbers->addWidget(lengths);
-        numbers->addWidget(gathered, 1);
+        numbers->addWidget(state, 1);
         grid->addLayout(numbers, 1, 1);
         grid->setColumnStretch(1, 1);
-        // A broken seam sews nothing, so the cloth has nothing to say of it.
-        QLabel* open = nullptr;
-        if (!row.broken) {
-            open = new QLabel(card);
-            open->setObjectName("seamOpen");
-            open->setWordWrap(true);
-            open->setStyleSheet(theme::textColour(theme::error));
-            open->hide();
-            grid->addWidget(open, 2, 1, 1, 2);
-        }
         seamRows_->addWidget(card);
-        seamCards_.push_back({lengths, gathered, open});
+        seamCards_.push_back({.card = card, .lengths = lengths, .state = state, .gathered = row.gathered, .about = row.about, .open = {},
+                              .broken = row.broken, .uneven = row.uneven});
     }
     sayOpenSeams();
 }

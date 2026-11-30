@@ -1,12 +1,14 @@
 #pragma once
 // The selected panel, as Maya's Attribute Editor: where it is in space and
-// on the table, its seams (a seam the cloth could not close says so on its
-// card), and at the bottom its operations as layers (newest
-// on top, the base shape last). Every layer is open, showing its fields; a
-// click on its name closes it. The eye switches one off, dragging a name
-// moves the layer, the bin removes it, Alt+click on a name shows the panel as
-// it was at that step (Escape shows all steps again), and a layer's problem
-// shows in red under it. Everything typed or clicked is only reported.
+// on the table, its seams (a seam that is broken, or that the cloth could not
+// close, says so on its card; the card keeps its height, and its tooltip says
+// why), and at the bottom its operations as layers (newest on top, the base
+// shape last). Every layer is open, showing its fields; a click on its name
+// closes it. The eye switches one off and stays where it is on screen,
+// dragging a name moves the layer, the bin removes it, Alt+click on a name
+// shows the panel as it was at that step (Escape shows all steps again), and a
+// layer's problem shows in red under it. Everything typed or clicked is only
+// reported.
 //
 //   editor->show(doc, shapes, panel, viewedStep);
 //   connect(editor, &AttributeEditor::fieldTyped, ...);
@@ -50,7 +52,7 @@ public:
     // The seams the cloth could not close, as it hangs now: each one's card
     // says how far apart it is and what to do. Cheap to call every frame.
     void showOpenSeams(const std::vector<sim::OpenSeam>& open);
-    QString openShown(SeamId seam) const;  // what its card says of it; empty if nothing
+    QString openShown(SeamId seam) const;  // why its card says it is left open; empty if it does not
 
     // The layers as shown, top first; and whether one shows its fields.
     std::vector<OpId> layersShown() const;
@@ -125,6 +127,7 @@ private:
         QFrame* card = nullptr;
         QPushButton* name = nullptr;
         QLabel* summary = nullptr;
+        bool on = true;  // switched on, as shown
     };
     QRect placeOf(OpId layer) const;          // where the layout puts a layer's row
     void makeRoom(QWidget* row, OpId above);  // the other rows slide to make a gap for it
@@ -144,12 +147,16 @@ private:
     QVBoxLayout* seamRows_;
     std::vector<SeamId> seams_;
     std::string shownSeams_;  // what the seam rows were made from
-    // The words on a seam's card that change with a number alone: these are
-    // set again in place, so that the card is not made again for each step of a drag.
+    // What a seam's card says that changes without it being made again: a
+    // number during a drag, and what the cloth leaves open.
     struct SeamCard {
-        QLabel* lengths;
-        QLabel* gathered;
-        QLabel* open;  // hidden while there is nothing to say; none for a broken seam
+        QFrame* card = nullptr;
+        QLabel* lengths = nullptr;
+        QLabel* state = nullptr;  // what is gathered, or how far apart the cloth left the seam
+        QString gathered;         // the state's words while the seam is not left open
+        QString about;            // the tooltip then: why it is broken, and which edges it sews
+        QString open;             // why it is left open and what to do; empty while it is not
+        bool broken = false, uneven = false;
     };
     std::vector<SeamCard> seamCards_;  // in the order of seams_
     std::vector<sim::OpenSeam> openSeams_;

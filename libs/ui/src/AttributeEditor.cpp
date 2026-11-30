@@ -159,6 +159,7 @@ AttributeEditor::AttributeEditor(QWidget* parent) : QScrollArea(parent) {
     layerScroll_->setWidget(layerPage_);
     layersColumn->addWidget(layerScroll_, 1);
     column->addWidget(layersSection_, 1);
+    column->addStretch();  // takes what is left while the layers are closed
     setWidget(page_);
 }
 

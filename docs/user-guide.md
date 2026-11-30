@@ -75,7 +75,12 @@ read from a mesh: it is +Z with Y up, and -Y with Z up, as Blender has it.
   an edit that would break something is refused and says why. A name too long
   for the Parameters dock shows its start, and whole in its tooltip.
 - **Timeline**: every step of a panel can be changed, switched off, or looked
-  back at.
+  back at. A layer switched off or on (also by undo) stays where it is on
+  screen, to compare by clicking its eye again and again: when the steps above
+  it come to have a problem, the list scrolls by the height of their words.
+- **A broken seam**: when a step takes away an edge a seam sews, the seam's
+  card in the Attribute Editor says "Broken", and pointing at it says why. The
+  seam comes back if the edge does.
 
 ### Seams
 
@@ -153,8 +158,8 @@ read from a mesh: it is +Z with Y up, and -Y with Z up, as Blender has it.
   hides its lines; the eye on "Seams" hides or shows all of them.
 - **A seam left open**: if a seam is still open 3 seconds after its thread is
   drawn in, its lines in 3D turn red and its card in the Attribute Editor says
-  "Left open: 4 cm apart. Move the panels closer, then Reset." Both go once it
-  closes.
+  "4 cm open". Point at the card for what to do: "Left open: 4 cm apart. Move
+  the panels closer, then Reset." Both go once it closes.
 - **Smooth across seams**: where a seam has closed, the cloth on both sides is
   shaded as one piece.
 - **Hide and deactivate panels**: each panel's row in the Outliner has an eye,

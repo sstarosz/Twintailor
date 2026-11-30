@@ -3,6 +3,7 @@
 
 #include "twintailor/ui/AttributeEditor.h"
 
+#include <QApplication>
 #include <QCheckBox>
 #include <QComboBox>
 #include <QFrame>
@@ -12,6 +13,7 @@
 #include <QLabel>
 #include <QPropertyAnimation>
 #include <QPushButton>
+#include <QScrollBar>
 #include <QToolButton>
 #include <QVBoxLayout>
 #include <algorithm>
@@ -123,6 +125,13 @@ void AttributeEditor::rebuildLayers(const Document& doc, const Result& shapes) {
         // Everything is made, laid out and then painted at once, so that the rows never show blank.
         page_->setUpdatesEnabled(false);
         shownLayers_ = signature;
+        // A layer switched on or off stays where it is on screen, whatever the rows above it come to say.
+        std::optional<std::pair<OpId, int>> held;  // the layer, and where its row was
+        for (const LayerRow& row : rows_)
+            if (doc.contains(row.layer) && doc.panelOf(row.layer) == *panel_ && doc.enabled(row.layer) != row.on) {
+                held.emplace(row.layer, row.card->y());
+                break;
+            }
         rows_.clear();
         made_ = made;
         onTop_.clear();
@@ -146,6 +155,7 @@ void AttributeEditor::rebuildLayers(const Document& doc, const Result& shapes) {
             words->setContentsMargins(6, 2, 2, 4);
             words->setStyleSheet(theme::textColour(theme::formula));
             layerRows_->addWidget(words);
+            words->show();
         }
         for (const OpId op : order) {
             const OpData& operation = doc.get(op);
@@ -193,7 +203,7 @@ void AttributeEditor::rebuildLayers(const Document& doc, const Result& shapes) {
             });
             auto* summary = new QLabel(summaryOf(operation, shapes), box);
             summary->setStyleSheet(summaryStyleOf(operation));
-            rows_.push_back({op, box, name, summary});
+            rows_.push_back({op, box, name, summary, on});
             // The base shape stays first and stays.
             QToolButton* bin = smallButton(Icon::Delete, theme::quiet, "Remove this layer", box);
             bin->setObjectName("remove");
@@ -329,9 +339,20 @@ void AttributeEditor::rebuildLayers(const Document& doc, const Result& shapes) {
                 boxColumn->addLayout(grid);
             }
             layerRows_->addWidget(box);
+            box->show();  // at once: a hidden row has no place in the layout yet
         }
         layerPage_->layout()->activate();
         page_->layout()->activate();
+        if (held) {
+            // The list takes its new height at once, so that it can be scrolled that far.
+            QEvent laidOut(QEvent::LayoutRequest);
+            QApplication::sendEvent(layerScroll_, &laidOut);
+            for (const LayerRow& row : rows_)
+                if (row.layer == held->first) {
+                    QScrollBar* bar = layerScroll_->verticalScrollBar();
+                    bar->setValue(bar->value() + row.card->y() - held->second);
+                }
+        }
         page_->setUpdatesEnabled(true);
     } else {
         // Same rows: only the values change, and the open fields keep what is being typed.
