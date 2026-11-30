@@ -63,8 +63,8 @@ In pull requests, in this order:
   recovery copy at once, says so and closes (#151).
 - Done: housekeeping. The tools a release is built with are named exactly, the
   Vulkan SDK by number and each action by commit (#162), and the zip holds
-  `twintailor.exe` at its top (#160). Left: the merged branches are removed
-  (#159). The icon and the program's file properties are for 0.2 (#161).
+  `twintailor.exe` at its top (#160). The icon and the program's file
+  properties are for 0.2 (#161).
 - Done: the program has its name, Twintailor, in the window, the files, the
   release and the code. A formula's teal is now #39C5BB.
 - Done: three window fixes from my notes. The mouse wheel passes over a list
