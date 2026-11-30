@@ -5754,23 +5754,28 @@ TEST_CASE("a layer with a problem keeps its height and says why in its tooltip, 
         REQUIRE(card != nullptr);
         return card;
     };
-    const auto summary = [&] { return above()->findChild<QLabel*>("layerSummary")->text(); };
+    const auto summary = [&] {
+        QLabel* label = above()->findChild<QLabel*>("layerSummary");
+        REQUIRE(label != nullptr);
+        return label;
+    };
     const QPoint before = eye();
     const int high = above()->height();
-    const QString value = summary();
+    const QString value = summary()->text();
     for (int round = 0; round < 2; ++round) {
         clickOn(buttonOfLayer(w, layer, "eye"));
         settle(w);
         const QString wrong = w.window.attributes()->problemShown(curve);
         REQUIRE((!w.doc().enabled(layer) && !wrong.isEmpty()));
         EXPECT((eye() == before && above()->height() == high), "switched off, the eye is where it was");
-        EXPECT((summary() == "problem" && above()->toolTip() == wrong), "the layer above says it has a problem, and its tooltip what it is");
+        EXPECT((!summary()->pixmap().isNull() && summary()->text().isEmpty()), "the layer above has a warning sign where its value was");
+        EXPECT((above()->toolTip() == wrong), "and its tooltip says what is wrong");
         EXPECT((above()->findChild<QPushButton*>("layerName")->toolTip().startsWith(wrong)), "its name's tooltip too");
         clickOn(buttonOfLayer(w, layer, "eye"));
         settle(w);
         REQUIRE((w.doc().enabled(layer) && w.window.attributes()->problemShown(curve).isEmpty()));
         EXPECT((eye() == before && above()->height() == high), "and switched on again, too");
-        EXPECT((summary() == value && above()->toolTip().isEmpty()), "with its value back and nothing to say");
+        EXPECT((summary()->text() == value && summary()->pixmap().isNull() && above()->toolTip().isEmpty()), "with its value back and nothing to say");
     }
 }
 

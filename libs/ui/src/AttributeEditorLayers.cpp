@@ -192,11 +192,16 @@ void AttributeEditor::rebuildLayers(const Document& doc, const Result& shapes) {
                 if (QGuiApplication::keyboardModifiers() & Qt::AltModifier) viewStep(op);
                 else toggleLayer(op);
             });
-            // A layer with a problem says so where its value is, and what is wrong in its tooltip: its card
-            // keeps its height, so that no layer below it moves.
-            auto* summary = new QLabel(problem.isEmpty() ? summaryOf(operation, shapes) : QString("problem"), box);
+            // A layer with a problem has a warning sign where its value is, and says what is wrong in its
+            // tooltip: its card keeps its height, so that no layer below it moves.
+            auto* summary = new QLabel(box);
             summary->setObjectName("layerSummary");
-            summary->setStyleSheet(problem.isEmpty() ? summaryStyleOf(operation) : theme::textColour(theme::error));
+            if (problem.isEmpty()) {
+                summary->setText(summaryOf(operation, shapes));
+                summary->setStyleSheet(summaryStyleOf(operation));
+            } else {
+                summary->setPixmap(icon(Icon::Problem, theme::error).pixmap(16, 16));
+            }
             box->setToolTip(problem);
             rows_.push_back({op, box, name, summary});
             // The base shape stays first and stays.

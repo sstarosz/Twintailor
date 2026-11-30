@@ -143,6 +143,11 @@ void draw(Icon which, Pen& d) {
         d.line({12, 2}, {12, 11});
         break;
     }
+    case Icon::Problem:  // a warning sign: a triangle with an exclamation mark
+        d.lines({{12, 3}, {22, 20}, {2, 20}, {12, 3}});
+        d.line({12, 9}, {12, 14});
+        d.dot({12, 17}, 0.5);
+        break;
     case Icon::Inactive: p.drawEllipse(QPointF(12, 12), 8, 8); d.line({6.5, 17.5}, {17.5, 6.5}); break;
     case Icon::Solid:  // the body filled in
         d.dot({12, 5}, 3);

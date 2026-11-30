@@ -14,7 +14,7 @@ card grew; so did the cards of newer layers that came to have a problem.
 - Seams stay above Layers.
 - No card changes its height with what it has to say. A seam's card says in a
   few words that it is broken, or how far apart it was left; a layer with a
-  problem has a red name and says "problem". The tooltip says why, and what to
+  problem has a red name and a warning sign. The tooltip says why, and what to
   do.
 
 ## Why

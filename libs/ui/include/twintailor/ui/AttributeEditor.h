@@ -5,9 +5,10 @@
 // click on its name closes it. The eye switches one off, dragging a name moves
 // the layer, the bin removes it, Alt+click on a name shows the panel as it was
 // at that step (Escape shows all steps again). A seam that is broken or left
-// open, and a layer with a problem, says so in red in few words, and its
-// tooltip says why: no card changes its height, so the eye of a layer stays
-// where it is on screen. Everything typed or clicked is only reported.
+// open says so in red in few words, a layer with a problem has a red name and
+// a warning sign, and the card's tooltip says why: no card changes its height,
+// so the eye of a layer stays where it is on screen. Everything typed or
+// clicked is only reported.
 //
 //   editor->show(doc, shapes, panel, viewedStep);
 //   connect(editor, &AttributeEditor::fieldTyped, ...);

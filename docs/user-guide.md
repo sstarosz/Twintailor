@@ -78,7 +78,7 @@ read from a mesh: it is +Z with Y up, and -Y with Z up, as Blender has it.
   back at. A layer switched off or on stays where it is on screen, to compare
   by clicking its eye again and again.
 - **A layer's problem**: a step that cannot be done, as one whose edge an
-  earlier step took away, has a red name and says "problem". Pointing at it
+  earlier step took away, has a red name and a warning sign. Pointing at it
   says why.
 - **A broken seam**: when a step takes away an edge a seam sews, the seam's
   card in the Attribute Editor says "Broken", and pointing at it says why. The
