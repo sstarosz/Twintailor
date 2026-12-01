@@ -296,7 +296,7 @@ void TableView::mouseReleaseEvent(QMouseEvent* event) {
         drag_.reset();
         // A click on a corner selects it. In the corner mode Ctrl adds too, as it does to edges and seams.
         const bool toggles = shift || (pickingCorners() && (event->modifiers() & Qt::ControlModifier));
-        emit gestured(session::SelectCorners{drag.grab.panel, {drag.grab.corner}, toggles ? session::Pick::Toggle : session::Pick::Replace});
+        emit gestured(session::SelectCorners{{{drag.grab.panel, drag.grab.corner}}, toggles ? session::Pick::Toggle : session::Pick::Replace});
     } else if (drag.grab.kind == Grab::Kind::Panel && drag.onClick) {
         drag_.reset();
         emit gestured(session::SelectPanel{drag.grab.panel, *drag.onClick});  // a click on a selected panel
@@ -313,14 +313,10 @@ std::optional<session::Gesture> TableView::boxTakes() const {
     if (pickingEdges()) return session::SelectEdges{session::edgesIn(edges_, from, to), how};
     if (pickingSeams()) return session::SelectSeams{session::seamsIn(seams_, from, to), how};
     if (pickingCorners()) {
-        const std::vector<session::TableCorner> taken = session::cornersIn(allCorners_, from, to, selected_);  // of one panel
-        if (taken.empty()) {
-            if (drag_->adds) return std::nullopt;
-            return session::SelectPanel{std::nullopt};  // a box away from every corner
-        }
-        std::vector<CornerRef> corners(taken.size());
-        std::ranges::transform(taken, corners.begin(), &session::TableCorner::corner);
-        return session::SelectCorners{taken.front().panel, std::move(corners), how};
+        const std::vector<session::TableCorner> taken = session::cornersIn(allCorners_, from, to);
+        std::vector<session::PanelCorner> corners(taken.size());
+        std::ranges::transform(taken, corners.begin(), [](const session::TableCorner& c) { return session::PanelCorner{c.panel, c.corner}; });
+        return session::SelectCorners{std::move(corners), how};
     }
     std::vector<PanelId> touched;
     for (const Drawn& d : drawn_)
@@ -330,10 +326,10 @@ std::optional<session::Gesture> TableView::boxTakes() const {
     if (!only || grouped() || touched != std::vector<PanelId>{only->panel}) return session::SelectPanels{std::move(touched), how};
     const auto [left, right] = std::minmax({from.x, to.x});
     const auto [low, high] = std::minmax({from.y, to.y});
-    std::vector<CornerRef> inside;
+    std::vector<session::PanelCorner> inside;
     for (const Vertex& v : only->pattern.vertices)
-        if (v.position.x >= left && v.position.x <= right && v.position.y >= low && v.position.y <= high) inside.push_back(v.name);
-    return session::SelectCorners{only->panel, std::move(inside), how};
+        if (v.position.x >= left && v.position.x <= right && v.position.y >= low && v.position.y <= high) inside.push_back({only->panel, v.name});
+    return session::SelectCorners{std::move(inside), how};
 }
 
 void TableView::clickOn(Vec2 at, bool adding) {

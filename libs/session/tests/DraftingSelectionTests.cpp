@@ -21,15 +21,15 @@ TEST_CASE("corners are picked to replace, to add or to toggle what is selected")
     Session session(doc, Threading::OneStepPerAdvance);
     Drafting drafting;
     const CornerRef a = rect.topRight(), b = rect.bottomRight(), c = rect.topLeft();
-    drafting.handle(session, SelectCorners{box, {a}, Pick::Replace});
-    drafting.handle(session, SelectCorners{box, {b, c}, Pick::Replace});
-    EXPECT((drafting.selection.corners == std::vector<CornerRef>{b, c}), "Replace leaves only what was picked");
-    drafting.handle(session, SelectCorners{box, {b}, Pick::Add});
+    drafting.handle(session, SelectCorners{{{box, a}}, Pick::Replace});
+    drafting.handle(session, SelectCorners{{{box, b}, {box, c}}, Pick::Replace});
+    EXPECT((drafting.selection.corners == std::vector<PanelCorner>{{box, b}, {box, c}}), "Replace leaves only what was picked");
+    drafting.handle(session, SelectCorners{{{box, b}}, Pick::Add});
     EXPECT((drafting.selection.corners.size() == 2), "Add of a corner already selected keeps it: a box over one corner does not take it out");
-    drafting.handle(session, SelectCorners{box, {a, b}, Pick::Add});
-    EXPECT((drafting.selection.corners == std::vector<CornerRef>{b, c, a}), "Add joins the new ones");
-    drafting.handle(session, SelectCorners{box, {b, rect.bottomLeft()}, Pick::Toggle});
-    EXPECT((drafting.selection.corners == std::vector<CornerRef>{c, a, rect.bottomLeft()}), "Toggle takes out the one selected and puts in the other");
+    drafting.handle(session, SelectCorners{{{box, a}, {box, b}}, Pick::Add});
+    EXPECT((drafting.selection.corners == std::vector<PanelCorner>{{box, b}, {box, c}, {box, a}}), "Add joins the new ones");
+    drafting.handle(session, SelectCorners{{{box, b}, {box, rect.bottomLeft()}}, Pick::Toggle});
+    EXPECT((drafting.selection.corners == std::vector<PanelCorner>{{box, c}, {box, a}, {box, rect.bottomLeft()}}), "Toggle takes out the one selected and puts in the other");
 }
 
 TEST_CASE("several panels are selected by Add and Toggle; the last one added is the one shown")
@@ -38,7 +38,7 @@ TEST_CASE("several panels are selected by Add and Toggle; the last one added is 
     Session session(row.doc, Threading::OneStepPerAdvance);
     Drafting drafting;
     drafting.handle(session, SelectPanel{row.a});
-    drafting.handle(session, SelectCorners{row.a, {OpRef<Rect>(session.document().operations(row.a)[0]).topRight()}, Pick::Replace});
+    drafting.handle(session, SelectCorners{{{row.a, OpRef<Rect>(session.document().operations(row.a)[0]).topRight()}}, Pick::Replace});
     drafting.handle(session, SelectPanel{row.b, Pick::Add});
     EXPECT((drafting.selection.panel == row.b && drafting.selection.others == std::vector<PanelId>{row.a}), "Add makes the clicked panel the shown one and keeps the other");
     EXPECT((drafting.selection.corners.empty()), "the corners belonged to the panel that is no longer shown");
@@ -129,7 +129,7 @@ TEST_CASE("selected corners stay with their panel: work on another panel lets go
     const OpRef<Line> line = doc.add(right, Line{.from = rect.bottomLeft(), .angle = 45_deg});
     Session session(doc, Threading::OneStepPerAdvance);
     Drafting drafting;
-    const auto withCorners = [&] { drafting.handle(session, SelectCorners{left, {leftRect.topRight()}, Pick::Replace}); };
+    const auto withCorners = [&] { drafting.handle(session, SelectCorners{{{left, leftRect.topRight()}}, Pick::Replace}); };
     const OutlinePoint bottom{.edge = rect.bottom(), .along = 0.5, .position = {}}, top{.edge = rect.top(), .along = 0.5, .position = {}};
     const std::vector<Gesture> work{BendEdge{right, rect.top()},      AddPointOn{right, bottom},     DrawLine{right, bottom, top},
                                     CutAway{right, line.line(), Cut::Side::Left}, SplitAt{right, line.line()}, MirrorAcross{right, rect.left()},
@@ -155,7 +155,7 @@ TEST_CASE("selected corners stay with their panel: work on another panel lets go
     // A corner dragged is a corner of the panel that is shown.
     withCorners();
     drag(drafting, session, MoveCorner{right, rect.bottomRight(), {}, DragPhase::Begin}, 1.0, 0.0);
-    EXPECT((drafting.selection.panel == right && drafting.selection.corners == std::vector<CornerRef>{rect.bottomRight()}), "dragged, it is selected on its panel");
+    EXPECT((drafting.selection.panel == right && drafting.selection.corners == std::vector<PanelCorner>{{right, rect.bottomRight()}}), "dragged, it is selected on its panel");
 }
 
 TEST_CASE("seams are selected to replace, to add or to toggle, and Delete removes them all as one undo step")
@@ -362,7 +362,7 @@ TEST_CASE("a selected edge that is gone counts for nothing, and a mirror refuses
 }
 
 // #271
-TEST_CASE("the corner mode selects corners of one panel at a time, and keeps no panel without a corner")
+TEST_CASE("the corner mode selects corners of any panels, and keeps no panel without a corner")
 {
     Row row;
     const OpRef<Rect> a(row.doc.operations(row.a)[0]), b(row.doc.operations(row.b)[0]);
@@ -374,18 +374,28 @@ TEST_CASE("the corner mode selects corners of one panel at a time, and keeps no 
     EXPECT((drafting.mode() == SelectionMode::Corner && drafting.tool == Tool::Select), "the corner mode, with the Select tool");
     EXPECT(drafting.selection.panels().empty(), "panels with no corner selected are let go");
 
-    drafting.handle(session, SelectCorners{row.a, {a.topRight()}, Pick::Toggle});
-    EXPECT((drafting.selection.panel == row.a && drafting.selection.corners == std::vector<CornerRef>{a.topRight()}), "a corner, with its panel");
-    drafting.handle(session, SelectCorners{row.a, {a.topLeft()}, Pick::Toggle});
+    drafting.handle(session, SelectCorners{{{row.a, a.topRight()}}, Pick::Toggle});
+    EXPECT((drafting.selection.panel == row.a && drafting.selection.corners == std::vector<PanelCorner>{{row.a, a.topRight()}}), "a corner, with its panel");
+    drafting.handle(session, SelectCorners{{{row.a, a.topLeft()}}, Pick::Toggle});
     EXPECT(drafting.selection.corners.size() == 2, "another of the same panel joins");
-    drafting.handle(session, SelectCorners{row.b, {b.topLeft()}, Pick::Toggle});
-    EXPECT((drafting.selection.panel == row.b && drafting.selection.corners == std::vector<CornerRef>{b.topLeft()}), "one of another panel takes their place");
-    drafting.handle(session, SelectCorners{row.b, {b.topLeft()}, Pick::Toggle});
+    drafting.handle(session, SelectCorners{{{row.b, b.topLeft()}}, Pick::Toggle});
+    EXPECT((drafting.selection.panel == row.b && drafting.selection.corners.size() == 3), "one of another panel joins them, and its panel is shown");
+    drag(drafting, session, MoveCorner{row.a, a.topLeft(), {}, DragPhase::Begin}, 0.0, 1.0);
+    EXPECT((drafting.selection.corners.size() == 3 && drafting.selection.panel == row.a), "dragging one of them keeps them all selected");
+    EXPECT((count<AdjustPoint>(session.document(), row.a) == 2 && count<AdjustPoint>(session.document(), row.b) == 1), "and moves them all");
+    EXPECT((session.undo() && count<AdjustPoint>(session.document(), row.b) == 0), "as one undo step");
+    drafting.handle(session, ChooseMode{SelectionMode::Panel});
+    EXPECT((drafting.selection.panel == row.a && drafting.selection.corners.size() == 2), "the panel mode keeps the shown panel's corners only");
+    drafting.handle(session, ChooseMode{SelectionMode::Corner});
+    drafting.handle(session, SelectCorners{{{row.b, b.topLeft()}}, Pick::Toggle});
+    drafting.handle(session, SelectCorners{{{row.b, b.topLeft()}}, Pick::Toggle});
+    EXPECT((drafting.selection.panel == row.a && drafting.selection.corners.size() == 2), "taken out again, the panel of one still selected is shown");
+    drafting.handle(session, SelectCorners{{{row.a, a.topRight()}, {row.a, a.topLeft()}}, Pick::Toggle});
     EXPECT((!drafting.selection.panel && drafting.selection.corners.empty()), "with the last one taken out, nothing is selected");
     const Outcome nothing = drafting.handle(session, DeleteSelection{});
     EXPECT((nothing.refused && session.document().panels().size() == 3), "so Delete removes no panel");
 
-    drafting.handle(session, SelectCorners{row.a, {a.topRight()}, Pick::Replace});
+    drafting.handle(session, SelectCorners{{{row.a, a.topRight()}}, Pick::Replace});
     drafting.handle(session, ChooseMode{SelectionMode::Panel});
     EXPECT((drafting.selection.panel == row.a && drafting.selection.corners.size() == 1), "the panel mode shows corners, and keeps them");
     drafting.handle(session, ChooseMode{SelectionMode::Corner});
@@ -419,7 +429,7 @@ TEST_CASE("in the corner mode a point added is selected, and Delete takes it out
     drafting.handle(session, DeleteSelection{});
     EXPECT(session.document().panels().size() == 3, "pressed again, it removes no panel");
 
-    drafting.handle(session, SelectCorners{row.a, {a.topRight()}, Pick::Replace});
+    drafting.handle(session, SelectCorners{{{row.a, a.topRight()}}, Pick::Replace});
     const Outcome refused = drafting.handle(session, DeleteSelection{});
     EXPECT((refused.refused && drafting.selection.corners.size() == 1), "a shape's own corner is not removed, and stays selected");
 }

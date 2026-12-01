@@ -119,18 +119,19 @@ void TableView::paintEvent(QPaintEvent*) {
     const session::SelectCorners* cornered = holding ? std::get_if<session::SelectCorners>(&holding->takes) : nullptr;
     const session::SelectPanels* panelled = holding ? std::get_if<session::SelectPanels>(&holding->takes) : nullptr;
     const bool selectedStay = !holding || holding->adds;
-    // Corners are of one panel at a time: a box that goes to another one drops them, adding or not.
-    const bool elsewhere = (cornered && selected_ != cornered->panel) ||
-                           (panelled && std::ranges::any_of(panelled->panels, [&](PanelId panel) { return selected_ != panel; }));
-    const bool cornersStay = selectedStay && !elsewhere;
+    // In the panel mode the corners are the chosen panel's: a box that takes another panel too drops them.
+    const bool cornersStay = selectedStay && !(panelled && std::ranges::any_of(panelled->panels, [&](PanelId panel) { return selected_ != panel; }));
     const auto drawnSelected = [&](SeamId seam) { return selectedStay && isLit(seam); };
 
     for (const Drawn& d : drawn_) {
-        const bool isChosen = cornered ? cornered->panel == d.panel : selectedStay && isSelected(d.panel);
+        // A box of corners in the panel mode leaves its panel chosen.
+        const bool isChosen = isSelected(d.panel) && (selectedStay || (cornered && !pickingCorners()));
+        const bool isTaken = panelled && std::ranges::contains(panelled->panels, d.panel);
         const QPolygonF outline = onScreen(outlinePoints(d.pattern));
         const QColor line = isChosen ? theme::selected : d.instance ? theme::instance : QColor(196, 199, 206);
-        QColor fill = line;
-        fill.setAlpha(isChosen ? 40 : 22);
+        // A panel a box would take is filled in the colour of what is lit.
+        QColor fill = isTaken ? theme::offered : line;
+        fill.setAlpha(isTaken ? 75 : isChosen ? 40 : 22);
         // The fill without smoothing, and the outline over its edge with it:
         // smoothing a fill of millions of pixels takes tens of milliseconds
         // when the panel fills a 4K table.
@@ -250,11 +251,11 @@ void TableView::paintEvent(QPaintEvent*) {
         }
         for (std::size_t i = 0; i < d->pattern.vertices.size(); ++i) {
             const Vertex& vertex = d->pattern.vertices[i];
-            paintCorner(p, toScreen(vertex.position), cornersStay && std::ranges::contains(corners_, vertex.name), !d->cornerLocks[i].empty());
+            paintCorner(p, toScreen(vertex.position), cornersStay && isFilled(d->panel, vertex.name), !d->cornerLocks[i].empty());
         }
     }
     if (pickingCorners()) paintCorners(p, cornersStay);
-    if (holding) paintTaken(p, holding->takes);
+    if (cornered) paintTaken(p, *cornered);
     paintGizmo(p);
 
     if (choosing_) paintChoice(p);
@@ -309,20 +310,12 @@ std::optional<TableView::Held> TableView::held() const {
     return Held{std::move(*takes), drag_.has_value() && drag_->adds};
 }
 
-void TableView::paintTaken(QPainter& p, const session::Gesture& takes) const {
+void TableView::paintTaken(QPainter& p, const session::SelectCorners& takes) const {
     p.setBrush(Qt::NoBrush);
-    if (const session::SelectPanels* panels = std::get_if<session::SelectPanels>(&takes)) {
-        QColor wide = theme::offered;
-        wide.setAlpha(150);
-        p.setPen(QPen(wide, 9, Qt::SolidLine, Qt::RoundCap));
-        for (const PanelId panel : panels->panels)
-            if (const Drawn* d = drawnOf(panel)) strokeSegments(p, onScreen(outlinePoints(d->pattern)), true);
-    } else if (const session::SelectCorners* corners = std::get_if<session::SelectCorners>(&takes)) {
-        p.setPen(QPen(theme::offered, 2.5));
-        if (const Drawn* d = drawnOf(corners->panel))
-            for (const Vertex& vertex : d->pattern.vertices)
-                if (std::ranges::contains(corners->corners, vertex.name)) p.drawEllipse(toScreen(vertex.position), 9, 9);  // ringed, as under the pointer
-    }
+    p.setPen(QPen(theme::offered, 2.5));
+    for (const auto& [panel, corner] : takes.corners)
+        if (const Drawn* d = drawnOf(panel); d && d->pattern.contains(corner))
+            p.drawEllipse(toScreen(d->pattern.position(corner)), 9, 9);  // ringed, as under the pointer
 }
 
 void TableView::paintPointedSeams(QPainter& p) const {
@@ -344,7 +337,7 @@ void TableView::paintCorners(QPainter& p, bool selectedStay) const {
         bool locked = false;
         for (std::size_t i = 0; onChosen && i < d->cornerLocks.size(); ++i)
             locked |= d->pattern.vertices[i].name == corner.corner && !d->cornerLocks[i].empty();
-        paintCorner(p, toScreen(corner.at), selectedStay && onChosen && std::ranges::contains(corners_, corner.corner), locked);
+        paintCorner(p, toScreen(corner.at), selectedStay && isFilled(corner.panel, corner.corner), locked);
     }
 }
 

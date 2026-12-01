@@ -214,8 +214,10 @@ read from a mesh: it is +Z with Y up, and -Y with Z up, as Blender has it.
   takes on the table: **panels** (key 1, as the program starts), **corners**
   (key 2), **edges** (key 3) or **seams** (key 4). In the corner mode every
   panel shows its corners: one is clicked or dragged without choosing its panel
-  first, and a box takes corners of one panel (the chosen one if it has any in
-  the box, else the one with the most). In the edge mode a click on an edge
+  first, and corners of several panels are selected, dragged and deleted
+  together, each drag or Delete one undo step. An instance's corner dragged with
+  the same one of its source only follows it. The docks show the panel of the
+  corner picked last. In the edge mode a click on an edge
   selects it. In the seam mode a click on a sewn edge, or on the dotted link
   between the ends of a seam, selects the seam; a box takes the seams by their
   sewn edges, not by their links. In these three, Shift or Ctrl adds one or, on
@@ -229,7 +231,8 @@ read from a mesh: it is +Z with Y up, and -Y with Z up, as Blender has it.
   every one.
 - **A box takes what it touches**, in every mode: a panel it reaches into, an
   edge or a seam's edge it holds or crosses, a corner inside it. While it is
-  dragged, what letting go would select is lit or ringed, and what is selected
+  dragged, what letting go would select shows: panels filled, edges lit, corners
+  ringed. What is selected
   stays marked only if it will stay selected, as with Shift or Ctrl.
 - **Selected edges** are thick and amber on the table, on one panel or on
   several. With two selected, the Sew tool's key (S) sews them as pieces lying
@@ -264,7 +267,7 @@ read from a mesh: it is +Z with Y up, and -Y with Z up, as Blender has it.
   on empty table that touches only that panel selects its corners inside it
   (Shift adds them to the ones already selected; Shift-click on a corner adds or
   takes it out); a click on empty table, or a box over nothing, chooses nothing.
-  The corner mode, above, takes the corners of any panel.
+  The corner mode, above, takes the corners of any panels.
 - **Along one axis**: Shift held while a corner (or the selected corners), a
   curve handle, or a panel (or the selected panels, by the panel or by the
   middle of the move gizmo) is dragged keeps it on the table's x or y,

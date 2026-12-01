@@ -48,7 +48,7 @@ TEST_CASE("a preview of a drag takes the place of the one before: it says how fa
 {
     Plain start;
     Editor editor(start.doc);
-    MoveCorners move{.panel = start.panel, .corners = {start.rect.topRight()}, .by = {0, 2}};
+    MoveCorners move{.corners = {{start.panel, start.rect.topRight()}}, .by = {0, 2}};
     const Edit first = editor.begin();
     REQUIRE(editor.preview(first, move));
     move.by = {0, 5};
@@ -72,8 +72,8 @@ TEST_CASE("an edit that is cancelled leaves nothing: neither a change nor someth
     Plain start;
     Editor editor(start.doc);
     const Edit drag = editor.begin();
-    REQUIRE(editor.preview(drag, MoveCorners{.panel = start.panel, .corners = {start.rect.topRight()}, .by = {3, 0}}));
-    REQUIRE(editor.preview(drag, MoveCorners{.panel = start.panel, .corners = {start.rect.topRight()}, .by = {6, 0}}));
+    REQUIRE(editor.preview(drag, MoveCorners{.corners = {{start.panel, start.rect.topRight()}}, .by = {3, 0}}));
+    REQUIRE(editor.preview(drag, MoveCorners{.corners = {{start.panel, start.rect.topRight()}}, .by = {6, 0}}));
     EXPECT((editor.cancel(drag)), "it is taken back");
     EXPECT((editor.document().operations(start.panel).size() == 1 && !editor.canUndo() && !editor.canRedo() && !editor.unsaved()), "as if it never was");
     EXPECT((!editor.cancel(drag) && !editor.editing(drag)), "the edit is over");
@@ -110,7 +110,7 @@ TEST_CASE("a preview takes the place of the preview before it and keeps what was
 {
     Plain start;
     Editor editor(start.doc);
-    const MoveCorners up{.panel = start.panel, .corners = {start.rect.topRight()}, .by = {0, 2}};
+    const MoveCorners up{.corners = {{start.panel, start.rect.topRight()}}, .by = {0, 2}};
     const Edit edit = editor.begin();
     REQUIRE(editor.preview(edit, up));
     REQUIRE(editor.run(edit, DuplicatePanels{.panels = {start.panel}}));

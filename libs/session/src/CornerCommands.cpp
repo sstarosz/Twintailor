@@ -32,13 +32,12 @@ std::optional<OpRef<AdjustPoint>> adjustmentOf(const Document& doc, PanelId pane
 } // namespace
 
 std::expected<Nothing, std::string> MoveCorners::apply(Document& doc, const Result& before) const {
-    const Vec2 own = turned(by, -doc.get(panel).angle);  // the movement in the panel's own coordinates
-    const std::expected<std::vector<MovingCorner>, std::string> moving = movableCorners(doc, before, panel, corners, own);
+    const std::expected<std::vector<MovingCorner>, std::string> moving = movableCorners(doc, before, corners, by);
     if (!moving) return std::unexpected(moving.error().empty() ? std::string("there is no such corner") : moving.error());
     for (const MovingCorner& m : *moving) {
-        const std::optional<OpRef<AdjustPoint>> kept = adjustmentOf(doc, panel, m.corner);
+        const std::optional<OpRef<AdjustPoint>> kept = adjustmentOf(doc, m.panel, m.corner);
         if (!kept) {
-            doc.add(panel, AdjustPoint{.corner = m.corner, .dx = Expr(m.by.x), .dy = Expr(m.by.y)});
+            doc.add(m.panel, AdjustPoint{.corner = m.corner, .dx = Expr(m.by.x), .dy = Expr(m.by.y)});
             continue;
         }
         const double x = *asNumber(doc.get(*kept).dx) + m.by.x, y = *asNumber(doc.get(*kept).dy) + m.by.y;
@@ -50,11 +49,15 @@ std::expected<Nothing, std::string> MoveCorners::apply(Document& doc, const Resu
 
 std::expected<Nothing, std::string> DeleteCorners::apply(Document& doc, const Result&) const {
     std::vector<OpId> points;
-    for (const CornerRef& corner : corners) {
+    for (const auto& [panel, corner] : corners) {
+        if (!doc.contains(panel)) continue;
         const OpId made = drawnSide(doc, panel, corner).corner.op;
         if (!doc.contains(made)) continue;
-        if (!(doc.panelOf(made) == panel))
-            return std::unexpected("This corner comes from the panel " + doc.get(doc.panelOf(made)).name + ". Change that panel instead.");
+        if (const PanelId owner = doc.panelOf(made); !(owner == panel)) {
+            // It goes with the owner's corner, if that is one of those to delete.
+            if (std::ranges::contains(corners, PanelCorner{owner, corner})) continue;
+            return std::unexpected("This corner comes from the panel " + doc.get(owner).name + ". Change that panel instead.");
+        }
         if (!std::holds_alternative<AddPoint>(doc.get(made)))
             return std::unexpected("This corner belongs to the " + layerName(made, doc) + " layer. Remove or change that layer instead.");
         if (!std::ranges::contains(points, made)) points.push_back(made);

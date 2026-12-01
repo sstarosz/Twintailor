@@ -47,7 +47,7 @@ TableView::TableView(QWidget* parent) : QWidget(parent) {
     });
 }
 
-void TableView::show(const Document& doc, const Result& shapes, std::optional<PanelId> selected, const std::vector<CornerRef>& corners, Tool tool,
+void TableView::show(const Document& doc, const Result& shapes, std::optional<PanelId> selected, const std::vector<session::PanelCorner>& corners, Tool tool,
                      const std::vector<PanelId>& others, const std::vector<SeamId>& chosenSeams, session::SelectionMode mode,
                      const std::vector<SeamSide>& chosenEdges) {
     // Painted again only if something drawn here changed: a panel carried in
@@ -55,7 +55,7 @@ void TableView::show(const Document& doc, const Result& shapes, std::optional<Pa
     const std::vector<SeamId> chosenBefore = chosenSeams_;
     const session::SelectionMode modeBefore = mode_;
     const std::optional<PanelId> selectedBefore = selected_;
-    const std::vector<CornerRef> cornersBefore = corners_;
+    const std::vector<session::PanelCorner> cornersBefore = corners_;
     const std::vector<PanelId> othersBefore = others_;
     const Vec2 groupPivotBefore = groupPivot_;
     const std::vector<Drawn> drawnBefore = std::move(drawn_);
@@ -135,6 +135,8 @@ std::vector<std::pair<Vec2, Vec2>> TableView::seamLinks() const {
     for (const session::TableSeam& seam : seams_) links.insert(links.end(), seam.links.begin(), seam.links.end());
     return links;
 }
+
+bool TableView::isFilled(PanelId panel, const CornerRef& corner) const { return std::ranges::contains(corners_, session::PanelCorner{panel, corner}); }
 
 bool TableView::isLit(SeamId seam) const { return std::ranges::contains(chosenSeams_, seam); }
 

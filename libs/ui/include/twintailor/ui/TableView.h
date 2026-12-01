@@ -20,9 +20,9 @@
 // ends nearest its two clicks, shown by dotted links before the second), Line
 // clicks two points on one outline, Cut and Split click an internal line.
 // In the other modes (session::SelectionMode) a click or a box takes corners of
-// any panel, which drag at once, or edges, or seams, and the one under the
+// any panels, which drag at once, or edges, or seams, and the one under the
 // pointer is ringed or lit. A box takes what it touches, and what it would take
-// is lit while it is held (boxTakes).
+// shows while it is held (boxTakes).
 // Holding Ctrl snaps to the grid; F frames every panel; Esc drops what is
 // half done, and then goes back to the panel mode. Delete removes the selected corners that were added with the
 // Point tool, or, with no corner selected, the selected panel; Ctrl+C
@@ -66,7 +66,7 @@ public:
     explicit TableView(QWidget* parent = nullptr);
     // What to show, and with which tool: another tool than before drops what was half done.
     // `selected` is the panel with handles and gizmo; `others` are panels selected with it.
-    void show(const Document& doc, const Result& shapes, std::optional<PanelId> selected, const std::vector<CornerRef>& corners, Tool tool,
+    void show(const Document& doc, const Result& shapes, std::optional<PanelId> selected, const std::vector<session::PanelCorner>& corners, Tool tool,
               const std::vector<PanelId>& others = {}, const std::vector<SeamId>& seams = {},
               session::SelectionMode mode = session::SelectionMode::Panel, const std::vector<SeamSide>& edges = {});
     // The cloth mesh to draw over the panels, or none. The table keeps a share of it.
@@ -257,6 +257,8 @@ private:
         bool adds = false;
     };
     std::optional<Held> held() const;
+    // Whether the corner is drawn filled: it is selected.
+    bool isFilled(PanelId panel, const CornerRef& corner) const;
     // Every panel's corners, in the corner mode; the selected ones filled if they stay selected.
     void paintCorners(QPainter& painter, bool selectedStay) const;
     // The selected edges, and over them the one a click would take, or those a box would.
@@ -264,8 +266,8 @@ private:
     void paintPointedSeams(QPainter& painter) const;
     // The seams drawn brighter: the one a click would take, one pointed at in a dock, and those a box would take.
     std::vector<const session::TableSeam*> pointedSeams() const;
-    // The panels' outlines or the corners that a box would take.
-    void paintTaken(QPainter& painter, const session::Gesture& takes) const;
+    // Rings round the corners that a box would take; the panels it would take are filled as they are drawn.
+    void paintTaken(QPainter& painter, const session::SelectCorners& takes) const;
     bool isLit(SeamId seam) const;
     void paintGizmo(QPainter& painter) const;
     // The gizmo's handle, a curve handle or a corner of the selected panel under a screen point;
@@ -322,7 +324,7 @@ private:
     void paintLengthEdit(QPainter& p);
     void placeEditor();  // by the label of the edge being typed, once the labels have places
     std::optional<PanelId> selected_;
-    std::vector<CornerRef> corners_;
+    std::vector<session::PanelCorner> corners_;
     std::vector<PanelId> others_;  // selected with `selected_`: drawn as selected
     Vec2 groupPivot_{};            // the middle of all the selected panels, where their gizmo stands
     bool isSelected(PanelId panel) const;

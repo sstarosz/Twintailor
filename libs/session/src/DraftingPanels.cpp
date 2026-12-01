@@ -58,12 +58,12 @@ Outcome Drafting::on(Session& session, const DeleteSelection& g) {
         refuse(outcome, "Nothing is selected. Click a panel, some of its corners or a seam, and press Delete again.");
         return outcome;
     }
-    if (g.wholePanels || selection.corners.empty() || !selection.panel || !doc.contains(*selection.panel)) {
+    if (g.wholePanels || selection.corners.empty()) {
         if (taken(session.run(DeletePanels{panels}), outcome))
             for (const PanelId panel : panels) drop(panel);
         return outcome;
     }
-    if (const auto done = session.run(DeleteCorners{.panel = *selection.panel, .corners = selection.corners}); !done)
+    if (const auto done = session.run(DeleteCorners{selection.corners}); !done)
         refuse(outcome, done.error());  // a sentence that says what to do instead
     else {
         selection.corners.clear();

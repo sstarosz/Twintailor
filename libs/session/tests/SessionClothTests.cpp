@@ -599,10 +599,10 @@ TEST_CASE("a corner dragged past the opposite side and back leaves the drape as 
     const std::vector<Vec3> draped = session.cloth().positions.at(0);
 
     const Edit drag = session.begin();
-    REQUIRE(session.preview(drag, MoveCorners{panel, {rect.topRight()}, {-60.0, 0.0}}));
+    REQUIRE(session.preview(drag, MoveCorners{{{panel, rect.topRight()}}, {-60.0, 0.0}}));
     session.update();
     REQUIRE(!session.mesh()->panels.at(0).problem.empty());
-    REQUIRE(session.preview(drag, MoveCorners{panel, {rect.topRight()}, {0.0, 0.0}}));
+    REQUIRE(session.preview(drag, MoveCorners{{{panel, rect.topRight()}}, {0.0, 0.0}}));
     session.update();
     session.commit(drag);
     session.update();

@@ -112,11 +112,12 @@ struct ScalePanel {
     double x{}, y{};
     DragPhase phase{};
 };
-// A click or a box dragged over corners of one panel. In the corner mode, taking
-// out its last selected corner lets the panel go too.
+// A click or a box dragged over corners: in the corner mode of any panels, in
+// the panel mode of one. The panel of the last one picked is shown. Replace with
+// none chooses no corner. In the corner mode, taking out the last selected corner
+// lets the panel go too.
 struct SelectCorners {
-    PanelId panel;
-    std::vector<CornerRef> corners;
+    std::vector<PanelCorner> corners;
     Pick how;
 };
 struct DrawRect {
@@ -284,11 +285,12 @@ public:
     void cancelTyping(Session& session);
 
     // What is selected. Windows read and set it as they please. `panel` is the
-    // one the docks show, the gizmo stands at and the corners belong to; `others`
-    // are the panels selected with it (Ctrl-click, a box with Ctrl).
+    // one the docks show and the gizmo stands at; `others` are the panels selected
+    // with it (Ctrl-click, a box with Ctrl). The corners are `panel`'s, or in the
+    // corner mode may be of several panels, `panel` one of them.
     struct Selection {
         std::optional<PanelId> panel;
-        std::vector<CornerRef> corners;  // of `panel`
+        std::vector<PanelCorner> corners;
         std::vector<PanelId> others;
         std::vector<SeamId> seams{};  // the selected seams; there are none while a panel is selected
         std::vector<SeamSide> edges{};  // the selected edges, as a seam names a panel's edge; none while a panel is

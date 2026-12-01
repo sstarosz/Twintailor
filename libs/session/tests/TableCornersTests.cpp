@@ -54,19 +54,13 @@ TEST_CASE("a click takes the nearest corner within reach; of two at one place, t
     EXPECT((other && other->panel == two.a), "whichever that is");
 }
 
-TEST_CASE("a box takes the corners inside it of one panel: the chosen one if it has any there, else the one with the most")
+// #277
+TEST_CASE("a box takes the corners inside it, of whichever panels")
 {
     const Touching two;
     const std::vector<TableCorner> corners = two.corners();
-    const auto of = [](const std::vector<TableCorner>& taken, PanelId panel) {
-        return std::ranges::all_of(taken, [&](const TableCorner& c) { return c.panel == panel; });
-    };
-    const std::vector<TableCorner> left = cornersIn(corners, {-1, 11}, {1, -1});
-    EXPECT((left.size() == 2 && of(left, two.a)), "a box over one side, from any two corners of it");
-    const std::vector<TableCorner> most = cornersIn(corners, {19, -1}, {41, 11});
-    EXPECT((most.size() == 4 && of(most, two.b)), "the panel with the most corners inside");
-    const std::vector<TableCorner> chosen = cornersIn(corners, {19, -1}, {41, 11}, two.a);
-    EXPECT((chosen.size() == 2 && of(chosen, two.a)), "the chosen panel, though it has fewer");
-    EXPECT((cornersIn(corners, {-1, -1}, {1, 1}, two.b).size() == 1), "a chosen panel with none inside does not count");
+    EXPECT(cornersIn(corners, {-1, 11}, {1, -1}).size() == 2, "a box over one side, from any two corners of it");
+    const std::vector<TableCorner> both = cornersIn(corners, {19, -1}, {41, 11});
+    EXPECT((both.size() == 6 && both.front().panel == two.a && both.back().panel == two.b), "where the panels meet, the corners of both");
     EXPECT(cornersIn(corners, {5, 2}, {15, 8}).empty(), "nothing inside");
 }

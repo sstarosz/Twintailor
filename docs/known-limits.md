@@ -87,8 +87,6 @@ What comes next is in the [roadmap](../ROADMAP.md).
 
 ## Editing
 
-- Corners are selected on one panel at a time, in the corner mode too: to move
-  corners of two panels, move each in turn.
 - Edges are selected on the table only: the 3D view neither selects nor shows
   them. Where two edges lie on one another, as of panels that touch on the
   table, a click takes one of them; a box takes both, and moving a panel

@@ -115,7 +115,7 @@ public:
     void showBodySeeThrough(bool seeThrough);  // the body drawn so that cloth inside it shows
     void markInstances(bool on);               // instances drawn violet in 3D; remembered by the program
     bool bodySeeThrough() const { return session_.bodySeeThrough(); }
-    const std::vector<CornerRef>& selectedCorners() const { return drafting_.selection.corners; }
+    const std::vector<session::PanelCorner>& selectedCorners() const { return drafting_.selection.corners; }
 
     // One frame: the session catches up and everything shown follows.
     // A timer calls it once for each picture the screen shows (every 4 ms at

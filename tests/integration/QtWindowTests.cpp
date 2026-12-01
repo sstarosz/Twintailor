@@ -6231,6 +6231,8 @@ QColor pixelAt(TableView* table, QPointF at) {
 // Amber, the selection's colour, and the paler colour of what is lit.
 bool amber(QColor c) { return c.red() > 200 && c.green() > 140 && c.blue() < 100; }
 bool lit(QColor c) { return c.red() > 150 && c.green() > 130 && c.red() > c.blue() + 25; }
+// A panel's inside filled in that colour, over what it was before.
+bool filled(QColor now, QColor before) { return now.red() > before.red() + 30 && now.red() > now.blue() + 15; }
 
 } // namespace
 
@@ -6240,16 +6242,16 @@ TEST_CASE("while a box is held the table lights what letting go selects, in ever
     SewnRow w;
     Shelf& shelf = *w.window.shelf();
     TableView* table = w.table();
-    const OpRef<Rect> a(w.doc().operations(w.left)[0]), b(w.doc().operations(w.middle)[0]);
-    const QPointF start = w.at(-5, 45), middleTop = w.at(65, 40);
+    const OpRef<Rect> a(w.doc().operations(w.left)[0]), b(w.doc().operations(w.middle)[0]), c(w.doc().operations(w.right)[0]);
+    const QPointF start = w.at(-5, 45);
 
     // Panels.
     EXPECT(!table->boxTakes(), "no box, nothing");
-    const QColor plain = pixelAt(table, middleTop);
+    const QColor plain = pixelAt(table, w.at(65, 20));
     press(table, start);
     pull(table, w.at(55, 35));
     EXPECT((held<session::SelectPanels>(table) && held<session::SelectPanels>(table)->panels == std::vector<PanelId>{w.left, w.middle}), "the panels the box touches");
-    EXPECT((lit(pixelAt(table, middleTop)) && !lit(plain)), "lit on the table");
+    EXPECT((filled(pixelAt(table, w.at(65, 20)), plain)), "filled on the table");
     EXPECT(!w.window.selected(), "and not selected yet");
     pull(table, w.at(105, 35));
     EXPECT(held<session::SelectPanels>(table)->panels.size() == 3, "grown");
@@ -6263,29 +6265,41 @@ TEST_CASE("while a box is held the table lights what letting go selects, in ever
     w.window.tick();
     press(table, start);
     pull(table, w.at(5, 35));
-    EXPECT((held<session::SelectCorners>(table) && held<session::SelectCorners>(table)->corners == std::vector<CornerRef>{a.topLeft()}), "the chosen panel's corner");
+    EXPECT((held<session::SelectCorners>(table) && held<session::SelectCorners>(table)->corners == std::vector<session::PanelCorner>{{w.left, a.topLeft()}}), "the chosen panel's corner");
     letGo(table, w.at(5, 35));
-    EXPECT(w.window.selectedCorners() == std::vector<CornerRef>{a.topLeft()}, "selected");
+    EXPECT((w.window.selectedCorners() == std::vector<session::PanelCorner>{{w.left, a.topLeft()}}), "selected");
 
     // Corners.
     shelf.action(session::SelectionMode::Corner)->trigger();
     click(table, w.at(0, 40));
     w.window.tick();
     EXPECT(amber(pixelAt(table, w.at(0, 40))), "the selected corner is amber");
-    press(table, w.at(45, 45));
-    pull(table, w.at(85, 35));
-    EXPECT((held<session::SelectCorners>(table) && held<session::SelectCorners>(table)->panel == w.middle && held<session::SelectCorners>(table)->corners.size() == 2),
-           "a panel's two top corners");
+    const auto takes = [&] { return held<session::SelectCorners>(table)->corners; };
+    const session::PanelCorner nearest{w.right, c.topLeft()}, far{w.middle, b.topRight()}, farther{w.middle, b.topLeft()};
+    press(table, w.at(110, 45));
+    pull(table, w.at(95, 35));
+    EXPECT((takes() == std::vector<session::PanelCorner>{nearest}), "a corner of the right panel");
     EXPECT(!amber(pixelAt(table, w.at(0, 40))), "a box that replaces the selection draws it as gone");
-    pull(table, w.at(55, 35));
-    EXPECT(held<session::SelectCorners>(table)->corners == std::vector<CornerRef>{b.topLeft()}, "shrunk to one");
-    pull(table, w.at(55, 35), Qt::ShiftModifier);
-    EXPECT(!amber(pixelAt(table, w.at(0, 40))), "also with Shift, since corners are of one panel at a time");
-    letGo(table, w.at(55, 35));
-    EXPECT((w.window.selected() == w.middle && w.window.selectedCorners() == std::vector<CornerRef>{b.topLeft()}), "selected");
+    pull(table, w.at(75, 35));
+    EXPECT((takes() == std::vector<session::PanelCorner>{far, nearest}), "grown to the left, it keeps that one and takes the middle panel's too");
+    pull(table, w.at(45, 35));
+    EXPECT((takes() == std::vector<session::PanelCorner>{far, farther, nearest}), "and all it goes over");
+    pull(table, w.at(75, 35), Qt::ShiftModifier);
+    EXPECT((takes().size() == 2 && amber(pixelAt(table, w.at(0, 40)))), "shrunk, with Shift: the selected one stays");
+    letGo(table, w.at(75, 35), Qt::ShiftModifier);
+    w.window.tick();
+    EXPECT((w.window.selectedCorners() == std::vector<session::PanelCorner>{{w.left, a.topLeft()}, far, nearest}), "all three selected, of three panels");
+    EXPECT((amber(pixelAt(table, w.at(0, 40))) && amber(pixelAt(table, w.at(80, 40))) && amber(pixelAt(table, w.at(100, 40)))), "and drawn so");
+    const auto height = [&](PanelId panel, const CornerRef& corner) { return w.window.session().editor().shapes()[panel].position(corner).y; };
+    const double was = height(w.left, a.topLeft());
+    drag(table, w.at(80, 40), w.at(80, 45));
+    w.window.tick();
+    EXPECT((height(w.left, a.topLeft()) > was + 4.0 && height(w.middle, b.topRight()) > was + 4.0 && height(w.right, c.topLeft()) > was + 4.0), "dragging one moves them all");
+    shelf.undo()->trigger();
+    EXPECT((!canUndo(w) && height(w.left, a.topLeft()) == was && height(w.right, c.topLeft()) == was), "in one undo step");
     press(table, w.at(45, 45));
     pull(table, w.at(47, 44));
-    EXPECT(held<session::SelectPanel>(table), "a box with nothing in it lets go of the selection");
+    EXPECT((held<session::SelectCorners>(table) && takes().empty()), "a box with nothing in it lets go of the selection");
     letGo(table, w.at(47, 44));
     EXPECT((!w.window.selected() && w.window.selectedCorners().empty()), "as it does");
 
@@ -6459,12 +6473,12 @@ TEST_CASE("in the corner mode a corner of any panel is clicked and dragged witho
     const Vec2 moved = placed(w.right, c.topRight());
     EXPECT_NEAR(moved.x, 135.0, 0.11);
     EXPECT_NEAR(moved.y, 45.0, 0.11);
-    EXPECT((w.window.selected() == w.right && w.window.selectedCorners() == std::vector<CornerRef>{c.topRight()}), "it is selected, with its panel");
+    EXPECT((w.window.selected() == w.right && w.window.selectedCorners() == std::vector<session::PanelCorner>{{w.right, c.topRight()}}), "it is selected, with its panel");
     shelf.undo()->trigger();
     EXPECT((!canUndo(w) && placed(w.right, c.topRight()).x == 130.0), "one undo step");
 
     click(w.table(), w.at(0, 40));
-    EXPECT((w.window.selected() == w.left && w.window.selectedCorners() == std::vector<CornerRef>{a.topLeft()}), "a click on another panel's corner");
+    EXPECT((w.window.selected() == w.left && w.window.selectedCorners() == std::vector<session::PanelCorner>{{w.left, a.topLeft()}}), "a click on another panel's corner");
     click(w.table(), w.at(0, 0), Qt::ShiftModifier);
     EXPECT(w.window.selectedCorners().size() == 2, "Shift-click adds");
     drag(w.table(), w.at(0, 40), w.at(-5, 40));
@@ -6474,7 +6488,7 @@ TEST_CASE("in the corner mode a corner of any panel is clicked and dragged witho
     shelf.undo()->trigger();
 
     drag(w.table(), w.at(-5, 35), w.at(55, 45));
-    EXPECT((w.window.selected() == w.left && w.window.selectedCorners().size() == 2), "a box over two panels takes the corners of one");
+    EXPECT(w.window.selectedCorners().size() == 3, "a box over two panels takes the corners of both");
     click(w.table(), w.at(15, 20));
     EXPECT((!w.window.selected() && w.window.selectedCorners().empty()), "a click away from every corner lets them go");
 

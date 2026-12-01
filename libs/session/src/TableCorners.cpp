@@ -1,6 +1,8 @@
 #include "twintailor/session/TableCorners.h"
 
 #include <algorithm>
+#include <array>
+#include <iterator>
 
 #include "twintailor/core/Drawing.h"
 
@@ -29,18 +31,12 @@ std::optional<TableCorner> cornerAt(std::span<const TableCorner> corners, Vec2 a
     return nearest;
 }
 
-std::vector<TableCorner> cornersIn(std::span<const TableCorner> corners, Vec2 corner, Vec2 opposite, std::optional<PanelId> chosen) {
-    const Bounds box{{std::min(corner.x, opposite.x), std::min(corner.y, opposite.y)}, {std::max(corner.x, opposite.x), std::max(corner.y, opposite.y)}};
-    // The corners are listed panel by panel, so each panel's are a run of them.
-    std::vector<TableCorner> taken, run;
-    for (std::size_t i = 0; i < corners.size(); ++i) {
-        const Vec2 at = corners[i].at;
-        if (at.x >= box.min.x && at.x <= box.max.x && at.y >= box.min.y && at.y <= box.max.y) run.push_back(corners[i]);
-        if (i + 1 < corners.size() && corners[i + 1].panel == corners[i].panel) continue;
-        if (!run.empty() && chosen == run.front().panel) return run;
-        if (run.size() > taken.size()) taken = std::move(run);
-        run.clear();
-    }
+std::vector<TableCorner> cornersIn(std::span<const TableCorner> corners, Vec2 corner, Vec2 opposite) {
+    const Bounds box = *bounds(std::array{corner, opposite});
+    std::vector<TableCorner> taken;
+    std::ranges::copy_if(corners, std::back_inserter(taken), [&](const TableCorner& one) {
+        return one.at.x >= box.min.x && one.at.x <= box.max.x && one.at.y >= box.min.y && one.at.y <= box.max.y;
+    });
     return taken;
 }
 
