@@ -14,6 +14,7 @@
 #include <vector>
 
 #include "twintailor/core/Avatar.h"
+#include "twintailor/core/Measurement.h"
 #include "twintailor/core/Operations.h"
 #include "twintailor/core/Units.h"
 
@@ -36,6 +37,9 @@ inline constexpr std::array<std::string_view, std::variant_size_v<OpData>> typeN
 // Units by their names in a file, in Unit's order; never renamed once released.
 inline constexpr std::array<std::string_view, 4> unitNames = {"length", "angle", "fraction", "none"};
 static_assert(std::to_underlying(Unit::None) == 3);
+// How a tape lies, by its names in a file, in TapeLie's order; never renamed once released.
+inline constexpr std::array<std::string_view, 2> lieNames = {"level", "across"};
+static_assert(std::to_underlying(TapeLie::Across) == 1);
 // Axes by their names in a file, in Axis's order; never renamed once released.
 inline constexpr std::array<std::string_view, 6> axisNames = {"x", "y", "z", "-x", "-y", "-z"};
 static_assert(std::to_underlying(Axis::MinusZ) == 5);

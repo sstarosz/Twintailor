@@ -26,6 +26,7 @@ twintailor_library(session
         src/Lengths.cpp
         src/Locks.cpp
         src/Offers.cpp
+        src/MeasureCommands.cpp
         src/OnTable.cpp
         src/PanelCommands.cpp
         src/PlacingCommands.cpp

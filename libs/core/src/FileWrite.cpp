@@ -154,6 +154,13 @@ std::string toText(const Document& doc, const SceneState& state) {
         write(out, seam.b.edge);
         add(out, " {:d}{}\n", seam.reversed, seam.on ? "" : " off");
     }
+    // A measurement that is to be placed again has no triangle.
+    for (MeasurementId id : doc.measurements()) {
+        const Measurement& measured = doc.get(id);
+        add(out, "measure {} {} {} {}", id.value, quoted(measured.name), lieNames[std::to_underlying(measured.lie)], measured.length);
+        if (measured.at) add(out, " {} {} {}", measured.at->triangle, measured.at->u, measured.at->v);
+        out += '\n';
+    }
     write(out, state);
     if (doc.avatar()) write(out, *doc.avatar());
     add(out, "{}\n", lastLine);

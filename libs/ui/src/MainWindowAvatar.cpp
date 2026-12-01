@@ -148,7 +148,14 @@ bool MainWindow::wear(const std::shared_ptr<const Avatar>& avatar) {
     const std::shared_ptr<const Avatar>& worn = session_.document().avatar();
     if (worn && *worn == *avatar) return true;  // the one that is on: nothing to change
     shelf_->simulate()->setChecked(false);      // the cloth starts again on another body
-    return answer(session_.run(session::SetAvatar{avatar}));
+    const auto toBePlaced = [this] {
+        const Document& doc = session_.document();
+        return std::ranges::count_if(doc.measurements(), [&](MeasurementId id) { return !doc.get(id).at; });
+    };
+    const auto before = toBePlaced();
+    if (!answer(session_.run(session::SetAvatar{avatar}))) return false;
+    if (toBePlaced() > before) say("This avatar has another shape: place the measurements on it again, with their Place buttons under Parameters.");
+    return true;
 }
 
 void MainWindow::openSample(std::size_t index) {

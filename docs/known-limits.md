@@ -201,6 +201,23 @@ What comes next is in the [roadmap](../ROADMAP.md).
 - After an avatar could not be made ready for the cloth (out of memory), the
   cloth waits until another avatar is put on or the program is started again.
 
+## Measuring
+
+- A measurement is the way round only: no length along the body, and no
+  straight distance.
+- It cannot be used in a formula yet.
+- Its number is listed under Parameters and said on the help line; none is
+  written on the body.
+- A level tape near the armpits goes round the arms too, where they join the
+  body.
+- A tape laid across takes the shortest way round through the spot: on the
+  trunk it may run aslant. Click level there.
+- Which spot a measurement is on cannot be changed except by Place, which only
+  a measurement that has none offers; else remove it and measure again.
+- On an avatar of 2 million triangles a tape across takes about half a second
+  to lay, and as long again for each measurement the first time they are drawn
+  after the file is opened.
+
 ## 3D view
 
 - The see-through body shows cloth inside or behind it, not the body inside

@@ -12,7 +12,8 @@
 // itself carries it too. Select (Q) shows no gizmo and only selects. While the
 // cloth plays, dragging it pulls it by the particle under the mouse,
 // whatever the tool; paused, only the Pull tool (H) does,
-// and Move carries the selected panel, drape and all (session::clothDrag). The
+// and Move carries the selected panel, drape and all (session::clothDrag). With
+// Measure (T) a click is for the body under it, with Shift across a limb. The
 // view only reports these; the main window hands them to session::Drafting.
 // While one button holds something another changes nothing, and Escape reports
 // that the drag of a panel or of the cloth is taken back.
@@ -155,6 +156,7 @@ private:
     Qt::MouseButton held_ = Qt::NoButton;  // the button that does it
     QPointF handAt_;
     QPointF pressedAt_;
+    TapeLie lie_ = TapeLie::Level;  // how a measurement clicked now would lie: Shift says across
     bool movedFromPress_ = false;  // the button held has moved beyond a click
 
     // The selected panel held, by a handle of its gizmo or by a spot on it

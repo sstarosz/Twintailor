@@ -9,6 +9,7 @@ twintailor_unit_tests(sim SOURCES
     ClothTests.cpp
     ExportTests.cpp
     LayoutTests.cpp
+    MeasureTests.cpp
     MeshTests.cpp
     NormalsTests.cpp
     ObjReadTests.cpp

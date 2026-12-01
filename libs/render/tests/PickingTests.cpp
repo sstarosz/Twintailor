@@ -103,3 +103,28 @@ TEST_CASE("a hand moved across the view keeps the spot it holds under the mouse"
     EXPECT((std::abs(after.x - now.x) < 1e-6 && std::abs(after.y - now.y) < 1e-6), "the moved spot is drawn under the mouse");
     EXPECT((std::abs(dot(*by, camera.toEye())) < 1e-9), "it moves in the plane facing the camera");
 }
+
+// #250
+TEST_CASE("the spot of the body under the mouse is found, whatever is in front of it")
+{
+    const OrbitCamera camera = level();
+    Scene scene;
+    Surface body = square(40.0f, 0.0f, std::nullopt);
+    scene.surfaces = {body, square(10.0f, 30.0f, PanelId{7})};  // cloth nearer the camera
+    const std::optional<PicturePoint> spot = pictureOf(camera.view(size), {5.0, 90.0, 0.0});
+    REQUIRE(spot.has_value());
+    const std::optional<SurfaceSpot> met = bodyAt(scene, camera.view(size), *spot);
+    REQUIRE(met);
+    // The spot is in the triangle, shares and all.
+    const auto at = [&](std::uint32_t corner) { return scene.surfaces[0].shownPoints()[scene.surfaces[0].shownTriangles()[met->triangle * 3 + corner]]; };
+    const double x = at(0).x + (at(1).x - at(0).x) * met->u + (at(2).x - at(0).x) * met->v;
+    const double y = at(0).y + (at(1).y - at(0).y) * met->u + (at(2).y - at(0).y) * met->v;
+    EXPECT((std::abs(x - 5.0) < 0.05 && std::abs(y - 90.0) < 0.05), "where the mouse is");
+    const std::optional<PicturePoint> through = pictureOf(camera.view(size), {0.0, 100.0, 30.0});
+    REQUIRE(through.has_value());
+    EXPECT(bodyAt(scene, camera.view(size), *through).has_value(), "behind cloth too");
+    scene.surfaces[0].nearestOnly = true;
+    scene.surfaces[0].colour.alpha = 0.35f;
+    EXPECT(bodyAt(scene, camera.view(size), *spot).has_value(), "and of a see-through body");
+    EXPECT((!bodyAt(scene, camera.view(size), {20, 20})), "beside the body, none");
+}

@@ -18,6 +18,7 @@ twintailor_unit_tests(session SOURCES
     LengthCommandsTests.cpp
     LengthsTests.cpp
     LocksTests.cpp
+    MeasureCommandsTests.cpp
     NamesTests.cpp
     OffersTests.cpp
     PanelCommandsTests.cpp

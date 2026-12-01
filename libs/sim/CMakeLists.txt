@@ -12,6 +12,7 @@ twintailor_library(sim
         src/ClothStep.cpp
         src/Export.cpp
         src/Layout.cpp
+        src/Measure.cpp
         src/Mesh.cpp
         src/Normals.cpp
         src/ObjRead.cpp

@@ -10,18 +10,20 @@ namespace twintailor::render {
 
 namespace {
 
-// The nearest triangle of the scene's surfaces the ray meets (Möller and Trumbore).
-// A see-through body is passed through: what shows behind it can be clicked.
+// The nearest triangle the ray meets (Möller and Trumbore) of the surfaces that count.
 struct Met {
     std::size_t surface;
+    std::size_t triangle;
     std::array<std::uint32_t, 3> corners;
     double distance;
+    double u, v;  // the shares of its second and third corners where it is met
 };
-std::optional<Met> nearestMet(const Scene& scene, const Ray& ray) {
+template <class Counts>
+std::optional<Met> nearestMet(const Scene& scene, const Ray& ray, const Counts& counts) {
     std::optional<Met> nearest;
     for (std::size_t s = 0; s < scene.surfaces.size(); ++s) {
         const Surface& surface = scene.surfaces[s];
-        if (surface.nearestOnly && !surface.panel) continue;
+        if (!counts(surface)) continue;
         const std::vector<Point>& points = surface.shownPoints();
         const std::vector<std::uint32_t>& triangles = surface.shownTriangles();
         const auto at = [&](std::uint32_t i) { return spaceOf(points[i]); };
@@ -39,23 +41,33 @@ std::optional<Met> nearestMet(const Scene& scene, const Ray& ray) {
             const double v = dot(ray.direction, q) / det;
             if (v < 0.0 || u + v > 1.0) continue;
             const double distance = dot(ac, q) / det;
-            if (distance > 0.0 && (!nearest || distance < nearest->distance)) nearest = Met{s, corners, distance};
+            if (distance > 0.0 && (!nearest || distance < nearest->distance)) nearest = Met{s, t / 3, corners, distance, u, v};
         }
     }
     return nearest;
 }
 
+// A see-through body is passed through: what shows behind it can be clicked.
+bool seen(const Surface& surface) { return !surface.nearestOnly || surface.panel; }
+
 } // namespace
 
+std::optional<SurfaceSpot> bodyAt(const Scene& scene, const View& view, PicturePoint at) {
+    // The body is the surface that shows no panel.
+    const std::optional<Met> met = nearestMet(scene, rayThrough(view, at), [](const Surface& surface) { return !surface.panel; });
+    if (!met) return std::nullopt;
+    return SurfaceSpot{static_cast<std::uint32_t>(met->triangle), met->u, met->v};
+}
+
 std::optional<PanelId> panelAt(const Scene& scene, const View& view, PicturePoint at) {
-    const std::optional<Met> met = nearestMet(scene, rayThrough(view, at));
+    const std::optional<Met> met = nearestMet(scene, rayThrough(view, at), seen);
     if (!met) return std::nullopt;
     return scene.surfaces[met->surface].panel;
 }
 
 std::optional<ClothHit> clothAt(const Scene& scene, const View& view, PicturePoint at) {
     const Ray ray = rayThrough(view, at);
-    const std::optional<Met> met = nearestMet(scene, ray);
+    const std::optional<Met> met = nearestMet(scene, ray, seen);
     if (!met || !scene.surfaces[met->surface].panel) return std::nullopt;  // nothing, or the body in front
     const Surface& surface = scene.surfaces[met->surface];
     const Vec3 spot = ray.from + ray.direction * met->distance;

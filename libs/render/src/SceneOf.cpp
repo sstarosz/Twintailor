@@ -6,6 +6,7 @@
 
 #include "Geometry.h"
 #include "twintailor/core/Find.h"
+#include "twintailor/sim/Measure.h"
 #include "twintailor/sim/Normals.h"
 
 namespace twintailor::render {
@@ -22,6 +23,8 @@ constexpr Colour seamColour{0.18F, 0.46F, 0.98F};
 constexpr Colour openColour{0.92F, 0.22F, 0.18F};  // the window's error red, deeper in the same way
 
 constexpr float seamWidth = 2.0F, selectedSeamWidth = 4.0F;      // a seam's edges, in pixels of the screen's own scale
+constexpr Colour tapeColour{0.2F, 0.75F, 0.45F};
+constexpr float tapeWidth = 2.5F, litTapeWidth = 4.5F;
 constexpr float threadWidth = 1.0F;                              // the lines from each particle to the one it is sewn to: thin, so a cross reads
 constexpr float threadAlpha = 0.75F;                             // many lie close together: a little of what is behind shows
 constexpr float seamLift = 0.5F;                             // cm
@@ -105,6 +108,28 @@ void addSeams(Scene& scene, const session::Session& session, const SceneOptions&
         if (Lines edges = edgesOf(doc.get(id), selectedColour, selectedSeamWidth); !edges.points.empty()) selected.push_back(std::move(edges));
     }
     for (Lines& lines : selected) scene.lines.push_back(std::move(lines));
+}
+
+// A line round the body for every measurement asked for that is placed on it.
+void addTapes(Scene& scene, const session::Session& session, const SceneOptions& options, BodyShape& body) {
+    const Document& doc = session.document();
+    for (const MeasurementId id : doc.measurements()) {
+        const Measurement& measured = doc.get(id);
+        const bool lit = options.litMeasurement == id;
+        if (!measured.at || (!options.measures && !lit)) continue;
+        const auto same = [&](const BodyShape::Laid& laid) { return laid.at == *measured.at && laid.lie == measured.lie; };
+        auto laid = std::ranges::find_if(body.tapes, same);
+        if (laid == body.tapes.end()) {
+            const std::optional<sim::Tape> tape = sim::tapeRound(*body.of, *measured.at, measured.lie);
+            laid = body.tapes.insert(body.tapes.end(), {*measured.at, measured.lie, tape ? pointsOf(tape->round) : std::vector<Point>{}});
+        }
+        Lines lines{.points = {},
+                    .colour = lit ? selectedColour : tapeColour,
+                    .width = (lit ? litTapeWidth : tapeWidth) * static_cast<float>(options.pixel),
+                    .lift = seamLift};
+        for (std::size_t i = 0; i < laid->round.size(); ++i) lines.points.insert(lines.points.end(), {laid->round[i], laid->round[(i + 1) % laid->round.size()]});
+        if (!lines.points.empty()) scene.lines.push_back(std::move(lines));
+    }
 }
 
 // The floor: a line every 10 cm for two metres around the middle, stronger every metre.
@@ -206,6 +231,8 @@ Scene sceneOf(const session::Session& session, const SceneOptions& options, Body
     addFloor(scene);
     if (!wire.points.empty()) scene.lines.push_back(std::move(wire));
     addSeams(scene, session, options);
+    // On the avatar's body only, which a body being chosen is not.
+    if (shown && !session.previewingBody()) addTapes(scene, session, options, kept);
     return scene;
 }
 

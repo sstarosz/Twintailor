@@ -241,7 +241,32 @@ void Document::move(OpId operation, std::size_t index) {
 
 // ---- The avatar -------------------------------------------------------------
 
-void Document::setAvatar(std::shared_ptr<const Avatar> avatar) { avatar_ = std::move(avatar); }
+void Document::setAvatar(std::shared_ptr<const Avatar> avatar) {
+    // A spot means the same place only on a body with the same triangles.
+    if (avatar_ && (!avatar || avatar->surface.triangles != avatar_->surface.triangles))
+        for (MeasurementEntry& e : measurements_) e.measurement.at.reset();
+    avatar_ = std::move(avatar);
+}
+
+// ---- Measurements -----------------------------------------------------------
+
+MeasurementId Document::add(Measurement measurement) {
+    const MeasurementId id{nextId_++};
+    measurements_.push_back({id, std::move(measurement)});
+    return id;
+}
+
+void Document::set(MeasurementId measurement, Measurement value) { known(find(measurements_, measurement), "measurement").measurement = std::move(value); }
+
+void Document::remove(MeasurementId measurement) {
+    if (drop(measurements_, measurement) == 0) unknown("measurement");
+}
+
+std::vector<MeasurementId> Document::measurements() const { return idsOf(measurements_); }
+
+bool Document::contains(MeasurementId measurement) const { return find(measurements_, measurement) != nullptr; }
+
+const Measurement& Document::get(MeasurementId measurement) const { return known(find(measurements_, measurement), "measurement").measurement; }
 
 // ---- Reading ----------------------------------------------------------------
 

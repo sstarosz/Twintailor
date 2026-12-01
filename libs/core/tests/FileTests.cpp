@@ -796,3 +796,23 @@ TEST_CASE("a formula deeper than any typed one saves and opens, and a far deeper
     REQUIRE(std::holds_alternative<FileError>(damaged));
     CHECK(std::get<FileError>(damaged).message == "a formula is nested too deeply");
 }
+
+// #250
+TEST_CASE("measurements are saved with their spots; one to be placed again is saved without")
+{
+    const std::string text = "twintailor 2\nnext 3\nmeasure 1 \"waist\" level 68.25 0 0.25 0.5\nmeasure 2 \"upper arm\" across 27\n"
+                             "avatar \"a\" 3 1\nv 0 0 0\nv 1 0 0\nv 0 1 0\nt 0 1 2\nend\n";
+    const std::variant<SavedScene, FileError> read = fromText(text);
+    REQUIRE(std::holds_alternative<SavedScene>(read));
+    const Document& doc = std::get<SavedScene>(read).document;
+    REQUIRE(doc.measurements().size() == 2);
+    const Measurement waist{.name = "waist", .lie = TapeLie::Level, .at = SurfaceSpot{0, 0.25, 0.5}, .length = 68.25};
+    EXPECT((doc.get(MeasurementId{1}) == waist), "the first with its spot, which reading the avatar after it leaves");
+    EXPECT((doc.get(MeasurementId{2}) == Measurement{.name = "upper arm", .lie = TapeLie::Across, .at = std::nullopt, .length = 27.0}), "the second without");
+    EXPECT(toText(doc) == text, "written back to the letter");
+
+    const auto refused = [](const std::string& line) { return std::holds_alternative<FileError>(fromText("twintailor 2\n" + line + "\nend\n")); };
+    EXPECT(refused("measure 1 \"a\" aslant 3"), "a way of lying that is not known");
+    EXPECT(refused("measure 1 \"a\" level 3 0 0.5"), "a spot that is cut short");
+    EXPECT(refused("measure 1 \"a\" level nan"), "a length that is no number");
+}

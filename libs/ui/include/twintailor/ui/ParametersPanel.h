@@ -1,20 +1,28 @@
 #pragma once
 // The document's parameters: a name and a value with its unit each, a
 // formula in teal, a bin to remove one, and a parameter's problem in red
-// under it. Typing and clicking are only reported.
+// under it. Below them the measurements of the body, if any: a name, how far
+// round, how the tape lies and a bin each; one that is to be placed again on a
+// new body says so and has a button for that. Typing and clicking are only
+// reported.
 //
 //   parameters->show(doc, shapes);
 //   connect(parameters, &ParametersPanel::valueTyped, ...);
 
 #include <QWidget>
+#include <optional>
+#include <vector>
 
 #include "twintailor/core/Document.h"
 #include "twintailor/core/Evaluate.h"
 #include "twintailor/session/Drafting.h"
 
+class QComboBox;
 class QGridLayout;
 class QLabel;
 class QLineEdit;
+class QToolButton;
+class QVBoxLayout;
 
 namespace twintailor::ui {
 
@@ -30,6 +38,12 @@ public:
     QLineEdit* nameField(Param parameter) const;
     QString problemShown(Param parameter) const;  // empty if none
     void remove(Param parameter);  // as a click on its bin
+    // A measurement's widgets, for tests; null if it is not shown.
+    QLineEdit* nameField(MeasurementId measurement) const;
+    QLabel* lengthLabel(MeasurementId measurement) const;
+    QComboBox* lieChoice(MeasurementId measurement) const;
+    QToolButton* placeButton(MeasurementId measurement) const;
+    QToolButton* removeButton(MeasurementId measurement) const;
 
 signals:
     void valueTyped(twintailor::Param parameter, QString text);
@@ -37,9 +51,28 @@ signals:
     void renamed(twintailor::Param parameter, QString name);
     void removeRequested(twintailor::Param parameter);
     void addRequested();
+    void measurementRenamed(twintailor::MeasurementId measurement, QString name);
+    void lieChosen(twintailor::MeasurementId measurement, twintailor::TapeLie lie);
+    void placeRequested(twintailor::MeasurementId measurement);
+    void measurementRemoved(twintailor::MeasurementId measurement);
+    // The measurement whose row the pointer is on; none: on no row.
+    void measurementPointed(std::optional<twintailor::MeasurementId> measurement);
 
 private:
+    void showMeasurements(const Document& doc);
     QGridLayout* grid_;
+    QVBoxLayout* measured_;
+    QLabel* measuredTitle_ = nullptr;
+    struct MeasureRow {
+        MeasurementId measurement;
+        QWidget* row = nullptr;
+        NameField* name = nullptr;
+        QLabel* length = nullptr;
+        QComboBox* lie = nullptr;
+        QToolButton* place = nullptr;
+        QToolButton* bin = nullptr;
+    };
+    std::vector<MeasureRow> measures_;
     struct Row {
         Param parameter;
         NameField* name = nullptr;

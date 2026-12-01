@@ -38,6 +38,28 @@ barely longer), and the unit in which the body is 120 to 230 cm tall, at
 unit tall) is taken in the nearest unit and scaled to 170 cm. Facing cannot be
 read from a mesh: it is +Z with Y up, and -Y with Z up, as Blender has it.
 
+## Measuring the body
+
+With **Measure** (T, on the Draft shelf), a click on the body in the 3D view
+measures how far **round** it is there, as a tape would lie: across hollows,
+and round the one limb that was clicked.
+
+- A click lays the tape **level**: waist, hips, a thigh.
+- **Shift-click** lays it **across** a limb, however the limb is held: an upper
+  arm, a wrist.
+
+Each click makes a measurement, listed under **Parameters** as `measure1` and
+on, with its length. There it can be renamed, laid the other way, or removed;
+all of these are undo steps. Its tape is drawn in green while the Measure tool
+is chosen, and the one whose row the pointer is on in amber. A click on the
+body works through the cloth on it; with the body hidden there is nothing to
+click. Escape, in the 3D view, goes back to Select.
+
+Measurements are saved with the pattern. On another avatar made of the same
+triangles (the same mesh, reshaped or scaled) each is measured again by
+itself. On any other it keeps its name and last length, shown greyed, until its
+**Place** button and a click on the new body say where it is measured.
+
 ## What it does
 
 ### Patterns

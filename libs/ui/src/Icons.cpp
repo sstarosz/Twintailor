@@ -105,6 +105,10 @@ void draw(Icon which, Pen& d) {
         p.drawPath(hand);
         break;
     }
+    case Icon::Measure:  // a tape's strip with its marks
+        p.drawRoundedRect(QRectF(2.5, 8, 19, 8), 1, 1);
+        for (const double x : {6.0, 10.0, 14.0, 18.0}) d.line({x, 8}, {x, 12});
+        break;
     case Icon::Undo: d.lines({{9, 14}, {4, 9}, {9, 4}}); {
         QPainterPath back; back.moveTo(4, 9); back.lineTo(15, 9); back.arcTo(QRectF(10, 9, 10, 10), 90, -180); back.lineTo(12, 19); p.drawPath(back);
     } break;

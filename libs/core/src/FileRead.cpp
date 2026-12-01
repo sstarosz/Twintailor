@@ -264,6 +264,7 @@ private:
             {"arrange", &Reader::readArrangement},
             {"op", &Reader::readOperation},
             {"seam", &Reader::readSeam},
+            {"measure", &Reader::readMeasurement},
             {"frozen", &Reader::readFrozen},
             {"hidden", &Reader::readHidden},
             {"hiddenseam", &Reader::readHiddenSeam},
@@ -393,6 +394,25 @@ private:
         }
         if (!doc_.contains(seam.a.panel) || !doc_.contains(seam.b.panel)) throw Problem{"a seam names a panel that is not in the file"};
         DocumentAccess::restore(doc_, id, std::move(seam));
+    }
+
+    void readMeasurement(Words& words) {
+        const MeasurementId id{fresh(words.id())};
+        Measurement measured;
+        measured.name = words.word();
+        const std::string lie = words.word();
+        const auto place = std::ranges::find(lieNames, lie);  // NOLINT(readability-qualified-auto): an iterator
+        if (place == lieNames.end()) throw Problem{std::format("\"{}\" is not a way of laying a tape this version knows", lie)};
+        measured.lie = static_cast<TapeLie>(place - lieNames.begin());
+        measured.length = words.real();
+        if (!words.done()) {
+            SurfaceSpot spot;
+            spot.triangle = static_cast<uint32_t>(words.count(mostOfAnAvatar));
+            spot.u = words.real();
+            spot.v = words.real();
+            measured.at = spot;
+        }
+        DocumentAccess::restore(doc_, id, std::move(measured));
     }
 
     // ---- How the scene was left ----
