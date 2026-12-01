@@ -58,6 +58,8 @@ public:
     QAction* redo() const { return redo_; }
     QAction* simulate() const { return simulate_; }  // checkable: running or paused
     QAction* reset() const { return reset_; }
+    // In the Simulate tab: drops the cloth of the selected panels only. The window enables it while a panel is selected.
+    QAction* resetSelected() const { return resetSelected_; }
     QAction* layout(ViewLayout which) const;
     QAction* mesh() const { return mesh_; }  // checkable: the cloth mesh drawn over the panels
     int tabCount() const;
@@ -104,6 +106,7 @@ private:
     QAction* redo_;
     QAction* simulate_;
     QAction* reset_;
+    QAction* resetSelected_;
     QAction* mesh_;
     QAction* instance_;
     QAction* mirroredInstance_;

@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <format>
+#include <numeric>
 
 #include "twintailor/core/Find.h"
 #include "SessionState.h"
@@ -46,10 +47,13 @@ const sim::ClothMesh& Session::shownMesh() const { return clothShown() ? *state_
 const sim::Placement& Session::shownPositions() const { return clothShown() ? state_->cloth.positions : state_->mesher.arranged(); }
 std::uint64_t Session::sceneVersion() const { return state_->sceneVersion; }
 
-bool Session::run(const ResetCloth&) {
+bool Session::run(const ResetCloth& command) {
     noteCommand(ResetCloth::logName);
     catchUp();  // the cloth kept is that of the state being left
     const bool there = clothShown();
+    // Naming every panel the cloth has is the Reset of all of it.
+    const auto named = [&](const sim::PanelMesh& made) { return std::ranges::contains(command.panels, made.panel); };
+    if (there && !command.panels.empty() && !std::ranges::all_of(state_->cloth.mesh->panels, named)) return resetPanels(command.panels);
     if (there) {
         keepDrape();
         const Edit reset = begin();
@@ -60,6 +64,47 @@ bool Session::run(const ResetCloth&) {
     }
     dropCloth();
     return there;
+}
+
+// The named panels go back where they are arranged; the others keep their positions, at rest. The cloth is at
+// rest from here, and the seams are drawn closed again: those of the panels reset, to the ones that keep their drape.
+bool Session::resetPanels(const std::vector<PanelId>& panels) {
+    const Simulation::News& cloth = state_->cloth;
+    const std::vector<sim::PanelMesh>& made = cloth.mesh->panels;
+    // Only a cloth made of the mesh that is arranged now can be set back by place.
+    if (cloth.mesh != state_->mesher.mesh()) return false;
+    const sim::Placement& arranged = state_->mesher.arranged();
+    std::vector<std::uint32_t> reset;
+    for (std::uint32_t i = 0; i < made.size(); ++i)
+        if (std::ranges::contains(panels, made[i].panel) && i < arranged.size() && i < cloth.positions.size() && arranged[i].size() == cloth.positions[i].size())
+            reset.push_back(i);
+    if (reset.empty()) return false;
+
+    keepDrape();
+    sim::Placement positions = cloth.positions;
+    for (const std::uint32_t i : reset) positions[i] = arranged[i];
+    std::vector<std::uint32_t> draped = cloth.draped;
+    if (!cloth.sewing) {  // seams closed: all of it counted as draped
+        draped.resize(made.size());
+        std::ranges::iota(draped, 0U);
+    }
+    std::erase_if(draped, [&](std::uint32_t i) { return std::ranges::contains(reset, i); });
+
+    const Edit step = begin();
+    editor_.addStep(step);
+    editor_.commit(step);  // not commit(): the log has the Reset already
+    state_->shownStep = editor_.step();
+    std::shared_ptr<const sim::ClothMesh> mesh = cloth.mesh;
+    const double time = cloth.time;
+    state_->drapes.keep(editor_, state_->shownStep, Drape{mesh, positions, time, true, draped, state_->scene.frozen});
+
+    state_->held.reset();
+    state_->pull.reset();
+    pauseForChange();  // now: a cloth that still runs would step on from the place it is put, and the panel would not be flat
+    state_->simulation->restore(mesh, positions, time, true, draped);
+    state_->clothPlaced = state_->mesher.places();
+    holdAsTold(std::move(mesh), std::move(positions), time, true, std::move(draped));
+    return true;
 }
 
 void Session::dropCloth() {

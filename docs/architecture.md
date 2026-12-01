@@ -185,7 +185,7 @@ they are in `tests/integration/`.
 - **Draped cloth keeps its weight and friction** while new seams close
   (`sim::Cloth::draped`); the drapes kept for undo and the file say which cloth
   is draped.
-- **Nothing starts a panel's cloth again but Reset**, and another avatar. A
+- **Nothing starts a panel's cloth again but Reset** (of some panels only, too: the others keep their drape), and another avatar. A
   panel moved in space takes its drape along (`sim::Motion`); undo and redo
   bring the drape back (`Session` keeps it per `Editor::step`, for states they
   can come to, the newest 64), an avatar's

@@ -10,7 +10,10 @@ What comes next is in the [roadmap](../ROADMAP.md).
 - One fabric for everything, with fixed properties; no pins in the window.
 - Pulling the cloth holds one particle; the cloth runs while it is held and
   stops again when it is let go, if it was paused.
-- Reset drops the whole cloth, not one panel's.
+- Reset the selected panels drops their cloth and leaves the others' drape, at
+  rest. The seams between a reset panel and the others are drawn closed again
+  from where the panels are, so a reset panel arranged far from them may pull
+  the draped ones a little before it settles.
 - Every change pauses the cloth, also one it does not see, such as a new name
   for a panel or a new parameter.
 - A panel arranged inside the body is pushed out fast as the cloth falls, as is

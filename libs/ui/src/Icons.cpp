@@ -122,6 +122,12 @@ void draw(Icon which, Pen& d) {
         d.lines({{4, 4}, {4, 9}, {9, 9}});
         break;
     }
+    case Icon::ResetSelected: {  // the reset arrow round a panel
+        QPainterPath around; around.moveTo(7, 5.8); around.arcTo(QRectF(4, 4, 16, 16), 125, 305); p.drawPath(around);
+        d.lines({{4, 4}, {4, 9}, {9, 9}});
+        p.drawRect(QRectF(9.5, 9.5, 5, 5));
+        break;
+    }
     case Icon::Body: p.drawEllipse(QPointF(12, 5), 3, 3); d.lines({{8, 10}, {16, 10}, {15, 21}, {9, 21}, {8, 10}}); break;
     case Icon::Mesh: p.drawRect(QRectF(3, 3, 18, 18)); d.line({3, 3}, {21, 21}); d.line({12, 3}, {12, 21}); d.line({3, 12}, {21, 12}); break;
     case Icon::Lengths: d.line({3, 12}, {21, 12}); d.line({3, 8}, {3, 16}); d.line({21, 8}, {21, 16}); break;
