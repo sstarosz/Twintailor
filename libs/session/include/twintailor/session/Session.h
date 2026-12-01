@@ -82,8 +82,9 @@ public:
     // False: there is nothing to take hold of, the hold is over (a new mesh, a
     // reset), or the edit is.
     bool preview(Edit edit, const PullCloth& pull);
-    // Takes the cloth off and stops it. False: there was no cloth, and there is
-    // no undo step.
+    // Takes the cloth off and stops it, or of the panels it names only (the
+    // others keep their drape, at rest). False: there was no cloth, or none of
+    // those panels has any, and there is no undo step.
     bool run(const ResetCloth& command);
     void commit(Edit edit);
     // The document and the drape are as before the edit. Says whether there was
@@ -234,6 +235,7 @@ private:
     void followAvatar();
     void keepDrape();  // the cloth as it hangs, for the state of the history it is of
     void dropCloth();  // stops the cloth and forgets it: no undo step
+    bool resetPanels(const std::vector<PanelId>& panels);  // ResetCloth of some panels
     void hang(const SavedDrape& drape);
     void holdAsTold(std::shared_ptr<const sim::ClothMesh> mesh, sim::Placement positions, double time, bool sewing, std::vector<std::uint32_t> draped);
     bool clothAsSaved() const;

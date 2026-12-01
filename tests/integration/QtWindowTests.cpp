@@ -6631,3 +6631,42 @@ TEST_CASE("a formula typed with a measurement's name follows it when the body is
     EXPECT_NEAR(w.doc().get(waist).length, 80.0, "round a cube of 20 cm");
     EXPECT_NEAR((w.window.session().editor().shapes()[made]), (41.0), "the parameter follows");
 }
+
+// #212
+TEST_CASE("Reset the selected panels takes only their cloth off; the others keep their drape, and undo brings it back", "[qt]")
+{
+    Window w;
+    const session::Session& session = w.window.session();
+    QAction* resetSelected = w.window.shelf()->resetSelected();
+    EXPECT(!resetSelected->isEnabled(), "with no panel selected there is nothing to choose");
+    w.window.select(w.panel("front"));
+    EXPECT(resetSelected->isEnabled(), "a selected panel enables it");
+
+    QAction* simulate = w.window.shelf()->simulate();
+    simulate->setChecked(true);
+    for (int i = 0; i < 30; ++i) w.window.tick();
+    simulate->setChecked(false);
+    w.window.tick();
+    REQUIRE(session.clothShown());
+    const auto indexOf = [&](PanelId panel) {
+        return static_cast<std::size_t>(std::ranges::find(session.cloth().mesh->panels, panel, &sim::PanelMesh::panel) - session.cloth().mesh->panels.begin());
+    };
+    const std::size_t front = indexOf(w.panel("front")), back = indexOf(w.panel("back"));
+    const sim::Placement hung = session.cloth().positions;
+    const sim::Placement arranged = sim::arranged(session.document(), *session.cloth().mesh);
+
+    resetSelected->trigger();
+    w.window.tick();
+    REQUIRE(session.clothShown());
+    EXPECT(w.window.helpLine().contains("keep their drape"), "the help line says the others kept theirs");
+    EXPECT((!simulate->isChecked() && w.window.shelf()->undo()->isEnabled()), "the cloth is paused, and there is a step to undo");
+    const auto same = [](const std::vector<Vec3>& a, const std::vector<Vec3>& b) {
+        return a.size() == b.size() && std::ranges::equal(a, b, [](Vec3 p, Vec3 q) { return length(p - q) == 0.0; });
+    };
+    EXPECT(same(session.cloth().positions[front], arranged[front]), "the selected panel is back where it is arranged");
+    EXPECT(same(session.cloth().positions[back], hung[back]), "the other keeps its drape");
+
+    w.window.shelf()->undo()->trigger();
+    w.window.tick();
+    EXPECT(same(session.cloth().positions[front], hung[front]), "undo brings the drape back");
+}

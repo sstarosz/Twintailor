@@ -10,6 +10,7 @@
 #include "Change.h"
 #include "Expect.h"
 #include "twintailor/session/Session.h"
+#include "twintailor/sim/Layout.h"
 #include "SessionHelpers.h"
 
 using namespace twintailor;
@@ -681,4 +682,58 @@ TEST_CASE("undone twice before the cloth has told of the first, each state keeps
     session.update();
     settle();
     EXPECT((apart(session.cloth().positions, once) < 1e-5), "the state between comes back as it was left");
+}
+
+// #212
+TEST_CASE("resetting the cloth of one panel puts that panel back where it is arranged and leaves the other's drape")
+{
+    Pair two;
+    Session session(two.start.doc, Threading::OneStepPerAdvance);
+    session.simulate(true);
+    for (int round = 0; round < 60 && (round == 0 || session.cloth().sewing); ++round) frames(session, 10);
+    session.simulate(false);
+    session.update();
+    REQUIRE((session.clothShown() && !session.cloth().sewing));
+    const sim::Placement hung = session.cloth().positions;
+    const double time = session.cloth().time;
+    const auto indexOf = [&](PanelId panel) {
+        return static_cast<std::size_t>(std::ranges::find(session.cloth().mesh->panels, panel, &sim::PanelMesh::panel) - session.cloth().mesh->panels.begin());
+    };
+    const std::size_t skirt = indexOf(two.start.panel), other = indexOf(two.other);
+    const sim::Placement arranged = sim::arranged(session.document(), *session.cloth().mesh);
+    REQUIRE(furthest({hung[other]}, {arranged[other]}) > 1.0);  // it has moved from where it was arranged
+
+    REQUIRE(session.run(ResetCloth{.panels = {two.other}}));
+    session.update();
+    REQUIRE(session.clothShown());
+    EXPECT(furthest({session.cloth().positions[other]}, {arranged[other]}) == 0.0, "the panel is back where it is arranged");
+    EXPECT(furthest({session.cloth().positions[skirt]}, {hung[skirt]}) == 0.0, "the other keeps its drape, particle for particle");
+    EXPECT((session.cloth().time == time && !session.simulating()), "the cloth is at rest, paused");
+    EXPECT((session.cloth().sewing && std::ranges::count(session.cloth().draped, static_cast<std::uint32_t>(other)) == 0 &&
+            std::ranges::count(session.cloth().draped, static_cast<std::uint32_t>(skirt)) == 1),
+           "the seam to the reset panel is drawn closed again, and only the other counts as draped");
+
+    REQUIRE(session.undo());
+    session.update();
+    EXPECT(furthest(session.cloth().positions, hung) == 0.0, "undo brings back the drape of both as it hung");
+    REQUIRE(session.redo());
+    session.update();
+    EXPECT(furthest({session.cloth().positions[other]}, {arranged[other]}) == 0.0, "redo resets the panel again");
+
+    session.simulate(true);
+    frames(session, 120);
+    EXPECT(furthest({session.cloth().positions[other]}, {arranged[other]}) > 1.0, "played, it drapes again");
+}
+
+TEST_CASE("resetting panels that have no cloth does nothing, and every panel the cloth has is a reset of all of it")
+{
+    Pair two;
+    Session session(two.start.doc, Threading::OneStepPerAdvance);
+    EXPECT(!session.run(ResetCloth{.panels = {two.other}}), "with no cloth there is nothing to reset");
+    session.simulate(true);
+    frames(session, 10);
+    EXPECT(!session.run(ResetCloth{.panels = {PanelId{999}}}), "nor for a panel that does not exist");
+    EXPECT(!session.undo(), "and no step is made of it");
+    REQUIRE(session.run(ResetCloth{.panels = {two.start.panel, two.other}}));
+    EXPECT(!session.clothShown(), "naming them all takes the whole cloth off");
 }

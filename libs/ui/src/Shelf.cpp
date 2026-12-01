@@ -123,6 +123,9 @@ Shelf::Shelf(QWidget* parent) : QWidget(parent) {
     });
     reset_ = new QAction(icon(Icon::Reset), "Reset the cloth", this);
     reset_->setToolTip("Reset the cloth  ·  drop it again from where the panels are placed");
+    resetSelected_ = new QAction(icon(Icon::Reset, theme::quiet), "Reset the selected panels", this);
+    resetSelected_->setToolTip("Reset the selected panels  ·  drop only their cloth again from where they are placed;\nthe other panels keep their drape");
+    resetSelected_->setEnabled(false);
 
     instance_ = new QAction(icon(Icon::Instance, theme::instance), "Instance", this);
     instance_->setToolTip("Instance  ·  a panel that follows the selected one entirely, sewn as it is.\nSeveral selected panels get one each.");
@@ -179,6 +182,7 @@ Shelf::Shelf(QWidget* parent) : QWidget(parent) {
     sew->addAction(sewAsSource_);
     QToolBar* simulate = row("Simulate");
     simulate->addAction(action(Tool::Pull));
+    simulate->addAction(resetSelected_);
     connect(tabs_, &QTabBar::currentChanged, rows_, &QStackedWidget::setCurrentIndex);
 
     // Under the menu, whichever tab is shown. More can be added at the end:

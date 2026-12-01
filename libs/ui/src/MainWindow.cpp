@@ -335,6 +335,7 @@ void MainWindow::refresh() {
     exportAction_->setEnabled(session_.hasGarment());
     for (QAction* onPanel : {shelf_->instance(), shelf_->mirroredInstance(), shelf_->bake(), shelf_->placeFromTable()}) onPanel->setEnabled(selected.has_value());
     const std::vector<PanelId> chosen = drafting_.selection.panels();
+    shelf_->resetSelected()->setEnabled(!chosen.empty());
     shelf_->sewAsSource()->setEnabled(std::ranges::any_of(chosen, [&](PanelId panel) { return doc.contains(panel) && doc.instanceOf(panel); }));
     parameters_->show(doc, shapes);
     // Looking back only at a step of the selected panel.

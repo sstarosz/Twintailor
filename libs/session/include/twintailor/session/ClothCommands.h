@@ -6,6 +6,7 @@
 
 #include <cstdint>
 #include <string_view>
+#include <vector>
 
 #include "twintailor/core/Document.h"
 #include "twintailor/core/Math.h"
@@ -33,10 +34,17 @@ struct PullCloth {
 // document and is one undo step: undo brings the drape back as it hung, and redo
 // takes it off again.
 //
+// With `panels`, only theirs is taken off: they are back where they are
+// arranged and the others keep their drape, at rest, their seams to the ones
+// reset drawn closed again.
+//
 //   session.run(ResetCloth{});
+//   session.run(ResetCloth{.panels = {sleeve}});
 //   session.undo();  // the drape is back at the next update()
 struct ResetCloth {
     static constexpr std::string_view logName = "ResetCloth";
+
+    std::vector<PanelId> panels{};  // none: all of them
 };
 
 } // namespace twintailor::session

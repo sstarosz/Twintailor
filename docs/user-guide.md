@@ -156,6 +156,11 @@ is said, as when a parameter is removed; undo brings it back.
   is an undo step: Ctrl+Z brings the drape back as it hung, and redo takes it
   off again. Undo and redo show the cloth as it was at that point of the
   history, so going back to a change made right after a Reset shows no cloth.
+  **Reset the selected panels** (Simulate tab, while a panel is selected) drops
+  the cloth of the selected panels only: they are back where they are arranged,
+  and the other panels keep their drape, at rest. The seams between them are
+  drawn closed again. It is an undo step too. Select every panel and it is a
+  Reset of all.
 - **Live link**: edit the pattern while the cloth is draped and it stays
   draped. A panel that cannot be made into cloth for a while (its outline
   crosses itself, say) comes back as it hung when the shape is put right.

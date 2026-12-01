@@ -65,6 +65,14 @@ void MainWindow::connectParts() {
         if (session_.run(session::ResetCloth{})) say("The cloth is reset. Undo (Ctrl+Z) brings it back as it hung.");
         shelf_->simulate()->setChecked(false);
     });
+    connect(shelf_->resetSelected(), &QAction::triggered, this, [this] {
+        if (session_.run(session::ResetCloth{.panels = selectedPanels()})) {
+            say("The cloth of the selected panels is reset; the others keep their drape. Undo (Ctrl+Z) brings it back as it hung.");
+            shelf_->simulate()->setChecked(false);
+        } else {
+            say("The selected panels have no cloth to reset. Simulate first, or select a panel that is draped.", true);
+        }
+    });
     connect(shelf_, &Shelf::layoutChosen, this, &MainWindow::setViewLayout);
     connect(outliner_, &Outliner::panelChosen, this, [this](PanelId panel) { select(panel); });
     connect(outliner_, &Outliner::seamChosen, this, [this](SeamId seam) { selectSeam(seam); });
