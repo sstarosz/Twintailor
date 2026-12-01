@@ -1,6 +1,8 @@
 #pragma once
-// Internal: putting things into a Document under ids that were chosen
-// earlier, which only reading a file needs. Included only by core/*.cpp.
+// Internal: what core asks of a Document beyond its verbs: putting things into
+// it under ids that were chosen earlier, which only reading a file needs, and
+// going through its parameters, which evaluation does. Included only by
+// core/*.cpp.
 
 #include <algorithm>
 #include <utility>
@@ -10,6 +12,9 @@
 namespace twintailor {
 
 struct DocumentAccess {
+    // Each with its id and its `parameter`, in the document's order: there may be
+    // very many, too many to look each up by its id.
+    static const auto& parameters(const Document& doc) { return doc.parameters_; }
     static uint32_t nextId(const Document& doc) { return doc.nextId_; }
     static void used(Document& doc, uint32_t id) { doc.nextId_ = std::max(doc.nextId_, id + 1); }
 

@@ -188,7 +188,7 @@ These come first when they collide with anything above.
 
 | # | Step | Size | Issues |
 | --- | --- | --- | --- |
-| 18 | **Crashes and files.** A failing mesh does not end the program. An avatar or a pattern too large for memory is refused, not a crash, and running out of memory leaves the panels as they were. A file cut short is reported. A long chain of parameters cannot overflow the stack. A huge avatar saves a file that opens. A power cut during a save keeps the old file | M | #193, #157, #194, #155, #154, #147, #215 |
+| 18 | **Done.** **Crashes and files.** A failing mesh does not end the program. An avatar or a pattern too large for memory is refused, not a crash, and running out of memory leaves the panels as they were. A file cut short is reported. A long chain of parameters cannot overflow the stack. A huge avatar saves a file that opens. A power cut during a save keeps the old file | M | #193, #157, #194, #155, #154, #147, #215 |
 | 19 | The window tests stop crashing as the program ends, and the Attribute Editor is tested with every section open | S | #165, #36 |
 
 ### Also in 0.2

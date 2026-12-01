@@ -6,11 +6,13 @@
 #include <format>
 #include <new>
 #include <optional>
+#include <ranges>
 #include <stdexcept>
 #include <utility>
 
 #include "twintailor/core/Fields.h"
 #include "twintailor/core/Find.h"
+#include "internal/DocumentAccess.h"
 #include "internal/ExprNode.h"
 #include "internal/Outline.h"
 #include "internal/Shapes.h"
@@ -59,7 +61,10 @@ Value compute(const ExprNode& n, const Parameter& parameter) {
 class Evaluator {
 public:
     explicit Evaluator(const Document& doc) : doc_(doc) {
-        for (const Param p : doc.parameters()) parameters_.push_back({p, State::Pending, 0.0});
+        const auto& entries = DocumentAccess::parameters(doc);
+        parameters_.reserve(entries.size());
+        for (std::size_t i = 0; i < entries.size(); ++i) parameters_.push_back({entries[i].id, i, State::Pending, 0.0});
+        std::ranges::sort(parameters_, {}, idNumber);
         for (const PanelId p : doc.panels()) panels_.push_back({p, State::Pending, {}});
     }
 
@@ -73,8 +78,8 @@ public:
 
     Result run() {
         for (const Param p : doc_.parameters()) (void)valueOf(p);  // each keeps its value, or reports why not
-        for (const ParameterState& s : parameters_)
-            if (s.state == State::Done) result_.values.push_back({s.parameter, s.value});
+        for (const Param p : doc_.parameters())
+            if (const ParameterState* s = stateOf(p); s && s->state == State::Done) result_.values.push_back({p, s->value});
         for (const PanelId panel : doc_.panels()) (void)patternOf(panel);  // an instance may have built it already
         for (PanelState& s : panels_) result_.panels.push_back({s.panel, std::move(s.pattern)});
         for (const SeamId id : doc_.seams()) {
@@ -103,9 +108,11 @@ private:
     enum class State { Pending, Running, Done, Failed };
     struct ParameterState {
         Param parameter;
+        std::size_t place;  // among the document's parameters
         State state;
         double value;
     };
+    static uint32_t idNumber(const ParameterState& s) { return s.parameter.value; }
     struct PanelState {
         PanelId panel;
         State state;
@@ -120,29 +127,61 @@ private:
 
     // ---- Parameters ----
 
-    Value valueOf(Param p) {
-        ParameterState* s = findBy(parameters_, p, &ParameterState::parameter);
-        if (!s) return fail("refers to a parameter that no longer exists");
-        const std::string& name = doc_.get(p).name;
-        switch (s->state) {
-        case State::Done: return s->value;
-        case State::Failed: return failedThrough(name);
-        case State::Running: return fail(std::format("circular reference through '{}'", name));
-        case State::Pending: break;
-        }
-        s->state = State::Running;
-        const Value v = eval(doc_.get(p).value);
-        if (v) {
-            s->state = State::Done;
-            s->value = *v;
-            return v;
-        }
-        s->state = State::Failed;
-        result_.errors.push_back({p, v.error()});
-        return failedThrough(name);
+    // The parameter's state; nullptr when the document has no such parameter.
+    // They are sorted by id: a search through all of them for each would take
+    // minutes where there are very many.
+    ParameterState* stateOf(Param p) {
+        const auto found = std::ranges::lower_bound(parameters_, p.value, {}, idNumber);
+        return found != parameters_.end() && found->parameter == p ? &*found : nullptr;
     }
 
-    static Value failedThrough(const std::string& name) { return fail(std::format("depends on '{}', which has an error", name)); }
+    const Parameter& parameterOf(const ParameterState& s) const { return DocumentAccess::parameters(doc_)[s.place].parameter; }
+
+    Value valueOf(Param p) {
+        if (ParameterState* s = stateOf(p); s && s->state == State::Pending) workOut(*s);
+        return asItStands(p);
+    }
+
+    // What a parameter says to a formula that uses it, once it is not waiting to
+    // be worked out.
+    Value asItStands(Param p) {
+        const ParameterState* s = stateOf(p);
+        if (!s) return fail("refers to a parameter that no longer exists");
+        if (s->state == State::Done) return s->value;
+        const std::string& name = parameterOf(*s).name;
+        if (s->state == State::Running) return fail(std::format("circular reference through '{}'", name));
+        return fail(std::format("depends on '{}', which has an error", name));
+    }
+
+    // Works out `first`, and before it the parameters its formula needs, from a
+    // list of those that wait: worked out each from inside the one that needs it,
+    // a long chain of them would run out of stack.
+    void workOut(ParameterState& first) {
+        std::vector<ParameterState*> waiting{&first};  // the one needed next is last
+        while (!waiting.empty()) {
+            ParameterState& s = *waiting.back();
+            s.state = State::Running;
+            ParameterState* needed = nullptr;
+            const Value v = compute(ExprAccess::node(parameterOf(s).value), [&](Param p) -> Value {
+                ParameterState* other = stateOf(p);
+                if (!other || other->state != State::Pending) return asItStands(p);
+                needed = other;
+                return fail({});  // gives this formula up until that one is worked out
+            });
+            if (needed) {
+                waiting.push_back(needed);
+                continue;
+            }
+            waiting.pop_back();
+            if (v) {
+                s.state = State::Done;
+                s.value = *v;
+            } else {
+                s.state = State::Failed;
+                result_.errors.push_back({s.parameter, v.error()});
+            }
+        }
+    }
 
     // ---- Expressions ----
 
@@ -181,15 +220,41 @@ private:
         PanelState* s = findBy(panels_, panel, &PanelState::panel);
         if (!s) return std::unexpected("the source panel no longer exists");
         if (s->state == State::Running) return std::unexpected("the panel is an instance of itself, directly or through other panels");
-        if (s->state == State::Pending) {
-            s->state = State::Running;
-            const int quiet = std::exchange(quiet_, 0);  // this is the panel's own build: report its problems
-            Pattern built = build(panel);
-            quiet_ = quiet;
-            s->pattern = std::move(built);
-            s->state = State::Done;
-        }
+        if (s->state == State::Pending) buildWithSources(*s);
         return &s->pattern;
+    }
+
+    // Builds a panel, and before it those it is an instance of, directly or
+    // through others, the farthest first: built each from inside the one that
+    // follows it, a long chain of them would run out of stack.
+    void buildWithSources(PanelState& wanted) {
+        std::vector<PanelState*> chain;
+        for (PanelState* next = &wanted; next && next->state == State::Pending;) {
+            next->state = State::Running;
+            chain.push_back(next);
+            const std::optional<PanelId> source = sourceOf(next->panel);
+            next = source ? findBy(panels_, *source, &PanelState::panel) : nullptr;
+        }
+        for (PanelState* panel : chain | std::views::reverse) {
+            const int quiet = std::exchange(quiet_, 0);  // this is the panel's own build: report its problems
+            Pattern built = build(panel->panel);
+            quiet_ = quiet;
+            panel->pattern = std::move(built);
+            panel->state = State::Done;
+        }
+    }
+
+    // The source of the panel's first step, if that step is an instance: the
+    // outline that building the panel asks for.
+    std::optional<PanelId> sourceOf(PanelId panel) const {
+        for (const OpId op : doc_.operations(panel)) {
+            if (!doc_.enabled(op)) continue;
+            const OpData& data = doc_.get(op);
+            if (const Mirror* mirror = std::get_if<Mirror>(&data); mirror && mirror->appliedLast) continue;
+            const Instance* instance = std::get_if<Instance>(&data);
+            return instance ? std::optional(instance->source) : std::nullopt;
+        }
+        return std::nullopt;
     }
 
     // Runs a panel's operations top to bottom. A failed operation is reported
