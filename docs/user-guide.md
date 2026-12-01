@@ -91,6 +91,12 @@ read from a mesh: it is +Z with Y up, and -Y with Z up, as Blender has it.
   near the ends that should meet. Over the second edge, dotted links show
   which ends will meet before you click. The twist button on a seam's card
   swaps them, and the card's bin removes the seam.
+- **A seam switched off** with the button at the right of its card sews
+  nothing: the cloth comes apart there when it plays, so you can see the drape
+  without it, or sew a garment one seam at a time. It is kept: faded on the
+  table, "off" on its card, marked on its row, saved with the file, and chosen
+  like any other seam. Panels still grow away from it, and an instance gets it switched
+  off.
 - **Instances come sewn**: an instance (or mirrored instance) is sewn as its
   source is, in the same undo step: a seam within the source is made within
   the instance, and a seam to a neighbour is made once the neighbour has an
@@ -208,7 +214,7 @@ read from a mesh: it is +Z with Y up, and -Y with Z up, as Blender has it.
   panels in either.
 - **Selected seams** are amber on the table and in 3D, their rows are marked in
   the Outliner, and the Attribute Editor shows their cards, where each can be
-  twisted or removed. While the pointer is on a seam's card, its two edges are lit on the
+  twisted, switched off or removed. While the pointer is on a seam's card, its two edges are lit on the
   table.
 - **Editing on the table**, and in 3D on the selected panels: Delete removes
   the selected seams, or the selected panels, or, with corners selected, the

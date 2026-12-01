@@ -230,6 +230,14 @@ TEST_CASE("an open seam is lined along both edges; a closed one has no lines unl
         moved = moved || std::abs(draped[0].points[i].y - flat[0].points[i].y) > 1.0f;
     EXPECT(moved, "which is not where the flat panels had it");
 
+    session.simulate(false);
+    REQUIRE(session.run(session::SwitchSeam{seam, false}));
+    session.update();
+    EXPECT(seams({}).empty(), "a seam switched off has no lines");
+    const std::vector<Lines> off = seams({.seams = {seam}});
+    REQUIRE(off.size() == 1);
+    EXPECT((off[0].colour.red == 1.0f && off[0].colour.blue < 0.5f && alongBothEdges(off[0])), "selected, its edges are amber, without threads");
+
     REQUIRE(tests::change(session, [&](Document& d) { d.remove(seam); }));
     session.update();
     EXPECT(seams({}).empty(), "a seam taken away has no line");

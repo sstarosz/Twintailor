@@ -6145,3 +6145,57 @@ TEST_CASE("a seam's card has a bin that removes that seam as one undo step", "[q
     w.window.tick();
     EXPECT((!w.doc().contains(w.first) && w.window.selectedSeams() == std::vector<SeamId>{w.second}), "the other stays, and selected");
 }
+
+// #253
+TEST_CASE("a seam is switched off and on with its card; off, it holds nothing and is drawn faded", "[qt]")
+{
+    SewnRow w;
+    w.window.select(w.middle);
+    const auto stitched = [&](SeamId seam) {
+        w.window.tick();
+        return std::ranges::count_if(w.window.session().mesh()->stitches, [&](const sim::Stitch& s) { return s.seam == seam; });
+    };
+    // How blue the table is on the second seam's edge of the right panel.
+    const auto blue = [&] {
+        QApplication::processEvents();
+        const QImage picture = w.table()->grab().toImage();
+        return qBlue(picture.pixel((w.onSecond() * picture.devicePixelRatio()).toPoint()));
+    };
+    const auto pressSwitch = [&] {
+        QWidget* card = w.card(w.second);
+        REQUIRE(card != nullptr);
+        auto* button = card->findChild<QToolButton*>("switch");
+        REQUIRE((button && button->isVisible()));
+        QTest::mouseClick(button, Qt::LeftButton);
+        w.window.tick();
+    };
+    // Whether the second seam's row shows that it is off.
+    const auto rowOff = [&] {
+        const QTreeWidgetItem* item = w.window.outliner()->topLevelItem(2)->child(1);
+        return !item->icon(0).isNull() && item->toolTip(0).contains("Switched off");
+    };
+    REQUIRE((stitched(w.second) > 0 && stitched(w.first) > 0));
+    const int bright = blue();
+    const int height = w.card(w.second)->height();
+    REQUIRE(!rowOff());
+
+    pressSwitch();
+    EXPECT((!w.doc().get(w.second).on && w.doc().get(w.first).on), "that seam is off");
+    EXPECT((stitched(w.second) == 0 && stitched(w.first) > 0), "it holds nothing; the other seam does");
+    EXPECT(blue() < bright - 60, "faded on the table");
+    EXPECT(rowOff(), "and its row says so");
+    QWidget* card = w.card(w.second);
+    EXPECT((card->findChild<QLabel*>("seamState")->text() == "off" && card->height() == height), "as does its card, which keeps its height");
+
+    w.window.select(std::nullopt);
+    w.seamMode();
+    click(w.table(), w.onSecond());
+    EXPECT(w.window.selectedSeams() == std::vector<SeamId>{w.second}, "a seam that is off is chosen as any other");
+
+    pressSwitch();
+    EXPECT((w.doc().get(w.second).on && stitched(w.second) > 0 && !rowOff()), "on again");
+    w.window.shelf()->undo()->trigger();
+    EXPECT(!w.doc().get(w.second).on, "undo switches it off again");
+    w.window.shelf()->undo()->trigger();
+    EXPECT((w.doc().get(w.second).on && !canUndo(w)), "each was one undo step");
+}

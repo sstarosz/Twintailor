@@ -75,6 +75,7 @@ public:
     std::vector<SeamId> seamsShown() const { return seams_; }
     void reverseSeam(SeamId seam, bool reversed);  // as a click on its twist button
     void removeSeam(SeamId seam);                  // as a click on its bin
+    void switchSeam(SeamId seam, bool on);         // as a click on its switch
     ValueField* field(OpId layer, FieldId id) const;  // of an open layer
     ValueField* spaceField(session::SpaceField field) const;
     ValueField* tableField(session::TableField field) const;
@@ -110,6 +111,7 @@ signals:
     void instanceMirroredChanged(twintailor::OpId layer, bool mirrored);
     void seamReversed(twintailor::SeamId seam, bool reversed);
     void seamRemoved(twintailor::SeamId seam);
+    void seamSwitched(twintailor::SeamId seam, bool on);
     // The pointer is on a seam's card, or (empty) has left it.
     void seamHovered(std::optional<twintailor::SeamId> seam);
     // An operation chosen from the "+ Add operation" list.
@@ -165,7 +167,7 @@ private:
         QString gathered;         // the state's words while the seam is not left open
         QString about;            // the tooltip then: why it is broken, and which edges it sews
         QString open;             // why it is left open and what to do; empty while it is not
-        bool broken = false, uneven = false;
+        bool broken = false, uneven = false, off = false;
     };
     std::vector<SeamCard> seamCards_;  // in the order of seams_
     std::vector<sim::OpenSeam> openSeams_;

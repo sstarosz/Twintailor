@@ -16,7 +16,7 @@
 namespace twintailor::session {
 
 // Two edges sewn together. Refused if they are sewn together already, either
-// way round.
+// way round, by a seam that is on or off.
 struct AddSeam {
     static constexpr std::string_view logName = "AddSeam";
 
@@ -36,6 +36,18 @@ struct SetSeamReversed {
 
     SeamId seam;
     bool reversed{};
+
+    using Done = Nothing;
+    static constexpr ChangeRules rules() { return {}; }
+    std::expected<Done, std::string> apply(Document& doc, const Result& before) const;
+};
+
+// A seam switched on or off (Seam::on).
+struct SwitchSeam {
+    static constexpr std::string_view logName = "SwitchSeam";
+
+    SeamId seam;
+    bool on{};
 
     using Done = Nothing;
     static constexpr ChangeRules rules() { return {}; }

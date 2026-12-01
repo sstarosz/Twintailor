@@ -47,8 +47,9 @@ constexpr Colour behind(Colour front) { return {front.red * 0.58F, front.green *
 // which end meets which (a twisted seam's lines cross). A closed seam has none,
 // so that the cloth is seen as it will be, unless it is the selected one, which
 // is in amber and comes last, to lie on top. One the cloth could not close is
-// lined in red. A seam switched off has none either, and a hidden panel's side
-// of a seam is left out with the lines to it.
+// lined in red. A hidden seam has no lines, and a hidden panel's side of a seam
+// is left out with the lines to it. A seam that is off holds nothing: it is
+// lined only while selected, along its edges, in amber.
 void addSeams(Scene& scene, const session::Session& session, const SceneOptions& options) {
     const Document& doc = session.document();
     const sim::ClothMesh& mesh = session.shownMesh();
@@ -57,13 +58,27 @@ void addSeams(Scene& scene, const session::Session& session, const SceneOptions&
     const auto placed = [&](std::size_t panel, std::uint32_t point) {
         return panel < positions.size() && panel < mesh.panels.size() && positions[panel].size() == mesh.panels[panel].points.size() && point < positions[panel].size();
     };
+    // The lines along both sewn edges, where the cloth has them.
+    const auto edgesOf = [&](const Seam& seam, Colour colour, float width) {
+        Lines edges{.points = {}, .colour = colour, .width = width * pixel, .lift = seamLift};
+        for (const SeamSide& side : {seam.a, seam.b}) {
+            const sim::PanelMesh* panel = mesh.find(side.panel);
+            if (!panel || !session.panelShown(side.panel)) continue;
+            const auto i = static_cast<std::size_t>(panel - mesh.panels.data());
+            const sim::EdgeParticles* along = panel->along(side.edge);
+            if (!along || i >= positions.size() || positions[i].size() != panel->points.size()) continue;
+            for (std::size_t k = 1; k < along->points.size(); ++k)
+                edges.points.insert(edges.points.end(), {pointOf(positions[i][along->points[k - 1]]), pointOf(positions[i][along->points[k]])});
+        }
+        return edges;
+    };
     std::vector<Lines> selected;
     // A seam's stitches follow each other.
     const auto ofOneSeam = [](const sim::Stitch& a, const sim::Stitch& b) { return a.seam == b.seam; };
     for (const auto& stitches : mesh.stitches | std::views::chunk_by(ofOneSeam)) {
         const SeamId id = stitches.front().seam;
-        // A mesh a few frames old may name a seam that is gone.
-        if (!doc.contains(id) || !session.seamShown(id)) continue;
+        // A mesh a few frames old may name a seam that is gone, or off by now.
+        if (!doc.contains(id) || !doc.get(id).on || !session.seamShown(id)) continue;
         const bool chosen = std::ranges::contains(options.seams, id);
         const bool leftOpen = findBy(session.cloth().open, id, &sim::OpenSeam::seam) != nullptr;
         const Colour colour = chosen ? selectedColour : leftOpen ? openColour : seamColour;
@@ -78,22 +93,16 @@ void addSeams(Scene& scene, const session::Session& session, const SceneOptions&
                 threads.points.insert(threads.points.end(), {pointOf(a), pointOf(b)});
         }
         if (closed && !chosen) continue;
-        Lines edges{.points = {}, .colour = colour, .width = (chosen ? selectedSeamWidth : seamWidth) * pixel, .lift = seamLift};
-        const Seam& seam = doc.get(id);
-        for (const SeamSide& side : {seam.a, seam.b}) {
-            const sim::PanelMesh* panel = mesh.find(side.panel);
-            if (!panel || !session.panelShown(side.panel)) continue;
-            const auto i = static_cast<std::size_t>(panel - mesh.panels.data());
-            const sim::EdgeParticles* along = panel->along(side.edge);
-            if (!along || i >= positions.size() || positions[i].size() != panel->points.size()) continue;
-            for (std::size_t k = 1; k < along->points.size(); ++k)
-                edges.points.insert(edges.points.end(), {pointOf(positions[i][along->points[k - 1]]), pointOf(positions[i][along->points[k]])});
-        }
+        Lines edges = edgesOf(doc.get(id), colour, chosen ? selectedSeamWidth : seamWidth);
         for (Lines* lines : {&edges, &threads}) {
             if (lines->points.empty()) continue;
             if (chosen) selected.push_back(std::move(*lines));
             else scene.lines.push_back(std::move(*lines));
         }
+    }
+    for (const SeamId id : options.seams) {
+        if (!doc.contains(id) || doc.get(id).on || !session.seamShown(id)) continue;
+        if (Lines edges = edgesOf(doc.get(id), selectedColour, selectedSeamWidth); !edges.points.empty()) selected.push_back(std::move(edges));
     }
     for (Lines& lines : selected) scene.lines.push_back(std::move(lines));
 }

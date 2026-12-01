@@ -75,3 +75,35 @@ TEST_CASE("instances are sewn as their sources are; with nothing to add it says 
     const auto full = editor.run(SewInstances{copies->panels});
     EXPECT((!full && full.error().find("Nothing to add") == 0 && editor.version() == version), "all there");
 }
+
+TEST_CASE("a seam is switched off and on, each as one undo step; sewing its edges again says to switch it on")
+{
+    Document doc;
+    const PanelId a = doc.add(Panel{.name = "a"});
+    const OpRef<Rect> first = doc.add(a, Rect{.width = 20_cm, .height = 30_cm});
+    const PanelId b = doc.add(Panel{.name = "b", .at = {40, 0}});
+    const OpRef<Rect> second = doc.add(b, Rect{.width = 20_cm, .height = 30_cm});
+    const SeamId seam = doc.add(Seam{.a = {a, first.right()}, .b = {b, second.left()}});
+    Editor editor(doc);
+    REQUIRE(editor.run(SwitchSeam{seam, false}));
+    EXPECT((!editor.document().get(seam).on), "off");
+    const auto again = editor.run(AddSeam{editor.document().get(seam)});
+    EXPECT((!again && again.error().find("switched off") != std::string::npos && editor.document().seams().size() == 1),
+           "the same edges are not sewn twice, and the way back is named");
+    REQUIRE(editor.run(SwitchSeam{seam, true}));
+    EXPECT((editor.document().get(seam).on), "on");
+    EXPECT((editor.undo() && !editor.document().get(seam).on && editor.undo() && editor.document().get(seam).on && !editor.canUndo()), "one undo step each");
+}
+
+TEST_CASE("an instance's seam is copied off from a source's seam that is off")
+{
+    Document doc;
+    const PanelId tube = doc.add(Panel{.name = "tube"});
+    const OpRef<Rect> rect = doc.add(tube, Rect{.width = 30_cm, .height = 60_cm});
+    doc.add(Seam{.a = {tube, rect.left()}, .b = {tube, rect.right()}, .on = false});
+    const PanelId other = doc.add(Panel{.name = "other"});
+    doc.add(other, Instance{.source = tube});
+    const std::vector<SeamId> added = doc.sewAsSource(other);
+    REQUIRE(added.size() == 1);
+    EXPECT(!doc.get(added.front()).on, "sewn as its source is");
+}

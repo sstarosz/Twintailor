@@ -28,7 +28,7 @@ std::vector<TableSeam> tableSeams(const Document& doc, const Result& shapes) {
     std::vector<TableSeam> seams;
     for (const SeamId id : doc.seams()) {
         const Seam& seam = doc.get(id);
-        TableSeam placed{.seam = id, .sides = {}, .links = {}};
+        TableSeam placed{.seam = id, .sides = {}, .links = {}, .on = seam.on};
         for (const SeamSide& side : {seam.a, seam.b}) {
             const PanelResult* result = findBy(shapes.panels, side.panel, &PanelResult::panel);
             if (!result || !doc.contains(side.panel) || !result->pattern.contains(side.edge)) continue;

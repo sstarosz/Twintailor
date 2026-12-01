@@ -17,6 +17,7 @@ namespace {
 constexpr int panelRole = Qt::UserRole + 1;
 constexpr int baseOnlyRole = Qt::UserRole + 2;  // a panel kept as a base for instances, not cut from cloth
 constexpr int seamRole = Qt::UserRole + 3;
+constexpr int offRole = Qt::UserRole + 4;  // a seam that is switched off
 constexpr int failedRole = Qt::UserRole + 4;  // a panel with a problem in one of its steps
 
 // What a panel is, for its icon: an instance follows another; a mirror makes two halves.
@@ -232,7 +233,7 @@ void Outliner::showSeamRows() {
         any = any || shown;
         item->setIcon(eyeColumn, icon(shown ? Icon::Eye : Icon::EyeShut, theme::quiet));
         item->setToolTip(eyeColumn, shown ? "Its lines are shown in 3D while it is open or selected. Click to hide them." : "Hidden in 3D. Click to show it.");
-        item->setForeground(0, shown ? theme::seam : theme::quiet);
+        item->setForeground(0, shown && !item->data(0, offRole).toBool() ? theme::seam : theme::quiet);
     }
     const bool none = seams_->childCount() == 0;
     seams_->setIcon(eyeColumn, none ? QIcon() : icon(any ? Icon::Eye : Icon::EyeShut, theme::quiet));
@@ -292,6 +293,7 @@ void Outliner::show(const Document& doc, const Result& shapes, std::optional<Pan
         const Seam& sewn = doc.get(id);
         signature += "|s" + std::to_string(id.value) + nameOf(Reference(sewn.a.edge), doc) + nameOf(Reference(sewn.b.edge), doc);
         for (const SeamSide& side : {sewn.a, sewn.b}) signature += doc.contains(side.panel) ? doc.get(side.panel).name : "?";
+        if (!sewn.on) signature += "o";
     }
     // Rows the user has been typing in, or has selected, are not as the document has them.
     // Of several seams, the one chosen last is the current row.
@@ -326,7 +328,10 @@ void Outliner::show(const Document& doc, const Result& shapes, std::optional<Pan
         };
         auto* item = new QTreeWidgetItem(seams_, {QString::fromStdString(side(sewn.a) + "  ↔  " + side(sewn.b))});
         item->setData(0, seamRole, id.value);
-        item->setToolTip(0, QString::fromStdString(nameOf(Reference(sewn.a.edge), doc) + "\n" + nameOf(Reference(sewn.b.edge), doc)));
+        item->setData(0, offRole, !sewn.on);
+        item->setToolTip(0, QString::fromStdString((sewn.on ? "" : "Switched off\n") + nameOf(Reference(sewn.a.edge), doc) + "\n" +
+                                                   nameOf(Reference(sewn.b.edge), doc)));
+        if (!sewn.on) item->setIcon(0, icon(Icon::Inactive, theme::quiet));  // the sign its switch shows on the card
         if (current == id) setCurrentItem(item);
     }
     for (int i = 0; i < seams_->childCount(); ++i)

@@ -81,3 +81,15 @@ TEST_CASE("a broken seam keeps the edge that is there, without links")
     EXPECT((seams[0].sides[0].panel == sewn.a && seams[0].links.empty()), "the first panel's edge alone");
     EXPECT((seamAt(seams, {20.0, 5.0}, 1.0) == sewn.sides), "and it can still be chosen");
 }
+
+TEST_CASE("a seam switched off lies on the table as before, says that it is off, and can be chosen")
+{
+    Sewn sewn;
+    Seam off = sewn.doc.get(sewn.sides);
+    off.on = false;
+    sewn.doc.set(sewn.sides, off);
+    const std::vector<TableSeam> seams = sewn.seams();
+    EXPECT((!seams[0].on && seams[1].on), "the one is off");
+    EXPECT((seams[0].sides.size() == 2 && seams[0].links.size() == 2), "with both edges and its links");
+    EXPECT((seamAt(seams, {20.0, 5.0}, 1.0) == sewn.sides), "and a click takes it");
+}

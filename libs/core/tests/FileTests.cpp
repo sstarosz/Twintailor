@@ -686,6 +686,26 @@ TEST_CASE("cloth that was draped before its seams began to close again says so, 
     EXPECT((std::holds_alternative<FileError>(other) && std::get<FileError>(other).line == 4), "a word that is not known is refused");
 }
 
+// A kept text (decision 0012): never changed.
+TEST_CASE("a seam switched off is saved as off and read back; one without the word is on")
+{
+    const std::string off = "twintailor 2\nnext 6\npanel 1 \"a\" 0 0 0 0\nop 2 Rect 1 2 n 20 n 30 0 0\npanel 3 \"b\" 0 40 0 0\n"
+                            "op 4 Rect 1 2 n 20 n 30 0 0\nseam 5 1 e 2 1 0 3 e 4 3 0 0 off\nend\n";
+    const SavedScene read = scene(off.c_str());
+    REQUIRE(read.document.contains(SeamId{5}));
+    EXPECT((!read.document.get(SeamId{5}).on && evaluate(read.document)[SeamId{5}].sewn()), "off, and its edges are there");
+    EXPECT(toText(read.document, read.state) == off, "written back to the letter");
+
+    std::string on = off;
+    on.erase(on.find(" off"), 4);
+    EXPECT(scene(on.c_str()).document.get(SeamId{5}).on, "without the word it is on, as in every earlier file");
+
+    std::string odd = off;
+    odd.replace(odd.find(" off"), 4, " of");
+    const std::variant<SavedScene, FileError> refused = fromText(odd);
+    EXPECT((std::holds_alternative<FileError>(refused) && std::get<FileError>(refused).line == 7), "a word that is not known is refused");
+}
+
 TEST_CASE("a file is written to the letter")
 {
     Document doc;

@@ -72,6 +72,28 @@ TEST_CASE("a seam between panels of different distances is cut as finely as the 
     EXPECT((cloth.stitches.size() == 21), "so they pair up one to one");
 }
 
+TEST_CASE("a seam switched off has no stitches, and its edges are cut into particles as when it is on")
+{
+    Document doc;
+    PanelId a = doc.add(Panel{.name = "a", .particleDistance = 4.0});
+    OpRef<Rect> ra = doc.add(a, Rect{.width = 20_cm, .height = 20_cm});
+    PanelId b = doc.add(Panel{.name = "b", .particleDistance = 1.0});
+    OpRef<Rect> rb = doc.add(b, Rect{.width = 20_cm, .height = 20_cm});
+    const SeamId seam = doc.add(Seam{.a = {a, ra.right()}, .b = {b, rb.left()}});
+    const SeamId other = doc.add(Seam{.a = {a, ra.top()}, .b = {b, rb.top()}});
+    const ClothMesh sewn = meshOf(doc, evaluate(doc));
+
+    Seam off = doc.get(seam);
+    off.on = false;
+    doc.set(seam, off);
+    const ClothMesh cloth = meshOf(doc, evaluate(doc));
+    EXPECT((std::ranges::none_of(cloth.stitches, [&](const Stitch& s) { return s.seam == seam; })), "no stitches for it");
+    EXPECT((!cloth.stitches.empty() && std::ranges::all_of(cloth.stitches, [&](const Stitch& s) { return s.seam == other; })), "the other seam holds");
+    REQUIRE(cloth.panels.size() == sewn.panels.size());
+    for (std::size_t i = 0; i < cloth.panels.size(); ++i)
+        EXPECT((cloth.panels[i].points == sewn.panels[i].points), "the same particles, so that the drape carries over to them");
+}
+
 TEST_CASE("curved and hollow panels mesh")
 {
     Document doc;
