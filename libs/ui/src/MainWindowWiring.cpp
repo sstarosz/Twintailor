@@ -193,6 +193,9 @@ void MainWindow::connectParts() {
     connect(attributes_, &AttributeEditor::seamReversed, this, [this](SeamId seam, bool reversed) {
         if (session_.document().contains(seam)) answer(session_.run(session::SetSeamReversed{seam, reversed}));
     });
+    connect(attributes_, &AttributeEditor::seamSwitched, this, [this](SeamId seam, bool on) {
+        if (session_.document().contains(seam)) answer(session_.run(session::SwitchSeam{seam, on}));
+    });
     connect(attributes_, &AttributeEditor::seamRemoved, this, [this](SeamId seam) {
         if (session_.document().contains(seam)) answer(session_.run(session::RemoveSeam{seam}));
     });

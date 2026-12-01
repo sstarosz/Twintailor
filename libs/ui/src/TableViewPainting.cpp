@@ -30,6 +30,15 @@ void strokeSegments(QPainter& painter, const QPolygonF& points, bool closed) {
     painter.drawLines(segments);
 }
 
+// A seam is blue, a selected one amber, and one that is off is faded: towards the
+// table's colour, and solid, so that the panel's outline does not shine through it.
+QColor seamColour(bool selected, bool on) {
+    const QColor full = selected ? theme::selected : theme::seam;
+    if (on) return full;
+    const auto faded = [](int own, int table) { return (own * 2 + table * 3) / 5; };
+    return {faded(full.red(), theme::table.red()), faded(full.green(), theme::table.green()), faded(full.blue(), theme::table.blue())};
+}
+
 } // namespace
 
 void TableView::paintFloor(QPainter& painter) {
@@ -139,15 +148,16 @@ void TableView::paintEvent(QPaintEvent*) {
         for (const InternalLine& internal : d.pattern.lines) p.drawLine(toScreen(internal.start), toScreen(internal.end));
         p.setPen(QPen(theme::symmetry, 1.5, Qt::DashLine));
         for (const auto& [from, to] : d.axes) p.drawLine(toScreen(from), toScreen(to));
-        // The selected seams' edges last, so that they lie over any other seam on them.
-        for (const bool lit : {false, true}) {
-            p.setPen(QPen(lit ? theme::selected : theme::seam, lit ? 5 : 4, Qt::SolidLine, Qt::SquareCap));
-            for (const session::TableSeam& seam : seams_) {
-                if (isLit(seam.seam) != lit) continue;
-                for (const session::TableSeam::Side& side : seam.sides)
-                    if (side.panel == d.panel) strokeSegments(p, onScreen(side.along), false);
+        // Seams that are off first and the selected ones last, so that those lie over any other seam on an edge.
+        for (const bool lit : {false, true})
+            for (const bool on : {false, true}) {
+                p.setPen(QPen(seamColour(lit, on), lit ? 5 : 4, Qt::SolidLine, Qt::SquareCap));
+                for (const session::TableSeam& seam : seams_) {
+                    if (isLit(seam.seam) != lit || seam.on != on) continue;
+                    for (const session::TableSeam::Side& side : seam.sides)
+                        if (side.panel == d.panel) strokeSegments(p, onScreen(side.along), false);
+                }
             }
-        }
         p.setPen(isChosen ? theme::selectedText : theme::text);
         if (const std::optional<Bounds> b = bounds(d.pattern)) {
             QFont font = p.font();
@@ -158,14 +168,15 @@ void TableView::paintEvent(QPaintEvent*) {
     }
 
     // Which ends of a seam's edges meet: thin dashed links.
-    QColor link = theme::seam;
-    link.setAlpha(150);
-    for (const bool lit : {false, true}) {
-        p.setPen(lit ? QPen(theme::selected, 1.5, Qt::DashLine) : QPen(link, 1.0, Qt::DashLine));
-        for (const session::TableSeam& seam : seams_)
-            if (isLit(seam.seam) == lit)
-                for (const auto& [from, to] : seam.links) p.drawLine(toScreen(from), toScreen(to));
-    }
+    for (const bool lit : {false, true})
+        for (const bool on : {false, true}) {
+            QColor link = seamColour(lit, on);
+            if (!lit && on) link.setAlpha(150);
+            p.setPen(QPen(link, lit ? 1.5 : 1.0, Qt::DashLine));
+            for (const session::TableSeam& seam : seams_)
+                if (isLit(seam.seam) == lit && seam.on == on)
+                    for (const auto& [from, to] : seam.links) p.drawLine(toScreen(from), toScreen(to));
+        }
     paintPointedSeams(p);
 
     // The selected panel's lengths, beside each edge, outside the outline; one

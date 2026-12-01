@@ -387,6 +387,10 @@ private:
         seam.b.panel = PanelId{words.id()};
         seam.b.edge = readEdge(words);
         seam.reversed = words.whole() != 0;
+        if (!words.done()) {
+            if (words.word() != "off") throw Problem{"a seam is followed by a word this program does not know"};
+            seam.on = false;
+        }
         if (!doc_.contains(seam.a.panel) || !doc_.contains(seam.b.panel)) throw Problem{"a seam names a panel that is not in the file"};
         DocumentAccess::restore(doc_, id, std::move(seam));
     }

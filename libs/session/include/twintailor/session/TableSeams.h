@@ -27,6 +27,7 @@ struct TableSeam {
     SeamId seam;
     std::vector<Side> sides;  // those whose edge is there: a broken seam may have one, or none
     std::vector<std::pair<Vec2, Vec2>> links;  // two, between the ends that meet; none while the seam is broken
+    bool on = true;                            // Seam::on
     friend bool operator==(const TableSeam&, const TableSeam&) = default;
 };
 

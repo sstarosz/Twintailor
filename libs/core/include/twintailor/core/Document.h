@@ -97,10 +97,14 @@ struct SeamSide {
 // their edges running opposite ways: by default the start of `a` is sewn to
 // the end of `b`. `reversed` sews start to start instead, which twists the
 // pieces against each other.
+//
+// A seam that is off holds nothing: the cloth has no stitches of it. It is a
+// seam all the same, which a panel grows away from and an instance gets.
 struct Seam {
     SeamSide a;
     SeamSide b;
     bool reversed = false;
+    bool on = true;
 };
 
 // What Document::copy returns: the new panel, plus where each original

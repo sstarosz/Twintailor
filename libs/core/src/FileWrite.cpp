@@ -152,7 +152,7 @@ std::string toText(const Document& doc, const SceneState& state) {
         write(out, seam.a.edge);
         add(out, " {}", seam.b.panel.value);
         write(out, seam.b.edge);
-        add(out, " {:d}\n", seam.reversed);
+        add(out, " {:d}{}\n", seam.reversed, seam.on ? "" : " off");
     }
     write(out, state);
     if (doc.avatar()) write(out, *doc.avatar());

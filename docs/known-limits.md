@@ -47,7 +47,7 @@ What comes next is in the [roadmap](../ROADMAP.md).
 
 - Seams join whole edges, one to one.
 - An instance's seams are copied when it is made, or by "Sew as source"; they
-  do not follow later changes: a seam removed, reversed or moved on the source
+  do not follow later changes: a seam removed, reversed, switched off or moved on the source
   stays as it was on the instances. A plain and a mirrored instance are never
   sewn together this way. An instance's seam is found only towards instances
   of the panels its own source is sewn to (a back right that follows the front

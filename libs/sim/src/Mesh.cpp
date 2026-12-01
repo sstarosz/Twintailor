@@ -365,6 +365,8 @@ ClothMesh meshOf(const Document& doc, const Result& shapes, MeshSettings setting
     for (const SeamResult& sewn : shapes.seams) {
         if (!sewn.sewn() || !doc.contains(sewn.seam)) continue;
         const Seam& seam = doc.get(sewn.seam);
+        // Its edges are cut as when it is on (PieceCounts): switching it moves no particle.
+        if (!seam.on) continue;
         const std::optional<uint32_t> a = indexOf(seam.a.panel), b = indexOf(seam.b.panel);
         if (!a || !b) continue;
         const EdgeParticles* alongA = cloth.panels[*a].along(seam.a.edge);

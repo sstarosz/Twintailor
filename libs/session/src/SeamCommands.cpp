@@ -19,8 +19,9 @@ std::expected<AddSeam::Done, std::string> AddSeam::apply(Document& doc, const Re
     static_cast<void>(doc.get(seam.b.panel));
     for (const SeamId id : doc.seams()) {
         const Seam& sewn = doc.get(id);
-        if ((sewn.a == seam.a && sewn.b == seam.b) || (sewn.a == seam.b && sewn.b == seam.a))
-            return std::unexpected("These two edges are already sewn together.");
+        if (!((sewn.a == seam.a && sewn.b == seam.b) || (sewn.a == seam.b && sewn.b == seam.a))) continue;
+        return std::unexpected(sewn.on ? "These two edges are already sewn together."
+                                       : "These two edges have a seam already, which is switched off. Switch it on with the button on its card.");
     }
     return Done{doc.add(seam)};
 }
@@ -28,6 +29,13 @@ std::expected<AddSeam::Done, std::string> AddSeam::apply(Document& doc, const Re
 std::expected<Nothing, std::string> SetSeamReversed::apply(Document& doc, const Result&) const {
     Seam changed = doc.get(seam);
     changed.reversed = reversed;
+    doc.set(seam, changed);
+    return Nothing{};
+}
+
+std::expected<Nothing, std::string> SwitchSeam::apply(Document& doc, const Result&) const {
+    Seam changed = doc.get(seam);
+    changed.on = on;
     doc.set(seam, changed);
     return Nothing{};
 }

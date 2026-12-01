@@ -29,16 +29,16 @@ void AttributeEditor::sayOpenSeams() {
         SeamCard& card = seamCards_[i];
         QString state = card.gathered;
         card.open.clear();
-        // A broken seam sews nothing, so the cloth has nothing to say of it.
+        // A broken seam sews nothing, nor does one that is off, so the cloth has nothing to say of them.
         for (const sim::OpenSeam& open : openSeams_)
-            if (open.seam == seams_[i] && !card.broken) {
+            if (open.seam == seams_[i] && !card.broken && !card.off) {
                 const double rounded = std::round(open.widest * 10.0) / 10.0;  // a tenth of a cm: it settles quietly
                 const std::string apart = formatValue(rounded, Unit::Length);
                 state = QString::fromStdString(apart + " open");
                 card.open = QString::fromStdString("Left open: " + apart + " apart. Move the panels closer, then Reset.");
             }
         if (card.state->text() != state) card.state->setText(state);
-        const QString colour = theme::textColour(!card.open.isEmpty() ? theme::error : card.uneven ? theme::uneven : theme::quiet);
+        const QString colour = theme::textColour(!card.open.isEmpty() ? theme::error : card.uneven && !card.off ? theme::uneven : theme::quiet);
         if (card.state->styleSheet() != colour) card.state->setStyleSheet(colour);
         const QString tip = card.open.isEmpty() ? card.about : card.open + "\n" + card.about;
         if (card.card->toolTip() != tip) card.card->setToolTip(tip);
@@ -53,7 +53,8 @@ QString AttributeEditor::openShown(SeamId seam) const {
 
 // The seams that touch the panel, or the selected ones, one small card each:
 // the panel it is sewn to (both panels where none is shown), both lengths and
-// what is gathered, a button that twists it and a bin that removes it. Which
+// what is gathered or that it is off, a button that twists it, a bin that
+// removes it and a switch. Which
 // edges are sewn, and why a seam is broken or left open, is in the card's
 // tooltip, so that every card has the same height and the layers below stay
 // where they are.
@@ -77,7 +78,7 @@ void AttributeEditor::rebuildSeams(const Document& doc, const Result& shapes, st
     struct Shown {
         SeamId id;
         QString partner, lengths, gathered, about;
-        bool broken, reversed;
+        bool broken, reversed, on;
         bool uneven = false;  // the edges differ in length: one side is gathered
     };
     std::vector<Shown> rows;
@@ -94,7 +95,8 @@ void AttributeEditor::rebuildSeams(const Document& doc, const Result& shapes, st
                                                    : panelName(there.panel),
                   .about = edgeName(here) + "\nsewn to " + edgeName(there),
                   .broken = sewn && !sewn->sewn(),
-                  .reversed = seam.reversed};
+                  .reversed = seam.reversed,
+                  .on = seam.on};
         if (row.broken) {
             row.lengths = "Broken";
             row.gathered = "point here for why";
@@ -110,8 +112,12 @@ void AttributeEditor::rebuildSeams(const Document& doc, const Result& shapes, st
                 row.uneven = true;
             }
         }
+        if (!row.on) {
+            if (!row.broken) row.gathered = "off";
+            row.about = "Switched off: it sews nothing until its switch is clicked.\n" + row.about;
+        }
         // The numbers and the tooltip are not in it: a card whose only change is in them is set in place.
-        signature += "," + std::to_string(id.value) + row.partner.toStdString() + (row.reversed ? "r" : "") + (row.broken ? "b" : "") + (row.uneven ? "u" : "");
+        signature += "," + std::to_string(id.value) + row.partner.toStdString() + (row.reversed ? "r" : "") + (row.broken ? "b" : "") + (row.uneven ? "u" : "") + (row.on ? "" : "o");
         rows.push_back(row);
     }
     seamsSection_->setVisible(!rows.empty());
@@ -142,11 +148,11 @@ void AttributeEditor::rebuildSeams(const Document& doc, const Result& shapes, st
         grid->setHorizontalSpacing(6);
         grid->setVerticalSpacing(0);
         auto* sew = new QLabel(card);
-        sew->setPixmap(icon(Icon::Sew, row.broken ? theme::error : theme::seam).pixmap(16, 16));
+        sew->setPixmap(icon(Icon::Sew, row.broken ? theme::error : row.on ? theme::seam : theme::quiet).pixmap(16, 16));
         auto* partner = new QLabel(row.partner, card);
-        partner->setStyleSheet(theme::textColour(row.broken ? theme::error : theme::seam));
+        partner->setStyleSheet(theme::textColour(row.broken ? theme::error : row.on ? theme::seam : theme::quiet));
         // Uneven lengths in orange, so a gathered seam stands out from an even one.
-        const QColor said = row.broken ? theme::error : row.uneven ? theme::uneven : theme::text;
+        const QColor said = row.broken ? theme::error : !row.on ? theme::quiet : row.uneven ? theme::uneven : theme::text;
         auto* lengths = new QLabel(row.lengths, card);
         lengths->setObjectName("seamLengths");
         lengths->setStyleSheet(theme::textColour(said));
@@ -170,10 +176,15 @@ void AttributeEditor::rebuildSeams(const Document& doc, const Result& shapes, st
         QToolButton* bin = smallButton(Icon::Delete, theme::quiet, "Remove this seam", card);
         bin->setObjectName("remove");
         connect(bin, &QToolButton::clicked, this, [this, id] { removeSeam(id); });
+        QToolButton* power = smallButton(row.on ? Icon::Active : Icon::Inactive, row.on ? theme::text : theme::quiet,
+                                         row.on ? "Switch off: it sews nothing" : "Switch on", card);
+        power->setObjectName("switch");
+        connect(power, &QToolButton::clicked, this, [this, id, on = row.on] { switchSeam(id, !on); });
         grid->addWidget(sew, 0, 0, Qt::AlignVCenter);
         grid->addWidget(partner, 0, 1);
         grid->addWidget(reversed, 0, 2, 2, 1, Qt::AlignVCenter);
         grid->addWidget(bin, 0, 3, 2, 1, Qt::AlignVCenter);
+        grid->addWidget(power, 0, 4, 2, 1, Qt::AlignVCenter);  // at the right, where a layer's eye is
         auto* numbers = new QHBoxLayout();
         numbers->setSpacing(10);
         numbers->addWidget(lengths);
@@ -183,7 +194,7 @@ void AttributeEditor::rebuildSeams(const Document& doc, const Result& shapes, st
         card->installEventFilter(this);
         seamRows_->addWidget(card);
         seamCards_.push_back({.card = card, .lengths = lengths, .state = state, .gathered = row.gathered, .about = row.about, .open = {},
-                              .broken = row.broken, .uneven = row.uneven});
+                              .broken = row.broken, .uneven = row.uneven, .off = !row.on});
     }
     sayOpenSeams();
 }
@@ -191,6 +202,8 @@ void AttributeEditor::rebuildSeams(const Document& doc, const Result& shapes, st
 void AttributeEditor::reverseSeam(SeamId seam, bool reversed) { emit seamReversed(seam, reversed); }
 
 void AttributeEditor::removeSeam(SeamId seam) { emit seamRemoved(seam); }
+
+void AttributeEditor::switchSeam(SeamId seam, bool on) { emit seamSwitched(seam, on); }
 
 void AttributeEditor::hover(std::optional<SeamId> seam) {
     if (seam == hovered_) return;
