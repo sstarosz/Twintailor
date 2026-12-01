@@ -151,6 +151,13 @@ read from a mesh: it is +Z with Y up, and -Y with Z up, as Blender has it.
   runs while it is held. The help line says which happens. Escape while the
   cloth is held takes the pull back. A draped panel whose wrap you change bends
   with it and keeps how it hangs.
+- **Wrap** (Attribute Editor, In space) bends a panel round an upright axis
+  behind it. A panel that tapers gently, such as a stocking or a straight skirt
+  narrow at the waist, is bent at each height by its width there, so that
+  wrapped all the way round its sides meet all the way down. One whose width
+  changes by more than a centimetre in each centimetre of height, as at a
+  neckline, a sleeve's cap, a slanted edge or round a circle or a ring, is bent
+  about one radius, from its widest part.
 - **Front and back**: a panel's front is the side the table shows, drawn in
   the panel's colour; its back is a darker, cooler shade of it (grey cloth,
   the amber selection and violet instances alike). A panel that has not been

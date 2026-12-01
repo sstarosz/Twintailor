@@ -23,6 +23,11 @@ What comes next is in the [roadmap](../ROADMAP.md).
   with it, and its seams draw it to them again.
 - A panel cannot be frozen so that it keeps still while cloth rests on it: a
   deactivated panel is touched by nothing.
+- Only a panel that tapers gently is wrapped by its width at each height. A
+  stocking with a slanted top, or any panel whose width somewhere changes by
+  more than a centimetre in each centimetre, is wrapped about one radius from its
+  widest part: its narrow parts go less far round. Level top and bottom edges
+  keep a stocking tapered.
 - Moving a draped panel's place carries its drape rigidly. A change of its
   wrap bends it, each particle keeping its distance from where the panel was
   arranged; cloth that hangs far from there may go into the body or other

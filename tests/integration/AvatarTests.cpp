@@ -4,6 +4,7 @@
 // these are the tests that read the project's files.
 
 #include <algorithm>
+#include <array>
 #include <chrono>
 #include <cmath>
 #include <cstdio>
@@ -385,4 +386,51 @@ TEST_CASE("a draped skirt made longer keeps its waist and grows at the hem")
     std::printf("      waist %.1f -> %.1f, hem %.1f -> %.1f\n", waist, waistNow, hem, hemNow);
     EXPECT((std::abs(waistNow - waist) < 1.5), "the waist stays where it hung (it took one step since)");
     EXPECT((hemNow < hem - 8.0), "the new 10 cm are at the hem");
+}
+
+// #258
+TEST_CASE("a tapered stocking sews shut round a leg with no particle left through it")
+{
+    // 60 cm round at the thigh and 28 at the ankle, sewn to itself down one side, about the
+    // avatar's left leg, which is some 56 cm round at the top of it and 22 at the bottom.
+    Document doc;
+    const PanelId stocking = doc.add(Panel{.name = "stocking"});
+    const OpRef<Rect> rect = doc.add(stocking, Rect{.width = 60_cm, .height = 56_cm});
+    doc.add(stocking, AdjustPoint{.corner = rect.bottomLeft(), .dx = 16_cm, .dy = 0_cm});
+    doc.add(stocking, AdjustPoint{.corner = rect.bottomRight(), .dx = -16_cm, .dy = 0_cm});
+    doc.add(Seam{.a = {stocking, rect.left()}, .b = {stocking, rect.right()}});
+    doc.arrange(stocking, Arrangement{.placed = true, .at = {10.4, 42, 6.8}, .tilt = 7, .wrap = 350});
+    const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = 1.5_cm});
+    Cloth cloth(mesh, arranged(doc, mesh));
+    const Body& body = project::avatar();
+    const auto widestStitch = [&] {
+        double widest = 0.0;
+        for (const Stitch& stitch : mesh.stitches)
+            widest = std::max(widest, length(cloth.positions()[stitch.panelA][stitch.pointA] - cloth.positions()[stitch.panelB][stitch.pointB]));
+        return widest;
+    };
+    // How many eighths of a turn, seen from the middle of the leg at three heights, have no cloth.
+    const auto open = [&] {
+        int eighths = 0;
+        for (const Vec3 leg : {Vec3{10.7, 20, -5.1}, Vec3{10.6, 33, -4.9}, Vec3{9.3, 45, -2.0}}) {
+            std::array<bool, 8> there{};
+            for (const Vec3& p : cloth.positions()[0])
+                if (std::abs(p.y - leg.y) < 4.0) there[static_cast<std::size_t>((std::atan2(p.z - leg.z, p.x - leg.x) + pi) / (2 * pi) * 7.999)] = true;
+            eighths += static_cast<int>(std::ranges::count(there, false));
+        }
+        return eighths;
+    };
+    const double apart = widestStitch();
+    const int openAsPlaced = open();
+    EXPECT((apart < 3.0 && openAsPlaced == 0), "placed, it goes round the leg all the way down, its sides all but meeting");
+    run(cloth, body, 5.0);
+    const double widest = widestStitch();
+    double deepest = 1e9, lowest = 1e9;
+    for (const Vec3& p : cloth.positions()[0]) deepest = std::min(deepest, distanceTo(body, p)), lowest = std::min(lowest, p.y);
+    std::printf("      placed: widest stitch %.2f cm, open %d; draped down to y %.1f\n", apart, openAsPlaced, lowest);
+    std::printf("      stocking: widest stitch %.2f cm, nearest to the body %.2f cm, stretch %.1f%%\n", widest, deepest, 100 * worstStretch(mesh, cloth.positions()));
+    EXPECT((cloth.sound() && !cloth.sewing()), "the sewing is over");
+    EXPECT(widest < 0.5, "every stitch closes");
+    EXPECT(deepest > 0.15, "no particle is inside the body");
+    EXPECT(open() == 0, "and the leg is inside the stocking all the way down");  // it slides down some way: nothing holds it
 }

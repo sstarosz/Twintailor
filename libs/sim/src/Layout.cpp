@@ -2,7 +2,9 @@
 
 #include <algorithm>
 #include <cmath>
+#include <optional>
 #include <utility>
+#include <vector>
 
 #include "Arranging.h"
 #include "twintailor/core/Drawing.h"
@@ -52,6 +54,75 @@ Arrangement standingWhereTheTableHasIt(const Panel& panel, Vec2 anchor) {
     standing.roll = panel.angle;
     return standing;
 }
+
+// A stretch of a panel from side to side at one height: where its middle is, and how wide it is.
+struct Row {
+    double middle = 0.0, width = 0.0;
+};
+
+constexpr double rowEvery = 0.5;  // cm between the heights a panel is measured at
+constexpr double gentle = 1.0;    // cm of width for each cm of height: the most a panel that tapers gently changes by
+constexpr double forgiven = 1.0;  // cm of width by which a short stretch may change faster, as at a notch
+
+// How wide a panel that tapers gently is, from its lowest point to its highest,
+// for bending each height about a radius of its own. A panel whose width changes
+// faster, as at a neckline, a sleeve's cap, a slanted edge or round a circle, has
+// no rows: bending its narrow part tighter would curl it into whatever it is
+// wrapped round.
+class Rows {
+public:
+    Rows(const PanelMesh& mesh, const Bounds& box) : lowest_(box.min.y) {
+        const double height = box.max.y - box.min.y;
+        const auto count = static_cast<std::size_t>(std::clamp(height / rowEvery, 1.0, 400.0)) + 1;
+        step_ = height / static_cast<double>(count - 1);
+        rows_.reserve(count);
+        for (std::size_t k = 0; k < count; ++k) {
+            // Just inside the box, so that the lowest and the highest rows cross the sides.
+            const double at = std::clamp(box.min.y + step_ * static_cast<double>(k), box.min.y + 1e-7, box.max.y - 1e-7);
+            double left = 1e300, right = -1e300;
+            for (const EdgeParticles& edge : mesh.edges)
+                for (std::size_t i = 1; i < edge.points.size(); ++i) {
+                    const Vec2 a = mesh.points[edge.points[i - 1]], b = mesh.points[edge.points[i]];
+                    if ((a.y <= at) == (b.y <= at)) continue;
+                    const double x = a.x + (at - a.y) / (b.y - a.y) * (b.x - a.x);
+                    left = std::min(left, x);
+                    right = std::max(right, x);
+                }
+            if (right < left) {  // no outline here: nothing to measure
+                rows_.clear();
+                return;
+            }
+            rows_.push_back({(left + right) / 2, right - left});
+        }
+        // Each row made as wide as a gentle taper from every other row would have it: one
+        // that has to be widened by more than is forgiven shows that the panel is not gentle.
+        std::vector<Row> eased = rows_;
+        const double most = gentle * step_;
+        for (std::size_t k = 1; k < eased.size(); ++k) eased[k].width = std::max(eased[k].width, eased[k - 1].width - most);
+        for (std::size_t k = eased.size() - 1; k > 0; --k) eased[k - 1].width = std::max(eased[k - 1].width, eased[k].width - most);
+        for (std::size_t k = 0; k < eased.size(); ++k)
+            if (eased[k].width - rows_[k].width > forgiven) {
+                rows_.clear();
+                return;
+            }
+        rows_ = std::move(eased);
+    }
+
+    bool empty() const { return rows_.empty(); }
+    double widest() const { return std::ranges::max(rows_, {}, &Row::width).width; }
+    // The row at a height, between the two measured around it.
+    Row at(double y) const {
+        const double place = std::clamp((y - lowest_) / step_, 0.0, static_cast<double>(rows_.size() - 1));
+        const std::size_t below = std::min(static_cast<std::size_t>(place), rows_.size() - 2);
+        const double up = place - static_cast<double>(below);
+        const Row a = rows_[below], b = rows_[below + 1];
+        return {a.middle + (b.middle - a.middle) * up, a.width + (b.width - a.width) * up};
+    }
+
+private:
+    std::vector<Row> rows_;
+    double lowest_, step_ = 1.0;
+};
 
 } // namespace
 
@@ -172,19 +243,30 @@ Vec3 Motion::operator()(Vec3 point) const { return turned(point - before.at) + a
 std::vector<Vec3> arrangedPanel(const Arrangement& in, const PanelMesh& mesh) {
     const Bounds box = bounds(mesh.points).value_or(Bounds{});
     const Vec2 centre = mesh.anchor;
-    const double width = box.max.x - box.min.x;
+    const double width = box.max.x - box.min.x, height = box.max.y - box.min.y;
     const double wrap = radians(in.wrap);
-    const double bendRadius = std::abs(wrap) > 1e-6 && width > 1e-9 ? width / wrap : 0.0;
+    const bool bent = std::abs(wrap) > 1e-6 && width > 1e-9;
+    std::optional<Rows> rows;
+    if (bent && height > 1e-6) rows.emplace(mesh, box);
+    if (rows && rows->empty()) rows.reset();
+    const double widest = rows ? rows->widest() : width;
+    // How far the rows share one upright axis: not at all when barely bent, so
+    // that the front stays flat, and wholly when wrapped all the way round.
+    const double shared = std::min(1.0, in.wrap * in.wrap / (360.0 * 360.0));
     const Orientation orientation(in);
 
     std::vector<Vec3> positions;
     positions.reserve(mesh.points.size());
     for (const Vec2& point : mesh.points) {
-        // Flat, about the panel's anchor; then bent around an upright axis behind it.
+        // Flat, about the panel's anchor; then bent around an upright axis behind it. A panel
+        // that tapers gently has each height bent as far round as its widest one.
         Vec3 p{point.x - centre.x, point.y - centre.y, 0.0};
-        if (bendRadius != 0.0) {
-            const double angle = p.x / bendRadius;
-            p = {bendRadius * std::sin(angle), p.y, bendRadius * (std::cos(angle) - 1.0)};
+        if (bent) {
+            const Row row = rows ? rows->at(point.y) : Row{centre.x, width};
+            const double radius = std::max(row.width, 1e-3) / wrap;
+            const double axis = radius + (widest / wrap - radius) * shared;  // how far behind the front
+            const double angle = (row.middle - centre.x) / axis + (point.x - row.middle) / radius;
+            p = {radius * std::sin(angle), p.y, radius * std::cos(angle) - axis};
         }
         positions.push_back(orientation.applied(p) + in.at);
     }

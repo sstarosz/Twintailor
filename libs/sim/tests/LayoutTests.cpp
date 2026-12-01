@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <tuple>
 #include <vector>
 
 #include <catch2/catch_test_macros.hpp>
@@ -183,4 +184,68 @@ TEST_CASE("a panel turned about a point away from its anchor keeps whatever is a
     EXPECT((now.turn == atTheAnchor.turn && now.tilt == atTheAnchor.tilt && now.roll == atTheAnchor.roll && now.wrap == was.wrap && now.anchor == was.anchor),
            "it is turned by as much as about its anchor");
     EXPECT((turnedAbout(was, axis, 70.0, was.at) == atTheAnchor), "about the anchor it is the same turn");
+}
+
+// #258
+TEST_CASE("each height of a tapered panel is wrapped about a radius from its own width, so that its sides meet all the way down")
+{
+    // 50 cm wide at the top, 24 at the bottom; then the same with one side straight, and off its anchor.
+    for (const auto& [leftIn, rightIn, anchor] : {std::tuple{13.0, 13.0, 25.0}, std::tuple{26.0, 0.0, 25.0}, std::tuple{13.0, 13.0, 12.0}}) {
+        Document doc;
+        const PanelId panel = doc.add(Panel{.name = "stocking"});
+        const OpRef<Rect> rect = doc.add(panel, Rect{.width = 50_cm, .height = 60_cm});
+        doc.add(panel, AdjustPoint{.corner = rect.bottomLeft(), .dx = Expr(leftIn), .dy = 0_cm});
+        doc.add(panel, AdjustPoint{.corner = rect.bottomRight(), .dx = Expr(-rightIn), .dy = 0_cm});
+        doc.arrange(panel, Arrangement{.placed = true, .at = {0, 40, 10}, .wrap = 360, .anchor = Vec2{anchor, 30}});
+        const ClothMesh cloth = meshOf(doc, evaluate(doc), {.particleDistance = 2_cm});
+        const std::vector<Vec3> at = arranged(doc, cloth)[0];
+        const EdgeParticles* left = cloth.panels[0].along(rect.left());    // from the top down
+        const EdgeParticles* right = cloth.panels[0].along(rect.right());  // from the bottom up
+        INFO("in by " << leftIn << " and " << rightIn << ", anchored at " << anchor);
+        const double top = length(at[left->points.front()] - at[right->points.back()]);
+        const double bottom = length(at[left->points.back()] - at[right->points.front()]);
+        EXPECT((top < 0.01 && bottom < 0.01), "the sides meet at the top and at the bottom");
+        double widest = 0.0;
+        for (const uint32_t i : left->points) {
+            const Vec2 flat = cloth.panels[0].points[i];
+            // The particle of the other side at the same height, or the nearest.
+            const uint32_t across = *std::ranges::min_element(right->points, {}, [&](uint32_t j) { return std::abs(cloth.panels[0].points[j].y - flat.y); });
+            const double apart = std::abs(cloth.panels[0].points[across].y - flat.y);
+            widest = std::max(widest, length(at[i] - at[across]) - apart);
+        }
+        EXPECT(widest < 0.2, "and all the way between");
+        // Its hem is as long as it was cut.
+        const EdgeParticles* hem = cloth.panels[0].along(rect.bottom());
+        double around = 0.0;
+        for (std::size_t i = 1; i < hem->points.size(); ++i) around += length(at[hem->points[i]] - at[hem->points[i - 1]]);
+        EXPECT((around > 0.98 * (50 - leftIn - rightIn) && around <= 50 - leftIn - rightIn + 1e-6), "the hem is not stretched");
+    }
+}
+
+TEST_CASE("a panel that narrows by more than a centimetre in each centimetre, as at a peak or round a ring, is bent about one radius")
+{
+    const auto offOneRadius = [](Document& doc, PanelId panel, double wrap) {
+        doc.arrange(panel, Arrangement{.placed = true, .at = {0, 80, 0}, .wrap = wrap, .anchor = Vec2{}});
+        const ClothMesh cloth = meshOf(doc, evaluate(doc), {.particleDistance = 3_cm});
+        const std::vector<Vec3> at = arranged(doc, cloth)[0];
+        const Bounds box = *bounds(cloth.panels[0].points);
+        const double radius = (box.max.x - box.min.x) / radians(wrap);
+        double off = 0.0;
+        for (std::size_t i = 0; i < at.size(); ++i) {
+            const Vec2 flat = cloth.panels[0].points[i];
+            off = std::max(off, length(at[i] - Vec3{radius * std::sin(flat.x / radius), 80 + flat.y, radius * (std::cos(flat.x / radius) - 1.0)}));
+        }
+        return off;
+    };
+    Document doc;
+    const PanelId peaked = doc.add(Panel{.name = "peaked"});
+    const OpRef<Rect> rect = doc.add(peaked, Rect{.width = 40_cm, .height = 40_cm});
+    const OpRef<AddPoint> tip = doc.add(peaked, AddPoint{.at = {rect.top(), 0.5_cm / 1_cm}});
+    doc.add(peaked, AdjustPoint{.corner = tip.corner(), .dx = 0_cm, .dy = 10_cm});  // narrows 40 cm in 10
+    EXPECT(offOneRadius(doc, peaked, 360.0) < 1e-9, "a peaked top");
+
+    Document skirt;
+    const PanelId ring = skirt.add(Panel{.name = "ring"});
+    skirt.add(ring, RingSector{.innerLength = 60_cm, .sweep = 180_deg, .depth = 40_cm});
+    EXPECT(offOneRadius(skirt, ring, 180.0) < 1e-9, "a ring");
 }
