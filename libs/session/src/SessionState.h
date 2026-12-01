@@ -47,6 +47,8 @@ struct Session::State {
     // What is hidden and frozen, and the body's looks. Its drape stays empty: the cloth is below.
     SceneState scene;
     std::uint64_t sceneVersion = 1;
+    std::vector<Measurement> measured;  // the measurements the scene was last of
+    std::uint64_t measuredAt = 0;       // the document's version when they were looked at
 
     // The cloth in motion.
     std::unique_ptr<Simulation> simulation;

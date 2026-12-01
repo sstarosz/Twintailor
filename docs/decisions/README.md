@@ -77,3 +77,4 @@ Write "reason not recorded" rather than guessing one.
 | 0045 | [Claude opens pull requests, the owner merges](0045-claude-opens-pull-requests-the-owner-merges.md) | 30 November 2026 |
 | 0046 | [A saved file is whole, and on the disk](0046-a-saved-file-is-whole-and-on-the-disk.md) | 30 November 2026 |
 | 0047 | [Selection modes on the table](0047-selection-modes-on-the-table.md) | 1 December 2026 |
+| 0048 | [A measurement of the body is kept, and placed again on another shape](0048-measurements-are-kept-and-placed-again.md) | 1 December 2026 |

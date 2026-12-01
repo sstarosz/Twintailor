@@ -9,7 +9,9 @@
 // sewn to, where the cloth has them now. A closed seam has no lines, and both
 // its sides are shaded as one cloth, with the same normals; the selected seam
 // is lined in amber, wider, open or closed. One the cloth could not close
-// (sim::Cloth::openSeams) is lined in red. A hidden seam has no lines. A
+// (sim::Cloth::openSeams) is lined in red. A hidden seam has no lines. The
+// measurements' tapes lie round the body in green when asked for, and the one
+// pointed at in amber. A
 // hidden panel is left out, with its side of every seam; a deactivated one is
 // seen through. The body can be see-through too, to show cloth inside it. A
 // body being chosen (Session::previewBody) is drawn in the avatar's place.
@@ -43,6 +45,8 @@ struct SceneOptions {
     double pixel = 1.0;            // picture pixels in one pixel of the screen's own scale: how wide lines are
     bool seeThroughBody = false;   // the body drawn so that cloth inside it shows
     bool markInstances = false;    // instances drawn violet, as the table has them
+    bool measures = false;         // the measurements' tapes drawn on the body
+    std::optional<MeasurementId> litMeasurement{};  // one drawn so that it stands out, also without the others
     friend bool operator==(const SceneOptions&, const SceneOptions&) = default;
 };
 
@@ -51,6 +55,13 @@ struct BodyShape {
     std::shared_ptr<const BodySurface> of;  // held, so that no other body is ever taken for it
     std::shared_ptr<const Shape> shape;
     std::optional<Bounds3> box;  // around it
+    // The tapes laid round it so far: each is worked out once.
+    struct Laid {
+        SurfaceSpot at;
+        TapeLie lie{};
+        std::vector<Point> round;
+    };
+    std::vector<Laid> tapes{};
 };
 
 // With `body`, what it holds is used if it is of the body shown now, and is

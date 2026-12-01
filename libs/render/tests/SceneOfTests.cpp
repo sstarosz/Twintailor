@@ -494,3 +494,25 @@ TEST_CASE("the extent holds the body and the cloth")
     EXPECT((box->min.y < 1.0 && box->max.y > 150.0), "from the floor to the top of the head");
     EXPECT((box->min.z <= -30.0 && box->max.z >= 30.0), "and both panels");
 }
+
+// #250
+TEST_CASE("a measurement's tape is drawn round the body when asked for, the one pointed at also alone")
+{
+    TwoPanels start;
+    session::Session session(start.doc, session::Threading::OneStepPerAdvance);
+    putOn(session, figure());
+    session.update();
+    const std::size_t without = sceneOf(session, {.measures = true}).lines.size();
+    MeasurementId id{};
+    REQUIRE(tests::change(session, [&](Document& doc) { id = doc.add(Measurement{.name = "round", .at = SurfaceSpot{40, 0.3, 0.3}, .length = 60.0}); },
+                          {.touches = session::Touches::PlacementOnly}));
+    session.update();
+    BodyShape body;
+    const Scene all = sceneOf(session, {.measures = true}, &body);
+    EXPECT((all.lines.size() == without + 1 && body.tapes.size() == 1 && !body.tapes.front().round.empty()), "one loop more");
+    sceneOf(session, {.measures = true}, &body);
+    EXPECT(body.tapes.size() == 1, "worked out once");
+    EXPECT(sceneOf(session, {}).lines.size() == without, "none unless asked for");
+    EXPECT(sceneOf(session, {.litMeasurement = id}).lines.size() == without + 1, "the one pointed at on its own");
+    EXPECT(sceneOf(session, {.body = false, .measures = true}).lines.size() == without, "with no body shown, none");
+}

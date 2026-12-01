@@ -1,5 +1,7 @@
 #include "twintailor/ui/ParametersPanel.h"
 
+#include <QComboBox>
+#include <QEnterEvent>
 #include <QFocusEvent>
 #include <QGridLayout>
 #include <QKeyEvent>
@@ -7,8 +9,11 @@
 #include <QLineEdit>
 #include <QToolButton>
 #include <QVBoxLayout>
+#include <algorithm>
+#include <functional>
 
 #include "twintailor/core/Find.h"
+#include "twintailor/core/Text.h"
 #include "twintailor/ui/Theme.h"
 #include "twintailor/ui/ValueField.h"
 #include "Icons.h"
@@ -56,6 +61,29 @@ private:
     QString named_;
 };
 
+namespace {
+
+// A measurement's row: it tells when the pointer comes onto it and leaves it.
+class PointedRow : public QWidget {
+public:
+    PointedRow(std::function<void(bool)> pointed, QWidget* parent) : QWidget(parent), pointed_(std::move(pointed)) {}
+
+protected:
+    void enterEvent(QEnterEvent* event) override {
+        pointed_(true);
+        QWidget::enterEvent(event);
+    }
+    void leaveEvent(QEvent* event) override {
+        pointed_(false);
+        QWidget::leaveEvent(event);
+    }
+
+private:
+    std::function<void(bool)> pointed_;
+};
+
+} // namespace
+
 ParametersPanel::ParametersPanel(QWidget* parent) : QWidget(parent) {
     setObjectName("parameters");
     auto* column = new QVBoxLayout(this);
@@ -74,10 +102,95 @@ ParametersPanel::ParametersPanel(QWidget* parent) : QWidget(parent) {
     grid_->setVerticalSpacing(3);
     grid_->setColumnStretch(0, 1);
     column->addLayout(grid_);
+    measuredTitle_ = new QLabel("Measurements", this);
+    measuredTitle_->setStyleSheet(theme::textColour(theme::quiet));
+    measuredTitle_->hide();
+    column->addWidget(measuredTitle_);
+    measured_ = new QVBoxLayout();
+    measured_->setSpacing(3);
+    column->addLayout(measured_);
     column->addStretch(1);
 }
 
+void ParametersPanel::showMeasurements(const Document& doc) {
+    const std::vector<MeasurementId> measurements = doc.measurements();
+    if (!std::ranges::equal(measurements, measures_, {}, {}, &MeasureRow::measurement)) {
+        for (const MeasureRow& row : measures_) retire(row.row);
+        measures_.clear();
+        emit measurementPointed(std::nullopt);  // the row pointed at may be gone
+        for (const MeasurementId id : measurements) {
+            MeasureRow made{.measurement = id};
+            made.row = new PointedRow([this, id](bool on) { emit measurementPointed(on ? std::optional(id) : std::nullopt); }, this);
+            auto* across = new QHBoxLayout(made.row);
+            across->setContentsMargins(0, 0, 0, 0);
+            made.name = new NameField(made.row);
+            made.name->setObjectName("measurementName");
+            made.name->setFrame(false);
+            connect(made.name, &QLineEdit::editingFinished, this, [this, id, name = made.name] {
+                if (name->isModified()) emit measurementRenamed(id, name->text().trimmed());
+                name->setModified(false);
+            });
+            made.length = new QLabel(made.row);
+            made.lie = new QComboBox(made.row);
+            made.lie->addItems({"level", "across"});
+            made.lie->setToolTip("How the tape lies: level, as round a waist, or straight across an arm or a leg");
+            connect(made.lie, &QComboBox::activated, this, [this, id](int chosen) { emit lieChosen(id, chosen == 0 ? TapeLie::Level : TapeLie::Across); });
+            made.place = new QToolButton(made.row);
+            made.place->setText("Place");
+            made.place->setToolTip("The avatar has another shape: click, then click the body where this is measured");
+            connect(made.place, &QToolButton::clicked, this, [this, id] { emit placeRequested(id); });
+            made.bin = new QToolButton(made.row);
+            made.bin->setIcon(icon(Icon::Delete, theme::quiet));
+            made.bin->setToolTip("Remove this measurement");
+            made.bin->setAutoRaise(true);
+            connect(made.bin, &QToolButton::clicked, this, [this, id] { emit measurementRemoved(id); });
+            across->addWidget(made.name, 1);
+            for (QWidget* widget : std::initializer_list<QWidget*>{made.length, made.lie, made.place, made.bin}) across->addWidget(widget);
+            measured_->addWidget(made.row);
+            measures_.push_back(made);
+        }
+    }
+    measuredTitle_->setVisible(!measures_.empty());
+    for (const MeasureRow& row : measures_) {
+        const Measurement& measured = doc.get(row.measurement);
+        row.name->showName(QString::fromStdString(measured.name));
+        row.length->setText(QString::fromStdString(formatValue(measured.length, Unit::Length)));
+        // One to be placed keeps the length it had, shown quietly.
+        row.length->setStyleSheet(theme::textColour(measured.at ? theme::text : theme::quiet));
+        row.length->setToolTip(measured.at ? "How far round" : "How far round the body before: it is to be placed on this one");
+        row.lie->setCurrentIndex(measured.lie == TapeLie::Level ? 0 : 1);
+        row.lie->setVisible(measured.at.has_value());
+        row.place->setVisible(!measured.at);
+    }
+}
+
+QLineEdit* ParametersPanel::nameField(MeasurementId measurement) const {
+    const MeasureRow* row = findBy(measures_, measurement, &MeasureRow::measurement);
+    return row ? row->name : nullptr;
+}
+
+QLabel* ParametersPanel::lengthLabel(MeasurementId measurement) const {
+    const MeasureRow* row = findBy(measures_, measurement, &MeasureRow::measurement);
+    return row ? row->length : nullptr;
+}
+
+QComboBox* ParametersPanel::lieChoice(MeasurementId measurement) const {
+    const MeasureRow* row = findBy(measures_, measurement, &MeasureRow::measurement);
+    return row ? row->lie : nullptr;
+}
+
+QToolButton* ParametersPanel::placeButton(MeasurementId measurement) const {
+    const MeasureRow* row = findBy(measures_, measurement, &MeasureRow::measurement);
+    return row ? row->place : nullptr;
+}
+
+QToolButton* ParametersPanel::removeButton(MeasurementId measurement) const {
+    const MeasureRow* row = findBy(measures_, measurement, &MeasureRow::measurement);
+    return row ? row->bin : nullptr;
+}
+
 void ParametersPanel::show(const Document& doc, const Result& shapes) {
+    showMeasurements(doc);
     const std::vector<Param> parameters = doc.parameters();
     // The rows are made again only when the list itself changed.
     bool same = parameters.size() == rows_.size();

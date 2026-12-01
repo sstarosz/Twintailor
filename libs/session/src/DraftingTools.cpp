@@ -1,5 +1,8 @@
 #include "twintailor/session/Drafting.h"
 
+#include <format>
+
+#include "twintailor/core/Text.h"
 #include "Drags.h"
 #include "DraftingShared.h"
 #include "Symmetry.h"
@@ -112,6 +115,38 @@ Outcome Drafting::on(Session& session, const MirrorAcross& g) {
     if (!taken(session.run(AddMirror{g.panel, g.edge}), outcome)) return outcome;
     show(session.document(), g.panel);
     if (wasSelected) outcome.notice = "Mirrored across the edge.";
+    return outcome;
+}
+
+Outcome Drafting::on(Session& session, const MeasureAt& g) {
+    Outcome outcome;
+    if (!g.spot) {
+        outcome.notice = "Click the body to measure round it. Shift-click measures straight across an arm or a leg.";
+        return outcome;
+    }
+    const Document& doc = session.document();
+    if (placing_ && !doc.contains(*placing_)) placing_.reset();
+    std::optional<MeasurementId> done = placing_;
+    if (placing_) {
+        if (!taken(session.run(PlaceMeasurement{*placing_, *g.spot, g.lie}), outcome)) return outcome;
+        placing_.reset();
+    } else {
+        const auto added = session.run(AddMeasurement{*g.spot, g.lie});
+        if (!taken(added, outcome)) return outcome;
+        done = added->measurement;
+    }
+    const Measurement& measured = session.document().get(*done);
+    outcome.notice = std::format("{}: {} round, {}.", measured.name, formatValue(measured.length, Unit::Length),
+                                 measured.lie == TapeLie::Level ? "level" : "across");
+    return outcome;
+}
+
+Outcome Drafting::on(Session& session, const PlaceAgain& g) {
+    Outcome outcome;
+    if (!session.document().contains(g.measurement)) return outcome;
+    use(Tool::Measure);
+    placing_ = g.measurement;
+    outcome.notice = std::format("Click the body where {} is measured. Shift-click measures straight across a limb.", session.document().get(g.measurement).name);
     return outcome;
 }
 

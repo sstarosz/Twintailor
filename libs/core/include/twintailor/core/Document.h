@@ -28,6 +28,7 @@
 #include "twintailor/core/Avatar.h"
 #include "twintailor/core/Expr.h"
 #include "twintailor/core/Ids.h"
+#include "twintailor/core/Measurement.h"
 #include "twintailor/core/Math.h"
 #include "twintailor/core/Operations.h"
 #include "twintailor/core/Units.h"
@@ -197,8 +198,15 @@ public:
     // ---- The avatar --------------------------------------------------------
     // The body the garment is made on; none: no body. It is never changed once
     // made, only replaced, and shared: a copy of the document costs a pointer
-    // however many triangles it has.
+    // however many triangles it has. Putting on a body with other triangles in
+    // place of one leaves every measurement to be placed again.
     void setAvatar(std::shared_ptr<const Avatar> avatar);
+
+    // ---- Measurements ------------------------------------------------------
+    // Lengths measured on the body and kept (Measurement.h).
+    MeasurementId add(Measurement measurement);
+    void set(MeasurementId measurement, Measurement value);
+    void remove(MeasurementId measurement);
 
     // ---- Reading -----------------------------------------------------------
     const std::shared_ptr<const Avatar>& avatar() const { return avatar_; }
@@ -206,6 +214,7 @@ public:
     std::vector<PanelId> panels() const;
     std::vector<OpId> operations(PanelId panel) const;  // in order
     std::vector<SeamId> seams() const;
+    std::vector<MeasurementId> measurements() const;
     PanelId panelOf(OpId operation) const;
     bool enabled(OpId operation) const;
     // What the panel follows: its first operation that is switched on, if that is
@@ -216,11 +225,13 @@ public:
     bool contains(PanelId panel) const;
     bool contains(OpId operation) const;
     bool contains(SeamId seam) const;
+    bool contains(MeasurementId measurement) const;
 
     const Parameter& get(Param parameter) const;
     const Panel& get(PanelId panel) const;
     const OpData& get(OpId operation) const;
     const Seam& get(SeamId seam) const;
+    const Measurement& get(MeasurementId measurement) const;
     template <OperationType T>
     const T& get(OpRef<T> operation) const { return std::get<T>(get(OpId(operation))); }
 
@@ -246,6 +257,10 @@ private:
         SeamId id;
         Seam seam;
     };
+    struct MeasurementEntry {
+        MeasurementId id;
+        Measurement measurement;
+    };
 
     // These throw std::out_of_range for a handle the document doesn't hold.
     OpId append(PanelId panel, OpData data);
@@ -256,6 +271,7 @@ private:
     std::vector<ParameterEntry> parameters_;
     std::vector<PanelEntry> panels_;
     std::vector<SeamEntry> seams_;
+    std::vector<MeasurementEntry> measurements_;
     std::shared_ptr<const Avatar> avatar_;
     uint32_t nextId_ = 1;
 };

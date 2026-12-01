@@ -1,5 +1,7 @@
 #include "twintailor/session/SettingCommands.h"
 
+#include "twintailor/sim/Measure.h"
+
 #include <algorithm>
 #include <format>
 #include <optional>
@@ -118,6 +120,14 @@ std::expected<Nothing, std::string> SetAvatar::apply(Document& doc, const Result
                                            "Reduce the model in the program it came from and load it again.",
                                            avatar->surface.points.size(), avatar->surface.triangles.size(), mostOfAnAvatar));
     doc.setAvatar(avatar);
+    // The measurements that are still placed are measured on the body as it now is.
+    for (const MeasurementId id : doc.measurements()) {
+        Measurement kept = doc.get(id);
+        if (!kept.at || !doc.avatar()) continue;
+        if (const std::optional<sim::Tape> tape = sim::tapeRound(doc.avatar()->surface, *kept.at, kept.lie)) kept.length = tape->length;
+        else kept.at.reset();
+        doc.set(id, std::move(kept));
+    }
     return Nothing{};
 }
 

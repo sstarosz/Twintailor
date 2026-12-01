@@ -6509,3 +6509,87 @@ TEST_CASE("in the corner mode a corner of any panel is clicked and dragged witho
     EXPECT((shelf.action(session::SelectionMode::Panel)->isChecked() && w.window.selectedCorners().size() == 1),
            "Escape goes back to the panel mode, which keeps the corner");
 }
+
+// ---- Measuring the body ----
+
+// #250
+TEST_CASE("with the Measure tool a click on the body measures round it; the list under Parameters keeps it", "[qt]")
+{
+    Window w;
+    SpaceView& space = *w.window.space();
+    Shelf& shelf = *w.window.shelf();
+    ParametersPanel& panel = *w.window.parameters();
+    const auto spot = [&](Vec3 place) {
+        const std::optional<render::PicturePoint> at = render::pictureOf(space.view(), place);
+        REQUIRE(at.has_value());
+        return onView(space, *at);
+    };
+    const auto measure = [&](Vec3 place, Qt::KeyboardModifiers keys = {}) {
+        space.press(spot(place), Qt::LeftButton, keys);
+        space.release(Qt::LeftButton);
+        w.window.tick();
+    };
+    const auto loops = [&] { return space.scene()->lines.size(); };
+
+    QAction* tool = shelf.action(Tool::Measure);
+    EXPECT(tool->shortcut() == QKeySequence("T"), "on key T");
+    tool->trigger();
+    EXPECT(w.window.helpLine().contains("Click the body"), "it says what to do");
+    const std::size_t bare = loops();
+    measure({0.0, 102.0, 12.0});  // the front of the waist
+    REQUIRE(w.doc().measurements().size() == 1);
+    const MeasurementId waist = w.doc().measurements().front();
+    const Measurement made = w.doc().get(waist);
+    EXPECT((made.lie == TapeLie::Level && made.length > 60.0 && made.length < 70.0), "the avatar is about 64 cm round the waist, under the shirt");
+    EXPECT(w.window.helpLine().contains("measure1: " + panel.lengthLabel(waist)->text() + " round, level"), "said on the help line");
+    EXPECT((panel.nameField(waist)->text() == "measure1" && !panel.lengthLabel(waist)->text().isEmpty()), "and listed under Parameters");
+    EXPECT((loops() == bare + 1), "its tape lies round the body");
+    EXPECT(!w.window.selected(), "no panel is selected by that");
+
+    panel.nameField(waist)->setText("waist");
+    panel.nameField(waist)->setModified(true);
+    emit panel.nameField(waist)->editingFinished();
+    w.window.tick();
+    EXPECT(w.doc().get(waist).name == "waist", "renamed in the list");
+    measure({0.0, 118.0, 12.0}, Qt::ShiftModifier);
+    REQUIRE(w.doc().measurements().size() == 2);
+    const MeasurementId second = w.doc().measurements().back();
+    EXPECT(w.doc().get(second).lie == TapeLie::Across, "Shift-click lays the tape across");
+    emit panel.lieChoice(second)->activated(0);
+    w.window.tick();
+    EXPECT((w.doc().get(second).lie == TapeLie::Level && panel.lieChoice(second)->currentIndex() == 0), "the list lays it the other way");
+    panel.removeButton(second)->click();
+    w.window.tick();
+    EXPECT((w.doc().measurements().size() == 1 && panel.nameField(second) == nullptr), "the bin removes it");
+
+    space.key(QKeyCombination(Qt::Key_Escape));
+    w.window.tick();
+    EXPECT((shelf.tool() == Tool::Select && loops() == bare), "Escape goes back to Select, and the tapes are put away");
+    QWidget* row = panel.nameField(waist)->parentWidget();
+    hoverCard(row, QEvent::Enter);
+    EXPECT(loops() == bare + 1, "the row under the pointer shows its tape");
+    hoverCard(row, QEvent::Leave);
+    EXPECT(loops() == bare, "until the pointer leaves");
+
+    // On an avatar of another shape it waits to be placed again.
+    QTemporaryDir folder(QCoreApplication::applicationDirPath() + "/twintailor-measure-XXXXXX");
+    REQUIRE(folder.isValid());
+    const double before = w.doc().get(waist).length;
+    REQUIRE(w.window.loadAvatar(cubeFile(folder)));
+    w.waitForTheBody();
+    EXPECT((!w.doc().get(waist).at && w.doc().get(waist).length == before), "it keeps its length");
+    EXPECT(w.window.helpLine().contains("Place"), "the help line says to place it");
+    QApplication::processEvents();  // widgets just shown
+    REQUIRE(panel.placeButton(waist)->isVisibleTo(&panel));
+    EXPECT(!panel.lieChoice(waist)->isVisibleTo(&panel), "with no tape to lay");
+    panel.placeButton(waist)->click();
+    w.window.tick();
+    EXPECT((shelf.tool() == Tool::Measure && w.window.helpLine().contains("Click the body where waist")), "the next click is for it");
+    space.frame();
+    measure({0.0, 10.0, 10.0});  // the cube's front, halfway up
+    EXPECT((w.doc().measurements().size() == 1 && w.doc().get(waist).at.has_value()), "placed, not a new one");
+    EXPECT_NEAR(w.doc().get(waist).length, 80.0, "round a cube of 20 cm");
+    shelf.undo()->trigger();
+    w.window.tick();
+    EXPECT(!w.doc().get(waist).at, "one undo step");
+}

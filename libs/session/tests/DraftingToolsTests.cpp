@@ -114,3 +114,43 @@ TEST_CASE("Drafting keeps the tool in use; a drawing tool that has done its work
     drafting.handle(session, SelectPanel{std::nullopt});
     EXPECT((drafting.tool == Tool::Rotate), "selecting keeps the tool");
 }
+
+// #250
+TEST_CASE("with the Measure tool a click on the body measures it; a measurement placed again keeps its name")
+{
+    Document doc;
+    // One flat piece of surface is enough to be laid a tape round.
+    doc.setAvatar(std::make_shared<const Avatar>(Avatar{.name = "flat.obj", .surface = {.points = {{0, 50, 0}, {10, 50, 0}, {0, 50, 10}, {0, 70, 0}},
+                                                                                  .triangles = {{0, 1, 2}, {0, 3, 1}, {0, 2, 3}, {1, 3, 2}}}}));
+    Session session(doc, Threading::OneStepPerAdvance);
+    Drafting drafting;
+    drafting.use(Tool::Measure);
+    const Outcome beside = drafting.handle(session, MeasureAt{std::nullopt});
+    EXPECT((beside.notice.find("Click the body") != std::string::npos && session.document().measurements().empty()), "beside the body, it says what to click");
+
+    const SurfaceSpot side{1, 0.3, 0.3};
+    const Outcome done = drafting.handle(session, MeasureAt{side});
+    REQUIRE(session.document().measurements().size() == 1);
+    const MeasurementId id = session.document().measurements().front();
+    EXPECT((done.notice.find("measure1") != std::string::npos && done.notice.find("round, level") != std::string::npos), "it says how far round");
+    EXPECT(drafting.tool == Tool::Measure, "and goes on measuring");
+
+    drafting.use(Tool::Select);
+    drafting.handle(session, PlaceAgain{id});
+    EXPECT(drafting.tool == Tool::Measure, "placing again chooses the tool");
+    drafting.handle(session, MeasureAt{side, TapeLie::Across});
+    EXPECT((session.document().measurements().size() == 1 && session.document().get(id).lie == TapeLie::Across), "the next click places that one");
+    drafting.handle(session, MeasureAt{side});
+    EXPECT(session.document().measurements().size() == 2, "and the click after it makes a new one");
+
+    drafting.handle(session, PlaceAgain{id});
+    drafting.use(Tool::Measure);
+    drafting.handle(session, MeasureAt{side});
+    EXPECT(session.document().measurements().size() == 3, "the tool chosen anew drops what was to be placed");
+}
+
+TEST_CASE("with the Measure tool a drag in 3D neither pulls nor carries")
+{
+    static_assert(clothDrag(Tool::Measure, true, true, true) == ClothDrag::Nothing);
+    static_assert(clothDrag(Tool::Select, true, true, false) == ClothDrag::Pull);
+}

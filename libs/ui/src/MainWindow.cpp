@@ -164,7 +164,9 @@ void MainWindow::showSpace() {
                   .mesh = shelf_->mesh()->isChecked(),
                   .seams = choosing ? std::vector<SeamId>{} : drafting_.selection.seams,
                   .seeThroughBody = !choosing && session_.bodySeeThrough(),
-                  .markInstances = markInstancesAction_->isChecked()});
+                  .markInstances = markInstancesAction_->isChecked(),
+                  .measures = !choosing && drafting_.tool == Tool::Measure,
+                  .litMeasurement = choosing ? std::nullopt : litMeasurement_});
 }
 
 void MainWindow::setThreading(session::Threading threading) {

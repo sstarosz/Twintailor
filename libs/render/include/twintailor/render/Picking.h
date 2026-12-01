@@ -13,6 +13,7 @@
 #include <optional>
 
 #include "twintailor/core/Ids.h"
+#include "twintailor/core/Measurement.h"
 #include "twintailor/render/Camera.h"
 #include "twintailor/render/Scene.h"
 
@@ -28,6 +29,10 @@ struct ClothHit {
     Vec3 at;
 };
 std::optional<ClothHit> clothAt(const Scene& scene, const View& view, PicturePoint at);
+
+// The spot of the body under a place, whatever cloth is in front of it: a body
+// that is see-through counts too. Empty beside the body.
+std::optional<SurfaceSpot> bodyAt(const Scene& scene, const View& view, PicturePoint at);
 
 // How far a spot `held`, taken hold of at `pressed`, moves when the mouse is
 // at `now`: in the plane through it that faces the camera, so that it stays

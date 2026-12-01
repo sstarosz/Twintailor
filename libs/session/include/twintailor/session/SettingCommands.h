@@ -126,7 +126,9 @@ struct RemoveParameter {
     std::expected<Done, std::string> apply(Document& doc, const Result& before) const;
 };
 
-// The body the pattern is for (Document::setAvatar); none takes it off.
+// The body the pattern is for (Document::setAvatar); none takes it off. The
+// measurements are measured again on a body with the same triangles; on another
+// they keep their length and are to be placed again.
 struct SetAvatar {
     static constexpr std::string_view logName = "SetAvatar";
 

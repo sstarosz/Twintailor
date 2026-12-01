@@ -146,6 +146,16 @@ void Session::followShapes(bool now) {
         }
         state_->shownStep = editor_.step();
     }
+    // The tapes on the body are part of the scene. They change only with the document.
+    if (editor_.version() != state_->measuredAt) {
+        state_->measuredAt = editor_.version();
+        std::vector<Measurement> measured;
+        for (const MeasurementId id : document().measurements()) measured.push_back(document().get(id));
+        if (measured != state_->measured) {
+            state_->measured = std::move(measured);
+            ++state_->sceneVersion;
+        }
+    }
     // A drape brought back is put on a mesh of the same outlines: made now, not in the background.
     ClothMesher& mesher = state_->mesher;
     const bool remeshed = mesher.remesh(editor_, now || drapeBack.has_value());

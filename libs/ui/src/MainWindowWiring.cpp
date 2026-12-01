@@ -81,6 +81,10 @@ void MainWindow::connectParts() {
             if (pressed == QKeyCombination(Qt::Key_Escape)) stopChoosing();
             return;
         }
+        if (pressed == QKeyCombination(Qt::Key_Escape) && drafting_.tool == Tool::Measure) {
+            useTool(Tool::Select);
+            return;
+        }
         if (editInSpace(pressed)) return;
         // Keys typed while the 3D view's own window has the focus do not reach
         // the window's shortcuts by themselves.
@@ -146,6 +150,22 @@ void MainWindow::connectParts() {
         });
     });
     connect(parameters_, &ParametersPanel::addRequested, this, [this] { answer(session_.run(session::AddParameter{})); });
+    connect(parameters_, &ParametersPanel::measurementRenamed, this, [this](MeasurementId measurement, const QString& name) {
+        if (session_.document().contains(measurement)) answer(session_.run(session::RenameMeasurement{measurement, name.toStdString()}));
+    });
+    connect(parameters_, &ParametersPanel::lieChosen, this, [this](MeasurementId measurement, TapeLie lie) {
+        const Document& doc = session_.document();
+        if (!doc.contains(measurement) || !doc.get(measurement).at || doc.get(measurement).lie == lie) return;
+        answer(session_.run(session::PlaceMeasurement{measurement, *doc.get(measurement).at, lie}));
+    });
+    connect(parameters_, &ParametersPanel::placeRequested, this, [this](MeasurementId measurement) { on(session::PlaceAgain{measurement}); });
+    connect(parameters_, &ParametersPanel::measurementRemoved, this, [this](MeasurementId measurement) {
+        if (session_.document().contains(measurement)) answer(session_.run(session::RemoveMeasurement{measurement}));
+    });
+    connect(parameters_, &ParametersPanel::measurementPointed, this, [this](std::optional<MeasurementId> measurement) {
+        litMeasurement_ = measurement;
+        showSpace();
+    });
 
     // Dragging a number: the same changes as typing it, one undo step per drag.
     connect(parameters_, &ParametersPanel::valueDragged, this, [this](Param parameter, double value, session::DragPhase phase) {

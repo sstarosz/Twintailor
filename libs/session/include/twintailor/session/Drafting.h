@@ -239,6 +239,19 @@ struct PastePanel {
     std::optional<Vec2> at;
 };
 
+// A click on the body in 3D with the Measure tool. The spot is measured, level
+// or across a limb (Shift); while a measurement is being placed again
+// (PlaceAgain) it is that one. No spot: the click was beside the body.
+struct MeasureAt {
+    std::optional<SurfaceSpot> spot;
+    TapeLie lie = TapeLie::Level;
+};
+// A measurement to be placed on the body again: the next click with the Measure
+// tool, which is chosen, is where.
+struct PlaceAgain {
+    MeasurementId measurement;
+};
+
 // Escape, or a tool chosen, while something is held: all the drag has made is
 // taken back, and what is left of it, until the next Begin, does nothing.
 struct CancelDrag {};
@@ -246,7 +259,7 @@ struct CancelDrag {};
 using Gesture = std::variant<SelectPanel, MovePanel, MoveCorner, MoveHandle, DrawRect, DrawCircle, PlaceRing, BendEdge,
                              DrawLine, CutAway, SplitAt, MirrorAcross, EditLength, UseShapeLength, RotatePanel, SelectCorners, SewEdges, AddPointOn,
                              ScalePanel, MoveInSpace, TurnInSpace, AddBeside, DeletePanel, DeleteSelection, CopySelection, DuplicateSelection, PastePanel, SelectPanels,
-                             SewAsSource, SelectEdges, SelectSeams, ChooseMode, CancelDrag>;
+                             SewAsSource, SelectEdges, SelectSeams, ChooseMode, MeasureAt, PlaceAgain, CancelDrag>;
 
 // What a gesture came to, beyond the document: words for the help line, and
 // what the window should do next.
@@ -346,6 +359,8 @@ private:
     Outcome on(Session&, const SelectEdges&);
     Outcome on(Session&, const SelectSeams&);
     Outcome on(Session&, const ChooseMode&);
+    Outcome on(Session&, const MeasureAt&);
+    Outcome on(Session&, const PlaceAgain&);
     // The mode is `chosen`, and what the others had selected is let go.
     void enter(SelectionMode chosen);
     Outcome on(Session&, const CancelDrag&);
@@ -383,6 +398,7 @@ private:
     const Carried* carries(const Document& doc, PanelId panel, DragPhase phase);
     // Whether a drag of `panel` is in progress.
     bool carrying(PanelId panel) const { return carried_ && carried_->grabbed == panel; }
+    std::optional<MeasurementId> placing_;     // the measurement the next click places again
     std::vector<PanelId> copied_;              // what CopySelection remembered
     SelectionMode mode_ = SelectionMode::Panel;
 };

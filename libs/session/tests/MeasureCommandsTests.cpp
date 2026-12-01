@@ -1,0 +1,95 @@
+// Unit tests of MeasureCommands.cpp: measuring the body and keeping what was measured.
+
+#include <cmath>
+#include <memory>
+#include <numbers>
+
+#include <catch2/catch_test_macros.hpp>
+
+#include "Expect.h"
+#include "Limb.h"
+#include "twintailor/session/Commands.h"
+#include "twintailor/session/Editor.h"
+#include "twintailor/sim/Measure.h"
+
+using namespace twintailor;
+using namespace twintailor::session;
+
+namespace {
+
+// An upright limb of this radius, as an avatar.
+std::shared_ptr<const Avatar> limb(double radius, int around = 64) {
+    return std::make_shared<const Avatar>(Avatar{.name = "limb.obj", .surface = tests::limb({0, 10, 0}, {0, 150, 0}, radius, radius, around)});
+}
+
+// A spot on its side, halfway up.
+SurfaceSpot onItsSide(const Avatar& avatar) {
+    SurfaceSpot best{0, 1.0 / 3.0, 1.0 / 3.0};
+    const Vec3 wanted{20, 80, 0};
+    for (std::uint32_t t = 1; t < avatar.surface.triangles.size(); ++t) {
+        const SurfaceSpot here{t, 1.0 / 3.0, 1.0 / 3.0};
+        if (length(*sim::placeOf(avatar.surface, here) - wanted) < length(*sim::placeOf(avatar.surface, best) - wanted)) best = here;
+    }
+    return best;
+}
+
+double roundOf(double radius, int sides) { return 2.0 * sides * radius * std::sin(std::numbers::pi / sides); }
+
+} // namespace
+
+// #250
+TEST_CASE("a measurement is made with its length, named in turn, placed again, renamed and removed, one undo step each")
+{
+    const auto body = limb(8);
+    Document doc;
+    doc.setAvatar(body);
+    Editor editor(doc);
+    const std::uint64_t shapes = editor.shapesVersion();
+    const SurfaceSpot spot = onItsSide(*body);
+
+    const auto first = editor.run(AddMeasurement{.at = spot});
+    const auto second = editor.run(AddMeasurement{.at = spot, .lie = TapeLie::Across});
+    REQUIRE((first && second));
+    const Measurement made = editor.document().get(first->measurement);
+    EXPECT((made.name == "measure1" && editor.document().get(second->measurement).name == "measure2"), "named in turn");
+    EXPECT((std::abs(made.length - roundOf(8, 64)) < 0.1 && made.at == spot && made.lie == TapeLie::Level), "as far round as the limb, level");
+    EXPECT(editor.shapesVersion() == shapes, "no outline is worked out again");
+
+    REQUIRE(editor.run(RenameMeasurement{first->measurement, "thigh"}));
+    EXPECT(editor.document().get(first->measurement).name == "thigh", "renamed");
+    const auto nameless = editor.run(RenameMeasurement{first->measurement, ""});
+    EXPECT((!nameless && nameless.error().find("needs a name") != std::string::npos), "not to nothing");
+    REQUIRE(editor.run(PlaceMeasurement{first->measurement, spot, TapeLie::Across}));
+    EXPECT((editor.document().get(first->measurement).lie == TapeLie::Across && editor.document().get(first->measurement).name == "thigh"), "laid the other way");
+    REQUIRE(editor.run(RemoveMeasurement{first->measurement}));
+    EXPECT(editor.document().measurements().size() == 1, "removed");
+    EXPECT((editor.undo() && editor.document().measurements().size() == 2), "and back");
+
+    const SurfaceSpot beyond{static_cast<std::uint32_t>(body->surface.triangles.size()), 0.2, 0.2};
+    const auto missed = editor.run(AddMeasurement{.at = beyond});
+    EXPECT((!missed && missed.error().find("Click the body") != std::string::npos), "a spot the body has not is refused, with what to do");
+}
+
+TEST_CASE("without a body there is nothing to measure")
+{
+    Editor editor{Document{}};
+    EXPECT(!editor.run(AddMeasurement{.at = {0, 0.2, 0.2}}), "refused");
+}
+
+TEST_CASE("another avatar of the same shape is measured at once; on another shape a measurement waits to be placed")
+{
+    const auto thin = limb(8);
+    Document doc;
+    doc.setAvatar(thin);
+    Editor editor(doc);
+    const auto made = editor.run(AddMeasurement{.at = onItsSide(*thin)});
+    REQUIRE(made);
+
+    REQUIRE(editor.run(SetAvatar{limb(11)}));
+    const Measurement thicker = editor.document().get(made->measurement);
+    EXPECT((thicker.at && std::abs(thicker.length - roundOf(11, 64)) < 0.1), "the same triangles, reshaped: measured again");
+    REQUIRE(editor.run(SetAvatar{limb(11, 24)}));
+    const Measurement waiting = editor.document().get(made->measurement);
+    EXPECT((!waiting.at && waiting.length == thicker.length && waiting.name == "measure1"), "another mesh: it keeps its length and is to be placed");
+    EXPECT((editor.undo() && editor.document().get(made->measurement).at.has_value()), "undo has it placed again");
+}
