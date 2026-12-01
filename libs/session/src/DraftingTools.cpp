@@ -13,7 +13,12 @@ Outcome Drafting::on(Session& session, const SewEdges& g) {
     const Document& doc = session.document();
     if (!doc.contains(g.a.panel) || !doc.contains(g.b.panel)) return outcome;
     const Seam seam{.a = g.a, .b = g.b, .reversed = sewsReversed(g.aAlong, g.bAlong)};
+    const bool wereSelected = picked(g.a.panel, g.a.edge) && picked(g.b.panel, g.b.edge);
     if (const auto sewn = session.run(AddSeam{seam}); !sewn) refuse(outcome, sewn.error());
+    else if (wereSelected) {
+        selection.edges.clear();  // the seam is what is there now
+        outcome.notice = "Sewn. If the wrong ends meet, press 4, click the seam and twist it on its card.";
+    }
     return outcome;
 }
 
@@ -48,16 +53,21 @@ Outcome Drafting::on(Session& session, const BendEdge& g) {
     tool = Tool::Select;  // so the handles can be dragged straight away
     const Document& doc = session.document();
     if (!doc.contains(g.panel)) return outcome;
-    show(doc, g.panel);
+    const bool wasSelected = picked(g.panel, g.edge);
     const EdgeRef drawn = drawnSide(doc, g.panel, g.edge).edge;
-    if (curveOf(doc, g.panel, drawn) || !session.editor().shapes()[g.panel].contains(drawn)) return outcome;  // a free curve already shows its handles
-    taken(session.run(CurveEdge{g.panel, g.edge}), outcome);
+    // A free curve already shows its handles.
+    const bool bends = !curveOf(doc, g.panel, drawn) && session.editor().shapes()[g.panel].contains(drawn);
+    if (bends && !taken(session.run(CurveEdge{g.panel, g.edge}), outcome)) return outcome;
+    enter(SelectionMode::Panel);  // the mode that has the handles
+    show(session.document(), g.panel);
+    if (wasSelected) outcome.notice = "Drag the curve's handles to shape it.";
     return outcome;
 }
 
 Outcome Drafting::on(Session& session, const AddPointOn& g) {
     Outcome outcome;
-    tool = Tool::Select;  // to drag the new corner straight away
+    tool = Tool::Select;        // to drag the new corner straight away,
+    enter(SelectionMode::Panel);  // in the mode that has corners
     show(session.document(), g.panel);
     const auto added = session.run(AddCorner{g.panel, {g.at.edge, Expr(g.at.along)}});
     if (taken(added, outcome) && added->splitsSeam)
@@ -90,8 +100,16 @@ Outcome Drafting::on(Session& session, const SplitAt& g) {
 Outcome Drafting::on(Session& session, const MirrorAcross& g) {
     Outcome outcome;
     tool = Tool::Select;
+    const Result& shapes = session.editor().shapes();
+    if (!session.document().contains(g.panel) || !shapes[g.panel].contains(g.edge)) return outcome;
+    if (const Edge& edge = shapes[g.panel].edge(g.edge); edge.arc || edge.cubic) {
+        refuse(outcome, "A mirror needs a straight edge. Choose a straight one.");
+        return outcome;
+    }
+    const bool wasSelected = picked(g.panel, g.edge);
+    if (!taken(session.run(AddMirror{g.panel, g.edge}), outcome)) return outcome;
     show(session.document(), g.panel);
-    taken(session.run(AddMirror{g.panel, g.edge}), outcome);
+    if (wasSelected) outcome.notice = "Mirrored across the edge.";
     return outcome;
 }
 

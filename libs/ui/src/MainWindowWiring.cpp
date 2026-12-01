@@ -27,8 +27,10 @@ void MainWindow::connectParts() {
     connect(shelf_, &Shelf::toolChosen, this, [this](Tool tool) {
         stopPicking();
         useTool(tool);
-        const bool seams = tool == Tool::Select && drafting_.mode() == session::SelectionMode::Seam;
-        say(seams ? QString(hintFor(drafting_.mode())) : QString(nameOf(tool)) + ": " + hintFor(tool));
+        const bool picking = tool == Tool::Select && drafting_.mode() != session::SelectionMode::Panel;
+        say(picking ? QString(hintFor(drafting_.mode())) : QString(nameOf(tool)) + ": " + hintFor(tool));
+        // Edges selected: the tool does its work on them at once.
+        if (const std::optional<session::Gesture> act = drafting_.onSelectedEdges(session_.editor().shapes())) on(*act);
     });
     connect(shelf_, &Shelf::modeChosen, this, [this](session::SelectionMode mode) { on(session::ChooseMode{mode}); });
     // Undo and redo: what was half done is dropped, and what is shown follows.

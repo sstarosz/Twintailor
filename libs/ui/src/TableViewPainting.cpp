@@ -178,11 +178,12 @@ void TableView::paintEvent(QPaintEvent*) {
                     for (const auto& [from, to] : seam.links) p.drawLine(toScreen(from), toScreen(to));
         }
     paintPointedSeams(p);
+    paintEdges(p);
 
     // The selected panel's lengths, beside each edge, outside the outline; one
     // set by a formula in the formula colour, with its formula.
     lengthLabels_.clear();
-    if (const Drawn* d = chosen(); d && (!pickingSeams() || typing_)) {
+    if (const Drawn* d = chosen(); d && (!picking() || typing_)) {
         const QFontMetricsF metrics(p.font());
         std::vector<QRectF> taken;
         for (const session::EdgeLength& l : d->lengths) {
@@ -212,7 +213,7 @@ void TableView::paintEvent(QPaintEvent*) {
     }
 
     // The selected panel's handles and corners.
-    if (const Drawn* d = chosen(); d && selecting() && !pickingSeams() && !choosing_ && !grouped()) {
+    if (const Drawn* d = chosen(); d && selecting() && !picking() && !choosing_ && !grouped()) {
         for (std::size_t i = 0; i < d->pattern.edges.size(); ++i) {
             const Edge& edge = d->pattern.edges[i];
             if (!edge.cubic) continue;
@@ -294,6 +295,22 @@ void TableView::paintPointedSeams(QPainter& p) const {
     for (const session::TableSeam& seam : seams_)
         if (hovered_ == seam.seam || lit_ == seam.seam)
             for (const auto& [from, to] : seam.links) p.drawLine(toScreen(from), toScreen(to));
+}
+
+void TableView::paintEdges(QPainter& p) const {
+    // The one a click would take is wide and see-through, so that a selected edge shows under it.
+    QColor offered = theme::offered;
+    offered.setAlpha(150);
+    for (const session::TableEdge& edge : edges_) {
+        if (std::ranges::contains(chosenEdges_, edge.side)) {
+            p.setPen(QPen(theme::selected, 5, Qt::SolidLine, Qt::SquareCap));
+            strokeSegments(p, onScreen(edge.along), false);
+        }
+        if (pointedEdge_ == edge.side) {
+            p.setPen(QPen(offered, 9, Qt::SolidLine, Qt::RoundCap));
+            strokeSegments(p, onScreen(edge.along), false);
+        }
+    }
 }
 
 std::optional<session::TableGizmo> TableView::gizmoDrawn() const {

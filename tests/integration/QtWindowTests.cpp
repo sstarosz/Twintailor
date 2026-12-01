@@ -2633,14 +2633,16 @@ TEST_CASE("Space and the tool keys typed into a field are only typed: the cloth 
     Shelf& shelf = *w.window.shelf();
     QString keys = " ";  // Space, then every tool's key
     for (int tool = 0; tool <= static_cast<int>(Tool::Pull); ++tool) keys += shelf.action(static_cast<Tool>(tool))->shortcut().toString().toLower();
-    for (const session::SelectionMode mode : {session::SelectionMode::Seam, session::SelectionMode::Panel}) keys += shelf.action(mode)->shortcut().toString();
-    REQUIRE((keys.contains('q') && keys.contains('s') && keys.contains('4') && keys.size() > 12));
+    for (const session::SelectionMode mode : {session::SelectionMode::Edge, session::SelectionMode::Seam, session::SelectionMode::Panel}) keys += shelf.action(mode)->shortcut().toString();
+    REQUIRE((keys.contains('q') && keys.contains('s') && keys.contains('3') && keys.contains('4') && keys.size() > 12));
 
     // Where nothing is typed in, these keys do reach the shortcuts: without that the rest would show nothing.
     w.table()->setFocus();
     QTest::keyClick(w.table(), 's');
     QTest::keyClick(w.table(), ' ');
     REQUIRE((shelf.tool() == Tool::Sew && shelf.simulate()->isChecked()));
+    QTest::keyClick(w.table(), '3');
+    REQUIRE(shelf.action(session::SelectionMode::Edge)->isChecked());
     QTest::keyClick(w.table(), '4');
     REQUIRE(shelf.action(session::SelectionMode::Seam)->isChecked());
     QTest::keyClick(w.table(), '1');
@@ -6198,4 +6200,112 @@ TEST_CASE("a seam is switched off and on with its card; off, it holds nothing an
     EXPECT(!w.doc().get(w.second).on, "undo switches it off again");
     w.window.shelf()->undo()->trigger();
     EXPECT((w.doc().get(w.second).on && !canUndo(w)), "each was one undo step");
+}
+
+// ---- Edges on the table ----
+
+// #201
+TEST_CASE("in the edge mode a click selects an edge, lit under the pointer, and a box takes whole edges", "[qt]")
+{
+    SewnRow w;
+    Shelf& shelf = *w.window.shelf();
+    const SeamSide top{w.left, EdgeRef(OpRef<Rect>(w.doc().operations(w.left)[0]).top())};
+    const SeamSide other{w.middle, EdgeRef(OpRef<Rect>(w.doc().operations(w.middle)[0]).top())};
+    QAction* mode = shelf.action(session::SelectionMode::Edge);
+    QWidget* button = shelf.toolbox()->widgetForAction(mode);
+    EXPECT((button && button->isVisible() && mode->shortcut() == QKeySequence("3")), "in the toolbox, with key 3");
+    // The colour of the table in the middle of the left panel's top edge.
+    const auto colour = [&] {
+        QApplication::processEvents();
+        const QImage picture = w.table()->grab().toImage();
+        return QColor(picture.pixel((w.at(15, 40) * picture.devicePixelRatio()).toPoint()));
+    };
+
+    click(w.table(), w.at(15, 20));
+    mode->trigger();
+    EXPECT((!w.window.selected() && w.window.helpLine().contains("Edge mode")), "the edge mode lets the panel go and says what a click takes");
+    moveOver(w.table(), w.at(15, 40));
+    EXPECT(w.table()->pointedEdge() == top, "the edge a click would take is lit");
+    moveOver(w.table(), w.at(15, 20));
+    EXPECT(!w.table()->pointedEdge(), "none inside a panel");
+
+    const QColor before = colour();
+    click(w.table(), w.at(15, 40));
+    w.window.tick();
+    EXPECT((w.window.selectedEdges() == std::vector<SeamSide>{top} && !w.window.selected()), "a click on an edge selects it, not its panel");
+    EXPECT((colour().red() > 200 && colour().blue() < 120 && before.blue() > 150), "drawn in the selection colour");
+    click(w.table(), w.at(65, 40), Qt::ShiftModifier);
+    EXPECT((w.window.selectedEdges() == std::vector<SeamSide>{top, other}), "Shift-click adds one of another panel");
+    click(w.table(), w.at(15, 40), Qt::ControlModifier);
+    EXPECT(w.window.selectedEdges() == std::vector<SeamSide>{other}, "Ctrl-click takes one out");
+    click(w.table(), w.at(15, 20), Qt::ShiftModifier);
+    EXPECT(w.window.selectedEdges() == std::vector<SeamSide>{other}, "Shift-click away from every edge keeps them");
+    click(w.table(), w.at(15, 20));
+    EXPECT(w.window.selectedEdges().empty(), "a click away from every edge lets them go");
+
+    drag(w.table(), w.at(-5, 35), w.at(35, 45));
+    EXPECT(w.window.selectedEdges() == std::vector<SeamSide>{top}, "a box takes the edge wholly in it, not those it crosses");
+    drag(w.table(), w.at(45, 35), w.at(85, 45), Qt::ShiftModifier);
+    EXPECT((w.window.selectedEdges() == std::vector<SeamSide>{top, other}), "a box with Shift adds");
+    EXPECT((w.doc().get(w.left).at.x == 0.0 && !canUndo(w)), "no panel was moved");
+
+    const std::string pattern = toText(w.doc());
+    pressKey(w.table(), Qt::Key_Delete);
+    EXPECT((w.window.helpLine().contains("To take out a point") && toText(w.doc()) == pattern), "Delete says that it does nothing to an edge");
+
+    pressKey(w.table(), Qt::Key_Escape);
+    EXPECT((!mode->isChecked() && w.window.selectedEdges().empty()), "Escape goes back to the panel mode");
+    mode->trigger();
+    click(w.table(), w.at(15, 40));
+    w.window.select(std::nullopt);  // as a click on nothing in the 3D view
+    EXPECT(w.window.selectedEdges().empty(), "which lets the edges go");
+    click(w.table(), w.at(15, 40));
+    shelf.action(Tool::Move)->trigger();
+    EXPECT((!mode->isChecked() && w.window.selectedEdges().empty()), "Move works on panels");
+}
+
+TEST_CASE("selected edges are sewn with the Sew tool's key; one is curved, given a length or mirrored across at once", "[qt]")
+{
+    SewnRow w;
+    Shelf& shelf = *w.window.shelf();
+    QAction* mode = shelf.action(session::SelectionMode::Edge);
+    const auto layers = [&] { return w.doc().operations(w.left).size(); };
+    mode->trigger();
+
+    click(w.table(), w.at(15, 40));
+    click(w.table(), w.at(65, 40), Qt::ShiftModifier);
+    shelf.action(Tool::Sew)->trigger();
+    EXPECT((w.doc().seams().size() == 3 && w.window.selectedEdges().empty()), "the two are sewn");
+    EXPECT((w.window.helpLine().contains("twist") && mode->isChecked()), "it says how to turn the seam round, in the same mode");
+    shelf.undo()->trigger();
+    EXPECT((w.doc().seams().size() == 2 && !canUndo(w)), "one undo step");
+
+    shelf.action(Tool::Select)->trigger();
+    EXPECT(w.window.helpLine().contains("Edge mode"), "Select says what it takes");
+    click(w.table(), w.at(15, 40));
+    shelf.action(Tool::Mirror)->trigger();
+    EXPECT((layers() == 2 && w.window.helpLine().contains("Mirrored") && shelf.tool() == Tool::Select), "M mirrors across the selected edge");
+    shelf.undo()->trigger();
+
+    mode->trigger();
+    click(w.table(), w.at(15, 0));
+    shelf.action(Tool::Length)->trigger();
+    REQUIRE(w.table()->lengthEditor() != nullptr);
+    EXPECT((w.table()->lengthEditor()->text().contains("30") && w.window.selected() == w.left), "the length is there to type, by its edge");
+    pressKey(w.table()->lengthEditor(), Qt::Key_Escape);
+    EXPECT((!w.table()->lengthEditor() && layers() == 1), "Escape leaves it as it was");
+
+    mode->trigger();
+    click(w.table(), w.at(15, 0));
+    shelf.action(Tool::Curve)->trigger();
+    EXPECT((layers() == 2 && w.window.selected() == w.left && shelf.tool() == Tool::Select), "V curves the selected edge");
+    EXPECT((shelf.action(session::SelectionMode::Panel)->isChecked() && w.window.helpLine().contains("handles")), "in the panel mode, where its handles are dragged");
+    shelf.undo()->trigger();
+
+    // With nothing selected the tool waits for its click, and the handles are there afterwards.
+    mode->trigger();
+    shelf.action(Tool::Curve)->trigger();
+    EXPECT((layers() == 1 && w.window.helpLine().contains("Click an edge")), "nothing is done yet");
+    click(w.table(), w.at(15, 0));
+    EXPECT((layers() == 2 && shelf.action(session::SelectionMode::Panel)->isChecked()), "curved by the click, in the panel mode");
 }

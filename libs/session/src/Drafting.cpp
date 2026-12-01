@@ -23,7 +23,7 @@ Outcome Drafting::handle(Session& session, const Gesture& gesture) {
             }
         },
         gesture);
-    if (selection.panel) selection.seams.clear();  // whatever selected a panel lets go of the seams
+    if (selection.panel) selection.seams.clear(), selection.edges.clear();  // whatever selected a panel lets go of them
     return outcome;
 }
 
@@ -84,6 +84,7 @@ void Drafting::forget(const Document& doc) {
     for (const PanelId gone : selection.panels())
         if (!doc.contains(gone)) drop(gone);
     std::erase_if(selection.seams, [&](SeamId seam) { return !doc.contains(seam); });
+    std::erase_if(selection.edges, [&](const SeamSide& edge) { return !doc.contains(edge.panel); });
 }
 
 } // namespace twintailor::session

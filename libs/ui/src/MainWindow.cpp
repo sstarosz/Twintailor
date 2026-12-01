@@ -188,7 +188,7 @@ void MainWindow::startPicking(OpId layer, ReferenceId reference) {
 
 void MainWindow::select(std::optional<PanelId> panel) {
     if (panel && !session_.document().contains(*panel)) panel.reset();
-    if (panel == drafting_.selection.panel && drafting_.selection.seams.empty()) return;
+    if (panel == drafting_.selection.panel && drafting_.selection.seams.empty() && drafting_.selection.edges.empty()) return;
     drafting_.handle(session_, session::SelectPanel{panel});
     refresh();
 }
@@ -326,6 +326,7 @@ void MainWindow::refresh() {
     if (selected && !doc.contains(*selected)) drafting_.forget(doc);
     std::vector<SeamId>& seams = drafting_.selection.seams;
     std::erase_if(seams, [&](SeamId seam) { return !doc.contains(seam); });
+    std::erase_if(drafting_.selection.edges, [&](const SeamSide& edge) { return !doc.contains(edge.panel); });
     shelf_->setMode(drafting_.mode());
     outliner_->show(doc, shapes, selected, bodyNow(), seams);
     exportAction_->setEnabled(session_.hasGarment());
@@ -338,7 +339,8 @@ void MainWindow::refresh() {
     showAllSteps_->setEnabled(viewUntil_.has_value());
     if (viewUntil_) past_ = evaluateUpTo(doc, *viewUntil_);
     attributes_->show(doc, shapes, selected, viewUntil_, seams);
-    table_->show(doc, viewUntil_ ? past_ : shapes, selected, drafting_.selection.corners, drafting_.tool, drafting_.selection.others, seams, drafting_.mode());
+    table_->show(doc, viewUntil_ ? past_ : shapes, selected, drafting_.selection.corners, drafting_.tool, drafting_.selection.others, seams, drafting_.mode(),
+                 drafting_.selection.edges);
     showSpace();
     // A layer's reference being chosen: offer what that layer could use.
     if (picking_ && (!doc.contains(picking_->operation))) picking_.reset();
@@ -389,7 +391,8 @@ void MainWindow::on(const session::Gesture& gesture) {
     // Looking back at an earlier step, the pattern does not change; placing panels in space still does.
     const bool placesInSpace = std::holds_alternative<session::MoveInSpace>(gesture) || std::holds_alternative<session::TurnInSpace>(gesture);
     const bool changesNothing = std::holds_alternative<session::SelectPanel>(gesture) || std::holds_alternative<session::SelectPanels>(gesture) ||
-                                std::holds_alternative<session::SelectSeams>(gesture) || std::holds_alternative<session::CopySelection>(gesture);
+                                std::holds_alternative<session::SelectEdges>(gesture) || std::holds_alternative<session::SelectSeams>(gesture) ||
+                                std::holds_alternative<session::CopySelection>(gesture);
     if (viewUntil_ && !changesNothing && !placesInSpace) {
         table_->cancel();
         say("Showing an earlier step: press Escape to show all steps and change the pattern again.", true);

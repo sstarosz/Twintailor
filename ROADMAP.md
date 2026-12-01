@@ -179,7 +179,7 @@ the steps it needs are in.
 
 | # | Step | Size | Issues |
 | --- | --- | --- | --- |
-| 16 | **Mostly done:** selection modes on the table ([decision 0047](docs/decisions/0047-selection-modes-on-the-table.md)), for panels and seams. A click or a box on the table chooses seams, and Delete removes them. The Attribute Editor shows their cards, pointing at a card lights its edges, and a card removes its seam or switches it off. Still to come: an edge mode, which selects edges; a corner mode | M | #80, #79, #78, #9, #254, #253, #201, #271 |
+| 16 | **Mostly done:** selection modes on the table ([decision 0047](docs/decisions/0047-selection-modes-on-the-table.md)), for panels, edges and seams. A click or a box on the table chooses seams, and Delete removes them. The Attribute Editor shows their cards, pointing at a card lights its edges, and a card removes its seam or switches it off. Selected edges are sewn, curved, given a length or mirrored across by the tool's key. Still to come: a corner mode | M | #80, #79, #78, #9, #254, #253, #201, #271 |
 | 17 | Copies come sewn, and Sew as source leaves an edge that is sewn elsewhere alone. The selected panels are hidden or deactivated with a key, for a table that holds a whole outfit | S | #72, #70, #77 |
 
 ### Never lose work
