@@ -47,6 +47,51 @@ TEST_CASE("circular parameters are errors")
     EXPECT_THROWS([&] { (void)result[a]; }, std::out_of_range, "a has no value");
 }
 
+// #154: each made of the next, which only a program writing files would do.
+TEST_CASE("a very long chain of parameters is worked out, and one that goes round is reported")
+{
+    constexpr uint32_t length = 100'000;
+    Document doc;
+    // A new document gives its ids in turn from 1, so each can name the next before it is there.
+    for (uint32_t i = 1; i < length; ++i) doc.add(Parameter{.name = "p" + std::to_string(i), .value = Expr(Param{i + 1}) + 1});
+    const Param last = doc.add(Parameter{.name = "last", .value = 1});
+    const Param first{1};
+    REQUIRE((last.value == length && doc.contains(first)));
+    {
+        const Result result = evaluate(doc);
+        REQUIRE(result.errors.empty());
+        REQUIRE(result.values.size() == length);
+        EXPECT((result.values.front().parameter == first && result.values.back().parameter == last), "in the document's order");
+        EXPECT((result[first] == length && result[last] == 1.0), "each is one more than the next");
+    }
+    doc.set(last, Expr(first));
+    const Result round = evaluate(doc);
+    EXPECT((round.errors.size() == length && round.values.empty()), "every one of them is reported");
+    EXPECT((round.errors.front().where == decltype(Error::where)(last) && round.errors.front().message == "circular reference through 'p1'"),
+           "the one that closes the circle first");
+}
+
+// #154
+TEST_CASE("a very long chain of instances is built, and one that goes round is reported")
+{
+    constexpr std::size_t length = 3'000;
+    Document doc;
+    std::vector<PanelId> panels;
+    for (std::size_t i = 0; i < length; ++i) panels.push_back(doc.add(Panel{.name = "panel " + std::to_string(i)}));
+    for (std::size_t i = 0; i + 1 < length; ++i) doc.add(panels[i], Instance{.source = panels[i + 1]});
+    const OpRef<Rect> rect = doc.add(panels.back(), Rect{.width = 30_cm, .height = 10_cm});
+    {
+        const Result result = evaluate(doc);
+        REQUIRE(result.errors.empty());
+        EXPECT((result[panels.front()].length(rect.bottom()) == 30.0), "the first has the shape of the last");
+    }
+    doc.remove(rect);
+    doc.add(panels.back(), Instance{.source = panels.front()});
+    const Result round = evaluate(doc);
+    REQUIRE(round.errors.size() == 1);
+    EXPECT((round.errors.front().message.find("instance of itself") != std::string::npos), "said once, where the circle closes");
+}
+
 TEST_CASE("division by zero is an error")
 {
     Document doc;
