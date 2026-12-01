@@ -193,6 +193,9 @@ void MainWindow::connectParts() {
     connect(attributes_, &AttributeEditor::seamReversed, this, [this](SeamId seam, bool reversed) {
         if (session_.document().contains(seam)) answer(session_.run(session::SetSeamReversed{seam, reversed}));
     });
+    connect(attributes_, &AttributeEditor::seamRemoved, this, [this](SeamId seam) {
+        if (session_.document().contains(seam)) answer(session_.run(session::RemoveSeam{seam}));
+    });
     connect(outliner_, &Outliner::seamDeleteRequested, this, [this](SeamId seam) {
         // One of several selected: they all go, as with Delete on the table.
         if (std::ranges::contains(drafting_.selection.seams, seam)) on(session::DeleteSelection{});

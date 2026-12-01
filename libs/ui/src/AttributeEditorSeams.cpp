@@ -53,10 +53,10 @@ QString AttributeEditor::openShown(SeamId seam) const {
 
 // The seams that touch the panel, or the selected ones, one small card each:
 // the panel it is sewn to (both panels where none is shown), both lengths and
-// what is gathered, and a button that twists it. Which
+// what is gathered, a button that twists it and a bin that removes it. Which
 // edges are sewn, and why a seam is broken or left open, is in the card's
 // tooltip, so that every card has the same height and the layers below stay
-// where they are. Removing a seam is the Outliner's.
+// where they are.
 void AttributeEditor::rebuildSeams(const Document& doc, const Result& shapes, std::optional<PanelId> own, const std::vector<SeamId>& selected) {
     std::vector<SeamId> mine;
     for (const SeamId id : doc.seams())
@@ -167,9 +167,13 @@ void AttributeEditor::rebuildSeams(const Document& doc, const Result& shapes, st
                              "The dotted links on the table show which do.");
         const SeamId id = row.id;
         connect(reversed, &QToolButton::clicked, this, [this, id](bool on) { reverseSeam(id, on); });
+        QToolButton* bin = smallButton(Icon::Delete, theme::quiet, "Remove this seam", card);
+        bin->setObjectName("remove");
+        connect(bin, &QToolButton::clicked, this, [this, id] { removeSeam(id); });
         grid->addWidget(sew, 0, 0, Qt::AlignVCenter);
         grid->addWidget(partner, 0, 1);
         grid->addWidget(reversed, 0, 2, 2, 1, Qt::AlignVCenter);
+        grid->addWidget(bin, 0, 3, 2, 1, Qt::AlignVCenter);
         auto* numbers = new QHBoxLayout();
         numbers->setSpacing(10);
         numbers->addWidget(lengths);
@@ -185,6 +189,8 @@ void AttributeEditor::rebuildSeams(const Document& doc, const Result& shapes, st
 }
 
 void AttributeEditor::reverseSeam(SeamId seam, bool reversed) { emit seamReversed(seam, reversed); }
+
+void AttributeEditor::removeSeam(SeamId seam) { emit seamRemoved(seam); }
 
 void AttributeEditor::hover(std::optional<SeamId> seam) {
     if (seam == hovered_) return;

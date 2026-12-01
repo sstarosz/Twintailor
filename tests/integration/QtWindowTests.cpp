@@ -1978,7 +1978,6 @@ TEST_CASE("a panel's seams are listed and reversed in the Attribute Editor, dele
     const bool was = w.doc().get(seam).reversed;
     auto* card = editor.findChild<QWidget*>(QString("seam%1").arg(seam.value));
     REQUIRE(card != nullptr);
-    EXPECT((card->findChild<QPushButton*>() == nullptr), "a seam's card has no Remove: the Outliner deletes seams");
     auto* twist = card->findChild<QToolButton*>("reversed");
     REQUIRE(twist != nullptr);
     twist->click();
@@ -6113,4 +6112,36 @@ TEST_CASE("the selection modes have keys; Escape and the gizmo tools go back to 
     EXPECT((!w.inSeamMode() && shelf.tool() == Tool::Move), "Move works on panels");
     w.seamMode();
     EXPECT(shelf.tool() == Tool::Select, "the seam mode goes with Select");
+}
+
+// #254
+TEST_CASE("a seam's card has a bin that removes that seam as one undo step", "[qt]")
+{
+    SewnRow w;
+    const auto bin = [&](SeamId seam) {
+        QWidget* card = w.card(seam);
+        REQUIRE(card != nullptr);
+        auto* button = card->findChild<QToolButton*>("remove");
+        REQUIRE((button && button->isVisible()));
+        return button;
+    };
+
+    w.window.select(w.middle);
+    hoverCard(w.card(w.second), QEvent::Enter);
+    QTest::mouseClick(bin(w.second), Qt::LeftButton);
+    w.window.tick();
+    EXPECT((!w.doc().contains(w.second) && w.doc().contains(w.first)), "that seam is gone, and the other is not");
+    EXPECT((w.window.selected() == w.middle && (!w.card(w.second) || !w.card(w.second)->isVisible()) && w.card(w.first)->isVisible()),
+           "its card goes; the panel stays selected");
+    EXPECT(w.table()->pointedSeamEdges().empty(), "nothing of it stays lit");
+    w.window.shelf()->undo()->trigger();
+    EXPECT((w.doc().contains(w.second) && !canUndo(w)), "one undo step brings it back");
+
+    // Of two selected seams, the bin removes its own.
+    w.seamMode();
+    click(w.table(), w.onFirst());
+    click(w.table(), w.onSecond(), Qt::ShiftModifier);
+    QTest::mouseClick(bin(w.first), Qt::LeftButton);
+    w.window.tick();
+    EXPECT((!w.doc().contains(w.first) && w.window.selectedSeams() == std::vector<SeamId>{w.second}), "the other stays, and selected");
 }
