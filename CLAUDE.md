@@ -100,6 +100,15 @@ These are goals. Where the program falls short of them is in
       cmake --build --preset x64-win-msvc2026-release
       ctest --preset x64-win-msvc2026-release
 
+- Build and test only what you changed while you work: one target, in one
+  configuration (`cmake --build --preset x64-win-msvc2026-release --target
+  twintailor_core_tests`, then `ctest --preset x64-win-msvc2026-release -R
+  "core:"`). The whole build and all the tests are for the end.
+- Before the pull request, after a change to a library, build the clang-tidy
+  preset (`cmake --preset x64-win-msvc2026-tidy`, then
+  `cmake --build --preset x64-win-msvc2026-tidy`): the normal build does not
+  run clang-tidy, and CI does
+  ([decision 0049](docs/decisions/0049-clang-tidy-has-a-build-of-its-own.md)).
 - After a change to `sim`, `session` or the drawing, run the benchmarks; see
   [`docs/benchmarks.md`](docs/benchmarks.md). New baselines only when the
   owner agrees.

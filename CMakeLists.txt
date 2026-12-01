@@ -19,8 +19,10 @@ option(TWINTAILOR_WINDOW "Build the program that opens a window" ON)
 # out with a compiler that warns about things the project's compilers do not.
 option(TWINTAILOR_WARNINGS_AS_ERRORS "Treat compiler warnings as errors" ON)
 # The libraries are checked by clang-tidy as they are built; its findings count
-# as warnings.
-option(TWINTAILOR_CLANG_TIDY "Check the libraries with clang-tidy" ON)
+# as warnings. Off by default, as it makes a build two to three times slower:
+# the preset x64-win-msvc2026-tidy turns it on, in a build folder of its own,
+# and CI runs that preset as a job of its own (decision 0049).
+option(TWINTAILOR_CLANG_TIDY "Check the libraries with clang-tidy" OFF)
 
 # Debug symbols for a release too, in .pdb files that are not part of the
 # package: a crash dump is read with them. They leave the code as fast.

@@ -7,6 +7,10 @@
 # commit and the version in its comment together; the test "release: the
 # workflows name exact tools" (cmake/CheckWorkflows.cmake) holds to that.
 #
+# clang-tidy is a job of its own, running at the same time as the build and the
+# tests, so that neither waits for the other (decision 0049). A finding in
+# either job fails the run.
+#
 # Benchmarks are left out: shared runners are too noisy for their limits.
 # Run them on your own machine (ctest --preset x64-win-msvc2026-benchmarks).
 #
@@ -94,7 +98,6 @@ jobs:
           (Get-Command cl.exe).Source
           (Get-Command cmake).Source; cmake --version | Select-Object -First 1
           (Get-Command ninja).Source; ninja --version
-          & "$env:VCINSTALLDIR/Tools/Llvm/x64/bin/clang-tidy.exe" --version
 
       - name: Configure
         shell: pwsh
@@ -141,3 +144,62 @@ jobs:
           name: test-results
           path: ${{ github.workspace }}\test-results.xml
           if-no-files-found: ignore
+
+  # The libraries only, in Debug and with no tests or program, as the preset
+  # says: what clang-tidy reads is the libraries' sources. Its findings stop
+  # this job as a warning stops the build above.
+  clang-tidy:
+    name: Windows, clang-tidy
+    runs-on: windows-2025
+    timeout-minutes: 90
+    env:
+      VCPKG_BINARY_SOURCES: clear;files,${{ github.workspace }}\vcpkg-cache,readwrite
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - name: Restore vcpkg's built libraries
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ${{ github.workspace }}\vcpkg-cache
+          key: vcpkg-${{ runner.os }}-${{ hashFiles('vcpkg.json') }}
+          restore-keys: vcpkg-${{ runner.os }}-
+
+      # The same Qt and the same aqtinstall commit as the build job above; see
+      # the note there.
+      - name: Install Qt 6.12
+        uses: jurplel/install-qt-action@b344308e4483fc892e0d27b3cd1b173ebdd95f06 # v4.5.0
+        with:
+          aqtsource: git+https://github.com/miurahr/aqtinstall.git@076e1659807d0b362a3ed684d54c2e9c775eb9c7
+          version: 6.12.0
+          host: windows
+          target: desktop
+          arch: win64_msvc2022_64
+          cache: true
+
+      - name: Install the Vulkan SDK
+        uses: jakoch/install-vulkan-sdk-action@7fe84289ddbf750f7eff9f8e4588e600e1dd06c8 # v1.8.1
+        with:
+          vulkan_version: 1.4.363.1
+          install_runtime: false
+          cache: true
+          stripdown: true
+
+      - name: Open the MSVC developer environment
+        uses: ilammy/msvc-dev-cmd@0b201ec74fa43914dc39ae48a89fd1d8cb592756 # v1.13.0
+        with:
+          arch: x64
+
+      - name: Show the tools in use
+        shell: pwsh
+        run: |
+          (Get-Command cl.exe).Source
+          (Get-Command cmake).Source; cmake --version | Select-Object -First 1
+          (Get-Command ninja).Source; ninja --version
+          & "$env:VCINSTALLDIR/Tools/Llvm/x64/bin/clang-tidy.exe" --version
+
+      - name: Configure
+        shell: pwsh
+        run: cmake --preset x64-win-msvc2026-tidy "-DCMAKE_PREFIX_PATH=$env:QT_ROOT_DIR"
+
+      - name: Check the libraries
+        run: cmake --build --preset x64-win-msvc2026-tidy

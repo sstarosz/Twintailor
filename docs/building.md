@@ -30,11 +30,22 @@ Without the presets: `cmake -S . -B build -DCMAKE_TOOLCHAIN_FILE=<vcpkg>/scripts
 `-DTWINTAILOR_WINDOW=OFF` builds everything but the program that opens a
 window, for machines without a display. A warning stops the build;
 `-DTWINTAILOR_WARNINGS_AS_ERRORS=OFF` lets it through, only for trying
-something out with another compiler. clang-tidy checks the libraries as they are
-built, and a finding stops the build as a warning does;
-`-DTWINTAILOR_CLANG_TIDY=OFF` builds without it, as on a machine that has none.
-A change of `libs/.clang-tidy` alone builds nothing again: build from clean to
-check everything with it.
+something out with another compiler.
+
+**clang-tidy is not part of the normal build**, which would be two to three
+times slower with it. It has a preset of its own, with a build folder of its
+own (`out/build/x64-win-msvc2026-tidy`), that builds only the libraries:
+
+    cmake --preset x64-win-msvc2026-tidy
+    cmake --build --preset x64-win-msvc2026-tidy
+
+A finding stops that build as a warning does. The folder is kept between runs,
+so after a change only the files it touched are checked again. Run it before
+pushing a change to a library; CI runs it as a job of its own, beside the build
+and the tests ([decision 0049](decisions/0049-clang-tidy-has-a-build-of-its-own.md)).
+`-DTWINTAILOR_CLANG_TIDY=ON` turns it on in any other build folder. A change of
+`libs/.clang-tidy` alone builds nothing again: build the tidy folder from clean
+to check everything with it.
 
 A package to hand out, with the program, Qt's libraries, the compiler's
 runtime, the avatars and the licences in `<folder>` (Qt's plugins in

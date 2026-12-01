@@ -22,7 +22,7 @@ function(twintailor_find_clang_tidy)
     find_program(TWINTAILOR_CLANG_TIDY_PROGRAM clang-tidy HINTS "$ENV{VCINSTALLDIR}/Tools/Llvm/x64/bin")
     if(NOT TWINTAILOR_CLANG_TIDY_PROGRAM)
         message(FATAL_ERROR "clang-tidy was not found. Install it (on Windows: add \"C++ Clang tools for Windows\" "
-                            "in the Visual Studio Installer), or configure with -DTWINTAILOR_CLANG_TIDY=OFF.")
+                            "in the Visual Studio Installer), or do not ask for it: -DTWINTAILOR_CLANG_TIDY=OFF.")
     endif()
 endfunction()
 
