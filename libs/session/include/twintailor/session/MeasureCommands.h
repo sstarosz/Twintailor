@@ -30,7 +30,7 @@ struct AddMeasurement {
 };
 
 // A measurement measured at another spot or laid the other way: what is placed
-// again on a new body.
+// again on a new body. A formula that uses it follows.
 struct PlaceMeasurement {
     static constexpr std::string_view logName = "PlaceMeasurement";
 
@@ -39,11 +39,12 @@ struct PlaceMeasurement {
     TapeLie lie = TapeLie::Level;
 
     using Done = Nothing;
-    static constexpr ChangeRules rules() { return {.touches = Touches::PlacementOnly}; }
+    static constexpr ChangeRules rules() { return {.touches = Touches::Measurements}; }
     std::expected<Done, std::string> apply(Document& doc, const Result& before) const;
 };
 
-// A measurement given another name; one that is empty is refused.
+// A measurement given another name, by the rules of AddParameter (formulas use
+// both by name); formulas follow it.
 struct RenameMeasurement {
     static constexpr std::string_view logName = "RenameMeasurement";
 
@@ -55,13 +56,15 @@ struct RenameMeasurement {
     std::expected<Done, std::string> apply(Document& doc, const Result& before) const;
 };
 
+// A measurement removed. A formula that used it has no value; that is shown, not
+// refused, as when a parameter is removed.
 struct RemoveMeasurement {
     static constexpr std::string_view logName = "RemoveMeasurement";
 
     MeasurementId measurement;
 
     using Done = Nothing;
-    static constexpr ChangeRules rules() { return {.touches = Touches::PlacementOnly}; }
+    static constexpr ChangeRules rules() { return {.ifItBreaks = IfItBreaks::Allow, .touches = Touches::Measurements}; }
     std::expected<Done, std::string> apply(Document& doc, const Result& before) const;
 };
 

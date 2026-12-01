@@ -6593,3 +6593,41 @@ TEST_CASE("with the Measure tool a click on the body measures round it; the list
     w.window.tick();
     EXPECT(!w.doc().get(waist).at, "one undo step");
 }
+
+// #250
+TEST_CASE("a formula typed with a measurement's name follows it when the body is measured again", "[qt]")
+{
+    Window w;
+    SpaceView& space = *w.window.space();
+    ParametersPanel& panel = *w.window.parameters();
+    w.window.shelf()->action(Tool::Measure)->trigger();
+    const std::optional<render::PicturePoint> at = render::pictureOf(space.view(), {0.0, 102.0, 12.0});
+    REQUIRE(at.has_value());
+    space.press(onView(space, *at), Qt::LeftButton, {});
+    space.release(Qt::LeftButton);
+    w.window.tick();
+    REQUIRE(w.doc().measurements().size() == 1);
+    const MeasurementId waist = w.doc().measurements().front();
+    const Param made = w.parameter("chest");
+
+    type(panel.field(made), "= measure1 / 2 + 1");
+    EXPECT(panel.field(made)->text() == "= measure1 / 2 + 1", "taken, and shown as the formula it is");
+    EXPECT_NEAR((w.window.session().editor().shapes()[made]), (w.doc().get(waist).length / 2 + 1), "worth half the way round, and one");
+
+    // On a body of another shape the measurement is placed again, and the parameter follows.
+    QTemporaryDir folder(QCoreApplication::applicationDirPath() + "/twintailor-measure-XXXXXX");
+    REQUIRE(folder.isValid());
+    REQUIRE(w.window.loadAvatar(cubeFile(folder)));
+    w.waitForTheBody();
+    QApplication::processEvents();
+    panel.placeButton(waist)->click();
+    w.window.tick();
+    space.frame();
+    const std::optional<render::PicturePoint> onCube = render::pictureOf(space.view(), {0.0, 10.0, 10.0});
+    REQUIRE(onCube.has_value());
+    space.press(onView(space, *onCube), Qt::LeftButton, {});
+    space.release(Qt::LeftButton);
+    w.window.tick();
+    EXPECT_NEAR(w.doc().get(waist).length, 80.0, "round a cube of 20 cm");
+    EXPECT_NEAR((w.window.session().editor().shapes()[made]), (41.0), "the parameter follows");
+}

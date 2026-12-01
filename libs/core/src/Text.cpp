@@ -142,9 +142,16 @@ private:
         if (word == "pi") return Expr(pi);
         const std::vector<Param> parameters = doc_.parameters();
         const auto named = std::ranges::find_if(parameters, [&](Param p) { return doc_.get(p).name == word; });
+        const std::vector<MeasurementId> measurements = doc_.measurements();
+        const auto measured = std::ranges::find_if(measurements, [&](MeasurementId m) { return doc_.get(m).name == word; });
+        if (named != parameters.end() && measured != measurements.end()) {
+            at_ = start;
+            return fail(std::format("'{}' is the name of a parameter and of a measurement; rename one of them", word));
+        }
         if (named != parameters.end()) return Expr(*named);
+        if (measured != measurements.end()) return Expr(*measured);
         at_ = start;
-        return fail(std::format("there is no parameter named '{}'", word));
+        return fail(std::format("there is no parameter or measurement named '{}'", word));
     }
 
     std::string_view peekWord() const {
@@ -231,6 +238,7 @@ std::string written(const ExprNode& n, const Document& doc) {
     switch (n.kind) {
     case Kind::Number: return tenFigures(n.number);
     case Kind::Parameter: return doc.contains(n.parameter) ? doc.get(n.parameter).name : "<removed>";
+    case Kind::Measurement: return doc.contains(n.measurement) ? doc.get(n.measurement).name : "<removed>";
     // The right side of - and / needs parentheses even at the same level: a - (b - c).
     case Kind::Add: return joined('+', 1, 1);
     case Kind::Subtract: return joined('-', 1, 2);

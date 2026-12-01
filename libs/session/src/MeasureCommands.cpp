@@ -24,9 +24,7 @@ std::optional<double> measured(const Document& doc, const SurfaceSpot& at, TapeL
 std::expected<AddMeasurement::Done, std::string> AddMeasurement::apply(Document& doc, const Result&) const {
     const std::optional<double> length = measured(doc, at, lie);
     if (!length) return std::unexpected(nothingThere);
-    const std::string name = firstFreeNumbered("measure", 1, [&](const std::string& free) {
-        return std::ranges::any_of(doc.measurements(), [&](MeasurementId id) { return doc.get(id).name == free; });
-    });
+    const std::string name = firstFreeNumbered("measure", 1, [&](const std::string& free) { return !nameProblem(doc, free, "measurement").empty(); });
     return Done{doc.add(Measurement{.name = name, .lie = lie, .at = at, .length = *length})};
 }
 
@@ -42,7 +40,8 @@ std::expected<Nothing, std::string> PlaceMeasurement::apply(Document& doc, const
 }
 
 std::expected<Nothing, std::string> RenameMeasurement::apply(Document& doc, const Result&) const {
-    if (name.empty()) return std::unexpected("A measurement needs a name. Type one.");
+    if (name.find_first_not_of(" 	") == std::string::npos) return std::unexpected("A measurement needs a name. Type one.");
+    if (std::string why = nameProblem(doc, name, "measurement", measurement); !why.empty()) return std::unexpected(std::move(why));
     Measurement changed = doc.get(measurement);
     changed.name = name;
     doc.set(measurement, std::move(changed));

@@ -29,6 +29,15 @@ struct ParameterValue {
     double value = 0.0;
 };
 
+// A measurement's length as the formulas saw it. `used` says that a formula
+// reached it, so that a change to a measurement nothing uses leaves the outlines
+// as they are.
+struct MeasurementValue {
+    MeasurementId measurement;
+    double length = 0.0;  // cm
+    bool used = false;
+};
+
 struct PanelResult {
     PanelId panel;
     Pattern pattern;  // result of the last operation that succeeded
@@ -48,6 +57,7 @@ struct SeamResult {
 
 struct Result {
     std::vector<ParameterValue> values;  // parameters that have a value
+    std::vector<MeasurementValue> measurements;  // every measurement, in document order
     std::vector<PanelResult> panels;     // every panel, in document order
     std::vector<Error> errors;
     std::vector<SeamResult> seams;       // every seam, in document order
@@ -78,8 +88,9 @@ Pattern outlineBefore(const Document& doc, OpId operation);
 // last. A view uses it to step back through how a panel was made.
 Result evaluateUpTo(const Document& doc, OpId last);
 
-// What a formula comes to, given a result's parameter values. Empty if it
-// uses a parameter that has no value, or divides by zero.
+// What a formula comes to, given a result's parameter values and measured
+// lengths. Empty if it uses a parameter that has no value or a measurement that
+// is gone, or divides by zero.
 std::optional<double> valueOf(const Expr& expr, const Result& result);
 
 // Replaces every formula in a panel's operations with the number it comes to

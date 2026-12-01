@@ -60,6 +60,13 @@ triangles (the same mesh, reshaped or scaled) each is measured again by
 itself. On any other it keeps its name and last length, shown greyed, until its
 **Place** button and a click on the new body say where it is measured.
 
+**Using a measurement.** A measurement's name stands for its length in cm in
+any formula, as a parameter's does: `hip / 4 + ease`. Rename it under
+Parameters to a name that suits the formula. Whatever uses it follows when the
+body is measured again or the measurement is placed again. A parameter and a measurement cannot have the same
+name. A measurement that is removed leaves what used it without a value, which
+is said, as when a parameter is removed; undo brings it back.
+
 ## What it does
 
 ### Patterns
@@ -93,7 +100,8 @@ itself. On any other it keeps its name and last length, shown greyed, until its
   for an edge that runs up; in a row beside it where the edge is short on the
   screen): a click on one says which end stays where it is, and the end
   that stays is marked on the edge.
-- **Parameters and formulas**: `waist / 4 + ease`, with limits per field;
+- **Parameters and formulas**: `waist / 4 + ease`, with limits per field, and
+  the lengths measured on the body ("Measuring the body" above);
   an edit that would break something is refused and says why. A name too long
   for the Parameters dock shows its start, and whole in its tooltip.
 - **Timeline**: every step of a panel can be changed, switched off, or looked

@@ -157,7 +157,9 @@ they are in `tests/integration/`.
 - **A change is made on a copy of the document** and taken only if all of it
   can be done. It is refused, with why, if it adds a problem, unless its rules
   say `IfItBreaks::Allow`. Moving panels is `Touches::PlacementOnly`, so
-  nothing is evaluated again.
+  nothing is evaluated again; a change to the measurements is
+  `Touches::Measurements`, which evaluates again only if a formula used a
+  measurement that is now another length or gone.
 - **What a formula drives is locked** in the viewport (`libs/session/Locks`).
 - **On a symmetric panel** (mirrors applied last), what is done on a mirrored
   side is done on the drawn side, the mirrored way (`drawnSide`,

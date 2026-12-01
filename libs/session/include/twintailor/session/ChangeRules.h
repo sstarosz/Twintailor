@@ -19,9 +19,11 @@ enum class IfItBreaks {
     Allow,   // made anyway: adding or removing things, where a problem is the honest result
 };
 
-// What a change touches. Moving a panel on the table or in space, or putting on
-// another avatar, changes no outline, so the outlines are not evaluated again.
-enum class Touches { Shapes, PlacementOnly };
+// What a change touches. Moving a panel on the table or in space changes no
+// outline, so the outlines are not evaluated again. A change to the measurements
+// (putting on another avatar, measuring again) changes an outline only if a
+// formula uses a measurement that is now another length or is gone.
+enum class Touches { Shapes, PlacementOnly, Measurements };
 
 // Which way a panel grows when a change reshapes it.
 enum class Grows {

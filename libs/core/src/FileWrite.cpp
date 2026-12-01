@@ -40,6 +40,7 @@ void write(std::string& out, const ExprNode& node) {
     switch (node.kind) {
     case Kind::Number: add(out, " n {}", node.number); return;
     case Kind::Parameter: add(out, " p {}", node.parameter.value); return;
+    case Kind::Measurement: add(out, " m {}", node.measurement.value); return;
     case Kind::Add: out += " +"; break;
     case Kind::Subtract: out += " -"; break;
     case Kind::Multiply: out += " *"; break;

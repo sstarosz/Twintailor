@@ -176,3 +176,31 @@ TEST_CASE("a formula too long to type is refused, and the longest one that is ta
         CHECK(std::get<TextError>(refused).message == "the formula is too long; put a part of it in a parameter of its own");
     }
 }
+
+// #250
+TEST_CASE("a measurement is typed by its name, and a name that is both a parameter and a measurement is refused")
+{
+    Document doc;
+    const MeasurementId hip = doc.add(Measurement{.name = "hip", .length = 96.0});
+    const Param ease = doc.add(Parameter{.name = "ease", .value = 4_cm});
+
+    const std::variant<Expr, TextError> read = parseExpr("hip / 4 + ease", doc);
+    REQUIRE(std::holds_alternative<Expr>(read));
+    EXPECT(formatExpr(std::get<Expr>(read), doc) == "hip / 4 + ease", "shown as it was typed");
+    const Param probe = doc.add(Parameter{.name = "probe", .value = std::get<Expr>(read)});
+    EXPECT_NEAR((evaluate(doc)[probe]), (28.0), "worked out");
+
+    doc.set(hip, Measurement{.name = "hips", .length = 96.0});
+    EXPECT(formatExpr(std::get<Expr>(read), doc) == "hips / 4 + ease", "renaming it renames it in the formula");
+
+    doc.rename(ease, "hips");
+    const std::variant<Expr, TextError> both = parseExpr("hips", doc);
+    REQUIRE(std::holds_alternative<TextError>(both));
+    EXPECT(std::get<TextError>(both).message.find("parameter and of a measurement") != std::string::npos, "it says which names clash");
+    const std::variant<Expr, TextError> neither = parseExpr("knee", doc);
+    REQUIRE(std::holds_alternative<TextError>(neither));
+    EXPECT(std::get<TextError>(neither).message.find("no parameter or measurement named 'knee'") != std::string::npos, "and what is not there");
+
+    doc.remove(hip);
+    EXPECT(formatExpr(Expr(hip), doc) == "<removed>", "a measurement that is gone is shown so");
+}

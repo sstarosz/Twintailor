@@ -20,6 +20,17 @@ the artist brings. A button that read one girth of one body would not serve.
   it: nothing is guessed.
 - The length is worked out in `sim` when the measurement or the avatar changes,
   not at each evaluation.
+- A formula uses a measurement by name, as it uses a parameter, and by handle
+  inside (`Expr(MeasurementId)`), so that renaming breaks nothing. Evaluation
+  reads the length kept in the document and records which measurements a
+  formula reached (`Result::measurements`), so that putting on another avatar
+  works the outlines out again only when a measurement that is used is another
+  length. The drape is not reset for a measurement nothing uses.
+- A measurement and a parameter cannot share a name: formulas could not tell
+  them apart. There is no parameter made of a measurement: the measurement,
+  listed with the parameters, is used by its own name.
+- A measurement that waits to be placed gives its last length to formulas; the
+  pattern does not jump when an avatar is put on.
 
 ## Why
 

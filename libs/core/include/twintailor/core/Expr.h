@@ -1,12 +1,13 @@
 #pragma once
-// A numeric field: a number, a parameter, or a formula over them.
+// A numeric field: a number, a parameter, a measurement, or a formula over them.
 //
 //   Expr a = 4_cm;
 //   Expr b = waist;              // waist is a Param
 //   Expr c = waist / 4 + 1_cm;
+//   Expr d = hip / 2;            // hip is a MeasurementId: its length in cm
 //
-// An Expr is an immutable value that refers to parameters by handle, so
-// there are no names to mistype and renaming a parameter breaks nothing.
+// An Expr is an immutable value that refers to parameters and measurements by
+// handle, so there are no names to mistype and renaming one breaks nothing.
 // How it is stored is private to the core.
 
 #include <memory>
@@ -25,6 +26,7 @@ public:
     Expr(int value);
     Expr(double value);
     Expr(Param parameter);
+    Expr(MeasurementId measurement);
 
 private:
     friend struct ExprAccess;

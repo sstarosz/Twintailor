@@ -135,7 +135,7 @@ struct SetAvatar {
     std::shared_ptr<const Avatar> avatar;
 
     using Done = Nothing;
-    static constexpr ChangeRules rules() { return {.touches = Touches::PlacementOnly}; }
+    static constexpr ChangeRules rules() { return {.ifItBreaks = IfItBreaks::Allow, .touches = Touches::Measurements}; }
     std::expected<Done, std::string> apply(Document& doc, const Result& before) const;
 };
 

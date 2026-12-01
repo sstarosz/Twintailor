@@ -3,7 +3,8 @@
 // formula in teal, a bin to remove one, and a parameter's problem in red
 // under it. Below them the measurements of the body, if any: a name, how far
 // round, how the tape lies and a bin each; one that is to be placed again on a
-// new body says so and has a button for that. Typing and clicking are only
+// new body says so and has a button for that. A formula uses a measurement by
+// its name, as it uses a parameter. Typing and clicking are only
 // reported.
 //
 //   parameters->show(doc, shapes);

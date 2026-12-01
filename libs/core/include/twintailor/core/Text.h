@@ -8,7 +8,8 @@
 // Syntax: numbers (optionally followed by cm, mm, deg, ° or %, which makes a
 // fraction: 50 % is 0.5), parameter names,
 // + - * /, parentheses, pi, and min(a, b), max(a, b), abs(a), clamp(v, lo, hi).
-// A parameter can be typed if its name is letters, digits and underscores. A
+// A measurement's name stands for its length in cm. A parameter or a measurement
+// can be typed if its name is letters, digits and underscores. A
 // formula too long to type is refused: more than 200 numbers, names, brackets
 // and minus signs.
 
@@ -26,7 +27,7 @@ struct TextError {
     std::string message;
 };
 
-// Whether a parameter with this name can be typed in a formula: letters,
+// Whether a parameter or a measurement with this name can be typed in a formula: letters,
 // digits and underscores, not starting with a digit, and not a word the
 // formulas already use (pi, min, max, abs, clamp, cm, mm, deg).
 bool canBeTypedInFormulas(std::string_view name);

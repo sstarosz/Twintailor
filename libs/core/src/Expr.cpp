@@ -24,6 +24,8 @@ Expr::Expr(double value)
     : node_(std::make_shared<const ExprNode>(ExprNode{Kind::Number, value, {}, nullptr, nullptr})) {}
 Expr::Expr(Param parameter)
     : node_(std::make_shared<const ExprNode>(ExprNode{Kind::Parameter, 0.0, parameter, nullptr, nullptr})) {}
+Expr::Expr(MeasurementId measurement)
+    : node_(std::make_shared<const ExprNode>(ExprNode{Kind::Measurement, 0.0, {}, nullptr, nullptr, measurement})) {}
 Expr::Expr(std::shared_ptr<const ExprNode> node) : node_(std::move(node)) {}
 
 std::optional<double> asNumber(const Expr& expr) {

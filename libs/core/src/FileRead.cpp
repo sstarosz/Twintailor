@@ -126,6 +126,7 @@ Expr readExpr(Words& words, int depth = 0) {
     const std::string head = words.word();
     if (head == "n") return Expr(words.real());
     if (head == "p") return Expr(Param{words.id()});
+    if (head == "m") return Expr(MeasurementId{words.id()});
     const auto next = [&] { return readExpr(words, depth + 1); };
     if (head == "neg") return ExprAccess::make(ExprNode{Kind::Negate, 0.0, {}, ExprAccess::share(next()), nullptr});
     if (head == "abs") return abs(next());
