@@ -55,7 +55,7 @@ TEST_CASE("on a panel with two mirrors, a corner dragged in any quarter follows 
                                     q.bottom.image(q.left.image(q.rect.topRight()))}) {
         Session session(q.doc, Threading::OneStepPerAdvance);
         const Vec2 was = session.editor().shapes()[q.panel].position(corner);
-        REQUIRE(session.run(MoveCorners{.panel = q.panel, .corners = {corner}, .by = {1, 2}}));
+        REQUIRE(session.run(MoveCorners{.corners = {{q.panel, corner}}, .by = {1, 2}}));
         const Pattern& shape = session.editor().shapes()[q.panel];
         EXPECT(near(shape.position(corner), was + Vec2{1, 2}), "the corner dragged is where the mouse took it");
         const Vec2 drawn = shape.position(q.rect.topRight());
@@ -71,11 +71,11 @@ TEST_CASE("a corner on one of two axes slides along it")
     const Quarter q;
     Session session(q.doc, Threading::OneStepPerAdvance);
     const CornerRef image = q.left.image(q.rect.bottomRight());  // on the bottom axis, left of the middle
-    REQUIRE(session.run(MoveCorners{.panel = q.panel, .corners = {image}, .by = {-2, 3}}));
+    REQUIRE(session.run(MoveCorners{.corners = {{q.panel, image}}, .by = {-2, 3}}));
     const Pattern& shape = session.editor().shapes()[q.panel];
     EXPECT((near(shape.position(image), {-12, 0}) && near(shape.position(q.rect.bottomRight()), {12, 0})), "it slides out along the axis, and not off it");
 
-    REQUIRE(session.run(MoveCorners{.panel = q.panel, .corners = {q.rect.topLeft()}, .by = {5, 1}}));
+    REQUIRE(session.run(MoveCorners{.corners = {{q.panel, q.rect.topLeft()}}, .by = {5, 1}}));
     EXPECT((near(session.editor().shapes()[q.panel].position(q.rect.topLeft()), {0, 11})), "and so does one on the other axis");
 }
 

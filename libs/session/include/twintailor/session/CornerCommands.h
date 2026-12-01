@@ -1,7 +1,7 @@
 #pragma once
-// Commands on the corners of a panel (Commands.h).
+// Commands on the corners of panels (Commands.h).
 //
-//   session.run(MoveCorners{.panel = front, .corners = {corner}, .by = {1, 0}});
+//   session.run(MoveCorners{.corners = {{front, corner}, {back, other}}, .by = {1, 0}});
 
 #include <expected>
 #include <string>
@@ -15,17 +15,25 @@
 
 namespace twintailor::session {
 
-// Corners of a panel moved by as much, on the table. On a symmetric panel a
-// mirrored corner moves its original, the mirrored way. A corner that a
-// formula places stays; if all of them do, the command says why. Each corner
+// A corner of a panel, as SeamSide is an edge of one: instances share their
+// source's corner names, so a corner alone does not say whose it is.
+struct PanelCorner {
+    PanelId panel;
+    CornerRef corner;
+    friend bool operator==(const PanelCorner&, const PanelCorner&) = default;
+};
+
+// Corners, of one panel or of several, moved by as much on the table. On a
+// symmetric panel a mirrored corner moves its original, the mirrored way. An
+// instance's corner that moves in the source too only follows it. A corner that
+// a formula places stays; if all of them do, the command says why. Each corner
 // has an adjustment of its own, and keeps being moved by it while nothing comes
 // after it but adjustments of other corners (and layers that are off, and a
 // mirror applied last); then it gets a new one.
 struct MoveCorners {
     static constexpr std::string_view logName = "MoveCorners";
 
-    PanelId panel;
-    std::vector<CornerRef> corners;
+    std::vector<PanelCorner> corners;
     Vec2 by;  // on the table, in cm
 
     using Done = Nothing;
@@ -33,14 +41,13 @@ struct MoveCorners {
     std::expected<Done, std::string> apply(Document& doc, const Result& before) const;
 };
 
-// Corners removed from a panel. A corner can only go with the operation that
-// made it, and only one added as a point is only that corner: any other is part
-// of a shape, and the command says which operation to change instead.
+// Corners removed, of one panel or of several. A corner can only go with the
+// operation that made it, and only one added as a point is only that corner: any
+// other is part of a shape, and the command says which operation to change instead.
 struct DeleteCorners {
     static constexpr std::string_view logName = "DeleteCorners";
 
-    PanelId panel;
-    std::vector<CornerRef> corners;
+    std::vector<PanelCorner> corners;
 
     using Done = Nothing;
     static constexpr ChangeRules rules() { return {.ifItBreaks = IfItBreaks::Allow}; }

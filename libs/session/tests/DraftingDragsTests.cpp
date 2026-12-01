@@ -104,7 +104,7 @@ TEST_CASE("selected corners held to one axis all keep their other coordinate")
     const OpRef<Rect> rect = doc.add(box, Rect{.width = 20_cm, .height = 10_cm});
     Session session(doc, Threading::OneStepPerAdvance);
     Drafting drafting;
-    drafting.handle(session, SelectCorners{box, {rect.topRight(), rect.bottomRight()}, Pick::Replace});
+    drafting.handle(session, SelectCorners{{{box, rect.topRight()}, {box, rect.bottomRight()}}, Pick::Replace});
     const Vec2 top = session.editor().shapes()[box].position(rect.topRight()), bottom = session.editor().shapes()[box].position(rect.bottomRight());
     drag(drafting, session, MoveCorner{box, rect.topRight(), {}, DragPhase::Begin, Along::Y}, 3.3, 2.0);
     const Vec2 top2 = session.editor().shapes()[box].position(rect.topRight()), bottom2 = session.editor().shapes()[box].position(rect.bottomRight());
@@ -126,13 +126,13 @@ TEST_CASE("selected corners move together, as one undo step")
     const OpRef<Rect> rect = doc.add(box, Rect{.width = 20_cm, .height = 10_cm});
     Session session(doc, Threading::OneStepPerAdvance);
     Drafting drafting;
-    drafting.handle(session, SelectCorners{box, {rect.topRight()}, Pick::Replace});
-    drafting.handle(session, SelectCorners{box, {rect.bottomRight()}, Pick::Add});
+    drafting.handle(session, SelectCorners{{{box, rect.topRight()}}, Pick::Replace});
+    drafting.handle(session, SelectCorners{{{box, rect.bottomRight()}}, Pick::Add});
     EXPECT((drafting.selection.corners.size() == 2 && drafting.selection.panel == box), "a second corner is added");
     drag(drafting, session, MoveCorner{box, rect.topRight(), {}, DragPhase::Begin}, 5.0, 0.0);
     EXPECT((count<AdjustPoint>(session.document(), box) == 2 && std::abs(session.editor().shapes()[box].length(rect.bottom()) - 25.0) < 1e-9), "dragging one moves both");
     EXPECT((session.undo() && count<AdjustPoint>(session.document(), box) == 0), "and one undo takes them both back");
-    drafting.handle(session, SelectCorners{box, {rect.topRight()}, Pick::Toggle});
+    drafting.handle(session, SelectCorners{{{box, rect.topRight()}}, Pick::Toggle});
     EXPECT((drafting.selection.corners.size() == 1), "clicking a selected corner with Shift takes it out");
 }
 

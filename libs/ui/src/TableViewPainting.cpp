@@ -113,12 +113,25 @@ void TableView::paintEvent(QPaintEvent*) {
     paintFloor(p);
     p.setRenderHint(QPainter::Antialiasing);
 
+    // While a box is held, what is selected is drawn as it will be once the box is let go, without
+    // what the box would take, which is lit.
+    const std::optional<Held> holding = held();
+    const session::SelectCorners* cornered = holding ? std::get_if<session::SelectCorners>(&holding->takes) : nullptr;
+    const session::SelectPanels* panelled = holding ? std::get_if<session::SelectPanels>(&holding->takes) : nullptr;
+    const bool selectedStay = !holding || holding->adds;
+    // In the panel mode the corners are the chosen panel's: a box that takes another panel too drops them.
+    const bool cornersStay = selectedStay && !(panelled && std::ranges::any_of(panelled->panels, [&](PanelId panel) { return selected_ != panel; }));
+    const auto drawnSelected = [&](SeamId seam) { return selectedStay && isLit(seam); };
+
     for (const Drawn& d : drawn_) {
-        const bool isChosen = isSelected(d.panel);
+        // A box of corners in the panel mode leaves its panel chosen.
+        const bool isChosen = isSelected(d.panel) && (selectedStay || (cornered && !pickingCorners()));
+        const bool isTaken = panelled && std::ranges::contains(panelled->panels, d.panel);
         const QPolygonF outline = onScreen(outlinePoints(d.pattern));
         const QColor line = isChosen ? theme::selected : d.instance ? theme::instance : QColor(196, 199, 206);
-        QColor fill = line;
-        fill.setAlpha(isChosen ? 40 : 22);
+        // A panel a box would take is filled in the colour of what is lit.
+        QColor fill = isTaken ? theme::offered : line;
+        fill.setAlpha(isTaken ? 75 : isChosen ? 40 : 22);
         // The fill without smoothing, and the outline over its edge with it:
         // smoothing a fill of millions of pixels takes tens of milliseconds
         // when the panel fills a 4K table.
@@ -161,7 +174,7 @@ void TableView::paintEvent(QPaintEvent*) {
             for (const bool on : {false, true}) {
                 p.setPen(QPen(seamColour(lit, on), lit ? 5 : 4, Qt::SolidLine, Qt::SquareCap));
                 for (const session::TableSeam& seam : seams_) {
-                    if (isLit(seam.seam) != lit || seam.on != on) continue;
+                    if (drawnSelected(seam.seam) != lit || seam.on != on) continue;
                     for (const session::TableSeam::Side& side : seam.sides)
                         if (side.panel == d.panel) strokeSegments(p, onScreen(side.along), false);
                 }
@@ -182,11 +195,11 @@ void TableView::paintEvent(QPaintEvent*) {
             if (!lit && on) link.setAlpha(150);
             p.setPen(QPen(link, lit ? 1.5 : 1.0, Qt::DashLine));
             for (const session::TableSeam& seam : seams_)
-                if (isLit(seam.seam) == lit && seam.on == on)
+                if (drawnSelected(seam.seam) == lit && seam.on == on)
                     for (const auto& [from, to] : seam.links) p.drawLine(toScreen(from), toScreen(to));
         }
     paintPointedSeams(p);
-    paintEdges(p);
+    paintEdges(p, holding);
 
     // The selected panel's lengths, beside each edge, outside the outline; one
     // set by a formula in the formula colour, with its formula.
@@ -238,10 +251,11 @@ void TableView::paintEvent(QPaintEvent*) {
         }
         for (std::size_t i = 0; i < d->pattern.vertices.size(); ++i) {
             const Vertex& vertex = d->pattern.vertices[i];
-            paintCorner(p, toScreen(vertex.position), std::ranges::contains(corners_, vertex.name), !d->cornerLocks[i].empty());
+            paintCorner(p, toScreen(vertex.position), cornersStay && isFilled(d->panel, vertex.name), !d->cornerLocks[i].empty());
         }
     }
-    if (pickingCorners()) paintCorners(p);
+    if (pickingCorners()) paintCorners(p, cornersStay);
+    if (cornered) paintTaken(p, *cornered);
     paintGizmo(p);
 
     if (choosing_) paintChoice(p);
@@ -290,6 +304,20 @@ void TableView::paintEvent(QPaintEvent*) {
     emit painted(static_cast<double>(took.nsecsElapsed()) / 1e6);
 }
 
+std::optional<TableView::Held> TableView::held() const {
+    std::optional<session::Gesture> takes = boxTakes();
+    if (!takes) return std::nullopt;
+    return Held{std::move(*takes), drag_.has_value() && drag_->adds};
+}
+
+void TableView::paintTaken(QPainter& p, const session::SelectCorners& takes) const {
+    p.setBrush(Qt::NoBrush);
+    p.setPen(QPen(theme::offered, 2.5));
+    for (const auto& [panel, corner] : takes.corners)
+        if (const Drawn* d = drawnOf(panel); d && d->pattern.contains(corner))
+            p.drawEllipse(toScreen(d->pattern.position(corner)), 9, 9);  // ringed, as under the pointer
+}
+
 void TableView::paintPointedSeams(QPainter& p) const {
     // Wide and see-through, so that a selected seam's amber still shows under it.
     QColor bright = theme::seam.lighter(130);
@@ -297,12 +325,11 @@ void TableView::paintPointedSeams(QPainter& p) const {
     p.setPen(QPen(bright, 9, Qt::SolidLine, Qt::RoundCap));
     for (const std::vector<Vec2>& edge : pointedSeamEdges()) strokeSegments(p, onScreen(edge), false);
     p.setPen(QPen(bright, 2.5, Qt::DashLine));
-    for (const session::TableSeam& seam : seams_)
-        if (hovered_ == seam.seam || lit_ == seam.seam)
-            for (const auto& [from, to] : seam.links) p.drawLine(toScreen(from), toScreen(to));
+    for (const session::TableSeam* seam : pointedSeams())
+        for (const auto& [from, to] : seam->links) p.drawLine(toScreen(from), toScreen(to));
 }
 
-void TableView::paintCorners(QPainter& p) const {
+void TableView::paintCorners(QPainter& p, bool selectedStay) const {
     const Drawn* d = chosen();
     for (const session::TableCorner& corner : allCorners_) {
         const bool onChosen = d && corner.panel == d->panel;
@@ -310,20 +337,21 @@ void TableView::paintCorners(QPainter& p) const {
         bool locked = false;
         for (std::size_t i = 0; onChosen && i < d->cornerLocks.size(); ++i)
             locked |= d->pattern.vertices[i].name == corner.corner && !d->cornerLocks[i].empty();
-        paintCorner(p, toScreen(corner.at), onChosen && std::ranges::contains(corners_, corner.corner), locked);
+        paintCorner(p, toScreen(corner.at), selectedStay && isFilled(corner.panel, corner.corner), locked);
     }
 }
 
-void TableView::paintEdges(QPainter& p) const {
+void TableView::paintEdges(QPainter& p, const std::optional<Held>& box) const {
+    const session::SelectEdges* boxed = box ? std::get_if<session::SelectEdges>(&box->takes) : nullptr;
     // The one a click would take is wide and see-through, so that a selected edge shows under it.
     QColor offered = theme::offered;
     offered.setAlpha(150);
     for (const session::TableEdge& edge : edges_) {
-        if (std::ranges::contains(chosenEdges_, edge.side)) {
+        if ((!box || box->adds) && std::ranges::contains(chosenEdges_, edge.side)) {
             p.setPen(QPen(theme::selected, 5, Qt::SolidLine, Qt::SquareCap));
             strokeSegments(p, onScreen(edge.along), false);
         }
-        if (pointedEdge_ == edge.side) {
+        if (pointedEdge_ == edge.side || (boxed && std::ranges::contains(boxed->edges, edge.side))) {
             p.setPen(QPen(offered, 9, Qt::SolidLine, Qt::RoundCap));
             strokeSegments(p, onScreen(edge.along), false);
         }

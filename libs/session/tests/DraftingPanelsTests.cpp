@@ -67,25 +67,25 @@ TEST_CASE("Delete removes corners added with the Point tool and refuses the corn
     const std::vector<OpId> layers = session.document().operations(front);
     const CornerRef first = OpRef<AddPoint>(layers[1]).corner(), second = OpRef<AddPoint>(layers[2]).corner();
 
-    drafting.handle(session, SelectCorners{front, {first}, Pick::Replace});
+    drafting.handle(session, SelectCorners{{{front, first}}, Pick::Replace});
     const Outcome done = drafting.handle(session, DeleteSelection{});
     EXPECT((!done.refused && session.document().operations(front).size() == 2 && session.document().operations(front)[1] == layers[2]), "that point's layer is dropped");
     EXPECT((drafting.selection.corners.empty() && drafting.selection.panel == front), "no corner is selected now, the panel still is");
     EXPECT((session.undo() && session.document().operations(front).size() == 3), "undo brings the point back");
 
-    drafting.handle(session, SelectCorners{front, {first, second}, Pick::Replace});
+    drafting.handle(session, SelectCorners{{{front, first}, {front, second}}, Pick::Replace});
     drafting.handle(session, DeleteSelection{});
     EXPECT((session.document().operations(front).size() == 1), "two points go together");
     EXPECT((session.undo() && session.document().operations(front).size() == 3), "in one undo step");
 
-    drafting.handle(session, SelectCorners{front, {rect.topLeft()}, Pick::Replace});
+    drafting.handle(session, SelectCorners{{{front, rect.topLeft()}}, Pick::Replace});
     const std::size_t steps = session.editor().version();
     const Outcome refused = drafting.handle(session, DeleteSelection{});
     EXPECT((refused.refused && refused.notice.find("1. Rectangle") != std::string::npos && refused.notice.find("Remove or change that layer") != std::string::npos),
            "a corner of the rectangle says which layer it belongs to");
     EXPECT((session.editor().version() == steps && drafting.selection.corners.size() == 1), "and nothing changes");
 
-    drafting.handle(session, SelectCorners{front, {first, rect.topLeft()}, Pick::Replace});
+    drafting.handle(session, SelectCorners{{{front, first}, {front, rect.topLeft()}}, Pick::Replace});
     const Outcome mixed = drafting.handle(session, DeleteSelection{});
     EXPECT((mixed.refused && session.document().operations(front).size() == 3), "one corner of a shape among the points refuses all of them");
 }
@@ -232,7 +232,7 @@ TEST_CASE("Delete takes all the selected panels in one undo step; with corners s
 
     // The 3D view shows no corners: Delete there takes the panels, whatever corners the table has selected.
     drafting.handle(session, SelectPanels{{row.a, row.b}, Pick::Replace});
-    drafting.handle(session, SelectCorners{*drafting.selection.panel, {OpRef<Rect>(session.document().operations(*drafting.selection.panel)[0]).topRight()}, Pick::Replace});
+    drafting.handle(session, SelectCorners{{{*drafting.selection.panel, OpRef<Rect>(session.document().operations(*drafting.selection.panel)[0]).topRight()}}, Pick::Replace});
     const std::vector<PanelId> before = session.document().panels();
     const Outcome corners = drafting.handle(session, DeleteSelection{});
     EXPECT((corners.refused && session.document().panels() == before), "with a corner of a shape selected, Delete refuses it and takes no panel");

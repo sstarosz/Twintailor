@@ -58,18 +58,19 @@ Outcome Drafting::on(Session& session, const MoveCorner& g) {
     Outcome outcome;
     const Document& doc = session.document();
     if (!doc.contains(g.panel)) return outcome;
-    if (g.phase == DragPhase::Begin) show(doc, g.panel);
-    std::vector<CornerRef>& chosen = selection.corners;
-    const auto isSelected = [&](const CornerRef& c) { return std::ranges::contains(chosen, c); };
-
     // Dragging a selected corner moves the whole selection; dragging any
     // other corner selects just that one.
-    const bool together = chosen.size() > 1 && isSelected(g.corner);
-    if (g.phase == DragPhase::Begin && !together) chosen = {g.corner};
-    const std::vector<CornerRef> grabbed = together ? chosen : std::vector<CornerRef>{g.corner};
+    const PanelCorner held{g.panel, g.corner};
+    if (g.phase == DragPhase::Begin) {
+        std::vector<PanelCorner> chosen = selection.corners;
+        show(doc, g.panel);  // may let the corners go
+        if (!std::ranges::contains(chosen, held)) chosen = {held};
+        selection.corners = std::move(chosen);
+    }
+    const std::vector<PanelCorner> grabbed = std::ranges::contains(selection.corners, held) ? selection.corners : std::vector<PanelCorner>{held};
 
     if (g.phase == DragPhase::Begin) {
-        const auto movable = movableCorners(session.document(), session.editor().shapes(), g.panel, grabbed, Vec2{});
+        const auto movable = movableCorners(session.document(), session.editor().shapes(), grabbed, Vec2{});
         draggingCorners_ = movable.has_value();
         if (!movable) outcome.notice = movable.error();  // a formula places them
     }
@@ -77,7 +78,7 @@ Outcome Drafting::on(Session& session, const MoveCorner& g) {
     // Held to one axis, the other coordinate is not moved at all, whatever the pointer does.
     const Vec2 by{g.along == Along::Y ? 0.0 : g.by.x, g.along == Along::X ? 0.0 : g.by.y};
     // Refused, for instance, for the only point of a whole circle.
-    taken(session.preview(dragIn(session), MoveCorners{.panel = g.panel, .corners = grabbed, .by = by}), outcome);
+    taken(session.preview(dragIn(session), MoveCorners{.corners = grabbed, .by = by}), outcome);
     return outcome;
 }
 

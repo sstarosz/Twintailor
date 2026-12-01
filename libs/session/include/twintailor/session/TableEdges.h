@@ -27,7 +27,7 @@ std::vector<TableEdge> tableEdges(const Document& doc, const Result& shapes);
 // The edge a click at `at` takes: the nearest within `reach` cm.
 std::optional<SeamSide> edgeAt(std::span<const TableEdge> edges, Vec2 at, double reach);
 
-// The edges a box between two opposite corners takes: those wholly inside it.
+// The edges a box between two opposite corners takes: those it holds or crosses.
 std::vector<SeamSide> edgesIn(std::span<const TableEdge> edges, Vec2 corner, Vec2 opposite);
 
 } // namespace twintailor::session

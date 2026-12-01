@@ -1,7 +1,7 @@
 # 0047. Selection modes on the table
 
 **Date:** 1 December 2026, with the owner
-**Issues/PRs:** #80, #79, #78, #9, #201, #271
+**Issues/PRs:** #80, #79, #78, #9, #201, #271, #278, #279, #277
 
 ## Context
 
@@ -22,8 +22,9 @@ the table would mean a panel's edge and a seam at once.
 - The drawing tools pick what they need in every mode. One that leaves handles
   or a new corner to drag, as Curve and Point do, goes to a mode that has them:
   the panel mode, or for a corner the corner mode if that is on.
-- The corner mode selects corners of one panel at a time. A corner taken out,
-  deleted or undone there leaves no panel selected, so that the next Delete,
+- The corner mode selects corners of any panels together; the panel mode shows
+  one panel's. A corner taken out, deleted or undone in the corner mode, the last
+  one selected, leaves no panel selected, so that the next Delete,
   meant for corners, removes no panel. A panel chosen in the Outliner or in 3D
   is selected as in every mode.
 - A tool chosen while edges are selected acts on them at once: Sew on two,
@@ -31,6 +32,8 @@ the table would mean a panel's edge and a seam at once.
 - Delete removes what is selected, whatever the mode. Choosing a mode lets go of
   what the other had selected, so that Delete does not remove something the mode
   does not show.
+- A box takes what it touches, in every mode, and the table shows what it would
+  take while it is dragged.
 - The 3D view keeps selecting panels.
 
 ## Why
@@ -42,6 +45,8 @@ of thing lie on one line. Artists know selection modes from their 3D programs.
 
 ## What we gave up
 
-One click that takes anything. A person in the wrong mode finds that a click
+A box that picks one edge without the neighbours that reach into it: it takes
+those too, and is drawn smaller to leave them out. Also one click that takes
+anything. A person in the wrong mode finds that a click
 does nothing they expected, which the lit target, the help line and Escape are
 there to shorten.

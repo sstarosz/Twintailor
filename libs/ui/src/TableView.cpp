@@ -47,7 +47,7 @@ TableView::TableView(QWidget* parent) : QWidget(parent) {
     });
 }
 
-void TableView::show(const Document& doc, const Result& shapes, std::optional<PanelId> selected, const std::vector<CornerRef>& corners, Tool tool,
+void TableView::show(const Document& doc, const Result& shapes, std::optional<PanelId> selected, const std::vector<session::PanelCorner>& corners, Tool tool,
                      const std::vector<PanelId>& others, const std::vector<SeamId>& chosenSeams, session::SelectionMode mode,
                      const std::vector<SeamSide>& chosenEdges) {
     // Painted again only if something drawn here changed: a panel carried in
@@ -55,7 +55,7 @@ void TableView::show(const Document& doc, const Result& shapes, std::optional<Pa
     const std::vector<SeamId> chosenBefore = chosenSeams_;
     const session::SelectionMode modeBefore = mode_;
     const std::optional<PanelId> selectedBefore = selected_;
-    const std::vector<CornerRef> cornersBefore = corners_;
+    const std::vector<session::PanelCorner> cornersBefore = corners_;
     const std::vector<PanelId> othersBefore = others_;
     const Vec2 groupPivotBefore = groupPivot_;
     const std::vector<Drawn> drawnBefore = std::move(drawn_);
@@ -114,11 +114,19 @@ std::vector<std::vector<Vec2>> TableView::litSeamEdges() const {
     return lit;
 }
 
+std::vector<const session::TableSeam*> TableView::pointedSeams() const {
+    const std::optional<session::Gesture> box = boxTakes();
+    const session::SelectSeams* boxed = box ? std::get_if<session::SelectSeams>(&*box) : nullptr;
+    std::vector<const session::TableSeam*> pointed;
+    for (const session::TableSeam& seam : seams_)
+        if (hovered_ == seam.seam || lit_ == seam.seam || (boxed && std::ranges::contains(boxed->seams, seam.seam))) pointed.push_back(&seam);
+    return pointed;
+}
+
 std::vector<std::vector<Vec2>> TableView::pointedSeamEdges() const {
     std::vector<std::vector<Vec2>> pointed;
-    for (const session::TableSeam& seam : seams_)
-        if (hovered_ == seam.seam || lit_ == seam.seam)
-            for (const session::TableSeam::Side& side : seam.sides) pointed.push_back(side.along);
+    for (const session::TableSeam* seam : pointedSeams())
+        for (const session::TableSeam::Side& side : seam->sides) pointed.push_back(side.along);
     return pointed;
 }
 
@@ -127,6 +135,8 @@ std::vector<std::pair<Vec2, Vec2>> TableView::seamLinks() const {
     for (const session::TableSeam& seam : seams_) links.insert(links.end(), seam.links.begin(), seam.links.end());
     return links;
 }
+
+bool TableView::isFilled(PanelId panel, const CornerRef& corner) const { return std::ranges::contains(corners_, session::PanelCorner{panel, corner}); }
 
 bool TableView::isLit(SeamId seam) const { return std::ranges::contains(chosenSeams_, seam); }
 
@@ -245,7 +255,20 @@ Vec2 TableView::snapped(Vec2 point, bool snapping) const {
     return {roundTo(point.x, step), roundTo(point.y, step)};
 }
 
+void TableView::keyOverBox(const QKeyEvent& event, bool down) {
+    const bool shift = event.key() == Qt::Key_Shift;
+    if (!drag_ || drag_->grab.kind != Grab::Kind::Box || (!shift && event.key() != Qt::Key_Control)) return;
+    drag_->adds = down || (event.modifiers() & (shift ? Qt::ControlModifier : Qt::ShiftModifier));  // or the other of the two is down
+    update();
+}
+
+void TableView::keyReleaseEvent(QKeyEvent* event) {
+    keyOverBox(*event, false);
+    QWidget::keyReleaseEvent(event);
+}
+
 void TableView::keyPressEvent(QKeyEvent* event) {
+    keyOverBox(*event, true);
     if (event->key() == Qt::Key_Escape && choosing_) {
         choose(std::nullopt);
         emit choosingDropped();

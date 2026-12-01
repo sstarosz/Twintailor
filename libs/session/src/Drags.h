@@ -2,7 +2,7 @@
 // Private to the library: what a drag of corners and handles comes to, which
 // the commands and Drafting share.
 //
-//   const auto moving = movableCorners(doc, shapes, panel, corners, {1.0, 0.0});
+//   const auto moving = movableCorners(doc, shapes, corners, {1.0, 0.0});
 //   if (!moving) say(moving.error());  // a formula places them
 
 #include <expected>
@@ -13,19 +13,22 @@
 #include "twintailor/core/Document.h"
 #include "twintailor/core/Evaluate.h"
 #include "twintailor/core/Math.h"
+#include "twintailor/session/CornerCommands.h"
 
 namespace twintailor::session {
 
 struct MovingCorner {
+    PanelId panel;
     CornerRef corner;  // the drawn original that moves
     Vec2 by;           // in the panel's own coordinates
 };
 
-// The corners that move when `corners` are dragged by `own` (in the panel's own
-// coordinates): their drawn originals, each once, without those a formula
-// places. With none left, why (empty if there was no such corner).
-std::expected<std::vector<MovingCorner>, std::string> movableCorners(const Document& doc, const Result& shapes, PanelId panel,
-                                                                     const std::vector<CornerRef>& corners, Vec2 own);
+// The corners that move when `corners` are dragged by `onTable`: their drawn
+// originals, each once, without those a formula places and without an
+// instance's that its source moves. With none left, why (empty if there was no
+// such corner).
+std::expected<std::vector<MovingCorner>, std::string> movableCorners(const Document& doc, const Result& shapes,
+                                                                     const std::vector<PanelCorner>& corners, Vec2 onTable);
 
 // The free-curve operation in `panel` whose handles shape `edge`, if one is
 // switched on. A curve that comes from another panel (through an instance) or

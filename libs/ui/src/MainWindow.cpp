@@ -327,6 +327,7 @@ void MainWindow::refresh() {
     std::vector<SeamId>& seams = drafting_.selection.seams;
     std::erase_if(seams, [&](SeamId seam) { return !doc.contains(seam); });
     std::erase_if(drafting_.selection.edges, [&](const SeamSide& edge) { return !doc.contains(edge.panel); });
+    std::erase_if(drafting_.selection.corners, [&](const session::PanelCorner& corner) { return !doc.contains(corner.panel); });
     shelf_->setMode(drafting_.mode());
     outliner_->show(doc, shapes, selected, bodyNow(), seams);
     exportAction_->setEnabled(session_.hasGarment());

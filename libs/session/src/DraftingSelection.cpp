@@ -141,7 +141,11 @@ void Drafting::enter(SelectionMode chosen) {
     mode_ = chosen;
     if (chosen != SelectionMode::Edge) selection.edges.clear();
     if (chosen != SelectionMode::Seam) selection.seams.clear();
-    if (chosen == SelectionMode::Panel) return;
+    if (chosen == SelectionMode::Panel) {
+        // It shows the corners of one panel only.
+        std::erase_if(selection.corners, [&](const PanelCorner& corner) { return selection.panel != corner.panel; });
+        return;
+    }
     if (chosen == SelectionMode::Corner) {
         selection.others.clear();
         letGoOfABarePanel();
@@ -167,12 +171,23 @@ Outcome Drafting::on(Session&, const ChooseMode& g) {
 }
 
 Outcome Drafting::on(Session& session, const SelectCorners& g) {
-    if (!session.document().contains(g.panel)) return {};
-    show(session.document(), g.panel);
-    std::vector<CornerRef>& chosen = selection.corners;
-    if (g.how == Pick::Replace) chosen = g.corners;
-    else
-        for (const CornerRef& corner : g.corners) take(chosen, corner, g.how);
+    const Document& doc = session.document();
+    std::vector<PanelCorner> chosen;
+    if (g.how != Pick::Replace) chosen = selection.corners;
+    std::optional<PanelId> picked;  // of the last corner picked
+    for (const PanelCorner& corner : g.corners) {
+        if (!doc.contains(corner.panel)) continue;
+        take(chosen, corner, g.how);
+        picked = corner.panel;
+    }
+    if (picked) {
+        // The panel mode shows the corners of one panel only.
+        if (mode_ != SelectionMode::Corner) std::erase_if(chosen, [&](const PanelCorner& one) { return !(one.panel == *picked); });
+        // Shown: the panel of the corner picked last, or if that was taken out, of one still selected.
+        if (!chosen.empty() && !std::ranges::contains(chosen, *picked, &PanelCorner::panel)) picked = chosen.back().panel;
+        show(doc, *picked);
+    }
+    selection.corners = std::move(chosen);
     letGoOfABarePanel();
     return {};
 }

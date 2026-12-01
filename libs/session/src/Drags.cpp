@@ -1,6 +1,7 @@
 #include "Drags.h"
 
 #include <algorithm>
+#include <iterator>
 #include <utility>
 
 #include "twintailor/session/Locks.h"
@@ -8,16 +9,17 @@
 
 namespace twintailor::session {
 
-std::expected<std::vector<MovingCorner>, std::string> movableCorners(const Document& doc, const Result& shapes, PanelId panel,
-                                                                     const std::vector<CornerRef>& corners, Vec2 own) {
-    const Pattern& shape = shapes[panel];
+std::expected<std::vector<MovingCorner>, std::string> movableCorners(const Document& doc, const Result& shapes,
+                                                                     const std::vector<PanelCorner>& corners, Vec2 onTable) {
     std::vector<MovingCorner> moving;
     std::string locked;
-    for (const CornerRef& corner : corners) {
+    for (const auto& [panel, corner] : corners) {
+        if (!doc.contains(panel)) continue;
+        const Pattern& shape = shapes[panel];
         if (!shape.contains(corner)) continue;
         const DrawnCorner drawn = drawnSide(doc, panel, corner);
         // A corner and its own image count once.
-        if (std::ranges::contains(moving, drawn.corner, &MovingCorner::corner)) continue;
+        if (std::ranges::any_of(moving, [&](const MovingCorner& m) { return m.panel == panel && m.corner == drawn.corner; })) continue;
         // Corners that come from a formula stay where they are.
         if (std::string why = cornerLock(doc, shapes, panel, drawn.corner); !why.empty()) {
             locked = std::move(why);
@@ -25,10 +27,19 @@ std::expected<std::vector<MovingCorner>, std::string> movableCorners(const Docum
         }
         // Where the drawn one is says which axes it lies on.
         const Vec2 where = shape.position(shape.contains(drawn.corner) ? drawn.corner : corner);
-        moving.push_back({drawn.corner, acrossTheMirrors(doc, shapes, panel, own, drawn.through, where)});
+        const Vec2 own = turned(onTable, -doc.get(panel).angle);  // the movement in the panel's own coordinates
+        moving.push_back({panel, drawn.corner, acrossTheMirrors(doc, shapes, panel, own, drawn.through, where)});
     }
     if (moving.empty()) return std::unexpected(std::move(locked));
-    return moving;
+    // Whether a panel this one is an instance of moves the same corner.
+    const auto followed = [&](const MovingCorner& m) {
+        for (std::optional<Instance> of = doc.instanceOf(m.panel); of; of = doc.instanceOf(of->source))
+            if (std::ranges::any_of(moving, [&](const MovingCorner& other) { return other.panel == of->source && other.corner == m.corner; })) return true;
+        return false;
+    };
+    std::vector<MovingCorner> own;
+    std::ranges::copy_if(moving, std::back_inserter(own), [&](const MovingCorner& m) { return !followed(m); });
+    return own;
 }
 
 std::optional<OpRef<Bezier>> curveOf(const Document& doc, PanelId panel, const EdgeRef& edge) {

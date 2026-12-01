@@ -67,11 +67,14 @@ TEST_CASE("a click takes the nearest edge within reach")
     EXPECT((!edgeAt(edges, {-3.0, 5.0}, 1.0)), "farther than the reach, nothing");
 }
 
-TEST_CASE("a box takes the edges wholly inside it")
+// #278
+TEST_CASE("a box takes the edges it holds or crosses")
 {
     const Two two;
     const std::vector<TableEdge> edges = two.edges();
-    EXPECT((edgesIn(edges, {19, -1}, {21, 11}) == std::vector<SeamSide>{{two.a, two.first.right()}}), "one side, whose neighbours only reach into the box");
-    EXPECT(edgesIn(edges, {45, 11}, {-1, -1}).size() == 5, "all of the first panel and the second one's left side, from any two corners");
-    EXPECT(edgesIn(edges, {19, 4}, {21, 6}).empty(), "a box across the middle of an edge takes nothing");
+    EXPECT((edgesIn(edges, {19, 4}, {21, 6}) == std::vector<SeamSide>{{two.a, two.first.right()}}), "across the middle of an edge, that edge");
+    const std::vector<SeamSide> side = edgesIn(edges, {19, -1}, {21, 11});
+    EXPECT((side.size() == 3 && std::ranges::contains(side, SeamSide{two.a, two.first.top()})), "around a side, also the two edges that reach into the box");
+    EXPECT(edgesIn(edges, {45, 11}, {-1, -1}).size() == 7, "all of the first panel and three of the second, from any two corners");
+    EXPECT(edgesIn(edges, {2, 2}, {18, 8}).empty(), "inside a panel, away from its edges, nothing");
 }
