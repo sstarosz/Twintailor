@@ -17,7 +17,7 @@ std::vector<PanelId> selectedInOrder(const Document& doc, const Drafting::Select
 
 namespace {
 
-// One edge or seam picked joins those chosen, or with Toggle leaves them if it was one.
+// One corner, edge or seam picked joins those chosen, or with Toggle leaves them if it was one.
 template <class Thing>
 void take(std::vector<Thing>& chosen, const Thing& one, Pick how) {
     if (!std::ranges::contains(chosen, one)) chosen.push_back(one);
@@ -142,7 +142,17 @@ void Drafting::enter(SelectionMode chosen) {
     if (chosen != SelectionMode::Edge) selection.edges.clear();
     if (chosen != SelectionMode::Seam) selection.seams.clear();
     if (chosen == SelectionMode::Panel) return;
-    selection = {.panel = {}, .corners = {}, .others = {}, .seams = std::move(selection.seams), .edges = std::move(selection.edges)};
+    if (chosen == SelectionMode::Corner) {
+        selection.others.clear();
+        letGoOfABarePanel();
+    } else {
+        selection = {.panel = {}, .corners = {}, .others = {}, .seams = std::move(selection.seams), .edges = std::move(selection.edges)};
+    }
+}
+
+// Left selected, such a panel would be removed by the next Delete, which is meant for corners.
+void Drafting::letGoOfABarePanel() {
+    if (mode_ == SelectionMode::Corner && selection.corners.empty()) selection = {};
 }
 
 void Drafting::use(Tool chosen) {
@@ -160,14 +170,10 @@ Outcome Drafting::on(Session& session, const SelectCorners& g) {
     if (!session.document().contains(g.panel)) return {};
     show(session.document(), g.panel);
     std::vector<CornerRef>& chosen = selection.corners;
-    if (g.how == Pick::Replace) {
-        chosen = g.corners;
-        return {};
-    }
-    for (const CornerRef& c : g.corners) {
-        if (!std::ranges::contains(chosen, c)) chosen.push_back(c);
-        else if (g.how == Pick::Toggle) std::erase(chosen, c);
-    }
+    if (g.how == Pick::Replace) chosen = g.corners;
+    else
+        for (const CornerRef& corner : g.corners) take(chosen, corner, g.how);
+    letGoOfABarePanel();
     return {};
 }
 

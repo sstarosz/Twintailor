@@ -88,8 +88,13 @@ void TableView::mousePressEvent(QMouseEvent* event) {
     }
     const Vec2 at = toTable(event->position());
     if (picking()) {
-        // A click or a box: which of the two is told on release.
-        drag_ = Drag{Grab{Grab::Kind::Box, PanelId{}, {}, {}, false, at, session::TableHandle::Middle}, at, event->position(), 0.0, false, std::nullopt};
+        // A corner is clicked or dragged; anywhere else it is a click or a box. Which is told on release.
+        Grab grab{Grab::Kind::Box, PanelId{}, {}, {}, false, at, session::TableHandle::Middle};
+        if (pickingCorners())
+            if (const std::optional<session::TableCorner> corner = session::cornerAt(allCorners_, at, reach / scale_, selected_))
+                grab = Grab{Grab::Kind::Corner, corner->panel, corner->corner, {}, false, corner->at, session::TableHandle::Middle};
+        drag_ = Drag{grab, at, event->position(), 0.0, false, std::nullopt};
+        offered_.reset();
         update();
         return;
     }
@@ -217,6 +222,13 @@ void TableView::mouseMoveEvent(QMouseEvent* event) {
         update();
     } else if (drag_ && (event->buttons() & Qt::LeftButton)) {
         dragTo(event->position(), event->modifiers() & Qt::ControlModifier, event->modifiers() & Qt::ShiftModifier, false);
+    } else if (pickingCorners()) {
+        const std::optional<QPointF> was = offered_;
+        const std::optional<session::TableCorner> corner = session::cornerAt(allCorners_, toTable(event->position()), reach / scale_, selected_);
+        offered_ = corner ? std::optional<QPointF>(toScreen(corner->at)) : std::nullopt;
+        if (corner) setCursor(Qt::PointingHandCursor);
+        else unsetCursor();
+        if (was != offered_) update();
     } else if (pickingEdges()) {
         const std::optional<SeamSide> was = pointedEdge_;
         pointedEdge_ = session::edgeAt(edges_, toTable(event->position()), reach / scale_);
@@ -267,10 +279,11 @@ void TableView::mouseReleaseEvent(QMouseEvent* event) {
     pointer_ = event->position();
     const bool shift = event->modifiers() & Qt::ShiftModifier;
     const Drag drag = *drag_;
-    if (picking()) {
+    if (picking() && drag.grab.kind == Grab::Kind::Box) {
         drag_.reset();
         const bool adding = shift || (event->modifiers() & Qt::ControlModifier);
-        if (pickingEdges()) releaseOnEdges(drag.pressedAt, drag.moved, adding);
+        if (pickingCorners()) releaseOnCorners(drag.pressedAt, drag.moved, adding);
+        else if (pickingEdges()) releaseOnEdges(drag.pressedAt, drag.moved, adding);
         else releaseOnSeams(drag.pressedAt, drag.moved, adding);
     } else if (drag.grab.kind == Grab::Kind::Box) {
         const bool adding = shift || (event->modifiers() & Qt::ControlModifier);
@@ -301,7 +314,9 @@ void TableView::mouseReleaseEvent(QMouseEvent* event) {
         dragTo(event->position(), event->modifiers() & Qt::ControlModifier, shift || drag.along != session::Along::Both, true);
     } else if (drag.grab.kind == Grab::Kind::Corner) {
         drag_.reset();
-        emit gestured(session::SelectCorners{drag.grab.panel, {drag.grab.corner}, shift ? session::Pick::Toggle : session::Pick::Replace});  // a click on a corner selects it
+        // A click on a corner selects it. In the corner mode Ctrl adds too, as it does to edges and seams.
+        const bool toggles = shift || (pickingCorners() && (event->modifiers() & Qt::ControlModifier));
+        emit gestured(session::SelectCorners{drag.grab.panel, {drag.grab.corner}, toggles ? session::Pick::Toggle : session::Pick::Replace});
     } else if (drag.grab.kind == Grab::Kind::Panel && drag.onClick) {
         drag_.reset();
         emit gestured(session::SelectPanel{drag.grab.panel, *drag.onClick});  // a click on a selected panel
@@ -309,6 +324,18 @@ void TableView::mouseReleaseEvent(QMouseEvent* event) {
     drag_.reset();
     readout_.clear();
     update();
+}
+
+void TableView::releaseOnCorners(Vec2 from, bool moved, bool adding) {
+    std::vector<session::TableCorner> taken;  // of one panel
+    if (moved) taken = session::cornersIn(allCorners_, from, toTable(pointer_), selected_);
+    if (!taken.empty()) {
+        std::vector<CornerRef> corners(taken.size());
+        std::ranges::transform(taken, corners.begin(), &session::TableCorner::corner);
+        emit gestured(session::SelectCorners{taken.front().panel, std::move(corners), adding ? session::Pick::Add : session::Pick::Replace});
+    } else if (!adding) {
+        emit gestured(session::SelectPanel{std::nullopt});  // a click, or a box, away from every corner
+    }
 }
 
 void TableView::releaseOnEdges(Vec2 from, bool moved, bool adding) {
@@ -332,7 +359,7 @@ void TableView::releaseOnSeams(Vec2 from, bool moved, bool adding) {
 }
 
 void TableView::mouseDoubleClickEvent(QMouseEvent* event) {
-    // Two quick clicks with a drawing tool, or on edges or seams, are two clicks, not a double-click.
+    // Two quick clicks with a drawing tool, or on corners, edges or seams, are two clicks, not a double-click.
     if (!selecting() || picking() || choosing_) {
         mousePressEvent(event);
         return;

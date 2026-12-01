@@ -31,6 +31,7 @@ twintailor_unit_tests(session SOURCES
     SimulationTests.cpp
     SymmetryTests.cpp
     TableGizmoTests.cpp
+    TableCornersTests.cpp
     TableEdgesTests.cpp
     TableSeamsTests.cpp
 )

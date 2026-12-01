@@ -65,7 +65,10 @@ Outcome Drafting::on(Session& session, const DeleteSelection& g) {
     }
     if (const auto done = session.run(DeleteCorners{.panel = *selection.panel, .corners = selection.corners}); !done)
         refuse(outcome, done.error());  // a sentence that says what to do instead
-    else selection.corners.clear();
+    else {
+        selection.corners.clear();
+        letGoOfABarePanel();
+    }
     return outcome;
 }
 

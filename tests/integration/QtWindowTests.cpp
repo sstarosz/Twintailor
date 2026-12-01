@@ -2633,14 +2633,16 @@ TEST_CASE("Space and the tool keys typed into a field are only typed: the cloth 
     Shelf& shelf = *w.window.shelf();
     QString keys = " ";  // Space, then every tool's key
     for (int tool = 0; tool <= static_cast<int>(Tool::Pull); ++tool) keys += shelf.action(static_cast<Tool>(tool))->shortcut().toString().toLower();
-    for (const session::SelectionMode mode : {session::SelectionMode::Edge, session::SelectionMode::Seam, session::SelectionMode::Panel}) keys += shelf.action(mode)->shortcut().toString();
-    REQUIRE((keys.contains('q') && keys.contains('s') && keys.contains('3') && keys.contains('4') && keys.size() > 12));
+    for (const session::SelectionMode mode : {session::SelectionMode::Corner, session::SelectionMode::Edge, session::SelectionMode::Seam, session::SelectionMode::Panel}) keys += shelf.action(mode)->shortcut().toString();
+    REQUIRE((keys.contains('q') && keys.contains('s') && keys.contains('2') && keys.contains('3') && keys.contains('4') && keys.size() > 12));
 
     // Where nothing is typed in, these keys do reach the shortcuts: without that the rest would show nothing.
     w.table()->setFocus();
     QTest::keyClick(w.table(), 's');
     QTest::keyClick(w.table(), ' ');
     REQUIRE((shelf.tool() == Tool::Sew && shelf.simulate()->isChecked()));
+    QTest::keyClick(w.table(), '2');
+    REQUIRE(shelf.action(session::SelectionMode::Corner)->isChecked());
     QTest::keyClick(w.table(), '3');
     REQUIRE(shelf.action(session::SelectionMode::Edge)->isChecked());
     QTest::keyClick(w.table(), '4');
@@ -6308,4 +6310,68 @@ TEST_CASE("selected edges are sewn with the Sew tool's key; one is curved, given
     EXPECT((layers() == 1 && w.window.helpLine().contains("Click an edge")), "nothing is done yet");
     click(w.table(), w.at(15, 0));
     EXPECT((layers() == 2 && shelf.action(session::SelectionMode::Panel)->isChecked()), "curved by the click, in the panel mode");
+}
+
+// ---- Corners on the table ----
+
+// #271
+TEST_CASE("in the corner mode a corner of any panel is clicked and dragged without choosing the panel first", "[qt]")
+{
+    SewnRow w;
+    Shelf& shelf = *w.window.shelf();
+    const OpRef<Rect> a(w.doc().operations(w.left)[0]), c(w.doc().operations(w.right)[0]);
+    const auto placed = [&](PanelId panel, const CornerRef& corner) {
+        return w.window.session().editor().shapes()[panel].position(corner) + w.doc().get(panel).at;
+    };
+    QAction* mode = shelf.action(session::SelectionMode::Corner);
+    QWidget* button = shelf.toolbox()->widgetForAction(mode);
+    EXPECT((button && button->isVisible() && mode->shortcut() == QKeySequence("2")), "in the toolbox, with key 2");
+
+    mode->trigger();
+    EXPECT(w.window.helpLine().contains("Corner mode"), "it says what a click takes");
+    moveOver(w.table(), w.at(130, 40));
+    EXPECT((w.table()->ringed() == w.at(130, 40)), "the corner a click would take is ringed, on a panel that is not chosen");
+    moveOver(w.table(), w.at(115, 20));
+    EXPECT(!w.table()->ringed(), "none inside a panel");
+
+    drag(w.table(), w.at(130, 40), w.at(135, 45));
+    w.window.tick();
+    const Vec2 moved = placed(w.right, c.topRight());
+    EXPECT_NEAR(moved.x, 135.0, 0.11);
+    EXPECT_NEAR(moved.y, 45.0, 0.11);
+    EXPECT((w.window.selected() == w.right && w.window.selectedCorners() == std::vector<CornerRef>{c.topRight()}), "it is selected, with its panel");
+    shelf.undo()->trigger();
+    EXPECT((!canUndo(w) && placed(w.right, c.topRight()).x == 130.0), "one undo step");
+
+    click(w.table(), w.at(0, 40));
+    EXPECT((w.window.selected() == w.left && w.window.selectedCorners() == std::vector<CornerRef>{a.topLeft()}), "a click on another panel's corner");
+    click(w.table(), w.at(0, 0), Qt::ShiftModifier);
+    EXPECT(w.window.selectedCorners().size() == 2, "Shift-click adds");
+    drag(w.table(), w.at(0, 40), w.at(-5, 40));
+    w.window.tick();
+    EXPECT_NEAR(placed(w.left, a.topLeft()).x, -5.0, 0.11);
+    EXPECT_NEAR(placed(w.left, a.bottomLeft()).x, -5.0, 0.11);
+    shelf.undo()->trigger();
+
+    drag(w.table(), w.at(-5, 35), w.at(55, 45));
+    EXPECT((w.window.selected() == w.left && w.window.selectedCorners().size() == 2), "a box over two panels takes the corners of one");
+    click(w.table(), w.at(15, 20));
+    EXPECT((!w.window.selected() && w.window.selectedCorners().empty()), "a click away from every corner lets them go");
+
+    click(w.table(), w.at(0, 40));
+    click(w.table(), w.at(0, 40), Qt::ControlModifier);
+    EXPECT(!w.window.selected(), "the last corner taken out leaves no panel chosen");
+    pressKey(w.table(), Qt::Key_Delete);
+    EXPECT((w.doc().panels().size() == 3 && w.window.helpLine().contains("Nothing is selected")), "so Delete removes none");
+
+    click(w.table(), w.at(0, 40));
+    shelf.action(Tool::Length)->trigger();
+    click(w.table(), w.at(15, 0));
+    REQUIRE(w.table()->lengthEditor() != nullptr);
+    pressKey(w.table()->lengthEditor(), Qt::Key_Escape);
+    EXPECT((w.window.selected() == w.left && w.window.selectedCorners().size() == 1), "a length typed and left keeps the corner chosen");
+
+    pressKey(w.table(), Qt::Key_Escape);
+    EXPECT((shelf.action(session::SelectionMode::Panel)->isChecked() && w.window.selectedCorners().size() == 1),
+           "Escape goes back to the panel mode, which keeps the corner");
 }

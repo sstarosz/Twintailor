@@ -66,11 +66,13 @@ Outcome Drafting::on(Session& session, const BendEdge& g) {
 
 Outcome Drafting::on(Session& session, const AddPointOn& g) {
     Outcome outcome;
-    tool = Tool::Select;        // to drag the new corner straight away,
-    enter(SelectionMode::Panel);  // in the mode that has corners
-    show(session.document(), g.panel);
+    tool = Tool::Select;                                              // to drag the new corner straight away,
+    if (mode_ != SelectionMode::Corner) enter(SelectionMode::Panel);  // in a mode that has corners
     const auto added = session.run(AddCorner{g.panel, {g.at.edge, Expr(g.at.along)}});
-    if (taken(added, outcome) && added->splitsSeam)
+    if (!taken(added, outcome)) return outcome;
+    show(session.document(), g.panel);
+    if (mode_ == SelectionMode::Corner) selection.corners = {added->corner};
+    if (added->splitsSeam)
         outcome.notice = "This edge was sewn: the seam now sews only the part before the new point. Sew the part after it too, if it should be sewn.";
     return outcome;
 }

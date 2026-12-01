@@ -58,8 +58,10 @@ struct SelectSeams {
     std::vector<SeamId> seams;
     Pick how = Pick::Replace;
 };
-// A selection mode chosen. What the other modes had selected is let go; with
-// edges or seams, the tool is Select, as the gizmo tools work on panels.
+// A selection mode chosen. What the mode does not show is let go: the panel and
+// corner modes both show a panel's selected corners, and a panel with none is let
+// go on the way into the corner mode. In every mode but the panel one the tool is
+// Select, as the gizmo tools work on panels.
 struct ChooseMode {
     SelectionMode mode{};
 };
@@ -110,7 +112,8 @@ struct ScalePanel {
     double x{}, y{};
     DragPhase phase{};
 };
-// A click or a box dragged over corners of one panel.
+// A click or a box dragged over corners of one panel. In the corner mode, taking
+// out its last selected corner lets the panel go too.
 struct SelectCorners {
     PanelId panel;
     std::vector<CornerRef> corners;
@@ -344,6 +347,8 @@ private:
     // The mode is `chosen`, and what the others had selected is let go.
     void enter(SelectionMode chosen);
     Outcome on(Session&, const CancelDrag&);
+    // In the corner mode a panel is selected for its corners: one with none selected is let go.
+    void letGoOfABarePanel();
     // Whether this edge is one of the selected ones.
     bool picked(PanelId panel, const EdgeRef& edge) const;
     // `panel` joins the selection as the one shown, or goes out of it; the others stay.

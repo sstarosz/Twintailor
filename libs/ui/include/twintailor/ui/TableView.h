@@ -19,8 +19,9 @@
 // Ring is a click, Point, Curve, Mirror and Sew click edges (Sew joins the
 // ends nearest its two clicks, shown by dotted links before the second), Line
 // clicks two points on one outline, Cut and Split click an internal line.
-// In the edge and seam modes (session::SelectionMode) a click or a box takes
-// edges or seams instead, and the one under the pointer is lit.
+// In the other modes (session::SelectionMode) a click or a box takes corners of
+// any panel, which drag at once, or edges, or seams, and the one under the
+// pointer is ringed or lit.
 // Holding Ctrl snaps to the grid; F frames every panel; Esc drops what is
 // half done, and then goes back to the panel mode. Delete removes the selected corners that were added with the
 // Point tool, or, with no corner selected, the selected panel; Ctrl+C
@@ -48,6 +49,7 @@ class QPainter;
 #include "twintailor/core/Fields.h"
 #include "twintailor/session/Drafting.h"
 #include "twintailor/session/Lengths.h"
+#include "twintailor/session/TableCorners.h"
 #include "twintailor/session/TableEdges.h"
 #include "twintailor/session/TableGizmo.h"
 #include "twintailor/session/TableSeams.h"
@@ -99,6 +101,8 @@ public:
     void lightSeam(std::optional<SeamId> seam);
     // The edges drawn so, and those of the seam a click on the table would take.
     std::vector<std::vector<Vec2>> pointedSeamEdges() const;
+    // Where the ring is that shows which corner or handle a press would take hold of.
+    std::optional<QPointF> ringed() const { return offered_; }
     // The edge a click would take in the edge mode.
     std::optional<SeamSide> pointedEdge() const { return pointedEdge_; }
     void cancel();  // forgets a drag in progress
@@ -231,13 +235,18 @@ private:
     void paintTool(QPainter& painter) const;
     // Select, Move, Rotate or Scale: the tools that select and drag on the table.
     bool selecting() const;
-    // A click or a box takes edges, or seams; picking() is either, instead of panels.
+    // A click or a box takes corners, edges or seams; picking() is any of these, instead of panels.
+    bool pickingCorners() const;
     bool pickingEdges() const;
     bool pickingSeams() const;
-    bool picking() const { return pickingEdges() || pickingSeams(); }
-    // What a button let go does to the edges or seams selected, after a press at `from` on the table.
+    bool picking() const { return pickingCorners() || pickingEdges() || pickingSeams(); }
+    // What a button let go does to the corners, edges or seams selected, after a box or a click
+    // that began at `from` on the table.
+    void releaseOnCorners(Vec2 from, bool moved, bool adding);
     void releaseOnEdges(Vec2 from, bool moved, bool adding);
     void releaseOnSeams(Vec2 from, bool moved, bool adding);
+    // Every panel's corners, in the corner mode.
+    void paintCorners(QPainter& painter) const;
     // The selected edges, and over them the one a click would take.
     void paintEdges(QPainter& painter) const;
     void paintPointedSeams(QPainter& painter) const;
@@ -273,7 +282,8 @@ private:
     session::SelectionMode mode_ = session::SelectionMode::Panel;
     std::optional<SeamId> hovered_;  // the seam a click would take
     std::optional<SeamId> lit_;      // the seam pointed at in a dock (lightSeam)
-    std::vector<session::TableEdge> edges_;  // every edge, in the edge mode only
+    std::vector<session::TableCorner> allCorners_;  // every corner, in the corner mode only
+    std::vector<session::TableEdge> edges_;         // every edge, in the edge mode only
     std::vector<SeamSide> chosenEdges_;
     std::optional<SeamSide> pointedEdge_;
     // Where the length labels were painted, for a double-click on one.
