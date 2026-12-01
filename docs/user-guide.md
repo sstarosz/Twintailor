@@ -216,17 +216,21 @@ read from a mesh: it is +Z with Y up, and -Y with Z up, as Blender has it.
   panel shows its corners: one is clicked or dragged without choosing its panel
   first, and a box takes corners of one panel (the chosen one if it has any in
   the box, else the one with the most). In the edge mode a click on an edge
-  selects it, and a box takes the edges wholly inside it. In the seam mode a
-  click on a sewn edge, or on the dotted link between the ends of a seam,
-  selects the seam; a box takes the seams whose sewn edges it holds or
-  crosses. In these three, Shift or Ctrl adds one or, on a selected one, takes
-  it out, and what a click would take is ringed or lit under the pointer.
+  selects it. In the seam mode a click on a sewn edge, or on the dotted link
+  between the ends of a seam, selects the seam; a box takes the seams by their
+  sewn edges, not by their links. In these three, Shift or Ctrl adds one or, on
+  a selected one, takes it out, and what a click would take is ringed or lit
+  under the pointer.
   Escape, with nothing held, goes back to panels, and so do Move, Rotate and
   Scale, and the Curve tool once there are handles to drag. The Point tool does
   too, except in the corner mode, where the new corner is selected. Curve
   handles and typing a length on the table are in the panel mode. The drawing
   tools pick what they need in every mode, and the 3D view selects panels in
   every one.
+- **A box takes what it touches**, in every mode: a panel it reaches into, an
+  edge or a seam's edge it holds or crosses, a corner inside it. While it is
+  dragged, what letting go would select is lit or ringed, and what is selected
+  stays marked only if it will stay selected, as with Shift or Ctrl.
 - **Selected edges** are thick and amber on the table, on one panel or on
   several. With two selected, the Sew tool's key (S) sews them as pieces lying
   side by side meet; if the wrong ends meet, twist the seam on its card. With

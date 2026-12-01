@@ -1,7 +1,7 @@
 # 0047. Selection modes on the table
 
 **Date:** 1 December 2026, with the owner
-**Issues/PRs:** #80, #79, #78, #9, #201, #271
+**Issues/PRs:** #80, #79, #78, #9, #201, #271, #278, #279
 
 ## Context
 
@@ -31,6 +31,8 @@ the table would mean a panel's edge and a seam at once.
 - Delete removes what is selected, whatever the mode. Choosing a mode lets go of
   what the other had selected, so that Delete does not remove something the mode
   does not show.
+- A box takes what it touches, in every mode, and the table lights what it would
+  take while it is dragged.
 - The 3D view keeps selecting panels.
 
 ## Why
@@ -42,6 +44,8 @@ of thing lie on one line. Artists know selection modes from their 3D programs.
 
 ## What we gave up
 
-One click that takes anything. A person in the wrong mode finds that a click
+A box that picks one edge without the neighbours that reach into it: it takes
+those too, and is drawn smaller to leave them out. Also one click that takes
+anything. A person in the wrong mode finds that a click
 does nothing they expected, which the lit target, the help line and Escape are
 there to shorten.

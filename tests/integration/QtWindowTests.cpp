@@ -6204,10 +6204,130 @@ TEST_CASE("a seam is switched off and on with its card; off, it holds nothing an
     EXPECT((w.doc().get(w.second).on && !canUndo(w)), "each was one undo step");
 }
 
+// ---- A box on the table ----
+
+namespace {
+
+// A box held: pressed at one place and moved to others, the button still down.
+void press(TableView* table, QPointF at, Qt::KeyboardModifiers keys = {}) { send(table, QEvent::MouseButtonPress, at, Qt::LeftButton, Qt::LeftButton, keys); }
+void pull(TableView* table, QPointF to, Qt::KeyboardModifiers keys = {}) { send(table, QEvent::MouseMove, to, Qt::NoButton, Qt::LeftButton, keys); }
+void letGo(TableView* table, QPointF at, Qt::KeyboardModifiers keys = {}) { send(table, QEvent::MouseButtonRelease, at, Qt::LeftButton, Qt::NoButton, keys); }
+
+// What the box held would select, if it is of that kind.
+template <class Selecting>
+std::optional<Selecting> held(TableView* table) {
+    const std::optional<session::Gesture> takes = table->boxTakes();
+    if (takes)
+        if (const Selecting* these = std::get_if<Selecting>(&*takes)) return *these;
+    return std::nullopt;
+}
+
+QColor pixelAt(TableView* table, QPointF at) {
+    QApplication::processEvents();
+    const QImage picture = table->grab().toImage();
+    return QColor(picture.pixel((at * picture.devicePixelRatio()).toPoint()));
+}
+
+// Amber, the selection's colour, and the paler colour of what is lit.
+bool amber(QColor c) { return c.red() > 200 && c.green() > 140 && c.blue() < 100; }
+bool lit(QColor c) { return c.red() > 150 && c.green() > 130 && c.red() > c.blue() + 25; }
+
+} // namespace
+
+// #278, #279
+TEST_CASE("while a box is held the table lights what letting go selects, in every mode", "[qt]")
+{
+    SewnRow w;
+    Shelf& shelf = *w.window.shelf();
+    TableView* table = w.table();
+    const OpRef<Rect> a(w.doc().operations(w.left)[0]), b(w.doc().operations(w.middle)[0]);
+    const QPointF start = w.at(-5, 45), middleTop = w.at(65, 40);
+
+    // Panels.
+    EXPECT(!table->boxTakes(), "no box, nothing");
+    const QColor plain = pixelAt(table, middleTop);
+    press(table, start);
+    pull(table, w.at(55, 35));
+    EXPECT((held<session::SelectPanels>(table) && held<session::SelectPanels>(table)->panels == std::vector<PanelId>{w.left, w.middle}), "the panels the box touches");
+    EXPECT((lit(pixelAt(table, middleTop)) && !lit(plain)), "lit on the table");
+    EXPECT(!w.window.selected(), "and not selected yet");
+    pull(table, w.at(105, 35));
+    EXPECT(held<session::SelectPanels>(table)->panels.size() == 3, "grown");
+    pull(table, w.at(55, 35));
+    letGo(table, w.at(55, 35));
+    w.window.tick();
+    EXPECT((w.window.selectedPanels().size() == 2 && !table->boxTakes()), "letting go selects what was lit");
+
+    // With one panel chosen and the box on it alone, its corners.
+    w.window.select(w.left);
+    w.window.tick();
+    press(table, start);
+    pull(table, w.at(5, 35));
+    EXPECT((held<session::SelectCorners>(table) && held<session::SelectCorners>(table)->corners == std::vector<CornerRef>{a.topLeft()}), "the chosen panel's corner");
+    letGo(table, w.at(5, 35));
+    EXPECT(w.window.selectedCorners() == std::vector<CornerRef>{a.topLeft()}, "selected");
+
+    // Corners.
+    shelf.action(session::SelectionMode::Corner)->trigger();
+    click(table, w.at(0, 40));
+    w.window.tick();
+    EXPECT(amber(pixelAt(table, w.at(0, 40))), "the selected corner is amber");
+    press(table, w.at(45, 45));
+    pull(table, w.at(85, 35));
+    EXPECT((held<session::SelectCorners>(table) && held<session::SelectCorners>(table)->panel == w.middle && held<session::SelectCorners>(table)->corners.size() == 2),
+           "a panel's two top corners");
+    EXPECT(!amber(pixelAt(table, w.at(0, 40))), "a box that replaces the selection draws it as gone");
+    pull(table, w.at(55, 35));
+    EXPECT(held<session::SelectCorners>(table)->corners == std::vector<CornerRef>{b.topLeft()}, "shrunk to one");
+    pull(table, w.at(55, 35), Qt::ShiftModifier);
+    EXPECT(!amber(pixelAt(table, w.at(0, 40))), "also with Shift, since corners are of one panel at a time");
+    letGo(table, w.at(55, 35));
+    EXPECT((w.window.selected() == w.middle && w.window.selectedCorners() == std::vector<CornerRef>{b.topLeft()}), "selected");
+    press(table, w.at(45, 45));
+    pull(table, w.at(47, 44));
+    EXPECT(held<session::SelectPanel>(table), "a box with nothing in it lets go of the selection");
+    letGo(table, w.at(47, 44));
+    EXPECT((!w.window.selected() && w.window.selectedCorners().empty()), "as it does");
+
+    // Edges.
+    shelf.action(session::SelectionMode::Edge)->trigger();
+    const SeamSide leftTop{w.left, EdgeRef(a.top())};
+    click(table, w.at(15, 40));
+    w.window.tick();
+    press(table, w.at(45, 20));
+    pull(table, w.at(55, 25));
+    const SeamSide middleLeft{w.middle, EdgeRef(b.left())};
+    EXPECT((held<session::SelectEdges>(table) && held<session::SelectEdges>(table)->edges == std::vector<SeamSide>{middleLeft}), "an edge the box only crosses");
+    EXPECT(lit(pixelAt(table, w.at(50, 10) - QPointF(3.5, 0))), "lit on the table, beside its seam's blue");
+    EXPECT((!amber(pixelAt(table, w.at(15, 40))) && held<session::SelectEdges>(table)->how == session::Pick::Replace), "the old one is drawn as gone");
+    pressKey(table, Qt::Key_Shift, Qt::ShiftModifier);
+    EXPECT((amber(pixelAt(table, w.at(15, 40))) && held<session::SelectEdges>(table)->how == session::Pick::Add), "Shift pressed meanwhile keeps it");
+    QKeyEvent up(QEvent::KeyRelease, Qt::Key_Shift, Qt::NoModifier);
+    QApplication::sendEvent(table, &up);
+    EXPECT(held<session::SelectEdges>(table)->how == session::Pick::Replace, "and let go does not");
+    pull(table, w.at(55, 25), Qt::ControlModifier);
+    letGo(table, w.at(55, 25), Qt::ControlModifier);
+    EXPECT((w.window.selectedEdges() == std::vector<SeamSide>{leftTop, middleLeft}), "Ctrl adds what was lit");
+
+    // Seams.
+    shelf.action(session::SelectionMode::Seam)->trigger();
+    EXPECT(table->pointedSeamEdges().empty(), "nothing lit");
+    press(table, w.at(25, 45));
+    pull(table, w.at(35, 30));
+    EXPECT((held<session::SelectSeams>(table) && held<session::SelectSeams>(table)->seams == std::vector<SeamId>{w.first}), "the seam whose edge the box crosses");
+    EXPECT(table->pointedSeamEdges().size() == 2, "both its edges lit");
+    pull(table, w.at(26, 44));
+    EXPECT(table->pointedSeamEdges().empty(), "shrunk off it");
+    pull(table, w.at(35, 30));
+    letGo(table, w.at(35, 30));
+    EXPECT((w.window.selectedSeams() == std::vector<SeamId>{w.first}), "selected");
+    EXPECT(!canUndo(w), "a box changes nothing in the document");
+}
+
 // ---- Edges on the table ----
 
 // #201
-TEST_CASE("in the edge mode a click selects an edge, lit under the pointer, and a box takes whole edges", "[qt]")
+TEST_CASE("in the edge mode a click selects an edge, lit under the pointer, and a box takes the edges it touches", "[qt]")
 {
     SewnRow w;
     Shelf& shelf = *w.window.shelf();
@@ -6245,9 +6365,9 @@ TEST_CASE("in the edge mode a click selects an edge, lit under the pointer, and 
     click(w.table(), w.at(15, 20));
     EXPECT(w.window.selectedEdges().empty(), "a click away from every edge lets them go");
 
-    drag(w.table(), w.at(-5, 35), w.at(35, 45));
-    EXPECT(w.window.selectedEdges() == std::vector<SeamSide>{top}, "a box takes the edge wholly in it, not those it crosses");
-    drag(w.table(), w.at(45, 35), w.at(85, 45), Qt::ShiftModifier);
+    drag(w.table(), w.at(10, 35), w.at(20, 45));
+    EXPECT(w.window.selectedEdges() == std::vector<SeamSide>{top}, "a box takes an edge it only crosses");
+    drag(w.table(), w.at(60, 35), w.at(70, 45), Qt::ShiftModifier);
     EXPECT((w.window.selectedEdges() == std::vector<SeamSide>{top, other}), "a box with Shift adds");
     EXPECT((w.doc().get(w.left).at.x == 0.0 && !canUndo(w)), "no panel was moved");
 

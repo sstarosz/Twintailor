@@ -26,6 +26,7 @@ twintailor_library(session
         src/Lengths.cpp
         src/Locks.cpp
         src/Offers.cpp
+        src/OnTable.cpp
         src/PanelCommands.cpp
         src/PlacingCommands.cpp
         src/Samples.cpp
@@ -40,6 +41,7 @@ twintailor_library(session
         src/TableGizmo.cpp
         src/TableCorners.cpp
         src/TableEdges.cpp
+        src/TablePanels.cpp
         src/TableSeams.cpp
     DEPENDS twintailor::core twintailor::sim Threads::Threads
 )

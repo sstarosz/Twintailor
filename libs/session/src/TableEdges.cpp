@@ -1,17 +1,8 @@
 #include "twintailor/session/TableEdges.h"
 
-#include <algorithm>
-
-#include "twintailor/core/Drawing.h"
 #include "OnTable.h"
 
 namespace twintailor::session {
-
-std::vector<Vec2> onTable(const Panel& panel, const Pattern& shape, const Edge& edge) {
-    std::vector<Vec2> along = edgePoints(shape, edge);
-    for (Vec2& point : along) point = turned(point, panel.angle) + panel.at;
-    return along;
-}
 
 std::vector<TableEdge> tableEdges(const Document& doc, const Result& shapes) {
     std::vector<TableEdge> edges;
@@ -34,11 +25,9 @@ std::optional<SeamSide> edgeAt(std::span<const TableEdge> edges, Vec2 at, double
 }
 
 std::vector<SeamSide> edgesIn(std::span<const TableEdge> edges, Vec2 corner, Vec2 opposite) {
-    const Bounds box{{std::min(corner.x, opposite.x), std::min(corner.y, opposite.y)}, {std::max(corner.x, opposite.x), std::max(corner.y, opposite.y)}};
-    const auto inside = [&](Vec2 point) { return point.x >= box.min.x && point.x <= box.max.x && point.y >= box.min.y && point.y <= box.max.y; };
     std::vector<SeamSide> taken;
     for (const TableEdge& edge : edges)
-        if (!edge.along.empty() && std::ranges::all_of(edge.along, inside)) taken.push_back(edge.side);
+        if (reaches(edge.along, corner, opposite)) taken.push_back(edge.side);
     return taken;
 }
 

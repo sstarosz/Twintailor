@@ -8,23 +8,6 @@
 
 namespace twintailor::session {
 
-namespace {
-
-// Whether the line from a to b has a point in the box.
-bool crosses(Vec2 a, Vec2 b, const Bounds& box) {
-    double enter = 0.0, leave = 1.0;  // the part of the line that is between both pairs of sides
-    const auto between = [&](double start, double along, double low, double high) {
-        if (along == 0.0) return start >= low && start <= high;
-        const auto [first, last] = std::minmax({(low - start) / along, (high - start) / along});  // by value
-        enter = std::max(enter, first);
-        leave = std::min(leave, last);
-        return enter <= leave;
-    };
-    return between(a.x, b.x - a.x, box.min.x, box.max.x) && between(a.y, b.y - a.y, box.min.y, box.max.y);
-}
-
-} // namespace
-
 std::vector<TableSeam> tableSeams(const Document& doc, const Result& shapes) {
     std::vector<TableSeam> seams;
     for (const SeamId id : doc.seams()) {
@@ -63,12 +46,7 @@ std::optional<SeamId> seamAt(std::span<const TableSeam> seams, Vec2 at, double r
 }
 
 std::vector<SeamId> seamsIn(std::span<const TableSeam> seams, Vec2 corner, Vec2 opposite) {
-    const Bounds box{{std::min(corner.x, opposite.x), std::min(corner.y, opposite.y)}, {std::max(corner.x, opposite.x), std::max(corner.y, opposite.y)}};
-    const auto touched = [&](const TableSeam::Side& side) {
-        for (std::size_t i = 1; i < side.along.size(); ++i)
-            if (crosses(side.along[i - 1], side.along[i], box)) return true;
-        return false;
-    };
+    const auto touched = [&](const TableSeam::Side& side) { return reaches(side.along, corner, opposite); };
     std::vector<SeamId> taken;
     for (const TableSeam& seam : seams)
         if (std::ranges::any_of(seam.sides, touched)) taken.push_back(seam.seam);

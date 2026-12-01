@@ -21,7 +21,8 @@
 // clicks two points on one outline, Cut and Split click an internal line.
 // In the other modes (session::SelectionMode) a click or a box takes corners of
 // any panel, which drag at once, or edges, or seams, and the one under the
-// pointer is ringed or lit.
+// pointer is ringed or lit. A box takes what it touches, and what it would take
+// is lit while it is held (boxTakes).
 // Holding Ctrl snaps to the grid; F frames every panel; Esc drops what is
 // half done, and then goes back to the panel mode. Delete removes the selected corners that were added with the
 // Point tool, or, with no corner selected, the selected panel; Ctrl+C
@@ -105,6 +106,9 @@ public:
     std::optional<QPointF> ringed() const { return offered_; }
     // The edge a click would take in the edge mode.
     std::optional<SeamSide> pointedEdge() const { return pointedEdge_; }
+    // What letting go of the box held on the table would select, which is lit while it is held.
+    // Empty with no box, and for one that would change nothing.
+    std::optional<session::Gesture> boxTakes() const;
     void cancel();  // forgets a drag in progress
     // Opens a bar by an edge's length label with `text` in it, to type the length (see LengthCard).
     // Every edit is reported (lengthEdited), so that the window can show the result as it is typed; the
@@ -158,11 +162,14 @@ protected:
     void mouseReleaseEvent(QMouseEvent* event) override;
     void mouseDoubleClickEvent(QMouseEvent* event) override;
     void keyPressEvent(QKeyEvent* event) override;
+    void keyReleaseEvent(QKeyEvent* event) override;
     void leaveEvent(QEvent* event) override;
     void wheelEvent(QWheelEvent* event) override;
     void resizeEvent(QResizeEvent* event) override;
 
 private:
+    // Shift or Ctrl pressed or let go while a box is held changes whether it adds.
+    void keyOverBox(const QKeyEvent& event, bool down);
     // Delete, copy, paste and duplicate; false for any other key.
     bool edit(const QKeyEvent& event);
 
@@ -207,6 +214,7 @@ private:
         // a click (no drag) then does is told on release: Toggle takes the panel out (Shift or Ctrl), Replace
         // selects it alone.
         std::optional<session::Pick> onClick;
+        bool adds = false;  // a box: Shift or Ctrl is down, so what it takes joins what is selected
     };
 
     // What a drawing tool would act on, under the pointer.
@@ -240,16 +248,24 @@ private:
     bool pickingEdges() const;
     bool pickingSeams() const;
     bool picking() const { return pickingCorners() || pickingEdges() || pickingSeams(); }
-    // What a button let go does to the corners, edges or seams selected, after a box or a click
-    // that began at `from` on the table.
-    void releaseOnCorners(Vec2 from, bool moved, bool adding);
-    void releaseOnEdges(Vec2 from, bool moved, bool adding);
-    void releaseOnSeams(Vec2 from, bool moved, bool adding);
-    // Every panel's corners, in the corner mode.
-    void paintCorners(QPainter& painter) const;
-    // The selected edges, and over them the one a click would take.
-    void paintEdges(QPainter& painter) const;
+    // What a click at a place on the table does, where there was no panel or corner to take hold of.
+    void clickOn(Vec2 at, bool adding);
+    // A box held, as it is drawn: what it takes is lit, and unless it adds to the selection,
+    // what is selected is drawn as it will be without it.
+    struct Held {
+        session::Gesture takes;
+        bool adds = false;
+    };
+    std::optional<Held> held() const;
+    // Every panel's corners, in the corner mode; the selected ones filled if they stay selected.
+    void paintCorners(QPainter& painter, bool selectedStay) const;
+    // The selected edges, and over them the one a click would take, or those a box would.
+    void paintEdges(QPainter& painter, const std::optional<Held>& box) const;
     void paintPointedSeams(QPainter& painter) const;
+    // The seams drawn brighter: the one a click would take, one pointed at in a dock, and those a box would take.
+    std::vector<const session::TableSeam*> pointedSeams() const;
+    // The panels' outlines or the corners that a box would take.
+    void paintTaken(QPainter& painter, const session::Gesture& takes) const;
     bool isLit(SeamId seam) const;
     void paintGizmo(QPainter& painter) const;
     // The gizmo's handle, a curve handle or a corner of the selected panel under a screen point;
