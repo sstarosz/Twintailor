@@ -87,14 +87,6 @@ std::string choicesOf(const OpData& op, const Document& doc) {
     return words;
 }
 
-QToolButton* smallButton(Icon picture, QColor colour, const QString& tip, QWidget* parent) {
-    auto* button = new QToolButton(parent);
-    button->setIcon(icon(picture, colour));
-    button->setToolTip(tip);
-    button->setAutoRaise(true);
-    return button;
-}
-
 } // namespace
 
 void AttributeEditor::rebuildLayers(const Document& doc, const Result& shapes) {

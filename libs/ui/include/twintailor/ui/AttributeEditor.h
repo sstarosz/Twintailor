@@ -74,6 +74,7 @@ public:
     void addOperation(session::Offer offer);
     std::vector<SeamId> seamsShown() const { return seams_; }
     void reverseSeam(SeamId seam, bool reversed);  // as a click on its twist button
+    void removeSeam(SeamId seam);                  // as a click on its bin
     ValueField* field(OpId layer, FieldId id) const;  // of an open layer
     ValueField* spaceField(session::SpaceField field) const;
     ValueField* tableField(session::TableField field) const;
@@ -108,6 +109,7 @@ signals:
     void mirrorLastChanged(twintailor::OpId layer, bool last);
     void instanceMirroredChanged(twintailor::OpId layer, bool mirrored);
     void seamReversed(twintailor::SeamId seam, bool reversed);
+    void seamRemoved(twintailor::SeamId seam);
     // The pointer is on a seam's card, or (empty) has left it.
     void seamHovered(std::optional<twintailor::SeamId> seam);
     // An operation chosen from the "+ Add operation" list.
