@@ -101,9 +101,9 @@ public:
     void cannotGoOn(const QString& error);
     void select(std::optional<PanelId> panel);
     std::optional<PanelId> selected() const { return drafting_.selection.panel; }
-    // A seam chosen instead of panels, and the one chosen now.
-    void selectSeam(std::optional<SeamId> seam);
-    std::optional<SeamId> selectedSeam() const { return drafting_.selection.seam; }
+    // A seam chosen instead of panels, and those chosen now.
+    void selectSeam(SeamId seam);
+    const std::vector<SeamId>& selectedSeams() const { return drafting_.selection.seams; }
     // Every selected panel, the one the docks show first.
     std::vector<PanelId> selectedPanels() const { return drafting_.selection.panels(); }
     std::optional<OpId> viewedStep() const { return viewUntil_; }
@@ -255,6 +255,8 @@ private:
     void useTool(Tool tool);
     // Escape, or a tool chosen, while something is held: all the drag has made is taken back.
     void takeBackTheDrag();
+    // What a click takes on the table (session::ChooseMode), and says so.
+    void chooseMode(session::SelectionMode mode);
 
     session::Session session_;
     Shelf* shelf_;

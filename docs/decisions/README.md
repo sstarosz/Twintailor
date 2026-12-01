@@ -76,3 +76,4 @@ Write "reason not recorded" rather than guessing one.
 | 0044 | [The Attribute Editor holds still](0044-the-attribute-editor-holds-still.md) | 30 November 2026 |
 | 0045 | [Claude opens pull requests, the owner merges](0045-claude-opens-pull-requests-the-owner-merges.md) | 30 November 2026 |
 | 0046 | [A saved file is whole, and on the disk](0046-a-saved-file-is-whole-and-on-the-disk.md) | 30 November 2026 |
+| 0047 | [Selection modes on the table](0047-selection-modes-on-the-table.md) | 1 December 2026 |

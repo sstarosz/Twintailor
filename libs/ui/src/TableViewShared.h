@@ -5,10 +5,7 @@
 
 #include <QPointF>
 #include <algorithm>
-#include <array>
 #include <cmath>
-#include <utility>
-#include <vector>
 
 #include "twintailor/core/Drawing.h"
 #include "twintailor/ui/TableView.h"
@@ -44,12 +41,6 @@ inline Pattern placedOnTable(const Pattern& own, double angle, Vec2 place) {
     for (InternalLine& line : pattern.lines) line.start = moved(line.start), line.end = moved(line.end);
     for (SymmetryAxis& axis : pattern.axes) axis.start = moved(axis.start), axis.end = moved(axis.end);
     return pattern;
-}
-
-// Which ends of two sewn edges meet, each edge as points from its start to its
-// end: the start of one goes to the end of the other, unless it is reversed.
-inline std::array<std::pair<Vec2, Vec2>, 2> linksBetween(const std::vector<Vec2>& a, const std::vector<Vec2>& b, bool reversed) {
-    return {std::pair{a.front(), reversed ? b.front() : b.back()}, std::pair{a.back(), reversed ? b.back() : b.front()}};
 }
 
 } // namespace twintailor::ui

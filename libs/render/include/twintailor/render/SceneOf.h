@@ -39,7 +39,7 @@ struct SceneOptions {
     std::optional<PanelId> selected{};
     bool body = true;   // the body shown
     bool mesh = false;  // the cloth's triangles drawn over it
-    std::optional<SeamId> seam{};  // the selected seam
+    std::vector<SeamId> seams{};   // the selected seams
     double pixel = 1.0;            // picture pixels in one pixel of the screen's own scale: how wide lines are
     bool seeThroughBody = false;   // the body drawn so that cloth inside it shows
     bool markInstances = false;    // instances drawn violet, as the table has them

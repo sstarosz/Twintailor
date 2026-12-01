@@ -95,28 +95,28 @@ TEST_CASE("a seam is selected instead of panels, and let go of when a panel is s
 
     drafting.handle(session, SelectPanel{a});
     drafting.handle(session, SelectPanel{b, Pick::Add});
-    drafting.handle(session, SelectSeam{seam});
-    EXPECT((drafting.selection.seam == seam && drafting.selection.panels().empty()), "the seam, and no panel");
+    drafting.handle(session, SelectSeams{{seam}});
+    EXPECT((drafting.selection.seams == std::vector<SeamId>{seam} && drafting.selection.panels().empty()), "the seam, and no panel");
     EXPECT(!session.editor().canUndo(), "selecting changes no document");
 
     drafting.handle(session, SelectPanel{a});
-    EXPECT((!drafting.selection.seam && drafting.selection.panel == a), "a panel selected lets the seam go");
-    drafting.handle(session, SelectSeam{seam});
+    EXPECT((drafting.selection.seams.empty() && drafting.selection.panel == a), "a panel selected lets the seam go");
+    drafting.handle(session, SelectSeams{{seam}});
     drafting.handle(session, SelectPanel{b, Pick::Toggle});
-    EXPECT((!drafting.selection.seam && drafting.selection.panel == b), "also one added with Ctrl");
-    drafting.handle(session, SelectSeam{seam});
+    EXPECT((drafting.selection.seams.empty() && drafting.selection.panel == b), "also one added with Ctrl");
+    drafting.handle(session, SelectSeams{{seam}});
     drafting.handle(session, SelectPanel{std::nullopt});
-    EXPECT(!drafting.selection.seam, "a click on nothing lets it go");
-    drafting.handle(session, SelectSeam{seam});
+    EXPECT(drafting.selection.seams.empty(), "a click on nothing lets it go");
+    drafting.handle(session, SelectSeams{{seam}});
     drafting.handle(session, SelectPanels{{}, Pick::Replace});
-    EXPECT(!drafting.selection.seam, "so does a box over nothing");
+    EXPECT(drafting.selection.seams.empty(), "so does a box over nothing");
 
-    drafting.handle(session, SelectSeam{seam});
+    drafting.handle(session, SelectSeams{{seam}});
     REQUIRE(tests::change(session, [&](Document& d) { d.remove(seam); }, {.ifItBreaks = IfItBreaks::Allow}));
     drafting.forget(session.document());
-    EXPECT(!drafting.selection.seam, "a seam that is gone is not selected");
-    drafting.handle(session, SelectSeam{seam});
-    EXPECT(!drafting.selection.seam, "and cannot be");
+    EXPECT(drafting.selection.seams.empty(), "a seam that is gone is not selected");
+    drafting.handle(session, SelectSeams{{seam}});
+    EXPECT(drafting.selection.seams.empty(), "and cannot be");
 }
 
 TEST_CASE("selected corners stay with their panel: work on another panel lets go of them")
@@ -156,4 +156,68 @@ TEST_CASE("selected corners stay with their panel: work on another panel lets go
     withCorners();
     drag(drafting, session, MoveCorner{right, rect.bottomRight(), {}, DragPhase::Begin}, 1.0, 0.0);
     EXPECT((drafting.selection.panel == right && drafting.selection.corners == std::vector<CornerRef>{rect.bottomRight()}), "dragged, it is selected on its panel");
+}
+
+TEST_CASE("seams are selected to replace, to add or to toggle, and Delete removes them all as one undo step")
+{
+    Row row;
+    const OpRef<Rect> a(row.doc.operations(row.a)[0]), b(row.doc.operations(row.b)[0]), c(row.doc.operations(row.c)[0]);
+    const SeamId first = row.doc.add(Seam{.a = {row.a, a.right()}, .b = {row.b, b.left()}});
+    const SeamId second = row.doc.add(Seam{.a = {row.b, b.right()}, .b = {row.c, c.left()}});
+    Session session(row.doc, Threading::OneStepPerAdvance);
+    Drafting drafting;
+
+    drafting.handle(session, SelectSeams{{first}});
+    drafting.handle(session, SelectSeams{{first, second}, Pick::Add});
+    EXPECT((drafting.selection.seams == std::vector<SeamId>{first, second}), "Add joins the new one and keeps the other");
+    drafting.handle(session, SelectSeams{{first}, Pick::Toggle});
+    EXPECT((drafting.selection.seams == std::vector<SeamId>{second}), "Toggle takes out the one selected");
+    drafting.handle(session, SelectSeams{{first}, Pick::Toggle});
+    EXPECT((drafting.selection.seams == std::vector<SeamId>{second, first}), "and puts it back");
+    drafting.handle(session, SelectSeams{{}, Pick::Add});
+    EXPECT((drafting.selection.seams.size() == 2), "a box with Add over no seam changes nothing");
+    drafting.handle(session, SelectSeams{{second, SeamId{999}}});
+    EXPECT((drafting.selection.seams == std::vector<SeamId>{second}), "Replace leaves only what was picked and is there");
+
+    drafting.handle(session, SelectSeams{{first}, Pick::Add});
+    const Outcome done = drafting.handle(session, DeleteSelection{});
+    EXPECT((!done.refused && session.document().seams().empty()), "Delete removes the selected seams");
+    EXPECT((drafting.selection.seams.empty() && session.document().panels().size() == 3), "nothing is left selected, and the panels stay");
+    session.undo();
+    EXPECT((session.document().seams().size() == 2 && !session.editor().canUndo()), "one undo step brings both back");
+
+    drafting.handle(session, SelectSeams{{first}});
+    drafting.handle(session, DeleteSelection{.wholePanels = true});  // as from the 3D view
+    EXPECT((!session.document().contains(first) && session.document().contains(second)), "also when asked to delete whole panels");
+}
+
+TEST_CASE("the seam mode lets go of the panels and takes the Select tool; a tool with a gizmo goes back to the panel mode")
+{
+    Row row;
+    const OpRef<Rect> a(row.doc.operations(row.a)[0]), b(row.doc.operations(row.b)[0]);
+    const SeamId seam = row.doc.add(Seam{.a = {row.a, a.right()}, .b = {row.b, b.left()}});
+    Session session(row.doc, Threading::OneStepPerAdvance);
+    Drafting drafting;
+    EXPECT(drafting.mode() == SelectionMode::Panel, "a new drafting is in the panel mode");
+
+    drafting.use(Tool::Move);
+    drafting.handle(session, SelectPanels{{row.a, row.b}, Pick::Replace});
+    drafting.handle(session, ChooseMode{SelectionMode::Seam});
+    EXPECT((drafting.mode() == SelectionMode::Seam && drafting.tool == Tool::Select), "the seam mode, with the Select tool");
+    EXPECT(drafting.selection.panels().empty(), "the panels are let go");
+
+    drafting.handle(session, SelectSeams{{seam}});
+    drafting.use(Tool::Sew);
+    drafting.use(Tool::Select);
+    EXPECT((drafting.mode() == SelectionMode::Seam && drafting.selection.seams.size() == 1), "a drawing tool and Select leave the mode and the seam");
+    drafting.use(Tool::Rotate);
+    EXPECT((drafting.mode() == SelectionMode::Panel && drafting.selection.seams.empty() && drafting.tool == Tool::Rotate),
+           "Rotate works on panels: the panel mode, and the seam is let go");
+
+    drafting.handle(session, SelectSeams{{seam}});  // its row in the Outliner
+    drafting.use(Tool::Scale);
+    EXPECT(drafting.selection.seams.size() == 1, "in the panel mode already, a seam stays selected");
+    drafting.handle(session, ChooseMode{SelectionMode::Panel});
+    EXPECT((drafting.selection.seams.empty() && drafting.tool == Tool::Scale), "choosing the panel mode lets the seam go and keeps the tool");
+    EXPECT(!session.editor().canUndo(), "no mode changes the document");
 }

@@ -155,9 +155,9 @@ read from a mesh: it is +Z with Y up, and -Y with Z up, as Blender has it.
 - **Seams in 3D**: while a seam is open, both its edges are lined in blue and
   a thin line runs from each point to the point it is sewn to, so you see which
   end meets which: the lines of a twisted seam cross. Once the seam has closed
-  its lines are gone. Choosing a seam's row in the Outliner shows it in amber,
-  open or closed, in 3D, and lights it on the table. The eye on a seam's row
-  hides its lines; the eye on "Seams" hides or shows all of them.
+  its lines are gone. A selected seam, chosen on the table or by its row in the
+  Outliner, is amber in 3D, open or closed, and on the table. The eye on a
+  seam's row hides its lines; the eye on "Seams" hides or shows all of them.
 - **A seam left open**: if a seam is still open 3 seconds after its thread is
   drawn in, its lines in 3D turn red and its card in the Attribute Editor says
   "4 cm open". Point at the card for what to do: "Left open: 4 cm apart. Move
@@ -197,9 +197,23 @@ read from a mesh: it is +Z with Y up, and -Y with Z up, as Blender has it.
   space. Several selected panels
   scale together (evenly): on the table about the middle of the group, in 3D
   each about its own place.
+- **Selection modes**: below the tools in the toolbox, what a click or a box
+  takes on the table: **panels** (key 1, as the program starts) or **seams**
+  (key 4). In the seam mode a click on a sewn edge, or on the dotted link
+  between the ends of a seam, selects the seam; a box takes the seams whose
+  sewn edges it holds or crosses; Shift or Ctrl adds one or, on a selected one,
+  takes it out. The seam a click would take is lit under the pointer. Escape,
+  with nothing held, goes back to panels, and so do Move, Rotate and Scale.
+  The drawing tools pick what they need in either mode, and the 3D view selects
+  panels in either.
+- **Selected seams** are amber on the table and in 3D, their rows are marked in
+  the Outliner, and the Attribute Editor shows their cards, where each can be
+  twisted. While the pointer is on a seam's card, its two edges are lit on the
+  table.
 - **Editing on the table**, and in 3D on the selected panels: Delete removes
-  the selected panels, or, with corners selected, the ones added with the
-  Point tool; Ctrl+C remembers the panels, Ctrl+V pastes copies with their
+  the selected seams, or the selected panels, or, with corners selected, the
+  ones added with the Point tool; Ctrl+C remembers the panels, Ctrl+V pastes
+  copies with their
   middle under the pointer, each in its place in the group (a copy follows the
   same parameters and is turned on the table as its panel is), Ctrl+D
   duplicates the selected panels just right of them.
@@ -298,7 +312,7 @@ read from a mesh: it is +Z with Y up, and -Y with Z up, as Blender has it.
 - **The window** is laid out as Maya is: a row of actions under the menu
   (undo, redo, play and pause, reset, cloth mesh), a shelf of tools to make
   things (Draft, Sew, Simulate), a toolbox at the left edge (Select, Move,
-  Rotate, Scale, and the view layouts), the 3D
+  Rotate, Scale, the selection modes, and the view layouts), the 3D
   view and the table side by side (or stacked, or either one alone), and dockable panels
   that fold and stack as tabs (tabs on top): the Outliner (which also shows
   or hides the body, or makes it see-through) and Parameters on the left, the Attribute

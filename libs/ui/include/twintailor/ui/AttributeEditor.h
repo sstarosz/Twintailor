@@ -7,8 +7,9 @@
 // at that step (Escape shows all steps again). A seam that is broken or left
 // open says so in red in few words, a layer with a problem has a red name and
 // a warning sign, and the card's tooltip says why: no card changes its height,
-// so the eye of a layer stays where it is on screen. Everything typed or
-// clicked is only reported.
+// so the eye of a layer stays where it is on screen. With seams selected and
+// no panel, it shows those seams' cards alone. Everything typed, clicked or
+// pointed at is only reported.
 //
 //   editor->show(doc, shapes, panel, viewedStep);
 //   connect(editor, &AttributeEditor::fieldTyped, ...);
@@ -39,8 +40,10 @@ class AttributeEditor : public QScrollArea {
     Q_OBJECT
 public:
     explicit AttributeEditor(QWidget* parent = nullptr);
-    // `viewed`: the step the panel is shown as of, if not the last.
-    void show(const Document& doc, const Result& shapes, std::optional<PanelId> panel, std::optional<OpId> viewed = std::nullopt);
+    // `viewed`: the step the panel is shown as of, if not the last. `seams`: the
+    // selected ones, shown when there is no panel.
+    void show(const Document& doc, const Result& shapes, std::optional<PanelId> panel, std::optional<OpId> viewed = std::nullopt,
+              const std::vector<SeamId>& seams = {});
     // How many particles, triangles and stitches the selected panel's cloth
     // has now; none while it has no mesh. The mesh follows the shape a few
     // frames late, so this is shown on its own.
@@ -105,15 +108,20 @@ signals:
     void mirrorLastChanged(twintailor::OpId layer, bool last);
     void instanceMirroredChanged(twintailor::OpId layer, bool mirrored);
     void seamReversed(twintailor::SeamId seam, bool reversed);
+    // The pointer is on a seam's card, or (empty) has left it.
+    void seamHovered(std::optional<twintailor::SeamId> seam);
     // An operation chosen from the "+ Add operation" list.
     void operationOffered(twintailor::PanelId panel, twintailor::session::Offer offer);
 
 protected:
-    bool eventFilter(QObject* watched, QEvent* event) override;  // dragging a layer by its name
+    bool eventFilter(QObject* watched, QEvent* event) override;  // dragging a layer by its name, pointing at a seam's card
 
 private:
     void rebuildLayers(const Document& doc, const Result& shapes);
-    void rebuildSeams(const Document& doc, const Result& shapes, PanelId own);
+    // The cards of the seams that touch `own`; with none, of the selected ones.
+    void rebuildSeams(const Document& doc, const Result& shapes, std::optional<PanelId> own, const std::vector<SeamId>& selected = {});
+    void hover(std::optional<SeamId> seam);  // reported when it changes
+    std::optional<SeamId> hovered_;
     // Where a layer dragged with its middle at height `y` (in the layers' coordinates) would go:
     // its place among the operations, and the layer it would sit just above.
     struct Drop {
