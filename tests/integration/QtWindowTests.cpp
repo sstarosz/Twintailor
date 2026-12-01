@@ -2021,8 +2021,11 @@ TEST_CASE("a seam's row in the Outliner lights the seam on the table and in 3D; 
 
     EXPECT((amberLines() == 0 && w.window.table()->litSeamEdges().empty()), "no seam is lit before one is chosen");
     clickSeam(1);
-    EXPECT((w.window.selectedSeam() == listed[1] && !w.window.selected()), "the seam is selected instead of the panel");
+    EXPECT((w.window.selectedSeams() == std::vector<SeamId>{listed[1]} && !w.window.selected()), "the seam is selected instead of the panel");
     EXPECT(w.window.table()->litSeamEdges().size() == 2, "its two edges are lit on the table");
+    QApplication::processEvents();  // a card just made is shown once the events waiting are handled
+    const auto* card = w.window.attributes()->findChild<QWidget*>(QString("seam%1").arg(listed[1].value));
+    EXPECT((card && card->isVisible()), "and the Attribute Editor shows its card");
     EXPECT(amberLines() == 2, "and it is amber in 3D: its edges, and the lines between them");
     EXPECT((outliner.currentItem() && outliner.currentItem()->parent() == outliner.topLevelItem(2) &&
             outliner.topLevelItem(2)->indexOfChild(outliner.currentItem()) == 1),
@@ -2030,23 +2033,23 @@ TEST_CASE("a seam's row in the Outliner lights the seam on the table and in 3D; 
 
     outliner.choose(w.panel("front"));
     w.window.tick();
-    EXPECT((!w.window.selectedSeam() && w.window.selected() == w.panel("front")), "a panel's row lets the seam go");
+    EXPECT((w.window.selectedSeams().empty() && w.window.selected() == w.panel("front")), "a panel's row lets the seam go");
     EXPECT((amberLines() == 0 && w.window.table()->litSeamEdges().empty()), "and nothing of it stays lit");
 
     clickSeam(0);
-    EXPECT(w.window.selectedSeam() == listed[0], "another seam");
+    EXPECT(w.window.selectedSeams() == std::vector<SeamId>{listed[0]}, "another seam");
     const QPointF empty(w.window.table()->width() - 3.0, w.window.table()->height() - 3.0);
     click(w.window.table(), empty);
-    EXPECT(!w.window.selectedSeam(), "a click on the empty table lets it go");
+    EXPECT(w.window.selectedSeams().empty(), "a click on the empty table lets it go");
     clickSeam(0);
     w.window.select(std::nullopt);
-    EXPECT(!w.window.selectedSeam(), "as a click on nothing in 3D does");
+    EXPECT(w.window.selectedSeams().empty(), "as a click on nothing in 3D does");
 
     clickSeam(0);
     QKeyEvent erase(QEvent::KeyPress, Qt::Key_Delete, Qt::NoModifier);
     QApplication::sendEvent(&outliner, &erase);
     w.window.tick();
-    EXPECT((!w.doc().contains(listed[0]) && !w.window.selectedSeam()), "Delete on its row takes it away, and the selection with it");
+    EXPECT((!w.doc().contains(listed[0]) && w.window.selectedSeams().empty()), "Delete on its row takes it away, and the selection with it");
     w.window.shelf()->undo()->trigger();
     EXPECT(w.doc().contains(listed[0]), "undo brings it back");
 }
@@ -2189,7 +2192,7 @@ TEST_CASE("a seam's eye hides its lines in 3D, and the eye on Seams hides them a
 
     pressEye(seams->child(0));
     EXPECT((!w.window.session().seamShown(listed[0]) && seamLines() == all - 2), "that seam's lines are gone");
-    EXPECT((w.window.selected() == front && !w.window.selectedSeam()), "and the selection is as it was");
+    EXPECT((w.window.selected() == front && w.window.selectedSeams().empty()), "and the selection is as it was");
     pressEye(seams->child(0));
     EXPECT((w.window.session().seamShown(listed[0]) && seamLines() == all), "and back");
 
@@ -2631,13 +2634,18 @@ TEST_CASE("Space and the tool keys typed into a field are only typed: the cloth 
     Shelf& shelf = *w.window.shelf();
     QString keys = " ";  // Space, then every tool's key
     for (int tool = 0; tool <= static_cast<int>(Tool::Pull); ++tool) keys += shelf.action(static_cast<Tool>(tool))->shortcut().toString().toLower();
-    REQUIRE((keys.contains('q') && keys.contains('s') && keys.size() > 10));
+    for (const session::SelectionMode mode : {session::SelectionMode::Seam, session::SelectionMode::Panel}) keys += shelf.action(mode)->shortcut().toString();
+    REQUIRE((keys.contains('q') && keys.contains('s') && keys.contains('4') && keys.size() > 12));
 
     // Where nothing is typed in, these keys do reach the shortcuts: without that the rest would show nothing.
     w.table()->setFocus();
     QTest::keyClick(w.table(), 's');
     QTest::keyClick(w.table(), ' ');
     REQUIRE((shelf.tool() == Tool::Sew && shelf.simulate()->isChecked()));
+    QTest::keyClick(w.table(), '4');
+    REQUIRE(shelf.action(session::SelectionMode::Seam)->isChecked());
+    QTest::keyClick(w.table(), '1');
+    REQUIRE(shelf.action(session::SelectionMode::Panel)->isChecked());
     shelf.simulate()->setChecked(false);
     choose(w, Tool::Select);
 
@@ -2657,6 +2665,7 @@ TEST_CASE("Space and the tool keys typed into a field are only typed: the cloth 
             EXPECT(box->text() == typed, "the box holds what was typed");
             EXPECT((!shelf.simulate()->isChecked() && !w.window.session().simulating()), "the cloth stays paused");
             EXPECT(shelf.tool() == tool, "the tool is as it was");
+            EXPECT(shelf.action(session::SelectionMode::Panel)->isChecked(), "and the selection mode");
         }
         QTest::keyClick(box, Qt::Key_Escape);
         QApplication::processEvents();
@@ -5886,4 +5895,222 @@ TEST_CASE("a pattern or an avatar too large for memory is said in the help line;
 
     w.window.tick();
     EXPECT((w.window.openFile(path)), "with memory again, the file opens");
+}
+
+// ---- Seams on the table ----
+
+namespace {
+
+// Three plain panels in a row, 30 wide and 40 high: the left one is sewn to the
+// middle one, and the middle one to the right one.
+struct SewnRow : Window {
+    PanelId left, middle, right;
+    SeamId first, second;
+    SewnRow() {
+        Document doc;
+        const auto panel = [&](const char* name, double x) { return doc.add(Panel{.name = name, .at = {x, 0}}); };
+        left = panel("left", 0), middle = panel("middle", 50), right = panel("right", 100);
+        const OpRef<Rect> a = doc.add(left, Rect{.width = 30_cm, .height = 40_cm});
+        const OpRef<Rect> b = doc.add(middle, Rect{.width = 30_cm, .height = 40_cm});
+        const OpRef<Rect> c = doc.add(right, Rect{.width = 30_cm, .height = 40_cm});
+        first = doc.add(Seam{.a = {left, a.right()}, .b = {middle, b.left()}});
+        second = doc.add(Seam{.a = {middle, b.right()}, .b = {right, c.left()}});
+        window.open(std::move(doc), "sewn");
+        window.tick();
+    }
+    TableView* table() const { return window.table(); }
+    QPointF at(double x, double y) const { return table()->toScreen({x, y}); }
+    // On the first seam's left edge and the second one's right edge, away from the ends and their links.
+    QPointF onFirst() const { return at(30, 15); }
+    QPointF onSecond() const { return at(100, 15); }
+    void seamMode() { window.shelf()->action(session::SelectionMode::Seam)->trigger(); }
+    bool inSeamMode() const { return window.shelf()->action(session::SelectionMode::Seam)->isChecked(); }
+    int amberLines() const {
+        int count = 0;
+        for (const render::Lines& lines : window.space()->scene()->lines)
+            count += lines.lift > 0.0f && lines.colour.red == 1.0f && lines.colour.blue < 0.5f;
+        return count;
+    }
+    // A card just made is shown once the events waiting are handled.
+    QWidget* card(SeamId seam) const {
+        QApplication::processEvents();
+        return window.attributes()->findChild<QWidget*>(QString("seam%1").arg(seam.value));
+    }
+};
+
+void hoverCard(QWidget* card, QEvent::Type type) {
+    QEvent event(type);
+    QApplication::sendEvent(card, &event);
+}
+
+} // namespace
+
+// #80
+TEST_CASE("in the seam mode a click on a sewn edge chooses the seam, lit in both views; in the panel mode it takes the panel", "[qt]")
+{
+    SewnRow w;
+    click(w.table(), w.onFirst());
+    EXPECT((w.window.selected() == w.left && w.window.selectedSeams().empty()), "in the panel mode, the panel");
+
+    w.seamMode();
+    EXPECT((!w.window.selected() && w.window.helpLine().contains("Seam mode")), "the seam mode lets the panel go and says what a click takes");
+    moveOver(w.table(), w.onSecond());
+    EXPECT(w.table()->pointedSeamEdges().size() == 2, "the seam a click would take is lit");
+    moveOver(w.table(), w.at(15, 20));
+    EXPECT(w.table()->pointedSeamEdges().empty(), "none away from every seam");
+
+    click(w.table(), w.onFirst());
+    w.window.tick();
+    EXPECT((w.window.selectedSeams() == std::vector<SeamId>{w.first} && !w.window.selected()), "a click on a sewn edge chooses its seam");
+    EXPECT((w.table()->litSeamEdges().size() == 2 && w.amberLines() == 2), "lit on the table and in 3D");
+    click(w.table(), w.at(65, 20));
+    EXPECT((w.window.selectedSeams().empty() && !w.window.selected()), "a click inside a panel, away from the seams, chooses nothing");
+    EXPECT(!canUndo(w), "choosing changes nothing");
+
+    const std::pair<Vec2, Vec2> link = w.table()->seamLinks().front();
+    click(w.table(), w.table()->toScreen((link.first + link.second) * 0.5));
+    EXPECT(w.window.selectedSeams() == std::vector<SeamId>{w.first}, "its dotted link chooses it too");
+
+    w.window.shelf()->action(session::SelectionMode::Panel)->trigger();
+    click(w.table(), w.at(65, 20));
+    EXPECT((w.window.selected() == w.middle && w.window.selectedSeams().empty()), "back in the panel mode, a click takes a panel");
+}
+
+TEST_CASE("Shift- or Ctrl-click and a box choose several seams; the Outliner marks each, and their cards are shown", "[qt]")
+{
+    SewnRow w;
+    w.seamMode();
+    click(w.table(), w.onFirst());
+    click(w.table(), w.onSecond(), Qt::ShiftModifier);
+    EXPECT((w.window.selectedSeams() == std::vector<SeamId>{w.first, w.second}), "Shift-click adds");
+    EXPECT(w.table()->litSeamEdges().size() == 4, "both are lit");
+    int marked = 0;
+    for (int i = 0; i < w.window.outliner()->topLevelItem(2)->childCount(); ++i) marked += w.window.outliner()->topLevelItem(2)->child(i)->isSelected();
+    EXPECT(marked == 2, "both rows are marked");
+    EXPECT((w.window.attributes()->seamsShown() == std::vector<SeamId>{w.first, w.second} && w.card(w.first)->isVisible() && w.card(w.second)->isVisible()),
+           "and both have a card");
+    click(w.table(), w.onFirst(), Qt::ControlModifier);
+    EXPECT(w.window.selectedSeams() == std::vector<SeamId>{w.second}, "Ctrl-click takes one out");
+    click(w.table(), w.at(65, 20), Qt::ShiftModifier);
+    EXPECT(w.window.selectedSeams() == std::vector<SeamId>{w.second}, "Shift-click away from the seams keeps them");
+
+    drag(w.table(), w.at(25, 30), w.at(105, 10));
+    EXPECT((w.window.selectedSeams() == std::vector<SeamId>{w.first, w.second}), "a box takes the seams whose edges it crosses");
+    drag(w.table(), w.at(55, 30), w.at(75, 10));
+    EXPECT(w.window.selectedSeams().empty(), "a box over none chooses nothing");
+    EXPECT((w.doc().get(w.left).at.x == 0.0 && !canUndo(w)), "no panel was moved");
+
+    drag(w.table(), w.at(25, 30), w.at(35, 10));
+    EXPECT(w.window.selectedSeams() == std::vector<SeamId>{w.first}, "a box over one edge");
+}
+
+// #79
+TEST_CASE("Delete removes the chosen seams, from the table, the 3D view and the Outliner, each time as one undo step", "[qt]")
+{
+    SewnRow w;
+    w.seamMode();
+    const auto both = [&] {
+        click(w.table(), w.onFirst());
+        click(w.table(), w.onSecond(), Qt::ShiftModifier);
+        REQUIRE(w.window.selectedSeams().size() == 2);
+    };
+    const auto goneThenUndone = [&](const std::string& from) {
+        w.window.tick();
+        EXPECT((w.doc().seams().empty() && w.doc().panels().size() == 3), from + " removes both seams and no panel");
+        w.window.shelf()->undo()->trigger();
+        EXPECT((w.doc().seams().size() == 2 && !canUndo(w)), "one undo step brings them back");
+    };
+
+    both();
+    pressKey(w.table(), Qt::Key_Delete);
+    goneThenUndone("Delete on the table");
+
+    both();
+    emit w.window.space()->keyed(QKeyCombination(Qt::Key_Delete));
+    goneThenUndone("Delete in the 3D view");
+
+    both();
+    pressKey(w.window.outliner(), Qt::Key_Delete);
+    goneThenUndone("Delete in the Outliner");
+
+    pressKey(w.table(), Qt::Key_Delete);
+    EXPECT((w.doc().seams().size() == 2 && w.window.helpLine().contains("Nothing is selected")), "with nothing selected it says so");
+}
+
+// #78
+TEST_CASE("a chosen seam shows its card in the Attribute Editor, where it is twisted", "[qt]")
+{
+    SewnRow w;
+    w.seamMode();
+    click(w.table(), w.onSecond());
+    QWidget* card = w.card(w.second);
+    REQUIRE(card != nullptr);
+    EXPECT((card->isVisible() && !w.card(w.first)), "the chosen seam's card alone");
+    QStringList words;
+    for (const QLabel* label : card->findChildren<QLabel*>()) words << label->text();
+    EXPECT(words.join(' ').contains("middle  ↔  right"), "naming both panels");
+    EXPECT((!w.window.attributes()->findChild<QWidget*>("layerScroll")->isVisible()), "with no panel there are no layers");
+
+    const bool was = w.doc().get(w.second).reversed;
+    card->findChild<QToolButton*>("reversed")->click();
+    EXPECT((w.doc().get(w.second).reversed == !was && w.window.selectedSeams() == std::vector<SeamId>{w.second}), "twisted, and still chosen");
+
+    click(w.table(), w.at(65, 20));
+    EXPECT((!w.card(w.second) || !w.card(w.second)->isVisible()), "let go, the card goes");
+    w.window.select(w.middle);
+    EXPECT((w.window.attributes()->findChild<QWidget*>("layerScroll")->isVisible() && w.card(w.first)->isVisible()), "a panel shows its layers and seams again");
+}
+
+// #9
+TEST_CASE("while the pointer is on a seam's card the table lights that seam's two edges", "[qt]")
+{
+    SewnRow w;
+    w.window.select(w.middle);
+    QWidget* card = w.card(w.second);
+    REQUIRE(card != nullptr);
+    EXPECT(w.table()->pointedSeamEdges().empty(), "none to begin with");
+    hoverCard(card, QEvent::Enter);
+    const std::vector<std::vector<Vec2>> lit = w.table()->pointedSeamEdges();
+    REQUIRE(lit.size() == 2);
+    EXPECT_NEAR(lit[0].front().x, 80.0, 1e-9);
+    EXPECT_NEAR(lit[1].front().x, 100.0, 1e-9);
+    EXPECT((w.window.selected() == w.middle && w.window.selectedSeams().empty() && !canUndo(w)), "pointing chooses and changes nothing");
+    hoverCard(card, QEvent::Leave);
+    EXPECT(w.table()->pointedSeamEdges().empty(), "leaving the card turns them off");
+
+    hoverCard(card, QEvent::Enter);
+    w.window.select(w.left);
+    EXPECT(w.table()->pointedSeamEdges().empty(), "and so does the card going away");
+}
+
+TEST_CASE("the selection modes have keys; Escape and the gizmo tools go back to the panel mode", "[qt]")
+{
+    SewnRow w;
+    Shelf& shelf = *w.window.shelf();
+    QWidget* seams = shelf.toolbox()->widgetForAction(shelf.action(session::SelectionMode::Seam));
+    EXPECT((seams && seams->isVisible()), "in the toolbox");
+    EXPECT((shelf.action(session::SelectionMode::Panel)->shortcut() == QKeySequence("1") && shelf.action(session::SelectionMode::Seam)->shortcut() == QKeySequence("4")),
+           "keys 1 and 4");
+
+    w.seamMode();
+    EXPECT(w.inSeamMode(), "shown as chosen");
+    click(w.table(), w.onFirst());
+    pressKey(w.table(), Qt::Key_Escape);
+    EXPECT((!w.inSeamMode() && w.window.selectedSeams().empty() && w.window.helpLine().contains("Panel mode")), "Escape goes back to the panel mode");
+
+    w.seamMode();
+    send(w.table(), QEvent::MouseButtonPress, w.at(25, 30), Qt::LeftButton, Qt::LeftButton, {});
+    send(w.table(), QEvent::MouseMove, w.at(35, 10), Qt::NoButton, Qt::LeftButton, {});
+    pressKey(w.table(), Qt::Key_Escape);
+    send(w.table(), QEvent::MouseButtonRelease, w.at(35, 10), Qt::LeftButton, Qt::NoButton, {});
+    EXPECT((w.inSeamMode() && w.window.selectedSeams().empty()), "Escape during a box drops the box and keeps the mode");
+
+    shelf.action(Tool::Sew)->trigger();
+    EXPECT(w.inSeamMode(), "a drawing tool keeps the mode");
+    shelf.action(Tool::Select)->trigger();
+    EXPECT((w.inSeamMode() && w.window.helpLine().contains("Seam mode")), "and Select says what it takes");
+    shelf.action(Tool::Move)->trigger();
+    EXPECT((!w.inSeamMode() && shelf.tool() == Tool::Move), "Move works on panels");
+    w.seamMode();
+    EXPECT(shelf.tool() == Tool::Select, "the seam mode goes with Select");
 }

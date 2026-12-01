@@ -208,21 +208,21 @@ TEST_CASE("an open seam is lined along both edges; a closed one has no lines unl
     EXPECT((flat[0].colour.blue > 0.9f && flat[0].colour.red < 0.5f), "in blue");
     EXPECT(flat[0].width > 1.0f, "wider than the floor's lines");
 
-    const std::vector<Lines> chosen = seams({.seam = seam});
+    const std::vector<Lines> chosen = seams({.seams = {seam}});
     REQUIRE(chosen.size() == 1);
     EXPECT((chosen[0].colour.red == 1.0f && chosen[0].colour.blue < 0.5f), "the selected seam is amber");
     EXPECT(chosen[0].width > flat[0].width, "and wider");
     EXPECT((seams({.pixel = 2.0})[0].width == flat[0].width * 2.0f), "as wide on a screen with twice the pixels");
 
     session.setSeamShown(seam, false);
-    EXPECT((seams({}).empty() && seams({.seam = seam}).empty()), "a hidden seam has no lines, selected or not");
+    EXPECT((seams({}).empty() && seams({.seams = {seam}}).empty()), "a hidden seam has no lines, selected or not");
     session.setSeamShown(seam, true);
 
     session.simulate(true);
     for (int i = 0; i < 240; ++i) session.update();
     REQUIRE(!session.cloth().sewing);
     EXPECT(seams({}).empty(), "closed, the seam is left undrawn");
-    const std::vector<Lines> draped = seams({.seam = seam});
+    const std::vector<Lines> draped = seams({.seams = {seam}});
     REQUIRE(draped.size() == 1);
     EXPECT(alongBothEdges(draped[0]), "selected, it is lined where the draped cloth is");
     bool moved = false;
@@ -262,7 +262,7 @@ TEST_CASE("a seam the cloth could not close is lined in red; selected it stays a
     const std::vector<Lines> open = seamLines({});
     REQUIRE(!open.empty());
     for (const Lines& lines : open) EXPECT((lines.colour.red > 0.8f && lines.colour.green < 0.35f && lines.colour.blue < 0.3f), "its edges and its threads, in red");
-    for (const Lines& lines : seamLines({.seam = seam}))
+    for (const Lines& lines : seamLines({.seams = {seam}}))
         EXPECT((lines.colour.red == 1.0f && lines.colour.green > 0.6f), "selected, in amber as any seam");
 }
 

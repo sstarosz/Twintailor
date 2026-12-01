@@ -165,7 +165,8 @@ AttributeEditor::AttributeEditor(QWidget* parent) : QScrollArea(parent) {
     setWidget(page_);
 }
 
-void AttributeEditor::show(const Document& doc, const Result& shapes, std::optional<PanelId> panel, std::optional<OpId> viewed) {
+void AttributeEditor::show(const Document& doc, const Result& shapes, std::optional<PanelId> panel, std::optional<OpId> viewed,
+                           const std::vector<SeamId>& seams) {
     if (panel && !doc.contains(*panel)) panel.reset();
     if (panel != panel_) {
         // What is being typed is for the panel shown so far, or one of its layers: taken before another is shown.
@@ -175,8 +176,15 @@ void AttributeEditor::show(const Document& doc, const Result& shapes, std::optio
     panel_ = panel;
     viewed_ = viewed;
     offers_ = panel ? session::offersFor(doc, *panel) : std::vector<session::Offered>{};
-    page_->setVisible(panel.has_value());
-    if (!panel) return;
+    const bool seamsAlone = !panel && !seams.empty();
+    page_->setVisible(panel || seamsAlone);
+    for (Section* section : {spaceSection_, tableSection_, layersSection_}) section->setVisible(panel.has_value());
+    if (!panel) {
+        particlesSection_->setVisible(false);
+        if (seamsAlone) rebuildSeams(doc, shapes, std::nullopt, seams);
+        else hover(std::nullopt);
+        return;
+    }
     const twintailor::Panel& p = doc.get(*panel);  // QFrame has a Panel of its own
     rebuildLayers(doc, shapes);
 

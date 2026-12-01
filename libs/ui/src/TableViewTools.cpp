@@ -144,7 +144,7 @@ std::vector<std::pair<Vec2, Vec2>> TableView::previewLinks() const {
     const Drawn* a = drawnOf(sewFrom_->side.panel);
     const Drawn* b = drawnOf(offer_->panel);
     if (!a || !b || !a->pattern.contains(sewFrom_->side.edge) || !b->pattern.contains(*offer_->edge)) return {};
-    const auto links = linksBetween(edgePoints(a->pattern, a->pattern.edge(sewFrom_->side.edge)), edgePoints(b->pattern, b->pattern.edge(*offer_->edge)),
+    const auto links = session::linksBetween(edgePoints(a->pattern, a->pattern.edge(sewFrom_->side.edge)), edgePoints(b->pattern, b->pattern.edge(*offer_->edge)),
                                     session::sewsReversed(sewFrom_->along, offer_->along));
     return {links.begin(), links.end()};
 }

@@ -5,7 +5,8 @@
 //   - the action row, under the menu: undo, redo, play, pause, reset, and
 //     the room for more of what is wanted whichever tab is shown;
 //   - the toolbox, at the window's left edge: Select, Move, Rotate, Scale,
-//     and how the two views share the middle.
+//     the selection mode (panels or seams), and how the two views share the
+//     middle.
 // The shelf only reports: the main window decides what a tool or a button does.
 // The window places the two bars with QMainWindow::addToolBar.
 //
@@ -26,7 +27,9 @@ class QToolBar;
 
 namespace twintailor::ui {
 
-// The tools are the session's (session/Tools.h): the shelf only shows them.
+// The tools and the selection modes are the session's (session/Tools.h): the
+// shelf only shows them.
+using session::SelectionMode;
 using session::Tool;
 
 // How the two views share the middle of the window: one alone, or both,
@@ -36,6 +39,8 @@ enum class ViewLayout { SpaceOnly, TableOnly, SideBySide, Stacked };
 // Its name and a few words on what to do with it, for the tooltip and the help line.
 const char* nameOf(Tool tool);
 const char* hintFor(Tool tool);
+// What a click takes in a selection mode, and the keys that go with it.
+const char* hintFor(SelectionMode mode);
 
 class Shelf : public QWidget {
     Q_OBJECT
@@ -46,6 +51,8 @@ public:
     // The tool shown as chosen.
     Tool tool() const;
     void setTool(Tool tool);
+    QAction* action(SelectionMode mode) const;
+    void setMode(SelectionMode mode);  // the mode shown as chosen
 
     QAction* undo() const { return undo_; }
     QAction* redo() const { return redo_; }
@@ -76,6 +83,7 @@ signals:
     // Every formula of the panel replaced by the number it comes to now.
     void bakeRequested();
     void toolChosen(twintailor::ui::Tool tool);
+    void modeChosen(twintailor::session::SelectionMode mode);
     void layoutChosen(twintailor::ui::ViewLayout layout);
 
 private:
@@ -87,8 +95,10 @@ private:
     QTabBar* tabs_;
     QStackedWidget* rows_;
     QActionGroup* toolGroup_;
+    QActionGroup* modeGroup_;
     QActionGroup* layoutGroup_;
     std::vector<std::pair<Tool, QAction*>> tools_;
+    std::vector<std::pair<SelectionMode, QAction*>> modes_;
     std::vector<std::pair<ViewLayout, QAction*>> layouts_;
     QAction* undo_;
     QAction* redo_;

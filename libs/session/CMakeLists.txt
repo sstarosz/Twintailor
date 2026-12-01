@@ -38,6 +38,7 @@ twintailor_library(session
         src/Simulation.cpp
         src/Symmetry.cpp
         src/TableGizmo.cpp
+        src/TableSeams.cpp
     DEPENDS twintailor::core twintailor::sim Threads::Threads
 )
 twintailor_clang_tidy(twintailor_session)

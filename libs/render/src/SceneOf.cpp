@@ -64,7 +64,7 @@ void addSeams(Scene& scene, const session::Session& session, const SceneOptions&
         const SeamId id = stitches.front().seam;
         // A mesh a few frames old may name a seam that is gone.
         if (!doc.contains(id) || !session.seamShown(id)) continue;
-        const bool chosen = options.seam == id;
+        const bool chosen = std::ranges::contains(options.seams, id);
         const bool leftOpen = findBy(session.cloth().open, id, &sim::OpenSeam::seam) != nullptr;
         const Colour colour = chosen ? selectedColour : leftOpen ? openColour : seamColour;
         Lines threads{.points = {}, .colour = colour, .width = threadWidth * pixel, .lift = seamLift};

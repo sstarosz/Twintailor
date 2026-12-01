@@ -27,8 +27,10 @@ void MainWindow::connectParts() {
     connect(shelf_, &Shelf::toolChosen, this, [this](Tool tool) {
         stopPicking();
         useTool(tool);
-        say(QString(nameOf(tool)) + ": " + hintFor(tool));
+        const bool seams = tool == Tool::Select && drafting_.mode() == session::SelectionMode::Seam;
+        say(seams ? QString(hintFor(drafting_.mode())) : QString(nameOf(tool)) + ": " + hintFor(tool));
     });
+    connect(shelf_, &Shelf::modeChosen, this, [this](session::SelectionMode mode) { on(session::ChooseMode{mode}); });
     // Undo and redo: what was half done is dropped, and what is shown follows.
     const auto stepped = [this](bool moved) {
         if (!moved) return;
@@ -187,11 +189,14 @@ void MainWindow::connectParts() {
     showAllSteps_ = new QShortcut(QKeySequence(Qt::Key_Escape), this);
     showAllSteps_->setEnabled(false);
     connect(showAllSteps_, &QShortcut::activated, attributes_, &AttributeEditor::showAllSteps);
+    connect(attributes_, &AttributeEditor::seamHovered, table_, &TableView::lightSeam);
     connect(attributes_, &AttributeEditor::seamReversed, this, [this](SeamId seam, bool reversed) {
         if (session_.document().contains(seam)) answer(session_.run(session::SetSeamReversed{seam, reversed}));
     });
     connect(outliner_, &Outliner::seamDeleteRequested, this, [this](SeamId seam) {
-        if (session_.document().contains(seam)) answer(session_.run(session::RemoveSeam{seam}));
+        // One of several selected: they all go, as with Delete on the table.
+        if (std::ranges::contains(drafting_.selection.seams, seam)) on(session::DeleteSelection{});
+        else if (session_.document().contains(seam)) answer(session_.run(session::RemoveSeam{seam}));
     });
     connect(attributes_, &AttributeEditor::panelReferenceChosen, this, [this](OpId layer, ReferenceId reference, PanelId panel) {
         answer(session_.run(session::SetReference{layer, reference, Reference(panel)}));

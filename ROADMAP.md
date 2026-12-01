@@ -152,7 +152,7 @@ the steps it needs are in.
 | 1 | **A card for each drawing tool.** The length bar becomes a card that every tool uses: Rectangle (width, height), Circle (radius or diameter, sweep), Ring (inner length, fullness, depth). Numbers with units and formulas; Enter keeps, Escape takes it all back. A number typed during a drag sets that distance exactly | M | #242, #241, #21, #22, #38 |
 | 2 | **Cards for the other tools, and the last step adjusted.** Point (where on the edge, as a fraction or in cm from either end, and several points at once), Curve, Line, Mirror, Cut, Scale. After a click the card stays to change the step just made, until the next action | M | #240, #134, #133 |
 | 3 | **Exact moves.** Guides to snap to while dragging, a gizmo on the chosen corner, its place typed in cm, and the readout names the axis a corner is held to | M | #141, #204, #203, #202 |
-| 4 | **Edges selected, and a right-click menu.** A click or a box selects edges as well as corners. A right-click on an edge, a corner or a panel offers what can be done there (add a point, curve, length, mirror, sew, dart) | M | #201, #239 |
+| 4 | **A right-click menu.** A right-click on an edge, a corner or a panel offers what can be done there (add a point, curve, length, mirror, sew, dart) | M | #239 |
 | 5 | **Smaller things on the table:** a whole ring has no line across it, a paste follows the pointer, instances stand out from the background, the shelf shows what the pointer is over, F frames the selection, a panel's name is not hidden under a length, long names end in "…", Delete on a shape's corner opens its layer, number fields drag past the screen's edge, the shelf gets room for the new tools | M | #138, #142, #135, #140, #207, #35, #126, #61, #5, #196, #32, #255 |
 
 ### Shapes that behave
@@ -179,7 +179,7 @@ the steps it needs are in.
 
 | # | Step | Size | Issues |
 | --- | --- | --- | --- |
-| 16 | A click on a seam on the table chooses it, and Delete removes it. The Attribute Editor shows its card, and hovering the card lights its edges. The card deletes the seam or switches it off | M | #80, #79, #78, #9, #254, #253 |
+| 16 | **First part done:** selection modes on the table ([decision 0047](docs/decisions/0047-selection-modes-on-the-table.md)), for panels and seams. A click or a box on the table chooses seams, and Delete removes them. The Attribute Editor shows their cards, and pointing at a card lights its edges. Still to come: the card deletes the seam or switches it off; an edge mode, which selects edges; a corner mode | M | #80, #79, #78, #9, #254, #253, #201 |
 | 17 | Copies come sewn, and Sew as source leaves an edge that is sewn elsewhere alone. The selected panels are hidden or deactivated with a key, for a table that holds a whole outfit | S | #72, #70, #77 |
 
 ### Never lose work

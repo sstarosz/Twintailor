@@ -56,6 +56,10 @@ Outliner::Outliner(QWidget* parent) : QTreeWidget(parent) {
         if (const std::optional<PanelId> panel = panelOf(item)) emit panelChosen(*panel);
         else if (const std::optional<SeamId> seam = seamOf(item)) emit seamChosen(*seam);
     });
+    // A click on the current row, as when several seams are selected and it is to be the only one.
+    connect(this, &QTreeWidget::itemClicked, this, [this](QTreeWidgetItem* item) {
+        if (const std::optional<SeamId> seam = seamOf(item)) emit seamChosen(*seam);
+    });
     // Only the name column of a panel is edited, and only by double click or F2.
     setEditTriggers(QAbstractItemView::EditKeyPressed);
     connect(this, &QTreeWidget::itemDoubleClicked, this, [this](QTreeWidgetItem* item, int column) {
@@ -268,14 +272,14 @@ QString Outliner::bodySeeThroughHint() const { return body_->toolTip(seeThroughC
 
 QString Outliner::bodyShown() const { return body_->text(0); }
 
-void Outliner::show(const Document& doc, const Result& shapes, std::optional<PanelId> selected, const Body& body, std::optional<SeamId> seam) {
+void Outliner::show(const Document& doc, const Result& shapes, std::optional<PanelId> selected, const Body& body, const std::vector<SeamId>& chosen) {
     showBody(body);
     // Everything the rows say. The window shows the document again after every
     // change, each step of a drag included; rows that would come out the same
     // are left alone, so that nothing is made or painted again.
     const std::vector<PanelId> panels = doc.panels();
     std::string signature = selected ? std::to_string(selected->value) : "-";
-    signature += seam ? "," + std::to_string(seam->value) : ",-";
+    for (const SeamId seam : chosen) signature += "," + std::to_string(seam.value);
     for (const PanelId panel : panels) {
         QColor colour;
         const Icon picture = iconOf(doc, panel, colour);
@@ -290,7 +294,9 @@ void Outliner::show(const Document& doc, const Result& shapes, std::optional<Pan
         for (const SeamSide& side : {sewn.a, sewn.b}) signature += doc.contains(side.panel) ? doc.get(side.panel).name : "?";
     }
     // Rows the user has been typing in, or has selected, are not as the document has them.
-    const bool rowChosen = selected ? panelOf(currentItem()) == selected : seam ? seamOf(currentItem()) == seam : currentItem() == nullptr;
+    // Of several seams, the one chosen last is the current row.
+    const std::optional<SeamId> current = chosen.empty() ? std::nullopt : std::optional(chosen.back());
+    const bool rowChosen = selected ? panelOf(currentItem()) == selected : current ? seamOf(currentItem()) == current : currentItem() == nullptr;
     bool asShown = signature == shown_ && panels_->childCount() == static_cast<int>(panels.size()) && rowChosen;
     for (int i = 0; asShown && i < panels_->childCount(); ++i) asShown = panels_->child(i)->text(0) == QString::fromStdString(doc.get(panels[static_cast<std::size_t>(i)]).name);
     if (asShown) return;
@@ -321,12 +327,14 @@ void Outliner::show(const Document& doc, const Result& shapes, std::optional<Pan
         auto* item = new QTreeWidgetItem(seams_, {QString::fromStdString(side(sewn.a) + "  ↔  " + side(sewn.b))});
         item->setData(0, seamRole, id.value);
         item->setToolTip(0, QString::fromStdString(nameOf(Reference(sewn.a.edge), doc) + "\n" + nameOf(Reference(sewn.b.edge), doc)));
-        if (seam && *seam == id) setCurrentItem(item);
+        if (current == id) setCurrentItem(item);
     }
+    for (int i = 0; i < seams_->childCount(); ++i)
+        if (const std::optional<SeamId> seam = seamOf(seams_->child(i)); seam && std::ranges::contains(chosen, *seam)) seams_->child(i)->setSelected(true);
     seams_->setText(1, QString::number(doc.seams().size()));
     seams_->setForeground(1, theme::quiet);
     showSeamRows();
-    if (!selected && !seam) setCurrentItem(nullptr);
+    if (!selected && !current) setCurrentItem(nullptr);
     showing_ = false;
 }
 

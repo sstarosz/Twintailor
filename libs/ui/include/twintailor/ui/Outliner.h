@@ -7,7 +7,8 @@
 // Choosing, renaming (double click or F2), copying, making it base only and
 // deleting a panel (its context menu, Delete) are only reported, as is
 // deleting a seam (its context menu, Delete). Choosing a seam's row is
-// reported too: the views light that seam up.
+// reported too: the views light that seam up. Every selected seam's row is
+// marked.
 // A panel's row has two buttons, also in its menu: an eye, to hide it in 3D,
 // and one to deactivate it (take it out of the simulation). A base only panel
 // has neither. A seam's row has an eye that hides its lines in 3D, and the eye
@@ -41,7 +42,7 @@ public:
         bool seeThrough = false;
         friend bool operator==(const Body&, const Body&) = default;
     };
-    void show(const Document& doc, const Result& shapes, std::optional<PanelId> selected, const Body& body, std::optional<SeamId> seam = {});
+    void show(const Document& doc, const Result& shapes, std::optional<PanelId> selected, const Body& body, const std::vector<SeamId>& chosen = {});
     void showBody(const Body& body);  // the body's row alone
     // Which panels are hidden in 3D and which are deactivated: their rows say so.
     void showPanelStates(const std::vector<PanelId>& hidden, const std::vector<PanelId>& inactive);

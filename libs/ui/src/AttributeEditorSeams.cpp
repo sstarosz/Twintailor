@@ -1,4 +1,4 @@
-// The seams of the panel, one card each.
+// The seams of the panel, or the selected seams, one card each.
 
 #include "twintailor/ui/AttributeEditor.h"
 
@@ -51,15 +51,16 @@ QString AttributeEditor::openShown(SeamId seam) const {
     return {};
 }
 
-// The seams that touch the panel, one small card each: the panel it is sewn
-// to, both lengths and what is gathered, and a button that twists it. Which
+// The seams that touch the panel, or the selected ones, one small card each:
+// the panel it is sewn to (both panels where none is shown), both lengths and
+// what is gathered, and a button that twists it. Which
 // edges are sewn, and why a seam is broken or left open, is in the card's
 // tooltip, so that every card has the same height and the layers below stay
 // where they are. Removing a seam is the Outliner's.
-void AttributeEditor::rebuildSeams(const Document& doc, const Result& shapes, PanelId own) {
+void AttributeEditor::rebuildSeams(const Document& doc, const Result& shapes, std::optional<PanelId> own, const std::vector<SeamId>& selected) {
     std::vector<SeamId> mine;
     for (const SeamId id : doc.seams())
-        if (doc.get(id).a.panel == own || doc.get(id).b.panel == own) mine.push_back(id);
+        if (own ? doc.get(id).a.panel == *own || doc.get(id).b.panel == *own : std::ranges::contains(selected, id)) mine.push_back(id);
     const auto sewnOf = [&](SeamId id) -> const SeamResult* {
         for (const SeamResult& r : shapes.seams)
             if (r.seam == id) return &r;
@@ -69,6 +70,9 @@ void AttributeEditor::rebuildSeams(const Document& doc, const Result& shapes, Pa
         const std::string panel = doc.contains(side.panel) ? doc.get(side.panel).name : std::string("a removed panel");
         return QString::fromStdString(nameOf(Reference(side.edge), doc) + " on " + panel);
     };
+    const auto panelName = [&](PanelId panel) {
+        return doc.contains(panel) ? QString::fromStdString(doc.get(panel).name) : QString("A removed panel");
+    };
     // The words each card shows; the cards are made again only when they change.
     struct Shown {
         SeamId id;
@@ -77,17 +81,17 @@ void AttributeEditor::rebuildSeams(const Document& doc, const Result& shapes, Pa
         bool uneven = false;  // the edges differ in length: one side is gathered
     };
     std::vector<Shown> rows;
-    std::string signature = std::to_string(own.value);
+    std::string signature = own ? std::to_string(own->value) : "-";
     for (const SeamId id : mine) {
         const Seam& seam = doc.get(id);
-        const bool swap = !(seam.a.panel == own);  // this panel's edge first
+        const bool swap = own && !(seam.a.panel == *own);  // this panel's edge first
         const SeamSide& here = swap ? seam.b : seam.a;
         const SeamSide& there = swap ? seam.a : seam.b;
         const SeamResult* sewn = sewnOf(id);
         Shown row{.id = id,
-                  .partner = there.panel == own       ? QString("Itself")
-                             : doc.contains(there.panel) ? QString::fromStdString(doc.get(there.panel).name)
-                                                         : QString("A removed panel"),
+                  .partner = !own                  ? panelName(here.panel) + "  ↔  " + panelName(there.panel)
+                             : there.panel == *own ? QString("Itself")
+                                                   : panelName(there.panel),
                   .about = edgeName(here) + "\nsewn to " + edgeName(there),
                   .broken = sewn && !sewn->sewn(),
                   .reversed = seam.reversed};
@@ -120,6 +124,7 @@ void AttributeEditor::rebuildSeams(const Document& doc, const Result& shapes, Pa
         sayOpenSeams();
         return;
     }
+    hover(std::nullopt);  // the card pointed at goes with the others
     shownSeams_ = signature;
     seams_ = mine;
     seamCards_.clear();
@@ -148,6 +153,7 @@ void AttributeEditor::rebuildSeams(const Document& doc, const Result& shapes, Pa
         auto* state = new QLabel(card);
         state->setObjectName("seamState");
         // One line, cut off at the dock's edge rather than wrapped or widening it.
+        partner->setMinimumWidth(1);
         lengths->setMinimumWidth(1);
         state->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
         // Checked: start meets start, which twists the pieces.
@@ -170,6 +176,7 @@ void AttributeEditor::rebuildSeams(const Document& doc, const Result& shapes, Pa
         numbers->addWidget(state, 1);
         grid->addLayout(numbers, 1, 1);
         grid->setColumnStretch(1, 1);
+        card->installEventFilter(this);
         seamRows_->addWidget(card);
         seamCards_.push_back({.card = card, .lengths = lengths, .state = state, .gathered = row.gathered, .about = row.about, .open = {},
                               .broken = row.broken, .uneven = row.uneven});
@@ -178,5 +185,11 @@ void AttributeEditor::rebuildSeams(const Document& doc, const Result& shapes, Pa
 }
 
 void AttributeEditor::reverseSeam(SeamId seam, bool reversed) { emit seamReversed(seam, reversed); }
+
+void AttributeEditor::hover(std::optional<SeamId> seam) {
+    if (seam == hovered_) return;
+    hovered_ = seam;
+    emit seamHovered(seam);
+}
 
 } // namespace twintailor::ui

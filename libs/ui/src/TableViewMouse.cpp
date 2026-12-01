@@ -87,6 +87,12 @@ void TableView::mousePressEvent(QMouseEvent* event) {
         return;
     }
     const Vec2 at = toTable(event->position());
+    if (pickingSeams()) {
+        // A click or a box: which of the two is told on release.
+        drag_ = Drag{Grab{Grab::Kind::Box, PanelId{}, {}, {}, false, at, session::TableHandle::Middle}, at, event->position(), 0.0, false, std::nullopt};
+        update();
+        return;
+    }
     const bool shift = event->modifiers() & Qt::ShiftModifier;
     const bool additive = shift || (event->modifiers() & Qt::ControlModifier);
     std::optional<session::Pick> onClick;
@@ -144,7 +150,9 @@ void TableView::dragTo(QPointF screen, bool snapping, bool oneAxis, bool release
         if (drag.along == session::Along::Y) dx = 0.0;
     };
     switch (grab.kind) {
-    case Grab::Kind::Box: break;  // only drawn; the corners are chosen on release
+    case Grab::Kind::Box:  // only drawn; what it takes is chosen on release
+        hovered_.reset();    // a box takes more than the seam that was under the pointer
+        break;
     case Grab::Kind::Gizmo: {
         // The gizmo as it stood when it was taken hold of: what it stands on changes as it is dragged.
         if (!drag.gizmo) break;
@@ -208,6 +216,12 @@ void TableView::mouseMoveEvent(QMouseEvent* event) {
         update();
     } else if (drag_ && (event->buttons() & Qt::LeftButton)) {
         dragTo(event->position(), event->modifiers() & Qt::ControlModifier, event->modifiers() & Qt::ShiftModifier, false);
+    } else if (pickingSeams()) {
+        const std::optional<SeamId> was = hovered_;
+        hovered_ = session::seamAt(seams_, toTable(event->position()), reach / scale_);
+        if (hovered_) setCursor(Qt::PointingHandCursor);
+        else unsetCursor();
+        if (was != hovered_) update();
     } else {
         // Ring what the pointer would take hold of, or light the gizmo's handle.
         std::string locked;
@@ -246,7 +260,10 @@ void TableView::mouseReleaseEvent(QMouseEvent* event) {
     pointer_ = event->position();
     const bool shift = event->modifiers() & Qt::ShiftModifier;
     const Drag drag = *drag_;
-    if (drag.grab.kind == Grab::Kind::Box) {
+    if (pickingSeams()) {
+        drag_.reset();
+        releaseOnSeams(drag.pressedAt, drag.moved, shift || (event->modifiers() & Qt::ControlModifier));
+    } else if (drag.grab.kind == Grab::Kind::Box) {
         const bool adding = shift || (event->modifiers() & Qt::ControlModifier);
         if (drag.moved) {
             const Vec2 at = toTable(event->position());
@@ -285,9 +302,19 @@ void TableView::mouseReleaseEvent(QMouseEvent* event) {
     update();
 }
 
+void TableView::releaseOnSeams(Vec2 from, bool moved, bool adding) {
+    if (moved) {
+        emit gestured(session::SelectSeams{session::seamsIn(seams_, from, toTable(pointer_)), adding ? session::Pick::Add : session::Pick::Replace});
+    } else if (const std::optional<SeamId> seam = session::seamAt(seams_, from, reach / scale_)) {
+        emit gestured(session::SelectSeams{{*seam}, adding ? session::Pick::Toggle : session::Pick::Replace});
+    } else if (!adding) {
+        emit gestured(session::SelectSeams{{}, session::Pick::Replace});  // a click away from every seam
+    }
+}
+
 void TableView::mouseDoubleClickEvent(QMouseEvent* event) {
-    // Two quick clicks with a drawing tool are two clicks, not a double-click.
-    if (!selecting() || choosing_) {
+    // Two quick clicks with a drawing tool, or on seams, are two clicks, not a double-click.
+    if (!selecting() || pickingSeams() || choosing_) {
         mousePressEvent(event);
         return;
     }

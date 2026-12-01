@@ -48,7 +48,7 @@ void Drafting::drop(PanelId panel) {
 void Drafting::show(const Document& doc, PanelId panel) {
     if (selection.panel == panel || !doc.contains(panel)) return;
     if (selection.has(panel)) join(panel);
-    else selection = {.panel = panel, .corners = {}, .others = {}, .seam = {}};
+    else selection = {.panel = panel, .corners = {}, .others = {}, .seams = {}};
 }
 
 Outcome Drafting::on(Session& session, const SelectPanel& g) {
@@ -56,7 +56,7 @@ Outcome Drafting::on(Session& session, const SelectPanel& g) {
         if (g.panel != selection.panel) selection.corners.clear();
         selection.panel = g.panel;
         selection.others.clear();
-        selection.seam.reset();
+        selection.seams.clear();
     } else if (g.panel && session.document().contains(*g.panel)) {
         if (g.how == Pick::Toggle && selection.has(*g.panel)) drop(*g.panel);
         else join(*g.panel);
@@ -70,7 +70,7 @@ Outcome Drafting::on(Session& session, const SelectPanels& g) {
         selection.panel.reset();
         selection.others.clear();
         selection.corners.clear();
-        selection.seam.reset();
+        selection.seams.clear();
     }
     for (const PanelId panel : g.panels) {
         if (!doc.contains(panel)) continue;
@@ -80,9 +80,31 @@ Outcome Drafting::on(Session& session, const SelectPanels& g) {
     return {};
 }
 
-Outcome Drafting::on(Session& session, const SelectSeam& g) {
-    if (!g.seam) selection.seam.reset();
-    else if (session.document().contains(*g.seam)) selection = {.panel = {}, .corners = {}, .others = {}, .seam = g.seam};
+Outcome Drafting::on(Session& session, const SelectSeams& g) {
+    if (g.how == Pick::Replace) selection = {};
+    for (const SeamId seam : g.seams) {
+        if (!session.document().contains(seam)) continue;
+        selection = {.panel = {}, .corners = {}, .others = {}, .seams = std::move(selection.seams)};
+        if (!std::ranges::contains(selection.seams, seam)) selection.seams.push_back(seam);
+        else if (g.how == Pick::Toggle) std::erase(selection.seams, seam);
+    }
+    return {};
+}
+
+void Drafting::enter(SelectionMode chosen) {
+    mode_ = chosen;
+    if (chosen == SelectionMode::Panel) selection.seams.clear();
+    else selection = {.panel = {}, .corners = {}, .others = {}, .seams = std::move(selection.seams)};
+}
+
+void Drafting::use(Tool chosen) {
+    tool = chosen;
+    if (gizmoOf(chosen) && mode_ != SelectionMode::Panel) enter(SelectionMode::Panel);
+}
+
+Outcome Drafting::on(Session&, const ChooseMode& g) {
+    enter(g.mode);
+    if (g.mode == SelectionMode::Seam) tool = Tool::Select;
     return {};
 }
 

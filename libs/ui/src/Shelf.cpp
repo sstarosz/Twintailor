@@ -56,6 +56,11 @@ const char* nameOf(Tool tool) { return infoOf(tool).name; }
 
 const char* hintFor(Tool tool) { return infoOf(tool).hint; }
 
+const char* hintFor(SelectionMode mode) {
+    if (mode == SelectionMode::Panel) return "Panel mode: a click or a box takes panels; the chosen panel's corners and handles drag. 4 chooses seams.";
+    return "Seam mode: click a sewn edge or its dotted link, or drag a box over edges; Shift or Ctrl adds. Delete removes. Esc goes back to panels.";
+}
+
 Shelf::Shelf(QWidget* parent) : QWidget(parent) {
     tabs_ = new QTabBar(this);
     tabs_->setDrawBase(false);
@@ -80,6 +85,21 @@ Shelf::Shelf(QWidget* parent) : QWidget(parent) {
         tools_.emplace_back(tool, action);
     }
     action(Tool::Select)->setChecked(true);
+
+    modeGroup_ = new QActionGroup(this);
+    for (const auto& [mode, picture, colour, name, key, tip] :
+         {std::tuple{SelectionMode::Panel, Icon::PanelMode, theme::text, "Select panels", "1", "Select panels  ·  1"},
+          std::tuple{SelectionMode::Seam, Icon::SeamMode, theme::seam, "Select seams", "4", "Select seams  ·  4"}}) {
+        auto* made = new QAction(icon(picture, colour), name, this);
+        made->setCheckable(true);
+        made->setActionGroup(modeGroup_);
+        made->setShortcut(QKeySequence(key));
+        made->setToolTip(tip);
+        const SelectionMode chosen = mode;
+        connect(made, &QAction::triggered, this, [this, chosen] { emit modeChosen(chosen); });
+        modes_.emplace_back(mode, made);
+    }
+    action(SelectionMode::Panel)->setChecked(true);
 
     undo_ = new QAction(icon(Icon::Undo), "Undo", this);
     undo_->setShortcut(QKeySequence::Undo);
@@ -168,6 +188,8 @@ Shelf::Shelf(QWidget* parent) : QWidget(parent) {
     toolbox_ = bar(28);
     toolbox_->setOrientation(Qt::Vertical);
     for (Tool tool : {Tool::Select, Tool::Move, Tool::Rotate, Tool::Scale}) toolbox_->addAction(action(tool));
+    toolbox_->addSeparator();
+    for (const auto& [mode, modeAction] : modes_) toolbox_->addAction(modeAction);
     // The views' layouts sit at the bottom of the bar, as in Maya.
     auto* room = new QWidget(toolbox_);
     room->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Expanding);
@@ -176,6 +198,7 @@ Shelf::Shelf(QWidget* parent) : QWidget(parent) {
 
     // Keys work from every tab, as the actions are on the shelf, which is always shown.
     for (const auto& [which, toolAction] : tools_) addAction(toolAction);
+    for (const auto& [mode, modeAction] : modes_) addAction(modeAction);
     for (QAction* keyed : {undo_, redo_, simulate_, reset_, mesh_}) addAction(keyed);
 }
 
@@ -209,6 +232,15 @@ Tool Shelf::tool() const {
         if (action->isChecked()) return which;
     return Tool::Select;
 }
+
+QAction* Shelf::action(SelectionMode mode) const {
+    for (const auto& [which, action] : modes_)
+        if (which == mode) return action;
+    return nullptr;
+}
+
+// NOLINTNEXTLINE(readability-make-member-function-const): it changes the buttons shown
+void Shelf::setMode(SelectionMode mode) { action(mode)->setChecked(true); }
 
 QAction* Shelf::layout(ViewLayout which) const {
     for (const auto& [kind, action] : layouts_)

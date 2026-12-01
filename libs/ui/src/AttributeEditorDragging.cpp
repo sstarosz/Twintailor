@@ -86,6 +86,12 @@ void AttributeEditor::endDrag(bool drop) {
 }
 
 bool AttributeEditor::eventFilter(QObject* watched, QEvent* event) {
+    for (std::size_t i = 0; i < seamCards_.size() && i < seams_.size(); ++i) {
+        if (seamCards_[i].card != watched) continue;
+        if (event->type() == QEvent::Enter) hover(seams_[i]);
+        if (event->type() == QEvent::Leave) hover(std::nullopt);
+        return false;
+    }
     const LayerRow* taken = findBy(rows_, watched, &LayerRow::name);
     if (!taken) return QScrollArea::eventFilter(watched, event);
     const OpId layer = taken->layer;

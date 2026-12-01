@@ -41,9 +41,17 @@ Outcome Drafting::on(Session& session, const DeletePanel& g) {
 Outcome Drafting::on(Session& session, const DeleteSelection& g) {
     Outcome outcome;
     const Document& doc = session.document();
+    if (!selection.seams.empty()) {
+        const Edit all = session.begin();  // however many, one undo step
+        for (const SeamId seam : selection.seams)
+            if (doc.contains(seam)) taken(session.run(all, RemoveSeam{seam}), outcome);
+        session.commit(all);
+        selection.seams.clear();
+        return outcome;
+    }
     const std::vector<PanelId> panels = selectedInOrder(doc, selection);
     if (panels.empty()) {
-        refuse(outcome, "Nothing is selected. Click a panel, or some of its corners, and press Delete again.");
+        refuse(outcome, "Nothing is selected. Click a panel, some of its corners or a seam, and press Delete again.");
         return outcome;
     }
     if (g.wholePanels || selection.corners.empty() || !selection.panel || !doc.contains(*selection.panel)) {

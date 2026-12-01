@@ -73,9 +73,12 @@ What comes next is in the [roadmap](../ROADMAP.md).
   the body in that wrong place, instead of letting it slide free.
 - A point added on a sewn edge splits it: the seam then sews only the part
   before the point, and the part after it must be sewn on its own.
-- A seam is chosen only by its row in the Outliner, not by clicking it on the
-  table or in 3D. Where the graphics card draws no wide lines, the seams' lines
-  in 3D are one pixel wide.
+- A seam is clicked on the table, in the seam mode, but not in 3D. Pointing at
+  a seam's card lights its edges on the table, not in 3D. Where an edge is sewn
+  in two seams, a click on it takes the one made first; the other is clicked on
+  its other edge or its link. There are no corner or edge modes yet.
+- Where the graphics card draws no wide lines, the seams' lines in 3D are one
+  pixel wide.
 
 ## Editing
 

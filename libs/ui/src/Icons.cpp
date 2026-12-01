@@ -148,6 +148,13 @@ void draw(Icon which, Pen& d) {
         d.line({12, 9}, {12, 14});
         d.dot({12, 17}, 0.5);
         break;
+    case Icon::PanelMode:  // a panel taken whole
+        d.filled({{5, 6}, {19, 4}, {20, 19}, {4, 17}});
+        break;
+    case Icon::SeamMode:  // a seam: a line with stitches across it
+        d.line({3, 12}, {21, 12});
+        for (const double x : {7.0, 12.0, 17.0}) d.line({x - 2, 7}, {x + 2, 17});
+        break;
     case Icon::Inactive: p.drawEllipse(QPointF(12, 12), 8, 8); d.line({6.5, 17.5}, {17.5, 6.5}); break;
     case Icon::Solid:  // the body filled in
         d.dot({12, 5}, 3);

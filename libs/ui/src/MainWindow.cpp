@@ -162,7 +162,7 @@ void MainWindow::showSpace() {
                  {.selected = choosing ? std::nullopt : drafting_.selection.panel,
                   .body = session_.bodyPresent(),
                   .mesh = shelf_->mesh()->isChecked(),
-                  .seam = choosing ? std::nullopt : drafting_.selection.seam,
+                  .seams = choosing ? std::vector<SeamId>{} : drafting_.selection.seams,
                   .seeThroughBody = !choosing && session_.bodySeeThrough(),
                   .markInstances = markInstancesAction_->isChecked()});
 }
@@ -188,16 +188,25 @@ void MainWindow::startPicking(OpId layer, ReferenceId reference) {
 
 void MainWindow::select(std::optional<PanelId> panel) {
     if (panel && !session_.document().contains(*panel)) panel.reset();
-    if (panel == drafting_.selection.panel && !drafting_.selection.seam) return;
+    if (panel == drafting_.selection.panel && drafting_.selection.seams.empty()) return;
     drafting_.handle(session_, session::SelectPanel{panel});
     refresh();
 }
 
-void MainWindow::selectSeam(std::optional<SeamId> seam) {
-    if (seam && !session_.document().contains(*seam)) seam.reset();
-    if (seam == drafting_.selection.seam) return;
-    drafting_.handle(session_, session::SelectSeam{seam});
+void MainWindow::selectSeam(SeamId seam) {
+    if (!session_.document().contains(seam) || drafting_.selection.seams == std::vector<SeamId>{seam}) return;
+    drafting_.handle(session_, session::SelectSeams{{seam}});
     refresh();
+}
+
+void MainWindow::chooseMode(session::SelectionMode mode) {
+    stopPicking();
+    takeBackTheDrag();
+    drafting_.handle(session_, session::ChooseMode{mode});
+    shelf_->setTool(drafting_.tool);
+    refresh();
+    table_->setFocus();  // so that Delete and Escape reach it
+    say(hintFor(mode));
 }
 
 void MainWindow::setTicking(bool running) {
@@ -315,9 +324,10 @@ void MainWindow::refresh() {
     }
     std::optional<PanelId>& selected = drafting_.selection.panel;
     if (selected && !doc.contains(*selected)) drafting_.forget(doc);
-    std::optional<SeamId>& seam = drafting_.selection.seam;
-    if (seam && !doc.contains(*seam)) seam.reset();
-    outliner_->show(doc, shapes, selected, bodyNow(), seam);
+    std::vector<SeamId>& seams = drafting_.selection.seams;
+    std::erase_if(seams, [&](SeamId seam) { return !doc.contains(seam); });
+    shelf_->setMode(drafting_.mode());
+    outliner_->show(doc, shapes, selected, bodyNow(), seams);
     exportAction_->setEnabled(session_.hasGarment());
     for (QAction* onPanel : {shelf_->instance(), shelf_->mirroredInstance(), shelf_->bake(), shelf_->placeFromTable()}) onPanel->setEnabled(selected.has_value());
     const std::vector<PanelId> chosen = drafting_.selection.panels();
@@ -327,8 +337,8 @@ void MainWindow::refresh() {
     if (viewUntil_ && (!selected || !doc.contains(*viewUntil_) || !(doc.panelOf(*viewUntil_) == *selected))) viewUntil_.reset();
     showAllSteps_->setEnabled(viewUntil_.has_value());
     if (viewUntil_) past_ = evaluateUpTo(doc, *viewUntil_);
-    attributes_->show(doc, shapes, selected, viewUntil_);
-    table_->show(doc, viewUntil_ ? past_ : shapes, selected, drafting_.selection.corners, drafting_.tool, drafting_.selection.others, seam);
+    attributes_->show(doc, shapes, selected, viewUntil_, seams);
+    table_->show(doc, viewUntil_ ? past_ : shapes, selected, drafting_.selection.corners, drafting_.tool, drafting_.selection.others, seams, drafting_.mode());
     showSpace();
     // A layer's reference being chosen: offer what that layer could use.
     if (picking_ && (!doc.contains(picking_->operation))) picking_.reset();
@@ -372,10 +382,14 @@ void MainWindow::on(const session::Gesture& gesture) {
         refresh();
         return;
     }
+    if (const auto* chosen = std::get_if<session::ChooseMode>(&gesture)) {
+        chooseMode(chosen->mode);
+        return;
+    }
     // Looking back at an earlier step, the pattern does not change; placing panels in space still does.
     const bool placesInSpace = std::holds_alternative<session::MoveInSpace>(gesture) || std::holds_alternative<session::TurnInSpace>(gesture);
     const bool changesNothing = std::holds_alternative<session::SelectPanel>(gesture) || std::holds_alternative<session::SelectPanels>(gesture) ||
-                                std::holds_alternative<session::CopySelection>(gesture);
+                                std::holds_alternative<session::SelectSeams>(gesture) || std::holds_alternative<session::CopySelection>(gesture);
     if (viewUntil_ && !changesNothing && !placesInSpace) {
         table_->cancel();
         say("Showing an earlier step: press Escape to show all steps and change the pattern again.", true);
@@ -438,7 +452,7 @@ void MainWindow::takeBackTheDrag() {
 
 void MainWindow::useTool(Tool tool) {
     takeBackTheDrag();
-    drafting_.tool = tool;
+    drafting_.use(tool);
     shelf_->setTool(tool);
     refresh();
 }
