@@ -14,9 +14,9 @@ namespace twintailor::session {
 enum class Tool { Select, Move, Rotate, Scale, Rectangle, Circle, Ring, Point, Curve, Line, Length, Mirror, Cut, Split, Sew, Pull };
 
 // What a click or a box takes on the table with Select: panels, with the corners
-// and handles of the chosen one; edges; or seams. The drawing tools pick what
-// they need in any of them.
-enum class SelectionMode { Panel, Edge, Seam };
+// and handles of the chosen one; corners of any panel; edges; or seams. The
+// drawing tools pick what they need in any of them.
+enum class SelectionMode { Panel, Corner, Edge, Seam };
 
 // What a gizmo does, in both views: W, E and R.
 enum class GizmoMode { Move, Rotate, Scale };

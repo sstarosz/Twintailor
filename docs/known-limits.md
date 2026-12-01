@@ -76,12 +76,14 @@ What comes next is in the [roadmap](../ROADMAP.md).
 - A seam is clicked on the table, in the seam mode, but not in 3D. Pointing at
   a seam's card lights its edges on the table, not in 3D. Where an edge is sewn
   in two seams, a click on it takes the one made first; the other is clicked on
-  its other edge or its link. There is no corner mode yet.
+  its other edge or its link.
 - Where the graphics card draws no wide lines, the seams' lines in 3D are one
   pixel wide.
 
 ## Editing
 
+- Corners are selected on one panel at a time, in the corner mode too: to move
+  corners of two panels, move each in turn.
 - Edges are selected on the table only: the 3D view neither selects nor shows
   them. Where two edges lie on one another, as of panels that touch on the
   table, a click takes one of them; a box takes both, and moving a panel

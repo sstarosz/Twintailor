@@ -5,7 +5,7 @@
 //   - the action row, under the menu: undo, redo, play, pause, reset, and
 //     the room for more of what is wanted whichever tab is shown;
 //   - the toolbox, at the window's left edge: Select, Move, Rotate, Scale,
-//     the selection mode (panels, edges or seams), and how the two views share the
+//     the selection mode (panels, corners, edges or seams), and how the two views share the
 //     middle.
 // The shelf only reports: the main window decides what a tool or a button does.
 // The window places the two bars with QMainWindow::addToolBar.

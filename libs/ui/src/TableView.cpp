@@ -62,6 +62,7 @@ void TableView::show(const Document& doc, const Result& shapes, std::optional<Pa
     const std::vector<session::TableSeam> seamsBefore = std::move(seams_);
     const std::vector<SeamSide> chosenEdgesBefore = chosenEdges_;
     const std::vector<session::TableEdge> edgesBefore = std::move(edges_);
+    const std::vector<session::TableCorner> allCornersBefore = std::move(allCorners_);
     chosenSeams_ = chosenSeams;
     chosenEdges_ = chosenEdges;
     if (tool != tool_ || mode != mode_) {
@@ -97,9 +98,11 @@ void TableView::show(const Document& doc, const Result& shapes, std::optional<Pa
     }
     seams_ = session::tableSeams(doc, shapes);
     edges_ = mode == session::SelectionMode::Edge ? session::tableEdges(doc, shapes) : std::vector<session::TableEdge>{};
+    allCorners_ = mode == session::SelectionMode::Corner ? session::tableCorners(doc, shapes) : std::vector<session::TableCorner>{};
     if (!fitted_ && !drawn_.empty()) fit();
     if (chosenSeams_ != chosenBefore || mode_ != modeBefore || selected_ != selectedBefore || corners_ != cornersBefore || others_ != othersBefore ||
-        !(groupPivot_ == groupPivotBefore) || drawn_ != drawnBefore || seams_ != seamsBefore || chosenEdges_ != chosenEdgesBefore || edges_ != edgesBefore)
+        !(groupPivot_ == groupPivotBefore) || drawn_ != drawnBefore || seams_ != seamsBefore || chosenEdges_ != chosenEdgesBefore || edges_ != edgesBefore ||
+        allCorners_ != allCornersBefore)
         update();
 }
 
@@ -208,6 +211,8 @@ double TableView::pixelsFrom(QPointF screen, std::span<const Vec2> shape) const 
 }
 
 bool TableView::selecting() const { return tool_ == Tool::Select || session::gizmoOf(tool_).has_value(); }
+
+bool TableView::pickingCorners() const { return mode_ == session::SelectionMode::Corner && selecting(); }
 
 bool TableView::pickingEdges() const { return mode_ == session::SelectionMode::Edge && selecting(); }
 

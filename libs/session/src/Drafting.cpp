@@ -81,6 +81,7 @@ void Drafting::forget(const Document& doc) {
     draggingHandle_ = false;
     carried_.reset();
     selection.corners.clear();
+    letGoOfABarePanel();
     for (const PanelId gone : selection.panels())
         if (!doc.contains(gone)) drop(gone);
     std::erase_if(selection.seams, [&](SeamId seam) { return !doc.contains(seam); });

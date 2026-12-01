@@ -39,6 +39,14 @@ QColor seamColour(bool selected, bool on) {
     return {faded(full.red(), theme::table.red()), faded(full.green(), theme::table.green()), faded(full.blue(), theme::table.blue())};
 }
 
+// A corner's square: filled when selected, in the formula colour when it cannot be dragged.
+void paintCorner(QPainter& painter, QPointF at, bool selected, bool locked) {
+    const QColor colour = selected ? theme::selected : locked ? theme::formula : theme::text;
+    painter.setPen(QPen(colour, 1.5));
+    painter.setBrush(selected ? colour : theme::table);
+    painter.drawRect(QRectF(at - QPointF(4, 4), QSizeF(8, 8)));
+}
+
 } // namespace
 
 void TableView::paintFloor(QPainter& painter) {
@@ -230,13 +238,10 @@ void TableView::paintEvent(QPaintEvent*) {
         }
         for (std::size_t i = 0; i < d->pattern.vertices.size(); ++i) {
             const Vertex& vertex = d->pattern.vertices[i];
-            const bool picked = std::ranges::contains(corners_, vertex.name);
-            const QColor colour = picked ? theme::selected : !d->cornerLocks[i].empty() ? theme::formula : theme::text;
-            p.setPen(QPen(colour, 1.5));
-            p.setBrush(picked ? colour : theme::table);
-            p.drawRect(QRectF(toScreen(vertex.position) - QPointF(4, 4), QSizeF(8, 8)));
+            paintCorner(p, toScreen(vertex.position), std::ranges::contains(corners_, vertex.name), !d->cornerLocks[i].empty());
         }
     }
+    if (pickingCorners()) paintCorners(p);
     paintGizmo(p);
 
     if (choosing_) paintChoice(p);
@@ -295,6 +300,18 @@ void TableView::paintPointedSeams(QPainter& p) const {
     for (const session::TableSeam& seam : seams_)
         if (hovered_ == seam.seam || lit_ == seam.seam)
             for (const auto& [from, to] : seam.links) p.drawLine(toScreen(from), toScreen(to));
+}
+
+void TableView::paintCorners(QPainter& p) const {
+    const Drawn* d = chosen();
+    for (const session::TableCorner& corner : allCorners_) {
+        const bool onChosen = d && corner.panel == d->panel;
+        // Why a corner cannot be dragged is worked out for the chosen panel only.
+        bool locked = false;
+        for (std::size_t i = 0; onChosen && i < d->cornerLocks.size(); ++i)
+            locked |= d->pattern.vertices[i].name == corner.corner && !d->cornerLocks[i].empty();
+        paintCorner(p, toScreen(corner.at), onChosen && std::ranges::contains(corners_, corner.corner), locked);
+    }
 }
 
 void TableView::paintEdges(QPainter& p) const {

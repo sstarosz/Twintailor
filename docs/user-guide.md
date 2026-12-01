@@ -204,16 +204,22 @@ read from a mesh: it is +Z with Y up, and -Y with Z up, as Blender has it.
   scale together (evenly): on the table about the middle of the group, in 3D
   each about its own place.
 - **Selection modes**: below the tools in the toolbox, what a click or a box
-  takes on the table: **panels** (key 1, as the program starts), **edges**
-  (key 3) or **seams** (key 4). In the edge mode a click on an edge selects it,
-  and a box takes the edges wholly inside it. In the seam mode a click on a
-  sewn edge, or on the dotted link between the ends of a seam, selects the
-  seam; a box takes the seams whose sewn edges it holds or crosses. In both,
-  Shift or Ctrl adds one or, on a selected one, takes it out, and what a click
-  would take is lit under the pointer. Escape, with nothing held, goes back to
-  panels, and so do Move, Rotate and Scale, and the Curve and Point tools once
-  there is a handle or a corner to drag. The drawing tools pick what they need
-  in every mode, and the 3D view selects panels in every one.
+  takes on the table: **panels** (key 1, as the program starts), **corners**
+  (key 2), **edges** (key 3) or **seams** (key 4). In the corner mode every
+  panel shows its corners: one is clicked or dragged without choosing its panel
+  first, and a box takes corners of one panel (the chosen one if it has any in
+  the box, else the one with the most). In the edge mode a click on an edge
+  selects it, and a box takes the edges wholly inside it. In the seam mode a
+  click on a sewn edge, or on the dotted link between the ends of a seam,
+  selects the seam; a box takes the seams whose sewn edges it holds or
+  crosses. In these three, Shift or Ctrl adds one or, on a selected one, takes
+  it out, and what a click would take is ringed or lit under the pointer.
+  Escape, with nothing held, goes back to panels, and so do Move, Rotate and
+  Scale, and the Curve tool once there are handles to drag. The Point tool does
+  too, except in the corner mode, where the new corner is selected. Curve
+  handles and typing a length on the table are in the panel mode. The drawing
+  tools pick what they need in every mode, and the 3D view selects panels in
+  every one.
 - **Selected edges** are thick and amber on the table, on one panel or on
   several. With two selected, the Sew tool's key (S) sews them as pieces lying
   side by side meet; if the wrong ends meet, twist the seam on its card. With
@@ -243,10 +249,11 @@ read from a mesh: it is +Z with Y up, and -Y with Z up, as Blender has it.
   each is one undo step. A click on one of them selects it alone. The last one
   added is the one the docks show; the others are drawn as selected, and the
   gizmo stands at the middle of the group.
-- **Selecting corners**: with one panel chosen, a box dragged on empty table
-  that touches only that panel selects its corners inside it (Shift adds them
-  to the ones already selected; Shift-click on a corner adds or takes it out);
-  a click on empty table, or a box over nothing, chooses nothing.
+- **Selecting corners** in the panel mode: with one panel chosen, a box dragged
+  on empty table that touches only that panel selects its corners inside it
+  (Shift adds them to the ones already selected; Shift-click on a corner adds or
+  takes it out); a click on empty table, or a box over nothing, chooses nothing.
+  The corner mode, above, takes the corners of any panel.
 - **Along one axis**: Shift held while a corner (or the selected corners), a
   curve handle, or a panel (or the selected panels, by the panel or by the
   middle of the move gizmo) is dragged keeps it on the table's x or y,

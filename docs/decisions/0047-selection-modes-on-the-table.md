@@ -1,7 +1,7 @@
 # 0047. Selection modes on the table
 
 **Date:** 1 December 2026, with the owner
-**Issues/PRs:** #80, #79, #78, #9, #201
+**Issues/PRs:** #80, #79, #78, #9, #201, #271
 
 ## Context
 
@@ -12,16 +12,20 @@ the table would mean a panel's edge and a seam at once.
 ## Decision
 
 - The table has selection modes, shown in the toolbox, each with a key: panels
-  (1), edges (3) and seams (4) now, corners to follow. A click or a box takes
-  only what the mode names.
+  (1), corners (2), edges (3) and seams (4). A click or a box takes only what
+  the mode names.
 - The panel mode is the one the program starts in, and in it the table works as
   it did before there were modes.
 - In another mode, what a click would take is lit under the pointer, the help
   line names the mode, and Escape goes back to panels. A tool with a gizmo goes
   back to panels too.
 - The drawing tools pick what they need in every mode. One that leaves handles
-  or a new corner to drag, as Curve and Point do, goes to the panel mode, which
-  has them.
+  or a new corner to drag, as Curve and Point do, goes to a mode that has them:
+  the panel mode, or for a corner the corner mode if that is on.
+- The corner mode selects corners of one panel at a time. A corner taken out,
+  deleted or undone there leaves no panel selected, so that the next Delete,
+  meant for corners, removes no panel. A panel chosen in the Outliner or in 3D
+  is selected as in every mode.
 - A tool chosen while edges are selected acts on them at once: Sew on two,
   Curve, Length and Mirror on one.
 - Delete removes what is selected, whatever the mode. Choosing a mode lets go of

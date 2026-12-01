@@ -151,6 +151,13 @@ void draw(Icon which, Pen& d) {
     case Icon::PanelMode:  // a panel taken whole
         d.filled({{5, 6}, {19, 4}, {20, 19}, {4, 17}});
         break;
+    case Icon::CornerMode:  // one corner of a panel, taken by itself
+        d.line({7, 6}, {19, 4});
+        d.line({19, 4}, {20, 19});
+        d.line({7, 18}, {20, 19});
+        d.line({7, 6}, {7, 18});
+        d.filled({{3.5, 2.5}, {10.5, 2.5}, {10.5, 9.5}, {3.5, 9.5}});
+        break;
     case Icon::EdgeMode:  // one edge of a panel, taken by itself
         d.line({5, 6}, {19, 4});
         d.line({5, 6}, {4, 17});

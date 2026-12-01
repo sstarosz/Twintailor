@@ -95,11 +95,11 @@ void MainWindow::closeLengthIfOver() {
 void MainWindow::cancelLength() {
     // All of the edit goes, and is forgotten: it must not be left to redo.
     drafting_.cancelTyping(session_);
-    // A length moves corners and makes none, so the corners that are chosen stay chosen: the click that
-    // left the bar may be the one that adds to them.
-    const std::vector<CornerRef> corners = drafting_.selection.corners;
+    // A length moves corners and makes none, so what is chosen stays chosen: the click that left the
+    // bar may be the one that adds to the corners.
+    const session::Drafting::Selection chosen = drafting_.selection;
     drafting_.forget(session_.document());
-    drafting_.selection.corners = corners;
+    drafting_.selection = chosen;
     table_->cancel();
     say({});
     refresh();
