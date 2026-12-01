@@ -26,6 +26,13 @@ sets):
     ctest --preset x64-win-msvc2026-integration    # integration tests only
     ctest --preset x64-win-msvc2026-benchmarks     # benchmarks, with their tables
 
+The tests run 8 at a time, the benchmarks alone; a test must not depend on
+another one or on a folder another one uses
+([decision 0050](decisions/0050-tests-run-side-by-side-and-ci-keeps-its-objects.md)).
+While working, build one target and run its tests, for example
+`cmake --build --preset x64-win-msvc2026-release --target twintailor_core_tests`
+and `ctest --preset x64-win-msvc2026-release -R "core:"`.
+
 Without the presets: `cmake -S . -B build -DCMAKE_TOOLCHAIN_FILE=<vcpkg>/scripts/buildsystems/vcpkg.cmake`.
 `-DTWINTAILOR_WINDOW=OFF` builds everything but the program that opens a
 window, for machines without a display. A warning stops the build;

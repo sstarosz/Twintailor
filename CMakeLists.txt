@@ -25,9 +25,13 @@ option(TWINTAILOR_WARNINGS_AS_ERRORS "Treat compiler warnings as errors" ON)
 option(TWINTAILOR_CLANG_TIDY "Check the libraries with clang-tidy" OFF)
 
 # Debug symbols for a release too, in .pdb files that are not part of the
-# package: a crash dump is read with them. They leave the code as fast.
+# package: a crash dump is read with them. They leave the code as fast. The
+# compiler writes them into each object file (/Z7) and the linker makes the
+# .pdb: unlike /Zi, that lets a compile cache keep an object (CI's sccache,
+# decision 0050) and lets files compile side by side without waiting for one
+# shared .pdb.
 if(MSVC)
-    set(CMAKE_MSVC_DEBUG_INFORMATION_FORMAT "$<$<CONFIG:Debug,Release,RelWithDebInfo>:ProgramDatabase>")
+    set(CMAKE_MSVC_DEBUG_INFORMATION_FORMAT "$<$<CONFIG:Debug,Release,RelWithDebInfo>:Embedded>")
     add_link_options("$<$<CONFIG:Release>:/DEBUG;/OPT:REF;/OPT:ICF>")
 endif()
 

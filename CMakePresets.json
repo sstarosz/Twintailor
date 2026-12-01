@@ -64,6 +64,9 @@
             "configuration": "Release",
             "output": {
                 "outputOnFailure": true
+            },
+            "execution": {
+                "jobs": 8
             }
         },
         {
@@ -73,6 +76,9 @@
             "configuration": "Release",
             "output": {
                 "outputOnFailure": true
+            },
+            "execution": {
+                "jobs": 8
             },
             "filter": {
                 "exclude": {
@@ -88,6 +94,9 @@
             "output": {
                 "outputOnFailure": true
             },
+            "execution": {
+                "jobs": 8
+            },
             "filter": {
                 "include": {
                     "label": "unit"
@@ -101,6 +110,9 @@
             "configuration": "Release",
             "output": {
                 "outputOnFailure": true
+            },
+            "execution": {
+                "jobs": 8
             },
             "filter": {
                 "include": {

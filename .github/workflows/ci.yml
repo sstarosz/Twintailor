@@ -11,6 +11,10 @@
 # tests, so that neither waits for the other (decision 0049). A finding in
 # either job fails the run.
 #
+# The build keeps its compiled objects between runs (sccache, in GitHub's
+# cache), so a run compiles only what a change touched; the first run after a
+# change of compiler, flags or Qt compiles everything again (decision 0050).
+#
 # Benchmarks are left out: shared runners are too noisy for their limits.
 # Run them on your own machine (ctest --preset x64-win-msvc2026-benchmarks).
 #
@@ -51,6 +55,8 @@ jobs:
     env:
       # vcpkg keeps what it built here; the cache step below carries it between runs.
       VCPKG_BINARY_SOURCES: clear;files,${{ github.workspace }}\vcpkg-cache,readwrite
+      # sccache keeps the compiled objects in GitHub's cache.
+      SCCACHE_GHA_ENABLED: "true"
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
@@ -85,6 +91,9 @@ jobs:
           cache: true
           stripdown: true
 
+      - name: Set up sccache
+        uses: mozilla-actions/sccache-action@fc920bf0ec8de6ee65d409111f7ec508035751ba # v0.0.11
+
       # Puts cl.exe and Ninja on the path, as Visual Studio's developer prompt does.
       - name: Open the MSVC developer environment
         uses: ilammy/msvc-dev-cmd@0b201ec74fa43914dc39ae48a89fd1d8cb592756 # v1.13.0
@@ -101,10 +110,14 @@ jobs:
 
       - name: Configure
         shell: pwsh
-        run: cmake --preset x64-win-msvc2026 "-DCMAKE_PREFIX_PATH=$env:QT_ROOT_DIR"
+        run: cmake --preset x64-win-msvc2026 "-DCMAKE_PREFIX_PATH=$env:QT_ROOT_DIR" -DCMAKE_CXX_COMPILER_LAUNCHER=sccache
 
       - name: Build
         run: cmake --build --preset x64-win-msvc2026-release
+
+      - name: Show what sccache kept and what it compiled
+        shell: bash
+        run: ${SCCACHE_PATH} --show-stats
 
       - name: Test
         run: ctest --preset x64-win-msvc2026-ci --output-junit ${{ github.workspace }}\test-results.xml
