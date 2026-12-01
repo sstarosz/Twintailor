@@ -48,7 +48,8 @@ TableView::TableView(QWidget* parent) : QWidget(parent) {
 }
 
 void TableView::show(const Document& doc, const Result& shapes, std::optional<PanelId> selected, const std::vector<CornerRef>& corners, Tool tool,
-                     const std::vector<PanelId>& others, const std::vector<SeamId>& chosenSeams, session::SelectionMode mode) {
+                     const std::vector<PanelId>& others, const std::vector<SeamId>& chosenSeams, session::SelectionMode mode,
+                     const std::vector<SeamSide>& chosenEdges) {
     // Painted again only if something drawn here changed: a panel carried in
     // space, or a change in a dock that the table does not show, leaves it be.
     const std::vector<SeamId> chosenBefore = chosenSeams_;
@@ -59,7 +60,10 @@ void TableView::show(const Document& doc, const Result& shapes, std::optional<Pa
     const Vec2 groupPivotBefore = groupPivot_;
     const std::vector<Drawn> drawnBefore = std::move(drawn_);
     const std::vector<session::TableSeam> seamsBefore = std::move(seams_);
+    const std::vector<SeamSide> chosenEdgesBefore = chosenEdges_;
+    const std::vector<session::TableEdge> edgesBefore = std::move(edges_);
     chosenSeams_ = chosenSeams;
+    chosenEdges_ = chosenEdges;
     if (tool != tool_ || mode != mode_) {
         tool_ = tool;
         mode_ = mode;
@@ -92,9 +96,10 @@ void TableView::show(const Document& doc, const Result& shapes, std::optional<Pa
         drawn_.push_back(std::move(d));
     }
     seams_ = session::tableSeams(doc, shapes);
+    edges_ = mode == session::SelectionMode::Edge ? session::tableEdges(doc, shapes) : std::vector<session::TableEdge>{};
     if (!fitted_ && !drawn_.empty()) fit();
     if (chosenSeams_ != chosenBefore || mode_ != modeBefore || selected_ != selectedBefore || corners_ != cornersBefore || others_ != othersBefore ||
-        !(groupPivot_ == groupPivotBefore) || drawn_ != drawnBefore || seams_ != seamsBefore)
+        !(groupPivot_ == groupPivotBefore) || drawn_ != drawnBefore || seams_ != seamsBefore || chosenEdges_ != chosenEdgesBefore || edges_ != edgesBefore)
         update();
 }
 
@@ -146,6 +151,7 @@ void TableView::cancel() {
     offered_.reset();
     gizmoOffered_.reset();
     hovered_.reset();
+    pointedEdge_.reset();
     readout_.clear();
     update();
 }
@@ -203,6 +209,8 @@ double TableView::pixelsFrom(QPointF screen, std::span<const Vec2> shape) const 
 
 bool TableView::selecting() const { return tool_ == Tool::Select || session::gizmoOf(tool_).has_value(); }
 
+bool TableView::pickingEdges() const { return mode_ == session::SelectionMode::Edge && selecting(); }
+
 bool TableView::pickingSeams() const { return mode_ == session::SelectionMode::Seam && selecting(); }
 
 std::optional<session::TableGizmo> TableView::gizmo() const {
@@ -238,7 +246,7 @@ void TableView::keyPressEvent(QKeyEvent* event) {
         emit choosingDropped();
     } else if (event->key() == Qt::Key_Escape) {
         // What is held or half done is dropped; with nothing of that, the panel mode comes back.
-        const bool back = !drag_ && pickingSeams();
+        const bool back = !drag_ && picking();
         if (drag_) emit gestured(session::CancelDrag{});
         cancel();
         if (back) emit gestured(session::ChooseMode{session::SelectionMode::Panel});
@@ -261,8 +269,9 @@ bool TableView::edit(const QKeyEvent& event) {
 
 void TableView::leaveEvent(QEvent*) {
     pointerInside_ = false;
-    if (!hovered_) return;
+    if (!hovered_ && !pointedEdge_) return;
     hovered_.reset();
+    pointedEdge_.reset();
     update();
 }
 

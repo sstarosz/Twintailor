@@ -4,6 +4,7 @@
 
 #include "twintailor/core/Drawing.h"
 #include "twintailor/core/Find.h"
+#include "OnTable.h"
 
 namespace twintailor::session {
 
@@ -32,10 +33,7 @@ std::vector<TableSeam> tableSeams(const Document& doc, const Result& shapes) {
         for (const SeamSide& side : {seam.a, seam.b}) {
             const PanelResult* result = findBy(shapes.panels, side.panel, &PanelResult::panel);
             if (!result || !doc.contains(side.panel) || !result->pattern.contains(side.edge)) continue;
-            const Panel& panel = doc.get(side.panel);
-            std::vector<Vec2> along = edgePoints(result->pattern, result->pattern.edge(side.edge));
-            for (Vec2& point : along) point = turned(point, panel.angle) + panel.at;
-            placed.sides.push_back({side.panel, std::move(along)});
+            placed.sides.push_back({side.panel, onTable(doc.get(side.panel), result->pattern, result->pattern.edge(side.edge))});
         }
         const SeamResult* sewn = findBy(shapes.seams, id, &SeamResult::seam);
         if (sewn && sewn->sewn() && placed.sides.size() == 2 && placed.sides[0].along.size() >= 2 && placed.sides[1].along.size() >= 2) {

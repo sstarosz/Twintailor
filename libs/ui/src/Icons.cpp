@@ -151,6 +151,12 @@ void draw(Icon which, Pen& d) {
     case Icon::PanelMode:  // a panel taken whole
         d.filled({{5, 6}, {19, 4}, {20, 19}, {4, 17}});
         break;
+    case Icon::EdgeMode:  // one edge of a panel, taken by itself
+        d.line({5, 6}, {19, 4});
+        d.line({5, 6}, {4, 17});
+        d.line({4, 17}, {20, 19});
+        d.filled({{17.5, 4}, {21, 3.5}, {22, 19}, {18.5, 19}});
+        break;
     case Icon::SeamMode:  // a seam: a line with stitches across it
         d.line({3, 12}, {21, 12});
         for (const double x : {7.0, 12.0, 17.0}) d.line({x - 2, 7}, {x + 2, 17});

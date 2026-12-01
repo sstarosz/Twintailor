@@ -49,6 +49,10 @@ Outcome Drafting::on(Session& session, const DeleteSelection& g) {
         selection.seams.clear();
         return outcome;
     }
+    if (!selection.edges.empty()) {
+        refuse(outcome, "Delete does not remove an edge. To take out a point you added, press 1, click its corner and press Delete.");
+        return outcome;
+    }
     const std::vector<PanelId> panels = selectedInOrder(doc, selection);
     if (panels.empty()) {
         refuse(outcome, "Nothing is selected. Click a panel, some of its corners or a seam, and press Delete again.");

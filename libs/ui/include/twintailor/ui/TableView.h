@@ -19,8 +19,8 @@
 // Ring is a click, Point, Curve, Mirror and Sew click edges (Sew joins the
 // ends nearest its two clicks, shown by dotted links before the second), Line
 // clicks two points on one outline, Cut and Split click an internal line.
-// In the seam mode (session::SelectionMode) a click or a box takes seams
-// instead, and the seam under the pointer is lit.
+// In the edge and seam modes (session::SelectionMode) a click or a box takes
+// edges or seams instead, and the one under the pointer is lit.
 // Holding Ctrl snaps to the grid; F frames every panel; Esc drops what is
 // half done, and then goes back to the panel mode. Delete removes the selected corners that were added with the
 // Point tool, or, with no corner selected, the selected panel; Ctrl+C
@@ -29,7 +29,7 @@
 // while the table has the focus (a click on it gives it). It only reports
 // what the user did: the window hands each gesture to session::Drafting.
 //
-//   table->show(doc, shapes, selected, corners, drafting.tool, others, drafting.selection.seams, drafting.mode());
+//   table->show(doc, shapes, selected, corners, drafting.tool, others, drafting.selection.seams, drafting.mode(), drafting.selection.edges);
 //   connect(table, &TableView::gestured, [&](const session::Gesture& g) { ... });
 
 #include <QImage>
@@ -48,6 +48,7 @@ class QPainter;
 #include "twintailor/core/Fields.h"
 #include "twintailor/session/Drafting.h"
 #include "twintailor/session/Lengths.h"
+#include "twintailor/session/TableEdges.h"
 #include "twintailor/session/TableGizmo.h"
 #include "twintailor/session/TableSeams.h"
 #include "twintailor/sim/Mesh.h"
@@ -64,7 +65,7 @@ public:
     // `selected` is the panel with handles and gizmo; `others` are panels selected with it.
     void show(const Document& doc, const Result& shapes, std::optional<PanelId> selected, const std::vector<CornerRef>& corners, Tool tool,
               const std::vector<PanelId>& others = {}, const std::vector<SeamId>& seams = {},
-              session::SelectionMode mode = session::SelectionMode::Panel);
+              session::SelectionMode mode = session::SelectionMode::Panel, const std::vector<SeamSide>& edges = {});
     // The cloth mesh to draw over the panels, or none. The table keeps a share of it.
     void setMesh(std::shared_ptr<const sim::ClothMesh> mesh);
     bool meshShown() const { return mesh_ != nullptr; }
@@ -98,6 +99,8 @@ public:
     void lightSeam(std::optional<SeamId> seam);
     // The edges drawn so, and those of the seam a click on the table would take.
     std::vector<std::vector<Vec2>> pointedSeamEdges() const;
+    // The edge a click would take in the edge mode.
+    std::optional<SeamSide> pointedEdge() const { return pointedEdge_; }
     void cancel();  // forgets a drag in progress
     // Opens a bar by an edge's length label with `text` in it, to type the length (see LengthCard).
     // Every edit is reported (lengthEdited), so that the window can show the result as it is typed; the
@@ -228,10 +231,15 @@ private:
     void paintTool(QPainter& painter) const;
     // Select, Move, Rotate or Scale: the tools that select and drag on the table.
     bool selecting() const;
-    // A click or a box takes seams.
+    // A click or a box takes edges, or seams; picking() is either, instead of panels.
+    bool pickingEdges() const;
     bool pickingSeams() const;
-    // What a button let go does to the seams selected, after a press at `from` on the table.
+    bool picking() const { return pickingEdges() || pickingSeams(); }
+    // What a button let go does to the edges or seams selected, after a press at `from` on the table.
+    void releaseOnEdges(Vec2 from, bool moved, bool adding);
     void releaseOnSeams(Vec2 from, bool moved, bool adding);
+    // The selected edges, and over them the one a click would take.
+    void paintEdges(QPainter& painter) const;
     void paintPointedSeams(QPainter& painter) const;
     bool isLit(SeamId seam) const;
     void paintGizmo(QPainter& painter) const;
@@ -265,6 +273,9 @@ private:
     session::SelectionMode mode_ = session::SelectionMode::Panel;
     std::optional<SeamId> hovered_;  // the seam a click would take
     std::optional<SeamId> lit_;      // the seam pointed at in a dock (lightSeam)
+    std::vector<session::TableEdge> edges_;  // every edge, in the edge mode only
+    std::vector<SeamSide> chosenEdges_;
+    std::optional<SeamSide> pointedEdge_;
     // Where the length labels were painted, for a double-click on one.
     std::vector<std::pair<QRectF, EdgeRef>> lengthLabels_;
     LengthCard* card_ = nullptr;

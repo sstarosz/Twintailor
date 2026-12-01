@@ -221,3 +221,142 @@ TEST_CASE("the seam mode lets go of the panels and takes the Select tool; a tool
     EXPECT((drafting.selection.seams.empty() && drafting.tool == Tool::Scale), "choosing the panel mode lets the seam go and keeps the tool");
     EXPECT(!session.editor().canUndo(), "no mode changes the document");
 }
+
+// #201
+TEST_CASE("edges are picked to replace, to add or to toggle what is selected; edges, panels and seams are not selected together")
+{
+    Row row;
+    const OpRef<Rect> a(row.doc.operations(row.a)[0]), b(row.doc.operations(row.b)[0]);
+    const SeamId seam = row.doc.add(Seam{.a = {row.a, a.right()}, .b = {row.b, b.left()}});
+    Session session(row.doc, Threading::OneStepPerAdvance);
+    Drafting drafting;
+    const SeamSide top{row.a, a.top()}, bottom{row.a, a.bottom()}, other{row.b, b.top()};
+
+    drafting.handle(session, ChooseMode{SelectionMode::Edge});
+    drafting.handle(session, SelectEdges{{top}});
+    drafting.handle(session, SelectEdges{{bottom, other}});
+    EXPECT((drafting.selection.edges == std::vector<SeamSide>{bottom, other}), "Replace leaves only what was picked, on any panels");
+    drafting.handle(session, SelectEdges{{other, top}, Pick::Add});
+    EXPECT((drafting.selection.edges == std::vector<SeamSide>{bottom, other, top}), "Add joins the new one and keeps the one selected");
+    drafting.handle(session, SelectEdges{{other}, Pick::Toggle});
+    EXPECT((drafting.selection.edges == std::vector<SeamSide>{bottom, top}), "Toggle takes out the one selected");
+    drafting.handle(session, SelectEdges{{other}, Pick::Toggle});
+    EXPECT((drafting.selection.edges == std::vector<SeamSide>{bottom, top, other}), "and puts it back");
+    drafting.handle(session, SelectEdges{{}, Pick::Add});
+    EXPECT(drafting.selection.edges.size() == 3, "a box with Add over no edge changes nothing");
+    drafting.handle(session, SelectEdges{{top, {PanelId{999}, a.top()}, {row.b, a.top()}}});
+    EXPECT((drafting.selection.edges == std::vector<SeamSide>{top}), "only an edge that is there is picked");
+
+    drafting.handle(session, SelectPanel{row.a});
+    EXPECT((drafting.selection.edges.empty() && drafting.selection.panel == row.a), "a panel selected lets the edges go");
+    drafting.handle(session, SelectEdges{{top}, Pick::Add});
+    EXPECT((!drafting.selection.panel && drafting.selection.edges.size() == 1), "and edges let the panel go");
+    drafting.handle(session, SelectSeams{{seam}});
+    EXPECT((drafting.selection.edges.empty() && drafting.selection.seams.size() == 1), "as seams do");
+    drafting.handle(session, SelectEdges{{top}});
+    EXPECT(drafting.selection.seams.empty(), "and the other way round");
+    drafting.handle(session, SelectEdges{{}});
+    EXPECT(drafting.selection.edges.empty(), "Replace with none chooses nothing");
+    EXPECT(!session.editor().canUndo(), "selecting changes nothing");
+}
+
+TEST_CASE("the edge mode takes the Select tool and keeps its edges until a gizmo tool or another mode is chosen; Delete does not remove an edge")
+{
+    Row row;
+    const OpRef<Rect> a(row.doc.operations(row.a)[0]);
+    Session session(row.doc, Threading::OneStepPerAdvance);
+    Drafting drafting;
+    drafting.use(Tool::Move);
+    drafting.handle(session, SelectPanel{row.a});
+    drafting.handle(session, ChooseMode{SelectionMode::Edge});
+    EXPECT((drafting.mode() == SelectionMode::Edge && drafting.tool == Tool::Select), "the edge mode, with the Select tool");
+    EXPECT(drafting.selection.panels().empty(), "the panels are let go");
+
+    drafting.handle(session, SelectEdges{{{row.a, a.top()}}});
+    for (const bool wholePanels : {false, true}) {  // from the table and from the 3D view
+        const Outcome refused = drafting.handle(session, DeleteSelection{.wholePanels = wholePanels});
+        EXPECT((refused.refused && refused.notice.contains("Delete does not remove an edge")), "it says so");
+    }
+    EXPECT((!session.editor().canUndo() && drafting.selection.edges.size() == 1), "nothing changes, and the edge stays selected");
+
+    drafting.use(Tool::Point);
+    EXPECT((drafting.mode() == SelectionMode::Edge && drafting.selection.edges.size() == 1), "a drawing tool keeps the mode and the edge");
+    drafting.handle(session, ChooseMode{SelectionMode::Seam});
+    EXPECT(drafting.selection.edges.empty(), "another mode lets the edge go");
+    drafting.handle(session, ChooseMode{SelectionMode::Edge});
+    drafting.handle(session, SelectEdges{{{row.a, a.top()}}});
+    drafting.use(Tool::Rotate);
+    EXPECT((drafting.mode() == SelectionMode::Panel && drafting.selection.edges.empty()), "Rotate works on panels");
+}
+
+TEST_CASE("two selected edges are sewn when the Sew tool is chosen; one is curved, given a length or mirrored across by its tool")
+{
+    Row row;
+    const OpRef<Rect> a(row.doc.operations(row.a)[0]), b(row.doc.operations(row.b)[0]);
+    Session session(row.doc, Threading::OneStepPerAdvance);
+    Drafting drafting;
+    const SeamSide right{row.a, a.right()}, left{row.b, b.left()};
+    const auto choose = [&](std::vector<SeamSide> edges, Tool tool) {
+        drafting.handle(session, ChooseMode{SelectionMode::Edge});
+        drafting.handle(session, SelectEdges{std::move(edges)});
+        drafting.use(tool);
+        return drafting.onSelectedEdges(session.editor().shapes());
+    };
+
+    EXPECT((!choose({right, left}, Tool::Select) && !choose({right, left}, Tool::Curve) && !choose({right, left}, Tool::Point)), "Select and Point do nothing, nor Curve to two");
+    EXPECT((!choose({right}, Tool::Sew) && !choose({}, Tool::Curve) && !choose({right}, Tool::Point)), "Sew needs two edges, and Curve one");
+
+    std::optional<Gesture> act = choose({right, left}, Tool::Sew);
+    REQUIRE((act && std::holds_alternative<SewEdges>(*act)));
+    Outcome done = drafting.handle(session, *act);
+    REQUIRE(session.document().seams().size() == 1);
+    const Seam sewn = session.document().get(session.document().seams()[0]);
+    EXPECT((sewn.a == right && sewn.b == left && !sewn.reversed), "as pieces lying side by side meet");
+    EXPECT((!done.refused && done.notice.contains("twist") && drafting.selection.edges.empty()), "it says how to turn it round, and lets the edges go");
+    done = drafting.handle(session, *choose({right, left}, Tool::Sew));
+    EXPECT((done.refused && drafting.selection.edges.size() == 2), "refused, they stay selected");
+    session.undo();
+
+    act = choose({right}, Tool::Curve);
+    REQUIRE(act.has_value());
+    done = drafting.handle(session, *act);
+    EXPECT(count<Bezier>(session.document(), row.a) == 1, "curved");
+    EXPECT((drafting.mode() == SelectionMode::Panel && drafting.tool == Tool::Select && drafting.selection.panel == row.a),
+           "in the panel mode, where its handles are dragged");
+    EXPECT(done.notice.contains("handles"), "and it says so");
+    done = drafting.handle(session, *choose({right}, Tool::Curve));
+    EXPECT((count<Bezier>(session.document(), row.a) == 1 && drafting.mode() == SelectionMode::Panel), "a free curve already is only shown with its handles");
+    session.undo();
+
+    act = choose({{row.a, a.top()}}, Tool::Length);
+    REQUIRE(act.has_value());
+    done = drafting.handle(session, *act);
+    EXPECT((done.typeLength && done.typeLength->ownLength && drafting.tool == Tool::Select), "a length of its own is there to type");
+    drafting.commitTyping(session);
+    session.undo();
+
+    act = choose({right}, Tool::Mirror);
+    REQUIRE(act.has_value());
+    done = drafting.handle(session, *act);
+    EXPECT((count<Mirror>(session.document(), row.a) == 1 && drafting.selection.panel == row.a && done.notice.contains("Mirrored")), "mirrored across it");
+}
+
+TEST_CASE("a selected edge that is gone counts for nothing, and a mirror refuses a curved one")
+{
+    Row row;
+    const OpRef<Rect> a(row.doc.operations(row.a)[0]), b(row.doc.operations(row.b)[0]);
+    Session session(row.doc, Threading::OneStepPerAdvance);
+    Drafting drafting;
+    drafting.handle(session, ChooseMode{SelectionMode::Edge});
+    drafting.handle(session, SelectEdges{{{row.a, a.right()}, {row.b, b.left()}}});
+    drafting.use(Tool::Sew);
+    REQUIRE(session.run(DeletePanels{{row.b}}).has_value());
+    EXPECT(!drafting.onSelectedEdges(session.editor().shapes()), "one of the two is left: nothing to sew");
+    drafting.forget(session.document());
+    EXPECT(drafting.selection.edges.size() == 1, "the edge of the panel that is gone is let go");
+
+    REQUIRE(session.run(CurveEdge{row.a, a.right()}).has_value());
+    const std::uint64_t before = session.editor().version();
+    const Outcome refused = drafting.handle(session, MirrorAcross{row.a, a.right()});
+    EXPECT((refused.refused && refused.notice.contains("straight") && session.editor().version() == before), "a mirror needs a straight edge");
+}

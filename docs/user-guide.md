@@ -204,14 +204,22 @@ read from a mesh: it is +Z with Y up, and -Y with Z up, as Blender has it.
   scale together (evenly): on the table about the middle of the group, in 3D
   each about its own place.
 - **Selection modes**: below the tools in the toolbox, what a click or a box
-  takes on the table: **panels** (key 1, as the program starts) or **seams**
-  (key 4). In the seam mode a click on a sewn edge, or on the dotted link
-  between the ends of a seam, selects the seam; a box takes the seams whose
-  sewn edges it holds or crosses; Shift or Ctrl adds one or, on a selected one,
-  takes it out. The seam a click would take is lit under the pointer. Escape,
-  with nothing held, goes back to panels, and so do Move, Rotate and Scale.
-  The drawing tools pick what they need in either mode, and the 3D view selects
-  panels in either.
+  takes on the table: **panels** (key 1, as the program starts), **edges**
+  (key 3) or **seams** (key 4). In the edge mode a click on an edge selects it,
+  and a box takes the edges wholly inside it. In the seam mode a click on a
+  sewn edge, or on the dotted link between the ends of a seam, selects the
+  seam; a box takes the seams whose sewn edges it holds or crosses. In both,
+  Shift or Ctrl adds one or, on a selected one, takes it out, and what a click
+  would take is lit under the pointer. Escape, with nothing held, goes back to
+  panels, and so do Move, Rotate and Scale, and the Curve and Point tools once
+  there is a handle or a corner to drag. The drawing tools pick what they need
+  in every mode, and the 3D view selects panels in every one.
+- **Selected edges** are thick and amber on the table, on one panel or on
+  several. With two selected, the Sew tool's key (S) sews them as pieces lying
+  side by side meet; if the wrong ends meet, twist the seam on its card. With
+  one selected, V curves it and shows its handles, M mirrors the panel across
+  it (a straight edge), and the Length tool on the shelf opens its length to
+  type. Delete does not remove an edge.
 - **Selected seams** are amber on the table and in 3D, their rows are marked in
   the Outliner, and the Attribute Editor shows their cards, where each can be
   twisted, switched off or removed. While the pointer is on a seam's card, its two edges are lit on the

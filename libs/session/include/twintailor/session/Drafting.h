@@ -45,15 +45,21 @@ struct SelectPanel {
     std::optional<PanelId> panel;  // empty: clicked on nothing
     Pick how = Pick::Replace;
 };
-// Seams chosen: a click or a box on the table, or a row in the Outliner. Panels
-// and seams are not selected together: choosing one kind lets go of the other.
+// Edges chosen by a click or a box on the table, each with its panel, on one
+// panel or on several. Panels, edges and seams are not selected together:
+// choosing one kind lets go of the others. Replace with none chooses nothing.
+struct SelectEdges {
+    std::vector<SeamSide> edges;
+    Pick how = Pick::Replace;
+};
+// Seams chosen: a click or a box on the table, or a row in the Outliner.
 // Replace with none chooses nothing.
 struct SelectSeams {
     std::vector<SeamId> seams;
     Pick how = Pick::Replace;
 };
-// A selection mode chosen. What the other mode had selected is let go; with
-// seams, the tool is Select, as the others work on panels.
+// A selection mode chosen. What the other modes had selected is let go; with
+// edges or seams, the tool is Select, as the gizmo tools work on panels.
 struct ChooseMode {
     SelectionMode mode{};
 };
@@ -204,7 +210,8 @@ struct DeletePanel {
 };
 // What Delete does: the selected seams go; else the selected corners that were
 // added with the Point tool go (their layer is dropped); with no corner
-// selected, the selected panels go. Each is one undo step.
+// selected, the selected panels go. Each is one undo step. With edges
+// selected nothing goes, and the outcome says what to do.
 struct DeleteSelection {
     bool wholePanels = false;  // ignore selected corners: the 3D view shows none
 };
@@ -235,7 +242,7 @@ struct CancelDrag {};
 using Gesture = std::variant<SelectPanel, MovePanel, MoveCorner, MoveHandle, DrawRect, DrawCircle, PlaceRing, BendEdge,
                              DrawLine, CutAway, SplitAt, MirrorAcross, EditLength, UseShapeLength, RotatePanel, SelectCorners, SewEdges, AddPointOn,
                              ScalePanel, MoveInSpace, TurnInSpace, AddBeside, DeletePanel, DeleteSelection, CopySelection, DuplicateSelection, PastePanel, SelectPanels,
-                             SewAsSource, SelectSeams, ChooseMode, CancelDrag>;
+                             SewAsSource, SelectEdges, SelectSeams, ChooseMode, CancelDrag>;
 
 // What a gesture came to, beyond the document: words for the help line, and
 // what the window should do next.
@@ -281,6 +288,7 @@ public:
         std::vector<CornerRef> corners;  // of `panel`
         std::vector<PanelId> others;
         std::vector<SeamId> seams{};  // the selected seams; there are none while a panel is selected
+        std::vector<SeamSide> edges{};  // the selected edges, as a seam names a panel's edge; none while a panel is
         // Every selected panel, `panel` first.
         std::vector<PanelId> panels() const;
         bool has(PanelId candidate) const;
@@ -292,6 +300,10 @@ public:
     // A tool chosen. One with a gizmo works on panels, so it chooses that mode.
     void use(Tool chosen);
     SelectionMode mode() const { return mode_; }
+    // What the tool in use does to the selected edges as soon as it is chosen, for a window to
+    // hand back to handle(): Sew sews two; Curve, Length and Mirror act on one. Empty: nothing,
+    // and the tool waits for its clicks. `shapes` are the panels as they are now.
+    std::optional<Gesture> onSelectedEdges(const Result& shapes) const;
     // The panels Paste would copy, if any were copied. A new Drafting (a new
     // document) has none.
     const std::vector<PanelId>& copied() const { return copied_; }
@@ -314,7 +326,7 @@ private:
     Outcome on(Session&, const CutAway&);
     Outcome on(Session&, const SplitAt&);
     Outcome on(Session&, const MirrorAcross&);
-    static Outcome on(Session&, const SewEdges&);
+    Outcome on(Session&, const SewEdges&);
     Outcome on(Session&, const EditLength&);
     Outcome on(Session&, const UseShapeLength&);
     Outcome on(Session&, const MoveInSpace&);
@@ -326,11 +338,14 @@ private:
     Outcome on(Session&, const DuplicateSelection&);
     Outcome on(Session&, const PastePanel&);
     Outcome on(Session&, const SewAsSource&) const;
+    Outcome on(Session&, const SelectEdges&);
     Outcome on(Session&, const SelectSeams&);
     Outcome on(Session&, const ChooseMode&);
-    // The mode is `chosen`, and what the other had selected is let go.
+    // The mode is `chosen`, and what the others had selected is let go.
     void enter(SelectionMode chosen);
     Outcome on(Session&, const CancelDrag&);
+    // Whether this edge is one of the selected ones.
+    bool picked(PanelId panel, const EdgeRef& edge) const;
     // `panel` joins the selection as the one shown, or goes out of it; the others stay.
     void join(PanelId panel);
     void drop(PanelId panel);

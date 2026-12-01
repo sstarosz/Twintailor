@@ -12,14 +12,18 @@ the table would mean a panel's edge and a seam at once.
 ## Decision
 
 - The table has selection modes, shown in the toolbox, each with a key: panels
-  (1) and seams (4) now, corners and edges to follow. A click or a box takes
+  (1), edges (3) and seams (4) now, corners to follow. A click or a box takes
   only what the mode names.
 - The panel mode is the one the program starts in, and in it the table works as
   it did before there were modes.
 - In another mode, what a click would take is lit under the pointer, the help
   line names the mode, and Escape goes back to panels. A tool with a gizmo goes
   back to panels too.
-- The drawing tools pick what they need in every mode.
+- The drawing tools pick what they need in every mode. One that leaves handles
+  or a new corner to drag, as Curve and Point do, goes to the panel mode, which
+  has them.
+- A tool chosen while edges are selected acts on them at once: Sew on two,
+  Curve, Length and Mirror on one.
 - Delete removes what is selected, whatever the mode. Choosing a mode lets go of
   what the other had selected, so that Delete does not remove something the mode
   does not show.
