@@ -123,7 +123,7 @@ Shelf::Shelf(QWidget* parent) : QWidget(parent) {
     });
     reset_ = new QAction(icon(Icon::Reset), "Reset the cloth", this);
     reset_->setToolTip("Reset the cloth  ·  drop it again from where the panels are placed");
-    resetSelected_ = new QAction(icon(Icon::Reset, theme::quiet), "Reset the selected panels", this);
+    resetSelected_ = new QAction(icon(Icon::ResetSelected), "Reset the selected panels", this);
     resetSelected_->setToolTip("Reset the selected panels  ·  drop only their cloth again from where they are placed;\nthe other panels keep their drape");
     resetSelected_->setEnabled(false);
 

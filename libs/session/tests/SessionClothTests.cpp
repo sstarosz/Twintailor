@@ -737,3 +737,26 @@ TEST_CASE("resetting panels that have no cloth does nothing, and every panel the
     REQUIRE(session.run(ResetCloth{.panels = {two.start.panel, two.other}}));
     EXPECT(!session.clothShown(), "naming them all takes the whole cloth off");
 }
+
+// #212
+TEST_CASE("resetting the cloth of one panel while the cloth plays leaves the panel flat at once, with nothing run on after it")
+{
+    Pair two;
+    Session session(two.start.doc, Threading::OwnThread);
+    session.simulate(true);
+    for (int round = 0; round < 300 && !(session.clothShown() && session.cloth().mesh->panels.size() == 2 && !session.cloth().sewing); ++round) {
+        std::this_thread::sleep_for(std::chrono::milliseconds(20));
+        session.update();
+    }
+    REQUIRE((session.clothShown() && session.simulating()));
+    const auto& panels = session.cloth().mesh->panels;
+    const std::size_t other = static_cast<std::size_t>(std::ranges::find(panels, two.other, &sim::PanelMesh::panel) - panels.begin());
+    const sim::Placement arranged = sim::arranged(session.document(), *session.cloth().mesh);
+
+    REQUIRE(session.run(ResetCloth{.panels = {two.other}}));
+    std::this_thread::sleep_for(std::chrono::milliseconds(200));  // a thread still running would step the cloth several times
+    session.update();
+    EXPECT(!session.simulating(), "the cloth is paused");
+    REQUIRE((session.clothShown() && session.cloth().positions.size() > other));
+    EXPECT(furthest({session.cloth().positions[other]}, {arranged[other]}) == 0.0, "the panel is flat where it is arranged");
+}

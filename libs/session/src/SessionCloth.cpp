@@ -100,9 +100,9 @@ bool Session::resetPanels(const std::vector<PanelId>& panels) {
 
     state_->held.reset();
     state_->pull.reset();
+    pauseForChange();  // now: a cloth that still runs would step on from the place it is put, and the panel would not be flat
     state_->simulation->restore(mesh, positions, time, true, draped);
     state_->clothPlaced = state_->mesher.places();
-    simulate(false);
     holdAsTold(std::move(mesh), std::move(positions), time, true, std::move(draped));
     return true;
 }
