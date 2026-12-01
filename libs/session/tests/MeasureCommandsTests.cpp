@@ -95,7 +95,7 @@ TEST_CASE("another avatar of the same shape is measured at once; on another shap
 }
 
 // #250
-TEST_CASE("a parameter made of a measurement follows it when it is placed again or the body is measured again")
+TEST_CASE("a parameter that uses a measurement follows it when it is placed again or the body is measured again")
 {
     const auto thin = limb(8);
     Document doc;
@@ -105,14 +105,9 @@ TEST_CASE("a parameter made of a measurement follows it when it is placed again 
     const auto made = editor.run(AddMeasurement{.at = onItsSide(*thin)});
     REQUIRE(made);
 
-    const auto parameter = editor.run(ParameterFromMeasurement{made->measurement});
+    const auto parameter = editor.run(AddParameter{.name = "girth", .value = Expr(made->measurement)});
     REQUIRE(parameter);
-    const Parameter& taken = editor.document().get(parameter->parameter);
-    EXPECT((taken.name == "measure1_size" && taken.unit == Unit::Length), "named after the measurement, a length");
     EXPECT_NEAR((editor.shapes()[parameter->parameter]), (roundOf(8, 64)), "worth how far round the limb is");
-    const auto second = editor.run(ParameterFromMeasurement{made->measurement});
-    REQUIRE(second);
-    EXPECT(editor.document().get(second->parameter).name == "measure1_size2", "a second gets the next free name");
 
     OpRef<Rect> rect;
     REQUIRE(editor.change([&](Document& d) { rect = d.add(band, Rect{.width = Expr(made->measurement), .height = 4_cm}); }));
@@ -165,7 +160,7 @@ TEST_CASE("a measurement removed leaves a formula that used it without a value, 
     Editor editor(doc);
     const auto made = editor.run(AddMeasurement{.at = onItsSide(*thin)});
     REQUIRE(made);
-    const auto parameter = editor.run(ParameterFromMeasurement{made->measurement});
+    const auto parameter = editor.run(AddParameter{.name = "girth", .value = Expr(made->measurement)});
     REQUIRE(parameter);
     REQUIRE(editor.run(RemoveMeasurement{made->measurement}));
     EXPECT(editor.shapes().failed(parameter->parameter), "the parameter has no value, shown and not refused");

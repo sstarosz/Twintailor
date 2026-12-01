@@ -2,9 +2,9 @@
 // The document's parameters: a name and a value with its unit each, a
 // formula in teal, a bin to remove one, and a parameter's problem in red
 // under it. Below them the measurements of the body, if any: a name, how far
-// round, how the tape lies, a button that makes a parameter of it and a bin
-// each; one that is to be placed again on a new body says so and has a button
-// for that. Typing and clicking are only
+// round, how the tape lies and a bin each; one that is to be placed again on a
+// new body says so and has a button for that. A formula uses a measurement by
+// its name, as it uses a parameter. Typing and clicking are only
 // reported.
 //
 //   parameters->show(doc, shapes);
@@ -44,7 +44,6 @@ public:
     QLabel* lengthLabel(MeasurementId measurement) const;
     QComboBox* lieChoice(MeasurementId measurement) const;
     QToolButton* placeButton(MeasurementId measurement) const;
-    QToolButton* parameterButton(MeasurementId measurement) const;
     QToolButton* removeButton(MeasurementId measurement) const;
 
 signals:
@@ -56,7 +55,6 @@ signals:
     void measurementRenamed(twintailor::MeasurementId measurement, QString name);
     void lieChosen(twintailor::MeasurementId measurement, twintailor::TapeLie lie);
     void placeRequested(twintailor::MeasurementId measurement);
-    void parameterRequested(twintailor::MeasurementId measurement);
     void measurementRemoved(twintailor::MeasurementId measurement);
     // The measurement whose row the pointer is on; none: on no row.
     void measurementPointed(std::optional<twintailor::MeasurementId> measurement);
@@ -73,7 +71,6 @@ private:
         QLabel* length = nullptr;
         QComboBox* lie = nullptr;
         QToolButton* place = nullptr;
-        QToolButton* parameter = nullptr;
         QToolButton* bin = nullptr;
     };
     std::vector<MeasureRow> measures_;

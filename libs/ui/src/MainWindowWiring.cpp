@@ -159,9 +159,6 @@ void MainWindow::connectParts() {
         answer(session_.run(session::PlaceMeasurement{measurement, *doc.get(measurement).at, lie}));
     });
     connect(parameters_, &ParametersPanel::placeRequested, this, [this](MeasurementId measurement) { on(session::PlaceAgain{measurement}); });
-    connect(parameters_, &ParametersPanel::parameterRequested, this, [this](MeasurementId measurement) {
-        if (session_.document().contains(measurement)) answer(session_.run(session::ParameterFromMeasurement{measurement}));
-    });
     connect(parameters_, &ParametersPanel::measurementRemoved, this, [this](MeasurementId measurement) {
         if (session_.document().contains(measurement)) answer(session_.run(session::RemoveMeasurement{measurement}));
     });

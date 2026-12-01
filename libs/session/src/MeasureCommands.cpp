@@ -53,12 +53,4 @@ std::expected<Nothing, std::string> RemoveMeasurement::apply(Document& doc, cons
     return Nothing{};
 }
 
-std::expected<ParameterFromMeasurement::Done, std::string> ParameterFromMeasurement::apply(Document& doc, const Result&) const {
-    const std::string base = doc.get(measurement).name + "_size";
-    const std::string name = nameProblem(doc, base, "parameter").empty()
-                                 ? base
-                                 : firstFreeNumbered(base, 2, [&](const std::string& free) { return !nameProblem(doc, free, "parameter").empty(); });
-    return Done{doc.add(Parameter{.name = name, .value = Expr(measurement), .unit = Unit::Length})};
-}
-
 } // namespace twintailor::session

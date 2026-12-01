@@ -49,7 +49,7 @@ using DocumentCommand = std::variant<SetField, MoveCorners, DuplicatePanels, Del
                                      MoveCurveHandle, AddCorner, AddLine, CutPanel, SplitPanel, AddMirror, AddLayer, RemoveLayer, SwitchLayer,
                                      MoveLayer, SetReference, SetCutSide, SetMirrorLast, SetInstanceMirrored, BakePanel, AddSeam, SetSeamReversed,
                                      SwitchSeam, RemoveSeam, SewInstances, RenamePanel, SetConstruction, SetParticleDistance, AddParameter, RenameParameter,
-                                     RemoveParameter, SetAvatar, AddMeasurement, PlaceMeasurement, RenameMeasurement, RemoveMeasurement, ParameterFromMeasurement>;
+                                     RemoveParameter, SetAvatar, AddMeasurement, PlaceMeasurement, RenameMeasurement, RemoveMeasurement>;
 
 template <class C>
 concept DocumentChange = isAlternative<C, DocumentCommand>;

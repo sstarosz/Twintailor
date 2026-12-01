@@ -27,8 +27,8 @@ the artist brings. A button that read one girth of one body would not serve.
   works the outlines out again only when a measurement that is used is another
   length. The drape is not reset for a measurement nothing uses.
 - A measurement and a parameter cannot share a name: formulas could not tell
-  them apart. The **Parameter** button makes a parameter named after the
-  measurement with "_size" on.
+  them apart. There is no parameter made of a measurement: the measurement,
+  listed with the parameters, is used by its own name.
 - A measurement that waits to be placed gives its last length to formulas; the
   pattern does not jump when an avatar is put on.
 

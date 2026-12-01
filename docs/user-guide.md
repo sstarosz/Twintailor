@@ -61,10 +61,9 @@ itself. On any other it keeps its name and last length, shown greyed, until its
 **Place** button and a click on the new body say where it is measured.
 
 **Using a measurement.** A measurement's name stands for its length in cm in
-any formula, as a parameter's does: `hip / 4 + ease`. The **Parameter** button
-on its row makes a parameter of it (`hip_size`), which can be used and renamed
-like any other. Whatever uses it follows when the body is measured again or the
-measurement is placed again. A parameter and a measurement cannot have the same
+any formula, as a parameter's does: `hip / 4 + ease`. Rename it under
+Parameters to a name that suits the formula. Whatever uses it follows when the
+body is measured again or the measurement is placed again. A parameter and a measurement cannot have the same
 name. A measurement that is removed leaves what used it without a value, which
 is said, as when a parameter is removed; undo brings it back.
 

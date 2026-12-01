@@ -68,19 +68,4 @@ struct RemoveMeasurement {
     std::expected<Done, std::string> apply(Document& doc, const Result& before) const;
 };
 
-// A new parameter whose value is a measurement's length, named after it with
-// "_size" on, the first free: "hip" gives "hip_size". It follows the measurement
-// when that is measured again.
-struct ParameterFromMeasurement {
-    static constexpr std::string_view logName = "ParameterFromMeasurement";
-
-    MeasurementId measurement;
-
-    struct Done {
-        Param parameter;
-    };
-    static constexpr ChangeRules rules() { return {}; }
-    std::expected<Done, std::string> apply(Document& doc, const Result& before) const;
-};
-
 } // namespace twintailor::session
