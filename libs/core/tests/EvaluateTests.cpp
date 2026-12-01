@@ -990,3 +990,28 @@ TEST_CASE("a result too large to be a number is an error, and baking never saves
     CHECK(bake(doc, panel) == 0);
     CHECK(std::holds_alternative<SavedScene>(fromText(toText(doc))));
 }
+
+// #250
+TEST_CASE("a parameter takes its value from a measurement, and says so when the measurement is gone")
+{
+    Document doc;
+    const MeasurementId hip = doc.add(Measurement{.name = "hip", .length = 96.5});
+    const MeasurementId unused = doc.add(Measurement{.name = "calf", .length = 35.0});
+    const Param half = doc.add(Parameter{.name = "half", .value = Expr(hip) / 2});
+
+    Result result = evaluate(doc);
+    EXPECT_NEAR(result[half], (48.25), "half of the measured length");
+    EXPECT_NEAR((valueOf(Expr(hip) + 4, result).value()), (100.5), "a formula worked out from the result");
+    EXPECT((result.measurements.size() == 2 && result.measurements[0].used && !result.measurements[1].used), "the one a formula reached is marked");
+    static_cast<void>(unused);
+
+    doc.set(hip, Measurement{.name = "hip", .length = 100.0});
+    EXPECT_NEAR((evaluate(doc)[half]), (50.0), "it follows the measurement");
+
+    doc.remove(hip);
+    result = evaluate(doc);
+    EXPECT(result.failed(half), "no value once the measurement is gone");
+    EXPECT(!valueOf(Expr(hip), result).has_value(), "nor from the result");
+    REQUIRE(!result.errors.empty());
+    EXPECT(result.errors[0].message.find("measurement that no longer exists") != std::string::npos, "and it says why");
+}

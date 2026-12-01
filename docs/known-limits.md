@@ -205,7 +205,8 @@ What comes next is in the [roadmap](../ROADMAP.md).
 
 - A measurement is the way round only: no length along the body, and no
   straight distance.
-- It cannot be used in a formula yet.
+- A measurement that is to be placed again on a new body is used in formulas
+  with the length it had, until it is placed.
 - Its number is listed under Parameters and said on the help line; none is
   written on the body.
 - A level tape near the armpits goes round the arms too, where they join the

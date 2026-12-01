@@ -6593,3 +6593,50 @@ TEST_CASE("with the Measure tool a click on the body measures round it; the list
     w.window.tick();
     EXPECT(!w.doc().get(waist).at, "one undo step");
 }
+
+// #250
+TEST_CASE("a measurement becomes a parameter that follows it when the body is measured again", "[qt]")
+{
+    Window w;
+    SpaceView& space = *w.window.space();
+    ParametersPanel& panel = *w.window.parameters();
+    w.window.shelf()->action(Tool::Measure)->trigger();
+    const std::optional<render::PicturePoint> at = render::pictureOf(space.view(), {0.0, 102.0, 12.0});
+    REQUIRE(at.has_value());
+    space.press(onView(space, *at), Qt::LeftButton, {});
+    space.release(Qt::LeftButton);
+    w.window.tick();
+    REQUIRE(w.doc().measurements().size() == 1);
+    const MeasurementId waist = w.doc().measurements().front();
+    const std::size_t parameters = w.doc().parameters().size();
+
+    REQUIRE(panel.parameterButton(waist) != nullptr);
+    panel.parameterButton(waist)->click();
+    w.window.tick();
+    REQUIRE(w.doc().parameters().size() == parameters + 1);
+    const Param made = w.doc().parameters().back();
+    EXPECT(w.doc().get(made).name == "measure1_size", "named after the measurement");
+    EXPECT(panel.field(made)->text() == "= measure1", "and shown as the formula it is");
+    EXPECT_NEAR((w.window.session().editor().shapes()[made]), (w.doc().get(waist).length), "worth how far round it is");
+
+    // A formula typed by the measurement's name is taken as well.
+    type(panel.field(made), "= measure1 / 2 + 1");
+    EXPECT_NEAR((w.window.session().editor().shapes()[made]), (w.doc().get(waist).length / 2 + 1), "typed with the measurement's name");
+
+    // On a body of another shape the measurement is placed again, and the parameter follows.
+    QTemporaryDir folder(QCoreApplication::applicationDirPath() + "/twintailor-measure-XXXXXX");
+    REQUIRE(folder.isValid());
+    REQUIRE(w.window.loadAvatar(cubeFile(folder)));
+    w.waitForTheBody();
+    QApplication::processEvents();
+    panel.placeButton(waist)->click();
+    w.window.tick();
+    space.frame();
+    const std::optional<render::PicturePoint> onCube = render::pictureOf(space.view(), {0.0, 10.0, 10.0});
+    REQUIRE(onCube.has_value());
+    space.press(onView(space, *onCube), Qt::LeftButton, {});
+    space.release(Qt::LeftButton);
+    w.window.tick();
+    EXPECT_NEAR(w.doc().get(waist).length, 80.0, "round a cube of 20 cm");
+    EXPECT_NEAR((w.window.session().editor().shapes()[made]), (41.0), "the parameter follows");
+}

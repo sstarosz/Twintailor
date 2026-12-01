@@ -139,13 +139,17 @@ void ParametersPanel::showMeasurements(const Document& doc) {
             made.place->setText("Place");
             made.place->setToolTip("The avatar has another shape: click, then click the body where this is measured");
             connect(made.place, &QToolButton::clicked, this, [this, id] { emit placeRequested(id); });
+            made.parameter = new QToolButton(made.row);
+            made.parameter->setText("Parameter");
+            made.parameter->setToolTip("Make a parameter of this length, to use in formulas. It follows when the body is measured again");
+            connect(made.parameter, &QToolButton::clicked, this, [this, id] { emit parameterRequested(id); });
             made.bin = new QToolButton(made.row);
             made.bin->setIcon(icon(Icon::Delete, theme::quiet));
             made.bin->setToolTip("Remove this measurement");
             made.bin->setAutoRaise(true);
             connect(made.bin, &QToolButton::clicked, this, [this, id] { emit measurementRemoved(id); });
             across->addWidget(made.name, 1);
-            for (QWidget* widget : std::initializer_list<QWidget*>{made.length, made.lie, made.place, made.bin}) across->addWidget(widget);
+            for (QWidget* widget : std::initializer_list<QWidget*>{made.length, made.lie, made.place, made.parameter, made.bin}) across->addWidget(widget);
             measured_->addWidget(made.row);
             measures_.push_back(made);
         }
@@ -182,6 +186,11 @@ QComboBox* ParametersPanel::lieChoice(MeasurementId measurement) const {
 QToolButton* ParametersPanel::placeButton(MeasurementId measurement) const {
     const MeasureRow* row = findBy(measures_, measurement, &MeasureRow::measurement);
     return row ? row->place : nullptr;
+}
+
+QToolButton* ParametersPanel::parameterButton(MeasurementId measurement) const {
+    const MeasureRow* row = findBy(measures_, measurement, &MeasureRow::measurement);
+    return row ? row->parameter : nullptr;
 }
 
 QToolButton* ParametersPanel::removeButton(MeasurementId measurement) const {

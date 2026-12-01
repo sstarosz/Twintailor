@@ -8,12 +8,13 @@
 namespace twintailor {
 
 struct ExprNode {
-    enum class Kind { Number, Parameter, Add, Subtract, Multiply, Divide, Negate, Min, Max, Abs };
+    enum class Kind { Number, Parameter, Measurement, Add, Subtract, Multiply, Divide, Negate, Min, Max, Abs };
 
     Kind kind = Kind::Number;
     double number = 0.0;  // Kind::Number
     Param parameter;      // Kind::Parameter
     std::shared_ptr<const ExprNode> a, b;
+    MeasurementId measurement;  // Kind::Measurement
 };
 
 struct ExprAccess {

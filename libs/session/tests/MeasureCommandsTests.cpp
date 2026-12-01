@@ -93,3 +93,81 @@ TEST_CASE("another avatar of the same shape is measured at once; on another shap
     EXPECT((!waiting.at && waiting.length == thicker.length && waiting.name == "measure1"), "another mesh: it keeps its length and is to be placed");
     EXPECT((editor.undo() && editor.document().get(made->measurement).at.has_value()), "undo has it placed again");
 }
+
+// #250
+TEST_CASE("a parameter made of a measurement follows it when it is placed again or the body is measured again")
+{
+    const auto thin = limb(8);
+    Document doc;
+    doc.setAvatar(thin);
+    const PanelId band = doc.add(Panel{.name = "band"});
+    Editor editor(doc);
+    const auto made = editor.run(AddMeasurement{.at = onItsSide(*thin)});
+    REQUIRE(made);
+
+    const auto parameter = editor.run(ParameterFromMeasurement{made->measurement});
+    REQUIRE(parameter);
+    const Parameter& taken = editor.document().get(parameter->parameter);
+    EXPECT((taken.name == "measure1_size" && taken.unit == Unit::Length), "named after the measurement, a length");
+    EXPECT_NEAR((editor.shapes()[parameter->parameter]), (roundOf(8, 64)), "worth how far round the limb is");
+    const auto second = editor.run(ParameterFromMeasurement{made->measurement});
+    REQUIRE(second);
+    EXPECT(editor.document().get(second->parameter).name == "measure1_size2", "a second gets the next free name");
+
+    OpRef<Rect> rect;
+    REQUIRE(editor.change([&](Document& d) { rect = d.add(band, Rect{.width = Expr(made->measurement), .height = 4_cm}); }));
+    EXPECT_NEAR((editor.shapes()[band].length(rect.bottom())), (roundOf(8, 64)), "a field takes the measurement too");
+
+    const std::uint64_t before = editor.shapesVersion();
+    REQUIRE(editor.run(SetAvatar{limb(11)}));
+    EXPECT(editor.shapesVersion() > before, "a body that measures otherwise works the outlines out again");
+    EXPECT_NEAR((editor.shapes()[parameter->parameter]), (roundOf(11, 64)), "the parameter follows");
+    EXPECT_NEAR((editor.shapes()[band].length(rect.bottom())), (roundOf(11, 64)), "and so does the outline");
+    EXPECT((editor.undo() && std::abs(editor.shapes()[parameter->parameter] - roundOf(8, 64)) < 0.1), "undo has it back");
+}
+
+TEST_CASE("a measurement that nothing uses leaves the outlines alone when the body changes")
+{
+    const auto thin = limb(8);
+    Document doc;
+    doc.setAvatar(thin);
+    Editor editor(doc);
+    REQUIRE(editor.run(AddMeasurement{.at = onItsSide(*thin)}));
+    const std::uint64_t shapes = editor.shapesVersion();
+    REQUIRE(editor.run(SetAvatar{limb(11)}));
+    EXPECT(editor.shapesVersion() == shapes, "no outline is worked out again");
+}
+
+TEST_CASE("a measurement and a parameter cannot share a name, since formulas use both by name")
+{
+    const auto thin = limb(8);
+    Document doc;
+    doc.setAvatar(thin);
+    doc.add(Parameter{.name = "measure1", .value = 5_cm});
+    Editor editor(doc);
+    const auto made = editor.run(AddMeasurement{.at = onItsSide(*thin)});
+    REQUIRE(made);
+    EXPECT(editor.document().get(made->measurement).name == "measure2", "a new one skips the name a parameter has");
+
+    const auto taken = editor.run(RenameMeasurement{made->measurement, "measure1"});
+    EXPECT((!taken && taken.error().find("already a parameter named 'measure1'") != std::string::npos), "not renamed to a parameter's name");
+    const auto untypable = editor.run(RenameMeasurement{made->measurement, "upper arm"});
+    EXPECT((!untypable && untypable.error().find("can't be a measurement name") != std::string::npos), "nor to a name formulas cannot use");
+    const auto parameter = editor.run(RenameParameter{editor.document().parameters().front(), "measure2"});
+    EXPECT((!parameter && parameter.error().find("already a measurement named 'measure2'") != std::string::npos), "and a parameter not to a measurement's");
+}
+
+TEST_CASE("a measurement removed leaves a formula that used it without a value, and undo brings it back")
+{
+    const auto thin = limb(8);
+    Document doc;
+    doc.setAvatar(thin);
+    Editor editor(doc);
+    const auto made = editor.run(AddMeasurement{.at = onItsSide(*thin)});
+    REQUIRE(made);
+    const auto parameter = editor.run(ParameterFromMeasurement{made->measurement});
+    REQUIRE(parameter);
+    REQUIRE(editor.run(RemoveMeasurement{made->measurement}));
+    EXPECT(editor.shapes().failed(parameter->parameter), "the parameter has no value, shown and not refused");
+    EXPECT((editor.undo() && !editor.shapes().failed(parameter->parameter)), "undo has it");
+}

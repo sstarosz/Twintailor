@@ -98,6 +98,13 @@ std::shared_ptr<const Result> outlinesOf(const Document& doc) {
     return shapes;
 }
 
+// A measurement that a formula used is gone from `next`, or is another length.
+bool usedMeasurementChanged(const Result& before, const Document& next) {
+    return std::ranges::any_of(before.measurements, [&](const MeasurementValue& was) {
+        return was.used && (!next.contains(was.measurement) || next.get(was.measurement).length != was.length);
+    });
+}
+
 } // namespace
 
 Editor::Editor(Document document) : document_(std::move(document)), shapes_(std::make_shared<const Result>(evaluate(document_))) {
@@ -129,7 +136,7 @@ std::expected<void, std::string> Editor::make(const Document& from, const std::s
         return std::unexpected(std::string(problem.what()));
     }
     std::shared_ptr<const Result> shapes = before;
-    if (rules.touches == Touches::Shapes) {
+    if (rules.touches == Touches::Shapes || (rules.touches == Touches::Measurements && usedMeasurementChanged(*before, next))) {
         shapes = std::make_shared<const Result>(evaluate(next));
         if (shapes->outOfMemory) return std::unexpected(noMemory);  // whatever the rules: there are no outlines
         if (rules.ifItBreaks == IfItBreaks::Refuse)

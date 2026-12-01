@@ -33,19 +33,21 @@ Value finite(double number) {
 }
 
 // What a formula comes to. `parameter` says what one of its parameters does;
-// the first thing without a value is what the whole formula reports.
-template <class Parameter>
-Value compute(const ExprNode& n, const Parameter& parameter) {
+// the first thing without a value is what the whole formula reports. `measured`
+// says what one of its measurements comes to.
+template <class Parameter, class Measured>
+Value compute(const ExprNode& n, const Parameter& parameter, const Measured& measured) {
     using Kind = ExprNode::Kind;
     if (n.kind == Kind::Number) return finite(n.number);
     if (n.kind == Kind::Parameter) return parameter(n.parameter);
+    if (n.kind == Kind::Measurement) return measured(n.measurement);
 
-    const Value a = compute(*n.a, parameter);
+    const Value a = compute(*n.a, parameter, measured);
     if (!a) return a;
     if (n.kind == Kind::Negate) return -*a;
     if (n.kind == Kind::Abs) return std::abs(*a);
 
-    const Value b = compute(*n.b, parameter);
+    const Value b = compute(*n.b, parameter, measured);
     if (!b) return b;
     switch (n.kind) {
     case Kind::Add: return finite(*a + *b);
@@ -65,6 +67,7 @@ public:
         parameters_.reserve(entries.size());
         for (std::size_t i = 0; i < entries.size(); ++i) parameters_.push_back({entries[i].id, i, State::Pending, 0.0});
         std::ranges::sort(parameters_, {}, idNumber);
+        for (const MeasurementId m : doc.measurements()) result_.measurements.push_back({m, doc.get(m).length, false});
         for (const PanelId p : doc.panels()) panels_.push_back({p, State::Pending, {}});
     }
 
@@ -125,6 +128,16 @@ private:
         if (quiet_ == 0) result_.errors.push_back({op, std::move(message)});
     }
 
+    // ---- Measurements ----
+
+    // What a formula that uses the measurement gets; the measurement is marked as used.
+    Value measured(MeasurementId m) {
+        MeasurementValue* const found = findBy(result_.measurements, m, &MeasurementValue::measurement);
+        if (!found) return fail("refers to a measurement that no longer exists");
+        found->used = true;
+        return found->length;
+    }
+
     // ---- Parameters ----
 
     // The parameter's state; nullptr when the document has no such parameter.
@@ -162,12 +175,15 @@ private:
             ParameterState& s = *waiting.back();
             s.state = State::Running;
             ParameterState* needed = nullptr;
-            const Value v = compute(ExprAccess::node(parameterOf(s).value), [&](Param p) -> Value {
-                ParameterState* other = stateOf(p);
-                if (!other || other->state != State::Pending) return asItStands(p);
-                needed = other;
-                return fail({});  // gives this formula up until that one is worked out
-            });
+            const Value v = compute(
+                ExprAccess::node(parameterOf(s).value),
+                [&](Param p) -> Value {
+                    ParameterState* other = stateOf(p);
+                    if (!other || other->state != State::Pending) return asItStands(p);
+                    needed = other;
+                    return fail({});  // gives this formula up until that one is worked out
+                },
+                [&](MeasurementId m) { return measured(m); });
             if (needed) {
                 waiting.push_back(needed);
                 continue;
@@ -186,7 +202,8 @@ private:
     // ---- Expressions ----
 
     Value eval(const Expr& e) {
-        return compute(ExprAccess::node(e), [&](Param p) { return valueOf(p); });
+        return compute(
+            ExprAccess::node(e), [&](Param p) { return valueOf(p); }, [&](MeasurementId m) { return measured(m); });
     }
 
     // The values of an operation's formula fields, in fields() order, checked
@@ -507,10 +524,16 @@ const Pattern& Result::operator[](PanelId panel) const {
 }
 
 std::optional<double> valueOf(const Expr& expr, const Result& result) {
-    const Value value = compute(ExprAccess::node(expr), [&](Param parameter) -> Value {
-        if (const ParameterValue* v = findBy(result.values, parameter, &ParameterValue::parameter)) return v->value;
-        return fail("refers to a parameter that has no value");
-    });
+    const Value value = compute(
+        ExprAccess::node(expr),
+        [&](Param parameter) -> Value {
+            if (const ParameterValue* v = findBy(result.values, parameter, &ParameterValue::parameter)) return v->value;
+            return fail("refers to a parameter that has no value");
+        },
+        [&](MeasurementId measurement) -> Value {
+            if (const MeasurementValue* v = findBy(result.measurements, measurement, &MeasurementValue::measurement)) return v->length;
+            return fail("refers to a measurement that no longer exists");
+        });
     return value ? std::optional<double>(*value) : std::nullopt;
 }
 

@@ -816,3 +816,20 @@ TEST_CASE("measurements are saved with their spots; one to be placed again is sa
     EXPECT(refused("measure 1 \"a\" level 3 0 0.5"), "a spot that is cut short");
     EXPECT(refused("measure 1 \"a\" level nan"), "a length that is no number");
 }
+
+// #250
+TEST_CASE("a parameter that takes its value from a measurement is saved and read back")
+{
+    Document doc;
+    const MeasurementId hip = doc.add(Measurement{.name = "hip", .lie = TapeLie::Level, .at = SurfaceSpot{0, 0.25, 0.5}, .length = 96.5});
+    const Param half = doc.add(Parameter{.name = "half", .value = Expr(hip) / 2 + 1});
+    const std::string text = toText(doc);
+    EXPECT(text.find(" m 1") != std::string::npos, "the formula names the measurement by its handle");
+
+    const std::variant<SavedScene, FileError> read = fromText(text);
+    REQUIRE(std::holds_alternative<SavedScene>(read));
+    const Document& back = std::get<SavedScene>(read).document;
+    EXPECT(formatExpr(back.get(half).value, back) == "hip / 2 + 1", "the same formula");
+    EXPECT_NEAR((evaluate(back)[half]), (49.25), "worth the same");
+    EXPECT(toText(back) == text, "written back to the letter");
+}
