@@ -374,7 +374,7 @@ void MainWindow::refresh() {
                                                                         : TableView::Choice::Kind::Line;
             choice = TableView::Choice{doc.panelOf(picking_->operation), kind, outlineBefore(doc, picking_->operation)};
             const std::size_t offered = kind == TableView::Choice::Kind::Edge     ? choice->candidates.edges.size()
-                                        : kind == TableView::Choice::Kind::Corner ? choice->candidates.vertices.size()
+                                        : kind == TableView::Choice::Kind::Corner ? choice->candidates.vertices.size() + choice->candidates.points.size()
                                                                                   : choice->candidates.lines.size();
             const char* what = kind == TableView::Choice::Kind::Edge ? "an edge" : kind == TableView::Choice::Kind::Corner ? "a corner" : "a line";
             if (offered == 0)

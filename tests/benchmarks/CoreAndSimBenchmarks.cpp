@@ -10,6 +10,7 @@
 #include <string>
 
 #include "Avatar.h"
+#include "Lines.h"
 #include "twintailor/core/Document.h"
 #include "twintailor/core/Evaluate.h"
 #include "twintailor/core/File.h"
@@ -50,7 +51,7 @@ static Document manyPanels() {
         const OpRef<Rect> rect = doc.add(panel, Rect{.width = width + ease, .height = 50_cm});
         doc.add(panel, Bezier{.edge = rect.top(), .startHandle = {8, 6}, .endHandle = {-8, 6}});
         doc.add(panel, AdjustPoint{.corner = rect.bottomRight(), .dx = ease, .dy = 0_cm});
-        const OpRef<LineBetween> line = doc.add(panel, LineBetween{.from = {rect.left(), 0.3}, .to = {rect.right(), 0.4}});
+        const OpRef<LineBetween> line = lineOnEdges(doc, panel, EdgePoint{rect.left(), 0.3}, EdgePoint{rect.right(), 0.4});
         const OpRef<Cut> cut = doc.add(panel, Cut{.along = line.line(), .keep = Cut::Side::Right});
         doc.add(panel, Mirror{.across = cut.farPart(rect.left())});
     }

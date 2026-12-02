@@ -52,6 +52,9 @@ std::optional<TableView::Grab> TableView::grabAt(QPointF screen, std::string& lo
         }
         return Grab{Grab::Kind::Corner, d->panel, vertex.name, {}, false, vertex.position, session::TableHandle::Middle};
     }
+    for (const InnerPoint& point : d->pattern.points)
+        if (distance(screen, toScreen(point.position)) < reach)
+            return Grab{Grab::Kind::Corner, d->panel, point.name, {}, false, point.position, session::TableHandle::Middle};
     return std::nullopt;
 }
 
@@ -220,7 +223,7 @@ void TableView::mouseMoveEvent(QMouseEvent* event) {
         if (was != choiceOffered_) update();
     } else if (!selecting()) {
         offer_ = drawFrom_ ? std::nullopt : offerAt(event->position());
-        setCursor(offer_ && (offer_->edge || offer_->point || offer_->line) ? Qt::PointingHandCursor : Qt::CrossCursor);
+        setCursor(offer_ && (offer_->edge || offer_->place || offer_->line) ? Qt::PointingHandCursor : Qt::CrossCursor);
         update();
     } else if (drag_ && (event->buttons() & Qt::LeftButton)) {
         drag_->adds = event->modifiers() & (Qt::ShiftModifier | Qt::ControlModifier);

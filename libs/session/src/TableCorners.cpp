@@ -15,6 +15,10 @@ std::vector<TableCorner> tableCorners(const Document& doc, const Result& shapes)
         const Panel& panel = doc.get(result.panel);
         for (const Vertex& vertex : result.pattern.vertices)
             corners.push_back({result.panel, vertex.name, turned(vertex.position, panel.angle) + panel.at});
+        // The end of a line is a corner of its own only where it is off the outline.
+        for (const InnerPoint& point : result.pattern.points)
+            if (const std::optional<OutlinePoint> near = nearestOnOutline(result.pattern, point.position); !near || length(near->position - point.position) > 1e-5)
+                corners.push_back({result.panel, point.name, turned(point.position, panel.angle) + panel.at});
     }
     return corners;
 }

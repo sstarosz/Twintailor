@@ -30,6 +30,7 @@ void forEachPoint(Pattern& pattern, const Visit& visit) {
             visit(e.cubic->control2);
         }
     }
+    for (InnerPoint& point : pattern.points) visit(point.position);
     for (InternalLine& line : pattern.lines) {
         visit(line.start);
         visit(line.end);
@@ -39,6 +40,15 @@ void forEachPoint(Pattern& pattern, const Visit& visit) {
         visit(axis.end);
     }
 }
+
+// Puts the ends of lines drawn between corners on those corners, where they are
+// now. A line whose corner is gone stays where it was.
+void followCorners(Pattern& pattern);
+
+// Keeps each internal line, and the points at its ends, only where they are inside the
+// outline: a line wholly outside is dropped, one that crosses the outline is cut
+// short there. For after the outline changes by a cut.
+void keepLinesInside(Pattern& pattern);
 
 // A corner (its index in pattern.vertices) and how far to move it.
 struct CornerMove {

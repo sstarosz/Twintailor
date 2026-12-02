@@ -4,6 +4,7 @@
 #include "twintailor/ui/TableView.h"
 
 #include <QPainter>
+#include <algorithm>
 #include <array>
 #include <cmath>
 
@@ -41,32 +42,51 @@ std::optional<TableView::Offer> TableView::offerAt(QPointF screen) const {
         return best;
 
     case Tool::Point:
-    case Tool::Line:
+    case Tool::Line: {
+        // A corner or a point inside that is near, a place on an edge that is near, or else a place inside the
+        // panel the pointer is in.
+        const Drawn* inside = under(at);
         for (const Drawn& d : drawn_) {
             if (tool_ == Tool::Line && lineFrom_ && !(lineFrom_->panel == d.panel)) continue;  // the second end goes on the same panel
-            std::optional<OutlinePoint> point = nearestOnOutline(d.pattern, at);
-            if (!point) continue;
-            const Edge& edge = d.pattern.edge(point->edge);
             bool onACorner = false;
-            for (const double end : {0.0, 1.0}) {
-                const Vec2 corner = d.pattern.vertices[end == 0.0 ? edge.start : edge.end].position;
-                if (distance(screen, toScreen(corner)) >= reach) continue;
+            const auto here = [&](const CornerRef& name, Vec2 position) {
+                const double off = distance(screen, toScreen(position));
+                if (off >= std::min(nearest, reach)) return;
                 onACorner = true;
-                if (tool_ == Tool::Line) point->along = end, point->position = corner;  // a line may end on a corner exactly
-            }
-            point->along = roundTo(point->along, 0.001);
-            const double off = distance(screen, toScreen(point->position));
-            if (off >= nearest) continue;
-            nearest = off;
-            best = Offer{.panel = d.panel};
-            if (tool_ == Tool::Point && onACorner) {
-                best->note = "A corner is here already.";
-            } else {
-                best->point = point;
-                best->note = QString::fromStdString(formatValue(point->along, Unit::Fraction) + " along");
+                nearest = off;
+                best = Offer{.panel = d.panel};
+                if (tool_ == Tool::Line) {
+                    best->place = name;
+                    best->placeAt = position;
+                } else {
+                    best->note = "A corner is here already.";
+                }
+            };
+            for (const Vertex& vertex : d.pattern.vertices) here(vertex.name, vertex.position);
+            if (tool_ == Tool::Line)
+                for (const InnerPoint& point : d.pattern.points) here(point.name, point.position);
+            if (onACorner) continue;  // a corner under the pointer is what is meant, not the edge beside it
+            if (std::optional<OutlinePoint> point = nearestOnOutline(d.pattern, at)) {
+                point->along = roundTo(point->along, 0.001);
+                const double off = distance(screen, toScreen(point->position));
+                if (off < nearest) {
+                    nearest = off;
+                    best = Offer{.panel = d.panel};
+                    best->place = *point;
+                    best->placeAt = point->position;
+                    best->note = QString::fromStdString(formatValue(point->along, Unit::Fraction) + " along");
+                }
             }
         }
+        // Nothing of the outline is near: a place inside a panel, for a line to start or end on.
+        if (!best && inside && tool_ == Tool::Line && (!lineFrom_ || lineFrom_->panel == inside->panel)) {
+            best = Offer{.panel = inside->panel};
+            best->placeAt = {roundTo(at.x, 0.1), roundTo(at.y, 0.1)};
+            best->place = best->placeAt;
+            best->note = "a point inside";
+        }
         return best;
+    }
 
     case Tool::Cut:
     case Tool::Split: {
@@ -76,6 +96,12 @@ std::optional<TableView::Offer> TableView::offerAt(QPointF screen) const {
         for (const Drawn& d : drawn_) {
             if (tool_ == Tool::Cut && &d != inside) continue;
             for (const InternalLine& line : d.pattern.lines) {
+                // A line that ends inside the panel goes from nowhere to nowhere: it cuts nothing.
+                const auto onOutline = [&](Vec2 end) {
+                    const std::optional<OutlinePoint> nearest = nearestOnOutline(d.pattern, end);
+                    return nearest && length(nearest->position - end) < 1e-5;
+                };
+                if (!onOutline(line.start) || !onOutline(line.end)) continue;
                 const double off = pixelsFrom(screen, std::array{line.start, line.end});
                 if (off >= nearest) continue;
                 nearest = off;
@@ -118,15 +144,16 @@ void TableView::pressWithTool(QPointF screen, bool snapping) {
                 sewFrom_.reset();
                 emit gestured(session::SewEdges{first.side, side, first.along, offer->along});
             }
-        } else if (offer->point) {
-            if (tool_ == Tool::Point) emit gestured(session::AddPointOn{offer->panel, *offer->point});
+        } else if (offer->place) {
+            if (tool_ == Tool::Point)
+                if (const OutlinePoint* onEdge = std::get_if<OutlinePoint>(&*offer->place)) emit gestured(session::AddPointOn{offer->panel, *onEdge});
             if (tool_ == Tool::Line && !lineFrom_) {
-                lineFrom_ = LineStart{offer->panel, *offer->point};
-                emit hinted("Now click the second point on the same outline. Esc cancels.");
+                lineFrom_ = LineStart{offer->panel, *offer->place, offer->placeAt};
+                emit hinted("Now click where the line ends: a corner, a place on an edge, or inside the panel. Esc cancels.");
             } else if (tool_ == Tool::Line) {
                 const LineStart first = *lineFrom_;
                 lineFrom_.reset();
-                emit gestured(session::DrawLine{first.panel, first.point, *offer->point});
+                emit gestured(session::DrawLine{first.panel, first.place, *offer->place});
             }
         } else if (offer->line) {
             if (tool_ == Tool::Cut) emit gestured(session::CutAway{offer->panel, *offer->line, offer->keep});
@@ -182,9 +209,9 @@ void TableView::paintTool(QPainter& p) const {
         }
     if (lineFrom_)
         if (drawnOf(lineFrom_->panel)) {
-            const QPointF from = toScreen(lineFrom_->point.position);
+            const QPointF from = toScreen(lineFrom_->at);
             p.setPen(QPen(theme::offered, 2, Qt::DashLine));
-            p.drawLine(from, offer_ && offer_->point ? toScreen(offer_->point->position) : pointer_);
+            p.drawLine(from, offer_ && offer_->place ? toScreen(offer_->placeAt) : pointer_);
             p.setBrush(theme::offered);
             p.drawEllipse(from, 5, 5);
             p.setBrush(Qt::NoBrush);
@@ -196,14 +223,14 @@ void TableView::paintTool(QPainter& p) const {
         if (offer_->line)
             for (const InternalLine& line : d->pattern.lines)
                 if (line.name == *offer_->line) p.drawLine(toScreen(line.start), toScreen(line.end));
-        if (offer_->point) {
+        if (offer_->place) {
             p.setPen(Qt::NoPen);
             p.setBrush(theme::offered);
-            p.drawEllipse(toScreen(offer_->point->position), 5, 5);
+            p.drawEllipse(toScreen(offer_->placeAt), 5, 5);
         }
     }
     if (!offer_->note.isEmpty()) {
-        p.setPen(offer_->edge || offer_->point || offer_->line ? theme::offered : theme::quiet);
+        p.setPen(offer_->edge || offer_->place || offer_->line ? theme::offered : theme::quiet);
         p.drawText(pointer_ + QPointF(14, 22), offer_->note);
     }
 }

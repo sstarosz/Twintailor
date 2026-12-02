@@ -221,7 +221,8 @@ private:
     struct Offer {
         PanelId panel;
         std::optional<EdgeRef> edge{};        // Curve, Mirror, Sew
-        std::optional<OutlinePoint> point{};  // Point, Line
+        std::optional<session::ClickedPlace> place{};  // Point, Line: what a click would be about
+        Vec2 placeAt{};                                // and where it is on the table
         std::optional<LineRef> line{};        // Cut, Split
         Cut::Side keep = Cut::Side::Left;     // Cut: the side that stays
         QString note{};                       // shown by the pointer: "26.0 cm", "40 % along"
@@ -364,7 +365,8 @@ private:
     std::optional<SewStart> sewFrom_;     // Sew: the first edge
     struct LineStart {
         PanelId panel;
-        OutlinePoint point;
+        session::ClickedPlace place;
+        Vec2 at;  // where it is on the table
     };
     std::optional<LineStart> lineFrom_;  // Line: the first end
 };

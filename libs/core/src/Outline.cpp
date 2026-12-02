@@ -8,6 +8,7 @@
 #include <ranges>
 
 #include "twintailor/core/Drawing.h"
+#include "twintailor/core/Find.h"
 #include "twintailor/core/Math.h"
 
 namespace twintailor::outline {
@@ -153,6 +154,7 @@ Problem scale(Pattern& pattern, double x, double y) {
     if (!box) return std::nullopt;
     const Vec2 middle = box->middle();
     forEachPoint(pattern, [&](Vec2& p) { p = {middle.x + (p.x - middle.x) * x, middle.y + (p.y - middle.y) * y}; });
+    for (InnerPoint& point : pattern.points) point.offset = {point.offset.x * x, point.offset.y * y};  // the end of a line stays as far from its corner, scaled too
     for (Edge& e : pattern.edges) {
         if (!e.arc) continue;
         if (evenly) {
@@ -177,6 +179,78 @@ Problem addPoint(Pattern& pattern, const EdgeRef& edge, double along, const Corn
     if (pattern.vertices.size() == corners) return "the point would be on a corner that is already there; put it further along the edge";
     pattern.edges[index + 1].name = after;
     return std::nullopt;
+}
+
+void followCorners(Pattern& pattern) {
+    // In the order they were made: a point may hang on an earlier one.
+    for (InnerPoint& point : pattern.points)
+        if (point.anchor && pattern.contains(*point.anchor)) point.position = pattern.position(*point.anchor) + point.offset;
+    const auto where = [&](const CornerRef& corner, Vec2 now) { return pattern.contains(corner) ? pattern.position(corner) : now; };
+    for (InternalLine& line : pattern.lines) {
+        if (line.startCorner) line.start = where(*line.startCorner, line.start);
+        if (line.endCorner) line.end = where(*line.endCorner, line.end);
+    }
+}
+
+namespace {
+
+// Where the segments a-b and c-d cross, as how far along a-b: nothing when they are parallel or do not meet.
+std::optional<double> crossing(Vec2 a, Vec2 b, Vec2 c, Vec2 d) {
+    const Vec2 r = b - a, s = d - c;
+    const double denominator = r.x * s.y - r.y * s.x;
+    if (std::abs(denominator) < 1e-12) return std::nullopt;
+    const Vec2 between = c - a;
+    const double t = (between.x * s.y - between.y * s.x) / denominator;
+    const double u = (between.x * r.y - between.y * r.x) / denominator;
+    if (t < 0.0 || t > 1.0 || u < 0.0 || u > 1.0) return std::nullopt;
+    return t;
+}
+
+} // namespace
+
+void keepLinesInside(Pattern& pattern) {
+    const std::vector<Vec2> loop = outlinePoints(pattern);
+    if (loop.size() < 3) return;
+    const auto onOutline = [&](Vec2 p) {
+        for (std::size_t i = 0; i < loop.size(); ++i)
+            if (distanceToSegment(p, loop[i], loop[(i + 1) % loop.size()]) < 1e-5) return true;
+        return false;
+    };
+    const auto within = [&](Vec2 p) { return onOutline(p) || encloses(pattern, p); };
+
+    std::vector<CornerRef> gone;
+    std::vector<InternalLine> kept;
+    for (InternalLine line : pattern.lines) {
+        std::vector<double> marks{0.0, 1.0};
+        for (std::size_t i = 0; i < loop.size(); ++i)
+            if (const std::optional<double> t = crossing(line.start, line.end, loop[i], loop[(i + 1) % loop.size()])) marks.push_back(*t);
+        std::ranges::sort(marks);
+        // The longest stretch of the line that is inside the outline.
+        double from = 0.0, to = 0.0;
+        for (std::size_t i = 0; i + 1 < marks.size(); ++i) {
+            const double middle = (marks[i] + marks[i + 1]) / 2.0;
+            if (marks[i + 1] - marks[i] > 1e-9 && within(line.start + (line.end - line.start) * middle) && marks[i + 1] - marks[i] > to - from)
+                from = marks[i], to = marks[i + 1];
+        }
+        if (to - from < 1e-9) {
+            if (line.startCorner) gone.push_back(*line.startCorner);
+            if (line.endCorner) gone.push_back(*line.endCorner);
+            continue;
+        }
+        const Vec2 start = line.start + (line.end - line.start) * from, end = line.start + (line.end - line.start) * to;
+        // A trimmed end is where the cut left it, no longer where its anchor puts it.
+        const auto trimmed = [&](const std::optional<CornerRef>& name, Vec2 now) {
+            if (!name) return;
+            if (InnerPoint* point = findBy(pattern.points, *name, &InnerPoint::name)) point->position = now, point->anchor.reset(), point->offset = {};
+        };
+        if (from > 1e-9) trimmed(line.startCorner, start);
+        if (to < 1.0 - 1e-9) trimmed(line.endCorner, end);
+        line.start = start;
+        line.end = end;
+        kept.push_back(std::move(line));
+    }
+    pattern.lines = std::move(kept);
+    std::erase_if(pattern.points, [&](const InnerPoint& point) { return std::ranges::contains(gone, point.name); });
 }
 
 Problem cut(Pattern& pattern, Vec2 from, Vec2 to, bool keepLeft,
@@ -211,6 +285,7 @@ Problem cut(Pattern& pattern, Vec2 from, Vec2 to, bool keepLeft,
 
     pattern.edges = std::move(kept);
     compact(pattern);
+    keepLinesInside(pattern);
     return std::nullopt;
 }
 
@@ -282,6 +357,7 @@ Problem mirror(Pattern& pattern, const EdgeRef& axis, OpId mirrorOp) {
 
 void flip(Pattern& pattern) {
     forEachPoint(pattern, [](Vec2& p) { p.x = -p.x; });
+    for (InnerPoint& point : pattern.points) point.offset.x = -point.offset.x;
     // The outline stays counter-clockwise: it is walked the other way round.
     std::ranges::reverse(pattern.edges);
     for (Edge& e : pattern.edges) {

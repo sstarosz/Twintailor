@@ -168,17 +168,30 @@ struct EdgePoint {
     Expr along;
 };
 
-// Draws an internal line between two points on the outline. Like Line, it
-// changes nothing by itself; a Cut can follow it.
+// Draws an internal line between two ends. An end is a corner (one of the
+// outline, or the end of another line) and how far from it the line's end lies,
+// along the panel's x and y: zero puts it on the corner, so a click on a corner
+// or on an edge (an AddPoint made there) is an end with no offset, and a click
+// inside the panel is an offset from the nearest corner. The line's ends are
+// corners too: start() and end() name them, so that a later line can start where
+// this one ends. The line goes where its corners go. Like Line, it changes nothing
+// by itself; a Cut can follow it when both ends are on the outline.
 //
-//   LineBetween{.from = {rect.left(), 0.25}, .to = {rect.right(), 0.5}}
+//   OpRef<LineBetween> dart = doc.add(front, LineBetween{.from = body.bottomLeft(), .to = body.topRight(), .toOffset = {-4_cm, 0_cm}});
+//   doc.add(front, LineBetween{.from = dart.end(), .to = body.topLeft()});
 struct LineBetween {
-    EdgePoint from;
-    EdgePoint to;
+    CornerRef from;
+    Offset fromOffset;
+    CornerRef to;
+    Offset toOffset;
+
+    enum class Corner : uint16_t { Start, End };
 
     struct Names {
         OpId id;
         LineRef line() const { return {id}; }
+        CornerRef start() const { return cornerOf(id, Corner::Start); }
+        CornerRef end() const { return cornerOf(id, Corner::End); }
     };
 };
 

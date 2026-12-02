@@ -8,6 +8,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "Expect.h"
+#include "Lines.h"
 #include "twintailor/core/Document.h"
 #include "twintailor/core/Drawing.h"
 #include "twintailor/core/Evaluate.h"
@@ -142,7 +143,7 @@ TEST_CASE("every field says what it measures")
     EXPECT((fields(Rect{.width = 10_cm, .height = 20_cm})[0].unit == Unit::Length), "a rectangle's width is a length");
     EXPECT((fields(Circle{.radius = 10_cm, .sweep = 90_deg})[1].unit == Unit::Angle), "a circle's sweep is an angle");
     EXPECT((fields(AddPoint{.at = {{}, 0.5}})[0].unit == Unit::Fraction), "where a point is along its edge is a fraction");
-    EXPECT((fields(LineBetween{.from = {{}, 0.5}, .to = {{}, 0.5}})[1].unit == Unit::Fraction), "so is where a line starts and ends");
+    EXPECT((fields(LineBetween{.toOffset = {1_cm, 2_cm}})[2].unit == Unit::Length), "so is how far the end of a line is from its corner");
 }
 
 TEST_CASE("a set length is edited like any other operation")
@@ -179,7 +180,7 @@ TEST_CASE("a name made by a removed operation says that it was removed, not what
     Document doc;
     const PanelId panel = doc.add(Panel{.name = "panel"});
     const OpRef<Rect> rect = doc.add(panel, Rect{.width = 40_cm, .height = 20_cm});
-    const OpRef<LineBetween> line = doc.add(panel, LineBetween{.from = {rect.left(), 0.25}, .to = {rect.right(), 0.75}});
+    const OpRef<LineBetween> line = lineOnEdges(doc, panel, EdgePoint{rect.left(), 0.25}, EdgePoint{rect.right(), 0.75});
     const OpRef<Cut> cut = doc.add(panel, Cut{.along = line.line()});
     const EdgeRef far = cut.farPart(rect.top());
     const CornerRef farCorner{rect.id, rect.topLeft().role, {cut.id}};

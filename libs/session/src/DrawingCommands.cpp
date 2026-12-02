@@ -1,7 +1,10 @@
 #include "twintailor/session/DrawingCommands.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
+#include <optional>
+#include <utility>
 
 #include "twintailor/core/Drawing.h"
 #include "twintailor/session/Locks.h"
@@ -30,6 +33,27 @@ DrawnPoint onDrawnSide(const Document& doc, PanelId panel, const EdgePoint& show
     if (!drawn.reversed()) return {{drawn.edge, shown.along}, drawn.through};
     const std::optional<double> number = asNumber(shown.along);
     return {{drawn.edge, number ? Expr(1.0 - *number) : Expr(1.0) - shown.along}, drawn.through};
+}
+
+constexpr const char* mirroredPanelTakesNoPoint =
+    "A mirrored panel takes no line end inside it yet. Start or end the line on an edge or a corner, or switch off \"Applied last\" on its mirror.";
+
+double tenth(double v) { return std::round(v * 10.0) / 10.0; }
+
+// Where a line end inside the panel is placed from: the nearest corner or line end, and how far from it.
+struct Anchored {
+    CornerRef corner;
+    Offset offset;
+};
+std::optional<Anchored> anchoredAt(const Pattern& shape, Vec2 at) {
+    std::optional<std::pair<CornerRef, Vec2>> nearest;
+    const auto consider = [&](const CornerRef& name, Vec2 position) {
+        if (!nearest || length(at - position) < length(at - nearest->second)) nearest = std::pair{name, position};
+    };
+    for (const Vertex& vertex : shape.vertices) consider(vertex.name, vertex.position);
+    for (const InnerPoint& point : shape.points) consider(point.name, point.position);
+    if (!nearest) return std::nullopt;
+    return Anchored{nearest->first, {Expr(tenth(at.x - nearest->second.x)), Expr(tenth(at.y - nearest->second.y))}};
 }
 
 } // namespace
@@ -99,11 +123,70 @@ std::expected<AddCorner::Done, std::string> AddCorner::apply(Document& doc, cons
     return Done{point.corner(), splitsSeam};
 }
 
-std::expected<AddLine::Done, std::string> AddLine::apply(Document& doc, const Result&) const {
-    const DrawnPoint first = onDrawnSide(doc, panel, from), second = onDrawnSide(doc, panel, to);
-    if (first.through != second.through)
+std::expected<AddLine::Done, std::string> AddLine::apply(Document& doc, const Result& before) const {
+    if (!doc.contains(panel)) return std::unexpected("there is no such panel");
+    const bool mirrored = !mirrorsOf(doc, panel).empty();
+    // An end as the drawn side has it: a corner or point, a place on an edge, or a place inside.
+    struct End {
+        std::optional<CornerRef> corner;
+        std::optional<EdgePoint> onEdge;
+        std::optional<Vec2> inside;
+        std::vector<OpId> through;  // the mirrors whose image the end was shown in
+    };
+    std::array<End, 2> ends;
+    const std::array<const LineEnd*, 2> given{&from, &to};
+    for (std::size_t i = 0; i < 2; ++i) {
+        if (const CornerRef* corner = std::get_if<CornerRef>(given[i])) {
+            const DrawnCorner drawn = drawnSide(doc, panel, *corner);
+            ends[i] = {drawn.corner, std::nullopt, std::nullopt, drawn.through};
+        } else if (const EdgePoint* point = std::get_if<EdgePoint>(given[i])) {
+            const DrawnPoint drawn = onDrawnSide(doc, panel, *point);
+            if (const std::optional<double> along = asNumber(drawn.at.along); along && (*along <= 0.0 || *along >= 1.0))
+                return std::unexpected("a place on an edge lies between its two corners. Use the corner itself for an end.");
+            ends[i] = {std::nullopt, drawn.at, std::nullopt, drawn.through};
+        } else {
+            if (mirrored) return std::unexpected(mirroredPanelTakesNoPoint);
+            ends[i].inside = std::get<Vec2>(*given[i]);
+        }
+    }
+    if (ends[0].through != ends[1].through)
         return std::unexpected("a line can't cross the mirror of a symmetric panel. Draw it on one half, or switch off \"Applied last\" on the mirror.");
-    return Done{doc.add(panel, LineBetween{.from = first.at, .to = second.at})};
+    if (ends[0].corner && ends[1].corner && *ends[0].corner == *ends[1].corner) return std::unexpected("a line needs two different ends");
+
+    // Two places on one edge: the one further along gets its corner first, so that it does not move the other.
+    std::array<std::size_t, 2> order{0, 1};
+    EdgePoint* const a = ends[0].onEdge ? &*ends[0].onEdge : nullptr;
+    EdgePoint* const b = ends[1].onEdge ? &*ends[1].onEdge : nullptr;
+    if (a && b && a->edge == b->edge) {
+        const std::optional<double> x = asNumber(a->along), y = asNumber(b->along);
+        if (x && y) {
+            if (*x == *y) return std::unexpected("a line needs two different ends");
+            if (*x < *y) {
+                order = {1, 0};
+                a->along = Expr(*x / *y);
+            } else {
+                b->along = Expr(*y / *x);
+            }
+        }
+    }
+
+    const Pattern& shape = before[panel];
+    std::array<Anchored, 2> placed;
+    bool splitsSeam = false;
+    for (const std::size_t i : order) {
+        End& end = ends[i];
+        if (end.corner) {
+            placed[i] = {*end.corner, {}};
+        } else if (end.onEdge) {
+            splitsSeam = splitsSeam || sewn(doc, SeamSide{panel, end.onEdge->edge});
+            placed[i] = {doc.add(panel, AddPoint{.at = *end.onEdge}).corner(), {}};
+        } else {
+            const std::optional<Anchored> anchored = anchoredAt(shape, *end.inside);
+            if (!anchored) return std::unexpected("there is no outline to draw a line in");
+            placed[i] = *anchored;
+        }
+    }
+    return Done{doc.add(panel, LineBetween{.from = placed[0].corner, .fromOffset = placed[0].offset, .to = placed[1].corner, .toOffset = placed[1].offset}), splitsSeam};
 }
 
 std::expected<CutPanel::Done, std::string> CutPanel::apply(Document& doc, const Result&) const {

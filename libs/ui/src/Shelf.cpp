@@ -35,7 +35,7 @@ const auto toolInfo = std::to_array<ToolInfo>({
     {Tool::Ring, Icon::Ring, theme::text, "Ring", "G", "Click on the table."},
     {Tool::Point, Icon::Point, theme::text, "Point", "P", "Click an edge."},
     {Tool::Curve, Icon::Curve, theme::text, "Curve", "V", "Click an edge, then drag its handles."},
-    {Tool::Line, Icon::Line, theme::text, "Line", "L", "Click two points on one outline."},
+    {Tool::Line, Icon::Line, theme::text, "Line", "L", "Click where it starts, then where it ends."},
     {Tool::Length, Icon::Lengths, theme::text, "Length", "", "Click an edge, then type its length: a waist and an ankle can differ."},
     {Tool::Mirror, Icon::Mirror, theme::symmetry, "Mirror", "M", "Click a straight edge."},
     {Tool::Cut, Icon::Cut, theme::text, "Cut", "X", "Click the side to cut away."},

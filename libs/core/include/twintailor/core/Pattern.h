@@ -44,11 +44,26 @@ struct Edge {
     friend bool operator==(const Edge&, const Edge&) = default;
 };
 
-// A line drawn inside the outline by a Line operation.
+// An end of a line drawn by LineBetween, as a corner of its own that later lines
+// may start from. It lies `offset` from its anchor and goes where the anchor goes;
+// a point that has lost its anchor (a line trimmed by a cut) stays where it is.
+struct InnerPoint {
+    CornerRef name;
+    Vec2 position;
+    std::optional<CornerRef> anchor{};
+    Vec2 offset{};
+    friend bool operator==(const InnerPoint&, const InnerPoint&) = default;
+};
+
+// A line drawn inside the outline. One drawn by LineBetween has its two ends
+// in startCorner and endCorner (points of the pattern) and goes where they go;
+// one drawn by Line stays where it was drawn.
 struct InternalLine {
     LineRef name;
     Vec2 start;
     Vec2 end;
+    std::optional<CornerRef> startCorner{};
+    std::optional<CornerRef> endCorner{};
     friend bool operator==(const InternalLine&, const InternalLine&) = default;
 };
 
@@ -63,12 +78,13 @@ struct SymmetryAxis {
 struct Pattern {
     std::vector<Vertex> vertices;
     std::vector<Edge> edges;  // closed outline, counter-clockwise, each edge ending where the next starts
+    std::vector<InnerPoint> points;  // the ends of lines, in the order they were made
     std::vector<InternalLine> lines;
     std::vector<SymmetryAxis> axes;
     bool flipped = false;     // true when this is a mirrored instance of its source
 
     bool contains(const EdgeRef& edge) const;
-    bool contains(const CornerRef& corner) const;
+    bool contains(const CornerRef& corner) const;  // a corner of the outline, or a point inside it
     bool contains(LineRef line) const;
     // These throw std::out_of_range if the name is absent.
     const Edge& edge(const EdgeRef& edge) const;

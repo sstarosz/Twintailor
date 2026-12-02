@@ -9,6 +9,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "Expect.h"
+#include "Lines.h"
 #include "twintailor/core/Document.h"
 #include "twintailor/core/Drawing.h"
 #include "twintailor/core/Evaluate.h"
@@ -97,7 +98,7 @@ TEST_CASE("cut through a free curve splits it exactly")
     EXPECT((std::abs(left[panel].length(rect.top()) + right[panel].length(rect.top()) - whole) < 1e-6), "the two pieces add up to the whole curve");
 }
 
-TEST_CASE("cut can enter and leave through one edge")
+TEST_CASE("a cut between two corners made on one edge")
 {
     // A chord across a whole circle: both ends of the cut are on its one edge.
     Document doc;
@@ -105,34 +106,34 @@ TEST_CASE("cut can enter and leave through one edge")
     OpRef<Circle> circle = doc.add(panel, Circle{.radius = 10_cm});
     // The circle's edge starts at the bottom and runs counter-clockwise:
     // 0.25 is the rightmost point, 0.5 the top.
-    OpRef<LineBetween> chord = doc.add(panel, LineBetween{.from = {circle.arc(), 0.25}, .to = {circle.arc(), 0.5}});
-    OpRef<Cut> cut = doc.add(panel, Cut{.along = chord.line(), .keep = Cut::Side::Left});
+    const auto chord = lineOnEdges(doc, panel, EdgePoint{circle.arc(), 0.25}, EdgePoint{circle.arc(), 0.5});
+    OpRef<Cut> cut = doc.add(panel, Cut{.along = chord.line.line(), .keep = Cut::Side::Left});
 
     // Looking from right to top, the small cap is on the right; the left side
-    // is the large part, which keeps both ends of the circle's edge.
+    // is the large part, which keeps the circle's first and last quarters.
     Result result = evaluate(doc);
     EXPECT((result.ok()), "no errors");
     EXPECT((result[panel].edges.size() == 3), "two pieces of the circle and the cut edge");
-    EXPECT_NEAR((result[panel].length(circle.arc()) + result[panel].length(cut.farPart(circle.arc()))), (15.0 * pi), "together three quarters of the circumference");
+    EXPECT_NEAR((result[panel].length(circle.arc()) + result[panel].length(chord.second.after(circle.arc()))), (15.0 * pi), "together three quarters of the circumference");
     EXPECT_NEAR((result[panel].length(cut.edge())), (10.0 * std::sqrt(2.0)), "the chord");
-    EXPECT((nameOf(Reference(cut.farPart(circle.arc())), doc) == "far part of arc of 1. Circle"), "the second piece has a name of its own");
 
     doc.set(cut, &Cut::keep, Cut::Side::Right);
     result = evaluate(doc);
     EXPECT((result.ok() && result[panel].edges.size() == 2), "the cap: one piece of the circle and the cut edge");
-    EXPECT_NEAR((result[panel].length(circle.arc())), (5.0 * pi), "a quarter of the circumference");
+    EXPECT_NEAR((result[panel].length(chord.first.after(circle.arc()))), (5.0 * pi), "a quarter of the circumference");
 
     // The same on a straight edge: a notch cut out of a rectangle's side with a curved top.
     Document notch;
     PanelId n = notch.add(Panel{.name = "n"});
     OpRef<Rect> rect = notch.add(n, Rect{.width = 40_cm, .height = 20_cm});
     notch.add(n, Curve{.edge = rect.top(), .bulge = 6_cm});
-    OpRef<LineBetween> across = notch.add(n, LineBetween{.from = {rect.top(), 0.2}, .to = {rect.top(), 0.8}});
-    OpRef<Cut> flat = notch.add(n, Cut{.along = across.line(), .keep = Cut::Side::Left});
+    const auto across = lineOnEdges(notch, n, EdgePoint{rect.top(), 0.2}, EdgePoint{rect.top(), 0.8});
+    OpRef<Cut> flat = notch.add(n, Cut{.along = across.line.line(), .keep = Cut::Side::Left});
     result = evaluate(notch);
     EXPECT((result.ok()), "a chord across a curved top: no errors");
-    EXPECT((result[n].contains(rect.top()) && result[n].contains(flat.farPart(rect.top()))), "the top edge's two ends survive, each with a name");
+    EXPECT((result[n].contains(rect.top()) && result[n].contains(across.second.after(rect.top()))), "the top edge's two ends survive, each with a name");
     EXPECT((result[n].edges.size() == 6), "three sides, two pieces of the top, and the cut");
+    (void)flat;
 }
 
 TEST_CASE("mirror joins two halves")
@@ -318,7 +319,7 @@ TEST_CASE("flipping, turning and scaling move every position a pattern holds")
     const OpRef<Rect> rect = doc.add(panel, Rect{.width = 20_cm, .height = 10_cm});
     doc.add(panel, Curve{.edge = rect.top(), .bulge = 2_cm});
     doc.add(panel, Bezier{.edge = rect.right(), .startHandle = {3_cm, 1_cm}, .endHandle = {4_cm, -1_cm}});
-    const OpRef<LineBetween> line = doc.add(panel, LineBetween{.from = {rect.bottom(), 0.25}, .to = {rect.left(), 0.75}});
+    const OpRef<LineBetween> line = lineOnEdges(doc, panel, EdgePoint{rect.bottom(), 0.25}, EdgePoint{rect.left(), 0.75});
     const OpRef<Mirror> mirror = doc.add(panel, Mirror{.across = rect.left()});
     const PanelId flipped = doc.add(Panel{.name = "flipped"});
     doc.add(flipped, Instance{.source = panel, .mirrored = true});

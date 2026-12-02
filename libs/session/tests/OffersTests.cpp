@@ -6,6 +6,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "Expect.h"
+#include "Lines.h"
 #include "twintailor/core/Evaluate.h"
 #include "twintailor/session/Offers.h"
 #include "Offering.h"
@@ -96,7 +97,7 @@ TEST_CASE("a cut is along the latest line that is on, however it was drawn")
     const PanelId panel = doc.add(Panel{.name = "piece"});
     const OpRef<Rect> r = doc.add(panel, Rect{.width = 40_cm, .height = 30_cm});
     const OpRef<Line> angled = doc.add(panel, Line{.from = r.bottomLeft(), .angle = 30_deg});
-    const OpRef<LineBetween> between = doc.add(panel, LineBetween{.from = {r.bottom(), 0.5}, .to = {r.top(), 0.5}});
+    const OpRef<LineBetween> between = lineOnEdges(doc, panel, EdgePoint{r.bottom(), 0.5}, EdgePoint{r.top(), 0.5});
     const Added first = addOffered(doc, panel, Offer::Cut);
     EXPECT((std::get<Cut>(doc.get(first.operation)).along == between.line() && !first.toChoose), "the line drawn between two points");
     doc.remove(first.operation);

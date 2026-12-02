@@ -2,6 +2,8 @@
 
 **Date:** 27 November 2026
 
+*`LineBetween` is now a line between two corners, each with an offset: see [0055](0055-an-internal-line-has-two-ends-each-a-corner-and-an-offset.md).*
+
 ## Context
 
 `Line` and `LineBetween` both make an internal line that a `Cut` can follow.

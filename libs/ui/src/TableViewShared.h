@@ -38,6 +38,7 @@ inline Pattern placedOnTable(const Pattern& own, double angle, Vec2 place) {
         if (e.arc) e.arc->center = moved(e.arc->center);
         if (e.cubic) e.cubic->control1 = moved(e.cubic->control1), e.cubic->control2 = moved(e.cubic->control2);
     }
+    for (InnerPoint& point : pattern.points) point.position = moved(point.position);
     for (InternalLine& line : pattern.lines) line.start = moved(line.start), line.end = moved(line.end);
     for (SymmetryAxis& axis : pattern.axes) axis.start = moved(axis.start), axis.end = moved(axis.end);
     return pattern;

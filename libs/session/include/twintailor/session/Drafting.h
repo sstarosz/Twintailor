@@ -135,14 +135,19 @@ struct BendEdge {
     PanelId panel;
     EdgeRef edge;
 };
+// A place a click means on a panel: a corner or the end of a line that is there, a place on an edge, or a
+// place inside the panel, in table coordinates.
+using ClickedPlace = std::variant<CornerRef, OutlinePoint, Vec2>;
 // A click on an edge with the Point tool: a corner goes there.
 struct AddPointOn {
     PanelId panel;
     OutlinePoint at;
 };
+// Two clicks with the Line tool. A place on an edge gets a corner; a place inside the panel is an
+// offset from the nearest corner.
 struct DrawLine {
     PanelId panel;
-    OutlinePoint from, to;
+    ClickedPlace from, to;
 };
 struct CutAway {
     PanelId panel;

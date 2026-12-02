@@ -7,6 +7,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "Expect.h"
+#include "Lines.h"
 #include "twintailor/core/Drawing.h"
 #include "twintailor/session/Commands.h"
 #include "twintailor/session/Editor.h"
@@ -87,7 +88,7 @@ TEST_CASE("the choices of a cut, a mirror and an instance are set by commands")
     Document doc;
     const PanelId panel = doc.add(Panel{.name = "half"});
     const OpRef<Rect> rect = doc.add(panel, Rect{.width = 20_cm, .height = 10_cm});
-    const OpRef<LineBetween> line = doc.add(panel, LineBetween{.from = {rect.bottom(), 0.25}, .to = {rect.top(), 0.75}});
+    const OpRef<LineBetween> line = lineOnEdges(doc, panel, EdgePoint{rect.bottom(), 0.25}, EdgePoint{rect.top(), 0.75});
     const OpRef<Cut> cut = doc.add(panel, Cut{.along = line.line()});
     const PanelId half = doc.add(Panel{.name = "mirrored", .at = {60, 0}});
     const OpRef<Rect> halfRect = doc.add(half, Rect{.width = 10_cm, .height = 10_cm});
@@ -112,7 +113,7 @@ TEST_CASE("a choice that would break the pattern is refused, and says where")
     Document doc;
     const PanelId panel = doc.add(Panel{.name = "half"});
     const OpRef<Rect> rect = doc.add(panel, Rect{.width = 20_cm, .height = 10_cm});
-    const OpRef<LineBetween> line = doc.add(panel, LineBetween{.from = {rect.bottom(), 0.25}, .to = {rect.top(), 0.75}});
+    const OpRef<LineBetween> line = lineOnEdges(doc, panel, EdgePoint{rect.bottom(), 0.25}, EdgePoint{rect.top(), 0.75});
     const OpRef<Cut> cut = doc.add(panel, Cut{.along = line.line()});
     // The mirror needs the left edge, on the side that the cut keeps.
     const bool leftKept = evaluate(doc)[panel].contains(rect.left());

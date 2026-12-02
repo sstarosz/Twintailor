@@ -40,7 +40,7 @@ OpData startOf(const Document& doc, PanelId panel, Offer offer) {
     }
     case Offer::Curve: return Curve{.edge = {}, .bulge = 2_cm};
     case Offer::FreeCurve: return Bezier{.edge = {}, .startHandle = {0_cm, 0_cm}, .endHandle = {0_cm, 0_cm}};
-    case Offer::Line: return LineBetween{.from = {{}, 0.5}, .to = {{}, 0.5}};
+    case Offer::Line: return LineBetween{};
     case Offer::AngledLine: return Line{.from = {}, .angle = 45_deg};
     case Offer::Cut: {
         // Along the panel's latest line that is on, if it has one.

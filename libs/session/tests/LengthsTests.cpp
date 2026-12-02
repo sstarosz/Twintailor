@@ -3,6 +3,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "Expect.h"
+#include "Lines.h"
 #include "twintailor/core/Evaluate.h"
 #include "twintailor/session/Lengths.h"
 #include "LengthSettings.h"
@@ -27,7 +28,7 @@ TEST_CASE("each edge's length is labelled; a formula that sets it is shown with 
     EXPECT((of(rect.left()).length == 4.0 && of(rect.left()).formula.empty()), "a typed number has no formula");
 
     // A cut changes the bottom: its length no longer comes from the formula.
-    const OpRef<LineBetween> line = doc.add(panel, LineBetween{.from = {rect.left(), 0.5}, .to = {rect.bottom(), 0.5}});
+    const OpRef<LineBetween> line = lineOnEdges(doc, panel, EdgePoint{rect.left(), 0.5}, EdgePoint{rect.bottom(), 0.5});
     doc.add(panel, Cut{.along = line.line(), .keep = Cut::Side::Right});
     const Result cut = evaluate(doc);
     bool anyFormula = false;

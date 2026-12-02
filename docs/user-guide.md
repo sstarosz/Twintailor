@@ -111,6 +111,16 @@ is said, as when a parameter is removed; undo brings it back.
   for an edge that runs up; in a row beside it where the edge is short on the
   screen): a click on one says which end stays where it is, and the end
   that stays is marked on the edge.
+- **Lines inside a panel**: the Line tool (L) draws between any two places. Click
+  where it starts and where it ends: on a corner, on the end of another line, on an
+  edge (a corner is made there, as the Point tool does), or anywhere inside the
+  panel. A line can start where the one before it ended. Each end is a corner plus
+  how far from it (x and y, zero on the corner), all in the line's layer; an end
+  inside the panel is dragged with Select. The lines go with their corners when
+  they move or the panel changes. A cut keeps the lines that are inside what is
+  left, cuts short one that crosses it, and drops one that is outside; a split
+  gives each piece its lines. Cut and Split are offered only the lines that go from
+  one side to another.
 - **Parameters and formulas**: `waist / 4 + ease`, with limits per field, and
   the lengths measured on the body ("Measuring the body" above);
   an edit that would break something is refused and says why. A name too long

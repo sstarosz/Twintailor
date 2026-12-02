@@ -419,7 +419,7 @@ TEST_CASE("in the corner mode a point added is selected, and Delete takes it out
     Drafting drafting;
     drafting.handle(session, ChooseMode{SelectionMode::Corner});
     drafting.use(Tool::Point);
-    drafting.handle(session, AddPointOn{row.a, {a.top(), 0.5, {10, 10}}});
+    drafting.handle(session, AddPointOn{row.a, OutlinePoint{a.top(), 0.5, {10, 10}}});
     REQUIRE(count<AddPoint>(session.document(), row.a) == 1);
     EXPECT((drafting.mode() == SelectionMode::Corner && drafting.tool == Tool::Select), "the mode has corners, and stays");
     EXPECT((drafting.selection.panel == row.a && drafting.selection.corners.size() == 1), "the new corner is selected");

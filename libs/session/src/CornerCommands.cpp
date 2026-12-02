@@ -35,6 +35,15 @@ std::expected<Nothing, std::string> MoveCorners::apply(Document& doc, const Resu
     const std::expected<std::vector<MovingCorner>, std::string> moving = movableCorners(doc, before, corners, by);
     if (!moving) return std::unexpected(moving.error().empty() ? std::string("there is no such corner") : moving.error());
     for (const MovingCorner& m : *moving) {
+        // The end of a line is moved by the line's own offset from its corner.
+        if (doc.contains(m.corner.op))
+            if (const LineBetween* line = std::get_if<LineBetween>(&doc.get(m.corner.op)); line && m.corner.via.empty()) {
+                const OpRef<LineBetween> drawn(m.corner.op);
+                const bool atStart = m.corner == drawn.start();
+                const Offset& was = atStart ? line->fromOffset : line->toOffset;
+                doc.set(drawn, atStart ? &LineBetween::fromOffset : &LineBetween::toOffset, Offset{Expr(*asNumber(was.x) + m.by.x), Expr(*asNumber(was.y) + m.by.y)});
+                continue;
+            }
         const std::optional<OpRef<AdjustPoint>> kept = adjustmentOf(doc, m.panel, m.corner);
         if (!kept) {
             doc.add(m.panel, AdjustPoint{.corner = m.corner, .dx = Expr(m.by.x), .dy = Expr(m.by.y)});
