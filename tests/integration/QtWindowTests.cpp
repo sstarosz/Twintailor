@@ -850,6 +850,34 @@ TEST_CASE("Point puts a corner on an edge; Curve makes an edge a curve with hand
     EXPECT((lastIs<Bezier>(w.doc(), plain) && w.window.shelf()->tool() == Tool::Select), "a click on an edge makes it a curve, ready to drag its handles");
 }
 
+// #249
+TEST_CASE("Width: a click on a side sets the width of the panel there, and its depth and width are typed in its layer", "[qt]")
+{
+    Table w;
+    TableView* table = w.table();
+    const PanelId plain = w.panel("plain");
+    const Vec2 topLeft = w.corner(plain, -1, 1), bottomLeft = w.corner(plain, -1, -1);
+    EXPECT(w.window.shelf()->action(Tool::Width)->shortcut() == QKeySequence("D"), "the tool is on D");
+    choose(w, Tool::Width);
+    EXPECT(w.window.helpLine().contains("Click a side"), "it says what to do");
+    click(table, table->toScreen(between(topLeft, bottomLeft, 0.3)));  // 3 cm down the left side of a panel 10 cm tall
+    REQUIRE(lastIs<WidthAt>(w.doc(), plain));
+    const OpRef<WidthAt> layer(w.doc().operations(plain).back());
+    EXPECT((w.window.shelf()->tool() == Tool::Select && w.window.helpLine().contains("wide")), "back to Select, and the help line says what was set");
+    EXPECT((asNumber(w.doc().get(layer).depth) == 3.0 && asNumber(w.doc().get(layer).width) == 30.0), "3 cm down, as wide as the panel was there");
+    EXPECT(w.window.attributes()->field(layer, FieldId{1})->text() == "30 cm", "its width is a field of the layer");
+
+    type(w.window.attributes()->field(layer, FieldId{0}), "4");
+    type(w.window.attributes()->field(layer, FieldId{1}), "24");
+    const Pattern& shape = w.window.session().editor().shapes()[plain];
+    EXPECT_NEAR((shape.position(layer.left()).y), (6.0), "4 cm down the 10 cm panel");
+    EXPECT_NEAR((shape.position(layer.right()).x - shape.position(layer.left()).x), (24.0), "24 cm across there");
+    w.window.shelf()->undo()->trigger();
+    w.window.shelf()->undo()->trigger();
+    w.window.shelf()->undo()->trigger();
+    EXPECT(!lastIs<WidthAt>(w.doc(), plain), "undo takes the layer away again");
+}
+
 TEST_CASE("Line joins two points of one outline; Cut takes away the side clicked; Split makes two panels", "[qt]")
 {
     Table w;

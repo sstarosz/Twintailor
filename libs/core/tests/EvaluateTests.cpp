@@ -1015,3 +1015,96 @@ TEST_CASE("a parameter takes its value from a measurement, and says so when the 
     REQUIRE(!result.errors.empty());
     EXPECT(result.errors[0].message.find("measurement that no longer exists") != std::string::npos, "and it says why");
 }
+
+// #249
+TEST_CASE("a width at a depth puts a corner on both sides and keeps them that far apart, round the middle")
+{
+    Document doc;
+    const Param knee = doc.add(Parameter{.name = "knee", .value = 30});
+    const Param down = doc.add(Parameter{.name = "down", .value = 25});
+    const PanelId panel = doc.add(Panel{.name = "leg"});
+    const OpRef<Rect> rect = doc.add(panel, Rect{.width = 40_cm, .height = 60_cm});
+    const OpRef<WidthAt> width = doc.add(panel, WidthAt{.left = rect.left(), .right = rect.right(), .depth = down, .width = knee});
+    Result result = evaluate(doc);
+    REQUIRE(result.ok());
+    const Pattern& leg = result[panel];
+    EXPECT((leg.vertices.size() == 6u && leg.edges.size() == 6u), "a corner on each side, and each side in two");
+    EXPECT_NEAR((leg.position(width.left()).y), (35.0), "25 cm down from the top, which is at 60");
+    EXPECT_NEAR((leg.position(width.right()).y), (35.0), "on both sides");
+    EXPECT_NEAR((leg.position(width.right()).x - leg.position(width.left()).x), (30.0), "30 cm apart");
+    EXPECT_NEAR((leg.position(width.left()).x + leg.position(width.right()).x), (40.0), "round the middle of the 40 it was: the sides stay even");
+    EXPECT_NEAR((leg.length(rect.left())), (std::hypot(25.0, 5.0)), "the part of the left side above the corner keeps its name, and slants");
+    EXPECT((leg.contains(width.after(rect.left())) && leg.contains(width.after(rect.right()))), "the parts below are the sides' after-parts");
+    REQUIRE(leg.contains(width.line()));
+    EXPECT_NEAR((length(leg.line(width.line()).end - leg.line(width.line()).start)), (30.0), "a line across shows where, as long as the width");
+
+    // Both numbers are formulas: the corners follow them, and still keep the sides even.
+    doc.set(knee, Expr(50));
+    doc.set(down, Expr(10));
+    result = evaluate(doc);
+    REQUIRE(result.ok());
+    EXPECT_NEAR((result[panel].position(width.left()).y), (50.0), "10 cm down, now");
+    EXPECT_NEAR((result[panel].position(width.right()).x - result[panel].position(width.left()).x), (50.0), "50 cm apart, now");
+    EXPECT_NEAR((result[panel].position(width.left()).x), (-5.0), "wider than the panel was: the corners go outwards, evenly");
+}
+
+// #249
+TEST_CASE("a width at a depth is found on sides that slant or curve, and uses a corner that is already there")
+{
+    Document doc;
+    const PanelId panel = doc.add(Panel{.name = "leg"});
+    const OpRef<Rect> rect = doc.add(panel, Rect{.width = 40_cm, .height = 60_cm});
+    doc.add(panel, SetLength{.edge = rect.bottom(), .length = 20_cm});  // the sides slant in towards the bottom
+    const OpRef<WidthAt> width = doc.add(panel, WidthAt{.left = rect.left(), .right = rect.right(), .depth = 30_cm, .width = 28_cm});
+    Result result = evaluate(doc);
+    REQUIRE(result.ok());
+    EXPECT_NEAR((result[panel].position(width.left()).y), (30.0), "halfway down slanted sides");
+    EXPECT_NEAR((result[panel].position(width.right()).x - result[panel].position(width.left()).x), (28.0), "the width is the distance across, level");
+
+    // A side with a corner at that depth already has it used.
+    const PanelId other = doc.add(Panel{.name = "other"});
+    const OpRef<Rect> box = doc.add(other, Rect{.width = 40_cm, .height = 60_cm});
+    const OpRef<AddPoint> on = doc.add(other, AddPoint{.at = {box.left(), 0.5}});  // 30 cm from the top
+    const OpRef<WidthAt> same = doc.add(other, WidthAt{.left = box.left(), .right = box.right(), .depth = 30_cm, .width = 36_cm});
+    result = evaluate(doc);
+    REQUIRE(result.ok());
+    EXPECT((result[other].vertices.size() == 6u), "one corner was there, one is made: no second corner on the same place");
+    EXPECT_NEAR((result[other].position(on.corner()).x), (2.0), "the corner already there is the one moved");
+    EXPECT_NEAR((result[other].position(same.right()).x), (38.0), "and the other side's follows");
+
+    // A curved side keeps its curve between the moved corners.
+    const PanelId bowed = doc.add(Panel{.name = "bowed"});
+    const OpRef<Rect> bow = doc.add(bowed, Rect{.width = 40_cm, .height = 60_cm});
+    doc.add(bowed, Curve{.edge = bow.left(), .bulge = 4_cm});
+    const OpRef<WidthAt> across = doc.add(bowed, WidthAt{.left = bow.left(), .right = bow.right(), .depth = 30_cm, .width = 30_cm});
+    result = evaluate(doc);
+    REQUIRE(result.ok());
+    EXPECT_NEAR((result[bowed].position(across.right()).x - result[bowed].position(across.left()).x), (30.0), "30 cm across a bowed side too");
+}
+
+// #249
+TEST_CASE("a width at a depth that the sides do not reach, or on one side twice, says what to do")
+{
+    Document doc;
+    const PanelId panel = doc.add(Panel{.name = "leg"});
+    const OpRef<Rect> rect = doc.add(panel, Rect{.width = 40_cm, .height = 60_cm});
+    const auto said = [&](WidthAt operation) {
+        const OpId added = doc.add(panel, std::move(operation));
+        const Result result = evaluate(doc);
+        std::string message;
+        for (const Error& error : result.errors)
+            if (const OpId* where = std::get_if<OpId>(&error.where); where && *where == added) message = error.message;
+        doc.remove(added);
+        return message;
+    };
+    EXPECT(said({.left = rect.left(), .right = rect.right(), .depth = 80_cm, .width = 30_cm}).find("does not reach down to 80.0 cm from the top") != std::string::npos,
+           "too deep: the left side is short of it, and the sentence says how deep it goes");
+    EXPECT(said({.left = rect.left(), .right = rect.left(), .depth = 20_cm, .width = 30_cm}).find("two different sides") != std::string::npos, "the same side twice");
+    EXPECT(said({.left = rect.left(), .right = rect.right(), .depth = 20_cm, .width = 0_cm}).find("must be greater than 0") != std::string::npos, "no width");
+    EXPECT(said({.left = rect.left(), .right = rect.right(), .depth = 0_cm, .width = 30_cm}).find("must be greater than 0") != std::string::npos, "no depth");
+    const PanelId elsewhere = doc.add(Panel{.name = "elsewhere"});
+    const OpRef<Rect> gone = doc.add(elsewhere, Rect{.width = 10_cm, .height = 10_cm});
+    doc.remove(OpId(gone));
+    EXPECT(said({.left = gone.left(), .right = rect.right(), .depth = 20_cm, .width = 30_cm}).find("the left side to set a width on") != std::string::npos,
+           "a side that was removed");
+}

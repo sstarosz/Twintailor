@@ -32,7 +32,7 @@ inline constexpr std::string_view lastLine = "end";
 inline constexpr std::array<std::string_view, std::variant_size_v<OpData>> typeNames = {
     "Rect", "Circle", "RingSector", "Instance", "Offcut", "Curve",
     "Bezier", "Line", "LineBetween", "Cut", "Mirror", "AdjustPoint", "AddPoint", "Scale",
-    "SetLength",
+    "SetLength", "WidthAt",
 };
 // Units by their names in a file, in Unit's order; never renamed once released.
 inline constexpr std::array<std::string_view, 4> unitNames = {"length", "angle", "fraction", "none"};
@@ -51,6 +51,7 @@ static_assert(std::is_same_v<std::variant_alternative_t<11, OpData>, AdjustPoint
 static_assert(std::is_same_v<std::variant_alternative_t<12, OpData>, AddPoint>);
 static_assert(std::is_same_v<std::variant_alternative_t<13, OpData>, Scale>);
 static_assert(std::is_same_v<std::variant_alternative_t<14, OpData>, SetLength>);
+static_assert(std::is_same_v<std::variant_alternative_t<15, OpData>, WidthAt>);
 
 // What an operation holds besides formulas and references: one number each.
 // Written as extras() gives them, read back by setExtras().

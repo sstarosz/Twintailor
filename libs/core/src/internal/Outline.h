@@ -69,6 +69,14 @@ Problem cut(Pattern& pattern, Vec2 from, Vec2 to, bool keepLeft,
 // splitting it: the first part keeps the edge's name, the second is `after`.
 Problem addPoint(Pattern& pattern, const EdgeRef& edge, double along, const CornerRef& corner, const EdgeRef& after);
 
+// Puts a corner on each of two sides where they cross the height `level`, and moves the two
+// apart or together, level, until they are `width` apart, about the middle between them. A side
+// that has a corner there already uses it. The new corners are named `leftCorner` and
+// `rightCorner`, the sides' parts after them `afterLeft` and `afterRight`; `depth` is only for
+// what is said when a side does not reach `level`. The line across is added as `line`.
+Problem widthAt(Pattern& pattern, const EdgeRef& left, const EdgeRef& right, double level, double depth, double width, const CornerRef& leftCorner,
+                const CornerRef& rightCorner, const EdgeRef& afterLeft, const EdgeRef& afterRight, LineRef line);
+
 // Reflects the outline across the straight side that one of its edges is part
 // of, and joins the halves.
 Problem mirror(Pattern& pattern, const EdgeRef& axis, OpId mirrorOp);

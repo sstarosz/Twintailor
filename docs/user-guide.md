@@ -91,6 +91,13 @@ is said, as when a parameter is removed; undo brings it back.
   of its rectangle, circle or ring, or a Scale layer), and giving any one
   edge its own length (the Set length layer): a trousers' waist and ankle,
   which a rectangle's top and bottom cannot say, or a T-shirt's shoulder.
+  The **Width** tool (D, Draft tab) sets how wide a panel is at a depth below its
+  top, for a knee or a calf: click a side where it should be, and the side across
+  from the click is found; a Width at depth layer is made as wide as the panel is
+  there. Type its two numbers in the layer (each may be a formula), and both sides
+  move evenly about the middle; a dashed line across shows where. A side that
+  was sewn is sewn only above the new corner afterwards, and the help line says
+  so.
   The Length tool (Draft tab): click an edge, then type its length in a bar
   on the table. A double-click on an edge's length label opens the same bar;
   on an edge nothing sets it adds a Set length layer as long as the edge is

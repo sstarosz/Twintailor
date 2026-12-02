@@ -112,6 +112,24 @@ TEST_CASE("a copied set length sets the length of the copy's edge")
     EXPECT_NEAR((result[copy].length(copyRect.top())), (50.0), "the copy follows its own");
 }
 
+// #249
+TEST_CASE("a copied width at a depth is set on the copy's sides, with its own numbers")
+{
+    Document doc;
+    const PanelId original = doc.add(Panel{.name = "original"});
+    const OpRef<Rect> rect = doc.add(original, Rect{.width = 40_cm, .height = 60_cm});
+    const OpRef<WidthAt> width = doc.add(original, WidthAt{.left = rect.left(), .right = rect.right(), .depth = 20_cm, .width = 30_cm});
+
+    PanelCopy copy = doc.copy(original, Panel{.name = "copy"});
+    const OpRef<Rect> copyRect = copy[rect];
+    EXPECT((doc.get(copy[width]).left == copyRect.left() && doc.get(copy[width]).right == copyRect.right()), "both sides are the copy's");
+    doc.set(width, &WidthAt::width, Expr(20_cm));
+    const Result result = evaluate(doc);
+    REQUIRE(result.ok());
+    EXPECT_NEAR((result[original].position(width.right()).x - result[original].position(width.left()).x), (20.0), "the original follows its own width");
+    EXPECT_NEAR((result[copy].position(copy[width].right()).x - result[copy].position(copy[width].left()).x), (30.0), "the copy keeps its own");
+}
+
 TEST_CASE("every reference within a copied panel points into the copy, and one out of it stays")
 {
     Document doc;

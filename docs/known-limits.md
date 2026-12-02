@@ -135,6 +135,13 @@ What comes next is in the [roadmap](../ROADMAP.md).
   front it points at the eye and is too short to show.
 - Why a layer has a problem, or a seam is broken or left open, is said only in
   its card's tooltip.
+- Width at depth (the Width tool) works on a panel without a mirror: with one,
+  set the width on the whole shape. Its two numbers are typed in the layer, not
+  on the table, and the line across has no label. The depth is from the top of
+  the outline as it is when the layer is reached; a side that crosses that
+  depth more than once is taken where it crosses first, going down. A seam on
+  a side it splits covers only the part above the new corner, as for the Point
+  tool.
 - Set length moves the two corners of an edge along the edge until it has
   the length; the edges beside it slant. It keeps both ends moving evenly, or
   the start or the end where it is (the anchors on the table, or the layer's

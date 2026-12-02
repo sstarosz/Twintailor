@@ -4,6 +4,8 @@
 #include <array>
 #include <cmath>
 #include <cstddef>
+#include <expected>
+#include <format>
 #include <limits>
 #include <ranges>
 
@@ -176,6 +178,70 @@ Problem addPoint(Pattern& pattern, const EdgeRef& edge, double along, const Corn
     splitAt(pattern, Place{index, along}, corner);
     if (pattern.vertices.size() == corners) return "the point would be on a corner that is already there; put it further along the edge";
     pattern.edges[index + 1].name = after;
+    return std::nullopt;
+}
+
+namespace {
+
+// How far along an edge (0 its start, 1 its end) it first crosses the height `level`.
+std::optional<double> firstCrossing(const Pattern& p, const Edge& edge, double level) {
+    constexpr int steps = 96;
+    const auto above = [&](double t) { return pointAt(p, edge, t).y - level; };
+    double before = 0.0, valueBefore = above(0.0);
+    if (std::abs(valueBefore) < tolerance) return 0.0;
+    for (int i = 1; i <= steps; ++i) {
+        const double t = static_cast<double>(i) / steps, value = above(t);
+        if (std::abs(value) < tolerance) return t;
+        if ((valueBefore < 0.0) != (value < 0.0)) {
+            double low = before, high = t, valueLow = valueBefore;
+            for (int bisect = 0; bisect < 60; ++bisect) {
+                const double middle = (low + high) / 2.0, there = above(middle);
+                if ((valueLow < 0.0) == (there < 0.0)) low = middle, valueLow = there;
+                else high = middle;
+            }
+            return (low + high) / 2.0;
+        }
+        before = t;
+        valueBefore = value;
+    }
+    return std::nullopt;
+}
+
+} // namespace
+
+Problem widthAt(Pattern& pattern, const EdgeRef& left, const EdgeRef& right, double level, double depth, double width, const CornerRef& leftCorner,
+                const CornerRef& rightCorner, const EdgeRef& afterLeft, const EdgeRef& afterRight, LineRef line) {
+    if (left == right) return "the width needs two different sides: choose one on each side of the panel";
+    const auto crossingOf = [&](const EdgeRef& side, const char* which) -> std::expected<double, std::string> {
+        const auto found = std::ranges::find(pattern.edges, side, &Edge::name);
+        if (found == pattern.edges.end()) return std::unexpected(std::string("the ") + which + " side to set a width on does not exist; an earlier operation may have removed it");
+        if (const std::optional<double> at = firstCrossing(pattern, *found, level)) return *at;
+        return std::unexpected(std::format("the {} side does not reach down to {:.1f} cm from the top: use a smaller depth", which, depth));
+    };
+    const std::expected<double, std::string> leftAt = crossingOf(left, "left");
+    if (!leftAt) return leftAt.error();
+    const std::expected<double, std::string> rightAt = crossingOf(right, "right");
+    if (!rightAt) return rightAt.error();
+
+    // The corner on a side: the one there already, or a new one that splits it.
+    const auto cornerOn = [&](const EdgeRef& side, double along, const CornerRef& corner, const EdgeRef& after) {
+        const auto index = static_cast<std::size_t>(std::ranges::find(pattern.edges, side, &Edge::name) - pattern.edges.begin());
+        const std::size_t corners = pattern.vertices.size();
+        const uint32_t vertex = splitAt(pattern, Place{index, along}, corner);
+        if (pattern.vertices.size() > corners) pattern.edges[index + 1].name = after;
+        return vertex;
+    };
+    const uint32_t onLeft = cornerOn(left, *leftAt, leftCorner, afterLeft);
+    const uint32_t onRight = cornerOn(right, *rightAt, rightCorner, afterRight);
+    if (onLeft == onRight) return "the two sides meet at this depth, so there is no width to set: use a smaller depth";
+
+    // Apart or together along the line between them, evenly about its middle.
+    const Vec2 a = pattern.vertices[onLeft].position, b = pattern.vertices[onRight].position;
+    const double now = length(b - a);
+    const Vec2 along = now < tolerance ? Vec2{1.0, 0.0} : (b - a) * (1.0 / now);
+    const double growth = width - now;
+    if (const Problem moved = moveCorners(pattern, {{onLeft, along * (-growth / 2.0)}, {onRight, along * (growth / 2.0)}})) return moved;
+    pattern.lines.push_back({line, pattern.vertices[onLeft].position, pattern.vertices[onRight].position});
     return std::nullopt;
 }
 

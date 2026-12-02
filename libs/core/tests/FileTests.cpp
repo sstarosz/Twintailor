@@ -352,6 +352,27 @@ TEST_CASE("a set length survives saving and opening, with what it keeps")
     EXPECT((std::holds_alternative<FileError>(fromText(wrong))), "a way of keeping the program does not know is refused");
 }
 
+// #249
+TEST_CASE("a width at a depth survives saving and opening, with its two sides and its two formulas")
+{
+    Document doc;
+    const Param knee = doc.add(Parameter{.name = "knee", .value = 34_cm});
+    const PanelId panel = doc.add(Panel{.name = "leg"});
+    const OpRef<Rect> rect = doc.add(panel, Rect{.width = 40_cm, .height = 60_cm});
+    const OpRef<WidthAt> width = doc.add(panel, WidthAt{.left = rect.left(), .right = rect.right(), .depth = 25_cm, .width = knee});
+
+    const std::string text = toText(doc);
+    const std::variant<SavedScene, FileError> read = fromText(text);
+    REQUIRE(std::holds_alternative<SavedScene>(read));
+    const Document& again = std::get<SavedScene>(read).document;
+    EXPECT((toText(again) == text), "it writes the same text again");
+    EXPECT((again.get(width).left == rect.left() && again.get(width).right == rect.right()), "the two sides are back");
+    EXPECT((asNumber(again.get(width).depth) == 25.0 && !asNumber(again.get(width).width)), "the depth a number, the width a formula");
+    const Result shapes = evaluate(again);
+    REQUIRE(shapes.ok());
+    EXPECT_NEAR((shapes[panel].position(width.right()).x - shapes[panel].position(width.left()).x), (34.0), "which still sets the width");
+}
+
 // ---- Kept texts ----
 //
 // Whole files, holding everything a file can: each is read and comes to the same
@@ -502,6 +523,16 @@ op 3 Rect 1 2 / p 1 n 2 n 4 0 0
 end
 )file";
 
+// A width at a depth, as version 2 writes it: the two sides, then the depth and the width.
+constexpr const char* widthText = R"file(twintailor 2
+next 5
+parameter 1 "knee" n 34
+panel 2 "leg" 0 0 0 0
+op 3 Rect 1 2 n 40 n 60 0 0
+op 4 WidthAt 1 2 n 25 p 1 2 e 3 3 0 e 3 1 0 0
+end
+)file";
+
 // A text of version 1 as it is written today.
 std::string today(std::string_view text) { return "twintailor 2" + std::string(text.substr(text.find('\n'))) + "end\n"; }
 
@@ -580,17 +611,27 @@ TEST_CASE("a saved file cut short or with a word changed opens or says on which 
     EXPECT((opened > 100 && refused > 1000), "both happen: the damage is of both kinds");
 }
 
+TEST_CASE("a kept text with a width at a depth opens, writes back the same, and sets the width")
+{
+    const SavedScene read = scene(widthText);
+    EXPECT(toText(read.document, read.state) == widthText, "written back as it was");
+    const Result shapes = evaluate(read.document);
+    REQUIRE(shapes.ok());
+    const OpRef<WidthAt> width(OpId{4});
+    EXPECT_NEAR((shapes[PanelId{2}].position(width.right()).x - shapes[PanelId{2}].position(width.left()).x), (34.0), "34 cm across, 25 cm down");
+}
+
 TEST_CASE("the kept pieces hold every operation, and open with their lengths")
 {
     const Document doc = opened(piecesText);
     std::vector<std::size_t> kinds;
-    for (const char* text : {trousersText, piecesText}) {
+    for (const char* text : {trousersText, piecesText, widthText}) {
         const Document each = opened(text);
         for (PanelId panel : each.panels())
             for (OpId op : each.operations(panel))
                 if (const std::size_t kind = each.get(op).index(); std::find(kinds.begin(), kinds.end(), kind) == kinds.end()) kinds.push_back(kind);
     }
-    EXPECT((kinds.size() == std::variant_size_v<OpData>), "the two files hold every operation there is");
+    EXPECT((kinds.size() == std::variant_size_v<OpData>), "the three files hold every operation there is");
 
     const PanelId half{5}, rest{14}, twin{16}, ring{18}, disc{20}, slice{22}, hem{24};
     const OpRef<Rect> body(OpId{6}), skirt(OpId{25});

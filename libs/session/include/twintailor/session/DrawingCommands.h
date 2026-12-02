@@ -9,6 +9,7 @@
 #include <variant>
 
 #include "twintailor/core/Document.h"
+#include "twintailor/core/Drawing.h"
 #include "twintailor/core/Evaluate.h"
 #include "twintailor/core/Math.h"
 #include "twintailor/session/ChangeRules.h"
@@ -78,6 +79,25 @@ struct AddCorner {
     struct Done {
         CornerRef corner;
         bool splitsSeam = false;  // the edge was sewn: its seam now sews only the part before the corner
+    };
+    static constexpr ChangeRules rules() { return {.ifItBreaks = IfItBreaks::Allow}; }
+    std::expected<Done, std::string> apply(Document& doc, const Result& before) const;
+};
+
+// The width of a panel at a depth, set from a click on one side (a WidthAt layer): the other side
+// is the one across from the click, the depth is how far below the top it was clicked (to a tenth
+// of a centimetre) and the width is how wide the panel is there now, for both to be typed over.
+// Refused at the top, on a panel with a mirror (set the width of the whole shape), and where no
+// side is across.
+struct AddWidth {
+    static constexpr std::string_view logName = "AddWidth";
+
+    PanelId panel;
+    OutlinePoint at;
+
+    struct Done {
+        OpRef<WidthAt> width;
+        bool splitsSeam = false;  // a side was sewn: its seam now sews only the part before the corner
     };
     static constexpr ChangeRules rules() { return {.ifItBreaks = IfItBreaks::Allow}; }
     std::expected<Done, std::string> apply(Document& doc, const Result& before) const;

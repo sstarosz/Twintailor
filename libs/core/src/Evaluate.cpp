@@ -10,6 +10,7 @@
 #include <stdexcept>
 #include <utility>
 
+#include "twintailor/core/Drawing.h"
 #include "twintailor/core/Fields.h"
 #include "twintailor/core/Find.h"
 #include "internal/DocumentAccess.h"
@@ -485,6 +486,17 @@ private:
         const OpRef<AddPoint> names(op);
         attempt(pattern, op, [&](Pattern& changed) {
             return outline::addPoint(changed, point.at.edge, value[0], names.corner(), names.after(point.at.edge));
+        });
+    }
+
+    void apply(const WidthAt& width, const std::vector<double>& value, OpId op, bool first, Pattern& pattern) {
+        if (!modifies(first, "a width", op, pattern)) return;
+        const std::optional<Bounds> box = bounds(pattern);
+        if (!box) return;
+        const OpRef<WidthAt> names(op);
+        attempt(pattern, op, [&](Pattern& changed) {
+            return outline::widthAt(changed, width.left, width.right, box->max.y - value[0], value[0], value[1], names.left(), names.right(), names.after(width.left),
+                                    names.after(width.right), names.line());
         });
     }
 

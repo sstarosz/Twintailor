@@ -37,6 +37,7 @@ const auto toolInfo = std::to_array<ToolInfo>({
     {Tool::Curve, Icon::Curve, theme::text, "Curve", "V", "Click an edge, then drag its handles."},
     {Tool::Line, Icon::Line, theme::text, "Line", "L", "Click two points on one outline."},
     {Tool::Length, Icon::Lengths, theme::text, "Length", "", "Click an edge, then type its length: a waist and an ankle can differ."},
+    {Tool::Width, Icon::Width, theme::text, "Width", "D", "Click a side where the panel has a width to set, such as a knee: it is set to the side across. Type it in the layer."},
     {Tool::Mirror, Icon::Mirror, theme::symmetry, "Mirror", "M", "Click a straight edge."},
     {Tool::Cut, Icon::Cut, theme::text, "Cut", "X", "Click the side to cut away."},
     {Tool::Split, Icon::Split, theme::text, "Split", "", "Click an internal line."},
@@ -171,7 +172,7 @@ Shelf::Shelf(QWidget* parent) : QWidget(parent) {
     // around the shelf; the tabs hold what is made in that stage.
     QToolBar* draft = row("Draft");
     tools(draft, {Tool::Rectangle, Tool::Circle, Tool::Ring});
-    tools(draft, {Tool::Point, Tool::Curve, Tool::Line, Tool::Length, Tool::Mirror});
+    tools(draft, {Tool::Point, Tool::Curve, Tool::Line, Tool::Length, Tool::Width, Tool::Mirror});
     tools(draft, {Tool::Cut, Tool::Split});
     tools(draft, {Tool::Measure, Tool::MeasureAlong});
     draft->addAction(instance_);

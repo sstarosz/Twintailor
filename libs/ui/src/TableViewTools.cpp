@@ -41,6 +41,7 @@ std::optional<TableView::Offer> TableView::offerAt(QPointF screen) const {
         return best;
 
     case Tool::Point:
+    case Tool::Width:
     case Tool::Line:
         for (const Drawn& d : drawn_) {
             if (tool_ == Tool::Line && lineFrom_ && !(lineFrom_->panel == d.panel)) continue;  // the second end goes on the same panel
@@ -61,6 +62,9 @@ std::optional<TableView::Offer> TableView::offerAt(QPointF screen) const {
             best = Offer{.panel = d.panel};
             if (tool_ == Tool::Point && onACorner) {
                 best->note = "A corner is here already.";
+            } else if (tool_ == Tool::Width) {
+                best->point = point;
+                best->note = "Width across from here";
             } else {
                 best->point = point;
                 best->note = QString::fromStdString(formatValue(point->along, Unit::Fraction) + " along");
@@ -120,6 +124,7 @@ void TableView::pressWithTool(QPointF screen, bool snapping) {
             }
         } else if (offer->point) {
             if (tool_ == Tool::Point) emit gestured(session::AddPointOn{offer->panel, *offer->point});
+            if (tool_ == Tool::Width) emit gestured(session::AddWidthOn{offer->panel, *offer->point});
             if (tool_ == Tool::Line && !lineFrom_) {
                 lineFrom_ = LineStart{offer->panel, *offer->point};
                 emit hinted("Now click the second point on the same outline. Esc cancels.");

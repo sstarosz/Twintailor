@@ -9,7 +9,7 @@ namespace twintailor::session {
 
 namespace {
 
-constexpr std::array<Offered, 14> everything{{
+constexpr std::array<Offered, 15> everything{{
     {Offer::Rectangle, "Rectangle", "a width and a height", true},
     {Offer::Circle, "Circle", "a radius; a sweep below 360 makes a slice", true},
     {Offer::RingSector, "Ring sector", "for a circle skirt: inner length, sweep, depth", true},
@@ -24,6 +24,7 @@ constexpr std::array<Offered, 14> everything{{
     {Offer::AddPoint, "Add point", "a new corner on an edge (easier with the Point tool)", false},
     {Offer::Scale, "Scale", "bigger or smaller along x and y (easier with the scale gizmo, R)", false},
     {Offer::SetLength, "Set length", "give one edge its own length, such as a trousers' waist and ankle", false},
+    {Offer::WidthAt, "Width at depth", "how wide the panel is at a depth below its top: a knee, a calf (easier with the Width tool)", false},
 }};
 
 // What each starts as.
@@ -55,6 +56,7 @@ OpData startOf(const Document& doc, PanelId panel, Offer offer) {
     case Offer::AddPoint: return AddPoint{.at = {{}, 0.5}};
     case Offer::Scale: return Scale{.x = 1.0, .y = 1.0};
     case Offer::SetLength: return SetLength{.edge = {}, .length = 20_cm};
+    case Offer::WidthAt: return WidthAt{.left = {}, .right = {}, .depth = 20_cm, .width = 20_cm};
     }
     return Rect{.width = 20_cm, .height = 20_cm};
 }

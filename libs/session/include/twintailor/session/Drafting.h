@@ -140,6 +140,11 @@ struct AddPointOn {
     PanelId panel;
     OutlinePoint at;
 };
+// A click on a side with the Width tool: the width of the panel is set there, from that side to the one across.
+struct AddWidthOn {
+    PanelId panel;
+    OutlinePoint at;
+};
 struct DrawLine {
     PanelId panel;
     OutlinePoint from, to;
@@ -260,7 +265,7 @@ struct PlaceAgain {
 struct CancelDrag {};
 
 using Gesture = std::variant<SelectPanel, MovePanel, MoveCorner, MoveHandle, DrawRect, DrawCircle, PlaceRing, BendEdge,
-                             DrawLine, CutAway, SplitAt, MirrorAcross, EditLength, UseShapeLength, RotatePanel, SelectCorners, SewEdges, AddPointOn,
+                             DrawLine, CutAway, SplitAt, MirrorAcross, EditLength, UseShapeLength, RotatePanel, SelectCorners, SewEdges, AddPointOn, AddWidthOn,
                              ScalePanel, MoveInSpace, TurnInSpace, AddBeside, DeletePanel, DeleteSelection, CopySelection, DuplicateSelection, PastePanel, SelectPanels,
                              SewAsSource, SelectEdges, SelectSeams, ChooseMode, MeasureAt, PlaceAgain, CancelDrag>;
 
@@ -345,6 +350,7 @@ private:
     Outcome on(Session&, const PlaceRing&);
     Outcome on(Session&, const BendEdge&);
     Outcome on(Session&, const AddPointOn&);
+    Outcome on(Session&, const AddWidthOn&);
     Outcome on(Session&, const DrawLine&);
     Outcome on(Session&, const CutAway&);
     Outcome on(Session&, const SplitAt&);

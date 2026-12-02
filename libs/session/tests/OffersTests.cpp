@@ -24,7 +24,7 @@ TEST_CASE("an empty panel is offered shapes; a panel with a shape is offered cha
     addOffered(doc, panel, Offer::Rectangle);
     bool changes = true;
     for (const Offered& offer : offersFor(doc, panel)) changes = changes && !offer.starting;
-    EXPECT((changes && offersFor(doc, panel).size() == 10), "then ten changes, no shape");
+    EXPECT((changes && offersFor(doc, panel).size() == 11), "then eleven changes, no shape");
 }
 
 TEST_CASE("an added shape works at once; a change that needs an edge asks for it")
@@ -103,4 +103,14 @@ TEST_CASE("a cut is along the latest line that is on, however it was drawn")
     doc.setEnabled(between, false);
     const Added second = addOffered(doc, panel, Offer::Cut);
     EXPECT((std::get<Cut>(doc.get(second.operation)).along == angled.line()), "switched off, the one before it");
+}
+
+// #249
+TEST_CASE("a width at a depth can be added from the list, and asks for its two sides")
+{
+    Document doc;
+    const PanelId panel = doc.add(Panel{.name = "leg"});
+    addOffered(doc, panel, Offer::Rectangle);
+    const Added width = addOffered(doc, panel, Offer::WidthAt);
+    EXPECT((std::holds_alternative<WidthAt>(doc.get(width.operation)) && width.toChoose.has_value()), "added, and its first side is to be chosen next");
 }

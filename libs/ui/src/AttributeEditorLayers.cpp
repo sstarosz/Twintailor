@@ -42,6 +42,7 @@ Icon iconOf(const OpData& op) {
         else if constexpr (std::is_same_v<T, AddPoint>) return Icon::Point;
         else if constexpr (std::is_same_v<T, Scale>) return Icon::Scale;
         else if constexpr (std::is_same_v<T, SetLength>) return Icon::Lengths;  // an edge with its ends marked
+        else if constexpr (std::is_same_v<T, WidthAt>) return Icon::Width;
         else return Icon::Select;  // AdjustPoint: a corner moved
     }, op);
 }
@@ -56,6 +57,10 @@ QString summaryOf(const OpData& op, const Result& shapes) {
     if (appliedLast(op)) return "on top";
     const std::vector<Field> all = fields(op);
     if (all.empty()) return {};
+    if (std::holds_alternative<WidthAt>(op)) {  // how wide, not how far down
+        const std::optional<double> wide = valueOf(all[1].value, shapes);
+        return wide ? QString::fromStdString(formatValue(*wide, Unit::Length) + " wide") : QString("?");
+    }
     const std::optional<double> value = valueOf(all[0].value, shapes);
     if (!value) return "?";
     if (std::holds_alternative<Rect>(op))

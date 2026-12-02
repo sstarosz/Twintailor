@@ -501,3 +501,28 @@ TEST_CASE("Sew as source sews the selected instances for seams made after them, 
     const Outcome again = drafting.handle(session, SewAsSource{});
     EXPECT((again.refused && again.notice.find("Nothing to add") == 0 && session.editor().step() == sewn && session.document().seams().size() == 2), "with all there it adds none and says so");
 }
+
+// #249
+TEST_CASE("a click on a side with the Width tool sets the width there, says so, and leaves a seam it cut short to be sewn again")
+{
+    Document doc;
+    const PanelId leg = doc.add(Panel{.name = "leg"});
+    const OpRef<Rect> rect = doc.add(leg, Rect{.width = 40_cm, .height = 60_cm});
+    const PanelId other = doc.add(Panel{.name = "other", .at = {80, 0}});
+    const OpRef<Rect> otherRect = doc.add(other, Rect{.width = 40_cm, .height = 60_cm});
+    doc.add(Seam{.a = {leg, rect.left()}, .b = {other, otherRect.right()}});
+    Session session(doc, Threading::OneStepPerAdvance);
+    Drafting drafting;
+    drafting.use(Tool::Width);
+
+    const Outcome done = drafting.handle(session, AddWidthOn{other, OutlinePoint{.edge = otherRect.left(), .along = 25.0 / 60.0, .position = {0.0, 35.0}}});
+    EXPECT((!done.refused && done.notice.find("25 cm down") != std::string::npos && done.notice.find("40 cm wide") != std::string::npos), "it says where, and how wide");
+    EXPECT((drafting.tool == Tool::Select && session.document().operations(other).size() == 2), "back to Select, with the layer made");
+    EXPECT((session.undo() && session.document().operations(other).size() == 1), "one undo step");
+
+    const Outcome cut = drafting.handle(session, AddWidthOn{leg, OutlinePoint{.edge = rect.left(), .along = 0.5, .position = {0.0, 30.0}}});
+    EXPECT((!cut.refused && cut.notice.find("seam") != std::string::npos), "a seam that was sewn on that side now sews only the part above: said");
+
+    const Outcome top = drafting.handle(session, AddWidthOn{other, OutlinePoint{.edge = otherRect.left(), .along = 0.0, .position = {0.0, 60.0}}});
+    EXPECT((top.refused && top.notice.find("below the top") != std::string::npos), "the top has no depth: refused with what to do");
+}

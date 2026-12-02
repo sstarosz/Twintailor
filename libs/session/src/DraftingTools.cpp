@@ -2,6 +2,7 @@
 
 #include <format>
 
+#include "twintailor/core/Fields.h"
 #include "twintailor/core/Text.h"
 #include "Drags.h"
 #include "DraftingShared.h"
@@ -77,6 +78,20 @@ Outcome Drafting::on(Session& session, const AddPointOn& g) {
     if (mode_ == SelectionMode::Corner) selection.corners = {{g.panel, added->corner}};
     if (added->splitsSeam)
         outcome.notice = "This edge was sewn: the seam now sews only the part before the new point. Sew the part after it too, if it should be sewn.";
+    return outcome;
+}
+
+Outcome Drafting::on(Session& session, const AddWidthOn& g) {
+    Outcome outcome;
+    tool = Tool::Select;
+    const auto added = session.run(AddWidth{g.panel, g.at});
+    if (!taken(added, outcome)) return outcome;
+    show(session.document(), g.panel);
+    const WidthAt& width = session.document().get(added->width);
+    outcome.notice = std::format("Width set {} down, {} wide. Change both in the panel's layers, as numbers or formulas.", formatValue(*asNumber(width.depth), Unit::Length),
+                                 formatValue(*asNumber(width.width), Unit::Length));
+    if (added->splitsSeam)
+        outcome.notice += " The seam on a side that was sewn now sews only the part above the new corner: sew the part below it too, if it should be sewn.";
     return outcome;
 }
 

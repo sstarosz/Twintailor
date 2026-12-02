@@ -160,3 +160,58 @@ TEST_CASE("a free curve that is switched off counts as absent: its handles are n
             asNumber(editor.document().get(second->curve).startHandle.y) == 5.0),
            "the new curve is the one that is shaped");
 }
+
+// #249
+TEST_CASE("a width at a depth is made from a click on one side: the other side is the one across, the depth is how far down it was clicked, the width is as wide as it is")
+{
+    Document doc;
+    const PanelId panel = doc.add(Panel{.name = "leg"});
+    const OpRef<Rect> rect = doc.add(panel, Rect{.width = 40_cm, .height = 60_cm});
+    Editor editor(doc);
+    const Pattern before = editor.shapes()[panel];
+    const std::size_t steps = editor.version();
+
+    // 25 cm down the left side, which runs from the top-left corner (y 60) to the bottom-left corner.
+    const auto made = editor.run(AddWidth{panel, OutlinePoint{.edge = rect.left(), .along = 25.0 / 60.0, .position = {0.0, 35.0}}});
+    REQUIRE(made.has_value());
+    const WidthAt& width = editor.document().get(made->width);
+    EXPECT((width.left == rect.left() && width.right == rect.right()), "the sides: the one clicked and the one across the panel");
+    EXPECT((asNumber(width.depth) == 25.0 && asNumber(width.width) == 40.0), "25 cm down, as wide as the panel is there");
+    EXPECT((editor.shapes()[panel].vertices.size() == before.vertices.size() + 2 && !made->splitsSeam), "a corner on each side, and no seam was cut short");
+    EXPECT_NEAR((editor.shapes()[panel].position(made->width.left()).y), (35.0), "at the height clicked");
+    EXPECT((editor.version() == steps + 1), "one step");
+    EXPECT((editor.undo() && editor.shapes()[panel] == before), "which one undo takes back");
+
+    // The right side clicked gives the same two sides, left and right as they lie on the table.
+    const auto right = editor.run(AddWidth{panel, OutlinePoint{.edge = rect.right(), .along = 25.0 / 60.0, .position = {40.0, 25.0}}});
+    REQUIRE(right.has_value());
+    EXPECT((editor.document().get(right->width).left == rect.left() && editor.document().get(right->width).right == rect.right()), "the same two sides");
+    EXPECT_NEAR((*asNumber(editor.document().get(right->width).depth)), (35.0), "35 cm down, as clicked from the top");
+}
+
+// #249
+TEST_CASE("a width at a depth says when it splits a seam, and refuses the top, a symmetric panel and a click off the outline")
+{
+    Document doc;
+    const PanelId panel = doc.add(Panel{.name = "leg"});
+    const OpRef<Rect> rect = doc.add(panel, Rect{.width = 40_cm, .height = 60_cm});
+    const PanelId other = doc.add(Panel{.name = "other", .at = {80, 0}});
+    const OpRef<Rect> otherRect = doc.add(other, Rect{.width = 40_cm, .height = 60_cm});
+    doc.add(Seam{.a = {panel, rect.left()}, .b = {other, otherRect.right()}});
+    Editor editor(doc);
+
+    const auto sewn = editor.run(AddWidth{panel, OutlinePoint{.edge = rect.left(), .along = 0.5, .position = {0.0, 30.0}}});
+    REQUIRE(sewn.has_value());
+    EXPECT(sewn->splitsSeam, "the left side was sewn: the seam now sews only the part above the corner");
+
+    const auto top = editor.run(AddWidth{other, OutlinePoint{.edge = otherRect.left(), .along = 0.0, .position = {0.0, 60.0}}});
+    EXPECT((!top && top.error().find("below the top") != std::string::npos), "at the very top there is no depth: it says to click lower");
+
+    Half half;
+    Editor mirrored(half.doc);
+    const auto symmetric = mirrored.run(AddWidth{half.panel, OutlinePoint{.edge = half.rect.right(), .along = 0.5, .position = {10.0, 10.0}}});
+    EXPECT((!symmetric && symmetric.error().find("mirror") != std::string::npos), "a panel with a mirror: it says what to do");
+
+    const auto nowhere = editor.run(AddWidth{other, OutlinePoint{.edge = EdgeRef{}, .along = 0.5, .position = {0.0, 30.0}}});
+    EXPECT((!nowhere && !nowhere.error().empty()), "an edge that is not there");
+}

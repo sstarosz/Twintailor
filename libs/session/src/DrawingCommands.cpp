@@ -99,6 +99,65 @@ std::expected<AddCorner::Done, std::string> AddCorner::apply(Document& doc, cons
     return Done{point.corner(), splitsSeam};
 }
 
+namespace {
+
+// Where the point `along` an edge is (by length, 0 its start, 1 its end), in the panel's own measures.
+Vec2 alongOf(const Pattern& shape, const Edge& edge, double along) {
+    const std::vector<Vec2> points = edgePoints(shape, edge);
+    double whole = 0.0;
+    for (std::size_t i = 0; i + 1 < points.size(); ++i) whole += length(points[i + 1] - points[i]);
+    double walked = 0.0;
+    for (std::size_t i = 0; i + 1 < points.size(); ++i) {
+        const double piece = length(points[i + 1] - points[i]);
+        if (walked + piece >= whole * along && piece > 0.0) return points[i] + (points[i + 1] - points[i]) * ((whole * along - walked) / piece);
+        walked += piece;
+    }
+    return points.back();
+}
+
+double tenth(double value) { return std::round(value * 10.0) / 10.0; }
+
+} // namespace
+
+std::expected<AddWidth::Done, std::string> AddWidth::apply(Document& doc, const Result& before) const {
+    if (!doc.contains(panel)) return std::unexpected("There is no such panel.");
+    for (const OpId op : doc.operations(panel))
+        if (doc.enabled(op) && std::holds_alternative<Mirror>(doc.get(op)))
+            return std::unexpected("A width cannot be set on a panel with a mirror: it would have to be set on the half. Set it on the whole shape, or draw the panel whole.");
+    const Pattern& shape = before[panel];
+    if (!shape.contains(at.edge)) return std::unexpected("Click the panel's outline, on a side.");
+    const std::optional<Bounds> box = bounds(shape);
+    if (!box) return std::unexpected("The panel has no outline to set a width on.");
+    const Vec2 here = alongOf(shape, shape.edge(at.edge), at.along);
+    const double depth = tenth(box->max.y - here.y);
+    if (depth <= 0.0) return std::unexpected("Click below the top: a width is set at a depth below it, and at the top there is none.");
+
+    // Across from the click: the nearest crossing of the same height on the side where the panel is.
+    const double level = here.y;
+    const auto inside = [&](double step) { return encloses(shape, {here.x + step, level}); };
+    const double toward = inside(0.05) ? 1.0 : inside(-0.05) ? -1.0 : 0.0;
+    if (toward == 0.0) return std::unexpected("Click a side that has another side across from it at that height.");
+    std::optional<std::pair<EdgeRef, double>> across;
+    for (const Edge& edge : shape.edges) {
+        if (edge.seam) continue;
+        const std::vector<Vec2> points = edgePoints(shape, edge);
+        for (std::size_t i = 0; i + 1 < points.size(); ++i) {
+            const Vec2 a = points[i], b = points[i + 1];
+            if ((a.y - level) * (b.y - level) > 0.0 || a.y == b.y) continue;
+            const double x = a.x + (b.x - a.x) * ((level - a.y) / (b.y - a.y));
+            if ((x - here.x) * toward <= 1e-6) continue;
+            if (!across || (x - here.x) * toward < (across->second - here.x) * toward) across = {edge.name, x};
+        }
+    }
+    if (!across) return std::unexpected("Click a side that has another side across from it at that height.");
+    const bool clickedIsLeft = here.x < across->second;
+    const EdgeRef left = clickedIsLeft ? at.edge : across->first, right = clickedIsLeft ? across->first : at.edge;
+    if (left == right) return std::unexpected("Click a side that has another side across from it at that height.");
+    const bool splitsSeam = sewn(doc, SeamSide{panel, left}) || sewn(doc, SeamSide{panel, right});
+    const OpRef<WidthAt> width = doc.add(panel, WidthAt{.left = left, .right = right, .depth = Expr(depth), .width = Expr(tenth(std::abs(across->second - here.x)))});
+    return Done{width, splitsSeam};
+}
+
 std::expected<AddLine::Done, std::string> AddLine::apply(Document& doc, const Result&) const {
     const DrawnPoint first = onDrawnSide(doc, panel, from), second = onDrawnSide(doc, panel, to);
     if (first.through != second.through)

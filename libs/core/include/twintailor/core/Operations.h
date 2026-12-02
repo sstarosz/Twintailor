@@ -5,7 +5,7 @@
 // Starting operations create a panel's outline and must come first:
 //   Rect, Circle, RingSector, Instance
 // Modifying operations change the outline made so far:
-//   Curve, Bezier, Line, LineBetween, Cut, Mirror, AdjustPoint, AddPoint, Scale, SetLength
+//   Curve, Bezier, Line, LineBetween, Cut, Mirror, AdjustPoint, AddPoint, Scale, SetLength, WidthAt
 // Offcut is a starting operation too: the piece a cut in another panel removes.
 
 #include <concepts>
@@ -336,7 +336,36 @@ struct SetLength {
     };
 };
 
-using OpData = std::variant<Rect, Circle, RingSector, Instance, Offcut, Curve, Bezier, Line, LineBetween, Cut, Mirror, AdjustPoint, AddPoint, Scale, SetLength>;
+// Sets how wide the panel is at a depth: a corner on each of two sides, `depth` below the top
+// of the outline so far, moved apart or together until they are `width` apart, level. The
+// sides stay even: both corners move by the same amount, about the middle between them.
+// What a leg needs at the knee and the calf, instead of adding a point to each side, guessing
+// how far down it is and moving both. A side that already has a corner at that depth uses it;
+// else the side is split there, as AddPoint does: the part before the corner keeps the side's
+// name, the part after it is after(side). A line across, as long as the width, is drawn at that
+// depth and can be cut along. Both numbers can be formulas, and the depth a measurement.
+// Sides that slant, or curve, are found by where they cross that depth, the first time going
+// down their way. Put it before a Line or a Cut that is to follow it, as for SetLength.
+//
+//   WidthAt{.left = leg.left(), .right = leg.right(), .depth = 40_cm, .width = knee}
+struct WidthAt {
+    EdgeRef left;
+    EdgeRef right;
+    Expr depth;  // down from the top of the outline so far
+    Expr width;
+
+    enum class Corner : uint16_t { Left, Right };
+
+    struct Names {
+        OpId id;
+        CornerRef left() const { return cornerOf(id, Corner::Left); }
+        CornerRef right() const { return cornerOf(id, Corner::Right); }
+        LineRef line() const { return {id}; }
+        EdgeRef after(EdgeRef original) const { return passedThrough(std::move(original), id); }
+    };
+};
+
+using OpData = std::variant<Rect, Circle, RingSector, Instance, Offcut, Curve, Bezier, Line, LineBetween, Cut, Mirror, AdjustPoint, AddPoint, Scale, SetLength, WidthAt>;
 
 // True only for the exact types listed in OpData.
 template <class T, class Variant>
