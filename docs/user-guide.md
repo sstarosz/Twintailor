@@ -128,6 +128,12 @@ is said, as when a parameter is removed; undo brings it back.
   armhole, a neckline or a curved hem. A line has to stay inside the panel: the handle stops
   where the arc would leave it, and a line that does leave (by a typed bulge, or a panel made
   smaller) shows a problem on its layer and is not drawn.
+- **Extend and trim**: the Extend tool (Shift+L). Click the end of a line, then the edge or
+  the other line it should reach: the end goes on to where the line meets it, or is cut back
+  to it where it crosses. A curved line goes on along its own curve. A dot shows where the end
+  will go. On an edge the end gets a corner of its own (so Cut, Split and a seam can use it); on
+  another line it is placed from the nearest corner and does not follow that line later.
+  A line made before the one it should reach is moved after it among the layers.
 - **Parameters and formulas**: `waist / 4 + ease`, with limits per field, and
   the lengths measured on the body ("Measuring the body" above);
   an edit that would break something is refused and says why. A name too long

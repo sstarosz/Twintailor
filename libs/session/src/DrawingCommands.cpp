@@ -3,10 +3,12 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <format>
 #include <optional>
 #include <utility>
 
 #include "twintailor/core/Drawing.h"
+#include "twintailor/core/Fields.h"
 #include "twintailor/session/Locks.h"
 #include "Drags.h"
 #include "Names.h"
@@ -40,20 +42,21 @@ constexpr const char* mirroredPanelTakesNoPoint =
 
 double tenth(double v) { return std::round(v * 10.0) / 10.0; }
 
-// Where a line end inside the panel is placed from: the nearest corner or line end, and how far from it.
+// Where a line end inside the panel is placed from: the nearest corner of the outline, and how far from it. Not from the end
+// of another line, which would make the one move with the other.
 struct Anchored {
     CornerRef corner;
     Offset offset;
 };
-std::optional<Anchored> anchoredAt(const Pattern& shape, Vec2 at) {
+std::optional<Anchored> anchoredAt(const Pattern& shape, Vec2 at, double precision) {
     std::optional<std::pair<CornerRef, Vec2>> nearest;
     const auto consider = [&](const CornerRef& name, Vec2 position) {
         if (!nearest || length(at - position) < length(at - nearest->second)) nearest = std::pair{name, position};
     };
     for (const Vertex& vertex : shape.vertices) consider(vertex.name, vertex.position);
-    for (const InnerPoint& point : shape.points) consider(point.name, point.position);
     if (!nearest) return std::nullopt;
-    return Anchored{nearest->first, {Expr(tenth(at.x - nearest->second.x)), Expr(tenth(at.y - nearest->second.y))}};
+    const auto rounded = [&](double v) { return std::round(v / precision) * precision; };
+    return Anchored{nearest->first, {Expr(rounded(at.x - nearest->second.x)), Expr(rounded(at.y - nearest->second.y))}};
 }
 
 } // namespace
@@ -181,7 +184,7 @@ std::expected<AddLine::Done, std::string> AddLine::apply(Document& doc, const Re
             splitsSeam = splitsSeam || sewn(doc, SeamSide{panel, end.onEdge->edge});
             placed[i] = {doc.add(panel, AddPoint{.at = *end.onEdge}).corner(), {}};
         } else {
-            const std::optional<Anchored> anchored = anchoredAt(shape, *end.inside);
+            const std::optional<Anchored> anchored = anchoredAt(shape, *end.inside, 0.1);
             if (!anchored) return std::unexpected("there is no outline to draw a line in");
             placed[i] = *anchored;
         }
@@ -211,6 +214,97 @@ std::expected<Nothing, std::string> BendLine::apply(Document& doc, const Result&
     // What a later layer does to the line (a scale) is left to it: only the difference is made here.
     doc.set(OpRef<LineBetween>(line.op), &LineBetween::bulge, Expr(*field + (wanted - drawn.bulge)));
     return Nothing{};
+}
+
+std::expected<ExtendLine::Done, std::string> ExtendLine::apply(Document& doc, const Result& before) const {
+    if (!doc.contains(panel) || !before[panel].contains(line)) return std::unexpected("there is no such line");
+    const LineBetween* between = doc.contains(line.op) ? std::get_if<LineBetween>(&doc.get(line.op)) : nullptr;
+    if (!between) return std::unexpected("This line was drawn by another layer, so its ends stay. Draw a line with the Line tool to carry it on.");
+    // A line made after this one is reached from where this one is made: the layer goes after it, when no layer between them starts from this line.
+    if (const LineRef* later = std::get_if<LineRef>(&to); later && *later != line && doc.contains(later->op)) {
+        const std::vector<OpId> layers = doc.operations(panel);
+        const auto from = std::ranges::find(layers, line.op), target = std::ranges::find(layers, later->op);
+        if (from < target) {
+            const LineBetween::Names names{line.op};
+            for (auto layer = from + 1; layer <= target; ++layer)
+                for (const ReferenceField& slot : references(doc.get(*layer)))
+                    if (const CornerRef* corner = std::get_if<CornerRef>(&slot.value); corner && (*corner == names.start() || *corner == names.end()))
+                        return std::unexpected(std::format("Layer \"{}\" starts from this line, so the line can't be made after the other one. Move that layer below the other line first.", layerName(*layer, doc)));
+                    else if (const LineRef* used = std::get_if<LineRef>(&slot.value); used && *used == line)
+                        return std::unexpected(std::format("Layer \"{}\" works on this line, so the line can't be made after the other one. Move that layer below the other line first.", layerName(*layer, doc)));
+            doc.move(line.op, static_cast<std::size_t>(target - layers.begin()));
+        }
+    }
+    // What the line and the outline were when the line was made: the layers after it do not count, and an end is
+    // worked out there, where the line's own offsets are applied.
+    const Result then = evaluateUpTo(doc, line.op);
+    const Pattern& shape = then[panel];
+    if (!shape.contains(line)) return std::unexpected("there is no such line");
+    const InternalLine& drawn = shape.line(line);
+    const std::optional<double> field = asNumber(std::get<LineBetween>(doc.get(line.op)).bulge);  // not `between`: moving the layer may have moved it in memory
+    if (std::abs(drawn.bulge) > 1e-9 && !field) return std::unexpected("Locked: this line's bulge comes from a formula. Change the formula in its layer.");
+    const bool mirrored = !mirrorsOf(doc, panel).empty();
+
+    InternalLine moved;
+    CornerRef corner;                 // the end goes on this corner or line end ...
+    Offset offset;                    // ... and this far from it
+    bool splitsSeam = false;
+    std::optional<EdgePoint> newPoint;  // a corner to make on the edge for it
+    std::size_t index = 0;
+    if (const EdgeRef* shown = std::get_if<EdgeRef>(&to)) {
+        const DrawnEdge side = drawnSide(doc, panel, *shown);
+        if (!side.through.empty()) return std::unexpected("a line can't cross the mirror of a symmetric panel. Take it to an edge of the drawn half, or switch off \"Applied last\" on the mirror.");
+        if (!shape.contains(side.edge)) return std::unexpected("That edge is made by a layer after the line. Move the line's layer below it first.");
+        const Edge& edge = shape.edge(side.edge);
+        const std::optional<InternalLine> reached = reaching(drawn, atEnd, edgePoints(shape, edge));
+        if (!reached) return std::unexpected("This end of the line never meets that edge. Choose the other end, or another edge.");
+        moved = *reached;
+        const double along = fractionAlong(shape, edge, atEnd ? moved.end : moved.start);
+        if (along < 1e-6) {
+            corner = shape.vertices[edge.start].name;
+        } else if (along > 1.0 - 1e-6) {
+            corner = shape.vertices[edge.end].name;
+        } else {
+            // The point goes before the line, on the edge as it was then: a layer after the line that works on this edge would change meaning.
+            const std::vector<OpId> layers = doc.operations(panel);
+            const auto at = std::ranges::find(layers, line.op);
+            for (auto later = at + 1; later != layers.end(); ++later)
+                for (const ReferenceField& slot : references(doc.get(*later)))
+                    if (const EdgeRef* used = std::get_if<EdgeRef>(&slot.value); used && *used == side.edge)
+                        return std::unexpected(std::format("Layer \"{}\" works on that edge after the line. Move the line's layer below it first.", layerName(*later, doc)));
+            index = static_cast<std::size_t>(at - layers.begin());
+            splitsSeam = sewn(doc, SeamSide{panel, side.edge});
+            newPoint = EdgePoint{side.edge, Expr(along)};
+        }
+    } else {
+        const LineRef other = std::get<LineRef>(to);
+        if (other == line) return std::unexpected("A line can't be carried on to itself. Choose another line or an edge.");
+        if (!shape.contains(other)) return std::unexpected("That line is made by a layer after this one. Move this line's layer below it first.");
+        if (mirrored) return std::unexpected(mirroredPanelTakesNoPoint);
+        const std::optional<InternalLine> reached = reaching(drawn, atEnd, linePoints(shape.line(other)));
+        if (!reached) return std::unexpected("This end of the line never meets that line. Choose the other end, or another line.");
+        moved = *reached;
+        const std::optional<Anchored> anchored = anchoredAt(shape, atEnd ? moved.end : moved.start, 0.001);
+        if (!anchored) return std::unexpected("there is no outline to draw a line in");
+        corner = anchored->corner;
+        offset = anchored->offset;
+    }
+
+    if (newPoint) {
+        const OpRef<AddPoint> point = doc.add(panel, AddPoint{.at = *newPoint});
+        doc.move(point, index);
+        corner = point.corner();
+    }
+    const OpRef<LineBetween> made(line.op);
+    if (atEnd) {
+        doc.set(made, &LineBetween::to, corner);
+        doc.set(made, &LineBetween::toOffset, offset);
+    } else {
+        doc.set(made, &LineBetween::from, corner);
+        doc.set(made, &LineBetween::fromOffset, offset);
+    }
+    if (std::abs(drawn.bulge) > 1e-9) doc.set(made, &LineBetween::bulge, Expr(*field + (moved.bulge - drawn.bulge)));
+    return Done{splitsSeam};
 }
 
 std::expected<CutPanel::Done, std::string> CutPanel::apply(Document& doc, const Result&) const {

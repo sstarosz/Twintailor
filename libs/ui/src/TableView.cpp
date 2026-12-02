@@ -160,6 +160,7 @@ void TableView::cancel() {
     drawFrom_.reset();
     sewFrom_.reset();
     lineFrom_.reset();
+    extendFrom_.reset();
     offer_.reset();
     offered_.reset();
     gizmoOffered_.reset();

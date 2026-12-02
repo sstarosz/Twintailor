@@ -147,6 +147,14 @@ struct MoveLineBend {
     Vec2 to;
     DragPhase phase{};
 };
+// Two clicks with the Extend tool: the end of a line (`atEnd`: its end, else its start) is carried on to
+// where it meets an edge or another line, or cut back to it.
+struct ExtendLineTo {
+    PanelId panel;
+    LineRef line;
+    bool atEnd = true;
+    std::variant<EdgeRef, LineRef> to;
+};
 // A place a click means on a panel: a corner or the end of a line that is there, a place on an edge, or a
 // place inside the panel, in table coordinates.
 using ClickedPlace = std::variant<CornerRef, OutlinePoint, Vec2>;
@@ -277,7 +285,7 @@ struct PlaceAgain {
 struct CancelDrag {};
 
 using Gesture = std::variant<SelectPanel, MovePanel, MoveCorner, MoveHandle, DrawRect, DrawCircle, PlaceRing, BendEdge, BendLineAt, MoveLineBend,
-                             DrawLine, CutAway, SplitAt, MirrorAcross, EditLength, UseShapeLength, RotatePanel, SelectCorners, SewEdges, AddPointOn,
+                             DrawLine, ExtendLineTo, CutAway, SplitAt, MirrorAcross, EditLength, UseShapeLength, RotatePanel, SelectCorners, SewEdges, AddPointOn,
                              ScalePanel, MoveInSpace, TurnInSpace, AddBeside, DeletePanel, DeleteSelection, CopySelection, DuplicateSelection, PastePanel, SelectPanels,
                              SewAsSource, SelectEdges, SelectSeams, ChooseMode, MeasureAt, PlaceAgain, CancelDrag>;
 
@@ -362,6 +370,7 @@ private:
     Outcome on(Session&, const PlaceRing&);
     Outcome on(Session&, const BendEdge&);
     Outcome on(Session&, const BendLineAt&);
+    Outcome on(Session&, const ExtendLineTo&);
     Outcome on(Session&, const MoveLineBend&);
     Outcome on(Session&, const AddPointOn&);
     Outcome on(Session&, const DrawLine&);

@@ -199,9 +199,6 @@ void followCorners(Pattern& pattern) {
     }
 }
 
-namespace {
-
-// Where the segments a-b and c-d cross, as how far along a-b: nothing when they are parallel or do not meet.
 std::optional<double> crossing(Vec2 a, Vec2 b, Vec2 c, Vec2 d) {
     const Vec2 r = b - a, s = d - c;
     const double denominator = r.x * s.y - r.y * s.x;
@@ -212,8 +209,6 @@ std::optional<double> crossing(Vec2 a, Vec2 b, Vec2 c, Vec2 d) {
     if (t < 0.0 || t > 1.0 || u < 0.0 || u > 1.0) return std::nullopt;
     return t;
 }
-
-} // namespace
 
 namespace {
 

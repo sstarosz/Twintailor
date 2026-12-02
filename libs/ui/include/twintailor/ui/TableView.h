@@ -224,7 +224,8 @@ private:
         std::optional<EdgeRef> edge{};        // Curve, Mirror, Sew
         std::optional<session::ClickedPlace> place{};  // Point, Line: what a click would be about
         Vec2 placeAt{};                                // and where it is on the table
-        std::optional<LineRef> line{};        // Cut, Split
+        std::optional<LineRef> line{};        // Cut, Split; Extend: the line whose end, or the line it should reach
+        bool atEnd = false;                   // Extend: the end the pointer is by, not the start
         Cut::Side keep = Cut::Side::Left;     // Cut: the side that stays
         QString note{};                       // shown by the pointer: "26.0 cm", "40 % along"
         double along = 0.0;                   // Sew: how far along the edge the pointer is
@@ -370,6 +371,13 @@ private:
         Vec2 at;  // where it is on the table
     };
     std::optional<LineStart> lineFrom_;  // Line: the first end
+    struct ExtendStart {
+        PanelId panel;
+        LineRef line;
+        bool atEnd;
+        Vec2 at;  // where that end is on the table
+    };
+    std::optional<ExtendStart> extendFrom_;  // Extend: the end that was clicked
 };
 
 } // namespace twintailor::ui

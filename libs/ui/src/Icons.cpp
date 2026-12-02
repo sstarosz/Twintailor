@@ -86,6 +86,8 @@ void draw(Icon which, Pen& d) {
         break;
     }
     case Icon::Line: d.line({5, 19}, {19, 5}); p.drawEllipse(QPointF(5, 19), 2, 2); p.drawEllipse(QPointF(19, 5), 2, 2); break;
+    case Icon::Extend:  // a line carried on to an edge
+        d.line({3, 12}, {16, 12}); d.dashed({16, 12}, {20, 12}); d.line({20, 4}, {20, 20}); d.lines({{13, 9}, {16, 12}, {13, 15}}); break;
     case Icon::Mirror: d.dashed({12, 3}, {12, 21}); d.lines({{9, 6}, {4, 6}, {4, 18}, {9, 18}}); d.lines({{15, 6}, {20, 6}, {20, 18}, {15, 18}}); break;
     case Icon::Cut: p.drawEllipse(QPointF(6, 18), 3, 3); p.drawEllipse(QPointF(18, 18), 3, 3); d.line({8, 16}, {20, 4}); d.line({16, 16}, {4, 4}); break;
     case Icon::Split: p.drawRect(QRectF(3, 5, 7, 14)); p.drawRect(QRectF(14, 5, 7, 14)); break;

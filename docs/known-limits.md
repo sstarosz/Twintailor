@@ -141,6 +141,11 @@ What comes next is in the [roadmap](../ROADMAP.md).
   yet; its corners and edges take lines. Mirror does not copy lines. A line made with
   Line (an angle) stays where it was drawn when a corner moves. Files written before
   this form of LineBetween are not read.
+- Extend: an end carried to another line is an offset from a corner and does not follow
+  that line if it moves; the corner an end had on an edge stays when the end leaves it
+  (remove its layer if not wanted); a line another layer drew, or with a formula for its
+  bulge, is not extended; a layer that works on the edge after the line stops it (move the
+  line's layer below it); on a symmetric panel only the drawn half, and no line target.
 - Set length moves the two corners of an edge along the edge until it has
   the length; the edges beside it slant. It keeps both ends moving evenly, or
   the start or the end where it is (the anchors on the table, or the layer's

@@ -223,6 +223,27 @@ TEST_CASE("a click inside a panel on the table starts or ends a line there, as a
            "a line from the end of the first to a place on an edge, which gets a corner");
 }
 
+TEST_CASE("the Extend tool carries the end of a line on to an edge, keeps its tool, and says when the edge was sewn or never met")
+{
+    Document doc;
+    const PanelId panel = doc.add(Panel{.name = "box"});
+    const OpRef<Rect> rect = doc.add(panel, Rect{.width = 20_cm, .height = 10_cm});
+    const OpRef<LineBetween> line = doc.add(panel, LineBetween{.from = rect.bottomLeft(), .fromOffset = {4_cm, 5_cm}, .to = rect.bottomLeft(), .toOffset = {10_cm, 5_cm}});
+    const PanelId other = doc.add(Panel{.name = "other"});
+    const OpRef<Rect> second = doc.add(other, Rect{.width = 20_cm, .height = 10_cm});
+    doc.add(Seam{.a = {panel, rect.right()}, .b = {other, second.right()}});
+    Session session(doc, Threading::OneStepPerAdvance);
+    Drafting drafting;
+    drafting.use(Tool::Extend);
+
+    const Outcome never = drafting.handle(session, ExtendLineTo{panel, line.line(), true, rect.top()});
+    EXPECT((never.refused && never.notice.find("never meets") != std::string::npos), "an edge it never meets is refused, with why");
+    const Outcome done = drafting.handle(session, ExtendLineTo{panel, line.line(), true, rect.right()});
+    EXPECT((!done.refused && std::abs(session.editor().shapes()[panel].line(line.line()).end.x - 20.0) < 1e-9), "the end goes on to the edge");
+    EXPECT((done.notice.find("sewn") != std::string::npos), "and a sewn edge is told that its seam now sews only the part before the new corner");
+    EXPECT((drafting.tool == Tool::Extend), "the tool stays for the next line");
+}
+
 TEST_CASE("the Curve tool bends a line a little, a drag of its handle shapes it as one undo step, and a formula's bulge is not dragged")
 {
     Document doc;

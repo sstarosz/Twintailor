@@ -46,7 +46,7 @@ namespace twintailor::session {
 // Every command that changes the document.
 using DocumentCommand = std::variant<SetField, MoveCorners, DuplicatePanels, DeletePanels, DeleteCorners, GiveEdgeLength, RemoveEdgeLength, SetKeeping,
                                      MovePanels, TurnPanels, ScalePanels, MovePanelInSpace, TurnPanelInSpace, PlaceFromTable, AddPanel, CurveEdge,
-                                     MoveCurveHandle, AddCorner, AddLine, BendLine, CutPanel, SplitPanel, AddMirror, AddLayer, RemoveLayer, SwitchLayer,
+                                     MoveCurveHandle, AddCorner, AddLine, BendLine, ExtendLine, CutPanel, SplitPanel, AddMirror, AddLayer, RemoveLayer, SwitchLayer,
                                      MoveLayer, SetReference, SetCutSide, SetMirrorLast, SetInstanceMirrored, BakePanel, AddSeam, SetSeamReversed,
                                      SwitchSeam, RemoveSeam, SewInstances, RenamePanel, SetConstruction, SetParticleDistance, AddParameter, RenameParameter,
                                      RemoveParameter, SetAvatar, AddMeasurement, PlaceMeasurement, RenameMeasurement, RemoveMeasurement>;

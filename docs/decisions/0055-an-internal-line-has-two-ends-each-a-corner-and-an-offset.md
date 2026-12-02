@@ -26,7 +26,8 @@ like the pink mirror axis) are a separate feature and come next.
 - The Line tool takes a click on a corner, on the end of a line, on an edge or
   inside a panel. A click on an edge makes a corner there (an `AddPoint`, as the
   Point tool does), so the end is on a named corner; a click inside is an
-  offset from the nearest corner or line end. One undo step per line.
+  offset from the nearest corner of the outline (not from another line's end,
+  which would make one line move with another). One undo step per line.
 - Select drags the end of a line that is off the outline: its offset changes, and
   the lines that start from it go along. A formula offset is not dragged.
 - A cut keeps the lines only where they are inside what is left: a line wholly

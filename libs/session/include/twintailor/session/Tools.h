@@ -12,7 +12,7 @@
 
 namespace twintailor::session {
 
-enum class Tool { Select, Move, Rotate, Scale, Rectangle, Circle, Ring, Point, Curve, Line, Length, Mirror, Cut, Split, Sew, Pull, Measure, MeasureAlong };
+enum class Tool { Select, Move, Rotate, Scale, Rectangle, Circle, Ring, Point, Curve, Line, Extend, Length, Mirror, Cut, Split, Sew, Pull, Measure, MeasureAlong };
 
 // The tools whose clicks in 3D are on the body: they measure it.
 constexpr bool measuring(Tool tool) { return tool == Tool::Measure || tool == Tool::MeasureAlong; }

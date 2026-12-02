@@ -1,8 +1,10 @@
 // Unit tests of DrawingCommands.cpp: what drawing, shaping, cutting and
 // mirroring do to the work, run as a script or a test would run them.
 
+#include <algorithm>
 #include <cmath>
 #include <string>
+#include <vector>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -221,6 +223,139 @@ TEST_CASE("a line is bent through a point, straightened, and refused when a form
     const auto no = locked.run(BendLine{formula.panel, driven.line(), Vec2{10.0, 3.0}});
     EXPECT((!no && no.error().find("formula") != std::string::npos && !locked.canUndo()), "a bulge from a formula is not dragged");
     EXPECT((locked.run(BendLine{formula.panel, driven.line(), std::nullopt}).has_value() == false), "nor given a gentle default bend");
+}
+
+namespace {
+
+// How far a place is from the outline of the panel.
+double offOutline(const Pattern& shape, Vec2 at) {
+    const std::optional<OutlinePoint> near = nearestOnOutline(shape, at);
+    return near ? length(near->position - at) : 1e300;
+}
+
+} // namespace
+
+TEST_CASE("the end of a line is carried on to an edge: it gets a corner there, made before the line")
+{
+    Box start;
+    Editor editor(start.doc);
+    const auto line = editor.run(AddLine{start.panel, Vec2{4.0, 5.0}, Vec2{10.0, 5.0}});
+    REQUIRE(line.has_value());
+    const auto done = editor.run(ExtendLine{start.panel, line->line.line(), true, start.rect.right()});
+    REQUIRE(done.has_value());
+    const Pattern& shape = editor.shapes()[start.panel];
+    const LineBetween& made = editor.document().get(line->line);
+    EXPECT_NEAR((shape.position(made.to).x), (20.0), "the end is where the line, carried on, meets the edge");
+    EXPECT_NEAR((shape.position(made.to).y), (5.0), "in line with where it was heading");
+    EXPECT((shape.vertices.size() == 5 && offOutline(shape, shape.position(made.to)) < 1e-9), "on a corner of its own on the outline");
+    EXPECT((asNumber(made.toOffset.x) == 0.0 && asNumber(made.toOffset.y) == 0.0), "with no offset from it");
+    EXPECT_NEAR((shape.line(line->line.line()).start.x), (4.0), "the other end stays");
+    const std::vector<OpId> layersNow = editor.document().operations(start.panel);
+    EXPECT((std::holds_alternative<AddPoint>(editor.document().get(layersNow[layersNow.size() - 2])) && OpId(line->line) == layersNow.back()), "the corner's layer is just before the line's");
+    EXPECT((editor.undo() && editor.shapes()[start.panel].vertices.size() == 4 && editor.shapes()[start.panel].line(line->line.line()).end.x == 10.0), "one undo puts it back");
+    REQUIRE(editor.run(ExtendLine{start.panel, line->line.line(), true, start.rect.right()}));
+
+    // The line can now cut the panel: both its ends are on the outline.
+    const auto cut = editor.run(ExtendLine{start.panel, line->line.line(), false, start.rect.left()});
+    REQUIRE(cut.has_value());
+    EXPECT_NEAR((editor.shapes()[start.panel].line(line->line.line()).start.x), (0.0), "the start goes on to the other edge, too");
+    EXPECT((editor.run(CutPanel{start.panel, line->line.line(), Cut::Side::Left}).has_value()), "so that the panel can be cut along it");
+}
+
+TEST_CASE("a line carried on to a corner uses the corner; and what the later layers do to the panel does not change where it goes")
+{
+    Box start;
+    Editor editor(start.doc);
+    const auto line = editor.run(AddLine{start.panel, Vec2{4.0, 2.0}, Vec2{8.0, 4.0}});
+    REQUIRE(line.has_value());
+    const auto reached = editor.run(ExtendLine{start.panel, line->line.line(), true, start.rect.top()});
+    EXPECT(reached.has_value(), (reached ? std::string() : reached.error()));
+    EXPECT((layers<AddPoint>(editor.document(), start.panel) == 0 && editor.document().get(line->line).to == start.rect.topRight()), "no new corner where it meets one already");
+
+    Box scaled;
+    const OpRef<LineBetween> drawn = scaled.doc.add(scaled.panel, LineBetween{.from = scaled.rect.bottomLeft(), .fromOffset = {4_cm, 5_cm}, .to = scaled.rect.bottomLeft(), .toOffset = {10_cm, 5_cm}});
+    scaled.doc.add(scaled.panel, Scale{.x = 2.0, .y = 1.0});
+    Editor after(scaled.doc);
+    const auto scaledOn = after.run(ExtendLine{scaled.panel, drawn.line(), true, scaled.rect.right()});
+    EXPECT(scaledOn.has_value(), (scaledOn ? std::string() : scaledOn.error()));
+    const Pattern& shape = after.shapes()[scaled.panel];
+    EXPECT((offOutline(shape, shape.line(drawn.line()).end) < 1e-9 && shape.line(drawn.line()).end.x > shape.line(drawn.line()).start.x + 20.0), "after a Scale the end is still on the edge it was carried on to");
+}
+
+TEST_CASE("a line is cut back to another line, or carried on to it, as an offset from the nearest corner")
+{
+    Box start;
+    Editor editor(start.doc);
+    const auto across = editor.run(AddLine{start.panel, Vec2{2.0, 5.0}, Vec2{18.0, 5.0}});
+    const auto upright = editor.run(AddLine{start.panel, EdgePoint{start.rect.bottom(), 0.5}, EdgePoint{start.rect.top(), 0.5}});
+    REQUIRE((across.has_value() && upright.has_value()));
+    const auto cutBack = editor.run(ExtendLine{start.panel, across->line.line(), true, upright->line.line()});
+    EXPECT(cutBack.has_value(), (cutBack ? std::string() : cutBack.error()));
+    const InternalLine& cut = editor.shapes()[start.panel].line(across->line.line());
+    EXPECT_NEAR(cut.end.x, 10.0, "a line that crosses another is cut back to it");
+    EXPECT_NEAR(cut.end.y, 5.0, "on the other line");
+    EXPECT((layers<AddPoint>(editor.document(), start.panel) == 2), "no corner is made on a line: the end is an offset from a corner");
+    const std::vector<OpId> order = editor.document().operations(start.panel);
+    EXPECT((std::ranges::find(order, OpId(across->line)) > std::ranges::find(order, OpId(upright->line))), "the line made first goes after the one it is cut back to");
+
+    const auto short1 = editor.run(AddLine{start.panel, Vec2{2.0, 8.0}, Vec2{6.0, 8.0}});
+    REQUIRE(short1.has_value());
+    REQUIRE(editor.run(ExtendLine{start.panel, short1->line.line(), true, upright->line.line()}));
+    EXPECT_NEAR(editor.shapes()[start.panel].line(short1->line.line()).end.x, 10.0, "a short line is carried on to it");
+
+    const auto same = editor.run(ExtendLine{start.panel, across->line.line(), true, across->line.line()});
+    EXPECT((!same && !same.error().empty()), "not to itself");
+
+    Box chain;
+    Editor chained(chain.doc);
+    const auto first = chained.run(AddLine{chain.panel, Vec2{2.0, 5.0}, Vec2{10.0, 5.0}});
+    REQUIRE(first.has_value());
+    REQUIRE(chained.run(AddLine{chain.panel, first->line.end(), Vec2{14.0, 8.0}}).has_value());
+    const auto crossing = chained.run(AddLine{chain.panel, Vec2{6.0, 2.0}, Vec2{6.0, 8.0}});
+    REQUIRE(crossing.has_value());
+    const auto refused = chained.run(ExtendLine{chain.panel, first->line.line(), true, crossing->line.line()});
+    EXPECT((!refused && refused.error().find("starts from this line") != std::string::npos && !chained.canRedo()), "a line another layer starts from cannot be moved after it: it says so");
+}
+
+TEST_CASE("a curved line goes on along its own circle")
+{
+    Box start;
+    const OpRef<LineBetween> line = start.doc.add(start.panel, LineBetween{.from = start.rect.bottomLeft(), .fromOffset = {4_cm, 5_cm}, .to = start.rect.bottomLeft(), .toOffset = {10_cm, 5_cm}, .bulge = 0.2_cm});
+    Editor curved(start.doc);
+    const auto went = curved.run(ExtendLine{start.panel, line.line(), true, start.rect.right()});
+    EXPECT(went.has_value(), (went ? std::string() : went.error()));
+    const Pattern& shape = curved.shapes()[start.panel];
+    const InternalLine& after = shape.line(line.line());
+    EXPECT_NEAR(after.end.x, 20.0, "it meets the edge");
+    EXPECT((after.bulge > 0.2 && offOutline(shape, after.end) < 1e-9), "bulging more, over a longer way, to a place on the outline");
+    const std::vector<Vec2> drawn = linePoints(after);
+    EXPECT((std::ranges::all_of(drawn, [](Vec2 p) { return p.x > -1e-9 && p.x < 20.0 + 1e-9 && p.y > -1e-9 && p.y < 10.0 + 1e-9; })), "and stays in the panel");
+    EXPECT((curved.run(ExtendLine{start.panel, line.line(), true, start.rect.top()}).has_value() == false), "a curve that does not reach the top edge says so");
+}
+
+TEST_CASE("a line that does not meet the edge, one another layer drew, and one with a formula are refused with why")
+{
+    Box start;
+    Editor editor(start.doc);
+    const auto line = editor.run(AddLine{start.panel, Vec2{4.0, 5.0}, Vec2{10.0, 5.0}});
+    REQUIRE(line.has_value());
+    const auto parallel = editor.run(ExtendLine{start.panel, line->line.line(), true, start.rect.top()});
+    EXPECT((!parallel && parallel.error().find("never meets") != std::string::npos ), "a line running along the edge never meets it");
+    const auto backwards = editor.run(ExtendLine{start.panel, line->line.line(), true, start.rect.left()});
+    EXPECT((!backwards && backwards.error().find("never meets") != std::string::npos), "and the end does not go back through the other end to meet an edge behind it");
+
+    const OpRef<Line> angled = start.doc.add(start.panel, Line{.from = start.rect.bottomLeft(), .angle = 30_deg});
+    Editor other(start.doc);
+    const auto refused = other.run(ExtendLine{start.panel, angled.line(), true, start.rect.right()});
+    EXPECT((!refused && !refused.error().empty()), "a line another operation drew keeps its ends, and it says so");
+
+    Box later;
+    Editor tail(later.doc);
+    const auto first = tail.run(AddLine{later.panel, Vec2{4.0, 5.0}, Vec2{10.0, 5.0}});
+    REQUIRE(first.has_value());
+    REQUIRE(tail.run(AddCorner{later.panel, {later.rect.right(), 0.5}}));
+    const auto used = tail.run(ExtendLine{later.panel, first->line.line(), true, later.rect.right()});
+    EXPECT((!used && used.error().find("works on that edge") != std::string::npos), "an edge a later layer works on would change meaning: it says to move the line's layer below it first");
 }
 
 TEST_CASE("a panel is split along a line into itself and a new part; a mirror completes a half")

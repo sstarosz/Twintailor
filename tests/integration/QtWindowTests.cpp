@@ -914,6 +914,45 @@ TEST_CASE("a line starts anywhere inside a panel, a second one starts from where
     EXPECT_NEAR((fromCorner()), (7.5), "one undo puts it back");
 }
 
+TEST_CASE("the Extend tool carries the end of a line on to an edge, or cuts it back to another line", "[qt]")
+{
+    Table w;
+    TableView* table = w.table();
+    const PanelId plain = w.panel("plain");
+    const Vec2 bottomLeft = w.corner(plain, -1, -1), bottomRight = w.corner(plain, 1, -1), topRight = w.corner(plain, 1, 1);
+    const auto shape = [&]() -> const Pattern& { return w.window.session().editor().shapes()[plain]; };
+    const OpRef<Rect> rect(first<Rect>(w.doc(), plain));
+
+    choose(w, Tool::Line);
+    click(table, table->toScreen(bottomLeft + Vec2{7.5, 5.0}));
+    click(table, table->toScreen(bottomLeft + Vec2{15.0, 5.0}));
+    REQUIRE((shape().lines.size() == 1));
+    const LineRef line = shape().lines.front().name;
+
+    choose(w, Tool::Extend);
+    EXPECT((w.window.helpLine().contains("end of a line")), "the Extend tool says what to click");
+    click(table, table->toScreen(bottomLeft + Vec2{15.0, 5.0}));
+    EXPECT((w.window.helpLine().contains("Now click the edge or the line")), "after the end, the help line asks what it should reach");
+    click(table, table->toScreen(between(bottomRight, topRight, 0.75)));
+    const double right = shape().position(rect.bottomRight()).x;
+    EXPECT_NEAR((shape().line(line).end.x), (right), "the end is on the edge, in line with where it was heading");
+    EXPECT((shape().line(line).end.y == shape().line(line).start.y && w.doc().operations(plain).size() == 3), "with one corner made for it, before the line");
+    EXPECT((lastIs<LineBetween>(w.doc(), plain)), "and the line is still the last layer");
+    w.window.shelf()->undo()->trigger();
+    EXPECT_NEAR((shape().line(line).end.x - shape().position(rect.bottomLeft()).x), (15.0), "one undo takes the end back");
+
+    // A second line across the first: the first is cut back to it.
+    choose(w, Tool::Line);
+    click(table, table->toScreen(bottomLeft + Vec2{11.0, 3.0}));
+    click(table, table->toScreen(bottomLeft + Vec2{11.0, 7.0}));
+    REQUIRE((shape().lines.size() == 2));
+    choose(w, Tool::Extend);
+    click(table, table->toScreen(bottomLeft + Vec2{15.0, 5.0}));
+    click(table, table->toScreen(bottomLeft + Vec2{11.0, 6.5}));
+    EXPECT_NEAR((shape().line(line).end.x - shape().position(rect.bottomLeft()).x), (11.0), "a line that crosses another is cut back to it");
+    EXPECT((w.window.shelf()->action(Tool::Extend)->isChecked()), "and the tool stays, for the next one");
+}
+
 TEST_CASE("the Curve tool bends a line, its handle is dragged, and Cut along it leaves a curved edge", "[qt]")
 {
     Table w;
@@ -4658,7 +4697,7 @@ TEST_CASE("every sample meshes; random clicks, drags and keys on both views and 
     const std::vector<QAction*> tools = [&] {
         std::vector<QAction*> found;
         for (const Tool tool : {Tool::Select, Tool::Move, Tool::Rotate, Tool::Scale, Tool::Rectangle, Tool::Circle, Tool::Ring, Tool::Point, Tool::Curve,
-                                Tool::Line, Tool::Length, Tool::Mirror, Tool::Cut, Tool::Split, Tool::Sew})
+                                Tool::Line, Tool::Extend, Tool::Length, Tool::Mirror, Tool::Cut, Tool::Split, Tool::Sew})
             found.push_back(w.window.shelf()->action(tool));
         return found;
     }();

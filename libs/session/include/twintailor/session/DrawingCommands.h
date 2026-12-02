@@ -87,7 +87,7 @@ struct AddCorner {
 // Where a line starts or ends: a corner of the outline or the end of another line;
 // a place on an edge, which gets a corner (an AddPoint layer); or a place inside the
 // panel, in the panel's own coordinates, which is an offset (to a tenth of a
-// centimetre) from the nearest corner or line end.
+// centimetre) from the nearest corner of the outline.
 using LineEnd = std::variant<CornerRef, EdgePoint, Vec2>;
 
 // An internal line between two places: one LineBetween layer, after an AddPoint layer
@@ -122,6 +122,27 @@ struct BendLine {
 
     using Done = Nothing;
     static constexpr ChangeRules rules() { return {.ifItBreaks = IfItBreaks::Refuse, .grows = Grows::WhereDragged}; }
+    std::expected<Done, std::string> apply(Document& doc, const Result& before) const;
+};
+
+// One end of an internal line carried on to where it meets an edge or another line, or cut
+// back to where it crosses one: along the line itself, or along its own circle when it is
+// curved. On an edge the end gets a corner (an AddPoint layer placed before the line); on
+// another line it is an offset from the nearest corner of the outline. Refused, with why, for a
+// line another layer drew, one whose bulge is a formula, an edge a later layer works on, a
+// target the line does not meet, and a result that would take the line out of the panel.
+struct ExtendLine {
+    static constexpr std::string_view logName = "ExtendLine";
+
+    PanelId panel;
+    LineRef line;
+    bool atEnd = true;  // the line's end moves; false: its start
+    std::variant<EdgeRef, LineRef> to;
+
+    struct Done {
+        bool splitsSeam = false;  // the end is a new corner on a sewn edge: its seam now sews only the part before it
+    };
+    static constexpr ChangeRules rules() { return {.ifItBreaks = IfItBreaks::Refuse}; }
     std::expected<Done, std::string> apply(Document& doc, const Result& before) const;
 };
 

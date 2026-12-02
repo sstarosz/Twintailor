@@ -1,5 +1,6 @@
 // Unit tests of Drawing.cpp: outlines turned into points to draw and hit-test.
 
+#include <algorithm>
 #include <cmath>
 #include <stdexcept>
 #include <variant>
@@ -129,4 +130,43 @@ TEST_CASE("small things the window needs")
     EXPECT((canBeTypedInFormulas("waist") && canBeTypedInFormulas("skirt_length2")), "ordinary names");
     EXPECT((!canBeTypedInFormulas("") && !canBeTypedInFormulas("2waist") && !canBeTypedInFormulas("hip size")), "not empty, digit-first or spaced");
     EXPECT((!canBeTypedInFormulas("pi") && !canBeTypedInFormulas("min") && !canBeTypedInFormulas("cm")), "not a word formulas use");
+}
+
+TEST_CASE("a line is carried on to an edge, or cut back to another line, along its own curve")
+{
+    const auto line = [](Vec2 from, Vec2 to, double bulge = 0.0) {
+        InternalLine made;
+        made.start = from;
+        made.end = to;
+        made.bulge = bulge;
+        return made;
+    };
+    const std::vector<Vec2> right{{20.0, -5.0}, {20.0, 30.0}};  // an edge, as its points
+    const std::vector<Vec2> across{{4.0, 0.0}, {4.0, 20.0}};     // another line, as its points
+
+    const std::optional<InternalLine> carried = reaching(line({0.0, 5.0}, {10.0, 5.0}), true, right);
+    EXPECT((carried && std::abs(carried->end.x - 20.0) < 1e-9 && std::abs(carried->end.y - 5.0) < 1e-9), "a straight line goes on to where it meets the edge");
+    EXPECT_NEAR(carried->start.x, 0.0, "the other end stays");
+    const std::optional<InternalLine> backwards = reaching(line({10.0, 5.0}, {30.0, 5.0}), false, right);
+    EXPECT((backwards && std::abs(backwards->start.x - 20.0) < 1e-9), "and so does its start");
+
+    const std::optional<InternalLine> cut = reaching(line({0.0, 5.0}, {10.0, 5.0}), true, across);
+    EXPECT((cut && std::abs(cut->end.x - 4.0) < 1e-9), "a line that crosses another is cut back to it");
+    EXPECT((!reaching(line({0.0, 5.0}, {10.0, 5.0}), true, std::vector<Vec2>{{5.0, 6.0}, {50.0, 6.0}})), "a line that runs beside the edge never meets it");
+    EXPECT((!reaching(line({0.0, 5.0}, {10.0, 5.0}), true, std::vector<Vec2>{{-5.0, 0.0}, {-5.0, 9.0}})), "nor does one that would have to go backwards through its start");
+
+    // A quarter of a circle of radius 10 about the origin, from (10, 0) up to (0, 10): a positive bulge goes to the right of start -> end, which is outward.
+    const double bulge = length(Vec2{-10.0, 10.0}) / 2.0 * std::tan(radians(90.0) / 4.0);
+    const InternalLine quarter = line({10.0, 0.0}, {0.0, 10.0}, bulge);
+    const std::optional<InternalLine> further = reaching(quarter, true, std::vector<Vec2>{{-5.0, -20.0}, {-5.0, 20.0}});
+    REQUIRE(further);
+    EXPECT_NEAR(further->end.x, -5.0, "a curved line goes on and meets the edge");
+    EXPECT_NEAR(further->end.y, std::sqrt(75.0), "along its own circle, on the side it was heading");
+    double most = 0.0;
+    for (const Vec2 p : linePoints(*further)) most = std::max(most, std::abs(length(p) - 10.0));
+    EXPECT(most < 0.02, "so that what is drawn is all of that circle");
+    const std::optional<InternalLine> shorter = reaching(quarter, true, std::vector<Vec2>{{5.0, -20.0}, {5.0, 20.0}});
+    REQUIRE(shorter);
+    EXPECT_NEAR(shorter->end.x, 5.0, "or is cut back along it");
+    EXPECT_NEAR(length(shorter->end), 10.0, "still on its circle");
 }

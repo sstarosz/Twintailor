@@ -45,6 +45,10 @@ void forEachPoint(Pattern& pattern, const Visit& visit) {
 // now. A line whose corner is gone stays where it was.
 void followCorners(Pattern& pattern);
 
+// Where the segments a-b and c-d cross, as how far along a-b (0 at a, 1 at b): nothing when they are
+// parallel or do not meet.
+std::optional<double> crossing(Vec2 a, Vec2 b, Vec2 c, Vec2 d);
+
 // Whether a line, with its curve, is inside the outline or on it all along.
 bool lineStaysInside(const Pattern& pattern, const InternalLine& line);
 

@@ -125,6 +125,17 @@ Outcome Drafting::on(Session& session, const DrawLine& g) {
     return outcome;
 }
 
+Outcome Drafting::on(Session& session, const ExtendLineTo& g) {
+    Outcome outcome;
+    const Document& doc = session.document();
+    if (!doc.contains(g.panel)) return outcome;
+    show(doc, g.panel);
+    const auto done = session.run(ExtendLine{g.panel, g.line, g.atEnd, g.to});
+    if (taken(done, outcome) && done->splitsSeam)
+        outcome.notice = "The line now ends on an edge that was sewn: the seam now sews only the part before the new corner. Sew the part after it too, if it should be sewn.";
+    return outcome;
+}
+
 Outcome Drafting::on(Session& session, const CutAway& g) {
     Outcome outcome;
     show(session.document(), g.panel);
