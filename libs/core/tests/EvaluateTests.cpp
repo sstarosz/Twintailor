@@ -1194,3 +1194,42 @@ TEST_CASE("a curved line is scaled and mirrored with its panel, and cut short by
     EXPECT((std::abs(radiusOf(cutShort) - whole) < 1e-6), "what is left of it is part of the same circle");
     EXPECT((length(cutShort.end - cutShort.start) < 20.0 - 1e-6), "shorter than the whole line");
 }
+
+TEST_CASE("a cut along a curved line leaves the line as it was, on both pieces")
+{
+    Document doc;
+    const PanelId kept = doc.add(Panel{.name = "kept"});
+    const OpRef<Rect> rect = doc.add(kept, Rect{.width = 47_cm, .height = 30_cm});
+    const auto drawn = lineOnEdges(doc, kept, EdgePoint{rect.left(), 0.5}, EdgePoint{rect.right(), 0.5});
+    doc.set(drawn.line, &LineBetween::bulge, Expr(4_cm));
+    const OpRef<Cut> cut = doc.add(kept, Cut{.along = drawn.line.line(), .keep = Cut::Side::Left});
+    const PanelId removed = doc.add(Panel{.name = "removed"});
+    doc.add(removed, Offcut{.of = cut});
+
+    const Result result = evaluate(doc);
+    REQUIRE((result.ok()));
+    for (const PanelId piece : {kept, removed}) {
+        const InternalLine& line = result[piece].line(drawn.line.line());
+        EXPECT_NEAR((line.bulge), (4.0), "the line is as bent as it was drawn");
+        EXPECT_NEAR((length(line.end - line.start)), (47.0), "and as long");
+    }
+}
+
+TEST_CASE("a line that leaves the panel is a problem of its layer, and is not drawn")
+{
+    Document doc;
+    const PanelId panel = doc.add(Panel{.name = "panel"});
+    const OpRef<Rect> rect = doc.add(panel, Rect{.width = 40_cm, .height = 10_cm});
+    const OpRef<LineBetween> inside = doc.add(panel, LineBetween{.from = rect.bottomLeft(), .fromOffset = {0_cm, 5_cm}, .to = rect.bottomRight(), .toOffset = {0_cm, 5_cm}, .bulge = 4_cm});
+    const OpRef<LineBetween> outside = doc.add(panel, LineBetween{.from = rect.bottomLeft(), .fromOffset = {0_cm, 5_cm}, .to = rect.bottomRight(), .toOffset = {0_cm, 5_cm}, .bulge = 9_cm});
+    const OpRef<LineBetween> along = doc.add(panel, LineBetween{.from = rect.bottomLeft(), .to = rect.bottomRight()});
+
+    const Result result = evaluate(doc);
+    EXPECT((!result.failed(inside) && result[panel].contains(inside.line())), "an arc that stays inside is drawn");
+    EXPECT((!result.failed(along) && result[panel].contains(along.line())), "a line along an edge is on the outline, not outside it");
+    EXPECT((result.failed(outside) && !result[panel].contains(outside.line())), "an arc that goes out of the panel is a problem, and is not drawn");
+    std::string said;
+    for (const Error& error : result.errors)
+        if (const OpId* where = std::get_if<OpId>(&error.where); where && *where == OpId(outside)) said = error.message;
+    EXPECT((said.find("leaves the panel") != std::string::npos), "and the layer says that it leaves the panel");
+}

@@ -452,9 +452,14 @@ private:
             return;
         }
         const OpRef<LineBetween> names(op);
+        const InternalLine drawn{names.line(), start, end, names.start(), names.end(), value[4]};
+        if (!outline::lineStaysInside(pattern, drawn)) {
+            error(op, "the line leaves the panel: bend it less, or move its ends, so that it stays inside");
+            return;
+        }
         pattern.points.push_back({names.start(), start, line.from, startOffset});
         pattern.points.push_back({names.end(), end, line.to, endOffset});
-        pattern.lines.push_back({names.line(), start, end, names.start(), names.end(), value[4]});
+        pattern.lines.push_back(drawn);
     }
 
     void apply(const Cut& cut, const std::vector<double>&, OpId op, bool first, Pattern& pattern) {

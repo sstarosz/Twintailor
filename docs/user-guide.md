@@ -125,7 +125,9 @@ is said, as when a parameter is removed; undo brings it back.
   shows a small circle in its middle; drag that circle with Select to shape the arc
   (the line's layer has the same number, **Bulge**, which can be a formula). A cut along
   a curved line leaves a curved edge, and a split gives both pieces that curve: an
-  armhole, a neckline or a curved hem.
+  armhole, a neckline or a curved hem. A line has to stay inside the panel: the handle stops
+  where the arc would leave it, and a line that does leave (by a typed bulge, or a panel made
+  smaller) shows a problem on its layer and is not drawn.
 - **Parameters and formulas**: `waist / 4 + ease`, with limits per field, and
   the lengths measured on the body ("Measuring the body" above);
   an edit that would break something is refused and says why. A name too long

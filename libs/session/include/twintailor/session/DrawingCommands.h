@@ -109,7 +109,8 @@ struct AddLine {
 
 // An internal line made to bulge, or straightened: its Bulge field. With a point (in the
 // panel's own coordinates) the arc passes through it; without, a straight line gets a
-// gentle bend. A line another operation drew, or one whose bulge a formula gives, is
+// gentle bend, `gently` times the usual one. A line another operation drew, one whose
+// bulge a formula gives, and a bend that would take the line out of the panel are
 // refused with why.
 struct BendLine {
     static constexpr std::string_view logName = "BendLine";
@@ -117,9 +118,10 @@ struct BendLine {
     PanelId panel;
     LineRef line;
     std::optional<Vec2> through;
+    double gently = 1.0;
 
     using Done = Nothing;
-    static constexpr ChangeRules rules() { return {.ifItBreaks = IfItBreaks::Allow, .grows = Grows::WhereDragged}; }
+    static constexpr ChangeRules rules() { return {.ifItBreaks = IfItBreaks::Refuse, .grows = Grows::WhereDragged}; }
     std::expected<Done, std::string> apply(Document& doc, const Result& before) const;
 };
 

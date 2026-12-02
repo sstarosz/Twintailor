@@ -24,6 +24,13 @@ shape, and not another operation for each need.
 - A cut keeps what is left of a curved line as part of the same circle. Scale
   keeps the angle a curved line turns through; a mirrored instance bulges the other way.
 - A line drawn by `Line` (a corner and an angle) stays straight.
+- **A line stays inside the panel.** A line, with its curve, that leaves the outline as it
+  is where the line is drawn is a problem of its layer ("the line leaves the panel") and
+  is not drawn, so it cannot be cut along. A bend that would do that is refused while
+  dragging (the handle stops where the line still fits), and the Curve tool's gentle
+  bend is made smaller where the usual one would not fit.
+- A cut leaves a line that lies inside the new outline, or on it, exactly as it was;
+  only a line that goes out through the cut is cut short.
 
 ## Why
 
@@ -34,5 +41,5 @@ a free curve with handles can follow in the same field style.
 ## What we gave up
 
 Arcs only, not free curves. A line is not yet measured along its curve, and cannot
-be sewn to. A cut along a line whose arc leaves the outline may fold the outline
-over itself.
+be sewn to. A line cannot go outside the panel as it is when the line is drawn, even
+where a later step could use that.

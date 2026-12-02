@@ -206,7 +206,7 @@ std::expected<Nothing, std::string> BendLine::apply(Document& doc, const Result&
         wanted = tenth(dot(*through - (drawn.start + along * 0.5), right));
     } else {
         if (std::abs(drawn.bulge) > 1e-9) return std::unexpected("this line is curved already: drag the handle in its middle");
-        wanted = std::max(tenth(chord / 6.0), 0.5);
+        wanted = std::max(tenth(chord / 6.0 * gently), 0.1);
     }
     // What a later layer does to the line (a scale) is left to it: only the difference is made here.
     doc.set(OpRef<LineBetween>(line.op), &LineBetween::bulge, Expr(*field + (wanted - drawn.bulge)));

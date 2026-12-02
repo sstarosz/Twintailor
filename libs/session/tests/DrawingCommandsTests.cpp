@@ -205,6 +205,10 @@ TEST_CASE("a line is bent through a point, straightened, and refused when a form
     EXPECT_NEAR((editor.shapes()[start.panel].line(line->line.line()).bulge), (0.0), "pulled back to the straight line it is straight");
     EXPECT((editor.undo() && editor.undo() && editor.shapes()[start.panel].line(line->line.line()).bulge == 0.0), "each is an undo step");
 
+    // Pulled out of the panel (10 cm tall, the line 5 cm up): refused, and nothing is made.
+    const auto out = editor.run(BendLine{start.panel, line->line.line(), Vec2{10.0, -8.0}});
+    EXPECT((!out && out.error().find("leaves the panel") != std::string::npos), "a bend that takes the line out of the panel is refused, with why");
+
     const OpRef<Line> angled = start.doc.add(start.panel, Line{.from = start.rect.bottomLeft(), .angle = 30_deg});
     Editor other(start.doc);
     const auto refused = other.run(BendLine{start.panel, angled.line(), Vec2{3.0, 1.0}});

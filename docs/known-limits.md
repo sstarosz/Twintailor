@@ -136,8 +136,8 @@ What comes next is in the [roadmap](../ROADMAP.md).
 - Why a layer has a problem, or a seam is broken or left open, is said only in
   its card's tooltip.
 - Lines inside a panel: they are straight or an arc (no free curve yet), and a line cannot be
-  sewn to, given a length, or have its own length shown yet. A cut along a line whose arc
-  leaves the outline may fold the outline over itself. A mirrored panel (a mirror applied last) takes no line end inside it
+  sewn to, given a length, or have its own length shown yet. A line must stay inside the
+  panel as it is where the line is drawn: one that leaves it is a problem of its layer. A mirrored panel (a mirror applied last) takes no line end inside it
   yet; its corners and edges take lines. Mirror does not copy lines. A line made with
   Line (an angle) stays where it was drawn when a corner moves. Files written before
   this form of LineBetween are not read.

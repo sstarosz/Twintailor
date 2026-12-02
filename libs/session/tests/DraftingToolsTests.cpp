@@ -254,3 +254,17 @@ TEST_CASE("the Curve tool bends a line a little, a drag of its handle shapes it 
     pull(DragPhase::End, 3.0, driven.line());
     EXPECT((!locked.notice.empty() && std::abs(bulge(driven) - 1.0) < 1e-9), "a bulge a formula gives stays, and says why");
 }
+
+TEST_CASE("the Curve tool bends a line near an edge less than usual, so that it stays inside the panel")
+{
+    Document doc;
+    const PanelId panel = doc.add(Panel{.name = "box"});
+    const OpRef<Rect> rect = doc.add(panel, Rect{.width = 20_cm, .height = 10_cm});
+    const OpRef<LineBetween> low = doc.add(panel, LineBetween{.from = rect.bottomLeft(), .fromOffset = {4_cm, 1_cm}, .to = rect.bottomLeft(), .toOffset = {16_cm, 1_cm}});
+    Session session(doc, Threading::OneStepPerAdvance);
+    Drafting drafting;
+    drafting.use(Tool::Curve);
+    const Outcome bent = drafting.handle(session, BendLineAt{panel, low.line()});
+    const double bulge = session.editor().shapes()[panel].line(low.line()).bulge;
+    EXPECT((!bent.refused && bulge > 0.4 && bulge < 1.01), "the usual 2 cm would go through the bottom edge, so it is bent 1 cm");
+}

@@ -75,7 +75,15 @@ Outcome Drafting::on(Session& session, const BendLineAt& g) {
     // A curved line shows its handle already.
     const Pattern& shape = session.editor().shapes()[g.panel];
     const bool straight = shape.contains(g.line) && std::abs(shape.line(g.line).bulge) < 1e-9;
-    if (straight && !taken(session.run(BendLine{g.panel, g.line, std::nullopt}), outcome)) return outcome;
+    if (straight) {
+        // The usual gentle bend, or less where that would take the line out of the panel.
+        std::expected<Nothing, std::string> bent = std::unexpected("");
+        for (const double gently : {1.0, 0.5, 0.25}) {
+            bent = session.run(BendLine{g.panel, g.line, std::nullopt, gently});
+            if (bent) break;
+        }
+        if (!taken(bent, outcome)) return outcome;
+    }
     enter(SelectionMode::Panel);  // the mode that has the handles
     show(session.document(), g.panel);
     if (!straight) outcome.notice = "Drag the handle in the middle of the line to shape it.";

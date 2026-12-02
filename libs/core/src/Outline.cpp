@@ -215,21 +215,38 @@ std::optional<double> crossing(Vec2 a, Vec2 b, Vec2 c, Vec2 d) {
 
 } // namespace
 
+namespace {
+
+// Whether a point is inside the outline `loop` of the pattern, or on it.
+bool insideOrOn(const Pattern& pattern, const std::vector<Vec2>& loop, Vec2 p) {
+    for (std::size_t i = 0; i < loop.size(); ++i)
+        if (distanceToSegment(p, loop[i], loop[(i + 1) % loop.size()]) < 1e-5) return true;
+    return encloses(pattern, p);
+}
+
+} // namespace
+
+bool lineStaysInside(const Pattern& pattern, const InternalLine& line) {
+    const std::vector<Vec2> loop = outlinePoints(pattern);
+    if (loop.size() < 3) return false;
+    return std::ranges::all_of(linePoints(line), [&](Vec2 p) { return insideOrOn(pattern, loop, p); });
+}
+
 void keepLinesInside(Pattern& pattern) {
     const std::vector<Vec2> loop = outlinePoints(pattern);
     if (loop.size() < 3) return;
-    const auto onOutline = [&](Vec2 p) {
-        for (std::size_t i = 0; i < loop.size(); ++i)
-            if (distanceToSegment(p, loop[i], loop[(i + 1) % loop.size()]) < 1e-5) return true;
-        return false;
-    };
-    const auto within = [&](Vec2 p) { return onOutline(p) || encloses(pattern, p); };
+    const auto within = [&](Vec2 p) { return insideOrOn(pattern, loop, p); };
 
     std::vector<CornerRef> gone;
     std::vector<InternalLine> kept;
     for (InternalLine line : pattern.lines) {
         // Where along the line (0 to 1) it meets the outline; a curved line is met in each of its pieces.
         const std::vector<Vec2> shape = linePoints(line);
+        // A line wholly inside, or lying on the new edge (the one the cut was made along), is as it was.
+        if (std::ranges::all_of(shape, within)) {
+            kept.push_back(std::move(line));
+            continue;
+        }
         const auto pieces = static_cast<double>(shape.size() - 1);
         std::vector<double> marks{0.0, 1.0};
         for (std::size_t k = 0; k + 1 < shape.size(); ++k)

@@ -45,6 +45,9 @@ void forEachPoint(Pattern& pattern, const Visit& visit) {
 // now. A line whose corner is gone stays where it was.
 void followCorners(Pattern& pattern);
 
+// Whether a line, with its curve, is inside the outline or on it all along.
+bool lineStaysInside(const Pattern& pattern, const InternalLine& line);
+
 // Keeps each internal line, and the points at its ends, only where they are inside the
 // outline: a line wholly outside is dropped, one that crosses the outline is cut
 // short there. For after the outline changes by a cut.
