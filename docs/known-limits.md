@@ -22,6 +22,8 @@ What comes next is in the [roadmap](../ROADMAP.md).
   brought back there by undo or a file, is put outside at rest. Moved deep
   into the body (more than about 4 cm), it may come out higher up than it went
   in, and stretched cloth springs back.
+- With the ground off, cloth stops at 10 m below the floor, not at once, and
+  nothing is lifted to stand above y = 0.
 - A panel under the floor is lifted by itself: panels sewn to it are not lifted
   with it, and its seams draw it to them again.
 - A panel cannot be frozen so that it keeps still while cloth rests on it: a

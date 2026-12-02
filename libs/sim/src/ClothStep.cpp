@@ -58,7 +58,7 @@ void Cloth::solve(const std::vector<Link>& links) {
 
 // A panel put under the floor goes up, as a whole and at rest, to stand on it.
 // Seams it was lifted away from are drawn closed again.
-void Cloth::liftPlacedPanels() {
+void Cloth::liftPlacedPanels(double floor) {
     bool lifted = false;
     for (std::size_t p = 0; p < firstOf_.size(); ++p) {
         if (put_[p] == Put::No || firstOf_[p] == none || out_[p] != 0) continue;
@@ -69,8 +69,8 @@ void Cloth::liftPlacedPanels() {
             lowest = std::min(lowest, at_[i].y);
             free = free && lightness_[i] > 0.0;
         }
-        if (!free || lowest >= floorHeight) continue;
-        const double up = floorHeight + fabric_.thickness - lowest;
+        if (!free || lowest >= floor) continue;
+        const double up = floor + fabric_.thickness - lowest;
         for (std::size_t i = first; i < end; ++i) {
             at_[i].y += up;
             speed_[i] = {};
@@ -98,8 +98,8 @@ void Cloth::putOutside(const DistanceField& field, Vec3& at) const {
 void Cloth::step(const Body& body) {
     constexpr double h = stepSeconds / subSteps;
     const double thickness = fabric_.thickness;
-    const double standing = floorHeight + thickness;  // how high a particle is that rests on the floor
-    liftPlacedPanels();
+    const double standing = body.floor + thickness;  // how high a particle is that rests on the floor
+    liftPlacedPanels(body.floor);
 
     // What each particle could reach during this step: only that is looked at
     // in the sub-steps. How far a particle can get follows from how fast the

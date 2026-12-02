@@ -47,6 +47,7 @@ struct SceneState {
     std::vector<SeamId> hiddenSeams;
     bool bodyHidden = false;  // and so out of the simulation
     bool bodySeeThrough = false;
+    bool groundOff = false;  // no floor: the cloth may go below y = 0
     std::optional<SavedDrape> drape;  // none: the panels stand as they are arranged
     friend bool operator==(const SceneState&, const SceneState&) = default;
 };

@@ -244,7 +244,7 @@ The budgets and the measured times are in
 
 - Lengths in cm, angles in degrees, with the literals `_cm`, `_mm`, `_deg`.
 - Outlines run counter-clockwise; an edge's start and end follow the outline.
-- In space y is up, the floor is y = 0 (`floorHeight` in the cloth) and the body
+- In space y is up, the floor is y = 0 (`Body::floor`, or `sim::noGround` when the scene has no ground) and the body
   faces +z.
 - Colours with a meaning live in `libs/ui/include/twintailor/ui/Theme.h` (and,
   for the 3D view, `libs/render`): teal = driven by a formula, violet = instance (in 3D only

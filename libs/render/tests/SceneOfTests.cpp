@@ -516,3 +516,15 @@ TEST_CASE("a measurement's tape is drawn round the body when asked for, the one 
     EXPECT(sceneOf(session, {.litMeasurement = id}).lines.size() == without + 1, "the one pointed at on its own");
     EXPECT(sceneOf(session, {.body = false, .measures = true}).lines.size() == without, "with no body shown, none");
 }
+
+// #251
+TEST_CASE("without the ground no grid is drawn for the floor")
+{
+    TwoPanels start;
+    session::Session session(start.doc, session::Threading::OneStepPerAdvance);
+    session.update();
+    const Scene with = sceneOf(session, {});
+    const Scene without = sceneOf(session, {.ground = false});
+    EXPECT((!with.lines.empty() && with.lines[0].points.front().y == 0.0f), "the floor's grid is the first line");
+    EXPECT(without.lines.size() + 2 == with.lines.size(), "the floor's two sets of lines, the tenths of a metre and the metres, are not there");
+}

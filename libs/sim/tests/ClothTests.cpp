@@ -167,3 +167,30 @@ TEST_CASE("a hand led to no place takes hold of nothing")
     run(cloth, Body{}, 0.5);
     EXPECT(cloth.sound(), "and every particle is still somewhere");
 }
+
+// #251
+TEST_CASE("without the ground cloth goes below y = 0, and a floor far below still stops it")
+{
+    Document doc;
+    const PanelId panel = doc.add(Panel{.name = "cloth"});
+    doc.add(panel, Rect{.width = 20_cm, .height = 20_cm});
+    doc.arrange(panel, Arrangement{.placed = true, .at = {0, 30, 0}, .tilt = 90});  // lying flat above the floor
+    const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = 4_cm});
+    const auto lowestOf = [](const Cloth& cloth) {
+        double lowest = 1e9;
+        for (const Vec3& p : cloth.positions()[0]) lowest = std::min(lowest, p.y);
+        return lowest;
+    };
+
+    Cloth onGround(mesh, arranged(doc, mesh));
+    run(onGround, Body{}, 3.0);
+    EXPECT((lowestOf(onGround) >= 0.0 && lowestOf(onGround) < 2.0), "with the ground it rests on the floor");
+
+    Cloth without(mesh, arranged(doc, mesh));
+    const Body none{.floor = noGround};
+    run(without, none, 3.0);
+    EXPECT((lowestOf(without) < -20.0), "without it the cloth goes through y = 0");
+
+    run(without, none, 40.0);
+    EXPECT((without.sound() && lowestOf(without) > noGround - 2.0 && lowestOf(without) < noGround + 2.0), "and comes to rest on the floor far below");
+}

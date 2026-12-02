@@ -157,6 +157,10 @@ public:
     // Drawn so that cloth inside it shows; the simulation is the same.
     void setBodySeeThrough(bool seeThrough);
     bool bodySeeThrough() const;
+    // Whether the cloth meets the floor, y = 0, and the grid is drawn. Without
+    // it the cloth still stops far below (sim::noGround). Saved with the scene.
+    void setGroundPresent(bool present);
+    bool groundPresent() const;
     // A body shown in place of the avatar's while another is being chosen. It is
     // only drawn: the document, the cloth and what it collides with stay as they
     // are. Null: the avatar's own again. Opening a document ends it.

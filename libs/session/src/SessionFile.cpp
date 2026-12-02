@@ -132,7 +132,7 @@ bool Session::unsaved() const {
     const auto same = [](const auto& a, const auto& b) { return std::ranges::is_permutation(a, b); };
     const SceneState& now = state_->scene;
     const SceneState& saved = state_->saved.scene;
-    return editor_.unsaved() || now.bodyHidden != saved.bodyHidden || now.bodySeeThrough != saved.bodySeeThrough || !same(now.frozen, saved.frozen) ||
+    return editor_.unsaved() || now.bodyHidden != saved.bodyHidden || now.bodySeeThrough != saved.bodySeeThrough || now.groundOff != saved.groundOff || !same(now.frozen, saved.frozen) ||
            !same(now.hidden, saved.hidden) || !same(now.hiddenSeams, saved.hiddenSeams) || clothShown() != state_->saved.cloth || state_->clothMoved;
 }
 

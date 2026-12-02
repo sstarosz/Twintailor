@@ -154,6 +154,12 @@ void MainWindow::showBodySeeThrough(bool seeThrough) {
     tick();
 }
 
+void MainWindow::showGround(bool shown) {
+    session_.setGroundPresent(shown);
+    if (groundAction_) groundAction_->setChecked(shown);
+    tick();
+}
+
 void MainWindow::showSpace() {
     if (!space_->isVisible()) return;
     // While an avatar is chosen: no gizmo and nothing marked, and the new body is solid.
@@ -161,6 +167,7 @@ void MainWindow::showSpace() {
     space_->show(session_, choosing ? Tool::Select : drafting_.tool,
                  {.selected = choosing ? std::nullopt : drafting_.selection.panel,
                   .body = session_.bodyPresent(),
+                  .ground = session_.groundPresent(),
                   .mesh = shelf_->mesh()->isChecked(),
                   .seams = choosing ? std::vector<SeamId>{} : drafting_.selection.seams,
                   .seeThroughBody = !choosing && session_.bodySeeThrough(),
@@ -377,6 +384,7 @@ void MainWindow::refresh() {
     shelf_->redo()->setEnabled(session_.editor().canRedo());
     if (bodyAction_) bodyAction_->setChecked(session_.bodyPresent());  // as the file that was opened has it
     if (seeThroughAction_) seeThroughAction_->setChecked(session_.bodySeeThrough());
+    if (groundAction_) groundAction_->setChecked(session_.groundPresent());
     showUnsaved();
     if (pausedByChange()) say({});  // after a change that had nothing else to say, as undo
     shownVersion_ = session_.editor().version();

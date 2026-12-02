@@ -87,6 +87,16 @@ void Session::setBodySeeThrough(bool seeThrough) {
     ++state_->sceneVersion;
 }
 
+bool Session::groundPresent() const { return !state_->scene.groundOff; }
+
+void Session::setGroundPresent(bool present) {
+    if (groundPresent() == present) return;
+    note(present ? "Show the ground" : "Hide the ground");
+    pauseForChange();  // the cloth meets another floor
+    state_->scene.groundOff = !present;
+    ++state_->sceneVersion;
+}
+
 void Session::previewBody(std::shared_ptr<const BodySurface> body) {
     if (state_->body.showInstead(std::move(body))) ++state_->sceneVersion;
 }

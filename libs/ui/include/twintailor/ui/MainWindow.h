@@ -113,6 +113,7 @@ public:
     void showBody(bool shown);
     bool bodyShown() const { return session_.bodyPresent(); }
     void showBodySeeThrough(bool seeThrough);  // the body drawn so that cloth inside it shows
+    void showGround(bool shown);               // the floor: without it the cloth goes below y = 0
     void markInstances(bool on);               // instances drawn violet in 3D; remembered by the program
     bool bodySeeThrough() const { return session_.bodySeeThrough(); }
     const std::vector<session::PanelCorner>& selectedCorners() const { return drafting_.selection.corners; }
@@ -292,6 +293,7 @@ private:
     QAction* bodyAction_ = nullptr;
     QAction* exportAction_ = nullptr;
     QAction* seeThroughAction_ = nullptr;
+    QAction* groundAction_ = nullptr;
     QAction* markInstancesAction_ = nullptr;  // checked: instances are violet in 3D
     std::uint64_t problemsSaid_ = 0;  // how many times the help line has said that something cannot be
     bool refreshing_ = false;         // the document is being shown

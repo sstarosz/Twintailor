@@ -222,6 +222,12 @@ is said, as when a parameter is removed; undo brings it back.
   on the body's row in the Outliner, draws the body as one sheet of dark glass.
   Cloth that has gone into the body, or is behind it, shows through, and can be
   clicked and dragged through it. The body is still in the simulation.
+- **Ground**: View > Ground is on by default: the avatar stands on the floor
+  (y = 0), the cloth rests on it, and its grid is drawn. Switched off, the grid
+  is gone and the cloth goes through y = 0, as for a sock that goes under a
+  foot; it still stops on a floor 10 m below, so that it cannot fall for ever.
+  Like the body's looks it is saved with the file, is no undo step, and
+  pauses the cloth when it is switched.
 
 ### Selecting and editing
 

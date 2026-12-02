@@ -6670,3 +6670,38 @@ TEST_CASE("Reset the selected panels takes only their cloth off; the others keep
     w.window.tick();
     EXPECT(same(session.cloth().positions[front], hung[front]), "undo brings the drape back");
 }
+
+// #251
+TEST_CASE("the ground is switched off from the View menu: the cloth goes through y = 0, and the file keeps it", "[qt]")
+{
+    Window w;
+    const session::Session& session = w.window.session();
+    QAction* ground = w.window.findChild<QAction*>("ground");
+    REQUIRE(ground != nullptr);
+    EXPECT((ground->isChecked() && session.groundPresent()), "the ground is there to begin with, and the menu says so");
+    const std::size_t floorLines = w.window.space()->scene()->lines.size();
+
+    ground->trigger();
+    w.window.tick();
+    EXPECT((!session.groundPresent() && !ground->isChecked() && w.window.isWindowModified()), "the menu switches it off, which is unsaved work");
+    EXPECT(w.window.space()->scene()->lines.size() + 2 == floorLines, "and the floor's grid is not drawn");
+
+    QTemporaryDir folder(QCoreApplication::applicationDirPath() + "/twintailor-ground-XXXXXX");
+    REQUIRE(folder.isValid());
+    const QString path = folder.filePath("ground.twintail");
+    REQUIRE(w.window.saveAs(path));
+    w.window.openSample(6);
+    w.window.tick();
+    EXPECT((session.groundPresent() && ground->isChecked()), "another pattern has the ground");
+    REQUIRE(w.window.openFile(path));
+    w.window.tick();
+    EXPECT((!session.groundPresent() && !ground->isChecked() && !w.window.isWindowModified()), "the file brings it back off, saved");
+
+    w.window.showBody(false);  // with the avatar in the way the cloth would not fall as far
+    w.window.shelf()->simulate()->setChecked(true);
+    for (int i = 0; i < 600; ++i) w.window.tick();
+    double lowest = 1e9;
+    for (const auto& panel : session.cloth().positions)
+        for (const Vec3& p : panel) lowest = std::min(lowest, p.y);
+    EXPECT(lowest < -5.0, "played, the cloth goes below y = 0");
+}
