@@ -157,6 +157,7 @@ private:
     QPointF handAt_;
     QPointF pressedAt_;
     TapeLie lie_ = TapeLie::Level;  // how a measurement clicked now would lie: Shift says across
+    bool more_ = false;             // Ctrl: the tape along the skin goes on through another spot
     bool movedFromPress_ = false;  // the button held has moved beyond a click
 
     // The selected panel held, by a handle of its gizmo or by a spot on it

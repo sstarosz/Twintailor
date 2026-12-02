@@ -48,17 +48,25 @@ and round the one limb that was clicked.
 - **Shift-click** lays it **across** a limb, however the limb is held: an upper
   arm, a wrist.
 
-Each click makes a measurement, listed under **Parameters** as `measure1` and
-on, with its length. There it can be renamed, laid the other way, or removed;
-all of these are undo steps. Its tape is drawn in green while the Measure tool
-is chosen, and the one whose row the pointer is on in amber. A click on the
+With **Measure along** (Shift+T, beside it), two clicks measure the way **along
+the skin** from one spot to the other, as a tape pulled taut over the body lies:
+from the hip to the knee, from the shoulder to the wrist. The first click marks
+the spot with a cross, the second makes the measurement. **Ctrl-click** goes on
+through another spot before the last, as when the tape is to pass the knee.
+Escape gives the spots clicked so far up; another Escape goes back to Select.
+
+Each click (two, for a tape along the skin) makes a measurement, listed under **Parameters** as `measure1` and
+on, with its length. There it can be renamed, laid the other way (not one
+along the skin, which has no other way to lie), or removed; all of these are
+undo steps. Its tape is drawn in green while a Measure tool is chosen, and the one whose row the pointer is on in amber. A click on the
 body works through the cloth on it; with the body hidden there is nothing to
 click. Escape, in the 3D view, goes back to Select.
 
 Measurements are saved with the pattern. On another avatar made of the same
 triangles (the same mesh, reshaped or scaled) each is measured again by
 itself. On any other it keeps its name and last length, shown greyed, until its
-**Place** button and a click on the new body say where it is measured.
+**Place** button and a click on the new body say where it is measured (two
+clicks, for one along the skin).
 
 **Using a measurement.** A measurement's name stands for its length in cm in
 any formula, as a parameter's does: `hip / 4 + ease`. Rename it under

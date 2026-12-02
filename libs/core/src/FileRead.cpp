@@ -407,13 +407,17 @@ private:
         if (place == lieNames.end()) throw Problem{std::format("\"{}\" is not a way of laying a tape this version knows", lie)};
         measured.lie = static_cast<TapeLie>(place - lieNames.begin());
         measured.length = words.real();
-        if (!words.done()) {
+        while (!words.done()) {
             SurfaceSpot spot;
             spot.triangle = static_cast<uint32_t>(words.count(mostOfAnAvatar));
             spot.u = words.real();
             spot.v = words.real();
-            measured.at = spot;
+            measured.spots.push_back(spot);
+            if (measured.spots.size() > mostSpotsOfAMeasurement) throw Problem{"a measurement goes through too many spots"};
         }
+        // A tape round is laid at one spot, one along the skin goes through two or more.
+        if (measured.spots.size() > 1 && measured.lie != TapeLie::Along) throw Problem{"a tape round has more than one spot"};
+        if (measured.spots.size() == 1 && measured.lie == TapeLie::Along) throw Problem{"a tape along the skin needs two spots at least"};
         DocumentAccess::restore(doc_, id, std::move(measured));
     }
 

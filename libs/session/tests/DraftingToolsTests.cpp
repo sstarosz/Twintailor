@@ -154,3 +154,50 @@ TEST_CASE("with the Measure tool a drag in 3D neither pulls nor carries")
     static_assert(clothDrag(Tool::Measure, true, true, true) == ClothDrag::Nothing);
     static_assert(clothDrag(Tool::Select, true, true, false) == ClothDrag::Pull);
 }
+
+// #250
+TEST_CASE("with the Measure along tool two clicks measure the way along the skin; Ctrl goes on through more spots; Escape starts again")
+{
+    Document doc;
+    doc.setAvatar(std::make_shared<const Avatar>(Avatar{.name = "flat.obj", .surface = {.points = {{0, 50, 0}, {10, 50, 0}, {0, 50, 10}, {0, 70, 0}},
+                                                                                  .triangles = {{0, 1, 2}, {0, 3, 1}, {0, 2, 3}, {1, 3, 2}}}}));
+    Session session(doc, Threading::OneStepPerAdvance);
+    Drafting drafting;
+    drafting.use(Tool::MeasureAlong);
+    const SurfaceSpot first{0, 0.3, 0.3}, second{1, 0.3, 0.3}, third{2, 0.3, 0.3};
+    const auto click = [&](const SurfaceSpot& at, bool more = false) { return drafting.handle(session, MeasureAt{at, TapeLie::Along, more}); };
+    EXPECT(click(first).notice.find("1 spot so far") != std::string::npos, "the first click waits for the last");
+    EXPECT((session.document().measurements().empty() && drafting.spotsSoFar().size() == 1), "it makes nothing yet");
+    EXPECT(click(second, true).notice.find("2 spots so far") != std::string::npos, "Ctrl-click goes on through another");
+    EXPECT((session.document().measurements().empty() && drafting.spotsSoFar().size() == 2), "still nothing");
+    drafting.handle(session, CancelDrag{});
+    EXPECT((drafting.spotsSoFar().empty() && session.document().measurements().empty()), "Escape gives the spots up");
+
+    click(first);
+    const Outcome done = click(second);
+    REQUIRE(session.document().measurements().size() == 1);
+    const MeasurementId id = session.document().measurements().front();
+    const Measurement& made = session.document().get(id);
+    EXPECT((made.lie == TapeLie::Along && made.spots == std::vector<SurfaceSpot>{first, second} && made.length > 0.0), "the second click makes it");
+    EXPECT((done.notice.find("measure1") != std::string::npos && done.notice.find("along the skin through 2 spots") != std::string::npos), "and says how far it is");
+    EXPECT((drafting.spotsSoFar().empty() && drafting.tool == Tool::MeasureAlong), "the tool goes on measuring, from the first spot");
+
+    click(first);
+    click(second, true);
+    click(third);
+    REQUIRE(session.document().measurements().size() == 2);
+    EXPECT(session.document().get(session.document().measurements().back()).spots.size() == 3, "through three spots with a Ctrl-click between");
+
+    drafting.use(Tool::Select);
+    drafting.handle(session, PlaceAgain{id});
+    EXPECT(drafting.tool == Tool::MeasureAlong, "placing an along measurement again chooses the tool that lays it");
+    click(third);
+    click(first);
+    EXPECT((session.document().measurements().size() == 2 && session.document().get(id).spots == std::vector<SurfaceSpot>{third, first}), "two clicks place that one");
+
+    click(first);
+    drafting.use(Tool::Measure);
+    EXPECT(drafting.spotsSoFar().empty(), "another tool drops the spots clicked");
+    static_assert(measuring(Tool::Measure) && measuring(Tool::MeasureAlong) && !measuring(Tool::Pull));
+    static_assert(clothDrag(Tool::MeasureAlong, true, true, true) == ClothDrag::Nothing);
+}

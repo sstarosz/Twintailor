@@ -239,15 +239,18 @@ struct PastePanel {
     std::optional<Vec2> at;
 };
 
-// A click on the body in 3D with the Measure tool. The spot is measured, level
-// or across a limb (Shift); while a measurement is being placed again
-// (PlaceAgain) it is that one. No spot: the click was beside the body.
+// A click on the body in 3D with a Measure tool. With Measure the spot is
+// measured, level or across a limb (Shift). With Measure along, the first click
+// is where the tape begins and the next is where it ends, unless `more` (Ctrl)
+// says that it goes on through another. While a measurement is being placed
+// again (PlaceAgain) it is that one. No spot: the click was beside the body.
 struct MeasureAt {
     std::optional<SurfaceSpot> spot;
     TapeLie lie = TapeLie::Level;
+    bool more = false;
 };
 // A measurement to be placed on the body again: the next click with the Measure
-// tool, which is chosen, is where.
+// tool that suits it, which is chosen, is where.
 struct PlaceAgain {
     MeasurementId measurement;
 };
@@ -317,6 +320,8 @@ public:
     Tool tool = Tool::Select;
     // A tool chosen. One with a gizmo works on panels, so it chooses that mode.
     void use(Tool chosen);
+    // The spots clicked so far for a tape along the skin, drawn while it waits for the last.
+    const std::vector<SurfaceSpot>& spotsSoFar() const { return along_; }
     SelectionMode mode() const { return mode_; }
     // What the tool in use does to the selected edges as soon as it is chosen, for a window to
     // hand back to handle(): Sew sews two; Curve, Length and Mirror act on one. Empty: nothing,
@@ -399,6 +404,7 @@ private:
     // Whether a drag of `panel` is in progress.
     bool carrying(PanelId panel) const { return carried_ && carried_->grabbed == panel; }
     std::optional<MeasurementId> placing_;     // the measurement the next click places again
+    std::vector<SurfaceSpot> along_;           // the spots of a tape along the skin clicked so far
     std::vector<PanelId> copied_;              // what CopySelection remembered
     SelectionMode mode_ = SelectionMode::Panel;
 };

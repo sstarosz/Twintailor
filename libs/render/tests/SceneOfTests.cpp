@@ -504,7 +504,7 @@ TEST_CASE("a measurement's tape is drawn round the body when asked for, the one 
     session.update();
     const std::size_t without = sceneOf(session, {.measures = true}).lines.size();
     MeasurementId id{};
-    REQUIRE(tests::change(session, [&](Document& doc) { id = doc.add(Measurement{.name = "round", .at = SurfaceSpot{40, 0.3, 0.3}, .length = 60.0}); },
+    REQUIRE(tests::change(session, [&](Document& doc) { id = doc.add(Measurement{.name = "round", .spots = {SurfaceSpot{40, 0.3, 0.3}}, .length = 60.0}); },
                           {.touches = session::Touches::PlacementOnly}));
     session.update();
     BodyShape body;
@@ -527,4 +527,31 @@ TEST_CASE("without the floor grid it is not drawn")
     const Scene without = sceneOf(session, {.floorGrid = false});
     EXPECT((!with.lines.empty() && with.lines[0].points.front().y == 0.0f), "the floor's grid is the first line");
     EXPECT(without.lines.size() + 2 == with.lines.size(), "the floor's two sets of lines, the tenths of a metre and the metres, are not there");
+}
+
+// #250
+TEST_CASE("a tape along the skin is drawn as a path that is open, and the spots clicked so far are marked and joined once there are two")
+{
+    TwoPanels start;
+    session::Session session(start.doc, session::Threading::OneStepPerAdvance);
+    putOn(session, figure());
+    session.update();
+    const std::size_t without = sceneOf(session, {.measures = true}).lines.size();
+    const SurfaceSpot low{40, 0.3, 0.3}, high{150, 0.3, 0.3};
+    MeasurementId id{};
+    REQUIRE(tests::change(session, [&](Document& doc) { id = doc.add(Measurement{.name = "along", .lie = TapeLie::Along, .spots = {low, high}, .length = 60.0}); },
+                          {.touches = session::Touches::PlacementOnly}));
+    session.update();
+    BodyShape body;
+    const Scene all = sceneOf(session, {.measures = true}, &body);
+    REQUIRE((all.lines.size() == without + 1 && body.tapes.size() == 1));
+    const BodyShape::Laid& laid = body.tapes.front();
+    EXPECT((!laid.closed && laid.round.size() >= 2), "its path is open");
+    EXPECT(all.lines.back().points.size() == 2 * (laid.round.size() - 1), "a piece between each point and the next, and none from the last back to the first");
+
+    const Scene waiting = sceneOf(session, {.spotsSoFar = {low}}, &body);
+    EXPECT(waiting.lines.size() == without + 1, "one spot clicked: a mark on it");
+    const Scene joined = sceneOf(session, {.spotsSoFar = {low, high}}, &body);
+    EXPECT(joined.lines.size() == without + 2, "two: the marks and the way between them");
+    EXPECT((sceneOf(session, {.spotsSoFar = {low, high}}, &body).lines.size() == without + 2 && body.tapes.size() == 1), "worked out once, as the measurement's own");
 }

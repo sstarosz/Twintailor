@@ -156,11 +156,13 @@ void ParametersPanel::showMeasurements(const Document& doc) {
         row.name->showName(QString::fromStdString(measured.name));
         row.length->setText(QString::fromStdString(formatValue(measured.length, Unit::Length)));
         // One to be placed keeps the length it had, shown quietly.
-        row.length->setStyleSheet(theme::textColour(measured.at ? theme::text : theme::quiet));
-        row.length->setToolTip(measured.at ? "How far round" : "How far round the body before: it is to be placed on this one");
-        row.lie->setCurrentIndex(measured.lie == TapeLie::Level ? 0 : 1);
-        row.lie->setVisible(measured.at.has_value());
-        row.place->setVisible(!measured.at);
+        const bool along = measured.lie == TapeLie::Along;
+        const QString how = along ? "How far along the skin" : "How far round";
+        row.length->setStyleSheet(theme::textColour(measured.placed() ? theme::text : theme::quiet));
+        row.length->setToolTip(measured.placed() ? how : how + " the body before: it is to be placed on this one");
+        row.lie->setCurrentIndex(measured.lie == TapeLie::Across ? 1 : 0);
+        row.lie->setVisible(measured.placed() && !along);  // a tape along the skin has no other way to lie
+        row.place->setVisible(!measured.placed());
     }
 }
 

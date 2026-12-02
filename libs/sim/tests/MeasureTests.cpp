@@ -86,3 +86,65 @@ TEST_CASE("a body without the spot's triangle has no tape there")
     const SurfaceSpot beyond{static_cast<std::uint32_t>(leg.triangles.size()), 0.2, 0.2};
     EXPECT((!placeOf(leg, beyond) && !tapeRound(leg, beyond, TapeLie::Level) && !tapeRound({}, {}, TapeLie::Across)), "none, and nothing is read that is not there");
 }
+
+// #250
+TEST_CASE("a tape along the skin of an upright limb goes up it, and round it, and not through it")
+{
+    // The limb's side is flat faces from end to end, which unfold into one sheet: the way between two spots
+    // is as long as the height between them and the way round the limb between them, at a right angle.
+    const BodySurface leg = tests::limb({0, 10, 0}, {0, 90, 0}, 8, 8, 64);
+    const auto unfolded = [&](const SurfaceSpot& a, const SurfaceSpot& b) {
+        const Vec3 p = *placeOf(leg, a), q = *placeOf(leg, b);
+        double turn = std::abs(std::atan2(p.z, p.x) - std::atan2(q.z, q.x));
+        if (turn > std::numbers::pi) turn = 2.0 * std::numbers::pi - turn;
+        return std::hypot(p.y - q.y, 8.0 * turn);
+    };
+    const SurfaceSpot low = spotNear(leg, {8, 30, 0}), high = spotNear(leg, {8, 70, 0}), opposite = spotNear(leg, {-8, 70, 0});
+
+    const std::optional<Tape> straight = tapeAlong(leg, {low, high});
+    REQUIRE(straight);
+    EXPECT((std::abs(straight->length - unfolded(low, high)) < 0.2), "up the same side it is as long as the faces unfolded");
+    EXPECT((!straight->closed && straight->round.size() >= 2), "an open path, with the points it goes through");
+    EXPECT((length(straight->round.front() - *placeOf(leg, low)) < 1e-9 && length(straight->round.back() - *placeOf(leg, high)) < 1e-9), "from the first spot to the last");
+
+    const std::optional<Tape> over = tapeAlong(leg, {low, opposite});
+    REQUIRE(over);
+    EXPECT((std::abs(over->length - unfolded(low, opposite)) < 0.4), "to the far side it goes over the limb");
+    EXPECT((over->length > length(*placeOf(leg, low) - *placeOf(leg, opposite)) + 2.0), "so it is longer than the straight line through the limb");
+
+    const SurfaceSpot middle = spotNear(leg, {0, 50, 8});
+    const std::optional<Tape> through = tapeAlong(leg, {low, middle, high});
+    REQUIRE(through);
+    EXPECT((std::abs(through->length - (unfolded(low, middle) + unfolded(middle, high))) < 0.4), "through a spot it is as long as the two ways joined");
+    bool passes = false;
+    for (const Vec3& p : through->round) passes = passes || length(p - *placeOf(leg, middle)) < 1e-9;
+    EXPECT(passes, "and the path goes through that spot");
+}
+
+TEST_CASE("a tape along the skin round the edge of a box is as long as the faces unfolded")
+{
+    // Two faces of a cube of 20 cm, the front and the top, which share an edge.
+    BodySurface faces;
+    faces.points = {{-10, 0, 10}, {10, 0, 10}, {10, 20, 10}, {-10, 20, 10}, {10, 20, -10}, {-10, 20, -10}};
+    faces.triangles = {{0, 1, 2}, {0, 2, 3}, {3, 2, 4}, {3, 4, 5}};
+    const SurfaceSpot front{0, 0.0, 0.5};  // (0, 10, 10)
+    const SurfaceSpot top{2, 0.0, 0.5};    // (0, 20, 0)
+    REQUIRE((length(*placeOf(faces, front) - Vec3{0, 10, 10}) < 1e-9 && length(*placeOf(faces, top) - Vec3{0, 20, 0}) < 1e-9));
+    const std::optional<Tape> tape = tapeAlong(faces, {front, top});
+    REQUIRE(tape);
+    EXPECT((std::abs(tape->length - 20.0) < 1e-3), "10 cm to the edge and 10 cm beyond it");
+}
+
+TEST_CASE("a tape along the skin needs two spots on the body that the surface joins")
+{
+    const BodySurface leg = tests::limb({0, 10, 0}, {0, 90, 0}, 8, 8, 16);
+    const SurfaceSpot there = spotNear(leg, {8, 50, 0});
+    EXPECT(!tapeAlong(leg, {there}), "one spot is not a way");
+    EXPECT(!tapeAlong(leg, {there, SurfaceSpot{static_cast<std::uint32_t>(leg.triangles.size()), 0.2, 0.2}}), "a spot the body has not");
+
+    BodySurface apart = leg;  // a second, separate piece: a triangle by itself
+    const auto first = static_cast<std::uint32_t>(apart.points.size());
+    apart.points.insert(apart.points.end(), {{50, 0, 0}, {60, 0, 0}, {50, 10, 0}});
+    apart.triangles.push_back({first, first + 1, first + 2});
+    EXPECT(!tapeAlong(apart, {there, SurfaceSpot{static_cast<std::uint32_t>(apart.triangles.size() - 1), 0.2, 0.2}}), "two pieces that are not joined");
+}

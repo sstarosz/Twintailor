@@ -6577,7 +6577,7 @@ TEST_CASE("with the Measure tool a click on the body measures round it; the list
     const double before = w.doc().get(waist).length;
     REQUIRE(w.window.loadAvatar(cubeFile(folder)));
     w.waitForTheBody();
-    EXPECT((!w.doc().get(waist).at && w.doc().get(waist).length == before), "it keeps its length");
+    EXPECT((!w.doc().get(waist).placed() && w.doc().get(waist).length == before), "it keeps its length");
     EXPECT(w.window.helpLine().contains("Place"), "the help line says to place it");
     QApplication::processEvents();  // widgets just shown
     REQUIRE(panel.placeButton(waist)->isVisibleTo(&panel));
@@ -6587,11 +6587,11 @@ TEST_CASE("with the Measure tool a click on the body measures round it; the list
     EXPECT((shelf.tool() == Tool::Measure && w.window.helpLine().contains("Click the body where waist")), "the next click is for it");
     space.frame();
     measure({0.0, 10.0, 10.0});  // the cube's front, halfway up
-    EXPECT((w.doc().measurements().size() == 1 && w.doc().get(waist).at.has_value()), "placed, not a new one");
+    EXPECT((w.doc().measurements().size() == 1 && w.doc().get(waist).placed()), "placed, not a new one");
     EXPECT_NEAR(w.doc().get(waist).length, 80.0, "round a cube of 20 cm");
     shelf.undo()->trigger();
     w.window.tick();
-    EXPECT(!w.doc().get(waist).at, "one undo step");
+    EXPECT(!w.doc().get(waist).placed(), "one undo step");
 }
 
 // #250
@@ -6722,4 +6722,62 @@ TEST_CASE("the ground is set under Simulation in the Outliner, and the floor gri
     for (const auto& panel : session.cloth().positions)
         for (const Vec3& p : panel) lowest = std::min(lowest, p.y);
     EXPECT(lowest < -5.0, "played, the cloth goes below y = 0");
+}
+
+// #250
+TEST_CASE("with Measure along two clicks on the body measure the way along the skin; Ctrl-click goes through more spots, Escape starts again", "[qt]")
+{
+    Window w;
+    SpaceView& space = *w.window.space();
+    Shelf& shelf = *w.window.shelf();
+    ParametersPanel& panel = *w.window.parameters();
+    const auto click = [&](Vec3 place, Qt::KeyboardModifiers keys = {}) {
+        const std::optional<render::PicturePoint> at = render::pictureOf(space.view(), place);
+        REQUIRE(at.has_value());
+        space.press(onView(space, *at), Qt::LeftButton, keys);
+        space.release(Qt::LeftButton);
+        w.window.tick();
+    };
+    const Vec3 hip{10.0, 85.0, 8.0}, knee{9.4, 47.7, 5.0}, ankle{9.0, 10.0, 1.0};
+
+    QAction* tool = shelf.action(Tool::MeasureAlong);
+    EXPECT(tool->shortcut() == QKeySequence("Shift+T"), "on Shift+T");
+    tool->trigger();
+    EXPECT(w.window.helpLine().contains("Click two spots"), "it says what to do");
+    const std::size_t bare = space.scene()->lines.size();
+
+    click(hip);
+    EXPECT((w.doc().measurements().empty() && w.window.helpLine().contains("1 spot so far")), "the first click only marks the spot");
+    EXPECT(space.scene()->lines.size() == bare + 1, "with a cross on the body");
+    space.key(QKeyCombination(Qt::Key_Escape));
+    w.window.tick();
+    EXPECT((shelf.tool() == Tool::MeasureAlong && space.scene()->lines.size() == bare), "Escape gives the spot up and goes on measuring");
+
+    click(hip);
+    click(knee);
+    REQUIRE(w.doc().measurements().size() == 1);
+    const MeasurementId leg = w.doc().measurements().front();
+    const Measurement made = w.doc().get(leg);
+    EXPECT((made.lie == TapeLie::Along && made.spots.size() == 2 && made.length > 36.0 && made.length < 42.0), "the second click makes it: about 38 cm from the hip to the knee");
+    EXPECT(w.window.helpLine().contains("along the skin through 2 spots"), "said on the help line");
+    EXPECT((panel.nameField(leg)->text() == "measure1" && !panel.lengthLabel(leg)->text().isEmpty()), "listed under Parameters");
+    QApplication::processEvents();
+    EXPECT(!panel.lieChoice(leg)->isVisibleTo(&panel), "with no other way for it to lie");
+    EXPECT(space.scene()->lines.size() == bare + 1, "its path lies on the body");
+
+    click(hip);
+    click(knee, Qt::ControlModifier);
+    click(ankle);
+    REQUIRE(w.doc().measurements().size() == 2);
+    EXPECT((w.doc().get(w.doc().measurements().back()).spots.size() == 3 && w.doc().get(w.doc().measurements().back()).length > made.length + 30.0),
+           "a Ctrl-click goes on through a third spot");
+
+    // It is used in a formula by its name, as any measurement is.
+    const Param chest = w.parameter("chest");
+    type(w.window.parameters()->field(chest), "= measure1 * 2");
+    EXPECT_NEAR((w.window.session().editor().shapes()[chest]), (made.length * 2.0), "worth what it measures");
+
+    panel.removeButton(leg)->click();
+    w.window.tick();
+    EXPECT(w.doc().measurements().size() == 1, "the bin removes it");
 }

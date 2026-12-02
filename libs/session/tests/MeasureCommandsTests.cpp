@@ -47,33 +47,33 @@ TEST_CASE("a measurement is made with its length, named in turn, placed again, r
     const std::uint64_t shapes = editor.shapesVersion();
     const SurfaceSpot spot = onItsSide(*body);
 
-    const auto first = editor.run(AddMeasurement{.at = spot});
-    const auto second = editor.run(AddMeasurement{.at = spot, .lie = TapeLie::Across});
+    const auto first = editor.run(AddMeasurement{.spots = {spot}});
+    const auto second = editor.run(AddMeasurement{.spots = {spot}, .lie = TapeLie::Across});
     REQUIRE((first && second));
     const Measurement made = editor.document().get(first->measurement);
     EXPECT((made.name == "measure1" && editor.document().get(second->measurement).name == "measure2"), "named in turn");
-    EXPECT((std::abs(made.length - roundOf(8, 64)) < 0.1 && made.at == spot && made.lie == TapeLie::Level), "as far round as the limb, level");
+    EXPECT((std::abs(made.length - roundOf(8, 64)) < 0.1 && made.spots == std::vector<SurfaceSpot>{spot} && made.lie == TapeLie::Level), "as far round as the limb, level");
     EXPECT(editor.shapesVersion() == shapes, "no outline is worked out again");
 
     REQUIRE(editor.run(RenameMeasurement{first->measurement, "thigh"}));
     EXPECT(editor.document().get(first->measurement).name == "thigh", "renamed");
     const auto nameless = editor.run(RenameMeasurement{first->measurement, ""});
     EXPECT((!nameless && nameless.error().find("needs a name") != std::string::npos), "not to nothing");
-    REQUIRE(editor.run(PlaceMeasurement{first->measurement, spot, TapeLie::Across}));
+    REQUIRE(editor.run(PlaceMeasurement{first->measurement, {spot}, TapeLie::Across}));
     EXPECT((editor.document().get(first->measurement).lie == TapeLie::Across && editor.document().get(first->measurement).name == "thigh"), "laid the other way");
     REQUIRE(editor.run(RemoveMeasurement{first->measurement}));
     EXPECT(editor.document().measurements().size() == 1, "removed");
     EXPECT((editor.undo() && editor.document().measurements().size() == 2), "and back");
 
     const SurfaceSpot beyond{static_cast<std::uint32_t>(body->surface.triangles.size()), 0.2, 0.2};
-    const auto missed = editor.run(AddMeasurement{.at = beyond});
+    const auto missed = editor.run(AddMeasurement{.spots = {beyond}});
     EXPECT((!missed && missed.error().find("Click the body") != std::string::npos), "a spot the body has not is refused, with what to do");
 }
 
 TEST_CASE("without a body there is nothing to measure")
 {
     Editor editor{Document{}};
-    EXPECT(!editor.run(AddMeasurement{.at = {0, 0.2, 0.2}}), "refused");
+    EXPECT(!editor.run(AddMeasurement{.spots = {{0, 0.2, 0.2}}}), "refused");
 }
 
 TEST_CASE("another avatar of the same shape is measured at once; on another shape a measurement waits to be placed")
@@ -82,16 +82,16 @@ TEST_CASE("another avatar of the same shape is measured at once; on another shap
     Document doc;
     doc.setAvatar(thin);
     Editor editor(doc);
-    const auto made = editor.run(AddMeasurement{.at = onItsSide(*thin)});
+    const auto made = editor.run(AddMeasurement{.spots = {onItsSide(*thin)}});
     REQUIRE(made);
 
     REQUIRE(editor.run(SetAvatar{limb(11)}));
     const Measurement thicker = editor.document().get(made->measurement);
-    EXPECT((thicker.at && std::abs(thicker.length - roundOf(11, 64)) < 0.1), "the same triangles, reshaped: measured again");
+    EXPECT((thicker.placed() && std::abs(thicker.length - roundOf(11, 64)) < 0.1), "the same triangles, reshaped: measured again");
     REQUIRE(editor.run(SetAvatar{limb(11, 24)}));
     const Measurement waiting = editor.document().get(made->measurement);
-    EXPECT((!waiting.at && waiting.length == thicker.length && waiting.name == "measure1"), "another mesh: it keeps its length and is to be placed");
-    EXPECT((editor.undo() && editor.document().get(made->measurement).at.has_value()), "undo has it placed again");
+    EXPECT((!waiting.placed() && waiting.length == thicker.length && waiting.name == "measure1"), "another mesh: it keeps its length and is to be placed");
+    EXPECT((editor.undo() && editor.document().get(made->measurement).placed()), "undo has it placed again");
 }
 
 // #250
@@ -102,7 +102,7 @@ TEST_CASE("a parameter that uses a measurement follows it when it is placed agai
     doc.setAvatar(thin);
     const PanelId band = doc.add(Panel{.name = "band"});
     Editor editor(doc);
-    const auto made = editor.run(AddMeasurement{.at = onItsSide(*thin)});
+    const auto made = editor.run(AddMeasurement{.spots = {onItsSide(*thin)}});
     REQUIRE(made);
 
     const auto parameter = editor.run(AddParameter{.name = "girth", .value = Expr(made->measurement)});
@@ -127,7 +127,7 @@ TEST_CASE("a measurement that nothing uses leaves the outlines alone when the bo
     Document doc;
     doc.setAvatar(thin);
     Editor editor(doc);
-    REQUIRE(editor.run(AddMeasurement{.at = onItsSide(*thin)}));
+    REQUIRE(editor.run(AddMeasurement{.spots = {onItsSide(*thin)}}));
     const std::uint64_t shapes = editor.shapesVersion();
     REQUIRE(editor.run(SetAvatar{limb(11)}));
     EXPECT(editor.shapesVersion() == shapes, "no outline is worked out again");
@@ -140,7 +140,7 @@ TEST_CASE("a measurement and a parameter cannot share a name, since formulas use
     doc.setAvatar(thin);
     doc.add(Parameter{.name = "measure1", .value = 5_cm});
     Editor editor(doc);
-    const auto made = editor.run(AddMeasurement{.at = onItsSide(*thin)});
+    const auto made = editor.run(AddMeasurement{.spots = {onItsSide(*thin)}});
     REQUIRE(made);
     EXPECT(editor.document().get(made->measurement).name == "measure2", "a new one skips the name a parameter has");
 
@@ -158,11 +158,57 @@ TEST_CASE("a measurement removed leaves a formula that used it without a value, 
     Document doc;
     doc.setAvatar(thin);
     Editor editor(doc);
-    const auto made = editor.run(AddMeasurement{.at = onItsSide(*thin)});
+    const auto made = editor.run(AddMeasurement{.spots = {onItsSide(*thin)}});
     REQUIRE(made);
     const auto parameter = editor.run(AddParameter{.name = "girth", .value = Expr(made->measurement)});
     REQUIRE(parameter);
     REQUIRE(editor.run(RemoveMeasurement{made->measurement}));
     EXPECT(editor.shapes().failed(parameter->parameter), "the parameter has no value, shown and not refused");
     EXPECT((editor.undo() && !editor.shapes().failed(parameter->parameter)), "undo has it");
+}
+
+// #250
+TEST_CASE("a measurement along the skin goes through two or more spots, is measured again on a body of the same shape and waits to be placed on another")
+{
+    const auto thin = limb(8);
+    const auto spotAt = [](const Avatar& avatar, Vec3 wanted) {
+        SurfaceSpot best{0, 1.0 / 3.0, 1.0 / 3.0};
+        for (std::uint32_t t = 1; t < avatar.surface.triangles.size(); ++t) {
+            const SurfaceSpot here{t, 1.0 / 3.0, 1.0 / 3.0};
+            if (length(*sim::placeOf(avatar.surface, here) - wanted) < length(*sim::placeOf(avatar.surface, best) - wanted)) best = here;
+        }
+        return best;
+    };
+    const SurfaceSpot low = spotAt(*thin, {8, 30, 0}), high = spotAt(*thin, {8, 70, 0});
+    Document doc;
+    doc.setAvatar(thin);
+    Editor editor(doc);
+    const std::uint64_t shapes = editor.shapesVersion();
+
+    const auto made = editor.run(AddMeasurement{.spots = {low, high}, .lie = TapeLie::Along});
+    REQUIRE(made);
+    const Measurement along = editor.document().get(made->measurement);
+    const double straight = length(*sim::placeOf(thin->surface, low) - *sim::placeOf(thin->surface, high));
+    EXPECT((along.name == "measure1" && along.lie == TapeLie::Along && along.spots == std::vector<SurfaceSpot>{low, high}), "made, named in turn");
+    EXPECT((along.length >= straight - 1e-9 && along.length < straight * 1.05), "about as long as the straight line, which the limb's side nearly is");
+    EXPECT(editor.shapesVersion() == shapes, "no outline is worked out again");
+
+    const auto one = editor.run(AddMeasurement{.spots = {low}, .lie = TapeLie::Along});
+    EXPECT((!one && one.error().find("does not join") != std::string::npos), "one spot is no way along the skin, and it says what to click");
+    const auto two = editor.run(AddMeasurement{.spots = {low, high}, .lie = TapeLie::Level});
+    EXPECT((!two && two.error().find("nothing to measure") != std::string::npos), "a tape round is laid at one spot");
+
+    const auto thick = limb(11);
+    REQUIRE(editor.run(SetAvatar{thick}));
+    const Measurement again = editor.document().get(made->measurement);
+    EXPECT((again.placed() && again.length != along.length), "the same triangles, reshaped: measured again");
+    REQUIRE(editor.run(SetAvatar{limb(11, 24)}));
+    const Measurement waiting = editor.document().get(made->measurement);
+    EXPECT((!waiting.placed() && waiting.length == again.length && waiting.lie == TapeLie::Along), "another mesh: it keeps its length and is to be placed");
+
+    const auto fresh = limb(11, 24);
+    const SurfaceSpot there = spotAt(*fresh, {11, 30, 0}), further = spotAt(*fresh, {11, 70, 0});
+    REQUIRE(editor.run(PlaceMeasurement{made->measurement, {there, further}, TapeLie::Along}));
+    EXPECT((editor.document().get(made->measurement).placed() && editor.document().get(made->measurement).spots.size() == 2), "placed again with two clicks");
+    EXPECT((editor.undo() && !editor.document().get(made->measurement).placed()), "one undo step");
 }

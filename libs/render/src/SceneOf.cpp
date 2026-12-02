@@ -110,26 +110,43 @@ void addSeams(Scene& scene, const session::Session& session, const SceneOptions&
     for (Lines& lines : selected) scene.lines.push_back(std::move(lines));
 }
 
-// A line round the body for every measurement asked for that is placed on it.
+// The tape of a measurement on the body, worked out once and kept.
+const BodyShape::Laid& laidOn(BodyShape& body, const std::vector<SurfaceSpot>& spots, TapeLie lie) {
+    const auto same = [&](const BodyShape::Laid& laid) { return laid.spots == spots && laid.lie == lie; };
+    if (const auto found = std::ranges::find_if(body.tapes, same); found != body.tapes.end()) return *found;
+    const std::optional<sim::Tape> tape = sim::tapeThrough(*body.of, spots, lie);
+    body.tapes.push_back({spots, lie, tape ? pointsOf(tape->round) : std::vector<Point>{}, tape ? tape->closed : true});
+    return body.tapes.back();
+}
+
+// The lines of a tape: its loop, or its path.
+void addTape(Scene& scene, const BodyShape::Laid& laid, Colour colour, float width) {
+    Lines lines{.points = {}, .colour = colour, .width = width, .lift = seamLift};
+    const std::size_t pieces = laid.closed ? laid.round.size() : laid.round.size() - std::min<std::size_t>(laid.round.size(), 1);
+    for (std::size_t i = 0; i < pieces; ++i) lines.points.insert(lines.points.end(), {laid.round[i], laid.round[(i + 1) % laid.round.size()]});
+    if (!lines.points.empty()) scene.lines.push_back(std::move(lines));
+}
+
+// A line round the body for every measurement asked for that is placed on it, and the spots
+// clicked so far for a tape along the skin.
 void addTapes(Scene& scene, const session::Session& session, const SceneOptions& options, BodyShape& body) {
     const Document& doc = session.document();
     for (const MeasurementId id : doc.measurements()) {
         const Measurement& measured = doc.get(id);
         const bool lit = options.litMeasurement == id;
-        if (!measured.at || (!options.measures && !lit)) continue;
-        const auto same = [&](const BodyShape::Laid& laid) { return laid.at == *measured.at && laid.lie == measured.lie; };
-        auto laid = std::ranges::find_if(body.tapes, same);
-        if (laid == body.tapes.end()) {
-            const std::optional<sim::Tape> tape = sim::tapeRound(*body.of, *measured.at, measured.lie);
-            laid = body.tapes.insert(body.tapes.end(), {*measured.at, measured.lie, tape ? pointsOf(tape->round) : std::vector<Point>{}});
-        }
-        Lines lines{.points = {},
-                    .colour = lit ? selectedColour : tapeColour,
-                    .width = (lit ? litTapeWidth : tapeWidth) * static_cast<float>(options.pixel),
-                    .lift = seamLift};
-        for (std::size_t i = 0; i < laid->round.size(); ++i) lines.points.insert(lines.points.end(), {laid->round[i], laid->round[(i + 1) % laid->round.size()]});
-        if (!lines.points.empty()) scene.lines.push_back(std::move(lines));
+        if (!measured.placed() || (!options.measures && !lit)) continue;
+        addTape(scene, laidOn(body, measured.spots, measured.lie), lit ? selectedColour : tapeColour, (lit ? litTapeWidth : tapeWidth) * static_cast<float>(options.pixel));
     }
+    if (options.spotsSoFar.empty()) return;
+    // Each spot marked by a small cross, and the way between them once there are two.
+    Lines marks{.points = {}, .colour = selectedColour, .width = litTapeWidth * static_cast<float>(options.pixel), .lift = seamLift};
+    for (const SurfaceSpot& spot : options.spotsSoFar) {
+        const std::optional<Vec3> at = sim::placeOf(*body.of, spot);
+        if (!at) continue;
+        for (const Vec3 along : {Vec3{0.8, 0.0, 0.0}, Vec3{0.0, 0.8, 0.0}, Vec3{0.0, 0.0, 0.8}}) marks.points.insert(marks.points.end(), {pointOf(*at - along), pointOf(*at + along)});
+    }
+    if (!marks.points.empty()) scene.lines.push_back(std::move(marks));
+    if (options.spotsSoFar.size() >= 2) addTape(scene, laidOn(body, options.spotsSoFar, TapeLie::Along), selectedColour, litTapeWidth * static_cast<float>(options.pixel));
 }
 
 // The floor: a line every 10 cm for two metres around the middle, stronger every metre.

@@ -114,9 +114,9 @@ std::expected<Nothing, std::string> SetAvatar::apply(Document& doc, const Result
     // The measurements that are still placed are measured on the body as it now is.
     for (const MeasurementId id : doc.measurements()) {
         Measurement kept = doc.get(id);
-        if (!kept.at || !doc.avatar()) continue;
-        if (const std::optional<sim::Tape> tape = sim::tapeRound(doc.avatar()->surface, *kept.at, kept.lie)) kept.length = tape->length;
-        else kept.at.reset();
+        if (!kept.placed() || !doc.avatar()) continue;
+        if (const std::optional<sim::Tape> tape = sim::tapeThrough(doc.avatar()->surface, kept.spots, kept.lie)) kept.length = tape->length;
+        else kept.spots.clear();
         doc.set(id, std::move(kept));
     }
     return Nothing{};

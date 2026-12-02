@@ -244,7 +244,7 @@ void Document::move(OpId operation, std::size_t index) {
 void Document::setAvatar(std::shared_ptr<const Avatar> avatar) {
     // A spot means the same place only on a body with the same triangles.
     if (avatar_ && (!avatar || avatar->surface.triangles != avatar_->surface.triangles))
-        for (MeasurementEntry& e : measurements_) e.measurement.at.reset();
+        for (MeasurementEntry& e : measurements_) e.measurement.spots.clear();
     avatar_ = std::move(avatar);
 }
 

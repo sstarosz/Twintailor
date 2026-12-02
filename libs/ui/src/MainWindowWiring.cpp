@@ -91,8 +91,14 @@ void MainWindow::connectParts() {
             if (pressed == QKeyCombination(Qt::Key_Escape)) stopChoosing();
             return;
         }
-        if (pressed == QKeyCombination(Qt::Key_Escape) && drafting_.tool == Tool::Measure) {
-            useTool(Tool::Select);
+        if (pressed == QKeyCombination(Qt::Key_Escape) && session::measuring(drafting_.tool)) {
+            if (drafting_.spotsSoFar().empty()) {
+                useTool(Tool::Select);
+            } else {  // the spots clicked for a tape are given up first
+                takeBackTheDrag();
+                refresh();
+                say(hintFor(drafting_.tool));
+            }
             return;
         }
         if (editInSpace(pressed)) return;
@@ -165,8 +171,8 @@ void MainWindow::connectParts() {
     });
     connect(parameters_, &ParametersPanel::lieChosen, this, [this](MeasurementId measurement, TapeLie lie) {
         const Document& doc = session_.document();
-        if (!doc.contains(measurement) || !doc.get(measurement).at || doc.get(measurement).lie == lie) return;
-        answer(session_.run(session::PlaceMeasurement{measurement, *doc.get(measurement).at, lie}));
+        if (!doc.contains(measurement) || !doc.get(measurement).placed() || doc.get(measurement).lie == lie) return;
+        answer(session_.run(session::PlaceMeasurement{measurement, doc.get(measurement).spots, lie}));
     });
     connect(parameters_, &ParametersPanel::placeRequested, this, [this](MeasurementId measurement) { on(session::PlaceAgain{measurement}); });
     connect(parameters_, &ParametersPanel::measurementRemoved, this, [this](MeasurementId measurement) {

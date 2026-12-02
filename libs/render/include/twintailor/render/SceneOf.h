@@ -47,6 +47,7 @@ struct SceneOptions {
     bool seeThroughBody = false;   // the body drawn so that cloth inside it shows
     bool markInstances = false;    // instances drawn violet, as the table has them
     bool measures = false;         // the measurements' tapes drawn on the body
+    std::vector<SurfaceSpot> spotsSoFar{};  // the spots clicked for a tape along the skin that is not finished: marked, and joined once there are two
     std::optional<MeasurementId> litMeasurement{};  // one drawn so that it stands out, also without the others
     friend bool operator==(const SceneOptions&, const SceneOptions&) = default;
 };
@@ -58,9 +59,10 @@ struct BodyShape {
     std::optional<Bounds3> box;  // around it
     // The tapes laid round it so far: each is worked out once.
     struct Laid {
-        SurfaceSpot at;
+        std::vector<SurfaceSpot> spots;
         TapeLie lie{};
         std::vector<Point> round;
+        bool closed = true;  // a loop; else a path from the first spot to the last
     };
     std::vector<Laid> tapes{};
 };

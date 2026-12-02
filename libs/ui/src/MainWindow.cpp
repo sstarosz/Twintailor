@@ -178,7 +178,8 @@ void MainWindow::showSpace() {
                   .seams = choosing ? std::vector<SeamId>{} : drafting_.selection.seams,
                   .seeThroughBody = !choosing && session_.bodySeeThrough(),
                   .markInstances = markInstancesAction_->isChecked(),
-                  .measures = !choosing && drafting_.tool == Tool::Measure,
+                  .measures = !choosing && session::measuring(drafting_.tool),
+                  .spotsSoFar = choosing ? std::vector<SurfaceSpot>{} : drafting_.spotsSoFar(),
                   .litMeasurement = choosing ? std::nullopt : litMeasurement_});
 }
 

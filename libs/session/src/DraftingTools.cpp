@@ -120,33 +120,49 @@ Outcome Drafting::on(Session& session, const MirrorAcross& g) {
 
 Outcome Drafting::on(Session& session, const MeasureAt& g) {
     Outcome outcome;
+    const bool along = g.lie == TapeLie::Along;
     if (!g.spot) {
-        outcome.notice = "Click the body to measure round it. Shift-click measures straight across an arm or a leg.";
+        outcome.notice = along ? "Click the body where the tape begins, then where it ends. Ctrl-click adds a spot on the way."
+                               : "Click the body to measure round it. Shift-click measures straight across an arm or a leg.";
         return outcome;
     }
     const Document& doc = session.document();
     if (placing_ && !doc.contains(*placing_)) placing_.reset();
+    std::vector<SurfaceSpot> spots{*g.spot};
+    if (along) {
+        along_.push_back(*g.spot);
+        if (along_.size() < 2 || (g.more && along_.size() < mostSpotsOfAMeasurement)) {
+            outcome.notice = std::format("{} spot{} so far. Click where the tape ends; Ctrl-click to go through another spot first. Escape starts again.", along_.size(),
+                                         along_.size() == 1 ? "" : "s");
+            return outcome;
+        }
+        spots = std::move(along_);
+        along_.clear();
+    }
     std::optional<MeasurementId> done = placing_;
     if (placing_) {
-        if (!taken(session.run(PlaceMeasurement{*placing_, *g.spot, g.lie}), outcome)) return outcome;
+        if (!taken(session.run(PlaceMeasurement{*placing_, spots, g.lie}), outcome)) return outcome;
         placing_.reset();
     } else {
-        const auto added = session.run(AddMeasurement{*g.spot, g.lie});
+        const auto added = session.run(AddMeasurement{spots, g.lie});
         if (!taken(added, outcome)) return outcome;
         done = added->measurement;
     }
     const Measurement& measured = session.document().get(*done);
-    outcome.notice = std::format("{}: {} round, {}.", measured.name, formatValue(measured.length, Unit::Length),
-                                 measured.lie == TapeLie::Level ? "level" : "across");
+    outcome.notice = along ? std::format("{}: {} along the skin through {} spots.", measured.name, formatValue(measured.length, Unit::Length), measured.spots.size())
+                           : std::format("{}: {} round, {}.", measured.name, formatValue(measured.length, Unit::Length), measured.lie == TapeLie::Level ? "level" : "across");
     return outcome;
 }
 
 Outcome Drafting::on(Session& session, const PlaceAgain& g) {
     Outcome outcome;
     if (!session.document().contains(g.measurement)) return outcome;
-    use(Tool::Measure);
+    const Measurement& measured = session.document().get(g.measurement);
+    use(measured.lie == TapeLie::Along ? Tool::MeasureAlong : Tool::Measure);
     placing_ = g.measurement;
-    outcome.notice = std::format("Click the body where {} is measured. Shift-click measures straight across a limb.", session.document().get(g.measurement).name);
+    outcome.notice = measured.lie == TapeLie::Along
+                         ? std::format("Click the body where {} begins, then where it ends. Ctrl-click adds a spot on the way.", measured.name)
+                         : std::format("Click the body where {} is measured. Shift-click measures straight across a limb.", measured.name);
     return outcome;
 }
 

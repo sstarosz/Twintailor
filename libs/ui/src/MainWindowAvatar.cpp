@@ -150,7 +150,7 @@ bool MainWindow::wear(const std::shared_ptr<const Avatar>& avatar) {
     shelf_->simulate()->setChecked(false);      // the cloth starts again on another body
     const auto toBePlaced = [this] {
         const Document& doc = session_.document();
-        return std::ranges::count_if(doc.measurements(), [&](MeasurementId id) { return !doc.get(id).at; });
+        return std::ranges::count_if(doc.measurements(), [&](MeasurementId id) { return !doc.get(id).placed(); });
     };
     const auto before = toBePlaced();
     if (!answer(session_.run(session::SetAvatar{avatar}))) return false;
