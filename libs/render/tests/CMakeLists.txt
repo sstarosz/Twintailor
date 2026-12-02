@@ -5,6 +5,7 @@ twintailor_unit_tests(render SOURCES
     CardTests.cpp
     GizmoDrawingTests.cpp
     GizmoTests.cpp
+    LabelsTests.cpp
     PickingTests.cpp
     RendererGeometryTests.cpp
     RendererTests.cpp
