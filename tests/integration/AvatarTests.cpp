@@ -285,6 +285,38 @@ TEST_CASE("the T-shirt and trousers sample sews shut on the avatar, the shirt ov
     EXPECT((waistband > project::avatarHips + 10.0), "the trousers hang from the waist");
 }
 
+TEST_CASE("the thigh-high stockings sample sews shut round the legs and stays up")
+{
+    const Document doc = session::samples()[9].build();
+    const Result shapes = evaluate(doc);
+    REQUIRE(shapes.ok());
+    const ClothMesh mesh = meshOf(doc, shapes, {.particleDistance = 2_cm});
+    REQUIRE(mesh.panels.size() == 2);  // a stocking for each leg
+    Cloth cloth(mesh, arranged(doc, mesh));
+    const Body& body = project::avatar();
+    const auto heights = [&] {
+        double low = 1e9, high = -1e9;
+        for (const auto& panel : cloth.positions())
+            for (const Vec3& at : panel) low = std::min(low, at.y), high = std::max(high, at.y);
+        return std::pair{low, high};
+    };
+    const double topAtFirst = heights().second;
+    run(cloth, body, 8.0);
+    double widest = 0.0, deepest = 1e9;
+    for (const Stitch& stitch : mesh.stitches)
+        widest = std::max(widest, length(cloth.positions()[stitch.panelA][stitch.pointA] - cloth.positions()[stitch.panelB][stitch.pointB]));
+    for (const auto& panel : cloth.positions())
+        for (const Vec3& at : panel) deepest = std::min(deepest, distanceTo(body, at));
+    std::printf("      stockings: widest stitch %.2f cm, nearest to the body %.2f cm, hem at %.1f cm, top %.1f cm (from %.1f), stretch %.0f%%, fastest %.1f cm/s\n", widest, deepest,
+                heights().first, heights().second, topAtFirst, 100 * worstStretch(mesh, cloth.positions()), cloth.fastest());
+    EXPECT((cloth.sound() && !cloth.sewing()), "it is sewn, and every position is a number");
+    EXPECT((widest < 0.5), "every stitch is closed");
+    EXPECT((deepest > 0.1), "no particle is inside the body");
+    EXPECT((heights().first > 0.0), "the hem is above the floor");
+    EXPECT((heights().second > topAtFirst - 6.0), "the top has not slid down more than a hand's width: the stocking stays up on a 3 % negative ease");
+    EXPECT((cloth.fastest() < 5.0), "it has settled");
+}
+
 TEST_CASE("the T-shirt sample sews shut on the avatar, a sleeve round each arm")
 {
     const Document doc = session::samples()[8].build();

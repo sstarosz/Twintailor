@@ -311,6 +311,58 @@ Document tshirtAndTrousers() {
     return doc;
 }
 
+// Thigh-high stockings: one panel for a leg, as wide as the leg is round at its top and at its
+// hem, with a width of its own at the calf and at the knee. The width at a station is a line
+// from a point on one side to a point on the other, given a length (Set line length): the
+// girth less the negative ease, so a change to a girth changes the stocking there. The two
+// sides, each cut by those points into three, are sewn to each other, and the panel is bent
+// nearly all the way round the leg. The other leg is a mirrored instance.
+void addStockings(Document& doc) {
+    const Param thigh      = doc.add(Parameter{.name = "thigh", .value = 49_cm});
+    const Param knee       = doc.add(Parameter{.name = "knee", .value = 35_cm});
+    const Param calf       = doc.add(Parameter{.name = "calf", .value = 36_cm});
+    const Param ankle      = doc.add(Parameter{.name = "ankle", .value = 23_cm});
+    const Param ease       = doc.add(Parameter{.name = "negative_ease", .value = 0.03, .unit = Unit::None});
+    const Param length     = doc.add(Parameter{.name = "length", .value = 56_cm});
+    const Param kneeHeight = doc.add(Parameter{.name = "knee_height", .value = 36_cm});  // above the hem
+    const Param calfHeight = doc.add(Parameter{.name = "calf_height", .value = 28_cm});
+    const Expr tighter = Expr(1.0) - ease;  // what is left of a girth
+
+    const PanelId leg = doc.add(Panel{.name = "right stocking"});
+    const OpRef<Rect> body = doc.add(leg, Rect{.width = thigh * tighter, .height = length});
+    doc.add(leg, SetLength{.edge = body.bottom(), .length = ankle * tighter});
+    // The right side runs from the hem up, the left from the top down. A point is added at the
+    // greater distance first, so that the nearer one is placed on what is left of the edge.
+    const OpRef<AddPoint> kneeRight = doc.add(leg, AddPoint{.at = {body.right(), kneeHeight / length}});
+    const OpRef<AddPoint> calfRight = doc.add(leg, AddPoint{.at = {body.right(), calfHeight / kneeHeight}});
+    const OpRef<AddPoint> calfLeft = doc.add(leg, AddPoint{.at = {body.left(), Expr(1.0) - calfHeight / length}});
+    const OpRef<AddPoint> kneeLeft = doc.add(leg, AddPoint{.at = {body.left(), (Expr(1.0) - kneeHeight / length) / (Expr(1.0) - calfHeight / length)}});
+    const OpRef<LineBetween> acrossKnee = doc.add(leg, LineBetween{.from = kneeRight.corner(), .to = kneeLeft.corner()});
+    const OpRef<LineBetween> acrossCalf = doc.add(leg, LineBetween{.from = calfRight.corner(), .to = calfLeft.corner()});
+    doc.add(leg, SetLineLength{.line = acrossKnee.line(), .length = knee * tighter});
+    doc.add(leg, SetLineLength{.line = acrossCalf.line(), .length = calf * tighter});
+
+    // Hem to knee to top on the right; top to knee to hem on the left.
+    const auto sew = [&](EdgeRef a, EdgeRef b) { doc.add(Seam{.a = {leg, a}, .b = {leg, b}}); };
+    sew(body.right(), calfLeft.after(body.left()));
+    sew(calfRight.after(body.right()), kneeLeft.after(body.left()));
+    sew(kneeRight.after(body.right()), body.left());
+
+    const PanelId other = doc.add(Panel{.name = "left stocking"});
+    doc.add(other, Instance{.source = leg, .mirrored = true});
+    doc.sewAsSource(other);
+    // Bent most of the way round each leg, the hem a little above the ankle. The wearer's right leg
+    // is at -x, since the body faces +z.
+    doc.arrange(leg, Arrangement{.placed = true, .at = {-10.4, 36, 5.0}, .tilt = 7, .wrap = 290});
+    doc.arrange(other, Arrangement{.placed = true, .at = {10.4, 36, 5.0}, .tilt = 7, .wrap = 290});
+}
+
+Document stockings() {
+    Document doc;
+    addStockings(doc);
+    return doc;
+}
+
 } // namespace
 
 const std::vector<Sample>& samples() {
@@ -325,6 +377,7 @@ const std::vector<Sample>& samples() {
         {"7. Trousers", trousers, avatar},
         {"8. T-shirt and trousers", tshirtAndTrousers, avatar},
         {"9. T-shirt", tshirt, avatar},
+        {"10. Thigh-high stockings", stockings, avatar},
     };
     return all;
 }

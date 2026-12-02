@@ -172,6 +172,9 @@ is said, as when a parameter is removed; undo brings it back.
   press "Sew as source" (Sew tab). The copies are ordinary seams that you can
   reverse or delete. The Trousers sample (File > Samples) is made this way:
   a front and a back for one leg, the other leg a mirrored instance of both.
+  The Thigh-high stockings sample is a single panel for a leg whose width at the knee and the calf
+  is a line between the two sides given a length ("The width between two points" above): change
+  `knee`, `calf`, `ankle` or `thigh` and the stocking follows, the other leg with it.
 - **The other side stands in place**: a mirrored instance of a panel that
   stands at one side of the body is put in space as its mirror image (across
   the body's middle, with the same wrap), so a second leg drapes without
