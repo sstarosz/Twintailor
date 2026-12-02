@@ -189,6 +189,30 @@ std::expected<AddLine::Done, std::string> AddLine::apply(Document& doc, const Re
     return Done{doc.add(panel, LineBetween{.from = placed[0].corner, .fromOffset = placed[0].offset, .to = placed[1].corner, .toOffset = placed[1].offset}), splitsSeam};
 }
 
+std::expected<Nothing, std::string> BendLine::apply(Document& doc, const Result& before) const {
+    if (!doc.contains(panel) || !before[panel].contains(line)) return std::unexpected("there is no such line");
+    const LineBetween* between = doc.contains(line.op) ? std::get_if<LineBetween>(&doc.get(line.op)) : nullptr;
+    if (!between) return std::unexpected("This line was drawn by another layer, so it stays straight. Draw a line with the Line tool to curve it.");
+    const std::optional<double> field = asNumber(between->bulge);
+    if (!field) return std::unexpected("Locked: this line's bulge comes from a formula. Change the formula in its layer.");
+    const InternalLine& drawn = before[panel].line(line);
+    const Vec2 along = drawn.end - drawn.start;
+    const double chord = length(along);
+    if (chord < 1e-6) return std::unexpected("this line has no length to bend");
+    double wanted = 0.0;
+    if (through) {
+        // How far to the right of the line, which is the way a positive bulge goes, the point is from its middle.
+        const Vec2 left = leftOf(normalized(along)), right{-left.x, -left.y};
+        wanted = tenth(dot(*through - (drawn.start + along * 0.5), right));
+    } else {
+        if (std::abs(drawn.bulge) > 1e-9) return std::unexpected("this line is curved already: drag the handle in its middle");
+        wanted = std::max(tenth(chord / 6.0), 0.5);
+    }
+    // What a later layer does to the line (a scale) is left to it: only the difference is made here.
+    doc.set(OpRef<LineBetween>(line.op), &LineBetween::bulge, Expr(*field + (wanted - drawn.bulge)));
+    return Nothing{};
+}
+
 std::expected<CutPanel::Done, std::string> CutPanel::apply(Document& doc, const Result&) const {
     return Done{doc.add(panel, Cut{.along = line, .keep = keep})};
 }

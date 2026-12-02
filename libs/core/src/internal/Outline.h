@@ -70,9 +70,10 @@ Problem setLength(Pattern& pattern, std::size_t index, double wanted, SetLength:
 // its box. A whole turn of a circle can only be scaled evenly.
 Problem scale(Pattern& pattern, double x, double y);
 
-// Cuts along the straight line from -> to (both on the outline) and keeps
-// the part on the left of that direction, or on the right.
-Problem cut(Pattern& pattern, Vec2 from, Vec2 to, bool keepLeft,
+// Cuts along the line from -> to (both on the outline), straight or an arc that
+// rises `bulge` to the right of that direction, and keeps the part on the left
+// of that direction, or on the right. The cut edge is the line's shape.
+Problem cut(Pattern& pattern, Vec2 from, Vec2 to, double bulge, bool keepLeft,
             const EdgeRef& cutEdge, const CornerRef& startCorner, const CornerRef& endCorner);
 
 // Adds a corner `along` the way along an edge (0 its start, 1 its end),

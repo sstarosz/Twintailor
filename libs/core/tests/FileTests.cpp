@@ -433,7 +433,7 @@ op 8 AdjustPoint 1 2 n 4 n 0 1 c 6 1 0 0
 op 9 AddPoint 1 1 / p 1 n 200 1 e 6 0 0 0
 op 32 AddPoint 1 1 n 0.5 1 e 6 3 0 0
 op 33 AddPoint 1 1 n 0.25 1 e 6 1 0 0
-op 10 LineBetween 1 4 n 0 n 0 n 0 n 0 2 c 32 0 0 c 33 0 0 0
+op 10 LineBetween 1 5 n 0 n 0 n 0 n 0 n 0 2 c 32 0 0 c 33 0 0 0
 op 11 Cut 1 0 1 l 10 1 0
 op 12 Mirror 1 0 1 e 11 0 0 1 1
 op 13 Scale 1 2 / p 1 n 80 n 0.9 0 0
@@ -458,7 +458,7 @@ op 26 SetLength 1 1 / p 1 n 2.5 1 e 25 2 0 1 0
 op 27 Line 1 1 n 25 1 c 25 0 0 0
 op 28 Cut 1 0 1 l 27 1 0
 op 29 Curve 1 1 n 1.5 1 e 25 3 0 0
-op 31 LineBetween 1 4 n 4 n 5 n 0 n 0 2 c 25 0 0 c 25 2 0 0
+op 31 LineBetween 1 5 n 4 n 5 n 0 n 0 n 0 2 c 25 0 0 c 25 2 0 0
 seam 30 5 e 6 2 1 12 18 e 19 0 0 1
 frozen 16
 hidden 18
@@ -758,7 +758,7 @@ arrange 0.1 100 1e+21 90 -5 180 60 7.5 0.6666666666666666
 op 4 Rect 1 2 + p 1 p 2 n 60 0 0
 op 5 AddPoint 1 1 n 0.5 1 e 4 3 0 0
 op 6 AddPoint 1 1 n 0.25 1 e 4 1 0 0
-op 7 LineBetween 1 4 n 0 n 0 n 0 n 0 2 c 5 0 0 c 6 0 0 0
+op 7 LineBetween 1 5 n 0 n 0 n 0 n 0 n 0 2 c 5 0 0 c 6 0 0 0
 op 8 Cut 1 0 1 l 7 1 1
 op 9 Mirror 1 0 1 e 4 3 1 8 1 0
 op 10 AdjustPoint 0 2 n 1 n 2 1 c 4 0 1 9 0

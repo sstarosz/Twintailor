@@ -55,6 +55,13 @@ std::optional<TableView::Grab> TableView::grabAt(QPointF screen, std::string& lo
     for (const InnerPoint& point : d->pattern.points)
         if (distance(screen, toScreen(point.position)) < reach)
             return Grab{Grab::Kind::Corner, d->panel, point.name, {}, false, point.position, session::TableHandle::Middle};
+    // The middle of a line that can be bent: one drawn by the Line tool.
+    for (const InternalLine& line : d->pattern.lines) {
+        if (!line.startCorner) continue;
+        const Vec2 middle = pointOnLine(line, 0.5);
+        if (distance(screen, toScreen(middle)) < reach)
+            return Grab{Grab::Kind::Bend, d->panel, {}, {}, false, middle, session::TableHandle::Middle, line.name};
+    }
     return std::nullopt;
 }
 
@@ -203,6 +210,7 @@ void TableView::dragTo(QPointF screen, bool snapping, bool oneAxis, bool release
         if (grab.kind == Grab::Kind::Panel) emit gestured(session::MovePanel{grab.panel, grab.thingWasAt + Vec2{dx, dy}, phase});
         if (grab.kind == Grab::Kind::Corner) emit gestured(session::MoveCorner{grab.panel, grab.corner, {dx, dy}, phase, drag.along});
         if (grab.kind == Grab::Kind::Handle) emit gestured(session::MoveHandle{grab.panel, grab.edge, grab.endHandle, {dx, dy}, phase});
+        if (grab.kind == Grab::Kind::Bend) emit gestured(session::MoveLineBend{grab.panel, grab.line, grab.thingWasAt + Vec2{dx, dy}, phase});
     }
     }
     update();

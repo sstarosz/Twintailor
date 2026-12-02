@@ -191,6 +191,34 @@ TEST_CASE("an end of a line is moved as a corner is, by its offset; a mirrored p
     EXPECT((!refused && !refused.error().empty() && !mirrored.canUndo()), "a mirrored panel says why it takes no end inside it");
 }
 
+TEST_CASE("a line is bent through a point, straightened, and refused when a formula gives its bulge or another operation drew it")
+{
+    Box start;
+    Editor editor(start.doc);
+    const auto line = editor.run(AddLine{start.panel, Vec2{4.0, 5.0}, Vec2{16.0, 5.0}});
+    REQUIRE(line.has_value());
+    // Left to right, the right is down: through a point 2 cm below the middle makes it bulge 2 cm.
+    REQUIRE(editor.run(BendLine{start.panel, line->line.line(), Vec2{10.0, 3.0}}));
+    EXPECT_NEAR((editor.shapes()[start.panel].line(line->line.line()).bulge), (2.0), "the line bulges to the point it was pulled through");
+    EXPECT_NEAR((asNumber(editor.document().get(line->line).bulge).value_or(0.0)), (2.0), "in its own layer");
+    REQUIRE(editor.run(BendLine{start.panel, line->line.line(), Vec2{10.0, 5.0}}));
+    EXPECT_NEAR((editor.shapes()[start.panel].line(line->line.line()).bulge), (0.0), "pulled back to the straight line it is straight");
+    EXPECT((editor.undo() && editor.undo() && editor.shapes()[start.panel].line(line->line.line()).bulge == 0.0), "each is an undo step");
+
+    const OpRef<Line> angled = start.doc.add(start.panel, Line{.from = start.rect.bottomLeft(), .angle = 30_deg});
+    Editor other(start.doc);
+    const auto refused = other.run(BendLine{start.panel, angled.line(), Vec2{3.0, 1.0}});
+    EXPECT((!refused && !refused.error().empty()), "a line another operation drew cannot be bent, and it says so");
+
+    Box formula;
+    const Param amount = formula.doc.add(Parameter{.name = "amount", .value = 2_cm});
+    const OpRef<LineBetween> driven = formula.doc.add(formula.panel, LineBetween{.from = formula.rect.bottomLeft(), .fromOffset = {4_cm, 5_cm}, .to = formula.rect.bottomLeft(), .toOffset = {16_cm, 5_cm}, .bulge = amount});
+    Editor locked(formula.doc);
+    const auto no = locked.run(BendLine{formula.panel, driven.line(), Vec2{10.0, 3.0}});
+    EXPECT((!no && no.error().find("formula") != std::string::npos && !locked.canUndo()), "a bulge from a formula is not dragged");
+    EXPECT((locked.run(BendLine{formula.panel, driven.line(), std::nullopt}).has_value() == false), "nor given a gentle default bend");
+}
+
 TEST_CASE("a panel is split along a line into itself and a new part; a mirror completes a half")
 {
     Box start;

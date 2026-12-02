@@ -67,13 +67,22 @@ Outcome Drafting::on(Session& session, const BendEdge& g) {
     return outcome;
 }
 
-namespace {
-
-// A place on the table as the panel's own coordinates have it.
-Vec2 inOwn(const Document& doc, PanelId panel, Vec2 onTable) {
-    const Panel& shown = doc.get(panel);
-    return turned(onTable - shown.at, -shown.angle);
+Outcome Drafting::on(Session& session, const BendLineAt& g) {
+    Outcome outcome;
+    tool = Tool::Select;  // so the handle can be dragged straight away
+    const Document& doc = session.document();
+    if (!doc.contains(g.panel)) return outcome;
+    // A curved line shows its handle already.
+    const Pattern& shape = session.editor().shapes()[g.panel];
+    const bool straight = shape.contains(g.line) && std::abs(shape.line(g.line).bulge) < 1e-9;
+    if (straight && !taken(session.run(BendLine{g.panel, g.line, std::nullopt}), outcome)) return outcome;
+    enter(SelectionMode::Panel);  // the mode that has the handles
+    show(session.document(), g.panel);
+    if (!straight) outcome.notice = "Drag the handle in the middle of the line to shape it.";
+    return outcome;
 }
+
+namespace {
 
 // The place a click meant, for the commands.
 LineEnd lineEnd(const Document& doc, PanelId panel, const ClickedPlace& place) {

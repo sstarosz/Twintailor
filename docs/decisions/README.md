@@ -83,3 +83,4 @@ Write "reason not recorded" rather than guessing one.
 | 0051 | [The static analyzer reads what a change touched](0051-the-static-analyzer-reads-what-a-change-touched.md) | 2 December 2026 |
 | 0052 | [The simulation's settings are in the Outliner, not in the View menu](0052-the-simulations-settings-are-in-the-outliner.md) | 2 December 2026 |
 | 0055 | [An internal line has two ends, each a corner and an offset](0055-an-internal-line-has-two-ends-each-a-corner-and-an-offset.md) | 3 December 2026 |
+| 0056 | [A curved internal line is a bulge in its layer, and a cut along it leaves its curve](0056-a-curved-internal-line-is-a-bulge-in-its-layer.md) | 3 December 2026 |

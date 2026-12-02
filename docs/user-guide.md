@@ -121,6 +121,11 @@ is said, as when a parameter is removed; undo brings it back.
   left, cuts short one that crosses it, and drops one that is outside; a split
   gives each piece its lines. Cut and Split are offered only the lines that go from
   one side to another.
+- **Curved lines**: the Curve tool (V) takes a line too. A click bends it a little and
+  shows a small circle in its middle; drag that circle with Select to shape the arc
+  (the line's layer has the same number, **Bulge**, which can be a formula). A cut along
+  a curved line leaves a curved edge, and a split gives both pieces that curve: an
+  armhole, a neckline or a curved hem.
 - **Parameters and formulas**: `waist / 4 + ease`, with limits per field, and
   the lengths measured on the body ("Measuring the body" above);
   an edit that would break something is refused and says why. A name too long

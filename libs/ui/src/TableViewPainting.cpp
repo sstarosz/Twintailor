@@ -166,7 +166,7 @@ void TableView::paintEvent(QPaintEvent*) {
                 }
         }
         p.setPen(QPen(theme::quiet, 1.2, Qt::DashLine));
-        for (const InternalLine& internal : d.pattern.lines) p.drawLine(toScreen(internal.start), toScreen(internal.end));
+        for (const InternalLine& internal : d.pattern.lines) p.drawPolyline(onScreen(linePoints(internal)));
         // The end of a line that is off the outline; one on it is the outline's corner already.
         p.setPen(Qt::NoPen);
         p.setBrush(theme::quiet);
@@ -255,6 +255,11 @@ void TableView::paintEvent(QPaintEvent*) {
                 p.drawEllipse(toScreen(controls[which]), 3.5, 3.5);
             }
         }
+        // The handle in the middle of a line that can be bent.
+        p.setPen(QPen(theme::text, 1));
+        p.setBrush(Qt::NoBrush);
+        for (const InternalLine& line : d->pattern.lines)
+            if (line.startCorner) p.drawEllipse(toScreen(pointOnLine(line, 0.5)), 3.5, 3.5);
         for (std::size_t i = 0; i < d->pattern.vertices.size(); ++i) {
             const Vertex& vertex = d->pattern.vertices[i];
             paintCorner(p, toScreen(vertex.position), cornersStay && isFilled(d->panel, vertex.name), !d->cornerLocks[i].empty());

@@ -194,13 +194,14 @@ private:
 
     // What the pointer would take hold of on the selected panel.
     struct Grab {
-        enum class Kind { Panel, Corner, Handle, Gizmo, Box } kind;
+        enum class Kind { Panel, Corner, Handle, Gizmo, Box, Bend } kind;
         PanelId panel;
         CornerRef corner{};
         EdgeRef edge{};
         bool endHandle = false;
         Vec2 thingWasAt{};  // where the panel's place, the corner or the handle was
         session::TableHandle handle = session::TableHandle::Middle;  // the gizmo's handle taken hold of
+        LineRef line{};  // Bend: the internal line whose middle was taken hold of
     };
     struct Drag {
         Grab grab;

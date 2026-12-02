@@ -174,8 +174,11 @@ struct EdgePoint {
 // or on an edge (an AddPoint made there) is an end with no offset, and a click
 // inside the panel is an offset from the nearest corner. The line's ends are
 // corners too: start() and end() name them, so that a later line can start where
-// this one ends. The line goes where its corners go. Like Line, it changes nothing
-// by itself; a Cut can follow it when both ends are on the outline.
+// this one ends. The line goes where its corners go. It is straight, or an arc that
+// rises `bulge` above the straight line between its ends (positive to the right of
+// the direction from the start to the end, as for Curve); a Cut along a curved line
+// leaves a curved edge. Like Line, it changes nothing by itself; a Cut can follow it
+// when both ends are on the outline.
 //
 //   OpRef<LineBetween> dart = doc.add(front, LineBetween{.from = body.bottomLeft(), .to = body.topRight(), .toOffset = {-4_cm, 0_cm}});
 //   doc.add(front, LineBetween{.from = dart.end(), .to = body.topLeft()});
@@ -184,6 +187,7 @@ struct LineBetween {
     Offset fromOffset;
     CornerRef to;
     Offset toOffset;
+    Expr bulge;
 
     enum class Corner : uint16_t { Start, End };
 

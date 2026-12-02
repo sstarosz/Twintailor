@@ -41,6 +41,25 @@ std::vector<Vec2> outlinePoints(const Pattern& pattern, double tolerance) {
     return points;
 }
 
+Vec2 pointOnLine(const InternalLine& line, double t) {
+    if (t <= 0.0) return line.start;
+    if (t >= 1.0) return line.end;
+    const std::optional<Arc> arc = outline::arcFromBulge(line.start, line.end, line.bulge);
+    if (!arc) return line.start + (line.end - line.start) * t;
+    const Vec2 from = line.start - arc->center;
+    const double angle = std::atan2(from.y, from.x) + radians(arc->sweep) * t;
+    return arc->center + Vec2{std::cos(angle), std::sin(angle)} * arc->radius;
+}
+
+std::vector<Vec2> linePoints(const InternalLine& line, double tolerance) {
+    Edge shape;
+    shape.arc = outline::arcFromBulge(line.start, line.end, line.bulge);
+    const int pieces = piecesFor(shape, tolerance);
+    std::vector<Vec2> points;
+    for (int i = 0; i <= pieces; ++i) points.push_back(pointOnLine(line, static_cast<double>(i) / pieces));
+    return points;
+}
+
 Vec2 midpoint(const Pattern& pattern, const Edge& edge) { return outline::pointAt(pattern, edge, 0.5); }
 
 std::optional<Bounds> bounds(const Pattern& pattern) { return bounds(outlinePoints(pattern)); }

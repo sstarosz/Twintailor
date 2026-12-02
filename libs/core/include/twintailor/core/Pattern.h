@@ -64,6 +64,7 @@ struct InternalLine {
     Vec2 end;
     std::optional<CornerRef> startCorner{};
     std::optional<CornerRef> endCorner{};
+    double bulge = 0.0;  // an arc rising this far to the right of start -> end; zero is straight
     friend bool operator==(const InternalLine&, const InternalLine&) = default;
 };
 
