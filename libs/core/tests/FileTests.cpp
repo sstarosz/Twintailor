@@ -325,6 +325,38 @@ TEST_CASE("the seams an instance got from its source survive saving and opening"
     EXPECT((evaluate(again)[added.front()].sewn() && again.sewAsSource(other).empty()), "sewn, and known to be there");
 }
 
+TEST_CASE("a measurement's ease survives saving and opening, and one with none writes nothing more")
+{
+    Document doc;
+    const MeasurementId calf = doc.add(Measurement{.name = "calf", .length = 36.0, .ease = -3.0, .easeInPercent = true});
+    const MeasurementId knee = doc.add(Measurement{.name = "knee", .length = 35.0, .ease = 1.5});
+    const MeasurementId bare = doc.add(Measurement{.name = "thigh", .length = 47.0});
+    const std::string text = toText(doc);
+    const std::variant<SavedScene, FileError> read = fromText(text);
+    REQUIRE(std::holds_alternative<SavedScene>(read));
+    const Document& again = std::get<SavedScene>(read).document;
+    EXPECT((toText(again) == text), "it writes the same text again");
+    EXPECT((again.get(calf).ease == -3.0 && again.get(calf).easeInPercent && again.get(knee).ease == 1.5 && !again.get(knee).easeInPercent && again.get(bare).ease == 0.0),
+           "each has the ease it had, in cm or as a share");
+    EXPECT((std::count(text.begin(), text.end(), 'e') > 0 && text.find("ease ") != std::string::npos), "it is written as a line of its own");
+
+    // A line is a line: take the ease lines out, and the file opens as one with none.
+    std::string without;
+    std::size_t at = 0;
+    while (at < text.size()) {
+        const std::size_t end = text.find('\n', at);
+        const std::string line = text.substr(at, end == std::string::npos ? std::string::npos : end - at + 1);
+        if (!line.starts_with("ease ")) without += line;
+        at = end == std::string::npos ? text.size() : end + 1;
+    }
+    const std::variant<SavedScene, FileError> opened = fromText(without);
+    REQUIRE(std::holds_alternative<SavedScene>(opened));
+    EXPECT((std::get<SavedScene>(opened).document.get(calf).ease == 0.0), "a file with no ease line opens as before");
+    std::string wrong = text;
+    wrong.insert(wrong.rfind("end"), "ease 99 1 0" + std::string(1, '\n'));
+    EXPECT((std::holds_alternative<FileError>(fromText(wrong))), "an ease for a measurement that is not there says so");
+}
+
 TEST_CASE("a line length survives saving and opening, with what it keeps")
 {
     Document doc;

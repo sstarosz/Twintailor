@@ -131,6 +131,15 @@ void ParametersPanel::showMeasurements(const Document& doc) {
                 name->setModified(false);
             });
             made.length = new QLabel(made.row);
+            made.ease = new NameField(made.row);
+            made.ease->setObjectName("measurementEase");
+            made.ease->setMaximumWidth(64);
+            made.ease->setPlaceholderText("ease");
+            made.ease->setToolTip("Room to leave for a garment, added to this length wherever a formula uses it: 2 cm, or -3 % for a stocking that is tighter than the body");
+            connect(made.ease, &QLineEdit::editingFinished, this, [this, id, ease = made.ease] {
+                if (ease->isModified()) emit measurementEased(id, ease->text().trimmed());
+                ease->setModified(false);
+            });
             made.lie = new QComboBox(made.row);
             made.lie->addItems({"level", "across"});
             made.lie->setToolTip("How the tape lies: level, as round a waist, or straight across an arm or a leg");
@@ -145,7 +154,7 @@ void ParametersPanel::showMeasurements(const Document& doc) {
             made.bin->setAutoRaise(true);
             connect(made.bin, &QToolButton::clicked, this, [this, id] { emit measurementRemoved(id); });
             across->addWidget(made.name, 1);
-            for (QWidget* widget : std::initializer_list<QWidget*>{made.length, made.lie, made.place, made.bin}) across->addWidget(widget);
+            for (QWidget* widget : std::initializer_list<QWidget*>{made.length, made.ease, made.lie, made.place, made.bin}) across->addWidget(widget);
             measured_->addWidget(made.row);
             measures_.push_back(made);
         }
@@ -154,7 +163,8 @@ void ParametersPanel::showMeasurements(const Document& doc) {
     for (const MeasureRow& row : measures_) {
         const Measurement& measured = doc.get(row.measurement);
         row.name->showName(QString::fromStdString(measured.name));
-        row.length->setText(QString::fromStdString(formatValue(measured.length, Unit::Length)));
+        row.length->setText(QString::fromStdString(formatValue(measured.length, Unit::Length) + (measured.ease == 0.0 ? "" : "  " + formatValue(measured.eased(), Unit::Length))));
+        row.ease->showName(measured.ease == 0.0 ? QString() : QString::fromStdString(measured.easeInPercent ? formatValue(measured.ease / 100.0, Unit::Fraction) : formatValue(measured.ease, Unit::Length)));
         // One to be placed keeps the length it had, shown quietly.
         const bool along = measured.lie == TapeLie::Along;
         const QString how = along ? "How far along the skin" : "How far round";
@@ -174,6 +184,11 @@ QLineEdit* ParametersPanel::nameField(MeasurementId measurement) const {
 QLabel* ParametersPanel::lengthLabel(MeasurementId measurement) const {
     const MeasureRow* row = findBy(measures_, measurement, &MeasureRow::measurement);
     return row ? row->length : nullptr;
+}
+
+QLineEdit* ParametersPanel::easeField(MeasurementId measurement) const {
+    const MeasureRow* row = findBy(measures_, measurement, &MeasureRow::measurement);
+    return row ? row->ease : nullptr;
 }
 
 QComboBox* ParametersPanel::lieChoice(MeasurementId measurement) const {

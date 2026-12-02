@@ -307,6 +307,17 @@ TEST_CASE("the thigh-high stockings sample sews shut round the legs and stays up
         widest = std::max(widest, length(cloth.positions()[stitch.panelA][stitch.pointA] - cloth.positions()[stitch.panelB][stitch.pointB]));
     for (const auto& panel : cloth.positions())
         for (const Vec3& at : panel) deepest = std::min(deepest, distanceTo(body, at));
+    for (std::size_t p = 0; p < mesh.panels.size(); ++p) {
+        double low = 1e9, high = -1e9, sx = 0, sz = 0, worst = 0;
+        for (const Vec3& at : cloth.positions()[p]) low = std::min(low, at.y), high = std::max(high, at.y), sx += at.x, sz += at.z;
+        const double n = static_cast<double>(cloth.positions()[p].size());
+        for (const auto& t : mesh.panels[p].triangles)
+            for (int i = 0; i < 3; ++i) {
+                const Vec2 a = mesh.panels[p].points[t[i]], b = mesh.panels[p].points[t[(i + 1) % 3]];
+                worst = std::max(worst, length(cloth.positions()[p][t[(i + 1) % 3]] - cloth.positions()[p][t[i]]) / std::hypot(b.x - a.x, b.y - a.y) - 1.0);
+            }
+        std::printf("        panel %zu: y %.1f..%.1f, centre x %.1f z %.1f, worst stretch %.0f%%\n", p, low, high, sx / n, sz / n, 100 * worst);
+    }
     std::printf("      stockings: widest stitch %.2f cm, nearest to the body %.2f cm, hem at %.1f cm, top %.1f cm (from %.1f), stretch %.0f%%, fastest %.1f cm/s\n", widest, deepest,
                 heights().first, heights().second, topAtFirst, 100 * worstStretch(mesh, cloth.positions()), cloth.fastest());
     EXPECT((cloth.sound() && !cloth.sewing()), "it is sewn, and every position is a number");
@@ -317,13 +328,106 @@ TEST_CASE("the thigh-high stockings sample sews shut round the legs and stays up
     EXPECT((cloth.fastest() < 5.0), "it has settled");
 }
 
-TEST_CASE("the stocking with a foot is drafted with curves: a heel, a toe and an instep, and each piece is sewn to the other all round")
-{
-    const Document doc = session::samples()[10].build();
+namespace {
+
+// A stocking with a foot, drafted as the flat outline of a leg and a foot in one piece, with the measurements the sample takes from
+// the avatar: the heel and the toe are corners cut off along curved lines, the sides and the instep are arcs. Two pieces make a
+// stocking, sewn to each other all round but at the top; both legs are instances of the one pattern, which is not a piece of its own.
+struct Footed {
+    Document doc;
+    PanelId pattern;
+    OpRef<Rect> body;
+    std::array<PanelId, 4> pieces;  // right outer, right inner, left outer, left inner
+};
+
+Footed footedStocking() {
+    Footed made;
+    Document& doc = made.doc;
+    const auto girth = [&](const char* name, double cm) { return doc.add(Measurement{.name = name, .length = cm, .ease = -3.0, .easeInPercent = true}); };
+    const auto distance = [&](const char* name, double cm) { return doc.add(Measurement{.name = name, .lie = TapeLie::Along, .length = cm}); };
+    const Expr ankle = girth("ankle", 21.0), calf = girth("calf", 36.2), knee = girth("knee", 35.8), thigh = girth("thigh", 47.5), foot = girth("foot", 20.7);
+    const Expr toCalf = distance("ankle_to_calf", 25.6), toKnee = distance("ankle_to_knee", 34.3), toThigh = distance("ankle_to_thigh", 52.0);
+    const Expr footLength = distance("foot_length", 19.7);
+
+    const Expr footHeight = foot / 2;           // half a girth is how wide the flat stocking is there
+    const Expr toeHeight = footHeight * 0.85;   // the toe is a little lower than the foot at the ankle
+    const Expr height = footHeight + toThigh;
+    const Expr calfAt = footHeight + toCalf, kneeAt = footHeight + toKnee;
+    const Expr toeRound = 3_cm, heelRound = 4_cm;  // how much of the corner is cut off
+
+    made.pattern = doc.add(Panel{.name = "stocking pattern", .construction = true});
+    const PanelId piece = made.pattern;
+    made.body = doc.add(piece, Rect{.width = footLength, .height = height});
+    const OpRef<Rect> body = made.body;
+    struct Split {
+        std::vector<OpRef<AddPoint>> points;
+        std::vector<EdgeRef> pieces;
+    };
+    const auto split = [&](const EdgeRef& edge, const std::vector<Expr>& distances) {
+        Split done;
+        done.points.resize(distances.size());
+        for (std::size_t i = distances.size(); i-- > 0;)
+            done.points[i] = doc.add(piece, AddPoint{.at = {edge, i + 1 == distances.size() ? distances[i] : distances[i] / distances[i + 1]}});
+        done.pieces.push_back(edge);
+        for (const OpRef<AddPoint>& point : done.points) done.pieces.push_back(point.after(edge));
+        return done;
+    };
+    const Split right = split(body.right(), {toeRound / height, (toeHeight - toeRound) / height, toeHeight / height, footHeight / height, calfAt / height, kneeAt / height});
+    const Split left = split(body.left(), {(height - kneeAt) / height, (height - calfAt) / height, (height - footHeight) / height, (height - heelRound) / height});
+    const Split bottom = split(body.bottom(), {heelRound / footLength, (footLength - toeRound) / footLength});
+    const auto width = [&](const OpRef<AddPoint>& back, const OpRef<AddPoint>& front, const Expr& across) {
+        const OpRef<LineBetween> line = doc.add(piece, LineBetween{.from = back.corner(), .to = front.corner()});
+        doc.add(piece, SetLineLength{.line = line.line(), .length = across / 2, .keeping = SetLength::Keeping::Start});
+    };
+    width(left.points[2], right.points[3], ankle);
+    width(left.points[1], right.points[4], calf);
+    width(left.points[0], right.points[5], knee);
+    doc.add(piece, SetLength{.edge = body.top(), .length = thigh / 2, .keeping = SetLength::Keeping::End});
+    const auto bend = [&](const EdgeRef& edge, double cm) { doc.add(piece, Curve{.edge = edge, .bulge = Expr(cm)}); };
+    bend(right.pieces[3], 0.8);
+    bend(right.pieces[4], -0.2);
+    bend(right.pieces[5], 0.4);
+    bend(left.pieces[0], 0.4);
+    bend(left.pieces[1], -0.2);
+    bend(left.pieces[2], 0.8);
+    const auto roundOff = [&](const OpRef<AddPoint>& from, const OpRef<AddPoint>& to, double bulge) {
+        const OpRef<LineBetween> line = doc.add(piece, LineBetween{.from = from.corner(), .to = to.corner(), .bulge = Expr(bulge)});
+        doc.add(piece, Cut{.along = line.line(), .keep = Cut::Side::Left});
+    };
+    roundOff(left.points[3], bottom.points[0], 1.0);
+    roundOff(bottom.points[1], right.points[0], 0.8);
+    const OpRef<AddPoint> instepEnd = doc.add(piece, AddPoint{.at = {right.pieces[3], 0.3}});
+    roundOff(right.points[1], instepEnd, 0.8);
+    bend(instepEnd.after(right.pieces[3]), 0.5);
+
+    const auto instance = [&](const char* name, bool mirrored) {
+        const PanelId each = doc.add(Panel{.name = name});
+        doc.add(each, Instance{.source = piece, .mirrored = mirrored});
+        return each;
+    };
+    made.pieces = {instance("right stocking, outer", true), instance("right stocking, inner", false), instance("left stocking, outer", false),
+                   instance("left stocking, inner", true)};
     const Result shapes = evaluate(doc);
+    for (std::size_t pair = 0; pair < 4; pair += 2)
+        for (const Edge& edge : shapes[piece].edges)
+            if (!(edge.name == body.top())) doc.add(Seam{.a = {made.pieces[pair], edge.name}, .b = {made.pieces[pair + 1], edge.name}});
+    // Flat at the sides of each leg with the foot toward +z; a mirrored piece is turned the other way.
+    const double sole = 0.4;
+    doc.arrange(made.pieces[0], Arrangement{.placed = true, .at = {-19.0, sole + 31.2, 1.0}, .turn = -90});
+    doc.arrange(made.pieces[1], Arrangement{.placed = true, .at = {-1.3, sole + 31.2, 1.0}, .turn = 90});
+    doc.arrange(made.pieces[2], Arrangement{.placed = true, .at = {19.0, sole + 31.2, 1.0}, .turn = 90});
+    doc.arrange(made.pieces[3], Arrangement{.placed = true, .at = {1.3, sole + 31.2, 1.0}, .turn = -90});
+    return made;
+}
+
+} // namespace
+
+TEST_CASE("a stocking with a foot is drafted with curves: a heel, a toe and an instep; its pieces face out, with the foot forward, at the start")
+{
+    const Footed made = footedStocking();
+    const Result shapes = evaluate(made.doc);
     REQUIRE(shapes.ok());
-    const PanelId piece = doc.panels().front();
-    const Pattern& shape = shapes[piece];
+    const Pattern& shape = shapes[made.pattern];
     std::size_t arcs = 0;
     for (const Edge& edge : shape.edges) arcs += edge.arc.has_value();
     EXPECT((arcs >= 8), "the heel, the toe and the instep are arcs, and so are the sides of the leg");
@@ -331,9 +435,25 @@ TEST_CASE("the stocking with a foot is drafted with curves: a heel, a toe and an
     for (const Vertex& vertex : shape.vertices)
         if (vertex.position.y < 10.0) toe = std::max(toe, vertex.position.x), heel = std::min(heel, vertex.position.x);
     EXPECT((toe - heel > 19.0 && toe - heel < 20.5), "the foot is as long as the foot measured along the sole");
-    EXPECT((doc.seams().size() == 2 * (shape.edges.size() - 1)), "every edge but the top is sewn to the other piece's, for each leg");
-    const ClothMesh mesh = meshOf(doc, shapes, {.particleDistance = 2_cm});
-    EXPECT((mesh.panels.size() == 4 && !mesh.stitches.empty()), "it meshes, a piece at each side of each leg");
+    EXPECT((made.doc.seams().size() == 2 * (shape.edges.size() - 1)), "every edge but the top is sewn to the other piece's, for each leg");
+
+    const ClothMesh mesh = meshOf(made.doc, shapes, {.particleDistance = 2_cm});
+    REQUIRE((mesh.panels.size() == 4 && !mesh.stitches.empty()));
+    const Cloth cloth(mesh, arranged(made.doc, mesh));
+    for (std::size_t p = 0; p < mesh.panels.size(); ++p) {
+        const auto& at = cloth.positions()[p];
+        Vec3 normal{}, centre{};
+        for (const auto& t : mesh.panels[p].triangles) normal = normal + cross(at[t[1]] - at[t[0]], at[t[2]] - at[t[0]]);
+        for (const Vec3& v : at) centre = centre + v;
+        centre = centre * (1.0 / static_cast<double>(at.size()));
+        double front = -1e9, back = 1e9;
+        for (const Vec3& v : at)
+            if (v.y < 10.0) front = std::max(front, v.z), back = std::min(back, v.z);
+        const double legX = centre.x < 0 ? -10.4 : 10.4;
+        INFO("piece " << p);
+        EXPECT((dot(normal, Vec3{centre.x - legX, 0.0, 0.0}) > 0.0), "it faces away from the leg, so that its outside is the stocking's outside");
+        EXPECT((front - back > 15.0), "the foot is laid out along the leg's forward direction");
+    }
 }
 
 TEST_CASE("the T-shirt sample sews shut on the avatar, a sleeve round each arm")

@@ -9,7 +9,9 @@
 #include <QLineEdit>
 #include <QShortcut>
 #include <algorithm>
+#include <cmath>
 #include <new>
+#include <variant>
 
 #include "twintailor/core/Text.h"
 #include "twintailor/ui/AttributeEditor.h"
@@ -168,6 +170,23 @@ void MainWindow::connectParts() {
     connect(parameters_, &ParametersPanel::addRequested, this, [this] { answer(session_.run(session::AddParameter{})); });
     connect(parameters_, &ParametersPanel::measurementRenamed, this, [this](MeasurementId measurement, const QString& name) {
         if (session_.document().contains(measurement)) answer(session_.run(session::RenameMeasurement{measurement, name.toStdString()}));
+    });
+    connect(parameters_, &ParametersPanel::measurementEased, this, [this](MeasurementId measurement, const QString& text) {
+        if (!session_.document().contains(measurement)) return;
+        // Nothing, a number of cm, or a share.
+        double amount = 0.0;
+        bool inPercent = false;
+        if (!text.isEmpty()) {
+            inPercent = text.contains('%');  // a share has its sign; anything else is cm
+            const std::variant<Expr, TextError> parsed = parseValue(text.toStdString(), inPercent ? Unit::Fraction : Unit::Length, session_.document());
+            const std::optional<double> number = std::holds_alternative<Expr>(parsed) ? asNumber(std::get<Expr>(parsed)) : std::nullopt;
+            if (!number) {
+                say("The ease is a number of cm or a share: 2 cm, -3 %. Type one, or nothing.", true);
+                return;
+            }
+            amount = inPercent ? std::round(*number * 1e8) / 1e6 : *number;  // a share is typed as a fraction of one: -0.03 is -3 %
+        }
+        answer(session_.run(session::EaseMeasurement{measurement, amount, inPercent}));
     });
     connect(parameters_, &ParametersPanel::lieChosen, this, [this](MeasurementId measurement, TapeLie lie) {
         const Document& doc = session_.document();

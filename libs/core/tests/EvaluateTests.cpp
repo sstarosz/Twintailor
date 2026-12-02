@@ -1291,3 +1291,21 @@ TEST_CASE("a line length that cannot be done says why, where it is")
     const OpRef<SetLineLength> nothing = other.add(first, SetLineLength{.line = across.line.line(), .length = 0_cm});
     EXPECT((evaluate(other).failed(nothing.id)), "a length must be more than nothing");
 }
+
+TEST_CASE("a measurement with an ease gives formulas its length with the ease: in cm or as a share")
+{
+    Document doc;
+    const MeasurementId calf = doc.add(Measurement{.name = "calf", .length = 36.0});
+    const PanelId panel = doc.add(Panel{.name = "stocking"});
+    const OpRef<Rect> rect = doc.add(panel, Rect{.width = Expr(calf), .height = 10_cm});
+    EXPECT_NEAR((evaluate(doc)[panel].length(rect.top())), (36.0), "with no ease it is as measured");
+
+    doc.set(calf, Measurement{.name = "calf", .length = 36.0, .ease = 4.0});
+    EXPECT_NEAR((evaluate(doc)[panel].length(rect.top())), (40.0), "an ease of 4 cm is added");
+    doc.set(calf, Measurement{.name = "calf", .length = 36.0, .ease = -2.5});
+    EXPECT_NEAR((evaluate(doc)[panel].length(rect.top())), (33.5), "a negative one is taken away");
+    doc.set(calf, Measurement{.name = "calf", .length = 36.0, .ease = -25.0, .easeInPercent = true});
+    EXPECT_NEAR((evaluate(doc)[panel].length(rect.top())), (27.0), "a share is of the length: 25 % less");
+    EXPECT_NEAR((doc.get(calf).eased()), (27.0), "and the measurement says what it comes to");
+    EXPECT_NEAR((doc.get(calf).length), (36.0), "while the length stays what was measured");
+}

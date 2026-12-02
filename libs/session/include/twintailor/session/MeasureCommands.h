@@ -59,6 +59,22 @@ struct RenameMeasurement {
     std::expected<Done, std::string> apply(Document& doc, const Result& before) const;
 };
 
+// The room a measurement has for a garment: a formula that uses it gets its length with this ease
+// (Measurement::eased), `amount` in cm, or with `inPercent` as a share of the length (-3 is three per cent
+// less). Zero is none. The outlines follow where a formula uses it. Refused for a share that would take all
+// of the length or more.
+struct EaseMeasurement {
+    static constexpr std::string_view logName = "EaseMeasurement";
+
+    MeasurementId measurement;
+    double amount = 0.0;
+    bool inPercent = false;
+
+    using Done = Nothing;
+    static constexpr ChangeRules rules() { return {.touches = Touches::Measurements}; }
+    std::expected<Done, std::string> apply(Document& doc, const Result& before) const;
+};
+
 // A measurement removed. A formula that used it has no value; that is shown, not
 // refused, as when a parameter is removed.
 struct RemoveMeasurement {

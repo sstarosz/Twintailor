@@ -67,7 +67,7 @@ public:
         parameters_.reserve(entries.size());
         for (std::size_t i = 0; i < entries.size(); ++i) parameters_.push_back({entries[i].id, i, State::Pending, 0.0});
         std::ranges::sort(parameters_, {}, idNumber);
-        for (const MeasurementId m : doc.measurements()) result_.measurements.push_back({m, doc.get(m).length, false});
+        for (const MeasurementId m : doc.measurements()) result_.measurements.push_back({m, doc.get(m).eased(), false});
         for (const PanelId p : doc.panels()) panels_.push_back({p, State::Pending, {}});
     }
 

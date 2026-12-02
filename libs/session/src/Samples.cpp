@@ -314,43 +314,37 @@ Document tshirtAndTrousers() {
 }
 
 // The avatar's left leg (avatarV1.obj) measured with the tape: where it lay, kept with the length it gave.
+// A stocking is tighter than the leg, so each girth has an ease of -3 %.
 struct LegMeasurements {
-    MeasurementId ankle, calf, knee, thigh, foot, toCalf, toKnee, toThigh, footLength;
+    MeasurementId ankle, calf, knee, thigh, toCalf, toKnee, toThigh;
 };
 LegMeasurements measureTheLeg(Document& doc) {
     const auto spot = [](std::uint32_t triangle) { return SurfaceSpot{triangle, 1.0 / 3.0, 1.0 / 3.0}; };
-    const auto round = [&](const char* name, std::uint32_t triangle, double cm, TapeLie lie = TapeLie::Level) {
-        return doc.add(Measurement{.name = name, .lie = lie, .spots = {spot(triangle)}, .length = cm});
+    const auto girth = [&](const char* name, std::uint32_t triangle, double cm) {
+        return doc.add(Measurement{.name = name, .lie = TapeLie::Level, .spots = {spot(triangle)}, .length = cm, .ease = -3.0, .easeInPercent = true});
     };
     const auto along = [&](const char* name, std::uint32_t from, std::uint32_t to, double cm) {
         return doc.add(Measurement{.name = name, .lie = TapeLie::Along, .spots = {spot(from), spot(to)}, .length = cm});
     };
-    return {round("ankle", 2896, 21.0),
-            round("calf", 2942, 36.2),
-            round("knee", 2957, 35.8),
-            round("thigh", 2991, 47.5),
-            round("foot", 10588, 20.7, TapeLie::Across),
-            along("ankle to calf", 2896, 2942, 25.6),
-            along("ankle to knee", 2896, 2957, 34.3),
-            along("ankle to thigh", 2896, 2991, 52.0),
-            along("foot length", 9978, 11759, 19.7)};
+    return {girth("ankle", 2896, 21.0),          girth("calf", 2942, 36.2),
+            girth("knee", 2957, 35.8),           girth("thigh", 2991, 47.5),
+            along("ankle_to_calf", 2896, 2942, 25.6), along("ankle_to_knee", 2896, 2957, 34.3),
+            along("ankle_to_thigh", 2896, 2991, 52.0)};
 }
 
 // A thigh-high stocking for each leg: one panel as wide as the leg is round, bent most of the way round
-// it. Its widths are the girths measured on the avatar (ankle at the hem, calf, knee, thigh at the top)
-// less a negative ease, and its heights are measured along the skin (ankle to calf, knee, thigh). The
-// width at the calf and at the knee is a line from one side to the other with a length (Set line length);
-// the sides are arcs that follow the leg, out at the calf, in at the knee, out at the thigh. The two sides
-// are sewn to each other, and the other leg is a mirrored instance. Measured again on another body
-// (Place again), it fits that body. There is no foot: see addFootedStocking.
+// it. Its widths are the girths measured on the avatar with the tape (ankle at the hem, calf, knee, thigh
+// at the top), each with an ease of -3 % so that the stocking is tighter than the leg, and its heights are
+// measured along the skin (ankle to calf, knee, thigh). The width at the calf and at the knee is a line
+// from one side to the other with a length (Set line length); the sides are arcs that follow the leg, out
+// at the calf, in at the knee, out at the thigh. The two sides are sewn to each other, and the other leg is
+// a mirrored instance. Measured again on another body (Place again), it fits that body. There is no foot:
+// a foot cannot be put on yet (docs/known-limits.md).
 void addStockings(Document& doc) {
     const LegMeasurements leg = measureTheLeg(doc);
-    const Param ease = doc.add(Parameter{.name = "negative_ease", .value = 0.03, .unit = Unit::None});
-    const Expr tighter = Expr(1.0) - ease;  // what is left of a girth
-
     const PanelId right = doc.add(Panel{.name = "right stocking"});
-    const OpRef<Rect> body = doc.add(right, Rect{.width = Expr(leg.thigh) * tighter, .height = Expr(leg.toThigh)});
-    doc.add(right, SetLength{.edge = body.bottom(), .length = Expr(leg.ankle) * tighter});
+    const OpRef<Rect> body = doc.add(right, Rect{.width = Expr(leg.thigh), .height = Expr(leg.toThigh)});
+    doc.add(right, SetLength{.edge = body.bottom(), .length = Expr(leg.ankle)});
     // The right side runs from the hem up, the left from the top down. A point is added at the
     // greater distance first, so that the nearer one is placed on what is left of the edge.
     const Expr height = Expr(leg.toThigh);
@@ -360,7 +354,7 @@ void addStockings(Document& doc) {
     const OpRef<AddPoint> kneeLeft = doc.add(right, AddPoint{.at = {body.left(), (Expr(1.0) - Expr(leg.toKnee) / height) / (Expr(1.0) - Expr(leg.toCalf) / height)}});
     const auto width = [&](const OpRef<AddPoint>& a, const OpRef<AddPoint>& b, const MeasurementId girth) {
         const OpRef<LineBetween> across = doc.add(right, LineBetween{.from = a.corner(), .to = b.corner()});
-        doc.add(right, SetLineLength{.line = across.line(), .length = Expr(girth) * tighter});
+        doc.add(right, SetLineLength{.line = across.line(), .length = Expr(girth)});
     };
     width(kneeRight, kneeLeft, leg.knee);
     width(calfRight, calfLeft, leg.calf);
@@ -388,114 +382,12 @@ void addStockings(Document& doc) {
     doc.arrange(left, Arrangement{.placed = true, .at = {10.4, 36, 5.0}, .tilt = 7, .wrap = 290});
 }
 
-// A thigh-high stocking, made of two flat pieces for each leg, the same outline sewn together all
-// round but at the top: the stocking as it lies flat, with the leg and the foot in one piece. Its
-// widths are half the girths measured on the avatar's left leg with the tape (ankle, calf, knee, thigh,
-// round the foot), less a negative ease; its heights are measured along the skin (ankle to calf,
-// knee, thigh; the foot's length along the sole). A width is a line from one side to the other with a
-// length (Set line length), so changing the ease, or measuring again on another body, changes the
-// stocking there. The sides are arcs, and the heel and the toe are corners cut off along curved lines.
-// The other leg is made of mirrored instances. The pieces start flat at the sides of the leg.
-void addFootedStocking(Document& doc) {
-    const LegMeasurements leg = measureTheLeg(doc);
-    const MeasurementId ankle = leg.ankle, calf = leg.calf, knee = leg.knee, thigh = leg.thigh, foot = leg.foot, toCalf = leg.toCalf, toKnee = leg.toKnee,
-                        toThigh = leg.toThigh, footLength = leg.footLength;
-    const Param ease = doc.add(Parameter{.name = "negative_ease", .value = 0.03, .unit = Unit::None});
-    const Expr tighter = Expr(1.0) - ease;  // what is left of a girth
-
-    // Half a girth is how wide the flat stocking is there.
-    const Expr footHeight = Expr(foot) * tighter / 2;  // the foot's piece is this tall, and the leg's begins on top of it
-    const Expr toeHeight = footHeight * 0.85;          // the toe is a little lower than the foot at the ankle
-    const Expr height = footHeight + toThigh;
-    const Expr calfAt = footHeight + toCalf, kneeAt = footHeight + toKnee;
-    const Expr toeRound = 3_cm, heelRound = 4_cm;  // how much of the corner is cut off
-
-    const PanelId piece = doc.add(Panel{.name = "stocking, outer"});
-    const OpRef<Rect> body = doc.add(piece, Rect{.width = footLength, .height = height});
-
-    // Points are added at the greater distance first, so that the nearer one is placed on what is left of the edge.
-    struct Split {
-        std::vector<OpRef<AddPoint>> points;
-        std::vector<EdgeRef> pieces;  // from the edge's start: the edge itself, then the piece after each point
-    };
-    const auto split = [&](const EdgeRef& edge, const std::vector<Expr>& distances) {
-        Split made;
-        made.points.resize(distances.size());
-        for (std::size_t i = distances.size(); i-- > 0;)
-            made.points[i] = doc.add(piece, AddPoint{.at = {edge, i + 1 == distances.size() ? distances[i] : distances[i] / distances[i + 1]}});
-        made.pieces.push_back(edge);
-        for (const OpRef<AddPoint>& point : made.points) made.pieces.push_back(point.after(edge));
-        return made;
-    };
-    // The right edge runs up from the foot's end: the toe, the ankle, the calf and the knee on it. The left edge runs down.
-    const Split right = split(body.right(), {toeRound / height, (toeHeight - toeRound) / height, toeHeight / height, footHeight / height, calfAt / height, kneeAt / height});
-    const Split left = split(body.left(), {(height - kneeAt) / height, (height - calfAt) / height, (height - footHeight) / height, (height - heelRound) / height});
-    const Split bottom = split(body.bottom(), {heelRound / footLength, (footLength - toeRound) / footLength});
-    const OpRef<AddPoint> toeTop = right.points[1], toe = right.points[2], ankleRight = right.points[3], calfRight = right.points[4], kneeRight = right.points[5];
-    const OpRef<AddPoint> toeEnd = right.points[0], kneeLeft = left.points[0], calfLeft = left.points[1], ankleLeft = left.points[2], heelLeft = left.points[3];
-
-    // The widths: from the back of the leg, which stays, to the front.
-    const auto width = [&](const OpRef<AddPoint>& back, const OpRef<AddPoint>& front, const Expr& girth) {
-        const OpRef<LineBetween> across = doc.add(piece, LineBetween{.from = back.corner(), .to = front.corner()});
-        doc.add(piece, SetLineLength{.line = across.line(), .length = girth * tighter / 2, .keeping = SetLength::Keeping::Start});
-    };
-    width(ankleLeft, ankleRight, ankle);
-    width(calfLeft, calfRight, calf);
-    width(kneeLeft, kneeRight, knee);
-    doc.add(piece, SetLength{.edge = body.top(), .length = Expr(thigh) * tighter / 2, .keeping = SetLength::Keeping::End});
-    // The sides follow the leg: out at the calf, in at the knee, out at the thigh.
-    const auto bend = [&](const EdgeRef& edge, double cm) { doc.add(piece, Curve{.edge = edge, .bulge = Expr(cm)}); };
-    bend(right.pieces[3], 0.8);
-    bend(right.pieces[4], -0.2);
-    bend(right.pieces[5], 0.4);
-    bend(left.pieces[0], 0.4);
-    bend(left.pieces[1], -0.2);
-    bend(left.pieces[2], 0.8);
-
-    // The heel and the toe: a corner cut off along a curved line, which leaves a curved edge.
-    const auto round_off = [&](const OpRef<AddPoint>& from, const OpRef<AddPoint>& to, double bulge) {
-        const OpRef<LineBetween> line = doc.add(piece, LineBetween{.from = from.corner(), .to = to.corner(), .bulge = Expr(bulge)});
-        doc.add(piece, Cut{.along = line.line(), .keep = Cut::Side::Left});
-    };
-    round_off(heelLeft, bottom.points[0], 1.0);
-    round_off(bottom.points[1], toeEnd, 0.8);
-    const OpRef<AddPoint> instepEnd = doc.add(piece, AddPoint{.at = {right.pieces[3], 0.3}});  // on the instep, now it slopes
-    round_off(toeTop, instepEnd, 0.8);
-    bend(instepEnd.after(right.pieces[3]), 0.5);
-    static_cast<void>(toe);
-
-    // The other piece of each stocking is an instance; the other leg's are mirrored instances.
-    const PanelId inner = doc.add(Panel{.name = "stocking, inner"});
-    doc.add(inner, Instance{.source = piece});
-    const PanelId leftOuter = doc.add(Panel{.name = "left stocking, outer"});
-    doc.add(leftOuter, Instance{.source = piece, .mirrored = true});
-    const PanelId leftInner = doc.add(Panel{.name = "left stocking, inner"});
-    doc.add(leftInner, Instance{.source = piece, .mirrored = true});
-    // Each pair is sewn along every edge of the outline but the top.
-    const Result shapes = evaluate(doc);
-    for (const auto& [a, b] : {std::pair{piece, inner}, std::pair{leftOuter, leftInner}})
-        for (const Edge& edge : shapes[piece].edges)
-            if (!(edge.name == body.top())) doc.add(Seam{.a = {a, edge.name}, .b = {b, edge.name}, .reversed = true});
-
-    // Flat beside the leg (the foot is toward +z), the outer one outside it and the inner one inside, each leaning a little to follow the leg.
-    const double sole = 0.3, centre = 1.0;
-    doc.arrange(piece, Arrangement{.placed = true, .at = {-19.0, sole + 32.0, centre}, .turn = 90});
-    doc.arrange(inner, Arrangement{.placed = true, .at = {-1.3, sole + 32.0, centre}, .turn = 90});
-    doc.arrange(leftOuter, Arrangement{.placed = true, .at = {19.0, sole + 32.0, centre}, .turn = 90});
-    doc.arrange(leftInner, Arrangement{.placed = true, .at = {1.3, sole + 32.0, centre}, .turn = 90});
-}
-
 Document stockings() {
     Document doc;
     addStockings(doc);
     return doc;
 }
 
-Document footedStocking() {
-    Document doc;
-    addFootedStocking(doc);
-    return doc;
-}
 
 } // namespace
 
@@ -512,7 +404,6 @@ const std::vector<Sample>& samples() {
         {"8. T-shirt and trousers", tshirtAndTrousers, avatar},
         {"9. T-shirt", tshirt, avatar},
         {"10. Thigh-high stockings", stockings, avatar},
-        {"11. Stocking with a foot (flat pieces)", footedStocking, avatar},
     };
     return all;
 }

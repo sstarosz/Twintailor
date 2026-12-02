@@ -6759,6 +6759,24 @@ TEST_CASE("with the Measure tool a click on the body measures round it; the list
     w.window.tick();
     EXPECT((w.doc().measurements().size() == 1 && panel.nameField(second) == nullptr), "the bin removes it");
 
+    // The room to leave: a share or a number of cm, typed beside the length.
+    const double measured = w.doc().get(waist).length;
+    const auto typeEase = [&](const char* text) {
+        panel.easeField(waist)->setText(text);
+        panel.easeField(waist)->setModified(true);
+        emit panel.easeField(waist)->editingFinished();
+        w.window.tick();
+    };
+    typeEase("-3 %");
+    EXPECT((w.doc().get(waist).ease == -3.0 && w.doc().get(waist).easeInPercent && std::abs(w.doc().get(waist).eased() - measured * 0.97) < 1e-9), "a share is typed with a percent sign");
+    EXPECT((panel.easeField(waist)->text().contains("%") && panel.lengthLabel(waist)->text().contains(QString::fromStdString(formatValue(measured * 0.97, Unit::Length)))), "and shown, with what the length comes to");
+    typeEase("2 cm");
+    EXPECT((w.doc().get(waist).ease == 2.0 && !w.doc().get(waist).easeInPercent), "a length is typed in cm");
+    typeEase("a lot");
+    EXPECT((w.window.helpLine().contains("2 cm, -3 %") && w.doc().get(waist).ease == 2.0), "something else is refused, with what to type");
+    typeEase("");
+    EXPECT((w.doc().get(waist).ease == 0.0 && panel.easeField(waist)->text().isEmpty()), "nothing is no ease");
+
     space.key(QKeyCombination(Qt::Key_Escape));
     w.window.tick();
     EXPECT((shelf.tool() == Tool::Select && loops() == bare + 1), "Escape goes back to Select, and the tapes stay");
