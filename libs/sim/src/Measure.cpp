@@ -154,4 +154,10 @@ std::optional<Tape> tapeRound(const BodySurface& body, const SurfaceSpot& spot, 
     return best;
 }
 
+std::optional<Tape> tapeThrough(const BodySurface& body, const std::vector<SurfaceSpot>& spots, TapeLie lie) {
+    if (lie == TapeLie::Along) return tapeAlong(body, spots);
+    if (spots.size() != 1) return std::nullopt;
+    return tapeRound(body, spots.front(), lie);
+}
+
 } // namespace twintailor::sim

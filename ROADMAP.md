@@ -130,7 +130,7 @@ these come into 0.2.
 | 21 | **Done.** The Attribute Editor holds still: a closed section moves up, and switching a layer does not shift the list | S | #257, #256 |
 | 22 | **Done.** A stocking drapes. A gently tapered panel wraps all the way down. Reset works on the selected panels only. The ground can be switched off | M | #212, #258, #251 |
 | 23 | A point keeps a seam whole, and several edges are sewn to several in one go | M | #96, #252 |
-| 24 | **Partly done:** the body is measured round, the measurements are kept, and a formula can use one. Still to come: a line across a panel sets its width at a height | M | #250, #249 |
+| 24 | **Partly done:** the body is measured round and along the skin, the measurements are kept, and a formula can use one. Still to come: a line across a panel sets its width at a height | M | #250, #249 |
 
 ### The target garments
 

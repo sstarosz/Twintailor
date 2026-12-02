@@ -29,6 +29,7 @@
 #include "twintailor/sim/Body.h"
 #include "twintailor/sim/Cloth.h"
 #include "twintailor/sim/Layout.h"
+#include "twintailor/sim/Measure.h"
 #include "twintailor/sim/Mesh.h"
 #include "twintailor/sim/ObjRead.h"
 
@@ -433,4 +434,34 @@ TEST_CASE("a tapered stocking sews shut round a leg with no particle left throug
     EXPECT(widest < 0.5, "every stitch closes");
     EXPECT(deepest > 0.15, "no particle is inside the body");
     EXPECT(open() == 0, "and the leg is inside the stocking all the way down");  // it slides down some way: nothing holds it
+}
+
+// #250
+TEST_CASE("on the project's avatar the way along the front of the thigh from the hip to the knee is a little longer than the straight line")
+{
+    const auto loaded = loadObj(project::avatarPath());
+    REQUIRE(loaded.has_value());
+    const BodySurface body = avatarOf(*loaded, "avatarV1.obj").surface;
+    const auto nearTo = [&](Vec3 place) {
+        SurfaceSpot best{0, 1.0 / 3.0, 1.0 / 3.0};
+        double least = 1e30;
+        for (std::uint32_t t = 0; t < body.triangles.size(); ++t) {
+            const SurfaceSpot here{t, 1.0 / 3.0, 1.0 / 3.0};
+            const double off = length(*placeOf(body, here) - place);
+            if (off < least) least = off, best = here;
+        }
+        return best;
+    };
+    const SurfaceSpot hip = nearTo({10, 85, 8}), knee = nearTo({9.5, 48, 6}), ankle = nearTo({9.0, 8, 0});
+    const double straight = length(*placeOf(body, hip) - *placeOf(body, knee));
+    const std::optional<Tape> along = tapeAlong(body, {hip, knee});
+    REQUIRE(along);
+    EXPECT((along->length > straight && along->length < straight * 1.1), "a little longer than the straight line, as the thigh is round");
+    EXPECT((along->length > 36.0 && along->length < 42.0), "about 38 cm, as a thigh is long between the hip and the knee");
+    bool front = true;
+    for (const Vec3& p : along->round) front = front && p.z > 2.0;
+    EXPECT(front, "along the front of the leg");
+    const std::optional<Tape> down = tapeAlong(body, {hip, knee, ankle});
+    REQUIRE(down);
+    EXPECT(down->length > along->length + 30.0, "on through the knee to the ankle it is longer by the shin");
 }

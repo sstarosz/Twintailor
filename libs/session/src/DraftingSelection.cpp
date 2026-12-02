@@ -162,6 +162,7 @@ void Drafting::letGoOfABarePanel() {
 void Drafting::use(Tool chosen) {
     tool = chosen;
     placing_.reset();  // another tool, or the tool chosen anew, drops what was to be placed
+    along_.clear();    // and the spots clicked for a tape
     if (gizmoOf(chosen) && mode_ != SelectionMode::Panel) enter(SelectionMode::Panel);
 }
 

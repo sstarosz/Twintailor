@@ -412,7 +412,7 @@ TEST_CASE("a measurement is kept through a body of the same triangles, and is to
         return std::make_shared<const Avatar>(Avatar{.name = "body.obj", .surface = {.points = {{0, 0, 0}, {wide, 0, 0}, {0, 1, 0}, {0, 0, 1}}, .triangles = std::move(triangles)}});
     };
     doc.setAvatar(body(1.0, {{0, 1, 2}}));
-    const Measurement waist{.name = "waist", .lie = TapeLie::Level, .at = SurfaceSpot{0, 0.25, 0.5}, .length = 68.5};
+    const Measurement waist{.name = "waist", .lie = TapeLie::Level, .spots = {SurfaceSpot{0, 0.25, 0.5}}, .length = 68.5};
     const MeasurementId id = doc.add(waist);
     EXPECT((doc.contains(id) && doc.measurements() == std::vector<MeasurementId>{id} && doc.get(id) == waist), "added");
 
@@ -420,15 +420,15 @@ TEST_CASE("a measurement is kept through a body of the same triangles, and is to
     EXPECT(doc.get(id) == waist, "reshaped, with the same triangles: the spot means the same place");
     const Document before = doc;
     doc.setAvatar(body(2.0, {{0, 2, 3}}));
-    EXPECT((!doc.get(id).at && doc.get(id).length == 68.5 && doc.get(id).name == "waist"), "other triangles: to be placed, with its name and last length");
-    EXPECT(before.get(id).at.has_value(), "the copy made before has it still, as undo needs");
+    EXPECT((!doc.get(id).placed() && doc.get(id).length == 68.5 && doc.get(id).name == "waist"), "other triangles: to be placed, with its name and last length");
+    EXPECT(before.get(id).placed(), "the copy made before has it still, as undo needs");
 
     Measurement other = waist;
     other.name = "hip";
     doc.set(id, other);
     EXPECT(doc.get(id).name == "hip", "changed");
     doc.setAvatar(nullptr);
-    EXPECT(!doc.get(id).at, "with the body taken off, too");
+    EXPECT(!doc.get(id).placed(), "with the body taken off, too");
     doc.remove(id);
     EXPECT((!doc.contains(id) && doc.measurements().empty()), "removed");
     EXPECT_THROWS([&] { (void)doc.get(id); }, std::out_of_range, "an unknown measurement");

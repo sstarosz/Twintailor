@@ -1,7 +1,7 @@
 #pragma once
 // The tools a person works with, the same in every window and both views:
 // Select (Q), Move (W), Rotate (E) and Scale (R) select and work on a panel
-// in 2D and 3D alike, as in Maya; Pull and Measure work in 3D; the others draw
+// in 2D and 3D alike, as in Maya; Pull, Measure and Measure along work in 3D; the others draw
 // on the table. Which one is
 // in use is kept by session::Drafting, with the selection.
 //
@@ -12,7 +12,10 @@
 
 namespace twintailor::session {
 
-enum class Tool { Select, Move, Rotate, Scale, Rectangle, Circle, Ring, Point, Curve, Line, Length, Mirror, Cut, Split, Sew, Pull, Measure };
+enum class Tool { Select, Move, Rotate, Scale, Rectangle, Circle, Ring, Point, Curve, Line, Length, Mirror, Cut, Split, Sew, Pull, Measure, MeasureAlong };
+
+// The tools whose clicks in 3D are on the body: they measure it.
+constexpr bool measuring(Tool tool) { return tool == Tool::Measure || tool == Tool::MeasureAlong; }
 
 // What a click or a box takes on the table with Select: panels, with the corners
 // and handles of the chosen one; corners of any panel; edges; or seams. The
@@ -36,12 +39,12 @@ constexpr std::optional<GizmoMode> gizmoOf(Tool tool) {
 // first). While the cloth plays it is pulled, whatever the tool; paused, only
 // the Pull tool (H) pulls it. A cloth that is not pulled stands still: Move
 // carries the selected panel, drape and all, and anything else is only a click.
-// With the Measure tool a drag does nothing: its clicks are for the body.
+// With the Measure tools a drag does nothing: their clicks are for the body.
 //
 //   if (clothDrag(tool, draped, playing, hit == selected) == ClothDrag::Carry) ...
 enum class ClothDrag { Nothing, Carry, Pull };
 constexpr ClothDrag clothDrag(Tool tool, bool draped, bool playing, bool onSelected) {
-    if (tool == Tool::Measure) return ClothDrag::Nothing;
+    if (measuring(tool)) return ClothDrag::Nothing;
     if (draped && (playing || tool == Tool::Pull)) return ClothDrag::Pull;
     if (tool == Tool::Move && onSelected) return ClothDrag::Carry;
     return ClothDrag::Nothing;

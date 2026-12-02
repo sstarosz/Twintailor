@@ -211,8 +211,14 @@ What comes next is in the [roadmap](../ROADMAP.md).
 
 ## Measuring
 
-- A measurement is the way round only: no length along the body, and no
-  straight distance.
+- A measurement is the way round, or along the skin: no straight distance
+  between two spots.
+- A tape along the skin takes the shortest way over the surface, wherever it
+  joins: between the thighs or under an arm it can cross from one limb to the
+  other if the mesh is joined there. Click a spot on the way to keep it on one.
+- A tape along the skin is as short as it can be inside the strip of triangles it
+  first runs through, which is within a small part of a per cent on a fine
+  mesh, and a little more on a coarse one.
 - A measurement that is to be placed again on a new body is used in formulas
   with the length it had, until it is placed.
 - Its number is listed under Parameters and said on the help line; none is
@@ -223,7 +229,8 @@ What comes next is in the [roadmap](../ROADMAP.md).
   trunk it may run aslant. Click level there.
 - Which spot a measurement is on cannot be changed except by Place, which only
   a measurement that has none offers; else remove it and measure again.
-- On an avatar of 2 million triangles a tape across takes about half a second
+- On an avatar of 2 million triangles a tape along the skin takes about a
+  second; a tape across takes about half a second
   to lay, and as long again for each measurement the first time they are drawn
   after the file is opened.
 

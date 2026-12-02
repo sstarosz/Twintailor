@@ -13,6 +13,7 @@ twintailor_library(sim
         src/Export.cpp
         src/Layout.cpp
         src/Measure.cpp
+        src/MeasureAlong.cpp
         src/Mesh.cpp
         src/Normals.cpp
         src/ObjRead.cpp

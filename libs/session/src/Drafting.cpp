@@ -33,6 +33,7 @@ Outcome Drafting::on(Session& session, const CancelDrag&) {
     carried_.reset();
     draggingCorners_ = false;
     draggingHandle_ = false;
+    along_.clear();
     return {};
 }
 

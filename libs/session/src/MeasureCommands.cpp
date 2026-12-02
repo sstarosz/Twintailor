@@ -10,30 +10,32 @@ namespace twintailor::session {
 namespace {
 
 constexpr const char* nothingThere = "There is nothing to measure there. Click the body somewhere else.";
+constexpr const char* notJoined = "The skin does not join those spots. Click two spots on the same part of the body.";
 
-// How far round the document's avatar a tape at the spot is.
-std::optional<double> measured(const Document& doc, const SurfaceSpot& at, TapeLie lie) {
-    if (!doc.avatar()) return std::nullopt;
-    const std::optional<sim::Tape> tape = sim::tapeRound(doc.avatar()->surface, at, lie);
-    if (!tape) return std::nullopt;
+// How far the document's avatar is measured by a tape of that kind through the spots, or why it is not.
+std::expected<double, std::string> measured(const Document& doc, const std::vector<SurfaceSpot>& spots, TapeLie lie) {
+    if (!doc.avatar()) return std::unexpected(nothingThere);
+    if (lie == TapeLie::Along && spots.size() > mostSpotsOfAMeasurement) return std::unexpected("That is more spots than a tape goes through. Measure in parts.");
+    const std::optional<sim::Tape> tape = sim::tapeThrough(doc.avatar()->surface, spots, lie);
+    if (!tape) return std::unexpected(lie == TapeLie::Along ? notJoined : nothingThere);
     return tape->length;
 }
 
 } // namespace
 
 std::expected<AddMeasurement::Done, std::string> AddMeasurement::apply(Document& doc, const Result&) const {
-    const std::optional<double> length = measured(doc, at, lie);
-    if (!length) return std::unexpected(nothingThere);
+    const std::expected<double, std::string> length = measured(doc, spots, lie);
+    if (!length) return std::unexpected(length.error());
     const std::string name = firstFreeNumbered("measure", 1, [&](const std::string& free) { return !nameProblem(doc, free, "measurement").empty(); });
-    return Done{doc.add(Measurement{.name = name, .lie = lie, .at = at, .length = *length})};
+    return Done{doc.add(Measurement{.name = name, .lie = lie, .spots = spots, .length = *length})};
 }
 
 std::expected<Nothing, std::string> PlaceMeasurement::apply(Document& doc, const Result&) const {
-    const std::optional<double> length = measured(doc, at, lie);
-    if (!length) return std::unexpected(nothingThere);
+    const std::expected<double, std::string> length = measured(doc, spots, lie);
+    if (!length) return std::unexpected(length.error());
     Measurement changed = doc.get(measurement);
     changed.lie = lie;
-    changed.at = at;
+    changed.spots = spots;
     changed.length = *length;
     doc.set(measurement, std::move(changed));
     return Nothing{};

@@ -14,7 +14,11 @@ the artist brings. A button that read one girth of one body would not serve.
   lies, the spot on the body (`SurfaceSpot`: a triangle and where in it) and the
   length measured last. It is saved, undone and removed like anything else.
 - A tape lies **level** or **across**; the artist says which, with a plain click
-  or Shift-click.
+  or Shift-click. A third kind, **along**, goes over the skin through two or more
+  spots (`Measurement::spots`): the shortest way over the surface, found over
+  points on the triangles' edges and then made as short as the strip of
+  triangles it runs through allows. Two clicks make it; Ctrl-click goes on
+  through more.
 - On an avatar with the same triangles it is measured again by itself. On any
   other it keeps its name and length and has no spot, until the artist places
   it: nothing is guessed.

@@ -806,9 +806,9 @@ TEST_CASE("measurements are saved with their spots; one to be placed again is sa
     REQUIRE(std::holds_alternative<SavedScene>(read));
     const Document& doc = std::get<SavedScene>(read).document;
     REQUIRE(doc.measurements().size() == 2);
-    const Measurement waist{.name = "waist", .lie = TapeLie::Level, .at = SurfaceSpot{0, 0.25, 0.5}, .length = 68.25};
+    const Measurement waist{.name = "waist", .lie = TapeLie::Level, .spots = {SurfaceSpot{0, 0.25, 0.5}}, .length = 68.25};
     EXPECT((doc.get(MeasurementId{1}) == waist), "the first with its spot, which reading the avatar after it leaves");
-    EXPECT((doc.get(MeasurementId{2}) == Measurement{.name = "upper arm", .lie = TapeLie::Across, .at = std::nullopt, .length = 27.0}), "the second without");
+    EXPECT((doc.get(MeasurementId{2}) == Measurement{.name = "upper arm", .lie = TapeLie::Across, .spots = {}, .length = 27.0}), "the second without");
     EXPECT(toText(doc) == text, "written back to the letter");
 
     const auto refused = [](const std::string& line) { return std::holds_alternative<FileError>(fromText("twintailor 2\n" + line + "\nend\n")); };
@@ -821,7 +821,7 @@ TEST_CASE("measurements are saved with their spots; one to be placed again is sa
 TEST_CASE("a parameter that takes its value from a measurement is saved and read back")
 {
     Document doc;
-    const MeasurementId hip = doc.add(Measurement{.name = "hip", .lie = TapeLie::Level, .at = SurfaceSpot{0, 0.25, 0.5}, .length = 96.5});
+    const MeasurementId hip = doc.add(Measurement{.name = "hip", .lie = TapeLie::Level, .spots = {SurfaceSpot{0, 0.25, 0.5}}, .length = 96.5});
     const Param half = doc.add(Parameter{.name = "half", .value = Expr(hip) / 2 + 1});
     const std::string text = toText(doc);
     EXPECT(text.find(" m 1") != std::string::npos, "the formula names the measurement by its handle");
@@ -847,4 +847,23 @@ TEST_CASE("the ground switched off is saved with the scene; a file that says not
     EXPECT(!std::get<SavedScene>(plain).state.groundOff, "an earlier file has the ground");
     EXPECT(toText(Document{}, SceneState{}).find("ground") == std::string::npos, "and a scene with it writes nothing");
     EXPECT(std::holds_alternative<FileError>(fromText("twintailor 2" + std::string(1, 10) + "ground sideways" + std::string(1, 10) + "end" + std::string(1, 10))), "another word is refused");
+}
+
+// #250
+TEST_CASE("a measurement along the skin is saved with all its spots, and a tape that has the wrong number of them is refused")
+{
+    const std::string text = "twintailor 2" + std::string(1, 10) + "next 3" + std::string(1, 10) +
+                             "measure 1 \"hip to knee\" along 38.5 0 0.25 0.5 7 0.1 0.2" + std::string(1, 10) +
+                             "measure 2 \"leg\" along 80" + std::string(1, 10) + "end" + std::string(1, 10);
+    const std::variant<SavedScene, FileError> read = fromText(text);
+    REQUIRE(std::holds_alternative<SavedScene>(read));
+    const Document& doc = std::get<SavedScene>(read).document;
+    EXPECT((doc.get(MeasurementId{1}) == Measurement{.name = "hip to knee", .lie = TapeLie::Along, .spots = {SurfaceSpot{0, 0.25, 0.5}, SurfaceSpot{7, 0.1, 0.2}}, .length = 38.5}),
+           "two spots");
+    EXPECT((doc.get(MeasurementId{2}).lie == TapeLie::Along && !doc.get(MeasurementId{2}).placed()), "one to be placed again has none");
+    EXPECT(toText(doc) == text, "written back to the letter");
+
+    const auto refused = [](const std::string& line) { return std::holds_alternative<FileError>(fromText("twintailor 2" + std::string(1, 10) + line + std::string(1, 10) + "end" + std::string(1, 10))); };
+    EXPECT(refused("measure 1 \"a\" along 3 0 0.5 0.5"), "a tape along the skin through one spot");
+    EXPECT(refused("measure 1 \"a\" level 3 0 0.5 0.5 1 0.5 0.5"), "a tape round at two");
 }

@@ -2,12 +2,14 @@
 // Commands on the measurements of the body (Commands.h): each is measured as it
 // is made or changed, and the length is kept in the document.
 //
-//   const auto made = session.run(AddMeasurement{.at = spot, .lie = TapeLie::Level});
+//   const auto made = session.run(AddMeasurement{.spots = {spot}, .lie = TapeLie::Level});
+//   const auto leg = session.run(AddMeasurement{.spots = {hip, knee}, .lie = TapeLie::Along});
 //   if (made) say(session.document().get(made->measurement).length);
 
 #include <expected>
 #include <string>
 #include <string_view>
+#include <vector>
 
 #include "twintailor/core/Document.h"
 #include "twintailor/core/Evaluate.h"
@@ -15,11 +17,12 @@
 
 namespace twintailor::session {
 
-// A new measurement at a spot of the avatar, named "measure1" and on.
+// A new measurement of the avatar, named "measure1" and on: round it at a spot, or
+// along the skin through two or more.
 struct AddMeasurement {
     static constexpr std::string_view logName = "AddMeasurement";
 
-    SurfaceSpot at;
+    std::vector<SurfaceSpot> spots;
     TapeLie lie = TapeLie::Level;
 
     struct Done {
@@ -35,7 +38,7 @@ struct PlaceMeasurement {
     static constexpr std::string_view logName = "PlaceMeasurement";
 
     MeasurementId measurement;
-    SurfaceSpot at;
+    std::vector<SurfaceSpot> spots;
     TapeLie lie = TapeLie::Level;
 
     using Done = Nothing;

@@ -160,7 +160,7 @@ std::string toText(const Document& doc, const SceneState& state) {
     for (MeasurementId id : doc.measurements()) {
         const Measurement& measured = doc.get(id);
         add(out, "measure {} {} {} {}", id.value, quoted(measured.name), lieNames[std::to_underlying(measured.lie)], measured.length);
-        if (measured.at) add(out, " {} {} {}", measured.at->triangle, measured.at->u, measured.at->v);
+        for (const SurfaceSpot& spot : measured.spots) add(out, " {} {} {}", spot.triangle, spot.u, spot.v);
         out += '\n';
     }
     write(out, state);
