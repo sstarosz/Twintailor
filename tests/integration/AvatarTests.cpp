@@ -317,6 +317,25 @@ TEST_CASE("the thigh-high stockings sample sews shut round the legs and stays up
     EXPECT((cloth.fastest() < 5.0), "it has settled");
 }
 
+TEST_CASE("the stocking with a foot is drafted with curves: a heel, a toe and an instep, and each piece is sewn to the other all round")
+{
+    const Document doc = session::samples()[10].build();
+    const Result shapes = evaluate(doc);
+    REQUIRE(shapes.ok());
+    const PanelId piece = doc.panels().front();
+    const Pattern& shape = shapes[piece];
+    std::size_t arcs = 0;
+    for (const Edge& edge : shape.edges) arcs += edge.arc.has_value();
+    EXPECT((arcs >= 8), "the heel, the toe and the instep are arcs, and so are the sides of the leg");
+    double toe = -1e9, heel = 1e9;
+    for (const Vertex& vertex : shape.vertices)
+        if (vertex.position.y < 10.0) toe = std::max(toe, vertex.position.x), heel = std::min(heel, vertex.position.x);
+    EXPECT((toe - heel > 19.0 && toe - heel < 20.5), "the foot is as long as the foot measured along the sole");
+    EXPECT((doc.seams().size() == 2 * (shape.edges.size() - 1)), "every edge but the top is sewn to the other piece's, for each leg");
+    const ClothMesh mesh = meshOf(doc, shapes, {.particleDistance = 2_cm});
+    EXPECT((mesh.panels.size() == 4 && !mesh.stitches.empty()), "it meshes, a piece at each side of each leg");
+}
+
 TEST_CASE("the T-shirt sample sews shut on the avatar, a sleeve round each arm")
 {
     const Document doc = session::samples()[8].build();

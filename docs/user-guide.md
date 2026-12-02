@@ -172,9 +172,15 @@ is said, as when a parameter is removed; undo brings it back.
   press "Sew as source" (Sew tab). The copies are ordinary seams that you can
   reverse or delete. The Trousers sample (File > Samples) is made this way:
   a front and a back for one leg, the other leg a mirrored instance of both.
-  The Thigh-high stockings sample is a single panel for a leg whose width at the knee and the calf
-  is a line between the two sides given a length ("The width between two points" above): change
-  `knee`, `calf`, `ankle` or `thigh` and the stocking follows, the other leg with it.
+  The Thigh-high stockings sample is a single panel for a leg, wrapped round it. Its widths and
+  heights are measurements made on the avatar with the tape (ankle, calf, knee, thigh, and the way along
+  the skin between them, in the Parameters dock), so it fits the body it is on; the width at the calf
+  and the knee is a line from one side to the other given a length ("The width between two points"
+  above), and the sides are arcs that follow the leg. Change `negative_ease`, or measure again on
+  another body, and the stocking follows, the other leg with it. The sample after it is the same stocking
+  with a foot, drafted as two flat pieces with a heel, a toe and an instep cut with curved lines, each
+  piece sewn to the other round its whole outline: the pieces are not yet put on the foot (see the known
+  limits).
 - **The other side stands in place**: a mirrored instance of a panel that
   stands at one side of the body is put in space as its mirror image (across
   the body's middle, with the same wrap), so a second leg drapes without
