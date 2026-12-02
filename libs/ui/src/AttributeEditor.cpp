@@ -127,6 +127,8 @@ AttributeEditor::AttributeEditor(QWidget* parent) : QScrollArea(parent) {
     connect(ground_, &QCheckBox::clicked, this, &AttributeEditor::groundChosen);
     simulationSection_->setVisible(false);
     column->addWidget(simulationSection_);
+    buildGuideCard();
+    column->addWidget(guideSection_);
 
     seamsSection_ = new Section("Seams", page_);
     seamRows_ = new QVBoxLayout(seamsSection_->content());
@@ -182,7 +184,7 @@ AttributeEditor::AttributeEditor(QWidget* parent) : QScrollArea(parent) {
 }
 
 void AttributeEditor::show(const Document& doc, const Result& shapes, std::optional<PanelId> panel, std::optional<OpId> viewed,
-                           const std::vector<SeamId>& seams, const std::optional<SimulationNow>& simulation) {
+                           const std::vector<SeamId>& seams, const std::optional<SimulationNow>& simulation, const std::optional<GuideId>& guide) {
     if (panel && !doc.contains(*panel)) panel.reset();
     if (panel != panel_) {
         // What is being typed is for the panel shown so far, or one of its layers: taken before another is shown.
@@ -194,7 +196,11 @@ void AttributeEditor::show(const Document& doc, const Result& shapes, std::optio
     offers_ = panel ? session::offersFor(doc, *panel) : std::vector<session::Offered>{};
     const bool seamsAlone = !panel && !seams.empty();
     const bool simulationAlone = !panel && !seamsAlone && simulation.has_value();
-    page_->setVisible(panel || seamsAlone || simulationAlone);
+    const bool guideAlone = !panel && !seamsAlone && !simulationAlone && guide && doc.contains(*guide);
+    if (!guideAlone) guide_.reset();
+    page_->setVisible(panel || seamsAlone || simulationAlone || guideAlone);
+    guideSection_->setVisible(guideAlone);
+    if (guideAlone) showGuide(doc, shapes, *guide);
     for (Section* section : {spaceSection_, tableSection_, layersSection_}) section->setVisible(panel.has_value());
     simulationSection_->setVisible(simulationAlone);
     if (simulationAlone) {

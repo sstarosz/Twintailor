@@ -12,6 +12,7 @@ twintailor_library(session
         src/CrashReport.cpp
         src/Drafting.cpp
         src/DraftingDrags.cpp
+        src/DraftingGuides.cpp
         src/DraftingLengths.cpp
         src/DraftingPanels.cpp
         src/DraftingSelection.cpp
@@ -26,6 +27,7 @@ twintailor_library(session
         src/Lengths.cpp
         src/Locks.cpp
         src/Offers.cpp
+        src/GuideCommands.cpp
         src/MeasureCommands.cpp
         src/OnTable.cpp
         src/PanelCommands.cpp
@@ -42,6 +44,7 @@ twintailor_library(session
         src/TableGizmo.cpp
         src/TableCorners.cpp
         src/TableEdges.cpp
+        src/TableGuides.cpp
         src/TablePanels.cpp
         src/TableSeams.cpp
     DEPENDS twintailor::core twintailor::sim Threads::Threads

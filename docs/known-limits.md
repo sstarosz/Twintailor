@@ -209,6 +209,16 @@ What comes next is in the [roadmap](../ROADMAP.md).
 - After an avatar could not be made ready for the cloth (out of memory), the
   cloth waits until another avatar is put on or the program is started again.
 
+## Guide lines
+
+- A guide only shows where a line is: nothing yet is held to it (a point where it crosses an edge, a
+  corner set from it come next, #99).
+- Only level and upright guides, no angled ones. A guide hangs from the top, bottom, left or right of the
+  panel as it starts (the box of its first shape), or from another guide of the same direction.
+- A guide is on the panels it was made on, chosen in its card; a new panel has none until it is added.
+- Guides are not listed in the Outliner: they are chosen by a click on the line.
+- A distance that a formula gives cannot be dragged: its card is where it changes.
+
 ## Measuring
 
 - A measurement is the way round, or along the skin: no straight distance

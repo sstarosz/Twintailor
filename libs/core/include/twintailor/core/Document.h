@@ -27,6 +27,7 @@
 
 #include "twintailor/core/Avatar.h"
 #include "twintailor/core/Expr.h"
+#include "twintailor/core/Guide.h"
 #include "twintailor/core/Ids.h"
 #include "twintailor/core/Measurement.h"
 #include "twintailor/core/Math.h"
@@ -208,6 +209,14 @@ public:
     void set(MeasurementId measurement, Measurement value);
     void remove(MeasurementId measurement);
 
+    // ---- Guides ------------------------------------------------------------
+    // Construction lines across panels (Guide.h). A panel that is removed is taken off
+    // the guides it was on; a guide that is removed leaves the guides that hung on it with
+    // nothing to hang on, which evaluation reports.
+    GuideId add(Guide guide);
+    void set(GuideId guide, Guide value);
+    void remove(GuideId guide);
+
     // ---- Reading -----------------------------------------------------------
     const std::shared_ptr<const Avatar>& avatar() const { return avatar_; }
     std::vector<Param> parameters() const;
@@ -215,6 +224,7 @@ public:
     std::vector<OpId> operations(PanelId panel) const;  // in order
     std::vector<SeamId> seams() const;
     std::vector<MeasurementId> measurements() const;
+    std::vector<GuideId> guides() const;
     PanelId panelOf(OpId operation) const;
     bool enabled(OpId operation) const;
     // What the panel follows: its first operation that is switched on, if that is
@@ -226,12 +236,14 @@ public:
     bool contains(OpId operation) const;
     bool contains(SeamId seam) const;
     bool contains(MeasurementId measurement) const;
+    bool contains(GuideId guide) const;
 
     const Parameter& get(Param parameter) const;
     const Panel& get(PanelId panel) const;
     const OpData& get(OpId operation) const;
     const Seam& get(SeamId seam) const;
     const Measurement& get(MeasurementId measurement) const;
+    const Guide& get(GuideId guide) const;
     template <OperationType T>
     const T& get(OpRef<T> operation) const { return std::get<T>(get(OpId(operation))); }
 
@@ -261,6 +273,10 @@ private:
         MeasurementId id;
         Measurement measurement;
     };
+    struct GuideEntry {
+        GuideId id;
+        Guide guide;
+    };
 
     // These throw std::out_of_range for a handle the document doesn't hold.
     OpId append(PanelId panel, OpData data);
@@ -272,6 +288,7 @@ private:
     std::vector<PanelEntry> panels_;
     std::vector<SeamEntry> seams_;
     std::vector<MeasurementEntry> measurements_;
+    std::vector<GuideEntry> guides_;
     std::shared_ptr<const Avatar> avatar_;
     uint32_t nextId_ = 1;
 };

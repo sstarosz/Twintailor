@@ -850,6 +850,73 @@ TEST_CASE("Point puts a corner on an edge; Curve makes an edge a curve with hand
     EXPECT((lastIs<Bezier>(w.doc(), plain) && w.window.shelf()->tool() == Tool::Select), "a click on an edge makes it a curve, ready to drag its handles");
 }
 
+// #99
+TEST_CASE("Guide: a click puts a line across the panel; the line is chosen by a click, dragged, typed over and removed; each is one step", "[qt]")
+{
+    Table w;
+    TableView* table = w.table();
+    AttributeEditor& attributes = *w.window.attributes();
+    const PanelId plain = w.panel("plain");
+    const Vec2 topLeft = w.corner(plain, -1, 1);
+    EXPECT(w.window.shelf()->action(Tool::Guide)->shortcut() == QKeySequence("I"), "the tool is on I");
+    choose(w, Tool::Guide);
+    EXPECT(w.window.helpLine().contains("height of a guide line"), "the help line says what to do");
+    click(table, table->toScreen({topLeft.x + 15, topLeft.y - 3}));  // 3 cm below the top of a panel 10 cm tall
+    REQUIRE(w.doc().guides().size() == 1);
+    const GuideId guide = w.doc().guides().front();
+    EXPECT((asNumber(w.doc().get(guide).distance) == 3.0 && w.doc().get(guide).name == "guide1" && w.doc().get(guide).panels == std::vector<PanelId>{plain}), "3 cm below the top, on that panel");
+    EXPECT((w.window.shelf()->tool() == Tool::Guide && w.window.helpLine().contains("guide1")), "the tool stays, and the help line says what was made");
+    REQUIRE(table->guidesShown().size() == 1);
+    EXPECT(table->guidesShown().front().label == "guide1  3 cm", "the table writes its name and how far it is");
+
+    // Select takes a line by a click: its card is shown, and no panel is selected.
+    choose(w, Tool::Select);
+    const session::TableGuide shown = table->guidesShown().front();
+    const QPointF onLine = table->toScreen({(shown.start.x + shown.end.x) / 2.0, shown.start.y});
+    click(table, onLine);
+    EXPECT((w.window.guideChosen() == guide && !w.window.selected()), "a click on the line chooses it");
+    EXPECT((attributes.guideName()->isVisibleTo(&attributes) && attributes.guideName()->text() == "guide1" && attributes.guideDistance()->text() == "3 cm"), "its card shows its name and distance");
+    EXPECT((attributes.guidePanelBox(plain)->isChecked() && attributes.guidePanelBox(plain)->isVisibleTo(&attributes) && !attributes.guidePanelBox(w.panel("driven"))->isChecked()),
+           "and the panels it is on, with every panel listed");
+
+    // Dragged: one step.
+    drag(table, onLine, by(onLine, table, 0.0, -2.0));  // 2 cm further down the screen
+    EXPECT(asNumber(w.doc().get(guide).distance) == 5.0, "dragged 2 cm down: 5 cm below the top");
+    w.window.shelf()->undo()->trigger();
+    EXPECT(asNumber(w.doc().get(guide).distance) == 3.0, "the drag is one undo step");
+    w.window.shelf()->redo()->trigger();
+    EXPECT(asNumber(w.doc().get(guide).distance) == 5.0, "and redo does it again");
+
+    // Typed in its card, as a number or a formula; renamed; hung from the bottom.
+    type(attributes.guideDistance(), "= width / 5");
+    EXPECT_NEAR((w.window.session().editor().shapes().guidesOn(plain).front().at), (6.0), "a formula: the width is 20, a fifth of it is 4, below the top at 10: the line is at 6");
+    attributes.guideName()->setText("knee");
+    emit attributes.guideName()->editingFinished();
+    EXPECT(w.doc().get(guide).name == "knee", "renamed");
+    attributes.guideFrom()->setCurrentIndex(1);
+    emit attributes.guideFrom()->activated(1);
+    EXPECT(std::get<PanelSide>(w.doc().get(guide).from) == PanelSide::Bottom, "hung from the bottom of the panel");
+    EXPECT_NEAR((w.window.session().editor().shapes().guidesOn(plain).front().at), (4.0), "4 cm up from the bottom");
+    attributes.guidePanelBox(plain)->click();
+    EXPECT((w.doc().get(guide).panels.empty() && table->guidesShown().empty()), "taken off the panel, it is not on the table");
+    attributes.guidePanelBox(plain)->click();
+    EXPECT(table->guidesShown().size() == 1, "and put back");
+
+    // A drag of a line whose distance is a formula is refused, with why.
+    const session::TableGuide formula = table->guidesShown().front();
+    const QPointF onFormula = table->toScreen({(formula.start.x + formula.end.x) / 2.0, formula.start.y});
+    drag(table, onFormula, by(onFormula, table, 0.0, -1.0));
+    EXPECT((w.window.helpLine().contains("formula") && !asNumber(w.doc().get(guide).distance).has_value()), "the formula is as it was, and the help line says where to change it");
+
+    // Delete removes it.
+    click(table, onFormula);
+    EXPECT(w.window.guideChosen() == guide, "chosen again");
+    emit table->gestured(session::DeleteSelection{});
+    EXPECT((w.doc().guides().empty() && !w.window.guideChosen()), "Delete removes the guide shown");
+    w.window.shelf()->undo()->trigger();
+    EXPECT(w.doc().guides().size() == 1, "which undo brings back");
+}
+
 TEST_CASE("Line joins two points of one outline; Cut takes away the side clicked; Split makes two panels", "[qt]")
 {
     Table w;

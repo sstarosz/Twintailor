@@ -3,6 +3,7 @@
 
 #include "twintailor/ui/TableView.h"
 
+#include <QGuiApplication>
 #include <QPainter>
 #include <array>
 #include <cmath>
@@ -91,9 +92,17 @@ std::optional<TableView::Offer> TableView::offerAt(QPointF screen) const {
     }
 }
 
-void TableView::pressWithTool(QPointF screen, bool snapping) {
+void TableView::pressWithTool(QPointF screen, bool snapping, bool alternate) {
     const Vec2 at = toTable(screen);
     switch (tool_) {
+    case Tool::Guide: {
+        // On the panel under the click, or on the chosen one when the click is beside it.
+        const Drawn* on = under(at);
+        if (!on) on = chosen();
+        if (!on) emit told("Click on a panel to put a guide line on it.");
+        else emit gestured(session::PlaceGuide{on->panel, snapped(at, snapping), alternate ? GuideDirection::Upright : GuideDirection::Level});
+        break;
+    }
     case Tool::Rectangle: drawFrom_ = snapped(at, snapping); break;
     case Tool::Circle: drawFrom_ = snapped({roundTo(at.x, 0.5), roundTo(at.y, 0.5)}, snapping); break;
     case Tool::Ring: {
@@ -154,6 +163,20 @@ void TableView::paintTool(QPainter& p) const {
         return d.pattern.contains(edge) ? onScreen(edgePoints(d.pattern, d.pattern.edge(edge))) : QPolygonF();
     };
     p.setBrush(Qt::NoBrush);
+    if (tool_ == Tool::Guide && pointerInside_)  {
+        // Where a click would put the line: across the panel under the pointer, or beside it across the chosen one.
+        const Drawn* on = under(toTable(pointer_));
+        if (!on) on = chosen();
+        if (on)
+            if (const std::optional<Bounds> box = bounds(on->pattern)) {
+                const bool upright = QGuiApplication::keyboardModifiers() & Qt::ShiftModifier;
+                QColor faint = theme::guide;
+                faint.setAlpha(150);
+                p.setPen(QPen(faint, 1.2, Qt::DashLine));
+                if (upright) p.drawLine(QPointF(pointer_.x(), toScreen({box->min.x, box->max.y + 2}).y()), QPointF(pointer_.x(), toScreen({box->min.x, box->min.y - 2}).y()));
+                else p.drawLine(QPointF(toScreen({box->min.x - 2, box->min.y}).x(), pointer_.y()), QPointF(toScreen({box->max.x + 2, box->min.y}).x(), pointer_.y()));
+            }
+    }
     if (drawFrom_) {
         const Vec2 to = toTable(pointer_);
         p.setPen(QPen(theme::offered, 2));

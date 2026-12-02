@@ -265,6 +265,7 @@ private:
             {"arrange", &Reader::readArrangement},
             {"op", &Reader::readOperation},
             {"seam", &Reader::readSeam},
+            {"guide", &Reader::readGuide},
             {"measure", &Reader::readMeasurement},
             {"frozen", &Reader::readFrozen},
             {"hidden", &Reader::readHidden},
@@ -396,6 +397,27 @@ private:
         }
         if (!doc_.contains(seam.a.panel) || !doc_.contains(seam.b.panel)) throw Problem{"a seam names a panel that is not in the file"};
         DocumentAccess::restore(doc_, id, std::move(seam));
+    }
+
+    void readGuide(Words& words) {
+        const GuideId id{fresh(words.id())};
+        Guide guide;
+        guide.name = words.word();
+        const std::string direction = words.word();
+        const auto way = std::ranges::find(guideDirectionNames, direction);  // NOLINT(readability-qualified-auto): an iterator
+        if (way == guideDirectionNames.end()) throw Problem{std::format("\"{}\" is not a direction of a guide this version knows", direction)};
+        guide.direction = static_cast<GuideDirection>(way - guideDirectionNames.begin());
+        const std::string from = words.word();
+        if (from == "on") {
+            guide.from = GuideId{words.id()};
+        } else {
+            const auto side = std::ranges::find(panelSideNames, from);  // NOLINT(readability-qualified-auto): an iterator
+            if (side == panelSideNames.end()) throw Problem{std::format("\"{}\" is not a side of a panel a guide hangs from that this version knows", from)};
+            guide.from = static_cast<PanelSide>(side - panelSideNames.begin());
+        }
+        guide.distance = readExpr(words);
+        while (!words.done()) guide.panels.push_back(knownPanel(words));
+        DocumentAccess::restore(doc_, id, std::move(guide));
     }
 
     void readMeasurement(Words& words) {

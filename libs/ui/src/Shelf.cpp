@@ -40,6 +40,7 @@ const auto toolInfo = std::to_array<ToolInfo>({
     {Tool::Mirror, Icon::Mirror, theme::symmetry, "Mirror", "M", "Click a straight edge."},
     {Tool::Cut, Icon::Cut, theme::text, "Cut", "X", "Click the side to cut away."},
     {Tool::Split, Icon::Split, theme::text, "Split", "", "Click an internal line."},
+    {Tool::Guide, Icon::Guide, theme::text, "Guide", "I", "Click a panel at the height of a guide line, such as the knee. Shift: an upright line. Drag a line to move it."},
     {Tool::Sew, Icon::Sew, theme::seam, "Sew", "S", "Click two edges, each near the end that should meet."},
     {Tool::Pull, Icon::Pull, theme::text, "Pull", "H", "Drag the cloth in 3D, playing or paused."},
     {Tool::Measure, Icon::Measure, theme::text, "Measure", "T", "Click the body in 3D to measure round it, level. Shift-click: straight across an arm or a leg."},
@@ -173,6 +174,7 @@ Shelf::Shelf(QWidget* parent) : QWidget(parent) {
     tools(draft, {Tool::Rectangle, Tool::Circle, Tool::Ring});
     tools(draft, {Tool::Point, Tool::Curve, Tool::Line, Tool::Length, Tool::Mirror});
     tools(draft, {Tool::Cut, Tool::Split});
+    tools(draft, {Tool::Guide});
     tools(draft, {Tool::Measure, Tool::MeasureAlong});
     draft->addAction(instance_);
     draft->addAction(mirroredInstance_);

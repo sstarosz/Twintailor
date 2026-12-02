@@ -138,6 +138,7 @@ void Document::setParticleDistance(PanelId panel, std::optional<double> cm) { en
 void Document::remove(PanelId panel) {
     if (drop(panels_, panel) == 0) unknown("panel");
     std::erase_if(seams_, [&](const SeamEntry& e) { return e.seam.a.panel == panel || e.seam.b.panel == panel; });
+    for (GuideEntry& e : guides_) std::erase(e.guide.panels, panel);
 }
 
 // ---- Seams ------------------------------------------------------------------
@@ -267,6 +268,30 @@ std::vector<MeasurementId> Document::measurements() const { return idsOf(measure
 bool Document::contains(MeasurementId measurement) const { return find(measurements_, measurement) != nullptr; }
 
 const Measurement& Document::get(MeasurementId measurement) const { return known(find(measurements_, measurement), "measurement").measurement; }
+
+// ---- Guides -----------------------------------------------------------------
+
+GuideId Document::add(Guide guide) {
+    for (const PanelId panel : guide.panels) entry(panel);  // throws if unknown
+    const GuideId id{nextId_++};
+    guides_.push_back({id, std::move(guide)});
+    return id;
+}
+
+void Document::set(GuideId guide, Guide value) {
+    for (const PanelId panel : value.panels) entry(panel);
+    known(find(guides_, guide), "guide").guide = std::move(value);
+}
+
+void Document::remove(GuideId guide) {
+    if (drop(guides_, guide) == 0) unknown("guide");
+}
+
+std::vector<GuideId> Document::guides() const { return idsOf(guides_); }
+
+bool Document::contains(GuideId guide) const { return find(guides_, guide) != nullptr; }
+
+const Guide& Document::get(GuideId guide) const { return known(find(guides_, guide), "guide").guide; }
 
 // ---- Reading ----------------------------------------------------------------
 

@@ -257,12 +257,27 @@ struct PlaceAgain {
 
 // Escape, or a tool chosen, while something is held: all the drag has made is
 // taken back, and what is left of it, until the next Begin, does nothing.
+// A click with the Guide tool: a guide is made at that place on the table, level, or upright with the
+// alternate. It goes on the selected panels if `panel` is one of them, else on `panel` alone.
+struct PlaceGuide {
+    PanelId panel;
+    Vec2 at;  // on the table
+    GuideDirection direction = GuideDirection::Level;
+};
+// A guide dragged by its line on `panel`: `to` is where the pointer is on the table. A guide whose
+// distance a formula gives is not dragged.
+struct DragGuide {
+    GuideId guide;
+    PanelId panel;
+    Vec2 to;  // on the table
+    DragPhase phase{};
+};
 struct CancelDrag {};
 
 using Gesture = std::variant<SelectPanel, MovePanel, MoveCorner, MoveHandle, DrawRect, DrawCircle, PlaceRing, BendEdge,
                              DrawLine, CutAway, SplitAt, MirrorAcross, EditLength, UseShapeLength, RotatePanel, SelectCorners, SewEdges, AddPointOn,
                              ScalePanel, MoveInSpace, TurnInSpace, AddBeside, DeletePanel, DeleteSelection, CopySelection, DuplicateSelection, PastePanel, SelectPanels,
-                             SewAsSource, SelectEdges, SelectSeams, ChooseMode, MeasureAt, PlaceAgain, CancelDrag>;
+                             SewAsSource, SelectEdges, SelectSeams, ChooseMode, MeasureAt, PlaceAgain, PlaceGuide, DragGuide, CancelDrag>;
 
 // What a gesture came to, beyond the document: words for the help line, and
 // what the window should do next.
@@ -281,6 +296,7 @@ struct Outcome {
         std::optional<SetLength::Keeping> keeping{};  // of an own length: which end stays; the window shows it
     };
     std::optional<LengthField> typeLength{};
+    std::optional<GuideId> guide{};  // PlaceGuide: the guide made, for the window to choose
 };
 
 class Drafting {
@@ -337,6 +353,8 @@ private:
     Outcome on(Session&, const MovePanel&);
     Outcome on(Session&, const MoveCorner&);
     Outcome on(Session&, const MoveHandle&);
+    Outcome on(Session&, const PlaceGuide&) const;
+    Outcome on(Session&, const DragGuide&);
     Outcome on(Session&, const RotatePanel&);
     Outcome on(Session&, const ScalePanel&);
     Outcome on(Session&, const SelectCorners&);
@@ -389,6 +407,7 @@ private:
     void draw(Session&, const AddPanel&, Outcome&);
     bool draggingCorners_ = false;  // a drag of corners that began with one that can move
     bool draggingHandle_ = false;   // the same for a curve's handle
+    bool draggingGuide_ = false;    // the same for a guide
     // A drag of panels, on the table or in space: those it takes along, and where
     // the one taken hold of was on the table as it began.
     struct Carried {

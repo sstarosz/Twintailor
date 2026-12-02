@@ -172,7 +172,7 @@ the steps it needs are in.
 | 11 | **Curves and lines of several parts.** One edge shaped by a smooth curve through several points (an armhole, a neckline). Internal lines with free points and curves. A mirror across an internal line | M | #236, #235, #234 |
 | 12 | **A band along an edge:** a panel one of whose edges follows another panel's edge or edges, at a width: a collar stand, a waistband, a cuff, a placket, a lapel's facing | M | #233 |
 | 13 | **Pleats:** knife and box pleats added to a panel at a place on its edge, with a depth. The panel widens by the pleats, and their fold lines are drawn | M | #232 |
-| 14 | **Construction lines set by measurements:** waist, hip, bust and knee lines and the grain line, at heights in cm, with points put on them | L | #99 |
+| 14 | **Construction lines set by measurements:** waist, hip, bust and knee lines and the grain line, at heights in cm, with points put on them. **Partly done:** guide lines, shared by panels, drawn dashed with their names, made with a click and moved by dragging or typing. Still to come: points put where a guide crosses an edge, corners set from a guide, and the samples drafted with them | L | #99 |
 | 15 | **Smaller operations:** a circle stretched one way is an ellipse; an arrow shows which way a panel will grow before a parameter changes it. A pen tool that draws an outline point by point, if step 0 shows that a rectangle and its points are not enough | M | #132, #231, #230 |
 
 ### Seams, as far as the targets need them

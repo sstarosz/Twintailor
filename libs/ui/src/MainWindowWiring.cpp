@@ -227,6 +227,30 @@ void MainWindow::connectParts() {
     showAllSteps_ = new QShortcut(QKeySequence(Qt::Key_Escape), this);
     showAllSteps_->setEnabled(false);
     connect(showAllSteps_, &QShortcut::activated, attributes_, &AttributeEditor::showAllSteps);
+    connect(table_, &TableView::guideChosen, this, &MainWindow::chooseGuide);
+    connect(attributes_, &AttributeEditor::guideRenamed, this, [this](GuideId guide, const QString& name) {
+        changeGuide(guide, [&](Guide& changed) { changed.name = name.toStdString(); });
+    });
+    connect(attributes_, &AttributeEditor::guideHungOnSide, this, [this](GuideId guide, PanelSide side) {
+        changeGuide(guide, [&](Guide& changed) { changed.from = side; });
+    });
+    connect(attributes_, &AttributeEditor::guideHungOnGuide, this, [this](GuideId guide, GuideId other) {
+        changeGuide(guide, [&](Guide& changed) { changed.from = other; });
+    });
+    connect(attributes_, &AttributeEditor::guideDistanceTyped, this, [this](GuideId guide, const QString& text) {
+        ValueField* field = attributes_->guideDistance();
+        if (const std::optional<Expr> value = read(text, Unit::Length, field)) changeGuide(guide, [&](Guide& changed) { changed.distance = *value; }, field);
+    });
+    connect(attributes_, &AttributeEditor::guidePanelSwitched, this, [this](GuideId guide, PanelId panel, bool on) {
+        changeGuide(guide, [&](Guide& changed) {
+            std::erase(changed.panels, panel);
+            if (on) changed.panels.push_back(panel);
+        });
+    });
+    connect(attributes_, &AttributeEditor::guideRemoved, this, [this](GuideId guide) {
+        guideChosen_.reset();
+        if (session_.document().contains(guide)) answer(session_.run(session::RemoveGuide{guide}));
+    });
     connect(attributes_, &AttributeEditor::seamHovered, table_, &TableView::lightSeam);
     connect(attributes_, &AttributeEditor::seamReversed, this, [this](SeamId seam, bool reversed) {
         if (session_.document().contains(seam)) answer(session_.run(session::SetSeamReversed{seam, reversed}));

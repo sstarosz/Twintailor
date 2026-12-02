@@ -33,6 +33,7 @@
 #include "twintailor/session/ClothCommands.h"
 #include "twintailor/session/CornerCommands.h"
 #include "twintailor/session/DrawingCommands.h"
+#include "twintailor/session/GuideCommands.h"
 #include "twintailor/session/LayerCommands.h"
 #include "twintailor/session/LengthCommands.h"
 #include "twintailor/session/MeasureCommands.h"
@@ -49,7 +50,7 @@ using DocumentCommand = std::variant<SetField, MoveCorners, DuplicatePanels, Del
                                      MoveCurveHandle, AddCorner, AddLine, CutPanel, SplitPanel, AddMirror, AddLayer, RemoveLayer, SwitchLayer,
                                      MoveLayer, SetReference, SetCutSide, SetMirrorLast, SetInstanceMirrored, BakePanel, AddSeam, SetSeamReversed,
                                      SwitchSeam, RemoveSeam, SewInstances, RenamePanel, SetConstruction, SetParticleDistance, AddParameter, RenameParameter,
-                                     RemoveParameter, SetAvatar, AddMeasurement, PlaceMeasurement, RenameMeasurement, RemoveMeasurement>;
+                                     RemoveParameter, SetAvatar, AddMeasurement, PlaceMeasurement, RenameMeasurement, RemoveMeasurement, AddGuide, SetGuide, MoveGuide, RemoveGuide>;
 
 template <class C>
 concept DocumentChange = isAlternative<C, DocumentCommand>;

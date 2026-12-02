@@ -106,6 +106,36 @@ void TableView::paintFloor(QPainter& painter) {
     painter.drawImage(QPointF(0, 0), floor_.image);
 }
 
+void TableView::paintGuides(QPainter& p) const {
+    if (guides_.empty()) return;
+    QFont small = p.font();
+    small.setPointSizeF(std::max(7.0, small.pointSizeF() - 1.0));
+    const QFont normal = p.font();
+    p.setFont(small);
+    const QFontMetricsF metrics(small);
+    for (const session::TableGuide& guide : guides_) {
+        const bool lit = guide.guide == chosenGuide_ || guide.guide == hoveredGuide_;
+        QColor colour = lit ? theme::selected : theme::guide;
+        if (!lit) colour.setAlpha(210);
+        p.setPen(QPen(colour, lit ? 1.8 : 1.2, Qt::DashLine));
+        const QPointF from = toScreen(guide.start), to = toScreen(guide.end);
+        p.drawLine(from, to);
+        // Its name and how far it is, at the end of the line, on the side where it stays clear of the panel's outline.
+        const QString words = QString::fromStdString(guide.label);
+        const QSizeF size = metrics.size(0, words) + QSizeF(8, 2);
+        const bool level = std::abs(to.x() - from.x()) >= std::abs(to.y() - from.y());
+        const QPointF end = level ? (to.x() >= from.x() ? to : from) : (to.y() <= from.y() ? to : from);
+        const QRectF label = level ? QRectF(end + QPointF(3, -size.height() / 2.0), size) : QRectF(end + QPointF(-size.width() / 2.0, -size.height() - 3), size);
+        p.setPen(Qt::NoPen);
+        p.setBrush(theme::table);
+        p.drawRoundedRect(label, 3, 3);
+        p.setPen(colour);
+        p.drawText(label, Qt::AlignCenter, words);
+    }
+    p.setFont(normal);
+    p.setBrush(Qt::NoBrush);
+}
+
 void TableView::paintEvent(QPaintEvent*) {
     QElapsedTimer took;
     took.start();
@@ -254,6 +284,7 @@ void TableView::paintEvent(QPaintEvent*) {
             paintCorner(p, toScreen(vertex.position), cornersStay && isFilled(d->panel, vertex.name), !d->cornerLocks[i].empty());
         }
     }
+    paintGuides(p);
     if (pickingCorners()) paintCorners(p, cornersStay);
     if (cornered) paintTaken(p, *cornered);
     paintGizmo(p);
@@ -280,7 +311,7 @@ void TableView::paintEvent(QPaintEvent*) {
             p.drawLine(toScreen(drag_->gizmo->centre), pointer_);
             p.setBrush(theme::offered);
             p.drawEllipse(toScreen(drag_->gizmo->centre), 4, 4);
-        } else if (drag_->grab.kind != Grab::Kind::Panel && drag_->grab.kind != Grab::Kind::Gizmo) {
+        } else if (drag_->grab.kind != Grab::Kind::Panel && drag_->grab.kind != Grab::Kind::Gizmo && drag_->grab.kind != Grab::Kind::Guide) {
             p.setPen(QPen(theme::quiet, 1.5));
             p.drawEllipse(toScreen(drag_->grab.thingWasAt), 5, 5);  // where it was
         }

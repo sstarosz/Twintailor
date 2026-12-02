@@ -18,6 +18,7 @@ twintailor_library(ui
         src/Application.cpp
         src/AttributeEditor.cpp
         src/AttributeEditorDragging.cpp
+        src/AttributeEditorGuides.cpp
         src/AttributeEditorLayers.cpp
         src/AttributeEditorSeams.cpp
         src/AvatarDialog.cpp

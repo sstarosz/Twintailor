@@ -434,3 +434,25 @@ TEST_CASE("a measurement is kept through a body of the same triangles, and is to
     EXPECT_THROWS([&] { (void)doc.get(id); }, std::out_of_range, "an unknown measurement");
     EXPECT_THROWS([&] { doc.remove(id); }, std::out_of_range, "to remove either");
 }
+
+// #99
+TEST_CASE("a guide is kept in the document, is on its panels only, and goes off a panel that is removed")
+{
+    Document doc;
+    const PanelId front = doc.add(Panel{.name = "front"});
+    const PanelId back = doc.add(Panel{.name = "back"});
+    const GuideId hip = doc.add(Guide{.name = "hip", .distance = 20_cm, .panels = {front, back}});
+    const GuideId knee = doc.add(Guide{.name = "knee", .from = hip, .distance = 25_cm, .panels = {front}});
+    EXPECT((doc.guides() == std::vector<GuideId>{hip, knee} && doc.contains(hip) && doc.get(knee).name == "knee"), "in the order they were made");
+    EXPECT((std::get<GuideId>(doc.get(knee).from) == hip && doc.get(hip).panels == std::vector<PanelId>{front, back}), "what it hangs on, and the panels it is on");
+
+    doc.remove(back);
+    EXPECT(doc.get(hip).panels == std::vector<PanelId>{front}, "a panel that goes is taken off the guides");
+    doc.set(hip, Guide{.name = "waist", .direction = GuideDirection::Upright, .from = PanelSide::Left, .distance = 3_cm, .panels = {front}});
+    EXPECT((doc.get(hip).name == "waist" && doc.get(hip).direction == GuideDirection::Upright), "a guide is changed whole");
+    doc.remove(hip);
+    EXPECT((!doc.contains(hip) && doc.contains(knee) && std::get<GuideId>(doc.get(knee).from) == hip), "one that is removed leaves the other hanging on nothing, which evaluation says");
+
+    EXPECT_THROWS([&] { doc.remove(hip); }, std::out_of_range, "a guide that is not there");
+    EXPECT_THROWS([&] { doc.add(Guide{.name = "x", .distance = 1_cm, .panels = {back}}); }, std::out_of_range, "on a panel that is not there");
+}

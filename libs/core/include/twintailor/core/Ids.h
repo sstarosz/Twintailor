@@ -36,6 +36,11 @@ struct MeasurementId {
     friend bool operator==(MeasurementId, MeasurementId) = default;
 };
 
+struct GuideId {
+    uint32_t value = 0;
+    friend bool operator==(GuideId, GuideId) = default;
+};
+
 // A named edge or corner: the operation that created it plus that
 // operation's own role enum (Rect::Edge::Top, ...), stored as a number.
 // Later operations and queries refer to these, never to indices or strings.

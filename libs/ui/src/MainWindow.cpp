@@ -166,6 +166,21 @@ void MainWindow::chooseSimulation() {
     refresh();
 }
 
+void MainWindow::chooseGuide(GuideId guide) {
+    if (!session_.document().contains(guide)) return;
+    drafting_.handle(session_, session::SelectPanel{std::nullopt});
+    simulationChosen_ = false;
+    guideChosen_ = guide;
+    refresh();
+}
+
+void MainWindow::changeGuide(GuideId guide, const std::function<void(Guide&)>& change, ValueField* field) {
+    if (!session_.document().contains(guide)) return;
+    Guide changed = session_.document().get(guide);
+    change(changed);
+    answer(session_.run(session::SetGuide{guide, std::move(changed)}), field);
+}
+
 void MainWindow::showSpace() {
     if (!space_->isVisible()) return;
     // While an avatar is chosen: no gizmo and nothing marked, and the new body is solid.
@@ -345,6 +360,10 @@ void MainWindow::refresh() {
     std::erase_if(drafting_.selection.edges, [&](const SeamSide& edge) { return !doc.contains(edge.panel); });
     std::erase_if(drafting_.selection.corners, [&](const session::PanelCorner& corner) { return !doc.contains(corner.panel); });
     if (!drafting_.selection.panels().empty() || !seams.empty() || !drafting_.selection.corners.empty() || !drafting_.selection.edges.empty()) simulationChosen_ = false;
+    // A guide's card is shown while nothing else is selected and the guide is there.
+    if (guideChosen_ && (!doc.contains(*guideChosen_) || !drafting_.selection.panels().empty() || !seams.empty() || !drafting_.selection.corners.empty() ||
+                         !drafting_.selection.edges.empty() || simulationChosen_))
+        guideChosen_.reset();
     shelf_->setMode(drafting_.mode());
     outliner_->show(doc, shapes, selected, bodyNow(), seams, simulationChosen_);
     exportAction_->setEnabled(session_.hasGarment());
@@ -358,7 +377,8 @@ void MainWindow::refresh() {
     showAllSteps_->setEnabled(viewUntil_.has_value());
     if (viewUntil_) past_ = evaluateUpTo(doc, *viewUntil_);
     attributes_->show(doc, shapes, selected, viewUntil_, seams,
-                      simulationChosen_ ? std::optional(AttributeEditor::SimulationNow{.ground = session_.groundPresent()}) : std::nullopt);
+                      simulationChosen_ ? std::optional(AttributeEditor::SimulationNow{.ground = session_.groundPresent()}) : std::nullopt, guideChosen_);
+    table_->setChosenGuide(guideChosen_);
     table_->show(doc, viewUntil_ ? past_ : shapes, selected, drafting_.selection.corners, drafting_.tool, drafting_.selection.others, seams, drafting_.mode(),
                  drafting_.selection.edges);
     showSpace();
@@ -408,6 +428,14 @@ void MainWindow::on(const session::Gesture& gesture) {
         chooseMode(chosen->mode);
         return;
     }
+    // Delete, with a guide's card shown, removes the guide; choosing anything else lets it go.
+    if (guideChosen_ && std::holds_alternative<session::DeleteSelection>(gesture)) {
+        const GuideId removed = *guideChosen_;
+        guideChosen_.reset();
+        answer(session_.run(session::RemoveGuide{removed}));
+        return;
+    }
+    if (std::holds_alternative<session::SelectPanel>(gesture) || std::holds_alternative<session::SelectPanels>(gesture)) guideChosen_.reset();
     // Looking back at an earlier step, the pattern does not change; placing panels in space still does.
     const bool placesInSpace = std::holds_alternative<session::MoveInSpace>(gesture) || std::holds_alternative<session::TurnInSpace>(gesture);
     const bool changesNothing = std::holds_alternative<session::SelectPanel>(gesture) || std::holds_alternative<session::SelectPanels>(gesture) ||

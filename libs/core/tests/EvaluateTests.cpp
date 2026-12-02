@@ -15,6 +15,7 @@
 #include "twintailor/core/Evaluate.h"
 #include "twintailor/core/Fields.h"
 #include "twintailor/core/File.h"
+#include "twintailor/core/Find.h"
 #include "twintailor/core/Text.h"
 
 using namespace twintailor;
@@ -1014,4 +1015,136 @@ TEST_CASE("a parameter takes its value from a measurement, and says so when the 
     EXPECT(!valueOf(Expr(hip), result).has_value(), "nor from the result");
     REQUIRE(!result.errors.empty());
     EXPECT(result.errors[0].message.find("measurement that no longer exists") != std::string::npos, "and it says why");
+}
+
+// #99
+TEST_CASE("a level guide is a line across the panel at a distance below its top, and follows its parameter")
+{
+    Document doc;
+    const Param down = doc.add(Parameter{.name = "down", .value = 25});
+    const PanelId panel = doc.add(Panel{.name = "leg"});
+    doc.add(panel, Rect{.width = 40_cm, .height = 60_cm});
+    const GuideId knee = doc.add(Guide{.name = "knee", .direction = GuideDirection::Level, .from = PanelSide::Top, .distance = down, .panels = {panel}});
+    Result result = evaluate(doc);
+    REQUIRE(result.ok());
+    REQUIRE(result.guidesOn(panel).size() == 1);
+    const GuideLine line = result.guidesOn(panel).front();
+    EXPECT((line.guide == knee && line.direction == GuideDirection::Level), "the guide, level");
+    EXPECT_NEAR((line.at), (35.0), "25 cm down from the top, which is at 60");
+    EXPECT((line.start.y == line.end.y && line.start.x < 0.0 && line.end.x > 40.0), "across the whole panel, and a little beyond");
+    EXPECT(result.problem(knee).empty(), "nothing is wrong with it");
+
+    doc.set(down, Expr(10));
+    result = evaluate(doc);
+    EXPECT_NEAR((result.guidesOn(panel).front().at), (50.0), "10 cm down, now: it follows the parameter");
+}
+
+// #99
+TEST_CASE("an upright guide, and a guide from the bottom or the right, are measured into the panel")
+{
+    Document doc;
+    const PanelId panel = doc.add(Panel{.name = "leg"});
+    doc.add(panel, Rect{.width = 40_cm, .height = 60_cm});
+    const GuideId fromLeft = doc.add(Guide{.name = "a", .direction = GuideDirection::Upright, .from = PanelSide::Left, .distance = 12_cm, .panels = {panel}});
+    const GuideId fromRight = doc.add(Guide{.name = "b", .direction = GuideDirection::Upright, .from = PanelSide::Right, .distance = 12_cm, .panels = {panel}});
+    const GuideId fromBottom = doc.add(Guide{.name = "c", .direction = GuideDirection::Level, .from = PanelSide::Bottom, .distance = 10_cm, .panels = {panel}});
+    const Result result = evaluate(doc);
+    const auto at = [&](GuideId guide) {
+        for (const GuideLine& line : result.guidesOn(panel))
+            if (line.guide == guide) return line.at;
+        return -1e9;
+    };
+    EXPECT_NEAR((at(fromLeft)), (12.0), "12 cm in from the left");
+    EXPECT_NEAR((at(fromRight)), (28.0), "12 cm in from the right, which is at 40");
+    EXPECT_NEAR((at(fromBottom)), (10.0), "10 cm up from the bottom");
+    const GuideLine upright = result.guidesOn(panel).front();
+    EXPECT((upright.start.x == upright.end.x && upright.start.y < 0.0 && upright.end.y > 60.0), "an upright one runs the whole height");
+}
+
+// #99
+TEST_CASE("a guide can hang on another, and both move when the first does")
+{
+    Document doc;
+    const Param crotch = doc.add(Parameter{.name = "crotch", .value = 20});
+    const PanelId front = doc.add(Panel{.name = "front"});
+    doc.add(front, Rect{.width = 40_cm, .height = 100_cm});
+    const PanelId back = doc.add(Panel{.name = "back"});
+    doc.add(back, Rect{.width = 44_cm, .height = 100_cm});
+    const GuideId hip = doc.add(Guide{.name = "hip", .distance = crotch, .panels = {front, back}});
+    const GuideId knee = doc.add(Guide{.name = "knee", .from = hip, .distance = 25_cm, .panels = {front, back}});
+    Result result = evaluate(doc);
+    REQUIRE(result.ok());
+    const auto at = [&](const Result& r, PanelId panel, GuideId guide) {
+        for (const GuideLine& line : r.guidesOn(panel))
+            if (line.guide == guide) return line.at;
+        return -1e9;
+    };
+    EXPECT_NEAR((at(result, front, hip)), (80.0), "the hip line on the front");
+    EXPECT_NEAR((at(result, back, hip)), (80.0), "and on the back: one guide on two panels");
+    EXPECT_NEAR((at(result, front, knee)), (55.0), "the knee line 25 cm below the hip line");
+    doc.set(crotch, Expr(30));
+    result = evaluate(doc);
+    EXPECT_NEAR((at(result, front, knee)), (45.0), "moved with the hip line, which moved with its parameter");
+    EXPECT_NEAR((at(result, back, knee)), (45.0), "on both panels");
+}
+
+// #99
+TEST_CASE("a guide is measured from the first shape of the panel, so later shaping leaves it where it is, and an instance has the shape it follows")
+{
+    Document doc;
+    const PanelId source = doc.add(Panel{.name = "source"});
+    doc.add(source, Rect{.width = 40_cm, .height = 60_cm});
+    doc.add(source, Scale{.x = 1.0, .y = 2.0});
+    const PanelId copy = doc.add(Panel{.name = "copy"});
+    doc.add(copy, Instance{.source = source});
+    const GuideId onSource = doc.add(Guide{.name = "a", .distance = 10_cm, .panels = {source}});
+    const GuideId onCopy = doc.add(Guide{.name = "b", .distance = 10_cm, .panels = {copy}});
+    const Result result = evaluate(doc);
+    REQUIRE(result.ok());
+    EXPECT_NEAR((result.guidesOn(source).front().at), (50.0), "10 cm below the top of the rectangle, which the scale then stretched");
+    EXPECT_NEAR((result.guidesOn(copy).front().at), (80.0), "on the instance, 10 cm below the top of the outline it follows: the stretched one, which reaches 90");
+    EXPECT((onSource == result.guidesOn(source).front().guide && onCopy == result.guidesOn(copy).front().guide), "each on its own panel only");
+    const std::optional<Bounds>& first = findBy(result.panels, source, &PanelResult::panel)->firstShape;
+    REQUIRE(first.has_value());
+    EXPECT((first->max.y == 60.0 && first->min.y == 0.0), "the result says which box a guide was measured from: the rectangle's, not the stretched outline's");
+}
+
+// #99
+TEST_CASE("a guide that cannot be placed says why and is not drawn there; the panels and the other guides are fine")
+{
+    Document doc;
+    const PanelId front = doc.add(Panel{.name = "front"});
+    doc.add(front, Rect{.width = 40_cm, .height = 60_cm});
+    const PanelId back = doc.add(Panel{.name = "back"});
+    doc.add(back, Rect{.width = 40_cm, .height = 60_cm});
+    const GuideId fine = doc.add(Guide{.name = "fine", .distance = 5_cm, .panels = {front}});
+
+    const GuideId wrongWay = doc.add(Guide{.name = "wrong", .direction = GuideDirection::Level, .from = PanelSide::Left, .distance = 5_cm, .panels = {front}});
+    EXPECT(evaluate(doc).problem(wrongWay).find("top or the bottom") != std::string::npos, "a level guide hangs from the top or the bottom, or from another level guide");
+
+    const GuideId otherWay = doc.add(Guide{.name = "other", .direction = GuideDirection::Upright, .from = fine, .distance = 5_cm, .panels = {front}});
+    EXPECT(evaluate(doc).problem(otherWay).find("other way") != std::string::npos, "an upright one cannot hang on a level one");
+
+    const GuideId notThere = doc.add(Guide{.name = "far", .from = fine, .distance = 5_cm, .panels = {front, back}});
+    const Result missing = evaluate(doc);
+    EXPECT((missing.problem(notThere).find("'fine'") != std::string::npos && missing.problem(notThere).find("'back'") != std::string::npos),
+           "a guide hangs on one that is not on every panel it is on: it says which, and where");
+    EXPECT(missing.guidesOn(back).empty(), "and is not drawn on that panel");
+    EXPECT((missing.guidesOn(front).size() >= 2 && missing.problem(fine).empty()), "the one it hangs on is fine, and drawn");
+
+    const GuideId one = doc.add(Guide{.name = "one", .distance = 1_cm, .panels = {front}});
+    const GuideId two = doc.add(Guide{.name = "two", .from = one, .distance = 1_cm, .panels = {front}});
+    doc.set(one, Guide{.name = "one", .from = two, .distance = 1_cm, .panels = {front}});
+    const Result loop = evaluate(doc);
+    EXPECT((loop.problem(one).find("loop") != std::string::npos && loop.problem(two).find("loop") != std::string::npos), "guides that hang on each other in a loop");
+
+    doc.remove(fine);
+    const Result removed = evaluate(doc);
+    EXPECT(removed.problem(notThere).find("removed") != std::string::npos, "a guide whose anchor was removed says so");
+
+    const Param zero = doc.add(Parameter{.name = "zero", .value = 0});
+    const GuideId divides = doc.add(Guide{.name = "divides", .distance = Expr(1) / zero, .panels = {front}});
+    EXPECT((evaluate(doc).problem(divides).find("distance") != std::string::npos && evaluate(doc).problem(divides).find("division by zero") != std::string::npos),
+           "a formula without a value");
+    EXPECT(evaluate(doc).ok(), "none of this is an error of a panel or a layer");
 }

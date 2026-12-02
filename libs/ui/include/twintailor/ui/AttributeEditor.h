@@ -9,8 +9,9 @@
 // a warning sign, and the card's tooltip says why: no card changes its height,
 // so the eye of a layer stays where it is on screen. With seams selected and
 // no panel, it shows those seams' cards alone; with the simulation chosen and
-// neither, the simulation's settings. Everything typed, clicked or pointed at
-// is only reported.
+// neither, the simulation's settings; with a guide chosen on the table and none of
+// these, that guide's card: its name, what it hangs from, how far, the panels it is on.
+// Everything typed, clicked or pointed at is only reported.
 //
 //   editor->show(doc, shapes, panel, viewedStep);
 //   connect(editor, &AttributeEditor::fieldTyped, ...);
@@ -18,6 +19,7 @@
 #include <QPointer>
 #include <QScrollArea>
 #include <optional>
+#include <variant>
 
 #include "twintailor/core/Document.h"
 #include "twintailor/core/Evaluate.h"
@@ -27,7 +29,9 @@
 #include "twintailor/sim/Cloth.h"
 
 class QCheckBox;
+class QComboBox;
 class QFrame;
+class QLineEdit;
 class QLabel;
 class QPropertyAnimation;
 class QPushButton;
@@ -51,7 +55,15 @@ public:
     // selected ones, shown when there is no panel. `simulation`: its settings,
     // shown when there is neither.
     void show(const Document& doc, const Result& shapes, std::optional<PanelId> panel, std::optional<OpId> viewed = std::nullopt,
-              const std::vector<SeamId>& seams = {}, const std::optional<SimulationNow>& simulation = std::nullopt);
+              const std::vector<SeamId>& seams = {}, const std::optional<SimulationNow>& simulation = std::nullopt,
+              const std::optional<GuideId>& guide = std::nullopt);
+    // For tests: the guide's card, shown only while a guide is chosen and no panel is.
+    QLineEdit* guideName() const { return guideName_; }
+    QComboBox* guideFrom() const { return guideFrom_; }
+    ValueField* guideDistance() const { return guideDistance_; }
+    QPushButton* guideRemove() const { return guideRemove_; }
+    QCheckBox* guidePanelBox(PanelId panel) const;
+    QString guideProblem() const;  // what its card says is wrong with it; empty if nothing
     QCheckBox* groundBox() const { return ground_; }  // for tests; hidden unless the simulation's settings are shown
     // How many particles, triangles and stitches the selected panel's cloth
     // has now; none while it has no mesh. The mesh follows the shape a few
@@ -92,6 +104,14 @@ public:
     QString meshShown() const;  // the words under the distance, empty if none
 
 signals:
+    // The guide's card: renamed; hung from a side of the panel or from another guide; its distance typed;
+    // put on a panel or taken off; removed.
+    void guideRenamed(twintailor::GuideId guide, QString name);
+    void guideHungOnSide(twintailor::GuideId guide, twintailor::PanelSide side);
+    void guideHungOnGuide(twintailor::GuideId guide, twintailor::GuideId other);
+    void guideDistanceTyped(twintailor::GuideId guide, QString text);
+    void guidePanelSwitched(twintailor::GuideId guide, twintailor::PanelId panel, bool on);
+    void guideRemoved(twintailor::GuideId guide);
     // The simulation's ground switched on or off.
     void groundChosen(bool on);
     void layerSwitched(twintailor::OpId layer, bool on);
@@ -165,6 +185,20 @@ private:
     Section* particlesSection_;
     Section* simulationSection_;
     QCheckBox* ground_;
+    // The chosen guide's card.
+    void buildGuideCard();
+    void showGuide(const Document& doc, const Result& shapes, GuideId id);
+    Section* guideSection_ = nullptr;
+    QLineEdit* guideName_ = nullptr;
+    QComboBox* guideFrom_ = nullptr;
+    ValueField* guideDistance_ = nullptr;
+    QLabel* guideWords_ = nullptr;
+    QPushButton* guideRemove_ = nullptr;
+    QVBoxLayout* guidePanels_ = nullptr;
+    std::optional<GuideId> guide_;
+    std::vector<std::variant<PanelSide, GuideId>> fromChoices_;  // in the order of the combo's rows
+    std::vector<std::pair<PanelId, QCheckBox*>> panelBoxes_;
+    std::string shownGuide_;  // what the card's lists were made from
     ValueField* distance_;
     QLabel* meshCounts_;
     Section* seamsSection_;

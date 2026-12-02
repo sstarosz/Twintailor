@@ -115,6 +115,8 @@ public:
     void showBodySeeThrough(bool seeThrough);  // the body drawn so that cloth inside it shows
     void setGround(bool on);                   // the simulation's ground: without it the cloth goes below y = 0
     void chooseSimulation();                   // as a click on the simulation's row in the Outliner
+    void chooseGuide(GuideId guide);           // as a click on a guide's line on the table: its card is what the Attribute Editor shows
+    std::optional<GuideId> guideChosen() const { return guideChosen_; }
     void markInstances(bool on);               // instances drawn violet in 3D; remembered by the program
     bool bodySeeThrough() const { return session_.bodySeeThrough(); }
     const std::vector<session::PanelCorner>& selectedCorners() const { return drafting_.selection.corners; }
@@ -297,6 +299,9 @@ private:
     QAction* floorGridAction_ = nullptr;
     QAction* measurementsAction_ = nullptr;  // checked: the measurements' tapes and lengths are drawn on the body
     bool simulationChosen_ = false;  // its settings are what the Attribute Editor shows
+    std::optional<GuideId> guideChosen_;  // a guide's card is what it shows, with no panel selected
+    // What the guide's card did: changes the guide as a whole.
+    void changeGuide(GuideId guide, const std::function<void(Guide&)>& change, ValueField* field = nullptr);
     QAction* markInstancesAction_ = nullptr;  // checked: instances are violet in 3D
     std::uint64_t problemsSaid_ = 0;  // how many times the help line has said that something cannot be
     bool refreshing_ = false;         // the document is being shown

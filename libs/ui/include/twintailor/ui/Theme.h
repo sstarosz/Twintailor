@@ -16,6 +16,7 @@ class QApplication;
 namespace twintailor::ui::theme {
 
 inline const QColor formula{57, 197, 187};
+inline const QColor guide{57, 197, 187};  // construction lines: dashed, with their names
 inline const QColor instance{191, 158, 242};
 inline const QColor symmetry{242, 128, 199};
 inline const QColor seam{115, 173, 255};

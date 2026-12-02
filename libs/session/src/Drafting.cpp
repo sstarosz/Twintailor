@@ -33,6 +33,7 @@ Outcome Drafting::on(Session& session, const CancelDrag&) {
     carried_.reset();
     draggingCorners_ = false;
     draggingHandle_ = false;
+    draggingGuide_ = false;
     along_.clear();
     return {};
 }
@@ -48,6 +49,7 @@ void Drafting::endDrag(Session& session) {
     carried_.reset();
     draggingCorners_ = false;
     draggingHandle_ = false;
+    draggingGuide_ = false;
 }
 
 Edit Drafting::typingIn(Session& session) {

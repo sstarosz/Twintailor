@@ -53,6 +53,7 @@ class QPainter;
 #include "twintailor/session/TableCorners.h"
 #include "twintailor/session/TableEdges.h"
 #include "twintailor/session/TableGizmo.h"
+#include "twintailor/session/TableGuides.h"
 #include "twintailor/session/TableSeams.h"
 #include "twintailor/sim/Mesh.h"
 #include "twintailor/ui/LengthCard.h"
@@ -69,6 +70,11 @@ public:
     void show(const Document& doc, const Result& shapes, std::optional<PanelId> selected, const std::vector<session::PanelCorner>& corners, Tool tool,
               const std::vector<PanelId>& others = {}, const std::vector<SeamId>& seams = {},
               session::SelectionMode mode = session::SelectionMode::Panel, const std::vector<SeamSide>& edges = {});
+    // The guide the Attribute Editor shows the card of: drawn lit. None: no guide is chosen.
+    void setChosenGuide(std::optional<GuideId> guide);
+    // For tests: the guides as the table has them, and the one the pointer is on.
+    const std::vector<session::TableGuide>& guidesShown() const { return guides_; }
+    std::optional<GuideId> guideUnderPointer() const { return hoveredGuide_; }
     // The cloth mesh to draw over the panels, or none. The table keeps a share of it.
     void setMesh(std::shared_ptr<const sim::ClothMesh> mesh);
     bool meshShown() const { return mesh_ != nullptr; }
@@ -144,6 +150,8 @@ public:
 signals:
     void gestured(const twintailor::session::Gesture& gesture);
     void pointerAt(twintailor::Vec2 tablePoint);
+    // A guide's line was clicked or taken hold of with Select: the window shows its card.
+    void guideChosen(twintailor::GuideId guide);
     void told(const QString& why);     // why what was pressed cannot be dragged
     void hinted(const QString& next);  // what to do next, in a tool of two clicks
     void referencePicked(const twintailor::Reference& reference);
@@ -194,13 +202,14 @@ private:
 
     // What the pointer would take hold of on the selected panel.
     struct Grab {
-        enum class Kind { Panel, Corner, Handle, Gizmo, Box } kind;
+        enum class Kind { Panel, Corner, Handle, Gizmo, Box, Guide } kind;
         PanelId panel;
         CornerRef corner{};
         EdgeRef edge{};
         bool endHandle = false;
         Vec2 thingWasAt{};  // where the panel's place, the corner or the handle was
         session::TableHandle handle = session::TableHandle::Middle;  // the gizmo's handle taken hold of
+        GuideId guide{};  // Guide: the one taken hold of, by its line on `panel`
     };
     struct Drag {
         Grab grab;
@@ -237,10 +246,12 @@ private:
     // How far, in pixels, a place on the screen is from a point of the table, or from a line through several.
     double pixelsFrom(QPointF screen, std::span<const Vec2> shape) const;
     std::optional<Offer> offerAt(QPointF screen) const;
-    void pressWithTool(QPointF screen, bool snapping);
+    void pressWithTool(QPointF screen, bool snapping, bool alternate);  // `alternate`: Shift
     std::optional<Reference> choiceAt(QPointF screen) const;
     void paintChoice(QPainter& painter) const;
     void paintTool(QPainter& painter) const;
+    // The guides, dashed with their names; the one chosen or pointed at lit.
+    void paintGuides(QPainter& painter) const;
     // Select, Move, Rotate or Scale: the tools that select and drag on the table.
     bool selecting() const;
     // A click or a box takes corners, edges or seams; picking() is any of these, instead of panels.
@@ -295,6 +306,9 @@ private:
     void dragTo(QPointF screen, bool snapping, bool oneAxis, bool released);
 
     std::vector<Drawn> drawn_;
+    std::vector<session::TableGuide> guides_;  // every guide on every panel it is on, where the table has it
+    std::optional<GuideId> chosenGuide_;
+    std::optional<GuideId> hoveredGuide_;  // the guide a press would take hold of
     std::vector<session::TableSeam> seams_;  // every seam, where the table has it
     std::vector<SeamId> chosenSeams_;
     session::SelectionMode mode_ = session::SelectionMode::Panel;

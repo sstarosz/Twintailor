@@ -352,6 +352,43 @@ TEST_CASE("a set length survives saving and opening, with what it keeps")
     EXPECT((std::holds_alternative<FileError>(fromText(wrong))), "a way of keeping the program does not know is refused");
 }
 
+// #99
+TEST_CASE("guides survive saving and opening, with what they hang on, their formulas and their panels")
+{
+    Document doc;
+    const Param crotch = doc.add(Parameter{.name = "crotch", .value = 20_cm});
+    const PanelId front = doc.add(Panel{.name = "front"});
+    doc.add(front, Rect{.width = 40_cm, .height = 100_cm});
+    const PanelId back = doc.add(Panel{.name = "back"});
+    doc.add(back, Rect{.width = 44_cm, .height = 100_cm});
+    const GuideId hip = doc.add(Guide{.name = "hip line", .distance = crotch, .panels = {front, back}});
+    const GuideId knee = doc.add(Guide{.name = "knee", .from = hip, .distance = crotch / 2 + 5_cm, .panels = {front}});
+    const GuideId grain = doc.add(Guide{.name = "grain", .direction = GuideDirection::Upright, .from = PanelSide::Right, .distance = 11_cm, .panels = {}});
+
+    const std::string text = toText(doc);
+    const std::variant<SavedScene, FileError> read = fromText(text);
+    REQUIRE(std::holds_alternative<SavedScene>(read));
+    const Document& again = std::get<SavedScene>(read).document;
+    EXPECT((toText(again) == text), "it writes the same text again");
+    REQUIRE(again.guides() == std::vector<GuideId>{hip, knee, grain});
+    EXPECT((again.get(hip).name == "hip line" && again.get(hip).panels == std::vector<PanelId>{front, back} && std::get<PanelSide>(again.get(hip).from) == PanelSide::Top), "a guide on two panels");
+    EXPECT((std::get<GuideId>(again.get(knee).from) == hip && !asNumber(again.get(knee).distance)), "what it hangs on, and its formula");
+    EXPECT((again.get(grain).direction == GuideDirection::Upright && std::get<PanelSide>(again.get(grain).from) == PanelSide::Right && again.get(grain).panels.empty()), "an upright one from the right, on no panel");
+    const Result shapes = evaluate(again);
+    EXPECT_NEAR((shapes.guidesOn(front).front().at), (80.0), "which still lies where it did");
+
+    // A guide on a panel the file does not have, or a way it does not know, is refused.
+    const auto damaged = [&](const std::string& from, const std::string& to) {
+        std::string wrong = text;
+        const std::size_t at = wrong.find(from);
+        REQUIRE(at != std::string::npos);
+        wrong.replace(at, from.size(), to);
+        return std::holds_alternative<FileError>(fromText(wrong));
+    };
+    EXPECT(damaged(" level top ", " sideways top "), "a direction this version does not know");
+    EXPECT(damaged(" level top ", " level middle "), "a side it does not know");
+}
+
 // ---- Kept texts ----
 //
 // Whole files, holding everything a file can: each is read and comes to the same

@@ -78,6 +78,26 @@ body is measured again or the measurement is placed again. A parameter and a mea
 name. A measurement that is removed leaves what used it without a value, which
 is said, as when a parameter is removed; undo brings it back.
 
+## Guide lines
+
+A pattern book is drafted on lines at heights: the hip, the crotch, the knee. A **guide** is such a
+line, drawn dashed across a panel on the table with its name and how far it is.
+
+- **Make one:** choose **Guide** (I, Draft tab) and click a panel at the height wanted: a level line is
+  made there. **Shift**-click makes an upright one. The line goes on every selected panel, if the
+  panel clicked is one of them: select the front and the back, click once, and both have a hip line.
+- **Move one:** with Select, drag its line (to a tenth of a centimetre; the whole drag is one undo
+  step), or click it and type its distance in its card, as a number or a formula (`= leg / 2 - 5 cm`).
+- **Its card** in the Attribute Editor: the name the table writes beside it, what it hangs from (the
+  top or the bottom of the panel for a level line, the left or the right for an upright one, or
+  another guide: the knee line 25 cm below the hip line), its distance, the panels it is on, and Remove.
+  Delete removes the chosen guide too.
+- A line is measured from the panel as it starts, so shaping the panel afterwards does not move it.
+  One that cannot be placed (what it hung on was removed, or two hang on each other) is not drawn
+  and its card says why.
+
+Guides draw and move; points that follow them and corners placed from them come next (#99).
+
 ## What it does
 
 ### Patterns

@@ -35,6 +35,10 @@ struct DocumentAccess {
         doc.seams_.push_back({id, std::move(seam)});
         used(doc, id.value);
     }
+    static void restore(Document& doc, GuideId id, Guide guide) {
+        doc.guides_.push_back({id, std::move(guide)});
+        used(doc, id.value);
+    }
     static void restore(Document& doc, MeasurementId id, Measurement measurement) {
         doc.measurements_.push_back({id, std::move(measurement)});
         used(doc, id.value);

@@ -84,7 +84,7 @@ void TableView::mousePressEvent(QMouseEvent* event) {
         return;
     }
     if (!selecting()) {
-        pressWithTool(event->position(), event->modifiers() & Qt::ControlModifier);
+        pressWithTool(event->position(), event->modifiers() & Qt::ControlModifier, event->modifiers() & Qt::ShiftModifier);
         return;
     }
     const Vec2 at = toTable(event->position());
@@ -108,6 +108,14 @@ void TableView::mousePressEvent(QMouseEvent* event) {
     if (!locked.empty()) {
         emit told(QString::fromStdString(locked));
         return;
+    }
+    if (!grab && !grouped()) {
+        // A guide's line, where no corner or handle is under the pointer: it is chosen, and dragged if the pointer moves.
+        if (const std::optional<session::TableGuide> guide = session::guideAt(guides_, at, reach / scale_)) {
+            grab = Grab{Grab::Kind::Guide, guide->panel, {}, {}, false, at, session::TableHandle::Middle};
+            grab->guide = guide->guide;
+            emit guideChosen(guide->guide);
+        }
     }
     if (!grab) {
         // A length label stands outside the outline, on empty table, where a click chooses nothing. The
@@ -160,6 +168,10 @@ void TableView::dragTo(QPointF screen, bool snapping, bool oneAxis, bool release
     case Grab::Kind::Box:  // only drawn; what it takes is chosen on release
         hovered_.reset();    // a box takes more than what was under the pointer
         pointedEdge_.reset();
+        break;
+    case Grab::Kind::Guide:  // the pointer is where the line goes
+        readout_.clear();
+        emit gestured(session::DragGuide{grab.guide, grab.panel, snapped(at, snapping), phase});
         break;
     case Grab::Kind::Gizmo: {
         // The gizmo as it stood when it was taken hold of: what it stands on changes as it is dragged.
@@ -253,9 +265,12 @@ void TableView::mouseMoveEvent(QMouseEvent* event) {
         const bool onGizmo = grab && grab->kind == Grab::Kind::Gizmo;
         offered_ = grab && !onGizmo ? std::optional<QPointF>(toScreen(grab->thingWasAt)) : std::nullopt;
         gizmoOffered_ = onGizmo ? std::optional(grab->handle) : std::nullopt;
-        if (grab) setCursor(Qt::PointingHandCursor);
+        const std::optional<GuideId> guideWas = hoveredGuide_;
+        const std::optional<session::TableGuide> onGuide = grab || grouped() ? std::nullopt : session::guideAt(guides_, toTable(event->position()), reach / scale_);
+        hoveredGuide_ = onGuide ? std::optional(onGuide->guide) : std::nullopt;
+        if (grab || onGuide) setCursor(Qt::PointingHandCursor);
         else unsetCursor();
-        if (was != offered_ || wasHandle != gizmoOffered_) update();
+        if (was != offered_ || wasHandle != gizmoOffered_ || guideWas != hoveredGuide_) update();
     }
     emit pointerAt(toTable(event->position()));
 }

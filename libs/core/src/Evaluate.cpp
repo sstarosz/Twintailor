@@ -10,6 +10,7 @@
 #include <stdexcept>
 #include <utility>
 
+#include "twintailor/core/Drawing.h"
 #include "twintailor/core/Fields.h"
 #include "twintailor/core/Find.h"
 #include "internal/DocumentAccess.h"
@@ -84,7 +85,8 @@ public:
         for (const Param p : doc_.parameters())
             if (const ParameterState* s = stateOf(p); s && s->state == State::Done) result_.values.push_back({p, s->value});
         for (const PanelId panel : doc_.panels()) (void)patternOf(panel);  // an instance may have built it already
-        for (PanelState& s : panels_) result_.panels.push_back({s.panel, std::move(s.pattern)});
+        placeGuides();
+        for (PanelState& s : panels_) result_.panels.push_back({s.panel, std::move(s.pattern), std::move(s.guides), s.box});
         for (const SeamId id : doc_.seams()) {
             const Seam& seam = doc_.get(id);
             SeamResult sewn{id, {}, 0.0, 0.0};
@@ -120,6 +122,8 @@ private:
         PanelId panel;
         State state;
         Pattern pattern;
+        std::optional<Bounds> box{};  // of its first shape, which its guides are measured from
+        std::vector<GuideLine> guides{};
     };
 
     // Problems found while rebuilding part of another panel for an offcut are
@@ -199,6 +203,84 @@ private:
         }
     }
 
+    // ---- Guides ----
+
+    // Where each guide lies on each panel it is on, measured from the panel's first shape, and what is
+    // wrong with one that cannot be placed.
+    void placeGuides() {
+        const std::vector<GuideId> all = doc_.guides();
+        for (const GuideId id : all) result_.guides.push_back({id, {}});
+        for (PanelState& panel : panels_) {
+            if (!panel.box || panel.pattern.edges.empty()) continue;
+            Bounds span = *panel.box;
+            if (const std::optional<Bounds> whole = bounds(panel.pattern)) {
+                span.include(whole->min);
+                span.include(whole->max);
+            }
+            constexpr double beyond = 2.0;  // cm
+            span = {{span.min.x - beyond, span.min.y - beyond}, {span.max.x + beyond, span.max.y + beyond}};
+            std::vector<GuidePlace> places(all.size());
+            for (std::size_t i = 0; i < all.size(); ++i) {
+                if (!std::ranges::contains(doc_.get(all[i]).panels, panel.panel)) continue;
+                const Value at = guideAt(all, i, places, panel);
+                if (!at) {
+                    GuideResult& says = result_.guides[i];
+                    if (says.problem.empty()) says.problem = at.error();
+                    continue;
+                }
+                const Guide& guide = doc_.get(all[i]);
+                const bool level = guide.direction == GuideDirection::Level;
+                panel.guides.push_back({all[i], guide.direction, *at, level ? Vec2{span.min.x, *at} : Vec2{*at, span.min.y}, level ? Vec2{span.max.x, *at} : Vec2{*at, span.max.y}});
+            }
+        }
+    }
+
+    struct GuidePlace {
+        State state = State::Pending;
+        Value at = fail({});
+    };
+
+    // Where guide number `i` lies on `panel`, hanging on its anchor.
+    Value guideAt(const std::vector<GuideId>& all, std::size_t i, std::vector<GuidePlace>& places, const PanelState& panel) {
+        GuidePlace& place = places[i];
+        if (place.state == State::Running) return fail("guides hang on each other in a loop");
+        if (place.state != State::Pending) return place.at;
+        place.state = State::Running;
+        place.at = hung(all, i, places, panel);
+        place.state = State::Done;
+        return place.at;
+    }
+
+    Value hung(const std::vector<GuideId>& all, std::size_t i, std::vector<GuidePlace>& places, const PanelState& panel) {
+        const Guide& guide = doc_.get(all[i]);
+        const bool level = guide.direction == GuideDirection::Level;
+        const Value distance = eval(guide.distance);
+        if (!distance) return fail(std::format("its distance has no value: {}", distance.error()));
+        const Bounds& box = *panel.box;
+        if (const PanelSide* side = std::get_if<PanelSide>(&guide.from)) {
+            const bool acrossIt = *side == PanelSide::Top || *side == PanelSide::Bottom;
+            if (acrossIt != level)
+                return fail(level ? "a level guide hangs from the top or the bottom of a panel, or from another level guide"
+                                  : "an upright guide hangs from the left or the right of a panel, or from another upright guide");
+            switch (*side) {
+            case PanelSide::Top: return box.max.y - *distance;
+            case PanelSide::Bottom: return box.min.y + *distance;
+            case PanelSide::Left: return box.min.x + *distance;
+            case PanelSide::Right: return box.max.x - *distance;
+            }
+        }
+        const GuideId anchor = std::get<GuideId>(guide.from);
+        const auto found = std::ranges::find(all, anchor);
+        if (found == all.end()) return fail("it hangs on a guide that was removed");
+        const Guide& other = doc_.get(anchor);
+        if (other.direction != guide.direction) return fail(std::format("it hangs on '{}', which runs the other way", other.name));
+        if (!std::ranges::contains(other.panels, panel.panel))
+            return fail(std::format("it hangs on '{}', which is not on '{}'", other.name, doc_.get(panel.panel).name));
+        const Value from = guideAt(all, static_cast<std::size_t>(found - all.begin()), places, panel);
+        if (!from) return from;
+        return level ? *from - *distance : *from + *distance;
+    }
+
     // ---- Expressions ----
 
     Value eval(const Expr& e) {
@@ -254,7 +336,7 @@ private:
         }
         for (PanelState* panel : chain | std::views::reverse) {
             const int quiet = std::exchange(quiet_, 0);  // this is the panel's own build: report its problems
-            Pattern built = build(panel->panel);
+            Pattern built = build(panel->panel, std::nullopt, &panel->box);
             quiet_ = quiet;
             panel->pattern = std::move(built);
             panel->state = State::Done;
@@ -281,7 +363,7 @@ private:
     //
     // With `stopBefore`, only the operations above that one are run, and no
     // waiting mirror: the result is what that operation gets to work on.
-    Pattern build(PanelId panel, std::optional<OpId> stopBefore = std::nullopt) {
+    Pattern build(PanelId panel, std::optional<OpId> stopBefore = std::nullopt, std::optional<Bounds>* firstShape = nullptr) {
         Pattern pattern;
         bool first = true;
         std::vector<OpId> waiting;
@@ -295,6 +377,7 @@ private:
             }
             if (const std::optional<std::vector<double>> values = fieldValues(data, op))
                 std::visit([&](const auto& typed) { apply(typed, *values, op, first, pattern); }, data);
+            if (first && firstShape && !pattern.edges.empty()) *firstShape = bounds(pattern);
             first = false;
         }
         for (const OpId op : waiting) {
@@ -502,6 +585,14 @@ private:
 };
 
 } // namespace
+
+const std::vector<GuideLine>& Result::guidesOn(PanelId panel) const {
+    return orThrow(findBy(panels, panel, &PanelResult::panel), "twintailor::Result: unknown panel").guides;
+}
+
+const std::string& Result::problem(GuideId guide) const {
+    return orThrow(findBy(guides, guide, &GuideResult::guide), "twintailor::Result: unknown guide").problem;
+}
 
 const SeamResult& Result::operator[](SeamId seam) const {
     return orThrow(findBy(seams, seam, &SeamResult::seam), "twintailor::Result: unknown seam");

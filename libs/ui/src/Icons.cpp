@@ -137,6 +137,12 @@ void draw(Icon which, Pen& d) {
     case Icon::Body: p.drawEllipse(QPointF(12, 5), 3, 3); d.lines({{8, 10}, {16, 10}, {15, 21}, {9, 21}, {8, 10}}); break;
     case Icon::Mesh: p.drawRect(QRectF(3, 3, 18, 18)); d.line({3, 3}, {21, 21}); d.line({12, 3}, {12, 21}); d.line({3, 12}, {21, 12}); break;
     case Icon::Lengths: d.line({3, 12}, {21, 12}); d.line({3, 8}, {3, 16}); d.line({21, 8}, {21, 16}); break;
+    case Icon::Guide:  // a dashed line across a panel's outline
+        p.drawRoundedRect(QRectF(5, 3, 14, 18), 1, 1);
+        d.line({2, 12}, {6, 12});
+        d.line({9, 12}, {15, 12});
+        d.line({18, 12}, {22, 12});
+        break;
     case Icon::SpaceOnly:  // a view with a cube in it
         p.drawRoundedRect(QRectF(3, 4, 18, 16), 1, 1);
         d.lines({{12, 7}, {17, 9.5}, {17, 14.5}, {12, 17}, {7, 14.5}, {7, 9.5}, {12, 7}});

@@ -38,9 +38,27 @@ struct MeasurementValue {
     bool used = false;
 };
 
+// A guide as it lies across one panel: level at height `at`, or upright at x = `at`, drawn from
+// `start` to `end`, a little beyond the panel.
+struct GuideLine {
+    GuideId guide;
+    GuideDirection direction = GuideDirection::Level;
+    double at = 0.0;
+    Vec2 start, end;
+};
+
 struct PanelResult {
     PanelId panel;
     Pattern pattern;  // result of the last operation that succeeded
+    std::vector<GuideLine> guides;  // the guides that could be placed on it, in document order
+    std::optional<Bounds> firstShape{};  // the box of its first shape, which its guides are measured from
+};
+
+// A guide that could not be placed on one of its panels says why, and is not drawn there. That
+// is not an error of the panel: the shapes are all still fine, as with a broken seam.
+struct GuideResult {
+    GuideId guide;
+    std::string problem;  // empty when it lies where it should on every panel it is on
 };
 
 // A seam as it stands now. A seam is broken, not an error, when one of its
@@ -61,6 +79,7 @@ struct Result {
     std::vector<PanelResult> panels;     // every panel, in document order
     std::vector<Error> errors;
     std::vector<SeamResult> seams;       // every seam, in document order
+    std::vector<GuideResult> guides;     // every guide, in document order
     // There was not enough memory to work it out: there are no outlines, only
     // the one error that says so.
     bool outOfMemory = false;
@@ -72,6 +91,8 @@ struct Result {
     double operator[](Param parameter) const;        // throws std::out_of_range if it has no value
     const Pattern& operator[](PanelId panel) const;  // throws std::out_of_range if unknown
     const SeamResult& operator[](SeamId seam) const;  // throws std::out_of_range if unknown
+    const std::vector<GuideLine>& guidesOn(PanelId panel) const;  // throws std::out_of_range if unknown
+    const std::string& problem(GuideId guide) const;              // throws std::out_of_range if unknown
 };
 
 // Never throws: problems are reported in Result::errors, running out of memory

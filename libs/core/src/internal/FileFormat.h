@@ -14,6 +14,7 @@
 #include <vector>
 
 #include "twintailor/core/Avatar.h"
+#include "twintailor/core/Guide.h"
 #include "twintailor/core/Measurement.h"
 #include "twintailor/core/Operations.h"
 #include "twintailor/core/Units.h"
@@ -40,6 +41,12 @@ static_assert(std::to_underlying(Unit::None) == 3);
 // How a tape lies, by its names in a file, in TapeLie's order; never renamed once released.
 inline constexpr std::array<std::string_view, 3> lieNames = {"level", "across", "along"};
 static_assert(std::to_underlying(TapeLie::Along) == 2);
+// A guide's direction and the sides of a panel it hangs from, by their names in a file, in
+// GuideDirection's and PanelSide's order; never renamed once released.
+inline constexpr std::array<std::string_view, 2> guideDirectionNames = {"level", "upright"};
+static_assert(std::to_underlying(GuideDirection::Upright) == 1);
+inline constexpr std::array<std::string_view, 4> panelSideNames = {"top", "bottom", "left", "right"};
+static_assert(std::to_underlying(PanelSide::Right) == 3);
 // Axes by their names in a file, in Axis's order; never renamed once released.
 inline constexpr std::array<std::string_view, 6> axisNames = {"x", "y", "z", "-x", "-y", "-z"};
 static_assert(std::to_underlying(Axis::MinusZ) == 5);

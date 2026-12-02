@@ -6,6 +6,7 @@ twintailor_unit_tests(session SOURCES
     CornerCommandsTests.cpp
     DraftingTests.cpp
     DraftingDragsTests.cpp
+    DraftingGuidesTests.cpp
     DraftingLengthsTests.cpp
     DraftingPanelsTests.cpp
     DraftingSelectionTests.cpp
@@ -18,6 +19,7 @@ twintailor_unit_tests(session SOURCES
     LengthCommandsTests.cpp
     LengthsTests.cpp
     LocksTests.cpp
+    GuideCommandsTests.cpp
     MeasureCommandsTests.cpp
     NamesTests.cpp
     OffersTests.cpp
@@ -34,6 +36,7 @@ twintailor_unit_tests(session SOURCES
     TableGizmoTests.cpp
     TableCornersTests.cpp
     TableEdgesTests.cpp
+    TableGuidesTests.cpp
     TablePanelsTests.cpp
     TableSeamsTests.cpp
 )

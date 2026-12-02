@@ -63,6 +63,7 @@ void TableView::show(const Document& doc, const Result& shapes, std::optional<Pa
     const std::vector<SeamSide> chosenEdgesBefore = chosenEdges_;
     const std::vector<session::TableEdge> edgesBefore = std::move(edges_);
     const std::vector<session::TableCorner> allCornersBefore = std::move(allCorners_);
+    const std::vector<session::TableGuide> guidesBefore = std::move(guides_);
     chosenSeams_ = chosenSeams;
     chosenEdges_ = chosenEdges;
     if (tool != tool_ || mode != mode_) {
@@ -97,13 +98,21 @@ void TableView::show(const Document& doc, const Result& shapes, std::optional<Pa
         drawn_.push_back(std::move(d));
     }
     seams_ = session::tableSeams(doc, shapes);
+    guides_ = session::tableGuides(doc, shapes);
+    if (hoveredGuide_ && !std::ranges::contains(guides_, *hoveredGuide_, &session::TableGuide::guide)) hoveredGuide_.reset();
     edges_ = mode == session::SelectionMode::Edge ? session::tableEdges(doc, shapes) : std::vector<session::TableEdge>{};
     allCorners_ = mode == session::SelectionMode::Corner ? session::tableCorners(doc, shapes) : std::vector<session::TableCorner>{};
     if (!fitted_ && !drawn_.empty()) fit();
     if (chosenSeams_ != chosenBefore || mode_ != modeBefore || selected_ != selectedBefore || corners_ != cornersBefore || others_ != othersBefore ||
         !(groupPivot_ == groupPivotBefore) || drawn_ != drawnBefore || seams_ != seamsBefore || chosenEdges_ != chosenEdgesBefore || edges_ != edgesBefore ||
-        allCorners_ != allCornersBefore)
+        allCorners_ != allCornersBefore || guides_ != guidesBefore)
         update();
+}
+
+void TableView::setChosenGuide(std::optional<GuideId> guide) {
+    if (guide == chosenGuide_) return;
+    chosenGuide_ = guide;
+    update();
 }
 
 std::vector<std::vector<Vec2>> TableView::litSeamEdges() const {

@@ -156,6 +156,16 @@ std::string toText(const Document& doc, const SceneState& state) {
         write(out, seam.b.edge);
         add(out, " {:d}{}\n", seam.reversed, seam.on ? "" : " off");
     }
+    // A guide hangs on a side of a panel, or "on" another guide, and is on the panels listed last.
+    for (GuideId id : doc.guides()) {
+        const Guide& guide = doc.get(id);
+        add(out, "guide {} {} {}", id.value, quoted(guide.name), guideDirectionNames[std::to_underlying(guide.direction)]);
+        if (const PanelSide* side = std::get_if<PanelSide>(&guide.from)) add(out, " {}", panelSideNames[std::to_underlying(*side)]);
+        else add(out, " on {}", std::get<GuideId>(guide.from).value);
+        write(out, guide.distance);
+        for (const PanelId panel : guide.panels) add(out, " {}", panel.value);
+        out += '\n';
+    }
     // A measurement that is to be placed again has no triangle.
     for (MeasurementId id : doc.measurements()) {
         const Measurement& measured = doc.get(id);
