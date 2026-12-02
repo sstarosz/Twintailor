@@ -8,8 +8,9 @@
 // open says so in red in few words, a layer with a problem has a red name and
 // a warning sign, and the card's tooltip says why: no card changes its height,
 // so the eye of a layer stays where it is on screen. With seams selected and
-// no panel, it shows those seams' cards alone. Everything typed, clicked or
-// pointed at is only reported.
+// no panel, it shows those seams' cards alone; with the simulation chosen and
+// neither, the simulation's settings. Everything typed, clicked or pointed at
+// is only reported.
 //
 //   editor->show(doc, shapes, panel, viewedStep);
 //   connect(editor, &AttributeEditor::fieldTyped, ...);
@@ -25,6 +26,7 @@
 #include "twintailor/session/Offers.h"
 #include "twintailor/sim/Cloth.h"
 
+class QCheckBox;
 class QFrame;
 class QLabel;
 class QPropertyAnimation;
@@ -40,10 +42,17 @@ class AttributeEditor : public QScrollArea {
     Q_OBJECT
 public:
     explicit AttributeEditor(QWidget* parent = nullptr);
+    // The simulation's settings as they stand: what its section shows.
+    struct SimulationNow {
+        bool ground = true;
+        friend bool operator==(const SimulationNow&, const SimulationNow&) = default;
+    };
     // `viewed`: the step the panel is shown as of, if not the last. `seams`: the
-    // selected ones, shown when there is no panel.
+    // selected ones, shown when there is no panel. `simulation`: its settings,
+    // shown when there is neither.
     void show(const Document& doc, const Result& shapes, std::optional<PanelId> panel, std::optional<OpId> viewed = std::nullopt,
-              const std::vector<SeamId>& seams = {});
+              const std::vector<SeamId>& seams = {}, const std::optional<SimulationNow>& simulation = std::nullopt);
+    QCheckBox* groundBox() const { return ground_; }  // for tests; hidden unless the simulation's settings are shown
     // How many particles, triangles and stitches the selected panel's cloth
     // has now; none while it has no mesh. The mesh follows the shape a few
     // frames late, so this is shown on its own.
@@ -83,6 +92,8 @@ public:
     QString meshShown() const;  // the words under the distance, empty if none
 
 signals:
+    // The simulation's ground switched on or off.
+    void groundChosen(bool on);
     void layerSwitched(twintailor::OpId layer, bool on);
     // A layer dragged to a place among the panel's operations (oldest first).
     void layerMoved(twintailor::OpId layer, std::size_t to);
@@ -152,6 +163,8 @@ private:
     Section* spaceSection_;
     Section* tableSection_;
     Section* particlesSection_;
+    Section* simulationSection_;
+    QCheckBox* ground_;
     ValueField* distance_;
     QLabel* meshCounts_;
     Section* seamsSection_;

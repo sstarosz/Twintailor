@@ -154,10 +154,16 @@ void MainWindow::showBodySeeThrough(bool seeThrough) {
     tick();
 }
 
-void MainWindow::showGround(bool shown) {
-    session_.setGroundPresent(shown);
-    if (groundAction_) groundAction_->setChecked(shown);
+void MainWindow::setGround(bool on) {
+    session_.setGroundPresent(on);
+    refresh();
     tick();
+}
+
+void MainWindow::chooseSimulation() {
+    drafting_.handle(session_, session::SelectPanel{std::nullopt});
+    simulationChosen_ = true;
+    refresh();
 }
 
 void MainWindow::showSpace() {
@@ -167,7 +173,7 @@ void MainWindow::showSpace() {
     space_->show(session_, choosing ? Tool::Select : drafting_.tool,
                  {.selected = choosing ? std::nullopt : drafting_.selection.panel,
                   .body = session_.bodyPresent(),
-                  .ground = session_.groundPresent(),
+                  .floorGrid = floorGridAction_->isChecked(),
                   .mesh = shelf_->mesh()->isChecked(),
                   .seams = choosing ? std::vector<SeamId>{} : drafting_.selection.seams,
                   .seeThroughBody = !choosing && session_.bodySeeThrough(),
@@ -337,8 +343,9 @@ void MainWindow::refresh() {
     std::erase_if(seams, [&](SeamId seam) { return !doc.contains(seam); });
     std::erase_if(drafting_.selection.edges, [&](const SeamSide& edge) { return !doc.contains(edge.panel); });
     std::erase_if(drafting_.selection.corners, [&](const session::PanelCorner& corner) { return !doc.contains(corner.panel); });
+    if (!drafting_.selection.panels().empty() || !seams.empty() || !drafting_.selection.corners.empty() || !drafting_.selection.edges.empty()) simulationChosen_ = false;
     shelf_->setMode(drafting_.mode());
-    outliner_->show(doc, shapes, selected, bodyNow(), seams);
+    outliner_->show(doc, shapes, selected, bodyNow(), seams, simulationChosen_);
     exportAction_->setEnabled(session_.hasGarment());
     for (QAction* onPanel : {shelf_->instance(), shelf_->mirroredInstance(), shelf_->bake(), shelf_->placeFromTable()}) onPanel->setEnabled(selected.has_value());
     const std::vector<PanelId> chosen = drafting_.selection.panels();
@@ -349,7 +356,8 @@ void MainWindow::refresh() {
     if (viewUntil_ && (!selected || !doc.contains(*viewUntil_) || !(doc.panelOf(*viewUntil_) == *selected))) viewUntil_.reset();
     showAllSteps_->setEnabled(viewUntil_.has_value());
     if (viewUntil_) past_ = evaluateUpTo(doc, *viewUntil_);
-    attributes_->show(doc, shapes, selected, viewUntil_, seams);
+    attributes_->show(doc, shapes, selected, viewUntil_, seams,
+                      simulationChosen_ ? std::optional(AttributeEditor::SimulationNow{.ground = session_.groundPresent()}) : std::nullopt);
     table_->show(doc, viewUntil_ ? past_ : shapes, selected, drafting_.selection.corners, drafting_.tool, drafting_.selection.others, seams, drafting_.mode(),
                  drafting_.selection.edges);
     showSpace();
@@ -384,7 +392,6 @@ void MainWindow::refresh() {
     shelf_->redo()->setEnabled(session_.editor().canRedo());
     if (bodyAction_) bodyAction_->setChecked(session_.bodyPresent());  // as the file that was opened has it
     if (seeThroughAction_) seeThroughAction_->setChecked(session_.bodySeeThrough());
-    if (groundAction_) groundAction_->setChecked(session_.groundPresent());
     showUnsaved();
     if (pausedByChange()) say({});  // after a change that had nothing else to say, as undo
     shownVersion_ = session_.editor().version();

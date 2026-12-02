@@ -4,6 +4,7 @@
 #include "twintailor/ui/AttributeEditor.h"
 
 #include <QApplication>
+#include <QCheckBox>
 #include <QFrame>
 #include <QGridLayout>
 #include <QLabel>
@@ -112,6 +113,21 @@ AttributeEditor::AttributeEditor(QWidget* parent) : QScrollArea(parent) {
     particlesSection_->setOpen(false);
     column->addWidget(particlesSection_);
 
+    // The simulation's own settings, shown when its row is chosen in the Outliner.
+    simulationSection_ = new Section("Simulation", page_);
+    auto* simulation = new QGridLayout(simulationSection_->content());
+    simulation->setContentsMargins(8, 6, 8, 6);
+    simulation->setSpacing(4);
+    simulation->addWidget(quietLabel("Ground", simulationSection_->content()), 0, 0);
+    ground_ = new QCheckBox(simulationSection_->content());
+    ground_->setObjectName("groundOn");
+    ground_->setToolTip("The cloth rests on the floor, y = 0. Off, it goes through it, as a sock goes under a foot, and still stops far below.");
+    simulation->addWidget(ground_, 0, 1);
+    simulation->setColumnStretch(1, 1);
+    connect(ground_, &QCheckBox::clicked, this, &AttributeEditor::groundChosen);
+    simulationSection_->setVisible(false);
+    column->addWidget(simulationSection_);
+
     seamsSection_ = new Section("Seams", page_);
     seamRows_ = new QVBoxLayout(seamsSection_->content());
     seamRows_->setContentsMargins(8, 6, 8, 6);
@@ -166,7 +182,7 @@ AttributeEditor::AttributeEditor(QWidget* parent) : QScrollArea(parent) {
 }
 
 void AttributeEditor::show(const Document& doc, const Result& shapes, std::optional<PanelId> panel, std::optional<OpId> viewed,
-                           const std::vector<SeamId>& seams) {
+                           const std::vector<SeamId>& seams, const std::optional<SimulationNow>& simulation) {
     if (panel && !doc.contains(*panel)) panel.reset();
     if (panel != panel_) {
         // What is being typed is for the panel shown so far, or one of its layers: taken before another is shown.
@@ -177,12 +193,21 @@ void AttributeEditor::show(const Document& doc, const Result& shapes, std::optio
     viewed_ = viewed;
     offers_ = panel ? session::offersFor(doc, *panel) : std::vector<session::Offered>{};
     const bool seamsAlone = !panel && !seams.empty();
-    page_->setVisible(panel || seamsAlone);
+    const bool simulationAlone = !panel && !seamsAlone && simulation.has_value();
+    page_->setVisible(panel || seamsAlone || simulationAlone);
     for (Section* section : {spaceSection_, tableSection_, layersSection_}) section->setVisible(panel.has_value());
+    simulationSection_->setVisible(simulationAlone);
+    if (simulationAlone) {
+        const QSignalBlocker quiet(ground_);
+        ground_->setChecked(simulation->ground);
+    }
     if (!panel) {
         particlesSection_->setVisible(false);
         if (seamsAlone) rebuildSeams(doc, shapes, std::nullopt, seams);
-        else hover(std::nullopt);
+        else {
+            seamsSection_->setVisible(false);
+            hover(std::nullopt);
+        }
         return;
     }
     const twintailor::Panel& p = doc.get(*panel);  // QFrame has a Panel of its own

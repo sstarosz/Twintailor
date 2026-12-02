@@ -228,7 +228,7 @@ Scene sceneOf(const session::Session& session, const SceneOptions& options, Body
         surface.normals = pointsOf(normals[i]);
         scene.surfaces.push_back(std::move(surface));
     }
-    if (options.ground) addFloor(scene);
+    if (options.floorGrid) addFloor(scene);
     if (!wire.points.empty()) scene.lines.push_back(std::move(wire));
     addSeams(scene, session, options);
     // On the avatar's body only, which a body being chosen is not.

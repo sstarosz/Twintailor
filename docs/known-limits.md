@@ -24,6 +24,9 @@ What comes next is in the [roadmap](../ROADMAP.md).
   in, and stretched cloth springs back.
 - With the ground off, cloth stops at 10 m below the floor, not at once, and
   nothing is lifted to stand above y = 0.
+- The simulation's settings hold the ground only: gravity, the fabric and the
+  collision with itself are fixed. Hiding the body in the Outliner also takes it
+  out of the simulation; that will become a setting of its own.
 - A panel under the floor is lifted by itself: panels sewn to it are not lifted
   with it, and its seams draw it to them again.
 - A panel cannot be frozen so that it keeps still while cloth rests on it: a

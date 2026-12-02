@@ -74,6 +74,8 @@ void MainWindow::connectParts() {
         }
     });
     connect(shelf_, &Shelf::layoutChosen, this, &MainWindow::setViewLayout);
+    connect(outliner_, &Outliner::simulationChosen, this, &MainWindow::chooseSimulation);
+    connect(attributes_, &AttributeEditor::groundChosen, this, &MainWindow::setGround);
     connect(outliner_, &Outliner::panelChosen, this, [this](PanelId panel) { select(panel); });
     connect(outliner_, &Outliner::seamChosen, this, [this](SeamId seam) { selectSeam(seam); });
     connect(table_, &TableView::gestured, this, &MainWindow::on);

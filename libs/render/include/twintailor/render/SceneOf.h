@@ -40,7 +40,7 @@ namespace twintailor::render {
 struct SceneOptions {
     std::optional<PanelId> selected{};
     bool body = true;   // the body shown
-    bool ground = true;  // the floor's grid drawn
+    bool floorGrid = true;  // the floor's grid drawn
     bool mesh = false;  // the cloth's triangles drawn over it
     std::vector<SeamId> seams{};   // the selected seams
     double pixel = 1.0;            // picture pixels in one pixel of the screen's own scale: how wide lines are

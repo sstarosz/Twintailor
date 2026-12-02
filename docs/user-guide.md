@@ -222,12 +222,15 @@ is said, as when a parameter is removed; undo brings it back.
   on the body's row in the Outliner, draws the body as one sheet of dark glass.
   Cloth that has gone into the body, or is behind it, shows through, and can be
   clicked and dragged through it. The body is still in the simulation.
-- **Ground**: View > Ground is on by default: the avatar stands on the floor
-  (y = 0), the cloth rests on it, and its grid is drawn. Switched off, the grid
-  is gone and the cloth goes through y = 0, as for a sock that goes under a
-  foot; it still stops on a floor 10 m below, so that it cannot fall for ever.
-  Like the body's looks it is saved with the file, is no undo step, and
-  pauses the cloth when it is switched.
+- **Simulation**: the first row of the Outliner. Choose it and the Attribute
+  Editor shows how the cloth behaves; for now, **Ground**. It is on by default:
+  the avatar stands on the floor (y = 0) and the cloth rests on it. Switched
+  off, the cloth goes through y = 0, as for a sock that goes under a foot; it
+  still stops on a floor 10 m below, so that it cannot fall for ever. Like the
+  body's looks it is saved with the file, is no undo step, and pauses the cloth
+  when it is switched. Choosing a panel or a seam shows that instead.
+- **Floor grid**: View > Floor grid draws or hides the floor's grid in 3D. It
+  is only a view: it changes nothing in the simulation, and is not saved.
 
 ### Selecting and editing
 
@@ -392,7 +395,8 @@ is said, as when a parameter is removed; undo brings it back.
   view and the table side by side (or stacked, or either one alone), and dockable panels
   that fold and stack as tabs (tabs on top): the Outliner (which also shows
   or hides the body, or makes it see-through) and Parameters on the left, the Attribute
-  Editor on the right (a panel's operations as layers, and how fine its cloth is).
+  Editor on the right (a panel's operations as layers, and how fine its cloth is; or the
+  simulation's settings).
   Its 3D view is drawn by the graphics card, with Vulkan.
 
 ## Export
