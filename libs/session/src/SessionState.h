@@ -29,6 +29,7 @@ std::size_t eraseGone(std::vector<Id>& list, const Document& doc) {
 // The body the cloth meets, for telling whether it has been told of another.
 struct BodyInUse {
     bool present = true;
+    bool ground = true;
     const sim::DistanceField* field = nullptr;
     friend bool operator==(const BodyInUse&, const BodyInUse&) = default;
 };
@@ -72,9 +73,13 @@ struct Session::State {
     Saved saved;
     bool clothMoved = false;  // the cloth differs from the saved one: worked out when news of it comes
 
-    BodyInUse bodyNow() const { return {!scene.bodyHidden, body.prepared().field.get()}; }
-    // The body to hand the cloth: none while it is hidden.
-    sim::Body bodyForCloth() const { return scene.bodyHidden ? sim::Body{} : body.prepared(); }
+    BodyInUse bodyNow() const { return {!scene.bodyHidden, !scene.groundOff, body.prepared().field.get()}; }
+    // The body to hand the cloth: none while it is hidden, and with the floor far below when the ground is off.
+    sim::Body bodyForCloth() const {
+        sim::Body made = scene.bodyHidden ? sim::Body{} : body.prepared();
+        if (scene.groundOff) made.floor = sim::noGround;
+        return made;
+    }
 };
 
 } // namespace twintailor::session

@@ -760,3 +760,33 @@ TEST_CASE("resetting the cloth of one panel while the cloth plays leaves the pan
     REQUIRE((session.clothShown() && session.cloth().positions.size() > other));
     EXPECT(furthest({session.cloth().positions[other]}, {arranged[other]}) == 0.0, "the panel is flat where it is arranged");
 }
+
+// #251
+TEST_CASE("without the ground the cloth falls through y = 0, and the setting pauses the cloth")
+{
+    Skirt start;
+    start.doc.arrange(start.panel, Arrangement{.placed = true, .at = {0, 60, 40}, .tilt = 90});  // lying flat above the floor
+    const auto lowest = [](const Session& session) {
+        double low = 1e9;
+        for (const auto& panel : session.cloth().positions)
+            for (const Vec3& p : panel) low = std::min(low, p.y);
+        return low;
+    };
+
+    Session on(start.doc, Threading::OneStepPerAdvance);
+    on.simulate(true);
+    frames(on, 200);
+    EXPECT((on.clothShown() && lowest(on) >= 0.0), "with the ground the cloth stops at the floor");
+
+    Session off(start.doc, Threading::OneStepPerAdvance);
+    off.setGroundPresent(false);
+    off.simulate(true);
+    frames(off, 200);
+    EXPECT((off.clothShown() && lowest(off) < -5.0), "without it the cloth goes through y = 0");
+
+    on.setGroundPresent(false);
+    EXPECT(!on.simulating(), "switching the ground pauses the cloth");
+    on.simulate(true);
+    frames(on, 200);
+    EXPECT(lowest(on) < -5.0, "and the cloth that lay on the floor goes on falling");
+}

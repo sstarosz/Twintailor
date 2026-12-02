@@ -1,5 +1,7 @@
 #pragma once
-// The scene as a tree, as Maya's Outliner: the body, the panels, the seams.
+// The scene as a tree, as Maya's Outliner: the simulation, the body, the panels,
+// the seams. Choosing the simulation's row is reported: the Attribute Editor
+// then shows its settings.
 // A panel's icon says what it is: mirrored (pink), an instance (violet).
 // The body's row has two buttons, also in its menu: an eye, to hide the body
 // (it is then also out of the simulation) or show it again, and one to make it
@@ -42,7 +44,9 @@ public:
         bool seeThrough = false;
         friend bool operator==(const Body&, const Body&) = default;
     };
-    void show(const Document& doc, const Result& shapes, std::optional<PanelId> selected, const Body& body, const std::vector<SeamId>& chosen = {});
+    // `simulation`: its row is the one chosen, when no panel or seam is.
+    void show(const Document& doc, const Result& shapes, std::optional<PanelId> selected, const Body& body, const std::vector<SeamId>& chosen = {},
+              bool simulation = false);
     void showBody(const Body& body);  // the body's row alone
     // Which panels are hidden in 3D and which are deactivated: their rows say so.
     void showPanelStates(const std::vector<PanelId>& hidden, const std::vector<PanelId>& inactive);
@@ -55,6 +59,7 @@ public:
     // For tests and the window: the panels in the order shown.
     std::vector<PanelId> panelsShown() const;
     void choose(PanelId panel);                   // as a click on its row
+    void chooseSimulation() { emit simulationChosen(); }  // as a click on the simulation's row
     void rename(PanelId panel, const QString& name);  // as typing a name into its row
     void copy(PanelId panel) { emit copyRequested(panel); }      // as "Copy" in its menu
     void remove(PanelId panel) { emit deleteRequested(panel); }  // as "Delete" in its menu
@@ -65,6 +70,7 @@ public:
     void removeSeam(SeamId seam) { emit seamDeleteRequested(seam); }  // as "Delete" in a seam's menu
 
 signals:
+    void simulationChosen();
     void panelChosen(twintailor::PanelId panel);
     void seamChosen(twintailor::SeamId seam);
     void renamed(twintailor::PanelId panel, QString name);
@@ -102,6 +108,7 @@ private:
     bool onButton_ = false;  // the button held went down on a row's button: the tree hears nothing of it
 
     Body bodyNow_{.shown = false, .ready = false};  // unlike any body, so that the first one is shown
+    QTreeWidgetItem* simulation_;
     QTreeWidgetItem* body_;
     QTreeWidgetItem* panels_;
     QTreeWidgetItem* seams_;

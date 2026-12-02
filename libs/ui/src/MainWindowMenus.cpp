@@ -88,6 +88,12 @@ void MainWindow::buildMenus() {
     seeThroughAction_->setCheckable(true);
     seeThroughAction_->setChecked(session_.bodySeeThrough());
     connect(seeThroughAction_, &QAction::triggered, this, &MainWindow::showBodySeeThrough);
+    floorGridAction_ = view->addAction("Floor grid");
+    floorGridAction_->setObjectName("floorGrid");
+    floorGridAction_->setCheckable(true);
+    floorGridAction_->setChecked(true);
+    floorGridAction_->setToolTip("Draws the floor's grid in 3D. It changes nothing in the simulation: the ground is set under Simulation in the Outliner.");
+    connect(floorGridAction_, &QAction::triggered, this, [this] { showSpace(); });
     markInstancesAction_ = view->addAction("Instances in violet");
     markInstancesAction_->setObjectName("markInstances");
     markInstancesAction_->setCheckable(true);

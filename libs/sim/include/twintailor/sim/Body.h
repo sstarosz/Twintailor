@@ -5,7 +5,7 @@
 //   sim::Body body = sim::bodyFrom(*avatar);
 //   sim::distanceTo(body, point)    // negative inside the body
 //
-// The body stands on the floor (y = 0) at x = 0, z = 0, facing +z. Its surface
+// The body stands on the floor (y = 0, unless the ground is off) at x = 0, z = 0, facing +z. Its surface
 // should be closed, with its faces counter-clockwise seen from outside, as
 // modelling programs export them.
 
@@ -21,9 +21,14 @@ namespace twintailor::sim {
 
 class DistanceField;
 
+// How high the floor is when there is no ground: so far below that cloth cannot
+// fall for ever, and nothing is ever put there.
+inline constexpr double noGround = -1000.0;
+
 // What the cloth rests on; with no field, no body.
 struct Body {
     std::shared_ptr<const DistanceField> field;  // how far the points around its surface are from it
+    double floor = 0.0;                          // the height of the floor, in cm; noGround: the ground is off
 };
 
 // How far a point is from the body's surface; negative inside. Large and

@@ -175,7 +175,7 @@ private:
     };
 
     // The step (ClothStep.cpp).
-    void liftPlacedPanels();  // those put under the floor since the last step
+    void liftPlacedPanels(double floor);  // those put under the floor since the last step
     void putOutside(const DistanceField& field, Vec3& at) const;
     void share(std::vector<Link>& links, double compliance, double stepSquared) const;
     void solve(const std::vector<Link>& links);

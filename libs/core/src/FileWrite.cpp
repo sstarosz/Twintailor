@@ -98,6 +98,7 @@ void write(std::string& out, const SceneState& state) {
     for (SeamId seam : state.hiddenSeams) add(out, "hiddenseam {}\n", seam.value);
     if (state.bodyHidden) out += "body hidden\n";
     if (state.bodySeeThrough) out += "body seethrough\n";
+    if (state.groundOff) out += "ground off\n";
     if (!state.drape) return;
     add(out, "drape {} {:d} {}\n", state.drape->time, state.drape->sewing, state.drape->panels.size());
     for (const DrapedPanel& cloth : state.drape->panels) {

@@ -273,3 +273,21 @@ TEST_CASE("another document's mesh is there as it is opened, so that Play starts
     EXPECT((session.cloth().mesh && session.cloth().mesh->panels.front().points.size() == session.mesh()->panels.front().points.size()),
            "and the cloth is of it");
 }
+
+// #251
+TEST_CASE("the ground is part of the scene a file keeps, and switching it is unsaved work")
+{
+    Skirt start;
+    Session session(start.doc, Threading::OneStepPerAdvance);
+    session.update();
+    EXPECT((session.groundPresent() && !session.unsaved()), "there is ground to begin with");
+    session.setGroundPresent(false);
+    EXPECT((!session.groundPresent() && session.unsaved() && session.state().groundOff), "switched off, it is unsaved and in the state");
+    Session again({}, Threading::OneStepPerAdvance);
+    again.open(session.document(), session.state());
+    EXPECT((!again.groundPresent() && !again.unsaved()), "a file opened has it off, and is saved");
+    session.setGroundPresent(true);
+    EXPECT(!session.unsaved(), "put back, nothing has changed");
+    session.open(session.document(), SceneState{});
+    EXPECT(session.groundPresent(), "a state that says nothing has the ground");
+}

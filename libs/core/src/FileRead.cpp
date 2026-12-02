@@ -270,6 +270,7 @@ private:
             {"hidden", &Reader::readHidden},
             {"hiddenseam", &Reader::readHiddenSeam},
             {"body", &Reader::readBody},
+            {"ground", &Reader::readGround},
             {"drape", &Reader::readDrape},
             {"cloth", &Reader::readCloth},
             {"d", &Reader::readParticle},
@@ -432,6 +433,12 @@ private:
         if (how == "hidden") state_.bodyHidden = true;
         else if (how == "seethrough") state_.bodySeeThrough = true;
         else throw Problem{std::format("\"{}\" is not a way of showing the body this version knows", how)};
+    }
+
+    void readGround(Words& words) {
+        const std::string how = words.word();
+        if (how != "off") throw Problem{std::format("\"{}\" is not a way of having the ground this version knows", how)};
+        state_.groundOff = true;
     }
 
     void readDrape(Words& words) {

@@ -1691,7 +1691,7 @@ TEST_CASE("with the cloth paused a drag in 3D selects or carries; it is pulled w
     const PanelId back = w.panel("back");
     Outliner& outliner = *w.window.outliner();
     REQUIRE(outliner.panelsShown().front() == front);
-    const QTreeWidgetItem* row = outliner.topLevelItem(1)->child(0);
+    const QTreeWidgetItem* row = outliner.topLevelItem(2)->child(0);
     const QPointF eye(outliner.columnViewportPosition(Outliner::eyeColumn) + outliner.columnWidth(Outliner::eyeColumn) / 2.0, outliner.visualItemRect(row).center().y());
     send(outliner.viewport(), QEvent::MouseButtonPress, eye, Qt::LeftButton, Qt::LeftButton, {});
     send(outliner.viewport(), QEvent::MouseButtonRelease, eye, Qt::LeftButton, Qt::NoButton, {});
@@ -2001,7 +2001,7 @@ TEST_CASE("a seam's row in the Outliner lights the seam on the table and in 3D; 
     w.window.select(w.panel("front"));
     // A click with the mouse on the row of the nth seam.
     const auto clickSeam = [&](int n) {
-        QTreeWidgetItem* seams = outliner.topLevelItem(2);
+        QTreeWidgetItem* seams = outliner.topLevelItem(3);
         seams->setExpanded(true);
         QTreeWidgetItem* row = seams->child(n);
         REQUIRE(row != nullptr);
@@ -2026,8 +2026,8 @@ TEST_CASE("a seam's row in the Outliner lights the seam on the table and in 3D; 
     const auto* card = w.window.attributes()->findChild<QWidget*>(QString("seam%1").arg(listed[1].value));
     EXPECT((card && card->isVisible()), "and the Attribute Editor shows its card");
     EXPECT(amberLines() == 2, "and it is amber in 3D: its edges, and the lines between them");
-    EXPECT((outliner.currentItem() && outliner.currentItem()->parent() == outliner.topLevelItem(2) &&
-            outliner.topLevelItem(2)->indexOfChild(outliner.currentItem()) == 1),
+    EXPECT((outliner.currentItem() && outliner.currentItem()->parent() == outliner.topLevelItem(3) &&
+            outliner.topLevelItem(3)->indexOfChild(outliner.currentItem()) == 1),
            "its row stays chosen");
 
     outliner.choose(w.panel("front"));
@@ -2061,7 +2061,7 @@ TEST_CASE("a panel's eye hides it in 3D and its other button takes it out of the
     w.window.select(back);
     // A click with the mouse on a button of a row: the body's (-1) or the nth panel's.
     const auto press = [&](int n, int column, QEvent::Type type = QEvent::MouseButtonPress) {
-        QTreeWidgetItem* row = n < 0 ? outliner.topLevelItem(0) : outliner.topLevelItem(1)->child(n);
+        QTreeWidgetItem* row = n < 0 ? outliner.topLevelItem(1) : outliner.topLevelItem(2)->child(n);
         REQUIRE(row != nullptr);
         const QPointF at(outliner.columnViewportPosition(column) + outliner.columnWidth(column) / 2.0, outliner.visualItemRect(row).center().y());
         REQUIRE(outliner.viewport()->rect().contains(at.toPoint()));
@@ -2099,7 +2099,7 @@ TEST_CASE("a panel's eye hides it in 3D and its other button takes it out of the
 
     w.window.select(front);
     w.window.tick();
-    EXPECT((outliner.topLevelItem(1)->child(0)->toolTip(Outliner::activeColumn).startsWith("Deactivated")), "its row still says so after the rows are made again");
+    EXPECT((outliner.topLevelItem(2)->child(0)->toolTip(Outliner::activeColumn).startsWith("Deactivated")), "its row still says so after the rows are made again");
     press(0, Outliner::activeColumn);
     EXPECT((w.window.session().panelActive(front) && surfacesOf(front)[0].colour.alpha == 1.0f), "active again");
 
@@ -2130,7 +2130,7 @@ TEST_CASE("View > See-through body and the button on the body's row draw the bod
 
     // A click with the mouse on the row's button.
     const auto press = [&] {
-        QTreeWidgetItem* row = outliner.topLevelItem(0);
+        QTreeWidgetItem* row = outliner.topLevelItem(1);
         const QPointF at(outliner.columnViewportPosition(Outliner::seeThroughColumn) + outliner.columnWidth(Outliner::seeThroughColumn) / 2.0,
                          outliner.visualItemRect(row).center().y());
         REQUIRE(outliner.viewport()->rect().contains(at.toPoint()));
@@ -2168,7 +2168,7 @@ TEST_CASE("a seam's eye hides its lines in 3D, and the eye on Seams hides them a
     const PanelId front = w.panel("front");
     w.window.select(front);
     w.window.tick();
-    QTreeWidgetItem* seams = outliner.topLevelItem(2);
+    QTreeWidgetItem* seams = outliner.topLevelItem(3);
     seams->setExpanded(true);
     // A click with the mouse on the eye of a row.
     const auto pressEye = [&](QTreeWidgetItem* row) {
@@ -2208,7 +2208,7 @@ TEST_CASE("a seam's eye hides its lines in 3D, and the eye on Seams hides them a
     pressEye(seams->child(0));
     w.window.select(w.panel("back"));
     w.window.tick();
-    EXPECT(outliner.topLevelItem(2)->child(0)->toolTip(Outliner::eyeColumn).startsWith("Hidden"), "its row still says so after the rows are made again");
+    EXPECT(outliner.topLevelItem(3)->child(0)->toolTip(Outliner::eyeColumn).startsWith("Hidden"), "its row still says so after the rows are made again");
 }
 
 TEST_CASE("a seam whose edges differ in length shows its lengths in orange; an even one does not", "[qt]")
@@ -5988,7 +5988,7 @@ TEST_CASE("Shift- or Ctrl-click and a box choose several seams; the Outliner mar
     EXPECT((w.window.selectedSeams() == std::vector<SeamId>{w.first, w.second}), "Shift-click adds");
     EXPECT(w.table()->litSeamEdges().size() == 4, "both are lit");
     int marked = 0;
-    for (int i = 0; i < w.window.outliner()->topLevelItem(2)->childCount(); ++i) marked += w.window.outliner()->topLevelItem(2)->child(i)->isSelected();
+    for (int i = 0; i < w.window.outliner()->topLevelItem(3)->childCount(); ++i) marked += w.window.outliner()->topLevelItem(3)->child(i)->isSelected();
     EXPECT(marked == 2, "both rows are marked");
     EXPECT((w.window.attributes()->seamsShown() == std::vector<SeamId>{w.first, w.second} && w.card(w.first)->isVisible() && w.card(w.second)->isVisible()),
            "and both have a card");
@@ -6175,7 +6175,7 @@ TEST_CASE("a seam is switched off and on with its card; off, it holds nothing an
     };
     // Whether the second seam's row shows that it is off.
     const auto rowOff = [&] {
-        const QTreeWidgetItem* item = w.window.outliner()->topLevelItem(2)->child(1);
+        const QTreeWidgetItem* item = w.window.outliner()->topLevelItem(3)->child(1);
         return !item->icon(0).isNull() && item->toolTip(0).contains("Switched off");
     };
     REQUIRE((stitched(w.second) > 0 && stitched(w.first) > 0));
@@ -6669,4 +6669,57 @@ TEST_CASE("Reset the selected panels takes only their cloth off; the others keep
     w.window.shelf()->undo()->trigger();
     w.window.tick();
     EXPECT(same(session.cloth().positions[front], hung[front]), "undo brings the drape back");
+}
+
+// #251
+TEST_CASE("the ground is set under Simulation in the Outliner, and the floor grid is a view setting; the file keeps the ground", "[qt]")
+{
+    Window w;
+    const session::Session& session = w.window.session();
+    AttributeEditor& attributes = *w.window.attributes();
+    QCheckBox* ground = attributes.groundBox();
+    QAction* grid = w.window.findChild<QAction*>("floorGrid");
+    REQUIRE(grid != nullptr);
+    EXPECT(w.window.findChild<QAction*>("ground") == nullptr, "the View menu has no ground: it shows, it does not change the simulation");
+    EXPECT(!ground->isVisibleTo(&attributes), "nothing of the simulation is shown until its row is chosen");
+    const std::size_t floorLines = w.window.space()->scene()->lines.size();
+
+    w.window.outliner()->chooseSimulation();
+    w.window.tick();
+    EXPECT((ground->isVisibleTo(&attributes) && ground->isChecked() && session.groundPresent()), "choosing its row shows the ground, on");
+    EXPECT(!w.window.selected(), "and no panel is selected by that");
+    ground->click();
+    w.window.tick();
+    EXPECT((!session.groundPresent() && !ground->isChecked() && w.window.isWindowModified()), "the box switches it off, which is unsaved work");
+    EXPECT(w.window.space()->scene()->lines.size() == floorLines, "the grid is still drawn: that is the View menu's");
+    grid->trigger();
+    w.window.tick();
+    EXPECT(w.window.space()->scene()->lines.size() + 2 == floorLines, "and the View menu hides it, with the simulation as it was");
+    EXPECT(!session.groundPresent(), "without the ground coming back");
+    grid->trigger();
+
+    w.window.select(w.panel("front"));
+    EXPECT(!ground->isVisibleTo(&attributes), "choosing a panel shows the panel instead");
+
+    QTemporaryDir folder(QCoreApplication::applicationDirPath() + "/twintailor-ground-XXXXXX");
+    REQUIRE(folder.isValid());
+    const QString path = folder.filePath("ground.twintail");
+    REQUIRE(w.window.saveAs(path));
+    w.window.openSample(6);
+    w.window.tick();
+    EXPECT(session.groundPresent(), "another pattern has the ground");
+    REQUIRE(w.window.openFile(path));
+    w.window.tick();
+    EXPECT((!session.groundPresent() && !w.window.isWindowModified()), "the file brings it back off, saved");
+    w.window.outliner()->chooseSimulation();
+    w.window.tick();
+    EXPECT((ground->isVisibleTo(&attributes) && !ground->isChecked()), "and the box says so");
+
+    w.window.showBody(false);  // with the avatar in the way the cloth would not fall as far
+    w.window.shelf()->simulate()->setChecked(true);
+    for (int i = 0; i < 600; ++i) w.window.tick();
+    double lowest = 1e9;
+    for (const auto& panel : session.cloth().positions)
+        for (const Vec3& p : panel) lowest = std::min(lowest, p.y);
+    EXPECT(lowest < -5.0, "played, the cloth goes below y = 0");
 }

@@ -833,3 +833,18 @@ TEST_CASE("a parameter that takes its value from a measurement is saved and read
     EXPECT_NEAR((evaluate(back)[half]), (49.25), "worth the same");
     EXPECT(toText(back) == text, "written back to the letter");
 }
+
+// #251
+TEST_CASE("the ground switched off is saved with the scene; a file that says nothing has the ground")
+{
+    const std::variant<SavedScene, FileError> off = fromText("twintailor 2" + std::string(1, 10) + "ground off" + std::string(1, 10) + "end" + std::string(1, 10));
+    REQUIRE(std::holds_alternative<SavedScene>(off));
+    EXPECT(std::get<SavedScene>(off).state.groundOff, "read");
+    EXPECT(toText(std::get<SavedScene>(off).document, std::get<SavedScene>(off).state).find("ground off") != std::string::npos, "and written again");
+
+    const std::variant<SavedScene, FileError> plain = fromText("twintailor 2" + std::string(1, 10) + "end" + std::string(1, 10));
+    REQUIRE(std::holds_alternative<SavedScene>(plain));
+    EXPECT(!std::get<SavedScene>(plain).state.groundOff, "an earlier file has the ground");
+    EXPECT(toText(Document{}, SceneState{}).find("ground") == std::string::npos, "and a scene with it writes nothing");
+    EXPECT(std::holds_alternative<FileError>(fromText("twintailor 2" + std::string(1, 10) + "ground sideways" + std::string(1, 10) + "end" + std::string(1, 10))), "another word is refused");
+}
