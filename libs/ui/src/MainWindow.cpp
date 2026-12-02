@@ -342,7 +342,7 @@ void MainWindow::refresh() {
     if (selected && !doc.contains(*selected)) drafting_.forget(doc);
     std::vector<SeamId>& seams = drafting_.selection.seams;
     std::erase_if(seams, [&](SeamId seam) { return !doc.contains(seam); });
-    std::erase_if(drafting_.selection.edges, [&](const SeamSide& edge) { return !doc.contains(edge.panel); });
+    std::erase_if(drafting_.selection.edges, [&](const PanelEdge& edge) { return !doc.contains(edge.panel); });
     std::erase_if(drafting_.selection.corners, [&](const session::PanelCorner& corner) { return !doc.contains(corner.panel); });
     if (!drafting_.selection.panels().empty() || !seams.empty() || !drafting_.selection.corners.empty() || !drafting_.selection.edges.empty()) simulationChosen_ = false;
     shelf_->setMode(drafting_.mode());

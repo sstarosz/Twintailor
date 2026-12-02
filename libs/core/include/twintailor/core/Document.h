@@ -35,12 +35,24 @@
 
 namespace twintailor {
 
+// An edge of a panel. The panel is named too, because an instance shows its
+// source's edges under the same names.
+struct PanelEdge {
+    PanelId panel;
+    EdgeRef edge;
+    friend bool operator==(const PanelEdge&, const PanelEdge&) = default;
+};
+
 // A named dimension. New properties (unit, description, limits, presets ...)
 // are added here.
 struct Parameter {
     std::string name;  // display label
     Expr value;
     Unit unit = Unit::Length;  // what it measures; most are lengths
+    // Edges whose lengths added up are this parameter's value, so that a
+    // formula can be as long as an edge: a sleeve's cap as long as the armholes.
+    // None: the value is the formula. Set with Document::measure.
+    std::vector<PanelEdge> measures{};
 };
 
 // Where a panel is in space before it is simulated: around the body, ready
@@ -82,14 +94,6 @@ inline constexpr double defaultParticleDistance = 2.0;
 inline constexpr double finestParticleDistance = 0.5;
 inline constexpr double coarsestParticleDistance = 5.0;
 
-// One side of a seam: an edge of a panel. The panel is named too, because an
-// instance shows its source's edges under the same names.
-struct SeamSide {
-    PanelId panel;
-    EdgeRef edge;
-    friend bool operator==(const SeamSide&, const SeamSide&) = default;
-};
-
 // Two edges sewn together. The edges are named, so the seam follows them
 // through every later change of shape; they need not be the same length
 // (the longer one is eased or gathered onto the shorter).
@@ -102,8 +106,8 @@ struct SeamSide {
 // A seam that is off holds nothing: the cloth has no stitches of it. It is a
 // seam all the same, which a panel grows away from and an instance gets.
 struct Seam {
-    SeamSide a;
-    SeamSide b;
+    PanelEdge a;
+    PanelEdge b;
     bool reversed = false;
     bool on = true;
 };
@@ -130,7 +134,10 @@ class Document {
 public:
     // ---- Parameters --------------------------------------------------------
     Param add(Parameter parameter);
+    // A formula in place of whatever the parameter was: it no longer measures edges.
     void set(Param parameter, Expr value);
+    // The parameter becomes the total length of these edges (Parameter::measures).
+    void measure(Param parameter, std::vector<PanelEdge> edges);
     void rename(Param parameter, std::string name);
     void remove(Param parameter);
 

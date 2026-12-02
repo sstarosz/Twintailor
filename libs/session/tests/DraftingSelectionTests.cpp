@@ -230,22 +230,22 @@ TEST_CASE("edges are picked to replace, to add or to toggle what is selected; ed
     const SeamId seam = row.doc.add(Seam{.a = {row.a, a.right()}, .b = {row.b, b.left()}});
     Session session(row.doc, Threading::OneStepPerAdvance);
     Drafting drafting;
-    const SeamSide top{row.a, a.top()}, bottom{row.a, a.bottom()}, other{row.b, b.top()};
+    const PanelEdge top{row.a, a.top()}, bottom{row.a, a.bottom()}, other{row.b, b.top()};
 
     drafting.handle(session, ChooseMode{SelectionMode::Edge});
     drafting.handle(session, SelectEdges{{top}});
     drafting.handle(session, SelectEdges{{bottom, other}});
-    EXPECT((drafting.selection.edges == std::vector<SeamSide>{bottom, other}), "Replace leaves only what was picked, on any panels");
+    EXPECT((drafting.selection.edges == std::vector<PanelEdge>{bottom, other}), "Replace leaves only what was picked, on any panels");
     drafting.handle(session, SelectEdges{{other, top}, Pick::Add});
-    EXPECT((drafting.selection.edges == std::vector<SeamSide>{bottom, other, top}), "Add joins the new one and keeps the one selected");
+    EXPECT((drafting.selection.edges == std::vector<PanelEdge>{bottom, other, top}), "Add joins the new one and keeps the one selected");
     drafting.handle(session, SelectEdges{{other}, Pick::Toggle});
-    EXPECT((drafting.selection.edges == std::vector<SeamSide>{bottom, top}), "Toggle takes out the one selected");
+    EXPECT((drafting.selection.edges == std::vector<PanelEdge>{bottom, top}), "Toggle takes out the one selected");
     drafting.handle(session, SelectEdges{{other}, Pick::Toggle});
-    EXPECT((drafting.selection.edges == std::vector<SeamSide>{bottom, top, other}), "and puts it back");
+    EXPECT((drafting.selection.edges == std::vector<PanelEdge>{bottom, top, other}), "and puts it back");
     drafting.handle(session, SelectEdges{{}, Pick::Add});
     EXPECT(drafting.selection.edges.size() == 3, "a box with Add over no edge changes nothing");
     drafting.handle(session, SelectEdges{{top, {PanelId{999}, a.top()}, {row.b, a.top()}}});
-    EXPECT((drafting.selection.edges == std::vector<SeamSide>{top}), "only an edge that is there is picked");
+    EXPECT((drafting.selection.edges == std::vector<PanelEdge>{top}), "only an edge that is there is picked");
 
     drafting.handle(session, SelectPanel{row.a});
     EXPECT((drafting.selection.edges.empty() && drafting.selection.panel == row.a), "a panel selected lets the edges go");
@@ -295,8 +295,8 @@ TEST_CASE("two selected edges are sewn when the Sew tool is chosen; one is curve
     const OpRef<Rect> a(row.doc.operations(row.a)[0]), b(row.doc.operations(row.b)[0]);
     Session session(row.doc, Threading::OneStepPerAdvance);
     Drafting drafting;
-    const SeamSide right{row.a, a.right()}, left{row.b, b.left()};
-    const auto choose = [&](std::vector<SeamSide> edges, Tool tool) {
+    const PanelEdge right{row.a, a.right()}, left{row.b, b.left()};
+    const auto choose = [&](std::vector<PanelEdge> edges, Tool tool) {
         drafting.handle(session, ChooseMode{SelectionMode::Edge});
         drafting.handle(session, SelectEdges{std::move(edges)});
         drafting.use(tool);
@@ -432,4 +432,31 @@ TEST_CASE("in the corner mode a point added is selected, and Delete takes it out
     drafting.handle(session, SelectCorners{{{row.a, a.topRight()}}, Pick::Replace});
     const Outcome refused = drafting.handle(session, DeleteSelection{});
     EXPECT((refused.refused && drafting.selection.corners.size() == 1), "a shape's own corner is not removed, and stays selected");
+}
+
+TEST_CASE("Measure with edges selected keeps their total length as a parameter that follows them")
+{
+    Row row;
+    const OpRef<Rect> a(row.doc.operations(row.a)[0]), b(row.doc.operations(row.b)[0]);
+    Session session(row.doc, Threading::OneStepPerAdvance);
+    Drafting drafting;
+    drafting.handle(session, ChooseMode{SelectionMode::Edge});
+    drafting.use(Tool::Measure);
+    EXPECT(!drafting.onSelectedEdges(session.editor().shapes()), "with no edge selected the tool waits for the body");
+
+    drafting.handle(session, SelectEdges{{{row.a, a.top()}, {row.b, b.top()}}});
+    const std::optional<Gesture> act = drafting.onSelectedEdges(session.editor().shapes());
+    REQUIRE((act && std::holds_alternative<MeasureEdges>(*act)));
+    const Outcome done = drafting.handle(session, *act);
+    REQUIRE(session.document().parameters().size() == 1);
+    const Param kept = session.document().parameters()[0];
+    EXPECT((!done.refused && done.notice.contains("length1") && done.notice.contains("40 cm") && done.notice.contains("2 edges")), "it says its name, its length and what from");
+    EXPECT((session.document().get(kept).measures.size() == 2 && drafting.tool == Tool::Select), "two edges measured, and back to Select");
+    EXPECT_NEAR(session.editor().shapes()[kept], 40.0, "the tops of both panels, added");
+
+    REQUIRE(session.run(SetField{OperationField{row.doc.operations(row.a)[0], FieldId{0}}, 26_cm}).has_value());
+    EXPECT_NEAR(session.editor().shapes()[kept], 46.0, "a changed panel changes it");
+    session.undo();
+    session.undo();
+    EXPECT(session.document().parameters().empty(), "undo takes the parameter away in one step");
 }

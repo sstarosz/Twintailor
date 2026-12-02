@@ -49,7 +49,7 @@ struct SelectPanel {
 // panel or on several. Panels, edges and seams are not selected together:
 // choosing one kind lets go of the others. Replace with none chooses nothing.
 struct SelectEdges {
-    std::vector<SeamSide> edges;
+    std::vector<PanelEdge> edges;
     Pick how = Pick::Replace;
 };
 // Seams chosen: a click or a box on the table, or a row in the Outliner.
@@ -174,11 +174,16 @@ struct MirrorAcross {
     PanelId panel;
     EdgeRef edge;
 };
+// The Measure tool chosen while edges are selected: their total length is kept as a
+// parameter (AddParameter::measures) that any formula can use by its name.
+struct MeasureEdges {
+    std::vector<PanelEdge> edges;
+};
 // Two edges clicked with the Sew tool, and how far along each it was clicked:
 // 0 at its start, 1 at its end. The ends nearest the two clicks are sewn
 // together. Left out, start goes to end.
 struct SewEdges {
-    SeamSide a, b;
+    PanelEdge a, b;
     double aAlong = 0.0, bAlong = 1.0;
 };
 // Whether such a seam sews start to start (Seam::reversed): both clicks were in
@@ -284,7 +289,7 @@ struct PlaceAgain {
 struct CancelDrag {};
 
 using Gesture = std::variant<SelectPanel, MovePanel, MoveCorner, MoveHandle, DrawRect, DrawCircle, PlaceRing, BendEdge, BendLineAt, MoveLineBend,
-                             DrawLine, EditLineLength, CutAway, SplitAt, MirrorAcross, EditLength, UseShapeLength, RotatePanel, SelectCorners, SewEdges, AddPointOn,
+                             DrawLine, EditLineLength, CutAway, SplitAt, MirrorAcross, MeasureEdges, EditLength, UseShapeLength, RotatePanel, SelectCorners, SewEdges, AddPointOn,
                              ScalePanel, MoveInSpace, TurnInSpace, AddBeside, DeletePanel, DeleteSelection, CopySelection, DuplicateSelection, PastePanel, SelectPanels,
                              SewAsSource, SelectEdges, SelectSeams, ChooseMode, MeasureAt, PlaceAgain, CancelDrag>;
 
@@ -334,7 +339,7 @@ public:
         std::vector<PanelCorner> corners;
         std::vector<PanelId> others;
         std::vector<SeamId> seams{};  // the selected seams; there are none while a panel is selected
-        std::vector<SeamSide> edges{};  // the selected edges, as a seam names a panel's edge; none while a panel is
+        std::vector<PanelEdge> edges{};  // the selected edges, as a seam names a panel's edge; none while a panel is
         // Every selected panel, `panel` first.
         std::vector<PanelId> panels() const;
         bool has(PanelId candidate) const;
@@ -349,7 +354,8 @@ public:
     const std::vector<SurfaceSpot>& spotsSoFar() const { return along_; }
     SelectionMode mode() const { return mode_; }
     // What the tool in use does to the selected edges as soon as it is chosen, for a window to
-    // hand back to handle(): Sew sews two; Curve, Length and Mirror act on one. Empty: nothing,
+    // hand back to handle(): Sew sews two; Curve, Length and Mirror act on one; Measure keeps the length
+    // of any number as a parameter. Empty: nothing,
     // and the tool waits for its clicks. `shapes` are the panels as they are now.
     std::optional<Gesture> onSelectedEdges(const Result& shapes) const;
     // The panels Paste would copy, if any were copied. A new Drafting (a new
@@ -376,6 +382,7 @@ private:
     Outcome on(Session&, const CutAway&);
     Outcome on(Session&, const SplitAt&);
     Outcome on(Session&, const MirrorAcross&);
+    Outcome on(Session&, const MeasureEdges&);
     Outcome on(Session&, const SewEdges&);
     Outcome on(Session&, const EditLength&);
     Outcome on(Session&, const EditLineLength&);

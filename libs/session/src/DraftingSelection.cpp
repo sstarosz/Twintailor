@@ -25,7 +25,7 @@ void take(std::vector<Thing>& chosen, const Thing& one, Pick how) {
 }
 
 // Whether the panel is there and has that edge.
-bool there(const Result& shapes, const SeamSide& side) {
+bool there(const Result& shapes, const PanelEdge& side) {
     const PanelResult* panel = findBy(shapes.panels, side.panel, &PanelResult::panel);
     return panel && panel->pattern.contains(side.edge);
 }
@@ -102,7 +102,7 @@ Outcome Drafting::on(Session& session, const SelectPanels& g) {
 
 Outcome Drafting::on(Session& session, const SelectEdges& g) {
     if (g.how == Pick::Replace) selection = {};
-    for (const SeamSide& edge : g.edges) {
+    for (const PanelEdge& edge : g.edges) {
         if (!there(session.editor().shapes(), edge)) continue;
         selection = {.panel = {}, .corners = {}, .others = {}, .edges = std::move(selection.edges)};
         take(selection.edges, edge, g.how);
@@ -111,14 +111,15 @@ Outcome Drafting::on(Session& session, const SelectEdges& g) {
 }
 
 bool Drafting::picked(PanelId panel, const EdgeRef& edge) const {
-    return std::ranges::contains(selection.edges, SeamSide{panel, edge});
+    return std::ranges::contains(selection.edges, PanelEdge{panel, edge});
 }
 
 std::optional<Gesture> Drafting::onSelectedEdges(const Result& shapes) const {
-    std::vector<SeamSide> edges;
-    for (const SeamSide& edge : selection.edges)
+    std::vector<PanelEdge> edges;
+    for (const PanelEdge& edge : selection.edges)
         if (there(shapes, edge)) edges.push_back(edge);
     if (tool == Tool::Sew && edges.size() == 2) return SewEdges{edges[0], edges[1]};
+    if (tool == Tool::Measure && !edges.empty()) return MeasureEdges{std::move(edges)};
     if (edges.size() != 1) return std::nullopt;
     const auto [panel, edge] = edges.front();
     if (tool == Tool::Curve) return BendEdge{panel, edge};

@@ -49,7 +49,7 @@ TableView::TableView(QWidget* parent) : QWidget(parent) {
 
 void TableView::show(const Document& doc, const Result& shapes, std::optional<PanelId> selected, const std::vector<session::PanelCorner>& corners, Tool tool,
                      const std::vector<PanelId>& others, const std::vector<SeamId>& chosenSeams, session::SelectionMode mode,
-                     const std::vector<SeamSide>& chosenEdges) {
+                     const std::vector<PanelEdge>& chosenEdges) {
     // Painted again only if something drawn here changed: a panel carried in
     // space, or a change in a dock that the table does not show, leaves it be.
     const std::vector<SeamId> chosenBefore = chosenSeams_;
@@ -60,7 +60,7 @@ void TableView::show(const Document& doc, const Result& shapes, std::optional<Pa
     const Vec2 groupPivotBefore = groupPivot_;
     const std::vector<Drawn> drawnBefore = std::move(drawn_);
     const std::vector<session::TableSeam> seamsBefore = std::move(seams_);
-    const std::vector<SeamSide> chosenEdgesBefore = chosenEdges_;
+    const std::vector<PanelEdge> chosenEdgesBefore = chosenEdges_;
     const std::vector<session::TableEdge> edgesBefore = std::move(edges_);
     const std::vector<session::TableCorner> allCornersBefore = std::move(allCorners_);
     chosenSeams_ = chosenSeams;

@@ -68,7 +68,7 @@ void addSeams(Scene& scene, const session::Session& session, const SceneOptions&
     // The lines along both sewn edges, where the cloth has them.
     const auto edgesOf = [&](const Seam& seam, Colour colour, float width) {
         Lines edges{.points = {}, .colour = colour, .width = width * pixel, .lift = seamLift};
-        for (const SeamSide& side : {seam.a, seam.b}) {
+        for (const PanelEdge& side : {seam.a, seam.b}) {
             const sim::PanelMesh* panel = mesh.find(side.panel);
             if (!panel || !session.panelShown(side.panel)) continue;
             const auto i = static_cast<std::size_t>(panel - mesh.panels.data());

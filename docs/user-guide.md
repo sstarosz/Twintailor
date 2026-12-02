@@ -85,6 +85,21 @@ Leave it empty for none. It is saved with the measurement. A parameter and a mea
 name. A measurement that is removed leaves what used it without a value, which
 is said, as when a parameter is removed; undo brings it back.
 
+## Measuring the pattern
+
+A piece can be as long as another piece's edge: a sleeve's cap as long as the armholes, a collar stand as
+long as the neckline, a waistband as long as the skirt's top. On the table, choose the **edge mode** (3),
+click the edges (Shift adds, a box takes the edges it touches) and choose **Measure** (T). Each selected edge
+shows its length beside it, and with several the total ("In all") stands under the last. The total is kept
+as a parameter named `length1`, `length2` and on, and the help line says so. Rename it under **Parameters**
+to a name that suits (`armhole`) and use it in any number, as you use a parameter: `armhole + 1.5 cm`.
+
+It only reads the edges: it never moves them (Set length is the one that gives an edge a length). It stays
+the total of those edges: change the bust and the armholes change, and so does everything that
+uses `armhole`. Its box in the list shows the length and cannot be typed over or dragged; typing a formula
+in place of it is not offered, and the bin removes it. With no edge selected, Measure is the tape for the
+body (above). Undo takes the parameter away in one step.
+
 ## What it does
 
 ### Patterns

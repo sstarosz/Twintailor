@@ -30,6 +30,9 @@ public:
 
     // Shows a value; leaves the text alone while the user is typing in it.
     void show(const Expr& value, const Document& doc, const Result& shapes);
+    // The length of edges that a parameter measures (Parameter::measures), which is not typed over
+    // or dragged: `length` is empty when the parameter has no value now.
+    void showMeasured(std::optional<double> length, std::size_t edges);
     // Marks what was typed as not taken, with why in words.
     void refuse(const QString& why);
     bool refused() const;  // marked so, and not shown anew or put back since

@@ -42,7 +42,7 @@ const auto toolInfo = std::to_array<ToolInfo>({
     {Tool::Split, Icon::Split, theme::text, "Split", "", "Click an internal line."},
     {Tool::Sew, Icon::Sew, theme::seam, "Sew", "S", "Click two edges, each near the end that should meet."},
     {Tool::Pull, Icon::Pull, theme::text, "Pull", "H", "Drag the cloth in 3D, playing or paused."},
-    {Tool::Measure, Icon::Measure, theme::text, "Measure", "T", "Click the body in 3D to measure round it, level. Shift-click: straight across an arm or a leg."},
+    {Tool::Measure, Icon::Measure, theme::text, "Measure", "T", "Click the body in 3D to measure round it, level. Shift-click: straight across an arm or a leg. With edges selected on the table: keeps their total length as a parameter."},
     {Tool::MeasureAlong, Icon::MeasureAlong, theme::text, "Measure along", "Shift+T", "Click two spots on the body in 3D to measure the way along the skin between them. Ctrl-click adds a spot on the way."},
 });
 

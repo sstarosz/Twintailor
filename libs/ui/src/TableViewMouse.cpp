@@ -99,6 +99,8 @@ void TableView::mousePressEvent(QMouseEvent* event) {
     }
     const Vec2 at = toTable(event->position());
     if (picking()) {
+        // The length of a selected edge stands on empty table: a click on it is not one away from every edge.
+        if (pickingEdges() && std::ranges::any_of(edgeLabels_, [&](const QRectF& box) { return box.contains(event->position()); })) return;
         // A corner is clicked or dragged; anywhere else it is a click or a box. Which is told on release.
         Grab grab{Grab::Kind::Box, PanelId{}, {}, {}, false, at, session::TableHandle::Middle};
         if (pickingCorners())
@@ -247,7 +249,7 @@ void TableView::mouseMoveEvent(QMouseEvent* event) {
         else unsetCursor();
         if (was != offered_) update();
     } else if (pickingEdges()) {
-        const std::optional<SeamSide> was = pointedEdge_;
+        const std::optional<PanelEdge> was = pointedEdge_;
         pointedEdge_ = session::edgeAt(edges_, toTable(event->position()), reach / scale_);
         if (pointedEdge_) setCursor(Qt::PointingHandCursor);
         else unsetCursor();
@@ -349,7 +351,7 @@ std::optional<session::Gesture> TableView::boxTakes() const {
 void TableView::clickOn(Vec2 at, bool adding) {
     const session::Pick one = adding ? session::Pick::Toggle : session::Pick::Replace;
     if (pickingEdges()) {
-        if (const std::optional<SeamSide> edge = session::edgeAt(edges_, at, reach / scale_)) emit gestured(session::SelectEdges{{*edge}, one});
+        if (const std::optional<PanelEdge> edge = session::edgeAt(edges_, at, reach / scale_)) emit gestured(session::SelectEdges{{*edge}, one});
         else if (!adding) emit gestured(session::SelectEdges{{}, session::Pick::Replace});  // a click away from every edge
     } else if (pickingSeams()) {
         if (const std::optional<SeamId> seam = session::seamAt(seams_, at, reach / scale_)) emit gestured(session::SelectSeams{{*seam}, one});

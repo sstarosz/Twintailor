@@ -253,6 +253,8 @@ void TableView::paintEvent(QPaintEvent*) {
         }
     }
 
+    paintEdgeLengths(p);
+
     // The grid's step, for reading sizes off the table.
     if (gridShown_) {
         p.setPen(theme::quiet);
@@ -389,6 +391,46 @@ void TableView::paintEdges(QPainter& p, const std::optional<Held>& box) const {
             p.setPen(QPen(offered, 9, Qt::SolidLine, Qt::RoundCap));
             strokeSegments(p, onScreen(edge.along), false);
         }
+    }
+}
+
+void TableView::paintEdgeLengths(QPainter& p) {
+    edgeLabels_.clear();
+    if (!pickingEdges() || chosenEdges_.empty()) return;
+    const QFontMetricsF metrics(p.font());
+    const auto put = [&](const QString& text, const QPointF at, const QPointF outward, const QColor& colour) {
+        const QSizeF size = metrics.size(0, text) + QSizeF(8, 4);
+        const double away = size.height() * 0.8 + std::abs(outward.x()) * size.width() * 0.5;
+        const QRectF box(at + outward * away - QPointF(size.width() / 2, size.height() / 2), size);
+        edgeLabels_.push_back(box);
+        p.setPen(Qt::NoPen);
+        p.setBrush(QColor(20, 21, 23, 200));
+        p.drawRoundedRect(box, 3, 3);
+        p.setPen(colour);
+        p.drawText(box, Qt::AlignCenter, text);
+        return box;
+    };
+    double total = 0.0;
+    std::optional<QRectF> last;
+    for (const PanelEdge& side : chosenEdges_) {
+        const Drawn* d = drawnOf(side.panel);
+        if (!d || !d->pattern.contains(side.edge)) continue;
+        const Edge& edge = d->pattern.edge(side.edge);
+        const double length = d->pattern.length(side.edge);
+        total += length;
+        last = put(QString::fromStdString(formatValue(length, Unit::Length)), toScreen(midpoint(d->pattern, edge)), stepAway(*this, d->pattern, edge), theme::selectedText);
+    }
+    // The total stands under the last label, so that it is read where the eye is.
+    if (last && edgeLabels_.size() > 1) {
+        const QString text = QString::fromStdString("In all " + formatValue(total, Unit::Length));
+        const QSizeF size = metrics.size(0, text) + QSizeF(8, 4);
+        const QRectF box(QPointF(last->center().x() - size.width() / 2, last->bottom() + 2), size);
+        edgeLabels_.push_back(box);
+        p.setPen(Qt::NoPen);
+        p.setBrush(QColor(20, 21, 23, 230));
+        p.drawRoundedRect(box, 3, 3);
+        p.setPen(theme::selected);
+        p.drawText(box, Qt::AlignCenter, text);
     }
 }
 

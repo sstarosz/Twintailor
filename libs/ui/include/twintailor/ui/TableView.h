@@ -68,7 +68,7 @@ public:
     // `selected` is the panel with handles and gizmo; `others` are panels selected with it.
     void show(const Document& doc, const Result& shapes, std::optional<PanelId> selected, const std::vector<session::PanelCorner>& corners, Tool tool,
               const std::vector<PanelId>& others = {}, const std::vector<SeamId>& seams = {},
-              session::SelectionMode mode = session::SelectionMode::Panel, const std::vector<SeamSide>& edges = {});
+              session::SelectionMode mode = session::SelectionMode::Panel, const std::vector<PanelEdge>& edges = {});
     // The cloth mesh to draw over the panels, or none. The table keeps a share of it.
     void setMesh(std::shared_ptr<const sim::ClothMesh> mesh);
     bool meshShown() const { return mesh_ != nullptr; }
@@ -91,6 +91,8 @@ public:
     // labels were last painted, and the links between the ends of each seam.
     QString gridKey() const;
     const std::vector<std::pair<QRectF, EdgeRef>>& lengthLabels() const { return lengthLabels_; }
+    // The lengths painted beside the selected edges in the edge mode, and then their total when there are several.
+    const std::vector<QRectF>& edgeLabels() const { return edgeLabels_; }
     const std::vector<std::pair<QRectF, LineRef>>& lineLabels() const { return lineLabels_; }
     std::vector<std::pair<Vec2, Vec2>> seamLinks() const;
     // With the Sew tool, the first edge clicked and the pointer over a second:
@@ -106,7 +108,7 @@ public:
     // Where the ring is that shows which corner or handle a press would take hold of.
     std::optional<QPointF> ringed() const { return offered_; }
     // The edge a click would take in the edge mode.
-    std::optional<SeamSide> pointedEdge() const { return pointedEdge_; }
+    std::optional<PanelEdge> pointedEdge() const { return pointedEdge_; }
     // What letting go of the box held on the table would select, which is lit while it is held.
     // Empty with no box, and for one that would change nothing.
     std::optional<session::Gesture> boxTakes() const;
@@ -267,6 +269,8 @@ private:
     void paintCorners(QPainter& painter, bool selectedStay) const;
     // The selected edges, and over them the one a click would take, or those a box would.
     void paintEdges(QPainter& painter, const std::optional<Held>& box) const;
+    // In the edge mode: the length of each selected edge beside it, and beside the last the total of them all.
+    void paintEdgeLengths(QPainter& painter);
     void paintPointedSeams(QPainter& painter) const;
     // The seams drawn brighter: the one a click would take, one pointed at in a dock, and those a box would take.
     std::vector<const session::TableSeam*> pointedSeams() const;
@@ -306,11 +310,12 @@ private:
     std::optional<SeamId> lit_;      // the seam pointed at in a dock (lightSeam)
     std::vector<session::TableCorner> allCorners_;  // every corner, in the corner mode only
     std::vector<session::TableEdge> edges_;         // every edge, in the edge mode only
-    std::vector<SeamSide> chosenEdges_;
-    std::optional<SeamSide> pointedEdge_;
+    std::vector<PanelEdge> chosenEdges_;
+    std::optional<PanelEdge> pointedEdge_;
     // Where the length labels were painted, for a double-click on one.
     std::vector<std::pair<QRectF, EdgeRef>> lengthLabels_;
     std::vector<std::pair<QRectF, LineRef>> lineLabels_;  // and of the distance between the ends of a line
+    std::vector<QRectF> edgeLabels_;  // where the lengths of the selected edges were painted: a click on one keeps them
     LengthCard* card_ = nullptr;
     std::optional<session::Outcome::LengthField> typing_;  // the length being typed, while the bar is open
     Pattern ghost_;                                        // the panel as it was when the bar opened
@@ -363,7 +368,7 @@ private:
     std::optional<Offer> offer_;          // what the pointer is over
     std::optional<Vec2> drawFrom_;        // Rectangle, Circle: where the drag began, on the table
     struct SewStart {
-        SeamSide side;
+        PanelEdge side;
         double along;  // where on the edge it was clicked
     };
     std::optional<SewStart> sewFrom_;     // Sew: the first edge

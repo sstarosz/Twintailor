@@ -248,6 +248,14 @@ What comes next is in the [roadmap](../ROADMAP.md).
   to lay, and as long again for each measurement the first time they are drawn
   after the file is opened.
 
+- A parameter that measures edges (Measure with edges selected, in the edge mode) is the total of whole
+  edges, a free curve's too, but not of a line inside a panel, and not of part of an edge. It is named `length1`
+  and on, and renamed under Parameters (the table has no card to name it). The edges cannot be changed
+  afterwards: remove it and measure again. It is not clicked into a field while typing: use its name. An edge
+  that is gone (a panel removed, a layer switched off) is a problem of the parameter. A panel that uses the
+  parameter which measures it is refused, and panels that measure each other more than 64 deep are too.
+  A panel's copy does not measure its own copy: it keeps the edges of the original.
+
 ## 3D view
 
 - The see-through body shows cloth inside or behind it, not the body inside

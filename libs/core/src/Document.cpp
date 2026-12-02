@@ -88,7 +88,13 @@ Param Document::add(Parameter parameter) {
     return id;
 }
 
-void Document::set(Param parameter, Expr value) { entry(parameter).parameter.value = std::move(value); }
+void Document::set(Param parameter, Expr value) {
+    Parameter& changed = entry(parameter).parameter;
+    changed.value = std::move(value);
+    changed.measures.clear();
+}
+
+void Document::measure(Param parameter, std::vector<PanelEdge> edges) { entry(parameter).parameter.measures = std::move(edges); }
 
 void Document::rename(Param parameter, std::string name) { entry(parameter).parameter.name = std::move(name); }
 
@@ -171,9 +177,9 @@ std::vector<SeamId> Document::sewAsSource(PanelId instance) {
         return its && its->source == other && its->mirrored == follows->mirrored;
     };
     // Whether `end` is sewn to the edge `edge` of such a follower of `other`.
-    const auto sewnTo = [&](const SeamSide& end, const EdgeRef& edge, PanelId other) {
+    const auto sewnTo = [&](const PanelEdge& end, const EdgeRef& edge, PanelId other) {
         return std::ranges::any_of(seams_, [&](const SeamEntry& e) {
-            const auto joins = [&](const SeamSide& near, const SeamSide& far) { return near == end && far.edge == edge && alike(far.panel, other); };
+            const auto joins = [&](const PanelEdge& near, const PanelEdge& far) { return near == end && far.edge == edge && alike(far.panel, other); };
             return joins(e.seam.a, e.seam.b) || joins(e.seam.b, e.seam.a);
         });
     };
@@ -192,8 +198,8 @@ std::vector<SeamId> Document::sewAsSource(PanelId instance) {
             });
             if (there) continue;
         } else {
-            SeamSide& mine = fromA ? copy.a : copy.b;
-            SeamSide& theirs = fromA ? copy.b : copy.a;
+            PanelEdge& mine = fromA ? copy.a : copy.b;
+            PanelEdge& theirs = fromA ? copy.b : copy.a;
             const PanelId neighbour = theirs.panel;
             mine.panel = instance;
             if (sewnTo(mine, theirs.edge, neighbour)) continue;

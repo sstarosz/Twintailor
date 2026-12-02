@@ -156,6 +156,17 @@ std::string toText(const Document& doc, const SceneState& state) {
         write(out, seam.b.edge);
         add(out, " {:d}{}\n", seam.reversed, seam.on ? "" : " off");
     }
+    // The edges a parameter measures come after the panels they are of.
+    for (Param id : doc.parameters()) {
+        const Parameter& parameter = doc.get(id);
+        if (parameter.measures.empty()) continue;
+        add(out, "lengthof {} {}", id.value, parameter.measures.size());
+        for (const PanelEdge& side : parameter.measures) {
+            add(out, " {}", side.panel.value);
+            write(out, side.edge);
+        }
+        out += '\n';
+    }
     // A measurement that is to be placed again has no triangle.
     for (MeasurementId id : doc.measurements()) {
         const Measurement& measured = doc.get(id);

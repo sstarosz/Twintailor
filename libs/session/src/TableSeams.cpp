@@ -13,7 +13,7 @@ std::vector<TableSeam> tableSeams(const Document& doc, const Result& shapes) {
     for (const SeamId id : doc.seams()) {
         const Seam& seam = doc.get(id);
         TableSeam placed{.seam = id, .sides = {}, .links = {}, .on = seam.on};
-        for (const SeamSide& side : {seam.a, seam.b}) {
+        for (const PanelEdge& side : {seam.a, seam.b}) {
             const PanelResult* result = findBy(shapes.panels, side.panel, &PanelResult::panel);
             if (!result || !doc.contains(side.panel) || !result->pattern.contains(side.edge)) continue;
             placed.sides.push_back({side.panel, onTable(doc.get(side.panel), result->pattern, result->pattern.edge(side.edge))});

@@ -86,7 +86,7 @@ void Drafting::forget(const Document& doc) {
     for (const PanelId gone : selection.panels())
         if (!doc.contains(gone)) drop(gone);
     std::erase_if(selection.seams, [&](SeamId seam) { return !doc.contains(seam); });
-    std::erase_if(selection.edges, [&](const SeamSide& edge) { return !doc.contains(edge.panel); });
+    std::erase_if(selection.edges, [&](const PanelEdge& edge) { return !doc.contains(edge.panel); });
 }
 
 } // namespace twintailor::session

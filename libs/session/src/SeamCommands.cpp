@@ -10,7 +10,7 @@ bool sewn(const Document& doc, PanelId panel) {
     return std::ranges::any_of(doc.seams(), [&](SeamId id) { return doc.get(id).a.panel == panel || doc.get(id).b.panel == panel; });
 }
 
-bool sewn(const Document& doc, const SeamSide& side) {
+bool sewn(const Document& doc, const PanelEdge& side) {
     return std::ranges::any_of(doc.seams(), [&](SeamId id) { return doc.get(id).a == side || doc.get(id).b == side; });
 }
 

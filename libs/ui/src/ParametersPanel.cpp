@@ -254,7 +254,8 @@ void ParametersPanel::show(const Document& doc, const Result& shapes) {
         const QString name = QString::fromStdString(doc.get(row.parameter).name);
         row.name->showName(name);
         row.name->setToolTip(name + "\nThe name formulas use: letters, digits and underscores, starting with a letter.");
-        row.field->show(doc.get(row.parameter).value, doc, shapes);
+        if (const Parameter& parameter = doc.get(row.parameter); parameter.measures.empty()) row.field->show(parameter.value, doc, shapes);
+        else row.field->showMeasured(valueOf(Expr(row.parameter), shapes), parameter.measures.size());
         QString words;
         for (const Error& error : shapes.errors)
             if (const Param* where = std::get_if<Param>(&error.where); where && *where == row.parameter) words = QString::fromStdString(error.message);

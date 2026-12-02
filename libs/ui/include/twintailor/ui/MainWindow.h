@@ -105,7 +105,7 @@ public:
     void selectSeam(SeamId seam);
     const std::vector<SeamId>& selectedSeams() const { return drafting_.selection.seams; }
     // The edges chosen on the table.
-    const std::vector<SeamSide>& selectedEdges() const { return drafting_.selection.edges; }
+    const std::vector<PanelEdge>& selectedEdges() const { return drafting_.selection.edges; }
     // Every selected panel, the one the docks show first.
     std::vector<PanelId> selectedPanels() const { return drafting_.selection.panels(); }
     std::optional<OpId> viewedStep() const { return viewUntil_; }

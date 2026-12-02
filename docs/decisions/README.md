@@ -86,3 +86,4 @@ Write "reason not recorded" rather than guessing one.
 | 0056 | [A curved internal line is a bulge in its layer, and a cut along it leaves its curve](0056-a-curved-internal-line-is-a-bulge-in-its-layer.md) | 3 December 2026 |
 | 0058 | [The distance between two points of the outline is a layer of its own](0058-the-distance-between-two-points-is-a-layer-of-its-own.md) | 3 December 2026 |
 | 0059 | [A measurement has an ease](0059-a-measurement-has-an-ease.md) | 3 December 2026 |
+| 0060 | [A parameter can measure edges](0060-a-parameter-can-measure-edges.md) | 3 December 2026 |

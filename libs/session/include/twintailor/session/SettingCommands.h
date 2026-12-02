@@ -88,13 +88,16 @@ struct SetParticleDistance {
 };
 
 // A new parameter. With no name it gets the first free of "p1", "p2" ...; a
-// name must be one that formulas can use and that no other parameter has.
+// name must be one that formulas can use and that no other parameter has. With
+// `measures` it is the total length of those edges (Parameter::measures), named
+// "length1" and on, and `value` and `unit` are not used.
 struct AddParameter {
     static constexpr std::string_view logName = "AddParameter";
 
     std::string name{};
     Expr value = 10_cm;
     Unit unit = Unit::Length;
+    std::vector<PanelEdge> measures{};
 
     struct Done {
         Param parameter;

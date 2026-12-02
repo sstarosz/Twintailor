@@ -3115,7 +3115,7 @@ TEST_CASE("a T-shirt side seam is sewn by two clicks near the hem, without a twi
     w.window.tick();
     table->fit();
     // A place on a sewn edge, on the table: `up` of the way from its lower end.
-    const auto onEdge = [&](const SeamSide& which, double up) {
+    const auto onEdge = [&](const PanelEdge& which, double up) {
         const Pattern& shape = w.window.session().editor().shapes()[which.panel];
         const Edge& edge = shape.edge(which.edge);
         Vec2 low = shape.vertices[edge.start].position, high = shape.vertices[edge.end].position;
@@ -6502,13 +6502,13 @@ TEST_CASE("while a box is held the table lights what letting go selects, in ever
 
     // Edges.
     shelf.action(session::SelectionMode::Edge)->trigger();
-    const SeamSide leftTop{w.left, EdgeRef(a.top())};
+    const PanelEdge leftTop{w.left, EdgeRef(a.top())};
     click(table, w.at(15, 40));
     w.window.tick();
     press(table, w.at(45, 20));
     pull(table, w.at(55, 25));
-    const SeamSide middleLeft{w.middle, EdgeRef(b.left())};
-    EXPECT((held<session::SelectEdges>(table) && held<session::SelectEdges>(table)->edges == std::vector<SeamSide>{middleLeft}), "an edge the box only crosses");
+    const PanelEdge middleLeft{w.middle, EdgeRef(b.left())};
+    EXPECT((held<session::SelectEdges>(table) && held<session::SelectEdges>(table)->edges == std::vector<PanelEdge>{middleLeft}), "an edge the box only crosses");
     EXPECT(lit(pixelAt(table, w.at(50, 10) - QPointF(3.5, 0))), "lit on the table, beside its seam's blue");
     EXPECT((!amber(pixelAt(table, w.at(15, 40))) && held<session::SelectEdges>(table)->how == session::Pick::Replace), "the old one is drawn as gone");
     pressKey(table, Qt::Key_Shift, Qt::ShiftModifier);
@@ -6518,7 +6518,7 @@ TEST_CASE("while a box is held the table lights what letting go selects, in ever
     EXPECT(held<session::SelectEdges>(table)->how == session::Pick::Replace, "and let go does not");
     pull(table, w.at(55, 25), Qt::ControlModifier);
     letGo(table, w.at(55, 25), Qt::ControlModifier);
-    EXPECT((w.window.selectedEdges() == std::vector<SeamSide>{leftTop, middleLeft}), "Ctrl adds what was lit");
+    EXPECT((w.window.selectedEdges() == std::vector<PanelEdge>{leftTop, middleLeft}), "Ctrl adds what was lit");
 
     // Seams.
     shelf.action(session::SelectionMode::Seam)->trigger();
@@ -6542,8 +6542,8 @@ TEST_CASE("in the edge mode a click selects an edge, lit under the pointer, and 
 {
     SewnRow w;
     Shelf& shelf = *w.window.shelf();
-    const SeamSide top{w.left, EdgeRef(OpRef<Rect>(w.doc().operations(w.left)[0]).top())};
-    const SeamSide other{w.middle, EdgeRef(OpRef<Rect>(w.doc().operations(w.middle)[0]).top())};
+    const PanelEdge top{w.left, EdgeRef(OpRef<Rect>(w.doc().operations(w.left)[0]).top())};
+    const PanelEdge other{w.middle, EdgeRef(OpRef<Rect>(w.doc().operations(w.middle)[0]).top())};
     QAction* mode = shelf.action(session::SelectionMode::Edge);
     QWidget* button = shelf.toolbox()->widgetForAction(mode);
     EXPECT((button && button->isVisible() && mode->shortcut() == QKeySequence("3")), "in the toolbox, with key 3");
@@ -6565,21 +6565,21 @@ TEST_CASE("in the edge mode a click selects an edge, lit under the pointer, and 
     const QColor before = colour();
     click(w.table(), w.at(15, 40));
     w.window.tick();
-    EXPECT((w.window.selectedEdges() == std::vector<SeamSide>{top} && !w.window.selected()), "a click on an edge selects it, not its panel");
+    EXPECT((w.window.selectedEdges() == std::vector<PanelEdge>{top} && !w.window.selected()), "a click on an edge selects it, not its panel");
     EXPECT((colour().red() > 200 && colour().blue() < 120 && before.blue() > 150), "drawn in the selection colour");
     click(w.table(), w.at(65, 40), Qt::ShiftModifier);
-    EXPECT((w.window.selectedEdges() == std::vector<SeamSide>{top, other}), "Shift-click adds one of another panel");
+    EXPECT((w.window.selectedEdges() == std::vector<PanelEdge>{top, other}), "Shift-click adds one of another panel");
     click(w.table(), w.at(15, 40), Qt::ControlModifier);
-    EXPECT(w.window.selectedEdges() == std::vector<SeamSide>{other}, "Ctrl-click takes one out");
+    EXPECT(w.window.selectedEdges() == std::vector<PanelEdge>{other}, "Ctrl-click takes one out");
     click(w.table(), w.at(15, 20), Qt::ShiftModifier);
-    EXPECT(w.window.selectedEdges() == std::vector<SeamSide>{other}, "Shift-click away from every edge keeps them");
+    EXPECT(w.window.selectedEdges() == std::vector<PanelEdge>{other}, "Shift-click away from every edge keeps them");
     click(w.table(), w.at(15, 20));
     EXPECT(w.window.selectedEdges().empty(), "a click away from every edge lets them go");
 
     drag(w.table(), w.at(10, 35), w.at(20, 45));
-    EXPECT(w.window.selectedEdges() == std::vector<SeamSide>{top}, "a box takes an edge it only crosses");
+    EXPECT(w.window.selectedEdges() == std::vector<PanelEdge>{top}, "a box takes an edge it only crosses");
     drag(w.table(), w.at(60, 35), w.at(70, 45), Qt::ShiftModifier);
-    EXPECT((w.window.selectedEdges() == std::vector<SeamSide>{top, other}), "a box with Shift adds");
+    EXPECT((w.window.selectedEdges() == std::vector<PanelEdge>{top, other}), "a box with Shift adds");
     EXPECT((w.doc().get(w.left).at.x == 0.0 && !canUndo(w)), "no panel was moved");
 
     const std::string pattern = toText(w.doc());
@@ -7040,4 +7040,54 @@ TEST_CASE("the tapes stay drawn on the body, with their lengths, whichever tool 
     measurements->trigger();
     w.window.tick();
     EXPECT(space.scene()->labels.size() == 1, "turned on again, they are back");
+}
+
+TEST_CASE("Measure with edges selected keeps their total length as a parameter, which the Parameters list shows and a formula can use", "[qt]")
+{
+    SewnRow w;
+    Shelf& shelf = *w.window.shelf();
+    shelf.action(session::SelectionMode::Edge)->trigger();
+    click(w.table(), w.at(15, 40));
+    click(w.table(), w.at(65, 40), Qt::ShiftModifier);
+    REQUIRE(w.window.selectedEdges().size() == 2);
+    shelf.action(Tool::Measure)->trigger();
+
+    REQUIRE(w.doc().parameters().size() == 1);
+    const Param kept = w.doc().parameters()[0];
+    EXPECT((w.doc().get(kept).name == "length1" && w.doc().get(kept).measures.size() == 2 && shelf.tool() == Tool::Select), "two edges are kept as length1, and the tool is done");
+    EXPECT((w.window.helpLine().contains("length1") && w.window.helpLine().contains("2 edges")), "the help line says what was kept, and from what");
+    const double total = evaluate(w.doc())[kept];
+    ValueField* field = w.window.parameters()->field(kept);
+    REQUIRE(field != nullptr);
+    EXPECT((field->isReadOnly() && field->text() == QString::fromStdString(formatValue(total, Unit::Length))), "the list shows the length, which cannot be typed over");
+    EXPECT(field->toolTip().contains("2 edges"), "and says what it is the length of");
+
+    shelf.undo()->trigger();
+    EXPECT((w.doc().parameters().empty() && !canUndo(w)), "one undo step");
+    click(w.table(), w.at(15, 20));  // away from every edge: they are let go
+    REQUIRE(w.window.selectedEdges().empty());
+    shelf.action(Tool::Measure)->trigger();
+    EXPECT((w.doc().parameters().empty() && shelf.tool() == Tool::Measure), "with no edge selected it is the tape for the body");
+}
+
+TEST_CASE("in the edge mode each selected edge shows its length, and several show their total; a click on a label keeps them", "[qt]")
+{
+    SewnRow w;
+    w.window.shelf()->action(session::SelectionMode::Edge)->trigger();
+    w.table()->grab();
+    EXPECT(w.table()->edgeLabels().empty(), "no edge selected, no length");
+    click(w.table(), w.at(15, 40));
+    w.table()->grab();
+    EXPECT(w.table()->edgeLabels().size() == 1, "one edge shows its length");
+    click(w.table(), w.at(65, 40), Qt::ShiftModifier);
+    w.table()->grab();
+    REQUIRE(w.table()->edgeLabels().size() == 3);
+    const QRectF total = w.table()->edgeLabels().back();
+    EXPECT(total.top() >= w.table()->edgeLabels()[1].bottom(), "two edges and under the last of them their total");
+
+    click(w.table(), total.center());
+    EXPECT(w.window.selectedEdges().size() == 2, "a click on the total is not a click away from every edge");
+    click(w.table(), w.at(15, 20));
+    w.table()->grab();
+    EXPECT((w.window.selectedEdges().empty() && w.table()->edgeLabels().empty()), "a click away lets them go, and their lengths");
 }

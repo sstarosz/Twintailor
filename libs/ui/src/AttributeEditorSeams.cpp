@@ -67,7 +67,7 @@ void AttributeEditor::rebuildSeams(const Document& doc, const Result& shapes, st
             if (r.seam == id) return &r;
         return nullptr;
     };
-    const auto edgeName = [&](const SeamSide& side) {
+    const auto edgeName = [&](const PanelEdge& side) {
         const std::string panel = doc.contains(side.panel) ? doc.get(side.panel).name : std::string("a removed panel");
         return QString::fromStdString(nameOf(Reference(side.edge), doc) + " on " + panel);
     };
@@ -86,8 +86,8 @@ void AttributeEditor::rebuildSeams(const Document& doc, const Result& shapes, st
     for (const SeamId id : mine) {
         const Seam& seam = doc.get(id);
         const bool swap = own && !(seam.a.panel == *own);  // this panel's edge first
-        const SeamSide& here = swap ? seam.b : seam.a;
-        const SeamSide& there = swap ? seam.a : seam.b;
+        const PanelEdge& here = swap ? seam.b : seam.a;
+        const PanelEdge& there = swap ? seam.a : seam.b;
         const SeamResult* sewn = sewnOf(id);
         Shown row{.id = id,
                   .partner = !own                  ? panelName(here.panel) + "  ↔  " + panelName(there.panel)

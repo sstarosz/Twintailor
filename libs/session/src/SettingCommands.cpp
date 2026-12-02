@@ -86,11 +86,12 @@ std::expected<Nothing, std::string> SetParticleDistance::apply(Document& doc, co
 std::expected<AddParameter::Done, std::string> AddParameter::apply(Document& doc, const Result&) const {
     std::string chosen = name;
     if (chosen.empty()) {
-        chosen = firstFreeNumbered("p", 1, [&](const std::string& free) { return nameTaken(doc, free); });
+        chosen = firstFreeNumbered(measures.empty() ? "p" : "length", 1, [&](const std::string& free) { return nameTaken(doc, free); });
     } else if (std::string why = nameProblem(doc, chosen, "parameter"); !why.empty()) {
         return std::unexpected(std::move(why));
     }
-    return Done{doc.add(Parameter{.name = chosen, .value = value, .unit = unit})};
+    if (measures.empty()) return Done{doc.add(Parameter{.name = chosen, .value = value, .unit = unit})};
+    return Done{doc.add(Parameter{.name = chosen, .value = 0, .unit = Unit::Length, .measures = measures})};
 }
 
 std::expected<Nothing, std::string> RenameParameter::apply(Document& doc, const Result&) const {
