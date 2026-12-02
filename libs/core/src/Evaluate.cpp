@@ -392,7 +392,7 @@ private:
             return;
         }
         const InternalLine line = whole.line(cut->along);
-        const outline::Problem problem = outline::cut(whole, line.start, line.end, cut->keep != Cut::Side::Left,
+        const outline::Problem problem = outline::cut(whole, line.start, line.end, line.bulge, cut->keep != Cut::Side::Left,
                                                       offcut.of.edge(), offcut.of.start(), offcut.of.end());
         if (problem) error(op, *problem);
         else pattern = std::move(whole);
@@ -452,9 +452,14 @@ private:
             return;
         }
         const OpRef<LineBetween> names(op);
+        const InternalLine drawn{names.line(), start, end, names.start(), names.end(), value[4]};
+        if (!outline::lineStaysInside(pattern, drawn)) {
+            error(op, "the line leaves the panel: bend it less, or move its ends, so that it stays inside");
+            return;
+        }
         pattern.points.push_back({names.start(), start, line.from, startOffset});
         pattern.points.push_back({names.end(), end, line.to, endOffset});
-        pattern.lines.push_back({names.line(), start, end, names.start(), names.end()});
+        pattern.lines.push_back(drawn);
     }
 
     void apply(const Cut& cut, const std::vector<double>&, OpId op, bool first, Pattern& pattern) {
@@ -466,7 +471,7 @@ private:
         const InternalLine line = pattern.line(cut.along);
         const OpRef<Cut> names(op);
         attempt(pattern, op, [&](Pattern& changed) {
-            return outline::cut(changed, line.start, line.end, cut.keep == Cut::Side::Left, names.edge(), names.start(), names.end());
+            return outline::cut(changed, line.start, line.end, line.bulge, cut.keep == Cut::Side::Left, names.edge(), names.start(), names.end());
         });
     }
 

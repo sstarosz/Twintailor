@@ -25,7 +25,7 @@ void TableView::choose(std::optional<Choice> choice) {
                 for (const InnerPoint& point : placed.points) now->push_back({Reference(point.name), {point.position}});
                 break;
             case Choice::Kind::Line:
-                for (const InternalLine& line : placed.lines) now->push_back({Reference(line.name), {line.start, line.end}});
+                for (const InternalLine& line : placed.lines) now->push_back({Reference(line.name), linePoints(line)});
                 break;
             }
         }

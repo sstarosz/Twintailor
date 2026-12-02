@@ -914,6 +914,80 @@ TEST_CASE("a line starts anywhere inside a panel, a second one starts from where
     EXPECT_NEAR((fromCorner()), (7.5), "one undo puts it back");
 }
 
+TEST_CASE("the Curve tool bends a line, its handle is dragged, and Cut along it leaves a curved edge", "[qt]")
+{
+    Table w;
+    TableView* table = w.table();
+    const PanelId plain = w.panel("plain");
+    const Vec2 bottomLeft = w.corner(plain, -1, -1), bottomRight = w.corner(plain, 1, -1), topLeft = w.corner(plain, -1, 1), topRight = w.corner(plain, 1, 1);
+    const auto shape = [&]() -> const Pattern& { return w.window.session().editor().shapes()[plain]; };
+
+    choose(w, Tool::Line);
+    click(table, table->toScreen(between(bottomLeft, topLeft, 0.5)));
+    click(table, table->toScreen(between(bottomRight, topRight, 0.5)));
+    REQUIRE((shape().lines.size() == 1));
+    const LineRef line = shape().lines.front().name;
+    EXPECT((std::abs(shape().line(line).bulge) < 1e-9), "a line starts straight");
+
+    choose(w, Tool::Curve);
+    EXPECT((w.window.helpLine().contains("or a line")), "the Curve tool says it takes a line too");
+    click(table, table->toScreen(Vec2{(bottomLeft.x + bottomRight.x) / 2 - 7.0, (bottomLeft.y + topLeft.y) / 2}));
+    EXPECT((std::abs(shape().line(line).bulge) > 0.4 && w.window.shelf()->action(Tool::Select)->isChecked()), "a click on it bends it a little and Select is back");
+
+    const Vec2 middle = pointOnLine(shape().line(line), 0.5) + w.doc().get(plain).at;
+    const QPointF handle = table->toScreen(middle);
+    const double usual = shape().line(line).bulge;
+    drag(table, handle, by(handle, table, 0, 3));
+    const double bulged = shape().line(line).bulge;
+    EXPECT((bulged > usual - 3.5 && bulged < usual - 2.5), "dragging the handle in its middle 3 cm up makes the bulge 3 cm less");
+    w.window.shelf()->undo()->trigger();
+    EXPECT((std::abs(shape().line(line).bulge - usual) < 0.01), "one undo takes the drag back");
+    drag(table, handle, by(handle, table, 0, -30));
+    EXPECT((shape().lines.size() == 1 && shape().line(line).bulge <= usual + 0.01), "pulled out of the panel it stays where it was: the line cannot leave the panel");
+    for (const auto& edge : shape().edges) EXPECT((std::isfinite(shape().length(edge.name))), "and the outline is whole");
+
+    choose(w, Tool::Cut);
+    click(table, table->toScreen(Vec2{(topLeft.x + topRight.x) / 2, topLeft.y - 1.0}));
+    REQUIRE(lastIs<Cut>(w.doc(), plain));
+    const OpRef<Cut> cut(w.doc().operations(plain).back());
+    EXPECT((shape().contains(cut.edge()) && shape().edge(cut.edge()).arc.has_value()), "cutting along the curved line leaves a curved edge");
+}
+
+TEST_CASE("after a split the handle of the line, which is now the edge, follows the pointer and stays where it is put", "[qt]")
+{
+    Table w;
+    TableView* table = w.table();
+    const PanelId plain = w.panel("plain");
+    const Vec2 bottomLeft = w.corner(plain, -1, -1), bottomRight = w.corner(plain, 1, -1), topLeft = w.corner(plain, -1, 1), topRight = w.corner(plain, 1, 1);
+    const auto shape = [&]() -> const Pattern& { return w.window.session().editor().shapes()[plain]; };
+    const Vec2 leftMiddle = between(bottomLeft, topLeft, 0.5), rightMiddle = between(bottomRight, topRight, 0.5);
+
+    choose(w, Tool::Line);
+    click(table, table->toScreen(leftMiddle));
+    click(table, table->toScreen(rightMiddle));
+    REQUIRE((shape().lines.size() == 1));
+    const LineRef line = shape().lines.front().name;
+    choose(w, Tool::Split);
+    click(table, table->toScreen(between(leftMiddle, rightMiddle, 0.5)));
+    REQUIRE((w.doc().panels().size() == 3));
+    choose(w, Tool::Select);
+    w.window.select(plain);
+
+    // The kept piece is the one above; its bottom edge is the line. Pull the middle up 2 cm, then to 3 cm,
+    // measured from the middle of the straight line between its ends (the split may have moved the panel).
+    const Vec2 placed = w.doc().get(plain).at;  // the panel's own coordinates, on the table
+    const auto middleOnTable = [&] { return pointOnLine(shape().line(line), 0.5) + placed; };
+    const Vec2 chord = (shape().line(line).start + shape().line(line).end) * 0.5 + placed;
+    for (const double up : {2.0, 3.0}) {
+        const Vec2 now = middleOnTable();
+        drag(table, table->toScreen(now), table->toScreen({now.x, chord.y + up}));
+        INFO("pulled to " << up << " cm: the middle is at " << middleOnTable().y - chord.y << ", the bulge " << shape().line(line).bulge);
+        EXPECT((std::abs(middleOnTable().y - chord.y - up) < 0.15), "the middle of the line is where it was pulled to");
+        EXPECT((std::abs(shape().line(line).bulge + up) < 0.15), "so its bulge is that far to the left of left-to-right, which is up");
+    }
+    EXPECT((shape().lines.size() == 1), "no line is made or lost");
+}
+
 TEST_CASE("Sew joins two edges once; Mirror reflects a panel across a straight edge", "[qt]")
 {
     Table w;

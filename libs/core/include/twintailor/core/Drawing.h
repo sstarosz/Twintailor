@@ -18,6 +18,14 @@ std::vector<Vec2> outlinePoints(const Pattern& pattern, double tolerance = 0.01_
 // One edge as points from its start to its end, both included.
 std::vector<Vec2> edgePoints(const Pattern& pattern, const Edge& edge, double tolerance = 0.01_cm);
 
+// An internal line as points from its start to its end, both included: its two ends
+// when it is straight, an arc broken into straight pieces no further than `tolerance`
+// from the true curve when it bulges.
+std::vector<Vec2> linePoints(const InternalLine& line, double tolerance = 0.01_cm);
+
+// The point `t` of the way along an internal line (0 its start, 1 its end), on the line itself.
+Vec2 pointOnLine(const InternalLine& line, double t);
+
 // The point halfway along an edge, on the edge itself.
 Vec2 midpoint(const Pattern& pattern, const Edge& edge);
 

@@ -1118,3 +1118,118 @@ TEST_CASE("a cut keeps the lines inside what is left: one wholly outside goes, o
     EXPECT((both[piece].contains(right.line()) && !both[piece].contains(left.line())), "the offcut has the line on its side, and not the other");
     EXPECT_NEAR((both[piece].line(across.line()).start.x - both[piece].position(rect.bottomRight()).x), (-20.0), "and the other part of the line across");
 }
+
+TEST_CASE("a line may bulge: an arc through its ends, rising to the right of its direction")
+{
+    Document doc;
+    const PanelId panel = doc.add(Panel{.name = "panel"});
+    const OpRef<Rect> rect = doc.add(panel, Rect{.width = 40_cm, .height = 20_cm});
+    const OpRef<LineBetween> line = doc.add(panel, LineBetween{.from = rect.bottomLeft(), .fromOffset = {0_cm, 10_cm}, .to = rect.bottomRight(), .toOffset = {0_cm, 10_cm}, .bulge = 3_cm});
+    const OpRef<LineBetween> straight = doc.add(panel, LineBetween{.from = rect.bottomLeft(), .to = rect.topRight()});
+    const Result result = evaluate(doc);
+    REQUIRE((result.ok()));
+    const Pattern& shape = result[panel];
+    const InternalLine& made = shape.line(line.line());
+    EXPECT_NEAR((made.bulge), (3.0), "the line keeps how far it bulges");
+    EXPECT_NEAR((pointOnLine(made, 0.5).y), (shape.position(rect.bottomLeft()).y + 10.0 - 3.0), "halfway it is 3 cm to the right of left-to-right, which is down");
+    EXPECT_NEAR((pointOnLine(made, 0.5).x), (20.0), "in the middle");
+    EXPECT((pointOnLine(made, 0.0) == made.start && pointOnLine(made, 1.0) == made.end), "and it begins and ends where the line does");
+    const std::vector<Vec2> drawn = linePoints(made);
+    EXPECT((drawn.size() > 3 && drawn.front() == made.start && drawn.back() == made.end), "drawn as many pieces, from one end to the other");
+    EXPECT((linePoints(shape.line(straight.line())).size() == 2), "a straight one is its two ends");
+}
+
+TEST_CASE("a cut along a curved line leaves a curved edge, the same on both pieces")
+{
+    Document doc;
+    const PanelId kept = doc.add(Panel{.name = "kept"});
+    const OpRef<Rect> rect = doc.add(kept, Rect{.width = 40_cm, .height = 20_cm});
+    const auto drawn = lineOnEdges(doc, kept, EdgePoint{rect.left(), 0.5}, EdgePoint{rect.right(), 0.5});
+    doc.set(drawn.line, &LineBetween::bulge, Expr(4_cm));
+    const OpRef<Cut> cut = doc.add(kept, Cut{.along = drawn.line.line(), .keep = Cut::Side::Left});
+    const PanelId removed = doc.add(Panel{.name = "removed"});
+    doc.add(removed, Offcut{.of = cut});
+
+    const Result result = evaluate(doc);
+    REQUIRE((result.ok()));
+    const Edge& keptEdge = result[kept].edge(cut.edge());
+    const Edge& removedEdge = result[removed].edge(cut.edge());
+    REQUIRE((keptEdge.arc && removedEdge.arc));
+    EXPECT_NEAR((std::abs(keptEdge.arc->sweep)), (std::abs(removedEdge.arc->sweep)), "both pieces have the same curve");
+    EXPECT((keptEdge.arc->sweep * removedEdge.arc->sweep < 0.0), "walked the other way round");
+    EXPECT_NEAR((result[kept].length(cut.edge())), (result[removed].length(cut.edge())), "and are the same length");
+    EXPECT((result[kept].length(cut.edge()) > 40.0), "longer than the straight line between the sides");
+    // Looking from left to right, the line bulges down: the part kept on the left of it (up) is smaller at the middle.
+    EXPECT_NEAR((midpoint(result[kept], keptEdge).y), (10.0 - 4.0), "the middle of the cut edge is the middle of the line");
+    EXPECT_NEAR((midpoint(result[removed], removedEdge).y), (10.0 - 4.0), "on the other piece too");
+}
+
+TEST_CASE("a curved line is scaled and mirrored with its panel, and cut short by a cut across it along the same circle")
+{
+    Document doc;
+    const PanelId panel = doc.add(Panel{.name = "panel"});
+    const OpRef<Rect> rect = doc.add(panel, Rect{.width = 40_cm, .height = 20_cm});
+    const OpRef<LineBetween> curved = doc.add(panel, LineBetween{.from = rect.bottomLeft(), .fromOffset = {10_cm, 8_cm}, .to = rect.bottomLeft(), .toOffset = {30_cm, 8_cm}, .bulge = 5_cm});
+    const OpRef<Scale> scale = doc.add(panel, Scale{.x = 2.0, .y = 2.0});
+    const PanelId twin = doc.add(Panel{.name = "twin"});
+    doc.add(twin, Instance{.source = panel, .mirrored = true});
+    Result result = evaluate(doc);
+    REQUIRE((result.ok()));
+    EXPECT_NEAR((result[panel].line(curved.line()).bulge), (10.0), "an even scale scales the bulge");
+    EXPECT_NEAR((result[twin].line(curved.line()).bulge), (-10.0), "a mirror image bulges the other way round");
+    doc.set(scale, &Scale::x, Expr(1.0));
+    doc.set(scale, &Scale::y, Expr(1.0));
+
+    // A cut across it: only the part on the kept side stays, on the same circle.
+    const auto across = lineOnEdges(doc, panel, EdgePoint{rect.bottom(), 0.5}, EdgePoint{rect.top(), 0.5});
+    doc.add(panel, Cut{.along = across.line.line(), .keep = Cut::Side::Left});
+    result = evaluate(doc);
+    REQUIRE((result.ok()));
+    const InternalLine& cutShort = result[panel].line(curved.line());
+    const auto radiusOf = [](const InternalLine& line) {
+        const double chord = length(line.end - line.start);
+        return (chord * chord / 4.0 + line.bulge * line.bulge) / (2.0 * std::abs(line.bulge));
+    };
+    const double whole = (100.0 + 25.0) / (2.0 * 5.0);
+    EXPECT((std::abs(radiusOf(cutShort) - whole) < 1e-6), "what is left of it is part of the same circle");
+    EXPECT((length(cutShort.end - cutShort.start) < 20.0 - 1e-6), "shorter than the whole line");
+}
+
+TEST_CASE("a cut along a curved line leaves the line as it was, on both pieces")
+{
+    Document doc;
+    const PanelId kept = doc.add(Panel{.name = "kept"});
+    const OpRef<Rect> rect = doc.add(kept, Rect{.width = 47_cm, .height = 30_cm});
+    const auto drawn = lineOnEdges(doc, kept, EdgePoint{rect.left(), 0.5}, EdgePoint{rect.right(), 0.5});
+    doc.set(drawn.line, &LineBetween::bulge, Expr(4_cm));
+    const OpRef<Cut> cut = doc.add(kept, Cut{.along = drawn.line.line(), .keep = Cut::Side::Left});
+    const PanelId removed = doc.add(Panel{.name = "removed"});
+    doc.add(removed, Offcut{.of = cut});
+
+    const Result result = evaluate(doc);
+    REQUIRE((result.ok()));
+    for (const PanelId piece : {kept, removed}) {
+        const InternalLine& line = result[piece].line(drawn.line.line());
+        EXPECT_NEAR((line.bulge), (4.0), "the line is as bent as it was drawn");
+        EXPECT_NEAR((length(line.end - line.start)), (47.0), "and as long");
+    }
+}
+
+TEST_CASE("a line that leaves the panel is a problem of its layer, and is not drawn")
+{
+    Document doc;
+    const PanelId panel = doc.add(Panel{.name = "panel"});
+    const OpRef<Rect> rect = doc.add(panel, Rect{.width = 40_cm, .height = 10_cm});
+    const OpRef<LineBetween> inside = doc.add(panel, LineBetween{.from = rect.bottomLeft(), .fromOffset = {0_cm, 5_cm}, .to = rect.bottomRight(), .toOffset = {0_cm, 5_cm}, .bulge = 4_cm});
+    const OpRef<LineBetween> outside = doc.add(panel, LineBetween{.from = rect.bottomLeft(), .fromOffset = {0_cm, 5_cm}, .to = rect.bottomRight(), .toOffset = {0_cm, 5_cm}, .bulge = 9_cm});
+    const OpRef<LineBetween> along = doc.add(panel, LineBetween{.from = rect.bottomLeft(), .to = rect.bottomRight()});
+
+    const Result result = evaluate(doc);
+    EXPECT((!result.failed(inside) && result[panel].contains(inside.line())), "an arc that stays inside is drawn");
+    EXPECT((!result.failed(along) && result[panel].contains(along.line())), "a line along an edge is on the outline, not outside it");
+    EXPECT((result.failed(outside) && !result[panel].contains(outside.line())), "an arc that goes out of the panel is a problem, and is not drawn");
+    std::string said;
+    for (const Error& error : result.errors)
+        if (const OpId* where = std::get_if<OpId>(&error.where); where && *where == OpId(outside)) said = error.message;
+    EXPECT((said.find("leaves the panel") != std::string::npos), "and the layer says that it leaves the panel");
+}

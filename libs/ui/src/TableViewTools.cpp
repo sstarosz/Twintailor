@@ -39,6 +39,16 @@ std::optional<TableView::Offer> TableView::offerAt(QPointF screen) const {
                     }
                 }
             }
+        // The Curve tool bends a line of the Line tool too.
+        if (tool_ == Tool::Curve)
+            for (const Drawn& d : drawn_)
+                for (const InternalLine& line : d.pattern.lines) {
+                    if (!line.startCorner) continue;
+                    if (const double off = pixelsFrom(screen, linePoints(line)); off < nearest) {
+                        nearest = off;
+                        best = Offer{.panel = d.panel, .line = line.name};
+                    }
+                }
         return best;
 
     case Tool::Point:
@@ -102,11 +112,17 @@ std::optional<TableView::Offer> TableView::offerAt(QPointF screen) const {
                     return nearest && length(nearest->position - end) < 1e-5;
                 };
                 if (!onOutline(line.start) || !onOutline(line.end)) continue;
-                const double off = pixelsFrom(screen, std::array{line.start, line.end});
+                const std::vector<Vec2> shape = linePoints(line);
+                const double off = pixelsFrom(screen, shape);
                 if (off >= nearest) continue;
                 nearest = off;
                 // The pointer's side of the line is cut away; looking along the line, left is where the turn is positive.
-                const double side = (line.end.x - line.start.x) * (at.y - line.start.y) - (line.end.y - line.start.y) * (at.x - line.start.x);
+                // For a curved line, the side of the piece of it nearest the pointer.
+                std::size_t piece = 0;
+                for (std::size_t k = 1; k + 1 < shape.size(); ++k)
+                    if (distanceToSegment(at, shape[k], shape[k + 1]) < distanceToSegment(at, shape[piece], shape[piece + 1])) piece = k;
+                const Vec2 from = shape[piece], to = shape[piece + 1];
+                const double side = (to.x - from.x) * (at.y - from.y) - (to.y - from.y) * (at.x - from.x);
                 best = Offer{.panel = d.panel, .line = line.name, .keep = side > 0 ? Cut::Side::Right : Cut::Side::Left};
             }
         }
@@ -156,6 +172,7 @@ void TableView::pressWithTool(QPointF screen, bool snapping) {
                 emit gestured(session::DrawLine{first.panel, first.place, *offer->place});
             }
         } else if (offer->line) {
+            if (tool_ == Tool::Curve) emit gestured(session::BendLineAt{offer->panel, *offer->line});
             if (tool_ == Tool::Cut) emit gestured(session::CutAway{offer->panel, *offer->line, offer->keep});
             if (tool_ == Tool::Split) emit gestured(session::SplitAt{offer->panel, *offer->line});
         } else if (!offer->note.isEmpty()) {
@@ -222,7 +239,7 @@ void TableView::paintTool(QPainter& p) const {
         if (offer_->edge) p.drawPolyline(polyline(*d, *offer_->edge));
         if (offer_->line)
             for (const InternalLine& line : d->pattern.lines)
-                if (line.name == *offer_->line) p.drawLine(toScreen(line.start), toScreen(line.end));
+                if (line.name == *offer_->line) p.drawPolyline(onScreen(linePoints(line)));
         if (offer_->place) {
             p.setPen(Qt::NoPen);
             p.setBrush(theme::offered);

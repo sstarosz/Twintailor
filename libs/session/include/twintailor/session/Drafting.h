@@ -135,6 +135,18 @@ struct BendEdge {
     PanelId panel;
     EdgeRef edge;
 };
+// A click on an internal line with the Curve tool: it bends a little, and its handle is shown.
+struct BendLineAt {
+    PanelId panel;
+    LineRef line;
+};
+// The handle in the middle of an internal line dragged: the line bulges through `to`, on the table.
+struct MoveLineBend {
+    PanelId panel;
+    LineRef line;
+    Vec2 to;
+    DragPhase phase{};
+};
 // A place a click means on a panel: a corner or the end of a line that is there, a place on an edge, or a
 // place inside the panel, in table coordinates.
 using ClickedPlace = std::variant<CornerRef, OutlinePoint, Vec2>;
@@ -264,7 +276,7 @@ struct PlaceAgain {
 // taken back, and what is left of it, until the next Begin, does nothing.
 struct CancelDrag {};
 
-using Gesture = std::variant<SelectPanel, MovePanel, MoveCorner, MoveHandle, DrawRect, DrawCircle, PlaceRing, BendEdge,
+using Gesture = std::variant<SelectPanel, MovePanel, MoveCorner, MoveHandle, DrawRect, DrawCircle, PlaceRing, BendEdge, BendLineAt, MoveLineBend,
                              DrawLine, CutAway, SplitAt, MirrorAcross, EditLength, UseShapeLength, RotatePanel, SelectCorners, SewEdges, AddPointOn,
                              ScalePanel, MoveInSpace, TurnInSpace, AddBeside, DeletePanel, DeleteSelection, CopySelection, DuplicateSelection, PastePanel, SelectPanels,
                              SewAsSource, SelectEdges, SelectSeams, ChooseMode, MeasureAt, PlaceAgain, CancelDrag>;
@@ -349,6 +361,8 @@ private:
     Outcome on(Session&, const DrawCircle&);
     Outcome on(Session&, const PlaceRing&);
     Outcome on(Session&, const BendEdge&);
+    Outcome on(Session&, const BendLineAt&);
+    Outcome on(Session&, const MoveLineBend&);
     Outcome on(Session&, const AddPointOn&);
     Outcome on(Session&, const DrawLine&);
     Outcome on(Session&, const CutAway&);
@@ -393,7 +407,7 @@ private:
     // The new panel becomes the selection.
     void draw(Session&, const AddPanel&, Outcome&);
     bool draggingCorners_ = false;  // a drag of corners that began with one that can move
-    bool draggingHandle_ = false;   // the same for a curve's handle
+    bool draggingHandle_ = false;   // the same for a curve's handle, or the bend of a line
     // A drag of panels, on the table or in space: those it takes along, and where
     // the one taken hold of was on the table as it began.
     struct Carried {

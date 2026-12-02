@@ -96,4 +96,21 @@ Outcome Drafting::on(Session& session, const MoveHandle& g) {
     return outcome;
 }
 
+Outcome Drafting::on(Session& session, const MoveLineBend& g) {
+    Outcome outcome;
+    const Document& doc = session.document();
+    if (!doc.contains(g.panel)) return outcome;
+    if (g.phase == DragPhase::Begin) {
+        // Whether it can be bent at all: drawn by the Line tool, and not by a formula.
+        const LineBetween* between = doc.contains(g.line.op) ? std::get_if<LineBetween>(&doc.get(g.line.op)) : nullptr;
+        const bool formula = between && !asNumber(between->bulge);
+        draggingHandle_ = between && !formula;
+        if (!between) outcome.notice = "This line was drawn by another layer, so it stays straight.";
+        if (formula) outcome.notice = "Locked: this line's bulge comes from a formula. Change the formula in its layer.";
+    }
+    if (!draggingHandle_) return outcome;
+    taken(session.preview(dragIn(session), BendLine{g.panel, g.line, inOwn(doc, g.panel, g.to)}), outcome);
+    return outcome;
+}
+
 } // namespace twintailor::session

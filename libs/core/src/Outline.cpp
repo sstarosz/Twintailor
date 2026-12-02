@@ -153,7 +153,14 @@ Problem scale(Pattern& pattern, double x, double y) {
     const std::optional<Bounds> box = bounds(pattern);
     if (!box) return std::nullopt;
     const Vec2 middle = box->middle();
+    std::vector<double> sweeps;  // each curved line turns through the same angle between its moved ends
+    for (const InternalLine& line : pattern.lines) {
+        const std::optional<Arc> arc = arcFromBulge(line.start, line.end, line.bulge);
+        sweeps.push_back(arc ? arc->sweep : 0.0);
+    }
     forEachPoint(pattern, [&](Vec2& p) { p = {middle.x + (p.x - middle.x) * x, middle.y + (p.y - middle.y) * y}; });
+    for (std::size_t i = 0; i < sweeps.size(); ++i)
+        if (sweeps[i] != 0.0) pattern.lines[i].bulge = length(pattern.lines[i].end - pattern.lines[i].start) / 2.0 * std::tan(radians(sweeps[i]) / 4.0);
     for (InnerPoint& point : pattern.points) point.offset = {point.offset.x * x, point.offset.y * y};  // the end of a line stays as far from its corner, scaled too
     for (Edge& e : pattern.edges) {
         if (!e.arc) continue;
@@ -208,36 +215,60 @@ std::optional<double> crossing(Vec2 a, Vec2 b, Vec2 c, Vec2 d) {
 
 } // namespace
 
+namespace {
+
+// Whether a point is inside the outline `loop` of the pattern, or on it.
+bool insideOrOn(const Pattern& pattern, const std::vector<Vec2>& loop, Vec2 p) {
+    for (std::size_t i = 0; i < loop.size(); ++i)
+        if (distanceToSegment(p, loop[i], loop[(i + 1) % loop.size()]) < 1e-5) return true;
+    return encloses(pattern, p);
+}
+
+} // namespace
+
+bool lineStaysInside(const Pattern& pattern, const InternalLine& line) {
+    const std::vector<Vec2> loop = outlinePoints(pattern);
+    if (loop.size() < 3) return false;
+    return std::ranges::all_of(linePoints(line), [&](Vec2 p) { return insideOrOn(pattern, loop, p); });
+}
+
 void keepLinesInside(Pattern& pattern) {
     const std::vector<Vec2> loop = outlinePoints(pattern);
     if (loop.size() < 3) return;
-    const auto onOutline = [&](Vec2 p) {
-        for (std::size_t i = 0; i < loop.size(); ++i)
-            if (distanceToSegment(p, loop[i], loop[(i + 1) % loop.size()]) < 1e-5) return true;
-        return false;
-    };
-    const auto within = [&](Vec2 p) { return onOutline(p) || encloses(pattern, p); };
+    const auto within = [&](Vec2 p) { return insideOrOn(pattern, loop, p); };
 
     std::vector<CornerRef> gone;
     std::vector<InternalLine> kept;
     for (InternalLine line : pattern.lines) {
+        // Where along the line (0 to 1) it meets the outline; a curved line is met in each of its pieces.
+        const std::vector<Vec2> shape = linePoints(line);
+        // A line wholly inside, or lying on the new edge (the one the cut was made along), is as it was.
+        if (std::ranges::all_of(shape, within)) {
+            kept.push_back(std::move(line));
+            continue;
+        }
+        const auto pieces = static_cast<double>(shape.size() - 1);
         std::vector<double> marks{0.0, 1.0};
-        for (std::size_t i = 0; i < loop.size(); ++i)
-            if (const std::optional<double> t = crossing(line.start, line.end, loop[i], loop[(i + 1) % loop.size()])) marks.push_back(*t);
+        for (std::size_t k = 0; k + 1 < shape.size(); ++k)
+            for (std::size_t i = 0; i < loop.size(); ++i)
+                if (const std::optional<double> t = crossing(shape[k], shape[k + 1], loop[i], loop[(i + 1) % loop.size()]))
+                    marks.push_back((static_cast<double>(k) + *t) / pieces);
         std::ranges::sort(marks);
         // The longest stretch of the line that is inside the outline.
         double from = 0.0, to = 0.0;
         for (std::size_t i = 0; i + 1 < marks.size(); ++i) {
             const double middle = (marks[i] + marks[i + 1]) / 2.0;
-            if (marks[i + 1] - marks[i] > 1e-9 && within(line.start + (line.end - line.start) * middle) && marks[i + 1] - marks[i] > to - from)
-                from = marks[i], to = marks[i + 1];
+            if (marks[i + 1] - marks[i] > 1e-9 && within(pointOnLine(line, middle)) && marks[i + 1] - marks[i] > to - from) from = marks[i], to = marks[i + 1];
         }
         if (to - from < 1e-9) {
             if (line.startCorner) gone.push_back(*line.startCorner);
             if (line.endCorner) gone.push_back(*line.endCorner);
             continue;
         }
-        const Vec2 start = line.start + (line.end - line.start) * from, end = line.start + (line.end - line.start) * to;
+        const Vec2 start = pointOnLine(line, from), end = pointOnLine(line, to);
+        // What is left of a curved line is part of the same circle.
+        if (const std::optional<Arc> arc = arcFromBulge(line.start, line.end, line.bulge); arc && (from > 1e-9 || to < 1.0 - 1e-9))
+            line.bulge = length(end - start) / 2.0 * std::tan(radians(arc->sweep * (to - from)) / 4.0);
         // A trimmed end is where the cut left it, no longer where its anchor puts it.
         const auto trimmed = [&](const std::optional<CornerRef>& name, Vec2 now) {
             if (!name) return;
@@ -253,7 +284,7 @@ void keepLinesInside(Pattern& pattern) {
     std::erase_if(pattern.points, [&](const InnerPoint& point) { return std::ranges::contains(gone, point.name); });
 }
 
-Problem cut(Pattern& pattern, Vec2 from, Vec2 to, bool keepLeft,
+Problem cut(Pattern& pattern, Vec2 from, Vec2 to, double bulge, bool keepLeft,
             const EdgeRef& cutEdge, const CornerRef& startCorner, const CornerRef& endCorner) {
     const std::optional<Place> fromPlace = locate(pattern, from);
     if (!fromPlace) return "the line no longer starts on the outline";
@@ -280,6 +311,8 @@ Problem cut(Pattern& pattern, Vec2 from, Vec2 to, bool keepLeft,
     added.name = cutEdge;
     added.start = keepLeft ? start : end;
     added.end = keepLeft ? end : start;
+    // A curved line leaves a curved edge: walked the other way round, the same curve bulges the other way.
+    added.arc = arcFromBulge(pattern.vertices[added.start].position, pattern.vertices[added.end].position, keepLeft ? bulge : -bulge);
     if (keepLeft) kept.insert(kept.begin(), added);
     else kept.push_back(added);
 
@@ -358,6 +391,7 @@ Problem mirror(Pattern& pattern, const EdgeRef& axis, OpId mirrorOp) {
 void flip(Pattern& pattern) {
     forEachPoint(pattern, [](Vec2& p) { p.x = -p.x; });
     for (InnerPoint& point : pattern.points) point.offset.x = -point.offset.x;
+    for (InternalLine& line : pattern.lines) line.bulge = -line.bulge;
     // The outline stays counter-clockwise: it is walked the other way round.
     std::ranges::reverse(pattern.edges);
     for (Edge& e : pattern.edges) {

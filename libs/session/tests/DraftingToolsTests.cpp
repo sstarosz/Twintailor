@@ -222,3 +222,49 @@ TEST_CASE("a click inside a panel on the table starts or ends a line there, as a
     EXPECT((!onward.refused && session.editor().shapes()[panel].lines.size() == 2 && session.editor().shapes()[panel].vertices.size() == 5),
            "a line from the end of the first to a place on an edge, which gets a corner");
 }
+
+TEST_CASE("the Curve tool bends a line a little, a drag of its handle shapes it as one undo step, and a formula's bulge is not dragged")
+{
+    Document doc;
+    const PanelId panel = doc.add(Panel{.name = "box", .at = {10, 0}});
+    const OpRef<Rect> rect = doc.add(panel, Rect{.width = 20_cm, .height = 10_cm});
+    const OpRef<LineBetween> line = doc.add(panel, LineBetween{.from = rect.bottomLeft(), .fromOffset = {4_cm, 5_cm}, .to = rect.bottomLeft(), .toOffset = {16_cm, 5_cm}});
+    const Param amount = doc.add(Parameter{.name = "amount", .value = 1_cm});
+    const OpRef<LineBetween> driven = doc.add(panel, LineBetween{.from = rect.bottomLeft(), .fromOffset = {4_cm, 8_cm}, .to = rect.bottomLeft(), .toOffset = {16_cm, 8_cm}, .bulge = amount});
+    Session session(doc, Threading::OneStepPerAdvance);
+    Drafting drafting;
+    const auto bulge = [&](OpRef<LineBetween> of) { return session.editor().shapes()[panel].line(of.line()).bulge; };
+
+    drafting.use(Tool::Curve);
+    const Outcome first = drafting.handle(session, BendLineAt{panel, line.line()});
+    EXPECT((!first.refused && drafting.tool == Tool::Select && std::abs(bulge(line) - 2.0) < 1e-9), "a click bends it a gentle sixth of its length, and Select is back for the handle");
+    const Outcome again = drafting.handle(session, BendLineAt{panel, line.line()});
+    EXPECT((!again.notice.empty() && std::abs(bulge(line) - 2.0) < 1e-9), "a second click says to drag the handle and bends it no more");
+
+    // The line's middle is at (10 + 10, 5) on the table; the pointer goes 3 cm below it.
+    const auto pull = [&](DragPhase phase, double down, LineRef which) { return drafting.handle(session, MoveLineBend{panel, which, Vec2{20.0, 5.0 - down}, phase}); };
+    pull(DragPhase::Begin, 0.0, line.line());
+    pull(DragPhase::Continue, 3.0, line.line());
+    pull(DragPhase::End, 3.0, line.line());
+    EXPECT_NEAR((bulge(line)), (3.0), "the drag bends the line through the pointer");
+    EXPECT((session.undo() && std::abs(bulge(line) - 2.0) < 1e-9), "and is one undo step");
+
+    const Outcome locked = pull(DragPhase::Begin, 0.0, driven.line());
+    pull(DragPhase::Continue, 3.0, driven.line());
+    pull(DragPhase::End, 3.0, driven.line());
+    EXPECT((!locked.notice.empty() && std::abs(bulge(driven) - 1.0) < 1e-9), "a bulge a formula gives stays, and says why");
+}
+
+TEST_CASE("the Curve tool bends a line near an edge less than usual, so that it stays inside the panel")
+{
+    Document doc;
+    const PanelId panel = doc.add(Panel{.name = "box"});
+    const OpRef<Rect> rect = doc.add(panel, Rect{.width = 20_cm, .height = 10_cm});
+    const OpRef<LineBetween> low = doc.add(panel, LineBetween{.from = rect.bottomLeft(), .fromOffset = {4_cm, 1_cm}, .to = rect.bottomLeft(), .toOffset = {16_cm, 1_cm}});
+    Session session(doc, Threading::OneStepPerAdvance);
+    Drafting drafting;
+    drafting.use(Tool::Curve);
+    const Outcome bent = drafting.handle(session, BendLineAt{panel, low.line()});
+    const double bulge = session.editor().shapes()[panel].line(low.line()).bulge;
+    EXPECT((!bent.refused && bulge > 0.4 && bulge < 1.01), "the usual 2 cm would go through the bottom edge, so it is bent 1 cm");
+}
