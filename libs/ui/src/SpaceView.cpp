@@ -290,6 +290,7 @@ std::vector<render::Surface> SpaceView::overlay(const render::View& view) const 
     if (const std::optional<render::Gizmo> shown = gizmo())
         render::addGizmo(front, *shown, view, carrying_ && carrying_->byGizmo ? std::optional(carrying_->handle) : hovered_);
     render::addLabels(front, scene_->labels, view, pixelScale());
+    render::addMarkers(front, scene_->markers, view, pixelScale());
     render::addCornerAxes(front, view, pixelScale());
     return front;
 }

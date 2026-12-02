@@ -72,6 +72,9 @@ struct Lines {
     float lift = 0.0F;   // drawn this many cm nearer the eye, on the same spot of the picture, so that a surface they lie on does not cut them
 };
 
+// Where words stand against the place they are for, on the screen.
+enum class Beside { Below, Right };
+
 // Words written on the body, such as a tape's length. Where they stand on the screen
 // depends on the view, so the scene holds only what is written and where it may be
 // (see render/Labels).
@@ -80,6 +83,14 @@ struct Label {
     std::vector<Point> facing{};  // the surface's normals there; written only while all of them face the eye; none: always
     std::string text{};
     Colour colour{};
+    Beside beside = Beside::Below;  // the words stand beside the place, not on it, so that a line through it shows
+};
+
+// A dot on the body, such as the end of a tape along the skin: as big on the screen near and far.
+struct Marker {
+    Point place{};
+    std::optional<Point> facing{};  // the surface's normal there; drawn only while it faces the eye; none: always
+    Colour colour{};
 };
 
 struct Scene {
@@ -87,6 +98,7 @@ struct Scene {
     std::vector<Surface> surfaces;
     std::vector<Lines> lines;
     std::vector<Label> labels;
+    std::vector<Marker> markers;
 };
 
 } // namespace twintailor::render

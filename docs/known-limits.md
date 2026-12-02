@@ -221,9 +221,10 @@ What comes next is in the [roadmap](../ROADMAP.md).
   mesh, and a little more on a coarse one.
 - A measurement that is to be placed again on a new body is used in formulas
   with the length it had, until it is placed.
-- The length written on the body is drawn in front of everything, so where
-  cloth lies over a tape the number still shows over the cloth. It is left out
-  only where the body itself faces away. It reads in centimetres, to a
+- The lengths and the dots on the body are drawn in front of everything, so
+  where cloth lies over a tape the number and the dots still show over the
+  cloth (the line itself is hidden by it). They are left out only where the
+  body itself faces away. It reads in centimetres, to a
   millimetre.
 - The tapes and their lengths are drawn in the 3D view only; the 2D table has
   no body to lay them on.

@@ -58,9 +58,9 @@ Escape gives the spots clicked so far up; another Escape goes back to Select.
 Each click (two, for a tape along the skin) makes a measurement, listed under **Parameters** as `measure1` and
 on, with its length. There it can be renamed, laid the other way (not one
 along the skin, which has no other way to lie), or removed; all of these are
-undo steps. Its tape is drawn on the body in green, on a dark halo so that it shows
-on any colour, with its length written beside it, whichever tool is chosen;
-the one whose row the pointer is on is amber. **View > Measurements** turns
+undo steps. Its tape is drawn on the body in teal, with its length written beside it in
+white, whichever tool is chosen; a tape along the skin has a dot on each spot it
+goes through. The one whose row the pointer is on is amber. **View > Measurements** turns
 all of them off (a Measure tool shows them while it is chosen, to see what is being measured). A click on the
 body works through the cloth on it; with the body hidden there is nothing to
 click. Escape, in the 3D view, goes back to Select.

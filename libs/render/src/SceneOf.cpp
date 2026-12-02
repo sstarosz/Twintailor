@@ -24,9 +24,9 @@ constexpr Colour seamColour{0.18F, 0.46F, 0.98F};
 constexpr Colour openColour{0.92F, 0.22F, 0.18F};  // the window's error red, deeper in the same way
 
 constexpr float seamWidth = 2.0F, selectedSeamWidth = 4.0F;      // a seam's edges, in pixels of the screen's own scale
-constexpr Colour tapeColour{0.25F, 0.92F, 0.55F};
-constexpr Colour haloColour{0.04F, 0.05F, 0.07F, 0.9F};          // under a tape, so that it shows on pale cloth and on a dark body
-constexpr float tapeWidth = 3.5F, litTapeWidth = 5.5F, haloMore = 3.0F;  // the halo is this many pixels wider
+constexpr Colour tapeColour{0.16F, 0.86F, 0.72F};
+constexpr Colour tapeTextColour{1.0F, 1.0F, 1.0F};
+constexpr float tapeWidth = 3.5F, litTapeWidth = 5.5F;
 constexpr float threadWidth = 1.0F;                              // the lines from each particle to the one it is sewn to: thin, so a cross reads
 constexpr float threadAlpha = 0.75F;                             // many lie close together: a little of what is behind shows
 constexpr float seamLift = 0.5F;                             // cm
@@ -123,26 +123,37 @@ const BodyShape::Laid& laidOn(BodyShape& body, const std::vector<SurfaceSpot>& s
     return body.tapes.back();
 }
 
-// The lines of a tape: its loop, or its path, on a dark halo.
+// The lines of a tape: its loop, or its path.
 void addTape(Scene& scene, const BodyShape::Laid& laid, Colour colour, float width) {
     Lines lines{.points = {}, .colour = colour, .width = width, .lift = seamLift};
     const std::size_t pieces = laid.closed ? laid.round.size() : laid.round.size() - std::min<std::size_t>(laid.round.size(), 1);
     for (std::size_t i = 0; i < pieces; ++i) lines.points.insert(lines.points.end(), {laid.round[i], laid.round[(i + 1) % laid.round.size()]});
-    if (lines.points.empty()) return;
-    Lines halo{.points = lines.points, .colour = haloColour, .width = width + haloMore * (width / tapeWidth), .lift = seamLift / 2.0F};
-    scene.lines.push_back(std::move(halo));
-    scene.lines.push_back(std::move(lines));
+    if (!lines.points.empty()) scene.lines.push_back(std::move(lines));
+}
+
+// The way the body faces at a spot.
+Point faceOf(const BodyShape& body, const SurfaceSpot& spot) {
+    if (spot.triangle >= body.of->triangles.size()) return {0.0F, 1.0F, 0.0F};
+    const auto& [a, b, c] = body.of->triangles[spot.triangle];
+    return normalOf(cross(body.of->points[b] - body.of->points[a], body.of->points[c] - body.of->points[a]));
+}
+
+// A dot on every spot a tape along the skin goes through.
+void addEnds(Scene& scene, const BodyShape& body, const std::vector<SurfaceSpot>& spots, Colour colour) {
+    for (const SurfaceSpot& spot : spots)
+        if (const std::optional<Vec3> at = sim::placeOf(*body.of, spot)) scene.markers.push_back({pointOf(*at), faceOf(body, spot), colour});
 }
 
 // Where a tape's length is written: round a loop, anywhere on it; along a path, in its middle by length,
 // where the body must face the eye at both ends of the path.
 Label labelOf(const BodyShape& body, const BodyShape::Laid& laid, double length, Colour colour) {
-    Label label{.places = {}, .facing = {}, .text = std::format("{:.1f} cm", length), .colour = colour};
+    Label label{.places = {}, .facing = {}, .text = std::format("{:.1f} cm", length), .colour = colour, .beside = Beside::Below};
     if (laid.round.empty()) return label;
     if (laid.closed) {
         label.places = laid.round;
         return label;
     }
+    label.beside = Beside::Right;
     double whole = 0.0;
     for (std::size_t i = 0; i + 1 < laid.round.size(); ++i) whole += length3(laid.round[i], laid.round[i + 1]);
     double walked = 0.0;
@@ -158,16 +169,13 @@ Label labelOf(const BodyShape& body, const BodyShape::Laid& laid, double length,
         walked += piece;
     }
     label.places = {middle};
-    for (const SurfaceSpot& spot : {laid.spots.front(), laid.spots.back()}) {
-        if (spot.triangle >= body.of->triangles.size()) continue;
-        const auto& [a, b, c] = body.of->triangles[spot.triangle];
-        label.facing.push_back(normalOf(cross(body.of->points[b] - body.of->points[a], body.of->points[c] - body.of->points[a])));
-    }
+    label.facing = {faceOf(body, laid.spots.front()), faceOf(body, laid.spots.back())};
     return label;
 }
 
-// A line round the body for every measurement asked for that is placed on it, and the spots
-// clicked so far for a tape along the skin.
+// A line round the body for every measurement asked for that is placed on it, with its length
+// written beside it and a dot on each spot of one along the skin; and the spots clicked so far
+// for a tape along the skin.
 void addTapes(Scene& scene, const session::Session& session, const SceneOptions& options, BodyShape& body) {
     const Document& doc = session.document();
     for (const MeasurementId id : doc.measurements()) {
@@ -177,17 +185,13 @@ void addTapes(Scene& scene, const session::Session& session, const SceneOptions&
         const BodyShape::Laid& laid = laidOn(body, measured.spots, measured.lie);
         const Colour colour = lit ? selectedColour : tapeColour;
         addTape(scene, laid, colour, (lit ? litTapeWidth : tapeWidth) * static_cast<float>(options.pixel));
-        if (!laid.round.empty()) scene.labels.push_back(labelOf(body, laid, measured.length, colour));
+        if (laid.round.empty()) continue;
+        scene.labels.push_back(labelOf(body, laid, measured.length, lit ? selectedColour : tapeTextColour));
+        if (!laid.closed) addEnds(scene, body, measured.spots, colour);
     }
     if (options.spotsSoFar.empty()) return;
-    // Each spot marked by a small cross, and the way between them once there are two.
-    Lines marks{.points = {}, .colour = selectedColour, .width = litTapeWidth * static_cast<float>(options.pixel), .lift = seamLift};
-    for (const SurfaceSpot& spot : options.spotsSoFar) {
-        const std::optional<Vec3> at = sim::placeOf(*body.of, spot);
-        if (!at) continue;
-        for (const Vec3 along : {Vec3{0.8, 0.0, 0.0}, Vec3{0.0, 0.8, 0.0}, Vec3{0.0, 0.0, 0.8}}) marks.points.insert(marks.points.end(), {pointOf(*at - along), pointOf(*at + along)});
-    }
-    if (!marks.points.empty()) scene.lines.push_back(std::move(marks));
+    // Each spot marked by a dot, and the way between them once there are two.
+    addEnds(scene, body, options.spotsSoFar, selectedColour);
     if (options.spotsSoFar.size() >= 2) addTape(scene, laidOn(body, options.spotsSoFar, TapeLie::Along), selectedColour, litTapeWidth * static_cast<float>(options.pixel));
 }
 

@@ -6543,7 +6543,7 @@ TEST_CASE("with the Measure tool a click on the body measures round it; the list
     EXPECT((made.lie == TapeLie::Level && made.length > 60.0 && made.length < 70.0), "the avatar is about 64 cm round the waist, under the shirt");
     EXPECT(w.window.helpLine().contains("measure1: " + panel.lengthLabel(waist)->text() + " round, level"), "said on the help line");
     EXPECT((panel.nameField(waist)->text() == "measure1" && !panel.lengthLabel(waist)->text().isEmpty()), "and listed under Parameters");
-    EXPECT((loops() == bare + 2), "its tape lies round the body, on a halo");
+    EXPECT((loops() == bare + 1), "its tape lies round the body");
     EXPECT(!w.window.selected(), "no panel is selected by that");
 
     panel.nameField(waist)->setText("waist");
@@ -6564,13 +6564,13 @@ TEST_CASE("with the Measure tool a click on the body measures round it; the list
 
     space.key(QKeyCombination(Qt::Key_Escape));
     w.window.tick();
-    EXPECT((shelf.tool() == Tool::Select && loops() == bare + 2), "Escape goes back to Select, and the tapes stay");
+    EXPECT((shelf.tool() == Tool::Select && loops() == bare + 1), "Escape goes back to Select, and the tapes stay");
     QWidget* row = panel.nameField(waist)->parentWidget();
     w.window.findChild<QAction*>("measurements")->trigger();  // View > Measurements off
     w.window.tick();
     EXPECT(loops() == bare, "turned off in the View menu, they are put away");
     hoverCard(row, QEvent::Enter);
-    EXPECT(loops() == bare + 2, "the row under the pointer shows its tape even so");
+    EXPECT(loops() == bare + 1, "the row under the pointer shows its tape even so");
     hoverCard(row, QEvent::Leave);
     EXPECT(loops() == bare, "until the pointer leaves");
     w.window.findChild<QAction*>("measurements")->trigger();
@@ -6753,10 +6753,10 @@ TEST_CASE("with Measure along two clicks on the body measure the way along the s
 
     click(hip);
     EXPECT((w.doc().measurements().empty() && w.window.helpLine().contains("1 spot so far")), "the first click only marks the spot");
-    EXPECT(space.scene()->lines.size() == bare + 1, "with a cross on the body");
+    EXPECT((space.scene()->markers.size() == 1 && space.scene()->lines.size() == bare), "with a dot on the body");
     space.key(QKeyCombination(Qt::Key_Escape));
     w.window.tick();
-    EXPECT((shelf.tool() == Tool::MeasureAlong && space.scene()->lines.size() == bare), "Escape gives the spot up and goes on measuring");
+    EXPECT((shelf.tool() == Tool::MeasureAlong && space.scene()->markers.empty()), "Escape gives the spot up and goes on measuring");
 
     click(hip);
     click(knee);
@@ -6768,7 +6768,7 @@ TEST_CASE("with Measure along two clicks on the body measure the way along the s
     EXPECT((panel.nameField(leg)->text() == "measure1" && !panel.lengthLabel(leg)->text().isEmpty()), "listed under Parameters");
     QApplication::processEvents();
     EXPECT(!panel.lieChoice(leg)->isVisibleTo(&panel), "with no other way for it to lie");
-    EXPECT(space.scene()->lines.size() == bare + 2, "its path lies on the body, on a halo");
+    EXPECT((space.scene()->lines.size() == bare + 1 && space.scene()->markers.size() == 2), "its path lies on the body, with a dot at each end");
 
     click(hip);
     click(knee, Qt::ControlModifier);
@@ -6805,12 +6805,12 @@ TEST_CASE("the tapes stay drawn on the body, with their lengths, whichever tool 
     space.release(Qt::LeftButton);
     w.window.tick();
     REQUIRE(w.doc().measurements().size() == 1);
-    EXPECT((space.scene()->lines.size() == bare + 2 && space.scene()->labels.size() == 1), "measured: a tape on a halo, and its length");
+    EXPECT((space.scene()->lines.size() == bare + 1 && space.scene()->labels.size() == 1), "measured: a tape, and its length");
     EXPECT(space.scene()->labels.front().text.ends_with(" cm"), "in centimetres");
 
     shelf.action(Tool::Select)->trigger();
     w.window.tick();
-    EXPECT((space.scene()->lines.size() == bare + 2 && space.scene()->labels.size() == 1), "with Select chosen it stays");
+    EXPECT((space.scene()->lines.size() == bare + 1 && space.scene()->labels.size() == 1), "with Select chosen it stays");
     shelf.action(Tool::Move)->trigger();
     w.window.tick();
     EXPECT(space.scene()->labels.size() == 1, "and with Move");
