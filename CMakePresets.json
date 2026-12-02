@@ -11,12 +11,36 @@
             "cacheVariables": {
                 "CMAKE_CXX_COMPILER": "cl.exe",
                 "VCPKG_TARGET_TRIPLET": "x64-windows",
-                "CMAKE_PREFIX_PATH": "C:/Qt/6.12.0/msvc2022_64"
+                "CMAKE_PREFIX_PATH": "C:/Qt/6.12.0/msvc2022_64",
+                "TWINTAILOR_CLANG_TIDY": "OFF"
             },
             "condition": {
                 "type": "equals",
                 "lhs": "${hostSystemName}",
                 "rhs": "Windows"
+            }
+        },
+        {
+            "name": "x64-win-msvc2026-tidy",
+            "displayName": "clang-tidy's checks on the libraries, without the static analyzer (no tests, no program)",
+            "inherits": "x64-win-msvc2026",
+            "binaryDir": "${sourceDir}/out/build/${presetName}",
+            "cacheVariables": {
+                "TWINTAILOR_CLANG_TIDY": "ON",
+                "TWINTAILOR_BUILD_TESTS": "OFF",
+                "TWINTAILOR_BUILD_EXAMPLES": "OFF",
+                "TWINTAILOR_WINDOW": "OFF"
+            }
+        },
+        {
+            "name": "x64-win-msvc2026-analyze",
+            "displayName": "clang-tidy's static analyzer on the library files changed since origin/main (no tests, no program)",
+            "inherits": "x64-win-msvc2026-tidy",
+            "binaryDir": "${sourceDir}/out/build/${presetName}",
+            "cacheVariables": {
+                "TWINTAILOR_CLANG_TIDY": "OFF",
+                "TWINTAILOR_CLANG_ANALYZER": "CHANGED",
+                "TWINTAILOR_ANALYZE_SINCE": "origin/main"
             }
         }
     ],
@@ -35,6 +59,18 @@
             "name": "x64-win-msvc2026-relwithdebinfo",
             "configurePreset": "x64-win-msvc2026",
             "configuration": "RelWithDebInfo"
+        },
+        {
+            "name": "x64-win-msvc2026-tidy",
+            "displayName": "Check the libraries with clang-tidy's checks (Debug)",
+            "configurePreset": "x64-win-msvc2026-tidy",
+            "configuration": "Debug"
+        },
+        {
+            "name": "x64-win-msvc2026-analyze",
+            "displayName": "Run the static analyzer on the changed library files (Debug)",
+            "configurePreset": "x64-win-msvc2026-analyze",
+            "configuration": "Debug"
         }
     ],
     "testPresets": [
@@ -45,6 +81,9 @@
             "configuration": "Release",
             "output": {
                 "outputOnFailure": true
+            },
+            "execution": {
+                "jobs": 8
             }
         },
         {
@@ -54,6 +93,9 @@
             "configuration": "Release",
             "output": {
                 "outputOnFailure": true
+            },
+            "execution": {
+                "jobs": 8
             },
             "filter": {
                 "exclude": {
@@ -69,6 +111,9 @@
             "output": {
                 "outputOnFailure": true
             },
+            "execution": {
+                "jobs": 8
+            },
             "filter": {
                 "include": {
                     "label": "unit"
@@ -82,6 +127,9 @@
             "configuration": "Release",
             "output": {
                 "outputOnFailure": true
+            },
+            "execution": {
+                "jobs": 8
             },
             "filter": {
                 "include": {

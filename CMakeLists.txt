@@ -19,19 +19,41 @@ option(TWINTAILOR_WINDOW "Build the program that opens a window" ON)
 # out with a compiler that warns about things the project's compilers do not.
 option(TWINTAILOR_WARNINGS_AS_ERRORS "Treat compiler warnings as errors" ON)
 # The libraries are checked by clang-tidy as they are built; its findings count
-# as warnings.
-option(TWINTAILOR_CLANG_TIDY "Check the libraries with clang-tidy" ON)
+# as warnings. Off by default, as it makes a build two to three times slower:
+# the preset x64-win-msvc2026-tidy turns it on, in a build folder of its own,
+# and CI runs that preset as a job of its own (decision 0049). Its static
+# analyzer is left out of these checks: it is most of the time, and is run by
+# itself (decision 0051).
+option(TWINTAILOR_CLANG_TIDY "Check the libraries with clang-tidy, without its static analyzer" OFF)
+# clang-tidy's static analyzer alone, on the libraries: ALL of their sources, or
+# CHANGED, those a change touched since TWINTAILOR_ANALYZE_SINCE (the files of
+# a pull request; also what is not committed yet). Empty: not run. The preset
+# x64-win-msvc2026-analyze asks for CHANGED, in a build folder of its own.
+set(TWINTAILOR_CLANG_ANALYZER "" CACHE STRING "Run clang-tidy's static analyzer on the libraries: ALL, CHANGED, or empty for none")
+set_property(CACHE TWINTAILOR_CLANG_ANALYZER PROPERTY STRINGS "" ALL CHANGED)
+set(TWINTAILOR_ANALYZE_SINCE "origin/main" CACHE STRING "For CHANGED: the commit or branch to count changes from")
 
 # Debug symbols for a release too, in .pdb files that are not part of the
-# package: a crash dump is read with them. They leave the code as fast.
+# package: a crash dump is read with them. They leave the code as fast. The
+# compiler writes them into each object file (/Z7) and the linker makes the
+# .pdb: unlike /Zi, that lets a compile cache keep an object (CI's sccache,
+# decision 0050) and lets files compile side by side without waiting for one
+# shared .pdb.
 if(MSVC)
-    set(CMAKE_MSVC_DEBUG_INFORMATION_FORMAT "$<$<CONFIG:Debug,Release,RelWithDebInfo>:ProgramDatabase>")
+    set(CMAKE_MSVC_DEBUG_INFORMATION_FORMAT "$<$<CONFIG:Debug,Release,RelWithDebInfo>:Embedded>")
     add_link_options("$<$<CONFIG:Release>:/DEBUG;/OPT:REF;/OPT:ICF>")
 endif()
 
 include(cmake/Twintailor.cmake)
-if(TWINTAILOR_CLANG_TIDY)
+if(TWINTAILOR_CLANG_TIDY AND TWINTAILOR_CLANG_ANALYZER)
+    message(FATAL_ERROR "Choose one: TWINTAILOR_CLANG_TIDY (the checks) or TWINTAILOR_CLANG_ANALYZER (the static "
+                        "analyzer). Each has a preset and a build folder of its own.")
+endif()
+if(TWINTAILOR_CLANG_TIDY OR TWINTAILOR_CLANG_ANALYZER)
     twintailor_find_clang_tidy()
+endif()
+if(TWINTAILOR_CLANG_ANALYZER)
+    twintailor_choose_analyzed_sources()
 endif()
 
 if(TWINTAILOR_BUILD_TESTS)

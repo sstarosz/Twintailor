@@ -1,5 +1,7 @@
 # 0029. Core is checked by clang-tidy as it is built
 
+*Where and when it runs is changed by [0049](0049-clang-tidy-has-a-build-of-its-own.md): it is no longer on by default, and has a build of its own.*
+
 **Date:** 28 November 2026
 **Issues/PRs:** none
 

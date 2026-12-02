@@ -26,15 +26,49 @@ sets):
     ctest --preset x64-win-msvc2026-integration    # integration tests only
     ctest --preset x64-win-msvc2026-benchmarks     # benchmarks, with their tables
 
+The tests run 8 at a time, the benchmarks alone; a test must not depend on
+another one or on a folder another one uses
+([decision 0050](decisions/0050-tests-run-side-by-side-and-ci-keeps-its-objects.md)).
+While working, build one target and run its tests, for example
+`cmake --build --preset x64-win-msvc2026-release --target twintailor_core_tests`
+and `ctest --preset x64-win-msvc2026-release -R "core:"`.
+
 Without the presets: `cmake -S . -B build -DCMAKE_TOOLCHAIN_FILE=<vcpkg>/scripts/buildsystems/vcpkg.cmake`.
 `-DTWINTAILOR_WINDOW=OFF` builds everything but the program that opens a
 window, for machines without a display. A warning stops the build;
 `-DTWINTAILOR_WARNINGS_AS_ERRORS=OFF` lets it through, only for trying
-something out with another compiler. clang-tidy checks the libraries as they are
-built, and a finding stops the build as a warning does;
-`-DTWINTAILOR_CLANG_TIDY=OFF` builds without it, as on a machine that has none.
-A change of `libs/.clang-tidy` alone builds nothing again: build from clean to
-check everything with it.
+something out with another compiler.
+
+**clang-tidy is not part of the normal build**, which it would make several
+times slower. It has two presets, each with a build folder of its own, that
+build only the libraries:
+
+    cmake --preset x64-win-msvc2026-tidy               # its checks, on every library
+    cmake --build --preset x64-win-msvc2026-tidy
+
+    cmake --preset x64-win-msvc2026-analyze            # its static analyzer, on what you changed
+    cmake --build --preset x64-win-msvc2026-analyze
+
+The static analyzer follows every path through a function, and is most of
+clang-tidy's time, so it is apart from the other checks and reads only the
+library files changed since `origin/main` (and what is not committed yet): a
+changed `.cpp`, and a changed header through one `.cpp` that includes it. The
+list is written when the preset is configured, so configure it again after
+changing other files. `-DTWINTAILOR_CLANG_ANALYZER=ALL` reads every file;
+`-DTWINTAILOR_ANALYZE_SINCE=<commit>` counts changes from another commit. A
+change of `libs/.clang-tidy` reads every file too.
+
+A finding stops either build as a warning does. The folders are kept between
+runs, so after a change only the files it touched are checked again. Run both
+before pushing a change to a library. CI runs each as a job of its own, beside
+the build and the tests: the checks on every library, the analyzer on the files
+a pull request changed, and on all of them for `main`
+([decision 0049](decisions/0049-clang-tidy-has-a-build-of-its-own.md),
+[0051](decisions/0051-the-static-analyzer-reads-what-a-change-touched.md)).
+`-DTWINTAILOR_CLANG_TIDY=ON` or `-DTWINTAILOR_CLANG_ANALYZER=...` turns one on in
+any other build folder (not both together). A change of `libs/.clang-tidy`
+alone builds nothing again: build the tidy folder from clean to check
+everything with it.
 
 A package to hand out, with the program, Qt's libraries, the compiler's
 runtime, the avatars and the licences in `<folder>` (Qt's plugins in

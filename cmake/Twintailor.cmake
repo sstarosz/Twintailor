@@ -22,17 +22,61 @@ function(twintailor_find_clang_tidy)
     find_program(TWINTAILOR_CLANG_TIDY_PROGRAM clang-tidy HINTS "$ENV{VCINSTALLDIR}/Tools/Llvm/x64/bin")
     if(NOT TWINTAILOR_CLANG_TIDY_PROGRAM)
         message(FATAL_ERROR "clang-tidy was not found. Install it (on Windows: add \"C++ Clang tools for Windows\" "
-                            "in the Visual Studio Installer), or configure with -DTWINTAILOR_CLANG_TIDY=OFF.")
+                            "in the Visual Studio Installer), or do not ask for it: leave TWINTAILOR_CLANG_TIDY OFF and TWINTAILOR_CLANG_ANALYZER empty.")
     endif()
+endfunction()
+
+# Which library sources the static analyzer reads (TWINTAILOR_CLANG_ANALYZER):
+# sets TWINTAILOR_ANALYZED_SOURCES to ALL, or to their full paths. CHANGED asks
+# git what changed since where this branch left TWINTAILOR_ANALYZE_SINCE, what
+# is not committed yet and files git does not know yet included.
+include(${CMAKE_CURRENT_LIST_DIR}/AnalyzedSources.cmake)
+function(twintailor_choose_analyzed_sources)
+    if(TWINTAILOR_CLANG_ANALYZER STREQUAL "ALL")
+        set(TWINTAILOR_ANALYZED_SOURCES ALL PARENT_SCOPE)
+        return()
+    elseif(NOT TWINTAILOR_CLANG_ANALYZER STREQUAL "CHANGED")
+        message(FATAL_ERROR "TWINTAILOR_CLANG_ANALYZER is '${TWINTAILOR_CLANG_ANALYZER}': say ALL or CHANGED.")
+    endif()
+    find_package(Git REQUIRED)
+    execute_process(COMMAND "${GIT_EXECUTABLE}" merge-base "${TWINTAILOR_ANALYZE_SINCE}" HEAD
+                    WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}" OUTPUT_VARIABLE base
+                    OUTPUT_STRIP_TRAILING_WHITESPACE RESULT_VARIABLE failed ERROR_QUIET)
+    if(failed)
+        message(FATAL_ERROR "git cannot tell where this branch left '${TWINTAILOR_ANALYZE_SINCE}'. Fetch it "
+                            "(git fetch origin main), name another commit with -DTWINTAILOR_ANALYZE_SINCE=<commit>, "
+                            "or read every file with -DTWINTAILOR_CLANG_ANALYZER=ALL.")
+    endif()
+    execute_process(COMMAND "${GIT_EXECUTABLE}" diff --name-only "${base}"
+                    WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}" OUTPUT_VARIABLE committed OUTPUT_STRIP_TRAILING_WHITESPACE)
+    execute_process(COMMAND "${GIT_EXECUTABLE}" ls-files --others --exclude-standard
+                    WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}" OUTPUT_VARIABLE new OUTPUT_STRIP_TRAILING_WHITESPACE)
+    string(REPLACE "\n" ";" changed "${committed}\n${new}")
+    twintailor_analyzed_sources(chosen ROOT "${PROJECT_SOURCE_DIR}" CHANGED ${changed})
+    if(chosen STREQUAL "ALL")
+        message(STATUS "The static analyzer reads every library file: the checks changed")
+        set(TWINTAILOR_ANALYZED_SOURCES ALL PARENT_SCOPE)
+        return()
+    endif()
+    list(LENGTH chosen count)
+    message(STATUS "The static analyzer reads ${count} library file(s) changed since ${TWINTAILOR_ANALYZE_SINCE}")
+    set(full "")
+    foreach(path IN LISTS chosen)
+        message(STATUS "  ${path}")
+        list(APPEND full "${PROJECT_SOURCE_DIR}/${path}")
+    endforeach()
+    set(TWINTAILOR_ANALYZED_SOURCES "${full}" PARENT_SCOPE)
 endfunction()
 
 # Checks a target's sources with clang-tidy as they are compiled. The checks are
 # in libs/.clang-tidy, whose HeaderFilterRegex names the libraries whose
-# headers are checked: a library that asks for this is named there.
+# headers are checked: a library that asks for this is named there. The static
+# analyzer is run apart from the other checks, in a build of its own, and for
+# the sources TWINTAILOR_ANALYZED_SOURCES names: the others are not linted.
 #
 #   twintailor_clang_tidy(twintailor_core)
 function(twintailor_clang_tidy target)
-    if(NOT TWINTAILOR_CLANG_TIDY)
+    if(NOT TWINTAILOR_CLANG_TIDY AND NOT TWINTAILOR_CLANG_ANALYZER)
         return()
     endif()
     set(command "${TWINTAILOR_CLANG_TIDY_PROGRAM}")
@@ -45,6 +89,21 @@ function(twintailor_clang_tidy target)
     endif()
     if(TWINTAILOR_WARNINGS_AS_ERRORS)
         list(APPEND command "--warnings-as-errors=*")
+    endif()
+    if(TWINTAILOR_CLANG_ANALYZER)
+        # Added to the checks of libs/.clang-tidy, after them.
+        list(APPEND command "--checks=-*,clang-analyzer-*")
+        if(NOT TWINTAILOR_ANALYZED_SOURCES STREQUAL "ALL")
+            get_target_property(sources ${target} SOURCES)
+            foreach(source IN LISTS sources)
+                cmake_path(ABSOLUTE_PATH source BASE_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}" NORMALIZE OUTPUT_VARIABLE full)
+                if(NOT full IN_LIST TWINTAILOR_ANALYZED_SOURCES)
+                    set_source_files_properties(${source} PROPERTIES SKIP_LINTING ON)
+                endif()
+            endforeach()
+        endif()
+    else()
+        list(APPEND command "--checks=-clang-analyzer-*")
     endif()
     set_target_properties(${target} PROPERTIES CXX_CLANG_TIDY "${command}")
 endfunction()

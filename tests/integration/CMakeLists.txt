@@ -96,6 +96,23 @@ endif()
 add_test(NAME "release: the workflows name exact tools"
     COMMAND ${CMAKE_COMMAND} -DFOLDER=${PROJECT_SOURCE_DIR}/.github/workflows -P ${PROJECT_SOURCE_DIR}/cmake/CheckWorkflows.cmake)
 set_tests_properties("release: the workflows name exact tools" PROPERTIES LABELS integration)
+# Which library files the static analyzer reads for a change (decision 0051):
+# "|" stands between files, as a ";" would split the command.
+function(analyzer_reads name changed expect)
+    add_test(NAME "analyzer: ${name}"
+        COMMAND ${CMAKE_COMMAND} -DROOT=${PROJECT_SOURCE_DIR} "-DCHANGED=${changed}" "-DEXPECT=${expect}"
+                -P ${PROJECT_SOURCE_DIR}/cmake/AnalyzedSources.cmake)
+    set_tests_properties("analyzer: ${name}" PROPERTIES LABELS integration)
+endfunction()
+analyzer_reads("a changed source is read" "libs/core/src/Document.cpp" "libs/core/src/Document.cpp")
+analyzer_reads("a changed header is read through the source of its name" "libs/core/include/twintailor/core/Fields.h" "libs/core/src/Fields.cpp")
+analyzer_reads("a header with no source of its name is read through one that includes it" "libs/core/include/twintailor/core/Find.h" "libs/core/src/Document.cpp")
+analyzer_reads("a header that is only included by other headers is read through a source that includes them" "libs/core/include/twintailor/core/Ids.h" "libs/core/src/Document.cpp")
+analyzer_reads("the same file named twice is read once" "libs/core/src/Document.cpp|libs/core/include/twintailor/core/Document.h|libs/core/src/Document.cpp" "libs/core/src/Document.cpp")
+analyzer_reads("documents, tests and CMake are no reason to read a library" "docs/building.md|libs/core/tests/ExprTests.cpp|tests/integration/QtWindowTests.cpp|CMakeLists.txt" "")
+analyzer_reads("a file that was deleted is not read" "libs/core/src/ThereWasNoSuchFile.cpp" "")
+analyzer_reads("a change of the checks has every file read" "docs/building.md|libs/.clang-tidy|libs/core/src/Document.cpp" "ALL")
+
 set(version_pattern "${PROJECT_VERSION}")
 string(REPLACE "." "\\." version_pattern "${version_pattern}")
 foreach(tag "v${PROJECT_VERSION}" "v${PROJECT_VERSION}-rc1")
