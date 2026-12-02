@@ -46,6 +46,16 @@ One automatic way of laying the tape was tried: the shortest way round through
 the spot. It goes straight across arms and legs, but through the trunk it runs
 aslant (a "hip" from 70 to 97 cm up), so the choice is the artist's.
 
+## Shown whenever there is a body
+
+A tape is drawn on the body with whichever tool is chosen, on a dark halo and
+with its length written beside it, because a measurement the artist cannot see
+is not trusted, and one that vanishes with the tool looks lost. The View menu
+turns them off, since the view controls what is seen. The length is written by
+the renderer with strokes of its own and not by a Qt widget over the view: the
+same code then draws it in the window and in the off-screen picture the tests
+look at.
+
 ## What we gave up
 
 A new avatar of another mesh needs a click for each measurement. A length kept

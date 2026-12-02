@@ -30,6 +30,7 @@ twintailor_library(render
         src/Gizmo.cpp
         src/GizmoDrawing.cpp
         src/GizmoParts.cpp
+        src/Labels.cpp
         src/Picking.cpp
         src/Renderer.cpp
         src/RendererGeometry.cpp

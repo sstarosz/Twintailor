@@ -509,11 +509,11 @@ TEST_CASE("a measurement's tape is drawn round the body when asked for, the one 
     session.update();
     BodyShape body;
     const Scene all = sceneOf(session, {.measures = true}, &body);
-    EXPECT((all.lines.size() == without + 1 && body.tapes.size() == 1 && !body.tapes.front().round.empty()), "one loop more");
+    EXPECT((all.lines.size() == without + 2 && body.tapes.size() == 1 && !body.tapes.front().round.empty()), "one loop more, with its halo");
     sceneOf(session, {.measures = true}, &body);
     EXPECT(body.tapes.size() == 1, "worked out once");
     EXPECT(sceneOf(session, {}).lines.size() == without, "none unless asked for");
-    EXPECT(sceneOf(session, {.litMeasurement = id}).lines.size() == without + 1, "the one pointed at on its own");
+    EXPECT(sceneOf(session, {.litMeasurement = id}).lines.size() == without + 2, "the one pointed at on its own");
     EXPECT(sceneOf(session, {.body = false, .measures = true}).lines.size() == without, "with no body shown, none");
 }
 
@@ -544,7 +544,7 @@ TEST_CASE("a tape along the skin is drawn as a path that is open, and the spots 
     session.update();
     BodyShape body;
     const Scene all = sceneOf(session, {.measures = true}, &body);
-    REQUIRE((all.lines.size() == without + 1 && body.tapes.size() == 1));
+    REQUIRE((all.lines.size() == without + 2 && body.tapes.size() == 1));
     const BodyShape::Laid& laid = body.tapes.front();
     EXPECT((!laid.closed && laid.round.size() >= 2), "its path is open");
     EXPECT(all.lines.back().points.size() == 2 * (laid.round.size() - 1), "a piece between each point and the next, and none from the last back to the first");
@@ -552,6 +552,34 @@ TEST_CASE("a tape along the skin is drawn as a path that is open, and the spots 
     const Scene waiting = sceneOf(session, {.spotsSoFar = {low}}, &body);
     EXPECT(waiting.lines.size() == without + 1, "one spot clicked: a mark on it");
     const Scene joined = sceneOf(session, {.spotsSoFar = {low, high}}, &body);
-    EXPECT(joined.lines.size() == without + 2, "two: the marks and the way between them");
-    EXPECT((sceneOf(session, {.spotsSoFar = {low, high}}, &body).lines.size() == without + 2 && body.tapes.size() == 1), "worked out once, as the measurement's own");
+    EXPECT(joined.lines.size() == without + 3, "two: the marks and the way between them, with its halo");
+    EXPECT((sceneOf(session, {.spotsSoFar = {low, high}}, &body).lines.size() == without + 3 && body.tapes.size() == 1), "worked out once, as the measurement's own");
+}
+
+// #283
+TEST_CASE("a tape has its length written beside it, and a halo under it so that it shows on any colour")
+{
+    TwoPanels start;
+    session::Session session(start.doc, session::Threading::OneStepPerAdvance);
+    putOn(session, figure());
+    session.update();
+    const std::size_t without = sceneOf(session, {.measures = true}).lines.size();
+    MeasurementId round{}, along{};
+    REQUIRE(tests::change(session, [&](Document& doc) {
+        round = doc.add(Measurement{.name = "round", .spots = {SurfaceSpot{40, 0.3, 0.3}}, .length = 62.83});
+        along = doc.add(Measurement{.name = "along", .lie = TapeLie::Along, .spots = {SurfaceSpot{40, 0.3, 0.3}, SurfaceSpot{150, 0.3, 0.3}}, .length = 38.14});
+    }, {.touches = session::Touches::PlacementOnly}));
+    session.update();
+    BodyShape body;
+    const Scene all = sceneOf(session, {.measures = true}, &body);
+    REQUIRE(all.labels.size() == 2);
+    EXPECT((all.labels[0].text == "62.8 cm" && all.labels[1].text == "38.1 cm"), "each length, to a millimetre, with its unit");
+    EXPECT((all.labels[0].places.size() == body.tapes[0].round.size() && all.labels[0].facing.empty()), "a loop may be written wherever it is nearest the eye");
+    EXPECT((all.labels[1].places.size() == 1 && all.labels[1].facing.size() == 2), "a path in its middle, while the body faces the eye there");
+    EXPECT(all.lines.size() == without + 4, "a halo under each of the two tapes");
+    EXPECT((all.lines[without].width > all.lines[without + 1].width && all.lines[without].colour.red < 0.2F), "the halo is wider than the tape and dark");
+
+    EXPECT(sceneOf(session, {}).labels.empty(), "no tapes asked for, no words");
+    EXPECT(sceneOf(session, {.litMeasurement = along}).labels.size() == 1, "the one pointed at, on its own");
+    EXPECT(sceneOf(session, {.body = false, .measures = true}).labels.empty(), "with no body shown, none");
 }

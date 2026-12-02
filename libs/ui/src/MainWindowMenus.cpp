@@ -94,6 +94,12 @@ void MainWindow::buildMenus() {
     floorGridAction_->setChecked(true);
     floorGridAction_->setToolTip("Draws the floor's grid in 3D. It changes nothing in the simulation: the ground is set under Simulation in the Outliner.");
     connect(floorGridAction_, &QAction::triggered, this, [this] { showSpace(); });
+    measurementsAction_ = view->addAction("Measurements");
+    measurementsAction_->setObjectName("measurements");
+    measurementsAction_->setCheckable(true);
+    measurementsAction_->setChecked(true);
+    measurementsAction_->setToolTip("Draws the measurements' tapes on the body in 3D, with their lengths. While a measuring tool is chosen they show whatever this says.");
+    connect(measurementsAction_, &QAction::triggered, this, [this] { showSpace(); });
     markInstancesAction_ = view->addAction("Instances in violet");
     markInstancesAction_->setObjectName("markInstances");
     markInstancesAction_->setCheckable(true);

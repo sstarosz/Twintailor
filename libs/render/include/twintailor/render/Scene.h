@@ -12,6 +12,7 @@
 #include <cstdint>
 #include <memory>
 #include <optional>
+#include <string>
 #include <vector>
 
 #include "twintailor/core/Ids.h"
@@ -71,10 +72,21 @@ struct Lines {
     float lift = 0.0F;   // drawn this many cm nearer the eye, on the same spot of the picture, so that a surface they lie on does not cut them
 };
 
+// Words written on the body, such as a tape's length. Where they stand on the screen
+// depends on the view, so the scene holds only what is written and where it may be
+// (see render/Labels).
+struct Label {
+    std::vector<Point> places{};  // where it may be written: the one nearest the eye
+    std::vector<Point> facing{};  // the surface's normals there; written only while all of them face the eye; none: always
+    std::string text{};
+    Colour colour{};
+};
+
 struct Scene {
     Colour background{0.094F, 0.106F, 0.133F};
     std::vector<Surface> surfaces;
     std::vector<Lines> lines;
+    std::vector<Label> labels;
 };
 
 } // namespace twintailor::render

@@ -14,6 +14,7 @@
 #include <QVulkanInstance>
 #endif
 
+#include "twintailor/render/Labels.h"
 #include "twintailor/render/SceneOf.h"
 #include "twintailor/ui/Theme.h"
 
@@ -288,6 +289,7 @@ std::vector<render::Surface> SpaceView::overlay(const render::View& view) const 
     std::vector<render::Surface> front;
     if (const std::optional<render::Gizmo> shown = gizmo())
         render::addGizmo(front, *shown, view, carrying_ && carrying_->byGizmo ? std::optional(carrying_->handle) : hovered_);
+    render::addLabels(front, scene_->labels, view, pixelScale());
     render::addCornerAxes(front, view, pixelScale());
     return front;
 }

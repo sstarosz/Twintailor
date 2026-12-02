@@ -221,8 +221,12 @@ What comes next is in the [roadmap](../ROADMAP.md).
   mesh, and a little more on a coarse one.
 - A measurement that is to be placed again on a new body is used in formulas
   with the length it had, until it is placed.
-- Its number is listed under Parameters and said on the help line; none is
-  written on the body.
+- The length written on the body is drawn in front of everything, so where
+  cloth lies over a tape the number still shows over the cloth. It is left out
+  only where the body itself faces away. It reads in centimetres, to a
+  millimetre.
+- The tapes and their lengths are drawn in the 3D view only; the 2D table has
+  no body to lay them on.
 - A level tape near the armpits goes round the arms too, where they join the
   body.
 - A tape laid across takes the shortest way round through the spot: on the
