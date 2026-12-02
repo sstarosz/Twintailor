@@ -30,8 +30,9 @@ Vec2 pointOnLine(const InternalLine& line, double t);
 // The line with one end moved to where the line, carried on past that end or cut back, meets
 // `path` (the points of an edge or of another line): along its own straight line, or for a curved
 // line along its own circle, which keeps its curve. Of the places it meets the path, the one
-// nearest to the end. Empty when it never meets it, or when the end would pass the other end.
-std::optional<InternalLine> reaching(const InternalLine& line, bool atEnd, std::span<const Vec2> path);
+// nearest to the end; with `onlyOnward`, only those past the end, not where the line is cut back.
+// Empty when it never meets it, or when the end would pass the other end.
+std::optional<InternalLine> reaching(const InternalLine& line, bool atEnd, std::span<const Vec2> path, bool onlyOnward = false);
 
 // The point halfway along an edge, on the edge itself.
 Vec2 midpoint(const Pattern& pattern, const Edge& edge);

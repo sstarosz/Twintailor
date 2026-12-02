@@ -36,7 +36,7 @@ const auto toolInfo = std::to_array<ToolInfo>({
     {Tool::Point, Icon::Point, theme::text, "Point", "P", "Click an edge."},
     {Tool::Curve, Icon::Curve, theme::text, "Curve", "V", "Click an edge or a line, then drag its handles."},
     {Tool::Line, Icon::Line, theme::text, "Line", "L", "Click where it starts, then where it ends."},
-    {Tool::Extend, Icon::Extend, theme::text, "Extend", "Shift+L", "Click the end of a line, then the edge or the line it should reach: it is carried on to it, or cut back."},
+    {Tool::Extend, Icon::Extend, theme::text, "Extend", "Shift+L", "Click the end of a line: it is carried on to the first edge or line it meets."},
     {Tool::Length, Icon::Lengths, theme::text, "Length", "", "Click an edge, then type its length: a waist and an ankle can differ."},
     {Tool::Mirror, Icon::Mirror, theme::symmetry, "Mirror", "M", "Click a straight edge."},
     {Tool::Cut, Icon::Cut, theme::text, "Cut", "X", "Click the side to cut away."},

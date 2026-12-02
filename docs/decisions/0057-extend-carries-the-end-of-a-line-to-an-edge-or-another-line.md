@@ -12,13 +12,15 @@ exactly on it.
 
 ## Decision
 
-- One tool, **Extend** (Shift+L): click the end of a line, then the edge or the other line
-  it should reach. The end goes to where the line, carried on, meets it, or, when the line
-  already crosses it, is cut back to it. One tool for both, because the same two clicks and
-  the same rule do both.
+- One tool, **Extend** (Shift+L): **one click** on the end of a line carries it on to the **first**
+  edge or line it meets, so there is nothing to choose. A dot shows where it will go; an end with
+  nothing ahead says so. (The owner tried two clicks, the end and then the target, and found it
+  slow: an edge could only be chosen one at a time.)
+- The command, `ExtendLine`, can also be given a target. The tool does not offer it yet; cutting a
+  line back to where it crosses another (a trim) is that, and wants a tool of its own.
 - The line goes on along itself: a straight line straight on, a curved one along its own
-  circle (its bulge is worked out again). Of the places it meets the target, the nearest to
-  the end counts. A target it never meets is refused, and the message says so.
+  circle (its bulge is worked out again). Of the places it meets, the nearest to the end counts
+  (going on only, when no target is given). A target it never meets is refused, and the message says so.
 - One command, `ExtendLine{panel, line, atEnd, to}`, changes the end's corner and offsets in
   the line's own layer: **no layer is added for the line**.
   - On an **edge**, the end becomes a corner of its own (an `AddPoint` layer, placed
@@ -29,7 +31,7 @@ exactly on it.
     nearest corner of the outline: not a corner of its own, and not linked to the other line.
 - Where the line and the outline are worked out is where the line's layer stands, not at the
   end: a Scale after it does not change where its end lands.
-- A line made **after** the target is carried to a line made later by moving the line's layer
+- A line is carried to a line made later than itself by moving the line's layer
   after it, if no layer between them starts from this line (otherwise refused, naming the layer).
 - Ends inside a panel are now offsets from the nearest **corner of the outline** only (not
   from another line's end, as in 0055): moving or trimming a line must not move another that

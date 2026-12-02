@@ -125,8 +125,8 @@ struct BendLine {
     std::expected<Done, std::string> apply(Document& doc, const Result& before) const;
 };
 
-// One end of an internal line carried on to where it meets an edge or another line, or cut
-// back to where it crosses one: along the line itself, or along its own circle when it is
+// One end of an internal line carried on to where it meets an edge or another line (the first it
+// meets, unless one is given), or cut back to where it crosses a given one: along the line itself, or along its own circle when it is
 // curved. On an edge the end gets a corner (an AddPoint layer placed before the line); on
 // another line it is an offset from the nearest corner of the outline. Refused, with why, for a
 // line another layer drew, one whose bulge is a formula, an edge a later layer works on, a
@@ -137,7 +137,7 @@ struct ExtendLine {
     PanelId panel;
     LineRef line;
     bool atEnd = true;  // the line's end moves; false: its start
-    std::variant<EdgeRef, LineRef> to;
+    std::optional<std::variant<EdgeRef, LineRef>> to;  // none: the first edge or line it meets going on
 
     struct Done {
         bool splitsSeam = false;  // the end is a new corner on a sewn edge: its seam now sews only the part before it

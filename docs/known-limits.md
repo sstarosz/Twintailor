@@ -141,7 +141,7 @@ What comes next is in the [roadmap](../ROADMAP.md).
   yet; its corners and edges take lines. Mirror does not copy lines. A line made with
   Line (an angle) stays where it was drawn when a corner moves. Files written before
   this form of LineBetween are not read.
-- Extend: an end carried to another line is an offset from a corner and does not follow
+- Extend: it goes on only (no trim, no choice of what to reach); an end carried to another line is an offset from a corner and does not follow
   that line if it moves; the corner an end had on an edge stays when the end leaves it
   (remove its layer if not wanted); a line another layer drew, or with a formula for its
   bulge, is not extended; a layer that works on the edge after the line stops it (move the

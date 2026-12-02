@@ -53,7 +53,7 @@ Vec2 pointOnLine(const InternalLine& line, double t) {
     return arc->center + Vec2{std::cos(angle), std::sin(angle)} * arc->radius;
 }
 
-std::optional<InternalLine> reaching(const InternalLine& line, bool atEnd, std::span<const Vec2> path) {
+std::optional<InternalLine> reaching(const InternalLine& line, bool atEnd, std::span<const Vec2> path, bool onlyOnward) {
     const double chord = length(line.end - line.start);
     if (chord < 1e-9 || path.size() < 2) return std::nullopt;
     const std::optional<Arc> arc = outline::arcFromBulge(line.start, line.end, line.bulge);
@@ -87,6 +87,7 @@ std::optional<InternalLine> reaching(const InternalLine& line, bool atEnd, std::
                 const double t = carrier[k].first + (carrier[k + 1].first - carrier[k].first) * *crossed;
                 // Where the end already is, nothing moves; and the end may not pass the other one.
                 if (std::abs(t - moving) < 1e-7 || (t - held) * (moving - held) < 1e-7) continue;
+                if (onlyOnward && (t - moving) * (moving - held) < 0.0) continue;
                 if (!reached || std::abs(t - moving) < std::abs(*reached - moving)) reached = t, hitSegment = i;
             }
     if (!reached) return std::nullopt;

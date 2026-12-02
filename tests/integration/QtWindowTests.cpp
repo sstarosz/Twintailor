@@ -914,12 +914,12 @@ TEST_CASE("a line starts anywhere inside a panel, a second one starts from where
     EXPECT_NEAR((fromCorner()), (7.5), "one undo puts it back");
 }
 
-TEST_CASE("the Extend tool carries the end of a line on to an edge, or cuts it back to another line", "[qt]")
+TEST_CASE("the Extend tool carries the end of a line, with one click, on to the first edge or line it meets", "[qt]")
 {
     Table w;
     TableView* table = w.table();
     const PanelId plain = w.panel("plain");
-    const Vec2 bottomLeft = w.corner(plain, -1, -1), bottomRight = w.corner(plain, 1, -1), topRight = w.corner(plain, 1, 1);
+    const Vec2 bottomLeft = w.corner(plain, -1, -1);
     const auto shape = [&]() -> const Pattern& { return w.window.session().editor().shapes()[plain]; };
     const OpRef<Rect> rect(first<Rect>(w.doc(), plain));
 
@@ -930,27 +930,24 @@ TEST_CASE("the Extend tool carries the end of a line on to an edge, or cuts it b
     const LineRef line = shape().lines.front().name;
 
     choose(w, Tool::Extend);
-    EXPECT((w.window.helpLine().contains("end of a line")), "the Extend tool says what to click");
+    EXPECT((w.window.helpLine().contains("first edge or line it meets")), "the Extend tool says what to click");
     click(table, table->toScreen(bottomLeft + Vec2{15.0, 5.0}));
-    EXPECT((w.window.helpLine().contains("Now click the edge or the line")), "after the end, the help line asks what it should reach");
-    click(table, table->toScreen(between(bottomRight, topRight, 0.75)));
-    const double right = shape().position(rect.bottomRight()).x;
-    EXPECT_NEAR((shape().line(line).end.x), (right), "the end is on the edge, in line with where it was heading");
+    EXPECT_NEAR((shape().line(line).end.x), (shape().position(rect.bottomRight()).x), "one click on the end carries it on to the edge");
     EXPECT((shape().line(line).end.y == shape().line(line).start.y && w.doc().operations(plain).size() == 3), "with one corner made for it, before the line");
-    EXPECT((lastIs<LineBetween>(w.doc(), plain)), "and the line is still the last layer");
+    EXPECT((lastIs<LineBetween>(w.doc(), plain) && w.window.shelf()->action(Tool::Extend)->isChecked()), "the line is still the last layer, and the tool stays");
     w.window.shelf()->undo()->trigger();
     EXPECT_NEAR((shape().line(line).end.x - shape().position(rect.bottomLeft()).x), (15.0), "one undo takes the end back");
 
-    // A second line across the first: the first is cut back to it.
+    // Another line in the way: the end stops at it, not at the edge beyond.
     choose(w, Tool::Line);
-    click(table, table->toScreen(bottomLeft + Vec2{11.0, 3.0}));
-    click(table, table->toScreen(bottomLeft + Vec2{11.0, 7.0}));
+    click(table, table->toScreen(bottomLeft + Vec2{22.0, 3.0}));
+    click(table, table->toScreen(bottomLeft + Vec2{22.0, 7.0}));
     REQUIRE((shape().lines.size() == 2));
     choose(w, Tool::Extend);
     click(table, table->toScreen(bottomLeft + Vec2{15.0, 5.0}));
-    click(table, table->toScreen(bottomLeft + Vec2{11.0, 6.5}));
-    EXPECT_NEAR((shape().line(line).end.x - shape().position(rect.bottomLeft()).x), (11.0), "a line that crosses another is cut back to it");
-    EXPECT((w.window.shelf()->action(Tool::Extend)->isChecked()), "and the tool stays, for the next one");
+    EXPECT_NEAR((shape().line(line).end.x - shape().position(rect.bottomLeft()).x), (22.0), "the first thing it meets is the other line");
+    click(table, table->toScreen(bottomLeft + Vec2{7.5, 5.0}));
+    EXPECT((w.window.helpLine().contains("ahead")), "an end with nothing ahead says so");
 }
 
 TEST_CASE("the Curve tool bends a line, its handle is dragged, and Cut along it leaves a curved edge", "[qt]")

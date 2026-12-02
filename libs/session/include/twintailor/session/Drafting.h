@@ -147,13 +147,13 @@ struct MoveLineBend {
     Vec2 to;
     DragPhase phase{};
 };
-// Two clicks with the Extend tool: the end of a line (`atEnd`: its end, else its start) is carried on to
-// where it meets an edge or another line, or cut back to it.
+// A click with the Extend tool on the end of a line (`atEnd`: its end, else its start): it is carried on to
+// the first edge or line it meets.
 struct ExtendLineTo {
     PanelId panel;
     LineRef line;
     bool atEnd = true;
-    std::variant<EdgeRef, LineRef> to;
+    std::optional<std::variant<EdgeRef, LineRef>> to;
 };
 // A place a click means on a panel: a corner or the end of a line that is there, a place on an edge, or a
 // place inside the panel, in table coordinates.

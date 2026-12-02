@@ -5,6 +5,7 @@
 #include <cmath>
 #include <format>
 #include <optional>
+#include <span>
 #include <utility>
 
 #include "twintailor/core/Drawing.h"
@@ -220,8 +221,34 @@ std::expected<ExtendLine::Done, std::string> ExtendLine::apply(Document& doc, co
     if (!doc.contains(panel) || !before[panel].contains(line)) return std::unexpected("there is no such line");
     const LineBetween* between = doc.contains(line.op) ? std::get_if<LineBetween>(&doc.get(line.op)) : nullptr;
     if (!between) return std::unexpected("This line was drawn by another layer, so its ends stay. Draw a line with the Line tool to carry it on.");
+    // With no target given, the first edge or line the end meets going on.
+    std::variant<EdgeRef, LineRef> aim;
+    if (to) {
+        aim = *to;
+    } else {
+        const Result sofar = evaluateUpTo(doc, line.op);
+        const Pattern& then0 = sofar[panel];
+        if (!then0.contains(line)) return std::unexpected("there is no such line");
+        const InternalLine& now = then0.line(line);
+        const Vec2 end = atEnd ? now.end : now.start;
+        std::optional<double> nearest;
+        const auto consider = [&](std::span<const Vec2> path, const std::variant<EdgeRef, LineRef>& what) {
+            const std::optional<InternalLine> moved = reaching(now, atEnd, path, true);
+            if (!moved) return;
+            const double far = length((atEnd ? moved->end : moved->start) - end);
+            if (!nearest || far < *nearest) nearest = far, aim = what;
+        };
+        for (const Edge& edge : then0.edges) {
+            if (edge.seam || !drawnSide(doc, panel, edge.name).through.empty()) continue;
+            consider(edgePoints(then0, edge), edge.name);
+        }
+        if (mirrorsOf(doc, panel).empty())
+            for (const InternalLine& other : before[panel].lines)
+                if (!(other.name == line)) consider(linePoints(other), other.name);
+        if (!nearest) return std::unexpected("Nothing is ahead of this end: the line, carried on, meets no edge and no other line. Choose the other end.");
+    }
     // A line made after this one is reached from where this one is made: the layer goes after it, when no layer between them starts from this line.
-    if (const LineRef* later = std::get_if<LineRef>(&to); later && *later != line && doc.contains(later->op)) {
+    if (const LineRef* later = std::get_if<LineRef>(&aim); later && *later != line && doc.contains(later->op)) {
         const std::vector<OpId> layers = doc.operations(panel);
         const auto from = std::ranges::find(layers, line.op), target = std::ranges::find(layers, later->op);
         if (from < target) {
@@ -251,7 +278,7 @@ std::expected<ExtendLine::Done, std::string> ExtendLine::apply(Document& doc, co
     bool splitsSeam = false;
     std::optional<EdgePoint> newPoint;  // a corner to make on the edge for it
     std::size_t index = 0;
-    if (const EdgeRef* shown = std::get_if<EdgeRef>(&to)) {
+    if (const EdgeRef* shown = std::get_if<EdgeRef>(&aim)) {
         const DrawnEdge side = drawnSide(doc, panel, *shown);
         if (!side.through.empty()) return std::unexpected("a line can't cross the mirror of a symmetric panel. Take it to an edge of the drawn half, or switch off \"Applied last\" on the mirror.");
         if (!shape.contains(side.edge)) return std::unexpected("That edge is made by a layer after the line. Move the line's layer below it first.");
@@ -277,7 +304,7 @@ std::expected<ExtendLine::Done, std::string> ExtendLine::apply(Document& doc, co
             newPoint = EdgePoint{side.edge, Expr(along)};
         }
     } else {
-        const LineRef other = std::get<LineRef>(to);
+        const LineRef other = std::get<LineRef>(aim);
         if (other == line) return std::unexpected("A line can't be carried on to itself. Choose another line or an edge.");
         if (!shape.contains(other)) return std::unexpected("That line is made by a layer after this one. Move this line's layer below it first.");
         if (mirrored) return std::unexpected(mirroredPanelTakesNoPoint);

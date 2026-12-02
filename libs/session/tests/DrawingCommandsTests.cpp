@@ -262,6 +262,29 @@ TEST_CASE("the end of a line is carried on to an edge: it gets a corner there, m
     EXPECT((editor.run(CutPanel{start.panel, line->line.line(), Cut::Side::Left}).has_value()), "so that the panel can be cut along it");
 }
 
+TEST_CASE("with no target an end goes on to the first edge or line it meets, and one with nothing ahead says so")
+{
+    Box start;
+    const OpRef<LineBetween> line = start.doc.add(start.panel, LineBetween{.from = start.rect.bottomLeft(), .fromOffset = {4_cm, 5_cm}, .to = start.rect.bottomLeft(), .toOffset = {10_cm, 5_cm}});
+    const OpRef<LineBetween> wall = start.doc.add(start.panel, LineBetween{.from = start.rect.bottomLeft(), .fromOffset = {14_cm, 2_cm}, .to = start.rect.bottomLeft(), .toOffset = {14_cm, 8_cm}});
+    Editor editor(start.doc);
+    const auto nearer = editor.run(ExtendLine{start.panel, line.line(), true, std::nullopt});
+    EXPECT(nearer.has_value(), (nearer ? std::string() : nearer.error()));
+    EXPECT_NEAR(editor.shapes()[start.panel].line(line.line()).end.x, 14.0, "the line in the way is met before the edge beyond it");
+    EXPECT((layers<AddPoint>(editor.document(), start.panel) == 0), "and no corner is made for it");
+    const auto behind = editor.run(ExtendLine{start.panel, line.line(), false, std::nullopt});
+    EXPECT_NEAR(editor.shapes()[start.panel].line(line.line()).start.x, 0.0, "the other end goes on to the left edge");
+    EXPECT((behind.has_value() && layers<AddPoint>(editor.document(), start.panel) == 1), "which gets a corner");
+    const auto sideways = editor.run(ExtendLine{start.panel, wall.line(), true, std::nullopt});
+    EXPECT((sideways.has_value() == false || sideways->splitsSeam == false), "an end straight up goes on to the top edge");
+    EXPECT_NEAR(editor.shapes()[start.panel].line(wall.line()).end.y, 10.0, "at the top");
+    Box none;
+    const OpRef<LineBetween> corner = none.doc.add(none.panel, LineBetween{.from = none.rect.bottomLeft(), .fromOffset = {}, .to = none.rect.topRight(), .toOffset = {}});
+    Editor stuck(none.doc);
+    const auto nothing = stuck.run(ExtendLine{none.panel, corner.line(), true, std::nullopt});
+    EXPECT((!nothing && nothing.error().find("ahead") != std::string::npos), "a line that ends in a corner has nothing ahead, and says so");
+}
+
 TEST_CASE("a line carried on to a corner uses the corner; and what the later layers do to the panel does not change where it goes")
 {
     Box start;
