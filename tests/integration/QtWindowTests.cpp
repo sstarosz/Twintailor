@@ -66,6 +66,7 @@
 #include "twintailor/ui/Theme.h"
 #include "twintailor/ui/ValueField.h"
 #include "Expect.h"
+#include "Lines.h"
 
 using namespace twintailor;
 using namespace twintailor::ui;
@@ -861,7 +862,7 @@ TEST_CASE("Line joins two places, on an edge or inside; Cut takes away the side 
     click(table, table->toScreen(between(bottomLeft, bottomRight, 1.0 / 3.0)));
     EXPECT((w.window.helpLine().contains("where the line ends")), "after the first point the help line says what comes next");
     click(table, table->toScreen(between(topLeft, topRight, 1.0 / 3.0)));
-    REQUIRE(lastIs<LineBetweenCorners>(w.doc(), plain));
+    REQUIRE(lastIs<LineBetween>(w.doc(), plain));
     EXPECT((w.window.session().editor().shapes()[plain].vertices.size() == 6), "each end is a corner now, so that the line follows the panel");
 
     choose(w, Tool::Cut);
@@ -875,41 +876,42 @@ TEST_CASE("Line joins two places, on an edge or inside; Cut takes away the side 
     EXPECT((std::abs(w.width(plain) + w.width(w.doc().panels().back()) - 30.0) < 0.1), "the two parts make the whole");
 }
 
-TEST_CASE("a click inside a panel with Point or Line makes a point there; Select drags it and its lines go along", "[qt]")
+TEST_CASE("a line starts anywhere inside a panel, a second one starts from where it ends, and Select drags an end", "[qt]")
 {
     Table w;
     TableView* table = w.table();
     const PanelId plain = w.panel("plain");
     const Vec2 bottomLeft = w.corner(plain, -1, -1), topRight = w.corner(plain, 1, 1);
     const auto shape = [&]() -> const Pattern& { return w.window.session().editor().shapes()[plain]; };
-
-    choose(w, Tool::Point);
-    click(table, table->toScreen(bottomLeft + Vec2{7.5, 5.0}));
-    REQUIRE((shape().points.size() == 1));
-    EXPECT((lastIs<AddInnerPoint>(w.doc(), plain) && w.window.shelf()->action(Tool::Select)->isChecked()), "the Point tool puts a point inside, and Select is back");
+    const OpRef<Rect> rect(first<Rect>(w.doc(), plain));
 
     choose(w, Tool::Line);
     click(table, table->toScreen(bottomLeft + Vec2{7.5, 5.0}));
     click(table, table->toScreen(topRight));
-    REQUIRE(lastIs<LineBetweenCorners>(w.doc(), plain));
-    EXPECT((shape().points.size() == 1 && shape().lines.size() == 1), "a click on the point and one on a corner draw a line, with no second point made");
+    REQUIRE(lastIs<LineBetween>(w.doc(), plain));
+    EXPECT((shape().lines.size() == 1 && w.doc().operations(plain).size() == 2), "two clicks make one layer, with no extra corner or point");
+
     choose(w, Tool::Line);
+    click(table, table->toScreen(bottomLeft + Vec2{7.5, 5.0}));
     click(table, table->toScreen(bottomLeft + Vec2{22.0, 5.0}));
-    click(table, table->toScreen(topRight));
-    EXPECT((shape().points.size() == 2 && shape().lines.size() == 2), "a click inside the panel makes its point as the line starts");
+    REQUIRE((shape().lines.size() == 2));
+    const OpRef<LineBetween> first(w.doc().operations(plain)[1]), second(w.doc().operations(plain)[2]);
+    EXPECT((w.doc().get(second).from == first.start()), "a click on the end of a line starts the next one from it");
 
     choose(w, Tool::Cut);
-    click(table, table->toScreen(between(bottomLeft + Vec2{22.0, 5.0}, topRight, 0.5)));
+    click(table, table->toScreen(bottomLeft + Vec2{15.0, 5.0}));
     EXPECT((!lastIs<Cut>(w.doc(), plain)), "Cut takes no line that ends inside the panel: it would cut nothing");
+
     choose(w, Tool::Select);
     w.window.select(plain);
     const QPointF at = table->toScreen(bottomLeft + Vec2{7.5, 5.0});
     drag(table, at, by(at, table, 3, 2));
-    EXPECT_NEAR((shape().points[0].position.x - shape().position(OpRef<Rect>(first<Rect>(w.doc(), plain)).bottomLeft()).x), (10.5), "dragging a point inside moves it");
-    const InternalLine& line = shape().lines.front();
-    EXPECT((line.start == shape().points[0].position && line.end == shape().position(*line.endCorner)), "and the line that starts on it goes with it");
+    const auto fromCorner = [&] { return shape().position(first.start()).x - shape().position(rect.bottomLeft()).x; };
+    EXPECT_NEAR((fromCorner()), (10.5), "dragging the end of a line moves it");
+    EXPECT((w.doc().operations(plain).size() == 3), "by changing its own offsets: no layer is added");
+    EXPECT((shape().line(second.line()).start == shape().position(first.start())), "and the line that starts there goes with it");
     w.window.shelf()->undo()->trigger();
-    EXPECT_NEAR((shape().points[0].position.x - shape().position(OpRef<Rect>(first<Rect>(w.doc(), plain)).bottomLeft()).x), (7.5), "one undo puts it back");
+    EXPECT_NEAR((fromCorner()), (7.5), "one undo puts it back");
 }
 
 TEST_CASE("Sew joins two edges once; Mirror reflects a panel across a straight edge", "[qt]")
@@ -4929,7 +4931,7 @@ struct Lists : Window {
         const OpRef<Rect> rect = doc.add(cut, Rect{.width = 30_cm, .height = 40_cm});
         // Under the cut and the set length, layers enough that their list has to be scrolled.
         for (int i = 0; i < 10; ++i) doc.add(cut, Scale{.x = 1.0, .y = 1.0});
-        const OpRef<LineBetween> line = doc.add(cut, LineBetween{.from = {rect.left(), 0.5}, .to = {rect.right(), 0.5}});
+        const OpRef<LineBetween> line = lineOnEdges(doc, cut, EdgePoint{rect.left(), 0.5}, EdgePoint{rect.right(), 0.5});
         doc.add(cut, Cut{.along = line.line()});
         set = doc.add(cut, SetLength{.edge = rect.bottom(), .length = 25_cm});
         instance = doc.add(Panel{.name = "instance", .at = {50, 0}});
@@ -5736,7 +5738,7 @@ TEST_CASE("the eye of a layer is at the same place on screen before and after sw
     const OpRef<Rect> rect = doc.add(cut, Rect{.width = 30_cm, .height = 40_cm});
     // Under the cut, layers enough that their list has to be scrolled.
     for (int i = 0; i < 10; ++i) doc.add(cut, Scale{.x = 1.0, .y = 1.0});
-    const OpRef<LineBetween> line = doc.add(cut, LineBetween{.from = {rect.left(), 0.5}, .to = {rect.right(), 0.5}});
+    const OpRef<LineBetween> line = lineOnEdges(doc, cut, EdgePoint{rect.left(), 0.5}, EdgePoint{rect.right(), 0.5});
     const OpRef<Cut> half = doc.add(cut, Cut{.along = line.line()});
     // On the cut, a step that has a problem without it, shown above it.
     doc.add(cut, AddPoint{.at = {half.edge(), 0.5}});

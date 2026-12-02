@@ -83,28 +83,15 @@ struct AddCorner {
     std::expected<Done, std::string> apply(Document& doc, const Result& before) const;
 };
 
-// Where a line starts or ends: a corner of the outline or a point inside it that
-// is there already; a place on an edge, which gets a corner (an AddPoint layer); or
-// a place inside the panel, in the panel's own coordinates, which gets a point
-// (an AddInnerPoint layer) placed from the nearest corner, to a tenth of a centimetre.
+// Where a line starts or ends: a corner of the outline or the end of another line;
+// a place on an edge, which gets a corner (an AddPoint layer); or a place inside the
+// panel, in the panel's own coordinates, which is an offset (to a tenth of a
+// centimetre) from the nearest corner or line end.
 using LineEnd = std::variant<CornerRef, EdgePoint, Vec2>;
 
-// A point inside the panel, where it is clicked. Refused on a mirrored panel.
-struct AddInnerCorner {
-    static constexpr std::string_view logName = "AddInnerCorner";
-
-    PanelId panel;
-    Vec2 at;  // in the panel's own coordinates
-
-    struct Done {
-        CornerRef corner;
-    };
-    static constexpr ChangeRules rules() { return {.ifItBreaks = IfItBreaks::Allow}; }
-    std::expected<Done, std::string> apply(Document& doc, const Result& before) const;
-};
-
-// An internal line between two places (a LineBetweenCorners layer, after a layer
-// for each end that is new). Refused across the mirror of a symmetric panel.
+// An internal line between two places: one LineBetween layer, after an AddPoint layer
+// for each end on an edge. Refused across the mirror of a symmetric panel, and for a
+// place inside a mirrored panel.
 struct AddLine {
     static constexpr std::string_view logName = "AddLine";
 
@@ -112,7 +99,7 @@ struct AddLine {
     LineEnd from, to;
 
     struct Done {
-        OpRef<LineBetweenCorners> line;
+        OpRef<LineBetween> line;
         bool splitsSeam = false;  // an end was made on a sewn edge: its seam now sews only the part before the corner
     };
     static constexpr ChangeRules rules() { return {.ifItBreaks = IfItBreaks::Allow}; }

@@ -82,4 +82,4 @@ Write "reason not recorded" rather than guessing one.
 | 0050 | [Tests run side by side, and CI keeps its compiled objects](0050-tests-run-side-by-side-and-ci-keeps-its-objects.md) | 2 December 2026 |
 | 0051 | [The static analyzer reads what a change touched](0051-the-static-analyzer-reads-what-a-change-touched.md) | 2 December 2026 |
 | 0052 | [The simulation's settings are in the Outliner, not in the View menu](0052-the-simulations-settings-are-in-the-outliner.md) | 2 December 2026 |
-| 0055 | [Internal lines run between corners and points inside the panel](0055-internal-lines-run-between-corners-and-points-inside.md) | 3 December 2026 |
+| 0055 | [An internal line has two ends, each a corner and an offset](0055-an-internal-line-has-two-ends-each-a-corner-and-an-offset.md) | 3 December 2026 |

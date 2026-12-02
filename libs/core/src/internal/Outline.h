@@ -45,6 +45,11 @@ void forEachPoint(Pattern& pattern, const Visit& visit) {
 // now. A line whose corner is gone stays where it was.
 void followCorners(Pattern& pattern);
 
+// Keeps each internal line, and the points at its ends, only where they are inside the
+// outline: a line wholly outside is dropped, one that crosses the outline is cut
+// short there. For after the outline changes by a cut.
+void keepLinesInside(Pattern& pattern);
+
 // A corner (its index in pattern.vertices) and how far to move it.
 struct CornerMove {
     std::size_t vertex = 0;

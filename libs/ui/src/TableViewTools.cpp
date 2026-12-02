@@ -63,7 +63,8 @@ std::optional<TableView::Offer> TableView::offerAt(QPointF screen) const {
                 }
             };
             for (const Vertex& vertex : d.pattern.vertices) here(vertex.name, vertex.position);
-            for (const InnerPoint& point : d.pattern.points) here(point.name, point.position);
+            if (tool_ == Tool::Line)
+                for (const InnerPoint& point : d.pattern.points) here(point.name, point.position);
             if (onACorner) continue;  // a corner under the pointer is what is meant, not the edge beside it
             if (std::optional<OutlinePoint> point = nearestOnOutline(d.pattern, at)) {
                 point->along = roundTo(point->along, 0.001);
@@ -77,8 +78,8 @@ std::optional<TableView::Offer> TableView::offerAt(QPointF screen) const {
                 }
             }
         }
-        // Nothing of the outline is near: a place inside a panel.
-        if (!best && inside && (tool_ != Tool::Line || !lineFrom_ || lineFrom_->panel == inside->panel)) {
+        // Nothing of the outline is near: a place inside a panel, for a line to start or end on.
+        if (!best && inside && tool_ == Tool::Line && (!lineFrom_ || lineFrom_->panel == inside->panel)) {
             best = Offer{.panel = inside->panel};
             best->placeAt = {roundTo(at.x, 0.1), roundTo(at.y, 0.1)};
             best->place = best->placeAt;
@@ -95,9 +96,12 @@ std::optional<TableView::Offer> TableView::offerAt(QPointF screen) const {
         for (const Drawn& d : drawn_) {
             if (tool_ == Tool::Cut && &d != inside) continue;
             for (const InternalLine& line : d.pattern.lines) {
-                // A line that ends on a point inside the panel goes from nowhere to nowhere: it cuts nothing.
-                const auto insideEnd = [&](const std::optional<CornerRef>& end) { return end && std::ranges::contains(d.pattern.points, *end, &InnerPoint::name); };
-                if (insideEnd(line.startCorner) || insideEnd(line.endCorner)) continue;
+                // A line that ends inside the panel goes from nowhere to nowhere: it cuts nothing.
+                const auto onOutline = [&](Vec2 end) {
+                    const std::optional<OutlinePoint> nearest = nearestOnOutline(d.pattern, end);
+                    return nearest && length(nearest->position - end) < 1e-5;
+                };
+                if (!onOutline(line.start) || !onOutline(line.end)) continue;
                 const double off = pixelsFrom(screen, std::array{line.start, line.end});
                 if (off >= nearest) continue;
                 nearest = off;
@@ -141,10 +145,8 @@ void TableView::pressWithTool(QPointF screen, bool snapping) {
                 emit gestured(session::SewEdges{first.side, side, first.along, offer->along});
             }
         } else if (offer->place) {
-            if (tool_ == Tool::Point) {
+            if (tool_ == Tool::Point)
                 if (const OutlinePoint* onEdge = std::get_if<OutlinePoint>(&*offer->place)) emit gestured(session::AddPointOn{offer->panel, *onEdge});
-                else emit gestured(session::AddPointOn{offer->panel, offer->placeAt});
-            }
             if (tool_ == Tool::Line && !lineFrom_) {
                 lineFrom_ = LineStart{offer->panel, *offer->place, offer->placeAt};
                 emit hinted("Now click where the line ends: a corner, a place on an edge, or inside the panel. Esc cancels.");

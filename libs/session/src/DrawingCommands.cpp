@@ -36,13 +36,16 @@ DrawnPoint onDrawnSide(const Document& doc, PanelId panel, const EdgePoint& show
 }
 
 constexpr const char* mirroredPanelTakesNoPoint =
-    "A mirrored panel takes no point inside it yet. Put the point on an edge or a corner, or switch off \"Applied last\" on its mirror.";
+    "A mirrored panel takes no line end inside it yet. Start or end the line on an edge or a corner, or switch off \"Applied last\" on its mirror.";
 
 double tenth(double v) { return std::round(v * 10.0) / 10.0; }
 
-// A point inside the panel at `at`, in its own coordinates: placed from the nearest corner or point, so
-// that it moves with that one.
-std::optional<OpRef<AddInnerPoint>> addInnerPoint(Document& doc, PanelId panel, const Pattern& shape, Vec2 at) {
+// Where a line end inside the panel is placed from: the nearest corner or line end, and how far from it.
+struct Anchored {
+    CornerRef corner;
+    Offset offset;
+};
+std::optional<Anchored> anchoredAt(const Pattern& shape, Vec2 at) {
     std::optional<std::pair<CornerRef, Vec2>> nearest;
     const auto consider = [&](const CornerRef& name, Vec2 position) {
         if (!nearest || length(at - position) < length(at - nearest->second)) nearest = std::pair{name, position};
@@ -50,8 +53,7 @@ std::optional<OpRef<AddInnerPoint>> addInnerPoint(Document& doc, PanelId panel, 
     for (const Vertex& vertex : shape.vertices) consider(vertex.name, vertex.position);
     for (const InnerPoint& point : shape.points) consider(point.name, point.position);
     if (!nearest) return std::nullopt;
-    const Vec2 offset{tenth(at.x - nearest->second.x), tenth(at.y - nearest->second.y)};
-    return doc.add(panel, AddInnerPoint{.from = nearest->first, .offset = {Expr(offset.x), Expr(offset.y)}});
+    return Anchored{nearest->first, {Expr(tenth(at.x - nearest->second.x)), Expr(tenth(at.y - nearest->second.y))}};
 }
 
 } // namespace
@@ -121,14 +123,6 @@ std::expected<AddCorner::Done, std::string> AddCorner::apply(Document& doc, cons
     return Done{point.corner(), splitsSeam};
 }
 
-std::expected<AddInnerCorner::Done, std::string> AddInnerCorner::apply(Document& doc, const Result& before) const {
-    if (!doc.contains(panel)) return std::unexpected("there is no such panel");
-    if (!mirrorsOf(doc, panel).empty()) return std::unexpected(mirroredPanelTakesNoPoint);
-    const std::optional<OpRef<AddInnerPoint>> point = addInnerPoint(doc, panel, before[panel], at);
-    if (!point) return std::unexpected("there is no outline to put a point in");
-    return Done{point->corner()};
-}
-
 std::expected<AddLine::Done, std::string> AddLine::apply(Document& doc, const Result& before) const {
     if (!doc.contains(panel)) return std::unexpected("there is no such panel");
     const bool mirrored = !mirrorsOf(doc, panel).empty();
@@ -177,22 +171,22 @@ std::expected<AddLine::Done, std::string> AddLine::apply(Document& doc, const Re
     }
 
     const Pattern& shape = before[panel];
-    std::array<CornerRef, 2> corners;
+    std::array<Anchored, 2> placed;
     bool splitsSeam = false;
     for (const std::size_t i : order) {
         End& end = ends[i];
         if (end.corner) {
-            corners[i] = *end.corner;
+            placed[i] = {*end.corner, {}};
         } else if (end.onEdge) {
             splitsSeam = splitsSeam || sewn(doc, SeamSide{panel, end.onEdge->edge});
-            corners[i] = doc.add(panel, AddPoint{.at = *end.onEdge}).corner();
+            placed[i] = {doc.add(panel, AddPoint{.at = *end.onEdge}).corner(), {}};
         } else {
-            const std::optional<OpRef<AddInnerPoint>> point = addInnerPoint(doc, panel, shape, *end.inside);
-            if (!point) return std::unexpected("there is no outline to draw a line in");
-            corners[i] = point->corner();
+            const std::optional<Anchored> anchored = anchoredAt(shape, *end.inside);
+            if (!anchored) return std::unexpected("there is no outline to draw a line in");
+            placed[i] = *anchored;
         }
     }
-    return Done{doc.add(panel, LineBetweenCorners{.from = corners[0], .to = corners[1]}), splitsSeam};
+    return Done{doc.add(panel, LineBetween{.from = placed[0].corner, .fromOffset = placed[0].offset, .to = placed[1].corner, .toOffset = placed[1].offset}), splitsSeam};
 }
 
 std::expected<CutPanel::Done, std::string> CutPanel::apply(Document& doc, const Result&) const {

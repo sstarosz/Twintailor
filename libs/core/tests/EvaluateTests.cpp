@@ -10,6 +10,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "Expect.h"
+#include "Lines.h"
 #include "twintailor/core/Document.h"
 #include "twintailor/core/Drawing.h"
 #include "twintailor/core/Evaluate.h"
@@ -171,8 +172,8 @@ TEST_CASE("an operation that cannot be done says why, once, and leaves the outli
     refused(panel, Curve{.edge = elsewhere.top(), .bulge = 1_cm}, "the edge to curve" + gone);
     refused(panel, Bezier{.edge = elsewhere.top()}, "the edge to curve" + gone);
     refused(panel, Line{.from = elsewhere.topLeft(), .angle = 45_deg}, "the corner the line starts from" + gone);
-    refused(panel, LineBetween{.from = {elsewhere.left(), 0.5}, .to = {elsewhere.right(), 0.5}}, "an edge the line is attached to" + gone);
-    refused(panel, LineBetween{.from = {rect.left(), 0.5}, .to = {elsewhere.right(), 0.5}}, "an edge the line is attached to" + gone);
+    refused(panel, LineBetween{.from = elsewhere.topLeft(), .to = rect.topRight()}, "the corner the line starts from" + gone);
+    refused(panel, LineBetween{.from = rect.topLeft(), .to = elsewhere.topRight()}, "the corner the line ends at" + gone);
     refused(panel, AdjustPoint{.corner = elsewhere.topLeft()}, "the corner to adjust" + gone);
     refused(panel, SetLength{.edge = elsewhere.top(), .length = 5_cm}, "the edge to give a length" + gone);
     refused(panel, AddPoint{.at = {elsewhere.top(), 0.5}}, "the edge to add a point to" + gone);
@@ -321,26 +322,27 @@ TEST_CASE("split is a cut plus its offcut")
     OpRef<Rect> rect = doc.add(kept, Rect{.width = 40_cm, .height = 20_cm});
     // A level line, `position` of the way down the left edge. It runs left to
     // right, so its right-hand side is the part below it.
-    OpRef<LineBetween> line = doc.add(kept, LineBetween{.from = {rect.left(), position}, .to = {rect.right(), 1 - Expr(position)}});
-    OpRef<Cut> cut = doc.add(kept, Cut{.along = line.line(), .keep = Cut::Side::Right});
-    doc.add(kept, Curve{.edge = rect.left(), .bulge = 1_cm});  // after the cut
+    const auto drawn = lineOnEdges(doc, kept, EdgePoint{rect.left(), position}, EdgePoint{rect.right(), 1 - Expr(position)});
+    OpRef<Cut> cut = doc.add(kept, Cut{.along = drawn.line.line(), .keep = Cut::Side::Right});
+    const EdgeRef keptLeft = drawn.first.after(rect.left()), keptRight = rect.right(), removedRight = drawn.second.after(rect.right());
+    doc.add(kept, Curve{.edge = keptLeft, .bulge = 1_cm});  // after the cut
     PanelId removed = doc.add(Panel{.name = "removed"});
     OpRef<Offcut> offcut = doc.add(removed, Offcut{.of = cut});
 
     Result result = evaluate(doc);
     EXPECT((result.ok()), "no errors");
     EXPECT_NEAR((result[removed].length(rect.left())), (5.0), "the offcut is the quarter above the line");
-    EXPECT_NEAR((result[kept].length(rect.right()) + result[removed].length(rect.right())), (20.0), "right edge: the pieces add up");
+    EXPECT_NEAR((result[kept].length(keptRight) + result[removed].length(removedRight)), (20.0), "right edge: the pieces add up");
     EXPECT_NEAR((result[removed].length(cut.edge())), (result[kept].length(cut.edge())), "both pieces have the cut edge, equally long");
     EXPECT((result[removed].contains(rect.top()) && !result[kept].contains(rect.top())), "the top edge went to the offcut");
     EXPECT((result[kept].contains(rect.bottom()) && !result[removed].contains(rect.bottom())), "the bottom edge stayed");
-    EXPECT((result[kept].edge(rect.left()).arc.has_value()), "the kept piece was curved after its cut");
+    EXPECT((result[kept].edge(keptLeft).arc.has_value()), "the kept piece was curved after its cut");
     EXPECT((!result[removed].edge(rect.left()).arc.has_value()), "which does not reach the offcut");
 
     doc.set(position, 0.5);
     result = evaluate(doc);
     EXPECT_NEAR((result[removed].length(rect.left())), (10.0), "moving the line changes the offcut");
-    EXPECT_NEAR((result[kept].length(rect.right())), (10.0), "and the kept piece, together");
+    EXPECT_NEAR((result[kept].length(keptRight)), (10.0), "and the kept piece, together");
 
     doc.set(cut, &Cut::keep, Cut::Side::Left);
     result = evaluate(doc);
@@ -357,7 +359,7 @@ TEST_CASE("a piece whose cut is switched off is empty until the cut is switched 
     Document doc;
     const PanelId kept = doc.add(Panel{.name = "kept"});
     const OpRef<Rect> rect = doc.add(kept, Rect{.width = 40_cm, .height = 20_cm});
-    const OpRef<LineBetween> line = doc.add(kept, LineBetween{.from = {rect.left(), 0.25}, .to = {rect.right(), 0.75}});
+    const OpRef<LineBetween> line = lineOnEdges(doc, kept, EdgePoint{rect.left(), 0.25}, EdgePoint{rect.right(), 0.75});
     const OpRef<Cut> cut = doc.add(kept, Cut{.along = line.line(), .keep = Cut::Side::Right});
     const PanelId piece = doc.add(Panel{.name = "piece"});
     const OpRef<Offcut> offcut = doc.add(piece, Offcut{.of = cut});
@@ -384,10 +386,10 @@ TEST_CASE("offcuts of each other are an error, not a hang")
     PanelId a = doc.add(Panel{.name = "a"});
     PanelId b = doc.add(Panel{.name = "b"});
     OpRef<Rect> rect = doc.add(a, Rect{.width = 10_cm, .height = 10_cm});
-    OpRef<LineBetween> lineA = doc.add(a, LineBetween{.from = {rect.left(), 0.5}, .to = {rect.right(), 0.5}});
+    OpRef<LineBetween> lineA = lineOnEdges(doc, a, EdgePoint{rect.left(), 0.5}, EdgePoint{rect.right(), 0.5});
     OpRef<Cut> cutA = doc.add(a, Cut{.along = lineA.line()});
     OpRef<Offcut> offcutB = doc.add(b, Offcut{.of = cutA});
-    OpRef<LineBetween> lineB = doc.add(b, LineBetween{.from = {rect.left(), 0.5}, .to = {rect.top(), 0.5}});
+    OpRef<LineBetween> lineB = lineOnEdges(doc, b, EdgePoint{rect.left(), 0.5}, EdgePoint{rect.top(), 0.5});
     OpRef<Cut> cutB = doc.add(b, Cut{.along = lineB.line()});
     // Now make a's first operation an offcut of b's cut: each needs the other first.
     doc.remove(OpId(rect));
@@ -572,7 +574,7 @@ TEST_CASE("add point fails where it should, in words")
     EXPECT((evaluate(doc).failed(atEnd.id)), "not at the very end of the edge, where there is a corner already");
     doc.set(atEnd, &AddPoint::at, EdgePoint{rect.top(), 0.5});
     EXPECT((evaluate(doc).ok()), "half way is fine");
-    const OpRef<Cut> cut = doc.add(panel, Cut{.along = doc.add(panel, LineBetween{.from = {rect.left(), 0.5}, .to = {rect.right(), 0.5}}).line(), .keep = Cut::Side::Right});
+    const OpRef<Cut> cut = doc.add(panel, Cut{.along = lineOnEdges(doc, panel, EdgePoint{rect.left(), 0.5}, EdgePoint{rect.right(), 0.5}).line.line(), .keep = Cut::Side::Right});
     const OpRef<AddPoint> gone = doc.add(panel, AddPoint{.at = {rect.top(), 0.5}});
     const Result result = evaluate(doc);
     EXPECT((result.failed(gone.id) && !result.failed(cut.id)), "on an edge a cut took away, it is an error on the point alone");
@@ -599,7 +601,7 @@ TEST_CASE("scale makes the outline bigger along x and y about the middle of its 
     const PanelId panel = doc.add(Panel{.name = "front"});
     const OpRef<Rect> rect = doc.add(panel, Rect{.width = 40_cm, .height = 60_cm});
     doc.add(panel, Bezier{.edge = rect.top(), .startHandle = {-10, 0}, .endHandle = {10, 0}});  // flat: the box stays the rectangle's
-    const OpRef<LineBetween> line = doc.add(panel, LineBetween{.from = {rect.left(), 0.5}, .to = {rect.right(), 0.5}});
+    const OpRef<LineBetween> line = doc.add(panel, LineBetween{.from = rect.bottomLeft(), .fromOffset = {0_cm, 30_cm}, .to = rect.bottomRight(), .toOffset = {0_cm, 30_cm}});
     const OpRef<Scale> scale = doc.add(panel, Scale{.x = wide, .y = 0.5});
     Result result = evaluate(doc);
     REQUIRE(result.ok());
@@ -956,7 +958,6 @@ TEST_CASE("a broken limit is said with its rule and the number that broke it")
     const OpRef<Circle> circle = doc.add(round, Circle{.radius = 10_cm, .sweep = 400.5});
     const PanelId lined = doc.add(Panel{.name = "lined"});
     const OpRef<Rect> base = doc.add(lined, Rect{.width = 10_cm, .height = 10_cm});
-    const OpRef<LineBetween> line = doc.add(lined, LineBetween{.from = {base.left(), 1.0 / 0.75}, .to = {base.right(), 0.5}});
     const OpRef<AddPoint> point = doc.add(lined, AddPoint{.at = {base.top(), 1.0}});
 
     const Result result = evaluate(doc);
@@ -967,7 +968,6 @@ TEST_CASE("a broken limit is said with its rule and the number that broke it")
     };
     CHECK(saidOf(rect) == "Width must be greater than 0; it is -1.23457e+06");
     CHECK(saidOf(circle) == "Sweep must be greater than 0 and at most 360; it is 400.5");
-    CHECK(saidOf(line) == "From position must be at least 0 and at most 1; it is 1.33333");
     CHECK(saidOf(point) == "Position must be greater than 0 and less than 1; it is 1");
 }
 
@@ -1016,50 +1016,50 @@ TEST_CASE("a parameter takes its value from a measurement, and says so when the 
     EXPECT(result.errors[0].message.find("measurement that no longer exists") != std::string::npos, "and it says why");
 }
 
-TEST_CASE("a point inside the panel is placed from a corner, and a line joins two corners wherever they are")
+TEST_CASE("a line ends where its corner and offset say, and its ends are corners that another line may start from")
 {
     Document doc;
     const PanelId panel = doc.add(Panel{.name = "panel"});
     const OpRef<Rect> rect = doc.add(panel, Rect{.width = 40_cm, .height = 20_cm});
-    const OpRef<AddInnerPoint> inside = doc.add(panel, AddInnerPoint{.from = rect.bottomLeft(), .offset = {12_cm, 5_cm}});
-    const OpRef<LineBetweenCorners> line = doc.add(panel, LineBetweenCorners{.from = inside.corner(), .to = rect.topRight()});
+    const OpRef<LineBetween> first = doc.add(panel, LineBetween{.from = rect.bottomLeft(), .fromOffset = {12_cm, 5_cm}, .to = rect.topRight()});
+    const OpRef<LineBetween> second = doc.add(panel, LineBetween{.from = first.start(), .to = rect.topLeft(), .toOffset = {3_cm, -2_cm}});
 
     const Result result = evaluate(doc);
     REQUIRE((result.ok()));
     const Pattern& shape = result[panel];
     const Vec2 bottomLeft = shape.position(rect.bottomLeft());
-    EXPECT((shape.contains(inside.corner())), "the pattern knows the point inside");
-    EXPECT((shape.vertices.size() == 4), "it is no corner of the outline");
-    EXPECT_NEAR((shape.position(inside.corner()).x - bottomLeft.x), (12.0), "it is 12 cm across from its corner");
-    EXPECT_NEAR((shape.position(inside.corner()).y - bottomLeft.y), (5.0), "and 5 cm up");
-    REQUIRE((shape.contains(line.line())));
-    const InternalLine& made = shape.line(line.line());
-    EXPECT((made.start == shape.position(inside.corner()) && made.end == shape.position(rect.topRight())), "the line runs from the point to the corner");
+    EXPECT((shape.vertices.size() == 4), "the ends are no corners of the outline");
+    EXPECT((shape.contains(first.start()) && shape.contains(first.end()) && shape.contains(second.start())), "but the pattern knows them");
+    EXPECT_NEAR((shape.position(first.start()).x - bottomLeft.x), (12.0), "12 cm across from its corner");
+    EXPECT_NEAR((shape.position(first.start()).y - bottomLeft.y), (5.0), "and 5 cm up");
+    const InternalLine& made = shape.line(first.line());
+    EXPECT((made.start == shape.position(first.start()) && made.end == shape.position(rect.topRight())), "the line runs from the one to the other");
+    EXPECT((shape.line(second.line()).start == shape.position(first.start())), "a line that starts from the end of another starts where it is");
+    EXPECT_NEAR((shape.line(second.line()).end.x - shape.position(rect.topLeft()).x), (3.0), "an end may be off its corner too");
 }
 
-TEST_CASE("a line follows the corners it joins when they change")
+TEST_CASE("a line follows the corners it hangs on when they change")
 {
     Document doc;
     const Param width = doc.add(Parameter{.name = "width", .value = 40_cm});
     const PanelId panel = doc.add(Panel{.name = "panel"});
     const OpRef<Rect> rect = doc.add(panel, Rect{.width = width, .height = 20_cm});
-    const OpRef<AddInnerPoint> inside = doc.add(panel, AddInnerPoint{.from = rect.bottomLeft(), .offset = {5_cm, 5_cm}});
-    const OpRef<LineBetweenCorners> line = doc.add(panel, LineBetweenCorners{.from = inside.corner(), .to = rect.topRight()});
+    const OpRef<LineBetween> first = doc.add(panel, LineBetween{.from = rect.bottomLeft(), .fromOffset = {5_cm, 5_cm}, .to = rect.topRight()});
+    const OpRef<LineBetween> second = doc.add(panel, LineBetween{.from = first.start(), .to = rect.topLeft()});
     doc.add(panel, AdjustPoint{.corner = rect.topRight(), .dx = 0_cm, .dy = -3_cm});
-    doc.add(panel, AdjustPoint{.corner = inside.corner(), .dx = 2_cm, .dy = 0_cm});
 
     Result result = evaluate(doc);
     REQUIRE((result.ok()));
     const auto joined = [&](const Result& r) {
-        const InternalLine& made = r[panel].line(line.line());
-        return made.start == r[panel].position(inside.corner()) && made.end == r[panel].position(rect.topRight());
+        const Pattern& shape = r[panel];
+        return shape.line(first.line()).end == shape.position(rect.topRight()) && shape.line(second.line()).start == shape.position(first.start()) &&
+               shape.position(first.start()) == shape.position(rect.bottomLeft()) + Vec2{5, 5};
     };
-    EXPECT((joined(result)), "moved after the line was drawn, its ends are still on the corners");
-    EXPECT_NEAR((result[panel].position(inside.corner()).x - result[panel].position(rect.bottomLeft()).x), (7.0), "the point moved by its adjustment");
+    EXPECT((joined(result)), "moved after the line was drawn, a corner takes the line's end with it");
 
     doc.set(width, 60_cm);
     result = evaluate(doc);
-    EXPECT((result.ok() && joined(result)), "a wider panel moves a corner and the line goes with it");
+    EXPECT((result.ok() && joined(result)), "a wider panel moves a corner and the lines go with it");
 }
 
 TEST_CASE("a line between corners says what is missing")
@@ -1081,27 +1081,40 @@ TEST_CASE("a line between corners says what is missing")
     };
     const std::string gone = " does not exist; an earlier operation may have removed it";
     using Said = std::vector<std::string>;
-    CHECK(said(AddInnerPoint{.from = elsewhere.topLeft(), .offset = {1_cm, 1_cm}}) == Said{"the corner the point is placed from" + gone});
-    CHECK(said(LineBetweenCorners{.from = elsewhere.topLeft(), .to = rect.topRight()}) == Said{"the corner the line starts from" + gone});
-    CHECK(said(LineBetweenCorners{.from = rect.topLeft(), .to = elsewhere.topRight()}) == Said{"the corner the line ends at" + gone});
-    CHECK(said(LineBetweenCorners{.from = rect.topLeft(), .to = rect.topLeft()}) == Said{"the line starts and ends at the same point"});
+    CHECK(said(LineBetween{.from = elsewhere.topLeft(), .to = rect.topRight()}) == Said{"the corner the line starts from" + gone});
+    CHECK(said(LineBetween{.from = rect.topLeft(), .to = elsewhere.topRight()}) == Said{"the corner the line ends at" + gone});
+    CHECK(said(LineBetween{.from = rect.topLeft(), .to = rect.topLeft()}) == Said{"the line starts and ends at the same point"});
 }
 
-TEST_CASE("a cut along a line that ends inside the panel is refused, and one between two corners cuts")
+TEST_CASE("a cut keeps the lines inside what is left: one wholly outside goes, one across is cut short, one on the cut stays")
 {
     Document doc;
     const PanelId panel = doc.add(Panel{.name = "panel"});
-    const OpRef<Rect> rect = doc.add(panel, Rect{.width = 20_cm, .height = 10_cm});
-    const OpRef<AddInnerPoint> inside = doc.add(panel, AddInnerPoint{.from = rect.bottomLeft(), .offset = {5_cm, 5_cm}});
-    const OpRef<LineBetweenCorners> short_ = doc.add(panel, LineBetweenCorners{.from = rect.bottomLeft(), .to = inside.corner()});
-    const OpRef<Cut> bad = doc.add(panel, Cut{.along = short_.line()});
-    const Result refused = evaluate(doc);
-    EXPECT((refused.failed(bad)), "a cut needs a line that goes from one side to another");
+    const OpRef<Rect> rect = doc.add(panel, Rect{.width = 40_cm, .height = 20_cm});
+    // The first is left of the cut and the second right of it, the third across it; the fourth is the cut's own.
+    const OpRef<LineBetween> left = doc.add(panel, LineBetween{.from = rect.bottomLeft(), .fromOffset = {5_cm, 5_cm}, .to = rect.bottomLeft(), .toOffset = {8_cm, 12_cm}});
+    const OpRef<LineBetween> right = doc.add(panel, LineBetween{.from = rect.bottomLeft(), .fromOffset = {30_cm, 5_cm}, .to = rect.bottomLeft(), .toOffset = {35_cm, 12_cm}});
+    const OpRef<LineBetween> across = doc.add(panel, LineBetween{.from = rect.bottomLeft(), .fromOffset = {15_cm, 2_cm}, .to = rect.bottomLeft(), .toOffset = {26_cm, 2_cm}});
+    const OpRef<LineBetween> sideToSide = lineOnEdges(doc, panel, {rect.bottom(), 0.5}, {rect.top(), 0.5});
+    const OpRef<Cut> cut = doc.add(panel, Cut{.along = sideToSide.line(), .keep = Cut::Side::Left});
 
-    doc.remove(OpId(bad));
-    const OpRef<LineBetweenCorners> across = doc.add(panel, LineBetweenCorners{.from = rect.bottomLeft(), .to = rect.topRight()});
-    const OpRef<Cut> cut = doc.add(panel, Cut{.along = across.line(), .keep = Cut::Side::Left});
     const Result result = evaluate(doc);
-    EXPECT((result.ok() && result[panel].vertices.size() == 3), "the panel is cut along the diagonal into a triangle");
-    EXPECT((result[panel].contains(cut.edge())), "with the cut edge");
+    REQUIRE((result.ok()));
+    const Pattern& shape = result[panel];
+    EXPECT((shape.contains(left.line()) && shape.contains(sideToSide.line())), "the line on the kept side and the cut's own line stay");
+    EXPECT((!shape.contains(right.line())), "a line wholly on the discarded side is gone");
+    EXPECT((!shape.contains(right.start()) && !shape.contains(right.end())), "with the points at its ends");
+    REQUIRE((shape.contains(across.line())));
+    EXPECT_NEAR((shape.line(across.line()).end.x - shape.position(rect.bottomLeft()).x), (20.0), "a line across the cut is cut short at it");
+    EXPECT((shape.line(across.line()).start == shape.position(across.start())), "and the end that stays is where it was");
+    EXPECT((shape.points.size() == 6), "the three lines that are left have their two points each");
+    EXPECT((cut.edge().op == OpId(cut) && shape.contains(cut.edge())), "the cut edge is there");
+
+    // The piece the cut takes off gets the lines on its side, the other way round.
+    const PanelId piece = doc.add(Panel{.name = "piece"});
+    doc.add(piece, Offcut{.of = cut});
+    const Result both = evaluate(doc);
+    REQUIRE((both.ok()));
+    EXPECT((both[piece].contains(right.line()) && !both[piece].contains(left.line())), "the offcut has the line on its side, and not the other");
+    EXPECT_NEAR((both[piece].line(across.line()).start.x - both[piece].position(rect.bottomRight()).x), (-20.0), "and the other part of the line across");
 }

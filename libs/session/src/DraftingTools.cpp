@@ -86,25 +86,13 @@ LineEnd lineEnd(const Document& doc, PanelId panel, const ClickedPlace& place) {
 
 Outcome Drafting::on(Session& session, const AddPointOn& g) {
     Outcome outcome;
-    const Document& doc = session.document();
-    if (!doc.contains(g.panel)) return outcome;
     tool = Tool::Select;                                              // to drag the new corner straight away,
     if (mode_ != SelectionMode::Corner) enter(SelectionMode::Panel);  // in a mode that has corners
-    CornerRef corner;
-    bool splitsSeam = false;
-    if (const OutlinePoint* edgePoint = std::get_if<OutlinePoint>(&g.at)) {
-        const auto added = session.run(AddCorner{g.panel, {edgePoint->edge, Expr(edgePoint->along)}});
-        if (!taken(added, outcome)) return outcome;
-        corner = added->corner;
-        splitsSeam = added->splitsSeam;
-    } else {
-        const auto added = session.run(AddInnerCorner{g.panel, inOwn(doc, g.panel, std::get<Vec2>(g.at))});
-        if (!taken(added, outcome)) return outcome;
-        corner = added->corner;
-    }
+    const auto added = session.run(AddCorner{g.panel, {g.at.edge, Expr(g.at.along)}});
+    if (!taken(added, outcome)) return outcome;
     show(session.document(), g.panel);
-    if (mode_ == SelectionMode::Corner) selection.corners = {{g.panel, corner}};
-    if (splitsSeam)
+    if (mode_ == SelectionMode::Corner) selection.corners = {{g.panel, added->corner}};
+    if (added->splitsSeam)
         outcome.notice = "This edge was sewn: the seam now sews only the part before the new point. Sew the part after it too, if it should be sewn.";
     return outcome;
 }

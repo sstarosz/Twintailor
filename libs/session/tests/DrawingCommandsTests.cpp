@@ -7,6 +7,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "Expect.h"
+#include "Lines.h"
 #include "twintailor/core/Drawing.h"
 #include "twintailor/session/Commands.h"
 #include "twintailor/session/Editor.h"
@@ -16,6 +17,12 @@ using namespace twintailor;
 using namespace twintailor::session;
 
 namespace {
+
+template <class T> std::size_t layers(const Document& doc, PanelId panel) {
+    std::size_t n = 0;
+    for (const OpId op : doc.operations(panel)) n += std::holds_alternative<T>(doc.get(op));
+    return n;
+}
 
 // A rectangle 20 by 10 cm.
 struct Box {
@@ -119,6 +126,7 @@ TEST_CASE("a line is drawn between two points of the outline and the panel cut a
     const auto line = editor.run(AddLine{start.panel, EdgePoint{start.rect.bottom(), 0.5}, EdgePoint{start.rect.top(), 0.5}});
     REQUIRE(line.has_value());
     EXPECT((editor.shapes()[start.panel].vertices.size() == 6), "a corner is made at each end, on the edge it ends on");
+    EXPECT((layers<LineBetween>(editor.document(), start.panel) == 1), "and one layer for the line");
     REQUIRE(editor.run(CutPanel{start.panel, line->line.line(), Cut::Side::Left}));
     const Bounds box = *bounds(editor.shapes()[start.panel]);
     EXPECT((std::abs(box.max.x - box.min.x - 10.0) < 1e-9), "half of it is left");
@@ -130,7 +138,7 @@ TEST_CASE("a line is drawn between two points of the outline and the panel cut a
     EXPECT((!across && across.error().find("mirror") != std::string::npos && !mirrored.canUndo()), "a line may not cross the mirror");
 }
 
-TEST_CASE("a line may end on corners, on points inside the panel, or on a place inside the panel that gets a point")
+TEST_CASE("a line may end on corners, on the end of another line, or on a place inside the panel that is an offset")
 {
     Box start;
     Editor editor(start.doc);
@@ -141,15 +149,14 @@ TEST_CASE("a line may end on corners, on points inside the panel, or on a place 
     const auto inside = editor.run(AddLine{start.panel, start.rect.bottomRight(), Vec2{12.34, 5.0}});
     REQUIRE(inside.has_value());
     const Pattern& shape = editor.shapes()[start.panel];
-    REQUIRE((shape.points.size() == 1));
-    const Vec2 corner = shape.position(start.rect.bottomRight());
-    EXPECT_NEAR((shape.points[0].position.x), (12.3), "the point is where it was clicked, to a tenth of a centimetre");
-    EXPECT((shape.line(inside->line.line()).endCorner == shape.points[0].name), "the line is on it");
+    EXPECT((layers<LineBetween>(editor.document(), start.panel) == 2 && layers<AddPoint>(editor.document(), start.panel) == 0), "still one layer for the line");
+    EXPECT_NEAR((shape.position(inside->line.end()).x), (12.3), "the end is where it was clicked, to a tenth of a centimetre");
+    const LineBetween& made = editor.document().get(inside->line);
+    EXPECT((asNumber(made.toOffset.x) && asNumber(made.toOffset.y) && shape.contains(made.to)), "an offset from a corner or the end of a line");
 
-    const auto onward = editor.run(AddLine{start.panel, shape.points[0].name, start.rect.topLeft()});
-    EXPECT((onward.has_value() && editor.shapes()[start.panel].points.size() == 1), "a point inside is an end like a corner");
+    const auto onward = editor.run(AddLine{start.panel, inside->line.end(), start.rect.topLeft()});
+    EXPECT((onward.has_value() && editor.document().get(onward->line).from == inside->line.end()), "a line starts from the end of the one before");
     EXPECT((!editor.run(AddLine{start.panel, start.rect.topLeft(), start.rect.topLeft()})), "a line needs two different ends");
-    (void)corner;
 }
 
 TEST_CASE("two ends on one edge each get a corner, and the line between them is on both")
@@ -163,29 +170,31 @@ TEST_CASE("two ends on one edge each get a corner, and the line between them is 
     const InternalLine& line = shape.line(along->line.line());
     const double lowest = std::min(line.start.x, line.end.x), highest = std::max(line.start.x, line.end.x);
     EXPECT_NEAR((highest - lowest), (10.0), "the ends are where they were clicked, half the edge apart");
-    EXPECT((shape.contains(*line.startCorner) && shape.contains(*line.endCorner)), "each on a corner that exists");
 }
 
-TEST_CASE("a point inside the panel is made where it is clicked; a mirrored panel takes none yet")
+TEST_CASE("an end of a line is moved as a corner is, by its offset; a mirrored panel takes none inside")
 {
     Box start;
     Editor editor(start.doc);
-    const auto made = editor.run(AddInnerCorner{start.panel, Vec2{4.06, 9.0}});
-    REQUIRE(made.has_value());
-    EXPECT((editor.shapes()[start.panel].contains(made->corner)), "the panel has the point");
-    EXPECT_NEAR((editor.shapes()[start.panel].position(made->corner).x), (4.1), "placed to a tenth of a centimetre");
-    EXPECT((editor.undo() && editor.shapes()[start.panel].points.empty()), "one undo step takes it away");
+    const auto line = editor.run(AddLine{start.panel, Vec2{4.0, 4.0}, start.rect.topRight()});
+    REQUIRE(line.has_value());
+    const Vec2 was = editor.shapes()[start.panel].position(line->line.start());
+    REQUIRE(editor.run(MoveCorners{.corners = {{start.panel, line->line.start()}}, .by = {3, 2}}));
+    EXPECT((layers<AdjustPoint>(editor.document(), start.panel) == 0), "no layer is added: the line's own offset changes");
+    EXPECT_NEAR((editor.shapes()[start.panel].position(line->line.start()).x - was.x), (3.0), "the end moved across");
+    EXPECT_NEAR((editor.shapes()[start.panel].position(line->line.start()).y - was.y), (2.0), "and up");
+    EXPECT((editor.undo() && editor.shapes()[start.panel].position(line->line.start()) == was), "one undo puts it back");
 
     Half half;
     Editor mirrored(half.doc);
-    const auto refused = mirrored.run(AddInnerCorner{half.panel, Vec2{3.0, 3.0}});
-    EXPECT((!refused && !refused.error().empty() && !mirrored.canUndo()), "a mirrored panel says why it takes no point inside");
+    const auto refused = mirrored.run(AddLine{half.panel, Vec2{3.0, 3.0}, half.rect.topRight()});
+    EXPECT((!refused && !refused.error().empty() && !mirrored.canUndo()), "a mirrored panel says why it takes no end inside it");
 }
 
 TEST_CASE("a panel is split along a line into itself and a new part; a mirror completes a half")
 {
     Box start;
-    const OpRef<LineBetween> line = start.doc.add(start.panel, LineBetween{.from = {start.rect.bottom(), 0.5}, .to = {start.rect.top(), 0.5}});
+    const OpRef<LineBetween> line = lineOnEdges(start.doc, start.panel, EdgePoint{start.rect.bottom(), 0.5}, EdgePoint{start.rect.top(), 0.5});
     Editor editor(start.doc);
     const auto split = editor.run(SplitPanel{start.panel, line.line()});
     REQUIRE(split.has_value());

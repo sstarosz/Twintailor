@@ -431,22 +431,6 @@ private:
         pattern.lines.push_back({LineRef{op}, start, *end});
     }
 
-    void apply(const LineBetween& line, const std::vector<double>& value, OpId op, bool first, Pattern& pattern) {
-        if (!modifies(first, "a line", op, pattern)) return;
-        const char* const attached = "an edge the line is attached to";
-        const Edge* from = named(pattern.edges, line.from.edge, op, attached);
-        if (!from) return;
-        const Edge* to = named(pattern.edges, line.to.edge, op, attached);
-        if (!to) return;
-        const Vec2 start = outline::pointAt(pattern, *from, value[0]);
-        const Vec2 end = outline::pointAt(pattern, *to, value[1]);
-        if (length(end - start) < 1e-6) {
-            error(op, "the line starts and ends at the same point");
-            return;
-        }
-        pattern.lines.push_back({LineRef{op}, start, end});
-    }
-
     // Where a corner of the outline, or a point inside it, is now. When there is no such corner: nothing,
     // and `what` is reported as not there.
     std::optional<Vec2> placeOf(const Pattern& pattern, const CornerRef& corner, OpId op, const char* what) {
@@ -455,24 +439,22 @@ private:
         return std::nullopt;
     }
 
-    void apply(const AddInnerPoint& point, const std::vector<double>& value, OpId op, bool first, Pattern& pattern) {
-        if (!modifies(first, "a point inside", op, pattern)) return;
-        const std::optional<Vec2> from = placeOf(pattern, point.from, op, "the corner the point is placed from");
-        if (!from) return;
-        pattern.points.push_back({OpRef<AddInnerPoint>(op).corner(), *from + Vec2{value[0], value[1]}});
-    }
-
-    void apply(const LineBetweenCorners& line, const std::vector<double>&, OpId op, bool first, Pattern& pattern) {
+    void apply(const LineBetween& line, const std::vector<double>& value, OpId op, bool first, Pattern& pattern) {
         if (!modifies(first, "a line", op, pattern)) return;
-        const std::optional<Vec2> start = placeOf(pattern, line.from, op, "the corner the line starts from");
-        if (!start) return;
-        const std::optional<Vec2> end = placeOf(pattern, line.to, op, "the corner the line ends at");
-        if (!end) return;
-        if (length(*end - *start) < 1e-6) {
+        const std::optional<Vec2> from = placeOf(pattern, line.from, op, "the corner the line starts from");
+        if (!from) return;
+        const std::optional<Vec2> to = placeOf(pattern, line.to, op, "the corner the line ends at");
+        if (!to) return;
+        const Vec2 startOffset{value[0], value[1]}, endOffset{value[2], value[3]};
+        const Vec2 start = *from + startOffset, end = *to + endOffset;
+        if (length(end - start) < 1e-6) {
             error(op, "the line starts and ends at the same point");
             return;
         }
-        pattern.lines.push_back({LineRef{op}, *start, *end, line.from, line.to});
+        const OpRef<LineBetween> names(op);
+        pattern.points.push_back({names.start(), start, line.from, startOffset});
+        pattern.points.push_back({names.end(), end, line.to, endOffset});
+        pattern.lines.push_back({names.line(), start, end, names.start(), names.end()});
     }
 
     void apply(const Cut& cut, const std::vector<double>&, OpId op, bool first, Pattern& pattern) {
@@ -495,10 +477,6 @@ private:
 
     void apply(const AdjustPoint& adjust, const std::vector<double>& value, OpId op, bool first, Pattern& pattern) {
         if (!modifies(first, "a point adjustment", op, pattern)) return;
-        if (InnerPoint* inside = findBy(pattern.points, adjust.corner, &InnerPoint::name)) {
-            inside->position = inside->position + Vec2{value[0], value[1]};
-            return;
-        }
         const Vertex* corner = named(pattern.vertices, adjust.corner, op, "the corner to adjust");
         if (!corner) return;
         const auto vertex = static_cast<std::size_t>(corner - pattern.vertices.data());

@@ -24,7 +24,7 @@ TEST_CASE("bending a mirrored edge bends its original; a line may not cross the 
     EXPECT((session.editor().shapes()[half.panel].edge(half.fold.image(half.rect.right())).cubic.has_value()), "so both sides are curves");
 
     const Outcome across = drafting.handle(session, DrawLine{half.panel, OutlinePoint{half.rect.bottom(), 0.5, {}}, OutlinePoint{half.fold.image(half.rect.bottom()), 0.5, {}}});
-    EXPECT((across.refused && !across.notice.empty() && count<LineBetweenCorners>(session.document(), half.panel) == 0), "a line from one half to the other is refused, with why");
+    EXPECT((across.refused && !across.notice.empty() && count<LineBetween>(session.document(), half.panel) == 0), "a line from one half to the other is refused, with why");
 }
 
 TEST_CASE("bending an arc follows it; a whole circle has no ends to bend between")
@@ -202,25 +202,23 @@ TEST_CASE("with the Measure along tool two clicks measure the way along the skin
     static_assert(clothDrag(Tool::MeasureAlong, true, true, true) == ClothDrag::Nothing);
 }
 
-TEST_CASE("a click inside a panel on the table puts a point there, and a line may run from it to a corner")
+TEST_CASE("a click inside a panel on the table starts or ends a line there, as an offset from a corner, in the panel's own axes")
 {
     Document doc;
     const PanelId panel = doc.add(Panel{.name = "turned", .at = {40, 10}, .angle = 90.0});
     const OpRef<Rect> rect = doc.add(panel, Rect{.width = 20_cm, .height = 10_cm});
     Session session(doc, Threading::OneStepPerAdvance);
     Drafting drafting;
-    drafting.use(Tool::Point);
+    drafting.use(Tool::Line);
     // The panel is turned a quarter: its own (12, 5) lies at (40 - 5, 10 + 12) on the table.
-    const Outcome point = drafting.handle(session, AddPointOn{panel, Vec2{35.0, 22.0}});
-    REQUIRE((!point.refused && session.editor().shapes()[panel].points.size() == 1));
-    EXPECT_NEAR((session.editor().shapes()[panel].points[0].position.x), (12.0), "in the panel's own coordinates, across");
-    EXPECT_NEAR((session.editor().shapes()[panel].points[0].position.y), (5.0), "and up");
-    EXPECT((drafting.tool == Tool::Select), "the tool goes back to Select, to drag the point");
+    const Outcome line = drafting.handle(session, DrawLine{panel, Vec2{35.0, 22.0}, rect.topRight()});
+    REQUIRE((!line.refused && count<LineBetween>(session.document(), panel) == 1));
+    const InternalLine& drawn = session.editor().shapes()[panel].lines.front();
+    EXPECT_NEAR((drawn.start.x), (12.0), "in the panel's own coordinates, across");
+    EXPECT_NEAR((drawn.start.y), (5.0), "and up");
+    EXPECT((count<AddPoint>(session.document(), panel) == 0), "one layer, no corner added");
 
-    const CornerRef inside = session.editor().shapes()[panel].points[0].name;
-    const Outcome line = drafting.handle(session, DrawLine{panel, inside, rect.topRight()});
-    EXPECT((!line.refused && count<LineBetweenCorners>(session.document(), panel) == 1), "a line is drawn from the point to a corner");
-    const Outcome onward = drafting.handle(session, DrawLine{panel, Vec2{40.0, 12.0}, OutlinePoint{rect.top(), 0.5, {}}});
-    EXPECT((!onward.refused && session.editor().shapes()[panel].points.size() == 2 && session.editor().shapes()[panel].vertices.size() == 5),
-           "a click inside and a click on an edge make a point and a corner for the next line");
+    const Outcome onward = drafting.handle(session, DrawLine{panel, session.editor().shapes()[panel].lines.front().startCorner.value(), OutlinePoint{rect.top(), 0.5, {}}});
+    EXPECT((!onward.refused && session.editor().shapes()[panel].lines.size() == 2 && session.editor().shapes()[panel].vertices.size() == 5),
+           "a line from the end of the first to a place on an edge, which gets a corner");
 }

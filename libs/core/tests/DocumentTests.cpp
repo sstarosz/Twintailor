@@ -10,6 +10,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "Expect.h"
+#include "Lines.h"
 #include "twintailor/core/Document.h"
 #include "twintailor/core/Drawing.h"
 #include "twintailor/core/Evaluate.h"
@@ -123,7 +124,7 @@ TEST_CASE("every reference within a copied panel points into the copy, and one o
     const OpRef<Mirror> mirror = doc.add(original, Mirror{.across = rect.left()});
     const OpRef<Bezier> bezier = doc.add(original, Bezier{.edge = rect.top()});
     const OpRef<Line> line = doc.add(original, Line{.from = rect.bottomLeft(), .angle = 45_deg});
-    const OpRef<LineBetween> across = doc.add(original, LineBetween{.from = {rect.bottom(), 0.5}, .to = {mirror.image(rect.right()), 0.5}});
+    const OpRef<LineBetween> across = doc.add(original, LineBetween{.from = rect.bottomLeft(), .to = mirror.image(rect.topRight())});
     const OpRef<Cut> cut = doc.add(original, Cut{.along = line.line()});
     const OpRef<AdjustPoint> adjust = doc.add(original, AdjustPoint{.corner = mirror.image(rect.topLeft())});
     const OpRef<AddPoint> point = doc.add(original, AddPoint{.at = {cut.farPart(rect.top()), 0.5}});
@@ -138,8 +139,8 @@ TEST_CASE("every reference within a copied panel points into the copy, and one o
     EXPECT((doc.get(m).across == r.left()), "a mirror's edge");
     EXPECT((doc.get(copy[bezier]).edge == r.top()), "a free curve's edge");
     EXPECT((doc.get(copy[line]).from == r.bottomLeft()), "a line's corner");
-    EXPECT((doc.get(copy[across]).from.edge == r.bottom()), "one end of a line between");
-    EXPECT((doc.get(copy[across]).to.edge == m.image(r.right())), "and the other, a mirror image");
+    EXPECT((doc.get(copy[across]).from == r.bottomLeft()), "one end of a line between");
+    EXPECT((doc.get(copy[across]).to == m.image(r.topRight())), "and the other, a mirror image");
     EXPECT((doc.get(copy[cut]).along == copy[line].line()), "a cut's line");
     EXPECT((doc.get(copy[adjust]).corner == m.image(r.topLeft())), "a mirrored corner");
     EXPECT((doc.get(copy[point]).at.edge == copy[cut].farPart(r.top())), "the far part a cut left");

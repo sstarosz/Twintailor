@@ -84,7 +84,7 @@ is said, as when a parameter is removed; undo brings it back.
 
 - **Patterns in 2D**: rectangles, circles, rings, points added on any edge
   (the Point tool) to shape a shoulder, a waist or an armhole, free curves, internal
-  lines and points, cuts and splits, mirrors that keep both halves in step (also two, for a
+  lines, cuts and splits, mirrors that keep both halves in step (also two, for a
   piece drawn as a quarter), instances
   and mirrored instances, moving single corners or groups of them, and
   scaling a panel along its own x and y (the scale gizmo changes the lengths
@@ -111,15 +111,16 @@ is said, as when a parameter is removed; undo brings it back.
   for an edge that runs up; in a row beside it where the edge is short on the
   screen): a click on one says which end stays where it is, and the end
   that stays is marked on the edge.
-- **Lines and points inside a panel**: the Point tool (P) also works inside a
-  panel: a click there puts a point, which is dragged with Select like a corner
-  and removed with Delete. The Line tool (L) joins any two places: a corner, a
-  point inside, a place on an edge, or a place inside a panel. A click on an
-  edge makes a corner there (the edge is split, as with the Point tool), a click
-  inside makes a point. The line is tied to those corners and points and goes
-  with them when they move or the panel changes. A line that starts or ends
-  inside the panel is drawn and measured but cannot be cut along: Cut and Split
-  need a line that goes from one side to another.
+- **Lines inside a panel**: the Line tool (L) draws between any two places. Click
+  where it starts and where it ends: on a corner, on the end of another line, on an
+  edge (a corner is made there, as the Point tool does), or anywhere inside the
+  panel. A line can start where the one before it ended. Each end is a corner plus
+  how far from it (x and y, zero on the corner), all in the line's layer; an end
+  inside the panel is dragged with Select. The lines go with their corners when
+  they move or the panel changes. A cut keeps the lines that are inside what is
+  left, cuts short one that crosses it, and drops one that is outside; a split
+  gives each piece its lines. Cut and Split are offered only the lines that go from
+  one side to another.
 - **Parameters and formulas**: `waist / 4 + ease`, with limits per field, and
   the lengths measured on the body ("Measuring the body" above);
   an edit that would break something is refused and says why. A name too long

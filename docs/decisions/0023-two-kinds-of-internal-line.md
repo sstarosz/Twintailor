@@ -2,7 +2,7 @@
 
 **Date:** 27 November 2026
 
-*The Line tool now draws between corners and points inside the panel: see [0055](0055-internal-lines-run-between-corners-and-points-inside.md).*
+*`LineBetween` is now a line between two corners, each with an offset: see [0055](0055-an-internal-line-has-two-ends-each-a-corner-and-an-offset.md).*
 
 ## Context
 

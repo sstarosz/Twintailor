@@ -167,9 +167,12 @@ void TableView::paintEvent(QPaintEvent*) {
         }
         p.setPen(QPen(theme::quiet, 1.2, Qt::DashLine));
         for (const InternalLine& internal : d.pattern.lines) p.drawLine(toScreen(internal.start), toScreen(internal.end));
+        // The end of a line that is off the outline; one on it is the outline's corner already.
         p.setPen(Qt::NoPen);
         p.setBrush(theme::quiet);
-        for (const InnerPoint& point : d.pattern.points) p.drawEllipse(toScreen(point.position), 3.0, 3.0);
+        for (const InnerPoint& point : d.pattern.points)
+            if (const std::optional<OutlinePoint> near = nearestOnOutline(d.pattern, point.position); !near || length(near->position - point.position) > 1e-5)
+                p.drawEllipse(toScreen(point.position), 3.0, 3.0);
         p.setPen(QPen(theme::symmetry, 1.5, Qt::DashLine));
         for (const auto& [from, to] : d.axes) p.drawLine(toScreen(from), toScreen(to));
         // Seams that are off first and the selected ones last, so that those lie over any other seam on an edge.
@@ -256,7 +259,9 @@ void TableView::paintEvent(QPaintEvent*) {
             const Vertex& vertex = d->pattern.vertices[i];
             paintCorner(p, toScreen(vertex.position), cornersStay && isFilled(d->panel, vertex.name), !d->cornerLocks[i].empty());
         }
-        for (const InnerPoint& point : d->pattern.points) paintCorner(p, toScreen(point.position), cornersStay && isFilled(d->panel, point.name), false);
+        for (const InnerPoint& point : d->pattern.points)
+            if (const std::optional<OutlinePoint> near = nearestOnOutline(d->pattern, point.position); !near || length(near->position - point.position) > 1e-5)
+                paintCorner(p, toScreen(point.position), cornersStay && isFilled(d->panel, point.name), false);
     }
     if (pickingCorners()) paintCorners(p, cornersStay);
     if (cornered) paintTaken(p, *cornered);

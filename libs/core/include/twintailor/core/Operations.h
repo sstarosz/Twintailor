@@ -5,8 +5,7 @@
 // Starting operations create a panel's outline and must come first:
 //   Rect, Circle, RingSector, Instance
 // Modifying operations change the outline made so far:
-//   Curve, Bezier, Line, LineBetween, Cut, Mirror, AdjustPoint, AddPoint, Scale, SetLength,
-//   AddInnerPoint, LineBetweenCorners
+//   Curve, Bezier, Line, LineBetween, Cut, Mirror, AdjustPoint, AddPoint, Scale, SetLength
 // Offcut is a starting operation too: the piece a cut in another panel removes.
 
 #include <concepts>
@@ -169,49 +168,30 @@ struct EdgePoint {
     Expr along;
 };
 
-// Draws an internal line between two points on the outline. Like Line, it
-// changes nothing by itself; a Cut can follow it.
+// Draws an internal line between two ends. An end is a corner (one of the
+// outline, or the end of another line) and how far from it the line's end lies,
+// along the panel's x and y: zero puts it on the corner, so a click on a corner
+// or on an edge (an AddPoint made there) is an end with no offset, and a click
+// inside the panel is an offset from the nearest corner. The line's ends are
+// corners too: start() and end() name them, so that a later line can start where
+// this one ends. The line goes where its corners go. Like Line, it changes nothing
+// by itself; a Cut can follow it when both ends are on the outline.
 //
-//   LineBetween{.from = {rect.left(), 0.25}, .to = {rect.right(), 0.5}}
+//   OpRef<LineBetween> dart = doc.add(front, LineBetween{.from = body.bottomLeft(), .to = body.topRight(), .toOffset = {-4_cm, 0_cm}});
+//   doc.add(front, LineBetween{.from = dart.end(), .to = body.topLeft()});
 struct LineBetween {
-    EdgePoint from;
-    EdgePoint to;
-
-    struct Names {
-        OpId id;
-        LineRef line() const { return {id}; }
-    };
-};
-
-// A point inside the panel, `offset` from a corner (of the outline or another
-// point inside). It is for lines to start and end on, and it moves with the
-// corner it is placed from. AdjustPoint moves it like any corner.
-//
-//   OpRef<AddInnerPoint> bust = doc.add(front, AddInnerPoint{.from = body.bottomLeft(), .offset = {9_cm, 22_cm}});
-struct AddInnerPoint {
     CornerRef from;
-    Offset offset;
-
-    enum class Corner : uint16_t { Point };
-
-    struct Names {
-        OpId id;
-        CornerRef corner() const { return cornerOf(id, Corner::Point); }
-    };
-};
-
-// Draws an internal line between two corners, which may be corners of the
-// outline or points inside it. It goes where they go. Like Line, it changes
-// nothing by itself; a Cut can follow it when both ends are on the outline.
-//
-//   LineBetweenCorners{.from = bust.corner(), .to = body.topRight()}
-struct LineBetweenCorners {
-    CornerRef from;
+    Offset fromOffset;
     CornerRef to;
+    Offset toOffset;
+
+    enum class Corner : uint16_t { Start, End };
 
     struct Names {
         OpId id;
         LineRef line() const { return {id}; }
+        CornerRef start() const { return cornerOf(id, Corner::Start); }
+        CornerRef end() const { return cornerOf(id, Corner::End); }
     };
 };
 
@@ -369,7 +349,7 @@ struct SetLength {
     };
 };
 
-using OpData = std::variant<Rect, Circle, RingSector, Instance, Offcut, Curve, Bezier, Line, LineBetween, Cut, Mirror, AdjustPoint, AddPoint, Scale, SetLength, AddInnerPoint, LineBetweenCorners>;
+using OpData = std::variant<Rect, Circle, RingSector, Instance, Offcut, Curve, Bezier, Line, LineBetween, Cut, Mirror, AdjustPoint, AddPoint, Scale, SetLength>;
 
 // True only for the exact types listed in OpData.
 template <class T, class Variant>

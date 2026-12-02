@@ -13,6 +13,7 @@
 
 #include "Damaged.h"
 #include "Expect.h"
+#include "Lines.h"
 #include "twintailor/core/Document.h"
 #include "twintailor/core/Drawing.h"
 #include "twintailor/core/Evaluate.h"
@@ -32,7 +33,7 @@ TEST_CASE("documents round-trip through text")
     OpRef<Bezier> curve = doc.add(half, Bezier{.edge = rect.top(), .startHandle = {5, -7.5}, .endHandle = {-5, 3}});
     doc.add(half, AdjustPoint{.corner = rect.bottomRight(), .dx = 4_cm, .dy = 0_cm});
     const OpRef<AddPoint> point = doc.add(half, AddPoint{.at = {rect.bottom(), waist / 200}});
-    OpRef<LineBetween> line = doc.add(half, LineBetween{.from = {rect.left(), 0.5}, .to = {rect.right(), 0.25}});
+    OpRef<LineBetween> line = lineOnEdges(doc, half, EdgePoint{rect.left(), 0.5}, EdgePoint{rect.right(), 0.25});
     OpRef<Cut> cut = doc.add(half, Cut{.along = line.line(), .keep = Cut::Side::Right});
     OpRef<Mirror> fold = doc.add(half, Mirror{.across = cut.farPart(rect.left())});
     const OpRef<Scale> scale = doc.add(half, Scale{.x = waist / 80, .y = 0.9});
@@ -419,7 +420,7 @@ t 1 2 3
 // A document of made-up pieces with the operations the trousers lack, and the
 // rest of what a file can say.
 constexpr const char* piecesText = R"file(twintailor 1
-next 33
+next 34
 parameter 1 "waist \"low\"" n 80
 parameter 2 "sweep" n 180 unit angle
 parameter 3 "fullness" n 0.5 unit none
@@ -430,7 +431,9 @@ op 6 Rect 1 2 + / p 1 n 4 p 4 n 60 0 0
 op 7 Bezier 0 4 n 5 n -7.5 n -5 n 3 1 e 6 2 0 0
 op 8 AdjustPoint 1 2 n 4 n 0 1 c 6 1 0 0
 op 9 AddPoint 1 1 / p 1 n 200 1 e 6 0 0 0
-op 10 LineBetween 1 2 n 0.5 n 0.25 2 e 6 3 0 e 6 1 0 0
+op 32 AddPoint 1 1 n 0.5 1 e 6 3 0 0
+op 33 AddPoint 1 1 n 0.25 1 e 6 1 0 0
+op 10 LineBetween 1 4 n 0 n 0 n 0 n 0 2 c 32 0 0 c 33 0 0 0
 op 11 Cut 1 0 1 l 10 1 0
 op 12 Mirror 1 0 1 e 11 0 0 1 1
 op 13 Scale 1 2 / p 1 n 80 n 0.9 0 0
@@ -455,8 +458,7 @@ op 26 SetLength 1 1 / p 1 n 2.5 1 e 25 2 0 1 0
 op 27 Line 1 1 n 25 1 c 25 0 0 0
 op 28 Cut 1 0 1 l 27 1 0
 op 29 Curve 1 1 n 1.5 1 e 25 3 0 0
-op 31 AddInnerPoint 1 2 n 4 n 5 1 c 25 0 0 0
-op 32 LineBetweenCorners 1 0 2 c 31 0 0 c 25 2 0 0
+op 31 LineBetween 1 4 n 4 n 5 n 0 n 0 2 c 25 0 0 c 25 2 0 0
 seam 30 5 e 6 2 1 12 18 e 19 0 0 1
 frozen 16
 hidden 18
@@ -608,10 +610,9 @@ TEST_CASE("the kept pieces hold every operation, and open with their lengths")
     EXPECT_NEAR(shapes[disc].length(OpRef<Circle>(OpId{21}).arc()), (40.0 * std::numbers::pi), "a circle");
     EXPECT_NEAR(shapes[slice].length(OpRef<Circle>(OpId{23}).arc()), (10.0 * std::numbers::pi), "a quarter of one");
     EXPECT_NEAR(shapes[hem].length(skirt.top()), (32.0), "a set length");
-    const OpRef<AddInnerPoint> spot(OpId{31});
-    const OpRef<LineBetweenCorners> across(OpId{32});
-    EXPECT((shapes[hem].position(spot.corner()) == shapes[hem].position(skirt.bottomLeft()) + Vec2{4, 5}), "a point inside the panel");
-    EXPECT((shapes[hem].line(across.line()).end == shapes[hem].position(skirt.topRight())), "and a line from it to a corner");
+    const OpRef<LineBetween> across(OpId{31});
+    EXPECT((shapes[hem].position(across.start()) == shapes[hem].position(skirt.bottomLeft()) + Vec2{4, 5}), "a line starts off its corner");
+    EXPECT((shapes[hem].line(across.line()).end == shapes[hem].position(skirt.topRight())), "and ends on another");
     EXPECT((std::abs(shapes[hem].length(skirt.left()) - 60.2329144137) < 1e-8), "a curved side");
     EXPECT((std::abs(shapes[hem].length(skirt.right()) - 42.0030890910) < 1e-8), "a side cut slanting");
 
@@ -720,7 +721,7 @@ TEST_CASE("a file is written to the letter")
     const PanelId half = doc.add(Panel{.name = "half", .at = {100000, -1.0 / 3.0}, .angle = -0.0, .particleDistance = 1.5});
     doc.arrange(half, Arrangement{.placed = true, .at = {0.1, 100, 1e21}, .turn = 90, .tilt = -5, .roll = 180, .wrap = 60, .anchor = Vec2{7.5, 2.0 / 3.0}});
     const OpRef<Rect> rect = doc.add(half, Rect{.width = waist + share, .height = 60});
-    const OpRef<LineBetween> line = doc.add(half, LineBetween{.from = {rect.left(), 0.5}, .to = {rect.right(), 0.25}});
+    const OpRef<LineBetween> line = lineOnEdges(doc, half, EdgePoint{rect.left(), 0.5}, EdgePoint{rect.right(), 0.25});
     const OpRef<Cut> cut = doc.add(half, Cut{.along = line.line(), .keep = Cut::Side::Right});
     const OpRef<Mirror> mirror = doc.add(half, Mirror{.across = cut.farPart(rect.left()), .appliedLast = false});
     const OpRef<AdjustPoint> adjust = doc.add(half, AdjustPoint{.corner = mirror.image(rect.bottomLeft()), .dx = 1, .dy = 2});
@@ -749,25 +750,27 @@ TEST_CASE("a file is written to the letter")
 
     const std::string written = toText(doc, state);
     const std::string expected = R"(twintailor 2
-next 15
+next 17
 parameter 1 "waist \"w\"" n 70.1
 parameter 2 "share" - * min max neg p 1 n 1e-07 abs / p 1 n 3 n 1e+05 n 1e+20 unit fraction
 panel 3 "half" 0 1e+05 -0.3333333333333333 -0 1.5
 arrange 0.1 100 1e+21 90 -5 180 60 7.5 0.6666666666666666
 op 4 Rect 1 2 + p 1 p 2 n 60 0 0
-op 5 LineBetween 1 2 n 0.5 n 0.25 2 e 4 3 0 e 4 1 0 0
-op 6 Cut 1 0 1 l 5 1 1
-op 7 Mirror 1 0 1 e 4 3 1 6 1 0
-op 8 AdjustPoint 0 2 n 1 n 2 1 c 4 0 1 7 0
-op 9 SetLength 1 1 n 5 1 e 0 0 0 1 2
-panel 10 "twin" 1 0 0 0
-op 11 Instance 1 0 1 P 3 1 1
-panel 12 "rest" 0 0 0 0
-op 13 Offcut 1 0 0 1 6
-seam 14 3 e 4 2 1 7 10 e 4 0 0 1
-frozen 10
-hidden 12
-hiddenseam 14
+op 5 AddPoint 1 1 n 0.5 1 e 4 3 0 0
+op 6 AddPoint 1 1 n 0.25 1 e 4 1 0 0
+op 7 LineBetween 1 4 n 0 n 0 n 0 n 0 2 c 5 0 0 c 6 0 0 0
+op 8 Cut 1 0 1 l 7 1 1
+op 9 Mirror 1 0 1 e 4 3 1 8 1 0
+op 10 AdjustPoint 0 2 n 1 n 2 1 c 4 0 1 9 0
+op 11 SetLength 1 1 n 5 1 e 0 0 0 1 2
+panel 12 "twin" 1 0 0 0
+op 13 Instance 1 0 1 P 3 1 1
+panel 14 "rest" 0 0 0 0
+op 15 Offcut 1 0 0 1 8
+seam 16 3 e 4 2 1 9 12 e 4 0 0 1
+frozen 12
+hidden 14
+hiddenseam 16
 body hidden
 body seethrough
 drape 0.6666666666666666 1 1
