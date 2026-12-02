@@ -435,3 +435,22 @@ TEST_CASE("a measurement is kept through a body of the same triangles, and is to
     EXPECT_THROWS([&] { (void)doc.get(id); }, std::out_of_range, "an unknown measurement");
     EXPECT_THROWS([&] { doc.remove(id); }, std::out_of_range, "to remove either");
 }
+
+TEST_CASE("a copy of a panel keeps the line length on the copy's own line")
+{
+    Document doc;
+    const PanelId original = doc.add(Panel{.name = "original"});
+    const OpRef<Rect> rect = doc.add(original, Rect{.width = 20_cm, .height = 30_cm});
+    const LineOnEdges across = lineOnEdges(doc, original, {rect.left(), 0.5}, {rect.right(), 0.5});
+    const OpRef<SetLineLength> width = doc.add(original, SetLineLength{.line = across.line.line(), .length = 30_cm});
+    PanelCopy copy = doc.copy(original, Panel{.name = "copy"});
+    EXPECT((doc.get(copy[width]).line == copy[across.line].line()), "the copied length is of the copy's line");
+    doc.set(width, &SetLineLength::length, Expr(40_cm));
+    const Result result = evaluate(doc);
+    REQUIRE(result.ok());
+    const InternalLine& mine = result[original].line(across.line.line());
+    const InternalLine& theirs = result[copy].line(copy[across.line].line());
+    EXPECT_NEAR((length(mine.end - mine.start)), (40.0), "the original follows its own");
+    EXPECT_NEAR((length(theirs.end - theirs.start)), (30.0), "the copy its own");
+}
+

@@ -128,6 +128,12 @@ is said, as when a parameter is removed; undo brings it back.
   armhole, a neckline or a curved hem. A line has to stay inside the panel: the handle stops
   where the arc would leave it, and a line that does leave (by a typed bulge, or a panel made
   smaller) shows a problem on its layer and is not drawn.
+- **The width between two points**: draw a line from a point on one side of a panel to a point
+  on the other (the Line tool clicks on edges), then click it with the Length tool, or double-click
+  the length written beside it, and type the distance: a knee of 24 cm, or `knee`, a parameter. The
+  two ends slide along the line until it is that long, and the sides bend there. The anchors (left,
+  middle, right fixed) say which end stays, as for an edge. Every line shows its length. A line with
+  an end inside the panel has nothing to move.
 - **Parameters and formulas**: `waist / 4 + ease`, with limits per field, and
   the lengths measured on the body ("Measuring the body" above);
   an edit that would break something is refused and says why. A name too long

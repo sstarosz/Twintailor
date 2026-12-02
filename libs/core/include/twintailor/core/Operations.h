@@ -5,7 +5,7 @@
 // Starting operations create a panel's outline and must come first:
 //   Rect, Circle, RingSector, Instance
 // Modifying operations change the outline made so far:
-//   Curve, Bezier, Line, LineBetween, Cut, Mirror, AdjustPoint, AddPoint, Scale, SetLength
+//   Curve, Bezier, Line, LineBetween, Cut, Mirror, AdjustPoint, AddPoint, Scale, SetLength, SetLineLength
 // Offcut is a starting operation too: the piece a cut in another panel removes.
 
 #include <concepts>
@@ -353,7 +353,25 @@ struct SetLength {
     };
 };
 
-using OpData = std::variant<Rect, Circle, RingSector, Instance, Offcut, Curve, Bezier, Line, LineBetween, Cut, Mirror, AdjustPoint, AddPoint, Scale, SetLength>;
+// Gives the distance between the two ends of an internal line, the way SetLength gives an
+// edge its length: the knee width of trousers, from one side edge to the other, at any angle.
+// The line's two ends must be corners of the outline (a line between two points made on
+// edges): they move along the line until it is `length` long, and the edges that meet there
+// follow, so a side bends at the knee. For a curved line it is the distance between the ends.
+// `keeping` is as for SetLength, with the line's start and end for the edge's.
+//
+//   SetLineLength{.line = knee.line(), .length = knee_width}
+struct SetLineLength {
+    LineRef line;
+    Expr length;
+    SetLength::Keeping keeping = SetLength::Keeping::Middle;
+
+    struct Names {
+        OpId id;
+    };
+};
+
+using OpData = std::variant<Rect, Circle, RingSector, Instance, Offcut, Curve, Bezier, Line, LineBetween, Cut, Mirror, AdjustPoint, AddPoint, Scale, SetLength, SetLineLength>;
 
 // True only for the exact types listed in OpData.
 template <class T, class Variant>

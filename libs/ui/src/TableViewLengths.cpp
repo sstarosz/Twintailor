@@ -41,9 +41,22 @@ void TableView::typeLength(const session::Outcome::LengthField& what, const QStr
 
 std::optional<TableView::Anchors> TableView::anchors() const {
     const Drawn* d = chosen();
-    if (!typing_ || !typing_->keeping || !card_->isVisible() || !d || !d->pattern.contains(typing_->edge)) return std::nullopt;
-    const Edge& edge = d->pattern.edge(typing_->edge);
-    const QPointF start = toScreen(d->pattern.vertices[edge.start].position), end = toScreen(d->pattern.vertices[edge.end].position);
+    if (!typing_ || !typing_->keeping || !card_->isVisible() || !d) return std::nullopt;
+    // The two ends of what is typed, on the screen: those of an edge, or of a line.
+    QPointF start, end, outward;
+    if (typing_->line) {
+        const auto line = std::ranges::find(d->pattern.lines, *typing_->line, &InternalLine::name);
+        if (line == d->pattern.lines.end()) return std::nullopt;
+        start = toScreen(line->start);
+        end = toScreen(line->end);
+        outward = lineSideways(end - start);
+    } else {
+        if (!d->pattern.contains(typing_->edge)) return std::nullopt;
+        const Edge& edge = d->pattern.edge(typing_->edge);
+        start = toScreen(d->pattern.vertices[edge.start].position);
+        end = toScreen(d->pattern.vertices[edge.end].position);
+        outward = stepAway(*this, d->pattern, edge);
+    }
     const QPointF along = end - start;
     // The ends are told apart by where they are on the screen: left and right for an edge that runs
     // across, top and bottom for one that runs up.
@@ -59,7 +72,7 @@ std::optional<TableView::Anchors> TableView::anchors() const {
     set.word[0] = across ? "Left" : "Top";
     set.word[1] = "Midpoint";
     set.word[2] = across ? "Right" : "Bottom";
-    set.outward = stepAway(*this, d->pattern, edge);
+    set.outward = outward;
     // On a short edge the three would lie on top of each other: they go in a row beside it, with a line from each.
     const double length = std::hypot(along.x(), along.y());
     set.beside = length < 190.0;
@@ -106,10 +119,19 @@ void TableView::placeEditor() {
     QPointF anchor = pointer_;
     QPointF outward(0, -1);
     const Drawn* d = chosen();
-    for (const auto& [box, edge] : lengthLabels_) {
-        if (!(edge == typing_->edge)) continue;
-        anchor = box.center();
-        if (d && d->pattern.contains(edge)) outward = stepAway(*this, d->pattern, d->pattern.edge(edge));
+    if (typing_->line) {
+        for (const auto& [box, line] : lineLabels_) {
+            if (!(line == *typing_->line)) continue;
+            anchor = box.center();
+            const auto drawn = d ? std::ranges::find(d->pattern.lines, line, &InternalLine::name) : std::vector<InternalLine>::const_iterator{};
+            if (d && drawn != d->pattern.lines.end()) outward = lineSideways(toScreen(drawn->end) - toScreen(drawn->start));
+        }
+    } else {
+        for (const auto& [box, edge] : lengthLabels_) {
+            if (!(edge == typing_->edge)) continue;
+            anchor = box.center();
+            if (d && d->pattern.contains(edge)) outward = stepAway(*this, d->pattern, d->pattern.edge(edge));
+        }
     }
     const QSize size = card_->size();
     QPointF at = anchor - QPointF(size.width() / 2.0, size.height() / 2.0);
@@ -133,16 +155,30 @@ void TableView::paintLengthEdit(QPainter& p) {
         if (edge.seam) continue;
         p.drawPolyline(onScreen(edgePoints(ghost_, edge)));
     }
-    if (!d->pattern.contains(typing_->edge)) return;
-    const Edge& edge = d->pattern.edge(typing_->edge);
+    // Where each end of what is typed was, and is now.
+    std::vector<std::pair<Vec2, Vec2>> moves;
+    QPointF out;
+    if (typing_->line) {
+        const auto line = std::ranges::find(d->pattern.lines, *typing_->line, &InternalLine::name);
+        if (line == d->pattern.lines.end()) return;
+        const auto was = std::ranges::find(ghost_.lines, *typing_->line, &InternalLine::name);
+        if (was != ghost_.lines.end()) moves = {{was->start, line->start}, {was->end, line->end}};
+        out = lineSideways(toScreen(line->end) - toScreen(line->start));
+    } else {
+        if (!d->pattern.contains(typing_->edge)) return;
+        const Edge& edge = d->pattern.edge(typing_->edge);
+        for (const uint32_t corner : {edge.start, edge.end}) {
+            const CornerRef& name = d->pattern.vertices[corner].name;
+            if (ghost_.contains(name)) moves.emplace_back(ghost_.position(name), d->pattern.vertices[corner].position);
+        }
+        out = stepAway(*this, d->pattern, edge);
+    }
     const std::optional<Anchors> set = anchors();
-    const QPointF out = set ? set->outward : stepAway(*this, d->pattern, edge);
-    // How far each end of the edge has moved: an arrow from where it was.
+    if (set) out = set->outward;
+    // How far each end has moved: an arrow from where it was.
     p.setPen(QPen(theme::selected, 1.5));
-    for (const uint32_t corner : {edge.start, edge.end}) {
-        const CornerRef& name = d->pattern.vertices[corner].name;
-        if (!ghost_.contains(name)) continue;
-        const QPointF was = toScreen(ghost_.position(name)), now = toScreen(d->pattern.vertices[corner].position);
+    for (const auto& [was3, now3] : moves) {
+        const QPointF was = toScreen(was3), now = toScreen(now3);
         const QPointF shift = now - was;
         const double length = std::hypot(shift.x(), shift.y());
         if (length < 6.0) continue;

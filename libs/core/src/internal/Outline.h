@@ -69,6 +69,10 @@ Problem moveCorners(Pattern& pattern, const std::vector<CornerMove>& moves);
 // corners along the straight line between them, as `keeping` says.
 Problem setLength(Pattern& pattern, std::size_t index, double wanted, SetLength::Keeping keeping);
 
+// The same for an internal line whose two ends are corners of the outline: the corners slide along
+// the line until the distance between them is `wanted`.
+Problem setLineLength(Pattern& pattern, const LineRef& line, double wanted, SetLength::Keeping keeping);
+
 // Makes the outline x times as wide and y times as high, about the middle of
 // its box. A whole turn of a circle can only be scaled evenly.
 Problem scale(Pattern& pattern, double x, double y);

@@ -496,6 +496,11 @@ private:
         attempt(pattern, op, [&](Pattern& changed) { return outline::setLength(changed, index, value[0], set.keeping); });
     }
 
+    void apply(const SetLineLength& set, const std::vector<double>& value, OpId op, bool first, Pattern& pattern) {
+        if (!modifies(first, "a line length", op, pattern)) return;
+        attempt(pattern, op, [&](Pattern& changed) { return outline::setLineLength(changed, set.line, value[0], set.keeping); });
+    }
+
     void apply(const AddPoint& point, const std::vector<double>& value, OpId op, bool first, Pattern& pattern) {
         if (!modifies(first, "a point", op, pattern)) return;
         const OpRef<AddPoint> names(op);

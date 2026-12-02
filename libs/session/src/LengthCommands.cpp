@@ -37,6 +37,14 @@ std::expected<GiveEdgeLength::Done, std::string> GiveEdgeLength::apply(Document&
     return Done{doc.add(panel, SetLength{.edge = drawn, .length = Expr(shape.length(edge)), .keeping = keepingFor(doc, panel, drawn, shape)})};
 }
 
+std::expected<GiveLineLength::Done, std::string> GiveLineLength::apply(Document& doc, const Result& before) const {
+    static_cast<void>(doc.get(panel));  // it is there
+    const Pattern& shape = before[panel];
+    if (!shape.contains(line)) return std::unexpected("there is no such line");
+    const InternalLine& drawn = shape.line(line);
+    return Done{doc.add(panel, SetLineLength{.line = line, .length = Expr(length(drawn.end - drawn.start))})};
+}
+
 std::expected<Nothing, std::string> RemoveEdgeLength::apply(Document& doc, const Result&) const {
     const std::vector<OpId> own = ownLengthsOf(doc, panel, drawnSide(doc, panel, edge).edge);
     if (own.empty()) return std::unexpected("this edge has no length of its own");
@@ -49,7 +57,9 @@ std::expected<Nothing, std::string> RemoveEdgeLength::apply(Document& doc, const
 }
 
 std::expected<Nothing, std::string> SetKeeping::apply(Document& doc, const Result&) const {
-    doc.set(layer, &SetLength::keeping, keeping);
+    if (!doc.contains(layer)) return std::unexpected("there is no such layer");
+    if (std::holds_alternative<SetLineLength>(doc.get(layer))) doc.set(OpRef<SetLineLength>(layer), &SetLineLength::keeping, keeping);
+    else doc.set(OpRef<SetLength>(layer), &SetLength::keeping, keeping);
     return Nothing{};
 }
 

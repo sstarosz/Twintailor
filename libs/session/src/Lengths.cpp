@@ -49,6 +49,20 @@ std::optional<LengthSetting> lengthSetBy(const Document& doc, const Result& shap
     return std::nullopt;
 }
 
+std::optional<LengthSetting> lineLengthSetBy(const Document& doc, const Result& shapes, PanelId panel, const LineRef& line) {
+    if (!doc.contains(panel) || !shapes[panel].contains(line)) return std::nullopt;
+    const InternalLine& drawn = shapes[panel].line(line);
+    const double length = twintailor::length(drawn.end - drawn.start);
+    std::optional<OpId> last;
+    for (const OpId op : doc.operations(panel))
+        if (doc.enabled(op))
+            if (const SetLineLength* set = std::get_if<SetLineLength>(&doc.get(op)); set && set->line == line) last = op;
+    if (!last) return std::nullopt;
+    const std::optional<double> number = valueOf(std::get<SetLineLength>(doc.get(*last)).length, shapes);
+    if (!number || std::abs(*number - length) > 1e-6) return std::nullopt;
+    return LengthSetting{*last, FieldId{0}};
+}
+
 std::vector<OpId> ownLengthsOf(const Document& doc, PanelId panel, const EdgeRef& drawn) {
     std::vector<OpId> own;
     for (const OpId op : doc.operations(panel))
@@ -64,6 +78,21 @@ std::vector<EdgeLength> lengthsOf(const Document& doc, const Result& shapes, Pan
         if (edge.seam) continue;
         const double length = pattern.length(edge.name);
         lengths.push_back({edge.name, length, formulaSetting(edge.name, doc, shapes, panel)});
+    }
+    return lengths;
+}
+
+std::vector<LineLength> lineLengthsOf(const Document& doc, const Result& shapes, PanelId panel) {
+    std::vector<LineLength> lengths;
+    if (!doc.contains(panel)) return lengths;
+    for (const InternalLine& line : shapes[panel].lines) {
+        if (!line.startCorner) continue;
+        std::string formula;
+        if (const std::optional<LengthSetting> setting = lineLengthSetBy(doc, shapes, panel, line.name)) {
+            const Expr set = fields(doc.get(setting->operation))[setting->field.index].value;
+            if (!asNumber(set)) formula = formatExpr(set, doc);
+        }
+        lengths.push_back({line.name, length(line.end - line.start), formula});
     }
     return lengths;
 }

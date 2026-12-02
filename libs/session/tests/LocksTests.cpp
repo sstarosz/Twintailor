@@ -3,6 +3,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "Expect.h"
+#include "Lines.h"
 #include "twintailor/core/Evaluate.h"
 #include "twintailor/session/Locks.h"
 
@@ -103,3 +104,19 @@ TEST_CASE("a piece cut off is locked by what moved its corner before the cut, no
     doc.move(adjust, 1);
     EXPECT((locked()), "before the cut it moved the piece's corner too");
 }
+
+TEST_CASE("the ends of a line whose length a formula gives are locked; with a plain number they are free")
+{
+    Document doc;
+    const Param knee = doc.add(Parameter{.name = "knee", .value = 30_cm});
+    const PanelId panel = doc.add(Panel{.name = "leg"});
+    const OpRef<Rect> rect = doc.add(panel, Rect{.width = 20_cm, .height = 60_cm});
+    const LineOnEdges across = lineOnEdges(doc, panel, {rect.left(), 0.5}, {rect.right(), 0.5});
+    const auto lockOf = [&](const CornerRef& corner) { return session::cornerLock(doc, evaluate(doc), panel, corner); };
+    const OpRef<SetLineLength> width = doc.add(panel, SetLineLength{.line = across.line.line(), .length = 30_cm});
+    EXPECT((lockOf(across.first.corner()).empty() && lockOf(across.second.corner()).empty()), "a typed number leaves the ends to be dragged");
+    doc.set(width, &SetLineLength::length, Expr(knee));
+    EXPECT((lockOf(across.first.corner()).find("formula") != std::string::npos && lockOf(across.second.corner()).find("formula") != std::string::npos), "a formula locks both, and says why");
+    EXPECT((lockOf(rect.bottomLeft()).empty()), "the corners of the rectangle are free");
+}
+

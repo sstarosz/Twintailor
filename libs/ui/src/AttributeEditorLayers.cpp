@@ -41,7 +41,7 @@ Icon iconOf(const OpData& op) {
         else if constexpr (std::is_same_v<T, Mirror>) return Icon::Mirror;
         else if constexpr (std::is_same_v<T, AddPoint>) return Icon::Point;
         else if constexpr (std::is_same_v<T, Scale>) return Icon::Scale;
-        else if constexpr (std::is_same_v<T, SetLength>) return Icon::Lengths;  // an edge with its ends marked
+        else if constexpr (std::is_same_v<T, SetLength> || std::is_same_v<T, SetLineLength>) return Icon::Lengths;  // an edge with its ends marked
         else return Icon::Select;  // AdjustPoint: a corner moved
     }, op);
 }
@@ -82,6 +82,7 @@ std::string choicesOf(const OpData& op, const Document& doc) {
     }
     if (const Cut* cut = std::get_if<Cut>(&op)) words += cut->keep == Cut::Side::Left ? "|L" : "|R";
     if (const SetLength* set = std::get_if<SetLength>(&op)) words += "|keeps" + std::to_string(static_cast<int>(set->keeping));
+    if (const SetLineLength* set = std::get_if<SetLineLength>(&op)) words += "|keeps" + std::to_string(static_cast<int>(set->keeping));
     if (const Mirror* mirror = std::get_if<Mirror>(&op)) words += mirror->appliedLast ? "|last" : "|inplace";
     if (const Instance* instance = std::get_if<Instance>(&op)) words += instance->mirrored ? "|mirrored" : "|plain";
     return words;
@@ -289,6 +290,18 @@ void AttributeEditor::rebuildLayers(const Document& doc, const Result& shapes) {
                     fitItsPlace(*keeps);
                     keeps->setToolTip("Which corner of the edge stays where it is while the edge gets its length. "
                                       "On a half panel mirrored across an edge, keep the corner on the mirror.");
+                    connect(keeps, &QComboBox::activated, this, [this, op](int chosen) { emit lengthKeepingChosen(op, static_cast<SetLength::Keeping>(chosen)); });
+                    grid->addWidget(keeps, line++, 1);
+                }
+                if (const SetLineLength* set = std::get_if<SetLineLength>(&operation)) {
+                    grid->addWidget(new QLabel("Keeps", box), line, 0);
+                    auto* keeps = new QComboBox(box);
+                    keeps->setObjectName("keeps");
+                    keeps->addItems({"both ends move evenly", "the start of the line stays", "the end of the line stays"});
+                    keeps->setCurrentIndex(static_cast<int>(set->keeping));
+                    takeWheelOnlyWithFocus(*keeps);
+                    fitItsPlace(*keeps);
+                    keeps->setToolTip("Which end of the line stays where it is while the distance between its ends is set.");
                     connect(keeps, &QComboBox::activated, this, [this, op](int chosen) { emit lengthKeepingChosen(op, static_cast<SetLength::Keeping>(chosen)); });
                     grid->addWidget(keeps, line++, 1);
                 }

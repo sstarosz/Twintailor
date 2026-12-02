@@ -31,7 +31,40 @@ Outcome::LengthField lengthFieldFor(const Document& doc, const EdgeRef& shown, c
     return field;
 }
 
+// The field of a SetLineLength, as a window types it.
+Outcome::LengthField lengthFieldForLine(const Document& doc, const LineRef& line, const LengthSetting& setting) {
+    const auto& set = std::get<SetLineLength>(doc.get(setting.operation));
+    Outcome::LengthField field{.operation = setting.operation, .field = setting.field, .edge = {}, .line = line};
+    field.ownLength = true;
+    field.keeping = set.keeping;
+    field.label = "distance between the ends of the line";
+    field.caption = "Length of line";
+    return field;
+}
+
 } // namespace
+
+Outcome Drafting::on(Session& session, const EditLineLength& g) {
+    Outcome outcome;
+    const Document& doc = session.document();
+    if (!doc.contains(g.panel)) return outcome;
+    show(doc, g.panel);
+    if (!session.editor().shapes()[g.panel].contains(g.line)) return outcome;
+    // The Length tool has done its work once there is a length to type.
+    const auto done = [&] {
+        if (tool == Tool::Length) tool = Tool::Select;
+    };
+    if (const std::optional<LengthSetting> setting = lineLengthSetBy(doc, session.editor().shapes(), g.panel, g.line)) {
+        outcome.typeLength = lengthFieldForLine(doc, g.line, *setting);
+        done();
+        return outcome;
+    }
+    const auto given = session.run(typingIn(session), GiveLineLength{g.panel, g.line});
+    if (!taken(given, outcome)) return outcome;  // the tool stays, to try another line
+    done();
+    outcome.typeLength = lengthFieldForLine(session.document(), g.line, LengthSetting{given->layer, FieldId{0}});
+    return outcome;
+}
 
 Outcome Drafting::on(Session& session, const EditLength& g) {
     Outcome outcome;

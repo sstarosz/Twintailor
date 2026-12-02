@@ -4,6 +4,7 @@
 #include <optional>
 
 #include "twintailor/core/Fields.h"
+#include "twintailor/core/Find.h"
 #include "Drags.h"
 #include "LengthSettings.h"
 #include "Symmetry.h"
@@ -51,6 +52,15 @@ std::string cornerLock(const Document& doc, const Result& shapes, PanelId panel,
         const Edge& edge = shape.edge(set->edge);
         if (shape.vertices[edge.start].name == drawn || shape.vertices[edge.end].name == drawn)
             return "Locked: this corner is an end of an edge whose length comes from a formula. Change the formula in its layer.";
+    }
+    // And a distance that a formula gives to a line it is an end of.
+    for (const OpId op : doc.operations(panel)) {
+        const SetLineLength* set = std::get_if<SetLineLength>(&doc.get(op));
+        if (!set || !doc.enabled(op) || !usesAFormula(doc.get(op)) || !shape.contains(set->line)) continue;
+        const InternalLine& line = shape.line(set->line);
+        for (const std::optional<CornerRef>& end : {line.startCorner, line.endCorner})
+            if (const InnerPoint* point = end ? findBy(shape.points, *end, &InnerPoint::name) : nullptr; point && point->anchor == drawn)
+                return "Locked: this corner is an end of a line whose length comes from a formula. Change the formula in its layer.";
     }
     // So does an adjustment already made to it.
     if (adjustedByAFormula(doc, panel, drawn)) return "Locked: this corner is moved by a formula. Change the formula in its layer.";

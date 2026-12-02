@@ -127,6 +127,9 @@ void TableView::mousePressEvent(QMouseEvent* event) {
         if (!grouped())
             for (const auto& [box, edge] : lengthLabels_)
                 if (box.contains(event->position())) return;
+        if (!grouped())
+            for (const auto& [box, line] : lineLabels_)
+                if (box.contains(event->position())) return;
         if (const Drawn* inside = under(at)) {
             grab = Grab{Grab::Kind::Panel, inside->panel, {}, {}, false, inside->place, session::TableHandle::Middle};
             // A panel that is selected stays so for now: a drag moves it with the others, and what a click
@@ -369,6 +372,11 @@ void TableView::mouseDoubleClickEvent(QMouseEvent* event) {
     for (const auto& [box, edge] : lengthLabels_)
         if (box.contains(event->position())) {
             emit gestured(session::EditLength{*selected_, edge});
+            return;
+        }
+    for (const auto& [box, line] : lineLabels_)
+        if (box.contains(event->position())) {
+            emit gestured(session::EditLineLength{*selected_, line});
             return;
         }
     if (const std::optional<EdgeRef> edge = edgeAt(event->position())) emit gestured(session::EditLength{*selected_, *edge});

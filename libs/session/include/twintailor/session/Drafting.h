@@ -212,6 +212,13 @@ struct EditLength {
     EdgeRef edge;
     bool ownLength = false;
 };
+// A click with the Length tool on an internal line, or a double-click on its label: the distance
+// between its ends is typed, as an edge's length is. It is a layer of its own (SetLineLength),
+// made as long as the line is now.
+struct EditLineLength {
+    PanelId panel;
+    LineRef line;
+};
 // The edge's own length is given up: it is the shape's setting again (a rectangle's
 // width or height), and the length that was given to the edge alone is removed.
 struct UseShapeLength {
@@ -277,7 +284,7 @@ struct PlaceAgain {
 struct CancelDrag {};
 
 using Gesture = std::variant<SelectPanel, MovePanel, MoveCorner, MoveHandle, DrawRect, DrawCircle, PlaceRing, BendEdge, BendLineAt, MoveLineBend,
-                             DrawLine, CutAway, SplitAt, MirrorAcross, EditLength, UseShapeLength, RotatePanel, SelectCorners, SewEdges, AddPointOn,
+                             DrawLine, EditLineLength, CutAway, SplitAt, MirrorAcross, EditLength, UseShapeLength, RotatePanel, SelectCorners, SewEdges, AddPointOn,
                              ScalePanel, MoveInSpace, TurnInSpace, AddBeside, DeletePanel, DeleteSelection, CopySelection, DuplicateSelection, PastePanel, SelectPanels,
                              SewAsSource, SelectEdges, SelectSeams, ChooseMode, MeasureAt, PlaceAgain, CancelDrag>;
 
@@ -290,6 +297,7 @@ struct Outcome {
         OpId operation;
         FieldId field;
         EdgeRef edge;           // the edge, so that a window can type on its label
+        std::optional<LineRef> line{};  // or the line, whose distance between its ends it is (then `edge` is not used)
         std::string label{};    // "Width of 1. Rectangle"
         std::string caption{};  // "Width of top edge": what a window names the field by
         bool ownLength = false;  // the field is a length given to this edge alone (SetLength)
@@ -370,6 +378,7 @@ private:
     Outcome on(Session&, const MirrorAcross&);
     Outcome on(Session&, const SewEdges&);
     Outcome on(Session&, const EditLength&);
+    Outcome on(Session&, const EditLineLength&);
     Outcome on(Session&, const UseShapeLength&);
     Outcome on(Session&, const MoveInSpace&);
     Outcome on(Session&, const TurnInSpace&);

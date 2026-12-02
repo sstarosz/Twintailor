@@ -249,7 +249,7 @@ void MainWindow::connectParts() {
         answer(session_.run(session::SetCutSide{OpRef<Cut>(layer), side}));
     });
     connect(attributes_, &AttributeEditor::lengthKeepingChosen, this, [this](OpId layer, SetLength::Keeping keeping) {
-        answer(session_.run(session::SetKeeping{OpRef<SetLength>(layer), keeping}));
+        answer(session_.run(session::SetKeeping{layer, keeping}));
     });
     connect(attributes_, &AttributeEditor::mirrorLastChanged, this, [this](OpId layer, bool last) {
         answer(session_.run(session::SetMirrorLast{OpRef<Mirror>(layer), last}));
@@ -282,7 +282,7 @@ void MainWindow::connectParts() {
     connect(table_, &TableView::keepingChosen, this, [this](OpId layer, SetLength::Keeping keeping) {
         if (!session_.document().contains(layer)) return;
         const auto done = session_.run(drafting_.typingIn(session_),
-                                       session::SetKeeping{OpRef<SetLength>(layer), keeping, session::Grows::InPlaceUnlessSewn});
+                                       session::SetKeeping{layer, keeping, session::Grows::InPlaceUnlessSewn});
         if (!done) table_->showLengthProblem(QString::fromStdString(done.error()));
         // The anchor shown is the one the document has, whether or not the change was taken.
         const SetLength::Keeping now = std::get<SetLength>(session_.document().get(layer)).keeping;

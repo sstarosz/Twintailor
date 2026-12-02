@@ -141,6 +141,7 @@ What comes next is in the [roadmap](../ROADMAP.md).
   yet; its corners and edges take lines. Mirror does not copy lines. A line made with
   Line (an angle) stays where it was drawn when a corner moves. Files written before
   this form of LineBetween are not read.
+- A line's length (the distance between its ends) works for a line whose two ends are corners of the outline; a distance between a point inside the panel and another, one measured along a curve, and one that places a point from a distance are not there yet.
 - Set length moves the two corners of an edge along the edge until it has
   the length; the edges beside it slant. It keeps both ends moving evenly, or
   the start or the end where it is (the anchors on the table, or the layer's
