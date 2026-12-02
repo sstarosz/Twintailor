@@ -238,15 +238,22 @@ void ParametersPanel::show(const Document& doc, const Result& shapes) {
             bin->setToolTip("Remove this parameter. Formulas that use it show a problem until they are changed.");
             bin->setAutoRaise(true);
             connect(bin, &QToolButton::clicked, this, [this, parameter] { remove(parameter); });
+            auto* reads = new QToolButton(this);
+            reads->setObjectName("setsEdge");
+            reads->setAutoRaise(true);
+            reads->setStyleSheet(theme::textColour(theme::formula));
+            reads->hide();
+            connect(reads, &QToolButton::clicked, this, [this, parameter] { emit setsEdgeRequested(parameter); });
             auto* problem = new QLabel(this);
             problem->setWordWrap(true);
             problem->setStyleSheet(theme::textColour(theme::error));
             problem->hide();
             grid_->addWidget(name, row, 0);
             grid_->addWidget(field, row, 1);
-            grid_->addWidget(bin, row, 2);
-            grid_->addWidget(problem, row + 1, 0, 1, 3);
-            rows_.push_back({parameter, name, field, problem});
+            grid_->addWidget(reads, row, 2);
+            grid_->addWidget(bin, row, 3);
+            grid_->addWidget(problem, row + 1, 0, 1, 4);
+            rows_.push_back({parameter, name, field, problem, reads});
             row += 2;
         }
     }
@@ -256,6 +263,11 @@ void ParametersPanel::show(const Document& doc, const Result& shapes) {
         row.name->setToolTip(name + "\nThe name formulas use: letters, digits and underscores, starting with a letter.");
         if (const Parameter& parameter = doc.get(row.parameter); parameter.measures.empty()) row.field->show(parameter.value, doc, shapes);
         else row.field->showMeasured(valueOf(Expr(row.parameter), shapes), parameter.measures.size());
+        const std::size_t edges = doc.get(row.parameter).measures.size();
+        row.reads->setVisible(edges > 0);
+        row.reads->setText(QString::fromUtf8("\u2190 %1 edge%2").arg(edges).arg(edges == 1 ? "" : "s"));
+        row.reads->setToolTip(edges == 1 ? "This reads the length of an edge: change the edge and it changes. Click to let it set the edge instead: then its number changes the edge."
+                                         : "This adds up the lengths of several edges and only reads them. A number cannot say which one to change: measure one edge to let a parameter set it.");
         QString words;
         for (const Error& error : shapes.errors)
             if (const Param* where = std::get_if<Param>(&error.where); where && *where == row.parameter) words = QString::fromStdString(error.message);
@@ -272,6 +284,11 @@ ValueField* ParametersPanel::field(Param parameter) const {
 QLineEdit* ParametersPanel::nameField(Param parameter) const {
     const Row* row = findBy(rows_, parameter, &Row::parameter);
     return row ? row->name : nullptr;
+}
+
+QToolButton* ParametersPanel::setsEdgeButton(Param parameter) const {
+    const Row* row = findBy(rows_, parameter, &Row::parameter);
+    return row && row->reads->isVisible() ? row->reads : nullptr;
 }
 
 QString ParametersPanel::problemShown(Param parameter) const {

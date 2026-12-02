@@ -3,6 +3,7 @@
 #include <algorithm>
 
 #include "twintailor/core/Drawing.h"
+#include "twintailor/core/Fields.h"
 #include "LengthSettings.h"
 #include "Symmetry.h"
 
@@ -53,6 +54,25 @@ std::expected<Nothing, std::string> RemoveEdgeLength::apply(Document& doc, const
     if (!lengthSetBy(doc, evaluate(doc), panel, edge))
         return std::unexpected("the edge's corners were moved after the shape made it, so the shape's setting no longer gives it a length. "
                                "Keep the edge's own length, or change the corners.");
+    return Nothing{};
+}
+
+std::expected<Nothing, std::string> LetParameterSetEdge::apply(Document& doc, const Result& before) const {
+    const std::vector<PanelEdge> measured = doc.get(parameter).measures;
+    if (measured.empty()) return std::unexpected("This parameter does not measure an edge.");
+    if (measured.size() > 1)
+        return std::unexpected("This parameter adds up several edges, so it cannot say which one to change. Measure one edge to let it set that edge.");
+    const auto [panel, edge] = measured.front();
+    if (!doc.contains(panel) || !before[panel].contains(edge)) return std::unexpected("The edge this parameter measures is not there.");
+    std::optional<LengthSetting> setting = lengthSetBy(doc, before, panel, edge);
+    if (!setting) {
+        const std::expected<GiveEdgeLength::Done, std::string> given = GiveEdgeLength{panel, edge}.apply(doc, before);
+        if (!given) return std::unexpected(given.error());
+        setting = LengthSetting{given->layer, FieldId{0}};
+    }
+    const Expr was = fields(doc.get(setting->operation))[setting->field.index].value;
+    doc.set(parameter, was);  // a formula of its own: it no longer measures
+    doc.set(setting->operation, setting->field, Expr(parameter));
     return Nothing{};
 }
 

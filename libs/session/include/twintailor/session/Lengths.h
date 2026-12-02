@@ -19,10 +19,11 @@ struct EdgeLength {
     EdgeRef edge;
     double length = 0.0;  // cm
     std::string formula;  // empty: not set by a formula
+    std::vector<std::string> readBy;  // the parameters that measure this edge, by name
     friend bool operator==(const EdgeLength&, const EdgeLength&) = default;
 };
 
-// Every edge of the panel's outline, except a ring's closing slit.
+// Every edge of the panel's outline, except a ring's closing slit, with the parameters that read it.
 std::vector<EdgeLength> lengthsOf(const Document& doc, const Result& shapes, PanelId panel);
 
 // The distance between the two ends of an internal line, with the formula that sets it, if one does.

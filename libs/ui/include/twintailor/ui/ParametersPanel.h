@@ -38,6 +38,8 @@ public:
     ValueField* field(Param parameter) const;  // for tests and for refusals
     QLineEdit* nameField(Param parameter) const;
     QString problemShown(Param parameter) const;  // empty if none
+    // The button of a parameter that measures edges, which lets it set them instead; null for any other.
+    QToolButton* setsEdgeButton(Param parameter) const;
     void remove(Param parameter);  // as a click on its bin
     // A measurement's widgets, for tests; null if it is not shown.
     QLineEdit* nameField(MeasurementId measurement) const;
@@ -52,6 +54,7 @@ signals:
     void valueDragged(twintailor::Param parameter, double value, twintailor::session::DragPhase phase);
     void renamed(twintailor::Param parameter, QString name);
     void removeRequested(twintailor::Param parameter);
+    void setsEdgeRequested(twintailor::Param parameter);
     void addRequested();
     void measurementRenamed(twintailor::MeasurementId measurement, QString name);
     void lieChosen(twintailor::MeasurementId measurement, twintailor::TapeLie lie);
@@ -83,6 +86,7 @@ private:
         NameField* name = nullptr;
         ValueField* field = nullptr;
         QLabel* problem = nullptr;
+        QToolButton* reads = nullptr;  // shown while the parameter measures edges
     };
     std::vector<Row> rows_;
 };

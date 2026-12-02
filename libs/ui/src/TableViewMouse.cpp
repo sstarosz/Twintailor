@@ -65,6 +65,10 @@ std::optional<TableView::Grab> TableView::grabAt(QPointF screen, std::string& lo
     return std::nullopt;
 }
 
+bool TableView::onEdgeLabel(QPointF screen) const {
+    return std::ranges::any_of(edgeLabels_, [&](const QRectF& box) { return box.contains(screen); });
+}
+
 std::optional<EdgeRef> TableView::edgeAt(QPointF screen) const {
     const Drawn* d = chosen();
     if (!d) return std::nullopt;
@@ -99,8 +103,6 @@ void TableView::mousePressEvent(QMouseEvent* event) {
     }
     const Vec2 at = toTable(event->position());
     if (picking()) {
-        // The length of a selected edge stands on empty table: a click on it is not one away from every edge.
-        if (pickingEdges() && std::ranges::any_of(edgeLabels_, [&](const QRectF& box) { return box.contains(event->position()); })) return;
         // A corner is clicked or dragged; anywhere else it is a click or a box. Which is told on release.
         Grab grab{Grab::Kind::Box, PanelId{}, {}, {}, false, at, session::TableHandle::Middle};
         if (pickingCorners())
@@ -349,6 +351,11 @@ std::optional<session::Gesture> TableView::boxTakes() const {
 }
 
 void TableView::clickOn(Vec2 at, bool adding) {
+    // A length stands on empty table beside its edge: a click on it, where no edge is, is not a click away from everything.
+    // A drag that starts on one still draws its box.
+    const QPointF screen = toScreen(at);
+    if (edgeTotal_ && edgeTotal_->contains(screen)) return;
+    if (onEdgeLabel(screen) && !(pickingEdges() && session::edgeAt(edges_, at, reach / scale_))) return;
     const session::Pick one = adding ? session::Pick::Toggle : session::Pick::Replace;
     if (pickingEdges()) {
         if (const std::optional<PanelEdge> edge = session::edgeAt(edges_, at, reach / scale_)) emit gestured(session::SelectEdges{{*edge}, one});

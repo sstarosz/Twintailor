@@ -40,6 +40,13 @@ QColor seamColour(bool selected, bool on) {
 }
 
 // A corner's square: filled when selected, in the formula colour when it cannot be dragged.
+// What a length's label says of the parameters that read it: "  -> armhole".
+QString linkedTo(const session::EdgeLength& length) {
+    QString words;
+    for (const std::string& name : length.readBy) words += QString::fromUtf8("  \u2192 ") + QString::fromStdString(name);
+    return words;
+}
+
 void paintCorner(QPainter& painter, QPointF at, bool selected, bool locked) {
     const QColor colour = selected ? theme::selected : locked ? theme::formula : theme::text;
     painter.setPen(QPen(colour, 1.5));
@@ -211,13 +218,14 @@ void TableView::paintEvent(QPaintEvent*) {
     // set by a formula in the formula colour, with its formula.
     lengthLabels_.clear();
     lineLabels_.clear();
-    if (const Drawn* d = chosen(); d && (!picking() || typing_)) {
+    std::vector<QRectF> taken;
+    const bool ownLabels = chosen() && (!picking() || typing_);
+    if (const Drawn* d = chosen(); ownLabels) {
         const QFontMetricsF metrics(p.font());
-        std::vector<QRectF> taken;
         for (const session::EdgeLength& l : d->lengths) {
             if (!d->pattern.contains(l.edge)) continue;
             const Edge& edge = d->pattern.edge(l.edge);
-            const QString text = QString::fromStdString(formatValue(l.length, Unit::Length) + (l.formula.empty() ? "" : "  = " + l.formula));
+            const QString text = QString::fromStdString(formatValue(l.length, Unit::Length) + (l.formula.empty() ? "" : "  = " + l.formula)) + linkedTo(l);
             const QPointF at = toScreen(midpoint(d->pattern, edge)), outward = stepAway(*this, d->pattern, edge);
             const QSizeF size = metrics.size(0, text) + QSizeF(8, 4);
             const double away = size.height() * 0.8 + std::abs(outward.x()) * size.width() * 0.5;
@@ -229,7 +237,7 @@ void TableView::paintEvent(QPaintEvent*) {
             p.setPen(Qt::NoPen);
             p.setBrush(QColor(20, 21, 23, 200));
             p.drawRoundedRect(box, 3, 3);
-            p.setPen(l.formula.empty() ? theme::text : theme::formula);
+            p.setPen(l.formula.empty() && l.readBy.empty() ? theme::text : theme::formula);
             p.drawText(box, Qt::AlignCenter, text);
         }
         // The distance between the ends of each line, beside its middle, on the side that is up on the screen.
@@ -253,7 +261,7 @@ void TableView::paintEvent(QPaintEvent*) {
         }
     }
 
-    paintEdgeLengths(p);
+    paintEdgeLengths(p, taken, ownLabels);
 
     // The grid's step, for reading sizes off the table.
     if (gridShown_) {
@@ -394,40 +402,52 @@ void TableView::paintEdges(QPainter& p, const std::optional<Held>& box) const {
     }
 }
 
-void TableView::paintEdgeLengths(QPainter& p) {
+void TableView::paintEdgeLengths(QPainter& p, std::vector<QRectF>& taken, bool chosenIsLabelled) {
     edgeLabels_.clear();
-    if (!pickingEdges() || chosenEdges_.empty()) return;
+    edgeTotal_.reset();
+    // Held and moving, the table has a frame's time for the panel alone: the other lengths come back when it is let go.
+    const bool everyEdge = lengthsShown_ && !(drag_ && drag_->moved);
+    if (!everyEdge && chosenEdges_.empty()) return;
     const QFontMetricsF metrics(p.font());
-    const auto put = [&](const QString& text, const QPointF at, const QPointF outward, const QColor& colour) {
-        const QSizeF size = metrics.size(0, text) + QSizeF(8, 4);
-        const double away = size.height() * 0.8 + std::abs(outward.x()) * size.width() * 0.5;
-        const QRectF box(at + outward * away - QPointF(size.width() / 2, size.height() / 2), size);
-        edgeLabels_.push_back(box);
-        p.setPen(Qt::NoPen);
-        p.setBrush(QColor(20, 21, 23, 200));
-        p.drawRoundedRect(box, 3, 3);
-        p.setPen(colour);
-        p.drawText(box, Qt::AlignCenter, text);
-        return box;
-    };
     double total = 0.0;
     std::optional<QRectF> last;
-    for (const PanelEdge& side : chosenEdges_) {
-        const Drawn* d = drawnOf(side.panel);
-        if (!d || !d->pattern.contains(side.edge)) continue;
-        const Edge& edge = d->pattern.edge(side.edge);
-        const double length = d->pattern.length(side.edge);
-        total += length;
-        last = put(QString::fromStdString(formatValue(length, Unit::Length)), toScreen(midpoint(d->pattern, edge)), stepAway(*this, d->pattern, edge), theme::selectedText);
-    }
-    // The total stands under the last label, so that it is read where the eye is.
-    if (last && edgeLabels_.size() > 1) {
+    // The selected edges first, so that their labels are not the ones left out where two meet.
+    for (const bool selectedEdges : {true, false})
+        for (const Drawn& d : drawn_) {
+            if (chosenIsLabelled && chosen() == &d) continue;
+            for (const session::EdgeLength& l : d.lengths) {
+                const bool selected = std::ranges::contains(chosenEdges_, PanelEdge{d.panel, l.edge});
+                if (selected != selectedEdges || (!selected && !everyEdge) || !d.pattern.contains(l.edge)) continue;
+                const Edge& edge = d.pattern.edge(l.edge);
+                const QString text = QString::fromStdString(formatValue(l.length, Unit::Length) + (l.formula.empty() ? "" : "  = " + l.formula)) + linkedTo(l);
+                const QPointF at = toScreen(midpoint(d.pattern, edge)), outward = stepAway(*this, d.pattern, edge);
+                const QSizeF size = metrics.size(0, text) + QSizeF(8, 4);
+                const double away = size.height() * 0.8 + std::abs(outward.x()) * size.width() * 0.5;
+                const QRectF box(at + outward * away - QPointF(size.width() / 2, size.height() / 2), size);
+                // Two edges lying on top of each other would print one label over the other.
+                if (std::ranges::any_of(taken, [&](const QRectF& other) { return other.intersects(box); })) continue;
+                taken.push_back(box);
+                edgeLabels_.push_back(box);
+                p.setPen(Qt::NoPen);
+                p.setBrush(QColor(20, 21, 23, selected ? 235 : 170));
+                p.drawRoundedRect(box, 3, 3);
+                p.setPen(selected ? theme::selectedText : l.formula.empty() && l.readBy.empty() ? theme::quiet : theme::formula);
+                p.drawText(box, Qt::AlignCenter, text);
+                if (selected) {
+                    total += l.length;
+                    last = box;
+                }
+            }
+        }
+    // The total stands under the last selected edge's label, so that it is read where the eye is.
+    if (last && std::ranges::count_if(chosenEdges_, [&](const PanelEdge&) { return true; }) > 1) {
         const QString text = QString::fromStdString("In all " + formatValue(total, Unit::Length));
         const QSizeF size = metrics.size(0, text) + QSizeF(8, 4);
         const QRectF box(QPointF(last->center().x() - size.width() / 2, last->bottom() + 2), size);
         edgeLabels_.push_back(box);
+        edgeTotal_ = box;
         p.setPen(Qt::NoPen);
-        p.setBrush(QColor(20, 21, 23, 230));
+        p.setBrush(QColor(20, 21, 23, 240));
         p.drawRoundedRect(box, 3, 3);
         p.setPen(theme::selected);
         p.drawText(box, Qt::AlignCenter, text);

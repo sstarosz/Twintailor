@@ -255,6 +255,13 @@ What comes next is in the [roadmap](../ROADMAP.md).
   that is gone (a panel removed, a layer switched off) is a problem of the parameter. A panel that uses the
   parameter which measures it is refused, and panels that measure each other more than 64 deep are too.
   A panel's copy does not measure its own copy: it keeps the edges of the original.
+- A parameter that reads one edge can be made to set it (the button in its row), but not back: measure the
+  edge again for a new one. It sets the edge as typing its length does: through the shape's setting if
+  there is one (a rectangle's width, which its other side shares), else a length of its own.
+- The lengths of every edge are drawn for all panels at rest; with very many edges they may crowd, and one
+  that would lie over another label is left out. They are left out while a drag moves something. A line's
+  length is shown for the chosen panel only. Painting them makes the table about half a millisecond slower
+  on the T-shirt (benchmark "phase (T-shirt): the table paints itself"); View > Lengths on the table turns them off.
 
 ## 3D view
 

@@ -1,5 +1,6 @@
 #include "twintailor/session/Lengths.h"
 
+#include <algorithm>
 #include <cmath>
 
 #include "twintailor/core/Fields.h"
@@ -74,10 +75,17 @@ std::vector<EdgeLength> lengthsOf(const Document& doc, const Result& shapes, Pan
     std::vector<EdgeLength> lengths;
     if (!doc.contains(panel)) return lengths;
     const Pattern& pattern = shapes[panel];
+    // Only the parameters that measure edges can read one: found once, not for each edge.
+    std::vector<const Parameter*> readers;
+    for (const Param parameter : doc.parameters())
+        if (!doc.get(parameter).measures.empty()) readers.push_back(&doc.get(parameter));
     for (const Edge& edge : pattern.edges) {
         if (edge.seam) continue;
         const double length = pattern.length(edge.name);
-        lengths.push_back({edge.name, length, formulaSetting(edge.name, doc, shapes, panel)});
+        EdgeLength found{edge.name, length, formulaSetting(edge.name, doc, shapes, panel), {}};
+        for (const Parameter* reader : readers)
+            if (std::ranges::contains(reader->measures, PanelEdge{panel, edge.name})) found.readBy.push_back(reader->name);
+        lengths.push_back(std::move(found));
     }
     return lengths;
 }

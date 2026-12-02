@@ -167,6 +167,9 @@ void MainWindow::connectParts() {
                 answer(session_.run(session::SetField{parameter, *value}), field);
         });
     });
+    connect(parameters_, &ParametersPanel::setsEdgeRequested, this, [this](Param parameter) {
+        if (session_.document().contains(parameter)) answer(session_.run(session::LetParameterSetEdge{parameter}));
+    });
     connect(parameters_, &ParametersPanel::addRequested, this, [this] { answer(session_.run(session::AddParameter{})); });
     connect(parameters_, &ParametersPanel::measurementRenamed, this, [this](MeasurementId measurement, const QString& name) {
         if (session_.document().contains(measurement)) answer(session_.run(session::RenameMeasurement{measurement, name.toStdString()}));

@@ -7070,24 +7070,71 @@ TEST_CASE("Measure with edges selected keeps their total length as a parameter, 
     EXPECT((w.doc().parameters().empty() && shelf.tool() == Tool::Measure), "with no edge selected it is the tape for the body");
 }
 
-TEST_CASE("in the edge mode each selected edge shows its length, and several show their total; a click on a label keeps them", "[qt]")
+TEST_CASE("every edge shows its length, in every mode; in the edge mode the selected ones are lit and several show their total", "[qt]")
 {
     SewnRow w;
     w.window.shelf()->action(session::SelectionMode::Edge)->trigger();
     w.table()->grab();
-    EXPECT(w.table()->edgeLabels().empty(), "no edge selected, no length");
+    const std::size_t all = w.table()->edgeLabels().size();
+    EXPECT(all >= 6, "nothing selected: the edges of the three panels show their lengths");
+
     click(w.table(), w.at(15, 40));
     w.table()->grab();
-    EXPECT(w.table()->edgeLabels().size() == 1, "one edge shows its length");
+    EXPECT(w.table()->edgeLabels().size() == all, "one edge selected: the same labels, the selected one lit, no total");
     click(w.table(), w.at(65, 40), Qt::ShiftModifier);
     w.table()->grab();
-    REQUIRE(w.table()->edgeLabels().size() == 3);
-    const QRectF total = w.table()->edgeLabels().back();
-    EXPECT(total.top() >= w.table()->edgeLabels()[1].bottom(), "two edges and under the last of them their total");
-
+    REQUIRE(w.table()->edgeLabels().size() == all + 1);
+    const QRectF total = w.table()->edgeLabels().back();  // the total is painted last
     click(w.table(), total.center());
     EXPECT(w.window.selectedEdges().size() == 2, "a click on the total is not a click away from every edge");
-    click(w.table(), w.at(15, 20));
+
+    w.window.shelf()->action(session::SelectionMode::Panel)->trigger();
+    w.window.shelf()->action(Tool::Select)->trigger();
+    w.window.select(w.left);
     w.table()->grab();
-    EXPECT((w.window.selectedEdges().empty() && w.table()->edgeLabels().empty()), "a click away lets them go, and their lengths");
+    EXPECT(w.table()->edgeLabels().size() >= 4, "in the panel mode the chosen panel's own labels are the ones that are typed, the others' are shown too");
+    EXPECT(!w.table()->lengthLabels().empty(), "and those of the chosen panel can be double-clicked");
+
+    w.table()->setLengthsShown(false);
+    w.table()->grab();
+    EXPECT(w.table()->edgeLabels().empty(), "with Lengths on the table off, the other panels show none");
+    w.table()->setLengthsShown(true);
+}
+
+TEST_CASE("a parameter that reads one edge is made to set it from its button; one that reads several says it cannot", "[qt]")
+{
+    SewnRow w;
+    Shelf& shelf = *w.window.shelf();
+    shelf.action(session::SelectionMode::Edge)->trigger();
+    const OpRef<Rect> a(w.doc().operations(w.left)[0]);
+    click(w.table(), w.at(15, 40));
+    shelf.action(Tool::Measure)->trigger();
+    REQUIRE(w.doc().parameters().size() == 1);
+    const Param reader = w.doc().parameters()[0];
+    QToolButton* button = w.window.parameters()->setsEdgeButton(reader);
+    REQUIRE(button != nullptr);
+    EXPECT(button->text().contains("1 edge"), "the row says it reads one edge");
+    button->click();
+    w.window.tick();
+    EXPECT((w.doc().get(reader).measures.empty() && w.window.parameters()->setsEdgeButton(reader) == nullptr), "it sets the edge now, and the button is gone");
+
+    ValueField* field = w.window.parameters()->field(reader);
+    REQUIRE(field != nullptr);
+    field->setText("45");
+    emit field->typed("45");
+    w.window.tick();
+    EXPECT_NEAR(evaluate(w.doc())[w.left].length(a.top()), 45.0, "the number typed in the parameter is the edge's length");
+    shelf.undo()->trigger();
+    shelf.undo()->trigger();
+
+    shelf.action(session::SelectionMode::Edge)->trigger();
+    click(w.table(), w.at(15, 40));
+    click(w.table(), w.at(65, 40), Qt::ShiftModifier);
+    shelf.action(Tool::Measure)->trigger();
+    const std::vector<Param> parameters = w.doc().parameters();
+    REQUIRE(!parameters.empty());
+    QToolButton* several = w.window.parameters()->setsEdgeButton(parameters.back());
+    REQUIRE(several != nullptr);
+    several->click();
+    EXPECT((!w.doc().get(parameters.back()).measures.empty() && w.window.helpLine().contains("several edges")), "refused, with what to do");
 }

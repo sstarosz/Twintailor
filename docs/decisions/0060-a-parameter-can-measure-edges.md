@@ -21,7 +21,12 @@ edge's length has to be read, and something else made to follow it.
   as before. The Parameters list shows the length and does not let it be typed over or dragged.
 - In the edge mode each selected edge shows its length on the table, and several show their total under the
   last one: the number is read before it is kept. A click on one of those labels keeps the selection.
-- The parameter reads the edges and never sets them: Set length gives an edge a length, this does the opposite.
+- A parameter reads the edges, or sets one of them, one way at a time: `LetParameterSetEdge` turns the
+  reader of one edge into a number (or the formula that set the edge) and puts its name in the edge's length
+  field, in one step. Both ways at once would be a circle, which nothing can work out. Several edges cannot be
+  set by one number. Going back to reading is a new Measure.
+- Every edge shows its length on the table (View > Lengths on the table), with `= formula` where a formula sets
+  it and `-> name` where a parameter reads it, so that a link is seen.
 - `evaluate` builds a panel that a parameter measures before the formulas that use the parameter. A panel
   that uses the parameter which measures it is a problem of that parameter, said in words, as a circle of
   parameters is. Panels that measure each other are followed 64 deep, so that a chain made by a program

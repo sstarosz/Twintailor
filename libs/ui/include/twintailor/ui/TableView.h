@@ -86,6 +86,9 @@ public:
     void fit();     // every panel in view
     // Whether the grid is drawn; snapping to it with Ctrl works either way.
     void setGridShown(bool shown);
+    // Whether every edge of every panel shows its length, or only those of the chosen panel and the selected edges.
+    void setLengthsShown(bool shown);
+    bool lengthsShown() const { return lengthsShown_; }
     bool gridShown() const { return gridShown_; }
     // For tests: the grid's step as written in the corner, where the length
     // labels were last painted, and the links between the ends of each seam.
@@ -190,7 +193,7 @@ private:
         // start then end) cannot be dragged; empty when it can.
         std::vector<std::string> cornerLocks;
         std::vector<std::pair<std::string, std::string>> handleLocks;
-        // Selected panel only: its edges' lengths, each with the formula that sets it, if one does.
+        // Its edges' lengths, each with the formula that sets it, if one does, and the parameters that read it.
         std::vector<session::EdgeLength> lengths;
         std::vector<session::LineLength> lineLengths;  // and those of its lines
         friend bool operator==(const Drawn&, const Drawn&) = default;
@@ -270,7 +273,8 @@ private:
     // The selected edges, and over them the one a click would take, or those a box would.
     void paintEdges(QPainter& painter, const std::optional<Held>& box) const;
     // In the edge mode: the length of each selected edge beside it, and beside the last the total of them all.
-    void paintEdgeLengths(QPainter& painter);
+    // The lengths of the edges of every panel, but where `chosenIsLabelled` the chosen panel's, which are drawn already.
+    void paintEdgeLengths(QPainter& painter, std::vector<QRectF>& taken, bool chosenIsLabelled);
     void paintPointedSeams(QPainter& painter) const;
     // The seams drawn brighter: the one a click would take, one pointed at in a dock, and those a box would take.
     std::vector<const session::TableSeam*> pointedSeams() const;
@@ -282,9 +286,12 @@ private:
     // `locked` says why when it is one that cannot be dragged.
     std::optional<Grab> grabAt(QPointF screen, std::string& locked) const;
     std::optional<EdgeRef> edgeAt(QPointF screen) const;
+    // Whether the point is on a length painted beside an edge that is not the chosen panel's own.
+    bool onEdgeLabel(QPointF screen) const;
     Vec2 snapped(Vec2 point, bool snapping) const;
     double gridStep() const;
     bool gridShown_ = true;
+    bool lengthsShown_ = true;
     // The table's floor: the background and the grid. Drawn once and painted
     // again as long as the view does not move. Its hundreds of lines cost more
     // than everything else on the table together (16 ms on a 4K table), and
@@ -315,6 +322,7 @@ private:
     // Where the length labels were painted, for a double-click on one.
     std::vector<std::pair<QRectF, EdgeRef>> lengthLabels_;
     std::vector<std::pair<QRectF, LineRef>> lineLabels_;  // and of the distance between the ends of a line
+    std::optional<QRectF> edgeTotal_;  // where the total of the selected edges was painted: a click on it takes nothing
     std::vector<QRectF> edgeLabels_;  // where the lengths of the selected edges were painted: a click on one keeps them
     LengthCard* card_ = nullptr;
     std::optional<session::Outcome::LengthField> typing_;  // the length being typed, while the bar is open
