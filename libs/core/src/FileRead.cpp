@@ -27,7 +27,7 @@ using Kind = ExprNode::Kind;
 template <std::size_t... I>
 std::optional<OpData> emptyOperation(std::size_t index, std::index_sequence<I...>) {
     std::optional<OpData> made;
-    ((index == I ? (made.emplace(std::in_place_index<I>), true) : false) || ...);
+    (void)((index == I ? (made.emplace(std::in_place_index<I>), true) : false) || ...);
     return made;
 }
 // Where `name` is among `names`: which type, unit or axis a file means by it.

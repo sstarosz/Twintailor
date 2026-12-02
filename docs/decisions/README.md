@@ -80,3 +80,4 @@ Write "reason not recorded" rather than guessing one.
 | 0048 | [A measurement of the body is kept, and placed again on another shape](0048-measurements-are-kept-and-placed-again.md) | 1 December 2026 |
 | 0049 | [clang-tidy has a build of its own](0049-clang-tidy-has-a-build-of-its-own.md) | 1 December 2026 |
 | 0050 | [Tests run side by side, and CI keeps its compiled objects](0050-tests-run-side-by-side-and-ci-keeps-its-objects.md) | 2 December 2026 |
+| 0051 | [The static analyzer reads what a change touched](0051-the-static-analyzer-reads-what-a-change-touched.md) | 2 December 2026 |

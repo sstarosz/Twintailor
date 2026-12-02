@@ -1,5 +1,7 @@
 # 0049. clang-tidy has a build of its own
 
+*Its static analyzer is taken out of this build, and read on the files a change touched, by [0051](0051-the-static-analyzer-reads-what-a-change-touched.md).*
+
 **Date:** 1 December 2026, with the owner
 **Issues/PRs:** none
 
