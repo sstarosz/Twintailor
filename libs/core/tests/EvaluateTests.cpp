@@ -1015,3 +1015,93 @@ TEST_CASE("a parameter takes its value from a measurement, and says so when the 
     REQUIRE(!result.errors.empty());
     EXPECT(result.errors[0].message.find("measurement that no longer exists") != std::string::npos, "and it says why");
 }
+
+TEST_CASE("a point inside the panel is placed from a corner, and a line joins two corners wherever they are")
+{
+    Document doc;
+    const PanelId panel = doc.add(Panel{.name = "panel"});
+    const OpRef<Rect> rect = doc.add(panel, Rect{.width = 40_cm, .height = 20_cm});
+    const OpRef<AddInnerPoint> inside = doc.add(panel, AddInnerPoint{.from = rect.bottomLeft(), .offset = {12_cm, 5_cm}});
+    const OpRef<LineBetweenCorners> line = doc.add(panel, LineBetweenCorners{.from = inside.corner(), .to = rect.topRight()});
+
+    const Result result = evaluate(doc);
+    REQUIRE((result.ok()));
+    const Pattern& shape = result[panel];
+    const Vec2 bottomLeft = shape.position(rect.bottomLeft());
+    EXPECT((shape.contains(inside.corner())), "the pattern knows the point inside");
+    EXPECT((shape.vertices.size() == 4), "it is no corner of the outline");
+    EXPECT_NEAR((shape.position(inside.corner()).x - bottomLeft.x), (12.0), "it is 12 cm across from its corner");
+    EXPECT_NEAR((shape.position(inside.corner()).y - bottomLeft.y), (5.0), "and 5 cm up");
+    REQUIRE((shape.contains(line.line())));
+    const InternalLine& made = shape.line(line.line());
+    EXPECT((made.start == shape.position(inside.corner()) && made.end == shape.position(rect.topRight())), "the line runs from the point to the corner");
+}
+
+TEST_CASE("a line follows the corners it joins when they change")
+{
+    Document doc;
+    const Param width = doc.add(Parameter{.name = "width", .value = 40_cm});
+    const PanelId panel = doc.add(Panel{.name = "panel"});
+    const OpRef<Rect> rect = doc.add(panel, Rect{.width = width, .height = 20_cm});
+    const OpRef<AddInnerPoint> inside = doc.add(panel, AddInnerPoint{.from = rect.bottomLeft(), .offset = {5_cm, 5_cm}});
+    const OpRef<LineBetweenCorners> line = doc.add(panel, LineBetweenCorners{.from = inside.corner(), .to = rect.topRight()});
+    doc.add(panel, AdjustPoint{.corner = rect.topRight(), .dx = 0_cm, .dy = -3_cm});
+    doc.add(panel, AdjustPoint{.corner = inside.corner(), .dx = 2_cm, .dy = 0_cm});
+
+    Result result = evaluate(doc);
+    REQUIRE((result.ok()));
+    const auto joined = [&](const Result& r) {
+        const InternalLine& made = r[panel].line(line.line());
+        return made.start == r[panel].position(inside.corner()) && made.end == r[panel].position(rect.topRight());
+    };
+    EXPECT((joined(result)), "moved after the line was drawn, its ends are still on the corners");
+    EXPECT_NEAR((result[panel].position(inside.corner()).x - result[panel].position(rect.bottomLeft()).x), (7.0), "the point moved by its adjustment");
+
+    doc.set(width, 60_cm);
+    result = evaluate(doc);
+    EXPECT((result.ok() && joined(result)), "a wider panel moves a corner and the line goes with it");
+}
+
+TEST_CASE("a line between corners says what is missing")
+{
+    Document doc;
+    const PanelId other = doc.add(Panel{.name = "other"});
+    const OpRef<Rect> elsewhere = doc.add(other, Rect{.width = 1_cm, .height = 1_cm});
+    const PanelId panel = doc.add(Panel{.name = "panel"});
+    const OpRef<Rect> rect = doc.add(panel, Rect{.width = 20_cm, .height = 10_cm});
+
+    const auto said = [&](auto operation) {
+        const OpId added = doc.add(panel, std::move(operation));
+        const Result result = evaluate(doc);
+        std::vector<std::string> messages;
+        for (const Error& error : result.errors)
+            if (const OpId* where = std::get_if<OpId>(&error.where); where && *where == added) messages.push_back(error.message);
+        doc.remove(added);
+        return messages;
+    };
+    const std::string gone = " does not exist; an earlier operation may have removed it";
+    using Said = std::vector<std::string>;
+    CHECK(said(AddInnerPoint{.from = elsewhere.topLeft(), .offset = {1_cm, 1_cm}}) == Said{"the corner the point is placed from" + gone});
+    CHECK(said(LineBetweenCorners{.from = elsewhere.topLeft(), .to = rect.topRight()}) == Said{"the corner the line starts from" + gone});
+    CHECK(said(LineBetweenCorners{.from = rect.topLeft(), .to = elsewhere.topRight()}) == Said{"the corner the line ends at" + gone});
+    CHECK(said(LineBetweenCorners{.from = rect.topLeft(), .to = rect.topLeft()}) == Said{"the line starts and ends at the same point"});
+}
+
+TEST_CASE("a cut along a line that ends inside the panel is refused, and one between two corners cuts")
+{
+    Document doc;
+    const PanelId panel = doc.add(Panel{.name = "panel"});
+    const OpRef<Rect> rect = doc.add(panel, Rect{.width = 20_cm, .height = 10_cm});
+    const OpRef<AddInnerPoint> inside = doc.add(panel, AddInnerPoint{.from = rect.bottomLeft(), .offset = {5_cm, 5_cm}});
+    const OpRef<LineBetweenCorners> short_ = doc.add(panel, LineBetweenCorners{.from = rect.bottomLeft(), .to = inside.corner()});
+    const OpRef<Cut> bad = doc.add(panel, Cut{.along = short_.line()});
+    const Result refused = evaluate(doc);
+    EXPECT((refused.failed(bad)), "a cut needs a line that goes from one side to another");
+
+    doc.remove(OpId(bad));
+    const OpRef<LineBetweenCorners> across = doc.add(panel, LineBetweenCorners{.from = rect.bottomLeft(), .to = rect.topRight()});
+    const OpRef<Cut> cut = doc.add(panel, Cut{.along = across.line(), .keep = Cut::Side::Left});
+    const Result result = evaluate(doc);
+    EXPECT((result.ok() && result[panel].vertices.size() == 3), "the panel is cut along the diagonal into a triangle");
+    EXPECT((result[panel].contains(cut.edge())), "with the cut edge");
+}

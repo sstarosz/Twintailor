@@ -5,7 +5,8 @@
 // Starting operations create a panel's outline and must come first:
 //   Rect, Circle, RingSector, Instance
 // Modifying operations change the outline made so far:
-//   Curve, Bezier, Line, LineBetween, Cut, Mirror, AdjustPoint, AddPoint, Scale, SetLength
+//   Curve, Bezier, Line, LineBetween, Cut, Mirror, AdjustPoint, AddPoint, Scale, SetLength,
+//   AddInnerPoint, LineBetweenCorners
 // Offcut is a starting operation too: the piece a cut in another panel removes.
 
 #include <concepts>
@@ -182,6 +183,38 @@ struct LineBetween {
     };
 };
 
+// A point inside the panel, `offset` from a corner (of the outline or another
+// point inside). It is for lines to start and end on, and it moves with the
+// corner it is placed from. AdjustPoint moves it like any corner.
+//
+//   OpRef<AddInnerPoint> bust = doc.add(front, AddInnerPoint{.from = body.bottomLeft(), .offset = {9_cm, 22_cm}});
+struct AddInnerPoint {
+    CornerRef from;
+    Offset offset;
+
+    enum class Corner : uint16_t { Point };
+
+    struct Names {
+        OpId id;
+        CornerRef corner() const { return cornerOf(id, Corner::Point); }
+    };
+};
+
+// Draws an internal line between two corners, which may be corners of the
+// outline or points inside it. It goes where they go. Like Line, it changes
+// nothing by itself; a Cut can follow it when both ends are on the outline.
+//
+//   LineBetweenCorners{.from = bust.corner(), .to = body.topRight()}
+struct LineBetweenCorners {
+    CornerRef from;
+    CornerRef to;
+
+    struct Names {
+        OpId id;
+        LineRef line() const { return {id}; }
+    };
+};
+
 // Cuts the outline along an internal line and keeps one side. Edges the cut
 // shortens keep their names; edges on the discarded side no longer exist.
 // When the line enters and leaves through the same edge and both ends of
@@ -336,7 +369,7 @@ struct SetLength {
     };
 };
 
-using OpData = std::variant<Rect, Circle, RingSector, Instance, Offcut, Curve, Bezier, Line, LineBetween, Cut, Mirror, AdjustPoint, AddPoint, Scale, SetLength>;
+using OpData = std::variant<Rect, Circle, RingSector, Instance, Offcut, Curve, Bezier, Line, LineBetween, Cut, Mirror, AdjustPoint, AddPoint, Scale, SetLength, AddInnerPoint, LineBetweenCorners>;
 
 // True only for the exact types listed in OpData.
 template <class T, class Variant>

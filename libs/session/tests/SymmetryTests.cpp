@@ -106,7 +106,7 @@ TEST_CASE("on a panel with two mirrors, a curve's handle follows the mouse in a 
     REQUIRE(session.run(MoveCurveHandle{q.panel, image, false, {1, -2}}));
     EXPECT(near(handle(), was + Vec2{1, -2}), "the handle at its start moves as dragged");
 
-    const auto across = session.run(AddLine{q.panel, {q.left.image(q.rect.top()), 0.5}, {image, 0.5}});
+    const auto across = session.run(AddLine{q.panel, EdgePoint{q.left.image(q.rect.top()), 0.5}, EdgePoint{image, 0.5}});
     EXPECT((!across && across.error().find("mirror") != std::string::npos), "a line from one quarter to another is refused, with why");
-    EXPECT(session.run(AddLine{q.panel, {q.left.image(q.rect.top()), 0.5}, {q.left.image(q.rect.right()), 0.5}}), "within one quarter it is drawn");
+    EXPECT(session.run(AddLine{q.panel, EdgePoint{q.left.image(q.rect.top()), 0.5}, EdgePoint{q.left.image(q.rect.right()), 0.5}}), "within one quarter it is drawn");
 }

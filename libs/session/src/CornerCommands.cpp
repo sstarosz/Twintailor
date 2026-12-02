@@ -58,7 +58,7 @@ std::expected<Nothing, std::string> DeleteCorners::apply(Document& doc, const Re
             if (std::ranges::contains(corners, PanelCorner{owner, corner})) continue;
             return std::unexpected("This corner comes from the panel " + doc.get(owner).name + ". Change that panel instead.");
         }
-        if (!std::holds_alternative<AddPoint>(doc.get(made)))
+        if (!std::holds_alternative<AddPoint>(doc.get(made)) && !std::holds_alternative<AddInnerPoint>(doc.get(made)))
             return std::unexpected("This corner belongs to the " + layerName(made, doc) + " layer. Remove or change that layer instead.");
         if (!std::ranges::contains(points, made)) points.push_back(made);
     }

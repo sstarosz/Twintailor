@@ -83,16 +83,37 @@ struct AddCorner {
     std::expected<Done, std::string> apply(Document& doc, const Result& before) const;
 };
 
-// An internal line between two points of the outline (a LineBetween layer).
-// Refused across the mirror of a symmetric panel.
+// Where a line starts or ends: a corner of the outline or a point inside it that
+// is there already; a place on an edge, which gets a corner (an AddPoint layer); or
+// a place inside the panel, in the panel's own coordinates, which gets a point
+// (an AddInnerPoint layer) placed from the nearest corner, to a tenth of a centimetre.
+using LineEnd = std::variant<CornerRef, EdgePoint, Vec2>;
+
+// A point inside the panel, where it is clicked. Refused on a mirrored panel.
+struct AddInnerCorner {
+    static constexpr std::string_view logName = "AddInnerCorner";
+
+    PanelId panel;
+    Vec2 at;  // in the panel's own coordinates
+
+    struct Done {
+        CornerRef corner;
+    };
+    static constexpr ChangeRules rules() { return {.ifItBreaks = IfItBreaks::Allow}; }
+    std::expected<Done, std::string> apply(Document& doc, const Result& before) const;
+};
+
+// An internal line between two places (a LineBetweenCorners layer, after a layer
+// for each end that is new). Refused across the mirror of a symmetric panel.
 struct AddLine {
     static constexpr std::string_view logName = "AddLine";
 
     PanelId panel;
-    EdgePoint from, to;
+    LineEnd from, to;
 
     struct Done {
-        OpRef<LineBetween> line;
+        OpRef<LineBetweenCorners> line;
+        bool splitsSeam = false;  // an end was made on a sewn edge: its seam now sews only the part before the corner
     };
     static constexpr ChangeRules rules() { return {.ifItBreaks = IfItBreaks::Allow}; }
     std::expected<Done, std::string> apply(Document& doc, const Result& before) const;

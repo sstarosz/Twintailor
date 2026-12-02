@@ -135,6 +135,11 @@ What comes next is in the [roadmap](../ROADMAP.md).
   front it points at the eye and is too short to show.
 - Why a layer has a problem, or a seam is broken or left open, is said only in
   its card's tooltip.
+- Lines inside a panel: they are straight, and a line cannot be sewn to or given
+  a length yet. A mirrored panel (a mirror applied last) takes no point inside
+  yet; its corners and edges take lines. Mirror, Cut and Set length do not move
+  or copy points inside. A line made with the older operations (a place on an
+  edge and an angle) stays where it was drawn when a corner moves.
 - Set length moves the two corners of an edge along the edge until it has
   the length; the edges beside it slant. It keeps both ends moving evenly, or
   the start or the end where it is (the anchors on the table, or the layer's

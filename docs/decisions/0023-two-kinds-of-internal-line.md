@@ -2,6 +2,8 @@
 
 **Date:** 27 November 2026
 
+*The Line tool now draws between corners and points inside the panel: see [0055](0055-internal-lines-run-between-corners-and-points-inside.md).*
+
 ## Context
 
 `Line` and `LineBetween` both make an internal line that a `Cut` can follow.

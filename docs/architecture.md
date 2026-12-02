@@ -243,7 +243,9 @@ The budgets and the measured times are in
 ## Conventions
 
 - Lengths in cm, angles in degrees, with the literals `_cm`, `_mm`, `_deg`.
-- Outlines run counter-clockwise; an edge's start and end follow the outline.
+- Outlines run counter-clockwise; an edge's start and end follow the outline. Points inside
+  an outline and the lines between corners are not part of that loop; a line goes where its
+  corners go.
 - In space y is up, the floor is y = 0 (`Body::floor`, or `sim::noGround` when the scene has no ground) and the body
   faces +z.
 - Colours with a meaning live in `libs/ui/include/twintailor/ui/Theme.h` (and,

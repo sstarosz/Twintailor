@@ -179,6 +179,14 @@ Problem addPoint(Pattern& pattern, const EdgeRef& edge, double along, const Corn
     return std::nullopt;
 }
 
+void followCorners(Pattern& pattern) {
+    const auto where = [&](const CornerRef& corner, Vec2 now) { return pattern.contains(corner) ? pattern.position(corner) : now; };
+    for (InternalLine& line : pattern.lines) {
+        if (line.startCorner) line.start = where(*line.startCorner, line.start);
+        if (line.endCorner) line.end = where(*line.endCorner, line.end);
+    }
+}
+
 Problem cut(Pattern& pattern, Vec2 from, Vec2 to, bool keepLeft,
             const EdgeRef& cutEdge, const CornerRef& startCorner, const CornerRef& endCorner) {
     const std::optional<Place> fromPlace = locate(pattern, from);

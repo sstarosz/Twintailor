@@ -118,6 +118,17 @@ TEST_CASE("only a corner added as a point is deleted; a shape's corner says whic
     EXPECT((editor.document().operations(start.panel).size() == 1), "the point's layer is gone");
 }
 
+TEST_CASE("a point inside the panel is deleted like a point on an edge; a line that was on it then says so")
+{
+    Front start;
+    const OpRef<AddInnerPoint> inside = start.doc.add(start.panel, AddInnerPoint{.from = start.rect.bottomLeft(), .offset = {3_cm, 3_cm}});
+    const OpRef<LineBetweenCorners> line = start.doc.add(start.panel, LineBetweenCorners{.from = inside.corner(), .to = start.rect.topRight()});
+    Editor editor(start.doc);
+    REQUIRE(editor.run(DeleteCorners{.corners = {{start.panel, inside.corner()}}}));
+    EXPECT((!editor.document().contains(OpId(inside)) && editor.document().contains(OpId(line))), "the point's layer is gone, and the line's stays");
+    EXPECT((editor.shapes().failed(OpId(line))), "the line says that its corner does not exist");
+}
+
 TEST_CASE("points of several panels are deleted together; an instance's goes with its source's")
 {
     Plain start;

@@ -71,6 +71,12 @@ template <class Visit> std::string_view describe(AddPoint& op, Visit visit) {
     visit("Position", op.at.along, Limits::strictlyBetween(0.0, 1.0), Unit::Fraction);
     return "Add point";
 }
+template <class Visit> std::string_view describe(AddInnerPoint& op, Visit visit) {
+    visit("Offset x", op.offset.x, Limits::any(), Unit::Length);
+    visit("Offset y", op.offset.y, Limits::any(), Unit::Length);
+    return "Point inside";
+}
+template <class Visit> std::string_view describe(LineBetweenCorners&, Visit) { return "Line between corners"; }
 template <class Visit> std::string_view describe(Scale& op, Visit visit) {
     visit("Scale x", op.x, Limits::moreThan(0.0), Unit::Fraction);
     visit("Scale y", op.y, Limits::moreThan(0.0), Unit::Fraction);
@@ -100,6 +106,11 @@ template <class Visit> void describeReferences(Cut& op, Visit visit) { visit("Al
 template <class Visit> void describeReferences(Mirror& op, Visit visit) { visit("Across edge", op.across); }
 template <class Visit> void describeReferences(AdjustPoint& op, Visit visit) { visit("Corner", op.corner); }
 template <class Visit> void describeReferences(AddPoint& op, Visit visit) { visit("Edge", op.at.edge); }
+template <class Visit> void describeReferences(AddInnerPoint& op, Visit visit) { visit("From corner", op.from); }
+template <class Visit> void describeReferences(LineBetweenCorners& op, Visit visit) {
+    visit("From corner", op.from);
+    visit("To corner", op.to);
+}
 template <class Visit> void describeReferences(Scale&, Visit) {}
 template <class Visit> void describeReferences(SetLength& op, Visit visit) { visit("Edge", op.edge); }
 
@@ -128,6 +139,7 @@ std::string_view cornerRoleName(const OpData& operation, uint16_t role) {
     if (std::holds_alternative<Circle>(operation) && role < circle.size()) return circle[role];
     if (std::holds_alternative<Cut>(operation) && role < cut.size()) return cut[role];
     if (std::holds_alternative<AddPoint>(operation)) return "added point";
+    if (std::holds_alternative<AddInnerPoint>(operation)) return "point inside";
     return "corner";
 }
 

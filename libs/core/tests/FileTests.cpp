@@ -419,7 +419,7 @@ t 1 2 3
 // A document of made-up pieces with the operations the trousers lack, and the
 // rest of what a file can say.
 constexpr const char* piecesText = R"file(twintailor 1
-next 31
+next 33
 parameter 1 "waist \"low\"" n 80
 parameter 2 "sweep" n 180 unit angle
 parameter 3 "fullness" n 0.5 unit none
@@ -455,6 +455,8 @@ op 26 SetLength 1 1 / p 1 n 2.5 1 e 25 2 0 1 0
 op 27 Line 1 1 n 25 1 c 25 0 0 0
 op 28 Cut 1 0 1 l 27 1 0
 op 29 Curve 1 1 n 1.5 1 e 25 3 0 0
+op 31 AddInnerPoint 1 2 n 4 n 5 1 c 25 0 0 0
+op 32 LineBetweenCorners 1 0 2 c 31 0 0 c 25 2 0 0
 seam 30 5 e 6 2 1 12 18 e 19 0 0 1
 frozen 16
 hidden 18
@@ -606,6 +608,10 @@ TEST_CASE("the kept pieces hold every operation, and open with their lengths")
     EXPECT_NEAR(shapes[disc].length(OpRef<Circle>(OpId{21}).arc()), (40.0 * std::numbers::pi), "a circle");
     EXPECT_NEAR(shapes[slice].length(OpRef<Circle>(OpId{23}).arc()), (10.0 * std::numbers::pi), "a quarter of one");
     EXPECT_NEAR(shapes[hem].length(skirt.top()), (32.0), "a set length");
+    const OpRef<AddInnerPoint> spot(OpId{31});
+    const OpRef<LineBetweenCorners> across(OpId{32});
+    EXPECT((shapes[hem].position(spot.corner()) == shapes[hem].position(skirt.bottomLeft()) + Vec2{4, 5}), "a point inside the panel");
+    EXPECT((shapes[hem].line(across.line()).end == shapes[hem].position(skirt.topRight())), "and a line from it to a corner");
     EXPECT((std::abs(shapes[hem].length(skirt.left()) - 60.2329144137) < 1e-8), "a curved side");
     EXPECT((std::abs(shapes[hem].length(skirt.right()) - 42.0030890910) < 1e-8), "a side cut slanting");
 

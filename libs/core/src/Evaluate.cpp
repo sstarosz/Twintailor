@@ -295,6 +295,7 @@ private:
             }
             if (const std::optional<std::vector<double>> values = fieldValues(data, op))
                 std::visit([&](const auto& typed) { apply(typed, *values, op, first, pattern); }, data);
+            outline::followCorners(pattern);
             first = false;
         }
         for (const OpId op : waiting) {
@@ -446,6 +447,34 @@ private:
         pattern.lines.push_back({LineRef{op}, start, end});
     }
 
+    // Where a corner of the outline, or a point inside it, is now. When there is no such corner: nothing,
+    // and `what` is reported as not there.
+    std::optional<Vec2> placeOf(const Pattern& pattern, const CornerRef& corner, OpId op, const char* what) {
+        if (pattern.contains(corner)) return pattern.position(corner);
+        error(op, std::format("{} does not exist; an earlier operation may have removed it", what));
+        return std::nullopt;
+    }
+
+    void apply(const AddInnerPoint& point, const std::vector<double>& value, OpId op, bool first, Pattern& pattern) {
+        if (!modifies(first, "a point inside", op, pattern)) return;
+        const std::optional<Vec2> from = placeOf(pattern, point.from, op, "the corner the point is placed from");
+        if (!from) return;
+        pattern.points.push_back({OpRef<AddInnerPoint>(op).corner(), *from + Vec2{value[0], value[1]}});
+    }
+
+    void apply(const LineBetweenCorners& line, const std::vector<double>&, OpId op, bool first, Pattern& pattern) {
+        if (!modifies(first, "a line", op, pattern)) return;
+        const std::optional<Vec2> start = placeOf(pattern, line.from, op, "the corner the line starts from");
+        if (!start) return;
+        const std::optional<Vec2> end = placeOf(pattern, line.to, op, "the corner the line ends at");
+        if (!end) return;
+        if (length(*end - *start) < 1e-6) {
+            error(op, "the line starts and ends at the same point");
+            return;
+        }
+        pattern.lines.push_back({LineRef{op}, *start, *end, line.from, line.to});
+    }
+
     void apply(const Cut& cut, const std::vector<double>&, OpId op, bool first, Pattern& pattern) {
         if (!modifies(first, "a cut", op, pattern)) return;
         if (!pattern.contains(cut.along)) {
@@ -466,6 +495,10 @@ private:
 
     void apply(const AdjustPoint& adjust, const std::vector<double>& value, OpId op, bool first, Pattern& pattern) {
         if (!modifies(first, "a point adjustment", op, pattern)) return;
+        if (InnerPoint* inside = findBy(pattern.points, adjust.corner, &InnerPoint::name)) {
+            inside->position = inside->position + Vec2{value[0], value[1]};
+            return;
+        }
         const Vertex* corner = named(pattern.vertices, adjust.corner, op, "the corner to adjust");
         if (!corner) return;
         const auto vertex = static_cast<std::size_t>(corner - pattern.vertices.data());

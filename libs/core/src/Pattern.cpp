@@ -9,7 +9,9 @@ namespace twintailor {
 
 bool Pattern::contains(const EdgeRef& edge) const { return std::ranges::contains(edges, edge, &Edge::name); }
 
-bool Pattern::contains(const CornerRef& corner) const { return std::ranges::contains(vertices, corner, &Vertex::name); }
+bool Pattern::contains(const CornerRef& corner) const {
+    return std::ranges::contains(vertices, corner, &Vertex::name) || std::ranges::contains(points, corner, &InnerPoint::name);
+}
 
 bool Pattern::contains(LineRef line) const { return std::ranges::contains(lines, line, &InternalLine::name); }
 
@@ -24,7 +26,8 @@ const Edge& Pattern::edge(const EdgeRef& edge) const {
 double Pattern::length(const EdgeRef& edge) const { return outline::lengthOf(*this, this->edge(edge)); }
 
 Vec2 Pattern::position(const CornerRef& corner) const {
-    return orThrow(findBy(vertices, corner, &Vertex::name), "twintailor::Pattern: no such corner").position;
+    if (const Vertex* vertex = findBy(vertices, corner, &Vertex::name)) return vertex->position;
+    return orThrow(findBy(points, corner, &InnerPoint::name), "twintailor::Pattern: no such corner").position;
 }
 
 } // namespace twintailor

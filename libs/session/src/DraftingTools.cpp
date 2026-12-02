@@ -67,23 +67,56 @@ Outcome Drafting::on(Session& session, const BendEdge& g) {
     return outcome;
 }
 
+namespace {
+
+// A place on the table as the panel's own coordinates have it.
+Vec2 inOwn(const Document& doc, PanelId panel, Vec2 onTable) {
+    const Panel& shown = doc.get(panel);
+    return turned(onTable - shown.at, -shown.angle);
+}
+
+// The place a click meant, for the commands.
+LineEnd lineEnd(const Document& doc, PanelId panel, const ClickedPlace& place) {
+    if (const CornerRef* corner = std::get_if<CornerRef>(&place)) return *corner;
+    if (const OutlinePoint* point = std::get_if<OutlinePoint>(&place)) return EdgePoint{point->edge, Expr(point->along)};
+    return inOwn(doc, panel, std::get<Vec2>(place));
+}
+
+} // namespace
+
 Outcome Drafting::on(Session& session, const AddPointOn& g) {
     Outcome outcome;
+    const Document& doc = session.document();
+    if (!doc.contains(g.panel)) return outcome;
     tool = Tool::Select;                                              // to drag the new corner straight away,
     if (mode_ != SelectionMode::Corner) enter(SelectionMode::Panel);  // in a mode that has corners
-    const auto added = session.run(AddCorner{g.panel, {g.at.edge, Expr(g.at.along)}});
-    if (!taken(added, outcome)) return outcome;
+    CornerRef corner;
+    bool splitsSeam = false;
+    if (const OutlinePoint* edgePoint = std::get_if<OutlinePoint>(&g.at)) {
+        const auto added = session.run(AddCorner{g.panel, {edgePoint->edge, Expr(edgePoint->along)}});
+        if (!taken(added, outcome)) return outcome;
+        corner = added->corner;
+        splitsSeam = added->splitsSeam;
+    } else {
+        const auto added = session.run(AddInnerCorner{g.panel, inOwn(doc, g.panel, std::get<Vec2>(g.at))});
+        if (!taken(added, outcome)) return outcome;
+        corner = added->corner;
+    }
     show(session.document(), g.panel);
-    if (mode_ == SelectionMode::Corner) selection.corners = {{g.panel, added->corner}};
-    if (added->splitsSeam)
+    if (mode_ == SelectionMode::Corner) selection.corners = {{g.panel, corner}};
+    if (splitsSeam)
         outcome.notice = "This edge was sewn: the seam now sews only the part before the new point. Sew the part after it too, if it should be sewn.";
     return outcome;
 }
 
 Outcome Drafting::on(Session& session, const DrawLine& g) {
     Outcome outcome;
-    show(session.document(), g.panel);
-    taken(session.run(AddLine{g.panel, {g.from.edge, Expr(g.from.along)}, {g.to.edge, Expr(g.to.along)}}), outcome);
+    const Document& doc = session.document();
+    if (!doc.contains(g.panel)) return outcome;
+    show(doc, g.panel);
+    const auto drawn = session.run(AddLine{g.panel, lineEnd(doc, g.panel, g.from), lineEnd(doc, g.panel, g.to)});
+    if (taken(drawn, outcome) && drawn->splitsSeam)
+        outcome.notice = "An end of the line is on an edge that was sewn: the seam now sews only the part before the new corner. Sew the part after it too, if it should be sewn.";
     return outcome;
 }
 

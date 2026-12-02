@@ -850,7 +850,7 @@ TEST_CASE("Point puts a corner on an edge; Curve makes an edge a curve with hand
     EXPECT((lastIs<Bezier>(w.doc(), plain) && w.window.shelf()->tool() == Tool::Select), "a click on an edge makes it a curve, ready to drag its handles");
 }
 
-TEST_CASE("Line joins two points of one outline; Cut takes away the side clicked; Split makes two panels", "[qt]")
+TEST_CASE("Line joins two places, on an edge or inside; Cut takes away the side clicked; Split makes two panels", "[qt]")
 {
     Table w;
     TableView* table = w.table();
@@ -859,9 +859,10 @@ TEST_CASE("Line joins two points of one outline; Cut takes away the side clicked
     const Vec2 topLeft = w.corner(plain, -1, 1), topRight = w.corner(plain, 1, 1);
     choose(w, Tool::Line);
     click(table, table->toScreen(between(bottomLeft, bottomRight, 1.0 / 3.0)));
-    EXPECT((w.window.helpLine().contains("second point")), "after the first point the help line says what comes next");
+    EXPECT((w.window.helpLine().contains("where the line ends")), "after the first point the help line says what comes next");
     click(table, table->toScreen(between(topLeft, topRight, 1.0 / 3.0)));
-    REQUIRE(lastIs<LineBetween>(w.doc(), plain));
+    REQUIRE(lastIs<LineBetweenCorners>(w.doc(), plain));
+    EXPECT((w.window.session().editor().shapes()[plain].vertices.size() == 6), "each end is a corner now, so that the line follows the panel");
 
     choose(w, Tool::Cut);
     click(table, table->toScreen(between(between(bottomLeft, topLeft, 0.5), between(bottomRight, topRight, 0.5), 0.1)));
@@ -872,6 +873,43 @@ TEST_CASE("Line joins two points of one outline; Cut takes away the side clicked
     click(table, table->toScreen(between(between(bottomLeft, bottomRight, 1.0 / 3.0), between(topLeft, topRight, 1.0 / 3.0), 0.5)));
     EXPECT((w.doc().panels().size() == 3), "a click on the line splits the panel in two");
     EXPECT((std::abs(w.width(plain) + w.width(w.doc().panels().back()) - 30.0) < 0.1), "the two parts make the whole");
+}
+
+TEST_CASE("a click inside a panel with Point or Line makes a point there; Select drags it and its lines go along", "[qt]")
+{
+    Table w;
+    TableView* table = w.table();
+    const PanelId plain = w.panel("plain");
+    const Vec2 bottomLeft = w.corner(plain, -1, -1), topRight = w.corner(plain, 1, 1);
+    const auto shape = [&]() -> const Pattern& { return w.window.session().editor().shapes()[plain]; };
+
+    choose(w, Tool::Point);
+    click(table, table->toScreen(bottomLeft + Vec2{7.5, 5.0}));
+    REQUIRE((shape().points.size() == 1));
+    EXPECT((lastIs<AddInnerPoint>(w.doc(), plain) && w.window.shelf()->action(Tool::Select)->isChecked()), "the Point tool puts a point inside, and Select is back");
+
+    choose(w, Tool::Line);
+    click(table, table->toScreen(bottomLeft + Vec2{7.5, 5.0}));
+    click(table, table->toScreen(topRight));
+    REQUIRE(lastIs<LineBetweenCorners>(w.doc(), plain));
+    EXPECT((shape().points.size() == 1 && shape().lines.size() == 1), "a click on the point and one on a corner draw a line, with no second point made");
+    choose(w, Tool::Line);
+    click(table, table->toScreen(bottomLeft + Vec2{22.0, 5.0}));
+    click(table, table->toScreen(topRight));
+    EXPECT((shape().points.size() == 2 && shape().lines.size() == 2), "a click inside the panel makes its point as the line starts");
+
+    choose(w, Tool::Cut);
+    click(table, table->toScreen(between(bottomLeft + Vec2{22.0, 5.0}, topRight, 0.5)));
+    EXPECT((!lastIs<Cut>(w.doc(), plain)), "Cut takes no line that ends inside the panel: it would cut nothing");
+    choose(w, Tool::Select);
+    w.window.select(plain);
+    const QPointF at = table->toScreen(bottomLeft + Vec2{7.5, 5.0});
+    drag(table, at, by(at, table, 3, 2));
+    EXPECT_NEAR((shape().points[0].position.x - shape().position(OpRef<Rect>(first<Rect>(w.doc(), plain)).bottomLeft()).x), (10.5), "dragging a point inside moves it");
+    const InternalLine& line = shape().lines.front();
+    EXPECT((line.start == shape().points[0].position && line.end == shape().position(*line.endCorner)), "and the line that starts on it goes with it");
+    w.window.shelf()->undo()->trigger();
+    EXPECT_NEAR((shape().points[0].position.x - shape().position(OpRef<Rect>(first<Rect>(w.doc(), plain)).bottomLeft()).x), (7.5), "one undo puts it back");
 }
 
 TEST_CASE("Sew joins two edges once; Mirror reflects a panel across a straight edge", "[qt]")

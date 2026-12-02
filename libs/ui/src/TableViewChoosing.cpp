@@ -22,6 +22,7 @@ void TableView::choose(std::optional<Choice> choice) {
                 break;
             case Choice::Kind::Corner:
                 for (const Vertex& vertex : placed.vertices) now->push_back({Reference(vertex.name), {vertex.position}});
+                for (const InnerPoint& point : placed.points) now->push_back({Reference(point.name), {point.position}});
                 break;
             case Choice::Kind::Line:
                 for (const InternalLine& line : placed.lines) now->push_back({Reference(line.name), {line.start, line.end}});

@@ -15,6 +15,8 @@ std::vector<TableCorner> tableCorners(const Document& doc, const Result& shapes)
         const Panel& panel = doc.get(result.panel);
         for (const Vertex& vertex : result.pattern.vertices)
             corners.push_back({result.panel, vertex.name, turned(vertex.position, panel.angle) + panel.at});
+        for (const InnerPoint& point : result.pattern.points)
+            corners.push_back({result.panel, point.name, turned(point.position, panel.angle) + panel.at});
     }
     return corners;
 }
