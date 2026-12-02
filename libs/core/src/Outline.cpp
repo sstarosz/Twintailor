@@ -146,6 +146,33 @@ Problem setLength(Pattern& pattern, std::size_t index, double wanted, SetLength:
     });
 }
 
+Problem setLineLength(Pattern& pattern, const LineRef& line, double wanted, SetLength::Keeping keeping) {
+    if (!pattern.contains(line)) return "the line to give a length is not there: an earlier layer may have removed it, or it was made after this layer";
+    const InternalLine& drawn = pattern.line(line);
+    // Each end is a point on a corner of the outline, with no offset from it.
+    std::array<std::optional<std::size_t>, 2> corners;
+    const std::array<const std::optional<CornerRef>*, 2> ends{&drawn.startCorner, &drawn.endCorner};
+    for (std::size_t i = 0; i < 2; ++i) {
+        const InnerPoint* point = ends[i]->has_value() ? findBy(pattern.points, **ends[i], &InnerPoint::name) : nullptr;
+        if (!point || !point->anchor || length(point->offset) > tolerance) continue;
+        const auto found = std::ranges::find(pattern.vertices, *point->anchor, &Vertex::name);
+        if (found != pattern.vertices.end()) corners[i] = static_cast<std::size_t>(found - pattern.vertices.begin());
+    }
+    if (!corners[0] || !corners[1])
+        return "this line has an end that is not a corner of the outline, so there is nothing to move. Draw it from a point on one edge to a point on another (Point tool, then Line tool).";
+    if (corners[0] == corners[1]) return "the two ends of the line are the same corner";
+    const Vec2 start = pattern.vertices[*corners[0]].position, end = pattern.vertices[*corners[1]].position;
+    const double now = length(end - start);
+    if (now < tolerance) return "the line has no length to stretch: its two ends are in the same place";
+    const Vec2 along = normalized(end - start);
+    const double growth = wanted - now;
+    const double startShare = keeping == SetLength::Keeping::Start ? 0.0 : keeping == SetLength::Keeping::End ? 1.0 : 0.5;
+    return moveCorners(pattern, {
+        {*corners[0], along * (-growth * startShare)},
+        {*corners[1], along * (growth * (1.0 - startShare))},
+    });
+}
+
 Problem scale(Pattern& pattern, double x, double y) {
     const bool evenly = std::abs(x - y) < 1e-12;
     if (!evenly && std::ranges::any_of(pattern.edges, [](const Edge& e) { return wholeTurn(e); }))

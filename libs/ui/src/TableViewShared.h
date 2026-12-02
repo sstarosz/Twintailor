@@ -18,6 +18,16 @@ inline double distance(QPointF a, QPointF b) { return std::hypot(a.x() - b.x(), 
 
 inline double roundTo(double value, double step) { return std::round(value / step) * step; }
 
+// The side of a line, on the screen, that a label goes on: the one that is up, or for a line that runs
+// up the screen, the right one. `across` is the line's direction on the screen.
+inline QPointF lineSideways(QPointF across) {
+    const double size = std::hypot(across.x(), across.y());
+    if (size < 1e-6) return {0, -1};
+    QPointF side(across.y() / size, -across.x() / size);
+    if (side.y() > 1e-9 || (std::abs(side.y()) <= 1e-9 && side.x() < 0.0)) side = -side;
+    return side;
+}
+
 // Where a table point is, as a unit step away from the edge's panel: the right of the edge as it runs,
 // since outlines go counter-clockwise.
 inline QPointF stepAway(const TableView& view, const Pattern& pattern, const Edge& edge) {

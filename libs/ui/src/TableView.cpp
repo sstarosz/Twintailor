@@ -93,6 +93,7 @@ void TableView::show(const Document& doc, const Result& shapes, std::optional<Pa
                 d.handleLocks.push_back(e.cubic ? std::pair{session::handleLock(doc, result.panel, e.name, false), session::handleLock(doc, result.panel, e.name, true)}
                                                 : std::pair<std::string, std::string>{});
             d.lengths = session::lengthsOf(doc, shapes, result.panel);
+            d.lineLengths = session::lineLengthsOf(doc, shapes, result.panel);
         }
         drawn_.push_back(std::move(d));
     }

@@ -325,6 +325,58 @@ TEST_CASE("the seams an instance got from its source survive saving and opening"
     EXPECT((evaluate(again)[added.front()].sewn() && again.sewAsSource(other).empty()), "sewn, and known to be there");
 }
 
+TEST_CASE("a measurement's ease survives saving and opening, and one with none writes nothing more")
+{
+    Document doc;
+    const MeasurementId calf = doc.add(Measurement{.name = "calf", .length = 36.0, .ease = -3.0, .easeInPercent = true});
+    const MeasurementId knee = doc.add(Measurement{.name = "knee", .length = 35.0, .ease = 1.5});
+    const MeasurementId bare = doc.add(Measurement{.name = "thigh", .length = 47.0});
+    const std::string text = toText(doc);
+    const std::variant<SavedScene, FileError> read = fromText(text);
+    REQUIRE(std::holds_alternative<SavedScene>(read));
+    const Document& again = std::get<SavedScene>(read).document;
+    EXPECT((toText(again) == text), "it writes the same text again");
+    EXPECT((again.get(calf).ease == -3.0 && again.get(calf).easeInPercent && again.get(knee).ease == 1.5 && !again.get(knee).easeInPercent && again.get(bare).ease == 0.0),
+           "each has the ease it had, in cm or as a share");
+    EXPECT((std::count(text.begin(), text.end(), 'e') > 0 && text.find("ease ") != std::string::npos), "it is written as a line of its own");
+
+    // A line is a line: take the ease lines out, and the file opens as one with none.
+    std::string without;
+    std::size_t at = 0;
+    while (at < text.size()) {
+        const std::size_t end = text.find('\n', at);
+        const std::string line = text.substr(at, end == std::string::npos ? std::string::npos : end - at + 1);
+        if (!line.starts_with("ease ")) without += line;
+        at = end == std::string::npos ? text.size() : end + 1;
+    }
+    const std::variant<SavedScene, FileError> opened = fromText(without);
+    REQUIRE(std::holds_alternative<SavedScene>(opened));
+    EXPECT((std::get<SavedScene>(opened).document.get(calf).ease == 0.0), "a file with no ease line opens as before");
+    std::string wrong = text;
+    wrong.insert(wrong.rfind("end"), "ease 99 1 0" + std::string(1, '\n'));
+    EXPECT((std::holds_alternative<FileError>(fromText(wrong))), "an ease for a measurement that is not there says so");
+}
+
+TEST_CASE("a line length survives saving and opening, with what it keeps")
+{
+    Document doc;
+    const Param knee = doc.add(Parameter{.name = "knee", .value = 30_cm});
+    const PanelId panel = doc.add(Panel{.name = "leg"});
+    const OpRef<Rect> rect = doc.add(panel, Rect{.width = 20_cm, .height = 60_cm});
+    const LineOnEdges across = lineOnEdges(doc, panel, {rect.left(), 0.5}, {rect.right(), 0.5});
+    const OpRef<SetLineLength> width = doc.add(panel, SetLineLength{.line = across.line.line(), .length = knee, .keeping = SetLength::Keeping::End});
+    const std::string text = toText(doc);
+    const std::variant<SavedScene, FileError> read = fromText(text);
+    REQUIRE(std::holds_alternative<SavedScene>(read));
+    const Document& again = std::get<SavedScene>(read).document;
+    EXPECT((toText(again) == text), "it writes the same text again");
+    EXPECT((again.get(width).line == across.line.line() && again.get(width).keeping == SetLength::Keeping::End), "the line and what it keeps are back");
+    EXPECT((!asNumber(again.get(width).length)), "and the formula");
+    const Result opened = evaluate(again);
+    const Pattern& leg = opened[panel];
+    EXPECT_NEAR((length(leg.position(across.second.corner()) - leg.position(across.first.corner()))), (30.0), "which still sets the distance");
+}
+
 TEST_CASE("a set length survives saving and opening, with what it keeps")
 {
     Document doc;
@@ -420,7 +472,7 @@ t 1 2 3
 // A document of made-up pieces with the operations the trousers lack, and the
 // rest of what a file can say.
 constexpr const char* piecesText = R"file(twintailor 1
-next 34
+next 40
 parameter 1 "waist \"low\"" n 80
 parameter 2 "sweep" n 180 unit angle
 parameter 3 "fullness" n 0.5 unit none
@@ -459,6 +511,12 @@ op 27 Line 1 1 n 25 1 c 25 0 0 0
 op 28 Cut 1 0 1 l 27 1 0
 op 29 Curve 1 1 n 1.5 1 e 25 3 0 0
 op 31 LineBetween 1 5 n 4 n 5 n 0 n 0 n 0 2 c 25 0 0 c 25 2 0 0
+panel 34 "knee" 0 440 0 0
+op 35 Rect 1 2 n 20 n 60 0 0
+op 36 AddPoint 1 1 n 0.5 1 e 35 3 0 0
+op 37 AddPoint 1 1 n 0.5 1 e 35 1 0 0
+op 38 LineBetween 1 5 n 0 n 0 n 0 n 0 n 0 2 c 36 0 0 c 37 0 0 0
+op 39 SetLineLength 1 1 n 30 1 l 38 1 2
 seam 30 5 e 6 2 1 12 18 e 19 0 0 1
 frozen 16
 hidden 18

@@ -50,7 +50,7 @@ std::expected<ScalePart, std::string> scalePartOf(const Document& doc, const Res
     }
     // No Scale layer to change: scale the starting shape's own lengths, so nothing is added.
     // Not when an edge has a length of its own (SetLength): that would stay as it is.
-    const bool setsLengths = std::ranges::any_of(layers, [&](OpId op) { return doc.enabled(op) && std::holds_alternative<SetLength>(doc.get(op)); });
+    const bool setsLengths = std::ranges::any_of(layers, [&](OpId op) { return doc.enabled(op) && std::holds_alternative<SetLength>(doc.get(op)) || std::holds_alternative<SetLineLength>(doc.get(op)); });
     const OpId first = layers.front();
     if (doc.enabled(first) && !setsLengths) {
         const OpData& data = doc.get(first);

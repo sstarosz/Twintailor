@@ -914,6 +914,89 @@ TEST_CASE("a line starts anywhere inside a panel, a second one starts from where
     EXPECT_NEAR((fromCorner()), (7.5), "one undo puts it back");
 }
 
+TEST_CASE("the Length tool takes a line: its label is shown, the distance between its ends is typed, and the sides bend", "[qt]")
+{
+    Table w;
+    TableView* table = w.table();
+    const PanelId plain = w.panel("plain");
+    const Vec2 bottomLeft = w.corner(plain, -1, -1), bottomRight = w.corner(plain, 1, -1), topLeft = w.corner(plain, -1, 1), topRight = w.corner(plain, 1, 1);
+    const auto shape = [&]() -> const Pattern& { return w.window.session().editor().shapes()[plain]; };
+
+    choose(w, Tool::Line);
+    click(table, table->toScreen(between(bottomLeft, topLeft, 0.5)));
+    click(table, table->toScreen(between(bottomRight, topRight, 0.5)));
+    REQUIRE((shape().lines.size() == 1));
+    const LineRef line = shape().lines.front().name;
+    const auto across = [&] { return length(shape().line(line).end - shape().line(line).start); };
+    EXPECT_NEAR((across()), (30.0), "the line goes from one side to the other");
+
+    w.window.select(plain);
+    table->grab();  // painted, so that the labels are where they are
+    REQUIRE(table->lineLabels().size() == 1);
+    EXPECT((table->lineLabels().front().second == line), "the line has its length written beside it");
+
+    choose(w, Tool::Length);
+    EXPECT((w.window.helpLine().contains("or a line")), "the Length tool says it takes a line too");
+    click(table, table->toScreen(between(between(bottomLeft, topLeft, 0.5), between(bottomRight, topRight, 0.5), 0.3)));
+    REQUIRE(table->lengthEditor() != nullptr);
+    EXPECT((lastIs<SetLineLength>(w.doc(), plain) && w.window.shelf()->action(Tool::Select)->isChecked()), "a layer of its own is made, and Select is back");
+    EXPECT_NEAR((across()), (30.0), "as long as the line is, so nothing moves yet");
+    typeOnTable(table, "40");
+    EXPECT_NEAR((across()), (40.0), "the typed distance is the line's");
+    EXPECT_NEAR((shape().position(OpRef<Rect>(first<Rect>(w.doc(), plain)).bottomLeft()).x), (0.0), "the corners of the rectangle stay");
+    w.window.shelf()->undo()->trigger();
+    EXPECT_NEAR((across()), (30.0), "one undo takes it back");
+}
+
+TEST_CASE("a trousers leg's knee width: a line from side to side, then its length typed, and the leg is as wide there", "[qt]")
+{
+    // A leg as the trousers sample draws it: a rectangle with its hem narrower than its top, so both sides slant.
+    Document leg;
+    const Param knee = leg.add(Parameter{.name = "knee", .value = 24_cm});
+    const PanelId panel = leg.add(Panel{.name = "leg"});
+    const OpRef<Rect> body = leg.add(panel, Rect{.width = 25_cm, .height = 92_cm});
+    leg.add(panel, SetLength{.edge = body.bottom(), .length = 20_cm});
+    Window w;
+    w.window.open(std::move(leg), "leg");
+    w.window.tick();
+    TableView* table = w.window.table();
+    w.window.select(panel);
+    const auto shape = [&]() -> const Pattern& { return w.window.session().editor().shapes()[w.panel("leg")]; };
+    const Vec2 placed = w.doc().get(w.panel("leg")).at;
+    // Where the outline crosses a height, on the left and on the right.
+    const auto crossing = [&](double height, bool right) {
+        double best = right ? -1e300 : 1e300;
+        const std::vector<Vec2> loop = outlinePoints(shape());
+        for (std::size_t i = 0; i < loop.size(); ++i) {
+            const Vec2 a = loop[i], b = loop[(i + 1) % loop.size()];
+            if ((a.y - height) * (b.y - height) > 0.0 || a.y == b.y) continue;
+            const double x = a.x + (b.x - a.x) * (height - a.y) / (b.y - a.y);
+            best = right ? std::max(best, x) : std::min(best, x);
+        }
+        return Vec2{best, height} + placed;
+    };
+    const double kneeHeight = 30.0;
+    const Vec2 outside = crossing(kneeHeight, false), inside = crossing(kneeHeight, true);
+
+    w.window.shelf()->action(Tool::Line)->trigger();
+    click(table, table->toScreen(outside));
+    click(table, table->toScreen(inside));
+    REQUIRE((shape().lines.size() == 1));
+    const LineRef line = shape().lines.front().name;
+    const auto across = [&] { return length(shape().line(line).end - shape().line(line).start); };
+    const double drawn = across();
+    EXPECT((drawn > 20.0 && drawn < 25.0), "the line goes from the side to the inside of the leg at the knee");
+
+    w.window.shelf()->action(Tool::Length)->trigger();
+    click(table, table->toScreen(between(outside, inside, 0.3)));
+    REQUIRE(table->lengthEditor() != nullptr);
+    typeOnTable(table, "30");
+    EXPECT_NEAR((across()), (30.0), "the knee is as wide as typed");
+    EXPECT((w.window.session().editor().shapes().ok()), "and the leg is whole");
+    EXPECT_NEAR((shape().length(body.top())), (25.0), "the waist is as wide as it was");
+    static_cast<void>(knee);
+}
+
 TEST_CASE("the Curve tool bends a line, its handle is dragged, and Cut along it leaves a curved edge", "[qt]")
 {
     Table w;
@@ -6675,6 +6758,24 @@ TEST_CASE("with the Measure tool a click on the body measures round it; the list
     panel.removeButton(second)->click();
     w.window.tick();
     EXPECT((w.doc().measurements().size() == 1 && panel.nameField(second) == nullptr), "the bin removes it");
+
+    // The room to leave: a share or a number of cm, typed beside the length.
+    const double measured = w.doc().get(waist).length;
+    const auto typeEase = [&](const char* text) {
+        panel.easeField(waist)->setText(text);
+        panel.easeField(waist)->setModified(true);
+        emit panel.easeField(waist)->editingFinished();
+        w.window.tick();
+    };
+    typeEase("-3 %");
+    EXPECT((w.doc().get(waist).ease == -3.0 && w.doc().get(waist).easeInPercent && std::abs(w.doc().get(waist).eased() - measured * 0.97) < 1e-9), "a share is typed with a percent sign");
+    EXPECT((panel.easeField(waist)->text().contains("%") && panel.lengthLabel(waist)->text().contains(QString::fromStdString(formatValue(measured * 0.97, Unit::Length)))), "and shown, with what the length comes to");
+    typeEase("2 cm");
+    EXPECT((w.doc().get(waist).ease == 2.0 && !w.doc().get(waist).easeInPercent), "a length is typed in cm");
+    typeEase("a lot");
+    EXPECT((w.window.helpLine().contains("2 cm, -3 %") && w.doc().get(waist).ease == 2.0), "something else is refused, with what to type");
+    typeEase("");
+    EXPECT((w.doc().get(waist).ease == 0.0 && panel.easeField(waist)->text().isEmpty()), "nothing is no ease");
 
     space.key(QKeyCombination(Qt::Key_Escape));
     w.window.tick();

@@ -8,6 +8,7 @@
 
 #include "Expect.h"
 #include "Limb.h"
+#include "twintailor/core/Text.h"
 #include "twintailor/session/Commands.h"
 #include "twintailor/session/Editor.h"
 #include "twintailor/sim/Measure.h"
@@ -211,4 +212,34 @@ TEST_CASE("a measurement along the skin goes through two or more spots, is measu
     REQUIRE(editor.run(PlaceMeasurement{made->measurement, {there, further}, TapeLie::Along}));
     EXPECT((editor.document().get(made->measurement).placed() && editor.document().get(made->measurement).spots.size() == 2), "placed again with two clicks");
     EXPECT((editor.undo() && !editor.document().get(made->measurement).placed()), "one undo step");
+}
+
+TEST_CASE("an ease changes what formulas get from a measurement, and one undo takes it back; a name changed is changed wherever a formula uses it")
+{
+    const auto body = limb(8);
+    Document doc;
+    doc.setAvatar(body);
+    const SurfaceSpot spot = onItsSide(*body);
+    const MeasurementId calf = doc.add(Measurement{.name = "calf", .lie = TapeLie::Level, .spots = {spot}, .length = 50.0});
+    const Param half = doc.add(Parameter{.name = "half", .value = Expr(calf) / 2});
+    const PanelId panel = doc.add(Panel{.name = "stocking"});
+    const OpRef<Rect> rect = doc.add(panel, Rect{.width = Expr(calf) / 2, .height = 10_cm});
+    Editor editor(doc);
+    const std::uint64_t shapes = editor.shapesVersion();
+
+    REQUIRE(editor.run(EaseMeasurement{calf, -10.0, true}));
+    EXPECT_NEAR((editor.shapes()[panel].length(rect.top())), (22.5), "ten per cent less, the formula gets 45 cm");
+    EXPECT_NEAR((editor.shapes()[half]), (22.5), "and so does a parameter");
+    EXPECT((editor.shapesVersion() > shapes && editor.document().get(calf).length == 50.0), "the outlines are worked out again; the length is what was measured");
+    REQUIRE(editor.run(EaseMeasurement{calf, 4.0, false}));
+    EXPECT_NEAR((editor.shapes()[panel].length(rect.top())), (27.0), "four centimetres more");
+    EXPECT((editor.undo() && std::abs(editor.shapes()[panel].length(rect.top()) - 22.5) < 1e-9), "one undo takes it back");
+    const auto all = editor.run(EaseMeasurement{calf, -100.0, true});
+    EXPECT((!all && all.error().find("-100 %") != std::string::npos), "a share that takes all of the length is refused, with why");
+    EXPECT((!editor.run(EaseMeasurement{calf, std::nan(""), false})), "and so is no number");
+
+    REQUIRE(editor.run(RenameMeasurement{calf, "calf_girth"}));
+    EXPECT((formatExpr(editor.document().get(half).value, editor.document()) == "calf_girth / 2"), "a formula that used it shows the new name");
+    EXPECT((formatExpr(std::get<Rect>(editor.document().get(OpId(rect))).width, editor.document()) == "calf_girth / 2"), "in a layer too");
+    EXPECT_NEAR((editor.shapes()[panel].length(rect.top())), (22.5), "and still has its value");
 }

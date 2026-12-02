@@ -44,12 +44,12 @@
 namespace twintailor::session {
 
 // Every command that changes the document.
-using DocumentCommand = std::variant<SetField, MoveCorners, DuplicatePanels, DeletePanels, DeleteCorners, GiveEdgeLength, RemoveEdgeLength, SetKeeping,
+using DocumentCommand = std::variant<SetField, MoveCorners, DuplicatePanels, DeletePanels, DeleteCorners, GiveEdgeLength, GiveLineLength, RemoveEdgeLength, SetKeeping,
                                      MovePanels, TurnPanels, ScalePanels, MovePanelInSpace, TurnPanelInSpace, PlaceFromTable, AddPanel, CurveEdge,
                                      MoveCurveHandle, AddCorner, AddLine, BendLine, CutPanel, SplitPanel, AddMirror, AddLayer, RemoveLayer, SwitchLayer,
                                      MoveLayer, SetReference, SetCutSide, SetMirrorLast, SetInstanceMirrored, BakePanel, AddSeam, SetSeamReversed,
                                      SwitchSeam, RemoveSeam, SewInstances, RenamePanel, SetConstruction, SetParticleDistance, AddParameter, RenameParameter,
-                                     RemoveParameter, SetAvatar, AddMeasurement, PlaceMeasurement, RenameMeasurement, RemoveMeasurement>;
+                                     RemoveParameter, SetAvatar, AddMeasurement, PlaceMeasurement, RenameMeasurement, EaseMeasurement, RemoveMeasurement>;
 
 template <class C>
 concept DocumentChange = isAlternative<C, DocumentCommand>;

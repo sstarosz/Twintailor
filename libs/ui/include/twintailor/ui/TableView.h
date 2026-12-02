@@ -91,6 +91,7 @@ public:
     // labels were last painted, and the links between the ends of each seam.
     QString gridKey() const;
     const std::vector<std::pair<QRectF, EdgeRef>>& lengthLabels() const { return lengthLabels_; }
+    const std::vector<std::pair<QRectF, LineRef>>& lineLabels() const { return lineLabels_; }
     std::vector<std::pair<Vec2, Vec2>> seamLinks() const;
     // With the Sew tool, the first edge clicked and the pointer over a second:
     // the links a click there would make, drawn dimmed. Else empty.
@@ -189,6 +190,7 @@ private:
         std::vector<std::pair<std::string, std::string>> handleLocks;
         // Selected panel only: its edges' lengths, each with the formula that sets it, if one does.
         std::vector<session::EdgeLength> lengths;
+        std::vector<session::LineLength> lineLengths;  // and those of its lines
         friend bool operator==(const Drawn&, const Drawn&) = default;
     };
 
@@ -308,6 +310,7 @@ private:
     std::optional<SeamSide> pointedEdge_;
     // Where the length labels were painted, for a double-click on one.
     std::vector<std::pair<QRectF, EdgeRef>> lengthLabels_;
+    std::vector<std::pair<QRectF, LineRef>> lineLabels_;  // and of the distance between the ends of a line
     LengthCard* card_ = nullptr;
     std::optional<session::Outcome::LengthField> typing_;  // the length being typed, while the bar is open
     Pattern ghost_;                                        // the panel as it was when the bar opened

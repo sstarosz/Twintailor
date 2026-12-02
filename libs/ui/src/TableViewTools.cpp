@@ -39,8 +39,8 @@ std::optional<TableView::Offer> TableView::offerAt(QPointF screen) const {
                     }
                 }
             }
-        // The Curve tool bends a line of the Line tool too.
-        if (tool_ == Tool::Curve)
+        // The Curve tool bends a line of the Line tool, and the Length tool gives it the distance between its ends.
+        if (tool_ == Tool::Curve || tool_ == Tool::Length)
             for (const Drawn& d : drawn_)
                 for (const InternalLine& line : d.pattern.lines) {
                     if (!line.startCorner) continue;
@@ -173,6 +173,7 @@ void TableView::pressWithTool(QPointF screen, bool snapping) {
             }
         } else if (offer->line) {
             if (tool_ == Tool::Curve) emit gestured(session::BendLineAt{offer->panel, *offer->line});
+            if (tool_ == Tool::Length) emit gestured(session::EditLineLength{offer->panel, *offer->line});
             if (tool_ == Tool::Cut) emit gestured(session::CutAway{offer->panel, *offer->line, offer->keep});
             if (tool_ == Tool::Split) emit gestured(session::SplitAt{offer->panel, *offer->line});
         } else if (!offer->note.isEmpty()) {

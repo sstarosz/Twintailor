@@ -210,6 +210,7 @@ void TableView::paintEvent(QPaintEvent*) {
     // The selected panel's lengths, beside each edge, outside the outline; one
     // set by a formula in the formula colour, with its formula.
     lengthLabels_.clear();
+    lineLabels_.clear();
     if (const Drawn* d = chosen(); d && (!picking() || typing_)) {
         const QFontMetricsF metrics(p.font());
         std::vector<QRectF> taken;
@@ -225,6 +226,25 @@ void TableView::paintEvent(QPaintEvent*) {
             if (std::ranges::any_of(taken, [&](const QRectF& other) { return other.intersects(box); })) continue;
             taken.push_back(box);
             lengthLabels_.emplace_back(box, l.edge);
+            p.setPen(Qt::NoPen);
+            p.setBrush(QColor(20, 21, 23, 200));
+            p.drawRoundedRect(box, 3, 3);
+            p.setPen(l.formula.empty() ? theme::text : theme::formula);
+            p.drawText(box, Qt::AlignCenter, text);
+        }
+        // The distance between the ends of each line, beside its middle, on the side that is up on the screen.
+        for (const session::LineLength& l : d->lineLengths) {
+            const auto line = std::ranges::find(d->pattern.lines, l.line, &InternalLine::name);
+            if (line == d->pattern.lines.end()) continue;
+            const QString text = QString::fromStdString(formatValue(l.length, Unit::Length) + (l.formula.empty() ? "" : "  = " + l.formula));
+            const QPointF at = toScreen(pointOnLine(*line, 0.5)), across = toScreen(line->end) - toScreen(line->start);
+            const QPointF aside = lineSideways(across);
+            const QSizeF size = metrics.size(0, text) + QSizeF(8, 4);
+            const double away = size.height() * 0.8 + std::abs(aside.x()) * size.width() * 0.5;
+            const QRectF box(at + aside * away - QPointF(size.width() / 2, size.height() / 2), size);
+            if (std::ranges::any_of(taken, [&](const QRectF& other) { return other.intersects(box); })) continue;
+            taken.push_back(box);
+            lineLabels_.emplace_back(box, l.line);
             p.setPen(Qt::NoPen);
             p.setBrush(QColor(20, 21, 23, 200));
             p.drawRoundedRect(box, 3, 3);

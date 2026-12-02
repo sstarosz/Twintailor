@@ -1233,3 +1233,79 @@ TEST_CASE("a line that leaves the panel is a problem of its layer, and is not dr
         if (const OpId* where = std::get_if<OpId>(&error.where); where && *where == OpId(outside)) said = error.message;
     EXPECT((said.find("leaves the panel") != std::string::npos), "and the layer says that it leaves the panel");
 }
+
+TEST_CASE("a set line length gives the distance between two points of the outline, and the sides bend there")
+{
+    Document doc;
+    const Param knee = doc.add(Parameter{.name = "knee", .value = 30_cm});
+    const PanelId panel = doc.add(Panel{.name = "leg"});
+    const OpRef<Rect> rect = doc.add(panel, Rect{.width = 20_cm, .height = 60_cm});
+    const LineOnEdges across = lineOnEdges(doc, panel, {rect.left(), 0.5}, {rect.right(), 0.5});
+    const OpRef<SetLineLength> width = doc.add(panel, SetLineLength{.line = across.line.line(), .length = knee});
+
+    Result result = evaluate(doc);
+    REQUIRE(result.ok());
+    const Pattern& leg = result[panel];
+    const Vec2 first = leg.position(across.first.corner()), second = leg.position(across.second.corner());
+    EXPECT_NEAR((length(second - first)), (30.0), "the two points are as far apart as asked");
+    EXPECT_NEAR((first.y), (second.y), "along the line, not away from it");
+    EXPECT_NEAR((std::min(first.x, second.x)), (-5.0), "by default both move by the same amount: out on the left");
+    EXPECT_NEAR((std::max(first.x, second.x)), (25.0), "and out on the right");
+    EXPECT_NEAR((leg.position(rect.bottomLeft()).x), (0.0), "the corners of the rectangle stay");
+    EXPECT_NEAR((leg.position(rect.topRight()).x), (20.0), "all of them");
+    EXPECT_NEAR((length(leg.line(across.line.line()).end - leg.line(across.line.line()).start)), (30.0), "and the line goes with its ends");
+    EXPECT((leg.length(rect.right()) > 30.0 + 1e-6), "the side is two edges now, each slanting and longer than half");
+
+    doc.set(knee, Expr(12_cm));
+    result = evaluate(doc);
+    EXPECT_NEAR((length(result[panel].position(across.second.corner()) - result[panel].position(across.first.corner()))), (12.0), "a parameter changes it, narrower too");
+
+    doc.set(width, &SetLineLength::keeping, SetLength::Keeping::Start);
+    doc.set(knee, Expr(30_cm));
+    result = evaluate(doc);
+    EXPECT_NEAR((result[panel].position(across.first.corner()).x), (0.0), "keeping the start, it stays where the line began, on the left edge");
+    EXPECT_NEAR((length(result[panel].position(across.second.corner()) - result[panel].position(across.first.corner()))), (30.0), "and the other end moves");
+}
+
+TEST_CASE("a line length that cannot be done says why, where it is")
+{
+    Document doc;
+    const PanelId panel = doc.add(Panel{.name = "panel"});
+    const OpRef<Rect> rect = doc.add(panel, Rect{.width = 20_cm, .height = 30_cm});
+    const OpRef<LineBetween> inside = doc.add(panel, LineBetween{.from = rect.bottomLeft(), .fromOffset = {4_cm, 5_cm}, .to = rect.bottomLeft(), .toOffset = {10_cm, 5_cm}});
+    const OpRef<SetLineLength> bad = doc.add(panel, SetLineLength{.line = inside.line(), .length = 20_cm});
+    const Result result = evaluate(doc);
+    REQUIRE(result.failed(bad.id));
+    bool said = false;
+    for (const Error& error : result.errors) said = said || (error.where == decltype(error.where)(bad.id) && error.message.find("not a corner of the outline") != std::string::npos);
+    EXPECT(said, "a line with an end inside the panel has nothing to move, and the message says how to draw one that has");
+
+    Document other;
+    const PanelId first = other.add(Panel{.name = "first"});
+    const OpRef<Rect> square = other.add(first, Rect{.width = 10_cm, .height = 10_cm});
+    const LineOnEdges across = lineOnEdges(other, first, {square.left(), 0.5}, {square.right(), 0.5});
+    const PanelId second = other.add(Panel{.name = "second"});
+    other.add(second, Rect{.width = 10_cm, .height = 10_cm});
+    const OpRef<SetLineLength> elsewhere = other.add(second, SetLineLength{.line = across.line.line(), .length = 5_cm});
+    EXPECT((evaluate(other).failed(elsewhere.id)), "a line of another panel is not there");
+    const OpRef<SetLineLength> nothing = other.add(first, SetLineLength{.line = across.line.line(), .length = 0_cm});
+    EXPECT((evaluate(other).failed(nothing.id)), "a length must be more than nothing");
+}
+
+TEST_CASE("a measurement with an ease gives formulas its length with the ease: in cm or as a share")
+{
+    Document doc;
+    const MeasurementId calf = doc.add(Measurement{.name = "calf", .length = 36.0});
+    const PanelId panel = doc.add(Panel{.name = "stocking"});
+    const OpRef<Rect> rect = doc.add(panel, Rect{.width = Expr(calf), .height = 10_cm});
+    EXPECT_NEAR((evaluate(doc)[panel].length(rect.top())), (36.0), "with no ease it is as measured");
+
+    doc.set(calf, Measurement{.name = "calf", .length = 36.0, .ease = 4.0});
+    EXPECT_NEAR((evaluate(doc)[panel].length(rect.top())), (40.0), "an ease of 4 cm is added");
+    doc.set(calf, Measurement{.name = "calf", .length = 36.0, .ease = -2.5});
+    EXPECT_NEAR((evaluate(doc)[panel].length(rect.top())), (33.5), "a negative one is taken away");
+    doc.set(calf, Measurement{.name = "calf", .length = 36.0, .ease = -25.0, .easeInPercent = true});
+    EXPECT_NEAR((evaluate(doc)[panel].length(rect.top())), (27.0), "a share is of the length: 25 % less");
+    EXPECT_NEAR((doc.get(calf).eased()), (27.0), "and the measurement says what it comes to");
+    EXPECT_NEAR((doc.get(calf).length), (36.0), "while the length stays what was measured");
+}

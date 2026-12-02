@@ -266,6 +266,7 @@ private:
             {"op", &Reader::readOperation},
             {"seam", &Reader::readSeam},
             {"measure", &Reader::readMeasurement},
+            {"ease", &Reader::readEase},
             {"frozen", &Reader::readFrozen},
             {"hidden", &Reader::readHidden},
             {"hiddenseam", &Reader::readHiddenSeam},
@@ -419,6 +420,16 @@ private:
         if (measured.spots.size() > 1 && measured.lie != TapeLie::Along) throw Problem{"a tape round has more than one spot"};
         if (measured.spots.size() == 1 && measured.lie == TapeLie::Along) throw Problem{"a tape along the skin needs two spots at least"};
         DocumentAccess::restore(doc_, id, std::move(measured));
+    }
+
+    // The room a measurement has: its number and whether it is a share, after the measurement itself.
+    void readEase(Words& words) {
+        const MeasurementId id{words.id()};
+        if (!doc_.contains(id)) throw Problem{"an ease is given to a measurement that is not in the file"};
+        Measurement measured = doc_.get(id);
+        measured.ease = words.real();
+        measured.easeInPercent = words.count(1) != 0;
+        doc_.set(id, std::move(measured));
     }
 
     // ---- How the scene was left ----

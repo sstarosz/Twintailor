@@ -67,7 +67,7 @@ public:
         parameters_.reserve(entries.size());
         for (std::size_t i = 0; i < entries.size(); ++i) parameters_.push_back({entries[i].id, i, State::Pending, 0.0});
         std::ranges::sort(parameters_, {}, idNumber);
-        for (const MeasurementId m : doc.measurements()) result_.measurements.push_back({m, doc.get(m).length, false});
+        for (const MeasurementId m : doc.measurements()) result_.measurements.push_back({m, doc.get(m).eased(), false});
         for (const PanelId p : doc.panels()) panels_.push_back({p, State::Pending, {}});
     }
 
@@ -494,6 +494,11 @@ private:
         if (!edge) return;
         const auto index = static_cast<std::size_t>(edge - pattern.edges.data());
         attempt(pattern, op, [&](Pattern& changed) { return outline::setLength(changed, index, value[0], set.keeping); });
+    }
+
+    void apply(const SetLineLength& set, const std::vector<double>& value, OpId op, bool first, Pattern& pattern) {
+        if (!modifies(first, "a line length", op, pattern)) return;
+        attempt(pattern, op, [&](Pattern& changed) { return outline::setLineLength(changed, set.line, value[0], set.keeping); });
     }
 
     void apply(const AddPoint& point, const std::vector<double>& value, OpId op, bool first, Pattern& pattern) {

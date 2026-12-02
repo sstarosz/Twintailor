@@ -25,4 +25,15 @@ struct EdgeLength {
 // Every edge of the panel's outline, except a ring's closing slit.
 std::vector<EdgeLength> lengthsOf(const Document& doc, const Result& shapes, PanelId panel);
 
+// The distance between the two ends of an internal line, with the formula that sets it, if one does.
+struct LineLength {
+    LineRef line;
+    double length = 0.0;  // cm
+    std::string formula;  // empty: not set by a formula
+    friend bool operator==(const LineLength&, const LineLength&) = default;
+};
+
+// Every line of the panel that was drawn between two points (the Line tool's).
+std::vector<LineLength> lineLengthsOf(const Document& doc, const Result& shapes, PanelId panel);
+
 } // namespace twintailor::session

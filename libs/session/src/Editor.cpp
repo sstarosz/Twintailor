@@ -101,7 +101,7 @@ std::shared_ptr<const Result> outlinesOf(const Document& doc) {
 // A measurement that a formula used is gone from `next`, or is another length.
 bool usedMeasurementChanged(const Result& before, const Document& next) {
     return std::ranges::any_of(before.measurements, [&](const MeasurementValue& was) {
-        return was.used && (!next.contains(was.measurement) || next.get(was.measurement).length != was.length);
+        return was.used && (!next.contains(was.measurement) || next.get(was.measurement).eased() != was.length);
     });
 }
 

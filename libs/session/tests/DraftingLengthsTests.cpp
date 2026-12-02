@@ -6,6 +6,7 @@
 
 #include "Change.h"
 #include "Expect.h"
+#include "Lines.h"
 #include "twintailor/session/Drafting.h"
 #include "DraftingHelpers.h"
 
@@ -196,4 +197,44 @@ TEST_CASE("giving up an edge's own length keeps one that is switched off")
     EXPECT((count<SetLength>(session.document(), panel) == 1 && session.document().contains(alternative.id) && !session.document().contains(inForce.id)),
            "the length in force is gone, and the one that was switched off is kept, as the user left it");
     EXPECT((!session.document().enabled(alternative.id)), "still off");
+}
+
+TEST_CASE("typing the distance between the ends of a line gives it a layer, as long as it is now, and moves the corners")
+{
+    Document doc;
+    const PanelId panel = doc.add(Panel{.name = "leg"});
+    const OpRef<Rect> rect = doc.add(panel, Rect{.width = 20_cm, .height = 60_cm});
+    const LineOnEdges across = lineOnEdges(doc, panel, {rect.left(), 0.5}, {rect.right(), 0.5});
+    Session session(doc, Threading::OneStepPerAdvance);
+    Drafting drafting;
+    drafting.use(Tool::Length);
+    const auto width = [&] {
+        const InternalLine& line = session.editor().shapes()[panel].line(across.line.line());
+        return length(line.end - line.start);
+    };
+
+    const Outcome typed = drafting.handle(session, EditLineLength{panel, across.line.line()});
+    REQUIRE(typed.typeLength.has_value());
+    EXPECT((typed.typeLength->line == across.line.line() && std::holds_alternative<SetLineLength>(session.document().get(typed.typeLength->operation))), "a layer is made, and it is the one to type");
+    EXPECT((count<SetLineLength>(session.document(), panel) == 1 && drafting.tool == Tool::Select), "one layer, and the Length tool has done its work");
+    EXPECT_NEAR(width(), 20.0, "it is as long as the line was: nothing moves");
+    EXPECT((session.editor().shapes().ok()), "and it is no problem");
+
+    const Outcome again = drafting.handle(session, EditLineLength{panel, across.line.line()});
+    EXPECT((again.typeLength && again.typeLength->operation == typed.typeLength->operation && count<SetLineLength>(session.document(), panel) == 1), "a second click types into the same layer");
+
+    REQUIRE(tests::change(session, [&](Document& d) { d.set(typed.typeLength->operation, typed.typeLength->field, Expr(30_cm)); }));
+    EXPECT_NEAR(width(), 30.0, "typing the number gives the line that length");
+    REQUIRE(session.run(SetKeeping{typed.typeLength->operation, SetLength::Keeping::Start}));
+    EXPECT((last<SetLineLength>(session.document(), panel).keeping == SetLength::Keeping::Start), "which end stays is the layer's too");
+    EXPECT((session.undo() && session.undo() && session.undo() && count<SetLineLength>(session.document(), panel) == 0), "undo takes it all back");
+
+    // A line with an end inside the panel has nothing to move.
+    Document inside;
+    const PanelId box = inside.add(Panel{.name = "box"});
+    const OpRef<Rect> square = inside.add(box, Rect{.width = 20_cm, .height = 30_cm});
+    const OpRef<LineBetween> loose = inside.add(box, LineBetween{.from = square.bottomLeft(), .fromOffset = {4_cm, 5_cm}, .to = square.bottomLeft(), .toOffset = {10_cm, 5_cm}});
+    Session boxSession(inside, Threading::OneStepPerAdvance);
+    const Outcome refused = drafting.handle(boxSession, EditLineLength{box, loose.line()});
+    EXPECT((!refused.typeLength && refused.refused && count<SetLineLength>(boxSession.document(), box) == 0), "refused, and no layer is left behind");
 }

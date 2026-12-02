@@ -419,7 +419,8 @@ void MainWindow::on(const session::Gesture& gesture) {
         return;
     }
     const Raised handling(gesturing_);
-    const bool lengthGesture = std::holds_alternative<session::EditLength>(gesture) || std::holds_alternative<session::UseShapeLength>(gesture);
+    const bool lengthGesture = std::holds_alternative<session::EditLength>(gesture) || std::holds_alternative<session::EditLineLength>(gesture) ||
+                               std::holds_alternative<session::UseShapeLength>(gesture);
     QElapsedTimer took;  // a drag's every step is a change, shown again in every dock
     took.start();
     const bool played = session_.simulating();

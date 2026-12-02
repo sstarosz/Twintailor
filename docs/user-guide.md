@@ -73,8 +73,15 @@ clicks, for one along the skin).
 
 **Using a measurement.** A measurement's name stands for its length in cm in
 any formula, as a parameter's does: `hip / 4 + ease`. Rename it under
-Parameters to a name that suits the formula. Whatever uses it follows when the
-body is measured again or the measurement is placed again. A parameter and a measurement cannot have the same
+Parameters to a name that suits the formula (letters, digits and underscores, starting with a
+letter: `calf_girth`, not `calf girth`); every formula and layer that uses it shows the new name
+at once, since they hold the measurement and not its name. Whatever uses it follows when the
+body is measured again or the measurement is placed again.
+
+**Ease.** The box beside a measurement's length is the room to leave for a garment: `2 cm`, or
+`-3 %` for a stocking that is tighter than the body. A formula that uses the measurement gets its length
+with the ease, and the list shows what it comes to; the tape on the body still shows what was measured.
+Leave it empty for none. It is saved with the measurement. A parameter and a measurement cannot have the same
 name. A measurement that is removed leaves what used it without a value, which
 is said, as when a parameter is removed; undo brings it back.
 
@@ -128,6 +135,12 @@ is said, as when a parameter is removed; undo brings it back.
   armhole, a neckline or a curved hem. A line has to stay inside the panel: the handle stops
   where the arc would leave it, and a line that does leave (by a typed bulge, or a panel made
   smaller) shows a problem on its layer and is not drawn.
+- **The width between two points**: draw a line from a point on one side of a panel to a point
+  on the other (the Line tool clicks on edges), then click it with the Length tool, or double-click
+  the length written beside it, and type the distance: a knee of 24 cm, or `knee`, a parameter. The
+  two ends slide along the line until it is that long, and the sides bend there. The anchors (left,
+  middle, right fixed) say which end stays, as for an edge. Every line shows its length. A line with
+  an end inside the panel has nothing to move.
 - **Parameters and formulas**: `waist / 4 + ease`, with limits per field, and
   the lengths measured on the body ("Measuring the body" above);
   an edit that would break something is refused and says why. A name too long
@@ -166,6 +179,13 @@ is said, as when a parameter is removed; undo brings it back.
   press "Sew as source" (Sew tab). The copies are ordinary seams that you can
   reverse or delete. The Trousers sample (File > Samples) is made this way:
   a front and a back for one leg, the other leg a mirrored instance of both.
+  The Thigh-high stockings sample is a single panel for a leg, wrapped round it. Its widths and
+  heights are measurements made on the avatar with the tape (ankle, calf, knee, thigh, and the way along
+  the skin between them, in the Parameters dock), each girth with an ease of -3 %, so it fits the body it is
+  on; the width at the calf and the knee is a line from one side to the other given a length ("The
+  width between two points" above), and the sides are arcs that follow the leg. Change an ease, or
+  measure again on another body, and the stocking follows, the other leg with it. It has no foot yet
+  (see the known limits).
 - **The other side stands in place**: a mirrored instance of a panel that
   stands at one side of the body is put in space as its mirror image (across
   the body's middle, with the same wrap), so a second leg drapes without

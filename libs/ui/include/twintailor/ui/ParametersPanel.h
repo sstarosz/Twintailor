@@ -43,6 +43,7 @@ public:
     QLineEdit* nameField(MeasurementId measurement) const;
     QLabel* lengthLabel(MeasurementId measurement) const;
     QComboBox* lieChoice(MeasurementId measurement) const;
+    QLineEdit* easeField(MeasurementId measurement) const;
     QToolButton* placeButton(MeasurementId measurement) const;
     QToolButton* removeButton(MeasurementId measurement) const;
 
@@ -54,6 +55,8 @@ signals:
     void addRequested();
     void measurementRenamed(twintailor::MeasurementId measurement, QString name);
     void lieChosen(twintailor::MeasurementId measurement, twintailor::TapeLie lie);
+    // What was typed as the room to leave: "2 cm", "-3 %", or nothing.
+    void measurementEased(twintailor::MeasurementId measurement, QString text);
     void placeRequested(twintailor::MeasurementId measurement);
     void measurementRemoved(twintailor::MeasurementId measurement);
     // The measurement whose row the pointer is on; none: on no row.
@@ -69,6 +72,7 @@ private:
         QWidget* row = nullptr;
         NameField* name = nullptr;
         QLabel* length = nullptr;
+        NameField* ease = nullptr;
         QComboBox* lie = nullptr;
         QToolButton* place = nullptr;
         QToolButton* bin = nullptr;

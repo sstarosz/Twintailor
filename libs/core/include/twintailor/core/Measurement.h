@@ -5,6 +5,7 @@
 // a body of the same shape.
 //
 //   const MeasurementId waist = doc.add(Measurement{.name = "waist", .lie = TapeLie::Level, .spots = {spot}, .length = 68.2});
+//   doc.set(waist, Measurement{.name = "waist", .spots = {spot}, .length = 68.2, .ease = 4.0});  // a formula using waist gets 72.2
 //   const MeasurementId leg = doc.add(Measurement{.name = "hip to knee", .lie = TapeLie::Along, .spots = {hip, knee}, .length = 52.0});
 
 #include <cstddef>
@@ -41,8 +42,14 @@ struct Measurement {
     // measurement is to be placed on it again.
     std::vector<SurfaceSpot> spots{};
     double length = 0.0;  // cm, as measured last
+    // Room left, or taken away, for a garment: formulas that use the measurement get `eased()`, not
+    // `length`. A number of cm to add (negative: to take away), or, with easeInPercent, a share of the
+    // length: -3 is three per cent less.
+    double ease = 0.0;
+    bool easeInPercent = false;
 
     bool placed() const { return !spots.empty(); }
+    double eased() const { return easeInPercent ? length * (1.0 + ease / 100.0) : length + ease; }
     friend bool operator==(const Measurement&, const Measurement&) = default;
 };
 

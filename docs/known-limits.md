@@ -141,6 +141,9 @@ What comes next is in the [roadmap](../ROADMAP.md).
   yet; its corners and edges take lines. Mirror does not copy lines. A line made with
   Line (an angle) stays where it was drawn when a corner moves. Files written before
   this form of LineBetween are not read.
+- The Thigh-high stockings sample stays up on the avatar with a negative ease of 3 %; at 9 %, which a real stocking has, it slides down 4 cm and some edges stretch to more than double (cloth that is stretched to fit has no limit of its own yet: more complex material properties, 0.3). Its tilt is one for the whole leg, which leans forward above the knee.
+- The Thigh-high stockings sample has no foot. A foot can be drafted (the heel and the toe are corners cut off along curved lines, the instep and the sides are arcs: a test drafts it as two flat pieces, each the mirror of the other, sewn all round), but it cannot be put on: a foot is a tube that bends a right angle at the ankle, and a panel can only be bent round one vertical axis. Flat in the plane at each side of the leg, the pieces do not wrap round it and stretch several times over. It needs a way to place a panel round a bent limb (arrangement points as Marvelous Designer has them, or a panel placed along the limb's axis), or a leg and a foot as two tubes sewn at the ankle with a hole in the leg's panel for the other.
+- A line's length (the distance between its ends) works for a line whose two ends are corners of the outline; a distance between a point inside the panel and another, one measured along a curve, and one that places a point from a distance are not there yet.
 - Set length moves the two corners of an edge along the edge until it has
   the length; the edges beside it slant. It keeps both ends moving evenly, or
   the start or the end where it is (the anchors on the table, or the layer's

@@ -1,6 +1,7 @@
 #include "twintailor/session/MeasureCommands.h"
 
 #include <algorithm>
+#include <cmath>
 
 #include "twintailor/sim/Measure.h"
 #include "Names.h"
@@ -46,6 +47,16 @@ std::expected<Nothing, std::string> RenameMeasurement::apply(Document& doc, cons
     if (std::string why = nameProblem(doc, name, "measurement", measurement); !why.empty()) return std::unexpected(std::move(why));
     Measurement changed = doc.get(measurement);
     changed.name = name;
+    doc.set(measurement, std::move(changed));
+    return Nothing{};
+}
+
+std::expected<Nothing, std::string> EaseMeasurement::apply(Document& doc, const Result&) const {
+    if (!std::isfinite(amount)) return std::unexpected("The ease must be a number. Type one, such as 2 cm or -3 %.");
+    if (inPercent && amount <= -100.0) return std::unexpected("An ease of -100 % or less takes all of the length. Type a smaller one.");
+    Measurement changed = doc.get(measurement);
+    changed.ease = amount;
+    changed.easeInPercent = inPercent;
     doc.set(measurement, std::move(changed));
     return Nothing{};
 }

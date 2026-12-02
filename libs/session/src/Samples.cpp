@@ -1,5 +1,7 @@
 #include "twintailor/session/Samples.h"
 
+#include <vector>
+
 #include "twintailor/core/Drawing.h"
 #include "twintailor/core/Evaluate.h"
 
@@ -311,6 +313,82 @@ Document tshirtAndTrousers() {
     return doc;
 }
 
+// The avatar's left leg (avatarV1.obj) measured with the tape: where it lay, kept with the length it gave.
+// A stocking is tighter than the leg, so each girth has an ease of -3 %.
+struct LegMeasurements {
+    MeasurementId ankle, calf, knee, thigh, toCalf, toKnee, toThigh;
+};
+LegMeasurements measureTheLeg(Document& doc) {
+    const auto spot = [](std::uint32_t triangle) { return SurfaceSpot{triangle, 1.0 / 3.0, 1.0 / 3.0}; };
+    const auto girth = [&](const char* name, std::uint32_t triangle, double cm) {
+        return doc.add(Measurement{.name = name, .lie = TapeLie::Level, .spots = {spot(triangle)}, .length = cm, .ease = -3.0, .easeInPercent = true});
+    };
+    const auto along = [&](const char* name, std::uint32_t from, std::uint32_t to, double cm) {
+        return doc.add(Measurement{.name = name, .lie = TapeLie::Along, .spots = {spot(from), spot(to)}, .length = cm});
+    };
+    return {girth("ankle", 2896, 21.0),          girth("calf", 2942, 36.2),
+            girth("knee", 2957, 35.8),           girth("thigh", 2991, 47.5),
+            along("ankle_to_calf", 2896, 2942, 25.6), along("ankle_to_knee", 2896, 2957, 34.3),
+            along("ankle_to_thigh", 2896, 2991, 52.0)};
+}
+
+// A thigh-high stocking for each leg: one panel as wide as the leg is round, bent most of the way round
+// it. Its widths are the girths measured on the avatar with the tape (ankle at the hem, calf, knee, thigh
+// at the top), each with an ease of -3 % so that the stocking is tighter than the leg, and its heights are
+// measured along the skin (ankle to calf, knee, thigh). The width at the calf and at the knee is a line
+// from one side to the other with a length (Set line length); the sides are arcs that follow the leg, out
+// at the calf, in at the knee, out at the thigh. The two sides are sewn to each other, and the other leg is
+// a mirrored instance. Measured again on another body (Place again), it fits that body. There is no foot:
+// a foot cannot be put on yet (docs/known-limits.md).
+void addStockings(Document& doc) {
+    const LegMeasurements leg = measureTheLeg(doc);
+    const PanelId right = doc.add(Panel{.name = "right stocking"});
+    const OpRef<Rect> body = doc.add(right, Rect{.width = Expr(leg.thigh), .height = Expr(leg.toThigh)});
+    doc.add(right, SetLength{.edge = body.bottom(), .length = Expr(leg.ankle)});
+    // The right side runs from the hem up, the left from the top down. A point is added at the
+    // greater distance first, so that the nearer one is placed on what is left of the edge.
+    const Expr height = Expr(leg.toThigh);
+    const OpRef<AddPoint> kneeRight = doc.add(right, AddPoint{.at = {body.right(), Expr(leg.toKnee) / height}});
+    const OpRef<AddPoint> calfRight = doc.add(right, AddPoint{.at = {body.right(), Expr(leg.toCalf) / Expr(leg.toKnee)}});
+    const OpRef<AddPoint> calfLeft = doc.add(right, AddPoint{.at = {body.left(), Expr(1.0) - Expr(leg.toCalf) / height}});
+    const OpRef<AddPoint> kneeLeft = doc.add(right, AddPoint{.at = {body.left(), (Expr(1.0) - Expr(leg.toKnee) / height) / (Expr(1.0) - Expr(leg.toCalf) / height)}});
+    const auto width = [&](const OpRef<AddPoint>& a, const OpRef<AddPoint>& b, const MeasurementId girth) {
+        const OpRef<LineBetween> across = doc.add(right, LineBetween{.from = a.corner(), .to = b.corner()});
+        doc.add(right, SetLineLength{.line = across.line(), .length = Expr(girth)});
+    };
+    width(kneeRight, kneeLeft, leg.knee);
+    width(calfRight, calfLeft, leg.calf);
+    // The sides follow the leg.
+    const auto bend = [&](const EdgeRef& edge, double cm) { doc.add(right, Curve{.edge = edge, .bulge = Expr(cm)}); };
+    bend(body.right(), 0.8);
+    bend(calfRight.after(body.right()), -0.2);
+    bend(kneeRight.after(body.right()), 0.4);
+    bend(body.left(), 0.4);
+    bend(kneeLeft.after(body.left()), -0.2);
+    bend(calfLeft.after(body.left()), 0.8);
+
+    // Hem to knee to top on the right; top to knee to hem on the left.
+    const auto sew = [&](EdgeRef a, EdgeRef b) { doc.add(Seam{.a = {right, a}, .b = {right, b}}); };
+    sew(body.right(), calfLeft.after(body.left()));
+    sew(calfRight.after(body.right()), kneeLeft.after(body.left()));
+    sew(kneeRight.after(body.right()), body.left());
+
+    const PanelId left = doc.add(Panel{.name = "left stocking"});
+    doc.add(left, Instance{.source = right, .mirrored = true});
+    doc.sewAsSource(left);
+    // Bent most of the way round each leg, the hem at the ankle. The wearer's right leg is at -x, since
+    // the body faces +z. The leg leans forward above the knee, and the panel is straight: a compromise.
+    doc.arrange(right, Arrangement{.placed = true, .at = {-10.4, 36, 5.0}, .tilt = 7, .wrap = 290});
+    doc.arrange(left, Arrangement{.placed = true, .at = {10.4, 36, 5.0}, .tilt = 7, .wrap = 290});
+}
+
+Document stockings() {
+    Document doc;
+    addStockings(doc);
+    return doc;
+}
+
+
 } // namespace
 
 const std::vector<Sample>& samples() {
@@ -325,6 +403,7 @@ const std::vector<Sample>& samples() {
         {"7. Trousers", trousers, avatar},
         {"8. T-shirt and trousers", tshirtAndTrousers, avatar},
         {"9. T-shirt", tshirt, avatar},
+        {"10. Thigh-high stockings", stockings, avatar},
     };
     return all;
 }

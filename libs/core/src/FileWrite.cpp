@@ -162,6 +162,7 @@ std::string toText(const Document& doc, const SceneState& state) {
         add(out, "measure {} {} {} {}", id.value, quoted(measured.name), lieNames[std::to_underlying(measured.lie)], measured.length);
         for (const SurfaceSpot& spot : measured.spots) add(out, " {} {} {}", spot.triangle, spot.u, spot.v);
         out += '\n';
+        if (measured.ease != 0.0) add(out, "ease {} {} {:d}\n", id.value, measured.ease, measured.easeInPercent);
     }
     write(out, state);
     if (doc.avatar()) write(out, *doc.avatar());

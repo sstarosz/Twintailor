@@ -80,3 +80,24 @@ TEST_CASE("a length given to a drawn edge also sets its mirror image")
     const std::optional<session::LengthSetting> image = session::lengthSetBy(doc, shapes, panel, fold.image(rect.top()));
     EXPECT((image && image->operation == OpId(top)), "the mirrored top is as long as the drawn one, and it is the same setting");
 }
+
+TEST_CASE("each line drawn between two points is labelled with the distance between its ends; a formula that sets it is shown")
+{
+    Document doc;
+    const Param knee = doc.add(Parameter{.name = "knee", .value = 30_cm});
+    const PanelId panel = doc.add(Panel{.name = "leg"});
+    const OpRef<Rect> rect = doc.add(panel, Rect{.width = 20_cm, .height = 60_cm});
+    const LineOnEdges across = lineOnEdges(doc, panel, {rect.left(), 0.5}, {rect.right(), 0.5});
+    const std::vector<session::LineLength> plain = session::lineLengthsOf(doc, evaluate(doc), panel);
+    REQUIRE(plain.size() == 1);
+    EXPECT((plain.front().line == across.line.line() && std::abs(plain.front().length - 20.0) < 1e-9 && plain.front().formula.empty()), "as long as it is, with no formula");
+
+    const OpRef<SetLineLength> width = doc.add(panel, SetLineLength{.line = across.line.line(), .length = knee});
+    const Result shapes = evaluate(doc);
+    const std::vector<session::LineLength> set = session::lineLengthsOf(doc, shapes, panel);
+    EXPECT((std::abs(set.front().length - 30.0) < 1e-9 && set.front().formula == "knee"), "the formula that sets it is shown");
+    const std::optional<session::LengthSetting> setting = session::lineLengthSetBy(doc, shapes, panel, across.line.line());
+    EXPECT((setting && setting->operation == OpId(width)), "and the layer that sets it is found");
+    EXPECT((!session::lineLengthSetBy(doc, shapes, PanelId{999}, across.line.line()) && session::lineLengthsOf(doc, shapes, PanelId{999}).empty()), "an unknown panel has none");
+}
+
