@@ -183,11 +183,43 @@ length. With no edge selected, Measure is the tape for the body (above).
 
 ### Seams
 
-- **Seams** between named edges, which follow the edges through every edit.
-  The Sew tool (S) joins the ends nearest your two clicks: click both edges
-  near the ends that should meet. Over the second edge, dotted links show
-  which ends will meet before you click. The twist button on a seam's card
-  swaps them, and the card's bin removes the seam.
+- **Seams** sew stretches of outline to stretches, and follow the edges
+  through every edit. Every stretch has a start and an end: on each side of a
+  seam the stretches follow each other in order, and the start of one side
+  meets the start of the other, the end meets the end. Where a stretch ends is
+  a share of its edge, so it keeps its place when the panel grows.
+- **Sew (S)**, one edge to one edge: click an edge near the end where it
+  starts (an arrow shows which way it runs from the end nearer the pointer),
+  then the other edge the same way. Before the second click the stitch lines
+  between the two show what will be made; lines that cross mean a twist.
+- **Sew several (Shift+S)**, edges to edges: click the edges of one side in
+  order, each near the end where it starts; a number shows each one's place.
+  A click on a chosen edge turns it round, Backspace takes the last back.
+  Enter, then the edges of the other side the same way, starting where the
+  first side starts, and Enter sews. The help line shows both sides' lengths
+  and how much is gathered; Esc drops it. A collar: the band's edge, Enter,
+  then the four neck edges in turn round the neck, Enter.
+- **Part of an edge**, in both tools: press on the outline and drag along it.
+  Only what you drag over is taken, past corners too, the way you drag: from
+  20 % of one edge to half of the next. Its ends snap to corners and the
+  middles of edges, and its length shows by the pointer.
+- **Which way a seam runs**: small arrows along every seam, and a dot where
+  each side starts. The seam under the pointer, the selected seams and the one
+  being made show their stitch lines (one about every 2 cm, at the same share
+  of both sides, as the cloth is stitched), and the numbers of their stretches
+  where a side has several. View > All stitch lines shows them for every seam,
+  to find what is wrong.
+- **Changing a seam**: in the seam mode (key 4), select one seam. A click on
+  one of its arrows turns that stretch round; the ring at a stretch's start or
+  end, dragged along the outline, moves that end. Shift+S opens the seam in Sew
+  several with both sides chosen: click a sewn edge to turn its stretch round,
+  other edges to add them, Backspace to take the last off; Enter puts the
+  changed seam in its place, Esc leaves it as it was. Each change is one undo
+  step. The twist button on a seam's card turns its second side round, and the
+  card's bin removes the seam. The card's tooltip lists each side's stretches.
+- **A point on a sewn edge** (the Point tool, or a line's end) keeps the seam
+  whole: the seam passes the new corner, so a knee can be added on a sewn leg
+  and dragged, and the side seam follows.
 - **A seam switched off** with the button at the right of its card sews
   nothing: the cloth comes apart there when it plays, so you can see the drape
   without it, or sew a garment one seam at a time. It is kept: faded on the
@@ -246,8 +278,8 @@ length. With no edge selected, Measure is the tape for the body (above).
   body) and pulling the cloth.
 - **Sewing in stages**: draped cloth keeps its weight and its friction while a
   new seam is drawn closed, so what hangs stays where it is. Sew a part, play
-  until it rests, add the next seam and play again: for a long edge, add a
-  point on it and sew the two parts one after the other. Only cloth that has
+  until it rests, add the next seam and play again: for a long edge, sew it
+  in parts, each dragged along the outline with a Sew tool. Only cloth that has
   not been sewn yet is held nearly weightless while its seams close.
 - **Under the floor, or in the body**: a panel arranged or moved under the
   floor is lifted as a whole to stand on it when the cloth next plays. Cloth
@@ -358,7 +390,7 @@ length. With no edge selected, Measure is the tape for the body (above).
   one selected, V curves it and shows its handles, M mirrors the panel across
   it (a straight edge), and the Length tool on the shelf opens its length to
   type. Delete does not remove an edge.
-- **Selected seams** are amber on the table and in 3D, their rows are marked in
+- **Selected seams** are amber on the table, with their stitch lines, and in 3D; their rows are marked in
   the Outliner, and the Attribute Editor shows their cards, where each can be
   twisted, switched off or removed. While the pointer is on a seam's card, its two edges are lit on the
   table.
