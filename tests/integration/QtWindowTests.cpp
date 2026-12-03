@@ -50,6 +50,7 @@
 #include "twintailor/core/Fields.h"
 #include "twintailor/core/File.h"
 #include "twintailor/core/Text.h"
+#include "twintailor/render/Renderer.h"
 #include "twintailor/session/Samples.h"
 #include "twintailor/sim/AvatarImport.h"
 #include "twintailor/sim/Layout.h"
@@ -91,6 +92,17 @@ Application& application() {
     static Application& app = *new Application(argc, argv);
     static const bool themed = (theme::apply(app), true);
     (void)themed;
+    // One renderer, never deleted, keeps the graphics driver loaded for the
+    // whole run. Every window makes and ends a renderer of its own; were the
+    // driver unloaded with the last and loaded again with the next, a thread
+    // the driver left running would crash the run (seen with NVIDIA's driver,
+    // often when many tests run at once). The program has one window, so it
+    // loads the driver once.
+    static const render::Renderer* const driverKept = [] {
+        auto made = render::Renderer::create({});
+        return made ? made->release() : nullptr;
+    }();
+    (void)driverKept;
     return app;
 }
 
