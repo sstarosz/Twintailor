@@ -7299,3 +7299,32 @@ TEST_CASE("a Sew tool's press on an edge dragged along the outline sews only the
     const SeamStretch down = w.doc().get(w.doc().seams().front()).a.front();
     EXPECT((down.from.edge == rect.right() && std::abs(down.from.at - 0.5) < 1e-9 && !down.forwards && down.to.edge == rect.right() && down.to.at == 0.0), "dragged down, it runs against the outline to the corner");
 }
+
+TEST_CASE("Sew several chosen with a seam selected opens it: a click on a sewn edge turns its stretch round, and Enter puts the changed seam in its place in one undo step", "[qt]")
+{
+    SewnRow w;
+    w.seamMode();
+    click(w.table(), w.onSecond());
+    REQUIRE(w.window.selectedSeams() == std::vector<SeamId>{w.second});
+    const Seam was = w.doc().get(w.second);
+    w.window.shelf()->action(Tool::SewSeveral)->trigger();
+    EXPECT(w.window.helpLine().contains("changed seam"), "it says how to change it");
+    EXPECT((w.table()->previewLinks().size() == 2), "the seam is shown as it will be");
+    click(w.table(), w.onSecond());  // the right panel's edge: its stretch turns round
+    w.table()->grab();
+    pressKey(w.table(), Qt::Key_Return);
+    REQUIRE(w.doc().seams().size() == 2);
+    const Seam changed = w.doc().get(w.second);
+    EXPECT((changed.a == was.a && changed.b == std::vector<SeamStretch>{was.b.front().turned()}), "that stretch turned round, the rest as it was");
+    EXPECT((w.window.selectedSeams() == std::vector<SeamId>{w.second}), "and the seam stays selected");
+    w.window.shelf()->undo()->trigger();
+    EXPECT((w.doc().get(w.second) == was), "one undo brings it back");
+
+    w.window.shelf()->action(Tool::Select)->trigger();
+    w.seamMode();
+    click(w.table(), w.onSecond());
+    w.window.shelf()->action(Tool::SewSeveral)->trigger();
+    click(w.table(), w.onSecond());
+    pressKey(w.table(), Qt::Key_Escape);
+    EXPECT((w.doc().get(w.second) == was), "Esc leaves it as it was");
+}

@@ -60,9 +60,6 @@ std::optional<TableView::Offer> TableView::offerAt(QPointF screen) const {
                 if (edge.seam) continue;                                         // a ring's closing slit is not an edge of the cloth
                 if (tool_ == Tool::Mirror && (edge.arc || edge.cubic)) continue;  // a mirror needs a straight edge
                 if (sewFrom_ && sewFrom_->panel == d.panel && sewFrom_->from.edge == edge.name && wholeEdge(*sewFrom_)) continue;
-                // Sew several: an edge of the side already finished is not sewn to itself.
-                if (sewing_ && sewing_->second && std::ranges::any_of(sewing_->sides[0], [&](const SeamStretch& s) { return s.panel == d.panel && s.from.edge == edge.name; }))
-                    continue;
                 if (const double off = pixelsFrom(screen, edgePoints(d.pattern, edge)); off < nearest) {
                     nearest = off;
                     best = Offer{.panel = d.panel, .edge = edge.name};
@@ -248,10 +245,19 @@ std::optional<SeamStretch> TableView::candidate() const {
 
 std::array<std::vector<SeamStretch>, 2> TableView::sidesWith(const SeamStretch& stretch) const {
     std::array<std::vector<SeamStretch>, 2> sides = sewing_ ? sewing_->sides : std::array<std::vector<SeamStretch>, 2>{};
-    std::vector<SeamStretch>& side = sides[sewing_ && sewing_->second ? 1 : 0];
-    const auto same = [&](const SeamStretch& s) { return wholeEdge(s) && wholeEdge(stretch) && s.panel == stretch.panel && s.from.edge == stretch.from.edge; };
-    if (const auto chosen = std::ranges::find_if(side, same); chosen != side.end()) *chosen = chosen->turned();  // a chosen one clicked again turns round
-    else side.push_back(stretch);
+    // A click (a whole edge) on an edge that a chosen stretch of either side passes turns that stretch round.
+    const auto passes = [&](const SeamStretch& chosen) {
+        const Drawn* d = drawnOf(chosen.panel);
+        return d && chosen.panel == stretch.panel &&
+               std::ranges::any_of(partsOf(d->pattern, chosen), [&](const SewnPart& part) { return part.edge.edge == stretch.from.edge; });
+    };
+    if (wholeEdge(stretch))
+        for (std::vector<SeamStretch>& side : sides)
+            if (const auto chosen = std::ranges::find_if(side, passes); chosen != side.end()) {
+                *chosen = chosen->turned();
+                return sides;
+            }
+    sides[sewing_ && sewing_->second ? 1 : 0].push_back(stretch);
     return sides;
 }
 
@@ -265,7 +271,8 @@ void TableView::take(const SeamStretch& stretch) {
         emit gestured(session::Sew{.a = {first}, .b = {stretch}});
     } else if (tool_ == Tool::SewSeveral) {
         const bool second = sewing_ && sewing_->second;
-        sewing_ = Sewing{sidesWith(stretch), second};
+        const std::optional<SeamId> replacing = sewing_ ? sewing_->replacing : std::nullopt;
+        sewing_ = Sewing{sidesWith(stretch), second, replacing};
         emit hinted(sewingHint());
     }
 }
@@ -303,14 +310,14 @@ bool TableView::sewingKey(const QKeyEvent& event) {
     if (event.key() == Qt::Key_Backspace) {
         if (!side.empty()) side.pop_back();
         else if (sewing_->second) sewing_->second = false;
-        if (sewing_->sides[0].empty() && !sewing_->second) sewing_.reset();
+        if (sewing_->sides[0].empty() && !sewing_->second && !sewing_->replacing) sewing_.reset();
     } else if ((event.key() == Qt::Key_Return || event.key() == Qt::Key_Enter) && !side.empty()) {
         if (!sewing_->second) {
             sewing_->second = true;
         } else {
             const Sewing made = *sewing_;
             sewing_.reset();
-            emit gestured(session::Sew{.a = made.sides[0], .b = made.sides[1]});
+            emit gestured(session::Sew{.a = made.sides[0], .b = made.sides[1], .replacing = made.replacing});
             update();
             return true;
         }
@@ -342,6 +349,8 @@ QString TableView::sewingHint() const {
     if (!sewing_->second)
         return lengths + ". Click more edges of this side in order, then Enter. A chosen edge clicked again turns round; Backspace takes the last back.";
     if (sewing_->sides[1].empty()) return lengths + ". Now click the edges of the other side in order, starting where the first side starts.";
+    if (sewing_->replacing)
+        return lengths + ". Click a sewn edge to turn its stretch round, more edges to add them, Backspace to take the last back; Enter puts the changed seam in its place, Esc leaves it as it was.";
     return lengths + ". Click more edges of this side, or Enter to sew. A chosen edge clicked again turns round; Backspace takes the last back.";
 }
 

@@ -74,7 +74,8 @@ void TableView::show(const Document& doc, const Result& shapes, std::optional<Pa
     const std::vector<session::TableCorner> allCornersBefore = std::move(allCorners_);
     chosenSeams_ = chosenSeams;
     chosenEdges_ = chosenEdges;
-    if (tool != tool_ || mode != mode_) {
+    const bool toolChosen = tool != tool_ || mode != mode_;
+    if (toolChosen) {
         tool_ = tool;
         mode_ = mode;
         cancel();
@@ -110,6 +111,13 @@ void TableView::show(const Document& doc, const Result& shapes, std::optional<Pa
     edges_ = mode == session::SelectionMode::Edge ? session::tableEdges(doc, shapes) : std::vector<session::TableEdge>{};
     allCorners_ = mode == session::SelectionMode::Corner ? session::tableCorners(doc, shapes) : std::vector<session::TableCorner>{};
     if (!fitted_ && !drawn_.empty()) fit();
+    // Sew several chosen with one seam selected opens that seam, to change it.
+    if (toolChosen && tool_ == Tool::SewSeveral && chosenSeams.size() == 1 && doc.contains(chosenSeams.front())) {
+        const Seam& open = doc.get(chosenSeams.front());
+        sewing_ = Sewing{{open.a, open.b}, true, chosenSeams.front()};
+        emit hinted(sewingHint());
+        update();
+    }
     if (chosenSeams_ != chosenBefore || mode_ != modeBefore || selected_ != selectedBefore || corners_ != cornersBefore || others_ != othersBefore ||
         !(groupPivot_ == groupPivotBefore) || drawn_ != drawnBefore || seams_ != seamsBefore || chosenEdges_ != chosenEdgesBefore || edges_ != edgesBefore ||
         allCorners_ != allCornersBefore)
@@ -266,7 +274,7 @@ std::vector<const session::TableSeam*> TableView::stitchedSeams() const {
     const std::vector<const session::TableSeam*> pointed = pointedSeams();
     std::vector<const session::TableSeam*> stitched;
     for (const session::TableSeam& seam : seams_)
-        if (allStitchesShown_ || isLit(seam.seam) || std::ranges::contains(pointed, &seam)) stitched.push_back(&seam);
+        if (drawnAsSewn(seam.seam) && (allStitchesShown_ || isLit(seam.seam) || std::ranges::contains(pointed, &seam))) stitched.push_back(&seam);
     return stitched;
 }
 

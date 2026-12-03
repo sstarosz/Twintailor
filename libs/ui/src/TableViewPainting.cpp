@@ -202,7 +202,7 @@ void TableView::paintEvent(QPaintEvent*) {
             for (const bool on : {false, true}) {
                 p.setPen(QPen(seamColour(lit, on), lit ? 5 : 4, Qt::SolidLine, Qt::SquareCap));
                 for (const session::TableSeam& seam : seams_) {
-                    if (drawnSelected(seam.seam) != lit || seam.on != on) continue;
+                    if (drawnSelected(seam.seam) != lit || seam.on != on || !drawnAsSewn(seam.seam)) continue;
                     for (const session::TableSeam::Part& part : seam.parts)
                         if (part.panel == d.panel) strokeSegments(p, onScreen(part.along), false);
                 }
@@ -223,7 +223,7 @@ void TableView::paintEvent(QPaintEvent*) {
             if (!lit && on) link.setAlpha(150);
             p.setPen(QPen(link, lit ? 1.5 : 1.0, Qt::DashLine));
             for (const session::TableSeam& seam : seams_)
-                if (drawnSelected(seam.seam) == lit && seam.on == on)
+                if (drawnSelected(seam.seam) == lit && seam.on == on && drawnAsSewn(seam.seam))
                     for (const auto& [from, to] : seam.links) p.drawLine(toScreen(from), toScreen(to));
         }
     // Which way each seam runs, in one batch for each colour, and the stitch lines of those looked at.
@@ -231,7 +231,7 @@ void TableView::paintEvent(QPaintEvent*) {
         for (const bool on : {false, true}) {
             std::vector<const session::TableSeam*> alike;
             for (const session::TableSeam& seam : seams_)
-                if (drawnSelected(seam.seam) == lit && seam.on == on) alike.push_back(&seam);
+                if (drawnSelected(seam.seam) == lit && seam.on == on && drawnAsSewn(seam.seam)) alike.push_back(&seam);
             paintSeamWays(p, alike, seamColour(lit, on));
         }
     for (const session::TableSeam* seam : stitchedSeams()) paintStitches(p, *seam, seamColour(drawnSelected(seam->seam), seam->on));

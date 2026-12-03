@@ -23,8 +23,10 @@
 // Ring is a click, Point, Curve, Mirror and Sew click edges (Sew walks each
 // edge from the end nearer its click, and the start of one meets the start of
 // the other, shown before the second click), Sew several clicks the edges of
-// one side in order, Enter, then those of the other, and Enter sews (a chosen
-// edge clicked again turns round, Backspace takes the last back). In both Sew
+// one side in order, Enter, then those of the other, and Enter sews (a click on
+// an edge a chosen stretch passes turns that stretch round, Backspace takes the
+// last back); chosen with one seam selected, it opens that seam, and Enter puts
+// the changed seam in its place. In both Sew
 // tools a press on an edge dragged along the outline takes only the part
 // dragged over, past corners too, the way it was dragged; its ends snap to
 // corners and the middles of edges. Line clicks two points on one outline, Cut
@@ -320,7 +322,8 @@ private:
     std::optional<session::TableSeam> sewPreview() const;
     // The stretch a click or a drag would take now: the part of the outline dragged over, or the edge under the pointer.
     std::optional<SeamStretch> candidate() const;
-    // Sew several's sides with a stretch taken: added to the side being chosen, or, a whole edge chosen already, turned round.
+    // Sew several's sides with a stretch taken: added to the side being chosen, or, clicked on an edge that a chosen
+    // stretch of either side passes, that stretch turned round.
     std::array<std::vector<SeamStretch>, 2> sidesWith(const SeamStretch& stretch) const;
     // A stretch taken by a Sew tool: Sew's first or second, or one of Sew several's side.
     void take(const SeamStretch& stretch);
@@ -444,11 +447,15 @@ private:
         std::optional<bool> forwards;
     };
     std::optional<AlongOutline> alongOutline_;
-    // Sew several: the stretches chosen, each side in the order clicked; the second side once Enter finished the first.
+    // Sew several: the stretches chosen, each side in the order clicked; the second side once Enter finished the
+    // first; and the seam they change, when a selected seam was opened.
     struct Sewing {
         std::array<std::vector<SeamStretch>, 2> sides;
         bool second = false;
+        std::optional<SeamId> replacing{};
     };
+    // Whether a seam is drawn as the document has it: not while it is open in Sew several.
+    bool drawnAsSewn(SeamId seam) const { return !sewing_ || sewing_->replacing != seam; }
     std::optional<Sewing> sewing_;
     struct LineStart {
         PanelId panel;

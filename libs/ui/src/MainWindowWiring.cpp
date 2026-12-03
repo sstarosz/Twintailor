@@ -28,9 +28,10 @@ void MainWindow::connectParts() {
     // ---- What the user did, and what it changes ----
     connect(shelf_, &Shelf::toolChosen, this, [this](Tool tool) {
         stopPicking();
-        useTool(tool);
+        // Said first: the table may say more as it takes the tool (Sew several opens a selected seam).
         const bool picking = tool == Tool::Select && drafting_.mode() != session::SelectionMode::Panel;
         say(picking ? QString(hintFor(drafting_.mode())) : QString(nameOf(tool)) + ": " + hintFor(tool));
+        useTool(tool);
         // Edges selected: the tool does its work on them at once.
         if (const std::optional<session::Gesture> act = drafting_.onSelectedEdges(session_.editor().shapes())) on(*act);
     });
