@@ -163,6 +163,54 @@ TEST_CASE("every panel has a darker, cooler back; the body has none")
     EXPECT(coolerAndDarker(chosen.surfaces[1]), "the selected panel");
 }
 
+TEST_CASE("a seam being sewn is lined in blue along its first side and green along its second, with threads where they will meet")
+{
+    Document doc;
+    const PanelId left = doc.add(Panel{.name = "left"});
+    const OpRef<Rect> leftRect = doc.add(left, Rect{.width = 20_cm, .height = 30_cm});
+    doc.arrange(left, Arrangement{.placed = true, .at = {-20, 100, 0}});
+    const PanelId right = doc.add(Panel{.name = "right"});
+    const OpRef<Rect> rightRect = doc.add(right, Rect{.width = 20_cm, .height = 30_cm});
+    doc.arrange(right, Arrangement{.placed = true, .at = {20, 100, 0}});
+    session::Session session(doc, session::Threading::OneStepPerAdvance);
+    session.update();
+    const Seam straight = Seam::between({left, leftRect.right()}, {right, rightRect.left()});
+    Seam twisted = straight;
+    twisted.b.front() = twisted.b.front().turned();
+
+    const auto linesOf = [&](const Seam& seam, const auto& colourIs) {
+        std::vector<Lines> found;
+        for (const Lines& lines : sceneOf(session, {.sewing = seam}).lines)
+            if (colourIs(lines.colour)) found.push_back(lines);
+        return found;
+    };
+    const auto blue = [](Colour c) { return c.blue > 0.9F && c.red < 0.5F; };
+    const auto green = [](Colour c) { return c.green > c.red + 0.3F && c.green > c.blue + 0.2F; };
+    const auto thread = [](Colour c) { return c.red == 1.0F && c.green > 0.8F && c.blue < 0.7F; };
+    EXPECT(linesOf(straight, blue).size() == 1, "blue along the first side");
+    EXPECT(linesOf(straight, green).size() == 1, "green along the second");
+    EXPECT((linesOf(straight, blue)[0].points.front().x < 0.0F && linesOf(straight, green)[0].points.front().x > 0.0F),
+           "each on its own panel");
+    EXPECT(sceneOf(session, {}).lines.size() == sceneOf(session, {.sewing = straight}).lines.size() - 3, "and nothing without one");
+
+    // How long each thread is: all alike when the panels lie side by side and the seam is straight; a twisted one's
+    // threads cross, shortest in the middle.
+    const auto threadLengths = [&](const Seam& seam) {
+        std::vector<double> lengths;
+        const std::vector<Lines> threads = linesOf(seam, thread);
+        if (threads.size() != 1) return lengths;
+        for (std::size_t i = 0; i + 1 < threads[0].points.size(); i += 2) {
+            const Point a = threads[0].points[i], b = threads[0].points[i + 1];
+            lengths.push_back(std::hypot(a.x - b.x, a.y - b.y, a.z - b.z));
+        }
+        return lengths;
+    };
+    const std::vector<double> even = threadLengths(straight), crossed = threadLengths(twisted);
+    REQUIRE((even.size() == 17 && crossed.size() == 17));
+    EXPECT((std::ranges::max(even) - std::ranges::min(even) < 0.01), "a straight seam's threads are all as long");
+    EXPECT((crossed[8] < crossed[0] - 10.0 && crossed[8] < crossed[16] - 10.0), "a twisted seam's cross, shortest in the middle");
+}
+
 TEST_CASE("an open seam is lined along both edges; a closed one has no lines unless it is selected")
 {
     Document doc;

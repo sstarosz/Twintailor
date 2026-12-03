@@ -40,9 +40,9 @@ const auto toolInfo = std::to_array<ToolInfo>({
     {Tool::Mirror, Icon::Mirror, theme::symmetry, "Mirror", "M", "Click a straight edge."},
     {Tool::Cut, Icon::Cut, theme::text, "Cut", "X", "Click the side to cut away."},
     {Tool::Split, Icon::Split, theme::text, "Split", "", "Click an internal line."},
-    {Tool::Sew, Icon::Sew, theme::seam, "Sew", "S", "Click two edges, each near the end where it starts: the arrows show which way each runs, and start meets start."},
+    {Tool::Sew, Icon::Sew, theme::seam, "Sew", "S", "Click an edge near the end where it starts, then the edge to sew it to: it runs the way that sews the two straight, and start meets start."},
     {Tool::SewSeveral, Icon::SewSeveral, theme::seam, "Sew several", "Shift+S",
-     "Click the edges of one side in order, each near the end where it starts; a chosen one clicked again turns round, Backspace or Ctrl+Z takes the last back. Enter, then the other side the same way, and Enter sews. Esc drops it. With a seam selected, it opens that seam to change it."},
+     "Click the edges of one side in order round the seam, the first near the end where it starts; the others run the way that sews it straight. A chosen one clicked again turns round, Backspace or Ctrl+Z takes the last back. Enter, then the other side, and Enter sews. Esc drops it. With a seam selected, it opens that seam to change it."},
     {Tool::Pull, Icon::Pull, theme::text, "Pull", "H", "Drag the cloth in 3D, playing or paused."},
     {Tool::Measure, Icon::Measure, theme::text, "Measure", "T", "Click the body in 3D to measure round it, level. Shift-click: straight across an arm or a leg. With one edge selected on the table: names its length, to use in formulas."},
     {Tool::MeasureAlong, Icon::MeasureAlong, theme::text, "Measure along", "Shift+T", "Click two spots on the body in 3D to measure the way along the skin between them. Ctrl-click adds a spot on the way."},
@@ -66,7 +66,7 @@ const char* hintFor(SelectionMode mode) {
         return "Corner mode: click or drag any corner, or box several; Shift or Ctrl adds. Delete removes added points. Esc: panels.";
     if (mode == SelectionMode::Edge)
         return "Edge mode: click an edge, or drag a box across several; Shift or Ctrl adds. S sews two; V curves one, M mirrors, T names its length. Delete does not remove edges. Esc: panels.";
-    return "Seam mode: click a sewn edge or its dotted link, or drag a box across edges; Shift or Ctrl adds. On one selected seam, click an arrow to turn its stretch round, or drag a ring at a stretch's end along the outline; Shift+S opens it to change more; Delete removes. Esc goes back to panels.";
+    return "Seam mode: click a sewn edge or its dotted link, or drag a box across edges; Shift or Ctrl adds. On one selected seam, click a chevron to turn its stretch round, or drag a ring at a stretch's end along the outline; Shift+S opens it to change more; Delete removes. Esc goes back to panels.";
 }
 
 Shelf::Shelf(QWidget* parent) : QWidget(parent) {

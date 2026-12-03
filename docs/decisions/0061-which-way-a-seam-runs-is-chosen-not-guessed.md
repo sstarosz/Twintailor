@@ -2,6 +2,9 @@
 
 **Date:** 3 December 2026, with the owner
 **Issues/PRs:** #252 (several edges sewn to several), #96 (a point keeps a seam whole); replaces #297
+**Changed by:** [0063](0063-a-seam-is-sewn-straight-unless-turned.md): only the first edge's click chooses its
+way, every other edge runs the way that sews the seam straight; chevrons in place of arrows; the two sides in
+blue and green; the seam being sewn in 3D.
 
 ## Context
 

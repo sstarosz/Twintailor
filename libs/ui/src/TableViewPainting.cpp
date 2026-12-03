@@ -32,13 +32,33 @@ void strokeSegments(QPainter& painter, const QPolygonF& points, bool closed) {
     painter.drawLines(segments);
 }
 
-// A seam is blue, a selected one amber, and one that is off is faded: towards the
-// table's colour, and solid, so that the panel's outline does not shine through it.
-QColor seamColour(bool selected, bool on) {
-    const QColor full = selected ? theme::selected : theme::seam;
+// A colour as a seam that is off has it: faded towards the table's colour, and solid, so that the panel's outline
+// does not shine through it.
+QColor fadedIfOff(const QColor& full, bool on) {
     if (on) return full;
     const auto faded = [](int own, int table) { return (own * 2 + table * 3) / 5; };
     return {faded(full.red(), theme::table.red()), faded(full.green(), theme::table.green()), faded(full.blue(), theme::table.blue())};
+}
+
+// A seam is blue; where its two sides are told apart (it is pointed at or selected, or being sewn), its second
+// side is green.
+QColor seamColour(bool sideB, bool twoSides, bool on) { return fadedIfOff(sideB && twoSides ? theme::seamSecond : theme::seam, on); }
+
+// A small chevron pointing ahead, as a filled shape: `half` its half width across the line, `thick` how thick its
+// arms are along it, in pixels.
+void addChevron(QPainterPath& path, QPointF at, QPointF ahead, double half, double thick) {
+    const QPointF across(-ahead.y(), ahead.x());
+    const QPointF tip = at + ahead * (half * 0.6), left = at - ahead * (half * 0.6) + across * half, right = at - ahead * (half * 0.6) - across * half;
+    path.addPolygon(QPolygonF{left, tip, right, right - ahead * thick, tip - ahead * thick, left - ahead * thick});
+    path.closeSubpath();
+}
+
+// A short bar across the line, where a side ends.
+void addBar(QPainterPath& path, QPointF at, QPointF ahead, double half, double thick) {
+    const QPointF across(-ahead.y(), ahead.x());
+    path.addPolygon(QPolygonF{at + across * half + ahead * (thick / 2), at - across * half + ahead * (thick / 2), at - across * half - ahead * (thick / 2),
+                              at + across * half - ahead * (thick / 2)});
+    path.closeSubpath();
 }
 
 // What a length's label says: "30 cm", "35 cm  = waist / 2", and for a length that is a parameter alone,
@@ -50,7 +70,7 @@ QString lengthText(double length, const std::string& formula, const std::string&
 }
 
 // The place halfway along a line on the screen, by length, and the way the line goes there.
-Arrow halfway(const QPolygonF& line) {
+Chevron halfway(const QPolygonF& line) {
     double total = 0.0;
     for (qsizetype i = 1; i < line.size(); ++i) total += QLineF(line[i - 1], line[i]).length();
     double left = total / 2.0;
@@ -73,26 +93,26 @@ void paintCorner(QPainter& painter, QPointF at, bool selected, bool locked) {
 
 } // namespace
 
-std::vector<Arrow> arrowsAlong(const QPolygonF& line) {
+std::vector<Chevron> chevronsAlong(const QPolygonF& line) {
     double total = 0.0;
     for (qsizetype i = 1; i < line.size(); ++i) total += QLineF(line[i - 1], line[i]).length();
     if (total < 12.0) return {};  // too short on the screen to show a way
     const int count = std::max(1, static_cast<int>(total / 80.0));
-    std::vector<Arrow> arrows;
+    std::vector<Chevron> chevrons;
     double before = 0.0;
-    for (qsizetype i = 1; i < line.size() && std::cmp_less(arrows.size(), count); ++i) {
+    for (qsizetype i = 1; i < line.size() && std::cmp_less(chevrons.size(), count); ++i) {
         const QLineF segment(line[i - 1], line[i]);
         const double span = segment.length();
         if (span <= 0.0) continue;
         const QPointF ahead = (line[i] - line[i - 1]) / span;
-        while (std::cmp_less(arrows.size(), count)) {
-            const double target = (static_cast<double>(arrows.size()) + 0.5) * total / count;
+        while (std::cmp_less(chevrons.size(), count)) {
+            const double target = (static_cast<double>(chevrons.size()) + 0.5) * total / count;
             if (target > before + span) break;
-            arrows.push_back({segment.pointAt((target - before) / span), ahead});
+            chevrons.push_back({segment.pointAt((target - before) / span), ahead});
         }
         before += span;
     }
-    return arrows;
+    return chevrons;
 }
 
 void TableView::paintFloor(QPainter& painter) {
@@ -168,6 +188,8 @@ void TableView::paintEvent(QPaintEvent*) {
     // In the panel mode the corners are the chosen panel's: a box that takes another panel too drops them.
     const bool cornersStay = selectedStay && !(panelled && std::ranges::any_of(panelled->panels, [&](PanelId panel) { return selected_ != panel; }));
     const auto drawnSelected = [&](SeamId seam) { return selectedStay && isLit(seam); };
+    const std::vector<const session::TableSeam*> pointed = pointedSeams();
+    const auto twoSided = [&](const session::TableSeam& seam) { return drawnSelected(seam.seam) || std::ranges::contains(pointed, &seam); };
 
     for (const Drawn& d : drawn_) {
         // A box of corners in the panel mode leaves its panel chosen.
@@ -223,14 +245,15 @@ void TableView::paintEvent(QPaintEvent*) {
         for (const auto& [from, to] : d.axes) p.drawLine(toScreen(from), toScreen(to));
         // Seams that are off first and the selected ones last, so that those lie over any other seam on an edge.
         for (const bool lit : {false, true})
-            for (const bool on : {false, true}) {
-                p.setPen(QPen(seamColour(lit, on), lit ? 5 : 4, Qt::SolidLine, Qt::SquareCap));
+            for (const bool on : {false, true})
                 for (const session::TableSeam& seam : seams_) {
                     if (drawnSelected(seam.seam) != lit || seam.on != on || !drawnAsSewn(seam.seam)) continue;
                     for (const session::TableSeam::Part& part : seam.parts)
-                        if (part.panel == d.panel) strokeSegments(p, onScreen(part.along), false);
+                        if (part.panel == d.panel) {
+                            p.setPen(QPen(seamColour(part.sideB, twoSided(seam), on), lit ? 6 : 4, Qt::SolidLine, Qt::SquareCap));
+                            strokeSegments(p, onScreen(part.along), false);
+                        }
                 }
-            }
         p.setPen(isChosen ? theme::selectedText : theme::text);
         if (const std::optional<Bounds> b = bounds(d.pattern)) {
             QFont font = p.font();
@@ -240,10 +263,10 @@ void TableView::paintEvent(QPaintEvent*) {
         }
     }
 
-    // Which places of a seam's sides meet: thin dashed links.
+    // Which places of a seam's sides meet: thin dashed links, amber for a selected seam.
     for (const bool lit : {false, true})
         for (const bool on : {false, true}) {
-            QColor link = seamColour(lit, on);
+            QColor link = fadedIfOff(lit ? theme::selected : theme::seam, on);
             if (!lit && on) link.setAlpha(150);
             p.setPen(QPen(link, lit ? 1.5 : 1.0, Qt::DashLine));
             for (const session::TableSeam& seam : seams_)
@@ -251,15 +274,15 @@ void TableView::paintEvent(QPaintEvent*) {
                     for (const auto& [from, to] : seam.links) p.drawLine(toScreen(from), toScreen(to));
         }
     // The stitch lines of those looked at, the light of the one under the pointer, and over it which way each seam
-    // runs, in one batch for each colour.
-    for (const session::TableSeam* seam : stitchedSeams()) paintStitches(p, *seam, seamColour(drawnSelected(seam->seam), seam->on));
+    // runs, in one batch for each kind.
+    for (const session::TableSeam* seam : stitchedSeams()) paintStitches(p, *seam, twoSided(*seam), seam->on);
     paintPointedSeams(p);
-    for (const bool lit : {false, true})
+    for (const bool two : {false, true})
         for (const bool on : {false, true}) {
             std::vector<const session::TableSeam*> alike;
             for (const session::TableSeam& seam : seams_)
-                if (drawnSelected(seam.seam) == lit && seam.on == on && drawnAsSewn(seam.seam)) alike.push_back(&seam);
-            paintSeamWays(p, alike, seamColour(lit, on));
+                if (twoSided(seam) == two && seam.on == on && drawnAsSewn(seam.seam)) alike.push_back(&seam);
+            paintSeamWays(p, alike, two, on);
         }
     paintEdges(p, holding);
 
@@ -413,50 +436,61 @@ void TableView::paintTaken(QPainter& p, const session::SelectCorners& takes) con
 }
 
 void TableView::paintPointedSeams(QPainter& p) const {
-    // Wide and see-through, so that a selected seam's amber still shows under it.
+    // Wide and see-through, so that a selected seam's line still shows under it; each side in its own colour.
+    for (const session::TableSeam* seam : pointedSeams())
+        for (const session::TableSeam::Part& part : seam->parts) {
+            QColor bright = seamColour(part.sideB, true, true).lighter(130);
+            bright.setAlpha(150);
+            p.setPen(QPen(bright, 9, Qt::SolidLine, Qt::RoundCap));
+            strokeSegments(p, onScreen(part.along), false);
+        }
     QColor bright = theme::seam.lighter(130);
     bright.setAlpha(150);
-    p.setPen(QPen(bright, 9, Qt::SolidLine, Qt::RoundCap));
-    for (const std::vector<Vec2>& edge : pointedSeamEdges()) strokeSegments(p, onScreen(edge), false);
     p.setPen(QPen(bright, 2.5, Qt::DashLine));
     for (const session::TableSeam* seam : pointedSeams())
         for (const auto& [from, to] : seam->links) p.drawLine(toScreen(from), toScreen(to));
 }
 
-void TableView::paintSeamWays(QPainter& p, std::span<const session::TableSeam* const> seams, const QColor& colour) const {
+void TableView::paintSeamWays(QPainter& p, std::span<const session::TableSeam* const> seams, bool twoSides, bool on) const {
     using Part = session::TableSeam::Part;
     if (seams.empty()) return;
-    // Arrowheads along each part, the way it is walked: about every 80 pixels, one in the middle of a short part.
-    // Each is light with a dark rim, wider than the line, so that it shows on the line in any colour and over the
-    // light of a seam under the pointer. They and the dots are filled shapes, all in one batch: drawn as lines with a
-    // pen, or one seam at a time, they cost a third of the table's painting; a rim is a larger shape filled first.
-    QPainterPath rims, arrows, dotRims, dots;
-    const auto arrowhead = [](QPainterPath& path, QPointF at, QPointF ahead, double size) {
-        const QPointF across(-ahead.y(), ahead.x());
-        path.addPolygon(QPolygonF{at + ahead * (7.0 * size), at - ahead * (5.0 * size) + across * (6.0 * size), at - ahead * (5.0 * size) - across * (6.0 * size)});
-        path.closeSubpath();
-    };
-    for (const session::TableSeam* seam : seams)
-        for (const Part& part : seam->parts)
-            for (const auto& [at, ahead] : arrowsAlong(onScreen(part.along))) {
-                arrowhead(rims, at, ahead, 1.35);
-                arrowhead(arrows, at, ahead, 1.0);
+    // Small chevrons along each part, the way it is walked (about every 80 pixels, one in the middle of a short
+    // part), a dot where each side starts and a bar across where it ends. They are light with a thin dark rim, so
+    // that they show on the line and over the light of a seam under the pointer. All are filled shapes, in one batch
+    // for each side: drawn as lines with a pen, or one seam at a time, they cost a third of the table's painting; a
+    // rim is a larger shape filled first.
+    for (const bool sideB : {false, true}) {
+        QPainterPath rims, marks;
+        for (const session::TableSeam* seam : seams) {
+            const auto first = std::ranges::find(seam->parts, sideB, &Part::sideB);
+            const auto last = std::ranges::find_last(seam->parts, sideB, &Part::sideB);
+            if (first == seam->parts.end()) continue;
+            for (const Part& part : seam->parts)
+                if (part.sideB == sideB)
+                    for (const auto& [at, ahead] : chevronsAlong(onScreen(part.along))) {
+                        addChevron(rims, at + ahead * 0.8, ahead, 6.5, 4.2);
+                        addChevron(marks, at, ahead, 5.0, 2.2);
+                    }
+            // Where the side starts (the two starts meet) and where it ends.
+            if (!first->along.empty()) {
+                rims.addEllipse(toScreen(first->along.front()), 5.5, 5.5);
+                marks.addEllipse(toScreen(first->along.front()), 4.0, 4.0);
             }
-    // Where each side starts: the two starts meet.
-    for (const session::TableSeam* seam : seams)
-        for (const bool sideB : {false, true})
-            if (const auto first = std::ranges::find(seam->parts, sideB, &Part::sideB); first != seam->parts.end() && !first->along.empty()) {
-                dotRims.addEllipse(toScreen(first->along.front()), 6.5, 6.5);
-                dots.addEllipse(toScreen(first->along.front()), 5.0, 5.0);
+            if (const QPolygonF end = onScreen(last.begin()->along); end.size() >= 2 && QLineF(end[end.size() - 2], end.back()).length() > 0.0) {
+                const QLineF lastPiece(end[end.size() - 2], end.back());
+                const QPointF ahead = (lastPiece.p2() - lastPiece.p1()) / lastPiece.length();
+                addBar(rims, end.back(), ahead, 7.5, 4.5);
+                addBar(marks, end.back(), ahead, 6.0, 2.5);
             }
-    p.fillPath(rims, theme::table);
-    p.fillPath(arrows, colour.lighter(160));
-    p.fillPath(dotRims, theme::table);
-    p.fillPath(dots, colour.lighter(130));
+        }
+        p.fillPath(rims, theme::table);
+        p.fillPath(marks, seamColour(sideB, twoSides, on).lighter(165));
+    }
 }
 
-void TableView::paintStitches(QPainter& p, const session::TableSeam& seam, const QColor& colour) const {
+void TableView::paintStitches(QPainter& p, const session::TableSeam& seam, bool twoSides, bool on) const {
     using Part = session::TableSeam::Part;
+    const QColor colour = seamColour(false, twoSides, on);
     if (allStitchesShown_) {
         QColor thin = colour;
         thin.setAlpha(150);
@@ -468,7 +502,7 @@ void TableView::paintStitches(QPainter& p, const session::TableSeam& seam, const
     }
     if (std::ranges::none_of(seam.parts, [](const Part& part) { return part.stretch > 0; })) return;
     // Each stretch's number beside the middle of its first part, on a side of several: off the line, where an
-    // arrow may be.
+    // chevron may be.
     for (std::size_t i = 0; i < seam.parts.size(); ++i) {
         const Part& part = seam.parts[i];
         if (i > 0 && seam.parts[i - 1].sideB == part.sideB && seam.parts[i - 1].stretch == part.stretch) continue;
@@ -477,7 +511,7 @@ void TableView::paintStitches(QPainter& p, const session::TableSeam& seam, const
         p.setPen(Qt::NoPen);
         p.setBrush(QColor(20, 21, 23, 220));
         p.drawRoundedRect(box, 3, 3);
-        p.setPen(colour.lighter(150));
+        p.setPen(seamColour(part.sideB, twoSides, on).lighter(150));
         p.drawText(box, Qt::AlignCenter, QString::number(part.stretch + 1));
     }
 }

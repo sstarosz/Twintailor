@@ -110,7 +110,7 @@ void TableView::mousePressEvent(QMouseEvent* event) {
         if (const std::optional<SeamHandle> handle = seamHandleAt(event->position())) {
             const SeamId seam = selectedSeam_->id;
             offered_.reset();
-            if (handle->kind != SeamHandle::Kind::Arrow) endHeld_ = EndHeld{*handle, event->position()};
+            if (handle->kind != SeamHandle::Kind::Chevron) endHeld_ = EndHeld{*handle, event->position()};
             else if (const std::optional<Seam> turned = seamTurnedAt(*handle))
                 emit gestured(session::Sew{.a = turned->a, .b = turned->b, .replacing = seam});
             update();

@@ -180,7 +180,8 @@ void MainWindow::showSpace() {
                   .markInstances = markInstancesAction_->isChecked(),
                   .measures = !choosing && (measurementsAction_->isChecked() || session::measuring(drafting_.tool)),
                   .spotsSoFar = choosing ? std::vector<SurfaceSpot>{} : drafting_.spotsSoFar(),
-                  .litMeasurement = choosing ? std::nullopt : litMeasurement_});
+                  .litMeasurement = choosing ? std::nullopt : litMeasurement_,
+                  .sewing = choosing ? std::nullopt : table_->sewingNow()});
 }
 
 void MainWindow::setThreading(session::Threading threading) {

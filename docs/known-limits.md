@@ -65,7 +65,15 @@ What comes next is in the [roadmap](../ROADMAP.md).
 - A seam sews the outline: not an internal line (a pocket on a front, a yoke
   line).
 - Which way a seam runs, its stretches' numbers and its stitch lines are drawn
-  on the table only; the 3D view shows a seam's lines while it is open.
+  on the table only; the 3D view shows a seam's lines while it is open, and
+  the seam being sewn with its threads.
+- A seam is sewn straight on the rule that every panel lies on the table
+  front side up. A panel meant to be seen from its back (a lining, a facing)
+  has no mark that says so: its edges are turned by hand, with a click on a
+  chosen edge (the edges added after the first of a side follow that first).
+- The 3D view shows the seam being sewn on the panels as they are now:
+  arranged flat, or draped. Panels not yet arranged round the body may lie
+  so that a straight seam's threads cross all the same.
 - A seam's card lists its stretches in its tooltip only, and has no button to
   open it for changing: Shift+S on the table does that. A seam is changed on
   the table only when it is the one seam selected.

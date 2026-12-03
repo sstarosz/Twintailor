@@ -89,3 +89,4 @@ Write "reason not recorded" rather than guessing one.
 | 0060 | [An edge's length can be named](0060-an-edge-length-can-be-named.md) | 3 December 2026 |
 | 0061 | [Which way a seam runs is chosen, not guessed](0061-which-way-a-seam-runs-is-chosen-not-guessed.md) | 3 December 2026 |
 | 0062 | [Play is an undo step](0062-play-is-an-undo-step.md) | 3 December 2026 |
+| 0063 | [A seam is sewn straight unless turned](0063-a-seam-is-sewn-straight-unless-turned.md) | 3 December 2026 |

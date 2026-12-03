@@ -2,7 +2,8 @@
 // The window's look: a dark Fusion palette, and the colours that mean
 // something. The meanings are the same everywhere in the window:
 // teal = driven by a formula, violet = an instance, pink = symmetry,
-// blue = a seam, amber = selected, orange = a seam whose edges differ in length.
+// blue = a seam, and green its second side where the two are told apart,
+// amber = selected, orange = a seam whose edges differ in length.
 // The teal is #39C5BB: formulas are what the program is about.
 //
 //   theme::apply(app);
@@ -19,6 +20,7 @@ inline const QColor formula{57, 197, 187};
 inline const QColor instance{191, 158, 242};
 inline const QColor symmetry{242, 128, 199};
 inline const QColor seam{115, 173, 255};
+inline const QColor seamSecond{110, 214, 140};  // a seam's second side, while it is sewn, pointed at or selected
 inline const QColor selected{255, 191, 69};
 inline const QColor error{255, 107, 97};
 inline const QColor uneven{240, 140, 60};  // sewn edges of different lengths: one side is gathered

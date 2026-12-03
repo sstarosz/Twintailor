@@ -157,6 +157,7 @@ void MainWindow::connectParts() {
     connect(table_, &TableView::pointerAt, this, [this](Vec2 at) {
         pointerAt_->setText(QString::fromStdString("x " + formatValue(at.x, Unit::Length) + "   y " + formatValue(at.y, Unit::Length)));
     });
+    connect(table_, &TableView::sewingChanged, this, [this] { showSpace(); });  // the 3D view shows the seam being sewn
     connect(table_, &TableView::painted, this, [this](double milliseconds) {
         frameTimes_.shown(session::FrameTimes::View::Table, static_cast<double>(clock_.nsecsElapsed()) / 1e6);
         frameTimes_.took(session::FrameTimes::Work::TablePainting, milliseconds);

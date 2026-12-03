@@ -125,6 +125,14 @@ void TableView::show(const Document& doc, const Result& shapes, std::optional<Pa
         !(groupPivot_ == groupPivotBefore) || drawn_ != drawnBefore || seams_ != seamsBefore || chosenEdges_ != chosenEdgesBefore || edges_ != edgesBefore ||
         allCorners_ != allCornersBefore)
         update();
+    tellSewing();
+}
+
+bool TableView::event(QEvent* event) {
+    const bool handled = QWidget::event(event);
+    // The pointer, a key or leaving the table can change the seam a click would make.
+    if (event->type() != QEvent::Paint) tellSewing();
+    return handled;
 }
 
 std::vector<std::vector<Vec2>> TableView::litSeamEdges() const {
@@ -192,6 +200,7 @@ void TableView::cancel() {
     pointedEdge_.reset();
     readout_.clear();
     update();
+    tellSewing();
 }
 
 void TableView::fit() {

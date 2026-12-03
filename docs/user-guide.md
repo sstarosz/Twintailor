@@ -188,25 +188,35 @@ length. With no edge selected, Measure is the tape for the body (above).
   seam the stretches follow each other in order, and the start of one side
   meets the start of the other, the end meets the end. Where a stretch ends is
   a share of its edge, so it keeps its place when the panel grows.
+- **Seams are sewn straight**: every panel lies on the table front side up,
+  so a seam without a twist has its two sides running opposite ways round
+  their panels. Only the first edge you click chooses its way (from the end
+  nearer the click); every other edge runs the way that sews the seam
+  straight, wherever you click it. To sew a piece the other way round (a
+  lining, a facing), click the chosen edge again to turn it.
 - **Sew (S)**, one edge to one edge: click an edge near the end where it
-  starts (an arrow shows which way it runs from the end nearer the pointer),
-  then the other edge the same way. Before the second click dashed lines join
-  the two starts and the two ends; lines that cross mean a twist. Ctrl+Z takes
-  the first edge back.
+  starts, then the other edge. Before the second click dashed lines join the
+  two starts and the two ends. Ctrl+Z takes the first edge back.
 - **Sew several (Shift+S)**, edges to edges: click the edges of one side in
-  order, each near the end where it starts; a number shows each one's place.
-  A click on a chosen edge turns it round, Backspace or Ctrl+Z takes the last
-  back (Ctrl+Z undoes the pattern again once no edge is chosen).
-  Enter, then the edges of the other side the same way, starting where the
-  first side starts, and Enter sews. The help line shows both sides' lengths
-  and how much is gathered; Esc drops it. A collar: the band's edge, Enter,
-  then the four neck edges in turn round the neck, Enter.
+  order round the seam; a number shows each one's place. A click on a chosen
+  edge turns it round, Backspace or Ctrl+Z takes the last back (Ctrl+Z undoes
+  the pattern again once no edge is chosen). Enter, then the edges of the
+  other side, starting where the first side starts, and Enter sews. The help
+  line shows both sides' lengths and how much is gathered; Esc drops it. A
+  collar: the band's edge, Enter, then the four neck edges in turn round the
+  neck, Enter.
+- **The seam being made**, in both tools, shows its first side in blue and its
+  second in green, on the table and in the 3D view. In 3D, thin lines join the
+  places that will meet, on the panels where they are arranged or draped:
+  lines that cross mean a twist.
 - **Part of an edge**, in both tools: press on the outline and drag along it.
   Only what you drag over is taken, past corners too, the way you drag: from
   20 % of one edge to half of the next. Its ends snap to corners and the
   middles of edges, and its length shows by the pointer.
-- **Which way a seam runs**: arrows along every seam, light with a dark rim,
-  and a dot where each side starts. A dashed line goes from the start and the
+- **Which way a seam runs**: small chevrons along every seam, a dot where each
+  side starts and a short bar where it ends. The seam under the pointer and
+  the selected seams show their second side in green; a selected seam's dashed
+  lines are amber. A dashed line goes from the start and the
   end of each sewn edge to the place on the other side it meets: where two
   edges of a side lie apart, as on a front and a back, each has its own. The
   seam under the pointer, the selected seams and the one being made show the
@@ -214,7 +224,7 @@ length. With no edge selected, Measure is the tape for the body (above).
   shows a stitch line about every 2 cm of every seam (at the same share of both
   sides, as the cloth is stitched), to find what is wrong.
 - **Changing a seam**: in the seam mode (key 4), select one seam. A click on
-  one of its arrows turns that stretch round; the ring at a stretch's start or
+  one of its chevrons turns that stretch round; the ring at a stretch's start or
   end, dragged along the outline, moves that end. Shift+S opens the seam in Sew
   several with both sides chosen: click a sewn edge to turn its stretch round,
   other edges to add them, Backspace or Ctrl+Z to take the last off; Enter puts the
@@ -399,7 +409,7 @@ length. With no edge selected, Measure is the tape for the body (above).
   one selected, V curves it and shows its handles, M mirrors the panel across
   it (a straight edge), and the Length tool on the shelf opens its length to
   type. Delete does not remove an edge.
-- **Selected seams** are amber on the table, with their arrows and dashed lines, and in 3D; their rows are marked in
+- **Selected seams** are wider on the table, their second side green, with amber dashed lines and rings, and amber in 3D; their rows are marked in
   the Outliner, and the Attribute Editor shows their cards, where each can be
   twisted, switched off or removed. While the pointer is on a seam's card, its two edges are lit on the
   table.

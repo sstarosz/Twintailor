@@ -1,10 +1,11 @@
 #pragma once
 // The 2D table: every panel's outline where the table has it, seams in
-// blue with arrows the way each part is walked and a dot where each side
-// starts, dashed lines from the start and the end of each sewn edge to where
-// they meet the other side, the selected panel in amber, mirror axes in pink.
-// The seam under the pointer, the selected seams and the one being sewn show
-// the numbers of their stretches when a side has several; View > All stitch
+// blue with small chevrons the way each part is walked, a dot where each side
+// starts and a bar where it ends, dashed lines from the start and the end of
+// each sewn edge to where they meet the other side, the selected panel in
+// amber, mirror axes in pink. The seam under the pointer, the selected seams
+// (wider, with amber dashed lines) and the one being sewn show their second
+// side in green, and the numbers of their stretches when a side has several; View > All stitch
 // lines shows a stitch line every 2 cm of every seam. With the Select
 // tool (Q) a panel is chosen and dragged, its corners and curve handles are
 // dragged (a drag from empty table draws a box that selects the corners in
@@ -21,10 +22,12 @@
 // (session/TableGizmo): its arrows move it, its ring turns it about its
 // middle, its handles scale it.
 // The drawing tools work here too: Rectangle and Circle are dragged out,
-// Ring is a click, Point, Curve, Mirror and Sew click edges (Sew walks each
-// edge from the end nearer its click, and the start of one meets the start of
-// the other, shown before the second click), Sew several clicks the edges of
-// one side in order, Enter, then those of the other, and Enter sews (a click on
+// Ring is a click, Point, Curve, Mirror and Sew click edges (Sew walks the
+// first edge from the end nearer its click and the second the way that sews
+// the two straight, and the start of one meets the start of the other, shown
+// before the second click), Sew several clicks the edges of one side in order,
+// Enter, then those of the other, and Enter sews; every edge after the first
+// runs the way that sews the seam straight (a click on
 // an edge a chosen stretch passes turns that stretch round, Backspace or Ctrl+Z
 // takes the last back); chosen with one seam selected, it opens that seam, and Enter puts
 // the changed seam in its place. In both Sew
@@ -36,7 +39,7 @@
 // any panels, which drag at once, or edges, or seams, and the one under the
 // pointer is ringed or lit. A box takes what it touches, and what it would take
 // shows while it is held (boxTakes). With one seam selected in the seam mode, a
-// click on one of its arrows turns that stretch round, and the dot at a
+// click on one of its chevrons turns that stretch round, and the dot at a
 // stretch's start or end dragged along the outline moves that end (seamHandles).
 // Holding Ctrl snaps to the grid; F frames every panel; Esc drops what is
 // half done, and then goes back to the panel mode. Delete removes the selected corners that were added with the
@@ -130,10 +133,10 @@ public:
     static SeamStretch sewnFrom(const PanelEdge& edge, double along);
     // Stretches being sewn, as the table would have their seam.
     session::TableSeam placedSeam(const std::vector<SeamStretch>& a, const std::vector<SeamStretch>& b) const;
-    // In the seam mode, with one seam selected, its handles on the screen: each stretch's arrows (a click turns the
+    // In the seam mode, with one seam selected, its handles on the screen: each stretch's chevrons (a click turns the
     // stretch round) and the dots at its start and end (dragged along the outline, they move that end). The dots first.
     struct SeamHandle {
-        enum class Kind { Arrow, Start, End } kind;
+        enum class Kind { Chevron, Start, End } kind;
         bool sideB = false;
         std::size_t stretch = 0;  // of its side, counted from 0
         QPointF at;               // where it is on the screen
@@ -158,6 +161,11 @@ public:
     // of the pattern. False: no edge is chosen, and undo is the document's.
     bool takeBack();
     bool sewing() const { return (tool_ == Tool::Sew && sewFrom_) || (tool_ == Tool::SewSeveral && sewing_); }
+    // With a Sew tool, the seam a click would make, with the edge under the pointer (the first edge walked from the
+    // end nearer the pointer, every other the way that sews the seam straight); or the selected seam as a
+    // drag of one of its ends makes it. The 3D view shows it (render::SceneOptions::sewing); sewingChanged says
+    // when it is another.
+    std::optional<Seam> sewingNow() const;
     // Opens a bar by an edge's length label with `text` in it, to type the length (see LengthCard).
     // Every edit is reported (lengthEdited), so that the window can show the result as it is typed; the
     // table shows the outline as it was beside it, dashed, and how far the ends moved. Enter or apply
@@ -212,8 +220,12 @@ signals:
     void keepingChosen(twintailor::OpId operation, twintailor::SetLength::Keeping keeping);
     // The table painted itself, which took that long (View > Frame times).
     void painted(double milliseconds);
+    // sewingNow is another than it was.
+    void sewingChanged();
 
 protected:
+    // Every event, and then whether the seam being sewn changed with it.
+    bool event(QEvent* event) override;
     void paintEvent(QPaintEvent* event) override;
     void mousePressEvent(QMouseEvent* event) override;
     void mouseMoveEvent(QMouseEvent* event) override;
@@ -328,20 +340,23 @@ private:
     // The lengths of the edges of every panel, but where `chosenIsLabelled` the chosen panel's, which are drawn already.
     void paintEdgeLengths(QPainter& painter, std::vector<QRectF>& taken, bool chosenIsLabelled);
     void paintPointedSeams(QPainter& painter) const;
-    // Which way seams' parts run, in one colour: small arrows along each part and a dot where each side starts.
-    void paintSeamWays(QPainter& painter, std::span<const session::TableSeam* const> seams, const QColor& colour) const;
+    // Which way seams' parts run: small chevrons along each part, a dot where each side starts and a bar where it
+    // ends. `twoSides`: the second side's in green; `on`: else faded.
+    void paintSeamWays(QPainter& painter, std::span<const session::TableSeam* const> seams, bool twoSides, bool on) const;
     // A seam's stitch lines and, when a side has several stretches, their numbers.
-    void paintStitches(QPainter& painter, const session::TableSeam& seam, const QColor& colour) const;
+    void paintStitches(QPainter& painter, const session::TableSeam& seam, bool twoSides, bool on) const;
     // The seams that show their stitch lines: every one, or those pointed at and the selected ones.
     std::vector<const session::TableSeam*> stitchedSeams() const;
-    // With a Sew tool, the seam as a click would make it: what is chosen, with the edge under the pointer walked
-    // from the end nearer the pointer (or turned round, in Sew several, if it is chosen); or the selected seam with the
-    // end dot that is held where it has been dragged to. Empty with nothing to show.
+    // sewingNow as the table has it. Empty with nothing to show.
     std::optional<session::TableSeam> sewPreview() const;
+    // Says sewingChanged when sewingNow is another than it last said.
+    void tellSewing();
+    std::optional<Seam> sewingTold_;
     // The stretch a click or a drag would take now: the part of the outline dragged over, or the edge under the pointer.
     std::optional<SeamStretch> candidate() const;
-    // Sew several's sides with a stretch taken: added to the side being chosen, or, clicked on an edge that a chosen
-    // stretch of either side passes, that stretch turned round.
+    // Sew several's sides with a stretch taken: added to the side being chosen, walked the way that sews the seam
+    // straight unless it is the very first; or, clicked on an edge that a chosen stretch of either side passes, that
+    // stretch turned round.
     std::array<std::vector<SeamStretch>, 2> sidesWith(const SeamStretch& stretch) const;
     // A stretch taken by a Sew tool: Sew's first or second, or one of Sew several's side.
     void take(const SeamStretch& stretch);
@@ -475,8 +490,8 @@ private:
     // Whether a seam is drawn as the document has it: not while it is open in Sew several, nor while an end of it is dragged.
     bool drawnAsSewn(SeamId seam) const;
     std::optional<Sewing> sewing_;
-    // In the seam mode, with one seam selected: that seam as the document has it. Its arrows and the dots at its
-    // stretches' ends are handles: a click on an arrow turns that stretch round, a dot is dragged along the outline.
+    // In the seam mode, with one seam selected: that seam as the document has it. Its chevrons and the dots at its
+    // stretches' ends are handles: a click on a chevron turns that stretch round, a dot is dragged along the outline.
     struct SelectedSeam {
         SeamId id;
         Seam seam;
@@ -492,7 +507,7 @@ private:
     std::optional<EndHeld> endHeld_;
     // The selected seam with the held end where it has been dragged to, or with a stretch turned round.
     std::optional<Seam> seamAsHeld() const;
-    std::optional<Seam> seamTurnedAt(const SeamHandle& arrow) const;
+    std::optional<Seam> seamTurnedAt(const SeamHandle& chevron) const;
     // The place on a panel's outline nearest a place on the screen; the ends and middles of edges snap within a few pixels.
     std::optional<OnEdge> outlinePlaceAt(const Drawn& d, QPointF screen) const;
     struct LineStart {
