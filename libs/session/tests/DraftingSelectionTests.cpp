@@ -458,8 +458,8 @@ TEST_CASE("Measure with one edge selected names its length; an edge named alread
     const Outcome typed = drafting.handle(session, EditLength{row.a, a.top()});
     EXPECT((typed.typeLength && typed.typeLength->parameter == named && typed.typeLength->parameterName == "length1"), "a length typed on the table is the parameter's");
 
-    const Outcome again = drafting.handle(session, NameLength{row.a, a.bottom()});
-    EXPECT((again.refused && again.notice.contains("length1 already") && session.document().parameters().size() == 1), "the bottom shares the width: it keeps its name, and no second is made");
+    const Outcome again = drafting.handle(session, NameLength{row.a, a.top()});
+    EXPECT((again.refused && again.notice.contains("length1 already") && session.document().parameters().size() == 1), "an edge named already keeps its name, and no second is made");
     session.undo();
     EXPECT(session.document().parameters().empty(), "undo takes the name away in one step");
 }

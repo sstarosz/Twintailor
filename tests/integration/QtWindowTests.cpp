@@ -7048,6 +7048,7 @@ TEST_CASE("Measure with one edge selected names its length; typed on the table o
     SewnRow w;
     Shelf& shelf = *w.window.shelf();
     const OpRef<Rect> a(w.doc().operations(w.left)[0]);
+    const auto lengthOf = [&](const EdgeRef& edge) { return evaluate(w.doc())[w.left].length(edge); };
     shelf.action(session::SelectionMode::Edge)->trigger();
     click(w.table(), w.at(15, 40));
     REQUIRE(w.window.selectedEdges().size() == 1);
@@ -7055,7 +7056,7 @@ TEST_CASE("Measure with one edge selected names its length; typed on the table o
     REQUIRE(w.doc().parameters().size() == 1);
     const Param named = w.doc().parameters()[0];
     EXPECT((w.doc().get(named).name == "length1" && shelf.tool() == Tool::Select), "the top's length is length1, and the tool is done");
-    EXPECT((w.window.helpLine().contains("length1") && asParameter(w.doc().get(a).width) == named), "the help line says its name, and the rectangle's width is it");
+    EXPECT((w.window.helpLine().contains("length1") && asNumber(w.doc().get(a).width) == 30.0), "the help line says its name; the rectangle's width, which the bottom shares, stays a number");
 
     shelf.action(session::SelectionMode::Panel)->trigger();
     w.window.select(w.left);
@@ -7065,28 +7066,56 @@ TEST_CASE("Measure with one edge selected names its length; typed on the table o
     EXPECT((name && !name->isHidden() && name->text() == "length1 ="), "the bar says it is length1 that is typed");
     EXPECT((w.table()->lengthEditor()->text() == "30 cm" && w.window.helpLine().contains("Type length1")), "with length1's number, and the help line says so");
     typeOnTable(w.table(), "36");
-    EXPECT((asNumber(w.doc().get(named).value) == 36.0 && asParameter(w.doc().get(a).width) == named), "length1 is 36 cm, and the edge keeps its name");
-    EXPECT_NEAR(evaluate(w.doc())[w.left].length(a.top()), 36.0, "and the edge follows");
+    EXPECT(asNumber(w.doc().get(named).value) == 36.0, "length1 is 36 cm");
+    EXPECT_NEAR(lengthOf(a.top()), 36.0, "and the top follows");
+    EXPECT_NEAR(lengthOf(a.bottom()), 30.0, "only the top is named: the bottom stays");
 
     ValueField* field = w.window.parameters()->field(named);
     REQUIRE(field != nullptr);
     field->setText("40");
     emit field->typed("40");
     w.window.tick();
-    EXPECT_NEAR(evaluate(w.doc())[w.left].length(a.top()), 40.0, "a number typed in Parameters changes the edge too");
+    EXPECT_NEAR(lengthOf(a.top()), 40.0, "a number typed in Parameters changes the edge too");
 
     shelf.action(session::SelectionMode::Edge)->trigger();
     click(w.table(), w.at(20, 0));
     REQUIRE(w.window.selectedEdges().size() == 1);
     shelf.action(Tool::Measure)->trigger();
-    EXPECT((w.doc().parameters().size() == 1 && w.window.helpLine().contains("length1 already")), "the bottom shares the width: no second name, and it says so");
+    EXPECT(w.doc().parameters().size() == 2, "the bottom is named on its own, length2");
+    click(w.table(), w.at(20, 0));
+    shelf.action(Tool::Measure)->trigger();
+    EXPECT((w.doc().parameters().size() == 2 && w.window.helpLine().contains("length2 already")), "named again, it keeps its name, and says so");
+
+    // A double-click on a length types it in every mode, and on every panel, chosen or not.
+    const auto labelOf = [&](PanelId panel, const EdgeRef& edge) -> std::optional<QPointF> {
+        w.table()->grab();
+        for (const auto& [box, side] : w.table()->edgeLabels())
+            if (side == PanelEdge{panel, edge}) return box.center();
+        return std::nullopt;
+    };
+    QKeyEvent escape(QEvent::KeyPress, Qt::Key_Escape, Qt::NoModifier);
+    const std::optional<QPointF> bottom = labelOf(w.left, a.bottom());
+    REQUIRE(bottom);
+    send(w.table(), QEvent::MouseButtonDblClick, *bottom, Qt::LeftButton, Qt::LeftButton, {});
+    REQUIRE(w.table()->lengthEditor() != nullptr);
+    EXPECT(name->text() == "length2 =", "in the edge mode, a double-click on a length types it");
+    QApplication::sendEvent(w.table()->lengthEditor(), &escape);
 
     shelf.action(session::SelectionMode::Panel)->trigger();
+    w.window.select(w.middle);
+    const std::optional<QPointF> top = labelOf(w.left, a.top());
+    REQUIRE(top);
+    send(w.table(), QEvent::MouseButtonPress, *top, Qt::LeftButton, Qt::LeftButton, {});
+    send(w.table(), QEvent::MouseButtonRelease, *top, Qt::LeftButton, Qt::NoButton, {});
+    send(w.table(), QEvent::MouseButtonDblClick, *top, Qt::LeftButton, Qt::LeftButton, {});
+    REQUIRE(w.table()->lengthEditor() != nullptr);
+    EXPECT((name->text() == "length1 =" && w.window.selectedPanels() == std::vector<PanelId>{w.left}), "in the panel mode, a double-click on another panel's length types it, and chooses that panel");
+    QApplication::sendEvent(w.table()->lengthEditor(), &escape);
+
     w.window.select(w.middle);
     send(w.table(), QEvent::MouseButtonDblClick, w.at(65, 40), Qt::LeftButton, Qt::LeftButton, {});
     REQUIRE(w.table()->lengthEditor() != nullptr);
     EXPECT((name && name->isHidden()), "a length that is no parameter's has no name in its bar");
-    QKeyEvent escape(QEvent::KeyPress, Qt::Key_Escape, Qt::NoModifier);
     QApplication::sendEvent(w.table()->lengthEditor(), &escape);
 }
 
@@ -7103,8 +7132,8 @@ TEST_CASE("every edge shows its length, in every mode; in the edge mode the sele
     EXPECT(w.table()->edgeLabels().size() == all, "one edge selected: the same labels, the selected one lit, no total");
     click(w.table(), w.at(65, 40), Qt::ShiftModifier);
     w.table()->grab();
-    REQUIRE(w.table()->edgeLabels().size() == all + 1);
-    const QRectF total = w.table()->edgeLabels().back();  // the total is painted last
+    REQUIRE((w.table()->edgeLabels().size() == all && w.table()->edgeTotal()));
+    const QRectF total = *w.table()->edgeTotal();
     click(w.table(), total.center());
     EXPECT(w.window.selectedEdges().size() == 2, "a click on the total is not a click away from every edge");
 

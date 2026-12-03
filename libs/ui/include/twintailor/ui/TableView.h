@@ -94,8 +94,10 @@ public:
     // labels were last painted, and the links between the ends of each seam.
     QString gridKey() const;
     const std::vector<std::pair<QRectF, EdgeRef>>& lengthLabels() const { return lengthLabels_; }
-    // The lengths painted beside the selected edges in the edge mode, and then their total when there are several.
-    const std::vector<QRectF>& edgeLabels() const { return edgeLabels_; }
+    // The lengths painted beside the edges of the other panels, and in the edge mode of all of them; and the
+    // total of the selected edges, when there are several.
+    const std::vector<std::pair<QRectF, PanelEdge>>& edgeLabels() const { return edgeLabels_; }
+    const std::optional<QRectF>& edgeTotal() const { return edgeTotal_; }
     const std::vector<std::pair<QRectF, LineRef>>& lineLabels() const { return lineLabels_; }
     std::vector<std::pair<Vec2, Vec2>> seamLinks() const;
     // With the Sew tool, the first edge clicked and the pointer over a second:
@@ -286,8 +288,8 @@ private:
     // `locked` says why when it is one that cannot be dragged.
     std::optional<Grab> grabAt(QPointF screen, std::string& locked) const;
     std::optional<EdgeRef> edgeAt(QPointF screen) const;
-    // Whether the point is on a length painted beside an edge that is not the chosen panel's own.
-    bool onEdgeLabel(QPointF screen) const;
+    // The edge whose length is painted where the point is, when it is not the chosen panel's own label.
+    std::optional<PanelEdge> edgeLabelAt(QPointF screen) const;
     Vec2 snapped(Vec2 point, bool snapping) const;
     double gridStep() const;
     bool gridShown_ = true;
@@ -323,7 +325,7 @@ private:
     std::vector<std::pair<QRectF, EdgeRef>> lengthLabels_;
     std::vector<std::pair<QRectF, LineRef>> lineLabels_;  // and of the distance between the ends of a line
     std::optional<QRectF> edgeTotal_;  // where the total of the selected edges was painted: a click on it takes nothing
-    std::vector<QRectF> edgeLabels_;  // where the lengths of the selected edges were painted: a click on one keeps them
+    std::vector<std::pair<QRectF, PanelEdge>> edgeLabels_;  // where the other lengths were painted: a click on one keeps the selection
     LengthCard* card_ = nullptr;
     std::optional<session::Outcome::LengthField> typing_;  // the length being typed, while the bar is open
     Pattern ghost_;                                        // the panel as it was when the bar opened

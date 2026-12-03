@@ -65,8 +65,10 @@ std::optional<TableView::Grab> TableView::grabAt(QPointF screen, std::string& lo
     return std::nullopt;
 }
 
-bool TableView::onEdgeLabel(QPointF screen) const {
-    return std::ranges::any_of(edgeLabels_, [&](const QRectF& box) { return box.contains(screen); });
+std::optional<PanelEdge> TableView::edgeLabelAt(QPointF screen) const {
+    const auto label = std::ranges::find_if(edgeLabels_, [&](const auto& painted) { return painted.first.contains(screen); });
+    if (label == edgeLabels_.end()) return std::nullopt;
+    return label->second;
 }
 
 std::optional<EdgeRef> TableView::edgeAt(QPointF screen) const {
@@ -355,7 +357,7 @@ void TableView::clickOn(Vec2 at, bool adding) {
     // A drag that starts on one still draws its box.
     const QPointF screen = toScreen(at);
     if (edgeTotal_ && edgeTotal_->contains(screen)) return;
-    if (onEdgeLabel(screen) && !(pickingEdges() && session::edgeAt(edges_, at, reach / scale_))) return;
+    if (edgeLabelAt(screen) && !(pickingEdges() && session::edgeAt(edges_, at, reach / scale_))) return;
     const session::Pick one = adding ? session::Pick::Toggle : session::Pick::Replace;
     if (pickingEdges()) {
         if (const std::optional<PanelEdge> edge = session::edgeAt(edges_, at, reach / scale_)) emit gestured(session::SelectEdges{{*edge}, one});
@@ -369,26 +371,47 @@ void TableView::clickOn(Vec2 at, bool adding) {
 }
 
 void TableView::mouseDoubleClickEvent(QMouseEvent* event) {
-    // Two quick clicks with a drawing tool, or on corners, edges or seams, are two clicks, not a double-click.
-    if (!selecting() || picking() || choosing_) {
+    // Two quick clicks with a drawing tool, or while a layer's reference is chosen, are two clicks, not a double-click.
+    if (!selecting() || choosing_) {
         mousePressEvent(event);
         return;
     }
-    // A double-click on an edge of the selected panel types its length.
-    if (event->button() != Qt::LeftButton || grouped()) return;
-    std::string locked;
-    if (grabAt(event->position(), locked) || !locked.empty()) return;
-    for (const auto& [box, edge] : lengthLabels_)
-        if (box.contains(event->position())) {
-            emit gestured(session::EditLength{*selected_, edge});
+    if (event->button() != Qt::LeftButton) return;
+    const QPointF at = event->position();
+    // A double-click on the selected panel's edge or its length types the length; a corner or handle under it is
+    // taken first.
+    if (!picking() && !grouped()) {
+        std::string locked;
+        if (grabAt(at, locked) || !locked.empty()) return;
+        for (const auto& [box, edge] : lengthLabels_)
+            if (box.contains(at)) {
+                emit gestured(session::EditLength{*selected_, edge});
+                return;
+            }
+        for (const auto& [box, line] : lineLabels_)
+            if (box.contains(at)) {
+                emit gestured(session::EditLineLength{*selected_, line});
+                return;
+            }
+    }
+    // A double-click on any panel's length, in every mode, types it: that panel is chosen.
+    if (const std::optional<PanelEdge> labelled = edgeLabelAt(at)) {
+        emit gestured(session::EditLength{labelled->panel, labelled->edge});
+        return;
+    }
+    // In the edge mode a double-click on an edge types its length; with Shift or Ctrl it is two clicks, that pick edges.
+    if (pickingEdges() && !(event->modifiers() & (Qt::ShiftModifier | Qt::ControlModifier)))
+        if (const std::optional<PanelEdge> edge = session::edgeAt(edges_, toTable(at), reach / scale_)) {
+            emit gestured(session::EditLength{edge->panel, edge->edge});
             return;
         }
-    for (const auto& [box, line] : lineLabels_)
-        if (box.contains(event->position())) {
-            emit gestured(session::EditLineLength{*selected_, line});
-            return;
-        }
-    if (const std::optional<EdgeRef> edge = edgeAt(event->position())) emit gestured(session::EditLength{*selected_, *edge});
+    // On corners or seams, two quick clicks are two clicks.
+    if (picking()) {
+        mousePressEvent(event);
+        return;
+    }
+    if (grouped()) return;
+    if (const std::optional<EdgeRef> edge = edgeAt(at)) emit gestured(session::EditLength{*selected_, *edge});
 }
 
 } // namespace twintailor::ui

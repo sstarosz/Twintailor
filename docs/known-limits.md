@@ -250,9 +250,9 @@ What comes next is in the [roadmap](../ROADMAP.md).
 
 - A length is named one edge at a time (Measure with one edge selected); a line inside a panel is not
   named this way, though one whose length is typed as a parameter's name is typed as that parameter. The
-  name is `length1` and on, renamed under Parameters: the table has no card to name it. A named length sets
-  the edge as typing its length does: through the shape's setting if there is one (a rectangle's width,
-  which its other side shares, so both are named), else a length of its own.
+  name is `length1` and on, renamed under Parameters: the table has no card to name it. An edge whose
+  length was typed as a parameter's name by hand (a rectangle's width `= width`) is named already, on both
+  sides that share it; to name one side alone, give it "Edge only" first.
 - A length that is a parameter's name is changed only as that parameter: on the table it cannot be given a
   plain number again (do it in its layer, in the Attribute Editor). The corners at its ends are not dragged.
 - One panel cannot yet follow another panel's edges (a collar as long as the neckline, a sleeve's cap as long

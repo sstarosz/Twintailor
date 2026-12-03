@@ -428,7 +428,7 @@ void TableView::paintEdgeLengths(QPainter& p, std::vector<QRectF>& taken, bool c
                 // Two edges lying on top of each other would print one label over the other.
                 if (std::ranges::any_of(taken, [&](const QRectF& other) { return other.intersects(box); })) continue;
                 taken.push_back(box);
-                edgeLabels_.push_back(box);
+                edgeLabels_.emplace_back(box, PanelEdge{d.panel, l.edge});
                 p.setPen(Qt::NoPen);
                 p.setBrush(QColor(20, 21, 23, selected ? 235 : 170));
                 p.drawRoundedRect(box, 3, 3);
@@ -445,7 +445,6 @@ void TableView::paintEdgeLengths(QPainter& p, std::vector<QRectF>& taken, bool c
         const QString text = QString::fromStdString("In all " + formatValue(total, Unit::Length));
         const QSizeF size = metrics.size(0, text) + QSizeF(8, 4);
         const QRectF box(QPointF(last->center().x() - size.width() / 2, last->bottom() + 2), size);
-        edgeLabels_.push_back(box);
         edgeTotal_ = box;
         p.setPen(Qt::NoPen);
         p.setBrush(QColor(20, 21, 23, 240));

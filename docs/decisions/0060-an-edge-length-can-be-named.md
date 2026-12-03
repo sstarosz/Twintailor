@@ -18,13 +18,15 @@ number of times, and the switch from reading to setting felt like a lock on the 
 ## Decision
 
 - **NameLength**: in the edge mode, select one edge and choose **Measure** (T). The field that sets the edge's
-  length (its shape's setting, such as a rectangle's width, or a length of its own given first) becomes the
-  name of a new parameter, `length1` and on, which holds what the field held: a number, or a formula. One
-  undo step. An edge whose length is a parameter's name already keeps it: no second name is made.
+  length becomes the name of a new parameter, `length1` and on, which holds what the field held: a number,
+  or a formula. Only that edge is named: the field is its shape's setting when the setting sets no other edge,
+  else a length of its own, given first (a rectangle's bottom named, the top keeps the width). One undo step.
+  An edge whose length is a parameter's name already keeps it: no second name is made.
 - A length whose field is **a parameter alone** (`asParameter`) is typed as that parameter. Double-clicking it
   on the table opens the bar with `hem =` before the number; what is typed is `hem`'s value, so the edge
   keeps its name and everything that uses `hem` follows. This holds for every length so written, and for the
-  distance between the ends of a line, whether it was named with Measure or typed by hand.
+  distance between the ends of a line, whether it was named with Measure or typed by hand. A double-click on
+  any panel's length types it, in every selection mode.
 - On the table such a length reads `hem = 30 cm`, the name first, in the formula colour; one set by a formula
   reads `35 cm  = waist / 2`. Every edge of every panel shows its length (View > Lengths on the table).
 - Its corners are still not dragged: a drag moves a corner two ways, and a length is one number. The lock says

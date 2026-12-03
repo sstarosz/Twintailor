@@ -92,7 +92,8 @@ other panels' lengths off; the chosen panel's and the selected edges' stay). The
 are quiet and are left out while something is dragged, so that the drag stays fast. A length in teal is linked:
 `35 cm  = waist / 2` is set by a formula, and `hem = 30 cm` is the parameter `hem` (below). In the edge mode
 several selected edges show their total under the last. A click on a length keeps what is selected; a
-double-click on the chosen panel's length types it.
+double-click on any panel's length types it, in every mode, and chooses that panel. In the edge mode a
+double-click on an edge types its length too (with Shift or Ctrl it is two clicks, that pick edges).
 
 ## Naming a length
 
@@ -103,9 +104,10 @@ number: `hem / 2 + 1 cm`.
 
 It is one number that you can change in two places. Double-click the length on the table and the bar shows
 `hem =` before the number: what you type is `hem`, so the edge keeps its name and everything that uses `hem`
-follows. Type or drag `hem` in Parameters and the edge changes on the table. A rectangle's top and bottom
-share its width, so naming one names both; Measure on an edge that has a name already says so and makes no
-second one. The corners at the ends of a named edge are not dragged: the help line says to double-click the
+follows. Type or drag `hem` in Parameters and the edge changes on the table. Only the edge you chose is
+named: a rectangle's top and bottom share its width, so naming the bottom gives it a length of its own, and the
+top keeps the width (until `hem` changes, both are as long as before). Measure on an edge that has a name
+already says so and makes no second one. The corners at the ends of a named edge are not dragged: the help line says to double-click the
 length. Undo takes the name away in one step. With no edge selected, Measure is the tape for the body (above).
 
 ## What it does
