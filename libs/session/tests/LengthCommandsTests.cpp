@@ -78,3 +78,58 @@ TEST_CASE("a length typed on the table leaves a panel without seams where it is,
     EXPECT((sewn.at.y == grown.at.y && sewn.arrangement == grown.arrangement), "sewn, it grows as it does for a formula or a field");
     EXPECT((sewn.at.y != alone.at.y), "which moves it on the table, so that the seam stays");
 }
+
+TEST_CASE("an edge's length is named: the parameter holds what set it, and a number given to the parameter is the edge's length")
+{
+    Front start;
+    Editor editor(start.doc);
+    const auto top = editor.run(NameEdgeLength{start.panel, start.rect.top()});
+    EXPECT((!top && top.error().contains("width already") && editor.document().parameters().size() == 1), "an edge whose length was a parameter's name is named already");
+
+    const auto named = editor.run(NameEdgeLength{start.panel, start.rect.left()});
+    REQUIRE(named.has_value());
+    const Param left = named->parameter;
+    EXPECT((editor.document().get(left).name == "length1" && asNumber(editor.document().get(left).value) == 40.0), "length1, holding the 40 cm the edge had");
+    REQUIRE(editor.run(SetField{left, 55_cm}).has_value());
+    EXPECT_NEAR(editor.shapes()[start.panel].length(start.rect.left()), 55.0, "a number given to the parameter is the edge's length");
+    EXPECT(editor.shapes().ok(), "with no problem");
+
+    const auto again = editor.run(NameEdgeLength{start.panel, start.rect.left()});
+    EXPECT((!again && again.error().contains("length1 already") && editor.document().parameters().size() == 2), "an edge named already keeps its name, and no second name is made");
+}
+
+TEST_CASE("only the edge is named: a rectangle's bottom named, its top keeps the width")
+{
+    Front start;
+    Editor editor(start.doc);
+    // A formula that set the edge goes to the parameter, so that nothing is lost.
+    REQUIRE(editor.run(SetField{OperationField{start.rect, FieldId{0}}, start.width * 2}).has_value());
+    const auto bottom = editor.run(NameEdgeLength{start.panel, start.rect.bottom()});
+    REQUIRE(bottom.has_value());
+    const OpData& last = editor.document().get(editor.document().operations(start.panel).back());
+    EXPECT((std::holds_alternative<SetLength>(last) && asParameter(std::get<SetLength>(last).length) == bottom->parameter), "the bottom is given a length of its own, which is the name");
+    const Expr kept = editor.document().get(bottom->parameter).value;
+    EXPECT((!asNumber(kept) && !asParameter(kept)), "length1 holds the formula, as the width did");
+    EXPECT((!asNumber(editor.document().get(start.rect).width) && !asParameter(editor.document().get(start.rect).width)), "and the rectangle's width, which the top uses, keeps it");
+    REQUIRE(editor.run(SetField{start.width, 15_cm}).has_value());
+    EXPECT_NEAR(editor.shapes()[start.panel].length(start.rect.bottom()), 30.0, "the bottom still follows the width");
+    EXPECT_NEAR(editor.shapes()[start.panel].length(start.rect.top()), 30.0, "as the top does");
+
+    REQUIRE(editor.run(SetField{bottom->parameter, 20_cm}).has_value());
+    EXPECT_NEAR(editor.shapes()[start.panel].length(start.rect.bottom()), 20.0, "a number given to the name changes the bottom");
+    EXPECT_NEAR(editor.shapes()[start.panel].length(start.rect.top()), 30.0, "and the top stays");
+}
+
+TEST_CASE("an edge that nothing sets is given a length of its own, and that is named")
+{
+    Front start;
+    start.doc.add(start.panel, AdjustPoint{.corner = start.rect.topRight(), .dx = -3_cm, .dy = -4_cm});  // the shoulder slopes
+    Editor editor(start.doc);
+    const double before = editor.shapes()[start.panel].length(start.rect.top());
+    const auto named = editor.run(NameEdgeLength{start.panel, start.rect.top()});
+    REQUIRE(named.has_value());
+    const OpData& last = editor.document().get(editor.document().operations(start.panel).back());
+    EXPECT((std::holds_alternative<SetLength>(last) && asParameter(std::get<SetLength>(last).length) == named->parameter), "a length of its own, which is the parameter's name");
+    EXPECT_NEAR(editor.shapes()[named->parameter], before, "as long as the edge was");
+    EXPECT_NEAR(editor.shapes()[start.panel].length(start.rect.top()), before, "and the shape has not changed");
+}

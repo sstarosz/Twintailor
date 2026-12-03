@@ -2,10 +2,10 @@
 // The lengths of a panel's edges, as the table labels them: the number, and
 // the formula that sets it when one does (shown in the formula colour). A
 // length typed as a plain number, or changed by a later operation (a cut),
-// has no formula.
+// has no formula. A length that is a parameter alone (NameLength) is named by it.
 //
 //   for (const session::EdgeLength& l : session::lengthsOf(doc, shapes, panel))
-//       label(l.edge, l.length, l.formula);
+//       label(l.edge, l.length, l.named.empty() ? l.formula : l.named);
 
 #include <string>
 #include <vector>
@@ -19,6 +19,7 @@ struct EdgeLength {
     EdgeRef edge;
     double length = 0.0;  // cm
     std::string formula;  // empty: not set by a formula
+    std::string named{};  // the parameter the length is, when the formula is nothing but its name; else empty
     friend bool operator==(const EdgeLength&, const EdgeLength&) = default;
 };
 
@@ -30,6 +31,7 @@ struct LineLength {
     LineRef line;
     double length = 0.0;  // cm
     std::string formula;  // empty: not set by a formula
+    std::string named{};  // the parameter the distance is, when the formula is nothing but its name; else empty
     friend bool operator==(const LineLength&, const LineLength&) = default;
 };
 

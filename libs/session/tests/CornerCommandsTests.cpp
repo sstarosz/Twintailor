@@ -104,7 +104,7 @@ TEST_CASE("a corner that a formula places is not moved, and the command says why
     Editor editor(start.doc);
     // The bottom right corner is where the width parameter puts it.
     const auto locked = editor.run(MoveCorners{.corners = {{start.panel, start.rect.bottomRight()}}, .by = {1, 0}});
-    EXPECT((!locked && locked.error().find("formula") != std::string::npos && !editor.canUndo()), "it says that a formula sets it");
+    EXPECT((!locked && locked.error().find("width") != std::string::npos && !editor.canUndo()), "it says which parameter sets it");
 }
 
 TEST_CASE("only a corner added as a point is deleted; a shape's corner says which layer to change")

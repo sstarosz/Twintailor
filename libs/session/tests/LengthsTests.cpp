@@ -101,3 +101,12 @@ TEST_CASE("each line drawn between two points is labelled with the distance betw
     EXPECT((!session::lineLengthSetBy(doc, shapes, PanelId{999}, across.line.line()) && session::lineLengthsOf(doc, shapes, PanelId{999}).empty()), "an unknown panel has none");
 }
 
+TEST_CASE("a length that is a parameter alone is named by it")
+{
+    Document doc;
+    const Param hem = doc.add(Parameter{.name = "hem", .value = 30_cm});
+    const PanelId panel = doc.add(Panel{.name = "skirt"});
+    const OpRef<Rect> rect = doc.add(panel, Rect{.width = hem, .height = hem / 2});
+    for (const session::EdgeLength& l : session::lengthsOf(doc, evaluate(doc), panel))
+        EXPECT((l.named == (l.edge == rect.top() || l.edge == rect.bottom() ? "hem" : "")), "the width is hem; the height computes, and has no name");
+}

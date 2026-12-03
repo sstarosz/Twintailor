@@ -15,7 +15,7 @@
 
 namespace twintailor::session {
 
-// A corner of a panel, as SeamSide is an edge of one: instances share their
+// A corner of a panel, as PanelEdge is an edge of one: instances share their
 // source's corner names, so a corner alone does not say whose it is.
 struct PanelCorner {
     PanelId panel;

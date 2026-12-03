@@ -1,7 +1,10 @@
 #include "twintailor/session/Locks.h"
 
 #include <algorithm>
+#include <format>
 #include <optional>
+#include <string_view>
+#include <vector>
 
 #include "twintailor/core/Fields.h"
 #include "twintailor/core/Find.h"
@@ -15,6 +18,29 @@ namespace {
 
 bool usesAFormula(const OpData& operation) {
     return std::ranges::any_of(fields(operation), [](const Field& field) { return !asNumber(field.value); });
+}
+
+// The names of the parameters an operation's formulas are, "hem" or "hem and height", when each of its
+// formulas is a parameter alone (NameLength): those are changed by typing a length on the table.
+// Empty when one of them computes anything.
+std::string namedLengths(const Document& doc, const OpData& operation) {
+    std::vector<std::string> names;
+    for (const Field& field : fields(operation)) {
+        if (asNumber(field.value)) continue;
+        const std::optional<Param> named = asParameter(field.value);
+        if (!named || !doc.contains(*named)) return {};
+        if (!std::ranges::contains(names, doc.get(*named).name)) names.push_back(doc.get(*named).name);
+    }
+    std::string said;
+    for (std::size_t i = 0; i < names.size(); ++i) said += (i == 0 ? "" : i + 1 == names.size() ? " and " : ", ") + names[i];
+    return said;
+}
+
+// Why a corner that a formula places can't be dragged, and where it is changed.
+std::string lockedBy(const Document& doc, const OpData& operation, std::string_view what) {
+    if (const std::string named = namedLengths(doc, operation); !named.empty())
+        return std::format("Locked: {} {}. Double-click a length on the table to change it.", what, named);
+    return std::format("Locked: {} a formula. Change the formula in its layer.", what);
 }
 
 // Whether a formula's adjustment of `corner` is among the layers that shape `panel`: its own that are
@@ -39,8 +65,7 @@ bool adjustedByAFormula(const Document& doc, PanelId panel, const CornerRef& cor
 std::string cornerLock(const Document& doc, const Result& shapes, PanelId panel, const CornerRef& corner) {
     const CornerRef drawn = drawnSide(doc, panel, corner).corner;
     // The operation that made the corner decides where it is.
-    if (doc.contains(drawn.op) && usesAFormula(doc.get(drawn.op)))
-        return "Locked: this corner's position comes from a formula. Change the formula in its layer.";
+    if (doc.contains(drawn.op) && usesAFormula(doc.get(drawn.op))) return lockedBy(doc, doc.get(drawn.op), "this corner's position comes from");
     // So does a length that a formula gives to an edge it ends, if that is the length in force: a
     // later length of the same edge, or a corner moved after it, leaves the formula with nothing to hold.
     const Pattern& shape = shapes[panel];
@@ -51,7 +76,7 @@ std::string cornerLock(const Document& doc, const Result& shapes, PanelId panel,
         if (!inForce || !(inForce->operation == op)) continue;
         const Edge& edge = shape.edge(set->edge);
         if (shape.vertices[edge.start].name == drawn || shape.vertices[edge.end].name == drawn)
-            return "Locked: this corner is an end of an edge whose length comes from a formula. Change the formula in its layer.";
+            return lockedBy(doc, doc.get(op), "this corner is an end of an edge whose length comes from");
     }
     // And a distance that a formula gives to a line it is an end of.
     for (const OpId op : doc.operations(panel)) {
@@ -60,7 +85,7 @@ std::string cornerLock(const Document& doc, const Result& shapes, PanelId panel,
         const InternalLine& line = shape.line(set->line);
         for (const std::optional<CornerRef>& end : {line.startCorner, line.endCorner})
             if (const InnerPoint* point = end ? findBy(shape.points, *end, &InnerPoint::name) : nullptr; point && point->anchor == drawn)
-                return "Locked: this corner is an end of a line whose length comes from a formula. Change the formula in its layer.";
+                return lockedBy(doc, doc.get(op), "this corner is an end of a line whose length comes from");
     }
     // So does an adjustment already made to it.
     if (adjustedByAFormula(doc, panel, drawn)) return "Locked: this corner is moved by a formula. Change the formula in its layer.";

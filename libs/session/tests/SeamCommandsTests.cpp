@@ -50,10 +50,10 @@ TEST_CASE("a panel is sewn when a seam joins it, and an edge when a seam joins t
 {
     Two start;
     Document doc = start.doc;
-    EXPECT((!sewn(doc, start.front) && !sewn(doc, SeamSide{start.front, start.a.right()})), "nothing is sewn yet");
+    EXPECT((!sewn(doc, start.front) && !sewn(doc, PanelEdge{start.front, start.a.right()})), "nothing is sewn yet");
     doc.add(Seam{.a = {start.front, start.a.right()}, .b = {start.back, start.b.left()}});
     EXPECT((sewn(doc, start.front) && sewn(doc, start.back)), "both panels");
-    EXPECT((sewn(doc, SeamSide{start.back, start.b.left()}) && !sewn(doc, SeamSide{start.back, start.b.right()})), "and only the edges joined");
+    EXPECT((sewn(doc, PanelEdge{start.back, start.b.left()}) && !sewn(doc, PanelEdge{start.back, start.b.right()})), "and only the edges joined");
 }
 
 TEST_CASE("instances are sewn as their sources are; with nothing to add it says why, with no undo step")

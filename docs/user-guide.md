@@ -85,6 +85,32 @@ Leave it empty for none. It is saved with the measurement. A parameter and a mea
 name. A measurement that is removed leaves what used it without a value, which
 is said, as when a parameter is removed; undo brings it back.
 
+## Lengths on the table
+
+Every edge of every panel shows its length beside it, in every mode (View > Lengths on the table turns the
+other panels' lengths off; the chosen panel's and the selected edges' stay). The lengths of the other panels
+are quiet and are left out while something is dragged, so that the drag stays fast. A length in teal is linked:
+`35 cm  = waist / 2` is set by a formula, and `hem = 30 cm` is the parameter `hem` (below). In the edge mode
+several selected edges show their total under the last. A click on a length keeps what is selected; a
+double-click on any panel's length types it, in every mode, and chooses that panel. In the edge mode a
+double-click on an edge types its length too (with Shift or Ctrl it is two clicks, that pick edges).
+
+## Naming a length
+
+A length that matters can have a name: the hem, the waist. On the table, choose the **edge mode** (3), click
+one edge and choose **Measure** (T). The edge's length becomes a parameter, and a bar opens by its label with
+the name `length1` (then `length2` and on) selected: type a name that suits (`hem`) and press Enter, or press
+Esc to keep `length1`. Use the name in any number: `hem / 2 + 1 cm`. The name can be changed later under
+**Parameters**. Undo takes the naming and its name away together.
+
+It is one number that you can change in two places. Double-click the length on the table and the bar shows
+`hem =` before the number: what you type is `hem`, so the edge keeps its name and everything that uses `hem`
+follows. Type or drag `hem` in Parameters and the edge changes on the table. Only the edge you chose is
+named: a rectangle's top and bottom share its width, so naming the bottom gives it a length of its own, and the
+top keeps the width (until `hem` changes, both are as long as before). Measure on an edge that has a name
+already says so and makes no second one. The corners at the ends of a named edge are not dragged: the help line says to double-click the
+length. With no edge selected, Measure is the tape for the body (above).
+
 ## What it does
 
 ### Patterns

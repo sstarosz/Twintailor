@@ -60,6 +60,24 @@ struct RemoveEdgeLength {
     std::expected<Done, std::string> apply(Document& doc, const Result& before) const;
 };
 
+// An edge's length named: a new parameter, "length1" and on, holds what set the edge, a number or a
+// formula, and the field that sets it becomes the parameter's name. Only this edge is named: that field is
+// its shape's setting when the setting sets no other edge, else a length of its own, given first (a
+// rectangle's bottom named, its top keeps the width). The length is then the parameter's value, wherever it
+// is changed. Refused where the edge's length is a parameter's name already.
+struct NameEdgeLength {
+    static constexpr std::string_view logName = "NameEdgeLength";
+
+    PanelId panel;
+    EdgeRef edge;
+
+    struct Done {
+        Param parameter;
+    };
+    static constexpr ChangeRules rules() { return {}; }
+    std::expected<Done, std::string> apply(Document& doc, const Result& before) const;
+};
+
 // Which end stays where it is when an edge, or a line, is given its length: a SetLength or a
 // SetLineLength layer.
 struct SetKeeping {

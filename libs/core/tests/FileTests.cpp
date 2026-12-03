@@ -321,7 +321,7 @@ TEST_CASE("the seams an instance got from its source survive saving and opening"
     EXPECT((toText(again) == text), "it writes the same text again");
     REQUIRE(again.contains(added.front()));
     const Seam& copy = again.get(added.front());
-    EXPECT((copy.a == SeamSide{other, rect.left()} && copy.b == SeamSide{other, rect.right()} && copy.reversed), "the copy is an ordinary seam");
+    EXPECT((copy.a == PanelEdge{other, rect.left()} && copy.b == PanelEdge{other, rect.right()} && copy.reversed), "the copy is an ordinary seam");
     EXPECT((evaluate(again)[added.front()].sewn() && again.sewAsSource(other).empty()), "sewn, and known to be there");
 }
 

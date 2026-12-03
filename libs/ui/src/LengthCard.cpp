@@ -33,13 +33,14 @@ LengthCard::LengthCard(QWidget* parent) : QFrame(parent) {
         "#lengthNumber { background: %4; border: 1px solid %6; border-radius: 6px; }"
         "#lengthNumber QLineEdit { background: transparent; color: %5; border: 0; padding: 5px 4px 5px 10px; font-size: 16px; font-weight: 500; selection-background-color: %6; selection-color: %4; }"
         "#lengthNumber QLabel { color: %3; padding-right: 10px; }"
+        "#lengthNumber QLabel#lengthNamed { color: %9; padding: 0 0 0 10px; font-size: 16px; font-weight: 500; }"
         "#lengthCard QComboBox { background: %1; color: %5; border: 1px solid %2; border-radius: 6px; padding: 6px 8px; }"
         "#lengthCard QToolButton { background: %1; color: %5; border: 1px solid %2; border-radius: 6px; min-width: 30px; min-height: 30px; font-size: 15px; }"
         "#lengthCard QToolButton#lengthApply { background: %7; color: %6; border-color: %6; }"
         "#lengthCard QToolButton:disabled { color: %3; border-color: %2; background: %1; }"
         "#lengthProblem { color: %8; background: %1; border-radius: 4px; padding: 3px 8px; }")
                       .arg(theme::panel.name(), theme::cardEdgeOpen.name(), theme::quiet.name(), theme::field.name(), theme::text.name(), theme::selected.name(),
-                           theme::chosenFill.name(), theme::error.name()));
+                           theme::chosenFill.name(), theme::error.name(), theme::formula.name()));
 
     auto* column = new QVBoxLayout(this);
     column->setContentsMargins(0, 0, 0, 0);
@@ -56,6 +57,11 @@ LengthCard::LengthCard(QWidget* parent) : QFrame(parent) {
     auto* inside = new QHBoxLayout(number);
     inside->setContentsMargins(0, 0, 0, 0);
     inside->setSpacing(0);
+    // A length that is a parameter alone is typed as the parameter: its name stands before the number.
+    named_ = new QLabel(number);
+    named_->setObjectName("lengthNamed");
+    named_->hide();
+    inside->addWidget(named_);
     field_ = new ValueField(Unit::Length, number);
     field_->setObjectName("lengthEditor");
     field_->setDragWhileTyping(true);
@@ -114,6 +120,10 @@ LengthCard::LengthCard(QWidget* parent) : QFrame(parent) {
 void LengthCard::open(const session::Outcome::LengthField& what, const QString& text) {
     what_ = what;
     caption_->setText(QString::fromStdString(what.caption));
+    const QString name = QString::fromStdString(what.parameterName);
+    named_->setText(name + " =");
+    named_->setToolTip(QString("This length is %1. What you type is %1's value: the edge keeps its name, and everything that uses %1 follows.").arg(name));
+    named_->setVisible(what.parameter.has_value());
     {
         const QSignalBlocker quiet(scope_);
         scope_->setVisible(what.canSwitch);

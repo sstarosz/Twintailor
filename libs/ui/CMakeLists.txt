@@ -23,6 +23,7 @@ twintailor_library(ui
         src/AvatarDialog.cpp
         src/Icons.cpp
         src/LengthCard.cpp
+        src/NameCard.cpp
         src/Lists.cpp
         src/MainWindow.cpp
         src/MainWindowAvatar.cpp
@@ -50,6 +51,7 @@ twintailor_library(ui
         include/twintailor/ui/AttributeEditor.h
         include/twintailor/ui/AvatarDialog.h
         include/twintailor/ui/LengthCard.h
+        include/twintailor/ui/NameCard.h
         include/twintailor/ui/MainWindow.h
         include/twintailor/ui/Outliner.h
         include/twintailor/ui/ParametersPanel.h

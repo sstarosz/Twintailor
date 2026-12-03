@@ -342,7 +342,7 @@ void MainWindow::refresh() {
     if (selected && !doc.contains(*selected)) drafting_.forget(doc);
     std::vector<SeamId>& seams = drafting_.selection.seams;
     std::erase_if(seams, [&](SeamId seam) { return !doc.contains(seam); });
-    std::erase_if(drafting_.selection.edges, [&](const SeamSide& edge) { return !doc.contains(edge.panel); });
+    std::erase_if(drafting_.selection.edges, [&](const PanelEdge& edge) { return !doc.contains(edge.panel); });
     std::erase_if(drafting_.selection.corners, [&](const session::PanelCorner& corner) { return !doc.contains(corner.panel); });
     if (!drafting_.selection.panels().empty() || !seams.empty() || !drafting_.selection.corners.empty() || !drafting_.selection.edges.empty()) simulationChosen_ = false;
     shelf_->setMode(drafting_.mode());
@@ -433,16 +433,22 @@ void MainWindow::on(const session::Gesture& gesture) {
     if (done.typeLength) {
         // The length is a field of a layer, but it is typed on the table, where the edge is: the
         // Attribute Editor is the back end of this, not the way to work.
+        // A length that is a parameter alone is typed as the parameter: what it holds is shown.
         const session::Outcome::LengthField& wanted = *done.typeLength;
         const Field field = fields(session_.document().get(wanted.operation))[wanted.field.index];
-        const std::optional<double> number = asNumber(field.value);
-        const std::string now = number ? formatValue(*number, field.unit) : "= " + formatExpr(field.value, session_.document());
+        const Expr value = wanted.parameter ? session_.document().get(*wanted.parameter).value : field.value;
+        const std::optional<double> number = asNumber(value);
+        const std::string now = number ? formatValue(*number, field.unit) : "= " + formatExpr(value, session_.document());
         lengthText_ = QString::fromStdString(now);
         table_->typeLength(wanted, lengthText_);
         const QString paused = played && !session_.simulating() ? QString(" ") + pausedHint : QString();
         if (done.notice.empty()) say(lengthStatus(wanted) + paused);  // a refusal's words stay
-    } else if (lengthGesture && !table_->lengthEditor()) {
-        drafting_.commitTyping(session_);  // nothing to type: the gesture was refused, or has nothing to say
+    } else if (done.nameLength) {
+        // The length was named in the typing edit: its name is asked for, and what is answered is part of it.
+        table_->nameLength(*done.nameLength);
+        say(QString::fromStdString("Type a name for this length and press Enter, or Esc to keep " + done.nameLength->name + "."));
+    } else if ((lengthGesture && !table_->lengthEditor()) || std::holds_alternative<session::NameLength>(gesture)) {
+        drafting_.commitTyping(session_);  // nothing to type or to name: the gesture was refused, or has nothing to say
     }
     gesturing_ = false;
     closeLengthIfOver();  // a bar left for a length that this gesture took away, or for one before it

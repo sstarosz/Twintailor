@@ -21,6 +21,19 @@ void TableView::closeLength() {
     update();
 }
 
+void TableView::nameLength(const session::Outcome::NameField& what) {
+    naming_ = what;
+    nameCard_->open(QString::fromStdString(what.name));
+    placeNameCard();
+    update();
+}
+
+void TableView::closeName() {
+    nameCard_->dismiss();
+    naming_.reset();
+    update();
+}
+
 void TableView::showKeeping(SetLength::Keeping keeping) {
     if (!typing_ || !typing_->keeping) return;
     typing_->keeping = keeping;
@@ -141,6 +154,22 @@ void TableView::placeEditor() {
     const int x = std::clamp(qRound(at.x()), margin, std::max(margin, width() - size.width() - margin));
     const int y = std::clamp(qRound(at.y()), margin, std::max(margin, height() - size.height() - margin));
     if (card_->pos() != QPoint(x, y)) card_->move(x, y);
+}
+
+void TableView::placeNameCard() {
+    if (!naming_ || !nameCard_->isOpen()) return;
+    // Under the label of the edge, where it is painted; where it has none, by the pointer.
+    QPointF anchor = pointer_;
+    const auto of = std::ranges::find_if(edgeLabels_, [&](const auto& painted) { return painted.second == naming_->edge; });
+    if (of != edgeLabels_.end()) anchor = of->first.center() + QPointF(0, of->first.height() / 2.0);
+    else if (const Drawn* d = chosen(); d && d->panel == naming_->edge.panel)
+        for (const auto& [box, edge] : lengthLabels_)
+            if (edge == naming_->edge.edge) anchor = box.center() + QPointF(0, box.height() / 2.0);
+    const QSize size = nameCard_->size();
+    const int margin = 6;
+    const int x = std::clamp(qRound(anchor.x() - size.width() / 2.0), margin, std::max(margin, width() - size.width() - margin));
+    const int y = std::clamp(qRound(anchor.y() + 10), margin, std::max(margin, height() - size.height() - margin));
+    if (nameCard_->pos() != QPoint(x, y)) nameCard_->move(x, y);
 }
 
 void TableView::paintLengthEdit(QPainter& p) {

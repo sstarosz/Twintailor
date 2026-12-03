@@ -248,6 +248,20 @@ What comes next is in the [roadmap](../ROADMAP.md).
   to lay, and as long again for each measurement the first time they are drawn
   after the file is opened.
 
+- A length is named one edge at a time (Measure with one edge selected); a line inside a panel is not
+  named this way, though one whose length is typed as a parameter's name is typed as that parameter. The
+  name is asked for in a bar on the table, `length1` and on if it is kept. An edge whose
+  length was typed as a parameter's name by hand (a rectangle's width `= width`) is named already, on both
+  sides that share it; to name one side alone, give it "Edge only" first.
+- A length that is a parameter's name is changed only as that parameter: on the table it cannot be given a
+  plain number again (do it in its layer, in the Attribute Editor). The corners at its ends are not dragged.
+- One panel cannot yet follow another panel's edges (a collar as long as the neckline, a sleeve's cap as long
+  as the armholes); that comes with the band along an edge.
+- The lengths of every edge are drawn for all panels at rest; with very many edges they may crowd, and one
+  that would lie over another label is left out. They are left out while a drag moves something. A line's
+  length is shown for the chosen panel only. Painting them makes the table about half a millisecond slower
+  on the T-shirt (benchmark "phase (T-shirt): the table paints itself"); View > Lengths on the table turns them off.
+
 ## 3D view
 
 - The see-through body shows cloth inside or behind it, not the body inside

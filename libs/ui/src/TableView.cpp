@@ -38,6 +38,15 @@ TableView::TableView(QWidget* parent) : QWidget(parent) {
         update();
         emit lengthCancelled();
     });
+    nameCard_ = new NameCard(this);
+    connect(nameCard_, &NameCard::chosen, this, [this](const QString& name) {
+        if (naming_) emit nameChosen(naming_->parameter, name);
+    });
+    connect(nameCard_, &NameCard::kept, this, [this] {
+        naming_.reset();
+        update();
+        emit nameKept();
+    });
     connect(card_, &LengthCard::scopeChosen, this, [this](bool thisEdgeOnly) {
         const Drawn* d = chosen();
         if (!typing_ || !d) return;
@@ -49,7 +58,7 @@ TableView::TableView(QWidget* parent) : QWidget(parent) {
 
 void TableView::show(const Document& doc, const Result& shapes, std::optional<PanelId> selected, const std::vector<session::PanelCorner>& corners, Tool tool,
                      const std::vector<PanelId>& others, const std::vector<SeamId>& chosenSeams, session::SelectionMode mode,
-                     const std::vector<SeamSide>& chosenEdges) {
+                     const std::vector<PanelEdge>& chosenEdges) {
     // Painted again only if something drawn here changed: a panel carried in
     // space, or a change in a dock that the table does not show, leaves it be.
     const std::vector<SeamId> chosenBefore = chosenSeams_;
@@ -60,7 +69,7 @@ void TableView::show(const Document& doc, const Result& shapes, std::optional<Pa
     const Vec2 groupPivotBefore = groupPivot_;
     const std::vector<Drawn> drawnBefore = std::move(drawn_);
     const std::vector<session::TableSeam> seamsBefore = std::move(seams_);
-    const std::vector<SeamSide> chosenEdgesBefore = chosenEdges_;
+    const std::vector<PanelEdge> chosenEdgesBefore = chosenEdges_;
     const std::vector<session::TableEdge> edgesBefore = std::move(edges_);
     const std::vector<session::TableCorner> allCornersBefore = std::move(allCorners_);
     chosenSeams_ = chosenSeams;
@@ -92,9 +101,9 @@ void TableView::show(const Document& doc, const Result& shapes, std::optional<Pa
             for (const Edge& e : d.pattern.edges)
                 d.handleLocks.push_back(e.cubic ? std::pair{session::handleLock(doc, result.panel, e.name, false), session::handleLock(doc, result.panel, e.name, true)}
                                                 : std::pair<std::string, std::string>{});
-            d.lengths = session::lengthsOf(doc, shapes, result.panel);
             d.lineLengths = session::lineLengthsOf(doc, shapes, result.panel);
         }
+        d.lengths = session::lengthsOf(doc, shapes, result.panel);
         drawn_.push_back(std::move(d));
     }
     seams_ = session::tableSeams(doc, shapes);
@@ -157,6 +166,7 @@ void TableView::setMesh(std::shared_ptr<const sim::ClothMesh> mesh) {
 }
 
 void TableView::cancel() {
+    nameCard_->keep();  // the name it has stays
     drag_.reset();
     drawFrom_.reset();
     sewFrom_.reset();
@@ -238,6 +248,12 @@ std::optional<session::TableGizmo> TableView::gizmo() const {
 
 // The grid's spacing: the smallest of 1 mm, 1 cm, 10 cm, 1 m whose lines
 // are still comfortably apart on screen.
+void TableView::setLengthsShown(bool shown) {
+    if (shown == lengthsShown_) return;
+    lengthsShown_ = shown;
+    update();
+}
+
 void TableView::setGridShown(bool shown) {
     if (shown == gridShown_) return;
     gridShown_ = shown;

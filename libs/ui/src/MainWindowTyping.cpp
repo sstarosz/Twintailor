@@ -72,9 +72,11 @@ void MainWindow::previewLength(OpId layer, FieldId id, const QString& text) {
         return;
     }
     const Expr value = std::get<Expr>(parsed);
+    // A length that is a parameter alone is typed as the parameter, so the edge keeps its name.
+    session::SetField set{.field = session::OperationField{layer, id}, .value = value, .grows = session::Grows::InPlaceUnlessSewn};
+    if (const auto& typing = table_->lengthBeingTyped(); typing && typing->parameter && session_.document().contains(*typing->parameter)) set.field = *typing->parameter;
     // A preview: what is typed so far takes the place of what was typed before.
-    const auto done = session_.preview(drafting_.typingIn(session_),
-                                       session::SetField{session::OperationField{layer, id}, value, session::Grows::InPlaceUnlessSewn});
+    const auto done = session_.preview(drafting_.typingIn(session_), set);
     if (!done) {
         table_->showLengthProblem(QString::fromStdString(done.error()));  // the document is as it was
         return;
@@ -106,8 +108,10 @@ void MainWindow::cancelLength() {
 }
 
 QString MainWindow::lengthStatus(const session::Outcome::LengthField& what) const {
-    if (!what.keeping) return QString::fromStdString("Type the " + what.label + ". Enter applies, Esc cancels.");
-    return endsSaid(*what.keeping) + ". Click another anchor to change it. Enter applies, Esc cancels.";
+    // A length that is a parameter alone changes the parameter, and with it everything that uses it.
+    const QString named = what.parameter ? QString::fromStdString("Type " + what.parameterName + ": everything that uses " + what.parameterName + " follows. ") : QString();
+    if (!what.keeping) return what.parameter ? named + "Enter applies, Esc cancels." : QString::fromStdString("Type the " + what.label + ". Enter applies, Esc cancels.");
+    return named + endsSaid(*what.keeping) + ". Click another anchor to change it. Enter applies, Esc cancels.";
 }
 
 QString MainWindow::endsSaid(SetLength::Keeping keeping) const {

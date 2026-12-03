@@ -186,7 +186,7 @@ TEST_CASE("an open seam is lined along both edges; a closed one has no lines unl
     const auto alongBothEdges = [&](const Lines& lines) {
         std::vector<Point> expected;
         std::size_t segments = 0;
-        for (const SeamSide& side : {session.document().get(seam).a, session.document().get(seam).b}) {
+        for (const PanelEdge& side : {session.document().get(seam).a, session.document().get(seam).b}) {
             const sim::PanelMesh* panel = session.shownMesh().find(side.panel);
             const auto i = static_cast<std::size_t>(panel - session.shownMesh().panels.data());
             const sim::EdgeParticles* along = panel->along(side.edge);

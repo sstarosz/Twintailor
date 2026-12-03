@@ -1,6 +1,7 @@
 #pragma once
 // The bar that opens on the table to type an edge's length: a caption naming
-// the edge, the number with its unit, where the shape also has a setting for the
+// the edge, the number with its unit, before it the parameter's name where the
+// length is a parameter alone ("hem =", which is what is typed), where the shape also has a setting for the
 // edge (a rectangle's width) a list that says which of the two is typed ("Edge
 // only", "Shape's width"), and apply and cancel. A problem with what is typed is
 // said on a line under it, and Enter waits until there is none.
@@ -66,6 +67,7 @@ private:
 
     std::optional<session::Outcome::LengthField> what_;
     QLabel* caption_ = nullptr;
+    QLabel* named_ = nullptr;  // "hem =", for a length that is a parameter alone
     ValueField* field_ = nullptr;
     QComboBox* scope_ = nullptr;
     QToolButton* apply_ = nullptr;

@@ -35,6 +35,14 @@
 
 namespace twintailor {
 
+// An edge of a panel. The panel is named too, because an instance shows its
+// source's edges under the same names.
+struct PanelEdge {
+    PanelId panel;
+    EdgeRef edge;
+    friend bool operator==(const PanelEdge&, const PanelEdge&) = default;
+};
+
 // A named dimension. New properties (unit, description, limits, presets ...)
 // are added here.
 struct Parameter {
@@ -82,14 +90,6 @@ inline constexpr double defaultParticleDistance = 2.0;
 inline constexpr double finestParticleDistance = 0.5;
 inline constexpr double coarsestParticleDistance = 5.0;
 
-// One side of a seam: an edge of a panel. The panel is named too, because an
-// instance shows its source's edges under the same names.
-struct SeamSide {
-    PanelId panel;
-    EdgeRef edge;
-    friend bool operator==(const SeamSide&, const SeamSide&) = default;
-};
-
 // Two edges sewn together. The edges are named, so the seam follows them
 // through every later change of shape; they need not be the same length
 // (the longer one is eased or gathered onto the shorter).
@@ -102,8 +102,8 @@ struct SeamSide {
 // A seam that is off holds nothing: the cloth has no stitches of it. It is a
 // seam all the same, which a panel grows away from and an instance gets.
 struct Seam {
-    SeamSide a;
-    SeamSide b;
+    PanelEdge a;
+    PanelEdge b;
     bool reversed = false;
     bool on = true;
 };

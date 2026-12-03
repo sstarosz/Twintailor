@@ -297,7 +297,7 @@ void Outliner::show(const Document& doc, const Result& shapes, std::optional<Pan
     for (const SeamId id : doc.seams()) {
         const Seam& sewn = doc.get(id);
         signature += "|s" + std::to_string(id.value) + nameOf(Reference(sewn.a.edge), doc) + nameOf(Reference(sewn.b.edge), doc);
-        for (const SeamSide& side : {sewn.a, sewn.b}) signature += doc.contains(side.panel) ? doc.get(side.panel).name : "?";
+        for (const PanelEdge& side : {sewn.a, sewn.b}) signature += doc.contains(side.panel) ? doc.get(side.panel).name : "?";
         if (!sewn.on) signature += "o";
     }
     // Rows the user has been typing in, or has selected, are not as the document has them.
@@ -331,7 +331,7 @@ void Outliner::show(const Document& doc, const Result& shapes, std::optional<Pan
     }
     for (const SeamId id : doc.seams()) {
         const Seam& sewn = doc.get(id);
-        const auto side = [&](const SeamSide& s) {
+        const auto side = [&](const PanelEdge& s) {
             return doc.contains(s.panel) ? doc.get(s.panel).name : std::string("?");
         };
         auto* item = new QTreeWidgetItem(seams_, {QString::fromStdString(side(sewn.a) + "  ↔  " + side(sewn.b))});

@@ -37,6 +37,9 @@ private:
 // The number, if the formula is nothing but a number typed in; empty if it
 // refers to a parameter or computes anything.
 std::optional<double> asNumber(const Expr& expr);
+// The parameter, if the formula is nothing but its name: then a number typed for
+// the field can be the parameter's value, and the link stays.
+std::optional<Param> asParameter(const Expr& expr);
 
 Expr operator+(const Expr& a, const Expr& b);
 Expr operator-(const Expr& a, const Expr& b);

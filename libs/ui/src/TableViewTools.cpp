@@ -148,7 +148,7 @@ void TableView::pressWithTool(QPointF screen, bool snapping) {
         offer_.reset();
         if (!offer) break;
         if (offer->edge) {
-            const SeamSide side{offer->panel, *offer->edge};
+            const PanelEdge side{offer->panel, *offer->edge};
             if (tool_ == Tool::Curve) emit gestured(session::BendEdge{side.panel, side.edge});
             if (tool_ == Tool::Length) emit gestured(session::EditLength{side.panel, side.edge, true});
             if (tool_ == Tool::Mirror) emit gestured(session::MirrorAcross{side.panel, side.edge});

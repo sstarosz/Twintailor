@@ -274,7 +274,7 @@ struct Legs {
         return panel;
     }
     // Whether a seam joins these two sides, in this order.
-    bool sewn(const SeamSide& a, const SeamSide& b, bool reversed = false) const {
+    bool sewn(const PanelEdge& a, const PanelEdge& b, bool reversed = false) const {
         for (SeamId id : doc.seams())
             if (doc.get(id).a == a && doc.get(id).b == b && doc.get(id).reversed == reversed) return true;
         return false;

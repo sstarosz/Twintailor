@@ -56,6 +56,7 @@ class QPainter;
 #include "twintailor/session/TableSeams.h"
 #include "twintailor/sim/Mesh.h"
 #include "twintailor/ui/LengthCard.h"
+#include "twintailor/ui/NameCard.h"
 #include "twintailor/ui/Shelf.h"
 
 namespace twintailor::ui {
@@ -68,7 +69,7 @@ public:
     // `selected` is the panel with handles and gizmo; `others` are panels selected with it.
     void show(const Document& doc, const Result& shapes, std::optional<PanelId> selected, const std::vector<session::PanelCorner>& corners, Tool tool,
               const std::vector<PanelId>& others = {}, const std::vector<SeamId>& seams = {},
-              session::SelectionMode mode = session::SelectionMode::Panel, const std::vector<SeamSide>& edges = {});
+              session::SelectionMode mode = session::SelectionMode::Panel, const std::vector<PanelEdge>& edges = {});
     // The cloth mesh to draw over the panels, or none. The table keeps a share of it.
     void setMesh(std::shared_ptr<const sim::ClothMesh> mesh);
     bool meshShown() const { return mesh_ != nullptr; }
@@ -86,11 +87,18 @@ public:
     void fit();     // every panel in view
     // Whether the grid is drawn; snapping to it with Ctrl works either way.
     void setGridShown(bool shown);
+    // Whether every edge of every panel shows its length, or only those of the chosen panel and the selected edges.
+    void setLengthsShown(bool shown);
+    bool lengthsShown() const { return lengthsShown_; }
     bool gridShown() const { return gridShown_; }
     // For tests: the grid's step as written in the corner, where the length
     // labels were last painted, and the links between the ends of each seam.
     QString gridKey() const;
     const std::vector<std::pair<QRectF, EdgeRef>>& lengthLabels() const { return lengthLabels_; }
+    // The lengths painted beside the edges of the other panels, and in the edge mode of all of them; and the
+    // total of the selected edges, when there are several.
+    const std::vector<std::pair<QRectF, PanelEdge>>& edgeLabels() const { return edgeLabels_; }
+    const std::optional<QRectF>& edgeTotal() const { return edgeTotal_; }
     const std::vector<std::pair<QRectF, LineRef>>& lineLabels() const { return lineLabels_; }
     std::vector<std::pair<Vec2, Vec2>> seamLinks() const;
     // With the Sew tool, the first edge clicked and the pointer over a second:
@@ -106,7 +114,7 @@ public:
     // Where the ring is that shows which corner or handle a press would take hold of.
     std::optional<QPointF> ringed() const { return offered_; }
     // The edge a click would take in the edge mode.
-    std::optional<SeamSide> pointedEdge() const { return pointedEdge_; }
+    std::optional<PanelEdge> pointedEdge() const { return pointedEdge_; }
     // What letting go of the box held on the table would select, which is lit while it is held.
     // Empty with no box, and for one that would change nothing.
     std::optional<session::Gesture> boxTakes() const;
@@ -125,6 +133,14 @@ public:
     // The length being typed, while the bar is open; the window closes the bar when what it is for is gone.
     const std::optional<session::Outcome::LengthField>& lengthBeingTyped() const { return typing_; }
     void closeLength();
+    // A length just named is asked for a better name, in a bar by its label. The window renames it (nameChosen),
+    // or says why it cannot (showNameProblem) and the bar stays; keeping the name (Escape, a click elsewhere)
+    // is nameKept. closeName closes the bar when the window took the name.
+    void nameLength(const session::Outcome::NameField& what);
+    void closeName();
+    void showNameProblem(const QString& problem) { nameCard_->showProblem(problem); }
+    QLineEdit* nameEditor() const { return nameCard_ && nameCard_->isOpen() ? nameCard_->field() : nullptr; }
+    NameCard* nameCard() const { return nameCard_; }
     // Shows which end is kept as the document has it: the click on an anchor does not change what is
     // shown by itself, since the change may be refused.
     void showKeeping(SetLength::Keeping keeping);
@@ -152,6 +168,8 @@ signals:
     void lengthEdited(twintailor::OpId operation, twintailor::FieldId field, const QString& text);
     void lengthCommitted(twintailor::OpId operation, twintailor::FieldId field, const QString& text);
     void lengthCancelled();
+    void nameChosen(twintailor::Param parameter, const QString& name);
+    void nameKept();
     void keepingChosen(twintailor::OpId operation, twintailor::SetLength::Keeping keeping);
     // The table painted itself, which took that long (View > Frame times).
     void painted(double milliseconds);
@@ -188,7 +206,7 @@ private:
         // start then end) cannot be dragged; empty when it can.
         std::vector<std::string> cornerLocks;
         std::vector<std::pair<std::string, std::string>> handleLocks;
-        // Selected panel only: its edges' lengths, each with the formula that sets it, if one does.
+        // Its edges' lengths, each with the formula that sets it, if one does, and the parameters that read it.
         std::vector<session::EdgeLength> lengths;
         std::vector<session::LineLength> lineLengths;  // and those of its lines
         friend bool operator==(const Drawn&, const Drawn&) = default;
@@ -267,6 +285,9 @@ private:
     void paintCorners(QPainter& painter, bool selectedStay) const;
     // The selected edges, and over them the one a click would take, or those a box would.
     void paintEdges(QPainter& painter, const std::optional<Held>& box) const;
+    // In the edge mode: the length of each selected edge beside it, and beside the last the total of them all.
+    // The lengths of the edges of every panel, but where `chosenIsLabelled` the chosen panel's, which are drawn already.
+    void paintEdgeLengths(QPainter& painter, std::vector<QRectF>& taken, bool chosenIsLabelled);
     void paintPointedSeams(QPainter& painter) const;
     // The seams drawn brighter: the one a click would take, one pointed at in a dock, and those a box would take.
     std::vector<const session::TableSeam*> pointedSeams() const;
@@ -278,9 +299,12 @@ private:
     // `locked` says why when it is one that cannot be dragged.
     std::optional<Grab> grabAt(QPointF screen, std::string& locked) const;
     std::optional<EdgeRef> edgeAt(QPointF screen) const;
+    // The edge whose length is painted where the point is, when it is not the chosen panel's own label.
+    std::optional<PanelEdge> edgeLabelAt(QPointF screen) const;
     Vec2 snapped(Vec2 point, bool snapping) const;
     double gridStep() const;
     bool gridShown_ = true;
+    bool lengthsShown_ = true;
     // The table's floor: the background and the grid. Drawn once and painted
     // again as long as the view does not move. Its hundreds of lines cost more
     // than everything else on the table together (16 ms on a 4K table), and
@@ -306,12 +330,16 @@ private:
     std::optional<SeamId> lit_;      // the seam pointed at in a dock (lightSeam)
     std::vector<session::TableCorner> allCorners_;  // every corner, in the corner mode only
     std::vector<session::TableEdge> edges_;         // every edge, in the edge mode only
-    std::vector<SeamSide> chosenEdges_;
-    std::optional<SeamSide> pointedEdge_;
+    std::vector<PanelEdge> chosenEdges_;
+    std::optional<PanelEdge> pointedEdge_;
     // Where the length labels were painted, for a double-click on one.
     std::vector<std::pair<QRectF, EdgeRef>> lengthLabels_;
     std::vector<std::pair<QRectF, LineRef>> lineLabels_;  // and of the distance between the ends of a line
+    std::optional<QRectF> edgeTotal_;  // where the total of the selected edges was painted: a click on it takes nothing
+    std::vector<std::pair<QRectF, PanelEdge>> edgeLabels_;  // where the other lengths were painted: a click on one keeps the selection
     LengthCard* card_ = nullptr;
+    NameCard* nameCard_ = nullptr;
+    std::optional<session::Outcome::NameField> naming_;  // the length being asked a name for, while its bar is open
     std::optional<session::Outcome::LengthField> typing_;  // the length being typed, while the bar is open
     Pattern ghost_;                                        // the panel as it was when the bar opened
     // The three places on the edge being typed where an end can be kept, and where to click on them
@@ -328,6 +356,7 @@ private:
     std::optional<SetLength::Keeping> anchorAt(QPointF screen) const;
     void paintLengthEdit(QPainter& p);
     void placeEditor();  // by the label of the edge being typed, once the labels have places
+    void placeNameCard();  // under the label of the edge being named
     std::optional<PanelId> selected_;
     std::vector<session::PanelCorner> corners_;
     std::vector<PanelId> others_;  // selected with `selected_`: drawn as selected
@@ -363,7 +392,7 @@ private:
     std::optional<Offer> offer_;          // what the pointer is over
     std::optional<Vec2> drawFrom_;        // Rectangle, Circle: where the drag began, on the table
     struct SewStart {
-        SeamSide side;
+        PanelEdge side;
         double along;  // where on the edge it was clicked
     };
     std::optional<SewStart> sewFrom_;     // Sew: the first edge

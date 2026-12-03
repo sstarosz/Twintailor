@@ -41,6 +41,16 @@ TEST_CASE("unit literals are centimetres")
     EXPECT_NEAR((2.5_cm + 5_mm), (3.0), "mixed");
 }
 
+TEST_CASE("a formula that is nothing but a parameter's name says which parameter")
+{
+    Document doc;
+    const Param hem = doc.add(Parameter{.name = "hem", .value = 30});
+    EXPECT((asParameter(Expr(hem)) == hem), "hem alone is hem");
+    EXPECT((!asParameter(Expr(hem) / 2) && !asParameter(Expr(30))), "a formula over it, or a number, is not");
+    const std::variant<Expr, TextError> parsed = parseExpr("hem", doc);
+    EXPECT((std::holds_alternative<Expr>(parsed) && asParameter(std::get<Expr>(parsed)) == hem), "typed by its name, it is hem");
+}
+
 TEST_CASE("negative numbers stay numbers")
 {
     EXPECT((asNumber(-Expr(7.5)).has_value() && *asNumber(-Expr(7.5)) == -7.5), "-7.5 is a plain number");

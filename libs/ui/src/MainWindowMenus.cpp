@@ -109,6 +109,12 @@ void MainWindow::buildMenus() {
     grid->setCheckable(true);
     grid->setChecked(table_->gridShown());
     connect(grid, &QAction::triggered, this, [this](bool on) { table_->setGridShown(on); });
+    QAction* lengths = view->addAction("Lengths on the table");
+    lengths->setObjectName("tableLengths");
+    lengths->setCheckable(true);
+    lengths->setChecked(table_->lengthsShown());
+    lengths->setToolTip("Writes the length of every edge of every panel beside it. Off, only the chosen panel and the selected edges show theirs.");
+    connect(lengths, &QAction::triggered, this, [this](bool on) { table_->setLengthsShown(on); });
     view->addAction(shelf_->mesh());
     view->addSeparator();
     // For finding what is slow: the frames as this window and this screen have them.

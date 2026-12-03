@@ -15,8 +15,8 @@ std::vector<TableEdge> tableEdges(const Document& doc, const Result& shapes) {
     return edges;
 }
 
-std::optional<SeamSide> edgeAt(std::span<const TableEdge> edges, Vec2 at, double reach) {
-    std::optional<SeamSide> nearest;
+std::optional<PanelEdge> edgeAt(std::span<const TableEdge> edges, Vec2 at, double reach) {
+    std::optional<PanelEdge> nearest;
     double off = reach;
     for (const TableEdge& edge : edges)
         for (std::size_t i = 1; i < edge.along.size(); ++i)
@@ -24,8 +24,8 @@ std::optional<SeamSide> edgeAt(std::span<const TableEdge> edges, Vec2 at, double
     return nearest;
 }
 
-std::vector<SeamSide> edgesIn(std::span<const TableEdge> edges, Vec2 corner, Vec2 opposite) {
-    std::vector<SeamSide> taken;
+std::vector<PanelEdge> edgesIn(std::span<const TableEdge> edges, Vec2 corner, Vec2 opposite) {
+    std::vector<PanelEdge> taken;
     for (const TableEdge& edge : edges)
         if (reaches(edge.along, corner, opposite)) taken.push_back(edge.side);
     return taken;
