@@ -18,7 +18,8 @@
 namespace twintailor::session {
 
 struct TableSeam {
-    // A sewn edge where the table has it, as points from its start to its end.
+    // A sewn edge where the table has it, as points from its start to its end. A seam's sides come in the order of its
+    // lists: the edges of its first side, then those of its second.
     struct Side {
         PanelId panel;
         std::vector<Vec2> along;
@@ -26,7 +27,9 @@ struct TableSeam {
     };
     SeamId seam;
     std::vector<Side> sides;  // those whose edge is there: a broken seam may have one, or none
-    std::vector<std::pair<Vec2, Vec2>> links;  // two, between the ends that meet; none while the seam is broken
+    // Two between the ends that meet, and one for each place where an edge ends on a side that has several: each from
+    // that place to the place on the other side that meets it; none while the seam is broken.
+    std::vector<std::pair<Vec2, Vec2>> links;
     bool on = true;                            // Seam::on
     friend bool operator==(const TableSeam&, const TableSeam&) = default;
 };

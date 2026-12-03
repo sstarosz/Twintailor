@@ -137,22 +137,22 @@ void Document::setParticleDistance(PanelId panel, std::optional<double> cm) { en
 
 void Document::remove(PanelId panel) {
     if (drop(panels_, panel) == 0) unknown("panel");
-    std::erase_if(seams_, [&](const SeamEntry& e) { return e.seam.a.panel == panel || e.seam.b.panel == panel; });
+    std::erase_if(seams_, [&](const SeamEntry& e) { return e.seam.sews(panel); });
 }
 
 // ---- Seams ------------------------------------------------------------------
 
 SeamId Document::add(Seam seam) {
-    entry(seam.a.panel);  // throws if unknown
-    entry(seam.b.panel);
+    for (const SeamEdge& side : seam.a) entry(side.edge.panel);  // throws if unknown
+    for (const SeamEdge& side : seam.b) entry(side.edge.panel);
     const SeamId id{nextId_++};
     seams_.push_back({id, std::move(seam)});
     return id;
 }
 
 void Document::set(SeamId seam, Seam value) {
-    entry(value.a.panel);  // throws if unknown
-    entry(value.b.panel);
+    for (const SeamEdge& side : value.a) entry(side.edge.panel);  // throws if unknown
+    for (const SeamEdge& side : value.b) entry(side.edge.panel);
     known(find(seams_, seam), "seam").seam = std::move(value);
 }
 
@@ -174,7 +174,7 @@ std::vector<SeamId> Document::sewAsSource(PanelId instance) {
     const auto sewnTo = [&](const PanelEdge& end, const EdgeRef& edge, PanelId other) {
         return std::ranges::any_of(seams_, [&](const SeamEntry& e) {
             const auto joins = [&](const PanelEdge& near, const PanelEdge& far) { return near == end && far.edge == edge && alike(far.panel, other); };
-            return joins(e.seam.a, e.seam.b) || joins(e.seam.b, e.seam.a);
+            return e.seam.simple() && (joins(e.seam.a.front().edge, e.seam.b.front().edge) || joins(e.seam.b.front().edge, e.seam.a.front().edge));
         });
     };
 
@@ -182,18 +182,19 @@ std::vector<SeamId> Document::sewAsSource(PanelId instance) {
     const std::vector<SeamEntry> before = seams_;  // adding to seams_ moves it
     for (const SeamEntry& entry : before) {
         const Seam& seam = entry.seam;
-        const bool fromA = seam.a.panel == source, fromB = seam.b.panel == source;
+        if (!seam.simple()) continue;  // a seam of several edges to several is not followed
+        const bool fromA = seam.a.front().edge.panel == source, fromB = seam.b.front().edge.panel == source;
         if (!fromA && !fromB) continue;
         Seam copy = seam;
         if (fromA && fromB) {
-            copy.a.panel = copy.b.panel = instance;
+            copy.a.front().edge.panel = copy.b.front().edge.panel = instance;
             const bool there = std::ranges::any_of(seams_, [&](const SeamEntry& e) {
-                return (e.seam.a == copy.a && e.seam.b == copy.b) || (e.seam.a == copy.b && e.seam.b == copy.a);
+                return e.seam.simple() && ((e.seam.a == copy.a && e.seam.b == copy.b) || (e.seam.a == copy.b && e.seam.b == copy.a));
             });
             if (there) continue;
         } else {
-            PanelEdge& mine = fromA ? copy.a : copy.b;
-            PanelEdge& theirs = fromA ? copy.b : copy.a;
+            PanelEdge& mine = (fromA ? copy.a : copy.b).front().edge;
+            PanelEdge& theirs = (fromA ? copy.b : copy.a).front().edge;
             const PanelId neighbour = theirs.panel;
             mine.panel = instance;
             if (sewnTo(mine, theirs.edge, neighbour)) continue;

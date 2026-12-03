@@ -2,6 +2,7 @@
 #include "twintailor/sim/Layout.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <exception>
 #include <limits>
@@ -80,14 +81,12 @@ bool tooLongToMesh(const Outline& outline) {
     return false;
 }
 
-// `pieces` - 1 points spread evenly by length along a line, ends not included.
-std::vector<Vec2> spreadAlong(const std::vector<Vec2>& line, std::size_t pieces) {
+// Points along a line at each of these lengths from its start, which rise.
+std::vector<Vec2> pointsAtLengths(const std::vector<Vec2>& line, const std::vector<double>& targets) {
     std::vector<Vec2> points;
-    const double total = lengthOf(line);
     std::size_t segment = 1;
     double before = 0.0;  // length of the line up to line[segment - 1]
-    for (std::size_t k = 1; k < pieces; ++k) {
-        const double target = total * static_cast<double>(k) / static_cast<double>(pieces);
+    for (const double target : targets) {
         while (segment + 1 < line.size() && before + length(line[segment] - line[segment - 1]) < target) {
             before += length(line[segment] - line[segment - 1]);
             ++segment;
@@ -97,6 +96,23 @@ std::vector<Vec2> spreadAlong(const std::vector<Vec2>& line, std::size_t pieces)
         points.push_back(line[segment - 1] + (line[segment] - line[segment - 1]) * t);
     }
     return points;
+}
+
+// `pieces` - 1 points spread evenly by length along a line, ends not included.
+std::vector<Vec2> spreadAlong(const std::vector<Vec2>& line, std::size_t pieces) {
+    const double total = lengthOf(line);
+    std::vector<double> targets;
+    for (std::size_t k = 1; k < pieces; ++k) targets.push_back(total * static_cast<double>(k) / static_cast<double>(pieces));
+    return pointsAtLengths(line, targets);
+}
+
+// The points at these fractions of a line's length (0 to 1, rising), ends not included.
+std::vector<Vec2> pointsAtFractions(const std::vector<Vec2>& line, const std::vector<double>& fractions) {
+    const double total = lengthOf(line);
+    std::vector<double> targets;
+    targets.reserve(fractions.size());
+    for (const double fraction : fractions) targets.push_back(total * fraction);
+    return pointsAtLengths(line, targets);
 }
 
 // How far apart the panel's particles are: its own, or the default.
@@ -124,9 +140,12 @@ public:
         for (const SeamResult& sewn : shapes.seams) {
             if (!sewn.sewn() || !doc.contains(sewn.seam)) continue;
             const Seam& seam = doc.get(sewn.seam);
-            if (refused(seam.a.panel) || refused(seam.b.panel)) continue;
-            const std::size_t a = indexOf({seam.a.panel, seam.a.edge}, sewn.lengthA, distanceOf(doc, seam.a.panel, fallbackDistance));
-            const std::size_t b = indexOf({seam.b.panel, seam.b.edge}, sewn.lengthB, distanceOf(doc, seam.b.panel, fallbackDistance));
+            if (!seam.simple()) continue;  // Chains does those
+            const PanelEdge& sideA = seam.a.front().edge;
+            const PanelEdge& sideB = seam.b.front().edge;
+            if (refused(sideA.panel) || refused(sideB.panel)) continue;
+            const std::size_t a = indexOf({sideA.panel, sideA.edge}, sewn.lengthA, distanceOf(doc, sideA.panel, fallbackDistance));
+            const std::size_t b = indexOf({sideB.panel, sideB.edge}, sewn.lengthB, distanceOf(doc, sideB.panel, fallbackDistance));
             group_[root(a)] = root(b);
         }
         std::vector<double> longest(keys_.size(), 0.0), finest(keys_.size(), std::numeric_limits<double>::max());
@@ -170,11 +189,180 @@ private:
     std::vector<std::size_t> pieces_;
 };
 
+// The seams of several edges to several, worked out where their edges are cut.
+// Each side is laid along the seam in order, and cut where the other side's edges
+// end: from one such place to the next, one edge meets one edge, cut into as many
+// pieces on each, and the stitches pair those pieces. A seam of one edge to one
+// is not here: PieceCounts does it.
+class Chains {
+public:
+    // Particle k of a stretch is the edge's particle `first + step * k`, counting along the edge from its start.
+    struct End {
+        EdgeKey edge;
+        std::size_t first = 0;
+        int step = 1;
+        bool along = true;  // the seam runs from the edge's start to its end
+    };
+    struct Stretch {
+        SeamId seam;
+        End a, b;
+        std::size_t pieces = 1;
+    };
+
+    Chains(const Document& doc, const Result& shapes, double fallbackDistance, const std::vector<PanelId>& tooLarge) {
+        for (const SeamResult& sewn : shapes.seams) {
+            if (!sewn.sewn() || !doc.contains(sewn.seam)) continue;
+            const Seam& seam = doc.get(sewn.seam);
+            if (seam.simple() || sewn.lengthA < weld || sewn.lengthB < weld) continue;
+            const auto refused = [&](const SeamEdge& side) { return std::ranges::find(tooLarge, side.edge.panel) != tooLarge.end(); };
+            if (std::ranges::any_of(seam.a, refused) || std::ranges::any_of(seam.b, refused)) continue;
+            plan(doc, seam, sewn, fallbackDistance);
+        }
+    }
+
+    // The cuts along an edge, as fractions of its length from its start, ends not included; none when it is on no such seam.
+    const std::vector<double>* cutsOf(const EdgeKey& key) const {
+        const auto found = std::ranges::find(cuts_, key, &Cuts::edge);
+        return found == cuts_.end() ? nullptr : &found->between;
+    }
+    const std::vector<Stretch>& stretches() const { return stretches_; }
+
+private:
+    // A side laid along the seam: its edges in order, and the lengths they have.
+    struct Piece {
+        EdgeKey edge;
+        double length;
+        bool along;
+    };
+    // Where the two sides are cut together: how far along each, as a fraction of its own length, and which edge
+    // starts there on each (none, when the other side's edge is what ends there).
+    struct Break {
+        double a, b;
+        std::optional<std::size_t> startsA, startsB;
+    };
+    struct Cuts {
+        EdgeKey edge;
+        std::vector<double> between;
+    };
+    // An edge as it is built along the seam, from where the seam enters it.
+    struct Built {
+        EdgeKey edge;
+        bool along;
+        std::vector<double> at;  // fractions of the edge, in the order of the seam, ends included
+    };
+
+    static std::vector<Piece> laidAlong(const std::vector<SeamEdge>& side, const std::vector<double>& lengths, bool backToFront) {
+        std::vector<Piece> pieces;
+        pieces.reserve(side.size());
+        for (std::size_t i = 0; i < side.size(); ++i)
+            pieces.push_back({{side[i].edge.panel, side[i].edge.edge}, lengths[i], backToFront ? side[i].backwards : !side[i].backwards});
+        if (backToFront) std::ranges::reverse(pieces);
+        return pieces;
+    }
+
+    static std::vector<double> fractionsOf(const std::vector<Piece>& pieces, double total) {
+        std::vector<double> ends;  // where each piece ends
+        ends.reserve(pieces.size());
+        double sum = 0.0;
+        for (const Piece& piece : pieces) ends.push_back((sum += piece.length) / total);
+        return ends;
+    }
+
+    void plan(const Document& doc, const Seam& seam, const SeamResult& sewn, double fallbackDistance) {
+        // The start of one side meets the end of the other, unless the seam is reversed.
+        const std::vector<Piece> a = laidAlong(seam.a, sewn.partsA, false);
+        const std::vector<Piece> b = laidAlong(seam.b, sewn.partsB, !seam.reversed);
+        const std::vector<double> endsA = fractionsOf(a, sewn.lengthA), endsB = fractionsOf(b, sewn.lengthB);
+        double distance = std::numeric_limits<double>::max();
+        for (const std::vector<Piece>* side : {&a, &b})
+            for (const Piece& piece : *side) distance = std::min(distance, distanceOf(doc, piece.edge.panel, fallbackDistance));
+        const double together = 0.25 * distance / std::max(sewn.lengthA, sewn.lengthB);  // ends this near are one place
+
+        std::vector<Break> breaks{{0.0, 0.0, 0, 0}};
+        std::size_t i = 0, j = 0;  // the edges of each side that end next
+        while (i + 1 < a.size() || j + 1 < b.size()) {
+            const double nextA = i + 1 < a.size() ? endsA[i] : 2.0, nextB = j + 1 < b.size() ? endsB[j] : 2.0;
+            if (std::abs(nextA - nextB) < together) breaks.push_back({nextA, nextB, ++i, ++j});
+            else if (nextA < nextB) breaks.push_back({nextA, nextA, ++i, std::nullopt});
+            else breaks.push_back({nextB, nextB, std::nullopt, ++j});
+            breaks.back().a = std::max(breaks.back().a, breaks[breaks.size() - 2].a);  // the places rise
+            breaks.back().b = std::max(breaks.back().b, breaks[breaks.size() - 2].b);
+        }
+        breaks.push_back({1.0, 1.0, a.size(), b.size()});
+
+        std::vector<Built> built;
+        const auto build = [&](const Piece& piece) -> Built& {
+            const auto found = std::ranges::find(built, piece.edge, &Built::edge);
+            if (found != built.end()) return *found;
+            return built.emplace_back(piece.edge, piece.along, std::vector<double>{});
+        };
+        struct Placed {
+            std::size_t built, at;
+        };
+        std::vector<std::array<Placed, 2>> placed;  // for each stretch, where it starts on each side
+        std::vector<std::size_t> pieces;
+        std::size_t edgeA = 0, edgeB = 0;
+        for (std::size_t k = 0; k + 1 < breaks.size(); ++k) {
+            const Break& from = breaks[k];
+            const Break& to = breaks[k + 1];
+            if (from.startsA) edgeA = *from.startsA;
+            if (from.startsB) edgeB = *from.startsB;
+            // Where along its edge a stretch starts and ends, as a fraction of the edge's length in the order of the seam.
+            const auto within = [&](const std::vector<Piece>& side, const std::vector<double>& ends, std::size_t edge, double total, double at, bool starts, bool entered) {
+                if (entered) return starts ? 0.0 : 1.0;
+                const double before = edge == 0 ? 0.0 : ends[edge - 1];
+                const double span = side[edge].length / total;
+                return span > 0.0 ? std::clamp((at - before) / span, 0.0, 1.0) : 0.0;
+            };
+            const double a0 = within(a, endsA, edgeA, sewn.lengthA, from.a, true, from.startsA.has_value());
+            const double a1 = within(a, endsA, edgeA, sewn.lengthA, to.a, false, to.startsA.has_value());
+            const double b0 = within(b, endsB, edgeB, sewn.lengthB, from.b, true, from.startsB.has_value());
+            const double b1 = within(b, endsB, edgeB, sewn.lengthB, to.b, false, to.startsB.has_value());
+            const double lengthHere = std::max(std::abs(a1 - a0) * a[edgeA].length, std::abs(b1 - b0) * b[edgeB].length);
+            const std::size_t n = piecesOf(lengthHere, distance);
+            pieces.push_back(n);
+            std::array<Placed, 2> here{};
+            const std::array<const Piece*, 2> sides = {&a[edgeA], &b[edgeB]};
+            const std::array<double, 2> starts = {a0, b0}, ends = {a1, b1};
+            for (int side = 0; side < 2; ++side) {
+                Built& edge = build(*sides[side]);
+                here[side] = {static_cast<std::size_t>(&edge - built.data()), edge.at.empty() ? 0 : edge.at.size() - 1};
+                for (std::size_t m = edge.at.empty() ? 0 : 1; m <= n; ++m)
+                    edge.at.push_back(starts[side] + (ends[side] - starts[side]) * static_cast<double>(m) / static_cast<double>(n));
+            }
+            placed.push_back({here[0], here[1]});
+        }
+
+        // Each edge's own order, from its start to its end, where the seam runs against it.
+        for (Built& edge : built) {
+            if (!edge.along) std::ranges::reverse(edge.at);
+            for (double& at : edge.at) at = std::clamp(at, 0.0, 1.0);
+            if (!edge.along)
+                for (double& at : edge.at) at = 1.0 - at;  // they were fractions along the seam: from the edge's end
+            Cuts cut{edge.edge, {}};
+            for (std::size_t m = 1; m + 1 < edge.at.size(); ++m) cut.between.push_back(edge.at[m]);
+            cuts_.push_back(std::move(cut));
+        }
+        for (std::size_t k = 0; k < placed.size(); ++k) {
+            std::array<End, 2> ends;
+            for (std::size_t side = 0; side < 2; ++side) {
+                const Built& edge = built[placed[k][side].built];
+                const std::size_t last = edge.at.size() - 1;
+                ends[side] = edge.along ? End{edge.edge, placed[k][side].at, 1, true} : End{edge.edge, last - placed[k][side].at, -1, false};
+            }
+            stretches_.push_back({sewn.seam, ends[0], ends[1], pieces[k]});
+        }
+    }
+
+    std::vector<Cuts> cuts_;
+    std::vector<Stretch> stretches_;
+};
+
 struct Segment {
     uint32_t a, b;
 };
 
-PanelMesh meshPanel(PanelId panel, const Pattern& pattern, const Outline& outline, const PieceCounts& counts) {
+PanelMesh meshPanel(PanelId panel, const Pattern& pattern, const Outline& outline, const PieceCounts& counts, const Chains& chains) {
     const double d = outline.distance;
     PanelMesh mesh;
     mesh.panel = panel;
@@ -195,27 +383,29 @@ PanelMesh meshPanel(PanelId panel, const Pattern& pattern, const Outline& outlin
     struct Division {
         const OutlineEdge& side;
         std::size_t pieces;
+        const std::vector<double>* cuts;  // where a seam of several edges cuts it, if it is on one
     };
     std::vector<Division> divisions;
     std::size_t alongTheOutline = 0;
     for (const OutlineEdge& side : outline.edges) {
         const Edge& edge = *side.edge;
-        std::size_t pieces = counts.of({panel, edge.name});
+        const std::vector<double>* const cuts = chains.cutsOf({panel, edge.name});
+        std::size_t pieces = cuts ? cuts->size() + 1 : counts.of({panel, edge.name});
         if (pieces == 0) pieces = piecesOf(side.length, d);
-        if (side.closed) pieces = std::max(pieces, fewestRoundALoop);
+        if (side.closed && !cuts) pieces = std::max(pieces, fewestRoundALoop);
         alongTheOutline += pieces;
         if (alongTheOutline > mostAlongTheOutline) {
             mesh.problem = panelTooLarge;
             return mesh;
         }
-        divisions.push_back({side, pieces});
+        divisions.push_back({side, pieces, cuts});
     }
 
     // Then particles along each edge.
-    for (const auto& [side, pieces] : divisions) {
+    for (const auto& [side, pieces, cuts] : divisions) {
         const Edge& edge = *side.edge;
         EdgeParticles along{edge.name, {cornerPoint[edge.start]}};
-        for (const Vec2& point : spreadAlong(side.line, pieces)) {
+        for (const Vec2& point : cuts ? pointsAtFractions(side.line, *cuts) : spreadAlong(side.line, pieces)) {
             along.points.push_back(static_cast<uint32_t>(mesh.points.size()));
             mesh.points.push_back(point);
         }
@@ -349,11 +539,12 @@ ClothMesh meshOf(const Document& doc, const Result& shapes, MeshSettings setting
             if (side.closed) closed.push_back({result.panel, side.edge->name});
     }
     const PieceCounts counts(doc, shapes, settings.particleDistance, refused, closed);
+    const Chains chains(doc, shapes, settings.particleDistance, refused);
     for (std::size_t i = 0; i < shapes.panels.size(); ++i) {
         const PanelResult& result = shapes.panels[i];
         if (!doc.contains(result.panel) || doc.get(result.panel).construction) continue;
         if (result.pattern.edges.empty()) continue;
-        cloth.panels.push_back(meshPanel(result.panel, result.pattern, outlines[i], counts));
+        cloth.panels.push_back(meshPanel(result.panel, result.pattern, outlines[i], counts, chains));
         cloth.panels.back().anchor = anchorOf(doc.get(result.panel).arrangement, result.pattern);
     }
 
@@ -366,11 +557,13 @@ ClothMesh meshOf(const Document& doc, const Result& shapes, MeshSettings setting
         if (!sewn.sewn() || !doc.contains(sewn.seam)) continue;
         const Seam& seam = doc.get(sewn.seam);
         // Its edges are cut as when it is on (PieceCounts): switching it moves no particle.
-        if (!seam.on) continue;
-        const std::optional<uint32_t> a = indexOf(seam.a.panel), b = indexOf(seam.b.panel);
+        if (!seam.on || !seam.simple()) continue;
+        const PanelEdge& sideA = seam.a.front().edge;
+        const PanelEdge& sideB = seam.b.front().edge;
+        const std::optional<uint32_t> a = indexOf(sideA.panel), b = indexOf(sideB.panel);
         if (!a || !b) continue;
-        const EdgeParticles* alongA = cloth.panels[*a].along(seam.a.edge);
-        const EdgeParticles* alongB = cloth.panels[*b].along(seam.b.edge);
+        const EdgeParticles* alongA = cloth.panels[*a].along(sideA.edge);
+        const EdgeParticles* alongB = cloth.panels[*b].along(sideB.edge);
         if (!alongA || !alongB || alongA->points.size() != alongB->points.size()) continue;
         const std::size_t count = alongA->points.size();
         for (std::size_t i = 0; i < count; ++i) {
@@ -378,6 +571,33 @@ ClothMesh meshOf(const Document& doc, const Result& shapes, MeshSettings setting
             const uint32_t partner = alongB->points[seam.reversed ? i : count - 1 - i];
             if (*a == *b && alongA->points[i] == partner) continue;  // a shared corner is already one particle
             cloth.stitches.push_back({*a, alongA->points[i], *b, partner, sewn.seam, seam.reversed});
+        }
+    }
+    for (const Chains::Stretch& stretch : chains.stretches()) {
+        const auto seam = std::ranges::find(shapes.seams, stretch.seam, &SeamResult::seam);
+        if (seam == shapes.seams.end() || !doc.contains(stretch.seam) || !doc.get(stretch.seam).on) continue;
+        const std::optional<uint32_t> a = indexOf(stretch.a.edge.panel), b = indexOf(stretch.b.edge.panel);
+        if (!a || !b) continue;
+        const EdgeParticles* alongA = cloth.panels[*a].along(stretch.a.edge.edge);
+        const EdgeParticles* alongB = cloth.panels[*b].along(stretch.b.edge.edge);
+        if (!alongA || !alongB) continue;
+        // The fronts face opposite ways across it when both run the same way along their edges.
+        const bool reversed = stretch.a.along == stretch.b.along;
+        const auto at = [](const EdgeParticles& along, const Chains::End& end, std::size_t k) -> std::optional<uint32_t> {
+            const auto index = static_cast<std::ptrdiff_t>(end.first) + end.step * static_cast<std::ptrdiff_t>(k);
+            if (index < 0 || std::cmp_greater_equal(index, along.points.size())) return std::nullopt;
+            return along.points[static_cast<std::size_t>(index)];
+        };
+        for (std::size_t k = 0; k <= stretch.pieces; ++k) {
+            const std::optional<uint32_t> pointA = at(*alongA, stretch.a, k), pointB = at(*alongB, stretch.b, k);
+            if (!pointA || !pointB) break;
+            if (*a == *b && *pointA == *pointB) continue;  // a shared corner is already one particle
+            const Stitch next{*a, *pointA, *b, *pointB, stretch.seam, reversed};
+            // Where one stretch ends and the next begins, the same two particles may meet twice.
+            if (!cloth.stitches.empty() && cloth.stitches.back().seam == next.seam && cloth.stitches.back().panelA == next.panelA && cloth.stitches.back().pointA == next.pointA &&
+                cloth.stitches.back().panelB == next.panelB && cloth.stitches.back().pointB == next.pointB)
+                continue;
+            cloth.stitches.push_back(next);
         }
     }
     return cloth;

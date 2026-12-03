@@ -124,17 +124,36 @@ it is sewn to. It follows them by sharing their names, so there is nothing new t
 Change `waist` in Parameters, or double-click the edge's length on the table, and the edge and the band
 change together. Neither edge is locked more than any named length is (above).
 
-**Along several edges** (a collar stand along the neckline of a front and a back): name each edge
-(`front_neck`, `back_neck`), make the band `front_neck + back_neck + 1 cm` long, and add a point on the band's
-long edge (the Point tool) so that it has one piece for each edge. In that point's layer, type where it lies
-as a formula, `front_neck / (front_neck + back_neck)`: it stays where the two edges meet when they change. Then, in the
-edge mode, choose the edges they go on, in order, and then the band's pieces in the same order (Shift adds),
-and press S: each is sewn to its own, in one undo step. Choose each side from the same end; a seam that has the
-wrong ends meeting is twisted on its card.
+**Along several edges** (a waistband along the waists of the trousers' four panels, a collar stand along the
+neck edges of a front and a back that are both mirrored): name each edge (`front_neck`, `back_neck`), make
+the band as long as all of them, `front_neck + back_neck + 1 cm`, and sew its one edge to all of them at once
+(next section). The band stays one rectangle, with no point and no cut in it: the seam divides it where the
+edges meet, by their lengths, and follows them when they change.
+
+## Sewing edges to several edges
+
+A seam joins edges to edges: one side is one edge or several, and so is the other. Where an edge ends on one
+side, the other side has its place for it, by length, so a long edge is sewn to several short ones without
+being cut.
+
+1. In the edge mode (3), click the edge (or Shift-click the edges) of **one side**, in the order along the
+   seam, and press **S**. The help line says the side is taken. (Two edges selected make a seam at once, as
+   always, so a first side of two edges cannot be taken this way: choose it as the second side.)
+2. Shift-click the edges of the **other side**, in the order along the seam, and press **S** again. One seam is
+   made, in one undo step, and the help line says how many edges went to how many.
+
+Esc, or another tool, drops the first side. Its edges stay selected: Shift-click adds the other side's edges to
+them (a plain click unmarks them, and they are still the first side); the second side is the selected edges
+that are not of the first. The seam walks each side edge after edge, each as it lies
+on the table, and sews the ends that meet as the sides lie; if the wrong ends meet, press 4, click the seam
+and twist it on its card. The card lists every edge on the seam in its tooltip.
+
+An edge that is on a seam of several edges has no other seam, and the seam shows in 3D along every edge it
+has. A seam of several edges is not copied to an instance of its panel ("Sew as source"); sew those by hand.
 
 It does not follow an edge whose length comes from its shape (a free curve, an armhole dragged by hand): that
-cannot be named and driven. The band is made by hand for now; a tool that makes it in one go is
-a follow-up.
+cannot be named and driven. The band is made by hand for now (name, formula, one seam); a tool that does
+those steps in one go is a follow-up.
 
 ## What it does
 
@@ -379,11 +398,9 @@ a follow-up.
   stays marked only if it will stay selected, as with Shift or Ctrl.
 - **Selected edges** are thick and amber on the table, on one panel or on
   several. With two selected, the Sew tool's key (S) sews them as pieces lying
-  side by side meet; if the wrong ends meet, twist the seam on its card. With
-  four or more (an even number), S sews a chain: the first half are one side
-  and the second half the other, each chosen along the seam from the same end,
-  and the first of one is sewn to the first of the other, and so on, as one undo
-  step (see "A band along edges" below). With
+  side by side meet; if the wrong ends meet, twist the seam on its card. With one, or three or more, S takes them as
+  one side of a seam, and S again sews them to the edges chosen for the other side, as one seam ("Sewing edges to
+  several edges" above). With
   one selected, V curves it and shows its handles, M mirrors the panel across
   it (a straight edge), and the Length tool on the shelf opens its length to
   type. Delete does not remove an edge.

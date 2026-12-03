@@ -363,7 +363,7 @@ TEST_CASE("a piece whose cut is switched off is empty until the cut is switched 
     const OpRef<Cut> cut = doc.add(kept, Cut{.along = line.line(), .keep = Cut::Side::Right});
     const PanelId piece = doc.add(Panel{.name = "piece"});
     const OpRef<Offcut> offcut = doc.add(piece, Offcut{.of = cut});
-    const SeamId seam = doc.add(Seam{.a = {kept, cut.edge()}, .b = {piece, cut.edge()}});
+    const SeamId seam = doc.add(Seam::between({kept, cut.edge()}, {piece, cut.edge()}));
     const Result before = evaluate(doc);
     REQUIRE((before.ok() && before[seam].sewn()));
 
@@ -700,7 +700,7 @@ TEST_CASE("a mirrored pair of instances is sewn as its sources are, through ever
     doc.add(front, AdjustPoint{.corner = frontRect.topRight(), .dx = 5_cm, .dy = 0_cm});  // the two sides differ
     const PanelId back = doc.add(Panel{.name = "back"});
     const OpRef<Rect> backRect = doc.add(back, Rect{.width = 24_cm, .height = length});
-    const SeamId seam = doc.add(Seam{.a = {front, frontRect.right()}, .b = {back, backRect.left()}});
+    const SeamId seam = doc.add(Seam::between({front, frontRect.right()}, {back, backRect.left()}));
     const auto mirroredOf = [&](PanelId source) {
         const PanelId panel = doc.add(Panel{.name = "mirrored"});
         doc.add(panel, Instance{.source = source, .mirrored = true});
@@ -713,10 +713,10 @@ TEST_CASE("a mirrored pair of instances is sewn as its sources are, through ever
     // The corners a seam brings together: start meets end, unless it is reversed.
     const auto stitched = [&](const Result& result, SeamId id) {
         const Seam& sewn = doc.get(id);
-        const Pattern& a = result[sewn.a.panel];
-        const Pattern& b = result[sewn.b.panel];
-        const Edge& along = a.edge(sewn.a.edge);
-        const Edge& other = b.edge(sewn.b.edge);
+        const Pattern& a = result[sewn.a.front().edge.panel];
+        const Pattern& b = result[sewn.b.front().edge.panel];
+        const Edge& along = a.edge(sewn.a.front().edge.edge);
+        const Edge& other = b.edge(sewn.b.front().edge.edge);
         return std::vector<std::pair<CornerRef, CornerRef>>{
             {a.vertices[along.start].name, b.vertices[sewn.reversed ? other.start : other.end].name},
             {a.vertices[along.end].name, b.vertices[sewn.reversed ? other.end : other.start].name}};
@@ -741,7 +741,7 @@ TEST_CASE("seams follow their edges")
     OpRef<Rect> bandRect = doc.add(band, Rect{.width = waist, .height = 4_cm});
     PanelId skirt = doc.add(Panel{.name = "skirt"});
     OpRef<Rect> skirtRect = doc.add(skirt, Rect{.width = waist * 1.5, .height = 60_cm});
-    SeamId seam = doc.add(Seam{.a = {band, bandRect.bottom()}, .b = {skirt, skirtRect.top()}});
+    SeamId seam = doc.add(Seam::between({band, bandRect.bottom()}, {skirt, skirtRect.top()}));
 
     Result r = evaluate(doc);
     EXPECT((r.ok() && r.seams.size() == 1 && r[seam].sewn()), "the seam is sewn");
@@ -1308,4 +1308,57 @@ TEST_CASE("a measurement with an ease gives formulas its length with the ease: i
     EXPECT_NEAR((evaluate(doc)[panel].length(rect.top())), (27.0), "a share is of the length: 25 % less");
     EXPECT_NEAR((doc.get(calf).eased()), (27.0), "and the measurement says what it comes to");
     EXPECT_NEAR((doc.get(calf).length), (36.0), "while the length stays what was measured");
+}
+
+TEST_CASE("a seam of several edges to several has the length of each side and of each edge on it")
+{
+    // A band 40 cm long sewn along the tops of two panels, 25 and 15 cm wide.
+    Document doc;
+    const PanelId left = doc.add(Panel{.name = "left"});
+    const OpRef<Rect> leftRect = doc.add(left, Rect{.width = 25_cm, .height = 30_cm});
+    const PanelId right = doc.add(Panel{.name = "right"});
+    const OpRef<Rect> rightRect = doc.add(right, Rect{.width = 15_cm, .height = 30_cm});
+    const PanelId band = doc.add(Panel{.name = "band"});
+    const OpRef<Rect> bandRect = doc.add(band, Rect{.width = 40_cm, .height = 4_cm});
+    Seam seam;
+    seam.a = {SeamEdge{{band, bandRect.bottom()}}};
+    seam.b = {SeamEdge{{left, leftRect.top()}}, SeamEdge{{right, rightRect.top()}, true}};
+    const SeamId id = doc.add(seam);
+    const Result first = evaluate(doc);
+    const SeamResult& sewn = first[id];
+    CHECK(sewn.sewn());
+    CHECK(sewn.lengthA == 40.0);
+    CHECK(sewn.lengthB == 40.0);
+    CHECK(sewn.partsA == std::vector<double>{40.0});
+    CHECK(sewn.partsB == std::vector<double>{25.0, 15.0});
+
+    doc.set(rightRect, &Rect::width, 20_cm);
+    const Result second = evaluate(doc);
+    const SeamResult& wider = second[id];
+    CHECK((wider.lengthB == 45.0 && wider.partsB[1] == 20.0 && wider.lengthA == 40.0));
+}
+
+TEST_CASE("a seam of several edges is broken, not an error, if an edge is gone, is on it twice, or a side has none")
+{
+    Document doc;
+    const PanelId a = doc.add(Panel{.name = "a"});
+    const OpRef<Rect> ra = doc.add(a, Rect{.width = 20_cm, .height = 10_cm});
+    const PanelId b = doc.add(Panel{.name = "b"});
+    const OpRef<Rect> rb = doc.add(b, Rect{.width = 20_cm, .height = 10_cm});
+    const auto edge = [](PanelId panel, EdgeRef e) { return SeamEdge{{panel, e}}; };
+
+    Seam twice;
+    twice.a = {edge(a, ra.top()), edge(a, ra.bottom())};
+    twice.b = {edge(b, rb.top()), edge(a, ra.top())};
+    Seam none;
+    none.a = {edge(a, ra.top())};
+    Seam gone;
+    gone.a = {edge(a, ra.top()), edge(a, ra.bottom())};
+    gone.b = {edge(b, rb.top()), edge(b, EdgeRef{OpId(rb), 99})};
+    const SeamId twiceId = doc.add(twice), noneId = doc.add(none), goneId = doc.add(gone);
+    const Result result = evaluate(doc);
+    CHECK(result.ok());
+    CHECK((!result[twiceId].sewn() && result[twiceId].problem.contains("twice")));
+    CHECK((!result[noneId].sewn() && result[noneId].problem.contains("no edge")));
+    CHECK((!result[goneId].sewn() && result[goneId].problem.contains("no longer exists")));
 }

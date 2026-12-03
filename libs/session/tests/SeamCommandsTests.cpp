@@ -34,7 +34,7 @@ TEST_CASE("two edges are sewn once; the seam is twisted and removed by commands"
 {
     Two start;
     Editor editor(start.doc);
-    const Seam side{.a = {start.front, start.a.right()}, .b = {start.back, start.b.left()}};
+    const Seam side = Seam::between({start.front, start.a.right()}, {start.back, start.b.left()});
     const auto sewn = editor.run(AddSeam{side});
     REQUIRE(sewn.has_value());
     const auto again = editor.run(AddSeam{Seam{.a = side.b, .b = side.a}});
@@ -51,7 +51,7 @@ TEST_CASE("a panel is sewn when a seam joins it, and an edge when a seam joins t
     Two start;
     Document doc = start.doc;
     EXPECT((!sewn(doc, start.front) && !sewn(doc, PanelEdge{start.front, start.a.right()})), "nothing is sewn yet");
-    doc.add(Seam{.a = {start.front, start.a.right()}, .b = {start.back, start.b.left()}});
+    doc.add(Seam::between({start.front, start.a.right()}, {start.back, start.b.left()}));
     EXPECT((sewn(doc, start.front) && sewn(doc, start.back)), "both panels");
     EXPECT((sewn(doc, PanelEdge{start.back, start.b.left()}) && !sewn(doc, PanelEdge{start.back, start.b.right()})), "and only the edges joined");
 }
@@ -67,7 +67,7 @@ TEST_CASE("instances are sewn as their sources are; with nothing to add it says 
     const auto unsewn = editor.run(SewInstances{copies->panels});
     EXPECT((!unsewn && unsewn.error().find("without seams") != std::string::npos), "the sources have no seams");
 
-    REQUIRE(editor.run(AddSeam{Seam{.a = {start.front, start.a.right()}, .b = {start.back, start.b.left()}}}));
+    REQUIRE(editor.run(AddSeam{Seam::between({start.front, start.a.right()}, {start.back, start.b.left()})}));
     const auto sewn = editor.run(SewInstances{copies->panels});
     REQUIRE(sewn.has_value());
     EXPECT((sewn->seams == 1 && editor.document().seams().size() == 2), "sewn as the sources");
@@ -83,7 +83,7 @@ TEST_CASE("a seam is switched off and on, each as one undo step; sewing its edge
     const OpRef<Rect> first = doc.add(a, Rect{.width = 20_cm, .height = 30_cm});
     const PanelId b = doc.add(Panel{.name = "b", .at = {40, 0}});
     const OpRef<Rect> second = doc.add(b, Rect{.width = 20_cm, .height = 30_cm});
-    const SeamId seam = doc.add(Seam{.a = {a, first.right()}, .b = {b, second.left()}});
+    const SeamId seam = doc.add(Seam::between({a, first.right()}, {b, second.left()}));
     Editor editor(doc);
     REQUIRE(editor.run(SwitchSeam{seam, false}));
     EXPECT((!editor.document().get(seam).on), "off");
@@ -100,10 +100,52 @@ TEST_CASE("an instance's seam is copied off from a source's seam that is off")
     Document doc;
     const PanelId tube = doc.add(Panel{.name = "tube"});
     const OpRef<Rect> rect = doc.add(tube, Rect{.width = 30_cm, .height = 60_cm});
-    doc.add(Seam{.a = {tube, rect.left()}, .b = {tube, rect.right()}, .on = false});
+    Seam off = Seam::between({tube, rect.left()}, {tube, rect.right()});
+    off.on = false;
+    doc.add(off);
     const PanelId other = doc.add(Panel{.name = "other"});
     doc.add(other, Instance{.source = tube});
     const std::vector<SeamId> added = doc.sewAsSource(other);
     REQUIRE(added.size() == 1);
     EXPECT(!doc.get(added.front()).on, "sewn as its source is");
+}
+
+TEST_CASE("a seam of several edges to several is made in one command, and is refused for an edge twice, a side with none, or an edge that has another seam")
+{
+    Document doc;
+    const PanelId left = doc.add(Panel{.name = "left"});
+    const OpRef<Rect> leftRect = doc.add(left, Rect{.width = 20_cm, .height = 30_cm});
+    const PanelId right = doc.add(Panel{.name = "right", .at = {30, 0}});
+    const OpRef<Rect> rightRect = doc.add(right, Rect{.width = 20_cm, .height = 30_cm});
+    const PanelId band = doc.add(Panel{.name = "band", .at = {0, 40}});
+    const OpRef<Rect> bandRect = doc.add(band, Rect{.width = 40_cm, .height = 4_cm});
+    Editor editor(doc);
+    const PanelEdge bandBottom{band, bandRect.bottom()}, leftTop{left, leftRect.top()}, rightTop{right, rightRect.top()};
+
+    Seam chain = Seam::between(bandBottom, leftTop);
+    chain.b.push_back(SeamEdge{rightTop});
+    const auto made = editor.run(AddSeam{chain});
+    REQUIRE(made.has_value());
+    EXPECT((editor.document().get(made->seam) == chain && sewn(editor.document(), rightTop) && sewn(editor.document(), right)), "one seam, with all its edges, which the panels know");
+
+    Seam twice = Seam::between({left, leftRect.left()}, {left, leftRect.left()});
+    const auto refusedTwice = editor.run(AddSeam{twice});
+    EXPECT((!refusedTwice && refusedTwice.error().contains("once")), "an edge on both sides is refused");
+    Seam none;
+    none.a = {SeamEdge{{left, leftRect.left()}}};
+    const auto refusedNone = editor.run(AddSeam{none});
+    EXPECT((!refusedNone && refusedNone.error().contains("each side")), "a side with no edge is refused");
+
+    Seam again;
+    again.a = chain.b;
+    again.b = chain.a;
+    const auto refusedAgain = editor.run(AddSeam{again});
+    EXPECT((!refusedAgain && refusedAgain.error().contains("already sewn")), "the same seam the other way round is sewn already");
+
+    const auto taken = editor.run(AddSeam{Seam::between(leftTop, {right, rightRect.left()})});
+    EXPECT((!taken && taken.error().contains("no other seam")), "an edge of a seam of several cannot also be in a seam of its own");
+    Seam another = Seam::between({left, leftRect.left()}, {right, rightRect.right()});
+    another.b.push_back(SeamEdge{rightTop});
+    const auto takenByChain = editor.run(AddSeam{another});
+    EXPECT((!takenByChain && takenByChain.error().contains("no other seam") && editor.document().seams().size() == 1), "nor in another seam of several");
 }

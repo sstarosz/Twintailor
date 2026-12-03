@@ -2,7 +2,9 @@
 
 #include <format>
 
+#include "twintailor/core/Find.h"
 #include "twintailor/core/Text.h"
+#include "OnTable.h"
 #include "Drags.h"
 #include "DraftingShared.h"
 #include "Symmetry.h"
@@ -15,7 +17,7 @@ Outcome Drafting::on(Session& session, const SewEdges& g) {
     Outcome outcome;
     const Document& doc = session.document();
     if (!doc.contains(g.a.panel) || !doc.contains(g.b.panel)) return outcome;
-    const Seam seam{.a = g.a, .b = g.b, .reversed = sewsReversed(g.aAlong, g.bAlong)};
+    const Seam seam = Seam::between(g.a, g.b, sewsReversed(g.aAlong, g.bAlong));
     const bool wereSelected = picked(g.a.panel, g.a.edge) && picked(g.b.panel, g.b.edge);
     if (const auto sewn = session.run(AddSeam{seam}); !sewn) refuse(outcome, sewn.error());
     else if (wereSelected) {
@@ -25,30 +27,73 @@ Outcome Drafting::on(Session& session, const SewEdges& g) {
     return outcome;
 }
 
-Outcome Drafting::on(Session& session, const SewChain& g) {
+namespace {
+
+// An edge where the table has it, from its start to its end; none if it is not there.
+std::optional<std::pair<Vec2, Vec2>> endsOnTable(const Session& session, const PanelEdge& side) {
+    const Result& shapes = session.editor().shapes();
+    const PanelResult* result = findBy(shapes.panels, side.panel, &PanelResult::panel);
+    if (!result || !session.document().contains(side.panel) || !result->pattern.contains(side.edge)) return std::nullopt;
+    const std::vector<Vec2> along = onTable(session.document().get(side.panel), result->pattern, result->pattern.edge(side.edge));
+    if (along.size() < 2) return std::nullopt;
+    return std::pair{along.front(), along.back()};
+}
+
+// The way a side runs on the table: an edge by itself runs from its start to its end; several, from the middle
+// of the first to the middle of the last, in the order they were chosen.
+Vec2 runOf(const std::vector<std::pair<Vec2, Vec2>>& ends) {
+    const auto middle = [](const std::pair<Vec2, Vec2>& e) { return (e.first + e.second) * 0.5; };
+    const Vec2 run = ends.size() == 1 ? ends.front().second - ends.front().first : middle(ends.back()) - middle(ends.front());
+    return length(run) < 1e-9 ? Vec2{1.0, 0.0} : run;
+}
+
+} // namespace
+
+Outcome Drafting::on(Session& session, const SewSides& g) {
     Outcome outcome;
-    const Document& doc = session.document();
-    const std::size_t each = g.edges.size() / 2;
-    if (g.edges.size() % 2 != 0 || each == 0) {
-        refuse(outcome, "A chain sews one side to the other: choose as many edges on the second side as on the first, then press Sew again.");
+    tool = Tool::Select;  // the next edges are chosen with the mouse
+    std::erase_if(firstSide_, [&](const PanelEdge& edge) { return !endsOnTable(session, edge); });
+    if (firstSide_.empty()) {
+        // The first side: these edges, as chosen.
+        firstSide_ = g.edges;
+        std::erase_if(firstSide_, [&](const PanelEdge& edge) { return !endsOnTable(session, edge); });
+        if (firstSide_.empty()) return outcome;
+        outcome.notice = std::format("{} as the first side. Now Shift-click the edges of the other side, in the order along the seam, and press S again. Esc starts again.",
+                                     firstSide_.size() == 1 ? "This edge is" : std::format("These {} edges are", firstSide_.size()));
         return outcome;
     }
-    for (std::size_t i = 0; i < g.edges.size(); ++i)
-        if (!doc.contains(g.edges[i].panel)) return outcome;
-        else if (std::ranges::contains(std::span(g.edges).first(i), g.edges[i])) {
-            refuse(outcome, "An edge can be chosen once. Choose each edge of the two sides once, then press Sew again.");
-            return outcome;
-        }
-    const Edit all = session.begin();  // however many, one undo step, and none if one is refused
-    for (std::size_t i = 0; i < each; ++i)
-        if (const auto sewn = session.run(all, AddSeam{Seam{.a = g.edges[i], .b = g.edges[each + i]}}); !sewn) {
-            session.cancel(all);
-            refuse(outcome, std::format("Nothing was sewn. Pair {} of {}: {}", i + 1, each, sewn.error()));
-            return outcome;
-        }
-    session.commit(all);
-    selection.edges.clear();  // the seams are what is there now
-    outcome.notice = std::format("Sewn: {} seams, the first edge of one side to the first of the other, and so on. If the wrong ends meet, press 4, click a seam and twist it on its card.", each);
+    std::vector<PanelEdge> second;
+    for (const PanelEdge& edge : g.edges)
+        if (!std::ranges::contains(firstSide_, edge) && endsOnTable(session, edge)) second.push_back(edge);
+    if (second.empty()) {
+        refuse(outcome, "Shift-click the edges of the other side, which are not of the first, and press S again. Esc starts again.");
+        return outcome;
+    }
+    // Each edge is walked as the side runs on the table; the sides are sewn start to end unless they run the same way.
+    const auto walked = [&](const std::vector<PanelEdge>& side, Vec2& run) {
+        std::vector<std::pair<Vec2, Vec2>> ends;
+        ends.reserve(side.size());
+        for (const PanelEdge& edge : side) ends.push_back(*endsOnTable(session, edge));
+        run = runOf(ends);
+        std::vector<SeamEdge> edges;
+        edges.reserve(side.size());
+        for (std::size_t i = 0; i < side.size(); ++i) edges.push_back({side[i], side.size() > 1 && dot(ends[i].second - ends[i].first, run) < 0.0});
+        return edges;
+    };
+    Vec2 runA, runB;
+    Seam seam;
+    seam.a = walked(firstSide_, runA);
+    seam.b = walked(second, runB);
+    seam.reversed = dot(runA, runB) > 0.0;
+    const std::size_t first = firstSide_.size();
+    if (const auto sewn = session.run(AddSeam{std::move(seam)}); !sewn) {
+        refuse(outcome, sewn.error());
+        return outcome;
+    }
+    firstSide_.clear();
+    selection.edges.clear();  // the seam is what is there now
+    outcome.notice = std::format("Sewn: {} {} to {} {}. If the wrong ends meet, press 4, click the seam and twist it on its card.", first, first == 1 ? "edge" : "edges",
+                                 second.size(), second.size() == 1 ? "edge" : "edges");
     return outcome;
 }
 

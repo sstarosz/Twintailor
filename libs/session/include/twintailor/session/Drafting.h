@@ -190,12 +190,15 @@ struct SewEdges {
     PanelEdge a, b;
     double aAlong = 0.0, bAlong = 1.0;
 };
-// Edges chosen on the table with the Sew tool, three or more: the first half are one side of a seam and the
-// second half the other, each side chosen along the seam from the same end. The first of one is sewn to the
-// first of the other, and so on, each as pieces lying side by side meet (start to end), as one undo step. A
-// leg shaped by points has several edges on a side; a band sewn to several panels has one piece for each.
-// Refused, with why, for an odd number, an edge chosen twice, or a pair that is sewn already: none is sewn.
-struct SewChain {
+// The Sew tool chosen while edges are selected, and the edges: sewing several to several, in two steps. Two
+// selected edges are one seam at once (SewEdges). Otherwise, with no first side yet, the selected edges (one, or
+// three or more) are the first side, in the order chosen along the seam; the help line asks for the other side,
+// to be Shift-clicked and to be sewn with the Sew tool again. Then the selected edges that are not of the first
+// side are the second side, and one seam (Seam of edges to edges) sews them, as one undo step. How each edge is
+// walked, and whether the seam sews start to start, follow from where the edges lie on the table, and are
+// twisted on the seam's card if wrong. Refused, with why, for an edge chosen on both sides, or for edges that
+// have another seam when a side has several.
+struct SewSides {
     std::vector<PanelEdge> edges;
 };
 // Whether such a seam sews start to start (Seam::reversed): both clicks were in
@@ -301,7 +304,7 @@ struct PlaceAgain {
 struct CancelDrag {};
 
 using Gesture = std::variant<SelectPanel, MovePanel, MoveCorner, MoveHandle, DrawRect, DrawCircle, PlaceRing, BendEdge, BendLineAt, MoveLineBend,
-                             DrawLine, EditLineLength, CutAway, SplitAt, MirrorAcross, NameLength, EditLength, UseShapeLength, RotatePanel, SelectCorners, SewEdges, SewChain, AddPointOn,
+                             DrawLine, EditLineLength, CutAway, SplitAt, MirrorAcross, NameLength, EditLength, UseShapeLength, RotatePanel, SelectCorners, SewEdges, SewSides, AddPointOn,
                              ScalePanel, MoveInSpace, TurnInSpace, AddBeside, DeletePanel, DeleteSelection, CopySelection, DuplicateSelection, PastePanel, SelectPanels,
                              SewAsSource, SelectEdges, SelectSeams, ChooseMode, MeasureAt, PlaceAgain, CancelDrag>;
 
@@ -376,8 +379,9 @@ public:
     const std::vector<SurfaceSpot>& spotsSoFar() const { return along_; }
     SelectionMode mode() const { return mode_; }
     // What the tool in use does to the selected edges as soon as it is chosen, for a window to
-    // hand back to handle(): Sew sews two; Curve, Length, Mirror and Measure act on one. Empty: nothing,
-    // and the tool waits for its clicks. `shapes` are the panels as they are now.
+    // hand back to handle(): Sew sews two, or takes one or several as a side (SewSides); Curve, Length, Mirror
+    // and Measure act on one. Empty: nothing, and the tool waits for its clicks. `shapes` are the panels as
+    // they are now.
     std::optional<Gesture> onSelectedEdges(const Result& shapes) const;
     // The panels Paste would copy, if any were copied. A new Drafting (a new
     // document) has none.
@@ -405,7 +409,7 @@ private:
     Outcome on(Session&, const MirrorAcross&);
     Outcome on(Session&, const NameLength&);
     Outcome on(Session&, const SewEdges&);
-    Outcome on(Session&, const SewChain&);
+    Outcome on(Session&, const SewSides&);
     Outcome on(Session&, const EditLength&);
     Outcome on(Session&, const EditLineLength&);
     Outcome on(Session&, const UseShapeLength&);
@@ -439,6 +443,8 @@ private:
     Edit dragIn(Session& session);
     void endDrag(Session& session);
     std::optional<Edit> dragged_, typed_;
+    // The edges of the first side of a seam, chosen with the Sew tool, while the second is being chosen.
+    std::vector<PanelEdge> firstSide_;
 
     // The new panels become the selection; the help line says how they were sewn.
     std::vector<PanelId> add(Session&, const DuplicatePanels&, Outcome&);

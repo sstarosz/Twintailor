@@ -68,15 +68,17 @@ void addSeams(Scene& scene, const session::Session& session, const SceneOptions&
     // The lines along both sewn edges, where the cloth has them.
     const auto edgesOf = [&](const Seam& seam, Colour colour, float width) {
         Lines edges{.points = {}, .colour = colour, .width = width * pixel, .lift = seamLift};
-        for (const PanelEdge& side : {seam.a, seam.b}) {
-            const sim::PanelMesh* panel = mesh.find(side.panel);
-            if (!panel || !session.panelShown(side.panel)) continue;
-            const auto i = static_cast<std::size_t>(panel - mesh.panels.data());
-            const sim::EdgeParticles* along = panel->along(side.edge);
-            if (!along || i >= positions.size() || positions[i].size() != panel->points.size()) continue;
-            for (std::size_t k = 1; k < along->points.size(); ++k)
-                edges.points.insert(edges.points.end(), {pointOf(positions[i][along->points[k - 1]]), pointOf(positions[i][along->points[k]])});
-        }
+        for (const std::vector<SeamEdge>* sides : {&seam.a, &seam.b})
+            for (const SeamEdge& part : *sides) {
+                const PanelEdge& side = part.edge;
+                const sim::PanelMesh* panel = mesh.find(side.panel);
+                if (!panel || !session.panelShown(side.panel)) continue;
+                const auto i = static_cast<std::size_t>(panel - mesh.panels.data());
+                const sim::EdgeParticles* along = panel->along(side.edge);
+                if (!along || i >= positions.size() || positions[i].size() != panel->points.size()) continue;
+                for (std::size_t k = 1; k < along->points.size(); ++k)
+                    edges.points.insert(edges.points.end(), {pointOf(positions[i][along->points[k - 1]]), pointOf(positions[i][along->points[k]])});
+            }
         return edges;
     };
     std::vector<Lines> selected;

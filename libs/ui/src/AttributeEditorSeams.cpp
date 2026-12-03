@@ -61,7 +61,7 @@ QString AttributeEditor::openShown(SeamId seam) const {
 void AttributeEditor::rebuildSeams(const Document& doc, const Result& shapes, std::optional<PanelId> own, const std::vector<SeamId>& selected) {
     std::vector<SeamId> mine;
     for (const SeamId id : doc.seams())
-        if (own ? doc.get(id).a.panel == *own || doc.get(id).b.panel == *own : std::ranges::contains(selected, id)) mine.push_back(id);
+        if (own ? doc.get(id).sews(*own) : std::ranges::contains(selected, id)) mine.push_back(id);
     const auto sewnOf = [&](SeamId id) -> const SeamResult* {
         for (const SeamResult& r : shapes.seams)
             if (r.seam == id) return &r;
@@ -74,6 +74,20 @@ void AttributeEditor::rebuildSeams(const Document& doc, const Result& shapes, st
     const auto panelName = [&](PanelId panel) {
         return doc.contains(panel) ? QString::fromStdString(doc.get(panel).name) : QString("A removed panel");
     };
+    // The panels along a side, each once, and its edges one to a line.
+    const auto panelsOf = [&](const std::vector<SeamEdge>& side) {
+        std::vector<PanelId> panels;
+        for (const SeamEdge& part : side)
+            if (!std::ranges::contains(panels, part.edge.panel)) panels.push_back(part.edge.panel);
+        QStringList names;
+        for (const PanelId panel : panels) names << panelName(panel);
+        return names.join(", ");
+    };
+    const auto edgesOf = [&](const std::vector<SeamEdge>& side) {
+        QStringList lines;
+        for (const SeamEdge& part : side) lines << edgeName(part.edge);
+        return lines.join("\n");
+    };
     // The words each card shows; the cards are made again only when they change.
     struct Shown {
         SeamId id;
@@ -85,15 +99,14 @@ void AttributeEditor::rebuildSeams(const Document& doc, const Result& shapes, st
     std::string signature = own ? std::to_string(own->value) : "-";
     for (const SeamId id : mine) {
         const Seam& seam = doc.get(id);
-        const bool swap = own && !(seam.a.panel == *own);  // this panel's edge first
-        const PanelEdge& here = swap ? seam.b : seam.a;
-        const PanelEdge& there = swap ? seam.a : seam.b;
+        const bool swap = own && !std::ranges::any_of(seam.a, [&](const SeamEdge& part) { return part.edge.panel == *own; });  // this panel's edges first
+        const std::vector<SeamEdge>& here = swap ? seam.b : seam.a;
+        const std::vector<SeamEdge>& there = swap ? seam.a : seam.b;
+        const bool itself = own && std::ranges::all_of(there, [&](const SeamEdge& part) { return part.edge.panel == *own; });
         const SeamResult* sewn = sewnOf(id);
         Shown row{.id = id,
-                  .partner = !own                  ? panelName(here.panel) + "  ↔  " + panelName(there.panel)
-                             : there.panel == *own ? QString("Itself")
-                                                   : panelName(there.panel),
-                  .about = edgeName(here) + "\nsewn to " + edgeName(there),
+                  .partner = !own ? panelsOf(here) + "  ↔  " + panelsOf(there) : itself ? QString("Itself") : panelsOf(there),
+                  .about = edgesOf(here) + "\nsewn to " + edgesOf(there),
                   .broken = sewn && !sewn->sewn(),
                   .reversed = seam.reversed,
                   .on = seam.on};

@@ -7,21 +7,30 @@
 namespace twintailor::session {
 
 bool sewn(const Document& doc, PanelId panel) {
-    return std::ranges::any_of(doc.seams(), [&](SeamId id) { return doc.get(id).a.panel == panel || doc.get(id).b.panel == panel; });
+    return std::ranges::any_of(doc.seams(), [&](SeamId id) { return doc.get(id).sews(panel); });
 }
 
 bool sewn(const Document& doc, const PanelEdge& side) {
-    return std::ranges::any_of(doc.seams(), [&](SeamId id) { return doc.get(id).a == side || doc.get(id).b == side; });
+    return std::ranges::any_of(doc.seams(), [&](SeamId id) { return doc.get(id).sews(side); });
 }
 
 std::expected<AddSeam::Done, std::string> AddSeam::apply(Document& doc, const Result&) const {
-    static_cast<void>(doc.get(seam.a.panel));  // both are there
-    static_cast<void>(doc.get(seam.b.panel));
+    if (seam.a.empty() || seam.b.empty()) return std::unexpected("A seam needs an edge on each side.");
+    std::vector<PanelEdge> edges;
+    for (const std::vector<SeamEdge>* side : {&seam.a, &seam.b})
+        for (const SeamEdge& part : *side) {
+            static_cast<void>(doc.get(part.edge.panel));  // it is there
+            if (std::ranges::contains(edges, part.edge)) return std::unexpected("An edge can be on a seam once: choose each edge of the two sides once.");
+            edges.push_back(part.edge);
+        }
     for (const SeamId id : doc.seams()) {
         const Seam& sewn = doc.get(id);
-        if (!((sewn.a == seam.a && sewn.b == seam.b) || (sewn.a == seam.b && sewn.b == seam.a))) continue;
-        return std::unexpected(sewn.on ? "These two edges are already sewn together."
-                                       : "These two edges have a seam already, which is switched off. Switch it on with the button on its card.");
+        if ((sewn.a == seam.a && sewn.b == seam.b) || (sewn.a == seam.b && sewn.b == seam.a))
+            return std::unexpected(sewn.on ? "These edges are already sewn together."
+                                           : "These edges have a seam already, which is switched off. Switch it on with the button on its card.");
+        // Where an edge is cut for one seam of several edges, a second seam would cut it differently.
+        if ((!seam.simple() || !sewn.simple()) && std::ranges::any_of(edges, [&](const PanelEdge& edge) { return sewn.sews(edge); }))
+            return std::unexpected("An edge of a seam of several edges has no other seam. Remove the other seam of the edge first, or sew each pair of edges on its own.");
     }
     return Done{doc.add(seam)};
 }

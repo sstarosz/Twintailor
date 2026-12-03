@@ -172,7 +172,7 @@ TEST_CASE("an open seam is lined along both edges; a closed one has no lines unl
     const PanelId right = doc.add(Panel{.name = "right"});
     const OpRef<Rect> rightRect = doc.add(right, Rect{.width = 20_cm, .height = 30_cm});
     doc.arrange(right, Arrangement{.placed = true, .at = {20, 100, 0}});
-    const SeamId seam = doc.add(Seam{.a = {left, leftRect.right()}, .b = {right, rightRect.left()}});
+    const SeamId seam = doc.add(Seam::between({left, leftRect.right()}, {right, rightRect.left()}));
     session::Session session(doc, session::Threading::OneStepPerAdvance);
     session.update();
     // The lines along the seams' edges: those drawn nearer than they are, and wide.
@@ -186,7 +186,7 @@ TEST_CASE("an open seam is lined along both edges; a closed one has no lines unl
     const auto alongBothEdges = [&](const Lines& lines) {
         std::vector<Point> expected;
         std::size_t segments = 0;
-        for (const PanelEdge& side : {session.document().get(seam).a, session.document().get(seam).b}) {
+        for (const PanelEdge& side : {session.document().get(seam).a.front().edge, session.document().get(seam).b.front().edge}) {
             const sim::PanelMesh* panel = session.shownMesh().find(side.panel);
             const auto i = static_cast<std::size_t>(panel - session.shownMesh().panels.data());
             const sim::EdgeParticles* along = panel->along(side.edge);
@@ -252,7 +252,7 @@ TEST_CASE("a seam the cloth could not close is lined in red; selected it stays a
     const PanelId right = doc.add(Panel{.name = "right"});
     const OpRef<Rect> rightRect = doc.add(right, Rect{.width = 20_cm, .height = 30_cm});
     doc.arrange(right, Arrangement{.placed = true, .at = {20, 30, 0}});
-    const SeamId seam = doc.add(Seam{.a = {left, leftRect.right()}, .b = {right, rightRect.left()}});
+    const SeamId seam = doc.add(Seam::between({left, leftRect.right()}, {right, rightRect.left()}));
     session::Session session(doc, session::Threading::OneStepPerAdvance);
     session.simulate(true);
     session.update();
@@ -313,7 +313,7 @@ TEST_CASE("an open seam joins each particle to the one it is sewn to, so that a 
         const PanelId right = doc.add(Panel{.name = "right"});
         const OpRef<Rect> rightRect = doc.add(right, Rect{.width = 20_cm, .height = 20_cm});
         doc.arrange(right, Arrangement{.placed = true, .at = {20, 100, 0}});
-        doc.add(Seam{.a = {left, leftRect.right()}, .b = {right, rightRect.left()}, .reversed = twisted});
+        doc.add(Seam::between({left, leftRect.right()}, {right, rightRect.left()}, twisted));
         session::Session session(doc, session::Threading::OneStepPerAdvance);
         session.update();
         std::vector<Lines> threads;
@@ -341,7 +341,7 @@ TEST_CASE("a hidden panel's side of a seam has no line")
     const OpRef<Rect> leftRect = doc.add(left, Rect{.width = 20_cm, .height = 30_cm});
     const PanelId right = doc.add(Panel{.name = "right"});
     const OpRef<Rect> rightRect = doc.add(right, Rect{.width = 20_cm, .height = 30_cm});
-    doc.add(Seam{.a = {left, leftRect.right()}, .b = {right, rightRect.left()}});
+    doc.add(Seam::between({left, leftRect.right()}, {right, rightRect.left()}));
     session::Session session(doc, session::Threading::OneStepPerAdvance);
     session.update();
     // The points of the seam's lines along its edges (wide) or between them (thin).
@@ -379,13 +379,13 @@ struct Bent {
         // Turned about the upright so that the edge it is sewn by stays at x = 0, z = 0.
         const double half = 5.0, deep = 10.0 * std::sin(60.0 * std::numbers::pi / 180.0);
         doc.arrange(side, Arrangement{.placed = true, .at = {half + apart, 100, -deep}, .turn = reversed ? 240.0 : 60.0});
-        doc.add(Seam{.a = {flat, a.right()}, .b = {side, reversed ? b.right() : b.left()}, .reversed = reversed});
+        doc.add(Seam::between({flat, a.right()}, {side, reversed ? b.right() : b.left()}, reversed));
         if (!lid) return;
         top = doc.add(Panel{.name = "top"});
         const OpRef<Rect> c = doc.add(top, Rect{.width = 20_cm, .height = 20_cm});
         const double lean = 10.0 * std::sin(45.0 * std::numbers::pi / 180.0);
         doc.arrange(top, Arrangement{.placed = true, .at = {-10, 110 + lean, lean}, .tilt = 45});
-        doc.add(Seam{.a = {flat, a.top()}, .b = {top, c.bottom()}});
+        doc.add(Seam::between({flat, a.top()}, {top, c.bottom()}));
     }
 };
 
@@ -587,4 +587,36 @@ TEST_CASE("a tape has its length written beside it, white; one along the skin ha
     EXPECT((sceneOf(session, {}).labels.empty() && sceneOf(session, {}).markers.empty()), "no tapes asked for, no words and no dots");
     EXPECT(sceneOf(session, {.litMeasurement = along}).labels.size() == 1, "the one pointed at, on its own");
     EXPECT(sceneOf(session, {.body = false, .measures = true}).labels.empty(), "with no body shown, none");
+}
+
+TEST_CASE("a seam of several edges is lined along every edge on it, and its threads go to the places they are sewn to")
+{
+    // A band above two panels, held apart: its lower edge is sewn along both tops.
+    Document doc;
+    const PanelId left = doc.add(Panel{.name = "left"});
+    const OpRef<Rect> leftRect = doc.add(left, Rect{.width = 20_cm, .height = 30_cm});
+    doc.arrange(left, Arrangement{.placed = true, .at = {-20, 100, 0}});
+    const PanelId right = doc.add(Panel{.name = "right"});
+    const OpRef<Rect> rightRect = doc.add(right, Rect{.width = 20_cm, .height = 30_cm});
+    doc.arrange(right, Arrangement{.placed = true, .at = {20, 100, 0}});
+    const PanelId band = doc.add(Panel{.name = "band"});
+    const OpRef<Rect> bandRect = doc.add(band, Rect{.width = 40_cm, .height = 6_cm});
+    doc.arrange(band, Arrangement{.placed = true, .at = {0, 140, 0}});
+    Seam chain = Seam::between({band, bandRect.bottom()}, {right, rightRect.top()});
+    chain.b.push_back(SeamEdge{{left, leftRect.top()}});
+    doc.add(chain);
+    session::Session session(doc, session::Threading::OneStepPerAdvance);
+    session.update();
+    std::size_t segments = 0;
+    for (const auto& [panel, edge] : {std::pair{band, bandRect.bottom()}, std::pair{left, leftRect.top()}, std::pair{right, rightRect.top()}})
+        segments += session.shownMesh().find(panel)->along(edge)->points.size() - 1;
+    const SceneOptions options{};
+    std::size_t lined = 0, threads = 0;
+    for (const Lines& lines : sceneOf(session, options).lines) {
+        if (lines.lift <= 0.0f) continue;
+        if (lines.width >= 2.0f) lined += lines.points.size() / 2;
+        else threads += lines.points.size() / 2;
+    }
+    EXPECT(lined == segments, "the three edges are lined, piece by piece");
+    EXPECT(threads == session.shownMesh().stitches.size(), "and there is a thread for each stitch");
 }

@@ -307,61 +307,110 @@ TEST_CASE("a band is a rectangle whose length uses the name of the edge it is se
     EXPECT((std::abs(changed.lengthA - 70.0) < 1e-6 && std::abs(changed.lengthB - 71.5) < 1e-6), "a new value for the name moves the top and the band together");
 }
 
-TEST_CASE("pieces of one side are sewn to pieces of the other, in the order chosen, in one undo step")
-{
-    // A leg's side shaped by a point at the knee is two edges on each panel, one above the other.
-    Document doc;
-    const PanelId front = doc.add(Panel{.name = "front"});
-    const OpRef<Rect> frontRect = doc.add(front, Rect{.width = 20_cm, .height = 30_cm});
-    const OpRef<AddPoint> frontKnee = doc.add(front, AddPoint{.at = {frontRect.right(), 0.5}});
-    const PanelId back = doc.add(Panel{.name = "back", .at = {30, 0}});
-    const OpRef<Rect> backRect = doc.add(back, Rect{.width = 20_cm, .height = 30_cm});
-    const OpRef<AddPoint> backKnee = doc.add(back, AddPoint{.at = {backRect.left(), 0.5}});
-    Session session(doc, Threading::OneStepPerAdvance);
-    Drafting drafting;
+namespace {
 
-    // The front's right side runs up and the back's left side runs down, so the lower piece of one is
-    // the lower of the other when both are chosen from the bottom.
-    const PanelEdge frontLower{front, frontRect.right()}, frontUpper{front, frontKnee.after(frontRect.right())};
-    const PanelEdge backUpper{back, backRect.left()}, backLower{back, backKnee.after(backRect.left())};
+// Chooses edges as a hand does in the edge mode, and presses Sew: what the window hands to handle().
+Outcome pressSew(Drafting& drafting, Session& session, const std::vector<PanelEdge>& chosen) {
     drafting.handle(session, ChooseMode{SelectionMode::Edge});
-    drafting.handle(session, SelectEdges{{frontLower, frontUpper, backLower, backUpper}});
+    drafting.handle(session, SelectEdges{chosen});
     drafting.use(Tool::Sew);
     const std::optional<Gesture> act = drafting.onSelectedEdges(session.editor().shapes());
-    REQUIRE((act && std::holds_alternative<SewChain>(*act)));
-    const std::uint64_t steps = session.editor().version();
-    const Outcome done = drafting.handle(session, *act);
-    REQUIRE((!done.refused && session.document().seams().size() == 2));
-    const Seam lower = session.document().get(session.document().seams()[0]), upper = session.document().get(session.document().seams()[1]);
-    EXPECT((lower.a == frontLower && lower.b == backLower && upper.a == frontUpper && upper.b == backUpper), "the first of one side is sewn to the first of the other, and so on");
-    EXPECT((!lower.reversed && !upper.reversed && drafting.selection.edges.empty()), "each as pieces lying side by side meet, and the edges are let go");
-    EXPECT((session.editor().shapes().seams[0].sewn() && session.editor().shapes().seams[1].sewn()), "both are sewn");
-    EXPECT(done.notice.contains("2"), "it says how many seams it made");
-    session.undo();
-    EXPECT((session.document().seams().empty() && session.editor().version() != steps), "one undo takes all of them away");
+    return act ? drafting.handle(session, *act) : Outcome{};
 }
 
-TEST_CASE("a chain with an odd number of edges, or one that repeats an edge or a seam, sews nothing and says what to do")
+// Two panels 20 cm wide side by side, and a band 40 cm wide above them.
+struct BandOverTwo {
+    Document doc;
+    PanelId left, right, band;
+    OpRef<Rect> leftRect, rightRect, bandRect;
+    BandOverTwo() {
+        left = doc.add(Panel{.name = "left"});
+        leftRect = doc.add(left, Rect{.width = 20_cm, .height = 30_cm});
+        right = doc.add(Panel{.name = "right", .at = {30, 0}});
+        rightRect = doc.add(right, Rect{.width = 20_cm, .height = 30_cm});
+        band = doc.add(Panel{.name = "band", .at = {0, 40}});
+        bandRect = doc.add(band, Rect{.width = 40_cm, .height = 4_cm});
+    }
+};
+
+} // namespace
+
+TEST_CASE("one edge is sewn to several in two presses of Sew: the first side, then the other, as one seam and one undo step")
+{
+    BandOverTwo two;
+    Session session(two.doc, Threading::OneStepPerAdvance);
+    Drafting drafting;
+    const PanelEdge leftTop{two.left, two.leftRect.top()}, rightTop{two.right, two.rightRect.top()}, bandBottom{two.band, two.bandRect.bottom()};
+
+    const Outcome first = pressSew(drafting, session, {bandBottom});
+    EXPECT((!first.refused && first.notice.contains("first side") && first.notice.contains("again") && session.document().seams().empty()), "the first press only takes the side, and says what to do next");
+    EXPECT(drafting.tool == Tool::Select, "so that the next edges can be chosen");
+
+    const std::uint64_t steps = session.editor().version();
+    const Outcome second = pressSew(drafting, session, {leftTop, rightTop});
+    REQUIRE((!second.refused && session.document().seams().size() == 1));
+    EXPECT((second.notice.contains("1 edge to 2 edges") && drafting.selection.edges.empty()), "the second sews them as one seam, and says how many edges");
+    const Seam seam = session.document().get(session.document().seams().front());
+    REQUIRE((seam.a.size() == 1 && seam.b.size() == 2));
+    EXPECT((seam.a[0].edge == bandBottom && seam.b[0].edge == leftTop && seam.b[1].edge == rightTop), "the side that was chosen first is the first, and each side is in the order chosen");
+    // The band runs left to right; the tops run right to left, so chosen left then right they are walked backwards.
+    EXPECT((seam.b[0].backwards && seam.b[1].backwards && !seam.a[0].backwards && seam.reversed), "each edge is walked as the side lies on the table, and the sides meet as they lie");
+    const SeamResult& sewn = session.editor().shapes().seams.front();
+    EXPECT((sewn.sewn() && std::abs(sewn.lengthA - 40.0) < 1e-6 && std::abs(sewn.lengthB - 40.0) < 1e-6 && sewn.partsB.size() == 2), "the band is sewn along both tops");
+    session.undo();
+    EXPECT((session.document().seams().empty() && session.editor().version() != steps), "one undo takes the seam away");
+}
+
+TEST_CASE("edges chosen the other way along the side are walked the other way, so the sides still meet where they lie")
+{
+    BandOverTwo two;
+    Session session(two.doc, Threading::OneStepPerAdvance);
+    Drafting drafting;
+    const PanelEdge leftTop{two.left, two.leftRect.top()}, rightTop{two.right, two.rightRect.top()}, bandBottom{two.band, two.bandRect.bottom()};
+    pressSew(drafting, session, {bandBottom});
+    pressSew(drafting, session, {rightTop, leftTop});
+    const Seam seam = session.document().get(session.document().seams().front());
+    EXPECT((seam.b[0].edge == rightTop && !seam.b[0].backwards && !seam.b[1].backwards && !seam.reversed), "right to left follows how the tops run, and meets the band start to end");
+}
+
+TEST_CASE("the first press of Sew takes one edge, or three or more, as the first side; two are a seam at once")
 {
     Row row;
-    const OpRef<Rect> a(row.doc.operations(row.a)[0]), b(row.doc.operations(row.b)[0]);
+    const OpRef<Rect> a(row.doc.operations(row.a)[0]), b(row.doc.operations(row.b)[0]), c(row.doc.operations(row.c)[0]);
     Session session(row.doc, Threading::OneStepPerAdvance);
     Drafting drafting;
-    const PanelEdge aRight{row.a, a.right()}, aTop{row.a, a.top()}, bLeft{row.b, b.left()}, bTop{row.b, b.top()};
-
-    Outcome odd = drafting.handle(session, SewChain{{aRight, aTop, bLeft}});
-    EXPECT((odd.refused && odd.notice.contains("as many") && session.document().seams().empty()), "three edges are not two sides: the same number on each is asked for");
-    const Outcome twice = drafting.handle(session, SewChain{{aRight, aRight, bLeft, bTop}});
-    EXPECT((twice.refused && twice.notice.contains("once") && session.document().seams().empty()), "an edge is chosen once");
-
-    REQUIRE(session.run(AddSeam{Seam{.a = aTop, .b = bTop}}).has_value());
-    const Outcome known = drafting.handle(session, SewChain{{aRight, aTop, bLeft, bTop}});
-    EXPECT((known.refused && known.notice.contains("Pair 2") && session.document().seams().size() == 1), "a pair sewn already refuses all of it, and says which");
-    session.undo();
-    EXPECT(session.document().seams().empty(), "and leaves no step of its own: one undo takes back the seam that was there");
+    const Outcome three = pressSew(drafting, session, {{row.a, a.right()}, {row.a, a.top()}, {row.b, b.left()}});
+    EXPECT((!three.refused && three.notice.contains("These 3 edges") && session.document().seams().empty()), "three edges are a side that waits for the other");
+    drafting.handle(session, CancelDrag{});
+    drafting.handle(session, ChooseMode{SelectionMode::Panel});
+    const Outcome two = pressSew(drafting, session, {{row.b, b.right()}, {row.c, c.left()}});
+    EXPECT((!two.refused && session.document().seams().size() == 1 && session.document().get(session.document().seams()[0]).simple()), "two edges are one seam, as they always were");
 }
 
-TEST_CASE("a band along two edges is a rectangle as long as their names added, divided where they meet, and sewn in a chain")
+TEST_CASE("the second press of Sew with no other side chosen, or after another tool, says what to do and sews nothing")
+{
+    BandOverTwo two;
+    Session session(two.doc, Threading::OneStepPerAdvance);
+    Drafting drafting;
+    const PanelEdge leftTop{two.left, two.leftRect.top()}, rightTop{two.right, two.rightRect.top()}, bandBottom{two.band, two.bandRect.bottom()};
+    pressSew(drafting, session, {bandBottom});
+    const Outcome none = pressSew(drafting, session, {bandBottom});
+    EXPECT((none.refused && none.notice.contains("other side") && session.document().seams().empty()), "only edges of the first side: the other side is asked for");
+
+    drafting.use(Tool::Curve);  // another tool lets the first side go
+    const Outcome fresh = pressSew(drafting, session, {leftTop});
+    EXPECT((!fresh.refused && fresh.notice.contains("first side")), "so one edge is a first side again");
+    // And an edge of a seam of several edges has no other seam.
+    drafting.use(Tool::Curve);
+    pressSew(drafting, session, {bandBottom});
+    REQUIRE(!pressSew(drafting, session, {leftTop, rightTop}).refused);
+    drafting.use(Tool::Curve);
+    pressSew(drafting, session, {{two.left, two.leftRect.left()}});
+    const Outcome known = pressSew(drafting, session, {leftTop, {two.right, two.rightRect.left()}});
+    EXPECT((known.refused && known.notice.contains("no other seam") && session.document().seams().size() == 1), "an edge that has a seam already cannot be on a seam of several edges");
+}
+
+TEST_CASE("a band along two edges is one rectangle as long as their names added, sewn to both, with the point where they meet found by length")
 {
     Document doc;
     const PanelId left = doc.add(Panel{.name = "left"});
@@ -382,48 +431,28 @@ TEST_CASE("a band along two edges is a rectangle as long as their names added, d
     }
     REQUIRE(session.document().parameters().size() == 2);
     const Param first = session.document().parameters()[0], second = session.document().parameters()[1];
+    // The band is as long as both, with 2 cm of ease.
+    REQUIRE(session.run(SetField{OperationField{OpId(bandRect), FieldId{0}}, Expr(first) + Expr(second) + 2_cm}).has_value());
 
-    // The band is as long as both, with 2 cm of ease, and its bottom is divided where the two meet.
-    const Expr ease = 2_cm;
-    REQUIRE(session.run(SetField{OperationField{OpId(bandRect), FieldId{0}}, Expr(first) + Expr(second) + ease}).has_value());
-    const auto point = session.run(AddCorner{band, {bandRect.bottom(), Expr(first) / (Expr(first) + Expr(second))}});
-    REQUIRE(point.has_value());
-    const OpRef<AddPoint> meet(point->corner.op);
-
-    const PanelEdge leftTop{left, leftRect.top()}, rightTop{right, rightRect.top()};
-    const PanelEdge bandFirst{band, bandRect.bottom()}, bandSecond{band, meet.after(bandRect.bottom())};
-    drafting.use(Tool::Sew);
-    drafting.handle(session, SelectEdges{{leftTop, rightTop, bandFirst, bandSecond}});
-    const std::optional<Gesture> act = drafting.onSelectedEdges(session.editor().shapes());
-    REQUIRE((act && std::holds_alternative<SewChain>(*act)));
-    REQUIRE(!drafting.handle(session, *act).refused);
-    REQUIRE(session.document().seams().size() == 2);
-
-    const auto seams = [&] { return session.editor().shapes().seams; };
-    EXPECT((seams()[0].sewn() && seams()[1].sewn()), "both pieces of the band are sewn");
-    EXPECT((std::abs(seams()[0].lengthB + seams()[1].lengthB - 102.0) < 1e-6), "the band is as long as the two edges and the ease");
-    EXPECT((std::abs(seams()[0].lengthB - 61.2) < 1e-6 && std::abs(seams()[1].lengthB - 40.8) < 1e-6), "each piece has its edge's share of it");
-
+    pressSew(drafting, session, {{band, bandRect.bottom()}});
+    REQUIRE(!pressSew(drafting, session, {{left, leftRect.top()}, {right, rightRect.top()}}).refused);
+    const auto sewn = [&]() -> const SeamResult& { return session.editor().shapes().seams.front(); };
+    EXPECT((sewn().sewn() && std::abs(sewn().lengthA - 102.0) < 1e-6 && std::abs(sewn().lengthB - 100.0) < 1e-6), "the band is as long as the two edges and the ease, which is gathered");
     REQUIRE(session.run(SetField{first, Expr(70.0)}).has_value());
-    EXPECT((std::abs(seams()[0].lengthA - 70.0) < 1e-6 && std::abs(seams()[0].lengthB + seams()[1].lengthB - 112.0) < 1e-6), "a new value for the first name lengthens its edge and the band");
-    EXPECT((std::abs(seams()[0].lengthB / seams()[1].lengthB - 70.0 / 40.0) < 1e-6), "and the point on the band moves to where the two edges meet");
+    EXPECT((std::abs(sewn().lengthA - 112.0) < 1e-6 && std::abs(sewn().partsB[0] - 70.0) < 1e-6 && std::abs(sewn().partsB[1] - 40.0) < 1e-6), "a new value for a name changes the edge and the band, and the seam follows");
 }
 
-TEST_CASE("a chain takes a mirrored panel's edge and its image as two pieces, like any other edges")
+TEST_CASE("a mirrored panel's edge and its image are two edges on a side, like any others")
 {
     Half half;  // 10 cm wide, mirrored across its left edge: its top and the top's image make a 20 cm side
     const PanelId band = half.doc.add(Panel{.name = "band", .at = {0, 40}});
     const OpRef<Rect> bandRect = half.doc.add(band, Rect{.width = 20_cm, .height = 4_cm});
-    const OpRef<AddPoint> middle = half.doc.add(band, AddPoint{.at = {bandRect.bottom(), 0.5}});
     Session session(half.doc, Threading::OneStepPerAdvance);
     Drafting drafting;
-    const Outcome done = drafting.handle(session, SewChain{{{half.panel, half.rect.top()},
-                                                           {half.panel, half.fold.image(half.rect.top())},
-                                                           {band, bandRect.bottom()},
-                                                           {band, middle.after(bandRect.bottom())}}});
-    REQUIRE((!done.refused && session.document().seams().size() == 2));
-    const std::vector<SeamResult>& seams = session.editor().shapes().seams;
-    EXPECT((seams[0].sewn() && seams[1].sewn() && std::abs(seams[0].lengthA - 10.0) < 1e-6 && std::abs(seams[1].lengthA - 10.0) < 1e-6 &&
-            std::abs(seams[0].lengthB - 10.0) < 1e-6),
-           "each half of the mirrored side is sewn to its piece of the band");
+    pressSew(drafting, session, {{band, bandRect.bottom()}});
+    const Outcome done = pressSew(drafting, session, {{half.panel, half.rect.top()}, {half.panel, half.fold.image(half.rect.top())}});
+    REQUIRE((!done.refused && session.document().seams().size() == 1));
+    const SeamResult& sewn = session.editor().shapes().seams.front();
+    EXPECT((sewn.sewn() && sewn.partsB.size() == 2 && std::abs(sewn.partsB[0] - 10.0) < 1e-6 && std::abs(sewn.partsB[1] - 10.0) < 1e-6 && std::abs(sewn.lengthA - 20.0) < 1e-6),
+           "the band is sewn along both halves of the mirrored side");
 }

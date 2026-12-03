@@ -1428,7 +1428,7 @@ TEST_CASE("a length typed for a sewn panel grows it away from its seam; a new do
         const OpRef<Rect> ra = doc.add(a, Rect{.width = 30_cm, .height = 10_cm});
         const PanelId b = doc.add(Panel{.name = "B", .at = {40, 0}});
         const OpRef<Rect> rb = doc.add(b, Rect{.width = 30_cm, .height = 10_cm});
-        doc.add(Seam{.a = {a, ra.right()}, .b = {b, rb.left()}});
+        doc.add(Seam::between({a, ra.right()}, {b, rb.left()}));
         w.window.open(std::move(doc), "sewn");
         w.window.tick();
     }
@@ -2169,7 +2169,7 @@ TEST_CASE("a panel's seams are listed and reversed in the Attribute Editor, dele
     AttributeEditor& editor = *w.window.attributes();
     const std::vector<SeamId> seams = editor.seamsShown();
     REQUIRE(!seams.empty());
-    for (SeamId id : seams) EXPECT((w.doc().get(id).a.panel == front || w.doc().get(id).b.panel == front), "only seams that touch the panel");
+    for (SeamId id : seams) EXPECT((w.doc().get(id).a.front().edge.panel == front || w.doc().get(id).b.front().edge.panel == front), "only seams that touch the panel");
 
     const SeamId seam = seams.front();
     const bool was = w.doc().get(seam).reversed;
@@ -2416,8 +2416,8 @@ TEST_CASE("a seam whose edges differ in length shows its lengths in orange; an e
     const OpRef<Rect> wideRect = doc.add(wide, Rect{.width = 30_cm, .height = 10_cm});
     const PanelId narrow = doc.add(Panel{.name = "narrow"});
     const OpRef<Rect> narrowRect = doc.add(narrow, Rect{.width = 20_cm, .height = 10_cm});
-    const SeamId uneven = doc.add(Seam{.a = {wide, wideRect.top()}, .b = {narrow, narrowRect.top()}});
-    const SeamId even = doc.add(Seam{.a = {wide, wideRect.left()}, .b = {narrow, narrowRect.right()}});
+    const SeamId uneven = doc.add(Seam::between({wide, wideRect.top()}, {narrow, narrowRect.top()}));
+    const SeamId even = doc.add(Seam::between({wide, wideRect.left()}, {narrow, narrowRect.right()}));
     w.window.open(std::move(doc), "seams");
     w.window.tick();
     w.window.select(wide);
@@ -2441,7 +2441,7 @@ TEST_CASE("a change of a number updates the docks in place: seam cards, layer su
     const OpRef<Rect> wideRect = doc.add(wide, Rect{.width = waist / 2, .height = 10_cm});
     const PanelId narrow = doc.add(Panel{.name = "narrow"});
     const OpRef<Rect> narrowRect = doc.add(narrow, Rect{.width = 20_cm, .height = 10_cm});
-    const SeamId seam = doc.add(Seam{.a = {wide, wideRect.top()}, .b = {narrow, narrowRect.top()}});
+    const SeamId seam = doc.add(Seam::between({wide, wideRect.top()}, {narrow, narrowRect.top()}));
     w.window.open(std::move(doc), "numbers");
     w.window.tick();
     w.window.select(wide);
@@ -2576,7 +2576,7 @@ TEST_CASE("the shelf instances every selected panel with its seams, and sews an 
     const OpRef<Rect> frontRect = doc.add(front, Rect{.width = 20_cm, .height = 60_cm});
     const PanelId back = doc.add(Panel{.name = "back", .at = {40, 0}});
     const OpRef<Rect> backRect = doc.add(back, Rect{.width = 20_cm, .height = 60_cm});
-    doc.add(Seam{.a = {front, frontRect.right()}, .b = {back, backRect.left()}});
+    doc.add(Seam::between({front, frontRect.right()}, {back, backRect.left()}));
     w.window.open(doc, "legs");
     Shelf& shelf = *w.window.shelf();
     EXPECT((!shelf.sewAsSource()->isEnabled()), "nothing is selected");
@@ -3065,7 +3065,7 @@ TEST_CASE("a seam the cloth could not close says so on its card, which keeps its
     const OpRef<Rect> backRect = doc.add(back, Rect{.width = 20_cm, .height = 30_cm});
     doc.arrange(front, Arrangement{.placed = true, .at = {0, 30, 5}});
     doc.arrange(back, Arrangement{.placed = true, .at = {0, 30, -5}, .turn = 180});
-    const SeamId seam = doc.add(Seam{.a = {front, frontRect.right()}, .b = {back, backRect.left()}});
+    const SeamId seam = doc.add(Seam::between({front, frontRect.right()}, {back, backRect.left()}));
     w.window.open(std::move(doc), "open seam");
     w.window.select(front);
     w.window.tick();
@@ -3109,7 +3109,7 @@ TEST_CASE("a T-shirt side seam is sewn by two clicks near the hem, without a twi
     Document doc = w.doc();
     const SeamId sample = doc.seams().front();
     const Seam side = doc.get(sample);
-    REQUIRE((side.a.panel == front && side.b.panel == back && !side.reversed));
+    REQUIRE((side.a.front().edge.panel == front && side.b.front().edge.panel == back && !side.reversed));
     doc.remove(sample);
     doc.place(back, doc.get(front).at + Vec2{90.0, 0.0});  // clear of the front
     w.window.open(std::move(doc), "to sew");
@@ -3128,28 +3128,28 @@ TEST_CASE("a T-shirt side seam is sewn by two clicks near the hem, without a twi
     // Whether the links join the two lower ends, and the two upper.
     const auto lowToLow = [&](const std::vector<std::pair<Vec2, Vec2>>& links) {
         if (links.size() != 2) return false;
-        return std::any_of(links.begin(), links.end(), [&](const auto& link) { return near(link.first, onEdge(side.a, 0)) && near(link.second, onEdge(side.b, 0)); }) &&
-               std::any_of(links.begin(), links.end(), [&](const auto& link) { return near(link.first, onEdge(side.a, 1)) && near(link.second, onEdge(side.b, 1)); });
+        return std::any_of(links.begin(), links.end(), [&](const auto& link) { return near(link.first, onEdge(side.a.front().edge, 0)) && near(link.second, onEdge(side.b.front().edge, 0)); }) &&
+               std::any_of(links.begin(), links.end(), [&](const auto& link) { return near(link.first, onEdge(side.a.front().edge, 1)) && near(link.second, onEdge(side.b.front().edge, 1)); });
     };
 
     w.window.shelf()->action(Tool::Sew)->trigger();
-    click(table, table->toScreen(onEdge(side.a, 0.15)));
+    click(table, table->toScreen(onEdge(side.a.front().edge, 0.15)));
     EXPECT((table->previewLinks().empty()), "over no second edge there are no links to show");
-    send(table, QEvent::MouseMove, table->toScreen(onEdge(side.b, 0.85)), Qt::NoButton, Qt::NoButton, {});
+    send(table, QEvent::MouseMove, table->toScreen(onEdge(side.b.front().edge, 0.85)), Qt::NoButton, Qt::NoButton, {});
     EXPECT((table->previewLinks().size() == 2 && !lowToLow(table->previewLinks())), "near the other's upper end, the links cross");
-    send(table, QEvent::MouseMove, table->toScreen(onEdge(side.b, 0.15)), Qt::NoButton, Qt::NoButton, {});
+    send(table, QEvent::MouseMove, table->toScreen(onEdge(side.b.front().edge, 0.15)), Qt::NoButton, Qt::NoButton, {});
     EXPECT(lowToLow(table->previewLinks()), "near its hem, hem goes to hem");
     table->grab();  // painted with the preview
-    click(table, table->toScreen(onEdge(side.b, 0.15)));
+    click(table, table->toScreen(onEdge(side.b.front().edge, 0.15)));
     REQUIRE(w.doc().seams().size() == 4);
     const Seam sewn = w.doc().get(w.doc().seams().back());
-    EXPECT((sewn.a == side.a && sewn.b == side.b && !sewn.reversed), "sewn as the sample has it: no twist");
+    EXPECT((sewn.a.front().edge == side.a.front().edge && sewn.b.front().edge == side.b.front().edge && !sewn.reversed), "sewn as the sample has it: no twist");
     EXPECT((table->previewLinks().empty()), "sewn, the preview is gone");
 
     w.window.shelf()->undo()->trigger();
     w.window.shelf()->action(Tool::Sew)->trigger();
-    click(table, table->toScreen(onEdge(side.a, 0.15)));
-    click(table, table->toScreen(onEdge(side.b, 0.85)));
+    click(table, table->toScreen(onEdge(side.a.front().edge, 0.15)));
+    click(table, table->toScreen(onEdge(side.b.front().edge, 0.85)));
     REQUIRE(w.doc().seams().size() == 4);
     EXPECT((w.doc().get(w.doc().seams().back()).reversed), "clicked near opposite ends, those ends meet: twisted, as asked");
 }
@@ -5902,7 +5902,7 @@ TEST_CASE("the eye of a layer is at the same place on screen before and after sw
     doc.add(cut, AddPoint{.at = {half.edge(), 0.5}});
     const PanelId other = doc.add(Panel{.name = "other", .at = {50, 0}});
     const OpRef<Rect> band = doc.add(other, Rect{.width = 30_cm, .height = 10_cm});
-    const SeamId seam = doc.add(Seam{.a = {cut, half.edge()}, .b = {other, band.top()}});
+    const SeamId seam = doc.add(Seam::between({cut, half.edge()}, {other, band.top()}));
     w.window.open(std::move(doc), "broken");
     w.window.select(cut);
     settle(w);
@@ -6114,8 +6114,8 @@ struct SewnRow : Window {
         const OpRef<Rect> a = doc.add(left, Rect{.width = 30_cm, .height = 40_cm});
         const OpRef<Rect> b = doc.add(middle, Rect{.width = 30_cm, .height = 40_cm});
         const OpRef<Rect> c = doc.add(right, Rect{.width = 30_cm, .height = 40_cm});
-        first = doc.add(Seam{.a = {left, a.right()}, .b = {middle, b.left()}});
-        second = doc.add(Seam{.a = {middle, b.right()}, .b = {right, c.left()}});
+        first = doc.add(Seam::between({left, a.right()}, {middle, b.left()}));
+        second = doc.add(Seam::between({middle, b.right()}, {right, c.left()}));
         window.open(std::move(doc), "sewn");
         window.tick();
     }
@@ -7170,9 +7170,9 @@ TEST_CASE("every edge shows its length, in every mode; in the edge mode the sele
     w.table()->setLengthsShown(true);
 }
 
-TEST_CASE("edges of one side chosen in order, then those of the other, are sewn in a chain when Sew is chosen; one undo takes them all", "[qt]")
+TEST_CASE("one edge is sewn to several with two presses of Sew: the first side, then the other with Shift; one undo takes the seam away", "[qt]")
 {
-    // Two skirt panels side by side and a band above them, its lower edge divided where they meet.
+    // Two skirt panels side by side and a band above them, as long as both and in one piece.
     Window w;
     Document doc;
     const PanelId left = doc.add(Panel{.name = "left"});
@@ -7181,25 +7181,27 @@ TEST_CASE("edges of one side chosen in order, then those of the other, are sewn 
     const OpRef<Rect> rightRect = doc.add(right, Rect{.width = 30_cm, .height = 40_cm});
     const PanelId band = doc.add(Panel{.name = "band", .at = {0, 60}});
     const OpRef<Rect> bandRect = doc.add(band, Rect{.width = 80_cm, .height = 10_cm});
-    const OpRef<AddPoint> meet = doc.add(band, AddPoint{.at = {bandRect.bottom(), 0.5}});
     w.window.open(std::move(doc), "band");
     w.window.tick();
     TableView* table = w.window.table();
     const auto at = [&](double x, double y) { return table->toScreen({x, y}); };
 
     w.window.shelf()->action(session::SelectionMode::Edge)->trigger();
-    click(table, at(15, 40));                         // the left skirt's top
-    click(table, at(65, 40), Qt::ShiftModifier);      // the right skirt's top
-    click(table, at(20, 60), Qt::ShiftModifier);      // the band's first piece
-    click(table, at(60, 60), Qt::ShiftModifier);      // and its second
-    REQUIRE(w.window.selectedEdges().size() == 4);
+    click(table, at(40, 60));  // the band's lower edge: the first side
+    w.window.shelf()->action(Tool::Sew)->trigger();
+    EXPECT((w.window.helpLine().contains("first side") && w.window.session().document().seams().empty()), "the first press takes the side and says what comes next");
+    click(table, at(15, 40));                     // the left skirt's top
+    click(table, at(65, 40), Qt::ShiftModifier);  // the right skirt's top
+    REQUIRE(w.window.selectedEdges().size() >= 2);
     w.window.shelf()->action(Tool::Sew)->trigger();
 
-    REQUIRE(w.window.session().document().seams().size() == 2);
+    REQUIRE(w.window.session().document().seams().size() == 1);
     const Document& made = w.window.session().document();
-    EXPECT((made.get(made.seams()[0]).a == PanelEdge{left, leftRect.top()} && made.get(made.seams()[0]).b == PanelEdge{band, bandRect.bottom()}), "the first of one side is sewn to the first of the other");
-    EXPECT((made.get(made.seams()[1]).a == PanelEdge{right, rightRect.top()} && made.get(made.seams()[1]).b == PanelEdge{band, meet.after(bandRect.bottom())}), "and the second to the second");
-    EXPECT((w.window.helpLine().contains("Sewn: 2 seams") && w.window.selectedEdges().empty()), "the help line says how many, and the edges are let go");
+    const Seam seam = made.get(made.seams().front());
+    REQUIRE((seam.a.size() == 1 && seam.b.size() == 2));
+    EXPECT((seam.a[0].edge == PanelEdge{band, bandRect.bottom()} && seam.b[0].edge == PanelEdge{left, leftRect.top()} && seam.b[1].edge == PanelEdge{right, rightRect.top()}), "one seam, the band to both tops, each side in the order chosen");
+    EXPECT((w.window.helpLine().contains("1 edge to 2 edges") && w.window.selectedEdges().empty()), "the help line says what was sewn, and the edges are let go");
+    EXPECT(w.window.session().editor().shapes().seams.front().sewn(), "and it is sewn");
     w.window.shelf()->undo()->trigger();
-    EXPECT(w.window.session().document().seams().empty(), "one undo takes both seams");
+    EXPECT(w.window.session().document().seams().empty(), "one undo takes the seam away");
 }

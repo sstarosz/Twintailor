@@ -111,7 +111,7 @@ TEST_CASE("a seam added, twisted or taken away is something new to draw")
     };
 
     SeamId seam{};
-    REQUIRE(tests::change(session, [&](Document& doc) { seam = doc.add(Seam{.a = {start.panel, start.rect.right()}, .b = {other, rect.left()}}); }));
+    REQUIRE(tests::change(session, [&](Document& doc) { seam = doc.add(Seam::between({start.panel, start.rect.right()}, {other, rect.left()})); }));
     EXPECT(drawnAgain(), "sewn");
     REQUIRE(tests::change(session, [&](Document& doc) {
         Seam twisted = doc.get(seam);

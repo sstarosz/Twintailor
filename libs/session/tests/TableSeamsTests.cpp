@@ -1,6 +1,8 @@
 // Unit tests of TableSeams.cpp: where the seams lie on the table, and which a
 // click or a box takes.
 
+#include <algorithm>
+
 #include <catch2/catch_test_macros.hpp>
 
 #include "Expect.h"
@@ -23,8 +25,8 @@ struct Sewn {
         first = doc.add(a, Rect{.width = 20_cm, .height = 10_cm});
         b = doc.add(Panel{.name = "b", .at = {40, 0}});
         second = doc.add(b, Rect{.width = 20_cm, .height = 10_cm});
-        sides = doc.add(Seam{.a = {a, first.right()}, .b = {b, second.left()}});
-        ends = doc.add(Seam{.a = {a, first.top()}, .b = {b, second.bottom()}});
+        sides = doc.add(Seam::between({a, first.right()}, {b, second.left()}));
+        ends = doc.add(Seam::between({a, first.top()}, {b, second.bottom()}));
     }
     std::vector<TableSeam> seams() const { return tableSeams(doc, evaluate(doc)); }
 };
@@ -92,4 +94,36 @@ TEST_CASE("a seam switched off lies on the table as before, says that it is off,
     EXPECT((!seams[0].on && seams[1].on), "the one is off");
     EXPECT((seams[0].sides.size() == 2 && seams[0].links.size() == 2), "with both edges and its links");
     EXPECT((seamAt(seams, {20.0, 5.0}, 1.0) == sewn.sides), "and a click takes it");
+}
+
+TEST_CASE("a seam of several edges has all its edges on the table, and a link where an edge ends on a side that has several")
+{
+    // A band 40 wide above two panels 20 wide, its bottom sewn along both tops.
+    Document doc;
+    const PanelId left = doc.add(Panel{.name = "left"});
+    const OpRef<Rect> leftRect = doc.add(left, Rect{.width = 20_cm, .height = 10_cm});
+    const PanelId right = doc.add(Panel{.name = "right", .at = {30, 0}});
+    const OpRef<Rect> rightRect = doc.add(right, Rect{.width = 20_cm, .height = 10_cm});
+    const PanelId band = doc.add(Panel{.name = "band", .at = {0, 20}});
+    const OpRef<Rect> bandRect = doc.add(band, Rect{.width = 40_cm, .height = 4_cm});
+    Seam seam = Seam::between({band, bandRect.bottom()}, {left, leftRect.top()}, true);
+    seam.b.front().backwards = true;
+    seam.b.push_back(SeamEdge{{right, rightRect.top()}, true});
+    const SeamId id = doc.add(seam);
+
+    const std::vector<TableSeam> seams = tableSeams(doc, evaluate(doc));
+    REQUIRE((seams.size() == 1 && seams[0].seam == id && seams[0].sides.size() == 3));
+    EXPECT((seams[0].sides[0].panel == band && seams[0].sides[1].panel == left && seams[0].sides[2].panel == right), "the band's edge, then the two tops");
+    // Two links at the ends, and one where the second top begins, to the place on the band that meets it.
+    REQUIRE(seams[0].links.size() == 3);
+    const auto linked = [&](Vec2 from, Vec2 to) {
+        return std::ranges::any_of(seams[0].links, [&](const auto& link) { return length(link.first - from) < 1e-6 && length(link.second - to) < 1e-6; });
+    };
+    EXPECT((linked({0, 20}, {0, 10}) && linked({40, 20}, {50, 10})), "the ends meet, start to start since it is twisted");
+    EXPECT(linked({20, 20}, {30, 10}), "and where the second top begins is linked to the place on the band where it lands");
+    EXPECT((seamAt(seams, {10, 10}, 1.0) == id && seamAt(seams, {25, 10}, 1.0) == std::nullopt), "a click near any of its edges takes it, and between them none");
+
+    doc.remove(right);
+    const std::vector<TableSeam> without = tableSeams(doc, evaluate(doc));
+    EXPECT(without.empty(), "a panel gone takes the seam");
 }

@@ -89,7 +89,7 @@ TEST_CASE("a seam is selected instead of panels, and let go of when a panel is s
     const OpRef<Rect> first = doc.add(a, Rect{.width = 20_cm, .height = 30_cm});
     const PanelId b = doc.add(Panel{.name = "b", .at = {40, 0}});
     const OpRef<Rect> second = doc.add(b, Rect{.width = 20_cm, .height = 30_cm});
-    const SeamId seam = doc.add(Seam{.a = {a, first.right()}, .b = {b, second.left()}});
+    const SeamId seam = doc.add(Seam::between({a, first.right()}, {b, second.left()}));
     Session session(doc, Threading::OneStepPerAdvance);
     Drafting drafting;
 
@@ -162,8 +162,8 @@ TEST_CASE("seams are selected to replace, to add or to toggle, and Delete remove
 {
     Row row;
     const OpRef<Rect> a(row.doc.operations(row.a)[0]), b(row.doc.operations(row.b)[0]), c(row.doc.operations(row.c)[0]);
-    const SeamId first = row.doc.add(Seam{.a = {row.a, a.right()}, .b = {row.b, b.left()}});
-    const SeamId second = row.doc.add(Seam{.a = {row.b, b.right()}, .b = {row.c, c.left()}});
+    const SeamId first = row.doc.add(Seam::between({row.a, a.right()}, {row.b, b.left()}));
+    const SeamId second = row.doc.add(Seam::between({row.b, b.right()}, {row.c, c.left()}));
     Session session(row.doc, Threading::OneStepPerAdvance);
     Drafting drafting;
 
@@ -195,7 +195,7 @@ TEST_CASE("the seam mode lets go of the panels and takes the Select tool; a tool
 {
     Row row;
     const OpRef<Rect> a(row.doc.operations(row.a)[0]), b(row.doc.operations(row.b)[0]);
-    const SeamId seam = row.doc.add(Seam{.a = {row.a, a.right()}, .b = {row.b, b.left()}});
+    const SeamId seam = row.doc.add(Seam::between({row.a, a.right()}, {row.b, b.left()}));
     Session session(row.doc, Threading::OneStepPerAdvance);
     Drafting drafting;
     EXPECT(drafting.mode() == SelectionMode::Panel, "a new drafting is in the panel mode");
@@ -227,7 +227,7 @@ TEST_CASE("edges are picked to replace, to add or to toggle what is selected; ed
 {
     Row row;
     const OpRef<Rect> a(row.doc.operations(row.a)[0]), b(row.doc.operations(row.b)[0]);
-    const SeamId seam = row.doc.add(Seam{.a = {row.a, a.right()}, .b = {row.b, b.left()}});
+    const SeamId seam = row.doc.add(Seam::between({row.a, a.right()}, {row.b, b.left()}));
     Session session(row.doc, Threading::OneStepPerAdvance);
     Drafting drafting;
     const PanelEdge top{row.a, a.top()}, bottom{row.a, a.bottom()}, other{row.b, b.top()};
@@ -304,14 +304,16 @@ TEST_CASE("two selected edges are sewn when the Sew tool is chosen; one is curve
     };
 
     EXPECT((!choose({right, left}, Tool::Select) && !choose({right, left}, Tool::Curve) && !choose({right, left}, Tool::Point)), "Select and Point do nothing, nor Curve to two");
-    EXPECT((!choose({right}, Tool::Sew) && !choose({}, Tool::Curve) && !choose({right}, Tool::Point)), "Sew needs two edges, and Curve one");
+    EXPECT((!choose({}, Tool::Sew) && !choose({}, Tool::Curve) && !choose({right}, Tool::Point)), "Sew needs an edge, and Curve one");
+    const std::optional<Gesture> side = choose({right}, Tool::Sew);
+    EXPECT((side && std::holds_alternative<SewSides>(*side)), "one edge is the first side of a seam to several");
 
     std::optional<Gesture> act = choose({right, left}, Tool::Sew);
     REQUIRE((act && std::holds_alternative<SewEdges>(*act)));
     Outcome done = drafting.handle(session, *act);
     REQUIRE(session.document().seams().size() == 1);
     const Seam sewn = session.document().get(session.document().seams()[0]);
-    EXPECT((sewn.a == right && sewn.b == left && !sewn.reversed), "as pieces lying side by side meet");
+    EXPECT((sewn.a.front().edge == right && sewn.b.front().edge == left && !sewn.reversed), "as pieces lying side by side meet");
     EXPECT((!done.refused && done.notice.contains("twist") && drafting.selection.edges.empty()), "it says how to turn it round, and lets the edges go");
     done = drafting.handle(session, *choose({right, left}, Tool::Sew));
     EXPECT((done.refused && drafting.selection.edges.size() == 2), "refused, they stay selected");
@@ -351,7 +353,8 @@ TEST_CASE("a selected edge that is gone counts for nothing, and a mirror refuses
     drafting.handle(session, SelectEdges{{{row.a, a.right()}, {row.b, b.left()}}});
     drafting.use(Tool::Sew);
     REQUIRE(session.run(DeletePanels{{row.b}}).has_value());
-    EXPECT(!drafting.onSelectedEdges(session.editor().shapes()), "one of the two is left: nothing to sew");
+    const std::optional<Gesture> left = drafting.onSelectedEdges(session.editor().shapes());
+    EXPECT((left && std::holds_alternative<SewSides>(*left) && std::get<SewSides>(*left).edges == std::vector<PanelEdge>{{row.a, a.right()}}), "one of the two is left: it is not sewn to anything, and is only a first side");
     drafting.forget(session.document());
     EXPECT(drafting.selection.edges.size() == 1, "the edge of the panel that is gone is let go");
 
@@ -475,21 +478,27 @@ TEST_CASE("Measure with one edge selected names its length; an edge named alread
     EXPECT(session.document().parameters().empty(), "undo takes the length's naming and its name away in one step");
 }
 
-TEST_CASE("with the Sew tool, three or more selected edges are a chain; two are a seam; one waits for the second click")
+TEST_CASE("with the Sew tool, two selected edges are a seam; one, or three or more, are a side; with a first side chosen, any are the other")
 {
     Row row;
-    const OpRef<Rect> a(row.doc.operations(row.a)[0]), b(row.doc.operations(row.b)[0]);
+    const OpRef<Rect> a(row.doc.operations(row.a)[0]), b(row.doc.operations(row.b)[0]), c(row.doc.operations(row.c)[0]);
     Session session(row.doc, Threading::OneStepPerAdvance);
     Drafting drafting;
     drafting.handle(session, ChooseMode{SelectionMode::Edge});
     drafting.use(Tool::Sew);
     const std::vector<PanelEdge> chosen{{row.a, a.right()}, {row.a, a.top()}, {row.b, b.left()}, {row.b, b.top()}};
+    EXPECT(!drafting.onSelectedEdges(session.editor().shapes()), "none waits for clicks");
     drafting.handle(session, SelectEdges{{chosen[0]}});
-    EXPECT(!drafting.onSelectedEdges(session.editor().shapes()), "one edge waits");
+    const std::optional<Gesture> one = drafting.onSelectedEdges(session.editor().shapes());
+    EXPECT((one && std::holds_alternative<SewSides>(*one)), "one is a first side");
     drafting.handle(session, SelectEdges{{chosen[1]}, Pick::Add});
     EXPECT((std::holds_alternative<SewEdges>(*drafting.onSelectedEdges(session.editor().shapes()))), "two are a seam");
     drafting.handle(session, SelectEdges{{chosen[2], chosen[3]}, Pick::Add});
-    const std::optional<Gesture> act = drafting.onSelectedEdges(session.editor().shapes());
-    REQUIRE((act && std::holds_alternative<SewChain>(*act)));
-    EXPECT((std::get<SewChain>(*act).edges == chosen), "a chain keeps the edges in the order they were chosen");
+    const std::optional<Gesture> four = drafting.onSelectedEdges(session.editor().shapes());
+    REQUIRE((four && std::holds_alternative<SewSides>(*four)));
+    EXPECT((std::get<SewSides>(*four).edges == chosen), "a side keeps the edges in the order they were chosen");
+    drafting.handle(session, *four);
+    drafting.handle(session, SelectEdges{{{row.c, c.top()}, {row.c, c.left()}}});
+    drafting.use(Tool::Sew);
+    EXPECT((std::holds_alternative<SewSides>(*drafting.onSelectedEdges(session.editor().shapes()))), "with a first side chosen, two are the other side and not a seam");
 }

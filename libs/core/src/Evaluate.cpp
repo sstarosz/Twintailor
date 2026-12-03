@@ -5,6 +5,7 @@
 #include <expected>
 #include <format>
 #include <new>
+#include <numeric>
 #include <optional>
 #include <ranges>
 #include <stdexcept>
@@ -87,15 +88,28 @@ public:
         for (PanelState& s : panels_) result_.panels.push_back({s.panel, std::move(s.pattern)});
         for (const SeamId id : doc_.seams()) {
             const Seam& seam = doc_.get(id);
-            SeamResult sewn{id, {}, 0.0, 0.0};
-            const Pattern* a = shapeOf(seam.a.panel);
-            const Pattern* b = shapeOf(seam.b.panel);
-            const auto usable = [](const Pattern* p, const EdgeRef& e) { return p && p->contains(e) && !p->edge(e).seam; };
-            if (!usable(a, seam.a.edge) || !usable(b, seam.b.edge)) sewn.problem = "an edge of this seam no longer exists";
-            else if (seam.a == seam.b) sewn.problem = "an edge cannot be sewn to itself";
+            SeamResult sewn{.seam = id};
+            const auto usable = [&](const SeamEdge& side) {
+                const Pattern* p = shapeOf(side.edge.panel);
+                return p && p->contains(side.edge.edge) && !p->edge(side.edge.edge).seam;
+            };
+            const auto lengthOf = [&](const SeamEdge& side) { return shapeOf(side.edge.panel)->length(side.edge.edge); };
+            // An edge that is on the seam twice, on one side or on both.
+            bool twice = false;
+            for (std::size_t i = 0; i < seam.a.size() + seam.b.size(); ++i)
+                for (std::size_t j = i + 1; j < seam.a.size() + seam.b.size(); ++j) {
+                    const SeamEdge& first = i < seam.a.size() ? seam.a[i] : seam.b[i - seam.a.size()];
+                    const SeamEdge& second = j < seam.a.size() ? seam.a[j] : seam.b[j - seam.a.size()];
+                    twice = twice || first.edge == second.edge;
+                }
+            if (seam.a.empty() || seam.b.empty()) sewn.problem = "a side of this seam has no edge";
+            else if (!std::ranges::all_of(seam.a, usable) || !std::ranges::all_of(seam.b, usable)) sewn.problem = "an edge of this seam no longer exists";
+            else if (twice) sewn.problem = "an edge cannot be sewn to itself, nor be on a seam twice";
             else {
-                sewn.lengthA = a->length(seam.a.edge);
-                sewn.lengthB = b->length(seam.b.edge);
+                for (const SeamEdge& side : seam.a) sewn.partsA.push_back(lengthOf(side));
+                for (const SeamEdge& side : seam.b) sewn.partsB.push_back(lengthOf(side));
+                sewn.lengthA = std::accumulate(sewn.partsA.begin(), sewn.partsA.end(), 0.0);
+                sewn.lengthB = std::accumulate(sewn.partsB.begin(), sewn.partsB.end(), 0.0);
             }
             result_.seams.push_back(std::move(sewn));
         }

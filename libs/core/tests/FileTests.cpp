@@ -5,6 +5,9 @@
 #include <cmath>
 #include <memory>
 #include <numbers>
+#include <optional>
+#include <ranges>
+#include <string_view>
 #include <stdexcept>
 #include <variant>
 #include <vector>
@@ -46,7 +49,7 @@ TEST_CASE("documents round-trip through text")
     doc.add(twin, Instance{.source = half, .mirrored = true});
     PanelId ring = doc.add(Panel{.name = "ring"});
     OpRef<RingSector> sector = doc.add(ring, RingSector{.innerLength = waist, .sweep = 180_deg, .depth = 50_cm});
-    doc.add(Seam{.a = {half, fold.image(rect.top())}, .b = {ring, sector.inner()}, .reversed = true});
+    doc.add(Seam::between({half, fold.image(rect.top())}, {ring, sector.inner()}, true));
 
     const std::string text = toText(doc);
     std::variant<SavedScene, FileError> read = fromText(text);
@@ -190,7 +193,7 @@ TEST_CASE("how the scene was left is saved beside the pattern")
     Document doc;
     const PanelId front = doc.add(Panel{.name = "front"}), back = doc.add(Panel{.name = "back"});
     const OpRef<Rect> a = doc.add(front, Rect{.width = 30_cm, .height = 40_cm}), b = doc.add(back, Rect{.width = 30_cm, .height = 40_cm});
-    const SeamId seam = doc.add(Seam{.a = {front, a.right()}, .b = {back, b.left()}});
+    const SeamId seam = doc.add(Seam::between({front, a.right()}, {back, b.left()}));
     const SceneState left{.frozen = {back},
                           .hidden = {front, back},
                           .hiddenSeams = {seam},
@@ -308,7 +311,7 @@ TEST_CASE("the seams an instance got from its source survive saving and opening"
     Document doc;
     const PanelId tube = doc.add(Panel{.name = "tube"});
     const OpRef<Rect> rect = doc.add(tube, Rect{.width = 30_cm, .height = 60_cm});
-    doc.add(Seam{.a = {tube, rect.left()}, .b = {tube, rect.right()}, .reversed = true});
+    doc.add(Seam::between({tube, rect.left()}, {tube, rect.right()}, true));
     const PanelId other = doc.add(Panel{.name = "other"});
     doc.add(other, Instance{.source = tube, .mirrored = true});
     const std::vector<SeamId> added = doc.sewAsSource(other);
@@ -321,7 +324,7 @@ TEST_CASE("the seams an instance got from its source survive saving and opening"
     EXPECT((toText(again) == text), "it writes the same text again");
     REQUIRE(again.contains(added.front()));
     const Seam& copy = again.get(added.front());
-    EXPECT((copy.a == PanelEdge{other, rect.left()} && copy.b == PanelEdge{other, rect.right()} && copy.reversed), "the copy is an ordinary seam");
+    EXPECT((copy.a.front().edge == PanelEdge{other, rect.left()} && copy.b.front().edge == PanelEdge{other, rect.right()} && copy.reversed), "the copy is an ordinary seam");
     EXPECT((evaluate(again)[added.front()].sewn() && again.sewAsSource(other).empty()), "sewn, and known to be there");
 }
 
@@ -789,7 +792,7 @@ TEST_CASE("a file is written to the letter")
     doc.add(twin, Instance{.source = half, .mirrored = true});
     const PanelId rest = doc.add(Panel{.name = "rest"});
     doc.add(rest, Offcut{.of = cut});
-    const SeamId seam = doc.add(Seam{.a = {half, mirror.image(rect.top())}, .b = {twin, rect.bottom()}, .reversed = true});
+    const SeamId seam = doc.add(Seam::between({half, mirror.image(rect.top())}, {twin, rect.bottom()}, true));
     doc.setAvatar(std::make_shared<const Avatar>(Avatar{.name = "me.obj",
                                                         .surface = {.points = {{0, 0, 0}, {100000, 1.0 / 7.0, -1e-9}, {0.1, 1e21, -0.0}}, .triangles = {{0, 1, 2}}},
                                                         .readAs = {.unit = 2.54, .rescale = 1.0 / 3.0, .up = Axis::Z, .facing = Axis::MinusY, .moved = {1, -2.5, 100000}}}));
@@ -933,4 +936,48 @@ TEST_CASE("a measurement along the skin is saved with all its spots, and a tape 
     const auto refused = [](const std::string& line) { return std::holds_alternative<FileError>(fromText("twintailor 2" + std::string(1, 10) + line + std::string(1, 10) + "end" + std::string(1, 10))); };
     EXPECT(refused("measure 1 \"a\" along 3 0 0.5 0.5"), "a tape along the skin through one spot");
     EXPECT(refused("measure 1 \"a\" level 3 0 0.5 0.5 1 0.5 0.5"), "a tape round at two");
+}
+
+TEST_CASE("a seam of several edges survives saving and opening, with how each edge is walked; a seam of one to one is still written as before")
+{
+    Document doc;
+    const PanelId left = doc.add(Panel{.name = "left"});
+    const OpRef<Rect> leftRect = doc.add(left, Rect{.width = 20_cm, .height = 10_cm});
+    const PanelId right = doc.add(Panel{.name = "right"});
+    const OpRef<Rect> rightRect = doc.add(right, Rect{.width = 20_cm, .height = 10_cm});
+    const PanelId band = doc.add(Panel{.name = "band"});
+    const OpRef<Rect> bandRect = doc.add(band, Rect{.width = 40_cm, .height = 4_cm});
+    Seam chain;
+    chain.a = {SeamEdge{{band, bandRect.bottom()}}};
+    chain.b = {SeamEdge{{left, leftRect.top()}, true}, SeamEdge{{right, rightRect.top()}}};
+    chain.reversed = true;
+    chain.on = false;
+    const SeamId chainId = doc.add(chain);
+    const SeamId plainId = doc.add(Seam::between({left, leftRect.left()}, {right, rightRect.right()}));
+
+    const std::string text = toText(doc);
+    EXPECT((text.contains("\nchain ") && text.contains("\nseam ")), "the chain has a line of its own, and the plain seam keeps the old one");
+    const std::variant<SavedScene, FileError> read = fromText(text);
+    REQUIRE(std::holds_alternative<SavedScene>(read));
+    const Document& again = std::get<SavedScene>(read).document;
+    REQUIRE((again.contains(chainId) && again.contains(plainId)));
+    EXPECT((again.get(chainId) == chain && again.get(plainId) == doc.get(plainId)), "both are read back as they were");
+    EXPECT((toText(again) == text), "and are written the same again");
+
+    // The chain's line, as words, changed in one place: what the file says of it must be a problem in words.
+    const std::size_t from = text.find("chain "), to = text.find('\n', from);
+    const auto problem = [&](auto change) -> std::optional<FileError> {
+        std::vector<std::string> words;
+        for (const auto part : std::views::split(std::string_view(text).substr(from, to - from), ' ')) words.emplace_back(part.begin(), part.end());
+        change(words);
+        std::string line;
+        for (const std::string& word : words) line += (line.empty() ? "" : " ") + word;
+        const std::variant<SavedScene, FileError> broken = fromText(text.substr(0, from) + line + text.substr(to));
+        if (const FileError* error = std::get_if<FileError>(&broken)) return *error;
+        return std::nullopt;
+    };
+    EXPECT((problem([](std::vector<std::string>& words) { words[2] = "0"; }).has_value()), "a side with no edge is a problem");
+    EXPECT((problem([](std::vector<std::string>& words) { words.resize(words.size() - 3); }).has_value()), "a line that stops short is");
+    const std::optional<FileError> unknown = problem([](std::vector<std::string>& words) { words[3] = "99"; });
+    EXPECT((unknown && unknown->message.contains("panel that is not in the file")), "and so is a panel that the file does not have");
 }

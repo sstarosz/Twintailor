@@ -48,9 +48,11 @@ struct PanelResult {
 // back when the edge does.
 struct SeamResult {
     SeamId seam;
-    std::string problem;   // empty when both edges exist
-    double lengthA = 0.0;  // the two edges' lengths, when they exist
+    std::string problem;   // empty when every edge exists
+    double lengthA = 0.0;  // the two sides' lengths, all their edges together, when they exist
     double lengthB = 0.0;
+    std::vector<double> partsA;  // each edge's length along a side, in the order of the seam's list
+    std::vector<double> partsB;
 
     bool sewn() const { return problem.empty(); }
 };

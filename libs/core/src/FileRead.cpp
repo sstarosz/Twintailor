@@ -265,6 +265,7 @@ private:
             {"arrange", &Reader::readArrangement},
             {"op", &Reader::readOperation},
             {"seam", &Reader::readSeam},
+            {"chain", &Reader::readChain},
             {"measure", &Reader::readMeasurement},
             {"ease", &Reader::readEase},
             {"frozen", &Reader::readFrozen},
@@ -386,16 +387,38 @@ private:
     void readSeam(Words& words) {
         const SeamId id{fresh(words.id())};
         Seam seam;
-        seam.a.panel = PanelId{words.id()};
-        seam.a.edge = readEdge(words);
-        seam.b.panel = PanelId{words.id()};
-        seam.b.edge = readEdge(words);
+        for (std::vector<SeamEdge>* side : {&seam.a, &seam.b}) {
+            const PanelId panel{words.id()};
+            side->push_back({PanelEdge{panel, readEdge(words)}});
+        }
+        finishSeam(id, std::move(seam), words);
+    }
+
+    // The seam of several edges to several: how many on a side, then each edge with whether it is walked backwards.
+    void readChain(Words& words) {
+        const SeamId id{fresh(words.id())};
+        Seam seam;
+        for (std::vector<SeamEdge>* side : {&seam.a, &seam.b}) {
+            const std::size_t count = words.count();
+            if (count == 0) throw Problem{"a seam has a side with no edge"};
+            for (std::size_t i = 0; i < count; ++i) {
+                const PanelId panel{words.id()};
+                const EdgeRef edge = readEdge(words);
+                side->push_back({PanelEdge{panel, edge}, words.whole() != 0});
+            }
+        }
+        finishSeam(id, std::move(seam), words);
+    }
+
+    void finishSeam(SeamId id, Seam seam, Words& words) {
         seam.reversed = words.whole() != 0;
         if (!words.done()) {
             if (words.word() != "off") throw Problem{"a seam is followed by a word this program does not know"};
             seam.on = false;
         }
-        if (!doc_.contains(seam.a.panel) || !doc_.contains(seam.b.panel)) throw Problem{"a seam names a panel that is not in the file"};
+        for (const std::vector<SeamEdge>* side : {&seam.a, &seam.b})
+            for (const SeamEdge& part : *side)
+                if (!doc_.contains(part.edge.panel)) throw Problem{"a seam names a panel that is not in the file"};
         DocumentAccess::restore(doc_, id, std::move(seam));
     }
 

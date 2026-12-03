@@ -296,8 +296,9 @@ void Outliner::show(const Document& doc, const Result& shapes, std::optional<Pan
     }
     for (const SeamId id : doc.seams()) {
         const Seam& sewn = doc.get(id);
-        signature += "|s" + std::to_string(id.value) + nameOf(Reference(sewn.a.edge), doc) + nameOf(Reference(sewn.b.edge), doc);
-        for (const PanelEdge& side : {sewn.a, sewn.b}) signature += doc.contains(side.panel) ? doc.get(side.panel).name : "?";
+        signature += "|s" + std::to_string(id.value);
+        for (const std::vector<SeamEdge>* side : {&sewn.a, &sewn.b})
+            for (const SeamEdge& part : *side) signature += nameOf(Reference(part.edge.edge), doc) + (doc.contains(part.edge.panel) ? doc.get(part.edge.panel).name : "?");
         if (!sewn.on) signature += "o";
     }
     // Rows the user has been typing in, or has selected, are not as the document has them.
@@ -331,14 +332,24 @@ void Outliner::show(const Document& doc, const Result& shapes, std::optional<Pan
     }
     for (const SeamId id : doc.seams()) {
         const Seam& sewn = doc.get(id);
-        const auto side = [&](const PanelEdge& s) {
-            return doc.contains(s.panel) ? doc.get(s.panel).name : std::string("?");
+        // The panels along a side, each once, and its edges one to a line.
+        const auto panelsOf = [&](const std::vector<SeamEdge>& side) {
+            std::vector<PanelId> panels;
+            for (const SeamEdge& part : side)
+                if (!std::ranges::contains(panels, part.edge.panel)) panels.push_back(part.edge.panel);
+            std::string names;
+            for (const PanelId panel : panels) names += (names.empty() ? "" : ", ") + (doc.contains(panel) ? doc.get(panel).name : std::string("?"));
+            return names;
         };
-        auto* item = new QTreeWidgetItem(seams_, {QString::fromStdString(side(sewn.a) + "  ↔  " + side(sewn.b))});
+        const auto edgesOf = [&](const std::vector<SeamEdge>& side) {
+            std::string lines;
+            for (const SeamEdge& part : side) lines += (lines.empty() ? "" : "\n") + nameOf(Reference(part.edge.edge), doc);
+            return lines;
+        };
+        auto* item = new QTreeWidgetItem(seams_, {QString::fromStdString(panelsOf(sewn.a) + "  ↔  " + panelsOf(sewn.b))});
         item->setData(0, seamRole, id.value);
         item->setData(0, offRole, !sewn.on);
-        item->setToolTip(0, QString::fromStdString((sewn.on ? "" : "Switched off\n") + nameOf(Reference(sewn.a.edge), doc) + "\n" +
-                                                   nameOf(Reference(sewn.b.edge), doc)));
+        item->setToolTip(0, QString::fromStdString((sewn.on ? "" : "Switched off\n") + edgesOf(sewn.a) + "\n" + edgesOf(sewn.b)));
         if (!sewn.on) item->setIcon(0, icon(Icon::Inactive, theme::quiet));  // the sign its switch shows on the card
         if (current == id) setCurrentItem(item);
     }

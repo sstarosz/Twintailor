@@ -150,10 +150,23 @@ std::string toText(const Document& doc, const SceneState& state) {
     }
     for (SeamId id : doc.seams()) {
         const Seam& seam = doc.get(id);
-        add(out, "seam {} {}", id.value, seam.a.panel.value);
-        write(out, seam.a.edge);
-        add(out, " {}", seam.b.panel.value);
-        write(out, seam.b.edge);
+        if (seam.simple()) {
+            add(out, "seam {} {}", id.value, seam.a.front().edge.panel.value);
+            write(out, seam.a.front().edge.edge);
+            add(out, " {}", seam.b.front().edge.panel.value);
+            write(out, seam.b.front().edge.edge);
+        } else {
+            // Edges to edges: how many on each side, then each with the way it is walked.
+            add(out, "chain {}", id.value);
+            for (const std::vector<SeamEdge>* side : {&seam.a, &seam.b}) {
+                add(out, " {}", side->size());
+                for (const SeamEdge& part : *side) {
+                    add(out, " {}", part.edge.panel.value);
+                    write(out, part.edge.edge);
+                    add(out, " {:d}", part.backwards);
+                }
+            }
+        }
         add(out, " {:d}{}\n", seam.reversed, seam.on ? "" : " off");
     }
     // A measurement that is to be placed again has no triangle.

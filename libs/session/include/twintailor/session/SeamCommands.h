@@ -1,7 +1,7 @@
 #pragma once
 // Commands that sew (Commands.h).
 //
-//   session.run(AddSeam{Seam{.a = {front, rect.right()}, .b = {back, other.left()}}});
+//   session.run(AddSeam{Seam::between({front, rect.right()}, {back, other.left()})});
 
 #include <cstddef>
 #include <expected>
@@ -15,8 +15,9 @@
 
 namespace twintailor::session {
 
-// Two edges sewn together. Refused if they are sewn together already, either
-// way round, by a seam that is on or off.
+// Edges sewn to edges. Refused if they are sewn together already, either way
+// round, by a seam that is on or off; if an edge is on it twice; and if it has
+// several edges on a side and one of them has another seam.
 struct AddSeam {
     static constexpr std::string_view logName = "AddSeam";
 

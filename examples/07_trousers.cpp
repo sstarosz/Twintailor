@@ -100,7 +100,7 @@ int main() {
     back.rise = back.body.left();
 
     // 3. The right leg. Each pair runs opposite ways, as a seam expects.
-    const auto sew = [&](PanelId a, EdgeRef edgeA, PanelId b, EdgeRef edgeB) { doc.add(Seam{.a = {a, edgeA}, .b = {b, edgeB}}); };
+    const auto sew = [&](PanelId a, EdgeRef edgeA, PanelId b, EdgeRef edgeB) { doc.add(Seam::between({a, edgeA}, {b, edgeB})); };
     sew(front.panel, front.upperSide, back.panel, back.upperSide);
     sew(front.panel, front.lowerSide, back.panel, back.lowerSide);
     sew(front.panel, front.inseam, back.panel, back.inseam);

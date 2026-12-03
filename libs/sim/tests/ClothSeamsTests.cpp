@@ -27,8 +27,8 @@ TEST_CASE("seams pull panels together")
     OpRef<Rect> frontRect = doc.add(front, Rect{.width = 20_cm, .height = 30_cm});
     PanelId back = doc.add(Panel{.name = "back"});
     OpRef<Rect> backRect = doc.add(back, Rect{.width = 20_cm, .height = 30_cm});
-    doc.add(Seam{.a = {front, frontRect.right()}, .b = {back, backRect.left()}});
-    doc.add(Seam{.a = {front, frontRect.left()}, .b = {back, backRect.right()}});
+    doc.add(Seam::between({front, frontRect.right()}, {back, backRect.left()}));
+    doc.add(Seam::between({front, frontRect.left()}, {back, backRect.right()}));
     doc.arrange(front, Arrangement{.placed = true, .at = {0, 100, 10}});
     doc.arrange(back, Arrangement{.placed = true, .at = {0, 100, -10}, .turn = 180});
     const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = 2_cm});
@@ -65,8 +65,8 @@ TEST_CASE("a seam that cannot close is reported as left open, with how far apart
     const OpRef<Rect> leftRect = doc.add(left, Rect{.width = 20_cm, .height = 30_cm});
     const PanelId right = doc.add(Panel{.name = "right"});
     const OpRef<Rect> rightRect = doc.add(right, Rect{.width = 20_cm, .height = 30_cm});
-    const SeamId held = doc.add(Seam{.a = {front, frontRect.right()}, .b = {back, backRect.left()}});
-    doc.add(Seam{.a = {left, leftRect.right()}, .b = {right, rightRect.left()}});
+    const SeamId held = doc.add(Seam::between({front, frontRect.right()}, {back, backRect.left()}));
+    doc.add(Seam::between({left, leftRect.right()}, {right, rightRect.left()}));
     doc.arrange(front, Arrangement{.placed = true, .at = {0, 100, 10}});
     doc.arrange(back, Arrangement{.placed = true, .at = {0, 100, -10}, .turn = 180});
     doc.arrange(left, Arrangement{.placed = true, .at = {90, 100, 0}});
@@ -102,7 +102,7 @@ TEST_CASE("a seam left open is no longer reported once it closes")
     const OpRef<Rect> frontRect = doc.add(front, Rect{.width = 20_cm, .height = 30_cm});
     const PanelId back = doc.add(Panel{.name = "back"});
     const OpRef<Rect> backRect = doc.add(back, Rect{.width = 20_cm, .height = 30_cm});
-    const SeamId seam = doc.add(Seam{.a = {front, frontRect.right()}, .b = {back, backRect.left()}});
+    const SeamId seam = doc.add(Seam::between({front, frontRect.right()}, {back, backRect.left()}));
     doc.arrange(front, Arrangement{.placed = true, .at = {0, 30, 5}});
     doc.arrange(back, Arrangement{.placed = true, .at = {0, 30, -5}, .turn = 180});
     const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = 2_cm});
@@ -118,4 +118,36 @@ TEST_CASE("a seam left open is no longer reported once it closes")
     cloth.letGo();  // its thread, still pulling, closes it
     run(cloth, Body{}, 3.0);
     EXPECT(cloth.openSeams().empty(), "closed, it is not reported any more");
+}
+
+TEST_CASE("one edge sewn to two others is drawn closed along both")
+{
+    // A tall panel, with the right side 60 cm long, facing two panels one above the other, each 30 cm on that side.
+    Document doc;
+    const PanelId tall = doc.add(Panel{.name = "tall"});
+    const OpRef<Rect> tallRect = doc.add(tall, Rect{.width = 10_cm, .height = 60_cm});
+    const PanelId upper = doc.add(Panel{.name = "upper"});
+    const OpRef<Rect> upperRect = doc.add(upper, Rect{.width = 10_cm, .height = 30_cm});
+    const PanelId lower = doc.add(Panel{.name = "lower"});
+    const OpRef<Rect> lowerRect = doc.add(lower, Rect{.width = 10_cm, .height = 30_cm});
+    // The tall side runs up; the left sides of the others run down, upper first.
+    Seam seam = Seam::between({tall, tallRect.right()}, {upper, upperRect.left()});
+    seam.b.push_back(SeamEdge{{lower, lowerRect.left()}});
+    doc.add(seam);
+    doc.arrange(tall, Arrangement{.placed = true, .at = {0, 100, 10}});
+    doc.arrange(upper, Arrangement{.placed = true, .at = {0, 115, -10}, .turn = 180});
+    doc.arrange(lower, Arrangement{.placed = true, .at = {0, 85, -10}, .turn = 180});
+    const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = 2_cm});
+    Cloth cloth(mesh, arranged(doc, mesh));
+    cloth.pin(0, mesh.panels[0].along(tallRect.top())->points.back());
+    cloth.pin(0, mesh.panels[0].along(tallRect.top())->points.front());
+    const auto widestGap = [&] {
+        double gap = 0.0;
+        for (const Stitch& s : mesh.stitches) gap = std::max(gap, length(cloth.positions()[s.panelA][s.pointA] - cloth.positions()[s.panelB][s.pointB]));
+        return gap;
+    };
+    EXPECT((!mesh.stitches.empty() && std::abs(widestGap() - 20.0) < 1.0), "the stitches start about 20 cm long");
+    run(cloth, Body{}, 4.0);
+    EXPECT((cloth.sound() && widestGap() < 0.1), "and end up closed along both pieces");
+    EXPECT((worstStretch(mesh, cloth.positions()) < 0.05), "without stretching");
 }

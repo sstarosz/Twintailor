@@ -226,12 +226,12 @@ TEST_CASE("unknown handles throw")
     EXPECT((!doc.contains(OpId(rect))), "a removed operation is not contained");
 
     const PanelId kept = doc.add(Panel{.name = "kept"});
-    const SeamId seam = doc.add(Seam{.a = {kept, rect.top()}, .b = {kept, rect.bottom()}});
-    EXPECT_THROWS([&] { doc.set(seam, Seam{.a = {panel, rect.top()}, .b = {kept, rect.bottom()}}); }, std::out_of_range,
+    const SeamId seam = doc.add(Seam::between({kept, rect.top()}, {kept, rect.bottom()}));
+    EXPECT_THROWS([&] { doc.set(seam, Seam::between({panel, rect.top()}, {kept, rect.bottom()})); }, std::out_of_range,
                   "a seam cannot be set to a removed panel");
     doc.remove(seam);
     EXPECT_THROWS([&] { doc.remove(seam); }, std::out_of_range, "remove removed seam");
-    EXPECT_THROWS([&] { doc.set(seam, Seam{.a = {kept, rect.top()}, .b = {kept, rect.bottom()}}); }, std::out_of_range, "set removed seam");
+    EXPECT_THROWS([&] { doc.set(seam, Seam::between({kept, rect.top()}, {kept, rect.bottom()})); }, std::out_of_range, "set removed seam");
     EXPECT_THROWS([&] { (void)doc.get(seam); }, std::out_of_range, "get removed seam");
     EXPECT((!doc.contains(seam)), "a removed seam is not contained");
 }
@@ -265,8 +265,8 @@ struct Legs {
         frontRect = doc.add(front, Rect{.width = 20_cm, .height = 90_cm});
         back = doc.add(Panel{.name = "back"});
         backRect = doc.add(back, Rect{.width = 24_cm, .height = 90_cm});
-        doc.add(Seam{.a = {front, frontRect.right()}, .b = {back, backRect.left()}});
-        doc.add(Seam{.a = {back, backRect.right()}, .b = {front, frontRect.left()}, .reversed = true});
+        doc.add(Seam::between({front, frontRect.right()}, {back, backRect.left()}));
+        doc.add(Seam::between({back, backRect.right()}, {front, frontRect.left()}, true));
     }
     PanelId instance(PanelId source, bool mirrored = true) {
         const PanelId panel = doc.add(Panel{.name = "instance"});
@@ -276,7 +276,7 @@ struct Legs {
     // Whether a seam joins these two sides, in this order.
     bool sewn(const PanelEdge& a, const PanelEdge& b, bool reversed = false) const {
         for (SeamId id : doc.seams())
-            if (doc.get(id).a == a && doc.get(id).b == b && doc.get(id).reversed == reversed) return true;
+            if (doc.get(id).a.front().edge == a && doc.get(id).b.front().edge == b && doc.get(id).reversed == reversed) return true;
         return false;
     }
 };
@@ -304,7 +304,7 @@ TEST_CASE("a seam within the source is made within the instance")
     Legs legs;
     const PanelId tube = legs.doc.add(Panel{.name = "tube"});
     const OpRef<Rect> rect = legs.doc.add(tube, Rect{.width = 30_cm, .height = 60_cm});
-    legs.doc.add(Seam{.a = {tube, rect.left()}, .b = {tube, rect.right()}});
+    legs.doc.add(Seam::between({tube, rect.left()}, {tube, rect.right()}));
     const PanelId other = legs.instance(tube);
     EXPECT((legs.doc.sewAsSource(other).size() == 1 && legs.sewn({other, rect.left()}, {other, rect.right()})), "the instance is closed as its source is");
     EXPECT((legs.doc.sewAsSource(other).empty() && legs.doc.seams().size() == 4), "once");
@@ -315,7 +315,7 @@ TEST_CASE("a seam from the source to its own instance is not copied")
     Legs legs;
     const PanelId front = legs.instance(legs.front);
     // The centre seam, by hand: the front to its mirror image.
-    legs.doc.add(Seam{.a = {legs.front, legs.frontRect.top()}, .b = {front, legs.frontRect.top()}});
+    legs.doc.add(Seam::between({legs.front, legs.frontRect.top()}, {front, legs.frontRect.top()}));
     EXPECT((legs.doc.sewAsSource(front).empty()), "the other side has no instance of its own");
     const PanelId back = legs.instance(legs.back);
     EXPECT((legs.doc.sewAsSource(back).size() == 2 && legs.doc.seams().size() == 5), "the leg seams come, the centre seam stays alone");
@@ -371,7 +371,7 @@ TEST_CASE("a copied seam never goes to the panel the instance follows")
 {
     Legs legs;
     const PanelId mirrored = legs.instance(legs.front);
-    legs.doc.add(Seam{.a = {mirrored, legs.frontRect.top()}, .b = {legs.front, legs.frontRect.top()}});
+    legs.doc.add(Seam::between({mirrored, legs.frontRect.top()}, {legs.front, legs.frontRect.top()}));
     // The mirrored front is itself a mirrored instance of the front, its neighbour here.
     const PanelId further = legs.instance(mirrored);
     EXPECT((legs.doc.sewAsSource(further).empty() && legs.doc.seams().size() == 3), "there is no other instance of the front to sew to");
@@ -454,3 +454,27 @@ TEST_CASE("a copy of a panel keeps the line length on the copy's own line")
     EXPECT_NEAR((length(theirs.end - theirs.start)), (30.0), "the copy its own");
 }
 
+
+TEST_CASE("a seam of several edges goes with any of its panels, and an instance does not get a copy of it")
+{
+    Document doc;
+    const PanelId left = doc.add(Panel{.name = "left"});
+    const OpRef<Rect> leftRect = doc.add(left, Rect{.width = 20_cm, .height = 10_cm});
+    const PanelId right = doc.add(Panel{.name = "right"});
+    const OpRef<Rect> rightRect = doc.add(right, Rect{.width = 20_cm, .height = 10_cm});
+    const PanelId band = doc.add(Panel{.name = "band"});
+    const OpRef<Rect> bandRect = doc.add(band, Rect{.width = 40_cm, .height = 4_cm});
+    Seam seam = Seam::between({band, bandRect.bottom()}, {left, leftRect.top()});
+    seam.b.push_back(SeamEdge{{right, rightRect.top()}});
+    REQUIRE(!seam.simple());
+    EXPECT((seam.sews(PanelEdge{right, rightRect.top()}) && seam.sews(right) && !seam.sews(PanelEdge{right, rightRect.bottom()})), "it knows the edges and panels on it");
+    const SeamId id = doc.add(seam);
+
+    const PanelId copy = doc.add(Panel{.name = "copy"});
+    doc.add(copy, Instance{.source = band});
+    EXPECT(doc.sewAsSource(copy).empty(), "an instance of the band is not sewn as the band is: a seam of several edges is not followed");
+
+    EXPECT_THROWS([&] { doc.set(id, Seam::between({band, bandRect.bottom()}, {PanelId{9999}, leftRect.top()})); }, std::out_of_range, "every panel on it must be there");
+    doc.remove(right);
+    EXPECT(!doc.contains(id), "a panel taken away takes the seam with it, whichever side it is on");
+}

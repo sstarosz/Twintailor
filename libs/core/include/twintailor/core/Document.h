@@ -16,6 +16,7 @@
 // Verbs throw std::out_of_range when given a handle the document doesn't
 // hold. They never compute geometry.
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
@@ -90,22 +91,52 @@ inline constexpr double defaultParticleDistance = 2.0;
 inline constexpr double finestParticleDistance = 0.5;
 inline constexpr double coarsestParticleDistance = 5.0;
 
-// Two edges sewn together. The edges are named, so the seam follows them
-// through every later change of shape; they need not be the same length
-// (the longer one is eased or gathered onto the shorter).
+// An edge along one side of a seam: walked from its start to its end, or
+// backwards, which is how an edge of another panel runs against the others.
+struct SeamEdge {
+    PanelEdge edge;
+    bool backwards = false;
+    friend bool operator==(const SeamEdge&, const SeamEdge&) = default;
+};
+
+// Edges sewn to edges: one side is one or more edges, the other too (a waistband's
+// one edge to the four waists of the trousers; a collar's one edge to the four
+// edges of the neck). The edges are named, so the seam follows them through every
+// later change of shape; the two sides need not be the same length (the longer
+// one is eased or gathered onto the shorter), and where an edge ends on one side,
+// the other side has its place for it, by length.
 //
-// Outlines run counter-clockwise, so two pieces laid side by side meet with
-// their edges running opposite ways: by default the start of `a` is sewn to
-// the end of `b`. `reversed` sews start to start instead, which twists the
-// pieces against each other.
+// A side is walked edge after edge, in the order of its list, each from its start
+// to its end unless it is `backwards`. Outlines run counter-clockwise, so two
+// pieces laid side by side meet with their edges running opposite ways: by default
+// the start of the walk of `a` is sewn to the end of the walk of `b`. `reversed`
+// sews start to start instead, which twists the pieces against each other.
 //
 // A seam that is off holds nothing: the cloth has no stitches of it. It is a
 // seam all the same, which a panel grows away from and an instance gets.
 struct Seam {
-    PanelEdge a;
-    PanelEdge b;
+    std::vector<SeamEdge> a;  // at least one
+    std::vector<SeamEdge> b;
     bool reversed = false;
     bool on = true;
+
+    // One edge to one edge: the usual seam.
+    static Seam between(PanelEdge a, PanelEdge b, bool reversed = false) {
+        return Seam{.a = {SeamEdge{std::move(a)}}, .b = {SeamEdge{std::move(b)}}, .reversed = reversed};
+    }
+    // Whether it is that, with both edges walked forwards.
+    bool simple() const { return a.size() == 1 && b.size() == 1 && !a.front().backwards && !b.front().backwards; }
+    // Whether an edge is on either side of it.
+    bool sews(const PanelEdge& side) const {
+        const auto has = [&](const SeamEdge& e) { return e.edge == side; };
+        return std::ranges::any_of(a, has) || std::ranges::any_of(b, has);
+    }
+    // Whether an edge of the panel is on either side of it.
+    bool sews(PanelId panel) const {
+        const auto has = [&](const SeamEdge& e) { return e.edge.panel == panel; };
+        return std::ranges::any_of(a, has) || std::ranges::any_of(b, has);
+    }
+    friend bool operator==(const Seam&, const Seam&) = default;
 };
 
 // What Document::copy returns: the new panel, plus where each original
