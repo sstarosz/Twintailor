@@ -105,12 +105,12 @@ void TableView::mousePressEvent(QMouseEvent* event) {
         return;
     }
     const Vec2 at = toTable(event->position());
-    // The selected seam's handles: an arrow turns its stretch round at once; an end dot is held, to be dragged.
+    // The selected seam's handles: a notch turns its stretch round at once; an end ring is held, to be dragged.
     if (pickingSeams() && selectedSeam_)
         if (const std::optional<SeamHandle> handle = seamHandleAt(event->position())) {
             const SeamId seam = selectedSeam_->id;
             offered_.reset();
-            if (handle->kind != SeamHandle::Kind::Chevron) endHeld_ = EndHeld{*handle, event->position()};
+            if (handle->kind != SeamHandle::Kind::Notch) endHeld_ = EndHeld{*handle, event->position()};
             else if (const std::optional<Seam> turned = seamTurnedAt(*handle))
                 emit gestured(session::Sew{.a = turned->a, .b = turned->b, .replacing = seam});
             update();

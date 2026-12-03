@@ -7,6 +7,7 @@
 #include <QPolygonF>
 #include <algorithm>
 #include <cmath>
+#include <optional>
 #include <vector>
 
 #include "twintailor/core/Drawing.h"
@@ -20,14 +21,16 @@ inline double distance(QPointF a, QPointF b) { return std::hypot(a.x() - b.x(), 
 
 inline double roundTo(double value, double step) { return std::round(value / step) * step; }
 
-// A small chevron along a seam's part on the screen: where it is, and which way it points, as a unit step.
-struct Chevron {
+// A place on a line on the screen, and the way the line goes there, as a unit step.
+struct AlongLine {
     QPointF at;
     QPointF ahead;
 };
-// The chevrons along a part as it lies on the screen: about every 80 pixels, one in the middle of a short part,
-// none on a part under 12 pixels.
-std::vector<Chevron> chevronsAlong(const QPolygonF& line);
+// The place a share of the way along a line on the screen, by length (0 its start, 1 its end).
+AlongLine placeAlong(const QPolygonF& line, double share);
+// Where a seam's part shows which way it runs: a notch across it a fifth of the way from where it starts. None on
+// a part under 12 pixels on the screen.
+std::optional<AlongLine> notchOf(const QPolygonF& line);
 
 // The side of a line, on the screen, that a label goes on: the one that is up, or for a line that runs
 // up the screen, the right one. `across` is the line's direction on the screen.

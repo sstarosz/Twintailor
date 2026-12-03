@@ -56,6 +56,22 @@ double lengthOf(const Pattern& pattern, const SeamStretch& stretch) {
     return sum;
 }
 
+// Whether a stretch starts where another ends round the same outline, so that the seam walks on from the one into
+// the other.
+bool walksOnInto(const Pattern& pattern, const SeamStretch& earlier, const SeamStretch& later) {
+    if (!(earlier.panel == later.panel)) return false;
+    double total = 0.0;
+    for (const Edge& edge : pattern.edges) total += pattern.length(edge.name);
+    if (total <= 0.0) return false;
+    const double gap = std::fmod(std::abs(roundTheOutline(pattern, earlier.to) - roundTheOutline(pattern, later.from)), total);
+    return gap < 1e-6 || total - gap < 1e-6;
+}
+
+// Whether a stretch passes an edge.
+bool passes(const Pattern& pattern, const SeamStretch& stretch, const PanelEdge& edge) {
+    return stretch.panel == edge.panel && std::ranges::any_of(partsOf(pattern, stretch), [&](const SewnPart& part) { return part.edge.edge == edge.edge; });
+}
+
 } // namespace
 
 std::optional<TableView::Offer> TableView::offerAt(QPointF screen) const {
@@ -79,6 +95,7 @@ std::optional<TableView::Offer> TableView::offerAt(QPointF screen) const {
                     best = Offer{.panel = d.panel, .edge = edge.name};
                     if (tool_ == Tool::Sew || tool_ == Tool::SewSeveral) {
                         best->note = QString::fromStdString(formatValue(d.pattern.length(edge.name), Unit::Length));
+                        if (tool_ == Tool::SewSeveral && chosenToSew({d.panel, edge.name})) best->note += ": a click turns it round";
                         best->along = fractionAlong(d.pattern, edge, at);
                     }
                 }
@@ -260,14 +277,14 @@ std::optional<SeamStretch> TableView::candidate() const {
 std::array<std::vector<SeamStretch>, 2> TableView::sidesWith(const SeamStretch& stretch) const {
     std::array<std::vector<SeamStretch>, 2> sides = sewing_ ? sewing_->sides : std::array<std::vector<SeamStretch>, 2>{};
     // A click (a whole edge) on an edge that a chosen stretch of either side passes turns that stretch round.
-    const auto passes = [&](const SeamStretch& chosen) {
+    const PanelEdge clicked{stretch.panel, stretch.from.edge};
+    const auto passesClicked = [&](const SeamStretch& chosen) {
         const Drawn* d = drawnOf(chosen.panel);
-        return d && chosen.panel == stretch.panel &&
-               std::ranges::any_of(partsOf(d->pattern, chosen), [&](const SewnPart& part) { return part.edge.edge == stretch.from.edge; });
+        return d && passes(d->pattern, chosen, clicked);
     };
     if (wholeEdge(stretch))
         for (std::vector<SeamStretch>& side : sides)
-            if (const auto chosen = std::ranges::find_if(side, passes); chosen != side.end()) {
+            if (const auto chosen = std::ranges::find_if(side, passesClicked); chosen != side.end()) {
                 *chosen = chosen->turned();
                 return sides;
             }
@@ -275,6 +292,59 @@ std::array<std::vector<SeamStretch>, 2> TableView::sidesWith(const SeamStretch& 
     const std::optional<bool> way = straightWay(sides, side);
     sides[side].push_back(way ? walked(stretch, *way) : stretch);
     return sides;
+}
+
+bool TableView::chosenToSew(const PanelEdge& edge) const {
+    if (!sewing_) return false;
+    for (const std::vector<SeamStretch>& side : sewing_->sides)
+        for (const SeamStretch& chosen : side)
+            if (const Drawn* d = drawnOf(chosen.panel); d && passes(d->pattern, chosen, edge)) return true;
+    return false;
+}
+
+std::vector<SeamStretch> TableView::walkOrdered(const std::vector<SeamStretch>& side) const {
+    const auto follows = [&](const SeamStretch& earlier, const SeamStretch& later) {
+        const Drawn* d = drawnOf(earlier.panel);
+        return d && walksOnInto(d->pattern, earlier, later);
+    };
+    // Runs of stretches that walk on into each other, in the order their first was clicked. Where the side goes on
+    // to other panels, as round a neck, the side starts where the first clicked starts: nothing goes before it,
+    // and a stretch that ends where the side starts closes the ring at the end.
+    std::vector<std::vector<SeamStretch>> runs;
+    for (std::size_t i = 0; i < side.size(); ++i) {
+        const SeamStretch& stretch = side[i];
+        const bool goesRound = std::ranges::any_of(side.begin(), side.begin() + static_cast<std::ptrdiff_t>(i), [&](const SeamStretch& before) { return !(before.panel == stretch.panel); });
+        const auto startsFirst = [&](const std::vector<SeamStretch>& run) { return goesRound && !runs.empty() && &run == &runs.front(); };
+        const auto endsBefore = std::ranges::find_if(runs, [&](const std::vector<SeamStretch>& run) { return follows(run.back(), stretch); });
+        const auto startsAfter = std::ranges::find_if(runs, [&](const std::vector<SeamStretch>& run) { return !startsFirst(run) && follows(stretch, run.front()); });
+        std::size_t joined = 0;
+        if (endsBefore != runs.end()) {
+            endsBefore->push_back(stretch);
+            joined = static_cast<std::size_t>(endsBefore - runs.begin());
+        } else if (startsAfter != runs.end()) {
+            startsAfter->insert(startsAfter->begin(), stretch);
+            joined = static_cast<std::size_t>(startsAfter - runs.begin());
+        } else {
+            runs.push_back({stretch});
+            continue;
+        }
+        // The stretch may fill the gap between two runs: they become one, in the place of the earlier.
+        for (std::size_t r = 0; r < runs.size(); ++r) {
+            if (r == joined) continue;
+            const bool after = follows(runs[joined].back(), runs[r].front()), before = follows(runs[r].back(), runs[joined].front());
+            if (!after && !before) continue;
+            std::vector<SeamStretch> one = after ? runs[joined] : runs[r];
+            const std::vector<SeamStretch>& rest = after ? runs[r] : runs[joined];
+            one.insert(one.end(), rest.begin(), rest.end());
+            if (goesRound && std::min(r, joined) == 0 && !(one.front() == runs.front().front())) continue;
+            runs[std::min(r, joined)] = std::move(one);
+            runs.erase(runs.begin() + static_cast<std::ptrdiff_t>(std::max(r, joined)));
+            break;
+        }
+    }
+    std::vector<SeamStretch> ordered;
+    for (const std::vector<SeamStretch>& run : runs) ordered.insert(ordered.end(), run.begin(), run.end());
+    return ordered;
 }
 
 void TableView::take(const SeamStretch& stretch) {
@@ -352,7 +422,7 @@ bool TableView::sewingKey(const QKeyEvent& event) {
     if (sewing_->second) {
         const Sewing made = *sewing_;
         sewing_.reset();
-        emit gestured(session::Sew{.a = made.sides[0], .b = made.sides[1], .replacing = made.replacing});
+        emit gestured(session::Sew{.a = walkOrdered(made.sides[0]), .b = walkOrdered(made.sides[1]), .replacing = made.replacing});
         update();
         return true;
     }
@@ -380,9 +450,9 @@ QString TableView::sewingHint() const {
             lengths += QString::fromStdString(", " + formatValue(std::abs(first - second), Unit::Length) + " gathered");
     }
     if (!sewing_->second)
-        return lengths + ". Click more edges of this side in order round the seam, then Enter: each runs the way the first does. A chosen edge clicked again turns round; Backspace or Ctrl+Z takes the last back.";
+        return lengths + ". Click more edges of this side, then Enter: each runs the way the first does, and edges that meet are sewn in the order round the outline. A chosen edge clicked again turns round; Backspace or Ctrl+Z takes the last back.";
     if (sewing_->sides[1].empty())
-        return lengths + ". Now click the edges of the other side in order, starting where the first side starts: they run the way that sews the two straight.";
+        return lengths + ". Now click the edges of the other side: they run the way that sews the two straight, starting where the first side starts.";
     if (sewing_->replacing)
         return lengths + ". Click a sewn edge to turn its stretch round, more edges to add them, Backspace or Ctrl+Z to take the last back; Enter puts the changed seam in its place, Esc leaves it as it was.";
     return lengths + ". Click more edges of this side, or Enter to sew. A chosen edge clicked again turns round; Backspace or Ctrl+Z takes the last back.";
@@ -393,8 +463,11 @@ std::optional<Seam> TableView::sewingNow() const {
     const std::optional<SeamStretch> next = candidate();
     if (tool_ == Tool::SewSeveral) {
         if (!sewing_ && !next) return std::nullopt;
-        const std::array<std::vector<SeamStretch>, 2> sides = next ? sidesWith(*next) : sewing_->sides;
-        return Seam{.a = sides[0], .b = sides[1]};
+        // A stretch the pointer is over is shown added; one that a click would turn round is shown as it is, so that
+        // what a click changes is seen when it is made.
+        std::array<std::vector<SeamStretch>, 2> sides = sewing_ ? sewing_->sides : std::array<std::vector<SeamStretch>, 2>{};
+        if (next && !(wholeEdge(*next) && chosenToSew({next->panel, next->from.edge}))) sides = sidesWith(*next);
+        return Seam{.a = walkOrdered(sides[0]), .b = walkOrdered(sides[1])};
     }
     if (tool_ != Tool::Sew) return std::nullopt;
     if (sewFrom_) return Seam{.a = {*sewFrom_}, .b = next ? std::vector{walked(*next, !sewFrom_->forwards)} : std::vector<SeamStretch>{}};
@@ -435,29 +508,29 @@ std::vector<TableView::SeamHandle> TableView::seamHandles() const {
             handles.push_back({SeamHandle::Kind::End, part.sideB, part.stretch, toScreen(part.along.back())});
     }
     for (const Part& part : seam->parts)
-        for (const Chevron& chevron : chevronsAlong(onScreen(part.along))) handles.push_back({SeamHandle::Kind::Chevron, part.sideB, part.stretch, chevron.at});
+        if (const std::optional<AlongLine> notch = notchOf(onScreen(part.along))) handles.push_back({SeamHandle::Kind::Notch, part.sideB, part.stretch, notch->at});
     return handles;
 }
 
 std::optional<TableView::SeamHandle> TableView::seamHandleAt(QPointF screen) const {
-    // A dot before a chevron: a dot sits at an end, where a chevron may be near.
+    // A ring before a notch: a ring sits at an end, where a notch may be near.
     std::optional<SeamHandle> best;
     double nearest = reach;
-    for (const bool dots : {true, false}) {
+    for (const bool rings : {true, false}) {
         for (const SeamHandle& handle : seamHandles())
-            if ((handle.kind != SeamHandle::Kind::Chevron) == dots)
+            if ((handle.kind != SeamHandle::Kind::Notch) == rings)
                 if (const double off = distance(screen, handle.at); off < nearest) nearest = off, best = handle;
         if (best) return best;
     }
     return std::nullopt;
 }
 
-std::optional<Seam> TableView::seamTurnedAt(const SeamHandle& chevron) const {
+std::optional<Seam> TableView::seamTurnedAt(const SeamHandle& notch) const {
     if (!selectedSeam_) return std::nullopt;
     Seam seam = selectedSeam_->seam;
-    std::vector<SeamStretch>& side = chevron.sideB ? seam.b : seam.a;
-    if (chevron.stretch >= side.size()) return std::nullopt;
-    side[chevron.stretch] = side[chevron.stretch].turned();
+    std::vector<SeamStretch>& side = notch.sideB ? seam.b : seam.a;
+    if (notch.stretch >= side.size()) return std::nullopt;
+    side[notch.stretch] = side[notch.stretch].turned();
     return seam;
 }
 
@@ -494,8 +567,8 @@ void TableView::paintTool(QPainter& p) const {
             p.drawText(pointer_ + QPointF(14, 22), "radius " + QString::fromStdString(formatValue(roundTo(radius, 0.5), Unit::Length)));
         }
     }
-    // The seam as a click would make it: its chevrons and stitch lines, drawn over the edges below, the first side
-    // blue and the second green.
+    // The seam as a click would make it: its notches, its pieces and their numbers, drawn over the edges below, the
+    // first side blue and the second green.
     const std::optional<session::TableSeam> preview = sewPreview();
     const auto paintSides = [&](const session::TableSeam& seam, double width) {
         for (const session::TableSeam::Part& part : seam.parts) {
@@ -534,7 +607,7 @@ void TableView::paintTool(QPainter& p) const {
     } else {
         p.setPen(QPen(theme::selected, 1.5));
         for (const SeamHandle& handle : seamHandles())
-            if (handle.kind != SeamHandle::Kind::Chevron) p.drawEllipse(handle.at, 6, 6);
+            if (handle.kind != SeamHandle::Kind::Notch) p.drawEllipse(handle.at, 6, 6);
     }
     // A stretch being dragged along an outline: its length by the pointer.
     if (alongOutline_)
@@ -555,10 +628,10 @@ void TableView::paintTool(QPainter& p) const {
             p.drawEllipse(from, 5, 5);
             p.setBrush(Qt::NoBrush);
         }
-    // The preview's stitch lines and ways, over the edges below.
+    // The preview's pieces, stitch lines and ways, over the edges below.
     const auto paintPreview = [&] {
         if (!preview) return;
-        paintStitches(p, *preview, true, true);
+        paintMatching(p, *preview, true, true, 6.0);
         const std::array<const session::TableSeam*, 1> one{&*preview};
         paintSeamWays(p, one, true, true);
     };

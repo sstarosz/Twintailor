@@ -192,14 +192,17 @@ length. With no edge selected, Measure is the tape for the body (above).
   so a seam without a twist has its two sides running opposite ways round
   their panels. Only the first edge you click chooses its way (from the end
   nearer the click); every other edge runs the way that sews the seam
-  straight, wherever you click it. To sew a piece the other way round (a
-  lining, a facing), click the chosen edge again to turn it.
+  straight, wherever you click it. Edges of one panel that meet are sewn in
+  the order round the outline, whatever order you click them in. To sew a
+  piece the other way round (a lining, a facing), click the chosen edge again
+  to turn it.
 - **Sew (S)**, one edge to one edge: click an edge near the end where it
   starts, then the other edge. Before the second click dashed lines join the
   two starts and the two ends. Ctrl+Z takes the first edge back.
-- **Sew several (Shift+S)**, edges to edges: click the edges of one side in
-  order round the seam; a number shows each one's place. A click on a chosen
-  edge turns it round, Backspace or Ctrl+Z takes the last back (Ctrl+Z undoes
+- **Sew several (Shift+S)**, edges to edges: click the edges of one side; on
+  different panels, in order round the seam. A click on a chosen edge turns
+  it round (with the pointer on it, the note by the pointer says so), Backspace or
+  Ctrl+Z takes the last clicked back (Ctrl+Z undoes
   the pattern again once no edge is chosen). Enter, then the edges of the
   other side, starting where the first side starts, and Enter sews. The help
   line shows both sides' lengths and how much is gathered; Esc drops it. A
@@ -213,18 +216,21 @@ length. With no edge selected, Measure is the tape for the body (above).
   Only what you drag over is taken, past corners too, the way you drag: from
   20 % of one edge to half of the next. Its ends snap to corners and the
   middles of edges, and its length shows by the pointer.
-- **Which way a seam runs**: small chevrons along every seam, a dot where each
-  side starts and a short bar where it ends. The seam under the pointer and
+- **Which way a seam runs**: a short notch across each sewn edge, a fifth of
+  the way from where it starts. The seam under the pointer and
   the selected seams show their second side in green; a selected seam's dashed
   lines are amber. A dashed line goes from the start and the
   end of each sewn edge to the place on the other side it meets: where two
-  edges of a side lie apart, as on a front and a back, each has its own. The
-  seam under the pointer, the selected seams and the one being made show the
-  numbers of their stretches where a side has several. View > All stitch lines
+  edges of a side lie apart, as on a front and a back, each has its own.
+- **Which pieces are sewn together**: the seam under the pointer, the selected
+  seams and the one being made are cut into pieces wherever either side goes
+  on to its next edge. Every other piece is darker, and each piece has its
+  number on both sides: one edge sewn to three shows three pieces, 1, 2 and 3,
+  across from the three edges. View > All stitch lines
   shows a stitch line about every 2 cm of every seam (at the same share of both
   sides, as the cloth is stitched), to find what is wrong.
 - **Changing a seam**: in the seam mode (key 4), select one seam. A click on
-  one of its chevrons turns that stretch round; the ring at a stretch's start or
+  one of its notches turns that stretch round; the ring at a stretch's start or
   end, dragged along the outline, moves that end. Shift+S opens the seam in Sew
   several with both sides chosen: click a sewn edge to turn its stretch round,
   other edges to add them, Backspace or Ctrl+Z to take the last off; Enter puts the

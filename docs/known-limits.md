@@ -64,9 +64,12 @@ What comes next is in the [roadmap](../ROADMAP.md).
   %): not a distance in cm from a corner, a notch, or a formula.
 - A seam sews the outline: not an internal line (a pocket on a front, a yoke
   line).
-- Which way a seam runs, its stretches' numbers and its stitch lines are drawn
-  on the table only; the 3D view shows a seam's lines while it is open, and
-  the seam being sewn with its threads.
+- Which way a seam runs, the numbers of its pieces and its stitch lines are
+  drawn on the table only; the 3D view shows a seam's lines while it is open,
+  and the seam being sewn with its threads.
+- Only edges of one panel that meet are put in the order round the outline.
+  Edges on different panels are sewn in the order clicked, so the edges of a
+  side that goes across panels are clicked in order round the seam.
 - A seam is sewn straight on the rule that every panel lies on the table
   front side up. A panel meant to be seen from its back (a lining, a facing)
   has no mark that says so: its edges are turned by hand, with a click on a
