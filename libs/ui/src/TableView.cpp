@@ -171,6 +171,7 @@ void TableView::cancel() {
     drawFrom_.reset();
     sewFrom_.reset();
     sewing_.reset();
+    alongOutline_.reset();
     lineFrom_.reset();
     offer_.reset();
     offered_.reset();

@@ -239,6 +239,8 @@ void TableView::mouseMoveEvent(QMouseEvent* event) {
         choiceOffered_ = choiceAt(event->position());
         setCursor(choiceOffered_ ? Qt::PointingHandCursor : Qt::ArrowCursor);
         if (was != choiceOffered_) update();
+    } else if (alongOutline_ && (event->buttons() & Qt::LeftButton)) {
+        dragAlongOutline(event->position());
     } else if (!selecting()) {
         offer_ = drawFrom_ ? std::nullopt : offerAt(event->position());
         setCursor(offer_ && (offer_->edge || offer_->place || offer_->line) ? Qt::PointingHandCursor : Qt::CrossCursor);
@@ -282,6 +284,14 @@ void TableView::mouseMoveEvent(QMouseEvent* event) {
 }
 
 void TableView::mouseReleaseEvent(QMouseEvent* event) {
+    if (event->button() == Qt::LeftButton && alongOutline_) {
+        const std::optional<SeamStretch> dragged = candidate();
+        const AlongOutline held = *alongOutline_;
+        alongOutline_.reset();
+        take(dragged ? *dragged : sewnFrom({held.panel, held.from.edge}, held.along));
+        update();
+        return;
+    }
     if (event->button() == Qt::LeftButton && drawFrom_) {
         // Half centimetres, or the grid's lines when snapping.
         const bool snapping = event->modifiers() & Qt::ControlModifier;

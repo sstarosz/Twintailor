@@ -7244,3 +7244,46 @@ TEST_CASE("Sew several sews a band to two tops in the order clicked; a chosen ed
     w.window.shelf()->undo()->trigger();
     EXPECT((w.doc().seams().empty()), "the seam was one undo step");
 }
+
+TEST_CASE("a Sew tool's press on an edge dragged along the outline sews only the part dragged over, past a corner, the way it was dragged", "[qt]")
+{
+    // A panel 20 wide and 30 high, and a band above it.
+    Window w;
+    Document doc;
+    const PanelId panel = doc.add(Panel{.name = "panel"});
+    const OpRef<Rect> rect = doc.add(panel, Rect{.width = 20_cm, .height = 30_cm});
+    const PanelId band = doc.add(Panel{.name = "band", .at = {0, 40}});
+    const OpRef<Rect> bandRect = doc.add(band, Rect{.width = 40_cm, .height = 4_cm});
+    w.window.open(std::move(doc), "free");
+    w.window.tick();
+    TableView* table = w.window.table();
+    table->fit();
+    const auto at = [&](double x, double y) { return table->toScreen({x, y}); };
+    const auto heldAt = [&](double x, double y) { send(table, QEvent::MouseMove, at(x, y), Qt::NoButton, Qt::LeftButton, {}); };
+    w.window.shelf()->action(Tool::Sew)->trigger();
+
+    // From 20 % of the bottom, along it to the corner and up the side to its middle.
+    send(table, QEvent::MouseButtonPress, at(4, 0), Qt::LeftButton, Qt::LeftButton, {});
+    for (const Vec2 to : {Vec2{8, 0}, Vec2{15, 0}, Vec2{19.8, 0}, Vec2{20, 8}, Vec2{20, 14.8}}) heldAt(to.x, to.y);
+    table->grab();  // painted with its length by the pointer
+    send(table, QEvent::MouseButtonRelease, at(20, 14.8), Qt::LeftButton, Qt::NoButton, {});
+    click(table, at(3, 44));  // the band's top, walked from its left end
+    REQUIRE(w.doc().seams().size() == 1);
+    const Seam sewn = w.doc().get(w.doc().seams().front());
+    REQUIRE((sewn.a.size() == 1 && sewn.b == std::vector<SeamStretch>{SeamStretch::whole({band, bandRect.top()}, false)}));
+    const SeamStretch& part = sewn.a.front();
+    EXPECT((part.panel == panel && part.from.edge == rect.bottom() && std::abs(part.from.at - 0.2) < 1e-9 && part.forwards),
+           "it starts where it was pressed and runs the way it was dragged");
+    EXPECT((part.to.edge == rect.right() && std::abs(part.to.at - 0.5) < 1e-9), "and ends at the side's middle, where it snapped");
+    EXPECT_NEAR((evaluate(w.doc())[w.doc().seams().front()].lengthA), (31.0), "16 cm of the bottom and 15 of the side");
+
+    // The other way: from the side's middle down to the corner, against the outline.
+    w.window.shelf()->undo()->trigger();
+    send(table, QEvent::MouseButtonPress, at(20, 15), Qt::LeftButton, Qt::LeftButton, {});
+    for (const Vec2 to : {Vec2{20, 10}, Vec2{20, 4}, Vec2{20, 0.2}}) heldAt(to.x, to.y);
+    send(table, QEvent::MouseButtonRelease, at(20, 0.2), Qt::LeftButton, Qt::NoButton, {});
+    click(table, at(3, 44));
+    REQUIRE(w.doc().seams().size() == 1);
+    const SeamStretch down = w.doc().get(w.doc().seams().front()).a.front();
+    EXPECT((down.from.edge == rect.right() && std::abs(down.from.at - 0.5) < 1e-9 && !down.forwards && down.to.edge == rect.right() && down.to.at == 0.0), "dragged down, it runs against the outline to the corner");
+}

@@ -24,8 +24,11 @@
 // edge from the end nearer its click, and the start of one meets the start of
 // the other, shown before the second click), Sew several clicks the edges of
 // one side in order, Enter, then those of the other, and Enter sews (a chosen
-// edge clicked again turns round, Backspace takes the last back), Line clicks
-// two points on one outline, Cut and Split click an internal line.
+// edge clicked again turns round, Backspace takes the last back). In both Sew
+// tools a press on an edge dragged along the outline takes only the part
+// dragged over, past corners too, the way it was dragged; its ends snap to
+// corners and the middles of edges. Line clicks two points on one outline, Cut
+// and Split click an internal line.
 // In the other modes (session::SelectionMode) a click or a box takes corners of
 // any panels, which drag at once, or edges, or seams, and the one under the
 // pointer is ringed or lit. A box takes what it touches, and what it would take
@@ -315,8 +318,14 @@ private:
     // With a Sew tool, the seam as a click would make it: what is chosen, with the edge under the pointer walked
     // from the end nearer the pointer (or turned round, in Sew several, if it is chosen). Empty with nothing to show.
     std::optional<session::TableSeam> sewPreview() const;
-    // The stretches of a side of a seam being made, as a click on the edge under the pointer would leave them.
-    std::array<std::vector<SeamStretch>, 2> sidesWithOffer() const;
+    // The stretch a click or a drag would take now: the part of the outline dragged over, or the edge under the pointer.
+    std::optional<SeamStretch> candidate() const;
+    // Sew several's sides with a stretch taken: added to the side being chosen, or, a whole edge chosen already, turned round.
+    std::array<std::vector<SeamStretch>, 2> sidesWith(const SeamStretch& stretch) const;
+    // A stretch taken by a Sew tool: Sew's first or second, or one of Sew several's side.
+    void take(const SeamStretch& stretch);
+    // A press on an edge with a Sew tool, followed along the outline to the pointer.
+    void dragAlongOutline(QPointF screen);
     // Sew several's Enter and Backspace; false for any other key, or with nothing chosen.
     bool sewingKey(const QKeyEvent& event);
     // What Sew several says to do next, with the lengths of both sides.
@@ -424,11 +433,17 @@ private:
     // A drawing tool's work in progress.
     std::optional<Offer> offer_;          // what the pointer is over
     std::optional<Vec2> drawFrom_;        // Rectangle, Circle: where the drag began, on the table
-    struct SewStart {
-        PanelEdge side;
-        double along;  // where on the edge it was clicked
+    std::optional<SeamStretch> sewFrom_;  // Sew: the first stretch
+    // A Sew tool's press on an edge: a click takes the whole edge, from the end nearer it; a drag along the outline
+    // takes the part dragged over, the way it went round once the pointer had moved.
+    struct AlongOutline {
+        PanelId panel;
+        OnEdge from, to;
+        double along = 0.0;  // where on the edge it was pressed, 0 at its start
+        QPointF pressedOnScreen;
+        std::optional<bool> forwards;
     };
-    std::optional<SewStart> sewFrom_;     // Sew: the first edge
+    std::optional<AlongOutline> alongOutline_;
     // Sew several: the stretches chosen, each side in the order clicked; the second side once Enter finished the first.
     struct Sewing {
         std::array<std::vector<SeamStretch>, 2> sides;
