@@ -3,6 +3,7 @@
 
 #include "twintailor/ui/TableView.h"
 
+#include <QKeyEvent>
 #include <QPainter>
 #include <algorithm>
 #include <array>
@@ -24,16 +25,20 @@ std::optional<TableView::Offer> TableView::offerAt(QPointF screen) const {
     case Tool::Length:
     case Tool::Mirror:
     case Tool::Sew:
+    case Tool::SewSeveral:
         nearest = reach;
         for (const Drawn& d : drawn_)
             for (const Edge& edge : d.pattern.edges) {
                 if (edge.seam) continue;                                         // a ring's closing slit is not an edge of the cloth
                 if (tool_ == Tool::Mirror && (edge.arc || edge.cubic)) continue;  // a mirror needs a straight edge
                 if (sewFrom_ && sewFrom_->side.panel == d.panel && sewFrom_->side.edge == edge.name) continue;
+                // Sew several: an edge of the side already finished is not sewn to itself.
+                if (sewing_ && sewing_->second && std::ranges::any_of(sewing_->sides[0], [&](const SeamStretch& s) { return s.panel == d.panel && s.from.edge == edge.name; }))
+                    continue;
                 if (const double off = pixelsFrom(screen, edgePoints(d.pattern, edge)); off < nearest) {
                     nearest = off;
                     best = Offer{.panel = d.panel, .edge = edge.name};
-                    if (tool_ == Tool::Sew) {
+                    if (tool_ == Tool::Sew || tool_ == Tool::SewSeveral) {
                         best->note = QString::fromStdString(formatValue(d.pattern.length(edge.name), Unit::Length));
                         best->along = fractionAlong(d.pattern, edge, at);
                     }
@@ -160,6 +165,14 @@ void TableView::pressWithTool(QPointF screen, bool snapping) {
                 sewFrom_.reset();
                 emit gestured(session::Sew{.a = {sewnFrom(first.side, first.along)}, .b = {sewnFrom(side, offer->along)}});
             }
+            if (tool_ == Tool::SewSeveral) {
+                offer_ = offer;  // the sides as this click leaves them
+                const std::array<std::vector<SeamStretch>, 2> sides = sidesWithOffer();
+                const bool second = sewing_ && sewing_->second;
+                sewing_ = Sewing{sides, second};
+                offer_.reset();
+                emit hinted(sewingHint());
+            }
         } else if (offer->place) {
             if (tool_ == Tool::Point)
                 if (const OutlinePoint* onEdge = std::get_if<OutlinePoint>(&*offer->place)) emit gestured(session::AddPointOn{offer->panel, *onEdge});
@@ -204,7 +217,70 @@ session::TableSeam TableView::placedSeam(const std::vector<SeamStretch>& a, cons
     return session::tableSeamOf(edgeAt, partsOfSide(a), partsOfSide(b));
 }
 
+std::array<std::vector<SeamStretch>, 2> TableView::sidesWithOffer() const {
+    std::array<std::vector<SeamStretch>, 2> sides = sewing_ ? sewing_->sides : std::array<std::vector<SeamStretch>, 2>{};
+    if (!offer_ || !offer_->edge) return sides;
+    std::vector<SeamStretch>& side = sides[sewing_ && sewing_->second ? 1 : 0];
+    const auto here = [&](const SeamStretch& s) { return s.panel == offer_->panel && s.from.edge == *offer_->edge && s.to.edge == *offer_->edge; };
+    if (const auto chosen = std::ranges::find_if(side, here); chosen != side.end()) *chosen = chosen->turned();  // a chosen one clicked again turns round
+    else side.push_back(sewnFrom({offer_->panel, *offer_->edge}, offer_->along));
+    return sides;
+}
+
+bool TableView::sewingKey(const QKeyEvent& event) {
+    if (tool_ != Tool::SewSeveral || !sewing_) return false;
+    std::vector<SeamStretch>& side = sewing_->sides[sewing_->second ? 1 : 0];
+    if (event.key() == Qt::Key_Backspace) {
+        if (!side.empty()) side.pop_back();
+        else if (sewing_->second) sewing_->second = false;
+        if (sewing_->sides[0].empty() && !sewing_->second) sewing_.reset();
+    } else if ((event.key() == Qt::Key_Return || event.key() == Qt::Key_Enter) && !side.empty()) {
+        if (!sewing_->second) {
+            sewing_->second = true;
+        } else {
+            const Sewing made = *sewing_;
+            sewing_.reset();
+            emit gestured(session::Sew{.a = made.sides[0], .b = made.sides[1]});
+            update();
+            return true;
+        }
+    } else {
+        return false;
+    }
+    emit hinted(sewingHint());
+    update();
+    return true;
+}
+
+QString TableView::sewingHint() const {
+    if (!sewing_) return QString::fromUtf8(hintFor(Tool::SewSeveral));
+    // Each side's length, from the drawn panels' own lengths.
+    const auto lengthOf = [&](const std::vector<SeamStretch>& side) {
+        double sum = 0.0;
+        for (const SeamStretch& stretch : side)
+            if (const Drawn* d = drawnOf(stretch.panel))
+                for (const SewnPart& part : partsOf(d->pattern, stretch)) sum += part.length;
+        return sum;
+    };
+    const double first = lengthOf(sewing_->sides[0]), second = lengthOf(sewing_->sides[1]);
+    QString lengths = QString::fromStdString("side 1: " + formatValue(first, Unit::Length));
+    if (sewing_->second) {
+        lengths += QString::fromStdString(" · side 2: " + formatValue(second, Unit::Length));
+        if (!sewing_->sides[1].empty() && std::abs(first - second) >= 0.05)
+            lengths += QString::fromStdString(", " + formatValue(std::abs(first - second), Unit::Length) + " gathered");
+    }
+    if (!sewing_->second)
+        return lengths + ". Click more edges of this side in order, then Enter. A chosen edge clicked again turns round; Backspace takes the last back.";
+    if (sewing_->sides[1].empty()) return lengths + ". Now click the edges of the other side in order, starting where the first side starts.";
+    return lengths + ". Click more edges of this side, or Enter to sew. A chosen edge clicked again turns round; Backspace takes the last back.";
+}
+
 std::optional<session::TableSeam> TableView::sewPreview() const {
+    if (tool_ == Tool::SewSeveral) {
+        if (!sewing_ && !(offer_ && offer_->edge)) return std::nullopt;
+        const std::array<std::vector<SeamStretch>, 2> sides = sidesWithOffer();
+        return placedSeam(sides[0], sides[1]);
+    }
     if (tool_ != Tool::Sew) return std::nullopt;
     std::vector<SeamStretch> over;
     if (offer_ && offer_->edge) over.push_back(sewnFrom({offer_->panel, *offer_->edge}, offer_->along));
@@ -238,6 +314,15 @@ void TableView::paintTool(QPainter& p) const {
     }
     // The seam as a click would make it: its arrows and stitch lines, drawn over the edges below.
     const std::optional<session::TableSeam> preview = sewPreview();
+    if (sewing_ && preview) {
+        // Sew several: what is chosen, thick, as the first edge of Sew is.
+        p.setPen(QPen(theme::seam, 6, Qt::SolidLine, Qt::RoundCap));
+        for (const session::TableSeam::Part& part : preview->parts) p.drawPolyline(onScreen(part.along));
+        QColor dim = theme::seam;
+        dim.setAlpha(110);
+        p.setPen(QPen(dim, 1.5, Qt::DashLine));
+        for (const auto& [from, to] : preview->links) p.drawLine(toScreen(from), toScreen(to));
+    }
     if (sewFrom_)
         if (const Drawn* d = drawnOf(sewFrom_->side.panel)) {
             const QPolygonF first = polyline(*d, sewFrom_->side.edge);

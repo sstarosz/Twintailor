@@ -20,9 +20,12 @@
 // (session/TableGizmo): its arrows move it, its ring turns it about its
 // middle, its handles scale it.
 // The drawing tools work here too: Rectangle and Circle are dragged out,
-// Ring is a click, Point, Curve, Mirror and Sew click edges (Sew joins the
-// ends nearest its two clicks, shown by dotted links before the second), Line
-// clicks two points on one outline, Cut and Split click an internal line.
+// Ring is a click, Point, Curve, Mirror and Sew click edges (Sew walks each
+// edge from the end nearer its click, and the start of one meets the start of
+// the other, shown before the second click), Sew several clicks the edges of
+// one side in order, Enter, then those of the other, and Enter sews (a chosen
+// edge clicked again turns round, Backspace takes the last back), Line clicks
+// two points on one outline, Cut and Split click an internal line.
 // In the other modes (session::SelectionMode) a click or a box takes corners of
 // any panels, which drag at once, or edges, or seams, and the one under the
 // pointer is ringed or lit. A box takes what it touches, and what it would take
@@ -309,9 +312,15 @@ private:
     void paintStitches(QPainter& painter, const session::TableSeam& seam, const QColor& colour) const;
     // The seams that show their stitch lines: every one, or those pointed at and the selected ones.
     std::vector<const session::TableSeam*> stitchedSeams() const;
-    // With the Sew tool, the seam as it would be made: the first edge and the one under the pointer, or the one
-    // under the pointer alone, walked from the end nearer the pointer. Empty with nothing to show.
+    // With a Sew tool, the seam as a click would make it: what is chosen, with the edge under the pointer walked
+    // from the end nearer the pointer (or turned round, in Sew several, if it is chosen). Empty with nothing to show.
     std::optional<session::TableSeam> sewPreview() const;
+    // The stretches of a side of a seam being made, as a click on the edge under the pointer would leave them.
+    std::array<std::vector<SeamStretch>, 2> sidesWithOffer() const;
+    // Sew several's Enter and Backspace; false for any other key, or with nothing chosen.
+    bool sewingKey(const QKeyEvent& event);
+    // What Sew several says to do next, with the lengths of both sides.
+    QString sewingHint() const;
     // The seams drawn brighter: the one a click would take, one pointed at in a dock, and those a box would take.
     std::vector<const session::TableSeam*> pointedSeams() const;
     // Rings round the corners that a box would take; the panels it would take are filled as they are drawn.
@@ -420,6 +429,12 @@ private:
         double along;  // where on the edge it was clicked
     };
     std::optional<SewStart> sewFrom_;     // Sew: the first edge
+    // Sew several: the stretches chosen, each side in the order clicked; the second side once Enter finished the first.
+    struct Sewing {
+        std::array<std::vector<SeamStretch>, 2> sides;
+        bool second = false;
+    };
+    std::optional<Sewing> sewing_;
     struct LineStart {
         PanelId panel;
         session::ClickedPlace place;

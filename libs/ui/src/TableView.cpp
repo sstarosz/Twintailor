@@ -170,6 +170,7 @@ void TableView::cancel() {
     drag_.reset();
     drawFrom_.reset();
     sewFrom_.reset();
+    sewing_.reset();
     lineFrom_.reset();
     offer_.reset();
     offered_.reset();
@@ -307,6 +308,7 @@ void TableView::keyReleaseEvent(QKeyEvent* event) {
 
 void TableView::keyPressEvent(QKeyEvent* event) {
     keyOverBox(*event, true);
+    if (sewingKey(*event)) return;
     if (event->key() == Qt::Key_Escape && choosing_) {
         choose(std::nullopt);
         emit choosingDropped();

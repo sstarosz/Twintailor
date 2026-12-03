@@ -7190,3 +7190,57 @@ TEST_CASE("every edge shows its length, in every mode; in the edge mode the sele
     EXPECT(w.table()->edgeLabels().empty(), "with Lengths on the table off, the other panels show none");
     w.table()->setLengthsShown(true);
 }
+
+TEST_CASE("Sew several sews a band to two tops in the order clicked; a chosen edge clicked again turns round, Backspace takes the last back, Enter finishes a side and then sews", "[qt]")
+{
+    // A band 40 wide above two tops 20 wide, 5 apart: the band's bottom is sewn to both tops, left to right.
+    Window w;
+    Document doc;
+    const PanelId band = doc.add(Panel{.name = "band", .at = {0, 20}});
+    const OpRef<Rect> bandRect = doc.add(band, Rect{.width = 40_cm, .height = 4_cm});
+    const PanelId front = doc.add(Panel{.name = "front"});
+    const OpRef<Rect> frontRect = doc.add(front, Rect{.width = 20_cm, .height = 10_cm});
+    const PanelId back = doc.add(Panel{.name = "back", .at = {25, 0}});
+    const OpRef<Rect> backRect = doc.add(back, Rect{.width = 20_cm, .height = 10_cm});
+    w.window.open(std::move(doc), "band");
+    w.window.tick();
+    TableView* table = w.window.table();
+    table->fit();
+    const auto at = [&](double x, double y) { return table->toScreen({x, y}); };
+    w.window.shelf()->action(Tool::SewSeveral)->trigger();
+
+    click(table, at(3, 20));  // the band's bottom, near its left end, where it starts
+    EXPECT((w.window.helpLine().contains("side 1: 40 cm") && w.window.helpLine().contains("Enter")), "it says the side's length and what to do next");
+    pressKey(table, Qt::Key_Return);
+    click(table, at(2, 10));   // the front's top runs right to left: near its left end, it is walked left to right
+    click(table, at(28, 10));  // the back's top, the same
+    click(table, at(28, 10));  // clicked again, it turns round
+    EXPECT((table->stitchLines().size() == 19), "the stitch lines of the seam being made");
+    click(table, at(28, 10));  // and again, back
+    EXPECT(w.window.helpLine().contains("side 2: 40 cm"), "both sides' lengths");
+    send(table, QEvent::MouseMove, at(10, 30), Qt::NoButton, Qt::NoButton, {});
+    const std::vector<std::pair<Vec2, Vec2>> lines = table->stitchLines();
+    REQUIRE(lines.size() == 19);
+    bool inOrder = true;
+    for (std::size_t k = 1; k < lines.size(); ++k) inOrder &= lines[k].first.x > lines[k - 1].first.x && lines[k].second.x > lines[k - 1].second.x;
+    EXPECT(inOrder, "both sides walked left to right: the stitch lines do not cross");
+    table->grab();  // painted with the numbers of the two stretches
+
+    click(table, at(40, 0));  // the back's bottom, by mistake
+    pressKey(table, Qt::Key_Backspace);
+    EXPECT((w.doc().seams().empty()), "Backspace takes it back; nothing is sewn yet");
+    pressKey(table, Qt::Key_Return);
+    REQUIRE(w.doc().seams().size() == 1);
+    const Seam sewn = w.doc().get(w.doc().seams().front());
+    EXPECT((sewn == Seam{.a = {SeamStretch::whole({band, bandRect.bottom()})},
+                         .b = {SeamStretch::whole({front, frontRect.top()}, false), SeamStretch::whole({back, backRect.top()}, false)}}),
+           "Enter sews the band to the front, then the back, each the way it was clicked");
+    EXPECT((table->stitchLines().empty()), "the seam is made and not selected: no stitch lines are left");
+
+    click(table, at(3, 20));
+    pressKey(table, Qt::Key_Escape);
+    pressKey(table, Qt::Key_Return);
+    EXPECT((w.doc().seams().size() == 1), "Esc drops what was chosen");
+    w.window.shelf()->undo()->trigger();
+    EXPECT((w.doc().seams().empty()), "the seam was one undo step");
+}
