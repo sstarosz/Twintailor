@@ -20,7 +20,9 @@ number of times, and the switch from reading to setting felt like a lock on the 
 - **NameLength**: in the edge mode, select one edge and choose **Measure** (T). The field that sets the edge's
   length becomes the name of a new parameter, `length1` and on, which holds what the field held: a number,
   or a formula. Only that edge is named: the field is its shape's setting when the setting sets no other edge,
-  else a length of its own, given first (a rectangle's bottom named, the top keeps the width). One undo step.
+  else a length of its own, given first (a rectangle's bottom named, the top keeps the width). A bar opens by
+  the edge's label with the name `length1` selected: Enter takes the name typed, Esc or a click elsewhere keeps
+  `length1`. Naming and name are one undo step, since the naming stays open in the typing edit until the bar is closed.
   An edge whose length is a parameter's name already keeps it: no second name is made.
 - A length whose field is **a parameter alone** (`asParameter`) is typed as that parameter. Double-clicking it
   on the table opens the bar with `hem =` before the number; what is typed is `hem`'s value, so the edge
@@ -41,6 +43,6 @@ named length is a parameter and a formula that is its name.
 
 - A named edge cannot be given a plain number again on the table: that is done in its layer, in the
   Attribute Editor.
-- The name is `length1` and on until it is renamed in Parameters.
+- A name that is kept is `length1` and on until it is renamed in Parameters.
 - One panel following another panel's edges (a collar as long as the neckline) is not here; it comes with the
   band along an edge (roadmap step 12), on the edge that must match.

@@ -443,8 +443,12 @@ void MainWindow::on(const session::Gesture& gesture) {
         table_->typeLength(wanted, lengthText_);
         const QString paused = played && !session_.simulating() ? QString(" ") + pausedHint : QString();
         if (done.notice.empty()) say(lengthStatus(wanted) + paused);  // a refusal's words stay
-    } else if (lengthGesture && !table_->lengthEditor()) {
-        drafting_.commitTyping(session_);  // nothing to type: the gesture was refused, or has nothing to say
+    } else if (done.nameLength) {
+        // The length was named in the typing edit: its name is asked for, and what is answered is part of it.
+        table_->nameLength(*done.nameLength);
+        say(QString::fromStdString("Type a name for this length and press Enter, or Esc to keep " + done.nameLength->name + "."));
+    } else if ((lengthGesture && !table_->lengthEditor()) || std::holds_alternative<session::NameLength>(gesture)) {
+        drafting_.commitTyping(session_);  // nothing to type or to name: the gesture was refused, or has nothing to say
     }
     gesturing_ = false;
     closeLengthIfOver();  // a bar left for a length that this gesture took away, or for one before it

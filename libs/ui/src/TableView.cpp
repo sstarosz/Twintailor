@@ -38,6 +38,15 @@ TableView::TableView(QWidget* parent) : QWidget(parent) {
         update();
         emit lengthCancelled();
     });
+    nameCard_ = new NameCard(this);
+    connect(nameCard_, &NameCard::chosen, this, [this](const QString& name) {
+        if (naming_) emit nameChosen(naming_->parameter, name);
+    });
+    connect(nameCard_, &NameCard::kept, this, [this] {
+        naming_.reset();
+        update();
+        emit nameKept();
+    });
     connect(card_, &LengthCard::scopeChosen, this, [this](bool thisEdgeOnly) {
         const Drawn* d = chosen();
         if (!typing_ || !d) return;
@@ -157,6 +166,7 @@ void TableView::setMesh(std::shared_ptr<const sim::ClothMesh> mesh) {
 }
 
 void TableView::cancel() {
+    nameCard_->keep();  // the name it has stays
     drag_.reset();
     drawFrom_.reset();
     sewFrom_.reset();

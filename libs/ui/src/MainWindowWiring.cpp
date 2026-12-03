@@ -316,6 +316,24 @@ void MainWindow::connectParts() {
         say({});
     });
     connect(table_, &TableView::lengthCancelled, this, [this] { cancelLength(); });
+    // A length just named is given the name asked for in the same undo step, or keeps the one it has.
+    connect(table_, &TableView::nameChosen, this, [this](Param parameter, const QString& name) {
+        if (session_.document().contains(parameter)) {
+            const auto done = session_.run(drafting_.typingIn(session_), session::RenameParameter{parameter, name.toStdString()});
+            if (!done) {
+                table_->showNameProblem(QString::fromStdString(done.error()));
+                return;
+            }
+        }
+        table_->closeName();
+        drafting_.commitTyping(session_);
+        say({});
+        refresh();
+    });
+    connect(table_, &TableView::nameKept, this, [this] {
+        drafting_.commitTyping(session_);
+        say({});
+    });
     connect(attributes_, &AttributeEditor::placeTyped, this, [this](session::PanelField place, const QString& text) {
         onceShown([this, place, text] {
             const auto* inSpace = std::get_if<session::SpaceField>(&place.field);

@@ -346,6 +346,7 @@ void TableView::paintEvent(QPaintEvent*) {
     paintLengthEdit(p);
     p.end();
     placeEditor();  // the labels have their places now
+    placeNameCard();
     emit painted(static_cast<double>(took.nsecsElapsed()) / 1e6);
 }
 

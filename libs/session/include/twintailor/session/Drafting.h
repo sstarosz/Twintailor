@@ -176,7 +176,9 @@ struct MirrorAcross {
 };
 // The Measure tool chosen while one edge is selected: the edge's length gets a name
 // (NameEdgeLength), which any formula can use, and a length typed on the table or a
-// number in Parameters changes it. An edge named already keeps its name.
+// number in Parameters changes it. An edge named already keeps its name. The name is
+// made in the typing edit (typingIn) and the outcome asks for a better one: renaming
+// the parameter in that edit, then commitTyping, is one undo step with the naming.
 struct NameLength {
     PanelId panel;
     EdgeRef edge;
@@ -317,6 +319,12 @@ struct Outcome {
         std::string parameterName{};
     };
     std::optional<LengthField> typeLength{};
+    struct NameField {          // NameLength: the length that was named, for the window to ask for a name
+        Param parameter;
+        PanelEdge edge;         // where its label is
+        std::string name{};     // the name it has now
+    };
+    std::optional<NameField> nameLength{};
 };
 
 class Drafting {

@@ -98,9 +98,10 @@ double-click on an edge types its length too (with Shift or Ctrl it is two click
 ## Naming a length
 
 A length that matters can have a name: the hem, the waist. On the table, choose the **edge mode** (3), click
-one edge and choose **Measure** (T). The edge's length becomes a parameter named `length1` (then `length2` and
-on), and the help line says so. Rename it under **Parameters** to a name that suits (`hem`) and use it in any
-number: `hem / 2 + 1 cm`.
+one edge and choose **Measure** (T). The edge's length becomes a parameter, and a bar opens by its label with
+the name `length1` (then `length2` and on) selected: type a name that suits (`hem`) and press Enter, or press
+Esc to keep `length1`. Use the name in any number: `hem / 2 + 1 cm`. The name can be changed later under
+**Parameters**. Undo takes the naming and its name away together.
 
 It is one number that you can change in two places. Double-click the length on the table and the bar shows
 `hem =` before the number: what you type is `hem`, so the edge keeps its name and everything that uses `hem`
@@ -108,7 +109,7 @@ follows. Type or drag `hem` in Parameters and the edge changes on the table. Onl
 named: a rectangle's top and bottom share its width, so naming the bottom gives it a length of its own, and the
 top keeps the width (until `hem` changes, both are as long as before). Measure on an edge that has a name
 already says so and makes no second one. The corners at the ends of a named edge are not dragged: the help line says to double-click the
-length. Undo takes the name away in one step. With no edge selected, Measure is the tape for the body (above).
+length. With no edge selected, Measure is the tape for the body (above).
 
 ## What it does
 

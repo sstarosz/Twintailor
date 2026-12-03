@@ -56,6 +56,7 @@ class QPainter;
 #include "twintailor/session/TableSeams.h"
 #include "twintailor/sim/Mesh.h"
 #include "twintailor/ui/LengthCard.h"
+#include "twintailor/ui/NameCard.h"
 #include "twintailor/ui/Shelf.h"
 
 namespace twintailor::ui {
@@ -132,6 +133,14 @@ public:
     // The length being typed, while the bar is open; the window closes the bar when what it is for is gone.
     const std::optional<session::Outcome::LengthField>& lengthBeingTyped() const { return typing_; }
     void closeLength();
+    // A length just named is asked for a better name, in a bar by its label. The window renames it (nameChosen),
+    // or says why it cannot (showNameProblem) and the bar stays; keeping the name (Escape, a click elsewhere)
+    // is nameKept. closeName closes the bar when the window took the name.
+    void nameLength(const session::Outcome::NameField& what);
+    void closeName();
+    void showNameProblem(const QString& problem) { nameCard_->showProblem(problem); }
+    QLineEdit* nameEditor() const { return nameCard_ && nameCard_->isOpen() ? nameCard_->field() : nullptr; }
+    NameCard* nameCard() const { return nameCard_; }
     // Shows which end is kept as the document has it: the click on an anchor does not change what is
     // shown by itself, since the change may be refused.
     void showKeeping(SetLength::Keeping keeping);
@@ -159,6 +168,8 @@ signals:
     void lengthEdited(twintailor::OpId operation, twintailor::FieldId field, const QString& text);
     void lengthCommitted(twintailor::OpId operation, twintailor::FieldId field, const QString& text);
     void lengthCancelled();
+    void nameChosen(twintailor::Param parameter, const QString& name);
+    void nameKept();
     void keepingChosen(twintailor::OpId operation, twintailor::SetLength::Keeping keeping);
     // The table painted itself, which took that long (View > Frame times).
     void painted(double milliseconds);
@@ -327,6 +338,8 @@ private:
     std::optional<QRectF> edgeTotal_;  // where the total of the selected edges was painted: a click on it takes nothing
     std::vector<std::pair<QRectF, PanelEdge>> edgeLabels_;  // where the other lengths were painted: a click on one keeps the selection
     LengthCard* card_ = nullptr;
+    NameCard* nameCard_ = nullptr;
+    std::optional<session::Outcome::NameField> naming_;  // the length being asked a name for, while its bar is open
     std::optional<session::Outcome::LengthField> typing_;  // the length being typed, while the bar is open
     Pattern ghost_;                                        // the panel as it was when the bar opened
     // The three places on the edge being typed where an end can be kept, and where to click on them
@@ -343,6 +356,7 @@ private:
     std::optional<SetLength::Keeping> anchorAt(QPointF screen) const;
     void paintLengthEdit(QPainter& p);
     void placeEditor();  // by the label of the edge being typed, once the labels have places
+    void placeNameCard();  // under the label of the edge being named
     std::optional<PanelId> selected_;
     std::vector<session::PanelCorner> corners_;
     std::vector<PanelId> others_;  // selected with `selected_`: drawn as selected

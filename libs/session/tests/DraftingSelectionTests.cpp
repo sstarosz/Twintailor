@@ -454,12 +454,23 @@ TEST_CASE("Measure with one edge selected names its length; an edge named alread
     const Param named = session.document().parameters()[0];
     EXPECT((!done.refused && done.notice.contains("length1") && drafting.tool == Tool::Select), "it says the name, and is back to Select");
     EXPECT_NEAR(session.editor().shapes()[named], 20.0, "as long as the top was");
+    REQUIRE(done.nameLength.has_value());
+    EXPECT((done.nameLength->parameter == named && done.nameLength->name == "length1" && done.nameLength->edge == PanelEdge{row.a, a.top()}), "it asks for a name, for this edge's label");
+
+    // A name asked for is made in the same edit, so that the naming and the name are one undo step.
+    const auto renamed = session.run(drafting.typingIn(session), RenameParameter{named, "hem"});
+    REQUIRE(renamed.has_value());
+    drafting.commitTyping(session);
+    EXPECT(session.document().get(named).name == "hem", "the parameter has the name that was asked for");
+    EXPECT((drafting.handle(session, NameLength{row.a, a.top()}).notice.contains("hem already")), "and an edge named already says its new name");
+    drafting.commitTyping(session);
 
     const Outcome typed = drafting.handle(session, EditLength{row.a, a.top()});
-    EXPECT((typed.typeLength && typed.typeLength->parameter == named && typed.typeLength->parameterName == "length1"), "a length typed on the table is the parameter's");
+    EXPECT((typed.typeLength && typed.typeLength->parameter == named && typed.typeLength->parameterName == "hem"), "a length typed on the table is the parameter's");
 
     const Outcome again = drafting.handle(session, NameLength{row.a, a.top()});
-    EXPECT((again.refused && again.notice.contains("length1 already") && session.document().parameters().size() == 1), "an edge named already keeps its name, and no second is made");
+    EXPECT((again.refused && again.notice.contains("hem already") && session.document().parameters().size() == 1), "an edge named already keeps its name, and no second is made");
+    drafting.commitTyping(session);
     session.undo();
-    EXPECT(session.document().parameters().empty(), "undo takes the name away in one step");
+    EXPECT(session.document().parameters().empty(), "undo takes the length's naming and its name away in one step");
 }

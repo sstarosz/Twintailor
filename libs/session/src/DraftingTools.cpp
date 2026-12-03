@@ -159,10 +159,11 @@ Outcome Drafting::on(Session& session, const MirrorAcross& g) {
 Outcome Drafting::on(Session& session, const NameLength& g) {
     Outcome outcome;
     tool = Tool::Select;
-    const std::expected<NameEdgeLength::Done, std::string> named = session.run(NameEdgeLength{g.panel, g.edge});
+    const std::expected<NameEdgeLength::Done, std::string> named = session.run(typingIn(session), NameEdgeLength{g.panel, g.edge});
     if (!taken(named, outcome)) return outcome;
     const std::string& name = session.document().get(named->parameter).name;
-    outcome.notice = std::format("This length is {} now. Double-click it on the table, or change {} in Parameters: both change the edge. Rename it in Parameters.", name, name);
+    outcome.notice = std::format("This length is {} now. Double-click it on the table, or change {} in Parameters: both change the edge.", name, name);
+    outcome.nameLength = Outcome::NameField{named->parameter, PanelEdge{g.panel, g.edge}, name};
     return outcome;
 }
 
