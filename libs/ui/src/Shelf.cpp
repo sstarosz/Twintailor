@@ -66,7 +66,7 @@ const char* hintFor(SelectionMode mode) {
         return "Corner mode: click or drag any corner, or box several; Shift or Ctrl adds. Delete removes added points. Esc: panels.";
     if (mode == SelectionMode::Edge)
         return "Edge mode: click an edge, or drag a box across several; Shift or Ctrl adds. S sews two; V curves one, M mirrors, T names its length. Delete does not remove edges. Esc: panels.";
-    return "Seam mode: click a sewn edge or its dotted link, or drag a box across edges; Shift or Ctrl adds. Shift+S opens the selected seam to change it; Delete removes. Esc goes back to panels.";
+    return "Seam mode: click a sewn edge or its dotted link, or drag a box across edges; Shift or Ctrl adds. On one selected seam, click an arrow to turn its stretch round, or drag a ring at a stretch's end along the outline; Shift+S opens it to change more; Delete removes. Esc goes back to panels.";
 }
 
 Shelf::Shelf(QWidget* parent) : QWidget(parent) {

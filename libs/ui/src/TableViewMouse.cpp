@@ -105,6 +105,16 @@ void TableView::mousePressEvent(QMouseEvent* event) {
         return;
     }
     const Vec2 at = toTable(event->position());
+    // The selected seam's handles: an arrow turns its stretch round at once; an end dot is held, to be dragged.
+    if (pickingSeams())
+        if (const std::optional<SeamHandle> handle = seamHandleAt(event->position())) {
+            offered_.reset();
+            if (handle->kind != SeamHandle::Kind::Arrow) endHeld_ = EndHeld{*handle, event->position()};
+            else if (const std::optional<Seam> turned = seamTurnedAt(*handle))
+                emit gestured(session::Sew{.a = turned->a, .b = turned->b, .replacing = selectedSeam_->id});
+            update();
+            return;
+        }
     if (picking()) {
         // A corner is clicked or dragged; anywhere else it is a click or a box. Which is told on release.
         Grab grab{Grab::Kind::Box, PanelId{}, {}, {}, false, at, session::TableHandle::Middle};
@@ -241,6 +251,13 @@ void TableView::mouseMoveEvent(QMouseEvent* event) {
         if (was != choiceOffered_) update();
     } else if (alongOutline_ && (event->buttons() & Qt::LeftButton)) {
         dragAlongOutline(event->position());
+    } else if (endHeld_ && (event->buttons() & Qt::LeftButton)) {
+        // The held end goes to the place on its panel's outline nearest the pointer, once the pointer has moved.
+        const SeamHandle& handle = endHeld_->handle;
+        const std::vector<SeamStretch>* side = selectedSeam_ ? &(handle.sideB ? selectedSeam_->seam.b : selectedSeam_->seam.a) : nullptr;
+        if (side && handle.stretch < side->size() && (endHeld_->to || distance(event->position(), endHeld_->pressedOnScreen) >= 3.0))
+            if (const Drawn* d = drawnOf((*side)[handle.stretch].panel)) endHeld_->to = outlinePlaceAt(*d, event->position());
+        update();
     } else if (!selecting()) {
         offer_ = drawFrom_ ? std::nullopt : offerAt(event->position());
         setCursor(offer_ && (offer_->edge || offer_->place || offer_->line) ? Qt::PointingHandCursor : Qt::CrossCursor);
@@ -262,11 +279,15 @@ void TableView::mouseMoveEvent(QMouseEvent* event) {
         else unsetCursor();
         if (was != pointedEdge_) update();
     } else if (pickingSeams()) {
+        // A handle of the selected seam is ringed; else the seam a click would take is lit.
         const std::optional<SeamId> was = hovered_;
-        hovered_ = session::seamAt(seams_, toTable(event->position()), reach / scale_);
-        if (hovered_) setCursor(Qt::PointingHandCursor);
+        const std::optional<QPointF> wasOffered = offered_;
+        const std::optional<SeamHandle> handle = seamHandleAt(event->position());
+        offered_ = handle ? std::optional<QPointF>(handle->at) : std::nullopt;
+        hovered_ = handle ? std::nullopt : session::seamAt(seams_, toTable(event->position()), reach / scale_);
+        if (handle || hovered_) setCursor(Qt::PointingHandCursor);
         else unsetCursor();
-        if (was != hovered_) update();
+        if (was != hovered_ || wasOffered != offered_) update();
     } else {
         // Ring what the pointer would take hold of, or light the gizmo's handle.
         std::string locked;
@@ -284,6 +305,14 @@ void TableView::mouseMoveEvent(QMouseEvent* event) {
 }
 
 void TableView::mouseReleaseEvent(QMouseEvent* event) {
+    if (event->button() == Qt::LeftButton && endHeld_) {
+        // An end dot let go where it was dragged: the seam changed in one step. Let go where it was taken, nothing changes.
+        const std::optional<Seam> moved = seamAsHeld();
+        endHeld_.reset();
+        if (moved && selectedSeam_ && !(*moved == selectedSeam_->seam)) emit gestured(session::Sew{.a = moved->a, .b = moved->b, .replacing = selectedSeam_->id});
+        update();
+        return;
+    }
     if (event->button() == Qt::LeftButton && alongOutline_) {
         const std::optional<SeamStretch> dragged = candidate();
         const AlongOutline held = *alongOutline_;

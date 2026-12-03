@@ -34,7 +34,9 @@
 // In the other modes (session::SelectionMode) a click or a box takes corners of
 // any panels, which drag at once, or edges, or seams, and the one under the
 // pointer is ringed or lit. A box takes what it touches, and what it would take
-// shows while it is held (boxTakes).
+// shows while it is held (boxTakes). With one seam selected in the seam mode, a
+// click on one of its arrows turns that stretch round, and the dot at a
+// stretch's start or end dragged along the outline moves that end (seamHandles).
 // Holding Ctrl snaps to the grid; F frames every panel; Esc drops what is
 // half done, and then goes back to the panel mode. Delete removes the selected corners that were added with the
 // Point tool, or, with no corner selected, the selected panel; Ctrl+C
@@ -126,6 +128,15 @@ public:
     static SeamStretch sewnFrom(const PanelEdge& edge, double along);
     // Stretches being sewn, as the table would have their seam.
     session::TableSeam placedSeam(const std::vector<SeamStretch>& a, const std::vector<SeamStretch>& b) const;
+    // In the seam mode, with one seam selected, its handles on the screen: each stretch's arrows (a click turns the
+    // stretch round) and the dots at its start and end (dragged along the outline, they move that end). The dots first.
+    struct SeamHandle {
+        enum class Kind { Arrow, Start, End } kind;
+        bool sideB = false;
+        std::size_t stretch = 0;  // of its side, counted from 0
+        QPointF at;               // where it is on the screen
+    };
+    std::vector<SeamHandle> seamHandles() const;
     // The edges lit as the selected seams', as points on the table.
     std::vector<std::vector<Vec2>> litSeamEdges() const;
     // The seam whose card the pointer is on in a dock: its edges and links are
@@ -318,7 +329,8 @@ private:
     // The seams that show their stitch lines: every one, or those pointed at and the selected ones.
     std::vector<const session::TableSeam*> stitchedSeams() const;
     // With a Sew tool, the seam as a click would make it: what is chosen, with the edge under the pointer walked
-    // from the end nearer the pointer (or turned round, in Sew several, if it is chosen). Empty with nothing to show.
+    // from the end nearer the pointer (or turned round, in Sew several, if it is chosen); or the selected seam with the
+    // end dot that is held where it has been dragged to. Empty with nothing to show.
     std::optional<session::TableSeam> sewPreview() const;
     // The stretch a click or a drag would take now: the part of the outline dragged over, or the edge under the pointer.
     std::optional<SeamStretch> candidate() const;
@@ -454,9 +466,29 @@ private:
         bool second = false;
         std::optional<SeamId> replacing{};
     };
-    // Whether a seam is drawn as the document has it: not while it is open in Sew several.
-    bool drawnAsSewn(SeamId seam) const { return !sewing_ || sewing_->replacing != seam; }
+    // Whether a seam is drawn as the document has it: not while it is open in Sew several, nor while an end of it is dragged.
+    bool drawnAsSewn(SeamId seam) const;
     std::optional<Sewing> sewing_;
+    // In the seam mode, with one seam selected: that seam as the document has it. Its arrows and the dots at its
+    // stretches' ends are handles: a click on an arrow turns that stretch round, a dot is dragged along the outline.
+    struct SelectedSeam {
+        SeamId id;
+        Seam seam;
+    };
+    std::optional<SelectedSeam> selectedSeam_;
+    std::optional<SeamHandle> seamHandleAt(QPointF screen) const;
+    // An end dot held, and where on the outline it has been dragged to.
+    struct EndHeld {
+        SeamHandle handle;
+        QPointF pressedOnScreen;
+        std::optional<OnEdge> to{};
+    };
+    std::optional<EndHeld> endHeld_;
+    // The selected seam with the held end where it has been dragged to, or with a stretch turned round.
+    std::optional<Seam> seamAsHeld() const;
+    std::optional<Seam> seamTurnedAt(const SeamHandle& arrow) const;
+    // The place on a panel's outline nearest a place on the screen; the ends and middles of edges snap within a few pixels.
+    std::optional<OnEdge> outlinePlaceAt(const Drawn& d, QPointF screen) const;
     struct LineStart {
         PanelId panel;
         session::ClickedPlace place;

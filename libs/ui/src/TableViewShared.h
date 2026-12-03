@@ -4,8 +4,10 @@
 //   if (distance(screen, table.toScreen(corner)) < reach) ...
 
 #include <QPointF>
+#include <QPolygonF>
 #include <algorithm>
 #include <cmath>
+#include <vector>
 
 #include "twintailor/core/Drawing.h"
 #include "twintailor/ui/TableView.h"
@@ -17,6 +19,15 @@ inline constexpr double reach = 10.0;   // how close, in pixels, the pointer mus
 inline double distance(QPointF a, QPointF b) { return std::hypot(a.x() - b.x(), a.y() - b.y()); }
 
 inline double roundTo(double value, double step) { return std::round(value / step) * step; }
+
+// A small arrow along a seam's part on the screen: where it is, and which way it points, as a unit step.
+struct Arrow {
+    QPointF at;
+    QPointF ahead;
+};
+// The arrows along a part as it lies on the screen: about every 80 pixels, one in the middle of a short part,
+// none on a part under 12 pixels.
+std::vector<Arrow> arrowsAlong(const QPolygonF& line);
 
 // The side of a line, on the screen, that a label goes on: the one that is up, or for a line that runs
 // up the screen, the right one. `across` is the line's direction on the screen.

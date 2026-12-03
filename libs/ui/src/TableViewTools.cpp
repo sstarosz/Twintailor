@@ -10,6 +10,7 @@
 #include <cmath>
 
 #include "twintailor/core/Drawing.h"
+#include "twintailor/core/Find.h"
 #include "twintailor/core/Text.h"
 #include "twintailor/ui/Theme.h"
 #include "TableViewShared.h"
@@ -277,22 +278,27 @@ void TableView::take(const SeamStretch& stretch) {
     }
 }
 
+std::optional<OnEdge> TableView::outlinePlaceAt(const Drawn& d, QPointF screen) const {
+    const Edge* nearest = nullptr;
+    double off = 1e300;
+    for (const Edge& edge : d.pattern.edges)
+        if (!edge.seam)
+            if (const double here = pixelsFrom(screen, edgePoints(d.pattern, edge)); here < off) off = here, nearest = &edge;
+    if (!nearest) return std::nullopt;
+    double at = fractionAlong(d.pattern, *nearest, toTable(screen));
+    const double pixels = d.pattern.length(nearest->name) * scale_;
+    for (const double snap : {0.0, 0.5, 1.0})
+        if (std::abs(at - snap) * pixels < snapPixels) at = snap;
+    return OnEdge{nearest->name, roundTo(at, 0.001)};
+}
+
 void TableView::dragAlongOutline(QPointF screen) {
     AlongOutline& held = *alongOutline_;
     const Drawn* d = drawnOf(held.panel);
     if (!d) return;
-    // The place on the panel's outline nearest the pointer; its ends and middle snap within a few pixels.
-    const Edge* nearest = nullptr;
-    double off = 1e300;
-    for (const Edge& edge : d->pattern.edges)
-        if (!edge.seam)
-            if (const double here = pixelsFrom(screen, edgePoints(d->pattern, edge)); here < off) off = here, nearest = &edge;
-    if (!nearest) return;
-    double at = fractionAlong(d->pattern, *nearest, toTable(screen));
-    const double pixels = d->pattern.length(nearest->name) * scale_;
-    for (const double snap : {0.0, 0.5, 1.0})
-        if (std::abs(at - snap) * pixels < snapPixels) at = snap;
-    held.to = {nearest->name, roundTo(at, 0.001)};
+    const std::optional<OnEdge> place = outlinePlaceAt(*d, screen);
+    if (!place) return;
+    held.to = *place;
     // Which way round: the shorter way to where the pointer first went, and that way from then on.
     if (!held.forwards && distance(screen, held.pressedOnScreen) >= wayChosenAfter) {
         double total = 0.0;
@@ -355,6 +361,7 @@ QString TableView::sewingHint() const {
 }
 
 std::optional<session::TableSeam> TableView::sewPreview() const {
+    if (const std::optional<Seam> held = seamAsHeld()) return placedSeam(held->a, held->b);
     const std::optional<SeamStretch> next = candidate();
     if (tool_ == Tool::SewSeveral) {
         if (!sewing_ && !next) return std::nullopt;
@@ -367,6 +374,63 @@ std::optional<session::TableSeam> TableView::sewPreview() const {
     if (sewFrom_) return placedSeam({*sewFrom_}, over);
     if (!over.empty()) return placedSeam(over, {});
     return std::nullopt;
+}
+
+bool TableView::drawnAsSewn(SeamId seam) const {
+    if (sewing_ && sewing_->replacing == seam) return false;
+    return !(endHeld_ && endHeld_->to && selectedSeam_ && selectedSeam_->id == seam);
+}
+
+std::vector<TableView::SeamHandle> TableView::seamHandles() const {
+    using Part = session::TableSeam::Part;
+    std::vector<SeamHandle> handles;
+    if (!pickingSeams() || !selectedSeam_) return handles;
+    const session::TableSeam* seam = findBy(seams_, selectedSeam_->id, &session::TableSeam::seam);
+    if (!seam) return handles;
+    // Each stretch's ends: where its first part starts and where its last part ends.
+    const auto same = [](const Part& one, const Part& other) { return one.sideB == other.sideB && one.stretch == other.stretch; };
+    for (std::size_t i = 0; i < seam->parts.size(); ++i) {
+        const Part& part = seam->parts[i];
+        if (part.along.empty()) continue;
+        if (i == 0 || !same(seam->parts[i - 1], part)) handles.push_back({SeamHandle::Kind::Start, part.sideB, part.stretch, toScreen(part.along.front())});
+        if (i + 1 == seam->parts.size() || !same(seam->parts[i + 1], part))
+            handles.push_back({SeamHandle::Kind::End, part.sideB, part.stretch, toScreen(part.along.back())});
+    }
+    for (const Part& part : seam->parts)
+        for (const Arrow& arrow : arrowsAlong(onScreen(part.along))) handles.push_back({SeamHandle::Kind::Arrow, part.sideB, part.stretch, arrow.at});
+    return handles;
+}
+
+std::optional<TableView::SeamHandle> TableView::seamHandleAt(QPointF screen) const {
+    // A dot before an arrow: a dot sits at an end, where an arrow may be near.
+    std::optional<SeamHandle> best;
+    double nearest = reach;
+    for (const bool dots : {true, false}) {
+        for (const SeamHandle& handle : seamHandles())
+            if ((handle.kind != SeamHandle::Kind::Arrow) == dots)
+                if (const double off = distance(screen, handle.at); off < nearest) nearest = off, best = handle;
+        if (best) return best;
+    }
+    return std::nullopt;
+}
+
+std::optional<Seam> TableView::seamTurnedAt(const SeamHandle& arrow) const {
+    if (!selectedSeam_) return std::nullopt;
+    Seam seam = selectedSeam_->seam;
+    std::vector<SeamStretch>& side = arrow.sideB ? seam.b : seam.a;
+    if (arrow.stretch >= side.size()) return std::nullopt;
+    side[arrow.stretch] = side[arrow.stretch].turned();
+    return seam;
+}
+
+std::optional<Seam> TableView::seamAsHeld() const {
+    if (!selectedSeam_ || !endHeld_ || !endHeld_->to) return std::nullopt;
+    Seam seam = selectedSeam_->seam;
+    std::vector<SeamStretch>& side = endHeld_->handle.sideB ? seam.b : seam.a;
+    if (endHeld_->handle.stretch >= side.size()) return std::nullopt;
+    SeamStretch& stretch = side[endHeld_->handle.stretch];
+    (endHeld_->handle.kind == SeamHandle::Kind::Start ? stretch.from : stretch.to) = *endHeld_->to;
+    return seam;
 }
 
 std::vector<std::pair<Vec2, Vec2>> TableView::previewLinks() const {
@@ -415,6 +479,21 @@ void TableView::paintTool(QPainter& p) const {
         p.setPen(QPen(preview->links.empty() ? theme::seam : dim, 1.5, Qt::DashLine));
         for (const auto& [from, to] : preview->links) p.drawLine(toScreen(from), toScreen(to));
         if (preview->links.empty() && !first.isEmpty()) p.drawLine(first[first.size() / 2], pointer_);
+    }
+    // The selected seam's end dots, as rings to take hold of; while one is dragged, the seam as it will be, and the
+    // length of the stretch whose end it is by the pointer.
+    if (const std::optional<Seam> held = seamAsHeld(); held && preview) {
+        p.setPen(QPen(theme::selected, 4, Qt::SolidLine, Qt::RoundCap));
+        for (const session::TableSeam::Part& part : preview->parts) p.drawPolyline(onScreen(part.along));
+        const std::vector<SeamStretch>& side = endHeld_->handle.sideB ? held->b : held->a;
+        if (const Drawn* d = drawnOf(side[endHeld_->handle.stretch].panel)) {
+            p.setPen(theme::offered);
+            p.drawText(pointer_ + QPointF(14, 22), QString::fromStdString(formatValue(lengthOf(d->pattern, side[endHeld_->handle.stretch]), Unit::Length)));
+        }
+    } else {
+        p.setPen(QPen(theme::selected, 1.5));
+        for (const SeamHandle& handle : seamHandles())
+            if (handle.kind != SeamHandle::Kind::Arrow) p.drawEllipse(handle.at, 6, 6);
     }
     // A stretch being dragged along an outline: its length by the pointer.
     if (alongOutline_)

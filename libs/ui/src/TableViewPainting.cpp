@@ -10,6 +10,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <utility>
 
 #include "twintailor/core/Text.h"
 #include "twintailor/ui/Theme.h"
@@ -70,6 +71,28 @@ void paintCorner(QPainter& painter, QPointF at, bool selected, bool locked) {
 }
 
 } // namespace
+
+std::vector<Arrow> arrowsAlong(const QPolygonF& line) {
+    double total = 0.0;
+    for (qsizetype i = 1; i < line.size(); ++i) total += QLineF(line[i - 1], line[i]).length();
+    if (total < 12.0) return {};  // too short on the screen to show a way
+    const int count = std::max(1, static_cast<int>(total / 80.0));
+    std::vector<Arrow> arrows;
+    double before = 0.0;
+    for (qsizetype i = 1; i < line.size() && std::cmp_less(arrows.size(), count); ++i) {
+        const QLineF segment(line[i - 1], line[i]);
+        const double span = segment.length();
+        if (span <= 0.0) continue;
+        const QPointF ahead = (line[i] - line[i - 1]) / span;
+        while (std::cmp_less(arrows.size(), count)) {
+            const double target = (static_cast<double>(arrows.size()) + 0.5) * total / count;
+            if (target > before + span) break;
+            arrows.push_back({segment.pointAt((target - before) / span), ahead});
+        }
+        before += span;
+    }
+    return arrows;
+}
 
 void TableView::paintFloor(QPainter& painter) {
     const qreal ratio = devicePixelRatioF();
@@ -406,33 +429,13 @@ void TableView::paintSeamWays(QPainter& p, std::span<const session::TableSeam* c
     // they cost a third of the table's painting.
     QPainterPath arrows;
     QPainterPath dots;
-    std::vector<const Part*> parts;
     for (const session::TableSeam* seam : seams)
-        for (const Part& part : seam->parts) parts.push_back(&part);
-    for (const Part* part : parts) {
-        const QPolygonF line = onScreen(part->along);
-        double total = 0.0;
-        for (qsizetype i = 1; i < line.size(); ++i) total += QLineF(line[i - 1], line[i]).length();
-        if (total < 12.0) continue;  // too short on the screen to show a way
-        const int count = std::max(1, static_cast<int>(total / 80.0));
-        int drawn = 0;
-        double before = 0.0;
-        for (qsizetype i = 1; i < line.size() && drawn < count; ++i) {
-            const QLineF segment(line[i - 1], line[i]);
-            const double span = segment.length();
-            if (span <= 0.0) continue;
-            const QPointF ahead = (line[i] - line[i - 1]) / span, across(-ahead.y(), ahead.x());
-            while (drawn < count) {
-                const double target = (drawn + 0.5) * total / count;
-                if (target > before + span) break;
-                const QPointF at = segment.pointAt((target - before) / span);
+        for (const Part& part : seam->parts)
+            for (const auto& [at, ahead] : arrowsAlong(onScreen(part.along))) {
+                const QPointF across(-ahead.y(), ahead.x());
                 arrows.addPolygon(QPolygonF{at + ahead * 4.5, at - ahead * 3.5 + across * 4.0, at - ahead * 3.5 - across * 4.0});
                 arrows.closeSubpath();
-                ++drawn;
             }
-            before += span;
-        }
-    }
     p.fillPath(arrows, colour.lighter(150));
     // Where each side starts: the two starts meet.
     for (const session::TableSeam* seam : seams)

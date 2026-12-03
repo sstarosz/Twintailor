@@ -7328,3 +7328,64 @@ TEST_CASE("Sew several chosen with a seam selected opens it: a click on a sewn e
     pressKey(w.table(), Qt::Key_Escape);
     EXPECT((w.doc().get(w.second) == was), "Esc leaves it as it was");
 }
+
+TEST_CASE("in the seam mode a click on an arrow of the selected seam turns that stretch round in one undo step, and the seam stays selected", "[qt]")
+{
+    using Handle = TableView::SeamHandle;
+    SewnRow w;
+    w.seamMode();
+    EXPECT(w.table()->seamHandles().empty(), "with no seam selected there are no handles");
+    click(w.table(), w.onSecond());
+    REQUIRE(w.window.selectedSeams() == std::vector<SeamId>{w.second});
+    const std::vector<Handle> handles = w.table()->seamHandles();
+    const auto count = [&](Handle::Kind kind) { return std::ranges::count(handles, kind, &Handle::kind); };
+    EXPECT((count(Handle::Kind::Start) == 2 && count(Handle::Kind::End) == 2 && count(Handle::Kind::Arrow) >= 2), "a ring at each stretch's start and end, and its arrows");
+    EXPECT(w.window.helpLine().contains("arrow"), "the help line says what a click on an arrow does");
+
+    const auto arrow = std::ranges::find_if(handles, [](const Handle& h) { return h.kind == Handle::Kind::Arrow && h.sideB; });
+    REQUIRE(arrow != handles.end());
+    moveOver(w.table(), arrow->at);
+    EXPECT((w.table()->ringed() == std::optional<QPointF>(arrow->at)), "the arrow under the pointer is ringed");
+    const Seam was = w.doc().get(w.second);
+    click(w.table(), arrow->at);
+    const Seam turned = w.doc().get(w.second);
+    EXPECT((turned.a == was.a && turned.b == std::vector<SeamStretch>{was.b.front().turned()}), "that stretch turned round, the other side as it was");
+    EXPECT((w.window.selectedSeams() == std::vector<SeamId>{w.second} && w.inSeamMode()), "the click did not fall through: the seam stays selected, in the seam mode");
+    w.window.shelf()->undo()->trigger();
+    EXPECT((w.doc().get(w.second) == was), "one undo turns it back");
+}
+
+TEST_CASE("in the seam mode the ring at a stretch's end, dragged along the outline, moves that end in one undo step", "[qt]")
+{
+    using Handle = TableView::SeamHandle;
+    SewnRow w;
+    w.seamMode();
+    click(w.table(), w.onSecond());
+    REQUIRE(w.window.selectedSeams() == std::vector<SeamId>{w.second});
+    const Seam was = w.doc().get(w.second);
+    // The middle panel's right edge runs up from (80, 0) to (80, 40): its end is at the top.
+    const std::vector<Handle> handles = w.table()->seamHandles();
+    const auto end = std::ranges::find_if(handles, [](const Handle& h) { return h.kind == Handle::Kind::End && !h.sideB; });
+    REQUIRE(end != handles.end());
+    EXPECT((QLineF(end->at, w.at(80, 40)).length() < 1.0), "the first side's end is at the top of the middle panel's right edge");
+
+    press(w.table(), end->at);
+    for (int i = 1; i <= 5; ++i) pull(w.table(), w.at(80.4, 40.0 - 4.0 * i));
+    EXPECT((!w.table()->stitchLines().empty()), "while it is dragged the seam shows as it will be");
+    letGo(w.table(), w.at(80.4, 20));
+    const Seam moved = w.doc().get(w.second);
+    EXPECT((moved.b == was.b && moved.a.front().from == was.a.front().from), "only that end moved");
+    EXPECT((moved.a.front().to.edge == was.a.front().to.edge && std::abs(moved.a.front().to.at - 0.5) < 1e-9), "to the middle of the edge, where it snaps");
+    EXPECT((w.window.selectedSeams() == std::vector<SeamId>{w.second}), "the seam stays selected");
+    w.window.shelf()->undo()->trigger();
+    EXPECT((w.doc().get(w.second) == was), "one undo puts it back");
+
+    // Taken and let go where it was, or dropped with Esc, nothing changes.
+    click(w.table(), end->at);
+    EXPECT((w.doc().get(w.second) == was && w.window.selectedSeams() == std::vector<SeamId>{w.second}), "a click on a ring changes nothing and keeps the seam");
+    press(w.table(), end->at);
+    pull(w.table(), w.at(80.4, 25));
+    pressKey(w.table(), Qt::Key_Escape);
+    letGo(w.table(), w.at(80.4, 25));
+    EXPECT((w.doc().get(w.second) == was && w.inSeamMode()), "Esc drops the drag and stays in the seam mode");
+}

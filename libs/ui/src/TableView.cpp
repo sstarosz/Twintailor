@@ -111,6 +111,9 @@ void TableView::show(const Document& doc, const Result& shapes, std::optional<Pa
     edges_ = mode == session::SelectionMode::Edge ? session::tableEdges(doc, shapes) : std::vector<session::TableEdge>{};
     allCorners_ = mode == session::SelectionMode::Corner ? session::tableCorners(doc, shapes) : std::vector<session::TableCorner>{};
     if (!fitted_ && !drawn_.empty()) fit();
+    selectedSeam_.reset();
+    if (mode == session::SelectionMode::Seam && chosenSeams.size() == 1 && doc.contains(chosenSeams.front()))
+        selectedSeam_ = SelectedSeam{chosenSeams.front(), doc.get(chosenSeams.front())};
     // Sew several chosen with one seam selected opens that seam, to change it.
     if (toolChosen && tool_ == Tool::SewSeveral && chosenSeams.size() == 1 && doc.contains(chosenSeams.front())) {
         const Seam& open = doc.get(chosenSeams.front());
@@ -180,6 +183,7 @@ void TableView::cancel() {
     sewFrom_.reset();
     sewing_.reset();
     alongOutline_.reset();
+    endHeld_.reset();
     lineFrom_.reset();
     offer_.reset();
     offered_.reset();
@@ -323,7 +327,7 @@ void TableView::keyPressEvent(QKeyEvent* event) {
         emit choosingDropped();
     } else if (event->key() == Qt::Key_Escape) {
         // What is held or half done is dropped; with nothing of that, the panel mode comes back.
-        const bool back = !drag_ && picking();
+        const bool back = !drag_ && !endHeld_ && picking();
         if (drag_) emit gestured(session::CancelDrag{});
         cancel();
         if (back) emit gestured(session::ChooseMode{session::SelectionMode::Panel});
