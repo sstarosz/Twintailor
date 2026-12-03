@@ -296,6 +296,8 @@ void TableView::keyPressEvent(QKeyEvent* event) {
         if (drag_) emit gestured(session::CancelDrag{});
         cancel();
         if (back) emit gestured(session::ChooseMode{session::SelectionMode::Panel});
+    } else if ((event->key() == Qt::Key_Return || event->key() == Qt::Key_Enter) && tool_ == Tool::Sew && !choosing_ && !drag_) {
+        sewDone();
     } else if (event->key() == Qt::Key_F) fit();  // as in Maya
     // While a click is wanted or a drag is in the hands there is no editing.
     else if (choosing_ || drag_ || !edit(*event)) QWidget::keyPressEvent(event);

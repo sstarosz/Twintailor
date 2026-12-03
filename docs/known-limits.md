@@ -59,12 +59,12 @@ What comes next is in the [roadmap](../ROADMAP.md).
 ## Seams
 
 - A seam joins edges to edges: each side is one edge or several, and where an edge ends on one side the other
-  side has its place for it, by length (the Sew tool: Shift-click all but the last edge of each side). The seam sews whole edges, not a
+  side has its place for it, by length (the Sew tool: click the edges of a side, Enter, then the other side, Enter). The seam sews whole edges, not a
   part of one: a point added on a sewn edge still shortens its seam to the part before the point, and the part
   after it must be sewn by hand (#96, #98). The seam does not guess the ends: they follow how the edges lie on
   the table when it is made, and the seam's card twists a seam that has the wrong ones; it cannot flip one edge
   of a side. Which ends meet for several edges comes from how the panels lie, not from the clicks; the links show it
-  before the last click. An edge on a seam of several edges has no other seam, and such a seam is not
+  before Enter. An edge on a seam of several edges has no other seam, and such a seam is not
   copied to an instance ("Sew as source"). Two edges that are cut very near each other (within a quarter of a
   particle's distance) are cut as one place, so the other side's edges there are a little uneven.
 - An instance's seams are copied when it is made, or by "Sew as source"; they

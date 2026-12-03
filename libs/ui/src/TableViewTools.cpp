@@ -134,7 +134,7 @@ std::optional<TableView::Offer> TableView::offerAt(QPointF screen) const {
     }
 }
 
-void TableView::pressWithTool(QPointF screen, bool snapping, bool adding) {
+void TableView::pressWithTool(QPointF screen, bool snapping) {
     const Vec2 at = toTable(screen);
     switch (tool_) {
     case Tool::Rectangle: drawFrom_ = snapped(at, snapping); break;
@@ -153,7 +153,7 @@ void TableView::pressWithTool(QPointF screen, bool snapping, bool adding) {
             if (tool_ == Tool::Curve) emit gestured(session::BendEdge{side.panel, side.edge});
             if (tool_ == Tool::Length) emit gestured(session::EditLength{side.panel, side.edge, true});
             if (tool_ == Tool::Mirror) emit gestured(session::MirrorAcross{side.panel, side.edge});
-            if (tool_ == Tool::Sew) sewClick(*offer, adding);
+            if (tool_ == Tool::Sew) sewClick(*offer);
         } else if (offer->place) {
             if (tool_ == Tool::Point)
                 if (const OutlinePoint* onEdge = std::get_if<OutlinePoint>(&*offer->place)) emit gestured(session::AddPointOn{offer->panel, *onEdge});
@@ -178,30 +178,34 @@ void TableView::pressWithTool(QPointF screen, bool snapping, bool adding) {
     update();
 }
 
-void TableView::sewClick(const Offer& offer, bool adding) {
+void TableView::sewClick(const Offer& offer) {
     const PanelEdge edge{offer.panel, *offer.edge};
-    const bool chosen = std::ranges::contains(sewNow_.edges, edge);
-    if (adding && chosen) {
-        std::erase(sewNow_.edges, edge);  // Shift-click on a chosen edge lets it go
-    } else if (adding || !chosen) {
-        if (!chosen) sewNow_.edges.push_back(edge);
+    if (std::ranges::contains(sewNow_.edges, edge)) {
+        std::erase(sewNow_.edges, edge);  // a click on a chosen edge lets it go
+    } else {
+        sewNow_.edges.push_back(edge);
         sewNow_.along = offer.along;
     }
-    if (!adding) {
-        // A click without Shift is the last edge of the side.
-        if (!sewFirst_) {
-            sewFirst_ = std::move(sewNow_);
-            sewNow_ = {};
-        } else {
-            const SewSide first = std::move(*sewFirst_);
-            const SewSide second = std::move(sewNow_);
-            sewFirst_.reset();
-            sewNow_ = {};
-            emit gestured(session::SewSides{first.edges, second.edges, first.along, second.along});
-            return;  // the outcome says what was sewn, or why not
-        }
-    }
     emit hinted(sewCaption());
+}
+
+void TableView::sewDone() {
+    if (sewNow_.edges.empty()) {
+        emit told(sewFirst_ ? "Click the edges of the other side first, then press Enter." : "Click the edges of the first side first, then press Enter.");
+        return;
+    }
+    if (!sewFirst_) {
+        sewFirst_ = std::move(sewNow_);
+        sewNow_ = {};
+        emit hinted(sewCaption());
+        return;
+    }
+    const SewSide first = std::move(*sewFirst_);
+    const SewSide second = std::move(sewNow_);
+    sewFirst_.reset();
+    sewNow_ = {};
+    emit gestured(session::SewSides{first.edges, second.edges, first.along, second.along});  // the outcome says what was sewn, or why not
+    update();
 }
 
 std::optional<std::vector<session::PlacedEdge>> TableView::placed(const std::vector<PanelEdge>& edges) const {
@@ -217,19 +221,11 @@ std::optional<std::vector<session::PlacedEdge>> TableView::placed(const std::vec
 }
 
 std::optional<session::SewingPlan> TableView::planned() const {
-    if (tool_ != Tool::Sew || !sewFirst_) return std::nullopt;
-    std::vector<PanelEdge> second = sewNow_.edges;
-    double along = sewNow_.along;
-    if (offer_ && offer_->edge) {
-        const PanelEdge hovered{offer_->panel, *offer_->edge};
-        if (!std::ranges::contains(second, hovered)) second.push_back(hovered);
-        along = offer_->along;
-    }
-    if (second.empty()) return std::nullopt;
+    if (tool_ != Tool::Sew || !sewFirst_ || sewNow_.edges.empty()) return std::nullopt;
     const auto a = placed(sewFirst_->edges);
-    const auto b = placed(second);
+    const auto b = placed(sewNow_.edges);
     if (!a || !b) return std::nullopt;
-    return session::planSewing(*a, *b, sewFirst_->along, along);
+    return session::planSewing(*a, *b, sewFirst_->along, sewNow_.along);
 }
 
 std::vector<std::pair<Vec2, Vec2>> TableView::previewLinks() const {
@@ -240,17 +236,13 @@ std::vector<std::pair<Vec2, Vec2>> TableView::previewLinks() const {
 QString TableView::sewCaption() const {
     if (tool_ != Tool::Sew) return {};
     const auto edges = [](std::size_t n) { return n == 1 ? QString("1 edge") : QString::number(n) + " edges"; };
-    const bool overEdge = offer_ && offer_->edge;
+    const std::size_t now = sewNow_.edges.size();
     if (!sewFirst_) {
-        if (sewNow_.edges.empty()) return "Sew: click the first edge, near the end that should meet. Shift-click adds more edges to this side. Esc cancels.";
-        return "Sew: " + edges(sewNow_.edges.size()) + " chosen. Shift-click more, then click the last edge of this side. Esc cancels.";
+        if (now == 0) return "Sew: click the edges of the first side, then press Enter. Esc cancels.";
+        return "Sew: " + edges(now) + " chosen for the first side. Click more, or press Enter when done. A click on a chosen edge lets it go.";
     }
-    const std::size_t count = sewNow_.edges.size() + (overEdge && !std::ranges::contains(sewNow_.edges, PanelEdge{offer_->panel, *offer_->edge}) ? 1 : 0);
-    if (count == 0) return "Sew: now click the edge to sew it to, near the end that should meet. Shift-click adds more edges to this side. Esc cancels.";
-    if (!overEdge) return "Sew: " + edges(sewNow_.edges.size()) + " chosen for the other side. Shift-click more, then click the last edge. Esc cancels.";
-    QString says = "Click to sew " + edges(sewFirst_->edges.size()) + " to " + edges(count) + ".";
-    if (sewFirst_->edges.size() == 1 && count == 1) says += " Near the other end, the ends turn round.";
-    return says;
+    if (now == 0) return "Sew: now click the edges of the other side, then press Enter to sew. Esc cancels.";
+    return "Sew: " + edges(sewFirst_->edges.size()) + " to " + edges(now) + ". Click more edges, or press Enter to sew. A click on a chosen edge lets it go.";
 }
 
 void TableView::paintSew(QPainter& p) const {

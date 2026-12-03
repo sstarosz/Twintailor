@@ -136,22 +136,21 @@ A seam joins edges to edges: one side is one edge or several, and so is the othe
 side, the other side has its place for it, by length, so a long edge is sewn to several short ones without
 being cut.
 
-Choose the Sew tool (S). The table shows a caption at its top that says what to click next, and the help
-line says it too.
+Choose the Sew tool (S). The table shows a caption at its top that says what to do next, and the help line says
+it too.
 
-1. Click the edges of the **first side**, in the order along the seam. **Shift-click all but the last** edge of
-   the side and **click the last one without Shift**: that closes the side. (For one edge, it is just a click.)
-   The edges are lit and numbered.
-2. Do the same for the **other side**. While the pointer is over the last edge, dashed links show which ends
-   would meet, and where an edge ends on one side the other side's place for it, and the caption says "Click to
-   sew 1 edge to 4 edges". The click makes one seam, in one undo step, and the help line says how many edges
-   went to how many.
+1. Click the edges of the **first side**, in the order along the seam, and press **Enter**. The chosen edges are
+   lit, and numbered when there are several. A click on a chosen edge lets it go.
+2. Click the edges of the **other side** the same way. Dashed links show which ends would meet, and where an edge
+   ends on one side the other side's place for it, and the caption says "1 edge to 4 edges". Press **Enter** to
+   sew: one seam, in one undo step, and the help line says how many edges went to how many.
 
-A Shift-click on an edge already chosen lets it go; Esc starts again. For one edge to one edge, click each
-near the end that should meet: the links show the ends before the click. For more edges, the way the panels
-lie on the table decides which ends meet, so place the panels as the garment goes round, and check the links
-before the last click. If the wrong ends meet, press 4, click the seam and twist it on its card. The card
-lists every edge on the seam in its tooltip. Selecting two edges and pressing S still sews them at once.
+Esc starts again. For one edge to one edge, click each near the end that should meet: the links show the ends
+before Enter (click the edge again to take it off, and click it near its other end to turn the seam round). For
+more edges, the way the panels lie on the table decides which ends meet, so place the panels as the garment
+goes round, and check the links before Enter. If the wrong ends meet, press 4, click the seam and twist it on its
+card. The card lists every edge on the seam in its tooltip. Selecting two edges and pressing S still sews them
+at once.
 
 An edge that is on a seam of several edges has no other seam, and the seam shows in 3D along every edge it
 has. A seam of several edges is not copied to an instance of its panel ("Sew as source"); sew those by hand.

@@ -40,7 +40,7 @@ const auto toolInfo = std::to_array<ToolInfo>({
     {Tool::Mirror, Icon::Mirror, theme::symmetry, "Mirror", "M", "Click a straight edge."},
     {Tool::Cut, Icon::Cut, theme::text, "Cut", "X", "Click the side to cut away."},
     {Tool::Split, Icon::Split, theme::text, "Split", "", "Click an internal line."},
-    {Tool::Sew, Icon::Sew, theme::seam, "Sew", "S", "Click an edge near the end that should meet, then the edge to sew it to. One edge to several, or several to several: Shift-click all but the last edge of a side, then click the last."},
+    {Tool::Sew, Icon::Sew, theme::seam, "Sew", "S", "Click the edges of one side, press Enter, click the edges of the other side, press Enter. One edge to several, or several to several. For one edge to one edge, click each near the end that should meet."},
     {Tool::Pull, Icon::Pull, theme::text, "Pull", "H", "Drag the cloth in 3D, playing or paused."},
     {Tool::Measure, Icon::Measure, theme::text, "Measure", "T", "Click the body in 3D to measure round it, level. Shift-click: straight across an arm or a leg. With one edge selected on the table: names its length, to use in formulas."},
     {Tool::MeasureAlong, Icon::MeasureAlong, theme::text, "Measure along", "Shift+T", "Click two spots on the body in 3D to measure the way along the skin between them. Ctrl-click adds a spot on the way."},

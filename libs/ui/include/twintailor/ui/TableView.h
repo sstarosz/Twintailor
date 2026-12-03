@@ -101,8 +101,8 @@ public:
     const std::optional<QRectF>& edgeTotal() const { return edgeTotal_; }
     const std::vector<std::pair<QRectF, LineRef>>& lineLabels() const { return lineLabels_; }
     std::vector<std::pair<Vec2, Vec2>> seamLinks() const;
-    // With the Sew tool, a first side chosen and the pointer over an edge of the second (or edges of it chosen):
-    // the links a click there would make, drawn dimmed. Else empty.
+    // With the Sew tool, a first side done and edges of the second chosen: the links Enter would make, drawn
+    // dimmed. Else empty.
     std::vector<std::pair<Vec2, Vec2>> previewLinks() const;
     // What the Sew tool asks for now, with the pointer where it is: it is shown on the table while the tool is in use.
     // Empty with another tool.
@@ -262,9 +262,11 @@ private:
     // How far, in pixels, a place on the screen is from a point of the table, or from a line through several.
     double pixelsFrom(QPointF screen, std::span<const Vec2> shape) const;
     std::optional<Offer> offerAt(QPointF screen) const;
-    void pressWithTool(QPointF screen, bool snapping, bool adding);
-    // A click of the Sew tool on an edge: it joins the side being chosen; the side is closed by a click without Shift.
-    void sewClick(const Offer& offer, bool adding);
+    void pressWithTool(QPointF screen, bool snapping);
+    // A click of the Sew tool on an edge: it joins the side being chosen, or leaves it if it was chosen.
+    void sewClick(const Offer& offer);
+    // Enter with the Sew tool: the side being chosen is done; with both sides done, the seam is made.
+    void sewDone();
     // The edges as the table has them, for planSewing; none if one of them is gone.
     std::optional<std::vector<session::PlacedEdge>> placed(const std::vector<PanelEdge>& edges) const;
     // What clicking the edge under the pointer would sew, with the edges chosen so far.

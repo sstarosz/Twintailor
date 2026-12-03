@@ -101,7 +101,7 @@ void TableView::mousePressEvent(QMouseEvent* event) {
         return;
     }
     if (!selecting()) {
-        pressWithTool(event->position(), event->modifiers() & Qt::ControlModifier, event->modifiers() & Qt::ShiftModifier);
+        pressWithTool(event->position(), event->modifiers() & Qt::ControlModifier);
         return;
     }
     const Vec2 at = toTable(event->position());
