@@ -47,7 +47,7 @@ struct Pair {
         other = start.doc.add(Panel{.name = "other"});
         const OpRef<Rect> rect = start.doc.add(other, Rect{.width = 40_cm, .height = 40_cm});
         start.doc.arrange(other, Arrangement{.placed = true, .at = {0, 140, -40}});
-        seam = start.doc.add(Seam{.a = {start.panel, start.rect.right()}, .b = {other, rect.left()}});
+        seam = start.doc.add(Seam::between({start.panel, start.rect.right()}, {other, rect.left()}));
     }
 };
 

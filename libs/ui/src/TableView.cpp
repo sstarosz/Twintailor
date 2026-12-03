@@ -120,7 +120,7 @@ std::vector<std::vector<Vec2>> TableView::litSeamEdges() const {
     std::vector<std::vector<Vec2>> lit;
     for (const session::TableSeam& seam : seams_)
         if (isLit(seam.seam))
-            for (const session::TableSeam::Side& side : seam.sides) lit.push_back(side.along);
+            for (const session::TableSeam::Part& part : seam.parts) lit.push_back(part.along);
     return lit;
 }
 
@@ -136,7 +136,7 @@ std::vector<const session::TableSeam*> TableView::pointedSeams() const {
 std::vector<std::vector<Vec2>> TableView::pointedSeamEdges() const {
     std::vector<std::vector<Vec2>> pointed;
     for (const session::TableSeam* seam : pointedSeams())
-        for (const session::TableSeam::Side& side : seam->sides) pointed.push_back(side.along);
+        for (const session::TableSeam::Part& part : seam->parts) pointed.push_back(part.along);
     return pointed;
 }
 

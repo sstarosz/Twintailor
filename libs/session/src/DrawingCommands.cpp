@@ -115,10 +115,10 @@ std::expected<Nothing, std::string> MoveCurveHandle::apply(Document& doc, const 
     return Nothing{};
 }
 
-std::expected<AddCorner::Done, std::string> AddCorner::apply(Document& doc, const Result&) const {
+std::expected<AddCorner::Done, std::string> AddCorner::apply(Document& doc, const Result& before) const {
     // On a symmetric panel the point goes on the half that was drawn, and the mirror makes its image.
     const EdgePoint drawn = onDrawnSide(doc, panel, at).at;
-    const bool splitsSeam = sewn(doc, PanelEdge{panel, drawn.edge});
+    const bool splitsSeam = sewn(before, PanelEdge{panel, drawn.edge});
     const OpRef<AddPoint> point = doc.add(panel, AddPoint{.at = drawn});
     return Done{point.corner(), splitsSeam};
 }
@@ -178,7 +178,7 @@ std::expected<AddLine::Done, std::string> AddLine::apply(Document& doc, const Re
         if (end.corner) {
             placed[i] = {*end.corner, {}};
         } else if (end.onEdge) {
-            splitsSeam = splitsSeam || sewn(doc, PanelEdge{panel, end.onEdge->edge});
+            splitsSeam = splitsSeam || sewn(before, PanelEdge{panel, end.onEdge->edge});
             placed[i] = {doc.add(panel, AddPoint{.at = *end.onEdge}).corner(), {}};
         } else {
             const std::optional<Anchored> anchored = anchoredAt(shape, *end.inside);

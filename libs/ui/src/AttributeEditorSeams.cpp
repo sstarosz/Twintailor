@@ -6,8 +6,10 @@
 #include <QGridLayout>
 #include <QHBoxLayout>
 #include <QLabel>
+#include <QStringList>
 #include <QToolButton>
 #include <QVBoxLayout>
+#include <algorithm>
 #include <cmath>
 
 #include "twintailor/core/Text.h"
@@ -52,27 +54,40 @@ QString AttributeEditor::openShown(SeamId seam) const {
 }
 
 // The seams that touch the panel, or the selected ones, one small card each:
-// the panel it is sewn to (both panels where none is shown), both lengths and
-// what is gathered or that it is off, a button that twists it, a bin that
-// removes it and a switch. Which
-// edges are sewn, and why a seam is broken or left open, is in the card's
-// tooltip, so that every card has the same height and the layers below stay
-// where they are.
+// the panels it is sewn to (both sides' panels where none is shown), both
+// lengths and what is gathered or that it is off, a button that turns its
+// second side round, a bin that removes it and a switch. Which edges are sewn,
+// and why a seam is broken or left open, is in the card's tooltip, so that
+// every card has the same height and the layers below stay where they are.
 void AttributeEditor::rebuildSeams(const Document& doc, const Result& shapes, std::optional<PanelId> own, const std::vector<SeamId>& selected) {
     std::vector<SeamId> mine;
     for (const SeamId id : doc.seams())
-        if (own ? doc.get(id).a.panel == *own || doc.get(id).b.panel == *own : std::ranges::contains(selected, id)) mine.push_back(id);
+        if (own ? doc.get(id).sews(*own) : std::ranges::contains(selected, id)) mine.push_back(id);
     const auto sewnOf = [&](SeamId id) -> const SeamResult* {
         for (const SeamResult& r : shapes.seams)
             if (r.seam == id) return &r;
         return nullptr;
     };
-    const auto edgeName = [&](const PanelEdge& side) {
-        const std::string panel = doc.contains(side.panel) ? doc.get(side.panel).name : std::string("a removed panel");
-        return QString::fromStdString(nameOf(Reference(side.edge), doc) + " on " + panel);
-    };
     const auto panelName = [&](PanelId panel) {
         return doc.contains(panel) ? QString::fromStdString(doc.get(panel).name) : QString("A removed panel");
+    };
+    // A side's stretches in words: each its edge or edges and panel, with where a part of an edge starts and ends.
+    const auto sideName = [&](const std::vector<SeamStretch>& side) {
+        QStringList names;
+        for (const SeamStretch& stretch : side) {
+            const std::string panel = doc.contains(stretch.panel) ? doc.get(stretch.panel).name : std::string("a removed panel");
+            const auto place = [&](const OnEdge& end) { return nameOf(Reference(end.edge), doc) + " at " + formatValue(end.at, Unit::Fraction); };
+            const bool whole = stretch.from.edge == stretch.to.edge && std::abs(std::abs(stretch.to.at - stretch.from.at) - 1.0) < 1e-9;
+            names << QString::fromStdString((whole ? nameOf(Reference(stretch.from.edge), doc) : "from " + place(stretch.from) + " to " + place(stretch.to)) + " on " + panel);
+        }
+        return names.join(",\n");
+    };
+    // The panels of a side, each once, in order.
+    const auto panelsOf = [&](const std::vector<SeamStretch>& side) {
+        QStringList names;
+        for (const SeamStretch& stretch : side)
+            if (!names.contains(panelName(stretch.panel))) names << panelName(stretch.panel);
+        return names.join(", ");
     };
     // The words each card shows; the cards are made again only when they change.
     struct Shown {
@@ -85,17 +100,18 @@ void AttributeEditor::rebuildSeams(const Document& doc, const Result& shapes, st
     std::string signature = own ? std::to_string(own->value) : "-";
     for (const SeamId id : mine) {
         const Seam& seam = doc.get(id);
-        const bool swap = own && !(seam.a.panel == *own);  // this panel's edge first
-        const PanelEdge& here = swap ? seam.b : seam.a;
-        const PanelEdge& there = swap ? seam.a : seam.b;
+        const auto onOwn = [&](const SeamStretch& stretch) { return own && stretch.panel == *own; };
+        const bool swap = own && !std::ranges::any_of(seam.a, onOwn);  // this panel's side first
+        const std::vector<SeamStretch>& here = swap ? seam.b : seam.a;
+        const std::vector<SeamStretch>& there = swap ? seam.a : seam.b;
         const SeamResult* sewn = sewnOf(id);
         Shown row{.id = id,
-                  .partner = !own                  ? panelName(here.panel) + "  ↔  " + panelName(there.panel)
-                             : there.panel == *own ? QString("Itself")
-                                                   : panelName(there.panel),
-                  .about = edgeName(here) + "\nsewn to " + edgeName(there),
+                  .partner = !own                                ? panelsOf(here) + "  ↔  " + panelsOf(there)
+                             : std::ranges::all_of(there, onOwn) ? QString("Itself")
+                                                                 : panelsOf(there),
+                  .about = sideName(here) + "\nsewn to " + sideName(there),
                   .broken = sewn && !sewn->sewn(),
-                  .reversed = seam.reversed,
+                  .reversed = seam.a.front().forwards == seam.b.front().forwards,
                   .on = seam.on};
         if (row.broken) {
             row.lengths = "Broken";
@@ -162,17 +178,17 @@ void AttributeEditor::rebuildSeams(const Document& doc, const Result& shapes, st
         partner->setMinimumWidth(1);
         lengths->setMinimumWidth(1);
         state->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
-        // Checked: start meets start, which twists the pieces.
+        // Checked: both sides run the way their outlines do, start to start, which twists two pieces lying side by side.
         auto* reversed = new QToolButton(card);
         reversed->setObjectName("reversed");
         reversed->setCheckable(true);
         reversed->setChecked(row.reversed);
         reversed->setAutoRaise(true);
         reversed->setIcon(icon(Icon::Twist, row.reversed ? theme::seam : theme::quiet));
-        reversed->setToolTip("Reverse: swap which ends of the two edges meet.\n"
+        reversed->setToolTip("Turn the second side round: swap which of its ends meets which.\n"
                              "The dotted links on the table show which do.");
         const SeamId id = row.id;
-        connect(reversed, &QToolButton::clicked, this, [this, id](bool on) { reverseSeam(id, on); });
+        connect(reversed, &QToolButton::clicked, this, [this, id] { turnSeam(id); });
         QToolButton* bin = smallButton(Icon::Delete, theme::quiet, "Remove this seam", card);
         bin->setObjectName("remove");
         connect(bin, &QToolButton::clicked, this, [this, id] { removeSeam(id); });
@@ -199,7 +215,7 @@ void AttributeEditor::rebuildSeams(const Document& doc, const Result& shapes, st
     sayOpenSeams();
 }
 
-void AttributeEditor::reverseSeam(SeamId seam, bool reversed) { emit seamReversed(seam, reversed); }
+void AttributeEditor::turnSeam(SeamId seam) { emit seamTurned(seam); }
 
 void AttributeEditor::removeSeam(SeamId seam) { emit seamRemoved(seam); }
 

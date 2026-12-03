@@ -6,6 +6,7 @@
 //   shapes[skirt].length(skirtRect.top());   // a panel's outline
 //   shapes[waist];                           // a parameter's value
 
+#include <algorithm>
 #include <cstddef>
 #include <optional>
 #include <string>
@@ -43,16 +44,36 @@ struct PanelResult {
     Pattern pattern;  // result of the last operation that succeeded
 };
 
-// A seam as it stands now. A seam is broken, not an error, when one of its
-// edges no longer exists: the shapes are all still fine, and the seam comes
-// back when the edge does.
+// A piece of one edge that a seam sews: walked from `from` to `to`, fractions
+// of the edge by length (0 at its start, 1 at its end), backwards when `from`
+// is the greater.
+struct SewnPart {
+    PanelEdge edge;
+    double from = 0.0;
+    double to = 1.0;
+    double length = 0.0;  // cm
+    bool backwards() const { return to < from; }
+    friend bool operator==(const SewnPart&, const SewnPart&) = default;
+};
+
+// A seam as it stands now: each side's stretches as the pieces of edges they
+// pass, in the order they are walked. A seam is broken, not an error, when
+// one of its edges no longer exists: the shapes are all still fine, and the
+// seam comes back when the edge does.
 struct SeamResult {
     SeamId seam;
-    std::string problem;   // empty when both edges exist
-    double lengthA = 0.0;  // the two edges' lengths, when they exist
+    std::string problem;   // empty when every edge exists
+    double lengthA = 0.0;  // each side's length, all its parts together, when it is sewn
     double lengthB = 0.0;
+    std::vector<SewnPart> partsA;  // none while it is broken
+    std::vector<SewnPart> partsB;
 
     bool sewn() const { return problem.empty(); }
+    // Whether a part of it is on the edge.
+    bool sews(const PanelEdge& edge) const {
+        const auto there = [&](const SewnPart& part) { return part.edge == edge; };
+        return std::ranges::any_of(partsA, there) || std::ranges::any_of(partsB, there);
+    }
 };
 
 struct Result {
@@ -77,6 +98,12 @@ struct Result {
 // Never throws: problems are reported in Result::errors, running out of memory
 // in Result::outOfMemory too.
 Result evaluate(const Document& doc);
+
+// The pieces of edges a stretch passes on its panel's outline, in the order it
+// walks them; pieces of no length are left out unless there is nothing else.
+// Empty if an end is not on the outline. The Sew tool shows a stretch with it
+// before there is a seam.
+std::vector<SewnPart> partsOf(const Pattern& pattern, const SeamStretch& stretch);
 
 // A panel's outline as it is just before one of its operations runs: what
 // that operation gets to work on. A view uses it to offer the edges and

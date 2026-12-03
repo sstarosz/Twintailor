@@ -189,8 +189,8 @@ void TableView::paintEvent(QPaintEvent*) {
                 p.setPen(QPen(seamColour(lit, on), lit ? 5 : 4, Qt::SolidLine, Qt::SquareCap));
                 for (const session::TableSeam& seam : seams_) {
                     if (drawnSelected(seam.seam) != lit || seam.on != on) continue;
-                    for (const session::TableSeam::Side& side : seam.sides)
-                        if (side.panel == d.panel) strokeSegments(p, onScreen(side.along), false);
+                    for (const session::TableSeam::Part& part : seam.parts)
+                        if (part.panel == d.panel) strokeSegments(p, onScreen(part.along), false);
                 }
             }
         p.setPen(isChosen ? theme::selectedText : theme::text);
@@ -202,7 +202,7 @@ void TableView::paintEvent(QPaintEvent*) {
         }
     }
 
-    // Which ends of a seam's edges meet: thin dashed links.
+    // Which places of a seam's sides meet: thin dashed links.
     for (const bool lit : {false, true})
         for (const bool on : {false, true}) {
             QColor link = seamColour(lit, on);

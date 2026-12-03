@@ -78,7 +78,7 @@ TEST_CASE("a sewn tube stays on the hips")
     Document doc;
     PanelId band = doc.add(Panel{.name = "band"});
     OpRef<Rect> rect = doc.add(band, Rect{.width = 80_cm, .height = 6_cm});
-    doc.add(Seam{.a = {band, rect.left()}, .b = {band, rect.right()}});
+    doc.add(Seam::between({band, rect.left()}, {band, rect.right()}));
     const Body& body = project::avatar();
     const double waistLine = project::avatarWaist, hipLine = project::avatarHips;
     doc.arrange(band, Arrangement{.placed = true, .at = {0, waistLine + 2, 80.0 / (2 * pi)}, .wrap = 358});
@@ -122,8 +122,8 @@ TEST_CASE("a band sewn shut, with a skirt sewn to it, closes every seam on a bod
         const OpRef<Rect> b = doc.add(band, Rect{.width = 72_cm, .height = 6_cm});
         const PanelId skirt = doc.add(Panel{.name = "skirt"});
         const OpRef<Rect> s = doc.add(skirt, Rect{.width = Expr(skirtWidth), .height = 50_cm});
-        doc.add(Seam{.a = {band, b.left()}, .b = {band, b.right()}});
-        doc.add(Seam{.a = {band, b.bottom()}, .b = {skirt, s.top()}, .reversed = true});
+        doc.add(Seam::between({band, b.left()}, {band, b.right()}));
+        doc.add(Seam{.a = {SeamStretch::whole({band, b.bottom()})}, .b = {SeamStretch::whole({skirt, s.top()})}});
         doc.arrange(band, Arrangement{.placed = true, .at = {0, 108, 72.0 / (2 * pi)}, .wrap = 350});
         doc.arrange(skirt, Arrangement{.placed = true, .at = {0, 80, skirtWidth / (2 * pi) + 3}, .wrap = 340});
         const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = 2_cm});
@@ -163,7 +163,7 @@ TEST_CASE("a T-shirt body shaped with added points sews shut on a body")
     };
     const auto [front, frontBody, frontFold] = half("front", 8.0);
     const auto [back, backBody, backFold] = half("back", 2.0);
-    const auto sew = [&](EdgeRef a, EdgeRef b) { doc.add(Seam{.a = {front, a}, .b = {back, b}}); };
+    const auto sew = [&](EdgeRef a, EdgeRef b) { doc.add(Seam::between({front, a}, {back, b})); };
     sew(frontBody.right(), backFold.image(backBody.right()));
     sew(frontFold.image(frontBody.right()), backBody.right());
     sew(frontBody.top(), backFold.image(backBody.top()));
@@ -410,7 +410,7 @@ Footed footedStocking() {
     const Result shapes = evaluate(doc);
     for (std::size_t pair = 0; pair < 4; pair += 2)
         for (const Edge& edge : shapes[piece].edges)
-            if (!(edge.name == body.top())) doc.add(Seam{.a = {made.pieces[pair], edge.name}, .b = {made.pieces[pair + 1], edge.name}});
+            if (!(edge.name == body.top())) doc.add(Seam::between({made.pieces[pair], edge.name}, {made.pieces[pair + 1], edge.name}));
     // Flat at the sides of each leg with the foot toward +z; a mirrored piece is turned the other way.
     const double sole = 0.4;
     doc.arrange(made.pieces[0], Arrangement{.placed = true, .at = {-19.0, sole + 31.2, 1.0}, .turn = -90});
@@ -504,7 +504,7 @@ TEST_CASE("trousers with only the right leg arranged, the left made as mirrored 
     std::vector<PanelId> legs = right.panels();
     REQUIRE(legs.size() == 4);
     const PanelId front = legs[0], back = legs[1];
-    const EdgeRef frontRise = right.get(right.seams()[right.seams().size() - 2]).a.edge, backRise = right.get(right.seams().back()).a.edge;
+    const EdgeRef frontRise = right.get(right.seams()[right.seams().size() - 2]).a.front().from.edge, backRise = right.get(right.seams().back()).a.front().from.edge;
     right.remove(legs[2]);
     right.remove(legs[3]);
     REQUIRE((right.panels().size() == 2 && right.seams().size() == 3));
@@ -530,8 +530,8 @@ TEST_CASE("a draped skirt made longer keeps its waist and grows at the hem")
     const OpRef<Rect> bandRect = doc.add(band, Rect{.width = 72_cm, .height = 6_cm});
     const PanelId skirt = doc.add(Panel{.name = "skirt"});
     const OpRef<Rect> rect = doc.add(skirt, Rect{.width = 105_cm, .height = length});
-    doc.add(Seam{.a = {band, bandRect.left()}, .b = {band, bandRect.right()}});
-    doc.add(Seam{.a = {band, bandRect.bottom()}, .b = {skirt, rect.top()}, .reversed = true});
+    doc.add(Seam::between({band, bandRect.left()}, {band, bandRect.right()}));
+    doc.add(Seam{.a = {SeamStretch::whole({band, bandRect.bottom()})}, .b = {SeamStretch::whole({skirt, rect.top()})}});
     doc.arrange(band, Arrangement{.placed = true, .at = {0, 108, 72.0 / (2 * pi)}, .wrap = 350});
     doc.arrange(skirt, Arrangement{.placed = true, .at = {0, 80, 105.0 / (2 * pi) + 3}, .wrap = 340});
     session::Session session(doc, session::Threading::OneStepPerAdvance);
@@ -570,7 +570,7 @@ TEST_CASE("a tapered stocking sews shut round a leg with no particle left throug
     const OpRef<Rect> rect = doc.add(stocking, Rect{.width = 60_cm, .height = 56_cm});
     doc.add(stocking, AdjustPoint{.corner = rect.bottomLeft(), .dx = 16_cm, .dy = 0_cm});
     doc.add(stocking, AdjustPoint{.corner = rect.bottomRight(), .dx = -16_cm, .dy = 0_cm});
-    doc.add(Seam{.a = {stocking, rect.left()}, .b = {stocking, rect.right()}});
+    doc.add(Seam::between({stocking, rect.left()}, {stocking, rect.right()}));
     doc.arrange(stocking, Arrangement{.placed = true, .at = {10.4, 42, 6.8}, .tilt = 7, .wrap = 350});
     const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = 1.5_cm});
     Cloth cloth(mesh, arranged(doc, mesh));

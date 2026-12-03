@@ -21,10 +21,11 @@
 namespace twintailor {
 
 // A file's first line is what wrote it and the version of its format, as
-// "twintailor 2". From version 2 on the last line is lastLine: a file without it
-// has lost its end. Version 1 is read as it is.
+// "twintailor 3". From version 2 on the last line is lastLine: a file without it
+// has lost its end. From version 3 on a seam is its stretches; before, it was
+// one whole edge to another. Older versions are read as they are.
 inline constexpr std::string_view programWord = "twintailor";
-inline constexpr long long formatVersion = 2;
+inline constexpr long long formatVersion = 3;
 inline constexpr std::string_view lastLine = "end";
 
 // The operation types by the names they have in a file, in OpData's order.

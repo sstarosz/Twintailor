@@ -104,6 +104,10 @@ public:
     // With the Sew tool, the first edge clicked and the pointer over a second:
     // the links a click there would make, drawn dimmed. Else empty.
     std::vector<std::pair<Vec2, Vec2>> previewLinks() const;
+    // A whole edge as the Sew tool takes it: from the end nearer where it was clicked (`along`: 0 at its start, 1 at its end).
+    static SeamStretch sewnFrom(const PanelEdge& edge, double along);
+    // Stretches being sewn, as the table would have their seam.
+    session::TableSeam placedSeam(const std::vector<SeamStretch>& a, const std::vector<SeamStretch>& b) const;
     // The edges lit as the selected seams', as points on the table.
     std::vector<std::vector<Vec2>> litSeamEdges() const;
     // The seam whose card the pointer is on in a dock: its edges and links are

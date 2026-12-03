@@ -27,8 +27,8 @@ TEST_CASE("seams pull panels together")
     OpRef<Rect> frontRect = doc.add(front, Rect{.width = 20_cm, .height = 30_cm});
     PanelId back = doc.add(Panel{.name = "back"});
     OpRef<Rect> backRect = doc.add(back, Rect{.width = 20_cm, .height = 30_cm});
-    doc.add(Seam{.a = {front, frontRect.right()}, .b = {back, backRect.left()}});
-    doc.add(Seam{.a = {front, frontRect.left()}, .b = {back, backRect.right()}});
+    doc.add(Seam::between({front, frontRect.right()}, {back, backRect.left()}));
+    doc.add(Seam::between({front, frontRect.left()}, {back, backRect.right()}));
     doc.arrange(front, Arrangement{.placed = true, .at = {0, 100, 10}});
     doc.arrange(back, Arrangement{.placed = true, .at = {0, 100, -10}, .turn = 180});
     const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = 2_cm});
@@ -65,8 +65,8 @@ TEST_CASE("a seam that cannot close is reported as left open, with how far apart
     const OpRef<Rect> leftRect = doc.add(left, Rect{.width = 20_cm, .height = 30_cm});
     const PanelId right = doc.add(Panel{.name = "right"});
     const OpRef<Rect> rightRect = doc.add(right, Rect{.width = 20_cm, .height = 30_cm});
-    const SeamId held = doc.add(Seam{.a = {front, frontRect.right()}, .b = {back, backRect.left()}});
-    doc.add(Seam{.a = {left, leftRect.right()}, .b = {right, rightRect.left()}});
+    const SeamId held = doc.add(Seam::between({front, frontRect.right()}, {back, backRect.left()}));
+    doc.add(Seam::between({left, leftRect.right()}, {right, rightRect.left()}));
     doc.arrange(front, Arrangement{.placed = true, .at = {0, 100, 10}});
     doc.arrange(back, Arrangement{.placed = true, .at = {0, 100, -10}, .turn = 180});
     doc.arrange(left, Arrangement{.placed = true, .at = {90, 100, 0}});
@@ -102,7 +102,7 @@ TEST_CASE("a seam left open is no longer reported once it closes")
     const OpRef<Rect> frontRect = doc.add(front, Rect{.width = 20_cm, .height = 30_cm});
     const PanelId back = doc.add(Panel{.name = "back"});
     const OpRef<Rect> backRect = doc.add(back, Rect{.width = 20_cm, .height = 30_cm});
-    const SeamId seam = doc.add(Seam{.a = {front, frontRect.right()}, .b = {back, backRect.left()}});
+    const SeamId seam = doc.add(Seam::between({front, frontRect.right()}, {back, backRect.left()}));
     doc.arrange(front, Arrangement{.placed = true, .at = {0, 30, 5}});
     doc.arrange(back, Arrangement{.placed = true, .at = {0, 30, -5}, .turn = 180});
     const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = 2_cm});

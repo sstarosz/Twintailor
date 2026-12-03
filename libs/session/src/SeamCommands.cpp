@@ -7,29 +7,43 @@
 namespace twintailor::session {
 
 bool sewn(const Document& doc, PanelId panel) {
-    return std::ranges::any_of(doc.seams(), [&](SeamId id) { return doc.get(id).a.panel == panel || doc.get(id).b.panel == panel; });
+    return std::ranges::any_of(doc.seams(), [&](SeamId id) { return doc.get(id).sews(panel); });
 }
 
-bool sewn(const Document& doc, const PanelEdge& side) {
-    return std::ranges::any_of(doc.seams(), [&](SeamId id) { return doc.get(id).a == side || doc.get(id).b == side; });
+bool sewn(const Result& shapes, const PanelEdge& edge) {
+    return std::ranges::any_of(shapes.seams, [&](const SeamResult& seam) { return seam.sews(edge); });
 }
 
-std::expected<AddSeam::Done, std::string> AddSeam::apply(Document& doc, const Result&) const {
-    static_cast<void>(doc.get(seam.a.panel));  // both are there
-    static_cast<void>(doc.get(seam.b.panel));
+namespace {
+
+// The seam of the document, other than `except`, that sews what `seam` sews; none if there is none.
+std::optional<SeamId> sameAs(const Document& doc, const Seam& seam, std::optional<SeamId> except = std::nullopt) {
     for (const SeamId id : doc.seams()) {
         const Seam& sewn = doc.get(id);
-        if (!((sewn.a == seam.a && sewn.b == seam.b) || (sewn.a == seam.b && sewn.b == seam.a))) continue;
-        return std::unexpected(sewn.on ? "These two edges are already sewn together."
-                                       : "These two edges have a seam already, which is switched off. Switch it on with the button on its card.");
+        if (id == except || !sewn.sewsAs(seam)) continue;
+        return id;
     }
-    return Done{doc.add(seam)};
+    return std::nullopt;
 }
 
-std::expected<Nothing, std::string> SetSeamReversed::apply(Document& doc, const Result&) const {
-    Seam changed = doc.get(seam);
-    changed.reversed = reversed;
-    doc.set(seam, changed);
+std::string alreadySewn(const Document& doc, SeamId there) {
+    return doc.get(there).on ? "These edges are already sewn together this way."
+                             : "These edges have this seam already, switched off. Switch it on with the button on its card.";
+}
+
+} // namespace
+
+std::expected<AddSeam::Done, std::string> AddSeam::apply(Document& doc, const Result&) const {
+    if (const std::optional<SeamId> there = sameAs(doc, seam)) return std::unexpected(alreadySewn(doc, *there));
+    return Done{doc.add(seam)};  // throws for a panel that is not there
+}
+
+std::expected<Nothing, std::string> SetSeam::apply(Document& doc, const Result&) const {
+    static_cast<void>(doc.get(seam));  // it is there
+    if (const std::optional<SeamId> there = sameAs(doc, value, seam)) return std::unexpected(alreadySewn(doc, *there));
+    Seam changed = value;
+    changed.on = doc.get(seam).on;
+    doc.set(seam, std::move(changed));
     return Nothing{};
 }
 

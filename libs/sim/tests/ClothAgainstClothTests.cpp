@@ -62,7 +62,7 @@ TEST_CASE("cloth does not pass through cloth")
     Document fold;
     PanelId sheet = fold.add(Panel{.name = "sheet"});
     OpRef<Rect> rect = fold.add(sheet, Rect{.width = 40_cm, .height = 20_cm});
-    fold.add(Seam{.a = {sheet, rect.left()}, .b = {sheet, rect.right()}, .reversed = true});  // left edge onto right edge, same way up: a flat loop
+    fold.add(Seam{.a = {SeamStretch::whole({sheet, rect.left()})}, .b = {SeamStretch::whole({sheet, rect.right()})}});  // left edge onto right edge, same way up: a flat loop
     fold.arrange(sheet, Arrangement{.placed = true, .at = {0, 15, 0}, .tilt = 90});
     const ClothMesh loop = meshOf(fold, evaluate(fold), {.particleDistance = 2_cm});
     Cloth folded(loop, arranged(fold, loop));

@@ -298,7 +298,7 @@ TEST_CASE("a seam is hidden and shown again, and forgotten when it is gone")
     Skirt start;
     const PanelId other = start.doc.add(Panel{.name = "other"});
     const OpRef<Rect> rect = start.doc.add(other, Rect{.width = 40_cm, .height = 40_cm});
-    const SeamId seam = start.doc.add(Seam{.a = {start.panel, start.rect.right()}, .b = {other, rect.left()}});
+    const SeamId seam = start.doc.add(Seam::between({start.panel, start.rect.right()}, {other, rect.left()}));
     Session session(start.doc, Threading::OneStepPerAdvance);
     session.update();
     std::uint64_t version = session.sceneVersion();

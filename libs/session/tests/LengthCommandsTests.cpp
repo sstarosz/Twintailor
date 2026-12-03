@@ -71,7 +71,7 @@ TEST_CASE("a length typed on the table leaves a panel without seams where it is,
     Document sewnDoc = start.doc;
     const PanelId band = sewnDoc.add(Panel{.name = "band", .at = {50, 0}});
     const OpRef<Rect> bandRect = sewnDoc.add(band, Rect{.width = 20_cm, .height = 4_cm});
-    sewnDoc.add(Seam{.a = {start.panel, start.rect.top()}, .b = {band, bandRect.bottom()}, .reversed = true});
+    sewnDoc.add(Seam{.a = {SeamStretch::whole({start.panel, start.rect.top()})}, .b = {SeamStretch::whole({band, bandRect.bottom()})}});
     SetField anywhere = taller;
     anywhere.grows = Grows::AwayFromSeams;
     const Panel sewn = placeAfter(sewnDoc, taller), grown = placeAfter(sewnDoc, anywhere);

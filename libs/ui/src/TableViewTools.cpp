@@ -158,7 +158,7 @@ void TableView::pressWithTool(QPointF screen, bool snapping) {
             } else if (tool_ == Tool::Sew) {
                 const SewStart first = *sewFrom_;
                 sewFrom_.reset();
-                emit gestured(session::SewEdges{first.side, side, first.along, offer->along});
+                emit gestured(session::Sew{.a = {sewnFrom(first.side, first.along)}, .b = {sewnFrom(side, offer->along)}});
             }
         } else if (offer->place) {
             if (tool_ == Tool::Point)
@@ -184,14 +184,29 @@ void TableView::pressWithTool(QPointF screen, bool snapping) {
     update();
 }
 
+SeamStretch TableView::sewnFrom(const PanelEdge& edge, double along) { return SeamStretch::whole(edge, along < 0.5); }
+
+session::TableSeam TableView::placedSeam(const std::vector<SeamStretch>& a, const std::vector<SeamStretch>& b) const {
+    // The parts of the stretches on the panels as the table has them: the same names and lengths, turned and moved.
+    const auto partsOfSide = [&](const std::vector<SeamStretch>& side) {
+        std::vector<SewnPart> parts;
+        for (const SeamStretch& stretch : side)
+            if (const Drawn* d = drawnOf(stretch.panel)) {
+                const std::vector<SewnPart> here = partsOf(d->pattern, stretch);
+                parts.insert(parts.end(), here.begin(), here.end());
+            }
+        return parts;
+    };
+    const session::EdgeOnTable edgeAt = [&](const PanelEdge& edge) -> std::vector<Vec2> {
+        const Drawn* d = drawnOf(edge.panel);
+        return d && d->pattern.contains(edge.edge) ? edgePoints(d->pattern, d->pattern.edge(edge.edge)) : std::vector<Vec2>{};
+    };
+    return session::tableSeamOf(edgeAt, partsOfSide(a), partsOfSide(b));
+}
+
 std::vector<std::pair<Vec2, Vec2>> TableView::previewLinks() const {
     if (tool_ != Tool::Sew || !sewFrom_ || !offer_ || !offer_->edge) return {};
-    const Drawn* a = drawnOf(sewFrom_->side.panel);
-    const Drawn* b = drawnOf(offer_->panel);
-    if (!a || !b || !a->pattern.contains(sewFrom_->side.edge) || !b->pattern.contains(*offer_->edge)) return {};
-    const auto links = session::linksBetween(edgePoints(a->pattern, a->pattern.edge(sewFrom_->side.edge)), edgePoints(b->pattern, b->pattern.edge(*offer_->edge)),
-                                    session::sewsReversed(sewFrom_->along, offer_->along));
-    return {links.begin(), links.end()};
+    return placedSeam({sewnFrom(sewFrom_->side, sewFrom_->along)}, {sewnFrom({offer_->panel, *offer_->edge}, offer_->along)}).links;
 }
 
 void TableView::paintTool(QPainter& p) const {

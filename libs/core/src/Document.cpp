@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <format>
+#include <functional>
 #include <ranges>
 #include <stdexcept>
 
@@ -137,22 +138,79 @@ void Document::setParticleDistance(PanelId panel, std::optional<double> cm) { en
 
 void Document::remove(PanelId panel) {
     if (drop(panels_, panel) == 0) unknown("panel");
-    std::erase_if(seams_, [&](const SeamEntry& e) { return e.seam.a.panel == panel || e.seam.b.panel == panel; });
+    const auto there = [&](const SeamStretch& s) { return s.panel == panel; };
+    for (SeamEntry& e : seams_) {
+        std::erase_if(e.seam.a, there);
+        std::erase_if(e.seam.b, there);
+    }
+    std::erase_if(seams_, [](const SeamEntry& e) { return e.seam.a.empty() || e.seam.b.empty(); });
 }
 
 // ---- Seams ------------------------------------------------------------------
 
+namespace {
+
+// Throws for a side of no stretch; `known` throws for a panel the document doesn't hold.
+template <class Known>
+void check(const Seam& seam, Known&& known) {
+    if (seam.a.empty() || seam.b.empty()) throw std::invalid_argument("twintailor::Document: a seam needs a stretch on each side");
+    for (const std::vector<SeamStretch>* side : {&seam.a, &seam.b})
+        for (const SeamStretch& stretch : *side) known(stretch.panel);
+}
+
+// The panels a seam is on, each once, in the order they come.
+std::vector<PanelId> panelsOf(const Seam& seam) {
+    std::vector<PanelId> panels;
+    for (const std::vector<SeamStretch>* side : {&seam.a, &seam.b})
+        for (const SeamStretch& stretch : *side)
+            if (std::ranges::find(panels, stretch.panel) == panels.end()) panels.push_back(stretch.panel);
+    return panels;
+}
+
+// Whether two seams sew the same places together (Seam::sewsAs), with
+// `fits(panel of x, panel of y)` saying which panels count as the same.
+template <class Fits>
+bool sameSeam(const Seam& x, const Seam& y, Fits&& fits) {
+    const auto sameSide = [&](const std::vector<SeamStretch>& p, const std::vector<SeamStretch>& q) {
+        return std::ranges::equal(p, q, [&](const SeamStretch& s, const SeamStretch& t) {
+            return fits(s.panel, t.panel) && s.from == t.from && s.to == t.to && s.forwards == t.forwards;
+        });
+    };
+    const auto same = [&](const Seam& z) { return (sameSide(x.a, z.a) && sameSide(x.b, z.b)) || (sameSide(x.a, z.b) && sameSide(x.b, z.a)); };
+    return same(y) || same(y.turned());
+}
+
+// The seam with the stretches of one panel moved to another.
+Seam moved(Seam seam, PanelId from, PanelId to) {
+    for (std::vector<SeamStretch>* side : {&seam.a, &seam.b})
+        for (SeamStretch& stretch : *side)
+            if (stretch.panel == from) stretch.panel = to;
+    return seam;
+}
+
+// The seam as a mirrored instance has it. Its edges run the other way, so a place
+// `at` along one is `1 - at` there and each stretch runs against its outline; both
+// sides are then walked from their other end, which sews the same places together
+// and leaves a whole edge as it was.
+Seam mirrored(Seam seam) {
+    for (std::vector<SeamStretch>* side : {&seam.a, &seam.b}) {
+        std::ranges::reverse(*side);
+        for (SeamStretch& s : *side) s = {s.panel, {s.to.edge, 1.0 - s.to.at}, {s.from.edge, 1.0 - s.from.at}, s.forwards};
+    }
+    return seam;
+}
+
+} // namespace
+
 SeamId Document::add(Seam seam) {
-    entry(seam.a.panel);  // throws if unknown
-    entry(seam.b.panel);
+    check(seam, [&](PanelId panel) { entry(panel); });
     const SeamId id{nextId_++};
     seams_.push_back({id, std::move(seam)});
     return id;
 }
 
 void Document::set(SeamId seam, Seam value) {
-    entry(value.a.panel);  // throws if unknown
-    entry(value.b.panel);
+    check(value, [&](PanelId panel) { entry(panel); });
     known(find(seams_, seam), "seam").seam = std::move(value);
 }
 
@@ -170,40 +228,35 @@ std::vector<SeamId> Document::sewAsSource(PanelId instance) {
         const std::optional<Instance> its = instanceOf(panel);
         return its && its->source == other && its->mirrored == follows->mirrored;
     };
-    // Whether `end` is sewn to the edge `edge` of such a follower of `other`.
-    const auto sewnTo = [&](const PanelEdge& end, const EdgeRef& edge, PanelId other) {
+    // Whether a seam like `copy` is there, its stretches on `fixed` on that panel and the others on a follower
+    // of the panel `copy` has them on.
+    const auto there = [&](const Seam& copy, PanelId fixed) {
         return std::ranges::any_of(seams_, [&](const SeamEntry& e) {
-            const auto joins = [&](const PanelEdge& near, const PanelEdge& far) { return near == end && far.edge == edge && alike(far.panel, other); };
-            return joins(e.seam.a, e.seam.b) || joins(e.seam.b, e.seam.a);
+            return sameSeam(e.seam, copy, [&](PanelId have, PanelId want) { return want == fixed ? have == fixed : alike(have, want); });
         });
     };
 
     std::vector<SeamId> added;
     const std::vector<SeamEntry> before = seams_;  // adding to seams_ moves it
     for (const SeamEntry& entry : before) {
-        const Seam& seam = entry.seam;
-        const bool fromA = seam.a.panel == source, fromB = seam.b.panel == source;
-        if (!fromA && !fromB) continue;
-        Seam copy = seam;
-        if (fromA && fromB) {
-            copy.a.panel = copy.b.panel = instance;
-            const bool there = std::ranges::any_of(seams_, [&](const SeamEntry& e) {
-                return (e.seam.a == copy.a && e.seam.b == copy.b) || (e.seam.a == copy.b && e.seam.b == copy.a);
-            });
-            if (there) continue;
+        if (!entry.seam.sews(source)) continue;
+        const std::vector<PanelId> panels = panelsOf(entry.seam);
+        if (panels.size() > 2) continue;  // a seam over more than two panels is not followed
+        // Its other side goes to a follower of the same kind: mirrored too, when this one is.
+        const Seam followed = follows->mirrored ? mirrored(entry.seam) : entry.seam;
+        Seam copy = moved(followed, source, instance);
+        if (panels.size() == 1) {
+            if (std::ranges::any_of(seams_, [&](const SeamEntry& e) { return sameSeam(e.seam, copy, std::equal_to<>{}); })) continue;
         } else {
-            PanelEdge& mine = fromA ? copy.a : copy.b;
-            PanelEdge& theirs = fromA ? copy.b : copy.a;
-            const PanelId neighbour = theirs.panel;
-            mine.panel = instance;
-            if (sewnTo(mine, theirs.edge, neighbour)) continue;
+            const PanelId neighbour = panels[0] == source ? panels[1] : panels[0];
+            if (there(copy, instance)) continue;
             // The source itself is never the other side, even when it follows the neighbour.
             auto newestFirst = panels_ | std::views::reverse;
             const auto partner = std::ranges::find_if(newestFirst, [&](const PanelEntry& p) {
-                return p.id != source && alike(p.id, neighbour) && !sewnTo({p.id, theirs.edge}, mine.edge, source);
+                return p.id != source && alike(p.id, neighbour) && !there(moved(followed, neighbour, p.id), p.id);
             });
             if (partner == newestFirst.end()) continue;
-            theirs.panel = partner->id;
+            copy = moved(copy, neighbour, partner->id);
         }
         added.push_back(add(std::move(copy)));
     }

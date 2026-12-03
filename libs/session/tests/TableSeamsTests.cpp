@@ -23,8 +23,8 @@ struct Sewn {
         first = doc.add(a, Rect{.width = 20_cm, .height = 10_cm});
         b = doc.add(Panel{.name = "b", .at = {40, 0}});
         second = doc.add(b, Rect{.width = 20_cm, .height = 10_cm});
-        sides = doc.add(Seam{.a = {a, first.right()}, .b = {b, second.left()}});
-        ends = doc.add(Seam{.a = {a, first.top()}, .b = {b, second.bottom()}});
+        sides = doc.add(Seam::between({a, first.right()}, {b, second.left()}));
+        ends = doc.add(Seam::between({a, first.top()}, {b, second.bottom()}));
     }
     std::vector<TableSeam> seams() const { return tableSeams(doc, evaluate(doc)); }
 };
@@ -35,15 +35,17 @@ TEST_CASE("a seam on the table has its two sewn edges where the panels are, and 
 {
     Sewn sewn;
     const std::vector<TableSeam> seams = sewn.seams();
-    REQUIRE((seams.size() == 2 && seams[0].seam == sewn.sides && seams[0].sides.size() == 2));
-    for (const Vec2& point : seams[0].sides[0].along) EXPECT_NEAR(point.x, 20.0, 1e-9);
-    for (const Vec2& point : seams[0].sides[1].along) EXPECT_NEAR(point.x, 40.0, 1e-9);
+    REQUIRE((seams.size() == 2 && seams[0].seam == sewn.sides && seams[0].parts.size() == 2));
+    for (const Vec2& point : seams[0].parts[0].along) EXPECT_NEAR(point.x, 20.0, 1e-9);
+    for (const Vec2& point : seams[0].parts[1].along) EXPECT_NEAR(point.x, 40.0, 1e-9);
+    EXPECT((!seams[0].parts[0].sideB && seams[0].parts[1].sideB), "the first side's part, then the second's");
+    EXPECT((seams[0].parts[0].along.front().y == 0.0 && seams[0].parts[1].along.front().y == 0.0), "each as it is walked: both from the bottom");
     REQUIRE(seams[0].links.size() == 2);
     const Vec2 wentTo = seams[0].links[0].second;
     Seam twisted = sewn.doc.get(sewn.sides);
-    twisted.reversed = !twisted.reversed;
+    twisted.b = {twisted.b.front().turned()};
     sewn.doc.set(sewn.sides, twisted);
-    EXPECT((!(sewn.seams()[0].links[0].second == wentTo)), "reversed, each end goes to the other end");
+    EXPECT((!(sewn.seams()[0].links[0].second == wentTo)), "one side turned round, each end goes to the other end");
 }
 
 TEST_CASE("a click takes the seam with the nearest sewn edge, or where none is near, the nearest link")
@@ -77,8 +79,8 @@ TEST_CASE("a broken seam keeps the edge that is there, without links")
     Sewn sewn;
     sewn.doc.remove(sewn.second);
     const std::vector<TableSeam> seams = sewn.seams();
-    REQUIRE((seams.size() == 2 && seams[0].sides.size() == 1));
-    EXPECT((seams[0].sides[0].panel == sewn.a && seams[0].links.empty()), "the first panel's edge alone");
+    REQUIRE((seams.size() == 2 && seams[0].parts.size() == 1));
+    EXPECT((seams[0].parts[0].panel == sewn.a && seams[0].links.empty()), "the first panel's edge alone");
     EXPECT((seamAt(seams, {20.0, 5.0}, 1.0) == sewn.sides), "and it can still be chosen");
 }
 
@@ -90,6 +92,29 @@ TEST_CASE("a seam switched off lies on the table as before, says that it is off,
     sewn.doc.set(sewn.sides, off);
     const std::vector<TableSeam> seams = sewn.seams();
     EXPECT((!seams[0].on && seams[1].on), "the one is off");
-    EXPECT((seams[0].sides.size() == 2 && seams[0].links.size() == 2), "with both edges and its links");
+    EXPECT((seams[0].parts.size() == 2 && seams[0].links.size() == 2), "with both edges and its links");
     EXPECT((seamAt(seams, {20.0, 5.0}, 1.0) == sewn.sides), "and a click takes it");
+}
+
+TEST_CASE("a seam of one edge to two lies along its parts, with a link where the two meet; a part of an edge lies only where it is sewn")
+{
+    Document doc;
+    const PanelId band = doc.add(Panel{.name = "band", .at = {0, 20}});
+    const OpRef<Rect> bandRect = doc.add(band, Rect{.width = 40_cm, .height = 4_cm});
+    const PanelId front = doc.add(Panel{.name = "front"});
+    const OpRef<Rect> frontRect = doc.add(front, Rect{.width = 20_cm, .height = 10_cm});
+    const PanelId back = doc.add(Panel{.name = "back", .at = {20, 0}});
+    const OpRef<Rect> backRect = doc.add(back, Rect{.width = 20_cm, .height = 10_cm});
+    doc.add(Seam{.a = {SeamStretch::whole({band, bandRect.bottom()})},
+                 .b = {SeamStretch::whole({front, frontRect.top()}, false), SeamStretch::whole({back, backRect.top()}, false)}});
+    std::vector<TableSeam> seams = tableSeams(doc, evaluate(doc));
+    REQUIRE((seams.size() == 1 && seams[0].parts.size() == 3 && seams[0].links.size() == 3));
+    EXPECT((seams[0].parts[1].panel == front && seams[0].parts[2].panel == back), "the band, then the front, then the back");
+    const auto [onBand, onTops] = seams[0].links[2];
+    EXPECT((std::abs(onBand.x - 20.0) < 1e-9 && std::abs(onBand.y - 20.0) < 1e-9 && std::abs(onTops.x - 20.0) < 1e-9), "the band's middle goes to where front and back meet");
+
+    doc.set(doc.seams().front(), Seam{.a = {{band, {bandRect.bottom(), 0.25}, {bandRect.bottom(), 0.75}, true}}, .b = {SeamStretch::whole({front, frontRect.top()}, false)}});
+    seams = tableSeams(doc, evaluate(doc));
+    REQUIRE((seams[0].parts.size() == 2 && seams[0].parts[0].along.size() == 2));
+    EXPECT((std::abs(seams[0].parts[0].along.front().x - 10.0) < 1e-9 && std::abs(seams[0].parts[0].along.back().x - 30.0) < 1e-9), "from 10 cm to 30 cm along the band");
 }

@@ -65,18 +65,27 @@ void addSeams(Scene& scene, const session::Session& session, const SceneOptions&
     const auto placed = [&](std::size_t panel, std::uint32_t point) {
         return panel < positions.size() && panel < mesh.panels.size() && positions[panel].size() == mesh.panels[panel].points.size() && point < positions[panel].size();
     };
-    // The lines along both sewn edges, where the cloth has them.
-    const auto edgesOf = [&](const Seam& seam, Colour colour, float width) {
+    // The lines along the sewn parts of the edges, where the cloth has them.
+    const auto edgesOf = [&](SeamId seam, Colour colour, float width) {
         Lines edges{.points = {}, .colour = colour, .width = width * pixel, .lift = seamLift};
-        for (const PanelEdge& side : {seam.a, seam.b}) {
-            const sim::PanelMesh* panel = mesh.find(side.panel);
-            if (!panel || !session.panelShown(side.panel)) continue;
-            const auto i = static_cast<std::size_t>(panel - mesh.panels.data());
-            const sim::EdgeParticles* along = panel->along(side.edge);
-            if (!along || i >= positions.size() || positions[i].size() != panel->points.size()) continue;
-            for (std::size_t k = 1; k < along->points.size(); ++k)
-                edges.points.insert(edges.points.end(), {pointOf(positions[i][along->points[k - 1]]), pointOf(positions[i][along->points[k]])});
-        }
+        const SeamResult* sewn = findBy(session.editor().shapes().seams, seam, &SeamResult::seam);
+        if (!sewn) return edges;
+        for (const std::vector<SewnPart>* side : {&sewn->partsA, &sewn->partsB})
+            for (const SewnPart& part : *side) {
+                const sim::PanelMesh* panel = mesh.find(part.edge.panel);
+                if (!panel || !session.panelShown(part.edge.panel)) continue;
+                const auto i = static_cast<std::size_t>(panel - mesh.panels.data());
+                const sim::EdgeParticles* along = panel->along(part.edge.edge);
+                if (!along || i >= positions.size() || positions[i].size() != panel->points.size()) continue;
+                // How far along the edge each particle lies, flat, as a share of the edge.
+                std::vector<double> share{0.0};
+                for (std::size_t k = 1; k < along->points.size(); ++k)
+                    share.push_back(share.back() + length(panel->points[along->points[k]] - panel->points[along->points[k - 1]]));
+                const double total = std::max(share.back(), 1e-12), low = std::min(part.from, part.to) - 1e-6, high = std::max(part.from, part.to) + 1e-6;
+                for (std::size_t k = 1; k < along->points.size(); ++k)
+                    if (share[k - 1] / total >= low && share[k] / total <= high)
+                        edges.points.insert(edges.points.end(), {pointOf(positions[i][along->points[k - 1]]), pointOf(positions[i][along->points[k]])});
+            }
         return edges;
     };
     std::vector<Lines> selected;
@@ -100,7 +109,7 @@ void addSeams(Scene& scene, const session::Session& session, const SceneOptions&
                 threads.points.insert(threads.points.end(), {pointOf(a), pointOf(b)});
         }
         if (closed && !chosen) continue;
-        Lines edges = edgesOf(doc.get(id), colour, chosen ? selectedSeamWidth : seamWidth);
+        Lines edges = edgesOf(id, colour, chosen ? selectedSeamWidth : seamWidth);
         for (Lines* lines : {&edges, &threads}) {
             if (lines->points.empty()) continue;
             if (chosen) selected.push_back(std::move(*lines));
@@ -109,7 +118,7 @@ void addSeams(Scene& scene, const session::Session& session, const SceneOptions&
     }
     for (const SeamId id : options.seams) {
         if (!doc.contains(id) || doc.get(id).on || !session.seamShown(id)) continue;
-        if (Lines edges = edgesOf(doc.get(id), selectedColour, selectedSeamWidth); !edges.points.empty()) selected.push_back(std::move(edges));
+        if (Lines edges = edgesOf(id, selectedColour, selectedSeamWidth); !edges.points.empty()) selected.push_back(std::move(edges));
     }
     for (Lines& lines : selected) scene.lines.push_back(std::move(lines));
 }

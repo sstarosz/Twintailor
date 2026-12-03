@@ -183,16 +183,18 @@ struct NameLength {
     PanelId panel;
     EdgeRef edge;
 };
-// Two edges clicked with the Sew tool, and how far along each it was clicked:
-// 0 at its start, 1 at its end. The ends nearest the two clicks are sewn
-// together. Left out, start goes to end.
+// Two selected edges sewn by the Sew key, as two panels laid side by side meet:
+// the start of one to the end of the other (Seam::between).
 struct SewEdges {
     PanelEdge a, b;
-    double aAlong = 0.0, bAlong = 1.0;
 };
-// Whether such a seam sews start to start (Seam::reversed): both clicks were in
-// the same half of their edges. A view shows it before the second click.
-bool sewsReversed(double aAlong, double bAlong);
+// Stretches sewn to stretches, as a Sew tool chose them: each side in the order
+// they were taken, each running the way it was given. With `replacing`, that
+// seam takes them instead, in one undo step: a seam opened again and changed.
+struct Sew {
+    std::vector<SeamStretch> a, b;
+    std::optional<SeamId> replacing{};
+};
 // The selected panel carried through space by the move gizmo in 3D, or by
 // itself: how far, in cm, since the drag began. It only places the panel.
 struct MoveInSpace {
@@ -293,7 +295,7 @@ struct PlaceAgain {
 struct CancelDrag {};
 
 using Gesture = std::variant<SelectPanel, MovePanel, MoveCorner, MoveHandle, DrawRect, DrawCircle, PlaceRing, BendEdge, BendLineAt, MoveLineBend,
-                             DrawLine, EditLineLength, CutAway, SplitAt, MirrorAcross, NameLength, EditLength, UseShapeLength, RotatePanel, SelectCorners, SewEdges, AddPointOn,
+                             DrawLine, EditLineLength, CutAway, SplitAt, MirrorAcross, NameLength, EditLength, UseShapeLength, RotatePanel, SelectCorners, SewEdges, Sew, AddPointOn,
                              ScalePanel, MoveInSpace, TurnInSpace, AddBeside, DeletePanel, DeleteSelection, CopySelection, DuplicateSelection, PastePanel, SelectPanels,
                              SewAsSource, SelectEdges, SelectSeams, ChooseMode, MeasureAt, PlaceAgain, CancelDrag>;
 
@@ -397,6 +399,7 @@ private:
     Outcome on(Session&, const MirrorAcross&);
     Outcome on(Session&, const NameLength&);
     Outcome on(Session&, const SewEdges&);
+    Outcome on(Session&, const Sew&);
     Outcome on(Session&, const EditLength&);
     Outcome on(Session&, const EditLineLength&);
     Outcome on(Session&, const UseShapeLength&);

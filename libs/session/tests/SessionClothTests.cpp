@@ -167,7 +167,7 @@ TEST_CASE("which cloth is draped is kept through undo and in a file while a new 
     const std::vector<std::uint32_t> all{0, 1, 2};
     REQUIRE((!session.cloth().sewing && session.cloth().draped == all));
 
-    REQUIRE(session.run(AddSeam{Seam{.a = {left, leftRect.right()}, .b = {right, rightRect.left()}}}));
+    REQUIRE(session.run(AddSeam{Seam::between({left, leftRect.right()}, {right, rightRect.left()})}));
     session.update();
     REQUIRE((session.cloth().sewing && session.cloth().draped == all));
     const SceneState saved = session.state();

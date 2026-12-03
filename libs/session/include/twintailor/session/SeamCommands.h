@@ -1,10 +1,11 @@
 #pragma once
 // Commands that sew (Commands.h).
 //
-//   session.run(AddSeam{Seam{.a = {front, rect.right()}, .b = {back, other.left()}}});
+//   session.run(AddSeam{Seam::between({front, rect.right()}, {back, other.left()})});
 
 #include <cstddef>
 #include <expected>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -15,8 +16,8 @@
 
 namespace twintailor::session {
 
-// Two edges sewn together. Refused if they are sewn together already, either
-// way round, by a seam that is on or off.
+// Stretches sewn to stretches. Refused if a seam sews them so already, either
+// side first, whether it is on or off.
 struct AddSeam {
     static constexpr std::string_view logName = "AddSeam";
 
@@ -29,13 +30,14 @@ struct AddSeam {
     std::expected<Done, std::string> apply(Document& doc, const Result& before) const;
 };
 
-// Whether a seam sews start to start (Seam::reversed), which twists the two
-// pieces against each other.
-struct SetSeamReversed {
-    static constexpr std::string_view logName = "SetSeamReversed";
+// A seam changed as a whole: what it sews and which way, as one undo step (a
+// stretch turned round, an end moved, a side given another edge). Whether it is
+// on stays. Refused if another seam sews the same already.
+struct SetSeam {
+    static constexpr std::string_view logName = "SetSeam";
 
     SeamId seam;
-    bool reversed{};
+    Seam value;
 
     using Done = Nothing;
     static constexpr ChangeRules rules() { return {}; }

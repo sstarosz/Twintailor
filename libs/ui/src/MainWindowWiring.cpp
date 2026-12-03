@@ -247,8 +247,13 @@ void MainWindow::connectParts() {
     showAllSteps_->setEnabled(false);
     connect(showAllSteps_, &QShortcut::activated, attributes_, &AttributeEditor::showAllSteps);
     connect(attributes_, &AttributeEditor::seamHovered, table_, &TableView::lightSeam);
-    connect(attributes_, &AttributeEditor::seamReversed, this, [this](SeamId seam, bool reversed) {
-        if (session_.document().contains(seam)) answer(session_.run(session::SetSeamReversed{seam, reversed}));
+    // The seam's second side walked from its other end.
+    connect(attributes_, &AttributeEditor::seamTurned, this, [this](SeamId seam) {
+        if (!session_.document().contains(seam)) return;
+        Seam turned = session_.document().get(seam);
+        std::ranges::reverse(turned.b);
+        for (SeamStretch& stretch : turned.b) stretch = stretch.turned();
+        answer(session_.run(session::SetSeam{seam, std::move(turned)}));
     });
     connect(attributes_, &AttributeEditor::seamSwitched, this, [this](SeamId seam, bool on) {
         if (session_.document().contains(seam)) answer(session_.run(session::SwitchSeam{seam, on}));

@@ -107,7 +107,7 @@ TEST_CASE("a corner is added on the drawn side of a symmetric panel; it says whe
     Half half;
     const PanelId other = half.doc.add(Panel{.name = "other", .at = {40, 0}});
     const OpRef<Rect> otherRect = half.doc.add(other, Rect{.width = 10_cm, .height = 20_cm});
-    half.doc.add(Seam{.a = {half.panel, half.rect.right()}, .b = {other, otherRect.left()}});
+    half.doc.add(Seam::between({half.panel, half.rect.right()}, {other, otherRect.left()}));
     Editor editor(half.doc);
 
     const auto plain = editor.run(AddCorner{other, {otherRect.top(), 0.5}});

@@ -407,8 +407,8 @@ TEST_CASE("an instance is sewn as its source as it is made, in the same undo ste
 {
     Row row;
     const OpRef<Rect> a(row.doc.operations(row.a).front()), b(row.doc.operations(row.b).front());
-    row.doc.add(Seam{.a = {row.a, a.right()}, .b = {row.b, b.left()}});
-    row.doc.add(Seam{.a = {row.a, a.left()}, .b = {row.b, b.right()}});
+    row.doc.add(Seam::between({row.a, a.right()}, {row.b, b.left()}));
+    row.doc.add(Seam::between({row.a, a.left()}, {row.b, b.right()}));
     Session session(row.doc, Threading::OneStepPerAdvance);
     Drafting drafting;
 
@@ -427,7 +427,7 @@ TEST_CASE("instances of several selected panels are sewn to each other, in one u
 {
     Row row;
     const OpRef<Rect> a(row.doc.operations(row.a).front()), b(row.doc.operations(row.b).front());
-    row.doc.add(Seam{.a = {row.a, a.right()}, .b = {row.b, b.left()}});
+    row.doc.add(Seam::between({row.a, a.right()}, {row.b, b.left()}));
     Session session(row.doc, Threading::OneStepPerAdvance);
     Drafting drafting;
     drafting.handle(session, SelectPanels{{row.a, row.b}, Pick::Replace});
@@ -439,7 +439,7 @@ TEST_CASE("instances of several selected panels are sewn to each other, in one u
     EXPECT((doc.instanceOf(first) && doc.instanceOf(first)->source == row.a && !doc.instanceOf(first)->mirrored && doc.instanceOf(second)->source == row.b), "an instance of each");
     EXPECT((doc.get(first).name == "a instance" && doc.get(second).name == "b instance"), "named after its source");
     const Seam& sewn = doc.get(doc.seams().back());
-    EXPECT((sewn.a.panel == first && sewn.b.panel == second), "sewn to each other");
+    EXPECT((sewn.a.front().panel == first && sewn.b.front().panel == second), "sewn to each other");
     EXPECT((made.notice == "1 seam sewn as on the panels they follow."), "and the help line says so");
     EXPECT((std::abs(doc.get(first).at.x - 72.0) < 1e-9 && std::abs(doc.get(second).at.x - 112.0) < 1e-9), "laid out as their sources are");
     EXPECT((drafting.selection.panels() == std::vector<PanelId>{first, second}), "and selected");

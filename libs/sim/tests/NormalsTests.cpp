@@ -27,7 +27,7 @@ Document bent(double apart = 0.0) {
     const OpRef<Rect> b = doc.add(side, Rect{.width = 20_cm, .height = 20_cm});
     const double deep = 10.0 * std::sin(60.0 * std::numbers::pi / 180.0);
     doc.arrange(side, Arrangement{.placed = true, .at = {5.0 + apart, 100, -deep}, .turn = 60.0});
-    doc.add(Seam{.a = {flat, a.right()}, .b = {side, b.left()}});
+    doc.add(Seam::between({flat, a.right()}, {side, b.left()}));
     return doc;
 }
 

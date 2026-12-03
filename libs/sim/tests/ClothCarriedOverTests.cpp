@@ -230,8 +230,8 @@ double strays(Cloth& cloth, const ClothMesh& mesh, const Body& body, double belo
 TEST_CASE("draped cloth keeps its weight and friction while a seam elsewhere is drawn closed")
 {
     Stocking stocking;
-    stocking.doc.add(Seam{.a = {stocking.tube, stocking.lowerA}, .b = {stocking.tube, stocking.lowerB}});
-    stocking.doc.add(Seam{.a = {stocking.tube, stocking.upperA}, .b = {stocking.tube, stocking.upperB}});
+    stocking.doc.add(Seam::between({stocking.tube, stocking.lowerA}, {stocking.tube, stocking.lowerB}));
+    stocking.doc.add(Seam::between({stocking.tube, stocking.upperA}, {stocking.tube, stocking.upperB}));
     const ClothMesh mesh = stocking.mesh();
     Cloth cloth(mesh, arranged(stocking.doc, mesh));
     EXPECT(cloth.draped().empty(), "a cloth started where it is arranged is not draped yet");
@@ -240,7 +240,7 @@ TEST_CASE("draped cloth keeps its weight and friction while a seam elsewhere is 
     REQUIRE((!cloth.sewing() && cloth.fastest() < 1.0));
 
     // The panels well away from it are sewn.
-    stocking.doc.add(Seam{.a = {stocking.left, stocking.leftRect.right()}, .b = {stocking.right, stocking.rightRect.left()}});
+    stocking.doc.add(Seam::between({stocking.left, stocking.leftRect.right()}, {stocking.right, stocking.rightRect.left()}));
     const ClothMesh sewn = stocking.mesh();
     Cloth carried = Cloth::continued(sewn, arranged(stocking.doc, sewn), cloth, mesh);
     REQUIRE(carried.sewing());
@@ -253,14 +253,14 @@ TEST_CASE("draped cloth keeps its weight and friction while a seam elsewhere is 
 TEST_CASE("with the first part of a split edge sewn and draped, sewing the second part closes it and leaves the first where it was")
 {
     Stocking stocking;
-    stocking.doc.add(Seam{.a = {stocking.tube, stocking.lowerA}, .b = {stocking.tube, stocking.lowerB}});
+    stocking.doc.add(Seam::between({stocking.tube, stocking.lowerA}, {stocking.tube, stocking.lowerB}));
     const ClothMesh mesh = stocking.mesh();
     Cloth cloth(mesh, arranged(stocking.doc, mesh));
     run(cloth, stocking.leg, 8.0);
     std::printf("      draped: fastest %.2f cm/s\n", cloth.fastest());
     REQUIRE((!cloth.sewing() && cloth.fastest() < 1.0));
 
-    const SeamId upper = stocking.doc.add(Seam{.a = {stocking.tube, stocking.upperA}, .b = {stocking.tube, stocking.upperB}});
+    const SeamId upper = stocking.doc.add(Seam::between({stocking.tube, stocking.upperA}, {stocking.tube, stocking.upperB}));
     const ClothMesh both = stocking.mesh();
     Cloth carried = Cloth::continued(both, arranged(stocking.doc, both), cloth, mesh);
     const auto widest = [&](const Cloth& now) {

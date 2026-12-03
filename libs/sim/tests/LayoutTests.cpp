@@ -51,11 +51,11 @@ TEST_CASE("a panel's anchor moves with its sewn edges, so it grows away from the
     const Vec2 free = anchorAfterChange(doc, skirt, before, after, middle);
     EXPECT((free == Vec2{15, 25}), "sewn to nothing, it grows about the middle of its box");
 
-    doc.add(Seam{.a = {skirt, rect.top()}, .b = {band, bandRect.bottom()}, .reversed = true});
+    doc.add(Seam{.a = {SeamStretch::whole({skirt, rect.top()})}, .b = {SeamStretch::whole({band, bandRect.bottom()})}});
     const Vec2 waist = anchorAfterChange(doc, skirt, before, after, middle);
     EXPECT((waist == Vec2{15, 30}), "sewn at the top, the anchor moves up with the top: the skirt grows at the hem");
 
-    doc.add(Seam{.a = {skirt, rect.left()}, .b = {skirt, rect.right()}});
+    doc.add(Seam::between({skirt, rect.left()}, {skirt, rect.right()}));
     EXPECT((anchorAfterChange(doc, skirt, before, after, middle) == Vec2{15, 30}), "sides that grew longer do not hold it; the waist, which kept its length, does");
 }
 

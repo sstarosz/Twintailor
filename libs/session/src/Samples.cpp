@@ -139,7 +139,7 @@ Shirt addTshirtBody(Document& doc) {
     const BodyHalf front = half("front", frontNeckDrop);
     const BodyHalf back = half("back", backNeckDrop);
     // The back is turned round in space: the front's drawn half meets the back's mirrored half.
-    const auto sew = [&](EdgeRef a, EdgeRef b) { doc.add(Seam{.a = {front.panel, a}, .b = {back.panel, b}}); };
+    const auto sew = [&](const EdgeRef& a, const EdgeRef& b) { doc.add(Seam::between({front.panel, a}, {back.panel, b})); };
     sew(front.body.right(), back.fold.image(back.body.right()));
     sew(front.fold.image(front.body.right()), back.body.right());
     sew(front.body.top(), back.fold.image(back.body.top()));
@@ -172,7 +172,7 @@ void addSleeves(Document& doc, const Shirt& shirt) {
     doc.add(left, Bezier{.edge = half.top(), .startHandle = {-bicep / 4, 0_cm}, .endHandle = {bicep / 4, 0_cm}});
     doc.add(left, AdjustPoint{.corner = half.bottomRight(), .dx = (opening - bicep) / 2, .dy = 0_cm});
     const OpRef<Mirror> fold = doc.add(left, Mirror{.across = half.left()});
-    doc.add(Seam{.a = {left, half.right()}, .b = {left, fold.image(half.right())}});  // under the arm
+    doc.add(Seam::between({left, half.right()}, {left, fold.image(half.right())}));  // under the arm
 
     const PanelId right = doc.add(Panel{.name = "right sleeve"});
     doc.add(right, Instance{.source = left, .mirrored = true});
@@ -181,8 +181,8 @@ void addSleeves(Document& doc, const Shirt& shirt) {
     // The caps into the armholes. On both arms the half of the sleeve that
     // faces the front is the mirrored one.
     const BodyHalf &front = shirt.front, &back = shirt.back;
-    const auto sew = [&](const BodyHalf& to, EdgeRef armhole, PanelId sleeve, EdgeRef cap) {
-        doc.add(Seam{.a = {to.panel, armhole}, .b = {sleeve, cap}});
+    const auto sew = [&](const BodyHalf& to, const EdgeRef& armhole, PanelId sleeve, const EdgeRef& cap) {
+        doc.add(Seam::between({to.panel, armhole}, {sleeve, cap}));
     };
     sew(front, front.armhole, left, fold.image(half.top()));
     sew(back, back.fold.image(back.armhole), left, half.top());
@@ -260,7 +260,7 @@ void addTrousers(Document& doc) {
         round(panel, hip.after(body.right()), body.right());
         return Leg{.panel = panel, .upperSide = hip.after(body.right()), .lowerSide = body.right(), .inseam = crotch.after(body.left()), .rise = body.left()};
     }();
-    const auto sew = [&](PanelId a, EdgeRef edgeA, PanelId b, EdgeRef edgeB) { doc.add(Seam{.a = {a, edgeA}, .b = {b, edgeB}}); };
+    const auto sew = [&](PanelId a, const EdgeRef& edgeA, PanelId b, const EdgeRef& edgeB) { doc.add(Seam::between({a, edgeA}, {b, edgeB})); };
     sew(front.panel, front.upperSide, back.panel, back.upperSide);
     sew(front.panel, front.lowerSide, back.panel, back.lowerSide);
     sew(front.panel, front.inseam, back.panel, back.inseam);
@@ -368,7 +368,7 @@ void addStockings(Document& doc) {
     bend(calfLeft.after(body.left()), 0.8);
 
     // Hem to knee to top on the right; top to knee to hem on the left.
-    const auto sew = [&](EdgeRef a, EdgeRef b) { doc.add(Seam{.a = {right, a}, .b = {right, b}}); };
+    const auto sew = [&](const EdgeRef& a, const EdgeRef& b) { doc.add(Seam::between({right, a}, {right, b})); };
     sew(body.right(), calfLeft.after(body.left()));
     sew(calfRight.after(body.right()), kneeLeft.after(body.left()));
     sew(kneeRight.after(body.right()), body.left());

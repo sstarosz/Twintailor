@@ -225,7 +225,7 @@ TEST_CASE("a longer skirt keeps its waist where it is in space and grows at the 
     const OpRef<Rect> rect = doc.add(skirt, Rect{.width = 30_cm, .height = length});
     const PanelId band = doc.add(Panel{.name = "band", .at = {50, 0}});
     const OpRef<Rect> bandRect = doc.add(band, Rect{.width = 30_cm, .height = 4_cm});
-    doc.add(Seam{.a = {skirt, rect.top()}, .b = {band, bandRect.bottom()}, .reversed = true});
+    doc.add(Seam{.a = {SeamStretch::whole({skirt, rect.top()})}, .b = {SeamStretch::whole({band, bandRect.bottom()})}});
     Editor editor(doc);
     const auto ends = [&] {
         // Where the waist and the hem are in space, each as the height of its first particle.
