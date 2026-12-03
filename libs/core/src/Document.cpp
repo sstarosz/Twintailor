@@ -88,13 +88,7 @@ Param Document::add(Parameter parameter) {
     return id;
 }
 
-void Document::set(Param parameter, Expr value) {
-    Parameter& changed = entry(parameter).parameter;
-    changed.value = std::move(value);
-    changed.measures.clear();
-}
-
-void Document::measure(Param parameter, std::vector<PanelEdge> edges) { entry(parameter).parameter.measures = std::move(edges); }
+void Document::set(Param parameter, Expr value) { entry(parameter).parameter.value = std::move(value); }
 
 void Document::rename(Param parameter, std::string name) { entry(parameter).parameter.name = std::move(name); }
 

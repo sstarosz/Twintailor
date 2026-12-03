@@ -46,7 +46,6 @@ ValueField::ValueField(Unit unit, QWidget* parent) : QLineEdit(parent), unit_(un
 
 void ValueField::show(const Expr& value, const Document& doc, const Result& shapes) {
     if (hasFocus() && isModified()) return;  // the user is typing
-    setReadOnly(false);
     const std::optional<double> number = asNumber(value);
     const bool formula = !number.has_value();
     number_ = number;
@@ -63,19 +62,6 @@ void ValueField::show(const Expr& value, const Document& doc, const Result& shap
     if (text() != shown_) setText(shown_);
     setModified(false);
     mark(*this, "formula", formula);
-    mark(*this, "refused", false);
-    showCursor();
-}
-
-void ValueField::showMeasured(std::optional<double> length, std::size_t edges) {
-    number_.reset();
-    shown_ = length ? QString::fromStdString(formatValue(*length, Unit::Length)) : QString("no length");
-    const QString tip = QString("The total length of %1 edge%2: it follows them. Remove this parameter to stop measuring.").arg(edges).arg(edges == 1 ? "" : "s");
-    if (toolTip() != tip) setToolTip(tip);
-    if (text() != shown_) setText(shown_);
-    setModified(false);
-    setReadOnly(true);
-    mark(*this, "formula", false);
     mark(*this, "refused", false);
     showCursor();
 }

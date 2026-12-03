@@ -174,10 +174,12 @@ struct MirrorAcross {
     PanelId panel;
     EdgeRef edge;
 };
-// The Measure tool chosen while edges are selected: their total length is kept as a
-// parameter (AddParameter::measures) that any formula can use by its name.
-struct MeasureEdges {
-    std::vector<PanelEdge> edges;
+// The Measure tool chosen while one edge is selected: the edge's length gets a name
+// (NameEdgeLength), which any formula can use, and a length typed on the table or a
+// number in Parameters changes it. An edge named already keeps its name.
+struct NameLength {
+    PanelId panel;
+    EdgeRef edge;
 };
 // Two edges clicked with the Sew tool, and how far along each it was clicked:
 // 0 at its start, 1 at its end. The ends nearest the two clicks are sewn
@@ -289,7 +291,7 @@ struct PlaceAgain {
 struct CancelDrag {};
 
 using Gesture = std::variant<SelectPanel, MovePanel, MoveCorner, MoveHandle, DrawRect, DrawCircle, PlaceRing, BendEdge, BendLineAt, MoveLineBend,
-                             DrawLine, EditLineLength, CutAway, SplitAt, MirrorAcross, MeasureEdges, EditLength, UseShapeLength, RotatePanel, SelectCorners, SewEdges, AddPointOn,
+                             DrawLine, EditLineLength, CutAway, SplitAt, MirrorAcross, NameLength, EditLength, UseShapeLength, RotatePanel, SelectCorners, SewEdges, AddPointOn,
                              ScalePanel, MoveInSpace, TurnInSpace, AddBeside, DeletePanel, DeleteSelection, CopySelection, DuplicateSelection, PastePanel, SelectPanels,
                              SewAsSource, SelectEdges, SelectSeams, ChooseMode, MeasureAt, PlaceAgain, CancelDrag>;
 
@@ -309,6 +311,10 @@ struct Outcome {
         bool canSwitch = false;  // the edge also has a setting of its shape: the window offers the other one
         std::string shapeSetting{};  // what the shape calls that setting ("Width"), when canSwitch
         std::optional<SetLength::Keeping> keeping{};  // of an own length: which end stays; the window shows it
+        // The field is nothing but this parameter's name (NameLength): what is typed is the parameter's
+        // value, so the edge keeps its name. Its name, for the window to say what is changed.
+        std::optional<Param> parameter{};
+        std::string parameterName{};
     };
     std::optional<LengthField> typeLength{};
 };
@@ -354,8 +360,7 @@ public:
     const std::vector<SurfaceSpot>& spotsSoFar() const { return along_; }
     SelectionMode mode() const { return mode_; }
     // What the tool in use does to the selected edges as soon as it is chosen, for a window to
-    // hand back to handle(): Sew sews two; Curve, Length and Mirror act on one; Measure keeps the length
-    // of any number as a parameter. Empty: nothing,
+    // hand back to handle(): Sew sews two; Curve, Length, Mirror and Measure act on one. Empty: nothing,
     // and the tool waits for its clicks. `shapes` are the panels as they are now.
     std::optional<Gesture> onSelectedEdges(const Result& shapes) const;
     // The panels Paste would copy, if any were copied. A new Drafting (a new
@@ -382,7 +387,7 @@ private:
     Outcome on(Session&, const CutAway&);
     Outcome on(Session&, const SplitAt&);
     Outcome on(Session&, const MirrorAcross&);
-    Outcome on(Session&, const MeasureEdges&);
+    Outcome on(Session&, const NameLength&);
     Outcome on(Session&, const SewEdges&);
     Outcome on(Session&, const EditLength&);
     Outcome on(Session&, const EditLineLength&);

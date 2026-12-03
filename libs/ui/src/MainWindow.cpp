@@ -433,10 +433,12 @@ void MainWindow::on(const session::Gesture& gesture) {
     if (done.typeLength) {
         // The length is a field of a layer, but it is typed on the table, where the edge is: the
         // Attribute Editor is the back end of this, not the way to work.
+        // A length that is a parameter alone is typed as the parameter: what it holds is shown.
         const session::Outcome::LengthField& wanted = *done.typeLength;
         const Field field = fields(session_.document().get(wanted.operation))[wanted.field.index];
-        const std::optional<double> number = asNumber(field.value);
-        const std::string now = number ? formatValue(*number, field.unit) : "= " + formatExpr(field.value, session_.document());
+        const Expr value = wanted.parameter ? session_.document().get(*wanted.parameter).value : field.value;
+        const std::optional<double> number = asNumber(value);
+        const std::string now = number ? formatValue(*number, field.unit) : "= " + formatExpr(value, session_.document());
         lengthText_ = QString::fromStdString(now);
         table_->typeLength(wanted, lengthText_);
         const QString paused = played && !session_.simulating() ? QString(" ") + pausedHint : QString();

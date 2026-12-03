@@ -509,7 +509,7 @@ TEST_CASE("a corner is dragged on the table; one held by a formula stays and say
     const std::size_t layers = w.doc().operations(driven).size();
     drag(w.table(), held, by(held, w.table(), 5, 0));
     EXPECT((w.doc().operations(driven).size() == layers && w.width(driven) == 20.0), "a corner a formula places does not move");
-    EXPECT((w.window.helpLine().contains("formula")), "and the help line says why");
+    EXPECT((w.window.helpLine().contains("width") && w.window.helpLine().contains("Double-click a length")), "and the help line says which parameter, and where it is changed");
 }
 
 TEST_CASE("Shift held while a corner is dragged keeps it on the axis it first moved along; Ctrl snaps the other", "[qt]")
@@ -644,7 +644,7 @@ TEST_CASE("a double-click on an edge nothing sets gives it a length of its own; 
     const QPointF where = w.table()->toScreen(held);
     drag(w.table(), where, by(where, w.table(), 3, 0));
     EXPECT((w.doc().operations(plain).size() == layers + 1 && std::abs(w.corner(plain, 1, 3).x - held.x) < 1e-9), "an end of an edge a formula sets is not dragged");
-    EXPECT((w.window.helpLine().contains("formula")), "and the help line says why");
+    EXPECT((w.window.helpLine().contains("width")), "and the help line says which parameter is why");
 }
 
 // ---- The drawing tools on the table ----
@@ -3027,9 +3027,10 @@ TEST_CASE("the selected panel's lengths are labelled on the table; a double-clic
                                     [&](const auto& l) { return l.second == rect.bottom(); });
     REQUIRE(label != w.table()->lengthLabels().end());
     send(w.table(), QEvent::MouseButtonDblClick, label->first.center(), Qt::LeftButton, Qt::LeftButton, {});
-    EXPECT((w.table()->lengthEditor() != nullptr && w.table()->lengthEditor()->text() == "= width"), "the second click opens the box on the table, with the formula in it");
+    EXPECT((w.table()->lengthEditor() != nullptr && w.table()->lengthEditor()->text() == "20 cm"), "the second click opens the box on the table, with the number of width, the parameter the length is");
     typeOnTable(w.table(), "26");
-    EXPECT((w.width(driven) == 26.0), "a number typed there replaces the formula, in the layer behind it");
+    EXPECT((w.width(driven) == 26.0 && asNumber(w.doc().get(w.parameter("width")).value) == 26.0), "a number typed there is width's value");
+    EXPECT((asParameter(w.doc().get(rect).width) == w.parameter("width")), "and the edge keeps its name");
 
     w.window.select(std::nullopt);
     w.table()->grab();  // paints it
@@ -7042,32 +7043,51 @@ TEST_CASE("the tapes stay drawn on the body, with their lengths, whichever tool 
     EXPECT(space.scene()->labels.size() == 1, "turned on again, they are back");
 }
 
-TEST_CASE("Measure with edges selected keeps their total length as a parameter, which the Parameters list shows and a formula can use", "[qt]")
+TEST_CASE("Measure with one edge selected names its length; typed on the table or in Parameters it is the parameter that changes", "[qt]")
 {
     SewnRow w;
     Shelf& shelf = *w.window.shelf();
+    const OpRef<Rect> a(w.doc().operations(w.left)[0]);
     shelf.action(session::SelectionMode::Edge)->trigger();
     click(w.table(), w.at(15, 40));
-    click(w.table(), w.at(65, 40), Qt::ShiftModifier);
-    REQUIRE(w.window.selectedEdges().size() == 2);
+    REQUIRE(w.window.selectedEdges().size() == 1);
     shelf.action(Tool::Measure)->trigger();
-
     REQUIRE(w.doc().parameters().size() == 1);
-    const Param kept = w.doc().parameters()[0];
-    EXPECT((w.doc().get(kept).name == "length1" && w.doc().get(kept).measures.size() == 2 && shelf.tool() == Tool::Select), "two edges are kept as length1, and the tool is done");
-    EXPECT((w.window.helpLine().contains("length1") && w.window.helpLine().contains("2 edges")), "the help line says what was kept, and from what");
-    const double total = evaluate(w.doc())[kept];
-    ValueField* field = w.window.parameters()->field(kept);
-    REQUIRE(field != nullptr);
-    EXPECT((field->isReadOnly() && field->text() == QString::fromStdString(formatValue(total, Unit::Length))), "the list shows the length, which cannot be typed over");
-    EXPECT(field->toolTip().contains("2 edges"), "and says what it is the length of");
+    const Param named = w.doc().parameters()[0];
+    EXPECT((w.doc().get(named).name == "length1" && shelf.tool() == Tool::Select), "the top's length is length1, and the tool is done");
+    EXPECT((w.window.helpLine().contains("length1") && asParameter(w.doc().get(a).width) == named), "the help line says its name, and the rectangle's width is it");
 
-    shelf.undo()->trigger();
-    EXPECT((w.doc().parameters().empty() && !canUndo(w)), "one undo step");
-    click(w.table(), w.at(15, 20));  // away from every edge: they are let go
-    REQUIRE(w.window.selectedEdges().empty());
+    shelf.action(session::SelectionMode::Panel)->trigger();
+    w.window.select(w.left);
+    send(w.table(), QEvent::MouseButtonDblClick, w.at(15, 40), Qt::LeftButton, Qt::LeftButton, {});
+    REQUIRE(w.table()->lengthEditor() != nullptr);
+    const QLabel* name = w.table()->findChild<QLabel*>("lengthNamed");
+    EXPECT((name && !name->isHidden() && name->text() == "length1 ="), "the bar says it is length1 that is typed");
+    EXPECT((w.table()->lengthEditor()->text() == "30 cm" && w.window.helpLine().contains("Type length1")), "with length1's number, and the help line says so");
+    typeOnTable(w.table(), "36");
+    EXPECT((asNumber(w.doc().get(named).value) == 36.0 && asParameter(w.doc().get(a).width) == named), "length1 is 36 cm, and the edge keeps its name");
+    EXPECT_NEAR(evaluate(w.doc())[w.left].length(a.top()), 36.0, "and the edge follows");
+
+    ValueField* field = w.window.parameters()->field(named);
+    REQUIRE(field != nullptr);
+    field->setText("40");
+    emit field->typed("40");
+    w.window.tick();
+    EXPECT_NEAR(evaluate(w.doc())[w.left].length(a.top()), 40.0, "a number typed in Parameters changes the edge too");
+
+    shelf.action(session::SelectionMode::Edge)->trigger();
+    click(w.table(), w.at(20, 0));
+    REQUIRE(w.window.selectedEdges().size() == 1);
     shelf.action(Tool::Measure)->trigger();
-    EXPECT((w.doc().parameters().empty() && shelf.tool() == Tool::Measure), "with no edge selected it is the tape for the body");
+    EXPECT((w.doc().parameters().size() == 1 && w.window.helpLine().contains("length1 already")), "the bottom shares the width: no second name, and it says so");
+
+    shelf.action(session::SelectionMode::Panel)->trigger();
+    w.window.select(w.middle);
+    send(w.table(), QEvent::MouseButtonDblClick, w.at(65, 40), Qt::LeftButton, Qt::LeftButton, {});
+    REQUIRE(w.table()->lengthEditor() != nullptr);
+    EXPECT((name && name->isHidden()), "a length that is no parameter's has no name in its bar");
+    QKeyEvent escape(QEvent::KeyPress, Qt::Key_Escape, Qt::NoModifier);
+    QApplication::sendEvent(w.table()->lengthEditor(), &escape);
 }
 
 TEST_CASE("every edge shows its length, in every mode; in the edge mode the selected ones are lit and several show their total", "[qt]")
@@ -7099,42 +7119,4 @@ TEST_CASE("every edge shows its length, in every mode; in the edge mode the sele
     w.table()->grab();
     EXPECT(w.table()->edgeLabels().empty(), "with Lengths on the table off, the other panels show none");
     w.table()->setLengthsShown(true);
-}
-
-TEST_CASE("a parameter that reads one edge is made to set it from its button; one that reads several says it cannot", "[qt]")
-{
-    SewnRow w;
-    Shelf& shelf = *w.window.shelf();
-    shelf.action(session::SelectionMode::Edge)->trigger();
-    const OpRef<Rect> a(w.doc().operations(w.left)[0]);
-    click(w.table(), w.at(15, 40));
-    shelf.action(Tool::Measure)->trigger();
-    REQUIRE(w.doc().parameters().size() == 1);
-    const Param reader = w.doc().parameters()[0];
-    QToolButton* button = w.window.parameters()->setsEdgeButton(reader);
-    REQUIRE(button != nullptr);
-    EXPECT(button->text().contains("1 edge"), "the row says it reads one edge");
-    button->click();
-    w.window.tick();
-    EXPECT((w.doc().get(reader).measures.empty() && w.window.parameters()->setsEdgeButton(reader) == nullptr), "it sets the edge now, and the button is gone");
-
-    ValueField* field = w.window.parameters()->field(reader);
-    REQUIRE(field != nullptr);
-    field->setText("45");
-    emit field->typed("45");
-    w.window.tick();
-    EXPECT_NEAR(evaluate(w.doc())[w.left].length(a.top()), 45.0, "the number typed in the parameter is the edge's length");
-    shelf.undo()->trigger();
-    shelf.undo()->trigger();
-
-    shelf.action(session::SelectionMode::Edge)->trigger();
-    click(w.table(), w.at(15, 40));
-    click(w.table(), w.at(65, 40), Qt::ShiftModifier);
-    shelf.action(Tool::Measure)->trigger();
-    const std::vector<Param> parameters = w.doc().parameters();
-    REQUIRE(!parameters.empty());
-    QToolButton* several = w.window.parameters()->setsEdgeButton(parameters.back());
-    REQUIRE(several != nullptr);
-    several->click();
-    EXPECT((!w.doc().get(parameters.back()).measures.empty() && w.window.helpLine().contains("several edges")), "refused, with what to do");
 }

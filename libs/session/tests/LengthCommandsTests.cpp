@@ -79,36 +79,44 @@ TEST_CASE("a length typed on the table leaves a panel without seams where it is,
     EXPECT((sewn.at.y != alone.at.y), "which moves it on the table, so that the seam stays");
 }
 
-TEST_CASE("a parameter that measures an edge is made to set it: a change of the parameter then changes the edge")
+TEST_CASE("an edge's length is named: the parameter holds what set it, and a number given to the parameter is the edge's length")
 {
     Front start;
     Editor editor(start.doc);
-    const auto reader = editor.run(AddParameter{.measures = {{start.panel, start.rect.left()}}});
-    REQUIRE(reader.has_value());
-    const Param height = reader->parameter;
-    const auto leftLength = [&] { return editor.shapes()[start.panel].length(start.rect.left()); };
-    EXPECT_NEAR(editor.shapes()[height], 40.0, "it reads the edge");
-
-    REQUIRE(editor.run(LetParameterSetEdge{height}).has_value());
-    EXPECT((editor.document().get(height).measures.empty()), "it no longer measures");
-    EXPECT_NEAR(editor.shapes()[height], 40.0, "and is still as long as the edge was");
+    const auto named = editor.run(NameEdgeLength{start.panel, start.rect.left()});
+    REQUIRE(named.has_value());
+    const Param height = named->parameter;
+    EXPECT((editor.document().get(height).name == "length1" && asNumber(editor.document().get(height).value) == 40.0), "length1, holding the 40 cm the edge had");
+    EXPECT((asParameter(editor.document().get(start.rect).height) == height), "and the rectangle's height is its name");
     REQUIRE(editor.run(SetField{height, 55_cm}).has_value());
-    EXPECT_NEAR(leftLength(), 55.0, "a number typed in the parameter is the edge's length");
+    EXPECT_NEAR(editor.shapes()[start.panel].length(start.rect.left()), 55.0, "a number given to the parameter is the edge's length");
     EXPECT(editor.shapes().ok(), "with no problem");
-    EXPECT(!editor.run(LetParameterSetEdge{height}), "one that measures nothing is refused");
+
+    const auto right = editor.run(NameEdgeLength{start.panel, start.rect.right()});
+    EXPECT((!right && right.error().contains("length1 already") && editor.document().parameters().size() == 2), "the right edge shares the height: it is named already, and no second name is made");
+    const auto top = editor.run(NameEdgeLength{start.panel, start.rect.top()});
+    EXPECT((!top && top.error().contains("width already")), "so is an edge whose length was a parameter's name before");
 
     // A formula that set the edge goes to the parameter, so that nothing is lost.
     REQUIRE(editor.run(SetField{OperationField{start.rect, FieldId{0}}, start.width * 2}).has_value());
-    const auto wide = editor.run(AddParameter{.measures = {{start.panel, start.rect.top()}}});
+    const auto wide = editor.run(NameEdgeLength{start.panel, start.rect.top()});
     REQUIRE(wide.has_value());
-    REQUIRE(editor.run(LetParameterSetEdge{wide->parameter}).has_value());
-    EXPECT((asNumber(editor.document().get(wide->parameter).value) == std::nullopt), "a formula, as the width was");
-    EXPECT_NEAR(editor.shapes()[start.panel].length(start.rect.top()), 40.0, "the same length");
+    const Expr kept = editor.document().get(wide->parameter).value;
+    EXPECT((!asNumber(kept) && !asParameter(kept)), "length2 holds the formula, as the width did");
     REQUIRE(editor.run(SetField{start.width, 15_cm}).has_value());
-    EXPECT_NEAR(editor.shapes()[start.panel].length(start.rect.top()), 30.0, "and it still follows the width");
+    EXPECT_NEAR(editor.shapes()[start.panel].length(start.rect.top()), 30.0, "and the top still follows the width");
+}
 
-    const auto both = editor.run(AddParameter{.measures = {{start.panel, start.rect.left()}, {start.panel, start.rect.right()}}});
-    REQUIRE(both.has_value());
-    const auto refused = editor.run(LetParameterSetEdge{both->parameter});
-    EXPECT((!refused && refused.error().contains("several edges") && !editor.document().get(both->parameter).measures.empty()), "several edges cannot be set by one number");
+TEST_CASE("an edge that nothing sets is given a length of its own, and that is named")
+{
+    Front start;
+    start.doc.add(start.panel, AdjustPoint{.corner = start.rect.topRight(), .dx = -3_cm, .dy = -4_cm});  // the shoulder slopes
+    Editor editor(start.doc);
+    const double before = editor.shapes()[start.panel].length(start.rect.top());
+    const auto named = editor.run(NameEdgeLength{start.panel, start.rect.top()});
+    REQUIRE(named.has_value());
+    const OpData& last = editor.document().get(editor.document().operations(start.panel).back());
+    EXPECT((std::holds_alternative<SetLength>(last) && asParameter(std::get<SetLength>(last).length) == named->parameter), "a length of its own, which is the parameter's name");
+    EXPECT_NEAR(editor.shapes()[named->parameter], before, "as long as the edge was");
+    EXPECT_NEAR(editor.shapes()[start.panel].length(start.rect.top()), before, "and the shape has not changed");
 }

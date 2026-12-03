@@ -101,14 +101,12 @@ TEST_CASE("each line drawn between two points is labelled with the distance betw
     EXPECT((!session::lineLengthSetBy(doc, shapes, PanelId{999}, across.line.line()) && session::lineLengthsOf(doc, shapes, PanelId{999}).empty()), "an unknown panel has none");
 }
 
-
-TEST_CASE("an edge a parameter measures says which one, by name")
+TEST_CASE("a length that is a parameter alone is named by it")
 {
     Document doc;
-    const PanelId panel = doc.add(Panel{.name = "front"});
-    const OpRef<Rect> rect = doc.add(panel, Rect{.width = 24_cm, .height = 30_cm});
-    const Param armhole = doc.add(Parameter{.name = "armhole", .value = 0});
-    doc.measure(armhole, {{panel, rect.left()}});
+    const Param hem = doc.add(Parameter{.name = "hem", .value = 30_cm});
+    const PanelId panel = doc.add(Panel{.name = "skirt"});
+    const OpRef<Rect> rect = doc.add(panel, Rect{.width = hem, .height = hem / 2});
     for (const session::EdgeLength& l : session::lengthsOf(doc, evaluate(doc), panel))
-        EXPECT((l.readBy == (l.edge == rect.left() ? std::vector<std::string>{"armhole"} : std::vector<std::string>{})), "only the measured edge is read, and by that parameter");
+        EXPECT((l.named == (l.edge == rect.top() || l.edge == rect.bottom() ? "hem" : "")), "the width is hem; the height computes, and has no name");
 }

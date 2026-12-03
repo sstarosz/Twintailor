@@ -265,7 +265,6 @@ private:
             {"arrange", &Reader::readArrangement},
             {"op", &Reader::readOperation},
             {"seam", &Reader::readSeam},
-            {"lengthof", &Reader::readLengthOf},
             {"measure", &Reader::readMeasurement},
             {"ease", &Reader::readEase},
             {"frozen", &Reader::readFrozen},
@@ -398,18 +397,6 @@ private:
         }
         if (!doc_.contains(seam.a.panel) || !doc_.contains(seam.b.panel)) throw Problem{"a seam names a panel that is not in the file"};
         DocumentAccess::restore(doc_, id, std::move(seam));
-    }
-
-    void readLengthOf(Words& words) {
-        const Param id{words.id()};
-        if (!doc_.contains(id)) throw Problem{"this names a parameter that is not in the file"};
-        std::vector<PanelEdge> edges(words.count());
-        for (PanelEdge& side : edges) {
-            side.panel = PanelId{words.id()};
-            side.edge = readEdge(words);
-            if (!doc_.contains(side.panel)) throw Problem{"a measured edge names a panel that is not in the file"};
-        }
-        doc_.measure(id, std::move(edges));
     }
 
     void readMeasurement(Words& words) {

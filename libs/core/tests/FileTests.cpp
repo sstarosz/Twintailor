@@ -934,31 +934,3 @@ TEST_CASE("a measurement along the skin is saved with all its spots, and a tape 
     EXPECT(refused("measure 1 \"a\" along 3 0 0.5 0.5"), "a tape along the skin through one spot");
     EXPECT(refused("measure 1 \"a\" level 3 0 0.5 0.5 1 0.5 0.5"), "a tape round at two");
 }
-
-TEST_CASE("a parameter that measures edges is saved with them, after the panels, and read back")
-{
-    Document doc;
-    const PanelId front = doc.add(Panel{.name = "front"});
-    const OpRef<Rect> rect = doc.add(front, Rect{.width = 24_cm, .height = 30_cm});
-    const OpRef<Mirror> fold = doc.add(front, Mirror{.across = rect.left()});
-    const Param neckline = doc.add(Parameter{.name = "neckline", .value = 0});
-    doc.measure(neckline, {{front, rect.top()}, {front, fold.image(rect.top())}});
-    const std::string text = toText(doc);
-    EXPECT(text.find("lengthof " + std::to_string(neckline.value) + " 2 ") != std::string::npos, "a line says which parameter measures which edges");
-    EXPECT(text.find("lengthof") > text.find("op "), "it comes after the operations that make the edges");
-
-    const std::variant<SavedScene, FileError> read = fromText(text);
-    REQUIRE(std::holds_alternative<SavedScene>(read));
-    const Document& again = std::get<SavedScene>(read).document;
-    EXPECT(again.get(neckline).measures == doc.get(neckline).measures, "the edges come back, an image of an edge too");
-    EXPECT(toText(again) == text, "written back to the letter");
-    EXPECT_NEAR(evaluate(again)[neckline], 48.0, "and they measure the same");
-
-    const auto refused = [&](const std::string& line) {
-        return std::holds_alternative<FileError>(fromText("twintailor 2\npanel 1 \"a\" 0 0 0 0\nparameter 2 \"p\" n 0\n" + line + "\nend\n"));
-    };
-    EXPECT(!refused("lengthof 2 1 1 e 3 0 0"), "a parameter that measures an edge of a panel that is there");
-    EXPECT(refused("lengthof 9 1 1 e 3 0 0"), "a parameter that is not in the file");
-    EXPECT(refused("lengthof 2 1 7 e 3 0 0"), "a panel that is not in the file");
-    EXPECT(refused("lengthof 2 2 1 e 3 0 0"), "an edge that is cut short");
-}

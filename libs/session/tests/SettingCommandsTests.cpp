@@ -130,19 +130,3 @@ TEST_CASE("a number of a panel's place is set by its name; a formula for it is w
     REQUIRE(editor.run(SetField{wide, 50_cm}));
     EXPECT((editor.document().get(start.a).arrangement.at.y == 30.0), "the place keeps the number the formula came to");
 }
-
-TEST_CASE("a parameter made to measure edges is named length1 and on, and a formula typed over it takes the measuring away")
-{
-    Box start;
-    Editor editor(start.doc);
-    const OpRef<Rect> rect(start.doc.operations(start.panel)[0]);
-    const auto first = editor.run(AddParameter{.measures = {{start.panel, rect.top()}}});
-    const auto second = editor.run(AddParameter{.measures = {{start.panel, rect.left()}}});
-    REQUIRE((first && second));
-    EXPECT((editor.document().get(first->parameter).name == "length1" && editor.document().get(second->parameter).name == "length2"), "named in turn");
-    EXPECT_NEAR(editor.shapes()[first->parameter], editor.shapes()[start.panel].length(rect.top()), "as long as the top");
-    EXPECT_NEAR(editor.shapes()[second->parameter], editor.shapes()[start.panel].length(rect.left()), "and as long as the left");
-    REQUIRE(editor.run(SetField{first->parameter, 5_cm}).has_value());
-    EXPECT((editor.document().get(first->parameter).measures.empty()), "a number typed over it is its value");
-    EXPECT_NEAR(editor.shapes()[first->parameter], 5.0, "and it is that number");
-}

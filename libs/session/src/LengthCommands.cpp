@@ -1,15 +1,20 @@
 #include "twintailor/session/LengthCommands.h"
 
 #include <algorithm>
+#include <format>
 
 #include "twintailor/core/Drawing.h"
 #include "twintailor/core/Fields.h"
 #include "LengthSettings.h"
+#include "Names.h"
 #include "Symmetry.h"
 
 namespace twintailor::session {
 
 namespace {
+
+// What the field that sets a length holds: a number, or a formula.
+Expr heldIn(const Document& doc, const LengthSetting& setting) { return fields(doc.get(setting.operation))[setting.field.index].value; }
 
 // Which end of an edge stays where it is when the edge is given a length: the
 // end on a mirror of a symmetric panel (a fold), else neither, and both ends
@@ -57,23 +62,21 @@ std::expected<Nothing, std::string> RemoveEdgeLength::apply(Document& doc, const
     return Nothing{};
 }
 
-std::expected<Nothing, std::string> LetParameterSetEdge::apply(Document& doc, const Result& before) const {
-    const std::vector<PanelEdge> measured = doc.get(parameter).measures;
-    if (measured.empty()) return std::unexpected("This parameter does not measure an edge.");
-    if (measured.size() > 1)
-        return std::unexpected("This parameter adds up several edges, so it cannot say which one to change. Measure one edge to let it set that edge.");
-    const auto [panel, edge] = measured.front();
-    if (!doc.contains(panel) || !before[panel].contains(edge)) return std::unexpected("The edge this parameter measures is not there.");
+std::expected<NameEdgeLength::Done, std::string> NameEdgeLength::apply(Document& doc, const Result& before) const {
+    if (!doc.contains(panel) || !before[panel].contains(edge)) return std::unexpected("This edge is not there.");
     std::optional<LengthSetting> setting = lengthSetBy(doc, before, panel, edge);
+    if (setting)
+        if (const std::optional<Param> named = asParameter(heldIn(doc, *setting)))
+            return std::unexpected(std::format("This edge's length is {0} already. Double-click it to change {0}.", doc.get(*named).name));
     if (!setting) {
         const std::expected<GiveEdgeLength::Done, std::string> given = GiveEdgeLength{panel, edge}.apply(doc, before);
         if (!given) return std::unexpected(given.error());
         setting = LengthSetting{given->layer, FieldId{0}};
     }
-    const Expr was = fields(doc.get(setting->operation))[setting->field.index].value;
-    doc.set(parameter, was);  // a formula of its own: it no longer measures
+    const std::string name = firstFreeNumbered("length", 1, [&](const std::string& free) { return !nameProblem(doc, free, "parameter").empty(); });
+    const Param parameter = doc.add(Parameter{.name = name, .value = heldIn(doc, *setting), .unit = Unit::Length});
     doc.set(setting->operation, setting->field, Expr(parameter));
-    return Nothing{};
+    return Done{parameter};
 }
 
 std::expected<Nothing, std::string> SetKeeping::apply(Document& doc, const Result&) const {

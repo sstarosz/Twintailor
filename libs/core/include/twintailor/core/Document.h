@@ -49,10 +49,6 @@ struct Parameter {
     std::string name;  // display label
     Expr value;
     Unit unit = Unit::Length;  // what it measures; most are lengths
-    // Edges whose lengths added up are this parameter's value, so that a
-    // formula can be as long as an edge: a sleeve's cap as long as the armholes.
-    // None: the value is the formula. Set with Document::measure.
-    std::vector<PanelEdge> measures{};
 };
 
 // Where a panel is in space before it is simulated: around the body, ready
@@ -134,10 +130,7 @@ class Document {
 public:
     // ---- Parameters --------------------------------------------------------
     Param add(Parameter parameter);
-    // A formula in place of whatever the parameter was: it no longer measures edges.
     void set(Param parameter, Expr value);
-    // The parameter becomes the total length of these edges (Parameter::measures).
-    void measure(Param parameter, std::vector<PanelEdge> edges);
     void rename(Param parameter, std::string name);
     void remove(Param parameter);
 

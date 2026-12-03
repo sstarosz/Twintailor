@@ -434,7 +434,7 @@ TEST_CASE("in the corner mode a point added is selected, and Delete takes it out
     EXPECT((refused.refused && drafting.selection.corners.size() == 1), "a shape's own corner is not removed, and stays selected");
 }
 
-TEST_CASE("Measure with edges selected keeps their total length as a parameter that follows them")
+TEST_CASE("Measure with one edge selected names its length; an edge named already keeps its name")
 {
     Row row;
     const OpRef<Rect> a(row.doc.operations(row.a)[0]), b(row.doc.operations(row.b)[0]);
@@ -443,20 +443,23 @@ TEST_CASE("Measure with edges selected keeps their total length as a parameter t
     drafting.handle(session, ChooseMode{SelectionMode::Edge});
     drafting.use(Tool::Measure);
     EXPECT(!drafting.onSelectedEdges(session.editor().shapes()), "with no edge selected the tool waits for the body");
-
     drafting.handle(session, SelectEdges{{{row.a, a.top()}, {row.b, b.top()}}});
+    EXPECT(!drafting.onSelectedEdges(session.editor().shapes()), "two edges have no one length to name");
+
+    drafting.handle(session, SelectEdges{{{row.a, a.top()}}});
     const std::optional<Gesture> act = drafting.onSelectedEdges(session.editor().shapes());
-    REQUIRE((act && std::holds_alternative<MeasureEdges>(*act)));
+    REQUIRE((act && std::holds_alternative<NameLength>(*act)));
     const Outcome done = drafting.handle(session, *act);
     REQUIRE(session.document().parameters().size() == 1);
-    const Param kept = session.document().parameters()[0];
-    EXPECT((!done.refused && done.notice.contains("length1") && done.notice.contains("40 cm") && done.notice.contains("2 edges")), "it says its name, its length and what from");
-    EXPECT((session.document().get(kept).measures.size() == 2 && drafting.tool == Tool::Select), "two edges measured, and back to Select");
-    EXPECT_NEAR(session.editor().shapes()[kept], 40.0, "the tops of both panels, added");
+    const Param named = session.document().parameters()[0];
+    EXPECT((!done.refused && done.notice.contains("length1") && drafting.tool == Tool::Select), "it says the name, and is back to Select");
+    EXPECT_NEAR(session.editor().shapes()[named], 20.0, "as long as the top was");
 
-    REQUIRE(session.run(SetField{OperationField{row.doc.operations(row.a)[0], FieldId{0}}, 26_cm}).has_value());
-    EXPECT_NEAR(session.editor().shapes()[kept], 46.0, "a changed panel changes it");
+    const Outcome typed = drafting.handle(session, EditLength{row.a, a.top()});
+    EXPECT((typed.typeLength && typed.typeLength->parameter == named && typed.typeLength->parameterName == "length1"), "a length typed on the table is the parameter's");
+
+    const Outcome again = drafting.handle(session, NameLength{row.a, a.bottom()});
+    EXPECT((again.refused && again.notice.contains("length1 already") && session.document().parameters().size() == 1), "the bottom shares the width: it keeps its name, and no second is made");
     session.undo();
-    session.undo();
-    EXPECT(session.document().parameters().empty(), "undo takes the parameter away in one step");
+    EXPECT(session.document().parameters().empty(), "undo takes the name away in one step");
 }

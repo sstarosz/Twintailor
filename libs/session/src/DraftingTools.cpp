@@ -156,15 +156,13 @@ Outcome Drafting::on(Session& session, const MirrorAcross& g) {
     return outcome;
 }
 
-Outcome Drafting::on(Session& session, const MeasureEdges& g) {
+Outcome Drafting::on(Session& session, const NameLength& g) {
     Outcome outcome;
     tool = Tool::Select;
-    const std::expected<AddParameter::Done, std::string> made = session.run(AddParameter{.measures = g.edges});
-    if (!taken(made, outcome)) return outcome;
-    const Parameter& kept = session.document().get(made->parameter);
-    const double length = session.editor().shapes().failed(made->parameter) ? 0.0 : session.editor().shapes()[made->parameter];
-    outcome.notice = std::format("{}: {} from {} edge{}. It follows the edges and does not change them. Rename it in Parameters, and use its name in any number.", kept.name, formatValue(length, Unit::Length),
-                                 g.edges.size(), g.edges.size() == 1 ? "" : "s");
+    const std::expected<NameEdgeLength::Done, std::string> named = session.run(NameEdgeLength{g.panel, g.edge});
+    if (!taken(named, outcome)) return outcome;
+    const std::string& name = session.document().get(named->parameter).name;
+    outcome.notice = std::format("This length is {} now. Double-click it on the table, or change {} in Parameters: both change the edge. Rename it in Parameters.", name, name);
     return outcome;
 }
 

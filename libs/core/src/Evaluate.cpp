@@ -60,9 +60,6 @@ Value compute(const ExprNode& n, const Parameter& parameter, const Measured& mea
     }
 }
 
-// How many panels may be measured from inside each other.
-constexpr int mostMeasuring = 64;
-
 class Evaluator {
 public:
     explicit Evaluator(const Document& doc) : doc_(doc) {
@@ -178,19 +175,15 @@ private:
             ParameterState& s = *waiting.back();
             s.state = State::Running;
             ParameterState* needed = nullptr;
-            const Parameter& being = parameterOf(s);
-            const auto formula = [&] {
-                return compute(
-                    ExprAccess::node(being.value),
-                    [&](Param p) -> Value {
-                        ParameterState* other = stateOf(p);
-                        if (!other || other->state != State::Pending) return asItStands(p);
-                        needed = other;
-                        return fail({});  // gives this formula up until that one is worked out
-                    },
-                    [&](MeasurementId m) { return measured(m); });
-            };
-            const Value v = being.measures.empty() ? formula() : measuredLength(being);
+            const Value v = compute(
+                ExprAccess::node(parameterOf(s).value),
+                [&](Param p) -> Value {
+                    ParameterState* other = stateOf(p);
+                    if (!other || other->state != State::Pending) return asItStands(p);
+                    needed = other;
+                    return fail({});  // gives this formula up until that one is worked out
+                },
+                [&](MeasurementId m) { return measured(m); });
             if (needed) {
                 waiting.push_back(needed);
                 continue;
@@ -204,32 +197,6 @@ private:
                 result_.errors.push_back({s.parameter, v.error()});
             }
         }
-    }
-
-    // The total length of the edges a parameter measures, the panels built first.
-    // A panel that uses the parameter cannot be measured for it, and panels that
-    // measure each other are only followed so far, for the stack's sake.
-    Value measuredLength(const Parameter& parameter) {
-        if (measuring_ >= mostMeasuring) return fail("measures panels that depend on each other too deeply");
-        ++measuring_;
-        double total = 0.0;
-        std::optional<std::string> problem;
-        for (const PanelEdge& side : parameter.measures) {
-            PanelState* panel = findBy(panels_, side.panel, &PanelState::panel);
-            if (!panel) problem = "measures an edge of a panel that no longer exists";
-            else if (panel->state == State::Running) problem = "measures a panel that uses it, directly or through other panels";
-            else {
-                if (panel->state == State::Pending) buildWithSources(*panel);
-                const Pattern& shape = panel->pattern;
-                if (!shape.contains(side.edge) || shape.edge(side.edge).seam)
-                    problem = "measures an edge that no longer exists; an earlier operation may have removed it";
-                else total += shape.length(side.edge);
-            }
-            if (problem) break;
-        }
-        --measuring_;
-        if (problem) return fail(*problem);
-        return finite(total);
     }
 
     // ---- Expressions ----
@@ -553,7 +520,6 @@ private:
     Result result_;
     int quiet_ = 0;  // above zero: operation problems are not recorded
     int depth_ = 0;  // how many offcuts deep the current build is
-    int measuring_ = 0;  // how many parameters deep a panel is built for one that measures it
 };
 
 } // namespace

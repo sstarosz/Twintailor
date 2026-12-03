@@ -116,7 +116,21 @@ TEST_CASE("the ends of a line whose length a formula gives are locked; with a pl
     const OpRef<SetLineLength> width = doc.add(panel, SetLineLength{.line = across.line.line(), .length = 30_cm});
     EXPECT((lockOf(across.first.corner()).empty() && lockOf(across.second.corner()).empty()), "a typed number leaves the ends to be dragged");
     doc.set(width, &SetLineLength::length, Expr(knee));
-    EXPECT((lockOf(across.first.corner()).find("formula") != std::string::npos && lockOf(across.second.corner()).find("formula") != std::string::npos), "a formula locks both, and says why");
+    EXPECT((lockOf(across.first.corner()).find("knee") != std::string::npos && lockOf(across.second.corner()).find("knee") != std::string::npos), "a formula locks both, and says which parameter");
     EXPECT((lockOf(rect.bottomLeft()).empty()), "the corners of the rectangle are free");
 }
 
+TEST_CASE("a corner held by a named length says which parameter, and that the length is typed on the table")
+{
+    Document doc;
+    const Param hem = doc.add(Parameter{.name = "hem", .value = 30_cm});
+    const PanelId panel = doc.add(Panel{.name = "skirt"});
+    const OpRef<Rect> rect = doc.add(panel, Rect{.width = 20_cm, .height = 30_cm});
+    doc.add(panel, SetLength{.edge = rect.top(), .length = hem});
+    const PanelId other = doc.add(Panel{.name = "band"});
+    const OpRef<Rect> band = doc.add(other, Rect{.width = hem, .height = hem / 10});
+    const Result shapes = evaluate(doc);
+    const std::string held = session::cornerLock(doc, shapes, panel, rect.topRight());
+    EXPECT((held.contains("hem") && held.contains("Double-click a length")), "an end of the hem edge names hem, and says where to change it");
+    EXPECT((session::cornerLock(doc, shapes, other, band.topRight()).contains("formula")), "a corner placed by a formula over hem says formula");
+}

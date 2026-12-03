@@ -34,6 +34,12 @@ std::optional<double> asNumber(const Expr& expr) {
     return std::nullopt;
 }
 
+std::optional<Param> asParameter(const Expr& expr) {
+    const ExprNode& node = ExprAccess::node(expr);
+    if (node.kind == Kind::Parameter) return node.parameter;
+    return std::nullopt;
+}
+
 Expr operator+(const Expr& a, const Expr& b) { return binary(Kind::Add, a, b); }
 Expr operator-(const Expr& a, const Expr& b) { return binary(Kind::Subtract, a, b); }
 Expr operator*(const Expr& a, const Expr& b) { return binary(Kind::Multiply, a, b); }

@@ -39,14 +39,15 @@ QColor seamColour(bool selected, bool on) {
     return {faded(full.red(), theme::table.red()), faded(full.green(), theme::table.green()), faded(full.blue(), theme::table.blue())};
 }
 
-// A corner's square: filled when selected, in the formula colour when it cannot be dragged.
-// What a length's label says of the parameters that read it: "  -> armhole".
-QString linkedTo(const session::EdgeLength& length) {
-    QString words;
-    for (const std::string& name : length.readBy) words += QString::fromUtf8("  \u2192 ") + QString::fromStdString(name);
-    return words;
+// What a length's label says: "30 cm", "35 cm  = waist / 2", and for a length that is a parameter alone,
+// which typing it changes, the parameter first: "hem = 30 cm".
+QString lengthText(double length, const std::string& formula, const std::string& named) {
+    const std::string number = formatValue(length, Unit::Length);
+    if (!named.empty()) return QString::fromStdString(named + " = " + number);
+    return QString::fromStdString(number + (formula.empty() ? "" : "  = " + formula));
 }
 
+// A corner's square: filled when selected, in the formula colour when it cannot be dragged.
 void paintCorner(QPainter& painter, QPointF at, bool selected, bool locked) {
     const QColor colour = selected ? theme::selected : locked ? theme::formula : theme::text;
     painter.setPen(QPen(colour, 1.5));
@@ -225,7 +226,7 @@ void TableView::paintEvent(QPaintEvent*) {
         for (const session::EdgeLength& l : d->lengths) {
             if (!d->pattern.contains(l.edge)) continue;
             const Edge& edge = d->pattern.edge(l.edge);
-            const QString text = QString::fromStdString(formatValue(l.length, Unit::Length) + (l.formula.empty() ? "" : "  = " + l.formula)) + linkedTo(l);
+            const QString text = lengthText(l.length, l.formula, l.named);
             const QPointF at = toScreen(midpoint(d->pattern, edge)), outward = stepAway(*this, d->pattern, edge);
             const QSizeF size = metrics.size(0, text) + QSizeF(8, 4);
             const double away = size.height() * 0.8 + std::abs(outward.x()) * size.width() * 0.5;
@@ -237,14 +238,14 @@ void TableView::paintEvent(QPaintEvent*) {
             p.setPen(Qt::NoPen);
             p.setBrush(QColor(20, 21, 23, 200));
             p.drawRoundedRect(box, 3, 3);
-            p.setPen(l.formula.empty() && l.readBy.empty() ? theme::text : theme::formula);
+            p.setPen(l.formula.empty() ? theme::text : theme::formula);
             p.drawText(box, Qt::AlignCenter, text);
         }
         // The distance between the ends of each line, beside its middle, on the side that is up on the screen.
         for (const session::LineLength& l : d->lineLengths) {
             const auto line = std::ranges::find(d->pattern.lines, l.line, &InternalLine::name);
             if (line == d->pattern.lines.end()) continue;
-            const QString text = QString::fromStdString(formatValue(l.length, Unit::Length) + (l.formula.empty() ? "" : "  = " + l.formula));
+            const QString text = lengthText(l.length, l.formula, l.named);
             const QPointF at = toScreen(pointOnLine(*line, 0.5)), across = toScreen(line->end) - toScreen(line->start);
             const QPointF aside = lineSideways(across);
             const QSizeF size = metrics.size(0, text) + QSizeF(8, 4);
@@ -419,7 +420,7 @@ void TableView::paintEdgeLengths(QPainter& p, std::vector<QRectF>& taken, bool c
                 const bool selected = std::ranges::contains(chosenEdges_, PanelEdge{d.panel, l.edge});
                 if (selected != selectedEdges || (!selected && !everyEdge) || !d.pattern.contains(l.edge)) continue;
                 const Edge& edge = d.pattern.edge(l.edge);
-                const QString text = QString::fromStdString(formatValue(l.length, Unit::Length) + (l.formula.empty() ? "" : "  = " + l.formula)) + linkedTo(l);
+                const QString text = lengthText(l.length, l.formula, l.named);
                 const QPointF at = toScreen(midpoint(d.pattern, edge)), outward = stepAway(*this, d.pattern, edge);
                 const QSizeF size = metrics.size(0, text) + QSizeF(8, 4);
                 const double away = size.height() * 0.8 + std::abs(outward.x()) * size.width() * 0.5;
@@ -431,7 +432,7 @@ void TableView::paintEdgeLengths(QPainter& p, std::vector<QRectF>& taken, bool c
                 p.setPen(Qt::NoPen);
                 p.setBrush(QColor(20, 21, 23, selected ? 235 : 170));
                 p.drawRoundedRect(box, 3, 3);
-                p.setPen(selected ? theme::selectedText : l.formula.empty() && l.readBy.empty() ? theme::quiet : theme::formula);
+                p.setPen(selected ? theme::selectedText : l.formula.empty() ? theme::quiet : theme::formula);
                 p.drawText(box, Qt::AlignCenter, text);
                 if (selected) {
                     total += l.length;

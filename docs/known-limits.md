@@ -248,16 +248,15 @@ What comes next is in the [roadmap](../ROADMAP.md).
   to lay, and as long again for each measurement the first time they are drawn
   after the file is opened.
 
-- A parameter that measures edges (Measure with edges selected, in the edge mode) is the total of whole
-  edges, a free curve's too, but not of a line inside a panel, and not of part of an edge. It is named `length1`
-  and on, and renamed under Parameters (the table has no card to name it). The edges cannot be changed
-  afterwards: remove it and measure again. It is not clicked into a field while typing: use its name. An edge
-  that is gone (a panel removed, a layer switched off) is a problem of the parameter. A panel that uses the
-  parameter which measures it is refused, and panels that measure each other more than 64 deep are too.
-  A panel's copy does not measure its own copy: it keeps the edges of the original.
-- A parameter that reads one edge can be made to set it (the button in its row), but not back: measure the
-  edge again for a new one. It sets the edge as typing its length does: through the shape's setting if
-  there is one (a rectangle's width, which its other side shares), else a length of its own.
+- A length is named one edge at a time (Measure with one edge selected); a line inside a panel is not
+  named this way, though one whose length is typed as a parameter's name is typed as that parameter. The
+  name is `length1` and on, renamed under Parameters: the table has no card to name it. A named length sets
+  the edge as typing its length does: through the shape's setting if there is one (a rectangle's width,
+  which its other side shares, so both are named), else a length of its own.
+- A length that is a parameter's name is changed only as that parameter: on the table it cannot be given a
+  plain number again (do it in its layer, in the Attribute Editor). The corners at its ends are not dragged.
+- One panel cannot yet follow another panel's edges (a collar as long as the neckline, a sleeve's cap as long
+  as the armholes); that comes with the band along an edge.
 - The lengths of every edge are drawn for all panels at rest; with very many edges they may crowd, and one
   that would lie over another label is left out. They are left out while a drag moves something. A line's
   length is shown for the chosen panel only. Painting them makes the table about half a millisecond slower

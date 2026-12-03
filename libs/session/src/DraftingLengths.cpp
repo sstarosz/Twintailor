@@ -10,6 +10,14 @@ namespace twintailor::session {
 
 namespace {
 
+// A field that is nothing but a parameter's name: what is typed for it is the parameter's value.
+void nameIn(Outcome::LengthField& field, const Document& doc, const Field& setting) {
+    const std::optional<Param> named = asParameter(setting.value);
+    if (!named || !doc.contains(*named)) return;
+    field.parameter = named;
+    field.parameterName = doc.get(*named).name;
+}
+
 // What a window needs to let a length be typed: the field, and whether it is the
 // edge's own or its shape's, which end an own one keeps, and whether the other is on offer.
 Outcome::LengthField lengthFieldFor(const Document& doc, const EdgeRef& shown, const LengthSetting& setting) {
@@ -26,6 +34,7 @@ Outcome::LengthField lengthFieldFor(const Document& doc, const EdgeRef& shown, c
                 field.canSwitch = true;
                 field.shapeSetting = std::string(fields(doc.get(shown.op))[dimension.field.index].label);
             }
+    nameIn(field, doc, fields(data)[setting.field.index]);
     field.label = std::string(fields(data)[setting.field.index].label) + " of " + nameOf(Reference(shown), doc);
     field.caption = std::string(fields(data)[setting.field.index].label) + " of " + edgeName(shown, doc);
     return field;
@@ -37,6 +46,7 @@ Outcome::LengthField lengthFieldForLine(const Document& doc, const LineRef& line
     Outcome::LengthField field{.operation = setting.operation, .field = setting.field, .edge = {}, .line = line};
     field.ownLength = true;
     field.keeping = set.keeping;
+    nameIn(field, doc, fields(doc.get(setting.operation))[setting.field.index]);
     field.label = "distance between the ends of the line";
     field.caption = "Length of line";
     return field;

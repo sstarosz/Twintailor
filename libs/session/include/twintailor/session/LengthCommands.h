@@ -60,17 +60,19 @@ struct RemoveEdgeLength {
     std::expected<Done, std::string> apply(Document& doc, const Result& before) const;
 };
 
-// A parameter that measures one edge made to set it instead (Parameter::measures): the edge's length, its
-// shape's setting or one of its own (given first if there is none), becomes the parameter, and the
-// parameter keeps what set the edge, a number or a formula. Then a change of the parameter changes the
-// edge, where before a change of the edge changed the parameter: the two are linked one way at a time.
-// Refused for a parameter that adds up several edges, which could not say which to change.
-struct LetParameterSetEdge {
-    static constexpr std::string_view logName = "LetParameterSetEdge";
+// An edge's length named: a new parameter, "length1" and on, holds what set the edge, a number or a
+// formula, and the field that set it (its shape's setting, or a length of its own given first if there is
+// none) becomes the parameter's name. The length is then the parameter's value, wherever it is changed.
+// Refused where the edge's length is a parameter's name already.
+struct NameEdgeLength {
+    static constexpr std::string_view logName = "NameEdgeLength";
 
-    Param parameter;
+    PanelId panel;
+    EdgeRef edge;
 
-    using Done = Nothing;
+    struct Done {
+        Param parameter;
+    };
     static constexpr ChangeRules rules() { return {}; }
     std::expected<Done, std::string> apply(Document& doc, const Result& before) const;
 };
