@@ -169,7 +169,8 @@ void TableView::cancel() {
     nameCard_->keep();  // the name it has stays
     drag_.reset();
     drawFrom_.reset();
-    sewFrom_.reset();
+    sewFirst_.reset();
+    sewNow_ = {};
     lineFrom_.reset();
     offer_.reset();
     offered_.reset();

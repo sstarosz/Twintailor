@@ -29,11 +29,15 @@ above, in which one edge meets several.
   end and pairs the particles stretch by stretch, and the table links those places. A seam of one edge to one is
   the same type with one edge on each side; it is written to a file as before, and a seam of several has a
   `chain` line of its own. Files without chains open and save as they were.
-- **Sewing is two presses of the Sew tool** (`SewSides`): with no first side, one edge, or three or more, are
-  taken as the first side; two selected edges are still one seam at once. The selected edges that are not of the
-  first side are the second side, and the second press makes the seam, as one undo step. How each edge is
-  walked, and whether the seam is reversed, follow from where the edges lie on the table; the seam's card
-  twists a seam that has the wrong ends.
+- **Sewing is clicks of the Sew tool** (`SewSides`): the edges of a side are clicked in the order along the seam,
+  with Shift on all but the last, and the click without Shift closes the side; the second side's last click
+  makes the seam, as one undo step. The table says in a caption what is asked, lights and numbers the edges
+  chosen, and draws the links before the last click: the view and the command both use `planSewing`, so what is
+  shown is what is made. How each edge is walked, and whether the seam is reversed, follow from where the edges
+  lie on the table (for one edge to one edge, from the ends clicked near); the seam's card twists a seam that
+  has the wrong ends. Two selected edges and the Sew tool's key are still one seam at once. A first version
+  took each side with a press of S on selected edges: it gave no sign on the table that a mode was on, nor
+  which ends would meet, and was dropped for that.
 - **An edge on a seam of several edges has no other seam.** Its particles are cut for that seam alone;
   `AddSeam` refuses another, with why. A seam of several edges is not copied to an instance.
 - **A tool that makes a band in one go is not built.** It would only be a shortcut over steps that work; it is a
@@ -56,7 +60,6 @@ already is. The link is editable from the table and from Parameters.
 - Making a band takes several steps by hand.
 - The seam sews whole edges. A point added on a sewn edge still shortens its seam (#96); a seam along part of
   an edge (#98) would be needed for it.
-- A side of exactly two edges cannot be the first side, since two selected edges are one seam at once.
 - The ends are found from the table when the seam is made; the card twists the whole seam, not one edge of a
   side.
 - The file format has a new line, `chain`, for these seams. Not bumping its version means a program that

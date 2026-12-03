@@ -118,8 +118,7 @@ std::optional<Gesture> Drafting::onSelectedEdges(const Result& shapes) const {
     std::vector<PanelEdge> edges;
     for (const PanelEdge& edge : selection.edges)
         if (there(shapes, edge)) edges.push_back(edge);
-    if (tool == Tool::Sew && edges.size() == 2 && firstSide_.empty()) return SewEdges{edges[0], edges[1]};
-    if (tool == Tool::Sew && !edges.empty()) return SewSides{std::move(edges)};
+    if (tool == Tool::Sew && edges.size() == 2) return SewEdges{edges[0], edges[1]};
     if (edges.size() != 1) return std::nullopt;
     const auto [panel, edge] = edges.front();
     if (tool == Tool::Curve) return BendEdge{panel, edge};
@@ -141,7 +140,6 @@ Outcome Drafting::on(Session& session, const SelectSeams& g) {
 
 void Drafting::enter(SelectionMode chosen) {
     mode_ = chosen;
-    if (chosen != SelectionMode::Edge) firstSide_.clear();  // its edges are let go
     if (chosen != SelectionMode::Edge) selection.edges.clear();
     if (chosen != SelectionMode::Seam) selection.seams.clear();
     if (chosen == SelectionMode::Panel) {
@@ -164,7 +162,6 @@ void Drafting::letGoOfABarePanel() {
 
 void Drafting::use(Tool chosen) {
     tool = chosen;
-    if (chosen != Tool::Sew) firstSide_.clear();  // another tool drops the first side that was chosen
     placing_.reset();  // another tool, or the tool chosen anew, drops what was to be placed
     along_.clear();    // and the spots clicked for a tape
     if (gizmoOf(chosen) && mode_ != SelectionMode::Panel) enter(SelectionMode::Panel);

@@ -1,9 +1,12 @@
 #include "twintailor/session/Drafting.h"
 
+#include <algorithm>
+#include <array>
 #include <format>
 
 #include "twintailor/core/Find.h"
 #include "twintailor/core/Text.h"
+#include "twintailor/session/TableSeams.h"
 #include "OnTable.h"
 #include "Drags.h"
 #include "DraftingShared.h"
@@ -14,86 +17,45 @@ namespace twintailor::session {
 bool sewsReversed(double aAlong, double bAlong) { return (aAlong < 0.5) == (bAlong < 0.5); }
 
 Outcome Drafting::on(Session& session, const SewEdges& g) {
-    Outcome outcome;
-    const Document& doc = session.document();
-    if (!doc.contains(g.a.panel) || !doc.contains(g.b.panel)) return outcome;
-    const Seam seam = Seam::between(g.a, g.b, sewsReversed(g.aAlong, g.bAlong));
-    const bool wereSelected = picked(g.a.panel, g.a.edge) && picked(g.b.panel, g.b.edge);
-    if (const auto sewn = session.run(AddSeam{seam}); !sewn) refuse(outcome, sewn.error());
-    else if (wereSelected) {
-        selection.edges.clear();  // the seam is what is there now
-        outcome.notice = "Sewn. If the wrong ends meet, press 4, click the seam and twist it on its card.";
-    }
-    return outcome;
+    return on(session, SewSides{{g.a}, {g.b}, g.aAlong, g.bAlong});
 }
 
 namespace {
 
-// An edge where the table has it, from its start to its end; none if it is not there.
-std::optional<std::pair<Vec2, Vec2>> endsOnTable(const Session& session, const PanelEdge& side) {
+// An edge where the table has it; none if it is not there.
+std::optional<PlacedEdge> placedOnTable(const Session& session, const PanelEdge& side) {
     const Result& shapes = session.editor().shapes();
     const PanelResult* result = findBy(shapes.panels, side.panel, &PanelResult::panel);
     if (!result || !session.document().contains(side.panel) || !result->pattern.contains(side.edge)) return std::nullopt;
-    const std::vector<Vec2> along = onTable(session.document().get(side.panel), result->pattern, result->pattern.edge(side.edge));
+    std::vector<Vec2> along = onTable(session.document().get(side.panel), result->pattern, result->pattern.edge(side.edge));
     if (along.size() < 2) return std::nullopt;
-    return std::pair{along.front(), along.back()};
-}
-
-// The way a side runs on the table: an edge by itself runs from its start to its end; several, from the middle
-// of the first to the middle of the last, in the order they were chosen.
-Vec2 runOf(const std::vector<std::pair<Vec2, Vec2>>& ends) {
-    const auto middle = [](const std::pair<Vec2, Vec2>& e) { return (e.first + e.second) * 0.5; };
-    const Vec2 run = ends.size() == 1 ? ends.front().second - ends.front().first : middle(ends.back()) - middle(ends.front());
-    return length(run) < 1e-9 ? Vec2{1.0, 0.0} : run;
+    return PlacedEdge{side, std::move(along), result->pattern.length(side.edge)};
 }
 
 } // namespace
 
 Outcome Drafting::on(Session& session, const SewSides& g) {
     Outcome outcome;
-    tool = Tool::Select;  // the next edges are chosen with the mouse
-    std::erase_if(firstSide_, [&](const PanelEdge& edge) { return !endsOnTable(session, edge); });
-    if (firstSide_.empty()) {
-        // The first side: these edges, as chosen.
-        firstSide_ = g.edges;
-        std::erase_if(firstSide_, [&](const PanelEdge& edge) { return !endsOnTable(session, edge); });
-        if (firstSide_.empty()) return outcome;
-        outcome.notice = std::format("{} as the first side. Now Shift-click the edges of the other side, in the order along the seam, and press S again. Esc starts again.",
-                                     firstSide_.size() == 1 ? "This edge is" : std::format("These {} edges are", firstSide_.size()));
-        return outcome;
-    }
-    std::vector<PanelEdge> second;
-    for (const PanelEdge& edge : g.edges)
-        if (!std::ranges::contains(firstSide_, edge) && endsOnTable(session, edge)) second.push_back(edge);
-    if (second.empty()) {
-        refuse(outcome, "Shift-click the edges of the other side, which are not of the first, and press S again. Esc starts again.");
-        return outcome;
-    }
-    // Each edge is walked as the side runs on the table; the sides are sewn start to end unless they run the same way.
-    const auto walked = [&](const std::vector<PanelEdge>& side, Vec2& run) {
-        std::vector<std::pair<Vec2, Vec2>> ends;
-        ends.reserve(side.size());
-        for (const PanelEdge& edge : side) ends.push_back(*endsOnTable(session, edge));
-        run = runOf(ends);
-        std::vector<SeamEdge> edges;
-        edges.reserve(side.size());
-        for (std::size_t i = 0; i < side.size(); ++i) edges.push_back({side[i], side.size() > 1 && dot(ends[i].second - ends[i].first, run) < 0.0});
-        return edges;
-    };
-    Vec2 runA, runB;
-    Seam seam;
-    seam.a = walked(firstSide_, runA);
-    seam.b = walked(second, runB);
-    seam.reversed = dot(runA, runB) > 0.0;
-    const std::size_t first = firstSide_.size();
-    if (const auto sewn = session.run(AddSeam{std::move(seam)}); !sewn) {
+    std::array<std::vector<PlacedEdge>, 2> placed;
+    for (std::size_t side = 0; side < 2; ++side)
+        for (const PanelEdge& edge : side == 0 ? g.a : g.b) {
+            std::optional<PlacedEdge> here = placedOnTable(session, edge);
+            if (!here) return outcome;  // an edge that is gone: nothing to sew
+            placed[side].push_back(std::move(*here));
+        }
+    if (placed[0].empty() || placed[1].empty()) return outcome;
+    const bool wereSelected = std::ranges::all_of(g.a, [&](const PanelEdge& e) { return picked(e.panel, e.edge); }) &&
+                              std::ranges::all_of(g.b, [&](const PanelEdge& e) { return picked(e.panel, e.edge); });
+    if (const auto sewn = session.run(AddSeam{planSewing(placed[0], placed[1], g.aAlong, g.bAlong).seam}); !sewn) {
         refuse(outcome, sewn.error());
         return outcome;
     }
-    firstSide_.clear();
-    selection.edges.clear();  // the seam is what is there now
-    outcome.notice = std::format("Sewn: {} {} to {} {}. If the wrong ends meet, press 4, click the seam and twist it on its card.", first, first == 1 ? "edge" : "edges",
-                                 second.size(), second.size() == 1 ? "edge" : "edges");
+    if (wereSelected) selection.edges.clear();  // the seam is what is there now
+    const bool several = g.a.size() > 1 || g.b.size() > 1;
+    if (several)
+        outcome.notice = std::format("Sewn: {} {} to {} {}. If the wrong ends meet, press 4, click the seam and twist it on its card.", g.a.size(), g.a.size() == 1 ? "edge" : "edges",
+                                     g.b.size(), g.b.size() == 1 ? "edge" : "edges");
+    else if (wereSelected) outcome.notice = "Sewn. If the wrong ends meet, press 4, click the seam and twist it on its card.";
     return outcome;
 }
 

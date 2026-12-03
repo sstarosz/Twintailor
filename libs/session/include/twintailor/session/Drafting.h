@@ -190,16 +190,15 @@ struct SewEdges {
     PanelEdge a, b;
     double aAlong = 0.0, bAlong = 1.0;
 };
-// The Sew tool chosen while edges are selected, and the edges: sewing several to several, in two steps. Two
-// selected edges are one seam at once (SewEdges). Otherwise, with no first side yet, the selected edges (one, or
-// three or more) are the first side, in the order chosen along the seam; the help line asks for the other side,
-// to be Shift-clicked and to be sewn with the Sew tool again. Then the selected edges that are not of the first
-// side are the second side, and one seam (Seam of edges to edges) sews them, as one undo step. How each edge is
-// walked, and whether the seam sews start to start, follow from where the edges lie on the table, and are
-// twisted on the seam's card if wrong. Refused, with why, for an edge chosen on both sides, or for edges that
-// have another seam when a side has several.
+// Edges clicked with the Sew tool, several on a side: one edge sewn to several, or several to several. Each
+// side is its edges in the order they were clicked, which is the order along the seam. How each edge is walked,
+// and whether the seam sews start to start, follow from where the edges lie on the table, as planSewing works
+// out (a view draws the same before the click); the ends clicked near decide only for one edge to one edge. The
+// seam's card twists it if wrong. Refused, with why, for an edge on both sides, or for edges that have another seam when a
+// side has several. One seam, one undo step.
 struct SewSides {
-    std::vector<PanelEdge> edges;
+    std::vector<PanelEdge> a, b;
+    double aAlong = 0.0, bAlong = 1.0;  // where each side was clicked, for one edge to one edge: 0 at its start, 1 at its end
 };
 // Whether such a seam sews start to start (Seam::reversed): both clicks were in
 // the same half of their edges. A view shows it before the second click.
@@ -379,8 +378,7 @@ public:
     const std::vector<SurfaceSpot>& spotsSoFar() const { return along_; }
     SelectionMode mode() const { return mode_; }
     // What the tool in use does to the selected edges as soon as it is chosen, for a window to
-    // hand back to handle(): Sew sews two, or takes one or several as a side (SewSides); Curve, Length, Mirror
-    // and Measure act on one. Empty: nothing, and the tool waits for its clicks. `shapes` are the panels as
+    // hand back to handle(): Sew sews two; Curve, Length, Mirror and Measure act on one. Empty: nothing, and the tool waits for its clicks. `shapes` are the panels as
     // they are now.
     std::optional<Gesture> onSelectedEdges(const Result& shapes) const;
     // The panels Paste would copy, if any were copied. A new Drafting (a new
@@ -443,8 +441,6 @@ private:
     Edit dragIn(Session& session);
     void endDrag(Session& session);
     std::optional<Edit> dragged_, typed_;
-    // The edges of the first side of a seam, chosen with the Sew tool, while the second is being chosen.
-    std::vector<PanelEdge> firstSide_;
 
     // The new panels become the selection; the help line says how they were sewn.
     std::vector<PanelId> add(Session&, const DuplicatePanels&, Outcome&);

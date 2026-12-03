@@ -129,7 +129,7 @@ these come into 0.2.
 | 20 | **Done.** **A drape that stays put:** any change in 2D or 3D pauses the cloth; draped cloth keeps its weight and friction, so that it can be sewn in stages; a panel under the floor or moved into the body is not thrown out of it | M | #137, #260, #259 |
 | 21 | **Done.** The Attribute Editor holds still: a closed section moves up, and switching a layer does not shift the list | S | #257, #256 |
 | 22 | **Done.** A stocking drapes. A gently tapered panel wraps all the way down. Reset works on the selected panels only. The ground can be switched off | M | #212, #258, #251 |
-| 23 | **Partly done:** a seam joins edges to edges, several on a side, divided by length; the Sew tool takes one side, then the other (decision 0061, #252). Still to come: a point on a sewn edge keeps its seam whole, which needs a seam along part of an edge (#96, #98). **A point keeps a seam whole, and several edges are sewn to several in one go** | M | #96, #252 |
+| 23 | **Partly done:** a seam joins edges to edges, several on a side, divided by length; the Sew tool takes the edges of one side, then of the other, by clicks, with the links shown before the last (decision 0061, #252). Still to come: a point on a sewn edge keeps its seam whole, which needs a seam along part of an edge (#96, #98). **A point keeps a seam whole, and several edges are sewn to several in one go** | M | #96, #252 |
 | 24 | **Partly done:** the body is measured round and along the skin, the measurements are kept and drawn on the body with their lengths, and a formula can use one. Still to come: a line across a panel sets its width at a height | M | #250, #249 |
 
 ### The target garments

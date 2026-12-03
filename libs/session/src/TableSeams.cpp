@@ -6,6 +6,7 @@
 
 #include "twintailor/core/Drawing.h"
 #include "twintailor/core/Find.h"
+#include "twintailor/session/Drafting.h"
 #include "OnTable.h"
 
 namespace twintailor::session {
@@ -50,6 +51,22 @@ Vec2 pointAlong(const std::vector<Vec2>& line, double fraction) {
     return line.back();
 }
 
+// The links of a seam: two between the ends that meet, and one for each place where an edge ends on a side that has
+// several, from that place to the place on the other side that meets it.
+std::vector<std::pair<Vec2, Vec2>> linksOf(const std::vector<std::vector<Vec2>>& edgesA, const std::vector<SeamEdge>& a, const std::vector<double>& lengthsA,
+                                           const std::vector<std::vector<Vec2>>& edgesB, const std::vector<SeamEdge>& b, const std::vector<double>& lengthsB, bool reversed) {
+    const Walk walkA = walkOf(edgesA, a, lengthsA);
+    const Walk walkB = walkOf(edgesB, b, lengthsB);
+    const auto ends = linksBetween(walkA.line, walkB.line, reversed);
+    std::vector<std::pair<Vec2, Vec2>> links(ends.begin(), ends.end());
+    for (std::size_t i = 0; i < walkA.at.size(); ++i) links.emplace_back(walkA.joins[i], pointAlong(walkB.line, reversed ? walkA.at[i] : 1.0 - walkA.at[i]));
+    for (std::size_t i = 0; i < walkB.at.size(); ++i) {
+        const double along = reversed ? walkB.at[i] : 1.0 - walkB.at[i];  // as far along the seam
+        if (std::ranges::none_of(walkA.at, [&](double mine) { return std::abs(mine - along) < 1e-6; })) links.emplace_back(pointAlong(walkA.line, along), walkB.joins[i]);
+    }
+    return links;
+}
+
 } // namespace
 
 std::vector<TableSeam> tableSeams(const Document& doc, const Result& shapes) {
@@ -71,21 +88,46 @@ std::vector<TableSeam> tableSeams(const Document& doc, const Result& shapes) {
         const SeamResult* sewn = findBy(shapes.seams, id, &SeamResult::seam);
         const bool whole = there == seam.a.size() + seam.b.size() && there > 0;
         if (sewn && sewn->sewn() && whole && std::ranges::all_of(placed.sides, [](const TableSeam::Side& side) { return side.along.size() >= 2; })) {
-            const Walk a = walkOf(edges[0], seam.a, sewn->partsA);
-            const Walk b = walkOf(edges[1], seam.b, sewn->partsB);
-            const auto ends = linksBetween(a.line, b.line, seam.reversed);
-            placed.links.assign(ends.begin(), ends.end());
-            // Where an edge ends on one side, the other side has its place for it.
-            for (std::size_t i = 0; i < a.at.size(); ++i)
-                placed.links.emplace_back(a.joins[i], pointAlong(b.line, seam.reversed ? a.at[i] : 1.0 - a.at[i]));
-            for (std::size_t i = 0; i < b.at.size(); ++i) {
-                const double along = seam.reversed ? b.at[i] : 1.0 - b.at[i];  // as far along the seam
-                if (std::ranges::none_of(a.at, [&](double mine) { return std::abs(mine - along) < 1e-6; })) placed.links.emplace_back(pointAlong(a.line, along), b.joins[i]);
-            }
+            placed.links = linksOf(edges[0], seam.a, sewn->partsA, edges[1], seam.b, sewn->partsB, seam.reversed);
         }
         seams.push_back(std::move(placed));
     }
     return seams;
+}
+
+SewingPlan planSewing(const std::vector<PlacedEdge>& a, const std::vector<PlacedEdge>& b, double aAlong, double bAlong) {
+    const auto middle = [](const PlacedEdge& edge) { return (edge.along.front() + edge.along.back()) * 0.5; };
+    // The way a side runs on the table.
+    const auto runOf = [&](const std::vector<PlacedEdge>& side) {
+        const Vec2 run = side.size() == 1 ? side.front().along.back() - side.front().along.front() : middle(side.back()) - middle(side.front());
+        return length(run) < 1e-9 ? Vec2{1.0, 0.0} : run;
+    };
+    const Vec2 runA = runOf(a), runB = runOf(b);
+    SewingPlan plan;
+    // Each edge is walked as its side runs.
+    const auto walked = [](const std::vector<PlacedEdge>& side, Vec2 run) {
+        std::vector<SeamEdge> edges;
+        edges.reserve(side.size());
+        for (const PlacedEdge& edge : side) edges.push_back({edge.edge, side.size() > 1 && dot(edge.along.back() - edge.along.front(), run) < 0.0});
+        return edges;
+    };
+    plan.seam.a = walked(a, runA);
+    plan.seam.b = walked(b, runB);
+    plan.seam.reversed = a.size() == 1 && b.size() == 1 ? sewsReversed(aAlong, bAlong) : dot(runA, runB) > 0.0;
+    const auto alongs = [](const std::vector<PlacedEdge>& side) {
+        std::vector<std::vector<Vec2>> points;
+        points.reserve(side.size());
+        for (const PlacedEdge& edge : side) points.push_back(edge.along);
+        return points;
+    };
+    const auto lengths = [](const std::vector<PlacedEdge>& side) {
+        std::vector<double> parts;
+        parts.reserve(side.size());
+        for (const PlacedEdge& edge : side) parts.push_back(edge.length);
+        return parts;
+    };
+    plan.links = linksOf(alongs(a), plan.seam.a, lengths(a), alongs(b), plan.seam.b, lengths(b), plan.seam.reversed);
+    return plan;
 }
 
 std::array<std::pair<Vec2, Vec2>, 2> linksBetween(const std::vector<Vec2>& a, const std::vector<Vec2>& b, bool reversed) {

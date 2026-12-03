@@ -7170,7 +7170,7 @@ TEST_CASE("every edge shows its length, in every mode; in the edge mode the sele
     w.table()->setLengthsShown(true);
 }
 
-TEST_CASE("one edge is sewn to several with two presses of Sew: the first side, then the other with Shift; one undo takes the seam away", "[qt]")
+TEST_CASE("with the Sew tool one edge is sewn to several by clicks: Shift-click all but the last edge of a side; the table says what is asked, and shows the links before the click", "[qt]")
 {
     // Two skirt panels side by side and a band above them, as long as both and in one piece.
     Window w;
@@ -7185,23 +7185,38 @@ TEST_CASE("one edge is sewn to several with two presses of Sew: the first side, 
     w.window.tick();
     TableView* table = w.window.table();
     const auto at = [&](double x, double y) { return table->toScreen({x, y}); };
+    const auto hover = [&](QPointF where) { send(table, QEvent::MouseMove, where, Qt::NoButton, Qt::NoButton, {}); };
 
-    w.window.shelf()->action(session::SelectionMode::Edge)->trigger();
-    click(table, at(40, 60));  // the band's lower edge: the first side
+    EXPECT(table->sewCaption().isEmpty(), "with no Sew tool the table asks nothing");
     w.window.shelf()->action(Tool::Sew)->trigger();
-    EXPECT((w.window.helpLine().contains("first side") && w.window.session().document().seams().empty()), "the first press takes the side and says what comes next");
-    click(table, at(15, 40));                     // the left skirt's top
-    click(table, at(65, 40), Qt::ShiftModifier);  // the right skirt's top
-    REQUIRE(w.window.selectedEdges().size() >= 2);
-    w.window.shelf()->action(Tool::Sew)->trigger();
+    EXPECT((table->sewCaption().contains("click the first edge") && w.window.helpLine().contains("Shift-click")), "choosing Sew says on the table what to click, and in the help line how to add more");
+    table->grab();  // painted with its caption
+    click(table, at(40, 60));  // the band's lower edge: the first side, closed by a click without Shift
+    EXPECT((table->sewCaption().contains("now click the edge") && w.window.session().document().seams().empty()), "the first side is taken, and the table asks for the other");
+    EXPECT(table->previewLinks().empty(), "with no edge of the other side chosen or under the pointer, there are no links");
+    click(table, at(15, 40), Qt::ShiftModifier);  // the left skirt's top: not the last
+    EXPECT((table->sewCaption().contains("1 edge chosen") && w.window.session().document().seams().empty()), "Shift-click keeps the side open");
+    hover(at(65, 40));
+    EXPECT((table->sewCaption().contains("Click to sew 1 edge to 2 edges") && table->previewLinks().size() == 3), "over the last edge, the table says what a click sews, and shows the links, one at the place the edges meet");
+    table->grab();
+    click(table, at(65, 40));  // the right skirt's top: the last
 
     REQUIRE(w.window.session().document().seams().size() == 1);
     const Document& made = w.window.session().document();
     const Seam seam = made.get(made.seams().front());
     REQUIRE((seam.a.size() == 1 && seam.b.size() == 2));
-    EXPECT((seam.a[0].edge == PanelEdge{band, bandRect.bottom()} && seam.b[0].edge == PanelEdge{left, leftRect.top()} && seam.b[1].edge == PanelEdge{right, rightRect.top()}), "one seam, the band to both tops, each side in the order chosen");
-    EXPECT((w.window.helpLine().contains("1 edge to 2 edges") && w.window.selectedEdges().empty()), "the help line says what was sewn, and the edges are let go");
+    EXPECT((seam.a[0].edge == PanelEdge{band, bandRect.bottom()} && seam.b[0].edge == PanelEdge{left, leftRect.top()} && seam.b[1].edge == PanelEdge{right, rightRect.top()}), "one seam, the band to both tops, each side in the order clicked");
+    EXPECT((w.window.helpLine().contains("1 edge to 2 edges") && table->previewLinks().empty() && table->sewCaption().contains("click the first edge")), "the help line says what was sewn, and the tool asks for the next seam");
     EXPECT(w.window.session().editor().shapes().seams.front().sewn(), "and it is sewn");
     w.window.shelf()->undo()->trigger();
     EXPECT(w.window.session().document().seams().empty(), "one undo takes the seam away");
+
+    // A Shift-click on an edge chosen lets it go; Esc drops what was chosen.
+    click(table, at(40, 60));
+    click(table, at(15, 40), Qt::ShiftModifier);
+    click(table, at(15, 40), Qt::ShiftModifier);
+    EXPECT(table->sewCaption().contains("now click the edge"), "an edge Shift-clicked twice is let go");
+    click(table, at(15, 40), Qt::ShiftModifier);
+    pressKey(table, Qt::Key_Escape);
+    EXPECT((table->sewCaption().contains("click the first edge") && w.window.session().document().seams().empty()), "Esc starts again");
 }

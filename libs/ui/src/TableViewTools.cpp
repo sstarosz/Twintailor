@@ -3,6 +3,7 @@
 
 #include "twintailor/ui/TableView.h"
 
+#include <QFontMetricsF>
 #include <QPainter>
 #include <algorithm>
 #include <array>
@@ -29,7 +30,7 @@ std::optional<TableView::Offer> TableView::offerAt(QPointF screen) const {
             for (const Edge& edge : d.pattern.edges) {
                 if (edge.seam) continue;                                         // a ring's closing slit is not an edge of the cloth
                 if (tool_ == Tool::Mirror && (edge.arc || edge.cubic)) continue;  // a mirror needs a straight edge
-                if (sewFrom_ && sewFrom_->side.panel == d.panel && sewFrom_->side.edge == edge.name) continue;
+                if (sewFirst_ && std::ranges::contains(sewFirst_->edges, PanelEdge{d.panel, edge.name})) continue;
                 if (const double off = pixelsFrom(screen, edgePoints(d.pattern, edge)); off < nearest) {
                     nearest = off;
                     best = Offer{.panel = d.panel, .edge = edge.name};
@@ -133,7 +134,7 @@ std::optional<TableView::Offer> TableView::offerAt(QPointF screen) const {
     }
 }
 
-void TableView::pressWithTool(QPointF screen, bool snapping) {
+void TableView::pressWithTool(QPointF screen, bool snapping, bool adding) {
     const Vec2 at = toTable(screen);
     switch (tool_) {
     case Tool::Rectangle: drawFrom_ = snapped(at, snapping); break;
@@ -152,14 +153,7 @@ void TableView::pressWithTool(QPointF screen, bool snapping) {
             if (tool_ == Tool::Curve) emit gestured(session::BendEdge{side.panel, side.edge});
             if (tool_ == Tool::Length) emit gestured(session::EditLength{side.panel, side.edge, true});
             if (tool_ == Tool::Mirror) emit gestured(session::MirrorAcross{side.panel, side.edge});
-            if (tool_ == Tool::Sew && !sewFrom_) {
-                sewFrom_ = SewStart{side, offer->along};
-                emit hinted("Now click the edge to sew it to, near the end that meets. Esc cancels.");
-            } else if (tool_ == Tool::Sew) {
-                const SewStart first = *sewFrom_;
-                sewFrom_.reset();
-                emit gestured(session::SewEdges{first.side, side, first.along, offer->along});
-            }
+            if (tool_ == Tool::Sew) sewClick(*offer, adding);
         } else if (offer->place) {
             if (tool_ == Tool::Point)
                 if (const OutlinePoint* onEdge = std::get_if<OutlinePoint>(&*offer->place)) emit gestured(session::AddPointOn{offer->panel, *onEdge});
@@ -184,14 +178,120 @@ void TableView::pressWithTool(QPointF screen, bool snapping) {
     update();
 }
 
+void TableView::sewClick(const Offer& offer, bool adding) {
+    const PanelEdge edge{offer.panel, *offer.edge};
+    const bool chosen = std::ranges::contains(sewNow_.edges, edge);
+    if (adding && chosen) {
+        std::erase(sewNow_.edges, edge);  // Shift-click on a chosen edge lets it go
+    } else if (adding || !chosen) {
+        if (!chosen) sewNow_.edges.push_back(edge);
+        sewNow_.along = offer.along;
+    }
+    if (!adding) {
+        // A click without Shift is the last edge of the side.
+        if (!sewFirst_) {
+            sewFirst_ = std::move(sewNow_);
+            sewNow_ = {};
+        } else {
+            const SewSide first = std::move(*sewFirst_);
+            const SewSide second = std::move(sewNow_);
+            sewFirst_.reset();
+            sewNow_ = {};
+            emit gestured(session::SewSides{first.edges, second.edges, first.along, second.along});
+            return;  // the outcome says what was sewn, or why not
+        }
+    }
+    emit hinted(sewCaption());
+}
+
+std::optional<std::vector<session::PlacedEdge>> TableView::placed(const std::vector<PanelEdge>& edges) const {
+    std::vector<session::PlacedEdge> placed;
+    placed.reserve(edges.size());
+    for (const PanelEdge& edge : edges) {
+        const Drawn* d = drawnOf(edge.panel);
+        if (!d || !d->pattern.contains(edge.edge)) return std::nullopt;
+        placed.push_back({edge, edgePoints(d->pattern, d->pattern.edge(edge.edge)), d->pattern.length(edge.edge)});
+        if (placed.back().along.size() < 2) return std::nullopt;
+    }
+    return placed;
+}
+
+std::optional<session::SewingPlan> TableView::planned() const {
+    if (tool_ != Tool::Sew || !sewFirst_) return std::nullopt;
+    std::vector<PanelEdge> second = sewNow_.edges;
+    double along = sewNow_.along;
+    if (offer_ && offer_->edge) {
+        const PanelEdge hovered{offer_->panel, *offer_->edge};
+        if (!std::ranges::contains(second, hovered)) second.push_back(hovered);
+        along = offer_->along;
+    }
+    if (second.empty()) return std::nullopt;
+    const auto a = placed(sewFirst_->edges);
+    const auto b = placed(second);
+    if (!a || !b) return std::nullopt;
+    return session::planSewing(*a, *b, sewFirst_->along, along);
+}
+
 std::vector<std::pair<Vec2, Vec2>> TableView::previewLinks() const {
-    if (tool_ != Tool::Sew || !sewFrom_ || !offer_ || !offer_->edge) return {};
-    const Drawn* a = drawnOf(sewFrom_->side.panel);
-    const Drawn* b = drawnOf(offer_->panel);
-    if (!a || !b || !a->pattern.contains(sewFrom_->side.edge) || !b->pattern.contains(*offer_->edge)) return {};
-    const auto links = session::linksBetween(edgePoints(a->pattern, a->pattern.edge(sewFrom_->side.edge)), edgePoints(b->pattern, b->pattern.edge(*offer_->edge)),
-                                    session::sewsReversed(sewFrom_->along, offer_->along));
-    return {links.begin(), links.end()};
+    const std::optional<session::SewingPlan> plan = planned();
+    return plan ? plan->links : std::vector<std::pair<Vec2, Vec2>>{};
+}
+
+QString TableView::sewCaption() const {
+    if (tool_ != Tool::Sew) return {};
+    const auto edges = [](std::size_t n) { return n == 1 ? QString("1 edge") : QString::number(n) + " edges"; };
+    const bool overEdge = offer_ && offer_->edge;
+    if (!sewFirst_) {
+        if (sewNow_.edges.empty()) return "Sew: click the first edge, near the end that should meet. Shift-click adds more edges to this side. Esc cancels.";
+        return "Sew: " + edges(sewNow_.edges.size()) + " chosen. Shift-click more, then click the last edge of this side. Esc cancels.";
+    }
+    const std::size_t count = sewNow_.edges.size() + (overEdge && !std::ranges::contains(sewNow_.edges, PanelEdge{offer_->panel, *offer_->edge}) ? 1 : 0);
+    if (count == 0) return "Sew: now click the edge to sew it to, near the end that should meet. Shift-click adds more edges to this side. Esc cancels.";
+    if (!overEdge) return "Sew: " + edges(sewNow_.edges.size()) + " chosen for the other side. Shift-click more, then click the last edge. Esc cancels.";
+    QString says = "Click to sew " + edges(sewFirst_->edges.size()) + " to " + edges(count) + ".";
+    if (sewFirst_->edges.size() == 1 && count == 1) says += " Near the other end, the ends turn round.";
+    return says;
+}
+
+void TableView::paintSew(QPainter& p) const {
+    // The edges chosen, each side in its colour, numbered in the order along the seam when there are several.
+    const auto mark = [&](const std::vector<PanelEdge>& edges, const QColor& colour) {
+        p.setPen(QPen(colour, 6, Qt::SolidLine, Qt::RoundCap));
+        p.setBrush(Qt::NoBrush);
+        for (const PanelEdge& edge : edges)
+            if (const Drawn* d = drawnOf(edge.panel); d && d->pattern.contains(edge.edge)) p.drawPolyline(onScreen(edgePoints(d->pattern, d->pattern.edge(edge.edge))));
+        if (edges.size() < 2) return;
+        for (std::size_t i = 0; i < edges.size(); ++i)
+            if (const Drawn* d = drawnOf(edges[i].panel); d && d->pattern.contains(edges[i].edge)) {
+                const QPointF at = toScreen(midpoint(d->pattern, d->pattern.edge(edges[i].edge)));
+                p.setPen(Qt::NoPen);
+                p.setBrush(colour);
+                p.drawEllipse(at, 9, 9);
+                p.setPen(theme::table);
+                p.drawText(QRectF(at.x() - 9, at.y() - 9, 18, 18), Qt::AlignCenter, QString::number(i + 1));
+            }
+    };
+    mark(sewFirst_ ? sewFirst_->edges : std::vector<PanelEdge>{}, theme::seam);
+    mark(sewNow_.edges, sewFirst_ ? theme::formula : theme::seam);
+    // Where the ends would meet: dimmed links over a second side; else a line follows the pointer.
+    const std::vector<std::pair<Vec2, Vec2>> would = previewLinks();
+    QColor dim = theme::seam;
+    dim.setAlpha(230);
+    p.setBrush(Qt::NoBrush);
+    p.setPen(QPen(would.empty() ? theme::seam : dim, 2, Qt::DashLine));
+    for (const auto& [from, to] : would) p.drawLine(toScreen(from), toScreen(to));
+    if (would.empty() && sewFirst_ && !sewFirst_->edges.empty())
+        if (const Drawn* d = drawnOf(sewFirst_->edges.back().panel); d && d->pattern.contains(sewFirst_->edges.back().edge))
+            p.drawLine(toScreen(midpoint(d->pattern, d->pattern.edge(sewFirst_->edges.back().edge))), pointer_);
+    // The step the tool is at, where it is seen whatever is under the pointer.
+    const QString caption = sewCaption();
+    const QRectF box = QFontMetricsF(p.font()).boundingRect(QRectF(0, 0, std::max(120.0, width() - 40.0), 0), Qt::TextWordWrap, caption).adjusted(-10, -6, 10, 6);
+    const QRectF where = box.translated(14, 14);
+    p.setPen(QPen(theme::seam, 1));
+    p.setBrush(QColor(theme::panel.red(), theme::panel.green(), theme::panel.blue(), 225));
+    p.drawRoundedRect(where, 6, 6);
+    p.setPen(theme::text);
+    p.drawText(where.adjusted(10, 6, -10, -6), Qt::TextWordWrap, caption);
 }
 
 void TableView::paintTool(QPainter& p) const {
@@ -212,19 +312,7 @@ void TableView::paintTool(QPainter& p) const {
             p.drawText(pointer_ + QPointF(14, 22), "radius " + QString::fromStdString(formatValue(roundTo(radius, 0.5), Unit::Length)));
         }
     }
-    if (sewFrom_)
-        if (const Drawn* d = drawnOf(sewFrom_->side.panel)) {
-            const QPolygonF first = polyline(*d, sewFrom_->side.edge);
-            p.setPen(QPen(theme::seam, 6, Qt::SolidLine, Qt::RoundCap));
-            p.drawPolyline(first);
-            // Over a second edge, dimmed links show which ends would meet; else a line follows the pointer.
-            const std::vector<std::pair<Vec2, Vec2>> would = previewLinks();
-            QColor dim = theme::seam;
-            dim.setAlpha(110);
-            p.setPen(QPen(would.empty() ? theme::seam : dim, 1.5, Qt::DashLine));
-            for (const auto& [from, to] : would) p.drawLine(toScreen(from), toScreen(to));
-            if (would.empty() && !first.isEmpty()) p.drawLine(first[first.size() / 2], pointer_);
-        }
+    if (tool_ == Tool::Sew) paintSew(p);
     if (lineFrom_)
         if (drawnOf(lineFrom_->panel)) {
             const QPointF from = toScreen(lineFrom_->at);

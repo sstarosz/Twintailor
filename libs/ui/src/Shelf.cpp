@@ -40,7 +40,7 @@ const auto toolInfo = std::to_array<ToolInfo>({
     {Tool::Mirror, Icon::Mirror, theme::symmetry, "Mirror", "M", "Click a straight edge."},
     {Tool::Cut, Icon::Cut, theme::text, "Cut", "X", "Click the side to cut away."},
     {Tool::Split, Icon::Split, theme::text, "Split", "", "Click an internal line."},
-    {Tool::Sew, Icon::Sew, theme::seam, "Sew", "S", "Click two edges, each near the end that should meet. For one edge to several, or several to several: in edge mode choose the edges of one side in order and press S, then Shift-click those of the other side and press S again."},
+    {Tool::Sew, Icon::Sew, theme::seam, "Sew", "S", "Click an edge near the end that should meet, then the edge to sew it to. One edge to several, or several to several: Shift-click all but the last edge of a side, then click the last."},
     {Tool::Pull, Icon::Pull, theme::text, "Pull", "H", "Drag the cloth in 3D, playing or paused."},
     {Tool::Measure, Icon::Measure, theme::text, "Measure", "T", "Click the body in 3D to measure round it, level. Shift-click: straight across an arm or a leg. With one edge selected on the table: names its length, to use in formulas."},
     {Tool::MeasureAlong, Icon::MeasureAlong, theme::text, "Measure along", "Shift+T", "Click two spots on the body in 3D to measure the way along the skin between them. Ctrl-click adds a spot on the way."},
@@ -63,7 +63,7 @@ const char* hintFor(SelectionMode mode) {
     if (mode == SelectionMode::Corner)
         return "Corner mode: click or drag any corner, or box several; Shift or Ctrl adds. Delete removes added points. Esc: panels.";
     if (mode == SelectionMode::Edge)
-        return "Edge mode: click an edge, or drag a box across several; Shift or Ctrl adds. S sews two, or sews one edge or several to the edges of another side (press S for each side); V curves one, M mirrors, T names its length. Delete does not remove edges. Esc: panels.";
+        return "Edge mode: click an edge, or drag a box across several; Shift or Ctrl adds. S sews two selected; V curves one, M mirrors, T names its length. Delete does not remove edges. Esc: panels.";
     return "Seam mode: click a sewn edge or its dotted link, or drag a box across edges; Shift or Ctrl adds. Delete removes. Esc goes back to panels.";
 }
 

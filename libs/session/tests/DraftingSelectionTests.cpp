@@ -304,9 +304,8 @@ TEST_CASE("two selected edges are sewn when the Sew tool is chosen; one is curve
     };
 
     EXPECT((!choose({right, left}, Tool::Select) && !choose({right, left}, Tool::Curve) && !choose({right, left}, Tool::Point)), "Select and Point do nothing, nor Curve to two");
-    EXPECT((!choose({}, Tool::Sew) && !choose({}, Tool::Curve) && !choose({right}, Tool::Point)), "Sew needs an edge, and Curve one");
-    const std::optional<Gesture> side = choose({right}, Tool::Sew);
-    EXPECT((side && std::holds_alternative<SewSides>(*side)), "one edge is the first side of a seam to several");
+    EXPECT((!choose({}, Tool::Sew) && !choose({}, Tool::Curve) && !choose({right}, Tool::Point)), "Sew needs two edges, and Curve one");
+    EXPECT(!choose({right}, Tool::Sew), "one edge is left to the Sew tool's clicks");
 
     std::optional<Gesture> act = choose({right, left}, Tool::Sew);
     REQUIRE((act && std::holds_alternative<SewEdges>(*act)));
@@ -354,7 +353,7 @@ TEST_CASE("a selected edge that is gone counts for nothing, and a mirror refuses
     drafting.use(Tool::Sew);
     REQUIRE(session.run(DeletePanels{{row.b}}).has_value());
     const std::optional<Gesture> left = drafting.onSelectedEdges(session.editor().shapes());
-    EXPECT((left && std::holds_alternative<SewSides>(*left) && std::get<SewSides>(*left).edges == std::vector<PanelEdge>{{row.a, a.right()}}), "one of the two is left: it is not sewn to anything, and is only a first side");
+    EXPECT(!left, "one of the two is left: it is not sewn to anything");
     drafting.forget(session.document());
     EXPECT(drafting.selection.edges.size() == 1, "the edge of the panel that is gone is let go");
 
@@ -478,27 +477,20 @@ TEST_CASE("Measure with one edge selected names its length; an edge named alread
     EXPECT(session.document().parameters().empty(), "undo takes the length's naming and its name away in one step");
 }
 
-TEST_CASE("with the Sew tool, two selected edges are a seam; one, or three or more, are a side; with a first side chosen, any are the other")
+TEST_CASE("with the Sew tool, two selected edges are a seam; any other number waits for the tool's clicks")
 {
     Row row;
-    const OpRef<Rect> a(row.doc.operations(row.a)[0]), b(row.doc.operations(row.b)[0]), c(row.doc.operations(row.c)[0]);
+    const OpRef<Rect> a(row.doc.operations(row.a)[0]), b(row.doc.operations(row.b)[0]);
     Session session(row.doc, Threading::OneStepPerAdvance);
     Drafting drafting;
     drafting.handle(session, ChooseMode{SelectionMode::Edge});
     drafting.use(Tool::Sew);
-    const std::vector<PanelEdge> chosen{{row.a, a.right()}, {row.a, a.top()}, {row.b, b.left()}, {row.b, b.top()}};
+    const std::vector<PanelEdge> chosen{{row.a, a.right()}, {row.a, a.top()}, {row.b, b.left()}};
     EXPECT(!drafting.onSelectedEdges(session.editor().shapes()), "none waits for clicks");
     drafting.handle(session, SelectEdges{{chosen[0]}});
-    const std::optional<Gesture> one = drafting.onSelectedEdges(session.editor().shapes());
-    EXPECT((one && std::holds_alternative<SewSides>(*one)), "one is a first side");
+    EXPECT(!drafting.onSelectedEdges(session.editor().shapes()), "one waits for clicks");
     drafting.handle(session, SelectEdges{{chosen[1]}, Pick::Add});
     EXPECT((std::holds_alternative<SewEdges>(*drafting.onSelectedEdges(session.editor().shapes()))), "two are a seam");
-    drafting.handle(session, SelectEdges{{chosen[2], chosen[3]}, Pick::Add});
-    const std::optional<Gesture> four = drafting.onSelectedEdges(session.editor().shapes());
-    REQUIRE((four && std::holds_alternative<SewSides>(*four)));
-    EXPECT((std::get<SewSides>(*four).edges == chosen), "a side keeps the edges in the order they were chosen");
-    drafting.handle(session, *four);
-    drafting.handle(session, SelectEdges{{{row.c, c.top()}, {row.c, c.left()}}});
-    drafting.use(Tool::Sew);
-    EXPECT((std::holds_alternative<SewSides>(*drafting.onSelectedEdges(session.editor().shapes()))), "with a first side chosen, two are the other side and not a seam");
+    drafting.handle(session, SelectEdges{{chosen[2]}, Pick::Add});
+    EXPECT(!drafting.onSelectedEdges(session.editor().shapes()), "three wait for clicks");
 }
