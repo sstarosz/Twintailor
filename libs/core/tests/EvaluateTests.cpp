@@ -824,6 +824,7 @@ TEST_CASE("a seam of several stretches on a side is as long as all of them, in t
     EXPECT_NEAR((r[seam].lengthB), (64.0), "the two waists together");
     EXPECT((r[seam].partsB.size() == 2 && r[seam].partsB[0].edge.panel == front && r[seam].partsB[1].edge.panel == back && r[seam].partsB[1].backwards()),
            "the front first, then the back, each the way it was given");
+    EXPECT((r[seam].partsB[0].stretch == 0 && r[seam].partsB[1].stretch == 1), "each part says which stretch it is a piece of");
     EXPECT((r[seam].sews(PanelEdge{back, backRect.top()}) && !r[seam].sews(PanelEdge{back, backRect.bottom()})), "it sews the edges it passes, and no others");
 }
 

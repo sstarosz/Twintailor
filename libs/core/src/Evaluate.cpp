@@ -96,10 +96,11 @@ private:
         // Each side's parts, or none when a stretch's edge is gone.
         const auto partsOfSide = [&](const std::vector<SeamStretch>& side) -> std::optional<std::vector<SewnPart>> {
             std::vector<SewnPart> parts;
-            for (const SeamStretch& stretch : side) {
-                const Pattern* pattern = shapeOf(stretch.panel);
-                std::vector<SewnPart> here = pattern ? partsOf(*pattern, stretch) : std::vector<SewnPart>{};
+            for (std::size_t i = 0; i < side.size(); ++i) {
+                const Pattern* pattern = shapeOf(side[i].panel);
+                std::vector<SewnPart> here = pattern ? partsOf(*pattern, side[i]) : std::vector<SewnPart>{};
                 if (here.empty()) return std::nullopt;
+                for (SewnPart& part : here) part.stretch = i;
                 parts.insert(parts.end(), here.begin(), here.end());
             }
             return parts;

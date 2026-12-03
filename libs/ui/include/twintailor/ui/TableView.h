@@ -1,6 +1,10 @@
 #pragma once
 // The 2D table: every panel's outline where the table has it, seams in
-// blue, the selected panel in amber, mirror axes in pink. With the Select
+// blue with small arrows the way each part is walked and a dot where each side
+// starts, the selected panel in amber, mirror axes in pink. The seam under the
+// pointer, the selected seams and the one being sewn show their stitch lines,
+// and the numbers of their stretches when a side has several; View > All
+// stitch lines shows every seam's. With the Select
 // tool (Q) a panel is chosen and dragged, its corners and curve handles are
 // dragged (a drag from empty table draws a box that selects the corners in
 // it, Shift adds them to the ones selected, and a click on empty table
@@ -91,6 +95,12 @@ public:
     void setLengthsShown(bool shown);
     bool lengthsShown() const { return lengthsShown_; }
     bool gridShown() const { return gridShown_; }
+    // Whether every seam shows its stitch lines and the numbers of its stretches (View > All stitch lines), or only
+    // the seam under the pointer, the selected seams and the one being sewn.
+    void setAllStitchesShown(bool shown);
+    bool allStitchesShown() const { return allStitchesShown_; }
+    // For tests: the stitch lines drawn now, of the seams that show them and of the seam being sewn.
+    std::vector<std::pair<Vec2, Vec2>> stitchLines() const;
     // For tests: the grid's step as written in the corner, where the length
     // labels were last painted, and the links between the ends of each seam.
     QString gridKey() const;
@@ -293,6 +303,15 @@ private:
     // The lengths of the edges of every panel, but where `chosenIsLabelled` the chosen panel's, which are drawn already.
     void paintEdgeLengths(QPainter& painter, std::vector<QRectF>& taken, bool chosenIsLabelled);
     void paintPointedSeams(QPainter& painter) const;
+    // Which way seams' parts run, in one colour: small arrows along each part and a dot where each side starts.
+    void paintSeamWays(QPainter& painter, std::span<const session::TableSeam* const> seams, const QColor& colour) const;
+    // A seam's stitch lines and, when a side has several stretches, their numbers.
+    void paintStitches(QPainter& painter, const session::TableSeam& seam, const QColor& colour) const;
+    // The seams that show their stitch lines: every one, or those pointed at and the selected ones.
+    std::vector<const session::TableSeam*> stitchedSeams() const;
+    // With the Sew tool, the seam as it would be made: the first edge and the one under the pointer, or the one
+    // under the pointer alone, walked from the end nearer the pointer. Empty with nothing to show.
+    std::optional<session::TableSeam> sewPreview() const;
     // The seams drawn brighter: the one a click would take, one pointed at in a dock, and those a box would take.
     std::vector<const session::TableSeam*> pointedSeams() const;
     // Rings round the corners that a box would take; the panels it would take are filled as they are drawn.
@@ -309,6 +328,7 @@ private:
     double gridStep() const;
     bool gridShown_ = true;
     bool lengthsShown_ = true;
+    bool allStitchesShown_ = false;
     // The table's floor: the background and the grid. Drawn once and painted
     // again as long as the view does not move. Its hundreds of lines cost more
     // than everything else on the table together (16 ms on a 4K table), and

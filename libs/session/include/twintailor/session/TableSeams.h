@@ -1,6 +1,7 @@
 #pragma once
 // The seams as they lie on the table: their sewn parts, the links between the
-// places that meet, and which of them a click or a box takes.
+// places that meet, the stitch lines between the places sewn together, and
+// which of them a click or a box takes.
 //
 //   const std::vector<TableSeam> seams = tableSeams(doc, shapes);
 //   if (const std::optional<SeamId> seam = seamAt(seams, pointer, reach)) drafting.handle(session, SelectSeams{{*seam}});
@@ -24,6 +25,7 @@ struct TableSeam {
         PanelId panel;
         std::vector<Vec2> along;
         bool sideB = false;  // on the seam's second side
+        std::size_t stretch = 0;  // which of its side's stretches it is a piece of, counted from 0
         friend bool operator==(const Part&, const Part&) = default;
     };
     SeamId seam;
@@ -32,6 +34,10 @@ struct TableSeam {
     // part ends on either side, to its place on the other. None while the seam is
     // broken.
     std::vector<std::pair<Vec2, Vec2>> links;
+    // Stitch lines: between the places of the two sides that are sewn together,
+    // about every 2 cm along the longer side, each at the same share of both
+    // sides' lengths, as the cloth is stitched. None while the seam is broken.
+    std::vector<std::pair<Vec2, Vec2>> stitches;
     bool on = true;  // Seam::on
     friend bool operator==(const TableSeam&, const TableSeam&) = default;
 };
@@ -43,9 +49,10 @@ std::vector<TableSeam> tableSeams(const Document& doc, const Result& shapes);
 // if it is not there.
 using EdgeOnTable = std::function<std::vector<Vec2>(const PanelEdge&)>;
 
-// The parts of two sides as the table has them, and the links between them: a
-// seam that is being made, which the Sew tools show before it is there. Parts
-// whose edge is not there are left out; links come when every part is there.
+// The parts of two sides as the table has them, and the links and stitch lines
+// between them: a seam that is being made, which the Sew tools show before it
+// is there. Parts whose edge is not there are left out; links and stitch lines
+// come when every part is there.
 TableSeam tableSeamOf(const EdgeOnTable& edgeAt, const std::vector<SewnPart>& a, const std::vector<SewnPart>& b);
 
 // The seam a click at `at` takes, within `reach` cm: the one with the nearest

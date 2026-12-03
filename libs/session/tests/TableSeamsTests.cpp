@@ -80,7 +80,7 @@ TEST_CASE("a broken seam keeps the edge that is there, without links")
     sewn.doc.remove(sewn.second);
     const std::vector<TableSeam> seams = sewn.seams();
     REQUIRE((seams.size() == 2 && seams[0].parts.size() == 1));
-    EXPECT((seams[0].parts[0].panel == sewn.a && seams[0].links.empty()), "the first panel's edge alone");
+    EXPECT((seams[0].parts[0].panel == sewn.a && seams[0].links.empty() && seams[0].stitches.empty()), "the first panel's edge alone, with no links or stitch lines");
     EXPECT((seamAt(seams, {20.0, 5.0}, 1.0) == sewn.sides), "and it can still be chosen");
 }
 
@@ -96,7 +96,7 @@ TEST_CASE("a seam switched off lies on the table as before, says that it is off,
     EXPECT((seamAt(seams, {20.0, 5.0}, 1.0) == sewn.sides), "and a click takes it");
 }
 
-TEST_CASE("a seam of one edge to two lies along its parts, with a link where the two meet; a part of an edge lies only where it is sewn")
+TEST_CASE("a seam of one edge to two lies along its parts, with a link where the two meet and stitch lines that do not cross; a part of an edge lies only where it is sewn")
 {
     Document doc;
     const PanelId band = doc.add(Panel{.name = "band", .at = {0, 20}});
@@ -112,6 +112,13 @@ TEST_CASE("a seam of one edge to two lies along its parts, with a link where the
     EXPECT((seams[0].parts[1].panel == front && seams[0].parts[2].panel == back), "the band, then the front, then the back");
     const auto [onBand, onTops] = seams[0].links[2];
     EXPECT((std::abs(onBand.x - 20.0) < 1e-9 && std::abs(onBand.y - 20.0) < 1e-9 && std::abs(onTops.x - 20.0) < 1e-9), "the band's middle goes to where front and back meet");
+    EXPECT((seams[0].parts[1].stretch == 0 && seams[0].parts[2].stretch == 1), "each part knows its stretch, to number it");
+    REQUIRE(seams[0].stitches.size() == 19);
+    for (std::size_t k = 0; k < seams[0].stitches.size(); ++k) {
+        const auto [from, to] = seams[0].stitches[k];
+        EXPECT((std::abs(from.x - 2.0 * static_cast<double>(k + 1)) < 1e-9 && std::abs(to.x - from.x) < 1e-9 && from.y == 20.0 && to.y == 10.0),
+               "a stitch line every 2 cm, straight across: the stitch lines walk both sides the same way and do not cross");
+    }
 
     doc.set(doc.seams().front(), Seam{.a = {{band, {bandRect.bottom(), 0.25}, {bandRect.bottom(), 0.75}, true}}, .b = {SeamStretch::whole({front, frontRect.top()}, false)}});
     seams = tableSeams(doc, evaluate(doc));

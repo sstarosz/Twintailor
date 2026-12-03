@@ -115,6 +115,13 @@ void MainWindow::buildMenus() {
     lengths->setChecked(table_->lengthsShown());
     lengths->setToolTip("Writes the length of every edge of every panel beside it. Off, only the chosen panel and the selected edges show theirs.");
     connect(lengths, &QAction::triggered, this, [this](bool on) { table_->setLengthsShown(on); });
+    QAction* stitches = view->addAction("All stitch lines");
+    stitches->setObjectName("allStitchLines");
+    stitches->setCheckable(true);
+    stitches->setChecked(table_->allStitchesShown());
+    stitches->setToolTip("Draws the stitch lines of every seam on the table, and the numbers of its stretches, to see the whole picture.\n"
+                         "Off, only the seam under the pointer, the selected seams and the one being sewn show theirs.");
+    connect(stitches, &QAction::triggered, this, [this](bool on) { table_->setAllStitchesShown(on); });
     view->addAction(shelf_->mesh());
     view->addSeparator();
     // For finding what is slow: the frames as this window and this screen have them.

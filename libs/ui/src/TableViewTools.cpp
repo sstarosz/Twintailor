@@ -204,9 +204,18 @@ session::TableSeam TableView::placedSeam(const std::vector<SeamStretch>& a, cons
     return session::tableSeamOf(edgeAt, partsOfSide(a), partsOfSide(b));
 }
 
+std::optional<session::TableSeam> TableView::sewPreview() const {
+    if (tool_ != Tool::Sew) return std::nullopt;
+    std::vector<SeamStretch> over;
+    if (offer_ && offer_->edge) over.push_back(sewnFrom({offer_->panel, *offer_->edge}, offer_->along));
+    if (sewFrom_) return placedSeam({sewnFrom(sewFrom_->side, sewFrom_->along)}, over);
+    if (!over.empty()) return placedSeam(over, {});
+    return std::nullopt;
+}
+
 std::vector<std::pair<Vec2, Vec2>> TableView::previewLinks() const {
-    if (tool_ != Tool::Sew || !sewFrom_ || !offer_ || !offer_->edge) return {};
-    return placedSeam({sewnFrom(sewFrom_->side, sewFrom_->along)}, {sewnFrom({offer_->panel, *offer_->edge}, offer_->along)}).links;
+    const std::optional<session::TableSeam> preview = sewPreview();
+    return preview ? preview->links : std::vector<std::pair<Vec2, Vec2>>{};
 }
 
 void TableView::paintTool(QPainter& p) const {
@@ -227,13 +236,15 @@ void TableView::paintTool(QPainter& p) const {
             p.drawText(pointer_ + QPointF(14, 22), "radius " + QString::fromStdString(formatValue(roundTo(radius, 0.5), Unit::Length)));
         }
     }
+    // The seam as a click would make it: its arrows and stitch lines, drawn over the edges below.
+    const std::optional<session::TableSeam> preview = sewPreview();
     if (sewFrom_)
         if (const Drawn* d = drawnOf(sewFrom_->side.panel)) {
             const QPolygonF first = polyline(*d, sewFrom_->side.edge);
             p.setPen(QPen(theme::seam, 6, Qt::SolidLine, Qt::RoundCap));
             p.drawPolyline(first);
             // Over a second edge, dimmed links show which ends would meet; else a line follows the pointer.
-            const std::vector<std::pair<Vec2, Vec2>> would = previewLinks();
+            const std::vector<std::pair<Vec2, Vec2>> would = preview ? preview->links : std::vector<std::pair<Vec2, Vec2>>{};
             QColor dim = theme::seam;
             dim.setAlpha(110);
             p.setPen(QPen(would.empty() ? theme::seam : dim, 1.5, Qt::DashLine));
@@ -249,7 +260,17 @@ void TableView::paintTool(QPainter& p) const {
             p.drawEllipse(from, 5, 5);
             p.setBrush(Qt::NoBrush);
         }
-    if (!offer_) return;
+    // The preview's stitch lines and ways, over the edges below.
+    const auto paintPreview = [&] {
+        if (!preview) return;
+        paintStitches(p, *preview, theme::seam);
+        const std::array<const session::TableSeam*, 1> one{&*preview};
+        paintSeamWays(p, one, theme::seam);
+    };
+    if (!offer_) {
+        paintPreview();
+        return;
+    }
     if (const Drawn* d = drawnOf(offer_->panel)) {
         p.setPen(QPen(theme::offered, 6, Qt::SolidLine, Qt::RoundCap));
         if (offer_->edge) p.drawPolyline(polyline(*d, *offer_->edge));
@@ -266,6 +287,7 @@ void TableView::paintTool(QPainter& p) const {
         p.setPen(offer_->edge || offer_->place || offer_->line ? theme::offered : theme::quiet);
         p.drawText(pointer_ + QPointF(14, 22), offer_->note);
     }
+    paintPreview();
 }
 
 } // namespace twintailor::ui

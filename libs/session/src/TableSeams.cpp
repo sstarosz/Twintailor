@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 
 #include "twintailor/core/Drawing.h"
 #include "twintailor/core/Find.h"
@@ -10,6 +11,9 @@
 namespace twintailor::session {
 
 namespace {
+
+constexpr double stitchSpacing = 2.0;  // cm between stitch lines, along the longer side
+constexpr int mostStitches = 500;      // so that a very long seam does not draw thousands
 
 double lengthOf(const std::vector<Vec2>& line) {
     double sum = 0.0;
@@ -50,27 +54,43 @@ std::vector<Vec2> placed(const EdgeOnTable& edgeAt, const SewnPart& part) {
     return along;
 }
 
-// The place a share of a side's length along it: on the part it falls in, as far along that part.
-Vec2 placeAt(const std::vector<SewnPart>& side, const std::vector<std::vector<Vec2>>& along, double share) {
-    double total = 0.0;
-    for (const SewnPart& part : side) total += part.length;
-    double target = std::clamp(share, 0.0, 1.0) * total;
-    for (std::size_t i = 0; i < side.size(); ++i) {
-        if (target <= side[i].length || i + 1 == side.size()) return pointAlong(along[i], side[i].length > 0.0 ? target / side[i].length : 0.0);
-        target -= side[i].length;
+// A side of a seam as the table has it, measured once: the place a share of
+// its length along it is on the part that share falls in (by the parts' own
+// lengths), as far along that part's line on the table.
+class SideOnTable {
+public:
+    // `along`: each part's line on the table, at least two points each.
+    SideOnTable(const std::vector<SewnPart>& side, const std::vector<std::vector<Vec2>>& along) : along_(&along) {
+        double total = 0.0;
+        for (const SewnPart& part : side) total += part.length;
+        double sum = 0.0;
+        for (std::size_t i = 0; i < side.size(); ++i) {
+            sum += side[i].length;
+            ends_.push_back(total > 0.0 ? sum / total : static_cast<double>(i + 1) / static_cast<double>(side.size()));
+            std::vector<double> run{0.0};
+            for (std::size_t j = 1; j < along[i].size(); ++j) run.push_back(run.back() + length(along[i][j] - along[i][j - 1]));
+            runs_.push_back(std::move(run));
+        }
     }
-    return {};
-}
+    Vec2 at(double share) const {
+        share = std::clamp(share, 0.0, 1.0);
+        const std::size_t i = std::min(static_cast<std::size_t>(std::ranges::lower_bound(ends_, share) - ends_.begin()), ends_.size() - 1);
+        const double from = i == 0 ? 0.0 : ends_[i - 1], span = ends_[i] - from;
+        const std::vector<double>& run = runs_[i];
+        const std::vector<Vec2>& line = (*along_)[i];
+        const double target = (span > 0.0 ? (share - from) / span : 0.0) * run.back();
+        const std::size_t j = std::clamp(static_cast<std::size_t>(std::ranges::upper_bound(run, target) - run.begin()), std::size_t{1}, run.size() - 1);
+        const double piece = run[j] - run[j - 1];
+        return line[j - 1] + (line[j] - line[j - 1]) * (piece > 0.0 ? std::clamp((target - run[j - 1]) / piece, 0.0, 1.0) : 0.0);
+    }
+    // Where each part but the last ends, as a share of the side's length.
+    std::vector<double> joints() const { return {ends_.begin(), ends_.end() - 1}; }
 
-// Where each part but the last ends, as a share of the side's length.
-std::vector<double> joints(const std::vector<SewnPart>& side) {
-    double total = 0.0;
-    for (const SewnPart& part : side) total += part.length;
-    std::vector<double> shares;
-    double sum = 0.0;
-    for (std::size_t i = 0; i + 1 < side.size(); ++i) shares.push_back(total > 0.0 ? (sum += side[i].length) / total : 0.0);
-    return shares;
-}
+private:
+    const std::vector<std::vector<Vec2>>* along_;
+    std::vector<double> ends_;                // where each part ends, as a share of the side's length
+    std::vector<std::vector<double>> runs_;   // each part's line: how far along it each point is, on the table
+};
 
 } // namespace
 
@@ -82,12 +102,24 @@ TableSeam tableSeamOf(const EdgeOnTable& edgeAt, const std::vector<SewnPart>& a,
         for (const SewnPart& part : s == 0 ? a : b) {
             along[s].push_back(placed(edgeAt, part));
             if (along[s].back().empty()) whole = false;
-            else seam.parts.push_back({part.edge.panel, along[s].back(), s == 1});
+            else seam.parts.push_back({part.edge.panel, along[s].back(), s == 1, part.stretch});
         }
     if (!whole || a.empty() || b.empty()) return seam;
     seam.links = {{along[0].front().front(), along[1].front().front()}, {along[0].back().back(), along[1].back().back()}};
-    for (const double share : joints(a)) seam.links.emplace_back(placeAt(a, along[0], share), placeAt(b, along[1], share));
-    for (const double share : joints(b)) seam.links.emplace_back(placeAt(a, along[0], share), placeAt(b, along[1], share));
+    const SideOnTable first(a, along[0]), second(b, along[1]);
+    for (const double share : first.joints()) seam.links.emplace_back(first.at(share), second.at(share));
+    for (const double share : second.joints()) seam.links.emplace_back(first.at(share), second.at(share));
+    double longer = 0.0;
+    for (const std::vector<SewnPart>* side : {&a, &b}) {
+        double sum = 0.0;
+        for (const SewnPart& part : *side) sum += part.length;
+        longer = std::max(longer, sum);
+    }
+    const int pieces = std::clamp(static_cast<int>(std::ceil(longer / stitchSpacing)), 1, mostStitches);
+    for (int k = 1; k < pieces; ++k) {
+        const double share = static_cast<double>(k) / pieces;
+        seam.stitches.emplace_back(first.at(share), second.at(share));
+    }
     return seam;
 }
 
@@ -107,14 +139,18 @@ std::vector<TableSeam> tableSeams(const Document& doc, const Result& shapes) {
         } else {
             // Broken: the parts of the stretches that are there, with no links.
             std::array<std::vector<SewnPart>, 2> sides;
-            for (std::size_t s = 0; s < 2; ++s)
-                for (const SeamStretch& stretch : s == 0 ? seam.a : seam.b)
-                    if (const PanelResult* result = findBy(shapes.panels, stretch.panel, &PanelResult::panel)) {
-                        const std::vector<SewnPart> parts = partsOf(result->pattern, stretch);
-                        sides[s].insert(sides[s].end(), parts.begin(), parts.end());
-                    }
+            for (std::size_t s = 0; s < 2; ++s) {
+                const std::vector<SeamStretch>& side = s == 0 ? seam.a : seam.b;
+                for (std::size_t i = 0; i < side.size(); ++i)
+                    if (const PanelResult* result = findBy(shapes.panels, side[i].panel, &PanelResult::panel))
+                        for (SewnPart part : partsOf(result->pattern, side[i])) {
+                            part.stretch = i;
+                            sides[s].push_back(part);
+                        }
+            }
             placed = tableSeamOf(edgeAt, sides[0], sides[1]);
             placed.links.clear();
+            placed.stitches.clear();
         }
         placed.seam = id;
         placed.on = seam.on;

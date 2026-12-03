@@ -52,6 +52,7 @@ struct SewnPart {
     double from = 0.0;
     double to = 1.0;
     double length = 0.0;  // cm
+    std::size_t stretch = 0;  // which of its side's stretches it is a piece of, counted from 0
     bool backwards() const { return to < from; }
     friend bool operator==(const SewnPart&, const SewnPart&) = default;
 };

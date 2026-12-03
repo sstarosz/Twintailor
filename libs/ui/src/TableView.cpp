@@ -254,6 +254,27 @@ void TableView::setLengthsShown(bool shown) {
     update();
 }
 
+void TableView::setAllStitchesShown(bool shown) {
+    if (shown == allStitchesShown_) return;
+    allStitchesShown_ = shown;
+    update();
+}
+
+std::vector<const session::TableSeam*> TableView::stitchedSeams() const {
+    const std::vector<const session::TableSeam*> pointed = pointedSeams();
+    std::vector<const session::TableSeam*> stitched;
+    for (const session::TableSeam& seam : seams_)
+        if (allStitchesShown_ || isLit(seam.seam) || std::ranges::contains(pointed, &seam)) stitched.push_back(&seam);
+    return stitched;
+}
+
+std::vector<std::pair<Vec2, Vec2>> TableView::stitchLines() const {
+    std::vector<std::pair<Vec2, Vec2>> lines;
+    for (const session::TableSeam* seam : stitchedSeams()) lines.insert(lines.end(), seam->stitches.begin(), seam->stitches.end());
+    if (const std::optional<session::TableSeam> preview = sewPreview()) lines.insert(lines.end(), preview->stitches.begin(), preview->stitches.end());
+    return lines;
+}
+
 void TableView::setGridShown(bool shown) {
     if (shown == gridShown_) return;
     gridShown_ = shown;

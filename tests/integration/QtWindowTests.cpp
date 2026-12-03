@@ -3140,6 +3140,7 @@ TEST_CASE("a T-shirt side seam is sewn by two clicks near the hem, without a twi
     EXPECT((table->previewLinks().size() == 2 && !lowToLow(table->previewLinks())), "near the other's upper end, the links cross");
     send(table, QEvent::MouseMove, table->toScreen(onEdge(sideB, 0.15)), Qt::NoButton, Qt::NoButton, {});
     EXPECT(lowToLow(table->previewLinks()), "near its hem, hem goes to hem");
+    EXPECT((!table->stitchLines().empty()), "and the stitch lines show what will be sewn to what");
     table->grab();  // painted with the preview
     click(table, table->toScreen(onEdge(sideB, 0.15)));
     REQUIRE(w.doc().seams().size() == 4);
@@ -6261,6 +6262,25 @@ TEST_CASE("a chosen seam shows its card in the Attribute Editor, where it is twi
     EXPECT((!w.card(w.second) || !w.card(w.second)->isVisible()), "let go, the card goes");
     w.window.select(w.middle);
     EXPECT((w.window.attributes()->findChild<QWidget*>("layerScroll")->isVisible() && w.card(w.first)->isVisible()), "a panel shows its layers and seams again");
+}
+
+TEST_CASE("the seam under the pointer and the selected seams show their stitch lines; View > All stitch lines shows every seam's", "[qt]")
+{
+    SewnRow w;
+    EXPECT(w.table()->stitchLines().empty(), "none to begin with");
+    w.seamMode();
+    send(w.table(), QEvent::MouseMove, w.onSecond(), Qt::NoButton, Qt::NoButton, {});
+    EXPECT((w.table()->stitchLines().size() == 19), "the seam under the pointer: a stitch line every 2 cm of its 40");
+    click(w.table(), w.onSecond());
+    send(w.table(), QEvent::MouseMove, w.at(65, 20), Qt::NoButton, Qt::NoButton, {});
+    EXPECT((w.table()->stitchLines().size() == 19), "selected, it keeps them");
+    QAction* all = w.window.findChild<QAction*>("allStitchLines");
+    REQUIRE(all != nullptr);
+    all->trigger();
+    EXPECT((w.table()->stitchLines().size() == 38), "every seam's");
+    w.table()->grab();  // painted with them, arrows and start dots
+    all->trigger();
+    EXPECT((w.table()->stitchLines().size() == 19), "off again, the selected seam's alone");
 }
 
 // #9
