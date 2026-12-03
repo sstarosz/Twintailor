@@ -53,7 +53,10 @@ void MainWindow::connectParts() {
         }
         stepped(moved);
     };
-    connect(shelf_->undo(), &QAction::triggered, this, [step] { step(&session::Session::undo, "undo"); });
+    // Edges chosen with a Sew tool are taken back first, one by one.
+    connect(shelf_->undo(), &QAction::triggered, this, [this, step] {
+        if (!table_->takeBack()) step(&session::Session::undo, "undo");
+    });
     connect(shelf_->redo(), &QAction::triggered, this, [step] { step(&session::Session::redo, "redo"); });
     connect(shelf_->simulate(), &QAction::toggled, this, [this](bool on) {
         const bool followed = session_.simulating() == on;  // the button follows the session: the words are not for a hand that paused it
@@ -128,7 +131,10 @@ void MainWindow::connectParts() {
     connect(table_, &TableView::told, this, [this](const QString& why) { say(why, true); });
     // Not at once: it may come out of the middle of showing something, whose words it is to follow.
     connect(space_, &SpaceView::told, this, [this](const QString& why) { say(why, true); }, Qt::QueuedConnection);
-    connect(table_, &TableView::hinted, this, [this](const QString& next) { say(next); });
+    connect(table_, &TableView::hinted, this, [this](const QString& next) {
+        say(next);
+        shelf_->undo()->setEnabled(session_.editor().canUndo() || table_->sewing());  // undo takes chosen edges back
+    });
     connect(attributes_, &AttributeEditor::referenceClicked, this, [this](OpId layer, ReferenceId reference) { startPicking(layer, reference); });
     connect(attributes_, &AttributeEditor::operationOffered, this, [this](PanelId panel, session::Offer offer) {
         if (!session_.document().contains(panel)) return;

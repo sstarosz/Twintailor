@@ -45,6 +45,8 @@ What comes next is in the [roadmap](../ROADMAP.md).
   settles within a second.
 - Undo and redo bring back the drape of the newest 64 states that they can
   come to.
+- Play is an undo step, so Play after an undo ends what could be redone, as
+  any change does: to look at the cloth and then redo, redo first.
 - The avatar's armpits pinch a top without sleeves (sample 6) at its
   underarm points: a few edges there stretch up to about 30 %. The T-shirt
   with sleeves (sample 9) is pinched there too.

@@ -71,7 +71,7 @@ TEST_CASE("simulating moves the cloth, and an edit keeps it draped")
     EXPECT((!session.clothShown() && !session.simulating()), "reset, the panels are back where they are arranged");
 }
 
-TEST_CASE("a change to the pattern, a place or what takes part, and undo and redo, pause the cloth")
+TEST_CASE("a change to the pattern, a place or what takes part, and undo, pause the cloth")
 {
     Pair two;
     Session session(two.start.doc, Threading::OneStepPerAdvance);
@@ -96,10 +96,7 @@ TEST_CASE("a change to the pattern, a place or what takes part, and undo and red
     play();
     EXPECT(session.cloth().time > 0.0, "and Play goes on with it");
     REQUIRE(session.undo());
-    EXPECT(paused(), "so does undo");
-    play();
-    REQUIRE(session.redo());
-    EXPECT(paused(), "and redo");
+    EXPECT(paused(), "so does undo");  // Play is a step: playing, there is nothing to redo
 
     play();
     const Edit drag = session.begin();
@@ -328,7 +325,7 @@ TEST_CASE("a pull that is cancelled leaves the drape as it was and no undo step"
     EXPECT((session.cancel(pull) && !session.pulling()), "let go, and taken back");
     session.update();
     EXPECT((apart(session.cloth().positions, before) < 1e-5), "the drape is as before the pull");
-    EXPECT((session.editor().step() == step && !session.editor().canUndo() && !session.editor().canRedo()), "and the history holds nothing of it");
+    EXPECT((session.editor().step() == step && !session.editor().canRedo()), "and the history holds nothing of it");
 }
 
 TEST_CASE("with no cloth there is nothing to pull, and no undo step")
@@ -353,7 +350,9 @@ TEST_CASE("a held particle is let go once something else is done, however it is 
     REQUIRE(session.preview(first, up));
     REQUIRE(session.run(SetField{start.length, 55_cm}));
     EXPECT((!session.pulling() && !session.preview(first, up)), "a command lets go, and that pull is over");
-    EXPECT((session.undo() && session.undo() && !session.editor().canUndo()), "the pull and the command are an undo step each");
+    EXPECT((session.undo() && session.undo() && session.undo() && !session.editor().canUndo()), "the pull and the command are an undo step each, after Play's");
+    REQUIRE(session.redo());
+    session.update();
 
     session.update();
     const Edit second = session.begin();
@@ -372,13 +371,14 @@ TEST_CASE("Reset is one undo step: undo brings the drape back as it hung, and re
     Hung hung;
     Session& session = hung.session;
     session.markSaved();
+    const std::uint64_t played = session.editor().step();
     REQUIRE(session.run(ResetCloth{}));
     session.update();
     EXPECT((!session.clothShown() && session.editor().canUndo() && !session.editor().unsaved()), "the cloth is off, and the pattern is as it was");
     EXPECT(session.unsaved(), "the saved cloth is gone");
     REQUIRE(session.undo());
     session.update();
-    EXPECT((hung.asHung() && !session.simulating() && !session.editor().canUndo()), "back, every particle where it was, standing still");
+    EXPECT((hung.asHung() && !session.simulating() && session.editor().step() == played), "back, every particle where it was, standing still");
     EXPECT((!session.unsaved()), "as saved");
     REQUIRE(session.redo());
     session.update();
@@ -389,10 +389,10 @@ TEST_CASE("Reset is one undo step: undo brings the drape back as it hung, and re
 
     REQUIRE((session.redo() && session.undo()));
     EXPECT((session.run(ResetCloth{}) && !session.run(ResetCloth{})), "also before a frame has shown it; with no cloth there is nothing to reset");
-    EXPECT((session.undo() && !session.editor().canUndo()), "and no undo step for it");
+    EXPECT((session.undo() && session.editor().step() == played), "and no undo step for it");
 }
 
-TEST_CASE("a Reset while the cloth runs stops it, and a redone one stops it again")
+TEST_CASE("a Reset while the cloth runs stops it, and undo brings it back as it was taken off")
 {
     Hung hung;
     Session& session = hung.session;
@@ -404,16 +404,6 @@ TEST_CASE("a Reset while the cloth runs stops it, and a redone one stops it agai
     REQUIRE(session.undo());
     frames(session, 3);
     EXPECT((apart(session.cloth().positions, running) == 0.0), "the drape as it was when it was taken off, standing still");
-
-    session.simulate(true);
-    frames(session, 5);
-    const sim::Placement further = session.cloth().positions;
-    REQUIRE(session.redo());
-    frames(session, 3);
-    EXPECT((!session.simulating() && !session.clothShown()), "redo takes it off and stops it");
-    REQUIRE(session.undo());
-    session.update();
-    EXPECT((apart(session.cloth().positions, further) == 0.0), "with nothing of the drape lost");
 }
 
 TEST_CASE("after a Reset and a new drape, undo goes back to the old drape and redo to the new one")
@@ -428,8 +418,11 @@ TEST_CASE("after a Reset and a new drape, undo goes back to the old drape and re
     const sim::Placement second = session.cloth().positions;
     REQUIRE(session.undo());
     session.update();
+    EXPECT((!session.clothShown()), "undo takes the Play back: no cloth, as the Reset left it");
+    REQUIRE(session.undo());
+    session.update();
     EXPECT((hung.asHung()), "the drape from before the Reset");
-    REQUIRE(session.redo());
+    REQUIRE((session.redo() && session.redo()));
     session.update();
     EXPECT((session.clothShown() && apart(session.cloth().positions, second) == 0.0), "and the one made after it");
 }
@@ -445,13 +438,13 @@ TEST_CASE("a state that a Reset left with no cloth comes back with none")
     session.simulate(false);
     session.update();
     const sim::Placement longer = session.cloth().positions;
-    REQUIRE(session.undo());
+    REQUIRE((session.undo() && session.undo()));  // the Play, then the change
     session.update();
     EXPECT((!session.clothShown()), "before the change there was no cloth");
-    REQUIRE(session.redo());
+    REQUIRE((session.redo() && session.redo()));
     session.update();
     EXPECT((apart(session.cloth().positions, longer) == 0.0), "redone, the cloth that was made after it");
-    REQUIRE((session.undo() && session.undo()));
+    REQUIRE((session.undo() && session.undo() && session.undo()));
     session.update();
     EXPECT((hung.asHung()), "and one more undo takes the Reset back");
 }
@@ -516,11 +509,11 @@ TEST_CASE("drapes of states that undo and redo cannot reach take none of the pla
         session.update();
     }
     session.simulate(false);
-    while (session.editor().canUndo()) {
+    for (int i = 1; i <= 10; ++i) {
         REQUIRE(session.undo());
         session.update();
     }
-    EXPECT((apart(session.cloth().positions, first) == 0.0), "the first state comes back with its drape");
+    EXPECT((apart(session.cloth().positions, first) == 0.0), "the state Play made comes back with its drape");
 }
 
 TEST_CASE("undo and redo bring the drape back")
@@ -542,10 +535,10 @@ TEST_CASE("undo and redo bring the drape back")
     session.update();
     const sim::Placement after = session.cloth().positions;
 
-    REQUIRE(session.undo());
+    REQUIRE((session.undo() && session.undo()));  // the Play, then the change
     session.update();
     EXPECT((apart(session.cloth().positions, before) == 0.0 && session.cloth().time == timeBefore), "undo puts the drape back exactly as it was before the change");
-    REQUIRE(session.redo());
+    REQUIRE((session.redo() && session.redo()));
     session.update();
     EXPECT((apart(session.cloth().positions, after) == 0.0), "redo brings back the drape as it was left");
 
@@ -555,6 +548,40 @@ TEST_CASE("undo and redo bring the drape back")
     frames(session, 10);
     EXPECT((session.cloth().time > timeBefore && session.shownMesh().panels.front().points.size() == session.shownPositions().front().size()),
            "and the cloth runs on from there");
+}
+
+TEST_CASE("Play is an undo step: undo puts the cloth back as it hung before it, and keeps the change made before it; played again with nothing done since, it goes on in that one")
+{
+    Hung hung;
+    Session& session = hung.session;
+    REQUIRE(session.run(SetField{hung.start.length, 55_cm}));
+    session.update();
+    const sim::Placement beforePlay = session.cloth().positions;
+    session.simulate(true);
+    frames(session, 30);
+    session.simulate(false);
+    session.update();
+    REQUIRE(apart(session.cloth().positions, beforePlay) > 0.1);
+
+    REQUIRE(session.undo());
+    session.update();
+    EXPECT((apart(session.cloth().positions, beforePlay) == 0.0 && !session.simulating()), "undo puts the cloth back as it hung before Play");
+    EXPECT((session.editor().shapes()[hung.start.panel].length(hung.start.rect.left()) == 55.0), "and the change before it stays");
+    REQUIRE(session.undo());
+    session.update();
+    EXPECT((hung.asHung()), "the next undo takes the change back");
+
+    Skirt start;
+    Session fresh(start.doc, Threading::OneStepPerAdvance);
+    fresh.simulate(true);
+    frames(fresh, 10);
+    REQUIRE(fresh.clothShown());
+    fresh.simulate(false);
+    fresh.simulate(true);  // nothing done between: the same run
+    frames(fresh, 5);
+    REQUIRE(fresh.undo());
+    fresh.update();
+    EXPECT((!fresh.clothShown() && !fresh.editor().canUndo()), "the first Play undone, there is no cloth, as before it: paused and played again, it was one step");
 }
 
 TEST_CASE("a draped panel's change of wrap is applied: it bends where it hangs, and nothing starts again")
@@ -732,8 +759,9 @@ TEST_CASE("resetting panels that have no cloth does nothing, and every panel the
     EXPECT(!session.run(ResetCloth{.panels = {two.other}}), "with no cloth there is nothing to reset");
     session.simulate(true);
     frames(session, 10);
+    const std::uint64_t played = session.editor().step();
     EXPECT(!session.run(ResetCloth{.panels = {PanelId{999}}}), "nor for a panel that does not exist");
-    EXPECT(!session.undo(), "and no step is made of it");
+    EXPECT(session.editor().step() == played, "and no step is made of it");
     REQUIRE(session.run(ResetCloth{.panels = {two.start.panel, two.other}}));
     EXPECT(!session.clothShown(), "naming them all takes the whole cloth off");
 }

@@ -1,10 +1,11 @@
 #pragma once
 // The 2D table: every panel's outline where the table has it, seams in
-// blue with small arrows the way each part is walked and a dot where each side
-// starts, the selected panel in amber, mirror axes in pink. The seam under the
-// pointer, the selected seams and the one being sewn show their stitch lines,
-// and the numbers of their stretches when a side has several; View > All
-// stitch lines shows every seam's. With the Select
+// blue with arrows the way each part is walked and a dot where each side
+// starts, dashed lines from the start and the end of each sewn edge to where
+// they meet the other side, the selected panel in amber, mirror axes in pink.
+// The seam under the pointer, the selected seams and the one being sewn show
+// the numbers of their stretches when a side has several; View > All stitch
+// lines shows a stitch line every 2 cm of every seam. With the Select
 // tool (Q) a panel is chosen and dragged, its corners and curve handles are
 // dragged (a drag from empty table draws a box that selects the corners in
 // it, Shift adds them to the ones selected, and a click on empty table
@@ -24,8 +25,8 @@
 // edge from the end nearer its click, and the start of one meets the start of
 // the other, shown before the second click), Sew several clicks the edges of
 // one side in order, Enter, then those of the other, and Enter sews (a click on
-// an edge a chosen stretch passes turns that stretch round, Backspace takes the
-// last back); chosen with one seam selected, it opens that seam, and Enter puts
+// an edge a chosen stretch passes turns that stretch round, Backspace or Ctrl+Z
+// takes the last back); chosen with one seam selected, it opens that seam, and Enter puts
 // the changed seam in its place. In both Sew
 // tools a press on an edge dragged along the outline takes only the part
 // dragged over, past corners too, the way it was dragged; its ends snap to
@@ -105,11 +106,12 @@ public:
     void setLengthsShown(bool shown);
     bool lengthsShown() const { return lengthsShown_; }
     bool gridShown() const { return gridShown_; }
-    // Whether every seam shows its stitch lines and the numbers of its stretches (View > All stitch lines), or only
-    // the seam under the pointer, the selected seams and the one being sewn.
+    // Whether every seam, and the one being sewn, shows a stitch line every 2 cm and the numbers of its stretches
+    // (View > All stitch lines), or none of them, and only the numbers of the seam under the pointer, the selected
+    // seams and the one being sewn.
     void setAllStitchesShown(bool shown);
     bool allStitchesShown() const { return allStitchesShown_; }
-    // For tests: the stitch lines drawn now, of the seams that show them and of the seam being sewn.
+    // For tests: the stitch lines drawn now.
     std::vector<std::pair<Vec2, Vec2>> stitchLines() const;
     // For tests: the grid's step as written in the corner, where the length
     // labels were last painted, and the links between the ends of each seam.
@@ -121,8 +123,8 @@ public:
     const std::optional<QRectF>& edgeTotal() const { return edgeTotal_; }
     const std::vector<std::pair<QRectF, LineRef>>& lineLabels() const { return lineLabels_; }
     std::vector<std::pair<Vec2, Vec2>> seamLinks() const;
-    // With the Sew tool, the first edge clicked and the pointer over a second:
-    // the links a click there would make, drawn dimmed. Else empty.
+    // With a Sew tool, the links of the seam a click would make, or that a drag
+    // of a seam's end makes. Else empty.
     std::vector<std::pair<Vec2, Vec2>> previewLinks() const;
     // A whole edge as the Sew tool takes it: from the end nearer where it was clicked (`along`: 0 at its start, 1 at its end).
     static SeamStretch sewnFrom(const PanelEdge& edge, double along);
@@ -152,6 +154,10 @@ public:
     // Empty with no box, and for one that would change nothing.
     std::optional<session::Gesture> boxTakes() const;
     void cancel();  // forgets a drag in progress
+    // Undo while a Sew tool has edges chosen takes back the last one chosen, as Backspace does, and not a change
+    // of the pattern. False: no edge is chosen, and undo is the document's.
+    bool takeBack();
+    bool sewing() const { return (tool_ == Tool::Sew && sewFrom_) || (tool_ == Tool::SewSeveral && sewing_); }
     // Opens a bar by an edge's length label with `text` in it, to type the length (see LengthCard).
     // Every edit is reported (lengthEdited), so that the window can show the result as it is typed; the
     // table shows the outline as it was beside it, dashed, and how far the ends moved. Enter or apply

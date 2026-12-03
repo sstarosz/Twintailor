@@ -71,6 +71,7 @@ TEST_CASE("a body shown while another is chosen is only drawn: the document, the
     session.update();
     session.markSaved();
     const double time = session.cloth().time;
+    const std::uint64_t step = session.editor().step();
     const std::size_t worn = session.bodySurface().points.size();
     EXPECT((!session.previewingBody() && session.shownBody().points.size() == worn), "the avatar's is shown");
 
@@ -84,7 +85,7 @@ TEST_CASE("a body shown while another is chosen is only drawn: the document, the
     EXPECT((session.previewingBody() && &session.shownBody() == other.get() && session.sceneVersion() > before), "the other one is shown, and drawn anew");
     session.update();
     EXPECT((session.bodySurface().points.size() == worn && session.bodyReady()), "the body is the avatar's still");
-    EXPECT((session.document().avatar() == start.doc.avatar() && !session.unsaved() && !session.editor().canUndo()), "nothing has changed");
+    EXPECT((session.document().avatar() == start.doc.avatar() && !session.unsaved() && session.editor().step() == step), "nothing has changed");
     EXPECT((session.clothShown() && session.cloth().time == time), "and the cloth hangs as it did");
     const std::uint64_t shown = session.sceneVersion();
     session.previewBody(other);
@@ -205,16 +206,16 @@ TEST_CASE("another body ends the cloth; undo and redo bring back the drape that 
     session.update();
     const double secondTime = session.cloth().time;
 
-    REQUIRE(session.undo());
+    REQUIRE((session.undo() && session.undo()));  // the Play, then the other body
     session.update();
     EXPECT((asOnFirst() && session.bodySurface().points.size() == firstBody), "undone, the first body and the drape on it are back");
     EXPECT((!session.simulating()), "standing still");
-    REQUIRE(session.redo());
+    REQUIRE((session.redo() && session.redo()));
     session.update();
     EXPECT((session.clothShown() && session.cloth().time == secondTime), "redone, the drape on the second one");
 
     // With nothing drawing the cloth (the 3D view hidden), the drape is kept all the same.
-    REQUIRE(session.undo());
+    REQUIRE((session.undo() && session.undo()));
     session.update(false);
     session.update();
     EXPECT((asOnFirst()), "undone while the cloth was not looked at, it is back when it is");

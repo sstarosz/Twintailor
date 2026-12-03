@@ -190,11 +190,13 @@ length. With no edge selected, Measure is the tape for the body (above).
   a share of its edge, so it keeps its place when the panel grows.
 - **Sew (S)**, one edge to one edge: click an edge near the end where it
   starts (an arrow shows which way it runs from the end nearer the pointer),
-  then the other edge the same way. Before the second click the stitch lines
-  between the two show what will be made; lines that cross mean a twist.
+  then the other edge the same way. Before the second click dashed lines join
+  the two starts and the two ends; lines that cross mean a twist. Ctrl+Z takes
+  the first edge back.
 - **Sew several (Shift+S)**, edges to edges: click the edges of one side in
   order, each near the end where it starts; a number shows each one's place.
-  A click on a chosen edge turns it round, Backspace takes the last back.
+  A click on a chosen edge turns it round, Backspace or Ctrl+Z takes the last
+  back (Ctrl+Z undoes the pattern again once no edge is chosen).
   Enter, then the edges of the other side the same way, starting where the
   first side starts, and Enter sews. The help line shows both sides' lengths
   and how much is gathered; Esc drops it. A collar: the band's edge, Enter,
@@ -203,17 +205,19 @@ length. With no edge selected, Measure is the tape for the body (above).
   Only what you drag over is taken, past corners too, the way you drag: from
   20 % of one edge to half of the next. Its ends snap to corners and the
   middles of edges, and its length shows by the pointer.
-- **Which way a seam runs**: small arrows along every seam, and a dot where
-  each side starts. The seam under the pointer, the selected seams and the one
-  being made show their stitch lines (one about every 2 cm, at the same share
-  of both sides, as the cloth is stitched), and the numbers of their stretches
-  where a side has several. View > All stitch lines shows them for every seam,
-  to find what is wrong.
+- **Which way a seam runs**: arrows along every seam, light with a dark rim,
+  and a dot where each side starts. A dashed line goes from the start and the
+  end of each sewn edge to the place on the other side it meets: where two
+  edges of a side lie apart, as on a front and a back, each has its own. The
+  seam under the pointer, the selected seams and the one being made show the
+  numbers of their stretches where a side has several. View > All stitch lines
+  shows a stitch line about every 2 cm of every seam (at the same share of both
+  sides, as the cloth is stitched), to find what is wrong.
 - **Changing a seam**: in the seam mode (key 4), select one seam. A click on
   one of its arrows turns that stretch round; the ring at a stretch's start or
   end, dragged along the outline, moves that end. Shift+S opens the seam in Sew
   several with both sides chosen: click a sewn edge to turn its stretch round,
-  other edges to add them, Backspace to take the last off; Enter puts the
+  other edges to add them, Backspace or Ctrl+Z to take the last off; Enter puts the
   changed seam in its place, Esc leaves it as it was. Each change is one undo
   step. The twist button on a seam's card turns its second side round, and the
   card's bin removes the seam. The card's tooltip lists each side's stretches.
@@ -258,6 +262,11 @@ length. With no edge selected, Measure is the tape for the body (above).
   seams drawing closed, cloth against body, floor and cloth. Another avatar
   starts the cloth again; undo and redo go back to the avatar before, with the
   cloth that hung on it.
+- **Play is an undo step**: Ctrl+Z puts the cloth back as it hung before you
+  pressed Play (or takes it off, if there was none yet), and the change you
+  made before it stays: sew, play to see the seam close, Ctrl+Z, and the seam
+  is there with the cloth as it was; Ctrl+Z again takes the seam away. Paused
+  and played again with nothing done between, it is still the same step.
 - **Reset** drops the cloth: the panels are back where they are arranged. It
   is an undo step: Ctrl+Z brings the drape back as it hung, and redo takes it
   off again. Undo and redo show the cloth as it was at that point of the
@@ -390,7 +399,7 @@ length. With no edge selected, Measure is the tape for the body (above).
   one selected, V curves it and shows its handles, M mirrors the panel across
   it (a straight edge), and the Length tool on the shelf opens its length to
   type. Delete does not remove an edge.
-- **Selected seams** are amber on the table, with their stitch lines, and in 3D; their rows are marked in
+- **Selected seams** are amber on the table, with their arrows and dashed lines, and in 3D; their rows are marked in
   the Outliner, and the Attribute Editor shows their cards, where each can be
   twisted, switched off or removed. While the pointer is on a seam's card, its two edges are lit on the
   table.
@@ -464,8 +473,8 @@ length. With no edge selected, Measure is the tape for the body (above).
   A change here is a finished drag or typed value, undo and redo, hiding or
   deactivating, and the cloth as it comes to rest: Pause (a change pauses it),
   the end of a pull, Reset. While the cloth plays or is pulled nothing of its
-  motion is copied, so after a crash the cloth is as it was before Play; it is
-  copied when it stops. A drag or a typing that goes on for half a minute is
+  motion is copied, nor the undo step Play makes, so after a crash the cloth is
+  as it was before Play; it is copied when it stops. A drag or a typing that goes on for half a minute is
   copied too. If the program stopped before
   the work was saved, the next start offers the copy: Open (Save then writes it
   to the pattern's own file), Delete, or Not Now, which asks again at the next

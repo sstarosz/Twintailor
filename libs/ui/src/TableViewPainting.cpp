@@ -49,17 +49,18 @@ QString lengthText(double length, const std::string& formula, const std::string&
     return QString::fromStdString(number + (formula.empty() ? "" : "  = " + formula));
 }
 
-// The place halfway along a line on the screen, by length.
-QPointF halfway(const QPolygonF& line) {
+// The place halfway along a line on the screen, by length, and the way the line goes there.
+Arrow halfway(const QPolygonF& line) {
     double total = 0.0;
     for (qsizetype i = 1; i < line.size(); ++i) total += QLineF(line[i - 1], line[i]).length();
     double left = total / 2.0;
     for (qsizetype i = 1; i < line.size(); ++i) {
         const QLineF segment(line[i - 1], line[i]);
-        if (segment.length() >= left && segment.length() > 0.0) return segment.pointAt(left / segment.length());
+        if (segment.length() >= left && segment.length() > 0.0)
+            return {segment.pointAt(left / segment.length()), (line[i] - line[i - 1]) / segment.length()};
         left -= segment.length();
     }
-    return line.isEmpty() ? QPointF() : line.back();
+    return {line.isEmpty() ? QPointF() : line.back(), {}};
 }
 
 // A corner's square: filled when selected, in the formula colour when it cannot be dragged.
@@ -249,7 +250,10 @@ void TableView::paintEvent(QPaintEvent*) {
                 if (drawnSelected(seam.seam) == lit && seam.on == on && drawnAsSewn(seam.seam))
                     for (const auto& [from, to] : seam.links) p.drawLine(toScreen(from), toScreen(to));
         }
-    // Which way each seam runs, in one batch for each colour, and the stitch lines of those looked at.
+    // The stitch lines of those looked at, the light of the one under the pointer, and over it which way each seam
+    // runs, in one batch for each colour.
+    for (const session::TableSeam* seam : stitchedSeams()) paintStitches(p, *seam, seamColour(drawnSelected(seam->seam), seam->on));
+    paintPointedSeams(p);
     for (const bool lit : {false, true})
         for (const bool on : {false, true}) {
             std::vector<const session::TableSeam*> alike;
@@ -257,8 +261,6 @@ void TableView::paintEvent(QPaintEvent*) {
                 if (drawnSelected(seam.seam) == lit && seam.on == on && drawnAsSewn(seam.seam)) alike.push_back(&seam);
             paintSeamWays(p, alike, seamColour(lit, on));
         }
-    for (const session::TableSeam* seam : stitchedSeams()) paintStitches(p, *seam, seamColour(drawnSelected(seam->seam), seam->on));
-    paintPointedSeams(p);
     paintEdges(p, holding);
 
     // The selected panel's lengths, beside each edge, outside the outline; one
@@ -424,42 +426,54 @@ void TableView::paintPointedSeams(QPainter& p) const {
 void TableView::paintSeamWays(QPainter& p, std::span<const session::TableSeam* const> seams, const QColor& colour) const {
     using Part = session::TableSeam::Part;
     if (seams.empty()) return;
-    // Small arrowheads along each part, the way it is walked: about every 80 pixels, one in the middle of a short
-    // part. They and the dots are filled shapes, all in one batch: drawn as lines with a pen, or one seam at a time,
-    // they cost a third of the table's painting.
-    QPainterPath arrows;
-    QPainterPath dots;
+    // Arrowheads along each part, the way it is walked: about every 80 pixels, one in the middle of a short part.
+    // Each is light with a dark rim, wider than the line, so that it shows on the line in any colour and over the
+    // light of a seam under the pointer. They and the dots are filled shapes, all in one batch: drawn as lines with a
+    // pen, or one seam at a time, they cost a third of the table's painting; a rim is a larger shape filled first.
+    QPainterPath rims, arrows, dotRims, dots;
+    const auto arrowhead = [](QPainterPath& path, QPointF at, QPointF ahead, double size) {
+        const QPointF across(-ahead.y(), ahead.x());
+        path.addPolygon(QPolygonF{at + ahead * (7.0 * size), at - ahead * (5.0 * size) + across * (6.0 * size), at - ahead * (5.0 * size) - across * (6.0 * size)});
+        path.closeSubpath();
+    };
     for (const session::TableSeam* seam : seams)
         for (const Part& part : seam->parts)
             for (const auto& [at, ahead] : arrowsAlong(onScreen(part.along))) {
-                const QPointF across(-ahead.y(), ahead.x());
-                arrows.addPolygon(QPolygonF{at + ahead * 4.5, at - ahead * 3.5 + across * 4.0, at - ahead * 3.5 - across * 4.0});
-                arrows.closeSubpath();
+                arrowhead(rims, at, ahead, 1.35);
+                arrowhead(arrows, at, ahead, 1.0);
             }
-    p.fillPath(arrows, colour.lighter(150));
     // Where each side starts: the two starts meet.
     for (const session::TableSeam* seam : seams)
         for (const bool sideB : {false, true})
-            if (const auto first = std::ranges::find(seam->parts, sideB, &Part::sideB); first != seam->parts.end() && !first->along.empty())
-                dots.addEllipse(toScreen(first->along.front()), 4.5, 4.5);
-    p.fillPath(dots, colour);
+            if (const auto first = std::ranges::find(seam->parts, sideB, &Part::sideB); first != seam->parts.end() && !first->along.empty()) {
+                dotRims.addEllipse(toScreen(first->along.front()), 6.5, 6.5);
+                dots.addEllipse(toScreen(first->along.front()), 5.0, 5.0);
+            }
+    p.fillPath(rims, theme::table);
+    p.fillPath(arrows, colour.lighter(160));
+    p.fillPath(dotRims, theme::table);
+    p.fillPath(dots, colour.lighter(130));
 }
 
 void TableView::paintStitches(QPainter& p, const session::TableSeam& seam, const QColor& colour) const {
     using Part = session::TableSeam::Part;
-    QColor thin = colour;
-    thin.setAlpha(150);
-    p.setPen(QPen(thin, 1.0));
-    QVector<QLineF> lines;
-    lines.reserve(static_cast<qsizetype>(seam.stitches.size()));
-    for (const auto& [from, to] : seam.stitches) lines.append(QLineF(toScreen(from), toScreen(to)));
-    p.drawLines(lines);
+    if (allStitchesShown_) {
+        QColor thin = colour;
+        thin.setAlpha(150);
+        p.setPen(QPen(thin, 1.0));
+        QVector<QLineF> lines;
+        lines.reserve(static_cast<qsizetype>(seam.stitches.size()));
+        for (const auto& [from, to] : seam.stitches) lines.append(QLineF(toScreen(from), toScreen(to)));
+        p.drawLines(lines);
+    }
     if (std::ranges::none_of(seam.parts, [](const Part& part) { return part.stretch > 0; })) return;
-    // Each stretch's number on its first part, on a side of several.
+    // Each stretch's number beside the middle of its first part, on a side of several: off the line, where an
+    // arrow may be.
     for (std::size_t i = 0; i < seam.parts.size(); ++i) {
         const Part& part = seam.parts[i];
         if (i > 0 && seam.parts[i - 1].sideB == part.sideB && seam.parts[i - 1].stretch == part.stretch) continue;
-        const QRectF box(halfway(onScreen(part.along)) - QPointF(8, 8), QSizeF(16, 16));
+        const auto [middle, ahead] = halfway(onScreen(part.along));
+        const QRectF box(middle + QPointF(-ahead.y(), ahead.x()) * 16.0 - QPointF(8, 8), QSizeF(16, 16));
         p.setPen(Qt::NoPen);
         p.setBrush(QColor(20, 21, 23, 220));
         p.drawRoundedRect(box, 3, 3);

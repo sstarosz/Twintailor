@@ -72,9 +72,12 @@ public:
             runs_.push_back(std::move(run));
         }
     }
-    Vec2 at(double share) const {
+    // At a place where one part ends and the next starts, the end of the first, or with `next` the start of the
+    // next: on the table the two may lie apart.
+    Vec2 at(double share, bool next = false) const {
         share = std::clamp(share, 0.0, 1.0);
-        const std::size_t i = std::min(static_cast<std::size_t>(std::ranges::lower_bound(ends_, share) - ends_.begin()), ends_.size() - 1);
+        const auto found = next ? std::ranges::upper_bound(ends_, share) : std::ranges::lower_bound(ends_, share);
+        const std::size_t i = std::min(static_cast<std::size_t>(found - ends_.begin()), ends_.size() - 1);
         const double from = i == 0 ? 0.0 : ends_[i - 1], span = ends_[i] - from;
         const std::vector<double>& run = runs_[i];
         const std::vector<Vec2>& line = (*along_)[i];
@@ -107,8 +110,17 @@ TableSeam tableSeamOf(const EdgeOnTable& edgeAt, const std::vector<SewnPart>& a,
     if (!whole || a.empty() || b.empty()) return seam;
     seam.links = {{along[0].front().front(), along[1].front().front()}, {along[0].back().back(), along[1].back().back()}};
     const SideOnTable first(a, along[0]), second(b, along[1]);
-    for (const double share : first.joints()) seam.links.emplace_back(first.at(share), second.at(share));
-    for (const double share : second.joints()) seam.links.emplace_back(first.at(share), second.at(share));
+    // Where a part ends and where the next starts, each to its place on the other side: one link where the two are
+    // one place on the table, two where they lie apart, as on two panels.
+    const auto link = [&](double share) {
+        for (const bool next : {false, true}) {
+            const std::pair<Vec2, Vec2> ends{first.at(share, next), second.at(share, next)};
+            const auto same = [&](const std::pair<Vec2, Vec2>& there) { return length(there.first - ends.first) < 1e-9 && length(there.second - ends.second) < 1e-9; };
+            if (std::ranges::none_of(seam.links, same)) seam.links.push_back(ends);
+        }
+    };
+    for (const double share : first.joints()) link(share);
+    for (const double share : second.joints()) link(share);
     double longer = 0.0;
     for (const std::vector<SewnPart>* side : {&a, &b}) {
         double sum = 0.0;

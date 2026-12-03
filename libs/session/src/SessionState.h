@@ -55,6 +55,7 @@ struct Session::State {
     std::unique_ptr<Simulation> simulation;
     Simulation::News cloth;
     bool simulating = false;
+    std::optional<std::uint64_t> playedAt;  // the state of the history that Play last made
     std::vector<Placed> clothPlaced;  // where each panel stood the last time the cloth was told
     BodyInUse bodyInUse;
     struct Held {

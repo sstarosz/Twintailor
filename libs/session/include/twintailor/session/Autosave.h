@@ -79,6 +79,7 @@ private:
     };
     std::optional<Versions> copied_;   // what the latest copy is of
     std::uint64_t atRest_ = 0;         // the scene's version when the cloth was last at rest
+    std::uint64_t documentAtRest_ = 0;  // and the document's
     std::optional<double> changedAt_;  // since when something has not been copied
     std::optional<double> retryAt_;    // after a failure: not before then
     // The avatar file of the latest copy. Empty: the next copy writes one.

@@ -31,8 +31,9 @@ struct TableSeam {
     SeamId seam;
     std::vector<Part> parts;  // the first side's in order, then the second's: those whose edge is there
     // Between the places that meet: the two starts, the two ends, and where a
-    // part ends on either side, to its place on the other. None while the seam is
-    // broken.
+    // part ends and where the next starts on either side, to its place on the
+    // other; one link where those two are one place on the table. None while the
+    // seam is broken.
     std::vector<std::pair<Vec2, Vec2>> links;
     // Stitch lines: between the places of the two sides that are sewn together,
     // about every 2 cm along the longer side, each at the same share of both

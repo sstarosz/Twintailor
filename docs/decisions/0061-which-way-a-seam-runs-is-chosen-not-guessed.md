@@ -24,10 +24,14 @@ could not be seen, a seam could not be changed once it was made, and part of an 
 - **The user chooses which way every stretch runs, and sees it.** Two tools: **Sew** (S), one edge to one
   edge in two clicks, and **Sew several** (Shift+S), the edges of one side in order, Enter, those of the
   other, Enter. A click takes an edge from the end nearer the pointer; a press dragged along the outline takes
-  only what it passes, past corners too, the way it went. Arrows along every seam and a dot at each side's
-  start show which way it runs; stitch lines (about every 2 cm, at the same share of both sides) show what is
-  sewn to what for the seam under the pointer, the selected ones and the one being made, and for every seam
-  with View > All stitch lines. The preview of a seam being made is drawn by the same code as a made one.
+  only what it passes, past corners too, the way it went. Arrows along every seam (light, with a dark rim, over
+  the light of the seam under the pointer) and a dot at each side's start show which way it runs; a dashed line
+  from the start and the end of each sewn edge to the place it meets on the other side shows what is sewn to
+  what. Stitch lines about every 2 cm show only with View > All stitch lines: in the first build they showed for
+  the seam under the pointer, the selected ones and the one being made, and the owner found them too many to
+  read, and a seam to a front and a back unclear without a line at the start of each edge. Ctrl+Z takes back
+  the last edge chosen before it undoes the pattern. The preview of a seam being made is drawn by the same
+  code as a made one.
 - **A seam is changed after it is made**, each change one undo step (`SetSeam`): on one selected seam a click
   on an arrow turns that stretch round, and the ring at a stretch's end is dragged along the outline; Shift+S
   opens the seam in Sew several with both sides chosen.

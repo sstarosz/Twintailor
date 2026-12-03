@@ -284,6 +284,7 @@ std::vector<const session::TableSeam*> TableView::stitchedSeams() const {
 
 std::vector<std::pair<Vec2, Vec2>> TableView::stitchLines() const {
     std::vector<std::pair<Vec2, Vec2>> lines;
+    if (!allStitchesShown_) return lines;
     for (const session::TableSeam* seam : stitchedSeams()) lines.insert(lines.end(), seam->stitches.begin(), seam->stitches.end());
     if (const std::optional<session::TableSeam> preview = sewPreview()) lines.insert(lines.end(), preview->stitches.begin(), preview->stitches.end());
     return lines;

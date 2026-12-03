@@ -389,7 +389,7 @@ void MainWindow::refresh() {
     }
     table_->choose(choice);
     if (choice) table_->setFocus();  // so Esc reaches it
-    shelf_->undo()->setEnabled(session_.editor().canUndo());
+    shelf_->undo()->setEnabled(session_.editor().canUndo() || table_->sewing());
     shelf_->redo()->setEnabled(session_.editor().canRedo());
     if (bodyAction_) bodyAction_->setChecked(session_.bodyPresent());  // as the file that was opened has it
     if (seeThroughAction_) seeThroughAction_->setChecked(session_.bodySeeThrough());
