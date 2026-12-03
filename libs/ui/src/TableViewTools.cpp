@@ -482,13 +482,14 @@ void TableView::paintTool(QPainter& p) const {
     }
     // The selected seam's end dots, as rings to take hold of; while one is dragged, the seam as it will be, and the
     // length of the stretch whose end it is by the pointer.
-    if (const std::optional<Seam> held = seamAsHeld(); held && preview) {
+    if (const std::optional<Seam> held = seamAsHeld(); held && preview && endHeld_) {
         p.setPen(QPen(theme::selected, 4, Qt::SolidLine, Qt::RoundCap));
         for (const session::TableSeam::Part& part : preview->parts) p.drawPolyline(onScreen(part.along));
-        const std::vector<SeamStretch>& side = endHeld_->handle.sideB ? held->b : held->a;
-        if (const Drawn* d = drawnOf(side[endHeld_->handle.stretch].panel)) {
+        const SeamHandle& handle = endHeld_->handle;
+        const SeamStretch& stretch = (handle.sideB ? held->b : held->a)[handle.stretch];
+        if (const Drawn* d = drawnOf(stretch.panel)) {
             p.setPen(theme::offered);
-            p.drawText(pointer_ + QPointF(14, 22), QString::fromStdString(formatValue(lengthOf(d->pattern, side[endHeld_->handle.stretch]), Unit::Length)));
+            p.drawText(pointer_ + QPointF(14, 22), QString::fromStdString(formatValue(lengthOf(d->pattern, stretch), Unit::Length)));
         }
     } else {
         p.setPen(QPen(theme::selected, 1.5));
