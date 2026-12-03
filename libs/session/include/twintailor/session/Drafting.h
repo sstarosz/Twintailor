@@ -190,6 +190,14 @@ struct SewEdges {
     PanelEdge a, b;
     double aAlong = 0.0, bAlong = 1.0;
 };
+// Edges chosen on the table with the Sew tool, three or more: the first half are one side of a seam and the
+// second half the other, each side chosen along the seam from the same end. The first of one is sewn to the
+// first of the other, and so on, each as pieces lying side by side meet (start to end), as one undo step. A
+// leg shaped by points has several edges on a side; a band sewn to several panels has one piece for each.
+// Refused, with why, for an odd number, an edge chosen twice, or a pair that is sewn already: none is sewn.
+struct SewChain {
+    std::vector<PanelEdge> edges;
+};
 // Whether such a seam sews start to start (Seam::reversed): both clicks were in
 // the same half of their edges. A view shows it before the second click.
 bool sewsReversed(double aAlong, double bAlong);
@@ -293,7 +301,7 @@ struct PlaceAgain {
 struct CancelDrag {};
 
 using Gesture = std::variant<SelectPanel, MovePanel, MoveCorner, MoveHandle, DrawRect, DrawCircle, PlaceRing, BendEdge, BendLineAt, MoveLineBend,
-                             DrawLine, EditLineLength, CutAway, SplitAt, MirrorAcross, NameLength, EditLength, UseShapeLength, RotatePanel, SelectCorners, SewEdges, AddPointOn,
+                             DrawLine, EditLineLength, CutAway, SplitAt, MirrorAcross, NameLength, EditLength, UseShapeLength, RotatePanel, SelectCorners, SewEdges, SewChain, AddPointOn,
                              ScalePanel, MoveInSpace, TurnInSpace, AddBeside, DeletePanel, DeleteSelection, CopySelection, DuplicateSelection, PastePanel, SelectPanels,
                              SewAsSource, SelectEdges, SelectSeams, ChooseMode, MeasureAt, PlaceAgain, CancelDrag>;
 
@@ -397,6 +405,7 @@ private:
     Outcome on(Session&, const MirrorAcross&);
     Outcome on(Session&, const NameLength&);
     Outcome on(Session&, const SewEdges&);
+    Outcome on(Session&, const SewChain&);
     Outcome on(Session&, const EditLength&);
     Outcome on(Session&, const EditLineLength&);
     Outcome on(Session&, const UseShapeLength&);

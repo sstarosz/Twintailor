@@ -58,7 +58,11 @@ What comes next is in the [roadmap](../ROADMAP.md).
 
 ## Seams
 
-- Seams join whole edges, one to one.
+- Seams join whole edges, one to one. Several edges to several are sewn as a chain (the Sew tool's key on four or
+  more selected edges): the first half of the chosen edges to the second half, in the order chosen, from
+  the same end of each side; a box takes edges in no order that can be relied on, so they are Shift-clicked. A chain
+  does not guess the ends: twist a seam that has the wrong ones. One long edge cannot be sewn to several short
+  ones without being divided by points first (#98).
 - An instance's seams are copied when it is made, or by "Sew as source"; they
   do not follow later changes: a seam removed, reversed, switched off or moved on the source
   stays as it was on the instances. A plain and a mirrored instance are never
@@ -255,8 +259,13 @@ What comes next is in the [roadmap](../ROADMAP.md).
   sides that share it; to name one side alone, give it "Edge only" first.
 - A length that is a parameter's name is changed only as that parameter: on the table it cannot be given a
   plain number again (do it in its layer, in the Attribute Editor). The corners at its ends are not dragged.
-- One panel cannot yet follow another panel's edges (a collar as long as the neckline, a sleeve's cap as long
-  as the armholes); that comes with the band along an edge.
+- One panel follows another's edges only by a shared name (a band as long as `waist + 1 cm`; see "A band along
+  edges" in the user guide), made by hand: name each edge, type the band's length, divide its edge with points,
+  and sew a chain. There is no tool that makes a band in one go. An edge whose length comes from its shape (a free
+  curve, a dragged corner) cannot be named, so a band cannot follow it; the sleeve cap and the curved neckline of a
+  shirt wait for that. A later layer that changes the edge (a cut, a scale) leaves its name as it was, so the
+  band keeps following the name and not the edge: the edge's label shows its real length. A band that
+  keeps its width along a curved edge is not there.
 - The lengths of every edge are drawn for all panels at rest; with very many edges they may crowd, and one
   that would lie over another label is left out. They are left out while a drag moves something. A line's
   length is shown for the chosen panel only. Painting them makes the table about half a millisecond slower

@@ -25,6 +25,33 @@ Outcome Drafting::on(Session& session, const SewEdges& g) {
     return outcome;
 }
 
+Outcome Drafting::on(Session& session, const SewChain& g) {
+    Outcome outcome;
+    const Document& doc = session.document();
+    const std::size_t each = g.edges.size() / 2;
+    if (g.edges.size() % 2 != 0 || each == 0) {
+        refuse(outcome, "A chain sews one side to the other: choose as many edges on the second side as on the first, then press Sew again.");
+        return outcome;
+    }
+    for (std::size_t i = 0; i < g.edges.size(); ++i)
+        if (!doc.contains(g.edges[i].panel)) return outcome;
+        else if (std::ranges::contains(std::span(g.edges).first(i), g.edges[i])) {
+            refuse(outcome, "An edge can be chosen once. Choose each edge of the two sides once, then press Sew again.");
+            return outcome;
+        }
+    const Edit all = session.begin();  // however many, one undo step, and none if one is refused
+    for (std::size_t i = 0; i < each; ++i)
+        if (const auto sewn = session.run(all, AddSeam{Seam{.a = g.edges[i], .b = g.edges[each + i]}}); !sewn) {
+            session.cancel(all);
+            refuse(outcome, std::format("Nothing was sewn. Pair {} of {}: {}", i + 1, each, sewn.error()));
+            return outcome;
+        }
+    session.commit(all);
+    selection.edges.clear();  // the seams are what is there now
+    outcome.notice = std::format("Sewn: {} seams, the first edge of one side to the first of the other, and so on. If the wrong ends meet, press 4, click a seam and twist it on its card.", each);
+    return outcome;
+}
+
 void Drafting::draw(Session& session, const AddPanel& command, Outcome& outcome) {
     const auto made = session.run(command);
     if (taken(made, outcome)) selection = {made->panel, {}, {}};

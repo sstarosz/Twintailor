@@ -111,6 +111,31 @@ top keeps the width (until `hem` changes, both are as long as before). Measure o
 already says so and makes no second one. The corners at the ends of a named edge are not dragged: the help line says to double-click the
 length. With no edge selected, Measure is the tape for the body (above).
 
+## A band along edges
+
+A waistband, a cuff, a collar stand or a stocking's top band is a rectangle that is as long as the edges
+it is sewn to. It follows them by sharing their names, so there is nothing new to learn:
+
+1. Name each edge it goes on: the edge mode (3), the edge, **Measure** (T), a name such as `waist`.
+2. Draw a Rectangle for the band. Double-click its length and type a formula over the names:
+   `waist + 1.5 cm`, with `1.5 cm` of ease. Double-click its height and type the band's width.
+3. Sew the band's edge to the edge it goes on with the Sew tool (S).
+
+Change `waist` in Parameters, or double-click the edge's length on the table, and the edge and the band
+change together. Neither edge is locked more than any named length is (above).
+
+**Along several edges** (a collar stand along the neckline of a front and a back): name each edge
+(`front_neck`, `back_neck`), make the band `front_neck + back_neck + 1 cm` long, and add a point on the band's
+long edge (the Point tool) so that it has one piece for each edge. In that point's layer, type where it lies
+as a formula, `front_neck / (front_neck + back_neck)`: it stays where the two edges meet when they change. Then, in the
+edge mode, choose the edges they go on, in order, and then the band's pieces in the same order (Shift adds),
+and press S: each is sewn to its own, in one undo step. Choose each side from the same end; a seam that has the
+wrong ends meeting is twisted on its card.
+
+It does not follow an edge whose length comes from its shape (a free curve, an armhole dragged by hand): that
+cannot be named and driven. The band is made by hand for now; a tool that makes it in one go is
+a follow-up.
+
 ## What it does
 
 ### Patterns
@@ -355,6 +380,10 @@ length. With no edge selected, Measure is the tape for the body (above).
 - **Selected edges** are thick and amber on the table, on one panel or on
   several. With two selected, the Sew tool's key (S) sews them as pieces lying
   side by side meet; if the wrong ends meet, twist the seam on its card. With
+  four or more (an even number), S sews a chain: the first half are one side
+  and the second half the other, each chosen along the seam from the same end,
+  and the first of one is sewn to the first of the other, and so on, as one undo
+  step (see "A band along edges" below). With
   one selected, V curves it and shows its handles, M mirrors the panel across
   it (a straight edge), and the Length tool on the shelf opens its length to
   type. Delete does not remove an edge.

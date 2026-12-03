@@ -119,6 +119,7 @@ std::optional<Gesture> Drafting::onSelectedEdges(const Result& shapes) const {
     for (const PanelEdge& edge : selection.edges)
         if (there(shapes, edge)) edges.push_back(edge);
     if (tool == Tool::Sew && edges.size() == 2) return SewEdges{edges[0], edges[1]};
+    if (tool == Tool::Sew && edges.size() > 2) return SewChain{std::move(edges)};
     if (edges.size() != 1) return std::nullopt;
     const auto [panel, edge] = edges.front();
     if (tool == Tool::Curve) return BendEdge{panel, edge};

@@ -7169,3 +7169,37 @@ TEST_CASE("every edge shows its length, in every mode; in the edge mode the sele
     EXPECT(w.table()->edgeLabels().empty(), "with Lengths on the table off, the other panels show none");
     w.table()->setLengthsShown(true);
 }
+
+TEST_CASE("edges of one side chosen in order, then those of the other, are sewn in a chain when Sew is chosen; one undo takes them all", "[qt]")
+{
+    // Two skirt panels side by side and a band above them, its lower edge divided where they meet.
+    Window w;
+    Document doc;
+    const PanelId left = doc.add(Panel{.name = "left"});
+    const OpRef<Rect> leftRect = doc.add(left, Rect{.width = 30_cm, .height = 40_cm});
+    const PanelId right = doc.add(Panel{.name = "right", .at = {50, 0}});
+    const OpRef<Rect> rightRect = doc.add(right, Rect{.width = 30_cm, .height = 40_cm});
+    const PanelId band = doc.add(Panel{.name = "band", .at = {0, 60}});
+    const OpRef<Rect> bandRect = doc.add(band, Rect{.width = 80_cm, .height = 10_cm});
+    const OpRef<AddPoint> meet = doc.add(band, AddPoint{.at = {bandRect.bottom(), 0.5}});
+    w.window.open(std::move(doc), "band");
+    w.window.tick();
+    TableView* table = w.window.table();
+    const auto at = [&](double x, double y) { return table->toScreen({x, y}); };
+
+    w.window.shelf()->action(session::SelectionMode::Edge)->trigger();
+    click(table, at(15, 40));                         // the left skirt's top
+    click(table, at(65, 40), Qt::ShiftModifier);      // the right skirt's top
+    click(table, at(20, 60), Qt::ShiftModifier);      // the band's first piece
+    click(table, at(60, 60), Qt::ShiftModifier);      // and its second
+    REQUIRE(w.window.selectedEdges().size() == 4);
+    w.window.shelf()->action(Tool::Sew)->trigger();
+
+    REQUIRE(w.window.session().document().seams().size() == 2);
+    const Document& made = w.window.session().document();
+    EXPECT((made.get(made.seams()[0]).a == PanelEdge{left, leftRect.top()} && made.get(made.seams()[0]).b == PanelEdge{band, bandRect.bottom()}), "the first of one side is sewn to the first of the other");
+    EXPECT((made.get(made.seams()[1]).a == PanelEdge{right, rightRect.top()} && made.get(made.seams()[1]).b == PanelEdge{band, meet.after(bandRect.bottom())}), "and the second to the second");
+    EXPECT((w.window.helpLine().contains("Sewn: 2 seams") && w.window.selectedEdges().empty()), "the help line says how many, and the edges are let go");
+    w.window.shelf()->undo()->trigger();
+    EXPECT(w.window.session().document().seams().empty(), "one undo takes both seams");
+}

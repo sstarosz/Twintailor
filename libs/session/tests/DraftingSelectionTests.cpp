@@ -474,3 +474,22 @@ TEST_CASE("Measure with one edge selected names its length; an edge named alread
     session.undo();
     EXPECT(session.document().parameters().empty(), "undo takes the length's naming and its name away in one step");
 }
+
+TEST_CASE("with the Sew tool, three or more selected edges are a chain; two are a seam; one waits for the second click")
+{
+    Row row;
+    const OpRef<Rect> a(row.doc.operations(row.a)[0]), b(row.doc.operations(row.b)[0]);
+    Session session(row.doc, Threading::OneStepPerAdvance);
+    Drafting drafting;
+    drafting.handle(session, ChooseMode{SelectionMode::Edge});
+    drafting.use(Tool::Sew);
+    const std::vector<PanelEdge> chosen{{row.a, a.right()}, {row.a, a.top()}, {row.b, b.left()}, {row.b, b.top()}};
+    drafting.handle(session, SelectEdges{{chosen[0]}});
+    EXPECT(!drafting.onSelectedEdges(session.editor().shapes()), "one edge waits");
+    drafting.handle(session, SelectEdges{{chosen[1]}, Pick::Add});
+    EXPECT((std::holds_alternative<SewEdges>(*drafting.onSelectedEdges(session.editor().shapes()))), "two are a seam");
+    drafting.handle(session, SelectEdges{{chosen[2], chosen[3]}, Pick::Add});
+    const std::optional<Gesture> act = drafting.onSelectedEdges(session.editor().shapes());
+    REQUIRE((act && std::holds_alternative<SewChain>(*act)));
+    EXPECT((std::get<SewChain>(*act).edges == chosen), "a chain keeps the edges in the order they were chosen");
+}
