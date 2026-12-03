@@ -69,7 +69,8 @@ struct MoveCurveHandle {
     std::expected<Done, std::string> apply(Document& doc, const Result& before) const;
 };
 
-// A corner added on an edge (an AddPoint layer), splitting it in two.
+// A corner added on an edge (an AddPoint layer), splitting it in two. A seam over
+// the edge passes the new corner: it stays whole, its ends where they were.
 struct AddCorner {
     static constexpr std::string_view logName = "AddCorner";
 
@@ -78,7 +79,6 @@ struct AddCorner {
 
     struct Done {
         CornerRef corner;
-        bool splitsSeam = false;  // the edge was sewn: its seam now sews only the part before the corner
     };
     static constexpr ChangeRules rules() { return {.ifItBreaks = IfItBreaks::Allow}; }
     std::expected<Done, std::string> apply(Document& doc, const Result& before) const;
@@ -92,7 +92,7 @@ using LineEnd = std::variant<CornerRef, EdgePoint, Vec2>;
 
 // An internal line between two places: one LineBetween layer, after an AddPoint layer
 // for each end on an edge. Refused across the mirror of a symmetric panel, and for a
-// place inside a mirrored panel.
+// place inside a mirrored panel. A seam over an edge that gets a corner stays whole.
 struct AddLine {
     static constexpr std::string_view logName = "AddLine";
 
@@ -101,7 +101,6 @@ struct AddLine {
 
     struct Done {
         OpRef<LineBetween> line;
-        bool splitsSeam = false;  // an end was made on a sewn edge: its seam now sews only the part before the corner
     };
     static constexpr ChangeRules rules() { return {.ifItBreaks = IfItBreaks::Allow}; }
     std::expected<Done, std::string> apply(Document& doc, const Result& before) const;

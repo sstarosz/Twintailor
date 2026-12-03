@@ -121,8 +121,6 @@ Outcome Drafting::on(Session& session, const AddPointOn& g) {
     if (!taken(added, outcome)) return outcome;
     show(session.document(), g.panel);
     if (mode_ == SelectionMode::Corner) selection.corners = {{g.panel, added->corner}};
-    if (added->splitsSeam)
-        outcome.notice = "This edge was sewn: the seam now sews only the part before the new point. Sew the part after it too, if it should be sewn.";
     return outcome;
 }
 
@@ -131,9 +129,7 @@ Outcome Drafting::on(Session& session, const DrawLine& g) {
     const Document& doc = session.document();
     if (!doc.contains(g.panel)) return outcome;
     show(doc, g.panel);
-    const auto drawn = session.run(AddLine{g.panel, lineEnd(doc, g.panel, g.from), lineEnd(doc, g.panel, g.to)});
-    if (taken(drawn, outcome) && drawn->splitsSeam)
-        outcome.notice = "An end of the line is on an edge that was sewn: the seam now sews only the part before the new corner. Sew the part after it too, if it should be sewn.";
+    taken(session.run(AddLine{g.panel, lineEnd(doc, g.panel, g.from), lineEnd(doc, g.panel, g.to)}), outcome);
     return outcome;
 }
 

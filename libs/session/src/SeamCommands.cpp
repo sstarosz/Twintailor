@@ -10,10 +10,6 @@ bool sewn(const Document& doc, PanelId panel) {
     return std::ranges::any_of(doc.seams(), [&](SeamId id) { return doc.get(id).sews(panel); });
 }
 
-bool sewn(const Result& shapes, const PanelEdge& edge) {
-    return std::ranges::any_of(shapes.seams, [&](const SeamResult& seam) { return seam.sews(edge); });
-}
-
 namespace {
 
 // The seam of the document, other than `except`, that sews what `seam` sews; none if there is none.

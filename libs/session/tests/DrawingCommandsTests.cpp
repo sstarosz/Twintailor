@@ -102,21 +102,50 @@ TEST_CASE("a curve's handle is moved by as much on the table; the preview of a d
     EXPECT((!none && !none.error().empty()), "an edge that is no curve has no handle to move, and it says so");
 }
 
-TEST_CASE("a corner is added on the drawn side of a symmetric panel; it says when it splits a seam")
+// #96
+TEST_CASE("a corner is added on the drawn side of a symmetric panel; a seam over the edge passes it and stays whole")
 {
     Half half;
     const PanelId other = half.doc.add(Panel{.name = "other", .at = {40, 0}});
     const OpRef<Rect> otherRect = half.doc.add(other, Rect{.width = 10_cm, .height = 20_cm});
-    half.doc.add(Seam::between({half.panel, half.rect.right()}, {other, otherRect.left()}));
+    const SeamId seam = half.doc.add(Seam::between({half.panel, half.rect.right()}, {other, otherRect.left()}));
     Editor editor(half.doc);
 
     const auto plain = editor.run(AddCorner{other, {otherRect.top(), 0.5}});
-    EXPECT((plain && !plain->splitsSeam), "an edge that is not sewn");
+    EXPECT((plain && editor.document().get(seam) == half.doc.get(seam)), "a corner on an edge that is not sewn leaves the seam as it was");
     const auto sewn = editor.run(AddCorner{half.panel, {half.fold.image(half.rect.right()), 0.25}});
     REQUIRE(sewn.has_value());
-    EXPECT((sewn->splitsSeam), "the sewn edge");
     const AddPoint& point = std::get<AddPoint>(editor.document().get(sewn->corner.op));
     EXPECT((point.at.edge == half.rect.right() && asNumber(point.at.along) == 0.75), "on the original edge, which runs the other way");
+    const Seam& whole = editor.document().get(seam);
+    const EdgeRef after = OpRef<AddPoint>(sewn->corner.op).after(half.rect.right());
+    EXPECT((whole.a.front().from == OnEdge{half.rect.right(), 0.0} && whole.a.front().to == OnEdge{after, 1.0}), "its stretch runs over both pieces");
+    const SeamResult& result = editor.shapes()[seam];
+    EXPECT((result.sewn() && std::abs(result.lengthA - 20.0) < 1e-6 && std::abs(result.lengthB - 20.0) < 1e-6), "and sews the whole edge, as before");
+    EXPECT((partsOf(editor.shapes()[half.panel], whole.a.front()).size() == 2), "in two parts, one each side of the new corner");
+    EXPECT((editor.undo() && editor.document().get(seam) == half.doc.get(seam)), "one undo takes the corner and the change of the seam back");
+}
+
+TEST_CASE("a corner or a line's end on a sewn part of an edge keeps the part's ends where they were")
+{
+    Box start;
+    const PanelId other = start.doc.add(Panel{.name = "other", .at = {40, 0}});
+    const OpRef<Rect> otherRect = start.doc.add(other, Rect{.width = 20_cm, .height = 10_cm});
+    // The middle 10 cm of the box's bottom, from 5 cm to 15 cm, sewn to the other's top.
+    const SeamId seam = start.doc.add(Seam{.a = {{start.panel, {start.rect.bottom(), 0.25}, {start.rect.bottom(), 0.75}, true}},
+                                           .b = {{other, {otherRect.top(), 0.25}, {otherRect.top(), 0.75}, true}}});
+    Editor editor(start.doc);
+    const auto added = editor.run(AddCorner{start.panel, {start.rect.bottom(), 0.5}});
+    REQUIRE(added.has_value());
+    const EdgeRef after = OpRef<AddPoint>(added->corner.op).after(start.rect.bottom());
+    const SeamStretch& stretch = editor.document().get(seam).a.front();
+    EXPECT((stretch.from == OnEdge{start.rect.bottom(), 0.5} && stretch.to == OnEdge{after, 0.5}), "5 cm along the first half, 5 cm along the second");
+    EXPECT((std::abs(editor.shapes()[seam].lengthA - 10.0) < 1e-6), "still 10 cm");
+
+    // A line from the other panel's top, inside the sewn part, to its bottom.
+    const auto line = editor.run(AddLine{other, EdgePoint{otherRect.top(), 0.5}, EdgePoint{otherRect.bottom(), 0.5}});
+    REQUIRE(line.has_value());
+    EXPECT((std::abs(editor.shapes()[seam].lengthB - 10.0) < 1e-6 && editor.shapes()[seam].sewn()), "a line's end on it keeps it whole too");
 }
 
 TEST_CASE("a line is drawn between two points of the outline and the panel cut along it")
