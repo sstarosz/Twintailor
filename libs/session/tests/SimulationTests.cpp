@@ -3,7 +3,9 @@
 #include <algorithm>
 #include <chrono>
 #include <cmath>
+#include <cstdint>
 #include <cstdio>
+#include <memory>
 #include <thread>
 
 #include <catch2/catch_test_macros.hpp>
@@ -240,4 +242,29 @@ TEST_CASE("on its own thread, waiting for the changes gives news of what was han
 
     Simulation stepped(Threading::OneStepPerAdvance);
     stepped.waitForChanges();  // nothing to wait for: it returns
+}
+
+TEST_CASE("a drag that changes the pattern on every frame leaves the cloth no work behind: a follow the cloth has not taken yet gives way to the next")
+{
+    // A sheet fine enough that carrying the cloth over takes a while: the changes come faster than it can take them.
+    Document doc;
+    const PanelId panel = doc.add(Panel{.name = "sheet"});
+    doc.add(panel, Rect{.width = 60_cm, .height = 60_cm});
+    doc.arrange(panel, Arrangement{.placed = true, .at = {0, 100, 0}});
+    const auto mesh = std::make_shared<const sim::ClothMesh>(sim::meshOf(doc, evaluate(doc), {.particleDistance = 1_cm}));
+    Simulation simulation(Threading::OwnThread);
+    simulation.start(mesh, sim::arranged(doc, *mesh), sim::Body{});
+    simulation.waitForChanges();
+    Simulation::News news;
+    REQUIRE(simulation.fetch(news));
+    const std::uint64_t before = news.version;
+    std::shared_ptr<const sim::ClothMesh> last;
+    for (int i = 0; i < 40; ++i) {
+        last = std::make_shared<const sim::ClothMesh>(*mesh);
+        simulation.follow(last, sim::arranged(doc, *last), {});
+    }
+    simulation.waitForChanges();
+    REQUIRE(simulation.fetch(news));
+    EXPECT(news.mesh == last, "the cloth has taken the last mesh");
+    EXPECT(news.version - before < 20, "without carrying the cloth over to every one before it");
 }
