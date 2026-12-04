@@ -27,7 +27,10 @@
 // hand that takes hold of it holds the face over it. As the cloth is shown
 // (positions()), the cloth between two pleats rises from where it comes out under one's
 // fold to three layers of 1.5 mm at the next one's fold: each fold stands over the cloth
-// beside it, and nothing shown goes further in. What is hidden is not drawn (PanelMesh::covered).
+// beside it, and nothing shown goes further in. The pleats lie flat at the pleated edge,
+// sewn into what holds them there, and rise to that within 2 cm. What is hidden is lifted
+// with the face over it, its layers 1 mm apart: back under the face from the fold as deep
+// as the pleat is, and forward again to where the cloth comes out.
 //
 // Lengths are cm, time is seconds, weight is grams.
 

@@ -104,8 +104,10 @@ struct Moved {
 // the arrangement's place.
 Placement arranged(const Document& doc, const ClothMesh& cloth);
 
-// The cloth as it is drawn and exported: each point hidden in a pressed pleat stands in its fold
-// (PanelMesh::inTheFolds), so that the cloth shows no gap where a pleat folds under it.
+// The cloth as it is exported (objOf): each point hidden in a pressed pleat stands in its fold
+// (PanelMesh::inTheFolds), so that the cloth shows no gap where a pleat folds under it. Laid back
+// under the face as the cloth has it, the layers would come through the face in patches where it is
+// not flat, which the 3D view hides by sinking them and another program cannot.
 Placement standInTheFolds(const ClothMesh& cloth, Placement positions);
 
 } // namespace twintailor::sim

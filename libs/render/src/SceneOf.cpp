@@ -40,6 +40,10 @@ constexpr float threadAlpha = 0.75F;                             // many lie clo
 constexpr float seamLift = 0.5F;                             // cm
 constexpr float inactiveAlpha = 0.3F;  // a deactivated panel is seen through
 constexpr float seeThroughBodyAlpha = 0.35F;
+// cm: the cloth a pressed pleat hides lies a layer of 1.5 mm or more under the face, whose triangles do
+// not line up with its own; sunk this far, the face hides it wherever it is over it, and it is seen where
+// nothing is, as at the hem, and over the face seen from inside, which it is nearer than this.
+constexpr float hiddenSunk = 0.1F;
 
 double length3(Point a, Point b) { return length(Vec3{b.x - a.x, b.y - a.y, b.z - a.z}); }
 
@@ -363,8 +367,7 @@ Scene sceneOf(const session::Session& session, const SceneOptions& options, Body
 
     const Document& doc = session.document();
     const sim::ClothMesh& mesh = session.shownMesh();
-    // Cloth hidden in a pressed pleat stands in its fold, so that no gap shows where the pleat folds under.
-    const sim::Placement positions = sim::standInTheFolds(mesh, session.shownPositions());
+    const sim::Placement& positions = session.shownPositions();
     Lines wire{{}, {0.1F, 0.12F, 0.16F, 0.55F}};
     const std::vector<std::vector<Vec3>> normals = sim::clothNormals(mesh, positions);
     for (std::size_t i = 0; i < mesh.panels.size() && i < positions.size(); ++i) {
@@ -380,13 +383,17 @@ Scene sceneOf(const session::Session& session, const SceneOptions& options, Body
         surface.back = behind(surface.colour);
         surface.panel = panel.panel;
         surface.points = pointsOf(positions[i]);
+        surface.normals = pointsOf(normals[i]);
+        Surface hidden = surface;  // what pressed pleats hide, sunk under the face
+        hidden.sunk = hiddenSunk;
         for (const auto& t : panel.triangles) {
-            surface.triangles.insert(surface.triangles.end(), t.begin(), t.end());
+            std::vector<std::uint32_t>& into = panel.covered(t) ? hidden.triangles : surface.triangles;
+            into.insert(into.end(), t.begin(), t.end());
             if (options.mesh)
                 for (int side = 0; side < 3; ++side) wire.points.insert(wire.points.end(), {surface.points[t[side]], surface.points[t[(side + 1) % 3]]});
         }
-        surface.normals = pointsOf(normals[i]);
         scene.surfaces.push_back(std::move(surface));
+        if (!hidden.triangles.empty()) scene.surfaces.push_back(std::move(hidden));
     }
     if (options.floorGrid) addFloor(scene);
     if (!wire.points.empty()) scene.lines.push_back(std::move(wire));

@@ -68,7 +68,8 @@ struct PanelMesh {
     const EdgeParticles* along(const EdgeRef& edge) const;
     double area() const;
     // Whether a triangle is covered: a corner of it lies hidden in a pressed pleat. The
-    // cloth does not fold it by itself; it is drawn standing in the fold (standInTheFolds).
+    // cloth does not fold it by itself; the 3D view draws it under the face, sunk, and an
+    // exported file has it standing in the fold (standInTheFolds).
     bool covered(const std::array<uint32_t, 3>& triangle) const;
 };
 

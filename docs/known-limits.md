@@ -221,10 +221,12 @@ What comes next is in the [roadmap](../ROADMAP.md).
   ridges: put the hip line higher, or make the width there larger.
 - The cloth hidden in a pressed pleat follows the face over it: it does not meet the body or other
   cloth, a hand that takes hold of it holds the face, and above the hip line, where the pleats narrow,
-  it may be stretched by up to a third. In 3D and in an exported file it is drawn as a strip standing
-  in the fold, from the fold, shown 4.5 mm over the cloth beside it (three layers of 1.5 mm, thicker
-  than the 1 mm the cloth keeps), straight down to the cloth that comes out under it: the hem shows
-  that strip, not the pleat's layers, and the inside of a pressed pleat is the back of its face. The
+  it may be stretched by up to a third. Each fold is shown 4.5 mm over the cloth beside it (three
+  layers of 1.5 mm, thicker than the 1 mm the cloth keeps). In 3D the hidden layers are drawn 1 mm
+  further from the eye than they are, so that the face hides them where its triangles and theirs do
+  not line up; where the face bends sharply, a speck of them can still show through it. An exported
+  file has no such help: there the hidden cloth is a strip standing in the fold, straight down to the
+  cloth that comes out under it, so the hem of an exported skirt shows that strip, not a Z. The
   first pleat by a side, deeper than the
   face beside it, folds past the side seam in its own panel's plane, not round onto the next panel.
 - At least 1 cm of cloth shows between two folds, at the pleated edge and at the hip line, and a pleat

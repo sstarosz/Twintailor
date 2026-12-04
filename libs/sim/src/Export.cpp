@@ -56,21 +56,21 @@ std::string unitName(double cm) {
 
 } // namespace
 
-Obj objOf(const Document& doc, const ClothMesh& mesh, const Placement& drapedAt, const ObjOptions& options) {
-    const Placement positions = standInTheFolds(mesh, drapedAt);  // cloth hidden in a pressed pleat stands in its fold
+Obj objOf(const Document& doc, const ClothMesh& mesh, const Placement& positions, const ObjOptions& options) {
+    const Placement standing = standInTheFolds(mesh, positions);  // cloth hidden in a pressed pleat stands in its fold
     Obj obj;
     std::vector<std::size_t> written;  // indices into the mesh's panels
-    for (std::size_t i = 0; i < mesh.panels.size() && i < positions.size(); ++i) {
+    for (std::size_t i = 0; i < mesh.panels.size() && i < standing.size(); ++i) {
         const PanelMesh& panel = mesh.panels[i];
         if (!doc.contains(panel.panel)) continue;
         if (std::ranges::find(options.leftOut, panel.panel) != options.leftOut.end()) ++obj.leftOut;
         else if (panel.triangles.empty()) ++obj.unmeshed;
-        else if (positions[i].size() == panel.points.size()) written.push_back(i);
+        else if (standing[i].size() == panel.points.size()) written.push_back(i);
     }
     obj.panels = written.size();
 
     const UvSquare square = squareOf(doc, mesh);
-    const std::vector<std::vector<Vec3>> normals = clothNormals(mesh, positions);
+    const std::vector<std::vector<Vec3>> normals = clothNormals(mesh, standing);
     auto out = std::back_inserter(obj.text);
     // Written as the avatar's file was, so that the two line up where both are opened.
     const AvatarImport readAs = doc.avatar() ? doc.avatar()->readAs : AvatarImport{};
@@ -81,7 +81,7 @@ Obj objOf(const Document& doc, const ClothMesh& mesh, const Placement& drapedAt,
         const PanelMesh& panel = mesh.panels[i];
         const Panel& described = doc.get(panel.panel);
         std::format_to(out, "g {}\n", groupName(described.name, taken));
-        for (const Vec3& here : positions[i]) {
+        for (const Vec3& here : standing[i]) {
             const Vec3 p = inFile(readAs, here);
             std::format_to(out, "v {:.6f} {:.6f} {:.6f}\n", p.x, p.y, p.z);
         }
