@@ -18,6 +18,7 @@ std::vector<std::vector<Vec3>> clothNormals(const ClothMesh& mesh, const Placeme
         if (!placed) continue;
         sums[i].resize(panel.points.size());
         for (const auto& t : panel.triangles) {
+            if (panel.covered(t)) continue;
             const Vec3 face = cross(positions[i][t[1]] - positions[i][t[0]], positions[i][t[2]] - positions[i][t[0]]);  // its length is twice the area
             for (const std::uint32_t corner : t) sums[i][corner] = sums[i][corner] + face;
         }

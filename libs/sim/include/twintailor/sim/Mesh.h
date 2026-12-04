@@ -13,6 +13,7 @@
 
 #include <array>
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -48,10 +49,17 @@ struct PanelMesh {
     // towards the side across, before the cloth falls.
     std::vector<Pleat> pleats;
     double layerGap = 0.0;
+    // Per point, for pleats fitted to the hips by a hip line, which the cloth keeps
+    // pressed: the pleat (an index of `pleats`) it lies hidden in, between the pleat's
+    // visible fold and where it is laid on. Empty for a point that is not.
+    std::vector<std::optional<uint32_t>> pressedIn;
 
     // The particles along an edge; nullptr if the panel has no such edge.
     const EdgeParticles* along(const EdgeRef& edge) const;
     double area() const;
+    // Whether a triangle is covered: a corner of it lies hidden in a pressed pleat, so
+    // it is never seen. The 3D view, the normals and an exported file leave it out.
+    bool covered(const std::array<uint32_t, 3>& triangle) const;
 };
 
 // Two particles sewn together.

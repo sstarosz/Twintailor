@@ -5,6 +5,7 @@
 #include <cmath>
 #include <sstream>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include <catch2/catch_test_macros.hpp>
@@ -313,4 +314,19 @@ TEST_CASE("a mirrored instance placed as its source's mirror image faces the mir
     const Vec3 a = facing(read.groups[0]), b = facing(read.groups[1]);
     EXPECT((a.z > 0.5 && b.z > 0.5), "both fronts out, away from the body");
     EXPECT(length(Vec3{-a.x, a.y, a.z} - b) < 1e-4, "one the mirror image of the other");
+}
+
+TEST_CASE("cloth hidden in a pressed pleat has no faces in an OBJ: the garment is one surface outside")
+{
+    Document doc;
+    const PanelId panel = doc.add(Panel{.name = "skirt"});
+    const OpRef<Rect> rect = doc.add(panel, Rect{.width = 24_cm, .height = 20_cm});
+    doc.add(panel, Pleats{.edge = rect.top(), .count = 2, .depth = 3_cm, .hipDown = 8_cm, .hipWidth = 30_cm});
+    const Meshed made(doc);
+    const auto loaded = readObj(objOf(doc, made.mesh, made.positions).text);
+    REQUIRE(loaded.has_value());
+    const PanelMesh& flat = made.mesh.panels[0];
+    const auto seen = std::ranges::count_if(flat.triangles, [&](const auto& t) { return !flat.covered(t); });
+    EXPECT((loaded->points.size() == made.particles), "every particle is there");
+    EXPECT((std::cmp_equal(loaded->triangles.size(), seen) && loaded->triangles.size() < made.triangles), "but only the triangles that are seen");
 }

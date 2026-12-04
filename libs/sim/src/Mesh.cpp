@@ -13,6 +13,7 @@
 #include <CDT.h>
 
 #include "twintailor/core/Drawing.h"
+#include "Arranging.h"
 
 namespace twintailor::sim {
 
@@ -601,6 +602,12 @@ PanelMesh meshPanel(PanelId panel, const Pattern& pattern, const Outline& outlin
         return mesh;
     }
     if (mesh.triangles.empty()) mesh.problem = "the outline encloses no area";
+    mesh.pressedIn.resize(mesh.points.size());
+    for (std::size_t i = 0; i < mesh.points.size(); ++i)
+        for (std::size_t k = 0; k < mesh.pleats.size() && !mesh.pressedIn[i]; ++k) {
+            const PleatHere here = pleatHere(mesh.pleats[k], mesh.points[i]);
+            if (here.fitted && here.from > onALine && here.from < here.wide - onALine) mesh.pressedIn[i] = static_cast<uint32_t>(k);
+        }
     return mesh;
 }
 
@@ -609,6 +616,10 @@ PanelMesh meshPanel(PanelId panel, const Pattern& pattern, const Outline& outlin
 const EdgeParticles* PanelMesh::along(const EdgeRef& edge) const {
     const auto found = std::ranges::find(edges, edge, &EdgeParticles::edge);
     return found == edges.end() ? nullptr : &*found;
+}
+
+bool PanelMesh::covered(const std::array<uint32_t, 3>& triangle) const {
+    return std::ranges::any_of(triangle, [&](uint32_t corner) { return corner < pressedIn.size() && pressedIn[corner]; });
 }
 
 double PanelMesh::area() const {

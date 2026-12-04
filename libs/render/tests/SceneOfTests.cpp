@@ -5,6 +5,7 @@
 #include <cmath>
 #include <numbers>
 #include <thread>
+#include <utility>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -351,6 +352,23 @@ TEST_CASE("a hidden panel is not drawn while the cloth still runs; a deactivated
     REQUIRE(faded.surfaces.size() == 2);
     EXPECT((faded.surfaces[0].colour.alpha < 0.5f && faded.surfaces[0].back && faded.surfaces[0].back->alpha < 0.5f), "seen through from both sides");
     EXPECT(faded.surfaces[1].colour.alpha == 1.0f, "the active one is solid");
+}
+
+TEST_CASE("cloth hidden in a pressed pleat is not drawn: only the triangles that are seen")
+{
+    Document doc;
+    const PanelId panel = doc.add(Panel{.name = "skirt"});
+    const OpRef<Rect> rect = doc.add(panel, Rect{.width = 24_cm, .height = 20_cm});
+    doc.add(panel, Pleats{.edge = rect.top(), .count = 2, .depth = 3_cm, .hipDown = 8_cm, .hipWidth = 30_cm});
+    doc.arrange(panel, Arrangement{.placed = true, .at = {0, 100, 0}});
+    session::Session session(doc, session::Threading::OneStepPerAdvance);
+    session.update();
+    const Scene scene = sceneOf(session, {.body = false});
+    REQUIRE(scene.surfaces.size() == 1);
+    const sim::PanelMesh& mesh = session.shownMesh().panels[0];
+    const auto seen = std::ranges::count_if(mesh.triangles, [&](const auto& t) { return !mesh.covered(t); });
+    EXPECT((std::cmp_equal(scene.surfaces[0].shownTriangles().size(), seen * 3) && std::cmp_less(seen, mesh.triangles.size())),
+           "the panel's surface has the triangles that are seen, and not those a pleat hides");
 }
 
 TEST_CASE("an open seam joins each particle to the one it is sewn to, so that a twisted seam's lines cross")

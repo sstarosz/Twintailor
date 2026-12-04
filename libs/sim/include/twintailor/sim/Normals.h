@@ -15,7 +15,8 @@
 
 namespace twintailor::sim {
 
-// For every particle, the faces around it added up, weighted by their area.
+// For every particle, the faces around it added up, weighted by their area;
+// covered ones (PanelMesh::covered) are left out, since they are not seen.
 // Particles a closed stitch (see joinedWithin) pairs share theirs, so that
 // cloth is shaded across a seam as it is inside a panel; where three seams
 // meet, all of them do. Across a reversed seam the other panel's front faces

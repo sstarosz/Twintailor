@@ -418,3 +418,37 @@ TEST_CASE("a pleat's lines are sides of triangles, with particles where they mee
     };
     EXPECT((onePlace(18.0, 12.0) && onePlace(0.0, -6.0)), "both ends of a folded-away stretch are sewn to one place of the band");
 }
+
+TEST_CASE("cloth hidden in a pressed pleat knows its pleat, and the triangles at it are covered; pleats without a hip line hide nothing")
+{
+    // 24 cm at the top with two pleats 3 cm deep: at the top their cloth runs from 12 to 18 cm and from -6 to 0 cm.
+    Document doc;
+    const PanelId panel = doc.add(Panel{.name = "skirt"});
+    const OpRef<Rect> rect = doc.add(panel, Rect{.width = 24_cm, .height = 20_cm});
+    const OpRef<Pleats> pleats = doc.add(panel, Pleats{.edge = rect.top(), .count = 2, .depth = 3_cm, .hipDown = 8_cm, .hipWidth = 30_cm});
+    const ClothMesh cloth = meshOf(doc, evaluate(doc), {.particleDistance = 1_cm});
+    const PanelMesh& mesh = cloth.panels[0];
+    REQUIRE(mesh.pressedIn.size() == mesh.points.size());
+    bool known = true;
+    for (const uint32_t p : mesh.along(rect.top())->points) {
+        const double x = mesh.points[p].x;
+        const bool inFirst = x > 12.0 + 1e-9 && x < 18.0 - 1e-9, inSecond = x > -6.0 + 1e-9 && x < 0.0 - 1e-9;
+        known = known && (inFirst || inSecond ? mesh.pressedIn[p].has_value() : !mesh.pressedIn[p].has_value());
+        if (inFirst && inSecond) known = false;
+    }
+    EXPECT(known, "a particle of the top is hidden between a pleat's visible fold and where it is laid on, and not on those lines");
+    std::size_t covered = 0;
+    bool rightly = true;
+    for (const auto& t : mesh.triangles) {
+        const bool hidden = std::ranges::any_of(t, [&](uint32_t corner) { return mesh.pressedIn[corner].has_value(); });
+        rightly = rightly && mesh.covered(t) == hidden;
+        covered += mesh.covered(t) ? 1 : 0;
+    }
+    EXPECT((rightly && covered > 0 && covered < mesh.triangles.size()), "a triangle with a hidden corner is covered, and the face is not");
+
+    doc.set(pleats, &Pleats::hipDown, Expr(0_cm));
+    const ClothMesh open = meshOf(doc, evaluate(doc), {.particleDistance = 1_cm});
+    EXPECT((std::ranges::none_of(open.panels[0].pressedIn, [](const std::optional<uint32_t>& in) { return in.has_value(); }) &&
+            std::ranges::none_of(open.panels[0].triangles, [&](const auto& t) { return open.panels[0].covered(t); })),
+           "without a hip line nothing is hidden or covered");
+}

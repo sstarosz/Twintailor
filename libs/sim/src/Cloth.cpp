@@ -25,8 +25,6 @@ bool pressedPleats(const PanelMesh& panel) {
     return std::ranges::any_of(panel.pleats, [](const Pleat& pleat) { return pleatHere(pleat, pleat.start).fitted; });
 }
 
-constexpr double onALine = 1e-4;  // cm: a point this near a pleat's line is on it
-
 // Whether the straight way between two points of the flat panel crosses cloth of a
 // pressed pleat, which is folded away between them.
 bool crosses(const Pleat& pleat, Vec2 a, Vec2 b) {
@@ -34,16 +32,6 @@ bool crosses(const Pleat& pleat, Vec2 a, Vec2 b) {
     if (!atA.fitted) return false;
     const double low = std::min(atA.from, atB.from), high = std::max(atA.from, atB.from);
     return low < std::min(atA.wide, atB.wide) - onALine && high > onALine;
-}
-
-// The pressed pleat a point of the flat panel is hidden in when it is folded: inside
-// its cloth, past its visible fold and short of where it is laid on.
-std::optional<std::size_t> hiddenIn(const PanelMesh& panel, Vec2 point) {
-    for (std::size_t k = 0; k < panel.pleats.size(); ++k) {
-        const PleatHere here = pleatHere(panel.pleats[k], point);
-        if (here.fitted && here.from > onALine && here.from < here.wide - onALine) return k;
-    }
-    return std::nullopt;
 }
 
 // How far a point is from a triangle, and its share of each corner: inside, the
@@ -96,7 +84,7 @@ Cloth::Cloth(const ClothMesh& mesh, const Placement& start, Fabric fabric) : fab
         std::vector<std::optional<std::size_t>> hidden(panel.points.size());
         for (std::size_t i = 0; i < panel.points.size(); ++i) {
             worn_.push_back(pressing ? laidFolded(panel.pleats, panel.points[i], layer).at : panel.points[i]);
-            if (pressing) hidden[i] = hiddenIn(panel, panel.points[i]);
+            if (i < panel.pressedIn.size()) hidden[i] = panel.pressedIn[i];
             hidden_.push_back(hidden[i] ? 1 : 0);
         }
         std::vector<std::vector<Laid>> foldedBy(panel.pleats.size());

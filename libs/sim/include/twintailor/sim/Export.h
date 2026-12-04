@@ -8,7 +8,8 @@
 // Each panel is a group (`g`) named after it, with its own particles: `v` where
 // they are in space, `vt` their place in the flat pattern, and `vn` the cloth's
 // normals (sim::clothNormals), smooth across closed seams. Faces run
-// counter-clockwise seen from the panel's front.
+// counter-clockwise seen from the panel's front; cloth hidden in a pressed pleat
+// has none (PanelMesh::covered), so the garment is one surface outside.
 //
 // `v` and `vn` are in the units and axes of the avatar's file (the document's
 // Avatar::readAs undone), so that garment and body line up where both are

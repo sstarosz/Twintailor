@@ -93,7 +93,7 @@ Obj objOf(const Document& doc, const ClothMesh& mesh, const Placement& positions
             std::format_to(out, "vn {:.6f} {:.6f} {:.6f}\n", n.x, n.y, n.z);
         }
         for (const auto& t : panel.triangles)
-            std::format_to(out, "f {0}/{0}/{0} {1}/{1}/{1} {2}/{2}/{2}\n", first + t[0], first + t[1], first + t[2]);
+            if (!panel.covered(t)) std::format_to(out, "f {0}/{0}/{0} {1}/{1}/{1} {2}/{2}/{2}\n", first + t[0], first + t[1], first + t[2]);
         first += panel.points.size();
     }
     return obj;

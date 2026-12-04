@@ -42,6 +42,8 @@ struct PleatHere {
 };
 PleatHere pleatHere(const Pleat& pleat, Vec2 point);
 
+inline constexpr double onALine = 1e-4;  // cm: a point this near a pleat's line is on it
+
 // A flat point as the panel is worn with its pleats in: where it lies, and how far
 // behind the face. Each pleat is pressed at the pleated edge, its cloth laid back
 // under the face a layer `gap` behind it and forward again two layers behind; it

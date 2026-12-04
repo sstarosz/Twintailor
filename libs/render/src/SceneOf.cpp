@@ -380,6 +380,7 @@ Scene sceneOf(const session::Session& session, const SceneOptions& options, Body
         surface.panel = panel.panel;
         surface.points = pointsOf(positions[i]);
         for (const auto& t : panel.triangles) {
+            if (panel.covered(t)) continue;
             surface.triangles.insert(surface.triangles.end(), t.begin(), t.end());
             if (options.mesh)
                 for (int side = 0; side < 3; ++side) wire.points.insert(wire.points.end(), {surface.points[t[side]], surface.points[t[(side + 1) % 3]]});
