@@ -59,7 +59,7 @@ public:
     void showProblem(const QString& problem);
     QString problem() const;
     // Marks the kind the pleats have, without saying it was chosen: a choice that was refused goes back.
-    void showKind(Pleats::Kind kind);
+    void showKind(Pleats::Kind kind) const;
     // The pleats being set, while the card is open.
     const std::optional<session::Outcome::PleatsField>& what() const { return what_; }
     ValueField* countField() const { return count_; }

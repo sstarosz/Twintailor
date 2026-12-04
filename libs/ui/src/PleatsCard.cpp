@@ -161,7 +161,7 @@ void PleatsCard::showProblem(const QString& problem) {
 
 QString PleatsCard::problem() const { return problem_->text(); }
 
-void PleatsCard::showKind(Pleats::Kind kind) { kindButton(kind)->setChecked(true); }
+void PleatsCard::showKind(Pleats::Kind kind) const { kindButton(kind)->setChecked(true); }
 
 void PleatsCard::keep() {
     if (!what_ || !problem_->text().isEmpty()) return;  // what is typed does not work yet: it stays

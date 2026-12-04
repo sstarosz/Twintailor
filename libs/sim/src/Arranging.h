@@ -20,6 +20,6 @@ Vec2 onTable(const Panel& panel, Vec2 own);
 // pleats pressed under their faces at the pleated edge and opening towards the side
 // across, bent by the wrap, rolled, tilted, turned and put at the arrangement's place.
 // Each height of a pleated panel is laid about its own middle, its pleats opening to both sides.
-std::vector<Vec3> arrangedPanel(const Arrangement& in, const PanelMesh& mesh);
+std::vector<Vec3> arrangedPanel(const Arrangement& in, const PanelMesh& flat);
 
 } // namespace twintailor::sim

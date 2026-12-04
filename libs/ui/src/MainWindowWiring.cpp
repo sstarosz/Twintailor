@@ -351,7 +351,7 @@ void MainWindow::connectParts() {
         say({});
     });
     // Pleats just added are set on their card in the same undo step: kept as they are, or taken back whole.
-    PleatsCard* pleats = table_->pleatsCard();
+    const PleatsCard* pleats = table_->pleatsCard();
     connect(pleats, &PleatsCard::edited, this, [this](FieldId id, const QString& text) { setPleats(id, text); });
     connect(pleats, &PleatsCard::kindChosen, this, [this](Pleats::Kind kind) { setPleatKind(kind); });
     connect(pleats, &PleatsCard::kept, this, [this] {
