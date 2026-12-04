@@ -186,9 +186,12 @@ length. With no edge selected, Measure is the tape for the body (above).
   where the panel is that wide, and stay so to the hem; their lines bend there. A front 33 cm at the
   waist with 12 pleats 3 cm deep, 18 cm down and 45 cm wide there: each pleat hides (105 - 45) / 12 =
   5 cm there, 2.5 cm deep. With a hip line the pleats are pressed in 3D: shut from the waist to the
-  hem, the cloth under each face lying against it, and they stay so as the cloth moves. The 3D
-  view and an exported file show the cloth that is seen, each fold standing over the cloth beside it
-  by the pleat's layers; what a pressed pleat hides is not drawn. With none
+  hem, the cloth under each face lying against it, and they stay so as the cloth moves. In the 3D
+  view and an exported file each fold stands over the cloth beside it by the pleat's layers, and the
+  cloth a pressed pleat hides is drawn standing in the fold, from the fold down to the cloth that
+  comes out under it, so that the skirt has no gap there. At least 1 cm of cloth shows between two
+  folds, at the edge and at the hip line, and a pleat is at least 0.5 cm deep: closer folds would make
+  the cloth too fine to drape, and the layer says what to change. With none
   (0 cm down) a pleated panel starts with its pleats pressed flat at the pleated edge, opening evenly
   until they lie flat at the side across, and then falls as it will.
   The Pleated skirt sample (File > Samples) is made this way: a front and a back, each half the

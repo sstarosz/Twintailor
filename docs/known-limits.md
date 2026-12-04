@@ -221,11 +221,15 @@ What comes next is in the [roadmap](../ROADMAP.md).
   ridges: put the hip line higher, or make the width there larger.
 - The cloth hidden in a pressed pleat follows the face over it: it does not meet the body or other
   cloth, a hand that takes hold of it holds the face, and above the hip line, where the pleats narrow,
-  it may be stretched by up to a third. It is not drawn in 3D nor exported: the inside of a pressed
-  pleat is the back of its face, and under each fold, which is shown standing 4.5 mm over the cloth
-  beside it (three layers of 1.5 mm, thicker than the 1 mm the cloth keeps), there is a step one can
-  see into from the side. The first pleat by a side, deeper than the
+  it may be stretched by up to a third. In 3D and in an exported file it is drawn as a strip standing
+  in the fold, from the fold, shown 4.5 mm over the cloth beside it (three layers of 1.5 mm, thicker
+  than the 1 mm the cloth keeps), straight down to the cloth that comes out under it: the hem shows
+  that strip, not the pleat's layers, and the inside of a pressed pleat is the back of its face. The
+  first pleat by a side, deeper than the
   face beside it, folds past the side seam in its own panel's plane, not round onto the next panel.
+- At least 1 cm of cloth shows between two folds, at the pleated edge and at the hip line, and a pleat
+  is at least 0.5 cm deep, box pleats included: their boxes cannot touch. Folds closer than that need
+  particles a few millimetres apart all over the panel, and draping that took minutes.
 - A pleated panel is placed by the middle of its width at each height; its anchor sets only the height.
 
 ## Placing panels

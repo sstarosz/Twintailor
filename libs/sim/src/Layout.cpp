@@ -350,4 +350,17 @@ Placement arranged(const Document& doc, const ClothMesh& cloth) {
     return placement;
 }
 
+Placement standInTheFolds(const ClothMesh& cloth, Placement positions) {
+    for (std::size_t i = 0; i < cloth.panels.size() && i < positions.size(); ++i) {
+        std::vector<Vec3>& at = positions[i];
+        if (at.size() != cloth.panels[i].points.size()) continue;
+        for (const PanelMesh::InTheFold& in : cloth.panels[i].inTheFolds) {
+            const Vec3 fold = at[in.fold[0]] + (at[in.fold[1]] - at[in.fold[0]]) * in.foldShare;
+            const Vec3 out = at[in.out[0]] + (at[in.out[1]] - at[in.out[0]]) * in.outShare;
+            at[in.point] = fold + (out - fold) * in.deep;
+        }
+    }
+    return positions;
+}
+
 } // namespace twintailor::sim

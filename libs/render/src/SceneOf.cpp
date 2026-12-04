@@ -363,7 +363,8 @@ Scene sceneOf(const session::Session& session, const SceneOptions& options, Body
 
     const Document& doc = session.document();
     const sim::ClothMesh& mesh = session.shownMesh();
-    const sim::Placement& positions = session.shownPositions();
+    // Cloth hidden in a pressed pleat stands in its fold, so that no gap shows where the pleat folds under.
+    const sim::Placement positions = sim::standInTheFolds(mesh, session.shownPositions());
     Lines wire{{}, {0.1F, 0.12F, 0.16F, 0.55F}};
     const std::vector<std::vector<Vec3>> normals = sim::clothNormals(mesh, positions);
     for (std::size_t i = 0; i < mesh.panels.size() && i < positions.size(); ++i) {
@@ -380,7 +381,6 @@ Scene sceneOf(const session::Session& session, const SceneOptions& options, Body
         surface.panel = panel.panel;
         surface.points = pointsOf(positions[i]);
         for (const auto& t : panel.triangles) {
-            if (panel.covered(t)) continue;
             surface.triangles.insert(surface.triangles.end(), t.begin(), t.end());
             if (options.mesh)
                 for (int side = 0; side < 3; ++side) wire.points.insert(wire.points.end(), {surface.points[t[side]], surface.points[t[(side + 1) % 3]]});

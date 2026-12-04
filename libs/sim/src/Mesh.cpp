@@ -623,6 +623,43 @@ PanelMesh meshPanel(PanelId panel, const Pattern& pattern, const Outline& outlin
             const PleatHere here = pleatHere(mesh.pleats[k], mesh.points[i]);
             if (here.fitted && here.from > onALine && here.from < here.wide - onALine) mesh.pressedIn[i] = static_cast<uint32_t>(k);
         }
+    for (std::size_t k = 0; k < mesh.pleats.size(); ++k) {
+        const Pleat& pleat = mesh.pleats[k];
+        if (!pleatHere(pleat, pleat.start).fitted) continue;
+        struct OnLine {
+            double down;
+            uint32_t point;
+        };
+        std::vector<OnLine> atStart, atEnd;  // the particles of its two outer lines, down from the pleated edge
+        std::vector<std::pair<uint32_t, PleatHere>> hidden;
+        for (uint32_t i = 0; i < mesh.points.size(); ++i) {
+            const PleatHere here = pleatHere(pleat, mesh.points[i]);
+            if (mesh.pressedIn[i] == k) hidden.emplace_back(i, here);
+            else if (mesh.pressedIn[i]) continue;
+            else if (std::abs(here.from) <= onALine) atStart.push_back({here.down, i});
+            else if (std::abs(here.from - here.wide) <= onALine) atEnd.push_back({here.down, i});
+        }
+        if (atStart.empty() || atEnd.empty()) continue;
+        std::ranges::sort(atStart, {}, &OnLine::down);
+        std::ranges::sort(atEnd, {}, &OnLine::down);
+        // The two particles of a line on either side of a height, and how far it is from the first to the second.
+        const auto round = [](const std::vector<OnLine>& line, double down) {
+            const auto after = std::ranges::lower_bound(line, down, {}, &OnLine::down);
+            if (after == line.begin()) return std::pair{std::array{after->point, after->point}, 0.0};
+            if (after == line.end()) return std::pair{std::array{line.back().point, line.back().point}, 0.0};
+            const OnLine& before = *(after - 1);
+            const double span = after->down - before.down;
+            return std::pair{std::array{before.point, after->point}, span > 1e-12 ? (down - before.down) / span : 0.0};
+        };
+        const std::vector<OnLine>& fold = pleat.foldAtStart ? atStart : atEnd;
+        const std::vector<OnLine>& out = pleat.foldAtStart ? atEnd : atStart;
+        for (const auto& [i, here] : hidden) {
+            const auto [foldPoints, foldShare] = round(fold, here.down);
+            const auto [outPoints, outShare] = round(out, here.down);
+            const double across = std::clamp(here.from / std::max(here.wide, 1e-12), 0.0, 1.0);
+            mesh.inTheFolds.push_back({i, foldPoints, outPoints, foldShare, outShare, pleat.foldAtStart ? across : 1.0 - across});
+        }
+    }
     return mesh;
 }
 

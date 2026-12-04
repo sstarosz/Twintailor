@@ -104,4 +104,8 @@ struct Moved {
 // the arrangement's place.
 Placement arranged(const Document& doc, const ClothMesh& cloth);
 
+// The cloth as it is drawn and exported: each point hidden in a pressed pleat stands in its fold
+// (PanelMesh::inTheFolds), so that the cloth shows no gap where a pleat folds under it.
+Placement standInTheFolds(const ClothMesh& cloth, Placement positions);
+
 } // namespace twintailor::sim

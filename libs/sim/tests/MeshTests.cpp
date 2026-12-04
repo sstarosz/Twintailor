@@ -5,6 +5,7 @@
 #include <cmath>
 #include <cstdio>
 #include <optional>
+#include <utility>
 #include <vector>
 
 #include <catch2/catch_test_macros.hpp>
@@ -451,6 +452,39 @@ TEST_CASE("cloth hidden in a pressed pleat knows its pleat, and the triangles at
     EXPECT((std::ranges::none_of(open.panels[0].pressedIn, [](const std::optional<uint32_t>& in) { return in.has_value(); }) &&
             std::ranges::none_of(open.panels[0].triangles, [&](const auto& t) { return open.panels[0].covered(t); })),
            "without a hip line nothing is hidden or covered");
+}
+
+TEST_CASE("cloth hidden in a pressed pleat stands in its fold, from the visible fold to where the cloth comes out, as far along as it lies in the pleat")
+{
+    // Drawn where the simulation has it, under the face, the hidden cloth was a cut between the folds; left out, a slit.
+    Document doc;
+    const PanelId panel = doc.add(Panel{.name = "skirt"});
+    const OpRef<Rect> rect = doc.add(panel, Rect{.width = 24_cm, .height = 20_cm});
+    doc.add(panel, Pleats{.edge = rect.top(), .count = 2, .depth = 3_cm, .hipDown = 8_cm, .hipWidth = 30_cm});
+    const ClothMesh cloth = meshOf(doc, evaluate(doc), {.particleDistance = 1_cm});
+    const PanelMesh& mesh = cloth.panels[0];
+    const auto hidden = std::ranges::count_if(mesh.pressedIn, [](const std::optional<uint32_t>& in) { return in.has_value(); });
+    EXPECT((hidden > 0 && std::cmp_equal(mesh.inTheFolds.size(), hidden)), "every hidden point stands in its fold");
+
+    Placement flat(1);
+    for (const Vec2 p : mesh.points) flat[0].push_back({p.x, p.y, 0.0});
+    const Placement again = standInTheFolds(cloth, flat);
+    bool inPlace = true;
+    for (std::size_t i = 0; i < flat[0].size(); ++i) inPlace = inPlace && length(again[0][i] - flat[0][i]) < 1e-3;
+    EXPECT(inPlace, "with the panel flat, each stands where the flat pleat has it: as far from the fold as it lies there");
+
+    // The visible folds stand 4.5 mm out, as the cloth shows them over the cloth that comes out under them.
+    Placement shown = flat;
+    for (const PanelMesh::InTheFold& in : mesh.inTheFolds)
+        for (const uint32_t fold : in.fold) shown[0][fold].z = 0.45;
+    const Placement standing = standInTheFolds(cloth, shown);
+    bool between = true;
+    for (const PanelMesh::InTheFold& in : mesh.inTheFolds) {
+        const double z = standing[0][in.point].z;
+        between = between && in.deep > 0.0 && in.deep < 1.0 && std::abs(z - 0.45 * (1.0 - in.deep)) < 1e-9;
+        between = between && !mesh.pressedIn[in.fold[0]] && !mesh.pressedIn[in.out[0]];
+    }
+    EXPECT(between, "from the fold down to the cloth under it, the deeper in the pleat the lower");
 }
 
 TEST_CASE("pressed pleats make a panel no finer than the cloth that shows asks: the cloth they hide follows it")

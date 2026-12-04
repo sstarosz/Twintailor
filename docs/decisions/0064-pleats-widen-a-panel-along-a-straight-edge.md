@@ -36,10 +36,15 @@ and the band had to be sewn to every top: twelve panels and twelve seams for one
   a pleat keep their length as it is folded. Cloth with a pleat under it bends as three layers do. Where a
   pleat ends, the cloth is held against the face at its fold, so the pleat stays shut where the cloth is
   pulled open.
-- **What is shown of pressed pleats has their thickness; what they hide is not drawn.** The cloth between
-  two pleats rises from where it comes out under one fold to three layers at the next fold, so each fold
-  stands over the cloth beside it and the pleats read in 3D. The simulation keeps its own places, and a drape
-  read back from what was shown has the layers taken off again.
+- **What is shown of pressed pleats has their thickness; what they hide stands in the fold.** The cloth
+  between two pleats rises from where it comes out under one fold to three layers at the next fold, so each
+  fold stands over the cloth beside it and the pleats read in 3D. The cloth a pleat hides is drawn as a strip
+  from the fold straight down to the cloth that comes out under it, each point as far down as it lies from
+  the fold in the flat pleat, so that the skirt shows no slit at a fold. The simulation keeps its own
+  places, and a drape read back from what was shown has the layers taken off again.
+- **At least 1 cm of cloth shows between two folds, and a pleat is at least 0.5 cm deep.** The cloth is
+  meshed as finely as the narrowest strip between pleat lines needs; folds 2 mm apart made 134,000
+  particles, and building that cloth kept the window from answering for minutes.
 - **Pressed pleats mesh only as finely as the cloth that shows asks**: the cloth they hide follows the face
   and needs no particles of its own to fold with.
 
@@ -60,7 +65,9 @@ never lost.
 
 Drawing the hidden layers too was tried, between the face and the cloth: the face's triangles and theirs do
 not line up, and the layers came through the face in patches wherever it was not flat; there is not room
-enough to lay them deeper, the body is 3 mm under the cloth. Holding the cloth where a pleat ends only by
+enough to lay them deeper, the body is 3 mm under the cloth. Left out, they left a slit at every fold that
+the background showed through from below and from the side; standing in the fold, they lie only where
+nothing else is. Holding the cloth where a pleat ends only by
 its links to the hidden layers let it swing out on them, so the pleats stood open by up to 1.5 cm.
 
 ## What we gave up

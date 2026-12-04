@@ -354,7 +354,7 @@ TEST_CASE("a hidden panel is not drawn while the cloth still runs; a deactivated
     EXPECT(faded.surfaces[1].colour.alpha == 1.0f, "the active one is solid");
 }
 
-TEST_CASE("cloth hidden in a pressed pleat is not drawn: only the triangles that are seen")
+TEST_CASE("cloth hidden in a pressed pleat is drawn standing in its fold: every triangle, so that no slit shows between the folds")
 {
     Document doc;
     const PanelId panel = doc.add(Panel{.name = "skirt"});
@@ -366,9 +366,16 @@ TEST_CASE("cloth hidden in a pressed pleat is not drawn: only the triangles that
     const Scene scene = sceneOf(session, {.body = false});
     REQUIRE(scene.surfaces.size() == 1);
     const sim::PanelMesh& mesh = session.shownMesh().panels[0];
-    const auto seen = std::ranges::count_if(mesh.triangles, [&](const auto& t) { return !mesh.covered(t); });
-    EXPECT((std::cmp_equal(scene.surfaces[0].shownTriangles().size(), seen * 3) && std::cmp_less(seen, mesh.triangles.size())),
-           "the panel's surface has the triangles that are seen, and not those a pleat hides");
+    EXPECT((std::cmp_equal(scene.surfaces[0].shownTriangles().size(), mesh.triangles.size() * 3) && !mesh.inTheFolds.empty()),
+           "the panel's surface has every triangle, those a pleat hides too");
+    const sim::Placement standing = sim::standInTheFolds(session.shownMesh(), session.shownPositions());
+    bool inTheFold = true;
+    for (const sim::PanelMesh::InTheFold& in : mesh.inTheFolds) {
+        const Point drawn = scene.surfaces[0].points[in.point];  // in float
+        const Vec3 expected = standing[0][in.point];
+        inTheFold = inTheFold && std::abs(drawn.x - expected.x) < 1e-3 && std::abs(drawn.y - expected.y) < 1e-3 && std::abs(drawn.z - expected.z) < 1e-3;
+    }
+    EXPECT(inTheFold, "each hidden point drawn standing in its fold");
 }
 
 TEST_CASE("an open seam joins each particle to the one it is sewn to, so that a twisted seam's lines cross")

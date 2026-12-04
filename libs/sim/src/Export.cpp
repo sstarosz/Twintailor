@@ -56,7 +56,8 @@ std::string unitName(double cm) {
 
 } // namespace
 
-Obj objOf(const Document& doc, const ClothMesh& mesh, const Placement& positions, const ObjOptions& options) {
+Obj objOf(const Document& doc, const ClothMesh& mesh, const Placement& drapedAt, const ObjOptions& options) {
+    const Placement positions = standInTheFolds(mesh, drapedAt);  // cloth hidden in a pressed pleat stands in its fold
     Obj obj;
     std::vector<std::size_t> written;  // indices into the mesh's panels
     for (std::size_t i = 0; i < mesh.panels.size() && i < positions.size(); ++i) {
@@ -93,7 +94,7 @@ Obj objOf(const Document& doc, const ClothMesh& mesh, const Placement& positions
             std::format_to(out, "vn {:.6f} {:.6f} {:.6f}\n", n.x, n.y, n.z);
         }
         for (const auto& t : panel.triangles)
-            if (!panel.covered(t)) std::format_to(out, "f {0}/{0}/{0} {1}/{1}/{1} {2}/{2}/{2}\n", first + t[0], first + t[1], first + t[2]);
+            std::format_to(out, "f {0}/{0}/{0} {1}/{1}/{1} {2}/{2}/{2}\n", first + t[0], first + t[1], first + t[2]);
         first += panel.points.size();
     }
     return obj;
