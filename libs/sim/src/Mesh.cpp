@@ -100,14 +100,16 @@ std::vector<Vec2> spreadAlong(const std::vector<Vec2>& line, std::size_t pieces)
     return points;
 }
 
-// Where pleats' lines meet an edge, as fractions of it, in order: the two ends of
-// each stretch that folds away and its middle.
+// Where pleats' lines meet an edge, as fractions of it, in order: at the pleated edge
+// and where each line ends, on an edge of any shape.
 std::vector<double> foldCuts(const Pattern& pattern, const Edge& edge) {
     std::vector<double> cuts;
-    for (const EdgeSpan& span : foldedAway(pattern, edge)) {
-        cuts.push_back(span.from);
-        cuts.push_back((span.from + span.to) / 2.0);
-        cuts.push_back(span.to);
+    for (const Pleat& pleat : pattern.pleats) {
+        const PleatLines lines = linesOf(pleat);
+        for (const std::array<Vec2, 3>& line : {lines.fold, lines.inner, lines.laidOn})
+            for (const Vec2 end : {line[0], line[2]})
+                if (const std::optional<OutlinePoint> on = nearestOnOutline(pattern, end); on && on->edge == edge.name && length(on->position - end) < 1e-5)
+                    cuts.push_back(fractionAlong(pattern, edge, end));
     }
     std::ranges::sort(cuts);
     return cuts;

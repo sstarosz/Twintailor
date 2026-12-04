@@ -46,6 +46,7 @@ void forEachPoint(Pattern& pattern, const Visit& visit) {
         visit(pleat.hipEnd);
         visit(pleat.farStart);
         visit(pleat.farEnd);
+        visit(pleat.farMiddle);
     }
 }
 
@@ -61,9 +62,12 @@ bool lineStaysInside(const Pattern& pattern, const InternalLine& line);
 // short there. For after the outline changes by a cut.
 void keepLinesInside(Pattern& pattern);
 
-// Keeps each pleat whose stretch of edge is still on the outline, its lines cut
-// short where they now leave it. For after the outline changes by a cut.
-void keepPleatsInside(Pattern& pattern);
+// Fits the pleats' lines to the outline as it is after a later layer: each runs
+// from the pleated edge to its hip point, or ends where it meets the outline
+// before it, and from there square to the edge to the first edge it meets. Fails
+// when a pleat's stretch of edge is no longer on the outline: the layer moved the
+// pleated edge, which the pleats cannot follow.
+Problem fitPleats(Pattern& pattern);
 
 // A corner (its index in pattern.vertices) and how far to move it.
 struct CornerMove {

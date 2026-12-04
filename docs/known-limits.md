@@ -205,9 +205,12 @@ What comes next is in the [roadmap](../ROADMAP.md).
 
 ## Pleats
 
-- Pleats go on a straight edge whose side across is a straight edge parallel to it; a panel with a
-  curved hem, or shaped at the side, is pleated before it is shaped, or is not pleated. A corner moved
-  after the pleats, or a cut, may leave a pleat crossing another edge: the layer then shows a problem.
+- Pleats go on a straight edge whose side across is, where the Pleats layer comes, a straight edge
+  parallel to it: a panel is pleated before its hem is curved or cut, not after. Layers after the pleats
+  may shape the hem and the sides, and each pleat's lines then run on, square to the pleated edge, to the
+  first edge they meet. A layer after the pleats that moves the pleated edge itself, as a curve on it or
+  a length that moves one of its corners, is refused: put it above the Pleats layer. A pleat whose
+  stretch of the edge is cut away, even in part, goes with it.
 - Every pleat of a layer has the same depth and turns the same way, spread evenly along the whole
   edge. Pleats on part of an edge, or of different depths, are separate panels sewn together.
 - Only pleats with a hip line are pressed in 3D. Without one they start folded at the pleated edge and

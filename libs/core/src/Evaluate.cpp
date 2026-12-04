@@ -351,11 +351,14 @@ private:
     }
 
     // Makes `change` on a copy of the outline and keeps the copy only if all of
-    // it worked, so that a failed operation leaves nothing half done.
+    // it worked, so that a failed operation leaves nothing half done. The pleats
+    // made by earlier operations follow the change, or it is not made.
     template <class Change>
     void attempt(Pattern& pattern, OpId op, const Change& change) {
         Pattern changed = pattern;
-        if (const outline::Problem problem = change(changed)) error(op, *problem);
+        outline::Problem problem = change(changed);
+        if (!problem) problem = outline::fitPleats(changed);
+        if (problem) error(op, *problem);
         else pattern = std::move(changed);
     }
 
@@ -415,8 +418,9 @@ private:
             return;
         }
         const InternalLine line = whole.line(cut->along);
-        const outline::Problem problem = outline::cut(whole, line.start, line.end, line.bulge, cut->keep != Cut::Side::Left,
-                                                      offcut.of.edge(), offcut.of.start(), offcut.of.end());
+        outline::Problem problem = outline::cut(whole, line.start, line.end, line.bulge, cut->keep != Cut::Side::Left,
+                                                offcut.of.edge(), offcut.of.start(), offcut.of.end());
+        if (!problem) problem = outline::fitPleats(whole);
         if (problem) error(op, *problem);
         else pattern = std::move(whole);
     }
@@ -425,20 +429,30 @@ private:
 
     void apply(const Curve& curve, const std::vector<double>& value, OpId op, bool first, Pattern& pattern) {
         if (!modifies(first, "a curve", op, pattern)) return;
-        Edge* edge = named(pattern.edges, curve.edge, op, "the edge to curve");
+        const Edge* edge = named(pattern.edges, curve.edge, op, "the edge to curve");
         if (!edge) return;
-        edge->cubic.reset();
-        edge->arc = outline::arcFromBulge(pattern.vertices[edge->start].position, pattern.vertices[edge->end].position, value[0]);
+        const auto index = static_cast<std::size_t>(edge - pattern.edges.data());
+        attempt(pattern, op, [&](Pattern& changed) {
+            Edge& curved = changed.edges[index];
+            curved.cubic.reset();
+            curved.arc = outline::arcFromBulge(changed.vertices[curved.start].position, changed.vertices[curved.end].position, value[0]);
+            return outline::Problem{};
+        });
     }
 
     void apply(const Bezier& bezier, const std::vector<double>& value, OpId op, bool first, Pattern& pattern) {
         if (!modifies(first, "a free curve", op, pattern)) return;
-        Edge* edge = named(pattern.edges, bezier.edge, op, "the edge to curve");
+        const Edge* edge = named(pattern.edges, bezier.edge, op, "the edge to curve");
         if (!edge) return;
-        const Vec2 start = pattern.vertices[edge->start].position;
-        const Vec2 end = pattern.vertices[edge->end].position;
-        edge->arc.reset();
-        edge->cubic = CubicCurve{start + Vec2{value[0], value[1]}, end + Vec2{value[2], value[3]}};
+        const auto index = static_cast<std::size_t>(edge - pattern.edges.data());
+        attempt(pattern, op, [&](Pattern& changed) {
+            Edge& curved = changed.edges[index];
+            const Vec2 start = changed.vertices[curved.start].position;
+            const Vec2 end = changed.vertices[curved.end].position;
+            curved.arc.reset();
+            curved.cubic = CubicCurve{start + Vec2{value[0], value[1]}, end + Vec2{value[2], value[3]}};
+            return outline::Problem{};
+        });
     }
 
     void apply(const Line& line, const std::vector<double>& value, OpId op, bool first, Pattern& pattern) {

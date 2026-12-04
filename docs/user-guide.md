@@ -177,7 +177,10 @@ length. With no edge selected, Measure is the tape for the body (above).
   the light strips are what shows and the dark ones go behind; it draws each pleat's fold dashed,
   where it lies dotted, and a small arrow for the way it turns. The pleats' layer in the Attribute Editor has the
   same numbers, which can be formulas, and the kind. Each pleat runs straight across the panel to
-  the side across, which must be a straight edge parallel to the pleated one. A seam on the pleated
+  the side across, which must be a straight edge parallel to the pleated one. Layers after the Pleats
+  layer can still shape the panel: a hem cut on a slant or curved, or a side made shorter at the hem, and each
+  pleat's lines run on to the new hem. A layer after them that would move the pleated edge is refused,
+  and says to put it above the Pleats layer. A seam on the pleated
   edge sews only what shows: a 66 cm waistband sews to two pleated tops of 33 cm each, every pleat
   folded at the seam.
   For a skirt, the card's second row, Hip line, fits the pleats to the hips: how far down the hip

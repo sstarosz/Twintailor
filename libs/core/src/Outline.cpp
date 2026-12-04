@@ -312,33 +312,30 @@ void keepLinesInside(Pattern& pattern) {
     std::erase_if(pattern.points, [&](const InnerPoint& point) { return std::ranges::contains(gone, point.name); });
 }
 
-void keepPleatsInside(Pattern& pattern) {
-    const std::vector<Vec2> loop = outlinePoints(pattern);
-    if (loop.size() < 3) return;
-    const auto within = [&](Vec2 p) { return insideOrOn(pattern, loop, p); };
-    // A line that leaves the outline ends where it first meets it.
-    const auto shortened = [&](Vec2 near, Vec2 far) {
-        if (within(far)) return far;
-        double first = 1.0;
-        for (std::size_t i = 0; i < loop.size(); ++i)
-            if (const std::optional<double> t = crossing(near, far, loop[i], loop[(i + 1) % loop.size()]); t && *t > 1e-9) first = std::min(first, *t);
-        return near + (far - near) * first;
-    };
-    std::vector<Pleat> kept;
-    for (Pleat pleat : pattern.pleats) {
-        if (!within(pleat.start) || !within(pleat.end)) continue;
-        // Cut before the hip line, a line ends there; else it goes on from the hip line.
-        const auto keep = [&](Vec2 from, Vec2& hip, Vec2& far) {
-            const Vec2 reached = shortened(from, hip);
-            const bool cutShort = length(reached - hip) > tolerance;
-            hip = reached;
-            far = cutShort ? hip : shortened(hip, far);
+Problem fitPleats(Pattern& pattern) {
+    // The first place a ray leaving `from` meets the outline, past `from` itself.
+    const auto firstMet = [&](Vec2 from, Vec2 way) { return firstHit(pattern, from, normalized(way)); };
+    for (Pleat& pleat : pattern.pleats) {
+        if (!locate(pattern, pleat.start) || !locate(pattern, pleat.end))
+            return "this moves the edge the pleats are on, which they cannot follow: make the change before the pleats, with this layer above the Pleats layer";
+        const Vec2 along = normalized(pleat.end - pleat.start);
+        const Vec2 inward = encloses(pattern, (pleat.start + pleat.end) * 0.5 + leftOf(along) * 1e-3) ? leftOf(along) : leftOf(along) * -1.0;
+        const auto fit = [&](Vec2 from, Vec2& hip, Vec2& far) {
+            if (const std::optional<Vec2> met = length(hip - from) > tolerance ? firstMet(from, hip - from) : std::nullopt;
+                met && length(*met - from) < length(hip - from) - tolerance) {
+                hip = far = *met;
+                return;
+            }
+            // A hip point on the outline, where a hem was cut at the hip line, is where the line ends.
+            const std::optional<Vec2> met = firstMet(hip, inward);
+            far = met && encloses(pattern, (hip + *met) * 0.5) ? *met : hip;
         };
-        keep(pleat.start, pleat.hipStart, pleat.farStart);
-        keep(pleat.end, pleat.hipEnd, pleat.farEnd);
-        kept.push_back(pleat);
+        Vec2 middleHip = (pleat.hipStart + pleat.hipEnd) * 0.5;
+        fit((pleat.start + pleat.end) * 0.5, middleHip, pleat.farMiddle);
+        fit(pleat.start, pleat.hipStart, pleat.farStart);
+        fit(pleat.end, pleat.hipEnd, pleat.farEnd);
     }
-    pattern.pleats = std::move(kept);
+    return std::nullopt;
 }
 
 Problem cut(Pattern& pattern, Vec2 from, Vec2 to, double bulge, bool keepLeft,
@@ -376,7 +373,9 @@ Problem cut(Pattern& pattern, Vec2 from, Vec2 to, double bulge, bool keepLeft,
     pattern.edges = std::move(kept);
     compact(pattern);
     keepLinesInside(pattern);
-    keepPleatsInside(pattern);
+    // A pleat whose stretch of edge is on the part cut away goes with it.
+    const std::vector<Vec2> loop = outlinePoints(pattern);
+    std::erase_if(pattern.pleats, [&](const Pleat& pleat) { return !insideOrOn(pattern, loop, pleat.start) || !insideOrOn(pattern, loop, pleat.end); });
     return std::nullopt;
 }
 
@@ -445,7 +444,7 @@ Problem mirror(Pattern& pattern, const EdgeRef& axis, OpId mirrorOp) {
     const std::size_t drawn = pattern.pleats.size();
     for (std::size_t i = 0; i < drawn; ++i) {
         Pleat reflected = pattern.pleats[i];
-        for (Vec2* p : {&reflected.start, &reflected.end, &reflected.hipStart, &reflected.hipEnd, &reflected.farStart, &reflected.farEnd}) *p = reflect(*p, a, unitAlong);
+        for (Vec2* p : {&reflected.start, &reflected.end, &reflected.hipStart, &reflected.hipEnd, &reflected.farStart, &reflected.farEnd, &reflected.farMiddle}) *p = reflect(*p, a, unitAlong);
         pattern.pleats.push_back(reflected);
     }
     for (SymmetryAxis& earlier : pattern.axes) reachIntoImage(earlier, a, unitAlong);
@@ -593,6 +592,7 @@ Problem pleat(Pattern& pattern, std::size_t index, int count, double depth, doub
             carry(earlier.hipEnd);
             carry(earlier.farStart);
             carry(earlier.farEnd);
+            carry(earlier.farMiddle);
         }
     }
 
@@ -603,7 +603,8 @@ Problem pleat(Pattern& pattern, std::size_t index, int count, double depth, doub
         const Vec2 hipFrom = start + along * (atTheHip[k].at + 2.0 * hipDepth * before) + inward * (hip ? hipDown : 0.0);
         const Vec2 hipTo = hipFrom + along * (2.0 * hipDepth);
         const double below = across[k] - (hip ? hipDown : 0.0);  // from the hip line to the side across
-        pattern.pleats.push_back({from, to, hipFrom, hipTo, hipFrom + inward * below, hipTo + inward * below, inserts[k].foldAtStart});
+        pattern.pleats.push_back({from, to, hipFrom, hipTo, hipFrom + inward * below, hipTo + inward * below,
+                                  (hipFrom + hipTo) * 0.5 + inward * below, inserts[k].foldAtStart});
     }
     return std::nullopt;
 }

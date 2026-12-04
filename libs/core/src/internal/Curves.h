@@ -58,7 +58,9 @@ std::optional<Arc> arcFromSweep(Vec2 a, Vec2 b, double sweep);
 // edge that is a whole turn.
 std::optional<double> chordFor(const Edge& edge, double length);
 
-// The first point where a ray leaving `origin` meets the outline again.
+// The first point where a ray leaving `origin` meets the outline again, the ray
+// given by its angle or by a direction of length 1.
 std::optional<Vec2> firstHit(const Pattern& pattern, Vec2 origin, double angleDegrees);
+std::optional<Vec2> firstHit(const Pattern& pattern, Vec2 origin, Vec2 direction);
 
 } // namespace twintailor::outline

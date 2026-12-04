@@ -88,8 +88,8 @@ struct EdgeSpan {
 };
 
 // The stretches of an edge that pleats fold away, so that they do not show when the
-// cloth is worn, in the order along the edge: on the pleated edge and on the side
-// across from it. None on a curved edge.
+// cloth is worn, in the order along the edge: on the pleated edge, and where the
+// pleats' lines end across from it, on an edge of any shape.
 std::vector<EdgeSpan> foldedAway(const Pattern& pattern, const Edge& edge);
 
 } // namespace twintailor

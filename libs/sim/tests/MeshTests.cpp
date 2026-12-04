@@ -1,6 +1,7 @@
 // Unit tests of Mesh.cpp: panels become triangles; sewn edges get particles that pair up.
 
 #include <algorithm>
+#include <array>
 #include <chrono>
 #include <cmath>
 #include <cstdio>
@@ -12,7 +13,9 @@
 
 #include "Expect.h"
 #include "Helpers.h"
+#include "Lines.h"
 #include "twintailor/core/Document.h"
+#include "twintailor/core/Drawing.h"
 #include "twintailor/core/Evaluate.h"
 #include "twintailor/sim/Cloth.h"
 #include "twintailor/sim/Layout.h"
@@ -418,6 +421,56 @@ TEST_CASE("a pleat's lines are sides of triangles, with particles where they mee
         return first && second && length(*first - *second) < 1e-9;
     };
     EXPECT((onePlace(18.0, 12.0) && onePlace(0.0, -6.0)), "both ends of a folded-away stretch are sewn to one place of the band");
+}
+
+TEST_CASE("a pleated panel cut, curved or shortened after its pleats is meshed with its folds pressed: a particle where each line ends, no triangle across a line")
+{
+    // 24 cm wide and 20 cm high, two pleats 3 cm deep fitted to 30 cm 8 cm down; each edit comes after the pleats.
+    Document doc;
+    const PanelId panel = doc.add(Panel{.name = "skirt"});
+    const OpRef<Rect> rect = doc.add(panel, Rect{.width = 24_cm, .height = 20_cm});
+    doc.add(panel, Pleats{.edge = rect.top(), .count = 2, .depth = 3_cm, .hipDown = 8_cm, .hipWidth = 30_cm});
+    const auto meshedWithItsFolds = [&] {
+        const Result shapes = evaluate(doc);
+        if (!shapes.ok()) return false;
+        const ClothMesh cloth = meshOf(doc, shapes, {.particleDistance = 1_cm});
+        const PanelMesh& mesh = cloth.panels[0];
+        if (!mesh.problem.empty() || !watertight(mesh) || mesh.pleats.size() != 2) return false;
+        for (const Pleat& pleat : mesh.pleats) {
+            const PleatLines lines = linesOf(pleat);
+            for (const std::array<Vec2, 3>& line : {lines.fold, lines.inner, lines.laidOn}) {
+                // The outline is meshed as drawn, to 0.01 cm of a curve.
+                if (std::ranges::none_of(mesh.points, [&](Vec2 p) { return length(p - line[2]) < 0.02; })) return false;
+                // Below the hip line the line runs straight down: no triangle lies across it there.
+                for (const auto& t : mesh.triangles) {
+                    const auto [left, right] = std::ranges::minmax({mesh.points[t[0]].x, mesh.points[t[1]].x, mesh.points[t[2]].x});
+                    const auto [low, high] = std::ranges::minmax({mesh.points[t[0]].y, mesh.points[t[1]].y, mesh.points[t[2]].y});
+                    if (left < line[1].x - 0.02 && right > line[1].x + 0.02 && high < line[1].y && low > line[2].y) return false;
+                }
+            }
+            // Pressed down to the hem: cloth hidden in the pleat beside where its lines end.
+            const Vec2 hem = (pleat.farStart + pleat.farEnd) * 0.5;
+            bool hidden = false;
+            for (std::size_t i = 0; i < mesh.points.size(); ++i) hidden = hidden || (mesh.pressedIn[i] && length(mesh.points[i] - hem) < 1.5);
+            if (!hidden) return false;
+        }
+        return !mesh.inTheFolds.empty();
+    };
+    REQUIRE(meshedWithItsFolds());
+
+    const LineOnEdges slant = lineOnEdges(doc, panel, {rect.left(), 0.75}, {rect.right(), 0.5});
+    const OpRef<Cut> cut = doc.add(panel, Cut{.along = slant.line, .keep = Cut::Side::Left});
+    EXPECT((meshedWithItsFolds()), "with the hem cut on a slant after the pleats");
+    for (const OpId op : {OpId(cut), OpId(slant.line), OpId(slant.first), OpId(slant.second)}) doc.remove(op);
+
+    const OpRef<Curve> curve = doc.add(panel, Curve{.edge = rect.bottom(), .bulge = 3_cm});
+    EXPECT((meshedWithItsFolds()), "with the hem curved out after the pleats");
+    doc.set(curve, &Curve::bulge, Expr(-3_cm));
+    EXPECT((meshedWithItsFolds()), "with the hem curved in after the pleats");
+    doc.remove(curve);
+
+    doc.add(panel, SetLength{.edge = rect.right(), .length = 15_cm, .keeping = SetLength::Keeping::End});
+    EXPECT((meshedWithItsFolds()), "with a side made shorter from the hem after the pleats");
 }
 
 TEST_CASE("cloth hidden in a pressed pleat knows its pleat, and the triangles at it are covered; pleats without a hip line hide nothing")
