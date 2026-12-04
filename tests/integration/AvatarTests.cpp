@@ -713,6 +713,69 @@ TEST_CASE("the pleated skirt sample sews shut on the avatar and hangs pressed: e
     EXPECT(cloth.fastest() < 5.0, "the pressed pleats come to rest: they give the cloth no motion of their own");
 }
 
+// #310
+TEST_CASE("the pleated skirt sample's side seams stay shut on the avatar: no cloth of the front crosses the back's beside them")
+{
+    const Document doc = session::samples()[10].build();
+    const Result shapes = evaluate(doc);
+    REQUIRE(shapes.ok());
+    const ClothMesh mesh = meshOf(doc, shapes);  // at the particle distance the window has
+    Cloth cloth(mesh, arranged(doc, mesh));
+    run(cloth, project::avatar(), 6.0);
+    const Placement& at = cloth.positions();  // as it is shown, the pressed pleats' layers and the cloth they hide too
+    constexpr uint32_t front = 1, back = 2;
+
+    // The side seams' stitches, and how far apart their two sides are.
+    std::vector<Vec3> stitches;
+    double widest = 0.0;
+    for (const Stitch& stitch : mesh.stitches) {
+        if (std::minmax(stitch.panelA, stitch.panelB) != std::pair{front, back}) continue;
+        const Vec3 a = at[stitch.panelA][stitch.pointA], b = at[stitch.panelB][stitch.pointB];
+        widest = std::max(widest, length(a - b));
+        stitches.push_back((a + b) * 0.5);
+    }
+    REQUIRE(!stitches.empty());
+    const auto fromTheSeam = [&](Vec3 p) {
+        double nearest = 1e9;
+        for (const Vec3 stitch : stitches) nearest = std::min(nearest, length(p - stitch));
+        return nearest;
+    };
+    // The triangles of a panel within a few centimetres of a side seam, those a pleat hides too.
+    const auto besideTheSeam = [&](uint32_t panel) {
+        std::vector<std::array<Vec3, 3>> found;
+        for (const auto& t : mesh.panels[panel].triangles) {
+            const std::array<Vec3, 3> corners{at[panel][t[0]], at[panel][t[1]], at[panel][t[2]]};
+            if (fromTheSeam((corners[0] + corners[1] + corners[2]) * (1.0 / 3.0)) < 4.0) found.push_back(corners);
+        }
+        return found;
+    };
+    // Whether the way from p to q goes through a triangle more than a millimetre from the seam: within one,
+    // the two sides are sewn together.
+    const auto through = [&](Vec3 p, Vec3 q, const std::array<Vec3, 3>& t) {
+        const Vec3 e1 = t[1] - t[0], e2 = t[2] - t[0], way = q - p;
+        const Vec3 h = cross(way, e2);
+        const double det = dot(e1, h);
+        if (std::abs(det) < 1e-12) return false;
+        const Vec3 s = p - t[0];
+        const Vec3 k = cross(s, e1);
+        const double u = dot(s, h) / det, v = dot(way, k) / det, along = dot(e2, k) / det;
+        constexpr double inside = 1e-3;
+        return u > inside && v > inside && u + v < 1 - inside && along > inside && along < 1 - inside && fromTheSeam(p + way * along) > 0.1;
+    };
+    std::size_t crossing = 0;
+    const std::vector<std::array<Vec3, 3>> fronts = besideTheSeam(front), backs = besideTheSeam(back);
+    for (const auto& f : fronts)
+        for (const auto& b : backs) {
+            bool crosses = false;
+            for (std::size_t i = 0; i < 3 && !crosses; ++i) crosses = through(f[i], f[(i + 1) % 3], b) || through(b[i], b[(i + 1) % 3], f);
+            crossing += crosses ? 1 : 0;
+        }
+    std::printf("      side seams: widest stitch %.2f mm; %zu of the front's %zu triangles and the back's %zu beside them cross\n", widest * 10, crossing,
+                fronts.size(), backs.size());
+    EXPECT(crossing == 0, "no triangle of the front crosses one of the back beside a side seam, those a pleat hides neither");
+    EXPECT(widest < 0.1, "the side seams' two edges stay within a millimetre of each other");
+}
+
 TEST_CASE("a pleated skirt sewn to a waistband sews shut on the avatar, its pleats folded at the waist")
 {
     // The school skirt on the avatar's 72 cm waist: one piece with 24 knife pleats hiding 2 x 3 cm,

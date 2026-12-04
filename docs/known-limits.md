@@ -226,9 +226,11 @@ What comes next is in the [roadmap](../ROADMAP.md).
   further from the eye than they are, so that the face hides them where its triangles and theirs do
   not line up; where the face bends sharply, a speck of them can still show through it. An exported
   file has no such help: there the hidden cloth is a strip standing in the fold, straight down to the
-  cloth that comes out under it, so the hem of an exported skirt shows that strip, not a Z. The
-  first pleat by a side, deeper than the
-  face beside it, folds past the side seam in its own panel's plane, not round onto the next panel.
+  cloth that comes out under it, so the hem of an exported skirt shows that strip, not a Z.
+- The cloth of a pressed pleat lies at least 1 cm in from a side of its panel. A pleat deeper than the
+  face between it and the side, as the first one by the sample's side seams is at the waist, has its
+  hidden cloth pressed together there instead of folding round the seam onto the next panel; it is
+  not seen, but in 3D its layers are thicker there than they would be.
 - At least 1 cm of cloth shows between two folds, at the pleated edge and at the hip line, and a pleat
   is at least 0.5 cm deep, box pleats included: their boxes cannot touch. Folds closer than that need
   particles a few millimetres apart all over the panel, and draping that took minutes.

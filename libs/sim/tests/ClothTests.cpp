@@ -307,6 +307,55 @@ TEST_CASE("what a pressed pleat hides is shown under the face as it is shown: se
     EXPECT(atTheEdge < 0.15, "at the pleated edge a fold stands no further out than the cloth beside it");
 }
 
+// #310
+TEST_CASE("the cloth of a pressed pleat deeper than the face beside a side lies a centimetre in from that side, and at both sides the cloth is shown as it is, as the panel sewn there is")
+{
+    // 12 cm at the top with four pleats 3 cm deep: 1.5 cm of face between the first fold and its side.
+    Document doc;
+    const PanelId panel = doc.add(Panel{.name = "skirt"});
+    const OpRef<Rect> rect = doc.add(panel, Rect{.width = 12_cm, .height = 20_cm});
+    doc.add(panel, Pleats{.edge = rect.top(), .count = 4, .depth = 3_cm, .hipDown = 8_cm, .hipWidth = 24_cm});
+    doc.arrange(panel, Arrangement{.placed = true, .at = {0, 100, 0}});
+    const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = 1_cm});
+    const PanelMesh& flat = mesh.panels[0];
+    const Cloth cloth(mesh, arranged(doc, mesh));  // laid flat, its pleats pressed: the face lies at one depth
+    const std::vector<Vec3>& at = cloth.positions()[0];
+    // Across the panel, up it and out of it, as it is laid: narrower at the top, where its pleats are deeper.
+    const std::vector<uint32_t>& leftSide = flat.along(rect.left())->points;
+    const std::vector<uint32_t>& rightSide = flat.along(rect.right())->points;
+    const Vec3 across = normalized(at[rightSide.front()] - at[leftSide.front()]);
+    const Vec3 out = normalized(cross(across, at[leftSide.back()] - at[leftSide.front()]));
+    const Vec3 up = cross(out, across);
+    // How far across a side is at a height: between the two of its particles round it, or at its nearer end.
+    const auto sideAt = [&](const std::vector<uint32_t>& side, double height) {
+        for (std::size_t k = 1; k < side.size(); ++k) {
+            const double low = dot(at[side[k - 1]], up), high = dot(at[side[k]], up);
+            if ((height - low) * (height - high) > 0.0) continue;
+            const double t = std::abs(high - low) < 1e-12 ? 0.0 : (height - low) / (high - low);
+            return dot(at[side[k - 1]], across) * (1.0 - t) + dot(at[side[k]], across) * t;
+        }
+        const bool nearFront = std::abs(height - dot(at[side.front()], up)) < std::abs(height - dot(at[side.back()], up));
+        return dot(at[nearFront ? side.front() : side.back()], across);
+    };
+    double nearest = 1e9;
+    for (uint32_t h = 0; h < flat.points.size(); ++h) {
+        if (!flat.pressedIn[h]) continue;
+        const double x = dot(at[h], across), height = dot(at[h], up);
+        nearest = std::min({nearest, x - sideAt(leftSide, height), sideAt(rightSide, height) - x});
+    }
+    // The cloth where it comes out under a fold is not lifted; nor, below the pleated edge, are the sides.
+    const PleatLines lines = linesOf(flat.pleats[1]);
+    uint32_t comesOut = 0;
+    for (uint32_t i = 0; i < flat.points.size(); ++i)
+        if (length(flat.points[i] - lines.laidOn[2]) < length(flat.points[comesOut] - lines.laidOn[2])) comesOut = i;
+    double lifted = 0.0;
+    for (const auto* side : {&leftSide, &rightSide})
+        for (const uint32_t i : *side) lifted = std::max(lifted, std::abs(dot(at[i] - at[comesOut], out)));
+    std::printf("      the hidden cloth %.2f cm in from a side at the nearest; the sides lifted %.3f cm\n", nearest, lifted);
+    EXPECT(nearest > 1.0 - 1e-6, "the cloth of a pressed pleat lies a centimetre in from a side of its panel at the nearest");
+    EXPECT(lifted < 1e-6, "the cloth at the sides is shown as it is, as the panel sewn there is");
+}
+
 TEST_CASE("the cloth where a pressed pleat ends is held under its fold, which stands three layers over it as shown; a drape resumed from what is shown is as it was")
 {
     // The same skirt, unpinned at the top so that nothing but the pleats holds its folds; it lies on the floor.
