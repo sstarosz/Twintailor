@@ -13,7 +13,9 @@
 // (sim::Cloth::openSeams) is lined in red. A hidden seam has no lines. A seam
 // being sewn on the table (SceneOptions::sewing) is lined in blue along its
 // first side and green along its second, with threads from places on the one
-// to where they will meet the other: a twisted one's threads cross. The
+// to where they will meet the other: a twisted one's threads cross. The hip
+// line of pleats is drawn on the cloth of its selected panel, in the table's
+// teal, along the face over the pleats. The
 // measurements' tapes lie round the body in green when asked for, and the one
 // pointed at in amber. A
 // hidden panel is left out, with its side of every seam; a deactivated one is

@@ -9,6 +9,7 @@
 #include <span>
 
 #include "Geometry.h"
+#include "twintailor/core/Drawing.h"
 #include "twintailor/core/Find.h"
 #include "twintailor/sim/Measure.h"
 #include "twintailor/sim/Normals.h"
@@ -35,6 +36,8 @@ constexpr float seamWidth = 2.0F, selectedSeamWidth = 4.0F;      // a seam's edg
 constexpr Colour tapeColour{0.16F, 0.86F, 0.72F};
 constexpr Colour tapeTextColour{1.0F, 1.0F, 1.0F};
 constexpr float tapeWidth = 3.5F, litTapeWidth = 5.5F;
+constexpr Colour hipLineColour{0.22F, 0.77F, 0.73F};  // the table's teal of a line a formula drives
+constexpr float hipLineWidth = 2.5F;
 constexpr float threadWidth = 1.0F;                              // the lines from each particle to the one it is sewn to: thin, so a cross reads
 constexpr float threadAlpha = 0.75F;                             // many lie close together: a little of what is behind shows
 constexpr float seamLift = 0.5F;                             // cm
@@ -212,6 +215,51 @@ void addSeams(Scene& scene, const session::Session& session, const SceneOptions&
         if (Lines edges = edgesOf(id, selectedColour, selectedSeamWidth); !edges.points.empty()) selected.push_back(std::move(edges));
     }
     for (Lines& lines : selected) scene.lines.push_back(std::move(lines));
+}
+
+// The hip lines of the selected panel's pleats (hipLinesOf), on the cloth as it is now, in the table's teal. The
+// cloth has no particles along a hip line: each piece of it that crosses a triangle of the flat panel is drawn
+// where the cloth has that triangle. The cloth a pressed pleat hides is left out, so that the line runs along
+// the face, closed over each pleat.
+void addHipLines(Scene& scene, const session::Session& session, const SceneOptions& options) {
+    if (!options.selected || !session.panelShown(*options.selected)) return;
+    const sim::ClothMesh& mesh = session.shownMesh();
+    const sim::Placement& positions = session.shownPositions();
+    const sim::PanelMesh* panel = mesh.find(*options.selected);
+    const PanelResult* shape = findBy(session.editor().shapes().panels, *options.selected, &PanelResult::panel);
+    if (!panel || !shape) return;
+    const auto i = static_cast<std::size_t>(panel - mesh.panels.data());
+    if (i >= positions.size() || positions[i].size() != panel->points.size()) return;
+    const std::vector<Vec3>& placed = positions[i];
+    Lines lines{.points = {}, .colour = hipLineColour, .width = hipLineWidth * static_cast<float>(options.pixel), .lift = seamLift};
+    for (const HipLine& hips : hipLinesOf(shape->pattern)) {
+        const Vec2 way = hips.to - hips.from;
+        for (const auto& t : panel->triangles) {
+            if (panel->covered(t)) continue;
+            const std::array<Vec2, 3> corner{panel->points[t[0]], panel->points[t[1]], panel->points[t[2]]};
+            const double area = cross(corner[1] - corner[0], corner[2] - corner[0]);
+            if (std::abs(area) < 1e-12) continue;
+            // The share of the line inside the triangle: on the inner side of each of its three sides.
+            double low = 0.0, high = 1.0;
+            for (int s = 0; s < 3 && low < high; ++s) {
+                const Vec2 a = corner[s], side = corner[(s + 1) % 3] - a;
+                const double at = cross(side, hips.from - a) * area, rate = cross(side, way) * area;
+                if (std::abs(rate) < 1e-12) {
+                    if (at < 0.0) high = low;
+                } else if (rate > 0.0) low = std::max(low, -at / rate);
+                else high = std::min(high, -at / rate);
+            }
+            if (high - low < 1e-9) continue;
+            // A spot of the flat triangle, where the cloth has it.
+            const auto onCloth = [&](double share) {
+                const Vec2 p = hips.from + way * share;
+                const double u = cross(corner[2] - corner[1], p - corner[1]) / area, v = cross(corner[0] - corner[2], p - corner[2]) / area;
+                return pointOf(placed[t[0]] * u + placed[t[1]] * v + placed[t[2]] * (1.0 - u - v));
+            };
+            lines.points.insert(lines.points.end(), {onCloth(low), onCloth(high)});
+        }
+    }
+    if (!lines.points.empty()) scene.lines.push_back(std::move(lines));
 }
 
 // The tape of a measurement on the body, worked out once and kept.
@@ -398,6 +446,7 @@ Scene sceneOf(const session::Session& session, const SceneOptions& options, Body
     if (options.floorGrid) addFloor(scene);
     if (!wire.points.empty()) scene.lines.push_back(std::move(wire));
     addSeams(scene, session, options);
+    addHipLines(scene, session, options);
     if (options.sewing) addSewing(scene, session, *options.sewing, static_cast<float>(options.pixel));
     // On the avatar's body only, which a body being chosen is not.
     if (shown && !session.previewingBody()) addTapes(scene, session, options, kept);
