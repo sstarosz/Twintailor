@@ -70,6 +70,16 @@ struct PleatLines {
 };
 PleatLines linesOf(const Pleat& pleat);
 
+// The hip line of pleats fitted to the hips, from one side of the outline to the
+// other, and how wide the panel is there with its pleats folded: one for each line
+// that pleats are fitted on, none for pleats without a hip line.
+struct HipLine {
+    Vec2 from;
+    Vec2 to;
+    double folded = 0.0;  // cm
+};
+std::vector<HipLine> hipLinesOf(const Pattern& pattern);
+
 // A stretch of an edge, as fractions of its length: 0 its start, 1 its end.
 struct EdgeSpan {
     double from = 0.0;

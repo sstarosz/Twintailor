@@ -90,8 +90,8 @@ template <class Visit> std::string_view describe(SetLineLength& op, Visit visit)
 template <class Visit> std::string_view describe(Pleats& op, Visit visit) {
     visit("Count", op.count, Limits::between(1.0, 200.0), Unit::None);
     visit("Depth", op.depth, Limits::moreThan(0.0), Unit::Length);
-    visit("Hip line", op.hipDown, Limits::between(0.0, 1000.0), Unit::Length);
-    visit("Width at hip", op.hipWidth, Limits::between(0.0, 10000.0), Unit::Length);
+    visit("Hip line down", op.hipDown, Limits::between(0.0, 1000.0), Unit::Length);
+    visit("Hip line width", op.hipWidth, Limits::between(0.0, 10000.0), Unit::Length);
     return "Pleats";
 }
 

@@ -27,6 +27,7 @@ PleatsCard::PleatsCard(QWidget* parent) : QFrame(parent) {
     setStyleSheet(QString(
         "#pleatsCard { background: transparent; }"
         "#pleatsCaption { color: %3; }"
+        "#pleatsHipCaption { color: %9; padding: 0 4px; }"
         "#pleatsCard QFrame#pleatsNumber { background: %4; border: 1px solid %6; border-radius: 6px; }"
         "#pleatsNumber QLineEdit { background: transparent; color: %5; border: 0; padding: 5px 2px 5px 8px; font-size: 15px; font-weight: 500; selection-background-color: %6; selection-color: %4; }"
         "#pleatsNumber QLabel { color: %3; padding-right: 8px; }"
@@ -36,7 +37,7 @@ PleatsCard::PleatsCard(QWidget* parent) : QFrame(parent) {
         "#pleatsCard QToolButton:disabled { color: %3; border-color: %2; background: %1; }"
         "#pleatsProblem { color: %8; background: %1; border-radius: 4px; padding: 3px 8px; }")
                       .arg(theme::panel.name(), theme::cardEdgeOpen.name(), theme::quiet.name(), theme::field.name(), theme::text.name(), theme::selected.name(),
-                           theme::chosenFill.name(), theme::error.name()));
+                           theme::chosenFill.name(), theme::error.name(), theme::formula.name()));
 
     auto* column = new QVBoxLayout(this);
     column->setContentsMargins(0, 0, 0, 0);
@@ -73,7 +74,8 @@ PleatsCard::PleatsCard(QWidget* parent) : QFrame(parent) {
     };
     count_ = number(bar, Unit::None, "pleats", "pleatsCount", "How many pleats, spread evenly along the edge.\nPress on the number and pull sideways to change it.");
     depth_ = number(bar, Unit::Length, "deep", "pleatsDepth",
-                    "How deep each pleat is: it hides twice as much cloth.\nPress on the number and pull sideways to change it. Shift: faster · Alt: finer");
+                    "How far each pleat folds under the cloth beside it. The table shows the cloth it hides darker: twice as wide.\n"
+                    "Press on the number and pull sideways to change it. Shift: faster · Alt: finer");
     count_->setDragStep(0.05);
 
     auto* group = new QButtonGroup(this);
@@ -111,11 +113,15 @@ PleatsCard::PleatsCard(QWidget* parent) : QFrame(parent) {
     column->addLayout(bar);
     auto* hips = new QHBoxLayout;
     hips->setSpacing(6);
-    hipDown_ = number(hips, Unit::Length, "down to the hips", "pleatsHipDown",
-                      "For a skirt: how far down from the pleated edge the hip line is. From there to the other side the pleats are pressed shut.\n"
-                      "0 cm: no hip line, and the pleats open towards the other side.");
-    hipWidth_ = number(hips, Unit::Length, "wide there", "pleatsHipWidth",
-                       "How wide the panel is at the hip line with its pleats folded: the pleats are shallower there to give it, and stay so.");
+    auto* hipCaption = new QLabel("Hip line", this);
+    hipCaption->setObjectName("pleatsHipCaption");
+    hipCaption->setToolTip("For a skirt: the pleats fit the hips. They get shallower from the pleated edge down to the hip line, "
+                           "so the panel is as wide there as the hips need, and stay pressed shut below it.\nThe table draws it in teal.");
+    hips->addWidget(hipCaption);
+    hipDown_ = number(hips, Unit::Length, "down", "pleatsHipDown",
+                      "How far down from the pleated edge the hip line is.\n0 cm: no hip line, and the pleats open towards the other side.");
+    hipWidth_ = number(hips, Unit::Length, "wide folded", "pleatsHipWidth",
+                       "How wide the panel is at the hip line with its pleats folded: for a skirt of two panels, half the hips.");
     column->addLayout(hips);
     problem_ = new QLabel(this);
     problem_->setObjectName("pleatsProblem");

@@ -173,18 +173,21 @@ length. With no edge selected, Measure is the tape for the body (above).
   pleats laid each way along the edge, or Box. The numbers are typed or pulled sideways. Enter, the
   tick or a click elsewhere keeps them, Escape or the cross takes them back, all as one undo step.
   The panel widens by what the pleats hide, and keeps its edges' names: a skirt front 33 cm wide with
-  12 pleats 3 cm deep is 105 cm of cloth. The table draws each pleat's fold dashed, where it lies
-  dotted, and a small arrow for the way it turns. The pleats' layer in the Attribute Editor has the
+  12 pleats 3 cm deep is 105 cm of cloth. The table shades the cloth each pleat hides darker, so
+  the light strips are what shows and the dark ones go behind; it draws each pleat's fold dashed,
+  where it lies dotted, and a small arrow for the way it turns. The pleats' layer in the Attribute Editor has the
   same numbers, which can be formulas, and the kind. Each pleat runs straight across the panel to
   the side across, which must be a straight edge parallel to the pleated one. A seam on the pleated
   edge sews only what shows: a 66 cm waistband sews to two pleated tops of 33 cm each, every pleat
   folded at the seam.
-  For a skirt, the card's second row fits the pleats to the hips: how far down the hip line is and
-  how wide the panel is there with its pleats folded. The pleats grow shallower down to the hip line,
+  For a skirt, the card's second row, Hip line, fits the pleats to the hips: how far down the hip
+  line is and how wide the panel is there with its pleats folded (half the hips, for a skirt of two
+  panels). The table draws the hip line in teal with that width. The pleats grow shallower down to it,
   where the panel is that wide, and stay so to the hem; their lines bend there. A front 33 cm at the
   waist with 12 pleats 3 cm deep, 18 cm down and 45 cm wide there: each pleat hides (105 - 45) / 12 =
   5 cm there, 2.5 cm deep. With a hip line the pleats are pressed in 3D: shut from the waist to the
-  hem, the cloth under each face lying against it, and they stay so as the cloth moves. With none
+  hem, the cloth under each face lying against it, and they stay so as the cloth moves. The 3D
+  view and an exported file show only the cloth that is seen: what a pressed pleat hides is not drawn. With none
   (0 cm down) a pleated panel starts with its pleats pressed flat at the pleated edge, opening evenly
   until they lie flat at the side across, and then falls as it will.
   The Pleated skirt sample (File > Samples) is made this way: a front and a back, each half the
@@ -578,6 +581,8 @@ Blender, Maya or any other 3D program:
   move the others' UVs.
 - **Normals** are smooth across closed seams, as the 3D view shades them, and
   each panel's front (the side the table shows) is the front of its faces.
+- **Pressed pleats are one surface**: the cloth a pressed pleat hides has no
+  faces, as the 3D view does not draw it; its particles are still in the file.
 
 In Blender, File > Import > Wavefront (.obj) brings the garment in as one
 object; switch on "Split by Group" for one object per panel. Give the garment

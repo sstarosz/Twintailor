@@ -459,6 +459,26 @@ void TableView::paintEvent(QPaintEvent*) {
 
 void TableView::paintPleats(QPainter& p, const Pattern& pattern) const {
     const QColor mark(196, 199, 206);
+    // The cloth each pleat hides, darker: from its visible fold to where that is laid on.
+    p.setPen(Qt::NoPen);
+    p.setBrush(QColor(0, 0, 0, 105));
+    for (const Pleat& pleat : pattern.pleats) {
+        const PleatLines lines = linesOf(pleat);
+        const std::array<QPointF, 6> hidden{toScreen(lines.fold[0]),   toScreen(lines.fold[1]),   toScreen(lines.fold[2]),
+                                            toScreen(lines.laidOn[2]), toScreen(lines.laidOn[1]), toScreen(lines.laidOn[0])};
+        p.drawPolygon(hidden.data(), static_cast<int>(hidden.size()));
+    }
+    // The hip line, with how wide the panel is there folded.
+    for (const HipLine& hips : hipLinesOf(pattern)) {
+        const QLineF line(toScreen(hips.from), toScreen(hips.to));
+        p.setPen(QPen(theme::formula, 1.5, Qt::DashDotLine));
+        p.drawLine(line);
+        const QString text = QString::fromStdString("hip line · " + formatValue(hips.folded, Unit::Length) + " folded");
+        const QFontMetricsF metrics(p.font());
+        const QPointF left = line.p1().x() <= line.p2().x() ? line.p1() : line.p2();
+        p.setPen(theme::formula);
+        p.drawText(left + QPointF(8.0, -6.0 - metrics.descent()), text);
+    }
     p.setBrush(Qt::NoBrush);
     for (const Pleat& pleat : pattern.pleats) {
         const PleatLines lines = linesOf(pleat);

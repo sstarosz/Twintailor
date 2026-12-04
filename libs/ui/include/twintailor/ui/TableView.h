@@ -449,8 +449,9 @@ private:
     std::optional<Anchors> anchors() const;
     std::optional<SetLength::Keeping> anchorAt(QPointF screen) const;
     void paintLengthEdit(QPainter& p);
-    // Each pleat of a panel: its visible fold dashed, the line it is laid on dotted, and an arrow from the one
-    // to the other a little in from the pleated edge.
+    // Each pleat of a panel: the cloth it hides darker, its visible fold dashed, the line it is laid on
+    // dotted, and an arrow from the one to the other a little in from the pleated edge; the hip line, if
+    // the pleats have one, in teal, with how wide the panel is there folded.
     void paintPleats(QPainter& p, const Pattern& pattern) const;
     void placeEditor();  // by the label of the edge being typed, once the labels have places
     void placeNameCard();  // under the label of the edge being named
