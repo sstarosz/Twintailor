@@ -167,6 +167,19 @@ length. With no edge selected, Measure is the tape for the body (above).
   two ends slide along the line until it is that long, and the sides bend there. The anchors (left,
   middle, right fixed) say which end stays, as for an edge. Every line shows its length. A line with
   an end inside the panel has nothing to move.
+- **Pleats**: the Pleats tool (Draft tab) takes a straight edge, as a skirt's top. A click
+  spreads pleats evenly along it, about one every 4 cm, and a card by the edge sets them: how many,
+  how deep (each pleat hides twice its depth of cloth), and which way they turn, an arrow for knife
+  pleats laid each way along the edge, or Box. The numbers are typed or pulled sideways. Enter, the
+  tick or a click elsewhere keeps them, Escape or the cross takes them back, all as one undo step.
+  The panel widens by what the pleats hide, and keeps its edges' names: a skirt front 33 cm wide with
+  12 pleats 3 cm deep is 105 cm of cloth. The table draws each pleat's fold dashed, where it lies
+  dotted, and a small arrow for the way it turns. The pleats' layer in the Attribute Editor has the
+  same numbers, which can be formulas, and the kind. Each pleat runs straight across the panel to
+  the side across, which must be a straight edge parallel to the pleated one. A seam on the pleated
+  edge sews only what shows: a 66 cm waistband sews to two pleated tops of 33 cm each, every pleat
+  folded at the seam. In 3D a pleated panel starts with its pleats pressed flat at the pleated edge,
+  their hidden cloth behind the face, opening evenly until they lie flat at the side across.
 - **Parameters and formulas**: `waist / 4 + ease`, with limits per field, and
   the lengths measured on the body ("Measuring the body" above);
   an edit that would break something is refused and says why. A name too long

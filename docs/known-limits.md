@@ -203,6 +203,19 @@ What comes next is in the [roadmap](../ROADMAP.md).
 - A typed formula may hold at most 200 numbers, names, brackets and minus
   signs. Put a part of a longer one in a parameter of its own.
 
+## Pleats
+
+- Pleats go on a straight edge whose side across is a straight edge parallel to it; a panel with a
+  curved hem, or shaped at the side, is pleated before it is shaped, or is not pleated. A corner moved
+  after the pleats, or a cut, may leave a pleat crossing another edge: the layer then shows a problem.
+- Every pleat of a layer has the same depth and turns the same way, spread evenly along the whole
+  edge. Pleats on part of an edge, or of different depths, are separate panels sewn together.
+- In 3D the pleats are not pressed: they start folded at the pleated edge and open evenly towards the
+  side across, and the cloth then falls as it will, so knife pleats open into a flare below the seam.
+  A crease that holds them is to come (#304). Deep pleats lie close together behind the face at the
+  start and may touch each other.
+- A pleated panel is placed by the middle of its width at each height; its anchor sets only the height.
+
 ## Placing panels
 
 - Only a mirrored instance made by the button (or "Add beside") is placed in
