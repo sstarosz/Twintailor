@@ -113,7 +113,7 @@ TEST_CASE("the seams of a panel left out hold nothing, and are drawn closed when
     const OpRef<Rect> rightRect = doc.add(right, Rect{.width = 20_cm, .height = 30_cm});
     doc.arrange(left, Arrangement{.placed = true, .at = {-25, 150, 0}});
     doc.arrange(right, Arrangement{.placed = true, .at = {25, 150, 0}});
-    doc.add(Seam{.a = {left, leftRect.right()}, .b = {right, rightRect.left()}});
+    doc.add(Seam::between({left, leftRect.right()}, {right, rightRect.left()}));
     const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = 2_cm});
     const Placement start = arranged(doc, mesh);
     Cloth cloth(mesh, start);

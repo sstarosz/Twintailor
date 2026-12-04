@@ -16,6 +16,7 @@
 // Verbs throw std::out_of_range when given a handle the document doesn't
 // hold. They never compute geometry.
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
@@ -90,22 +91,78 @@ inline constexpr double defaultParticleDistance = 2.0;
 inline constexpr double finestParticleDistance = 0.5;
 inline constexpr double coarsestParticleDistance = 5.0;
 
-// Two edges sewn together. The edges are named, so the seam follows them
-// through every later change of shape; they need not be the same length
-// (the longer one is eased or gathered onto the shorter).
+// A place on a panel's outline: an edge, and how far along it by length (0 at
+// its start, 1 at its end). It moves with the edge when the panel changes.
+struct OnEdge {
+    EdgeRef edge;
+    double at = 0.0;
+    friend bool operator==(const OnEdge&, const OnEdge&) = default;
+};
+
+// A stretch of one panel's outline, walked from `from` to `to`: the way the
+// outline runs (counter-clockwise) when `forwards`, else against it. It may pass
+// corners; a whole edge is from its start to its end.
+struct SeamStretch {
+    PanelId panel;
+    OnEdge from;
+    OnEdge to;
+    bool forwards = true;
+
+    // A whole edge, from its start to its end, or from its end to its start.
+    static SeamStretch whole(const PanelEdge& edge, bool forwards = true) {
+        return forwards ? SeamStretch{edge.panel, {edge.edge, 0.0}, {edge.edge, 1.0}, true}
+                        : SeamStretch{edge.panel, {edge.edge, 1.0}, {edge.edge, 0.0}, false};
+    }
+    // The same stretch walked the other way.
+    SeamStretch turned() const { return {panel, to, from, !forwards}; }
+    friend bool operator==(const SeamStretch&, const SeamStretch&) = default;
+};
+
+// Stretches of outline sewn to stretches: each side is walked stretch after
+// stretch, in the order of its list, and the start of one side meets the start
+// of the other, the end meets the end. Where a stretch ends on one side, the
+// other side has its place for it, by length. The two sides need not be the
+// same length (the longer one is eased or gathered onto the shorter).
 //
-// Outlines run counter-clockwise, so two pieces laid side by side meet with
-// their edges running opposite ways: by default the start of `a` is sewn to
-// the end of `b`. `reversed` sews start to start instead, which twists the
-// pieces against each other.
+// The edges are named, so the seam follows them through every later change of
+// shape. Outlines run counter-clockwise, so two pieces laid side by side meet
+// with their edges running opposite ways: `between` walks the second edge
+// backwards.
 //
 // A seam that is off holds nothing: the cloth has no stitches of it. It is a
 // seam all the same, which a panel grows away from and an instance gets.
 struct Seam {
-    PanelEdge a;
-    PanelEdge b;
-    bool reversed = false;
+    std::vector<SeamStretch> a;  // at least one each
+    std::vector<SeamStretch> b;
     bool on = true;
+
+    // One whole edge to another, as two pieces laid side by side meet: the start
+    // of `a` to the end of `b`.
+    static Seam between(const PanelEdge& a, const PanelEdge& b) {
+        return Seam{.a = {SeamStretch::whole(a)}, .b = {SeamStretch::whole(b, false)}};
+    }
+    // The seam walked from its other end: both sides backwards, which sews the
+    // same places together.
+    Seam turned() const {
+        Seam other = *this;
+        for (std::vector<SeamStretch>* side : {&other.a, &other.b}) {
+            std::ranges::reverse(*side);
+            for (SeamStretch& stretch : *side) stretch = stretch.turned();
+        }
+        return other;
+    }
+    // Whether it sews the same places together as `other`: either side first,
+    // walked either way. Whether they are on does not count.
+    bool sewsAs(const Seam& other) const {
+        const auto same = [](const Seam& x, const Seam& y) { return (x.a == y.a && x.b == y.b) || (x.a == y.b && x.b == y.a); };
+        return same(*this, other) || same(turned(), other);
+    }
+    // Whether a stretch of it is on the panel.
+    bool sews(PanelId panel) const {
+        const auto there = [&](const SeamStretch& s) { return s.panel == panel; };
+        return std::ranges::any_of(a, there) || std::ranges::any_of(b, there);
+    }
+    friend bool operator==(const Seam&, const Seam&) = default;
 };
 
 // What Document::copy returns: the new panel, plus where each original
@@ -179,9 +236,11 @@ public:
     void move(OpId operation, std::size_t index);
 
     // ---- Seams -------------------------------------------------------------
-    // Sews two edges together. Removing a panel removes its seams; a seam
-    // whose edge has gone (cut away, say) stays and is reported as broken by
-    // evaluate(), so that undoing the change brings it back to life.
+    // Sews stretches to stretches. Throws std::invalid_argument for a seam with
+    // a side of no stretch. Removing a panel takes its stretches out of its
+    // seams, and a seam left with an empty side with them; a seam whose edge
+    // has gone (cut away, say) stays and is reported as broken by evaluate(),
+    // so that undoing the change brings it back to life.
     SeamId add(Seam seam);
     void set(SeamId seam, Seam value);
     void remove(SeamId seam);
@@ -191,8 +250,9 @@ public:
     // mirrored) that has no copy of it yet; with none, nothing is added, and the
     // seam comes when this is called for that instance. A copy that is there
     // already is not added again. The copies are ordinary seams: a later change
-    // of the source's seams does not change them. Returns the seams added; none
-    // if the panel is not an instance.
+    // of the source's seams does not change them. A seam over more than two
+    // panels is not followed. Returns the seams added; none if the panel is not
+    // an instance.
     std::vector<SeamId> sewAsSource(PanelId instance);
 
     // ---- The avatar --------------------------------------------------------

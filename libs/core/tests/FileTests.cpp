@@ -46,7 +46,7 @@ TEST_CASE("documents round-trip through text")
     doc.add(twin, Instance{.source = half, .mirrored = true});
     PanelId ring = doc.add(Panel{.name = "ring"});
     OpRef<RingSector> sector = doc.add(ring, RingSector{.innerLength = waist, .sweep = 180_deg, .depth = 50_cm});
-    doc.add(Seam{.a = {half, fold.image(rect.top())}, .b = {ring, sector.inner()}, .reversed = true});
+    doc.add(Seam{.a = {SeamStretch::whole({half, fold.image(rect.top())})}, .b = {SeamStretch::whole({ring, sector.inner()})}});
 
     const std::string text = toText(doc);
     std::variant<SavedScene, FileError> read = fromText(text);
@@ -82,7 +82,7 @@ TEST_CASE("documents round-trip through text")
     EXPECT((bad("")), "an empty file is refused");
     EXPECT((bad("hello")), "so is another kind of file");
     EXPECT((bad("clothcad 1\n")), "and one of the name the program had before");
-    EXPECT((bad("twintailor 2\n")), "and a newer version");
+    EXPECT((bad("twintailor 4\n")), "and a newer version");
     std::variant<SavedScene, FileError> broken = fromText("twintailor 1\npanel 1 \"a\" 0 0 0 0\nop 2 Rect 1 2 n 5 oops 0 0\n");
     EXPECT((std::holds_alternative<FileError>(broken) && std::get<FileError>(broken).line == 3), "a bad line is reported by number");
     EXPECT((bad("twintailor 1\npanel 1 \"a\" 0 0 0 0\npanel 1 \"b\" 0 0 0 0\n")), "an id used twice is refused");
@@ -190,7 +190,7 @@ TEST_CASE("how the scene was left is saved beside the pattern")
     Document doc;
     const PanelId front = doc.add(Panel{.name = "front"}), back = doc.add(Panel{.name = "back"});
     const OpRef<Rect> a = doc.add(front, Rect{.width = 30_cm, .height = 40_cm}), b = doc.add(back, Rect{.width = 30_cm, .height = 40_cm});
-    const SeamId seam = doc.add(Seam{.a = {front, a.right()}, .b = {back, b.left()}});
+    const SeamId seam = doc.add(Seam::between({front, a.right()}, {back, b.left()}));
     const SceneState left{.frozen = {back},
                           .hidden = {front, back},
                           .hiddenSeams = {seam},
@@ -303,12 +303,46 @@ TEST_CASE("a parameter's unit is saved, and a length needs none")
     EXPECT((std::holds_alternative<FileError>(fromText(wrong))), "an unknown unit is a problem in words, not a guess");
 }
 
+TEST_CASE("a seam of stretches survives saving and opening: several on a side, parts of edges, either way")
+{
+    Document doc;
+    const PanelId front = doc.add(Panel{.name = "front"});
+    const OpRef<Rect> frontRect = doc.add(front, Rect{.width = 30_cm, .height = 60_cm});
+    const PanelId band = doc.add(Panel{.name = "band"});
+    const OpRef<Rect> bandRect = doc.add(band, Rect{.width = 60_cm, .height = 4_cm});
+    const Seam seam{.a = {SeamStretch::whole({band, bandRect.bottom()})},
+                    .b = {{front, {frontRect.top(), 0.2}, {frontRect.left(), 0.5}, true}, SeamStretch::whole({front, frontRect.right()}, false)},
+                    .on = false};
+    const SeamId id = doc.add(seam);
+    const std::string text = toText(doc);
+    std::variant<SavedScene, FileError> read = fromText(text);
+    REQUIRE(std::holds_alternative<SavedScene>(read));
+    const Document& again = std::get<SavedScene>(read).document;
+    EXPECT((again.get(id) == seam), "the same stretches, places and ways");
+    EXPECT((toText(again) == text), "and the same text again");
+}
+
+TEST_CASE("a seam of version 2 opens as one whole edge to another")
+{
+    const std::string kept = "twintailor 2\nnext 6\npanel 1 \"a\" 0 0 0 0\nop 2 Rect 1 2 n 20 n 30 0 0\npanel 3 \"b\" 0 40 0 0\n"
+                             "op 4 Rect 1 2 n 20 n 30 0 0\nseam 5 1 e 2 1 0 3 e 4 3 0 0\nend\n";
+    const PanelEdge a{PanelId{1}, OpRef<Rect>(OpId{2}).right()}, b{PanelId{3}, OpRef<Rect>(OpId{4}).left()};
+    const auto seamIn = [](const std::string& text) {
+        const std::variant<SavedScene, FileError> read = fromText(text);
+        return std::holds_alternative<SavedScene>(read) ? std::get<SavedScene>(read).document.get(SeamId{5}) : Seam{};
+    };
+    EXPECT((seamIn(kept) == Seam::between(a, b)), "the start of one to the end of the other");
+    std::string twisted = kept;
+    twisted.replace(twisted.find(" 0 0\nend"), 4, " 0 1");
+    EXPECT((seamIn(twisted) == Seam{.a = {SeamStretch::whole(a)}, .b = {SeamStretch::whole(b)}}), "or, twisted, start to start");
+}
+
 TEST_CASE("the seams an instance got from its source survive saving and opening")
 {
     Document doc;
     const PanelId tube = doc.add(Panel{.name = "tube"});
     const OpRef<Rect> rect = doc.add(tube, Rect{.width = 30_cm, .height = 60_cm});
-    doc.add(Seam{.a = {tube, rect.left()}, .b = {tube, rect.right()}, .reversed = true});
+    doc.add(Seam{.a = {SeamStretch::whole({tube, rect.left()})}, .b = {SeamStretch::whole({tube, rect.right()})}});
     const PanelId other = doc.add(Panel{.name = "other"});
     doc.add(other, Instance{.source = tube, .mirrored = true});
     const std::vector<SeamId> added = doc.sewAsSource(other);
@@ -321,7 +355,7 @@ TEST_CASE("the seams an instance got from its source survive saving and opening"
     EXPECT((toText(again) == text), "it writes the same text again");
     REQUIRE(again.contains(added.front()));
     const Seam& copy = again.get(added.front());
-    EXPECT((copy.a == PanelEdge{other, rect.left()} && copy.b == PanelEdge{other, rect.right()} && copy.reversed), "the copy is an ordinary seam");
+    EXPECT((copy == Seam{.a = {SeamStretch::whole({other, rect.left()})}, .b = {SeamStretch::whole({other, rect.right()})}}), "the copy is an ordinary seam");
     EXPECT((evaluate(again)[added.front()].sewn() && again.sewAsSource(other).empty()), "sewn, and known to be there");
 }
 
@@ -564,8 +598,19 @@ op 3 Rect 1 2 / p 1 n 2 n 4 0 0
 end
 )file";
 
-// A text of version 1 as it is written today.
-std::string today(std::string_view text) { return "twintailor 2" + std::string(text.substr(text.find('\n'))) + "end\n"; }
+// A text of an earlier version as it is written today, but for its seams, whose lines are written anew (see
+// "a seam of version 2 opens as one whole edge to another").
+std::string today(std::string_view text) { return "twintailor 3" + std::string(text.substr(text.find('\n'))) + "end\n"; }
+// The text without its seam lines.
+std::string withoutSeams(const std::string& text) {
+    std::string kept;
+    for (std::size_t at = 0; at < text.size();) {
+        const std::size_t end = std::min(text.find('\n', at), text.size() - 1);
+        if (!std::string_view(text).substr(at).starts_with("seam ")) kept += text.substr(at, end + 1 - at);
+        at = end + 1;
+    }
+    return kept;
+}
 
 SavedScene scene(const char* text) {
     std::variant<SavedScene, FileError> read = fromText(text);
@@ -582,7 +627,7 @@ TEST_CASE("a file says that Twintailor wrote it, and one that does opens")
     const Result shapes = evaluate(doc);
     REQUIRE(shapes.errors.empty());
     EXPECT_NEAR((shapes[PanelId{2}].length(OpRef<Rect>(OpId{3}).top())), (38.0), "half the waist");
-    EXPECT((toText(doc).starts_with("twintailor 2\n")), "a file is written under the program's name");
+    EXPECT((toText(doc).starts_with("twintailor 3\n")), "a file is written under the program's name");
 }
 
 TEST_CASE("the kept trousers open, with their lengths, seams and avatar")
@@ -659,7 +704,7 @@ TEST_CASE("the kept pieces hold every operation, and open with their lengths")
     const OpRef<Mirror> fold(OpId{12});
     const Result shapes = evaluate(doc);
     REQUIRE((shapes.errors.empty() && shapes.seams.size() == 1));
-    EXPECT((shapes[SeamId{30}].sewn() && doc.get(SeamId{30}).reversed), "the seam, twisted");
+    EXPECT((shapes[SeamId{30}].sewn() && doc.get(SeamId{30}).a.front().forwards && doc.get(SeamId{30}).b.front().forwards), "the seam, start to start");
     EXPECT_NEAR(shapes[half].length(body.top()), (24.0), "the drawn half");
     EXPECT_NEAR(shapes[half].length(fold.image(body.top())), (24.0), "and its mirror image");
     EXPECT_NEAR(shapes[twin].length(body.top()), (24.0), "an instance");
@@ -700,10 +745,12 @@ TEST_CASE("the kept texts are written back to the letter")
 {
     for (const char* text : {trousersText, piecesText, bandText}) {
         const SavedScene read = scene(text);
-        CHECK(toText(read.document, read.state) == today(text));
+        CHECK(withoutSeams(toText(read.document, read.state)) == withoutSeams(today(text)));
     }
+    std::string ended = endedBandText;
+    ended.replace(0, 12, "twintailor 3");
     const SavedScene read = scene(endedBandText);
-    CHECK(toText(read.document, read.state) == endedBandText);
+    CHECK(toText(read.document, read.state) == ended);
 }
 
 // #155
@@ -734,7 +781,7 @@ TEST_CASE("a saved file cut short between two lines is not opened, and says that
 
 TEST_CASE("a file of a version this program does not know says that it is newer")
 {
-    const std::variant<SavedScene, FileError> opened = fromText("twintailor 3\nend\n");
+    const std::variant<SavedScene, FileError> opened = fromText("twintailor 4\nend\n");
     REQUIRE(std::holds_alternative<FileError>(opened));
     EXPECT((std::get<FileError>(opened).message.find("newer") != std::string::npos), "and nothing is read of it");
 }
@@ -759,7 +806,11 @@ TEST_CASE("a seam switched off is saved as off and read back; one without the wo
     const SavedScene read = scene(off.c_str());
     REQUIRE(read.document.contains(SeamId{5}));
     EXPECT((!read.document.get(SeamId{5}).on && evaluate(read.document)[SeamId{5}].sewn()), "off, and its edges are there");
-    EXPECT(toText(read.document, read.state) == off, "written back to the letter");
+    std::string written = off;
+    written.replace(0, 12, "twintailor 3");
+    const std::size_t line = written.find("seam 5");
+    written.replace(line, written.find(" off") - line, "seam 5 1 1 e 2 1 0 0 e 2 1 0 1 1 1 3 e 4 3 0 1 e 4 3 0 0 0");
+    EXPECT(toText(read.document, read.state) == written, "written back to the letter, as today");
 
     std::string on = off;
     on.erase(on.find(" off"), 4);
@@ -789,7 +840,7 @@ TEST_CASE("a file is written to the letter")
     doc.add(twin, Instance{.source = half, .mirrored = true});
     const PanelId rest = doc.add(Panel{.name = "rest"});
     doc.add(rest, Offcut{.of = cut});
-    const SeamId seam = doc.add(Seam{.a = {half, mirror.image(rect.top())}, .b = {twin, rect.bottom()}, .reversed = true});
+    const SeamId seam = doc.add(Seam{.a = {SeamStretch::whole({half, mirror.image(rect.top())})}, .b = {SeamStretch::whole({twin, rect.bottom()})}});
     doc.setAvatar(std::make_shared<const Avatar>(Avatar{.name = "me.obj",
                                                         .surface = {.points = {{0, 0, 0}, {100000, 1.0 / 7.0, -1e-9}, {0.1, 1e21, -0.0}}, .triangles = {{0, 1, 2}}},
                                                         .readAs = {.unit = 2.54, .rescale = 1.0 / 3.0, .up = Axis::Z, .facing = Axis::MinusY, .moved = {1, -2.5, 100000}}}));
@@ -807,7 +858,7 @@ TEST_CASE("a file is written to the letter")
                                                            .triangles = {{0, 1, 2}}}}}};
 
     const std::string written = toText(doc, state);
-    const std::string expected = R"(twintailor 2
+    const std::string expected = R"(twintailor 3
 next 17
 parameter 1 "waist \"w\"" n 70.1
 parameter 2 "share" - * min max neg p 1 n 1e-07 abs / p 1 n 3 n 1e+05 n 1e+20 unit fraction
@@ -825,7 +876,7 @@ panel 12 "twin" 1 0 0 0
 op 13 Instance 1 0 1 P 3 1 1
 panel 14 "rest" 0 0 0 0
 op 15 Offcut 1 0 0 1 8
-seam 16 3 e 4 2 1 9 12 e 4 0 0 1
+seam 16 1 3 e 4 2 1 9 0 e 4 2 1 9 1 1 1 12 e 4 0 0 0 e 4 0 0 1 1
 frozen 12
 hidden 14
 hiddenseam 16
@@ -867,7 +918,7 @@ TEST_CASE("a formula deeper than any typed one saves and opens, and a far deeper
 // #250
 TEST_CASE("measurements are saved with their spots; one to be placed again is saved without")
 {
-    const std::string text = "twintailor 2\nnext 3\nmeasure 1 \"waist\" level 68.25 0 0.25 0.5\nmeasure 2 \"upper arm\" across 27\n"
+    const std::string text = "twintailor 3\nnext 3\nmeasure 1 \"waist\" level 68.25 0 0.25 0.5\nmeasure 2 \"upper arm\" across 27\n"
                              "avatar \"a\" 3 1\nv 0 0 0\nv 1 0 0\nv 0 1 0\nt 0 1 2\nend\n";
     const std::variant<SavedScene, FileError> read = fromText(text);
     REQUIRE(std::holds_alternative<SavedScene>(read));
@@ -919,7 +970,7 @@ TEST_CASE("the ground switched off is saved with the scene; a file that says not
 // #250
 TEST_CASE("a measurement along the skin is saved with all its spots, and a tape that has the wrong number of them is refused")
 {
-    const std::string text = "twintailor 2" + std::string(1, 10) + "next 3" + std::string(1, 10) +
+    const std::string text = "twintailor 3" + std::string(1, 10) + "next 3" + std::string(1, 10) +
                              "measure 1 \"hip to knee\" along 38.5 0 0.25 0.5 7 0.1 0.2" + std::string(1, 10) +
                              "measure 2 \"leg\" along 80" + std::string(1, 10) + "end" + std::string(1, 10);
     const std::variant<SavedScene, FileError> read = fromText(text);

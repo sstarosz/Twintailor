@@ -119,9 +119,12 @@ std::optional<std::string> Autosave::update(const Session& session, double now, 
         changedAt_.reset();
         return problem;
     }
-    // The cloth in motion is no change by itself: what it was at rest, before, is worth more than one step on.
-    if (!session.simulating() && !session.pulling()) atRest_ = session.sceneVersion();
-    if (copied_ && copied_->document == session.editor().version() && copied_->scene >= atRest_) {
+    // The cloth in motion is no change by itself: what it was at rest, before, is worth more than one step on. Nor
+    // is the undo step that Play or a pull makes as it starts to move; it is copied when the cloth rests.
+    const bool moving = session.simulating() || session.pulling();
+    if (!moving) atRest_ = session.sceneVersion();
+    if (!moving || !session.clothShown()) documentAtRest_ = session.editor().version();
+    if (copied_ && copied_->document == documentAtRest_ && copied_->scene >= atRest_) {
         changedAt_.reset();
         return problem;
     }

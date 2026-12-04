@@ -180,7 +180,8 @@ void MainWindow::showSpace() {
                   .markInstances = markInstancesAction_->isChecked(),
                   .measures = !choosing && (measurementsAction_->isChecked() || session::measuring(drafting_.tool)),
                   .spotsSoFar = choosing ? std::vector<SurfaceSpot>{} : drafting_.spotsSoFar(),
-                  .litMeasurement = choosing ? std::nullopt : litMeasurement_});
+                  .litMeasurement = choosing ? std::nullopt : litMeasurement_,
+                  .sewing = choosing ? std::nullopt : table_->sewingNow()});
 }
 
 void MainWindow::setThreading(session::Threading threading) {
@@ -389,7 +390,7 @@ void MainWindow::refresh() {
     }
     table_->choose(choice);
     if (choice) table_->setFocus();  // so Esc reaches it
-    shelf_->undo()->setEnabled(session_.editor().canUndo());
+    shelf_->undo()->setEnabled(session_.editor().canUndo() || table_->sewing());
     shelf_->redo()->setEnabled(session_.editor().canRedo());
     if (bodyAction_) bodyAction_->setChecked(session_.bodyPresent());  // as the file that was opened has it
     if (seeThroughAction_) seeThroughAction_->setChecked(session_.bodySeeThrough());

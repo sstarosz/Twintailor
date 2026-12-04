@@ -27,7 +27,23 @@ void Session::holdAsTold(std::shared_ptr<const sim::ClothMesh> mesh, sim::Placem
 
 void Session::simulate(bool on) {
     if (on != state_->simulating) note(on ? "Play" : "Pause");
+    if (on && !state_->simulating && !editor_.unfinished()) keepForPlay();
     state_->simulating = on;
+}
+
+// Playing is an undo step: the drape as it hangs now, or none, is kept for the state before it, and undo puts
+// the cloth back so. In the middle of a change (a drag) it is not: that change is the step. Played again with
+// nothing done since the last Play, it goes on in that step: paused and played again, it is one run of the cloth.
+void Session::keepForPlay() {
+    if (state_->playedAt == editor_.step()) return;
+    catchUp();  // the cloth kept is that of the state being left
+    if (clothShown()) keepDrape();
+    else state_->drapes.keep(editor_, state_->shownStep, std::nullopt);
+    const Edit play = begin();
+    editor_.addStep(play);
+    editor_.commit(play);  // not commit(): the log has the Play already
+    state_->shownStep = editor_.step();
+    state_->playedAt = editor_.step();
 }
 
 bool Session::simulating() const { return state_->simulating; }

@@ -22,7 +22,7 @@ TEST_CASE("a mirrored instance is a command that hands back the new panels and h
     Front start;
     const PanelId back = start.doc.add(Panel{.name = "back", .at = {40, 0}});
     const OpRef<Rect> backRect = start.doc.add(back, Rect{.width = start.width, .height = 40_cm});
-    start.doc.add(Seam{.a = {start.panel, start.rect.right()}, .b = {back, backRect.left()}});
+    start.doc.add(Seam::between({start.panel, start.rect.right()}, {back, backRect.left()}));
     Editor editor(start.doc);
     const auto made = editor.run(DuplicatePanels{.panels = {start.panel, back}, .how = Follow::MirroredInstance});
     REQUIRE((made.has_value() && made->panels.size() == 2));

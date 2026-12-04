@@ -1,6 +1,8 @@
 #include "twintailor/session/TableSeams.h"
 
 #include <algorithm>
+#include <array>
+#include <cmath>
 
 #include "twintailor/core/Drawing.h"
 #include "twintailor/core/Find.h"
@@ -8,48 +10,185 @@
 
 namespace twintailor::session {
 
+namespace {
+
+constexpr double stitchSpacing = 2.0;  // cm between stitch lines, along the longer side
+constexpr int mostStitches = 500;      // so that a very long seam does not draw thousands
+
+double lengthOf(const std::vector<Vec2>& line) {
+    double sum = 0.0;
+    for (std::size_t i = 1; i < line.size(); ++i) sum += length(line[i] - line[i - 1]);
+    return sum;
+}
+
+// The point a fraction of the line's length along it.
+Vec2 pointAlong(const std::vector<Vec2>& line, double fraction) {
+    const double target = lengthOf(line) * std::clamp(fraction, 0.0, 1.0);
+    double before = 0.0;
+    for (std::size_t i = 1; i < line.size(); ++i) {
+        const double span = length(line[i] - line[i - 1]);
+        if (before + span >= target && span > 0.0) return line[i - 1] + (line[i] - line[i - 1]) * std::clamp((target - before) / span, 0.0, 1.0);
+        before += span;
+    }
+    return line.back();
+}
+
+// A part where the table has it, from where it is walked from to where it is walked to; empty if its edge is not there.
+std::vector<Vec2> placed(const EdgeOnTable& edgeAt, const SewnPart& part) {
+    std::vector<Vec2> edge = edgeAt(part.edge);
+    if (edge.size() < 2) return {};
+    const double low = std::min(part.from, part.to), high = std::max(part.from, part.to);
+    if (low <= 0.0 && high >= 1.0) {  // the whole edge, as most seams sew
+        if (part.backwards()) std::ranges::reverse(edge);
+        return edge;
+    }
+    const double total = lengthOf(edge);
+    std::vector<Vec2> along{pointAlong(edge, low)};
+    double before = 0.0;
+    for (std::size_t i = 1; i + 1 < edge.size(); ++i) {
+        before += length(edge[i] - edge[i - 1]);
+        if (before > low * total && before < high * total) along.push_back(edge[i]);
+    }
+    along.push_back(pointAlong(edge, high));
+    if (part.backwards()) std::ranges::reverse(along);
+    return along;
+}
+
+// A side of a seam as the table has it, measured once: the place a share of
+// its length along it is on the part that share falls in (by the parts' own
+// lengths), as far along that part's line on the table.
+class SideOnTable {
+public:
+    // `along`: each part's line on the table, at least two points each.
+    SideOnTable(const std::vector<SewnPart>& side, const std::vector<std::vector<Vec2>>& along) : along_(&along) {
+        double total = 0.0;
+        for (const SewnPart& part : side) total += part.length;
+        double sum = 0.0;
+        for (std::size_t i = 0; i < side.size(); ++i) {
+            sum += side[i].length;
+            ends_.push_back(total > 0.0 ? sum / total : static_cast<double>(i + 1) / static_cast<double>(side.size()));
+            std::vector<double> run{0.0};
+            for (std::size_t j = 1; j < along[i].size(); ++j) run.push_back(run.back() + length(along[i][j] - along[i][j - 1]));
+            runs_.push_back(std::move(run));
+        }
+    }
+    // At a place where one part ends and the next starts, the end of the first, or with `next` the start of the
+    // next: on the table the two may lie apart.
+    Vec2 at(double share, bool next = false) const {
+        share = std::clamp(share, 0.0, 1.0);
+        const auto found = next ? std::ranges::upper_bound(ends_, share) : std::ranges::lower_bound(ends_, share);
+        const std::size_t i = std::min(static_cast<std::size_t>(found - ends_.begin()), ends_.size() - 1);
+        const double from = i == 0 ? 0.0 : ends_[i - 1], span = ends_[i] - from;
+        const std::vector<double>& run = runs_[i];
+        const std::vector<Vec2>& line = (*along_)[i];
+        const double target = (span > 0.0 ? (share - from) / span : 0.0) * run.back();
+        const std::size_t j = std::clamp(static_cast<std::size_t>(std::ranges::upper_bound(run, target) - run.begin()), std::size_t{1}, run.size() - 1);
+        const double piece = run[j] - run[j - 1];
+        return line[j - 1] + (line[j] - line[j - 1]) * (piece > 0.0 ? std::clamp((target - run[j - 1]) / piece, 0.0, 1.0) : 0.0);
+    }
+    // Where each part but the last ends, as a share of the side's length.
+    std::vector<double> joints() const { return {ends_.begin(), ends_.end() - 1}; }
+
+private:
+    const std::vector<std::vector<Vec2>>* along_;
+    std::vector<double> ends_;                // where each part ends, as a share of the side's length
+    std::vector<std::vector<double>> runs_;   // each part's line: how far along it each point is, on the table
+};
+
+} // namespace
+
+TableSeam tableSeamOf(const EdgeOnTable& edgeAt, const std::vector<SewnPart>& a, const std::vector<SewnPart>& b) {
+    TableSeam seam;
+    std::array<std::vector<std::vector<Vec2>>, 2> along;
+    bool whole = true;  // every part is on the table
+    for (std::size_t s = 0; s < 2; ++s)
+        for (const SewnPart& part : s == 0 ? a : b) {
+            along[s].push_back(placed(edgeAt, part));
+            if (along[s].back().empty()) whole = false;
+            else seam.parts.push_back({part.edge.panel, along[s].back(), s == 1, part.stretch});
+        }
+    if (!whole || a.empty() || b.empty()) return seam;
+    seam.links = {{along[0].front().front(), along[1].front().front()}, {along[0].back().back(), along[1].back().back()}};
+    const SideOnTable first(a, along[0]), second(b, along[1]);
+    // Where a part ends and where the next starts, each to its place on the other side: one link where the two are
+    // one place on the table, two where they lie apart, as on two panels.
+    const auto link = [&](double share) {
+        for (const bool next : {false, true}) {
+            const std::pair<Vec2, Vec2> ends{first.at(share, next), second.at(share, next)};
+            const auto same = [&](const std::pair<Vec2, Vec2>& there) { return length(there.first - ends.first) < 1e-9 && length(there.second - ends.second) < 1e-9; };
+            if (std::ranges::none_of(seam.links, same)) seam.links.push_back(ends);
+        }
+    };
+    for (const double share : first.joints()) link(share);
+    for (const double share : second.joints()) link(share);
+    double longer = 0.0;
+    for (const std::vector<SewnPart>* side : {&a, &b}) {
+        double sum = 0.0;
+        for (const SewnPart& part : *side) sum += part.length;
+        longer = std::max(longer, sum);
+    }
+    const int pieces = std::clamp(static_cast<int>(std::ceil(longer / stitchSpacing)), 1, mostStitches);
+    for (int k = 1; k < pieces; ++k) {
+        const double share = static_cast<double>(k) / pieces;
+        seam.stitches.emplace_back(first.at(share), second.at(share));
+    }
+    return seam;
+}
+
 std::vector<TableSeam> tableSeams(const Document& doc, const Result& shapes) {
+    const EdgeOnTable edgeAt = [&](const PanelEdge& edge) -> std::vector<Vec2> {
+        const PanelResult* result = findBy(shapes.panels, edge.panel, &PanelResult::panel);
+        if (!result || !doc.contains(edge.panel) || !result->pattern.contains(edge.edge)) return {};
+        return onTable(doc.get(edge.panel), result->pattern, result->pattern.edge(edge.edge));
+    };
     std::vector<TableSeam> seams;
     for (const SeamId id : doc.seams()) {
         const Seam& seam = doc.get(id);
-        TableSeam placed{.seam = id, .sides = {}, .links = {}, .on = seam.on};
-        for (const PanelEdge& side : {seam.a, seam.b}) {
-            const PanelResult* result = findBy(shapes.panels, side.panel, &PanelResult::panel);
-            if (!result || !doc.contains(side.panel) || !result->pattern.contains(side.edge)) continue;
-            placed.sides.push_back({side.panel, onTable(doc.get(side.panel), result->pattern, result->pattern.edge(side.edge))});
-        }
         const SeamResult* sewn = findBy(shapes.seams, id, &SeamResult::seam);
-        if (sewn && sewn->sewn() && placed.sides.size() == 2 && placed.sides[0].along.size() >= 2 && placed.sides[1].along.size() >= 2) {
-            const auto links = linksBetween(placed.sides[0].along, placed.sides[1].along, seam.reversed);
-            placed.links.assign(links.begin(), links.end());
+        TableSeam placed;
+        if (sewn && sewn->sewn()) {
+            placed = tableSeamOf(edgeAt, sewn->partsA, sewn->partsB);
+        } else {
+            // Broken: the parts of the stretches that are there, with no links.
+            std::array<std::vector<SewnPart>, 2> sides;
+            for (std::size_t s = 0; s < 2; ++s) {
+                const std::vector<SeamStretch>& side = s == 0 ? seam.a : seam.b;
+                for (std::size_t i = 0; i < side.size(); ++i)
+                    if (const PanelResult* result = findBy(shapes.panels, side[i].panel, &PanelResult::panel))
+                        for (SewnPart part : partsOf(result->pattern, side[i])) {
+                            part.stretch = i;
+                            sides[s].push_back(part);
+                        }
+            }
+            placed = tableSeamOf(edgeAt, sides[0], sides[1]);
+            placed.links.clear();
+            placed.stitches.clear();
         }
+        placed.seam = id;
+        placed.on = seam.on;
         seams.push_back(std::move(placed));
     }
     return seams;
 }
 
-std::array<std::pair<Vec2, Vec2>, 2> linksBetween(const std::vector<Vec2>& a, const std::vector<Vec2>& b, bool reversed) {
-    return {std::pair{a.front(), reversed ? b.front() : b.back()}, std::pair{a.back(), reversed ? b.back() : b.front()}};
-}
-
 std::optional<SeamId> seamAt(std::span<const TableSeam> seams, Vec2 at, double reach) {
-    std::optional<SeamId> byEdge, byLink;
-    double edgeOff = reach, linkOff = reach;
+    std::optional<SeamId> byPart, byLink;
+    double partOff = reach, linkOff = reach;
     for (const TableSeam& seam : seams) {
-        for (const TableSeam::Side& side : seam.sides)
-            for (std::size_t i = 1; i < side.along.size(); ++i)
-                if (const double off = distanceToSegment(at, side.along[i - 1], side.along[i]); off < edgeOff) edgeOff = off, byEdge = seam.seam;
+        for (const TableSeam::Part& part : seam.parts)
+            for (std::size_t i = 1; i < part.along.size(); ++i)
+                if (const double off = distanceToSegment(at, part.along[i - 1], part.along[i]); off < partOff) partOff = off, byPart = seam.seam;
         for (const auto& [from, to] : seam.links)
             if (const double off = distanceToSegment(at, from, to); off < linkOff) linkOff = off, byLink = seam.seam;
     }
-    return byEdge ? byEdge : byLink;
+    return byPart ? byPart : byLink;
 }
 
 std::vector<SeamId> seamsIn(std::span<const TableSeam> seams, Vec2 corner, Vec2 opposite) {
-    const auto touched = [&](const TableSeam::Side& side) { return reaches(side.along, corner, opposite); };
+    const auto touched = [&](const TableSeam::Part& part) { return reaches(part.along, corner, opposite); };
     std::vector<SeamId> taken;
     for (const TableSeam& seam : seams)
-        if (std::ranges::any_of(seam.sides, touched)) taken.push_back(seam.seam);
+        if (std::ranges::any_of(seam.parts, touched)) taken.push_back(seam.seam);
     return taken;
 }
 

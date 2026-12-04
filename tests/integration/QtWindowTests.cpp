@@ -50,6 +50,7 @@
 #include "twintailor/core/Fields.h"
 #include "twintailor/core/File.h"
 #include "twintailor/core/Text.h"
+#include "twintailor/render/Renderer.h"
 #include "twintailor/session/Samples.h"
 #include "twintailor/sim/AvatarImport.h"
 #include "twintailor/sim/Layout.h"
@@ -91,6 +92,17 @@ Application& application() {
     static Application& app = *new Application(argc, argv);
     static const bool themed = (theme::apply(app), true);
     (void)themed;
+    // One renderer, never deleted, keeps the graphics driver loaded for the
+    // whole run. Every window makes and ends a renderer of its own; were the
+    // driver unloaded with the last and loaded again with the next, a thread
+    // the driver left running would crash the run (seen with NVIDIA's driver,
+    // often when many tests run at once). The program has one window, so it
+    // loads the driver once.
+    static const render::Renderer* const driverKept = [] {
+        auto made = render::Renderer::create({});
+        return made ? made->release() : nullptr;
+    }();
+    (void)driverKept;
     return app;
 }
 
@@ -1428,7 +1440,7 @@ TEST_CASE("a length typed for a sewn panel grows it away from its seam; a new do
         const OpRef<Rect> ra = doc.add(a, Rect{.width = 30_cm, .height = 10_cm});
         const PanelId b = doc.add(Panel{.name = "B", .at = {40, 0}});
         const OpRef<Rect> rb = doc.add(b, Rect{.width = 30_cm, .height = 10_cm});
-        doc.add(Seam{.a = {a, ra.right()}, .b = {b, rb.left()}});
+        doc.add(Seam::between({a, ra.right()}, {b, rb.left()}));
         w.window.open(std::move(doc), "sewn");
         w.window.tick();
     }
@@ -2161,7 +2173,7 @@ TEST_CASE("a mirror can be applied in its place instead of last", "[qt]")
     EXPECT((!std::get<Mirror>(w.doc().get(mirror)).appliedLast), "unticked, the mirror runs in its place");
 }
 
-TEST_CASE("a panel's seams are listed and reversed in the Attribute Editor, deleted in the Outliner, and undone", "[qt]")
+TEST_CASE("a panel's seams are listed and turned round in the Attribute Editor, deleted in the Outliner, and undone", "[qt]")
 {
     Window w;
     const PanelId front = w.panel("front");
@@ -2169,16 +2181,17 @@ TEST_CASE("a panel's seams are listed and reversed in the Attribute Editor, dele
     AttributeEditor& editor = *w.window.attributes();
     const std::vector<SeamId> seams = editor.seamsShown();
     REQUIRE(!seams.empty());
-    for (SeamId id : seams) EXPECT((w.doc().get(id).a.panel == front || w.doc().get(id).b.panel == front), "only seams that touch the panel");
+    for (SeamId id : seams) EXPECT((w.doc().get(id).sews(front)), "only seams that touch the panel");
 
     const SeamId seam = seams.front();
-    const bool was = w.doc().get(seam).reversed;
+    const Seam was = w.doc().get(seam);
     auto* card = editor.findChild<QWidget*>(QString("seam%1").arg(seam.value));
     REQUIRE(card != nullptr);
     auto* twist = card->findChild<QToolButton*>("reversed");
     REQUIRE(twist != nullptr);
     twist->click();
-    EXPECT((w.doc().get(seam).reversed == !was), "the twist button reverses the seam");
+    const Seam twisted = w.doc().get(seam);
+    EXPECT((twisted.a == was.a && twisted.b.size() == was.b.size() && twisted.b.front() == was.b.back().turned()), "the twist button turns its second side round");
 
     const std::vector<SeamId> listed = w.window.outliner()->seamsShown();
     EXPECT((std::find(listed.begin(), listed.end(), seam) != listed.end()), "the Outliner lists the seam");
@@ -2186,7 +2199,7 @@ TEST_CASE("a panel's seams are listed and reversed in the Attribute Editor, dele
     EXPECT((!w.doc().contains(seam)), "Delete in the Outliner takes the seam away");
     EXPECT((editor.seamsShown().size() == seams.size() - 1), "and the Attribute Editor no longer lists it");
     w.window.shelf()->undo()->trigger();
-    EXPECT((w.doc().contains(seam) && w.doc().get(seam).reversed == !was), "undo brings it back as it was");
+    EXPECT((w.doc().contains(seam) && w.doc().get(seam) == twisted), "undo brings it back as it was");
 }
 
 TEST_CASE("a seam's row in the Outliner lights the seam on the table and in 3D; selecting a panel lets it go", "[qt]")
@@ -2416,8 +2429,8 @@ TEST_CASE("a seam whose edges differ in length shows its lengths in orange; an e
     const OpRef<Rect> wideRect = doc.add(wide, Rect{.width = 30_cm, .height = 10_cm});
     const PanelId narrow = doc.add(Panel{.name = "narrow"});
     const OpRef<Rect> narrowRect = doc.add(narrow, Rect{.width = 20_cm, .height = 10_cm});
-    const SeamId uneven = doc.add(Seam{.a = {wide, wideRect.top()}, .b = {narrow, narrowRect.top()}});
-    const SeamId even = doc.add(Seam{.a = {wide, wideRect.left()}, .b = {narrow, narrowRect.right()}});
+    const SeamId uneven = doc.add(Seam::between({wide, wideRect.top()}, {narrow, narrowRect.top()}));
+    const SeamId even = doc.add(Seam::between({wide, wideRect.left()}, {narrow, narrowRect.right()}));
     w.window.open(std::move(doc), "seams");
     w.window.tick();
     w.window.select(wide);
@@ -2441,7 +2454,7 @@ TEST_CASE("a change of a number updates the docks in place: seam cards, layer su
     const OpRef<Rect> wideRect = doc.add(wide, Rect{.width = waist / 2, .height = 10_cm});
     const PanelId narrow = doc.add(Panel{.name = "narrow"});
     const OpRef<Rect> narrowRect = doc.add(narrow, Rect{.width = 20_cm, .height = 10_cm});
-    const SeamId seam = doc.add(Seam{.a = {wide, wideRect.top()}, .b = {narrow, narrowRect.top()}});
+    const SeamId seam = doc.add(Seam::between({wide, wideRect.top()}, {narrow, narrowRect.top()}));
     w.window.open(std::move(doc), "numbers");
     w.window.tick();
     w.window.select(wide);
@@ -2576,7 +2589,7 @@ TEST_CASE("the shelf instances every selected panel with its seams, and sews an 
     const OpRef<Rect> frontRect = doc.add(front, Rect{.width = 20_cm, .height = 60_cm});
     const PanelId back = doc.add(Panel{.name = "back", .at = {40, 0}});
     const OpRef<Rect> backRect = doc.add(back, Rect{.width = 20_cm, .height = 60_cm});
-    doc.add(Seam{.a = {front, frontRect.right()}, .b = {back, backRect.left()}});
+    doc.add(Seam::between({front, frontRect.right()}, {back, backRect.left()}));
     w.window.open(doc, "legs");
     Shelf& shelf = *w.window.shelf();
     EXPECT((!shelf.sewAsSource()->isEnabled()), "nothing is selected");
@@ -2687,7 +2700,7 @@ void dragField(QWidget& field, double pixels) {
 
 } // namespace
 
-TEST_CASE("a change on the table, in a dock or in 3D, and undo and redo, pause the cloth, and the help line says how to go on (#137)", "[qt]")
+TEST_CASE("a change on the table, in a dock or in 3D, and undo, pause the cloth, and the help line says how to go on (#137)", "[qt]")
 {
     Table w;
     const session::Session& session = w.window.session();
@@ -2727,10 +2740,7 @@ TEST_CASE("a change on the table, in a dock or in 3D, and undo and redo, pause t
 
     play();
     w.window.shelf()->undo()->trigger();
-    EXPECT(paused(), "undo");
-    play();
-    w.window.shelf()->redo()->trigger();
-    EXPECT(paused(), "redo");
+    EXPECT(paused(), "undo");  // Play is a step: playing, there is nothing to redo
 
     play();
     type(w.window.parameters()->field(w.widthParameter), "25");
@@ -3037,7 +3047,7 @@ TEST_CASE("the selected panel's lengths are labelled on the table; a double-clic
     EXPECT((w.table()->lengthLabels().empty()), "with nothing selected nothing is labelled");
 }
 
-TEST_CASE("the ends of a seam's edges that meet are linked; reversing the seam crosses the links", "[qt]")
+TEST_CASE("the ends of a seam's edges that meet are linked; turning a side round crosses the links", "[qt]")
 {
     Table w;
     TableView* table = w.table();
@@ -3047,12 +3057,11 @@ TEST_CASE("the ends of a seam's edges that meet are linked; reversing the seam c
     click(table, table->toScreen(between(w.corner(plain, -1, 1), w.corner(plain, 1, 1), 0.3)));
     click(table, table->toScreen(between(w.corner(driven, -1, 1), w.corner(driven, 1, 1), 0.7)));
     REQUIRE(w.doc().seams().size() == 1);
-    REQUIRE(!w.doc().get(w.doc().seams().front()).reversed);
     REQUIRE(table->seamLinks().size() == 2);
     const Vec2 wentTo = table->seamLinks()[0].second;
-    emit w.window.attributes()->seamReversed(w.doc().seams().front(), true);
+    emit w.window.attributes()->seamTurned(w.doc().seams().front());
     REQUIRE(table->seamLinks().size() == 2);
-    EXPECT((!(table->seamLinks()[0].second == wentTo)), "reversed, each end goes to the other end");
+    EXPECT((!(table->seamLinks()[0].second == wentTo)), "turned round, each end goes to the other end");
 }
 
 TEST_CASE("a seam the cloth could not close says so on its card, which keeps its height, until the cloth is reset", "[qt]")
@@ -3065,7 +3074,7 @@ TEST_CASE("a seam the cloth could not close says so on its card, which keeps its
     const OpRef<Rect> backRect = doc.add(back, Rect{.width = 20_cm, .height = 30_cm});
     doc.arrange(front, Arrangement{.placed = true, .at = {0, 30, 5}});
     doc.arrange(back, Arrangement{.placed = true, .at = {0, 30, -5}, .turn = 180});
-    const SeamId seam = doc.add(Seam{.a = {front, frontRect.right()}, .b = {back, backRect.left()}});
+    const SeamId seam = doc.add(Seam::between({front, frontRect.right()}, {back, backRect.left()}));
     w.window.open(std::move(doc), "open seam");
     w.window.select(front);
     w.window.tick();
@@ -3100,7 +3109,7 @@ TEST_CASE("a seam the cloth could not close says so on its card, which keeps its
     EXPECT((w.window.attributes()->openShown(seam).isEmpty() && state() == "even"), "after Reset there is nothing to say");
 }
 
-TEST_CASE("a T-shirt side seam is sewn by two clicks near the hem, without a twist; the links show it before the second", "[qt]")
+TEST_CASE("a T-shirt side seam is sewn straight by two clicks, wherever the second is; the links show it before the second", "[qt]")
 {
     Window w;  // the T-shirt body
     TableView* table = w.window.table();
@@ -3109,7 +3118,8 @@ TEST_CASE("a T-shirt side seam is sewn by two clicks near the hem, without a twi
     Document doc = w.doc();
     const SeamId sample = doc.seams().front();
     const Seam side = doc.get(sample);
-    REQUIRE((side.a.panel == front && side.b.panel == back && !side.reversed));
+    const PanelEdge sideA{front, side.a.front().from.edge}, sideB{back, side.b.front().from.edge};
+    REQUIRE((side == Seam::between(sideA, sideB)));
     doc.remove(sample);
     doc.place(back, doc.get(front).at + Vec2{90.0, 0.0});  // clear of the front
     w.window.open(std::move(doc), "to sew");
@@ -3128,30 +3138,49 @@ TEST_CASE("a T-shirt side seam is sewn by two clicks near the hem, without a twi
     // Whether the links join the two lower ends, and the two upper.
     const auto lowToLow = [&](const std::vector<std::pair<Vec2, Vec2>>& links) {
         if (links.size() != 2) return false;
-        return std::any_of(links.begin(), links.end(), [&](const auto& link) { return near(link.first, onEdge(side.a, 0)) && near(link.second, onEdge(side.b, 0)); }) &&
-               std::any_of(links.begin(), links.end(), [&](const auto& link) { return near(link.first, onEdge(side.a, 1)) && near(link.second, onEdge(side.b, 1)); });
+        return std::any_of(links.begin(), links.end(), [&](const auto& link) { return near(link.first, onEdge(sideA, 0)) && near(link.second, onEdge(sideB, 0)); }) &&
+               std::any_of(links.begin(), links.end(), [&](const auto& link) { return near(link.first, onEdge(sideA, 1)) && near(link.second, onEdge(sideB, 1)); });
     };
 
+    // The 3D view's green lines: a seam being sewn has one along its second side.
+    const auto greenLines = [&] {
+        return std::ranges::count_if(w.window.space()->scene()->lines,
+                                     [](const render::Lines& lines) { return lines.colour.green > lines.colour.red + 0.3F && lines.colour.green > lines.colour.blue + 0.2F; });
+    };
+    const auto greenBefore = greenLines();
     w.window.shelf()->action(Tool::Sew)->trigger();
-    click(table, table->toScreen(onEdge(side.a, 0.15)));
+    click(table, table->toScreen(onEdge(sideA, 0.15)));
+    REQUIRE(w.window.shelf()->undo()->isEnabled());
+    w.window.shelf()->undo()->trigger();
+    send(table, QEvent::MouseMove, table->toScreen(onEdge(sideB, 0.15)), Qt::NoButton, Qt::NoButton, {});
+    EXPECT((table->previewLinks().empty() && w.doc().seams().size() == 3), "Ctrl+Z takes the first edge back, and nothing of the pattern");
+    click(table, table->toScreen(onEdge(sideA, 0.15)));
     EXPECT((table->previewLinks().empty()), "over no second edge there are no links to show");
-    send(table, QEvent::MouseMove, table->toScreen(onEdge(side.b, 0.85)), Qt::NoButton, Qt::NoButton, {});
-    EXPECT((table->previewLinks().size() == 2 && !lowToLow(table->previewLinks())), "near the other's upper end, the links cross");
-    send(table, QEvent::MouseMove, table->toScreen(onEdge(side.b, 0.15)), Qt::NoButton, Qt::NoButton, {});
-    EXPECT(lowToLow(table->previewLinks()), "near its hem, hem goes to hem");
-    table->grab();  // painted with the preview
-    click(table, table->toScreen(onEdge(side.b, 0.15)));
+    send(table, QEvent::MouseMove, table->toScreen(onEdge(sideB, 0.85)), Qt::NoButton, Qt::NoButton, {});
+    EXPECT(lowToLow(table->previewLinks()), "near the other's upper end, hem goes to hem: the second edge runs the way that sews them straight");
+    const std::optional<Seam> shown = table->sewingNow();
+    EXPECT((shown && shown->sewsAs(side)), "and that is the seam the 3D view is shown");
+    EXPECT(greenLines() == greenBefore + 1, "which lines its second side in green");
+    send(table, QEvent::MouseMove, table->toScreen(onEdge(sideB, 0.15)), Qt::NoButton, Qt::NoButton, {});
+    EXPECT(lowToLow(table->previewLinks()), "near its hem, the same");
+    EXPECT((table->stitchLines().empty()), "and no stitch lines: the links say what meets");
+    const QImage painted = table->grab().toImage();  // painted with the preview
+    const auto colourAt = [&](Vec2 at) { return painted.pixelColor((table->toScreen(at) * painted.devicePixelRatio()).toPoint()); };
+    EXPECT((colourAt(onEdge(sideA, 0.3)) == theme::seam && colourAt(onEdge(sideB, 0.3)) == theme::seamSecond),
+           "the first edge is drawn blue and the second green");
+    click(table, table->toScreen(onEdge(sideB, 0.15)));
     REQUIRE(w.doc().seams().size() == 4);
     const Seam sewn = w.doc().get(w.doc().seams().back());
-    EXPECT((sewn.a == side.a && sewn.b == side.b && !sewn.reversed), "sewn as the sample has it: no twist");
-    EXPECT((table->previewLinks().empty()), "sewn, the preview is gone");
+    EXPECT((sewn.sewsAs(side)), "sewn as the sample has it: no twist");
+    EXPECT((table->previewLinks().empty() && (!table->sewingNow() || table->sewingNow()->b.empty())), "sewn, the preview is gone");
+    EXPECT(greenLines() == greenBefore, "from the 3D view too");
 
     w.window.shelf()->undo()->trigger();
     w.window.shelf()->action(Tool::Sew)->trigger();
-    click(table, table->toScreen(onEdge(side.a, 0.15)));
-    click(table, table->toScreen(onEdge(side.b, 0.85)));
+    click(table, table->toScreen(onEdge(sideA, 0.85)));
+    click(table, table->toScreen(onEdge(sideB, 0.15)));
     REQUIRE(w.doc().seams().size() == 4);
-    EXPECT((w.doc().get(w.doc().seams().back()).reversed), "clicked near opposite ends, those ends meet: twisted, as asked");
+    EXPECT((w.doc().get(w.doc().seams().back()).sewsAs(side)), "the first clicked near its upper end, the second near its hem: straight all the same");
 }
 
 TEST_CASE("a parameter's name that does not fit shows its start, and whole in its tooltip", "[qt]")
@@ -3885,7 +3914,8 @@ TEST_CASE("Play pressed while a new avatar is worked out says so, and the cloth 
     EXPECT(w.window.helpLine().startsWith("Playing"), "and says so");
 
     // Pressed again while the next is worked out, and let go: nothing starts.
-    w.window.shelf()->undo()->trigger();
+    w.window.shelf()->undo()->trigger();  // the Play
+    w.window.shelf()->undo()->trigger();  // the avatar
     w.waitForTheBody();
     w.window.shelf()->redo()->trigger();
     w.window.tick();
@@ -4007,6 +4037,7 @@ TEST_CASE("choosing an avatar's file shows it in 3D beside a dialog with a guess
     const std::shared_ptr<const Avatar> before = w.doc().avatar();
     const double was = shown(w).second;
     w.window.shelf()->simulate()->setChecked(true);
+    const std::uint64_t played = w.window.session().editor().step();
 
     w.window.chooseAvatar(file);
     {
@@ -4022,7 +4053,7 @@ TEST_CASE("choosing an avatar's file shows it in 3D beside a dialog with a guess
         choosing.cancel->click();
     }
     EXPECT((!w.window.session().previewingBody() && shown(w).second == was), "cancelled: the avatar is shown again");
-    EXPECT((w.doc().avatar() == before && !w.window.isWindowModified() && !w.window.shelf()->undo()->isEnabled()), "nothing at all");
+    EXPECT((w.doc().avatar() == before && !w.window.isWindowModified() && w.window.session().editor().step() == played), "nothing at all");
     EXPECT(w.window.shelf()->simulate()->isChecked(), "and the cloth plays on");
 
     w.window.chooseAvatar(file);
@@ -4040,7 +4071,7 @@ TEST_CASE("choosing an avatar's file shows it in 3D beside a dialog with a guess
 
     w.window.shelf()->undo()->trigger();
     w.waitForTheBody();
-    EXPECT((w.doc().avatar() == before && !w.window.shelf()->undo()->isEnabled()), "one step back, and there was no other");
+    EXPECT((w.doc().avatar() == before && w.window.session().editor().step() == played), "one step back, to the Play before it");
 }
 
 TEST_CASE("in the avatar dialog the unit is how the file is read; a scale or a height resizes the body and leaves the unit", "[qt]")
@@ -5902,7 +5933,7 @@ TEST_CASE("the eye of a layer is at the same place on screen before and after sw
     doc.add(cut, AddPoint{.at = {half.edge(), 0.5}});
     const PanelId other = doc.add(Panel{.name = "other", .at = {50, 0}});
     const OpRef<Rect> band = doc.add(other, Rect{.width = 30_cm, .height = 10_cm});
-    const SeamId seam = doc.add(Seam{.a = {cut, half.edge()}, .b = {other, band.top()}});
+    const SeamId seam = doc.add(Seam::between({cut, half.edge()}, {other, band.top()}));
     w.window.open(std::move(doc), "broken");
     w.window.select(cut);
     settle(w);
@@ -6114,8 +6145,8 @@ struct SewnRow : Window {
         const OpRef<Rect> a = doc.add(left, Rect{.width = 30_cm, .height = 40_cm});
         const OpRef<Rect> b = doc.add(middle, Rect{.width = 30_cm, .height = 40_cm});
         const OpRef<Rect> c = doc.add(right, Rect{.width = 30_cm, .height = 40_cm});
-        first = doc.add(Seam{.a = {left, a.right()}, .b = {middle, b.left()}});
-        second = doc.add(Seam{.a = {middle, b.right()}, .b = {right, c.left()}});
+        first = doc.add(Seam::between({left, a.right()}, {middle, b.left()}));
+        second = doc.add(Seam::between({middle, b.right()}, {right, c.left()}));
         window.open(std::move(doc), "sewn");
         window.tick();
     }
@@ -6252,14 +6283,34 @@ TEST_CASE("a chosen seam shows its card in the Attribute Editor, where it is twi
     EXPECT(words.join(' ').contains("middle  ↔  right"), "naming both panels");
     EXPECT((!w.window.attributes()->findChild<QWidget*>("layerScroll")->isVisible()), "with no panel there are no layers");
 
-    const bool was = w.doc().get(w.second).reversed;
+    const Seam was = w.doc().get(w.second);
     card->findChild<QToolButton*>("reversed")->click();
-    EXPECT((w.doc().get(w.second).reversed == !was && w.window.selectedSeams() == std::vector<SeamId>{w.second}), "twisted, and still chosen");
+    EXPECT((w.doc().get(w.second).sewsAs(was) == false && w.window.selectedSeams() == std::vector<SeamId>{w.second}), "twisted, and still chosen");
 
     click(w.table(), w.at(65, 20));
     EXPECT((!w.card(w.second) || !w.card(w.second)->isVisible()), "let go, the card goes");
     w.window.select(w.middle);
     EXPECT((w.window.attributes()->findChild<QWidget*>("layerScroll")->isVisible() && w.card(w.first)->isVisible()), "a panel shows its layers and seams again");
+}
+
+TEST_CASE("stitch lines show only with View > All stitch lines, then every seam's; the seam under the pointer and the selected seams show none", "[qt]")
+{
+    SewnRow w;
+    EXPECT(w.table()->stitchLines().empty(), "none to begin with");
+    w.seamMode();
+    send(w.table(), QEvent::MouseMove, w.onSecond(), Qt::NoButton, Qt::NoButton, {});
+    EXPECT((w.table()->stitchLines().empty()), "the seam under the pointer: its links only");
+    w.table()->grab();  // painted with its light, and the notches over it
+    click(w.table(), w.onSecond());
+    send(w.table(), QEvent::MouseMove, w.at(65, 20), Qt::NoButton, Qt::NoButton, {});
+    EXPECT((w.table()->stitchLines().empty()), "selected, none either");
+    QAction* all = w.window.findChild<QAction*>("allStitchLines");
+    REQUIRE(all != nullptr);
+    all->trigger();
+    EXPECT((w.table()->stitchLines().size() == 38), "every seam's: a stitch line every 2 cm of their 40");
+    w.table()->grab();  // painted with them and the notches
+    all->trigger();
+    EXPECT((w.table()->stitchLines().empty()), "off again, none");
 }
 
 // #9
@@ -7168,4 +7219,352 @@ TEST_CASE("every edge shows its length, in every mode; in the edge mode the sele
     w.table()->grab();
     EXPECT(w.table()->edgeLabels().empty(), "with Lengths on the table off, the other panels show none");
     w.table()->setLengthsShown(true);
+}
+
+TEST_CASE("Sew several sews a band to two tops in the order clicked; a chosen edge clicked again turns round, Backspace or Ctrl+Z takes the last back, Enter finishes a side and then sews", "[qt]")
+{
+    // A band 40 wide above two tops 20 wide, 5 apart: the band's bottom is sewn to both tops, left to right.
+    Window w;
+    Document doc;
+    const PanelId band = doc.add(Panel{.name = "band", .at = {0, 20}});
+    const OpRef<Rect> bandRect = doc.add(band, Rect{.width = 40_cm, .height = 4_cm});
+    const PanelId front = doc.add(Panel{.name = "front"});
+    const OpRef<Rect> frontRect = doc.add(front, Rect{.width = 20_cm, .height = 10_cm});
+    const PanelId back = doc.add(Panel{.name = "back", .at = {25, 0}});
+    const OpRef<Rect> backRect = doc.add(back, Rect{.width = 20_cm, .height = 10_cm});
+    w.window.open(std::move(doc), "band");
+    w.window.tick();
+    TableView* table = w.window.table();
+    table->fit();
+    const auto at = [&](double x, double y) { return table->toScreen({x, y}); };
+    w.window.shelf()->action(Tool::SewSeveral)->trigger();
+
+    click(table, at(3, 20));  // the band's bottom, near its left end, where it starts
+    EXPECT((w.window.helpLine().contains("side 1: 40 cm") && w.window.helpLine().contains("Enter")), "it says the side's length and what to do next");
+    pressKey(table, Qt::Key_Return);
+    click(table, at(2, 10));   // the front's top runs right to left: near its left end, it is walked left to right
+    click(table, at(28, 10));  // the back's top, the same
+    click(table, at(28, 10));  // clicked again, it turns round
+    EXPECT((table->stitchLines().empty() && table->previewLinks().size() == 4), "no stitch lines, and a link at the start and the end of each edge: the tops lie apart");
+    click(table, at(28, 10));  // and again, back
+    EXPECT(w.window.helpLine().contains("side 2: 40 cm"), "both sides' lengths");
+    send(table, QEvent::MouseMove, at(10, 30), Qt::NoButton, Qt::NoButton, {});
+    const std::vector<std::pair<Vec2, Vec2>> links = table->previewLinks();
+    REQUIRE(links.size() == 4);
+    bool inOrder = true;
+    for (const auto& [onBand, onTop] : links)
+        for (const auto& [otherOnBand, otherOnTop] : links) inOrder &= (onBand.x - otherOnBand.x) * (onTop.x - otherOnTop.x) >= 0.0;
+    EXPECT(inOrder, "both sides walked left to right: the links do not cross");
+    table->grab();  // painted with the numbers of the two stretches
+
+    click(table, at(40, 0));  // the back's bottom, by mistake
+    pressKey(table, Qt::Key_Backspace);
+    EXPECT((w.doc().seams().empty()), "Backspace takes it back; nothing is sewn yet");
+    click(table, at(40, 0));  // by mistake again
+    REQUIRE((w.window.helpLine().contains("side 2: 60 cm") && w.window.shelf()->undo()->isEnabled()));
+    w.window.shelf()->undo()->trigger();
+    EXPECT((w.window.helpLine().contains("side 2: 40 cm") && w.doc().seams().empty()), "and so does Ctrl+Z, with nothing of the pattern undone");
+    pressKey(table, Qt::Key_Return);
+    REQUIRE(w.doc().seams().size() == 1);
+    const Seam sewn = w.doc().get(w.doc().seams().front());
+    EXPECT((sewn == Seam{.a = {SeamStretch::whole({band, bandRect.bottom()})},
+                         .b = {SeamStretch::whole({front, frontRect.top()}, false), SeamStretch::whole({back, backRect.top()}, false)}}),
+           "Enter sews the band to the front, then the back, each the way it was clicked");
+    EXPECT((table->stitchLines().empty()), "the seam is made and not selected: no stitch lines are left");
+
+    click(table, at(3, 20));
+    pressKey(table, Qt::Key_Escape);
+    pressKey(table, Qt::Key_Return);
+    EXPECT((w.doc().seams().size() == 1), "Esc drops what was chosen");
+    w.window.shelf()->undo()->trigger();
+    EXPECT((w.doc().seams().empty()), "the seam was one undo step");
+}
+
+TEST_CASE("Sew several sews three edges of one panel that meet to one edge straight, in whatever order they are clicked; the pieces sewn to each other are told apart, and a chosen edge under the pointer shows as it is", "[qt]")
+{
+    // A body 10 wide and 20 high, and right of it a strip whose left edge, 40 long, runs down from (20, 30) to
+    // (20, -10). The body's bottom, right and top, 40 together, are sewn to it.
+    Window w;
+    Document doc;
+    const PanelId body = doc.add(Panel{.name = "body"});
+    const OpRef<Rect> bodyRect = doc.add(body, Rect{.width = 10_cm, .height = 20_cm});
+    const PanelId strip = doc.add(Panel{.name = "strip", .at = {20, -10}});
+    const OpRef<Rect> stripRect = doc.add(strip, Rect{.width = 4_cm, .height = 40_cm});
+    w.window.open(std::move(doc), "three to one");
+    w.window.tick();
+    TableView* table = w.window.table();
+    table->fit();
+    const auto at = [&](double x, double y) { return table->toScreen({x, y}); };
+    const SeamStretch bottom = SeamStretch::whole({body, bodyRect.bottom()}), right = SeamStretch::whole({body, bodyRect.right()}),
+                      top = SeamStretch::whole({body, bodyRect.top()}), stripLeft = SeamStretch::whole({strip, stripRect.left()}, false);
+    const Seam straight{.a = {bottom, right, top}, .b = {stripLeft}};
+    w.window.shelf()->action(Tool::SewSeveral)->trigger();
+
+    // As on the table from the top down, the top first near its right end, where it starts round the outline:
+    // the three run up the body the way the top does, so they are sewn bottom, right, top.
+    click(table, at(8, 20));
+    click(table, at(10, 10));
+    click(table, at(5, 0));
+    send(table, QEvent::MouseMove, at(30, 40), Qt::NoButton, Qt::NoButton, {});
+    EXPECT((table->sewingNow() && table->sewingNow()->a == straight.a), "clicked from the top down, they are sewn in the order round the outline");
+    pressKey(table, Qt::Key_Backspace);
+    EXPECT((table->sewingNow() && table->sewingNow()->a == std::vector{right, top}), "Backspace takes back the last clicked, the bottom");
+    click(table, at(5, 0));
+    pressKey(table, Qt::Key_Return);
+    click(table, at(20, 10));
+    EXPECT((table->sewingNow() && table->sewingNow()->b == straight.b), "the strip's edge runs up, the way that sews the two straight");
+    click(table, at(20, 10));
+    EXPECT((table->sewingNow() && table->sewingNow()->b == std::vector{stripLeft.turned()}), "clicked again, it turns round, and shows so with the pointer still on it");
+    click(table, at(20, 10));
+    EXPECT((table->sewingNow() && table->sewingNow()->b == straight.b), "and back");
+
+    // The strip is cut where the body goes on from one edge to the next, at 10 and 30 of its 40: the middle
+    // pieces, the body's right and the strip's from 0 to 20, darker.
+    send(table, QEvent::MouseMove, at(30, 40), Qt::NoButton, Qt::NoButton, {});
+    const QImage painted = table->grab().toImage();
+    const auto colourAt = [&](double x, double y) { return painted.pixel((at(x, y) * painted.devicePixelRatio()).toPoint()); };
+    EXPECT((colourAt(20, -7) == theme::seamSecond.rgb() && colourAt(20, 13) == theme::seamSecond.darker(145).rgb() && colourAt(20, 27) == theme::seamSecond.rgb()),
+           "on the strip, the piece sewn to the body's right is darker than those sewn to its bottom and top");
+    EXPECT((colourAt(3, 0) == theme::seam.rgb() && colourAt(10, 13) == theme::seam.darker(145).rgb()), "and on the body so is its right");
+    pressKey(table, Qt::Key_Return);
+    REQUIRE(w.doc().seams().size() == 1);
+    EXPECT((w.doc().get(w.doc().seams().front()) == straight), "Enter sews them so");
+
+    // Clicked in another order, the same seam.
+    w.window.shelf()->undo()->trigger();
+    for (const Vec2 place : {Vec2{3, 0}, Vec2{2, 20}, Vec2{10, 10}}) click(table, at(place.x, place.y));
+    pressKey(table, Qt::Key_Return);
+    click(table, at(20, 10));
+    pressKey(table, Qt::Key_Return);
+    REQUIRE(w.doc().seams().size() == 1);
+    EXPECT((w.doc().get(w.doc().seams().front()) == straight), "the bottom first, then the top, then the right between them: the same seam");
+}
+
+TEST_CASE("a Sew tool's press on an edge dragged along the outline sews only the part dragged over, past a corner, the way it was dragged", "[qt]")
+{
+    // A panel 20 wide and 30 high, and a band above it.
+    Window w;
+    Document doc;
+    const PanelId panel = doc.add(Panel{.name = "panel"});
+    const OpRef<Rect> rect = doc.add(panel, Rect{.width = 20_cm, .height = 30_cm});
+    const PanelId band = doc.add(Panel{.name = "band", .at = {0, 40}});
+    const OpRef<Rect> bandRect = doc.add(band, Rect{.width = 40_cm, .height = 4_cm});
+    w.window.open(std::move(doc), "free");
+    w.window.tick();
+    TableView* table = w.window.table();
+    table->fit();
+    const auto at = [&](double x, double y) { return table->toScreen({x, y}); };
+    const auto heldAt = [&](double x, double y) { send(table, QEvent::MouseMove, at(x, y), Qt::NoButton, Qt::LeftButton, {}); };
+    w.window.shelf()->action(Tool::Sew)->trigger();
+
+    // From 20 % of the bottom, along it to the corner and up the side to its middle.
+    send(table, QEvent::MouseButtonPress, at(4, 0), Qt::LeftButton, Qt::LeftButton, {});
+    for (const Vec2 to : {Vec2{8, 0}, Vec2{15, 0}, Vec2{19.8, 0}, Vec2{20, 8}, Vec2{20, 14.8}}) heldAt(to.x, to.y);
+    table->grab();  // painted with its length by the pointer
+    send(table, QEvent::MouseButtonRelease, at(20, 14.8), Qt::LeftButton, Qt::NoButton, {});
+    click(table, at(3, 44));  // the band's top, walked from its left end
+    REQUIRE(w.doc().seams().size() == 1);
+    const Seam sewn = w.doc().get(w.doc().seams().front());
+    REQUIRE((sewn.a.size() == 1 && sewn.b == std::vector<SeamStretch>{SeamStretch::whole({band, bandRect.top()}, false)}));
+    const SeamStretch& part = sewn.a.front();
+    EXPECT((part.panel == panel && part.from.edge == rect.bottom() && std::abs(part.from.at - 0.2) < 1e-9 && part.forwards),
+           "it starts where it was pressed and runs the way it was dragged");
+    EXPECT((part.to.edge == rect.right() && std::abs(part.to.at - 0.5) < 1e-9), "and ends at the side's middle, where it snapped");
+    EXPECT_NEAR((evaluate(w.doc())[w.doc().seams().front()].lengthA), (31.0), "16 cm of the bottom and 15 of the side");
+
+    // The other way: from the side's middle down to the corner, against the outline.
+    w.window.shelf()->undo()->trigger();
+    send(table, QEvent::MouseButtonPress, at(20, 15), Qt::LeftButton, Qt::LeftButton, {});
+    for (const Vec2 to : {Vec2{20, 10}, Vec2{20, 4}, Vec2{20, 0.2}}) heldAt(to.x, to.y);
+    send(table, QEvent::MouseButtonRelease, at(20, 0.2), Qt::LeftButton, Qt::NoButton, {});
+    click(table, at(3, 44));
+    REQUIRE(w.doc().seams().size() == 1);
+    const SeamStretch down = w.doc().get(w.doc().seams().front()).a.front();
+    EXPECT((down.from.edge == rect.right() && std::abs(down.from.at - 0.5) < 1e-9 && !down.forwards && down.to.edge == rect.right() && down.to.at == 0.0), "dragged down, it runs against the outline to the corner");
+}
+
+TEST_CASE("Sew several chosen with a seam selected opens it: a click on a sewn edge turns its stretch round, and Enter puts the changed seam in its place in one undo step", "[qt]")
+{
+    SewnRow w;
+    w.seamMode();
+    click(w.table(), w.onSecond());
+    REQUIRE(w.window.selectedSeams() == std::vector<SeamId>{w.second});
+    const Seam was = w.doc().get(w.second);
+    w.window.shelf()->action(Tool::SewSeveral)->trigger();
+    EXPECT(w.window.helpLine().contains("changed seam"), "it says how to change it");
+    EXPECT((w.table()->previewLinks().size() == 2), "the seam is shown as it will be");
+    click(w.table(), w.onSecond());  // the right panel's edge: its stretch turns round
+    w.table()->grab();
+    pressKey(w.table(), Qt::Key_Return);
+    REQUIRE(w.doc().seams().size() == 2);
+    const Seam changed = w.doc().get(w.second);
+    EXPECT((changed.a == was.a && changed.b == std::vector<SeamStretch>{was.b.front().turned()}), "that stretch turned round, the rest as it was");
+    EXPECT((w.window.selectedSeams() == std::vector<SeamId>{w.second}), "and the seam stays selected");
+    w.window.shelf()->undo()->trigger();
+    EXPECT((w.doc().get(w.second) == was), "one undo brings it back");
+
+    w.window.shelf()->action(Tool::Select)->trigger();
+    w.seamMode();
+    click(w.table(), w.onSecond());
+    w.window.shelf()->action(Tool::SewSeveral)->trigger();
+    click(w.table(), w.onSecond());
+    pressKey(w.table(), Qt::Key_Escape);
+    EXPECT((w.doc().get(w.second) == was), "Esc leaves it as it was");
+}
+
+TEST_CASE("in the seam mode a click on a notch of the selected seam turns that stretch round in one undo step, and the seam stays selected", "[qt]")
+{
+    using Handle = TableView::SeamHandle;
+    SewnRow w;
+    w.seamMode();
+    EXPECT(w.table()->seamHandles().empty(), "with no seam selected there are no handles");
+    click(w.table(), w.onSecond());
+    REQUIRE(w.window.selectedSeams() == std::vector<SeamId>{w.second});
+    const std::vector<Handle> handles = w.table()->seamHandles();
+    const auto count = [&](Handle::Kind kind) { return std::ranges::count(handles, kind, &Handle::kind); };
+    EXPECT((count(Handle::Kind::Start) == 2 && count(Handle::Kind::End) == 2 && count(Handle::Kind::Notch) == 2), "a ring at each stretch's start and end, and a notch on each part");
+    EXPECT(w.window.helpLine().contains("notch"), "the help line says what a click on a notch does");
+
+    const auto notch = std::ranges::find_if(handles, [](const Handle& h) { return h.kind == Handle::Kind::Notch && h.sideB; });
+    REQUIRE(notch != handles.end());
+    moveOver(w.table(), notch->at);
+    EXPECT((w.table()->ringed() == std::optional<QPointF>(notch->at)), "the notch under the pointer is ringed");
+    const Seam was = w.doc().get(w.second);
+    click(w.table(), notch->at);
+    const Seam turned = w.doc().get(w.second);
+    EXPECT((turned.a == was.a && turned.b == std::vector<SeamStretch>{was.b.front().turned()}), "that stretch turned round, the other side as it was");
+    EXPECT((w.window.selectedSeams() == std::vector<SeamId>{w.second} && w.inSeamMode()), "the click did not fall through: the seam stays selected, in the seam mode");
+    w.window.shelf()->undo()->trigger();
+    EXPECT((w.doc().get(w.second) == was), "one undo turns it back");
+}
+
+TEST_CASE("in the seam mode the ring at a stretch's end, dragged along the outline, moves that end in one undo step", "[qt]")
+{
+    using Handle = TableView::SeamHandle;
+    SewnRow w;
+    w.seamMode();
+    click(w.table(), w.onSecond());
+    REQUIRE(w.window.selectedSeams() == std::vector<SeamId>{w.second});
+    const Seam was = w.doc().get(w.second);
+    // The middle panel's right edge runs up from (80, 0) to (80, 40): its end is at the top.
+    const std::vector<Handle> handles = w.table()->seamHandles();
+    const auto end = std::ranges::find_if(handles, [](const Handle& h) { return h.kind == Handle::Kind::End && !h.sideB; });
+    REQUIRE(end != handles.end());
+    EXPECT((QLineF(end->at, w.at(80, 40)).length() < 1.0), "the first side's end is at the top of the middle panel's right edge");
+
+    press(w.table(), end->at);
+    for (int i = 1; i <= 5; ++i) pull(w.table(), w.at(80.4, 40.0 - 4.0 * i));
+    EXPECT((!w.table()->previewLinks().empty()), "while it is dragged the seam shows as it will be");
+    letGo(w.table(), w.at(80.4, 20));
+    const Seam moved = w.doc().get(w.second);
+    EXPECT((moved.b == was.b && moved.a.front().from == was.a.front().from), "only that end moved");
+    EXPECT((moved.a.front().to.edge == was.a.front().to.edge && std::abs(moved.a.front().to.at - 0.5) < 1e-9), "to the middle of the edge, where it snaps");
+    EXPECT((w.window.selectedSeams() == std::vector<SeamId>{w.second}), "the seam stays selected");
+    w.window.shelf()->undo()->trigger();
+    EXPECT((w.doc().get(w.second) == was), "one undo puts it back");
+
+    // Taken and let go where it was, or dropped with Esc, nothing changes.
+    click(w.table(), end->at);
+    EXPECT((w.doc().get(w.second) == was && w.window.selectedSeams() == std::vector<SeamId>{w.second}), "a click on a ring changes nothing and keeps the seam");
+    press(w.table(), end->at);
+    pull(w.table(), w.at(80.4, 25));
+    pressKey(w.table(), Qt::Key_Escape);
+    letGo(w.table(), w.at(80.4, 25));
+    EXPECT((w.doc().get(w.second) == was && w.inSeamMode()), "Esc drops the drag and stays in the seam mode");
+}
+
+TEST_CASE("Sew several sews a collar round a T-shirt's neck clicked from the neck or from the band: the first edge runs from the end clicked near, every other the way that sews it straight, a link at each edge's ends, and all make the same seam", "[qt]")
+{
+    // As the T-shirt: a back and a front, each a half with a neck curve, mirrored at the middle; a band 32 cm long.
+    Window w;
+    Document doc;
+    const auto half = [&](const char* name, double neckDrop, Vec2 at) {
+        const PanelId panel = doc.add(Panel{.name = name, .at = at});
+        const OpRef<Rect> body = doc.add(panel, Rect{.width = 26_cm, .height = 66_cm});
+        const OpRef<AddPoint> neck = doc.add(panel, AddPoint{.at = {body.top(), Expr(18.0 / 26.0)}});
+        doc.add(panel, AdjustPoint{.corner = body.topRight(), .dx = -3_cm, .dy = -4_cm});
+        doc.add(panel, AdjustPoint{.corner = body.topLeft(), .dx = 0_cm, .dy = Expr(-neckDrop)});
+        doc.add(panel, Bezier{.edge = neck.after(body.top()), .startHandle = {0_cm, Expr(-neckDrop * 0.6)}, .endHandle = {4_cm, 0_cm}});
+        const OpRef<Mirror> fold = doc.add(panel, Mirror{.across = body.left()});
+        return std::pair{PanelEdge{panel, neck.after(body.top())}, PanelEdge{panel, fold.image(neck.after(body.top()))}};
+    };
+    const auto [backNeck, backImage] = half("back", 2.0, {30, 0});
+    const auto [frontNeck, frontImage] = half("front", 8.0, {100, 0});
+    const PanelId band = doc.add(Panel{.name = "band", .at = {50, 90}});
+    doc.add(band, Rect{.width = 32_cm, .height = 4_cm});
+    w.window.open(std::move(doc), "collar");
+    w.window.tick();
+    TableView* table = w.window.table();
+    table->fit();
+    // A place on an edge, on the table, `share` of its length from its start.
+    const auto on = [&](const PanelEdge& edge, double share) {
+        const Pattern& shape = w.window.session().editor().shapes()[edge.panel];
+        const std::vector<Vec2> line = edgePoints(shape, shape.edge(edge.edge));
+        const Vec2 at = w.doc().get(edge.panel).at;
+        double total = 0.0;
+        for (std::size_t i = 1; i < line.size(); ++i) total += length(line[i] - line[i - 1]);
+        double left = total * share;
+        for (std::size_t i = 1; i < line.size(); ++i) {
+            const double span = length(line[i] - line[i - 1]);
+            if (span >= left && span > 0.0) return at + line[i - 1] + (line[i] - line[i - 1]) * (left / span);
+            left -= span;
+        }
+        return at + line.back();
+    };
+    // The end of a neck edge at the middle of the neck (on the fold), or the one at the shoulder.
+    const auto endAt = [&](const PanelEdge& edge, bool middle) {
+        const double fold = w.doc().get(edge.panel).at.x;
+        const bool startOnFold = std::abs(on(edge, 0.0).x - fold) < std::abs(on(edge, 1.0).x - fold);
+        return startOnFold == middle ? 0.0 : 1.0;
+    };
+    // Round the neck from the middle of the back: the back's drawn half out to its shoulder, which is sewn to the
+    // front's mirrored half; that one in to the middle, the front's drawn half out, the back's mirrored half in.
+    const std::array<std::pair<PanelEdge, bool>, 4> ring{{{backNeck, true}, {frontImage, false}, {frontNeck, true}, {backImage, false}}};
+    const auto clickTheNeck = [&] {
+        for (const auto& [edge, middle] : ring) click(table, table->toScreen(on(edge, endAt(edge, middle) == 0.0 ? 0.1 : 0.9)));
+    };
+    const QPointF bandLeft = table->toScreen(w.doc().get(band).at + Vec2{2, 0});
+    w.window.shelf()->action(Tool::SewSeveral)->trigger();
+
+    clickTheNeck();
+    pressKey(table, Qt::Key_Return);
+    click(table, bandLeft);
+    pressKey(table, Qt::Key_Return);
+    REQUIRE(w.doc().seams().size() == 1);
+    const Seam fromTheNeck = w.doc().get(w.doc().seams().front());
+    REQUIRE((fromTheNeck.a.size() == 4 && fromTheNeck.b.size() == 1));
+    const std::vector<session::TableSeam> placed = session::tableSeams(w.doc(), w.window.session().editor().shapes());
+    REQUIRE((placed.size() == 1 && placed[0].parts.size() == 5));
+    bool fromWhereClicked = true;
+    for (std::size_t k = 0; k < ring.size(); ++k) {
+        const auto& [edge, middle] = ring[k];
+        fromWhereClicked &= length(placed[0].parts[k].along.front() - on(edge, endAt(edge, middle))) < 1e-6;
+    }
+    EXPECT(fromWhereClicked, "each neck edge runs from the end clicked near: round the neck");
+    EXPECT((length(placed[0].parts[4].along.front() - w.doc().get(band).at) < 1e-6), "and the band from its left end");
+    EXPECT((placed[0].links.size() == 7), "a link at both ends of each neck edge: one where the front's halves meet in its middle, two at each shoulder");
+
+    w.window.shelf()->undo()->trigger();
+    REQUIRE(w.doc().seams().empty());
+    click(table, bandLeft);
+    pressKey(table, Qt::Key_Return);
+    clickTheNeck();
+    pressKey(table, Qt::Key_Return);
+    REQUIRE(w.doc().seams().size() == 1);
+    EXPECT((w.doc().get(w.doc().seams().front()).sewsAs(fromTheNeck)), "from the band first, the same seam");
+
+    // Only the first edge's click chooses the way: every other edge clicked near its other end, and the band near its
+    // right end, still sews the collar straight.
+    w.window.shelf()->undo()->trigger();
+    REQUIRE(w.doc().seams().empty());
+    for (std::size_t k = 0; k < ring.size(); ++k) {
+        const auto& [edge, middle] = ring[k];
+        const bool fromStart = endAt(edge, middle) == 0.0;
+        click(table, table->toScreen(on(edge, (k == 0 ? fromStart : !fromStart) ? 0.1 : 0.9)));
+    }
+    pressKey(table, Qt::Key_Return);
+    click(table, table->toScreen(w.doc().get(band).at + Vec2{30, 0}));
+    pressKey(table, Qt::Key_Return);
+    REQUIRE(w.doc().seams().size() == 1);
+    EXPECT((w.doc().get(w.doc().seams().front()).sewsAs(fromTheNeck)), "clicked near the other ends, the same seam: straight");
 }

@@ -94,6 +94,10 @@ void draw(Icon which, Pen& d) {
         d.lines({{15, 6}, {20, 6}, {20, 11}}); d.lines({{15, 18}, {20, 18}, {20, 13}});
         break;
     case Icon::Sew: d.line({4, 7}, {20, 7}); d.line({4, 17}, {20, 17}); for (const double x : {8.0, 12.0, 16.0}) d.dashed({x, 7}, {x, 17}); break;
+    case Icon::SewSeveral:  // one edge sewn to two
+        d.line({3, 7}, {11, 7}); d.line({13, 7}, {21, 7}); d.line({3, 17}, {21, 17});
+        for (const double x : {6.0, 9.0, 15.0, 18.0}) d.dashed({x, 7}, {x, 17});
+        break;
     case Icon::Pull: {
         QPainterPath hand;
         hand.moveTo(8, 13); hand.lineTo(8, 5); hand.arcTo(QRectF(8, 3.5, 3, 3), 180, -180); hand.lineTo(11, 11);

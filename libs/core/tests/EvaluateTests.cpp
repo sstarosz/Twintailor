@@ -363,7 +363,7 @@ TEST_CASE("a piece whose cut is switched off is empty until the cut is switched 
     const OpRef<Cut> cut = doc.add(kept, Cut{.along = line.line(), .keep = Cut::Side::Right});
     const PanelId piece = doc.add(Panel{.name = "piece"});
     const OpRef<Offcut> offcut = doc.add(piece, Offcut{.of = cut});
-    const SeamId seam = doc.add(Seam{.a = {kept, cut.edge()}, .b = {piece, cut.edge()}});
+    const SeamId seam = doc.add(Seam::between({kept, cut.edge()}, {piece, cut.edge()}));
     const Result before = evaluate(doc);
     REQUIRE((before.ok() && before[seam].sewn()));
 
@@ -700,7 +700,7 @@ TEST_CASE("a mirrored pair of instances is sewn as its sources are, through ever
     doc.add(front, AdjustPoint{.corner = frontRect.topRight(), .dx = 5_cm, .dy = 0_cm});  // the two sides differ
     const PanelId back = doc.add(Panel{.name = "back"});
     const OpRef<Rect> backRect = doc.add(back, Rect{.width = 24_cm, .height = length});
-    const SeamId seam = doc.add(Seam{.a = {front, frontRect.right()}, .b = {back, backRect.left()}});
+    const SeamId seam = doc.add(Seam::between({front, frontRect.right()}, {back, backRect.left()}));
     const auto mirroredOf = [&](PanelId source) {
         const PanelId panel = doc.add(Panel{.name = "mirrored"});
         doc.add(panel, Instance{.source = source, .mirrored = true});
@@ -710,16 +710,17 @@ TEST_CASE("a mirrored pair of instances is sewn as its sources are, through ever
     const std::vector<SeamId> added = doc.sewAsSource(mirroredOf(back));
     REQUIRE(added.size() == 1);
 
-    // The corners a seam brings together: start meets end, unless it is reversed.
+    // The corners a seam brings together: the start of one side meets the start of the other, the end the end.
     const auto stitched = [&](const Result& result, SeamId id) {
-        const Seam& sewn = doc.get(id);
-        const Pattern& a = result[sewn.a.panel];
-        const Pattern& b = result[sewn.b.panel];
-        const Edge& along = a.edge(sewn.a.edge);
-        const Edge& other = b.edge(sewn.b.edge);
+        const SeamResult& sewn = result[id];
+        const auto corner = [&](const SewnPart& part, double at) {
+            const Pattern& pattern = result[part.edge.panel];
+            const Edge& edge = pattern.edge(part.edge.edge);
+            return pattern.vertices[at < 0.5 ? edge.start : edge.end].name;
+        };
         return std::vector<std::pair<CornerRef, CornerRef>>{
-            {a.vertices[along.start].name, b.vertices[sewn.reversed ? other.start : other.end].name},
-            {a.vertices[along.end].name, b.vertices[sewn.reversed ? other.end : other.start].name}};
+            {corner(sewn.partsA.front(), sewn.partsA.front().from), corner(sewn.partsB.front(), sewn.partsB.front().from)},
+            {corner(sewn.partsA.back(), sewn.partsA.back().to), corner(sewn.partsB.back(), sewn.partsB.back().to)}};
     };
     for (const double now : {90.0, 104.0}) {
         doc.set(length, Expr(now));
@@ -741,7 +742,7 @@ TEST_CASE("seams follow their edges")
     OpRef<Rect> bandRect = doc.add(band, Rect{.width = waist, .height = 4_cm});
     PanelId skirt = doc.add(Panel{.name = "skirt"});
     OpRef<Rect> skirtRect = doc.add(skirt, Rect{.width = waist * 1.5, .height = 60_cm});
-    SeamId seam = doc.add(Seam{.a = {band, bandRect.bottom()}, .b = {skirt, skirtRect.top()}});
+    SeamId seam = doc.add(Seam::between({band, bandRect.bottom()}, {skirt, skirtRect.top()}));
 
     Result r = evaluate(doc);
     EXPECT((r.ok() && r.seams.size() == 1 && r[seam].sewn()), "the seam is sewn");
@@ -763,6 +764,98 @@ TEST_CASE("seams follow their edges")
 
     doc.remove(skirt);
     EXPECT((doc.seams().empty()), "removing a panel removes its seams");
+}
+
+namespace {
+
+// Whether the parts are these: the same edges, places and ways, and lengths to a hundredth of a millimetre.
+bool sameParts(const std::vector<SewnPart>& parts, const std::vector<SewnPart>& expected) {
+    return std::ranges::equal(parts, expected, [](const SewnPart& p, const SewnPart& q) {
+        return p.edge == q.edge && p.from == q.from && p.to == q.to && std::abs(p.length - q.length) < 1e-3;
+    });
+}
+
+} // namespace
+
+TEST_CASE("a stretch is the pieces of the edges it passes, from where it starts to where it ends")
+{
+    Document doc;
+    const PanelId panel = doc.add(Panel{.name = "panel"});
+    const OpRef<Rect> rect = doc.add(panel, Rect{.width = 20_cm, .height = 30_cm});
+    const PanelId band = doc.add(Panel{.name = "band"});
+    const OpRef<Rect> bandRect = doc.add(band, Rect{.width = 40_cm, .height = 4_cm});
+    const SeamStretch past{panel, {rect.bottom(), 0.2}, {rect.right(), 0.5}, true};
+    const SeamId seam = doc.add(Seam{.a = {past}, .b = {SeamStretch::whole({band, bandRect.top()})}});
+
+    Result r = evaluate(doc);
+    REQUIRE(r[seam].sewn());
+    EXPECT((sameParts(r[seam].partsA, std::vector<SewnPart>{{{panel, rect.bottom()}, 0.2, 1.0, 16.0}, {{panel, rect.right()}, 0.0, 0.5, 15.0}})),
+           "from 20 % of the bottom past the corner to half the side");
+    EXPECT_NEAR((r[seam].lengthA), (31.0), "as long as both pieces");
+    EXPECT_NEAR((r[seam].lengthB), (40.0), "the other side, a whole edge");
+
+    doc.set(seam, Seam{.a = {past.turned()}, .b = {SeamStretch::whole({band, bandRect.top()})}});
+    r = evaluate(doc);
+    EXPECT((sameParts(r[seam].partsA, std::vector<SewnPart>{{{panel, rect.right()}, 0.5, 0.0, 15.0}, {{panel, rect.bottom()}, 1.0, 0.2, 16.0}})),
+           "turned round, it runs against the outline: the same pieces, backwards and the other way round");
+
+    doc.set(seam, Seam{.a = {{panel, {rect.left(), 0.5}, {rect.bottom(), 0.5}, true}}, .b = {SeamStretch::whole({band, bandRect.top()})}});
+    r = evaluate(doc);
+    EXPECT((sameParts(r[seam].partsA, std::vector<SewnPart>{{{panel, rect.left()}, 0.5, 1.0, 15.0}, {{panel, rect.bottom()}, 0.0, 0.5, 10.0}})),
+           "the outline is a ring: a stretch passes from its last edge to its first");
+
+    doc.set(seam, Seam{.a = {{panel, {rect.bottom(), 0.5}, {rect.bottom(), 0.25}, true}}, .b = {SeamStretch::whole({band, bandRect.top()})}});
+    EXPECT_NEAR((evaluate(doc)[seam].lengthA), (95.0), "a stretch from a place to one before it goes all the way round");
+}
+
+TEST_CASE("a seam of several stretches on a side is as long as all of them, in their order")
+{
+    Document doc;
+    const PanelId front = doc.add(Panel{.name = "front"});
+    const OpRef<Rect> frontRect = doc.add(front, Rect{.width = 30_cm, .height = 60_cm});
+    const PanelId back = doc.add(Panel{.name = "back"});
+    const OpRef<Rect> backRect = doc.add(back, Rect{.width = 34_cm, .height = 60_cm});
+    const PanelId band = doc.add(Panel{.name = "band"});
+    const OpRef<Rect> bandRect = doc.add(band, Rect{.width = 60_cm, .height = 4_cm});
+    const SeamId seam = doc.add(Seam{.a = {SeamStretch::whole({band, bandRect.bottom()})},
+                                     .b = {SeamStretch::whole({front, frontRect.top()}, false), SeamStretch::whole({back, backRect.top()}, false)}});
+    const Result r = evaluate(doc);
+    REQUIRE(r[seam].sewn());
+    EXPECT_NEAR((r[seam].lengthB), (64.0), "the two waists together");
+    EXPECT((r[seam].partsB.size() == 2 && r[seam].partsB[0].edge.panel == front && r[seam].partsB[1].edge.panel == back && r[seam].partsB[1].backwards()),
+           "the front first, then the back, each the way it was given");
+    EXPECT((r[seam].partsB[0].stretch == 0 && r[seam].partsB[1].stretch == 1), "each part says which stretch it is a piece of");
+    EXPECT((r[seam].sews(PanelEdge{back, backRect.top()}) && !r[seam].sews(PanelEdge{back, backRect.bottom()})), "it sews the edges it passes, and no others");
+}
+
+TEST_CASE("a stretch sewn to a stretch of the same edge that it overlaps is a problem; one beside it is not")
+{
+    Document doc;
+    const PanelId tube = doc.add(Panel{.name = "tube"});
+    const OpRef<Rect> rect = doc.add(tube, Rect{.width = 30_cm, .height = 60_cm});
+    const SeamId seam = doc.add(Seam{.a = {{tube, {rect.bottom(), 0.0}, {rect.bottom(), 0.6}, true}}, .b = {{tube, {rect.bottom(), 1.0}, {rect.bottom(), 0.5}, false}}});
+    EXPECT((!evaluate(doc)[seam].sewn()), "the two halves share a piece");
+    doc.set(seam, Seam{.a = {{tube, {rect.bottom(), 0.0}, {rect.bottom(), 0.5}, true}}, .b = {{tube, {rect.bottom(), 1.0}, {rect.bottom(), 0.5}, false}}});
+    EXPECT((evaluate(doc)[seam].sewn()), "the two halves of one edge sewn together");
+}
+
+TEST_CASE("removing a panel takes its stretches out of its seams; a side left with none takes the seam")
+{
+    Document doc;
+    const PanelId front = doc.add(Panel{.name = "front"});
+    const OpRef<Rect> frontRect = doc.add(front, Rect{.width = 30_cm, .height = 60_cm});
+    const PanelId back = doc.add(Panel{.name = "back"});
+    const OpRef<Rect> backRect = doc.add(back, Rect{.width = 34_cm, .height = 60_cm});
+    const PanelId band = doc.add(Panel{.name = "band"});
+    const OpRef<Rect> bandRect = doc.add(band, Rect{.width = 60_cm, .height = 4_cm});
+    const SeamId waist = doc.add(Seam{.a = {SeamStretch::whole({band, bandRect.bottom()})},
+                                      .b = {SeamStretch::whole({front, frontRect.top()}, false), SeamStretch::whole({back, backRect.top()}, false)}});
+    const SeamId side = doc.add(Seam::between({front, frontRect.right()}, {back, backRect.left()}));
+    EXPECT_THROWS([&] { doc.add(Seam{.a = {SeamStretch::whole({band, bandRect.top()})}}); }, std::invalid_argument, "a seam needs something on each side");
+
+    doc.remove(back);
+    EXPECT((doc.contains(waist) && doc.get(waist).b.size() == 1 && evaluate(doc)[waist].sewn()), "the band stays sewn to the front");
+    EXPECT((!doc.contains(side)), "the side seam had nothing else on its side");
 }
 
 TEST_CASE("modifying operation cannot come first")

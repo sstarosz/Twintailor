@@ -1,9 +1,12 @@
 #include "twintailor/render/SceneOf.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <format>
+#include <optional>
 #include <ranges>
+#include <span>
 
 #include "Geometry.h"
 #include "twintailor/core/Find.h"
@@ -22,6 +25,11 @@ constexpr Colour instanceColour{0.75F, 0.62F, 0.95F};
 // The table's seam blue, deeper: it is seen against pale cloth, not the dark table.
 constexpr Colour seamColour{0.18F, 0.46F, 0.98F};
 constexpr Colour openColour{0.92F, 0.22F, 0.18F};  // the window's error red, deeper in the same way
+// The second side of a seam being sewn: the table's green for it, deeper; and its threads, pale on the cloth and
+// the dark background alike.
+constexpr Colour secondSideColour{0.14F, 0.68F, 0.36F};
+constexpr Colour sewingThreadColour{1.0F, 0.89F, 0.59F};
+constexpr int sewingThreads = 16;  // pieces between the threads of a seam being sewn: few enough that a cross reads
 
 constexpr float seamWidth = 2.0F, selectedSeamWidth = 4.0F;      // a seam's edges, in pixels of the screen's own scale
 constexpr Colour tapeColour{0.16F, 0.86F, 0.72F};
@@ -49,6 +57,97 @@ std::vector<Point> pointsOf(std::span<const Vec3> places) {
 // shows at a glance and what it is (selected, an instance) still does.
 constexpr Colour behind(Colour front) { return {front.red * 0.58F, front.green * 0.61F, front.blue * 0.77F, front.alpha}; }
 
+// The particles along a shown panel's edge, where the cloth has them now, with how far along the edge each lies,
+// flat, as a share of the edge. Empty when the panel is hidden or the cloth has no such edge.
+struct AlongEdge {
+    std::vector<Vec3> places;
+    std::vector<double> shares;
+};
+AlongEdge alongEdge(const session::Session& session, const PanelEdge& edge) {
+    const sim::ClothMesh& mesh = session.shownMesh();
+    const sim::Placement& positions = session.shownPositions();
+    const sim::PanelMesh* panel = mesh.find(edge.panel);
+    if (!panel || !session.panelShown(edge.panel)) return {};
+    const auto i = static_cast<std::size_t>(panel - mesh.panels.data());
+    const sim::EdgeParticles* along = panel->along(edge.edge);
+    if (!along || along->points.empty() || i >= positions.size() || positions[i].size() != panel->points.size()) return {};
+    AlongEdge found{.places = {positions[i][along->points.front()]}, .shares = {0.0}};
+    for (std::size_t k = 1; k < along->points.size(); ++k) {
+        found.places.push_back(positions[i][along->points[k]]);
+        found.shares.push_back(found.shares.back() + length(panel->points[along->points[k]] - panel->points[along->points[k - 1]]));
+    }
+    const double total = std::max(found.shares.back(), 1e-12);
+    for (double& share : found.shares) share /= total;
+    return found;
+}
+
+// The lines along sewn parts of edges, where the cloth has them.
+Lines edgeLinesOf(const session::Session& session, std::span<const SewnPart> parts, Colour colour, float width) {
+    Lines edges{.points = {}, .colour = colour, .width = width, .lift = seamLift};
+    for (const SewnPart& part : parts) {
+        const AlongEdge along = alongEdge(session, part.edge);
+        const double low = std::min(part.from, part.to) - 1e-6, high = std::max(part.from, part.to) + 1e-6;
+        for (std::size_t k = 1; k < along.places.size(); ++k)
+            if (along.shares[k - 1] >= low && along.shares[k] <= high)
+                edges.points.insert(edges.points.end(), {pointOf(along.places[k - 1]), pointOf(along.places[k])});
+    }
+    return edges;
+}
+
+// Where a share of a side's whole length is, between the particles of the part it falls on.
+std::optional<Vec3> placeOnSide(const session::Session& session, std::span<const SewnPart> parts, double share) {
+    double total = 0.0;
+    for (const SewnPart& part : parts) total += part.length;
+    double left = share * total;
+    for (std::size_t p = 0; p < parts.size(); ++p) {
+        const SewnPart& part = parts[p];
+        if (left > part.length + 1e-9 && p + 1 < parts.size()) {
+            left -= part.length;
+            continue;
+        }
+        const double onPart = part.length > 0.0 ? std::clamp(left / part.length, 0.0, 1.0) : 0.0;
+        const double at = part.from + (part.to - part.from) * onPart;
+        const AlongEdge along = alongEdge(session, part.edge);
+        if (along.places.empty()) return std::nullopt;
+        for (std::size_t k = 1; k < along.places.size(); ++k)
+            if (at <= along.shares[k] || k + 1 == along.places.size()) {
+                const double span = along.shares[k] - along.shares[k - 1];
+                const double t = span > 0.0 ? std::clamp((at - along.shares[k - 1]) / span, 0.0, 1.0) : 0.0;
+                return along.places[k - 1] + (along.places[k] - along.places[k - 1]) * t;
+            }
+        return along.places.front();
+    }
+    return std::nullopt;
+}
+
+// The seam being sewn on the table (SceneOptions::sewing), on the cloth as it is now: its first side's edges in
+// blue, its second's in green, and threads from places on the one to where they will meet the other, at even
+// shares of each side's length. A twisted seam's threads cross. Drawn last, to lie on top.
+void addSewing(Scene& scene, const session::Session& session, const Seam& seam, float pixel) {
+    const Result& shapes = session.editor().shapes();
+    const auto partsOfSide = [&](const std::vector<SeamStretch>& side) {
+        std::vector<SewnPart> parts;
+        for (const SeamStretch& stretch : side)
+            if (const PanelResult* panel = findBy(shapes.panels, stretch.panel, &PanelResult::panel)) {
+                const std::vector<SewnPart> here = partsOf(panel->pattern, stretch);
+                parts.insert(parts.end(), here.begin(), here.end());
+            }
+        return parts;
+    };
+    const std::vector<SewnPart> a = partsOfSide(seam.a), b = partsOfSide(seam.b);
+    Lines threads{.points = {}, .colour = sewingThreadColour, .width = threadWidth * pixel, .lift = seamLift};
+    if (!a.empty() && !b.empty())
+        for (int k = 0; k <= sewingThreads; ++k) {
+            const double share = static_cast<double>(k) / sewingThreads;
+            const std::optional<Vec3> from = placeOnSide(session, a, share), to = placeOnSide(session, b, share);
+            if (from && to) threads.points.insert(threads.points.end(), {pointOf(*from), pointOf(*to)});
+        }
+    std::array<Lines, 3> made{edgeLinesOf(session, a, seamColour, selectedSeamWidth * pixel), edgeLinesOf(session, b, secondSideColour, selectedSeamWidth * pixel),
+                              std::move(threads)};
+    for (Lines& lines : made)
+        if (!lines.points.empty()) scene.lines.push_back(std::move(lines));
+}
+
 // The lines of every seam there is something to see of: one along both its sewn
 // edges, and one from each particle to the particle it is sewn to, which shows
 // which end meets which (a twisted seam's lines cross). A closed seam has none,
@@ -65,17 +164,14 @@ void addSeams(Scene& scene, const session::Session& session, const SceneOptions&
     const auto placed = [&](std::size_t panel, std::uint32_t point) {
         return panel < positions.size() && panel < mesh.panels.size() && positions[panel].size() == mesh.panels[panel].points.size() && point < positions[panel].size();
     };
-    // The lines along both sewn edges, where the cloth has them.
-    const auto edgesOf = [&](const Seam& seam, Colour colour, float width) {
+    // The lines along the sewn parts of the edges, where the cloth has them.
+    const auto edgesOf = [&](SeamId seam, Colour colour, float width) {
         Lines edges{.points = {}, .colour = colour, .width = width * pixel, .lift = seamLift};
-        for (const PanelEdge& side : {seam.a, seam.b}) {
-            const sim::PanelMesh* panel = mesh.find(side.panel);
-            if (!panel || !session.panelShown(side.panel)) continue;
-            const auto i = static_cast<std::size_t>(panel - mesh.panels.data());
-            const sim::EdgeParticles* along = panel->along(side.edge);
-            if (!along || i >= positions.size() || positions[i].size() != panel->points.size()) continue;
-            for (std::size_t k = 1; k < along->points.size(); ++k)
-                edges.points.insert(edges.points.end(), {pointOf(positions[i][along->points[k - 1]]), pointOf(positions[i][along->points[k]])});
+        const SeamResult* sewn = findBy(session.editor().shapes().seams, seam, &SeamResult::seam);
+        if (!sewn) return edges;
+        for (const std::vector<SewnPart>* side : {&sewn->partsA, &sewn->partsB}) {
+            Lines more = edgeLinesOf(session, *side, colour, width * pixel);
+            edges.points.insert(edges.points.end(), more.points.begin(), more.points.end());
         }
         return edges;
     };
@@ -100,7 +196,7 @@ void addSeams(Scene& scene, const session::Session& session, const SceneOptions&
                 threads.points.insert(threads.points.end(), {pointOf(a), pointOf(b)});
         }
         if (closed && !chosen) continue;
-        Lines edges = edgesOf(doc.get(id), colour, chosen ? selectedSeamWidth : seamWidth);
+        Lines edges = edgesOf(id, colour, chosen ? selectedSeamWidth : seamWidth);
         for (Lines* lines : {&edges, &threads}) {
             if (lines->points.empty()) continue;
             if (chosen) selected.push_back(std::move(*lines));
@@ -109,7 +205,7 @@ void addSeams(Scene& scene, const session::Session& session, const SceneOptions&
     }
     for (const SeamId id : options.seams) {
         if (!doc.contains(id) || doc.get(id).on || !session.seamShown(id)) continue;
-        if (Lines edges = edgesOf(doc.get(id), selectedColour, selectedSeamWidth); !edges.points.empty()) selected.push_back(std::move(edges));
+        if (Lines edges = edgesOf(id, selectedColour, selectedSeamWidth); !edges.points.empty()) selected.push_back(std::move(edges));
     }
     for (Lines& lines : selected) scene.lines.push_back(std::move(lines));
 }
@@ -294,6 +390,7 @@ Scene sceneOf(const session::Session& session, const SceneOptions& options, Body
     if (options.floorGrid) addFloor(scene);
     if (!wire.points.empty()) scene.lines.push_back(std::move(wire));
     addSeams(scene, session, options);
+    if (options.sewing) addSewing(scene, session, *options.sewing, static_cast<float>(options.pixel));
     // On the avatar's body only, which a body being chosen is not.
     if (shown && !session.previewingBody()) addTapes(scene, session, options, kept);
     return scene;

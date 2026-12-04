@@ -66,7 +66,7 @@ TEST_CASE("a seam between panels of different distances is cut as finely as the 
     OpRef<Rect> ra = doc.add(a, Rect{.width = 20_cm, .height = 20_cm});
     PanelId b = doc.add(Panel{.name = "b", .particleDistance = 1.0});
     OpRef<Rect> rb = doc.add(b, Rect{.width = 20_cm, .height = 20_cm});
-    doc.add(Seam{.a = {a, ra.right()}, .b = {b, rb.left()}});
+    doc.add(Seam::between({a, ra.right()}, {b, rb.left()}));
     const ClothMesh cloth = meshOf(doc, evaluate(doc));
     EXPECT((cloth.find(a)->along(ra.right())->points.size() == 21 && cloth.find(b)->along(rb.left())->points.size() == 21), "both sides have a particle every centimetre");
     EXPECT((cloth.stitches.size() == 21), "so they pair up one to one");
@@ -79,8 +79,8 @@ TEST_CASE("a seam switched off has no stitches, and its edges are cut into parti
     OpRef<Rect> ra = doc.add(a, Rect{.width = 20_cm, .height = 20_cm});
     PanelId b = doc.add(Panel{.name = "b", .particleDistance = 1.0});
     OpRef<Rect> rb = doc.add(b, Rect{.width = 20_cm, .height = 20_cm});
-    const SeamId seam = doc.add(Seam{.a = {a, ra.right()}, .b = {b, rb.left()}});
-    const SeamId other = doc.add(Seam{.a = {a, ra.top()}, .b = {b, rb.top()}});
+    const SeamId seam = doc.add(Seam::between({a, ra.right()}, {b, rb.left()}));
+    const SeamId other = doc.add(Seam::between({a, ra.top()}, {b, rb.top()}));
     const ClothMesh sewn = meshOf(doc, evaluate(doc));
 
     Seam off = doc.get(seam);
@@ -153,7 +153,7 @@ TEST_CASE("sewn edges pair up")
     OpRef<Rect> bandRect = doc.add(band, Rect{.width = 80_cm, .height = 4_cm});
     PanelId skirt = doc.add(Panel{.name = "skirt"});
     OpRef<Rect> skirtRect = doc.add(skirt, Rect{.width = 120_cm, .height = 60_cm});
-    SeamId seam = doc.add(Seam{.a = {band, bandRect.bottom()}, .b = {skirt, skirtRect.top()}});
+    SeamId seam = doc.add(Seam::between({band, bandRect.bottom()}, {skirt, skirtRect.top()}));
 
     ClothMesh cloth = meshOf(doc, evaluate(doc), {.particleDistance = 2_cm});
     const PanelMesh& bandMesh = *cloth.find(band);
@@ -168,12 +168,10 @@ TEST_CASE("sewn edges pair up")
     const Vec2 onBand = bandMesh.points[first.pointA], onSkirt = skirtMesh.points[first.pointB];
     EXPECT((std::abs(onBand.x) < 1e-9 && std::abs(onSkirt.x) < 1e-9), "the band's left end meets the skirt's left end");
 
-    Seam reversed = doc.get(seam);
-    reversed.reversed = true;
-    doc.set(seam, reversed);
+    doc.set(seam, Seam{.a = {SeamStretch::whole({band, bandRect.bottom()})}, .b = {SeamStretch::whole({skirt, skirtRect.top()})}});
     cloth = meshOf(doc, evaluate(doc), {.particleDistance = 2_cm});
     const Vec2 twisted = cloth.find(skirt)->points[cloth.stitches.front().pointB];
-    EXPECT((std::abs(twisted.x - 120.0) < 1e-9), "reversed, it meets the other end");
+    EXPECT((std::abs(twisted.x - 120.0) < 1e-9), "start to start, it meets the other end");
 
     // A construction panel is not cloth; a broken seam makes no stitches.
     doc.setConstruction(band, true);
@@ -186,7 +184,7 @@ TEST_CASE("a tube sews to itself")
     Document doc;
     PanelId tube = doc.add(Panel{.name = "tube"});
     OpRef<Rect> rect = doc.add(tube, Rect{.width = 30_cm, .height = 20_cm});
-    doc.add(Seam{.a = {tube, rect.left()}, .b = {tube, rect.right()}});
+    doc.add(Seam::between({tube, rect.left()}, {tube, rect.right()}));
     const ClothMesh cloth = meshOf(doc, evaluate(doc), {.particleDistance = 2_cm});
     EXPECT((cloth.stitches.size() == 11), "the two sides pair up along their 10 pieces");
     bool level = true;
@@ -247,7 +245,7 @@ TEST_CASE("a panel sewn to one of an absurd size is meshed as if it were alone")
         const PanelId fine = doc.add(Panel{.name = "fine"});
         const OpRef<Rect> small = doc.add(fine, Rect{.width = 20_cm, .height = 20_cm});
         const ClothMesh alone = meshOf(doc, evaluate(doc));
-        doc.add(Seam{.a = {huge, large.right()}, .b = {fine, small.left()}});
+        doc.add(Seam::between({huge, large.right()}, {fine, small.left()}));
         const Result shapes = evaluate(doc);
 
         const auto began = std::chrono::steady_clock::now();
@@ -259,15 +257,85 @@ TEST_CASE("a panel sewn to one of an absurd size is meshed as if it were alone")
     }
 }
 
-TEST_CASE("a stitch says whether its seam is reversed")
+TEST_CASE("a band sewn to two edges has a particle where they meet, and its stitches walk both sides the same way")
+{
+    Document doc;
+    const PanelId band = doc.add(Panel{.name = "band"});
+    const OpRef<Rect> bandRect = doc.add(band, Rect{.width = 60_cm, .height = 4_cm});
+    const PanelId front = doc.add(Panel{.name = "front"});
+    const OpRef<Rect> frontRect = doc.add(front, Rect{.width = 30_cm, .height = 50_cm});
+    const PanelId back = doc.add(Panel{.name = "back"});
+    const OpRef<Rect> backRect = doc.add(back, Rect{.width = 30_cm, .height = 50_cm});
+    // Both tops run right to left: walked backwards, each goes left to right, as the band's bottom does.
+    doc.add(Seam{.a = {SeamStretch::whole({band, bandRect.bottom()})},
+                 .b = {SeamStretch::whole({front, frontRect.top()}, false), SeamStretch::whole({back, backRect.top()}, false)}});
+    const ClothMesh cloth = meshOf(doc, evaluate(doc), {.particleDistance = 2_cm});
+    const PanelMesh& bandMesh = *cloth.find(band);
+    const EdgeParticles* bottom = bandMesh.along(bandRect.bottom());
+    REQUIRE(bottom);
+    EXPECT((std::ranges::any_of(bottom->points, [&](uint32_t p) { return std::abs(bandMesh.points[p].x - 30.0) < 1e-9; })), "the band's bottom has a particle at its middle");
+    bool walked = !cloth.stitches.empty();
+    for (const Stitch& stitch : cloth.stitches) {
+        const double onBand = cloth.panels[stitch.panelA].points[stitch.pointA].x, onOther = cloth.panels[stitch.panelB].points[stitch.pointB].x;
+        const bool toFront = cloth.panels[stitch.panelB].panel == front;
+        walked = walked && std::abs(onBand - (toFront ? onOther : onOther + 30.0)) < 1e-6;
+    }
+    EXPECT(walked, "its first half meets the front, its second half the back, place for place");
+}
+
+TEST_CASE("a part of an edge has particles at its ends, and only it is sewn")
+{
+    Document doc;
+    const PanelId panel = doc.add(Panel{.name = "panel"});
+    const OpRef<Rect> rect = doc.add(panel, Rect{.width = 40_cm, .height = 10_cm});
+    const PanelId band = doc.add(Panel{.name = "band"});
+    const OpRef<Rect> bandRect = doc.add(band, Rect{.width = 20_cm, .height = 4_cm});
+    doc.add(Seam{.a = {{panel, {rect.bottom(), 0.25}, {rect.bottom(), 0.75}, true}}, .b = {SeamStretch::whole({band, bandRect.top()}, false)}});
+    const ClothMesh cloth = meshOf(doc, evaluate(doc), {.particleDistance = 2_cm});
+    const PanelMesh& mesh = *cloth.find(panel);
+    const EdgeParticles* bottom = mesh.along(rect.bottom());
+    REQUIRE(bottom);
+    const auto at = [&](double x) { return std::ranges::any_of(bottom->points, [&](uint32_t p) { return std::abs(mesh.points[p].x - x) < 1e-9; }); };
+    EXPECT((at(10.0) && at(30.0)), "a particle where the part starts and where it ends");
+    EXPECT((cloth.stitches.size() == 11), "the part's 10 pieces are sewn to the band's 10");
+    bool along = true;
+    for (const Stitch& stitch : cloth.stitches)
+        along = along && std::abs(cloth.panels[stitch.panelA].points[stitch.pointA].x - 10.0 - cloth.panels[stitch.panelB].points[stitch.pointB].x) < 1e-6;
+    EXPECT(along, "from 10 cm to 30 cm along the edge, to the band from its left end to its right");
+}
+
+TEST_CASE("a cut is passed on through a seam: an edge sewn whole to one and in half to another")
+{
+    Document doc;
+    const PanelId middle = doc.add(Panel{.name = "middle"});
+    const OpRef<Rect> middleRect = doc.add(middle, Rect{.width = 40_cm, .height = 10_cm});
+    const PanelId whole = doc.add(Panel{.name = "whole"});
+    const OpRef<Rect> wholeRect = doc.add(whole, Rect{.width = 40_cm, .height = 10_cm});
+    const PanelId half = doc.add(Panel{.name = "half"});
+    const OpRef<Rect> halfRect = doc.add(half, Rect{.width = 20_cm, .height = 10_cm});
+    const SeamId layer = doc.add(Seam::between({middle, middleRect.bottom()}, {whole, wholeRect.top()}));
+    doc.add(Seam{.a = {{middle, {middleRect.bottom(), 0.0}, {middleRect.bottom(), 0.5}, true}}, .b = {SeamStretch::whole({half, halfRect.top()}, false)}});
+    const ClothMesh cloth = meshOf(doc, evaluate(doc), {.particleDistance = 3_cm});
+    const PanelMesh& wholeMesh = *cloth.find(whole);
+    const EdgeParticles* top = wholeMesh.along(wholeRect.top());
+    REQUIRE(top);
+    EXPECT((std::ranges::any_of(top->points, [&](uint32_t p) { return std::abs(wholeMesh.points[p].x - 20.0) < 1e-9; })),
+           "the edge sewn whole gets a particle where the other seam ends on the edge it is sewn to");
+    bool level = true;
+    for (const Stitch& stitch : cloth.stitches)
+        if (stitch.seam == layer) level = level && std::abs(cloth.panels[stitch.panelA].points[stitch.pointA].x - cloth.panels[stitch.panelB].points[stitch.pointB].x) < 1e-6;
+    EXPECT(level, "and the whole seam still pairs place for place");
+}
+
+TEST_CASE("a stitch says whether its seam sews start to start")
 {
     Document doc;
     const PanelId a = doc.add(Panel{.name = "a"});
     const OpRef<Rect> first = doc.add(a, Rect{.width = 10_cm, .height = 10_cm});
     const PanelId b = doc.add(Panel{.name = "b"});
     const OpRef<Rect> second = doc.add(b, Rect{.width = 10_cm, .height = 10_cm});
-    const SeamId plain = doc.add(Seam{.a = {a, first.right()}, .b = {b, second.left()}});
-    doc.add(Seam{.a = {a, first.top()}, .b = {b, second.top()}, .reversed = true});
+    const SeamId plain = doc.add(Seam::between({a, first.right()}, {b, second.left()}));
+    doc.add(Seam{.a = {SeamStretch::whole({a, first.top()})}, .b = {SeamStretch::whole({b, second.top()})}});
     const ClothMesh mesh = meshOf(doc, evaluate(doc));
     REQUIRE(!mesh.stitches.empty());
     bool right = true;
@@ -283,7 +351,7 @@ TEST_CASE("a seam to a very small circle sews it")
     const OpRef<Circle> circle = doc.add(dot, Circle{.radius = 0.5_cm});
     const PanelId strip = doc.add(Panel{.name = "strip"});
     const OpRef<Rect> rect = doc.add(strip, Rect{.width = 3_cm, .height = 3_cm});
-    doc.add(Seam{.a = {dot, circle.arc()}, .b = {strip, rect.top()}});
+    doc.add(Seam::between({dot, circle.arc()}, {strip, rect.top()}));
     const Result shapes = evaluate(doc);
     REQUIRE((shapes.seams.size() == 1 && shapes.seams[0].sewn()));
     const ClothMesh cloth = meshOf(doc, shapes);

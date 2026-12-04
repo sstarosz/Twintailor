@@ -386,16 +386,36 @@ private:
     void readSeam(Words& words) {
         const SeamId id{fresh(words.id())};
         Seam seam;
-        seam.a.panel = PanelId{words.id()};
-        seam.a.edge = readEdge(words);
-        seam.b.panel = PanelId{words.id()};
-        seam.b.edge = readEdge(words);
-        seam.reversed = words.whole() != 0;
+        if (version_ < 3) {
+            // One whole edge to another, and whether the start of one meets the start of the other.
+            const PanelId panelA{words.id()};
+            const EdgeRef edgeA = readEdge(words);
+            const PanelId panelB{words.id()};
+            const EdgeRef edgeB = readEdge(words);
+            const bool startToStart = words.whole() != 0;
+            seam.a = {SeamStretch::whole({panelA, edgeA})};
+            seam.b = {SeamStretch::whole({panelB, edgeB}, startToStart)};
+        } else {
+            for (std::vector<SeamStretch>* side : {&seam.a, &seam.b}) {
+                side->resize(words.count());
+                for (SeamStretch& stretch : *side) {
+                    stretch.panel = PanelId{words.id()};
+                    stretch.from.edge = readEdge(words);
+                    stretch.from.at = words.real();
+                    stretch.to.edge = readEdge(words);
+                    stretch.to.at = words.real();
+                    stretch.forwards = words.whole() != 0;
+                }
+                if (side->empty()) throw Problem{"a side of a seam has nothing sewn"};
+            }
+        }
         if (!words.done()) {
             if (words.word() != "off") throw Problem{"a seam is followed by a word this program does not know"};
             seam.on = false;
         }
-        if (!doc_.contains(seam.a.panel) || !doc_.contains(seam.b.panel)) throw Problem{"a seam names a panel that is not in the file"};
+        for (const std::vector<SeamStretch>* side : {&seam.a, &seam.b})
+            for (const SeamStretch& stretch : *side)
+                if (!doc_.contains(stretch.panel)) throw Problem{"a seam names a panel that is not in the file"};
         DocumentAccess::restore(doc_, id, std::move(seam));
     }
 

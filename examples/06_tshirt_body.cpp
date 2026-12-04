@@ -69,7 +69,7 @@ int main() {
     // 3. The back is turned round in space, so the front's drawn half meets
     //    the back's mirrored half. A mirrored edge runs the other way round,
     //    so each pair runs opposite ways, as a seam expects.
-    const auto sew = [&](EdgeRef a, EdgeRef b) { doc.add(Seam{.a = {front.panel, a}, .b = {back.panel, b}}); };
+    const auto sew = [&](EdgeRef a, EdgeRef b) { doc.add(Seam::between({front.panel, a}, {back.panel, b})); };
     sew(front.body.right(), back.fold.image(back.body.right()));
     sew(front.fold.image(front.body.right()), back.body.right());
     sew(front.body.top(), back.fold.image(back.body.top()));

@@ -74,7 +74,8 @@ void TableView::show(const Document& doc, const Result& shapes, std::optional<Pa
     const std::vector<session::TableCorner> allCornersBefore = std::move(allCorners_);
     chosenSeams_ = chosenSeams;
     chosenEdges_ = chosenEdges;
-    if (tool != tool_ || mode != mode_) {
+    const bool toolChosen = tool != tool_ || mode != mode_;
+    if (toolChosen) {
         tool_ = tool;
         mode_ = mode;
         cancel();
@@ -110,17 +111,35 @@ void TableView::show(const Document& doc, const Result& shapes, std::optional<Pa
     edges_ = mode == session::SelectionMode::Edge ? session::tableEdges(doc, shapes) : std::vector<session::TableEdge>{};
     allCorners_ = mode == session::SelectionMode::Corner ? session::tableCorners(doc, shapes) : std::vector<session::TableCorner>{};
     if (!fitted_ && !drawn_.empty()) fit();
+    selectedSeam_.reset();
+    if (mode == session::SelectionMode::Seam && chosenSeams.size() == 1 && doc.contains(chosenSeams.front()))
+        selectedSeam_ = SelectedSeam{chosenSeams.front(), doc.get(chosenSeams.front())};
+    // Sew several chosen with one seam selected opens that seam, to change it.
+    if (toolChosen && tool_ == Tool::SewSeveral && chosenSeams.size() == 1 && doc.contains(chosenSeams.front())) {
+        const Seam& open = doc.get(chosenSeams.front());
+        sewing_ = Sewing{{open.a, open.b}, true, chosenSeams.front()};
+        emit hinted(sewingHint());
+        update();
+    }
     if (chosenSeams_ != chosenBefore || mode_ != modeBefore || selected_ != selectedBefore || corners_ != cornersBefore || others_ != othersBefore ||
         !(groupPivot_ == groupPivotBefore) || drawn_ != drawnBefore || seams_ != seamsBefore || chosenEdges_ != chosenEdgesBefore || edges_ != edgesBefore ||
         allCorners_ != allCornersBefore)
         update();
+    tellSewing();
+}
+
+bool TableView::event(QEvent* event) {
+    const bool handled = QWidget::event(event);
+    // The pointer, a key or leaving the table can change the seam a click would make.
+    if (event->type() != QEvent::Paint) tellSewing();
+    return handled;
 }
 
 std::vector<std::vector<Vec2>> TableView::litSeamEdges() const {
     std::vector<std::vector<Vec2>> lit;
     for (const session::TableSeam& seam : seams_)
         if (isLit(seam.seam))
-            for (const session::TableSeam::Side& side : seam.sides) lit.push_back(side.along);
+            for (const session::TableSeam::Part& part : seam.parts) lit.push_back(part.along);
     return lit;
 }
 
@@ -136,7 +155,7 @@ std::vector<const session::TableSeam*> TableView::pointedSeams() const {
 std::vector<std::vector<Vec2>> TableView::pointedSeamEdges() const {
     std::vector<std::vector<Vec2>> pointed;
     for (const session::TableSeam* seam : pointedSeams())
-        for (const session::TableSeam::Side& side : seam->sides) pointed.push_back(side.along);
+        for (const session::TableSeam::Part& part : seam->parts) pointed.push_back(part.along);
     return pointed;
 }
 
@@ -170,6 +189,9 @@ void TableView::cancel() {
     drag_.reset();
     drawFrom_.reset();
     sewFrom_.reset();
+    sewing_.reset();
+    alongOutline_.reset();
+    endHeld_.reset();
     lineFrom_.reset();
     offer_.reset();
     offered_.reset();
@@ -178,6 +200,7 @@ void TableView::cancel() {
     pointedEdge_.reset();
     readout_.clear();
     update();
+    tellSewing();
 }
 
 void TableView::fit() {
@@ -254,6 +277,28 @@ void TableView::setLengthsShown(bool shown) {
     update();
 }
 
+void TableView::setAllStitchesShown(bool shown) {
+    if (shown == allStitchesShown_) return;
+    allStitchesShown_ = shown;
+    update();
+}
+
+std::vector<const session::TableSeam*> TableView::stitchedSeams() const {
+    const std::vector<const session::TableSeam*> pointed = pointedSeams();
+    std::vector<const session::TableSeam*> stitched;
+    for (const session::TableSeam& seam : seams_)
+        if (drawnAsSewn(seam.seam) && (allStitchesShown_ || isLit(seam.seam) || std::ranges::contains(pointed, &seam))) stitched.push_back(&seam);
+    return stitched;
+}
+
+std::vector<std::pair<Vec2, Vec2>> TableView::stitchLines() const {
+    std::vector<std::pair<Vec2, Vec2>> lines;
+    if (!allStitchesShown_) return lines;
+    for (const session::TableSeam* seam : stitchedSeams()) lines.insert(lines.end(), seam->stitches.begin(), seam->stitches.end());
+    if (const std::optional<session::TableSeam> preview = sewPreview()) lines.insert(lines.end(), preview->stitches.begin(), preview->stitches.end());
+    return lines;
+}
+
 void TableView::setGridShown(bool shown) {
     if (shown == gridShown_) return;
     gridShown_ = shown;
@@ -286,12 +331,13 @@ void TableView::keyReleaseEvent(QKeyEvent* event) {
 
 void TableView::keyPressEvent(QKeyEvent* event) {
     keyOverBox(*event, true);
+    if (sewingKey(*event)) return;
     if (event->key() == Qt::Key_Escape && choosing_) {
         choose(std::nullopt);
         emit choosingDropped();
     } else if (event->key() == Qt::Key_Escape) {
         // What is held or half done is dropped; with nothing of that, the panel mode comes back.
-        const bool back = !drag_ && picking();
+        const bool back = !drag_ && !endHeld_ && picking();
         if (drag_) emit gestured(session::CancelDrag{});
         cancel();
         if (back) emit gestured(session::ChooseMode{session::SelectionMode::Panel});

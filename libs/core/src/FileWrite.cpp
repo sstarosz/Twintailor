@@ -149,12 +149,20 @@ std::string toText(const Document& doc, const SceneState& state) {
         }
     }
     for (SeamId id : doc.seams()) {
+        // Each side: how many stretches, then each as its panel, where it starts and ends, and which way it runs.
         const Seam& seam = doc.get(id);
-        add(out, "seam {} {}", id.value, seam.a.panel.value);
-        write(out, seam.a.edge);
-        add(out, " {}", seam.b.panel.value);
-        write(out, seam.b.edge);
-        add(out, " {:d}{}\n", seam.reversed, seam.on ? "" : " off");
+        add(out, "seam {}", id.value);
+        for (const std::vector<SeamStretch>* side : {&seam.a, &seam.b}) {
+            add(out, " {}", side->size());
+            for (const SeamStretch& stretch : *side) {
+                add(out, " {}", stretch.panel.value);
+                write(out, stretch.from.edge);
+                add(out, " {}", stretch.from.at);
+                write(out, stretch.to.edge);
+                add(out, " {} {:d}", stretch.to.at, stretch.forwards);
+            }
+        }
+        out += seam.on ? "\n" : " off\n";
     }
     // A measurement that is to be placed again has no triangle.
     for (MeasurementId id : doc.measurements()) {

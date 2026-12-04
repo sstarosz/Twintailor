@@ -34,7 +34,7 @@ struct Two {
         const OpRef<Rect> b = doc.add(side, Rect{.width = 10_cm, .height = 30_cm});
         doc.place(side, {50, 10});
         doc.arrange(side, Arrangement{.placed = true, .at = {30, 100, 20}, .turn = 40});
-        doc.add(Seam{.a = {front, a.right()}, .b = {side, b.left()}});
+        doc.add(Seam::between({front, a.right()}, {side, b.left()}));
     }
 };
 

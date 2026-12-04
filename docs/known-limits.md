@@ -45,6 +45,8 @@ What comes next is in the [roadmap](../ROADMAP.md).
   settles within a second.
 - Undo and redo bring back the drape of the newest 64 states that they can
   come to.
+- Play is an undo step, so Play after an undo ends what could be redone, as
+  any change does: to look at the cloth and then redo, redo first.
 - The avatar's armpits pinch a top without sleeves (sample 6) at its
   underarm points: a few edges there stretch up to about 30 %. The T-shirt
   with sleeves (sample 9) is pinched there too.
@@ -58,7 +60,30 @@ What comes next is in the [roadmap](../ROADMAP.md).
 
 ## Seams
 
-- Seams join whole edges, one to one.
+- Where a stretch of a seam starts and ends is a share of an edge (shown as
+  %): not a distance in cm from a corner, a notch, or a formula.
+- A seam sews the outline: not an internal line (a pocket on a front, a yoke
+  line).
+- Which way a seam runs, the numbers of its pieces and its stitch lines are
+  drawn on the table only; the 3D view shows a seam's lines while it is open,
+  and the seam being sewn with its threads.
+- Only edges of one panel that meet are put in the order round the outline.
+  Edges on different panels are sewn in the order clicked, so the edges of a
+  side that goes across panels are clicked in order round the seam.
+- A seam is sewn straight on the rule that every panel lies on the table
+  front side up. A panel meant to be seen from its back (a lining, a facing)
+  has no mark that says so: its edges are turned by hand, with a click on a
+  chosen edge (the edges added after the first of a side follow that first).
+- The 3D view shows the seam being sewn on the panels as they are now:
+  arranged flat, or draped. Panels not yet arranged round the body may lie
+  so that a straight seam's threads cross all the same.
+- A seam's card lists its stretches in its tooltip only, and has no button to
+  open it for changing: Shift+S on the table does that. A seam is changed on
+  the table only when it is the one seam selected.
+- The ring at a stretch's end moves that end along its own panel's outline
+  only. Where two stretches of a side meet, the ring taken is the end of the
+  first; the start of the next is taken after it has been moved off.
+- A band is not made and sewn in one go: draw it, then sew it (#233).
 - An instance's seams are copied when it is made, or by "Sew as source"; they
   do not follow later changes: a seam removed, reversed, switched off or moved on the source
   stays as it was on the instances. A plain and a mirrored instance are never
@@ -69,7 +94,8 @@ What comes next is in the [roadmap](../ROADMAP.md).
   something else gets the source's seam as well. Ticking "Mirrored" on one of
   two sewn instances later twists their seams (reverse them). A panel made an
   instance by adding the layer, or given another source, is not sewn by itself:
-  press "Sew as source".
+  press "Sew as source". A seam over more than two panels (a collar round a
+  front and a back) is not copied to instances: sew theirs by hand.
 - While a cloth is first sewn it slides on the body without friction and
   weighs almost nothing. Draped cloth keeps both, so a seam added to it has to
   close against them.
@@ -84,8 +110,6 @@ What comes next is in the [roadmap](../ROADMAP.md).
   corner stays up to about 0.8 cm open. Pulling such a corner shut at once
   was tried and taken back: it held a band that a seam had pulled through
   the body in that wrong place, instead of letting it slide free.
-- A point added on a sewn edge splits it: the seam then sews only the part
-  before the point, and the part after it must be sewn on its own.
 - A seam is clicked on the table, in the seam mode, but not in 3D. Pointing at
   a seam's card lights its edges on the table, not in 3D. Where an edge is sewn
   in two seams, a click on it takes the one made first; the other is clicked on

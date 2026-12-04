@@ -82,7 +82,7 @@ public:
     std::vector<session::Offer> offered() const;
     void addOperation(session::Offer offer);
     std::vector<SeamId> seamsShown() const { return seams_; }
-    void reverseSeam(SeamId seam, bool reversed);  // as a click on its twist button
+    void turnSeam(SeamId seam);  // as a click on its twist button
     void removeSeam(SeamId seam);                  // as a click on its bin
     void switchSeam(SeamId seam, bool on);         // as a click on its switch
     ValueField* field(OpId layer, FieldId id) const;  // of an open layer
@@ -120,7 +120,7 @@ signals:
     void lengthKeepingChosen(twintailor::OpId layer, twintailor::SetLength::Keeping keeping);
     void mirrorLastChanged(twintailor::OpId layer, bool last);
     void instanceMirroredChanged(twintailor::OpId layer, bool mirrored);
-    void seamReversed(twintailor::SeamId seam, bool reversed);
+    void seamTurned(twintailor::SeamId seam);
     void seamRemoved(twintailor::SeamId seam);
     void seamSwitched(twintailor::SeamId seam, bool on);
     // The pointer is on a seam's card, or (empty) has left it.

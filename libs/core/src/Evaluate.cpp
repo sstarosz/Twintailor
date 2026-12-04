@@ -85,24 +85,46 @@ public:
             if (const ParameterState* s = stateOf(p); s && s->state == State::Done) result_.values.push_back({p, s->value});
         for (const PanelId panel : doc_.panels()) (void)patternOf(panel);  // an instance may have built it already
         for (PanelState& s : panels_) result_.panels.push_back({s.panel, std::move(s.pattern)});
-        for (const SeamId id : doc_.seams()) {
-            const Seam& seam = doc_.get(id);
-            SeamResult sewn{id, {}, 0.0, 0.0};
-            const Pattern* a = shapeOf(seam.a.panel);
-            const Pattern* b = shapeOf(seam.b.panel);
-            const auto usable = [](const Pattern* p, const EdgeRef& e) { return p && p->contains(e) && !p->edge(e).seam; };
-            if (!usable(a, seam.a.edge) || !usable(b, seam.b.edge)) sewn.problem = "an edge of this seam no longer exists";
-            else if (seam.a == seam.b) sewn.problem = "an edge cannot be sewn to itself";
-            else {
-                sewn.lengthA = a->length(seam.a.edge);
-                sewn.lengthB = b->length(seam.b.edge);
-            }
-            result_.seams.push_back(std::move(sewn));
-        }
+        for (const SeamId id : doc_.seams()) result_.seams.push_back(sew(id));
         return std::move(result_);
     }
 
 private:
+    SeamResult sew(SeamId id) const {
+        const Seam& seam = doc_.get(id);
+        SeamResult sewn{.seam = id};
+        // Each side's parts, or none when a stretch's edge is gone.
+        const auto partsOfSide = [&](const std::vector<SeamStretch>& side) -> std::optional<std::vector<SewnPart>> {
+            std::vector<SewnPart> parts;
+            for (std::size_t i = 0; i < side.size(); ++i) {
+                const Pattern* pattern = shapeOf(side[i].panel);
+                std::vector<SewnPart> here = pattern ? partsOf(*pattern, side[i]) : std::vector<SewnPart>{};
+                if (here.empty()) return std::nullopt;
+                for (SewnPart& part : here) part.stretch = i;
+                parts.insert(parts.end(), here.begin(), here.end());
+            }
+            return parts;
+        };
+        std::optional<std::vector<SewnPart>> a = partsOfSide(seam.a), b = partsOfSide(seam.b);
+        if (!a || !b || a->empty() || b->empty()) {
+            sewn.problem = "an edge of this seam no longer exists";
+            return sewn;
+        }
+        // A part sewn to a part of itself.
+        const auto overlap = [](const SewnPart& p, const SewnPart& q) {
+            return p.edge == q.edge && std::min(std::max(p.from, p.to), std::max(q.from, q.to)) - std::max(std::min(p.from, p.to), std::min(q.from, q.to)) > 1e-6;
+        };
+        if (std::ranges::any_of(*a, [&](const SewnPart& p) { return std::ranges::any_of(*b, [&](const SewnPart& q) { return overlap(p, q); }); })) {
+            sewn.problem = "an edge cannot be sewn to itself";
+            return sewn;
+        }
+        for (const SewnPart& part : *a) sewn.lengthA += part.length;
+        for (const SewnPart& part : *b) sewn.lengthB += part.length;
+        sewn.partsA = std::move(*a);
+        sewn.partsB = std::move(*b);
+        return sewn;
+    }
+
     const Pattern* shapeOf(PanelId panel) const {
         const PanelResult* built = findBy(result_.panels, panel, &PanelResult::panel);
         return built ? &built->pattern : nullptr;
@@ -542,6 +564,32 @@ double Result::operator[](Param parameter) const {
 
 const Pattern& Result::operator[](PanelId panel) const {
     return orThrow(findBy(panels, panel, &PanelResult::panel), "twintailor::Result: unknown panel").pattern;
+}
+
+std::vector<SewnPart> partsOf(const Pattern& pattern, const SeamStretch& stretch) {
+    const auto indexOf = [&](const EdgeRef& edge) { return static_cast<std::size_t>(std::ranges::find(pattern.edges, edge, &Edge::name) - pattern.edges.begin()); };
+    const std::size_t count = pattern.edges.size(), first = indexOf(stretch.from.edge), last = indexOf(stretch.to.edge);
+    if (first == count || last == count || pattern.edges[first].seam || pattern.edges[last].seam) return {};
+    const double from = std::clamp(stretch.from.at, 0.0, 1.0), to = std::clamp(stretch.to.at, 0.0, 1.0);
+    std::vector<SewnPart> parts;
+    const auto add = [&](std::size_t i, double start, double end) {
+        const Edge& edge = pattern.edges[i];
+        if (!edge.seam) parts.push_back({{stretch.panel, edge.name}, start, end, std::abs(end - start) * pattern.length(edge.name)});
+    };
+    // Within one edge, the way it is walked.
+    if (first == last && (stretch.forwards ? from <= to : from >= to)) add(first, from, to);
+    else if (stretch.forwards) {
+        add(first, from, 1.0);
+        for (std::size_t i = (first + 1) % count; i != last; i = (i + 1) % count) add(i, 0.0, 1.0);
+        add(last, 0.0, to);
+    } else {
+        add(first, from, 0.0);
+        for (std::size_t i = (first + count - 1) % count; i != last; i = (i + count - 1) % count) add(i, 1.0, 0.0);
+        add(last, 1.0, to);
+    }
+    if (std::ranges::any_of(parts, [](const SewnPart& part) { return part.length > 1e-9; }))
+        std::erase_if(parts, [](const SewnPart& part) { return part.length <= 1e-9; });
+    return parts;
 }
 
 std::optional<double> valueOf(const Expr& expr, const Result& result) {

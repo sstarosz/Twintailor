@@ -7,10 +7,11 @@
 #include <utility>
 
 #include "twintailor/core/Drawing.h"
+#include "twintailor/core/Evaluate.h"
+#include "twintailor/core/Find.h"
 #include "twintailor/session/Locks.h"
 #include "Drags.h"
 #include "Names.h"
-#include "Sewn.h"
 #include "Symmetry.h"
 
 namespace twintailor::session {
@@ -54,6 +55,57 @@ std::optional<Anchored> anchoredAt(const Pattern& shape, Vec2 at) {
     for (const InnerPoint& point : shape.points) consider(point.name, point.position);
     if (!nearest) return std::nullopt;
     return Anchored{nearest->first, {Expr(tenth(at.x - nearest->second.x)), Expr(tenth(at.y - nearest->second.y))}};
+}
+
+// Where a place on an edge is, by length along it.
+Vec2 placeOf(const Pattern& pattern, const OnEdge& place) {
+    const std::vector<Vec2> points = edgePoints(pattern, pattern.edge(place.edge));
+    double total = 0.0;
+    for (std::size_t i = 1; i < points.size(); ++i) total += length(points[i] - points[i - 1]);
+    double left = std::clamp(place.at, 0.0, 1.0) * total;
+    for (std::size_t i = 1; i < points.size(); ++i) {
+        const double piece = length(points[i] - points[i - 1]);
+        if (piece >= left && piece > 0.0) return points[i - 1] + (points[i] - points[i - 1]) * (left / piece);
+        left -= piece;
+    }
+    return points.back();
+}
+
+// A corner added on an edge splits it in two, and the part after it has a new name. The seams' ends on a split edge
+// move to the piece they lie on now, at the same place, so that a seam over the edge sews both pieces: it stays whole.
+void keepSeamsWhole(Document& doc, const Result& before) {
+    const Result after = evaluate(doc);
+    for (const SeamId id : doc.seams()) {
+        Seam seam = doc.get(id);
+        bool moved = false;
+        for (std::vector<SeamStretch>* side : {&seam.a, &seam.b})
+            for (SeamStretch& stretch : *side) {
+                const PanelResult* was = findBy(before.panels, stretch.panel, &PanelResult::panel);
+                const PanelResult* now = findBy(after.panels, stretch.panel, &PanelResult::panel);
+                if (!was || !now) continue;
+                // The edges the outline has now and did not have: the pieces after the new corners.
+                std::vector<EdgeRef> pieces;
+                for (const Edge& edge : now->pattern.edges)
+                    if (!was->pattern.contains(edge.name)) pieces.push_back(edge.name);
+                if (pieces.empty()) continue;
+                for (OnEdge* end : {&stretch.from, &stretch.to}) {
+                    if (!was->pattern.contains(end->edge)) continue;
+                    const Vec2 at = placeOf(was->pattern, *end);
+                    // Its own edge first: at the new corner, where both pieces meet, it keeps its edge.
+                    std::vector<EdgeRef> candidates{end->edge};
+                    candidates.insert(candidates.end(), pieces.begin(), pieces.end());
+                    std::optional<OnEdge> nearest;
+                    double off = 1e300;
+                    for (const EdgeRef& candidate : candidates) {
+                        if (!now->pattern.contains(candidate)) continue;
+                        const OnEdge place{candidate, std::round(fractionAlong(now->pattern, now->pattern.edge(candidate), at) * 1e6) / 1e6};
+                        if (const double away = length(placeOf(now->pattern, place) - at); away < off - 1e-6) off = away, nearest = place;
+                    }
+                    if (nearest && !(*nearest == *end)) *end = *nearest, moved = true;
+                }
+            }
+        if (moved) doc.set(id, seam);
+    }
 }
 
 } // namespace
@@ -115,12 +167,12 @@ std::expected<Nothing, std::string> MoveCurveHandle::apply(Document& doc, const 
     return Nothing{};
 }
 
-std::expected<AddCorner::Done, std::string> AddCorner::apply(Document& doc, const Result&) const {
+std::expected<AddCorner::Done, std::string> AddCorner::apply(Document& doc, const Result& before) const {
     // On a symmetric panel the point goes on the half that was drawn, and the mirror makes its image.
     const EdgePoint drawn = onDrawnSide(doc, panel, at).at;
-    const bool splitsSeam = sewn(doc, PanelEdge{panel, drawn.edge});
     const OpRef<AddPoint> point = doc.add(panel, AddPoint{.at = drawn});
-    return Done{point.corner(), splitsSeam};
+    keepSeamsWhole(doc, before);
+    return Done{point.corner()};
 }
 
 std::expected<AddLine::Done, std::string> AddLine::apply(Document& doc, const Result& before) const {
@@ -172,13 +224,11 @@ std::expected<AddLine::Done, std::string> AddLine::apply(Document& doc, const Re
 
     const Pattern& shape = before[panel];
     std::array<Anchored, 2> placed;
-    bool splitsSeam = false;
     for (const std::size_t i : order) {
         End& end = ends[i];
         if (end.corner) {
             placed[i] = {*end.corner, {}};
         } else if (end.onEdge) {
-            splitsSeam = splitsSeam || sewn(doc, PanelEdge{panel, end.onEdge->edge});
             placed[i] = {doc.add(panel, AddPoint{.at = *end.onEdge}).corner(), {}};
         } else {
             const std::optional<Anchored> anchored = anchoredAt(shape, *end.inside);
@@ -186,7 +236,9 @@ std::expected<AddLine::Done, std::string> AddLine::apply(Document& doc, const Re
             placed[i] = *anchored;
         }
     }
-    return Done{doc.add(panel, LineBetween{.from = placed[0].corner, .fromOffset = placed[0].offset, .to = placed[1].corner, .toOffset = placed[1].offset}), splitsSeam};
+    const OpRef<LineBetween> line = doc.add(panel, LineBetween{.from = placed[0].corner, .fromOffset = placed[0].offset, .to = placed[1].corner, .toOffset = placed[1].offset});
+    if (ends[0].onEdge || ends[1].onEdge) keepSeamsWhole(doc, before);
+    return Done{line};
 }
 
 std::expected<Nothing, std::string> BendLine::apply(Document& doc, const Result& before) const {

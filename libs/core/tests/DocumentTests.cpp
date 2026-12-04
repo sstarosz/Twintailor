@@ -226,12 +226,12 @@ TEST_CASE("unknown handles throw")
     EXPECT((!doc.contains(OpId(rect))), "a removed operation is not contained");
 
     const PanelId kept = doc.add(Panel{.name = "kept"});
-    const SeamId seam = doc.add(Seam{.a = {kept, rect.top()}, .b = {kept, rect.bottom()}});
-    EXPECT_THROWS([&] { doc.set(seam, Seam{.a = {panel, rect.top()}, .b = {kept, rect.bottom()}}); }, std::out_of_range,
+    const SeamId seam = doc.add(Seam::between({kept, rect.top()}, {kept, rect.bottom()}));
+    EXPECT_THROWS([&] { doc.set(seam, Seam::between({panel, rect.top()}, {kept, rect.bottom()})); }, std::out_of_range,
                   "a seam cannot be set to a removed panel");
     doc.remove(seam);
     EXPECT_THROWS([&] { doc.remove(seam); }, std::out_of_range, "remove removed seam");
-    EXPECT_THROWS([&] { doc.set(seam, Seam{.a = {kept, rect.top()}, .b = {kept, rect.bottom()}}); }, std::out_of_range, "set removed seam");
+    EXPECT_THROWS([&] { doc.set(seam, Seam::between({kept, rect.top()}, {kept, rect.bottom()})); }, std::out_of_range, "set removed seam");
     EXPECT_THROWS([&] { (void)doc.get(seam); }, std::out_of_range, "get removed seam");
     EXPECT((!doc.contains(seam)), "a removed seam is not contained");
 }
@@ -254,8 +254,8 @@ TEST_CASE("a panel follows its first operation that is switched on, if that is a
 
 namespace {
 
-// A front and a back leg, sewn down both sides (one seam twisted, so that
-// `reversed` has something to keep).
+// A front and a back leg, sewn down both sides (one seam start to start, so
+// that which way a stretch runs has something to keep).
 struct Legs {
     Document doc;
     PanelId front, back;
@@ -265,18 +265,19 @@ struct Legs {
         frontRect = doc.add(front, Rect{.width = 20_cm, .height = 90_cm});
         back = doc.add(Panel{.name = "back"});
         backRect = doc.add(back, Rect{.width = 24_cm, .height = 90_cm});
-        doc.add(Seam{.a = {front, frontRect.right()}, .b = {back, backRect.left()}});
-        doc.add(Seam{.a = {back, backRect.right()}, .b = {front, frontRect.left()}, .reversed = true});
+        doc.add(Seam::between({front, frontRect.right()}, {back, backRect.left()}));
+        doc.add(Seam{.a = {SeamStretch::whole({back, backRect.right()})}, .b = {SeamStretch::whole({front, frontRect.left()})}});
     }
     PanelId instance(PanelId source, bool mirrored = true) {
         const PanelId panel = doc.add(Panel{.name = "instance"});
         doc.add(panel, Instance{.source = source, .mirrored = mirrored});
         return panel;
     }
-    // Whether a seam joins these two sides, in this order.
-    bool sewn(const PanelEdge& a, const PanelEdge& b, bool reversed = false) const {
+    // Whether a seam joins these two whole edges, in this order: the start of `a` to the end of `b`, or to its start.
+    bool sewn(const PanelEdge& a, const PanelEdge& b, bool startToStart = false) const {
+        const Seam wanted{.a = {SeamStretch::whole(a)}, .b = {SeamStretch::whole(b, startToStart)}};
         for (SeamId id : doc.seams())
-            if (doc.get(id).a == a && doc.get(id).b == b && doc.get(id).reversed == reversed) return true;
+            if (doc.get(id) == wanted) return true;
         return false;
     }
 };
@@ -294,7 +295,7 @@ TEST_CASE("an instance is sewn as its source once the other side has an instance
         const PanelId front = frontFirst ? first : second, back = frontFirst ? second : first;
         EXPECT((added.size() == 2 && legs.doc.seams().size() == 4), "with both there, both seams come");
         EXPECT((legs.sewn({front, legs.frontRect.right()}, {back, legs.backRect.left()})), "the same two edges, on the same sides");
-        EXPECT((legs.sewn({back, legs.backRect.right()}, {front, legs.frontRect.left()}, true)), "and reversed stays reversed");
+        EXPECT((legs.sewn({back, legs.backRect.right()}, {front, legs.frontRect.left()}, true)), "and start to start stays start to start");
         EXPECT((legs.doc.sewAsSource(first).empty() && legs.doc.sewAsSource(second).empty() && legs.doc.seams().size() == 4), "asked again, nothing is added twice");
     }
 }
@@ -304,7 +305,7 @@ TEST_CASE("a seam within the source is made within the instance")
     Legs legs;
     const PanelId tube = legs.doc.add(Panel{.name = "tube"});
     const OpRef<Rect> rect = legs.doc.add(tube, Rect{.width = 30_cm, .height = 60_cm});
-    legs.doc.add(Seam{.a = {tube, rect.left()}, .b = {tube, rect.right()}});
+    legs.doc.add(Seam::between({tube, rect.left()}, {tube, rect.right()}));
     const PanelId other = legs.instance(tube);
     EXPECT((legs.doc.sewAsSource(other).size() == 1 && legs.sewn({other, rect.left()}, {other, rect.right()})), "the instance is closed as its source is");
     EXPECT((legs.doc.sewAsSource(other).empty() && legs.doc.seams().size() == 4), "once");
@@ -315,7 +316,7 @@ TEST_CASE("a seam from the source to its own instance is not copied")
     Legs legs;
     const PanelId front = legs.instance(legs.front);
     // The centre seam, by hand: the front to its mirror image.
-    legs.doc.add(Seam{.a = {legs.front, legs.frontRect.top()}, .b = {front, legs.frontRect.top()}});
+    legs.doc.add(Seam::between({legs.front, legs.frontRect.top()}, {front, legs.frontRect.top()}));
     EXPECT((legs.doc.sewAsSource(front).empty()), "the other side has no instance of its own");
     const PanelId back = legs.instance(legs.back);
     EXPECT((legs.doc.sewAsSource(back).size() == 2 && legs.doc.seams().size() == 5), "the leg seams come, the centre seam stays alone");
@@ -371,7 +372,7 @@ TEST_CASE("a copied seam never goes to the panel the instance follows")
 {
     Legs legs;
     const PanelId mirrored = legs.instance(legs.front);
-    legs.doc.add(Seam{.a = {mirrored, legs.frontRect.top()}, .b = {legs.front, legs.frontRect.top()}});
+    legs.doc.add(Seam::between({mirrored, legs.frontRect.top()}, {legs.front, legs.frontRect.top()}));
     // The mirrored front is itself a mirrored instance of the front, its neighbour here.
     const PanelId further = legs.instance(mirrored);
     EXPECT((legs.doc.sewAsSource(further).empty() && legs.doc.seams().size() == 3), "there is no other instance of the front to sew to");
@@ -454,3 +455,17 @@ TEST_CASE("a copy of a panel keeps the line length on the copy's own line")
     EXPECT_NEAR((length(theirs.end - theirs.start)), (30.0), "the copy its own");
 }
 
+TEST_CASE("a seam walked from its other end, or with its sides the other way round, sews the same places together")
+{
+    Document doc;
+    const PanelId front = doc.add(Panel{.name = "front"});
+    const OpRef<Rect> frontRect = doc.add(front, Rect{.width = 20_cm, .height = 30_cm});
+    const PanelId back = doc.add(Panel{.name = "back"});
+    const OpRef<Rect> backRect = doc.add(back, Rect{.width = 20_cm, .height = 30_cm});
+    const Seam seam = Seam::between({front, frontRect.right()}, {back, backRect.left()});
+    EXPECT((seam.sewsAs(Seam::between({back, backRect.left()}, {front, frontRect.right()}))), "the same two edges, chosen the other way round");
+    EXPECT((seam.sewsAs(seam.turned()) && seam.turned().a.front() == SeamStretch::whole({front, frontRect.right()}, false)), "walked from the other end");
+    Seam twisted = seam;
+    twisted.b = {twisted.b.front().turned()};
+    EXPECT((!seam.sewsAs(twisted)), "one side turned round is another seam");
+}

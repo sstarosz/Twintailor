@@ -30,30 +30,35 @@ struct Two {
 
 } // namespace
 
-TEST_CASE("two edges are sewn once; the seam is twisted and removed by commands")
+TEST_CASE("two edges are sewn once; the seam is changed and removed by commands")
 {
     Two start;
     Editor editor(start.doc);
-    const Seam side{.a = {start.front, start.a.right()}, .b = {start.back, start.b.left()}};
+    const Seam side = Seam::between({start.front, start.a.right()}, {start.back, start.b.left()});
     const auto sewn = editor.run(AddSeam{side});
     REQUIRE(sewn.has_value());
     const auto again = editor.run(AddSeam{Seam{.a = side.b, .b = side.a}});
-    EXPECT((!again && again.error().find("already sewn") != std::string::npos && editor.document().seams().size() == 1), "either way round, they are sewn already");
-    REQUIRE(editor.run(SetSeamReversed{sewn->seam, true}));
-    EXPECT((editor.document().get(sewn->seam).reversed), "twisted");
+    EXPECT((!again && again.error().find("already sewn") != std::string::npos && editor.document().seams().size() == 1), "either side first, they are sewn already");
+    Seam twisted = side;
+    twisted.b = {twisted.b.front().turned()};
+    REQUIRE(editor.run(SetSeam{sewn->seam, twisted}));
+    EXPECT((editor.document().get(sewn->seam) == twisted), "one side turned round");
+    const auto other = editor.run(AddSeam{side});
+    REQUIRE(other.has_value());
+    EXPECT((!editor.run(SetSeam{other->seam, twisted}) && editor.document().get(other->seam) == side), "a seam cannot be changed into one that is there");
+    REQUIRE(editor.run(RemoveSeam{other->seam}));
     REQUIRE(editor.run(RemoveSeam{sewn->seam}));
     EXPECT((editor.document().seams().empty()), "removed");
-    EXPECT((editor.undo() && editor.undo() && editor.undo() && !editor.canUndo()), "one undo step each");
+    EXPECT((editor.undo() && editor.undo() && editor.undo() && editor.undo() && editor.undo() && !editor.canUndo()), "one undo step each");
 }
 
-TEST_CASE("a panel is sewn when a seam joins it, and an edge when a seam joins that one")
+TEST_CASE("a panel is sewn when a seam joins it")
 {
     Two start;
     Document doc = start.doc;
-    EXPECT((!sewn(doc, start.front) && !sewn(doc, PanelEdge{start.front, start.a.right()})), "nothing is sewn yet");
-    doc.add(Seam{.a = {start.front, start.a.right()}, .b = {start.back, start.b.left()}});
+    EXPECT((!sewn(doc, start.front)), "nothing is sewn yet");
+    doc.add(Seam::between({start.front, start.a.right()}, {start.back, start.b.left()}));
     EXPECT((sewn(doc, start.front) && sewn(doc, start.back)), "both panels");
-    EXPECT((sewn(doc, PanelEdge{start.back, start.b.left()}) && !sewn(doc, PanelEdge{start.back, start.b.right()})), "and only the edges joined");
 }
 
 TEST_CASE("instances are sewn as their sources are; with nothing to add it says why, with no undo step")
@@ -67,7 +72,7 @@ TEST_CASE("instances are sewn as their sources are; with nothing to add it says 
     const auto unsewn = editor.run(SewInstances{copies->panels});
     EXPECT((!unsewn && unsewn.error().find("without seams") != std::string::npos), "the sources have no seams");
 
-    REQUIRE(editor.run(AddSeam{Seam{.a = {start.front, start.a.right()}, .b = {start.back, start.b.left()}}}));
+    REQUIRE(editor.run(AddSeam{Seam::between({start.front, start.a.right()}, {start.back, start.b.left()})}));
     const auto sewn = editor.run(SewInstances{copies->panels});
     REQUIRE(sewn.has_value());
     EXPECT((sewn->seams == 1 && editor.document().seams().size() == 2), "sewn as the sources");
@@ -83,7 +88,7 @@ TEST_CASE("a seam is switched off and on, each as one undo step; sewing its edge
     const OpRef<Rect> first = doc.add(a, Rect{.width = 20_cm, .height = 30_cm});
     const PanelId b = doc.add(Panel{.name = "b", .at = {40, 0}});
     const OpRef<Rect> second = doc.add(b, Rect{.width = 20_cm, .height = 30_cm});
-    const SeamId seam = doc.add(Seam{.a = {a, first.right()}, .b = {b, second.left()}});
+    const SeamId seam = doc.add(Seam::between({a, first.right()}, {b, second.left()}));
     Editor editor(doc);
     REQUIRE(editor.run(SwitchSeam{seam, false}));
     EXPECT((!editor.document().get(seam).on), "off");
@@ -100,7 +105,9 @@ TEST_CASE("an instance's seam is copied off from a source's seam that is off")
     Document doc;
     const PanelId tube = doc.add(Panel{.name = "tube"});
     const OpRef<Rect> rect = doc.add(tube, Rect{.width = 30_cm, .height = 60_cm});
-    doc.add(Seam{.a = {tube, rect.left()}, .b = {tube, rect.right()}, .on = false});
+    Seam off = Seam::between({tube, rect.left()}, {tube, rect.right()});
+    off.on = false;
+    doc.add(off);
     const PanelId other = doc.add(Panel{.name = "other"});
     doc.add(other, Instance{.source = tube});
     const std::vector<SeamId> added = doc.sewAsSource(other);

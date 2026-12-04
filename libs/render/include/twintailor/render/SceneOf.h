@@ -9,7 +9,10 @@
 // sewn to, where the cloth has them now. A closed seam has no lines, and both
 // its sides are shaded as one cloth, with the same normals; the selected seam
 // is lined in amber, wider, open or closed. One the cloth could not close
-// (sim::Cloth::openSeams) is lined in red. A hidden seam has no lines. The
+// (sim::Cloth::openSeams) is lined in red. A hidden seam has no lines. A seam
+// being sewn on the table (SceneOptions::sewing) is lined in blue along its
+// first side and green along its second, with threads from places on the one
+// to where they will meet the other: a twisted one's threads cross. The
 // measurements' tapes lie round the body in green when asked for, and the one
 // pointed at in amber. A
 // hidden panel is left out, with its side of every seam; a deactivated one is
@@ -49,6 +52,7 @@ struct SceneOptions {
     bool measures = false;         // the measurements' tapes drawn on the body
     std::vector<SurfaceSpot> spotsSoFar{};  // the spots clicked for a tape along the skin that is not finished: marked, and joined once there are two
     std::optional<MeasurementId> litMeasurement{};  // one drawn so that it stands out, also without the others
+    std::optional<Seam> sewing{};  // a seam being sewn on the table: its sides in blue and green, and threads where they will meet
     friend bool operator==(const SceneOptions&, const SceneOptions&) = default;
 };
 

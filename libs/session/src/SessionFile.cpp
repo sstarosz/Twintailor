@@ -20,6 +20,7 @@ bool Session::open(Document document, SceneState state) {
         return false;
     }
     dropCloth();
+    state_->playedAt.reset();
     state_->mesher.forget();
     state_->drapes.clear();
     state_->body.showInstead(nullptr);

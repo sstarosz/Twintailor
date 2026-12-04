@@ -28,9 +28,10 @@ void MainWindow::connectParts() {
     // ---- What the user did, and what it changes ----
     connect(shelf_, &Shelf::toolChosen, this, [this](Tool tool) {
         stopPicking();
-        useTool(tool);
+        // Said first: the table may say more as it takes the tool (Sew several opens a selected seam).
         const bool picking = tool == Tool::Select && drafting_.mode() != session::SelectionMode::Panel;
         say(picking ? QString(hintFor(drafting_.mode())) : QString(nameOf(tool)) + ": " + hintFor(tool));
+        useTool(tool);
         // Edges selected: the tool does its work on them at once.
         if (const std::optional<session::Gesture> act = drafting_.onSelectedEdges(session_.editor().shapes())) on(*act);
     });
@@ -52,7 +53,10 @@ void MainWindow::connectParts() {
         }
         stepped(moved);
     };
-    connect(shelf_->undo(), &QAction::triggered, this, [step] { step(&session::Session::undo, "undo"); });
+    // Edges chosen with a Sew tool are taken back first, one by one.
+    connect(shelf_->undo(), &QAction::triggered, this, [this, step] {
+        if (!table_->takeBack()) step(&session::Session::undo, "undo");
+    });
     connect(shelf_->redo(), &QAction::triggered, this, [step] { step(&session::Session::redo, "redo"); });
     connect(shelf_->simulate(), &QAction::toggled, this, [this](bool on) {
         const bool followed = session_.simulating() == on;  // the button follows the session: the words are not for a hand that paused it
@@ -127,7 +131,10 @@ void MainWindow::connectParts() {
     connect(table_, &TableView::told, this, [this](const QString& why) { say(why, true); });
     // Not at once: it may come out of the middle of showing something, whose words it is to follow.
     connect(space_, &SpaceView::told, this, [this](const QString& why) { say(why, true); }, Qt::QueuedConnection);
-    connect(table_, &TableView::hinted, this, [this](const QString& next) { say(next); });
+    connect(table_, &TableView::hinted, this, [this](const QString& next) {
+        say(next);
+        shelf_->undo()->setEnabled(session_.editor().canUndo() || table_->sewing());  // undo takes chosen edges back
+    });
     connect(attributes_, &AttributeEditor::referenceClicked, this, [this](OpId layer, ReferenceId reference) { startPicking(layer, reference); });
     connect(attributes_, &AttributeEditor::operationOffered, this, [this](PanelId panel, session::Offer offer) {
         if (!session_.document().contains(panel)) return;
@@ -150,6 +157,7 @@ void MainWindow::connectParts() {
     connect(table_, &TableView::pointerAt, this, [this](Vec2 at) {
         pointerAt_->setText(QString::fromStdString("x " + formatValue(at.x, Unit::Length) + "   y " + formatValue(at.y, Unit::Length)));
     });
+    connect(table_, &TableView::sewingChanged, this, [this] { showSpace(); });  // the 3D view shows the seam being sewn
     connect(table_, &TableView::painted, this, [this](double milliseconds) {
         frameTimes_.shown(session::FrameTimes::View::Table, static_cast<double>(clock_.nsecsElapsed()) / 1e6);
         frameTimes_.took(session::FrameTimes::Work::TablePainting, milliseconds);
@@ -247,8 +255,13 @@ void MainWindow::connectParts() {
     showAllSteps_->setEnabled(false);
     connect(showAllSteps_, &QShortcut::activated, attributes_, &AttributeEditor::showAllSteps);
     connect(attributes_, &AttributeEditor::seamHovered, table_, &TableView::lightSeam);
-    connect(attributes_, &AttributeEditor::seamReversed, this, [this](SeamId seam, bool reversed) {
-        if (session_.document().contains(seam)) answer(session_.run(session::SetSeamReversed{seam, reversed}));
+    // The seam's second side walked from its other end.
+    connect(attributes_, &AttributeEditor::seamTurned, this, [this](SeamId seam) {
+        if (!session_.document().contains(seam)) return;
+        Seam turned = session_.document().get(seam);
+        std::ranges::reverse(turned.b);
+        for (SeamStretch& stretch : turned.b) stretch = stretch.turned();
+        answer(session_.run(session::SetSeam{seam, std::move(turned)}));
     });
     connect(attributes_, &AttributeEditor::seamSwitched, this, [this](SeamId seam, bool on) {
         if (session_.document().contains(seam)) answer(session_.run(session::SwitchSeam{seam, on}));

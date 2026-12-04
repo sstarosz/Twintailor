@@ -55,8 +55,8 @@ Document skirt() {
     const OpRef<Rect> frontRect = doc.add(front, Rect{.width = 60_cm, .height = 80_cm});
     const PanelId back = doc.add(Panel{.name = "back", .at = {100, 20}});
     const OpRef<Rect> backRect = doc.add(back, Rect{.width = 60_cm, .height = 80_cm});
-    doc.add(Seam{.a = {front, frontRect.right()}, .b = {back, backRect.left()}});
-    doc.add(Seam{.a = {front, frontRect.left()}, .b = {back, backRect.right()}});
+    doc.add(Seam::between({front, frontRect.right()}, {back, backRect.left()}));
+    doc.add(Seam::between({front, frontRect.left()}, {back, backRect.right()}));
     doc.arrange(front, Arrangement{.placed = true, .at = {0, 90, 26}, .wrap = 100});
     doc.arrange(back, Arrangement{.placed = true, .at = {0, 90, -26}, .turn = 180, .wrap = 100});
     return doc;

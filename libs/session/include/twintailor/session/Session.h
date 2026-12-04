@@ -193,6 +193,10 @@ public:
     // Lets the cloth fall, or holds it where it is. It starts the first time,
     // from where the panels are arranged. While a body is being worked out the
     // cloth waits, and what was asked is kept: it runs once the body is ready.
+    // Play is an undo step: undo puts the cloth back as it hung before it, or
+    // takes it off if there was none, and keeps the change made before it. In
+    // the middle of an edit (a drag) it is no step of its own, and played again
+    // with nothing done since the last Play it goes on in that one.
     void simulate(bool on);
     bool simulating() const;
     // Whether there is cloth to show: started and not reset.
@@ -238,6 +242,7 @@ private:
     void release();                                      // lets go of it
     void followAvatar();
     void keepDrape();  // the cloth as it hangs, for the state of the history it is of
+    void keepForPlay();  // the undo step Play makes
     void dropCloth();  // stops the cloth and forgets it: no undo step
     bool resetPanels(const std::vector<PanelId>& panels);  // ResetCloth of some panels
     void hang(const SavedDrape& drape);

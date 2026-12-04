@@ -75,27 +75,30 @@ TEST_CASE("two edges are sewn once; a locked corner says why, and a length that 
            "once a corner was dragged the length follows the corners: the edge is given a length of its own to type");
 }
 
-TEST_CASE("two edges are sewn so that the ends nearest the two clicks meet")
+TEST_CASE("a Sew tool's stretches are sewn as given; a seam opened again takes the changed ones in one undo step and stays selected")
 {
     Document doc;
     const PanelId front = doc.add(Panel{.name = "front"});
     const OpRef<Rect> frontRect = doc.add(front, Rect{.width = 20_cm, .height = 30_cm});
     const PanelId back = doc.add(Panel{.name = "back", .at = {30, 0}});
     const OpRef<Rect> backRect = doc.add(back, Rect{.width = 20_cm, .height = 30_cm});
-    // The front's right edge runs up, the back's left edge down: their starts are at opposite heights.
-    const auto sewn = [&](double frontAt, double backAt) {
-        Session session(doc, Threading::OneStepPerAdvance);
-        Drafting drafting;
-        drafting.handle(session, SewEdges{{front, frontRect.right()}, {back, backRect.left()}, frontAt, backAt});
-        REQUIRE(session.document().seams().size() == 1);
-        return session.document().get(session.document().seams().front()).reversed;
-    };
-    EXPECT(!sewn(0.1, 0.9), "both clicked near the bottom: the start of one to the end of the other");
-    EXPECT(!sewn(0.9, 0.1), "both near the top: the same seam");
-    EXPECT(sewn(0.1, 0.1), "one near the bottom, the other near the top: start to start, which twists these two");
-    EXPECT(sewn(0.9, 0.9), "and the other way round");
-    EXPECT((!sewn(0.49, 0.51) && sewn(0.49, 0.49)), "each click counts for the half it is in");
-    EXPECT((sewsReversed(0.2, 0.3) && !sewsReversed(0.2, 0.7)), "which is what a view shows before the second click");
+    Session session(doc, Threading::OneStepPerAdvance);
+    Drafting drafting;
+    const Sew both{.a = {SeamStretch::whole({front, frontRect.right()})}, .b = {SeamStretch::whole({back, backRect.left()})}};
+    drafting.handle(session, both);
+    REQUIRE(session.document().seams().size() == 1);
+    const SeamId seam = session.document().seams().front();
+    EXPECT((session.document().get(seam) == Seam{.a = both.a, .b = both.b}), "as given: here the start of each to the start of the other");
+
+    Sew turned = both;
+    turned.b = {SeamStretch::whole({back, backRect.left()}, false)};
+    turned.replacing = seam;
+    drafting.handle(session, turned);
+    EXPECT((session.document().seams().size() == 1 && session.document().get(seam).b == turned.b), "the seam opened again takes the change");
+    EXPECT((drafting.selection.seams == std::vector<SeamId>{seam} && !drafting.selection.panel), "and stays selected");
+    EXPECT((session.undo() && session.document().get(seam) == Seam{.a = both.a, .b = both.b}), "and one undo brings it back");
+    const Outcome twice = drafting.handle(session, Sew{.a = both.a, .b = both.b});
+    EXPECT((twice.refused && session.document().seams().size() == 1), "the same stretches are not sewn twice");
 }
 
 TEST_CASE("Drafting keeps the tool in use; a drawing tool that has done its work goes back to Select")

@@ -177,11 +177,15 @@ Vec2 anchorAfterChange(const Document& doc, PanelId panel, const Pattern& before
     };
     for (const SeamId id : doc.seams()) {
         const Seam& seam = doc.get(id);
-        for (const PanelEdge& side : {seam.a, seam.b}) {
-            if (!(side.panel == panel) || !before.contains(side.edge) || !after.contains(side.edge)) continue;
-            const Vec2 from = middle(before, side.edge), to = middle(after, side.edge);
-            sewn.push_back({to - from, std::abs(after.length(side.edge) - before.length(side.edge)) < 0.01_cm});
-        }
+        for (const std::vector<SeamStretch>* side : {&seam.a, &seam.b})
+            for (const SeamStretch& stretch : *side) {
+                if (!(stretch.panel == panel)) continue;
+                for (const SewnPart& part : partsOf(before, stretch)) {
+                    const EdgeRef& edge = part.edge.edge;
+                    if (!after.contains(edge)) continue;
+                    sewn.push_back({middle(after, edge) - middle(before, edge), std::abs(after.length(edge) - before.length(edge)) < 0.01_cm});
+                }
+            }
     }
     const bool someKeptTheirLength = std::ranges::any_of(sewn, &SewnEdge::sameLength);
     Vec2 by{};

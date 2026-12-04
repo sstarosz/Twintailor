@@ -89,7 +89,7 @@ TEST_CASE("a seam is selected instead of panels, and let go of when a panel is s
     const OpRef<Rect> first = doc.add(a, Rect{.width = 20_cm, .height = 30_cm});
     const PanelId b = doc.add(Panel{.name = "b", .at = {40, 0}});
     const OpRef<Rect> second = doc.add(b, Rect{.width = 20_cm, .height = 30_cm});
-    const SeamId seam = doc.add(Seam{.a = {a, first.right()}, .b = {b, second.left()}});
+    const SeamId seam = doc.add(Seam::between({a, first.right()}, {b, second.left()}));
     Session session(doc, Threading::OneStepPerAdvance);
     Drafting drafting;
 
@@ -162,8 +162,8 @@ TEST_CASE("seams are selected to replace, to add or to toggle, and Delete remove
 {
     Row row;
     const OpRef<Rect> a(row.doc.operations(row.a)[0]), b(row.doc.operations(row.b)[0]), c(row.doc.operations(row.c)[0]);
-    const SeamId first = row.doc.add(Seam{.a = {row.a, a.right()}, .b = {row.b, b.left()}});
-    const SeamId second = row.doc.add(Seam{.a = {row.b, b.right()}, .b = {row.c, c.left()}});
+    const SeamId first = row.doc.add(Seam::between({row.a, a.right()}, {row.b, b.left()}));
+    const SeamId second = row.doc.add(Seam::between({row.b, b.right()}, {row.c, c.left()}));
     Session session(row.doc, Threading::OneStepPerAdvance);
     Drafting drafting;
 
@@ -195,7 +195,7 @@ TEST_CASE("the seam mode lets go of the panels and takes the Select tool; a tool
 {
     Row row;
     const OpRef<Rect> a(row.doc.operations(row.a)[0]), b(row.doc.operations(row.b)[0]);
-    const SeamId seam = row.doc.add(Seam{.a = {row.a, a.right()}, .b = {row.b, b.left()}});
+    const SeamId seam = row.doc.add(Seam::between({row.a, a.right()}, {row.b, b.left()}));
     Session session(row.doc, Threading::OneStepPerAdvance);
     Drafting drafting;
     EXPECT(drafting.mode() == SelectionMode::Panel, "a new drafting is in the panel mode");
@@ -227,7 +227,7 @@ TEST_CASE("edges are picked to replace, to add or to toggle what is selected; ed
 {
     Row row;
     const OpRef<Rect> a(row.doc.operations(row.a)[0]), b(row.doc.operations(row.b)[0]);
-    const SeamId seam = row.doc.add(Seam{.a = {row.a, a.right()}, .b = {row.b, b.left()}});
+    const SeamId seam = row.doc.add(Seam::between({row.a, a.right()}, {row.b, b.left()}));
     Session session(row.doc, Threading::OneStepPerAdvance);
     Drafting drafting;
     const PanelEdge top{row.a, a.top()}, bottom{row.a, a.bottom()}, other{row.b, b.top()};
@@ -311,8 +311,8 @@ TEST_CASE("two selected edges are sewn when the Sew tool is chosen; one is curve
     Outcome done = drafting.handle(session, *act);
     REQUIRE(session.document().seams().size() == 1);
     const Seam sewn = session.document().get(session.document().seams()[0]);
-    EXPECT((sewn.a == right && sewn.b == left && !sewn.reversed), "as pieces lying side by side meet");
-    EXPECT((!done.refused && done.notice.contains("twist") && drafting.selection.edges.empty()), "it says how to turn it round, and lets the edges go");
+    EXPECT((sewn == Seam::between(right, left)), "as pieces lying side by side meet");
+    EXPECT((!done.refused && done.notice.contains("twist button") && drafting.selection.edges.empty()), "it says how to turn it round, and lets the edges go");
     done = drafting.handle(session, *choose({right, left}, Tool::Sew));
     EXPECT((done.refused && drafting.selection.edges.size() == 2), "refused, they stay selected");
     session.undo();

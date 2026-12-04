@@ -1,5 +1,6 @@
 #include "twintailor/session/Drafting.h"
 
+#include <algorithm>
 #include <format>
 
 #include "twintailor/core/Text.h"
@@ -9,18 +10,29 @@
 
 namespace twintailor::session {
 
-bool sewsReversed(double aAlong, double bAlong) { return (aAlong < 0.5) == (bAlong < 0.5); }
-
 Outcome Drafting::on(Session& session, const SewEdges& g) {
     Outcome outcome;
     const Document& doc = session.document();
     if (!doc.contains(g.a.panel) || !doc.contains(g.b.panel)) return outcome;
-    const Seam seam{.a = g.a, .b = g.b, .reversed = sewsReversed(g.aAlong, g.bAlong)};
     const bool wereSelected = picked(g.a.panel, g.a.edge) && picked(g.b.panel, g.b.edge);
-    if (const auto sewn = session.run(AddSeam{seam}); !sewn) refuse(outcome, sewn.error());
+    if (const auto sewn = session.run(AddSeam{Seam::between(g.a, g.b)}); !sewn) refuse(outcome, sewn.error());
     else if (wereSelected) {
         selection.edges.clear();  // the seam is what is there now
-        outcome.notice = "Sewn. If the wrong ends meet, press 4, click the seam and twist it on its card.";
+        outcome.notice = "Sewn: the start of one edge to the end of the other. If the wrong ends meet, press 4, click the seam and press the twist button on its card.";
+    }
+    return outcome;
+}
+
+Outcome Drafting::on(Session& session, const Sew& g) {
+    Outcome outcome;
+    const Document& doc = session.document();
+    const auto there = [&](const SeamStretch& stretch) { return doc.contains(stretch.panel); };
+    if (g.a.empty() || g.b.empty() || !std::ranges::all_of(g.a, there) || !std::ranges::all_of(g.b, there)) return outcome;
+    const Seam seam{.a = g.a, .b = g.b};
+    if (g.replacing && doc.contains(*g.replacing)) {
+        if (taken(session.run(SetSeam{*g.replacing, seam}), outcome)) selection = {std::nullopt, {}, {}, {*g.replacing}};  // still being looked at
+    } else {
+        taken(session.run(AddSeam{seam}), outcome);
     }
     return outcome;
 }
@@ -109,8 +121,6 @@ Outcome Drafting::on(Session& session, const AddPointOn& g) {
     if (!taken(added, outcome)) return outcome;
     show(session.document(), g.panel);
     if (mode_ == SelectionMode::Corner) selection.corners = {{g.panel, added->corner}};
-    if (added->splitsSeam)
-        outcome.notice = "This edge was sewn: the seam now sews only the part before the new point. Sew the part after it too, if it should be sewn.";
     return outcome;
 }
 
@@ -119,9 +129,7 @@ Outcome Drafting::on(Session& session, const DrawLine& g) {
     const Document& doc = session.document();
     if (!doc.contains(g.panel)) return outcome;
     show(doc, g.panel);
-    const auto drawn = session.run(AddLine{g.panel, lineEnd(doc, g.panel, g.from), lineEnd(doc, g.panel, g.to)});
-    if (taken(drawn, outcome) && drawn->splitsSeam)
-        outcome.notice = "An end of the line is on an edge that was sewn: the seam now sews only the part before the new corner. Sew the part after it too, if it should be sewn.";
+    taken(session.run(AddLine{g.panel, lineEnd(doc, g.panel, g.from), lineEnd(doc, g.panel, g.to)}), outcome);
     return outcome;
 }
 
