@@ -10,6 +10,7 @@
 #include <stdexcept>
 #include <utility>
 
+#include "twintailor/core/Drawing.h"
 #include "twintailor/core/Fields.h"
 #include "twintailor/core/Find.h"
 #include "internal/DocumentAccess.h"
@@ -531,6 +532,19 @@ private:
         });
     }
 
+    void apply(const Pleats& pleats, const std::vector<double>& value, OpId op, bool first, Pattern& pattern) {
+        if (!modifies(first, "pleats", op, pattern)) return;
+        const Edge* edge = named(pattern.edges, pleats.edge, op, "the edge to pleat");
+        if (!edge) return;
+        const double count = std::round(value[0]);
+        if (std::abs(value[0] - count) > 1e-9) {
+            error(op, std::format("Count must be a whole number of pleats; it is {:g}", value[0]));
+            return;
+        }
+        const auto index = static_cast<std::size_t>(edge - pattern.edges.data());
+        attempt(pattern, op, [&](Pattern& changed) { return outline::pleat(changed, index, static_cast<int>(count), value[1], value[2], value[3], pleats.kind); });
+    }
+
     void apply(const Scale&, const std::vector<double>& value, OpId op, bool first, Pattern& pattern) {
         if (!modifies(first, "a scale", op, pattern)) return;
         attempt(pattern, op, [&](Pattern& changed) { return outline::scale(changed, value[0], value[1]); });
@@ -572,9 +586,32 @@ std::vector<SewnPart> partsOf(const Pattern& pattern, const SeamStretch& stretch
     if (first == count || last == count || pattern.edges[first].seam || pattern.edges[last].seam) return {};
     const double from = std::clamp(stretch.from.at, 0.0, 1.0), to = std::clamp(stretch.to.at, 0.0, 1.0);
     std::vector<SewnPart> parts;
+    // What pleats fold away is not sewn: the parts on either side of it meet one place of the other side.
     const auto add = [&](std::size_t i, double start, double end) {
         const Edge& edge = pattern.edges[i];
-        if (!edge.seam) parts.push_back({{stretch.panel, edge.name}, start, end, std::abs(end - start) * pattern.length(edge.name)});
+        if (edge.seam) return;
+        const double edgeLength = pattern.length(edge.name);
+        const auto part = [&](double from, double to) { return SewnPart{{stretch.panel, edge.name}, from, to, std::abs(to - from) * edgeLength}; };
+        const std::vector<EdgeSpan> away = foldedAway(pattern, edge);
+        if (away.empty()) {
+            parts.push_back(part(start, end));
+            return;
+        }
+        std::vector<SewnPart> shown;
+        double from = std::min(start, end);
+        const double last = std::max(start, end);
+        for (const EdgeSpan& span : away) {
+            if (span.to <= from || span.from >= last) continue;
+            if (span.from > from) shown.push_back(part(from, span.from));
+            from = std::max(from, span.to);
+        }
+        if (last > from) shown.push_back(part(from, last));
+        if (shown.empty()) shown.push_back(part(start, start));  // all of it folded away: sewn at one place
+        if (end < start) {
+            std::ranges::reverse(shown);
+            for (SewnPart& piece : shown) std::swap(piece.from, piece.to);
+        }
+        parts.insert(parts.end(), shown.begin(), shown.end());
     };
     // Within one edge, the way it is walked.
     if (first == last && (stretch.forwards ? from <= to : from >= to)) add(first, from, to);

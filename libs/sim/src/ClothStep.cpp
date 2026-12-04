@@ -9,6 +9,7 @@
 #include <cstdint>
 #include <limits>
 #include <numbers>
+#include <utility>
 
 #include "ClothShared.h"
 
@@ -25,6 +26,7 @@ constexpr double heldWhileSewing = 0.03;  // how much of its weight cloth feels 
 constexpr double topSpeed = 600.0;    // cm per second: nothing moves faster than this
 constexpr double restingWithin = 0.05;  // cm: resting cloth comes no further than this inside its thickness
 constexpr int mostWaysOut = 32;         // tries to bring a particle from deep inside the body out of it
+constexpr double layersPressed = 3.0;   // a pressed pleat: its face and the two layers under it bend together
 
 } // namespace
 
@@ -56,6 +58,28 @@ void Cloth::solve(const std::vector<Link>& links) {
     }
 }
 
+// The same for ties to hidden particles: the correction is shared between the free
+// particle and the corners of the face the hidden one follows, by their lightness and
+// by how much of the hidden one's place each corner makes.
+void Cloth::solve(const std::vector<Tie>& ties, const std::vector<Hidden>& faces, double give) {
+    for (const Tie& tie : ties) {
+        const Hidden& hidden = faces[tie.hidden];
+        const Vec3 apart = at_[tie.free] - underFace(hidden);
+        const double gap = length(apart);
+        if (gap < 1e-9) continue;
+        const Vec3 along = apart * (1.0 / gap);
+        std::array<uint32_t, 4> who{tie.free, hidden.under[0], hidden.under[1], hidden.under[2]};
+        std::array<double, 4> how{1.0, -hidden.share[0], -hidden.share[1], -hidden.share[2]};
+        for (std::size_t k = 1; k < 4; ++k)
+            if (who[k] == tie.free) how[0] += std::exchange(how[k], 0.0);
+        double whole = give;
+        for (std::size_t k = 0; k < 4; ++k) whole += how[k] * how[k] * lightness_[who[k]];
+        if (whole <= give) continue;
+        const double by = (tie.rest - gap) / whole;
+        for (std::size_t k = 0; k < 4; ++k) at_[who[k]] = at_[who[k]] + along * (by * how[k] * lightness_[who[k]]);
+    }
+}
+
 // A panel put under the floor goes up, as a whole and at rest, to stand on it.
 // Seams it was lifted away from are drawn closed again.
 void Cloth::liftPlacedPanels(double floor) {
@@ -67,7 +91,7 @@ void Cloth::liftPlacedPanels(double floor) {
         bool free = true;  // none of it is pinned or held
         for (std::size_t i = first; i < end; ++i) {
             lowest = std::min(lowest, at_[i].y);
-            free = free && lightness_[i] > 0.0;
+            free = free && (lightness_[i] > 0.0 || hidden_[i]);
         }
         if (!free || lowest >= floor) continue;
         const double up = floor + fabric_.thickness - lowest;
@@ -130,6 +154,7 @@ void Cloth::step(const Body& body) {
     stepFrom_ = at_;
     share(edges_, fabric_.stretch, h * h);
     share(folds_, fabric_.bend, h * h);
+    share(layeredFolds_, fabric_.bend / layersPressed, h * h);
     findClosePairs(fastestNow);
     // While stitches are still being drawn closed the cloth is as good as
     // held in place: it barely feels its weight, so the pieces meet where
@@ -159,7 +184,13 @@ void Cloth::step(const Body& body) {
         // stitches first, then the body and the floor, which always win.
         for (int pass = 0; pass < 2; ++pass) {
             solve(edges_);
-            if (pass == 0) solve(folds_);
+            solve(edgeTies_, hiddenIn_, fabric_.stretch / (h * h));
+            solve(shutTies_, shutAgainst_, fabric_.stretch / (h * h));
+            if (pass == 0) {
+                solve(folds_);
+                solve(layeredFolds_);
+                solve(foldTies_, hiddenIn_, fabric_.bend / (h * h));
+            }
             for (Thread& thread : threads_) {
                 if (!thread.holds) continue;
                 // A stitch is a thread being drawn in: it may be no longer than
@@ -232,11 +263,11 @@ void Cloth::step(const Body& body) {
             if (fast > topSpeed) speed_[i] = speed_[i] * (topSpeed / fast);
         }
     }
+    pressPleats();
     time_ += stepSeconds;
     measureOpenSeams();
     checkTheSeams();
-    for (std::size_t p = 0; p < firstOf_.size(); ++p)
-        if (firstOf_[p] != none) std::ranges::copy_n(at_.begin() + firstOf_[p], std::ssize(positions_[p]), positions_[p].begin());
+    show();
 }
 
 } // namespace twintailor::sim

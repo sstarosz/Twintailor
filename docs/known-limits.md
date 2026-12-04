@@ -203,6 +203,37 @@ What comes next is in the [roadmap](../ROADMAP.md).
 - A typed formula may hold at most 200 numbers, names, brackets and minus
   signs. Put a part of a longer one in a parameter of its own.
 
+## Pleats
+
+- Pleats go on a straight edge whose side across is a straight edge parallel to it; a panel with a
+  curved hem, or shaped at the side, is pleated before it is shaped, or is not pleated. A corner moved
+  after the pleats, or a cut, may leave a pleat crossing another edge: the layer then shows a problem.
+- Every pleat of a layer has the same depth and turns the same way, spread evenly along the whole
+  edge. Pleats on part of an edge, or of different depths, are separate panels sewn together.
+- Only pleats with a hip line are pressed in 3D. Without one they start folded at the pleated edge and
+  open evenly towards the side across, and the cloth then falls as it will, so knife pleats open into a
+  flare below the seam.
+- Pressed pleats stay shut all the way down, whatever pulls on them: they do not open a little below
+  the hips as real pleats do when the skirt is tight, or as the wearer walks. Give the hips some ease;
+  the sample has 10 cm.
+- From the pleated edge to the hip line the pleats widen in a straight line. A body that bulges out
+  over that line, as a belly and hips do between the waist and their widest, pushes the skirt up into
+  ridges: put the hip line higher, or make the width there larger.
+- The cloth hidden in a pressed pleat follows the face over it: it does not meet the body or other
+  cloth, a hand that takes hold of it holds the face, and above the hip line, where the pleats narrow,
+  it may be stretched by up to a third. Each fold is shown 4.5 mm over the cloth beside it (three
+  layers of 1.5 mm, thicker than the 1 mm the cloth keeps). In 3D the hidden layers are drawn 1 mm
+  further from the eye than they are, so that the face hides them where its triangles and theirs do
+  not line up; where the face bends sharply, a speck of them can still show through it. An exported
+  file has no such help: there the hidden cloth is a strip standing in the fold, straight down to the
+  cloth that comes out under it, so the hem of an exported skirt shows that strip, not a Z. The
+  first pleat by a side, deeper than the
+  face beside it, folds past the side seam in its own panel's plane, not round onto the next panel.
+- At least 1 cm of cloth shows between two folds, at the pleated edge and at the hip line, and a pleat
+  is at least 0.5 cm deep, box pleats included: their boxes cannot touch. Folds closer than that need
+  particles a few millimetres apart all over the panel, and draping that took minutes.
+- A pleated panel is placed by the middle of its width at each height; its anchor sets only the height.
+
 ## Placing panels
 
 - Only a mirrored instance made by the button (or "Add beside") is placed in

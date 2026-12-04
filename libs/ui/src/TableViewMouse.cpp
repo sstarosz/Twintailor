@@ -95,6 +95,7 @@ void TableView::mousePressEvent(QMouseEvent* event) {
         card_->cancel();  // a click elsewhere leaves it, and does what it was going to do
     }
     nameCard_->keep();  // a click elsewhere leaves the bar, keeping the name, and does what it was going to do
+    pleatsCard_->leave();  // the same for pleats being set: they stay as they are
     if (choosing_) {
         // Only the candidates can be clicked while a layer's reference is chosen.
         if (const std::optional<Reference> picked = choiceAt(event->position())) emit referencePicked(*picked);

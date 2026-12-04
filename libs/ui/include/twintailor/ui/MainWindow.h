@@ -234,8 +234,12 @@ private:
     QString lengthStatus(const session::Outcome::LengthField& what) const;
     QString endsSaid(SetLength::Keeping keeping) const;
     Unit unitOf(OpId layer, FieldId id) const;  // what a field of a layer measures
+    // Pleats set on their card, in the edit they were added in: a number as it is typed, and a kind.
+    void setPleats(FieldId id, const QString& text);
+    void setPleatKind(Pleats::Kind kind);
     bool gesturing_ = false;                       // a gesture is being handled: the bar may be reopened on something else
-    void closeLengthIfOver();                      // its length was undone or removed, or something else was done
+    // A bar or a card on the table goes when what it sets was undone or removed, or something else was done.
+    void closeTypingIfOver();
     QString lengthText_;                           // the text that is applied now
     // What was typed for a field of a layer, in the Attribute Editor (`field` shows a refusal) or on the table.
     void typed(OpId layer, FieldId id, const QString& text, ValueField* field);

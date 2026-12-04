@@ -77,6 +77,7 @@ class QPainter;
 #include "twintailor/sim/Mesh.h"
 #include "twintailor/ui/LengthCard.h"
 #include "twintailor/ui/NameCard.h"
+#include "twintailor/ui/PleatsCard.h"
 #include "twintailor/ui/Shelf.h"
 
 namespace twintailor::ui {
@@ -191,6 +192,11 @@ public:
     void showNameProblem(const QString& problem) { nameCard_->showProblem(problem); }
     QLineEdit* nameEditor() const { return nameCard_ && nameCard_->isOpen() ? nameCard_->field() : nullptr; }
     NameCard* nameCard() const { return nameCard_; }
+    // Pleats just added are asked for their numbers and kind, in a card by their edge (see PleatsCard), whose
+    // arrows point the ways the edge runs on the screen. The window answers the card's signals; a click
+    // elsewhere on the table keeps the pleats.
+    void openPleats(const session::Outcome::PleatsField& what, PleatsCard::Shown shown);
+    PleatsCard* pleatsCard() const { return pleatsCard_; }
     // Shows which end is kept as the document has it: the click on an anchor does not change what is
     // shown by itself, since the change may be refused.
     void showKeeping(SetLength::Keeping keeping);
@@ -426,6 +432,7 @@ private:
     std::vector<std::pair<QRectF, PanelEdge>> edgeLabels_;  // where the other lengths were painted: a click on one keeps the selection
     LengthCard* card_ = nullptr;
     NameCard* nameCard_ = nullptr;
+    PleatsCard* pleatsCard_ = nullptr;
     std::optional<session::Outcome::NameField> naming_;  // the length being asked a name for, while its bar is open
     std::optional<session::Outcome::LengthField> typing_;  // the length being typed, while the bar is open
     Pattern ghost_;                                        // the panel as it was when the bar opened
@@ -442,8 +449,15 @@ private:
     std::optional<Anchors> anchors() const;
     std::optional<SetLength::Keeping> anchorAt(QPointF screen) const;
     void paintLengthEdit(QPainter& p);
+    // Each pleat of a panel: the cloth it hides darker, its visible fold dashed, the line it is laid on
+    // dotted, and an arrow from the one to the other a little in from the pleated edge; the hip line, if
+    // the pleats have one, in teal, with how wide the panel is there folded.
+    void paintPleats(QPainter& p, const Pattern& pattern) const;
     void placeEditor();  // by the label of the edge being typed, once the labels have places
     void placeNameCard();  // under the label of the edge being named
+    void placePleatsCard();  // beside the edge being pleated, away from its panel
+    // A card put by `anchor` on the screen, a step `outward` from it, inside the table.
+    void placeBeside(QWidget& card, QPointF anchor, QPointF outward);
     std::optional<PanelId> selected_;
     std::vector<session::PanelCorner> corners_;
     std::vector<PanelId> others_;  // selected with `selected_`: drawn as selected

@@ -5,6 +5,7 @@
 #include <cmath>
 #include <numbers>
 #include <thread>
+#include <utility>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -351,6 +352,36 @@ TEST_CASE("a hidden panel is not drawn while the cloth still runs; a deactivated
     REQUIRE(faded.surfaces.size() == 2);
     EXPECT((faded.surfaces[0].colour.alpha < 0.5f && faded.surfaces[0].back && faded.surfaces[0].back->alpha < 0.5f), "seen through from both sides");
     EXPECT(faded.surfaces[1].colour.alpha == 1.0f, "the active one is solid");
+}
+
+TEST_CASE("cloth hidden in a pressed pleat is drawn where the cloth has it, sunk so that the face over it hides it: every triangle, so that no slit shows between the folds")
+{
+    Document doc;
+    const PanelId panel = doc.add(Panel{.name = "skirt"});
+    const OpRef<Rect> rect = doc.add(panel, Rect{.width = 24_cm, .height = 20_cm});
+    doc.add(panel, Pleats{.edge = rect.top(), .count = 2, .depth = 3_cm, .hipDown = 8_cm, .hipWidth = 30_cm});
+    doc.arrange(panel, Arrangement{.placed = true, .at = {0, 100, 0}});
+    session::Session session(doc, session::Threading::OneStepPerAdvance);
+    session.update();
+    const Scene scene = sceneOf(session, {.body = false});
+    REQUIRE(scene.surfaces.size() == 2);
+    const sim::PanelMesh& mesh = session.shownMesh().panels[0];
+    const Surface& face = scene.surfaces[0];
+    const Surface& hidden = scene.surfaces[1];
+    std::size_t covered = 0;
+    for (const auto& t : mesh.triangles) covered += mesh.covered(t) ? 1 : 0;
+    EXPECT((covered > 0 && std::cmp_equal(hidden.shownTriangles().size(), covered * 3) &&
+            std::cmp_equal(face.shownTriangles().size() + hidden.shownTriangles().size(), mesh.triangles.size() * 3)),
+           "the panel's triangles are all drawn: those a pleat hides in a surface of their own");
+    EXPECT((face.sunk == 0.0F && hidden.sunk > 0.0F && hidden.sunk < 0.15F), "sunk less than a layer, so that seen from inside they lie over the face");
+    EXPECT((hidden.panel == face.panel && hidden.colour.red == face.colour.red && hidden.back.has_value()), "the same cloth, picked as its panel");
+    bool where = true;
+    for (std::size_t k = 0; k < mesh.points.size(); ++k) {
+        const Vec3 expected = session.shownPositions()[0][k];
+        const Point drawn = hidden.points[k];  // in float
+        where = where && std::abs(drawn.x - expected.x) < 1e-3 && std::abs(drawn.y - expected.y) < 1e-3 && std::abs(drawn.z - expected.z) < 1e-3;
+    }
+    EXPECT(where, "each hidden point drawn where the cloth has it");
 }
 
 TEST_CASE("an open seam joins each particle to the one it is sewn to, so that a twisted seam's lines cross")

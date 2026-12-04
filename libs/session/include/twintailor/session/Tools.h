@@ -13,7 +13,8 @@
 namespace twintailor::session {
 
 // Sew joins one edge to one edge in two clicks; Sew several joins edges to edges, M to N, a side at a time.
-enum class Tool { Select, Move, Rotate, Scale, Rectangle, Circle, Ring, Point, Curve, Line, Length, Mirror, Cut, Split, Sew, SewSeveral, Pull, Measure, MeasureAlong };
+// Pleats folds cloth along a straight edge.
+enum class Tool { Select, Move, Rotate, Scale, Rectangle, Circle, Ring, Point, Curve, Line, Length, Mirror, Pleats, Cut, Split, Sew, SewSeveral, Pull, Measure, MeasureAlong };
 
 // The tools whose clicks in 3D are on the body: they measure it.
 constexpr bool measuring(Tool tool) { return tool == Tool::Measure || tool == Tool::MeasureAlong; }

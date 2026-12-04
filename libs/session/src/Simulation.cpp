@@ -61,14 +61,14 @@ void Simulation::drop(const char* why) {
     }
 }
 
-void Simulation::hand(Change change) {
+void Simulation::hand(std::function<void()> work, Kind kind) {
     if (threading_ == Threading::OneStepPerAdvance) {
-        carryOut(change);
+        carryOut(work);
         return;
     }
     {
         const std::scoped_lock hold(lock_);
-        changes_.push_back(std::move(change));
+        changes_.push_back({std::move(work), kind});
     }
     news_.notify_all();
 }
@@ -96,13 +96,14 @@ void Simulation::resume(std::shared_ptr<const sim::ClothMesh> mesh, sim::Placeme
 }
 
 void Simulation::follow(std::shared_ptr<const sim::ClothMesh> mesh, sim::Placement arranged, std::vector<sim::Moved> moved) {
+    const Kind kind = moved.empty() ? Kind::Follow : Kind::FollowMoving;
     hand([this, mesh = std::move(mesh), arranged = std::move(arranged), moved = std::move(moved)]() mutable {
         if (!cloth_ || !mesh_) return;
         // The same mesh, its panels only carried: the same particle can be held still.
         const std::optional<Held> held = mesh == mesh_ ? held_ : std::nullopt;
         sim::Cloth cloth = sim::Cloth::continued(*mesh, arranged, *cloth_, *mesh_, moved);
         take(std::move(cloth), std::move(mesh), held);
-    });
+    }, kind);
 }
 
 void Simulation::hold(std::uint32_t panel, std::uint32_t point, Vec3 to) {
@@ -258,7 +259,11 @@ void Simulation::work() {
             changes.swap(changes_);
             running = running_;
         }
-        for (const Change& change : changes) carryOut(change);
+        for (std::size_t i = 0; i < changes.size(); ++i) {
+            const bool standsIn = i + 1 < changes.size() && changes[i + 1].kind != Kind::Other;
+            if (changes[i].kind == Kind::Follow && standsIn) continue;  // the next follow() carries the cloth on from here
+            carryOut(changes[i].work);
+        }
         running = running || held_;
         if (!running) {
             next = std::chrono::steady_clock::now();  // started again, the first step comes at once

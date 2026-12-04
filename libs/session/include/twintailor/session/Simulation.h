@@ -47,7 +47,10 @@ public:
                 std::vector<std::uint32_t> draped = {});
     // The pattern changed, or panels were carried through space: the cloth is
     // carried over to the new mesh and stays draped; the panels in `moved` go
-    // where they were carried, drape and all.
+    // where they were carried, drape and all. One with nothing in `moved` that
+    // the cloth has not taken yet when the next follow() comes is left out:
+    // the next one carries the cloth over from where it is, so a drag does not
+    // leave the cloth working through every pattern it passed.
     void follow(std::shared_ptr<const sim::ClothMesh> mesh, sim::Placement arranged, std::vector<sim::Moved> moved);
     // Takes hold of a particle and leads it to `to` (see sim::Cloth::hold);
     // called again, leads it somewhere else. A new mesh ends the hold. While
@@ -92,8 +95,14 @@ public:
     bool fetch(News& into);
 
 private:
-    using Change = std::function<void()>;
-    void hand(Change change);  // runs it at once, or on the cloth's thread before its next step
+    // What is handed to the cloth: its work, and whether it is a follow(), which
+    // one with nothing moved a later follow() can stand in for.
+    enum class Kind : char { Other, Follow, FollowMoving };
+    struct Change {
+        std::function<void()> work;
+        Kind kind = Kind::Other;
+    };
+    void hand(std::function<void()> work, Kind kind = Kind::Other);  // runs it at once, or on the cloth's thread before its next step
     // Runs what touches the cloth. An error in it must not leave the cloth's
     // thread, which would end the program: the cloth is dropped and the news says why.
     template <class Work>

@@ -38,6 +38,7 @@ const auto toolInfo = std::to_array<ToolInfo>({
     {Tool::Line, Icon::Line, theme::text, "Line", "L", "Click where it starts, then where it ends."},
     {Tool::Length, Icon::Lengths, theme::text, "Length", "", "Click an edge or a line, then type its length: a waist and an ankle can differ, and so can a knee."},
     {Tool::Mirror, Icon::Mirror, theme::symmetry, "Mirror", "M", "Click a straight edge."},
+    {Tool::Pleats, Icon::Pleats, theme::text, "Pleats", "", "Click a straight edge: pleats are spread evenly along it, to the side across. Then type how many and how deep, and choose which way they turn."},
     {Tool::Cut, Icon::Cut, theme::text, "Cut", "X", "Click the side to cut away."},
     {Tool::Split, Icon::Split, theme::text, "Split", "", "Click an internal line."},
     {Tool::Sew, Icon::Sew, theme::seam, "Sew", "S", "Click an edge near the end where it starts, then the edge to sew it to: it runs the way that sews the two straight, and start meets start."},
@@ -173,7 +174,7 @@ Shelf::Shelf(QWidget* parent) : QWidget(parent) {
     // around the shelf; the tabs hold what is made in that stage.
     QToolBar* draft = row("Draft");
     tools(draft, {Tool::Rectangle, Tool::Circle, Tool::Ring});
-    tools(draft, {Tool::Point, Tool::Curve, Tool::Line, Tool::Length, Tool::Mirror});
+    tools(draft, {Tool::Point, Tool::Curve, Tool::Line, Tool::Length, Tool::Mirror, Tool::Pleats});
     tools(draft, {Tool::Cut, Tool::Split});
     tools(draft, {Tool::Measure, Tool::MeasureAlong});
     draft->addAction(instance_);

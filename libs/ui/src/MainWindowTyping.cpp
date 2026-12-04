@@ -18,8 +18,9 @@ bool MainWindow::eventFilter(QObject* watched, QEvent* event) {
     if (event->type() == QEvent::MouseButtonPress && !failed_ && !QApplication::activePopupWidget()) {  // a field's own menu leaves it
         const auto* typing = qobject_cast<QLineEdit*>(QApplication::focusWidget());
         const auto* pressed = qobject_cast<QWidget*>(watched);
-        // The length bar is left as it is: leaving it is for the bar to decide.
-        if (typing && pressed && typing->window() == this && typing != table_->lengthEditor() && pressed != typing && !typing->isAncestorOf(pressed))
+        // The length bar and the pleats card are left as they are: leaving them is for them to decide.
+        const bool onACard = typing && (typing == table_->lengthEditor() || table_->pleatsCard()->isAncestorOf(typing));
+        if (typing && pressed && typing->window() == this && !onACard && pressed != typing && !typing->isAncestorOf(pressed))
             takeWhatIsTyped();
     }
     return QMainWindow::eventFilter(watched, event);
@@ -31,8 +32,8 @@ bool MainWindow::takeWhatIsTyped() {
         return false;
     }
     auto* typing = qobject_cast<QLineEdit*>(QApplication::focusWidget());
-    // The length bar on the table shows what is typed in it already, and leaving it would cancel it.
-    if (!typing || typing == table_->lengthEditor()) return true;
+    // The length bar and the pleats card on the table show what is typed in them already.
+    if (!typing || typing == table_->lengthEditor() || table_->pleatsCard()->isAncestorOf(typing)) return true;
     const std::uint64_t before = problemsSaid_;
     typing->clearFocus();
     return problemsSaid_ == before;
@@ -87,7 +88,35 @@ void MainWindow::previewLength(OpId layer, FieldId id, const QString& text) {
     refresh();
 }
 
-void MainWindow::closeLengthIfOver() {
+void MainWindow::setPleats(FieldId id, const QString& text) {
+    PleatsCard& card = *table_->pleatsCard();
+    if (!card.what() || !session_.document().contains(card.what()->layer)) return;
+    const OpId layer = card.what()->layer;
+    const std::variant<Expr, TextError> parsed = parseValue(text.toStdString(), unitOf(layer, id), session_.document());
+    if (const TextError* problem = std::get_if<TextError>(&parsed)) {
+        card.showProblem(QString::fromStdString(problem->message));
+        return;
+    }
+    const auto done = session_.run(drafting_.typingIn(session_), session::SetField{session::OperationField{layer, id}, std::get<Expr>(parsed)});
+    card.showProblem(done ? QString() : QString::fromStdString(done.error()));  // refused: the pleats are as they were
+    if (done) refresh();
+}
+
+void MainWindow::setPleatKind(Pleats::Kind kind) {
+    PleatsCard& card = *table_->pleatsCard();
+    if (!card.what() || !session_.document().contains(card.what()->layer)) return;
+    const OpRef<Pleats> layer = card.what()->layer;
+    const auto done = session_.run(drafting_.typingIn(session_), session::SetPleatKind{layer, kind});
+    card.showProblem(done ? QString() : QString::fromStdString(done.error()));
+    card.showKind(session_.document().get(layer).kind);  // a kind that was refused goes back to the one they have
+    if (done) refresh();
+}
+
+void MainWindow::closeTypingIfOver() {
+    if (const auto& pleats = table_->pleatsCard()->what(); pleats && (!session_.document().contains(pleats->layer) || drafting_.typingEnded(session_))) {
+        table_->pleatsCard()->dismiss();
+        drafting_.commitTyping(session_);
+    }
     const auto& typing = table_->lengthBeingTyped();
     if (!typing || (session_.document().contains(typing->operation) && !drafting_.typingEnded(session_))) return;
     table_->closeLength();

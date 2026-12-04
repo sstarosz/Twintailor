@@ -83,7 +83,8 @@
                 "outputOnFailure": true
             },
             "execution": {
-                "jobs": 8
+                "jobs": 8,
+                "timeout": 600
             }
         },
         {
@@ -95,7 +96,8 @@
                 "outputOnFailure": true
             },
             "execution": {
-                "jobs": 8
+                "jobs": 8,
+                "timeout": 600
             },
             "filter": {
                 "exclude": {
@@ -112,7 +114,8 @@
                 "outputOnFailure": true
             },
             "execution": {
-                "jobs": 8
+                "jobs": 8,
+                "timeout": 600
             },
             "filter": {
                 "include": {
@@ -129,7 +132,8 @@
                 "outputOnFailure": true
             },
             "execution": {
-                "jobs": 8
+                "jobs": 8,
+                "timeout": 600
             },
             "filter": {
                 "include": {

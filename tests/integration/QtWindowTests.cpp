@@ -62,6 +62,7 @@
 #include "twintailor/ui/MainWindow.h"
 #include "twintailor/ui/Outliner.h"
 #include "twintailor/ui/ParametersPanel.h"
+#include "twintailor/ui/PleatsCard.h"
 #include "twintailor/ui/SpaceView.h"
 #include "twintailor/ui/TableView.h"
 #include "twintailor/ui/Theme.h"
@@ -7567,4 +7568,133 @@ TEST_CASE("Sew several sews a collar round a T-shirt's neck clicked from the nec
     pressKey(table, Qt::Key_Return);
     REQUIRE(w.doc().seams().size() == 1);
     EXPECT((w.doc().get(w.doc().seams().front()).sewsAs(fromTheNeck)), "clicked near the other ends, the same seam: straight");
+}
+
+TEST_CASE("the Pleats tool pleats the edge clicked; its card on the table sets them, Enter keeps them in one undo step, Esc takes them back", "[qt]")
+{
+    Window w;
+    Document doc;
+    const PanelId front = doc.add(Panel{.name = "front"});
+    const OpRef<Rect> rect = doc.add(front, Rect{.width = 33_cm, .height = 45_cm});
+    w.window.open(std::move(doc), "pleats");
+    w.window.tick();
+    TableView* table = w.window.table();
+    PleatsCard& card = *table->pleatsCard();
+    const auto top = [&] { return w.window.session().editor().shapes()[front].length(rect.top()); };
+    const auto pleats = [&] {
+        std::size_t n = 0;
+        for (const OpId op : w.doc().operations(front)) n += std::holds_alternative<Pleats>(w.doc().get(op));
+        return n;
+    };
+    const auto pleatTop = [&] {
+        w.window.shelf()->action(Tool::Pleats)->trigger();
+        click(table, table->toScreen({16.5, 45}));
+        settle(w);
+    };
+    const auto key = [&](Qt::Key which) {
+        QKeyEvent pressed(QEvent::KeyPress, which, Qt::NoModifier);
+        QApplication::sendEvent(card.countField(), &pressed);
+    };
+
+    pleatTop();
+    REQUIRE(card.what().has_value());
+    EXPECT((pleats() == 1 && card.isVisible() && w.window.shelf()->tool() == Tool::Select), "a click on the top pleats it, and the card opens");
+    EXPECT((card.countField()->text() == "8" && card.depthField()->text() == "2 cm" && card.kindButton(Pleats::Kind::TowardsEnd)->isChecked()),
+           "with a guess: 8 knife pleats 2 cm deep");
+    EXPECT((card.kindButton(Pleats::Kind::TowardsEnd)->text() == "←" && card.kindButton(Pleats::Kind::TowardsStart)->text() == "→"),
+           "the top runs from right to left on the screen, and the arrows say so");
+    for (QWidget* part : card.findChildren<QLabel*>()) {
+        if (part->isHidden()) continue;
+        const QPointF inside = part->rect().center();
+        send(part, QEvent::MouseButtonPress, inside, Qt::LeftButton, Qt::LeftButton, {});
+        send(part, QEvent::MouseButtonRelease, inside, Qt::LeftButton, Qt::NoButton, {});
+    }
+    EXPECT((card.isVisible() && w.window.selectedPanels() == std::vector<PanelId>{front}), "a click on the card's words leaves it open, and the panel chosen");
+    table->grab();  // the folds are drawn
+
+    // The skirt's front: 12 knife pleats each hiding 2 x 3 cm on 33 cm.
+    card.countField()->setText("12");
+    card.depthField()->setText("3 cm");
+    EXPECT_NEAR(top(), 105.0, "the pleats change as they are typed: 33 cm with 12 pleats hiding 6 cm each is 105 cm of cloth");
+    EXPECT((card.hipDownField()->text() == "0 cm" && card.hipWidthField()->text() == "33 cm"), "no hip line yet, and the width there guessed as the edge's");
+    // Fitted to hips 18 cm down, 45 cm wide there: each pleat hides (105 - 45) / 12 = 5 cm there, 2.5 cm deep.
+    card.hipDownField()->setText("18 cm");
+    card.hipWidthField()->setText("45 cm");
+    const Pleats& fitted = w.doc().get(OpRef<Pleats>(card.what()->layer));
+    EXPECT((asNumber(fitted.hipDown) == 18.0 && asNumber(fitted.hipWidth) == 45.0 && card.problem().isEmpty()), "the hip line and the width there are typed on the card too");
+    card.hipWidthField()->setText("120 cm");
+    EXPECT(!card.problem().isEmpty(), "wider at the hips than the cloth is: it is said");
+    card.hipWidthField()->setText("45 cm");
+    table->grab();  // the folds are drawn through the hip line
+    key(Qt::Key_Return);
+    EXPECT((!card.isVisible() && pleats() == 1), "Enter keeps them, and the card closes");
+    w.window.shelf()->undo()->trigger();
+    EXPECT((pleats() == 0 && std::abs(top() - 33.0) < 1e-9), "one undo takes the pleats and their numbers back");
+
+    pleatTop();
+    REQUIRE(card.isVisible());
+    card.kindButton(Pleats::Kind::TowardsStart)->click();
+    EXPECT((w.doc().get(OpRef<Pleats>(card.what()->layer)).kind == Pleats::Kind::TowardsStart), "the other arrow turns them the other way");
+    card.depthField()->setText("1.5 cm");
+    card.kindButton(Pleats::Kind::Box)->click();
+    EXPECT((w.doc().get(OpRef<Pleats>(card.what()->layer)).kind == Pleats::Kind::Box && card.problem().isEmpty()), "boxes 3 cm wide fit in the room each has, more than 1 cm apart");
+    card.depthField()->setText("3 cm");
+    EXPECT((!card.problem().isEmpty() && asNumber(w.doc().get(OpRef<Pleats>(card.what()->layer)).depth) == 1.5), "boxes 6 cm wide do not: it is said, and the pleats stay as they were");
+    key(Qt::Key_Return);
+    EXPECT(card.isVisible(), "Enter waits while a problem shows");
+    key(Qt::Key_Escape);
+    EXPECT((!card.isVisible() && pleats() == 0 && !w.window.shelf()->redo()->isEnabled()), "Esc takes the pleats back, with nothing left to redo");
+
+    pleatTop();
+    REQUIRE(card.isVisible());
+    card.depthField()->setText("1.5 cm");  // shallow enough for boxes, later
+    click(table, table->toScreen({90, 90}));
+    EXPECT((!card.isVisible() && pleats() == 1), "a click elsewhere on the table keeps the pleats");
+
+    AttributeEditor& editor = *w.window.attributes();
+    w.window.select(front);
+    editor.openLayer(w.doc().operations(front).back());
+    auto* kind = editor.findChild<QComboBox*>("pleatKind");
+    REQUIRE(kind != nullptr);
+    emit kind->activated(2);
+    EXPECT((w.doc().get(OpRef<Pleats>(w.doc().operations(front).back())).kind == Pleats::Kind::Box), "the Attribute Editor makes them box pleats too");
+}
+
+TEST_CASE("a pleat kind that is refused leaves the Kind list on the kind the pleats have, and the help line says which depths fit", "[qt]")
+{
+    Window w;
+    std::optional<std::size_t> sample;
+    for (std::size_t i = 0; i < session::samples().size(); ++i)
+        if (std::string_view(session::samples()[i].name).ends_with("Pleated skirt")) sample = i;
+    REQUIRE(sample.has_value());
+    w.window.openSample(*sample);
+    std::optional<PanelId> front;
+    for (const PanelId panel : w.doc().panels())
+        if (w.doc().get(panel).name == "skirt front") front = panel;
+    REQUIRE(front.has_value());
+    OpId pleats{};
+    for (const OpId op : w.doc().operations(*front))
+        if (std::holds_alternative<Pleats>(w.doc().get(op))) pleats = op;
+    w.window.select(*front);
+    settle(w);
+    const auto kindList = [&] {
+        auto* list = w.window.attributes()->findChild<QComboBox*>("pleatKind");
+        REQUIRE(list != nullptr);
+        return list;
+    };
+    QComboBox* list = kindList();
+    REQUIRE(list->currentIndex() == static_cast<int>(Pleats::Kind::TowardsEnd));
+    list->setCurrentIndex(static_cast<int>(Pleats::Kind::Box));  // as a click on "box" does
+    emit list->activated(static_cast<int>(Pleats::Kind::Box));
+    settle(w);
+    EXPECT((std::get<Pleats>(w.doc().get(pleats)).kind == Pleats::Kind::TowardsEnd), "12 box pleats 3 cm deep do not fit the sample's 36 cm: refused");
+    EXPECT((kindList()->currentIndex() == static_cast<int>(Pleats::Kind::TowardsEnd)), "and the Kind list shows the knife pleats the skirt still has");
+    EXPECT((w.window.helpLine().contains("make them 0.9 to 1 cm deep")), "the help line says which depths fit box pleats");
+
+    QWidget* card = w.window.attributes()->findChild<QWidget*>(QString("layer%1").arg(pleats.value));
+    REQUIRE(card != nullptr);
+    auto* name = card->findChild<QPushButton*>("layerName");
+    REQUIRE(name != nullptr);
+    const QImage shown = name->icon().pixmap(16, 16).toImage();
+    EXPECT((shown == w.window.shelf()->action(Tool::Pleats)->icon().pixmap(16, 16).toImage()), "the Pleats layer has the Pleats tool's icon");
 }

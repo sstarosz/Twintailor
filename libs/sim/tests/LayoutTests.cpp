@@ -249,3 +249,75 @@ TEST_CASE("a panel that narrows by more than a centimetre in each centimetre, as
     skirt.add(ring, RingSector{.innerLength = 60_cm, .sweep = 180_deg, .depth = 40_cm});
     EXPECT(offOneRadius(skirt, ring, 180.0) < 1e-9, "a ring");
 }
+
+TEST_CASE("a pleated panel is laid with its pleats pressed at the pleated edge and opening to lie flat at the side across")
+{
+    Document doc;
+    const PanelId panel = doc.add(Panel{.name = "skirt", .at = {30, 50}});
+    const OpRef<Rect> rect = doc.add(panel, Rect{.width = 24_cm, .height = 20_cm});
+    doc.add(panel, Pleats{.edge = rect.top(), .count = 2, .depth = 3_cm});
+    const ClothMesh cloth = meshOf(doc, evaluate(doc), {.particleDistance = 1_cm});
+    const PanelMesh& mesh = cloth.panels[0];
+    const Placement placed = arranged(doc, cloth);
+    // How wide the panel is at a height of the flat panel, and whether every particle there is at the face.
+    const auto across = [&](double y) {
+        double low = 1e9, high = -1e9;
+        bool flat = true;
+        for (std::size_t i = 0; i < placed[0].size(); ++i)
+            if (std::abs(mesh.points[i].y - y) < 1e-9) {
+                low = std::min(low, placed[0][i].x);
+                high = std::max(high, placed[0][i].x);
+                flat = flat && std::abs(placed[0][i].z - unarrangedDistance) < 1e-9;
+            }
+        return std::pair{high - low, flat};
+    };
+    bool behind = true, faces = true;
+    for (std::size_t i = 0; i < placed[0].size(); ++i) {
+        const Vec2 flat = mesh.points[i];
+        const bool hidden = (flat.x > 12.0 + 1e-9 && flat.x < 18.0 - 1e-9) || (flat.x > -6.0 + 1e-9 && flat.x < 0.0 - 1e-9);
+        if (hidden && flat.y > 1e-9) behind = behind && placed[0][i].z < unarrangedDistance - 1e-6;
+        if (!hidden) faces = faces && std::abs(placed[0][i].z - unarrangedDistance) < 1e-9;
+    }
+    const auto [top, pressed] = across(20.0);
+    const auto [bottom, flatAcross] = across(0.0);
+    EXPECT_NEAR((top), (24.0), "at the pleated edge 36 cm of cloth with two pleats 3 cm deep is 24 cm wide, as worn");
+    EXPECT((!pressed), "its pleats' cloth is behind the face there");
+    EXPECT_NEAR((bottom), (36.0), "at the side across the pleats are open: it is as wide as the cloth");
+    EXPECT((flatAcross), "and flat");
+    EXPECT(behind, "in between, each pleat's cloth stands behind the face");
+    EXPECT(faces, "the faces between the pleats are where the panel stands");
+}
+
+// #232
+TEST_CASE("pleats fitted to the hips by a hip line are laid pressed all the way, as deep as they are at each height")
+{
+    // 24 cm at the top with two pleats 3 cm deep, so 36 cm of cloth; 8 cm down, 30 cm wide: each pleat hides 3 cm
+    // there and down to the side across.
+    Document doc;
+    const PanelId panel = doc.add(Panel{.name = "skirt", .at = {30, 50}});
+    const OpRef<Rect> rect = doc.add(panel, Rect{.width = 24_cm, .height = 20_cm});
+    doc.add(panel, Pleats{.edge = rect.top(), .count = 2, .depth = 3_cm, .hipDown = 8_cm, .hipWidth = 30_cm});
+    const ClothMesh cloth = meshOf(doc, evaluate(doc), {.particleDistance = 1_cm});
+    const PanelMesh& mesh = cloth.panels[0];
+    const Placement placed = arranged(doc, cloth);
+    // How wide the panel is at a height of the flat panel, and whether some of it is behind the face there.
+    const auto across = [&](double y) {
+        double low = 1e9, high = -1e9;
+        bool behind = false;
+        for (std::size_t i = 0; i < placed[0].size(); ++i)
+            if (std::abs(mesh.points[i].y - y) < 1e-9) {
+                low = std::min(low, placed[0][i].x);
+                high = std::max(high, placed[0][i].x);
+                behind = behind || placed[0][i].z < unarrangedDistance - 1e-6;
+            }
+        return std::pair{high - low, behind};
+    };
+    const auto [top, pressedAtTop] = across(20.0);
+    const auto [hip, pressedAtHip] = across(12.0);
+    const auto [bottom, pressedAtBottom] = across(0.0);
+    EXPECT_NEAR((top), (24.0), "at the pleated edge it is 24 cm wide, as worn");
+    EXPECT_NEAR((hip), (30.0), "at the hip line as wide as the hips are given");
+    EXPECT_NEAR((bottom), (30.0), "and so down to the side across");
+    EXPECT((pressedAtTop && pressedAtHip && pressedAtBottom), "the pleats' cloth is behind the face all the way down");
+    EXPECT_NEAR((across(16.0).first), (27.0), "halfway to the hip line, halfway between");
+}

@@ -5,7 +5,7 @@
 // Starting operations create a panel's outline and must come first:
 //   Rect, Circle, RingSector, Instance
 // Modifying operations change the outline made so far:
-//   Curve, Bezier, Line, LineBetween, Cut, Mirror, AdjustPoint, AddPoint, Scale, SetLength, SetLineLength
+//   Curve, Bezier, Line, LineBetween, Cut, Mirror, AdjustPoint, AddPoint, Scale, SetLength, SetLineLength, Pleats
 // Offcut is a starting operation too: the piece a cut in another panel removes.
 
 #include <concepts>
@@ -371,7 +371,41 @@ struct SetLineLength {
     };
 };
 
-using OpData = std::variant<Rect, Circle, RingSector, Instance, Offcut, Curve, Bezier, Line, LineBetween, Cut, Mirror, AdjustPoint, AddPoint, Scale, SetLength, SetLineLength>;
+// Pleats along a straight edge, spread evenly along it as it is: the waist of a
+// pleated skirt. Each pleat's cloth is put in across the whole panel, square to
+// the edge, so the panel widens and the edge, folded, keeps its length: a
+// seam on it sews only what shows, and the 3D view lays each pleat folded under
+// its face before the cloth falls. A knife pleat `depth` deep takes twice its
+// depth, its fold laid towards the edge's end or its start; a box pleat is two
+// knife pleats laid away from each other, a box twice as wide as the depth
+// between them, and takes four times its depth. Each pleat's line must run
+// across the panel to a straight side parallel to the edge, crossing no other.
+// The edge keeps its name; "start" and "end" follow the outline
+// counter-clockwise, as for Bezier.
+// A hip line `hipDown` across from the edge fits the pleats to the hips: there the
+// panel is `hipWidth` wide with its pleats folded, each as deep as that leaves, and
+// from there to the side across they keep that depth; between the edge and the hip
+// line they change evenly. With no hip line (0) every pleat is as deep all the way.
+//
+//   doc.add(skirt, Pleats{.edge = front.top(), .count = 12, .depth = 3_cm});
+//   doc.add(skirt, Pleats{.edge = front.top(), .count = 12, .depth = 3_cm, .hipDown = 18_cm, .hipWidth = 50_cm});
+//   doc.add(skirt, Pleats{.edge = front.top(), .count = 6, .depth = 2_cm, .kind = Pleats::Kind::Box});
+struct Pleats {
+    enum class Kind : uint8_t { TowardsEnd, TowardsStart, Box };
+
+    EdgeRef edge;
+    Expr count;
+    Expr depth;
+    Expr hipDown = 0_cm;
+    Expr hipWidth = 0_cm;
+    Kind kind = Kind::TowardsEnd;
+
+    struct Names {
+        OpId id;
+    };
+};
+
+using OpData = std::variant<Rect, Circle, RingSector, Instance, Offcut, Curve, Bezier, Line, LineBetween, Cut, Mirror, AdjustPoint, AddPoint, Scale, SetLength, SetLineLength, Pleats>;
 
 // True only for the exact types listed in OpData.
 template <class T, class Variant>

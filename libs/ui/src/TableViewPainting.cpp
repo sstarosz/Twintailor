@@ -269,6 +269,7 @@ void TableView::paintEvent(QPaintEvent*) {
         }
         p.setPen(QPen(theme::quiet, 1.2, Qt::DashLine));
         for (const InternalLine& internal : d.pattern.lines) p.drawPolyline(onScreen(linePoints(internal)));
+        paintPleats(p, d.pattern);
         // The end of a line that is off the outline; one on it is the outline's corner already.
         p.setPen(Qt::NoPen);
         p.setBrush(theme::quiet);
@@ -452,7 +453,60 @@ void TableView::paintEvent(QPaintEvent*) {
     p.end();
     placeEditor();  // the labels have their places now
     placeNameCard();
+    placePleatsCard();
     emit painted(static_cast<double>(took.nsecsElapsed()) / 1e6);
+}
+
+void TableView::paintPleats(QPainter& p, const Pattern& pattern) const {
+    const QColor mark(196, 199, 206);
+    // The cloth each pleat hides, darker: from its visible fold to where that is laid on.
+    p.setPen(Qt::NoPen);
+    p.setBrush(QColor(0, 0, 0, 105));
+    for (const Pleat& pleat : pattern.pleats) {
+        const PleatLines lines = linesOf(pleat);
+        const std::array<QPointF, 6> hidden{toScreen(lines.fold[0]),   toScreen(lines.fold[1]),   toScreen(lines.fold[2]),
+                                            toScreen(lines.laidOn[2]), toScreen(lines.laidOn[1]), toScreen(lines.laidOn[0])};
+        p.drawPolygon(hidden.data(), static_cast<int>(hidden.size()));
+    }
+    // The hip line, with how wide the panel is there folded.
+    for (const HipLine& hips : hipLinesOf(pattern)) {
+        const QLineF line(toScreen(hips.from), toScreen(hips.to));
+        p.setPen(QPen(theme::formula, 1.5, Qt::DashDotLine));
+        p.drawLine(line);
+        const QString text = QString::fromStdString("hip line · " + formatValue(hips.folded, Unit::Length) + " folded");
+        const QFontMetricsF metrics(p.font());
+        const QPointF left = line.p1().x() <= line.p2().x() ? line.p1() : line.p2();
+        p.setPen(theme::formula);
+        p.drawText(left + QPointF(8.0, -6.0 - metrics.descent()), text);
+    }
+    p.setBrush(Qt::NoBrush);
+    for (const Pleat& pleat : pattern.pleats) {
+        const PleatLines lines = linesOf(pleat);
+        // Each line runs from the pleated edge through the hip line to the side across.
+        const auto through = [&](const std::array<Vec2, 3>& line) {
+            const std::array<QPointF, 3> points{toScreen(line[0]), toScreen(line[1]), toScreen(line[2])};
+            p.drawPolyline(points.data(), static_cast<int>(points.size()));
+        };
+        p.setPen(QPen(mark, 1.2, Qt::DashLine));
+        through(lines.fold);
+        p.setPen(QPen(theme::quiet, 1.2, Qt::DotLine));
+        through(lines.laidOn);
+        // 2 cm in from the pleated edge, or less on a short panel; towards the hip line, or the side
+        // across when there is none.
+        const std::size_t next = length(lines.fold[1] - lines.fold[0]) > 1e-9 ? 1 : 2;
+        const double across = length(lines.fold[next] - lines.fold[0]);
+        const double in = across > 0.0 ? std::min(0.08, 2.0 / across) : 0.0;
+        const QPointF from = toScreen(lines.fold[0] + (lines.fold[next] - lines.fold[0]) * in);
+        const QPointF to = toScreen(lines.laidOn[0] + (lines.laidOn[next] - lines.laidOn[0]) * in);
+        const QLineF arrow(from, to);
+        if (arrow.length() < 8.0) continue;  // too short on the screen to be read
+        const QPointF back = (from - to) / arrow.length() * 5.0;
+        const QPointF side(-back.y() * 0.6, back.x() * 0.6);
+        p.setPen(QPen(mark, 1.2));
+        p.drawLine(arrow);
+        p.drawLine(to, to + back + side);
+        p.drawLine(to, to + back - side);
+    }
 }
 
 std::optional<TableView::Held> TableView::held() const {

@@ -1,6 +1,8 @@
 # How long things take, held to limits and to the baselines in baselines/.
 # See Perf.h. They do nothing in a build that is not optimised. Labelled
 # "benchmark"; they run one at a time, so that they do not slow each other.
+# Each runs many timings in one program, so each may take longer than the
+# 10 minutes the test presets give any other test.
 #
 # After a change that makes something faster, write new baselines from an
 # optimised build:
@@ -13,7 +15,7 @@ target_include_directories(twintailor_core_and_sim_benchmarks PRIVATE ${PROJECT_
 target_compile_definitions(twintailor_core_and_sim_benchmarks PRIVATE TWINTAILOR_ASSETS_DIR="${PROJECT_SOURCE_DIR}/assets")
 twintailor_warnings(twintailor_core_and_sim_benchmarks)
 add_test(NAME "benchmark: core and sim" COMMAND twintailor_core_and_sim_benchmarks ${CMAKE_CURRENT_SOURCE_DIR}/baselines/CoreAndSim.txt)
-set_tests_properties("benchmark: core and sim" PROPERTIES LABELS benchmark RUN_SERIAL TRUE)
+set_tests_properties("benchmark: core and sim" PROPERTIES LABELS benchmark RUN_SERIAL TRUE TIMEOUT 1800)
 
 # The window, without a screen. Qt's libraries are put on the path for it.
 if(TARGET twintailor_ui)
@@ -25,7 +27,7 @@ if(TARGET twintailor_ui)
     target_include_directories(twintailor_qt_window_benchmarks PRIVATE ${PROJECT_SOURCE_DIR}/tests/support)
     target_compile_definitions(twintailor_qt_window_benchmarks PRIVATE TWINTAILOR_ASSETS_DIR="${PROJECT_SOURCE_DIR}/assets")
     add_test(NAME "benchmark: window" COMMAND twintailor_qt_window_benchmarks ${CMAKE_CURRENT_SOURCE_DIR}/baselines/QtWindow.txt)
-    set_tests_properties("benchmark: window" PROPERTIES LABELS benchmark RUN_SERIAL TRUE
+    set_tests_properties("benchmark: window" PROPERTIES LABELS benchmark RUN_SERIAL TRUE TIMEOUT 1800
         ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
         ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<TARGET_FILE_DIR:Qt6::Core>")
 endif()

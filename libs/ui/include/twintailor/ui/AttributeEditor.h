@@ -115,8 +115,10 @@ signals:
     void referenceClicked(twintailor::OpId layer, twintailor::ReferenceId reference);
     // A panel a layer uses (an instance's source) was chosen from the list.
     void panelReferenceChosen(twintailor::OpId layer, twintailor::ReferenceId reference, twintailor::PanelId panel);
-    // The open layer's choices: which side a cut keeps, which end a length keeps, a mirror applied last, an instance mirrored.
+    // The open layer's choices: which side a cut keeps, which end a length keeps, which way pleats turn, a mirror
+    // applied last, an instance mirrored.
     void cutSideChosen(twintailor::OpId layer, twintailor::Cut::Side side);
+    void pleatKindChosen(twintailor::OpId layer, twintailor::Pleats::Kind kind);
     void lengthKeepingChosen(twintailor::OpId layer, twintailor::SetLength::Keeping keeping);
     void mirrorLastChanged(twintailor::OpId layer, bool last);
     void instanceMirroredChanged(twintailor::OpId layer, bool mirrored);
@@ -154,6 +156,7 @@ private:
     QRect placeOf(OpId layer) const;          // where the layout puts a layer's row
     void makeRoom(QWidget* row, OpId above);  // the other rows slide to make a gap for it
     void endDrag(bool drop);
+    void chooseFromDocument();  // the next refresh makes the rows again, its lists and ticks as the document has them
 
     QWidget* page_;
     Section* layersSection_;

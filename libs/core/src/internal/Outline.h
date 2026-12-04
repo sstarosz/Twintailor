@@ -39,6 +39,14 @@ void forEachPoint(Pattern& pattern, const Visit& visit) {
         visit(axis.start);
         visit(axis.end);
     }
+    for (Pleat& pleat : pattern.pleats) {
+        visit(pleat.start);
+        visit(pleat.end);
+        visit(pleat.hipStart);
+        visit(pleat.hipEnd);
+        visit(pleat.farStart);
+        visit(pleat.farEnd);
+    }
 }
 
 // Puts the ends of lines drawn between corners on those corners, where they are
@@ -52,6 +60,10 @@ bool lineStaysInside(const Pattern& pattern, const InternalLine& line);
 // outline: a line wholly outside is dropped, one that crosses the outline is cut
 // short there. For after the outline changes by a cut.
 void keepLinesInside(Pattern& pattern);
+
+// Keeps each pleat whose stretch of edge is still on the outline, its lines cut
+// short where they now leave it. For after the outline changes by a cut.
+void keepPleatsInside(Pattern& pattern);
 
 // A corner (its index in pattern.vertices) and how far to move it.
 struct CornerMove {
@@ -93,5 +105,14 @@ Problem mirror(Pattern& pattern, const EdgeRef& axis, OpId mirrorOp);
 
 // Flips the whole pattern left-to-right about the vertical axis.
 void flip(Pattern& pattern);
+
+// Pleats along a straight edge (its index in pattern.edges), as the Pleats
+// operation says: `count` of them spread evenly along it as it is, `depth`
+// deep. The cloth of each goes in across the panel, square to the edge, and
+// what lies past it moves along the edge; the pleats are added to
+// pattern.pleats. Fails where a pleat's line would not run straight across
+// the panel to a straight side parallel to the edge.
+// A hip line `hipDown` across (0: none) fits them to a width there, `hipWidth`.
+Problem pleat(Pattern& pattern, std::size_t index, int count, double depth, double hipDown, double hipWidth, Pleats::Kind kind);
 
 } // namespace twintailor::outline

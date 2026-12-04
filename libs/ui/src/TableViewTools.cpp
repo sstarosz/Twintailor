@@ -82,13 +82,14 @@ std::optional<TableView::Offer> TableView::offerAt(QPointF screen) const {
     case Tool::Curve:
     case Tool::Length:
     case Tool::Mirror:
+    case Tool::Pleats:
     case Tool::Sew:
     case Tool::SewSeveral:
         nearest = reach;
         for (const Drawn& d : drawn_)
             for (const Edge& edge : d.pattern.edges) {
                 if (edge.seam) continue;                                         // a ring's closing slit is not an edge of the cloth
-                if (tool_ == Tool::Mirror && (edge.arc || edge.cubic)) continue;  // a mirror needs a straight edge
+                if ((tool_ == Tool::Mirror || tool_ == Tool::Pleats) && (edge.arc || edge.cubic)) continue;  // a mirror and pleats need a straight edge
                 if (sewFrom_ && sewFrom_->panel == d.panel && sewFrom_->from.edge == edge.name && wholeEdge(*sewFrom_)) continue;
                 if (const double off = pixelsFrom(screen, edgePoints(d.pattern, edge)); off < nearest) {
                     nearest = off;
@@ -213,6 +214,7 @@ void TableView::pressWithTool(QPointF screen, bool snapping) {
             if (tool_ == Tool::Curve) emit gestured(session::BendEdge{side.panel, side.edge});
             if (tool_ == Tool::Length) emit gestured(session::EditLength{side.panel, side.edge, true});
             if (tool_ == Tool::Mirror) emit gestured(session::MirrorAcross{side.panel, side.edge});
+            if (tool_ == Tool::Pleats) emit gestured(session::PleatEdge{side.panel, side.edge});
             // A Sew tool's press is told on release: a click takes the whole edge, a drag along the outline part of it.
             if (tool_ == Tool::Sew || tool_ == Tool::SewSeveral) {
                 const OnEdge pressed{side.edge, roundTo(offer->along, 0.001)};

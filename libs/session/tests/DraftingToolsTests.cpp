@@ -271,3 +271,38 @@ TEST_CASE("the Curve tool bends a line near an edge less than usual, so that it 
     const double bulge = session.editor().shapes()[panel].line(low.line()).bulge;
     EXPECT((!bent.refused && bulge > 0.4 && bulge < 1.01), "the usual 2 cm would go through the bottom edge, so it is bent 1 cm");
 }
+
+TEST_CASE("the Pleats tool spreads pleats along the edge clicked, asks for their numbers, and is one undo step with them")
+{
+    // The skirt's front: 33 cm at the waist, 12 knife pleats each hiding 2 x 3 cm, 105 cm of cloth.
+    Document doc;
+    const PanelId panel = doc.add(Panel{.name = "front"});
+    const OpRef<Rect> rect = doc.add(panel, Rect{.width = 33_cm, .height = 45_cm});
+    const PanelId disc = doc.add(Panel{.name = "disc"});
+    const OpRef<Circle> circle = doc.add(disc, Circle{.radius = 10_cm});
+    Session session(doc, Threading::OneStepPerAdvance);
+    Drafting drafting;
+    drafting.use(Tool::Pleats);
+    const Outcome clicked = drafting.handle(session, PleatEdge{panel, rect.top()});
+    REQUIRE(clicked.setPleats.has_value());
+    EXPECT((OpId(clicked.setPleats->layer) == session.document().operations(panel).back() && clicked.setPleats->edge == PanelEdge{panel, rect.top()}), "the pleats added are the ones to set");
+    EXPECT((drafting.tool == Tool::Select && !clicked.notice.empty()), "the tool has done its work, and the help line says what to do next");
+    const std::vector<Field> numbers = fields(session.document().get(clicked.setPleats->layer));
+    EXPECT((numbers[clicked.setPleats->count.index].label == "Count" && numbers[clicked.setPleats->depth.index].label == "Depth"), "with the fields of their count and depth");
+
+    const Edit typing = drafting.typingIn(session);
+    REQUIRE(session.run(typing, SetField{OperationField{clicked.setPleats->layer, clicked.setPleats->count}, Expr(12.0)}));
+    REQUIRE(session.run(typing, SetField{OperationField{clicked.setPleats->layer, clicked.setPleats->depth}, Expr(3_cm)}));
+    REQUIRE(session.run(typing, SetPleatKind{clicked.setPleats->layer, Pleats::Kind::TowardsStart}));
+    drafting.commitTyping(session);
+    EXPECT_NEAR((session.editor().shapes()[panel].length(rect.top())), (105.0), "33 cm with 12 pleats hiding 6 cm each is 105 cm of cloth");
+    EXPECT((session.undo() && count<Pleats>(session.document(), panel) == 0), "one undo takes the pleats and their numbers back");
+
+    const Outcome again = drafting.handle(session, PleatEdge{panel, rect.top()});
+    REQUIRE(again.setPleats.has_value());
+    drafting.cancelTyping(session);
+    EXPECT((count<Pleats>(session.document(), panel) == 0 && !session.editor().canRedo()), "Esc takes them back, with nothing left to redo");
+
+    const Outcome curved = drafting.handle(session, PleatEdge{disc, circle.arc()});
+    EXPECT((curved.refused && curved.notice.find("straight") != std::string::npos && !curved.setPleats && count<Pleats>(session.document(), disc) == 0), "a curved edge is refused, with why");
+}

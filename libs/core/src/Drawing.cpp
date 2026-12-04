@@ -115,4 +115,75 @@ Pattern turned(const Pattern& pattern, double degrees) {
     return result;
 }
 
+PleatLines linesOf(const Pleat& pleat) {
+    const std::array<Vec2, 3> atStart{pleat.start, pleat.hipStart, pleat.farStart}, atEnd{pleat.end, pleat.hipEnd, pleat.farEnd};
+    const std::array<Vec2, 3> middle{(pleat.start + pleat.end) * 0.5, (pleat.hipStart + pleat.hipEnd) * 0.5, (pleat.farStart + pleat.farEnd) * 0.5};
+    return pleat.foldAtStart ? PleatLines{atStart, middle, atEnd} : PleatLines{atEnd, middle, atStart};
+}
+
+std::vector<HipLine> hipLinesOf(const Pattern& pattern) {
+    std::vector<HipLine> lines;
+    const std::vector<Vec2> outline = outlinePoints(pattern);
+    std::vector<Vec2> done;  // a point and the way of each line found, two by two
+    for (const Pleat& pleat : pattern.pleats) {
+        const double wide = length(pleat.end - pleat.start);
+        if (wide < outline::tolerance) continue;
+        const Vec2 along = normalized(pleat.end - pleat.start);
+        if (std::abs(cross(along, pleat.hipStart - pleat.start)) < outline::tolerance) continue;  // no hip line: it lies on the edge
+        bool seen = false;
+        for (std::size_t k = 0; k + 1 < done.size(); k += 2)
+            seen = seen || (std::abs(cross(done[k + 1], along)) < 1e-6 && std::abs(cross(done[k + 1], pleat.hipStart - done[k])) < outline::tolerance);
+        if (seen) continue;
+        done.insert(done.end(), {pleat.hipStart, along});
+        // Where the line crosses the outline, as distances along it from the pleat's hip point.
+        double low = 1e300, high = -1e300;
+        for (std::size_t i = 0; i < outline.size(); ++i) {
+            const Vec2 a = outline[i], b = outline[(i + 1) % outline.size()];
+            const double sideA = cross(along, a - pleat.hipStart), sideB = cross(along, b - pleat.hipStart);
+            if ((sideA > 0.0) == (sideB > 0.0) || std::abs(sideA - sideB) < 1e-12) continue;
+            const Vec2 at = a + (b - a) * (sideA / (sideA - sideB));
+            low = std::min(low, dot(at - pleat.hipStart, along));
+            high = std::max(high, dot(at - pleat.hipStart, along));
+        }
+        if (low > high) continue;
+        HipLine line{pleat.hipStart + along * low, pleat.hipStart + along * high, high - low};
+        for (const Pleat& other : pattern.pleats)
+            if (std::abs(cross(along, other.hipStart - pleat.hipStart)) < outline::tolerance && std::abs(cross(along, other.hipEnd - pleat.hipStart)) < outline::tolerance)
+                line.folded -= length(other.hipEnd - other.hipStart);
+        lines.push_back(line);
+    }
+    return lines;
+}
+
+std::vector<EdgeSpan> foldedAway(const Pattern& pattern, const Edge& edge) {
+    if (edge.arc || edge.cubic || edge.seam) return {};
+    const Vec2 a = pattern.vertices[edge.start].position, b = pattern.vertices[edge.end].position;
+    const double span = length(b - a);
+    if (span < outline::tolerance) return {};
+    std::vector<EdgeSpan> spans;
+    for (const Pleat& pleat : pattern.pleats) {
+        double wide = length(pleat.end - pleat.start);
+        if (wide < outline::tolerance) continue;
+        const Vec2 along = normalized(pleat.end - pleat.start);
+        // The edge lies along the pleat, on the pleated edge's line or on the side across, where the
+        // pleat is as deep as at the hip line.
+        if (std::abs(cross(normalized(b - a), along)) > 1e-6) continue;
+        const double height = cross(along, a - pleat.start);
+        const auto level = [&](Vec2 p) { return std::abs(height - cross(along, p - pleat.start)) < 1e-5; };
+        const bool onTheEdge = level(pleat.start), across = level(pleat.farStart) && level(pleat.farEnd);
+        if (!onTheEdge && !across) continue;
+        const Vec2 origin = onTheEdge ? pleat.start : pleat.farStart;
+        const double atA = dot(a - origin, along), atB = dot(b - origin, along);
+        if (!onTheEdge) wide = length(pleat.farEnd - pleat.farStart);
+        if (std::abs(atB - atA) < outline::tolerance) continue;
+        double from = (0.0 - atA) / (atB - atA), to = (wide - atA) / (atB - atA);
+        if (from > to) std::swap(from, to);
+        from = std::max(from, 0.0);
+        to = std::min(to, 1.0);
+        if (to - from > 1e-9) spans.push_back({from, to});
+    }
+    std::ranges::sort(spans, {}, &EdgeSpan::from);
+    return spans;
+}
+
 } // namespace twintailor

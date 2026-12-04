@@ -4,6 +4,8 @@
 #include <chrono>
 #include <cmath>
 #include <cstdio>
+#include <optional>
+#include <utility>
 #include <vector>
 
 #include <catch2/catch_test_macros.hpp>
@@ -360,4 +362,143 @@ TEST_CASE("a seam to a very small circle sews it")
     REQUIRE((round && straight));
     EXPECT((round->points.size() == straight->points.size()), "both sides have as many particles");
     EXPECT((cloth.stitches.size() == round->points.size()), "and they are sewn");
+}
+
+TEST_CASE("a pleat's lines are sides of triangles, with particles where they meet the edges, and a band is sewn to what shows")
+{
+    Document doc;
+    const PanelId panel = doc.add(Panel{.name = "skirt"});
+    const OpRef<Rect> rect = doc.add(panel, Rect{.width = 24_cm, .height = 20_cm});
+    doc.add(panel, Pleats{.edge = rect.top(), .count = 2, .depth = 3_cm});
+    const PanelId band = doc.add(Panel{.name = "band"});
+    const OpRef<Rect> bandRect = doc.add(band, Rect{.width = 24_cm, .height = 4_cm});
+    doc.add(Seam::between({band, bandRect.bottom()}, {panel, rect.top()}));
+    const ClothMesh cloth = meshOf(doc, evaluate(doc), {.particleDistance = 1_cm});
+    const PanelMesh& mesh = *cloth.find(panel);
+    REQUIRE(mesh.problem.empty());
+    EXPECT((std::abs(mesh.area() - 36.0 * 20.0) < 1e-6 && watertight(mesh)), "the triangles cover the widened panel");
+    EXPECT((mesh.pleats.size() == 2 && mesh.layerGap > 0.0), "the mesh knows its pleats");
+
+    // The pleats' lines stand at these places across the panel (the top runs from the right).
+    const std::vector<double> lines{18.0, 15.0, 12.0, 0.0, -3.0, -6.0};
+    const auto particleAt = [&](const EdgeRef& edge, double x) {
+        const EdgeParticles* along = mesh.along(edge);
+        return along && std::ranges::any_of(along->points, [&](uint32_t p) { return std::abs(mesh.points[p].x - x) < 1e-9; });
+    };
+    bool ends = true, across = false;
+    for (const double x : lines) ends = ends && particleAt(rect.top(), x) && particleAt(rect.bottom(), x);
+    EXPECT(ends, "a particle where each line meets the top and the bottom");
+    for (const auto& t : mesh.triangles)
+        for (const double x : lines) {
+            const auto [low, high] = std::ranges::minmax({mesh.points[t[0]].x, mesh.points[t[1]].x, mesh.points[t[2]].x});
+            across = across || (low < x - 1e-9 && high > x + 1e-9);
+        }
+    EXPECT((!across), "no triangle lies across a line of a pleat");
+
+    // Where on the band the top's particle at `x` is sewn; nothing if it is not sewn.
+    const std::size_t skirt = 0;
+    const auto sewnTo = [&](double x) -> std::optional<Vec2> {
+        for (const Stitch& stitch : cloth.stitches) {
+            const bool onA = stitch.panelA == skirt;
+            const uint32_t own = onA ? stitch.pointA : stitch.pointB, other = onA ? stitch.pointB : stitch.pointA;
+            const PanelMesh& otherPanel = cloth.panels[onA ? stitch.panelB : stitch.panelA];
+            if (std::abs(mesh.points[own].x - x) < 1e-9 && std::abs(mesh.points[own].y - 20.0) < 1e-9) return otherPanel.points[other];
+        }
+        return std::nullopt;
+    };
+    bool shown = !cloth.stitches.empty();
+    for (const uint32_t p : mesh.along(rect.top())->points) {
+        const double x = mesh.points[p].x;
+        const bool hidden = (x > 12.0 + 1e-9 && x < 18.0 - 1e-9) || (x > -6.0 + 1e-9 && x < 0.0 - 1e-9);
+        if (hidden) shown = shown && !sewnTo(x);
+    }
+    EXPECT(shown, "nothing a pleat folds away is sewn");
+    const auto onePlace = [&](double a, double b) {
+        const std::optional<Vec2> first = sewnTo(a), second = sewnTo(b);
+        return first && second && length(*first - *second) < 1e-9;
+    };
+    EXPECT((onePlace(18.0, 12.0) && onePlace(0.0, -6.0)), "both ends of a folded-away stretch are sewn to one place of the band");
+}
+
+TEST_CASE("cloth hidden in a pressed pleat knows its pleat, and the triangles at it are covered; pleats without a hip line hide nothing")
+{
+    // 24 cm at the top with two pleats 3 cm deep: at the top their cloth runs from 12 to 18 cm and from -6 to 0 cm.
+    Document doc;
+    const PanelId panel = doc.add(Panel{.name = "skirt"});
+    const OpRef<Rect> rect = doc.add(panel, Rect{.width = 24_cm, .height = 20_cm});
+    const OpRef<Pleats> pleats = doc.add(panel, Pleats{.edge = rect.top(), .count = 2, .depth = 3_cm, .hipDown = 8_cm, .hipWidth = 30_cm});
+    const ClothMesh cloth = meshOf(doc, evaluate(doc), {.particleDistance = 1_cm});
+    const PanelMesh& mesh = cloth.panels[0];
+    REQUIRE(mesh.pressedIn.size() == mesh.points.size());
+    bool known = true;
+    for (const uint32_t p : mesh.along(rect.top())->points) {
+        const double x = mesh.points[p].x;
+        const bool inFirst = x > 12.0 + 1e-9 && x < 18.0 - 1e-9, inSecond = x > -6.0 + 1e-9 && x < 0.0 - 1e-9;
+        known = known && (inFirst || inSecond ? mesh.pressedIn[p].has_value() : !mesh.pressedIn[p].has_value());
+        if (inFirst && inSecond) known = false;
+    }
+    EXPECT(known, "a particle of the top is hidden between a pleat's visible fold and where it is laid on, and not on those lines");
+    std::size_t covered = 0;
+    bool rightly = true;
+    for (const auto& t : mesh.triangles) {
+        const bool hidden = std::ranges::any_of(t, [&](uint32_t corner) { return mesh.pressedIn[corner].has_value(); });
+        rightly = rightly && mesh.covered(t) == hidden;
+        covered += mesh.covered(t) ? 1 : 0;
+    }
+    EXPECT((rightly && covered > 0 && covered < mesh.triangles.size()), "a triangle with a hidden corner is covered, and the face is not");
+
+    doc.set(pleats, &Pleats::hipDown, Expr(0_cm));
+    const ClothMesh open = meshOf(doc, evaluate(doc), {.particleDistance = 1_cm});
+    EXPECT((std::ranges::none_of(open.panels[0].pressedIn, [](const std::optional<uint32_t>& in) { return in.has_value(); }) &&
+            std::ranges::none_of(open.panels[0].triangles, [&](const auto& t) { return open.panels[0].covered(t); })),
+           "without a hip line nothing is hidden or covered");
+}
+
+TEST_CASE("cloth hidden in a pressed pleat stands in its fold, from the visible fold to where the cloth comes out, as far along as it lies in the pleat")
+{
+    // Drawn where the simulation has it, under the face, the hidden cloth was a cut between the folds; left out, a slit.
+    Document doc;
+    const PanelId panel = doc.add(Panel{.name = "skirt"});
+    const OpRef<Rect> rect = doc.add(panel, Rect{.width = 24_cm, .height = 20_cm});
+    doc.add(panel, Pleats{.edge = rect.top(), .count = 2, .depth = 3_cm, .hipDown = 8_cm, .hipWidth = 30_cm});
+    const ClothMesh cloth = meshOf(doc, evaluate(doc), {.particleDistance = 1_cm});
+    const PanelMesh& mesh = cloth.panels[0];
+    const auto hidden = std::ranges::count_if(mesh.pressedIn, [](const std::optional<uint32_t>& in) { return in.has_value(); });
+    EXPECT((hidden > 0 && std::cmp_equal(mesh.inTheFolds.size(), hidden)), "every hidden point stands in its fold");
+
+    Placement flat(1);
+    for (const Vec2 p : mesh.points) flat[0].push_back({p.x, p.y, 0.0});
+    const Placement again = standInTheFolds(cloth, flat);
+    bool inPlace = true;
+    for (std::size_t i = 0; i < flat[0].size(); ++i) inPlace = inPlace && length(again[0][i] - flat[0][i]) < 1e-3;
+    EXPECT(inPlace, "with the panel flat, each stands where the flat pleat has it: as far from the fold as it lies there");
+
+    // The visible folds stand 4.5 mm out, as the cloth shows them over the cloth that comes out under them.
+    Placement shown = flat;
+    for (const PanelMesh::InTheFold& in : mesh.inTheFolds)
+        for (const uint32_t fold : in.fold) shown[0][fold].z = 0.45;
+    const Placement standing = standInTheFolds(cloth, shown);
+    bool between = true;
+    for (const PanelMesh::InTheFold& in : mesh.inTheFolds) {
+        const double z = standing[0][in.point].z;
+        between = between && in.deep > 0.0 && in.deep < 1.0 && std::abs(z - 0.45 * (1.0 - in.deep)) < 1e-9;
+        between = between && !mesh.pressedIn[in.fold[0]] && !mesh.pressedIn[in.out[0]];
+    }
+    EXPECT(between, "from the fold down to the cloth under it, the deeper in the pleat the lower");
+}
+
+TEST_CASE("pressed pleats make a panel no finer than the cloth that shows asks: the cloth they hide follows it")
+{
+    // A skirt's front: 36 cm with 12 pleats 3 cm deep; 18 cm down, 50 cm wide, where each pleat hides 58 / 12 cm.
+    // Open, the narrowest strip is half a pleat there, 2.4 cm; pressed, a face between two pleats, 3 cm.
+    Document doc;
+    const PanelId panel = doc.add(Panel{.name = "front"});
+    const OpRef<Rect> rect = doc.add(panel, Rect{.width = 36_cm, .height = 45_cm});
+    const OpRef<Pleats> pleats = doc.add(panel, Pleats{.edge = rect.top(), .count = 12, .depth = 3_cm, .hipDown = 18_cm, .hipWidth = 50_cm});
+    const std::size_t pressed = meshOf(doc, evaluate(doc)).panels[0].points.size();
+    doc.set(pleats, &Pleats::hipDown, Expr(0_cm));
+    doc.set(pleats, &Pleats::depth, Expr(58_cm / 24));
+    const std::size_t open = meshOf(doc, evaluate(doc)).panels[0].points.size();
+    std::printf("      pressed %zu particles, open %zu\n", pressed, open);
+    EXPECT(pressed * 10 < open * 8, "pressed, the panel has a fifth fewer particles at least");
 }

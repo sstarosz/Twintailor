@@ -18,12 +18,13 @@
 
 namespace twintailor::render {
 
-// What the shaders are handed with every draw: 112 bytes, within the 128 every card allows.
+// What the shaders are handed with every draw: 128 bytes, as many as every card allows.
 struct Push {
     Matrix viewProjection;
     Colour colour;
-    std::array<float, 4> toLight{};  // for lines: where the eye is, and how far they are lifted towards it
-    Colour back;                     // the colour of a side seen from behind
+    std::array<float, 4> toLight{};     // for lines: where the eye is, and how far they are lifted towards it
+    Colour back;                        // the colour of a side seen from behind
+    std::array<float, 4> eyeAndSunk{};  // for surfaces: where the eye is, and how far they are sunk away from it
 };
 
 struct Vertex {
@@ -45,6 +46,7 @@ struct Indexed {
     Colour colour, back;
     bool lit{}, nearestOnly{};
     const OnTheCard* shape = nullptr;  // its own buffers; none: the shared ones
+    float sunk{};
 };
 // Lines to draw.
 struct Plain {

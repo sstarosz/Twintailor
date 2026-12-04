@@ -13,6 +13,7 @@
 
 #include <array>
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -42,10 +43,34 @@ struct PanelMesh {
     // The spot its arrangement places (Arrangement::anchor), as it was when
     // the mesh was made: a mesh a few frames old is still placed as it was.
     Vec2 anchor;
+    // Its pleats as the flat panel has them (Pattern::pleats): a line of particles
+    // runs along each of their lines, and the arrangement lays each pleat pressed
+    // under its face at the pleated edge, its layers `layerGap` apart, opening
+    // towards the side across, before the cloth falls.
+    std::vector<Pleat> pleats;
+    double layerGap = 0.0;
+    // Per point, for pleats fitted to the hips by a hip line, which the cloth keeps
+    // pressed: the pleat (an index of `pleats`) it lies hidden in, between the pleat's
+    // visible fold and where it is laid on. Empty for a point that is not.
+    std::vector<std::optional<uint32_t>> pressedIn;
+    // Where each point hidden in a pressed pleat is drawn: standing in the fold, on the way from the
+    // pleat's visible fold down to where the cloth comes out under it, as far along that way as it lies
+    // from the fold in the flat pleat; at its height, between the particles of those two lines round it.
+    struct InTheFold {
+        uint32_t point = 0;
+        std::array<uint32_t, 2> fold{}, out{};  // particles of the visible fold, and of the line the cloth comes out on
+        double foldShare = 0.0, outShare = 0.0;  // how far towards the second of each pair
+        double deep = 0.0;                       // from the fold (0) to where the cloth comes out (1)
+    };
+    std::vector<InTheFold> inTheFolds;
 
     // The particles along an edge; nullptr if the panel has no such edge.
     const EdgeParticles* along(const EdgeRef& edge) const;
     double area() const;
+    // Whether a triangle is covered: a corner of it lies hidden in a pressed pleat. The
+    // cloth does not fold it by itself; the 3D view draws it under the face, sunk, and an
+    // exported file has it standing in the fold (standInTheFolds).
+    bool covered(const std::array<uint32_t, 3>& triangle) const;
 };
 
 // Two particles sewn together.

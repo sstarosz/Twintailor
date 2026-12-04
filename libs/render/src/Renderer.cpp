@@ -128,13 +128,14 @@ void Renderer::Inside::record(const vk::raii::CommandBuffer& commands, const Vie
     commands.setViewport(0, vk::Viewport(0.0F, 0.0F, static_cast<float>(extent.width), static_cast<float>(extent.height), 0.0F, 1.0F));
     commands.setScissor(0, vk::Rect2D({0, 0}, extent));
     const Point toLight = pointOf(view.toLight), eye = pointOf(view.eye);
-    Push push{view.matrix, {}, {toLight.x, toLight.y, toLight.z, 0.0F}, {}};
+    Push push{view.matrix, {}, {toLight.x, toLight.y, toLight.z, 0.0F}, {}, {eye.x, eye.y, eye.z, 0.0F}};
     const vk::ShaderStageFlags stages = vk::ShaderStageFlagBits::eVertex | vk::ShaderStageFlagBits::eFragment;
     const auto drawSurface = [&](const vk::raii::Pipeline& pipeline, const Sent& from, const Indexed& d) {
         commands.bindPipeline(vk::PipelineBindPoint::eGraphics, *pipeline);
         push.colour = d.colour;
         push.back = d.back;
         push.toLight[3] = d.lit ? 0.0F : 1.0F;  // the light's w: lit (0), or drawn in its colour alone (1)
+        push.eyeAndSunk[3] = d.sunk;
         commands.pushConstants<Push>(*layout, stages, 0, push);
         commands.bindVertexBuffers(0, {d.shape ? *d.shape->vertices.buffer : *from.vertices.buffer}, {vk::DeviceSize{0}});
         commands.bindIndexBuffer(d.shape ? *d.shape->indices.buffer : *from.indices.buffer, 0, vk::IndexType::eUint32);

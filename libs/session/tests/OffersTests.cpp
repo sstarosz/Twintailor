@@ -25,7 +25,7 @@ TEST_CASE("an empty panel is offered shapes; a panel with a shape is offered cha
     addOffered(doc, panel, Offer::Rectangle);
     bool changes = true;
     for (const Offered& offer : offersFor(doc, panel)) changes = changes && !offer.starting;
-    EXPECT((changes && offersFor(doc, panel).size() == 10), "then ten changes, no shape");
+    EXPECT((changes && offersFor(doc, panel).size() == 11), "then eleven changes, no shape");
 }
 
 TEST_CASE("an added shape works at once; a change that needs an edge asks for it")
@@ -104,4 +104,16 @@ TEST_CASE("a cut is along the latest line that is on, however it was drawn")
     doc.setEnabled(between, false);
     const Added second = addOffered(doc, panel, Offer::Cut);
     EXPECT((std::get<Cut>(doc.get(second.operation)).along == angled.line()), "switched off, the one before it");
+}
+
+TEST_CASE("pleats are offered for a shape, ask for their edge, and once it is chosen widen the panel")
+{
+    Document doc;
+    const PanelId panel = doc.add(Panel{.name = "skirt"});
+    const OpRef<Rect> rect = doc.add(panel, Rect{.width = 30_cm, .height = 20_cm});
+    const Added added = addOffered(doc, panel, Offer::Pleats);
+    EXPECT((std::holds_alternative<Pleats>(doc.get(added.operation)) && added.toChoose.has_value()), "they are added, and their edge is to be chosen next");
+    doc.set(added.operation, *added.toChoose, Reference(rect.top()));
+    const Result result = evaluate(doc);
+    EXPECT_NEAR((result[panel].length(rect.top())), (30.0 + 6 * 4.0), "six pleats 2 cm deep take 24 cm more cloth");
 }

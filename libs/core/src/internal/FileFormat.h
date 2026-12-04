@@ -33,7 +33,7 @@ inline constexpr std::string_view lastLine = "end";
 inline constexpr std::array<std::string_view, std::variant_size_v<OpData>> typeNames = {
     "Rect", "Circle", "RingSector", "Instance", "Offcut", "Curve",
     "Bezier", "Line", "LineBetween", "Cut", "Mirror", "AdjustPoint", "AddPoint", "Scale",
-    "SetLength", "SetLineLength",
+    "SetLength", "SetLineLength", "Pleats",
 };
 // Units by their names in a file, in Unit's order; never renamed once released.
 inline constexpr std::array<std::string_view, 4> unitNames = {"length", "angle", "fraction", "none"};
@@ -53,6 +53,7 @@ static_assert(std::is_same_v<std::variant_alternative_t<12, OpData>, AddPoint>);
 static_assert(std::is_same_v<std::variant_alternative_t<13, OpData>, Scale>);
 static_assert(std::is_same_v<std::variant_alternative_t<14, OpData>, SetLength>);
 static_assert(std::is_same_v<std::variant_alternative_t<15, OpData>, SetLineLength>);
+static_assert(std::is_same_v<std::variant_alternative_t<16, OpData>, Pleats>);
 
 // What an operation holds besides formulas and references: one number each.
 // Written as extras() gives them, read back by setExtras().
@@ -63,6 +64,7 @@ inline std::vector<long long> extras(const OpData& data) {
     if (const Mirror* mirror = std::get_if<Mirror>(&data)) return {mirror->appliedLast ? 1 : 0};
     if (const SetLength* set = std::get_if<SetLength>(&data)) return {static_cast<long long>(set->keeping)};
     if (const SetLineLength* set = std::get_if<SetLineLength>(&data)) return {static_cast<long long>(set->keeping)};
+    if (const Pleats* pleats = std::get_if<Pleats>(&data)) return {static_cast<long long>(pleats->kind)};
     return {};
 }
 inline bool setExtras(OpData& data, const std::vector<long long>& values) {
@@ -79,6 +81,10 @@ inline bool setExtras(OpData& data, const std::vector<long long>& values) {
     if (SetLineLength* set = std::get_if<SetLineLength>(&data)) {
         if (values[0] < 0 || values[0] > static_cast<long long>(SetLength::Keeping::End)) return false;
         set->keeping = static_cast<SetLength::Keeping>(values[0]);
+    }
+    if (Pleats* pleats = std::get_if<Pleats>(&data)) {
+        if (values[0] < 0 || values[0] > static_cast<long long>(Pleats::Kind::Box)) return false;  // not a kind of pleat we know
+        pleats->kind = static_cast<Pleats::Kind>(values[0]);
     }
     return true;
 }

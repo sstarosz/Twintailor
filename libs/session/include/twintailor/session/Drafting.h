@@ -174,6 +174,14 @@ struct MirrorAcross {
     PanelId panel;
     EdgeRef edge;
 };
+// A click on a straight edge with the Pleats tool: pleats are spread evenly along it
+// (AddPleats), in the typing edit (typingIn), and the outcome asks for their count,
+// depth and kind (setPleats): changing them there, then commitTyping, is one undo
+// step with the pleats.
+struct PleatEdge {
+    PanelId panel;
+    EdgeRef edge;
+};
 // The Measure tool chosen while one edge is selected: the edge's length gets a name
 // (NameEdgeLength), which any formula can use, and a length typed on the table or a
 // number in Parameters changes it. An edge named already keeps its name. The name is
@@ -295,7 +303,7 @@ struct PlaceAgain {
 struct CancelDrag {};
 
 using Gesture = std::variant<SelectPanel, MovePanel, MoveCorner, MoveHandle, DrawRect, DrawCircle, PlaceRing, BendEdge, BendLineAt, MoveLineBend,
-                             DrawLine, EditLineLength, CutAway, SplitAt, MirrorAcross, NameLength, EditLength, UseShapeLength, RotatePanel, SelectCorners, SewEdges, Sew, AddPointOn,
+                             DrawLine, EditLineLength, CutAway, SplitAt, MirrorAcross, PleatEdge, NameLength, EditLength, UseShapeLength, RotatePanel, SelectCorners, SewEdges, Sew, AddPointOn,
                              ScalePanel, MoveInSpace, TurnInSpace, AddBeside, DeletePanel, DeleteSelection, CopySelection, DuplicateSelection, PastePanel, SelectPanels,
                              SewAsSource, SelectEdges, SelectSeams, ChooseMode, MeasureAt, PlaceAgain, CancelDrag>;
 
@@ -327,6 +335,15 @@ struct Outcome {
         std::string name{};     // the name it has now
     };
     std::optional<NameField> nameLength{};
+    struct PleatsField {        // PleatEdge: the pleats that were added, for the window to ask for their numbers
+        OpRef<Pleats> layer;
+        PanelEdge edge;         // the edge they are on, where the window shows them
+        FieldId count;          // the layer's fields for how many there are and how deep they are,
+        FieldId depth;
+        FieldId hipDown;        // how far down the hip line is, and how wide the panel is there
+        FieldId hipWidth;
+    };
+    std::optional<PleatsField> setPleats{};
 };
 
 class Drafting {
@@ -370,7 +387,7 @@ public:
     const std::vector<SurfaceSpot>& spotsSoFar() const { return along_; }
     SelectionMode mode() const { return mode_; }
     // What the tool in use does to the selected edges as soon as it is chosen, for a window to
-    // hand back to handle(): Sew sews two; Curve, Length, Mirror and Measure act on one. Empty: nothing,
+    // hand back to handle(): Sew sews two; Curve, Length, Mirror, Pleats and Measure act on one. Empty: nothing,
     // and the tool waits for its clicks. `shapes` are the panels as they are now.
     std::optional<Gesture> onSelectedEdges(const Result& shapes) const;
     // The panels Paste would copy, if any were copied. A new Drafting (a new
@@ -397,6 +414,7 @@ private:
     Outcome on(Session&, const CutAway&);
     Outcome on(Session&, const SplitAt&);
     Outcome on(Session&, const MirrorAcross&);
+    Outcome on(Session&, const PleatEdge&);
     Outcome on(Session&, const NameLength&);
     Outcome on(Session&, const SewEdges&);
     Outcome on(Session&, const Sew&);

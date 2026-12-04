@@ -60,13 +60,13 @@ void Renderer::Inside::fill(Sent& into, std::span<const Surface> surfaces, std::
         if (s.shownTriangles().empty() || s.shownPoints().empty()) continue;
         if (s.shape) {
             into.surfaces.push_back({static_cast<std::uint32_t>(s.shape->triangles.size()), 0, 0, s.colour, s.back.value_or(s.colour), s.lit, s.nearestOnly,
-                                     &onTheCard(s.shape)});
+                                     &onTheCard(s.shape), s.sunk});
             continue;
         }
         writeVertices(vertex + vertexAt, s.points, s.normals);
         std::ranges::copy(s.triangles, index + indexAt);
         into.surfaces.push_back({static_cast<std::uint32_t>(s.triangles.size()), indexAt, static_cast<std::int32_t>(vertexAt), s.colour,
-                                 s.back.value_or(s.colour), s.lit, s.nearestOnly});
+                                 s.back.value_or(s.colour), s.lit, s.nearestOnly, nullptr, s.sunk});
         vertexAt += static_cast<std::uint32_t>(s.points.size());
         indexAt += static_cast<std::uint32_t>(s.triangles.size());
     }

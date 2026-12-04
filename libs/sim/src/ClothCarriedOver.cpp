@@ -92,6 +92,7 @@ private:
 
 Cloth Cloth::resumed(const ClothMesh& mesh, const Placement& positions, double time, bool sewn, const std::vector<uint32_t>& draped) {
     Cloth cloth(mesh, positions);
+    cloth.takeOffWhatIsShown();
     cloth.time_ = time;
     std::ranges::fill(cloth.put_, Put::Carried);
     if (sewn) {

@@ -284,3 +284,30 @@ TEST_CASE("a free curve that is switched off counts as absent: its handles are n
             asNumber(editor.document().get(second->curve).startHandle.y) == 5.0),
            "the new curve is the one that is shaped");
 }
+
+TEST_CASE("pleats are added along a straight edge, about one every 4 cm, each half as deep as its room; a curved edge is refused")
+{
+    Document doc;
+    const PanelId panel = doc.add(Panel{.name = "skirt"});
+    const OpRef<Rect> rect = doc.add(panel, Rect{.width = 33_cm, .height = 45_cm});
+    const PanelId yoke = doc.add(Panel{.name = "yoke"});
+    const OpRef<Rect> band = doc.add(yoke, Rect{.width = 20_cm, .height = 10_cm});
+    doc.add(yoke, Curve{.edge = band.bottom(), .bulge = 2_cm});
+    Editor editor(doc);
+    const auto added = editor.run(AddPleats{panel, rect.top()});
+    REQUIRE(added.has_value());
+    const Pleats& pleats = editor.document().get(added->pleats);
+    EXPECT((asNumber(pleats.count) == 8.0 && asNumber(pleats.depth) == 2.0 && pleats.kind == Pleats::Kind::TowardsEnd), "33 cm get 8 knife pleats 2 cm deep");
+    EXPECT_NEAR((editor.shapes()[panel].length(rect.top())), (33.0 + 8 * 4.0), "the top is as long as the cloth they take");
+
+    const auto curved = editor.run(AddPleats{yoke, band.bottom()});
+    EXPECT((!curved && curved.error().find("straight") != std::string::npos && layers<Pleats>(editor.document(), yoke) == 0), "a curved edge is refused, with why");
+    const auto across = editor.run(AddPleats{yoke, band.top()});
+    EXPECT((!across && across.error().find("parallel") != std::string::npos && layers<Pleats>(editor.document(), yoke) == 0), "an edge whose side across is curved is refused, with why");
+
+    Half half;
+    Editor symmetric(half.doc);
+    const auto mirrored = symmetric.run(AddPleats{half.panel, half.fold.image(half.rect.top())});
+    REQUIRE(mirrored.has_value());
+    EXPECT((symmetric.document().get(mirrored->pleats).edge == half.rect.top() && symmetric.shapes()[half.panel].pleats.size() == 2 * 3), "on a symmetric panel they go on the drawn side, and the mirror has them too");
+}
