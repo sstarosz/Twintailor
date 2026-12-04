@@ -33,7 +33,15 @@ and the band had to be sewn to every top: twelve panels and twelve seams for one
   hidden under a pleat's face is not cloth of its own in the simulation: each hidden particle follows the
   face triangle it lies under when the pleat is folded, one layer (1 mm) behind it, and gives it its weight.
   The links that reach it pull on that face, so what hangs from the pleat is carried by it; links that cross
-  a pleat keep their length as it is folded. Cloth with a pleat under it bends as three layers do.
+  a pleat keep their length as it is folded. Cloth with a pleat under it bends as three layers do. Where a
+  pleat ends, the cloth is held against the face at its fold, so the pleat stays shut where the cloth is
+  pulled open.
+- **What is shown of pressed pleats has their thickness; what they hide is not drawn.** The cloth between
+  two pleats rises from where it comes out under one fold to three layers at the next fold, so each fold
+  stands over the cloth beside it and the pleats read in 3D. The simulation keeps its own places, and a drape
+  read back from what was shown has the layers taken off again.
+- **Pressed pleats mesh only as finely as the cloth that shows asks**: the cloth they hide follows the face
+  and needs no particles of its own to fold with.
 
 ## Why
 
@@ -49,6 +57,11 @@ held at 180 degrees, and particles of the layers linked to each other, fought th
 cloth; finer particles made the cloth softer, and the skirt slid down. The ties measure to where a hidden
 particle is in its face, not behind it: measured behind it, they turned the face and fed the cloth motion it
 never lost.
+
+Drawing the hidden layers too was tried, between the face and the cloth: the face's triangles and theirs do
+not line up, and the layers came through the face in patches wherever it was not flat; there is not room
+enough to lay them deeper, the body is 3 mm under the cloth. Holding the cloth where a pleat ends only by
+its links to the hidden layers let it swing out on them, so the pleats stood open by up to 1.5 cm.
 
 ## What we gave up
 

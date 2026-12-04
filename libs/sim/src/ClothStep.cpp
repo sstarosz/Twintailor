@@ -61,9 +61,9 @@ void Cloth::solve(const std::vector<Link>& links) {
 // The same for ties to hidden particles: the correction is shared between the free
 // particle and the corners of the face the hidden one follows, by their lightness and
 // by how much of the hidden one's place each corner makes.
-void Cloth::solve(const std::vector<Tie>& ties, double give) {
+void Cloth::solve(const std::vector<Tie>& ties, const std::vector<Hidden>& faces, double give) {
     for (const Tie& tie : ties) {
-        const Hidden& hidden = hiddenIn_[tie.hidden];
+        const Hidden& hidden = faces[tie.hidden];
         const Vec3 apart = at_[tie.free] - underFace(hidden);
         const double gap = length(apart);
         if (gap < 1e-9) continue;
@@ -183,13 +183,13 @@ void Cloth::step(const Body& body) {
         // Then put right what that broke, twice over: lengths, folds and
         // stitches first, then the body and the floor, which always win.
         for (int pass = 0; pass < 2; ++pass) {
-            pressPleats();
             solve(edges_);
-            solve(edgeTies_, fabric_.stretch / (h * h));
+            solve(edgeTies_, hiddenIn_, fabric_.stretch / (h * h));
+            solve(shutTies_, shutAgainst_, fabric_.stretch / (h * h));
             if (pass == 0) {
                 solve(folds_);
                 solve(layeredFolds_);
-                solve(foldTies_, fabric_.bend / (h * h));
+                solve(foldTies_, hiddenIn_, fabric_.bend / (h * h));
             }
             for (Thread& thread : threads_) {
                 if (!thread.holds) continue;
@@ -267,8 +267,7 @@ void Cloth::step(const Body& body) {
     time_ += stepSeconds;
     measureOpenSeams();
     checkTheSeams();
-    for (std::size_t p = 0; p < firstOf_.size(); ++p)
-        if (firstOf_[p] != none) std::ranges::copy_n(at_.begin() + firstOf_[p], std::ssize(positions_[p]), positions_[p].begin());
+    show();
 }
 
 } // namespace twintailor::sim

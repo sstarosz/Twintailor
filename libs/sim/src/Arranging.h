@@ -56,6 +56,9 @@ inline constexpr double onALine = 1e-4;  // cm: a point this near a pleat's line
 // up by as much as the pleat hides there. The last pleat is folded first, so each
 // earlier one finds the point where the flat panel has it.
 inline constexpr double pressedLayer = 0.1;  // cm: as thick as a layer of cotton
+// cm: a pressed pleat's layer as the cloth is shown, thicker than the cloth keeps it so that each fold
+// stands out over the cloth under it as a pressed wool skirt's does.
+inline constexpr double shownLayer = 0.15;
 struct Laid {
     Vec2 at;
     double behind = 0.0;

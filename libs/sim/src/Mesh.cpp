@@ -115,20 +115,35 @@ std::vector<double> foldCuts(const Pattern& pattern, const Edge& edge) {
 
 // How far apart the panel's particles are: its own, or the default. A pleated panel's are no further
 // apart than two thirds of the narrowest strip between its pleats' lines, so that every layer of a
-// pleat has particles to fold with.
+// pleat has particles to fold with. Pressed pleats (with a hip line) count only the strips that
+// show: the cloth they hide follows the face over it and does not fold by itself.
 double distanceOf(const Document& doc, PanelId panel, const Pattern& pattern, double fallback) {
     double d = doc.contains(panel) ? doc.get(panel).particleDistance.value_or(fallback) : fallback;
     constexpr double across = 1.5;
-    // Where the lines meet the pleated edge, and where they meet the hip line.
-    std::vector<Vec2> atTheEdge, atTheHip;
-    for (const Pleat& pleat : pattern.pleats) {
-        atTheEdge.insert(atTheEdge.end(), {pleat.start, (pleat.start + pleat.end) * 0.5, pleat.end});
-        atTheHip.insert(atTheHip.end(), {pleat.hipStart, (pleat.hipStart + pleat.hipEnd) * 0.5, pleat.hipEnd});
+    // Where the lines meet the pleated edge, and where they meet the hip line, each with its pleat.
+    struct Crossing {
+        Vec2 at;
+        std::size_t pleat;
+    };
+    std::vector<Crossing> atTheEdge, atTheHip;
+    std::vector<char> pressed;
+    for (std::size_t k = 0; k < pattern.pleats.size(); ++k) {
+        const Pleat& pleat = pattern.pleats[k];
+        pressed.push_back(pleatHere(pleat, pleat.start).fitted ? 1 : 0);
+        atTheEdge.insert(atTheEdge.end(), {{pleat.start, k}, {pleat.end, k}});
+        atTheHip.insert(atTheHip.end(), {{pleat.hipStart, k}, {pleat.hipEnd, k}});
+        if (!pressed[k]) {
+            atTheEdge.push_back({(pleat.start + pleat.end) * 0.5, k});
+            atTheHip.push_back({(pleat.hipStart + pleat.hipEnd) * 0.5, k});
+        }
     }
-    for (const std::vector<Vec2>* lines : {&atTheEdge, &atTheHip})
+    for (const std::vector<Crossing>* lines : {&atTheEdge, &atTheHip})
         for (std::size_t i = 0; i < lines->size(); ++i)
-            for (std::size_t j = i + 1; j < lines->size(); ++j)
-                if (const double apart = length((*lines)[j] - (*lines)[i]); apart > 1e-6) d = std::min(d, apart / across);
+            for (std::size_t j = i + 1; j < lines->size(); ++j) {
+                const Crossing &a = (*lines)[i], &b = (*lines)[j];
+                if (a.pleat == b.pleat && pressed[a.pleat]) continue;  // the cloth a pressed pleat hides
+                if (const double apart = length(b.at - a.at); apart > 1e-6) d = std::min(d, apart / across);
+            }
     return std::max(d, 0.05);
 }
 

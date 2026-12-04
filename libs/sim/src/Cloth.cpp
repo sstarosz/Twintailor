@@ -150,26 +150,62 @@ Cloth::Cloth(const ClothMesh& mesh, const Placement& start, Fabric fabric) : fab
         const std::size_t hiddenBefore = hiddenIn_.size();
         double side = 0.0;
         std::vector<std::optional<uint32_t>> tiedTo(panel.points.size());
-        for (uint32_t h = 0; h < panel.points.size(); ++h) {
-            if (!hidden[h]) continue;
-            const std::size_t pleat = *hidden[h];
-            const double near = 2.0 * pleatHere(panel.pleats[pleat], panel.points[h]).wide;  // what could lie over it is no further
-            Hidden under{first + h};
+        // The face's triangles in square cells as wide as the farthest any can be from what it covers, so
+        // that each hidden particle looks only in the cells round its own.
+        double cell = 0.0;
+        for (const Pleat& pleat : panel.pleats) cell = std::max(cell, 2.0 * std::max(length(pleat.end - pleat.start), length(pleat.hipEnd - pleat.hipStart)));
+        const Vec2 lowest = std::ranges::fold_left(panel.points, panel.points.front(), [](Vec2 low, Vec2 p) { return Vec2{std::min(low.x, p.x), std::min(low.y, p.y)}; });
+        const auto cellOf = [&](Vec2 p) { return std::pair{static_cast<std::int64_t>((p.x - lowest.x) / cell), static_cast<std::int64_t>((p.y - lowest.y) / cell)}; };
+        std::map<std::pair<std::int64_t, std::int64_t>, std::vector<uint32_t>> faceIn;
+        if (pressing && cell > 0.0)
+            for (uint32_t k = 0; k < panel.triangles.size(); ++k) {
+                const std::array<uint32_t, 3>& t = panel.triangles[k];
+                if (!hidden[t[0]] && !hidden[t[1]] && !hidden[t[2]]) faceIn[cellOf(panel.points[t[0]])].push_back(k);
+            }
+        // The face triangle a point lies under with one pleat folded, or the nearest carried on past its
+        // side, among those `fits` lets through; none within `near` of it in the flat panel, nothing.
+        const auto faceOver = [&](std::size_t pleat, uint32_t point, double near, const auto& fits) -> std::optional<Hidden> {
+            Hidden under{first + point};
             double best = 1e300;
-            for (const std::array<uint32_t, 3>& t : panel.triangles) {
-                if (hidden[t[0]] || hidden[t[1]] || hidden[t[2]] || length(panel.points[t[0]] - panel.points[h]) > near) continue;
-                if (const Nearest nearest = nearestIn(folded(pleat, h).at, folded(pleat, t[0]).at, folded(pleat, t[1]).at, folded(pleat, t[2]).at);
+            std::vector<uint32_t> nearby;
+            const auto [x, y] = cellOf(panel.points[point]);
+            for (std::int64_t dx = -1; dx <= 1; ++dx)
+                for (std::int64_t dy = -1; dy <= 1; ++dy)
+                    if (const auto found = faceIn.find({x + dx, y + dy}); found != faceIn.end()) nearby.insert(nearby.end(), found->second.begin(), found->second.end());
+            std::ranges::sort(nearby);  // the same order as a search through them all, so that ties fall alike
+            for (const uint32_t k : nearby) {
+                const std::array<uint32_t, 3>& t = panel.triangles[k];
+                if (length(panel.points[t[0]] - panel.points[point]) > near || !fits(t)) continue;
+                if (const Nearest nearest = nearestIn(folded(pleat, point).at, folded(pleat, t[0]).at, folded(pleat, t[1]).at, folded(pleat, t[2]).at);
                     nearest.off < best) {
                     best = nearest.off;
                     under.under = t;
                     under.share = nearest.share;
                 }
             }
-            if (best > 1e299) {  // nothing over it: it moves as cloth of its own
+            if (best > 1e299) return std::nullopt;
+            return under;
+        };
+        for (uint32_t h = 0; h < panel.points.size(); ++h) {
+            if (!hidden[h]) continue;
+            const std::size_t pleat = *hidden[h];
+            const double near = 2.0 * pleatHere(panel.pleats[pleat], panel.points[h]).wide;  // what could lie over it is no further
+            // The face over it is the cloth on the side of the pleat's visible fold; the cloth on the other
+            // side lies in the same place folded, but under it.
+            const Pleat& folding = panel.pleats[pleat];
+            const auto foldSide = [&](const std::array<uint32_t, 3>& t) {
+                return std::ranges::all_of(t, [&](uint32_t corner) {
+                    const PleatHere at = pleatHere(folding, panel.points[corner]);
+                    return folding.foldAtStart ? at.from < onALine : at.from > at.wide - onALine;
+                });
+            };
+            std::optional<Hidden> found = faceOver(pleat, h, near, foldSide);
+            if (!found) {  // nothing over it: it moves as cloth of its own
                 hidden[h].reset();
                 hidden_[first + h] = 0;
                 continue;
             }
+            Hidden& under = *found;
             Vec3 face{};
             double faceBehind = 0.0, carried = 0.0;
             for (const double share : under.share) carried += std::max(share, 0.0);
@@ -192,6 +228,44 @@ Cloth::Cloth(const ClothMesh& mesh, const Placement& start, Fabric fabric) : fab
             if (tiedTo[r.hidden]) (r.fold ? foldTies_ : edgeTies_).push_back({first + r.free, *tiedTo[r.hidden], r.rest});
             else (r.fold ? folds_ : edges_).push_back({first + r.free, first + r.hidden, r.rest});
         }
+        // A pressed pleat is shut: the cloth where its far side ends lies against the face at its near
+        // side, where the two meet when it is folded, and is held there.
+        for (uint32_t i = 0; i < panel.points.size() && pressing; ++i) {
+            if (hidden[i]) continue;
+            for (std::size_t k = 0; k < panel.pleats.size(); ++k) {
+                const PleatHere here = pleatHere(panel.pleats[k], panel.points[i]);
+                if (!here.fitted || std::abs(here.from - here.wide) > onALine) continue;
+                const auto nearSide = [&](const std::array<uint32_t, 3>& t) {
+                    return std::ranges::none_of(t, [&](uint32_t corner) { return corner == i || pleatHere(panel.pleats[k], panel.points[corner]).from > onALine; });
+                };
+                if (std::optional<Hidden> against = faceOver(k, i, 2.0 * here.wide, nearSide)) {
+                    for (uint32_t& corner : against->under) corner += first;
+                    shutTies_.push_back({first + i, static_cast<uint32_t>(shutAgainst_.size()), 0.0});
+                    shutAgainst_.push_back(*against);
+                }
+            }
+        }
+        // Shown, the cloth between two pressed pleats rises from where it comes out under one's fold to
+        // the next one's fold, where it lies over that pleat's two layers: three layers in all, so that
+        // each fold stands over the cloth beside it as a pressed pleat's does.
+        for (uint32_t i = 0; i < panel.points.size(); ++i) {
+            double fromFold = 1e300, fromLaid = 1e300, strip = 0.0;  // to the nearest fold and laid-on line on its side, in cm
+            for (std::size_t k = 0; k < panel.pleats.size() && pressing && !hidden[i]; ++k) {
+                const PleatHere here = pleatHere(panel.pleats[k], panel.points[i]);
+                if (!here.fitted) continue;
+                const bool atStart = panel.pleats[k].foldAtStart;
+                const double beforeStart = -here.from, pastEnd = here.from - here.wide;
+                if (const double d = atStart ? beforeStart : pastEnd; d > -onALine) fromFold = std::min(fromFold, std::max(d, 0.0));
+                if (const double d = atStart ? pastEnd : beforeStart; d > -onALine) fromLaid = std::min(fromLaid, std::max(d, 0.0));
+                strip = std::max(strip, here.wide);
+            }
+            double rises = 0.0;
+            if (fromFold < 1e299) rises = fromLaid < 1e299 ? fromLaid / std::max(fromLaid + fromFold, 1e-9) : std::max(0.0, 1.0 - fromFold / strip);
+            lift_.push_back(3.0 * shownLayer * rises);  // towards the front: a pleat folds to the back of the cloth
+        }
+        if (pressing)
+            for (const std::array<uint32_t, 3>& t : panel.triangles)
+                if (!panel.covered(t)) shownFaces_.push_back({first + t[0], first + t[1], first + t[2]});
         // Cloth with a pressed pleat under it is folded together with it: it bends as the layers do.
         std::vector<char> layered(panel.points.size(), 0);
         for (std::size_t k = hiddenBefore; k < hiddenIn_.size(); ++k)
@@ -203,8 +277,7 @@ Cloth::Cloth(const ClothMesh& mesh, const Placement& start, Fabric fabric) : fab
         for (const double m : mass) lightness_.push_back(m > 0.0 ? 1.0 / m : 0.0);
     }
     pressPleats();
-    for (std::size_t p = 0; p < firstOf_.size(); ++p)
-        if (firstOf_[p] != none) std::ranges::copy_n(at_.begin() + firstOf_[p], std::ssize(positions_[p]), positions_[p].begin());
+    show();
     before_ = at_;
     speed_.assign(at_.size(), Vec3{});
     own_ = lightness_;
@@ -237,6 +310,33 @@ Cloth::Cloth(const ClothMesh& mesh, const Placement& start, Fabric fabric) : fab
 
 Vec3 Cloth::underFace(const Hidden& hidden) const {
     return at_[hidden.under[0]] * hidden.share[0] + at_[hidden.under[1]] * hidden.share[1] + at_[hidden.under[2]] * hidden.share[2];
+}
+
+void Cloth::show() {
+    // Which way the cloth over pressed pleats faces at each of its particles: its triangles' normals, added up.
+    std::ranges::fill(facing_, Vec3{});
+    facing_.resize(at_.size());
+    for (const std::array<uint32_t, 3>& t : shownFaces_) {
+        const Vec3 normal = cross(at_[t[1]] - at_[t[0]], at_[t[2]] - at_[t[0]]);
+        for (const uint32_t corner : t) facing_[corner] = facing_[corner] + normal;
+    }
+    const auto shown = [&](uint32_t i) {
+        const double size = length(facing_[i]);
+        return lift_[i] == 0.0 || size < 1e-12 ? at_[i] : at_[i] + facing_[i] * (lift_[i] / size);
+    };
+    for (std::size_t p = 0; p < firstOf_.size(); ++p)
+        if (firstOf_[p] != none)
+            for (std::size_t k = 0; k < positions_[p].size(); ++k) positions_[p][k] = shown(firstOf_[p] + static_cast<uint32_t>(k));
+}
+
+void Cloth::takeOffWhatIsShown() {
+    show();  // the way the cloth faces, as it is handed in
+    for (std::size_t i = 0; i < at_.size(); ++i) {
+        const double size = length(facing_[i]);
+        if (lift_[i] != 0.0 && size > 1e-12) at_[i] = at_[i] - facing_[i] * (lift_[i] / size);
+    }
+    pressPleats();
+    show();
 }
 
 void Cloth::pressPleats() {

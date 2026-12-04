@@ -452,3 +452,19 @@ TEST_CASE("cloth hidden in a pressed pleat knows its pleat, and the triangles at
             std::ranges::none_of(open.panels[0].triangles, [&](const auto& t) { return open.panels[0].covered(t); })),
            "without a hip line nothing is hidden or covered");
 }
+
+TEST_CASE("pressed pleats make a panel no finer than the cloth that shows asks: the cloth they hide follows it")
+{
+    // A skirt's front: 36 cm with 12 pleats 3 cm deep; 18 cm down, 50 cm wide, where each pleat hides 58 / 12 cm.
+    // Open, the narrowest strip is half a pleat there, 2.4 cm; pressed, a face between two pleats, 3 cm.
+    Document doc;
+    const PanelId panel = doc.add(Panel{.name = "front"});
+    const OpRef<Rect> rect = doc.add(panel, Rect{.width = 36_cm, .height = 45_cm});
+    const OpRef<Pleats> pleats = doc.add(panel, Pleats{.edge = rect.top(), .count = 12, .depth = 3_cm, .hipDown = 18_cm, .hipWidth = 50_cm});
+    const std::size_t pressed = meshOf(doc, evaluate(doc)).panels[0].points.size();
+    doc.set(pleats, &Pleats::hipDown, Expr(0_cm));
+    doc.set(pleats, &Pleats::depth, Expr(58_cm / 24));
+    const std::size_t open = meshOf(doc, evaluate(doc)).panels[0].points.size();
+    std::printf("      pressed %zu particles, open %zu\n", pressed, open);
+    EXPECT(pressed * 10 < open * 8, "pressed, the panel has a fifth fewer particles at least");
+}

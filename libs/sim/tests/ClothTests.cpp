@@ -231,7 +231,7 @@ TEST_CASE("pleats fitted by a hip line stay pressed as the cloth hangs: the hidd
     std::printf("      pressed pleats: fold %.2f cm from where it is laid on at the bottom, the bottom %.1f cm wide, fastest %.2f cm/s, stretch %.1f%%\n", shutWorst, right - left,
                 cloth.fastest(), 100 * worstStretch(mesh, at));
     EXPECT((cloth.sound()), "every position is still a number");
-    EXPECT(shutWorst < 0.3, "each pleat is shut at the bottom: its fold lies over the line it is laid on");
+    EXPECT((shutWorst > 0.3 && shutWorst < 0.6), "each pleat is shut at the bottom: its fold lies over the line it is laid on, three layers of 1.5 mm out as it is shown");
     EXPECT(std::abs(behindLeast - 1.5) < 0.2, "its inner fold is a pleat's depth in under the face");
     EXPECT(std::abs(right - left - 30.0) < 1.0, "so the bottom is as wide as the hips are given");
     EXPECT(cloth.fastest() < 1.0, "and the cloth comes to rest");
@@ -245,4 +245,46 @@ TEST_CASE("pleats fitted by a hip line stay pressed as the cloth hangs: the hidd
     EXPECT(cloth.holding(), "the hand takes hold");
     run(cloth, Body{}, 0.5);
     EXPECT(cloth.positions()[0][face].z > faceBefore.z + 5.0, "and the face over it goes where the hand does");
+}
+
+TEST_CASE("the cloth where a pressed pleat ends is held under its fold, which stands three layers over it as shown; a drape resumed from what is shown is as it was")
+{
+    // The same skirt, unpinned at the top so that nothing but the pleats holds its folds; it lies on the floor.
+    Document doc;
+    const PanelId panel = doc.add(Panel{.name = "skirt"});
+    const OpRef<Rect> rect = doc.add(panel, Rect{.width = 24_cm, .height = 20_cm});
+    doc.add(panel, Pleats{.edge = rect.top(), .count = 2, .depth = 3_cm, .hipDown = 8_cm, .hipWidth = 30_cm});
+    doc.arrange(panel, Arrangement{.placed = true, .at = {0, 100, 0}});
+    const ClothMesh mesh = meshOf(doc, evaluate(doc));
+    const PanelMesh& flat = mesh.panels[0];
+    Cloth cloth(mesh, arranged(doc, mesh));
+    for (const uint32_t point : flat.along(rect.top())->points) cloth.pin(0, point);
+    const auto nearest = [&](Vec2 at) {
+        uint32_t found = 0;
+        for (uint32_t i = 0; i < flat.points.size(); ++i)
+            if (length(flat.points[i] - at) < length(flat.points[found] - at)) found = i;
+        return found;
+    };
+    // The cloth is pulled open across the bottom, as tight hips would: the pleats stay shut all the same.
+    const auto bottom = flat.along(rect.bottom())->points;
+    const uint32_t first = *std::ranges::min_element(bottom, {}, [&](uint32_t p) { return flat.points[p].x; });
+    const uint32_t last = *std::ranges::max_element(bottom, {}, [&](uint32_t p) { return flat.points[p].x; });
+    run(cloth, Body{}, 2.0);
+    cloth.pin(0, first);
+    cloth.hold(0, last, cloth.positions()[0][last] + Vec3{3.0, 0.0, 0.0});
+    run(cloth, Body{}, 2.0);
+    double widest = 0.0, least = 1e9;
+    for (const Pleat& pleat : flat.pleats)
+        for (std::size_t k = 1; k < 3; ++k) {
+            const PleatLines lines = linesOf(pleat);
+            const double apart = length(cloth.positions()[0][nearest(lines.fold[k])] - cloth.positions()[0][nearest(lines.laidOn[k])]);
+            widest = std::max(widest, apart), least = std::min(least, apart);
+        }
+    std::printf("      pulled open: each fold %.2f to %.2f cm over where it is laid on, as shown\n", least, widest);
+    EXPECT((least > 0.42 && widest < 0.48), "each fold lies on where it is laid on at the hip line and the bottom, only its three layers of 1.5 mm out as shown");
+
+    const Cloth again = Cloth::resumed(mesh, cloth.positions(), cloth.time(), true);
+    double moved = 0.0;
+    for (std::size_t i = 0; i < flat.points.size(); ++i) moved = std::max(moved, length(again.positions()[0][i] - cloth.positions()[0][i]));
+    EXPECT(moved < 0.1, "resumed from where it is shown, the cloth is shown within a millimetre of where it was: the layers are not added twice");
 }

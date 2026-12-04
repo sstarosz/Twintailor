@@ -22,8 +22,12 @@
 // Pleats fitted to the hips by a hip line are pressed: the cloth hidden under a
 // pleat's face lies against it, 1 mm a layer, and goes
 // where the face goes, carrying its weight with it; the cloth joined to it pulls
-// on that face. What is hidden takes no part on its own: it does not meet the body
-// or other cloth, and a hand that takes hold of it holds the face over it.
+// on that face, and the cloth where the pleat ends is held under its fold. What is
+// hidden takes no part on its own: it does not meet the body or other cloth, and a
+// hand that takes hold of it holds the face over it. As the cloth is shown
+// (positions()), the cloth between two pleats rises from where it comes out under one's
+// fold to three layers of 1.5 mm at the next one's fold: each fold stands over the cloth
+// beside it, and nothing shown goes further in. What is hidden is not drawn (PanelMesh::covered).
 //
 // Lengths are cm, time is seconds, weight is grams.
 
@@ -118,6 +122,8 @@ public:
     // is pushed out as it falls.
     void step(const Body& body);
 
+    // Where the cloth is, as it is shown: with pressed pleats' layers as thick as they show (see above).
+    // resumed() takes such positions back.
     const Placement& positions() const { return positions_; }
     double time() const { return time_; }
     // The speed of the fastest particle, in cm per second: near zero once
@@ -202,8 +208,11 @@ private:
     void share(std::vector<Link>& links, double compliance, double stepSquared) const;
     void solve(const std::vector<Link>& links);
     void pressPleats();  // what is hidden in pressed pleats goes under its face
+    void show();         // positions_ from at_, with the pressed layers as thick as they show
+    void takeOffWhatIsShown();  // at_ handed in as shown, back to where the cloth is
     Vec3 underFace(const Hidden& hidden) const;  // where a hidden particle is in the face it follows
-    void solve(const std::vector<Tie>& ties, double give);  // `give`: the ties' compliance over the sub-step squared
+    // `give`: the ties' compliance over the sub-step squared; `faces`: what their `hidden` indexes.
+    void solve(const std::vector<Tie>& ties, const std::vector<Hidden>& faces, double give);
 
     // Cloth against cloth (ClothAgainstCloth.cpp).
     void findAlone();
@@ -246,7 +255,16 @@ private:
     std::vector<Link> edges_, folds_;
     std::vector<Hidden> hiddenIn_;
     std::vector<Tie> edgeTies_, foldTies_;  // the edges and folds that reach a hidden particle
+    // Where a pressed pleat's far side ends, the cloth is held against its face: each tie's `hidden` is a
+    // place of shutAgainst_, whose `particle` is the one held there.
+    std::vector<Tie> shutTies_;
+    std::vector<Hidden> shutAgainst_;
     std::vector<Link> layeredFolds_;        // folds of cloth with a pressed pleat under it, which bend as its layers do
+    // As it is shown: how far each particle stands out over the pressed layers under it (along its
+    // triangles' normals), the triangles over pressed pleats, and which way each particle faces there.
+    std::vector<double> lift_;
+    std::vector<std::array<uint32_t, 3>> shownFaces_;
+    std::vector<Vec3> facing_;
     std::vector<Thread> threads_;
     std::optional<Held> held_;
 
