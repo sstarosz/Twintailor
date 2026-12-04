@@ -112,9 +112,23 @@ std::vector<double> foldCuts(const Pattern& pattern, const Edge& edge) {
     return cuts;
 }
 
-// How far apart the panel's particles are: its own, or the default.
-double distanceOf(const Document& doc, PanelId panel, double fallback) {
-    return std::max(doc.contains(panel) ? doc.get(panel).particleDistance.value_or(fallback) : fallback, 0.05);
+// How far apart the panel's particles are: its own, or the default. A pleated panel's are no further
+// apart than two thirds of the narrowest strip between its pleats' lines, so that every layer of a
+// pleat has particles to fold with.
+double distanceOf(const Document& doc, PanelId panel, const Pattern& pattern, double fallback) {
+    double d = doc.contains(panel) ? doc.get(panel).particleDistance.value_or(fallback) : fallback;
+    constexpr double across = 1.5;
+    // Where the lines meet the pleated edge, and where they meet the hip line.
+    std::vector<Vec2> atTheEdge, atTheHip;
+    for (const Pleat& pleat : pattern.pleats) {
+        atTheEdge.insert(atTheEdge.end(), {pleat.start, (pleat.start + pleat.end) * 0.5, pleat.end});
+        atTheHip.insert(atTheHip.end(), {pleat.hipStart, (pleat.hipStart + pleat.hipEnd) * 0.5, pleat.hipEnd});
+    }
+    for (const std::vector<Vec2>* lines : {&atTheEdge, &atTheHip})
+        for (std::size_t i = 0; i < lines->size(); ++i)
+            for (std::size_t j = i + 1; j < lines->size(); ++j)
+                if (const double apart = length((*lines)[j] - (*lines)[i]); apart > 1e-6) d = std::min(d, apart / across);
+    return std::max(d, 0.05);
 }
 
 // An edge of a panel: what a seam's part names.
@@ -170,7 +184,7 @@ public:
             Walk walk{sewn.seam, {sideOf(sewn.partsA, sewn.lengthA, shapes), sideOf(sewn.partsB, sewn.lengthB, shapes)}};
             for (const Side& side : walk.sides)
                 for (const SewnPart& part : side.parts) {
-                    Cut& cut = cutOf({part.edge.panel, part.edge.edge}, shapes[part.edge.panel].length(part.edge.edge), distanceOf(doc, part.edge.panel, fallbackDistance));
+                    Cut& cut = cutOf({part.edge.panel, part.edge.edge}, shapes[part.edge.panel].length(part.edge.edge), distanceOf(doc, part.edge.panel, shapes[part.edge.panel], fallbackDistance));
                     add(cut, part.from);
                     add(cut, part.to);
                 }
@@ -455,8 +469,9 @@ PanelMesh meshPanel(PanelId panel, const Pattern& pattern, const Outline& outlin
         return mesh;
     }
 
-    // Then particles along each pleat's lines, from the particle where it meets the pleated edge to the one
-    // where it meets the side across, its pieces kept as sides of triangles: no triangle lies across a fold.
+    // Then particles along each pleat's lines, from the particle where it meets the pleated edge through one
+    // on the hip line to the one where it meets the side across, its pieces kept as sides of triangles: no
+    // triangle lies across a fold.
     std::vector<Segment> folds;
     const auto outlineParticle = [&](Vec2 at) -> std::optional<uint32_t> {
         std::optional<uint32_t> found;
@@ -468,16 +483,26 @@ PanelMesh meshPanel(PanelId panel, const Pattern& pattern, const Outline& outlin
     };
     for (const Pleat& pleat : pattern.pleats) {
         const PleatLines lines = linesOf(pleat);
-        for (const std::array<Vec2, 2>& line : {lines.fold, lines.inner, lines.laidOn}) {
-            const std::optional<uint32_t> from = outlineParticle(line[0]), to = outlineParticle(line[1]);
+        for (const std::array<Vec2, 3>& line : {lines.fold, lines.inner, lines.laidOn}) {
+            const std::optional<uint32_t> from = outlineParticle(line[0]), to = outlineParticle(line[2]);
             if (!from || !to || *from == *to) continue;
             uint32_t last = *from;
-            for (const Vec2& point : spreadAlong({mesh.points[*from], mesh.points[*to]}, piecesOf(length(line[1] - line[0]), d))) {
+            const auto runTo = [&](Vec2 end, bool endIsNew) {
+                for (const Vec2& point : spreadAlong({mesh.points[last], end}, piecesOf(length(end - mesh.points[last]), d))) {
+                    const auto next = static_cast<uint32_t>(mesh.points.size());
+                    mesh.points.push_back(point);
+                    folds.push_back({last, next});
+                    last = next;
+                }
+                if (!endIsNew) return;
                 const auto next = static_cast<uint32_t>(mesh.points.size());
-                mesh.points.push_back(point);
+                mesh.points.push_back(end);
                 folds.push_back({last, next});
                 last = next;
-            }
+            };
+            const bool hip = length(line[1] - line[0]) > 0.3 * d && length(line[2] - line[1]) > 0.3 * d;
+            if (hip) runTo(line[1], true);
+            runTo(mesh.points[*to], false);
             folds.push_back({last, *to});
         }
     }
@@ -606,7 +631,7 @@ ClothMesh meshOf(const Document& doc, const Result& shapes, MeshSettings setting
     std::vector<PanelId> refused;   // too large by their own outlines
     std::vector<EdgeKey> closed;    // the edges that end where they start
     for (const PanelResult& result : shapes.panels) {
-        outlines.push_back(outlineOf(result.pattern, distanceOf(doc, result.panel, settings.particleDistance)));
+        outlines.push_back(outlineOf(result.pattern, distanceOf(doc, result.panel, result.pattern, settings.particleDistance)));
         if (tooLongToMesh(outlines.back())) refused.push_back(result.panel);
         for (const OutlineEdge& side : outlines.back().edges)
             if (side.closed) closed.push_back({result.panel, side.edge->name});

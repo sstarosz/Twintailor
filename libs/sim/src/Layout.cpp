@@ -127,36 +127,35 @@ private:
     double lowest_, step_ = 1.0;
 };
 
-// A flat point as the panel is worn with its pleats in: where it lies, and how far
-// behind the face. Each pleat is pressed at the pleated edge, its cloth laid back
-// under the face a layer `gap` behind it and forward again two layers behind; it
-// opens evenly towards the side across, where it lies flat. In between its cloth
-// stands behind the face: from the visible fold to the inner fold, which is as deep
-// as the pleat's cloth lets it be, and on to where the fold is laid on, which comes
-// forward to the face as the pleat opens. What lies past a pleat closes up by as
-// much as the pleat hides there. The last pleat is folded first, so each earlier
-// one finds the point where the flat panel has it.
-struct Laid {
-    Vec2 at;
-    double behind = 0.0;
-};
-Laid laidFolded(const std::vector<Pleat>& pleats, Vec2 flat, double gap) {
+} // namespace
+
+PleatHere pleatHere(const Pleat& pleat, Vec2 point) {
+    if (length(pleat.end - pleat.start) < 1e-9) return {};
+    const Vec2 along = normalized(pleat.end - pleat.start);
+    const Vec2 inward = leftOf(along) * (dot(leftOf(along), pleat.farStart - pleat.start) < 0.0 ? -1.0 : 1.0);
+    const double down = dot(point - pleat.start, inward), hipDown = dot(pleat.hipStart - pleat.start, inward);
+    const double share = hipDown > 1e-9 ? std::clamp(down / hipDown, 0.0, 1.0) : 1.0;
+    const Vec2 from = pleat.start + (pleat.hipStart - pleat.start) * share, to = pleat.end + (pleat.hipEnd - pleat.end) * share;
+    return {along, dot(to - from, along), dot(point - from, along), share, down, dot(pleat.farStart - pleat.start, inward), hipDown > 1e-9};
+}
+
+Laid laidFolded(std::span<const Pleat> pleats, Vec2 flat, double gap) {
     Laid laid{flat};
     for (const Pleat& pleat : pleats | std::views::reverse) {
-        const double wide = length(pleat.end - pleat.start), reach = length(pleat.farStart - pleat.start);
-        if (wide < 1e-9) continue;
-        const Vec2 along = normalized(pleat.end - pleat.start);
-        const double u = dot(laid.at - pleat.start, along);
-        if (u <= 0.0) continue;
-        // How far open it is here, and so how wide it shows: shut at the pleated edge, flat across.
-        const double open = reach > 1e-9 ? std::clamp(dot(laid.at - pleat.start, pleat.farStart - pleat.start) / (reach * reach), 0.0, 1.0) : 1.0;
-        const double depth = wide / 2.0, shows = wide * open;
+        const PleatHere here = pleatHere(pleat, laid.at);
+        const Vec2 along = here.along;
+        const double wide = here.wide, u = here.from;
+        if (wide < 1e-9 || u <= 0.0) continue;
+        // How far open it is here, and so how wide it shows: fitted to the hips by a hip line, it is
+        // pressed shut all the way down; else shut at the pleated edge and flat across.
+        const double open = here.fitted ? 0.0 : here.reach > 1e-9 ? std::clamp(here.down / here.reach, 0.0, 1.0) : 1.0;
+        const double depth = wide / 2.0, shows = wide * open, layer = here.fitted ? pressedLayer : gap;
         if (u >= wide) {
             laid.at = laid.at - along * (wide - shows);
             continue;
         }
         // Across the pleat, as if its fold were at its start: along it and behind the face (negative).
-        const Vec2 fold{0.0, 0.0}, on{shows, -2.0 * gap * (1.0 - open)};
+        const Vec2 fold{0.0, 0.0}, on{shows, -2.0 * layer * (1.0 - open)};
         const double apart = std::max(length(on - fold), 1e-12);
         const double deep = std::sqrt(std::max(0.0, depth * depth - apart * apart / 4.0));
         const Vec2 inner = (fold + on) * 0.5 + Vec2{on.y, -on.x} * (deep / apart);  // back, and away from where it is laid on
@@ -168,8 +167,6 @@ Laid laidFolded(const std::vector<Pleat>& pleats, Vec2 flat, double gap) {
     }
     return laid;
 }
-
-} // namespace
 
 Vec2 onTable(const Panel& panel, Vec2 own) { return turned(own, panel.angle) + panel.at; }
 
@@ -319,8 +316,10 @@ std::vector<Vec3> arrangedPanel(const Arrangement& in, const PanelMesh& flat) {
     if (pleated) centre.x = box.middle().x;
     const double widest = rows ? rows->widest() : width;
     // How far the rows share one upright axis: not at all when barely bent, so
-    // that the front stays flat, and wholly when wrapped all the way round.
-    const double shared = std::min(1.0, in.wrap * in.wrap / (360.0 * 360.0));
+    // that the front stays flat, and wholly when wrapped all the way round. A
+    // pleated panel's rows always share it: a skirt goes round the body at every
+    // height, narrow at the waist and wide at the hips.
+    const double shared = pleated ? 1.0 : std::min(1.0, in.wrap * in.wrap / (360.0 * 360.0));
     const Orientation orientation(in);
 
     std::vector<Vec3> positions;
