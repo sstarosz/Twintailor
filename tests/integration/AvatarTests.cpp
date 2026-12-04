@@ -636,3 +636,49 @@ TEST_CASE("on the project's avatar the way along the front of the thigh from the
     REQUIRE(down);
     EXPECT(down->length > along->length + 30.0, "on through the knee to the ankle it is longer by the shin");
 }
+
+// #232
+TEST_CASE("a pleated skirt sewn to a waistband sews shut on the avatar, its pleats folded at the waist")
+{
+    // The school skirt on the avatar's 72 cm waist: one piece with 24 knife pleats hiding 2 x 3 cm,
+    // so 216 cm of cloth, closed at the back and sewn to a waistband closed at the back too.
+    Document doc;
+    const PanelId band = doc.add(Panel{.name = "band"});
+    const OpRef<Rect> bandRect = doc.add(band, Rect{.width = 72_cm, .height = 4_cm});
+    const PanelId skirt = doc.add(Panel{.name = "skirt"});
+    const OpRef<Rect> s = doc.add(skirt, Rect{.width = 72_cm, .height = 45_cm});
+    doc.add(skirt, Pleats{.edge = s.top(), .count = Expr(24.0), .depth = 3_cm});
+    doc.add(Seam::between({band, bandRect.left()}, {band, bandRect.right()}));
+    doc.add(Seam::between({skirt, s.left()}, {skirt, s.right()}));
+    doc.add(Seam::between({band, bandRect.bottom()}, {skirt, s.top()}));
+    doc.arrange(band, Arrangement{.placed = true, .at = {0, 106, 72.0 / (2 * pi)}, .wrap = 350});
+    // Wrapped all the way round, every height of it goes round one axis, put in the middle of the body: the
+    // hem, where the pleats lie open, is 216 cm round.
+    doc.arrange(skirt, Arrangement{.placed = true, .at = {0, 80, 216.0 / (2 * pi) + 3}, .wrap = 360});
+    const Result shapes = evaluate(doc);
+    REQUIRE(shapes.ok());
+    const ClothMesh mesh = meshOf(doc, shapes, {.particleDistance = 1.5_cm});
+    Cloth cloth(mesh, arranged(doc, mesh));
+    const Body& body = project::avatar();
+    const auto widestStitch = [&] {
+        double widest = 0.0;
+        for (const Stitch& stitch : mesh.stitches)
+            widest = std::max(widest, length(cloth.positions()[stitch.panelA][stitch.pointA] - cloth.positions()[stitch.panelB][stitch.pointB]));
+        return widest;
+    };
+    const auto deepest = [&] {
+        double nearest = 1e9;
+        for (const auto& panel : cloth.positions())
+            for (const Vec3& p : panel) nearest = std::min(nearest, distanceTo(body, p));
+        return nearest;
+    };
+    std::printf("      placed: widest stitch %.2f cm, nearest to the body %.2f cm\n", widestStitch(), deepest());
+    run(cloth, body, 6.0);
+    double hem = 1e9;
+    for (const Vec3& p : cloth.positions()[1]) hem = std::min(hem, p.y);
+    std::printf("      pleated skirt: widest stitch %.2f cm, nearest to the body %.2f cm, hem at y %.1f, stretch %.1f%%\n", widestStitch(), deepest(), hem,
+                100 * worstStretch(mesh, cloth.positions()));
+    EXPECT((cloth.sound() && !cloth.sewing()), "the sewing is over");
+    EXPECT(widestStitch() < 1.0, "every stitch closes, the band's to the folded tops too");
+    EXPECT(deepest() > 0.15, "no particle is inside the body");
+}

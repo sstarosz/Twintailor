@@ -250,7 +250,7 @@ TEST_CASE("a panel that narrows by more than a centimetre in each centimetre, as
     EXPECT(offOneRadius(skirt, ring, 180.0) < 1e-9, "a ring");
 }
 
-TEST_CASE("a pleated panel is laid folded: each pleat's cloth behind its face, and the panel as wide as it is worn")
+TEST_CASE("a pleated panel is laid with its pleats pressed at the pleated edge and opening to lie flat at the side across")
 {
     Document doc;
     const PanelId panel = doc.add(Panel{.name = "skirt", .at = {30, 50}});
@@ -259,17 +259,31 @@ TEST_CASE("a pleated panel is laid folded: each pleat's cloth behind its face, a
     const ClothMesh cloth = meshOf(doc, evaluate(doc), {.particleDistance = 1_cm});
     const PanelMesh& mesh = cloth.panels[0];
     const Placement placed = arranged(doc, cloth);
-    double low = placed[0][0].x, high = low;
-    bool faces = true, behind = true;
+    // How wide the panel is at a height of the flat panel, and whether every particle there is at the face.
+    const auto across = [&](double y) {
+        double low = 1e9, high = -1e9;
+        bool flat = true;
+        for (std::size_t i = 0; i < placed[0].size(); ++i)
+            if (std::abs(mesh.points[i].y - y) < 1e-9) {
+                low = std::min(low, placed[0][i].x);
+                high = std::max(high, placed[0][i].x);
+                flat = flat && std::abs(placed[0][i].z - unarrangedDistance) < 1e-9;
+            }
+        return std::pair{high - low, flat};
+    };
+    bool behind = true, faces = true;
     for (std::size_t i = 0; i < placed[0].size(); ++i) {
-        low = std::min(low, placed[0][i].x);
-        high = std::max(high, placed[0][i].x);
-        const double flat = mesh.points[i].x;
-        const bool folded = (flat > 12.0 + 1e-9 && flat < 18.0 - 1e-9) || (flat > -6.0 + 1e-9 && flat < 0.0 - 1e-9);
-        if (folded) behind = behind && placed[0][i].z < unarrangedDistance - mesh.layerGap / 2.0;
-        else if (flat < 12.0 - 1e-9 && flat > 0.0 + 1e-9) faces = faces && std::abs(placed[0][i].z - unarrangedDistance) < 1e-9;
+        const Vec2 flat = mesh.points[i];
+        const bool hidden = (flat.x > 12.0 + 1e-9 && flat.x < 18.0 - 1e-9) || (flat.x > -6.0 + 1e-9 && flat.x < 0.0 - 1e-9);
+        if (hidden && flat.y > 1e-9) behind = behind && placed[0][i].z < unarrangedDistance - 1e-6;
+        if (!hidden) faces = faces && std::abs(placed[0][i].z - unarrangedDistance) < 1e-9;
     }
-    EXPECT_NEAR((high - low), (24.0), "36 cm of cloth with two pleats 3 cm deep is 24 cm wide as worn");
-    EXPECT(behind, "the cloth of each pleat lies behind the face");
-    EXPECT(faces, "the face between the pleats is where the panel stands");
+    const auto [top, pressed] = across(20.0);
+    const auto [bottom, flatAcross] = across(0.0);
+    EXPECT_NEAR((top), (24.0), "at the pleated edge 36 cm of cloth with two pleats 3 cm deep is 24 cm wide, as worn");
+    EXPECT((!pressed), "its pleats' cloth is behind the face there");
+    EXPECT_NEAR((bottom), (36.0), "at the side across the pleats are open: it is as wide as the cloth");
+    EXPECT((flatAcross), "and flat");
+    EXPECT(behind, "in between, each pleat's cloth stands behind the face");
+    EXPECT(faces, "the faces between the pleats are where the panel stands");
 }

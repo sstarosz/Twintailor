@@ -69,10 +69,11 @@ constexpr double forgiven = 1.0;  // cm of width by which a short stretch may ch
 // for bending each height about a radius of its own. A panel whose width changes
 // faster, as at a neckline, a sleeve's cap, a slanted edge or round a circle, has
 // no rows: bending its narrow part tighter would curl it into whatever it is
-// wrapped round.
+// wrapped round. A pleated panel, laid with its pleats opening, may widen as fast
+// as they open (`steep`): it is a cone, narrow where the pleats are shut.
 class Rows {
 public:
-    Rows(const PanelMesh& mesh, const Bounds& box) : lowest_(box.min.y) {
+    Rows(const PanelMesh& mesh, const Bounds& box, bool steep) : lowest_(box.min.y) {
         const double height = box.max.y - box.min.y;
         const auto count = static_cast<std::size_t>(std::clamp(height / rowEvery, 1.0, 400.0)) + 1;
         step_ = height / static_cast<double>(count - 1);
@@ -95,6 +96,7 @@ public:
             }
             rows_.push_back({(left + right) / 2, right - left});
         }
+        if (steep) return;
         // Each row made as wide as a gentle taper from every other row would have it: one
         // that has to be widened by more than is forgiven shows that the panel is not gentle.
         std::vector<Row> eased = rows_;
@@ -125,33 +127,44 @@ private:
     double lowest_, step_ = 1.0;
 };
 
-// A flat point as the panel is worn with its pleats folded: where it lies, and how
-// many layers of cloth behind the face. Each pleat's cloth goes back under the face
-// from its visible fold to its inner fold, one layer behind, then forward again to
-// where the fold is laid, two layers behind; what lies past a pleat closes up by it.
-// The last pleat is folded first, so each earlier one finds the point where the
-// flat panel has it.
+// A flat point as the panel is worn with its pleats in: where it lies, and how far
+// behind the face. Each pleat is pressed at the pleated edge, its cloth laid back
+// under the face a layer `gap` behind it and forward again two layers behind; it
+// opens evenly towards the side across, where it lies flat. In between its cloth
+// stands behind the face: from the visible fold to the inner fold, which is as deep
+// as the pleat's cloth lets it be, and on to where the fold is laid on, which comes
+// forward to the face as the pleat opens. What lies past a pleat closes up by as
+// much as the pleat hides there. The last pleat is folded first, so each earlier
+// one finds the point where the flat panel has it.
 struct Laid {
     Vec2 at;
-    int behind = 0;
+    double behind = 0.0;
 };
-Laid laidFolded(const std::vector<Pleat>& pleats, Vec2 flat) {
+Laid laidFolded(const std::vector<Pleat>& pleats, Vec2 flat, double gap) {
     Laid laid{flat};
     for (const Pleat& pleat : pleats | std::views::reverse) {
-        const double wide = length(pleat.end - pleat.start);
+        const double wide = length(pleat.end - pleat.start), reach = length(pleat.farStart - pleat.start);
         if (wide < 1e-9) continue;
         const Vec2 along = normalized(pleat.end - pleat.start);
-        const double u = dot(laid.at - pleat.start, along), depth = wide / 2.0;
+        const double u = dot(laid.at - pleat.start, along);
         if (u <= 0.0) continue;
+        // How far open it is here, and so how wide it shows: shut at the pleated edge, flat across.
+        const double open = reach > 1e-9 ? std::clamp(dot(laid.at - pleat.start, pleat.farStart - pleat.start) / (reach * reach), 0.0, 1.0) : 1.0;
+        const double depth = wide / 2.0, shows = wide * open;
         if (u >= wide) {
-            laid.at = laid.at - along * wide;
-        } else if (pleat.foldAtStart) {  // the fold at the start: back to before it, then forward to it
-            laid.at = laid.at - along * (u < depth ? 2.0 * u : wide);
-            laid.behind += u < depth ? 1 : 2;
-        } else {  // the fold at the end: on under the face after it, then back to it
-            laid.at = laid.at - along * (u < depth ? 0.0 : 2.0 * u - wide);
-            laid.behind += u < depth ? 2 : 1;
+            laid.at = laid.at - along * (wide - shows);
+            continue;
         }
+        // Across the pleat, as if its fold were at its start: along it and behind the face (negative).
+        const Vec2 fold{0.0, 0.0}, on{shows, -2.0 * gap * (1.0 - open)};
+        const double apart = std::max(length(on - fold), 1e-12);
+        const double deep = std::sqrt(std::max(0.0, depth * depth - apart * apart / 4.0));
+        const Vec2 inner = (fold + on) * 0.5 + Vec2{on.y, -on.x} * (deep / apart);  // back, and away from where it is laid on
+        const double fromFold = pleat.foldAtStart ? u : wide - u;
+        const Vec2 across = fromFold < depth ? fold + (inner - fold) * (fromFold / depth) : inner + (on - inner) * ((fromFold - depth) / depth);
+        const double worn = pleat.foldAtStart ? across.x : shows - across.x;
+        laid.at = laid.at - along * (u - worn);
+        laid.behind -= across.y;
     }
     return laid;
 }
@@ -277,27 +290,33 @@ Vec3 Motion::turned(Vec3 direction) const { return Orientation(after).applied(Or
 Vec3 Motion::operator()(Vec3 point) const { return turned(point - before.at) + after.at; }
 
 std::vector<Vec3> arrangedPanel(const Arrangement& in, const PanelMesh& flat) {
-    // A pleated panel is laid as it is worn, its pleats folded under their faces.
+    // A pleated panel is laid as it is worn, its pleats pressed at the pleated edge and opening across.
+    const bool pleated = !flat.pleats.empty();
     PanelMesh folded;
     std::vector<double> behind(flat.points.size(), 0.0);
-    if (!flat.pleats.empty()) {
+    if (pleated) {
         folded = flat;
         for (std::size_t i = 0; i < flat.points.size(); ++i) {
-            const Laid laid = laidFolded(flat.pleats, flat.points[i]);
+            const Laid laid = laidFolded(flat.pleats, flat.points[i], flat.layerGap);
             folded.points[i] = laid.at;
-            behind[i] = laid.behind * flat.layerGap;
+            behind[i] = laid.behind;
         }
-        folded.anchor = laidFolded(flat.pleats, flat.anchor).at;
+        folded.anchor = laidFolded(flat.pleats, flat.anchor, flat.layerGap).at;
     }
-    const PanelMesh& mesh = flat.pleats.empty() ? flat : folded;
+    const PanelMesh& mesh = pleated ? folded : flat;
     const Bounds box = bounds(mesh.points).value_or(Bounds{});
-    const Vec2 centre = mesh.anchor;
+    Vec2 centre = mesh.anchor;
     const double width = box.max.x - box.min.x, height = box.max.y - box.min.y;
     const double wrap = radians(in.wrap);
     const bool bent = std::abs(wrap) > 1e-6 && width > 1e-9;
     std::optional<Rows> rows;
-    if (bent && height > 1e-6) rows.emplace(mesh, box);
+    if ((bent || pleated) && height > 1e-6) rows.emplace(mesh, box, pleated);
     if (rows && rows->empty()) rows.reset();
+    // A pleated panel's pleats open to both sides evenly: each height of it is laid about its own
+    // middle, and the anchor gives only the height. Where the anchor lies worn depends on how the
+    // pleats fold, so it would put the panel off its middle.
+    const auto middleOf = [&](double y) { return pleated && rows ? rows->at(y).middle : centre.x; };
+    if (pleated) centre.x = box.middle().x;
     const double widest = rows ? rows->widest() : width;
     // How far the rows share one upright axis: not at all when barely bent, so
     // that the front stays flat, and wholly when wrapped all the way round.
@@ -311,12 +330,12 @@ std::vector<Vec3> arrangedPanel(const Arrangement& in, const PanelMesh& flat) {
         // Flat, about the panel's anchor; then bent around an upright axis behind it. A panel
         // that tapers gently has each height bent as far round as its widest one. Cloth folded
         // under the face lies behind it, nearer the axis.
-        Vec3 p{point.x - centre.x, point.y - centre.y, -behind[i]};
+        Vec3 p{point.x - middleOf(point.y), point.y - centre.y, -behind[i]};
         if (bent) {
             const Row row = rows ? rows->at(point.y) : Row{centre.x, width};
             const double radius = std::max(row.width, 1e-3) / wrap;
             const double axis = radius + (widest / wrap - radius) * shared;  // how far behind the front
-            const double angle = (row.middle - centre.x) / axis + (point.x - row.middle) / radius;
+            const double angle = (row.middle - middleOf(point.y)) / axis + (point.x - row.middle) / radius;
             const double round = radius - behind[i];
             p = {round * std::sin(angle), p.y, round * std::cos(angle) - axis};
         }
