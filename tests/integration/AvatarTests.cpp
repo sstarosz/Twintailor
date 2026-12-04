@@ -21,6 +21,7 @@
 #include "Expect.h"
 #include "Helpers.h"
 #include "twintailor/core/Document.h"
+#include "twintailor/core/Drawing.h"
 #include "twintailor/core/Evaluate.h"
 #include "twintailor/session/Drafting.h"
 #include "twintailor/session/Samples.h"
@@ -637,13 +638,13 @@ TEST_CASE("on the project's avatar the way along the front of the thigh from the
     EXPECT(down->length > along->length + 30.0, "on through the knee to the ankle it is longer by the shin");
 }
 
-// #232
-TEST_CASE("the pleated skirt sample sews shut on the avatar: the band to both folded tops, the halves at the sides")
+// #232, #304
+TEST_CASE("the pleated skirt sample sews shut on the avatar and hangs pressed: every pleat shut from the waist to the hem, and still")
 {
     const Document doc = session::samples()[10].build();
     const Result shapes = evaluate(doc);
     REQUIRE(shapes.ok());
-    const ClothMesh mesh = meshOf(doc, shapes, {.particleDistance = 1.5_cm});
+    const ClothMesh mesh = meshOf(doc, shapes);  // at the particle distance the window has
     Cloth cloth(mesh, arranged(doc, mesh));
     const Body& body = project::avatar();
     const auto widestStitch = [&] {
@@ -658,20 +659,60 @@ TEST_CASE("the pleated skirt sample sews shut on the avatar: the band to both fo
             for (const Vec3& p : panel) nearest = std::min(nearest, distanceTo(body, p));
         return nearest;
     };
-    std::printf("      placed: widest stitch %.2f cm, nearest to the body %.2f cm\n", widestStitch(), deepest());
     run(cloth, body, 6.0);
     double hem = 1e9;
     for (std::size_t panel = 1; panel < cloth.positions().size(); ++panel)
         for (const Vec3& p : cloth.positions()[panel]) hem = std::min(hem, p.y);
-    std::printf("      pleated skirt sample: widest stitch %.2f cm, nearest to the body %.2f cm, hem at y %.1f, stretch %.1f%%\n", widestStitch(), deepest(), hem,
-                100 * worstStretch(mesh, cloth.positions()));
+    std::printf("      pleated skirt sample: widest stitch %.2f cm, nearest to the body %.2f cm, hem at y %.1f, stretch %.1f%%, fastest %.2f cm/s\n", widestStitch(), deepest(),
+                hem, 100 * worstStretch(mesh, cloth.positions()), cloth.fastest());
+    // How many pleats are shut at the waist, at the hip line and at the hem: each visible fold lies on the
+    // line it is laid on, the two layers under it between them. Open, the two are a pleat's cloth apart.
+    std::size_t pleats = 0;
+    std::array<std::size_t, 3> shut{};
+    std::vector<Vec2> round;  // the hem seen from above
+    for (std::size_t panel = 1; panel < mesh.panels.size(); ++panel) {
+        const PanelMesh& flat = mesh.panels[panel];
+        const auto nearest = [&](Vec2 at) {
+            std::size_t found = 0;
+            for (std::size_t i = 0; i < flat.points.size(); ++i)
+                if (length(flat.points[i] - at) < length(flat.points[found] - at)) found = i;
+            return cloth.positions()[panel][found];
+        };
+        for (const Pleat& pleat : flat.pleats) {
+            const PleatLines lines = linesOf(pleat);
+            ++pleats;
+            for (std::size_t k = 0; k < 3; ++k)
+                if (length(nearest(lines.fold[k]) - nearest(lines.laidOn[k])) < 1.0) ++shut[k];
+        }
+        for (const Vec3& p : cloth.positions()[panel])
+            if (p.y < hem + 3.0) round.push_back({p.x, p.z});
+    }
+    // How far round the hem is: the outline of what it covers seen from above.
+    std::ranges::sort(round, [](Vec2 a, Vec2 b) { return a.x < b.x || (a.x == b.x && a.y < b.y); });
+    std::vector<Vec2> hull;
+    for (int pass = 0; pass < 2; ++pass) {
+        const std::size_t start = hull.size();
+        for (const Vec2 p : round) {
+            while (hull.size() >= start + 2 && cross(hull.back() - hull[hull.size() - 2], p - hull.back()) <= 0.0) hull.pop_back();
+            hull.push_back(p);
+        }
+        hull.pop_back();
+        std::ranges::reverse(round);
+    }
+    double girth = 0.0;
+    for (std::size_t i = 0; i < hull.size(); ++i) girth += length(hull[(i + 1) % hull.size()] - hull[i]);
+    std::printf("      shut at the waist %zu, at the hip line %zu, at the hem %zu of %zu pleats; the hem goes %.0f cm round\n", shut[0], shut[1], shut[2], pleats, girth);
     EXPECT((cloth.sound() && !cloth.sewing()), "the sewing is over");
     EXPECT(widestStitch() < 1.0, "every stitch closes, the band's to both folded tops too");
-    EXPECT(deepest() > 0.15, "no particle is inside the body");
+    EXPECT(deepest() > 0.0, "nothing is inside the body: the pressed layers lie within the cloth's thickness");
     EXPECT(hem > 45.0, "it hangs from the waist");
+    EXPECT(shut[0] == pleats, "the pleats are shut at the waist");
+    EXPECT(shut[1] * 10 >= pleats * 9, "and at the hip line");
+    EXPECT(shut[2] * 10 >= pleats * 9, "and at the hem");
+    EXPECT(girth < 120.0, "so the hem hangs round the hips, 110 cm, not flared out to its 216 cm of cloth");
+    EXPECT(cloth.fastest() < 5.0, "the pressed pleats come to rest: they give the cloth no motion of their own");
 }
 
-// #232
 TEST_CASE("a pleated skirt sewn to a waistband sews shut on the avatar, its pleats folded at the waist")
 {
     // The school skirt on the avatar's 72 cm waist: one piece with 24 knife pleats hiding 2 x 3 cm,

@@ -1,7 +1,7 @@
 # 0064. Pleats widen a panel along a straight edge
 
 **Date:** 4 December 2026, with the owner
-**Issues/PRs:** #232
+**Issues/PRs:** #232, #304
 
 ## Context
 
@@ -26,6 +26,14 @@ and the band had to be sewn to every top: twelve panels and twelve seams for one
   each pleat lies pressed flat, its hidden cloth behind the face; it opens evenly until it lies flat at the
   side across. Each height is laid about its own middle. The mesh has particles along every fold, so no
   triangle lies across one.
+- **A hip line fits pleats to the hips**: two more numbers, how far down it is and how wide the panel is
+  there with its pleats folded. The pleats grow shallower in a straight line down to it and stay so to the
+  side across; their lines bend there. The card on the table asks for both, under the count and the depth.
+- **Pleats with a hip line are pressed in 3D**, shut from the pleated edge to the side across. The cloth
+  hidden under a pleat's face is not cloth of its own in the simulation: each hidden particle follows the
+  face triangle it lies under when the pleat is folded, one layer (1 mm) behind it, and gives it its weight.
+  The links that reach it pull on that face, so what hangs from the pleat is carried by it; links that cross
+  a pleat keep their length as it is folded. Cloth with a pleat under it bends as three layers do.
 
 ## Why
 
@@ -35,10 +43,18 @@ folded at the waist puts every stitch next to its place on the band, so the seam
 keeps the hidden cloth out of the body, since a hem with all its pleats pressed would be 72 cm round over
 hips of about 100.
 
+Pressing by following the face is the only way tried that holds: the cloth keeps layers apart by keeping
+particles apart, about a centimetre, while a pressed pleat is three layers within a few millimetres. Creases
+held at 180 degrees, and particles of the layers linked to each other, fought that distance and crumpled the
+cloth; finer particles made the cloth softer, and the skirt slid down. The ties measure to where a hidden
+particle is in its face, not behind it: measured behind it, they turned the face and fed the cloth motion it
+never lost.
+
 ## What we gave up
 
 - Pleats laid flat in 3D from the start were tried: the band then had to gather three times its length and
   tore. Pleats folded all the way down started inside the hips.
-- The pleats are not pressed below the seam: knife pleats open into a flare until a crease holds them
-  (#304).
+- Pleats without a hip line are not pressed below the seam: knife pleats open into a flare.
+- Pressed pleats never open: not where the skirt is tight, nor as the wearer moves. The hidden cloth does not
+  meet the body or other cloth.
 - Pleats of different depths, or on part of an edge, are separate panels.

@@ -171,7 +171,7 @@ the steps it needs are in.
 | 10 | **Darts:** a V into an edge, and a diamond inside a panel, as an operation and a tool. Their width and length are numbers or formulas | M | #100 |
 | 11 | **Curves and lines of several parts.** One edge shaped by a smooth curve through several points (an armhole, a neckline). Internal lines with free points and curves (lines between any two places, inside a panel too and from the end of another line, are in; arcs for lines, with a cut that leaves the curve, are in too; the distance between two points of the outline, typed on the table, is in too; free curves, sewing to a line, construction lines are next). A mirror across an internal line | M | #236, #235, #234 |
 | 12 | **A band along an edge:** a panel one of whose edges follows another panel's edge or edges, at a width: a collar stand, a waistband, a cuff, a placket, a lapel's facing. A band drawn by hand is sewn round a neckline or a waist with Sew several (step 23); the band made and sewn in one go is still to come | M | #233 |
-| 13 | **Done.** **Pleats:** knife and box pleats spread along a straight edge with the Pleats tool, their count, depth and way set on a card by the edge. The panel widens by the pleats, their folds are drawn, a seam on the edge sews it folded, and in 3D the pleats start pressed at the edge and open towards the side across ([decision 0064](docs/decisions/0064-pleats-widen-a-panel-along-a-straight-edge.md)) | M | #232 |
+| 13 | **Done.** **Pleats:** knife and box pleats spread along a straight edge with the Pleats tool, their count, depth and way set on a card by the edge. The panel widens by the pleats, their folds are drawn, a seam on the edge sews it folded, and in 3D the pleats start pressed at the edge and open towards the side across. A hip line fits them to the hips, and then they are pressed shut all the way down in 3D ([decision 0064](docs/decisions/0064-pleats-widen-a-panel-along-a-straight-edge.md)) | M | #232, #304 |
 | 14 | **Construction lines set by measurements:** waist, hip, bust and knee lines and the grain line, at heights in cm, with points put on them | L | #99 |
 | 15 | **Smaller operations:** a circle stretched one way is an ellipse; an arrow shows which way a panel will grow before a parameter changes it. A pen tool that draws an outline point by point, if step 0 shows that a rectangle and its points are not enough | M | #132, #231, #230 |
 
@@ -232,7 +232,7 @@ first and may push steps out.
 | 11 | The particle distance of all, or the selected, panels at once; dragging it does not mesh again on every move | S | #24, #23 |
 | 12 | Back to the start of the simulation with the pattern kept, easy to find | S | #136 |
 | 13 | The cloth's faults: one particle moving fast for ever; the trousers' widened ankle bunching between the legs; a panel changed on the table showing in 3D more slowly than it did | M | #206, #208, #221 |
-| 14 | Pleats that hold their folds in 3D (a crease along a line), and layers of cloth that stay apart (the targets of 0.2 worn together) | L | #304, #248 |
+| 14 | Layers of cloth that stay apart (the targets of 0.2 worn together), and pressed pleats that open a little where they are pulled | L | #248 |
 
 ### Seams, the window and taking a garment out
 

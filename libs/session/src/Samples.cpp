@@ -391,22 +391,28 @@ Document stockings() {
 
 // A school skirt with knife pleats all round: a front and a back, each half the waist when its
 // pleats are folded, 12 pleats 3 cm deep spread along its top, so 36 + 12 x 6 = 108 cm of cloth for
-// the avatar's 72 cm waist. A waistband as long as the waist, closed at the wearer's right side, is
-// sewn to both tops in one seam; it sews only the cloth that shows, the pleats folded at the seam.
-// The halves are sewn to each other at the sides, the back a copy of the front with the same
-// formulas. Each starts with its pleats pressed at the waist, opening towards the hem.
+// the avatar's 72 cm waist. A hip line 14 cm down fits them to the hips, 110 cm round, about 10 cm
+// more than the avatar's: there each half is 55 cm wide, each pleat about 2.2 cm deep, and so down to
+// the hem. The hip line is higher than the hips are, and the ease generous: the pleats widen straight
+// to it, and the avatar's belly and hips bulge out over a straight line from the waist to its widest. A
+// waistband as long as the waist, closed at the wearer's right side, is sewn to both tops in one seam;
+// it sews only the cloth that shows, the pleats folded at the seam. The halves are sewn to each other
+// at the sides, the back a copy of the front with the same formulas. Its pleats are pressed all the
+// way down.
 Document pleatedSkirt() {
     Document doc;
     const Param waist  = doc.add(Parameter{.name = "waist", .value = 72_cm});
     const Param length = doc.add(Parameter{.name = "skirt_length", .value = 45_cm});
     const Param pleats = doc.add(Parameter{.name = "pleats", .value = 12, .unit = Unit::None});
     const Param depth  = doc.add(Parameter{.name = "pleat_depth", .value = 3_cm});
+    const Param hips   = doc.add(Parameter{.name = "hips", .value = 110_cm});
+    const Param hipLine = doc.add(Parameter{.name = "hip_line", .value = 14_cm});
 
     const PanelId band = doc.add(Panel{.name = "waistband"});
     const OpRef<Rect> bandRect = doc.add(band, Rect{.width = waist, .height = 4_cm});
     const PanelId front = doc.add(Panel{.name = "skirt front"});
     const OpRef<Rect> frontRect = doc.add(front, Rect{.width = waist / 2, .height = length});
-    doc.add(front, Pleats{.edge = frontRect.top(), .count = pleats, .depth = depth});
+    doc.add(front, Pleats{.edge = frontRect.top(), .count = pleats, .depth = depth, .hipDown = hipLine, .hipWidth = hips / 2});
     const PanelCopy back = doc.copy(front, Panel{.name = "skirt back"});
     const OpRef<Rect> backRect = back[frontRect];
 
@@ -418,11 +424,15 @@ Document pleatedSkirt() {
                  .b = {SeamStretch::whole({front, frontRect.top()}, false), SeamStretch::whole({back, backRect.top()}, false)}});
 
     // The band round the waist, its middle at the wearer's left side, so that its ends meet at the right
-    // side, over the side seam. Each half wrapped half way round, its top's ends at the sides of the band.
+    // side, over the side seam.
     const double bandRadius = 72.0 / (2 * std::numbers::pi);
     doc.arrange(band, Arrangement{.placed = true, .at = {bandRadius, 106, 0}, .turn = 90, .wrap = 350});
-    doc.arrange(front, Arrangement{.placed = true, .at = {0, 80, 17.2}, .wrap = 180});
-    doc.arrange(back, Arrangement{.placed = true, .at = {0, 80, -17.2}, .turn = 180, .wrap = 180});
+    // Below the hip line a half is 55 cm wide, its pleats pressed. The hips are wider from side to side
+    // than a ring of 110 cm: each half starts bent less than half way round, 160 degrees about an axis
+    // that far behind its front, so that the body is inside the skirt, and sewing closes the sides.
+    const double hipRadius = 55.0 / (160.0 / 180.0 * std::numbers::pi);
+    doc.arrange(front, Arrangement{.placed = true, .at = {0, 80, hipRadius}, .wrap = 160});
+    doc.arrange(back, Arrangement{.placed = true, .at = {0, 80, -hipRadius}, .turn = 180, .wrap = 160});
     return doc;
 }
 

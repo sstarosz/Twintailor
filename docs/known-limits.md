@@ -210,10 +210,19 @@ What comes next is in the [roadmap](../ROADMAP.md).
   after the pleats, or a cut, may leave a pleat crossing another edge: the layer then shows a problem.
 - Every pleat of a layer has the same depth and turns the same way, spread evenly along the whole
   edge. Pleats on part of an edge, or of different depths, are separate panels sewn together.
-- In 3D the pleats are not pressed: they start folded at the pleated edge and open evenly towards the
-  side across, and the cloth then falls as it will, so knife pleats open into a flare below the seam.
-  A crease that holds them is to come (#304). Deep pleats lie close together behind the face at the
-  start and may touch each other.
+- Only pleats with a hip line are pressed in 3D. Without one they start folded at the pleated edge and
+  open evenly towards the side across, and the cloth then falls as it will, so knife pleats open into a
+  flare below the seam.
+- Pressed pleats stay shut all the way down, whatever pulls on them: they do not open a little below
+  the hips as real pleats do when the skirt is tight, or as the wearer walks. Give the hips some ease;
+  the sample has 10 cm.
+- From the pleated edge to the hip line the pleats widen in a straight line. A body that bulges out
+  over that line, as a belly and hips do between the waist and their widest, pushes the skirt up into
+  ridges: put the hip line higher, or make the width there larger.
+- The cloth hidden in a pressed pleat follows the face over it: it does not meet the body or other
+  cloth, a hand that takes hold of it holds the face, and above the hip line, where the pleats narrow,
+  it may be stretched by up to a third. It does not show. The first pleat by a side, deeper than the
+  face beside it, folds past the side seam in its own panel's plane, not round onto the next panel.
 - A pleated panel is placed by the middle of its width at each height; its anchor sets only the height.
 
 ## Placing panels

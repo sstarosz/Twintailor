@@ -49,7 +49,7 @@ TEST_CASE("the stockings sample is measured on the avatar: its girths are eased,
 }
 
 // #232
-TEST_CASE("the pleated skirt sample: each half is half the waist with its pleats folded, so 108 cm of cloth, and follows the waist")
+TEST_CASE("the pleated skirt sample: each half is half the waist with its pleats folded, so 108 cm of cloth, fitted to 110 cm hips, and follows the waist")
 {
     Document doc = session::samples()[10].build();
     const std::vector<PanelId> panels = doc.panels();
@@ -64,6 +64,9 @@ TEST_CASE("the pleated skirt sample: each half is half the waist with its pleats
     for (const PanelId half : {panels[1], panels[2]}) {
         EXPECT((std::abs(widthOf(shapes, half) - 108.0) < 1e-6), "each half is 36 cm and 12 pleats of 2 x 3 cm");
         EXPECT((shapes[half].pleats.size() == 12), "with its 12 pleats");
+        const Pleat& pleat = shapes[half].pleats.front();
+        EXPECT((std::abs(length(pleat.hipEnd - pleat.hipStart) - (108.0 - 55.0) / 12.0) < 1e-6 && std::abs(pleat.start.y - pleat.hipStart.y - 14.0) < 1e-6),
+               "14 cm down, at the hip line, each half is 55 cm wide: each pleat hides (108 - 55) / 12 cm there");
     }
     for (const Param parameter : doc.parameters())
         if (doc.get(parameter).name == "waist") doc.set(parameter, 66_cm);

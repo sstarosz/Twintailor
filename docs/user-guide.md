@@ -178,11 +178,19 @@ length. With no edge selected, Measure is the tape for the body (above).
   same numbers, which can be formulas, and the kind. Each pleat runs straight across the panel to
   the side across, which must be a straight edge parallel to the pleated one. A seam on the pleated
   edge sews only what shows: a 66 cm waistband sews to two pleated tops of 33 cm each, every pleat
-  folded at the seam. In 3D a pleated panel starts with its pleats pressed flat at the pleated edge,
-  their hidden cloth behind the face, opening evenly until they lie flat at the side across.
+  folded at the seam.
+  For a skirt, the card's second row fits the pleats to the hips: how far down the hip line is and
+  how wide the panel is there with its pleats folded. The pleats grow shallower down to the hip line,
+  where the panel is that wide, and stay so to the hem; their lines bend there. A front 33 cm at the
+  waist with 12 pleats 3 cm deep, 18 cm down and 45 cm wide there: each pleat hides (105 - 45) / 12 =
+  5 cm there, 2.5 cm deep. With a hip line the pleats are pressed in 3D: shut from the waist to the
+  hem, the cloth under each face lying against it, and they stay so as the cloth moves. With none
+  (0 cm down) a pleated panel starts with its pleats pressed flat at the pleated edge, opening evenly
+  until they lie flat at the side across, and then falls as it will.
   The Pleated skirt sample (File > Samples) is made this way: a front and a back, each half the
-  waist with 12 knife pleats 3 cm deep, sewn at the sides, and one waistband sewn to both tops.
-  Change `waist`, `pleats` or `pleat_depth` in Parameters and both halves and the band follow.
+  waist with 12 knife pleats 3 cm deep, fitted to 110 cm hips 14 cm down, sewn at the sides, and one
+  waistband sewn to both tops. Change `waist`, `pleats`, `pleat_depth`, `hips` or `hip_line` in
+  Parameters and both halves and the band follow.
 - **Parameters and formulas**: `waist / 4 + ease`, with limits per field, and
   the lengths measured on the body ("Measuring the body" above);
   an edit that would break something is refused and says why. A name too long
