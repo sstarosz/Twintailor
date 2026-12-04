@@ -159,5 +159,5 @@ TEST_CASE("which way pleats turn is set by a command; box pleats wider than thei
     REQUIRE(editor.run(SetPleatKind{pleats, Pleats::Kind::TowardsEnd}));
     REQUIRE(editor.run(SetField{OperationField{pleats, FieldId{1}}, Expr(4_cm)}));
     const auto refused = editor.run(SetPleatKind{pleats, Pleats::Kind::Box});
-    EXPECT((!refused && refused.error().find("shallower") != std::string::npos && editor.document().get(pleats).kind == Pleats::Kind::TowardsEnd), "boxes 8 cm wide in 6 cm of room are refused, saying to make them shallower");
+    EXPECT((!refused && refused.error().find("make them 0.5 to 2.5 cm deep") != std::string::npos && editor.document().get(pleats).kind == Pleats::Kind::TowardsEnd), "boxes 8 cm wide in 6 cm of room are refused, saying which depths fit");
 }

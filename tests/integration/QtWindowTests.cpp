@@ -7659,3 +7659,42 @@ TEST_CASE("the Pleats tool pleats the edge clicked; its card on the table sets t
     emit kind->activated(2);
     EXPECT((w.doc().get(OpRef<Pleats>(w.doc().operations(front).back())).kind == Pleats::Kind::Box), "the Attribute Editor makes them box pleats too");
 }
+
+TEST_CASE("a pleat kind that is refused leaves the Kind list on the kind the pleats have, and the help line says which depths fit", "[qt]")
+{
+    Window w;
+    std::optional<std::size_t> sample;
+    for (std::size_t i = 0; i < session::samples().size(); ++i)
+        if (std::string_view(session::samples()[i].name).ends_with("Pleated skirt")) sample = i;
+    REQUIRE(sample.has_value());
+    w.window.openSample(*sample);
+    std::optional<PanelId> front;
+    for (const PanelId panel : w.doc().panels())
+        if (w.doc().get(panel).name == "skirt front") front = panel;
+    REQUIRE(front.has_value());
+    OpId pleats{};
+    for (const OpId op : w.doc().operations(*front))
+        if (std::holds_alternative<Pleats>(w.doc().get(op))) pleats = op;
+    w.window.select(*front);
+    settle(w);
+    const auto kindList = [&] {
+        auto* list = w.window.attributes()->findChild<QComboBox*>("pleatKind");
+        REQUIRE(list != nullptr);
+        return list;
+    };
+    QComboBox* list = kindList();
+    REQUIRE(list->currentIndex() == static_cast<int>(Pleats::Kind::TowardsEnd));
+    list->setCurrentIndex(static_cast<int>(Pleats::Kind::Box));  // as a click on "box" does
+    emit list->activated(static_cast<int>(Pleats::Kind::Box));
+    settle(w);
+    EXPECT((std::get<Pleats>(w.doc().get(pleats)).kind == Pleats::Kind::TowardsEnd), "12 box pleats 3 cm deep do not fit the sample's 36 cm: refused");
+    EXPECT((kindList()->currentIndex() == static_cast<int>(Pleats::Kind::TowardsEnd)), "and the Kind list shows the knife pleats the skirt still has");
+    EXPECT((w.window.helpLine().contains("make them 0.9 to 1 cm deep")), "the help line says which depths fit box pleats");
+
+    QWidget* card = w.window.attributes()->findChild<QWidget*>(QString("layer%1").arg(pleats.value));
+    REQUIRE(card != nullptr);
+    auto* name = card->findChild<QPushButton*>("layerName");
+    REQUIRE(name != nullptr);
+    const QImage shown = name->icon().pixmap(16, 16).toImage();
+    EXPECT((shown == w.window.shelf()->action(Tool::Pleats)->icon().pixmap(16, 16).toImage()), "the Pleats layer has the Pleats tool's icon");
+}

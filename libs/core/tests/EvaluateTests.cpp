@@ -1507,6 +1507,42 @@ TEST_CASE("a seam sews a pleated edge as it is folded: only what shows")
     EXPECT((foldedAway(skirt, skirt.edge(rect.left())).empty()), "a side does not");
 }
 
+TEST_CASE("a problem the depth can mend says which depths fit, and they do")
+{
+    // The pleated skirt sample's front: half a 72 cm waist, fitted to 110 cm hips 14 cm down.
+    Document doc;
+    const PanelId panel = doc.add(Panel{.name = "skirt front"});
+    const OpRef<Rect> rect = doc.add(panel, Rect{.width = 36_cm, .height = 45_cm});
+    const OpRef<Pleats> pleats = doc.add(panel, Pleats{.edge = rect.top(), .count = 12, .depth = 3_cm, .hipDown = 14_cm, .hipWidth = 55_cm, .kind = Pleats::Kind::Box});
+    const auto problem = [&] {
+        const Result result = evaluate(doc);
+        for (const Error& error : result.errors)
+            if (error.where == decltype(error.where)(pleats)) return error.message;
+        return std::string();
+    };
+    EXPECT((problem().find("make them 0.9 to 1 cm deep") != std::string::npos), "12 box pleats 3 cm deep do not fit, and the problem says 0.9 to 1 cm do");
+    for (const double depth : {0.9, 1.0}) {
+        doc.set(pleats, &Pleats::depth, Expr(depth));
+        EXPECT((problem().empty()), std::format("box pleats {} cm deep fit", depth));
+    }
+    for (const double depth : {0.8, 1.1}) {
+        doc.set(pleats, &Pleats::depth, Expr(depth));
+        EXPECT((problem().find("make them 0.9 to 1 cm deep") != std::string::npos), std::format("{} cm do not, and say so", depth));
+    }
+
+    doc.set(pleats, &Pleats::kind, Pleats::Kind::TowardsEnd);
+    doc.set(pleats, &Pleats::count, Expr(6.0));
+    doc.set(pleats, &Pleats::depth, Expr(1.2));
+    EXPECT((problem().find("make it less than 50.4 cm, or make them at least 1.6 cm deep") != std::string::npos), "6 knife pleats 1.2 cm deep are too little cloth for the hips: at least 1.6 cm");
+    doc.set(pleats, &Pleats::depth, Expr(1.6));
+    EXPECT((problem().empty()), "and 1.6 cm fits");
+
+    doc.set(pleats, &Pleats::kind, Pleats::Kind::Box);
+    doc.set(pleats, &Pleats::count, Expr(30.0));
+    doc.set(pleats, &Pleats::depth, Expr(1.0));
+    EXPECT((problem().find("no depth fits so many pleats here: make them fewer") != std::string::npos), "30 box pleats on 36 cm fit no depth");
+}
+
 TEST_CASE("pleats that cannot be made say why, and change nothing")
 {
     const auto problem = [](const Document& doc, OpId layer, const char* words) {
@@ -1523,7 +1559,7 @@ TEST_CASE("pleats that cannot be made say why, and change nothing")
     doc.set(half, &Pleats::count, Expr(2.0));
     doc.set(half, &Pleats::kind, Pleats::Kind::Box);
     doc.set(half, &Pleats::depth, Expr(6_cm));
-    EXPECT((problem(doc, half, "boxes are wider")), "boxes wider than their room");
+    EXPECT((problem(doc, half, "boxes are wider than the room each pleat has: make them 0.5 to 5.5 cm deep")), "boxes wider than their room, with the depths that fit");
     EXPECT_NEAR((evaluate(doc)[panel].length(rect.top())), (24.0), "and the panel stays as it was");
     // A mesh as fine as folds a few millimetres apart takes minutes to drape: the window stopped answering.
     doc.set(half, &Pleats::kind, Pleats::Kind::TowardsEnd);

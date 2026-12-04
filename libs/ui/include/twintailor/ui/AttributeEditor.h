@@ -156,6 +156,7 @@ private:
     QRect placeOf(OpId layer) const;          // where the layout puts a layer's row
     void makeRoom(QWidget* row, OpId above);  // the other rows slide to make a gap for it
     void endDrag(bool drop);
+    void chooseFromDocument();  // the next refresh makes the rows again, its lists and ticks as the document has them
 
     QWidget* page_;
     Section* layersSection_;

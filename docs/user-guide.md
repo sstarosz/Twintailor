@@ -195,7 +195,9 @@ length. With no edge selected, Measure is the tape for the body (above).
   comes out under it, so that the skirt has no gap there. Grey is the cloth's outside in 3D, blue its
   inside. At least 1 cm of cloth shows between two
   folds, at the edge and at the hip line, and a pleat is at least 0.5 cm deep: closer folds would make
-  the cloth too fine to drape, and the layer says what to change. With none
+  the cloth too fine to drape. A change that would break the pleats is not made; the help line says
+  why and, where the depth can mend it, which depths fit: 12 box pleats on the sample's 36 cm front
+  with its hip line fit only 0.9 to 1 cm deep. With none
   (0 cm down) a pleated panel starts with its pleats pressed flat at the pleated edge, opening evenly
   until they lie flat at the side across, and then falls as it will.
   The Pleated skirt sample (File > Samples) is made this way: a front and a back, each half the

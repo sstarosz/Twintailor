@@ -42,7 +42,12 @@ Icon iconOf(const OpData& op) {
         else if constexpr (std::is_same_v<T, AddPoint>) return Icon::Point;
         else if constexpr (std::is_same_v<T, Scale>) return Icon::Scale;
         else if constexpr (std::is_same_v<T, SetLength> || std::is_same_v<T, SetLineLength>) return Icon::Lengths;  // an edge with its ends marked
-        else return Icon::Select;  // AdjustPoint: a corner moved
+        else if constexpr (std::is_same_v<T, Pleats>) return Icon::Pleats;
+        else {
+            // Every layer names its icon: a new kind of layer stops the build here until it has one.
+            static_assert(std::is_same_v<T, AdjustPoint>, "give this kind of layer an icon");
+            return Icon::Select;  // a corner moved
+        }
     }, op);
 }
 
@@ -234,7 +239,9 @@ void AttributeEditor::rebuildLayers(const Document& doc, const Result& shapes) {
                         const ReferenceId id = reference.id;
                         connect(list, &QComboBox::activated, this, [this, op, id, list](int chosen) {
                             const QVariant value = list->itemData(chosen);
-                            if (value.isValid()) emit panelReferenceChosen(op, id, PanelId{value.toUInt()});
+                            if (!value.isValid()) return;
+                            chooseFromDocument();
+                            emit panelReferenceChosen(op, id, PanelId{value.toUInt()});
                         });
                         grid->addWidget(list, line++, 1);
                         continue;
@@ -260,7 +267,7 @@ void AttributeEditor::rebuildLayers(const Document& doc, const Result& shapes) {
                     keep->setCurrentIndex(cut->keep == Cut::Side::Left ? 0 : 1);
                     takeWheelOnlyWithFocus(*keep);
                     fitItsPlace(*keep);
-                    connect(keep, &QComboBox::activated, this, [this, op](int chosen) { emit cutSideChosen(op, chosen == 0 ? Cut::Side::Left : Cut::Side::Right); });
+                    connect(keep, &QComboBox::activated, this, [this, op](int chosen) { chooseFromDocument(); emit cutSideChosen(op, chosen == 0 ? Cut::Side::Left : Cut::Side::Right); });
                     grid->addWidget(keep, line++, 1);
                 }
                 if (const SetLength* set = std::get_if<SetLength>(&operation)) {
@@ -291,7 +298,7 @@ void AttributeEditor::rebuildLayers(const Document& doc, const Result& shapes) {
                     fitItsPlace(*keeps);
                     keeps->setToolTip("Which corner of the edge stays where it is while the edge gets its length. "
                                       "On a half panel mirrored across an edge, keep the corner on the mirror.");
-                    connect(keeps, &QComboBox::activated, this, [this, op](int chosen) { emit lengthKeepingChosen(op, static_cast<SetLength::Keeping>(chosen)); });
+                    connect(keeps, &QComboBox::activated, this, [this, op](int chosen) { chooseFromDocument(); emit lengthKeepingChosen(op, static_cast<SetLength::Keeping>(chosen)); });
                     grid->addWidget(keeps, line++, 1);
                 }
                 if (const SetLineLength* set = std::get_if<SetLineLength>(&operation)) {
@@ -303,7 +310,7 @@ void AttributeEditor::rebuildLayers(const Document& doc, const Result& shapes) {
                     takeWheelOnlyWithFocus(*keeps);
                     fitItsPlace(*keeps);
                     keeps->setToolTip("Which end of the line stays where it is while the distance between its ends is set.");
-                    connect(keeps, &QComboBox::activated, this, [this, op](int chosen) { emit lengthKeepingChosen(op, static_cast<SetLength::Keeping>(chosen)); });
+                    connect(keeps, &QComboBox::activated, this, [this, op](int chosen) { chooseFromDocument(); emit lengthKeepingChosen(op, static_cast<SetLength::Keeping>(chosen)); });
                     grid->addWidget(keeps, line++, 1);
                 }
                 if (const Pleats* pleats = std::get_if<Pleats>(&operation)) {
@@ -316,7 +323,7 @@ void AttributeEditor::rebuildLayers(const Document& doc, const Result& shapes) {
                     fitItsPlace(*kind);
                     kind->setToolTip("Knife pleats are all laid one way along the edge: towards its end or its start.\n"
                                      "A box pleat is two knife pleats laid away from each other, with a box between them.");
-                    connect(kind, &QComboBox::activated, this, [this, op](int chosen) { emit pleatKindChosen(op, static_cast<Pleats::Kind>(chosen)); });
+                    connect(kind, &QComboBox::activated, this, [this, op](int chosen) { chooseFromDocument(); emit pleatKindChosen(op, static_cast<Pleats::Kind>(chosen)); });
                     grid->addWidget(kind, line++, 1);
                 }
                 if (const Mirror* mirror = std::get_if<Mirror>(&operation)) {
@@ -325,7 +332,7 @@ void AttributeEditor::rebuildLayers(const Document& doc, const Result& shapes) {
                     last->setChecked(mirror->appliedLast);
                     last->setToolTip("Ticked: the mirror waits for every other step, so later edits stay symmetric.\n"
                                      "Unticked: it runs in its place, and later steps work on the whole panel.");
-                    connect(last, &QCheckBox::clicked, this, [this, op](bool ticked) { emit mirrorLastChanged(op, ticked); });
+                    connect(last, &QCheckBox::clicked, this, [this, op](bool ticked) { chooseFromDocument(); emit mirrorLastChanged(op, ticked); });
                     grid->addWidget(last, line++, 0, 1, 2);
                 }
                 if (const Instance* instance = std::get_if<Instance>(&operation)) {
@@ -333,7 +340,7 @@ void AttributeEditor::rebuildLayers(const Document& doc, const Result& shapes) {
                     mirrored->setObjectName("mirrored");
                     mirrored->setChecked(instance->mirrored);
                     mirrored->setToolTip("Follows the source flipped left to right, as the other sleeve does.");
-                    connect(mirrored, &QCheckBox::clicked, this, [this, op](bool ticked) { emit instanceMirroredChanged(op, ticked); });
+                    connect(mirrored, &QCheckBox::clicked, this, [this, op](bool ticked) { chooseFromDocument(); emit instanceMirroredChanged(op, ticked); });
                     grid->addWidget(mirrored, line++, 0, 1, 2);
                 }
                 for (const Field& f : fields(operation)) {
@@ -373,6 +380,11 @@ std::vector<OpId> AttributeEditor::layersShown() const {
     for (const LayerRow& row : rows_) shown.push_back(row.layer);
     return shown;
 }
+
+// A list or a tick shows what was chosen at once, but a choice that would break the pattern is refused
+// and the document stays as it was: then nothing that the rows are made from changes, and without this
+// the list would go on showing the choice refused (Box, while the pleats stay knife pleats).
+void AttributeEditor::chooseFromDocument() { shownLayers_.clear(); }
 
 bool AttributeEditor::isOpen(OpId layer) const { return !std::ranges::contains(closed_, layer); }
 
