@@ -69,18 +69,13 @@ constexpr double forgiven = 1.0;  // cm of width by which a short stretch may ch
 // for bending each height about a radius of its own. A panel whose width changes
 // faster, as at a neckline, a sleeve's cap, a slanted edge or round a circle, has
 // no rows: bending its narrow part tighter would curl it into whatever it is
-// wrapped round. A pleated panel, laid with its pleats opening, may widen as fast
-// as they open (`steep`): it is a cone, narrow where the pleats are shut.
+// wrapped round.
 class Rows {
 public:
-    Rows(const PanelMesh& mesh, const Bounds& box, bool steep) : lowest_(box.min.y) {
-        const double height = box.max.y - box.min.y;
-        const auto count = static_cast<std::size_t>(std::clamp(height / rowEvery, 1.0, 400.0)) + 1;
-        step_ = height / static_cast<double>(count - 1);
-        rows_.reserve(count);
+    Rows(const PanelMesh& mesh, const Bounds& box) : lowest_(box.min.y) {
+        const std::size_t count = heights(box);
         for (std::size_t k = 0; k < count; ++k) {
-            // Just inside the box, so that the lowest and the highest rows cross the sides.
-            const double at = std::clamp(box.min.y + step_ * static_cast<double>(k), box.min.y + 1e-7, box.max.y - 1e-7);
+            const double at = height(box, k);
             double left = 1e300, right = -1e300;
             for (const EdgeParticles& edge : mesh.edges)
                 for (std::size_t i = 1; i < edge.points.size(); ++i) {
@@ -96,7 +91,6 @@ public:
             }
             rows_.push_back({(left + right) / 2, right - left});
         }
-        if (steep) return;
         // Each row made as wide as a gentle taper from every other row would have it: one
         // that has to be widened by more than is forgiven shows that the panel is not gentle.
         std::vector<Row> eased = rows_;
@@ -111,6 +105,19 @@ public:
         rows_ = std::move(eased);
     }
 
+    // A pleated panel, laid with its pleats opening, widens as fast as they open: it is a cone, narrow
+    // where the pleats are shut. Each height is as wide as the panel's box is there with the pleats folded
+    // (`flat` and `box` as cut, `gap` between their layers), so that a hem a later layer cut on a slant or
+    // curved leaves the heights it shortens laid as the rest, not about a middle of their own.
+    Rows(const PanelMesh& flat, const Bounds& box, double gap) : lowest_(box.min.y) {
+        const std::size_t count = heights(box);
+        for (std::size_t k = 0; k < count; ++k) {
+            const double at = height(box, k);
+            const double left = laidFolded(flat.pleats, {box.min.x, at}, gap).at.x, right = laidFolded(flat.pleats, {box.max.x, at}, gap).at.x;
+            rows_.push_back({(left + right) / 2, std::abs(right - left)});
+        }
+    }
+
     bool empty() const { return rows_.empty(); }
     double widest() const { return std::ranges::max(rows_, {}, &Row::width).width; }
     // The row at a height, between the two measured around it.
@@ -123,6 +130,19 @@ public:
     }
 
 private:
+    // How many heights a box is measured at, every `rowEvery` or so, and sets the step between them.
+    std::size_t heights(const Bounds& box) {
+        const double tall = box.max.y - box.min.y;
+        const auto count = static_cast<std::size_t>(std::clamp(tall / rowEvery, 1.0, 400.0)) + 1;
+        step_ = tall / static_cast<double>(count - 1);
+        rows_.reserve(count);
+        return count;
+    }
+    // The k-th height, just inside the box, so that the lowest and the highest rows cross the sides.
+    double height(const Bounds& box, std::size_t k) const {
+        return std::clamp(box.min.y + step_ * static_cast<double>(k), box.min.y + 1e-7, box.max.y - 1e-7);
+    }
+
     std::vector<Row> rows_;
     double lowest_, step_ = 1.0;
 };
@@ -307,7 +327,8 @@ std::vector<Vec3> arrangedPanel(const Arrangement& in, const PanelMesh& flat) {
     const double wrap = radians(in.wrap);
     const bool bent = std::abs(wrap) > 1e-6 && width > 1e-9;
     std::optional<Rows> rows;
-    if ((bent || pleated) && height > 1e-6) rows.emplace(mesh, box, pleated);
+    if (pleated && height > 1e-6) rows.emplace(flat, bounds(flat.points).value_or(Bounds{}), flat.layerGap);
+    else if (bent && height > 1e-6) rows.emplace(mesh, box);
     if (rows && rows->empty()) rows.reset();
     // A pleated panel's pleats open to both sides evenly: each height of it is laid about its own
     // middle, and the anchor gives only the height. Where the anchor lies worn depends on how the

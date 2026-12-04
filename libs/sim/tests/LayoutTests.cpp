@@ -250,6 +250,42 @@ TEST_CASE("a panel that narrows by more than a centimetre in each centimetre, as
     EXPECT(offOneRadius(skirt, ring, 180.0) < 1e-9, "a ring");
 }
 
+TEST_CASE("a pleated panel whose hem is cut on a slant after its pleats is laid as the uncut one: no face is stretched at the start")
+{
+    // The pleated skirt sample's front, its hem then cut from 5 cm up on the left to 30 cm under the top on the
+    // right, curved 5 cm in. Laid about middles of their own, the heights the cut shortens were bent tighter
+    // and pulled sideways: faces nine times their length.
+    const auto worstFace = [](bool cut) {
+        Document doc;
+        const PanelId panel = doc.add(Panel{.name = "front"});
+        const OpRef<Rect> rect = doc.add(panel, Rect{.width = 36_cm, .height = 45_cm});
+        doc.add(panel, Pleats{.edge = rect.top(), .count = 12, .depth = 3_cm, .hipDown = 14_cm, .hipWidth = 55_cm});
+        if (cut) {
+            const OpRef<LineBetween> hem = doc.add(panel, LineBetween{.from = rect.bottomLeft(), .fromOffset = {0_cm, 5_cm}, .to = rect.topRight(),
+                                                                       .toOffset = {0_cm, -30_cm}, .bulge = -5_cm});
+            doc.add(panel, Cut{.along = hem.line(), .keep = Cut::Side::Left});
+        }
+        doc.arrange(panel, Arrangement{.placed = true, .at = {0, 80, 20}, .wrap = 160});
+        const Result shapes = evaluate(doc);
+        REQUIRE(shapes.ok());
+        const ClothMesh cloth = meshOf(doc, shapes, {.particleDistance = 1_cm});
+        const PanelMesh& mesh = cloth.panels[0];
+        const std::vector<Vec3> placed = arranged(doc, cloth)[0];
+        double worst = 0.0;
+        for (const auto& t : mesh.triangles) {
+            if (mesh.covered(t)) continue;
+            for (int i = 0; i < 3; ++i) {
+                const uint32_t a = t[i], b = t[(i + 1) % 3];
+                worst = std::max(worst, length(placed[a] - placed[b]) / length(mesh.points[a] - mesh.points[b]) - 1.0);
+            }
+        }
+        return worst;
+    };
+    const double uncut = worstFace(false), cut = worstFace(true);
+    std::printf("      faces at the start stretched at most %.0f%% uncut, %.0f%% cut\n", uncut * 100, cut * 100);
+    EXPECT(cut < uncut + 0.02, "cut on a slant after its pleats, no face is stretched more than in the uncut panel");
+}
+
 TEST_CASE("a pleated panel is laid with its pleats pressed at the pleated edge and opening to lie flat at the side across")
 {
     Document doc;

@@ -211,6 +211,10 @@ What comes next is in the [roadmap](../ROADMAP.md).
   first edge they meet. A layer after the pleats that moves the pleated edge itself, as a curve on it or
   a length that moves one of its corners, is refused: put it above the Pleats layer. A pleat whose
   stretch of the edge is cut away, even in part, goes with it.
+- A hem cut or curved after the pleats is cut on the flat cloth, with the pleats open, not trued as a
+  pattern maker trues a hem with the pleats folded. Worn, each pleat's layers end at different heights,
+  by as much as the hem slopes across the pleat's cloth: the hem steps a little at each fold, and the
+  cloth a pressed pleat hides may hang a little below the face over it.
 - Every pleat of a layer has the same depth and turns the same way, spread evenly along the whole
   edge. Pleats on part of an edge, or of different depths, are separate panels sewn together.
 - Only pleats with a hip line are pressed in 3D. Without one they start folded at the pleated edge and
