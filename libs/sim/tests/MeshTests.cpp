@@ -4,6 +4,7 @@
 #include <chrono>
 #include <cmath>
 #include <cstdio>
+#include <optional>
 #include <vector>
 
 #include <catch2/catch_test_macros.hpp>
@@ -360,4 +361,60 @@ TEST_CASE("a seam to a very small circle sews it")
     REQUIRE((round && straight));
     EXPECT((round->points.size() == straight->points.size()), "both sides have as many particles");
     EXPECT((cloth.stitches.size() == round->points.size()), "and they are sewn");
+}
+
+TEST_CASE("a pleat's lines are sides of triangles, with particles where they meet the edges, and a band is sewn to what shows")
+{
+    Document doc;
+    const PanelId panel = doc.add(Panel{.name = "skirt"});
+    const OpRef<Rect> rect = doc.add(panel, Rect{.width = 24_cm, .height = 20_cm});
+    doc.add(panel, Pleats{.edge = rect.top(), .count = 2, .depth = 3_cm});
+    const PanelId band = doc.add(Panel{.name = "band"});
+    const OpRef<Rect> bandRect = doc.add(band, Rect{.width = 24_cm, .height = 4_cm});
+    doc.add(Seam::between({band, bandRect.bottom()}, {panel, rect.top()}));
+    const ClothMesh cloth = meshOf(doc, evaluate(doc), {.particleDistance = 1_cm});
+    const PanelMesh& mesh = *cloth.find(panel);
+    REQUIRE(mesh.problem.empty());
+    EXPECT((std::abs(mesh.area() - 36.0 * 20.0) < 1e-6 && watertight(mesh)), "the triangles cover the widened panel");
+    EXPECT((mesh.pleats.size() == 2 && mesh.layerGap > 0.0), "the mesh knows its pleats");
+
+    // The pleats' lines stand at these places across the panel (the top runs from the right).
+    const std::vector<double> lines{18.0, 15.0, 12.0, 0.0, -3.0, -6.0};
+    const auto particleAt = [&](const EdgeRef& edge, double x) {
+        const EdgeParticles* along = mesh.along(edge);
+        return along && std::ranges::any_of(along->points, [&](uint32_t p) { return std::abs(mesh.points[p].x - x) < 1e-9; });
+    };
+    bool ends = true, across = false;
+    for (const double x : lines) ends = ends && particleAt(rect.top(), x) && particleAt(rect.bottom(), x);
+    EXPECT(ends, "a particle where each line meets the top and the bottom");
+    for (const auto& t : mesh.triangles)
+        for (const double x : lines) {
+            const auto [low, high] = std::ranges::minmax({mesh.points[t[0]].x, mesh.points[t[1]].x, mesh.points[t[2]].x});
+            across = across || (low < x - 1e-9 && high > x + 1e-9);
+        }
+    EXPECT((!across), "no triangle lies across a line of a pleat");
+
+    // Where on the band the top's particle at `x` is sewn; nothing if it is not sewn.
+    const std::size_t skirt = 0;
+    const auto sewnTo = [&](double x) -> std::optional<Vec2> {
+        for (const Stitch& stitch : cloth.stitches) {
+            const bool onA = stitch.panelA == skirt;
+            const uint32_t own = onA ? stitch.pointA : stitch.pointB, other = onA ? stitch.pointB : stitch.pointA;
+            const PanelMesh& otherPanel = cloth.panels[onA ? stitch.panelB : stitch.panelA];
+            if (std::abs(mesh.points[own].x - x) < 1e-9 && std::abs(mesh.points[own].y - 20.0) < 1e-9) return otherPanel.points[other];
+        }
+        return std::nullopt;
+    };
+    bool shown = !cloth.stitches.empty();
+    for (const uint32_t p : mesh.along(rect.top())->points) {
+        const double x = mesh.points[p].x;
+        const bool hidden = (x > 12.0 + 1e-9 && x < 18.0 - 1e-9) || (x > -6.0 + 1e-9 && x < 0.0 - 1e-9);
+        if (hidden) shown = shown && !sewnTo(x);
+    }
+    EXPECT(shown, "nothing a pleat folds away is sewn");
+    const auto onePlace = [&](double a, double b) {
+        const std::optional<Vec2> first = sewnTo(a), second = sewnTo(b);
+        return first && second && length(*first - *second) < 1e-9;
+    };
+    EXPECT((onePlace(18.0, 12.0) && onePlace(0.0, -6.0)), "both ends of a folded-away stretch are sewn to one place of the band");
 }

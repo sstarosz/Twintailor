@@ -16,8 +16,9 @@ namespace twintailor::sim {
 // then moved there.
 Vec2 onTable(const Panel& panel, Vec2 own);
 
-// A position for each of the mesh's points: the panel flat about its anchor,
-// bent by the wrap, rolled, tilted, turned and put at the arrangement's place.
+// A position for each of the mesh's points: the panel flat about its anchor, its
+// pleats folded under their faces, bent by the wrap, rolled, tilted, turned and
+// put at the arrangement's place.
 std::vector<Vec3> arrangedPanel(const Arrangement& in, const PanelMesh& mesh);
 
 } // namespace twintailor::sim

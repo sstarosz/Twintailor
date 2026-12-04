@@ -42,6 +42,11 @@ struct PanelMesh {
     // The spot its arrangement places (Arrangement::anchor), as it was when
     // the mesh was made: a mesh a few frames old is still placed as it was.
     Vec2 anchor;
+    // Its pleats as the flat panel has them (Pattern::pleats): a line of particles
+    // runs along each of their lines, and the arrangement lays each pleat folded
+    // under its face, a layer `layerGap` behind another, before the cloth falls.
+    std::vector<Pleat> pleats;
+    double layerGap = 0.0;
 
     // The particles along an edge; nullptr if the panel has no such edge.
     const EdgeParticles* along(const EdgeRef& edge) const;

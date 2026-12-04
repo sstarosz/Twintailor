@@ -99,6 +99,19 @@ std::vector<Vec2> spreadAlong(const std::vector<Vec2>& line, std::size_t pieces)
     return points;
 }
 
+// Where pleats' lines meet an edge, as fractions of it, in order: the two ends of
+// each stretch that folds away and its middle.
+std::vector<double> foldCuts(const Pattern& pattern, const Edge& edge) {
+    std::vector<double> cuts;
+    for (const EdgeSpan& span : foldedAway(pattern, edge)) {
+        cuts.push_back(span.from);
+        cuts.push_back((span.from + span.to) / 2.0);
+        cuts.push_back(span.to);
+    }
+    std::ranges::sort(cuts);
+    return cuts;
+}
+
 // How far apart the panel's particles are: its own, or the default.
 double distanceOf(const Document& doc, PanelId panel, double fallback) {
     return std::max(doc.contains(panel) ? doc.get(panel).particleDistance.value_or(fallback) : fallback, 0.05);
@@ -162,6 +175,12 @@ public:
                     add(cut, part.to);
                 }
             walks.push_back(std::move(walk));
+        }
+        // A pleat's lines meet a sewn edge where a particle must be, as a seam's ends do.
+        for (Cut& cut : cuts_) {
+            const Pattern& pattern = shapes[cut.edge.panel];
+            if (!pattern.contains(cut.edge.edge)) continue;
+            for (const double at : foldCuts(pattern, pattern.edge(cut.edge.edge))) add(cut, at);
         }
         passCutsOn(walks);
         countPieces(walks, closed);
@@ -401,8 +420,11 @@ PanelMesh meshPanel(PanelId panel, const Pattern& pattern, const Outline& outlin
             division.cuts = seams->cuts;
             division.pieces = seams->pieces;
         } else {
-            division.pieces = {piecesOf(side.length, d)};
-            if (side.closed) division.pieces[0] = std::max(division.pieces[0], fewestRoundALoop);
+            // Cut where pleats' lines meet it, each piece spread evenly.
+            for (const double at : foldCuts(pattern, edge))
+                if (at > division.cuts[division.cuts.size() - 2] + 1e-9 && at < 1.0 - 1e-9) division.cuts.insert(division.cuts.end() - 1, at);
+            for (std::size_t k = 0; k + 1 < division.cuts.size(); ++k) division.pieces.push_back(piecesOf(side.length * (division.cuts[k + 1] - division.cuts[k]), d));
+            if (side.closed && division.pieces.size() == 1) division.pieces[0] = std::max(division.pieces[0], fewestRoundALoop);
         }
         for (const std::size_t pieces : division.pieces) alongTheOutline += pieces;
         if (alongTheOutline > mostAlongTheOutline) {
@@ -432,6 +454,35 @@ PanelMesh meshPanel(PanelId panel, const Pattern& pattern, const Outline& outlin
         mesh.problem = "the outline is too small to mesh";
         return mesh;
     }
+
+    // Then particles along each pleat's lines, from the particle where it meets the pleated edge to the one
+    // where it meets the side across, its pieces kept as sides of triangles: no triangle lies across a fold.
+    std::vector<Segment> folds;
+    const auto outlineParticle = [&](Vec2 at) -> std::optional<uint32_t> {
+        std::optional<uint32_t> found;
+        double nearest = 0.3 * d;
+        for (const EdgeParticles& along : mesh.edges)
+            for (const uint32_t point : along.points)
+                if (const double off = length(mesh.points[point] - at); off < nearest) nearest = off, found = point;
+        return found;
+    };
+    for (const Pleat& pleat : pattern.pleats) {
+        const PleatLines lines = linesOf(pleat);
+        for (const std::array<Vec2, 2>& line : {lines.fold, lines.inner, lines.laidOn}) {
+            const std::optional<uint32_t> from = outlineParticle(line[0]), to = outlineParticle(line[1]);
+            if (!from || !to || *from == *to) continue;
+            uint32_t last = *from;
+            for (const Vec2& point : spreadAlong({mesh.points[*from], mesh.points[*to]}, piecesOf(length(line[1] - line[0]), d))) {
+                const auto next = static_cast<uint32_t>(mesh.points.size());
+                mesh.points.push_back(point);
+                folds.push_back({last, next});
+                last = next;
+            }
+            folds.push_back({last, *to});
+        }
+    }
+    mesh.pleats = pattern.pleats;
+    mesh.layerGap = 0.6 * d;  // as far apart as the cloth keeps its layers
 
     // How large the mesh would be.
     const Bounds box = *bounds(mesh.points);
@@ -477,6 +528,10 @@ PanelMesh meshPanel(PanelId panel, const Pattern& pattern, const Outline& outlin
             if ((a.y > y) != (b.y > y)) crossings.push_back((b.x - a.x) * (y - a.y) / (b.y - a.y) + a.x);
             if (y > std::min(a.y, b.y) - d && y < std::max(a.y, b.y) + d) nearby.emplace_back(a, b);
         }
+        for (const Segment& s : folds) {
+            const Vec2 a = mesh.points[s.a], b = mesh.points[s.b];
+            if (y > std::min(a.y, b.y) - d && y < std::max(a.y, b.y) + d) nearby.emplace_back(a, b);
+        }
         // NOLINTNEXTLINE(bugprone-float-loop-counter,clang-analyzer-security.FloatLoopCounter)
         for (double x = box.min.x + (row % 2 == 0 ? d / 2.0 : d); x < box.max.x; x += d) {
             const Vec2 p{x, y};
@@ -497,11 +552,14 @@ PanelMesh meshPanel(PanelId panel, const Pattern& pattern, const Outline& outlin
         vertices.reserve(mesh.points.size());
         for (const Vec2& p : mesh.points) vertices.emplace_back(p.x, p.y);
         std::vector<CDT::Edge> edges;
-        edges.reserve(boundary.size());
+        edges.reserve(boundary.size() + folds.size());
         for (const Segment& s : boundary) edges.emplace_back(s.a, s.b);
+        for (const Segment& s : folds) edges.emplace_back(s.a, s.b);
         cdt.insertVertices(vertices);
         cdt.insertEdges(edges);
-        cdt.eraseOuterTrianglesAndHoles();
+        // Lines inside the outline would be taken for the sides of holes.
+        if (folds.empty()) cdt.eraseOuterTrianglesAndHoles();
+        else cdt.eraseOuterTriangles();
         for (const CDT::Triangle& t : cdt.triangles) {
             std::array<uint32_t, 3> corners{t.vertices[0], t.vertices[1], t.vertices[2]};
             const Vec2 a = mesh.points[corners[0]], b = mesh.points[corners[1]], c = mesh.points[corners[2]];

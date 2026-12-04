@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <optional>
+#include <ranges>
 #include <utility>
 #include <vector>
 
@@ -124,6 +125,37 @@ private:
     double lowest_, step_ = 1.0;
 };
 
+// A flat point as the panel is worn with its pleats folded: where it lies, and how
+// many layers of cloth behind the face. Each pleat's cloth goes back under the face
+// from its visible fold to its inner fold, one layer behind, then forward again to
+// where the fold is laid, two layers behind; what lies past a pleat closes up by it.
+// The last pleat is folded first, so each earlier one finds the point where the
+// flat panel has it.
+struct Laid {
+    Vec2 at;
+    int behind = 0;
+};
+Laid laidFolded(const std::vector<Pleat>& pleats, Vec2 flat) {
+    Laid laid{flat};
+    for (const Pleat& pleat : pleats | std::views::reverse) {
+        const double wide = length(pleat.end - pleat.start);
+        if (wide < 1e-9) continue;
+        const Vec2 along = normalized(pleat.end - pleat.start);
+        const double u = dot(laid.at - pleat.start, along), depth = wide / 2.0;
+        if (u <= 0.0) continue;
+        if (u >= wide) {
+            laid.at = laid.at - along * wide;
+        } else if (pleat.foldAtStart) {  // the fold at the start: back to before it, then forward to it
+            laid.at = laid.at - along * (u < depth ? 2.0 * u : wide);
+            laid.behind += u < depth ? 1 : 2;
+        } else {  // the fold at the end: on under the face after it, then back to it
+            laid.at = laid.at - along * (u < depth ? 0.0 : 2.0 * u - wide);
+            laid.behind += u < depth ? 2 : 1;
+        }
+    }
+    return laid;
+}
+
 } // namespace
 
 Vec2 onTable(const Panel& panel, Vec2 own) { return turned(own, panel.angle) + panel.at; }
@@ -244,7 +276,20 @@ Vec3 Motion::turned(Vec3 direction) const { return Orientation(after).applied(Or
 
 Vec3 Motion::operator()(Vec3 point) const { return turned(point - before.at) + after.at; }
 
-std::vector<Vec3> arrangedPanel(const Arrangement& in, const PanelMesh& mesh) {
+std::vector<Vec3> arrangedPanel(const Arrangement& in, const PanelMesh& flat) {
+    // A pleated panel is laid as it is worn, its pleats folded under their faces.
+    PanelMesh folded;
+    std::vector<double> behind(flat.points.size(), 0.0);
+    if (!flat.pleats.empty()) {
+        folded = flat;
+        for (std::size_t i = 0; i < flat.points.size(); ++i) {
+            const Laid laid = laidFolded(flat.pleats, flat.points[i]);
+            folded.points[i] = laid.at;
+            behind[i] = laid.behind * flat.layerGap;
+        }
+        folded.anchor = laidFolded(flat.pleats, flat.anchor).at;
+    }
+    const PanelMesh& mesh = flat.pleats.empty() ? flat : folded;
     const Bounds box = bounds(mesh.points).value_or(Bounds{});
     const Vec2 centre = mesh.anchor;
     const double width = box.max.x - box.min.x, height = box.max.y - box.min.y;
@@ -261,16 +306,19 @@ std::vector<Vec3> arrangedPanel(const Arrangement& in, const PanelMesh& mesh) {
 
     std::vector<Vec3> positions;
     positions.reserve(mesh.points.size());
-    for (const Vec2& point : mesh.points) {
+    for (std::size_t i = 0; i < mesh.points.size(); ++i) {
+        const Vec2 point = mesh.points[i];
         // Flat, about the panel's anchor; then bent around an upright axis behind it. A panel
-        // that tapers gently has each height bent as far round as its widest one.
-        Vec3 p{point.x - centre.x, point.y - centre.y, 0.0};
+        // that tapers gently has each height bent as far round as its widest one. Cloth folded
+        // under the face lies behind it, nearer the axis.
+        Vec3 p{point.x - centre.x, point.y - centre.y, -behind[i]};
         if (bent) {
             const Row row = rows ? rows->at(point.y) : Row{centre.x, width};
             const double radius = std::max(row.width, 1e-3) / wrap;
             const double axis = radius + (widest / wrap - radius) * shared;  // how far behind the front
             const double angle = (row.middle - centre.x) / axis + (point.x - row.middle) / radius;
-            p = {radius * std::sin(angle), p.y, radius * std::cos(angle) - axis};
+            const double round = radius - behind[i];
+            p = {round * std::sin(angle), p.y, round * std::cos(angle) - axis};
         }
         positions.push_back(orientation.applied(p) + in.at);
     }
