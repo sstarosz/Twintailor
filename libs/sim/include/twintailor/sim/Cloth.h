@@ -24,10 +24,12 @@
 // where the face goes, carrying its weight with it; the cloth joined to it pulls
 // on that face, and the cloth where the pleat ends is held under its fold. What is
 // hidden takes no part on its own: it does not meet the body or other cloth, and a
-// hand that takes hold of it holds the face over it. As the cloth is shown
+// hand that takes hold of it holds the face over it. It lies at least 1 cm in from
+// a side of its panel, where the cloth sewn there bends in behind the face. As the cloth is shown
 // (positions()), the cloth between two pleats rises from where it comes out under one's
-// fold to three layers of 1.5 mm at the next one's fold: each fold stands over the cloth
-// beside it, and nothing shown goes further in. The pleats lie flat at the pleated edge,
+// fold to three layers of 1.5 mm at the next one's fold, and from a side to the fold
+// nearest it: each fold stands over the cloth beside it, the cloth at a side meets
+// the panel sewn there, and nothing shown goes further in. The pleats lie flat at the pleated edge,
 // sewn into what holds them there, and rise to that within 2 cm. What is hidden is lifted
 // with the face over it, its layers 1 mm apart: back under the face from the fold as deep
 // as the pleat is, and forward again to where the cloth comes out.
