@@ -60,13 +60,13 @@ std::optional<CubicCurve> cubicFromArc(const Pattern& pattern, const Edge& edge)
 // Whether a point lies inside the outline.
 bool encloses(const Pattern& pattern, Vec2 point);
 
-// A pleat's three lines across the panel, each from the pleated edge to the side
-// across: the visible fold, the inner fold halfway, and the line the visible fold
-// is laid on.
+// A pleat's three lines across the panel, each from the pleated edge through the
+// hip line to the side across: the visible fold, the inner fold halfway, and the
+// line the visible fold is laid on.
 struct PleatLines {
-    std::array<Vec2, 2> fold;
-    std::array<Vec2, 2> inner;
-    std::array<Vec2, 2> laidOn;
+    std::array<Vec2, 3> fold;
+    std::array<Vec2, 3> inner;
+    std::array<Vec2, 3> laidOn;
 };
 PleatLines linesOf(const Pleat& pleat);
 

@@ -7616,6 +7616,16 @@ TEST_CASE("the Pleats tool pleats the edge clicked; its card on the table sets t
     card.countField()->setText("12");
     card.depthField()->setText("3 cm");
     EXPECT_NEAR(top(), 105.0, "the pleats change as they are typed: 33 cm with 12 pleats hiding 6 cm each is 105 cm of cloth");
+    EXPECT((card.hipDownField()->text() == "0 cm" && card.hipWidthField()->text() == "33 cm"), "no hip line yet, and the width there guessed as the edge's");
+    // Fitted to hips 18 cm down, 45 cm wide there: each pleat hides (105 - 45) / 12 = 5 cm there, 2.5 cm deep.
+    card.hipDownField()->setText("18 cm");
+    card.hipWidthField()->setText("45 cm");
+    const Pleats& fitted = w.doc().get(OpRef<Pleats>(card.what()->layer));
+    EXPECT((asNumber(fitted.hipDown) == 18.0 && asNumber(fitted.hipWidth) == 45.0 && card.problem().isEmpty()), "the hip line and the width there are typed on the card too");
+    card.hipWidthField()->setText("120 cm");
+    EXPECT(!card.problem().isEmpty(), "wider at the hips than the cloth is: it is said");
+    card.hipWidthField()->setText("45 cm");
+    table->grab();  // the folds are drawn through the hip line
     key(Qt::Key_Return);
     EXPECT((!card.isVisible() && pleats() == 1), "Enter keeps them, and the card closes");
     w.window.shelf()->undo()->trigger();

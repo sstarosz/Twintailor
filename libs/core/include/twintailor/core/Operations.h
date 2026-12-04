@@ -382,8 +382,13 @@ struct SetLineLength {
 // across the panel to a straight side parallel to the edge, crossing no other.
 // The edge keeps its name; "start" and "end" follow the outline
 // counter-clockwise, as for Bezier.
+// A hip line `hipDown` across from the edge fits the pleats to the hips: there the
+// panel is `hipWidth` wide with its pleats folded, each as deep as that leaves, and
+// from there to the side across they keep that depth; between the edge and the hip
+// line they change evenly. With no hip line (0) every pleat is as deep all the way.
 //
 //   doc.add(skirt, Pleats{.edge = front.top(), .count = 12, .depth = 3_cm});
+//   doc.add(skirt, Pleats{.edge = front.top(), .count = 12, .depth = 3_cm, .hipDown = 18_cm, .hipWidth = 50_cm});
 //   doc.add(skirt, Pleats{.edge = front.top(), .count = 6, .depth = 2_cm, .kind = Pleats::Kind::Box});
 struct Pleats {
     enum class Kind : uint8_t { TowardsEnd, TowardsStart, Box };
@@ -391,6 +396,8 @@ struct Pleats {
     EdgeRef edge;
     Expr count;
     Expr depth;
+    Expr hipDown = 0_cm;
+    Expr hipWidth = 0_cm;
     Kind kind = Kind::TowardsEnd;
 
     struct Names {

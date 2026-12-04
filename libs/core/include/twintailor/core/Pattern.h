@@ -78,13 +78,17 @@ struct SymmetryAxis {
 
 // A knife pleat as the cloth lies flat (a box pleat is two): the stretch of the
 // pleated edge from `start` to `end` folds away when it is worn, twice the
-// pleat's depth, and its lines run across the panel from there to `farStart`
-// and `farEnd` on the side across. The visible fold is the line at `start` when
-// `foldAtStart`, else the one at `end`; the inner fold is halfway between; the
-// line at the other end is where the visible fold is laid.
+// pleat's depth, and its lines run across the panel from there to `hipStart`
+// and `hipEnd` on the hip line, and on, square to the edge, to `farStart` and
+// `farEnd` on the side across. With no hip line the hip points are the start
+// and the end. The visible fold is the line at `start` when `foldAtStart`, else
+// the one at `end`; the inner fold is halfway between; the line at the other end
+// is where the visible fold is laid.
 struct Pleat {
     Vec2 start;
     Vec2 end;
+    Vec2 hipStart;
+    Vec2 hipEnd;
     Vec2 farStart;
     Vec2 farEnd;
     bool foldAtStart = true;

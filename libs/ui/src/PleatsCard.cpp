@@ -49,7 +49,7 @@ PleatsCard::PleatsCard(QWidget* parent) : QFrame(parent) {
     auto* bar = new QHBoxLayout;
     bar->setSpacing(6);
     // A number in a frame with the word for it after it: "12 pleats", "3 cm deep".
-    const auto number = [&](Unit unit, const char* word, const char* name, const char* tip) {
+    const auto number = [&](QHBoxLayout* row, Unit unit, const char* word, const char* name, const char* tip) {
         auto* frame = new QFrame(this);
         frame->setObjectName("pleatsNumber");
         auto* inside = new QHBoxLayout(frame);
@@ -68,11 +68,11 @@ PleatsCard::PleatsCard(QWidget* parent) : QFrame(parent) {
         inside->addWidget(field, 1);
         inside->addWidget(new QLabel(word, frame));
         frame->setMinimumWidth(100);
-        bar->addWidget(frame, 1);
+        row->addWidget(frame, 1);
         return field;
     };
-    count_ = number(Unit::None, "pleats", "pleatsCount", "How many pleats, spread evenly along the edge.\nPress on the number and pull sideways to change it.");
-    depth_ = number(Unit::Length, "deep", "pleatsDepth",
+    count_ = number(bar, Unit::None, "pleats", "pleatsCount", "How many pleats, spread evenly along the edge.\nPress on the number and pull sideways to change it.");
+    depth_ = number(bar, Unit::Length, "deep", "pleatsDepth",
                     "How deep each pleat is: it hides twice as much cloth.\nPress on the number and pull sideways to change it. Shift: faster · Alt: finer");
     count_->setDragStep(0.05);
 
@@ -109,6 +109,14 @@ PleatsCard::PleatsCard(QWidget* parent) : QFrame(parent) {
     bar->addWidget(apply_);
     bar->addWidget(cancel_);
     column->addLayout(bar);
+    auto* hips = new QHBoxLayout;
+    hips->setSpacing(6);
+    hipDown_ = number(hips, Unit::Length, "down to the hips", "pleatsHipDown",
+                      "For a skirt: how far down from the pleated edge the hip line is. From there to the other side the pleats are pressed shut.\n"
+                      "0 cm: no hip line, and the pleats open towards the other side.");
+    hipWidth_ = number(hips, Unit::Length, "wide there", "pleatsHipWidth",
+                       "How wide the panel is at the hip line with its pleats folded: the pleats are shallower there to give it, and stay so.");
+    column->addLayout(hips);
     problem_ = new QLabel(this);
     problem_->setObjectName("pleatsProblem");
     problem_->setAlignment(Qt::AlignHCenter);
@@ -122,6 +130,12 @@ PleatsCard::PleatsCard(QWidget* parent) : QFrame(parent) {
     connect(depth_, &QLineEdit::textChanged, this, [this](const QString& text) {
         if (what_) emit edited(what_->depth, text);
     });
+    connect(hipDown_, &QLineEdit::textChanged, this, [this](const QString& text) {
+        if (what_) emit edited(what_->hipDown, text);
+    });
+    connect(hipWidth_, &QLineEdit::textChanged, this, [this](const QString& text) {
+        if (what_) emit edited(what_->hipWidth, text);
+    });
     connect(apply_, &QToolButton::clicked, this, &PleatsCard::keep);
     connect(cancel_, &QToolButton::clicked, this, &PleatsCard::cancel);
     setFixedWidth(470);
@@ -133,8 +147,12 @@ void PleatsCard::open(const session::Outcome::PleatsField& what, const Shown& sh
     {
         const QSignalBlocker quietCount(count_);
         const QSignalBlocker quietDepth(depth_);
+        const QSignalBlocker quietHipDown(hipDown_);
+        const QSignalBlocker quietHipWidth(hipWidth_);
         count_->setText(shown.count);
         depth_->setText(shown.depth);
+        hipDown_->setText(shown.hipDown);
+        hipWidth_->setText(shown.hipWidth);
     }
     kindButton(Pleats::Kind::TowardsEnd)->setText(shown.towardsEnd);
     kindButton(Pleats::Kind::TowardsStart)->setText(shown.towardsStart);
@@ -186,7 +204,7 @@ void PleatsCard::cancel() {
 void PleatsCard::wheelEvent(QWheelEvent* event) { event->accept(); }
 
 bool PleatsCard::eventFilter(QObject* watched, QEvent* event) {
-    const bool aField = watched == count_ || watched == depth_;
+    const bool aField = watched == count_ || watched == depth_ || watched == hipDown_ || watched == hipWidth_;
     // Enter and Escape are the card's, not the field's: the field would close itself.
     if (aField && event->type() == QEvent::KeyPress) {
         const int key = static_cast<QKeyEvent*>(event)->key();

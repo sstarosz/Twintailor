@@ -462,15 +462,22 @@ void TableView::paintPleats(QPainter& p, const Pattern& pattern) const {
     p.setBrush(Qt::NoBrush);
     for (const Pleat& pleat : pattern.pleats) {
         const PleatLines lines = linesOf(pleat);
+        // Each line runs from the pleated edge through the hip line to the side across.
+        const auto through = [&](const std::array<Vec2, 3>& line) {
+            const std::array<QPointF, 3> points{toScreen(line[0]), toScreen(line[1]), toScreen(line[2])};
+            p.drawPolyline(points.data(), static_cast<int>(points.size()));
+        };
         p.setPen(QPen(mark, 1.2, Qt::DashLine));
-        p.drawLine(toScreen(lines.fold[0]), toScreen(lines.fold[1]));
+        through(lines.fold);
         p.setPen(QPen(theme::quiet, 1.2, Qt::DotLine));
-        p.drawLine(toScreen(lines.laidOn[0]), toScreen(lines.laidOn[1]));
-        // 2 cm in from the pleated edge, or less on a short panel.
-        const double across = length(lines.fold[1] - lines.fold[0]);
+        through(lines.laidOn);
+        // 2 cm in from the pleated edge, or less on a short panel; towards the hip line, or the side
+        // across when there is none.
+        const std::size_t next = length(lines.fold[1] - lines.fold[0]) > 1e-9 ? 1 : 2;
+        const double across = length(lines.fold[next] - lines.fold[0]);
         const double in = across > 0.0 ? std::min(0.08, 2.0 / across) : 0.0;
-        const QPointF from = toScreen(lines.fold[0] + (lines.fold[1] - lines.fold[0]) * in);
-        const QPointF to = toScreen(lines.laidOn[0] + (lines.laidOn[1] - lines.laidOn[0]) * in);
+        const QPointF from = toScreen(lines.fold[0] + (lines.fold[next] - lines.fold[0]) * in);
+        const QPointF to = toScreen(lines.laidOn[0] + (lines.laidOn[next] - lines.laidOn[0]) * in);
         const QLineF arrow(from, to);
         if (arrow.length() < 8.0) continue;  // too short on the screen to be read
         const QPointF back = (from - to) / arrow.length() * 5.0;

@@ -4,6 +4,7 @@
 #include <array>
 #include <cmath>
 #include <cstddef>
+#include <format>
 #include <limits>
 #include <ranges>
 
@@ -326,8 +327,15 @@ void keepPleatsInside(Pattern& pattern) {
     std::vector<Pleat> kept;
     for (Pleat pleat : pattern.pleats) {
         if (!within(pleat.start) || !within(pleat.end)) continue;
-        pleat.farStart = shortened(pleat.start, pleat.farStart);
-        pleat.farEnd = shortened(pleat.end, pleat.farEnd);
+        // Cut before the hip line, a line ends there; else it goes on from the hip line.
+        const auto keep = [&](Vec2 from, Vec2& hip, Vec2& far) {
+            const Vec2 reached = shortened(from, hip);
+            const bool cutShort = length(reached - hip) > tolerance;
+            hip = reached;
+            far = cutShort ? hip : shortened(hip, far);
+        };
+        keep(pleat.start, pleat.hipStart, pleat.farStart);
+        keep(pleat.end, pleat.hipEnd, pleat.farEnd);
         kept.push_back(pleat);
     }
     pattern.pleats = std::move(kept);
@@ -437,7 +445,7 @@ Problem mirror(Pattern& pattern, const EdgeRef& axis, OpId mirrorOp) {
     const std::size_t drawn = pattern.pleats.size();
     for (std::size_t i = 0; i < drawn; ++i) {
         Pleat reflected = pattern.pleats[i];
-        for (Vec2* p : {&reflected.start, &reflected.end, &reflected.farStart, &reflected.farEnd}) *p = reflect(*p, a, unitAlong);
+        for (Vec2* p : {&reflected.start, &reflected.end, &reflected.hipStart, &reflected.hipEnd, &reflected.farStart, &reflected.farEnd}) *p = reflect(*p, a, unitAlong);
         pattern.pleats.push_back(reflected);
     }
     for (SymmetryAxis& earlier : pattern.axes) reachIntoImage(earlier, a, unitAlong);
@@ -445,7 +453,7 @@ Problem mirror(Pattern& pattern, const EdgeRef& axis, OpId mirrorOp) {
     return std::nullopt;
 }
 
-Problem pleat(Pattern& pattern, std::size_t index, int count, double depth, Pleats::Kind kind) {
+Problem pleat(Pattern& pattern, std::size_t index, int count, double depth, double hipDown, double hipWidth, Pleats::Kind kind) {
     const Edge pleated = pattern.edges[index];
     if (pleated.seam) return "this edge is the closing slit of a whole ring, which is not an edge of the cloth: pleat another edge";
     if (pleated.arc || pleated.cubic) return "pleats go on a straight edge: take the curve off this edge, or pleat another";
@@ -460,19 +468,35 @@ Problem pleat(Pattern& pattern, std::size_t index, int count, double depth, Plea
         double at = 0.0;
         bool foldAtStart = true;
     };
-    std::vector<Insert> inserts;
-    const double room = width / count;
-    for (int i = 0; i < count; ++i) {
-        const double place = room * (i + 0.5);
-        if (kind == Pleats::Kind::Box) {
-            inserts.push_back({place - depth, false});
-            inserts.push_back({place + depth, true});
-        } else {
-            inserts.push_back({place, kind == Pleats::Kind::TowardsEnd});
+    // Spread evenly along a width that shows when they are folded, each `deep`.
+    const auto spread = [&](double shows, double deep) {
+        std::vector<Insert> inserts;
+        const double room = shows / count;
+        for (int i = 0; i < count; ++i) {
+            const double place = room * (i + 0.5);
+            if (kind == Pleats::Kind::Box) {
+                inserts.push_back({place - deep, false});
+                inserts.push_back({place + deep, true});
+            } else {
+                inserts.push_back({place, kind == Pleats::Kind::TowardsEnd});
+            }
         }
-    }
-    if (kind == Pleats::Kind::Box && 2.0 * depth >= room)
+        return inserts;
+    };
+    const std::vector<Insert> inserts = spread(width, depth);
+    if (kind == Pleats::Kind::Box && 2.0 * depth >= width / count)
         return "the boxes are wider than the room each pleat has: make the pleats shallower, or fewer";
+    // At the hip line the panel is as wide as the cloth less what its pleats hide there.
+    const auto folds = static_cast<double>(inserts.size());
+    const double cloth = width + 2.0 * depth * folds;
+    const bool hip = hipDown > tolerance;
+    const double hipDepth = hip ? (cloth - hipWidth) / (2.0 * folds) : depth;
+    if (hip && hipWidth <= tolerance) return "give the width at the hip line, as wide as the panel is to be there with its pleats folded";
+    if (hip && hipDepth <= tolerance)
+        return std::format("the width at the hip line is more than the cloth: make it less than {:g} cm, or make the pleats deeper", cloth);
+    if (hip && kind == Pleats::Kind::Box && 2.0 * hipDepth >= hipWidth / count)
+        return "at the hip line the boxes are wider than the room each pleat has: make the width at the hip larger";
+    const std::vector<Insert> atTheHip = hip ? spread(hipWidth, hipDepth) : inserts;
 
     // Each pleat's line runs across the panel to a straight side parallel to the edge, and no other edge
     // crosses it: then what lies past it can move along the edge and the outline stays as it was, only wider.
@@ -497,6 +521,7 @@ Problem pleat(Pattern& pattern, std::size_t index, int count, double depth, Plea
         }
         if (!reach) return "a pleat's line does not reach across the panel";
         across[k] = *reach;
+        if (hip && hipDown >= *reach - tolerance) return "the hip line is further across than the panel reaches: put it nearer the pleated edge";
     }
 
     // The cloth goes in from the last pleat to the first, so that each place is still where the edge had it.
@@ -530,15 +555,21 @@ Problem pleat(Pattern& pattern, std::size_t index, int count, double depth, Plea
         for (Pleat& earlier : pattern.pleats) {
             carry(earlier.start);
             carry(earlier.end);
+            carry(earlier.hipStart);
+            carry(earlier.hipEnd);
             carry(earlier.farStart);
             carry(earlier.farEnd);
         }
     }
 
     for (std::size_t k = 0; k < inserts.size(); ++k) {
-        const Vec2 from = start + along * (inserts[k].at + 2.0 * depth * static_cast<double>(k));
+        const auto before = static_cast<double>(k);  // pleats before this one, each hiding its cloth
+        const Vec2 from = start + along * (inserts[k].at + 2.0 * depth * before);
         const Vec2 to = from + along * (2.0 * depth);
-        pattern.pleats.push_back({from, to, from + inward * across[k], to + inward * across[k], inserts[k].foldAtStart});
+        const Vec2 hipFrom = start + along * (atTheHip[k].at + 2.0 * hipDepth * before) + inward * (hip ? hipDown : 0.0);
+        const Vec2 hipTo = hipFrom + along * (2.0 * hipDepth);
+        const double below = across[k] - (hip ? hipDown : 0.0);  // from the hip line to the side across
+        pattern.pleats.push_back({from, to, hipFrom, hipTo, hipFrom + inward * below, hipTo + inward * below, inserts[k].foldAtStart});
     }
     return std::nullopt;
 }

@@ -455,7 +455,11 @@ void MainWindow::on(const session::Gesture& gesture) {
             const std::optional<double> number = asNumber(value);
             return QString::fromStdString(number ? formatValue(*number, unit) : "= " + formatExpr(value, session_.document()));
         };
-        table_->openPleats(*done.setPleats, {.count = text(pleats.count, Unit::None), .depth = text(pleats.depth, Unit::Length), .kind = pleats.kind});
+        table_->openPleats(*done.setPleats, {.count = text(pleats.count, Unit::None),
+                                             .depth = text(pleats.depth, Unit::Length),
+                                             .hipDown = text(pleats.hipDown, Unit::Length),
+                                             .hipWidth = text(pleats.hipWidth, Unit::Length),
+                                             .kind = pleats.kind});
     } else if ((lengthGesture && !table_->lengthEditor()) || std::holds_alternative<session::NameLength>(gesture) || std::holds_alternative<session::PleatEdge>(gesture)) {
         drafting_.commitTyping(session_);  // nothing to type, name or set: the gesture was refused, or has nothing to say
     }

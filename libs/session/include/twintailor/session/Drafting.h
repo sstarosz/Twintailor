@@ -338,8 +338,10 @@ struct Outcome {
     struct PleatsField {        // PleatEdge: the pleats that were added, for the window to ask for their numbers
         OpRef<Pleats> layer;
         PanelEdge edge;         // the edge they are on, where the window shows them
-        FieldId count;          // the layer's fields for how many there are and how deep they are
+        FieldId count;          // the layer's fields for how many there are and how deep they are,
         FieldId depth;
+        FieldId hipDown;        // how far down the hip line is, and how wide the panel is there
+        FieldId hipWidth;
     };
     std::optional<PleatsField> setPleats{};
 };

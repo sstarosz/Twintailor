@@ -116,8 +116,8 @@ Pattern turned(const Pattern& pattern, double degrees) {
 }
 
 PleatLines linesOf(const Pleat& pleat) {
-    const std::array<Vec2, 2> atStart{pleat.start, pleat.farStart}, atEnd{pleat.end, pleat.farEnd};
-    const std::array<Vec2, 2> middle{(pleat.start + pleat.end) * 0.5, (pleat.farStart + pleat.farEnd) * 0.5};
+    const std::array<Vec2, 3> atStart{pleat.start, pleat.hipStart, pleat.farStart}, atEnd{pleat.end, pleat.hipEnd, pleat.farEnd};
+    const std::array<Vec2, 3> middle{(pleat.start + pleat.end) * 0.5, (pleat.hipStart + pleat.hipEnd) * 0.5, (pleat.farStart + pleat.farEnd) * 0.5};
     return pleat.foldAtStart ? PleatLines{atStart, middle, atEnd} : PleatLines{atEnd, middle, atStart};
 }
 
@@ -128,15 +128,19 @@ std::vector<EdgeSpan> foldedAway(const Pattern& pattern, const Edge& edge) {
     if (span < outline::tolerance) return {};
     std::vector<EdgeSpan> spans;
     for (const Pleat& pleat : pattern.pleats) {
-        const double wide = length(pleat.end - pleat.start);
+        double wide = length(pleat.end - pleat.start);
         if (wide < outline::tolerance) continue;
         const Vec2 along = normalized(pleat.end - pleat.start);
-        // The edge lies along the pleat, on the pleated edge's line or on the side across.
+        // The edge lies along the pleat, on the pleated edge's line or on the side across, where the
+        // pleat is as deep as at the hip line.
         if (std::abs(cross(normalized(b - a), along)) > 1e-6) continue;
         const double height = cross(along, a - pleat.start);
         const auto level = [&](Vec2 p) { return std::abs(height - cross(along, p - pleat.start)) < 1e-5; };
-        if (!level(pleat.start) && !level(pleat.farStart) && !level(pleat.farEnd)) continue;
-        const double atA = dot(a - pleat.start, along), atB = dot(b - pleat.start, along);
+        const bool onTheEdge = level(pleat.start), across = level(pleat.farStart) && level(pleat.farEnd);
+        if (!onTheEdge && !across) continue;
+        const Vec2 origin = onTheEdge ? pleat.start : pleat.farStart;
+        const double atA = dot(a - origin, along), atB = dot(b - origin, along);
+        if (!onTheEdge) wide = length(pleat.farEnd - pleat.farStart);
         if (std::abs(atB - atA) < outline::tolerance) continue;
         double from = (0.0 - atA) / (atB - atA), to = (wide - atA) / (atB - atA);
         if (from > to) std::swap(from, to);

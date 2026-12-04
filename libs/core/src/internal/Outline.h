@@ -42,6 +42,8 @@ void forEachPoint(Pattern& pattern, const Visit& visit) {
     for (Pleat& pleat : pattern.pleats) {
         visit(pleat.start);
         visit(pleat.end);
+        visit(pleat.hipStart);
+        visit(pleat.hipEnd);
         visit(pleat.farStart);
         visit(pleat.farEnd);
     }
@@ -110,6 +112,7 @@ void flip(Pattern& pattern);
 // what lies past it moves along the edge; the pleats are added to
 // pattern.pleats. Fails where a pleat's line would not run straight across
 // the panel to a straight side parallel to the edge.
-Problem pleat(Pattern& pattern, std::size_t index, int count, double depth, Pleats::Kind kind);
+// A hip line `hipDown` across (0: none) fits them to a width there, `hipWidth`.
+Problem pleat(Pattern& pattern, std::size_t index, int count, double depth, double hipDown, double hipWidth, Pleats::Kind kind);
 
 } // namespace twintailor::outline

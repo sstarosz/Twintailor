@@ -553,7 +553,7 @@ op 38 LineBetween 1 5 n 0 n 0 n 0 n 0 n 0 2 c 36 0 0 c 37 0 0 0
 op 39 SetLineLength 1 1 n 30 1 l 38 1 2
 panel 40 "pleated" 0 500 0 0
 op 41 Rect 1 2 n 24 n 20 0 0
-op 42 Pleats 1 2 n 2 n 3 1 e 41 2 0 1 2
+op 42 Pleats 1 4 n 2 n 3 n 8 n 30 1 e 41 2 0 1 2
 seam 30 5 e 6 2 1 12 18 e 19 0 0 1
 frozen 16
 hidden 18

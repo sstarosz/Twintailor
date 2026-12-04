@@ -1418,7 +1418,7 @@ TEST_CASE("pleats widen a panel by the cloth they take, and their lines run acro
     REQUIRE(skirt.pleats.size() == 2);
     // The top runs from the right to the left: the first pleat is a quarter of the way from the right.
     const PleatLines first = linesOf(skirt.pleats[0]);
-    EXPECT((first.fold[0] == Vec2{18, 20} && first.fold[1] == Vec2{18, 0}), "the first fold, 6 cm in, runs from the top to the bottom");
+    EXPECT((first.fold[0] == Vec2{18, 20} && first.fold[2] == Vec2{18, 0}), "the first fold, 6 cm in, runs from the top to the bottom");
     EXPECT((first.inner[0] == Vec2{12, 20} && first.laidOn[0] == Vec2{6, 20}), "its inner fold 6 cm on, and where it is laid 6 cm further");
     EXPECT((linesOf(skirt.pleats[1]).fold[0] == Vec2{-6, 20}), "the second 12 cm on from the first, as it is worn");
     EXPECT((skirt.position(rect.topRight()) == Vec2{24, 20} && skirt.position(rect.topLeft()) == Vec2{-24, 20}), "the panel grows towards the edge's end");
@@ -1427,6 +1427,43 @@ TEST_CASE("pleats widen a panel by the cloth they take, and their lines run acro
     result = evaluate(doc);
     EXPECT((linesOf(result[panel].pleats[0]).fold[0] == Vec2{6, 20} && linesOf(result[panel].pleats[0]).laidOn[0] == Vec2{18, 20}),
            "laid towards the start, the fold is at the far end of its cloth");
+}
+
+// #232
+TEST_CASE("a hip line fits pleats to the hips: shallower there, and as deep from there to the side across")
+{
+    // The school skirt's front: 36 cm at the waist, 12 pleats 3 cm deep, so 108 cm of cloth; 18 cm down the
+    // hips need 50 cm, so there each pleat hides (108 - 50) / 12 cm.
+    Document doc;
+    const PanelId panel = doc.add(Panel{.name = "front"});
+    const OpRef<Rect> rect = doc.add(panel, Rect{.width = 36_cm, .height = 45_cm});
+    const OpRef<Pleats> pleats = doc.add(panel, Pleats{.edge = rect.top(), .count = 12, .depth = 3_cm, .hipDown = 18_cm, .hipWidth = 50_cm});
+    const Result result = evaluate(doc);
+    REQUIRE(result.ok());
+    const Pattern& front = result[panel];
+    EXPECT_NEAR((front.length(rect.top())), (108.0), "the cloth is as wide as the waist and its pleats");
+    REQUIRE(front.pleats.size() == 12);
+    const Pleat& first = front.pleats[0];
+    EXPECT_NEAR((length(first.end - first.start)), (6.0), "at the waist a pleat hides twice its depth");
+    EXPECT_NEAR((length(first.hipEnd - first.hipStart)), (58.0 / 12.0), "at the hip line what leaves 50 cm showing");
+    EXPECT_NEAR((first.hipStart.y), (27.0), "18 cm down from the top");
+    EXPECT((std::abs(first.farStart.x - first.hipStart.x) < 1e-9 && std::abs(first.farStart.y) < 1e-9), "from there straight down to the hem");
+    double hidden = 0.0;
+    for (const EdgeSpan& span : foldedAway(front, front.edge(rect.bottom()))) hidden += (span.to - span.from) * 108.0;
+    EXPECT_NEAR((hidden), (58.0), "the hem hides as much as the hip line, and shows 50 cm");
+
+    const auto problem = [&](const char* words) {
+        for (const Error& error : evaluate(doc).errors)
+            if (error.where == decltype(error.where)(OpId(pleats)) && error.message.find(words) != std::string::npos) return true;
+        return false;
+    };
+    doc.set(pleats, &Pleats::hipWidth, Expr(120_cm));
+    EXPECT((problem("more than the cloth")), "the hips cannot be wider than the cloth");
+    doc.set(pleats, &Pleats::hipWidth, Expr(0_cm));
+    EXPECT((problem("width at the hip")), "a hip line needs its width");
+    doc.set(pleats, &Pleats::hipWidth, Expr(50_cm));
+    doc.set(pleats, &Pleats::hipDown, Expr(50_cm));
+    EXPECT((problem("further across")), "nor can it lie past the hem");
 }
 
 TEST_CASE("a box pleat is two knife pleats laid away from each other, with a box between them")

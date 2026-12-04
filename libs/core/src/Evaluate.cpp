@@ -542,7 +542,7 @@ private:
             return;
         }
         const auto index = static_cast<std::size_t>(edge - pattern.edges.data());
-        attempt(pattern, op, [&](Pattern& changed) { return outline::pleat(changed, index, static_cast<int>(count), value[1], pleats.kind); });
+        attempt(pattern, op, [&](Pattern& changed) { return outline::pleat(changed, index, static_cast<int>(count), value[1], value[2], value[3], pleats.kind); });
     }
 
     void apply(const Scale&, const std::vector<double>& value, OpId op, bool first, Pattern& pattern) {

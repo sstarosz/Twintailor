@@ -2,7 +2,8 @@
 // The card that opens on the table by an edge the Pleats tool has just pleated: how
 // many pleats and how deep, each a number with its unit, and which way they turn: an
 // arrow for knife pleats laid each way along the edge as the screen shows it, and box
-// pleats. Enter or apply keeps them; Escape or cancel takes the pleats back, and a
+// pleats. Under them, for a skirt, how far down the hip line is and how wide the panel
+// is there: 0 cm down is none. Enter or apply keeps them; Escape or cancel takes the pleats back, and a
 // click elsewhere keeps them. A number or a kind that cannot be used is said on a line
 // under it, and Enter waits until there is none.
 // The numbers are ValueFields, as in the Attribute Editor: type them, or press on one
@@ -15,7 +16,7 @@
 //   connect(card, &PleatsCard::kindChosen, [&](Pleats::Kind kind) { ... });
 //   connect(card, &PleatsCard::kept, [&] { ... });
 //   connect(card, &PleatsCard::cancelled, [&] { ... });
-//   card->open(what, {.count = "8", .depth = "2 cm", .kind = Pleats::Kind::TowardsEnd, .towardsEnd = "←", .towardsStart = "→"});
+//   card->open(what, {.count = "8", .depth = "2 cm", .hipDown = "0 cm", .hipWidth = "33 cm", .kind = Pleats::Kind::TowardsEnd});
 
 #include <QFrame>
 #include <array>
@@ -40,6 +41,8 @@ public:
     struct Shown {
         QString count;
         QString depth;
+        QString hipDown;
+        QString hipWidth;
         Pleats::Kind kind{};
         QString towardsEnd = "→";
         QString towardsStart = "←";
@@ -64,6 +67,8 @@ public:
     const std::optional<session::Outcome::PleatsField>& what() const { return what_; }
     ValueField* countField() const { return count_; }
     ValueField* depthField() const { return depth_; }
+    ValueField* hipDownField() const { return hipDown_; }
+    ValueField* hipWidthField() const { return hipWidth_; }
     QToolButton* kindButton(Pleats::Kind kind) const { return kinds_[static_cast<std::size_t>(kind)]; }
     bool eventFilter(QObject* watched, QEvent* event) override;
 
@@ -82,6 +87,8 @@ private:
     QLabel* caption_ = nullptr;
     ValueField* count_ = nullptr;
     ValueField* depth_ = nullptr;
+    ValueField* hipDown_ = nullptr;
+    ValueField* hipWidth_ = nullptr;
     std::array<QToolButton*, 3> kinds_{};  // in Pleats::Kind's order
     QToolButton* apply_ = nullptr;
     QToolButton* cancel_ = nullptr;

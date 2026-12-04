@@ -292,7 +292,8 @@ std::expected<AddPleats::Done, std::string> AddPleats::apply(Document& doc, cons
     const double width = shape.length(drawn);
     const double count = std::max(1.0, std::round(width / 4_cm));
     const double depth = std::max(0.5_cm, std::round(width / count) / 2.0);  // half the room, to the nearest half centimetre
-    return Done{doc.add(panel, Pleats{.edge = drawn, .count = Expr(count), .depth = Expr(depth)})};
+    // No hip line yet; given one, the panel is as wide there as at the edge until told otherwise.
+    return Done{doc.add(panel, Pleats{.edge = drawn, .count = Expr(count), .depth = Expr(depth), .hipWidth = Expr(width)})};
 }
 
 } // namespace twintailor::session
