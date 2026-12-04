@@ -87,6 +87,7 @@ void draw(Icon which, Pen& d) {
     }
     case Icon::Line: d.line({5, 19}, {19, 5}); p.drawEllipse(QPointF(5, 19), 2, 2); p.drawEllipse(QPointF(19, 5), 2, 2); break;
     case Icon::Mirror: d.dashed({12, 3}, {12, 21}); d.lines({{9, 6}, {4, 6}, {4, 18}, {9, 18}}); d.lines({{15, 6}, {20, 6}, {20, 18}, {15, 18}}); break;
+    case Icon::Pleats: d.lines({{3, 17}, {9, 7}, {9, 17}, {15, 7}, {15, 17}, {21, 7}}); break;  // knife pleats seen from above
     case Icon::Cut: p.drawEllipse(QPointF(6, 18), 3, 3); p.drawEllipse(QPointF(18, 18), 3, 3); d.line({8, 16}, {20, 4}); d.line({16, 16}, {4, 4}); break;
     case Icon::Split: p.drawRect(QRectF(3, 5, 7, 14)); p.drawRect(QRectF(14, 5, 7, 14)); break;
     case Icon::Twist:  // two edges whose ends cross over: a seam sewn start to start

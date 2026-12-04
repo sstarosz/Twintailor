@@ -332,7 +332,7 @@ bool MainWindow::answer(const std::expected<void, std::string>& done, ValueField
 void MainWindow::refresh() {
     const Raised showing(refreshing_);
     const Document& doc = session_.document();
-    if (!gesturing_) closeLengthIfOver();  // (a gesture that took the length away opens the bar again on another)
+    if (!gesturing_) closeTypingIfOver();  // (a gesture that took the length away opens the bar again on another)
     const Result& shapes = session_.editor().shapes();
     // Undo or redo of another avatar ends the cloth, or brings back the one that hung on it: it stands still then.
     if (doc.avatar() != shownAvatar_) {
@@ -448,11 +448,19 @@ void MainWindow::on(const session::Gesture& gesture) {
         // The length was named in the typing edit: its name is asked for, and what is answered is part of it.
         table_->nameLength(*done.nameLength);
         say(QString::fromStdString("Type a name for this length and press Enter, or Esc to keep " + done.nameLength->name + "."));
-    } else if ((lengthGesture && !table_->lengthEditor()) || std::holds_alternative<session::NameLength>(gesture)) {
-        drafting_.commitTyping(session_);  // nothing to type or to name: the gesture was refused, or has nothing to say
+    } else if (done.setPleats) {
+        // The pleats were added in the typing edit: what is set on their card is part of it.
+        const Pleats& pleats = session_.document().get(done.setPleats->layer);
+        const auto text = [&](const Expr& value, Unit unit) {
+            const std::optional<double> number = asNumber(value);
+            return QString::fromStdString(number ? formatValue(*number, unit) : "= " + formatExpr(value, session_.document()));
+        };
+        table_->openPleats(*done.setPleats, {.count = text(pleats.count, Unit::None), .depth = text(pleats.depth, Unit::Length), .kind = pleats.kind});
+    } else if ((lengthGesture && !table_->lengthEditor()) || std::holds_alternative<session::NameLength>(gesture) || std::holds_alternative<session::PleatEdge>(gesture)) {
+        drafting_.commitTyping(session_);  // nothing to type, name or set: the gesture was refused, or has nothing to say
     }
     gesturing_ = false;
-    closeLengthIfOver();  // a bar left for a length that this gesture took away, or for one before it
+    closeTypingIfOver();  // a bar left for a length that this gesture took away, or for one before it
 }
 
 // Delete, Ctrl+C, Ctrl+V and Ctrl+D typed in the 3D view do what they do on the

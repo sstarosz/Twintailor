@@ -39,6 +39,10 @@ TableView::TableView(QWidget* parent) : QWidget(parent) {
         emit lengthCancelled();
     });
     nameCard_ = new NameCard(this);
+    pleatsCard_ = new PleatsCard(this);
+    // The card goes as the pleats are kept or taken back: what is under it is the pattern as it is now.
+    connect(pleatsCard_, &PleatsCard::kept, this, qOverload<>(&TableView::update));
+    connect(pleatsCard_, &PleatsCard::cancelled, this, qOverload<>(&TableView::update));
     connect(nameCard_, &NameCard::chosen, this, [this](const QString& name) {
         if (naming_) emit nameChosen(naming_->parameter, name);
     });
@@ -186,6 +190,7 @@ void TableView::setMesh(std::shared_ptr<const sim::ClothMesh> mesh) {
 
 void TableView::cancel() {
     nameCard_->keep();  // the name it has stays
+    pleatsCard_->leave();  // and the pleats as they are
     drag_.reset();
     drawFrom_.reset();
     sewFrom_.reset();

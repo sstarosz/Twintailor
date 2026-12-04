@@ -146,14 +146,54 @@ void TableView::placeEditor() {
             if (d && d->pattern.contains(edge)) outward = stepAway(*this, d->pattern, d->pattern.edge(edge));
         }
     }
-    const QSize size = card_->size();
+    placeBeside(*card_, anchor, outward);
+}
+
+void TableView::placeBeside(QWidget& card, QPointF anchor, QPointF outward) {
+    const QSize size = card.size();
     QPointF at = anchor - QPointF(size.width() / 2.0, size.height() / 2.0);
     if (std::abs(outward.y()) >= std::abs(outward.x())) at.ry() += outward.y() * (size.height() / 2.0 + 18);
     else at.rx() += outward.x() * (size.width() / 2.0 + 24);
     const int margin = 6;
     const int x = std::clamp(qRound(at.x()), margin, std::max(margin, width() - size.width() - margin));
     const int y = std::clamp(qRound(at.y()), margin, std::max(margin, height() - size.height() - margin));
-    if (card_->pos() != QPoint(x, y)) card_->move(x, y);
+    if (card.pos() != QPoint(x, y)) card.move(x, y);
+}
+
+namespace {
+
+// The arrow for a way on the screen: across or up and down, whichever it goes more.
+QString arrowFor(QPointF way) {
+    if (std::abs(way.x()) >= std::abs(way.y())) return way.x() >= 0.0 ? "→" : "←";
+    return way.y() >= 0.0 ? "↓" : "↑";
+}
+
+} // namespace
+
+void TableView::openPleats(const session::Outcome::PleatsField& what, PleatsCard::Shown shown) {
+    if (const Drawn* d = drawnOf(what.edge.panel); d && d->pattern.contains(what.edge.edge)) {
+        const Edge& edge = d->pattern.edge(what.edge.edge);
+        const QPointF runs = toScreen(d->pattern.vertices[edge.end].position) - toScreen(d->pattern.vertices[edge.start].position);
+        shown.towardsEnd = arrowFor(runs);
+        shown.towardsStart = arrowFor(-runs);
+    }
+    pleatsCard_->open(what, shown);
+    placePleatsCard();
+    update();
+}
+
+void TableView::placePleatsCard() {
+    const std::optional<session::Outcome::PleatsField>& what = pleatsCard_->what();
+    if (!what || !pleatsCard_->isVisible()) return;
+    // By the middle of the edge, on the side away from the panel; where it is gone, by the pointer.
+    QPointF anchor = pointer_;
+    QPointF outward(0, -1);
+    if (const Drawn* d = drawnOf(what->edge.panel); d && d->pattern.contains(what->edge.edge)) {
+        const Edge& edge = d->pattern.edge(what->edge.edge);
+        anchor = toScreen(midpoint(d->pattern, edge));
+        outward = stepAway(*this, d->pattern, edge);
+    }
+    placeBeside(*pleatsCard_, anchor, outward);
 }
 
 void TableView::placeNameCard() {

@@ -85,6 +85,7 @@ std::string choicesOf(const OpData& op, const Document& doc) {
     if (const SetLineLength* set = std::get_if<SetLineLength>(&op)) words += "|keeps" + std::to_string(static_cast<int>(set->keeping));
     if (const Mirror* mirror = std::get_if<Mirror>(&op)) words += mirror->appliedLast ? "|last" : "|inplace";
     if (const Instance* instance = std::get_if<Instance>(&op)) words += instance->mirrored ? "|mirrored" : "|plain";
+    if (const Pleats* pleats = std::get_if<Pleats>(&op)) words += "|kind" + std::to_string(static_cast<int>(pleats->kind));
     return words;
 }
 
@@ -304,6 +305,19 @@ void AttributeEditor::rebuildLayers(const Document& doc, const Result& shapes) {
                     keeps->setToolTip("Which end of the line stays where it is while the distance between its ends is set.");
                     connect(keeps, &QComboBox::activated, this, [this, op](int chosen) { emit lengthKeepingChosen(op, static_cast<SetLength::Keeping>(chosen)); });
                     grid->addWidget(keeps, line++, 1);
+                }
+                if (const Pleats* pleats = std::get_if<Pleats>(&operation)) {
+                    grid->addWidget(new QLabel("Kind", box), line, 0);
+                    auto* kind = new QComboBox(box);
+                    kind->setObjectName("pleatKind");
+                    kind->addItems({"knife, towards the end", "knife, towards the start", "box"});
+                    kind->setCurrentIndex(static_cast<int>(pleats->kind));
+                    takeWheelOnlyWithFocus(*kind);
+                    fitItsPlace(*kind);
+                    kind->setToolTip("Knife pleats are all laid one way along the edge: towards its end or its start.\n"
+                                     "A box pleat is two knife pleats laid away from each other, with a box between them.");
+                    connect(kind, &QComboBox::activated, this, [this, op](int chosen) { emit pleatKindChosen(op, static_cast<Pleats::Kind>(chosen)); });
+                    grid->addWidget(kind, line++, 1);
                 }
                 if (const Mirror* mirror = std::get_if<Mirror>(&operation)) {
                     auto* last = new QCheckBox("Applied last", box);

@@ -280,6 +280,9 @@ void MainWindow::connectParts() {
     connect(attributes_, &AttributeEditor::cutSideChosen, this, [this](OpId layer, Cut::Side side) {
         answer(session_.run(session::SetCutSide{OpRef<Cut>(layer), side}));
     });
+    connect(attributes_, &AttributeEditor::pleatKindChosen, this, [this](OpId layer, Pleats::Kind kind) {
+        answer(session_.run(session::SetPleatKind{OpRef<Pleats>(layer), kind}));
+    });
     connect(attributes_, &AttributeEditor::lengthKeepingChosen, this, [this](OpId layer, SetLength::Keeping keeping) {
         answer(session_.run(session::SetKeeping{layer, keeping}));
     });
@@ -346,6 +349,23 @@ void MainWindow::connectParts() {
     connect(table_, &TableView::nameKept, this, [this] {
         drafting_.commitTyping(session_);
         say({});
+    });
+    // Pleats just added are set on their card in the same undo step: kept as they are, or taken back whole.
+    PleatsCard* pleats = table_->pleatsCard();
+    connect(pleats, &PleatsCard::edited, this, [this](FieldId id, const QString& text) { setPleats(id, text); });
+    connect(pleats, &PleatsCard::kindChosen, this, [this](Pleats::Kind kind) { setPleatKind(kind); });
+    connect(pleats, &PleatsCard::kept, this, [this] {
+        drafting_.commitTyping(session_);
+        say({});
+        refresh();
+    });
+    connect(pleats, &PleatsCard::cancelled, this, [this] {
+        drafting_.cancelTyping(session_);  // all of the edit goes, and is forgotten: it must not be left to redo
+        const session::Drafting::Selection chosen = drafting_.selection;
+        drafting_.forget(session_.document());
+        drafting_.selection = chosen;
+        say({});
+        refresh();
     });
     connect(attributes_, &AttributeEditor::placeTyped, this, [this](session::PanelField place, const QString& text) {
         onceShown([this, place, text] {

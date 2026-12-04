@@ -287,10 +287,12 @@ TEST_CASE("the Pleats tool spreads pleats along the edge clicked, asks for their
     REQUIRE(clicked.setPleats.has_value());
     EXPECT((OpId(clicked.setPleats->layer) == session.document().operations(panel).back() && clicked.setPleats->edge == PanelEdge{panel, rect.top()}), "the pleats added are the ones to set");
     EXPECT((drafting.tool == Tool::Select && !clicked.notice.empty()), "the tool has done its work, and the help line says what to do next");
+    const std::vector<Field> numbers = fields(session.document().get(clicked.setPleats->layer));
+    EXPECT((numbers[clicked.setPleats->count.index].label == "Count" && numbers[clicked.setPleats->depth.index].label == "Depth"), "with the fields of their count and depth");
 
     const Edit typing = drafting.typingIn(session);
-    REQUIRE(session.run(typing, SetField{OperationField{clicked.setPleats->layer, FieldId{0}}, Expr(12.0)}));
-    REQUIRE(session.run(typing, SetField{OperationField{clicked.setPleats->layer, FieldId{1}}, Expr(3_cm)}));
+    REQUIRE(session.run(typing, SetField{OperationField{clicked.setPleats->layer, clicked.setPleats->count}, Expr(12.0)}));
+    REQUIRE(session.run(typing, SetField{OperationField{clicked.setPleats->layer, clicked.setPleats->depth}, Expr(3_cm)}));
     REQUIRE(session.run(typing, SetPleatKind{clicked.setPleats->layer, Pleats::Kind::TowardsStart}));
     drafting.commitTyping(session);
     EXPECT_NEAR((session.editor().shapes()[panel].length(rect.top())), (105.0), "33 cm with 12 pleats hiding 6 cm each is 105 cm of cloth");

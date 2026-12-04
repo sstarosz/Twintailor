@@ -269,6 +269,7 @@ void TableView::paintEvent(QPaintEvent*) {
         }
         p.setPen(QPen(theme::quiet, 1.2, Qt::DashLine));
         for (const InternalLine& internal : d.pattern.lines) p.drawPolyline(onScreen(linePoints(internal)));
+        paintPleats(p, d.pattern);
         // The end of a line that is off the outline; one on it is the outline's corner already.
         p.setPen(Qt::NoPen);
         p.setBrush(theme::quiet);
@@ -452,7 +453,33 @@ void TableView::paintEvent(QPaintEvent*) {
     p.end();
     placeEditor();  // the labels have their places now
     placeNameCard();
+    placePleatsCard();
     emit painted(static_cast<double>(took.nsecsElapsed()) / 1e6);
+}
+
+void TableView::paintPleats(QPainter& p, const Pattern& pattern) const {
+    const QColor mark(196, 199, 206);
+    p.setBrush(Qt::NoBrush);
+    for (const Pleat& pleat : pattern.pleats) {
+        const PleatLines lines = linesOf(pleat);
+        p.setPen(QPen(mark, 1.2, Qt::DashLine));
+        p.drawLine(toScreen(lines.fold[0]), toScreen(lines.fold[1]));
+        p.setPen(QPen(theme::quiet, 1.2, Qt::DotLine));
+        p.drawLine(toScreen(lines.laidOn[0]), toScreen(lines.laidOn[1]));
+        // 2 cm in from the pleated edge, or less on a short panel.
+        const double across = length(lines.fold[1] - lines.fold[0]);
+        const double in = across > 0.0 ? std::min(0.08, 2.0 / across) : 0.0;
+        const QPointF from = toScreen(lines.fold[0] + (lines.fold[1] - lines.fold[0]) * in);
+        const QPointF to = toScreen(lines.laidOn[0] + (lines.laidOn[1] - lines.laidOn[0]) * in);
+        const QLineF arrow(from, to);
+        if (arrow.length() < 8.0) continue;  // too short on the screen to be read
+        const QPointF back = (from - to) / arrow.length() * 5.0;
+        const QPointF side(-back.y() * 0.6, back.x() * 0.6);
+        p.setPen(QPen(mark, 1.2));
+        p.drawLine(arrow);
+        p.drawLine(to, to + back + side);
+        p.drawLine(to, to + back - side);
+    }
 }
 
 std::optional<TableView::Held> TableView::held() const {
