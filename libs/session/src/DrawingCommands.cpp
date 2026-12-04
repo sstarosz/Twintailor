@@ -283,4 +283,16 @@ std::expected<AddMirror::Done, std::string> AddMirror::apply(Document& doc, cons
     return Done{doc.add(panel, Mirror{.across = across})};
 }
 
+std::expected<AddPleats::Done, std::string> AddPleats::apply(Document& doc, const Result& before) const {
+    // On a symmetric panel, pleats on a mirrored edge go on its original: both have them.
+    const EdgeRef drawn = drawnSide(doc, panel, edge).edge;
+    const Pattern& shape = before[panel];
+    if (!shape.contains(drawn)) return std::unexpected("there is no such edge");
+    if (const Edge& straight = shape.edge(drawn); straight.arc || straight.cubic) return std::unexpected("pleats go on a straight edge: choose a straight one");
+    const double width = shape.length(drawn);
+    const double count = std::max(1.0, std::round(width / 4_cm));
+    const double depth = std::max(0.5_cm, std::round(width / count) / 2.0);  // half the room, to the nearest half centimetre
+    return Done{doc.add(panel, Pleats{.edge = drawn, .count = Expr(count), .depth = Expr(depth)})};
+}
+
 } // namespace twintailor::session

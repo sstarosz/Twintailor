@@ -140,3 +140,24 @@ TEST_CASE("baking a panel replaces its formulas by numbers and says how many; wi
     const auto again = editor.run(BakePanel{panel});
     EXPECT((!again && again.error().find("Nothing to bake") == 0 && editor.version() == version), "nothing left to bake");
 }
+
+TEST_CASE("which way pleats turn is set by a command; box pleats wider than their room are refused, saying what to do")
+{
+    Document doc;
+    const PanelId panel = doc.add(Panel{.name = "skirt"});
+    const OpRef<Rect> rect = doc.add(panel, Rect{.width = 24_cm, .height = 20_cm});
+    const OpRef<Pleats> pleats = doc.add(panel, Pleats{.edge = rect.top(), .count = Expr(4.0), .depth = 2_cm});
+    Editor editor(doc);
+    const auto foldAtStart = [&] { return editor.shapes()[panel].pleats.front().foldAtStart; };
+    const bool before = foldAtStart();
+    REQUIRE(editor.run(SetPleatKind{pleats, Pleats::Kind::TowardsStart}));
+    EXPECT((foldAtStart() != before), "turned the other way");
+    REQUIRE(editor.run(SetPleatKind{pleats, Pleats::Kind::Box}));
+    EXPECT((editor.shapes()[panel].pleats.size() == 8), "a box pleat is two knife pleats");
+
+    REQUIRE(editor.run(SetField{OperationField{pleats, FieldId{1}}, Expr(1_cm)}));
+    REQUIRE(editor.run(SetPleatKind{pleats, Pleats::Kind::TowardsEnd}));
+    REQUIRE(editor.run(SetField{OperationField{pleats, FieldId{1}}, Expr(4_cm)}));
+    const auto refused = editor.run(SetPleatKind{pleats, Pleats::Kind::Box});
+    EXPECT((!refused && refused.error().find("shallower") != std::string::npos && editor.document().get(pleats).kind == Pleats::Kind::TowardsEnd), "boxes 8 cm wide in 6 cm of room are refused, saying to make them shallower");
+}

@@ -90,6 +90,19 @@ struct SetCutSide {
     std::expected<Done, std::string> apply(Document& doc, const Result& before) const;
 };
 
+// Which way knife pleats are turned, or that they are box pleats. Refused, with why,
+// where pleats of that kind do not fit.
+struct SetPleatKind {
+    static constexpr std::string_view logName = "SetPleatKind";
+
+    OpRef<Pleats> layer;
+    Pleats::Kind kind{};
+
+    using Done = Nothing;
+    static constexpr ChangeRules rules() { return {}; }
+    std::expected<Done, std::string> apply(Document& doc, const Result& before) const;
+};
+
 // Whether a mirror is applied after every other layer of its panel.
 struct SetMirrorLast {
     static constexpr std::string_view logName = "SetMirrorLast";

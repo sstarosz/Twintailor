@@ -164,6 +164,17 @@ Outcome Drafting::on(Session& session, const MirrorAcross& g) {
     return outcome;
 }
 
+Outcome Drafting::on(Session& session, const PleatEdge& g) {
+    Outcome outcome;
+    tool = Tool::Select;
+    const auto added = session.run(typingIn(session), AddPleats{g.panel, g.edge});
+    if (!taken(added, outcome)) return outcome;
+    show(session.document(), g.panel);
+    outcome.notice = "Type how many pleats and how deep, and choose which way they turn. Enter keeps them, Esc takes them back.";
+    outcome.setPleats = Outcome::PleatsField{added->pleats, PanelEdge{g.panel, g.edge}};
+    return outcome;
+}
+
 Outcome Drafting::on(Session& session, const NameLength& g) {
     Outcome outcome;
     tool = Tool::Select;

@@ -168,4 +168,20 @@ struct AddMirror {
     std::expected<Done, std::string> apply(Document& doc, const Result& before) const;
 };
 
+// Pleats spread evenly along a straight edge (a Pleats layer), knife pleats turned
+// towards the edge's end: about one every 4 cm, each half as deep as the room it
+// has, to the nearest half centimetre. Refused, with why, where pleats cannot go.
+struct AddPleats {
+    static constexpr std::string_view logName = "AddPleats";
+
+    PanelId panel;
+    EdgeRef edge;
+
+    struct Done {
+        OpRef<Pleats> pleats;
+    };
+    static constexpr ChangeRules rules() { return {}; }
+    std::expected<Done, std::string> apply(Document& doc, const Result& before) const;
+};
+
 } // namespace twintailor::session

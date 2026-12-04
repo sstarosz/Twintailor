@@ -124,6 +124,7 @@ std::optional<Gesture> Drafting::onSelectedEdges(const Result& shapes) const {
     if (tool == Tool::Curve) return BendEdge{panel, edge};
     if (tool == Tool::Length) return EditLength{panel, edge, true};
     if (tool == Tool::Mirror) return MirrorAcross{panel, edge};
+    if (tool == Tool::Pleats) return PleatEdge{panel, edge};
     if (tool == Tool::Measure) return NameLength{panel, edge};
     return std::nullopt;
 }

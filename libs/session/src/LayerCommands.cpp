@@ -41,6 +41,11 @@ std::expected<Nothing, std::string> SetCutSide::apply(Document& doc, const Resul
     return Nothing{};
 }
 
+std::expected<Nothing, std::string> SetPleatKind::apply(Document& doc, const Result&) const {
+    doc.set(layer, &Pleats::kind, kind);
+    return Nothing{};
+}
+
 std::expected<Nothing, std::string> SetMirrorLast::apply(Document& doc, const Result&) const {
     doc.set(layer, &Mirror::appliedLast, last);
     return Nothing{};
