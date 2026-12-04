@@ -87,6 +87,11 @@ template <class Visit> std::string_view describe(SetLineLength& op, Visit visit)
     visit("Length", op.length, Limits::moreThan(0.0), Unit::Length);
     return "Set line length";
 }
+template <class Visit> std::string_view describe(Pleats& op, Visit visit) {
+    visit("Count", op.count, Limits::between(1.0, 200.0), Unit::None);
+    visit("Depth", op.depth, Limits::moreThan(0.0), Unit::Length);
+    return "Pleats";
+}
 
 // One overload per operation type again: each reference it holds, in the
 // order the window shows them. `visit(label, reference)` is called per slot.
@@ -110,6 +115,7 @@ template <class Visit> void describeReferences(AddPoint& op, Visit visit) { visi
 template <class Visit> void describeReferences(Scale&, Visit) {}
 template <class Visit> void describeReferences(SetLength& op, Visit visit) { visit("Edge", op.edge); }
 template <class Visit> void describeReferences(SetLineLength& op, Visit visit) { visit("Line", op.line); }
+template <class Visit> void describeReferences(Pleats& op, Visit visit) { visit("Edge", op.edge); }
 
 // What each operation type calls the edges and corners it creates, in the
 // order of its Edge and Corner enums.

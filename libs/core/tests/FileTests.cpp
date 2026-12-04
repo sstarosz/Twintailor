@@ -506,7 +506,7 @@ t 1 2 3
 // A document of made-up pieces with the operations the trousers lack, and the
 // rest of what a file can say.
 constexpr const char* piecesText = R"file(twintailor 1
-next 40
+next 43
 parameter 1 "waist \"low\"" n 80
 parameter 2 "sweep" n 180 unit angle
 parameter 3 "fullness" n 0.5 unit none
@@ -551,6 +551,9 @@ op 36 AddPoint 1 1 n 0.5 1 e 35 3 0 0
 op 37 AddPoint 1 1 n 0.5 1 e 35 1 0 0
 op 38 LineBetween 1 5 n 0 n 0 n 0 n 0 n 0 2 c 36 0 0 c 37 0 0 0
 op 39 SetLineLength 1 1 n 30 1 l 38 1 2
+panel 40 "pleated" 0 500 0 0
+op 41 Rect 1 2 n 24 n 20 0 0
+op 42 Pleats 1 2 n 2 n 3 1 e 41 2 0 1 2
 seam 30 5 e 6 2 1 12 18 e 19 0 0 1
 frozen 16
 hidden 18
@@ -718,6 +721,9 @@ TEST_CASE("the kept pieces hold every operation, and open with their lengths")
     EXPECT((shapes[hem].line(across.line()).end == shapes[hem].position(skirt.topRight())), "and ends on another");
     EXPECT((std::abs(shapes[hem].length(skirt.left()) - 60.2329144137) < 1e-8), "a curved side");
     EXPECT((std::abs(shapes[hem].length(skirt.right()) - 42.0030890910) < 1e-8), "a side cut slanting");
+    const PanelId pleated{40};
+    EXPECT_NEAR((shapes[pleated].length(OpRef<Rect>(OpId{41}).top())), (48.0), "two box pleats 3 cm deep widen 24 cm by 24 cm");
+    EXPECT((shapes[pleated].pleats.size() == 4), "each box is two knife pleats");
 
     EXPECT((doc.get(Param{1}).name == "waist \"low\"" && doc.get(Param{2}).unit == Unit::Angle && doc.get(Param{3}).unit == Unit::None), "names and units");
     EXPECT_NEAR((valueOf(doc.get(Param{4}).value, shapes).value()), (4.0), "a formula with every kind of step");

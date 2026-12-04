@@ -1,6 +1,7 @@
 #pragma once
 // A computed outline turned into things a view can draw or hit-test.
 
+#include <array>
 #include <optional>
 #include <vector>
 
@@ -58,5 +59,27 @@ std::optional<CubicCurve> cubicFromArc(const Pattern& pattern, const Edge& edge)
 
 // Whether a point lies inside the outline.
 bool encloses(const Pattern& pattern, Vec2 point);
+
+// A pleat's three lines across the panel, each from the pleated edge to the side
+// across: the visible fold, the inner fold halfway, and the line the visible fold
+// is laid on.
+struct PleatLines {
+    std::array<Vec2, 2> fold;
+    std::array<Vec2, 2> inner;
+    std::array<Vec2, 2> laidOn;
+};
+PleatLines linesOf(const Pleat& pleat);
+
+// A stretch of an edge, as fractions of its length: 0 its start, 1 its end.
+struct EdgeSpan {
+    double from = 0.0;
+    double to = 0.0;
+    friend bool operator==(const EdgeSpan&, const EdgeSpan&) = default;
+};
+
+// The stretches of an edge that pleats fold away, so that they do not show when the
+// cloth is worn, in the order along the edge: on the pleated edge and on the side
+// across from it. None on a curved edge.
+std::vector<EdgeSpan> foldedAway(const Pattern& pattern, const Edge& edge);
 
 } // namespace twintailor

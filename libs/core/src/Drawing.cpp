@@ -115,4 +115,37 @@ Pattern turned(const Pattern& pattern, double degrees) {
     return result;
 }
 
+PleatLines linesOf(const Pleat& pleat) {
+    const std::array<Vec2, 2> atStart{pleat.start, pleat.farStart}, atEnd{pleat.end, pleat.farEnd};
+    const std::array<Vec2, 2> middle{(pleat.start + pleat.end) * 0.5, (pleat.farStart + pleat.farEnd) * 0.5};
+    return pleat.foldAtStart ? PleatLines{atStart, middle, atEnd} : PleatLines{atEnd, middle, atStart};
+}
+
+std::vector<EdgeSpan> foldedAway(const Pattern& pattern, const Edge& edge) {
+    if (edge.arc || edge.cubic || edge.seam) return {};
+    const Vec2 a = pattern.vertices[edge.start].position, b = pattern.vertices[edge.end].position;
+    const double span = length(b - a);
+    if (span < outline::tolerance) return {};
+    std::vector<EdgeSpan> spans;
+    for (const Pleat& pleat : pattern.pleats) {
+        const double wide = length(pleat.end - pleat.start);
+        if (wide < outline::tolerance) continue;
+        const Vec2 along = normalized(pleat.end - pleat.start);
+        // The edge lies along the pleat, on the pleated edge's line or on the side across.
+        if (std::abs(cross(normalized(b - a), along)) > 1e-6) continue;
+        const double height = cross(along, a - pleat.start);
+        const auto level = [&](Vec2 p) { return std::abs(height - cross(along, p - pleat.start)) < 1e-5; };
+        if (!level(pleat.start) && !level(pleat.farStart) && !level(pleat.farEnd)) continue;
+        const double atA = dot(a - pleat.start, along), atB = dot(b - pleat.start, along);
+        if (std::abs(atB - atA) < outline::tolerance) continue;
+        double from = (0.0 - atA) / (atB - atA), to = (wide - atA) / (atB - atA);
+        if (from > to) std::swap(from, to);
+        from = std::max(from, 0.0);
+        to = std::min(to, 1.0);
+        if (to - from > 1e-9) spans.push_back({from, to});
+    }
+    std::ranges::sort(spans, {}, &EdgeSpan::from);
+    return spans;
+}
+
 } // namespace twintailor

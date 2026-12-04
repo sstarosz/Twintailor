@@ -311,6 +311,28 @@ void keepLinesInside(Pattern& pattern) {
     std::erase_if(pattern.points, [&](const InnerPoint& point) { return std::ranges::contains(gone, point.name); });
 }
 
+void keepPleatsInside(Pattern& pattern) {
+    const std::vector<Vec2> loop = outlinePoints(pattern);
+    if (loop.size() < 3) return;
+    const auto within = [&](Vec2 p) { return insideOrOn(pattern, loop, p); };
+    // A line that leaves the outline ends where it first meets it.
+    const auto shortened = [&](Vec2 near, Vec2 far) {
+        if (within(far)) return far;
+        double first = 1.0;
+        for (std::size_t i = 0; i < loop.size(); ++i)
+            if (const std::optional<double> t = crossing(near, far, loop[i], loop[(i + 1) % loop.size()]); t && *t > 1e-9) first = std::min(first, *t);
+        return near + (far - near) * first;
+    };
+    std::vector<Pleat> kept;
+    for (Pleat pleat : pattern.pleats) {
+        if (!within(pleat.start) || !within(pleat.end)) continue;
+        pleat.farStart = shortened(pleat.start, pleat.farStart);
+        pleat.farEnd = shortened(pleat.end, pleat.farEnd);
+        kept.push_back(pleat);
+    }
+    pattern.pleats = std::move(kept);
+}
+
 Problem cut(Pattern& pattern, Vec2 from, Vec2 to, double bulge, bool keepLeft,
             const EdgeRef& cutEdge, const CornerRef& startCorner, const CornerRef& endCorner) {
     const std::optional<Place> fromPlace = locate(pattern, from);
@@ -346,6 +368,7 @@ Problem cut(Pattern& pattern, Vec2 from, Vec2 to, double bulge, bool keepLeft,
     pattern.edges = std::move(kept);
     compact(pattern);
     keepLinesInside(pattern);
+    keepPleatsInside(pattern);
     return std::nullopt;
 }
 
@@ -410,8 +433,113 @@ Problem mirror(Pattern& pattern, const EdgeRef& axis, OpId mirrorOp) {
     }
     pattern.edges = std::move(whole);
     if (pieces > 1) compact(pattern);  // the corners between the pieces of the side are gone
+    // The drawn half's pleats are pleated on its image too, laid the mirrored way.
+    const std::size_t drawn = pattern.pleats.size();
+    for (std::size_t i = 0; i < drawn; ++i) {
+        Pleat reflected = pattern.pleats[i];
+        for (Vec2* p : {&reflected.start, &reflected.end, &reflected.farStart, &reflected.farEnd}) *p = reflect(*p, a, unitAlong);
+        pattern.pleats.push_back(reflected);
+    }
     for (SymmetryAxis& earlier : pattern.axes) reachIntoImage(earlier, a, unitAlong);
     pattern.axes.push_back({mirrorOp, a, b});
+    return std::nullopt;
+}
+
+Problem pleat(Pattern& pattern, std::size_t index, int count, double depth, Pleats::Kind kind) {
+    const Edge pleated = pattern.edges[index];
+    if (pleated.seam) return "this edge is the closing slit of a whole ring, which is not an edge of the cloth: pleat another edge";
+    if (pleated.arc || pleated.cubic) return "pleats go on a straight edge: take the curve off this edge, or pleat another";
+    const Vec2 start = startOf(pattern, pleated), end = endOf(pattern, pleated);
+    const double width = length(end - start);
+    if (width < tolerance) return "the edge has no length to pleat";
+    const Vec2 along = normalized(end - start);
+    const Vec2 inward = leftOf(along);  // a counter-clockwise outline has its inside on the left
+
+    // Where each knife pleat's cloth goes in, along the edge as it is; a box pleat is two.
+    struct Insert {
+        double at = 0.0;
+        bool foldAtStart = true;
+    };
+    std::vector<Insert> inserts;
+    const double room = width / count;
+    for (int i = 0; i < count; ++i) {
+        const double place = room * (i + 0.5);
+        if (kind == Pleats::Kind::Box) {
+            inserts.push_back({place - depth, false});
+            inserts.push_back({place + depth, true});
+        } else {
+            inserts.push_back({place, kind == Pleats::Kind::TowardsEnd});
+        }
+    }
+    if (kind == Pleats::Kind::Box && 2.0 * depth >= room)
+        return "the boxes are wider than the room each pleat has: make the pleats shallower, or fewer";
+
+    // Each pleat's line runs across the panel to a straight side parallel to the edge, and no other edge
+    // crosses it: then what lies past it can move along the edge and the outline stays as it was, only wider.
+    std::vector<double> across(inserts.size());
+    for (std::size_t k = 0; k < inserts.size(); ++k) {
+        const Vec2 place = start + along * inserts[k].at;
+        std::optional<double> reach;
+        std::optional<std::size_t> far;
+        for (std::size_t e = 0; e < pattern.edges.size(); ++e) {
+            if (e == index) continue;
+            const Edge& edge = pattern.edges[e];
+            const std::vector<Vec2> shape = edgePoints(pattern, edge);
+            const auto [low, high] = std::ranges::minmax(shape | std::views::transform([&](Vec2 p) { return dot(p - place, along); }));
+            if (low > -tolerance || high < tolerance) continue;  // on one side of the line, or ends on it
+            const Vec2 from = startOf(pattern, edge), to = endOf(pattern, edge);
+            const bool parallel = !edge.arc && !edge.cubic && std::abs(cross(normalized(to - from), along)) < 1e-9;
+            const double distance = dot(from - place, inward);
+            if (!parallel || distance < tolerance || far)
+                return "a pleat's line must run across the panel to a straight side parallel to the pleated edge, crossing no other edge: pleat a rectangle's top, or a side across from a straight one";
+            far = e;
+            reach = distance;
+        }
+        if (!reach) return "a pleat's line does not reach across the panel";
+        across[k] = *reach;
+    }
+
+    // The cloth goes in from the last pleat to the first, so that each place is still where the edge had it.
+    for (std::size_t k = inserts.size(); k-- > 0;) {
+        const Vec2 place = start + along * inserts[k].at;
+        const Vec2 shift = along * (2.0 * depth);
+        const auto past = [&](Vec2 p) { return dot(p - place, along) > tolerance; };
+        std::vector<bool> moved(pattern.vertices.size(), false);
+        for (std::size_t v = 0; v < pattern.vertices.size(); ++v)
+            if (past(pattern.vertices[v].position)) {
+                pattern.vertices[v].position = pattern.vertices[v].position + shift;
+                moved[v] = true;
+            }
+        for (Edge& e : pattern.edges) {
+            if (e.arc && moved[e.start] && moved[e.end]) e.arc->center = e.arc->center + shift;
+            if (e.cubic && moved[e.start]) e.cubic->control1 = e.cubic->control1 + shift;
+            if (e.cubic && moved[e.end]) e.cubic->control2 = e.cubic->control2 + shift;
+        }
+        const auto carry = [&](Vec2& p) {
+            if (past(p)) p = p + shift;
+        };
+        for (InnerPoint& point : pattern.points) carry(point.position);
+        for (InternalLine& line : pattern.lines) {
+            carry(line.start);
+            carry(line.end);
+        }
+        for (SymmetryAxis& axis : pattern.axes) {
+            carry(axis.start);
+            carry(axis.end);
+        }
+        for (Pleat& earlier : pattern.pleats) {
+            carry(earlier.start);
+            carry(earlier.end);
+            carry(earlier.farStart);
+            carry(earlier.farEnd);
+        }
+    }
+
+    for (std::size_t k = 0; k < inserts.size(); ++k) {
+        const Vec2 from = start + along * (inserts[k].at + 2.0 * depth * static_cast<double>(k));
+        const Vec2 to = from + along * (2.0 * depth);
+        pattern.pleats.push_back({from, to, from + inward * across[k], to + inward * across[k], inserts[k].foldAtStart});
+    }
     return std::nullopt;
 }
 

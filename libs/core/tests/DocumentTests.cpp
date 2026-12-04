@@ -469,3 +469,17 @@ TEST_CASE("a seam walked from its other end, or with its sides the other way rou
     twisted.b = {twisted.b.front().turned()};
     EXPECT((!seam.sewsAs(twisted)), "one side turned round is another seam");
 }
+
+TEST_CASE("a copy of a panel keeps its pleats, on the copy's own edge")
+{
+    Document doc;
+    const PanelId original = doc.add(Panel{.name = "original"});
+    const OpRef<Rect> rect = doc.add(original, Rect{.width = 24_cm, .height = 20_cm});
+    const OpRef<Pleats> pleats = doc.add(original, Pleats{.edge = rect.top(), .count = 2, .depth = 3_cm, .kind = Pleats::Kind::Box});
+    const PanelCopy copy = doc.copy(original, Panel{.name = "copy"});
+    EXPECT((doc.get(copy[pleats]).edge == copy[rect].top() && doc.get(copy[pleats]).kind == Pleats::Kind::Box), "the copy pleats its own top, the same kind");
+    doc.set(pleats, &Pleats::count, Expr(1.0));
+    const Result result = evaluate(doc);
+    REQUIRE(result.ok());
+    EXPECT((result[original].pleats.size() == 2 && result[copy].pleats.size() == 4), "each follows its own count");
+}

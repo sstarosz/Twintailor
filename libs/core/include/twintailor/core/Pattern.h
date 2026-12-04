@@ -76,12 +76,28 @@ struct SymmetryAxis {
     friend bool operator==(const SymmetryAxis&, const SymmetryAxis&) = default;
 };
 
+// A knife pleat as the cloth lies flat (a box pleat is two): the stretch of the
+// pleated edge from `start` to `end` folds away when it is worn, twice the
+// pleat's depth, and its lines run across the panel from there to `farStart`
+// and `farEnd` on the side across. The visible fold is the line at `start` when
+// `foldAtStart`, else the one at `end`; the inner fold is halfway between; the
+// line at the other end is where the visible fold is laid.
+struct Pleat {
+    Vec2 start;
+    Vec2 end;
+    Vec2 farStart;
+    Vec2 farEnd;
+    bool foldAtStart = true;
+    friend bool operator==(const Pleat&, const Pleat&) = default;
+};
+
 struct Pattern {
     std::vector<Vertex> vertices;
     std::vector<Edge> edges;  // closed outline, counter-clockwise, each edge ending where the next starts
     std::vector<InnerPoint> points;  // the ends of lines, in the order they were made
     std::vector<InternalLine> lines;
     std::vector<SymmetryAxis> axes;
+    std::vector<Pleat> pleats;  // in the order they were made, each layer's along its edge
     bool flipped = false;     // true when this is a mirrored instance of its source
 
     bool contains(const EdgeRef& edge) const;

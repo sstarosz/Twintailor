@@ -1402,3 +1402,127 @@ TEST_CASE("a measurement with an ease gives formulas its length with the ease: i
     EXPECT_NEAR((doc.get(calf).eased()), (27.0), "and the measurement says what it comes to");
     EXPECT_NEAR((doc.get(calf).length), (36.0), "while the length stays what was measured");
 }
+
+TEST_CASE("pleats widen a panel by the cloth they take, and their lines run across it")
+{
+    Document doc;
+    const PanelId panel = doc.add(Panel{.name = "skirt"});
+    const OpRef<Rect> rect = doc.add(panel, Rect{.width = 24_cm, .height = 20_cm});
+    const OpRef<Pleats> pleats = doc.add(panel, Pleats{.edge = rect.top(), .count = 2, .depth = 6_cm});
+    Result result = evaluate(doc);
+    REQUIRE(result.ok());
+    const Pattern& skirt = result[panel];
+    EXPECT_NEAR((skirt.length(rect.top())), (48.0), "24 cm with two knife pleats 6 cm deep is 48 cm wide");
+    EXPECT_NEAR((skirt.length(rect.bottom())), (48.0), "the side across too");
+    EXPECT_NEAR((skirt.length(rect.left())), (20.0), "and as high as it was");
+    REQUIRE(skirt.pleats.size() == 2);
+    // The top runs from the right to the left: the first pleat is a quarter of the way from the right.
+    const PleatLines first = linesOf(skirt.pleats[0]);
+    EXPECT((first.fold[0] == Vec2{18, 20} && first.fold[1] == Vec2{18, 0}), "the first fold, 6 cm in, runs from the top to the bottom");
+    EXPECT((first.inner[0] == Vec2{12, 20} && first.laidOn[0] == Vec2{6, 20}), "its inner fold 6 cm on, and where it is laid 6 cm further");
+    EXPECT((linesOf(skirt.pleats[1]).fold[0] == Vec2{-6, 20}), "the second 12 cm on from the first, as it is worn");
+    EXPECT((skirt.position(rect.topRight()) == Vec2{24, 20} && skirt.position(rect.topLeft()) == Vec2{-24, 20}), "the panel grows towards the edge's end");
+
+    doc.set(pleats, &Pleats::kind, Pleats::Kind::TowardsStart);
+    result = evaluate(doc);
+    EXPECT((linesOf(result[panel].pleats[0]).fold[0] == Vec2{6, 20} && linesOf(result[panel].pleats[0]).laidOn[0] == Vec2{18, 20}),
+           "laid towards the start, the fold is at the far end of its cloth");
+}
+
+TEST_CASE("a box pleat is two knife pleats laid away from each other, with a box between them")
+{
+    Document doc;
+    const PanelId panel = doc.add(Panel{.name = "skirt"});
+    const OpRef<Rect> rect = doc.add(panel, Rect{.width = 24_cm, .height = 20_cm});
+    doc.add(panel, Pleats{.edge = rect.top(), .count = 2, .depth = 2_cm, .kind = Pleats::Kind::Box});
+    const Result result = evaluate(doc);
+    REQUIRE(result.ok());
+    const Pattern& skirt = result[panel];
+    EXPECT_NEAR((skirt.length(rect.top())), (40.0), "each box takes four times its depth");
+    REQUIRE(skirt.pleats.size() == 4);
+    EXPECT((!skirt.pleats[0].foldAtStart && skirt.pleats[1].foldAtStart), "the two sides of a box fold away from it");
+    EXPECT_NEAR((length(linesOf(skirt.pleats[1]).fold[0] - linesOf(skirt.pleats[0]).fold[0])), (4.0), "the box is twice the depth wide");
+}
+
+TEST_CASE("a seam sews a pleated edge as it is folded: only what shows")
+{
+    Document doc;
+    const PanelId panel = doc.add(Panel{.name = "skirt"});
+    const OpRef<Rect> rect = doc.add(panel, Rect{.width = 24_cm, .height = 20_cm});
+    doc.add(panel, Pleats{.edge = rect.top(), .count = 2, .depth = 6_cm});
+    const PanelId band = doc.add(Panel{.name = "band"});
+    const OpRef<Rect> bandRect = doc.add(band, Rect{.width = 24_cm, .height = 4_cm});
+    const SeamId seam = doc.add(Seam::between({band, bandRect.bottom()}, {panel, rect.top()}));
+    const Result result = evaluate(doc);
+    REQUIRE(result[seam].sewn());
+    EXPECT_NEAR((result[seam].lengthB), (24.0), "the pleated top, folded, is as long as it was");
+    EXPECT_NEAR((result[seam].lengthA), (24.0), "and as long as the band");
+    const std::vector<SewnPart>& parts = result[seam].partsB;
+    REQUIRE(parts.size() == 3);
+    // The top runs from the right to the left, and is walked backwards from the band's start: the left end first.
+    EXPECT((parts[0].backwards() && std::abs(parts[0].from - 1.0) < 1e-9 && std::abs(parts[0].to - 42.0 / 48.0) < 1e-9 && std::abs(parts[0].length - 6.0) < 1e-9),
+           "the left end first, 6 cm");
+    EXPECT((std::abs(parts[1].from - 30.0 / 48.0) < 1e-9 && std::abs(parts[1].to - 18.0 / 48.0) < 1e-9 && std::abs(parts[1].length - 12.0) < 1e-9), "the face between the pleats, 12 cm");
+    EXPECT((std::abs(parts[2].from - 6.0 / 48.0) < 1e-9 && std::abs(parts[2].to - 0.0) < 1e-9), "then the right end");
+
+    const Pattern& skirt = result[panel];
+    EXPECT((foldedAway(skirt, skirt.edge(rect.bottom())).size() == 2), "the side across folds away the same");
+    EXPECT((foldedAway(skirt, skirt.edge(rect.left())).empty()), "a side does not");
+}
+
+TEST_CASE("pleats that cannot be made say why, and change nothing")
+{
+    const auto problem = [](const Document& doc, OpId layer, const char* words) {
+        const Result result = evaluate(doc);
+        for (const Error& error : result.errors)
+            if (error.where == decltype(error.where)(layer) && error.message.find(words) != std::string::npos) return true;
+        return false;
+    };
+    Document doc;
+    const PanelId panel = doc.add(Panel{.name = "skirt"});
+    const OpRef<Rect> rect = doc.add(panel, Rect{.width = 24_cm, .height = 20_cm});
+    const OpRef<Pleats> half = doc.add(panel, Pleats{.edge = rect.top(), .count = 2.5, .depth = 3_cm});
+    EXPECT((problem(doc, half, "whole number")), "a count of pleats is whole");
+    doc.set(half, &Pleats::count, Expr(2.0));
+    doc.set(half, &Pleats::kind, Pleats::Kind::Box);
+    doc.set(half, &Pleats::depth, Expr(6_cm));
+    EXPECT((problem(doc, half, "boxes are wider")), "boxes wider than their room");
+    EXPECT_NEAR((evaluate(doc)[panel].length(rect.top())), (24.0), "and the panel stays as it was");
+    doc.remove(half);
+
+    const OpRef<Curve> curved = doc.add(panel, Curve{.edge = rect.bottom(), .bulge = 3_cm});
+    const OpRef<Pleats> onCurve = doc.add(panel, Pleats{.edge = rect.bottom(), .count = 2, .depth = 3_cm});
+    EXPECT((problem(doc, onCurve, "straight edge")), "not on a curved edge");
+    const OpRef<Pleats> acrossCurve = doc.add(panel, Pleats{.edge = rect.top(), .count = 2, .depth = 3_cm});
+    EXPECT((problem(doc, acrossCurve, "parallel")), "nor where the side across is curved");
+    doc.remove(curved);
+    EXPECT((!evaluate(doc).failed(acrossCurve.id)), "with the side straight again, it works");
+}
+
+TEST_CASE("pleats are mirrored and flipped with their panel, and a cut keeps those still on the outline")
+{
+    Document doc;
+    const PanelId panel = doc.add(Panel{.name = "half"});
+    const OpRef<Rect> rect = doc.add(panel, Rect{.width = 24_cm, .height = 20_cm});
+    doc.add(panel, Pleats{.edge = rect.top(), .count = 2, .depth = 3_cm});
+    doc.add(panel, Mirror{.across = rect.right()});
+    Result result = evaluate(doc);
+    REQUIRE(result.ok());
+    REQUIRE(result[panel].pleats.size() == 4);
+    EXPECT((result[panel].pleats[2].start.x > 24.0 && std::abs(result[panel].pleats[2].start.x - 30.0) < 1e-9), "the mirror's image has the drawn half's pleats, on its own side");
+
+    const PanelId twin = doc.add(Panel{.name = "twin"});
+    doc.add(twin, Instance{.source = panel, .mirrored = true});
+    result = evaluate(doc);
+    EXPECT((result[twin].pleats.size() == 4 && result[twin].pleats[0].start.x == -result[panel].pleats[0].start.x), "a mirrored instance has them flipped");
+
+    const PanelId shorter = doc.add(Panel{.name = "shorter"});
+    const OpRef<Rect> body = doc.add(shorter, Rect{.width = 24_cm, .height = 20_cm});
+    doc.add(shorter, Pleats{.edge = body.top(), .count = 2, .depth = 3_cm});
+    const LineOnEdges hem = lineOnEdges(doc, shorter, {body.left(), 0.5}, {body.right(), 0.5});
+    doc.add(shorter, Cut{.along = hem.line.line(), .keep = Cut::Side::Left});
+    result = evaluate(doc);
+    REQUIRE(result.ok());
+    REQUIRE(result[shorter].pleats.size() == 2);
+    EXPECT_NEAR((result[shorter].pleats[0].farStart.y), (10.0), "a cut across the pleats shortens their lines to it");
+}
