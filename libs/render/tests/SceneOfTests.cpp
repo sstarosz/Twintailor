@@ -384,6 +384,50 @@ TEST_CASE("cloth hidden in a pressed pleat is drawn where the cloth has it, sunk
     EXPECT(where, "each hidden point drawn where the cloth has it");
 }
 
+// #309
+TEST_CASE("the hip line of pleats is drawn on the cloth of its selected panel, as wide as the panel is there folded; with no hip line there is none")
+{
+    const auto skirt = [](double hipDown) {
+        Document doc;
+        const PanelId panel = doc.add(Panel{.name = "skirt"});
+        const OpRef<Rect> rect = doc.add(panel, Rect{.width = 24_cm, .height = 20_cm});
+        doc.add(panel, Pleats{.edge = rect.top(), .count = 2, .depth = 3_cm, .hipDown = Expr(hipDown), .hipWidth = 30_cm});
+        doc.arrange(panel, Arrangement{.placed = true, .at = {0, 100, 0}});
+        return std::pair{doc, panel};
+    };
+    const auto [doc, panel] = skirt(8.0);
+    session::Session session(doc, session::Threading::OneStepPerAdvance);
+    session.update();
+    const auto hipLines = [](const session::Session& session, const SceneOptions& options) {
+        std::vector<Lines> found;
+        for (const Lines& lines : sceneOf(session, options).lines)
+            if (lines.colour.green > 0.7F && lines.colour.blue > 0.65F && lines.colour.red < 0.3F) found.push_back(lines);  // teal
+        return found;
+    };
+    EXPECT(hipLines(session, {.body = false}).empty(), "not while its panel is not selected");
+    const std::vector<Lines> drawn = hipLines(session, {.selected = panel, .body = false});
+    REQUIRE(drawn.size() == 1);
+    REQUIRE(!drawn[0].points.empty());
+    EXPECT(drawn[0].lift > 0.0F, "drawn a little nearer than the cloth, so that the cloth does not hide it");
+
+    // The panel stands upright, its pleated edge at the top: the hip line runs level, 8 cm below it.
+    float top = -1e9F;
+    for (const Vec3& p : session.shownPositions()[0]) top = std::max(top, static_cast<float>(p.y));
+    bool level = true;
+    float left = 1e9F, right = -1e9F;
+    for (const Point& p : drawn[0].points) {
+        level = level && std::abs(p.y - (top - 8.0F)) < 0.01F;
+        left = std::min(left, p.x), right = std::max(right, p.x);
+    }
+    EXPECT(level, "on the cloth's points along the line, 8 cm below the pleated edge");
+    EXPECT((std::abs(right - left - 30.0F) < 0.05F), "across the cloth from side to side, as wide as the panel is there folded");
+
+    const auto [none, same] = skirt(0.0);
+    session::Session without(none, session::Threading::OneStepPerAdvance);
+    without.update();
+    EXPECT(hipLines(without, {.selected = same, .body = false}).empty(), "a hip line 0 cm down is none, and is not drawn");
+}
+
 TEST_CASE("an open seam joins each particle to the one it is sewn to, so that a twisted seam's lines cross")
 {
     // Two squares side by side, sewn by the edges that face each other.
