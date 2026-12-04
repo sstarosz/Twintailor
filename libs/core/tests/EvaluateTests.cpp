@@ -1525,6 +1525,19 @@ TEST_CASE("pleats that cannot be made say why, and change nothing")
     doc.set(half, &Pleats::depth, Expr(6_cm));
     EXPECT((problem(doc, half, "boxes are wider")), "boxes wider than their room");
     EXPECT_NEAR((evaluate(doc)[panel].length(rect.top())), (24.0), "and the panel stays as it was");
+    // A mesh as fine as folds a few millimetres apart takes minutes to drape: the window stopped answering.
+    doc.set(half, &Pleats::kind, Pleats::Kind::TowardsEnd);
+    doc.set(half, &Pleats::depth, Expr(0.2));
+    EXPECT((problem(doc, half, "at least 0.5 cm deep")), "a pleat is at least 0.5 cm deep");
+    doc.set(half, &Pleats::depth, Expr(3_cm));
+    doc.set(half, &Pleats::count, Expr(30.0));
+    EXPECT((problem(doc, half, "at least 1 cm must: make the pleats fewer")), "at least 1 cm of cloth shows between two folds");
+    doc.set(half, &Pleats::count, Expr(2.0));
+    doc.set(half, &Pleats::hipDown, Expr(10_cm));
+    doc.set(half, &Pleats::hipWidth, Expr(1.5));
+    EXPECT((problem(doc, half, "at the hip line only 0.75 cm")), "and at the hip line");
+    doc.set(half, &Pleats::hipWidth, Expr(20_cm));
+    EXPECT((!evaluate(doc).failed(half.id)), "wide enough there, it works");
     doc.remove(half);
 
     const OpRef<Curve> curved = doc.add(panel, Curve{.edge = rect.bottom(), .bulge = 3_cm});

@@ -497,6 +497,21 @@ Problem pleat(Pattern& pattern, std::size_t index, int count, double depth, doub
     if (hip && kind == Pleats::Kind::Box && 2.0 * hipDepth >= hipWidth / count)
         return "at the hip line the boxes are wider than the room each pleat has: make the width at the hip larger";
     const std::vector<Insert> atTheHip = hip ? spread(hipWidth, hipDepth) : inserts;
+    // The cloth needs room for particles between a pleat's lines: folds closer than that would make it
+    // fine enough to take minutes to drape.
+    constexpr double leastDepth = 0.5, leastShowing = 1.0;  // cm
+    if (depth < leastDepth - tolerance) return std::format("a pleat is at least {:g} cm deep: make the pleats deeper", leastDepth);
+    const auto narrowest = [](const std::vector<Insert>& folds) {
+        double least = 1e300;
+        for (std::size_t k = 1; k < folds.size(); ++k) least = std::min(least, folds[k].at - folds[k - 1].at);
+        return least;
+    };
+    if (const double shows = narrowest(inserts); shows < leastShowing - tolerance)
+        return std::format("only {:.2g} cm of cloth shows between two folds, and at least {:g} cm must: make the pleats fewer{}", shows, leastShowing,
+                           kind == Pleats::Kind::Box ? ", or shallower" : "");
+    if (const double shows = narrowest(atTheHip); hip && shows < leastShowing - tolerance)
+        return std::format("at the hip line only {:.2g} cm of cloth shows between two folds, and at least {:g} cm must: make the width at the hip larger, or the pleats fewer",
+                           shows, leastShowing);
 
     // Each pleat's line runs across the panel to a straight side parallel to the edge, and no other edge
     // crosses it: then what lies past it can move along the edge and the outline stays as it was, only wider.

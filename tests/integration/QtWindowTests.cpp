@@ -7635,10 +7635,11 @@ TEST_CASE("the Pleats tool pleats the edge clicked; its card on the table sets t
     REQUIRE(card.isVisible());
     card.kindButton(Pleats::Kind::TowardsStart)->click();
     EXPECT((w.doc().get(OpRef<Pleats>(card.what()->layer)).kind == Pleats::Kind::TowardsStart), "the other arrow turns them the other way");
+    card.depthField()->setText("1.5 cm");
     card.kindButton(Pleats::Kind::Box)->click();
-    EXPECT((w.doc().get(OpRef<Pleats>(card.what()->layer)).kind == Pleats::Kind::Box && card.problem().isEmpty()), "boxes 4 cm wide fit in the room each has");
+    EXPECT((w.doc().get(OpRef<Pleats>(card.what()->layer)).kind == Pleats::Kind::Box && card.problem().isEmpty()), "boxes 3 cm wide fit in the room each has, more than 1 cm apart");
     card.depthField()->setText("3 cm");
-    EXPECT((!card.problem().isEmpty() && asNumber(w.doc().get(OpRef<Pleats>(card.what()->layer)).depth) == 2.0), "boxes 6 cm wide do not: it is said, and the pleats stay as they were");
+    EXPECT((!card.problem().isEmpty() && asNumber(w.doc().get(OpRef<Pleats>(card.what()->layer)).depth) == 1.5), "boxes 6 cm wide do not: it is said, and the pleats stay as they were");
     key(Qt::Key_Return);
     EXPECT(card.isVisible(), "Enter waits while a problem shows");
     key(Qt::Key_Escape);
@@ -7646,6 +7647,7 @@ TEST_CASE("the Pleats tool pleats the edge clicked; its card on the table sets t
 
     pleatTop();
     REQUIRE(card.isVisible());
+    card.depthField()->setText("1.5 cm");  // shallow enough for boxes, later
     click(table, table->toScreen({90, 90}));
     EXPECT((!card.isVisible() && pleats() == 1), "a click elsewhere on the table keeps the pleats");
 

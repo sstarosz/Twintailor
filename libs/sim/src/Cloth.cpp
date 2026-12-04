@@ -5,6 +5,7 @@
 #include <cmath>
 #include <cstdint>
 #include <map>
+#include <limits>
 #include <optional>
 #include <span>
 #include <utility>
@@ -150,38 +151,96 @@ Cloth::Cloth(const ClothMesh& mesh, const Placement& start, Fabric fabric) : fab
         const std::size_t hiddenBefore = hiddenIn_.size();
         double side = 0.0;
         std::vector<std::optional<uint32_t>> tiedTo(panel.points.size());
-        // The face's triangles in square cells as wide as the farthest any can be from what it covers, so
-        // that each hidden particle looks only in the cells round its own.
-        double cell = 0.0;
-        for (const Pleat& pleat : panel.pleats) cell = std::max(cell, 2.0 * std::max(length(pleat.end - pleat.start), length(pleat.hipEnd - pleat.hipStart)));
-        const Vec2 lowest = std::ranges::fold_left(panel.points, panel.points.front(), [](Vec2 low, Vec2 p) { return Vec2{std::min(low.x, p.x), std::min(low.y, p.y)}; });
-        const auto cellOf = [&](Vec2 p) { return std::pair{static_cast<std::int64_t>((p.x - lowest.x) / cell), static_cast<std::int64_t>((p.y - lowest.y) / cell)}; };
-        std::map<std::pair<std::int64_t, std::int64_t>, std::vector<uint32_t>> faceIn;
-        if (pressing && cell > 0.0)
-            for (uint32_t k = 0; k < panel.triangles.size(); ++k) {
-                const std::array<uint32_t, 3>& t = panel.triangles[k];
-                if (!hidden[t[0]] && !hidden[t[1]] && !hidden[t[2]]) faceIn[cellOf(panel.points[t[0]])].push_back(k);
+        // The face's triangles as they lie with each pleat folded, in square cells about a triangle wide. A
+        // point is looked for in its own cell and then in rings of cells round it, until no triangle further
+        // out could be nearer: deep pleats lie under other pleats' hidden cloth, far from the face beside them.
+        std::vector<uint32_t> faces;
+        double triangleWide = 0.0;
+        for (uint32_t k = 0; k < panel.triangles.size() && pressing; ++k) {
+            const std::array<uint32_t, 3>& t = panel.triangles[k];
+            if (hidden[t[0]] || hidden[t[1]] || hidden[t[2]]) continue;
+            faces.push_back(k);
+            triangleWide += std::max(length(panel.points[t[1]] - panel.points[t[0]]), length(panel.points[t[2]] - panel.points[t[0]]));
+        }
+        const double cell = faces.empty() ? 1.0 : std::max(triangleWide / static_cast<double>(faces.size()), 1e-3);
+        using Cell = std::pair<std::int64_t, std::int64_t>;
+        const auto cellOf = [&](Vec2 p) { return Cell{static_cast<std::int64_t>(std::floor(p.x / cell)), static_cast<std::int64_t>(std::floor(p.y / cell))}; };
+        // Each cell's triangles in a row of one list, in the mesh's order.
+        struct Cells {
+            Cell lowest{}, highest{};
+            std::vector<uint32_t> starts, triangles;
+            std::span<const uint32_t> in(Cell c) const {
+                if (starts.empty() || c.first < lowest.first || c.first > highest.first || c.second < lowest.second || c.second > highest.second) return {};
+                const auto i = static_cast<std::size_t>((c.first - lowest.first) * (highest.second - lowest.second + 1) + (c.second - lowest.second));
+                return std::span(triangles).subspan(starts[i], starts[i + 1] - starts[i]);
             }
+        };
+        std::vector<Cells> facesBy(panel.pleats.size());
+        const auto facesFolded = [&](std::size_t pleat) -> const Cells& {
+            Cells& cells = facesBy[pleat];
+            if (!cells.starts.empty() || faces.empty()) return cells;
+            std::vector<std::pair<Cell, Cell>> spans;  // each face's lowest and highest cell
+            spans.reserve(faces.size());
+            cells.lowest = {std::numeric_limits<std::int64_t>::max(), std::numeric_limits<std::int64_t>::max()};
+            cells.highest = {std::numeric_limits<std::int64_t>::min(), std::numeric_limits<std::int64_t>::min()};
+            for (const uint32_t k : faces) {
+                const std::array<uint32_t, 3>& t = panel.triangles[k];
+                const Vec2 a = folded(pleat, t[0]).at, b = folded(pleat, t[1]).at, c = folded(pleat, t[2]).at;
+                const Cell low = cellOf({std::min({a.x, b.x, c.x}), std::min({a.y, b.y, c.y})});
+                const Cell high = cellOf({std::max({a.x, b.x, c.x}), std::max({a.y, b.y, c.y})});
+                spans.emplace_back(low, high);
+                cells.lowest = {std::min(cells.lowest.first, low.first), std::min(cells.lowest.second, low.second)};
+                cells.highest = {std::max(cells.highest.first, high.first), std::max(cells.highest.second, high.second)};
+            }
+            const std::int64_t rows = cells.highest.second - cells.lowest.second + 1;
+            const auto index = [&](std::int64_t x, std::int64_t y) { return static_cast<std::size_t>((x - cells.lowest.first) * rows + (y - cells.lowest.second)); };
+            cells.starts.assign(index(cells.highest.first, cells.highest.second) + 2, 0);
+            const auto eachCell = [&](const std::pair<Cell, Cell>& span, const auto& does) {
+                for (std::int64_t x = span.first.first; x <= span.second.first; ++x)
+                    for (std::int64_t y = span.first.second; y <= span.second.second; ++y) does(index(x, y));
+            };
+            for (const auto& span : spans) eachCell(span, [&](std::size_t i) { ++cells.starts[i + 1]; });
+            for (std::size_t i = 1; i < cells.starts.size(); ++i) cells.starts[i] += cells.starts[i - 1];
+            cells.triangles.resize(cells.starts.back());
+            std::vector<uint32_t> filled(cells.starts.begin(), cells.starts.end() - 1);
+            for (std::size_t f = 0; f < faces.size(); ++f) eachCell(spans[f], [&](std::size_t i) { cells.triangles[filled[i]++] = faces[f]; });
+            return cells;
+        };
         // The face triangle a point lies under with one pleat folded, or the nearest carried on past its
-        // side, among those `fits` lets through; none within `near` of it in the flat panel, nothing.
+        // side, among those `fits` lets through; none within `near` of it in the flat panel, nothing. Of
+        // two as near, the one first in the mesh.
         const auto faceOver = [&](std::size_t pleat, uint32_t point, double near, const auto& fits) -> std::optional<Hidden> {
             Hidden under{first + point};
             double best = 1e300;
-            std::vector<uint32_t> nearby;
-            const auto [x, y] = cellOf(panel.points[point]);
-            for (std::int64_t dx = -1; dx <= 1; ++dx)
-                for (std::int64_t dy = -1; dy <= 1; ++dy)
-                    if (const auto found = faceIn.find({x + dx, y + dy}); found != faceIn.end()) nearby.insert(nearby.end(), found->second.begin(), found->second.end());
-            std::ranges::sort(nearby);  // the same order as a search through them all, so that ties fall alike
-            for (const uint32_t k : nearby) {
-                const std::array<uint32_t, 3>& t = panel.triangles[k];
-                if (length(panel.points[t[0]] - panel.points[point]) > near || !fits(t)) continue;
-                if (const Nearest nearest = nearestIn(folded(pleat, point).at, folded(pleat, t[0]).at, folded(pleat, t[1]).at, folded(pleat, t[2]).at);
-                    nearest.off < best) {
-                    best = nearest.off;
-                    under.under = t;
-                    under.share = nearest.share;
+            uint32_t bestTriangle = 0;
+            const Vec2 at = folded(pleat, point).at;
+            const Cells& cells = facesFolded(pleat);
+            if (cells.starts.empty()) return std::nullopt;
+            const auto lookIn = [&](Cell c) {
+                for (const uint32_t k : cells.in(c)) {
+                    const std::array<uint32_t, 3>& t = panel.triangles[k];
+                    if (length(panel.points[t[0]] - panel.points[point]) > near || !fits(t)) continue;
+                    const Nearest nearest = nearestIn(at, folded(pleat, t[0]).at, folded(pleat, t[1]).at, folded(pleat, t[2]).at);
+                    if (nearest.off < best || (nearest.off == best && nearest.off < 1e300 && k < bestTriangle)) {
+                        best = nearest.off;
+                        bestTriangle = k;
+                        under.under = t;
+                        under.share = nearest.share;
+                    }
                 }
+            };
+            const auto [x, y] = cellOf(at);
+            const std::int64_t rings = std::max({x - cells.lowest.first, cells.highest.first - x, y - cells.lowest.second, cells.highest.second - y});
+            for (std::int64_t r = 0; r <= rings; ++r) {
+                for (std::int64_t i = -r; i <= r; ++i) {
+                    lookIn({x + i, y - r});
+                    if (r > 0) lookIn({x + i, y + r});
+                }
+                for (std::int64_t j = -r + 1; j <= r - 1; ++j) {
+                    lookIn({x - r, y + j});
+                    lookIn({x + r, y + j});
+                }
+                if (best <= static_cast<double>(r) * cell) break;  // what lies in further rings is at least this far
             }
             if (best > 1e299) return std::nullopt;
             return under;
