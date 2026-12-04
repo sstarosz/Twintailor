@@ -180,6 +180,9 @@ length. With no edge selected, Measure is the tape for the body (above).
   edge sews only what shows: a 66 cm waistband sews to two pleated tops of 33 cm each, every pleat
   folded at the seam. In 3D a pleated panel starts with its pleats pressed flat at the pleated edge,
   their hidden cloth behind the face, opening evenly until they lie flat at the side across.
+  The Pleated skirt sample (File > Samples) is made this way: a front and a back, each half the
+  waist with 12 knife pleats 3 cm deep, sewn at the sides, and one waistband sewn to both tops.
+  Change `waist`, `pleats` or `pleat_depth` in Parameters and both halves and the band follow.
 - **Parameters and formulas**: `waist / 4 + ease`, with limits per field, and
   the lengths measured on the body ("Measuring the body" above);
   an edit that would break something is refused and says why. A name too long

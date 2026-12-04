@@ -1,5 +1,6 @@
 #include "twintailor/session/Samples.h"
 
+#include <numbers>
 #include <vector>
 
 #include "twintailor/core/Drawing.h"
@@ -388,6 +389,42 @@ Document stockings() {
     return doc;
 }
 
+// A school skirt with knife pleats all round: a front and a back, each half the waist when its
+// pleats are folded, 12 pleats 3 cm deep spread along its top, so 36 + 12 x 6 = 108 cm of cloth for
+// the avatar's 72 cm waist. A waistband as long as the waist, closed at the wearer's right side, is
+// sewn to both tops in one seam; it sews only the cloth that shows, the pleats folded at the seam.
+// The halves are sewn to each other at the sides, the back a copy of the front with the same
+// formulas. Each starts with its pleats pressed at the waist, opening towards the hem.
+Document pleatedSkirt() {
+    Document doc;
+    const Param waist  = doc.add(Parameter{.name = "waist", .value = 72_cm});
+    const Param length = doc.add(Parameter{.name = "skirt_length", .value = 45_cm});
+    const Param pleats = doc.add(Parameter{.name = "pleats", .value = 12, .unit = Unit::None});
+    const Param depth  = doc.add(Parameter{.name = "pleat_depth", .value = 3_cm});
+
+    const PanelId band = doc.add(Panel{.name = "waistband"});
+    const OpRef<Rect> bandRect = doc.add(band, Rect{.width = waist, .height = 4_cm});
+    const PanelId front = doc.add(Panel{.name = "skirt front"});
+    const OpRef<Rect> frontRect = doc.add(front, Rect{.width = waist / 2, .height = length});
+    doc.add(front, Pleats{.edge = frontRect.top(), .count = pleats, .depth = depth});
+    const PanelCopy back = doc.copy(front, Panel{.name = "skirt back"});
+    const OpRef<Rect> backRect = back[frontRect];
+
+    doc.add(Seam::between({band, bandRect.left()}, {band, bandRect.right()}));
+    doc.add(Seam::between({front, frontRect.right()}, {back, backRect.left()}));
+    doc.add(Seam::between({back, backRect.right()}, {front, frontRect.left()}));
+    // The band from its left end: the front's top, then the back's, each walked from its left end.
+    doc.add(Seam{.a = {SeamStretch::whole({band, bandRect.bottom()})},
+                 .b = {SeamStretch::whole({front, frontRect.top()}, false), SeamStretch::whole({back, backRect.top()}, false)}});
+
+    // The band round the waist, its middle at the wearer's left side, so that its ends meet at the right
+    // side, over the side seam. Each half wrapped half way round, its top's ends at the sides of the band.
+    const double bandRadius = 72.0 / (2 * std::numbers::pi);
+    doc.arrange(band, Arrangement{.placed = true, .at = {bandRadius, 106, 0}, .turn = 90, .wrap = 350});
+    doc.arrange(front, Arrangement{.placed = true, .at = {0, 80, 17.2}, .wrap = 180});
+    doc.arrange(back, Arrangement{.placed = true, .at = {0, 80, -17.2}, .turn = 180, .wrap = 180});
+    return doc;
+}
 
 } // namespace
 
@@ -404,6 +441,7 @@ const std::vector<Sample>& samples() {
         {"8. T-shirt and trousers", tshirtAndTrousers, avatar},
         {"9. T-shirt", tshirt, avatar},
         {"10. Thigh-high stockings", stockings, avatar},
+        {"11. Pleated skirt", pleatedSkirt, avatar},
     };
     return all;
 }

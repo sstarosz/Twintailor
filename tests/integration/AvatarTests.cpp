@@ -638,6 +638,40 @@ TEST_CASE("on the project's avatar the way along the front of the thigh from the
 }
 
 // #232
+TEST_CASE("the pleated skirt sample sews shut on the avatar: the band to both folded tops, the halves at the sides")
+{
+    const Document doc = session::samples()[10].build();
+    const Result shapes = evaluate(doc);
+    REQUIRE(shapes.ok());
+    const ClothMesh mesh = meshOf(doc, shapes, {.particleDistance = 1.5_cm});
+    Cloth cloth(mesh, arranged(doc, mesh));
+    const Body& body = project::avatar();
+    const auto widestStitch = [&] {
+        double widest = 0.0;
+        for (const Stitch& stitch : mesh.stitches)
+            widest = std::max(widest, length(cloth.positions()[stitch.panelA][stitch.pointA] - cloth.positions()[stitch.panelB][stitch.pointB]));
+        return widest;
+    };
+    const auto deepest = [&] {
+        double nearest = 1e9;
+        for (const auto& panel : cloth.positions())
+            for (const Vec3& p : panel) nearest = std::min(nearest, distanceTo(body, p));
+        return nearest;
+    };
+    std::printf("      placed: widest stitch %.2f cm, nearest to the body %.2f cm\n", widestStitch(), deepest());
+    run(cloth, body, 6.0);
+    double hem = 1e9;
+    for (std::size_t panel = 1; panel < cloth.positions().size(); ++panel)
+        for (const Vec3& p : cloth.positions()[panel]) hem = std::min(hem, p.y);
+    std::printf("      pleated skirt sample: widest stitch %.2f cm, nearest to the body %.2f cm, hem at y %.1f, stretch %.1f%%\n", widestStitch(), deepest(), hem,
+                100 * worstStretch(mesh, cloth.positions()));
+    EXPECT((cloth.sound() && !cloth.sewing()), "the sewing is over");
+    EXPECT(widestStitch() < 1.0, "every stitch closes, the band's to both folded tops too");
+    EXPECT(deepest() > 0.15, "no particle is inside the body");
+    EXPECT(hem > 45.0, "it hangs from the waist");
+}
+
+// #232
 TEST_CASE("a pleated skirt sewn to a waistband sews shut on the avatar, its pleats folded at the waist")
 {
     // The school skirt on the avatar's 72 cm waist: one piece with 24 knife pleats hiding 2 x 3 cm,
