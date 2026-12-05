@@ -44,6 +44,7 @@ constexpr float threadWidth = 1.0F;                              // the lines fr
 constexpr float threadAlpha = 0.75F;                             // many lie close together: a little of what is behind shows
 constexpr float seamLift = 0.5F;                             // cm
 constexpr Colour clothSpotColour{0.1F, 0.25F, 0.95F};        // the spot of the cloth pressed last: the same deep blue as the table's dot of it
+constexpr double clothSpotRadius = 6.6;                      // its dot's, in pixels, with no rim: the table's is as big
 constexpr float inactiveAlpha = 0.3F;  // a deactivated panel is seen through
 constexpr float seeThroughBodyAlpha = 0.35F;
 
@@ -294,7 +295,7 @@ Vec3 onCloth(const sim::PanelMesh& panel, const std::vector<Vec3>& placed, Vec2 
     return placed[nearest];
 }
 
-// The spot of the cloth pressed last: a blue dot where the cloth has it now, seen from either side, so that the dot
+// The spot of the cloth pressed last: a plain blue dot where the cloth has it now, seen from either side, so that the dot
 // on the table says which side of the panel faces the eye.
 void addClothSpot(Scene& scene, const session::Session& session, const session::ClothSpot& spot) {
     if (!session.panelShown(spot.panel)) return;
@@ -304,7 +305,7 @@ void addClothSpot(Scene& scene, const session::Session& session, const session::
     if (!panel || panel->points.empty()) return;
     const auto i = static_cast<std::size_t>(panel - mesh.panels.data());
     if (i >= positions.size() || positions[i].size() != panel->points.size()) return;
-    scene.markers.push_back({.place = pointOf(onCloth(*panel, positions[i], spot.flat)), .facing = std::nullopt, .colour = clothSpotColour});
+    scene.markers.push_back({.place = pointOf(onCloth(*panel, positions[i], spot.flat)), .facing = std::nullopt, .colour = clothSpotColour, .radius = clothSpotRadius, .rim = false});
 }
 
 // The lines of a tape: its loop, or its path.

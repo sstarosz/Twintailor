@@ -21,7 +21,7 @@ namespace twintailor::ui {
 namespace {
 
 // The dot of the spot of the cloth pressed last in 3D, in pixels: as big as the 3D view's.
-constexpr double spotRadius = 4.6, spotRimWidth = 1.7;
+constexpr double spotRadius = 6.6;
 
 // A thick smoothed line is slow when it is long and drawn as one polygon or
 // polyline, or with round caps: 10 ms for the four sides of a panel that fills
@@ -324,13 +324,11 @@ void TableView::paintEvent(QPaintEvent*) {
         }
     paintEdges(p, holding);
 
-    // The spot of the cloth pressed last in 3D, where it lies on its flat panel: a blue dot with a pale rim, as the
-    // 3D view draws it on the cloth, over the seams.
+    // The spot of the cloth pressed last in 3D, where it lies on its flat panel: a plain blue dot, as the 3D view
+    // draws it on the cloth, over the seams.
     if (const Drawn* d = clothSpot_ ? drawnOf(clothSpot_->panel) : nullptr) {
         const QPointF at = toScreen(turned(clothSpot_->flat, d->angle) + d->place);
         p.setPen(Qt::NoPen);
-        p.setBrush(theme::clothSpotRim);
-        p.drawEllipse(at, spotRadius + spotRimWidth, spotRadius + spotRimWidth);
         p.setBrush(theme::clothSpot);
         p.drawEllipse(at, spotRadius, spotRadius);
     }

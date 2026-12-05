@@ -1953,7 +1953,8 @@ TEST_CASE("a press on the cloth in 3D gives the spot a blue dot there and on the
     const auto dotted = [&](QPointF at) {
         const QImage picture = table.grab().toImage();
         const double ratio = picture.devicePixelRatio();
-        return picture.pixelColor(static_cast<int>(std::lround(at.x() * ratio)), static_cast<int>(std::lround(at.y() * ratio))) == theme::clothSpot;
+        const auto blue = [&](double x) { return picture.pixelColor(static_cast<int>(std::lround(x * ratio)), static_cast<int>(std::lround(at.y() * ratio))) == theme::clothSpot; };
+        return blue(at.x()) && blue(at.x() - 5.0) && blue(at.x() + 5.0);  // plain blue, with no pale rim, 5 pixels round
     };
     const auto dotsIn3D = [&] {
         return std::ranges::count_if(space.scene()->markers, [](const render::Marker& m) { return m.colour.blue > 0.9F && m.colour.red < 0.2F; });

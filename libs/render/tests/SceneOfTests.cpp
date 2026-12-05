@@ -391,6 +391,7 @@ TEST_CASE("the spot of the cloth pressed last has a blue dot where the cloth has
     REQUIRE(arranged.markers.size() == 1);
     EXPECT((!arranged.markers[0].facing), "seen from either side of the cloth");
     EXPECT((arranged.markers[0].colour.blue > arranged.markers[0].colour.red && arranged.markers[0].colour.blue > arranged.markers[0].colour.green), "in blue");
+    EXPECT((!arranged.markers[0].rim && arranged.markers[0].radius > Marker{}.radius + 1.5), "a plain dot with no rim, bigger than a tape's end");
 
     session.simulate(true);
     for (int i = 0; i < 10; ++i) session.update();
