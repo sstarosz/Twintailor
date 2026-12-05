@@ -55,7 +55,7 @@ TEST_CASE("the pleated skirt sample: each half is half the waist with its pleats
 {
     Document doc = session::samples()[10].build();
     const std::vector<PanelId> panels = doc.panels();
-    REQUIRE(panels.size() == 3);  // the waistband, the front and the back
+    REQUIRE(panels.size() == 4);  // the waistband, the front, the back and the red pleat
     const auto widthOf = [&](const Result& shapes, PanelId panel) {
         const std::optional<Bounds> box = bounds(shapes[panel]);
         return box ? box->max.x - box->min.x : 0.0;
@@ -63,10 +63,12 @@ TEST_CASE("the pleated skirt sample: each half is half the waist with its pleats
     const Result shapes = evaluate(doc);
     REQUIRE(shapes.ok());
     EXPECT((std::abs(widthOf(shapes, panels[0]) - 72.0) < 1e-6), "the band is as long as the waist");
-    for (const PanelId half : {panels[1], panels[2]}) {
-        EXPECT((std::abs(widthOf(shapes, half) - 108.0) < 1e-6), "each half is 36 cm and 12 pleats of 2 x 3 cm");
-        EXPECT((shapes[half].pleats.size() == 12), "with its 12 pleats");
-        const Pleat& pleat = shapes[half].pleats.front();
+    EXPECT((std::abs(widthOf(shapes, panels[2]) - 108.0) < 1e-6 && shapes[panels[2]].pleats.size() == 12), "the back is 36 cm and 12 pleats of 2 x 3 cm");
+    EXPECT((std::abs(widthOf(shapes, panels[1]) + widthOf(shapes, panels[3]) - 108.0) < 1e-6 && shapes[panels[1]].pleats.size() == 11 &&
+            shapes[panels[3]].pleats.size() == 1),
+           "the front and the red pleat are as much: 11 pleats and one");
+    for (const PanelId panel : {panels[1], panels[2], panels[3]}) {
+        const Pleat& pleat = shapes[panel].pleats.front();
         EXPECT((std::abs(length(pleat.hipEnd - pleat.hipStart) - (108.0 - 55.0) / 12.0) < 1e-6 && std::abs(pleat.start.y - pleat.hipStart.y - 14.0) < 1e-6),
                "14 cm down, at the hip line, each half is 55 cm wide: each pleat hides (108 - 55) / 12 cm there");
     }
@@ -76,6 +78,41 @@ TEST_CASE("the pleated skirt sample: each half is half the waist with its pleats
     REQUIRE(smaller.ok());
     EXPECT((std::abs(widthOf(smaller, panels[0]) - 66.0) < 1e-6 && std::abs(widthOf(smaller, panels[2]) - 105.0) < 1e-6),
            "a 66 cm waist gives a 66 cm band and halves of 105 cm, the back following the front's formulas");
+}
+
+// #320, #228
+TEST_CASE("the pleated skirt sample's red pleat is a panel of its own, its seams hidden behind folds: each panel's last pleat comes out at its left side, sewn to the next one's face")
+{
+    const Document doc = session::samples()[10].build();
+    const std::vector<PanelId> panels = doc.panels();
+    REQUIRE(panels.size() == 4);
+    const Result shapes = evaluate(doc);
+    REQUIRE(shapes.ok());
+    const Pattern& red = shapes[panels[3]];
+    const Bounds box = bounds(red).value();
+    EXPECT((std::abs(box.max.x - box.min.x - 9.0) < 1e-6), "the red pleat is 9 cm wide: a 3 cm face and its pleat's 6 cm of cloth");
+    for (const PanelId panel : {panels[1], panels[2], panels[3]}) {
+        const Pattern& pattern = shapes[panel];
+        const PleatLines first = linesOf(pattern.pleats.front()), last = linesOf(pattern.pleats.back());
+        const Bounds outline = bounds(pattern).value();
+        EXPECT((std::abs(first.fold[0].x - (outline.max.x - 3.0)) < 1e-6), "a panel starts at its right side with a 3 cm face");
+        EXPECT((std::abs(last.laidOn[0].x - outline.min.x) < 1e-6 && std::abs(last.laidOn[2].x - outline.min.x) < 1e-6),
+               "and its last pleat's cloth comes out at its left side, from the top to the hem");
+    }
+    // Every side seam sews a side where a pleat's cloth comes out to one that starts with a face, the whole
+    // of each; the band sews the three tops folded.
+    std::size_t sides = 0;
+    for (const SeamId seam : doc.seams()) {
+        const SeamResult& sewn = shapes[seam];
+        REQUIRE(sewn.sewn());
+        if (sewn.partsB.size() == 1 && sewn.partsA.size() == 1 && sewn.partsA[0].edge.panel != panels[0]) {
+            ++sides;
+            EXPECT((std::abs(sewn.lengthA - sewn.lengthB) < 1e-6), "a side seam's two sides are as long");
+        }
+        if (sewn.partsA.size() == 1 && sewn.partsA[0].edge.panel == panels[0] && sewn.partsB.size() > 1)
+            EXPECT((std::abs(sewn.lengthB - 72.0) < 1e-6), "the three tops, folded, are as long as the band");
+    }
+    EXPECT((sides == 3), "three side seams: front to red pleat, red pleat to back, back to front");
 }
 
 // How far under the top each side of a skirt half ends: the lowest point at its left and at its right.
@@ -101,13 +138,14 @@ TEST_CASE("the pleated skirt sample's hem slants round the body after its pleats
 {
     Document doc = session::samples()[10].build();
     const std::vector<PanelId> panels = doc.panels();
-    REQUIRE(panels.size() == 3);
+    REQUIRE(panels.size() == 4);
     const Result shapes = evaluate(doc);
     REQUIRE(shapes.ok());
     // The front's left side and the back's right side are the wearer's right.
-    const Sides front = sidesOf(shapes[panels[1]]), back = sidesOf(shapes[panels[2]]);
+    const Sides front = sidesOf(shapes[panels[1]]), back = sidesOf(shapes[panels[2]]), red = sidesOf(shapes[panels[3]]);
     EXPECT((near(front.left, 37.5) && near(back.right, 37.5)), "the skirt is 37.5 cm long at the wearer's right side, on the front and on the back");
     EXPECT((near(front.right, 42.5) && near(back.left, 42.5)), "and 42.5 cm at the left, so the side seams fit");
+    EXPECT((near(red.left, 42.5) && near(red.right, 42.5)), "the red pleat between them is as long");
     for (const PanelId half : {panels[1], panels[2]})
         for (const Pleat& pleat : shapes[half].pleats)
             EXPECT((std::abs(pleat.farStart.y - pleat.farEnd.y) < 1e-6), "the hem is trued: each pleat's fold and the line it is laid on end together");
@@ -134,7 +172,7 @@ TEST_CASE("the pleated skirt sample has a ribbon's two lines along its hem, 4 an
 {
     Document doc = session::samples()[10].build();
     const std::vector<PanelId> panels = doc.panels();
-    REQUIRE(panels.size() == 3);
+    REQUIRE(panels.size() == 4);
     const auto set = [&](const char* name, double value) {
         for (const Param parameter : doc.parameters())
             if (doc.get(parameter).name == name) doc.set(parameter, value);

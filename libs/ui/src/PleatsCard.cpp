@@ -122,6 +122,19 @@ PleatsCard::PleatsCard(QWidget* parent) : QFrame(parent) {
                       "How far down from the pleated edge the hip line is.\n0 cm: no hip line, and the pleats open towards the other side.");
     hipWidth_ = number(hips, Unit::Length, "wide folded", "pleatsHipWidth",
                        "How wide the panel is at the hip line with its pleats folded: for a skirt of two panels, half the hips.");
+    sidesUnderFolds_ = new QToolButton(this);
+    sidesUnderFolds_->setObjectName("pleatsSidesUnderFolds");
+    sidesUnderFolds_->setText("Sides under folds");
+    sidesUnderFolds_->setCheckable(true);
+    sidesUnderFolds_->setFocusPolicy(Qt::ClickFocus);
+    sidesUnderFolds_->setToolTip("For a skirt sewn from panels, as one pleat cut from another cloth: the pleats start with a face at one side "
+                                 "and end where the last pleat's cloth comes out under its fold, at the other.\n"
+                                 "Sew that side to the face of a panel pleated the same way: the seam is hidden behind the fold. Knife pleats only.");
+    connect(sidesUnderFolds_, &QToolButton::clicked, this, [this](bool underFolds) {
+        if (what_) emit sidesUnderFoldsChosen(underFolds);
+        count_->setFocus();
+    });
+    hips->addWidget(sidesUnderFolds_);
     column->addLayout(hips);
     problem_ = new QLabel(this);
     problem_->setObjectName("pleatsProblem");
@@ -163,6 +176,7 @@ void PleatsCard::open(const session::Outcome::PleatsField& what, const Shown& sh
     kindButton(Pleats::Kind::TowardsEnd)->setText(shown.towardsEnd);
     kindButton(Pleats::Kind::TowardsStart)->setText(shown.towardsStart);
     showKind(shown.kind);
+    showSidesUnderFolds(shown.sidesUnderFolds);
     showProblem({});
     adjustSize();
     show();
@@ -186,6 +200,8 @@ void PleatsCard::showProblem(const QString& problem) {
 QString PleatsCard::problem() const { return problem_->text(); }
 
 void PleatsCard::showKind(Pleats::Kind kind) const { kindButton(kind)->setChecked(true); }
+
+void PleatsCard::showSidesUnderFolds(bool underFolds) const { sidesUnderFolds_->setChecked(underFolds); }
 
 void PleatsCard::keep() {
     if (!what_ || !problem_->text().isEmpty()) return;  // what is typed does not work yet: it stays

@@ -1512,6 +1512,106 @@ TEST_CASE("a box pleat is two knife pleats laid away from each other, with a box
     EXPECT_NEAR((length(linesOf(skirt.pleats[1]).fold[0] - linesOf(skirt.pleats[0]).fold[0])), (4.0), "the box is twice the depth wide");
 }
 
+// #320
+TEST_CASE("with the sides under folds a panel starts with a face and ends where its last pleat's cloth comes out under the fold")
+{
+    Document doc;
+    const PanelId panel = doc.add(Panel{.name = "skirt"});
+    const OpRef<Rect> rect = doc.add(panel, Rect{.width = 24_cm, .height = 20_cm});
+    const OpRef<Pleats> pleats = doc.add(panel, Pleats{.edge = rect.top(), .count = 2, .depth = 6_cm, .sidesUnderFolds = true});
+    Result result = evaluate(doc);
+    REQUIRE(result.ok());
+    const Pattern& skirt = result[panel];
+    EXPECT_NEAR((skirt.length(rect.top())), (48.0), "as wide as evenly spread pleats make it");
+    REQUIRE(skirt.pleats.size() == 2);
+    // The top runs from the right to the left: a face 12 cm wide, then the first pleat's cloth.
+    EXPECT((linesOf(skirt.pleats[0]).fold[0] == Vec2{12, 20}), "the first fold 12 cm in from the right, a whole face before it");
+    const PleatLines last = linesOf(skirt.pleats[1]);
+    EXPECT((last.laidOn[0] == skirt.position(rect.topLeft()) && last.laidOn[2] == skirt.position(rect.bottomLeft())),
+           "the last pleat's cloth comes out at the left side, from the top to the bottom");
+    EXPECT((foldedAway(skirt, skirt.edge(rect.left())).empty()), "the side folds nothing away: a seam on it sews it all");
+
+    doc.set(pleats, &Pleats::kind, Pleats::Kind::TowardsStart);
+    result = evaluate(doc);
+    const PleatLines first = linesOf(result[panel].pleats[0]);
+    EXPECT((first.laidOn[0] == Vec2{24, 20} && first.laidOn[2] == Vec2{24, 0} && first.fold[0] == Vec2{12, 20}),
+           "laid towards the start, the first pleat's cloth comes out at the right side, and the face is last");
+
+    doc.set(pleats, &Pleats::kind, Pleats::Kind::TowardsEnd);
+    doc.set(pleats, &Pleats::hipDown, Expr(8_cm));
+    doc.set(pleats, &Pleats::hipWidth, Expr(30_cm));
+    result = evaluate(doc);
+    REQUIRE(result.ok());
+    const PleatLines fitted = linesOf(result[panel].pleats[1]);
+    EXPECT((fitted.laidOn[0] == result[panel].position(rect.topLeft()) && fitted.laidOn[1].x == fitted.laidOn[0].x && fitted.laidOn[1].y == 12.0),
+           "with a hip line the last pleat's cloth still comes out along the side, the hip line on it");
+}
+
+// #320
+TEST_CASE("panels pleated with their sides under folds and sewn side by side fold as one panel with the same pleats")
+{
+    // A skirt front of three panels, the middle one a single pleat cut from another cloth, and the same
+    // front as one panel: 60 cm at the top, a 6 cm face and a pleat 3 cm deep each time.
+    Document doc;
+    const auto pleated = [&](const char* name, Expr width, Expr count) {
+        const PanelId panel = doc.add(Panel{.name = name});
+        const OpRef<Rect> rect = doc.add(panel, Rect{.width = width, .height = 40_cm});
+        doc.add(panel, Pleats{.edge = rect.top(), .count = count, .depth = 3_cm, .hipDown = 14_cm, .hipWidth = width * 1.5, .sidesUnderFolds = true});
+        return std::pair{panel, rect};
+    };
+    const auto [right, rightRect] = pleated("right", 24_cm, 4);
+    const auto [red, redRect] = pleated("red", 6_cm, 1);
+    const auto [left, leftRect] = pleated("left", 30_cm, 5);
+    const auto [whole, wholeRect] = pleated("whole", 60_cm, 10);
+    // The top runs from the right to the left: each panel's left side, where its last pleat's cloth comes
+    // out, is sewn to the right side of the panel left of it, which starts with a face.
+    const SeamId first = doc.add(Seam::between({right, rightRect.left()}, {red, redRect.right()}));
+    const SeamId second = doc.add(Seam::between({red, redRect.left()}, {left, leftRect.right()}));
+    const PanelId band = doc.add(Panel{.name = "band"});
+    const OpRef<Rect> bandRect = doc.add(band, Rect{.width = 60_cm, .height = 4_cm});
+    const SeamId top = doc.add(Seam{.a = {SeamStretch::whole({band, bandRect.bottom()})},
+                                    .b = {SeamStretch::whole({right, rightRect.top()}), SeamStretch::whole({red, redRect.top()}),
+                                          SeamStretch::whole({left, leftRect.top()})}});
+    const Result result = evaluate(doc);
+    REQUIRE(result.ok());
+    EXPECT_NEAR((result[top].lengthB), (60.0), "the three tops folded are 60 cm, as long as the band and as the one panel's top folded");
+    double cloth = 0.0;
+    for (const auto& [panel, rect] : {std::pair{right, rightRect}, std::pair{red, redRect}, std::pair{left, leftRect}}) cloth += result[panel].length(rect.top());
+    EXPECT_NEAR((cloth), (result[whole].length(wholeRect.top())), "and take as much cloth: 120 cm");
+    EXPECT_NEAR((result[first].lengthA), (40.0), "each side seam sews the whole side, the pleat's cloth to the next face");
+    EXPECT_NEAR((result[second].lengthB), (40.0), "the second too");
+    // Each piece is the one panel cut where a pleat's cloth comes out: its lines are where the one panel's are.
+    const Pattern& one = result[whole];
+    const Pattern& middle = result[red];
+    const double offset = one.position(wholeRect.topRight()).x - result[right].length(rightRect.top()) - middle.position(redRect.topRight()).x;
+    const PleatLines single = linesOf(middle.pleats[0]), same = linesOf(one.pleats[4]);
+    for (int k = 0; k < 3; ++k)
+        EXPECT((std::abs(single.fold[k].x + offset - same.fold[k].x) < 1e-9 && std::abs(single.fold[k].y - same.fold[k].y) < 1e-9 &&
+                std::abs(single.laidOn[k].x + offset - same.laidOn[k].x) < 1e-9),
+               std::format("the single pleat's lines are the fifth pleat's of the one panel, at the {}", std::array{"top", "hip line", "hem"}[k]));
+}
+
+// #320
+TEST_CASE("sides under folds need knife pleats and square sides, and say so")
+{
+    const auto problem = [](const Document& doc, OpId layer, const char* words) {
+        for (const Error& error : evaluate(doc).errors)
+            if (error.where == decltype(error.where)(layer) && error.message.find(words) != std::string::npos) return true;
+        return false;
+    };
+    Document doc;
+    const PanelId panel = doc.add(Panel{.name = "skirt"});
+    const OpRef<Rect> rect = doc.add(panel, Rect{.width = 24_cm, .height = 20_cm});
+    const OpRef<AdjustPoint> slanted = doc.add(panel, AdjustPoint{.corner = rect.bottomLeft(), .dx = -3_cm, .dy = 0_cm});
+    const OpRef<Pleats> pleats = doc.add(panel, Pleats{.edge = rect.top(), .count = 2, .depth = 3_cm, .sidesUnderFolds = true});
+    EXPECT((problem(doc, pleats, "square across the panel")), "a slanted side at the end cannot be a pleat's line");
+    doc.remove(slanted);
+    EXPECT((!evaluate(doc).failed(pleats.id)), "a square one can");
+    doc.set(pleats, &Pleats::kind, Pleats::Kind::Box);
+    EXPECT((problem(doc, pleats, "make them knife pleats")), "box pleats are spread evenly");
+    EXPECT_NEAR((evaluate(doc)[panel].length(rect.top())), (24.0), "and the panel stays as it was");
+}
+
 TEST_CASE("a seam sews a pleated edge as it is folded: only what shows")
 {
     Document doc;

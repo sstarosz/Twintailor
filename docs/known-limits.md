@@ -242,7 +242,13 @@ What comes next is in the [roadmap](../ROADMAP.md).
   the wearer's left side to the right, is a straight slant on each half: up to 5 mm off a smooth wave,
   with a slight point at each side seam.
 - Every pleat of a layer has the same depth and turns the same way, spread evenly along the whole
-  edge. Pleats on part of an edge, or of different depths, are separate panels sewn together.
+  edge, or from one side with its sides under folds. Pleats on part of an edge, or of different depths,
+  are separate panels sewn together.
+- A seam hidden in a pleat lies where the pleat's cloth comes out under its fold
+  ([decision 0067](decisions/0067-pleats-can-end-under-a-fold-at-a-side.md)): not at the visible fold
+  itself nor at the inner fold, and each pleat lies in one panel. The side there must be square to the
+  pleated edge. Box pleats are always spread evenly, so panels of box pleats sewn side by side have their
+  seams in the middle of a face, where they show.
 - Only pleats with a hip line are pressed in 3D. Without one they start folded at the pleated edge and
   open evenly towards the side across, and the cloth then falls as it will, so knife pleats open into a
   flare below the seam.
@@ -275,10 +281,10 @@ What comes next is in the [roadmap](../ROADMAP.md).
   a strip standing in the fold, straight down to the cloth that comes out under it, so the hem of an
   exported skirt shows that strip, not the layers.
 - The cloth of a pressed pleat lies at least 1 cm in from a side of its panel; a hem, however it is
-  cut, is not a side. A pleat deeper than the face between it and the side, as the first one by the
-  sample's side seams is at the waist, has its hidden cloth pressed together there instead of folding
-  round the seam onto the next panel; it is not seen, but in 3D its layers are thicker there than they
-  would be.
+  cut, is not a side, and neither is the side where a pleat's cloth comes out under its fold. A pleat as
+  deep as the face between it and the side or deeper, as the first one of each of the sample's panels is
+  at the waist, has its hidden cloth pressed together there instead of folding round the seam onto the next
+  panel; it is not seen, but in 3D its layers are thicker there than they would be.
 - At least 1 cm of cloth shows between two folds, at the pleated edge and at the hip line, and a pleat
   is at least 0.5 cm deep, box pleats included: their boxes cannot touch. Folds closer than that need
   particles a few millimetres apart all over the panel, and draping that took minutes.

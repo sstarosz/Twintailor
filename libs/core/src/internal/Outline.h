@@ -126,6 +126,9 @@ void flip(Pattern& pattern);
 // pattern.pleats. Fails where a pleat's line would not run straight across
 // the panel to a straight side parallel to the edge.
 // A hip line `hipDown` across (0: none) fits them to a width there, `hipWidth`.
-Problem pleat(Pattern& pattern, std::size_t index, int count, double depth, double hipDown, double hipWidth, Pleats::Kind kind);
+// With `sidesUnderFolds` knife pleats are spread from the edge's start, each
+// ending where its cloth comes out under its fold, and the last one's line is
+// the side at the end (towards the start, the first one's is the side there).
+Problem pleat(Pattern& pattern, std::size_t index, int count, double depth, double hipDown, double hipWidth, Pleats::Kind kind, bool sidesUnderFolds);
 
 } // namespace twintailor::outline

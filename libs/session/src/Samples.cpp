@@ -1,5 +1,6 @@
 #include "twintailor/session/Samples.h"
 
+#include <cmath>
 #include <numbers>
 #include <utility>
 #include <vector>
@@ -390,22 +391,26 @@ Document stockings() {
     return doc;
 }
 
-// A school skirt with knife pleats all round: a front and a back, each half the waist when its
-// pleats are folded, 12 pleats 3 cm deep spread along its top, so 36 + 12 x 6 = 108 cm of cloth for
-// the avatar's 72 cm waist. A hip line 14 cm down fits them to the hips, 110 cm round, about 10 cm
-// more than the avatar's: there each half is 55 cm wide, each pleat about 2.2 cm deep, and so down to
-// the hem. The hip line is higher than the hips are, and the ease generous: the pleats widen straight
-// to it, and the avatar's belly and hips bulge out over a straight line from the waist to its widest. A
-// waistband as long as the waist, closed at the wearer's right side, is sewn to both tops in one seam;
-// it sews only the cloth that shows, the pleats folded at the seam. The halves are sewn to each other
-// at the sides, the back a copy of the front with the same formulas. Its pleats are pressed all the
+// A school skirt with knife pleats all round: a front, a back and one pleat cut from another cloth, as
+// the uniform's red one, each as long as its pleats when they are folded. 12 pleats 3 cm deep with 3 cm
+// between their folds go on each half: 36 + 12 x 6 = 108 cm of cloth, for the avatar's 72 cm waist. The
+// red pleat is one of the front's, a panel 3 + 6 = 9 cm wide at the wearer's left side, so the front has
+// one pleat fewer. The pleats start with a face at each panel's right end and end where their last
+// pleat's cloth comes out under its fold, at the left side: each panel's side is sewn to the next one's
+// face there, every seam hidden behind a fold. A hip line 14 cm down fits them to the hips, 110 cm
+// round, about 10 cm more than the avatar's: there the halves are 55 cm wide, each pleat about 2.2 cm
+// deep, and so down to the hem. The hip line is higher than the hips are, and the ease generous: the
+// pleats widen straight to it, and the avatar's belly and hips bulge out over a straight line from the
+// waist to its widest. A waistband as long as the waist, closed at the wearer's right side, is sewn to
+// the three tops in one seam; it sews only the cloth that shows, the pleats folded at the seam. The
+// back is a copy of the front with the same formulas, one pleat more. Its pleats are pressed all the
 // way down.
 //
-// The hem slants round the body, as the uniform's: worn, the skirt is 40 cm long at the middle of the
-// front and of the back, 37.5 cm at the wearer's right side and 42.5 cm at the left. Each half's hem is
-// cut on a straight slant after the pleats, so it is trued. A ribbon 2 cm wide goes round 4 cm above the
-// hem, as the uniform's: two lines on each half, along the hem, mark its edges. Drawn after the pleats,
-// they are trued too, so that every layer of a pleat is marked where the ribbon goes over it.
+// The hem slants round the body, as the uniform's: worn, the skirt is 37.5 cm long at the wearer's right
+// side and 42.5 cm at the left, where the red pleat is as long. Each half's hem is cut on a straight
+// slant after the pleats, so it is trued. A ribbon 2 cm wide goes round 4 cm above the hem, as the
+// uniform's: two lines on each half, along the hem, mark its edges; the red pleat has none. Drawn after
+// the pleats, they are trued too, so that every layer of a pleat is marked where the ribbon goes over it.
 Document pleatedSkirt() {
     Document doc;
     const Param waist  = doc.add(Parameter{.name = "waist", .value = 72_cm});
@@ -417,12 +422,15 @@ Document pleatedSkirt() {
     const Param slant = doc.add(Parameter{.name = "hem_slant", .value = 2.5_cm});
     const Param ribbonHeight = doc.add(Parameter{.name = "ribbon_height", .value = 4_cm});
     const Param ribbonWidth = doc.add(Parameter{.name = "ribbon_width", .value = 2_cm});
+    // What one pleat takes of a half, folded: at the waist, and at the hip line.
+    const Expr pleatWide = waist / 2 / pleats, pleatHipWide = hips / 2 / pleats;
 
     const PanelId band = doc.add(Panel{.name = "waistband"});
     const OpRef<Rect> bandRect = doc.add(band, Rect{.width = waist, .height = 4_cm});
     const PanelId front = doc.add(Panel{.name = "skirt front"});
-    const OpRef<Rect> frontRect = doc.add(front, Rect{.width = waist / 2, .height = length + slant});
-    doc.add(front, Pleats{.edge = frontRect.top(), .count = pleats, .depth = depth, .hipDown = hipLine, .hipWidth = hips / 2});
+    const OpRef<Rect> frontRect = doc.add(front, Rect{.width = waist / 2 - pleatWide, .height = length + slant});
+    const OpRef<Pleats> frontPleats = doc.add(front, Pleats{.edge = frontRect.top(), .count = Expr(pleats) - 1, .depth = depth, .hipDown = hipLine,
+                                                            .hipWidth = hips / 2 - pleatHipWide, .sidesUnderFolds = true});
     // The hem from the front's left side, the wearer's right, twice the slant up, to its bottom right corner.
     const OpRef<LineBetween> frontHem =
         doc.add(front, LineBetween{.from = frontRect.bottomLeft(), .fromOffset = {0_cm, 2 * slant}, .to = frontRect.bottomRight(), .toOffset = {0_cm, 0_cm}});
@@ -435,22 +443,36 @@ Document pleatedSkirt() {
                                           .toOffset = {0_cm, above - (length + slant)}});
     };
     const OpRef<LineBetween> frontLower = ribbonEdge(lower), frontUpper = ribbonEdge(upper);
-    // The back's are the mirror of the front's: its right side is the wearer's right.
+    // The back's are the mirror of the front's: its right side is the wearer's right. It has the pleat the
+    // front gave to the red one.
     const PanelCopy back = doc.copy(front, Panel{.name = "skirt back"});
     const OpRef<Rect> backRect = back[frontRect];
+    doc.set(backRect, &Rect::width, Expr(waist / 2));
+    doc.set(back[frontPleats], &Pleats::count, Expr(pleats));
+    doc.set(back[frontPleats], &Pleats::hipWidth, Expr(hips / 2));
     doc.set(back[frontHem], &LineBetween::fromOffset, Offset{0_cm, 0_cm});
     doc.set(back[frontHem], &LineBetween::toOffset, Offset{0_cm, 2 * slant});
     for (const auto& [line, above] : {std::pair{frontLower, lower}, std::pair{frontUpper, upper}}) {
         doc.set(back[line], &LineBetween::fromOffset, Offset{0_cm, above - (length + slant)});
         doc.set(back[line], &LineBetween::toOffset, Offset{0_cm, above - (length - slant)});
     }
+    // One pleat cut from another cloth: a face, then the pleat's cloth out to its left side.
+    const PanelId red = doc.add(Panel{.name = "red pleat"});
+    const OpRef<Rect> redRect = doc.add(red, Rect{.width = pleatWide, .height = length + slant});
+    doc.add(red, Pleats{.edge = redRect.top(), .count = 1, .depth = depth, .hipDown = hipLine, .hipWidth = pleatHipWide, .sidesUnderFolds = true});
 
+    // Round the body from the wearer's right side: the front, the red pleat, the back. Each panel's left
+    // side, where its last pleat's cloth comes out, is sewn to the right side of the next, which starts
+    // with a face.
     doc.add(Seam::between({band, bandRect.left()}, {band, bandRect.right()}));
-    doc.add(Seam::between({front, frontRect.right()}, {back, backRect.left()}));
+    doc.add(Seam::between({front, frontRect.right()}, {red, redRect.left()}));
+    doc.add(Seam::between({red, redRect.right()}, {back, backRect.left()}));
     doc.add(Seam::between({back, backRect.right()}, {front, frontRect.left()}));
-    // The band from its left end: the front's top, then the back's, each walked from its left end.
+    // The band from its left end: the front's top, the red pleat's, then the back's, each walked from its
+    // left end.
     doc.add(Seam{.a = {SeamStretch::whole({band, bandRect.bottom()})},
-                 .b = {SeamStretch::whole({front, frontRect.top()}, false), SeamStretch::whole({back, backRect.top()}, false)}});
+                 .b = {SeamStretch::whole({front, frontRect.top()}, false), SeamStretch::whole({red, redRect.top()}, false),
+                       SeamStretch::whole({back, backRect.top()}, false)}});
 
     // The band round the waist, its middle at the wearer's left side, so that its ends meet at the right
     // side, over the side seam.
@@ -458,10 +480,17 @@ Document pleatedSkirt() {
     doc.arrange(band, Arrangement{.placed = true, .at = {bandRadius, 106, 0}, .turn = 90, .wrap = 350});
     // Below the hip line a half is 55 cm wide, its pleats pressed. The hips are wider from side to side
     // than a ring of 110 cm: each half starts bent less than half way round, 160 degrees about an axis
-    // that far behind its front, so that the body is inside the skirt, and sewing closes the sides.
-    const double hipRadius = 55.0 / (160.0 / 180.0 * std::numbers::pi);
-    doc.arrange(front, Arrangement{.placed = true, .at = {0, 80, hipRadius}, .wrap = 160});
-    doc.arrange(back, Arrangement{.placed = true, .at = {0, 80, -hipRadius}, .turn = 180, .wrap = 160});
+    // that far behind its front, so that the body is inside the skirt, and sewing closes the sides. The
+    // front is a twelfth of that less, turned towards the wearer's right by half of what it gave, and the
+    // red pleat is in its place, the last twelfth before the wearer's left side.
+    const double half = 160.0, pleat = half / 12, hipRadius = 55.0 / (half / 180.0 * std::numbers::pi);
+    const auto onTheRing = [&](double degrees) {
+        const double turn = degrees * std::numbers::pi / 180.0;
+        return Vec3{hipRadius * std::sin(turn), 80, hipRadius * std::cos(turn)};
+    };
+    doc.arrange(front, Arrangement{.placed = true, .at = onTheRing(-pleat / 2), .turn = -pleat / 2, .wrap = half - pleat});
+    doc.arrange(red, Arrangement{.placed = true, .at = onTheRing(half / 2 - pleat / 2), .turn = half / 2 - pleat / 2, .wrap = pleat});
+    doc.arrange(back, Arrangement{.placed = true, .at = {0, 80, -hipRadius}, .turn = 180, .wrap = half});
     return doc;
 }
 

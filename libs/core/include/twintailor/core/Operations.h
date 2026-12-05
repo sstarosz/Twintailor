@@ -386,10 +386,15 @@ struct SetLineLength {
 // panel is `hipWidth` wide with its pleats folded, each as deep as that leaves, and
 // from there to the side across they keep that depth; between the edge and the hip
 // line they change evenly. With no hip line (0) every pleat is as deep all the way.
+// With `sidesUnderFolds` knife pleats are not spread evenly but from the edge's start: it starts with a
+// face and ends where its last pleat's cloth comes out under that pleat's fold (laid towards the start,
+// the other way round). A panel sewn to its side then goes on from under the fold, so a skirt sewn from
+// panels pleated so has each seam hidden behind a fold, as one pleat panel cut from another cloth.
 //
 //   doc.add(skirt, Pleats{.edge = front.top(), .count = 12, .depth = 3_cm});
 //   doc.add(skirt, Pleats{.edge = front.top(), .count = 12, .depth = 3_cm, .hipDown = 18_cm, .hipWidth = 50_cm});
 //   doc.add(skirt, Pleats{.edge = front.top(), .count = 6, .depth = 2_cm, .kind = Pleats::Kind::Box});
+//   doc.add(red, Pleats{.edge = redRect.top(), .count = 1, .depth = 6_cm, .sidesUnderFolds = true});
 struct Pleats {
     enum class Kind : uint8_t { TowardsEnd, TowardsStart, Box };
 
@@ -399,6 +404,7 @@ struct Pleats {
     Expr hipDown = 0_cm;
     Expr hipWidth = 0_cm;
     Kind kind = Kind::TowardsEnd;
+    bool sidesUnderFolds = false;
 
     struct Names {
         OpId id;

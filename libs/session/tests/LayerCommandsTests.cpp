@@ -161,3 +161,26 @@ TEST_CASE("which way pleats turn is set by a command; box pleats wider than thei
     const auto refused = editor.run(SetPleatKind{pleats, Pleats::Kind::Box});
     EXPECT((!refused && refused.error().find("make them 0.5 to 2.5 cm deep") != std::string::npos && editor.document().get(pleats).kind == Pleats::Kind::TowardsEnd), "boxes 8 cm wide in 6 cm of room are refused, saying which depths fit");
 }
+
+// #320
+TEST_CASE("whether pleats end under a fold at a side is set by a command; box pleats are refused, saying what to do")
+{
+    Document doc;
+    const PanelId panel = doc.add(Panel{.name = "red pleat"});
+    const OpRef<Rect> rect = doc.add(panel, Rect{.width = 6_cm, .height = 20_cm});
+    const OpRef<Pleats> pleats = doc.add(panel, Pleats{.edge = rect.top(), .count = Expr(1.0), .depth = 3_cm});
+    Editor editor(doc);
+    const auto comesOutAtTheSide = [&] {
+        const Pattern& shape = editor.shapes()[panel];
+        return linesOf(shape.pleats.back()).laidOn[0] == shape.position(rect.topLeft());
+    };
+    EXPECT((!comesOutAtTheSide()), "spread evenly, half the face is at each side");
+    REQUIRE(editor.run(SetSidesUnderFolds{pleats, true}));
+    EXPECT((comesOutAtTheSide()), "under a fold, the pleat's cloth comes out at the left side");
+    REQUIRE(editor.run(SetPleatKind{pleats, Pleats::Kind::TowardsEnd}));
+    const auto refused = editor.run(SetPleatKind{pleats, Pleats::Kind::Box});
+    EXPECT((!refused && refused.error().find("make them knife pleats") != std::string::npos && editor.document().get(pleats).kind == Pleats::Kind::TowardsEnd),
+           "box pleats with their sides under folds are refused, saying what to do");
+    REQUIRE(editor.run(SetSidesUnderFolds{pleats, false}));
+    EXPECT((!comesOutAtTheSide()), "and back");
+}

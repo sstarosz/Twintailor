@@ -112,6 +112,16 @@ void MainWindow::setPleatKind(Pleats::Kind kind) {
     if (done) refresh();
 }
 
+void MainWindow::setSidesUnderFolds(bool underFolds) {
+    PleatsCard& card = *table_->pleatsCard();
+    if (!card.what() || !session_.document().contains(card.what()->layer)) return;
+    const OpRef<Pleats> layer = card.what()->layer;
+    const auto done = session_.run(drafting_.typingIn(session_), session::SetSidesUnderFolds{layer, underFolds});
+    card.showProblem(done ? QString() : QString::fromStdString(done.error()));
+    card.showSidesUnderFolds(session_.document().get(layer).sidesUnderFolds);  // refused, it goes back
+    if (done) refresh();
+}
+
 void MainWindow::closeTypingIfOver() {
     if (const auto& pleats = table_->pleatsCard()->what(); pleats && (!session_.document().contains(pleats->layer) || drafting_.typingEnded(session_))) {
         table_->pleatsCard()->dismiss();

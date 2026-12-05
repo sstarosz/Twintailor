@@ -6,6 +6,7 @@
 #include <cmath>
 #include <cstdio>
 #include <optional>
+#include <string>
 #include <utility>
 #include <vector>
 
@@ -471,6 +472,34 @@ TEST_CASE("a pleated panel cut, curved or shortened after its pleats is meshed w
 
     doc.add(panel, SetLength{.edge = rect.right(), .length = 15_cm, .keeping = SetLength::Keeping::End});
     EXPECT((meshedWithItsFolds()), "with a side made shorter from the hem after the pleats");
+}
+
+// #320
+TEST_CASE("a panel whose last pleat's cloth comes out at its side is meshed with that side's particles once, its hem cut on a slant after the pleats too")
+{
+    // 24 cm wide and 20 cm high, two pleats 3 cm deep fitted to 30 cm 8 cm down, the second one's cloth
+    // coming out at the left side; then the hem cut on a slant that shortens that side.
+    Document doc;
+    const PanelId panel = doc.add(Panel{.name = "skirt"});
+    const OpRef<Rect> rect = doc.add(panel, Rect{.width = 24_cm, .height = 20_cm});
+    doc.add(panel, Pleats{.edge = rect.top(), .count = 2, .depth = 3_cm, .hipDown = 8_cm, .hipWidth = 30_cm, .sidesUnderFolds = true});
+    const auto meshedOnce = [&](const char* when) {
+        const Result shapes = evaluate(doc);
+        REQUIRE(shapes.ok());
+        const ClothMesh cloth = meshOf(doc, shapes, {.particleDistance = 1_cm});
+        const PanelMesh& mesh = cloth.panels[0];
+        EXPECT((mesh.problem.empty() && !mesh.triangles.empty() && watertight(mesh)), std::string("it is meshed whole") + when);
+        double closest = 1e9;
+        for (std::size_t i = 0; i < mesh.points.size(); ++i)
+            for (std::size_t j = i + 1; j < mesh.points.size(); ++j) closest = std::min(closest, length(mesh.points[i] - mesh.points[j]));
+        EXPECT((closest > 1e-4), std::string("no two particles lie on one another, not on the side where the pleat's line is") + when);
+        const PleatLines last = linesOf(mesh.pleats.back());
+        EXPECT((std::ranges::any_of(mesh.points, [&](Vec2 p) { return length(p - last.laidOn[2]) < 1e-9; })), std::string("a particle where the line ends") + when);
+    };
+    meshedOnce("");
+    const LineOnEdges slant = lineOnEdges(doc, panel, {rect.left(), 0.75}, {rect.right(), 0.5});
+    doc.add(panel, Cut{.along = slant.line, .keep = Cut::Side::Left});
+    meshedOnce(", with the hem cut on a slant after the pleats");
 }
 
 TEST_CASE("cloth hidden in a pressed pleat knows its pleat, and the triangles at it are covered; pleats without a hip line hide nothing")

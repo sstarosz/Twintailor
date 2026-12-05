@@ -125,6 +125,7 @@ signals:
     // applied last, an instance mirrored.
     void cutSideChosen(twintailor::OpId layer, twintailor::Cut::Side side);
     void pleatKindChosen(twintailor::OpId layer, twintailor::Pleats::Kind kind);
+    void sidesUnderFoldsChanged(twintailor::OpId layer, bool underFolds);
     void lengthKeepingChosen(twintailor::OpId layer, twintailor::SetLength::Keeping keeping);
     void mirrorLastChanged(twintailor::OpId layer, bool last);
     void instanceMirroredChanged(twintailor::OpId layer, bool mirrored);

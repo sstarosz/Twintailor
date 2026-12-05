@@ -55,7 +55,7 @@ static_assert(std::is_same_v<std::variant_alternative_t<14, OpData>, SetLength>)
 static_assert(std::is_same_v<std::variant_alternative_t<15, OpData>, SetLineLength>);
 static_assert(std::is_same_v<std::variant_alternative_t<16, OpData>, Pleats>);
 
-// What an operation holds besides formulas and references: one number each.
+// What an operation holds besides formulas and references, as whole numbers.
 // Written as extras() gives them, read back by setExtras().
 inline std::vector<long long> extras(const OpData& data) {
     if (const Instance* instance = std::get_if<Instance>(&data)) return {instance->mirrored ? 1 : 0};
@@ -64,12 +64,17 @@ inline std::vector<long long> extras(const OpData& data) {
     if (const Mirror* mirror = std::get_if<Mirror>(&data)) return {mirror->appliedLast ? 1 : 0};
     if (const SetLength* set = std::get_if<SetLength>(&data)) return {static_cast<long long>(set->keeping)};
     if (const SetLineLength* set = std::get_if<SetLineLength>(&data)) return {static_cast<long long>(set->keeping)};
-    if (const Pleats* pleats = std::get_if<Pleats>(&data)) return {static_cast<long long>(pleats->kind)};
+    if (const Pleats* pleats = std::get_if<Pleats>(&data)) {
+        // Pleats with their sides under folds say so; others are written as before they could.
+        if (pleats->sidesUnderFolds) return {static_cast<long long>(pleats->kind), 1};
+        return {static_cast<long long>(pleats->kind)};
+    }
     return {};
 }
 inline bool setExtras(OpData& data, const std::vector<long long>& values) {
-    const std::size_t wanted = extras(data).size();
-    if (values.size() != wanted) return false;
+    // Pleats have their kind, and a 1 when their sides are under folds.
+    const bool pleatsAsSaved = std::holds_alternative<Pleats>(data) && (values.size() == 1 || (values.size() == 2 && values[1] == 1));
+    if (values.size() != extras(data).size() && !pleatsAsSaved) return false;
     if (Instance* instance = std::get_if<Instance>(&data)) instance->mirrored = values[0] != 0;
     if (Offcut* offcut = std::get_if<Offcut>(&data)) offcut->of = OpRef<Cut>(OpId{static_cast<uint32_t>(values[0])});
     if (Cut* cut = std::get_if<Cut>(&data)) cut->keep = values[0] != 0 ? Cut::Side::Right : Cut::Side::Left;
@@ -85,6 +90,7 @@ inline bool setExtras(OpData& data, const std::vector<long long>& values) {
     if (Pleats* pleats = std::get_if<Pleats>(&data)) {
         if (values[0] < 0 || values[0] > static_cast<long long>(Pleats::Kind::Box)) return false;  // not a kind of pleat we know
         pleats->kind = static_cast<Pleats::Kind>(values[0]);
+        pleats->sidesUnderFolds = values.size() == 2;
     }
     return true;
 }

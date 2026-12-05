@@ -325,6 +325,14 @@ void AttributeEditor::rebuildLayers(const Document& doc, const Result& shapes) {
                                      "A box pleat is two knife pleats laid away from each other, with a box between them.");
                     connect(kind, &QComboBox::activated, this, [this, op](int chosen) { chooseFromDocument(); emit pleatKindChosen(op, static_cast<Pleats::Kind>(chosen)); });
                     grid->addWidget(kind, line++, 1);
+                    auto* underFolds = new QCheckBox("Sides under folds", box);
+                    underFolds->setObjectName("sidesUnderFolds");
+                    underFolds->setChecked(pleats->sidesUnderFolds);
+                    underFolds->setToolTip("Ticked: knife pleats start with a face at one side and end where the last pleat's cloth comes out under its fold, "
+                                           "at the other.\nSew that side to the face of a panel pleated the same way: the seam is hidden behind the fold.\n"
+                                           "Unticked: they are spread evenly, half a face at each side.");
+                    connect(underFolds, &QCheckBox::clicked, this, [this, op](bool ticked) { chooseFromDocument(); emit sidesUnderFoldsChanged(op, ticked); });
+                    grid->addWidget(underFolds, line++, 0, 1, 2);
                 }
                 if (const Mirror* mirror = std::get_if<Mirror>(&operation)) {
                     auto* last = new QCheckBox("Applied last", box);

@@ -502,14 +502,31 @@ Problem fitPleats(Pattern& pattern) {
         const Vec2 along = normalized(pleat.end - pleat.start);
         const Vec2 inward = encloses(pattern, (pleat.start + pleat.end) * 0.5 + leftOf(along) * 1e-3) ? leftOf(along) : leftOf(along) * -1.0;
         const auto fit = [&](Vec2 from, Vec2& hip, Vec2& far) {
-            if (const std::optional<Vec2> met = length(hip - from) > tolerance ? firstMet(from, hip - from) : std::nullopt;
-                met && length(*met - from) < length(hip - from) - tolerance) {
-                hip = far = *met;
+            // A line on a side of the panel, as where pleats end under a fold, is followed a hair inside it,
+            // since along the side itself the outline is met anywhere or nowhere. What it meets is put back
+            // on the side: at the side's corner when it is that near, as where a slanted hem starts.
+            Vec2 hair{};
+            bool onASide = false;
+            for (const double way : {1.0, -1.0})
+                if (!encloses(pattern, from + inward * 1e-3 + along * (way * 1e-3))) {
+                    hair = along * (-way * 1e-6);
+                    onASide = true;
+                }
+            const auto onTheSide = [&](Vec2 met) {
+                const Vec2 back = met - hair;
+                if (!onASide) return back;
+                for (const Vertex& corner : pattern.vertices)
+                    if (length(corner.position - back) < 1e-5) return corner.position;
+                return back;
+            };
+            if (const std::optional<Vec2> met = length(hip - from) > tolerance ? firstMet(from + hair, hip - from) : std::nullopt;
+                met && length(*met - hair - from) < length(hip - from) - tolerance) {
+                hip = far = onTheSide(*met);
                 return;
             }
             // A hip point on the outline, where a hem was cut at the hip line, is where the line ends.
-            const std::optional<Vec2> met = firstMet(hip, inward);
-            far = met && encloses(pattern, (hip + *met) * 0.5) ? *met : hip;
+            const std::optional<Vec2> met = firstMet(hip + hair, inward);
+            far = met && encloses(pattern, (hip + hair + *met) * 0.5) ? onTheSide(*met) : hip;
         };
         Vec2 middleHip = (pleat.hipStart + pleat.hipEnd) * 0.5;
         fit((pleat.start + pleat.end) * 0.5, middleHip, pleat.farMiddle);
@@ -633,7 +650,7 @@ Problem mirror(Pattern& pattern, const EdgeRef& axis, OpId mirrorOp) {
     return std::nullopt;
 }
 
-Problem pleat(Pattern& pattern, std::size_t index, int count, double depth, double hipDown, double hipWidth, Pleats::Kind kind) {
+Problem pleat(Pattern& pattern, std::size_t index, int count, double depth, double hipDown, double hipWidth, Pleats::Kind kind, bool sidesUnderFolds) {
     const Edge pleated = pattern.edges[index];
     if (pleated.seam) return "this edge is the closing slit of a whole ring, which is not an edge of the cloth: pleat another edge";
     if (pleated.arc || pleated.cubic) return "pleats go on a straight edge: take the curve off this edge, or pleat another";
@@ -648,12 +665,17 @@ Problem pleat(Pattern& pattern, std::size_t index, int count, double depth, doub
         double at = 0.0;
         bool foldAtStart = true;
     };
-    // Spread evenly along a width that shows when they are folded, each `deep`.
+    if (sidesUnderFolds && kind == Pleats::Kind::Box)
+        return "box pleats are spread evenly, with half the cloth between boxes at each side: make them knife pleats, or turn off the sides under folds";
+    // Spread along a width that shows when they are folded, each `deep`: evenly, or with the sides under
+    // folds each knife pleat at the end of its room, so that its cloth comes out where the room ends (laid
+    // towards the start: at the room's start, the face after it).
+    const double inRoom = !sidesUnderFolds ? 0.5 : kind == Pleats::Kind::TowardsEnd ? 1.0 : 0.0;
     const auto spread = [&](double shows, double deep) {
         std::vector<Insert> inserts;
         const double room = shows / count;
         for (int i = 0; i < count; ++i) {
-            const double place = room * (i + 0.5);
+            const double place = room * (i + inRoom);
             if (kind == Pleats::Kind::Box) {
                 inserts.push_back({place - deep, false});
                 inserts.push_back({place + deep, true});
@@ -714,9 +736,31 @@ Problem pleat(Pattern& pattern, std::size_t index, int count, double depth, doub
 
     // Each pleat's line runs across the panel to a straight side parallel to the edge, and no other edge
     // crosses it: then what lies past it can move along the edge and the outline stays as it was, only wider.
+    // A pleat at an end of the edge has its line on the side there, which must be such a line itself.
+    const std::size_t edgeCount = pattern.edges.size();
+    const auto atAnEnd = [&](double at) { return at < tolerance || at > width - tolerance; };
+    const auto sideAt = [&](double at) -> std::optional<double> {
+        const std::size_t side = at < tolerance ? (index + edgeCount - 1) % edgeCount : (index + 1) % edgeCount;
+        const std::size_t beyond = at < tolerance ? (side + edgeCount - 1) % edgeCount : (side + 1) % edgeCount;
+        const auto straightAlong = [&](std::size_t e, Vec2 way) {
+            const Edge& edge = pattern.edges[e];
+            const Vec2 from = startOf(pattern, edge), to = endOf(pattern, edge);
+            return !edge.arc && !edge.cubic && length(to - from) > tolerance && std::abs(cross(normalized(to - from), way)) < 1e-9;
+        };
+        if (!straightAlong(side, inward) || !straightAlong(beyond, along)) return std::nullopt;
+        return length(endOf(pattern, pattern.edges[side]) - startOf(pattern, pattern.edges[side]));
+    };
     std::vector<double> across(inserts.size());
     for (std::size_t k = 0; k < inserts.size(); ++k) {
         const Vec2 place = start + along * inserts[k].at;
+        if (atAnEnd(inserts[k].at)) {
+            const std::optional<double> side = sideAt(inserts[k].at);
+            if (!side)
+                return "with the sides under folds, the side at each end of the pleated edge must run straight and square across the panel to a straight side parallel to the edge: pleat a rectangle's top";
+            across[k] = *side;
+            if (hip && hipDown >= *side - tolerance) return "the hip line is further across than the panel reaches: put it nearer the pleated edge";
+            continue;
+        }
         std::optional<double> reach;
         std::optional<std::size_t> far;
         for (std::size_t e = 0; e < pattern.edges.size(); ++e) {
@@ -742,7 +786,9 @@ Problem pleat(Pattern& pattern, std::size_t index, int count, double depth, doub
     for (std::size_t k = inserts.size(); k-- > 0;) {
         const Vec2 place = start + along * inserts[k].at;
         const Vec2 shift = along * (2.0 * depth);
-        const auto past = [&](Vec2 p) { return dot(p - place, along) > tolerance; };
+        // At the edge's end the side there goes on past the cloth put in before it.
+        const double beyond = inserts[k].at > width - tolerance ? -tolerance : tolerance;
+        const auto past = [&](Vec2 p) { return dot(p - place, along) > beyond; };
         std::vector<bool> moved(pattern.vertices.size(), false);
         for (std::size_t v = 0; v < pattern.vertices.size(); ++v)
             if (past(pattern.vertices[v].position)) {

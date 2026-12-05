@@ -595,6 +595,10 @@ PanelMesh meshPanel(PanelId panel, const Pattern& pattern, const Outline& outlin
     // Each line's particles at its two ends, by pleat: the fold, the inner fold, and where the cloth comes out.
     using LineEnds = std::optional<std::pair<uint32_t, uint32_t>>;
     std::vector<std::array<LineEnds, 3>> lineEnds(pattern.pleats.size());
+    // A line on a side, where pleats end under a fold, has the side's particles already.
+    const auto onTheOutline = [&](Vec2 p) {
+        return std::ranges::any_of(boundary, [&](const Segment& s) { return distanceToSegment(p, mesh.points[s.a], mesh.points[s.b]) < 1e-6; });
+    };
     for (std::size_t k = 0; k < pattern.pleats.size(); ++k) {
         const PleatLines lines = linesOf(pattern.pleats[k]);
         const std::array<std::array<Vec2, 3>, 3> each{lines.fold, lines.inner, lines.laidOn};
@@ -602,6 +606,10 @@ PanelMesh meshPanel(PanelId panel, const Pattern& pattern, const Outline& outlin
             const std::array<Vec2, 3>& line = each[i];
             const std::optional<uint32_t> from = outlineParticle(line[0]), to = outlineParticle(line[2]);
             if (!from || !to || *from == *to) continue;
+            if (onTheOutline((line[0] + line[1]) * 0.5) && onTheOutline((line[1] + line[2]) * 0.5)) {
+                lineEnds[k][i] = std::pair{*from, *to};
+                continue;
+            }
             const bool hip = length(line[1] - line[0]) > 0.3 * d && length(line[2] - line[1]) > 0.3 * d;
             lay(*from, hip ? std::optional(line[1]) : std::nullopt, *to);
             lineEnds[k][i] = std::pair{*from, *to};

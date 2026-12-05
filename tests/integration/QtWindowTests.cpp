@@ -7635,6 +7635,17 @@ TEST_CASE("the Pleats tool pleats the edge clicked; its card on the table sets t
     REQUIRE(card.isVisible());
     card.kindButton(Pleats::Kind::TowardsStart)->click();
     EXPECT((w.doc().get(OpRef<Pleats>(card.what()->layer)).kind == Pleats::Kind::TowardsStart), "the other arrow turns them the other way");
+    // #320
+    EXPECT((!card.sidesUnderFoldsButton()->isChecked()), "spread evenly at first");
+    card.sidesUnderFoldsButton()->click();
+    EXPECT((w.doc().get(OpRef<Pleats>(card.what()->layer)).sidesUnderFolds && card.sidesUnderFoldsButton()->isChecked() && card.problem().isEmpty()),
+           "the switch puts the sides under folds");
+    card.kindButton(Pleats::Kind::Box)->click();
+    EXPECT((w.doc().get(OpRef<Pleats>(card.what()->layer)).kind == Pleats::Kind::TowardsStart && card.problem().contains("make them knife pleats") &&
+            card.kindButton(Pleats::Kind::TowardsStart)->isChecked()),
+           "box pleats with their sides under folds are refused, the card says what to do, and the arrow stays");
+    card.sidesUnderFoldsButton()->click();
+    EXPECT((!w.doc().get(OpRef<Pleats>(card.what()->layer)).sidesUnderFolds && !card.sidesUnderFoldsButton()->isChecked()), "and off again");
     card.depthField()->setText("1.5 cm");
     card.kindButton(Pleats::Kind::Box)->click();
     EXPECT((w.doc().get(OpRef<Pleats>(card.what()->layer)).kind == Pleats::Kind::Box && card.problem().isEmpty()), "boxes 3 cm wide fit in the room each has, more than 1 cm apart");
@@ -7658,9 +7669,16 @@ TEST_CASE("the Pleats tool pleats the edge clicked; its card on the table sets t
     REQUIRE(kind != nullptr);
     emit kind->activated(2);
     EXPECT((w.doc().get(OpRef<Pleats>(w.doc().operations(front).back())).kind == Pleats::Kind::Box), "the Attribute Editor makes them box pleats too");
+    emit kind->activated(0);
+    settle(w);
+    auto* underFolds = editor.findChild<QCheckBox*>("sidesUnderFolds");
+    REQUIRE(underFolds != nullptr);
+    underFolds->click();
+    settle(w);
+    EXPECT((w.doc().get(OpRef<Pleats>(w.doc().operations(front).back())).sidesUnderFolds), "and puts their sides under folds");
 }
 
-TEST_CASE("a pleat kind that is refused leaves the Kind list on the kind the pleats have, and the help line says which depths fit", "[qt]")
+TEST_CASE("a pleat kind that is refused leaves the Kind list on the kind the pleats have, and the help line says what to do", "[qt]")
 {
     Window w;
     std::optional<std::size_t> sample;
@@ -7687,9 +7705,9 @@ TEST_CASE("a pleat kind that is refused leaves the Kind list on the kind the ple
     list->setCurrentIndex(static_cast<int>(Pleats::Kind::Box));  // as a click on "box" does
     emit list->activated(static_cast<int>(Pleats::Kind::Box));
     settle(w);
-    EXPECT((std::get<Pleats>(w.doc().get(pleats)).kind == Pleats::Kind::TowardsEnd), "12 box pleats 3 cm deep do not fit the sample's 36 cm: refused");
+    EXPECT((std::get<Pleats>(w.doc().get(pleats)).kind == Pleats::Kind::TowardsEnd), "box pleats cannot end under the folds the sample's seams are hidden behind: refused");
     EXPECT((kindList()->currentIndex() == static_cast<int>(Pleats::Kind::TowardsEnd)), "and the Kind list shows the knife pleats the skirt still has");
-    EXPECT((w.window.helpLine().contains("make them 0.9 to 1 cm deep")), "the help line says which depths fit box pleats");
+    EXPECT((w.window.helpLine().contains("make them knife pleats")), "the help line says what to do");
 
     QWidget* card = w.window.attributes()->findChild<QWidget*>(QString("layer%1").arg(pleats.value));
     REQUIRE(card != nullptr);

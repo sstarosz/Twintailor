@@ -176,6 +176,8 @@ std::vector<EdgeSpan> foldedAway(const Pattern& pattern, const Edge& edge) {
         // where the pleat's outer lines end on it.
         // A piece of a trued hem lies wholly between them.
         if (!straight || std::abs(cross(normalized(b - a), along)) > 1e-6) {
+            // A side on one of the pleat's lines, as where the pleats end under a fold, folds nothing away.
+            if (straight && std::abs(dot(b - a, along)) < outline::tolerance) continue;
             const double farWide = dot(pleat.farEnd - pleat.farStart, along);
             const auto between = [&](Vec2 p) { return dot(p - pleat.farStart, along) > -1e-5 && dot(p - pleat.farStart, along) < farWide + 1e-5; };
             if (onIt(pleat.farStart) && onIt(pleat.farEnd)) {

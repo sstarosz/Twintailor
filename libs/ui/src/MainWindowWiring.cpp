@@ -293,6 +293,9 @@ void MainWindow::connectParts() {
     connect(attributes_, &AttributeEditor::pleatKindChosen, this, [this](OpId layer, Pleats::Kind kind) {
         answer(session_.run(session::SetPleatKind{OpRef<Pleats>(layer), kind}));
     });
+    connect(attributes_, &AttributeEditor::sidesUnderFoldsChanged, this, [this](OpId layer, bool underFolds) {
+        answer(session_.run(session::SetSidesUnderFolds{OpRef<Pleats>(layer), underFolds}));
+    });
     connect(attributes_, &AttributeEditor::lengthKeepingChosen, this, [this](OpId layer, SetLength::Keeping keeping) {
         answer(session_.run(session::SetKeeping{layer, keeping}));
     });
@@ -364,6 +367,7 @@ void MainWindow::connectParts() {
     const PleatsCard* pleats = table_->pleatsCard();
     connect(pleats, &PleatsCard::edited, this, [this](FieldId id, const QString& text) { setPleats(id, text); });
     connect(pleats, &PleatsCard::kindChosen, this, [this](Pleats::Kind kind) { setPleatKind(kind); });
+    connect(pleats, &PleatsCard::sidesUnderFoldsChosen, this, [this](bool underFolds) { setSidesUnderFolds(underFolds); });
     connect(pleats, &PleatsCard::kept, this, [this] {
         drafting_.commitTyping(session_);
         say({});

@@ -103,6 +103,20 @@ struct SetPleatKind {
     std::expected<Done, std::string> apply(Document& doc, const Result& before) const;
 };
 
+// Whether knife pleats end where their last pleat's cloth comes out under its fold, at a side,
+// so that a panel sewn there goes on from under the fold. Refused, with why, for box pleats and
+// where a side is not square to the pleated edge.
+struct SetSidesUnderFolds {
+    static constexpr std::string_view logName = "SetSidesUnderFolds";
+
+    OpRef<Pleats> layer;
+    bool underFolds = false;
+
+    using Done = Nothing;
+    static constexpr ChangeRules rules() { return {}; }
+    std::expected<Done, std::string> apply(Document& doc, const Result& before) const;
+};
+
 // Whether a mirror is applied after every other layer of its panel.
 struct SetMirrorLast {
     static constexpr std::string_view logName = "SetMirrorLast";

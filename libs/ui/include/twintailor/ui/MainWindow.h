@@ -237,6 +237,7 @@ private:
     // Pleats set on their card, in the edit they were added in: a number as it is typed, and a kind.
     void setPleats(FieldId id, const QString& text);
     void setPleatKind(Pleats::Kind kind);
+    void setSidesUnderFolds(bool underFolds);
     bool gesturing_ = false;                       // a gesture is being handled: the bar may be reopened on something else
     // A bar or a card on the table goes when what it sets was undone or removed, or something else was done.
     void closeTypingIfOver();

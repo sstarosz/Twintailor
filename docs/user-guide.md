@@ -208,19 +208,30 @@ length. With no edge selected, Measure is the tape for the body (above).
   inside. At least 1 cm of cloth shows between two
   folds, at the edge and at the hip line, and a pleat is at least 0.5 cm deep: closer folds would make
   the cloth too fine to drape. A change that would break the pleats is not made; the help line says
-  why and, where the depth can mend it, which depths fit: 12 box pleats on the sample's 36 cm front
-  with its hip line fit only 0.9 to 1 cm deep. With none
+  why and, where the depth can mend it, which depths fit: 12 box pleats on a 36 cm front fitted to
+  55 cm at a hip line 14 cm down fit only 0.9 to 1 cm deep. With none
   (0 cm down) a pleated panel starts with its pleats pressed flat at the pleated edge, opening evenly
   until they lie flat at the side across, and then falls as it will.
-  The Pleated skirt sample (File > Samples) is made this way: a front and a back, each half the
-  waist with 12 knife pleats 3 cm deep, fitted to 110 cm hips 14 cm down, sewn at the sides, and one
-  waistband sewn to both tops. Its hem slants round the body: worn, the skirt is `skirt_length`
-  (40 cm) long at the middle of the front and of the back, `hem_slant` (2.5 cm) shorter at the
-  wearer's right side and as much longer at the left. Each half's hem is cut on a straight slant after
+  A skirt sewn from panels hides each seam behind a fold: **Sides under folds**, on the card's
+  second row and in the layer's Attribute Editor, puts knife pleats from one side of the panel instead
+  of evenly, so that it starts with a face and ends where its last pleat's cloth comes out under the
+  fold, at the other side. Sew that side to the side of the next panel pleated the same way, where its
+  face starts: worn, the seam lies behind the fold, and the panels fold as one panel with the same
+  pleats would. One pleat cut from another cloth is such a panel with one pleat, a face and twice the
+  depth wide: 9 cm for a 3 cm face and a pleat 3 cm deep. The side where the cloth comes out must be
+  square to the pleated edge, as a rectangle's is; box pleats are always spread evenly.
+  The Pleated skirt sample (File > Samples) is made this way: a front, one red pleat and a back,
+  together the waist with 24 knife pleats 3 cm deep, fitted to 110 cm hips 14 cm down, and one
+  waistband sewn to the three tops. The back has 12 pleats, the front 11, and the red pleat at the
+  wearer's left side is a panel of its own, as the uniform's; all three have their sides under folds,
+  so every side seam is hidden behind a fold. Its hem slants round the body: worn, the skirt is
+  `hem_slant` (2.5 cm) shorter than `skirt_length` (40 cm) at the wearer's right side and as much
+  longer at the left, where the red pleat is as long. Each half's hem is cut on a straight slant after
   the pleats, so it is trued. A ribbon `ribbon_width` (2 cm) wide goes round `ribbon_height` (4 cm)
   above the hem: two lines on each half, drawn after the pleats along the hem, mark its edges, and are
-  trued too. Change `waist`, `pleats`, `pleat_depth`, `hips`, `hip_line`, `skirt_length`, `hem_slant`,
-  `ribbon_height` or `ribbon_width` in Parameters and both halves and the band follow.
+  trued too; the red pleat has none. Change `waist`, `pleats` (on each half), `pleat_depth`, `hips`,
+  `hip_line`, `skirt_length`, `hem_slant`, `ribbon_height` or `ribbon_width` in Parameters and the
+  three panels and the band follow.
 - **Parameters and formulas**: `waist / 4 + ease`, with limits per field, and
   the lengths measured on the body ("Measuring the body" above);
   an edit that would break something is refused and says why. A name too long

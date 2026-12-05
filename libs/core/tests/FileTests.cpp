@@ -411,6 +411,28 @@ TEST_CASE("a line length survives saving and opening, with what it keeps")
     EXPECT_NEAR((length(leg.position(across.second.corner()) - leg.position(across.first.corner()))), (30.0), "which still sets the distance");
 }
 
+// #320
+TEST_CASE("pleats with their sides under folds survive saving and opening; others write nothing more")
+{
+    Document doc;
+    const PanelId panel = doc.add(Panel{.name = "red"});
+    const OpRef<Rect> rect = doc.add(panel, Rect{.width = 6_cm, .height = 40_cm});
+    const OpRef<Pleats> pleats = doc.add(panel, Pleats{.edge = rect.top(), .count = 1, .depth = 3_cm, .kind = Pleats::Kind::TowardsStart, .sidesUnderFolds = true});
+    const std::string text = toText(doc);
+    EXPECT((text.find(" 2 1 1\n") != std::string::npos), "two settings: the kind, and a 1 for the sides under folds");
+    const std::variant<SavedScene, FileError> read = fromText(text);
+    REQUIRE(std::holds_alternative<SavedScene>(read));
+    const Document& again = std::get<SavedScene>(read).document;
+    EXPECT((again.get(pleats).sidesUnderFolds && again.get(pleats).kind == Pleats::Kind::TowardsStart), "both are back");
+    EXPECT((toText(again) == text), "it writes the same text again");
+
+    doc.set(pleats, &Pleats::sidesUnderFolds, false);
+    EXPECT((toText(doc).find(" 2 1 1\n") == std::string::npos && toText(doc).find(" 1 1\n") != std::string::npos), "spread evenly, only the kind is written, as before");
+    std::string damaged = text;
+    damaged.replace(damaged.find(" 2 1 1\n"), 7, " 2 1 7\n");
+    EXPECT((std::holds_alternative<FileError>(fromText(damaged))), "a number other than 1 there is refused");
+}
+
 TEST_CASE("a set length survives saving and opening, with what it keeps")
 {
     Document doc;
