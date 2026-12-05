@@ -820,3 +820,46 @@ TEST_CASE("a pleated skirt sewn to a waistband sews shut on the avatar, its plea
     EXPECT(widestStitch() < 1.0, "every stitch closes, the band's to the folded tops too");
     EXPECT(deepest() > 0.15, "no particle is inside the body");
 }
+
+// #308
+TEST_CASE("the pleated skirt sample with its hem cut on a slant after the pleats hangs as the uncut one: every pleat shut at the hem, nothing stretched, still")
+{
+    // The owner's skirt: the front's hem cut from 5 cm up on the right to 25 cm under the top on the left,
+    // curved 8.3 cm, and the back's the mirror of it, so that the side seams stay as long on both sides. Cut
+    // on the open cloth, a pleat's hidden layers ended lower than the face over them and were pulled up to it.
+    Document doc = session::samples()[10].build();
+    const std::vector<PanelId> panels = doc.panels();
+    for (const bool front : {true, false}) {
+        const PanelId panel = panels[front ? 1 : 2];
+        const OpRef<Rect> rect(doc.operations(panel)[0]);
+        const OpRef<LineBetween> line =
+            doc.add(panel, front ? LineBetween{.from = rect.bottomRight(), .fromOffset = {0_cm, 5_cm}, .to = rect.topLeft(), .toOffset = {0_cm, -25_cm}, .bulge = 8.3_cm}
+                                 : LineBetween{.from = rect.bottomLeft(), .fromOffset = {0_cm, 5_cm}, .to = rect.topRight(), .toOffset = {0_cm, -25_cm}, .bulge = -8.3_cm});
+        doc.add(panel, Cut{.along = line.line(), .keep = front ? Cut::Side::Right : Cut::Side::Left});
+    }
+    const Result shapes = evaluate(doc);
+    REQUIRE(shapes.ok());
+    const ClothMesh mesh = meshOf(doc, shapes);  // at the particle distance the window has
+    Cloth cloth(mesh, arranged(doc, mesh));
+    run(cloth, project::avatar(), 6.0);
+    std::size_t pleats = 0, shut = 0;
+    for (std::size_t panel = 1; panel < mesh.panels.size(); ++panel) {
+        const PanelMesh& flat = mesh.panels[panel];
+        const auto nearest = [&](Vec2 at) {
+            std::size_t found = 0;
+            for (std::size_t i = 0; i < flat.points.size(); ++i)
+                if (length(flat.points[i] - at) < length(flat.points[found] - at)) found = i;
+            return cloth.positions()[panel][found];
+        };
+        for (const Pleat& pleat : flat.pleats) {
+            ++pleats;
+            if (length(nearest(linesOf(pleat).fold[2]) - nearest(linesOf(pleat).laidOn[2])) < 1.0) ++shut;
+        }
+    }
+    const double stretch = worstStretch(mesh, cloth.positions());
+    std::printf("      cut pleated skirt: shut at the hem %zu of %zu pleats, stretch %.1f%%, fastest %.2f cm/s\n", shut, pleats, 100 * stretch, cloth.fastest());
+    EXPECT((cloth.sound() && !cloth.sewing()), "the sewing is over");
+    EXPECT(shut * 10 >= pleats * 9, "the pleats are shut at the hem: a fold ends with the line it is laid on");
+    EXPECT(stretch < 0.3, "nowhere stretched more than the uncut skirt is: the hidden layers end under the face");
+    EXPECT(cloth.fastest() < 1.0, "it comes to rest");
+}

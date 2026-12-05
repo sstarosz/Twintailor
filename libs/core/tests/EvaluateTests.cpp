@@ -1,6 +1,9 @@
 // Unit tests of Evaluate.cpp: every operation evaluated to an outline, and the errors it reports.
 
+#include <algorithm>
+#include <array>
 #include <cmath>
+#include <optional>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -764,6 +767,34 @@ TEST_CASE("seams follow their edges")
 
     doc.remove(skirt);
     EXPECT((doc.seams().empty()), "removing a panel removes its seams");
+}
+
+// #308
+TEST_CASE("a seam whose end is on the piece of an edge a cut took away sews what is left of the edge, and all of it with the cut off")
+{
+    Document doc;
+    const PanelId panel = doc.add(Panel{.name = "panel"});
+    const OpRef<Rect> rect = doc.add(panel, Rect{.width = 20_cm, .height = 10_cm});
+    const PanelId other = doc.add(Panel{.name = "other"});
+    const OpRef<Rect> otherRect = doc.add(other, Rect{.width = 20_cm, .height = 10_cm});
+    // A corner 4 cm up each side splits it, and each side's seam sews both pieces, as the table makes it.
+    const OpRef<AddPoint> onRight = doc.add(panel, AddPoint{.at = {rect.right(), 0.4}});
+    const OpRef<AddPoint> onLeft = doc.add(panel, AddPoint{.at = {rect.left(), 0.6}});
+    const SeamId right = doc.add(Seam{.a = {{panel, {rect.right(), 0.0}, {onRight.after(rect.right()), 1.0}, true}}, .b = {SeamStretch::whole({other, otherRect.left()}, false)}});
+    const SeamId left = doc.add(Seam{.a = {SeamStretch::whole({other, otherRect.right()}, false)}, .b = {{panel, {rect.left(), 0.0}, {onLeft.after(rect.left()), 1.0}, true}}});
+    const OpRef<LineBetween> across = doc.add(panel, LineBetween{.from = onLeft.corner(), .to = onRight.corner()});
+    for (const Cut::Side keep : {Cut::Side::Left, Cut::Side::Right}) {
+        const OpRef<Cut> cut = doc.add(panel, Cut{.along = across.line(), .keep = keep});
+        Result r = evaluate(doc);
+        REQUIRE(r.ok());
+        const double kept = keep == Cut::Side::Left ? 6.0 : 4.0;
+        EXPECT((r[right].sewn() && r[left].sewn()), "the seams are not broken: each side's edge is still there, shorter");
+        EXPECT_NEAR((r[right].lengthA), (kept), "the right seam sews what is left of the right side");
+        EXPECT_NEAR((r[left].lengthB), (kept), "the left seam sews what is left of the left side");
+        doc.remove(OpId(cut));
+        r = evaluate(doc);
+        EXPECT((std::abs(r[right].lengthA - 10.0) < 1e-9 && std::abs(r[left].lengthB - 10.0) < 1e-9), "with the cut gone, each seam sews all of its side again");
+    }
 }
 
 namespace {
@@ -1611,4 +1642,129 @@ TEST_CASE("pleats are mirrored and flipped with their panel, and a cut keeps tho
     REQUIRE(result.ok());
     REQUIRE(result[shorter].pleats.size() == 2);
     EXPECT_NEAR((result[shorter].pleats[0].farStart.y), (10.0), "a cut across the pleats shortens their lines to it");
+}
+
+// Whether an edge is `hem`, or a piece truing made of it.
+static bool pieceOf(const EdgeRef& edge, const EdgeRef& hem) {
+    if (edge.op != hem.op || edge.role != hem.role || edge.via.size() < hem.via.size()) return false;
+    for (std::size_t i = 0; i < edge.via.size(); ++i)
+        if (edge.via[i] != (i < hem.via.size() ? hem.via[i] : hem.op)) return false;
+    return true;
+}
+
+// Whether the place on the outline nearest a point is on `hem` and folded away by the pleats.
+static bool foldedAwayAt(const Pattern& pattern, const EdgeRef& hem, Vec2 point) {
+    const std::optional<OutlinePoint> on = nearestOnOutline(pattern, point);
+    if (!on || !pieceOf(on->edge, hem)) return false;
+    const double at = fractionAlong(pattern, pattern.edge(on->edge), on->position);
+    return std::ranges::any_of(foldedAway(pattern, pattern.edge(on->edge)), [&](const EdgeSpan& span) { return at > span.from - 1e-9 && at < span.to + 1e-9; });
+}
+
+// Whether every line of a pattern's pleats runs inside it, square to the top below the hip line,
+// and ends on `hem` (or a piece of it), which folds away the stretch between each pleat's lines.
+static bool pleatLinesEndOn(const Pattern& pattern, const EdgeRef& hem) {
+    if (pattern.pleats.empty()) return false;
+    for (const Pleat& pleat : pattern.pleats) {
+        const PleatLines lines = linesOf(pleat);
+        for (const std::array<Vec2, 3>& line : {lines.fold, lines.inner, lines.laidOn}) {
+            const std::optional<OutlinePoint> end = nearestOnOutline(pattern, line[2]);
+            if (!end || !pieceOf(end->edge, hem) || length(end->position - line[2]) > 1e-6) return false;
+            if (std::abs(line[2].x - line[1].x) > 1e-9 || !encloses(pattern, (line[1] + line[2]) * 0.5)) return false;
+        }
+        if (!foldedAwayAt(pattern, hem, (pleat.farStart + pleat.farMiddle) * 0.5) || !foldedAwayAt(pattern, hem, (pleat.farMiddle + pleat.farEnd) * 0.5)) return false;
+    }
+    return true;
+}
+
+TEST_CASE("pleats follow a cut, a curve or a length set after them: every pleat line ends on the outline")
+{
+    // 24 cm wide and 20 cm high, two pleats 3 cm deep fitted to 30 cm 8 cm down, at y = 12.
+    Document doc;
+    const PanelId panel = doc.add(Panel{.name = "skirt"});
+    const OpRef<Rect> rect = doc.add(panel, Rect{.width = 24_cm, .height = 20_cm});
+    doc.add(panel, Pleats{.edge = rect.top(), .count = 2, .depth = 3_cm, .hipDown = 8_cm, .hipWidth = 30_cm});
+    const auto failed = [&](OpId op) { return evaluate(doc).failed(op); };
+
+    // A hem cut on a slant, from 5 cm up on the left to 10 cm up on the right.
+    const LineOnEdges slant = lineOnEdges(doc, panel, {rect.left(), 0.75}, {rect.right(), 0.5});
+    const OpRef<Cut> cut = doc.add(panel, Cut{.along = slant.line, .keep = Cut::Side::Left});
+    Result result = evaluate(doc);
+    REQUIRE(!failed(cut.id));
+    EXPECT((result[panel].pleats.size() == 2 && pleatLinesEndOn(result[panel], cut.edge())), "after a slanted cut across the hem, every pleat line ends on the cut");
+    for (const OpId op : {OpId(cut), OpId(slant.line), OpId(slant.first), OpId(slant.second)}) doc.remove(op);
+
+    const OpRef<Curve> curve = doc.add(panel, Curve{.edge = rect.bottom(), .bulge = 3_cm});
+    REQUIRE(!failed(curve.id));
+    EXPECT((pleatLinesEndOn(evaluate(doc)[panel], rect.bottom())), "on a hem curved out, every pleat line goes on to the curve");
+    doc.set(curve, &Curve::bulge, Expr(-3_cm));
+    REQUIRE(!failed(curve.id));
+    EXPECT((pleatLinesEndOn(evaluate(doc)[panel], rect.bottom())), "on a hem curved in, every pleat line ends where it meets the curve");
+    doc.remove(curve);
+
+    const OpRef<SetLength> side = doc.add(panel, SetLength{.edge = rect.right(), .length = 15_cm, .keeping = SetLength::Keeping::End});
+    REQUIRE(!failed(side.id));
+    EXPECT((pleatLinesEndOn(evaluate(doc)[panel], rect.bottom())), "with the side made shorter from the hem, every pleat line ends on the hem");
+}
+
+// #308
+TEST_CASE("a hem cut or curved after pressed pleats is trued: with the pleats folded it is one line, and every layer of a pleat ends on it")
+{
+    // 24 cm wide and 20 cm high, two pleats 3 cm deep fitted to 30 cm 8 cm down: below the hip line each
+    // pleat is 3 cm wide, and the hem is cut from 5 cm up on the left to 10 cm up on the right.
+    Document doc;
+    const PanelId panel = doc.add(Panel{.name = "skirt"});
+    const OpRef<Rect> rect = doc.add(panel, Rect{.width = 24_cm, .height = 20_cm});
+    doc.add(panel, Pleats{.edge = rect.top(), .count = 2, .depth = 3_cm, .hipDown = 8_cm, .hipWidth = 30_cm});
+    EXPECT((evaluate(doc)[panel].edges.size() == 4), "a straight hem across is left one edge");
+    const LineOnEdges slant = lineOnEdges(doc, panel, {rect.left(), 0.75}, {rect.right(), 0.5});
+    const OpRef<Cut> cut = doc.add(panel, Cut{.along = slant.line, .keep = Cut::Side::Left});
+    const Result result = evaluate(doc);
+    REQUIRE(result.ok());
+    const Pattern& skirt = result[panel];
+    REQUIRE(skirt.pleats.size() == 2);
+
+    // Folded, a place moves back along the edge by the width of each pleat before it.
+    const Vec2 along = normalized(skirt.pleats[0].end - skirt.pleats[0].start);
+    const double wide = dot(skirt.pleats[0].hipEnd - skirt.pleats[0].hipStart, along);
+    const auto folded = [&](Vec2 p, double before) { return Vec2{dot(p, along) - before * wide, p.y}; };
+    std::vector<Vec2> hem{folded(skirt.position(slant.first.corner()), 0.0), folded(skirt.position(slant.second.corner()), 0.0)};
+    for (Vec2& end : hem)
+        for (const Pleat& pleat : skirt.pleats)
+            if (dot(pleat.hipEnd, along) <= end.x + 1e-9) end.x -= wide;
+    for (std::size_t k = 0; k < skirt.pleats.size(); ++k) hem.push_back(folded(skirt.pleats[k].farStart, static_cast<double>(k)));
+    double off = 0.0;
+    for (const Vec2 p : hem) off = std::max(off, std::abs(cross(normalized(hem[1] - hem[0]), p - hem[0])));
+    EXPECT(off < 1e-6, "folded, the cut hem is one straight line from side to side, through where each pleat's fold ends");
+    for (const Pleat& pleat : skirt.pleats) EXPECT_NEAR((pleat.farStart.y), (pleat.farEnd.y), "a pleat's visible fold and the line it is laid on end together");
+    EXPECT((std::abs(skirt.pleats[0].farMiddle.y - skirt.pleats[0].farStart.y) > 0.1), "the layer under the face ends lower or higher than the fold: the flat hem zigzags");
+    EXPECT_NEAR((length(skirt.position(slant.first.corner()) - skirt.position(rect.topLeft()))), (15.0), "the left side keeps the length the cut gave it");
+    EXPECT_NEAR((length(skirt.position(slant.second.corner()) - skirt.position(rect.topRight()))), (10.0), "and so does the right: what is sewn to them still fits");
+    EXPECT(pleatLinesEndOn(skirt, cut.edge()), "every pleat line ends on the trued hem, which folds away the stretch between them");
+    for (const OpId op : {OpId(cut), OpId(slant.line), OpId(slant.first), OpId(slant.second)}) doc.remove(op);
+
+    doc.add(panel, Curve{.edge = rect.bottom(), .bulge = 3_cm});
+    const Pattern curved = evaluate(doc)[panel];
+    for (const Pleat& pleat : curved.pleats) EXPECT_NEAR((pleat.farStart.y), (pleat.farEnd.y), "on a hem curved after them too");
+}
+
+TEST_CASE("a layer after the pleats that moves their edge is refused, and says to put it above the Pleats layer")
+{
+    Document doc;
+    const PanelId panel = doc.add(Panel{.name = "skirt"});
+    const OpRef<Rect> rect = doc.add(panel, Rect{.width = 24_cm, .height = 20_cm});
+    doc.add(panel, Pleats{.edge = rect.top(), .count = 2, .depth = 3_cm, .hipDown = 8_cm, .hipWidth = 30_cm});
+    const Pattern pleated = evaluate(doc)[panel];
+    const auto refused = [&](OpId op) {
+        const Result result = evaluate(doc);
+        const bool said = std::ranges::any_of(result.errors, [&](const auto& error) {
+            return error.where == decltype(error.where)(op) && error.message.find("above the Pleats layer") != std::string::npos;
+        });
+        return said && result[panel].pleats == pleated.pleats;
+    };
+
+    const OpRef<SetLength> side = doc.add(panel, SetLength{.edge = rect.right(), .length = 15_cm});
+    EXPECT((refused(side)), "a length set on the side from its middle moves the pleated top: refused, the pleats as they were");
+    doc.remove(side);
+    const OpRef<Curve> top = doc.add(panel, Curve{.edge = rect.top(), .bulge = 2_cm});
+    EXPECT((refused(top)), "a curve on the pleated top is refused");
 }

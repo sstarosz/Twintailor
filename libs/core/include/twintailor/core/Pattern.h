@@ -80,10 +80,12 @@ struct SymmetryAxis {
 // pleated edge from `start` to `end` folds away when it is worn, twice the
 // pleat's depth, and its lines run across the panel from there to `hipStart`
 // and `hipEnd` on the hip line, and on, square to the edge, to `farStart` and
-// `farEnd` on the side across. With no hip line the hip points are the start
-// and the end. The visible fold is the line at `start` when `foldAtStart`, else
-// the one at `end`; the inner fold is halfway between; the line at the other end
-// is where the visible fold is laid.
+// `farEnd` where they meet the outline: the side across, or the edge a later
+// layer put in their way. With no hip line the hip points are the start and the
+// end. The visible fold is the line at `start` when `foldAtStart`, else the one
+// at `end`; the inner fold is halfway between, and ends at `farMiddle`; the line
+// at the other end is where the visible fold is laid. A line that meets the
+// outline before the hip line ends there, its hip and far points at that place.
 struct Pleat {
     Vec2 start;
     Vec2 end;
@@ -91,6 +93,7 @@ struct Pleat {
     Vec2 hipEnd;
     Vec2 farStart;
     Vec2 farEnd;
+    Vec2 farMiddle;
     bool foldAtStart = true;
     friend bool operator==(const Pleat&, const Pleat&) = default;
 };

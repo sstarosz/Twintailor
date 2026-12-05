@@ -167,6 +167,32 @@ TEST_CASE("a line is drawn between two points of the outline and the panel cut a
     EXPECT((!across && across.error().find("mirror") != std::string::npos && !mirrored.canUndo()), "a line may not cross the mirror");
 }
 
+// #308
+TEST_CASE("a cut along a line that ends on sewn edges keeps the seams on what is left of them")
+{
+    for (const Cut::Side keep : {Cut::Side::Left, Cut::Side::Right}) {
+        Box start;
+        const PanelId other = start.doc.add(Panel{.name = "other", .at = {40, 0}});
+        const OpRef<Rect> otherRect = start.doc.add(other, Rect{.width = 20_cm, .height = 10_cm});
+        const SeamId right = start.doc.add(Seam::between({start.panel, start.rect.right()}, {other, otherRect.left()}));
+        const SeamId left = start.doc.add(Seam::between({other, otherRect.right()}, {start.panel, start.rect.left()}));
+        Editor editor(start.doc);
+        // Across the box from side to side, 4 cm up: each end splits a sewn side, and the seam is made to sew both pieces.
+        const auto line = editor.run(AddLine{start.panel, EdgePoint{start.rect.left(), 0.6}, EdgePoint{start.rect.right(), 0.4}});
+        REQUIRE(line.has_value());
+        const Seam beforeCut = editor.document().get(right);
+        REQUIRE(editor.run(CutPanel{start.panel, line->line.line(), keep}));
+        const double kept = keep == Cut::Side::Left ? 6.0 : 4.0;
+        for (const SeamId seam : {right, left}) {
+            const SeamResult& result = editor.shapes()[seam];
+            const double box = seam == right ? result.lengthA : result.lengthB;
+            EXPECT((result.sewn()), "the seam is not broken by the piece the cut took away");
+            EXPECT_NEAR(box, kept, "it sews what is left of the box's side");
+        }
+        EXPECT((editor.undo() && editor.document().get(right) == beforeCut), "one undo takes the cut and the change of the seams back");
+    }
+}
+
 TEST_CASE("a line may end on corners, on the end of another line, or on a place inside the panel that is an offset")
 {
     Box start;

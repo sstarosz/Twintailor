@@ -177,7 +177,12 @@ length. With no edge selected, Measure is the tape for the body (above).
   the light strips are what shows and the dark ones go behind; it draws each pleat's fold dashed,
   where it lies dotted, and a small arrow for the way it turns. The pleats' layer in the Attribute Editor has the
   same numbers, which can be formulas, and the kind. Each pleat runs straight across the panel to
-  the side across, which must be a straight edge parallel to the pleated one. A seam on the pleated
+  the side across, which must be a straight edge parallel to the pleated one. Layers after the Pleats
+  layer can still shape the panel: a hem cut on a slant or curved, or a side made shorter at the hem, and each
+  pleat's lines run on to the new hem. With a hip line the hem is trued, as a pattern maker does with the
+  pleats folded: worn, it is the line you drew from side to side, and every layer of a pleat ends on it,
+  so on the table the hem zigzags across each pleat. A layer after them that would move the pleated edge is refused,
+  and says to put it above the Pleats layer. A seam on the pleated
   edge sews only what shows: a 66 cm waistband sews to two pleated tops of 33 cm each, every pleat
   folded at the seam.
   For a skirt, the card's second row, Hip line, fits the pleats to the hips: how far down the hip
@@ -217,7 +222,9 @@ length. With no edge selected, Measure is the tape for the body (above).
   says why.
 - **A broken seam**: when a step takes away an edge a seam sews, the seam's
   card in the Attribute Editor says "Broken", and pointing at it says why. The
-  seam comes back if the edge does.
+  seam comes back if the edge does. A step that only makes the edge shorter,
+  such as a cut across a side that a corner had split, leaves the seam sewing
+  what is left of it.
 
 ### Seams
 

@@ -213,7 +213,10 @@ std::optional<double> chordFor(const Edge& edge, double length) {
 }
 
 std::optional<Vec2> firstHit(const Pattern& pattern, Vec2 origin, double angleDegrees) {
-    const Vec2 direction = unitAt(radians(angleDegrees));
+    return firstHit(pattern, origin, unitAt(radians(angleDegrees)));
+}
+
+std::optional<Vec2> firstHit(const Pattern& pattern, Vec2 origin, Vec2 direction) {
     std::optional<double> nearest;
     for (const Edge& e : pattern.edges)
         for (double s : rayHits(pattern, e, origin, direction))

@@ -100,14 +100,16 @@ std::vector<Vec2> spreadAlong(const std::vector<Vec2>& line, std::size_t pieces)
     return points;
 }
 
-// Where pleats' lines meet an edge, as fractions of it, in order: the two ends of
-// each stretch that folds away and its middle.
+// Where pleats' lines meet an edge, as fractions of it, in order: at the pleated edge
+// and where each line ends, on an edge of any shape.
 std::vector<double> foldCuts(const Pattern& pattern, const Edge& edge) {
     std::vector<double> cuts;
-    for (const EdgeSpan& span : foldedAway(pattern, edge)) {
-        cuts.push_back(span.from);
-        cuts.push_back((span.from + span.to) / 2.0);
-        cuts.push_back(span.to);
+    for (const Pleat& pleat : pattern.pleats) {
+        const PleatLines lines = linesOf(pleat);
+        for (const std::array<Vec2, 3>& line : {lines.fold, lines.inner, lines.laidOn})
+            for (const Vec2 end : {line[0], line[2]})
+                if (const std::optional<OutlinePoint> on = nearestOnOutline(pattern, end); on && on->edge == edge.name && length(on->position - end) < 1e-5)
+                    cuts.push_back(fractionAlong(pattern, edge, end));
     }
     std::ranges::sort(cuts);
     return cuts;
@@ -643,10 +645,18 @@ PanelMesh meshPanel(PanelId panel, const Pattern& pattern, const Outline& outlin
         std::ranges::sort(atStart, {}, &OnLine::down);
         std::ranges::sort(atEnd, {}, &OnLine::down);
         // The two particles of a line on either side of a height, and how far it is from the first to the second.
+        // Past the line's last particle, its last two: a trued hem ends a hidden layer lower than the fold over
+        // it, and the line goes on as it was.
         const auto round = [](const std::vector<OnLine>& line, double down) {
             const auto after = std::ranges::lower_bound(line, down, {}, &OnLine::down);
             if (after == line.begin()) return std::pair{std::array{after->point, after->point}, 0.0};
-            if (after == line.end()) return std::pair{std::array{line.back().point, line.back().point}, 0.0};
+            if (after == line.end() && line.size() < 2) return std::pair{std::array{line.back().point, line.back().point}, 0.0};
+            if (after == line.end()) {
+                const OnLine& last = line.back();
+                const OnLine& before = line[line.size() - 2];
+                const double span = last.down - before.down;
+                return std::pair{std::array{before.point, last.point}, span > 1e-12 ? (down - before.down) / span : 1.0};
+            }
             const OnLine& before = *(after - 1);
             const double span = after->down - before.down;
             return std::pair{std::array{before.point, after->point}, span > 1e-12 ? (down - before.down) / span : 0.0};

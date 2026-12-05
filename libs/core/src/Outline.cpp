@@ -312,33 +312,179 @@ void keepLinesInside(Pattern& pattern) {
     std::erase_if(pattern.points, [&](const InnerPoint& point) { return std::ranges::contains(gone, point.name); });
 }
 
-void keepPleatsInside(Pattern& pattern) {
-    const std::vector<Vec2> loop = outlinePoints(pattern);
-    if (loop.size() < 3) return;
-    const auto within = [&](Vec2 p) { return insideOrOn(pattern, loop, p); };
-    // A line that leaves the outline ends where it first meets it.
-    const auto shortened = [&](Vec2 near, Vec2 far) {
-        if (within(far)) return far;
-        double first = 1.0;
-        for (std::size_t i = 0; i < loop.size(); ++i)
-            if (const std::optional<double> t = crossing(near, far, loop[i], loop[(i + 1) % loop.size()]); t && *t > 1e-9) first = std::min(first, *t);
-        return near + (far - near) * first;
-    };
-    std::vector<Pleat> kept;
-    for (Pleat pleat : pattern.pleats) {
-        if (!within(pleat.start) || !within(pleat.end)) continue;
-        // Cut before the hip line, a line ends there; else it goes on from the hip line.
-        const auto keep = [&](Vec2 from, Vec2& hip, Vec2& far) {
-            const Vec2 reached = shortened(from, hip);
-            const bool cutShort = length(reached - hip) > tolerance;
-            hip = reached;
-            far = cutShort ? hip : shortened(hip, far);
-        };
-        keep(pleat.start, pleat.hipStart, pleat.farStart);
-        keep(pleat.end, pleat.hipEnd, pleat.farEnd);
-        kept.push_back(pleat);
+namespace {
+
+// The way along a pleat's edge and into the panel, and whether it is pressed: fitted to a hip line, it
+// lies shut all the way down, its lines square to the edge below the hip line.
+struct PleatWays {
+    Vec2 along, inward;
+    bool pressed = false;
+};
+
+PleatWays waysOf(const Pleat& pleat) {
+    const Vec2 along = normalized(pleat.end - pleat.start);
+    const double hipDown = dot(leftOf(along), pleat.hipStart - pleat.start);
+    return {along, leftOf(along) * (hipDown < 0.0 ? -1.0 : 1.0), std::abs(hipDown) > tolerance};
+}
+
+// Where a point lies with the pressed pleats folded shut, moved along their edge: each pleat's cloth goes
+// back under the face before its visible fold and out again, and what lies past a pleat moves back by its
+// width. Empty for a point above a pressed pleat's hip line, where its lines slant.
+std::optional<Vec2> pressedAt(const Pattern& pattern, Vec2 point) {
+    for (const Pleat& pleat : pattern.pleats | std::views::reverse) {
+        const PleatWays ways = waysOf(pleat);
+        if (!ways.pressed) continue;
+        if (dot(point - pleat.hipStart, ways.inward) < -tolerance) return std::nullopt;
+        const double wide = dot(pleat.hipEnd - pleat.hipStart, ways.along), u = dot(point - pleat.hipStart, ways.along);
+        if (wide < tolerance || u <= 0.0) continue;
+        const double depth = wide / 2.0;
+        const double worn = u >= wide ? u - wide : pleat.foldAtStart ? (u < depth ? -u : u - wide) : (u < depth ? u : wide - u);
+        point = point - ways.along * (u - worn);
     }
-    pattern.pleats = std::move(kept);
+    return point;
+}
+
+// Trues the hem across pressed pleats, as a pattern maker does with the pleats folded: an edge that crosses
+// their lines below the hip line is made, as it lies folded, the straight line or the arc between its two
+// ends, and every layer of each pleat is cut to it. A layer hidden under the face then ends where the face
+// over it ends, and the flat edge zigzags across each pleat. An edge that is so already, a free curve, and an
+// edge that crosses a pleat above its hip line are left as they are.
+void trueTheHem(Pattern& pattern) {
+    if (std::ranges::none_of(pattern.pleats, [](const Pleat& pleat) { return waysOf(pleat).pressed; })) return;
+    constexpr double reach = 1e4;  // cm: further than any panel is wide
+    struct Crossing {
+        double at = 0.0;  // how far along the edge, 0 to 1
+        Vec2 point, inward, along, hip;
+    };
+    std::vector<Edge> edges;
+    for (const Edge& edge : pattern.edges) {
+        const std::vector<Vec2> shape = edgePoints(pattern, edge);
+        std::vector<Crossing> crossings;
+        bool above = edge.cubic.has_value() || edge.seam;
+        for (const Pleat& pleat : pattern.pleats) {
+            const PleatWays ways = waysOf(pleat);
+            if (!ways.pressed || above) continue;
+            for (const auto& [top, hip] : {std::pair{pleat.start, pleat.hipStart}, std::pair{(pleat.start + pleat.end) * 0.5, (pleat.hipStart + pleat.hipEnd) * 0.5},
+                                           std::pair{pleat.end, pleat.hipEnd}})
+                for (std::size_t k = 0; k + 1 < shape.size(); ++k) {
+                    above = above || crossing(shape[k], shape[k + 1], top, hip).has_value();
+                    if (const std::optional<double> t = crossing(shape[k], shape[k + 1], hip, hip + ways.inward * reach))
+                        crossings.push_back({(static_cast<double>(k) + *t) / static_cast<double>(shape.size() - 1), shape[k] + (shape[k + 1] - shape[k]) * *t, ways.inward,
+                                             ways.along, hip});
+                }
+        }
+        std::erase_if(crossings, [&](const Crossing& c) { return length(c.point - shape.front()) < 1e-6 || length(c.point - shape.back()) < 1e-6; });
+        std::ranges::sort(crossings, {}, &Crossing::at);
+        // A line met where two pieces of the edge join, or the lines of two pleats side by side, once.
+        const auto same = std::ranges::unique(crossings, [](const Crossing& a, const Crossing& b) { return length(a.point - b.point) < 1e-6; });
+        crossings.erase(same.begin(), same.end());
+        if (above || crossings.empty()) {
+            edges.push_back(edge);
+            continue;
+        }
+
+        // The edge as it lies folded: from its folded start to its folded end, straight or an arc as high.
+        const Vec2 start = startOf(pattern, edge), end = endOf(pattern, edge);
+        const std::optional<Vec2> startWorn = pressedAt(pattern, start), endWorn = pressedAt(pattern, end);
+        const std::optional<Arc> arc = edge.arc && startWorn && endWorn
+                                           ? arcFromBulge(*startWorn, *endWorn, length(end - start) / 2.0 * std::tan(radians(edge.arc->sweep) / 4.0))
+                                           : std::nullopt;
+        // Each line it crosses, folded, meets that at the point the pleat's layers are cut to there.
+        std::vector<Vec2> flat{start}, worn;
+        if (startWorn) worn.push_back(*startWorn);
+        bool fits = startWorn && endWorn && (!edge.arc || arc), moves = false;
+        for (const Crossing& c : crossings) {
+            const std::optional<Vec2> at = fits ? pressedAt(pattern, c.point) : std::nullopt;
+            if (!at) {
+                fits = false;
+                break;
+            }
+            std::optional<double> by;
+            if (arc) {
+                const Vec2 off = *at - arc->center;
+                const double half = dot(c.inward, off), rest = dot(off, off) - arc->radius * arc->radius;
+                if (half * half - rest >= 0.0) {
+                    const double root = std::sqrt(half * half - rest);
+                    by = std::abs(-half - root) < std::abs(-half + root) ? -half - root : -half + root;
+                }
+            } else if (const Vec2 way = *endWorn - *startWorn; std::abs(cross(way, c.inward)) > 1e-12) {
+                by = cross(*at - *startWorn, way) / cross(way, c.inward);
+            }
+            const Vec2 cut = c.point + c.inward * by.value_or(0.0);
+            if (!by || dot(cut - c.hip, c.inward) < -tolerance) {
+                fits = false;
+                break;
+            }
+            moves = moves || std::abs(*by) > 1e-6;
+            flat.push_back(cut);
+            worn.push_back(*at + c.inward * *by);
+        }
+        if (!fits || !moves) {
+            edges.push_back(edge);
+            continue;
+        }
+        flat.push_back(end);
+        worn.push_back(*endWorn);
+
+        // The pieces, joined at new corners named after the edge, the first keeping its name.
+        uint32_t from = edge.start;
+        for (std::size_t i = 0; i + 1 < flat.size(); ++i) {
+            Edge piece = edge;
+            piece.arc.reset();
+            for (std::size_t n = 0; n < i; ++n) piece.name.via.push_back(edge.name.op);
+            piece.start = from;
+            if (i + 2 == flat.size()) {
+                piece.end = edge.end;
+            } else {
+                CornerRef corner{edge.name.op, edge.name.role, edge.name.via};
+                for (std::size_t n = 0; n <= i; ++n) corner.via.push_back(edge.name.op);
+                piece.end = static_cast<uint32_t>(pattern.vertices.size());
+                pattern.vertices.push_back({std::move(corner), flat[i + 1]});
+            }
+            // A piece of the arc as high as the folded arc is over it: bulging the other way where the cloth
+            // is folded back, which reflects it.
+            if (arc) {
+                const Vec2 a = worn[i] - arc->center, b = worn[i + 1] - arc->center;
+                const double sweep = std::atan2(cross(a, b), dot(a, b));
+                const bool reflected = dot(flat[i + 1] - flat[i], crossings.front().along) * dot(worn[i + 1] - worn[i], crossings.front().along) < 0.0;
+                const double bulge = length(flat[i + 1] - flat[i]) / 2.0 * std::tan(sweep / 4.0);
+                piece.arc = arcFromBulge(flat[i], flat[i + 1], reflected ? -bulge : bulge);
+            }
+            from = piece.end;
+            edges.push_back(std::move(piece));
+        }
+    }
+    pattern.edges = std::move(edges);
+}
+
+} // namespace
+
+Problem fitPleats(Pattern& pattern) {
+    for (const Pleat& pleat : pattern.pleats)
+        if (!locate(pattern, pleat.start) || !locate(pattern, pleat.end))
+            return "this moves the edge the pleats are on, which they cannot follow: make the change before the pleats, with this layer above the Pleats layer";
+    trueTheHem(pattern);
+    // The first place a ray leaving `from` meets the outline, past `from` itself.
+    const auto firstMet = [&](Vec2 from, Vec2 way) { return firstHit(pattern, from, normalized(way)); };
+    for (Pleat& pleat : pattern.pleats) {
+        const Vec2 along = normalized(pleat.end - pleat.start);
+        const Vec2 inward = encloses(pattern, (pleat.start + pleat.end) * 0.5 + leftOf(along) * 1e-3) ? leftOf(along) : leftOf(along) * -1.0;
+        const auto fit = [&](Vec2 from, Vec2& hip, Vec2& far) {
+            if (const std::optional<Vec2> met = length(hip - from) > tolerance ? firstMet(from, hip - from) : std::nullopt;
+                met && length(*met - from) < length(hip - from) - tolerance) {
+                hip = far = *met;
+                return;
+            }
+            // A hip point on the outline, where a hem was cut at the hip line, is where the line ends.
+            const std::optional<Vec2> met = firstMet(hip, inward);
+            far = met && encloses(pattern, (hip + *met) * 0.5) ? *met : hip;
+        };
+        Vec2 middleHip = (pleat.hipStart + pleat.hipEnd) * 0.5;
+        fit((pleat.start + pleat.end) * 0.5, middleHip, pleat.farMiddle);
+        fit(pleat.start, pleat.hipStart, pleat.farStart);
+        fit(pleat.end, pleat.hipEnd, pleat.farEnd);
+    }
+    return std::nullopt;
 }
 
 Problem cut(Pattern& pattern, Vec2 from, Vec2 to, double bulge, bool keepLeft,
@@ -376,7 +522,9 @@ Problem cut(Pattern& pattern, Vec2 from, Vec2 to, double bulge, bool keepLeft,
     pattern.edges = std::move(kept);
     compact(pattern);
     keepLinesInside(pattern);
-    keepPleatsInside(pattern);
+    // A pleat whose stretch of edge is on the part cut away goes with it.
+    const std::vector<Vec2> loop = outlinePoints(pattern);
+    std::erase_if(pattern.pleats, [&](const Pleat& pleat) { return !insideOrOn(pattern, loop, pleat.start) || !insideOrOn(pattern, loop, pleat.end); });
     return std::nullopt;
 }
 
@@ -445,7 +593,7 @@ Problem mirror(Pattern& pattern, const EdgeRef& axis, OpId mirrorOp) {
     const std::size_t drawn = pattern.pleats.size();
     for (std::size_t i = 0; i < drawn; ++i) {
         Pleat reflected = pattern.pleats[i];
-        for (Vec2* p : {&reflected.start, &reflected.end, &reflected.hipStart, &reflected.hipEnd, &reflected.farStart, &reflected.farEnd}) *p = reflect(*p, a, unitAlong);
+        for (Vec2* p : {&reflected.start, &reflected.end, &reflected.hipStart, &reflected.hipEnd, &reflected.farStart, &reflected.farEnd, &reflected.farMiddle}) *p = reflect(*p, a, unitAlong);
         pattern.pleats.push_back(reflected);
     }
     for (SymmetryAxis& earlier : pattern.axes) reachIntoImage(earlier, a, unitAlong);
@@ -593,6 +741,7 @@ Problem pleat(Pattern& pattern, std::size_t index, int count, double depth, doub
             carry(earlier.hipEnd);
             carry(earlier.farStart);
             carry(earlier.farEnd);
+            carry(earlier.farMiddle);
         }
     }
 
@@ -603,7 +752,8 @@ Problem pleat(Pattern& pattern, std::size_t index, int count, double depth, doub
         const Vec2 hipFrom = start + along * (atTheHip[k].at + 2.0 * hipDepth * before) + inward * (hip ? hipDown : 0.0);
         const Vec2 hipTo = hipFrom + along * (2.0 * hipDepth);
         const double below = across[k] - (hip ? hipDown : 0.0);  // from the hip line to the side across
-        pattern.pleats.push_back({from, to, hipFrom, hipTo, hipFrom + inward * below, hipTo + inward * below, inserts[k].foldAtStart});
+        pattern.pleats.push_back({from, to, hipFrom, hipTo, hipFrom + inward * below, hipTo + inward * below,
+                                  (hipFrom + hipTo) * 0.5 + inward * below, inserts[k].foldAtStart});
     }
     return std::nullopt;
 }

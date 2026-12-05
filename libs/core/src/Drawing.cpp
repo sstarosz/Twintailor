@@ -117,7 +117,7 @@ Pattern turned(const Pattern& pattern, double degrees) {
 
 PleatLines linesOf(const Pleat& pleat) {
     const std::array<Vec2, 3> atStart{pleat.start, pleat.hipStart, pleat.farStart}, atEnd{pleat.end, pleat.hipEnd, pleat.farEnd};
-    const std::array<Vec2, 3> middle{(pleat.start + pleat.end) * 0.5, (pleat.hipStart + pleat.hipEnd) * 0.5, (pleat.farStart + pleat.farEnd) * 0.5};
+    const std::array<Vec2, 3> middle{(pleat.start + pleat.end) * 0.5, (pleat.hipStart + pleat.hipEnd) * 0.5, pleat.farMiddle};
     return pleat.foldAtStart ? PleatLines{atStart, middle, atEnd} : PleatLines{atEnd, middle, atStart};
 }
 
@@ -156,18 +156,37 @@ std::vector<HipLine> hipLinesOf(const Pattern& pattern) {
 }
 
 std::vector<EdgeSpan> foldedAway(const Pattern& pattern, const Edge& edge) {
-    if (edge.arc || edge.cubic || edge.seam) return {};
+    if (edge.seam) return {};
     const Vec2 a = pattern.vertices[edge.start].position, b = pattern.vertices[edge.end].position;
-    const double span = length(b - a);
-    if (span < outline::tolerance) return {};
+    if (length(b - a) < outline::tolerance && !edge.arc) return {};
+    // Whether a point lies on this edge, its ends included, whatever its shape.
+    const auto onIt = [&](Vec2 p) {
+        if (length(p - a) < 1e-5 || length(p - b) < 1e-5) return true;
+        const std::optional<OutlinePoint> found = nearestOnOutline(pattern, p);
+        return found && found->edge == edge.name && length(found->position - p) < 1e-5;
+    };
+    const bool straight = !edge.arc && !edge.cubic;
     std::vector<EdgeSpan> spans;
     for (const Pleat& pleat : pattern.pleats) {
         double wide = length(pleat.end - pleat.start);
         if (wide < outline::tolerance) continue;
         const Vec2 along = normalized(pleat.end - pleat.start);
+        // Where a later layer shaped the side across, as a curved or slanted hem, the stretch between
+        // where the pleat's outer lines end on it.
+        // A piece of a trued hem lies wholly between them.
+        if (!straight || std::abs(cross(normalized(b - a), along)) > 1e-6) {
+            const double farWide = dot(pleat.farEnd - pleat.farStart, along);
+            const auto between = [&](Vec2 p) { return dot(p - pleat.farStart, along) > -1e-5 && dot(p - pleat.farStart, along) < farWide + 1e-5; };
+            if (onIt(pleat.farStart) && onIt(pleat.farEnd)) {
+                const double atStart = fractionAlong(pattern, edge, pleat.farStart), atEnd = fractionAlong(pattern, edge, pleat.farEnd);
+                if (std::abs(atEnd - atStart) > 1e-9) spans.push_back({std::min(atStart, atEnd), std::max(atStart, atEnd)});
+            } else if (farWide > outline::tolerance && between(a) && between(b) && (onIt(pleat.farStart) || onIt(pleat.farEnd) || onIt(pleat.farMiddle))) {
+                spans.push_back({0.0, 1.0});
+            }
+            continue;
+        }
         // The edge lies along the pleat, on the pleated edge's line or on the side across, where the
         // pleat is as deep as at the hip line.
-        if (std::abs(cross(normalized(b - a), along)) > 1e-6) continue;
         const double height = cross(along, a - pleat.start);
         const auto level = [&](Vec2 p) { return std::abs(height - cross(along, p - pleat.start)) < 1e-5; };
         const bool onTheEdge = level(pleat.start), across = level(pleat.farStart) && level(pleat.farEnd);
