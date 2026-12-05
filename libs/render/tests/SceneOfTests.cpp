@@ -394,7 +394,7 @@ TEST_CASE("cloth hidden in a pressed pleat is drawn where the cloth has it, sunk
 }
 
 // #307
-TEST_CASE("cloth hidden in a pressed pleat is sunk by the fabric's thickness: deeper in a thick wool, still less than a layer")
+TEST_CASE("cloth hidden in a pressed pleat is sunk by half the fabric's thickness: deeper in a thick wool, still less than a layer")
 {
     Document doc;
     doc.set(Fabric{.thickness = 0.4});
@@ -406,7 +406,7 @@ TEST_CASE("cloth hidden in a pressed pleat is sunk by the fabric's thickness: de
     session.update();
     const Scene scene = sceneOf(session, {.body = false});
     REQUIRE(scene.surfaces.size() == 2);
-    EXPECT((std::abs(scene.surfaces[1].sunk - 0.4F) < 1e-6F), "sunk 4 mm, less than a layer of 4.5 mm as it is shown");
+    EXPECT((std::abs(scene.surfaces[1].sunk - 0.2F) < 1e-6F), "sunk 2 mm, less than a layer of 4 mm as it is shown");
 }
 
 // #307

@@ -413,7 +413,8 @@ length. With no edge selected, Measure is the tape for the body (above).
   lie the thickness apart, joined by a band along every edge of a panel, so a
   hem in wool shows a thicker edge than one in silk. Layers of cloth that touch
   rest further apart in a thicker fabric, by as much as it is thicker, and the
-  layers hidden in pressed pleats lie as far apart as it is thick. The cloth carries on from its
+  layers of pressed pleats lie as far apart as it is thick, so a wool skirt's
+  folds stand out further than a cotton's. The cloth carries on from its
   drape. It is part of the pattern: saved with it, and undone with Ctrl+Z.
 - **Floor grid**: View > Floor grid draws or hides the floor's grid in 3D. It
   is only a view: it changes nothing in the simulation, and is not saved.

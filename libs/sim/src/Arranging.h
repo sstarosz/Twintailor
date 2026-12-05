@@ -60,11 +60,10 @@ struct Laid {
     double behind = 0.0;
 };
 Laid laidFolded(std::span<const Pleat> pleats, Vec2 flat, double gap, double pressed);
-// cm: a pressed pleat's layer as the cloth is shown, so that each fold stands out over the cloth under it
-// as a pressed wool skirt's does. The same in every fabric: a fold standing out as far as a thick fabric's
-// three layers would leaves a step the cloth below the hip line cannot hang from, and its pleats splay;
-// the 3D view draws the cloth as thick as it is instead.
-inline constexpr double shownLayer = 0.15;
+// cm: how far apart a pressed pleat's layers lie at least as the cloth is shown, so that each fold stands out
+// over the cloth under it as a pressed wool skirt's does; a thicker fabric's lie as far apart as it is thick.
+// The fold stands out two layers over the cloth that comes out under it, and what it hides fits between.
+inline constexpr double shownLayer = 0.225;
 // cm: how far down from the pleated edge the pleats, sewn flat into what holds them there, rise to
 // their thickness as they are shown.
 inline constexpr double flatAtTheEdge = 2.0;

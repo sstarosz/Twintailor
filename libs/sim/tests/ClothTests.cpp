@@ -399,10 +399,11 @@ TEST_CASE("the cloth where a pressed pleat ends is held under its fold, which st
 }
 
 // #307
-TEST_CASE("the layers of pressed pleats are as thick as the fabric, and each fold stands out over the cloth under it as far in every fabric")
+TEST_CASE("the layers of pressed pleats are as thick as the fabric; each fold stands out two layers over the cloth under it, and what it hides lies between")
 {
     struct Hung {
         double fold = 0.0;   // how far the fold stands out from the line it is laid on, at the bottom, as shown
+        double inner = 0.0;  // how far behind the fold its inner fold lies, at the bottom, as shown (the cloth hangs a little tilted)
         double layer = 0.0;  // how far behind the face the cloth under a pleat's face lies at its inner fold, as laid before it falls
         bool still = false;
     };
@@ -431,15 +432,18 @@ TEST_CASE("the layers of pressed pleats are as thick as the fabric, and each fol
         run(cloth, Body{}, 4.0);
         for (const Pleat& pleat : flat.pleats) {
             const PleatLines lines = linesOf(pleat);
-            hung.fold = std::max(hung.fold, length(cloth.positions()[0][nearest(lines.fold[2])] - cloth.positions()[0][nearest(lines.laidOn[2])]));
+            const Vec3 fold = cloth.positions()[0][nearest(lines.fold[2])];
+            hung.fold = std::max(hung.fold, length(fold - cloth.positions()[0][nearest(lines.laidOn[2])]));
+            hung.inner = std::max(hung.inner, std::abs(fold.z - cloth.positions()[0][nearest(lines.inner[2])].z));
         }
         hung.still = cloth.sound() && cloth.fastest() < 1.0;
         return hung;
     };
     const Hung cotton = hang(0.1), wool = hang(0.4);
-    std::printf("      pressed pleats: 1 mm cloth, fold %.2f cm out, layer %.2f cm; 4 mm cloth, fold %.2f cm out, layer %.2f cm\n", cotton.fold, cotton.layer, wool.fold,
-                wool.layer);
+    std::printf("      pressed pleats: 1 mm cloth, fold %.2f cm out, inner fold %.2f cm behind, layer %.2f cm; 4 mm cloth, fold %.2f cm out, inner fold %.2f cm behind, layer %.2f cm\n",
+                cotton.fold, cotton.inner, cotton.layer, wool.fold, wool.inner, wool.layer);
     EXPECT((cotton.still && wool.still), "both come to rest");
-    EXPECT((std::abs(cotton.fold - 3 * 0.15) < 0.15 && std::abs(wool.fold - 3 * 0.15) < 0.15), "each fold stands three layers of 1.5 mm out, in a cotton and in a wool");
+    EXPECT((std::abs(cotton.fold - 2 * 0.225) < 0.15 && std::abs(wool.fold - 2 * 0.4) < 0.15), "each fold stands two layers out, of 2.25 mm in a cotton and as thick as a wool");
+    EXPECT((cotton.inner < 0.8 * cotton.fold && wool.inner < 0.8 * wool.fold), "what a pleat hides lies between its fold and the cloth under it, in a cotton and in a wool");
     EXPECT((std::abs(cotton.layer - 0.1) < 0.02 && std::abs(wool.layer - 0.4) < 0.02), "laid, the cloth under the face lies as far behind it as the cloth is thick");
 }

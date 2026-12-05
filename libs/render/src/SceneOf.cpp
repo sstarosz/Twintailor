@@ -459,12 +459,12 @@ Scene sceneOf(const session::Session& session, const SceneOptions& options, Body
         surface.back = behind(surface.colour);
         surface.panel = panel.panel;
         addSides(surface, panel, positions[i], normals[i]);
-        // What pressed pleats hide lies a layer half a millimetre thicker than the cloth or more under
-        // the face, whose triangles do not line up with its own. Sunk by the thickness, the face hides it
-        // wherever it is over it, and it is seen where nothing is, as at the hem, and over the face seen from
-        // inside, which it is nearer than that.
+        // What pressed pleats hide lies a layer as thick as the cloth or more under the face, whose triangles
+        // do not line up with its own, and meets it at the fold. Sunk by half the thickness, the face hides it
+        // there and wherever it is over it, and it is seen where nothing is, as at the hem, and over the face
+        // seen from inside, which it is nearer than that: a layer, and the cloth's thickness between them.
         Surface hidden = surface;
-        hidden.sunk = static_cast<float>(panel.thickness);
+        hidden.sunk = static_cast<float>(panel.thickness / 2.0);
         const auto particles = static_cast<std::uint32_t>(panel.points.size());
         for (const auto& t : panel.triangles) {
             std::vector<std::uint32_t>& into = panel.covered(t) ? hidden.triangles : surface.triangles;

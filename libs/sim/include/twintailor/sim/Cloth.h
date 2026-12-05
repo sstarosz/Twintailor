@@ -29,12 +29,12 @@
 // hand that takes hold of it holds the face over it. It lies at least 1 cm in from
 // a side of its panel, where the cloth sewn there bends in behind the face. As the cloth is shown
 // (positions()), the cloth between two pleats rises from where it comes out under one's
-// fold to three layers, each half a millimetre thicker than the cloth, at the next one's fold, and from a side to the fold
-// nearest it: each fold stands over the cloth beside it, the cloth at a side meets
-// the panel sewn there, and nothing shown goes further in. The pleats lie flat at the pleated edge,
-// sewn into what holds them there, and rise to that within 2 cm. What is hidden is lifted
-// with the face over it, its layers as far apart as the cloth is thick: back under the face from the fold as deep
-// as the pleat is, and forward again to where the cloth comes out.
+// fold to two layers at the next one's fold, each as thick as the cloth but at least 2.25 mm,
+// and from a side to the fold nearest it: each fold stands over the cloth beside it, the cloth
+// at a side meets the panel sewn there, and nothing shown goes further in. The pleats lie flat
+// at the pleated edge, sewn into what holds them there, and rise to that within 2 cm. What is
+// hidden is lifted with the face over it, its layers as far apart as the fold's: back under the
+// face from the fold as deep as the pleat is, and forward again to where the cloth comes out.
 //
 // Lengths are cm, time is seconds, weight is grams.
 
@@ -179,6 +179,7 @@ private:
         std::array<uint32_t, 3> under{};
         std::array<double, 3> share{};
         double behind = 0.0;
+        double shown = 1.0;  // `behind` times this as the cloth is shown (positions()): see Cloth::show
     };
     // A link from a particle to one hidden in a pressed pleat (an index of hiddenIn_),
     // measured to where that is in the face it follows: what puts it right moves the
