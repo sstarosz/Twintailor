@@ -661,15 +661,20 @@ TEST_CASE("the pleated skirt sample sews shut on the avatar and hangs pressed: e
     };
     run(cloth, body, 6.0);
     double hem = 1e9;
+    Vec3 lowest;
     for (std::size_t panel = 1; panel < cloth.positions().size(); ++panel)
-        for (const Vec3& p : cloth.positions()[panel]) hem = std::min(hem, p.y);
+        for (const Vec3& p : cloth.positions()[panel])
+            if (p.y < hem) {
+                hem = p.y;
+                lowest = p;
+            }
     std::printf("      pleated skirt sample: widest stitch %.2f cm, nearest to the body %.2f cm, hem at y %.1f, stretch %.1f%%, fastest %.2f cm/s\n", widestStitch(), deepest(),
                 hem, 100 * worstStretch(mesh, cloth.positions()), cloth.fastest());
     // How many pleats are shut at the waist, at the hip line and at the hem: each visible fold lies on the
     // line it is laid on, the two layers under it between them. Open, the two are a pleat's cloth apart.
     std::size_t pleats = 0;
     std::array<std::size_t, 3> shut{};
-    std::vector<Vec2> round;  // the hem seen from above
+    std::vector<Vec2> round;  // the hem seen from above: the lowest 8 cm, as the hem is 5 cm higher at the wearer's right side than at the left
     for (std::size_t panel = 1; panel < mesh.panels.size(); ++panel) {
         const PanelMesh& flat = mesh.panels[panel];
         const auto nearest = [&](Vec2 at) {
@@ -685,7 +690,7 @@ TEST_CASE("the pleated skirt sample sews shut on the avatar and hangs pressed: e
                 if (length(nearest(lines.fold[k]) - nearest(lines.laidOn[k])) < 1.0) ++shut[k];
         }
         for (const Vec3& p : cloth.positions()[panel])
-            if (p.y < hem + 3.0) round.push_back({p.x, p.z});
+            if (p.y < hem + 8.0) round.push_back({p.x, p.z});
     }
     // How far round the hem is: the outline of what it covers seen from above.
     std::ranges::sort(round, [](Vec2 a, Vec2 b) { return a.x < b.x || (a.x == b.x && a.y < b.y); });
@@ -702,6 +707,15 @@ TEST_CASE("the pleated skirt sample sews shut on the avatar and hangs pressed: e
     double girth = 0.0;
     for (std::size_t i = 0; i < hull.size(); ++i) girth += length(hull[(i + 1) % hull.size()] - hull[i]);
     std::printf("      shut at the waist %zu, at the hip line %zu, at the hem %zu of %zu pleats; the hem goes %.0f cm round\n", shut[0], shut[1], shut[2], pleats, girth);
+    // The front's top left corner, where the band's ends meet.
+    const PanelId front = doc.panels()[1];
+    const Vec2 bandEnds = shapes[front].position(OpRef<Rect>(doc.operations(front)[0]).topLeft());
+    std::size_t corner = 0;
+    for (std::size_t i = 0; i < mesh.panels[1].points.size(); ++i)
+        if (length(mesh.panels[1].points[i] - bandEnds) < length(mesh.panels[1].points[corner] - bandEnds)) corner = i;
+    const Vec3 closing = cloth.positions()[1][corner];
+    EXPECT((closing.x < -10.0 && std::abs(closing.z) < std::abs(closing.x)), "the band's ends meet at the wearer's right side (the body faces +z)");
+    EXPECT((lowest.x > 10.0 && std::abs(lowest.z) < std::abs(lowest.x)), "the skirt is longest at the wearer's left side");
     EXPECT((cloth.sound() && !cloth.sewing()), "the sewing is over");
     EXPECT(widestStitch() < 1.0, "every stitch closes, the band's to both folded tops too");
     EXPECT(deepest() > 0.0, "nothing is inside the body: the pressed layers lie within the cloth's thickness");
@@ -827,7 +841,12 @@ TEST_CASE("the pleated skirt sample with its hem cut on a slant after the pleats
     // The owner's skirt: the front's hem cut from 5 cm up on the right to 25 cm under the top on the left,
     // curved 8.3 cm, and the back's the mirror of it, so that the side seams stay as long on both sides. Cut
     // on the open cloth, a pleat's hidden layers ended lower than the face over them and were pulled up to it.
+    // The owner's cut is on a skirt 45 cm long with a straight hem.
     Document doc = session::samples()[10].build();
+    for (const Param parameter : doc.parameters()) {
+        if (doc.get(parameter).name == "skirt_length") doc.set(parameter, 45_cm);
+        if (doc.get(parameter).name == "hem_slant") doc.set(parameter, 0_cm);
+    }
     const std::vector<PanelId> panels = doc.panels();
     for (const bool front : {true, false}) {
         const PanelId panel = panels[front ? 1 : 2];
@@ -870,6 +889,9 @@ TEST_CASE("the pleated skirt sample in a wool 5 mm thick sews shut on the avatar
     constexpr double thickness = 0.5;
     Document doc = session::samples()[10].build();
     doc.set(Fabric{.thickness = thickness});
+    // A straight hem, so that the hem's particles lie on one line across the flat panel.
+    for (const Param parameter : doc.parameters())
+        if (doc.get(parameter).name == "hem_slant") doc.set(parameter, 0_cm);
     const Result shapes = evaluate(doc);
     REQUIRE(shapes.ok());
     const ClothMesh mesh = meshOf(doc, shapes);

@@ -99,6 +99,9 @@ What comes next is in the [roadmap](../ROADMAP.md).
   only. Where two stretches of a side meet, the ring taken is the end of the
   first; the start of the next is taken after it has been moved off.
 - A band is not made and sewn in one go: draw it, then sew it (#233).
+- There is no zip, button stand or other closure: a garment is sewn shut where it would open, as the
+  Pleated skirt sample is at the wearer's right side. A waistband has no overlap for a hook or a
+  button: add it to the band's length by hand.
 - An instance's seams are copied when it is made, or by "Sew as source"; they
   do not follow later changes: a seam removed, reversed, switched off or moved on the source
   stays as it was on the instances. A plain and a mirrored instance are never
@@ -230,7 +233,10 @@ What comes next is in the [roadmap](../ROADMAP.md).
   folded, so on the flat pattern the face's hem is steeper than the line between its ends
   ([decision 0065](decisions/0065-a-hem-shaped-after-pressed-pleats-is-trued.md)). Not trued: a hem made
   a free curve, a cut that crosses a pleat above its hip line, and the piece a cut removes, which keeps
-  the drawn line and so does not fit the trued hem exactly.
+  the drawn line and so does not fit the trued hem exactly. An edge is trued to the straight line or the
+  arc between its ends, so a hem that rises smoothly round the body, as the Pleated skirt sample's from
+  the wearer's left side to the right, is a straight slant on each half: up to 5 mm off a smooth wave,
+  with a slight point at each side seam.
 - Every pleat of a layer has the same depth and turns the same way, spread evenly along the whole
   edge. Pleats on part of an edge, or of different depths, are separate panels sewn together.
 - Only pleats with a hip line are pressed in 3D. Without one they start folded at the pleated edge and
@@ -239,6 +245,9 @@ What comes next is in the [roadmap](../ROADMAP.md).
 - Pressed pleats stay shut all the way down, whatever pulls on them: they do not open a little below
   the hips as real pleats do when the skirt is tight, or as the wearer walks. Give the hips some ease;
   the sample has 10 cm.
+- A pleat's lines are square to the pleated edge, so pleats cannot fan out: not on a ring, and not on
+  panels wider at the hem than at the top, as a skirt whose pleats are stitched down to the hips and
+  released below, falling into soft folds over a flare. Pressed pleats hang straight from the hips.
 - From the pleated edge to the hip line the pleats widen in a straight line. A body that bulges out
   over that line, as a belly and hips do between the waist and their widest, pushes the skirt up into
   ridges: put the hip line higher, or make the width there larger.

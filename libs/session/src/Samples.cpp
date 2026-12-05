@@ -399,22 +399,34 @@ Document stockings() {
 // it sews only the cloth that shows, the pleats folded at the seam. The halves are sewn to each other
 // at the sides, the back a copy of the front with the same formulas. Its pleats are pressed all the
 // way down.
+//
+// The hem slants round the body, as the uniform's: worn, the skirt is 40 cm long at the middle of the
+// front and of the back, 37.5 cm at the wearer's right side and 42.5 cm at the left. Each half's hem is
+// cut on a straight slant after the pleats, so it is trued.
 Document pleatedSkirt() {
     Document doc;
     const Param waist  = doc.add(Parameter{.name = "waist", .value = 72_cm});
-    const Param length = doc.add(Parameter{.name = "skirt_length", .value = 45_cm});
+    const Param length = doc.add(Parameter{.name = "skirt_length", .value = 40_cm});
     const Param pleats = doc.add(Parameter{.name = "pleats", .value = 12, .unit = Unit::None});
     const Param depth  = doc.add(Parameter{.name = "pleat_depth", .value = 3_cm});
     const Param hips   = doc.add(Parameter{.name = "hips", .value = 110_cm});
     const Param hipLine = doc.add(Parameter{.name = "hip_line", .value = 14_cm});
+    const Param slant = doc.add(Parameter{.name = "hem_slant", .value = 2.5_cm});
 
     const PanelId band = doc.add(Panel{.name = "waistband"});
     const OpRef<Rect> bandRect = doc.add(band, Rect{.width = waist, .height = 4_cm});
     const PanelId front = doc.add(Panel{.name = "skirt front"});
-    const OpRef<Rect> frontRect = doc.add(front, Rect{.width = waist / 2, .height = length});
+    const OpRef<Rect> frontRect = doc.add(front, Rect{.width = waist / 2, .height = length + slant});
     doc.add(front, Pleats{.edge = frontRect.top(), .count = pleats, .depth = depth, .hipDown = hipLine, .hipWidth = hips / 2});
+    // The hem from the front's left side, the wearer's right, twice the slant up, to its bottom right corner.
+    const OpRef<LineBetween> frontHem =
+        doc.add(front, LineBetween{.from = frontRect.bottomLeft(), .fromOffset = {0_cm, 2 * slant}, .to = frontRect.bottomRight(), .toOffset = {0_cm, 0_cm}});
+    doc.add(front, Cut{.along = frontHem.line(), .keep = Cut::Side::Left});
+    // The back's is the mirror of it: its right side is the wearer's right.
     const PanelCopy back = doc.copy(front, Panel{.name = "skirt back"});
     const OpRef<Rect> backRect = back[frontRect];
+    doc.set(back[frontHem], &LineBetween::fromOffset, Offset{0_cm, 0_cm});
+    doc.set(back[frontHem], &LineBetween::toOffset, Offset{0_cm, 2 * slant});
 
     doc.add(Seam::between({band, bandRect.left()}, {band, bandRect.right()}));
     doc.add(Seam::between({front, frontRect.right()}, {back, backRect.left()}));

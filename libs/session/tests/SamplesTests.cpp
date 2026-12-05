@@ -75,3 +75,52 @@ TEST_CASE("the pleated skirt sample: each half is half the waist with its pleats
     EXPECT((std::abs(widthOf(smaller, panels[0]) - 66.0) < 1e-6 && std::abs(widthOf(smaller, panels[2]) - 105.0) < 1e-6),
            "a 66 cm waist gives a 66 cm band and halves of 105 cm, the back following the front's formulas");
 }
+
+// #228
+TEST_CASE("the pleated skirt sample's hem slants round the body after its pleats: 37.5 cm long at the wearer's right side and 42.5 cm at the left, trued across the pleats")
+{
+    Document doc = session::samples()[10].build();
+    const std::vector<PanelId> panels = doc.panels();
+    REQUIRE(panels.size() == 3);
+    // How far under the top each side of a half ends: the lowest point at its left and at its right.
+    struct Sides {
+        double left = 0.0, right = 0.0;
+    };
+    const auto sidesOf = [&](const Pattern& pattern) {
+        const Bounds box = bounds(pattern).value();
+        Sides sides;
+        for (const Edge& edge : pattern.edges)
+            for (const Vec2 p : edgePoints(pattern, edge)) {
+                if (std::abs(p.x - box.min.x) < 1e-6) sides.left = std::max(sides.left, box.max.y - p.y);
+                if (std::abs(p.x - box.max.x) < 1e-6) sides.right = std::max(sides.right, box.max.y - p.y);
+            }
+        return sides;
+    };
+    const auto near = [](double a, double b) { return std::abs(a - b) < 1e-6; };
+    const Result shapes = evaluate(doc);
+    REQUIRE(shapes.ok());
+    // The front's left side and the back's right side are the wearer's right.
+    const Sides front = sidesOf(shapes[panels[1]]), back = sidesOf(shapes[panels[2]]);
+    EXPECT((near(front.left, 37.5) && near(back.right, 37.5)), "the skirt is 37.5 cm long at the wearer's right side, on the front and on the back");
+    EXPECT((near(front.right, 42.5) && near(back.left, 42.5)), "and 42.5 cm at the left, so the side seams fit");
+    for (const PanelId half : {panels[1], panels[2]})
+        for (const Pleat& pleat : shapes[half].pleats)
+            EXPECT((std::abs(pleat.farStart.y - pleat.farEnd.y) < 1e-6), "the hem is trued: each pleat's fold and the line it is laid on end together");
+
+    for (const Param parameter : doc.parameters())
+        if (doc.get(parameter).name == "hem_slant") doc.set(parameter, 4_cm);
+    const Result steeper = evaluate(doc);
+    REQUIRE(steeper.ok());
+    const Sides frontSteeper = sidesOf(steeper[panels[1]]), backSteeper = sidesOf(steeper[panels[2]]);
+    EXPECT((near(frontSteeper.left, 36.0) && near(frontSteeper.right, 44.0) && near(backSteeper.right, 36.0) && near(backSteeper.left, 44.0)),
+           "with hem_slant 4 cm the skirt is 36 cm at the right side and 44 cm at the left: both halves follow the one parameter");
+
+    for (const Param parameter : doc.parameters())
+        if (doc.get(parameter).name == "hem_slant") doc.set(parameter, 0_cm);
+    const Result straight = evaluate(doc);
+    REQUIRE(straight.ok());
+    const Sides frontStraight = sidesOf(straight[panels[1]]), backStraight = sidesOf(straight[panels[2]]);
+    EXPECT((near(frontStraight.left, 40.0) && near(frontStraight.right, 40.0) && near(backStraight.left, 40.0) && near(backStraight.right, 40.0)),
+           "with hem_slant 0 the hem is straight, 40 cm long all round");
+}
+
