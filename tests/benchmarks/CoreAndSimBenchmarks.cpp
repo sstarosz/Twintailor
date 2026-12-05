@@ -132,13 +132,13 @@ int main(int argc, char** argv) {
 
     // ---- The cloth ----
     // A step is timed on cloth that has been falling for a second, so that it is in contact and its seams are closing.
-    const auto step = [&](const Body& body, Fabric fabric) {
-        Cloth cloth(mesh, arranged(doc, mesh), fabric);
+    const auto step = [&](const Body& body, Behaviour behaviour) {
+        Cloth cloth(mesh, arranged(doc, mesh), behaviour);
         for (int i = 0; i < 60; ++i) cloth.step(body);
         return perf::bestMilliseconds([&] { cloth.step(body); }, 40);
     };
-    Fabric plain;
-    Fabric through;
+    Behaviour plain;
+    Behaviour through;
     through.collidesWithItself = false;
     report.record("cloth step, 2,800 particles, no body", 16.0, step(nobody, plain));
     report.record("cloth step, 2,800 particles, scanned body", 16.0, step(scanned, plain));

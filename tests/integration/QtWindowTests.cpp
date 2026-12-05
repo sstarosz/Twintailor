@@ -7698,3 +7698,25 @@ TEST_CASE("a pleat kind that is refused leaves the Kind list on the kind the ple
     const QImage shown = name->icon().pixmap(16, 16).toImage();
     EXPECT((shown == w.window.shelf()->action(Tool::Pleats)->icon().pixmap(16, 16).toImage()), "the Pleats layer has the Pleats tool's icon");
 }
+// #307
+TEST_CASE("the fabric's thickness is typed under Simulation in the Outliner, refused past its limits, and undone", "[qt]")
+{
+    Window w;
+    AttributeEditor& attributes = *w.window.attributes();
+    ValueField* thickness = attributes.thickness();
+    EXPECT(!thickness->isVisibleTo(&attributes), "nothing of the simulation is shown until its row is chosen");
+
+    w.window.outliner()->chooseSimulation();
+    w.window.tick();
+    EXPECT((thickness->isVisibleTo(&attributes) && thickness->text() == QString::fromStdString(formatValue(Fabric{}.thickness, Unit::Length))),
+           "choosing its row shows the thickness a new document has");
+    type(thickness, "0.4");
+    w.window.tick();
+    EXPECT((w.doc().fabric().thickness == 0.4 && w.window.isWindowModified()), "typing 0.4 makes the fabric 4 mm thick, which is unsaved work");
+    type(thickness, "3");
+    EXPECT((w.doc().fabric().thickness == 0.4 && thickness->refused()), "a thickness past the limits is refused, with the field marked");
+    w.window.shelf()->undo()->trigger();
+    w.window.tick();
+    EXPECT((w.doc().fabric() == Fabric{} && thickness->text() == QString::fromStdString(formatValue(Fabric{}.thickness, Unit::Length))),
+           "undo gives the default back, and the field shows it");
+}

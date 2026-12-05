@@ -123,8 +123,17 @@ AttributeEditor::AttributeEditor(QWidget* parent) : QScrollArea(parent) {
     ground_->setObjectName("groundOn");
     ground_->setToolTip("The cloth rests on the floor, y = 0. Off, it goes through it, as a sock goes under a foot, and still stops far below.");
     simulation->addWidget(ground_, 0, 1);
+    simulation->addWidget(quietLabel("Thickness", simulationSection_->content()), 1, 0);
+    thickness_ = new ValueField(Unit::Length, simulationSection_->content());
+    thickness_->setObjectName("fabricThickness");
+    thickness_->setToolTip("How thick the fabric is: 1 mm is a cotton shirting, 3 mm a wool coating. Layers of cloth that touch, "
+                           "and the layers of pressed pleats, lie this far apart.");
+    thickness_->setDragStep(0.01);
+    simulation->addWidget(thickness_, 1, 1);
     simulation->setColumnStretch(1, 1);
     connect(ground_, &QCheckBox::clicked, this, &AttributeEditor::groundChosen);
+    connect(thickness_, &ValueField::typed, this, &AttributeEditor::thicknessTyped);
+    connect(thickness_, &ValueField::dragged, this, &AttributeEditor::thicknessDragged);
     simulationSection_->setVisible(false);
     column->addWidget(simulationSection_);
 
@@ -200,6 +209,7 @@ void AttributeEditor::show(const Document& doc, const Result& shapes, std::optio
     if (simulationAlone) {
         const QSignalBlocker quiet(ground_);
         ground_->setChecked(simulation->ground);
+        thickness_->show(Expr(doc.fabric().thickness), doc, shapes);
     }
     if (!panel) {
         particlesSection_->setVisible(false);

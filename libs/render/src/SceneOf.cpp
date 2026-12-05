@@ -43,10 +43,6 @@ constexpr float threadAlpha = 0.75F;                             // many lie clo
 constexpr float seamLift = 0.5F;                             // cm
 constexpr float inactiveAlpha = 0.3F;  // a deactivated panel is seen through
 constexpr float seeThroughBodyAlpha = 0.35F;
-// cm: the cloth a pressed pleat hides lies a layer of 1.5 mm or more under the face, whose triangles do
-// not line up with its own; sunk this far, the face hides it wherever it is over it, and it is seen where
-// nothing is, as at the hem, and over the face seen from inside, which it is nearer than this.
-constexpr float hiddenSunk = 0.1F;
 
 double length3(Point a, Point b) { return length(Vec3{b.x - a.x, b.y - a.y, b.z - a.z}); }
 
@@ -432,8 +428,12 @@ Scene sceneOf(const session::Session& session, const SceneOptions& options, Body
         surface.panel = panel.panel;
         surface.points = pointsOf(positions[i]);
         surface.normals = pointsOf(normals[i]);
-        Surface hidden = surface;  // what pressed pleats hide, sunk under the face
-        hidden.sunk = hiddenSunk;
+        // What pressed pleats hide lies a layer half a millimetre thicker than the cloth or more under
+        // the face, whose triangles do not line up with its own. Sunk by the thickness, the face hides it
+        // wherever it is over it, and it is seen where nothing is, as at the hem, and over the face seen from
+        // inside, which it is nearer than that.
+        Surface hidden = surface;
+        hidden.sunk = static_cast<float>(panel.thickness);
         for (const auto& t : panel.triangles) {
             std::vector<std::uint32_t>& into = panel.covered(t) ? hidden.triangles : surface.triangles;
             into.insert(into.end(), t.begin(), t.end());

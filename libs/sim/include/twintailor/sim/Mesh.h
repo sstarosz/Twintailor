@@ -48,7 +48,9 @@ struct PanelMesh {
     // under its face at the pleated edge, its layers `layerGap` apart, opening
     // towards the side across, before the cloth falls.
     std::vector<Pleat> pleats;
-    double layerGap = 0.0;
+    double layerGap = 0.0;  // as far apart as the cloth keeps its layers: what its particles need, for its thickness
+    // How thick its cloth is (Fabric::thickness), in cm: the layers of a pleat fitted to the hips lie this far apart.
+    double thickness = Fabric{}.thickness;
     // Per point, for pleats fitted to the hips by a hip line, which the cloth keeps
     // pressed: the pleat (an index of `pleats`) it lies hidden in, between the pleat's
     // visible fold and where it is laid on. Empty for a point that is not.

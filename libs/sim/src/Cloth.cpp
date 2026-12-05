@@ -78,7 +78,7 @@ std::optional<double> firstMet(Vec2 from, Vec2 way, std::span<const std::pair<Ve
 
 } // namespace
 
-Cloth::Cloth(const ClothMesh& mesh, const Placement& start, Fabric fabric) : fabric_(fabric) {
+Cloth::Cloth(const ClothMesh& mesh, const Placement& start, Behaviour behaviour) : behaviour_(behaviour) {
     firstOf_.assign(mesh.panels.size(), none);
     positions_.resize(mesh.panels.size());
     for (std::size_t p = 0; p < mesh.panels.size(); ++p) {
@@ -101,14 +101,14 @@ Cloth::Cloth(const ClothMesh& mesh, const Placement& start, Fabric fabric) : fab
         const std::size_t foldsBefore = folds_.size();
         std::vector<std::optional<std::size_t>> hidden(panel.points.size());
         for (std::size_t i = 0; i < panel.points.size(); ++i) {
-            worn_.push_back(pressing ? laidFolded(panel.pleats, panel.points[i], layer).at : panel.points[i]);
+            worn_.push_back(pressing ? laidFolded(panel.pleats, panel.points[i], layer, panel.thickness).at : panel.points[i]);
             if (i < panel.pressedIn.size()) hidden[i] = panel.pressedIn[i];
             hidden_.push_back(hidden[i] ? 1 : 0);
         }
         std::vector<std::vector<Laid>> foldedBy(panel.pleats.size());
         const auto folded = [&](std::size_t pleat, uint32_t point) -> const Laid& {
             if (foldedBy[pleat].empty())
-                for (const Vec2 flat : panel.points) foldedBy[pleat].push_back(laidFolded(std::span(&panel.pleats[pleat], 1), flat, layer));
+                for (const Vec2 flat : panel.points) foldedBy[pleat].push_back(laidFolded(std::span(&panel.pleats[pleat], 1), flat, layer, panel.thickness));
             return foldedBy[pleat][point];
         };
         // A link that reaches into a pressed pleat, or across one, keeps its length as that pleat is
@@ -137,7 +137,7 @@ Cloth::Cloth(const ClothMesh& mesh, const Placement& start, Fabric fabric) : fab
         std::vector<Reaching> reaching;
         // So is one whose ends lie together when the pleat is pressed: it would pull
         // one way and then the other, and the face over them holds them as they are.
-        constexpr double together = 4.0 * pressedLayer;
+        const double together = 4.0 * panel.thickness;
         const auto link = [&](std::vector<Link>& links, uint32_t a, uint32_t b, bool fold) {
             if (hidden[a] && hidden[b]) return;
             if (restOf(a, b) < together && length(panel.points[b] - panel.points[a]) > together) return;
@@ -148,7 +148,7 @@ Cloth::Cloth(const ClothMesh& mesh, const Placement& start, Fabric fabric) : fab
         for (const std::array<uint32_t, 3>& t : panel.triangles) {
             const Vec2 a = panel.points[t[0]], b = panel.points[t[1]], c = panel.points[t[2]];
             const double area = std::abs(cross(b - a, c - a)) / 2.0;
-            for (const uint32_t corner : t) mass[corner] += area * fabric_.weight / 3.0;
+            for (const uint32_t corner : t) mass[corner] += area * behaviour_.weight / 3.0;
             for (int i = 0; i < 3; ++i) {
                 const uint32_t from = t[i], to = t[(i + 1) % 3], far = t[(i + 2) % 3];
                 const auto side = std::minmax(from, to);
@@ -375,7 +375,7 @@ Cloth::Cloth(const ClothMesh& mesh, const Placement& start, Fabric fabric) : fab
                 if (fromSide) rises = *fromSide / std::max(*fromSide + fromFold, 1e-9);
             }
             const double flat = std::clamp(fromEdge / flatAtTheEdge, 0.0, 1.0);
-            lift_.push_back(3.0 * shownLayer * rises * flat * flat * (3.0 - 2.0 * flat));  // towards the front: a pleat folds to the back of the cloth
+            lift_.push_back(3.0 * (panel.thickness + shownThicker) * rises * flat * flat * (3.0 - 2.0 * flat));  // towards the front: a pleat folds to the back of the cloth
         }
         if (pressing)
             for (const std::array<uint32_t, 3>& t : panel.triangles)
@@ -409,7 +409,15 @@ Cloth::Cloth(const ClothMesh& mesh, const Placement& start, Fabric fabric) : fab
 
     // Particles are kept six tenths of a typical triangle side apart: close
     // enough that neighbours in the mesh are left alone, far enough that one
-    // layer's particles cannot slip between another's.
+    // layer's particles cannot slip between another's. That holds a cloth as
+    // thick as a new document's; a thicker one is kept further apart by as much
+    // as it is thicker, a thinner one nearer.
+    for (std::size_t p = 0; p < mesh.panels.size(); ++p)
+        if (firstOf_[p] != none) thickness_ = std::max(thickness_, mesh.panels[p].thickness);
+    offBody_.assign(at_.size(), fromBody());
+    for (const Hidden& hidden : hiddenIn_)
+        for (const uint32_t corner : hidden.under) offBody_[corner] = std::max(offBody_[corner], std::abs(hidden.behind) + thickness_ / 2.0);
+    offBodyMost_ = offBody_.empty() ? fromBody() : std::ranges::max(offBody_);
     checkTheSeams();
     findAlone();
     if (!edges_.empty()) {
@@ -418,7 +426,7 @@ Cloth::Cloth(const ClothMesh& mesh, const Placement& start, Fabric fabric) : fab
         for (const Link& edge : edges_) lengths.push_back(edge.rest);
         const auto median = lengths.begin() + std::ssize(lengths) / 2;
         std::ranges::nth_element(lengths, median);
-        apart_ = 0.6 * *median;
+        apart_ = 0.6 * *median + thickerThanHeld();
     }
 }
 

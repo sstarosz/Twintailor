@@ -818,3 +818,17 @@ TEST_CASE("without the ground the cloth falls through y = 0, and the setting pau
     frames(on, 200);
     EXPECT(lowest(on) < -5.0, "and the cloth that lay on the floor goes on falling");
 }
+
+// #307
+TEST_CASE("a new thickness of the fabric reaches the cloth, which stays draped; an undo brings the drape back")
+{
+    Hung hung;
+    Session& session = hung.session;
+    REQUIRE(session.run(SetThickness{0.4_cm}));
+    session.update();
+    EXPECT((session.shownMesh().panels.front().thickness == 0.4), "the cloth's mesh has the new thickness");
+    EXPECT((session.clothShown() && session.cloth().time >= hung.time), "and the cloth carries on from its drape: it does not start again");
+    REQUIRE(session.undo());
+    session.update();
+    EXPECT((session.shownMesh().panels.front().thickness == Fabric{}.thickness && hung.asHung()), "undone, the thickness and the drape are as they were");
+}

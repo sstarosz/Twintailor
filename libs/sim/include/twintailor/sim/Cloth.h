@@ -16,26 +16,29 @@
 // Cloth is kept from passing through cloth by keeping its particles apart:
 // no two may come closer than about six tenths of the mesh's particle
 // distance, unless they are that close in the flat pattern or sewn together.
-// Layers therefore rest that far apart, and cloth that is stretched open or
-// moving very fast can still slip through.
+// That holds a cloth 1 mm thick; a thicker cloth (PanelMesh::thickness) is
+// kept further apart by as much as it is thicker, a thinner one nearer. Layers therefore
+// rest that far apart, and cloth that is stretched open or moving very fast
+// can still slip through.
 //
 // Pleats fitted to the hips by a hip line are pressed: the cloth hidden under a
-// pleat's face lies against it, 1 mm a layer, and goes
+// pleat's face lies against it, a layer as thick as the cloth, and goes
 // where the face goes, carrying its weight with it; the cloth joined to it pulls
 // on that face, and the cloth where the pleat ends is held under its fold. What is
 // hidden takes no part on its own: it does not meet the body or other cloth, and a
 // hand that takes hold of it holds the face over it. It lies at least 1 cm in from
 // a side of its panel, where the cloth sewn there bends in behind the face. As the cloth is shown
 // (positions()), the cloth between two pleats rises from where it comes out under one's
-// fold to three layers of 1.5 mm at the next one's fold, and from a side to the fold
+// fold to three layers, each half a millimetre thicker than the cloth, at the next one's fold, and from a side to the fold
 // nearest it: each fold stands over the cloth beside it, the cloth at a side meets
 // the panel sewn there, and nothing shown goes further in. The pleats lie flat at the pleated edge,
 // sewn into what holds them there, and rise to that within 2 cm. What is hidden is lifted
-// with the face over it, its layers 1 mm apart: back under the face from the fold as deep
+// with the face over it, its layers as far apart as the cloth is thick: back under the face from the fold as deep
 // as the pleat is, and forward again to where the cloth comes out.
 //
 // Lengths are cm, time is seconds, weight is grams.
 
+#include <algorithm>
 #include <array>
 #include <cstdint>
 #include <optional>
@@ -48,12 +51,13 @@
 
 namespace twintailor::sim {
 
-struct Fabric {
+// How the cloth behaves beyond what the document says of its fabric (Fabric, PanelMesh::thickness).
+struct Behaviour {
     double weight = 0.02;      // grams per square cm; 0.02 is a 200 g/m2 cotton
     double stretch = 1e-7;     // how easily it stretches: 0 not at all, larger is stretchier
     double bend = 5e-3;        // how easily it folds: smaller is stiffer, like card
     double friction = 0.35;    // against the body and the floor: 0 slides freely
-    double thickness = 0.3_cm; // how far its particles stay from the body
+    double fromBody = 0.3_cm;  // how far its particles stay from the body and the floor; half the cloth's thickness if that is more
     double airDrag = 1.5;      // how quickly motion dies away, per second
     bool collidesWithItself = true;  // whether cloth is kept from passing through cloth
 };
@@ -69,7 +73,7 @@ class Cloth {
 public:
     // `start` runs parallel to mesh.panels, as sim::arranged() gives it.
     // Panels whose list is missing or the wrong length are left out.
-    Cloth(const ClothMesh& mesh, const Placement& start, Fabric fabric = {});
+    Cloth(const ClothMesh& mesh, const Placement& start, Behaviour behaviour = {});
 
     // A cloth draped before, back as it was (undo brings a drape back): its
     // particles where `positions` puts them, at rest, `time` seconds on. With
@@ -208,8 +212,13 @@ private:
     };
 
     // The step (ClothStep.cpp).
+    // How far the cloth keeps from the floor, and from the body where nothing is pressed under it:
+    // Behaviour::fromBody, or half its thickness if that is more.
+    double fromBody() const { return std::max(behaviour_.fromBody, thickness_ / 2.0); }
+    // How much thicker the cloth is than what its particles' distance apart holds: a new document's fabric.
+    double thickerThanHeld() const { return thickness_ - Fabric{}.thickness; }
     void liftPlacedPanels(double floor);  // those put under the floor since the last step
-    void putOutside(const DistanceField& field, Vec3& at) const;
+    void putOutside(const DistanceField& field, Vec3& at, double distance) const;  // at least `distance` out
     void share(std::vector<Link>& links, double compliance, double stepSquared) const;
     void solve(const std::vector<Link>& links);
     void pressPleats();  // what is hidden in pressed pleats goes under its face
@@ -233,7 +242,7 @@ private:
     void listOpenSeams();     // when sewing ends: those that are open now
     void measureOpenSeams();  // the listed ones again; those that have closed leave the list
 
-    Fabric fabric_;
+    Behaviour behaviour_;
     double time_ = 0.0;
 
     // Per panel.
@@ -248,6 +257,10 @@ private:
     std::vector<double> lightness_;  // one over its mass; zero when it stands still: pinned, held or left out
     std::vector<double> own_;        // its lightness while it takes part and is not held
     std::vector<double> clearance_;  // how far the body was when this step began, if within reach
+    // How far it keeps from the body: fromBody(), or further over the layers of a pressed pleat, which lie
+    // between it and the body, by as far as they lie behind it and half the cloth's thickness.
+    std::vector<double> offBody_;
+    double offBodyMost_ = 0.0;
     std::vector<Vec3> stepFrom_;     // where it was when this step began
     std::vector<uint32_t> panelOf_;  // its panel
     std::vector<Vec2> flat_;         // where it is in its panel's flat pattern
@@ -275,6 +288,7 @@ private:
 
     // Cloth against cloth.
     double apart_ = 0.0;       // how far apart particles are kept
+    double thickness_ = 0.0;   // how thick the cloth is (PanelMesh::thickness): its thickest panel's
     std::vector<Pair> close_;  // the pairs that could touch during this step
     // The search for them, kept from step to step: each particle's cell, the
     // first of each slot of the hashed table, the particles by slot, and the

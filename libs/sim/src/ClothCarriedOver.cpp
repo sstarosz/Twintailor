@@ -172,7 +172,7 @@ Cloth Cloth::continued(const ClothMesh& mesh, const Placement& arrangedNow, cons
             speed[p][i] = motion->motion.turned(speed[p][i]);
         }
     }
-    Cloth cloth(mesh, start, before.fabric_);
+    Cloth cloth(mesh, start, before.behaviour_);
     for (std::size_t p = 0; p < mesh.panels.size(); ++p)
         if (cloth.firstOf_[p] != none) std::ranges::copy(speed[p], cloth.speed_.begin() + cloth.firstOf_[p]);
     cloth.time_ = before.time_;

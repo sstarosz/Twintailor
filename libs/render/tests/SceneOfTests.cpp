@@ -384,6 +384,22 @@ TEST_CASE("cloth hidden in a pressed pleat is drawn where the cloth has it, sunk
     EXPECT(where, "each hidden point drawn where the cloth has it");
 }
 
+// #307
+TEST_CASE("cloth hidden in a pressed pleat is sunk by the fabric's thickness: deeper in a thick wool, still less than a layer")
+{
+    Document doc;
+    doc.set(Fabric{.thickness = 0.4});
+    const PanelId panel = doc.add(Panel{.name = "skirt"});
+    const OpRef<Rect> rect = doc.add(panel, Rect{.width = 24_cm, .height = 20_cm});
+    doc.add(panel, Pleats{.edge = rect.top(), .count = 2, .depth = 3_cm, .hipDown = 8_cm, .hipWidth = 30_cm});
+    doc.arrange(panel, Arrangement{.placed = true, .at = {0, 100, 0}});
+    session::Session session(doc, session::Threading::OneStepPerAdvance);
+    session.update();
+    const Scene scene = sceneOf(session, {.body = false});
+    REQUIRE(scene.surfaces.size() == 2);
+    EXPECT((std::abs(scene.surfaces[1].sunk - 0.4F) < 1e-6F), "sunk 4 mm, less than a layer of 4.5 mm as it is shown");
+}
+
 // #309
 TEST_CASE("the hip line of pleats is drawn on the cloth of its selected panel, as wide as the panel is there folded; with no hip line there is none")
 {

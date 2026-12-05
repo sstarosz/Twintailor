@@ -107,13 +107,13 @@ public:
 
     // A pleated panel, laid with its pleats opening, widens as fast as they open: it is a cone, narrow
     // where the pleats are shut. Each height is as wide as the panel's box is there with the pleats folded
-    // (`flat` and `box` as cut, `gap` between their layers), so that a hem a later layer cut on a slant or
+    // (`flat` and `box` as cut, `gap` and `pressed` between their layers), so that a hem a later layer cut on a slant or
     // curved leaves the heights it shortens laid as the rest, not about a middle of their own.
-    Rows(const PanelMesh& flat, const Bounds& box, double gap) : lowest_(box.min.y) {
+    Rows(const PanelMesh& flat, const Bounds& box, double gap, double pressed) : lowest_(box.min.y) {
         const std::size_t count = heights(box);
         for (std::size_t k = 0; k < count; ++k) {
             const double at = height(box, k);
-            const double left = laidFolded(flat.pleats, {box.min.x, at}, gap).at.x, right = laidFolded(flat.pleats, {box.max.x, at}, gap).at.x;
+            const double left = laidFolded(flat.pleats, {box.min.x, at}, gap, pressed).at.x, right = laidFolded(flat.pleats, {box.max.x, at}, gap, pressed).at.x;
             rows_.push_back({(left + right) / 2, std::abs(right - left)});
         }
     }
@@ -159,7 +159,7 @@ PleatHere pleatHere(const Pleat& pleat, Vec2 point) {
     return {along, dot(to - from, along), dot(point - from, along), share, down, dot(pleat.farStart - pleat.start, inward), hipDown > 1e-9};
 }
 
-Laid laidFolded(std::span<const Pleat> pleats, Vec2 flat, double gap) {
+Laid laidFolded(std::span<const Pleat> pleats, Vec2 flat, double gap, double pressed) {
     Laid laid{flat};
     for (const Pleat& pleat : pleats | std::views::reverse) {
         const PleatHere here = pleatHere(pleat, laid.at);
@@ -169,7 +169,7 @@ Laid laidFolded(std::span<const Pleat> pleats, Vec2 flat, double gap) {
         // How far open it is here, and so how wide it shows: fitted to the hips by a hip line, it is
         // pressed shut all the way down; else shut at the pleated edge and flat across.
         const double open = here.fitted ? 0.0 : here.reach > 1e-9 ? std::clamp(here.down / here.reach, 0.0, 1.0) : 1.0;
-        const double depth = wide / 2.0, shows = wide * open, layer = here.fitted ? pressedLayer : gap;
+        const double depth = wide / 2.0, shows = wide * open, layer = here.fitted ? pressed : gap;
         if (u >= wide) {
             laid.at = laid.at - along * (wide - shows);
             continue;
@@ -314,11 +314,11 @@ std::vector<Vec3> arrangedPanel(const Arrangement& in, const PanelMesh& flat) {
     if (pleated) {
         folded = flat;
         for (std::size_t i = 0; i < flat.points.size(); ++i) {
-            const Laid laid = laidFolded(flat.pleats, flat.points[i], flat.layerGap);
+            const Laid laid = laidFolded(flat.pleats, flat.points[i], flat.layerGap, flat.thickness);
             folded.points[i] = laid.at;
             behind[i] = laid.behind;
         }
-        folded.anchor = laidFolded(flat.pleats, flat.anchor, flat.layerGap).at;
+        folded.anchor = laidFolded(flat.pleats, flat.anchor, flat.layerGap, flat.thickness).at;
     }
     const PanelMesh& mesh = pleated ? folded : flat;
     const Bounds box = bounds(mesh.points).value_or(Bounds{});
@@ -327,7 +327,7 @@ std::vector<Vec3> arrangedPanel(const Arrangement& in, const PanelMesh& flat) {
     const double wrap = radians(in.wrap);
     const bool bent = std::abs(wrap) > 1e-6 && width > 1e-9;
     std::optional<Rows> rows;
-    if (pleated && height > 1e-6) rows.emplace(flat, bounds(flat.points).value_or(Bounds{}), flat.layerGap);
+    if (pleated && height > 1e-6) rows.emplace(flat, bounds(flat.points).value_or(Bounds{}), flat.layerGap, flat.thickness);
     else if (bent && height > 1e-6) rows.emplace(mesh, box);
     if (rows && rows->empty()) rows.reset();
     // A pleated panel's pleats open to both sides evenly: each height of it is laid about its own

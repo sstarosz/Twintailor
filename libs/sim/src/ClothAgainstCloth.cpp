@@ -15,7 +15,7 @@ namespace twintailor::sim {
 
 namespace {
 
-constexpr double neighbourly = 2.1;        // particles closer than this many collision distances in the flat pattern do not collide
+constexpr double neighbourly = 2.1;  // particles closer than this many collision distances (as for a new document's fabric) in the flat pattern do not collide
 
 } // namespace
 
@@ -31,7 +31,7 @@ void Cloth::findAlone() {
 // during a step, using a grid of cells to look only nearby.
 void Cloth::findClosePairs(double fastestNow) {
     close_.clear();
-    if (!fabric_.collidesWithItself || apart_ <= 0.0 || at_.empty()) return;
+    if (!behaviour_.collidesWithItself || apart_ <= 0.0 || at_.empty()) return;
     // Two particles approach at most twice the fastest speed; beyond a few cm of slack the search would cost too much.
     const double range = apart_ + std::min(2.0 * fastestNow * stepSeconds, 2.0 * apart_);
     const double cell = range;
@@ -58,7 +58,7 @@ void Cloth::findClosePairs(double fastestNow) {
     for (std::size_t i = 1; i <= table; ++i) first[i] += first[i - 1];
     for (std::size_t i = at_.size(); i-- > 0;) bySlot_[--first[slot(cellOf_[i][0], cellOf_[i][1], cellOf_[i][2])]] = static_cast<uint32_t>(i);
     const std::vector<uint32_t>& sorted = bySlot_;
-    const double neighbours = neighbourly * apart_;
+    const double neighbours = neighbourly * (apart_ - thickerThanHeld());
 
     for (uint32_t i = 0; i < at_.size(); ++i) {
         if (alone_[i]) continue;

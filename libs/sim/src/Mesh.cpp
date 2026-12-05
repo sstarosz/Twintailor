@@ -419,10 +419,11 @@ std::vector<Vec2> sliceOf(const std::vector<Vec2>& line, double from, double to)
     return slice;
 }
 
-PanelMesh meshPanel(PanelId panel, const Pattern& pattern, const Outline& outline, const SewnEdges& sewn) {
+PanelMesh meshPanel(PanelId panel, const Pattern& pattern, const Outline& outline, const SewnEdges& sewn, double thickness) {
     const double d = outline.distance;
     PanelMesh mesh;
     mesh.panel = panel;
+    mesh.thickness = thickness;
     std::vector<Segment> boundary;
 
     // Corners first. Corners in the same place are one particle: that is
@@ -525,7 +526,7 @@ PanelMesh meshPanel(PanelId panel, const Pattern& pattern, const Outline& outlin
         }
     }
     mesh.pleats = pattern.pleats;
-    mesh.layerGap = 0.6 * d;  // as far apart as the cloth keeps its layers
+    mesh.layerGap = 0.6 * d + thickness - Fabric{}.thickness;  // as far apart as the cloth keeps its layers (Cloth.cpp)
 
     // How large the mesh would be.
     const Bounds box = *bounds(mesh.points);
@@ -714,7 +715,7 @@ ClothMesh meshOf(const Document& doc, const Result& shapes, MeshSettings setting
         const PanelResult& result = shapes.panels[i];
         if (!doc.contains(result.panel) || doc.get(result.panel).construction) continue;
         if (result.pattern.edges.empty()) continue;
-        cloth.panels.push_back(meshPanel(result.panel, result.pattern, outlines[i], sewn));
+        cloth.panels.push_back(meshPanel(result.panel, result.pattern, outlines[i], sewn, doc.fabric().thickness));
         cloth.panels.back().anchor = anchorOf(doc.get(result.panel).arrangement, result.pattern);
     }
 

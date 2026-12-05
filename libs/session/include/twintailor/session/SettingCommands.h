@@ -1,6 +1,6 @@
 #pragma once
 // Commands that set what the work holds: parameters, a layer's fields, a panel's
-// settings and numbers of its place, and the avatar (Commands.h).
+// settings and numbers of its place, the fabric and the avatar (Commands.h).
 //
 //   session.run(SetField{.field = waist, .value = 80_cm});
 
@@ -81,6 +81,18 @@ struct SetParticleDistance {
 
     PanelId panel;
     Expr distance;
+
+    using Done = Nothing;
+    static constexpr ChangeRules rules() { return {}; }
+    std::expected<Done, std::string> apply(Document& doc, const Result& before) const;
+};
+
+// How thick the fabric is (Fabric::thickness): a plain number from thinnestFabric
+// to thickestFabric, in cm. The cloth carries on with it, its drape kept.
+struct SetThickness {
+    static constexpr std::string_view logName = "SetThickness";
+
+    Expr thickness;
 
     using Done = Nothing;
     static constexpr ChangeRules rules() { return {}; }

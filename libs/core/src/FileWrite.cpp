@@ -164,6 +164,8 @@ std::string toText(const Document& doc, const SceneState& state) {
         }
         out += seam.on ? "\n" : " off\n";
     }
+    // The fabric says nothing when it is the one a new document has.
+    if (doc.fabric() != Fabric{}) add(out, "fabric {}\n", doc.fabric().thickness);
     // A measurement that is to be placed again has no triangle.
     for (MeasurementId id : doc.measurements()) {
         const Measurement& measured = doc.get(id);

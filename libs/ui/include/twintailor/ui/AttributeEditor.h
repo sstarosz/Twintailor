@@ -53,6 +53,7 @@ public:
     void show(const Document& doc, const Result& shapes, std::optional<PanelId> panel, std::optional<OpId> viewed = std::nullopt,
               const std::vector<SeamId>& seams = {}, const std::optional<SimulationNow>& simulation = std::nullopt);
     QCheckBox* groundBox() const { return ground_; }  // for tests; hidden unless the simulation's settings are shown
+    ValueField* thickness() const { return thickness_; }  // the fabric's, with the simulation's settings
     // How many particles, triangles and stitches the selected panel's cloth
     // has now; none while it has no mesh. The mesh follows the shape a few
     // frames late, so this is shown on its own.
@@ -94,6 +95,9 @@ public:
 signals:
     // The simulation's ground switched on or off.
     void groundChosen(bool on);
+    // The fabric's thickness, typed or dragged.
+    void thicknessTyped(QString text);
+    void thicknessDragged(double value, twintailor::session::DragPhase phase);
     void layerSwitched(twintailor::OpId layer, bool on);
     // A layer dragged to a place among the panel's operations (oldest first).
     void layerMoved(twintailor::OpId layer, std::size_t to);
@@ -168,6 +172,7 @@ private:
     Section* particlesSection_;
     Section* simulationSection_;
     QCheckBox* ground_;
+    ValueField* thickness_;
     ValueField* distance_;
     QLabel* meshCounts_;
     Section* seamsSection_;
