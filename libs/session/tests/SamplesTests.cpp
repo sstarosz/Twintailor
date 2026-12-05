@@ -55,26 +55,32 @@ TEST_CASE("the pleated skirt sample: each half is half the waist with its pleats
 {
     Document doc = session::samples()[10].build();
     const std::vector<PanelId> panels = doc.panels();
-    REQUIRE(panels.size() == 3);  // the waistband, the front and the back
+    REQUIRE(panels.size() == 5);  // the waistband, the front, the back, the front's side piece and its red face
     const auto widthOf = [&](const Result& shapes, PanelId panel) {
         const std::optional<Bounds> box = bounds(shapes[panel]);
         return box ? box->max.x - box->min.x : 0.0;
     };
+    const auto frontWidth = [&](const Result& shapes) { return widthOf(shapes, panels[1]) + widthOf(shapes, panels[3]) + widthOf(shapes, panels[4]); };
     const Result shapes = evaluate(doc);
     REQUIRE(shapes.ok());
     EXPECT((std::abs(widthOf(shapes, panels[0]) - 72.0) < 1e-6), "the band is as long as the waist");
-    for (const PanelId half : {panels[1], panels[2]}) {
-        EXPECT((std::abs(widthOf(shapes, half) - 108.0) < 1e-6), "each half is 36 cm and 12 pleats of 2 x 3 cm");
-        EXPECT((shapes[half].pleats.size() == 12), "with its 12 pleats");
-        const Pleat& pleat = shapes[half].pleats.front();
-        EXPECT((std::abs(length(pleat.hipEnd - pleat.hipStart) - (108.0 - 55.0) / 12.0) < 1e-6 && std::abs(pleat.start.y - pleat.hipStart.y - 14.0) < 1e-6),
-               "14 cm down, at the hip line, each half is 55 cm wide: each pleat hides (108 - 55) / 12 cm there");
+    EXPECT((std::abs(widthOf(shapes, panels[2]) - 108.0) < 1e-6 && std::abs(frontWidth(shapes) - 108.0) < 1e-6),
+           "each half is 36 cm and 12 pleats of 2 x 3 cm, the front in three pieces");
+    EXPECT((shapes[panels[2]].pleats.size() == 12), "with its 12 pleats");
+    EXPECT((shapes[panels[1]].pleats.size() == 12 && shapes[panels[3]].pleats.size() == 12 && shapes[panels[4]].pleats.size() == 12),
+           "the front's pieces too, each with the lines on its side, so that they fold as the front would");
+    for (const SeamResult& seam : shapes.seams) {
+        INFO(seam.problem);
+        EXPECT((seam.sewn() && std::abs(seam.lengthA - seam.lengthB) < 1e-6), "every seam is sewn, its two sides as long: the splits' too");
     }
+    const Pleat& pleat = shapes[panels[2]].pleats.front();
+    EXPECT((std::abs(length(pleat.hipEnd - pleat.hipStart) - (108.0 - 55.0) / 12.0) < 1e-6 && std::abs(pleat.start.y - pleat.hipStart.y - 14.0) < 1e-6),
+           "14 cm down, at the hip line, each half is 55 cm wide: each pleat hides (108 - 55) / 12 cm there");
     for (const Param parameter : doc.parameters())
         if (doc.get(parameter).name == "waist") doc.set(parameter, 66_cm);
     const Result smaller = evaluate(doc);
     REQUIRE(smaller.ok());
-    EXPECT((std::abs(widthOf(smaller, panels[0]) - 66.0) < 1e-6 && std::abs(widthOf(smaller, panels[2]) - 105.0) < 1e-6),
+    EXPECT((std::abs(widthOf(smaller, panels[0]) - 66.0) < 1e-6 && std::abs(widthOf(smaller, panels[2]) - 105.0) < 1e-6 && std::abs(frontWidth(smaller) - 105.0) < 1e-6),
            "a 66 cm waist gives a 66 cm band and halves of 105 cm, the back following the front's formulas");
 }
 
@@ -101,14 +107,16 @@ TEST_CASE("the pleated skirt sample's hem slants round the body after its pleats
 {
     Document doc = session::samples()[10].build();
     const std::vector<PanelId> panels = doc.panels();
-    REQUIRE(panels.size() == 3);
+    REQUIRE(panels.size() == 5);
     const Result shapes = evaluate(doc);
     REQUIRE(shapes.ok());
-    // The front's left side and the back's right side are the wearer's right.
-    const Sides front = sidesOf(shapes[panels[1]]), back = sidesOf(shapes[panels[2]]);
+    // The front's left side and the back's right side are the wearer's right; the front's right side is its
+    // side piece's.
+    const auto frontSides = [&](const Result& in) { return Sides{sidesOf(in[panels[1]]).left, sidesOf(in[panels[3]]).right}; };
+    const Sides front = frontSides(shapes), back = sidesOf(shapes[panels[2]]);
     EXPECT((near(front.left, 37.5) && near(back.right, 37.5)), "the skirt is 37.5 cm long at the wearer's right side, on the front and on the back");
     EXPECT((near(front.right, 42.5) && near(back.left, 42.5)), "and 42.5 cm at the left, so the side seams fit");
-    for (const PanelId half : {panels[1], panels[2]})
+    for (const PanelId half : {panels[1], panels[2], panels[3], panels[4]})
         for (const Pleat& pleat : shapes[half].pleats)
             EXPECT((std::abs(pleat.farStart.y - pleat.farEnd.y) < 1e-6), "the hem is trued: each pleat's fold and the line it is laid on end together");
 
@@ -116,7 +124,7 @@ TEST_CASE("the pleated skirt sample's hem slants round the body after its pleats
         if (doc.get(parameter).name == "hem_slant") doc.set(parameter, 4_cm);
     const Result steeper = evaluate(doc);
     REQUIRE(steeper.ok());
-    const Sides frontSteeper = sidesOf(steeper[panels[1]]), backSteeper = sidesOf(steeper[panels[2]]);
+    const Sides frontSteeper = frontSides(steeper), backSteeper = sidesOf(steeper[panels[2]]);
     EXPECT((near(frontSteeper.left, 36.0) && near(frontSteeper.right, 44.0) && near(backSteeper.right, 36.0) && near(backSteeper.left, 44.0)),
            "with hem_slant 4 cm the skirt is 36 cm at the right side and 44 cm at the left: both halves follow the one parameter");
 
@@ -124,7 +132,7 @@ TEST_CASE("the pleated skirt sample's hem slants round the body after its pleats
         if (doc.get(parameter).name == "hem_slant") doc.set(parameter, 0_cm);
     const Result straight = evaluate(doc);
     REQUIRE(straight.ok());
-    const Sides frontStraight = sidesOf(straight[panels[1]]), backStraight = sidesOf(straight[panels[2]]);
+    const Sides frontStraight = frontSides(straight), backStraight = sidesOf(straight[panels[2]]);
     EXPECT((near(frontStraight.left, 40.0) && near(frontStraight.right, 40.0) && near(backStraight.left, 40.0) && near(backStraight.right, 40.0)),
            "with hem_slant 0 the hem is straight, 40 cm long all round");
 }
@@ -134,25 +142,29 @@ TEST_CASE("the pleated skirt sample has a ribbon's two lines along its hem, 4 an
 {
     Document doc = session::samples()[10].build();
     const std::vector<PanelId> panels = doc.panels();
-    REQUIRE(panels.size() == 3);
+    REQUIRE(panels.size() == 5);
     const auto set = [&](const char* name, double value) {
         for (const Param parameter : doc.parameters())
             if (doc.get(parameter).name == name) doc.set(parameter, value);
     };
-    // Each half's ribbon lines, lower and upper, after its rectangle, pleats, hem line and cut.
+    // Each half's ribbon lines, lower and upper, after its rectangle, pleats, hem line and cut; the front's
+    // are cut by its splits, the line's start in the front and its end in the side piece.
     const auto expectRibbon = [&](double lower, double upper, const std::string& when) {
         const Result shapes = evaluate(doc);
         REQUIRE(shapes.ok());
-        for (const PanelId half : {panels[1], panels[2]}) {
+        const std::vector<OpId> layers = doc.operations(panels[2]);
+        REQUIRE(layers.size() == 6);
+        for (const PanelId half : {panels[1], panels[2], panels[3], panels[4]}) {
             const Pattern& pattern = shapes[half];
-            const std::vector<OpId> layers = doc.operations(half);
-            REQUIRE(layers.size() == 6);
             const Sides hem = sidesOf(pattern);
             const double top = bounds(pattern).value().max.y;
             for (const auto& [layer, above] : {std::pair{layers[4], lower}, std::pair{layers[5], upper}}) {
-                const InternalLine& line = pattern.line(OpRef<LineBetween>(layer).line());
-                EXPECT((near(hem.left - (top - line.start.y), above) && near(hem.right - (top - line.end.y), above)),
-                       "a ribbon line is " + std::to_string(above) + " cm above the hem at both sides" + when);
+                const std::vector<OpId> own = doc.operations(half == panels[2] ? panels[2] : panels[1]);
+                const InternalLine& line = pattern.line(OpRef<LineBetween>(own[layer == layers[4] ? 4 : 5]).line());
+                if (half != panels[3] && half != panels[4])
+                    EXPECT((near(hem.left - (top - line.start.y), above)), "a ribbon line is " + std::to_string(above) + " cm above the hem at the left side" + when);
+                if (half == panels[2] || half == panels[3])
+                    EXPECT((near(hem.right - (top - line.end.y), above)), "and at the right" + when);
                 REQUIRE(!line.flat.empty());
                 // How high the flat line is where it meets one of a pleat's lines below the hip line.
                 const auto heightAt = [&](double x) {
@@ -163,6 +175,7 @@ TEST_CASE("the pleated skirt sample has a ribbon's two lines along its hem, 4 an
                 };
                 for (const Pleat& pleat : pattern.pleats) {
                     const PleatLines lines = linesOf(pleat);
+                    if (!lines.inPanel[0] || !lines.inPanel[2]) continue;  // a pleat a split goes through
                     const std::optional<double> fold = heightAt(lines.fold[2].x), laidOn = heightAt(lines.laidOn[2].x);
                     EXPECT((fold && laidOn && near(*fold, *laidOn)), "it is trued: a pleat's fold and the line it is laid on are marked as high" + when);
                 }

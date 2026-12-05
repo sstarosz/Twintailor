@@ -100,9 +100,10 @@ struct SymmetryAxis {
 // at the other end is where the visible fold is laid. A line that meets the
 // outline before the hip line ends there, its hip and far points at that place.
 //
-// A cut through a pleat leaves it to both pieces, each with the lines on its
-// side (`lines`, at the start, halfway and at the end): the pieces sewn together
-// along the cut fold as the whole did.
+// A cut leaves every pleat to both pieces, each with the lines on its side
+// (`lines`, at the start, halfway and at the end), none for a pleat wholly on the
+// other: the pieces fold as the whole did, and sewn together along the cut they
+// are the whole.
 struct Pleat {
     Vec2 start;
     Vec2 end;

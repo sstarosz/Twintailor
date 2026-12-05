@@ -594,8 +594,9 @@ Problem cut(Pattern& pattern, const InternalLine& line, bool keepLeft, const Edg
     pattern.edges = std::move(kept);
     compact(pattern);
     keepLinesInside(pattern);
-    // Each pleat keeps the lines on the kept side: one whose cloth is all on the part cut away goes with it.
-    // A line is looked at halfway to its hip point, or a little way in where it has none.
+    // Each pleat keeps the lines on the kept side, none if its cloth is all on the part cut away: it still
+    // folds the panel as it did, so that the pieces of a panel cut apart fold as one. A line is looked at
+    // halfway to its hip point, or a little way in where it has none.
     const std::vector<Vec2> loop = outlinePoints(pattern);
     for (Pleat& pleat : pattern.pleats) {
         const Vec2 in = leftOf(normalized(pleat.end - pleat.start)) * 1e-3;
@@ -603,7 +604,6 @@ Problem cut(Pattern& pattern, const InternalLine& line, bool keepLeft, const Edg
         pleat.lines = {pleat.lines[0] && onKeptSide(pleat.start, pleat.hipStart), pleat.lines[1] && onKeptSide((pleat.start + pleat.end) * 0.5, (pleat.hipStart + pleat.hipEnd) * 0.5),
                        pleat.lines[2] && onKeptSide(pleat.end, pleat.hipEnd)};
     }
-    std::erase_if(pattern.pleats, [](const Pleat& pleat) { return std::ranges::none_of(pleat.lines, std::identity{}); });
     return std::nullopt;
 }
 

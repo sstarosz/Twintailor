@@ -261,6 +261,9 @@ private:
     std::vector<Put> put_;           // how it came to be where it is
     Placement positions_;            // at_, panel by panel, as it is handed out
     std::vector<Waiting> waiting_;
+    // The first panel whose cloth folds with its own: cut from the same pleated panel, with the same pleats
+    // and the same flat pattern, so that its particles' flat and worn places are those of one cloth.
+    std::vector<uint32_t> foldsWith_;
 
     // Per particle.
     std::vector<Vec3> at_, before_, speed_;

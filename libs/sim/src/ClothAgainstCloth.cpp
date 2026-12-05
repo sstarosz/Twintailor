@@ -81,7 +81,8 @@ void Cloth::findClosePairs(double fastestNow) {
                         // Particles this close in the flat pattern are neighbours, held
                         // apart by the mesh itself: an edge joins them, or nearly. So are
                         // those this close with the pressed pleats folded, which lie together.
-                        if (panelOf_[i] == panelOf_[j]) {
+                        // Pieces cut from one pleated panel are one cloth.
+                        if (foldsWith_[panelOf_[i]] == foldsWith_[panelOf_[j]]) {
                             const Vec2 flat = flat_[j] - flat_[i], worn = worn_[j] - worn_[i];
                             if (dot(flat, flat) < neighbours * neighbours || dot(worn, worn) < neighbours * neighbours) continue;
                         }

@@ -107,8 +107,8 @@ Problem scale(Pattern& pattern, double x, double y);
 // on the left of its direction, or on the right. The cut edge is the line's
 // shape: where the line bends, it is a piece for each stretch, the first named
 // `cutEdge` and each next one passed through its operation once more, as the
-// corners between them are. A pleat the cut goes through stays, with the lines
-// on the kept side (Pleat::lines); one wholly on the part cut away goes with it.
+// corners between them are. Each pleat stays, with the lines on the kept side
+// (Pleat::lines), none for one wholly on the part cut away.
 Problem cut(Pattern& pattern, const InternalLine& line, bool keepLeft, const EdgeRef& cutEdge, const CornerRef& startCorner, const CornerRef& endCorner);
 
 // The line along a pleat `across` its cloth from the visible fold (0) to where

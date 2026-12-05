@@ -1898,14 +1898,16 @@ TEST_CASE("a panel split along a line through a pleat leaves the pleat to both p
     const Result result = evaluate(doc);
     REQUIRE(result.ok());
     const std::vector<Pleat> kept = pleatsOf(result[left], samePleats.id), off = pleatsOf(result[right], samePleats.id);
-    EXPECT((kept.size() + off.size() == 5), "four pleats, the second in both pieces");
-    const auto split = [](const std::vector<Pleat>& in) {
-        return std::ranges::count_if(in, [](const Pleat& pleat) { return std::ranges::count(pleat.lines, true) < 3; });
+    EXPECT((kept.size() == 4), "each piece has the four pleats, to fold as the whole does");
+    EXPECT((off.size() == 4), "the offcut too");
+    const auto lines = [](const std::vector<Pleat>& in) {
+        std::size_t count = 0;
+        for (const Pleat& pleat : in) count += static_cast<std::size_t>(std::ranges::count(pleat.lines, true));
+        return count;
     };
-    EXPECT((split(kept) == 1 && split(off) == 1), "each piece has one pleat cut through");
-    for (const std::vector<Pleat>* piece : {&kept, &off})
-        for (const Pleat& pleat : *piece)
-            if (std::ranges::count(pleat.lines, true) < 3) EXPECT((pleat.lines[1]), "with the inner fold, which the cut runs along");
+    EXPECT((lines(kept) + lines(off) == 13), "but only the lines on its side: the twelve, the inner fold the cut runs along in both");
+    EXPECT((kept[1].lines[1] && off[1].lines[1] && std::ranges::count(kept[1].lines, true) == 2 && std::ranges::count(off[1].lines, true) == 2),
+           "the second pleat is cut through, at its inner fold");
     EXPECT((result[left].contains(cut.edge()) && result[left].contains(passedThrough(cut.edge(), cut.id))), "the cut edge bends at the hip line, in two pieces");
     EXPECT_NEAR((result[left].edge(passedThrough(cut.edge(), cut.id)).name == result[right].edge(passedThrough(cut.edge(), cut.id)).name ? 25.0 : 0.0),
                 (result[left].length(passedThrough(cut.edge(), cut.id))), "below the hip line square to the hem, the same in both pieces");

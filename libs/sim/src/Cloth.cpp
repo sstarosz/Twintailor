@@ -108,6 +108,17 @@ Cloth::Cloth(const ClothMesh& mesh, const Placement& start, Behaviour behaviour)
     std::vector<ReachingElsewhere> reachingElsewhere;
     std::vector<double> masses;           // per particle, till every hidden one has given its weight to its face
     std::vector<char> flipped(mesh.panels.size(), 0);  // its hidden cloth lies the other way behind its faces
+    foldsWith_.resize(mesh.panels.size());
+    for (std::size_t p = 0; p < mesh.panels.size(); ++p) {
+        const auto samePleats = [&](const PanelMesh& a, const PanelMesh& b) {
+            return !a.pleats.empty() && a.pleats.size() == b.pleats.size() && std::ranges::equal(a.pleats, b.pleats, [](const Pleat& x, const Pleat& y) {
+                return x.layer == y.layer && length(x.start - y.start) < 1e-6 && length(x.end - y.end) < 1e-6;
+            });
+        };
+        std::size_t q = 0;
+        while (q < p && !samePleats(mesh.panels[q], mesh.panels[p])) ++q;
+        foldsWith_[p] = static_cast<uint32_t>(q);
+    }
     for (std::size_t p = 0; p < mesh.panels.size(); ++p) {
         const PanelMesh& panel = mesh.panels[p];
         if (p >= start.size() || start[p].size() != panel.points.size() || panel.triangles.empty()) continue;
