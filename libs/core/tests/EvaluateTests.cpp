@@ -1908,6 +1908,9 @@ TEST_CASE("a panel split along a line through a pleat leaves the pleat to both p
     EXPECT((lines(kept) + lines(off) == 13), "but only the lines on its side: the twelve, the inner fold the cut runs along in both");
     EXPECT((kept[1].lines[1] && off[1].lines[1] && std::ranges::count(kept[1].lines, true) == 2 && std::ranges::count(off[1].lines, true) == 2),
            "the second pleat is cut through, at its inner fold");
+    const PleatLines second = linesOf(pleatsOf(unsplit[whole], pleats.id)[1]);
+    EXPECT((near(linesOf(kept[1]).inner[2], second.inner[2]) && near(linesOf(off[1]).inner[2], second.inner[2])),
+           "in both pieces the inner fold the cut runs along reaches the hem as the whole's does");
     EXPECT((result[left].contains(cut.edge()) && result[left].contains(passedThrough(cut.edge(), cut.id))), "the cut edge bends at the hip line, in two pieces");
     EXPECT_NEAR((result[left].edge(passedThrough(cut.edge(), cut.id)).name == result[right].edge(passedThrough(cut.edge(), cut.id)).name ? 25.0 : 0.0),
                 (result[left].length(passedThrough(cut.edge(), cut.id))), "below the hip line square to the hem, the same in both pieces");

@@ -661,24 +661,8 @@ TEST_CASE("the pleated skirt sample sews shut on the avatar and hangs pressed: e
     };
     run(cloth, body, 6.0);
     double hem = 1e9;
-    Vec3 lowest;
     for (std::size_t panel = 1; panel < cloth.positions().size(); ++panel)
-        for (const Vec3& p : cloth.positions()[panel])
-            if (p.y < hem) {
-                hem = p.y;
-                lowest = p;
-            }
-    for (std::size_t panel = 1; panel < cloth.positions().size(); ++panel) {
-        double low = 1e9; std::size_t at = 0;
-        for (std::size_t i = 0; i < cloth.positions()[panel].size(); ++i) if (cloth.positions()[panel][i].y < low) low = cloth.positions()[panel][i].y, at = i;
-        const auto& in = mesh.panels[panel].pressedIn[at];
-        std::printf("DBG panel %zu lowest y %.1f at flat (%.2f, %.2f) hidden %d\n", panel, low, mesh.panels[panel].points[at].x, mesh.panels[panel].points[at].y, in ? int(*in) : -1);
-        for (std::size_t i = 0; i < mesh.panels[panel].points.size(); ++i) {
-            const Vec2 f = mesh.panels[panel].points[i];
-            if (f.y > 42.4 && f.x > -12) std::printf("DBGT %zu x %.2f y %.2f\n", panel, f.x, cloth.positions()[panel][i].y);
-            if (f.y < 1.0 && f.x > -12) std::printf("DBGH %zu x %.2f fy %.2f y %.2f hidden %d\n", panel, f.x, f.y, cloth.positions()[panel][i].y, mesh.panels[panel].pressedIn[i] ? 1 : 0);
-        }
-    }
+        for (const Vec3& p : cloth.positions()[panel]) hem = std::min(hem, p.y);
     std::printf("      pleated skirt sample: widest stitch %.2f cm, nearest to the body %.2f cm, hem at y %.1f, stretch %.1f%%, fastest %.2f cm/s\n", widestStitch(), deepest(),
                 hem, 100 * worstStretch(mesh, cloth.positions()), cloth.fastest());
     // How many pleats are shut at the waist, at the hip line and at the hem: each visible fold lies on the
@@ -738,8 +722,13 @@ TEST_CASE("the pleated skirt sample sews shut on the avatar and hangs pressed: e
         if (length(mesh.panels[1].points[i] - bandEnds) < length(mesh.panels[1].points[corner] - bandEnds)) corner = i;
     const Vec3 closing = cloth.positions()[1][corner];
     EXPECT((closing.x < -10.0 && std::abs(closing.z) < std::abs(closing.x)), "the band's ends meet at the wearer's right side (the body faces +z)");
-    std::printf("      lowest at %.1f %.1f %.1f\n", lowest.x, lowest.y, lowest.z);
-    EXPECT((lowest.x > 10.0 && std::abs(lowest.z) < std::abs(lowest.x)), "the skirt is longest at the wearer's left side");
+    // The hem at the wearer's right side, where the front's hem cut starts, and at the left, its side piece's
+    // bottom right corner: 5 cm lower, as the skirt is 37.5 cm long at the one and 42.5 cm at the other.
+    const OpRef<Rect> rect(doc.operations(front)[0]);
+    const OpRef<Cut> hemCut(doc.operations(front)[3]);
+    const Vec3 right = nearest(1, shapes[front].position(hemCut.start())), left = nearest(3, shapes[doc.panels()[3]].position(rect.bottomRight()));
+    std::printf("      the hem at the wearer's right side at y %.1f, at the left at y %.1f\n", right.y, left.y);
+    EXPECT((right.x < -10.0 && left.x > 10.0 && right.y - left.y > 3.0), "the skirt is longest at the wearer's left side");
     EXPECT((cloth.sound() && !cloth.sewing()), "the sewing is over");
     EXPECT(widestStitch() < 1.0, "every stitch closes, the band's to both folded tops too");
     EXPECT(deepest() > 0.0, "nothing is inside the body: the pressed layers lie within the cloth's thickness");
@@ -891,20 +880,27 @@ TEST_CASE("the pleated skirt sample with its hem cut on a slant after the pleats
     const ClothMesh mesh = meshOf(doc, shapes);  // at the particle distance the window has
     Cloth cloth(mesh, arranged(doc, mesh));
     run(cloth, project::avatar(), 6.0);
-    std::size_t pleats = 0, shut = 0;
-    for (std::size_t panel = 1; panel < mesh.panels.size(); ++panel) {
+    // Each pleat where its fold is, and the line it is laid on in whichever piece has it: the front is split
+    // through two pleats.
+    const auto nearest = [&](std::size_t panel, Vec2 at) {
         const PanelMesh& flat = mesh.panels[panel];
-        const auto nearest = [&](Vec2 at) {
-            std::size_t found = 0;
-            for (std::size_t i = 0; i < flat.points.size(); ++i)
-                if (length(flat.points[i] - at) < length(flat.points[found] - at)) found = i;
-            return cloth.positions()[panel][found];
-        };
-        for (const Pleat& pleat : flat.pleats) {
+        std::size_t found = 0;
+        for (std::size_t i = 0; i < flat.points.size(); ++i)
+            if (length(flat.points[i] - at) < length(flat.points[found] - at)) found = i;
+        return cloth.positions()[panel][found];
+    };
+    std::size_t pleats = 0, shut = 0;
+    for (std::size_t panel = 1; panel < mesh.panels.size(); ++panel)
+        for (const Pleat& pleat : mesh.panels[panel].pleats) {
+            if (!linesOf(pleat).inPanel[0]) continue;
             ++pleats;
-            if (length(nearest(linesOf(pleat).fold[2]) - nearest(linesOf(pleat).laidOn[2])) < 1.0) ++shut;
+            for (std::size_t other = 1; other < mesh.panels.size(); ++other)
+                if (const auto same = std::ranges::find_if(mesh.panels[other].pleats, [&](const Pleat& p) { return p.layer == pleat.layer && length(p.start - pleat.start) < 1e-6; });
+                    same != mesh.panels[other].pleats.end() && linesOf(*same).inPanel[2]) {
+                    if (length(nearest(panel, linesOf(pleat).fold[2]) - nearest(other, linesOf(*same).laidOn[2])) < 1.0) ++shut;
+                    break;
+                }
         }
-    }
     const double stretch = worstStretch(mesh, cloth.positions());
     std::printf("      cut pleated skirt: shut at the hem %zu of %zu pleats, stretch %.1f%%, fastest %.2f cm/s\n", shut, pleats, 100 * stretch, cloth.fastest());
     EXPECT((cloth.sound() && !cloth.sewing()), "the sewing is over");
@@ -949,22 +945,40 @@ TEST_CASE("the pleated skirt sample in a wool 5 mm thick sews shut on the avatar
     };
     std::array<std::size_t, 2> inLayer{};
     std::array<double, 2> nearestLayer{1e9, 1e9}, furthestLayer{0.0, 0.0};
+    // Each pleat where its fold is; its hidden cloth, and the line it is laid on, in whichever piece of the
+    // front has them, a pleat that a split goes through being in two.
+    const auto nearestIn = [&](std::size_t panel, Vec2 at) {
+        const PanelMesh& flat = mesh.panels[panel];
+        std::size_t found = 0;
+        for (std::size_t i = 0; i < flat.points.size(); ++i)
+            if (length(flat.points[i] - at) < length(flat.points[found] - at)) found = i;
+        return cloth.positions()[panel][found];
+    };
+    const auto hemOf = [&](std::size_t panel) {
+        std::vector<uint32_t> hemPoints;
+        for (uint32_t i = 0; i < mesh.panels[panel].points.size(); ++i)
+            if (mesh.panels[panel].points[i].y < 1e-9) hemPoints.push_back(i);
+        return hemPoints;
+    };
+    // Each panel's own index of the same pleat, if it has it.
+    const auto samePleat = [&](std::size_t panel, const Pleat& pleat) -> std::optional<std::size_t> {
+        const std::vector<Pleat>& in = mesh.panels[panel].pleats;
+        for (std::size_t k = 0; k < in.size(); ++k)
+            if (in[k].layer == pleat.layer && length(in[k].start - pleat.start) < 1e-6) return k;
+        return std::nullopt;
+    };
     for (std::size_t panel = 1; panel < mesh.panels.size(); ++panel) {
         const PanelMesh& flat = mesh.panels[panel];
-        const auto nearestPoint = [&](Vec2 at) {
-            std::size_t found = 0;
-            for (std::size_t i = 0; i < flat.points.size(); ++i)
-                if (length(flat.points[i] - at) < length(flat.points[found] - at)) found = i;
-            return found;
-        };
-        const auto nearest = [&](Vec2 at) { return cloth.positions()[panel][nearestPoint(at)]; };
-        std::vector<uint32_t> hemPoints;
-        for (uint32_t i = 0; i < flat.points.size(); ++i)
-            if (flat.points[i].y < 1e-9) hemPoints.push_back(i);
+        const std::vector<uint32_t> hemPoints = hemOf(panel);
         for (std::size_t k = 0; k < flat.pleats.size(); ++k) {
             const PleatLines lines = linesOf(flat.pleats[k]);
+            if (!lines.inPanel[0]) continue;
             ++pleats;
-            if (length(nearest(lines.fold[2]) - nearest(lines.laidOn[2])) < 1.0 + 2.0 * thickness) ++shut;
+            for (std::size_t other = 1; other < mesh.panels.size(); ++other)
+                if (const std::optional<std::size_t> there = samePleat(other, flat.pleats[k]); there && linesOf(mesh.panels[other].pleats[*there]).inPanel[2]) {
+                    if (length(nearestIn(panel, lines.fold[2]) - nearestIn(other, lines.laidOn[2])) < 1.0 + 2.0 * thickness) ++shut;
+                    break;
+                }
             // The face over the pleat: the hem from its fold away from its cloth, as far as the cloth is visible.
             const double depth = std::abs(lines.inner[2].x - lines.fold[2].x), away = lines.fold[2].x < lines.laidOn[2].x ? -1.0 : 1.0;
             std::vector<std::pair<double, uint32_t>> face;
@@ -975,17 +989,21 @@ TEST_CASE("the pleated skirt sample in a wool 5 mm thick sews shut on the avatar
             std::ranges::sort(face);
             std::size_t visible = 0;
             while (visible < face.size() && !flat.pressedIn[face[visible].second]) ++visible;
-            for (const uint32_t i : hemPoints) {
-                if (flat.pressedIn[i] != k) continue;
-                const double fromFold = std::abs(flat.points[i].x - lines.fold[2].x);
-                const int layer = fromFold > turn - 1e-3 && fromFold < depth + 1e-3 ? 0 : fromFold > depth + turn - 1e-3 && fromFold < 2.0 * depth - 1e-3 ? 1 : -1;
-                if (layer < 0) continue;
-                double behind = 1e9;
-                for (std::size_t j = 1; j < visible; ++j)
-                    behind = std::min(behind, fromSegment(cloth.positions()[panel][i], cloth.positions()[panel][face[j - 1].second], cloth.positions()[panel][face[j].second]));
-                ++inLayer[layer];
-                nearestLayer[layer] = std::min(nearestLayer[layer], behind);
-                furthestLayer[layer] = std::max(furthestLayer[layer], behind);
+            for (std::size_t other = 1; other < mesh.panels.size(); ++other) {
+                const std::optional<std::size_t> there = samePleat(other, flat.pleats[k]);
+                if (!there) continue;
+                for (const uint32_t i : hemOf(other)) {
+                    if (mesh.panels[other].pressedIn[i] != *there) continue;
+                    const double fromFold = std::abs(mesh.panels[other].points[i].x - lines.fold[2].x);
+                    const int layer = fromFold > turn - 1e-3 && fromFold < depth + 1e-3 ? 0 : fromFold > depth + turn - 1e-3 && fromFold < 2.0 * depth - 1e-3 ? 1 : -1;
+                    if (layer < 0) continue;
+                    double behind = 1e9;
+                    for (std::size_t j = 1; j < visible; ++j)
+                        behind = std::min(behind, fromSegment(cloth.positions()[other][i], cloth.positions()[panel][face[j - 1].second], cloth.positions()[panel][face[j].second]));
+                    ++inLayer[layer];
+                    nearestLayer[layer] = std::min(nearestLayer[layer], behind);
+                    furthestLayer[layer] = std::max(furthestLayer[layer], behind);
+                }
             }
         }
     }

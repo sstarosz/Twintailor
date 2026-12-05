@@ -531,9 +531,10 @@ Problem fitPleats(Pattern& pattern) {
                 hip = far = *met;
                 return;
             }
-            // A hip point on the outline, where a hem was cut at the hip line, is where the line ends.
+            // A hip point on the outline, where a hem was cut at the hip line, is where the line ends; a line a cut
+            // runs along lies on the outline all the way.
             const std::optional<Vec2> met = firstMet(hip, inward);
-            far = met && encloses(pattern, (hip + *met) * 0.5) ? *met : hip;
+            far = met && (encloses(pattern, (hip + *met) * 0.5) || locate(pattern, (hip + *met) * 0.5)) ? *met : hip;
         };
         // A line another panel has, past a cut through the pleat, stays as it was.
         Vec2 middleHip = (pleat.hipStart + pleat.hipEnd) * 0.5;
