@@ -173,10 +173,16 @@ std::vector<EdgeSpan> foldedAway(const Pattern& pattern, const Edge& edge) {
         const Vec2 along = normalized(pleat.end - pleat.start);
         // Where a later layer shaped the side across, as a curved or slanted hem, the stretch between
         // where the pleat's outer lines end on it.
+        // A piece of a trued hem lies wholly between them.
         if (!straight || std::abs(cross(normalized(b - a), along)) > 1e-6) {
-            if (!onIt(pleat.farStart) || !onIt(pleat.farEnd)) continue;
-            const double atStart = fractionAlong(pattern, edge, pleat.farStart), atEnd = fractionAlong(pattern, edge, pleat.farEnd);
-            if (std::abs(atEnd - atStart) > 1e-9) spans.push_back({std::min(atStart, atEnd), std::max(atStart, atEnd)});
+            const double farWide = dot(pleat.farEnd - pleat.farStart, along);
+            const auto between = [&](Vec2 p) { return dot(p - pleat.farStart, along) > -1e-5 && dot(p - pleat.farStart, along) < farWide + 1e-5; };
+            if (onIt(pleat.farStart) && onIt(pleat.farEnd)) {
+                const double atStart = fractionAlong(pattern, edge, pleat.farStart), atEnd = fractionAlong(pattern, edge, pleat.farEnd);
+                if (std::abs(atEnd - atStart) > 1e-9) spans.push_back({std::min(atStart, atEnd), std::max(atStart, atEnd)});
+            } else if (farWide > outline::tolerance && between(a) && between(b) && (onIt(pleat.farStart) || onIt(pleat.farEnd) || onIt(pleat.farMiddle))) {
+                spans.push_back({0.0, 1.0});
+            }
             continue;
         }
         // The edge lies along the pleat, on the pleated edge's line or on the side across, where the

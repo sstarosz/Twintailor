@@ -1616,19 +1616,36 @@ TEST_CASE("pleats are mirrored and flipped with their panel, and a cut keeps tho
     EXPECT_NEAR((result[shorter].pleats[0].farStart.y), (10.0), "a cut across the pleats shortens their lines to it");
 }
 
+// Whether an edge is `hem`, or a piece truing made of it.
+static bool pieceOf(const EdgeRef& edge, const EdgeRef& hem) {
+    if (edge.op != hem.op || edge.role != hem.role || edge.via.size() < hem.via.size()) return false;
+    for (std::size_t i = 0; i < edge.via.size(); ++i)
+        if (edge.via[i] != (i < hem.via.size() ? hem.via[i] : hem.op)) return false;
+    return true;
+}
+
+// Whether the place on the outline nearest a point is on `hem` and folded away by the pleats.
+static bool foldedAwayAt(const Pattern& pattern, const EdgeRef& hem, Vec2 point) {
+    const std::optional<OutlinePoint> on = nearestOnOutline(pattern, point);
+    if (!on || !pieceOf(on->edge, hem)) return false;
+    const double at = fractionAlong(pattern, pattern.edge(on->edge), on->position);
+    return std::ranges::any_of(foldedAway(pattern, pattern.edge(on->edge)), [&](const EdgeSpan& span) { return at > span.from - 1e-9 && at < span.to + 1e-9; });
+}
+
 // Whether every line of a pattern's pleats runs inside it, square to the top below the hip line,
-// and ends on `hem`, which folds away a stretch for each pleat.
+// and ends on `hem` (or a piece of it), which folds away the stretch between each pleat's lines.
 static bool pleatLinesEndOn(const Pattern& pattern, const EdgeRef& hem) {
     if (pattern.pleats.empty()) return false;
     for (const Pleat& pleat : pattern.pleats) {
         const PleatLines lines = linesOf(pleat);
         for (const std::array<Vec2, 3>& line : {lines.fold, lines.inner, lines.laidOn}) {
             const std::optional<OutlinePoint> end = nearestOnOutline(pattern, line[2]);
-            if (!end || end->edge != hem || length(end->position - line[2]) > 1e-6) return false;
+            if (!end || !pieceOf(end->edge, hem) || length(end->position - line[2]) > 1e-6) return false;
             if (std::abs(line[2].x - line[1].x) > 1e-9 || !encloses(pattern, (line[1] + line[2]) * 0.5)) return false;
         }
+        if (!foldedAwayAt(pattern, hem, (pleat.farStart + pleat.farMiddle) * 0.5) || !foldedAwayAt(pattern, hem, (pleat.farMiddle + pleat.farEnd) * 0.5)) return false;
     }
-    return foldedAway(pattern, pattern.edge(hem)).size() == pattern.pleats.size();
+    return true;
 }
 
 TEST_CASE("pleats follow a cut, a curve or a length set after them: every pleat line ends on the outline")
@@ -1659,6 +1676,47 @@ TEST_CASE("pleats follow a cut, a curve or a length set after them: every pleat 
     const OpRef<SetLength> side = doc.add(panel, SetLength{.edge = rect.right(), .length = 15_cm, .keeping = SetLength::Keeping::End});
     REQUIRE(!failed(side.id));
     EXPECT((pleatLinesEndOn(evaluate(doc)[panel], rect.bottom())), "with the side made shorter from the hem, every pleat line ends on the hem");
+}
+
+// #308
+TEST_CASE("a hem cut or curved after pressed pleats is trued: with the pleats folded it is one line, and every layer of a pleat ends on it")
+{
+    // 24 cm wide and 20 cm high, two pleats 3 cm deep fitted to 30 cm 8 cm down: below the hip line each
+    // pleat is 3 cm wide, and the hem is cut from 5 cm up on the left to 10 cm up on the right.
+    Document doc;
+    const PanelId panel = doc.add(Panel{.name = "skirt"});
+    const OpRef<Rect> rect = doc.add(panel, Rect{.width = 24_cm, .height = 20_cm});
+    doc.add(panel, Pleats{.edge = rect.top(), .count = 2, .depth = 3_cm, .hipDown = 8_cm, .hipWidth = 30_cm});
+    EXPECT((evaluate(doc)[panel].edges.size() == 4), "a straight hem across is left one edge");
+    const LineOnEdges slant = lineOnEdges(doc, panel, {rect.left(), 0.75}, {rect.right(), 0.5});
+    const OpRef<Cut> cut = doc.add(panel, Cut{.along = slant.line, .keep = Cut::Side::Left});
+    const Result result = evaluate(doc);
+    REQUIRE(result.ok());
+    const Pattern& skirt = result[panel];
+    REQUIRE(skirt.pleats.size() == 2);
+
+    // Folded, a place moves back along the edge by the width of each pleat before it.
+    const Vec2 along = normalized(skirt.pleats[0].end - skirt.pleats[0].start);
+    const double wide = dot(skirt.pleats[0].hipEnd - skirt.pleats[0].hipStart, along);
+    const auto folded = [&](Vec2 p, double before) { return Vec2{dot(p, along) - before * wide, p.y}; };
+    std::vector<Vec2> hem{folded(skirt.position(slant.first.corner()), 0.0), folded(skirt.position(slant.second.corner()), 0.0)};
+    for (Vec2& end : hem)
+        for (const Pleat& pleat : skirt.pleats)
+            if (dot(pleat.hipEnd, along) <= end.x + 1e-9) end.x -= wide;
+    for (std::size_t k = 0; k < skirt.pleats.size(); ++k) hem.push_back(folded(skirt.pleats[k].farStart, static_cast<double>(k)));
+    double off = 0.0;
+    for (const Vec2 p : hem) off = std::max(off, std::abs(cross(normalized(hem[1] - hem[0]), p - hem[0])));
+    EXPECT(off < 1e-6, "folded, the cut hem is one straight line from side to side, through where each pleat's fold ends");
+    for (const Pleat& pleat : skirt.pleats) EXPECT_NEAR((pleat.farStart.y), (pleat.farEnd.y), "a pleat's visible fold and the line it is laid on end together");
+    EXPECT((std::abs(skirt.pleats[0].farMiddle.y - skirt.pleats[0].farStart.y) > 0.1), "the layer under the face ends lower or higher than the fold: the flat hem zigzags");
+    EXPECT_NEAR((length(skirt.position(slant.first.corner()) - skirt.position(rect.topLeft()))), (15.0), "the left side keeps the length the cut gave it");
+    EXPECT_NEAR((length(skirt.position(slant.second.corner()) - skirt.position(rect.topRight()))), (10.0), "and so does the right: what is sewn to them still fits");
+    EXPECT(pleatLinesEndOn(skirt, cut.edge()), "every pleat line ends on the trued hem, which folds away the stretch between them");
+    for (const OpId op : {OpId(cut), OpId(slant.line), OpId(slant.first), OpId(slant.second)}) doc.remove(op);
+
+    doc.add(panel, Curve{.edge = rect.bottom(), .bulge = 3_cm});
+    const Pattern curved = evaluate(doc)[panel];
+    for (const Pleat& pleat : curved.pleats) EXPECT_NEAR((pleat.farStart.y), (pleat.farEnd.y), "on a hem curved after them too");
 }
 
 TEST_CASE("a layer after the pleats that moves their edge is refused, and says to put it above the Pleats layer")

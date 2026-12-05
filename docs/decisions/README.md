@@ -91,3 +91,4 @@ Write "reason not recorded" rather than guessing one.
 | 0062 | [Play is an undo step](0062-play-is-an-undo-step.md) | 3 December 2026 |
 | 0063 | [A seam is sewn straight unless turned](0063-a-seam-is-sewn-straight-unless-turned.md) | 3 December 2026 |
 | 0064 | [Pleats widen a panel along a straight edge](0064-pleats-widen-a-panel-along-a-straight-edge.md) | 4 December 2026 |
+| 0065 | [A hem shaped after pressed pleats is trued](0065-a-hem-shaped-after-pressed-pleats-is-trued.md) | 5 December 2026 |

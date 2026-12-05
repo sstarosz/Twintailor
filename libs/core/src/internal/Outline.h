@@ -64,7 +64,9 @@ void keepLinesInside(Pattern& pattern);
 
 // Fits the pleats' lines to the outline as it is after a later layer: each runs
 // from the pleated edge to its hip point, or ends where it meets the outline
-// before it, and from there square to the edge to the first edge it meets. Fails
+// before it, and from there square to the edge to the first edge it meets. A hem
+// shaped across pressed pleats is trued first: with the pleats folded it is the
+// line or arc between its ends, and every layer of a pleat ends on it. Fails
 // when a pleat's stretch of edge is no longer on the outline: the layer moved the
 // pleated edge, which the pleats cannot follow.
 Problem fitPleats(Pattern& pattern);

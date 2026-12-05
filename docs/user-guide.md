@@ -179,7 +179,9 @@ length. With no edge selected, Measure is the tape for the body (above).
   same numbers, which can be formulas, and the kind. Each pleat runs straight across the panel to
   the side across, which must be a straight edge parallel to the pleated one. Layers after the Pleats
   layer can still shape the panel: a hem cut on a slant or curved, or a side made shorter at the hem, and each
-  pleat's lines run on to the new hem. A layer after them that would move the pleated edge is refused,
+  pleat's lines run on to the new hem. With a hip line the hem is trued, as a pattern maker does with the
+  pleats folded: worn, it is the line you drew from side to side, and every layer of a pleat ends on it,
+  so on the table the hem zigzags across each pleat. A layer after them that would move the pleated edge is refused,
   and says to put it above the Pleats layer. A seam on the pleated
   edge sews only what shows: a 66 cm waistband sews to two pleated tops of 33 cm each, every pleat
   folded at the seam.
