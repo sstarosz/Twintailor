@@ -21,10 +21,13 @@ std::vector<Vec2> edgePoints(const Pattern& pattern, const Edge& edge, double to
 
 // An internal line as points from its start to its end, both included: its two ends
 // when it is straight, an arc broken into straight pieces no further than `tolerance`
-// from the true curve when it bulges.
+// from the true curve when it bulges. A line trued across pressed pleats is where it
+// lies on the flat panel (InternalLine::flat), its arcs in pieces 0.01 cm close.
 std::vector<Vec2> linePoints(const InternalLine& line, double tolerance = 0.01_cm);
 
-// The point `t` of the way along an internal line (0 its start, 1 its end), on the line itself.
+// The point `t` of the way along an internal line (0 its start, 1 its end), on the line
+// as drawn: on a trued line, that is the line worn, near where it zigzags on the flat
+// panel. A handle there bends the line as drawn.
 Vec2 pointOnLine(const InternalLine& line, double t);
 
 // The point halfway along an edge, on the edge itself.

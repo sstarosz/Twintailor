@@ -63,7 +63,10 @@ inline Pattern placedOnTable(const Pattern& own, double angle, Vec2 place) {
         if (e.cubic) e.cubic->control1 = moved(e.cubic->control1), e.cubic->control2 = moved(e.cubic->control2);
     }
     for (InnerPoint& point : pattern.points) point.position = moved(point.position);
-    for (InternalLine& line : pattern.lines) line.start = moved(line.start), line.end = moved(line.end);
+    for (InternalLine& line : pattern.lines) {
+        line.start = moved(line.start), line.end = moved(line.end);
+        for (Vec2& p : line.flat) p = moved(p);
+    }
     for (SymmetryAxis& axis : pattern.axes) axis.start = moved(axis.start), axis.end = moved(axis.end);
     for (Pleat& pleat : pattern.pleats)
         pleat.start = moved(pleat.start), pleat.end = moved(pleat.end), pleat.hipStart = moved(pleat.hipStart), pleat.hipEnd = moved(pleat.hipEnd), pleat.farStart = moved(pleat.farStart), pleat.farEnd = moved(pleat.farEnd), pleat.farMiddle = moved(pleat.farMiddle);

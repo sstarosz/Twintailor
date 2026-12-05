@@ -34,6 +34,7 @@ void forEachPoint(Pattern& pattern, const Visit& visit) {
     for (InternalLine& line : pattern.lines) {
         visit(line.start);
         visit(line.end);
+        for (Vec2& p : line.flat) visit(p);
     }
     for (SymmetryAxis& axis : pattern.axes) {
         visit(axis.start);
@@ -70,6 +71,12 @@ void keepLinesInside(Pattern& pattern);
 // when a pleat's stretch of edge is no longer on the outline: the layer moved the
 // pleated edge, which the pleats cannot follow.
 Problem fitPleats(Pattern& pattern);
+
+// Trues each internal line across pressed pleats, as a hem is: one that crosses
+// their lines below the hip line gets `flat`, the line on the flat panel whose
+// layers, folded, lie on the line as drawn. Every other line's `flat` is emptied.
+// For once a panel's layers have all been applied: they work on the drawn line.
+void trueTheLines(Pattern& pattern);
 
 // A corner (its index in pattern.vertices) and how far to move it.
 struct CornerMove {

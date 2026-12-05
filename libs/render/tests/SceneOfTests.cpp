@@ -542,6 +542,47 @@ TEST_CASE("the hip line of pleats is drawn on the cloth of its selected panel, a
     EXPECT(hipLines(without, {.selected = same, .body = false}).empty(), "a hip line 0 cm down is none, and is not drawn");
 }
 
+// #228
+TEST_CASE("the lines drawn in the selected panel are drawn on its cloth: one trued across pressed pleats lies straight on the folded face, as it was drawn")
+{
+    // 24 cm wide and 20 cm high, two pleats 3 cm deep fitted to 30 cm 8 cm down, at y = 12: a ribbon's line
+    // from 5 cm up on the left to 10 cm up on the right.
+    Document doc;
+    const PanelId panel = doc.add(Panel{.name = "skirt"});
+    const OpRef<Rect> rect = doc.add(panel, Rect{.width = 24_cm, .height = 20_cm});
+    doc.add(panel, Pleats{.edge = rect.top(), .count = 2, .depth = 3_cm, .hipDown = 8_cm, .hipWidth = 30_cm});
+    doc.add(panel, LineBetween{.from = rect.topLeft(), .fromOffset = {0_cm, -15_cm}, .to = rect.topRight(), .toOffset = {0_cm, -10_cm}});
+    doc.arrange(panel, Arrangement{.placed = true, .at = {0, 100, 0}});
+    session::Session session(doc, session::Threading::OneStepPerAdvance);
+    session.update();
+    const auto drawnLines = [&](const SceneOptions& options) {
+        std::vector<Lines> found;
+        for (const Lines& lines : sceneOf(session, options).lines)
+            if (lines.colour.red > 0.3F && lines.colour.red < 0.4F && lines.colour.blue < 0.5F) found.push_back(lines);  // grey
+        return found;
+    };
+    EXPECT(drawnLines({.body = false}).empty(), "not while its panel is not selected");
+    const std::vector<Lines> drawn = drawnLines({.selected = panel, .body = false});
+    REQUIRE(drawn.size() == 1);
+    REQUIRE(drawn[0].points.size() >= 2);
+    EXPECT(drawn[0].lift > 0.0F, "drawn a little nearer than the cloth, so that the cloth does not hide it");
+
+    // The panel stands upright with its pleats folded, as it starts: the line is straight along the face, from
+    // side to side of the folded cloth, 5 cm higher at one end than at the other.
+    Point lowest = drawn[0].points[0], highest = lowest;
+    float left = 1e9F, right = -1e9F;
+    for (const Point& p : drawn[0].points) {
+        if (p.y < lowest.y) lowest = p;
+        if (p.y > highest.y) highest = p;
+        left = std::min(left, p.x), right = std::max(right, p.x);
+    }
+    const float run = highest.x - lowest.x, rise = highest.y - lowest.y;
+    float off = 0.0F;
+    for (const Point& p : drawn[0].points) off = std::max(off, std::abs((p.x - lowest.x) * rise - (p.y - lowest.y) * run) / std::hypot(run, rise));
+    EXPECT(off < 0.01F, "every piece lies on one straight line: the layers under the face are folded away, and the face is marked straight");
+    EXPECT((std::abs(rise - 5.0F) < 0.01F && std::abs(right - left - 30.0F) < 0.05F), "from side to side, as wide as the panel is folded, rising 5 cm");
+}
+
 TEST_CASE("an open seam joins each particle to the one it is sewn to, so that a twisted seam's lines cross")
 {
     // Two squares side by side, sewn by the edges that face each other.

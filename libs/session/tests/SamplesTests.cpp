@@ -1,8 +1,10 @@
 // Unit tests of Samples.cpp: what every sample holds, so that it can be worked on.
 
+#include <algorithm>
 #include <cmath>
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include <catch2/catch_test_macros.hpp>
@@ -76,27 +78,30 @@ TEST_CASE("the pleated skirt sample: each half is half the waist with its pleats
            "a 66 cm waist gives a 66 cm band and halves of 105 cm, the back following the front's formulas");
 }
 
+// How far under the top each side of a skirt half ends: the lowest point at its left and at its right.
+struct Sides {
+    double left = 0.0, right = 0.0;
+};
+
+static Sides sidesOf(const Pattern& pattern) {
+    const Bounds box = bounds(pattern).value();
+    Sides sides;
+    for (const Edge& edge : pattern.edges)
+        for (const Vec2 p : edgePoints(pattern, edge)) {
+            if (std::abs(p.x - box.min.x) < 1e-6) sides.left = std::max(sides.left, box.max.y - p.y);
+            if (std::abs(p.x - box.max.x) < 1e-6) sides.right = std::max(sides.right, box.max.y - p.y);
+        }
+    return sides;
+}
+
+static bool near(double a, double b) { return std::abs(a - b) < 1e-6; }
+
 // #228
 TEST_CASE("the pleated skirt sample's hem slants round the body after its pleats: 37.5 cm long at the wearer's right side and 42.5 cm at the left, trued across the pleats")
 {
     Document doc = session::samples()[10].build();
     const std::vector<PanelId> panels = doc.panels();
     REQUIRE(panels.size() == 3);
-    // How far under the top each side of a half ends: the lowest point at its left and at its right.
-    struct Sides {
-        double left = 0.0, right = 0.0;
-    };
-    const auto sidesOf = [&](const Pattern& pattern) {
-        const Bounds box = bounds(pattern).value();
-        Sides sides;
-        for (const Edge& edge : pattern.edges)
-            for (const Vec2 p : edgePoints(pattern, edge)) {
-                if (std::abs(p.x - box.min.x) < 1e-6) sides.left = std::max(sides.left, box.max.y - p.y);
-                if (std::abs(p.x - box.max.x) < 1e-6) sides.right = std::max(sides.right, box.max.y - p.y);
-            }
-        return sides;
-    };
-    const auto near = [](double a, double b) { return std::abs(a - b) < 1e-6; };
     const Result shapes = evaluate(doc);
     REQUIRE(shapes.ok());
     // The front's left side and the back's right side are the wearer's right.
@@ -124,3 +129,49 @@ TEST_CASE("the pleated skirt sample's hem slants round the body after its pleats
            "with hem_slant 0 the hem is straight, 40 cm long all round");
 }
 
+// #228
+TEST_CASE("the pleated skirt sample has a ribbon's two lines along its hem, 4 and 6 cm above it, trued across the pleats so that every layer of a pleat is marked where the ribbon goes over it")
+{
+    Document doc = session::samples()[10].build();
+    const std::vector<PanelId> panels = doc.panels();
+    REQUIRE(panels.size() == 3);
+    const auto set = [&](const char* name, double value) {
+        for (const Param parameter : doc.parameters())
+            if (doc.get(parameter).name == name) doc.set(parameter, value);
+    };
+    // Each half's ribbon lines, lower and upper, after its rectangle, pleats, hem line and cut.
+    const auto expectRibbon = [&](double lower, double upper, const std::string& when) {
+        const Result shapes = evaluate(doc);
+        REQUIRE(shapes.ok());
+        for (const PanelId half : {panels[1], panels[2]}) {
+            const Pattern& pattern = shapes[half];
+            const std::vector<OpId> layers = doc.operations(half);
+            REQUIRE(layers.size() == 6);
+            const Sides hem = sidesOf(pattern);
+            const double top = bounds(pattern).value().max.y;
+            for (const auto& [layer, above] : {std::pair{layers[4], lower}, std::pair{layers[5], upper}}) {
+                const InternalLine& line = pattern.line(OpRef<LineBetween>(layer).line());
+                EXPECT((near(hem.left - (top - line.start.y), above) && near(hem.right - (top - line.end.y), above)),
+                       "a ribbon line is " + std::to_string(above) + " cm above the hem at both sides" + when);
+                REQUIRE(!line.flat.empty());
+                // How high the flat line is where it meets one of a pleat's lines below the hip line.
+                const auto heightAt = [&](double x) {
+                    std::optional<double> y;
+                    for (const Vec2 p : line.flat)
+                        if (std::abs(p.x - x) < 1e-6) y = p.y;
+                    return y;
+                };
+                for (const Pleat& pleat : pattern.pleats) {
+                    const PleatLines lines = linesOf(pleat);
+                    const std::optional<double> fold = heightAt(lines.fold[2].x), laidOn = heightAt(lines.laidOn[2].x);
+                    EXPECT((fold && laidOn && near(*fold, *laidOn)), "it is trued: a pleat's fold and the line it is laid on are marked as high" + when);
+                }
+            }
+        }
+    };
+    expectRibbon(4.0, 6.0, "");
+    set("ribbon_height", 5.0);
+    set("ribbon_width", 3.0);
+    set("hem_slant", 4.0);
+    expectRibbon(5.0, 8.0, ", with ribbon_height 5 cm, ribbon_width 3 cm and hem_slant 4 cm");
+}

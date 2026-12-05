@@ -38,6 +38,8 @@ constexpr Colour tapeTextColour{1.0F, 1.0F, 1.0F};
 constexpr float tapeWidth = 3.5F, litTapeWidth = 5.5F;
 constexpr Colour hipLineColour{0.22F, 0.77F, 0.73F};  // the table's teal of a line a formula drives
 constexpr float hipLineWidth = 2.5F;
+constexpr Colour drawnLineColour{0.36F, 0.38F, 0.43F};  // the table's grey of a line drawn in a panel, deeper: it is seen against pale cloth
+constexpr float drawnLineWidth = 2.0F;
 constexpr float threadWidth = 1.0F;                              // the lines from each particle to the one it is sewn to: thin, so a cross reads
 constexpr float threadAlpha = 0.75F;                             // many lie close together: a little of what is behind shows
 constexpr float seamLift = 0.5F;                             // cm
@@ -213,11 +215,12 @@ void addSeams(Scene& scene, const session::Session& session, const SceneOptions&
     for (Lines& lines : selected) scene.lines.push_back(std::move(lines));
 }
 
-// The hip lines of the selected panel's pleats (hipLinesOf), on the cloth as it is now, in the table's teal. The
-// cloth has no particles along a hip line: each piece of it that crosses a triangle of the flat panel is drawn
-// where the cloth has that triangle. The cloth a pressed pleat hides is left out, so that the line runs along
-// the face, closed over each pleat.
-void addHipLines(Scene& scene, const session::Session& session, const SceneOptions& options) {
+// The selected panel's lines on the cloth as it is now: the hip lines of its pleats (hipLinesOf) in the table's
+// teal, and the lines drawn inside it in grey. The cloth has no particles along a line: each piece of it that
+// crosses a triangle of the flat panel is drawn where the cloth has that triangle. The cloth a pressed pleat
+// hides is left out, so that a line runs along the face, closed over each pleat; a line trued across the pleats
+// then lies on the face as it was drawn.
+void addPanelLines(Scene& scene, const session::Session& session, const SceneOptions& options) {
     if (!options.selected || !session.panelShown(*options.selected)) return;
     const sim::ClothMesh& mesh = session.shownMesh();
     const sim::Placement& positions = session.shownPositions();
@@ -227,9 +230,9 @@ void addHipLines(Scene& scene, const session::Session& session, const SceneOptio
     const auto i = static_cast<std::size_t>(panel - mesh.panels.data());
     if (i >= positions.size() || positions[i].size() != panel->points.size()) return;
     const std::vector<Vec3>& placed = positions[i];
-    Lines lines{.points = {}, .colour = hipLineColour, .width = hipLineWidth * static_cast<float>(options.pixel), .lift = seamLift};
-    for (const HipLine& hips : hipLinesOf(shape->pattern)) {
-        const Vec2 way = hips.to - hips.from;
+    // The pieces of the flat line from `from` to `to`, two points each, where the cloth has them.
+    const auto onCloth = [&](Vec2 from, Vec2 to, std::vector<Point>& points) {
+        const Vec2 way = to - from;
         for (const auto& t : panel->triangles) {
             if (panel->covered(t)) continue;
             const std::array<Vec2, 3> corner{panel->points[t[0]], panel->points[t[1]], panel->points[t[2]]};
@@ -239,7 +242,7 @@ void addHipLines(Scene& scene, const session::Session& session, const SceneOptio
             double low = 0.0, high = 1.0;
             for (int s = 0; s < 3 && low < high; ++s) {
                 const Vec2 a = corner[s], side = corner[(s + 1) % 3] - a;
-                const double at = cross(side, hips.from - a) * area, rate = cross(side, way) * area;
+                const double at = cross(side, from - a) * area, rate = cross(side, way) * area;
                 if (std::abs(rate) < 1e-12) {
                     if (at < 0.0) high = low;
                 } else if (rate > 0.0) low = std::max(low, -at / rate);
@@ -247,15 +250,23 @@ void addHipLines(Scene& scene, const session::Session& session, const SceneOptio
             }
             if (high - low < 1e-9) continue;
             // A spot of the flat triangle, where the cloth has it.
-            const auto onCloth = [&](double share) {
-                const Vec2 p = hips.from + way * share;
+            const auto spot = [&](double share) {
+                const Vec2 p = from + way * share;
                 const double u = cross(corner[2] - corner[1], p - corner[1]) / area, v = cross(corner[0] - corner[2], p - corner[2]) / area;
                 return pointOf(placed[t[0]] * u + placed[t[1]] * v + placed[t[2]] * (1.0 - u - v));
             };
-            lines.points.insert(lines.points.end(), {onCloth(low), onCloth(high)});
+            points.insert(points.end(), {spot(low), spot(high)});
         }
+    };
+    Lines hips{.points = {}, .colour = hipLineColour, .width = hipLineWidth * static_cast<float>(options.pixel), .lift = seamLift};
+    for (const HipLine& hip : hipLinesOf(shape->pattern)) onCloth(hip.from, hip.to, hips.points);
+    if (!hips.points.empty()) scene.lines.push_back(std::move(hips));
+    Lines drawn{.points = {}, .colour = drawnLineColour, .width = drawnLineWidth * static_cast<float>(options.pixel), .lift = seamLift};
+    for (const InternalLine& line : shape->pattern.lines) {
+        const std::vector<Vec2> along = linePoints(line);
+        for (std::size_t k = 0; k + 1 < along.size(); ++k) onCloth(along[k], along[k + 1], drawn.points);
     }
-    if (!lines.points.empty()) scene.lines.push_back(std::move(lines));
+    if (!drawn.points.empty()) scene.lines.push_back(std::move(drawn));
 }
 
 // The tape of a measurement on the body, worked out once and kept.
@@ -509,7 +520,7 @@ Scene sceneOf(const session::Session& session, const SceneOptions& options, Body
     if (options.floorGrid) addFloor(scene);
     if (!wire.points.empty()) scene.lines.push_back(std::move(wire));
     addSeams(scene, session, options);
-    addHipLines(scene, session, options);
+    addPanelLines(scene, session, options);
     if (options.sewing) addSewing(scene, session, *options.sewing, static_cast<float>(options.pixel));
     // On the avatar's body only, which a body being chosen is not.
     if (shown && !session.previewingBody()) addTapes(scene, session, options, kept);
