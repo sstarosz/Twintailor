@@ -219,7 +219,6 @@ private:
     // How much thicker the cloth is than what its particles' distance apart holds: a new document's fabric.
     double thickerThanHeld() const { return thickness_ - Fabric{}.thickness; }
     void liftPlacedPanels(double floor);  // those put under the floor since the last step
-    void putOutside(const DistanceField& field, Vec3& at, double distance) const;  // at least `distance` out
     void share(std::vector<Link>& links, double compliance, double stepSquared) const;
     void solve(const std::vector<Link>& links);
     void pressPleats();  // what is hidden in pressed pleats goes under its face

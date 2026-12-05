@@ -28,6 +28,16 @@ constexpr double restingWithin = 0.05;  // cm: resting cloth comes no further th
 constexpr int mostWaysOut = 32;         // tries to bring a particle from deep inside the body out of it
 constexpr double layersPressed = 3.0;   // a pressed pleat: its face and the two layers under it bend together
 
+// A point put at least `distance` out of the body: straight out, and again where one way out leads only part of
+// the way.
+void putOutside(const DistanceField& field, Vec3& at, double distance) {
+    for (int tries = 0; tries < mostWaysOut; ++tries) {
+        const Contact contact = field.contact(at);
+        if (contact.distance >= distance - restingWithin) return;
+        at = at + contact.outward * (distance - contact.distance);
+    }
+}
+
 } // namespace
 
 // How a correction to a link is shared between its two ends: by their
@@ -107,15 +117,6 @@ void Cloth::liftPlacedPanels(double floor) {
         if (!thread.holds || gap <= std::max(thread.left, closedWithin)) continue;
         thread.left = gap;
         sewAgain();
-    }
-}
-
-// Straight out, and again where one way out leads only part of the way.
-void Cloth::putOutside(const DistanceField& field, Vec3& at, double distance) const {
-    for (int tries = 0; tries < mostWaysOut; ++tries) {
-        const Contact contact = field.contact(at);
-        if (contact.distance >= distance - restingWithin) return;
-        at = at + contact.outward * (distance - contact.distance);
     }
 }
 
