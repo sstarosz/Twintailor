@@ -102,8 +102,10 @@ Result evaluate(const Document& doc);
 
 // The pieces of edges a stretch passes on its panel's outline, in the order it
 // walks them; pieces of no length are left out unless there is nothing else.
-// Empty if an end is not on the outline. The Sew tool shows a stretch with it
-// before there is a seam.
+// An end on a piece of an edge that is gone moves to what is left of that edge,
+// so a seam sews what is left of an edge a cut made shorter. Empty if nothing of
+// an end's edge is on the outline. The Sew tool shows a stretch with it before
+// there is a seam.
 std::vector<SewnPart> partsOf(const Pattern& pattern, const SeamStretch& stretch);
 
 // A panel's outline as it is just before one of its operations runs: what

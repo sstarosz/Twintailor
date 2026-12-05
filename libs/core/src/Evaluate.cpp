@@ -596,9 +596,33 @@ const Pattern& Result::operator[](PanelId panel) const {
 
 std::vector<SewnPart> partsOf(const Pattern& pattern, const SeamStretch& stretch) {
     const auto indexOf = [&](const EdgeRef& edge) { return static_cast<std::size_t>(std::ranges::find(pattern.edges, edge, &Edge::name) - pattern.edges.begin()); };
-    const std::size_t count = pattern.edges.size(), first = indexOf(stretch.from.edge), last = indexOf(stretch.to.edge);
+    const std::size_t count = pattern.edges.size();
+    std::size_t first = indexOf(stretch.from.edge), last = indexOf(stretch.to.edge);
+    double from = std::clamp(stretch.from.at, 0.0, 1.0), to = std::clamp(stretch.to.at, 0.0, 1.0);
+    // A stretch whose end is on a piece of an edge that is gone, such as the piece a cut took away after a corner
+    // split the edge, sews what is left of that edge: the pieces of one edge are named after it, with the layers
+    // that split it added. That end moves to the far end of the pieces left, the first met walking from the other
+    // end towards it.
+    const auto pieceOf = [](const EdgeRef& piece, const EdgeRef& edge) {
+        const std::size_t shared = std::min(piece.via.size(), edge.via.size());
+        return piece.op == edge.op && piece.role == edge.role && std::equal(piece.via.begin(), piece.via.begin() + static_cast<std::ptrdiff_t>(shared), edge.via.begin());
+    };
+    const auto step = [&](std::size_t i, bool walking) { return walking == stretch.forwards ? (i + 1) % count : (i + count - 1) % count; };
+    const auto farthestPiece = [&](std::size_t i, const EdgeRef& edge, bool walking) {
+        std::size_t found = count;
+        for (std::size_t n = 0; n < count; ++n, i = step(i, walking)) {
+            if (pieceOf(pattern.edges[i].name, edge)) found = i;
+            else if (found != count) break;
+        }
+        return found;
+    };
+    if (first == count && count > 0) {
+        const auto any = std::ranges::find_if(pattern.edges, [&](const Edge& e) { return pieceOf(e.name, stretch.from.edge); });
+        const std::size_t start = last != count ? last : static_cast<std::size_t>(any - pattern.edges.begin());
+        if (start != count) first = farthestPiece(start, stretch.from.edge, false), from = stretch.forwards ? 0.0 : 1.0;
+    }
+    if (last == count && first != count) last = farthestPiece(first, stretch.to.edge, true), to = stretch.forwards ? 1.0 : 0.0;
     if (first == count || last == count || pattern.edges[first].seam || pattern.edges[last].seam) return {};
-    const double from = std::clamp(stretch.from.at, 0.0, 1.0), to = std::clamp(stretch.to.at, 0.0, 1.0);
     std::vector<SewnPart> parts;
     // What pleats fold away is not sewn: the parts on either side of it meet one place of the other side.
     const auto add = [&](std::size_t i, double start, double end) {

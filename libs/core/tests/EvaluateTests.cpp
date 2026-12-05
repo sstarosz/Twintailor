@@ -769,6 +769,34 @@ TEST_CASE("seams follow their edges")
     EXPECT((doc.seams().empty()), "removing a panel removes its seams");
 }
 
+// #308
+TEST_CASE("a seam whose end is on the piece of an edge a cut took away sews what is left of the edge, and all of it with the cut off")
+{
+    Document doc;
+    const PanelId panel = doc.add(Panel{.name = "panel"});
+    const OpRef<Rect> rect = doc.add(panel, Rect{.width = 20_cm, .height = 10_cm});
+    const PanelId other = doc.add(Panel{.name = "other"});
+    const OpRef<Rect> otherRect = doc.add(other, Rect{.width = 20_cm, .height = 10_cm});
+    // A corner 4 cm up each side splits it, and each side's seam sews both pieces, as the table makes it.
+    const OpRef<AddPoint> onRight = doc.add(panel, AddPoint{.at = {rect.right(), 0.4}});
+    const OpRef<AddPoint> onLeft = doc.add(panel, AddPoint{.at = {rect.left(), 0.6}});
+    const SeamId right = doc.add(Seam{.a = {{panel, {rect.right(), 0.0}, {onRight.after(rect.right()), 1.0}, true}}, .b = {SeamStretch::whole({other, otherRect.left()}, false)}});
+    const SeamId left = doc.add(Seam{.a = {SeamStretch::whole({other, otherRect.right()}, false)}, .b = {{panel, {rect.left(), 0.0}, {onLeft.after(rect.left()), 1.0}, true}}});
+    const OpRef<LineBetween> across = doc.add(panel, LineBetween{.from = onLeft.corner(), .to = onRight.corner()});
+    for (const Cut::Side keep : {Cut::Side::Left, Cut::Side::Right}) {
+        const OpRef<Cut> cut = doc.add(panel, Cut{.along = across.line(), .keep = keep});
+        Result r = evaluate(doc);
+        REQUIRE(r.ok());
+        const double kept = keep == Cut::Side::Left ? 6.0 : 4.0;
+        EXPECT((r[right].sewn() && r[left].sewn()), "the seams are not broken: each side's edge is still there, shorter");
+        EXPECT_NEAR((r[right].lengthA), (kept), "the right seam sews what is left of the right side");
+        EXPECT_NEAR((r[left].lengthB), (kept), "the left seam sews what is left of the left side");
+        doc.remove(OpId(cut));
+        r = evaluate(doc);
+        EXPECT((std::abs(r[right].lengthA - 10.0) < 1e-9 && std::abs(r[left].lengthB - 10.0) < 1e-9), "with the cut gone, each seam sews all of its side again");
+    }
+}
+
 namespace {
 
 // Whether the parts are these: the same edges, places and ways, and lengths to a hundredth of a millimetre.

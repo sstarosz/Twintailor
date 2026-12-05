@@ -222,7 +222,9 @@ length. With no edge selected, Measure is the tape for the body (above).
   says why.
 - **A broken seam**: when a step takes away an edge a seam sews, the seam's
   card in the Attribute Editor says "Broken", and pointing at it says why. The
-  seam comes back if the edge does.
+  seam comes back if the edge does. A step that only makes the edge shorter,
+  such as a cut across a side that a corner had split, leaves the seam sewing
+  what is left of it.
 
 ### Seams
 
