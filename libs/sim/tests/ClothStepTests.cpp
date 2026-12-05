@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <utility>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -171,4 +172,37 @@ TEST_CASE("cloth carried into the body is put outside it without being thrown ou
     std::printf("      inside the body: nearest %.2f cm, fastest %.1f cm/s\n", nearest, cloth.fastest());
     EXPECT(nearest > 0.25, "outside after one step");
     EXPECT(cloth.fastest() <= freeFall, "nowhere faster than free fall would make it");
+}
+
+// #315
+TEST_CASE("a thicker fabric bends less easily: hung over a bar, a 5 mm cloth folds round over a wider curve than a 1 mm one")
+{
+    // A strip 6 cm wide and 60 cm long laid across a bar 2 cm thick, 100 cm up, its middle on the bar.
+    const auto hung = [](double thickness) {
+        Document doc;
+        doc.set(Fabric{.thickness = thickness});
+        const PanelId panel = doc.add(Panel{.name = "strip"});
+        doc.add(panel, Rect{.width = 6_cm, .height = 60_cm});
+        doc.arrange(panel, Arrangement{.placed = true, .at = {0, 102, 0}, .tilt = 90});
+        const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = 2_cm});
+        const Body bar = bodyFrom(tests::limb({-15, 100, 0}, {15, 100, 0}, 1, 1, 24));
+        Cloth cloth(mesh, arranged(doc, mesh));
+        run(cloth, bar, 12.0);  // a stiff cloth swings a while before it hangs still
+        // How far apart its two sides hang, 10 cm under the bar.
+        double front = 0.0, back = 0.0;
+        int inFront = 0, behind = 0;
+        for (const Vec3& p : cloth.positions()[0]) {
+            if (std::abs(p.y - 90.0) > 1.0) continue;
+            if (p.z > 0.0) front += p.z, ++inFront;
+            else back += p.z, ++behind;
+        }
+        const double apart = inFront > 0 && behind > 0 ? front / inFront - back / behind : 0.0;
+        std::printf("      %.0f mm cloth over a bar: its sides %.2f cm apart 10 cm under it, fastest %.2f cm/s\n", 10 * thickness, apart, cloth.fastest());
+        return std::pair{apart, cloth.sound() && cloth.fastest() < 2.0};
+    };
+    const auto [cotton, cottonStill] = hung(0.1_cm);
+    const auto [wool, woolStill] = hung(0.5_cm);
+    EXPECT((cottonStill && woolStill), "both come to rest over the bar");
+    EXPECT(cotton > 1.0, "the cloth hangs round the bar, on both sides of it");
+    EXPECT(wool > cotton + 2.0, "the thicker cloth folds round over a wider curve: its sides hang further apart than the thinner one's, by more than its thickness");
 }

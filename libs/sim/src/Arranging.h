@@ -52,7 +52,7 @@ inline constexpr double onALine = 1e-4;  // cm: a point this near a pleat's line
 // as the pleat's cloth lets it be, and on to where the fold is laid on, which comes
 // forward to the face as the pleat opens. Pleats fitted to the hips by a hip line
 // are pressed shut all the way down, at each height as deep as they are there,
-// their layers `pressed` apart: as thick as the cloth is. What lies past a pleat closes
+// their layers `pressed` apart, as thick as the cloth is, and flat (acrossPressed). What lies past a pleat closes
 // up by as much as the pleat hides there. The last pleat is folded first, so each
 // earlier one finds the point where the flat panel has it.
 struct Laid {
@@ -60,6 +60,22 @@ struct Laid {
     double behind = 0.0;
 };
 Laid laidFolded(std::span<const Pleat> pleats, Vec2 flat, double gap, double pressed);
+
+// How the cloth of a pressed pleat `depth` deep lies across it, in layers `pressed` apart: from its visible
+// fold it turns round, half a circle as wide as the layers are apart, to lie flat one layer behind the
+// face; at the inner fold it turns round again, to lie flat two layers behind, and goes forward to where it
+// comes out under the fold. A pleat too shallow for that turns tighter, and one shallower than a layer has
+// its layers nearer.
+struct PressedFold {
+    double layer = 0.0;   // how far apart its layers lie
+    double radius = 0.0;  // of each turn's round
+    double turn = 0.0;    // how much cloth each turn takes
+    double flat = 0.0;    // how much lies flat in each layer
+};
+PressedFold pressedFold(double depth, double pressed);
+// Where the cloth `fromFold` along the pleat from its visible fold lies, as if its fold were at its start:
+// along the face (below zero back under it) and behind it (below zero).
+Vec2 acrossPressed(const PressedFold& fold, double fromFold);
 // cm: how far apart a pressed pleat's layers lie at least as the cloth is shown, so that each fold stands out
 // over the cloth under it as a pressed wool skirt's does; a thicker fabric's lie as far apart as it is thick.
 // The fold stands out two layers over the cloth that comes out under it, and what it hides fits between.

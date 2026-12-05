@@ -232,7 +232,8 @@ TEST_CASE("pleats fitted by a hip line stay pressed as the cloth hangs: the hidd
                 cloth.fastest(), 100 * worstStretch(mesh, at));
     EXPECT((cloth.sound()), "every position is still a number");
     EXPECT((shutWorst > 0.3 && shutWorst < 0.6), "each pleat is shut at the bottom: its fold lies over the line it is laid on, three layers of 1.5 mm out as it is shown");
-    EXPECT(std::abs(behindLeast - 1.5) < 0.2, "its inner fold is a pleat's depth in under the face");
+    // Its fold turns round, half a circle as wide as the layers are shown apart: 3.5 mm of the cloth's 1.5 cm.
+    EXPECT(std::abs(behindLeast - 1.15) < 0.15, "its inner fold is a pleat's depth in under the face, less the cloth its fold's round takes");
     EXPECT(std::abs(right - left - 30.0) < 1.0, "so the bottom is as wide as the hips are given");
     EXPECT(cloth.fastest() < 1.0, "and the cloth comes to rest");
 
@@ -267,6 +268,9 @@ TEST_CASE("what a pressed pleat hides is shown under the face as it is shown: se
     run(cloth, Body{}, 2.0);
     const std::vector<Vec3>& at = cloth.positions()[0];
     // Seen from the front, the way the folds stand out: each hidden particle the face is in front of is behind it.
+    // The fold's round, half a circle as wide as the layers are shown apart (2.25 mm), takes 3.5 mm of the cloth
+    // behind the fold: it stands out past the fold's line, the edge the fold shows.
+    constexpr double foldsRound = 0.36;
     const PleatLines first = linesOf(flat.pleats[0]);
     const Vec3 front = normalized(at[nearest(first.fold[1])] - at[nearest(first.laidOn[1])]);
     const Vec3 right = normalized(cross(Vec3{0.0, 1.0, 0.0}, front)), up = cross(front, right);
@@ -274,6 +278,8 @@ TEST_CASE("what a pressed pleat hides is shown under the face as it is shown: se
     std::size_t hidden = 0, inFront = 0;
     for (uint32_t h = 0; h < flat.points.size(); ++h) {
         if (!flat.pressedIn[h]) continue;
+        const PleatLines lines = linesOf(flat.pleats[*flat.pressedIn[h]]);
+        if (std::min(distanceToSegment(flat.points[h], lines.fold[0], lines.fold[1]), distanceToSegment(flat.points[h], lines.fold[1], lines.fold[2])) < foldsRound) continue;
         const Vec2 spot = seen(at[h]);
         for (const auto& t : flat.triangles) {
             if (flat.covered(t)) continue;
@@ -302,7 +308,7 @@ TEST_CASE("what a pressed pleat hides is shown under the face as it is shown: se
             }
     }
     std::printf("      %zu hidden particles under the face, %zu of them in front of it; under a fold %.2f cm behind it; at the pleated edge each fold %.2f cm from where it is laid on\n", hidden, inFront, turning, atTheEdge);
-    EXPECT((hidden > 20 && inFront == 0), "seen from the front, every hidden particle the face is over lies behind it");
+    EXPECT((hidden > 20 && inFront == 0), "seen from the front, every hidden particle the face is over lies behind it, but for the fold's round, the edge it shows");
     EXPECT((turning > 0.0 && turning < 0.45), "the cloth folds back under a fold within the three layers of 1.5 mm it stands out: between it and the cloth under it");
     EXPECT(atTheEdge < 0.15, "at the pleated edge a fold stands no further out than the cloth beside it");
 }
@@ -320,10 +326,11 @@ TEST_CASE("the cloth of a pressed pleat deeper than the face beside a side lies 
     const PanelMesh& flat = mesh.panels[0];
     const Cloth cloth(mesh, arranged(doc, mesh));  // laid flat, its pleats pressed: the face lies at one depth
     const std::vector<Vec3>& at = cloth.positions()[0];
-    // Across the panel, up it and out of it, as it is laid: narrower at the top, where its pleats are deeper.
+    // Across the panel at its top, up it and out of it, as it is laid: narrower at the top, where its pleats are deeper.
     const std::vector<uint32_t>& leftSide = flat.along(rect.left())->points;
     const std::vector<uint32_t>& rightSide = flat.along(rect.right())->points;
-    const Vec3 across = normalized(at[rightSide.front()] - at[leftSide.front()]);
+    const auto topOf = [&](const std::vector<uint32_t>& side) { return *std::ranges::max_element(side, {}, [&](uint32_t i) { return flat.points[i].y; }); };
+    const Vec3 across = normalized(at[topOf(rightSide)] - at[topOf(leftSide)]);
     const Vec3 out = normalized(cross(across, at[leftSide.back()] - at[leftSide.front()]));
     const Vec3 up = cross(out, across);
     // How far across a side is at a height: between the two of its particles round it, or at its nearer end.

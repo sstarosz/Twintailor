@@ -7,6 +7,7 @@
 #include <map>
 #include <limits>
 #include <optional>
+#include <set>
 #include <span>
 #include <utility>
 #include <vector>
@@ -173,6 +174,21 @@ Cloth::Cloth(const ClothMesh& mesh, const Placement& start, Behaviour behaviour)
         std::vector<std::pair<Vec2, Vec2>> outline;
         for (const auto& [side, far] : farCorner)
             if (far != none) outline.emplace_back(panel.points[side.first], panel.points[side.second]);
+        // The sides a pleat's hidden cloth could reach past: the outline but for the edges the pleats' lines
+        // end on, the side across, such as a hem, which the cloth hangs to however it is cut.
+        std::set<std::pair<uint32_t, uint32_t>> across;
+        for (const EdgeParticles& edge : panel.edges) {
+            const auto endOfALine = [&](uint32_t i) {
+                return std::ranges::any_of(panel.pleats, [&](const Pleat& pleat) {
+                    return std::ranges::any_of(std::array{pleat.farStart, pleat.farMiddle, pleat.farEnd}, [&](Vec2 end) { return length(panel.points[i] - end) < onALine; });
+                });
+            };
+            if (!pressing || std::ranges::none_of(edge.points, endOfALine)) continue;
+            for (std::size_t k = 1; k < edge.points.size(); ++k) across.insert(std::minmax(edge.points[k - 1], edge.points[k]));
+        }
+        std::vector<std::pair<Vec2, Vec2>> sides;
+        for (const auto& [side, far] : farCorner)
+            if (far != none && !across.contains(side)) sides.emplace_back(panel.points[side.first], panel.points[side.second]);
         // Where a hidden particle lies with its pleat folded: back under the face from the visible fold,
         // but no nearer the side than `clearOfTheSide`. A pleat deeper than the face between it and a side
         // would reach past the side seam, and the cloth sewn there bends in behind the face.
@@ -182,7 +198,7 @@ Cloth::Cloth(const ClothMesh& mesh, const Placement& start, Behaviour behaviour)
             const Vec2 away = panel.pleats[pleat].foldAtStart ? here.along * -1.0 : here.along;
             const Vec2 fold = panel.points[point] - here.along * here.from;  // folded, the pleat lies on its start's line
             const Vec2 flatFold = panel.pleats[pleat].foldAtStart ? fold : fold + here.along * here.wide;
-            if (const std::optional<double> room = firstMet(flatFold, away, outline)) {
+            if (const std::optional<double> room = firstMet(flatFold, away, sides)) {
                 const double past = dot(at - fold, away), most = std::max(*room - clearOfTheSide, 0.0);
                 if (past > most) at = at - away * (past - most);
             }
@@ -441,7 +457,7 @@ Vec3 Cloth::underFace(const Hidden& hidden) const {
     return at_[hidden.under[0]] * hidden.share[0] + at_[hidden.under[1]] * hidden.share[1] + at_[hidden.under[2]] * hidden.share[2];
 }
 
-void Cloth::show() {
+void Cloth::findFacing() {
     // Which way the cloth over pressed pleats faces at each of its particles: its triangles' normals, added up.
     std::ranges::fill(facing_, Vec3{});
     facing_.resize(at_.size());
@@ -449,6 +465,9 @@ void Cloth::show() {
         const Vec3 normal = cross(at_[t[1]] - at_[t[0]], at_[t[2]] - at_[t[0]]);
         for (const uint32_t corner : t) facing_[corner] = facing_[corner] + normal;
     }
+}
+
+void Cloth::show() {
     const auto shown = [&](uint32_t i) {
         const double size = length(facing_[i]);
         return lift_[i] == 0.0 || size < 1e-12 ? at_[i] : at_[i] + facing_[i] * (lift_[i] / size);
@@ -469,7 +488,7 @@ void Cloth::show() {
 }
 
 void Cloth::takeOffWhatIsShown() {
-    show();  // the way the cloth faces, as it is handed in
+    findFacing();  // the way the cloth faces, as it is handed in
     for (std::size_t i = 0; i < at_.size(); ++i) {
         const double size = length(facing_[i]);
         if (lift_[i] != 0.0 && size > 1e-12) at_[i] = at_[i] - facing_[i] * (lift_[i] / size);
@@ -479,9 +498,19 @@ void Cloth::takeOffWhatIsShown() {
 }
 
 void Cloth::pressPleats() {
+    findFacing();
     for (const Hidden& hidden : hiddenIn_) {
-        const Vec3 a = at_[hidden.under[0]], b = at_[hidden.under[1]], c = at_[hidden.under[2]];
-        const Vec3 normal = cross(b - a, c - a);
+        // Behind the face the way it faces there, as it does at its particles: smoothly from one of its
+        // triangles to the next, so that the layers under it are as smooth as it is.
+        Vec3 normal{};
+        for (int k = 0; k < 3; ++k) {
+            const double size = length(facing_[hidden.under[k]]);
+            if (size > 1e-12) normal = normal + facing_[hidden.under[k]] * (hidden.share[k] / size);
+        }
+        if (length(normal) < 1e-6) {  // a face folded flat on itself: its own triangle's way
+            const Vec3 a = at_[hidden.under[0]], b = at_[hidden.under[1]], c = at_[hidden.under[2]];
+            normal = cross(b - a, c - a);
+        }
         const double size = length(normal);
         at_[hidden.particle] = underFace(hidden) + (size > 1e-12 ? normal * (hidden.behind / size) : Vec3{});
     }

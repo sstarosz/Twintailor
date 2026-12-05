@@ -11,6 +11,7 @@
 #include "Expect.h"
 #include "Helpers.h"
 #include "twintailor/core/Document.h"
+#include "twintailor/core/Drawing.h"
 #include "twintailor/core/Evaluate.h"
 #include "twintailor/sim/Cloth.h"
 #include "twintailor/sim/Layout.h"
@@ -356,4 +357,41 @@ TEST_CASE("pleats fitted to the hips by a hip line are laid pressed all the way,
     EXPECT_NEAR((bottom), (30.0), "and so down to the side across");
     EXPECT((pressedAtTop && pressedAtHip && pressedAtBottom), "the pleats' cloth is behind the face all the way down");
     EXPECT_NEAR((across(16.0).first), (27.0), "halfway to the hip line, halfway between");
+}
+
+// #316
+TEST_CASE("a pressed pleat in 5 mm wool is laid in flat layers a thickness apart, 5 mm and 10 mm behind the face, and turns round between them")
+{
+    // 24 cm at the top with two pleats 2 cm deep, fitted to 24 cm 8 cm down: 2 cm deep all the way, its lines straight down.
+    Document doc;
+    doc.set(Fabric{.thickness = 0.5_cm});
+    const PanelId panel = doc.add(Panel{.name = "skirt", .at = {30, 50}});
+    const OpRef<Rect> rect = doc.add(panel, Rect{.width = 24_cm, .height = 20_cm});
+    doc.add(panel, Pleats{.edge = rect.top(), .count = 2, .depth = 2_cm, .hipDown = 8_cm, .hipWidth = 24_cm});
+    const ClothMesh cloth = meshOf(doc, evaluate(doc));
+    const PanelMesh& mesh = cloth.panels[0];
+    const Placement placed = arranged(doc, cloth);
+    // Each turn is half a circle 5 mm across: 7.85 mm of the cloth, 3.85 mm more than going straight across.
+    constexpr double turn = 0.785;
+    std::size_t first = 0, second = 0, rounding = 0;
+    double worst = 0.0;
+    for (uint32_t i = 0; i < mesh.points.size(); ++i) {
+        if (!mesh.pressedIn[i]) continue;
+        const PleatLines lines = linesOf(mesh.pleats[*mesh.pressedIn[i]]);
+        const double fromFold = std::abs(mesh.points[i].x - lines.fold[2].x), behind = unarrangedDistance - placed[0][i].z;
+        // The first layer from where the fold's round ends to the inner fold, the second from the inner fold's round on.
+        if (fromFold > turn - 1e-3 && fromFold < 2.0 + 1e-3) {
+            ++first;
+            worst = std::max(worst, std::abs(behind - 0.5));
+        } else if (fromFold > 2.0 + turn - 1e-3 && fromFold < 4.0 - 1e-3) {
+            ++second;
+            worst = std::max(worst, std::abs(behind - 1.0));
+        } else if (fromFold > 1e-3 && fromFold < turn - 1e-3 && behind > 1e-3 && behind < 0.5 - 1e-3) {
+            ++rounding;  // within the fold's round, between the face and the first layer
+        }
+    }
+    std::printf("      a pleat 2 cm deep in 5 mm wool, laid: %zu particles in its first layer, %zu in its second, %zu in its fold's round; %.4f cm off their layers at the most\n", first, second, rounding, worst);
+    EXPECT((first > 5 && second > 5), "each pleat has particles in both its layers");
+    EXPECT(worst < 1e-6, "the first layer lies flat 5 mm behind the face, the second 10 mm: a thickness apart and parallel to it");
+    EXPECT(rounding > 0, "between the face and the first layer the fold turns round, over more than one row of particles");
 }

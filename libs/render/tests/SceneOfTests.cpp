@@ -3,15 +3,18 @@
 #include <algorithm>
 #include <chrono>
 #include <cmath>
+#include <cstdio>
 #include <numbers>
 #include <thread>
 #include <utility>
+#include <vector>
 
 #include <catch2/catch_test_macros.hpp>
 
 #include "Change.h"
 #include "Expect.h"
 #include "Limb.h"
+#include "twintailor/core/Drawing.h"
 #include "twintailor/render/SceneOf.h"
 #include "twintailor/sim/AvatarImport.h"
 
@@ -409,8 +412,8 @@ TEST_CASE("cloth hidden in a pressed pleat is sunk by half the fabric's thicknes
     EXPECT((std::abs(scene.surfaces[1].sunk - 0.2F) < 1e-6F), "sunk 2 mm, less than a layer of 4 mm as it is shown");
 }
 
-// #307
-TEST_CASE("at a pressed pleat's fold the cloth's two sides lie apart across the fold, so that they do not cross where it turns back")
+// #307, #316
+TEST_CASE("at a pressed pleat's fold the cloth turns round, so that its two sides, drawn the fabric's thickness apart, do not cross where it turns back")
 {
     Document doc;
     doc.set(Fabric{.thickness = 0.4});
@@ -424,25 +427,36 @@ TEST_CASE("at a pressed pleat's fold the cloth's two sides lie apart across the 
     REQUIRE(scene.surfaces.size() == 2);
     const sim::PanelMesh& mesh = session.shownMesh().panels[0];
     const std::vector<Vec3>& at = session.shownPositions()[0];
-    // A particle on a fold: the cloth's faces round it, and those that fold back under it, face opposite ways.
-    std::vector<Vec3> open(at.size()), folded(at.size());
-    for (const auto& t : mesh.triangles) {
-        const Vec3 face = cross(at[t[1]] - at[t[0]], at[t[2]] - at[t[0]]);
-        for (const std::uint32_t corner : t) (mesh.covered(t) ? folded : open)[corner] = (mesh.covered(t) ? folded : open)[corner] + face;
-    }
     const Surface& face = scene.surfaces[0];
     const auto particles = face.points.size() / face.sides;
-    std::size_t folds = 0;
-    bool across = true;
-    for (std::size_t k = 0; k < particles; ++k) {
-        if (length(open[k]) < 1e-9 || length(folded[k]) < 1e-9 || dot(open[k], folded[k]) > 0.0) continue;
-        ++folds;
-        const Point front = face.points[k], back = face.points[k + particles];
-        const Vec3 apart{front.x - back.x, front.y - back.y, front.z - back.z};
-        across = across && std::abs(length(apart) - 0.4) < 1e-3 && std::abs(dot(normalized(apart), normalized(open[k]))) < 0.5;
+    const auto place = [&](std::size_t i) { return Vec3{face.points[i].x, face.points[i].y, face.points[i].z}; };
+    // At the hem, round each fold's turn: the fold and the rows across the turn, half a circle 4 mm across,
+    // as far as the layers are apart, which takes 6.3 mm of the cloth.
+    constexpr double turn = 0.63;
+    std::size_t steps = 0;
+    double apart = 0.0, frontBack = 0.0, backBack = 0.0;  // how far, in cm, the front and the back go back against the way round
+    for (std::uint32_t k = 0; k < mesh.pleats.size(); ++k) {
+        const PleatLines lines = linesOf(mesh.pleats[k]);
+        std::vector<std::pair<double, std::uint32_t>> round;
+        for (std::uint32_t i = 0; i < mesh.points.size(); ++i) {
+            const double fromFold = std::abs(mesh.points[i].x - lines.fold[2].x);
+            if (std::abs(mesh.points[i].y) < 1e-9 && fromFold < turn + 1e-3 && (mesh.pressedIn[i] == k || fromFold < 1e-6)) round.emplace_back(fromFold, i);
+        }
+        std::ranges::sort(round);
+        for (std::size_t n = 1; n < round.size(); ++n) {
+            const std::uint32_t a = round[n - 1].second, b = round[n].second;
+            const Vec3 middle = at[b] - at[a], front = place(b) - place(a), back = place(b + particles) - place(a + particles);
+            ++steps;
+            apart = std::max(apart, std::abs(length(place(b) - place(b + particles)) - 0.4));
+            frontBack = std::max(frontBack, -dot(front, normalized(middle)));
+            backBack = std::max(backBack, -dot(back, normalized(middle)));
+        }
     }
-    EXPECT(folds > 0, "the pleats have folds");
-    EXPECT(across, "at each, the front and the back drawn 4 mm apart across the fold, not along the face's normal");
+    std::printf("      round the folds at the hem: %zu steps, the two sides %.4f cm off 4 mm apart; going back against the way round, the front %.3f cm, the back %.3f cm\n", steps, apart, frontBack, backBack);
+    EXPECT(steps >= 6, "each fold turns round over the rows across its turn");
+    EXPECT(apart < 1e-3, "the front and the back drawn 4 mm apart");
+    EXPECT(frontBack < 1e-6, "the front goes round the outside of the turn");
+    EXPECT(backBack < 0.05, "and the back round its inside, where the turn is as tight as the cloth is thick: the two sides do not cross by more than half a millimetre");
 }
 
 // #307

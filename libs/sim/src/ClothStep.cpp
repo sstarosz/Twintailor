@@ -153,8 +153,8 @@ void Cloth::step(const Body& body) {
         if (out_[p] == 0) put_[p] = Put::No;  // one left out stays as it was put, until it takes part
     stepFrom_ = at_;
     share(edges_, behaviour_.stretch, h * h);
-    share(folds_, behaviour_.bend, h * h);
-    share(layeredFolds_, behaviour_.bend / layersPressed, h * h);
+    share(folds_, bends(), h * h);
+    share(layeredFolds_, bends() / layersPressed, h * h);
     findClosePairs(fastestNow);
     // While stitches are still being drawn closed the cloth is as good as
     // held in place: it barely feels its weight, so the pieces meet where
@@ -189,7 +189,7 @@ void Cloth::step(const Body& body) {
             if (pass == 0) {
                 solve(folds_);
                 solve(layeredFolds_);
-                solve(foldTies_, hiddenIn_, behaviour_.bend / (h * h));
+                solve(foldTies_, hiddenIn_, bends() / (h * h));
             }
             for (Thread& thread : threads_) {
                 if (!thread.holds) continue;

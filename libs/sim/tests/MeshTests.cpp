@@ -507,6 +507,68 @@ TEST_CASE("cloth hidden in a pressed pleat knows its pleat, and the triangles at
            "without a hip line nothing is hidden or covered");
 }
 
+// #316
+TEST_CASE("a pressed pleat 2 cm deep is meshed with rows of particles between its lines, across both its turns, down to the hem; a band sewn to its top gets none")
+{
+    // 24 cm at the top with two pleats 2 cm deep, fitted to 24 cm 8 cm down: 2 cm deep all the way, in a wool 5 mm thick.
+    const auto meshed = [](bool banded) {
+        Document doc;
+        doc.set(Fabric{.thickness = 0.5_cm});
+        const PanelId panel = doc.add(Panel{.name = "skirt"});
+        const OpRef<Rect> rect = doc.add(panel, Rect{.width = 24_cm, .height = 20_cm});
+        doc.add(panel, Pleats{.edge = rect.top(), .count = 2, .depth = 2_cm, .hipDown = 8_cm, .hipWidth = 24_cm});
+        if (banded) {
+            const PanelId band = doc.add(Panel{.name = "band"});
+            const OpRef<Rect> bandRect = doc.add(band, Rect{.width = 24_cm, .height = 4_cm});
+            doc.add(Seam::between({band, bandRect.bottom()}, {panel, rect.top()}));
+        }
+        return std::pair{meshOf(doc, evaluate(doc)), rect};
+    };
+    const auto [cloth, rect] = meshed(false);
+    const PanelMesh& mesh = cloth.panels[0];
+    REQUIRE(mesh.problem.empty());
+    EXPECT(watertight(mesh), "the triangles cover the panel once");
+    // At the hem, the particles of each pleat between its fold and where the cloth comes out: all hidden in it.
+    std::size_t fewest = 1000;
+    bool hidden = true, across = false;
+    for (std::size_t k = 0; k < mesh.pleats.size(); ++k) {
+        const PleatLines lines = linesOf(mesh.pleats[k]);
+        const auto [low, high] = std::minmax(lines.fold[2].x, lines.laidOn[2].x);
+        std::size_t between = 0;
+        for (const uint32_t p : mesh.along(rect.bottom())->points)
+            if (mesh.points[p].x > low + 1e-6 && mesh.points[p].x < high - 1e-6) {
+                ++between;
+                hidden = hidden && mesh.pressedIn[p] == k;
+            }
+        fewest = std::min(fewest, between);
+        for (const auto& t : mesh.triangles)
+            for (const auto* line : {&lines.fold, &lines.inner, &lines.laidOn}) {
+                const auto [left, right] = std::ranges::minmax({mesh.points[t[0]].x, mesh.points[t[1]].x, mesh.points[t[2]].x});
+                across = across || (left < (*line)[2].x - 1e-6 && right > (*line)[2].x + 1e-6);
+            }
+    }
+    std::printf("      a pleat 2 cm deep in 5 mm wool: %zu particles across it at the hem, between its fold and where the cloth comes out\n", fewest);
+    EXPECT(fewest >= 5, "at the hem, rows of particles lie between a pleat's lines, in both its turns");
+    EXPECT(hidden, "each is hidden in the pleat");
+    EXPECT(!across, "no triangle lies across a line of a pleat");
+
+    // On the top, the particles within a centimetre of a fold, on its hidden side, where the rows of its turn meet the top.
+    const auto inTheTurns = [](const PanelMesh& top, const OpRef<Rect>& edge) {
+        std::size_t count = 0;
+        for (const Pleat& pleat : top.pleats) {
+            const PleatLines lines = linesOf(pleat);
+            const double inward = lines.inner[0].x > lines.fold[0].x ? 1.0 : -1.0;
+            for (const uint32_t p : top.along(edge.top())->points)
+                if (const double from = (top.points[p].x - lines.fold[0].x) * inward; from > 1e-6 && from < 1.0) ++count;
+        }
+        return count;
+    };
+    const auto [sewn, sewnRect] = meshed(true);
+    REQUIRE((sewn.panels.size() == 2 && sewn.panels[0].problem.empty()));
+    EXPECT(inTheTurns(mesh, rect) > 0, "the rows end on a top that is not sewn, each at a particle of its own");
+    EXPECT(inTheTurns(sewn.panels[0], sewnRect) == 0, "on a top sewn to a band they end where the pleat's lines do: the seam gets no more particles for them");
+}
+
 TEST_CASE("cloth hidden in a pressed pleat stands in its fold, from the visible fold to where the cloth comes out, as far along as it lies in the pleat")
 {
     // Drawn where the simulation has it, under the face, the hidden cloth was a cut between the folds; left out, a slit.
@@ -548,10 +610,12 @@ TEST_CASE("pressed pleats make a panel no finer than the cloth that shows asks: 
     const PanelId panel = doc.add(Panel{.name = "front"});
     const OpRef<Rect> rect = doc.add(panel, Rect{.width = 36_cm, .height = 45_cm});
     const OpRef<Pleats> pleats = doc.add(panel, Pleats{.edge = rect.top(), .count = 12, .depth = 3_cm, .hipDown = 18_cm, .hipWidth = 50_cm});
-    const std::size_t pressed = meshOf(doc, evaluate(doc)).panels[0].points.size();
+    // Pressed, only the particles that move by themselves count: those hidden in a pleat follow the face.
+    const PanelMesh pressedMesh = meshOf(doc, evaluate(doc)).panels[0];
+    const auto pressed = static_cast<std::size_t>(std::ranges::count_if(pressedMesh.pressedIn, [](const std::optional<uint32_t>& in) { return !in; }));
     doc.set(pleats, &Pleats::hipDown, Expr(0_cm));
     doc.set(pleats, &Pleats::depth, Expr(58_cm / 24));
     const std::size_t open = meshOf(doc, evaluate(doc)).panels[0].points.size();
-    std::printf("      pressed %zu particles, open %zu\n", pressed, open);
-    EXPECT(pressed * 10 < open * 8, "pressed, the panel has a fifth fewer particles at least");
+    std::printf("      pressed %zu particles that move by themselves, open %zu\n", pressed, open);
+    EXPECT(pressed * 10 < open * 8, "pressed, the panel has a fifth fewer particles that move by themselves at least");
 }
