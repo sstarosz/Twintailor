@@ -80,7 +80,7 @@ void MainWindow::connectParts() {
         }
     });
     connect(shelf_, &Shelf::layoutChosen, this, &MainWindow::setViewLayout);
-    connect(outliner_, &Outliner::simulationChosen, this, &MainWindow::chooseSimulation);
+    connect(outliner_, &Outliner::settingChosen, this, &MainWindow::chooseSetting);
     connect(attributes_, &AttributeEditor::groundChosen, this, &MainWindow::setGround);
     connect(attributes_, &AttributeEditor::thicknessTyped, this, [this](const QString& text) {
         onceShown([this, text] {

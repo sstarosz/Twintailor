@@ -123,19 +123,28 @@ AttributeEditor::AttributeEditor(QWidget* parent) : QScrollArea(parent) {
     ground_->setObjectName("groundOn");
     ground_->setToolTip("The cloth rests on the floor, y = 0. Off, it goes through it, as a sock goes under a foot, and still stops far below.");
     simulation->addWidget(ground_, 0, 1);
-    simulation->addWidget(quietLabel("Thickness", simulationSection_->content()), 1, 0);
-    thickness_ = new ValueField(Unit::Length, simulationSection_->content());
-    thickness_->setObjectName("fabricThickness");
-    thickness_->setToolTip("How thick the fabric is: 1 mm is a cotton shirting, 3 mm a wool coating. Layers of cloth that touch, "
-                           "and the layers of pressed pleats, lie this far apart.");
-    thickness_->setDragStep(0.01);
-    simulation->addWidget(thickness_, 1, 1);
     simulation->setColumnStretch(1, 1);
     connect(ground_, &QCheckBox::clicked, this, &AttributeEditor::groundChosen);
-    connect(thickness_, &ValueField::typed, this, &AttributeEditor::thicknessTyped);
-    connect(thickness_, &ValueField::dragged, this, &AttributeEditor::thicknessDragged);
     simulationSection_->setVisible(false);
     column->addWidget(simulationSection_);
+
+    // The fabric's, shown when its row is chosen in the Outliner.
+    fabricSection_ = new Section("Fabric", page_);
+    auto* fabric = new QGridLayout(fabricSection_->content());
+    fabric->setContentsMargins(8, 6, 8, 6);
+    fabric->setSpacing(4);
+    fabric->addWidget(quietLabel("Thickness", fabricSection_->content()), 0, 0);
+    thickness_ = new ValueField(Unit::Length, fabricSection_->content());
+    thickness_->setObjectName("fabricThickness");
+    thickness_->setToolTip("How thick the fabric is: 1 mm is a cotton shirting, 3 mm a wool coating. The 3D view draws the cloth this thick; "
+                           "layers of cloth that touch, and the layers of pressed pleats, lie this far apart.");
+    thickness_->setDragStep(0.01);
+    fabric->addWidget(thickness_, 0, 1);
+    fabric->setColumnStretch(1, 1);
+    connect(thickness_, &ValueField::typed, this, &AttributeEditor::thicknessTyped);
+    connect(thickness_, &ValueField::dragged, this, &AttributeEditor::thicknessDragged);
+    fabricSection_->setVisible(false);
+    column->addWidget(fabricSection_);
 
     seamsSection_ = new Section("Seams", page_);
     seamRows_ = new QVBoxLayout(seamsSection_->content());
@@ -191,7 +200,7 @@ AttributeEditor::AttributeEditor(QWidget* parent) : QScrollArea(parent) {
 }
 
 void AttributeEditor::show(const Document& doc, const Result& shapes, std::optional<PanelId> panel, std::optional<OpId> viewed,
-                           const std::vector<SeamId>& seams, const std::optional<SimulationNow>& simulation) {
+                           const std::vector<SeamId>& seams, const std::optional<Settings>& settings) {
     if (panel && !doc.contains(*panel)) panel.reset();
     if (panel != panel_) {
         // What is being typed is for the panel shown so far, or one of its layers: taken before another is shown.
@@ -202,15 +211,18 @@ void AttributeEditor::show(const Document& doc, const Result& shapes, std::optio
     viewed_ = viewed;
     offers_ = panel ? session::offersFor(doc, *panel) : std::vector<session::Offered>{};
     const bool seamsAlone = !panel && !seams.empty();
-    const bool simulationAlone = !panel && !seamsAlone && simulation.has_value();
-    page_->setVisible(panel || seamsAlone || simulationAlone);
+    const bool settingsAlone = !panel && !seamsAlone && settings.has_value();
+    page_->setVisible(panel || seamsAlone || settingsAlone);
     for (Section* section : {spaceSection_, tableSection_, layersSection_}) section->setVisible(panel.has_value());
-    simulationSection_->setVisible(simulationAlone);
-    if (simulationAlone) {
+    const SimulationNow* simulation = settingsAlone ? std::get_if<SimulationNow>(&*settings) : nullptr;
+    const Fabric* fabric = settingsAlone ? std::get_if<Fabric>(&*settings) : nullptr;
+    simulationSection_->setVisible(simulation != nullptr);
+    fabricSection_->setVisible(fabric != nullptr);
+    if (simulation) {
         const QSignalBlocker quiet(ground_);
         ground_->setChecked(simulation->ground);
-        thickness_->show(Expr(doc.fabric().thickness), doc, shapes);
     }
+    if (fabric) thickness_->show(Expr(fabric->thickness), doc, shapes);
     if (!panel) {
         particlesSection_->setVisible(false);
         if (seamsAlone) rebuildSeams(doc, shapes, std::nullopt, seams);

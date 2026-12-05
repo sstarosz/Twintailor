@@ -15,7 +15,7 @@ enum class Icon {
     Select, Move, Rotate, Scale, Rectangle, Circle, Ring, Point, Curve, Line, Mirror, Pleats, Cut, Split, Sew, SewSeveral, Pull,
     Undo, Redo, Play, Pause, Reset, ResetSelected, Body, Mesh, Lengths,
     SpaceOnly, TableOnly, SideBySide, Stacked, Eye, EyeShut, Lock, Plus, Copy, Instance, Delete, Folder, Twist,
-    Active, Inactive, Solid, SeeThrough, Problem, PanelMode, CornerMode, EdgeMode, SeamMode, Measure, MeasureAlong,
+    Active, Inactive, Solid, SeeThrough, Problem, PanelMode, CornerMode, EdgeMode, SeamMode, Measure, MeasureAlong, Fabric,
 };
 
 QIcon icon(Icon which, QColor colour = theme::text);

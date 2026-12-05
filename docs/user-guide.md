@@ -405,13 +405,17 @@ length. With no edge selected, Measure is the tape for the body (above).
   still stops on a floor 10 m below, so that it cannot fall for ever. Like the
   body's looks it is saved with the file, is no undo step, and pauses the cloth
   when it is switched. Choosing a panel or a seam shows that instead.
-  **Thickness** is the fabric's, for every panel: 1 mm (the default) is a
-  cotton shirting, 3 to 4 mm a wool for a pleated uniform skirt; it can be from
-  0.1 mm to 1 cm. Type it, or pull the number sideways. Layers of cloth that
-  touch rest further apart in a thicker fabric, by as much as it is thicker,
-  and the layers of pressed pleats lie as far apart as it is thick, so a wool
-  skirt's folds stand out further than a cotton's. The cloth carries on from
-  its drape. It is part of the pattern: saved with it, and undone with Ctrl+Z.
+- **Fabric**: the row under the body in the Outliner. Choose it and the
+  Attribute Editor shows the cloth every panel is cut from; for now, its
+  **Thickness**: 1 mm (the default) is a cotton shirting, 3 to 4 mm a wool for
+  a pleated uniform skirt; it can be from 0.1 mm to 1 cm. Type it, or pull the
+  number sideways. The 3D view draws the cloth this thick: its front and back
+  lie the thickness apart, joined by a band along every edge of a panel, so a
+  hem in wool shows a thicker edge than one in silk. Layers of cloth that touch
+  rest further apart in a thicker fabric, by as much as it is thicker, and the
+  layers of pressed pleats lie as far apart as it is thick, so a wool skirt's
+  folds stand out further than a cotton's. The cloth carries on from its
+  drape. It is part of the pattern: saved with it, and undone with Ctrl+Z.
 - **Floor grid**: View > Floor grid draws or hides the floor's grid in 3D. It
   is only a view: it changes nothing in the simulation, and is not saved.
 
@@ -579,7 +583,7 @@ length. With no edge selected, Measure is the tape for the body (above).
   that fold and stack as tabs (tabs on top): the Outliner (which also shows
   or hides the body, or makes it see-through) and Parameters on the left, the Attribute
   Editor on the right (a panel's operations as layers, and how fine its cloth is; or the
-  simulation's settings).
+  simulation's or the fabric's settings).
   Its 3D view is drawn by the graphics card, with Vulkan.
 
 ## Export

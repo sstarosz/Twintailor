@@ -8,9 +8,9 @@
 // open says so in red in few words, a layer with a problem has a red name and
 // a warning sign, and the card's tooltip says why: no card changes its height,
 // so the eye of a layer stays where it is on screen. With seams selected and
-// no panel, it shows those seams' cards alone; with the simulation chosen and
-// neither, the simulation's settings. Everything typed, clicked or pointed at
-// is only reported.
+// no panel, it shows those seams' cards alone; with the simulation or the
+// fabric chosen and neither, its settings. Everything typed, clicked or pointed
+// at is only reported.
 //
 //   editor->show(doc, shapes, panel, viewedStep);
 //   connect(editor, &AttributeEditor::fieldTyped, ...);
@@ -18,6 +18,7 @@
 #include <QPointer>
 #include <QScrollArea>
 #include <optional>
+#include <variant>
 
 #include "twintailor/core/Document.h"
 #include "twintailor/core/Evaluate.h"
@@ -47,13 +48,14 @@ public:
         bool ground = true;
         friend bool operator==(const SimulationNow&, const SimulationNow&) = default;
     };
+    // The settings shown when no panel or seam is: the simulation's, or the fabric's.
+    using Settings = std::variant<SimulationNow, Fabric>;
     // `viewed`: the step the panel is shown as of, if not the last. `seams`: the
-    // selected ones, shown when there is no panel. `simulation`: its settings,
-    // shown when there is neither.
+    // selected ones, shown when there is no panel. `settings`: shown when there is neither.
     void show(const Document& doc, const Result& shapes, std::optional<PanelId> panel, std::optional<OpId> viewed = std::nullopt,
-              const std::vector<SeamId>& seams = {}, const std::optional<SimulationNow>& simulation = std::nullopt);
+              const std::vector<SeamId>& seams = {}, const std::optional<Settings>& settings = std::nullopt);
     QCheckBox* groundBox() const { return ground_; }  // for tests; hidden unless the simulation's settings are shown
-    ValueField* thickness() const { return thickness_; }  // the fabric's, with the simulation's settings
+    ValueField* thickness() const { return thickness_; }  // hidden unless the fabric's settings are shown
     // How many particles, triangles and stitches the selected panel's cloth
     // has now; none while it has no mesh. The mesh follows the shape a few
     // frames late, so this is shown on its own.
@@ -171,6 +173,7 @@ private:
     Section* tableSection_;
     Section* particlesSection_;
     Section* simulationSection_;
+    Section* fabricSection_;
     QCheckBox* ground_;
     ValueField* thickness_;
     ValueField* distance_;

@@ -8,9 +8,11 @@ What comes next is in the [roadmap](../ROADMAP.md).
   about 1 cm apart, and cloth pulled open or moving very fast can slip
   through. A thicker fabric adds what it has over 1 mm to that, a thinner one
   takes it off: layers of any fabric rest further apart than they would.
-- The cloth's thickness is not drawn as such in 3D: each panel is one sheet,
-  and its hem shows no edge as thick as the fabric. It shows in how far
-  apart layers rest and how far the folds of pressed pleats stand out.
+- In 3D the cloth's two sides are drawn half its thickness out from its
+  particles, along the cloth's normals; nothing keeps them apart. Where cloth
+  folds tighter than it is thick, the sides of the fold cross. The band along
+  a panel's edges is drawn at seams too, inside the seam. Clicking the cloth
+  finds its particles whichever side is clicked.
 - Cloth thicker than 6 mm keeps half its thickness from the body; thinner
   cloth keeps 3 mm. Where a pressed pleat's layers lie under it, the cloth
   keeps far enough out for them too.
@@ -32,8 +34,9 @@ What comes next is in the [roadmap](../ROADMAP.md).
   in, and stretched cloth springs back.
 - With the ground off, cloth stops at 10 m below the floor, not at once, and
   nothing is lifted to stand above y = 0.
-- The simulation's settings hold the ground and the fabric's thickness only:
-  gravity, the rest of the fabric and the collision with itself are fixed. Hiding the body in the Outliner also takes it
+- The simulation's settings hold the ground only, and the fabric's its
+  thickness only: gravity, the rest of the fabric and the collision with
+  itself are fixed. Hiding the body in the Outliner also takes it
   out of the simulation; that will become a setting of its own.
 - A panel under the floor is lifted by itself: panels sewn to it are not lifted
   with it, and its seams draw it to them again.

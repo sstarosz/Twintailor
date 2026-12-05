@@ -93,8 +93,8 @@ inline constexpr double coarsestParticleDistance = 5.0;
 
 // The cloth the garment is cut from, one for every panel. A thicker cloth
 // keeps its layers further apart where it touches itself or other cloth
-// (sim/Cloth.h), and the layers of a pressed pleat lie as far apart as it is
-// thick.
+// (sim/Cloth.h), the layers of a pressed pleat lie as far apart as it is
+// thick, and the 3D view draws it that thick.
 struct Fabric {
     double thickness = 0.1;  // cm: 1 mm is a cotton shirting, 3 mm a wool coating
     friend bool operator==(const Fabric&, const Fabric&) = default;

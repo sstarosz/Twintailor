@@ -29,6 +29,13 @@ void putOn(session::Session& session, const BodySurface& body) {
                                    {.touches = session::Touches::PlacementOnly}));
 }
 
+// Where a particle of a panel's surface is drawn: the middle of the cloth, between its two sides.
+Point middleOf(const Surface& surface, std::size_t particle) {
+    const std::size_t particles = surface.points.size() / surface.sides;
+    const Point front = surface.points[particle], back = surface.points[particle + (surface.sides > 1 ? particles : 0)];
+    return {(front.x + back.x) / 2, (front.y + back.y) / 2, (front.z + back.z) / 2};
+}
+
 struct TwoPanels {
     Document doc;
     PanelId front, copy;
@@ -63,7 +70,7 @@ TEST_CASE("the scene has the body, every panel and the floor")
            "and otherwise has the colour of other cloth");
     EXPECT((one.surfaces[2].colour.red == 1.0f && one.surfaces[2].colour.blue < 0.5f), "selected, it is amber all the same");
     bool level = true;
-    for (const Point& p : front.points) level = level && std::abs(p.z - 30.0f) < 1e-3f;
+    for (std::size_t k = 0; k < front.points.size() / front.sides; ++k) level = level && std::abs(middleOf(front, k).z - 30.0f) < 1e-3f;
     EXPECT(level, "a panel stands where it is arranged");
     EXPECT((!scene.lines.empty() && scene.lines[0].points.front().y == 0.0f), "the floor is at y = 0");
 
@@ -370,15 +377,17 @@ TEST_CASE("cloth hidden in a pressed pleat is drawn where the cloth has it, sunk
     const Surface& hidden = scene.surfaces[1];
     std::size_t covered = 0;
     for (const auto& t : mesh.triangles) covered += mesh.covered(t) ? 1 : 0;
-    EXPECT((covered > 0 && std::cmp_equal(hidden.shownTriangles().size(), covered * 3) &&
-            std::cmp_equal(face.shownTriangles().size() + hidden.shownTriangles().size(), mesh.triangles.size() * 3)),
-           "the panel's triangles are all drawn: those a pleat hides in a surface of their own");
+    std::size_t outline = 0;
+    for (const sim::EdgeParticles& edge : mesh.edges) outline += edge.points.size() - 1;
+    EXPECT((covered > 0 && hidden.shownTriangles().size() >= covered * 2 * 3 &&
+            std::cmp_equal(face.shownTriangles().size() + hidden.shownTriangles().size(), (mesh.triangles.size() + outline) * 2 * 3)),
+           "the panel's triangles are all drawn, on both sides: those a pleat hides in a surface of their own");
     EXPECT((face.sunk == 0.0F && hidden.sunk > 0.0F && hidden.sunk < 0.15F), "sunk less than a layer, so that seen from inside they lie over the face");
     EXPECT((hidden.panel == face.panel && hidden.colour.red == face.colour.red && hidden.back.has_value()), "the same cloth, picked as its panel");
     bool where = true;
     for (std::size_t k = 0; k < mesh.points.size(); ++k) {
         const Vec3 expected = session.shownPositions()[0][k];
-        const Point drawn = hidden.points[k];  // in float
+        const Point drawn = middleOf(hidden, k);  // in float
         where = where && std::abs(drawn.x - expected.x) < 1e-3 && std::abs(drawn.y - expected.y) < 1e-3 && std::abs(drawn.z - expected.z) < 1e-3;
     }
     EXPECT(where, "each hidden point drawn where the cloth has it");
@@ -398,6 +407,45 @@ TEST_CASE("cloth hidden in a pressed pleat is sunk by the fabric's thickness: de
     const Scene scene = sceneOf(session, {.body = false});
     REQUIRE(scene.surfaces.size() == 2);
     EXPECT((std::abs(scene.surfaces[1].sunk - 0.4F) < 1e-6F), "sunk 4 mm, less than a layer of 4.5 mm as it is shown");
+}
+
+// #307
+TEST_CASE("cloth is drawn as thick as its fabric: two sides the thickness apart, joined by a band along the outline")
+{
+    const auto drawn = [](double thickness) {
+        Document doc;
+        doc.set(Fabric{.thickness = thickness});
+        const PanelId panel = doc.add(Panel{.name = "front"});
+        doc.add(panel, Rect{.width = 40_cm, .height = 60_cm});
+        doc.arrange(panel, Arrangement{.placed = true, .at = {0, 100, 0}});
+        session::Session session(doc, session::Threading::OneStepPerAdvance);
+        session.update();
+        const Scene scene = sceneOf(session, {.body = false});
+        REQUIRE(scene.surfaces.size() == 1);
+        return std::pair(scene.surfaces[0], session.shownMesh().panels[0]);
+    };
+    for (const double thickness : {0.1, 0.4}) {
+        const auto [surface, mesh] = drawn(thickness);
+        const std::size_t particles = mesh.points.size();
+        REQUIRE((surface.sides == 4 && surface.points.size() == particles * 4));
+        bool apart = true;
+        for (std::size_t k = 0; k < particles; ++k)
+            apart = apart && std::abs(std::abs(surface.points[k].z - surface.points[k + particles].z) - static_cast<float>(thickness)) < 1e-4f;
+        EXPECT(apart, "each particle's front and back lie the fabric's thickness apart");
+        std::size_t outline = 0;
+        for (const sim::EdgeParticles& edge : mesh.edges) outline += edge.points.size() - 1;
+        EXPECT(surface.triangles.size() == (mesh.triangles.size() * 2 + outline * 2) * 3, "the triangles of both sides, and two for each piece of the outline");
+        // A triangle of the band halfway along the first edge, away from the corners, faces out of the panel.
+        const std::size_t first = (mesh.triangles.size() * 2 + (mesh.edges[0].points.size() - 1) / 2 * 2) * 3;
+        const auto at = [&](std::size_t i) { const Point p = surface.points[surface.triangles[first + i]]; return Vec3{p.x, p.y, p.z}; };
+        const Vec3 facing = cross(at(1) - at(0), at(2) - at(0));
+        Vec3 middle{};
+        for (const Point& p : surface.points) middle = middle + Vec3{p.x, p.y, p.z} * (1.0 / static_cast<double>(surface.points.size()));
+        const Vec3 onTheBand = (at(0) + at(1) + at(2)) * (1.0 / 3.0);
+        EXPECT(dot(facing, onTheBand - middle) > 0.0, "the band faces outwards, its front seen from outside the panel");
+        const Point lit = surface.normals[surface.triangles[first]];
+        EXPECT(dot(Vec3{lit.x, lit.y, lit.z}, facing) > 0.9 * length(facing), "and is lit as facing out, not as the face of the cloth");
+    }
 }
 
 // #309
@@ -598,8 +646,8 @@ TEST_CASE("where seams meet in a corner all its sides share one normal, also wit
     const auto atTheCorner = [&] {
         std::vector<Point> found;
         for (const Surface& surface : sceneOf(session, {.body = false}).surfaces)
-            for (std::size_t i = 0; i < surface.points.size(); ++i)
-                if (std::abs(surface.points[i].x) < 0.01f && std::abs(surface.points[i].y - 110.0f) < 0.01f && std::abs(surface.points[i].z) < 0.01f)
+            for (std::size_t i = 0; i < surface.points.size() / surface.sides; ++i)
+                if (const Point p = middleOf(surface, i); std::abs(p.x) < 0.01f && std::abs(p.y - 110.0f) < 0.01f && std::abs(p.z) < 0.01f)
                     found.push_back(surface.normals[i]);
         return found;
     };

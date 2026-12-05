@@ -45,9 +45,12 @@ Outliner::Outliner(QWidget* parent) : QTreeWidget(parent) {
     setFrameShape(QFrame::NoFrame);
     simulation_ = new QTreeWidgetItem(this, {"Simulation"});
     simulation_->setIcon(0, icon(Icon::Play, theme::quiet));
-    simulation_->setToolTip(0, "The cloth's settings, shown in the Attribute Editor: the ground, and later gravity and the fabric.");
+    simulation_->setToolTip(0, "The cloth's settings, shown in the Attribute Editor: the ground.");
     body_ = new QTreeWidgetItem(this, {"No body"});
     showBody({});
+    fabric_ = new QTreeWidgetItem(this, {"Fabric"});
+    fabric_->setIcon(0, icon(Icon::Fabric, theme::quiet));
+    fabric_->setToolTip(0, "The cloth the garment is cut from, shown in the Attribute Editor: how thick it is.");
     panels_ = new QTreeWidgetItem(this, {"Panels"});
     panels_->setIcon(0, icon(Icon::Folder, theme::quiet));
     seams_ = new QTreeWidgetItem(this, {"Seams"});
@@ -59,7 +62,8 @@ Outliner::Outliner(QWidget* parent) : QTreeWidget(parent) {
         // The row may be made again while it is reported: nothing of it is used afterwards.
         if (const std::optional<PanelId> panel = panelOf(item)) emit panelChosen(*panel);
         else if (const std::optional<SeamId> seam = seamOf(item)) emit seamChosen(*seam);
-        else if (item == simulation_) emit simulationChosen();
+        else if (item == simulation_) emit settingChosen(Setting::simulation);
+        else if (item == fabric_) emit settingChosen(Setting::fabric);
     });
     // A click on the current row, as when several seams are selected and it is to be the only one.
     connect(this, &QTreeWidget::itemClicked, this, [this](QTreeWidgetItem* item) {
@@ -278,13 +282,16 @@ QString Outliner::bodySeeThroughHint() const { return body_->toolTip(seeThroughC
 QString Outliner::bodyShown() const { return body_->text(0); }
 
 void Outliner::show(const Document& doc, const Result& shapes, std::optional<PanelId> selected, const Body& body, const std::vector<SeamId>& chosen,
-                    bool simulation) {
+                    std::optional<Setting> setting) {
     showBody(body);
     // Everything the rows say. The window shows the document again after every
     // change, each step of a drag included; rows that would come out the same
     // are left alone, so that nothing is made or painted again.
     const std::vector<PanelId> panels = doc.panels();
-    std::string signature = selected ? std::to_string(selected->value) : simulation ? "S" : "-";
+    std::string signature = selected                                ? std::to_string(selected->value)
+                            : setting == Setting::simulation ? "S"
+                            : setting == Setting::fabric     ? "F"
+                                                             : "-";
     for (const SeamId seam : chosen) signature += "," + std::to_string(seam.value);
     for (const PanelId panel : panels) {
         QColor colour;
@@ -318,7 +325,7 @@ void Outliner::show(const Document& doc, const Result& shapes, std::optional<Pan
     const std::optional<SeamId> current = chosen.empty() ? std::nullopt : std::optional(chosen.back());
     const bool rowChosen = selected     ? panelOf(currentItem()) == selected
                            : current    ? seamOf(currentItem()) == current
-                           : simulation ? currentItem() == simulation_
+                           : setting    ? currentItem() == rowOf(*setting)
                                         : currentItem() == nullptr;
     bool asShown = signature == shown_ && panels_->childCount() == static_cast<int>(panels.size()) && rowChosen;
     for (int i = 0; asShown && i < panels_->childCount(); ++i) asShown = panels_->child(i)->text(0) == QString::fromStdString(doc.get(panels[static_cast<std::size_t>(i)]).name);
@@ -356,7 +363,7 @@ void Outliner::show(const Document& doc, const Result& shapes, std::optional<Pan
     seams_->setText(1, QString::number(doc.seams().size()));
     seams_->setForeground(1, theme::quiet);
     showSeamRows();
-    if (!selected && !current) setCurrentItem(simulation ? simulation_ : nullptr);
+    if (!selected && !current) setCurrentItem(setting ? rowOf(*setting) : nullptr);
     showing_ = false;
 }
 

@@ -73,7 +73,8 @@ std::optional<ClothHit> clothAt(const Scene& scene, const View& view, PicturePoi
     const Vec3 spot = ray.from + ray.direction * met->distance;
     const std::uint32_t nearest =
         std::ranges::min(met->corners, {}, [&](std::uint32_t corner) { return length(spaceOf(surface.shownPoints()[corner]) - spot); });
-    return ClothHit{*surface.panel, nearest, spot};
+    const auto particles = static_cast<std::uint32_t>(surface.shownPoints().size() / std::max(surface.sides, 1U));
+    return ClothHit{*surface.panel, nearest % particles, spot};
 }
 
 std::optional<Vec3> acrossTheView(const View& view, Vec3 held, PicturePoint pressed, PicturePoint now) {

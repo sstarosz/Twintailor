@@ -89,6 +89,26 @@ TEST_CASE("the cloth under the mouse gives the spot and the nearest particle")
     EXPECT((length(hit->at - Vec3{15.0, 112.0, 0.0}) < 1e-6), "the spot is where the ray meets the cloth");
 }
 
+// #307
+TEST_CASE("cloth drawn with two sides gives the particle under the mouse from either side")
+{
+    const OrbitCamera camera = level();
+    // The front of the cloth, then its back half a millimetre behind it: point k + 4 is particle k.
+    Surface cloth = square(40.0f, 0.05f, PanelId{3});
+    const Surface back = square(40.0f, -0.05f, PanelId{3});
+    cloth.sides = 2;
+    cloth.points.insert(cloth.points.end(), back.points.begin(), back.points.end());
+    cloth.normals.insert(cloth.normals.end(), back.normals.begin(), back.normals.end());
+    cloth.triangles = {4, 5, 6, 4, 6, 7};  // only the back, so that the ray meets it
+    Scene scene;
+    scene.surfaces.push_back(cloth);
+    const std::optional<PicturePoint> nearCorner = pictureOf(camera.view(size), {15.0, 112.0, 0.0});
+    REQUIRE(nearCorner.has_value());
+    const std::optional<ClothHit> hit = clothAt(scene, camera.view(size), *nearCorner);
+    REQUIRE(hit.has_value());
+    EXPECT((hit->point == 2u), "met on the back, the particle nearest the spot is still the top right corner");
+}
+
 TEST_CASE("a hand moved across the view keeps the spot it holds under the mouse")
 {
     OrbitCamera camera = level();
