@@ -15,7 +15,8 @@
 // first side and green along its second, with threads from places on the one
 // to where they will meet the other: a twisted one's threads cross. The hip
 // line of pleats is drawn on the cloth of its selected panel, in the table's
-// teal, along the face over the pleats. The
+// teal, along the face over the pleats, and so are the lines drawn inside
+// that panel, in grey. The
 // measurements' tapes lie round the body in green when asked for, and the one
 // pointed at in amber. A
 // hidden panel is left out, with its side of every seam; a deactivated one is

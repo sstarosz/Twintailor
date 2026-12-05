@@ -181,7 +181,11 @@ length. With no edge selected, Measure is the tape for the body (above).
   layer can still shape the panel: a hem cut on a slant or curved, or a side made shorter at the hem, and each
   pleat's lines run on to the new hem. With a hip line the hem is trued, as a pattern maker does with the
   pleats folded: worn, it is the line you drew from side to side, and every layer of a pleat ends on it,
-  so on the table the hem zigzags across each pleat. A layer after them that would move the pleated edge is refused,
+  so on the table the hem zigzags across each pleat. A line drawn across the pleats below the hip line
+  is trued the same way, for a ribbon or a band of trim sewn on before the pleats are pressed: worn, it is
+  the line you drew, and on the table it zigzags so that every layer of a pleat is marked where the trim
+  goes over it. The 3D view draws the lines of the selected panel in grey on its cloth, along the face over
+  the pleats. A layer after them that would move the pleated edge is refused,
   and says to put it above the Pleats layer. A seam on the pleated
   edge sews only what shows: a 66 cm waistband sews to two pleated tops of 33 cm each, every pleat
   folded at the seam.
@@ -213,8 +217,10 @@ length. With no edge selected, Measure is the tape for the body (above).
   waistband sewn to both tops. Its hem slants round the body: worn, the skirt is `skirt_length`
   (40 cm) long at the middle of the front and of the back, `hem_slant` (2.5 cm) shorter at the
   wearer's right side and as much longer at the left. Each half's hem is cut on a straight slant after
-  the pleats, so it is trued. Change `waist`, `pleats`, `pleat_depth`, `hips`, `hip_line`,
-  `skirt_length` or `hem_slant` in Parameters and both halves and the band follow.
+  the pleats, so it is trued. A ribbon `ribbon_width` (2 cm) wide goes round `ribbon_height` (4 cm)
+  above the hem: two lines on each half, drawn after the pleats along the hem, mark its edges, and are
+  trued too. Change `waist`, `pleats`, `pleat_depth`, `hips`, `hip_line`, `skirt_length`, `hem_slant`,
+  `ribbon_height` or `ribbon_width` in Parameters and both halves and the band follow.
 - **Parameters and formulas**: `waist / 4 + ease`, with limits per field, and
   the lengths measured on the body ("Measuring the body" above);
   an edit that would break something is refused and says why. A name too long

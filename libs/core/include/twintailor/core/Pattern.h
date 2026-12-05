@@ -58,6 +58,12 @@ struct InnerPoint {
 // A line drawn inside the outline. One drawn by LineBetween has its two ends
 // in startCorner and endCorner (points of the pattern) and goes where they go;
 // one drawn by Line stays where it was drawn.
+//
+// A line that crosses pressed pleats below their hip line is trued, as a hem is:
+// start, end and bulge are the line as drawn, which is the line worn with the
+// pleats folded, and `flat` is where it lies on the flat panel, zigzagging
+// across each pleat so that every layer of it is marked where the face over it
+// is. linePoints follows it.
 struct InternalLine {
     LineRef name;
     Vec2 start;
@@ -65,6 +71,7 @@ struct InternalLine {
     std::optional<CornerRef> startCorner{};
     std::optional<CornerRef> endCorner{};
     double bulge = 0.0;  // an arc rising this far to the right of start -> end; zero is straight
+    std::vector<Vec2> flat{};  // empty, or its points from start to end on the flat panel when trued
     friend bool operator==(const InternalLine&, const InternalLine&) = default;
 };
 

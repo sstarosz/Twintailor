@@ -52,6 +52,7 @@ Vec2 pointOnLine(const InternalLine& line, double t) {
 }
 
 std::vector<Vec2> linePoints(const InternalLine& line, double tolerance) {
+    if (!line.flat.empty()) return line.flat;
     Edge shape;
     shape.arc = outline::arcFromBulge(line.start, line.end, line.bulge);
     const int pieces = piecesFor(shape, tolerance);

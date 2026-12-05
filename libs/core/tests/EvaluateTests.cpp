@@ -1747,6 +1747,56 @@ TEST_CASE("a hem cut or curved after pressed pleats is trued: with the pleats fo
     for (const Pleat& pleat : curved.pleats) EXPECT_NEAR((pleat.farStart.y), (pleat.farEnd.y), "on a hem curved after them too");
 }
 
+// #228
+TEST_CASE("a line drawn across pressed pleats below the hip line is trued as a hem is: folded it is the line drawn, every layer of a pleat marked on it; one above the hip line is left as drawn")
+{
+    // 24 cm wide and 20 cm high, two pleats 3 cm deep fitted to 30 cm 8 cm down, at y = 12: a ribbon's line
+    // from 5 cm up on the left to 10 cm up on the right.
+    Document doc;
+    const PanelId panel = doc.add(Panel{.name = "skirt"});
+    const OpRef<Rect> rect = doc.add(panel, Rect{.width = 24_cm, .height = 20_cm});
+    doc.add(panel, Pleats{.edge = rect.top(), .count = 2, .depth = 3_cm, .hipDown = 8_cm, .hipWidth = 30_cm});
+    const LineOnEdges ribbon = lineOnEdges(doc, panel, {rect.left(), 0.75}, {rect.right(), 0.5});
+    const LineOnEdges high = lineOnEdges(doc, panel, {rect.left(), 0.2}, {rect.right(), 0.7});
+    const Result result = evaluate(doc);
+    REQUIRE(result.ok());
+    const Pattern& skirt = result[panel];
+    REQUIRE(skirt.pleats.size() == 2);
+    const InternalLine& line = skirt.line(ribbon.line.line());
+    REQUIRE(line.flat.size() > 2);
+    EXPECT((length(line.flat.front() - line.start) < 1e-9 && length(line.flat.back() - line.end) < 1e-9), "the trued line keeps its ends on the sides");
+    EXPECT((linePoints(line) == line.flat), "and is drawn where it lies on the flat panel");
+
+    // How high the flat line is where it meets one of a pleat's lines below the hip line.
+    const auto heightAt = [&](double x) {
+        std::optional<double> y;
+        for (const Vec2 p : line.flat)
+            if (std::abs(p.x - x) < 1e-6) y = p.y;
+        return y;
+    };
+    // Folded, a place moves back along the edge by the width of each pleat before it.
+    const Vec2 along = normalized(skirt.pleats[0].end - skirt.pleats[0].start);
+    const double wide = dot(skirt.pleats[0].hipEnd - skirt.pleats[0].hipStart, along);
+    const auto folded = [&](Vec2 p, double before) { return Vec2{dot(p, along) - before * wide, p.y}; };
+    std::vector<Vec2> worn{folded(line.start, 0.0), folded(line.end, 0.0)};
+    for (Vec2& end : worn)
+        for (const Pleat& pleat : skirt.pleats)
+            if (dot(pleat.hipEnd, along) <= end.x + 1e-9) end.x -= wide;
+    for (std::size_t k = 0; k < skirt.pleats.size(); ++k) {
+        const PleatLines lines = linesOf(skirt.pleats[k]);
+        const std::optional<double> fold = heightAt(lines.fold[2].x), inner = heightAt(lines.inner[2].x), laidOn = heightAt(lines.laidOn[2].x);
+        REQUIRE((fold && inner && laidOn));
+        EXPECT_NEAR((*fold), (*laidOn), "a pleat's visible fold and the line it is laid on are marked as high");
+        EXPECT((std::abs(*inner - *fold) > 0.1), "the layer under the face is marked lower or higher: the flat line zigzags");
+        const Vec2 start = skirt.pleats[k].farStart;
+        worn.push_back(folded({start.x, heightAt(start.x).value_or(0.0)}, static_cast<double>(k)));
+    }
+    double off = 0.0;
+    for (const Vec2 p : worn) off = std::max(off, std::abs(cross(normalized(worn[1] - worn[0]), p - worn[0])));
+    EXPECT(off < 1e-6, "folded, the line is the straight line drawn from side to side, through where it meets each pleat's fold");
+    EXPECT((skirt.line(high.line.line()).flat.empty()), "a line that crosses the pleats above the hip line, where they slant, is left as drawn");
+}
+
 TEST_CASE("a layer after the pleats that moves their edge is refused, and says to put it above the Pleats layer")
 {
     Document doc;

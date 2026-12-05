@@ -325,6 +325,7 @@ private:
             apply(std::get<Mirror>(doc_.get(op)), {}, op, first, pattern);
             first = false;
         }
+        outline::trueTheLines(pattern);
         return pattern;
     }
 
@@ -387,6 +388,7 @@ private:
             return;
         }
         pattern = **source;
+        for (InternalLine& line : pattern.lines) line.flat.clear();  // the layers here work on the drawn lines
         if (instance.mirrored) outline::flip(pattern);
     }
 

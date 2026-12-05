@@ -231,9 +231,13 @@ What comes next is in the [roadmap](../ROADMAP.md).
   stretch of the edge is cut away, even in part, goes with it.
 - A hem shaped after pressed pleats is trued: the line drawn is the line the hem has with the pleats
   folded, so on the flat pattern the face's hem is steeper than the line between its ends
-  ([decision 0065](decisions/0065-a-hem-shaped-after-pressed-pleats-is-trued.md)). Not trued: a hem made
-  a free curve, a cut that crosses a pleat above its hip line, and the piece a cut removes, which keeps
-  the drawn line and so does not fit the trued hem exactly. An edge is trued to the straight line or the
+  ([decision 0065](decisions/0065-a-hem-shaped-after-pressed-pleats-is-trued.md)), and so is a line drawn
+  across them below the hip line ([decision 0066](decisions/0066-a-line-drawn-after-pressed-pleats-is-trued.md)).
+  Not trued: a hem made a free curve, a cut or a line that crosses a pleat above its hip line, and the
+  piece a cut removes, which keeps the drawn line and so does not fit the trued hem exactly. A trued
+  line's handle, in its middle, stays on the line as drawn: on the sample's skirt that is on its zigzag,
+  but across a few wide pleats it can be off it by as much as the zigzag rises across one pleat. A line is only a mark: a ribbon on it is not cloth of its own yet, and it gives the
+  pleats no stiffness. An edge is trued to the straight line or the
   arc between its ends, so a hem that rises smoothly round the body, as the Pleated skirt sample's from
   the wearer's left side to the right, is a straight slant on each half: up to 5 mm off a smooth wave,
   with a slight point at each side seam.
