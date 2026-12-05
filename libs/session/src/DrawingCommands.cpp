@@ -4,7 +4,9 @@
 #include <array>
 #include <cmath>
 #include <optional>
+#include <ranges>
 #include <utility>
+#include <vector>
 
 #include "twintailor/core/Drawing.h"
 #include "twintailor/core/Evaluate.h"
@@ -103,6 +105,37 @@ void keepSeamsWhole(Document& doc, const Result& before) {
                     }
                     if (nearest && !(*nearest == *end)) *end = *nearest, moved = true;
                 }
+            }
+        if (moved) doc.set(id, seam);
+    }
+}
+
+// A cut can take away the piece of a sewn edge that an end of a seam lies on: a corner added on the edge split it, and the
+// seam was made to sew both pieces. That end moves to where what is left of the stretch begins or ends, so that a cut
+// along a line that ends on sewn edges keeps the seams on what is left of them.
+void keepSeamsOnWhatIsLeft(Document& doc, const Result& before, PanelId panel) {
+    const Result after = evaluate(doc);
+    const PanelResult* was = findBy(before.panels, panel, &PanelResult::panel);
+    const PanelResult* now = findBy(after.panels, panel, &PanelResult::panel);
+    if (!was || !now) return;
+    for (const SeamId id : doc.seams()) {
+        Seam seam = doc.get(id);
+        bool moved = false;
+        for (std::vector<SeamStretch>* side : {&seam.a, &seam.b})
+            for (SeamStretch& stretch : *side) {
+                const bool fromGone = !now->pattern.contains(stretch.from.edge), toGone = !now->pattern.contains(stretch.to.edge);
+                if (stretch.panel != panel || (!fromGone && !toGone)) continue;
+                const std::vector<SewnPart> parts = partsOf(was->pattern, stretch);
+                const auto left = [&](const SewnPart& part) { return now->pattern.contains(part.edge.edge); };
+                const auto first = std::ranges::find_if(parts, left);
+                const auto last = std::ranges::find_if(parts | std::views::reverse, left);
+                if (first == parts.end()) continue;
+                SeamStretch kept = stretch;
+                if (fromGone) kept.from = {first->edge.edge, stretch.forwards ? 0.0 : 1.0};
+                if (toGone) kept.to = {last->edge.edge, stretch.forwards ? 1.0 : 0.0};
+                if (partsOf(now->pattern, kept).empty()) continue;
+                stretch = kept;
+                moved = true;
             }
         if (moved) doc.set(id, seam);
     }
@@ -265,13 +298,16 @@ std::expected<Nothing, std::string> BendLine::apply(Document& doc, const Result&
     return Nothing{};
 }
 
-std::expected<CutPanel::Done, std::string> CutPanel::apply(Document& doc, const Result&) const {
-    return Done{doc.add(panel, Cut{.along = line, .keep = keep})};
+std::expected<CutPanel::Done, std::string> CutPanel::apply(Document& doc, const Result& before) const {
+    const OpRef<Cut> cut = doc.add(panel, Cut{.along = line, .keep = keep});
+    keepSeamsOnWhatIsLeft(doc, before, panel);
+    return Done{cut};
 }
 
-std::expected<SplitPanel::Done, std::string> SplitPanel::apply(Document& doc, const Result&) const {
+std::expected<SplitPanel::Done, std::string> SplitPanel::apply(Document& doc, const Result& before) const {
     // The panel keeps one side; a new panel is what the cut removes.
     const OpRef<Cut> cut = doc.add(panel, Cut{.along = line, .keep = Cut::Side::Left});
+    keepSeamsOnWhatIsLeft(doc, before, panel);
     const Panel& source = doc.get(panel);
     const Panel like{.name = numberedName(doc, source.name + " part"), .at = source.at};
     const PanelId part = doc.add(like);

@@ -64,6 +64,10 @@ What comes next is in the [roadmap](../ROADMAP.md).
   %): not a distance in cm from a corner, a notch, or a formula.
 - A seam sews the outline: not an internal line (a pocket on a front, a yoke
   line).
+- A cut along a line that ends on sewn edges keeps the seams on what is left
+  of them, by moving the seams' ends. They stay moved: a cut switched off or
+  removed later does not give the seam back the piece it took away, and the
+  cut-off piece of a split is not sewn.
 - Which way a seam runs, the numbers of its pieces and its stitch lines are
   drawn on the table only; the 3D view shows a seam's lines while it is open,
   and the seam being sewn with its threads.
