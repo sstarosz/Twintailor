@@ -27,14 +27,17 @@
 // on that face, and the cloth where the pleat ends is held under its fold. What is
 // hidden takes no part on its own: it does not meet the body or other cloth, and a
 // hand that takes hold of it holds the face over it. It lies at least 1 cm in from
-// a side of its panel, where the cloth sewn there bends in behind the face. As the cloth is shown
+// a side of its panel, where the cloth sewn there bends in behind the face; a hem, however
+// it is cut, is not a side. As the cloth is shown
 // (positions()), the cloth between two pleats rises from where it comes out under one's
 // fold to two layers at the next one's fold, each as thick as the cloth but at least 2.25 mm,
 // and from a side to the fold nearest it: each fold stands over the cloth beside it, the cloth
 // at a side meets the panel sewn there, and nothing shown goes further in. The pleats lie flat
 // at the pleated edge, sewn into what holds them there, and rise to that within 2 cm. What is
-// hidden is lifted with the face over it, its layers as far apart as the fold's: back under the
-// face from the fold as deep as the pleat is, and forward again to where the cloth comes out.
+// hidden is lifted with the face over it, its layers as far apart as the fold's: from the fold it
+// turns round to lie flat one layer behind the face, at the inner fold turns round again to lie flat
+// two layers behind, and goes forward to where the cloth comes out. It lies behind the face the way
+// the face faces, smoothly from one of its triangles to the next.
 //
 // Lengths are cm, time is seconds, weight is grams.
 
@@ -227,8 +230,9 @@ private:
     void liftPlacedPanels(double floor);  // those put under the floor since the last step
     void share(std::vector<Link>& links, double compliance, double stepSquared) const;
     void solve(const std::vector<Link>& links);
-    void pressPleats();  // what is hidden in pressed pleats goes under its face
-    void show();         // positions_ from at_, with the pressed layers as thick as they show
+    void findFacing();   // facing_ from at_
+    void pressPleats();  // what is hidden in pressed pleats goes under its face; and findFacing
+    void show();         // positions_ from at_ and facing_, with the pressed layers as thick as they show
     void takeOffWhatIsShown();  // at_ handed in as shown, back to where the cloth is
     Vec3 underFace(const Hidden& hidden) const;  // where a hidden particle is in the face it follows
     // `give`: the ties' compliance over the sub-step squared; `faces`: what their `hidden` indexes.

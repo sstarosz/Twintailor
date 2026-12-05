@@ -864,8 +864,8 @@ TEST_CASE("the pleated skirt sample with its hem cut on a slant after the pleats
     EXPECT(cloth.fastest() < 1.0, "it comes to rest");
 }
 
-// #307
-TEST_CASE("the pleated skirt sample in a wool 5 mm thick sews shut on the avatar and settles, its pleats pressed shut, not splayed, and nothing in the body")
+// #307, #316
+TEST_CASE("the pleated skirt sample in a wool 5 mm thick sews shut on the avatar and settles, its pleats pressed shut, not splayed, and nothing in the body; seen from below, its hidden layers lie a thickness apart and parallel to the face")
 {
     constexpr double thickness = 0.5;
     Document doc = session::samples()[10].build();
@@ -886,26 +886,68 @@ TEST_CASE("the pleated skirt sample in a wool 5 mm thick sews shut on the avatar
         }
     // Shut, each visible fold stands two layers of the wool over the line it is laid on.
     std::size_t pleats = 0, shut = 0;
+    // Seen from below, at the hem: how far each pleat's hidden cloth is from the face over it, in its first layer
+    // (from where its fold's round ends to its inner fold) and in its second (from the inner fold's round on).
+    // Each round is half a circle as wide as the wool is thick: 7.85 mm of the cloth.
+    constexpr double turn = 0.785;
+    const auto fromSegment = [](const Vec3& p, const Vec3& a, const Vec3& b) {
+        const Vec3 ab = b - a;
+        const double t = std::clamp(dot(p - a, ab) / std::max(dot(ab, ab), 1e-12), 0.0, 1.0);
+        return length(p - (a + ab * t));
+    };
+    std::array<std::size_t, 2> inLayer{};
+    std::array<double, 2> nearestLayer{1e9, 1e9}, furthestLayer{0.0, 0.0};
     for (std::size_t panel = 1; panel < mesh.panels.size(); ++panel) {
         const PanelMesh& flat = mesh.panels[panel];
-        const auto nearest = [&](Vec2 at) {
+        const auto nearestPoint = [&](Vec2 at) {
             std::size_t found = 0;
             for (std::size_t i = 0; i < flat.points.size(); ++i)
                 if (length(flat.points[i] - at) < length(flat.points[found] - at)) found = i;
-            return cloth.positions()[panel][found];
+            return found;
         };
-        for (const Pleat& pleat : flat.pleats) {
-            const PleatLines lines = linesOf(pleat);
+        const auto nearest = [&](Vec2 at) { return cloth.positions()[panel][nearestPoint(at)]; };
+        std::vector<uint32_t> hemPoints;
+        for (uint32_t i = 0; i < flat.points.size(); ++i)
+            if (flat.points[i].y < 1e-9) hemPoints.push_back(i);
+        for (std::size_t k = 0; k < flat.pleats.size(); ++k) {
+            const PleatLines lines = linesOf(flat.pleats[k]);
             ++pleats;
             if (length(nearest(lines.fold[2]) - nearest(lines.laidOn[2])) < 1.0 + 2.0 * thickness) ++shut;
+            // The face over the pleat: the hem from its fold away from its cloth, as far as the cloth is visible.
+            const double depth = std::abs(lines.inner[2].x - lines.fold[2].x), away = lines.fold[2].x < lines.laidOn[2].x ? -1.0 : 1.0;
+            std::vector<std::pair<double, uint32_t>> face;
+            for (const uint32_t i : hemPoints) {
+                const double past = (flat.points[i].x - lines.fold[2].x) * away;
+                if (past > -1e-6 && past < depth + 1.0) face.emplace_back(past, i);
+            }
+            std::ranges::sort(face);
+            std::size_t visible = 0;
+            while (visible < face.size() && !flat.pressedIn[face[visible].second]) ++visible;
+            for (const uint32_t i : hemPoints) {
+                if (flat.pressedIn[i] != k) continue;
+                const double fromFold = std::abs(flat.points[i].x - lines.fold[2].x);
+                const int layer = fromFold > turn - 1e-3 && fromFold < depth + 1e-3 ? 0 : fromFold > depth + turn - 1e-3 && fromFold < 2.0 * depth - 1e-3 ? 1 : -1;
+                if (layer < 0) continue;
+                double behind = 1e9;
+                for (std::size_t j = 1; j < visible; ++j)
+                    behind = std::min(behind, fromSegment(cloth.positions()[panel][i], cloth.positions()[panel][face[j - 1].second], cloth.positions()[panel][face[j].second]));
+                ++inLayer[layer];
+                nearestLayer[layer] = std::min(nearestLayer[layer], behind);
+                furthestLayer[layer] = std::max(furthestLayer[layer], behind);
+            }
         }
     }
     std::printf("      pleated skirt sample in 5 mm wool: widest stitch %.2f cm, nearest to the body %.2f cm, hem at y %.1f, %zu of %zu pleats shut at the hem, fastest %.2f cm/s\n",
                 widest, deepest, hem, shut, pleats, cloth.fastest());
+    std::printf("      seen from below: %zu particles of its first layers %.2f to %.2f cm behind the face, %zu of its second %.2f to %.2f cm\n", inLayer[0], nearestLayer[0],
+                furthestLayer[0], inLayer[1], nearestLayer[1], furthestLayer[1]);
     EXPECT((cloth.sound() && !cloth.sewing()), "the sewing is over");
     EXPECT(widest < 1.0, "every stitch closes");
     EXPECT(deepest > 0.0, "nothing is inside the body");
     EXPECT(hem > 45.0, "it hangs from the waist");
     EXPECT(shut * 10 >= pleats * 9, "the pleats are shut at the hem");
     EXPECT(cloth.fastest() < 5.0, "and the cloth comes to rest");
+    EXPECT((inLayer[0] >= pleats && inLayer[1] >= pleats), "seen from below, each pleat's hidden cloth lies in two layers at the hem");
+    EXPECT((nearestLayer[0] > 0.4 && furthestLayer[0] < 0.6), "its first layer a thickness behind the face, 5 mm, all along: parallel to it");
+    EXPECT((nearestLayer[1] > 0.85 && furthestLayer[1] < 1.15), "its second two thicknesses, 10 mm");
 }

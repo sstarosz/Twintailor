@@ -44,7 +44,10 @@ struct PanelMesh {
     // the mesh was made: a mesh a few frames old is still placed as it was.
     Vec2 anchor;
     // Its pleats as the flat panel has them (Pattern::pleats): a line of particles
-    // runs along each of their lines, and the arrangement lays each pleat pressed
+    // runs along each of their lines, and in pleats fitted to the hips three rows
+    // more across each of their two turns, so that the cloth turns round there; on
+    // an edge sewn to another panel the rows end where the pleat's lines do. The
+    // arrangement lays each pleat pressed
     // under its face at the pleated edge, its layers `layerGap` apart, opening
     // towards the side across, before the cloth falls.
     std::vector<Pleat> pleats;

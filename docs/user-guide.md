@@ -195,10 +195,12 @@ length. With no edge selected, Measure is the tape for the body (above).
   hem, the cloth under each face lying against it, and they stay so as the cloth moves. In the 3D
   view and an exported file each fold stands over the cloth beside it by the pleat's layers; at the
   waist the pleats lie flat, sewn into the band, and stand out fully 2 cm below it. In the 3D view the
-  cloth a pressed pleat hides folds back under the face as deep as the pleat is, and forward again
-  to where the cloth comes out: seen from below the hem or from inside, each pleat is a Z, as wide as
-  it is deep. In an exported file it stands in the fold instead, from the fold down to the cloth that
-  comes out under it, so that the skirt has no gap there. Grey is the cloth's outside in 3D, blue its
+  cloth a pressed pleat hides turns round at the fold and lies flat a layer behind the face, turns
+  round again at the inner fold and lies flat a layer further back, and goes forward to where the
+  cloth comes out: seen from below the hem or from inside, each pleat is two flat layers under the
+  face, joined by round turns, as a pressed wool skirt's are. In an exported file it stands in the
+  fold instead, from the fold down to the cloth that comes out under it, so that the skirt has no gap
+  there. Grey is the cloth's outside in 3D, blue its
   inside. At least 1 cm of cloth shows between two
   folds, at the edge and at the hip line, and a pleat is at least 0.5 cm deep: closer folds would make
   the cloth too fine to drape. A change that would break the pleats is not made; the help line says

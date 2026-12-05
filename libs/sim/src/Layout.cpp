@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <numbers>
 #include <optional>
 #include <ranges>
 #include <utility>
@@ -159,6 +160,43 @@ PleatHere pleatHere(const Pleat& pleat, Vec2 point) {
     return {along, dot(to - from, along), dot(point - from, along), share, down, dot(pleat.farStart - pleat.start, inward), hipDown > 1e-9};
 }
 
+PressedFold pressedFold(double depth, double pressed) {
+    PressedFold fold;
+    fold.layer = std::clamp(pressed, 0.0, std::max(depth, 0.0));
+    // A turn is a round of `radius` with the cloth straight between its two quarters: as much cloth as
+    // the pleat has for it.
+    constexpr double roundMore = std::numbers::pi - 2.0;  // what a half round takes more than going straight across
+    fold.radius = std::clamp((depth - fold.layer) / roundMore, 0.0, fold.layer / 2.0);
+    fold.turn = fold.layer + roundMore * fold.radius;
+    fold.flat = std::max(depth - fold.turn, 0.0);
+    return fold;
+}
+
+Vec2 acrossPressed(const PressedFold& fold, double fromFold) {
+    // `along` a turn: how far it stands out past where it starts and how far down it has come.
+    const double r = fold.radius, straight = fold.layer - 2.0 * r, quarter = std::numbers::pi / 2.0 * r;
+    const auto round = [&](double along) -> Vec2 {
+        if (along < quarter) return {r * std::sin(along / r), r * (1.0 - std::cos(along / r))};
+        if (along < quarter + straight || r <= 0.0) return {r, r + std::min(along - quarter, straight)};
+        const double angle = std::min((along - quarter - straight) / r, std::numbers::pi / 2.0);
+        return {r * std::cos(angle), r + straight + r * std::sin(angle)};
+    };
+    double s = std::max(fromFold, 0.0);
+    if (s < fold.turn) {
+        const Vec2 at = round(s);
+        return {at.x, -at.y};
+    }
+    s -= fold.turn;
+    if (s < fold.flat) return {-s, -fold.layer};
+    s -= fold.flat;
+    if (s < fold.turn) {
+        const Vec2 at = round(s);
+        return {-fold.flat - at.x, -fold.layer - at.y};
+    }
+    s -= fold.turn;
+    return {-fold.flat + std::min(s, fold.flat), -2.0 * fold.layer};
+}
+
 Laid laidFolded(std::span<const Pleat> pleats, Vec2 flat, double gap, double pressed) {
     Laid laid{flat};
     for (const Pleat& pleat : pleats | std::views::reverse) {
@@ -175,12 +213,22 @@ Laid laidFolded(std::span<const Pleat> pleats, Vec2 flat, double gap, double pre
             continue;
         }
         // Across the pleat, as if its fold were at its start: along it and behind the face (negative).
-        const Vec2 fold{0.0, 0.0}, on{shows, -2.0 * layer * (1.0 - open)};
-        const double apart = std::max(length(on - fold), 1e-12);
-        const double deep = std::sqrt(std::max(0.0, depth * depth - apart * apart / 4.0));
-        const Vec2 inner = (fold + on) * 0.5 + Vec2{on.y, -on.x} * (deep / apart);  // back, and away from where it is laid on
         const double fromFold = pleat.foldAtStart ? u : wide - u;
-        const Vec2 across = fromFold < depth ? fold + (inner - fold) * (fromFold / depth) : inner + (on - inner) * ((fromFold - depth) / depth);
+        const auto opening = [&] {
+            const Vec2 fold{0.0, 0.0}, on{shows, -2.0 * layer * (1.0 - open)};
+            const double apart = std::max(length(on - fold), 1e-12);
+            const double deep = std::sqrt(std::max(0.0, depth * depth - apart * apart / 4.0));
+            const Vec2 inner = (fold + on) * 0.5 + Vec2{on.y, -on.x} * (deep / apart);  // back, and away from where it is laid on
+            return fromFold < depth ? fold + (inner - fold) * (fromFold / depth) : inner + (on - inner) * ((fromFold - depth) / depth);
+        };
+        // Pressed, its turns are as round as they are shown, where its layers lie shownLayer apart at least
+        // (Cloth::show), and as deep behind the face as the cloth is thick.
+        const auto pressing = [&] {
+            const double shown = std::max(shownLayer, layer);
+            const Vec2 at = acrossPressed(pressedFold(depth, shown), fromFold);
+            return Vec2{at.x, at.y * layer / shown};
+        };
+        const Vec2 across = here.fitted ? pressing() : opening();
         const double worn = pleat.foldAtStart ? across.x : shows - across.x;
         laid.at = laid.at - along * (u - worn);
         laid.behind -= across.y;
