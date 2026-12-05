@@ -865,9 +865,9 @@ TEST_CASE("the pleated skirt sample with its hem cut on a slant after the pleats
 }
 
 // #307
-TEST_CASE("the pleated skirt sample in a wool 4 mm thick sews shut on the avatar and settles, its pleats pressed and nothing in the body")
+TEST_CASE("the pleated skirt sample in a wool 5 mm thick sews shut on the avatar and settles, its pleats pressed shut, not splayed, and nothing in the body")
 {
-    constexpr double thickness = 0.4;
+    constexpr double thickness = 0.5;
     Document doc = session::samples()[10].build();
     doc.set(Fabric{.thickness = thickness});
     const Result shapes = evaluate(doc);
@@ -884,7 +884,7 @@ TEST_CASE("the pleated skirt sample in a wool 4 mm thick sews shut on the avatar
             deepest = std::min(deepest, distanceTo(body, p));
             if (panel > 0) hem = std::min(hem, p.y);
         }
-    // Shut, each visible fold stands three layers, each half a millimetre thicker than the cloth, over the line it is laid on.
+    // Shut, each visible fold stands three layers of 1.5 mm over the line it is laid on, in a wool as in a cotton.
     std::size_t pleats = 0, shut = 0;
     for (std::size_t panel = 1; panel < mesh.panels.size(); ++panel) {
         const PanelMesh& flat = mesh.panels[panel];
@@ -897,10 +897,10 @@ TEST_CASE("the pleated skirt sample in a wool 4 mm thick sews shut on the avatar
         for (const Pleat& pleat : flat.pleats) {
             const PleatLines lines = linesOf(pleat);
             ++pleats;
-            if (length(nearest(lines.fold[2]) - nearest(lines.laidOn[2])) < 1.0 + 3.0 * (thickness + 0.05)) ++shut;
+            if (length(nearest(lines.fold[2]) - nearest(lines.laidOn[2])) < 1.0 + 3.0 * 0.15) ++shut;
         }
     }
-    std::printf("      pleated skirt sample in 4 mm wool: widest stitch %.2f cm, nearest to the body %.2f cm, hem at y %.1f, %zu of %zu pleats shut at the hem, fastest %.2f cm/s\n",
+    std::printf("      pleated skirt sample in 5 mm wool: widest stitch %.2f cm, nearest to the body %.2f cm, hem at y %.1f, %zu of %zu pleats shut at the hem, fastest %.2f cm/s\n",
                 widest, deepest, hem, shut, pleats, cloth.fastest());
     EXPECT((cloth.sound() && !cloth.sewing()), "the sewing is over");
     EXPECT(widest < 1.0, "every stitch closes");

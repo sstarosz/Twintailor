@@ -399,7 +399,7 @@ TEST_CASE("the cloth where a pressed pleat ends is held under its fold, which st
 }
 
 // #307
-TEST_CASE("the layers of pressed pleats are as thick as the fabric: each fold stands three layers, each half a millimetre thicker than the cloth, over the cloth under it")
+TEST_CASE("the layers of pressed pleats are as thick as the fabric, and each fold stands out over the cloth under it as far in every fabric")
 {
     struct Hung {
         double fold = 0.0;   // how far the fold stands out from the line it is laid on, at the bottom, as shown
@@ -440,7 +440,6 @@ TEST_CASE("the layers of pressed pleats are as thick as the fabric: each fold st
     std::printf("      pressed pleats: 1 mm cloth, fold %.2f cm out, layer %.2f cm; 4 mm cloth, fold %.2f cm out, layer %.2f cm\n", cotton.fold, cotton.layer, wool.fold,
                 wool.layer);
     EXPECT((cotton.still && wool.still), "both come to rest");
-    EXPECT((std::abs(cotton.fold - 3 * 0.15) < 0.15 && std::abs(wool.fold - 3 * 0.45) < 0.25), "each fold stands three layers, each half a millimetre thicker than the cloth, out");
-    EXPECT((wool.fold > cotton.fold + 0.6), "so a wool's folds stand further out than a cotton's");
+    EXPECT((std::abs(cotton.fold - 3 * 0.15) < 0.15 && std::abs(wool.fold - 3 * 0.15) < 0.15), "each fold stands three layers of 1.5 mm out, in a cotton and in a wool");
     EXPECT((std::abs(cotton.layer - 0.1) < 0.02 && std::abs(wool.layer - 0.4) < 0.02), "laid, the cloth under the face lies as far behind it as the cloth is thick");
 }

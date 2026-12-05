@@ -375,7 +375,7 @@ Cloth::Cloth(const ClothMesh& mesh, const Placement& start, Behaviour behaviour)
                 if (fromSide) rises = *fromSide / std::max(*fromSide + fromFold, 1e-9);
             }
             const double flat = std::clamp(fromEdge / flatAtTheEdge, 0.0, 1.0);
-            lift_.push_back(3.0 * (panel.thickness + shownThicker) * rises * flat * flat * (3.0 - 2.0 * flat));  // towards the front: a pleat folds to the back of the cloth
+            lift_.push_back(3.0 * shownLayer * rises * flat * flat * (3.0 - 2.0 * flat));  // towards the front: a pleat folds to the back of the cloth
         }
         if (pressing)
             for (const std::array<uint32_t, 3>& t : panel.triangles)

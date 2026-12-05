@@ -240,8 +240,9 @@ What comes next is in the [roadmap](../ROADMAP.md).
   ridges: put the hip line higher, or make the width there larger.
 - The cloth hidden in a pressed pleat follows the face over it: it does not meet the body or other
   cloth, a hand that takes hold of it holds the face, and above the hip line, where the pleats narrow,
-  it may be stretched by up to a third. Each fold is shown three layers over the cloth beside it, each
-  half a millimetre thicker than the fabric (4.5 mm for the default 1 mm). In 3D the hidden layers are
+  it may be stretched by up to a third. Each fold is shown three layers of 1.5 mm over the cloth beside
+  it (4.5 mm) in every fabric: a fold standing out as far as a thick wool's three layers would makes the
+  pleats below the hip line splay. Its thickness shows in the 3D view's drawing instead. In 3D the hidden layers are
   drawn as much further from the eye as the fabric is thick, so that the face hides them where its triangles and theirs do
   not line up; where the face bends sharply, a speck of them can still show through it. An exported
   file has no such help: there the hidden cloth is a strip standing in the fold, straight down to the
