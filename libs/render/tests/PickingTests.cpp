@@ -89,6 +89,30 @@ TEST_CASE("the cloth under the mouse gives the spot and the nearest particle")
     EXPECT((length(hit->at - Vec3{15.0, 112.0, 0.0}) < 1e-6), "the spot is where the ray meets the cloth");
 }
 
+TEST_CASE("the spot of the cloth under the mouse is found on its flat panel, from either side, between the particles round it")
+{
+    const OrbitCamera camera = level();
+    // The front of the cloth, then its back half a millimetre behind it, with only the back met.
+    Surface cloth = square(40.0f, 0.05f, PanelId{3});
+    const Surface back = square(40.0f, -0.05f, PanelId{3});
+    cloth.sides = 2;
+    cloth.points.insert(cloth.points.end(), back.points.begin(), back.points.end());
+    cloth.normals.insert(cloth.normals.end(), back.normals.begin(), back.normals.end());
+    cloth.triangles = {4, 5, 6, 4, 6, 7};
+    Scene scene;
+    scene.surfaces.push_back(cloth);
+    // The flat panel: the square as the table has it, its lower left corner at the origin.
+    sim::ClothMesh mesh;
+    mesh.panels.push_back({.panel = PanelId{3}, .points = {{0, 0}, {40, 0}, {40, 40}, {0, 40}}, .triangles = {{0, 1, 2}, {0, 2, 3}}});
+    const std::optional<ClothHit> hit = clothAt(scene, camera.view(size), *pictureOf(camera.view(size), {15.0, 112.0, 0.0}));
+    REQUIRE(hit.has_value());
+    const std::optional<Vec2> flat = flatOf(mesh, *hit);
+    REQUIRE(flat.has_value());
+    // The back is met half a millimetre behind the place aimed at: seen in perspective, a hair beside it.
+    EXPECT((length(*flat - Vec2{35.0, 32.0}) < 0.01), "the spot clicked, not its nearest particle, on the flat panel");
+    EXPECT((!flatOf(sim::ClothMesh{}, *hit)), "a mesh without the panel has no such spot");
+}
+
 // #307
 TEST_CASE("cloth drawn with two sides gives the particle under the mouse from either side")
 {

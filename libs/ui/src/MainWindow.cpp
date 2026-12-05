@@ -181,7 +181,8 @@ void MainWindow::showSpace() {
                   .measures = !choosing && (measurementsAction_->isChecked() || session::measuring(drafting_.tool)),
                   .spotsSoFar = choosing ? std::vector<SurfaceSpot>{} : drafting_.spotsSoFar(),
                   .litMeasurement = choosing ? std::nullopt : litMeasurement_,
-                  .sewing = choosing ? std::nullopt : table_->sewingNow()});
+                  .sewing = choosing ? std::nullopt : table_->sewingNow(),
+                  .clothSpot = choosing ? std::nullopt : drafting_.clothSpot});
 }
 
 void MainWindow::setThreading(session::Threading threading) {
@@ -250,6 +251,7 @@ void MainWindow::tick() {
     if (pausedByChange()) say({});
     else if (!session_.simulating()) shelf_->simulate()->setChecked(false);
     table_->setMesh(meshShown ? session_.mesh() : nullptr);
+    table_->showClothSpot(drafting_.clothSpot);
     if (session_.bodyReady() && helpLine() == waitingHint) say(shelf_->simulate()->isChecked() ? playingHint : "");
     if (session_.editor().version() != shownVersion_) refresh();
     showSpace();

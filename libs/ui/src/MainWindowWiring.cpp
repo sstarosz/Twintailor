@@ -138,6 +138,11 @@ void MainWindow::connectParts() {
         if (phase == session::DragPhase::End) session_.commit(*pulled_);
         else if (session_.preview(*pulled_, session::PullCloth{panel, point, to}) && phase == session::DragPhase::Begin) refresh();  // there is something to undo
     });
+    connect(space_, &SpaceView::clothPressed, this, [this](const render::ClothHit& hit) {
+        // The spot keeps its dot through the pull or click that follows; the next frame shows it in both views.
+        if (choosing_) return;
+        if (const std::optional<Vec2> flat = render::flatOf(session_.shownMesh(), hit)) drafting_.clothSpot = session::ClothSpot{hit.panel, *flat};
+    });
     connect(table_, &TableView::told, this, [this](const QString& why) { say(why, true); });
     // Not at once: it may come out of the middle of showing something, whose words it is to follow.
     connect(space_, &SpaceView::told, this, [this](const QString& why) { say(why, true); }, Qt::QueuedConnection);

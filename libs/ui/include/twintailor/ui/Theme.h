@@ -3,7 +3,8 @@
 // something. The meanings are the same everywhere in the window:
 // teal = driven by a formula, violet = an instance, pink = symmetry,
 // blue = a seam, and green its second side where the two are told apart,
-// amber = selected, orange = a seam whose edges differ in length.
+// amber = selected, orange = a seam whose edges differ in length,
+// a plain deep blue dot = the spot of the cloth pressed last in 3D.
 // The teal is #39C5BB: formulas are what the program is about.
 //
 //   theme::apply(app);
@@ -24,6 +25,7 @@ inline const QColor seamSecond{110, 214, 140};  // a seam's second side, while i
 inline const QColor selected{255, 191, 69};
 inline const QColor error{255, 107, 97};
 inline const QColor uneven{240, 140, 60};  // sewn edges of different lengths: one side is gathered
+inline const QColor clothSpot{26, 64, 242};  // the spot of the cloth pressed last in 3D, as the 3D view's dot
 inline const QColor axisX{230, 99, 99};
 inline const QColor axisY{120, 209, 120};
 inline const QColor axisZ{110, 150, 240};

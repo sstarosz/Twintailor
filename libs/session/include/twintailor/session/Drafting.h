@@ -33,6 +33,14 @@ namespace twintailor::session {
 // (a command, undo) is over: nothing more of it is done until the next Begin.
 enum class DragPhase { Begin, Continue, End };
 
+// A spot of a panel's cloth, as the flat panel has it: it is the same spot of the cloth however the cloth
+// hangs and when its mesh is made again.
+struct ClothSpot {
+    PanelId panel;
+    Vec2 flat;  // in the panel's own coordinates, in cm
+    friend bool operator==(const ClothSpot&, const ClothSpot&) = default;
+};
+
 // How what a click or a box picks joins what is selected already.
 enum class Pick {
     Replace,  // only these are selected
@@ -378,6 +386,10 @@ public:
         bool has(PanelId candidate) const;
     };
     Selection selection;
+    // The spot of the cloth pressed last in 3D, with any tool, playing or paused: a blue dot on the cloth
+    // there and on the same spot of the flat panel on the table, so that it says which side of the panel
+    // faces the eye. It stays until the cloth is pressed somewhere else, and goes with its panel.
+    std::optional<ClothSpot> clothSpot;
     // The tool in use. Windows set it with `use`; a drawing tool that has done its
     // work goes back to Select by itself.
     Tool tool = Tool::Select;

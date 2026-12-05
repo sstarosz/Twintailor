@@ -1,9 +1,11 @@
 // Unit tests of SceneOf.cpp: what of a session the 3D view shows.
 
 #include <algorithm>
+#include <array>
 #include <chrono>
 #include <cmath>
 #include <cstdio>
+#include <limits>
 #include <numbers>
 #include <thread>
 #include <utility>
@@ -362,6 +364,41 @@ TEST_CASE("a hidden panel is not drawn while the cloth still runs; a deactivated
     REQUIRE(faded.surfaces.size() == 2);
     EXPECT((faded.surfaces[0].colour.alpha < 0.5f && faded.surfaces[0].back && faded.surfaces[0].back->alpha < 0.5f), "seen through from both sides");
     EXPECT(faded.surfaces[1].colour.alpha == 1.0f, "the active one is solid");
+}
+
+TEST_CASE("the spot of the cloth pressed last has a blue dot where the cloth has it now, seen from either side, paused or playing")
+{
+    TwoPanels start;
+    session::Session session(start.doc, session::Threading::OneStepPerAdvance);
+    session.update();
+    EXPECT(sceneOf(session, {.body = false}).markers.empty(), "no spot, no dot");
+
+    // A spot halfway between two particles of a triangle of the flat panel.
+    const sim::ClothMesh& mesh = session.shownMesh();
+    const sim::PanelMesh& flat = *mesh.find(start.front);
+    const std::size_t front = static_cast<std::size_t>(&flat - mesh.panels.data());
+    const std::array<std::uint32_t, 3> t = flat.triangles.front();
+    const session::ClothSpot spot{start.front, (flat.points[t[0]] + flat.points[t[1]]) * 0.5};
+    // How far the one dot of a scene is from a place; infinite with no dot or several.
+    const auto dotFrom = [&](const Scene& scene, Vec3 place) {
+        if (scene.markers.size() != 1) return std::numeric_limits<double>::infinity();
+        const Point dot = scene.markers[0].place;
+        return length(Vec3{dot.x, dot.y, dot.z} - place);
+    };
+    const auto between = [&] { return (session.shownPositions()[front][t[0]] + session.shownPositions()[front][t[1]]) * 0.5; };
+    const Scene arranged = sceneOf(session, {.body = false, .clothSpot = spot});
+    EXPECT((dotFrom(arranged, between()) < 1e-4), "with no cloth yet, the dot is on the panel where it is arranged, between the particles round the spot");
+    REQUIRE(arranged.markers.size() == 1);
+    EXPECT((!arranged.markers[0].facing), "seen from either side of the cloth");
+    EXPECT((arranged.markers[0].colour.blue > arranged.markers[0].colour.red && arranged.markers[0].colour.blue > arranged.markers[0].colour.green), "in blue");
+    EXPECT((!arranged.markers[0].rim && arranged.markers[0].radius > Marker{}.radius + 1.5), "a plain dot with no rim, bigger than a tape's end");
+
+    session.simulate(true);
+    for (int i = 0; i < 10; ++i) session.update();
+    EXPECT((dotFrom(sceneOf(session, {.body = false, .clothSpot = spot}), between()) < 1e-4), "playing, the dot goes where the cloth has the spot now");
+
+    session.setPanelShown(start.front, false);
+    EXPECT(sceneOf(session, {.body = false, .clothSpot = spot}).markers.empty(), "a hidden panel shows no dot");
 }
 
 TEST_CASE("cloth hidden in a pressed pleat is drawn where the cloth has it, sunk so that the face over it hides it: every triangle, so that no slit shows between the folds")

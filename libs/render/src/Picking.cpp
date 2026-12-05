@@ -74,7 +74,19 @@ std::optional<ClothHit> clothAt(const Scene& scene, const View& view, PicturePoi
     const std::uint32_t nearest =
         std::ranges::min(met->corners, {}, [&](std::uint32_t corner) { return length(spaceOf(surface.shownPoints()[corner]) - spot); });
     const auto particles = static_cast<std::uint32_t>(surface.shownPoints().size() / std::max(surface.sides, 1U));
-    return ClothHit{*surface.panel, nearest % particles, spot};
+    return ClothHit{.panel = *surface.panel,
+                    .point = nearest % particles,
+                    .at = spot,
+                    .particles = {met->corners[0] % particles, met->corners[1] % particles, met->corners[2] % particles},
+                    .shares = {1.0 - met->u - met->v, met->u, met->v}};
+}
+
+std::optional<Vec2> flatOf(const sim::ClothMesh& mesh, const ClothHit& hit) {
+    const sim::PanelMesh* panel = mesh.find(hit.panel);
+    if (!panel || std::ranges::any_of(hit.particles, [&](std::uint32_t p) { return p >= panel->points.size(); })) return std::nullopt;
+    Vec2 flat{};
+    for (std::size_t k = 0; k < 3; ++k) flat = flat + panel->points[hit.particles[k]] * hit.shares[k];
+    return flat;
 }
 
 std::optional<Vec3> acrossTheView(const View& view, Vec3 held, PicturePoint pressed, PicturePoint now) {

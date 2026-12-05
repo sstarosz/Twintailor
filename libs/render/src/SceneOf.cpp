@@ -43,6 +43,8 @@ constexpr float drawnLineWidth = 2.0F;
 constexpr float threadWidth = 1.0F;                              // the lines from each particle to the one it is sewn to: thin, so a cross reads
 constexpr float threadAlpha = 0.75F;                             // many lie close together: a little of what is behind shows
 constexpr float seamLift = 0.5F;                             // cm
+constexpr Colour clothSpotColour{0.1F, 0.25F, 0.95F};        // the spot of the cloth pressed last: the same deep blue as the table's dot of it
+constexpr double clothSpotRadius = 6.6;                      // its dot's, in pixels, with no rim: the table's is as big
 constexpr float inactiveAlpha = 0.3F;  // a deactivated panel is seen through
 constexpr float seeThroughBodyAlpha = 0.35F;
 
@@ -276,6 +278,34 @@ const BodyShape::Laid& laidOn(BodyShape& body, const std::vector<SurfaceSpot>& s
     const std::optional<sim::Tape> tape = sim::tapeThrough(*body.of, spots, lie);
     body.tapes.push_back({spots, lie, tape ? pointsOf(tape->round) : std::vector<Point>{}, tape ? tape->closed : true});
     return body.tapes.back();
+}
+
+// Where the cloth has a spot of its flat panel now: between the particles of the flat triangle it is in, or, when
+// the outline has changed so that it is in none, at the particle nearest it.
+Vec3 onCloth(const sim::PanelMesh& panel, const std::vector<Vec3>& placed, Vec2 flat) {
+    for (const auto& t : panel.triangles) {
+        const std::array<Vec2, 3> corner{panel.points[t[0]], panel.points[t[1]], panel.points[t[2]]};
+        const double area = cross(corner[1] - corner[0], corner[2] - corner[0]);
+        if (std::abs(area) < 1e-12) continue;
+        const double u = cross(corner[2] - corner[1], flat - corner[1]) / area, v = cross(corner[0] - corner[2], flat - corner[2]) / area;
+        constexpr double edge = -1e-9;  // a spot on a side between two triangles is in both
+        if (u >= edge && v >= edge && 1.0 - u - v >= edge) return placed[t[0]] * u + placed[t[1]] * v + placed[t[2]] * (1.0 - u - v);
+    }
+    const auto nearest = std::ranges::min(std::views::iota(std::size_t{0}, panel.points.size()), {}, [&](std::size_t i) { return length(panel.points[i] - flat); });
+    return placed[nearest];
+}
+
+// The spot of the cloth pressed last: a plain blue dot where the cloth has it now, seen from either side, so that the dot
+// on the table says which side of the panel faces the eye.
+void addClothSpot(Scene& scene, const session::Session& session, const session::ClothSpot& spot) {
+    if (!session.panelShown(spot.panel)) return;
+    const sim::ClothMesh& mesh = session.shownMesh();
+    const sim::Placement& positions = session.shownPositions();
+    const sim::PanelMesh* panel = mesh.find(spot.panel);
+    if (!panel || panel->points.empty()) return;
+    const auto i = static_cast<std::size_t>(panel - mesh.panels.data());
+    if (i >= positions.size() || positions[i].size() != panel->points.size()) return;
+    scene.markers.push_back({.place = pointOf(onCloth(*panel, positions[i], spot.flat)), .facing = std::nullopt, .colour = clothSpotColour, .radius = clothSpotRadius, .rim = false});
 }
 
 // The lines of a tape: its loop, or its path.
@@ -522,6 +552,7 @@ Scene sceneOf(const session::Session& session, const SceneOptions& options, Body
     addSeams(scene, session, options);
     addPanelLines(scene, session, options);
     if (options.sewing) addSewing(scene, session, *options.sewing, static_cast<float>(options.pixel));
+    if (options.clothSpot) addClothSpot(scene, session, *options.clothSpot);
     // On the avatar's body only, which a body being chosen is not.
     if (shown && !session.previewingBody()) addTapes(scene, session, options, kept);
     return scene;

@@ -25,7 +25,7 @@ constexpr int roundSides = 10;          // of the dot at a corner of a stroke
 constexpr double behindPixels = 1.0;    // how far behind the words their outline lies, so that the words are on top
 constexpr Colour outlineColour{0.03F, 0.04F, 0.06F, 0.55F};
 
-constexpr double dotRadiusPixels = 4.6, rimPixels = 1.7;
+constexpr double rimPixels = 1.7;
 constexpr Colour rimColour{0.97F, 0.98F, 1.0F, 1.0F};
 
 using Line = std::vector<Vec2>;  // a line of the grid through these points
@@ -178,10 +178,13 @@ void addMarkers(std::vector<Surface>& overlay, const std::vector<Marker>& marker
         const Vec3 nearer = normalized(view.eye - at) * (behindPixels * *perPixel);
         const Writing flat{.origin = at, .right = view.right * *perPixel, .up = view.up * *perPixel};
         const Writing front{.origin = at + nearer, .right = flat.right, .up = flat.up};
-        Surface rim{.colour = rimColour, .lit = false}, middle{.colour = marker.colour, .lit = false};
-        addDot(rim, flat, {0.0, 0.0}, dotRadiusPixels + rimPixels);
-        addDot(middle, front, {0.0, 0.0}, dotRadiusPixels);
-        put(overlay, std::move(rim));
+        if (marker.rim) {
+            Surface rim{.colour = rimColour, .lit = false};
+            addDot(rim, flat, {0.0, 0.0}, marker.radius + rimPixels);
+            put(overlay, std::move(rim));
+        }
+        Surface middle{.colour = marker.colour, .lit = false};
+        addDot(middle, front, {0.0, 0.0}, marker.radius);
         put(overlay, std::move(middle));
     }
 }

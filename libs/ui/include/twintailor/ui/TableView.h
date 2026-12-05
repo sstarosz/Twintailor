@@ -2,7 +2,8 @@
 // The 2D table: every panel's outline where the table has it, seams in
 // blue with a notch across each part a fifth of the way from where it starts,
 // dashed lines from the start and the end of each sewn edge to where they meet
-// the other side, the selected panel in amber, mirror axes in pink. The seam
+// the other side, the selected panel in amber, mirror axes in pink, and the
+// spot of the cloth pressed last in 3D as a blue dot. The seam
 // under the pointer, the selected seams (wider, with amber dashed lines) and
 // the one being sewn show their second side in green, and, where they have
 // several pieces sewn to each other, every other piece darker and each piece's
@@ -94,6 +95,10 @@ public:
     // The cloth mesh to draw over the panels, or none. The table keeps a share of it.
     void setMesh(std::shared_ptr<const sim::ClothMesh> mesh);
     bool meshShown() const { return mesh_ != nullptr; }
+    // The spot of the cloth pressed last in 3D (Drafting::clothSpot): a blue dot on the same spot of the flat
+    // panel, as the 3D view has one on the cloth, so that it says which side of the panel faces the eye
+    // there. None: no dot.
+    void showClothSpot(std::optional<session::ClothSpot> spot);
     // Asks the user to click an edge, corner or line of one panel, for a
     // layer's reference: the candidates are what that layer could use, in
     // the panel's own coordinates. Empty: nothing is being chosen.
@@ -466,6 +471,7 @@ private:
     // Several panels are selected: they are moved and turned together, and have no corners or lengths of their own to work on.
     bool grouped() const { return !others_.empty(); }
     std::shared_ptr<const sim::ClothMesh> mesh_;
+    std::optional<session::ClothSpot> clothSpot_;
     Tool tool_ = Tool::Select;
     Vec2 centre_{0, 0};   // the table point in the middle of the widget
     double scale_ = 4.0;  // pixels per cm

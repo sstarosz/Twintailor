@@ -175,6 +175,18 @@ TEST_CASE("a marker is a round dot flat to the screen, a rim round a coloured mi
     EXPECT(drawnBox(dense[0], denseView).width() > 1.8 * rim.width(), "twice as big on a screen twice as dense");
 }
 
+TEST_CASE("a marker with no rim is its coloured middle alone, as big as it says")
+{
+    const View view = aslant().view(size);
+    std::vector<Surface> plain, rimmed;
+    addMarkers(plain, {Marker{.place = {0.0F, 100.0F, 0.0F}, .facing = std::nullopt, .colour = {0.1F, 0.25F, 0.95F}, .radius = 6.6, .rim = false}}, view, 1.0);
+    addMarkers(rimmed, {Marker{.place = {0.0F, 100.0F, 0.0F}, .facing = std::nullopt, .colour = {0.1F, 0.25F, 0.95F}}}, view, 1.0);
+    REQUIRE((plain.size() == 1 && rimmed.size() == 2));
+    EXPECT((plain[0].colour.blue == 0.95F), "in the marker's colour, with no pale rim");
+    EXPECT((std::abs(drawnBox(plain[0], view).width() - 13.2) < 1.0), "13 pixels across, as its radius says");
+    EXPECT((drawnBox(plain[0], view).width() > drawnBox(rimmed[1], view).width() + 3.0), "bigger than a middle of the usual size");
+}
+
 TEST_CASE("a marker is not drawn where the surface it is on turns from the eye, or behind the eye")
 {
     const OrbitCamera camera = aslant();

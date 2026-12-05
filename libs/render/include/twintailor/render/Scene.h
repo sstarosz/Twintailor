@@ -96,6 +96,8 @@ struct Marker {
     Point place{};
     std::optional<Point> facing{};  // the surface's normal there; drawn only while it faces the eye; none: always
     Colour colour{};
+    double radius = 4.6;  // of the coloured middle, in pixels of the screen
+    bool rim = true;      // a pale rim round the middle, which shows on dark and on pale alike
 };
 
 struct Scene {
