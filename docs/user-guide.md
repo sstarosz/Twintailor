@@ -414,7 +414,9 @@ length. With no edge selected, Measure is the tape for the body (above).
   hem in wool shows a thicker edge than one in silk. Layers of cloth that touch
   rest further apart in a thicker fabric, by as much as it is thicker, and the
   layers of pressed pleats lie as far apart as it is thick, so a wool skirt's
-  folds stand out further than a cotton's. The cloth carries on from its
+  folds stand out further than a cotton's. A thicker fabric bends less easily:
+  hung over a bar, a wool folds round over a wider curve than a cotton, which
+  falls close round it. The cloth carries on from its
   drape. It is part of the pattern: saved with it, and undone with Ctrl+Z.
 - **Floor grid**: View > Floor grid draws or hides the floor's grid in 3D. It
   is only a view: it changes nothing in the simulation, and is not saved.

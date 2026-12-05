@@ -55,7 +55,7 @@ namespace twintailor::sim {
 struct Behaviour {
     double weight = 0.02;      // grams per square cm; 0.02 is a 200 g/m2 cotton
     double stretch = 1e-7;     // how easily it stretches: 0 not at all, larger is stretchier
-    double bend = 5e-3;        // how easily it folds: smaller is stiffer, like card
+    double bend = 5e-3;        // how easily a cloth 1 mm thick folds: smaller is stiffer, like card; a thicker fabric bends less easily
     double friction = 0.35;    // against the body and the floor: 0 slides freely
     double fromBody = 0.3_cm;  // how far its particles stay from the body and the floor; half the cloth's thickness if that is more
     double airDrag = 1.5;      // how quickly motion dies away, per second
@@ -218,6 +218,12 @@ private:
     double fromBody() const { return std::max(behaviour_.fromBody, thickness_ / 2.0); }
     // How much thicker the cloth is than what its particles' distance apart holds: a new document's fabric.
     double thickerThanHeld() const { return thickness_ - Fabric{}.thickness; }
+    // How easily the cloth folds: Behaviour::bend for a new document's fabric; a thicker fabric bends less
+    // easily by the square of how much thicker it is, a thinner one more easily.
+    double bends() const {
+        const double thicker = std::max(thickness_, thinnestFabric) / Fabric{}.thickness;
+        return behaviour_.bend / (thicker * thicker);
+    }
     void liftPlacedPanels(double floor);  // those put under the floor since the last step
     void share(std::vector<Link>& links, double compliance, double stepSquared) const;
     void solve(const std::vector<Link>& links);

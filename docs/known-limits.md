@@ -17,7 +17,11 @@ What comes next is in the [roadmap](../ROADMAP.md).
   cloth keeps 3 mm. Where a pressed pleat's layers lie under it, the cloth
   keeps far enough out for them too.
 - One fabric for everything. Only its thickness can be set; its weight,
-  stretch, bend and friction are fixed. No pins in the window.
+  stretch and friction are fixed. A thicker fabric bends less easily, by the
+  square of how much thicker it is than 1 mm (5 mm bends 25 times less
+  easily), whatever it is woven from; being no heavier, a thick fabric here
+  hangs stiffer than a real one of that thickness. A stiff cloth swings for
+  some seconds before it hangs still. No pins in the window.
 - Pulling the cloth holds one particle; the cloth runs while it is held and
   stops again when it is let go, if it was paused.
 - Reset the selected panels drops their cloth and leaves the others' drape, at
