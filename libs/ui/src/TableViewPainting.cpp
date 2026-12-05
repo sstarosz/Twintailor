@@ -272,7 +272,7 @@ void TableView::paintEvent(QPaintEvent*) {
         }
         p.setPen(QPen(theme::quiet, 1.2, Qt::DashLine));
         for (const InternalLine& internal : d.pattern.lines) p.drawPolyline(onScreen(linePoints(internal)));
-        paintPleats(p, d.pattern);
+        paintPleats(p, d.pattern, outline);
         // The end of a line that is off the outline; one on it is the outline's corner already.
         p.setPen(Qt::NoPen);
         p.setBrush(theme::quiet);
@@ -469,8 +469,16 @@ void TableView::paintEvent(QPaintEvent*) {
     emit painted(static_cast<double>(took.nsecsElapsed()) / 1e6);
 }
 
-void TableView::paintPleats(QPainter& p, const Pattern& pattern) const {
+void TableView::paintPleats(QPainter& p, const Pattern& pattern, const QPolygonF& outline) const {
     const QColor mark(196, 199, 206);
+    // A piece split from a pleated panel has every pleat, to fold as the whole does: what is past its outline is the
+    // other piece's.
+    p.save();
+    if (std::ranges::any_of(pattern.pleats, [](const Pleat& pleat) { return std::ranges::contains(pleat.lines, false); })) {
+        QPainterPath inside;
+        inside.addPolygon(outline);
+        p.setClipPath(inside);
+    }
     // The cloth each pleat hides, darker: from its visible fold to where that is laid on.
     p.setPen(Qt::NoPen);
     p.setBrush(QColor(0, 0, 0, 105));
@@ -500,9 +508,10 @@ void TableView::paintPleats(QPainter& p, const Pattern& pattern) const {
             p.drawPolyline(points.data(), static_cast<int>(points.size()));
         };
         p.setPen(QPen(mark, 1.2, Qt::DashLine));
-        through(lines.fold);
+        if (lines.inPanel[0]) through(lines.fold);
         p.setPen(QPen(theme::quiet, 1.2, Qt::DotLine));
-        through(lines.laidOn);
+        if (lines.inPanel[2]) through(lines.laidOn);
+        if (!lines.inPanel[0]) continue;  // the way it turns is shown where its fold is
         // 2 cm in from the pleated edge, or less on a short panel; towards the hip line, or the side
         // across when there is none.
         const std::size_t next = length(lines.fold[1] - lines.fold[0]) > 1e-9 ? 1 : 2;
@@ -519,6 +528,7 @@ void TableView::paintPleats(QPainter& p, const Pattern& pattern) const {
         p.drawLine(to, to + back + side);
         p.drawLine(to, to + back - side);
     }
+    p.restore();
 }
 
 std::optional<TableView::Held> TableView::held() const {

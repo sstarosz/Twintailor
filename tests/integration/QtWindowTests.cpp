@@ -7712,6 +7712,58 @@ TEST_CASE("the Pleats tool pleats the edge clicked; its card on the table sets t
     EXPECT((w.doc().get(OpRef<Pleats>(w.doc().operations(front).back())).kind == Pleats::Kind::Box), "the Attribute Editor makes them box pleats too");
 }
 
+TEST_CASE("the Line tool clicked inside a pleat on the pleated edge draws a line along it; split along it, each piece shows only its own side of the pleats", "[qt]")
+{
+    Window w;
+    Document doc;
+    const Vec2 at{10, 5};  // where the panel lies on the table: its lines, bends and all, go with it
+    const PanelId front = doc.add(Panel{.name = "front", .at = at});
+    const OpRef<Rect> rect = doc.add(front, Rect{.width = 24_cm, .height = 40_cm});
+    const OpRef<Pleats> pleats = doc.add(front, Pleats{.edge = rect.top(), .count = 4, .depth = 3_cm, .hipDown = 15_cm, .hipWidth = 30_cm});
+    w.window.open(std::move(doc), "pleated");
+    w.window.tick();
+    TableView* table = w.window.table();
+    table->setGridShown(false);  // the bare table, one colour
+    const auto shape = [&](PanelId panel) -> const Pattern& { return w.window.session().editor().shapes()[panel]; };
+    const auto onScreen = [&](Vec2 own) { return table->toScreen(own + at); };  // on the whole panel
+    // A quarter across the second pleat's cloth from its fold, on the top.
+    const PleatLines second = linesOf(shape(front).pleats[1]);
+    const QPointF quarter = onScreen(second.fold[0] + (second.inner[0] - second.fold[0]) * 0.5);
+
+    w.window.shelf()->action(Tool::Line)->trigger();
+    moveOver(table, quarter);
+    click(table, quarter);
+    settle(w);
+    const std::vector<OpId> layers = w.doc().operations(front);
+    REQUIRE(std::holds_alternative<PleatLine>(w.doc().get(layers.back())));
+    const PleatLine& line = std::get<PleatLine>(w.doc().get(layers.back()));
+    EXPECT((line.pleats.id == pleats.id && asNumber(line.pleat) == 2.0 && asNumber(line.across) == 0.25), "one click draws a line along the second pleat, a quarter across its cloth");
+
+    // The pleated panel, darker where a pleat's cloth is hidden: the third pleat's, below the hip line.
+    const PleatLines third = linesOf(shape(front).pleats[2]);
+    const Vec2 hidden = (third.fold[1] + third.laidOn[1] + third.fold[2] + third.laidOn[2]) * 0.25;
+    EXPECT((pixelAt(table, onScreen(hidden)).rgb() != theme::table.rgb()), "the whole panel is drawn over the third pleat's cloth");
+
+    w.window.shelf()->action(Tool::Split)->trigger();
+    const InternalLine along = shape(front).lines.back();
+    const QPointF below = onScreen((along.bends.front() + along.end) * 0.5);
+    moveOver(table, below);
+    click(table, below);
+    settle(w);
+    REQUIRE(w.doc().panels().size() == 2);
+    const PanelId part = w.doc().panels()[1];
+    // The piece without the third pleat's cloth stays, the other goes aside.
+    const PanelId kept = encloses(shape(front), hidden) ? part : front, aside = kept == front ? part : front;
+    REQUIRE(!encloses(shape(kept), hidden));
+    emit table->gestured(session::MovePanel{aside, {80.0, 5.0}, session::DragPhase::Begin});
+    emit table->gestured(session::MovePanel{aside, {80.0, 5.0}, session::DragPhase::End});
+    settle(w);
+    REQUIRE(w.doc().get(aside).at.x == 80.0);
+    QApplication::processEvents();  // the view follows the pieces before a place is read off it
+    table->grab();
+    EXPECT((pixelAt(table, table->toScreen(hidden + w.doc().get(kept).at)).rgb() == theme::table.rgb()), "the piece without the third pleat's cloth leaves the table bare where that cloth was");
+}
+
 TEST_CASE("a pleat kind that is refused leaves the Kind list on the kind the pleats have, and the help line says which depths fit", "[qt]")
 {
     Window w;

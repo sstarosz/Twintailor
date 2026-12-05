@@ -35,7 +35,7 @@ const auto toolInfo = std::to_array<ToolInfo>({
     {Tool::Ring, Icon::Ring, theme::text, "Ring", "G", "Click on the table."},
     {Tool::Point, Icon::Point, theme::text, "Point", "P", "Click an edge."},
     {Tool::Curve, Icon::Curve, theme::text, "Curve", "V", "Click an edge or a line, then drag its handles."},
-    {Tool::Line, Icon::Line, theme::text, "Line", "L", "Click where it starts, then where it ends."},
+    {Tool::Line, Icon::Line, theme::text, "Line", "L", "Click where it starts, then where it ends. On a pleated edge, a click inside a pleat draws a line along it."},
     {Tool::Length, Icon::Lengths, theme::text, "Length", "", "Click an edge or a line, then type its length: a waist and an ankle can differ, and so can a knee."},
     {Tool::Mirror, Icon::Mirror, theme::symmetry, "Mirror", "M", "Click a straight edge."},
     {Tool::Pleats, Icon::Pleats, theme::text, "Pleats", "", "Click a straight edge: pleats are spread evenly along it, to the side across. Then type how many and how deep, and choose which way they turn."},

@@ -169,6 +169,14 @@ struct DrawLine {
     PanelId panel;
     ClickedPlace from, to;
 };
+// A click with the Line tool on a pleated edge, inside a pleat: a line along that pleat
+// (AddPleatLine), as far across it as the click.
+struct DrawPleatLine {
+    PanelId panel;
+    OpRef<Pleats> pleats;
+    int pleat = 1;
+    double across = 0.5;
+};
 struct CutAway {
     PanelId panel;
     LineRef line;
@@ -311,7 +319,7 @@ struct PlaceAgain {
 struct CancelDrag {};
 
 using Gesture = std::variant<SelectPanel, MovePanel, MoveCorner, MoveHandle, DrawRect, DrawCircle, PlaceRing, BendEdge, BendLineAt, MoveLineBend,
-                             DrawLine, EditLineLength, CutAway, SplitAt, MirrorAcross, PleatEdge, NameLength, EditLength, UseShapeLength, RotatePanel, SelectCorners, SewEdges, Sew, AddPointOn,
+                             DrawLine, DrawPleatLine, EditLineLength, CutAway, SplitAt, MirrorAcross, PleatEdge, NameLength, EditLength, UseShapeLength, RotatePanel, SelectCorners, SewEdges, Sew, AddPointOn,
                              ScalePanel, MoveInSpace, TurnInSpace, AddBeside, DeletePanel, DeleteSelection, CopySelection, DuplicateSelection, PastePanel, SelectPanels,
                              SewAsSource, SelectEdges, SelectSeams, ChooseMode, MeasureAt, PlaceAgain, CancelDrag>;
 
@@ -423,6 +431,7 @@ private:
     Outcome on(Session&, const MoveLineBend&);
     Outcome on(Session&, const AddPointOn&);
     Outcome on(Session&, const DrawLine&);
+    Outcome on(Session&, const DrawPleatLine&);
     Outcome on(Session&, const CutAway&);
     Outcome on(Session&, const SplitAt&);
     Outcome on(Session&, const MirrorAcross&);

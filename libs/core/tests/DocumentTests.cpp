@@ -149,6 +149,20 @@ TEST_CASE("every reference within a copied panel points into the copy, and one o
     EXPECT((OpId(doc.get(copy[offcut]).of) == OpId(copy[cut])), "an offcut of a cut in the panel follows it to the copy");
 }
 
+TEST_CASE("a copied line along a pleat follows the copy's pleats")
+{
+    Document doc;
+    const PanelId original = doc.add(Panel{.name = "original"});
+    const OpRef<Rect> rect = doc.add(original, Rect{.width = 24_cm, .height = 40_cm});
+    const OpRef<Pleats> pleats = doc.add(original, Pleats{.edge = rect.top(), .count = 4, .depth = 3_cm, .hipDown = 15_cm, .hipWidth = 30_cm});
+    const OpRef<PleatLine> line = doc.add(original, PleatLine{.pleats = pleats, .pleat = 2, .across = 0.5});
+
+    const PanelCopy copy = doc.copy(original, Panel{.name = "copy"});
+    EXPECT((OpId(doc.get(copy[line]).pleats) == OpId(copy[pleats])), "the copied line is along the copy's pleats");
+    const Result result = evaluate(doc);
+    EXPECT((result.ok() && result[copy].lines.size() == 1), "and the copy has it");
+}
+
 TEST_CASE("document copy is an independent snapshot")
 {
     Document doc;

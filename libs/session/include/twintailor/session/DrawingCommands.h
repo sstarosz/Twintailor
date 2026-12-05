@@ -106,6 +106,24 @@ struct AddLine {
     std::expected<Done, std::string> apply(Document& doc, const Result& before) const;
 };
 
+// A line along one of a layer of pleats, numbered from 1, a share of the way across its cloth: 0 its
+// visible fold, 0.5 its inner fold, 1 where the cloth comes out under the fold (a PleatLine layer). It
+// bends at the hip line as the pleat does, and Split cuts along it.
+struct AddPleatLine {
+    static constexpr std::string_view logName = "AddPleatLine";
+
+    PanelId panel;
+    OpRef<Pleats> pleats;
+    int pleat = 1;
+    double across = 0.5;
+
+    struct Done {
+        OpRef<PleatLine> line;
+    };
+    static constexpr ChangeRules rules() { return {.ifItBreaks = IfItBreaks::Allow}; }
+    std::expected<Done, std::string> apply(Document& doc, const Result& before) const;
+};
+
 // An internal line made to bulge, or straightened: its Bulge field. With a point (in the
 // panel's own coordinates) the arc passes through it; without, a straight line gets a
 // gentle bend, `gently` times the usual one. A line another operation drew, one whose

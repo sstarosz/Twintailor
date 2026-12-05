@@ -185,7 +185,16 @@ length. With no edge selected, Measure is the tape for the body (above).
   is trued the same way, for a ribbon or a band of trim sewn on before the pleats are pressed: worn, it is
   the line you drew, and on the table it zigzags so that every layer of a pleat is marked where the trim
   goes over it. The 3D view draws the lines of the selected panel in grey on its cloth, along the face over
-  the pleats. A layer after them that would move the pleated edge is refused,
+  the pleats. To sew a piece of another cloth into the pleats, as a uniform's red pleat, draw a line
+  along a pleat: with the Line tool, click the pleated edge inside a pleat. The line runs along that
+  pleat from the edge through the hip line to the hem, as far across the pleat's cloth as the click; by
+  the pointer it says which pleat and how far ("along pleat 3, 50 % across"), and it takes the fold
+  (0 %), the inner fold (50 %) or where the cloth comes out (100 %) when the pointer is near them. Its
+  layer has the pleat's number and how far across, which can be formulas, and it follows the pleats
+  when they change. Split along it: each piece keeps all the pleats, so that the pieces fold as the
+  whole did, and the table shows each piece only its own side of them. Sew the two cut edges together
+  (Sew tool); a seam at the inner fold lies inside the pleat, where it does not show. In 3D the
+  cloth hidden in one piece lies under the face of the piece next to it. A layer after them that would move the pleated edge is refused,
   and says to put it above the Pleats layer. A seam on the pleated
   edge sews only what shows: a 66 cm waistband sews to two pleated tops of 33 cm each, every pleat
   folded at the seam.
@@ -214,7 +223,9 @@ length. With no edge selected, Measure is the tape for the body (above).
   until they lie flat at the side across, and then falls as it will.
   The Pleated skirt sample (File > Samples) is made this way: a front and a back, each half the
   waist with 12 knife pleats 3 cm deep, fitted to 110 cm hips 14 cm down, sewn at the sides, and one
-  waistband sewn to both tops. Its hem slants round the body: worn, the skirt is `skirt_length`
+  waistband sewn to both tops. One face of the front, near the wearer's left side, is a piece of its
+  own for red cloth: the front is split along the inner folds of pleat `red_pleat` (3) and the one
+  before it, and the three pieces are sewn back together along the splits. Its hem slants round the body: worn, the skirt is `skirt_length`
   (40 cm) long at the middle of the front and of the back, `hem_slant` (2.5 cm) shorter at the
   wearer's right side and as much longer at the left. Each half's hem is cut on a straight slant after
   the pleats, so it is trued. A ribbon `ribbon_width` (2 cm) wide goes round `ribbon_height` (4 cm)

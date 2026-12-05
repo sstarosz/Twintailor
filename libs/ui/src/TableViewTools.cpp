@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <format>
 
 #include "twintailor/core/Drawing.h"
 #include "twintailor/core/Find.h"
@@ -70,6 +71,24 @@ bool walksOnInto(const Pattern& pattern, const SeamStretch& earlier, const SeamS
 // Whether a stretch passes an edge.
 bool passes(const Pattern& pattern, const SeamStretch& stretch, const PanelEdge& edge) {
     return stretch.panel == edge.panel && std::ranges::any_of(partsOf(pattern, stretch), [&](const SewnPart& part) { return part.edge.edge == edge.edge; });
+}
+
+// The pleat of a layer of pleats with this number, counted from 1, as the PleatLine layer counts them.
+const Pleat* numbered(const Pattern& pattern, OpId layer, int number) {
+    int seen = 0;
+    for (const Pleat& pleat : pattern.pleats)
+        if (pleat.layer == layer && ++seen == number) return &pleat;
+    return nullptr;
+}
+
+// A line along a pleat a share of the way across its cloth, from the pleated edge through the hip line to the side
+// across, as the PleatLine layer draws it: between its fold and inner fold, or its inner fold and where it comes out.
+std::array<Vec2, 3> alongThePleat(const Pleat& pleat, double across) {
+    const PleatLines lines = linesOf(pleat);
+    const auto at = [&](std::size_t k) {
+        return across < 0.5 ? lines.fold[k] + (lines.inner[k] - lines.fold[k]) * (2.0 * across) : lines.inner[k] + (lines.laidOn[k] - lines.inner[k]) * (2.0 * across - 1.0);
+    };
+    return {at(0), at(1), at(2)};
 }
 
 } // namespace
@@ -147,6 +166,28 @@ std::optional<TableView::Offer> TableView::offerAt(QPointF screen) const {
                     best->place = *point;
                     best->placeAt = point->position;
                     best->note = QString::fromStdString(formatValue(point->along, Unit::Fraction) + " along");
+                    // On a pleated edge inside a pleat, a line along the pleat: as far across its cloth as the pointer,
+                    // at its fold, inner fold or where it comes out when near them.
+                    if (tool_ == Tool::Line && !lineFrom_) {
+                        for (std::size_t k = 0; k < d.pattern.pleats.size(); ++k) {
+                            const Pleat& pleat = d.pattern.pleats[k];
+                            const auto number = static_cast<int>(1 + std::count_if(d.pattern.pleats.begin(), d.pattern.pleats.begin() + static_cast<std::ptrdiff_t>(k),
+                                                                                    [&](const Pleat& other) { return other.layer == pleat.layer; }));
+                            const PleatLines lines = linesOf(pleat);
+                            const Vec2 across = lines.laidOn[0] - lines.fold[0];
+                            const double wide = length(across);
+                            if (wide < 1e-9 || distanceToSegment(point->position, lines.fold[0], lines.laidOn[0]) > 1e-6) continue;
+                            double share = std::clamp(dot(point->position - lines.fold[0], across) / (wide * wide), 0.0, 1.0);
+                            share = roundTo(share, 0.01);
+                            for (const double snap : {0.0, 0.5, 1.0})
+                                if (std::abs(share - snap) * wide * scale_ < snapPixels) share = snap;
+                            best->place.reset();
+                            best->alongPleat = session::DrawPleatLine{d.panel, OpRef<Pleats>(pleat.layer), number, share};
+                            best->placeAt = alongThePleat(pleat, share)[0];
+                            best->note = QString::fromStdString(std::format("along pleat {}, {} across", number, formatValue(share, Unit::Fraction)));
+                            break;
+                        }
+                    }
                 }
             }
         }
@@ -209,7 +250,9 @@ void TableView::pressWithTool(QPointF screen, bool snapping) {
         const std::optional<Offer> offer = offerAt(screen);
         offer_.reset();
         if (!offer) break;
-        if (offer->edge) {
+        if (offer->alongPleat) {
+            emit gestured(*offer->alongPleat);
+        } else if (offer->edge) {
             const PanelEdge side{offer->panel, *offer->edge};
             if (tool_ == Tool::Curve) emit gestured(session::BendEdge{side.panel, side.edge});
             if (tool_ == Tool::Length) emit gestured(session::EditLength{side.panel, side.edge, true});
@@ -649,6 +692,12 @@ void TableView::paintTool(QPainter& p) const {
         if (offer_->line)
             for (const InternalLine& line : d->pattern.lines)
                 if (line.name == *offer_->line) p.drawPolyline(onScreen(linePoints(line)));
+        if (offer_->alongPleat)
+            if (const Pleat* pleat = numbered(d->pattern, offer_->alongPleat->pleats.id, offer_->alongPleat->pleat)) {
+                const std::array<Vec2, 3> shape = alongThePleat(*pleat, offer_->alongPleat->across);
+                p.setPen(QPen(theme::offered, 2.5, Qt::DashLine));
+                p.drawPolyline(onScreen(shape));
+            }
         if (offer_->place) {
             p.setPen(Qt::NoPen);
             p.setBrush(theme::offered);
@@ -656,7 +705,7 @@ void TableView::paintTool(QPainter& p) const {
         }
     }
     if (!offer_->note.isEmpty()) {
-        p.setPen(offer_->edge || offer_->place || offer_->line ? theme::offered : theme::quiet);
+        p.setPen(offer_->edge || offer_->place || offer_->line || offer_->alongPleat ? theme::offered : theme::quiet);
         p.drawText(pointer_ + QPointF(14, 22), offer_->note);
     }
     paintPreview();

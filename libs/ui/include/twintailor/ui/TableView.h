@@ -310,6 +310,7 @@ private:
         std::optional<session::ClickedPlace> place{};  // Point, Line: what a click would be about
         Vec2 placeAt{};                                // and where it is on the table
         std::optional<LineRef> line{};        // Cut, Split
+        std::optional<session::DrawPleatLine> alongPleat{};  // Line, on a pleated edge inside a pleat
         Cut::Side keep = Cut::Side::Left;     // Cut: the side that stays
         QString note{};                       // shown by the pointer: "26.0 cm", "40 % along"
         double along = 0.0;                   // Sew: how far along the edge the pointer is
@@ -457,7 +458,7 @@ private:
     // Each pleat of a panel: the cloth it hides darker, its visible fold dashed, the line it is laid on
     // dotted, and an arrow from the one to the other a little in from the pleated edge; the hip line, if
     // the pleats have one, in teal, with how wide the panel is there folded.
-    void paintPleats(QPainter& p, const Pattern& pattern) const;
+    void paintPleats(QPainter& p, const Pattern& pattern, const QPolygonF& outline) const;
     void placeEditor();  // by the label of the edge being typed, once the labels have places
     void placeNameCard();  // under the label of the edge being named
     void placePleatsCard();  // beside the edge being pleated, away from its panel
