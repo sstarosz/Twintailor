@@ -213,12 +213,8 @@ length. With no edge selected, Measure is the tape for the body (above).
   waistband sewn to both tops. Its hem slants round the body: worn, the skirt is `skirt_length`
   (40 cm) long at the middle of the front and of the back, `hem_slant` (2.5 cm) shorter at the
   wearer's right side and as much longer at the left. Each half's hem is cut on a straight slant after
-  the pleats, so it is trued. At the wearer's right side, where the band's ends meet, the top
-  `zip_length` (18 cm) of the side is a zip, its end a notch on the front and on the back. Worn, a zip
-  is closed, so the zip is a seam of its own, apart from the side seam below the notches: switch it
-  off on its card in the Seams list to open the skirt there. Change `waist`, `pleats`, `pleat_depth`,
-  `hips`, `hip_line`, `skirt_length`, `hem_slant` or
-  `zip_length` in Parameters and both halves and the band follow.
+  the pleats, so it is trued. Change `waist`, `pleats`, `pleat_depth`, `hips`, `hip_line`,
+  `skirt_length` or `hem_slant` in Parameters and both halves and the band follow.
 - **Parameters and formulas**: `waist / 4 + ease`, with limits per field, and
   the lengths measured on the body ("Measuring the body" above);
   an edit that would break something is refused and says why. A name too long

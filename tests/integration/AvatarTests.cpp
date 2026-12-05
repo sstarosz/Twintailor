@@ -707,14 +707,14 @@ TEST_CASE("the pleated skirt sample sews shut on the avatar and hangs pressed: e
     double girth = 0.0;
     for (std::size_t i = 0; i < hull.size(); ++i) girth += length(hull[(i + 1) % hull.size()] - hull[i]);
     std::printf("      shut at the waist %zu, at the hip line %zu, at the hem %zu of %zu pleats; the hem goes %.0f cm round\n", shut[0], shut[1], shut[2], pleats, girth);
-    // The top of the zip: the front's top left corner, where the band's ends meet.
+    // The front's top left corner, where the band's ends meet.
     const PanelId front = doc.panels()[1];
-    const Vec2 zipTop = shapes[front].position(OpRef<Rect>(doc.operations(front)[0]).topLeft());
+    const Vec2 bandEnds = shapes[front].position(OpRef<Rect>(doc.operations(front)[0]).topLeft());
     std::size_t corner = 0;
     for (std::size_t i = 0; i < mesh.panels[1].points.size(); ++i)
-        if (length(mesh.panels[1].points[i] - zipTop) < length(mesh.panels[1].points[corner] - zipTop)) corner = i;
-    const Vec3 zip = cloth.positions()[1][corner];
-    EXPECT((zip.x < -10.0 && std::abs(zip.z) < std::abs(zip.x)), "the zip is at the wearer's right side (the body faces +z)");
+        if (length(mesh.panels[1].points[i] - bandEnds) < length(mesh.panels[1].points[corner] - bandEnds)) corner = i;
+    const Vec3 closing = cloth.positions()[1][corner];
+    EXPECT((closing.x < -10.0 && std::abs(closing.z) < std::abs(closing.x)), "the band's ends meet at the wearer's right side (the body faces +z)");
     EXPECT((lowest.x > 10.0 && std::abs(lowest.z) < std::abs(lowest.x)), "the skirt is longest at the wearer's left side");
     EXPECT((cloth.sound() && !cloth.sewing()), "the sewing is over");
     EXPECT(widestStitch() < 1.0, "every stitch closes, the band's to both folded tops too");

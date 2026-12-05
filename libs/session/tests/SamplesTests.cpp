@@ -1,6 +1,5 @@
 // Unit tests of Samples.cpp: what every sample holds, so that it can be worked on.
 
-#include <algorithm>
 #include <cmath>
 #include <optional>
 #include <string>
@@ -125,41 +124,3 @@ TEST_CASE("the pleated skirt sample's hem slants round the body after its pleats
            "with hem_slant 0 the hem is straight, 40 cm long all round");
 }
 
-// #228
-TEST_CASE("the pleated skirt sample has a zip where the band's ends meet: the top 18 cm of the side is a seam of its own, from the top to a notch on each side, whatever the skirt's length")
-{
-    Document doc = session::samples()[10].build();
-    const std::vector<PanelId> panels = doc.panels();
-    REQUIRE(panels.size() == 3);
-    const PanelId front = panels[1], back = panels[2];
-    const OpRef<Rect> frontRect(doc.operations(front)[0]), backRect(doc.operations(back)[0]);
-    const OpRef<AddPoint> frontZip(doc.operations(front).back()), backZip(doc.operations(back).back());
-    // The front's left side runs down from its top: its first piece is the zip's. The back's right side runs
-    // up to its top: the zip's is the piece after its notch.
-    const PanelEdge frontZipSide{front, frontRect.left()}, backZipSide{back, backZip.after(backRect.right())};
-    const PanelEdge frontBelow{front, frontZip.after(frontRect.left())}, backBelow{back, backRect.right()};
-    const auto seamOf = [&](const PanelEdge& side) {
-        std::optional<SeamId> found;
-        for (const SeamId id : doc.seams()) {
-            const Seam& seam = doc.get(id);
-            const auto on = [&](const SeamStretch& s) { return s.panel == side.panel && (s.from.edge == side.edge || s.to.edge == side.edge); };
-            if (std::ranges::any_of(seam.a, on) || std::ranges::any_of(seam.b, on)) found = id;
-        }
-        return found;
-    };
-    const std::optional<SeamId> zipSeam = seamOf(frontZipSide), sideSeam = seamOf(frontBelow);
-    REQUIRE((zipSeam && sideSeam));
-    EXPECT((seamOf(backZipSide) == zipSeam && seamOf(backBelow) == sideSeam && zipSeam != sideSeam),
-           "the zip sews the top of the front's side to the top of the back's, a seam apart from the side seam below the notches");
-    EXPECT((doc.get(*zipSeam).on), "worn, the zip is closed: its seam is on");
-
-    for (const double skirtLength : {40.0, 55.0}) {
-        for (const Param parameter : doc.parameters())
-            if (doc.get(parameter).name == "skirt_length") doc.set(parameter, skirtLength);
-        const Result shapes = evaluate(doc);
-        REQUIRE(shapes.ok());
-        EXPECT((std::abs(shapes[front].length(frontZipSide.edge) - 18.0) < 1e-6 && std::abs(shapes[back].length(backZipSide.edge) - 18.0) < 1e-6),
-               "the zip is 18 cm long on both sides, at a skirt length of " + std::to_string(skirtLength) + " cm");
-        EXPECT((std::abs(shapes[front].length(frontBelow.edge) - shapes[back].length(backBelow.edge)) < 1e-6), "and the two sides sewn below it are as long");
-    }
-}

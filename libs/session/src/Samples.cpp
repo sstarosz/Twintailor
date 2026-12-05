@@ -402,9 +402,7 @@ Document stockings() {
 //
 // The hem slants round the body, as the uniform's: worn, the skirt is 40 cm long at the middle of the
 // front and of the back, 37.5 cm at the wearer's right side and 42.5 cm at the left. Each half's hem is
-// cut on a straight slant after the pleats, so it is trued. At the wearer's right side, where the
-// band's ends meet, the top 18 cm of the side is a zip, its end a notch on each side. Worn, the zip is
-// closed: it is a seam of its own, switched off to open it.
+// cut on a straight slant after the pleats, so it is trued.
 Document pleatedSkirt() {
     Document doc;
     const Param waist  = doc.add(Parameter{.name = "waist", .value = 72_cm});
@@ -414,7 +412,6 @@ Document pleatedSkirt() {
     const Param hips   = doc.add(Parameter{.name = "hips", .value = 110_cm});
     const Param hipLine = doc.add(Parameter{.name = "hip_line", .value = 14_cm});
     const Param slant = doc.add(Parameter{.name = "hem_slant", .value = 2.5_cm});
-    const Param zip = doc.add(Parameter{.name = "zip_length", .value = 18_cm});
 
     const PanelId band = doc.add(Panel{.name = "waistband"});
     const OpRef<Rect> bandRect = doc.add(band, Rect{.width = waist, .height = 4_cm});
@@ -430,17 +427,10 @@ Document pleatedSkirt() {
     const OpRef<Rect> backRect = back[frontRect];
     doc.set(back[frontHem], &LineBetween::fromOffset, Offset{0_cm, 0_cm});
     doc.set(back[frontHem], &LineBetween::toOffset, Offset{0_cm, 2 * slant});
-    // The zip's end: the front's left side runs down from its top, the back's right side up to its top.
-    // Both are the short sides, length - slant long.
-    const OpRef<AddPoint> frontZip = doc.add(front, AddPoint{.at = {frontRect.left(), zip / (length - slant)}});
-    const OpRef<AddPoint> backZip = doc.add(back, AddPoint{.at = {backRect.right(), 1 - zip / (length - slant)}});
 
     doc.add(Seam::between({band, bandRect.left()}, {band, bandRect.right()}));
     doc.add(Seam::between({front, frontRect.right()}, {back, backRect.left()}));
-    // Below the notches the side seam: the part of the back's side before its notch, and of the front's
-    // after it. Above them the zip.
-    doc.add(Seam::between({back, backRect.right()}, {front, frontZip.after(frontRect.left())}));
-    doc.add(Seam::between({back, backZip.after(backRect.right())}, {front, frontRect.left()}));
+    doc.add(Seam::between({back, backRect.right()}, {front, frontRect.left()}));
     // The band from its left end: the front's top, then the back's, each walked from its left end.
     doc.add(Seam{.a = {SeamStretch::whole({band, bandRect.bottom()})},
                  .b = {SeamStretch::whole({front, frontRect.top()}, false), SeamStretch::whole({back, backRect.top()}, false)}});
