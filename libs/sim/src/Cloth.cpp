@@ -89,6 +89,25 @@ std::optional<double> firstMet(Vec2 from, Vec2 way, std::span<const std::pair<Ve
 Cloth::Cloth(const ClothMesh& mesh, const Placement& start, Behaviour behaviour) : behaviour_(behaviour) {
     firstOf_.assign(mesh.panels.size(), none);
     positions_.resize(mesh.panels.size());
+    // Cloth hidden in a pleat cut through whose face is in the panel sewn to it at the cut, and the cloth there
+    // held shut against that face: looked for there once every panel is made. Where it lies with that one
+    // pleat folded (`at`), how far behind, and as shown, as for cloth whose face is in its own panel.
+    struct Elsewhere {
+        uint32_t particle = 0;
+        std::size_t panel = 0, pleat = 0;
+        Vec2 at;
+        double behind = 0.0, shown = 1.0, near = 0.0;
+        bool shut = false;
+    };
+    std::vector<Elsewhere> elsewhere;
+    struct ReachingElsewhere {
+        uint32_t free = 0, hidden = 0;
+        double rest = 0.0, tied = 0.0;  // its length, and its length to where the hidden one is held
+        bool fold = false;
+    };
+    std::vector<ReachingElsewhere> reachingElsewhere;
+    std::vector<double> masses;           // per particle, till every hidden one has given its weight to its face
+    std::vector<char> flipped(mesh.panels.size(), 0);  // its hidden cloth lies the other way behind its faces
     for (std::size_t p = 0; p < mesh.panels.size(); ++p) {
         const PanelMesh& panel = mesh.panels[p];
         if (p >= start.size() || start[p].size() != panel.points.size() || panel.triangles.empty()) continue;
@@ -186,9 +205,11 @@ Cloth::Cloth(const ClothMesh& mesh, const Placement& start, Behaviour behaviour)
             if (!pressing || std::ranges::none_of(edge.points, endOfALine)) continue;
             for (std::size_t k = 1; k < edge.points.size(); ++k) across.insert(std::minmax(edge.points[k - 1], edge.points[k]));
         }
+        // Nor a cut through a pleat, which lies hidden in it: the cloth goes on there in the panel sewn to it.
         std::vector<std::pair<Vec2, Vec2>> sides;
         for (const auto& [side, far] : farCorner)
-            if (far != none && !across.contains(side)) sides.emplace_back(panel.points[side.first], panel.points[side.second]);
+            if (far != none && !across.contains(side) && !(hidden[side.first] && hidden[side.second]))
+                sides.emplace_back(panel.points[side.first], panel.points[side.second]);
         // Where a hidden particle lies with its pleat folded: back under the face from the visible fold,
         // but no nearer the side than `clearOfTheSide`. A pleat deeper than the face between it and a side
         // would reach past the side seam, and the cloth sewn there bends in behind the face.
@@ -318,6 +339,11 @@ Cloth::Cloth(const ClothMesh& mesh, const Placement& start, Behaviour behaviour)
                 });
             };
             std::optional<Hidden> found = faceOver(pleat, h, heldIn(pleat, h), near, foldSide);
+            if (!found && std::ranges::count(folding.lines, true) < 3) {
+                const double shown = std::max(shownLayer, panel.thickness) / std::max(panel.thickness, 1e-9) * risen(pleatHere(folding, panel.points[h]).down);
+                elsewhere.push_back({first + h, p, pleat, heldIn(pleat, h), folded(pleat, h).behind, shown, near, false});
+                continue;
+            }
             if (!found) {  // nothing over it: it moves as cloth of its own
                 hidden[h].reset();
                 hidden_[first + h] = 0;
@@ -341,10 +367,17 @@ Cloth::Cloth(const ClothMesh& mesh, const Placement& start, Behaviour behaviour)
             tiedTo[h] = static_cast<uint32_t>(hiddenIn_.size());
             hiddenIn_.push_back(under);
         }
-        if (side < 0.0)
+        if (side < 0.0) {
+            flipped[p] = 1;
             for (std::size_t k = hiddenBefore; k < hiddenIn_.size(); ++k) hiddenIn_[k].behind = -hiddenIn_[k].behind;
+        }
         // A tie is as long as it is to where the hidden particle is held.
         for (const Reaching& r : reaching) {
+            if (!tiedTo[r.hidden] && hidden[r.hidden]) {
+                const std::size_t pleat = *hidden[r.hidden];
+                reachingElsewhere.push_back({first + r.free, first + r.hidden, r.rest, length(heldIn(pleat, r.hidden) - folded(pleat, r.free).at), r.fold});
+                continue;
+            }
             if (!tiedTo[r.hidden]) {
                 (r.fold ? folds_ : edges_).push_back({first + r.free, first + r.hidden, r.rest});
                 continue;
@@ -367,6 +400,8 @@ Cloth::Cloth(const ClothMesh& mesh, const Placement& start, Behaviour behaviour)
                     for (uint32_t& corner : against->under) corner += first;
                     shutTies_.push_back({first + i, static_cast<uint32_t>(shutAgainst_.size()), 0.0});
                     shutAgainst_.push_back(*against);
+                } else if (std::ranges::count(panel.pleats[k].lines, true) < 3) {
+                    elsewhere.push_back({first + i, p, k, folded(k, i).at, 0.0, 1.0, 2.0 * here.wide, true});
                 }
             }
         }
@@ -411,8 +446,76 @@ Cloth::Cloth(const ClothMesh& mesh, const Placement& start, Behaviour behaviour)
                                                   [&](const Link& fold) { return !(layered[fold.a - first] && layered[fold.b - first]); });
         layeredFolds_.insert(layeredFolds_.end(), single, folds_.end());
         folds_.erase(single, folds_.end());
-        for (const double m : mass) lightness_.push_back(m > 0.0 ? 1.0 / m : 0.0);
+        masses.insert(masses.end(), mass.begin(), mass.end());
     }
+    // Cloth hidden in a pleat cut through lies under the face in the panel sewn to it at the cut, the one that
+    // has the same pleat: the two pieces fold together as the whole did. Its weight goes to that face.
+    std::map<uint32_t, uint32_t> tiedElsewhere;  // a hidden particle, and its place in hiddenIn_
+    for (const Elsewhere& one : elsewhere) {
+        const Pleat& pleat = mesh.panels[one.panel].pleats[one.pleat];
+        std::optional<Hidden> best;
+        double nearest = 1e300;
+        std::size_t bestPanel = 0;
+        for (std::size_t q = 0; q < mesh.panels.size(); ++q) {
+            if (q == one.panel || firstOf_[q] == none) continue;
+            const PanelMesh& other = mesh.panels[q];
+            const auto same = std::ranges::find_if(other.pleats, [&](const Pleat& o) {
+                return o.layer == pleat.layer && length(o.start - pleat.start) < 1e-6 && length(o.end - pleat.end) < 1e-6;
+            });
+            if (same == other.pleats.end()) continue;
+            const std::span<const Pleat> alone(&*same, 1);
+            std::vector<std::optional<Laid>> laid(other.points.size());
+            const auto foldedThere = [&](uint32_t point) -> const Laid& {
+                if (!laid[point]) laid[point] = laidFolded(alone, other.points[point], other.layerGap, other.thickness);
+                return *laid[point];
+            };
+            for (const std::array<uint32_t, 3>& t : other.triangles) {
+                if (other.covered(t) || length(other.points[t[0]] - flat_[one.particle]) > one.near) continue;
+                const bool fits = std::ranges::all_of(t, [&](uint32_t corner) {
+                    const PleatHere at = pleatHere(*same, other.points[corner]);
+                    if (one.shut) return at.from <= onALine;
+                    return same->foldAtStart ? at.from < onALine : at.from > at.wide - onALine;
+                });
+                if (!fits) continue;
+                const Nearest found = nearestIn(one.at, foldedThere(t[0]).at, foldedThere(t[1]).at, foldedThere(t[2]).at);
+                if (found.off >= nearest) continue;
+                nearest = found.off;
+                bestPanel = q;
+                Hidden under{one.particle};
+                under.share = found.share;
+                double faceBehind = 0.0;
+                for (int k = 0; k < 3; ++k) {
+                    under.under[k] = firstOf_[q] + t[k];
+                    faceBehind += foldedThere(t[k]).behind * found.share[k];
+                }
+                under.behind = one.behind - faceBehind;
+                under.shown = one.shown;
+                best = under;
+            }
+        }
+        if (!best) {
+            if (!one.shut) hidden_[one.particle] = 0;  // nothing over it: it moves as cloth of its own
+            continue;
+        }
+        if (one.shut) {
+            shutTies_.push_back({one.particle, static_cast<uint32_t>(shutAgainst_.size()), 0.0});
+            best->behind = 0.0;
+            shutAgainst_.push_back(*best);
+            continue;
+        }
+        if (flipped[bestPanel]) best->behind = -best->behind;
+        double carried = 0.0;
+        for (const double share : best->share) carried += std::max(share, 0.0);
+        for (int k = 0; k < 3; ++k) masses[best->under[k]] += masses[one.particle] * std::max(best->share[k], 0.0) / carried;
+        masses[one.particle] = 0.0;
+        tiedElsewhere[one.particle] = static_cast<uint32_t>(hiddenIn_.size());
+        hiddenIn_.push_back(*best);
+    }
+    for (const ReachingElsewhere& r : reachingElsewhere) {
+        if (const auto tied = tiedElsewhere.find(r.hidden); tied != tiedElsewhere.end()) (r.fold ? foldTies_ : edgeTies_).push_back({r.free, tied->second, r.tied});
+        else (r.fold ? folds_ : edges_).push_back({r.free, r.hidden, r.rest});
+    }
+    for (const double m : masses) lightness_.push_back(m > 0.0 ? 1.0 / m : 0.0);
     pressPleats();
     show();
     before_ = at_;

@@ -22,12 +22,14 @@ std::vector<Vec2> edgePoints(const Pattern& pattern, const Edge& edge, double to
 // An internal line as points from its start to its end, both included: its two ends
 // when it is straight, an arc broken into straight pieces no further than `tolerance`
 // from the true curve when it bulges. A line trued across pressed pleats is where it
-// lies on the flat panel (InternalLine::flat), its arcs in pieces 0.01 cm close.
+// lies on the flat panel (InternalLine::flat), its arcs in pieces 0.01 cm close. A line
+// that bends is its start, its bends and its end.
 std::vector<Vec2> linePoints(const InternalLine& line, double tolerance = 0.01_cm);
 
 // The point `t` of the way along an internal line (0 its start, 1 its end), on the line
 // as drawn: on a trued line, that is the line worn, near where it zigzags on the flat
-// panel. A handle there bends the line as drawn.
+// panel. A handle there bends the line as drawn. On a line that bends, `t` is a share of
+// its length.
 Vec2 pointOnLine(const InternalLine& line, double t);
 
 // The point halfway along an edge, on the edge itself.
@@ -65,11 +67,13 @@ bool encloses(const Pattern& pattern, Vec2 point);
 
 // A pleat's three lines across the panel, each from the pleated edge through the
 // hip line to the side across: the visible fold, the inner fold halfway, and the
-// line the visible fold is laid on.
+// line the visible fold is laid on. `inPanel` says, in the same order, which of
+// them the panel has: a cut through the pleat leaves the others to another panel.
 struct PleatLines {
     std::array<Vec2, 3> fold;
     std::array<Vec2, 3> inner;
     std::array<Vec2, 3> laidOn;
+    std::array<bool, 3> inPanel{true, true, true};
 };
 PleatLines linesOf(const Pleat& pleat);
 

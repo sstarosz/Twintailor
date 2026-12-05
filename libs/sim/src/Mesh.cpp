@@ -138,6 +138,8 @@ std::vector<TurnRow> turnRowsOf(const Pattern& pattern, const Outline& outline, 
                 if (std::ranges::any_of(taken, [&](double other) { return std::abs(other - share) * narrowest < rowsApart; })) continue;
                 taken.push_back(share);
                 const bool first = share < 0.5;  // between the fold and the inner fold, else between that and where it comes out
+                // A pleat cut through has rows only between two of its lines the panel has.
+                if (!lines.inPanel[first ? 0 : 1] || !lines.inPanel[first ? 1 : 2]) continue;
                 const std::array<Vec2, 3>&a = first ? each[0] : each[1], &b = first ? each[1] : each[2];
                 const double t = first ? 2.0 * share : 2.0 * share - 1.0;
                 TurnRow row{k, share < 0.25 ? 0U : share < 0.75 ? 1U : 2U, {between(a[0], b[0], t), between(a[2], b[2], t)}, std::nullopt};
@@ -184,10 +186,13 @@ std::vector<double> foldCuts(const Pattern& pattern, const Edge& edge) {
     std::vector<double> cuts;
     for (const Pleat& pleat : pattern.pleats) {
         const PleatLines lines = linesOf(pleat);
-        for (const std::array<Vec2, 3>& line : {lines.fold, lines.inner, lines.laidOn})
-            for (const Vec2 end : {line[0], line[2]})
+        const std::array<std::array<Vec2, 3>, 3> each{lines.fold, lines.inner, lines.laidOn};
+        for (std::size_t i = 0; i < each.size(); ++i) {
+            if (!lines.inPanel[i]) continue;
+            for (const Vec2 end : {each[i][0], each[i][2]})
                 if (const std::optional<OutlinePoint> on = nearestOnOutline(pattern, end); on && on->edge == edge.name && length(on->position - end) < 1e-5)
                     cuts.push_back(fractionAlong(pattern, edge, end));
+        }
     }
     std::ranges::sort(cuts);
     return cuts;
@@ -600,11 +605,18 @@ PanelMesh meshPanel(PanelId panel, const Pattern& pattern, const Outline& outlin
         const std::array<std::array<Vec2, 3>, 3> each{lines.fold, lines.inner, lines.laidOn};
         for (std::size_t i = 0; i < each.size(); ++i) {
             const std::array<Vec2, 3>& line = each[i];
+            if (!lines.inPanel[i]) continue;
             const std::optional<uint32_t> from = outlineParticle(line[0]), to = outlineParticle(line[2]);
             if (!from || !to || *from == *to) continue;
+            lineEnds[k][i] = std::pair{*from, *to};
+            // A line a cut runs along is the outline there, which has its particles already.
+            const auto onTheOutline = [&](Vec2 a, Vec2 b) {
+                const std::optional<OutlinePoint> on = nearestOnOutline(pattern, (a + b) * 0.5);
+                return length(b - a) > 1e-6 && on && length(on->position - (a + b) * 0.5) < 1e-5;
+            };
+            if (onTheOutline(line[0], line[1]) || onTheOutline(line[1], line[2])) continue;
             const bool hip = length(line[1] - line[0]) > 0.3 * d && length(line[2] - line[1]) > 0.3 * d;
             lay(*from, hip ? std::optional(line[1]) : std::nullopt, *to);
-            lineEnds[k][i] = std::pair{*from, *to};
         }
     }
     // Then the rows across the turns of pressed pleats: each end at its particle of the outline, or where its

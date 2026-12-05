@@ -306,6 +306,7 @@ void keepLinesInside(Pattern& pattern) {
         if (to < 1.0 - 1e-9) trimmed(line.endCorner, end);
         line.start = start;
         line.end = end;
+        std::erase_if(line.bends, [&](Vec2 bend) { return !within(bend); });
         kept.push_back(std::move(line));
     }
     pattern.lines = std::move(kept);
@@ -481,7 +482,7 @@ void trueTheLines(Pattern& pattern) {
     const bool pressed = anyPressed(pattern);
     for (InternalLine& line : pattern.lines) {
         line.flat.clear();
-        if (!pressed) continue;
+        if (!pressed || !line.bends.empty()) continue;  // a line along a pleat crosses none
         const std::optional<Trued> shape = trued(pattern, linePoints(line), line.bulge != 0.0 ? std::optional(line.bulge) : std::nullopt);
         if (!shape) continue;
         for (std::size_t i = 0; i + 1 < shape->flat.size(); ++i) {
@@ -491,16 +492,39 @@ void trueTheLines(Pattern& pattern) {
     }
 }
 
+std::optional<InternalLine> alongPleat(const Pattern& pattern, const Pleat& pleat, double across, LineRef name) {
+    const PleatWays ways = waysOf(pleat);
+    const double share = pleat.foldAtStart ? across : 1.0 - across;
+    const Vec2 top = pleat.start + (pleat.end - pleat.start) * share, hip = pleat.hipStart + (pleat.hipEnd - pleat.hipStart) * share;
+    // Past the hip line, or from the edge with none, to the outline; a hip point on the outline is where it ends.
+    const std::optional<Vec2> far = firstHit(pattern, hip + ways.inward * 1e-6, ways.inward);
+    if (!far) return std::nullopt;
+    InternalLine line{.name = name, .start = top, .end = *far};
+    if (length(hip - top) > tolerance && length(*far - hip) > tolerance) line.bends.push_back(hip);
+    return line;
+}
+
 Problem fitPleats(Pattern& pattern) {
     for (const Pleat& pleat : pattern.pleats)
-        if (!locate(pattern, pleat.start) || !locate(pattern, pleat.end))
+        if ((pleat.lines[0] && !locate(pattern, pleat.start)) || (pleat.lines[2] && !locate(pattern, pleat.end)) ||
+            (pleat.lines[1] && !locate(pattern, (pleat.start + pleat.end) * 0.5)))
             return "this moves the edge the pleats are on, which they cannot follow: make the change before the pleats, with this layer above the Pleats layer";
     trueTheHem(pattern);
     // The first place a ray leaving `from` meets the outline, past `from` itself.
     const auto firstMet = [&](Vec2 from, Vec2 way) { return firstHit(pattern, from, normalized(way)); };
     for (Pleat& pleat : pattern.pleats) {
         const Vec2 along = normalized(pleat.end - pleat.start);
-        const Vec2 inward = encloses(pattern, (pleat.start + pleat.end) * 0.5 + leftOf(along) * 1e-3) ? leftOf(along) : leftOf(along) * -1.0;
+        // Into the panel from the top of one of its lines the panel has; one on a cut through the pleat is on the outline.
+        Vec2 inward = leftOf(along);
+        for (std::size_t k = 0; k < 3; ++k) {
+            const Vec2 top = pleat.start + (pleat.end - pleat.start) * (0.5 * static_cast<double>(k));
+            if (!pleat.lines[k]) continue;
+            if (encloses(pattern, top + leftOf(along) * 1e-3)) break;
+            if (encloses(pattern, top - leftOf(along) * 1e-3)) {
+                inward = leftOf(along) * -1.0;
+                break;
+            }
+        }
         const auto fit = [&](Vec2 from, Vec2& hip, Vec2& far) {
             if (const std::optional<Vec2> met = length(hip - from) > tolerance ? firstMet(from, hip - from) : std::nullopt;
                 met && length(*met - from) < length(hip - from) - tolerance) {
@@ -511,16 +535,18 @@ Problem fitPleats(Pattern& pattern) {
             const std::optional<Vec2> met = firstMet(hip, inward);
             far = met && encloses(pattern, (hip + *met) * 0.5) ? *met : hip;
         };
+        // A line another panel has, past a cut through the pleat, stays as it was.
         Vec2 middleHip = (pleat.hipStart + pleat.hipEnd) * 0.5;
-        fit((pleat.start + pleat.end) * 0.5, middleHip, pleat.farMiddle);
-        fit(pleat.start, pleat.hipStart, pleat.farStart);
-        fit(pleat.end, pleat.hipEnd, pleat.farEnd);
+        if (pleat.lines[1]) fit((pleat.start + pleat.end) * 0.5, middleHip, pleat.farMiddle);
+        if (pleat.lines[0]) fit(pleat.start, pleat.hipStart, pleat.farStart);
+        if (pleat.lines[2]) fit(pleat.end, pleat.hipEnd, pleat.farEnd);
     }
     return std::nullopt;
 }
 
-Problem cut(Pattern& pattern, Vec2 from, Vec2 to, double bulge, bool keepLeft,
-            const EdgeRef& cutEdge, const CornerRef& startCorner, const CornerRef& endCorner) {
+Problem cut(Pattern& pattern, const InternalLine& line, bool keepLeft, const EdgeRef& cutEdge, const CornerRef& startCorner, const CornerRef& endCorner) {
+    const Vec2 from = line.start, to = line.end;
+    const double bulge = line.bends.empty() ? line.bulge : 0.0;
     const std::optional<Place> fromPlace = locate(pattern, from);
     if (!fromPlace) return "the line no longer starts on the outline";
     const uint32_t start = splitAt(pattern, *fromPlace, startCorner);
@@ -542,21 +568,42 @@ Problem cut(Pattern& pattern, Vec2 from, Vec2 to, double bulge, bool keepLeft,
         for (std::size_t j = i + 1; j < kept.size(); ++j)
             if (kept[i].name == kept[j].name) kept[j].name.via.push_back(cutEdge.op);
 
-    Edge added;
-    added.name = cutEdge;
-    added.start = keepLeft ? start : end;
-    added.end = keepLeft ? end : start;
-    // A curved line leaves a curved edge: walked the other way round, the same curve bulges the other way.
-    added.arc = arcFromBulge(pattern.vertices[added.start].position, pattern.vertices[added.end].position, keepLeft ? bulge : -bulge);
-    if (keepLeft) kept.insert(kept.begin(), added);
-    else kept.push_back(added);
+    // The cut edge from the line's start to its end, a piece for each stretch between its bends.
+    std::vector<uint32_t> through{start};
+    for (std::size_t k = 0; k < line.bends.size(); ++k) {
+        CornerRef bend{cutEdge.op, cutEdge.role, cutEdge.via};
+        bend.via.insert(bend.via.end(), k + 1, cutEdge.op);
+        through.push_back(static_cast<uint32_t>(pattern.vertices.size()));
+        pattern.vertices.push_back({std::move(bend), line.bends[k]});
+    }
+    through.push_back(end);
+    std::vector<Edge> added;
+    for (std::size_t k = 0; k + 1 < through.size(); ++k) {
+        Edge piece;
+        piece.name = cutEdge;
+        piece.name.via.insert(piece.name.via.end(), k, cutEdge.op);
+        piece.start = keepLeft ? through[k] : through[k + 1];
+        piece.end = keepLeft ? through[k + 1] : through[k];
+        // A curved line leaves a curved edge: walked the other way round, the same curve bulges the other way.
+        piece.arc = arcFromBulge(pattern.vertices[piece.start].position, pattern.vertices[piece.end].position, keepLeft ? bulge : -bulge);
+        added.push_back(std::move(piece));
+    }
+    if (keepLeft) kept.insert(kept.begin(), added.begin(), added.end());
+    else kept.insert(kept.end(), added.rbegin(), added.rend());
 
     pattern.edges = std::move(kept);
     compact(pattern);
     keepLinesInside(pattern);
-    // A pleat whose stretch of edge is on the part cut away goes with it.
+    // Each pleat keeps the lines on the kept side: one whose cloth is all on the part cut away goes with it.
+    // A line is looked at halfway to its hip point, or a little way in where it has none.
     const std::vector<Vec2> loop = outlinePoints(pattern);
-    std::erase_if(pattern.pleats, [&](const Pleat& pleat) { return !insideOrOn(pattern, loop, pleat.start) || !insideOrOn(pattern, loop, pleat.end); });
+    for (Pleat& pleat : pattern.pleats) {
+        const Vec2 in = leftOf(normalized(pleat.end - pleat.start)) * 1e-3;
+        const auto onKeptSide = [&](Vec2 top, Vec2 hip) { return insideOrOn(pattern, loop, length(hip - top) > tolerance ? (top + hip) * 0.5 : top + in); };
+        pleat.lines = {pleat.lines[0] && onKeptSide(pleat.start, pleat.hipStart), pleat.lines[1] && onKeptSide((pleat.start + pleat.end) * 0.5, (pleat.hipStart + pleat.hipEnd) * 0.5),
+                       pleat.lines[2] && onKeptSide(pleat.end, pleat.hipEnd)};
+    }
+    std::erase_if(pattern.pleats, [](const Pleat& pleat) { return std::ranges::none_of(pleat.lines, std::identity{}); });
     return std::nullopt;
 }
 
@@ -633,7 +680,7 @@ Problem mirror(Pattern& pattern, const EdgeRef& axis, OpId mirrorOp) {
     return std::nullopt;
 }
 
-Problem pleat(Pattern& pattern, std::size_t index, int count, double depth, double hipDown, double hipWidth, Pleats::Kind kind) {
+Problem pleat(Pattern& pattern, std::size_t index, int count, double depth, double hipDown, double hipWidth, Pleats::Kind kind, OpId layer) {
     const Edge pleated = pattern.edges[index];
     if (pleated.seam) return "this edge is the closing slit of a whole ring, which is not an edge of the cloth: pleat another edge";
     if (pleated.arc || pleated.cubic) return "pleats go on a straight edge: take the curve off this edge, or pleat another";
@@ -761,6 +808,7 @@ Problem pleat(Pattern& pattern, std::size_t index, int count, double depth, doub
         for (InternalLine& line : pattern.lines) {
             carry(line.start);
             carry(line.end);
+            for (Vec2& bend : line.bends) carry(bend);
         }
         for (SymmetryAxis& axis : pattern.axes) {
             carry(axis.start);
@@ -785,7 +833,7 @@ Problem pleat(Pattern& pattern, std::size_t index, int count, double depth, doub
         const Vec2 hipTo = hipFrom + along * (2.0 * hipDepth);
         const double below = across[k] - (hip ? hipDown : 0.0);  // from the hip line to the side across
         pattern.pleats.push_back({from, to, hipFrom, hipTo, hipFrom + inward * below, hipTo + inward * below,
-                                  (hipFrom + hipTo) * 0.5 + inward * below, inserts[k].foldAtStart});
+                                  (hipFrom + hipTo) * 0.5 + inward * below, inserts[k].foldAtStart, layer});
     }
     return std::nullopt;
 }

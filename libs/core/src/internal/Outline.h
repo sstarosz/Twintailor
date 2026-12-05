@@ -35,6 +35,7 @@ void forEachPoint(Pattern& pattern, const Visit& visit) {
         visit(line.start);
         visit(line.end);
         for (Vec2& p : line.flat) visit(p);
+        for (Vec2& p : line.bends) visit(p);
     }
     for (SymmetryAxis& axis : pattern.axes) {
         visit(axis.start);
@@ -102,11 +103,19 @@ Problem setLineLength(Pattern& pattern, const LineRef& line, double wanted, SetL
 // its box. A whole turn of a circle can only be scaled evenly.
 Problem scale(Pattern& pattern, double x, double y);
 
-// Cuts along the line from -> to (both on the outline), straight or an arc that
-// rises `bulge` to the right of that direction, and keeps the part on the left
-// of that direction, or on the right. The cut edge is the line's shape.
-Problem cut(Pattern& pattern, Vec2 from, Vec2 to, double bulge, bool keepLeft,
-            const EdgeRef& cutEdge, const CornerRef& startCorner, const CornerRef& endCorner);
+// Cuts along an internal line whose ends are on the outline, and keeps the part
+// on the left of its direction, or on the right. The cut edge is the line's
+// shape: where the line bends, it is a piece for each stretch, the first named
+// `cutEdge` and each next one passed through its operation once more, as the
+// corners between them are. A pleat the cut goes through stays, with the lines
+// on the kept side (Pleat::lines); one wholly on the part cut away goes with it.
+Problem cut(Pattern& pattern, const InternalLine& line, bool keepLeft, const EdgeRef& cutEdge, const CornerRef& startCorner, const CornerRef& endCorner);
+
+// The line along a pleat `across` its cloth from the visible fold (0) to where
+// the cloth comes out under it (1), the inner fold halfway: from the pleated
+// edge through the hip line, bending there, and on, square to the edge, to the
+// outline. Empty when it meets no outline.
+std::optional<InternalLine> alongPleat(const Pattern& pattern, const Pleat& pleat, double across, LineRef name);
 
 // Adds a corner `along` the way along an edge (0 its start, 1 its end),
 // splitting it: the first part keeps the edge's name, the second is `after`.
@@ -126,6 +135,7 @@ void flip(Pattern& pattern);
 // pattern.pleats. Fails where a pleat's line would not run straight across
 // the panel to a straight side parallel to the edge.
 // A hip line `hipDown` across (0: none) fits them to a width there, `hipWidth`.
-Problem pleat(Pattern& pattern, std::size_t index, int count, double depth, double hipDown, double hipWidth, Pleats::Kind kind);
+// They are marked as made by `layer`.
+Problem pleat(Pattern& pattern, std::size_t index, int count, double depth, double hipDown, double hipWidth, Pleats::Kind kind, OpId layer);
 
 } // namespace twintailor::outline

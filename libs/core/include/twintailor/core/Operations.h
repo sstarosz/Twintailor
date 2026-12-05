@@ -5,7 +5,8 @@
 // Starting operations create a panel's outline and must come first:
 //   Rect, Circle, RingSector, Instance
 // Modifying operations change the outline made so far:
-//   Curve, Bezier, Line, LineBetween, Cut, Mirror, AdjustPoint, AddPoint, Scale, SetLength, SetLineLength, Pleats
+//   Curve, Bezier, Line, LineBetween, Cut, Mirror, AdjustPoint, AddPoint, Scale, SetLength, SetLineLength, Pleats,
+//   PleatLine
 // Offcut is a starting operation too: the piece a cut in another panel removes.
 
 #include <concepts>
@@ -405,7 +406,31 @@ struct Pleats {
     };
 };
 
-using OpData = std::variant<Rect, Circle, RingSector, Instance, Offcut, Curve, Bezier, Line, LineBetween, Cut, Mirror, AdjustPoint, AddPoint, Scale, SetLength, SetLineLength, Pleats>;
+// Draws an internal line along one pleat of a Pleats layer of the panel, to cut
+// along where the seam between two cloths goes: `pleat` says which (1 is the
+// first from the pleated edge's start), `across` where in its cloth, from the
+// visible fold (0) through the inner fold (0.5) to where the cloth comes out
+// under the fold (1). It runs from the pleated edge through the hip line, bending
+// with the pleat there, and on to the side across, and it follows the pleats
+// when they change. A Cut along it leaves the pleat to both pieces, each with the
+// cloth on its side, and the pieces sewn together fold as the whole did.
+//
+//   OpRef<PleatLine> seam = doc.add(skirt, PleatLine{.pleats = pleats, .pleat = 11, .across = 0.5});
+//   OpRef<Cut> rest = doc.add(skirt, Cut{.along = seam.line(), .keep = Cut::Side::Right});
+//   doc.add(red, Offcut{.of = rest});
+struct PleatLine {
+    OpRef<Pleats> pleats;
+    Expr pleat = 1;
+    Expr across = 0.5;
+
+    struct Names {
+        OpId id;
+        LineRef line() const { return {id}; }
+    };
+};
+
+using OpData = std::variant<Rect, Circle, RingSector, Instance, Offcut, Curve, Bezier, Line, LineBetween, Cut, Mirror, AdjustPoint, AddPoint, Scale, SetLength, SetLineLength, Pleats,
+                            PleatLine>;
 
 // True only for the exact types listed in OpData.
 template <class T, class Variant>

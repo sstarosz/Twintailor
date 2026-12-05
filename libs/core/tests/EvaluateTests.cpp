@@ -1818,3 +1818,102 @@ TEST_CASE("a layer after the pleats that moves their edge is refused, and says t
     const OpRef<Curve> top = doc.add(panel, Curve{.edge = rect.top(), .bulge = 2_cm});
     EXPECT((refused(top)), "a curve on the pleated top is refused");
 }
+
+namespace {
+
+// The pleats one layer made, in order along its edge.
+std::vector<Pleat> pleatsOf(const Pattern& pattern, OpId layer) {
+    std::vector<Pleat> made;
+    for (const Pleat& pleat : pattern.pleats)
+        if (pleat.layer == layer) made.push_back(pleat);
+    return made;
+}
+
+bool near(Vec2 a, Vec2 b) { return length(a - b) < 1e-6; }
+
+// How much of an edge shows with its pleats folded, in cm.
+double showing(const Pattern& pattern, const EdgeRef& name) {
+    double hidden = 0.0;
+    for (const EdgeSpan& span : foldedAway(pattern, pattern.edge(name))) hidden += span.to - span.from;
+    return pattern.length(name) * (1.0 - hidden);
+}
+
+} // namespace
+
+TEST_CASE("a line along a pleat keeps its place across the pleat's cloth from the pleated edge through the hip line to the side across, and follows the pleats")
+{
+    Document doc;
+    const Param count = doc.add(Parameter{.name = "count", .value = 4});
+    const PanelId panel = doc.add(Panel{.name = "skirt"});
+    const OpRef<Rect> rect = doc.add(panel, Rect{.width = 24_cm, .height = 40_cm});
+    const OpRef<Pleats> pleats = doc.add(panel, Pleats{.edge = rect.top(), .count = Expr(count), .depth = 3_cm, .hipDown = 15_cm, .hipWidth = 30_cm});
+    const OpRef<PleatLine> line = doc.add(panel, PleatLine{.pleats = pleats, .pleat = 2, .across = 0.5});
+
+    Result result = evaluate(doc);
+    REQUIRE(result.ok());
+    PleatLines second = linesOf(pleatsOf(result[panel], pleats.id)[1]);
+    InternalLine drawn = result[panel].line(line.line());
+    EXPECT((near(drawn.start, second.inner[0]) && drawn.bends.size() == 1 && near(drawn.bends[0], second.inner[1]) && near(drawn.end, second.inner[2])),
+           "halfway across, it is the inner fold, bending at the hip line");
+    EXPECT((linePoints(drawn).size() == 3), "and is drawn so");
+
+    doc.set(line, &PleatLine::across, Expr(0.0));
+    result = evaluate(doc);
+    drawn = result[panel].line(line.line());
+    EXPECT((near(drawn.start, second.fold[0]) && near(drawn.bends[0], second.fold[1]) && near(drawn.end, second.fold[2])), "at 0 it is the visible fold");
+    doc.set(line, &PleatLine::across, Expr(1.0));
+    result = evaluate(doc);
+    drawn = result[panel].line(line.line());
+    EXPECT((near(drawn.start, second.laidOn[0]) && near(drawn.end, second.laidOn[2])), "at 1 it is where the cloth comes out under the fold");
+
+    doc.set(count, 6);
+    result = evaluate(doc);
+    REQUIRE(result.ok());
+    second = linesOf(pleatsOf(result[panel], pleats.id)[1]);
+    drawn = result[panel].line(line.line());
+    EXPECT((near(drawn.start, second.laidOn[0]) && near(drawn.end, second.laidOn[2])), "more pleats: it moves with the second");
+
+    doc.set(line, &PleatLine::pleat, Expr(7));
+    result = evaluate(doc);
+    EXPECT((!result.ok() && result.errors.front().message.contains("from 1 to 6")), "a pleat that is not there is refused, saying which are");
+}
+
+TEST_CASE("a panel split along a line through a pleat leaves the pleat to both pieces, each with the lines on its side, and they fold as the whole did")
+{
+    Document doc;
+    const PanelId whole = doc.add(Panel{.name = "whole"});
+    const OpRef<Rect> rect = doc.add(whole, Rect{.width = 24_cm, .height = 40_cm});
+    const OpRef<Pleats> pleats = doc.add(whole, Pleats{.edge = rect.top(), .count = 4, .depth = 3_cm, .hipDown = 15_cm, .hipWidth = 30_cm});
+    const Result unsplit = evaluate(doc);
+    REQUIRE(unsplit.ok());
+
+    const PanelId left = doc.add(Panel{.name = "left"});
+    const OpRef<Rect> same = doc.add(left, Rect{.width = 24_cm, .height = 40_cm});
+    const OpRef<Pleats> samePleats = doc.add(left, Pleats{.edge = same.top(), .count = 4, .depth = 3_cm, .hipDown = 15_cm, .hipWidth = 30_cm});
+    const OpRef<PleatLine> seam = doc.add(left, PleatLine{.pleats = samePleats, .pleat = 2, .across = 0.5});
+    const OpRef<Cut> cut = doc.add(left, Cut{.along = seam.line(), .keep = Cut::Side::Right});
+    const PanelId right = doc.add(Panel{.name = "right"});
+    doc.add(right, Offcut{.of = cut});
+
+    const Result result = evaluate(doc);
+    REQUIRE(result.ok());
+    const std::vector<Pleat> kept = pleatsOf(result[left], samePleats.id), off = pleatsOf(result[right], samePleats.id);
+    EXPECT((kept.size() + off.size() == 5), "four pleats, the second in both pieces");
+    const auto split = [](const std::vector<Pleat>& in) {
+        return std::ranges::count_if(in, [](const Pleat& pleat) { return std::ranges::count(pleat.lines, true) < 3; });
+    };
+    EXPECT((split(kept) == 1 && split(off) == 1), "each piece has one pleat cut through");
+    for (const std::vector<Pleat>* piece : {&kept, &off})
+        for (const Pleat& pleat : *piece)
+            if (std::ranges::count(pleat.lines, true) < 3) EXPECT((pleat.lines[1]), "with the inner fold, which the cut runs along");
+    EXPECT((result[left].contains(cut.edge()) && result[left].contains(passedThrough(cut.edge(), cut.id))), "the cut edge bends at the hip line, in two pieces");
+    EXPECT_NEAR((result[left].edge(passedThrough(cut.edge(), cut.id)).name == result[right].edge(passedThrough(cut.edge(), cut.id)).name ? 25.0 : 0.0),
+                (result[left].length(passedThrough(cut.edge(), cut.id))), "below the hip line square to the hem, the same in both pieces");
+    EXPECT_NEAR((result[left].length(same.top()) + result[right].length(same.top())), (unsplit[whole].length(rect.top())),
+                "the two tops are the whole's cloth");
+    EXPECT_NEAR((showing(result[left], same.top()) + showing(result[right], same.top())), (24.0), "and show as much as its top does with the pleats folded");
+    EXPECT_NEAR((showing(result[left], same.bottom()) + showing(result[right], same.bottom())), (30.0), "as their hems do with the hip line's width");
+    for (const EdgeRef& side : {cut.edge(), passedThrough(cut.edge(), cut.id)})
+        EXPECT((foldedAway(result[left], result[left].edge(side)).empty() && foldedAway(result[right], result[right].edge(side)).empty()),
+               "the cut is a side: none of it is folded away, and the pieces are sewn together all along it");
+}

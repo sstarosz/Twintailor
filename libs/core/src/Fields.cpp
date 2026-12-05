@@ -94,6 +94,11 @@ template <class Visit> std::string_view describe(Pleats& op, Visit visit) {
     visit("Hip line width", op.hipWidth, Limits::between(0.0, 10000.0), Unit::Length);
     return "Pleats";
 }
+template <class Visit> std::string_view describe(PleatLine& op, Visit visit) {
+    visit("Pleat", op.pleat, Limits::between(1.0, 400.0), Unit::None);
+    visit("Across", op.across, Limits::between(0.0, 1.0), Unit::Fraction);
+    return "Line along a pleat";
+}
 
 // One overload per operation type again: each reference it holds, in the
 // order the window shows them. `visit(label, reference)` is called per slot.
@@ -118,6 +123,7 @@ template <class Visit> void describeReferences(Scale&, Visit) {}
 template <class Visit> void describeReferences(SetLength& op, Visit visit) { visit("Edge", op.edge); }
 template <class Visit> void describeReferences(SetLineLength& op, Visit visit) { visit("Line", op.line); }
 template <class Visit> void describeReferences(Pleats& op, Visit visit) { visit("Edge", op.edge); }
+template <class Visit> void describeReferences(PleatLine&, Visit) {}
 
 // What each operation type calls the edges and corners it creates, in the
 // order of its Edge and Corner enums.
@@ -237,8 +243,10 @@ void remapReferences(OpData& operation, const std::vector<std::pair<OpId, OpId>>
                 for (OpId& id : slot.via) remap(id);
         });
     }, operation);
-    // The cut of an offcut is no reference the window can change, so it is not in that list.
+    // The cut of an offcut, and the pleats a line follows, are no references the window can change, so they are
+    // not in that list.
     if (Offcut* offcut = std::get_if<Offcut>(&operation)) remap(offcut->of.id);
+    if (PleatLine* line = std::get_if<PleatLine>(&operation)) remap(line->pleats.id);
 }
 
 std::string layerName(OpId operation, const Document& doc) {

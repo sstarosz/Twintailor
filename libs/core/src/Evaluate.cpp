@@ -420,8 +420,7 @@ private:
             return;
         }
         const InternalLine line = whole.line(cut->along);
-        outline::Problem problem = outline::cut(whole, line.start, line.end, line.bulge, cut->keep != Cut::Side::Left,
-                                                offcut.of.edge(), offcut.of.start(), offcut.of.end());
+        outline::Problem problem = outline::cut(whole, line, cut->keep != Cut::Side::Left, offcut.of.edge(), offcut.of.start(), offcut.of.end());
         if (!problem) problem = outline::fitPleats(whole);
         if (problem) error(op, *problem);
         else pattern = std::move(whole);
@@ -510,7 +509,7 @@ private:
         const InternalLine line = pattern.line(cut.along);
         const OpRef<Cut> names(op);
         attempt(pattern, op, [&](Pattern& changed) {
-            return outline::cut(changed, line.start, line.end, line.bulge, cut.keep == Cut::Side::Left, names.edge(), names.start(), names.end());
+            return outline::cut(changed, line, cut.keep == Cut::Side::Left, names.edge(), names.start(), names.end());
         });
     }
 
@@ -558,7 +557,28 @@ private:
             return;
         }
         const auto index = static_cast<std::size_t>(edge - pattern.edges.data());
-        attempt(pattern, op, [&](Pattern& changed) { return outline::pleat(changed, index, static_cast<int>(count), value[1], value[2], value[3], pleats.kind); });
+        attempt(pattern, op, [&](Pattern& changed) { return outline::pleat(changed, index, static_cast<int>(count), value[1], value[2], value[3], pleats.kind, op); });
+    }
+
+    void apply(const PleatLine& line, const std::vector<double>& value, OpId op, bool first, Pattern& pattern) {
+        if (!modifies(first, "a line along a pleat", op, pattern)) return;
+        std::vector<const Pleat*> layer;
+        for (const Pleat& pleat : pattern.pleats)
+            if (pleat.layer == line.pleats.id) layer.push_back(&pleat);
+        if (layer.empty()) {
+            error(op, "the pleats this line follows are not in this panel: put the line after their Pleats layer");
+            return;
+        }
+        if (value[0] != std::floor(value[0]) || value[0] > static_cast<double>(layer.size())) {
+            error(op, std::format("Pleat must be a whole number from 1 to {}, the pleats there are", layer.size()));
+            return;
+        }
+        const std::optional<InternalLine> drawn = outline::alongPleat(pattern, *layer[static_cast<std::size_t>(value[0]) - 1], value[1], OpRef<PleatLine>(op).line());
+        if (!drawn) {
+            error(op, "the line along the pleat meets no side across: give the panel a side across the pleats");
+            return;
+        }
+        pattern.lines.push_back(*drawn);
     }
 
     void apply(const Scale&, const std::vector<double>& value, OpId op, bool first, Pattern& pattern) {

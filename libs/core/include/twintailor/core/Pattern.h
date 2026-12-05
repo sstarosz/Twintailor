@@ -1,6 +1,7 @@
 #pragma once
 // A computed 2D outline. Produced by evaluate(); plain output data.
 
+#include <array>
 #include <cstdint>
 #include <optional>
 #include <vector>
@@ -64,6 +65,10 @@ struct InnerPoint {
 // pleats folded, and `flat` is where it lies on the flat panel, zigzagging
 // across each pleat so that every layer of it is marked where the face over it
 // is. linePoints follows it.
+//
+// A line along a pleat (PleatLine) bends where the pleat's lines do, at the hip
+// line: `bends` are the corners between start and end, in order; it is straight
+// between them.
 struct InternalLine {
     LineRef name;
     Vec2 start;
@@ -72,6 +77,7 @@ struct InternalLine {
     std::optional<CornerRef> endCorner{};
     double bulge = 0.0;  // an arc rising this far to the right of start -> end; zero is straight
     std::vector<Vec2> flat{};  // empty, or its points from start to end on the flat panel when trued
+    std::vector<Vec2> bends{};
     friend bool operator==(const InternalLine&, const InternalLine&) = default;
 };
 
@@ -93,6 +99,10 @@ struct SymmetryAxis {
 // at `end`; the inner fold is halfway between, and ends at `farMiddle`; the line
 // at the other end is where the visible fold is laid. A line that meets the
 // outline before the hip line ends there, its hip and far points at that place.
+//
+// A cut through a pleat leaves it to both pieces, each with the lines on its
+// side (`lines`, at the start, halfway and at the end): the pieces sewn together
+// along the cut fold as the whole did.
 struct Pleat {
     Vec2 start;
     Vec2 end;
@@ -102,6 +112,8 @@ struct Pleat {
     Vec2 farEnd;
     Vec2 farMiddle;
     bool foldAtStart = true;
+    OpId layer{};  // the Pleats layer that made it
+    std::array<bool, 3> lines{true, true, true};
     friend bool operator==(const Pleat&, const Pleat&) = default;
 };
 
