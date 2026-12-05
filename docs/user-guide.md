@@ -210,8 +210,13 @@ length. With no edge selected, Measure is the tape for the body (above).
   until they lie flat at the side across, and then falls as it will.
   The Pleated skirt sample (File > Samples) is made this way: a front and a back, each half the
   waist with 12 knife pleats 3 cm deep, fitted to 110 cm hips 14 cm down, sewn at the sides, and one
-  waistband sewn to both tops. Change `waist`, `pleats`, `pleat_depth`, `hips` or `hip_line` in
-  Parameters and both halves and the band follow.
+  waistband sewn to both tops. Its hem is curved after the pleats, so it is trued: worn, the skirt is
+  `skirt_length` (40 cm) long at the sides, `hem_curve` (2.5 cm) longer at the middle of the front and
+  as much shorter at the middle of the back. At the wearer's right side, where the band's ends meet,
+  the top `zip_length` (18 cm) of the side is a zip, its end a notch on the front and on the back.
+  Worn, a zip is closed, so the zip is a seam of its own: switch it off on its card to open the skirt
+  there. Change `waist`, `pleats`, `pleat_depth`, `hips`, `hip_line`, `skirt_length`, `hem_curve` or
+  `zip_length` in Parameters and both halves and the band follow.
 - **Parameters and formulas**: `waist / 4 + ease`, with limits per field, and
   the lengths measured on the body ("Measuring the body" above);
   an edit that would break something is refused and says why. A name too long

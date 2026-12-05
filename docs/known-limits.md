@@ -99,6 +99,9 @@ What comes next is in the [roadmap](../ROADMAP.md).
   only. Where two stretches of a side meet, the ring taken is the end of the
   first; the start of the next is taken after it has been moved off.
 - A band is not made and sewn in one go: draw it, then sew it (#233).
+- A zip, a button stand or another closure is not a part of its own. A zip is a seam from the top to a
+  point on each side (the notch where it ends), as in the Pleated skirt sample, switched off to open it.
+  A waistband has no overlap for a hook or a button: add it to the band's length by hand.
 - An instance's seams are copied when it is made, or by "Sew as source"; they
   do not follow later changes: a seam removed, reversed, switched off or moved on the source
   stays as it was on the instances. A plain and a mirrored instance are never

@@ -399,26 +399,42 @@ Document stockings() {
 // it sews only the cloth that shows, the pleats folded at the seam. The halves are sewn to each other
 // at the sides, the back a copy of the front with the same formulas. Its pleats are pressed all the
 // way down.
+//
+// The hem is curved after the pleats, so it is trued: worn, the skirt is 40 cm long at the sides,
+// 2.5 cm longer at the middle of the front and as much shorter at the middle of the back, near the
+// 37.5 to 42.5 cm of the uniform's skirt. At the wearer's right side, where the band's ends meet, the
+// top 18 cm of the side is a zip, its end a notch on each side. Worn, the zip is closed: it is a seam
+// of its own, switched off to open it.
 Document pleatedSkirt() {
     Document doc;
     const Param waist  = doc.add(Parameter{.name = "waist", .value = 72_cm});
-    const Param length = doc.add(Parameter{.name = "skirt_length", .value = 45_cm});
+    const Param length = doc.add(Parameter{.name = "skirt_length", .value = 40_cm});
     const Param pleats = doc.add(Parameter{.name = "pleats", .value = 12, .unit = Unit::None});
     const Param depth  = doc.add(Parameter{.name = "pleat_depth", .value = 3_cm});
     const Param hips   = doc.add(Parameter{.name = "hips", .value = 110_cm});
     const Param hipLine = doc.add(Parameter{.name = "hip_line", .value = 14_cm});
+    const Param hemCurve = doc.add(Parameter{.name = "hem_curve", .value = 2.5_cm});
+    const Param zip = doc.add(Parameter{.name = "zip_length", .value = 18_cm});
 
     const PanelId band = doc.add(Panel{.name = "waistband"});
     const OpRef<Rect> bandRect = doc.add(band, Rect{.width = waist, .height = 4_cm});
     const PanelId front = doc.add(Panel{.name = "skirt front"});
     const OpRef<Rect> frontRect = doc.add(front, Rect{.width = waist / 2, .height = length});
     doc.add(front, Pleats{.edge = frontRect.top(), .count = pleats, .depth = depth, .hipDown = hipLine, .hipWidth = hips / 2});
+    const OpRef<Curve> frontHem = doc.add(front, Curve{.edge = frontRect.bottom(), .bulge = hemCurve});
     const PanelCopy back = doc.copy(front, Panel{.name = "skirt back"});
     const OpRef<Rect> backRect = back[frontRect];
+    doc.set(back[frontHem], &Curve::bulge, -hemCurve);
+    // The zip's end: the front's left side runs down from its top, the back's right side up to its top.
+    const OpRef<AddPoint> frontZip = doc.add(front, AddPoint{.at = {frontRect.left(), zip / length}});
+    const OpRef<AddPoint> backZip = doc.add(back, AddPoint{.at = {backRect.right(), 1 - zip / length}});
 
     doc.add(Seam::between({band, bandRect.left()}, {band, bandRect.right()}));
     doc.add(Seam::between({front, frontRect.right()}, {back, backRect.left()}));
-    doc.add(Seam::between({back, backRect.right()}, {front, frontRect.left()}));
+    // Below the notches the side seam: the part of the back's side before its notch, and of the front's
+    // after it. Above them the zip.
+    doc.add(Seam::between({back, backRect.right()}, {front, frontZip.after(frontRect.left())}));
+    doc.add(Seam::between({back, backZip.after(backRect.right())}, {front, frontRect.left()}));
     // The band from its left end: the front's top, then the back's, each walked from its left end.
     doc.add(Seam{.a = {SeamStretch::whole({band, bandRect.bottom()})},
                  .b = {SeamStretch::whole({front, frontRect.top()}, false), SeamStretch::whole({back, backRect.top()}, false)}});
