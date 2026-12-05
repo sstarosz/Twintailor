@@ -245,7 +245,11 @@ What comes next is in the [roadmap](../ROADMAP.md).
   a fold shows also in a thin cotton. In 3D the hidden layers are drawn half the fabric's thickness further
   from the eye, so that the face hides them where its triangles and theirs do not line up and where they
   meet at the fold; where the face bends sharply, a speck of them can still show through it. Seen from
-  inside, a pleat's inner layer shows small saw-teeth where it meets the cloth that comes out under it. An exported
+  inside, a pleat's inner layer shows small saw-teeth where it meets the cloth that comes out under it.
+  The sample's mesh has its particles about 2 cm apart at the hem, as deep as a pleat is there: across a
+  pleat lie only its fold, its inner fold and the line the cloth comes out on. Its hidden layers are then
+  each one triangle wide, a slant from one line to the next and not flat against the face, so a pleat's
+  hem shows a thin, sharp Z, and its folds turn back sharply, not round as a thick wool's do. An exported
   file has no such help: there the hidden cloth is a strip standing in the fold, straight down to the
   cloth that comes out under it, so the hem of an exported skirt shows that strip, not a Z.
 - The cloth of a pressed pleat lies at least 1 cm in from a side of its panel. A pleat deeper than the

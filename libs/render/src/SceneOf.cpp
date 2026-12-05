@@ -382,7 +382,8 @@ constexpr void include(std::optional<Bounds3>& box, Vec3 point) {
 // the front of the cloth (point i) and on its back (point i + particles), so that the sheets have its thickness
 // between them; and the same two again (i + 2 particles, i + 3 particles) facing out across the outline, for the
 // band that joins the sheets there, so that it is lit as an edge and not as the face. Triangles are added by the
-// caller.
+// caller. Where the cloth folds back under a pressed pleat's face, the sheets lie apart across the fold, not along
+// the face's normal: the front goes round the outside of the fold, and the two do not cross there.
 void addSides(Surface& surface, const sim::PanelMesh& panel, std::span<const Vec3> places, std::span<const Vec3> normals) {
     const std::size_t particles = places.size();
     // Out of the panel, across its outline: the outline runs counter-clockwise seen from the front.
@@ -394,6 +395,27 @@ void addSides(Surface& surface, const sim::PanelMesh& panel, std::span<const Vec
             const Vec3 out = cross(places[b] - places[a], normals[a] + normals[b]);
             outwards[a] = outwards[a] + out, outwards[b] = outwards[b] + out;
         }
+    // Which way the sheets lie apart: along the shading normal; at a pressed pleat's fold, where the faces
+    // round a particle and those that fold back under it face opposite ways, out across the fold instead,
+    // away from the cloth that folds back, along the face.
+    std::vector<Vec3> apart(normals.begin(), normals.end());
+    std::vector<Vec3> open(particles), folded(particles), from(particles);
+    for (const auto& t : panel.triangles) {
+        if (t[0] >= particles || t[1] >= particles || t[2] >= particles) continue;
+        const Vec3 face = cross(places[t[1]] - places[t[0]], places[t[2]] - places[t[0]]);
+        const bool covered = panel.covered(t);
+        for (const std::uint32_t corner : t) {
+            (covered ? folded : open)[corner] = (covered ? folded : open)[corner] + face;
+            if (covered)
+                for (const std::uint32_t other : t) from[corner] = from[corner] + (places[corner] - places[other]);
+        }
+    }
+    for (std::size_t k = 0; k < particles; ++k) {
+        if (length(open[k]) < 1e-12 || length(folded[k]) < 1e-12 || dot(open[k], folded[k]) >= 0.0) continue;
+        const Vec3 n = normalized(open[k]);
+        const Vec3 out = from[k] - n * dot(from[k], n);
+        if (length(out) > 1e-9) apart[k] = normalized(out);
+    }
     const double half = panel.thickness / 2.0;
     surface.sides = 4;
     surface.points.reserve(particles * 4);
@@ -401,7 +423,7 @@ void addSides(Surface& surface, const sim::PanelMesh& panel, std::span<const Vec
     for (const bool band : {false, true})
         for (const double out : {half, -half})
             for (std::size_t k = 0; k < particles; ++k) {
-                surface.points.push_back(pointOf(places[k] + normals[k] * out));
+                surface.points.push_back(pointOf(places[k] + apart[k] * out));
                 surface.normals.push_back(band && length(outwards[k]) > 0.0 ? normalOf(outwards[k]) : pointOf(normals[k]));
             }
 }

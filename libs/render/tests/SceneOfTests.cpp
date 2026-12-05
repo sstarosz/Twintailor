@@ -410,6 +410,42 @@ TEST_CASE("cloth hidden in a pressed pleat is sunk by half the fabric's thicknes
 }
 
 // #307
+TEST_CASE("at a pressed pleat's fold the cloth's two sides lie apart across the fold, so that they do not cross where it turns back")
+{
+    Document doc;
+    doc.set(Fabric{.thickness = 0.4});
+    const PanelId panel = doc.add(Panel{.name = "skirt"});
+    const OpRef<Rect> rect = doc.add(panel, Rect{.width = 24_cm, .height = 20_cm});
+    doc.add(panel, Pleats{.edge = rect.top(), .count = 2, .depth = 3_cm, .hipDown = 8_cm, .hipWidth = 30_cm});
+    doc.arrange(panel, Arrangement{.placed = true, .at = {0, 100, 0}});
+    session::Session session(doc, session::Threading::OneStepPerAdvance);
+    session.update();
+    const Scene scene = sceneOf(session, {.body = false});
+    REQUIRE(scene.surfaces.size() == 2);
+    const sim::PanelMesh& mesh = session.shownMesh().panels[0];
+    const std::vector<Vec3>& at = session.shownPositions()[0];
+    // A particle on a fold: the cloth's faces round it, and those that fold back under it, face opposite ways.
+    std::vector<Vec3> open(at.size()), folded(at.size());
+    for (const auto& t : mesh.triangles) {
+        const Vec3 face = cross(at[t[1]] - at[t[0]], at[t[2]] - at[t[0]]);
+        for (const std::uint32_t corner : t) (mesh.covered(t) ? folded : open)[corner] = (mesh.covered(t) ? folded : open)[corner] + face;
+    }
+    const Surface& face = scene.surfaces[0];
+    const auto particles = face.points.size() / face.sides;
+    std::size_t folds = 0;
+    bool across = true;
+    for (std::size_t k = 0; k < particles; ++k) {
+        if (length(open[k]) < 1e-9 || length(folded[k]) < 1e-9 || dot(open[k], folded[k]) > 0.0) continue;
+        ++folds;
+        const Point front = face.points[k], back = face.points[k + particles];
+        const Vec3 apart{front.x - back.x, front.y - back.y, front.z - back.z};
+        across = across && std::abs(length(apart) - 0.4) < 1e-3 && std::abs(dot(normalized(apart), normalized(open[k]))) < 0.5;
+    }
+    EXPECT(folds > 0, "the pleats have folds");
+    EXPECT(across, "at each, the front and the back drawn 4 mm apart across the fold, not along the face's normal");
+}
+
+// #307
 TEST_CASE("cloth is drawn as thick as its fabric: two sides the thickness apart, joined by a band along the outline")
 {
     const auto drawn = [](double thickness) {
