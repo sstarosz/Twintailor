@@ -66,6 +66,21 @@ TEST_CASE("a panel is made a base for instances, and given a particle distance w
     EXPECT((!editor.run(SetParticleDistance{start.panel, wide}) && editor.document().get(start.panel).particleDistance == 1.5), "a formula is not taken");
 }
 
+// #307
+TEST_CASE("the fabric is given a thickness within its limits, and an undo takes it back")
+{
+    Box start;
+    Editor editor(start.doc);
+    REQUIRE(editor.run(SetThickness{0.4_cm}));
+    EXPECT((editor.document().fabric().thickness == 0.4), "a wool");
+    const auto thick = editor.run(SetThickness{2_cm});
+    EXPECT((!thick && thick.error().find("Between") == 0 && editor.document().fabric().thickness == 0.4), "too thick");
+    const Param wide = start.doc.add(Parameter{.name = "wide", .value = 0.2});
+    EXPECT((!editor.run(SetThickness{wide}) && editor.document().fabric().thickness == 0.4), "a formula is not taken");
+    REQUIRE(editor.undo());
+    EXPECT((editor.document().fabric() == Fabric{}), "undone");
+}
+
 TEST_CASE("a parameter is added with the first free name, renamed to one that formulas can use, and removed")
 {
     Box start;

@@ -32,9 +32,9 @@ TEST_CASE("cloth does not pass through cloth")
     doc.arrange(upper, Arrangement{.placed = true, .at = {3.3, 30, 2.7}, .tilt = 90, .roll = 20});
     const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = 2_cm});
     const auto settle = [&](bool collides) {
-        Fabric fabric;
-        fabric.collidesWithItself = collides;
-        Cloth cloth(mesh, arranged(doc, mesh), fabric);
+        Behaviour behaviour;
+        behaviour.collidesWithItself = collides;
+        Cloth cloth(mesh, arranged(doc, mesh), behaviour);
         run(cloth, Body{}, 3.0);
         return cloth;
     };
@@ -80,4 +80,38 @@ TEST_CASE("cloth does not pass through cloth")
     std::printf("      folded loop: widest stitch %.2f cm, %g pairs of far-apart particles closer than 1 cm\n", widest, tooClose);
     EXPECT((folded.sound() && widest < 0.1), "its seam closes");
     EXPECT((tooClose == 0), "and its two layers stay apart");
+}
+
+// #307
+TEST_CASE("layers of cloth that touch rest further apart in a thicker fabric, by as much as it is thicker")
+{
+    // A sheet dropped onto another lying on the floor, in a fabric 0.2 mm thick and in one 8 mm thick.
+    const auto settle = [](double thickness) {
+        Document doc;
+        doc.set(Fabric{.thickness = thickness});
+        PanelId lower = doc.add(Panel{.name = "lower"});
+        doc.add(lower, Rect{.width = 40_cm, .height = 40_cm});
+        PanelId upper = doc.add(Panel{.name = "upper"});
+        doc.add(upper, Rect{.width = 25_cm, .height = 25_cm});
+        doc.arrange(lower, Arrangement{.placed = true, .at = {0, 20, 0}, .tilt = 90});
+        doc.arrange(upper, Arrangement{.placed = true, .at = {3.3, 30, 2.7}, .tilt = 90, .roll = 20});
+        const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = 2_cm});
+        Cloth cloth(mesh, arranged(doc, mesh));
+        run(cloth, Body{}, 3.0);
+        double above = 0.0;
+        for (const Vec3& a : cloth.positions()[1]) {
+            double nearest = 1e9;
+            for (const Vec3& b : cloth.positions()[0]) nearest = std::min(nearest, length(a - b));
+            above += nearest;
+        }
+        struct Rested {
+            double apart;
+            bool still;
+        };
+        return Rested{above / static_cast<double>(cloth.positions()[1].size()), cloth.sound() && cloth.fastest() < 2.0};
+    };
+    const auto thin = settle(0.02), thick = settle(0.8);
+    std::printf("      upper sheet on the lower: %.2f cm from it in a fabric of 0.2 mm, %.2f cm in one of 8 mm\n", thin.apart, thick.apart);
+    EXPECT((thin.still && thick.still), "both come to rest");
+    EXPECT((std::abs(thick.apart - thin.apart - 0.78) < 0.15), "the thick one rests further from the cloth under it by as much as it is thicker");
 }

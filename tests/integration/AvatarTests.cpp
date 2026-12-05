@@ -863,3 +863,49 @@ TEST_CASE("the pleated skirt sample with its hem cut on a slant after the pleats
     EXPECT(stretch < 0.3, "nowhere stretched more than the uncut skirt is: the hidden layers end under the face");
     EXPECT(cloth.fastest() < 1.0, "it comes to rest");
 }
+
+// #307
+TEST_CASE("the pleated skirt sample in a wool 5 mm thick sews shut on the avatar and settles, its pleats pressed shut, not splayed, and nothing in the body")
+{
+    constexpr double thickness = 0.5;
+    Document doc = session::samples()[10].build();
+    doc.set(Fabric{.thickness = thickness});
+    const Result shapes = evaluate(doc);
+    REQUIRE(shapes.ok());
+    const ClothMesh mesh = meshOf(doc, shapes);
+    Cloth cloth(mesh, arranged(doc, mesh));
+    const Body& body = project::avatar();
+    run(cloth, body, 6.0);
+    double widest = 0.0, deepest = 1e9, hem = 1e9;
+    for (const Stitch& stitch : mesh.stitches)
+        widest = std::max(widest, length(cloth.positions()[stitch.panelA][stitch.pointA] - cloth.positions()[stitch.panelB][stitch.pointB]));
+    for (std::size_t panel = 0; panel < cloth.positions().size(); ++panel)
+        for (const Vec3& p : cloth.positions()[panel]) {
+            deepest = std::min(deepest, distanceTo(body, p));
+            if (panel > 0) hem = std::min(hem, p.y);
+        }
+    // Shut, each visible fold stands two layers of the wool over the line it is laid on.
+    std::size_t pleats = 0, shut = 0;
+    for (std::size_t panel = 1; panel < mesh.panels.size(); ++panel) {
+        const PanelMesh& flat = mesh.panels[panel];
+        const auto nearest = [&](Vec2 at) {
+            std::size_t found = 0;
+            for (std::size_t i = 0; i < flat.points.size(); ++i)
+                if (length(flat.points[i] - at) < length(flat.points[found] - at)) found = i;
+            return cloth.positions()[panel][found];
+        };
+        for (const Pleat& pleat : flat.pleats) {
+            const PleatLines lines = linesOf(pleat);
+            ++pleats;
+            if (length(nearest(lines.fold[2]) - nearest(lines.laidOn[2])) < 1.0 + 2.0 * thickness) ++shut;
+        }
+    }
+    std::printf("      pleated skirt sample in 5 mm wool: widest stitch %.2f cm, nearest to the body %.2f cm, hem at y %.1f, %zu of %zu pleats shut at the hem, fastest %.2f cm/s\n",
+                widest, deepest, hem, shut, pleats, cloth.fastest());
+    EXPECT((cloth.sound() && !cloth.sewing()), "the sewing is over");
+    EXPECT(widest < 1.0, "every stitch closes");
+    EXPECT(deepest > 0.0, "nothing is inside the body");
+    EXPECT(hem > 45.0, "it hangs from the waist");
+    EXPECT(shut * 10 >= pleats * 9, "the pleats are shut at the hem");
+    EXPECT(cloth.fastest() < 5.0, "and the cloth comes to rest");
+}

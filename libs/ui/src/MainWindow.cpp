@@ -160,9 +160,9 @@ void MainWindow::setGround(bool on) {
     tick();
 }
 
-void MainWindow::chooseSimulation() {
+void MainWindow::chooseSetting(Outliner::Setting setting) {
     drafting_.handle(session_, session::SelectPanel{std::nullopt});
-    simulationChosen_ = true;
+    settingChosen_ = setting;
     refresh();
 }
 
@@ -345,9 +345,9 @@ void MainWindow::refresh() {
     std::erase_if(seams, [&](SeamId seam) { return !doc.contains(seam); });
     std::erase_if(drafting_.selection.edges, [&](const PanelEdge& edge) { return !doc.contains(edge.panel); });
     std::erase_if(drafting_.selection.corners, [&](const session::PanelCorner& corner) { return !doc.contains(corner.panel); });
-    if (!drafting_.selection.panels().empty() || !seams.empty() || !drafting_.selection.corners.empty() || !drafting_.selection.edges.empty()) simulationChosen_ = false;
+    if (!drafting_.selection.panels().empty() || !seams.empty() || !drafting_.selection.corners.empty() || !drafting_.selection.edges.empty()) settingChosen_.reset();
     shelf_->setMode(drafting_.mode());
-    outliner_->show(doc, shapes, selected, bodyNow(), seams, simulationChosen_);
+    outliner_->show(doc, shapes, selected, bodyNow(), seams, settingChosen_);
     exportAction_->setEnabled(session_.hasGarment());
     for (QAction* onPanel : {shelf_->instance(), shelf_->mirroredInstance(), shelf_->bake(), shelf_->placeFromTable()}) onPanel->setEnabled(selected.has_value());
     const std::vector<PanelId> chosen = drafting_.selection.panels();
@@ -358,8 +358,10 @@ void MainWindow::refresh() {
     if (viewUntil_ && (!selected || !doc.contains(*viewUntil_) || !(doc.panelOf(*viewUntil_) == *selected))) viewUntil_.reset();
     showAllSteps_->setEnabled(viewUntil_.has_value());
     if (viewUntil_) past_ = evaluateUpTo(doc, *viewUntil_);
-    attributes_->show(doc, shapes, selected, viewUntil_, seams,
-                      simulationChosen_ ? std::optional(AttributeEditor::SimulationNow{.ground = session_.groundPresent()}) : std::nullopt);
+    std::optional<AttributeEditor::Settings> settings;
+    if (settingChosen_ == Outliner::Setting::simulation) settings = AttributeEditor::SimulationNow{.ground = session_.groundPresent()};
+    if (settingChosen_ == Outliner::Setting::fabric) settings = doc.fabric();
+    attributes_->show(doc, shapes, selected, viewUntil_, seams, settings);
     table_->show(doc, viewUntil_ ? past_ : shapes, selected, drafting_.selection.corners, drafting_.tool, drafting_.selection.others, seams, drafting_.mode(),
                  drafting_.selection.edges);
     showSpace();

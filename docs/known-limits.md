@@ -6,8 +6,18 @@ What comes next is in the [roadmap](../ROADMAP.md).
 
 - Cloth keeps clear of cloth by keeping particles apart, so layers rest
   about 1 cm apart, and cloth pulled open or moving very fast can slip
-  through.
-- One fabric for everything, with fixed properties; no pins in the window.
+  through. A thicker fabric adds what it has over 1 mm to that, a thinner one
+  takes it off: layers of any fabric rest further apart than they would.
+- In 3D the cloth's two sides are drawn half its thickness out from its
+  particles, along the cloth's normals; nothing keeps them apart. Where cloth
+  folds tighter than it is thick, the sides of the fold cross. The band along
+  a panel's edges is drawn at seams too, inside the seam. Clicking the cloth
+  finds its particles whichever side is clicked.
+- Cloth thicker than 6 mm keeps half its thickness from the body; thinner
+  cloth keeps 3 mm. Where a pressed pleat's layers lie under it, the cloth
+  keeps far enough out for them too.
+- One fabric for everything. Only its thickness can be set; its weight,
+  stretch, bend and friction are fixed. No pins in the window.
 - Pulling the cloth holds one particle; the cloth runs while it is held and
   stops again when it is let go, if it was paused.
 - Reset the selected panels drops their cloth and leaves the others' drape, at
@@ -24,8 +34,9 @@ What comes next is in the [roadmap](../ROADMAP.md).
   in, and stretched cloth springs back.
 - With the ground off, cloth stops at 10 m below the floor, not at once, and
   nothing is lifted to stand above y = 0.
-- The simulation's settings hold the ground only: gravity, the fabric and the
-  collision with itself are fixed. Hiding the body in the Outliner also takes it
+- The simulation's settings hold the ground only, and the fabric's its
+  thickness only: gravity, the rest of the fabric and the collision with
+  itself are fixed. Hiding the body in the Outliner also takes it
   out of the simulation; that will become a setting of its own.
 - A panel under the floor is lifted by itself: panels sewn to it are not lifted
   with it, and its seams draw it to them again.
@@ -229,10 +240,16 @@ What comes next is in the [roadmap](../ROADMAP.md).
   ridges: put the hip line higher, or make the width there larger.
 - The cloth hidden in a pressed pleat follows the face over it: it does not meet the body or other
   cloth, a hand that takes hold of it holds the face, and above the hip line, where the pleats narrow,
-  it may be stretched by up to a third. Each fold is shown 4.5 mm over the cloth beside it (three
-  layers of 1.5 mm, thicker than the 1 mm the cloth keeps). In 3D the hidden layers are drawn 1 mm
-  further from the eye than they are, so that the face hides them where its triangles and theirs do
-  not line up; where the face bends sharply, a speck of them can still show through it. An exported
+  it may be stretched by up to a third. Each fold is shown two layers out over the cloth that comes out
+  under it, and what it hides lies between: layers as thick as the fabric, but at least 2.25 mm, so that
+  a fold shows also in a thin cotton. In 3D the hidden layers are drawn half the fabric's thickness further
+  from the eye, so that the face hides them where its triangles and theirs do not line up and where they
+  meet at the fold; where the face bends sharply, a speck of them can still show through it. Seen from
+  inside, a pleat's inner layer shows small saw-teeth where it meets the cloth that comes out under it.
+  The sample's mesh has its particles about 2 cm apart at the hem, as deep as a pleat is there: across a
+  pleat lie only its fold, its inner fold and the line the cloth comes out on. Its hidden layers are then
+  each one triangle wide, a slant from one line to the next and not flat against the face, so a pleat's
+  hem shows a thin, sharp Z, and its folds turn back sharply, not round as a thick wool's do. An exported
   file has no such help: there the hidden cloth is a strip standing in the fold, straight down to the
   cloth that comes out under it, so the hem of an exported skirt shows that strip, not a Z.
 - The cloth of a pressed pleat lies at least 1 cm in from a side of its panel. A pleat deeper than the

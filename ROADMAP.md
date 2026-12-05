@@ -227,7 +227,7 @@ first and may push steps out.
 | # | Step | Size | Issues |
 | --- | --- | --- | --- |
 | 8 | The solver on several threads: finer meshes at the same speed | M | #104, #29 |
-| 9 | Fabric in the window: presets (cotton, denim, jersey, silk) and weight, stretch, bend and friction, saved in the file | M | |
+| 9 | **Partly done:** the fabric has a row of its own in the Outliner; its thickness is saved in the file and undone, the 3D view draws the cloth that thick, and layers that touch and pressed pleats follow it (#307). Still to come: presets (cotton, denim, jersey, silk) and weight, stretch, bend and friction, saved in the file; the thickness given to an exported file | M | #307 |
 | 10 | Cloth resists folding across a seam as it does inside a panel | S | #74 |
 | 11 | The particle distance of all, or the selected, panels at once; dragging it does not mesh again on every move | S | #24, #23 |
 | 12 | Back to the start of the simulation with the pattern kept, easy to find | S | #136 |

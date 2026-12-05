@@ -83,6 +83,16 @@ std::expected<Nothing, std::string> SetParticleDistance::apply(Document& doc, co
     return Nothing{};
 }
 
+std::expected<Nothing, std::string> SetThickness::apply(Document& doc, const Result&) const {
+    const std::optional<double> cm = asNumber(thickness);
+    if (!cm || *cm < thinnestFabric || *cm > thickestFabric)
+        return std::unexpected("Between " + formatValue(thinnestFabric, Unit::Length) + " and " + formatValue(thickestFabric, Unit::Length) + ".");
+    Fabric fabric = doc.fabric();
+    fabric.thickness = *cm;
+    doc.set(fabric);
+    return Nothing{};
+}
+
 std::expected<AddParameter::Done, std::string> AddParameter::apply(Document& doc, const Result&) const {
     std::string chosen = name;
     if (chosen.empty()) {

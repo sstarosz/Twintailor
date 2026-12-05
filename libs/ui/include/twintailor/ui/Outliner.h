@@ -1,7 +1,7 @@
 #pragma once
-// The scene as a tree, as Maya's Outliner: the simulation, the body, the panels,
-// the seams. Choosing the simulation's row is reported: the Attribute Editor
-// then shows its settings.
+// The scene as a tree, as Maya's Outliner: the simulation, the body, the fabric,
+// the panels, the seams. Choosing the simulation's or the fabric's row is
+// reported: the Attribute Editor then shows its settings.
 // A panel's icon says what it is: mirrored (pink), an instance (violet).
 // The body's row has two buttons, also in its menu: an eye, to hide the body
 // (it is then also out of the simulation) or show it again, and one to make it
@@ -44,9 +44,12 @@ public:
         bool seeThrough = false;
         friend bool operator==(const Body&, const Body&) = default;
     };
-    // `simulation`: its row is the one chosen, when no panel or seam is.
+    // The rows of settings, which are not a thing in the scene: chosen, the Attribute Editor shows them.
+    enum class Setting { simulation, fabric };
+    Q_ENUM(Setting)
+    // `setting`: its row is the one chosen, when no panel or seam is.
     void show(const Document& doc, const Result& shapes, std::optional<PanelId> selected, const Body& body, const std::vector<SeamId>& chosen = {},
-              bool simulation = false);
+              std::optional<Setting> setting = std::nullopt);
     void showBody(const Body& body);  // the body's row alone
     // Which panels are hidden in 3D and which are deactivated: their rows say so.
     void showPanelStates(const std::vector<PanelId>& hidden, const std::vector<PanelId>& inactive);
@@ -59,7 +62,7 @@ public:
     // For tests and the window: the panels in the order shown.
     std::vector<PanelId> panelsShown() const;
     void choose(PanelId panel);                   // as a click on its row
-    void chooseSimulation() { emit simulationChosen(); }  // as a click on the simulation's row
+    void choose(Setting setting) { emit settingChosen(setting); }  // as a click on its row
     void rename(PanelId panel, const QString& name);  // as typing a name into its row
     void copy(PanelId panel) { emit copyRequested(panel); }      // as "Copy" in its menu
     void remove(PanelId panel) { emit deleteRequested(panel); }  // as "Delete" in its menu
@@ -70,7 +73,7 @@ public:
     void removeSeam(SeamId seam) { emit seamDeleteRequested(seam); }  // as "Delete" in a seam's menu
 
 signals:
-    void simulationChosen();
+    void settingChosen(twintailor::ui::Outliner::Setting setting);
     void panelChosen(twintailor::PanelId panel);
     void seamChosen(twintailor::SeamId seam);
     void renamed(twintailor::PanelId panel, QString name);
@@ -99,6 +102,7 @@ private:
     // A press on one of a row's buttons: does what it says. False: not on one.
     bool pressButton(const QMouseEvent* event);
     void showState(QTreeWidgetItem* item);  // a panel row's buttons and colour
+    QTreeWidgetItem* rowOf(Setting setting) const { return setting == Setting::fabric ? fabric_ : simulation_; }
     void showSeamRows();                    // the seams' eyes, and the one on "Seams"
     // The eye on "Seams": hides every seam, or shows them all when all are hidden.
     void toggleAllSeams();
@@ -109,6 +113,7 @@ private:
 
     Body bodyNow_{.shown = false, .ready = false};  // unlike any body, so that the first one is shown
     QTreeWidgetItem* simulation_;
+    QTreeWidgetItem* fabric_;
     QTreeWidgetItem* body_;
     QTreeWidgetItem* panels_;
     QTreeWidgetItem* seams_;

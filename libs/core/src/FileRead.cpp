@@ -267,6 +267,7 @@ private:
             {"seam", &Reader::readSeam},
             {"measure", &Reader::readMeasurement},
             {"ease", &Reader::readEase},
+            {"fabric", &Reader::readFabric},
             {"frozen", &Reader::readFrozen},
             {"hidden", &Reader::readHidden},
             {"hiddenseam", &Reader::readHiddenSeam},
@@ -450,6 +451,14 @@ private:
         measured.ease = words.real();
         measured.easeInPercent = words.count(1) != 0;
         doc_.set(id, std::move(measured));
+    }
+
+    // The fabric's thickness. The window writes none outside its limits, so one that is has been damaged.
+    void readFabric(Words& words) {
+        const double thickness = words.real();
+        if (thickness < thinnestFabric || thickness > thickestFabric)
+            throw Problem{std::format("the fabric's thickness must be between {:g} and {:g} cm", thinnestFabric, thickestFabric)};
+        doc_.set(Fabric{.thickness = thickness});
     }
 
     // ---- How the scene was left ----

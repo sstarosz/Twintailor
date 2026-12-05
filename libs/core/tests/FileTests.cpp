@@ -991,3 +991,19 @@ TEST_CASE("a measurement along the skin is saved with all its spots, and a tape 
     EXPECT(refused("measure 1 \"a\" along 3 0 0.5 0.5"), "a tape along the skin through one spot");
     EXPECT(refused("measure 1 \"a\" level 3 0 0.5 0.5 1 0.5 0.5"), "a tape round at two");
 }
+
+// #307
+TEST_CASE("the fabric's thickness is saved with the pattern; a file that says nothing has the thickness a new document has")
+{
+    const auto lines = [](const std::string& middle) { return "twintailor 3" + std::string(1, 10) + middle + "end" + std::string(1, 10); };
+    const std::variant<SavedScene, FileError> thick = fromText(lines("fabric 0.4" + std::string(1, 10)));
+    REQUIRE(std::holds_alternative<SavedScene>(thick));
+    EXPECT((std::get<SavedScene>(thick).document.fabric() == Fabric{.thickness = 0.4}), "read");
+    EXPECT(toText(std::get<SavedScene>(thick).document).find("fabric 0.4") != std::string::npos, "and written again");
+
+    const std::variant<SavedScene, FileError> plain = fromText(lines(""));
+    REQUIRE(std::holds_alternative<SavedScene>(plain));
+    EXPECT((std::get<SavedScene>(plain).document.fabric() == Fabric{}), "an earlier file has the thickness a new document has");
+    EXPECT(toText(Document{}).find("fabric") == std::string::npos, "and a document with it writes nothing");
+    EXPECT(std::holds_alternative<FileError>(fromText(lines("fabric 5" + std::string(1, 10)))), "a thickness past the limits is refused");
+}

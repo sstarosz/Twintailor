@@ -211,6 +211,9 @@ void draw(Icon which, Pen& d) {
     case Icon::Instance: p.drawRect(QRectF(4, 4, 10, 10)); p.drawRect(QRectF(10, 10, 10, 10)); break;
     case Icon::Delete: d.line({4, 7}, {20, 7}); d.lines({{9, 7}, {9, 4}, {15, 4}, {15, 7}}); d.lines({{6, 7}, {7, 20}, {17, 20}, {18, 7}}); break;
     case Icon::Folder: d.lines({{3, 7}, {10, 7}, {12, 9}, {21, 9}, {21, 19}, {3, 19}, {3, 7}}); break;
+    case Icon::Fabric:  // a swatch, its side cut with pinking shears
+        d.lines({{18, 5}, {4, 5}, {4, 19}, {18, 19}, {20, 17}, {18, 15}, {20, 13}, {18, 11}, {20, 9}, {18, 7}, {18, 5}});
+        break;
     }
 }
 

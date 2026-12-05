@@ -91,6 +91,19 @@ inline constexpr double defaultParticleDistance = 2.0;
 inline constexpr double finestParticleDistance = 0.5;
 inline constexpr double coarsestParticleDistance = 5.0;
 
+// The cloth the garment is cut from, one for every panel. A thicker cloth
+// keeps its layers further apart where it touches itself or other cloth
+// (sim/Cloth.h), the layers of a pressed pleat lie as far apart as it is
+// thick, and the 3D view draws it that thick.
+struct Fabric {
+    double thickness = 0.1;  // cm: 1 mm is a cotton shirting, 3 mm a wool coating
+    friend bool operator==(const Fabric&, const Fabric&) = default;
+};
+
+// What a fabric's thickness may be, in cm.
+inline constexpr double thinnestFabric = 0.01;
+inline constexpr double thickestFabric = 1.0;
+
 // A place on a panel's outline: an edge, and how far along it by length (0 at
 // its start, 1 at its end). It moves with the edge when the panel changes.
 struct OnEdge {
@@ -255,6 +268,9 @@ public:
     // an instance.
     std::vector<SeamId> sewAsSource(PanelId instance);
 
+    // ---- The fabric --------------------------------------------------------
+    void set(Fabric fabric);
+
     // ---- The avatar --------------------------------------------------------
     // The body the garment is made on; none: no body. It is never changed once
     // made, only replaced, and shared: a copy of the document costs a pointer
@@ -270,6 +286,7 @@ public:
 
     // ---- Reading -----------------------------------------------------------
     const std::shared_ptr<const Avatar>& avatar() const { return avatar_; }
+    const Fabric& fabric() const { return fabric_; }
     std::vector<Param> parameters() const;
     std::vector<PanelId> panels() const;
     std::vector<OpId> operations(PanelId panel) const;  // in order
@@ -333,6 +350,7 @@ private:
     std::vector<SeamEntry> seams_;
     std::vector<MeasurementEntry> measurements_;
     std::shared_ptr<const Avatar> avatar_;
+    Fabric fabric_;
     uint32_t nextId_ = 1;
 };
 

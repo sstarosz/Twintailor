@@ -24,9 +24,19 @@ constexpr double seamSpeed = 40.0;    // cm per second: how fast a stitch's thre
 constexpr double leadSpeed = 300.0;    // cm per second: how fast a held particle follows the hand
 constexpr double heldWhileSewing = 0.03;  // how much of its weight cloth feels while its seams are closing
 constexpr double topSpeed = 600.0;    // cm per second: nothing moves faster than this
-constexpr double restingWithin = 0.05;  // cm: resting cloth comes no further than this inside its thickness
+constexpr double restingWithin = 0.05;  // cm: resting cloth comes no further than this inside its distance from the body
 constexpr int mostWaysOut = 32;         // tries to bring a particle from deep inside the body out of it
 constexpr double layersPressed = 3.0;   // a pressed pleat: its face and the two layers under it bend together
+
+// A point put at least `distance` out of the body: straight out, and again where one way out leads only part of
+// the way.
+void putOutside(const DistanceField& field, Vec3& at, double distance) {
+    for (int tries = 0; tries < mostWaysOut; ++tries) {
+        const Contact contact = field.contact(at);
+        if (contact.distance >= distance - restingWithin) return;
+        at = at + contact.outward * (distance - contact.distance);
+    }
+}
 
 } // namespace
 
@@ -94,7 +104,7 @@ void Cloth::liftPlacedPanels(double floor) {
             free = free && (lightness_[i] > 0.0 || hidden_[i]);
         }
         if (!free || lowest >= floor) continue;
-        const double up = floor + fabric_.thickness - lowest;
+        const double up = floor + fromBody() - lowest;
         for (std::size_t i = first; i < end; ++i) {
             at_[i].y += up;
             speed_[i] = {};
@@ -110,26 +120,16 @@ void Cloth::liftPlacedPanels(double floor) {
     }
 }
 
-// Straight out, and again where one way out leads only part of the way.
-void Cloth::putOutside(const DistanceField& field, Vec3& at) const {
-    for (int tries = 0; tries < mostWaysOut; ++tries) {
-        const Contact contact = field.contact(at);
-        if (contact.distance >= fabric_.thickness - restingWithin) return;
-        at = at + contact.outward * (fabric_.thickness - contact.distance);
-    }
-}
-
 void Cloth::step(const Body& body) {
     constexpr double h = stepSeconds / subSteps;
-    const double thickness = fabric_.thickness;
-    const double standing = body.floor + thickness;  // how high a particle is that rests on the floor
+    const double standing = body.floor + fromBody();  // how high a particle is that rests on the floor
     liftPlacedPanels(body.floor);
 
     // What each particle could reach during this step: only that is looked at
     // in the sub-steps. How far a particle can get follows from how fast the
     // cloth is moving now, with room for what gravity and the seams can add.
     const double fastestNow = fastest();
-    const double reach = thickness + 0.2 + 1.5 * stepSeconds * (fastestNow + gravity * stepSeconds + seamSpeed);
+    const double reach = offBodyMost_ + 0.2 + 1.5 * stepSeconds * (fastestNow + gravity * stepSeconds + seamSpeed);
     clearance_.assign(at_.size(), outOfReach);
     // How much nearer the body can come, at most, for each cm a particle
     // moves: what the grid of its distances allows.
@@ -141,8 +141,8 @@ void Cloth::step(const Body& body) {
         if (lightness_[i] == 0.0) continue;
         if (field) {
             double away = field->contact(at_[i]).distance;
-            if (away < thickness - restingWithin && put_[panelOf_[i]] == Put::Carried) {
-                putOutside(*field, at_[i]);
+            if (away < offBody_[i] - restingWithin && put_[panelOf_[i]] == Put::Carried) {
+                putOutside(*field, at_[i], offBody_[i]);
                 away = field->contact(at_[i]).distance;
             }
             if (away < reach) clearance_[i] = away;
@@ -152,9 +152,9 @@ void Cloth::step(const Body& body) {
     for (std::size_t p = 0; p < put_.size(); ++p)
         if (out_[p] == 0) put_[p] = Put::No;  // one left out stays as it was put, until it takes part
     stepFrom_ = at_;
-    share(edges_, fabric_.stretch, h * h);
-    share(folds_, fabric_.bend, h * h);
-    share(layeredFolds_, fabric_.bend / layersPressed, h * h);
+    share(edges_, behaviour_.stretch, h * h);
+    share(folds_, behaviour_.bend, h * h);
+    share(layeredFolds_, behaviour_.bend / layersPressed, h * h);
     findClosePairs(fastestNow);
     // While stitches are still being drawn closed the cloth is as good as
     // held in place: it barely feels its weight, so the pieces meet where
@@ -164,7 +164,7 @@ void Cloth::step(const Body& body) {
     // it stays where it is while a new seam closes. The two of each are picked
     // by Cloth::draped_: not draped, and draped.
     const std::array<double, 2> weight{gravity * (sewing() ? heldWhileSewing : 1.0), gravity};
-    const std::array<double, 2> friction{sewing() ? 0.0 : fabric_.friction, fabric_.friction};
+    const std::array<double, 2> friction{sewing() ? 0.0 : behaviour_.friction, behaviour_.friction};
     for (int sub = 0; sub < subSteps; ++sub) {
         // Move freely.
         for (std::size_t i = 0; i < at_.size(); ++i) {
@@ -184,12 +184,12 @@ void Cloth::step(const Body& body) {
         // stitches first, then the body and the floor, which always win.
         for (int pass = 0; pass < 2; ++pass) {
             solve(edges_);
-            solve(edgeTies_, hiddenIn_, fabric_.stretch / (h * h));
-            solve(shutTies_, shutAgainst_, fabric_.stretch / (h * h));
+            solve(edgeTies_, hiddenIn_, behaviour_.stretch / (h * h));
+            solve(shutTies_, shutAgainst_, behaviour_.stretch / (h * h));
             if (pass == 0) {
                 solve(folds_);
                 solve(layeredFolds_);
-                solve(foldTies_, hiddenIn_, fabric_.bend / (h * h));
+                solve(foldTies_, hiddenIn_, behaviour_.bend / (h * h));
             }
             for (Thread& thread : threads_) {
                 if (!thread.holds) continue;
@@ -241,18 +241,18 @@ void Cloth::step(const Body& body) {
                     // moved far enough to touch it, so nothing asked here could
                     // push it out. Most of a garment is clear most of the time.
                     const Vec3 moved = at_[i] - stepFrom_[i];
-                    const double room = clearance_[i] - thickness;
+                    const double room = clearance_[i] - offBody_[i];
                     const bool clear = room > 0.0 && nearing * nearing * dot(moved, moved) < room * room;
                     if (!clear) {
                         const Contact contact = field->contact(at_[i]);
-                        if (contact.distance < thickness) pushOut(contact.outward, thickness - contact.distance);
+                        if (contact.distance < offBody_[i]) pushOut(contact.outward, offBody_[i] - contact.distance);
                     }
                 }
                 if (at_[i].y < standing) pushOut({0.0, 1.0, 0.0}, standing - at_[i].y);
             }
         }
         // The speed is whatever movement is left.
-        const double keep = std::max(0.0, 1.0 - fabric_.airDrag * h);
+        const double keep = std::max(0.0, 1.0 - behaviour_.airDrag * h);
         for (std::size_t i = 0; i < at_.size(); ++i) {
             if (lightness_[i] == 0.0) {
                 speed_[i] = {};

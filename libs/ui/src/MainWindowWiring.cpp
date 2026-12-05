@@ -80,8 +80,18 @@ void MainWindow::connectParts() {
         }
     });
     connect(shelf_, &Shelf::layoutChosen, this, &MainWindow::setViewLayout);
-    connect(outliner_, &Outliner::simulationChosen, this, &MainWindow::chooseSimulation);
+    connect(outliner_, &Outliner::settingChosen, this, &MainWindow::chooseSetting);
     connect(attributes_, &AttributeEditor::groundChosen, this, &MainWindow::setGround);
+    connect(attributes_, &AttributeEditor::thicknessTyped, this, [this](const QString& text) {
+        onceShown([this, text] {
+            ValueField* field = attributes_->thickness();
+            if (const std::optional<Expr> value = read(text, Unit::Length, field)) answer(session_.run(session::SetThickness{*value}), field);
+        });
+    });
+    connect(attributes_, &AttributeEditor::thicknessDragged, this, [this](double value, session::DragPhase phase) {
+        // A number pulled past a limit stays at it.
+        dragField(phase, session::SetThickness{Expr(std::clamp(value, thinnestFabric, thickestFabric))});
+    });
     connect(outliner_, &Outliner::panelChosen, this, [this](PanelId panel) { select(panel); });
     connect(outliner_, &Outliner::seamChosen, this, [this](SeamId seam) { selectSeam(seam); });
     connect(table_, &TableView::gestured, this, &MainWindow::on);
