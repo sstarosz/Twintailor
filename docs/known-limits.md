@@ -24,6 +24,10 @@ What comes next is in the [roadmap](../ROADMAP.md).
   some seconds before it hangs still. No pins in the window.
 - Pulling the cloth holds one particle; the cloth runs while it is held and
   stops again when it is let go, if it was paused.
+- The blue dot of the spot of the cloth pressed last is drawn over everything
+  in 3D, also where other cloth or the body is in front of it. A click on the
+  table does not move it, and nothing takes it away but a press elsewhere on
+  the cloth or its panel deleted.
 - Reset the selected panels drops their cloth and leaves the others' drape, at
   rest. The seams between a reset panel and the others are drawn closed again
   from where the panels are, so a reset panel arranged far from them may pull

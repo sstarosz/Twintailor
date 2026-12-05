@@ -188,6 +188,12 @@ void TableView::setMesh(std::shared_ptr<const sim::ClothMesh> mesh) {
     update();
 }
 
+void TableView::showClothSpot(std::optional<session::ClothSpot> spot) {
+    if (spot == clothSpot_) return;
+    clothSpot_ = spot;
+    update();
+}
+
 void TableView::cancel() {
     nameCard_->keep();  // the name it has stays
     pleatsCard_->leave();  // and the pleats as they are

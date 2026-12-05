@@ -16,7 +16,9 @@
 // to where they will meet the other: a twisted one's threads cross. The hip
 // line of pleats is drawn on the cloth of its selected panel, in the table's
 // teal, along the face over the pleats, and so are the lines drawn inside
-// that panel, in grey. The
+// that panel, in grey. The spot of the cloth pressed last
+// (SceneOptions::clothSpot) has a blue dot where the cloth has it now, seen
+// from either side; the table has one on the same spot of the flat panel. The
 // measurements' tapes lie round the body in green when asked for, and the one
 // pointed at in amber. A
 // hidden panel is left out, with its side of every seam; a deactivated one is
@@ -40,6 +42,7 @@
 
 #include "twintailor/core/Math.h"
 #include "twintailor/render/Scene.h"
+#include "twintailor/session/Drafting.h"
 #include "twintailor/session/Session.h"
 
 namespace twintailor::render {
@@ -57,6 +60,7 @@ struct SceneOptions {
     std::vector<SurfaceSpot> spotsSoFar{};  // the spots clicked for a tape along the skin that is not finished: marked, and joined once there are two
     std::optional<MeasurementId> litMeasurement{};  // one drawn so that it stands out, also without the others
     std::optional<Seam> sewing{};  // a seam being sewn on the table: its sides in blue and green, and threads where they will meet
+    std::optional<session::ClothSpot> clothSpot{};  // the spot of the cloth pressed last (Drafting::clothSpot): a blue dot on it
     friend bool operator==(const SceneOptions&, const SceneOptions&) = default;
 };
 

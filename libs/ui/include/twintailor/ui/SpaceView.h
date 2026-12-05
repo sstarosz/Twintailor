@@ -13,7 +13,9 @@
 // cloth plays, dragging it pulls it by the particle under the mouse,
 // whatever the tool; paused, only the Pull tool (H) does,
 // and Move carries the selected panel, drape and all (session::clothDrag). With
-// Measure (T) a click is for the body under it, with Shift across a limb. The
+// Measure (T) a click is for the body under it, with Shift across a limb. With
+// any other tool a press on the cloth reports the spot pressed, which gets a
+// blue dot (render::SceneOptions::clothSpot). The
 // view only reports these; the main window hands them to session::Drafting.
 // While one button holds something another changes nothing, and Escape reports
 // that the drag of a panel or of the cloth is taken back.
@@ -106,6 +108,9 @@ signals:
     void gestured(const twintailor::session::Gesture& gesture);
     // The draped cloth pulled by a particle (an index into its panel's mesh) towards `to`, in space.
     void clothPulled(twintailor::PanelId panel, std::uint32_t point, twintailor::Vec3 to, twintailor::session::DragPhase phase);
+    // The left button pressed on the cloth, or on a panel where it is arranged, with any tool but a measuring one,
+    // playing or paused, before any drag: the spot pressed.
+    void clothPressed(const twintailor::render::ClothHit& hit);
     // What the handle under the mouse does.
     void hinted(const QString& next);
     void told(const QString& why);  // why the view cannot draw, and what to do

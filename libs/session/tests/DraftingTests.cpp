@@ -46,6 +46,23 @@ TEST_CASE("a drag whose edit something else ended is over until the mouse is pre
     EXPECT((at().x == 8.0), "pressed again, it drags");
 }
 
+TEST_CASE("the spot of the cloth pressed last goes with its panel, and stays while another panel goes")
+{
+    Row row;
+    Session session(row.doc, Threading::OneStepPerAdvance);
+    Drafting drafting;
+    drafting.clothSpot = ClothSpot{row.a, {5.0, 5.0}};
+    REQUIRE(session.run(DeletePanels{{row.b}}));
+    drafting.forget(session.document());
+    EXPECT((drafting.clothSpot == ClothSpot{row.a, {5.0, 5.0}}), "another panel gone leaves the spot where it is");
+    REQUIRE(session.run(DeletePanels{{row.a}}));
+    drafting.forget(session.document());
+    EXPECT((!drafting.clothSpot), "its own panel gone, the spot goes too");
+    REQUIRE(session.undo());
+    drafting.forget(session.document());
+    EXPECT((!drafting.clothSpot), "and does not come back with the panel: it is no part of the history");
+}
+
 TEST_CASE("a drag taken back leaves nothing to undo or redo, and the rest of it does nothing")
 {
     Row row;

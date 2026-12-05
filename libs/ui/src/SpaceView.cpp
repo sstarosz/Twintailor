@@ -356,6 +356,7 @@ void SpaceView::press(QPointF at, Qt::MouseButton button, Qt::KeyboardModifiers 
         if (handle && selected_) {
             carrying_ = Carrying{.panel = *selected_, .gizmo = *shown, .handle = *handle, .byGizmo = true, .by = {}, .turn = {}, .scale = {}};
         } else if (const std::optional<render::ClothHit> hit = render::clothAt(*scene_, view(), inPicture(at))) {
+            if (!session::measuring(tool_)) emit clothPressed(*hit);
             const session::ClothDrag drag = session::clothDrag(tool_, draped_, playing_, hit->panel == selected_);
             if (drag == session::ClothDrag::Pull) pulling_ = Pulling{*hit, hit->at};
             else if (drag == session::ClothDrag::Carry)

@@ -373,6 +373,12 @@ length. With no edge selected, Measure is the tape for the body (above).
   runs while it is held. The help line says which happens. Escape while the
   cloth is held takes the pull back. A draped panel whose wrap you change bends
   with it and keeps how it hangs.
+- **Where you pressed the cloth**: a press on the cloth in 3D, with any tool
+  but Measure, puts a blue dot on that spot, on the cloth and on the same
+  spot of the flat panel on the table, playing or paused, with no need to
+  pull. The table shows a panel's front, so the dot says which side of the
+  panel you are looking at. It moves with the cloth and stays until you
+  press the cloth somewhere else.
 - **Wrap** (Attribute Editor, In space) bends a panel round an upright axis
   behind it. A panel that tapers gently, such as a stocking or a straight skirt
   narrow at the waist, is bent at each height by its width there, so that

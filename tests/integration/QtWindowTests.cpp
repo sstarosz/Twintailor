@@ -1931,6 +1931,57 @@ TEST_CASE("with the cloth paused a drag in 3D selects or carries; it is pulled w
     EXPECT((!w.window.helpLine().contains("Playing")), "after Reset the help line no longer says that it plays");
 }
 
+TEST_CASE("a press on the cloth in 3D gives the spot a blue dot there and on the table, paused or playing, without a pull; it stays until another spot is pressed", "[qt]")
+{
+    Window w;
+    SpaceView& space = *w.window.space();
+    TableView& table = *w.window.table();
+    const session::Session& session = w.window.session();
+    const auto [front, middle] = frontPanel(w);
+    table.fit();
+    const double scale = space.inPicture({1, 1}).x;
+
+    // Where the table has the spot of the cloth under a place of the 3D view, and whether the dot is painted there.
+    const auto onTable = [&](QPointF at) {
+        const std::optional<render::ClothHit> hit = render::clothAt(*space.scene(), space.view(), space.inPicture(at));
+        REQUIRE((hit && hit->panel == front));
+        const std::optional<Vec2> flat = render::flatOf(session.shownMesh(), *hit);
+        REQUIRE(flat.has_value());
+        const Panel& panel = w.doc().get(front);
+        return table.toScreen(turned(*flat, panel.angle) + panel.at);
+    };
+    const auto dotted = [&](QPointF at) {
+        const QImage picture = table.grab().toImage();
+        const double ratio = picture.devicePixelRatio();
+        return picture.pixelColor(static_cast<int>(std::lround(at.x() * ratio)), static_cast<int>(std::lround(at.y() * ratio))) == theme::clothSpot;
+    };
+    const auto dotsIn3D = [&] {
+        return std::ranges::count_if(space.scene()->markers, [](const render::Marker& m) { return m.colour.blue > 0.9F && m.colour.red < 0.2F; });
+    };
+
+    // Paused, with nothing played yet: a click (no drag) with Select.
+    const QPointF first = onView(space, {middle.x - 30.0 * scale, middle.y + 30.0 * scale});
+    const QPointF firstOnTable = onTable(first);
+    EXPECT((!dotted(firstOnTable) && dotsIn3D() == 0), "nothing pressed, no dot");
+    click(space, first);
+    w.window.tick();
+    EXPECT((dotted(firstOnTable) && dotsIn3D() == 1), "a click on the cloth puts a dot on it in 3D and on the table, without a pull");
+
+    // Playing: the dot stays with the spot of the cloth.
+    w.window.shelf()->simulate()->setChecked(true);
+    for (int i = 0; i < 5; ++i) w.window.tick();
+    w.window.shelf()->simulate()->setChecked(false);
+    w.window.tick();
+    EXPECT((dotted(firstOnTable) && dotsIn3D() == 1), "the cloth moved, and the dot is still on the same spot");
+
+    // Another spot pressed takes the dot.
+    const QPointF second = onView(space, {middle.x + 30.0 * scale, middle.y - 30.0 * scale});
+    const QPointF secondOnTable = onTable(second);
+    click(space, second);
+    w.window.tick();
+    EXPECT((dotted(secondOnTable) && !dotted(firstOnTable) && dotsIn3D() == 1), "another spot pressed takes the dot");
+}
+
 TEST_CASE("the 3D gizmo follows cloth that has fallen; moving and turning work about where it stands", "[qt]")
 {
     Window w;
