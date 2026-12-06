@@ -110,8 +110,44 @@ Cloth Cloth::resumed(const ClothMesh& mesh, const Placement& positions, double t
     return cloth;
 }
 
+Cloth Cloth::carried(const ClothMesh& mesh, const std::vector<Moved>& moved) const {
+    Cloth cloth = *this;
+    cloth.letGo();  // a hand holds it again where the simulation says
+    for (const Moved& m : moved) {
+        const auto found = std::ranges::find(mesh.panels, m.panel, &PanelMesh::panel);
+        if (found == mesh.panels.end()) continue;
+        const auto p = static_cast<std::size_t>(found - mesh.panels.begin());
+        cloth.put_[p] = Put::Carried;
+        for (Waiting& kept : cloth.waiting_)
+            if (kept.mesh.panel == m.panel)
+                for (Vec3& at : kept.at) at = m.motion(at);
+        if (cloth.firstOf_[p] == none) continue;
+        const std::size_t first = cloth.firstOf_[p], end = first + found->points.size();
+        for (std::size_t i = first; i < end; ++i) {
+            cloth.at_[i] = m.motion(cloth.at_[i]);
+            cloth.before_[i] = m.motion(cloth.before_[i]);
+            cloth.speed_[i] = m.motion.turned(cloth.speed_[i]);
+            if (i < cloth.stepFrom_.size()) cloth.stepFrom_[i] = m.motion(cloth.stepFrom_[i]);
+        }
+    }
+    cloth.pressPleats();
+    cloth.show();
+    // The seams are drawn in anew, as continued() draws them: a stitch whose two sides are together is closed.
+    for (Thread& thread : cloth.threads_) thread.left = cloth.gapOf(thread);
+    cloth.sewAgain();
+    cloth.keepClosedSeams();
+    return cloth;
+}
+
 Cloth Cloth::continued(const ClothMesh& mesh, const Placement& arrangedNow, const Cloth& before, const ClothMesh& beforeMesh,
                        const std::vector<Moved>& moved) {
+    // The same mesh, its panels only carried through space and none bent by a new wrap: what holds the cloth
+    // together is as it was, so only the carried panels' particles move, as a whole, drape and all. Making it
+    // all again would take as long as starting the cloth, on every step of a drag.
+    const bool onlyCarried = &mesh == &beforeMesh && before.firstOf_.size() == mesh.panels.size() &&
+                             std::ranges::none_of(moved, [](const Moved& m) { return m.motion.before.wrap != m.motion.after.wrap; });
+    if (onlyCarried) return before.carried(mesh, moved);
+
     // Where every particle starts, and how fast it is moving.
     Placement start = arrangedNow;
     start.resize(mesh.panels.size());

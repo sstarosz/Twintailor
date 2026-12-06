@@ -207,6 +207,8 @@ private:
 
     // The particle at a point of a panel; empty if the cloth has none there.
     std::optional<uint32_t> particleAt(uint32_t panel, uint32_t point) const;
+    // continued() for the mesh this cloth was made of, its panels only carried through space.
+    Cloth carried(const ClothMesh& mesh, const std::vector<Moved>& moved) const;
 
     // How a panel came to be where it is, if no step has moved it since.
     enum class Put : char {
