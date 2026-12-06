@@ -797,6 +797,37 @@ TEST_CASE("a seam whose end is on the piece of an edge a cut took away sews what
     }
 }
 
+// #350
+TEST_CASE("a seam over only the cloth a cut took away is broken, and does not sew again what another seam sews")
+{
+    Document doc;
+    const PanelId panel = doc.add(Panel{.name = "panel"});
+    const OpRef<Rect> rect = doc.add(panel, Rect{.width = 20_cm, .height = 10_cm});
+    const PanelId other = doc.add(Panel{.name = "other"});
+    const OpRef<Rect> otherRect = doc.add(other, Rect{.width = 20_cm, .height = 10_cm});
+    // The corners 4 cm up each side divide it in two pieces, and a seam sews each piece, as the table makes them.
+    const OpRef<AddPoint> onRight = doc.add(panel, AddPoint{.at = {rect.right(), 0.4}});
+    const OpRef<AddPoint> onLeft = doc.add(panel, AddPoint{.at = {rect.left(), 0.6}});
+    const EdgeRef lowerRight = rect.right(), upperRight = onRight.after(rect.right());
+    const SeamId lower = doc.add(Seam{.a = {SeamStretch::whole({panel, lowerRight})}, .b = {SeamStretch::whole({other, otherRect.left()}, false)}});
+    const SeamId upper = doc.add(Seam{.a = {SeamStretch::whole({panel, upperRight})}, .b = {SeamStretch::whole({other, otherRect.left()}, false)}});
+    const OpRef<LineBetween> across = doc.add(panel, LineBetween{.from = onLeft.corner(), .to = onRight.corner()});
+    const OpRef<Cut> cut = doc.add(panel, Cut{.along = across.line(), .keep = Cut::Side::Left});
+
+    Result r = evaluate(doc);
+    REQUIRE(r.ok());
+    EXPECT((r[upper].sewn()), "the seam over the cloth the cut leaves is sewn");
+    EXPECT_NEAR((r[upper].lengthA), (6.0), "and sews all of it");
+    EXPECT((!r[lower].sewn()), "the seam over the cloth the cut took is broken: its edge is gone");
+    EXPECT((!r[lower].sews({panel, upperRight})), "it does not sew the edge that the other seam sews");
+
+    doc.setEnabled(OpId(cut), false);
+    r = evaluate(doc);
+    EXPECT((r[lower].sewn() && r[upper].sewn()), "with the cut off, both seams are sewn again");
+    EXPECT_NEAR((r[lower].lengthA), (4.0), "the lower one over its 4 cm");
+    EXPECT_NEAR((r[upper].lengthA), (6.0), "the upper one over its 6 cm");
+}
+
 TEST_CASE("a seam follows its edge across a split: a side the split takes whole is sewn on the piece that has it, an edge it divides on both pieces, and with the cut off the whole edge again")
 {
     // A skirt 30 cm wide, its top sewn to a band and its right side to a back; split down its length 7.5 cm from

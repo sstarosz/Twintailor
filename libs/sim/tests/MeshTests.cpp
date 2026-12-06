@@ -758,3 +758,40 @@ TEST_CASE("pressed pleats make a panel no finer than the cloth that shows asks: 
     std::printf("      pressed %zu particles that move by themselves, open %zu\n", pressed, open);
     EXPECT(pressed * 10 < open * 8, "pressed, the panel has a fifth fewer particles that move by themselves at least");
 }
+
+// #351
+TEST_CASE("every particle on a pleat's fold or on the line the cloth comes out on is on the face, down to a curved hem that cuts across the pleats: none is hidden in the pleat")
+{
+    Document doc;
+    const PanelId panel = doc.add(Panel{.name = "skirt"});
+    const OpRef<Rect> rect = doc.add(panel, Rect{.width = 140_cm, .height = 34.6_cm});
+    doc.add(panel, Pleats{.edge = rect.top(), .count = 14, .depth = 1.82_cm, .hipDown = 15.93_cm, .hipWidth = 163_cm, .kind = Pleats::Kind::Box});
+    const OpRef<AddPoint> left = doc.add(panel, AddPoint{.at = {rect.left(), 0.578}});
+    const OpRef<AddPoint> right = doc.add(panel, AddPoint{.at = {rect.right(), 0.427}});
+    const OpRef<LineBetween> hem = doc.add(panel, LineBetween{.from = left.corner(), .fromOffset = {0_cm, 4.99_cm}, .to = right.corner(), .toOffset = {0_cm, 4.84_cm}, .bulge = 15.35_cm});
+    doc.add(panel, Cut{.along = hem.line(), .keep = Cut::Side::Left});
+    const ClothMesh cloth = meshOf(doc, evaluate(doc));
+    REQUIRE((cloth.panels.size() == 1 && cloth.panels[0].problem.empty()));
+    const PanelMesh& mesh = cloth.panels[0];
+
+    // How far a point is from the line that runs from `a` through `b` to `c`.
+    const auto away = [](Vec2 point, Vec2 a, Vec2 b, Vec2 c) {
+        const auto toSegment = [&](Vec2 from, Vec2 to) {
+            const Vec2 along = to - from;
+            const double share = std::clamp(dot(point - from, along) / std::max(dot(along, along), 1e-18), 0.0, 1.0);
+            return length(point - (from + along * share));
+        };
+        return std::min(toSegment(a, b), toSegment(b, c));
+    };
+    std::size_t onLines = 0, hiddenOnALine = 0;
+    for (const Pleat& pleat : mesh.pleats) {
+        for (std::size_t i = 0; i < mesh.points.size(); ++i) {
+            const bool onOne = away(mesh.points[i], pleat.start, pleat.hipStart, pleat.farStart) < 1e-3 || away(mesh.points[i], pleat.end, pleat.hipEnd, pleat.farEnd) < 1e-3;
+            if (!onOne) continue;
+            ++onLines;
+            if (mesh.pressedIn[i]) ++hiddenOnALine;
+        }
+    }
+    EXPECT((onLines > 28 * 8), "the lines of every pleat have particles on them, down to the hem");
+    EXPECT((hiddenOnALine == 0), "none of them is hidden in a pleat: every pleat starts with its fold and the cloth that comes out under it on the face");
+}

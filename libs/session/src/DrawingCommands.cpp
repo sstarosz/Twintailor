@@ -87,7 +87,17 @@ void moveSeamEndsOntoPieces(Document& doc, const Result& before, const Result& a
                 for (const Edge& edge : now->pattern.edges)
                     if (!was->pattern.contains(edge.name)) pieces.push_back(edge.name);
                 if (pieces.empty()) continue;
+                // An end on a piece of an edge that is gone, as the piece after a point that was taken away again,
+                // sews what is left of the edge only for as long as the edge has no other pieces: it is put on the
+                // place it sews now, so that the pieces a new corner makes do not leave it on a name that none of
+                // them has.
+                const std::vector<SewnPart> sewnNow = partsOf(was->pattern, stretch);
                 for (OnEdge* end : {&stretch.from, &stretch.to}) {
+                    if (!was->pattern.contains(end->edge) && !sewnNow.empty()) {
+                        const SewnPart& part = end == &stretch.from ? sewnNow.front() : sewnNow.back();
+                        *end = OnEdge{part.edge.edge, end == &stretch.from ? part.from : part.to};
+                        moved = true;
+                    }
                     if (!was->pattern.contains(end->edge)) continue;
                     const Vec2 at = placeOf(was->pattern, *end);
                     // Its own edge first: at the new corner, where both pieces meet, it keeps its edge.
@@ -226,6 +236,16 @@ void divideSeamsAtNewCorners(Document& doc, const Result& before, const Result& 
             }
         }
         if (divisions.empty()) continue;
+        // The two ends of one line, one on each side of the seam, are one place of it: the line goes from the corner of
+        // one side to the corner of the other, and the seam is divided there, not at the share of each, which would
+        // leave a sliver of seam between them.
+        if (divisions.size() == 2 && divisions[0].corner[0] && divisions[1].corner[1] && !divisions[0].corner[1] && !divisions[1].corner[0]) {
+            divisions[0].corner[1] = divisions[1].corner[1];
+            divisions.pop_back();
+        } else if (divisions.size() == 2 && divisions[0].corner[1] && divisions[1].corner[0] && !divisions[0].corner[0] && !divisions[1].corner[1]) {
+            divisions[0].corner[0] = divisions[1].corner[0];
+            divisions.pop_back();
+        }
         std::ranges::sort(divisions, {}, &Division::share);
         std::vector<Division> merged;
         for (const Division& division : divisions) {

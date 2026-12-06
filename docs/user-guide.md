@@ -310,7 +310,11 @@ length. With no edge selected, Measure is the tape for the body (above).
   sewn 0 to 10 cm and 10 to 30 cm. The other side is divided at the same share of
   its length. Together they sew what the seam sewed, so a knee can be added on
   a sewn leg and dragged, and the side seam follows. In the seam mode, choose
-  either part and delete it if you do not want it sewn.
+  either part and delete it if you do not want it sewn. A line with one end on
+  each side of a seam, as the hem line of a skirt whose sides are sewn together, divides it once, at
+  the line. When the line is then used to cut, the seam over the part the cut
+  takes away is "Broken" (delete it, or switch the cut off and it sews again); the
+  other sews what is left.
 - **A seam switched off** with the button at the right of its card sews
   nothing: the cloth comes apart there when it plays, so you can see the drape
   without it, or sew a garment one seam at a time. It is kept: faded on the
