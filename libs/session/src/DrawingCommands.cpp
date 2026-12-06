@@ -226,6 +226,16 @@ void divideSeamsAtNewCorners(Document& doc, const Result& before, const Result& 
             }
         }
         if (divisions.empty()) continue;
+        // The two ends of one line, one on each side of the seam, are one place of it: the line goes from the corner of
+        // one side to the corner of the other, and the seam is divided there, not at the share of each, which would
+        // leave a sliver of seam between them.
+        if (divisions.size() == 2 && divisions[0].corner[0] && divisions[1].corner[1] && !divisions[0].corner[1] && !divisions[1].corner[0]) {
+            divisions[0].corner[1] = divisions[1].corner[1];
+            divisions.pop_back();
+        } else if (divisions.size() == 2 && divisions[0].corner[1] && divisions[1].corner[0] && !divisions[0].corner[0] && !divisions[1].corner[1]) {
+            divisions[0].corner[0] = divisions[1].corner[0];
+            divisions.pop_back();
+        }
         std::ranges::sort(divisions, {}, &Division::share);
         std::vector<Division> merged;
         for (const Division& division : divisions) {
