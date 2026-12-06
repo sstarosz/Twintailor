@@ -5,7 +5,7 @@
 // Starting operations create a panel's outline and must come first:
 //   Rect, Circle, RingSector, Instance
 // Modifying operations change the outline made so far:
-//   Curve, Bezier, Line, LineBetween, Cut, Mirror, AdjustPoint, AddPoint, Scale, SetLength, SetLineLength, Pleats
+//   Curve, Bezier, Line, LineBetween, Cut, Mirror, AdjustPoint, AddPoint, Scale, SetLength, SetLineLength, Pleats, Crease
 // Offcut is a starting operation too: the piece a cut in another panel removes.
 
 #include <concepts>
@@ -405,7 +405,29 @@ struct Pleats {
     };
 };
 
-using OpData = std::variant<Rect, Circle, RingSector, Instance, Offcut, Curve, Bezier, Line, LineBetween, Cut, Mirror, AdjustPoint, AddPoint, Scale, SetLength, SetLineLength, Pleats>;
+// An internal line the cloth folds along, as a pattern maker presses a fold with an iron: a knife
+// pleat held to the hem, a lapel's roll line, a collar over its stand, a cuff in half. The cloth
+// is meant to lie turned `angle` degrees at the line: 180 is folded flat onto itself, 90 a right angle,
+// 0 no fold. Positive turns the cloth towards the front of the panel, negative towards its back, whatever
+// way the panel lies. `hold` says how firmly it keeps that: 1 holds against the cloth's own weight and
+// the body, 0 lets the cloth bend as it does anywhere else, and between the cloth gives way as
+// much as that leaves. It changes no outline: the pattern is cut and sewn as it was. A line
+// that a later cut takes away takes its crease with it; a second Crease on the same line replaces the first.
+//
+//   OpRef<LineBetween> roll = doc.add(lapel, LineBetween{.from = lapel.topButton(), .to = lapel.neckPoint()});
+//   doc.add(lapel, Crease{.line = roll.line(), .angle = 160_deg});
+//   doc.add(cuff, Crease{.line = middle.line(), .angle = 180_deg, .hold = 0.5});
+struct Crease {
+    LineRef line;
+    Expr angle = 180_deg;
+    Expr hold = 1.0;
+
+    struct Names {
+        OpId id;
+    };
+};
+
+using OpData = std::variant<Rect, Circle, RingSector, Instance, Offcut, Curve, Bezier, Line, LineBetween, Cut, Mirror, AdjustPoint, AddPoint, Scale, SetLength, SetLineLength, Pleats, Crease>;
 
 // True only for the exact types listed in OpData.
 template <class T, class Variant>

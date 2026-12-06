@@ -795,3 +795,70 @@ TEST_CASE("every particle on a pleat's fold or on the line the cloth comes out o
     EXPECT((onLines > 28 * 8), "the lines of every pleat have particles on them, down to the hem");
     EXPECT((hiddenOnALine == 0), "none of them is hidden in a pleat: every pleat starts with its fold and the cloth that comes out under it on the face");
 }
+
+// #304
+TEST_CASE("a crease has a line of particles from one end to the other, its pieces sides of triangles; a line that is not creased has none")
+{
+    Document doc;
+    const PanelId panel = doc.add(Panel{.name = "panel"});
+    const OpRef<Rect> rect = doc.add(panel, Rect{.width = 30_cm, .height = 40_cm});
+    const LineOnEdges across = lineOnEdges(doc, panel, {rect.left(), 0.37}, {rect.right(), 0.63});
+    const PanelMesh plain = meshOf(doc, evaluate(doc), {.particleDistance = 2_cm}).panels[0];
+    EXPECT((plain.hinges.empty() && plain.creases.empty()), "a line alone is no crease");
+
+    doc.add(panel, Crease{.line = across.line.line(), .angle = 120_deg, .hold = 0.5});
+    const ClothMesh cloth = meshOf(doc, evaluate(doc), {.particleDistance = 2_cm});
+    const PanelMesh& mesh = cloth.panels[0];
+    REQUIRE(mesh.problem.empty());
+    REQUIRE(mesh.creases.size() == 1);
+    EXPECT((mesh.creases[0].across && std::abs(mesh.creases[0].angle - 120.0) < 1e-9 && std::abs(mesh.creases[0].hold - 0.5) < 1e-9), "the crease is as the layer has it, across the panel");
+    EXPECT((mesh.hinges.size() >= 14 && mesh.hinges.size() <= 16), "30 cm at about 2 cm apart is some 15 pieces");
+    EXPECT((std::abs(mesh.area() - 1200.0) < 1e-6 && watertight(mesh)), "the triangles still cover the rectangle");
+    // Every piece is the side of two triangles, on the line, one on either side of it.
+    std::size_t shared = 0;
+    for (const Hinge& hinge : mesh.hinges) {
+        EXPECT((std::abs(mesh.points[hinge.a].y - 25.2) < 1e-6 && std::abs(mesh.points[hinge.b].y - 25.2) < 1e-6), "its particles lie on the line");
+        std::size_t triangles = 0;
+        for (const auto& t : mesh.triangles) {
+            const bool hasA = t[0] == hinge.a || t[1] == hinge.a || t[2] == hinge.a, hasB = t[0] == hinge.b || t[1] == hinge.b || t[2] == hinge.b;
+            triangles += hasA && hasB;
+        }
+        shared += triangles == 2;
+    }
+    EXPECT((shared == mesh.hinges.size()), "no triangle lies across the line");
+}
+
+// #304
+TEST_CASE("creases that cross each other give a panel no mesh, and say so")
+{
+    Document doc;
+    const PanelId panel = doc.add(Panel{.name = "panel"});
+    const OpRef<Rect> rect = doc.add(panel, Rect{.width = 30_cm, .height = 40_cm});
+    const LineOnEdges first = lineOnEdges(doc, panel, {rect.left(), 0.4}, {rect.right(), 0.6});
+    const LineOnEdges second = lineOnEdges(doc, panel, {rect.top(), 0.4}, {rect.bottom(), 0.6});
+    doc.add(panel, Crease{.line = first.line.line(), .angle = 90_deg});
+    doc.add(panel, Crease{.line = second.line.line(), .angle = 90_deg});
+    const PanelMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = 2_cm}).panels[0];
+    EXPECT((!mesh.problem.empty()), "two creases that cross cannot be meshed");
+}
+
+// #304
+TEST_CASE("a crease that ends on an edge sewn to another panel gives the edge a particle there, and the sewn edges still pair up")
+{
+    Document doc;
+    const PanelId left = doc.add(Panel{.name = "left"});
+    const OpRef<Rect> leftRect = doc.add(left, Rect{.width = 20_cm, .height = 30_cm});
+    const LineOnEdges up = lineOnEdges(doc, left, {leftRect.bottom(), 0.31}, {leftRect.top(), 0.69});
+    doc.add(left, Crease{.line = up.line.line()});
+    const PanelId right = doc.add(Panel{.name = "right"});
+    const OpRef<Rect> rightRect = doc.add(right, Rect{.width = 20_cm, .height = 30_cm});
+    doc.add(Seam::between({left, leftRect.bottom()}, {right, rightRect.top()}));
+    const ClothMesh cloth = meshOf(doc, evaluate(doc), {.particleDistance = 2_cm});
+    REQUIRE((cloth.panels[0].problem.empty() && cloth.panels[1].problem.empty()));
+    const PanelMesh& creased = cloth.panels[0];
+    const EdgeParticles* bottom = creased.along(leftRect.bottom());
+    REQUIRE(bottom != nullptr);
+    const Vec2 end = creased.creases[0].start.y < 1e-6 ? creased.creases[0].start : creased.creases[0].end;
+    EXPECT((std::ranges::any_of(bottom->points, [&](uint32_t i) { return length(creased.points[i] - end) < 1e-6; })), "the crease's end is a particle of the sewn edge");
+    EXPECT((cloth.stitches.size() == bottom->points.size()), "every particle of the edge is sewn to one of the other");
+}

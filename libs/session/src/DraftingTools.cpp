@@ -133,6 +133,14 @@ Outcome Drafting::on(Session& session, const DrawLine& g) {
     return outcome;
 }
 
+Outcome Drafting::on(Session& session, const FoldAt& g) {
+    Outcome outcome;
+    show(session.document(), g.panel);
+    if (!taken(session.run(FoldLine{g.panel, g.line}), outcome)) return outcome;
+    outcome.notice = "Folded along the line. Click it again to fold the other way; the angle and the hold are in its Crease layer.";
+    return outcome;
+}
+
 Outcome Drafting::on(Session& session, const CutAway& g) {
     Outcome outcome;
     show(session.document(), g.panel);

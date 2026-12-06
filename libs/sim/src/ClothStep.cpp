@@ -26,6 +26,7 @@ constexpr double heldWhileSewing = 0.03;  // how much of its weight cloth feels 
 constexpr double topSpeed = 600.0;    // cm per second: nothing moves faster than this
 constexpr double restingWithin = 0.05;  // cm: resting cloth comes no further than this inside its distance from the body
 constexpr int mostWaysOut = 32;         // tries to bring a particle from deep inside the body out of it
+constexpr double mostTurnPerPass = 0.1;  // radians: how far a crease turns its two sides in one correction, so that a fold closes over a few
 constexpr double layersPressed = 3.0;   // a pressed pleat: its face and the two layers under it bend together
 
 // A point put at least `distance` out of the body: straight out, and again where one way out leads only part of
@@ -65,6 +66,39 @@ void Cloth::solve(const std::vector<Link>& links) {
         const double toA = over * l.shareA, toB = over * l.shareB;
         at[l.a] = {a.x + dx * toA, a.y + dy * toA, a.z + dz * toA};
         at[l.b] = {b.x - dx * toB, b.y - dy * toB, b.z - dz * toB};
+    }
+}
+
+// Turns the two triangles on either side of every crease towards the angle it asks for, as a
+// hinge: the dihedral angle between them, positive when the front sides come together, is worked
+// out from where the four particles are, and the four are moved along its gradient, the lighter
+// further, by as much as the hinge's hold lets them give.
+void Cloth::solve(const std::vector<Hinge>& hinges) {
+    for (const Hinge& hinge : hinges) {
+        const Vec3 p1 = at_[hinge.a], p2 = at_[hinge.b], p3 = at_[hinge.left], p4 = at_[hinge.right];
+        const Vec3 edge = p2 - p1;
+        const double along = length(edge);
+        if (along < 1e-9) continue;
+        const Vec3 left = cross(edge, p3 - p1), right = cross(p1 - p2, p4 - p2);  // each triangle's normal, as long as twice its area
+        const double leftSquared = dot(left, left), rightSquared = dot(right, right);
+        if (leftSquared < 1e-12 || rightSquared < 1e-12) continue;
+        const Vec3 leftFacing = left * (1.0 / std::sqrt(leftSquared)), rightFacing = right * (1.0 / std::sqrt(rightSquared));
+        double turned = std::atan2(dot(cross(rightFacing, leftFacing), edge) / along, dot(rightFacing, leftFacing));
+        // Which way round to the target: from flat the short way is the way the crease turns, even for a half turn.
+        if (hinge.turn > 0.0 && turned < -std::numbers::pi / 2.0) turned += 2.0 * std::numbers::pi;
+        if (hinge.turn < 0.0 && turned > std::numbers::pi / 2.0) turned -= 2.0 * std::numbers::pi;
+        const double wrong = std::clamp(turned - hinge.turn, -mostTurnPerPass, mostTurnPerPass);
+        // How each particle moves the angle: the far corners by one over their height over the side, along their
+        // triangle's normal; the ends of the side by what keeps the sum of forces and of turns nothing.
+        const Vec3 g3 = left * (along / leftSquared), g4 = right * (along / rightSquared);
+        const double u3 = dot(p3 - p1, edge) / (along * along), u4 = dot(p4 - p1, edge) / (along * along);
+        const std::array<Vec3, 4> push{g3 * (u3 - 1.0) + g4 * (u4 - 1.0), g3 * -u3 + g4 * -u4, g3, g4};
+        const std::array<uint32_t, 4> who{hinge.a, hinge.b, hinge.left, hinge.right};
+        double whole = hinge.give;
+        for (std::size_t k = 0; k < 4; ++k) whole += lightness_[who[k]] * dot(push[k], push[k]);
+        if (whole <= hinge.give || whole < 1e-12) continue;
+        const double by = -wrong / whole;
+        for (std::size_t k = 0; k < 4; ++k) at_[who[k]] = at_[who[k]] + push[k] * (by * lightness_[who[k]]);
     }
 }
 
@@ -155,6 +189,7 @@ void Cloth::step(const Body& body) {
     share(edges_, behaviour_.stretch, h * h);
     share(folds_, bends(), h * h);
     share(layeredFolds_, bends() / layersPressed, h * h);
+    for (Hinge& hinge : hinges_) hinge.give = bends() / (4.0 * h * h) * (1.0 - hinge.hold) / std::max(hinge.hold, 1e-3);
     findClosePairs(fastestNow);
     // While stitches are still being drawn closed the cloth is as good as
     // held in place: it barely feels its weight, so the pieces meet where
@@ -189,6 +224,7 @@ void Cloth::step(const Body& body) {
             if (pass == 0) {
                 solve(folds_);
                 solve(layeredFolds_);
+                solve(hinges_);
                 solve(foldTies_, hiddenIn_, bends() / (h * h));
             }
             for (Thread& thread : threads_) {

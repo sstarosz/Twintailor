@@ -9,6 +9,7 @@
 
 #include "Expect.h"
 #include "Helpers.h"
+#include "Lines.h"
 #include "twintailor/core/Document.h"
 #include "twintailor/core/Drawing.h"
 #include "twintailor/core/Evaluate.h"
@@ -512,4 +513,112 @@ TEST_CASE("the cloth a pressed pleat hides lies behind its face also when the cl
     double apart = 0.0;
     for (std::size_t i = 0; i < flat.points.size(); ++i) apart = std::max(apart, length(behind.positions()[0][i] - carriedOver.positions()[0][i]));
     EXPECT((apart < 1e-9), "the hidden cloth lies where it does for a start that has it behind: where the start has it says nothing of which side is behind");
+}
+
+// #304
+TEST_CASE("a crease of 180 degrees folds a sheet onto itself along its line and it stays folded; with a hold of 0 it is only a mark")
+{
+    for (const double hold : {1.0, 0.0}) {
+        Document doc;
+        const PanelId panel = doc.add(Panel{.name = "sheet"});
+        const OpRef<Rect> rect = doc.add(panel, Rect{.width = 30_cm, .height = 30_cm});
+        const LineOnEdges across = lineOnEdges(doc, panel, {rect.left(), 0.5}, {rect.right(), 0.5});
+        doc.arrange(panel, Arrangement{.placed = true, .at = {0, 5, 0}, .tilt = 90});  // lying flat, just above the floor
+        // Folded towards the side that is up, so that the fold lies on the sheet and not under it.
+        const Vec3 up = inSpace(doc.get(panel).arrangement, {0.0, 0.0, 1.0});
+        doc.add(panel, Crease{.line = across.line.line(), .angle = up.y > 0.0 ? 180_deg : -180_deg, .hold = hold});
+        const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = 2_cm});
+        Cloth cloth(mesh, arranged(doc, mesh));
+        run(cloth, Body{}, 3.0);
+        const auto across_ = [&] {
+            double nearest = 1e9, farthest = -1e9, lowest = 1e9, highest = -1e9;
+            for (const Vec3& p : cloth.positions()[0]) {
+                nearest = std::min(nearest, p.z), farthest = std::max(farthest, p.z);
+                lowest = std::min(lowest, p.y), highest = std::max(highest, p.y);
+            }
+            return std::array{farthest - nearest, highest - lowest};
+        };
+        const auto [wide, thick] = across_();
+        std::printf("      crease hold %.0f: the sheet is %.1f cm across and %.1f cm thick, fastest %.2f cm/s, stretch %.1f%%\n", hold, wide, thick, cloth.fastest(),
+                    100 * worstStretch(mesh, cloth.positions()));
+        EXPECT((cloth.sound()), "every position is still a number");
+        if (hold > 0.0) {
+            EXPECT((wide > 13.0 && wide < 17.5), "folded in half on its line it is half as wide: 15 cm, and the layers' thickness");
+            EXPECT((thick < 4.0), "and its two layers lie together");
+            run(cloth, Body{}, 3.0);
+                        EXPECT((across_()[0] < 17.5), "and it stays folded");
+        } else {
+            EXPECT((wide > 28.0), "with no hold the line marks nothing: the sheet lies flat, as it is");
+        }
+    }
+}
+
+// #304
+TEST_CASE("a crease turns the cloth towards the front of its panel for a positive angle and towards its back for a negative one")
+{
+    for (const double angle : {90.0, -90.0}) {
+        Document doc;
+        const PanelId panel = doc.add(Panel{.name = "flap"});
+        const OpRef<Rect> rect = doc.add(panel, Rect{.width = 30_cm, .height = 30_cm});
+        const LineOnEdges across = lineOnEdges(doc, panel, {rect.left(), 0.5}, {rect.right(), 0.5});
+        doc.add(panel, Crease{.line = across.line.line(), .angle = angle});
+        doc.arrange(panel, Arrangement{.placed = true, .at = {0, 100, 0}});  // standing, its front towards the viewer
+        const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = 2_cm});
+        const PanelMesh& flat = mesh.panels[0];
+        Cloth cloth(mesh, arranged(doc, mesh), Behaviour{.bend = 1e-6});  // stiff, as card is: the free half does not sag
+        // The lower half is held; the upper half is free to turn about the line.
+        const double line = 15.0;
+        for (uint32_t i = 0; i < flat.points.size(); ++i)
+            if (flat.points[i].y <= line + 1e-6) cloth.pin(0, i);
+        run(cloth, Body{}, 3.0);
+        // Which way the panel's front faces, from its first triangle as it was arranged.
+        const Placement start = arranged(doc, mesh);
+        const std::array<uint32_t, 3>& t = flat.triangles[0];
+        const Vec3 facing = normalized(cross(start[0][t[1]] - start[0][t[0]], start[0][t[2]] - start[0][t[0]]));
+        double front = 0.0, depth = 0.0;
+        std::size_t count = 0;
+        for (uint32_t i = 0; i < flat.points.size(); ++i)
+            if (flat.points[i].y > line + 6.0) front += dot(cloth.positions()[0][i], facing), ++count;
+        front /= static_cast<double>(count);
+        depth = dot(cloth.positions()[0][0], facing);
+        std::printf("      crease %.0f degrees: the free half stands %.1f cm in front of the held half\n", angle, front - depth);
+        EXPECT((cloth.sound()), "every position is still a number");
+        EXPECT((angle > 0.0 ? front - depth > 5.0 : front - depth < -5.0), "the free half turns towards the front for a positive angle, and towards the back for a negative one");
+    }
+}
+
+// #304
+TEST_CASE("a panel with knife pleats pressed by creases hangs with its pleats closed")
+{
+    // 24 cm wide, two pleats each 3 cm deep: a fold at 6 and one at 9, one at 15 and one at 18, so 12 cm show.
+    Document doc;
+    const PanelId panel = doc.add(Panel{.name = "skirt"});
+    const OpRef<Rect> rect = doc.add(panel, Rect{.width = 24_cm, .height = 20_cm});
+    const auto fold = [&](double at, double angle) {
+        const OpRef<LineBetween> line = doc.add(panel, LineBetween{.from = rect.bottomLeft(), .fromOffset = {Expr(at), 0_cm}, .to = rect.topLeft(), .toOffset = {Expr(at), 0_cm}});
+        doc.add(panel, Crease{.line = line.line(), .angle = angle});
+    };
+    fold(6.0, -180.0);
+    fold(9.0, 180.0);
+    fold(15.0, 180.0);
+    fold(18.0, -180.0);
+    doc.arrange(panel, Arrangement{.placed = true, .at = {0, 100, 0}});
+    const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = 1.5_cm});
+    const PanelMesh& flat = mesh.panels[0];
+    REQUIRE(flat.problem.empty());
+    Cloth cloth(mesh, arranged(doc, mesh));
+    for (const uint32_t point : flat.along(rect.top())->points) cloth.pin(0, point);
+    run(cloth, Body{}, 4.0);
+    const Placement& at = cloth.positions();
+    double left = 1e9, right = -1e9, topLeft = 1e9, topRight = -1e9;
+    for (uint32_t i = 0; i < flat.points.size(); ++i) {
+        if (flat.points[i].y < 1e-9) left = std::min(left, at[0][i].x), right = std::max(right, at[0][i].x);
+        if (flat.points[i].y > 20.0 - 1e-9) topLeft = std::min(topLeft, at[0][i].x), topRight = std::max(topRight, at[0][i].x);
+    }
+    std::printf("      creased pleats: the top %.1f cm wide, the bottom %.1f cm wide, fastest %.2f cm/s, stretch %.1f%%\n", topRight - topLeft, right - left, cloth.fastest(),
+                100 * worstStretch(mesh, at));
+    EXPECT((cloth.sound()), "every position is still a number");
+    EXPECT((std::abs(topRight - topLeft - 12.0) < 1.0), "the top is as wide as the pleats leave it: 24 cm less 12 hidden");
+    EXPECT((right - left < 15.0), "and the pleats stay closed down to the bottom, which is no wider");
+    EXPECT((cloth.fastest() < 2.0), "and the cloth comes to rest");
 }

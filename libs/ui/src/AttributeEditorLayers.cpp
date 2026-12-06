@@ -43,6 +43,7 @@ Icon iconOf(const OpData& op) {
         else if constexpr (std::is_same_v<T, Scale>) return Icon::Scale;
         else if constexpr (std::is_same_v<T, SetLength> || std::is_same_v<T, SetLineLength>) return Icon::Lengths;  // an edge with its ends marked
         else if constexpr (std::is_same_v<T, Pleats>) return Icon::Pleats;
+        else if constexpr (std::is_same_v<T, Crease>) return Icon::Crease;
         else {
             // Every layer names its icon: a new kind of layer stops the build here until it has one.
             static_assert(std::is_same_v<T, AdjustPoint>, "give this kind of layer an icon");

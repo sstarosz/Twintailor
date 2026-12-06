@@ -629,6 +629,16 @@ private:
         attempt(pattern, op, [&](Pattern& changed) { return outline::pleat(changed, index, static_cast<int>(count), value[1], value[2], value[3], pleats.kind, op); });
     }
 
+    void apply(const Crease& crease, const std::vector<double>& value, OpId op, bool first, Pattern& pattern) {
+        if (!modifies(first, "a crease", op, pattern)) return;
+        const auto line = std::ranges::find(pattern.lines, crease.line, &InternalLine::name);
+        if (line == pattern.lines.end()) {
+            error(op, "the line to fold along does not exist in this panel; choose a line that is still there");
+            return;
+        }
+        line->fold = value[0] == 0.0 ? std::nullopt : std::optional(Fold{value[0], value[1]});
+    }
+
     void apply(const Scale&, const std::vector<double>& value, OpId op, bool first, Pattern& pattern) {
         if (!modifies(first, "a scale", op, pattern)) return;
         attempt(pattern, op, [&](Pattern& changed) { return outline::scale(changed, value[0], value[1]); });

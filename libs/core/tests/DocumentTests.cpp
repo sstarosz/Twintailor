@@ -470,6 +470,22 @@ TEST_CASE("a seam walked from its other end, or with its sides the other way rou
     EXPECT((!seam.sewsAs(twisted)), "one side turned round is another seam");
 }
 
+TEST_CASE("a copy of a panel keeps its creases, on the copy's own line")
+{
+    Document doc;
+    const PanelId original = doc.add(Panel{.name = "original"});
+    const OpRef<Rect> rect = doc.add(original, Rect{.width = 20_cm, .height = 30_cm});
+    const OpRef<LineBetween> line = doc.add(original, LineBetween{.from = rect.bottomLeft(), .fromOffset = {0_cm, 10_cm}, .to = rect.bottomRight(), .toOffset = {0_cm, 10_cm}});
+    const OpRef<Crease> crease = doc.add(original, Crease{.line = line.line(), .angle = 180_deg, .hold = 0.5});
+    const PanelCopy copy = doc.copy(original, Panel{.name = "copy"});
+    EXPECT((doc.get(copy[crease]).line == copy[line].line()), "the copy creases its own line");
+    doc.set(crease, &Crease::angle, Expr(90_deg));
+    const Result result = evaluate(doc);
+    REQUIRE(result.ok());
+    EXPECT_NEAR((result[original].line(line.line()).fold->angle), (90.0), "the original follows its own angle");
+    EXPECT_NEAR((result[copy].line(copy[line].line()).fold->angle), (180.0), "the copy keeps its own");
+}
+
 TEST_CASE("a copy of a panel keeps its pleats, on the copy's own edge")
 {
     Document doc;

@@ -34,6 +34,27 @@ struct EdgeParticles {
     std::vector<uint32_t> points;  // indices into PanelMesh::points
 };
 
+// A crease (Crease) as the flat panel has it: its line from `start` to `end`, the cloth turned `angle`
+// degrees there (positive towards the front of the panel) and held as firmly as `hold` says, 0 to 1.
+// `across` is true for a straight line that runs from the outline to the outline: the arrangement
+// lays the panel folded along it. A line that ends inside, or is curved, is held by the cloth alone.
+struct CreaseLine {
+    Vec2 start, end;
+    double angle = 0.0;
+    double hold = 1.0;
+    bool across = false;
+    friend bool operator==(const CreaseLine&, const CreaseLine&) = default;
+};
+
+// A stretch of a crease: the side of triangles from point `a` to point `b` (indices into
+// PanelMesh::points) on crease `crease` of PanelMesh::creases. A crease's line of particles is made of
+// such stretches, no triangle across it.
+struct Hinge {
+    uint32_t a = 0, b = 0;
+    uint32_t crease = 0;
+    friend bool operator==(const Hinge&, const Hinge&) = default;
+};
+
 struct PanelMesh {
     PanelId panel;
     // The panel whose flat coordinates it shares: the one it was cut from (Offcut), at the start of a chain
@@ -54,6 +75,11 @@ struct PanelMesh {
     // under its face at the pleated edge, its layers `layerGap` apart, opening
     // towards the side across, before the cloth falls.
     std::vector<Pleat> pleats;
+    // Its creases (Pattern::lines with a fold): a line of particles runs along each, from where it meets the
+    // outline or ends inside, and on an edge sewn to another panel the rows end where it does. The
+    // arrangement lays the panel folded along those that run across it, each layer `layerGap` from the last.
+    std::vector<CreaseLine> creases;
+    std::vector<Hinge> hinges;
     double layerGap = 0.0;  // as far apart as the cloth keeps its layers: what its particles need, for its thickness
     // How thick its cloth is (Fabric::thickness), in cm: the layers of a pleat fitted to the hips lie this far apart.
     double thickness = Fabric{}.thickness;

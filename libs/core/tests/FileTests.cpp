@@ -411,6 +411,29 @@ TEST_CASE("a line length survives saving and opening, with what it keeps")
     EXPECT_NEAR((length(leg.position(across.second.corner()) - leg.position(across.first.corner()))), (30.0), "which still sets the distance");
 }
 
+TEST_CASE("a crease survives saving and opening, with its angle, its hold and its line")
+{
+    Document doc;
+    const Param turn = doc.add(Parameter{.name = "turn", .value = 160_deg});
+    const PanelId panel = doc.add(Panel{.name = "lapel"});
+    const OpRef<Rect> rect = doc.add(panel, Rect{.width = 20_cm, .height = 30_cm});
+    const LineOnEdges across = lineOnEdges(doc, panel, {rect.left(), 0.5}, {rect.right(), 0.5});
+    const OpRef<Crease> crease = doc.add(panel, Crease{.line = across.line.line(), .angle = turn, .hold = 0.25});
+    const std::string text = toText(doc);
+    const std::variant<SavedScene, FileError> read = fromText(text);
+    REQUIRE(std::holds_alternative<SavedScene>(read));
+    const Document& again = std::get<SavedScene>(read).document;
+    EXPECT((toText(again) == text), "it writes the same text again");
+    EXPECT((again.get(crease).line == across.line.line()), "the line is back");
+    EXPECT((!asNumber(again.get(crease).angle)), "and the formula of its angle");
+    const Result opened = evaluate(again);
+    REQUIRE(opened.ok());
+    const std::optional<Fold> fold = opened[panel].line(across.line.line()).fold;
+    REQUIRE(fold.has_value());
+    EXPECT_NEAR((fold->angle), (160.0), "which still turns the cloth as far");
+    EXPECT_NEAR((fold->hold), (0.25), "and holds it as firmly");
+}
+
 TEST_CASE("a set length survives saving and opening, with what it keeps")
 {
     Document doc;
@@ -506,7 +529,7 @@ t 1 2 3
 // A document of made-up pieces with the operations the trousers lack, and the
 // rest of what a file can say.
 constexpr const char* piecesText = R"file(twintailor 1
-next 43
+next 44
 parameter 1 "waist \"low\"" n 80
 parameter 2 "sweep" n 180 unit angle
 parameter 3 "fullness" n 0.5 unit none
@@ -551,6 +574,7 @@ op 36 AddPoint 1 1 n 0.5 1 e 35 3 0 0
 op 37 AddPoint 1 1 n 0.5 1 e 35 1 0 0
 op 38 LineBetween 1 5 n 0 n 0 n 0 n 0 n 0 2 c 36 0 0 c 37 0 0 0
 op 39 SetLineLength 1 1 n 30 1 l 38 1 2
+op 43 Crease 1 2 n 180 n 1 1 l 38 0
 panel 40 "pleated" 0 500 0 0
 op 41 Rect 1 2 n 24 n 20 0 0
 op 42 Pleats 1 4 n 2 n 3 n 8 n 30 1 e 41 2 0 1 2

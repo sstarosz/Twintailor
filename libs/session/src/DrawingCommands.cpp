@@ -445,6 +445,19 @@ std::expected<CutPanel::Done, std::string> CutPanel::apply(Document& doc, const 
     return Done{doc.add(panel, Cut{.along = line, .keep = keep})};
 }
 
+std::expected<FoldLine::Done, std::string> FoldLine::apply(Document& doc, const Result& before) const {
+    if (!doc.contains(panel) || !before[panel].contains(line)) return std::unexpected("there is no such line to fold along");
+    // The line's own crease layer, the latest that is on: it is turned round; else one is made.
+    std::optional<OpRef<Crease>> own;
+    for (const OpId op : doc.operations(panel))
+        if (const Crease* crease = std::get_if<Crease>(&doc.get(op)); crease && crease->line == line && doc.enabled(op)) own = OpRef<Crease>(op);
+    if (!own) return Done{doc.add(panel, Crease{.line = line})};
+    const std::optional<double> angle = asNumber(doc.get(*own).angle);
+    if (!angle) return std::unexpected("this crease's angle is a formula: change the formula, or the layer's angle");
+    doc.set(*own, &Crease::angle, Expr(-*angle));
+    return Done{*own};
+}
+
 std::expected<SplitPanel::Done, std::string> SplitPanel::apply(Document& doc, const Result&) const {
     // The panel keeps one side; a new panel is what the cut removes.
     const OpRef<Cut> cut = doc.add(panel, Cut{.along = line, .keep = Cut::Side::Left});

@@ -185,7 +185,7 @@ Steps in different lanes can be built at the same time.
 | 8 | **Curves and lines:** a curve through several points (a smooth point), a corner of a curved edge easy to drag, a line's ends moved and its curve shaped, lines that follow a moved corner | Drafting | M | #236, #337, #336, #199 |
 | 9 | **Seam lengths:** a free curve given a length; which side of a seam is longer, and by how much, on the table | Drafting | M | #200, #10 |
 | 10 | **The shirt sample:** a configurable bodice (neck width and depths, armhole, shoulder angle), two fronts with a placket, darts, long sleeves, cuffs, a collar on a stand; the T-shirt sample gets a shoulder angle | Garments | L | #227, #233 if needed |
-| 11 | **A crease:** an internal line the cloth folds along (a collar, a lapel, a cuff) | Pleats | M | #304 |
+| 11 | **A crease:** an internal line the cloth folds along (a collar, a lapel, a cuff) — built: the Crease tool and layer, laid folded and held in 3D; seams across folds and pleats made of creases come next | Pleats | M | #304 |
 | 12 | **A colour for each panel** | Any | S | #303 |
 | 13 | **A quieter table:** seams drawn faintly unless chosen, the Outliner lights every selected panel and shows on and off clearly, one measurement hidden and tapes not drawn through cloth, snapping while drawing and dragging, panels hidden with a key | Window | M | #335, #334, #333, #332, #141, #77 |
 | 14 | **The jacket sample, and which cloth is inside:** a shirt in the skirt and under the jacket | Garments | L | #226, #331 |

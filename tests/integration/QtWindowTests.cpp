@@ -889,6 +889,40 @@ TEST_CASE("Line joins two places, on an edge or inside; Cut takes away the side 
     EXPECT((std::abs(w.width(plain) + w.width(w.doc().panels().back()) - 30.0) < 0.1), "the two parts make the whole");
 }
 
+// #304
+TEST_CASE("the Crease tool folds the cloth along a line with a click, and along the same line again the other way", "[qt]")
+{
+    Table w;
+    TableView* table = w.table();
+    const PanelId plain = w.panel("plain");
+    const Vec2 bottomLeft = w.corner(plain, -1, -1), bottomRight = w.corner(plain, 1, -1);
+    const Vec2 topLeft = w.corner(plain, -1, 1), topRight = w.corner(plain, 1, 1);
+    choose(w, Tool::Line);
+    click(table, table->toScreen(between(bottomLeft, bottomRight, 0.5)));
+    click(table, table->toScreen(between(topLeft, topRight, 0.5)));
+    REQUIRE(lastIs<LineBetween>(w.doc(), plain));
+    const LineRef line = w.window.session().editor().shapes()[plain].lines.front().name;
+    const Vec2 middle = between(between(bottomLeft, bottomRight, 0.5), between(topLeft, topRight, 0.5), 0.5);
+    const auto fold = [&]() { return w.window.session().editor().shapes()[plain].line(line).fold; };
+    EXPECT((!fold()), "a line is only a line");
+
+    choose(w, Tool::Crease);
+    click(table, table->toScreen(middle));
+    REQUIRE(lastIs<Crease>(w.doc(), plain));
+    const std::size_t creaseLayers = w.doc().operations(plain).size();
+    REQUIRE(fold().has_value());
+    EXPECT((std::abs(fold()->angle - 180.0) < 1e-9), "a click on the line folds the cloth along it, flat towards the front");
+    EXPECT((w.window.shelf()->tool() == Tool::Crease), "the tool stays, for the next line");
+
+    click(table, table->toScreen(middle));
+    EXPECT((fold() && std::abs(fold()->angle + 180.0) < 1e-9 && lastIs<Crease>(w.doc(), plain) && w.doc().operations(plain).size() == creaseLayers), "a second click turns the same layer to fold the other way");
+    w.window.shelf()->undo()->trigger();
+    EXPECT((fold() && std::abs(fold()->angle - 180.0) < 1e-9), "and undo takes that back");
+
+    click(table, table->toScreen(between(between(bottomLeft, topLeft, 0.5), between(bottomRight, topRight, 0.5), 0.2)));
+    EXPECT((fold() && std::abs(fold()->angle - 180.0) < 1e-9), "a click away from every line changes nothing");
+}
+
 TEST_CASE("a line starts anywhere inside a panel, a second one starts from where it ends, and Select drags an end", "[qt]")
 {
     Table w;

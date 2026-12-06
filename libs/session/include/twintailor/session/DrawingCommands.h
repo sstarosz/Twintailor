@@ -139,6 +139,23 @@ struct CutPanel {
     std::expected<Done, std::string> apply(Document& doc, const Result& before) const;
 };
 
+// An internal line given a crease (a Crease layer): folded flat towards the front of the panel, held firmly.
+// A line that has one already is turned the other way, towards the back, and back again; its angle is
+// kept, so that a lapel's 160 degrees stays. A line whose crease has a formula for its angle is refused,
+// with why: change the formula, or the layer.
+struct FoldLine {
+    static constexpr std::string_view logName = "FoldLine";
+
+    PanelId panel;
+    LineRef line;
+
+    struct Done {
+        OpRef<Crease> crease;
+    };
+    static constexpr ChangeRules rules() { return {.ifItBreaks = IfItBreaks::Refuse}; }
+    std::expected<Done, std::string> apply(Document& doc, const Result& before) const;
+};
+
 // A panel cut along a line into two: it keeps what is left of the line, and a new
 // panel, "<name> part1", is what the cut takes off it.
 struct SplitPanel {

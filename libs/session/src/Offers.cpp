@@ -9,7 +9,7 @@ namespace twintailor::session {
 
 namespace {
 
-constexpr std::array<Offered, 15> everything{{
+constexpr std::array<Offered, 16> everything{{
     {Offer::Rectangle, "Rectangle", "a width and a height", true},
     {Offer::Circle, "Circle", "a radius; a sweep below 360 makes a slice", true},
     {Offer::RingSector, "Ring sector", "for a circle skirt: inner length, sweep, depth", true},
@@ -25,6 +25,7 @@ constexpr std::array<Offered, 15> everything{{
     {Offer::Scale, "Scale", "bigger or smaller along x and y (easier with the scale gizmo, R)", false},
     {Offer::SetLength, "Set length", "give one edge its own length, such as a trousers' waist and ankle", false},
     {Offer::Pleats, "Pleats", "fold cloth along a straight edge (easier with the Pleats tool)", false},
+    {Offer::Crease, "Crease", "fold cloth along a line, as pressed (easier with the Crease tool)", false},
 }};
 
 // What each starts as.
@@ -57,6 +58,13 @@ OpData startOf(const Document& doc, PanelId panel, Offer offer) {
     case Offer::Scale: return Scale{.x = 1.0, .y = 1.0};
     case Offer::SetLength: return SetLength{.edge = {}, .length = 20_cm};
     case Offer::Pleats: return Pleats{.edge = {}, .count = 6.0, .depth = 2_cm};
+    case Offer::Crease: {
+        // Along the panel's latest line that is on, if it has one.
+        Crease crease{};
+        for (const OpId op : doc.operations(panel))
+            if (doc.enabled(op) && (std::holds_alternative<Line>(doc.get(op)) || std::holds_alternative<LineBetween>(doc.get(op)))) crease.line = LineRef{op};
+        return crease;
+    }
     }
     return Rect{.width = 20_cm, .height = 20_cm};
 }
