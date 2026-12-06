@@ -487,3 +487,29 @@ TEST_CASE("the layers of pressed pleats are as thick as the fabric; each fold st
     EXPECT((cotton.inner < 0.8 * cotton.fold && wool.inner < 0.8 * wool.fold), "what a pleat hides lies between its fold and the cloth under it, in a cotton and in a wool");
     EXPECT((std::abs(cotton.layer - 0.1) < 0.02 && std::abs(wool.layer - 0.4) < 0.02), "laid, the cloth under the face lies as far behind it as the cloth is thick");
 }
+
+// #351
+TEST_CASE("the cloth a pressed pleat hides lies behind its face also when the cloth it starts from has it in front, as a drape carried over to another count of pleats may have it")
+{
+    Document doc;
+    const PanelId panel = doc.add(Panel{.name = "skirt"});
+    const OpRef<Rect> rect = doc.add(panel, Rect{.width = 24_cm, .height = 20_cm});
+    doc.add(panel, Pleats{.edge = rect.top(), .count = 2, .depth = 3_cm, .hipDown = 8_cm, .hipWidth = 30_cm});
+    doc.arrange(panel, Arrangement{.placed = true, .at = {0, 100, 0}});
+    const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = 1_cm});
+    const PanelMesh& flat = mesh.panels[0];
+
+    const Placement start = arranged(doc, mesh);
+    Placement inFront = start;  // each hidden particle on the other side of the face
+    std::size_t hidden = 0;
+    for (std::size_t i = 0; i < flat.points.size(); ++i) {
+        if (!flat.pressedIn[i]) continue;
+        inFront[0][i].z = -start[0][i].z;
+        ++hidden;
+    }
+    REQUIRE(hidden > 0);
+    const Cloth behind(mesh, start), carriedOver(mesh, inFront);
+    double apart = 0.0;
+    for (std::size_t i = 0; i < flat.points.size(); ++i) apart = std::max(apart, length(behind.positions()[0][i] - carriedOver.positions()[0][i]));
+    EXPECT((apart < 1e-9), "the hidden cloth lies where it does for a start that has it behind: where the start has it says nothing of which side is behind");
+}
