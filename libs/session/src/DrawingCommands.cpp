@@ -269,11 +269,6 @@ std::expected<CutPanel::Done, std::string> CutPanel::apply(Document& doc, const 
     return Done{doc.add(panel, Cut{.along = line, .keep = keep})};
 }
 
-std::expected<AddPleatLine::Done, std::string> AddPleatLine::apply(Document& doc, const Result&) const {
-    if (!doc.contains(panel)) return std::unexpected("there is no such panel");
-    return Done{doc.add(panel, PleatLine{.pleats = pleats, .pleat = Expr(pleat), .across = Expr(across)})};
-}
-
 std::expected<SplitPanel::Done, std::string> SplitPanel::apply(Document& doc, const Result&) const {
     // The panel keeps one side; a new panel is what the cut removes.
     const OpRef<Cut> cut = doc.add(panel, Cut{.along = line, .keep = Cut::Side::Left});

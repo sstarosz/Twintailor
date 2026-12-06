@@ -408,11 +408,11 @@ Document stockings() {
 // hem, as the uniform's: two lines on each half, along the hem, mark its edges. Drawn after the pleats,
 // they are trued too, so that every layer of a pleat is marked where the ribbon goes over it.
 //
-// One face of the front is red cloth, near the wearer's left side, as the uniform's: the one that folds
-// under at pleat `red_pleat`. The front is split along two lines along the pleats, at the inner folds of
-// that pleat and the one before it, so that the red piece has the face and the cloth hidden on either side
-// of it to those inner folds, and each seam lies inside a pleat, where it does not show. The three pieces
-// are sewn back together along the splits and fold as the whole front did.
+// The front is red cloth at the wearer's left side, as the uniform's: from the side seam to the inner fold
+// of pleat `red_pleat`, counted from that side. It is split along one straight line, from a point on the
+// top down to the hem, so that the seam lies inside the pleat, where it does not show: a pleat's inner fold
+// runs straight down, the hip line taking as much cloth from either side of it. The two pieces are sewn
+// back together along the split and fold as the whole front did.
 Document pleatedSkirt() {
     Document doc;
     const Param waist  = doc.add(Parameter{.name = "waist", .value = 72_cm});
@@ -424,13 +424,13 @@ Document pleatedSkirt() {
     const Param slant = doc.add(Parameter{.name = "hem_slant", .value = 2.5_cm});
     const Param ribbonHeight = doc.add(Parameter{.name = "ribbon_height", .value = 4_cm});
     const Param ribbonWidth = doc.add(Parameter{.name = "ribbon_width", .value = 2_cm});
-    const Param redPleat = doc.add(Parameter{.name = "red_pleat", .value = 3, .unit = Unit::None});
+    const Param redPleat = doc.add(Parameter{.name = "red_pleat", .value = 2, .unit = Unit::None});
 
     const PanelId band = doc.add(Panel{.name = "waistband"});
     const OpRef<Rect> bandRect = doc.add(band, Rect{.width = waist, .height = 4_cm});
     const PanelId front = doc.add(Panel{.name = "skirt front"});
     const OpRef<Rect> frontRect = doc.add(front, Rect{.width = waist / 2, .height = length + slant});
-    const OpRef<Pleats> frontPleats = doc.add(front, Pleats{.edge = frontRect.top(), .count = pleats, .depth = depth, .hipDown = hipLine, .hipWidth = hips / 2});
+    doc.add(front, Pleats{.edge = frontRect.top(), .count = pleats, .depth = depth, .hipDown = hipLine, .hipWidth = hips / 2});
     // The hem from the front's left side, the wearer's right, twice the slant up, to its bottom right corner.
     const OpRef<LineBetween> frontHem =
         doc.add(front, LineBetween{.from = frontRect.bottomLeft(), .fromOffset = {0_cm, 2 * slant}, .to = frontRect.bottomRight(), .toOffset = {0_cm, 0_cm}});
@@ -453,34 +453,27 @@ Document pleatedSkirt() {
         doc.set(back[line], &LineBetween::toOffset, Offset{0_cm, above - (length - slant)});
     }
 
-    // The red face's two seams, from the top to the hem; each cut keeps the front's larger part, on the right
-    // of the line, and the pieces to the left go to panels of their own.
-    const OpRef<PleatLine> sideSeam = doc.add(front, PleatLine{.pleats = frontPleats, .pleat = Expr(redPleat) - 1, .across = 0.5});
-    const OpRef<PleatLine> redSeam = doc.add(front, PleatLine{.pleats = frontPleats, .pleat = redPleat, .across = 0.5});
-    const OpRef<Cut> sideCut = doc.add(front, Cut{.along = sideSeam.line(), .keep = Cut::Side::Right});
-    const OpRef<Cut> redCut = doc.add(front, Cut{.along = redSeam.line(), .keep = Cut::Side::Right});
-    const PanelId side = doc.add(Panel{.name = "skirt front side"});
-    doc.add(side, Offcut{.of = sideCut});
+    // The red piece's seam: the top runs from the front's right side, the wearer's left, and every pleat takes
+    // as much of it, so the inner fold of the pleat `red_pleat` from there is (red_pleat - 1/2) / pleats along it.
+    // Straight down from there to the hem; the cut keeps the front's larger part, on the right of the line, and
+    // the piece on its left goes to a panel of its own.
+    const OpRef<AddPoint> seamTop = doc.add(front, AddPoint{.at = {frontRect.top(), (Expr(redPleat) - 0.5) / pleats}});
+    const OpRef<Line> seam = doc.add(front, Line{.from = seamTop.corner(), .angle = 270_deg});
+    const OpRef<Cut> redCut = doc.add(front, Cut{.along = seam.line(), .keep = Cut::Side::Right});
     const PanelId red = doc.add(Panel{.name = "red pleat"});
     doc.add(red, Offcut{.of = redCut});
 
     doc.add(Seam::between({band, bandRect.left()}, {band, bandRect.right()}));
-    doc.add(Seam::between({side, frontRect.right()}, {back, backRect.left()}));
+    doc.add(Seam::between({red, frontRect.right()}, {back, backRect.left()}));
     doc.add(Seam::between({back, backRect.right()}, {front, frontRect.left()}));
-    // Each split from the top down: the piece on its left has the cut edge that way, the one on its right
-    // the other way. Each bends at the hip line, in two pieces.
-    const auto alongTheSplit = [&](const OpRef<Cut>& cut, PanelId left, PanelId right) {
-        const EdgeRef top = cut.edge(), below = passedThrough(cut.edge(), cut.id);
-        doc.add(Seam{.a = {SeamStretch::whole({left, top}), SeamStretch::whole({left, below})},
-                     .b = {SeamStretch::whole({right, top}, false), SeamStretch::whole({right, below}, false)}});
-    };
-    alongTheSplit(sideCut, side, red);
-    alongTheSplit(redCut, red, front);
-    // The band from its left end: the front's top, its red face and its side, then the back's, each walked
-    // from its left end.
+    // The split from the top down: the red piece, on the line's left, has the cut edge that way, the front the
+    // other way.
+    doc.add(Seam{.a = {SeamStretch::whole({red, redCut.edge()})}, .b = {SeamStretch::whole({front, redCut.edge()}, false)}});
+    // The band from its left end: the front's top, then its red piece's, then the back's, each walked from its
+    // left end. The front's is the top past the seam's point; the red piece has the top before it.
     doc.add(Seam{.a = {SeamStretch::whole({band, bandRect.bottom()})},
-                 .b = {SeamStretch::whole({front, frontRect.top()}, false), SeamStretch::whole({red, frontRect.top()}, false),
-                       SeamStretch::whole({side, frontRect.top()}, false), SeamStretch::whole({back, backRect.top()}, false)}});
+                 .b = {SeamStretch::whole({front, seamTop.after(frontRect.top())}, false), SeamStretch::whole({red, frontRect.top()}, false),
+                       SeamStretch::whole({back, backRect.top()}, false)}});
 
     // The band round the waist, its middle at the wearer's left side, so that its ends meet at the right
     // side, over the side seam.
@@ -492,17 +485,17 @@ Document pleatedSkirt() {
     const double hipRadius = 55.0 / (160.0 / 180.0 * std::numbers::pi);
     doc.arrange(back, Arrangement{.placed = true, .at = {0, 80, -hipRadius}, .turn = 180, .wrap = 160});
     // The front's pieces each where it is on that ring, as far round as it is wide with its pleats folded:
-    // a twelfth of the half from one pleat to the next, the side piece one and a half from the side to the
-    // middle of the second pleat, the red one, and the rest.
+    // a twelfth of the half from one pleat to the next, the red piece one and a half, from the side to the
+    // middle of the second pleat, and the rest. The front's part of that pleat lies folded under the red
+    // piece's face, a twelfth past where the front shows: it is laid as wide as that.
     const double room = 160.0 / 12.0;
     const auto onTheRing = [&](PanelId piece, double from, double to) {
         const double middle = (from + to) / 2.0;
         doc.arrange(piece, Arrangement{.placed = true, .at = {hipRadius * std::sin(radians(middle)), 80, hipRadius * std::cos(radians(middle))}, .turn = middle,
                                        .wrap = to - from});
     };
-    onTheRing(side, 80.0 - 1.5 * room, 80.0);
-    onTheRing(red, 80.0 - 2.5 * room, 80.0 - 1.5 * room);
-    onTheRing(front, -80.0, 80.0 - 2.5 * room);
+    onTheRing(red, 80.0 - 1.5 * room, 80.0);
+    onTheRing(front, -80.0, 80.0 - 0.5 * room);
     return doc;
 }
 

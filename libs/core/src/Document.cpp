@@ -5,6 +5,7 @@
 #include <functional>
 #include <ranges>
 #include <stdexcept>
+#include <variant>
 
 #include "twintailor/core/Find.h"
 #include "internal/FieldAccess.h"
@@ -346,6 +347,17 @@ std::optional<Instance> Document::instanceOf(PanelId panel) const {
     const auto first = std::ranges::find_if(operations, &OperationEntry::enabled);
     if (first == operations.end() || !std::holds_alternative<Instance>(first->data)) return std::nullopt;
     return std::get<Instance>(first->data);
+}
+
+PanelId Document::wholeOf(PanelId panel) const {
+    for (std::size_t depth = 0; depth < panels_.size(); ++depth) {  // panels cut from each other in a loop end the chain
+        const std::vector<OperationEntry>& operations = known(find(panels_, panel), "panel").operations;
+        if (operations.empty()) break;
+        const Offcut* offcut = std::get_if<Offcut>(&operations.front().data);
+        if (!offcut || !contains(offcut->of.id)) break;
+        panel = panelOf(offcut->of.id);
+    }
+    return panel;
 }
 
 bool Document::contains(Param parameter) const { return find(parameters_, parameter) != nullptr; }

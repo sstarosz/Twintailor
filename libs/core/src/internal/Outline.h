@@ -35,7 +35,6 @@ void forEachPoint(Pattern& pattern, const Visit& visit) {
         visit(line.start);
         visit(line.end);
         for (Vec2& p : line.flat) visit(p);
-        for (Vec2& p : line.bends) visit(p);
     }
     for (SymmetryAxis& axis : pattern.axes) {
         visit(axis.start);
@@ -103,19 +102,13 @@ Problem setLineLength(Pattern& pattern, const LineRef& line, double wanted, SetL
 // its box. A whole turn of a circle can only be scaled evenly.
 Problem scale(Pattern& pattern, double x, double y);
 
-// Cuts along an internal line whose ends are on the outline, and keeps the part
-// on the left of its direction, or on the right. The cut edge is the line's
-// shape: where the line bends, it is a piece for each stretch, the first named
-// `cutEdge` and each next one passed through its operation once more, as the
-// corners between them are. Each pleat stays, with the lines on the kept side
-// (Pleat::lines), none for one wholly on the part cut away.
-Problem cut(Pattern& pattern, const InternalLine& line, bool keepLeft, const EdgeRef& cutEdge, const CornerRef& startCorner, const CornerRef& endCorner);
-
-// The line along a pleat `across` its cloth from the visible fold (0) to where
-// the cloth comes out under it (1), the inner fold halfway: from the pleated
-// edge through the hip line, bending there, and on, square to the edge, to the
-// outline. Empty when it meets no outline.
-std::optional<InternalLine> alongPleat(const Pattern& pattern, const Pleat& pleat, double across, LineRef name);
+// Cuts along the line from -> to (both on the outline), straight or an arc that
+// rises `bulge` to the right of that direction, and keeps the part on the left
+// of that direction, or on the right. The cut edge is the line's shape. Each
+// pleat stays, with the lines on the kept side (Pleat::lines), none for one
+// wholly on the part cut away.
+Problem cut(Pattern& pattern, Vec2 from, Vec2 to, double bulge, bool keepLeft,
+            const EdgeRef& cutEdge, const CornerRef& startCorner, const CornerRef& endCorner);
 
 // Adds a corner `along` the way along an edge (0 its start, 1 its end),
 // splitting it: the first part keeps the edge's name, the second is `after`.

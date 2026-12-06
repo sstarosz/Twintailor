@@ -226,33 +226,6 @@ TEST_CASE("a click inside a panel on the table starts or ends a line there, as a
            "a line from the end of the first to a place on an edge, which gets a corner");
 }
 
-TEST_CASE("a click with the Line tool inside a pleat draws a line along it in one undo step, and Split along it gives each piece the pleat")
-{
-    Document doc;
-    const PanelId panel = doc.add(Panel{.name = "skirt"});
-    const OpRef<Rect> rect = doc.add(panel, Rect{.width = 24_cm, .height = 40_cm});
-    const OpRef<Pleats> pleats = doc.add(panel, Pleats{.edge = rect.top(), .count = 4, .depth = 3_cm, .hipDown = 15_cm, .hipWidth = 30_cm});
-    Session session(doc, Threading::OneStepPerAdvance);
-    Drafting drafting;
-    drafting.use(Tool::Line);
-    const Outcome drawn = drafting.handle(session, DrawPleatLine{panel, pleats, 2, 0.25});
-    REQUIRE((!drawn.refused && count<PleatLine>(session.document(), panel) == 1));
-    const PleatLine& line = last<PleatLine>(session.document(), panel);
-    EXPECT((line.pleats.id == pleats.id && asNumber(line.pleat) == 2.0 && asNumber(line.across) == 0.25), "the second pleat, a quarter across its cloth from the fold");
-    EXPECT((!drawn.notice.empty()), "the help line says to split along it");
-    const InternalLine along = session.editor().shapes()[panel].lines.back();
-    EXPECT((along.bends.size() == 1), "it bends at the hip line, as the pleat does");
-
-    drafting.use(Tool::Split);
-    REQUIRE(!drafting.handle(session, SplitAt{panel, along.name}).refused);
-    const std::vector<PanelId> panels = session.document().panels();
-    REQUIRE(panels.size() == 2);
-    EXPECT((session.editor().shapes()[panels[0]].pleats.size() == 4 && session.editor().shapes()[panels[1]].pleats.size() == 4), "both pieces have the four pleats");
-    session.undo();
-    session.undo();
-    EXPECT((count<PleatLine>(session.document(), panel) == 0), "two undo steps take the split and the line back");
-}
-
 TEST_CASE("the Curve tool bends a line a little, a drag of its handle shapes it as one undo step, and a formula's bulge is not dragged")
 {
     Document doc;

@@ -66,7 +66,6 @@ inline Pattern placedOnTable(const Pattern& own, double angle, Vec2 place) {
     for (InternalLine& line : pattern.lines) {
         line.start = moved(line.start), line.end = moved(line.end);
         for (Vec2& p : line.flat) p = moved(p);
-        for (Vec2& p : line.bends) p = moved(p);
     }
     for (SymmetryAxis& axis : pattern.axes) axis.start = moved(axis.start), axis.end = moved(axis.end);
     for (Pleat& pleat : pattern.pleats)

@@ -310,7 +310,6 @@ private:
         std::optional<session::ClickedPlace> place{};  // Point, Line: what a click would be about
         Vec2 placeAt{};                                // and where it is on the table
         std::optional<LineRef> line{};        // Cut, Split
-        std::optional<session::DrawPleatLine> alongPleat{};  // Line, on a pleated edge inside a pleat
         Cut::Side keep = Cut::Side::Left;     // Cut: the side that stays
         QString note{};                       // shown by the pointer: "26.0 cm", "40 % along"
         double along = 0.0;                   // Sew: how far along the edge the pointer is

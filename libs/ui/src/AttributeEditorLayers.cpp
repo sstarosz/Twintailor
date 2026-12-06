@@ -36,7 +36,7 @@ Icon iconOf(const OpData& op) {
         else if constexpr (std::is_same_v<T, Instance>) return Icon::Instance;
         else if constexpr (std::is_same_v<T, Offcut>) return Icon::Split;
         else if constexpr (std::is_same_v<T, Curve> || std::is_same_v<T, Bezier>) return Icon::Curve;
-        else if constexpr (std::is_same_v<T, Line> || std::is_same_v<T, LineBetween> || std::is_same_v<T, PleatLine>) return Icon::Line;
+        else if constexpr (std::is_same_v<T, Line> || std::is_same_v<T, LineBetween>) return Icon::Line;
         else if constexpr (std::is_same_v<T, Cut>) return Icon::Cut;
         else if constexpr (std::is_same_v<T, Mirror>) return Icon::Mirror;
         else if constexpr (std::is_same_v<T, AddPoint>) return Icon::Point;

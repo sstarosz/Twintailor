@@ -93,4 +93,4 @@ Write "reason not recorded" rather than guessing one.
 | 0064 | [Pleats widen a panel along a straight edge](0064-pleats-widen-a-panel-along-a-straight-edge.md) | 4 December 2026 |
 | 0065 | [A hem shaped after pressed pleats is trued](0065-a-hem-shaped-after-pressed-pleats-is-trued.md) | 5 December 2026 |
 | 0066 | [A line drawn after pressed pleats is trued](0066-a-line-drawn-after-pressed-pleats-is-trued.md) | 5 December 2026 |
-| 0067 | [A piece of other cloth goes into pleats by a split along a pleat](0067-a-piece-of-other-cloth-goes-into-pleats-by-a-split-along-a-pleat.md) | 5 December 2026 |
+| 0067 | [A split through pleats leaves them to both pieces](0067-a-split-through-pleats-leaves-them-to-both-pieces.md) | 6 December 2026 |

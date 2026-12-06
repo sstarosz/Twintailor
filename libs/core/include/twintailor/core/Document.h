@@ -138,7 +138,9 @@ struct SeamStretch {
 // same length (the longer one is eased or gathered onto the shorter).
 //
 // The edges are named, so the seam follows them through every later change of
-// shape. Outlines run counter-clockwise, so two pieces laid side by side meet
+// shape. A seam follows its edge across a split too: a stretch over a whole edge
+// sews the parts of it a split gave to another piece, unless a seam names them.
+// Outlines run counter-clockwise, so two pieces laid side by side meet
 // with their edges running opposite ways: `between` walks the second edge
 // backwards.
 //
@@ -297,6 +299,10 @@ public:
     // What the panel follows: its first operation that is switched on, if that is
     // an Instance. None: the panel has a shape of its own.
     std::optional<Instance> instanceOf(PanelId panel) const;
+    // The panel a piece was cut from (its first operation an Offcut), at the start of a chain of them; the
+    // panel itself if it is not a piece. The pieces of one panel lie in its flat coordinates, and share its
+    // edges' names.
+    PanelId wholeOf(PanelId panel) const;
 
     bool contains(Param parameter) const;
     bool contains(PanelId panel) const;

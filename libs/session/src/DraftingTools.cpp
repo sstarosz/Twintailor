@@ -133,15 +133,6 @@ Outcome Drafting::on(Session& session, const DrawLine& g) {
     return outcome;
 }
 
-Outcome Drafting::on(Session& session, const DrawPleatLine& g) {
-    Outcome outcome;
-    if (!session.document().contains(g.panel)) return outcome;
-    show(session.document(), g.panel);
-    if (taken(session.run(AddPleatLine{g.panel, g.pleats, g.pleat, g.across}), outcome))
-        outcome.notice = "Split along the line to sew a piece of another cloth into the pleat.";
-    return outcome;
-}
-
 Outcome Drafting::on(Session& session, const CutAway& g) {
     Outcome outcome;
     show(session.document(), g.panel);

@@ -44,20 +44,6 @@ std::vector<Vec2> outlinePoints(const Pattern& pattern, double tolerance) {
 Vec2 pointOnLine(const InternalLine& line, double t) {
     if (t <= 0.0) return line.start;
     if (t >= 1.0) return line.end;
-    if (!line.bends.empty()) {
-        std::vector<Vec2> through{line.start};
-        through.insert(through.end(), line.bends.begin(), line.bends.end());
-        through.push_back(line.end);
-        double whole = 0.0;
-        for (std::size_t i = 0; i + 1 < through.size(); ++i) whole += length(through[i + 1] - through[i]);
-        double left = whole * t;
-        for (std::size_t i = 0; i + 1 < through.size(); ++i) {
-            const double piece = length(through[i + 1] - through[i]);
-            if (left <= piece && piece > 0.0) return through[i] + (through[i + 1] - through[i]) * (left / piece);
-            left -= piece;
-        }
-        return line.end;
-    }
     const std::optional<Arc> arc = outline::arcFromBulge(line.start, line.end, line.bulge);
     if (!arc) return line.start + (line.end - line.start) * t;
     const Vec2 from = line.start - arc->center;
@@ -67,12 +53,6 @@ Vec2 pointOnLine(const InternalLine& line, double t) {
 
 std::vector<Vec2> linePoints(const InternalLine& line, double tolerance) {
     if (!line.flat.empty()) return line.flat;
-    if (!line.bends.empty()) {
-        std::vector<Vec2> through{line.start};
-        through.insert(through.end(), line.bends.begin(), line.bends.end());
-        through.push_back(line.end);
-        return through;
-    }
     Edge shape;
     shape.arc = outline::arcFromBulge(line.start, line.end, line.bulge);
     const int pieces = piecesFor(shape, tolerance);

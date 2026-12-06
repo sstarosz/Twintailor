@@ -7712,32 +7712,23 @@ TEST_CASE("the Pleats tool pleats the edge clicked; its card on the table sets t
     EXPECT((w.doc().get(OpRef<Pleats>(w.doc().operations(front).back())).kind == Pleats::Kind::Box), "the Attribute Editor makes them box pleats too");
 }
 
-TEST_CASE("the Line tool clicked inside a pleat on the pleated edge draws a line along it; split along it, each piece shows only its own side of the pleats", "[qt]")
+TEST_CASE("a pleated panel split along a plain line down a pleat's inner fold: each piece shows only its own side of the pleats", "[qt]")
 {
     Window w;
     Document doc;
-    const Vec2 at{10, 5};  // where the panel lies on the table: its lines, bends and all, go with it
+    const Vec2 at{10, 5};  // where the panel lies on the table: its lines go with it
     const PanelId front = doc.add(Panel{.name = "front", .at = at});
     const OpRef<Rect> rect = doc.add(front, Rect{.width = 24_cm, .height = 40_cm});
-    const OpRef<Pleats> pleats = doc.add(front, Pleats{.edge = rect.top(), .count = 4, .depth = 3_cm, .hipDown = 15_cm, .hipWidth = 30_cm});
+    doc.add(front, Pleats{.edge = rect.top(), .count = 4, .depth = 3_cm, .hipDown = 15_cm, .hipWidth = 30_cm});
+    // Down the second pleat's inner fold, 1.5 / 4 along the top.
+    const OpRef<AddPoint> top = doc.add(front, AddPoint{.at = {rect.top(), 1.5 / 4.0}});
+    doc.add(front, Line{.from = top.corner(), .angle = 270_deg});
     w.window.open(std::move(doc), "pleated");
     w.window.tick();
     TableView* table = w.window.table();
     table->setGridShown(false);  // the bare table, one colour
     const auto shape = [&](PanelId panel) -> const Pattern& { return w.window.session().editor().shapes()[panel]; };
     const auto onScreen = [&](Vec2 own) { return table->toScreen(own + at); };  // on the whole panel
-    // A quarter across the second pleat's cloth from its fold, on the top.
-    const PleatLines second = linesOf(shape(front).pleats[1]);
-    const QPointF quarter = onScreen(second.fold[0] + (second.inner[0] - second.fold[0]) * 0.5);
-
-    w.window.shelf()->action(Tool::Line)->trigger();
-    moveOver(table, quarter);
-    click(table, quarter);
-    settle(w);
-    const std::vector<OpId> layers = w.doc().operations(front);
-    REQUIRE(std::holds_alternative<PleatLine>(w.doc().get(layers.back())));
-    const PleatLine& line = std::get<PleatLine>(w.doc().get(layers.back()));
-    EXPECT((line.pleats.id == pleats.id && asNumber(line.pleat) == 2.0 && asNumber(line.across) == 0.25), "one click draws a line along the second pleat, a quarter across its cloth");
 
     // The pleated panel, darker where a pleat's cloth is hidden: the third pleat's, below the hip line.
     const PleatLines third = linesOf(shape(front).pleats[2]);
@@ -7746,7 +7737,7 @@ TEST_CASE("the Line tool clicked inside a pleat on the pleated edge draws a line
 
     w.window.shelf()->action(Tool::Split)->trigger();
     const InternalLine along = shape(front).lines.back();
-    const QPointF below = onScreen((along.bends.front() + along.end) * 0.5);
+    const QPointF below = onScreen(along.start + (along.end - along.start) * 0.75);
     moveOver(table, below);
     click(table, below);
     settle(w);

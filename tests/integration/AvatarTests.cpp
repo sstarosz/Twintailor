@@ -723,7 +723,7 @@ TEST_CASE("the pleated skirt sample sews shut on the avatar and hangs pressed: e
         if (length(mesh.panels[1].points[i] - bandEnds) < length(mesh.panels[1].points[corner] - bandEnds)) corner = i;
     const Vec3 closing = cloth.positions()[1][corner];
     EXPECT((closing.x < -10.0 && std::abs(closing.z) < std::abs(closing.x)), "the band's ends meet at the wearer's right side (the body faces +z)");
-    // The hem at the wearer's right side, where the front's hem cut starts, and at the left, its side piece's
+    // The hem at the wearer's right side, where the front's hem cut starts, and at the left, its red piece's
     // bottom right corner: 5 cm lower, as the skirt is 37.5 cm long at the one and 42.5 cm at the other.
     const OpRef<Rect> rect(doc.operations(front)[0]);
     const OpRef<Cut> hemCut(doc.operations(front)[3]);
@@ -751,7 +751,7 @@ TEST_CASE("the pleated skirt sample's side seams stay shut on the avatar: no clo
     Cloth cloth(mesh, arranged(doc, mesh));
     run(cloth, project::avatar(), 6.0);
     const Placement& at = cloth.positions();  // as it is shown, the pressed pleats' layers and the cloth they hide too
-    // The front at the wearer's right side, its side piece at the left.
+    // The front at the wearer's right side, its red piece at the left.
     for (const auto& [front, back] : {std::pair<uint32_t, uint32_t>{1, 2}, std::pair<uint32_t, uint32_t>{3, 2}}) {
     // The side seams' stitches, and how far apart their two sides are.
     std::vector<Vec3> stitches;
@@ -870,7 +870,7 @@ TEST_CASE("the pleated skirt sample with its hem cut on a slant after the pleats
             doc.add(panel, front ? LineBetween{.from = rect.bottomRight(), .fromOffset = {0_cm, 5_cm}, .to = rect.topLeft(), .toOffset = {0_cm, -25_cm}, .bulge = 8.3_cm}
                                  : LineBetween{.from = rect.bottomLeft(), .fromOffset = {0_cm, 5_cm}, .to = rect.topRight(), .toOffset = {0_cm, -25_cm}, .bulge = -8.3_cm});
         const OpRef<Cut> cut = doc.add(panel, Cut{.along = line.line(), .keep = front ? Cut::Side::Right : Cut::Side::Left});
-        // On the front before the splits that give its red face a panel of its own, after the ribbon's lines.
+        // On the front before the split that gives its red piece a panel of its own, after the ribbon's lines.
         if (front) {
             doc.move(line.id, 6);
             doc.move(cut.id, 7);
@@ -882,7 +882,7 @@ TEST_CASE("the pleated skirt sample with its hem cut on a slant after the pleats
     Cloth cloth(mesh, arranged(doc, mesh));
     run(cloth, project::avatar(), 6.0);
     // Each pleat where its fold is, and the line it is laid on in whichever piece has it: the front is split
-    // through two pleats.
+    // through one.
     const auto nearest = [&](std::size_t panel, Vec2 at) {
         const PanelMesh& flat = mesh.panels[panel];
         std::size_t found = 0;
