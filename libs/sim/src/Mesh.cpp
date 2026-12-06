@@ -88,6 +88,10 @@ Outline outlineOf(const Pattern& pattern, double distance) {
 constexpr double rowsApart = 0.05;
 constexpr int rowsPerTurn = 3;
 
+// cm: how far a particle of a curved edge may lie from where a pleat's line meets the edge and be put there: the
+// edge's points are found to 0.1 mm (edgePoints), and a particle between two may lie that far off the curve.
+constexpr double snapToALine = 0.02;
+
 // Where a row across a pressed pleat meets the outline: an edge, how far along it, and the place.
 struct RowEnd {
     const Edge* edge;
@@ -678,6 +682,11 @@ PanelMesh meshPanel(PanelId panel, const Pattern& pattern, const Outline& outlin
             const std::optional<uint32_t> from = outlineParticle(line[0]), to = outlineParticle(line[2]);
             if (!from || !to || *from == *to) continue;
             lineEnds[k][i] = std::pair{*from, *to};
+            // A curved edge is spread along pieces that cut off a little of its curve, so its particle nearest
+            // a line's end lies a little off it. It is put on the line: else the line's particles from the hip
+            // line to that one lean off it, and no longer count as on it (onALine).
+            for (const auto& [particle, end] : {std::pair{*from, line[0]}, std::pair{*to, line[2]}})
+                if (length(mesh.points[particle] - end) < snapToALine) mesh.points[particle] = end;
             // A line a cut runs along is the outline there, which has its particles already.
             const auto onTheOutline = [&](Vec2 a, Vec2 b) {
                 const std::optional<OutlinePoint> on = nearestOnOutline(pattern, (a + b) * 0.5);

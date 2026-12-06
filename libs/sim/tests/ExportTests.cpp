@@ -3,6 +3,8 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <map>
+#include <set>
 #include <sstream>
 #include <string>
 #include <utility>
@@ -332,4 +334,46 @@ TEST_CASE("cloth hidden in a pressed pleat stands in its fold in an OBJ: every f
     bool inTheFold = true;
     for (const PanelMesh::InTheFold& in : flat.inTheFolds) inTheFold = inTheFold && length(loaded->points[in.point] - standing[0][in.point]) < 1e-4;
     EXPECT(inTheFold, "each hidden point standing in its fold");
+}
+
+// #349
+TEST_CASE("an exported skirt with pleats cut across by a curved hem is one clean surface: no stretched face, three different vertices to each, none twice, no edge on more than two")
+{
+    Document doc;
+    doc.set(Fabric{.thickness = 0.3_cm});
+    const PanelId panel = doc.add(Panel{.name = "skirt"});
+    const OpRef<Rect> rect = doc.add(panel, Rect{.width = 140_cm, .height = 34.6_cm});
+    doc.add(panel, Pleats{.edge = rect.top(), .count = 14, .depth = 1.82_cm, .hipDown = 15.93_cm, .hipWidth = 163_cm, .kind = Pleats::Kind::Box});
+    const OpRef<AddPoint> left = doc.add(panel, AddPoint{.at = {rect.left(), 0.578}});
+    const OpRef<AddPoint> right = doc.add(panel, AddPoint{.at = {rect.right(), 0.427}});
+    // A hem that sags across the front, above the hip line at the sides and below it between.
+    const OpRef<LineBetween> hem = doc.add(panel, LineBetween{.from = left.corner(), .fromOffset = {0_cm, 4.99_cm}, .to = right.corner(), .toOffset = {0_cm, 4.84_cm}, .bulge = 15.35_cm});
+    doc.add(panel, Cut{.along = hem.line(), .keep = Cut::Side::Left});
+    const Meshed made(doc);
+    const Obj obj = objOf(doc, made.mesh, made.positions);
+    const Read read(obj.text);
+    REQUIRE(read.groups.size() == 1);
+    const PanelMesh& flat = made.mesh.panels[0];
+    REQUIRE(!flat.inTheFolds.empty());
+
+    // A face is no longer than the cloth it is made of, however it stands in its fold.
+    double stretched = 0.0;
+    std::map<std::pair<std::size_t, std::size_t>, int> edges;
+    std::set<std::array<std::size_t, 3>> faces;
+    bool threeVertices = true, onceEach = true;
+    for (const auto& face : read.groups[0].faces) {
+        for (int c = 0; c < 3; ++c) {
+            const std::size_t a = face[c], b = face[(c + 1) % 3];
+            stretched = std::max(stretched, length(read.v[a] - read.v[b]) - 2.0 * length(flat.points[a] - flat.points[b]));
+            ++edges[{std::min(a, b), std::max(a, b)}];
+        }
+        threeVertices = threeVertices && face[0] != face[1] && face[1] != face[2] && face[0] != face[2];
+        std::array<std::size_t, 3> sorted = face;
+        std::ranges::sort(sorted);
+        onceEach = faces.insert(sorted).second && onceEach;
+    }
+    EXPECT_NEAR(std::max(stretched, 0.0), 0.0, "no face is stretched to more than twice the cloth between its corners");
+    EXPECT(threeVertices, "each face has three different vertices");
+    EXPECT(onceEach, "no face is there twice");
+    EXPECT(std::ranges::all_of(edges, [](const auto& edge) { return edge.second <= 2; }), "no edge is on more than two faces");
 }
