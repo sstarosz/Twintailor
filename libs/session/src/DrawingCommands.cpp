@@ -176,9 +176,9 @@ std::vector<std::vector<SeamStretch>> inPieces(const std::vector<SeamStretch>& s
         SeamStretch rest = side[k];
         bool used = false;
         for (; next < cuts.size() && cuts[next].stretch == k; ++next) {
-            if (cuts[next].inside) {
-                pieces.back().push_back({rest.panel, rest.from, cuts[next].inside->before, rest.forwards});
-                rest.from = cuts[next].inside->after;
+            if (const std::optional<Division::Place>& inside = cuts[next].inside) {
+                pieces.back().push_back({rest.panel, rest.from, inside->before, rest.forwards});
+                rest.from = inside->after;
             } else {
                 pieces.back().push_back(rest);
                 used = true;
