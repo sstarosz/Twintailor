@@ -636,7 +636,7 @@ private:
             error(op, "the line to fold along does not exist in this panel; choose a line that is still there");
             return;
         }
-        line->fold = value[0] == 0.0 ? std::nullopt : std::optional(Fold{value[0], value[1]});
+        line->fold = value[0] == 0.0 ? std::nullopt : std::optional(Fold{value[0], value[1], value[2]});
     }
 
     void apply(const Scale&, const std::vector<double>& value, OpId op, bool first, Pattern& pattern) {

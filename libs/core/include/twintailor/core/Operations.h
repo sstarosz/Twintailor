@@ -417,10 +417,17 @@ struct Pleats {
 //   OpRef<LineBetween> roll = doc.add(lapel, LineBetween{.from = lapel.topButton(), .to = lapel.neckPoint()});
 //   doc.add(lapel, Crease{.line = roll.line(), .angle = 160_deg});
 //   doc.add(cuff, Crease{.line = middle.line(), .angle = 180_deg, .hold = 0.5});
+//
+// `opens` is how many degrees less the cloth turns at the line's lower end on the panel than at its
+// upper end, evenly between: a pleat pressed shut at the waist and opening towards the hem. A negative
+// one turns it further at the lower end. On a level line the left end counts as the upper.
+//
+//   doc.add(skirt, Crease{.line = fold.line(), .angle = 180_deg, .opens = 80_deg});  // 100 degrees at the hem
 struct Crease {
     LineRef line;
     Expr angle = 180_deg;
     Expr hold = 1.0;
+    Expr opens = 0_deg;
 
     struct Names {
         OpId id;

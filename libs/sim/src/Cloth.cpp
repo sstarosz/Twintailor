@@ -210,10 +210,11 @@ Cloth::Cloth(const ClothMesh& mesh, const Placement& start, Behaviour behaviour)
                         const Vec2 sideFrom = panel.points[along[0]], sideTo = panel.points[along[1]];
                         const double stands = (std::abs(cross(sideTo - sideFrom, panel.points[along[2]] - sideFrom)) + std::abs(cross(sideTo - sideFrom, panel.points[far] - sideFrom))) /
                                               (2.0 * std::max(length(sideTo - sideFrom), 1e-9));
-                        const double whole = std::abs(radians(line.angle));
+                        const double turned = line.angleAt((sideFrom + sideTo) * 0.5);  // as far as the crease is open there
+                        const double whole = std::abs(radians(turned));
                         const double leans = 2.0 * std::atan2(panel.layerGap / 2.0 * std::sin(whole / 2.0), std::max(stands, 1e-9));
                         hinges_.push_back({first + along[0], first + along[1], first + along[2], first + far,
-                                           std::copysign(std::max(whole - leans, 0.0), line.angle), line.hold});
+                                           std::copysign(std::max(whole - leans, 0.0), turned), line.hold});
                     } else {
                         link(folds_, seen->second, far, true);
                     }

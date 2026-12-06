@@ -11,6 +11,7 @@
 // in length. Like evaluate(), this recomputes everything and never throws for a
 // problem of the pattern; running out of memory comes out as std::bad_alloc.
 
+#include <algorithm>
 #include <array>
 #include <cstdint>
 #include <optional>
@@ -35,14 +36,22 @@ struct EdgeParticles {
 };
 
 // A crease (Crease) as the flat panel has it: its line from `start` to `end`, the cloth turned `angle`
-// degrees there (positive towards the front of the panel) and held as firmly as `hold` says, 0 to 1.
+// degrees at its start and `endAngle` at its end (positive towards the front of the panel), evenly
+// between, and held as firmly as `hold` says, 0 to 1.
 // `across` is true for a straight line that runs from the outline to the outline: the arrangement
 // lays the panel folded along it. A line that ends inside, or is curved, is held by the cloth alone.
 struct CreaseLine {
     Vec2 start, end;
     double angle = 0.0;
+    double endAngle = 0.0;
     double hold = 1.0;
     bool across = false;
+    // How far the cloth is turned at the place of the line nearest a point of the flat panel.
+    double angleAt(Vec2 flat) const {
+        const Vec2 along = end - start;
+        const double share = dot(along, along) > 0.0 ? std::clamp(dot(flat - start, along) / dot(along, along), 0.0, 1.0) : 0.0;
+        return angle + (endAngle - angle) * share;
+    }
     friend bool operator==(const CreaseLine&, const CreaseLine&) = default;
 };
 

@@ -431,6 +431,37 @@ TEST_CASE("a panel with many knife pleats of creases is laid with its layers a f
 }
 
 // #304
+TEST_CASE("a panel with creases that open is laid narrow where they are shut and wide where they are open")
+{
+    // Four knife pleats 3 cm deep on 36 cm: 12 cm show where the folds are shut.
+    Document doc;
+    const PanelId panel = doc.add(Panel{.name = "skirt"});
+    const OpRef<Rect> rect = doc.add(panel, Rect{.width = 36_cm, .height = 30_cm});
+    for (int k = 0; k < 4; ++k)
+        for (const auto& [at, angle] : {std::pair{9.0 * k + 3.0, -180.0}, std::pair{9.0 * k + 6.0, 180.0}}) {
+            const OpRef<LineBetween> line = doc.add(panel, LineBetween{.from = rect.bottomLeft(), .fromOffset = {Expr(at), 0_cm}, .to = rect.topLeft(), .toOffset = {Expr(at), 0_cm}});
+            doc.add(panel, Crease{.line = line.line(), .angle = angle, .opens = 90_deg});
+        }
+    doc.arrange(panel, Arrangement{.placed = true, .at = {0, 100, 0}});
+    const ClothMesh cloth = meshOf(doc, evaluate(doc), {.particleDistance = 1.5_cm});
+    const PanelMesh& mesh = cloth.panels[0];
+    REQUIRE(mesh.creases.size() == 8);
+    EXPECT((std::abs(std::abs(mesh.creases[0].angle) - 90.0) < 1e-9 && std::abs(std::abs(mesh.creases[0].endAngle) - 180.0) < 1e-9),
+           "the mesh knows how far the cloth is turned at each end of the line: 90 degrees at the bottom, 180 at the top");
+    const std::vector<Vec3> at = arranged(doc, cloth)[0];
+    const auto wideAt = [&](double y) {
+        double low = 1e9, high = -1e9;
+        for (std::size_t i = 0; i < at.size(); ++i)
+            if (std::abs(mesh.points[i].y - y) < 1e-6) low = std::min(low, at[i].x), high = std::max(high, at[i].x);
+        return high - low;
+    };
+    const double top = wideAt(30.0), bottom = wideAt(0.0);
+    EXPECT((std::abs(top - 12.0) < 1.0), "12 cm wide where the folds are shut");
+    // At 90 degrees each pleat shows 6 cm along and 3 cm across: 6.7 cm.
+    EXPECT((std::abs(bottom - 4.0 * std::hypot(6.0, 3.0)) < 1.5), "and as wide as the open folds leave it at the bottom");
+}
+
+// #304
 TEST_CASE("a panel with a crease of 180 degrees across it is laid folded: half as wide, its layers a layer apart, the fold on the line")
 {
     Document doc;

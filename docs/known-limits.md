@@ -230,14 +230,20 @@ What comes next is in the [roadmap](../ROADMAP.md).
 - Only creases of 160 degrees or more that run across the edge (within about 12 degrees of a right angle) are
   counted as laying cloth over itself when a seam is sewn
   ([decision 0073](decisions/0073-a-seam-over-creased-cloth-is-as-long-as-the-cloth-shows.md)). A fold of
-  90 degrees, or one at a slant, is sewn at the edge's flat length, so the edge is pulled to a band as short
-  as what shows. A fold parallel to the seam (a collar over its stand, a cuff folded in half) is not affected.
+  90 degrees, one at a slant, or a crease that has opened past that where it meets the edge (a seam across the
+  middle of a skirt) is sewn at the edge's flat length, so the edge is pulled to a band as short as what shows.
+  A fold parallel to the seam (a collar over its stand, a cuff folded in half) is not affected.
 - Cloth pressed by creases stretches a little by itself, up to 6 % in a pleat pinned by its top, and up to
   10 % at the edge of one sewn to a band.
-- A skirt of creases that go the whole height, pressed shut, is as narrow at the hem as at the waist: on the
-  avatar a 72 cm tube does not hang on the hips whatever the hold, and ends between the thighs. A skirt needs
-  its pleats open towards the hem, as the Pleats layer has them with a hip line; a crease cannot open along
-  its line yet.
+- A skirt of creases that stay shut the whole height is as narrow at the hem as at the waist: on the avatar a
+  72 cm tube does not hang on the hips whatever the hold, and ends between the thighs. A skirt needs creases
+  that open towards the hem (**Opens**).
+- Creases are made one at a time: the Crease tool makes one that does not open, and a school skirt of 24 knife
+  pleats is 48 lines and 48 creases, each with its Opens set in the Attribute Editor.
+- A crease opens evenly over its whole line: it cannot stay shut down to the hips and open below. A cut that
+  shortens the line fits the whole opening into what is left of it.
+- A skirt of opening creases on a band settles from the waist onto the hips on the avatar, as the skirt of the
+  Pleats layer does, and its hem is uneven by the closing seam.
 - Creases that cross each other, or a crease crossing a pleat's line, are not meshed: the panel shows "no mesh",
   as for an outline that crosses itself.
 - A crease laid folded in 3D must run from one side of the panel to another and be straight. One that ends inside

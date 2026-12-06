@@ -58,10 +58,12 @@ struct InnerPoint {
 
 // How the cloth is pressed along an internal line (Crease): turned `angle` degrees there, positive
 // towards the front of the panel and negative towards its back, kept that way as firmly as `hold`
-// says, from 0 (not at all) to 1.
+// says, from 0 (not at all) to 1, and `opens` degrees less at the line's lower end than at its upper
+// (foldAngleAt in Drawing.h says how far at any place of it).
 struct Fold {
     double angle = 0.0;
     double hold = 1.0;
+    double opens = 0.0;
     friend bool operator==(const Fold&, const Fold&) = default;
 };
 

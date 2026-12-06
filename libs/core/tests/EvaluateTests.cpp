@@ -1585,6 +1585,46 @@ TEST_CASE("creases that fold the cloth right back fold away what they lay over i
     EXPECT((foldedAway(evaluate(doc)[panel], evaluate(doc)[panel].edge(rect.top())).size() == 1), "a crease with no hold is no crease, so one is left");
 }
 
+TEST_CASE("a crease that opens turns the cloth its angle at the line's upper end and that much less at its lower, evenly between")
+{
+    Document doc;
+    const PanelId panel = doc.add(Panel{.name = "front"});
+    const OpRef<Rect> rect = doc.add(panel, Rect{.width = 60_cm, .height = 40_cm});
+    // Drawn from the bottom up and from the top down: the upper end counts, not the one drawn first.
+    const LineRef up = doc.add(panel, LineBetween{.from = rect.bottomLeft(), .fromOffset = {20_cm, 0_cm}, .to = rect.topLeft(), .toOffset = {20_cm, 0_cm}}).line();
+    const LineRef down = doc.add(panel, LineBetween{.from = rect.topLeft(), .fromOffset = {23_cm, 0_cm}, .to = rect.bottomLeft(), .toOffset = {23_cm, 0_cm}}).line();
+    const OpRef<Crease> back = doc.add(panel, Crease{.line = up, .angle = 180_deg, .opens = 80_deg});
+    doc.add(panel, Crease{.line = down, .angle = -180_deg, .opens = 80_deg});
+    Result result = evaluate(doc);
+    REQUIRE(result.ok());
+    const InternalLine& first = result[panel].line(up);
+    const InternalLine& second = result[panel].line(down);
+    EXPECT_NEAR(foldAngleAt(first, {20, 40}), 180.0, "its angle at the top");
+    EXPECT_NEAR(foldAngleAt(first, {20, 20}), 140.0, "half the opening half way down");
+    EXPECT_NEAR(foldAngleAt(first, {20, 0}), 100.0, "80 degrees less at the bottom");
+    EXPECT_NEAR(foldAngleAt(second, {23, 40}), -180.0, "a line drawn from the top down is the same");
+    EXPECT_NEAR(foldAngleAt(second, {23, 0}), -100.0, "opening by as much, towards the back");
+
+    // At the top the cloth is laid over itself and not sewn; at the hem the folds are open and the whole edge shows.
+    EXPECT((foldedAway(result[panel], result[panel].edge(rect.top())).size() == 1), "folded right back where they meet the top");
+    EXPECT((foldedAway(result[panel], result[panel].edge(rect.bottom())).empty()), "open where they meet the hem");
+
+    doc.set(back, &Crease::angle, Expr(100_deg));
+    doc.set(back, &Crease::opens, Expr(-120_deg));
+    result = evaluate(doc);
+    EXPECT_NEAR(foldAngleAt(result[panel].line(up), {20, 0}), 180.0, "a negative opening turns it further at the bottom, never more than 180");
+
+    // A level line: its left end counts as the upper.
+    Document level;
+    const PanelId other = level.add(Panel{.name = "cuff"});
+    const OpRef<Rect> cuff = level.add(other, Rect{.width = 30_cm, .height = 10_cm});
+    const LineRef across = level.add(other, LineBetween{.from = cuff.bottomLeft(), .fromOffset = {30_cm, 5_cm}, .to = cuff.bottomLeft(), .toOffset = {0_cm, 5_cm}}).line();
+    level.add(other, Crease{.line = across, .angle = 90_deg, .opens = 90_deg});
+    const Result flat = evaluate(level);
+    EXPECT_NEAR(foldAngleAt(flat[other].line(across), {0, 5}), 90.0, "its angle at the left");
+    EXPECT_NEAR(foldAngleAt(flat[other].line(across), {30, 5}), 0.0, "none left at the right");
+}
+
 TEST_CASE("creases that fold the cloth right back, slanted across the edge, fold nothing away")
 {
     Document doc;

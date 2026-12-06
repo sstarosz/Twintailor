@@ -98,6 +98,7 @@ template <class Visit> std::string_view describe(Pleats& op, Visit visit) {
 template <class Visit> std::string_view describe(Crease& op, Visit visit) {
     visit("Angle", op.angle, Limits::between(-180.0, 180.0), Unit::Angle);
     visit("Hold", op.hold, Limits::between(0.0, 1.0), Unit::Fraction);
+    visit("Opens", op.opens, Limits::between(-180.0, 180.0), Unit::Angle);
     return "Crease";
 }
 
