@@ -227,11 +227,13 @@ What comes next is in the [roadmap](../ROADMAP.md).
 
 ## Creases
 
-- A seam on cloth that is creased across the seam pairs its particles by their place on the flat panel, not
-  by where the folds put them. A creased edge sewn to something as short as what shows (a pleated top sewn to
-  a band) is pulled to it and stretched, so a skirt of creases cannot be sewn to a waistband yet
-  ([decision 0072](decisions/0072-a-crease-is-a-line-the-cloth-is-pressed-along.md)). A fold parallel to the
-  seam (a collar over its stand, a cuff folded in half) is not affected.
+- Only creases of 160 degrees or more that run across the edge (within about 12 degrees of a right angle) are
+  counted as laying cloth over itself when a seam is sewn
+  ([decision 0073](decisions/0073-a-seam-over-creased-cloth-is-as-long-as-the-cloth-shows.md)). A fold of
+  90 degrees, or one at a slant, is sewn at the edge's flat length, so the edge is pulled to a band as short
+  as what shows. A fold parallel to the seam (a collar over its stand, a cuff folded in half) is not affected.
+- Cloth pressed by creases stretches a little by itself, up to 6 % in a pleat pinned by its top, and up to
+  10 % at the edge of one sewn to a band.
 - Creases that cross each other, or a crease crossing a pleat's line, are not meshed: the panel shows "no mesh",
   as for an outline that crosses itself.
 - A crease laid folded in 3D must run from one side of the panel to another and be straight. One that ends inside

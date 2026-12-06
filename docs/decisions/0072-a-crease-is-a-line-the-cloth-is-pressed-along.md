@@ -41,11 +41,12 @@ and what holds it may give way as far as the body asks.
 
 - A knife pleat is two creases 180° apart in angle and a pleat's depth apart in place; a panel of such
   pleats hangs closed from its top, as its test shows.
-- A seam on cloth that is creased across the seam pairs its particles by their place on the flat panel, not
-  where the folds put them: a creased top sewn to a band as short as what shows is pulled to it, and
-  stretched. A skirt made of creases sewn to a waistband needs seams that follow the folds first.
+- A seam on cloth that is creased across the seam paired its particles by their place on the flat panel, not
+  where the folds put them: a creased top sewn to a band as short as what shows was pulled to it, and
+  stretched. [Decision 0073](0073-a-seam-over-creased-cloth-is-as-long-as-the-cloth-shows.md) makes a seam as
+  long as the cloth shows.
 - A crease put on cloth that is draped already turns it only as far as the cloth lets it by itself: the
   start is laid folded, a drape carried over is not.
 - Creases that cross each other are not meshed: the panel has no mesh, with the same message as an outline
   that crosses itself.
-- The Pleats layer is not made of creases yet. That is the next step, with seams across folds.
+- The Pleats layer is not made of creases yet. That is the next step.

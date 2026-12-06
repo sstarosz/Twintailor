@@ -239,8 +239,9 @@ length. With no edge selected, Measure is the tape for the body (above).
   changes no outline: the panel is cut and sewn as it was. A line that runs from one side of the panel to
   another starts folded in 3D, the cloth beyond it as seen from the panel's anchor turned over, and stays so;
   a line that ends inside the panel, or is curved, folds the cloth along it only as far as the cloth goes by
-  itself. Two creases a little apart, one each way, make a knife pleat. A crease is also in the layer list
-  (Crease), added to the panel's latest line.
+  itself. Two creases a little apart, one each way, make a knife pleat; what the creases of 160 degrees or
+  more lay over itself is not sewn, as with the Pleats layer, so a top of 60 cm with three such pleats of 3 cm
+  is sewn to a band of 42 cm. A crease is also in the layer list (Crease), added to the panel's latest line.
 - **Parameters and formulas**: `waist / 4 + ease`, with limits per field, and
   the lengths measured on the body ("Measuring the body" above);
   an edit that would break something is refused and says why. A name too long

@@ -98,3 +98,4 @@ Write "reason not recorded" rather than guessing one.
 | 0069 | [0.2 follows the uniform drafted by hand](0069-0-2-follows-the-uniform-drafted-by-hand.md) | 6 December 2026 |
 | 0070 | [A line divides a seam once, and a cut takes the cloth of a seam with it](0070-a-line-divides-a-seam-once-and-a-cut-takes-its-cloth-with-it.md) | 7 December 2026 |
 | 0072 | [A crease is a line the cloth is pressed along](0072-a-crease-is-a-line-the-cloth-is-pressed-along.md) | 7 December 2026 |
+| 0073 | [A seam over creased cloth is as long as the cloth shows](0073-a-seam-over-creased-cloth-is-as-long-as-the-cloth-shows.md) | 7 December 2026 |

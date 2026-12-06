@@ -1550,6 +1550,56 @@ TEST_CASE("a crease on a line that is not there is an error that says what to do
     EXPECT((cut[piece].line(slanted.line.line()).fold.has_value()), "a line the cut leaves, trimmed to the piece, is still creased");
 }
 
+TEST_CASE("creases that fold the cloth right back fold away what they lay over itself, so a seam is as long as the cloth shows")
+{
+    Document doc;
+    const PanelId panel = doc.add(Panel{.name = "front"});
+    const OpRef<Rect> rect = doc.add(panel, Rect{.width = 60_cm, .height = 40_cm});
+    const auto lineAt = [&](double fromLeft) {
+        return doc.add(panel, LineBetween{.from = rect.bottomLeft(), .fromOffset = {Expr(fromLeft), 0_cm}, .to = rect.topLeft(), .toOffset = {Expr(fromLeft), 0_cm}}).line();
+    };
+    const LineRef first = lineAt(20), second = lineAt(23);
+    const OpRef<Crease> back = doc.add(panel, Crease{.line = first, .angle = 180_deg});
+    const OpRef<Crease> forth = doc.add(panel, Crease{.line = second, .angle = -180_deg});
+    const PanelId band = doc.add(Panel{.name = "band"});
+    const OpRef<Rect> bandRect = doc.add(band, Rect{.width = 54_cm, .height = 4_cm});
+    const SeamId seam = doc.add(Seam::between({band, bandRect.bottom()}, {panel, rect.top()}));
+
+    Result result = evaluate(doc);
+    REQUIRE(result[seam].sewn());
+    const std::vector<EdgeSpan> away = foldedAway(result[panel], result[panel].edge(rect.top()));
+    REQUIRE(away.size() == 1);
+    // The top runs from the right to the left: the first crease is the one at 23 cm, and what it lays over itself is 23 cm back to 17.
+    EXPECT((std::abs(away[0].from - (1.0 - 23.0 / 60.0)) < 1e-9 && std::abs(away[0].to - (1.0 - 17.0 / 60.0)) < 1e-9), "two creases 3 cm apart lay 6 cm over itself, from the first met on");
+    EXPECT_NEAR((result[seam].lengthB), (54.0), "the top is sewn as long as it shows");
+    EXPECT_NEAR((result[seam].lengthA), (54.0), "as long as the band");
+    const std::vector<EdgeSpan> hem = foldedAway(result[panel], result[panel].edge(rect.bottom()));
+    EXPECT((hem.size() == 1 && std::abs(hem[0].from - 20.0 / 60.0) < 1e-9 && std::abs(hem[0].to - 26.0 / 60.0) < 1e-9), "the hem, walked from the left, from the crease at 20 cm to 26");
+    EXPECT((foldedAway(result[panel], result[panel].edge(rect.left())).empty()), "a side is not");
+
+    doc.set(forth, &Crease::angle, Expr(90_deg));
+    EXPECT((foldedAway(evaluate(doc)[panel], evaluate(doc)[panel].edge(rect.top())).size() == 1 && evaluate(doc)[seam].lengthB < 60.0 - 1.0),
+           "a fold of less than 160 degrees lays nothing over itself: the first crease alone folds the rest of the edge away");
+    doc.set(forth, &Crease::angle, Expr(-180_deg));
+    doc.set(back, &Crease::hold, Expr(0.0));
+    EXPECT((foldedAway(evaluate(doc)[panel], evaluate(doc)[panel].edge(rect.top())).size() == 1), "a crease with no hold is no crease, so one is left");
+}
+
+TEST_CASE("creases that fold the cloth right back, slanted across the edge, fold nothing away")
+{
+    Document doc;
+    const PanelId panel = doc.add(Panel{.name = "front"});
+    const OpRef<Rect> rect = doc.add(panel, Rect{.width = 60_cm, .height = 40_cm});
+    const auto slantedAt = [&](double fromLeft) {
+        return doc.add(panel, LineBetween{.from = rect.bottomLeft(), .fromOffset = {Expr(fromLeft + 20.0), 0_cm}, .to = rect.topLeft(), .toOffset = {Expr(fromLeft), 0_cm}}).line();
+    };
+    doc.add(panel, Crease{.line = slantedAt(20), .angle = 180_deg});
+    doc.add(panel, Crease{.line = slantedAt(23), .angle = -180_deg});
+    const Result result = evaluate(doc);
+    REQUIRE(result.ok());
+    EXPECT((foldedAway(result[panel], result[panel].edge(rect.top())).empty()), "a fold across at a slant turns the edge off its line, so it is sewn at its length");
+}
+
 TEST_CASE("a measurement with an ease gives formulas its length with the ease: in cm or as a share")
 {
     Document doc;
