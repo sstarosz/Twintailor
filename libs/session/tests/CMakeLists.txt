@@ -14,6 +14,7 @@ twintailor_unit_tests(session SOURCES
     DrawingCommandsTests.cpp
     EditorTests.cpp
     FrameTimesTests.cpp
+    HipsTests.cpp
     LayerCommandsTests.cpp
     LengthCommandsTests.cpp
     LengthsTests.cpp

@@ -97,3 +97,4 @@ Write "reason not recorded" rather than guessing one.
 | 0068 | [A point on a sewn edge divides its seam](0068-a-point-on-a-sewn-edge-divides-its-seam.md) | 6 December 2026 |
 | 0069 | [0.2 follows the uniform drafted by hand](0069-0-2-follows-the-uniform-drafted-by-hand.md) | 6 December 2026 |
 | 0070 | [A line divides a seam once, and a cut takes the cloth of a seam with it](0070-a-line-divides-a-seam-once-and-a-cut-takes-its-cloth-with-it.md) | 7 December 2026 |
+| 0071 | [New pleats take their hip line from the avatar's tapes, and a problem is said where it is](0071-new-pleats-take-their-hip-line-from-the-tapes-and-a-problem-is-said-where-it-is.md) | 7 December 2026 |

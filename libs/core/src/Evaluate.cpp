@@ -215,8 +215,8 @@ private:
 
     // Problems found while rebuilding part of another panel for an offcut are
     // that panel's to report, and it reports them when it is built itself.
-    void error(OpId op, std::string message) {
-        if (quiet_ == 0) result_.errors.push_back({op, std::move(message)});
+    void error(OpId op, std::string message, std::optional<FieldId> field = {}) {
+        if (quiet_ == 0) result_.errors.push_back({op, std::move(message), field});
     }
 
     // ---- Measurements ----
@@ -419,15 +419,21 @@ private:
         return found;
     }
 
+    static std::optional<outline::Mending> mending(outline::Problem&& problem) {
+        if (!problem) return std::nullopt;
+        return outline::Mending{std::move(*problem)};
+    }
+    static std::optional<outline::Mending> mending(std::optional<outline::Mending>&& problem) { return std::move(problem); }
+
     // Makes `change` on a copy of the outline and keeps the copy only if all of
     // it worked, so that a failed operation leaves nothing half done. The pleats
     // made by earlier operations follow the change, or it is not made.
     template <class Change>
     void attempt(Pattern& pattern, OpId op, const Change& change) {
         Pattern changed = pattern;
-        outline::Problem problem = change(changed);
-        if (!problem) problem = outline::fitPleats(changed);
-        if (problem) error(op, *problem);
+        std::optional<outline::Mending> problem = mending(change(changed));
+        if (!problem) problem = mending(outline::fitPleats(changed));
+        if (problem) error(op, std::move(problem->message), problem->field);
         else pattern = std::move(changed);
     }
 

@@ -17,6 +17,12 @@ namespace twintailor::outline {
 
 using Problem = std::optional<std::string>;  // empty: it worked
 
+// A problem that one number of the layer mends, and which (its position in fields()).
+struct Mending {
+    std::string message;
+    std::optional<FieldId> field{};
+};
+
 // Calls `visit` on every position a pattern holds: its corners, the centres of
 // its arcs, the handles of its free curves, its lines and its axes. A position
 // added to Pattern belongs here, so that it moves with the rest.
@@ -128,7 +134,7 @@ void flip(Pattern& pattern);
 // pattern.pleats. Fails where a pleat's line would not run straight across
 // the panel to a straight side parallel to the edge.
 // A hip line `hipDown` across (0: none) fits them to a width there, `hipWidth`.
-// They are marked as made by `layer`.
-Problem pleat(Pattern& pattern, std::size_t index, int count, double depth, double hipDown, double hipWidth, Pleats::Kind kind, OpId layer);
+// They are marked as made by `layer`. A problem says which number mends it, where one does.
+std::optional<Mending> pleat(Pattern& pattern, std::size_t index, int count, double depth, double hipDown, double hipWidth, Pleats::Kind kind, OpId layer);
 
 } // namespace twintailor::outline

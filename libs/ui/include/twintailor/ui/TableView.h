@@ -79,6 +79,7 @@ class QPainter;
 #include "twintailor/ui/LengthCard.h"
 #include "twintailor/ui/NameCard.h"
 #include "twintailor/ui/PleatsCard.h"
+#include "twintailor/ui/ProblemNote.h"
 #include "twintailor/ui/Shelf.h"
 
 namespace twintailor::ui {
@@ -202,6 +203,12 @@ public:
     // elsewhere on the table keeps the pleats.
     void openPleats(const session::Outcome::PleatsField& what, PleatsCard::Shown shown);
     PleatsCard* pleatsCard() const { return pleatsCard_; }
+    // A problem said beside what it is about: its edge or corner on the table (else its panel's outline), until
+    // the next change (clearProblem) or its ✕. The status line says it too; that is the window's. No place
+    // on the table (no panel it is about) shows nothing.
+    void showProblem(const session::Problem& problem);
+    void clearProblem();
+    ProblemNote* problemNote() const { return problemNote_; }
     // Shows which end is kept as the document has it: the click on an anchor does not change what is
     // shown by itself, since the change may be refused.
     void showKeeping(SetLength::Keeping keeping);
@@ -438,6 +445,9 @@ private:
     LengthCard* card_ = nullptr;
     NameCard* nameCard_ = nullptr;
     PleatsCard* pleatsCard_ = nullptr;
+    ProblemNote* problemNote_ = nullptr;
+    std::optional<session::Problem> problemAbout_;  // what the note is beside
+    bool hipPointed_ = false;  // a hips number of the pleats card is pointed at: the hip line is drawn stronger
     std::optional<session::Outcome::NameField> naming_;  // the length being asked a name for, while its bar is open
     std::optional<session::Outcome::LengthField> typing_;  // the length being typed, while the bar is open
     Pattern ghost_;                                        // the panel as it was when the bar opened
@@ -461,6 +471,7 @@ private:
     void placeEditor();  // by the label of the edge being typed, once the labels have places
     void placeNameCard();  // under the label of the edge being named
     void placePleatsCard();  // beside the edge being pleated, away from its panel
+    void placeProblemNote();  // beside the edge or corner the problem is about
     // A card put by `anchor` on the screen, a step `outward` from it, inside the table.
     void placeBeside(QWidget& card, QPointF anchor, QPointF outward);
     std::optional<PanelId> selected_;

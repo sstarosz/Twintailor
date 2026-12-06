@@ -195,9 +195,15 @@ length. With no edge selected, Measure is the tape for the body (above).
   and says to put it above the Pleats layer. A seam on the pleated
   edge sews only what shows: a 66 cm waistband sews to two pleated tops of 33 cm each, every pleat
   folded at the seam.
-  For a skirt, the card's second row, Hip line, fits the pleats to the hips: how far down the hip
-  line is and how wide the panel is there with its pleats folded (half the hips, for a skirt of two
-  panels). The table draws the hip line in teal with that width, and the 3D view draws it in teal on
+  For a skirt, the card's second row, Hips, fits the pleats to the hips: how far below the edge the
+  hip line is and how wide the panel is there, folded (half the hips, for a skirt of two panels). New
+  pleats start with a hip line that works. With tapes laid level round the avatar (see Measuring the
+  body), the hips are the widest of them and the waist the narrowest 8 to 40 cm above: the hip line is
+  as far below the edge as the waist tape is above the hips, and this edge is as wide there as it is of
+  the waist, of the hips round (half, with no waist tape); the line under the row says what the tapes
+  said. With no tape the hip line is a guess from the panel: 18 cm below the edge (less on a short
+  panel) and as wide as leaves each pleat half as deep as at the edge. The table draws the hip line in
+  teal with that width, thick while one of the two numbers is pointed at or typed in, and the 3D view draws it in teal on
   the cloth while the panel is selected, to see whether it sits on the hips. The pleats grow shallower down to it,
   where the panel is that wide, and stay so to the hem; their lines bend there. A front 33 cm at the
   waist with 12 pleats 3 cm deep, 18 cm down and 45 cm wide there: each pleat hides (105 - 45) / 12 =
@@ -213,10 +219,12 @@ length. With no edge selected, Measure is the tape for the body (above).
   there. Grey is the cloth's outside in 3D, blue its
   inside. At least 1 cm of cloth shows between two
   folds, at the edge and at the hip line, and a pleat is at least 0.5 cm deep: closer folds would make
-  the cloth too fine to drape. A change that would break the pleats is not made; the help line says
-  why and, where the depth can mend it, which depths fit: 12 box pleats on the sample's 36 cm front
-  with its hip line fit only 0.9 to 1 cm deep. With none
-  (0 cm down) a pleated panel starts with its pleats pressed flat at the pleated edge, opening evenly
+  the cloth too fine to drape. A change that would break the pleats is not made. The card says why
+  under the row of the number to change, which is outlined, and says what to make it: box pleats 3 cm
+  deep on a 33 cm front with 8 pleats do not fit, so choosing Box leaves the knife pleats and says "make
+  the depth 1 to 1.5 cm"; 12 box pleats on the sample's 36 cm front with its hip line fit only 0.9 to
+  1 cm deep. The help line says it too. With no hip line
+  (0 cm below the edge) a pleated panel starts with its pleats pressed flat at the pleated edge, opening evenly
   until they lie flat at the side across, and then falls as it will.
   The Pleated skirt sample (File > Samples) is made this way: a front and a back, each half the
   waist with 12 knife pleats 3 cm deep, fitted to 110 cm hips 14 cm down, sewn at the sides, and one
@@ -231,7 +239,9 @@ length. With no edge selected, Measure is the tape for the body (above).
   `ribbon_height` or `ribbon_width` in Parameters and both halves and the band follow.
 - **Parameters and formulas**: `waist / 4 + ease`, with limits per field, and
   the lengths measured on the body ("Measuring the body" above);
-  an edit that would break something is refused and says why. A name too long
+  an edit that would break something is refused and says why: in the help line, and in a note on the table
+  beside the edge, corner or panel it is about, red, with a ✕, which stays until the next change (a number typed
+  in a dock is outlined there instead, and a length typed on the table is said on its bar). A name too long
   for the Parameters dock shows its start, and whole in its tooltip.
 - **Timeline**: every step of a panel can be changed, switched off, or looked
   back at. A layer switched off or on stays where it is on screen, to compare

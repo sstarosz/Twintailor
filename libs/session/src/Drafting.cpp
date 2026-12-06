@@ -1,13 +1,41 @@
 #include "twintailor/session/Drafting.h"
 
 #include <algorithm>
+#include <concepts>
 
 #include "DraftingShared.h"
 
 namespace twintailor::session {
 
+namespace {
+
+// Where a refused gesture's trouble is: what the gesture was on, else what the session knows of the refusal.
+Problem refusedAt(const Session& session, const Gesture& gesture, const std::string& notice) {
+    Problem problem{.sentence = notice};
+    if (const std::optional<Problem> known = session.problem(); known && notice.contains(known->sentence)) {
+        problem = *known;
+        problem.sentence = notice;
+    }
+    std::visit(
+        [&](const auto& g) {
+            if constexpr (requires { g.panel; }) problem.panel = g.panel;
+            if constexpr (requires { { g.edge } -> std::convertible_to<EdgeRef>; }) {
+                problem.edge = g.edge;
+                problem.corner.reset();
+            }
+            if constexpr (requires { { g.corner } -> std::convertible_to<CornerRef>; }) {
+                problem.corner = g.corner;
+                problem.edge.reset();
+            }
+        },
+        gesture);
+    return problem;
+}
+
+} // namespace
+
 Outcome Drafting::handle(Session& session, const Gesture& gesture) {
-    const Outcome outcome = std::visit(
+    Outcome outcome = std::visit(
         [&](const auto& g) {
             if constexpr (requires { g.phase; }) {
                 // Each drag is an edit of its own, from its beginning to its end.
@@ -24,6 +52,7 @@ Outcome Drafting::handle(Session& session, const Gesture& gesture) {
         },
         gesture);
     if (selection.panel) selection.seams.clear(), selection.edges.clear();  // whatever selected a panel lets go of them
+    if (outcome.refused) outcome.problem = refusedAt(session, gesture, outcome.notice);
     return outcome;
 }
 

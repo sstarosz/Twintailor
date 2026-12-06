@@ -224,6 +224,11 @@ What comes next is in the [roadmap](../ROADMAP.md).
   brings the old drape back.
 - A typed formula may hold at most 200 numbers, names, brackets and minus
   signs. Put a part of a longer one in a parameter of its own.
+- A refused change is said beside what it is about only where the program knows the place: the edge or
+  corner a gesture was on, the one a refused layer works on, the number of a pleats layer that mends it.
+  A refusal that has no panel (a parameter's formula, a measurement, the avatar) is said in the help line
+  alone. A problem in a layer that is not refused but left in the pattern (a layer that cannot be made) is
+  shown on its layer, as before, not on the table. Only a Pleats layer says which number to change.
 
 ## Pleats
 
@@ -256,6 +261,12 @@ What comes next is in the [roadmap](../ROADMAP.md).
   in a pleat a split goes through is found in the other piece by where the pleat was on the flat panel,
   so both pieces must come from one pleated panel. In an exported file the cloth hidden in a pleat a split
   goes through stays in its pressed layers instead of standing in the fold.
+- A new Pleats layer finds the hips by a rule, not by looking at the body: the widest tape laid level round
+  the avatar, and the narrowest level tape 8 to 40 cm above it as the waist
+  ([decision 0071](decisions/0071-new-pleats-take-their-hip-line-from-the-tapes-and-a-problem-is-said-where-it-is.md)).
+  A body whose chest is wider than its hips gets the chest; the card says what it took and the numbers can be
+  typed. It looks at the tapes when the pleats are added, not afterwards: measuring again does not move a hip
+  line that is there. With no tape the hip line is a guess from the panel's size, and the card says so.
 - Every pleat of a layer has the same depth and turns the same way, spread evenly along the whole
   edge. Pleats on part of an edge, or of different depths, are separate panels sewn together.
 - Only pleats with a hip line are pressed in 3D. Without one they start folded at the pleated edge and

@@ -48,6 +48,8 @@ public:
     // The outlines, the history and what else there is to read of the document.
     const Editor& editor() const { return editor_; }
     const Document& document() const { return editor_.document(); }
+    // Why the last change was refused and where the trouble is, until the next change (Editor::problem).
+    std::optional<Problem> problem() const { return editor_.problem(); }
 
     // ---- Commands and edits (Commands.h) ----
     // As the editor's (Editor::run, begin, preview, commit, cancel). A pull of

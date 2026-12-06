@@ -43,6 +43,12 @@ TableView::TableView(QWidget* parent) : QWidget(parent) {
     // The card goes as the pleats are kept or taken back: what is under it is the pattern as it is now.
     connect(pleatsCard_, &PleatsCard::kept, this, qOverload<>(&TableView::update));
     connect(pleatsCard_, &PleatsCard::cancelled, this, qOverload<>(&TableView::update));
+    connect(pleatsCard_, &PleatsCard::hipPointedChanged, this, [this](bool pointed) {
+        hipPointed_ = pointed;
+        update();
+    });
+    problemNote_ = new ProblemNote(this);
+    connect(problemNote_, &ProblemNote::closed, this, [this] { clearProblem(); });
     connect(nameCard_, &NameCard::chosen, this, [this](const QString& name) {
         if (naming_) emit nameChosen(naming_->parameter, name);
     });

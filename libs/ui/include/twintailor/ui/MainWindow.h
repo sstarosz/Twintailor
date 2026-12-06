@@ -302,6 +302,8 @@ private:
     QAction* measurementsAction_ = nullptr;  // checked: the measurements' tapes and lengths are drawn on the body
     std::optional<Outliner::Setting> settingChosen_;  // its settings are what the Attribute Editor shows
     QAction* markInstancesAction_ = nullptr;  // checked: instances are violet in 3D
+    std::uint64_t problemShownAt_ = 0;  // the history's version the note on the table was shown in: the next change takes it away
+    void showProblem(const session::Problem& problem);  // beside what it is about on the table
     std::uint64_t problemsSaid_ = 0;  // how many times the help line has said that something cannot be
     bool refreshing_ = false;         // the document is being shown
     // Recovery copies: the folder this run keeps them in, held by a lock while it runs.

@@ -9,6 +9,7 @@
 #include "twintailor/core/Drawing.h"
 #include "twintailor/core/Evaluate.h"
 #include "twintailor/core/Find.h"
+#include "twintailor/session/Hips.h"
 #include "twintailor/session/Locks.h"
 #include "Drags.h"
 #include "Names.h"
@@ -17,6 +18,10 @@
 namespace twintailor::session {
 
 namespace {
+
+// A guess at where the hips are, with no tape to say: as far below the edge as a skirt's hips are below its
+// waist, or the share of the panel's reach that leaves the hip line well within it.
+constexpr double hipLineDown = 18_cm, hipLineReachShare = 0.45;
 
 // "panel1", "panel2" ...: the first name of this kind that is free.
 std::string numberedName(const Document& doc, const std::string& base) {
@@ -467,9 +472,26 @@ std::expected<AddPleats::Done, std::string> AddPleats::apply(Document& doc, cons
     if (const Edge& straight = shape.edge(drawn); straight.arc || straight.cubic) return std::unexpected("pleats go on a straight edge: choose a straight one");
     const double width = shape.length(drawn);
     const double count = std::max(1.0, std::round(width / 4_cm));
-    const double depth = std::max(0.5_cm, std::round(width / count) / 2.0);  // half the room, to the nearest half centimetre
-    // No hip line yet; given one, the panel is as wide there as at the edge until told otherwise.
-    return Done{doc.add(panel, Pleats{.edge = drawn, .count = Expr(count), .depth = Expr(depth), .hipWidth = Expr(width)})};
+    double depth = std::max(0.5_cm, std::round(width / count) / 2.0);  // half the room, to the nearest half centimetre
+
+    // The hip line. Fitted to the hips the avatar's tapes measure: the share of them this edge has of the waist
+    // (half, with no waist tape); else a guess from the panel: where the pleats are half as deep as at the edge.
+    const Edge& pleated = shape.edge(drawn);
+    const Vec2 start = shape.vertices[pleated.start].position, end = shape.vertices[pleated.end].position;
+    const Vec2 inward = leftOf(normalized(end - start));
+    double reach = 0.0;  // how far across the panel goes from the edge
+    for (const Vertex& vertex : shape.vertices) reach = std::max(reach, dot(vertex.position - start, inward));
+    const std::optional<Hips> hips = hipsMeasured(doc);
+    double down = std::min(hipLineDown, hipLineReachShare * reach);
+    double hipWidth = width + count * depth;
+    if (hips) {
+        if (hips->below) down = std::min(*hips->below, hipLineReachShare * reach);
+        hipWidth = hips->girth * (hips->waist ? width / *hips->waist : 0.5);
+    }
+    // At the hip line each pleat is as deep as the edge's less what the hips take up: at least 1 cm of it stays.
+    const double lost = (hipWidth - width) / (2.0 * count);
+    depth = std::max(depth, std::ceil((1.0_cm + lost) * 10.0) / 10.0);
+    return Done{doc.add(panel, Pleats{.edge = drawn, .count = Expr(count), .depth = Expr(depth), .hipDown = Expr(down), .hipWidth = Expr(std::round(hipWidth * 10.0) / 10.0)})};
 }
 
 } // namespace twintailor::session

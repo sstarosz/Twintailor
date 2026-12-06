@@ -306,3 +306,31 @@ TEST_CASE("the Pleats tool spreads pleats along the edge clicked, asks for their
     const Outcome curved = drafting.handle(session, PleatEdge{disc, circle.arc()});
     EXPECT((curved.refused && curved.notice.find("straight") != std::string::npos && !curved.setPleats && count<Pleats>(session.document(), disc) == 0), "a curved edge is refused, with why");
 }
+
+TEST_CASE("a refused Pleats click says which edge it was about, beside the sentence")
+{
+    Document doc;
+    const PanelId disc = doc.add(Panel{.name = "disc"});
+    const OpRef<Circle> circle = doc.add(disc, Circle{.radius = 10_cm});
+    Session session(doc, Threading::OneStepPerAdvance);
+    Drafting drafting;
+    drafting.use(Tool::Pleats);
+    const Outcome curved = drafting.handle(session, PleatEdge{disc, circle.arc()});
+    REQUIRE(curved.refused);
+    REQUIRE(curved.problem.has_value());
+    EXPECT((curved.problem->sentence == curved.notice && curved.problem->panel == disc && curved.problem->edge == EdgeRef(circle.arc())), "the problem is the notice, on the edge that was clicked");
+    EXPECT(!drafting.handle(session, SelectPanel{disc}).problem, "a gesture that works has none");
+}
+
+TEST_CASE("pleats added on a panel say what the avatar's tapes say of the hips, or that they say nothing")
+{
+    Document doc;
+    const PanelId panel = doc.add(Panel{.name = "front"});
+    const OpRef<Rect> rect = doc.add(panel, Rect{.width = 33_cm, .height = 45_cm});
+    Session session(doc, Threading::OneStepPerAdvance);
+    Drafting drafting;
+    drafting.use(Tool::Pleats);
+    const Outcome clicked = drafting.handle(session, PleatEdge{panel, rect.top()});
+    REQUIRE(clicked.setPleats.has_value());
+    EXPECT((clicked.setPleats->hips.starts_with("No hips are measured") && asNumber(session.document().get(clicked.setPleats->layer).hipDown) == 18.0), "with no avatar: a guess, and the card says so");
+}

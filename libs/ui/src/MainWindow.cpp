@@ -316,6 +316,11 @@ void MainWindow::showMeshCounts() {
     attributes_->showMesh(counts);
 }
 
+void MainWindow::showProblem(const session::Problem& problem) {
+    problemShownAt_ = session_.editor().version();
+    table_->showProblem(problem);
+}
+
 bool MainWindow::answer(const std::expected<void, std::string>& done, ValueField* field, const QElapsedTimer* since) {
     if (!done) {
         const QString why = QString::fromStdString(done.error());
@@ -323,6 +328,7 @@ bool MainWindow::answer(const std::expected<void, std::string>& done, ValueField
         const QPointer<ValueField> marked = field;
         refresh();  // first: showing a field takes its mark off
         if (marked) marked->refuse(why);
+        else if (const std::optional<session::Problem> where = session_.problem()) showProblem(*where);  // the field shows its own
         return false;
     }
     if (helpLine() != pausedHint) say({});  // a drag's next step leaves that said
@@ -334,6 +340,7 @@ bool MainWindow::answer(const std::expected<void, std::string>& done, ValueField
 void MainWindow::refresh() {
     const Raised showing(refreshing_);
     const Document& doc = session_.document();
+    if (problemShownAt_ != session_.editor().version()) table_->clearProblem();  // a change since: it is over
     if (!gesturing_) closeTypingIfOver();  // (a gesture that took the length away opens the bar again on another)
     const Result& shapes = session_.editor().shapes();
     // Undo or redo of another avatar ends the cloth, or brings back the one that hung on it: it stands still then.
@@ -432,6 +439,7 @@ void MainWindow::on(const session::Gesture& gesture) {
     const session::Outcome done = drafting_.handle(session_, gesture);
     if (!done.notice.empty()) say(QString::fromStdString(done.notice), done.refused);
     else if ((std::holds_alternative<session::MoveCorner>(gesture) || std::holds_alternative<session::MovePanel>(gesture)) && helpLine() != pausedHint) say({});
+    if (done.refused && done.problem) showProblem(*done.problem);
     shelf_->setTool(drafting_.tool);  // a drawing tool that has done its work is back to Select
     refresh();
     frameTimes_.took(session::FrameTimes::Work::Change, static_cast<double>(took.nsecsElapsed()) / 1e6);
@@ -463,6 +471,7 @@ void MainWindow::on(const session::Gesture& gesture) {
                                              .depth = text(pleats.depth, Unit::Length),
                                              .hipDown = text(pleats.hipDown, Unit::Length),
                                              .hipWidth = text(pleats.hipWidth, Unit::Length),
+                                             .hips = QString::fromStdString(done.setPleats->hips),
                                              .kind = pleats.kind});
     } else if ((lengthGesture && !table_->lengthEditor()) || std::holds_alternative<session::NameLength>(gesture) || std::holds_alternative<session::PleatEdge>(gesture)) {
         drafting_.commitTyping(session_);  // nothing to type, name or set: the gesture was refused, or has nothing to say

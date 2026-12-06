@@ -23,6 +23,7 @@
 #include "twintailor/core/Drawing.h"
 #include "twintailor/core/Fields.h"
 #include "twintailor/core/Math.h"
+#include "twintailor/session/Problem.h"
 #include "twintailor/session/Session.h"
 #include "twintailor/session/Tools.h"
 
@@ -320,6 +321,9 @@ using Gesture = std::variant<SelectPanel, MovePanel, MoveCorner, MoveHandle, Dra
 struct Outcome {
     std::string notice{};       // empty: nothing to say
     bool refused = false;       // the notice says why nothing changed
+    // When refused: where the trouble is, for the window to say beside it. The edge or corner the gesture was on
+    // when it has one, else what the layer that broke works on.
+    std::optional<Problem> problem{};
     struct LengthField {        // EditLength: the field that is this edge's length
         OpId operation;
         FieldId field;
@@ -350,6 +354,7 @@ struct Outcome {
         FieldId depth;
         FieldId hipDown;        // how far down the hip line is, and how wide the panel is there
         FieldId hipWidth;
+        std::string hips{};     // what the avatar's tapes say of the hips, or that they say nothing: what the hip line was fitted to
     };
     std::optional<PleatsField> setPleats{};
 };

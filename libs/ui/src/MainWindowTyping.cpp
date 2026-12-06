@@ -98,7 +98,10 @@ void MainWindow::setPleats(FieldId id, const QString& text) {
         return;
     }
     const auto done = session_.run(drafting_.typingIn(session_), session::SetField{session::OperationField{layer, id}, std::get<Expr>(parsed)});
-    card.showProblem(done ? QString() : QString::fromStdString(done.error()));  // refused: the pleats are as they were
+    // Refused: the pleats are as they were, and the card says why by the number to change (the one typed, where
+    // no other mends it).
+    const std::optional<session::Problem> where = done ? std::nullopt : session_.problem();
+    card.showProblem(done ? QString() : QString::fromStdString(done.error()), where && where->field ? where->field : std::optional<FieldId>(id));
     if (done) refresh();
 }
 
@@ -107,7 +110,8 @@ void MainWindow::setPleatKind(Pleats::Kind kind) {
     if (!card.what() || !session_.document().contains(card.what()->layer)) return;
     const OpRef<Pleats> layer = card.what()->layer;
     const auto done = session_.run(drafting_.typingIn(session_), session::SetPleatKind{layer, kind});
-    card.showProblem(done ? QString() : QString::fromStdString(done.error()));
+    const std::optional<session::Problem> where = done ? std::nullopt : session_.problem();
+    card.showProblem(done ? QString() : QString::fromStdString(done.error()), where ? where->field : std::nullopt);
     card.showKind(session_.document().get(layer).kind);  // a kind that was refused goes back to the one they have
     if (done) refresh();
 }

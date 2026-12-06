@@ -7692,7 +7692,7 @@ TEST_CASE("the Pleats tool pleats the edge clicked; its card on the table sets t
     card.countField()->setText("12");
     card.depthField()->setText("3 cm");
     EXPECT_NEAR(top(), 105.0, "the pleats change as they are typed: 33 cm with 12 pleats hiding 6 cm each is 105 cm of cloth");
-    EXPECT((card.hipDownField()->text() == "0 cm" && card.hipWidthField()->text() == "33 cm"), "no hip line yet, and the width there guessed as the edge's");
+    EXPECT((card.hipDownField()->text() == "18 cm" && card.hipWidthField()->text() == "49 cm"), "a hip line that works: 18 cm below, where each pleat is half as deep as at the edge");
     // Fitted to hips 18 cm down, 45 cm wide there: each pleat hides (105 - 45) / 12 = 5 cm there, 2.5 cm deep.
     card.hipDownField()->setText("18 cm");
     card.hipWidthField()->setText("45 cm");
@@ -7734,6 +7734,142 @@ TEST_CASE("the Pleats tool pleats the edge clicked; its card on the table sets t
     REQUIRE(kind != nullptr);
     emit kind->activated(2);
     EXPECT((w.doc().get(OpRef<Pleats>(w.doc().operations(front).back())).kind == Pleats::Kind::Box), "the Attribute Editor makes them box pleats too");
+}
+
+// #348
+TEST_CASE("the Pleats card says the hips in words, takes a hip line that works, and draws it stronger while a hips number is pointed at", "[qt]")
+{
+    Window w;
+    Document doc;
+    const PanelId front = doc.add(Panel{.name = "front"});
+    const OpRef<Rect> rect = doc.add(front, Rect{.width = 33_cm, .height = 45_cm});
+    w.window.open(std::move(doc), "pleats");
+    w.window.tick();
+    TableView* table = w.window.table();
+    table->setGridShown(false);
+    PleatsCard& card = *table->pleatsCard();
+    w.window.shelf()->action(Tool::Pleats)->trigger();
+    click(table, table->toScreen({16.5, 45}));
+    settle(w);
+    REQUIRE(card.what().has_value());
+    EXPECT((card.hipDownField()->text() == "18 cm" && card.hipWidthField()->text() == "49 cm"), "a hip line that works, with no hips measured: 18 cm below the edge, 49 cm wide folded");
+    const auto words = [&](const char* name) { return card.findChild<QLabel*>(name); };
+    REQUIRE((words("pleatsHipCaption") != nullptr && words("pleatsHipNote") != nullptr));
+    EXPECT((words("pleatsHipCaption")->text() == "Hips" && words("pleatsHipNote")->isVisibleTo(&card) && words("pleatsHipNote")->text().startsWith("No hips are measured")),
+           "the numbers are the hips, and the card says that they are a guess");
+    const std::vector<HipLine> hips = hipLinesOf(w.window.session().editor().shapes()[front]);
+    REQUIRE(hips.size() == 1);
+
+    // Teal pixels in a band across the hip line's middle: a thin dashed line has few, a thick one many.
+    const auto teal = [&] {
+        const QImage picture = table->grab().toImage();
+        const QPointF middle = table->toScreen((hips[0].from + hips[0].to) * 0.5);
+        int count = 0;
+        for (int y = -4; y <= 4; ++y)
+            for (int x = -40; x <= 40; ++x) {
+                const QColor c = pixelAt(picture, middle + QPointF(x, y));
+                count += c.green() > 140 && c.blue() > 130 && c.red() < 110;
+            }
+        return count;
+    };
+    const int thin = teal();
+    EXPECT(!card.hipPointed(), "a hips number is not pointed at yet");
+    w.window.activateWindow();
+    card.hipDownField()->setFocus();
+    QApplication::processEvents();
+    QApplication::processEvents();
+    EXPECT(card.hipPointed(), "typing in the hips number points at it");
+    EXPECT_NEAR((teal() > thin * 2 ? 1.0 : 0.0), (1.0), "and the table draws the hip line thick and whole");
+    card.countField()->setFocus();
+    QApplication::processEvents();
+    QApplication::processEvents();
+    EXPECT((!card.hipPointed() && teal() <= thin + 2), "and thin again when it is let go");
+}
+
+// #348, #347
+TEST_CASE("a pleat number that cannot be used is said under its row on the Pleats card and outlined, and a kind that cannot fit stays as it was", "[qt]")
+{
+    Window w;
+    Document doc;
+    const PanelId front = doc.add(Panel{.name = "front"});
+    doc.add(front, Rect{.width = 33_cm, .height = 45_cm});
+    w.window.open(std::move(doc), "pleats");
+    w.window.tick();
+    TableView* table = w.window.table();
+    PleatsCard& card = *table->pleatsCard();
+    w.window.shelf()->action(Tool::Pleats)->trigger();
+    click(table, table->toScreen({16.5, 45}));
+    settle(w);
+    REQUIRE(card.what().has_value());
+    const auto said = [&](const char* name) { return card.findChild<QLabel*>(name)->isVisibleTo(&card); };
+    const auto outlined = [&](ValueField* field) { return field->parentWidget()->property("problem").toBool(); };
+    const OpRef<Pleats> layer = card.what()->layer;
+
+    card.depthField()->setText("3 cm");
+    card.kindButton(Pleats::Kind::Box)->click();
+    EXPECT((w.doc().get(layer).kind == Pleats::Kind::TowardsEnd && card.kindButton(Pleats::Kind::TowardsEnd)->isChecked()), "boxes 6 cm wide in 4.1 cm of room: the kind stays as it was");
+    EXPECT((said("pleatsProblem") && !said("pleatsHipProblem") && outlined(card.depthField()) && !outlined(card.hipWidthField())),
+           "and it is said under the count and depth, with the depth outlined: the number to change");
+    EXPECT((card.problem().contains("make the depth 1 to 1.5 cm") && card.problem().contains("Box pleats 3 cm deep do not fit")), "with what to change it to");
+    card.depthField()->setText("2 cm");
+    EXPECT((card.problem().isEmpty() && !outlined(card.depthField())), "typing a depth that works takes it away");
+
+    card.hipWidthField()->setText("120 cm");
+    EXPECT((said("pleatsHipProblem") && !said("pleatsProblem") && outlined(card.hipWidthField()) && !outlined(card.depthField())),
+           "a hip width more than the cloth is said under the hips, with it outlined");
+    card.hipDownField()->setText("60 cm");
+    EXPECT((outlined(card.hipDownField()) && !outlined(card.hipWidthField())), "and a hip line past the hem outlines how far below the edge it is");
+    card.hipDownField()->setText("18 cm");
+    EXPECT(card.problem().isEmpty(), "back to a hip line that works");
+    // The words are a part of the card: a click on them keeps the card open.
+    card.hipWidthField()->setText("120 cm");
+    QLabel* line = card.findChild<QLabel*>("pleatsHipProblem");
+    const QPointF inside = line->rect().center();
+    send(line, QEvent::MouseButtonPress, inside, Qt::LeftButton, Qt::LeftButton, {});
+    send(line, QEvent::MouseButtonRelease, inside, Qt::LeftButton, Qt::NoButton, {});
+    EXPECT((card.isVisible() && w.window.selectedPanels() == std::vector<PanelId>{front}), "a click on the problem keeps the card open and the panel chosen");
+}
+
+// #347
+TEST_CASE("a refused change is said on the table beside what it is about, until the next change, and a click on it stays on it", "[qt]")
+{
+    Window w;
+    Document doc;
+    const PanelId disc = doc.add(Panel{.name = "disc"});
+    const OpRef<Circle> circle = doc.add(disc, Circle{.radius = 10_cm});
+    w.window.open(std::move(doc), "disc");
+    w.window.tick();
+    TableView* table = w.window.table();
+    w.window.select(disc);
+    settle(w);
+    ProblemNote* note = table->problemNote();
+    REQUIRE(note != nullptr);
+    EXPECT(!note->isVisible(), "nothing is said at first");
+
+    emit table->gestured(session::PleatEdge{disc, circle.arc()});
+    settle(w);
+    EXPECT((note->isVisible() && note->sentence().contains("straight edge") && w.window.helpLine().contains("straight edge")), "a refusal is said on the table, and in the help line too");
+    const Pattern& shape = w.window.session().editor().shapes()[disc];
+    const QPointF edge = table->toScreen(midpoint(shape, shape.edge(circle.arc())) + w.doc().get(disc).at);
+    EXPECT(note->geometry().adjusted(-60, -60, 60, 60).contains(edge.toPoint()), "beside the edge it is about");
+
+    for (QWidget* part : {static_cast<QWidget*>(note), static_cast<QWidget*>(note->findChild<QLabel*>("problemWords"))}) {
+        const QPointF inside = part->rect().center();
+        send(part, QEvent::MouseButtonPress, inside, Qt::LeftButton, Qt::LeftButton, {});
+        send(part, QEvent::MouseButtonRelease, inside, Qt::LeftButton, Qt::NoButton, {});
+    }
+    EXPECT((note->isVisible() && w.window.selectedPanels() == std::vector<PanelId>{disc}), "a click on it keeps it, and the panel chosen: it does not fall through to the empty table");
+
+    emit table->gestured(session::MovePanel{disc, {20.0, 5.0}, session::DragPhase::Begin});
+    emit table->gestured(session::MovePanel{disc, {20.0, 5.0}, session::DragPhase::End});
+    settle(w);
+    EXPECT(!note->isVisible(), "the next change takes it away");
+
+    emit table->gestured(session::PleatEdge{disc, circle.arc()});
+    settle(w);
+    REQUIRE(note->isVisible());
+    note->findChild<QToolButton*>("problemClose")->click();
+    EXPECT(!note->isVisible(), "or its ✕");
 }
 
 TEST_CASE("a pleated panel split along a plain line down a pleat's inner fold: each piece shows only its own side of the pleats", "[qt]")
@@ -7808,7 +7944,7 @@ TEST_CASE("a pleat kind that is refused leaves the Kind list on the kind the ple
     settle(w);
     EXPECT((std::get<Pleats>(w.doc().get(pleats)).kind == Pleats::Kind::TowardsEnd), "12 box pleats 3 cm deep do not fit the sample's 36 cm: refused");
     EXPECT((kindList()->currentIndex() == static_cast<int>(Pleats::Kind::TowardsEnd)), "and the Kind list shows the knife pleats the skirt still has");
-    EXPECT((w.window.helpLine().contains("make them 0.9 to 1 cm deep")), "the help line says which depths fit box pleats");
+    EXPECT((w.window.helpLine().contains("make the depth 0.9 to 1 cm")), "the help line says which depths fit box pleats");
 
     QWidget* card = w.window.attributes()->findChild<QWidget*>(QString("layer%1").arg(pleats.value));
     REQUIRE(card != nullptr);

@@ -25,6 +25,7 @@ twintailor_library(ui
         src/LengthCard.cpp
         src/NameCard.cpp
         src/PleatsCard.cpp
+        src/ProblemNote.cpp
         src/Lists.cpp
         src/MainWindow.cpp
         src/MainWindowAvatar.cpp
@@ -54,6 +55,7 @@ twintailor_library(ui
         include/twintailor/ui/LengthCard.h
         include/twintailor/ui/NameCard.h
         include/twintailor/ui/PleatsCard.h
+        include/twintailor/ui/ProblemNote.h
         include/twintailor/ui/MainWindow.h
         include/twintailor/ui/Outliner.h
         include/twintailor/ui/ParametersPanel.h

@@ -19,10 +19,12 @@
 namespace twintailor {
 
 // Something that could not be computed, and where: a parameter (bad or
-// circular formula) or an operation.
+// circular formula) or an operation, and when one number of that operation
+// mends it, which (its position in fields()).
 struct Error {
     std::variant<Param, OpId> where;
     std::string message;
+    std::optional<FieldId> field{};
 };
 
 struct ParameterValue {

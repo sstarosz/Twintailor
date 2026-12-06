@@ -6,6 +6,7 @@
 #include <QKeyEvent>
 #include <QLabel>
 #include <QSignalBlocker>
+#include <QStyle>
 #include <QTimer>
 #include <QToolButton>
 #include <QVBoxLayout>
@@ -28,6 +29,8 @@ PleatsCard::PleatsCard(QWidget* parent) : QFrame(parent) {
         "#pleatsCard { background: transparent; }"
         "#pleatsCaption { color: %3; }"
         "#pleatsHipCaption { color: %9; padding: 0 4px; }"
+        "#pleatsHipNote { color: %3; padding: 0 4px; }"
+        "#pleatsCard QFrame#pleatsNumber[problem=\"true\"] { border: 2px solid %8; }"
         "#pleatsCard QFrame#pleatsNumber { background: %4; border: 1px solid %6; border-radius: 6px; }"
         "#pleatsNumber QLineEdit { background: transparent; color: %5; border: 0; padding: 5px 2px 5px 8px; font-size: 15px; font-weight: 500; selection-background-color: %6; selection-color: %4; }"
         "#pleatsNumber QLabel { color: %3; padding-right: 8px; }"
@@ -35,7 +38,7 @@ PleatsCard::PleatsCard(QWidget* parent) : QFrame(parent) {
         "#pleatsCard QToolButton:checked { background: %7; color: %6; border-color: %6; }"
         "#pleatsCard QToolButton#pleatsApply { background: %7; color: %6; border-color: %6; }"
         "#pleatsCard QToolButton:disabled { color: %3; border-color: %2; background: %1; }"
-        "#pleatsProblem { color: %8; background: %1; border-radius: 4px; padding: 3px 8px; }")
+        "#pleatsProblem, #pleatsHipProblem { color: %8; background: %1; border-radius: 4px; padding: 3px 8px; }")
                       .arg(theme::panel.name(), theme::cardEdgeOpen.name(), theme::quiet.name(), theme::field.name(), theme::text.name(), theme::selected.name(),
                            theme::chosenFill.name(), theme::error.name(), theme::formula.name()));
 
@@ -69,6 +72,7 @@ PleatsCard::PleatsCard(QWidget* parent) : QFrame(parent) {
         inside->addWidget(field, 1);
         inside->addWidget(new QLabel(word, frame));
         frame->setMinimumWidth(100);
+        frame->installEventFilter(this);  // pointed at: the hips draw stronger on the table
         row->addWidget(frame, 1);
         return field;
     };
@@ -111,24 +115,34 @@ PleatsCard::PleatsCard(QWidget* parent) : QFrame(parent) {
     bar->addWidget(apply_);
     bar->addWidget(cancel_);
     column->addLayout(bar);
+    const auto problemLine = [&](const char* name) {
+        auto* line = new QLabel(this);
+        line->setObjectName(name);
+        line->setAlignment(Qt::AlignHCenter);
+        line->setWordWrap(true);
+        line->hide();
+        column->addWidget(line);
+        return line;
+    };
+    problem_ = problemLine("pleatsProblem");
     auto* hips = new QHBoxLayout;
     hips->setSpacing(6);
-    auto* hipCaption = new QLabel("Hip line", this);
+    auto* hipCaption = new QLabel("Hips", this);
     hipCaption->setObjectName("pleatsHipCaption");
     hipCaption->setToolTip("For a skirt: the pleats fit the hips. They get shallower from the pleated edge down to the hip line, "
                            "so the panel is as wide there as the hips need, and stay pressed shut below it.\nThe table draws it in teal.");
     hips->addWidget(hipCaption);
-    hipDown_ = number(hips, Unit::Length, "down", "pleatsHipDown",
-                      "How far down from the pleated edge the hip line is.\n0 cm: no hip line, and the pleats open towards the other side.");
-    hipWidth_ = number(hips, Unit::Length, "wide folded", "pleatsHipWidth",
-                       "How wide the panel is at the hip line with its pleats folded: for a skirt of two panels, half the hips.");
+    hipDown_ = number(hips, Unit::Length, "below the edge", "pleatsHipDown",
+                      "How far below the pleated edge the hips are: where the hip line is, drawn on the table.\n0 cm: no hip line, and the pleats open towards the other side.");
+    hipWidth_ = number(hips, Unit::Length, "wide, folded", "pleatsHipWidth",
+                       "How wide the panel is at the hip line with its pleats folded: for a skirt of two panels, half the hips round.");
     column->addLayout(hips);
-    problem_ = new QLabel(this);
-    problem_->setObjectName("pleatsProblem");
-    problem_->setAlignment(Qt::AlignHCenter);
-    problem_->setWordWrap(true);
-    problem_->hide();
-    column->addWidget(problem_);
+    hipNote_ = new QLabel(this);
+    hipNote_->setObjectName("pleatsHipNote");
+    hipNote_->setWordWrap(true);
+    hipNote_->setAlignment(Qt::AlignHCenter);
+    column->addWidget(hipNote_);
+    hipProblem_ = problemLine("pleatsHipProblem");
 
     connect(count_, &QLineEdit::textChanged, this, [this](const QString& text) {
         if (what_) emit edited(what_->count, text);
@@ -160,6 +174,9 @@ void PleatsCard::open(const session::Outcome::PleatsField& what, const Shown& sh
         hipDown_->setText(shown.hipDown);
         hipWidth_->setText(shown.hipWidth);
     }
+    hipNote_->setText(shown.hips);
+    hipNote_->setVisible(!shown.hips.isEmpty());
+    hover_ = focus_ = false;
     kindButton(Pleats::Kind::TowardsEnd)->setText(shown.towardsEnd);
     kindButton(Pleats::Kind::TowardsStart)->setText(shown.towardsStart);
     showKind(shown.kind);
@@ -174,21 +191,49 @@ void PleatsCard::open(const session::Outcome::PleatsField& what, const Shown& sh
 void PleatsCard::dismiss() {
     what_.reset();
     hide();
+    if (hover_ || focus_) {
+        hover_ = focus_ = false;
+        emit hipPointedChanged(false);
+    }
 }
 
-void PleatsCard::showProblem(const QString& problem) {
-    problem_->setText(problem);
-    problem_->setVisible(!problem.isEmpty());
+QWidget* PleatsCard::frameOf(FieldId field) const {
+    if (!what_) return nullptr;
+    if (field == what_->count) return count_->parentWidget();
+    if (field == what_->depth) return depth_->parentWidget();
+    if (field == what_->hipDown) return hipDown_->parentWidget();
+    if (field == what_->hipWidth) return hipWidth_->parentWidget();
+    return nullptr;
+}
+
+void PleatsCard::showProblem(const QString& problem, std::optional<FieldId> field) {
+    for (const ValueField* const number : {count_, depth_, hipDown_, hipWidth_}) {
+        QWidget* frame = number->parentWidget();
+        frame->setProperty("problem", false);
+        frame->style()->unpolish(frame);
+        frame->style()->polish(frame);
+    }
+    const bool aboutHips = what_ && field && (*field == what_->hipDown || *field == what_->hipWidth);
+    QLabel* line = aboutHips ? hipProblem_ : problem_;
+    (aboutHips ? problem_ : hipProblem_)->hide();
+    line->setText(problem);
+    line->setVisible(!problem.isEmpty());
+    if (!problem.isEmpty() && field)
+        if (QWidget* frame = frameOf(*field)) {
+            frame->setProperty("problem", true);
+            frame->style()->unpolish(frame);
+            frame->style()->polish(frame);
+        }
     apply_->setEnabled(problem.isEmpty());
     adjustSize();
 }
 
-QString PleatsCard::problem() const { return problem_->text(); }
+QString PleatsCard::problem() const { return problem_->isVisible() ? problem_->text() : hipProblem_->isVisible() ? hipProblem_->text() : QString(); }
 
 void PleatsCard::showKind(Pleats::Kind kind) const { kindButton(kind)->setChecked(true); }
 
 void PleatsCard::keep() {
-    if (!what_ || !problem_->text().isEmpty()) return;  // what is typed does not work yet: it stays
+    if (!what_ || !problem().isEmpty()) return;  // what is typed does not work yet: it stays
     if (parentWidget()) parentWidget()->setFocus();
     dismiss();
     emit kept();
@@ -209,7 +254,18 @@ void PleatsCard::cancel() {
 
 void PleatsCard::wheelEvent(QWheelEvent* event) { event->accept(); }
 
+void PleatsCard::pointedAt() {
+    const bool was = hover_ || focus_;
+    const auto over = [](const QWidget* frame) { return frame->underMouse(); };
+    hover_ = over(hipDown_->parentWidget()) || over(hipWidth_->parentWidget());
+    focus_ = hipDown_->hasFocus() || hipWidth_->hasFocus();
+    if ((hover_ || focus_) != was) emit hipPointedChanged(hover_ || focus_);
+}
+
 bool PleatsCard::eventFilter(QObject* watched, QEvent* event) {
+    const bool aHipNumber = watched == hipDown_ || watched == hipWidth_ || watched == hipDown_->parentWidget() || watched == hipWidth_->parentWidget();
+    if (aHipNumber && (event->type() == QEvent::Enter || event->type() == QEvent::Leave || event->type() == QEvent::FocusIn || event->type() == QEvent::FocusOut))
+        QTimer::singleShot(0, this, &PleatsCard::pointedAt);  // asked once the mouse or the focus has settled
     const bool aField = watched == count_ || watched == depth_ || watched == hipDown_ || watched == hipWidth_;
     // Enter and Escape are the card's, not the field's: the field would close itself.
     if (aField && event->type() == QEvent::KeyPress) {

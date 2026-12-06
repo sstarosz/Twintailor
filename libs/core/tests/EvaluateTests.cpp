@@ -1563,12 +1563,12 @@ TEST_CASE("a hip line fits pleats to the hips: shallower there, and as deep from
         return false;
     };
     doc.set(pleats, &Pleats::hipWidth, Expr(120_cm));
-    EXPECT((problem("more than the cloth")), "the hips cannot be wider than the cloth");
+    EXPECT((problem("more than the 108 cm of cloth")), "the hips cannot be wider than the cloth");
     doc.set(pleats, &Pleats::hipWidth, Expr(0_cm));
     EXPECT((problem("width at the hip")), "a hip line needs its width");
     doc.set(pleats, &Pleats::hipWidth, Expr(50_cm));
     doc.set(pleats, &Pleats::hipDown, Expr(50_cm));
-    EXPECT((problem("further across")), "nor can it lie past the hem");
+    EXPECT((problem("reaches only")), "nor can it lie past the hem");
 }
 
 TEST_CASE("a box pleat is two knife pleats laid away from each other, with a box between them")
@@ -1625,27 +1625,27 @@ TEST_CASE("a problem the depth can mend says which depths fit, and they do")
             if (error.where == decltype(error.where)(pleats)) return error.message;
         return std::string();
     };
-    EXPECT((problem().find("make them 0.9 to 1 cm deep") != std::string::npos), "12 box pleats 3 cm deep do not fit, and the problem says 0.9 to 1 cm do");
+    EXPECT((problem().find("make the depth 0.9 to 1 cm") != std::string::npos), "12 box pleats 3 cm deep do not fit, and the problem says 0.9 to 1 cm do");
     for (const double depth : {0.9, 1.0}) {
         doc.set(pleats, &Pleats::depth, Expr(depth));
         EXPECT((problem().empty()), std::format("box pleats {} cm deep fit", depth));
     }
     for (const double depth : {0.8, 1.1}) {
         doc.set(pleats, &Pleats::depth, Expr(depth));
-        EXPECT((problem().find("make them 0.9 to 1 cm deep") != std::string::npos), std::format("{} cm do not, and say so", depth));
+        EXPECT((problem().find("make the depth 0.9 to 1 cm") != std::string::npos), std::format("{} cm do not, and say so", depth));
     }
 
     doc.set(pleats, &Pleats::kind, Pleats::Kind::TowardsEnd);
     doc.set(pleats, &Pleats::count, Expr(6.0));
     doc.set(pleats, &Pleats::depth, Expr(1.2));
-    EXPECT((problem().find("make it less than 50.4 cm, or make them at least 1.6 cm deep") != std::string::npos), "6 knife pleats 1.2 cm deep are too little cloth for the hips: at least 1.6 cm");
+    EXPECT((problem().find("Make it less than 50.4 cm, or make the depth at least 1.6 cm") != std::string::npos), "6 knife pleats 1.2 cm deep are too little cloth for the hips: at least 1.6 cm");
     doc.set(pleats, &Pleats::depth, Expr(1.6));
     EXPECT((problem().empty()), "and 1.6 cm fits");
 
     doc.set(pleats, &Pleats::kind, Pleats::Kind::Box);
     doc.set(pleats, &Pleats::count, Expr(30.0));
     doc.set(pleats, &Pleats::depth, Expr(1.0));
-    EXPECT((problem().find("no depth fits so many pleats here: make them fewer") != std::string::npos), "30 box pleats on 36 cm fit no depth");
+    EXPECT((problem().find("make the pleats fewer: no depth fits so many here") != std::string::npos), "30 box pleats on 36 cm fit no depth");
 }
 
 TEST_CASE("pleats that cannot be made say why, and change nothing")
@@ -1664,7 +1664,7 @@ TEST_CASE("pleats that cannot be made say why, and change nothing")
     doc.set(half, &Pleats::count, Expr(2.0));
     doc.set(half, &Pleats::kind, Pleats::Kind::Box);
     doc.set(half, &Pleats::depth, Expr(6_cm));
-    EXPECT((problem(doc, half, "boxes are wider than the room each pleat has: make them 0.5 to 5.5 cm deep")), "boxes wider than their room, with the depths that fit");
+    EXPECT((problem(doc, half, "Box pleats 6 cm deep do not fit: a box is 12 cm wide and each pleat has 12 cm of room. To fit them, make the depth 0.5 to 5.5 cm")), "boxes wider than their room, with the depths that fit");
     EXPECT_NEAR((evaluate(doc)[panel].length(rect.top())), (24.0), "and the panel stays as it was");
     // A mesh as fine as folds a few millimetres apart takes minutes to drape: the window stopped answering.
     doc.set(half, &Pleats::kind, Pleats::Kind::TowardsEnd);
@@ -1672,11 +1672,11 @@ TEST_CASE("pleats that cannot be made say why, and change nothing")
     EXPECT((problem(doc, half, "at least 0.5 cm deep")), "a pleat is at least 0.5 cm deep");
     doc.set(half, &Pleats::depth, Expr(3_cm));
     doc.set(half, &Pleats::count, Expr(30.0));
-    EXPECT((problem(doc, half, "at least 1 cm must: make the pleats fewer")), "at least 1 cm of cloth shows between two folds");
+    EXPECT((problem(doc, half, "at least 1 cm must. To fit them, make the count 24 or fewer")), "at least 1 cm of cloth shows between two folds");
     doc.set(half, &Pleats::count, Expr(2.0));
     doc.set(half, &Pleats::hipDown, Expr(10_cm));
     doc.set(half, &Pleats::hipWidth, Expr(1.5));
-    EXPECT((problem(doc, half, "at the hip line only 0.75 cm")), "and at the hip line");
+    EXPECT((problem(doc, half, "At the hip line only 0.75 cm")), "and at the hip line");
     doc.set(half, &Pleats::hipWidth, Expr(20_cm));
     EXPECT((!evaluate(doc).failed(half.id)), "wide enough there, it works");
     doc.remove(half);
@@ -1688,6 +1688,35 @@ TEST_CASE("pleats that cannot be made say why, and change nothing")
     EXPECT((problem(doc, acrossCurve, "parallel")), "nor where the side across is curved");
     doc.remove(curved);
     EXPECT((!evaluate(doc).failed(acrossCurve.id)), "with the side straight again, it works");
+}
+
+TEST_CASE("a problem with pleats names the number that mends it")
+{
+    Document doc;
+    const PanelId panel = doc.add(Panel{.name = "skirt"});
+    const OpRef<Rect> rect = doc.add(panel, Rect{.width = 36_cm, .height = 45_cm});
+    const OpRef<Pleats> pleats = doc.add(panel, Pleats{.edge = rect.top(), .count = 6, .depth = 3_cm, .hipDown = 18_cm, .hipWidth = 50_cm});
+    const auto mends = [&]() -> std::optional<FieldId> {
+        for (const Error& error : evaluate(doc).errors)
+            if (error.where == decltype(error.where)(OpId(pleats))) return error.field;
+        return std::nullopt;
+    };
+    const auto labelOf = [&](std::optional<FieldId> field) { return field ? std::string(fields(doc.get(OpId(pleats)))[field->index].label) : std::string("none"); };
+    EXPECT((!mends()), "pleats that work have no problem");
+    doc.set(pleats, &Pleats::hipWidth, Expr(0.0));
+    EXPECT((labelOf(mends()) == "Hip line width"), "a hip line without its width: the width");
+    doc.set(pleats, &Pleats::hipWidth, Expr(120_cm));
+    EXPECT((labelOf(mends()) == "Hip line width"), "a width more than the cloth: the width");
+    doc.set(pleats, &Pleats::hipWidth, Expr(50_cm));
+    doc.set(pleats, &Pleats::hipDown, Expr(60_cm));
+    EXPECT((labelOf(mends()) == "Hip line down"), "a hip line past the hem: how far down it is");
+    doc.set(pleats, &Pleats::hipDown, Expr(18_cm));
+    doc.set(pleats, &Pleats::kind, Pleats::Kind::Box);
+    doc.set(pleats, &Pleats::depth, Expr(3_cm));
+    EXPECT((labelOf(mends()) == "Depth"), "boxes wider than their room: the depth");
+    doc.set(pleats, &Pleats::kind, Pleats::Kind::TowardsEnd);
+    doc.set(pleats, &Pleats::count, Expr(60.0));
+    EXPECT((labelOf(mends()) == "Count"), "knife pleats too close: how many");
 }
 
 TEST_CASE("pleats are mirrored and flipped with their panel, and a cut keeps those still on the outline")

@@ -21,6 +21,7 @@ twintailor_library(session
         src/DrawingCommands.cpp
         src/Editor.cpp
         src/FrameTimes.cpp
+        src/Hips.cpp
         src/LayerCommands.cpp
         src/LengthCommands.cpp
         src/Lengths.cpp

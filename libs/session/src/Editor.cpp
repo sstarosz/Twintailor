@@ -81,15 +81,32 @@ bool worked(const Error& error, const Document& changed, const Document& from, c
 
 // Why a change is refused, in words; empty if it is not. It is when something that worked has a problem
 // after it, or when there are more problems than before.
-std::optional<std::string> refusal(const Result& after, const Document& changed, const Result& before, const Document& from) {
+// The problem of a layer says which of its numbers mends it and which edge or corner it works on, so that a
+// window can show the words beside them.
+Problem problemOf(const Error& error, const Document& changed) {
+    Problem problem{.sentence = inWords(error, changed)};
+    const OpId* const layer = std::get_if<OpId>(&error.where);
+    if (!layer || !changed.contains(*layer)) return problem;
+    problem.panel = changed.panelOf(*layer);
+    problem.layer = *layer;
+    problem.field = error.field;
+    for (const ReferenceField& slot : references(changed.get(*layer))) {
+        if (const EdgeRef* edge = std::get_if<EdgeRef>(&slot.value)) problem.edge = *edge;
+        else if (const CornerRef* corner = std::get_if<CornerRef>(&slot.value)) problem.corner = *corner;
+        if (problem.edge || problem.corner) break;
+    }
+    return problem;
+}
+
+std::optional<Problem> refusal(const Result& after, const Document& changed, const Result& before, const Document& from) {
     for (const Error& error : after.errors)
-        if (worked(error, changed, from, before)) return inWords(error, changed);
+        if (worked(error, changed, from, before)) return problemOf(error, changed);
     if (after.errors.size() <= before.errors.size()) return std::nullopt;
     for (const Error& error : after.errors) {
         const bool known = std::ranges::any_of(before.errors, [&](const Error& old) { return old.where == error.where && old.message == error.message; });
-        if (!known) return inWords(error, changed);
+        if (!known) return problemOf(error, changed);
     }
-    return "it would cause a problem";
+    return Problem{.sentence = "it would cause a problem"};
 }
 
 // The outlines of a document that is to be the one edited; without the memory
@@ -130,19 +147,26 @@ void Editor::takeStep(Document&& left) {
 std::expected<void, std::string> Editor::make(const Document& from, const std::shared_ptr<const Result>& before, const Verb& verb,
                                               ChangeRules rules, bool newStep) try {
     Document next = from;
+    // Said where it is known, until the next change.
+    const auto refused = [this](Problem problem) {
+        std::string sentence = problem.sentence;
+        problem_ = std::move(problem);
+        problemAt_ = version_;
+        return std::unexpected(std::move(sentence));
+    };
     try {
-        if (std::expected<void, std::string> done = verb(next, *before); !done) return done;
+        if (std::expected<void, std::string> done = verb(next, *before); !done) return refused(Problem{.sentence = std::move(done.error())});
     } catch (const std::bad_alloc&) {
         throw;
     } catch (const std::exception& problem) {
-        return std::unexpected(std::string(problem.what()));
+        return refused(Problem{.sentence = problem.what()});
     }
     std::shared_ptr<const Result> shapes = before;
     if (rules.touches == Touches::Shapes || (rules.touches == Touches::Measurements && usedMeasurementChanged(*before, next))) {
         shapes = std::make_shared<const Result>(evaluate(next));
-        if (shapes->outOfMemory) return std::unexpected(noMemory);  // whatever the rules: there are no outlines
+        if (shapes->outOfMemory) return refused(Problem{.sentence = noMemory});  // whatever the rules: there are no outlines
         if (rules.ifItBreaks == IfItBreaks::Refuse)
-            if (std::optional<std::string> why = refusal(*shapes, next, *before, from)) return std::unexpected(std::move(*why));
+            if (std::optional<Problem> why = refusal(*shapes, next, *before, from)) return refused(std::move(*why));
         if (rules.grows != Grows::WhereDragged) keepSeamsInPlace(next, *before, *shapes, rules.grows);
     }
     placeNewPanels(next, *shapes);

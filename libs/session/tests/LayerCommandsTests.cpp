@@ -159,5 +159,17 @@ TEST_CASE("which way pleats turn is set by a command; box pleats wider than thei
     REQUIRE(editor.run(SetPleatKind{pleats, Pleats::Kind::TowardsEnd}));
     REQUIRE(editor.run(SetField{OperationField{pleats, FieldId{1}}, Expr(4_cm)}));
     const auto refused = editor.run(SetPleatKind{pleats, Pleats::Kind::Box});
-    EXPECT((!refused && refused.error().find("make them 0.5 to 2.5 cm deep") != std::string::npos && editor.document().get(pleats).kind == Pleats::Kind::TowardsEnd), "boxes 8 cm wide in 6 cm of room are refused, saying which depths fit");
+    EXPECT((!refused && refused.error().find("make the depth 0.5 to 2.5 cm") != std::string::npos && editor.document().get(pleats).kind == Pleats::Kind::TowardsEnd), "boxes 8 cm wide in 6 cm of room are refused, saying which depths fit");
+    const std::optional<Problem> where = editor.problem();
+    REQUIRE(where.has_value());
+    EXPECT((where->layer == OpId(pleats) && where->field == FieldId{1} && where->edge == EdgeRef(rect.top()) && where->panel == panel && where->sentence == refused.error()),
+           "and where: the depth of those pleats, on their edge");
+    REQUIRE(editor.run(SetField{OperationField{pleats, FieldId{1}}, Expr(2_cm)}));
+    EXPECT(!editor.problem(), "the next change takes the problem away");
+    EXPECT(editor.run(SetPleatKind{pleats, Pleats::Kind::Box}).has_value(), "boxes 4 cm wide fit in 6 cm of room");
+    editor.undo();
+    const auto again = editor.run(SetField{OperationField{pleats, FieldId{1}}, Expr(0.2_cm)});
+    EXPECT((!again && editor.problem() && editor.problem()->field == FieldId{1}), "a depth that is too little names the depth too");
+    editor.undo();
+    EXPECT(!editor.problem(), "an undo takes it away too");
 }

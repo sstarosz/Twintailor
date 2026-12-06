@@ -36,6 +36,7 @@
 #include "twintailor/core/Document.h"
 #include "twintailor/core/Evaluate.h"
 #include "twintailor/session/Commands.h"
+#include "twintailor/session/Problem.h"
 
 namespace twintailor::session {
 
@@ -52,6 +53,8 @@ public:
     std::uint64_t shapesVersion() const { return shapesVersion_; }
     // Goes up with every change, undo and redo.
     std::uint64_t version() const { return version_; }
+    // Why the last change was refused and where the trouble is, until the next change, undo or redo.
+    std::optional<Problem> problem() const { return problemAt_ == version_ ? problem_ : std::nullopt; }
     // Which state of the history the document is in: a new number for every
     // new undo step, while undo and redo come back to the numbers they had.
     // What is kept per state (the session keeps the drape) is kept by it.
@@ -185,6 +188,8 @@ private:
     std::uint64_t lastEdit_ = 0;
     std::uint64_t shapesVersion_ = 1;
     std::uint64_t version_ = 1;
+    std::optional<Problem> problem_;
+    std::uint64_t problemAt_ = 0;  // the version it was refused in
     std::uint64_t step_ = 1, lastStep_ = 1;
     // Which document this is: a new number for every change, in an edit or not,
     // while undo and redo come back to the numbers they had.

@@ -466,6 +466,7 @@ void TableView::paintEvent(QPaintEvent*) {
     placeEditor();  // the labels have their places now
     placeNameCard();
     placePleatsCard();
+    placeProblemNote();
     emit painted(static_cast<double>(took.nsecsElapsed()) / 1e6);
 }
 
@@ -491,7 +492,8 @@ void TableView::paintPleats(QPainter& p, const Pattern& pattern, const QPolygonF
     // The hip line, with how wide the panel is there folded.
     for (const HipLine& hips : hipLinesOf(pattern)) {
         const QLineF line(toScreen(hips.from), toScreen(hips.to));
-        p.setPen(QPen(theme::formula, 1.5, Qt::DashDotLine));
+        // Pointed at on the card: the whole line, thick, so that it is seen where the hips are.
+        p.setPen(hipPointed_ ? QPen(theme::formula, 4.0, Qt::SolidLine, Qt::RoundCap) : QPen(theme::formula, 1.5, Qt::DashDotLine));
         p.drawLine(line);
         const QString text = QString::fromStdString("hip line · " + formatValue(hips.folded, Unit::Length) + " folded");
         const QFontMetricsF metrics(p.font());

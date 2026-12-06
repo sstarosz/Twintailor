@@ -653,13 +653,15 @@ Problem mirror(Pattern& pattern, const EdgeRef& axis, OpId mirrorOp) {
     return std::nullopt;
 }
 
-Problem pleat(Pattern& pattern, std::size_t index, int count, double depth, double hipDown, double hipWidth, Pleats::Kind kind, OpId layer) {
+std::optional<Mending> pleat(Pattern& pattern, std::size_t index, int count, double depth, double hipDown, double hipWidth, Pleats::Kind kind, OpId layer) {
+    // The numbers that mend a problem, as describe(Pleats) in Fields.cpp lists them.
+    constexpr FieldId countField{0}, depthField{1}, hipDownField{2}, hipWidthField{3};
     const Edge pleated = pattern.edges[index];
-    if (pleated.seam) return "this edge is the closing slit of a whole ring, which is not an edge of the cloth: pleat another edge";
-    if (pleated.arc || pleated.cubic) return "pleats go on a straight edge: take the curve off this edge, or pleat another";
+    if (pleated.seam) return Mending{"This edge is the closing slit of a whole ring, which is not an edge of the cloth. Pleat another edge."};
+    if (pleated.arc || pleated.cubic) return Mending{"Pleats go on a straight edge. Take the curve off this edge, or pleat another."};
     const Vec2 start = startOf(pattern, pleated), end = endOf(pattern, pleated);
     const double width = length(end - start);
-    if (width < tolerance) return "the edge has no length to pleat";
+    if (width < tolerance) return Mending{"The edge has no length to pleat."};
     const Vec2 along = normalized(end - start);
     const Vec2 inward = leftOf(along);  // a counter-clockwise outline has its inside on the left
 
@@ -692,9 +694,9 @@ Problem pleat(Pattern& pattern, std::size_t index, int count, double depth, doub
     // The cloth needs room for particles between a pleat's lines: folds closer than that would make it
     // fine enough to take minutes to drape.
     constexpr double leastDepth = 0.5, leastShowing = 1.0;  // cm
-    // A problem the depth can mend says which depths pass every check here, with the other numbers as
-    // they are, rounded inwards to a millimetre: finding them by trying is slow, and for box pleats with
-    // a hip line they can be a millimetre or two apart.
+    // What to do about a problem the depth can mend: the depths that pass every check here, with the other
+    // numbers as they are, rounded inwards to a millimetre: finding them by trying is slow, and for box
+    // pleats with a hip line they can be a millimetre or two apart.
     const auto depthsThatFit = [&]() -> std::string {
         const bool box = kind == Pleats::Kind::Box;
         double least = leastDepth, most = std::numeric_limits<double>::infinity();
@@ -706,31 +708,41 @@ Problem pleat(Pattern& pattern, std::size_t index, int count, double depth, doub
         }
         least = std::ceil(least * 10.0 - 1e-9) / 10.0;
         most = std::floor(most * 10.0 + 1e-9) / 10.0;
-        if (least > most) return "no depth fits so many pleats here: make them fewer";
-        if (std::isinf(most)) return std::format("make them at least {:g} cm deep", least);
-        if (least == most) return std::format("make them {:g} cm deep", least);
-        return std::format("make them {:g} to {:g} cm deep", least, most);
+        if (least > most) return "make the pleats fewer: no depth fits so many here";
+        if (std::isinf(most)) return std::format("make the depth at least {:g} cm", least);
+        if (least == most) return std::format("make the depth {:g} cm", least);
+        return std::format("make the depth {:g} to {:g} cm", least, most);
     };
+    // The most pleats that leave `room` of cloth showing between two folds, whole.
+    const auto mostPleats = [&](double room) { return std::max(1.0, std::floor(room / leastShowing + 1e-9)); };
     if (kind == Pleats::Kind::Box && 2.0 * depth >= width / count)
-        return "the boxes are wider than the room each pleat has: " + depthsThatFit();
-    if (hip && hipWidth <= tolerance) return "give the width at the hip line, as wide as the panel is to be there with its pleats folded";
+        return Mending{std::format("Box pleats {:g} cm deep do not fit: a box is {:g} cm wide and each pleat has {:.2g} cm of room. To fit them, {}.", depth, 2.0 * depth,
+                                   width / count, depthsThatFit()),
+                       depthField};
+    if (hip && hipWidth <= tolerance) return Mending{"Give the width at the hip line: how wide the panel is to be there with its pleats folded.", hipWidthField};
     if (hip && hipDepth <= tolerance)
-        return std::format("the width at the hip line is more than the cloth: make it less than {:g} cm, or {}", cloth, depthsThatFit());
+        return Mending{std::format("The width at the hip line is more than the {:g} cm of cloth the pleats leave there. Make it less than {:g} cm, or {}.", cloth, cloth,
+                                   depthsThatFit()),
+                       hipWidthField};
     if (hip && kind == Pleats::Kind::Box && 2.0 * hipDepth >= hipWidth / count)
-        return "at the hip line the boxes are wider than the room each pleat has: make the width at the hip larger, or " + depthsThatFit();
+        return Mending{"At the hip line the boxes are wider than the room each pleat has. Make the width at the hip larger, or " + depthsThatFit() + ".", hipWidthField};
     const std::vector<Insert> atTheHip = hip ? spread(hipWidth, hipDepth) : inserts;
-    if (depth < leastDepth - tolerance) return std::format("a pleat is at least {:g} cm deep: {}", leastDepth, depthsThatFit());
+    if (depth < leastDepth - tolerance) return Mending{std::format("A pleat is at least {:g} cm deep. To fit them, {}.", leastDepth, depthsThatFit()), depthField};
     const auto narrowest = [](const std::vector<Insert>& folds) {
         double least = 1e300;
         for (std::size_t k = 1; k < folds.size(); ++k) least = std::min(least, folds[k].at - folds[k - 1].at);
         return least;
     };
-    if (const double shows = narrowest(inserts); shows < leastShowing - tolerance)
-        return std::format("only {:.2g} cm of cloth shows between two folds, and at least {:g} cm must: {}", shows, leastShowing,
-                           kind == Pleats::Kind::Box ? depthsThatFit() : "make the pleats fewer");
+    if (const double shows = narrowest(inserts); shows < leastShowing - tolerance) {
+        const bool box = kind == Pleats::Kind::Box;
+        return Mending{std::format("Only {:.2g} cm of cloth shows between two folds, and at least {:g} cm must. To fit them, {}.", shows, leastShowing,
+                                   box ? depthsThatFit() : std::format("make the count {:g} or fewer", mostPleats(width))),
+                       box ? depthField : countField};
+    }
     if (const double shows = narrowest(atTheHip); hip && shows < leastShowing - tolerance)
-        return std::format("at the hip line only {:.2g} cm of cloth shows between two folds, and at least {:g} cm must: make the width at the hip larger, or {}",
-                           shows, leastShowing, kind == Pleats::Kind::Box ? depthsThatFit() : "the pleats fewer");
+        return Mending{std::format("At the hip line only {:.2g} cm of cloth shows between two folds, and at least {:g} cm must. Make the width at the hip larger, or {}.", shows,
+                                   leastShowing, kind == Pleats::Kind::Box ? depthsThatFit() : std::format("make the count {:g} or fewer", mostPleats(hipWidth))),
+                       hipWidthField};
 
     // Each pleat's line runs across the panel to a straight side parallel to the edge, and no other edge
     // crosses it: then what lies past it can move along the edge and the outline stays as it was, only wider.
@@ -749,13 +761,14 @@ Problem pleat(Pattern& pattern, std::size_t index, int count, double depth, doub
             const bool parallel = !edge.arc && !edge.cubic && std::abs(cross(normalized(to - from), along)) < 1e-9;
             const double distance = dot(from - place, inward);
             if (!parallel || distance < tolerance || far)
-                return "a pleat's line must run across the panel to a straight side parallel to the pleated edge, crossing no other edge: pleat a rectangle's top, or a side across from a straight one";
+                return Mending{"A pleat's line must run across the panel to a straight side parallel to the pleated edge, crossing no other edge. Pleat a rectangle's top, or an edge with a straight side across from it."};
             far = e;
             reach = distance;
         }
-        if (!reach) return "a pleat's line does not reach across the panel";
+        if (!reach) return Mending{"A pleat's line does not reach across the panel."};
         across[k] = *reach;
-        if (hip && hipDown >= *reach - tolerance) return "the hip line is further across than the panel reaches: put it nearer the pleated edge";
+        if (hip && hipDown >= *reach - tolerance)
+            return Mending{std::format("The hip line is {:g} cm down, and the panel reaches only {:g} cm across. Put it nearer the pleated edge.", hipDown, *reach), hipDownField};
     }
 
     // The cloth goes in from the last pleat to the first, so that each place is still where the edge had it.

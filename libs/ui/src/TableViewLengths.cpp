@@ -196,6 +196,48 @@ void TableView::placePleatsCard() {
     placeBeside(*pleatsCard_, anchor, outward);
 }
 
+void TableView::showProblem(const session::Problem& problem) {
+    problemAbout_.reset();
+    problemNote_->hide();
+    if (!problem.panel || !drawnOf(*problem.panel)) return;
+    problemAbout_ = problem;
+    problemNote_->say(QString::fromStdString(problem.sentence));
+    placeProblemNote();
+    update();
+}
+
+void TableView::clearProblem() {
+    if (!problemAbout_) return;
+    problemAbout_.reset();
+    problemNote_->hide();
+    update();
+}
+
+void TableView::placeProblemNote() {
+    if (!problemAbout_ || !problemNote_->isVisible()) return;
+    const Drawn* d = problemAbout_->panel ? drawnOf(*problemAbout_->panel) : nullptr;
+    if (!d) return;
+    // By the edge's middle, away from its panel; by the corner, above it; else above the panel's outline.
+    QPointF anchor, outward(0, -1);
+    if (problemAbout_->edge && d->pattern.contains(*problemAbout_->edge)) {
+        const Edge& edge = d->pattern.edge(*problemAbout_->edge);
+        anchor = toScreen(midpoint(d->pattern, edge));
+        outward = stepAway(*this, d->pattern, edge);
+    } else if (problemAbout_->corner && d->pattern.contains(*problemAbout_->corner)) {
+        anchor = toScreen(d->pattern.position(*problemAbout_->corner));
+    } else {
+        double top = 1e300, left = 1e300, right = -1e300;
+        for (const Vertex& vertex : d->pattern.vertices) {
+            const QPointF at = toScreen(vertex.position);
+            top = std::min(top, at.y());
+            left = std::min(left, at.x());
+            right = std::max(right, at.x());
+        }
+        anchor = QPointF((left + right) / 2.0, top);
+    }
+    placeBeside(*problemNote_, anchor, outward);
+}
+
 void TableView::placeNameCard() {
     if (!naming_ || !nameCard_->isOpen()) return;
     // Under the label of the edge, where it is painted; where it has none, by the pointer.
