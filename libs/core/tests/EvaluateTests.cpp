@@ -797,6 +797,49 @@ TEST_CASE("a seam whose end is on the piece of an edge a cut took away sews what
     }
 }
 
+TEST_CASE("a seam follows its edge across a split: a side the split takes whole is sewn on the piece that has it, an edge it divides on both pieces, and with the cut off the whole edge again")
+{
+    // A skirt 30 cm wide, its top sewn to a band and its right side to a back; split down its length 7.5 cm from
+    // the right side, the larger part kept and the rest a piece of its own.
+    Document doc;
+    const PanelId skirt = doc.add(Panel{.name = "skirt"});
+    const OpRef<Rect> rect = doc.add(skirt, Rect{.width = 30_cm, .height = 40_cm});
+    const PanelId band = doc.add(Panel{.name = "band"});
+    const OpRef<Rect> bandRect = doc.add(band, Rect{.width = 30_cm, .height = 4_cm});
+    const PanelId back = doc.add(Panel{.name = "back"});
+    const OpRef<Rect> backRect = doc.add(back, Rect{.width = 30_cm, .height = 40_cm});
+    const SeamId waist = doc.add(Seam::between({band, bandRect.bottom()}, {skirt, rect.top()}));
+    const SeamId side = doc.add(Seam::between({skirt, rect.right()}, {back, backRect.left()}));
+    const OpRef<LineBetween> line = doc.add(skirt, LineBetween{.from = rect.topRight(), .fromOffset = {-7.5_cm, 0_cm}, .to = rect.bottomRight(), .toOffset = {-7.5_cm, 0_cm}});
+    const OpRef<Cut> cut = doc.add(skirt, Cut{.along = line.line(), .keep = Cut::Side::Right});
+    const PanelId piece = doc.add(Panel{.name = "piece"});
+    doc.add(piece, Offcut{.of = cut});
+
+    Result r = evaluate(doc);
+    REQUIRE(r.ok());
+    const auto onlyOn = [](const std::vector<SewnPart>& parts, PanelId panel) {
+        return std::ranges::all_of(parts, [&](const SewnPart& part) { return part.edge.panel == panel; });
+    };
+    EXPECT((r[side].sewn() && onlyOn(r[side].partsA, piece) && std::abs(r[side].lengthA - 40.0) < 1e-9), "the side seam goes with the side to the piece");
+    REQUIRE(r[waist].sewn());
+    const std::vector<SewnPart>& top = r[waist].partsB;
+    EXPECT((std::abs(r[waist].lengthB - 30.0) < 1e-9), "the band is sewn to the whole top, both pieces' parts");
+    EXPECT((!top.empty() && top.front().edge.panel == skirt && top.back().edge.panel == piece),
+           "walked as they lie along the top: from its left end, the skirt's part, then the piece's");
+
+    doc.setEnabled(cut.id, false);
+    r = evaluate(doc);
+    EXPECT((r[side].sewn() && onlyOn(r[side].partsA, skirt) && std::abs(r[side].lengthA - 40.0) < 1e-9), "with the cut off, the side seam is on the skirt's side again");
+    EXPECT((r[waist].sewn() && onlyOn(r[waist].partsB, skirt) && std::abs(r[waist].lengthB - 30.0) < 1e-9), "and the band on its whole top");
+
+    // A seam of its own on the piece's part of the top takes it: the band's seam does not sew it too.
+    doc.setEnabled(cut.id, true);
+    const SeamId own = doc.add(Seam::between({band, bandRect.top()}, {piece, rect.top()}));
+    r = evaluate(doc);
+    EXPECT((r[own].sewn() && r[waist].sewn() && onlyOn(r[waist].partsB, skirt) && std::abs(r[waist].lengthB - 22.5) < 1e-9),
+           "a part a seam of its own sews is left to it, and the band's seam sews what the skirt has left");
+}
+
 namespace {
 
 // Whether the parts are these: the same edges, places and ways, and lengths to a hundredth of a millimetre.
@@ -1817,4 +1860,70 @@ TEST_CASE("a layer after the pleats that moves their edge is refused, and says t
     doc.remove(side);
     const OpRef<Curve> top = doc.add(panel, Curve{.edge = rect.top(), .bulge = 2_cm});
     EXPECT((refused(top)), "a curve on the pleated top is refused");
+}
+
+namespace {
+
+// The pleats one layer made, in order along its edge.
+std::vector<Pleat> pleatsOf(const Pattern& pattern, OpId layer) {
+    std::vector<Pleat> made;
+    for (const Pleat& pleat : pattern.pleats)
+        if (pleat.layer == layer) made.push_back(pleat);
+    return made;
+}
+
+bool near(Vec2 a, Vec2 b) { return length(a - b) < 1e-6; }
+
+// How much of an edge shows with its pleats folded, in cm.
+double showing(const Pattern& pattern, const EdgeRef& name) {
+    double hidden = 0.0;
+    for (const EdgeSpan& span : foldedAway(pattern, pattern.edge(name))) hidden += span.to - span.from;
+    return pattern.length(name) * (1.0 - hidden);
+}
+
+} // namespace
+
+TEST_CASE("a panel split along a plain line down a pleat's inner fold leaves the pleat to both pieces, each with the lines on its side, and they fold as the whole did")
+{
+    Document doc;
+    const PanelId whole = doc.add(Panel{.name = "whole"});
+    const OpRef<Rect> rect = doc.add(whole, Rect{.width = 24_cm, .height = 40_cm});
+    const OpRef<Pleats> pleats = doc.add(whole, Pleats{.edge = rect.top(), .count = 4, .depth = 3_cm, .hipDown = 15_cm, .hipWidth = 30_cm});
+    const Result unsplit = evaluate(doc);
+    REQUIRE(unsplit.ok());
+
+    const PanelId left = doc.add(Panel{.name = "left"});
+    const OpRef<Rect> same = doc.add(left, Rect{.width = 24_cm, .height = 40_cm});
+    const OpRef<Pleats> samePleats = doc.add(left, Pleats{.edge = same.top(), .count = 4, .depth = 3_cm, .hipDown = 15_cm, .hipWidth = 30_cm});
+    // Each pleat takes as much of the top, so the second's inner fold is 1.5 / 4 along it; it runs straight down,
+    // the hip line taking as much from either side of it.
+    const OpRef<AddPoint> top = doc.add(left, AddPoint{.at = {same.top(), 1.5 / 4.0}});
+    const OpRef<Line> seam = doc.add(left, Line{.from = top.corner(), .angle = 270_deg});
+    const OpRef<Cut> cut = doc.add(left, Cut{.along = seam.line(), .keep = Cut::Side::Right});
+    const PanelId right = doc.add(Panel{.name = "right"});
+    doc.add(right, Offcut{.of = cut});
+
+    const Result result = evaluate(doc);
+    REQUIRE(result.ok());
+    const std::vector<Pleat> kept = pleatsOf(result[left], samePleats.id), off = pleatsOf(result[right], samePleats.id);
+    EXPECT((kept.size() == 4), "each piece has the four pleats, to fold as the whole does");
+    EXPECT((off.size() == 4), "the offcut too");
+    const auto lines = [](const std::vector<Pleat>& in) {
+        std::size_t count = 0;
+        for (const Pleat& pleat : in) count += static_cast<std::size_t>(std::ranges::count(pleat.lines, true));
+        return count;
+    };
+    EXPECT((lines(kept) + lines(off) == 13), "but only the lines on its side: the twelve, the inner fold the cut runs along in both");
+    EXPECT((kept[1].lines[1] && off[1].lines[1] && std::ranges::count(kept[1].lines, true) == 2 && std::ranges::count(off[1].lines, true) == 2),
+           "the second pleat is cut through, at its inner fold");
+    const PleatLines second = linesOf(pleatsOf(unsplit[whole], pleats.id)[1]);
+    EXPECT((near(linesOf(kept[1]).inner[2], second.inner[2]) && near(linesOf(off[1]).inner[2], second.inner[2])),
+           "in both pieces the inner fold the cut runs along reaches the hem as the whole's does");
+    EXPECT_NEAR((result[left].length(cut.edge())), (40.0), "the cut runs straight from the top to the hem");
+    EXPECT_NEAR((result[left].length(top.after(same.top())) + result[right].length(same.top())), (unsplit[whole].length(rect.top())),
+                "the two tops are the whole's cloth");
+    EXPECT_NEAR((showing(result[left], top.after(same.top())) + showing(result[right], same.top())), (24.0), "and show as much as its top does with the pleats folded");
+    EXPECT_NEAR((showing(result[left], same.bottom()) + showing(result[right], same.bottom())), (30.0), "as their hems do with the hip line's width");
+    EXPECT((foldedAway(result[left], result[left].edge(cut.edge())).empty() && foldedAway(result[right], result[right].edge(cut.edge())).empty()),
+           "the cut is a side: none of it is folded away, and the pieces are sewn together all along it");
 }

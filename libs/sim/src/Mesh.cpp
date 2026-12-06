@@ -9,6 +9,7 @@
 #include <numbers>
 #include <optional>
 #include <utility>
+#include <vector>
 
 #include <CDT.h>
 
@@ -98,22 +99,82 @@ struct RowEnd {
 // round with (Arranging.h, acrossPressed): from the pleated edge through the hip line to the side across,
 // between two of the pleat's lines as they run. Its ends lie on the outline where an edge not sewn is cut
 // for them; on an edge whose seams say where its particles are, a row ends at the particle where the
-// nearest of the pleat's lines does.
+// nearest of the pleat's lines does. In a piece cut through the pleat, a row is where the whole panel has
+// it, as far as it lies in the piece: a turn is as round in the piece as in the whole, whatever line cut it.
 struct TurnRow {
     std::size_t pleat;
     std::size_t nearestLine;  // 0 the fold, 1 the inner fold, 2 where the cloth comes out
     std::array<std::optional<RowEnd>, 2> ends;  // at the pleated edge, at the side across
     std::optional<Vec2> hip;  // where it crosses the hip line, unless the pleat's lines go straight
+    bool cutThrough = false;  // in a piece cut through the pleat, as far as it lies in the piece
 };
+
+// Where a row, as the whole panel has it from the pleated edge to the side across, lies in a piece cut from it:
+// the longest stretch of it inside the outline, its ends where it meets the outline, its bend at the hip line if
+// that is in it. Nothing for a row the piece does not have, or too little of to lay particles along.
+std::optional<TurnRow> rowInPiece(const Pattern& pattern, const Outline& outline, std::vector<Vec2> way, TurnRow row) {
+    const bool hasHip = way.size() == 3;
+    // Reaching a little past both ends, to meet the outline where the whole panel's did.
+    way.front() = way.front() - normalized(way[1] - way[0]) * outline.distance;
+    way.back() = way.back() + normalized(way.back() - way[way.size() - 2]) * outline.distance;
+    struct Met {
+        double at;  // segment of the way, and how far along it
+        const OutlineEdge* side;
+        double fraction;
+    };
+    std::vector<Met> met;
+    for (std::size_t i = 0; i + 1 < way.size(); ++i) {
+        const Vec2 p = way[i], r = way[i + 1] - way[i];
+        for (const OutlineEdge& side : outline.edges) {
+            if (side.closed) continue;
+            double before = 0.0;
+            for (std::size_t j = 1; j < side.line.size(); ++j) {
+                const Vec2 q = side.line[j - 1], s = side.line[j] - side.line[j - 1];
+                const double across = cross(r, s), span = length(s);
+                if (std::abs(across) > 1e-12) {
+                    const double t = cross(q - p, s) / across, u = cross(q - p, r) / across;
+                    if (t >= 0.0 && t <= 1.0 && u >= 0.0 && u <= 1.0) met.push_back({static_cast<double>(i) + t, &side, (before + u * span) / side.length});
+                }
+                before += span;
+            }
+        }
+    }
+    std::ranges::sort(met, {}, &Met::at);
+    const auto placeAt = [&](double at) {
+        const auto i = std::min(static_cast<std::size_t>(at), way.size() - 2);
+        return way[i] + (way[i + 1] - way[i]) * (at - static_cast<double>(i));
+    };
+    // How long a stretch of the way is.
+    const auto lengthBetween = [&](double from, double to) {
+        std::vector<Vec2> stretch{placeAt(from)};
+        for (auto i = static_cast<std::size_t>(from) + 1; static_cast<double>(i) < to; ++i) stretch.push_back(way[i]);
+        stretch.push_back(placeAt(to));
+        return lengthOf(stretch);
+    };
+    std::optional<std::pair<Met, Met>> longest;
+    double longestLength = 0.3 * outline.distance;
+    for (std::size_t k = 0; k + 1 < met.size(); ++k) {
+        const Met &a = met[k], &b = met[k + 1];
+        if (b.at - a.at < 1e-9 || !encloses(pattern, placeAt((a.at + b.at) / 2.0))) continue;
+        if (const double stretch = lengthBetween(a.at, b.at); stretch > longestLength) longestLength = stretch, longest = std::pair{a, b};
+    }
+    if (!longest) return std::nullopt;
+    const auto endOf = [](const Met& end) { return RowEnd{end.side->edge, end.fraction, pointAlong(end.side->line, end.fraction)}; };
+    row.ends = {endOf(longest->first), endOf(longest->second)};
+    row.cutThrough = true;
+    row.hip = hasHip && longest->first.at < 1.0 && longest->second.at > 1.0 ? std::optional(way[1]) : std::nullopt;
+    return row;
+}
 
 std::vector<TurnRow> turnRowsOf(const Pattern& pattern, const Outline& outline, double thickness) {
     std::vector<TurnRow> rows;
-    // A place on the outline between two places of one edge, `share` of the way by length.
+    // A place on the outline between two places of one edge, `share` of the way by length. Either place may
+    // be a corner, where a pleat's line or a cut divides an edge: the edge is the one both lie on.
+    const double onTheLine = 2.0 * std::min(0.01, outline.distance / 50.0);  // how far the edges' lines stray from their curves, twice
+    const auto lies = [&](const OutlineEdge& side, Vec2 at) { return length(pointAlong(side.line, fractionAlong(pattern, *side.edge, at)) - at) < onTheLine; };
     const auto between = [&](Vec2 a, Vec2 b, double share) -> std::optional<RowEnd> {
-        const std::optional<OutlinePoint> onA = nearestOnOutline(pattern, a), onB = nearestOnOutline(pattern, b);
-        if (!onA || !onB || onA->edge != onB->edge || length(onA->position - a) > 1e-5 || length(onB->position - b) > 1e-5) return std::nullopt;
-        const auto side = std::ranges::find_if(outline.edges, [&](const OutlineEdge& e) { return e.edge->name == onA->edge; });
-        if (side == outline.edges.end() || side->closed) return std::nullopt;
+        const auto side = std::ranges::find_if(outline.edges, [&](const OutlineEdge& e) { return !e.closed && lies(e, a) && lies(e, b); });
+        if (side == outline.edges.end()) return std::nullopt;
         const double from = fractionAlong(pattern, *side->edge, a), to = fractionAlong(pattern, *side->edge, b);
         const double fraction = from + (to - from) * share;
         return RowEnd{side->edge, fraction, pointAlong(side->line, fraction)};
@@ -140,9 +201,19 @@ std::vector<TurnRow> turnRowsOf(const Pattern& pattern, const Outline& outline, 
                 const bool first = share < 0.5;  // between the fold and the inner fold, else between that and where it comes out
                 const std::array<Vec2, 3>&a = first ? each[0] : each[1], &b = first ? each[1] : each[2];
                 const double t = first ? 2.0 * share : 2.0 * share - 1.0;
-                TurnRow row{k, share < 0.25 ? 0U : share < 0.75 ? 1U : 2U, {between(a[0], b[0], t), between(a[2], b[2], t)}, std::nullopt};
-                if (throughHip(each[0])) row.hip = a[1] + (b[1] - a[1]) * t;
-                rows.push_back(row);
+                const TurnRow row{k, share < 0.25 ? 0U : share < 0.75 ? 1U : 2U, {between(a[0], b[0], t), between(a[2], b[2], t)}, std::nullopt};
+                if (lines.inPanel[first ? 0 : 1] && lines.inPanel[first ? 1 : 2] && row.ends[0] && row.ends[1]) {
+                    rows.push_back(row);
+                    if (throughHip(each[0])) rows.back().hip = a[1] + (b[1] - a[1]) * t;
+                    continue;
+                }
+                // A pleat a cut goes through, or a row whose lines end on different edges, as where a point divides the
+                // top inside the turn: the row as the whole panel has it, where it lies in this piece. Its lines the
+                // piece does not have lie where they lie in the whole panel.
+                std::vector<Vec2> way{a[0] + (b[0] - a[0]) * t};
+                if (throughHip(each[0])) way.push_back(a[1] + (b[1] - a[1]) * t);
+                way.push_back(a[2] + (b[2] - a[2]) * t);
+                if (std::optional<TurnRow> inPiece = rowInPiece(pattern, outline, std::move(way), row)) rows.push_back(*inPiece);
             }
     }
     return rows;
@@ -184,10 +255,13 @@ std::vector<double> foldCuts(const Pattern& pattern, const Edge& edge) {
     std::vector<double> cuts;
     for (const Pleat& pleat : pattern.pleats) {
         const PleatLines lines = linesOf(pleat);
-        for (const std::array<Vec2, 3>& line : {lines.fold, lines.inner, lines.laidOn})
-            for (const Vec2 end : {line[0], line[2]})
+        const std::array<std::array<Vec2, 3>, 3> each{lines.fold, lines.inner, lines.laidOn};
+        for (std::size_t i = 0; i < each.size(); ++i) {
+            if (!lines.inPanel[i]) continue;
+            for (const Vec2 end : {each[i][0], each[i][2]})
                 if (const std::optional<OutlinePoint> on = nearestOnOutline(pattern, end); on && on->edge == edge.name && length(on->position - end) < 1e-5)
                     cuts.push_back(fractionAlong(pattern, edge, end));
+        }
     }
     std::ranges::sort(cuts);
     return cuts;
@@ -600,11 +674,18 @@ PanelMesh meshPanel(PanelId panel, const Pattern& pattern, const Outline& outlin
         const std::array<std::array<Vec2, 3>, 3> each{lines.fold, lines.inner, lines.laidOn};
         for (std::size_t i = 0; i < each.size(); ++i) {
             const std::array<Vec2, 3>& line = each[i];
+            if (!lines.inPanel[i]) continue;
             const std::optional<uint32_t> from = outlineParticle(line[0]), to = outlineParticle(line[2]);
             if (!from || !to || *from == *to) continue;
+            lineEnds[k][i] = std::pair{*from, *to};
+            // A line a cut runs along is the outline there, which has its particles already.
+            const auto onTheOutline = [&](Vec2 a, Vec2 b) {
+                const std::optional<OutlinePoint> on = nearestOnOutline(pattern, (a + b) * 0.5);
+                return length(b - a) > 1e-6 && on && length(on->position - (a + b) * 0.5) < 1e-5;
+            };
+            if (onTheOutline(line[0], line[1]) || onTheOutline(line[1], line[2])) continue;
             const bool hip = length(line[1] - line[0]) > 0.3 * d && length(line[2] - line[1]) > 0.3 * d;
             lay(*from, hip ? std::optional(line[1]) : std::nullopt, *to);
-            lineEnds[k][i] = std::pair{*from, *to};
         }
     }
     // Then the rows across the turns of pressed pleats: each end at its particle of the outline, or where its
@@ -617,13 +698,24 @@ PanelMesh meshPanel(PanelId panel, const Pattern& pattern, const Outline& outlin
                     if (length(mesh.points[point] - end->at) < 1e-7) return point;
         return std::nullopt;
     };
+    // A row in a piece cut through its pleat ends, on a sewn edge, at the particle of the edge nearest to it.
+    std::vector<std::pair<uint32_t, uint32_t>> laid;
     for (const TurnRow& row : rows) {
         const LineEnds& nearest = lineEnds[row.pleat][row.nearestLine];
         std::optional<uint32_t> from = particleOn(row.ends[0]), to = particleOn(row.ends[1]);
         if (!from && !to && !row.hip) continue;  // it would lie on its line
-        if (!from && nearest) from = nearest->first;
-        if (!to && nearest) to = nearest->second;
-        if (from && to) lay(*from, row.hip, *to);
+        if (row.cutThrough) {
+            if (!from && row.ends[0]) from = outlineParticle(row.ends[0]->at);
+            if (!to && row.ends[1]) to = outlineParticle(row.ends[1]->at);
+        } else {
+            if (!from && nearest) from = nearest->first;
+            if (!to && nearest) to = nearest->second;
+        }
+        if (!from || !to || *from == *to) continue;
+        // Two rows that end at the same particles lie along each other.
+        if (!row.hip && std::ranges::find(laid, std::pair{*from, *to}) != laid.end()) continue;
+        laid.emplace_back(*from, *to);
+        lay(*from, row.hip, *to);
     }
     mesh.pleats = pattern.pleats;
     mesh.layerGap = 0.6 * d + thickness - Fabric{}.thickness;  // as far apart as the cloth keeps its layers (Cloth.cpp)
@@ -817,6 +909,7 @@ ClothMesh meshOf(const Document& doc, const Result& shapes, MeshSettings setting
         if (result.pattern.edges.empty()) continue;
         cloth.panels.push_back(meshPanel(result.panel, result.pattern, outlines[i], sewn, doc.fabric().thickness));
         cloth.panels.back().anchor = anchorOf(doc.get(result.panel).arrangement, result.pattern);
+        cloth.panels.back().whole = doc.wholeOf(result.panel);
     }
 
     const auto indexOf = [&](PanelId panel) -> std::optional<uint32_t> {

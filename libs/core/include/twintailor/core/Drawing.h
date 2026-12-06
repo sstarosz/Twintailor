@@ -65,11 +65,13 @@ bool encloses(const Pattern& pattern, Vec2 point);
 
 // A pleat's three lines across the panel, each from the pleated edge through the
 // hip line to the side across: the visible fold, the inner fold halfway, and the
-// line the visible fold is laid on.
+// line the visible fold is laid on. `inPanel` says, in the same order, which of
+// them the panel has: a cut through the pleat leaves the others to another panel.
 struct PleatLines {
     std::array<Vec2, 3> fold;
     std::array<Vec2, 3> inner;
     std::array<Vec2, 3> laidOn;
+    std::array<bool, 3> inPanel{true, true, true};
 };
 PleatLines linesOf(const Pleat& pleat);
 

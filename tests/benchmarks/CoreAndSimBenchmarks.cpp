@@ -8,6 +8,7 @@
 #include <format>
 #include <iterator>
 #include <string>
+#include <vector>
 
 #include "Avatar.h"
 #include "Lines.h"
@@ -147,6 +148,20 @@ int main(int argc, char** argv) {
         Cloth cloth(mesh, arranged(doc, mesh));
         for (int i = 0; i < 60; ++i) cloth.step(scanned);
         report.time("carry the cloth over to the same mesh", 6.0, [&] { Cloth carried = Cloth::continued(mesh, arranged(doc, mesh), cloth, mesh); (void)carried; });
+    }
+    // One step of a gizmo drag in 3D: the Pleated skirt sample, draped for a second, its front carried a millimetre.
+    {
+        const Document pleated = session::samples()[10].build();
+        const ClothMesh folds = meshOf(pleated, evaluate(pleated));
+        const Placement start = arranged(pleated, folds);
+        Cloth cloth(folds, start);
+        for (int i = 0; i < 60; ++i) cloth.step(scanned);
+        const PanelId front = pleated.panels()[1];
+        Arrangement there = pleated.get(front).arrangement;
+        there.at.x += 0.1;
+        const std::vector<Moved> moved{{front, Motion{.before = pleated.get(front).arrangement, .after = there}}};
+        report.time("carry a draped pleated skirt's front through space: a step of a gizmo drag", 8.0,
+                    [&] { Cloth carried = Cloth::continued(folds, start, cloth, folds, moved); (void)carried; });
     }
 
     // ---- The trousers sample on the project's avatar (#54) ----

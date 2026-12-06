@@ -119,7 +119,7 @@ Pattern turned(const Pattern& pattern, double degrees) {
 PleatLines linesOf(const Pleat& pleat) {
     const std::array<Vec2, 3> atStart{pleat.start, pleat.hipStart, pleat.farStart}, atEnd{pleat.end, pleat.hipEnd, pleat.farEnd};
     const std::array<Vec2, 3> middle{(pleat.start + pleat.end) * 0.5, (pleat.hipStart + pleat.hipEnd) * 0.5, pleat.farMiddle};
-    return pleat.foldAtStart ? PleatLines{atStart, middle, atEnd} : PleatLines{atEnd, middle, atStart};
+    return pleat.foldAtStart ? PleatLines{atStart, middle, atEnd, pleat.lines} : PleatLines{atEnd, middle, atStart, {pleat.lines[2], pleat.lines[1], pleat.lines[0]}};
 }
 
 std::vector<HipLine> hipLinesOf(const Pattern& pattern) {
@@ -149,8 +149,11 @@ std::vector<HipLine> hipLinesOf(const Pattern& pattern) {
         if (low > high) continue;
         HipLine line{pleat.hipStart + along * low, pleat.hipStart + along * high, high - low};
         for (const Pleat& other : pattern.pleats)
-            if (std::abs(cross(along, other.hipStart - pleat.hipStart)) < outline::tolerance && std::abs(cross(along, other.hipEnd - pleat.hipStart)) < outline::tolerance)
-                line.folded -= length(other.hipEnd - other.hipStart);
+            if (std::abs(cross(along, other.hipStart - pleat.hipStart)) < outline::tolerance && std::abs(cross(along, other.hipEnd - pleat.hipStart)) < outline::tolerance) {
+                // Only what the panel has of it: a pleat cut through is partly another panel's.
+                const double a = dot(other.hipStart - pleat.hipStart, along), b = dot(other.hipEnd - pleat.hipStart, along);
+                line.folded -= std::max(0.0, std::min(std::max(a, b), high) - std::max(std::min(a, b), low));
+            }
         lines.push_back(line);
     }
     return lines;
@@ -176,6 +179,8 @@ std::vector<EdgeSpan> foldedAway(const Pattern& pattern, const Edge& edge) {
         // where the pleat's outer lines end on it.
         // A piece of a trued hem lies wholly between them.
         if (!straight || std::abs(cross(normalized(b - a), along)) > 1e-6) {
+            // A side runs down the panel, as a cut through a pleat does; a hem runs across the pleats.
+            if (std::abs(dot(b - a, along)) < std::abs(cross(b - a, along))) continue;
             const double farWide = dot(pleat.farEnd - pleat.farStart, along);
             const auto between = [&](Vec2 p) { return dot(p - pleat.farStart, along) > -1e-5 && dot(p - pleat.farStart, along) < farWide + 1e-5; };
             if (onIt(pleat.farStart) && onIt(pleat.farEnd)) {

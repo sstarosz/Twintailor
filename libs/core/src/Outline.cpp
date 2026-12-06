@@ -493,28 +493,41 @@ void trueTheLines(Pattern& pattern) {
 
 Problem fitPleats(Pattern& pattern) {
     for (const Pleat& pleat : pattern.pleats)
-        if (!locate(pattern, pleat.start) || !locate(pattern, pleat.end))
+        if ((pleat.lines[0] && !locate(pattern, pleat.start)) || (pleat.lines[2] && !locate(pattern, pleat.end)) ||
+            (pleat.lines[1] && !locate(pattern, (pleat.start + pleat.end) * 0.5)))
             return "this moves the edge the pleats are on, which they cannot follow: make the change before the pleats, with this layer above the Pleats layer";
     trueTheHem(pattern);
     // The first place a ray leaving `from` meets the outline, past `from` itself.
     const auto firstMet = [&](Vec2 from, Vec2 way) { return firstHit(pattern, from, normalized(way)); };
     for (Pleat& pleat : pattern.pleats) {
         const Vec2 along = normalized(pleat.end - pleat.start);
-        const Vec2 inward = encloses(pattern, (pleat.start + pleat.end) * 0.5 + leftOf(along) * 1e-3) ? leftOf(along) : leftOf(along) * -1.0;
+        // Into the panel from the top of one of its lines the panel has; one on a cut through the pleat is on the outline.
+        Vec2 inward = leftOf(along);
+        for (std::size_t k = 0; k < 3; ++k) {
+            const Vec2 top = pleat.start + (pleat.end - pleat.start) * (0.5 * static_cast<double>(k));
+            if (!pleat.lines[k]) continue;
+            if (encloses(pattern, top + leftOf(along) * 1e-3)) break;
+            if (encloses(pattern, top - leftOf(along) * 1e-3)) {
+                inward = leftOf(along) * -1.0;
+                break;
+            }
+        }
         const auto fit = [&](Vec2 from, Vec2& hip, Vec2& far) {
             if (const std::optional<Vec2> met = length(hip - from) > tolerance ? firstMet(from, hip - from) : std::nullopt;
                 met && length(*met - from) < length(hip - from) - tolerance) {
                 hip = far = *met;
                 return;
             }
-            // A hip point on the outline, where a hem was cut at the hip line, is where the line ends.
+            // A hip point on the outline, where a hem was cut at the hip line, is where the line ends; a line a cut
+            // runs along lies on the outline all the way.
             const std::optional<Vec2> met = firstMet(hip, inward);
-            far = met && encloses(pattern, (hip + *met) * 0.5) ? *met : hip;
+            far = met && (encloses(pattern, (hip + *met) * 0.5) || locate(pattern, (hip + *met) * 0.5)) ? *met : hip;
         };
+        // A line another panel has, past a cut through the pleat, stays as it was.
         Vec2 middleHip = (pleat.hipStart + pleat.hipEnd) * 0.5;
-        fit((pleat.start + pleat.end) * 0.5, middleHip, pleat.farMiddle);
-        fit(pleat.start, pleat.hipStart, pleat.farStart);
-        fit(pleat.end, pleat.hipEnd, pleat.farEnd);
+        if (pleat.lines[1]) fit((pleat.start + pleat.end) * 0.5, middleHip, pleat.farMiddle);
+        if (pleat.lines[0]) fit(pleat.start, pleat.hipStart, pleat.farStart);
+        if (pleat.lines[2]) fit(pleat.end, pleat.hipEnd, pleat.farEnd);
     }
     return std::nullopt;
 }
@@ -554,9 +567,16 @@ Problem cut(Pattern& pattern, Vec2 from, Vec2 to, double bulge, bool keepLeft,
     pattern.edges = std::move(kept);
     compact(pattern);
     keepLinesInside(pattern);
-    // A pleat whose stretch of edge is on the part cut away goes with it.
+    // Each pleat keeps the lines on the kept side, none if its cloth is all on the part cut away: it still
+    // folds the panel as it did, so that the pieces of a panel cut apart fold as one. A line is looked at
+    // halfway to its hip point, or a little way in where it has none.
     const std::vector<Vec2> loop = outlinePoints(pattern);
-    std::erase_if(pattern.pleats, [&](const Pleat& pleat) { return !insideOrOn(pattern, loop, pleat.start) || !insideOrOn(pattern, loop, pleat.end); });
+    for (Pleat& pleat : pattern.pleats) {
+        const Vec2 in = leftOf(normalized(pleat.end - pleat.start)) * 1e-3;
+        const auto onKeptSide = [&](Vec2 top, Vec2 hip) { return insideOrOn(pattern, loop, length(hip - top) > tolerance ? (top + hip) * 0.5 : top + in); };
+        pleat.lines = {pleat.lines[0] && onKeptSide(pleat.start, pleat.hipStart), pleat.lines[1] && onKeptSide((pleat.start + pleat.end) * 0.5, (pleat.hipStart + pleat.hipEnd) * 0.5),
+                       pleat.lines[2] && onKeptSide(pleat.end, pleat.hipEnd)};
+    }
     return std::nullopt;
 }
 
@@ -633,7 +653,7 @@ Problem mirror(Pattern& pattern, const EdgeRef& axis, OpId mirrorOp) {
     return std::nullopt;
 }
 
-Problem pleat(Pattern& pattern, std::size_t index, int count, double depth, double hipDown, double hipWidth, Pleats::Kind kind) {
+Problem pleat(Pattern& pattern, std::size_t index, int count, double depth, double hipDown, double hipWidth, Pleats::Kind kind, OpId layer) {
     const Edge pleated = pattern.edges[index];
     if (pleated.seam) return "this edge is the closing slit of a whole ring, which is not an edge of the cloth: pleat another edge";
     if (pleated.arc || pleated.cubic) return "pleats go on a straight edge: take the curve off this edge, or pleat another";
@@ -785,7 +805,7 @@ Problem pleat(Pattern& pattern, std::size_t index, int count, double depth, doub
         const Vec2 hipTo = hipFrom + along * (2.0 * hipDepth);
         const double below = across[k] - (hip ? hipDown : 0.0);  // from the hip line to the side across
         pattern.pleats.push_back({from, to, hipFrom, hipTo, hipFrom + inward * below, hipTo + inward * below,
-                                  (hipFrom + hipTo) * 0.5 + inward * below, inserts[k].foldAtStart});
+                                  (hipFrom + hipTo) * 0.5 + inward * below, inserts[k].foldAtStart, layer});
     }
     return std::nullopt;
 }

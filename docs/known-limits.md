@@ -231,8 +231,8 @@ What comes next is in the [roadmap](../ROADMAP.md).
   parallel to it: a panel is pleated before its hem is curved or cut, not after. Layers after the pleats
   may shape the hem and the sides, and each pleat's lines then run on, square to the pleated edge, to the
   first edge they meet. A layer after the pleats that moves the pleated edge itself, as a curve on it or
-  a length that moves one of its corners, is refused: put it above the Pleats layer. A pleat whose
-  stretch of the edge is cut away, even in part, goes with it.
+  a length that moves one of its corners, is refused: put it above the Pleats layer. A cut leaves every
+  pleat to what is left, with the lines on its side, so that the pieces of a split fold as the whole did.
 - A hem shaped after pressed pleats is trued: the line drawn is the line the hem has with the pleats
   folded, so on the flat pattern the face's hem is steeper than the line between its ends
   ([decision 0065](decisions/0065-a-hem-shaped-after-pressed-pleats-is-trued.md)), and so is a line drawn
@@ -245,6 +245,14 @@ What comes next is in the [roadmap](../ROADMAP.md).
   arc between its ends, so a hem that rises smoothly round the body, as the Pleated skirt sample's from
   the wearer's left side to the right, is a straight slant on each half: up to 5 mm off a smooth wave,
   with a slight point at each side seam.
+- After a split of a pleated panel the two cut edges are sewn back by hand with the Sew tool
+  ([decision 0067](decisions/0067-a-split-through-pleats-leaves-them-to-both-pieces.md)). A seam follows
+  a whole edge across a split, but within one panel a point divides it: a seam on an edge that a point
+  splits, as one the Line tool makes to start a line, sews only the part before the point, so that the
+  rest, such as an armhole above a side seam, stays open or gets a seam of its own. The cloth hidden
+  in a pleat a split goes through is found in the other piece by where the pleat was on the flat panel,
+  so both pieces must come from one pleated panel. In an exported file the cloth hidden in a pleat a split
+  goes through stays in its pressed layers instead of standing in the fold.
 - Every pleat of a layer has the same depth and turns the same way, spread evenly along the whole
   edge. Pleats on part of an edge, or of different depths, are separate panels sewn together.
 - Only pleats with a hip line are pressed in 3D. Without one they start folded at the pleated edge and

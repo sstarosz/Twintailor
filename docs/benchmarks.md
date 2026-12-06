@@ -54,6 +54,7 @@ no screen, an idle machine):
 | One cloth step, 2,800 particles, on a body | 16 ms | 10 ms |
 | One cloth step, the trousers (2,900 particles), on the avatar | 16 ms | 9-10 ms |
 | Meshing a skirt at 2 cm | 25 ms | 8 ms |
+| One step of a gizmo drag in 3D: the Pleated skirt's front carried, draped (6 December) | 8 ms | 1.4 ms |
 | Reading an avatar's OBJ, 400,000 triangles (27 November) | 250 ms | 25 ms |
 | Preparing an avatar of 400,000 triangles to collide with (27 November) | 1500 ms | 340 ms |
 | A frame with a cloth step in it, 3D shown, an avatar of 1.4 million triangles (27 November) | 50 ms | 17 ms |
@@ -113,6 +114,11 @@ How it is kept fast:
   nothing is, so the drape is the same either way. The search for cloth
   touching cloth keeps its table from step to step and looks through each
   slot of it once.
+- **A panel carried through space keeps its cloth.** With the mesh the same and
+  no panel bent by a new wrap, the cloth is copied and the carried panels'
+  particles move as a whole (`Cloth::continued`): what holds the cloth together
+  is not made again. Making it again cost 40 ms a step of a gizmo drag on the
+  draped Pleated skirt; carrying it costs 1.4 ms.
 - **The mesh is made in the background** (`Session`). While a corner is
   dragged the 3D view shows the last mesh made and takes the next one when it
   is done, always made from the newest outlines; a frame never waits for it.

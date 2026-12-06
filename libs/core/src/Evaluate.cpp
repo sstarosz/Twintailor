@@ -99,7 +99,7 @@ private:
             std::vector<SewnPart> parts;
             for (std::size_t i = 0; i < side.size(); ++i) {
                 const Pattern* pattern = shapeOf(side[i].panel);
-                std::vector<SewnPart> here = pattern ? partsOf(*pattern, side[i]) : std::vector<SewnPart>{};
+                std::vector<SewnPart> here = followed(side[i], pattern ? partsOf(*pattern, side[i]) : std::vector<SewnPart>{});
                 if (here.empty()) return std::nullopt;
                 for (SewnPart& part : here) part.stretch = i;
                 parts.insert(parts.end(), here.begin(), here.end());
@@ -124,6 +124,58 @@ private:
         sewn.partsA = std::move(*a);
         sewn.partsB = std::move(*b);
         return sewn;
+    }
+
+    // A seam follows its edge across a split: a stretch over a whole edge sews too the parts of it that a split
+    // gave to another piece of its panel, or, from a piece, back to the panel it was cut from, when no seam names
+    // them. So the seam on a side a split takes whole goes with it to the other piece, the one on an edge a
+    // split divides sews both pieces' parts, and with the cut switched off, the panel's whole edge. They are
+    // walked as they lie along the edge: the pieces of a panel lie in its flat coordinates.
+    std::vector<SewnPart> followed(const SeamStretch& stretch, std::vector<SewnPart> own) const {
+        const EdgeRef& edge = stretch.from.edge;
+        const bool wholeEdge = stretch.to.edge == edge && stretch.from.at == (stretch.forwards ? 0.0 : 1.0) && stretch.to.at == (stretch.forwards ? 1.0 : 0.0);
+        if (!wholeEdge || !doc_.contains(stretch.panel)) return own;
+        // Its own pieces, as a split names them: the edge's name, with the layers that split it added.
+        const auto pieceOf = [&](const EdgeRef& piece) {
+            return piece.op == edge.op && piece.role == edge.role && piece.via.size() >= edge.via.size() && std::equal(edge.via.begin(), edge.via.end(), piece.via.begin());
+        };
+        const auto named = [&](PanelId panel, const EdgeRef& piece) {
+            return std::ranges::any_of(doc_.seams(), [&](SeamId id) {
+                const Seam& seam = doc_.get(id);
+                const auto names = [&](const SeamStretch& other) { return other.panel == panel && (other.from.edge == piece || other.to.edge == piece); };
+                return std::ranges::any_of(seam.a, names) || std::ranges::any_of(seam.b, names);
+            });
+        };
+        // The parts each piece of the edge gives, with where the piece starts.
+        struct Piece {
+            Vec2 start, end;
+            std::vector<SewnPart> parts;
+        };
+        std::vector<Piece> pieces;
+        const PanelId whole = doc_.wholeOf(stretch.panel);
+        for (const PanelId other : doc_.panels()) {
+            const Pattern* pattern = other == stretch.panel ? nullptr : shapeOf(other);
+            if (!pattern || doc_.wholeOf(other) != whole) continue;
+            for (const Edge& piece : pattern->edges)
+                if (!piece.seam && pieceOf(piece.name) && !named(other, piece.name))
+                    if (std::vector<SewnPart> parts = partsOf(*pattern, SeamStretch::whole({other, piece.name}, stretch.forwards)); !parts.empty())
+                        pieces.push_back({pattern->vertices[piece.start].position, pattern->vertices[piece.end].position, std::move(parts)});
+        }
+        if (pieces.empty()) return own;
+        if (!own.empty()) {
+            const Pattern& pattern = *shapeOf(stretch.panel);
+            const Edge& first = pattern.edge((stretch.forwards ? own.front() : own.back()).edge.edge);
+            const Edge& last = pattern.edge((stretch.forwards ? own.back() : own.front()).edge.edge);
+            pieces.push_back({pattern.vertices[first.start].position, pattern.vertices[last.end].position, std::move(own)});
+        }
+        // Along the edge, from its start: the way its pieces run.
+        Vec2 way{};
+        for (const Piece& piece : pieces) way = way + (piece.end - piece.start);
+        std::ranges::sort(pieces, {}, [&](const Piece& piece) { return dot(piece.start, way); });
+        if (!stretch.forwards) std::ranges::reverse(pieces);
+        std::vector<SewnPart> parts;
+        for (Piece& piece : pieces) parts.insert(parts.end(), piece.parts.begin(), piece.parts.end());
+        return parts;
     }
 
     const Pattern* shapeOf(PanelId panel) const {
@@ -558,7 +610,7 @@ private:
             return;
         }
         const auto index = static_cast<std::size_t>(edge - pattern.edges.data());
-        attempt(pattern, op, [&](Pattern& changed) { return outline::pleat(changed, index, static_cast<int>(count), value[1], value[2], value[3], pleats.kind); });
+        attempt(pattern, op, [&](Pattern& changed) { return outline::pleat(changed, index, static_cast<int>(count), value[1], value[2], value[3], pleats.kind, op); });
     }
 
     void apply(const Scale&, const std::vector<double>& value, OpId op, bool first, Pattern& pattern) {

@@ -207,6 +207,8 @@ private:
 
     // The particle at a point of a panel; empty if the cloth has none there.
     std::optional<uint32_t> particleAt(uint32_t panel, uint32_t point) const;
+    // continued() for the mesh this cloth was made of, its panels only carried through space.
+    Cloth carried(const ClothMesh& mesh, const std::vector<Moved>& moved) const;
 
     // How a panel came to be where it is, if no step has moved it since.
     enum class Put : char {
@@ -261,6 +263,9 @@ private:
     std::vector<Put> put_;           // how it came to be where it is
     Placement positions_;            // at_, panel by panel, as it is handed out
     std::vector<Waiting> waiting_;
+    // The first panel whose cloth folds with its own: cut from the same pleated panel, with the same pleats
+    // and the same flat pattern, so that its particles' flat and worn places are those of one cloth.
+    std::vector<uint32_t> foldsWith_;
 
     // Per particle.
     std::vector<Vec3> at_, before_, speed_;

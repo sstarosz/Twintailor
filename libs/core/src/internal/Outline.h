@@ -104,7 +104,9 @@ Problem scale(Pattern& pattern, double x, double y);
 
 // Cuts along the line from -> to (both on the outline), straight or an arc that
 // rises `bulge` to the right of that direction, and keeps the part on the left
-// of that direction, or on the right. The cut edge is the line's shape.
+// of that direction, or on the right. The cut edge is the line's shape. Each
+// pleat stays, with the lines on the kept side (Pleat::lines), none for one
+// wholly on the part cut away.
 Problem cut(Pattern& pattern, Vec2 from, Vec2 to, double bulge, bool keepLeft,
             const EdgeRef& cutEdge, const CornerRef& startCorner, const CornerRef& endCorner);
 
@@ -126,6 +128,7 @@ void flip(Pattern& pattern);
 // pattern.pleats. Fails where a pleat's line would not run straight across
 // the panel to a straight side parallel to the edge.
 // A hip line `hipDown` across (0: none) fits them to a width there, `hipWidth`.
-Problem pleat(Pattern& pattern, std::size_t index, int count, double depth, double hipDown, double hipWidth, Pleats::Kind kind);
+// They are marked as made by `layer`.
+Problem pleat(Pattern& pattern, std::size_t index, int count, double depth, double hipDown, double hipWidth, Pleats::Kind kind, OpId layer);
 
 } // namespace twintailor::outline
