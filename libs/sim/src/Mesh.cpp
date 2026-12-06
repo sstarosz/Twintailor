@@ -168,12 +168,13 @@ std::optional<TurnRow> rowInPiece(const Pattern& pattern, const Outline& outline
 
 std::vector<TurnRow> turnRowsOf(const Pattern& pattern, const Outline& outline, double thickness) {
     std::vector<TurnRow> rows;
-    // A place on the outline between two places of one edge, `share` of the way by length.
+    // A place on the outline between two places of one edge, `share` of the way by length. Either place may
+    // be a corner, where a pleat's line or a cut divides an edge: the edge is the one both lie on.
+    const double onTheLine = 2.0 * std::min(0.01, outline.distance / 50.0);  // how far the edges' lines stray from their curves, twice
+    const auto lies = [&](const OutlineEdge& side, Vec2 at) { return length(pointAlong(side.line, fractionAlong(pattern, *side.edge, at)) - at) < onTheLine; };
     const auto between = [&](Vec2 a, Vec2 b, double share) -> std::optional<RowEnd> {
-        const std::optional<OutlinePoint> onA = nearestOnOutline(pattern, a), onB = nearestOnOutline(pattern, b);
-        if (!onA || !onB || onA->edge != onB->edge || length(onA->position - a) > 1e-5 || length(onB->position - b) > 1e-5) return std::nullopt;
-        const auto side = std::ranges::find_if(outline.edges, [&](const OutlineEdge& e) { return e.edge->name == onA->edge; });
-        if (side == outline.edges.end() || side->closed) return std::nullopt;
+        const auto side = std::ranges::find_if(outline.edges, [&](const OutlineEdge& e) { return !e.closed && lies(e, a) && lies(e, b); });
+        if (side == outline.edges.end()) return std::nullopt;
         const double from = fractionAlong(pattern, *side->edge, a), to = fractionAlong(pattern, *side->edge, b);
         const double fraction = from + (to - from) * share;
         return RowEnd{side->edge, fraction, pointAlong(side->line, fraction)};
@@ -201,13 +202,14 @@ std::vector<TurnRow> turnRowsOf(const Pattern& pattern, const Outline& outline, 
                 const std::array<Vec2, 3>&a = first ? each[0] : each[1], &b = first ? each[1] : each[2];
                 const double t = first ? 2.0 * share : 2.0 * share - 1.0;
                 const TurnRow row{k, share < 0.25 ? 0U : share < 0.75 ? 1U : 2U, {between(a[0], b[0], t), between(a[2], b[2], t)}, std::nullopt};
-                if (lines.inPanel[first ? 0 : 1] && lines.inPanel[first ? 1 : 2]) {
+                if (lines.inPanel[first ? 0 : 1] && lines.inPanel[first ? 1 : 2] && row.ends[0] && row.ends[1]) {
                     rows.push_back(row);
                     if (throughHip(each[0])) rows.back().hip = a[1] + (b[1] - a[1]) * t;
                     continue;
                 }
-                // A pleat a cut goes through: the row as the whole panel has it, where it lies in this piece. Its lines
-                // the piece does not have lie where they lie in the whole panel.
+                // A pleat a cut goes through, or a row whose lines end on different edges, as where a point divides the
+                // top inside the turn: the row as the whole panel has it, where it lies in this piece. Its lines the
+                // piece does not have lie where they lie in the whole panel.
                 std::vector<Vec2> way{a[0] + (b[0] - a[0]) * t};
                 if (throughHip(each[0])) way.push_back(a[1] + (b[1] - a[1]) * t);
                 way.push_back(a[2] + (b[2] - a[2]) * t);
