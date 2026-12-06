@@ -3,7 +3,9 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <numbers>
 #include <tuple>
+#include <utility>
 #include <vector>
 
 #include <catch2/catch_test_macros.hpp>
@@ -394,6 +396,38 @@ TEST_CASE("a pressed pleat in 5 mm wool is laid in flat layers a thickness apart
     EXPECT((first > 5 && second > 5), "each pleat has particles in both its layers");
     EXPECT(worst < 1e-6, "the first layer lies flat 5 mm behind the face, the second 10 mm: a thickness apart and parallel to it");
     EXPECT(rounding > 0, "between the face and the first layer the fold turns round, over more than one row of particles");
+}
+
+// #304
+TEST_CASE("a panel with many knife pleats of creases is laid with its layers a few layers deep, not climbing with every pleat, and wrapped round it closes")
+{
+    // 24 pleats 3 cm deep (a crease at 9 k + 3 and 9 k + 6) lay 144 cm of a 216 cm panel over itself: 72 cm show.
+    Document doc;
+    const PanelId panel = doc.add(Panel{.name = "skirt"});
+    const OpRef<Rect> rect = doc.add(panel, Rect{.width = 216_cm, .height = 20_cm});
+    for (int k = 0; k < 24; ++k)
+        for (const auto& [at, angle] : {std::pair{9.0 * k + 3.0, -180.0}, std::pair{9.0 * k + 6.0, 180.0}}) {
+            const OpRef<LineBetween> line = doc.add(panel, LineBetween{.from = rect.bottomLeft(), .fromOffset = {Expr(at), 0_cm}, .to = rect.topLeft(), .toOffset = {Expr(at), 0_cm}});
+            doc.add(panel, Crease{.line = line.line(), .angle = angle});
+        }
+    doc.arrange(panel, Arrangement{.placed = true, .at = {0, 100, 72.0 / (2 * std::numbers::pi)}, .wrap = 360});
+    const ClothMesh cloth = meshOf(doc, evaluate(doc), {.particleDistance = 1.5_cm});
+    const PanelMesh& mesh = cloth.panels[0];
+    REQUIRE(mesh.problem.empty());
+    const std::vector<Vec3> at = arranged(doc, cloth)[0];
+    double nearest = 1e9, farthest = -1e9;
+    for (const Vec3& p : at) {
+        const double radius = std::hypot(p.x, p.z);
+        nearest = std::min(nearest, radius), farthest = std::max(farthest, radius);
+    }
+    EXPECT((farthest - nearest < 8.0 * mesh.layerGap), "every layer of the ring lies within a few layers of the others, however many pleats: 43 cm of climbing before");
+    // The left side and the right side of the panel meet, as a seam between them would sew them.
+    double gap = 0.0;
+    for (std::size_t i = 0; i < at.size(); ++i)
+        if (mesh.points[i].x < 1e-6)
+            for (std::size_t j = 0; j < at.size(); ++j)
+                if (mesh.points[j].x > 216.0 - 1e-6 && std::abs(mesh.points[j].y - mesh.points[i].y) < 1e-6) gap = std::max(gap, length(at[i] - at[j]));
+    EXPECT((gap < 6.0 * mesh.layerGap), "and the two sides of the panel meet round the ring");
 }
 
 // #304

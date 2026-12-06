@@ -234,6 +234,10 @@ What comes next is in the [roadmap](../ROADMAP.md).
   as what shows. A fold parallel to the seam (a collar over its stand, a cuff folded in half) is not affected.
 - Cloth pressed by creases stretches a little by itself, up to 6 % in a pleat pinned by its top, and up to
   10 % at the edge of one sewn to a band.
+- A skirt of creases that go the whole height, pressed shut, is as narrow at the hem as at the waist: on the
+  avatar a 72 cm tube does not hang on the hips whatever the hold, and ends between the thighs. A skirt needs
+  its pleats open towards the hem, as the Pleats layer has them with a hip line; a crease cannot open along
+  its line yet.
 - Creases that cross each other, or a crease crossing a pleat's line, are not meshed: the panel shows "no mesh",
   as for an outline that crosses itself.
 - A crease laid folded in 3D must run from one side of the panel to another and be straight. One that ends inside
