@@ -36,6 +36,9 @@ struct EdgeParticles {
 
 struct PanelMesh {
     PanelId panel;
+    // The panel whose flat coordinates it shares: the one it was cut from (Offcut), at the start of a chain
+    // of them; itself, for a panel not cut from another. A piece lies in them where it lay in the whole.
+    PanelId whole;
     std::vector<Vec2> points;                         // flat, in the panel's own coordinates, in cm
     std::vector<std::array<uint32_t, 3>> triangles;   // counter-clockwise
     std::vector<EdgeParticles> edges;                 // the outline's edges; not a full ring's closing slit

@@ -9,6 +9,8 @@
 #include <numbers>
 #include <optional>
 #include <utility>
+#include <variant>
+#include <vector>
 
 #include <CDT.h>
 
@@ -786,6 +788,18 @@ PanelMesh meshPanel(PanelId panel, const Pattern& pattern, const Outline& outlin
     return mesh;
 }
 
+// The panel a piece was cut from (Offcut), at the start of a chain of them; the panel itself if it is not a piece.
+PanelId wholeOf(const Document& doc, PanelId panel) {
+    for (int depth = 0; depth < 16; ++depth) {  // panels cut from each other in a loop end the chain
+        const std::vector<OpId> operations = doc.operations(panel);
+        if (operations.empty()) break;
+        const Offcut* offcut = std::get_if<Offcut>(&doc.get(operations.front()));
+        if (!offcut || !doc.contains(offcut->of.id)) break;
+        panel = doc.panelOf(offcut->of.id);
+    }
+    return panel;
+}
+
 } // namespace
 
 const EdgeParticles* PanelMesh::along(const EdgeRef& edge) const {
@@ -829,6 +843,7 @@ ClothMesh meshOf(const Document& doc, const Result& shapes, MeshSettings setting
         if (result.pattern.edges.empty()) continue;
         cloth.panels.push_back(meshPanel(result.panel, result.pattern, outlines[i], sewn, doc.fabric().thickness));
         cloth.panels.back().anchor = anchorOf(doc.get(result.panel).arrangement, result.pattern);
+        cloth.panels.back().whole = wholeOf(doc, result.panel);
     }
 
     const auto indexOf = [&](PanelId panel) -> std::optional<uint32_t> {

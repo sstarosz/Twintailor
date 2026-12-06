@@ -7,6 +7,8 @@
 #include <array>
 #include <cmath>
 #include <cstdint>
+#include <optional>
+#include <vector>
 
 #include "Arranging.h"
 #include "ClothShared.h"
@@ -44,6 +46,7 @@ public:
     struct Found {
         std::array<uint32_t, 3> corners{};
         std::array<double, 3> weight{1.0, 0.0, 0.0};
+        bool inside = false;  // in a triangle of the mesh, not beyond the nearest
         // A value at the spot, from the values at the mesh's points.
         constexpr Vec3 blend(const Vec3* values) const { return values[corners[0]] * weight[0] + values[corners[1]] * weight[1] + values[corners[2]] * weight[2]; }
     };
@@ -52,7 +55,7 @@ public:
         if (spot.x >= box_.min.x && spot.x <= box_.max.x && spot.y >= box_.min.y && spot.y <= box_.max.y)
             for (const uint32_t t : cells_[static_cast<std::size_t>(rowOf(spot.y)) * columns_ + columnOf(spot.x)]) {
                 const std::array<double, 3> weight = weights(t, spot);
-                if (weight[0] >= -1e-9 && weight[1] >= -1e-9 && weight[2] >= -1e-9) return {mesh_.triangles[t], weight};
+                if (weight[0] >= -1e-9 && weight[1] >= -1e-9 && weight[2] >= -1e-9) return {mesh_.triangles[t], weight, true};
             }
         // Off the mesh (or in a hole): the triangle that comes nearest.
         double nearest = 1e300;
@@ -121,11 +124,12 @@ Cloth Cloth::continued(const ClothMesh& mesh, const Placement& arrangedNow, cons
         speed[p].assign(panel.points.size(), Vec3{});
         const auto motion = std::ranges::find(moved, panel.panel, &Moved::panel);
         // The same panel's cloth: in the cloth so far, or else what has waited
-        // since it last had some.
+        // since it last had some, or else none.
         const PanelMesh* was = nullptr;
         const Vec3* wasAt = nullptr;
         const Vec3* wasSpeed = nullptr;  // none: it has waited, at rest
         bool wasDraped = false;
+        bool wasJustNow = false;  // in the cloth so far, not waiting
         const auto earlier = std::ranges::find(beforeMesh.panels, panel.panel, &PanelMesh::panel);
         const auto old = static_cast<std::size_t>(earlier - beforeMesh.panels.begin());
         if (old < beforeMesh.panels.size() && old < before.firstOf_.size() && before.firstOf_[old] != none) {
@@ -133,16 +137,41 @@ Cloth Cloth::continued(const ClothMesh& mesh, const Placement& arrangedNow, cons
             wasAt = before.at_.data() + before.firstOf_[old];
             wasSpeed = before.speed_.data() + before.firstOf_[old];
             wasDraped = before.draped_[before.firstOf_[old]] != 0;
+            wasJustNow = true;
             put[p] = motion == moved.end() ? before.put_[old] : Put::Carried;
         } else {
             const auto kept = std::ranges::find(before.waiting_, panel.panel, [](const Waiting& w) { return w.mesh.panel; });
-            if (kept == before.waiting_.end()) continue;
-            was = &kept->mesh;
-            wasAt = kept->at.data();
-            wasDraped = kept->draped;
+            if (kept != before.waiting_.end()) {
+                was = &kept->mesh;
+                wasAt = kept->at.data();
+                wasDraped = kept->draped;
+                put[p] = Put::Carried;
+            }
+        }
+        // The other pieces of its whole in the cloth so far: a spot it did not have, or has only in cloth that
+        // waited, is where the piece that had it hangs now, as when a cut is switched off or on again. The
+        // pieces lie in the whole's flat coordinates, as the panel does.
+        struct Piece {
+            const PanelMesh* mesh;
+            const Vec3* at;
+            const Vec3* speed;
+            bool draped = false;
+            std::optional<Locator> locator{};  // made when first asked
+        };
+        std::vector<Piece> pieces;
+        if (motion == moved.end())
+            for (std::size_t q = 0; q < beforeMesh.panels.size() && q < before.firstOf_.size(); ++q) {
+                const PanelMesh& other = beforeMesh.panels[q];
+                if (other.panel == panel.panel || other.whole != panel.whole || before.firstOf_[q] == none) continue;
+                pieces.push_back({&other, before.at_.data() + before.firstOf_[q], before.speed_.data() + before.firstOf_[q], before.draped_[before.firstOf_[q]] != 0});
+            }
+        if (!was && pieces.empty()) continue;  // new cloth, where it is arranged
+        if (!was) {
             put[p] = Put::Carried;
+            wasDraped = std::ranges::any_of(pieces, &Piece::draped);
         }
         if (panel.triangles.empty()) {  // no cloth for now: what it had waits
+            if (!was) continue;
             Waiting& kept = waiting.emplace_back(*was, std::vector<Vec3>(wasAt, wasAt + was->points.size()), wasDraped);
             if (motion != moved.end())
                 for (Vec3& at : kept.at) at = motion->motion(at);
@@ -150,19 +179,37 @@ Cloth Cloth::continued(const ClothMesh& mesh, const Placement& arrangedNow, cons
         }
         if (start[p].size() != panel.points.size()) continue;
         if (wasDraped) draped.push_back(static_cast<uint32_t>(p));
-        const Locator locator(*was);
+        std::optional<Locator> locator;
+        if (was) locator.emplace(*was);
         // Spots are matched relative to the anchor, which moves with the
         // panel's sewn edges: a longer skirt keeps its waist and grows at the hem.
-        const Vec2 shift = was->anchor - panel.anchor;
+        const Vec2 shift = was ? was->anchor - panel.anchor : Vec2{};
         // A new wrap bends the panel itself, which no motion through space does:
         // each particle goes where the new arrangement puts its spot, plus how
         // far it hung from where the old arrangement put it.
         std::vector<Vec3> arrangedBefore;
         if (motion != moved.end() && motion->motion.before.wrap != motion->motion.after.wrap) arrangedBefore = arrangedPanel(motion->motion.before, *was);
         for (std::size_t i = 0; i < panel.points.size(); ++i) {
-            const Locator::Found found = locator.find(panel.points[i] + shift);
-            start[p][i] = found.blend(wasAt);
-            if (wasSpeed) speed[p][i] = found.blend(wasSpeed);
+            const Vec2 spot = panel.points[i] + shift;
+            Locator::Found found;
+            const Vec3* fromAt = wasAt;
+            const Vec3* fromSpeed = wasSpeed;
+            if (locator) found = locator->find(spot);
+            if (!locator || !found.inside || !wasJustNow) {
+                // In the piece that has it; with no cloth of its own, beyond the last piece's if none has it.
+                for (std::size_t k = 0; k < pieces.size(); ++k) {
+                    Piece& piece = pieces[k];
+                    if (!piece.locator) piece.locator.emplace(*piece.mesh);
+                    const Locator::Found there = piece.locator->find(spot);
+                    if (!there.inside && (locator || k + 1 < pieces.size())) continue;
+                    found = there;
+                    fromAt = piece.at;
+                    fromSpeed = piece.speed;
+                    break;
+                }
+            }
+            start[p][i] = found.blend(fromAt);
+            if (fromSpeed) speed[p][i] = found.blend(fromSpeed);
             if (motion == moved.end()) continue;
             if (arrangedBefore.empty()) {
                 start[p][i] = motion->motion(start[p][i]);

@@ -362,6 +362,9 @@ length. With no edge selected, Measure is the tape for the body (above).
 - **Live link**: edit the pattern while the cloth is draped and it stays
   draped. A panel that cannot be made into cloth for a while (its outline
   crosses itself, say) comes back as it hung when the shape is put right.
+  The pieces of a split panel are one cloth to this: switch the cut off and
+  the whole panel hangs where its pieces did; switch it on again and the
+  pieces hang where the whole did, with their pleats folded as before.
 - **A change pauses the cloth**: any change on the table, in 3D or in a dock,
   undo and redo, deactivating or activating a panel and hiding or showing the
   body stop a playing cloth, a drag as soon as it begins. The help line says

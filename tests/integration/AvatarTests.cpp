@@ -12,6 +12,7 @@
 #include <string>
 #include <thread>
 #include <tuple>
+#include <variant>
 #include <vector>
 
 #include <catch2/catch_test_macros.hpp>
@@ -1020,4 +1021,64 @@ TEST_CASE("the pleated skirt sample in a wool 5 mm thick sews shut on the avatar
     EXPECT((inLayer[0] >= pleats && inLayer[1] >= pleats), "seen from below, each pleat's hidden cloth lies in two layers at the hem");
     EXPECT((nearestLayer[0] > 0.4 && furthestLayer[0] < 0.6), "its first layer a thickness behind the face, 5 mm, all along: parallel to it");
     EXPECT((nearestLayer[1] > 0.85 && furthestLayer[1] < 1.15), "its second two thicknesses, 10 mm");
+}
+
+// The cloth is carried over to the pattern with the cut off by matching spots of the flat panels: the front
+// keeps its place in space, and the part it gets back takes the cloth of the red piece that hung there. The
+// cloth hidden in the pleats is not looked at: it is put under the face it follows, which the cut changes.
+TEST_CASE("the pleated skirt sample draped on the avatar keeps its drape when its last cut is switched off and on again: no cloth that shows jumps, and it hangs as before")
+{
+    const Document doc = session::samples()[10].build();
+    const PanelId front = doc.panels()[1];
+    const OpId lastCut = doc.operations(front).back();
+    REQUIRE(std::holds_alternative<Cut>(doc.get(lastCut)));
+    const PanelId red = doc.panels().back();
+    session::Session session(doc, session::Threading::OneStepPerAdvance);
+    onTheAvatar(session);
+    session.simulate(true);
+    frames(session, 2);
+    for (int frame = 0; frame < 1200 && session.cloth().sewing; ++frame) session.update();
+    REQUIRE(!session.cloth().sewing);
+    frames(session, 120);
+    // Where each spot of a flat panel that no pleat hides is in space.
+    const auto shownOf = [&](PanelId panel) {
+        const sim::ClothMesh& mesh = *session.cloth().mesh;
+        std::vector<std::pair<Vec2, Vec3>> spots;
+        const sim::PanelMesh* flat = mesh.find(panel);
+        if (!flat) return spots;
+        const auto& at = session.cloth().positions[static_cast<std::size_t>(flat - mesh.panels.data())];
+        for (std::size_t i = 0; i < flat->points.size(); ++i)
+            if (i >= flat->pressedIn.size() || !flat->pressedIn[i]) spots.emplace_back(flat->points[i], at[i]);
+        return spots;
+    };
+    const auto bothPieces = [&] {
+        std::vector<std::pair<Vec2, Vec3>> spots = shownOf(front);
+        for (const auto& spot : shownOf(red)) spots.push_back(spot);
+        return spots;
+    };
+    // How far the cloth went at the spots it shows before and after.
+    const auto furthest = [](const std::vector<std::pair<Vec2, Vec3>>& before, const std::vector<std::pair<Vec2, Vec3>>& now) {
+        double most = 0.0;
+        for (const auto& [flat, here] : now)
+            for (const auto& [flatBefore, there] : before)
+                if (length(flat - flatBefore) < 1e-6) most = std::max(most, length(here - there));
+        return most;
+    };
+    std::vector<std::pair<Vec2, Vec3>> before = bothPieces();
+    const std::vector<std::pair<Vec2, Vec3>> first = before;
+    REQUIRE(tests::change(session, [&](Document& d) { d.setEnabled(lastCut, false); }, {.ifItBreaks = session::IfItBreaks::Allow}));
+    frames(session, 1);
+    const double off = furthest(before, bothPieces());
+    frames(session, 120);
+    before = bothPieces();
+    REQUIRE(tests::change(session, [&](Document& d) { d.setEnabled(lastCut, true); }, {.ifItBreaks = session::IfItBreaks::Allow}));
+    frames(session, 1);
+    const double on = furthest(before, bothPieces());
+    frames(session, 120);
+    const double again = furthest(first, bothPieces());
+    std::printf("      in the frame after the switch, the cloth that shows went at most %.2f cm with the cut off, %.2f cm with it on again; hanging, it is %.2f cm from where it hung before\n", off, on, again);
+    // In a frame the cloth hanging still moves less than a millimetre; a seam that lets go moves it a little.
+    EXPECT(off < 2.0, "with the cut off, the front's cloth, with the part it gets back, stays where the front and the red piece hung");
+    EXPECT(on < 2.0, "with it on again, the red piece's cloth is where the front's was");
+    EXPECT(again < 3.0, "and the skirt hangs as it did before the cut was switched off: no fold turned over");
 }

@@ -217,6 +217,37 @@ TEST_CASE("a panel gets its place in space once; then the table no longer moves 
     EXPECT((!editor.document().get(base).arrangement.placed && !editor.document().get(empty).arrangement.placed), "a base piece and an empty panel get no place");
 }
 
+TEST_CASE("a cut switched off and on again leaves the panel's sewn edge where it is in space, though its outline's box changes")
+{
+    // A skirt cut down its length 10 cm from its left side, the left side sewn to a band.
+    Document doc;
+    const PanelId skirt = doc.add(Panel{.name = "skirt"});
+    const OpRef<Rect> rect = doc.add(skirt, Rect{.width = 30_cm, .height = 40_cm});
+    const OpRef<LineBetween> line = doc.add(skirt, LineBetween{.from = rect.topLeft(), .fromOffset = {10_cm, 0_cm}, .to = rect.bottomLeft(), .toOffset = {10_cm, 0_cm}});
+    const OpRef<Cut> cut = doc.add(skirt, Cut{.along = line.line(), .keep = Cut::Side::Right});
+    const PanelId band = doc.add(Panel{.name = "band", .at = {50, 0}});
+    const OpRef<Rect> bandRect = doc.add(band, Rect{.width = 40_cm, .height = 4_cm});
+    doc.add(Seam{.a = {SeamStretch::whole({skirt, rect.left()})}, .b = {SeamStretch::whole({band, bandRect.bottom()})}});
+    // Placed in space with no anchor said: about the middle of its outline, as the samples place theirs.
+    doc.arrange(skirt, Arrangement{.placed = true, .at = {0, 80, 20}});
+    Editor editor(doc);
+    REQUIRE(editor.shapes()[skirt].contains(rect.left()));
+    // Where the sewn side is in space: its first particle.
+    const auto side = [&] {
+        const sim::ClothMesh mesh = sim::meshOf(editor.document(), editor.shapes(), {.particleDistance = 2_cm});
+        const sim::Placement placed = sim::arranged(editor.document(), mesh);
+        const sim::PanelMesh& panel = *mesh.find(skirt);
+        return placed[static_cast<std::size_t>(&panel - mesh.panels.data())][panel.along(rect.left())->points.front()];
+    };
+    const Vec3 was = side();
+    const double wide = bounds(editor.shapes()[skirt])->max.x - bounds(editor.shapes()[skirt])->min.x;
+    REQUIRE(editor.change([&](Document& d) { d.setEnabled(cut.id, false); }, {.ifItBreaks = IfItBreaks::Allow}));
+    REQUIRE(bounds(editor.shapes()[skirt])->max.x - bounds(editor.shapes()[skirt])->min.x > wide + 10.0);
+    EXPECT((length(side() - was) < 1e-9), "with the cut off, the sewn side is where it was in space");
+    REQUIRE(editor.change([&](Document& d) { d.setEnabled(cut.id, true); }, {.ifItBreaks = IfItBreaks::Allow}));
+    EXPECT((length(side() - was) < 1e-9), "and with it on again");
+}
+
 TEST_CASE("a longer skirt keeps its waist where it is in space and grows at the hem")
 {
     Document doc;
