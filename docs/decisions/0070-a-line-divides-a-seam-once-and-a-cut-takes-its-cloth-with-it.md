@@ -1,7 +1,7 @@
 # 0070. A line divides a seam once, and a cut takes the cloth of a seam with it
 
 **Date:** 7 December 2026
-**Issues/PRs:** #350; changes part of [0068](0068-a-point-on-a-sewn-edge-divides-its-seam.md)
+**Issues/PRs:** #350, #351; changes part of [0068](0068-a-point-on-a-sewn-edge-divides-its-seam.md)
 
 ## Context
 
@@ -22,6 +22,11 @@ sewed. The side seam looked broken and doubled.
   edge.** Its card says "Broken", as for any seam whose edge is gone, and it comes back with the cloth when
   the cut is switched off. A seam that no other seam shares with it still sews what is left of its edge,
   as before (#308): a file or a sample that a point divided without dividing the seam keeps working.
+- **A seam end on a piece of an edge that is gone is put on the place it sews, when a corner is added to
+  that edge.** A point taken away again leaves the seams that used it naming the piece after it; the seam
+  sews the whole edge through the rule above. A new corner splits the edge into pieces none of which has
+  that name, and the seam would then walk right round the outline and be "sewn to itself". Its end is
+  written as the real edge and place first, then moved onto the piece it lies on as any other end is.
 
 ## Why
 

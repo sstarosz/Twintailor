@@ -354,6 +354,30 @@ TEST_CASE("a line from one side of a seam to the other divides the seam once, at
     EXPECT((!editor.shapes()[lower].sewn()), "the seam over the cloth the cut took is broken, not sewn over the other seam's edges");
 }
 
+// #350
+TEST_CASE("a line from one side of a seam to the other divides the seam also when an end of it is on a piece of an edge that is gone, and the seam goes on sewing the whole edge")
+{
+    Box start;
+    // The right side's name is that of the piece after a point that was taken away again: the seam sews what is left of the edge.
+    const EdgeRef gone{start.rect.right().op, start.rect.right().role, {OpId{99}}};
+    const SeamId side = start.doc.add(Seam::between({start.panel, start.rect.left()}, {start.panel, gone}));
+    Editor editor(start.doc);
+    REQUIRE(editor.shapes()[side].sewn());
+
+    const auto line = editor.run(AddLine{start.panel, EdgePoint{start.rect.left(), 0.6}, EdgePoint{start.rect.right(), 0.35}});
+    REQUIRE(line.has_value());
+    REQUIRE((editor.document().seams().size() == 2));
+    const SeamId lower = editor.document().seams().back();
+    EXPECT((editor.shapes()[side].sewn() && editor.shapes()[lower].sewn()), "both seams sew: none is left over a name the new pieces of the edge do not have");
+    EXPECT_NEAR((editor.shapes()[side].lengthA), (6.0), "the first sews the left side down to the line");
+    EXPECT_NEAR((editor.shapes()[side].lengthB), (6.5), "and the whole right side down to the line");
+    EXPECT_NEAR((editor.shapes()[lower].lengthA), (4.0), "the other sews the left side under the line");
+    EXPECT_NEAR((editor.shapes()[lower].lengthB), (3.5), "and the right side under it");
+
+    REQUIRE(editor.run(CutPanel{start.panel, line->line.line(), Cut::Side::Left}));
+    EXPECT((editor.shapes()[side].sewn() && std::abs(editor.shapes()[side].lengthA - 6.0) < 1e-9 && std::abs(editor.shapes()[side].lengthB - 6.5) < 1e-9), "after the cut the side seam sews what is left, whole");
+}
+
 TEST_CASE("a line may end on corners, on the end of another line, or on a place inside the panel that is an offset")
 {
     Box start;
@@ -498,3 +522,4 @@ TEST_CASE("pleats are added along a straight edge, about one every 4 cm, each ha
     REQUIRE(mirrored.has_value());
     EXPECT((symmetric.document().get(mirrored->pleats).edge == half.rect.top() && symmetric.shapes()[half.panel].pleats.size() == 2 * 3), "on a symmetric panel they go on the drawn side, and the mirror has them too");
 }
+
