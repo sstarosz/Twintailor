@@ -304,9 +304,13 @@ length. With no edge selected, Measure is the tape for the body (above).
   changed seam in its place, Esc leaves it as it was. Each change is one undo
   step. The twist button on a seam's card turns its second side round, and the
   card's bin removes the seam. The card's tooltip lists each side's stretches.
-- **A point on a sewn edge** (the Point tool, or a line's end) keeps the seam
-  whole: the seam passes the new corner, so a knee can be added on a sewn leg
-  and dragged, and the side seam follows.
+- **A point on a sewn edge** (the Point tool, or a line's end) divides the seam
+  in two, one each side of the new corner, in the same undo step: a front and a
+  back sewn side to side, with a point 10 cm down the front's side, are
+  sewn 0 to 10 cm and 10 to 30 cm. The other side is divided at the same share of
+  its length. Together they sew what the seam sewed, so a knee can be added on
+  a sewn leg and dragged, and the side seam follows. In the seam mode, choose
+  either part and delete it if you do not want it sewn.
 - **A seam switched off** with the button at the right of its card sews
   nothing: the cloth comes apart there when it plays, so you can see the drape
   without it, or sew a garment one seam at a time. It is kept: faded on the

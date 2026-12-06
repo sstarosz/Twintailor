@@ -6261,6 +6261,30 @@ TEST_CASE("in the seam mode a click on a sewn edge chooses the seam, lit in both
     EXPECT((w.window.selected() == w.middle && w.window.selectedSeams().empty()), "back in the panel mode, a click takes a panel");
 }
 
+TEST_CASE("a point put on a sewn edge divides its seam in two; a click on each part chooses that part, and Delete removes only it", "[qt]")
+{
+    SewnRow w;
+    w.window.shelf()->action(Tool::Point)->trigger();
+    click(w.table(), w.at(30, 10));
+    w.window.tick();
+    REQUIRE(w.doc().seams().size() == 3);
+    const SeamId lower = w.first, upper = w.doc().seams().back();
+    const auto lengthOf = [&](SeamId seam) { return w.window.session().editor().shapes()[seam].lengthA; };
+    EXPECT((std::abs(lengthOf(lower) - 10.0) < 1e-6 && std::abs(lengthOf(upper) - 30.0) < 1e-6), "the seam of the 40 cm side is a part of 10 cm and a part of 30 cm");
+    w.seamMode();
+    click(w.table(), w.at(30, 15));
+    w.window.tick();
+    EXPECT((w.window.selectedSeams() == std::vector<SeamId>{lower}), "a click on the short part chooses the first");
+    click(w.table(), w.at(30, 35));
+    w.window.tick();
+    EXPECT((w.window.selectedSeams() == std::vector<SeamId>{upper}), "a click on the long part chooses the second");
+    pressKey(w.table(), Qt::Key_Delete);
+    w.window.tick();
+    EXPECT((w.doc().seams().size() == 2 && !w.doc().contains(upper) && w.doc().contains(lower)), "Delete takes away that part alone");
+    w.window.shelf()->undo()->trigger();
+    EXPECT(w.doc().seams().size() == 3, "one undo brings it back");
+}
+
 TEST_CASE("Shift- or Ctrl-click and a box choose several seams; the Outliner marks each, and their cards are shown", "[qt]")
 {
     SewnRow w;
