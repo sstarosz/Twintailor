@@ -1490,6 +1490,66 @@ TEST_CASE("a line length that cannot be done says why, where it is")
     EXPECT((evaluate(other).failed(nothing.id)), "a length must be more than nothing");
 }
 
+TEST_CASE("a crease marks its line: how far the cloth turns there and how firmly, with no change to the outline")
+{
+    Document doc;
+    const Param turn = doc.add(Parameter{.name = "turn", .value = 160_deg});
+    const PanelId panel = doc.add(Panel{.name = "lapel"});
+    const OpRef<Rect> rect = doc.add(panel, Rect{.width = 20_cm, .height = 30_cm});
+    const LineOnEdges across = lineOnEdges(doc, panel, {rect.left(), 0.5}, {rect.right(), 0.5});
+    const Result plain = evaluate(doc);
+    REQUIRE(plain.ok());
+    EXPECT((!plain[panel].line(across.line.line()).fold), "a line has no fold until a crease is put on it");
+
+    const OpRef<Crease> crease = doc.add(panel, Crease{.line = across.line.line(), .angle = turn, .hold = 0.75});
+    Result result = evaluate(doc);
+    REQUIRE(result.ok());
+    const std::optional<Fold> fold = result[panel].line(across.line.line()).fold;
+    REQUIRE(fold.has_value());
+    EXPECT_NEAR((fold->angle), (160.0), "it turns the cloth as far as asked");
+    EXPECT_NEAR((fold->hold), (0.75), "and holds it as firmly");
+    EXPECT((result[panel].edges == plain[panel].edges && result[panel].vertices == plain[panel].vertices), "the outline is as it was");
+
+    doc.set(turn, Expr(-90_deg));
+    EXPECT_NEAR((evaluate(doc)[panel].line(across.line.line()).fold->angle), (-90.0), "a parameter changes it, and a negative angle turns it towards the back");
+    doc.set(crease, &Crease::angle, Expr(0_deg));
+    EXPECT((!evaluate(doc)[panel].line(across.line.line()).fold), "no turn is no crease");
+
+    doc.set(crease, &Crease::angle, Expr(200_deg));
+    EXPECT((evaluate(doc).failed(crease.id)), "a turn past a half circle says so: the cloth folds onto itself at 180");
+    doc.set(crease, &Crease::angle, Expr(180_deg));
+    doc.set(crease, &Crease::hold, Expr(1.5));
+    EXPECT((evaluate(doc).failed(crease.id)), "a hold above 1 says so");
+}
+
+TEST_CASE("a crease on a line that is not there is an error that says what to do; a cut keeps the crease of its line on the piece it keeps")
+{
+    Document doc;
+    const PanelId first = doc.add(Panel{.name = "first"});
+    const OpRef<Rect> square = doc.add(first, Rect{.width = 10_cm, .height = 10_cm});
+    const LineOnEdges across = lineOnEdges(doc, first, {square.left(), 0.5}, {square.right(), 0.5});
+    const PanelId second = doc.add(Panel{.name = "second"});
+    doc.add(second, Rect{.width = 10_cm, .height = 10_cm});
+    const OpRef<Crease> elsewhere = doc.add(second, Crease{.line = across.line.line()});
+    const Result result = evaluate(doc);
+    REQUIRE(result.failed(elsewhere.id));
+    bool said = false;
+    for (const Error& error : result.errors) said = said || (error.where == decltype(error.where)(elsewhere.id) && error.message.find("choose a line") != std::string::npos);
+    EXPECT(said, "a line of another panel is not there, and the message says to choose one");
+
+    Document whole;
+    const PanelId piece = whole.add(Panel{.name = "piece"});
+    const OpRef<Rect> sheet = whole.add(piece, Rect{.width = 10_cm, .height = 10_cm});
+    const LineOnEdges middle = lineOnEdges(whole, piece, {sheet.left(), 0.5}, {sheet.right(), 0.5});
+    const LineOnEdges slanted = lineOnEdges(whole, piece, {sheet.bottom(), 0.25}, {sheet.top(), 0.75});
+    whole.add(piece, Crease{.line = slanted.line.line(), .angle = 90_deg});
+    whole.add(piece, Cut{.along = middle.line.line(), .keep = Cut::Side::Left});
+    const Result cut = evaluate(whole);
+    REQUIRE(cut.ok());
+    REQUIRE(cut[piece].contains(slanted.line.line()));
+    EXPECT((cut[piece].line(slanted.line.line()).fold.has_value()), "a line the cut leaves, trimmed to the piece, is still creased");
+}
+
 TEST_CASE("a measurement with an ease gives formulas its length with the ease: in cm or as a share")
 {
     Document doc;

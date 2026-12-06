@@ -229,6 +229,18 @@ length. With no edge selected, Measure is the tape for the body (above).
   above the hem: two lines on each half, drawn after the pleats along the hem, mark its edges, and are
   trued too. Change `waist`, `pleats`, `pleat_depth`, `hips`, `hip_line`, `skirt_length`, `hem_slant`,
   `ribbon_height` or `ribbon_width` in Parameters and both halves and the band follow.
+- **Creases**: the Crease tool (Draft tab) takes an internal line, drawn with the Line tool: one click and the
+  cloth is folded along it, flat onto itself towards the front of the panel; a second click on the same line
+  folds it the other way, towards the back. On the table a fold towards the front is drawn dashed and one
+  towards the back dash and dot, as on a pattern, with its angle by it. The line's Crease layer in the Attribute
+  Editor has the numbers, which can be formulas: **Angle**, from -180 to 180 degrees (180 folds the cloth flat
+  onto itself, 90 is a right angle, 160 a lapel turned back, 0 no fold), and **Hold**, from 0 to 1 (1 keeps the
+  fold against the cloth's weight and the body, less lets the cloth give, 0 makes no crease). A crease
+  changes no outline: the panel is cut and sewn as it was. A line that runs from one side of the panel to
+  another starts folded in 3D, the cloth beyond it as seen from the panel's anchor turned over, and stays so;
+  a line that ends inside the panel, or is curved, folds the cloth along it only as far as the cloth goes by
+  itself. Two creases a little apart, one each way, make a knife pleat. A crease is also in the layer list
+  (Crease), added to the panel's latest line.
 - **Parameters and formulas**: `waist / 4 + ease`, with limits per field, and
   the lengths measured on the body ("Measuring the body" above);
   an edit that would break something is refused and says why. A name too long

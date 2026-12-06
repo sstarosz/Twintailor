@@ -6,6 +6,7 @@
 #include <cstdint>
 #include <map>
 #include <limits>
+#include <numbers>
 #include <optional>
 #include <set>
 #include <span>
@@ -182,6 +183,10 @@ Cloth::Cloth(const ClothMesh& mesh, const Placement& start, Behaviour behaviour)
             else links.push_back({first + a, first + b, restOf(a, b)});
         };
         std::map<std::pair<uint32_t, uint32_t>, uint32_t> farCorner;
+        // A crease's side, by its two particles: its angle and hold; and the triangle first seen along it.
+        std::map<std::pair<uint32_t, uint32_t>, const sim::Hinge*> creased;
+        for (const sim::Hinge& hinge : panel.hinges) creased.emplace(std::minmax(hinge.a, hinge.b), &hinge);
+        std::map<std::pair<uint32_t, uint32_t>, std::array<uint32_t, 3>> firstAlong;
         for (const std::array<uint32_t, 3>& t : panel.triangles) {
             const Vec2 a = panel.points[t[0]], b = panel.points[t[1]], c = panel.points[t[2]];
             const double area = std::abs(cross(b - a, c - a)) / 2.0;
@@ -192,9 +197,26 @@ Cloth::Cloth(const ClothMesh& mesh, const Placement& start, Behaviour behaviour)
                 const auto seen = farCorner.find(side);
                 if (seen == farCorner.end()) {
                     farCorner.emplace(side, far);
+                    if (creased.contains(side)) firstAlong[side] = {from, to, far};
                     link(edges_, from, to, false);
                 } else {
-                    link(folds_, seen->second, far, true);
+                    const auto crease = creased.find(side);
+                    // The cloth hidden in a pressed pleat is not folded by itself, so a crease there is a plain fold.
+                    if (crease != creased.end() && panel.creases[crease->second->crease].hold > 0.0 && !hidden[from] && !hidden[to] && !hidden[far] && !hidden[seen->second]) {
+                        const std::array<uint32_t, 3>& along = firstAlong[side];  // the first triangle's side, its far corner on the left
+                        const CreaseLine& line = panel.creases[crease->second->crease];
+                        // Folded, the two layers lie a layer apart and the crease between them: its two triangles lean
+                        // a little short of the full turn, as far as the far corners stand from the line.
+                        const Vec2 sideFrom = panel.points[along[0]], sideTo = panel.points[along[1]];
+                        const double stands = (std::abs(cross(sideTo - sideFrom, panel.points[along[2]] - sideFrom)) + std::abs(cross(sideTo - sideFrom, panel.points[far] - sideFrom))) /
+                                              (2.0 * std::max(length(sideTo - sideFrom), 1e-9));
+                        const double whole = std::abs(radians(line.angle));
+                        const double leans = 2.0 * std::atan2(panel.layerGap / 2.0 * std::sin(whole / 2.0), std::max(stands, 1e-9));
+                        hinges_.push_back({first + along[0], first + along[1], first + along[2], first + far,
+                                           std::copysign(std::max(whole - leans, 0.0), line.angle), line.hold});
+                    } else {
+                        link(folds_, seen->second, far, true);
+                    }
                     seen->second = none;  // a side of two triangles is not on the outline
                 }
             }

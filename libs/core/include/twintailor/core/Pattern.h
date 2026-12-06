@@ -56,6 +56,15 @@ struct InnerPoint {
     friend bool operator==(const InnerPoint&, const InnerPoint&) = default;
 };
 
+// How the cloth is pressed along an internal line (Crease): turned `angle` degrees there, positive
+// towards the front of the panel and negative towards its back, kept that way as firmly as `hold`
+// says, from 0 (not at all) to 1.
+struct Fold {
+    double angle = 0.0;
+    double hold = 1.0;
+    friend bool operator==(const Fold&, const Fold&) = default;
+};
+
 // A line drawn inside the outline. One drawn by LineBetween has its two ends
 // in startCorner and endCorner (points of the pattern) and goes where they go;
 // one drawn by Line stays where it was drawn.
@@ -73,6 +82,7 @@ struct InternalLine {
     std::optional<CornerRef> endCorner{};
     double bulge = 0.0;  // an arc rising this far to the right of start -> end; zero is straight
     std::vector<Vec2> flat{};  // empty, or its points from start to end on the flat panel when trued
+    std::optional<Fold> fold{};  // set by a Crease layer: the cloth is pressed along the line
     friend bool operator==(const InternalLine&, const InternalLine&) = default;
 };
 

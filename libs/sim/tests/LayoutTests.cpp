@@ -395,3 +395,41 @@ TEST_CASE("a pressed pleat in 5 mm wool is laid in flat layers a thickness apart
     EXPECT(worst < 1e-6, "the first layer lies flat 5 mm behind the face, the second 10 mm: a thickness apart and parallel to it");
     EXPECT(rounding > 0, "between the face and the first layer the fold turns round, over more than one row of particles");
 }
+
+// #304
+TEST_CASE("a panel with a crease of 180 degrees across it is laid folded: half as wide, its layers a layer apart, the fold on the line")
+{
+    Document doc;
+    const PanelId panel = doc.add(Panel{.name = "sheet"});
+    const OpRef<Rect> rect = doc.add(panel, Rect{.width = 30_cm, .height = 20_cm});
+    const OpRef<LineBetween> line = doc.add(panel, LineBetween{.from = rect.bottomLeft(), .fromOffset = {20_cm, 0_cm}, .to = rect.topLeft(), .toOffset = {20_cm, 0_cm}});
+    doc.add(panel, Crease{.line = line.line(), .angle = 180_deg});
+    doc.arrange(panel, Arrangement{.placed = true, .at = {0, 100, 0}});
+    const ClothMesh cloth = meshOf(doc, evaluate(doc), {.particleDistance = 2_cm});
+    const PanelMesh& mesh = cloth.panels[0];
+    const std::vector<Vec3> at = arranged(doc, cloth)[0];
+    double least = 1e9, most = -1e9, front = -1e9, back = 1e9;
+    for (std::size_t i = 0; i < at.size(); ++i) {
+        least = std::min(least, at[i].x), most = std::max(most, at[i].x);
+        if (mesh.points[i].x < 20.0 - 1e-6) back = std::min(back, std::abs(at[i].z));
+        if (mesh.points[i].x > 20.0 + 1e-6) front = std::max(front, std::abs(at[i].z));
+    }
+    EXPECT_NEAR(most - least, 20.0, "the 10 cm beyond the line lies on the 20 cm before it: 20 cm wide");
+    const double layer = mesh.layerGap;
+    EXPECT((front > 0.8 * layer && front < 1.3 * layer), "the folded part lies a layer from the rest");
+    // The line's own particles lie on the fold, half a layer out.
+    for (std::size_t i = 0; i < at.size(); ++i)
+        if (std::abs(mesh.points[i].x - 20.0) < 1e-6) EXPECT_NEAR(std::abs(at[i].z), layer / 2.0, "a particle of the line is half a layer from the rest");
+    // A line that ends inside the panel is not laid folded: the cloth alone holds it.
+    Document inside;
+    const PanelId other = inside.add(Panel{.name = "sheet"});
+    const OpRef<Rect> square = inside.add(other, Rect{.width = 30_cm, .height = 20_cm});
+    const OpRef<LineBetween> partial = inside.add(other, LineBetween{.from = square.bottomLeft(), .fromOffset = {20_cm, 5_cm}, .to = square.topLeft(), .toOffset = {20_cm, 0_cm}});
+    inside.add(other, Crease{.line = partial.line(), .angle = 180_deg});
+    inside.arrange(other, Arrangement{.placed = true, .at = {0, 100, 0}});
+    const ClothMesh partCloth = meshOf(inside, evaluate(inside), {.particleDistance = 2_cm});
+    EXPECT((!partCloth.panels[0].creases.empty() && !partCloth.panels[0].creases[0].across), "a line that ends inside is not across the panel");
+    double wide = 0.0, narrow = 1e9;
+    for (const Vec3& p : arranged(inside, partCloth)[0]) wide = std::max(wide, p.x), narrow = std::min(narrow, p.x);
+    EXPECT_NEAR(wide - narrow, 30.0, "so the panel is laid flat");
+}

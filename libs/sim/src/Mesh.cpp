@@ -267,6 +267,13 @@ std::vector<double> foldCuts(const Pattern& pattern, const Edge& edge) {
                     cuts.push_back(fractionAlong(pattern, edge, end));
         }
     }
+    // Where a crease's line meets it: its particles run from there.
+    for (const InternalLine& line : pattern.lines) {
+        if (!line.fold) continue;
+        for (const Vec2 end : {line.start, line.end})
+            if (const std::optional<OutlinePoint> on = nearestOnOutline(pattern, end); on && on->edge == edge.name && length(on->position - end) < 1e-5)
+                cuts.push_back(fractionAlong(pattern, edge, end));
+    }
     std::ranges::sort(cuts);
     return cuts;
 }
@@ -725,6 +732,45 @@ PanelMesh meshPanel(PanelId panel, const Pattern& pattern, const Outline& outlin
         if (!row.hip && std::ranges::find(laid, std::pair{*from, *to}) != laid.end()) continue;
         laid.emplace_back(*from, *to);
         lay(*from, row.hip, *to);
+    }
+    // Then particles along each crease's line, from one end to the other, its pieces kept as sides of
+    // triangles too. An end on the outline is its particle; one inside, or where another line has its end, a
+    // particle of its own.
+    const auto particleAt = [&](Vec2 at) {
+        if (const std::optional<uint32_t> found = outlineParticle(at)) return *found;
+        for (std::size_t i = 0; i < mesh.points.size(); ++i)
+            if (length(mesh.points[i] - at) < 0.3 * d) return static_cast<uint32_t>(i);
+        mesh.points.push_back(at);
+        return static_cast<uint32_t>(mesh.points.size() - 1);
+    };
+    for (const InternalLine& line : pattern.lines) {
+        if (!line.fold) continue;
+        const std::vector<Vec2> shape = linePoints(line);
+        if (shape.size() < 2 || lengthOf(shape) < 0.5 * d) continue;
+        // A line a cut runs along is the outline there: the cloth is cut, not folded.
+        const std::optional<OutlinePoint> middle = nearestOnOutline(pattern, pointAlong(shape, 0.5));
+        if (middle && length(middle->position - pointAlong(shape, 0.5)) < 1e-5) continue;
+        uint32_t last = particleAt(shape.front());
+        const uint32_t end = particleAt(shape.back());
+        if (last == end) continue;
+        const auto onTheOutline = [&](Vec2 at) {
+            const std::optional<OutlinePoint> on = nearestOnOutline(pattern, at);
+            return on && length(on->position - at) < 1e-5;
+        };
+        const bool straight = line.bulge == 0.0 && line.flat.empty();
+        const auto crease = static_cast<uint32_t>(mesh.creases.size());
+        mesh.creases.push_back({line.start, line.end, line.fold->angle, line.fold->hold, straight && line.fold->hold > 0.0 && onTheOutline(line.start) && onTheOutline(line.end)});
+        std::vector<Vec2> between = spreadAlong(shape, piecesOf(lengthOf(shape), d));
+        for (std::size_t k = 0; k <= between.size(); ++k) {
+            uint32_t next = end;
+            if (k < between.size()) {
+                next = static_cast<uint32_t>(mesh.points.size());
+                mesh.points.push_back(between[k]);
+            }
+            folds.push_back({last, next});
+            mesh.hinges.push_back({last, next, crease});
+            last = next;
+        }
     }
     mesh.pleats = pattern.pleats;
     mesh.layerGap = 0.6 * d + thickness - Fabric{}.thickness;  // as far apart as the cloth keeps its layers (Cloth.cpp)

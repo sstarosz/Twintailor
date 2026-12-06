@@ -270,8 +270,22 @@ void TableView::paintEvent(QPaintEvent*) {
                                QString::fromStdString("No mesh: " + mesh->problem));
                 }
         }
-        p.setPen(QPen(theme::quiet, 1.2, Qt::DashLine));
-        for (const InternalLine& internal : d.pattern.lines) p.drawPolyline(onScreen(linePoints(internal)));
+        for (const InternalLine& internal : d.pattern.lines) {
+            const QPolygonF shape = onScreen(linePoints(internal));
+            if (!internal.fold) {
+                p.setPen(QPen(theme::quiet, 1.2, Qt::DashLine));
+                p.drawPolyline(shape);
+                continue;
+            }
+            // A crease as a pattern is marked: dashes for a fold towards the front, dashes and dots for one towards
+            // the back, its angle by it.
+            p.setPen(QPen(theme::text, 1.8, internal.fold->angle > 0.0 ? Qt::DashLine : Qt::DashDotLine));
+            p.drawPolyline(shape);
+            if (shape.size() >= 2) {
+                const QPointF middle = shape[shape.size() / 2];
+                p.drawText(middle + QPointF(5, -5), QString::fromStdString(formatValue(std::abs(internal.fold->angle), Unit::Angle)));
+            }
+        }
         paintPleats(p, d.pattern, outline);
         // The end of a line that is off the outline; one on it is the outline's corner already.
         p.setPen(Qt::NoPen);

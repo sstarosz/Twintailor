@@ -169,6 +169,12 @@ struct DrawLine {
     PanelId panel;
     ClickedPlace from, to;
 };
+// A click on an internal line with the Crease tool: the cloth folds along it (FoldLine); clicked again, the
+// other way.
+struct FoldAt {
+    PanelId panel;
+    LineRef line;
+};
 struct CutAway {
     PanelId panel;
     LineRef line;
@@ -311,7 +317,7 @@ struct PlaceAgain {
 struct CancelDrag {};
 
 using Gesture = std::variant<SelectPanel, MovePanel, MoveCorner, MoveHandle, DrawRect, DrawCircle, PlaceRing, BendEdge, BendLineAt, MoveLineBend,
-                             DrawLine, EditLineLength, CutAway, SplitAt, MirrorAcross, PleatEdge, NameLength, EditLength, UseShapeLength, RotatePanel, SelectCorners, SewEdges, Sew, AddPointOn,
+                             DrawLine, EditLineLength, FoldAt, CutAway, SplitAt, MirrorAcross, PleatEdge, NameLength, EditLength, UseShapeLength, RotatePanel, SelectCorners, SewEdges, Sew, AddPointOn,
                              ScalePanel, MoveInSpace, TurnInSpace, AddBeside, DeletePanel, DeleteSelection, CopySelection, DuplicateSelection, PastePanel, SelectPanels,
                              SewAsSource, SelectEdges, SelectSeams, ChooseMode, MeasureAt, PlaceAgain, CancelDrag>;
 
@@ -423,6 +429,7 @@ private:
     Outcome on(Session&, const MoveLineBend&);
     Outcome on(Session&, const AddPointOn&);
     Outcome on(Session&, const DrawLine&);
+    Outcome on(Session&, const FoldAt&);
     Outcome on(Session&, const CutAway&);
     Outcome on(Session&, const SplitAt&);
     Outcome on(Session&, const MirrorAcross&);

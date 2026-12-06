@@ -26,6 +26,13 @@ Vec2 onTable(const Panel& panel, Vec2 own);
 // Each height of a pleated panel is laid about its own middle, its pleats opening to both sides.
 std::vector<Vec3> arrangedPanel(const Arrangement& in, const PanelMesh& flat);
 
+// A flat point of a panel with creases as the panel is laid with them folded: the cloth on the far side of
+// each crease that runs across the panel, as seen from `root` (the panel's anchor), turned about it by its
+// angle, positive towards the front, and lifted off the cloth it lies on by half a layer `gap` at each
+// fold, so that the layers lie apart. A point on a crease lies on its fold. `at.z` is out of the panel's
+// front. A panel with no crease that runs across it is as it is flat.
+Vec3 laidAlongCreases(std::span<const CreaseLine> creases, Vec2 root, Vec2 flat, double gap);
+
 // A pleat at the height of a point of the flat panel: which way along the pleated
 // edge it runs, how wide its cloth is there (twice its depth), and where the point
 // is from where its cloth begins (inside it from 0 to `wide`). Between the pleated

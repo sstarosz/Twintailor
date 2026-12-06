@@ -160,6 +160,16 @@ std::optional<TableView::Offer> TableView::offerAt(QPointF screen) const {
         return best;
     }
 
+    case Tool::Crease:
+        // Any line near the pointer, whatever drew it and wherever it ends.
+        for (const Drawn& d : drawn_)
+            for (const InternalLine& line : d.pattern.lines)
+                if (const double off = pixelsFrom(screen, linePoints(line)); off < nearest) {
+                    nearest = off;
+                    best = Offer{.panel = d.panel, .line = line.name};
+                }
+        return best;
+
     case Tool::Cut:
     case Tool::Split: {
         // Split takes any line near the pointer; Cut a line of the panel the pointer is in.
@@ -234,6 +244,7 @@ void TableView::pressWithTool(QPointF screen, bool snapping) {
         } else if (offer->line) {
             if (tool_ == Tool::Curve) emit gestured(session::BendLineAt{offer->panel, *offer->line});
             if (tool_ == Tool::Length) emit gestured(session::EditLineLength{offer->panel, *offer->line});
+            if (tool_ == Tool::Crease) emit gestured(session::FoldAt{offer->panel, *offer->line});
             if (tool_ == Tool::Cut) emit gestured(session::CutAway{offer->panel, *offer->line, offer->keep});
             if (tool_ == Tool::Split) emit gestured(session::SplitAt{offer->panel, *offer->line});
         } else if (!offer->note.isEmpty()) {

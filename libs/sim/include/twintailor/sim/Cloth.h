@@ -166,6 +166,15 @@ private:
         double rest = 0.0;
         double shareA = 0.0, shareB = 0.0;  // how much of a correction each end takes; set at the start of every step
     };
+    // A crease's stretch: the two triangles that share the side a-b, whose far corners are `left` and `right`
+    // looking from a to b, are turned `turn` radians (positive towards the front) and held as firmly as
+    // `hold` says. `give` is how much the hinge gives, worked out at the start of every step.
+    struct Hinge {
+        uint32_t a = 0, b = 0, left = 0, right = 0;
+        double turn = 0.0;
+        double hold = 1.0;
+        double give = 0.0;
+    };
     struct Thread {
         uint32_t a = 0, b = 0;
         double left = 0.0;  // how much thread is still to be drawn in
@@ -232,6 +241,7 @@ private:
     void liftPlacedPanels(double floor);  // those put under the floor since the last step
     void share(std::vector<Link>& links, double compliance, double stepSquared) const;
     void solve(const std::vector<Link>& links);
+    void solve(const std::vector<Hinge>& hinges);  // turns each crease's two sides towards its angle
     void findFacing();   // facing_ from at_
     void pressPleats();  // what is hidden in pressed pleats goes under its face; and findFacing
     void show();         // positions_ from at_ and facing_, with the pressed layers as thick as they show
@@ -286,6 +296,7 @@ private:
 
     // What holds the particles together.
     std::vector<Link> edges_, folds_;
+    std::vector<Hinge> hinges_;  // creases: where the cloth is pressed, which folds_ leaves out
     std::vector<Hidden> hiddenIn_;
     std::vector<Tie> edgeTies_, foldTies_;  // the edges and folds that reach a hidden particle
     // Where a pressed pleat's far side ends, the cloth is held against its face: each tie's `hidden` is a

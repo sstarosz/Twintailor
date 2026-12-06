@@ -236,6 +236,48 @@ Laid laidFolded(std::span<const Pleat> pleats, Vec2 flat, double gap, double pre
     return laid;
 }
 
+Vec3 laidAlongCreases(std::span<const CreaseLine> creases, Vec2 root, Vec2 flat, double gap) {
+    // The creases between the point and the root, the nearest the root first, each with how far its line is from it.
+    struct Between {
+        Vec2 from, along;
+        bool onLeft;       // the point's side is the left of the line, looking along it
+        bool onTheLine;
+        double turn;       // radians, the way the point's side turns about the line looking along it
+        double lift;
+        double fromRoot;
+    };
+    std::vector<Between> between;
+    for (const CreaseLine& crease : creases) {
+        const double size = length(crease.end - crease.start);
+        if (!crease.across || size < 1e-9) continue;
+        const Vec2 along = (crease.end - crease.start) * (1.0 / size);
+        const auto side = [&](Vec2 at) { return cross(along, at - crease.start); };
+        const double rootSide = side(root), pointSide = side(flat);
+        const bool onTheLine = std::abs(pointSide) < 1e-6;
+        if (!onTheLine && (pointSide > 0.0) == (rootSide > 0.0) && std::abs(rootSide) > 1e-9) continue;
+        if (!onTheLine && std::abs(rootSide) <= 1e-9 && pointSide < 0.0) continue;
+        const bool onLeft = onTheLine ? rootSide <= 0.0 : pointSide > 0.0;
+        const double turn = radians(crease.angle) * (onLeft ? 1.0 : -1.0);
+        between.push_back({crease.start, along, onLeft, onTheLine, turn, std::copysign(gap / 2.0 * std::sin(std::abs(radians(crease.angle)) / 2.0), crease.angle), std::abs(rootSide)});
+    }
+    std::ranges::sort(between, {}, &Between::fromRoot);
+    Vec3 at{flat.x, flat.y, 0.0};
+    // The farthest fold first, so that the nearer ones carry what it has turned.
+    for (const Between& fold : between | std::views::reverse) {
+        const Vec3 axis{fold.from.x, fold.from.y, fold.lift};
+        const Vec3 direction{fold.along.x, fold.along.y, 0.0};
+        Vec3 v = at - axis;
+        if (fold.onTheLine) {
+            at = axis + direction * dot(direction, v);
+            continue;
+        }
+        const double c = std::cos(fold.turn), s = std::sin(fold.turn);
+        v = v * c + cross(direction, v) * s + direction * (dot(direction, v) * (1.0 - c));
+        at = axis + v;
+    }
+    return at;
+}
+
 Vec2 onTable(const Panel& panel, Vec2 own) { return turned(own, panel.angle) + panel.at; }
 
 Arrangement arrangementOf(const Document& doc, const PanelMesh& mesh) {
@@ -368,7 +410,17 @@ std::vector<Vec3> arrangedPanel(const Arrangement& in, const PanelMesh& flat) {
         }
         folded.anchor = laidFolded(flat.pleats, flat.anchor, flat.layerGap, flat.thickness).at;
     }
-    const PanelMesh& mesh = pleated ? folded : flat;
+    // A panel with creases across it is laid folded along them, each layer a gap from the last.
+    const bool creased = !pleated && std::ranges::any_of(flat.creases, &CreaseLine::across);
+    if (creased) {
+        folded = flat;
+        for (std::size_t i = 0; i < flat.points.size(); ++i) {
+            const Vec3 laid = laidAlongCreases(flat.creases, flat.anchor, flat.points[i], flat.layerGap);
+            folded.points[i] = {laid.x, laid.y};
+            behind[i] = -laid.z;
+        }
+    }
+    const PanelMesh& mesh = pleated || creased ? folded : flat;
     const Bounds box = bounds(mesh.points).value_or(Bounds{});
     Vec2 centre = mesh.anchor;
     const double width = box.max.x - box.min.x, height = box.max.y - box.min.y;

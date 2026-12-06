@@ -25,7 +25,7 @@ TEST_CASE("an empty panel is offered shapes; a panel with a shape is offered cha
     addOffered(doc, panel, Offer::Rectangle);
     bool changes = true;
     for (const Offered& offer : offersFor(doc, panel)) changes = changes && !offer.starting;
-    EXPECT((changes && offersFor(doc, panel).size() == 11), "then eleven changes, no shape");
+    EXPECT((changes && offersFor(doc, panel).size() == 12), "then twelve changes, no shape");
 }
 
 TEST_CASE("an added shape works at once; a change that needs an edge asks for it")

@@ -279,6 +279,30 @@ TEST_CASE("a line from one sewn side to another divides each of the seams: two p
     EXPECT((across.document().seams().size() == 2), "a point on the sewn side divides it; the side that is not sewn has no seam to divide");
 }
 
+// #304
+TEST_CASE("folding along a line makes a crease of 180 degrees; folding again turns it the other way, with its angle kept")
+{
+    Box start;
+    Editor editor(start.doc);
+    const auto line = editor.run(AddLine{start.panel, EdgePoint{start.rect.bottom(), 0.5}, EdgePoint{start.rect.top(), 0.5}});
+    REQUIRE(line.has_value());
+    const auto folded = editor.run(FoldLine{start.panel, line->line.line()});
+    REQUIRE(folded.has_value());
+    REQUIRE(editor.shapes()[start.panel].line(line->line.line()).fold.has_value());
+    EXPECT_NEAR(editor.shapes()[start.panel].line(line->line.line()).fold->angle, 180.0, "folded flat towards the front");
+    EXPECT_NEAR(editor.shapes()[start.panel].line(line->line.line()).fold->hold, 1.0, "and held");
+    EXPECT((layers<Crease>(editor.document(), start.panel) == 1), "in one layer");
+
+    REQUIRE(editor.run(SetField{OperationField{folded->crease.id, FieldId{0}}, Expr(160.0)}));
+    REQUIRE(editor.run(FoldLine{start.panel, line->line.line()}));
+    EXPECT((layers<Crease>(editor.document(), start.panel) == 1), "folded again it is the same layer");
+    EXPECT_NEAR(editor.shapes()[start.panel].line(line->line.line()).fold->angle, -160.0, "turned to fold the other way, its angle kept");
+    EXPECT((editor.undo() && editor.undo() && editor.undo() && !editor.shapes()[start.panel].line(line->line.line()).fold), "each is an undo step");
+
+    const auto none = editor.run(FoldLine{start.panel, LineRef{OpId{9999}}});
+    EXPECT((!none && none.error().find("no such line") != std::string::npos), "a line that is not there says so");
+}
+
 TEST_CASE("a line is drawn between two points of the outline and the panel cut along it")
 {
     Box start;

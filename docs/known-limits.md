@@ -225,6 +225,25 @@ What comes next is in the [roadmap](../ROADMAP.md).
 - A typed formula may hold at most 200 numbers, names, brackets and minus
   signs. Put a part of a longer one in a parameter of its own.
 
+## Creases
+
+- A seam on cloth that is creased across the seam pairs its particles by their place on the flat panel, not
+  by where the folds put them. A creased edge sewn to something as short as what shows (a pleated top sewn to
+  a band) is pulled to it and stretched, so a skirt of creases cannot be sewn to a waistband yet
+  ([decision 0072](decisions/0072-a-crease-is-a-line-the-cloth-is-pressed-along.md)). A fold parallel to the
+  seam (a collar over its stand, a cuff folded in half) is not affected.
+- Creases that cross each other, or a crease crossing a pleat's line, are not meshed: the panel shows "no mesh",
+  as for an outline that crosses itself.
+- A crease laid folded in 3D must run from one side of the panel to another and be straight. One that ends inside
+  or is curved is held by the cloth alone, and a crease put on cloth that is draped already turns it only as
+  far as the cloth lets it. A pleated panel (a Pleats layer) is not laid folded along its creases.
+- The cloth beyond a crease holds its shape as the cloth does: a long flap of soft cloth sags beyond a crease
+  turned 90 degrees, as the cloth does anywhere. Nothing stiffens it yet (an interlining).
+- Which way a crease folds is by the panel's front and back, and a click on the table folds towards the front;
+  the table cannot show the back, so a fold towards the back is told by its dash and dot.
+- The angle is a little short of the full turn at a fold of 180 degrees, so that two layers lie a layer
+  apart with the crease between them: the crease is round, about 3 mm of cloth.
+
 ## Pleats
 
 - Pleats go on a straight edge whose side across is, where the Pleats layer comes, a straight edge
