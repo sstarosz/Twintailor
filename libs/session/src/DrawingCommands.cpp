@@ -72,9 +72,8 @@ Vec2 placeOf(const Pattern& pattern, const OnEdge& place) {
 }
 
 // A corner added on an edge splits it in two, and the part after it has a new name. The seams' ends on a split edge
-// move to the piece they lie on now, at the same place, so that a seam over the edge sews both pieces: it stays whole.
-void keepSeamsWhole(Document& doc, const Result& before) {
-    const Result after = evaluate(doc);
+// move to the piece they lie on now, at the same place, so that a seam over the edge sews both pieces.
+void moveSeamEndsOntoPieces(Document& doc, const Result& before, const Result& after) {
     for (const SeamId id : doc.seams()) {
         Seam seam = doc.get(id);
         bool moved = false;
@@ -106,6 +105,163 @@ void keepSeamsWhole(Document& doc, const Result& before) {
             }
         if (moved) doc.set(id, seam);
     }
+}
+
+// Where a seam is divided, by how far along its length: the same share of each side. A side that has a new corner
+// there knows the place exactly: the end of the part before the corner, and the start of the part after it.
+struct Division {
+    struct Place {
+        OnEdge before;
+        OnEdge after;
+        std::size_t stretch = 0;  // of its side, counted from 0
+    };
+    double share = 0.0;
+    std::array<std::optional<Place>, 2> corner;
+};
+
+// Where one side of a seam is divided: in the stretch `stretch`, from `before` to `after`, or, with no place, between
+// that stretch and the next.
+struct Spot {
+    std::size_t stretch = 0;
+    std::optional<Division::Place> inside;
+};
+
+// One side of a seam as the pieces of edges it sews, in the order they are walked.
+struct WalkedSide {
+    std::vector<SewnPart> parts;
+    double length = 0.0;
+};
+
+// Nothing when one of its edges is gone.
+std::optional<WalkedSide> walked(const Result& now, const std::vector<SeamStretch>& side) {
+    WalkedSide walk;
+    for (std::size_t i = 0; i < side.size(); ++i) {
+        const PanelResult* panel = findBy(now.panels, side[i].panel, &PanelResult::panel);
+        if (!panel) return std::nullopt;
+        std::vector<SewnPart> parts = partsOf(panel->pattern, side[i]);
+        if (parts.empty()) return std::nullopt;
+        for (SewnPart& part : parts) part.stretch = i, walk.length += part.length;
+        walk.parts.insert(walk.parts.end(), parts.begin(), parts.end());
+    }
+    return walk;
+}
+
+constexpr double nearly = 1e-6;  // cm
+
+// Where on a side the share of its length is, or nothing at its very start or end.
+std::optional<Spot> spotAt(const WalkedSide& side, double share) {
+    const double target = share * side.length;
+    double done = 0.0;
+    for (std::size_t i = 0; i < side.parts.size(); ++i) {
+        const SewnPart& part = side.parts[i];
+        const double end = done + part.length;
+        if (target < end - nearly) {
+            if (i == 0 && target < nearly) return std::nullopt;
+            const bool startsStretch = i == 0 || side.parts[i - 1].stretch != part.stretch;
+            if (target - done <= nearly && startsStretch) return Spot{side.parts[i - 1].stretch, std::nullopt};
+            const double fraction = target - done <= nearly ? part.from : part.from + (part.to - part.from) * (target - done) / part.length;
+            const OnEdge place{part.edge.edge, fraction};
+            return Spot{part.stretch, Division::Place{place, place, part.stretch}};
+        }
+        done = end;
+    }
+    return std::nullopt;
+}
+
+// A side in as many pieces as it has cuts, and one more: every stretch whole or cut where the cuts say.
+std::vector<std::vector<SeamStretch>> inPieces(const std::vector<SeamStretch>& side, const std::vector<Spot>& cuts) {
+    std::vector<std::vector<SeamStretch>> pieces(1);
+    std::size_t next = 0;
+    for (std::size_t k = 0; k < side.size(); ++k) {
+        SeamStretch rest = side[k];
+        bool used = false;
+        for (; next < cuts.size() && cuts[next].stretch == k; ++next) {
+            if (cuts[next].inside) {
+                pieces.back().push_back({rest.panel, rest.from, cuts[next].inside->before, rest.forwards});
+                rest.from = cuts[next].inside->after;
+            } else {
+                pieces.back().push_back(rest);
+                used = true;
+            }
+            pieces.emplace_back();
+        }
+        if (!used) pieces.back().push_back(rest);
+    }
+    return pieces;
+}
+
+// A seam that passes a new corner becomes two seams, one each side of it, which sew together what the one seam
+// sewed: the other side is divided at the same share of its length. One that passes several becomes as many seams
+// as there are parts between them. The first keeps the seam's place in the document.
+void divideSeamsAtNewCorners(Document& doc, const Result& before, const Result& after) {
+    for (const SeamId id : doc.seams()) {
+        const Seam seam = doc.get(id);
+        const std::array<const std::vector<SeamStretch>*, 2> sides{&seam.a, &seam.b};
+        std::array<std::optional<WalkedSide>, 2> walks;
+        for (std::size_t s = 0; s < 2; ++s) walks[s] = walked(after, *sides[s]);
+        if (!walks[0] || !walks[1] || walks[0]->length < nearly || walks[1]->length < nearly) continue;
+
+        std::vector<Division> divisions;
+        for (std::size_t s = 0; s < 2; ++s) {
+            const std::vector<SewnPart>& parts = walks[s]->parts;
+            double done = 0.0;
+            for (std::size_t i = 0; i < parts.size(); ++i) {
+                if (i > 0 && parts[i - 1].stretch == parts[i].stretch && !(parts[i - 1].edge == parts[i].edge)) {
+                    const SeamStretch& stretch = (*sides[s])[parts[i].stretch];
+                    const PanelResult* was = findBy(before.panels, stretch.panel, &PanelResult::panel);
+                    const PanelResult* now = findBy(after.panels, stretch.panel, &PanelResult::panel);
+                    // The corner the walk enters the part by, and leaves the part before by.
+                    const auto cornerAt = [&](const SewnPart& part, bool entering) {
+                        const Edge& edge = now->pattern.edge(part.edge.edge);
+                        return now->pattern.vertices[entering == stretch.forwards ? edge.start : edge.end].name;
+                    };
+                    const CornerRef corner = cornerAt(parts[i], true);
+                    if (was && !was->pattern.contains(corner) && corner == cornerAt(parts[i - 1], false)) {
+                        Division division{.share = done / walks[s]->length};
+                        division.corner[s] = Division::Place{{parts[i - 1].edge.edge, parts[i - 1].to}, {parts[i].edge.edge, parts[i].from}, parts[i].stretch};
+                        divisions.push_back(division);
+                    }
+                }
+                done += parts[i].length;
+            }
+        }
+        if (divisions.empty()) continue;
+        std::ranges::sort(divisions, {}, &Division::share);
+        std::vector<Division> merged;
+        for (const Division& division : divisions) {
+            if (!merged.empty() && division.share - merged.back().share < nearly / walks[0]->length) {
+                for (std::size_t s = 0; s < 2; ++s)
+                    if (division.corner[s]) merged.back().corner[s] = division.corner[s];
+            } else {
+                merged.push_back(division);
+            }
+        }
+
+        // The cuts of each side, leaving out a division that falls at the start or the end of either.
+        std::array<std::vector<Spot>, 2> cuts;
+        for (const Division& division : merged) {
+            std::array<std::optional<Spot>, 2> here;
+            for (std::size_t s = 0; s < 2; ++s)
+                here[s] = division.corner[s] ? std::optional(Spot{division.corner[s]->stretch, division.corner[s]}) : spotAt(*walks[s], division.share);
+            if (!here[0] || !here[1]) continue;
+            for (std::size_t s = 0; s < 2; ++s) cuts[s].push_back(*here[s]);
+        }
+        if (cuts[0].empty()) continue;
+
+        const std::vector<std::vector<SeamStretch>> a = inPieces(seam.a, cuts[0]), b = inPieces(seam.b, cuts[1]);
+        for (std::size_t i = 0; i < a.size(); ++i) {
+            const Seam piece{.a = a[i], .b = b[i], .on = seam.on};
+            if (i == 0) doc.set(id, piece);
+            else doc.add(piece);
+        }
+    }
+}
+
+// What a new corner on an edge does to the seams over it: each sews on, divided into two at the corner.
+void divideSeamsAtNewCorners(Document& doc, const Result& before) {
+    const Result after = evaluate(doc);
+    moveSeamEndsOntoPieces(doc, before, after);
+    divideSeamsAtNewCorners(doc, before, after);
 }
 
 } // namespace
@@ -171,7 +327,7 @@ std::expected<AddCorner::Done, std::string> AddCorner::apply(Document& doc, cons
     // On a symmetric panel the point goes on the half that was drawn, and the mirror makes its image.
     const EdgePoint drawn = onDrawnSide(doc, panel, at).at;
     const OpRef<AddPoint> point = doc.add(panel, AddPoint{.at = drawn});
-    keepSeamsWhole(doc, before);
+    divideSeamsAtNewCorners(doc, before);
     return Done{point.corner()};
 }
 
@@ -237,7 +393,7 @@ std::expected<AddLine::Done, std::string> AddLine::apply(Document& doc, const Re
         }
     }
     const OpRef<LineBetween> line = doc.add(panel, LineBetween{.from = placed[0].corner, .fromOffset = placed[0].offset, .to = placed[1].corner, .toOffset = placed[1].offset});
-    if (ends[0].onEdge || ends[1].onEdge) keepSeamsWhole(doc, before);
+    if (ends[0].onEdge || ends[1].onEdge) divideSeamsAtNewCorners(doc, before);
     return Done{line};
 }
 

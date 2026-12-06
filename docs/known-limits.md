@@ -247,9 +247,10 @@ What comes next is in the [roadmap](../ROADMAP.md).
   with a slight point at each side seam.
 - After a split of a pleated panel the two cut edges are sewn back by hand with the Sew tool
   ([decision 0067](decisions/0067-a-split-through-pleats-leaves-them-to-both-pieces.md)). A seam follows
-  a whole edge across a split, but within one panel a point divides it: a seam on an edge that a point
-  splits, as one the Line tool makes to start a line, sews only the part before the point, so that the
-  rest, such as an armhole above a side seam, stays open or gets a seam of its own. The cloth hidden
+  a whole edge across a split. A seam over an edge that the Point or Line tool puts a point on is divided
+  there into two seams ([decision 0068](decisions/0068-a-point-on-a-sewn-edge-divides-its-seam.md)); one
+  over an edge that a point divides by other means (a sample written in code) sews only the part before the
+  point. The cloth hidden
   in a pleat a split goes through is found in the other piece by where the pleat was on the flat panel,
   so both pieces must come from one pleated panel. In an exported file the cloth hidden in a pleat a split
   goes through stays in its pressed layers instead of standing in the fold.

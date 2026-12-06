@@ -103,7 +103,7 @@ TEST_CASE("a curve's handle is moved by as much on the table; the preview of a d
 }
 
 // #96
-TEST_CASE("a corner is added on the drawn side of a symmetric panel; a seam over the edge passes it and stays whole")
+TEST_CASE("a corner is added on the drawn side of a symmetric panel; a seam over the edge is divided at it")
 {
     Half half;
     const PanelId other = half.doc.add(Panel{.name = "other", .at = {40, 0}});
@@ -117,16 +117,21 @@ TEST_CASE("a corner is added on the drawn side of a symmetric panel; a seam over
     REQUIRE(sewn.has_value());
     const AddPoint& point = std::get<AddPoint>(editor.document().get(sewn->corner.op));
     EXPECT((point.at.edge == half.rect.right() && asNumber(point.at.along) == 0.75), "on the original edge, which runs the other way");
-    const Seam& whole = editor.document().get(seam);
     const EdgeRef after = OpRef<AddPoint>(sewn->corner.op).after(half.rect.right());
-    EXPECT((whole.a.front().from == OnEdge{half.rect.right(), 0.0} && whole.a.front().to == OnEdge{after, 1.0}), "its stretch runs over both pieces");
-    const SeamResult& result = editor.shapes()[seam];
-    EXPECT((result.sewn() && std::abs(result.lengthA - 20.0) < 1e-6 && std::abs(result.lengthB - 20.0) < 1e-6), "and sews the whole edge, as before");
-    EXPECT((partsOf(editor.shapes()[half.panel], whole.a.front()).size() == 2), "in two parts, one each side of the new corner");
-    EXPECT((editor.undo() && editor.document().get(seam) == half.doc.get(seam)), "one undo takes the corner and the change of the seam back");
+    REQUIRE(editor.document().seams().size() == 2);
+    const std::vector<SeamId> seams = editor.document().seams();
+    const Seam& first = editor.document().get(seams[0]);
+    const Seam& second = editor.document().get(seams[1]);
+    EXPECT((first.a.size() == 1 && first.a.front().from == OnEdge{half.rect.right(), 0.0} && first.a.front().to == OnEdge{half.rect.right(), 1.0}), "the first seam sews the part of the edge before the corner: 15 cm of 20");
+    EXPECT((second.a.size() == 1 && second.a.front().from == OnEdge{after, 0.0} && second.a.front().to == OnEdge{after, 1.0}), "the second sews the part after it");
+    EXPECT_NEAR(editor.shapes()[seams[0]].lengthA, 15.0, "the first sews 15 cm");
+    EXPECT_NEAR(editor.shapes()[seams[0]].lengthB, 15.0, "to 15 cm of the other panel's edge");
+    EXPECT_NEAR(editor.shapes()[seams[1]].lengthA, 5.0, "the second sews 5 cm");
+    EXPECT_NEAR(editor.shapes()[seams[1]].lengthB, 5.0, "to the 5 cm that is left of it");
+    EXPECT((editor.undo() && editor.document().seams().size() == 1 && editor.document().get(seam) == half.doc.get(seam)), "one undo takes the corner and the division of the seam back");
 }
 
-TEST_CASE("a corner or a line's end on a sewn part of an edge keeps the part's ends where they were")
+TEST_CASE("a corner on a sewn part of an edge divides the seam there; its parts end where the part did")
 {
     Box start;
     const PanelId other = start.doc.add(Panel{.name = "other", .at = {40, 0}});
@@ -138,14 +143,140 @@ TEST_CASE("a corner or a line's end on a sewn part of an edge keeps the part's e
     const auto added = editor.run(AddCorner{start.panel, {start.rect.bottom(), 0.5}});
     REQUIRE(added.has_value());
     const EdgeRef after = OpRef<AddPoint>(added->corner.op).after(start.rect.bottom());
-    const SeamStretch& stretch = editor.document().get(seam).a.front();
-    EXPECT((stretch.from == OnEdge{start.rect.bottom(), 0.5} && stretch.to == OnEdge{after, 0.5}), "5 cm along the first half, 5 cm along the second");
-    EXPECT((std::abs(editor.shapes()[seam].lengthA - 10.0) < 1e-6), "still 10 cm");
+    REQUIRE(editor.document().seams().size() == 2);
+    const SeamId rest = editor.document().seams()[1];
+    const SeamStretch& before = editor.document().get(seam).a.front();
+    EXPECT((before.from == OnEdge{start.rect.bottom(), 0.5} && before.to == OnEdge{start.rect.bottom(), 1.0}), "the first seam sews from 5 cm along the box's bottom to the new corner");
+    const SeamStretch& beyond = editor.document().get(rest).a.front();
+    EXPECT((beyond.from == OnEdge{after, 0.0} && beyond.to == OnEdge{after, 0.5}), "the second from the corner to 15 cm");
+    EXPECT_NEAR(editor.shapes()[seam].lengthA, 5.0, "5 cm");
+    EXPECT_NEAR(editor.shapes()[rest].lengthA, 5.0, "and 5 cm");
+    // The other panel's part, 10 cm, is divided at the same share: halfway.
+    EXPECT((editor.document().get(seam).b.front().from == OnEdge{otherRect.top(), 0.25} && editor.document().get(seam).b.front().to == OnEdge{otherRect.top(), 0.5}), "the other side is divided at the same share of its length");
+    EXPECT((editor.document().get(rest).b.front().from == OnEdge{otherRect.top(), 0.5} && editor.document().get(rest).b.front().to == OnEdge{otherRect.top(), 0.75}), "the second seam takes the rest of it");
 
-    // A line from the other panel's top, inside the sewn part, to its bottom.
+    // A line from the other panel's top, inside the sewn part, to its bottom, divides the seams again.
     const auto line = editor.run(AddLine{other, EdgePoint{otherRect.top(), 0.5}, EdgePoint{otherRect.bottom(), 0.5}});
     REQUIRE(line.has_value());
-    EXPECT((std::abs(editor.shapes()[seam].lengthB - 10.0) < 1e-6 && editor.shapes()[seam].sewn()), "a line's end on it keeps it whole too");
+    EXPECT((editor.shapes()[seam].sewn() && editor.shapes()[rest].sewn()), "a line's end on the sewn edge leaves both seams sewn");
+}
+
+// A front and a back, each 10 by 30 cm, sewn side to side: the front's right to the back's left, 30 cm to 30 cm.
+struct SidesSewn {
+    Document doc;
+    PanelId front, back;
+    OpRef<Rect> frontRect, backRect;
+    SeamId seam;
+    SidesSewn() {
+        front = doc.add(Panel{.name = "front"});
+        frontRect = doc.add(front, Rect{.width = 10_cm, .height = 30_cm});
+        back = doc.add(Panel{.name = "back", .at = {40, 0}});
+        backRect = doc.add(back, Rect{.width = 10_cm, .height = 30_cm});
+        seam = doc.add(Seam::between({front, frontRect.right()}, {back, backRect.left()}));
+    }
+};
+
+TEST_CASE("a point 10 cm down a side sewn to another divides the seam into 10 cm to 10 cm and 20 cm to 20 cm")
+{
+    SidesSewn sewn;
+    Editor editor(sewn.doc);
+    const auto added = editor.run(AddCorner{sewn.front, {sewn.frontRect.right(), 1.0 / 3.0}});
+    REQUIRE(added.has_value());
+    const std::vector<SeamId> seams = editor.document().seams();
+    REQUIRE(seams.size() == 2);
+    EXPECT_NEAR(editor.shapes()[seams[0]].lengthA, 10.0, "the first seam sews 10 cm of the front");
+    EXPECT_NEAR(editor.shapes()[seams[0]].lengthB, 10.0, "to 10 cm of the back");
+    EXPECT_NEAR(editor.shapes()[seams[1]].lengthA, 20.0, "the second sews 20 cm of the front");
+    EXPECT_NEAR(editor.shapes()[seams[1]].lengthB, 20.0, "to 20 cm of the back");
+    EXPECT((editor.shapes()[seams[0]].sewn() && editor.shapes()[seams[1]].sewn()), "neither is broken");
+    // The back's edge is walked from its end: the first 10 cm of the seam are its top 10 cm.
+    const SeamStretch& top = editor.document().get(seams[0]).b.front();
+    EXPECT((top.from == OnEdge{sewn.backRect.left(), 1.0} && !top.forwards && std::abs(top.to.at - 2.0 / 3.0) < 1e-6), "walked backwards, the first seam ends 20 cm up the back's side");
+    EXPECT((editor.document().get(seams[1]).b.front().from.at == top.to.at), "and the second starts there");
+
+    REQUIRE(editor.run(RemoveSeam{seams[0]}));
+    EXPECT((editor.document().seams().size() == 1 && editor.document().seams()[0] == seams[1]), "the user may take one of them away; the other stays");
+}
+
+TEST_CASE("a point on the second side of a seam divides it as well, a seam switched off stays off, and a point at a stretch's own end divides nothing")
+{
+    SidesSewn sewn;
+    Editor editor(sewn.doc);
+    // On the back, 24 cm up its side (the seam walks the back from the top: 6 cm in): the front's share is a fifth.
+    const auto added = editor.run(AddCorner{sewn.back, {sewn.backRect.left(), 0.8}});
+    REQUIRE(added.has_value());
+    const std::vector<SeamId> seams = editor.document().seams();
+    REQUIRE(seams.size() == 2);
+    EXPECT_NEAR(editor.shapes()[seams[0]].lengthB, 6.0, "the first seam sews the back's top 6 cm");
+    EXPECT_NEAR(editor.shapes()[seams[0]].lengthA, 6.0, "to the front's lowest 6 cm");
+    EXPECT_NEAR(editor.shapes()[seams[1]].lengthA, 24.0, "the second sews the other 24 cm of each");
+    EXPECT((editor.undo() && editor.document().seams().size() == 1), "one undo takes the point and the division back");
+
+    // Where the point is the start of the seam's stretch, there is nothing to divide.
+    const auto atEnd = editor.run(AddCorner{sewn.front, {sewn.frontRect.right(), 0.5}});
+    REQUIRE(atEnd.has_value());
+    REQUIRE(editor.document().seams().size() == 2);
+    const std::vector<SeamId> halves = editor.document().seams();
+    const auto again = editor.run(AddCorner{sewn.front, {OpRef<AddPoint>(atEnd->corner.op).after(sewn.frontRect.right()), 0.0}});
+    EXPECT((!again || editor.document().seams().size() == 2), "a second point at the same corner divides nothing more");
+
+    Document off = sewn.doc;
+    off.set(sewn.seam, [&] { Seam seam = off.get(sewn.seam); seam.on = false; return seam; }());
+    Editor quiet(off);
+    REQUIRE(quiet.run(AddCorner{sewn.front, {sewn.frontRect.right(), 0.5}}));
+    EXPECT((quiet.document().seams().size() == 2 && !quiet.document().get(quiet.document().seams()[0]).on && !quiet.document().get(quiet.document().seams()[1]).on), "both parts of a seam that is off are off");
+}
+
+TEST_CASE("a seam of several stretches is divided in the stretch the point is in, and the other side at the same share of its length")
+{
+    // A front 30 cm sewn to two backs, 10 cm and 20 cm.
+    Document doc;
+    const PanelId front = doc.add(Panel{.name = "front"});
+    const OpRef<Rect> frontRect = doc.add(front, Rect{.width = 10_cm, .height = 30_cm});
+    const PanelId low = doc.add(Panel{.name = "low", .at = {40, 0}});
+    const OpRef<Rect> lowRect = doc.add(low, Rect{.width = 10_cm, .height = 10_cm});
+    const PanelId high = doc.add(Panel{.name = "high", .at = {40, 20}});
+    const OpRef<Rect> highRect = doc.add(high, Rect{.width = 10_cm, .height = 20_cm});
+    const SeamId seam = doc.add(Seam{.a = {SeamStretch::whole({front, frontRect.right()})},
+                                     .b = {SeamStretch::whole({low, lowRect.left()}, true), SeamStretch::whole({high, highRect.left()}, true)}});
+    Editor editor(doc);
+    // 15 cm up the front: halfway, in the second of the two stretches of the other side, 5 cm into it.
+    REQUIRE(editor.run(AddCorner{front, {frontRect.right(), 0.5}}));
+    const std::vector<SeamId> seams = editor.document().seams();
+    REQUIRE(seams.size() == 2);
+    EXPECT((editor.document().get(seams[0]).b.size() == 2 && editor.document().get(seams[1]).b.size() == 1), "the first seam sews the whole of the low back and the start of the high one; the second the rest of it");
+    EXPECT_NEAR(editor.shapes()[seams[0]].lengthB, 15.0, "15 cm of the backs");
+    EXPECT_NEAR(editor.shapes()[seams[1]].lengthB, 15.0, "and 15 cm");
+    EXPECT((editor.shapes()[seams[0]].sewn() && editor.shapes()[seams[1]].sewn()), "neither is broken");
+
+    // A point where one stretch of the other side ends: the cut falls between its stretches.
+    Editor between(doc);
+    REQUIRE(between.run(AddCorner{front, {frontRect.right(), 1.0 / 3.0}}));
+    const std::vector<SeamId> parts = between.document().seams();
+    REQUIRE(parts.size() == 2);
+    EXPECT((between.document().get(parts[0]).b.size() == 1 && between.document().get(parts[1]).b.size() == 1), "each part has one back");
+    EXPECT_NEAR(between.shapes()[parts[0]].lengthB, 10.0, "the low back is sewn by the first");
+    EXPECT_NEAR(between.shapes()[parts[1]].lengthB, 20.0, "the high back by the second");
+}
+
+TEST_CASE("a line from one sewn side to another divides each of the seams: two points, three parts of the seam over the side that has both")
+{
+    SidesSewn sewn;
+    Editor editor(sewn.doc);
+    const auto line = editor.run(AddLine{sewn.front, EdgePoint{sewn.frontRect.right(), 0.2}, EdgePoint{sewn.frontRect.right(), 0.7}});
+    REQUIRE(line.has_value());
+    const std::vector<SeamId> seams = editor.document().seams();
+    REQUIRE(seams.size() == 3);
+    EXPECT_NEAR(editor.shapes()[seams[0]].lengthA, 6.0, "the first part is 6 cm");
+    EXPECT_NEAR(editor.shapes()[seams[1]].lengthA, 15.0, "the middle 15 cm");
+    EXPECT_NEAR(editor.shapes()[seams[2]].lengthA, 9.0, "the last 9 cm");
+    for (const SeamId id : seams) EXPECT((editor.shapes()[id].sewn() && std::abs(editor.shapes()[id].lengthA - editor.shapes()[id].lengthB) < 1e-6), "each is sewn, 10 cm of one to as much of the other");
+    EXPECT((editor.undo() && editor.document().seams().size() == 1 && !editor.canUndo()), "the line, its points and the divisions are one undo step");
+
+    // From one sewn side across to the other panel's: a point on each.
+    Editor across(sewn.doc);
+    REQUIRE(across.run(AddLine{sewn.front, EdgePoint{sewn.frontRect.right(), 0.5}, EdgePoint{sewn.frontRect.left(), 0.5}}));
+    EXPECT((across.document().seams().size() == 2), "a point on the sewn side divides it; the side that is not sewn has no seam to divide");
 }
 
 TEST_CASE("a line is drawn between two points of the outline and the panel cut along it")
