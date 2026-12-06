@@ -99,7 +99,9 @@ private:
             std::vector<SewnPart> parts;
             for (std::size_t i = 0; i < side.size(); ++i) {
                 const Pattern* pattern = shapeOf(side[i].panel);
-                std::vector<SewnPart> here = followed(side[i], pattern ? partsOf(*pattern, side[i]) : std::vector<SewnPart>{});
+                std::vector<SewnPart> own = pattern ? partsOf(*pattern, side[i]) : std::vector<SewnPart>{};
+                if (pattern && !pattern->contains(side[i].from.edge) && !pattern->contains(side[i].to.edge) && onWhatAnotherSews(id, side[i].panel, own)) own.clear();
+                std::vector<SewnPart> here = followed(side[i], std::move(own));
                 if (here.empty()) return std::nullopt;
                 for (SewnPart& part : here) part.stretch = i;
                 parts.insert(parts.end(), here.begin(), here.end());
@@ -124,6 +126,20 @@ private:
         sewn.partsA = std::move(*a);
         sewn.partsB = std::move(*b);
         return sewn;
+    }
+
+    // Whether a seam other than `id` sews one of `parts`. A stretch whose pieces of an edge are all gone sews what is
+    // left of that edge (partsOf), but not what another seam sews already: a seam that a point divided, with the cloth
+    // of one of its pieces cut away, does not sew the pieces of the others twice.
+    bool onWhatAnotherSews(SeamId id, PanelId panel, const std::vector<SewnPart>& parts) const {
+        return std::ranges::any_of(doc_.seams(), [&](SeamId other) {
+            if (other == id) return false;
+            const Seam& seam = doc_.get(other);
+            const auto sews = [&](const SeamStretch& stretch) {
+                return stretch.panel == panel && std::ranges::any_of(parts, [&](const SewnPart& part) { return stretch.from.edge == part.edge.edge || stretch.to.edge == part.edge.edge; });
+            };
+            return std::ranges::any_of(seam.a, sews) || std::ranges::any_of(seam.b, sews);
+        });
     }
 
     // A seam follows its edge across a split: a stretch over a whole edge sews too the parts of it that a split

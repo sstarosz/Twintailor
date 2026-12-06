@@ -250,7 +250,9 @@ What comes next is in the [roadmap](../ROADMAP.md).
   a whole edge across a split. A seam over an edge that the Point or Line tool puts a point on is divided
   there into two seams ([decision 0068](decisions/0068-a-point-on-a-sewn-edge-divides-its-seam.md)); one
   over an edge that a point divides by other means (a sample written in code) sews only the part before the
-  point. The cloth hidden
+  point. A line from one side of a seam to the other divides it once, and a cut then leaves the seam over
+  the cloth it took away "Broken" until it is deleted
+  ([decision 0070](decisions/0070-a-line-divides-a-seam-once-and-a-cut-takes-its-cloth-with-it.md)). The cloth hidden
   in a pleat a split goes through is found in the other piece by where the pleat was on the flat panel,
   so both pieces must come from one pleated panel. In an exported file the cloth hidden in a pleat a split
   goes through stays in its pressed layers instead of standing in the fold.

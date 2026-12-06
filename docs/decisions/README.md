@@ -96,3 +96,4 @@ Write "reason not recorded" rather than guessing one.
 | 0067 | [A split through pleats leaves them to both pieces](0067-a-split-through-pleats-leaves-them-to-both-pieces.md) | 6 December 2026 |
 | 0068 | [A point on a sewn edge divides its seam](0068-a-point-on-a-sewn-edge-divides-its-seam.md) | 6 December 2026 |
 | 0069 | [0.2 follows the uniform drafted by hand](0069-0-2-follows-the-uniform-drafted-by-hand.md) | 6 December 2026 |
+| 0070 | [A line divides a seam once, and a cut takes the cloth of a seam with it](0070-a-line-divides-a-seam-once-and-a-cut-takes-its-cloth-with-it.md) | 7 December 2026 |

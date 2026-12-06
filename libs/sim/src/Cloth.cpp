@@ -107,7 +107,6 @@ Cloth::Cloth(const ClothMesh& mesh, const Placement& start, Behaviour behaviour)
     };
     std::vector<ReachingElsewhere> reachingElsewhere;
     std::vector<double> masses;           // per particle, till every hidden one has given its weight to its face
-    std::vector<char> flipped(mesh.panels.size(), 0);  // its hidden cloth lies the other way behind its faces
     foldsWith_.resize(mesh.panels.size());
     for (std::size_t p = 0; p < mesh.panels.size(); ++p) {
         const auto samePleats = [&](const PanelMesh& a, const PanelMesh& b) {
@@ -249,10 +248,10 @@ Cloth::Cloth(const ClothMesh& mesh, const Placement& start, Behaviour behaviour)
         };
         // Each hidden particle under the face triangle it lies under when folded (heldIn), or
         // the nearest carried on past its side, as where a pleat is deeper than the
-        // cloth beside it reaches; its weight goes to that triangle's corners. Which side of the
-        // face is behind is the side the start puts the hidden cloth on.
+        // cloth beside it reaches; its weight goes to that triangle's corners. A pleat folds to the back of the
+        // cloth, the side its triangles do not face, whatever the start is: a start carried over from a drape
+        // has its hidden particles where the old pleats were, which say nothing of which way is behind.
         const std::size_t hiddenBefore = hiddenIn_.size();
-        double side = 0.0;
         std::vector<std::optional<uint32_t>> tiedTo(panel.points.size());
         // The face's triangles as they lie with each pleat folded, in square cells about a triangle wide. A
         // point is looked for in its own cell and then in rings of cells round it, until no triangle further
@@ -372,26 +371,18 @@ Cloth::Cloth(const ClothMesh& mesh, const Placement& start, Behaviour behaviour)
                 continue;
             }
             Hidden& under = *found;
-            Vec3 face{};
             double faceBehind = 0.0, carried = 0.0;
             for (const double share : under.share) carried += std::max(share, 0.0);
             for (int k = 0; k < 3; ++k) {
-                face = face + start[p][under.under[k]] * under.share[k];
                 faceBehind += folded(pleat, under.under[k]).behind * under.share[k];
                 mass[under.under[k]] += mass[h] * std::max(under.share[k], 0.0) / carried;
             }
             mass[h] = 0.0;
-            under.behind = folded(pleat, h).behind - faceBehind;
+            under.behind = faceBehind - folded(pleat, h).behind;
             under.shown = std::max(shownLayer, panel.thickness) / std::max(panel.thickness, 1e-9) * risen(pleatHere(folding, panel.points[h]).down);
-            const Vec3 a = start[p][under.under[0]], b = start[p][under.under[1]], c = start[p][under.under[2]];
-            side += dot(start[p][h] - face, cross(b - a, c - a)) * under.behind;
             for (uint32_t& corner : under.under) corner += first;
             tiedTo[h] = static_cast<uint32_t>(hiddenIn_.size());
             hiddenIn_.push_back(under);
-        }
-        if (side < 0.0) {
-            flipped[p] = 1;
-            for (std::size_t k = hiddenBefore; k < hiddenIn_.size(); ++k) hiddenIn_[k].behind = -hiddenIn_[k].behind;
         }
         // A tie is as long as it is to where the hidden particle is held.
         for (const Reaching& r : reaching) {
@@ -477,7 +468,6 @@ Cloth::Cloth(const ClothMesh& mesh, const Placement& start, Behaviour behaviour)
         const Pleat& pleat = mesh.panels[one.panel].pleats[one.pleat];
         std::optional<Hidden> best;
         double nearest = 1e300;
-        std::size_t bestPanel = 0;
         for (std::size_t q = 0; q < mesh.panels.size(); ++q) {
             if (q == one.panel || firstOf_[q] == none) continue;
             const PanelMesh& other = mesh.panels[q];
@@ -502,7 +492,6 @@ Cloth::Cloth(const ClothMesh& mesh, const Placement& start, Behaviour behaviour)
                 const Nearest found = nearestIn(one.at, foldedThere(t[0]).at, foldedThere(t[1]).at, foldedThere(t[2]).at);
                 if (found.off >= nearest) continue;
                 nearest = found.off;
-                bestPanel = q;
                 Hidden under{one.particle};
                 under.share = found.share;
                 double faceBehind = 0.0;
@@ -510,7 +499,7 @@ Cloth::Cloth(const ClothMesh& mesh, const Placement& start, Behaviour behaviour)
                     under.under[k] = firstOf_[q] + t[k];
                     faceBehind += foldedThere(t[k]).behind * found.share[k];
                 }
-                under.behind = one.behind - faceBehind;
+                under.behind = faceBehind - one.behind;
                 under.shown = one.shown;
                 best = under;
             }
@@ -525,7 +514,6 @@ Cloth::Cloth(const ClothMesh& mesh, const Placement& start, Behaviour behaviour)
             shutAgainst_.push_back(*best);
             continue;
         }
-        if (flipped[bestPanel]) best->behind = -best->behind;
         double carried = 0.0;
         for (const double share : best->share) carried += std::max(share, 0.0);
         for (int k = 0; k < 3; ++k) masses[best->under[k]] += masses[one.particle] * std::max(best->share[k], 0.0) / carried;
