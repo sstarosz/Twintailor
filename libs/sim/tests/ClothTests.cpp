@@ -363,6 +363,39 @@ TEST_CASE("the cloth of a pressed pleat deeper than the face beside a side lies 
     EXPECT(lifted < 1e-6, "the cloth at the sides is shown as it is, as the panel sewn there is");
 }
 
+TEST_CASE("at a hem cut on a slant either way, each fold stands out over where it is laid on, the fold next to a side too")
+{
+    // As the Pleated skirt sample's front and back: 36 cm at the top, twelve pleats 3 cm deep, fitted 14 cm down to
+    // 55 cm, the hem 5 cm higher at one side than at the other.
+    for (const bool higherLeft : {true, false}) {
+        Document doc;
+        const PanelId panel = doc.add(Panel{.name = "skirt"});
+        const OpRef<Rect> rect = doc.add(panel, Rect{.width = 36_cm, .height = 42.5_cm});
+        doc.add(panel, Pleats{.edge = rect.top(), .count = 12, .depth = 3_cm, .hipDown = 14_cm, .hipWidth = 55_cm});
+        const OpRef<LineBetween> hem = doc.add(panel, LineBetween{.from = rect.bottomLeft(), .fromOffset = {0_cm, higherLeft ? 5_cm : 0_cm},
+                                                                  .to = rect.bottomRight(), .toOffset = {0_cm, higherLeft ? 0_cm : 5_cm}});
+        doc.add(panel, Cut{.along = hem.line(), .keep = Cut::Side::Left});
+        doc.arrange(panel, Arrangement{.placed = true, .at = {0, 100, 0}});
+        const ClothMesh mesh = meshOf(doc, evaluate(doc));
+        REQUIRE((mesh.panels.size() == 1 && mesh.panels[0].problem.empty()));
+        const PanelMesh& flat = mesh.panels[0];
+        const auto nearest = [&](Vec2 at) {
+            uint32_t found = 0;
+            for (uint32_t i = 0; i < flat.points.size(); ++i)
+                if (length(flat.points[i] - at) < length(flat.points[found] - at)) found = i;
+            return found;
+        };
+        const Cloth cloth(mesh, arranged(doc, mesh));  // laid, its pleats pressed
+        double least = 1e9;
+        for (const Pleat& pleat : flat.pleats) {
+            const PleatLines lines = linesOf(pleat);
+            least = std::min(least, length(cloth.positions()[0][nearest(lines.fold[2])] - cloth.positions()[0][nearest(lines.laidOn[2])]));
+        }
+        std::printf("      the hem %s at the left: at the hem each fold at least %.2f cm over where it is laid on, as shown\n", higherLeft ? "higher" : "lower", least);
+        EXPECT(least > 0.4, "at a hem cut on a slant each fold stands two layers of 2.25 mm out over where it is laid on, the fold next to a side too");
+    }
+}
+
 TEST_CASE("the cloth where a pressed pleat ends is held under its fold, which stands three layers over it as shown; a drape resumed from what is shown is as it was")
 {
     // The same skirt, unpinned at the top so that nothing but the pleats holds its folds; it lies on the floor.

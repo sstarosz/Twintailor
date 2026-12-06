@@ -200,11 +200,7 @@ Cloth::Cloth(const ClothMesh& mesh, const Placement& start, Behaviour behaviour)
                 }
             }
         }
-        // The sides of one triangle only: the panel's outline.
-        std::vector<std::pair<Vec2, Vec2>> outline;
-        for (const auto& [side, far] : farCorner)
-            if (far != none) outline.emplace_back(panel.points[side.first], panel.points[side.second]);
-        // The sides a pleat's hidden cloth could reach past: the outline but for the edges the pleats' lines
+        // The sides a pleat's hidden cloth could reach past: the outline, the sides of one triangle only, but for the edges the pleats' lines
         // end on, the side across, such as a hem, which the cloth hangs to however it is cut.
         std::set<std::pair<uint32_t, uint32_t>> across;
         for (const EdgeParticles& edge : panel.edges) {
@@ -218,9 +214,24 @@ Cloth::Cloth(const ClothMesh& mesh, const Placement& start, Behaviour behaviour)
         }
         // Nor a cut through a pleat, which lies hidden in it: the cloth goes on there in the panel sewn to it.
         std::vector<std::pair<Vec2, Vec2>> sides;
+        std::set<uint32_t> onTheSideAcross;
+        for (const auto& [a, b] : across) onTheSideAcross.insert({a, b});
+        std::vector<Vec2> sideEnds;  // where a side ends on the side across
         for (const auto& [side, far] : farCorner)
-            if (far != none && !across.contains(side) && !(hidden[side.first] && hidden[side.second]))
+            if (far != none && !across.contains(side) && !(hidden[side.first] && hidden[side.second])) {
                 sides.emplace_back(panel.points[side.first], panel.points[side.second]);
+                for (const uint32_t end : {side.first, side.second})
+                    if (onTheSideAcross.contains(end)) sideEnds.push_back(panel.points[end]);
+            }
+        // How far a side is, `way` from a point. From a point at a slanted hem the way can leave the panel
+        // through the hem, past the corner where the side ends on it: then the side is as far as that corner.
+        const auto toTheSide = [&](Vec2 from, Vec2 way) -> std::optional<double> {
+            if (const std::optional<double> met = firstMet(from, way, sides)) return met;
+            std::optional<double> corner;
+            for (const Vec2 end : sideEnds)
+                if (const double ahead = dot(end - from, way); ahead > 0.0) corner = std::min(corner.value_or(ahead), ahead);
+            return corner;
+        };
         // Where a hidden particle lies with its pleat folded: back under the face from the visible fold,
         // but no nearer the side than `clearOfTheSide`. A pleat deeper than the face between it and a side
         // would reach past the side seam, and the cloth sewn there bends in behind the face.
@@ -230,7 +241,7 @@ Cloth::Cloth(const ClothMesh& mesh, const Placement& start, Behaviour behaviour)
             const Vec2 away = panel.pleats[pleat].foldAtStart ? here.along * -1.0 : here.along;
             const Vec2 fold = panel.points[point] - here.along * here.from;  // folded, the pleat lies on its start's line
             const Vec2 flatFold = panel.pleats[pleat].foldAtStart ? fold : fold + here.along * here.wide;
-            if (const std::optional<double> room = firstMet(flatFold, away, sides)) {
+            if (const std::optional<double> room = toTheSide(flatFold, away)) {
                 const double past = dot(at - fold, away), most = std::max(*room - clearOfTheSide, 0.0);
                 if (past > most) at = at - away * (past - most);
             }
@@ -441,7 +452,7 @@ Cloth::Cloth(const ClothMesh& mesh, const Placement& start, Behaviour behaviour)
             double rises = 0.0;
             if (fromFold < 1e299 && fromLaid < 1e299) rises = fromLaid / std::max(fromLaid + fromFold, 1e-9);
             else if (fromFold < 1e299) {
-                const std::optional<double> fromSide = firstMet(panel.points[i], awayFromFold, outline);
+                const std::optional<double> fromSide = toTheSide(panel.points[i], awayFromFold);
                 if (fromSide) rises = *fromSide / std::max(*fromSide + fromFold, 1e-9);
             }
             lift_.push_back(2.0 * std::max(shownLayer, panel.thickness) * rises * risen(fromEdge));  // towards the front: a pleat folds to the back of the cloth
