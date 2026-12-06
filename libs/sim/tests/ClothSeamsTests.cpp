@@ -119,3 +119,33 @@ TEST_CASE("a seam left open is no longer reported once it closes")
     run(cloth, Body{}, 3.0);
     EXPECT(cloth.openSeams().empty(), "closed, it is not reported any more");
 }
+
+TEST_CASE("a front with creases folded right back, sewn to a band as long as it shows, hangs from it with every stitch closed")
+{
+    // 60 cm wide, three knife pleats 3 cm deep (a crease at 12 and 15, 27 and 30, 42 and 45) lay 18 cm over itself: 42 cm show.
+    Document doc;
+    const PanelId front = doc.add(Panel{.name = "front"});
+    const OpRef<Rect> frontRect = doc.add(front, Rect{.width = 60_cm, .height = 30_cm});
+    const auto fold = [&](double at, double angle) {
+        const OpRef<LineBetween> line = doc.add(front, LineBetween{.from = frontRect.bottomLeft(), .fromOffset = {Expr(at), 0_cm}, .to = frontRect.topLeft(), .toOffset = {Expr(at), 0_cm}});
+        doc.add(front, Crease{.line = line.line(), .angle = angle});
+    };
+    for (const double at : {12.0, 27.0, 42.0}) fold(at, -180.0), fold(at + 3.0, 180.0);
+    const PanelId band = doc.add(Panel{.name = "band"});
+    const OpRef<Rect> bandRect = doc.add(band, Rect{.width = 42_cm, .height = 4_cm});
+    doc.add(Seam::between({band, bandRect.bottom()}, {front, frontRect.top()}));
+    doc.arrange(front, Arrangement{.placed = true, .at = {0, 100, 0}});
+    doc.arrange(band, Arrangement{.placed = true, .at = {0, 104, 0}});
+    const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = 1.5_cm});
+    Cloth cloth(mesh, arranged(doc, mesh));
+    for (const uint32_t point : mesh.panels[1].along(bandRect.top())->points) cloth.pin(1, point);
+    run(cloth, Body{}, 8.0);
+    double widest = 0.0;
+    for (const Stitch& s : mesh.stitches) widest = std::max(widest, length(cloth.positions()[s.panelA][s.pointA] - cloth.positions()[s.panelB][s.pointB]));
+    std::printf("      creased front sewn to a band: %zu stitches, widest %.3f cm, fastest %.2f cm/s, stretch %.1f%%\n", mesh.stitches.size(), widest, cloth.fastest(),
+                100 * worstStretch(mesh, cloth.positions()));
+    EXPECT((cloth.sound() && !mesh.stitches.empty()), "every position is still a number, and there are stitches");
+    EXPECT((widest < 0.5), "every stitch ends up closed, the layers of a pleat sewn into one place of the band");
+    // Cloth pressed by creases stretches a little by itself (the pinned pleats of the test above 6%); sewn by the flat pairing it is 38%.
+    EXPECT((worstStretch(mesh, cloth.positions()) < 0.12), "and no edge is stretched by more than 12%");
+}

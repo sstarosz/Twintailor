@@ -23,6 +23,9 @@ int piecesFor(const Edge& e, double tolerance) {
     return 1;
 }
 
+constexpr double foldedBackFrom = 160.0;  // degrees: a crease turned this far lays the cloth over itself
+constexpr double acrossAtMost = 0.2;      // of a straight edge's way along a crease's: a fold this near across it keeps the edge in line
+
 } // namespace
 
 std::vector<Vec2> edgePoints(const Pattern& pattern, const Edge& edge, double tolerance) {
@@ -207,6 +210,43 @@ std::vector<EdgeSpan> foldedAway(const Pattern& pattern, const Edge& edge) {
         to = std::min(to, 1.0);
         if (to - from > 1e-9) spans.push_back({from, to});
     }
+    // Creases that fold the cloth right back, across the edge, do as pleats do: what they lay over itself
+    // is not sewn, and the cloth on either side of it meets one place of what the edge is sewn to.
+    std::vector<double> turns;  // where they meet the edge, as fractions of it
+    for (const InternalLine& line : pattern.lines) {
+        if (!line.fold || line.fold->hold <= 0.0 || std::abs(line.fold->angle) < foldedBackFrom || length(line.end - line.start) < outline::tolerance) continue;
+        const Vec2 way = normalized(line.end - line.start);
+        if (straight && std::abs(dot(way, normalized(b - a))) > acrossAtMost) continue;  // a slanted fold turns the edge off its line
+        for (const Vec2 end : {line.start, line.end}) {
+            const double at = onIt(end) ? fractionAlong(pattern, edge, end) : 0.0;
+            if (at > 1e-9 && at < 1.0 - 1e-9) turns.push_back(at);
+        }
+    }
+    std::ranges::sort(turns);
+    // Walk along the edge. Past each turn the cloth runs the other way; the stretch from where it first runs
+    // back to where it has come as far again is laid over itself.
+    double u = 0.0, reached = 0.0, at = 0.0, awayFrom = -1.0;
+    bool forwards = true;
+    turns.push_back(1.0);
+    for (const double turn : turns) {
+        const double run = turn - at;
+        if (forwards) {
+            if (u + run <= reached) u += run;
+            else {
+                if (awayFrom >= 0.0) spans.push_back({awayFrom, at + (reached - u)});
+                awayFrom = -1.0;
+                u += run;
+                reached = u;
+            }
+        } else {
+            if (awayFrom < 0.0) awayFrom = at;
+            u -= run;
+        }
+        at = turn;
+        forwards = !forwards;
+    }
+    if (awayFrom >= 0.0) spans.push_back({awayFrom, 1.0});
+    std::erase_if(spans, [](const EdgeSpan& span) { return span.to - span.from <= 1e-9; });
     std::ranges::sort(spans, {}, &EdgeSpan::from);
     return spans;
 }

@@ -95,7 +95,9 @@ struct EdgeSpan {
 // The stretches of an edge that pleats fold away, so that they do not show when the
 // cloth is worn, in the order along the edge: on the pleated edge, and where the
 // pleats' lines end across from it, on an edge of any shape. A piece of a trued
-// hem between the lines of one pleat is folded away whole.
+// hem between the lines of one pleat is folded away whole. Creases that fold the
+// cloth right back (160 degrees or more, held) across the edge fold away what
+// they lay over itself: a knife pleat of two creases a depth apart, twice the depth.
 std::vector<EdgeSpan> foldedAway(const Pattern& pattern, const Edge& edge);
 
 } // namespace twintailor
