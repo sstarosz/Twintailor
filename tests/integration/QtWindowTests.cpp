@@ -7711,6 +7711,22 @@ TEST_CASE("pleats are opened on their card, a hip line with it is said, and one 
     QKeyEvent enter(QEvent::KeyPress, Qt::Key_Return, Qt::NoModifier);
     QApplication::sendEvent(card.opensField(), &enter);
     EXPECT(!card.isVisible(), "Enter in the opening keeps them");
+    // On the table the cloth a pleat hides narrows towards the side across: four fifths of the way across it,
+    // near the pleated edge it is still hidden, and near the hem it shows.
+    settle(w);
+    const QImage picture = table->grab().toImage();
+    const Pattern& pattern = w.window.session().editor().shapes()[front];
+    const auto onScreen = [&](Vec2 at) { return (table->toScreen(at) * picture.devicePixelRatio()).toPoint(); };
+    const auto seen = std::ranges::find_if(pattern.pleats, [&](const Pleat& pleat) {
+        return picture.rect().contains(onScreen(pleat.start)) && picture.rect().contains(onScreen(pleat.farEnd));
+    });
+    REQUIRE(seen != pattern.pleats.end());
+    const PleatLines lines = linesOf(*seen);
+    const auto lightness = [&](double down) {
+        const Vec2 fold = lines.fold[0] + (lines.fold[2] - lines.fold[0]) * down, laidOn = lines.laidOn[0] + (lines.laidOn[2] - lines.laidOn[0]) * down;
+        return picture.pixelColor(onScreen(fold + (laidOn - fold) * 0.8)).lightness();
+    };
+    EXPECT(lightness(0.9) > lightness(0.25) + 5, "the darker cloth narrows towards the hem");
     w.window.shelf()->undo()->trigger();
     EXPECT_NEAR((w.window.session().editor().shapes()[front].length(rect.top())), (72.0), "one undo takes the pleats and their numbers back");
 }

@@ -263,6 +263,10 @@ What comes next is in the [roadmap](../ROADMAP.md).
   that open below. They open evenly from the pleated edge to the side across, so a cut that shortens them fits
   the whole opening into what is left. They are folded in 3D as creases are ([Creases](#creases)), held
   as firmly as a crease can be, with no number for it.
+- A skirt of pleats that open drapes cleanly with particles 2 or 1.5 cm apart. With 1 cm one side of it
+  can crumple and cloth pass through cloth.
+- Only what shows of a pleat that opens is sewn on the pleated edge: the two layers folded under it are held
+  by their folds, not by the seam, and can show small wrinkles at a waistband.
 - Pleats go on a straight edge whose side across is, where the Pleats layer comes, a straight edge
   parallel to it: a panel is pleated before its hem is curved or cut, not after. Layers after the pleats
   may shape the hem and the sides, and each pleat's lines then run on, square to the pleated edge, to the

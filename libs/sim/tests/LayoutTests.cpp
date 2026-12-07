@@ -456,9 +456,38 @@ TEST_CASE("a panel with creases that open is laid narrow where they are shut and
         return high - low;
     };
     const double top = wideAt(30.0), bottom = wideAt(0.0);
-    EXPECT((std::abs(top - 12.0) < 1.0), "12 cm wide where the folds are shut");
+    // Shut, each pleat shows 3 cm along and its two steps of a layer across.
+    EXPECT((std::abs(top - 4.0 * std::hypot(3.0, 2.0 * mesh.layerGap)) < 1.0), "where the folds are shut, 12 cm wide and a little for the layers' thickness");
     // At 90 degrees each pleat shows 6 cm along and 3 cm across: 6.7 cm.
     EXPECT((std::abs(bottom - 4.0 * std::hypot(6.0, 3.0)) < 1.5), "and as wide as the open folds leave it at the bottom");
+}
+
+// #304
+TEST_CASE("a skirt of pleats that open is laid with its folds turned, not with its cloth stretched")
+{
+    // 72 x 45 cm with 24 pleats 3 cm deep that open 80 degrees, wrapped round a hem of about 150 cm.
+    Document doc;
+    const PanelId panel = doc.add(Panel{.name = "skirt"});
+    const OpRef<Rect> rect = doc.add(panel, Rect{.width = 72_cm, .height = 45_cm});
+    doc.add(panel, Pleats{.edge = rect.top(), .count = 24, .depth = 3_cm, .opens = 80_deg});
+    doc.arrange(panel, Arrangement{.placed = true, .at = {0, 80, 150.0 / (2 * std::numbers::pi)}, .wrap = 360});
+    for (const double distance : {2.0, 1.0}) {
+        const ClothMesh cloth = meshOf(doc, evaluate(doc), {.particleDistance = distance});
+        const PanelMesh& mesh = cloth.panels[0];
+        REQUIRE(mesh.problem.empty());
+        const std::vector<Vec3> at = arranged(doc, cloth)[0];
+        double longest = 0.0, shortest = 1e9, sum = 0.0, laid = 0.0;
+        for (const auto& t : mesh.triangles)
+            for (std::size_t k = 0; k < 3; ++k) {
+                const uint32_t a = t[k], b = t[(k + 1) % 3];
+                const double flat = length(mesh.points[b] - mesh.points[a]), now = length(at[b] - at[a]);
+                longest = std::max(longest, now / flat), shortest = std::min(shortest, now / flat);
+                sum += flat, laid += now;
+            }
+        std::printf("      pleats that open, laid, particles %.0f cm apart: sides %.2f to %.2f of their length, all together %.3f\n", distance, shortest, longest, laid / sum);
+        EXPECT(longest < 1.25, "no side of a triangle starts much longer than it is: a layer's step at a fold, and the bend round the body");
+        EXPECT(std::abs(laid / sum - 1.0) < 0.05, "and all together they are as long as the cloth");
+    }
 }
 
 // #304

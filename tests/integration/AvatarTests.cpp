@@ -869,7 +869,7 @@ TEST_CASE("a rectangle with 24 pleats that open towards the hem hangs from a wai
     doc.arrange(skirt, Arrangement{.placed = true, .at = {0, 81.5, 150.0 / (2 * pi)}, .wrap = 360});
     const Result shapes = evaluate(doc);
     REQUIRE(shapes.ok());
-    const ClothMesh mesh = meshOf(doc, shapes, {.particleDistance = 1.5_cm});
+    const ClothMesh mesh = meshOf(doc, shapes);  // at the particle distance the window has
     Cloth cloth(mesh, arranged(doc, mesh));
     const Body& body = project::avatar();
     const auto widestStitch = [&] {

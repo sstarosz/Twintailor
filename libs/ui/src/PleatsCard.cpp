@@ -126,7 +126,7 @@ PleatsCard::PleatsCard(QWidget* parent) : QFrame(parent) {
     column->addLayout(hips);
     auto* opening = new QHBoxLayout;
     opening->setSpacing(6);
-    auto* opensCaption = new QLabel("Opens", this);
+    auto* opensCaption = new QLabel("or opens", this);  // instead of a hip line, not with one
     opensCaption->setObjectName("pleatsOpensCaption");
     opening->addWidget(opensCaption);
     opens_ = number(opening, Unit::Angle, "less at the far side", "pleatsOpens",

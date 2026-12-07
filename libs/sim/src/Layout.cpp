@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <functional>
+#include <map>
 #include <numbers>
 #include <optional>
 #include <ranges>
@@ -193,16 +194,89 @@ void layersLieWhereTheyOverlap(std::span<const Vec2> at, std::span<double> z, do
     std::ranges::copy(lowered, z.begin());
 }
 
-// A height of a panel with creases that open: where the shut layout (`shut`, its creases all right back)
-// has the middle of it and how wide it is there, and how wide the creases as they are leave it.
-struct Opened {
-    double middle, shut, open;
+// One height of a panel with upright creases that open, as it hangs: each strip between two creases keeps
+// its width and is turned as far as the creases before it turn it, and the whole is turned back by as much as
+// one pleat leads away, so that the row runs straight across. Where a fold is turned more than a right angle
+// the layers lie on one another, and it steps over by their thickness, wholly where it is shut.
+// `x` across the row, its middle at 0; `y` towards the front.
+class OpenedRow {
+public:
+    OpenedRow(const PanelMesh& flat, const Bounds& box, double y) {
+        struct Fold {
+            double at, turn;
+        };
+        std::vector<Fold> folds;
+        for (const CreaseLine& crease : flat.creases) {
+            if (!crease.across) continue;
+            const double x = crease.start.x + (crease.end.x - crease.start.x) * (y - crease.start.y) / (crease.end.y - crease.start.y);
+            folds.push_back({x, radians(crease.angleAt({x, y}))});
+        }
+        std::ranges::sort(folds, {}, &Fold::at);
+        // Strip k lies between cut k and cut k + 1, heading `heading[k]`; at cut k + 1 the cloth steps a layer over.
+        cuts_.push_back(std::min(box.min.x, folds.front().at));
+        std::vector<double> heading{0.0};
+        std::vector<Vec2> step;
+        for (const Fold& fold : folds) {
+            const double lying = std::clamp(std::abs(fold.turn) / (std::numbers::pi / 2.0) - 1.0, 0.0, 1.0);
+            const double lift = std::copysign(lying * flat.layerGap / 2.0 * std::sin(std::abs(fold.turn) / 2.0), fold.turn);
+            step.push_back(turned({lift * std::sin(fold.turn), lift * (1.0 - std::cos(fold.turn))}, twintailor::degrees(heading.back())));
+            cuts_.push_back(fold.at);
+            heading.push_back(heading.back() + fold.turn);
+        }
+        cuts_.push_back(std::max(box.max.x, folds.back().at));
+        // How wide one pleat is flat: from a crease to the next but one, the middle one of those.
+        std::vector<double> spans;
+        for (std::size_t k = 2; k < folds.size(); ++k) spans.push_back(folds[k].at - folds[k - 2].at);
+        std::ranges::sort(spans);
+        const double lo = cuts_.front(), hi = cuts_.back();
+        const double pleat = spans.empty() ? hi - lo : std::min(spans[spans.size() / 2], hi - lo);
+        // The way the cloth leads within half a pleat either side of `about`, its strips and its steps.
+        const auto leads = [&](double about) {
+            const double from = std::clamp(about - pleat / 2.0, lo, hi - pleat), to = from + pleat;
+            Vec2 sum{};
+            for (std::size_t k = 0; k + 1 < cuts_.size(); ++k) {
+                const double within = std::min(to, cuts_[k + 1]) - std::max(from, cuts_[k]);
+                if (within > 0.0) sum = sum + Vec2{std::cos(heading[k]), std::sin(heading[k])} * within;
+            }
+            for (std::size_t k = 0; k < step.size(); ++k) {
+                const double at = cuts_[k + 1];
+                const bool onAnEnd = std::abs(at - from) < 1e-6 || std::abs(at - to) < 1e-6;
+                if (onAnEnd) sum = sum + step[k] * 0.5;
+                else if (at > from && at < to) sum = sum + step[k];
+            }
+            return std::atan2(sum.y, sum.x);
+        };
+        Vec2 at{};
+        for (std::size_t k = 0; k + 1 < cuts_.size(); ++k) {
+            const double away = leads((cuts_[k] + cuts_[k + 1]) / 2.0);
+            from_.push_back(at);
+            at = at + Vec2{std::cos(heading[k] - away), std::sin(heading[k] - away)} * (cuts_[k + 1] - cuts_[k]);
+            to_.push_back(at);
+            if (k < step.size()) at = at + turned(step[k], twintailor::degrees(-away));
+        }
+        const double middle = at.x / 2.0;
+        double front = 0.0;
+        for (std::size_t k = 0; k < from_.size(); ++k) front += (from_[k].y + to_[k].y) / 2.0 * (cuts_[k + 1] - cuts_[k]) / (hi - lo);
+        for (std::vector<Vec2>* ends : {&from_, &to_})
+            for (Vec2& end : *ends) end = end - Vec2{middle, front};
+        width_ = std::abs(at.x);
+    }
+
+    double width() const { return width_; }
+    // Where the point `x` across the flat panel is. One on a crease lies between the two layers it joins.
+    Vec2 at(double x) const {
+        std::size_t k = 0;
+        while (k + 2 < cuts_.size() && x > cuts_[k + 1] + 1e-6) ++k;
+        if (k + 2 < cuts_.size() && std::abs(x - cuts_[k + 1]) <= 1e-6) return (to_[k] + from_[k + 1]) * 0.5;
+        const double span = cuts_[k + 1] - cuts_[k];
+        return span > 1e-9 ? from_[k] + (to_[k] - from_[k]) * ((x - cuts_[k]) / span) : from_[k];
+    }
+
+private:
+    std::vector<double> cuts_;
+    std::vector<Vec2> from_, to_;
+    double width_ = 0.0;
 };
-Opened openedAt(const PanelMesh& flat, std::span<const CreaseLine> shut, const Bounds& box, double y) {
-    const auto at = [&](std::span<const CreaseLine> creases, double x) { return laidAlongCreases(creases, flat.anchor, {x, y}, 0.0); };
-    const Vec3 low = at(shut, box.min.x), high = at(shut, box.max.x);
-    return {(low.x + high.x) / 2.0, length(high - low), length(at(flat.creases, box.max.x) - at(flat.creases, box.min.x))};
-}
 
 } // namespace
 
@@ -467,49 +541,44 @@ std::vector<Vec3> arrangedPanel(const Arrangement& in, const PanelMesh& flat) {
         }
         folded.anchor = laidFolded(flat.pleats, flat.anchor, flat.layerGap, flat.thickness).at;
     }
-    // A panel with creases across it is laid folded along them, each layer a gap from the last. Creases
-    // pressed right back somewhere along their lines but open elsewhere are laid shut all along, and then each
-    // height is made as wide as its folds leave it there, so that the cloth starts shut where it is pressed
-    // and as wide as it will hang where it is open.
+    // A panel with creases across it is laid folded along them, each layer a gap from the last. Upright
+    // creases pressed right back somewhere along their lines but open elsewhere are laid height by height
+    // (OpenedRow), each turned as far as it is turned there, so that the cloth starts shut where it is pressed,
+    // as wide as it will hang where it is open, and nowhere stretched to get there.
     const bool creased = !pleated && std::ranges::any_of(flat.creases, &CreaseLine::across);
     bool opening = false;
     std::function<Row(double)> openRow;  // of an opening panel: how wide a height of it is laid, and about where
     if (creased) {
         constexpr double pressedFrom = 160.0;  // degrees: a fold turned this far lays the cloth over itself
         const bool right = std::ranges::all_of(flat.creases, [](const CreaseLine& crease) { return !crease.across || std::max(std::abs(crease.angle), std::abs(crease.endAngle)) >= pressedFrom; });
-        opening = right && std::ranges::any_of(flat.creases, [](const CreaseLine& crease) { return crease.across && std::abs(crease.angle - crease.endAngle) > 1e-6; });
-        std::vector<CreaseLine> shut = flat.creases;
-        if (opening)
-            for (CreaseLine& crease : shut) {
-                crease.angle = std::copysign(180.0, std::abs(crease.angle) > std::abs(crease.endAngle) ? crease.angle : crease.endAngle);
-                crease.endAngle = crease.angle;
-            }
+        const auto upright = [](const CreaseLine& crease) { return !crease.across || std::abs(crease.end.y - crease.start.y) > std::abs(crease.end.x - crease.start.x); };
+        opening = right && std::ranges::all_of(flat.creases, upright) &&
+                  std::ranges::any_of(flat.creases, [](const CreaseLine& crease) { return crease.across && std::abs(crease.angle - crease.endAngle) > 1e-6; });
         folded = flat;
         std::vector<double> height(flat.points.size());
+        const Bounds whole = bounds(flat.points).value_or(Bounds{});
+        std::map<double, OpenedRow> rowsAt;  // many particles share a height
         for (std::size_t i = 0; i < flat.points.size(); ++i) {
-            const Vec3 laid = laidAlongCreases(shut, flat.anchor, flat.points[i], flat.layerGap);
-            folded.points[i] = {laid.x, laid.y};
-            height[i] = laid.z;
+            if (opening) {
+                const double y = flat.points[i].y;
+                const auto row = rowsAt.try_emplace(y, flat, whole, y).first;
+                const Vec2 laid = row->second.at(flat.points[i].x);
+                folded.points[i] = {laid.x, flat.points[i].y};
+                height[i] = laid.y;
+            } else {
+                const Vec3 laid = laidAlongCreases(flat.creases, flat.anchor, flat.points[i], flat.layerGap);
+                folded.points[i] = {laid.x, laid.y};
+                height[i] = laid.z;
+            }
         }
         // Folds right back lay flat layers on each other: each lies as high above the cloth under it as it was folded.
-        if (right && !flat.triangles.empty()) {
+        if (right && !opening && !flat.triangles.empty()) {
             // Cloth lies on the same spot within one and a half particles.
             double around = 0.0;
             for (const auto& t : flat.triangles) around += length(flat.points[t[1]] - flat.points[t[0]]);
             layersLieWhereTheyOverlap(folded.points, height, 1.5 * around / static_cast<double>(flat.triangles.size()));
         }
-        if (opening) {
-            const Bounds whole = bounds(flat.points).value_or(Bounds{});
-            for (Vec2& point : folded.points) {
-                const double y = flat.points[static_cast<std::size_t>(&point - folded.points.data())].y;
-                const Opened row = openedAt(flat, shut, whole, y);
-                if (row.shut > 1e-6) point.x = row.middle + (point.x - row.middle) * row.open / row.shut;
-            }
-            openRow = [&flat, shut, whole](double y) {
-                const Opened row = openedAt(flat, shut, whole, y);
-                return Row{row.middle, row.open};
-            };
-        }
+        if (opening) openRow = [&flat, whole](double y) { return Row{0.0, OpenedRow(flat, whole, y).width()}; };
         for (std::size_t i = 0; i < height.size(); ++i) behind[i] = -height[i];
     }
     const PanelMesh& mesh = pleated || creased ? folded : flat;

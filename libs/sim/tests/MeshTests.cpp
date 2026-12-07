@@ -6,6 +6,7 @@
 #include <cmath>
 #include <cstdio>
 #include <optional>
+#include <set>
 #include <utility>
 #include <vector>
 
@@ -471,6 +472,27 @@ TEST_CASE("a pleated panel cut, curved or shortened after its pleats is meshed w
 
     doc.add(panel, SetLength{.edge = rect.right(), .length = 15_cm, .keeping = SetLength::Keeping::End});
     EXPECT((meshedWithItsFolds()), "with a side made shorter from the hem after the pleats");
+}
+
+// #304
+TEST_CASE("a panel with upright creases is meshed in rows and columns, so that its folds run straight through the particles")
+{
+    Document doc;
+    const PanelId panel = doc.add(Panel{.name = "skirt"});
+    const OpRef<Rect> rect = doc.add(panel, Rect{.width = 12_cm, .height = 30_cm});
+    doc.add(panel, Pleats{.edge = rect.top(), .count = 4, .depth = 3_cm, .opens = 80_deg});
+    const ClothMesh cloth = meshOf(doc, evaluate(doc), {.particleDistance = 2_cm});
+    const PanelMesh& mesh = cloth.panels[0];
+    REQUIRE(mesh.problem.empty());
+    std::set<long long> heights;
+    for (const Vec2 point : mesh.points) heights.insert(std::llround(point.y * 1e6));
+    EXPECT(heights.size() == 16, "every particle is on one of the rows 2 cm apart up the 30 cm, along the creases and between them alike");
+    double tallest = 0.0;
+    for (const auto& t : mesh.triangles) {
+        const auto [low, high] = std::minmax({mesh.points[t[0]].y, mesh.points[t[1]].y, mesh.points[t[2]].y});
+        tallest = std::max(tallest, high - low);
+    }
+    EXPECT_NEAR(tallest, 2.0, "each triangle lies between one row and the next");
 }
 
 // #304

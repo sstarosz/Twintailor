@@ -823,7 +823,25 @@ PanelMesh meshPanel(PanelId panel, const Pattern& drawn, const Outline& outline,
             }
         }
 
-    // Then particles inside, on a triangular grid, which gives even triangles:
+    // A panel with upright creases and no other folds is filled in rows and columns: the columns between the
+    // creases, the rows as far apart as the particles along them, so that its folds run straight through them.
+    std::vector<double> columns{box.min.x, box.max.x};
+    for (const InternalLine& line : pattern.lines)
+        if (line.fold && line.bulge == 0.0 && line.flat.empty() && std::abs(line.start.x - line.end.x) < weld) columns.push_back(line.start.x);
+    const auto creases = static_cast<std::size_t>(std::ranges::count_if(pattern.lines, [](const InternalLine& line) { return line.fold.has_value(); }));
+    const bool inColumns = pattern.pleats.empty() && creases > 0 && columns.size() == creases + 2;
+    std::vector<double> inARow;  // where a row of such a panel has its particles
+    if (inColumns) {
+        std::ranges::sort(columns);
+        for (std::size_t i = 1; i < columns.size(); ++i) {
+            const double wide = columns[i] - columns[i - 1];
+            const std::size_t pieces = piecesOf(wide, d);
+            for (std::size_t k = 1; k < pieces; ++k) inARow.push_back(columns[i - 1] + wide * static_cast<double>(k) / static_cast<double>(pieces));
+        }
+    }
+    const double apart = inColumns ? (box.max.y - box.min.y) / static_cast<double>(piecesOf(box.max.y - box.min.y, d)) : rowHeight;
+
+    // Then particles inside, in those rows, or on a triangular grid, which gives even triangles:
     // the spots inside the outline and not too close to it. A row of the grid
     // asks only the pieces of the outline that cross it or come near it: every
     // spot asking every piece takes most of the time of a large panel.
@@ -833,7 +851,7 @@ PanelMesh meshPanel(PanelId panel, const Pattern& drawn, const Outline& outline,
     // instead, spots would differ in their last digits, and so would every mesh.
     int row = 0;
     // NOLINTNEXTLINE(bugprone-float-loop-counter,clang-analyzer-security.FloatLoopCounter)
-    for (double y = box.min.y + rowHeight / 2.0; y < box.max.y; y += rowHeight, ++row) {
+    for (double y = box.min.y + (inColumns ? apart : apart / 2.0); y < box.max.y - (inColumns ? apart / 2.0 : 0.0); y += apart, ++row) {
         crossings.clear();
         nearby.clear();
         for (const Segment& s : boundary) {
@@ -845,17 +863,22 @@ PanelMesh meshPanel(PanelId panel, const Pattern& drawn, const Outline& outline,
             const Vec2 a = mesh.points[s.a], b = mesh.points[s.b];
             if (y > std::min(a.y, b.y) - d && y < std::max(a.y, b.y) + d) nearby.emplace_back(a, b);
         }
-        // NOLINTNEXTLINE(bugprone-float-loop-counter,clang-analyzer-security.FloatLoopCounter)
-        for (double x = box.min.x + (row % 2 == 0 ? d / 2.0 : d); x < box.max.x; x += d) {
+        const auto fill = [&](double x) {
             const Vec2 p{x, y};
             // Inside: an odd number of crossings lie to the right of the spot.
-            if (std::ranges::count_if(crossings, [&](double at) { return x < at; }) % 2 == 0) continue;
+            if (std::ranges::count_if(crossings, [&](double at) { return x < at; }) % 2 == 0) return;
             const bool tooClose = std::ranges::any_of(nearby, [&](const auto& piece) {
                 const auto& [a, b] = piece;
                 return x > std::min(a.x, b.x) - d && x < std::max(a.x, b.x) + d && distanceToSegment(p, a, b) < 0.6 * d;
             });
             if (!tooClose) mesh.points.push_back(p);
+        };
+        if (inColumns) {
+            for (const double x : inARow) fill(x);
+            continue;
         }
+        // NOLINTNEXTLINE(bugprone-float-loop-counter,clang-analyzer-security.FloatLoopCounter)
+        for (double x = box.min.x + (row % 2 == 0 ? d / 2.0 : d); x < box.max.x; x += d) fill(x);
     }
 
     // Triangulate, keeping the outline's segments as triangle sides.
