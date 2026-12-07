@@ -248,8 +248,7 @@ What comes next is in the [roadmap](../ROADMAP.md).
   as for an outline that crosses itself.
 - A crease laid folded in 3D must run from one side of the panel to another and be straight. One that ends inside
   or is curved is held by the cloth alone, and a crease put on cloth that is draped already turns it only as
-  far as the cloth lets it. A panel with pleats that do not open is not
-  laid folded along its creases, nor along pleats on it that do.
+  far as the cloth lets it. A panel with pleats is not laid folded along its creases.
 - The cloth beyond a crease holds its shape as the cloth does: a long flap of soft cloth sags beyond a crease
   turned 90 degrees, as the cloth does anywhere. Nothing stiffens it yet (an interlining).
 - Which way a crease folds is by the panel's front and back, and a click on the table folds towards the front;
@@ -260,13 +259,19 @@ What comes next is in the [roadmap](../ROADMAP.md).
 ## Pleats
 
 - Pleats that open (**Opens**) go with no hip line: a skirt cannot yet have pleats stitched shut to the hips
-  that open below. They open evenly from the pleated edge to the side across, so a cut that shortens them fits
-  the whole opening into what is left. They are folded in 3D as creases are ([Creases](#creases)), held
-  as firmly as a crease can be, with no number for it.
-- A skirt of pleats that open drapes cleanly with particles 2 or 1.5 cm apart. With 1 cm one side of it
-  can crumple and cloth pass through cloth.
-- Only what shows of a pleat that opens is sewn on the pleated edge: the two layers folded under it are held
-  by their folds, not by the seam, and can show small wrinkles at a waistband.
+  that open below. How they open down the panel is fixed (quickly near the pleated edge), and a cut that
+  shortens them fits the whole opening into what is left.
+- The cloth a pleat that opens hides does not move by itself: it is drawn as a Z between the folds. It does
+  not meet the body or other cloth, a hand that takes hold of it holds the fold, where the pleat is open its
+  layers are drawn narrower than they are, and at the waist their flat layers can sit a couple of millimetres
+  inside the body. Neighbouring pleats of one panel do not push each other apart.
+- A skirt of pleats that open must start round the body (**Wrap** 360 degrees, its top by the band). One left
+  flat in front of the body cannot find its way round and ends crumpled or on the floor, as a skirt of pressed
+  pleats does.
+- A fold is drawn standing out from the cloth the simulation moves, by up to the pleat's depth. Where a skirt
+  crumples against a leg or a hand, a few points of it can be drawn inside the body.
+- The faces of such a skirt can be a little lumpy. Particles much finer than the 1.2 cm it starts with make it
+  behave like rubber.
 - Pleats go on a straight edge whose side across is, where the Pleats layer comes, a straight edge
   parallel to it: a panel is pleated before its hem is curved or cut, not after. Layers after the pleats
   may shape the hem and the sides, and each pleat's lines then run on, square to the pleated edge, to the
@@ -298,7 +303,7 @@ What comes next is in the [roadmap](../ROADMAP.md).
   goes through stays in its pressed layers instead of standing in the fold.
 - Every pleat of a layer has the same depth and turns the same way, spread evenly along the whole
   edge. Pleats on part of an edge, or of different depths, are separate panels sewn together.
-- Only pleats with a hip line are pressed in 3D. Without one they start folded at the pleated edge and
+- Pleats with neither a hip line nor an opening are not pressed in 3D. They start folded at the pleated edge and
   open evenly towards the side across, and the cloth then falls as it will, so knife pleats open into a
   flare below the seam.
 - Pressed pleats stay shut all the way down, whatever pulls on them: they do not open a little below

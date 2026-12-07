@@ -463,7 +463,7 @@ TEST_CASE("a panel with creases that open is laid narrow where they are shut and
 }
 
 // #304
-TEST_CASE("a skirt of pleats that open is laid with its folds turned, not with its cloth stretched")
+TEST_CASE("a skirt of pleats that open is laid with its pleats open and the cloth that shows not stretched")
 {
     // 72 x 45 cm with 24 pleats 3 cm deep that open 80 degrees, wrapped round a hem of about 150 cm.
     Document doc;
@@ -478,14 +478,14 @@ TEST_CASE("a skirt of pleats that open is laid with its folds turned, not with i
         const std::vector<Vec3> at = arranged(doc, cloth)[0];
         double longest = 0.0, shortest = 1e9, sum = 0.0, laid = 0.0;
         for (const auto& t : mesh.triangles)
-            for (std::size_t k = 0; k < 3; ++k) {
+            for (std::size_t k = 0; k < 3 && !mesh.covered(t); ++k) {
                 const uint32_t a = t[k], b = t[(k + 1) % 3];
                 const double flat = length(mesh.points[b] - mesh.points[a]), now = length(at[b] - at[a]);
                 longest = std::max(longest, now / flat), shortest = std::min(shortest, now / flat);
                 sum += flat, laid += now;
             }
         std::printf("      pleats that open, laid, particles %.0f cm apart: sides %.2f to %.2f of their length, all together %.3f\n", distance, shortest, longest, laid / sum);
-        EXPECT(longest < 1.25, "no side of a triangle starts much longer than it is: a layer's step at a fold, and the bend round the body");
+        EXPECT((longest < 1.25 && shortest > 0.95), "no side of the cloth that shows starts much longer or shorter than it is: only the bend round the body");
         EXPECT(std::abs(laid / sum - 1.0) < 0.05, "and all together they are as long as the cloth");
     }
 }

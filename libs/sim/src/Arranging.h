@@ -46,6 +46,11 @@ struct PleatHere {
     double down = 0.0;   // how far the point is from the pleated edge
     double reach = 0.0;  // how far the side across is from it
     bool fitted = false; // it has a hip line
+    bool opening = false; // it opens (Pleats::opens)
+    double opened = 0.0;  // radians its folds turn less here than at the pleated edge, if it opens: more quickly near the edge
+    // Whether the cloth it hides is held under the face and not folded by itself: one fitted by a hip line,
+    // and one that opens.
+    bool held() const { return fitted || opening; }
 };
 PleatHere pleatHere(const Pleat& pleat, Vec2 point);
 
@@ -59,7 +64,9 @@ inline constexpr double onALine = 1e-4;  // cm: a point this near a pleat's line
 // as the pleat's cloth lets it be, and on to where the fold is laid on, which comes
 // forward to the face as the pleat opens. Pleats fitted to the hips by a hip line
 // are pressed shut all the way down, at each height as deep as they are there,
-// their layers `pressed` apart, as thick as the cloth is, and flat (acrossPressed). What lies past a pleat closes
+// their layers `pressed` apart, as thick as the cloth is, and flat (acrossPressed). A pleat that opens
+// (Pleats::opens) is held the same way, pressed shut at the pleated edge; lower down the cloth comes out
+// as far from the visible fold as its folds have turned open, the inner fold between the two. What lies past a pleat closes
 // up by as much as the pleat hides there. The last pleat is folded first, so each
 // earlier one finds the point where the flat panel has it.
 struct Laid {

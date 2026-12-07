@@ -890,6 +890,49 @@ TEST_CASE("Line joins two places, on an edge or inside; Cut takes away the side 
 }
 
 // #304
+TEST_CASE("the table draws the folds of pleats in the colour of creases, and a seam across the cloth they fold away", "[qt]")
+{
+    Table w;
+    Document doc;
+    const PanelId skirt = doc.add(Panel{.name = "skirt"});
+    const OpRef<Rect> s = doc.add(skirt, Rect{.width = 24_cm, .height = 20_cm});
+    const PanelId band = doc.add(Panel{.name = "band", .at = {0, 40}});
+    const OpRef<Rect> b = doc.add(band, Rect{.width = 24_cm, .height = 4_cm});
+    // The pleats hide the cloth from 12 to 18 cm and from -6 to 0 cm.
+    const auto painted = [&](const Document& pattern) {
+        w.window.open(pattern, "pleats");
+        w.window.tick();
+        return w.table()->grab().toImage();
+    };
+    const auto ofCreases = [](const QImage& picture) {
+        int count = 0;
+        for (int y = 0; y < picture.height(); ++y)
+            for (int x = 0; x < picture.width(); ++x) {
+                const QColor at = picture.pixelColor(x, y);
+                if (std::abs(at.red() - theme::crease.red()) < 20 && std::abs(at.green() - theme::crease.green()) < 20 && std::abs(at.blue() - theme::crease.blue()) < 30) ++count;
+            }
+        return count;
+    };
+    EXPECT(ofCreases(painted(doc)) == 0, "with no fold there is none of that colour");
+    doc.add(skirt, Pleats{.edge = s.top(), .count = 2, .depth = 3_cm, .opens = 80_deg});
+    const QImage unsewn = painted(doc);
+    EXPECT(ofCreases(unsewn) > 40, "each pleat's two folds are drawn in it");
+
+    doc.add(Seam::between({band, b.bottom()}, {skirt, s.top()}));
+    const QImage sewn = painted(doc);
+    // How much bluer than red the picture is on the top edge, in the middle of a pleat's hidden cloth.
+    const auto blue = [&](const QImage& picture) {
+        const QPoint at = (w.table()->toScreen({15, 20}) * picture.devicePixelRatio()).toPoint();
+        int most = -255;
+        for (int dy = -1; dy <= 1; ++dy) {
+            const QColor colour = picture.pixelColor(at + QPoint(0, dy));
+            most = std::max(most, colour.blue() - colour.red());
+        }
+        return most;
+    };
+    EXPECT(blue(sewn) > blue(unsewn) + 40, "the seam shows across the folded cloth too");
+}
+
 TEST_CASE("the Crease tool folds the cloth along a line with a click, and along the same line again the other way", "[qt]")
 {
     Table w;

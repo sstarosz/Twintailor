@@ -13,21 +13,28 @@ number on the Pleats layer, keeping the hip line.
 ## Decision
 
 - **The Pleats layer has one more number, `opens`**, on its card and in the Attribute Editor: how many degrees
-  less the folds turn at the side across than at the pleated edge. It is the crease's number, measured from the
-  pleated edge whichever edge of the panel that is.
-- **The pattern keeps them as pleats.** The table draws them as pleats, and Mirror, Cut and Split treat them as
-  pleats.
-- **The cloth folds them as creases.** The mesher turns each knife pleat into its two folds, so the solver and
-  the layout have one way of holding a fold that opens.
-- **A seam asks how far they are turned where they meet it:** at the pleated edge only what shows is sewn, at
-  the side across the whole width once they have opened past 20 degrees.
+  less the folds turn at the side across than at the pleated edge, whichever edge of the panel that is.
 - **It goes with no hip line.** Pleats with a hip line are pressed shut below it; asking for both is refused and
   says what to set.
-- **With 0 degrees nothing changes** from pleats without a hip line as they were.
+- **The simulation moves only the cloth that shows.** Each pleat's visible fold and the line where the cloth comes
+  out are joined as if they were next to each other, as far apart as the pleat has opened at that height. The
+  hidden cloth is placed as an exact Z between them after every step.
+- **So every layer is held by the seam on the pleated edge**, which sews only what shows.
+- **The pleats open quickly below the pleated edge** (a quarter of a sine wave), so that a skirt has room for the
+  hips.
+- **A panel with such pleats, and one sewn to it, has particles 1.2 cm apart** unless it has a number of its own.
+- **Folds have a colour of their own on the table**, for pleats and creases alike.
+- **With 0 degrees nothing changes** from pleats without a hip line.
+
+## Options that were tried
+
+- **Folding them as two creases each**, so that the solver holds them as it holds any crease. Tried in the window:
+  the folds were soft and crumpled instead of Z-shaped, and the two layers under each fold hung loose at the
+  waistband, since a seam takes only what shows.
+- **Rows of extra particles beside each fold**, for a smoother edge. The drape got rougher, with spikes.
 
 ## Consequences
 
-- A 72 x 45 cm rectangle with 24 pleats 3 cm deep that open 80 degrees, sewn to a band of 72 cm, hangs on the
-  avatar as a pleated skirt.
-- There are two ways a pleat is held in 3D: pressed (with a hip line) and creased (opening). See
-  [known-limits](../known-limits.md#pleats).
+- A 72 x 45 cm rectangle with 24 pleats 3 cm deep that open 80 degrees, sewn to a band of 72 cm and wrapped round
+  the avatar, hangs as a knife-pleated skirt with sharp folds.
+- The hidden cloth is a picture, not simulated cloth. See [known-limits](../known-limits.md#pleats).

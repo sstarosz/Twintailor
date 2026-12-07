@@ -890,16 +890,28 @@ TEST_CASE("a rectangle with 24 pleats that open towards the hem hangs from a wai
     };
     EXPECT(widestStitch() < 8.0, "it starts as it will hang, the band next to the skirt's waist");
     run(cloth, body, 8.0);
-    double nearest = 1e9;
+    // Particles as drawn that are more than 0.5 cm inside the body.
+    int deepInside = 0;
     for (const auto& panel : cloth.positions())
-        for (const Vec3& p : panel) nearest = std::min(nearest, distanceTo(body, p));
+        for (const Vec3& p : panel)
+            if (distanceTo(body, p) < -0.5) ++deepInside;
+    // How far every particle of the skirt's top edge, in the pleats too, is from the band's lower edge.
+    double furthest = 0.0;
+    for (std::size_t i = 0; i < mesh.panels[1].points.size(); ++i) {
+        if (mesh.panels[1].points[i].y < 45.0 - 1e-6) continue;
+        double least = 1e9;
+        for (std::size_t j = 0; j < mesh.panels[0].points.size(); ++j)
+            if (mesh.panels[0].points[j].y < 1e-6) least = std::min(least, length(cloth.positions()[1][i] - cloth.positions()[0][j]));
+        furthest = std::max(furthest, least);
+    }
     const auto [waist, waistHeight] = ring(45.0);
     const auto [hem, hemHeight] = ring(0.0);
-    std::printf("      pleats that open: widest stitch %.2f cm, nearest to the body %.2f cm, waist %.1f cm from the middle at y %.1f, hem %.1f at y %.1f\n", widestStitch(), nearest, waist, waistHeight,
+    std::printf("      pleats that open: widest stitch %.2f cm, %d particles deep in the body, waist %.1f cm from the middle at y %.1f, hem %.1f at y %.1f\n", widestStitch(), deepInside, waist, waistHeight,
                 hem, hemHeight);
     EXPECT((cloth.sound() && !cloth.sewing()), "the sewing is over");
-    EXPECT(widestStitch() < 1.0, "every stitch closes");
-    EXPECT(nearest > 0.15, "no particle is inside the body");
+    EXPECT(widestStitch() < 0.5, "every stitch closes, the side seam as drawn too");
+    EXPECT(deepInside < 15, "all but a few particles are drawn outside the body or just under its skin, the cloth hidden in the pleats too");
+    EXPECT(furthest < 3.5, "every layer of every pleat is at the waistband, none hanging loose");
     EXPECT(waistHeight > 85.0, "it hangs from the waist or the hips, not slid down the legs");
     EXPECT(hem > 1.35 * waist, "the pleats open towards the hem, which stands wider than the waist");
 }

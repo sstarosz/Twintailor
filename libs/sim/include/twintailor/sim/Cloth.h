@@ -306,6 +306,15 @@ private:
     std::vector<Link> layeredFolds_;        // folds of cloth with a pressed pleat under it, which bend as its layers do
     // As it is shown: how far each particle stands out over the pressed layers under it (along its
     // triangles' normals), the triangles over pressed pleats, and which way each particle faces there.
+    // A particle hidden in a pleat that opens, and what it is shown folded between (PanelMesh::InTheFold).
+    struct Zigzag {
+        uint32_t point = 0;
+        std::array<uint32_t, 2> fold{}, out{};
+        double foldShare = 0.0, outShare = 0.0, deep = 0.0, depth = 0.0, side = 1.0, layer = 0.0;
+    };
+    std::vector<Zigzag> zigzags_;
+    std::vector<std::uint8_t> opens_;    // per panel: whether it has pleats that open
+    std::vector<std::uint8_t> lyingOn_;  // where a pleat that opens is shut, the particle that lies on its fold's
     std::vector<double> lift_;
     std::vector<std::array<uint32_t, 3>> shownFaces_;
     std::vector<Vec3> facing_;

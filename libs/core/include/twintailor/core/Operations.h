@@ -387,8 +387,8 @@ struct SetLineLength {
 // from there to the side across they keep that depth; between the edge and the hip
 // line they change evenly. With no hip line (0) every pleat is as deep all the way.
 // `opens` is how many degrees less the folds of such pleats turn at the side across than
-// at the edge, evenly between, as Crease::opens does: shut at a skirt's waist and open
-// towards its hem. The panel stays as pleats of one depth make it. It goes with no hip line.
+// at the edge: shut at a skirt's waist and open towards its hem, quickly over the hips and
+// easing to all of it. The panel stays as pleats of one depth make it. It goes with no hip line.
 //
 //   doc.add(skirt, Pleats{.edge = front.top(), .count = 12, .depth = 3_cm});
 //   doc.add(skirt, Pleats{.edge = front.top(), .count = 12, .depth = 3_cm, .hipDown = 18_cm, .hipWidth = 50_cm});

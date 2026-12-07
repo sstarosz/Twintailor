@@ -433,6 +433,29 @@ TEST_CASE("cloth hidden in a pressed pleat is drawn where the cloth has it, sunk
     EXPECT(where, "each hidden point drawn where the cloth has it");
 }
 
+TEST_CASE("what a pleat that opens hides is lit by its own triangles, so that the edge of its fold is sharp")
+{
+    Document doc;
+    const PanelId panel = doc.add(Panel{.name = "skirt"});
+    const OpRef<Rect> rect = doc.add(panel, Rect{.width = 24_cm, .height = 20_cm});
+    doc.add(panel, Pleats{.edge = rect.top(), .count = 2, .depth = 3_cm, .opens = 80_deg});
+    doc.arrange(panel, Arrangement{.placed = true, .at = {0, 100, 0}});
+    session::Session session(doc, session::Threading::OneStepPerAdvance);
+    session.update();
+    const Scene scene = sceneOf(session, {.body = false});
+    REQUIRE(scene.surfaces.size() == 2);
+    const sim::PanelMesh& mesh = session.shownMesh().panels[0];
+    const Surface& face = scene.surfaces[0];
+    const Surface& hidden = scene.surfaces[1];
+    // A particle on a fold belongs to the face and to what is folded back under it.
+    int turned = 0;
+    for (const sim::PanelMesh::InTheFold& in : mesh.inTheFolds) {
+        const Point a = face.normals[in.fold[0]], b = hidden.normals[in.fold[0]];
+        if (a.x * b.x + a.y * b.y + a.z * b.z < 0.0F) ++turned;
+    }
+    EXPECT(turned > 0, "at a fold the two are lit from opposite sides, not as one rounded surface");
+}
+
 // #307
 TEST_CASE("cloth hidden in a pressed pleat is sunk by half the fabric's thickness: deeper in a thick wool, still less than a layer")
 {

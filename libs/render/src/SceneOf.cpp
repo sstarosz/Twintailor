@@ -469,6 +469,21 @@ void addSides(Surface& surface, const sim::PanelMesh& panel, std::span<const Vec
             }
 }
 
+// The way each particle of what pleats hide faces by the triangles they hide alone; of the others, as they
+// are. Empty for a panel that hides nothing.
+std::vector<Vec3> hiddenNormals(const sim::PanelMesh& panel, std::span<const Vec3> places, std::span<const Vec3> normals) {
+    if (panel.inTheFolds.empty()) return {};
+    std::vector<Vec3> sums(places.size()), own(normals.begin(), normals.end());
+    for (const auto& t : panel.triangles) {
+        if (!panel.covered(t)) continue;
+        const Vec3 face = cross(places[t[1]] - places[t[0]], places[t[2]] - places[t[0]]);
+        for (const std::uint32_t corner : t) sums[corner] = sums[corner] + face;
+    }
+    for (std::size_t k = 0; k < sums.size(); ++k)
+        if (length(sums[k]) > 1e-12) own[k] = normalized(sums[k]);
+    return own;
+}
+
 BodyShape shapeOf(const std::shared_ptr<const BodySurface>& body) {
     Shape shape;
     shape.points = pointsOf(body->points);
@@ -526,9 +541,13 @@ Scene sceneOf(const session::Session& session, const SceneOptions& options, Body
         // do not line up with its own, and meets it at the fold. Sunk by half the thickness, the face hides it
         // there and wherever it is over it, and it is seen where nothing is, as at the hem, and over the face
         // seen from inside, which it is nearer than that: a layer, and the cloth's thickness between them.
+        // It is lit by its own triangles alone, so that a fold's edge is sharp: not as the face it meets there.
         Surface hidden = surface;
         hidden.sunk = static_cast<float>(panel.thickness / 2.0);
         const auto particles = static_cast<std::uint32_t>(panel.points.size());
+        if (const std::vector<Vec3> own = hiddenNormals(panel, positions[i], normals[i]); !own.empty())
+            for (std::uint32_t sheet = 0; sheet < 2; ++sheet)
+                for (std::uint32_t k = 0; k < particles; ++k) hidden.normals[sheet * particles + k] = pointOf(own[k]);
         for (const auto& t : panel.triangles) {
             std::vector<std::uint32_t>& into = panel.covered(t) ? hidden.triangles : surface.triangles;
             into.insert(into.end(), t.begin(), t.end());

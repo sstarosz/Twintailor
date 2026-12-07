@@ -92,8 +92,8 @@ struct PanelMesh {
     double layerGap = 0.0;  // as far apart as the cloth keeps its layers: what its particles need, for its thickness
     // How thick its cloth is (Fabric::thickness), in cm: the layers of a pleat fitted to the hips lie this far apart.
     double thickness = Fabric{}.thickness;
-    // Per point, for pleats fitted to the hips by a hip line, which the cloth keeps
-    // pressed: the pleat (an index of `pleats`) it lies hidden in, between the pleat's
+    // Per point, for pleats the cloth holds (fitted to the hips by a hip line, or opening):
+    // the pleat (an index of `pleats`) it lies hidden in, between the pleat's
     // visible fold and where it is laid on. Empty for a point that is not.
     std::vector<std::optional<uint32_t>> pressedIn;
     // Where each point hidden in a pressed pleat is drawn: standing in the fold, on the way from the
@@ -104,6 +104,12 @@ struct PanelMesh {
         std::array<uint32_t, 2> fold{}, out{};  // particles of the visible fold, and of the line the cloth comes out on
         double foldShare = 0.0, outShare = 0.0;  // how far towards the second of each pair
         double deep = 0.0;                       // from the fold (0) to where the cloth comes out (1)
+        // Of a pleat that opens: how deep it is, in cm (0 for one fitted by a hip line), and which way from its
+        // visible fold to where the cloth comes out: 1 or -1, as the particles of the fold run down the pleat.
+        // The cloth shows such a pleat folded in a Z: from the fold back to the inner fold, `depth` before
+        // where the cloth comes out and a thickness behind it, and forward again.
+        double depth = 0.0;
+        double side = 1.0;
     };
     std::vector<InTheFold> inTheFolds;
 

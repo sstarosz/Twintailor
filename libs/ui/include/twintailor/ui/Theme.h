@@ -18,6 +18,7 @@ class QApplication;
 namespace twintailor::ui::theme {
 
 inline const QColor formula{57, 197, 187};
+inline const QColor crease{196, 232, 74};  // where the cloth folds: creases and the folds of pleats
 inline const QColor instance{191, 158, 242};
 inline const QColor symmetry{242, 128, 199};
 inline const QColor seam{115, 173, 255};

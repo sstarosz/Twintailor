@@ -478,9 +478,10 @@ TEST_CASE("a pleated panel cut, curved or shortened after its pleats is meshed w
 TEST_CASE("a panel with upright creases is meshed in rows and columns, so that its folds run straight through the particles")
 {
     Document doc;
-    const PanelId panel = doc.add(Panel{.name = "skirt"});
+    const PanelId panel = doc.add(Panel{.name = "sheet"});
     const OpRef<Rect> rect = doc.add(panel, Rect{.width = 12_cm, .height = 30_cm});
-    doc.add(panel, Pleats{.edge = rect.top(), .count = 4, .depth = 3_cm, .opens = 80_deg});
+    const OpRef<LineBetween> line = doc.add(panel, LineBetween{.from = rect.bottomLeft(), .fromOffset = {5_cm, 0_cm}, .to = rect.topLeft(), .toOffset = {5_cm, 0_cm}});
+    doc.add(panel, Crease{.line = line.line(), .angle = 90_deg});
     const ClothMesh cloth = meshOf(doc, evaluate(doc), {.particleDistance = 2_cm});
     const PanelMesh& mesh = cloth.panels[0];
     REQUIRE(mesh.problem.empty());
@@ -496,8 +497,40 @@ TEST_CASE("a panel with upright creases is meshed in rows and columns, so that i
 }
 
 // #304
-TEST_CASE("pleats that open are meshed as two creases each, turned 180 degrees at the pleated edge and less at the side across, whichever edge they are on")
+TEST_CASE("pleats that open are meshed in rows and columns, no coarser than 1.2 cm unless the panel has a particle distance of its own")
 {
+    Document doc;
+    const PanelId panel = doc.add(Panel{.name = "skirt"});
+    const OpRef<Rect> rect = doc.add(panel, Rect{.width = 12_cm, .height = 30_cm});
+    doc.add(panel, Pleats{.edge = rect.top(), .count = 4, .depth = 3_cm, .opens = 80_deg});
+    const auto rows = [&] {
+        const ClothMesh cloth = meshOf(doc, evaluate(doc), {.particleDistance = 2_cm});
+        std::set<long long> heights;
+        for (const Vec2 point : cloth.panels[0].points) heights.insert(std::llround(point.y * 1e6));
+        return heights.size();
+    };
+    EXPECT(rows() == 26, "30 cm in rows 1.2 cm apart");
+
+    const PanelId band = doc.add(Panel{.name = "band"});
+    const OpRef<Rect> strip = doc.add(band, Rect{.width = 12_cm, .height = 12_cm});
+    const auto ofTheBand = [&] { return meshOf(doc, evaluate(doc), {.particleDistance = 2_cm}).find(band)->points.size(); };
+    const std::size_t alone = ofTheBand();
+    doc.add(Seam::between({band, strip.bottom()}, {panel, rect.top()}));
+    EXPECT(ofTheBand() > 2 * alone, "a band sewn to the pleats is as fine as they are");
+    doc.setParticleDistance(panel, 2.0);
+    EXPECT(rows() == 16, "and 2 cm apart when the panel says so");
+}
+
+// #304
+TEST_CASE("pleats that open stay pleats, with no hinges, and the cloth each hides is shown folded in a Z in it, whichever edge they are on")
+{
+    const auto folded = [](const PanelMesh& mesh) {
+        std::size_t hidden = 0;
+        for (const auto& pleat : mesh.pressedIn)
+            if (pleat) ++hidden;
+        return hidden > 0 && mesh.inTheFolds.size() == hidden &&
+               std::ranges::all_of(mesh.inTheFolds, [](const PanelMesh::InTheFold& in) { return std::abs(in.depth - 3.0) < 1e-9 && std::abs(std::abs(in.side) - 1.0) < 1e-9; });
+    };
     for (const bool onTheBottom : {false, true}) {
         Document doc;
         const PanelId panel = doc.add(Panel{.name = "skirt"});
@@ -505,55 +538,36 @@ TEST_CASE("pleats that open are meshed as two creases each, turned 180 degrees a
         doc.add(panel, Pleats{.edge = onTheBottom ? rect.bottom() : rect.top(), .count = 4, .depth = 3_cm, .opens = 90_deg});
         const ClothMesh cloth = meshOf(doc, evaluate(doc), {.particleDistance = 2_cm});
         const PanelMesh& mesh = cloth.panels[0];
-        EXPECT((mesh.pleats.empty() && mesh.creases.size() == 8), "four knife pleats are eight creases");
-        const double pleatedAt = onTheBottom ? 0.0 : 30.0;
-        std::size_t right = 0;
-        for (const CreaseLine& crease : mesh.creases) {
-            const bool startsThere = std::abs(crease.start.y - pleatedAt) < 1e-6;
-            const double atEdge = startsThere ? crease.angle : crease.endAngle, across = startsThere ? crease.endAngle : crease.angle;
-            if (crease.across && std::abs(std::abs(atEdge) - 180.0) < 1e-9 && std::abs(std::abs(across) - 90.0) < 1e-9) ++right;
-        }
-        EXPECT((right == 8), "each from side to side, shut at the pleated edge and 90 degrees open at the other");
+        EXPECT((mesh.pleats.size() == 4 && mesh.creases.empty() && mesh.hinges.empty()), "four pleats, and no crease or hinge made of them");
+        EXPECT((folded(mesh)), "every particle hidden in a pleat 3 cm deep is shown folded in it");
     }
 
-    // Cut half way down after the pleats: the creases end on the cut, and open over what is left of them.
+    // Cut half way down after the pleats, and split between two of them.
     Document doc;
     const PanelId panel = doc.add(Panel{.name = "short skirt"});
     const OpRef<Rect> rect = doc.add(panel, Rect{.width = 12_cm, .height = 30_cm});
     doc.add(panel, Pleats{.edge = rect.top(), .count = 4, .depth = 3_cm, .opens = 90_deg});
+    Document split = doc;
     const LineOnEdges hem = lineOnEdges(doc, panel, {rect.left(), 0.5}, {rect.right(), 0.5});
     doc.add(panel, Cut{.along = hem.line.line(), .keep = Cut::Side::Left});
     const Result shapes = evaluate(doc);
     REQUIRE(shapes.ok());
-    const ClothMesh cloth = meshOf(doc, shapes, {.particleDistance = 2_cm});
-    const PanelMesh& mesh = cloth.panels[0];
-    const bool kept = std::ranges::all_of(mesh.points, [](Vec2 p) { return p.y > 15.0 - 1e-6; });
+    const ClothMesh cut = meshOf(doc, shapes, {.particleDistance = 2_cm});
+    const bool kept = std::ranges::all_of(cut.panels[0].points, [](Vec2 p) { return p.y > 15.0 - 1e-6; });
     REQUIRE(kept);
-    EXPECT((mesh.creases.size() == 8 && std::ranges::all_of(mesh.creases, [](const CreaseLine& crease) {
-                return std::abs(std::min(crease.start.y, crease.end.y) - 15.0) < 1e-6 && std::abs(std::abs(crease.angleAt({crease.start.x, 15.0})) - 90.0) < 1e-9;
-            })),
-           "the creases end on the cut, 90 degrees open there");
-
-    // Mirrored, and split between two pleats: each half of the panel has its own creases.
-    Document mirrored;
-    const PanelId half = mirrored.add(Panel{.name = "half"});
-    const OpRef<Rect> side = mirrored.add(half, Rect{.width = 12_cm, .height = 30_cm});
-    mirrored.add(half, Pleats{.edge = side.top(), .count = 4, .depth = 3_cm, .opens = 90_deg});
-    Document split = mirrored;
-    mirrored.add(half, Mirror{.across = side.right()});
-    EXPECT((meshOf(mirrored, evaluate(mirrored), {.particleDistance = 2_cm}).panels[0].creases.size() == 16), "the mirror's image has its pleats as creases too");
+    EXPECT((folded(cut.panels[0])), "the cut skirt's pleats are folded down to the cut");
 
     // 36 cm of cloth: the second pleat ends at 16.5 cm and the third starts at 19.5.
-    const LineOnEdges down = lineOnEdges(split, half, {side.top(), 0.5}, {side.bottom(), 0.5});
-    const OpRef<Cut> through = split.add(half, Cut{.along = down.line, .keep = Cut::Side::Left});
+    const LineOnEdges down = lineOnEdges(split, panel, {rect.top(), 0.5}, {rect.bottom(), 0.5});
+    const OpRef<Cut> through = split.add(panel, Cut{.along = down.line, .keep = Cut::Side::Left});
     const PanelId piece = split.add(Panel{.name = "piece"});
     split.add(piece, Offcut{.of = through});
     const Result pieces = evaluate(split);
     REQUIRE(pieces.ok());
     const ClothMesh both = meshOf(split, pieces, {.particleDistance = 2_cm});
     REQUIRE(both.panels.size() == 2);
-    EXPECT((both.panels[0].problem.empty() && both.panels[1].problem.empty() && both.panels[0].creases.size() == 4 && both.panels[1].creases.size() == 4),
-           "split between two pleats, each piece has the creases of its own two");
+    EXPECT((both.panels[0].problem.empty() && both.panels[1].problem.empty() && folded(both.panels[0]) && folded(both.panels[1])),
+           "split between two pleats, each piece has its own two folded");
 }
 
 TEST_CASE("cloth hidden in a pressed pleat knows its pleat, and the triangles at it are covered; pleats without a hip line hide nothing")

@@ -279,7 +279,7 @@ void TableView::paintEvent(QPaintEvent*) {
             }
             // A crease as a pattern is marked: dashes for a fold towards the front, dashes and dots for one towards
             // the back, its angle by it, or by each end of one that opens.
-            p.setPen(QPen(theme::text, 1.8, internal.fold->angle > 0.0 ? Qt::DashLine : Qt::DashDotLine));
+            p.setPen(QPen(theme::crease, 1.8, internal.fold->angle > 0.0 ? Qt::DashLine : Qt::DashDotLine));
             p.drawPolyline(shape);
             const auto angleBy = [&](QPointF at, Vec2 place) { p.drawText(at + QPointF(5, -5), QString::fromStdString(formatValue(std::abs(foldAngleAt(internal, place)), Unit::Angle))); };
             if (internal.fold->opens != 0.0) {
@@ -304,11 +304,22 @@ void TableView::paintEvent(QPaintEvent*) {
             for (const bool on : {false, true})
                 for (const session::TableSeam& seam : seams_) {
                     if (drawnSelected(seam.seam) != lit || seam.on != on || !drawnAsSewn(seam.seam)) continue;
-                    for (const session::TableSeam::Part& part : seam.parts)
+                    const session::TableSeam::Part* before = nullptr;
+                    for (const session::TableSeam::Part& part : seam.parts) {
                         if (part.panel == d.panel) {
-                            p.setPen(QPen(seamColour(part.sideB, twoSided(seam), on), lit ? 6 : 4, Qt::SolidLine, Qt::SquareCap));
+                            QColor colour = seamColour(part.sideB, twoSided(seam), on);
+                            p.setPen(QPen(colour, lit ? 6 : 4, Qt::SolidLine, Qt::SquareCap));
                             strokeSegments(p, onScreen(part.along), false);
+                            // The cloth folded away between two parts of one edge is caught in the seam too.
+                            const bool folds = !d.pattern.pleats.empty() || std::ranges::any_of(d.pattern.lines, [](const InternalLine& line) { return line.fold.has_value(); });
+                            if (folds && before && before->panel == part.panel && before->sideB == part.sideB && before->stretch == part.stretch && !before->along.empty() && !part.along.empty()) {
+                                colour.setAlpha(140);
+                                p.setPen(QPen(colour, 2, Qt::SolidLine, Qt::FlatCap));
+                                p.drawLine(toScreen(before->along.back()), toScreen(part.along.front()));
+                            }
                         }
+                        before = &part;
+                    }
                 }
         p.setPen(isChosen ? theme::selectedText : theme::text);
         if (const std::optional<Bounds> b = bounds(d.pattern)) {
@@ -549,8 +560,11 @@ void TableView::paintPleats(QPainter& p, const Pattern& pattern, const QPolygonF
             const std::array<QPointF, 3> points{toScreen(line[0]), toScreen(line[1]), toScreen(line[2])};
             p.drawPolyline(points.data(), static_cast<int>(points.size()));
         };
-        p.setPen(QPen(mark, 1.2, Qt::DashLine));
+        // Its two folds in the colour of creases: dashes for the one that shows, dashes and dots for the one inside.
+        p.setPen(QPen(theme::crease, 1.5, Qt::DashLine));
         if (lines.inPanel[0]) through(lines.fold);
+        p.setPen(QPen(theme::crease, 1.0, Qt::DashDotLine));
+        if (lines.inPanel[1]) through(lines.inner);
         p.setPen(QPen(theme::quiet, 1.2, Qt::DotLine));
         if (lines.inPanel[2]) through(lines.laidOn);
         if (!lines.inPanel[0]) continue;  // the way it turns is shown where its fold is

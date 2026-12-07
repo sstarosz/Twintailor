@@ -218,12 +218,13 @@ length. With no edge selected, Measure is the tape for the body (above).
   with its hip line fit only 0.9 to 1 cm deep. With none
   (0 cm down) a pleated panel starts with its pleats pressed flat at the pleated edge, opening evenly
   until they lie flat at the side across, and then falls as it will.
-  The card's third row, **or opens**, is the other way to a skirt: it holds pleats with no hip line as they
-  fall open, by how many degrees less their folds turn at the side across than at the pleated edge, evenly
-  between. On the table the darker cloth they hide then narrows towards the side across, with the angle
-  written there. They are pressed shut at the
-  edge and each fold is held at its angle all the way, as a Crease holds one (below). A seam on the pleated
-  edge sews only what shows, and one on the open side the whole width. With 0 degrees they are as above.
+  The card's third row, **or opens**, is the other way to a skirt: pleats with no hip line that are pressed
+  shut at the pleated edge and open below it, quickly over the hips and by all the degrees you set at the side
+  across. In 3D each hangs as a sharp Z fold, and every layer is held where the pleated edge is sewn: a seam
+  there takes only what shows, and the table draws it on across the folded cloth. On the table the darker cloth
+  they hide narrows towards the side across, with the angle written there. Such a panel, and the panels sewn to
+  it, have particles 1.2 cm apart unless you give one a **Particles** number of its own. With 0 degrees the
+  pleats are as above.
   The Pleated skirt sample (File > Samples) is made this way: a front and a back, each half the
   waist with 12 knife pleats 3 cm deep, fitted to 110 cm hips 14 cm down, sewn at the sides, and one
   waistband sewn to both tops. The front at the wearer's left side is a piece of its own for red
@@ -237,8 +238,8 @@ length. With no edge selected, Measure is the tape for the body (above).
   `ribbon_height` or `ribbon_width` in Parameters and both halves and the band follow.
 - **Creases**: the Crease tool (Draft tab) takes an internal line, drawn with the Line tool: one click and the
   cloth is folded along it, flat onto itself towards the front of the panel; a second click on the same line
-  folds it the other way, towards the back. On the table a fold towards the front is drawn dashed and one
-  towards the back dash and dot, as on a pattern, with its angle by it. The line's Crease layer in the Attribute
+  folds it the other way, towards the back. On the table folds are lime, those of pleats too: a fold towards
+  the front is drawn dashed and one towards the back dash and dot, as on a pattern, with its angle by it. The line's Crease layer in the Attribute
   Editor has the numbers, which can be formulas: **Angle**, from -180 to 180 degrees (180 folds the cloth flat
   onto itself, 90 is a right angle, 160 a lapel turned back, 0 no fold), **Hold**, from 0 to 1 (1 keeps the
   fold against the cloth's weight and the body, less lets the cloth give, 0 makes no crease), and **Opens**,
@@ -254,8 +255,9 @@ length. With no edge selected, Measure is the tape for the body (above).
 - **A pleated skirt from a plain rectangle**: draw a rectangle as wide as the waist and as long as the skirt,
   72 cm by 45 cm, click its top with the Pleats tool and set 24 pleats 3 cm deep that **open** 80 degrees. The
   panel is then a rectangle of 216 cm, its pleats shut at the waist, where its top is sewn to a band of
-  72 cm, and turned 100 degrees at the hem, which stands wide. The count, the depth and the opening can be
-  changed at any time, and the rectangle under them too.
+  72 cm, and open at the hem, which stands wide. Sew its two sides together, and before the simulation place it
+  round the body like the band: **Wrap** 360 degrees, its top just under the band. The count, the depth and the
+  opening can be changed at any time, and the rectangle under them too.
 - **Parameters and formulas**: `waist / 4 + ease`, with limits per field, and
   the lengths measured on the body ("Measuring the body" above);
   an edit that would break something is refused and says why. A name too long

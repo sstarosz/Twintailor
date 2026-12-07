@@ -16,6 +16,10 @@ namespace twintailor::sim {
 namespace {
 
 constexpr double neighbourly = 2.1;  // particles closer than this many collision distances (as for a new document's fabric) in the flat pattern do not collide
+// cm: in a panel of pleats that open, particles closer than this on the cloth that shows do not collide. Its
+// pleats hang side by side and are held in their order; kept off one another, their particles would crowd and
+// crumple it. Further apart than this it is cloth folded over on itself, which collides.
+constexpr double alongsidePleats = 12.0;
 
 } // namespace
 
@@ -24,7 +28,7 @@ void Cloth::findAlone() {
     for (const Thread& thread : threads_)
         if (thread.holds) alone_[thread.a] = alone_[thread.b] = 1;
     for (std::size_t i = 0; i < at_.size(); ++i)
-        if (out_[panelOf_[i]] || hidden_[i]) alone_[i] = 1;
+        if (out_[panelOf_[i]] || hidden_[i] || lyingOn_[i]) alone_[i] = 1;
 }
 
 // Lists the pairs of particles that could come within `apart_` of each other
@@ -85,6 +89,7 @@ void Cloth::findClosePairs(double fastestNow) {
                         if (foldsWith_[panelOf_[i]] == foldsWith_[panelOf_[j]]) {
                             const Vec2 flat = flat_[j] - flat_[i], worn = worn_[j] - worn_[i];
                             if (dot(flat, flat) < neighbours * neighbours || dot(worn, worn) < neighbours * neighbours) continue;
+                            if (opens_[panelOf_[i]] != 0 && dot(worn, worn) < alongsidePleats * alongsidePleats) continue;
                         }
                         close_.push_back({i, j});
                     }
