@@ -103,3 +103,4 @@ Write "reason not recorded" rather than guessing one.
 | 0075 | [Pleats are cloth of their own below where they are sewn](0075-pleats-are-cloth-of-their-own-below-where-they-are-sewn.md) | 7 December 2026 |
 | 0076 | [A hip line adds cloth for the hips](0076-a-hip-line-adds-cloth-for-the-hips.md) | 7 December 2026 |
 | 0077 | [A pleated skirt starts hung from its waistband](0077-a-pleated-skirt-starts-hung-from-its-waistband.md) | 7 December 2026 |
+| 0078 | [The layers of pleated cloth rub](0078-the-layers-of-pleated-cloth-rub.md) | 7 December 2026 |

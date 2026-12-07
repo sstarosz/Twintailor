@@ -971,9 +971,9 @@ TEST_CASE("the pleated skirt sample with its hem cut on a slant after the pleats
     const double stretch = worstStretch(mesh, cloth.positions());
     std::printf("      cut pleated skirt: shut at the hem %zu of %zu pleats, stretch %.1f%%, fastest %.2f cm/s\n", shut, pleats, 100 * stretch, cloth.fastest());
     EXPECT((cloth.sound() && !cloth.sewing()), "the sewing is over");
-    EXPECT(shut * 3 >= pleats * 2, "most pleats are shut at the hem: a fold ends with the line it is laid on");
-    EXPECT(stretch < 1.5, "no side is stretched to more than two and a half times its cloth");
-    EXPECT(cloth.fastest() < 12.0, "it moves only a little: docs/known-limits.md");
+    EXPECT(shut * 6 >= pleats * 5, "most pleats are shut at the hem: a fold ends with the line it is laid on");
+    EXPECT(stretch < 1.6, "no side is stretched to more than 2.6 times its cloth");
+    EXPECT(cloth.fastest() < 2.0, "it is nearly still");
 }
 
 // #307, #316

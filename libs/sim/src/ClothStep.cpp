@@ -28,6 +28,9 @@ constexpr double restingWithin = 0.05;  // cm: resting cloth comes no further th
 constexpr int mostWaysOut = 32;         // tries to bring a particle from deep inside the body out of it
 constexpr double mostTurnPerPass = 0.1;  // radians: how far a crease turns its two sides in one correction, so that a fold closes over a few
 constexpr double layersPressed = 3.0;   // a pressed pleat: its face and the two layers under it bend together
+// Of the speed that two particles of pleated cloth joined by a link have against each other, how much of it a sub-step
+// takes: its layers rub as they move, and cloth where they do not buckles and ties itself in knots as it settles.
+constexpr double rubbedAway = 0.2;
 
 // A point put at least `distance` out of the body: straight out, and again where one way out leads only part of
 // the way.
@@ -121,6 +124,19 @@ void Cloth::solve(const std::vector<Tie>& ties, const std::vector<Hidden>& faces
         if (whole <= give) continue;
         const double by = (tie.rest - gap) / whole;
         for (std::size_t k = 0; k < 4; ++k) at_[who[k]] = at_[who[k]] + along * (by * how[k] * lightness_[who[k]]);
+    }
+}
+
+// The correction is shared by the two ends' lightness, so what they move together is left as it is: pleated cloth
+// falls and swings as fast as any, and only its own wrinkling dies away.
+void Cloth::rub(const std::vector<Link>& links) {
+    for (const Link& link : links) {
+        if (pleated_[panelOf_[link.a]] == 0) continue;
+        const double wa = lightness_[link.a], wb = lightness_[link.b];
+        if (wa + wb <= 0.0) continue;
+        const Vec3 against = (speed_[link.b] - speed_[link.a]) * (rubbedAway / (wa + wb));
+        speed_[link.a] = speed_[link.a] + against * wa;
+        speed_[link.b] = speed_[link.b] - against * wb;
     }
 }
 
@@ -226,6 +242,7 @@ void Cloth::step(const Body& body) {
     share(layeredFolds_, bends() / layersPressed, h * h);
     for (Hinge& hinge : hinges_) hinge.give = bends() / (4.0 * h * h) * (1.0 - hinge.hold) / std::max(hinge.hold, 1e-3);
     findClosePairs(fastestNow);
+    const bool pleats = std::ranges::contains(pleated_, std::uint8_t{1});
     // While stitches are still being drawn closed the cloth is as good as
     // held in place: it barely feels its weight, so the pieces meet where
     // they were arranged instead of falling to the floor first.
@@ -333,6 +350,11 @@ void Cloth::step(const Body& body) {
             speed_[i] = (at_[i] - before_[i]) * (keep / h);
             const double fast = length(speed_[i]);
             if (fast > topSpeed) speed_[i] = speed_[i] * (topSpeed / fast);
+        }
+        if (pleats) {
+            rub(edges_);
+            rub(folds_);
+            rub(layeredFolds_);
         }
     }
     pressPleats();

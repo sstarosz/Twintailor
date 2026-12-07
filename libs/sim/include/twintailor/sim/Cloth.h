@@ -39,6 +39,9 @@
 // two layers behind, and goes forward to where the cloth comes out. It lies behind the face the way
 // the face faces, smoothly from one of its triangles to the next.
 //
+// The layers of pleated cloth rub: its particles soon stop moving against one another, while it falls and
+// swings as fast as any cloth.
+//
 // Lengths are cm, time is seconds, weight is grams.
 
 #include <algorithm>
@@ -252,6 +255,7 @@ private:
     void solve(const std::vector<Link>& links);
     void solve(const std::vector<Hinge>& hinges);  // turns each crease's two sides towards its angle
     void keepBehind();   // each layer of layers_ behind the cloth over it
+    void rub(const std::vector<Link>& links);  // takes from the speed pleated cloth's links' ends have against each other
     void findFacing();   // facing_ from at_
     void pressPleats();  // what is hidden in pressed pleats goes under its face; and findFacing
     void show();         // positions_ from at_ and facing_, with the pressed layers as thick as they show

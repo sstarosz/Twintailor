@@ -261,10 +261,12 @@ What comes next is in the [roadmap](../ROADMAP.md).
 - A hip line cuts the cloth wider and keeps its sides straight: the pleats do all the shaping, deeper at the
   waist than below. A pleated skirt shaped by slanted or curved sides, or at the waist by darts, cannot be
   drafted yet.
-- A skirt with a hip line does not always drape clean: small changes of the pleats' depth or of the hips can leave
-  a crumpled patch low on a side or at the back.
+- A skirt with a hip line can hang with a shallow crease across it, about at the hip line, deeper where the hips
+  it was given are narrow for the body.
 - Pleats with no hip line open over the hips in the simulation, and drape rougher than pleats with one: folds
-  can crumple at the sides and the back, and the cloth keeps trembling.
+  can crumple at a side near the hem.
+- The wrinkles of pleated cloth die away at once, as its layers rub: it falls and swings as other cloth, but a
+  pleated panel does not ripple or flutter, not even where it has no pleats.
 - A skirt starts hung from its waistband only when it is pleated along its top and the band is one panel wrapped
   270 degrees or more and standing upright. Two halves of a band wrapped round separately do not count, nor does a
   bodice in pieces: such a skirt starts where it is put, and must go round the body itself. While it is hung,
@@ -272,9 +274,8 @@ What comes next is in the [roadmap](../ROADMAP.md).
   press Reset.
 - **Sharp** and **Soft** differ where a pleat hangs free; on a body that spreads the pleats they look much alike.
   Rounded folds, as a soft school skirt's, are not made yet.
-- Below where they are sewn, thick fabric and slanted hems are the worst: in a 5 mm wool most pleats of the
-  Pleated skirt sample hang a little open; with its hem cut on a deep slant a third of them do, and a few points
-  keep moving.
+- Below where they are sewn, thick fabric is the worst: in a 5 mm wool most pleats of the Pleated skirt sample
+  hang a little open.
 - The layers below where a pleat is sewn are kept in order only against the cloth over them: they can cross each
   other a little, and neighbouring pleats of one panel do not push each other apart. A pleated skirt has about
   twice the particles of one without the layers, and is slower to simulate.

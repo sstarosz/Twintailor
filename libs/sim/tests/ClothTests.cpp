@@ -197,6 +197,43 @@ TEST_CASE("without the ground cloth goes below y = 0, and a floor far below stil
     EXPECT((without.sound() && lowestOf(without) > noGround - 2.0 && lowestOf(without) < noGround + 2.0), "and comes to rest on the floor far below");
 }
 
+TEST_CASE("the layers of pleated cloth rub: its wrinkling soon dies away, and it falls as fast as plain cloth")
+{
+    // A 36 x 20 cm cloth in the air with nothing under it, every second particle started 3 mm out of line, plain and with
+    // two pleats 3 cm deep: a quarter of a second later, how fast it has fallen and how fast its particles still move
+    // against one another.
+    struct Fallen {
+        double fall = 0.0, against = 0.0;  // cm per second
+    };
+    const auto drop = [](bool pleated) {
+        Document doc;
+        const PanelId panel = doc.add(Panel{.name = "cloth"});
+        const OpRef<Rect> rect = doc.add(panel, Rect{.width = pleated ? 24_cm : 36_cm, .height = 20_cm});
+        if (pleated) doc.add(panel, Pleats{.edge = rect.top(), .count = 2, .depth = 3_cm});
+        doc.arrange(panel, Arrangement{.placed = true, .at = {0, 100, 0}});
+        const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = 1_cm});
+        Placement start = arranged(doc, mesh);
+        for (std::size_t i = 0; i < start[0].size(); i += 2) start[0][i].z += 0.3;
+        Cloth cloth(mesh, start);
+        run(cloth, Body{}, 0.25);
+        const std::vector<Vec3> before = cloth.positions()[0];
+        cloth.step(Body{});
+        std::vector<Vec3> speeds;
+        Vec3 mean{};
+        for (std::size_t i = 0; i < before.size(); ++i) {
+            speeds.push_back((cloth.positions()[0][i] - before[i]) * 60.0);
+            mean = mean + speeds.back() * (1.0 / static_cast<double>(before.size()));
+        }
+        Fallen fallen{.fall = -mean.y};
+        for (const Vec3& speed : speeds) fallen.against += length(speed - mean) / static_cast<double>(speeds.size());
+        return fallen;
+    };
+    const Fallen plain = drop(false), pleated = drop(true);
+    std::printf("      plain falls %.0f cm/s and moves %.2f against itself, pleated %.0f and %.2f\n", plain.fall, plain.against, pleated.fall, pleated.against);
+    EXPECT(std::abs(pleated.fall - plain.fall) < 0.05 * plain.fall, "pleated cloth falls as fast as plain cloth");
+    EXPECT(pleated.against < 1.0, "and its particles have nearly stopped moving against one another");
+}
+
 // #304
 TEST_CASE("pleats are sewn shut down to the hip line and hang pressed below it, as firmly as they are pressed; a hand on what is sewn holds the face")
 {
