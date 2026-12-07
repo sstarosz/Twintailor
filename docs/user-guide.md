@@ -218,6 +218,10 @@ length. With no edge selected, Measure is the tape for the body (above).
   with its hip line fit only 0.9 to 1 cm deep. With none
   (0 cm down) a pleated panel starts with its pleats pressed flat at the pleated edge, opening evenly
   until they lie flat at the side across, and then falls as it will.
+  The card's third row, **Opens**, holds pleats with no hip line as they fall open: how many degrees less
+  their folds turn at the side across than at the pleated edge, evenly between. They are pressed shut at the
+  edge and each fold is held at its angle all the way, as a Crease holds one (below). A seam on the pleated
+  edge sews only what shows, and one on the open side the whole width. With 0 degrees they are as above.
   The Pleated skirt sample (File > Samples) is made this way: a front and a back, each half the
   waist with 12 knife pleats 3 cm deep, fitted to 110 cm hips 14 cm down, sewn at the sides, and one
   waistband sewn to both tops. The front at the wearer's left side is a piece of its own for red
@@ -245,13 +249,11 @@ length. With no edge selected, Measure is the tape for the body (above).
   itself. Two creases a little apart, one each way, make a knife pleat; what the creases of 160 degrees or
   more lay over itself is not sewn, as with the Pleats layer, so a top of 60 cm with three such pleats of 3 cm
   is sewn to a band of 42 cm. A crease is also in the layer list (Crease), added to the panel's latest line.
-- **A pleated skirt from a plain rectangle**: pleats pressed shut at the waist that open towards the hem. Take
-  a rectangle 216 cm wide and 45 cm high, draw upright lines from its bottom to its top in pairs 3 cm apart
-  (at 3 and 6 cm, 12 and 15 cm, and so on every 9 cm: 24 knife pleats 3 cm deep), crease the first of each
-  pair at -180 and the second at 180, and set **Opens** to 80 degrees on all of them. The folds are then shut
-  at the waist, where the top is sewn to a band of 72 cm, and open to 100 degrees at the hem, which stands
-  wide. The rectangle stays a rectangle: the width, the height and the opening can be changed at any time. A
-  parameter in the Opens of every crease changes them together.
+- **A pleated skirt from a plain rectangle**: draw a rectangle as wide as the waist and as long as the skirt,
+  72 cm by 45 cm, click its top with the Pleats tool and set 24 pleats 3 cm deep that **open** 80 degrees. The
+  panel is then a rectangle of 216 cm, its pleats shut at the waist, where its top is sewn to a band of
+  72 cm, and turned 100 degrees at the hem, which stands wide. The count, the depth and the opening can be
+  changed at any time, and the rectangle under them too.
 - **Parameters and formulas**: `waist / 4 + ease`, with limits per field, and
   the lengths measured on the body ("Measuring the body" above);
   an edit that would break something is refused and says why. A name too long

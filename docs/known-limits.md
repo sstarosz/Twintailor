@@ -236,19 +236,20 @@ What comes next is in the [roadmap](../ROADMAP.md).
 - Cloth pressed by creases stretches a little by itself, up to 6 % in a pleat pinned by its top, and up to
   10 % at the edge of one sewn to a band.
 - A skirt of creases that stay shut the whole height is as narrow at the hem as at the waist: on the avatar a
-  72 cm tube does not hang on the hips whatever the hold, and ends between the thighs. A skirt needs creases
-  that open towards the hem (**Opens**).
-- Creases are made one at a time: the Crease tool makes one that does not open, and a school skirt of 24 knife
-  pleats is 48 lines and 48 creases, each with its Opens set in the Attribute Editor.
+  72 cm tube does not hang on the hips whatever the hold, and ends between the thighs. A skirt needs folds
+  that open towards the hem (**Opens**, on pleats or on a crease).
+- Creases of your own are made one at a time: the Crease tool makes one that does not open, and its Opens is
+  set in the Attribute Editor. Pleats that open are made by the Pleats tool.
 - A crease opens evenly over its whole line: it cannot stay shut down to the hips and open below. A cut that
   shortens the line fits the whole opening into what is left of it.
-- A skirt of opening creases on a band settles from the waist onto the hips on the avatar, as the skirt of the
-  Pleats layer does, and its hem is uneven by the closing seam.
+- A skirt of opening folds on a band settles from the waist onto the hips on the avatar, as the skirt with a
+  hip line does, and its hem is uneven by the closing seam.
 - Creases that cross each other, or a crease crossing a pleat's line, are not meshed: the panel shows "no mesh",
   as for an outline that crosses itself.
 - A crease laid folded in 3D must run from one side of the panel to another and be straight. One that ends inside
   or is curved is held by the cloth alone, and a crease put on cloth that is draped already turns it only as
-  far as the cloth lets it. A pleated panel (a Pleats layer) is not laid folded along its creases.
+  far as the cloth lets it. A panel with pleats that do not open is not
+  laid folded along its creases, nor along pleats on it that do.
 - The cloth beyond a crease holds its shape as the cloth does: a long flap of soft cloth sags beyond a crease
   turned 90 degrees, as the cloth does anywhere. Nothing stiffens it yet (an interlining).
 - Which way a crease folds is by the panel's front and back, and a click on the table folds towards the front;
@@ -258,6 +259,10 @@ What comes next is in the [roadmap](../ROADMAP.md).
 
 ## Pleats
 
+- Pleats that open (**Opens**) go with no hip line: a skirt cannot yet have pleats stitched shut to the hips
+  that open below. They open evenly from the pleated edge to the side across, so a cut that shortens them fits
+  the whole opening into what is left. They are folded in 3D as creases are ([Creases](#creases)), held
+  as firmly as a crease can be, with no number for it.
 - Pleats go on a straight edge whose side across is, where the Pleats layer comes, a straight edge
   parallel to it: a panel is pleated before its hem is curved or cut, not after. Layers after the pleats
   may shape the hem and the sides, and each pleat's lines then run on, square to the pleated edge, to the

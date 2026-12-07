@@ -1762,6 +1762,33 @@ TEST_CASE("a seam sews a pleated edge as it is folded: only what shows")
     EXPECT((foldedAway(skirt, skirt.edge(rect.left())).empty()), "a side does not");
 }
 
+// #304
+TEST_CASE("pleats that open are as much cloth as pleats of one depth, sewn at what shows where they are shut and at their whole width where they are open")
+{
+    Document doc;
+    const PanelId panel = doc.add(Panel{.name = "skirt"});
+    const OpRef<Rect> rect = doc.add(panel, Rect{.width = 24_cm, .height = 20_cm});
+    const OpRef<Pleats> pleats = doc.add(panel, Pleats{.edge = rect.top(), .count = 2, .depth = 6_cm, .opens = 80_deg});
+    Result result = evaluate(doc);
+    REQUIRE(result.ok());
+    EXPECT_NEAR((result[panel].length(rect.top())), (48.0), "24 cm of top and 12 cm for each pleat");
+    EXPECT_NEAR((result[panel].length(rect.bottom())), (48.0), "the panel stays a rectangle");
+    EXPECT((result[panel].pleats.size() == 2 && result[panel].pleats[0].opens == 80.0), "each pleat knows how far it opens");
+    EXPECT((foldedAway(result[panel], result[panel].edge(rect.top())).size() == 2), "shut at the pleated edge: only what shows is sewn");
+    EXPECT((foldedAway(result[panel], result[panel].edge(rect.bottom())).empty()), "open at the side across: the whole edge is");
+
+    doc.set(pleats, &Pleats::opens, Expr(15.0));
+    result = evaluate(doc);
+    EXPECT((foldedAway(result[panel], result[panel].edge(rect.bottom())).size() == 2), "turned 165 degrees there, they are still folded back");
+
+    // Below a hip line pleats are pressed shut, so they cannot open.
+    doc.set(pleats, &Pleats::hipDown, Expr(8.0));
+    doc.set(pleats, &Pleats::hipWidth, Expr(30.0));
+    result = evaluate(doc);
+    const bool said = std::ranges::any_of(result.errors, [](const Error& error) { return error.message.find("set Hip down to 0 cm") != std::string::npos; });
+    EXPECT(said, "pleats with a hip line do not open, and it says what to set");
+}
+
 TEST_CASE("a problem the depth can mend says which depths fit, and they do")
 {
     // The pleated skirt sample's front: half a 72 cm waist, fitted to 110 cm hips 14 cm down.

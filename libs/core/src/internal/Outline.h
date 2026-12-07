@@ -129,6 +129,6 @@ void flip(Pattern& pattern);
 // the panel to a straight side parallel to the edge.
 // A hip line `hipDown` across (0: none) fits them to a width there, `hipWidth`.
 // They are marked as made by `layer`.
-Problem pleat(Pattern& pattern, std::size_t index, int count, double depth, double hipDown, double hipWidth, Pleats::Kind kind, OpId layer);
+Problem pleat(Pattern& pattern, std::size_t index, int count, double depth, double hipDown, double hipWidth, double opens, Pleats::Kind kind, OpId layer);
 
 } // namespace twintailor::outline

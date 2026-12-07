@@ -7680,6 +7680,41 @@ TEST_CASE("Sew several sews a collar round a T-shirt's neck clicked from the nec
     EXPECT((w.doc().get(w.doc().seams().front()).sewsAs(fromTheNeck)), "clicked near the other ends, the same seam: straight");
 }
 
+// #304
+TEST_CASE("pleats are opened on their card, a hip line with it is said, and one undo takes them back", "[qt]")
+{
+    Window w;
+    Document doc;
+    const PanelId front = doc.add(Panel{.name = "front"});
+    const OpRef<Rect> rect = doc.add(front, Rect{.width = 72_cm, .height = 45_cm});
+    w.window.open(std::move(doc), "pleats that open");
+    w.window.tick();
+    TableView* table = w.window.table();
+    PleatsCard& card = *table->pleatsCard();
+    w.window.shelf()->action(Tool::Pleats)->trigger();
+    click(table, table->toScreen({36, 45}));
+    settle(w);
+    REQUIRE(card.what().has_value());
+    EXPECT((card.opensField()->text() == "0°" && card.opensField()->isVisible()), "the card asks how far they open, by nothing at first");
+
+    card.countField()->setText("24");
+    card.depthField()->setText("3 cm");
+    card.opensField()->setText("80");
+    const Pleats& set = w.doc().get(OpRef<Pleats>(card.what()->layer));
+    EXPECT((asNumber(set.opens) == 80.0 && card.problem().isEmpty()), "typed in degrees, they open as they are typed");
+    EXPECT_NEAR((w.window.session().editor().shapes()[front].length(rect.top())), (216.0), "24 pleats 3 cm deep on 72 cm are 216 cm of cloth");
+    card.hipDownField()->setText("18 cm");
+    EXPECT(card.problem().contains("set Hip down to 0 cm"), "a hip line presses them shut below it: it is said, with what to set");
+    card.hipDownField()->setText("0 cm");
+    EXPECT(card.problem().isEmpty(), "and without it they open again");
+
+    QKeyEvent enter(QEvent::KeyPress, Qt::Key_Return, Qt::NoModifier);
+    QApplication::sendEvent(card.opensField(), &enter);
+    EXPECT(!card.isVisible(), "Enter in the opening keeps them");
+    w.window.shelf()->undo()->trigger();
+    EXPECT_NEAR((w.window.session().editor().shapes()[front].length(rect.top())), (72.0), "one undo takes the pleats and their numbers back");
+}
+
 TEST_CASE("the Pleats tool pleats the edge clicked; its card on the table sets them, Enter keeps them in one undo step, Esc takes them back", "[qt]")
 {
     Window w;

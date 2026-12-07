@@ -28,6 +28,7 @@ PleatsCard::PleatsCard(QWidget* parent) : QFrame(parent) {
         "#pleatsCard { background: transparent; }"
         "#pleatsCaption { color: %3; }"
         "#pleatsHipCaption { color: %9; padding: 0 4px; }"
+        "#pleatsOpensCaption { color: %3; padding: 0 4px; }"
         "#pleatsCard QFrame#pleatsNumber { background: %4; border: 1px solid %6; border-radius: 6px; }"
         "#pleatsNumber QLineEdit { background: transparent; color: %5; border: 0; padding: 5px 2px 5px 8px; font-size: 15px; font-weight: 500; selection-background-color: %6; selection-color: %4; }"
         "#pleatsNumber QLabel { color: %3; padding-right: 8px; }"
@@ -119,10 +120,20 @@ PleatsCard::PleatsCard(QWidget* parent) : QFrame(parent) {
                            "so the panel is as wide there as the hips need, and stay pressed shut below it.\nThe table draws it in teal.");
     hips->addWidget(hipCaption);
     hipDown_ = number(hips, Unit::Length, "down", "pleatsHipDown",
-                      "How far down from the pleated edge the hip line is.\n0 cm: no hip line, and the pleats open towards the other side.");
+                      "How far down from the pleated edge the hip line is.\n0 cm: no hip line, and every pleat is as deep all the way.");
     hipWidth_ = number(hips, Unit::Length, "wide folded", "pleatsHipWidth",
                        "How wide the panel is at the hip line with its pleats folded: for a skirt of two panels, half the hips.");
     column->addLayout(hips);
+    auto* opening = new QHBoxLayout;
+    opening->setSpacing(6);
+    auto* opensCaption = new QLabel("Opens", this);
+    opensCaption->setObjectName("pleatsOpensCaption");
+    opening->addWidget(opensCaption);
+    opens_ = number(opening, Unit::Angle, "less at the far side", "pleatsOpens",
+                    "How much less the folds turn at the side across than at the pleated edge: pressed shut at a skirt's waist and open "
+                    "towards its hem. 80° is a good start.\n0°: pressed the same all the way. Goes with no hip line (0 cm down).");
+    opening->addStretch(1);
+    column->addLayout(opening);
     problem_ = new QLabel(this);
     problem_->setObjectName("pleatsProblem");
     problem_->setAlignment(Qt::AlignHCenter);
@@ -142,6 +153,9 @@ PleatsCard::PleatsCard(QWidget* parent) : QFrame(parent) {
     connect(hipWidth_, &QLineEdit::textChanged, this, [this](const QString& text) {
         if (what_) emit edited(what_->hipWidth, text);
     });
+    connect(opens_, &QLineEdit::textChanged, this, [this](const QString& text) {
+        if (what_) emit edited(what_->opens, text);
+    });
     connect(apply_, &QToolButton::clicked, this, &PleatsCard::keep);
     connect(cancel_, &QToolButton::clicked, this, &PleatsCard::cancel);
     setFixedWidth(470);
@@ -155,10 +169,12 @@ void PleatsCard::open(const session::Outcome::PleatsField& what, const Shown& sh
         const QSignalBlocker quietDepth(depth_);
         const QSignalBlocker quietHipDown(hipDown_);
         const QSignalBlocker quietHipWidth(hipWidth_);
+        const QSignalBlocker quietOpens(opens_);
         count_->setText(shown.count);
         depth_->setText(shown.depth);
         hipDown_->setText(shown.hipDown);
         hipWidth_->setText(shown.hipWidth);
+        opens_->setText(shown.opens);
     }
     kindButton(Pleats::Kind::TowardsEnd)->setText(shown.towardsEnd);
     kindButton(Pleats::Kind::TowardsStart)->setText(shown.towardsStart);
@@ -210,7 +226,7 @@ void PleatsCard::cancel() {
 void PleatsCard::wheelEvent(QWheelEvent* event) { event->accept(); }
 
 bool PleatsCard::eventFilter(QObject* watched, QEvent* event) {
-    const bool aField = watched == count_ || watched == depth_ || watched == hipDown_ || watched == hipWidth_;
+    const bool aField = watched == count_ || watched == depth_ || watched == hipDown_ || watched == hipWidth_ || watched == opens_;
     // Enter and Escape are the card's, not the field's: the field would close itself.
     if (aField && event->type() == QEvent::KeyPress) {
         const int key = static_cast<QKeyEvent*>(event)->key();

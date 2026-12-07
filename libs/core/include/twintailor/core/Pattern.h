@@ -122,6 +122,7 @@ struct Pleat {
     bool foldAtStart = true;
     OpId layer{};  // the Pleats layer that made it
     std::array<bool, 3> lines{true, true, true};
+    double opens = 0.0;  // degrees its folds turn less at the side across than at the edge (Pleats::opens)
     friend bool operator==(const Pleat&, const Pleat&) = default;
 };
 

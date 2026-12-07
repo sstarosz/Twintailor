@@ -653,7 +653,7 @@ Problem mirror(Pattern& pattern, const EdgeRef& axis, OpId mirrorOp) {
     return std::nullopt;
 }
 
-Problem pleat(Pattern& pattern, std::size_t index, int count, double depth, double hipDown, double hipWidth, Pleats::Kind kind, OpId layer) {
+Problem pleat(Pattern& pattern, std::size_t index, int count, double depth, double hipDown, double hipWidth, double opens, Pleats::Kind kind, OpId layer) {
     const Edge pleated = pattern.edges[index];
     if (pleated.seam) return "this edge is the closing slit of a whole ring, which is not an edge of the cloth: pleat another edge";
     if (pleated.arc || pleated.cubic) return "pleats go on a straight edge: take the curve off this edge, or pleat another";
@@ -688,6 +688,7 @@ Problem pleat(Pattern& pattern, std::size_t index, int count, double depth, doub
     const auto folds = static_cast<double>(inserts.size());
     const double cloth = width + 2.0 * depth * folds;
     const bool hip = hipDown > tolerance;
+    if (hip && opens > 0.0) return "pleats with a hip line stay pressed shut below it: set Hip down to 0 cm for pleats that open, or Opens to 0 degrees";
     const double hipDepth = hip ? (cloth - hipWidth) / (2.0 * folds) : depth;
     // The cloth needs room for particles between a pleat's lines: folds closer than that would make it
     // fine enough to take minutes to drape.
@@ -805,7 +806,7 @@ Problem pleat(Pattern& pattern, std::size_t index, int count, double depth, doub
         const Vec2 hipTo = hipFrom + along * (2.0 * hipDepth);
         const double below = across[k] - (hip ? hipDown : 0.0);  // from the hip line to the side across
         pattern.pleats.push_back({from, to, hipFrom, hipTo, hipFrom + inward * below, hipTo + inward * below,
-                                  (hipFrom + hipTo) * 0.5 + inward * below, inserts[k].foldAtStart, layer});
+                                  (hipFrom + hipTo) * 0.5 + inward * below, inserts[k].foldAtStart, layer, {true, true, true}, opens});
     }
     return std::nullopt;
 }

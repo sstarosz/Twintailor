@@ -473,6 +473,67 @@ TEST_CASE("a pleated panel cut, curved or shortened after its pleats is meshed w
     EXPECT((meshedWithItsFolds()), "with a side made shorter from the hem after the pleats");
 }
 
+// #304
+TEST_CASE("pleats that open are meshed as two creases each, turned 180 degrees at the pleated edge and less at the side across, whichever edge they are on")
+{
+    for (const bool onTheBottom : {false, true}) {
+        Document doc;
+        const PanelId panel = doc.add(Panel{.name = "skirt"});
+        const OpRef<Rect> rect = doc.add(panel, Rect{.width = 12_cm, .height = 30_cm});
+        doc.add(panel, Pleats{.edge = onTheBottom ? rect.bottom() : rect.top(), .count = 4, .depth = 3_cm, .opens = 90_deg});
+        const ClothMesh cloth = meshOf(doc, evaluate(doc), {.particleDistance = 2_cm});
+        const PanelMesh& mesh = cloth.panels[0];
+        EXPECT((mesh.pleats.empty() && mesh.creases.size() == 8), "four knife pleats are eight creases");
+        const double pleatedAt = onTheBottom ? 0.0 : 30.0;
+        std::size_t right = 0;
+        for (const CreaseLine& crease : mesh.creases) {
+            const bool startsThere = std::abs(crease.start.y - pleatedAt) < 1e-6;
+            const double atEdge = startsThere ? crease.angle : crease.endAngle, across = startsThere ? crease.endAngle : crease.angle;
+            if (crease.across && std::abs(std::abs(atEdge) - 180.0) < 1e-9 && std::abs(std::abs(across) - 90.0) < 1e-9) ++right;
+        }
+        EXPECT((right == 8), "each from side to side, shut at the pleated edge and 90 degrees open at the other");
+    }
+
+    // Cut half way down after the pleats: the creases end on the cut, and open over what is left of them.
+    Document doc;
+    const PanelId panel = doc.add(Panel{.name = "short skirt"});
+    const OpRef<Rect> rect = doc.add(panel, Rect{.width = 12_cm, .height = 30_cm});
+    doc.add(panel, Pleats{.edge = rect.top(), .count = 4, .depth = 3_cm, .opens = 90_deg});
+    const LineOnEdges hem = lineOnEdges(doc, panel, {rect.left(), 0.5}, {rect.right(), 0.5});
+    doc.add(panel, Cut{.along = hem.line.line(), .keep = Cut::Side::Left});
+    const Result shapes = evaluate(doc);
+    REQUIRE(shapes.ok());
+    const ClothMesh cloth = meshOf(doc, shapes, {.particleDistance = 2_cm});
+    const PanelMesh& mesh = cloth.panels[0];
+    const bool kept = std::ranges::all_of(mesh.points, [](Vec2 p) { return p.y > 15.0 - 1e-6; });
+    REQUIRE(kept);
+    EXPECT((mesh.creases.size() == 8 && std::ranges::all_of(mesh.creases, [](const CreaseLine& crease) {
+                return std::abs(std::min(crease.start.y, crease.end.y) - 15.0) < 1e-6 && std::abs(std::abs(crease.angleAt({crease.start.x, 15.0})) - 90.0) < 1e-9;
+            })),
+           "the creases end on the cut, 90 degrees open there");
+
+    // Mirrored, and split between two pleats: each half of the panel has its own creases.
+    Document mirrored;
+    const PanelId half = mirrored.add(Panel{.name = "half"});
+    const OpRef<Rect> side = mirrored.add(half, Rect{.width = 12_cm, .height = 30_cm});
+    mirrored.add(half, Pleats{.edge = side.top(), .count = 4, .depth = 3_cm, .opens = 90_deg});
+    Document split = mirrored;
+    mirrored.add(half, Mirror{.across = side.right()});
+    EXPECT((meshOf(mirrored, evaluate(mirrored), {.particleDistance = 2_cm}).panels[0].creases.size() == 16), "the mirror's image has its pleats as creases too");
+
+    // 36 cm of cloth: the second pleat ends at 16.5 cm and the third starts at 19.5.
+    const LineOnEdges down = lineOnEdges(split, half, {side.top(), 0.5}, {side.bottom(), 0.5});
+    const OpRef<Cut> through = split.add(half, Cut{.along = down.line, .keep = Cut::Side::Left});
+    const PanelId piece = split.add(Panel{.name = "piece"});
+    split.add(piece, Offcut{.of = through});
+    const Result pieces = evaluate(split);
+    REQUIRE(pieces.ok());
+    const ClothMesh both = meshOf(split, pieces, {.particleDistance = 2_cm});
+    REQUIRE(both.panels.size() == 2);
+    EXPECT((both.panels[0].problem.empty() && both.panels[1].problem.empty() && both.panels[0].creases.size() == 4 && both.panels[1].creases.size() == 4),
+           "split between two pleats, each piece has the creases of its own two");
+}
+
 TEST_CASE("cloth hidden in a pressed pleat knows its pleat, and the triangles at it are covered; pleats without a hip line hide nothing")
 {
     // 24 cm at the top with two pleats 3 cm deep: at the top their cloth runs from 12 to 18 cm and from -6 to 0 cm.

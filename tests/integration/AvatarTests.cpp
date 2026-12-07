@@ -851,20 +851,16 @@ TEST_CASE("a pleated skirt sewn to a waistband sews shut on the avatar, its plea
 }
 
 // #304
-TEST_CASE("a plain rectangle with creases pressed shut at the waist that open towards the hem hangs from a waistband as a pleated skirt")
+TEST_CASE("a rectangle with 24 pleats that open towards the hem hangs from a waistband as a pleated skirt")
 {
-    // The school skirt: 216 x 45 cm with 24 knife pleats 3 cm deep (a crease at 9 k + 3 and 9 k + 6), each fold 180 degrees
-    // at the waist and 100 at the hem, sewn to a 72 cm band and closed at the back.
+    // The school skirt: a 72 x 45 cm rectangle with 24 knife pleats 3 cm deep on its top, so 216 cm of cloth, each fold
+    // 180 degrees at the waist and 100 at the hem, sewn to a 72 cm band and closed at the back.
     Document doc;
     const PanelId band = doc.add(Panel{.name = "band"});
     const OpRef<Rect> bandRect = doc.add(band, Rect{.width = 72_cm, .height = 4_cm});
     const PanelId skirt = doc.add(Panel{.name = "skirt"});
-    const OpRef<Rect> s = doc.add(skirt, Rect{.width = 216_cm, .height = 45_cm});
-    for (int k = 0; k < 24; ++k)
-        for (const auto& [at, angle] : {std::pair{9.0 * k + 3.0, -180.0}, std::pair{9.0 * k + 6.0, 180.0}}) {
-            const OpRef<LineBetween> line = doc.add(skirt, LineBetween{.from = s.bottomLeft(), .fromOffset = {Expr(at), 0_cm}, .to = s.topLeft(), .toOffset = {Expr(at), 0_cm}});
-            doc.add(skirt, Crease{.line = line.line(), .angle = angle, .opens = 80_deg});
-        }
+    const OpRef<Rect> s = doc.add(skirt, Rect{.width = 72_cm, .height = 45_cm});
+    doc.add(skirt, Pleats{.edge = s.top(), .count = 24, .depth = 3_cm, .opens = 80_deg});
     doc.add(Seam::between({band, bandRect.left()}, {band, bandRect.right()}));
     doc.add(Seam::between({skirt, s.left()}, {skirt, s.right()}));
     doc.add(Seam::between({band, bandRect.bottom()}, {skirt, s.top()}));
@@ -899,7 +895,7 @@ TEST_CASE("a plain rectangle with creases pressed shut at the waist that open to
         for (const Vec3& p : panel) nearest = std::min(nearest, distanceTo(body, p));
     const auto [waist, waistHeight] = ring(45.0);
     const auto [hem, hemHeight] = ring(0.0);
-    std::printf("      creased skirt: widest stitch %.2f cm, nearest to the body %.2f cm, waist %.1f cm from the middle at y %.1f, hem %.1f at y %.1f\n", widestStitch(), nearest, waist, waistHeight,
+    std::printf("      pleats that open: widest stitch %.2f cm, nearest to the body %.2f cm, waist %.1f cm from the middle at y %.1f, hem %.1f at y %.1f\n", widestStitch(), nearest, waist, waistHeight,
                 hem, hemHeight);
     EXPECT((cloth.sound() && !cloth.sewing()), "the sewing is over");
     EXPECT(widestStitch() < 1.0, "every stitch closes");

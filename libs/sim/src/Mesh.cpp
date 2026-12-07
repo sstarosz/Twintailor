@@ -570,7 +570,29 @@ std::vector<Vec2> sliceOf(const std::vector<Vec2>& line, double from, double to)
     return slice;
 }
 
-PanelMesh meshPanel(PanelId panel, const Pattern& pattern, const Outline& outline, const SewnEdges& sewn, double thickness) {
+// Pleats that open (Pleats::opens) are meshed, laid and held as the creases they fold along: for each knife
+// pleat its visible fold, turned to the back, and its inner fold, turned to the front, from the pleated
+// edge to the side across, as Crease layers on those lines would press them. The others stay pleats.
+Pattern asCreased(Pattern pattern) {
+    for (const Pleat& pleat : pattern.pleats) {
+        if (pleat.opens <= 0.0) continue;
+        const auto add = [&](Vec2 atEdge, Vec2 across, double turned) {
+            InternalLine fold{.name = {pleat.layer}, .start = atEdge, .end = across, .fold = Fold{.angle = turned, .opens = pleat.opens}};
+            // A crease opens down the panel: pleats on a lower edge open up it.
+            if (std::abs(foldAngleAt(fold, atEdge)) < std::abs(turned) - 1e-9)
+                fold.fold = Fold{.angle = std::copysign(std::abs(turned) - pleat.opens, turned), .opens = -pleat.opens};
+            pattern.lines.push_back(fold);
+        };
+        const std::size_t visible = pleat.foldAtStart ? 0 : 2;
+        if (pleat.lines[visible]) add(pleat.foldAtStart ? pleat.start : pleat.end, pleat.foldAtStart ? pleat.farStart : pleat.farEnd, -180.0);
+        if (pleat.lines[1]) add((pleat.start + pleat.end) * 0.5, pleat.farMiddle, 180.0);
+    }
+    std::erase_if(pattern.pleats, [](const Pleat& pleat) { return pleat.opens > 0.0; });
+    return pattern;
+}
+
+PanelMesh meshPanel(PanelId panel, const Pattern& drawn, const Outline& outline, const SewnEdges& sewn, double thickness) {
+    const Pattern pattern = asCreased(drawn);
     const double d = outline.distance;
     PanelMesh mesh;
     mesh.panel = panel;
