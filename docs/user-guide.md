@@ -207,8 +207,11 @@ length. With no edge selected, Measure is the tape for the body (above).
   every layer is cloth of its own: a pressed pleat hangs shut and opens where the body is wider.
   The card's third row, **Folds**, says how firmly they are pressed: **Sharp**, **Soft** (nothing holds them
   shut), or a share between in per cent. Pleats with no hip line are held shut much more lightly, so that
-  they open over the hips: start such a skirt with **Wrap** 360 degrees, its top by the band. A skirt in one
-  piece with a hip line often drapes cleaner from about 300 degrees, which starts it a little clear of the body.
+  they open over the hips.
+  A skirt pleated along its top and sewn by it to a waistband needs no place of its own: wrap the band round the
+  body (**Wrap** 270 degrees or more, standing upright), and the skirt starts hung from it, a little wider than
+  the hips, and drapes the same wherever it was put. Moving the band moves where it starts; moving or wrapping
+  the skirt itself changes nothing until it is draped.
   In the 3D
   view and an exported file each fold stands over the cloth beside it by the pleat's layers; at the
   waist the pleats lie flat, sewn into the band, and stand out fully 2 cm below it. Seen from below

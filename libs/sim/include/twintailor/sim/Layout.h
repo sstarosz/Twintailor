@@ -101,7 +101,9 @@ struct Moved {
 
 // Every particle where its panel's arrangement puts it: the panel is bent by
 // its wrap, rolled, tilted and turned about its anchor, and its anchor put at
-// the arrangement's place.
+// the arrangement's place. But a pleated skirt sewn by its top to a band that
+// goes round starts hung from it, however it was placed itself: at the top as
+// the band, a little wider than it will hang below.
 Placement arranged(const Document& doc, const ClothMesh& cloth);
 
 // The cloth as it is exported (objOf): each point hidden in a pressed pleat stands in its fold

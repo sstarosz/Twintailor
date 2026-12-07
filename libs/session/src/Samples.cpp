@@ -479,23 +479,7 @@ Document pleatedSkirt() {
     // side, over the side seam.
     const double bandRadius = 72.0 / (2 * std::numbers::pi);
     doc.arrange(band, Arrangement{.placed = true, .at = {bandRadius, 106, 0}, .turn = 90, .wrap = 350});
-    // Below the hip line a half is 55 cm wide, its pleats pressed. The hips are wider from side to side
-    // than a ring of 110 cm: each half starts bent less than half way round, 160 degrees about an axis
-    // that far behind its front, so that the body is inside the skirt, and sewing closes the sides.
-    const double hipRadius = 55.0 / (160.0 / 180.0 * std::numbers::pi);
-    doc.arrange(back, Arrangement{.placed = true, .at = {0, 80, -hipRadius}, .turn = 180, .wrap = 160});
-    // The front's pieces each where it is on that ring, as far round as it is wide with its pleats folded:
-    // a twelfth of the half from one pleat to the next, the red piece one and a half, from the side to the
-    // middle of the second pleat, and the rest. The front's part of that pleat lies folded under the red
-    // piece's face, a twelfth past where the front shows: it is laid as wide as that.
-    const double room = 160.0 / 12.0;
-    const auto onTheRing = [&](PanelId piece, double from, double to) {
-        const double middle = (from + to) / 2.0;
-        doc.arrange(piece, Arrangement{.placed = true, .at = {hipRadius * std::sin(radians(middle)), 80, hipRadius * std::cos(radians(middle))}, .turn = middle,
-                                       .wrap = to - from});
-    };
-    onTheRing(red, 80.0 - 1.5 * room, 80.0);
-    onTheRing(front, -80.0, 80.0 - 0.5 * room);
+    // The skirt's pieces need no place of their own: they start hung from the band.
     return doc;
 }
 

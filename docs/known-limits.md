@@ -261,19 +261,20 @@ What comes next is in the [roadmap](../ROADMAP.md).
 - A hip line cuts the cloth wider and keeps its sides straight: the pleats do all the shaping, deeper at the
   waist than below. A pleated skirt shaped by slanted or curved sides, or at the waist by darts, cannot be
   drafted yet.
-- How cleanly a skirt with a hip line drapes depends on where it starts. A one-piece skirt of 24 pleats on the
-  avatar hung clean at the sides and the back from **Wrap** 270, 300 and 340 degrees, and crumpled there from
-  320 and 360, with small changes of the pleats' depth moving the crumples about.
+- A skirt with a hip line does not always drape clean: small changes of the pleats' depth or of the hips can leave
+  a crumpled patch low on a side or at the back.
 - Pleats with no hip line open over the hips in the simulation, and drape rougher than pleats with one: folds
   can crumple at the sides and the back, and the cloth keeps trembling.
-- A pleated skirt must start round the body (**Wrap** about 300 to 360 degrees, its top by the band). From 180
-  degrees one with a hip line goes on badly, crumpled or with a twist in the band; one without falls to the floor,
-  as one left flat does.
+- A skirt starts hung from its waistband only when it is pleated along its top and the band is one panel wrapped
+  270 degrees or more and standing upright. Two halves of a band wrapped round separately do not count, nor does a
+  bodice in pieces: such a skirt starts where it is put, and must go round the body itself. While it is hung,
+  moving or wrapping the skirt does nothing. One that was simulated before it was sewn stays where it fell:
+  press Reset.
 - **Sharp** and **Soft** differ where a pleat hangs free; on a body that spreads the pleats they look much alike.
   Rounded folds, as a soft school skirt's, are not made yet.
 - Below where they are sewn, thick fabric and slanted hems are the worst: in a 5 mm wool most pleats of the
-  Pleated skirt sample hang a little open and the cloth trembles; with its hem cut on a slant a few points keep
-  moving.
+  Pleated skirt sample hang a little open; with its hem cut on a deep slant a third of them do, and a few points
+  keep moving.
 - The layers below where a pleat is sewn are kept in order only against the cloth over them: they can cross each
   other a little, and neighbouring pleats of one panel do not push each other apart. A pleated skirt has about
   twice the particles of one without the layers, and is slower to simulate.

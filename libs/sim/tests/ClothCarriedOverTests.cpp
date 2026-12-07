@@ -280,3 +280,28 @@ TEST_CASE("with the first part of a split edge sewn and draped, sewing the secon
         EXPECT(moved < 0.5, "the first part stays where it was");
     }
 }
+
+// #304
+TEST_CASE("a new wrap does not bend a skirt hung from its band: its drape is kept")
+{
+    Document doc;
+    const PanelId band = doc.add(Panel{.name = "band"});
+    const OpRef<Rect> bandRect = doc.add(band, Rect{.width = 48_cm, .height = 4_cm});
+    const PanelId skirt = doc.add(Panel{.name = "skirt"});
+    const OpRef<Rect> rect = doc.add(skirt, Rect{.width = 48_cm, .height = 20_cm});
+    doc.add(skirt, Pleats{.edge = rect.top(), .count = 6, .depth = 2_cm, .hipDown = 8_cm, .hipWidth = 60_cm});
+    doc.add(Seam::between({band, bandRect.bottom()}, {skirt, rect.top()}));
+    doc.arrange(band, Arrangement{.placed = true, .at = {0, 100, 48.0 / radians(360.0)}, .wrap = 360});
+    Arrangement was{.placed = true, .at = {0, 80, 12}, .wrap = 180};
+    doc.arrange(skirt, was);
+    const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = 2_cm});
+    Cloth cloth(mesh, arranged(doc, mesh));
+    for (int i = 0; i < 60; ++i) cloth.step({});
+    Arrangement now = was;
+    now.wrap = 300.0;
+    doc.arrange(skirt, now);
+    const Cloth after = Cloth::continued(mesh, arranged(doc, mesh), cloth, mesh, {Moved{skirt, Motion{.before = was, .after = now}}});
+    double most = 0.0;
+    for (std::size_t i = 0; i < mesh.panels[1].points.size(); ++i) most = std::max(most, length(after.positions()[1][i] - cloth.positions()[1][i]));
+    EXPECT(most < 0.05, "no particle of the drape moves");
+}

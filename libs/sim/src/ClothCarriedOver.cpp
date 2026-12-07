@@ -222,9 +222,12 @@ Cloth Cloth::continued(const ClothMesh& mesh, const Placement& arrangedNow, cons
         const Vec2 shift = was ? was->anchor - panel.anchor : Vec2{};
         // A new wrap bends the panel itself, which no motion through space does:
         // each particle goes where the new arrangement puts its spot, plus how
-        // far it hung from where the old arrangement put it.
+        // far it hung from where the old arrangement put it. A panel that does
+        // not start where its own arrangement says (a skirt hung from its band)
+        // is not bent by it.
         std::vector<Vec3> arrangedBefore;
-        if (motion != moved.end() && motion->motion.before.wrap != motion->motion.after.wrap) arrangedBefore = arrangedPanel(motion->motion.before, *was);
+        if (motion != moved.end() && motion->motion.before.wrap != motion->motion.after.wrap && arrangedNow[p] == arrangedPanel(motion->motion.after, panel))
+            arrangedBefore = arrangedPanel(motion->motion.before, *was);
         for (std::size_t i = 0; i < panel.points.size(); ++i) {
             const Vec2 spot = panel.points[i] + shift;
             Locator::Found found;

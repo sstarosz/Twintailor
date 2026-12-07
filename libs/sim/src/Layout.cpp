@@ -8,6 +8,7 @@
 #include <optional>
 #include <ranges>
 #include <span>
+#include <tuple>
 #include <unordered_map>
 #include <utility>
 #include <vector>
@@ -617,10 +618,95 @@ std::vector<Vec3> arrangedPanel(const Arrangement& in, const PanelMesh& flat) {
     return positions;
 }
 
+namespace {
+
+// A skirt pleated along its top and sewn by it to a band that goes round starts hung from that band, however it was
+// placed itself, so that it drapes the same from anywhere. At the top it is as the band; from the hip line down it
+// goes round a little wider than it will hang, its seam open, and comes in as it falls. Much wider, or exactly as
+// wide, and the layers under its pleats crumple more as they come together. The band goes
+// round when its Wrap is most of a circle and it stands upright. Nothing is changed for a panel that is not so sewn.
+void hangFromTheBand(const Document& doc, const ClothMesh& cloth, std::size_t skirtIndex, Placement& placed) {
+    constexpr double goesRound = 270.0;     // degrees of Wrap
+    constexpr double upright = 0.9;         // how much of the band's up is up: about 25 degrees of lean at most
+    constexpr double clearOfTheBody = 1.05;  // how much wider than it will hang it starts
+    constexpr double hipsBelow = 18.0;      // cm: where a skirt with no hip line is widest
+    constexpr double agreeing = 0.8;        // of the stitches on where round the band the skirt is: less, and they cross
+
+    const PanelMesh& skirt = cloth.panels[skirtIndex];
+    if (skirt.pleats.empty()) return;
+    const double top = skirt.pleats.front().start.y;
+    for (const Pleat& pleat : skirt.pleats)
+        if (std::abs(pleat.start.y - top) > 1e-6 || std::abs(pleat.end.y - top) > 1e-6 || pleat.farStart.y > top) return;
+
+    struct Sewn {
+        uint32_t point = 0;  // of the skirt's top
+        Vec3 to;             // where the band has the particle it is sewn to
+    };
+    std::vector<Sewn> waist;
+    std::vector<uint32_t> bands;
+    for (const Stitch& stitch : cloth.stitches)
+        for (const auto& [mine, point, other, theirs] : {std::tuple{stitch.panelA, stitch.pointA, stitch.panelB, stitch.pointB},
+                                                         std::tuple{stitch.panelB, stitch.pointB, stitch.panelA, stitch.pointA}}) {
+            if (mine != skirtIndex || std::abs(skirt.points[point].y - top) > 1e-6 || !cloth.panels[other].pleats.empty()) continue;
+            const Arrangement band = arrangementOf(doc, cloth.panels[other]);
+            if (!band.placed || band.wrap < goesRound || std::abs(Orientation(band).applied({0.0, 1.0, 0.0}).y) < upright) continue;
+            waist.push_back({point, placed[other][theirs]});
+            if (!std::ranges::contains(bands, other)) bands.push_back(other);
+        }
+    if (waist.size() < 3) return;
+
+    Vec3 middle{};  // the band's, which it goes round
+    double particles = 0.0;
+    for (const uint32_t band : bands)
+        for (const Vec3& at : placed[band]) middle = middle + at, particles += 1.0;
+    middle = middle * (1.0 / particles);
+
+    const std::vector<Vec3> flat = arrangedPanel(Arrangement{.placed = true}, skirt);  // pleats pressed: x across, z behind the face
+    const auto many = static_cast<double>(waist.size());
+    double radius = 0.0, height = 0.0, across = 0.0;  // of the waist as the band has it, and where its middle is across the skirt
+    for (const Sewn& sewn : waist) {
+        radius += std::hypot(sewn.to.x - middle.x, sewn.to.z - middle.z) / many;
+        height += sewn.to.y / many;
+        across += flat[sewn.point].x / many;
+    }
+    if (radius < 1e-6) return;
+    double sine = 0.0, cosine = 0.0;  // of how far round the band the skirt's middle is, as each stitch has it
+    for (const Sewn& sewn : waist) {
+        const double round = std::atan2(sewn.to.x - middle.x, sewn.to.z - middle.z) - (flat[sewn.point].x - across) / radius;
+        sine += std::sin(round) / many;
+        cosine += std::cos(round) / many;
+    }
+    if (std::hypot(sine, cosine) < agreeing) return;
+    const double turn = std::atan2(sine, cosine);
+
+    // How much wider it is worn from its hip line down than at the top, as its pleats' lines say, which every piece
+    // cut from one panel has alike: from the first pleat to the last, less what the pleats between hide.
+    const auto shows = [&](Vec2 Pleat::*start, Vec2 Pleat::*end) {
+        const auto [first, last] = std::ranges::minmax(skirt.pleats, {}, [&](const Pleat& pleat) { return (pleat.*start).x; });
+        double hidden = 0.0;
+        for (const Pleat& pleat : skirt.pleats) hidden += std::abs((pleat.*end).x - (pleat.*start).x);
+        return (last.*start).x - (first.*start).x - (hidden - std::abs((last.*end).x - (last.*start).x));
+    };
+    const double atTheTop = shows(&Pleat::start, &Pleat::end), atTheHip = shows(&Pleat::hipStart, &Pleat::hipEnd);
+    const double wider = atTheTop > 1.0 ? std::max(1.0, atTheHip / atTheTop) : 1.0;
+    const double hipDown = top - skirt.pleats.front().hipStart.y;
+    const double reach = hipDown > 1e-6 ? hipDown : hipsBelow;
+    const double widest = clearOfTheBody * radius * wider;
+    for (std::size_t i = 0; i < skirt.points.size(); ++i) {
+        const double down = top - skirt.points[i].y;
+        const double here = radius + (widest - radius) * std::clamp(down / reach, 0.0, 1.0);
+        const double angle = turn + (flat[i].x - across) / here, out = here + flat[i].z;
+        placed[skirtIndex][i] = {middle.x + out * std::sin(angle), height - down, middle.z + out * std::cos(angle)};
+    }
+}
+
+} // namespace
+
 Placement arranged(const Document& doc, const ClothMesh& cloth) {
     Placement placement;
     placement.reserve(cloth.panels.size());
     for (const PanelMesh& mesh : cloth.panels) placement.push_back(arrangedPanel(arrangementOf(doc, mesh), mesh));
+    for (std::size_t i = 0; i < cloth.panels.size(); ++i) hangFromTheBand(doc, cloth, i, placement);
     return placement;
 }
 

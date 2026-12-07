@@ -518,3 +518,49 @@ TEST_CASE("a panel with a crease of 180 degrees across it is laid folded: half a
     for (const Vec3& p : arranged(inside, partCloth)[0]) wide = std::max(wide, p.x), narrow = std::min(narrow, p.x);
     EXPECT_NEAR(wide - narrow, 30.0, "so the panel is laid flat");
 }
+
+// #304
+TEST_CASE("a pleated skirt sewn by its top to a band that goes round starts hung from it, the same however it was placed itself")
+{
+    // A 72 cm band 4 cm high round an upright axis, its bottom 98 cm up; a 72 cm skirt of 12 pleats fitted to 96 cm
+    // hips 18 cm down, closed at the back and sewn to it.
+    Document doc;
+    const PanelId band = doc.add(Panel{.name = "band"});
+    const OpRef<Rect> bandRect = doc.add(band, Rect{.width = 72_cm, .height = 4_cm});
+    const PanelId skirt = doc.add(Panel{.name = "skirt"});
+    const OpRef<Rect> rect = doc.add(skirt, Rect{.width = 72_cm, .height = 40_cm});
+    doc.add(skirt, Pleats{.edge = rect.top(), .count = 12, .depth = 2_cm, .hipDown = 18_cm, .hipWidth = 96_cm});
+    doc.add(Seam::between({band, bandRect.left()}, {band, bandRect.right()}));
+    doc.add(Seam::between({skirt, rect.left()}, {skirt, rect.right()}));
+    const SeamId waist = doc.add(Seam::between({band, bandRect.bottom()}, {skirt, rect.top()}));
+    const double radius = 72.0 / (2 * std::numbers::pi);
+    const Arrangement goingRound{.placed = true, .at = {0, 100, radius}, .wrap = 360};
+    doc.arrange(band, goingRound);
+
+    const std::vector<Arrangement> places{{.placed = true, .at = {60, 20, 40}}, {.placed = true, .at = {0, 80, 16}, .turn = 90, .wrap = 180}, {}};
+    const auto start = [&](const Arrangement& place) {
+        doc.arrange(skirt, place);
+        return arranged(doc, meshOf(doc, evaluate(doc), {.particleDistance = 2_cm}))[1];
+    };
+    const std::vector<Vec3> hung = start(places[0]);
+    EXPECT((start(places[1]) == hung && start(places[2]) == hung), "flat and far off, half wrapped and turned, or never placed, it starts the same");
+
+    const PanelMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = 2_cm}).panels[1];
+    double atTheTop = 0.0, atTheHip = 0.0, top = 0.0;
+    for (std::size_t i = 0; i < mesh.points.size(); ++i) {
+        const double out = std::hypot(hung[i].x, hung[i].z);
+        if (std::abs(mesh.points[i].y - 40.0) < 1e-6) atTheTop = std::max(atTheTop, out), top = std::max(top, hung[i].y);
+        if (std::abs(mesh.points[i].y - 22.0) < 1.0) atTheHip = std::max(atTheHip, out);
+    }
+    EXPECT((std::abs(atTheTop - radius) < 0.2 && std::abs(top - 98.0) < 0.2), "at the top it is as the band, at the band's edge");
+    EXPECT(std::abs(atTheHip - 1.05 * 96.0 / (2 * std::numbers::pi)) < 0.2, "from the hip line down it goes round a little wider than the hips given");
+
+    // Sewn to no band that goes round, it starts where it was placed.
+    doc.arrange(band, Arrangement{.placed = true, .at = {0, 100, radius}});
+    EXPECT((start(places[0]) != start(places[1])), "a flat band hangs nothing");
+    doc.arrange(band, Arrangement{.placed = true, .at = {0, 100, radius}, .tilt = 90, .wrap = 360});
+    EXPECT((start(places[0]) != start(places[1])), "nor does one lying on its side, as a cuff round an arm");
+    doc.arrange(band, goingRound);
+    doc.remove(waist);
+    EXPECT((start(places[0]) != start(places[1])), "nor a band it is not sewn to");
+}
