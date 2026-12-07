@@ -5,6 +5,8 @@
 #include <numbers>
 #include <optional>
 #include <ranges>
+#include <span>
+#include <unordered_map>
 #include <utility>
 #include <vector>
 
@@ -147,6 +149,52 @@ private:
     std::vector<Row> rows_;
     double lowest_, step_ = 1.0;
 };
+
+// Folded flat onto itself, each flap lies a layer above the one it was turned over, and the flaps beyond it
+// with it, so that a skirt of many pleats climbs a layer or two with every one. The floor under a point is
+// the lowest cloth within `near` of where it lies, and the floor is eased over three times that, so
+// that the cloth between pleats slopes where it climbed in a step: each point is put as high above its
+// floor as it was folded above it. `z` is each point's height as folded, `at` where it lies.
+void layersLieWhereTheyOverlap(std::span<const Vec2> at, std::span<double> z, double near) {
+    near = std::max(near, 0.05);
+    const auto cell = [&](Vec2 p) { return std::pair{static_cast<long long>(std::floor(p.x / near)), static_cast<long long>(std::floor(p.y / near))}; };
+    const auto key = [](long long x, long long y) { return x * 1000003LL + y; };
+    std::unordered_map<long long, std::vector<std::size_t>> grid;
+    for (std::size_t i = 0; i < at.size(); ++i) {
+        const auto [x, y] = cell(at[i]);
+        grid[key(x, y)].push_back(i);
+    }
+    // Calls `visit(j)` for each point within `reach` of point `i` (a multiple of `near`).
+    const auto around = [&](std::size_t i, long long cells, const auto& visit) {
+        const auto [cx, cy] = cell(at[i]);
+        for (long long dx = -cells; dx <= cells; ++dx)
+            for (long long dy = -cells; dy <= cells; ++dy) {
+                const auto found = grid.find(key(cx + dx, cy + dy));
+                if (found == grid.end()) continue;
+                for (const std::size_t j : found->second) visit(j);
+            }
+    };
+    constexpr long long easedOver = 3;
+    std::vector<double> floor(z.size());
+    for (std::size_t i = 0; i < at.size(); ++i) {
+        floor[i] = z[i];
+        around(i, 1, [&](std::size_t j) {
+            if (z[j] < floor[i] && length(at[j] - at[i]) < near) floor[i] = z[j];
+        });
+    }
+    std::vector<double> lowered(z.size());
+    for (std::size_t i = 0; i < at.size(); ++i) {
+        double sum = 0.0;
+        std::size_t count = 0;
+        around(i, easedOver, [&](std::size_t j) {
+            if (length(at[j] - at[i]) >= easedOver * near) return;
+            sum += floor[j];
+            ++count;
+        });
+        lowered[i] = z[i] - (count ? sum / static_cast<double>(count) : floor[i]);
+    }
+    std::ranges::copy(lowered, z.begin());
+}
 
 } // namespace
 
@@ -414,11 +462,21 @@ std::vector<Vec3> arrangedPanel(const Arrangement& in, const PanelMesh& flat) {
     const bool creased = !pleated && std::ranges::any_of(flat.creases, &CreaseLine::across);
     if (creased) {
         folded = flat;
+        std::vector<double> height(flat.points.size());
         for (std::size_t i = 0; i < flat.points.size(); ++i) {
             const Vec3 laid = laidAlongCreases(flat.creases, flat.anchor, flat.points[i], flat.layerGap);
             folded.points[i] = {laid.x, laid.y};
-            behind[i] = -laid.z;
+            height[i] = laid.z;
         }
+        // Folds right back lay flat layers on each other: each lies as high above the cloth under it as it was folded.
+        const bool right = std::ranges::all_of(flat.creases, [](const CreaseLine& crease) { return !crease.across || std::abs(crease.angle) >= 160.0; });
+        if (right && !flat.triangles.empty()) {
+            // Cloth lies on the same spot within one and a half particles.
+            double around = 0.0;
+            for (const auto& t : flat.triangles) around += length(flat.points[t[1]] - flat.points[t[0]]);
+            layersLieWhereTheyOverlap(folded.points, height, 1.5 * around / static_cast<double>(flat.triangles.size()));
+        }
+        for (std::size_t i = 0; i < height.size(); ++i) behind[i] = -height[i];
     }
     const PanelMesh& mesh = pleated || creased ? folded : flat;
     const Bounds box = bounds(mesh.points).value_or(Bounds{});
