@@ -185,7 +185,6 @@ std::vector<TurnRow> turnRowsOf(const Pattern& pattern, const Outline& outline, 
     };
     for (std::size_t k = 0; k < pattern.pleats.size(); ++k) {
         const Pleat& pleat = pattern.pleats[k];
-        if (!pleatHere(pleat, pleat.start).fitted) continue;
         const PleatLines lines = linesOf(pleat);
         const std::array<std::array<Vec2, 3>, 3> each{lines.fold, lines.inner, lines.laidOn};
         // The rows go through the hip line as the lines do; lines that do not agree get none.
@@ -281,23 +280,22 @@ std::vector<double> foldCuts(const Pattern& pattern, const Edge& edge) {
 // How far apart the panel's particles are: its own, or the default. A pleated panel's are no further
 // apart than two thirds of the narrowest strip between its pleats' lines, so that every layer of a
 // pleat has particles to fold with. Pressed pleats (with a hip line) count only the strips that
-// show: the cloth they hide follows the face over it and does not fold by itself. Pleats that open are
-// counted as pressed ones are. A panel of them, or sewn to one, with no distance of its own is no coarser
-// than openingPleats, so that the folds are smooth and the band they hang from is as fine as they are.
+// show. A panel with pleats, or sewn to one, with no distance of its own is no coarser than
+// pleatedDistance, so that the folds are smooth and the band they hang from is as fine as they are.
 double distanceOf(const Document& doc, PanelId panel, const Result& shapes, double fallback) {
-    constexpr double openingPleats = 1.2;  // cm
+    constexpr double pleatedDistance = 1.2;  // cm
     const std::optional<double> own = doc.contains(panel) ? doc.get(panel).particleDistance : std::nullopt;
     double d = own.value_or(fallback);
     const Pattern& pattern = shapes[panel];
-    const auto opens = [&](PanelId of) { return std::ranges::any_of(shapes[of].pleats, [](const Pleat& pleat) { return pleat.opens > 0.0; }); };
+    const auto pleated = [&](PanelId of) { return !shapes[of].pleats.empty(); };
     const auto sewnToOne = [&](const SeamResult& seam) {
         const auto any = [&](const auto& test) {
             const auto there = [&](const SewnPart& part) { return test(part.edge.panel); };
             return std::ranges::any_of(seam.partsA, there) || std::ranges::any_of(seam.partsB, there);
         };
-        return any([&](PanelId of) { return of == panel; }) && any(opens);
+        return any([&](PanelId of) { return of == panel; }) && any(pleated);
     };
-    if (!own && (opens(panel) || std::ranges::any_of(shapes.seams, sewnToOne))) d = std::min(d, openingPleats);
+    if (!own && (pleated(panel) || std::ranges::any_of(shapes.seams, sewnToOne))) d = std::min(d, pleatedDistance);
     constexpr double across = 1.5;
     // Where the lines meet the pleated edge, and where they meet the hip line, each with its pleat.
     struct Crossing {
@@ -305,22 +303,16 @@ double distanceOf(const Document& doc, PanelId panel, const Result& shapes, doub
         std::size_t pleat;
     };
     std::vector<Crossing> atTheEdge, atTheHip;
-    std::vector<char> pressed;
     for (std::size_t k = 0; k < pattern.pleats.size(); ++k) {
         const Pleat& pleat = pattern.pleats[k];
-        pressed.push_back(pleatHere(pleat, pleat.start).held() ? 1 : 0);
         atTheEdge.insert(atTheEdge.end(), {{pleat.start, k}, {pleat.end, k}});
         atTheHip.insert(atTheHip.end(), {{pleat.hipStart, k}, {pleat.hipEnd, k}});
-        if (!pressed[k]) {
-            atTheEdge.push_back({(pleat.start + pleat.end) * 0.5, k});
-            atTheHip.push_back({(pleat.hipStart + pleat.hipEnd) * 0.5, k});
-        }
     }
     for (const std::vector<Crossing>* lines : {&atTheEdge, &atTheHip})
         for (std::size_t i = 0; i < lines->size(); ++i)
             for (std::size_t j = i + 1; j < lines->size(); ++j) {
                 const Crossing &a = (*lines)[i], &b = (*lines)[j];
-                if (a.pleat == b.pleat && pressed[a.pleat]) continue;  // the cloth a pressed pleat hides
+                if (a.pleat == b.pleat) continue;  // the cloth a pleat hides
                 if (const double apart = length(b.at - a.at); apart > 1e-6) d = std::min(d, apart / across);
             }
     return std::max(d, 0.05);
@@ -831,7 +823,7 @@ PanelMesh meshPanel(PanelId panel, const Pattern& pattern, const Outline& outlin
         folded = true;
         for (std::size_t i = 0; i < lines.inPanel.size(); ++i) {
             const std::array<Vec2, 3>& line = i == 0 ? lines.fold : i == 1 ? lines.inner : lines.laidOn;
-            upright = upright && pleat.opens > 0.0 && std::abs(line[0].x - line[2].x) < weld;
+            upright = upright && std::abs(line[0].x - line[2].x) < weld;
             if (lines.inPanel[i]) columns.push_back(line[0].x);
         }
     }
@@ -923,11 +915,10 @@ PanelMesh meshPanel(PanelId panel, const Pattern& pattern, const Outline& outlin
     for (std::size_t i = 0; i < mesh.points.size(); ++i)
         for (std::size_t k = 0; k < mesh.pleats.size() && !mesh.pressedIn[i]; ++k) {
             const PleatHere here = pleatHere(mesh.pleats[k], mesh.points[i]);
-            if (here.held() && here.from > onALine && here.from < here.wide - onALine) mesh.pressedIn[i] = static_cast<uint32_t>(k);
+            if (here.from > onALine && here.from < here.wide - onALine) mesh.pressedIn[i] = static_cast<uint32_t>(k);
         }
     for (std::size_t k = 0; k < mesh.pleats.size(); ++k) {
         const Pleat& pleat = mesh.pleats[k];
-        if (!pleatHere(pleat, pleat.start).held()) continue;
         struct OnLine {
             double down;
             uint32_t point;
@@ -936,7 +927,7 @@ PanelMesh meshPanel(PanelId panel, const Pattern& pattern, const Outline& outlin
         std::vector<std::pair<uint32_t, PleatHere>> hidden;
         for (uint32_t i = 0; i < mesh.points.size(); ++i) {
             const PleatHere here = pleatHere(pleat, mesh.points[i]);
-            if (mesh.pressedIn[i] == k) hidden.emplace_back(i, here);
+            if (mesh.pressedIn[i] == k && here.down <= here.sewn + onALine) hidden.emplace_back(i, here);  // what is sewn shut stands in its fold
             else if (mesh.pressedIn[i]) continue;
             else if (std::abs(here.from) <= onALine) atStart.push_back({here.down, i});
             else if (std::abs(here.from - here.wide) <= onALine) atEnd.push_back({here.down, i});
@@ -967,13 +958,7 @@ PanelMesh meshPanel(PanelId panel, const Pattern& pattern, const Outline& outlin
             const auto [foldPoints, foldShare] = round(fold, here.down);
             const auto [outPoints, outShare] = round(out, here.down);
             const double across = std::clamp(here.from / std::max(here.wide, 1e-12), 0.0, 1.0);
-            PanelMesh::InTheFold in{i, foldPoints, outPoints, foldShare, outShare, pleat.foldAtStart ? across : 1.0 - across};
-            if (pleat.opens > 0.0) {
-                in.depth = pleatHere(pleat, pleat.start).wide / 2.0;
-                const Vec2 inward = leftOf(here.along) * (dot(leftOf(here.along), pleat.farStart - pleat.start) < 0.0 ? -1.0 : 1.0);
-                in.side = (cross(here.along, inward) < 0.0) == pleat.foldAtStart ? 1.0 : -1.0;
-            }
-            mesh.inTheFolds.push_back(in);
+            mesh.inTheFolds.push_back({i, foldPoints, outPoints, foldShare, outShare, pleat.foldAtStart ? across : 1.0 - across});
         }
     }
     return mesh;

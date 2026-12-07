@@ -472,7 +472,7 @@ void addSides(Surface& surface, const sim::PanelMesh& panel, std::span<const Vec
 // The way each particle of what pleats hide faces by the triangles they hide alone; of the others, as they
 // are. Empty for a panel that hides nothing.
 std::vector<Vec3> hiddenNormals(const sim::PanelMesh& panel, std::span<const Vec3> places, std::span<const Vec3> normals) {
-    if (panel.inTheFolds.empty()) return {};
+    if (std::ranges::none_of(panel.pressedIn, [](const std::optional<std::uint32_t>& pleat) { return pleat.has_value(); })) return {};
     std::vector<Vec3> sums(places.size()), own(normals.begin(), normals.end());
     for (const auto& t : panel.triangles) {
         if (!panel.covered(t)) continue;

@@ -185,11 +185,11 @@ Steps in different lanes can be built at the same time.
 | 8 | **Curves and lines:** a curve through several points (a smooth point), a corner of a curved edge easy to drag, a line's ends moved and its curve shaped, lines that follow a moved corner | Drafting | M | #236, #337, #336, #199 |
 | 9 | **Seam lengths:** a free curve given a length; which side of a seam is longer, and by how much, on the table | Drafting | M | #200, #10 |
 | 10 | **The shirt sample:** a configurable bodice (neck width and depths, armhole, shoulder angle), two fronts with a placket, darts, long sleeves, cuffs, a collar on a stand; the T-shirt sample gets a shoulder angle | Garments | L | #227, #233 if needed |
-| 11 | **A crease:** an internal line the cloth folds along (a collar, a lapel, a cuff) — built: the Crease tool and layer, laid folded and held in 3D, a seam over creases that fold right back is as long as the cloth shows, and a crease can open along its line, so that a plain rectangle hangs as a pleated skirt, which the Pleats tool makes with its Opens number | Pleats | M | #304 |
+| 11 | **A crease:** an internal line the cloth folds along (a collar, a lapel, a cuff) — built: the Crease tool and layer, laid folded and held in 3D, a seam over creases that fold right back is as long as the cloth shows, and a crease can open along its line; pleats are simulated layers below where they are sewn, pressed sharp or soft | Pleats | M | #304 |
 | 12 | **A colour for each panel** | Any | S | #303 |
 | 13 | **A quieter table:** seams drawn faintly unless chosen, the Outliner lights every selected panel and shows on and off clearly, one measurement hidden and tapes not drawn through cloth, snapping while drawing and dragging, panels hidden with a key | Window | M | #335, #334, #333, #332, #141, #77 |
 | 14 | **The jacket sample, and which cloth is inside:** a shirt in the skirt and under the jacket | Garments | L | #226, #331 |
-| 15 | **Pleats with more freedom:** folds that are round and part a little, pleats that fan out or are released below the hips | Pleats | L | #319, #322 |
+| 15 | **Pleats with more freedom:** folds that are round and part a little, pleats that fan out, on a trapezoid or a ring | Pleats | L | #319, #322 |
 | 16 | **The school uniform sample** | Garments | M | #225 |
 
 **Lanes:** Pleats 1, 2, 11, 15. Drafting 3, 7, 8, 9. Window 4, 5, 13. Copies 6,

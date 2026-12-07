@@ -3,8 +3,8 @@
 // many pleats and how deep, each a number with its unit, and which way they turn: an
 // arrow for knife pleats laid each way along the edge as the screen shows it, and box
 // pleats. Under them, for a skirt, how far down the hip line is and how wide the panel
-// is there: 0 cm down is none. Under those, how far the folds of pleats with no hip line
-// open towards the other side. Enter or apply keeps them; Escape or cancel takes the pleats
+// is there: 0 cm down is none. Under those, how the folds are pressed below where they are sewn
+// shut: Sharp, Soft, or a share between. Enter or apply keeps them; Escape or cancel takes the pleats
 // back, and a click elsewhere keeps them. A number or a kind that cannot be used is said on a
 // line under it, and Enter waits until there is none.
 // The numbers are ValueFields, as in the Attribute Editor: type them, or press on one
@@ -17,7 +17,7 @@
 //   connect(card, &PleatsCard::kindChosen, [&](Pleats::Kind kind) { ... });
 //   connect(card, &PleatsCard::kept, [&] { ... });
 //   connect(card, &PleatsCard::cancelled, [&] { ... });
-//   card->open(what, {.count = "8", .depth = "2 cm", .hipDown = "0 cm", .hipWidth = "33 cm", .opens = "0°", .kind = Pleats::Kind::TowardsEnd});
+//   card->open(what, {.count = "8", .depth = "2 cm", .hipDown = "0 cm", .hipWidth = "33 cm", .hold = "100 %", .kind = Pleats::Kind::TowardsEnd});
 
 #include <QFrame>
 #include <array>
@@ -44,7 +44,7 @@ public:
         QString depth;
         QString hipDown;
         QString hipWidth;
-        QString opens;
+        QString hold;
         Pleats::Kind kind{};
         QString towardsEnd = "→";
         QString towardsStart = "←";
@@ -65,13 +65,14 @@ public:
     QString problem() const;
     // Marks the kind the pleats have, without saying it was chosen: a choice that was refused goes back.
     void showKind(Pleats::Kind kind) const;
+    void showHold(const QString& text) const;  // which of Sharp and Soft the number is
     // The pleats being set, while the card is open.
     const std::optional<session::Outcome::PleatsField>& what() const { return what_; }
     ValueField* countField() const { return count_; }
     ValueField* depthField() const { return depth_; }
     ValueField* hipDownField() const { return hipDown_; }
     ValueField* hipWidthField() const { return hipWidth_; }
-    ValueField* opensField() const { return opens_; }
+    ValueField* holdField() const { return hold_; }
     QToolButton* kindButton(Pleats::Kind kind) const { return kinds_[static_cast<std::size_t>(kind)]; }
     bool eventFilter(QObject* watched, QEvent* event) override;
 
@@ -92,7 +93,9 @@ private:
     ValueField* depth_ = nullptr;
     ValueField* hipDown_ = nullptr;
     ValueField* hipWidth_ = nullptr;
-    ValueField* opens_ = nullptr;
+    ValueField* hold_ = nullptr;
+    QToolButton* sharp_ = nullptr;
+    QToolButton* soft_ = nullptr;
     std::array<QToolButton*, 3> kinds_{};  // in Pleats::Kind's order
     QToolButton* apply_ = nullptr;
     QToolButton* cancel_ = nullptr;

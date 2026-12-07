@@ -356,15 +356,21 @@ TEST_CASE("an exported skirt with pleats cut across by a curved hem is one clean
     const PanelMesh& flat = made.mesh.panels[0];
     REQUIRE(!flat.inTheFolds.empty());
 
-    // A face is no longer than the cloth it is made of, however it stands in its fold.
+    // A face is no longer than the cloth it is made of, however it stands in its fold. Where the sewn part of a
+    // pleat ends, under its face, what stands in the fold joins the layers below, which lie where they are.
+    std::set<std::size_t> standing, under;
+    for (const PanelMesh::InTheFold& in : flat.inTheFolds) standing.insert(in.point);
+    for (std::size_t i = 0; i < flat.points.size(); ++i)
+        if (flat.pressedIn[i] && !standing.contains(i)) under.insert(i);
     double stretched = 0.0;
     std::map<std::pair<std::size_t, std::size_t>, int> edges;
     std::set<std::array<std::size_t, 3>> faces;
     bool threeVertices = true, onceEach = true;
     for (const auto& face : read.groups[0].faces) {
+        const bool joins = std::ranges::any_of(face, [&](std::size_t i) { return standing.contains(i); }) && std::ranges::any_of(face, [&](std::size_t i) { return under.contains(i); });
         for (int c = 0; c < 3; ++c) {
             const std::size_t a = face[c], b = face[(c + 1) % 3];
-            stretched = std::max(stretched, length(read.v[a] - read.v[b]) - 2.0 * length(flat.points[a] - flat.points[b]));
+            if (!joins) stretched = std::max(stretched, length(read.v[a] - read.v[b]) - 2.0 * length(flat.points[a] - flat.points[b]));
             ++edges[{std::min(a, b), std::max(a, b)}];
         }
         threeVertices = threeVertices && face[0] != face[1] && face[1] != face[2] && face[0] != face[2];

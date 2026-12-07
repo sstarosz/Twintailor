@@ -237,9 +237,9 @@ What comes next is in the [roadmap](../ROADMAP.md).
   10 % at the edge of one sewn to a band.
 - A skirt of creases that stay shut the whole height is as narrow at the hem as at the waist: on the avatar a
   72 cm tube does not hang on the hips whatever the hold, and ends between the thighs. A skirt needs folds
-  that open towards the hem (**Opens**, on pleats or on a crease).
+  that open towards the hem (the Pleats tool, or **Opens** on a crease).
 - Creases of your own are made one at a time: the Crease tool makes one that does not open, and its Opens is
-  set in the Attribute Editor. Pleats that open are made by the Pleats tool.
+  set in the Attribute Editor.
 - A crease opens evenly over its whole line: it cannot stay shut down to the hips and open below. A cut that
   shortens the line fits the whole opening into what is left of it.
 - A skirt of opening folds on a band settles from the waist onto the hips on the avatar, as the skirt with a
@@ -258,20 +258,20 @@ What comes next is in the [roadmap](../ROADMAP.md).
 
 ## Pleats
 
-- Pleats that open (**Opens**) go with no hip line: a skirt cannot yet have pleats stitched shut to the hips
-  that open below. How they open down the panel is fixed (quickly near the pleated edge), and a cut that
-  shortens them fits the whole opening into what is left.
-- The cloth a pleat that opens hides does not move by itself: it is drawn as a Z between the folds. It does
-  not meet the body or other cloth, a hand that takes hold of it holds the fold, where the pleat is open its
-  layers are drawn narrower than they are, and at the waist their flat layers can sit a couple of millimetres
-  inside the body. Neighbouring pleats of one panel do not push each other apart.
-- A skirt of pleats that open must start round the body (**Wrap** 360 degrees, its top by the band). One left
-  flat in front of the body cannot find its way round and ends crumpled or on the floor, as a skirt of pressed
-  pleats does.
-- A fold is drawn standing out from the cloth the simulation moves, by up to the pleat's depth. Where a skirt
-  crumples against a leg or a hand, a few points of it can be drawn inside the body.
-- The faces of such a skirt can be a little lumpy. Particles much finer than the 1.2 cm it starts with make it
-  behave like rubber.
+- A hip line does not change the pattern on the table: a panel pleated from a rectangle stays a rectangle, and
+  the pleats take the extra in. A skirt shaped at the waist by darts cannot be drafted yet.
+- Pleats with no hip line open over the hips in the simulation, and drape rougher than pleats with one: folds
+  can crumple at the sides and the back, and the cloth keeps trembling.
+- A pleated skirt must start round the body (**Wrap** 360 degrees, its top by the band). From 180 degrees one with
+  a hip line still goes on, with a twist in the band; one without falls to the floor, as one left flat does.
+- **Sharp** and **Soft** differ where a pleat hangs free; on a body that spreads the pleats they look much alike.
+  Rounded folds, as a soft school skirt's, are not made yet.
+- Below where they are sewn, thick fabric and slanted hems are the worst: in a 5 mm wool most pleats of the
+  Pleated skirt sample hang a little open and the cloth trembles; with its hem cut on a slant a few points keep
+  moving.
+- The layers below where a pleat is sewn are kept in order only against the cloth over them: they can cross each
+  other a little, and neighbouring pleats of one panel do not push each other apart. A pleated skirt has about
+  twice the particles of one without the layers, and is slower to simulate.
 - Pleats go on a straight edge whose side across is, where the Pleats layer comes, a straight edge
   parallel to it: a panel is pleated before its hem is curved or cut, not after. Layers after the pleats
   may shape the hem and the sides, and each pleat's lines then run on, square to the pleated edge, to the
@@ -303,19 +303,12 @@ What comes next is in the [roadmap](../ROADMAP.md).
   goes through stays in its pressed layers instead of standing in the fold.
 - Every pleat of a layer has the same depth and turns the same way, spread evenly along the whole
   edge. Pleats on part of an edge, or of different depths, are separate panels sewn together.
-- Pleats with neither a hip line nor an opening are not pressed in 3D. They start folded at the pleated edge and
-  open evenly towards the side across, and the cloth then falls as it will, so knife pleats open into a
-  flare below the seam.
-- Pressed pleats stay shut all the way down, whatever pulls on them: they do not open a little below
-  the hips as real pleats do when the skirt is tight, or as the wearer walks. Give the hips some ease;
-  the sample has 10 cm.
 - A pleat's lines are square to the pleated edge, so pleats cannot fan out: not on a ring, and not on
-  panels wider at the hem than at the top, as a skirt whose pleats are stitched down to the hips and
-  released below, falling into soft folds over a flare. Pressed pleats hang straight from the hips.
+  panels wider at the hem than at the top.
 - From the pleated edge to the hip line the pleats widen in a straight line. A body that bulges out
   over that line, as a belly and hips do between the waist and their widest, pushes the skirt up into
   ridges: put the hip line higher, or make the width there larger.
-- The cloth hidden in a pressed pleat follows the face over it: it does not meet the body or other
+- The cloth a pleat hides where it is sewn shut follows the face over it: it does not meet the body or other
   cloth, a hand that takes hold of it holds the face, and above the hip line, where the pleats narrow,
   it may be stretched by up to a third. Each fold is shown two layers out over the cloth that comes out
   under it, and what it hides lies between: layers as thick as the fabric, but at least 2.25 mm, so that
@@ -323,17 +316,16 @@ What comes next is in the [roadmap](../ROADMAP.md).
   from the eye, so that the face hides them where its triangles and theirs do not line up and where they
   meet at the fold; where the face bends sharply, a speck of them can still show through it. Seen from
   inside, a pleat's inner layer shows small saw-teeth where it meets the cloth that comes out under it.
-  Each fold turns back round, half a circle as wide as the layers are apart, and the hidden layers lie
-  flat between the turns, parallel to the face. For that the mesh has three rows of particles across
-  each turn, from the pleated edge to the hem, besides the pleat's lines: the sample's skirt has 3,300
-  particles more (6,000 in all), all hidden, which follow the face. On an edge sewn to another panel,
+  Where it is sewn, each fold turns back round, half a circle as wide as the layers are apart, and the hidden
+  layers lie flat between the turns, parallel to the face. For that the mesh has three rows of particles across
+  each turn, from the pleated edge to the hem, besides the pleat's lines. On an edge sewn to another panel,
   as the waistband, the rows end at the pleat's lines, so the seam has no more stitches; the pleats lie
   flat there anyway. A turn takes cloth: the inner fold lies a pleat's depth in under the face less
   what the fold's turn takes (3.5 mm of a thin cotton, 8 mm of a 5 mm wool), and a pleat less than one
   and a half layers deep turns tighter. Between the turns each hidden layer is one triangle wide, as
   wide as the face's particles are apart. An exported file has no such help: there the hidden cloth is
-  a strip standing in the fold, straight down to the cloth that comes out under it, so the hem of an
-  exported skirt shows that strip, not the layers.
+  a strip standing in the fold, straight down to the cloth that comes out under it; below that the layers
+  are exported as they hang, and the few faces joining the two, under the pleat, are stretched.
 - The cloth of a pressed pleat lies at least 1 cm in from a side of its panel; a hem, however it is
   cut, is not a side. A pleat deeper than the face between it and the side, as the first one by the
   sample's side seams is at the waist, has its hidden cloth pressed together there instead of folding

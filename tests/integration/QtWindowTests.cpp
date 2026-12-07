@@ -914,7 +914,7 @@ TEST_CASE("the table draws the folds of pleats in the colour of creases, and a s
         return count;
     };
     EXPECT(ofCreases(painted(doc)) == 0, "with no fold there is none of that colour");
-    doc.add(skirt, Pleats{.edge = s.top(), .count = 2, .depth = 3_cm, .opens = 80_deg});
+    doc.add(skirt, Pleats{.edge = s.top(), .count = 2, .depth = 3_cm});
     const QImage unsewn = painted(doc);
     EXPECT(ofCreases(unsewn) > 40, "each pleat's two folds are drawn in it");
 
@@ -7724,13 +7724,13 @@ TEST_CASE("Sew several sews a collar round a T-shirt's neck clicked from the nec
 }
 
 // #304
-TEST_CASE("pleats are opened on their card, a hip line with it is said, and one undo takes them back", "[qt]")
+TEST_CASE("the pleats card asks how the folds are pressed: Sharp, Soft or a share between", "[qt]")
 {
     Window w;
     Document doc;
     const PanelId front = doc.add(Panel{.name = "front"});
     const OpRef<Rect> rect = doc.add(front, Rect{.width = 72_cm, .height = 45_cm});
-    w.window.open(std::move(doc), "pleats that open");
+    w.window.open(std::move(doc), "pleats pressed or not");
     w.window.tick();
     TableView* table = w.window.table();
     PleatsCard& card = *table->pleatsCard();
@@ -7738,40 +7738,26 @@ TEST_CASE("pleats are opened on their card, a hip line with it is said, and one 
     click(table, table->toScreen({36, 45}));
     settle(w);
     REQUIRE(card.what().has_value());
-    EXPECT((card.opensField()->text() == "0°" && card.opensField()->isVisible()), "the card asks how far they open, by nothing at first");
+    QToolButton* sharp = card.findChild<QToolButton*>("pleatsSharp");
+    QToolButton* soft = card.findChild<QToolButton*>("pleatsSoft");
+    REQUIRE((sharp && soft));
+    EXPECT((card.holdField()->text() == "100 %" && sharp->isChecked() && !soft->isChecked()), "they are pressed sharp at first");
 
     card.countField()->setText("24");
     card.depthField()->setText("3 cm");
-    card.opensField()->setText("80");
-    const Pleats& set = w.doc().get(OpRef<Pleats>(card.what()->layer));
-    EXPECT((asNumber(set.opens) == 80.0 && card.problem().isEmpty()), "typed in degrees, they open as they are typed");
+    const OpRef<Pleats> layer(card.what()->layer);
+    const auto hold = [&] { return asNumber(w.doc().get(layer).hold); };  // asked anew: each change is a new document
+    soft->click();
+    EXPECT((hold() == 0.0 && card.holdField()->text() == "0 %" && soft->isChecked() && !sharp->isChecked()), "Soft takes the press out");
+    card.holdField()->setText("40");
+    EXPECT((hold() == 0.4 && !soft->isChecked() && !sharp->isChecked()), "a share between is typed in per cent, and is neither");
+    sharp->click();
+    EXPECT((hold() == 1.0 && sharp->isChecked()), "and Sharp presses them all the way again");
     EXPECT_NEAR((w.window.session().editor().shapes()[front].length(rect.top())), (216.0), "24 pleats 3 cm deep on 72 cm are 216 cm of cloth");
-    card.hipDownField()->setText("18 cm");
-    EXPECT(card.problem().contains("set Hip down to 0 cm"), "a hip line presses them shut below it: it is said, with what to set");
-    card.hipDownField()->setText("0 cm");
-    EXPECT(card.problem().isEmpty(), "and without it they open again");
 
     QKeyEvent enter(QEvent::KeyPress, Qt::Key_Return, Qt::NoModifier);
-    QApplication::sendEvent(card.opensField(), &enter);
-    EXPECT(!card.isVisible(), "Enter in the opening keeps them");
-    // On the table the cloth a pleat hides narrows towards the side across: four fifths of the way across it,
-    // near the pleated edge it is still hidden, and near the hem it shows.
-    settle(w);
-    const QImage picture = table->grab().toImage();
-    const Pattern& pattern = w.window.session().editor().shapes()[front];
-    const auto onScreen = [&](Vec2 at) { return (table->toScreen(at) * picture.devicePixelRatio()).toPoint(); };
-    const auto seen = std::ranges::find_if(pattern.pleats, [&](const Pleat& pleat) {
-        return picture.rect().contains(onScreen(pleat.start)) && picture.rect().contains(onScreen(pleat.farEnd));
-    });
-    REQUIRE(seen != pattern.pleats.end());
-    const PleatLines lines = linesOf(*seen);
-    const auto lightness = [&](double down) {
-        const Vec2 fold = lines.fold[0] + (lines.fold[2] - lines.fold[0]) * down, laidOn = lines.laidOn[0] + (lines.laidOn[2] - lines.laidOn[0]) * down;
-        return picture.pixelColor(onScreen(fold + (laidOn - fold) * 0.8)).lightness();
-    };
-    EXPECT(lightness(0.9) > lightness(0.25) + 5, "the darker cloth narrows towards the hem");
-    w.window.shelf()->undo()->trigger();
-    EXPECT_NEAR((w.window.session().editor().shapes()[front].length(rect.top())), (72.0), "one undo takes the pleats and their numbers back");
+    QApplication::sendEvent(card.holdField(), &enter);
+    EXPECT(!card.isVisible(), "Enter in the number keeps them");
 }
 
 TEST_CASE("the Pleats tool pleats the edge clicked; its card on the table sets them, Enter keeps them in one undo step, Esc takes them back", "[qt]")

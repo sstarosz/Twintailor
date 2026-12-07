@@ -201,30 +201,25 @@ length. With no edge selected, Measure is the tape for the body (above).
   the cloth while the panel is selected, to see whether it sits on the hips. The pleats grow shallower down to it,
   where the panel is that wide, and stay so to the hem; their lines bend there. A front 33 cm at the
   waist with 12 pleats 3 cm deep, 18 cm down and 45 cm wide there: each pleat hides (105 - 45) / 12 =
-  5 cm there, 2.5 cm deep. With a hip line the pleats are pressed in 3D: shut from the waist to the
-  hem, the cloth under each face lying against it, and they stay so as the cloth moves. In the 3D
+  5 cm there, 2.5 cm deep. In 3D pleats are sewn shut from the
+  waist down to the hip line, or 3 cm with none, the cloth under each face lying against it. Below that
+  every layer is cloth of its own: a pressed pleat hangs shut and opens where the body is wider.
+  The card's third row, **Folds**, says how firmly they are pressed: **Sharp**, **Soft** (nothing holds them
+  shut), or a share between in per cent. Pleats with no hip line are held shut much more lightly, so that
+  they open over the hips: start such a skirt with **Wrap** 360 degrees, its top by the band.
+  In the 3D
   view and an exported file each fold stands over the cloth beside it by the pleat's layers; at the
-  waist the pleats lie flat, sewn into the band, and stand out fully 2 cm below it. In the 3D view the
-  cloth a pressed pleat hides turns round at the fold and lies flat a layer behind the face, turns
-  round again at the inner fold and lies flat a layer further back, and goes forward to where the
-  cloth comes out: seen from below the hem or from inside, each pleat is two flat layers under the
-  face, joined by round turns, as a pressed wool skirt's are. In an exported file it stands in the
-  fold instead, from the fold down to the cloth that comes out under it, so that the skirt has no gap
-  there. Grey is the cloth's outside in 3D, blue its
+  waist the pleats lie flat, sewn into the band, and stand out fully 2 cm below it. Seen from below
+  the hem or from inside, each pleat is two layers under the face, joined by round turns, as a pressed wool
+  skirt's are. In an exported file the cloth sewn shut stands in the fold instead, from the fold down to the
+  cloth that comes out under it, so that the skirt has no gap there. Grey is the cloth's outside in 3D, blue its
   inside. At least 1 cm of cloth shows between two
   folds, at the edge and at the hip line, and a pleat is at least 0.5 cm deep: closer folds would make
   the cloth too fine to drape. A change that would break the pleats is not made; the help line says
   why and, where the depth can mend it, which depths fit: 12 box pleats on the sample's 36 cm front
-  with its hip line fit only 0.9 to 1 cm deep. With none
-  (0 cm down) a pleated panel starts with its pleats pressed flat at the pleated edge, opening evenly
-  until they lie flat at the side across, and then falls as it will.
-  The card's third row, **or opens**, is the other way to a skirt: pleats with no hip line that are pressed
-  shut at the pleated edge and open below it, quickly over the hips and by all the degrees you set at the side
-  across. In 3D each hangs as a sharp Z fold, and every layer is held where the pleated edge is sewn: a seam
-  there takes only what shows, and the table draws it on across the folded cloth. On the table the darker cloth
-  they hide narrows towards the side across, with the angle written there. Such a panel, and the panels sewn to
-  it, have particles 1.2 cm apart unless you give one a **Particles** number of its own. With 0 degrees the
-  pleats are as above.
+  with its hip line fit only 0.9 to 1 cm deep. On the table folds are lime, and a seam on the pleated edge,
+  which sews only what shows, is drawn on across the folded cloth. A pleated panel, and the panels sewn to
+  it, have particles 1.2 cm apart unless you give one a smaller **Particles** number of its own.
   The Pleated skirt sample (File > Samples) is made this way: a front and a back, each half the
   waist with 12 knife pleats 3 cm deep, fitted to 110 cm hips 14 cm down, sewn at the sides, and one
   waistband sewn to both tops. The front at the wearer's left side is a piece of its own for red

@@ -186,14 +186,12 @@ std::vector<EdgeSpan> foldedAway(const Pattern& pattern, const Edge& edge) {
         double wide = length(pleat.end - pleat.start);
         if (wide < outline::tolerance) continue;
         const Vec2 along = normalized(pleat.end - pleat.start);
-        // One that opens lays cloth over itself at the side across only if it is still folded back there.
-        const bool openAcross = 180.0 - pleat.opens < foldedBackFrom;
         // Where a later layer shaped the side across, as a curved or slanted hem, the stretch between
         // where the pleat's outer lines end on it.
         // A piece of a trued hem lies wholly between them.
         if (!straight || std::abs(cross(normalized(b - a), along)) > 1e-6) {
             // A side runs down the panel, as a cut through a pleat does; a hem runs across the pleats.
-            if (openAcross || std::abs(dot(b - a, along)) < std::abs(cross(b - a, along))) continue;
+            if (std::abs(dot(b - a, along)) < std::abs(cross(b - a, along))) continue;
             const double farWide = dot(pleat.farEnd - pleat.farStart, along);
             const auto between = [&](Vec2 p) { return dot(p - pleat.farStart, along) > -1e-5 && dot(p - pleat.farStart, along) < farWide + 1e-5; };
             if (onIt(pleat.farStart) && onIt(pleat.farEnd)) {
@@ -209,7 +207,7 @@ std::vector<EdgeSpan> foldedAway(const Pattern& pattern, const Edge& edge) {
         const double height = cross(along, a - pleat.start);
         const auto level = [&](Vec2 p) { return std::abs(height - cross(along, p - pleat.start)) < 1e-5; };
         const bool onTheEdge = level(pleat.start), across = level(pleat.farStart) && level(pleat.farEnd);
-        if (!onTheEdge && (!across || openAcross)) continue;
+        if (!onTheEdge && !across) continue;
         const Vec2 origin = onTheEdge ? pleat.start : pleat.farStart;
         const double atA = dot(a - origin, along), atB = dot(b - origin, along);
         if (!onTheEdge) wide = length(pleat.farEnd - pleat.farStart);

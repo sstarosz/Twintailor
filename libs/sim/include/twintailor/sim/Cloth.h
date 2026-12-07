@@ -193,6 +193,15 @@ private:
         double behind = 0.0;
         double shown = 1.0;  // `behind` times this as the cloth is shown (positions()): see Cloth::show
     };
+    // A particle in a layer folded under a pleat, which is cloth of its own: the cloth over it (`under.under`, shared
+    // out as `under.share`) and how far behind that it lies (`under.behind`). It never comes in front of that, while it
+    // is still within `near` of its place there. Where the cloth comes out from under a fold it is also drawn back
+    // there, as firmly as `press` says: Pleats::hold, a tenth of it for a pleat with no hip line.
+    struct Layer {
+        Hidden under;
+        double near = 0.0;
+        double press = 0.0;
+    };
     // A link from a particle to one hidden in a pressed pleat (an index of hiddenIn_),
     // measured to where that is in the face it follows: what puts it right moves the
     // face too, so the pleat carries what hangs from it.
@@ -242,6 +251,7 @@ private:
     void share(std::vector<Link>& links, double compliance, double stepSquared) const;
     void solve(const std::vector<Link>& links);
     void solve(const std::vector<Hinge>& hinges);  // turns each crease's two sides towards its angle
+    void keepBehind();   // each layer of layers_ behind the cloth over it
     void findFacing();   // facing_ from at_
     void pressPleats();  // what is hidden in pressed pleats goes under its face; and findFacing
     void show();         // positions_ from at_ and facing_, with the pressed layers as thick as they show
@@ -291,6 +301,7 @@ private:
     std::vector<Vec2> flat_;         // where it is in its panel's flat pattern
     std::vector<Vec2> worn_;         // where it is in the pattern with its pressed pleats folded
     std::vector<char> hidden_;       // it is hidden in a pressed pleat
+    std::vector<char> pressedUnder_; // it is folded under in a pleat
     std::vector<char> alone_;        // cloth against cloth passes it by (a stitch holds it, or its panel is left out)
     std::vector<uint8_t> draped_;    // one: it keeps its weight and friction while seams are drawn closed
 
@@ -306,15 +317,10 @@ private:
     std::vector<Link> layeredFolds_;        // folds of cloth with a pressed pleat under it, which bend as its layers do
     // As it is shown: how far each particle stands out over the pressed layers under it (along its
     // triangles' normals), the triangles over pressed pleats, and which way each particle faces there.
-    // A particle hidden in a pleat that opens, and what it is shown folded between (PanelMesh::InTheFold).
-    struct Zigzag {
-        uint32_t point = 0;
-        std::array<uint32_t, 2> fold{}, out{};
-        double foldShare = 0.0, outShare = 0.0, deep = 0.0, depth = 0.0, side = 1.0, layer = 0.0;
-    };
-    std::vector<Zigzag> zigzags_;
-    std::vector<std::uint8_t> opens_;    // per panel: whether it has pleats that open
-    std::vector<std::uint8_t> lyingOn_;  // where a pleat that opens is shut, the particle that lies on its fold's
+    std::vector<std::uint8_t> pleated_;  // per panel: whether it has pleats
+    // The layers folded under pleats where they are not sewn shut: each such point and the cloth over it with the
+    // pleat shut, which it lies behind (keepBehind).
+    std::vector<Layer> layers_;
     std::vector<double> lift_;
     std::vector<std::array<uint32_t, 3>> shownFaces_;
     std::vector<Vec3> facing_;

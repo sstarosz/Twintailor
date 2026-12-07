@@ -433,12 +433,12 @@ TEST_CASE("cloth hidden in a pressed pleat is drawn where the cloth has it, sunk
     EXPECT(where, "each hidden point drawn where the cloth has it");
 }
 
-TEST_CASE("what a pleat that opens hides is lit by its own triangles, so that the edge of its fold is sharp")
+TEST_CASE("what a pleat hides is lit by its own triangles, so that the edge of its fold is sharp")
 {
     Document doc;
     const PanelId panel = doc.add(Panel{.name = "skirt"});
     const OpRef<Rect> rect = doc.add(panel, Rect{.width = 24_cm, .height = 20_cm});
-    doc.add(panel, Pleats{.edge = rect.top(), .count = 2, .depth = 3_cm, .opens = 80_deg});
+    doc.add(panel, Pleats{.edge = rect.top(), .count = 2, .depth = 3_cm});
     doc.arrange(panel, Arrangement{.placed = true, .at = {0, 100, 0}});
     session::Session session(doc, session::Threading::OneStepPerAdvance);
     session.update();
@@ -447,13 +447,14 @@ TEST_CASE("what a pleat that opens hides is lit by its own triangles, so that th
     const sim::PanelMesh& mesh = session.shownMesh().panels[0];
     const Surface& face = scene.surfaces[0];
     const Surface& hidden = scene.surfaces[1];
-    // A particle on a fold belongs to the face and to what is folded back under it.
-    int turned = 0;
-    for (const sim::PanelMesh::InTheFold& in : mesh.inTheFolds) {
-        const Point a = face.normals[in.fold[0]], b = hidden.normals[in.fold[0]];
-        if (a.x * b.x + a.y * b.y + a.z * b.z < 0.0F) ++turned;
-    }
-    EXPECT(turned > 0, "at a fold the two are lit from opposite sides, not as one rounded surface");
+    // The panel faces +z. A particle on a visible fold belongs to the face and to what is folded back under it.
+    bool flat = true;
+    int turnedBack = 0;
+    for (const sim::PanelMesh::InTheFold& in : mesh.inTheFolds) flat = flat && face.normals[in.fold[0]].z > 0.99F;
+    for (std::size_t i = 0; i < mesh.points.size(); ++i)
+        if (mesh.pressedIn[i] && hidden.normals[i].z < -0.9F) ++turnedBack;
+    EXPECT(flat, "at a fold the face is lit as flat as it is, not rounded into what is under it");
+    EXPECT(turnedBack > 0, "and the layer folded back is lit from the other side");
 }
 
 // #307
@@ -567,6 +568,7 @@ TEST_CASE("the hip line of pleats is drawn on the cloth of its selected panel, a
         const OpRef<Rect> rect = doc.add(panel, Rect{.width = 24_cm, .height = 20_cm});
         doc.add(panel, Pleats{.edge = rect.top(), .count = 2, .depth = 3_cm, .hipDown = Expr(hipDown), .hipWidth = 30_cm});
         doc.arrange(panel, Arrangement{.placed = true, .at = {0, 100, 0}});
+        doc.setParticleDistance(panel, 1.0);  // particles along the sides at the hip line
         return std::pair{doc, panel};
     };
     const auto [doc, panel] = skirt(8.0);

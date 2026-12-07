@@ -508,18 +508,11 @@ void TableView::paintPleats(QPainter& p, const Pattern& pattern, const QPolygonF
         inside.addPolygon(outline);
         p.setClipPath(inside);
     }
-    // The cloth each pleat hides, darker: from its visible fold to where that is laid on. Of a pleat that
-    // opens it narrows towards the side across, by as much as its folds turn less there.
+    // The cloth each pleat hides, darker: from its visible fold to where that is laid on.
     p.setPen(Qt::NoPen);
     p.setBrush(QColor(0, 0, 0, 105));
     for (const Pleat& pleat : pattern.pleats) {
         const PleatLines lines = linesOf(pleat);
-        if (pleat.opens > 0.0) {
-            const Vec2 far = lines.fold[2] + (lines.laidOn[2] - lines.fold[2]) * (1.0 - pleat.opens / 180.0);
-            const std::array<QPointF, 4> hidden{toScreen(lines.fold[0]), toScreen(lines.fold[2]), toScreen(far), toScreen(lines.laidOn[0])};
-            p.drawPolygon(hidden.data(), static_cast<int>(hidden.size()));
-            continue;
-        }
         const std::array<QPointF, 6> hidden{toScreen(lines.fold[0]),   toScreen(lines.fold[1]),   toScreen(lines.fold[2]),
                                             toScreen(lines.laidOn[2]), toScreen(lines.laidOn[1]), toScreen(lines.laidOn[0])};
         p.drawPolygon(hidden.data(), static_cast<int>(hidden.size()));
@@ -534,22 +527,6 @@ void TableView::paintPleats(QPainter& p, const Pattern& pattern, const QPolygonF
         const QPointF left = line.p1().x() <= line.p2().x() ? line.p1() : line.p2();
         p.setPen(theme::formula);
         p.drawText(left + QPointF(8.0, -6.0 - metrics.descent()), text);
-    }
-    // How far they open, once for each layer of pleats, in the middle of the side across.
-    std::vector<OpId> told;
-    for (const Pleat& first : pattern.pleats) {
-        if (first.opens <= 0.0 || std::ranges::contains(told, first.layer)) continue;
-        told.push_back(first.layer);
-        Vec2 sum{};
-        double count = 0.0;
-        for (const Pleat& pleat : pattern.pleats)
-            if (pleat.layer == first.layer) sum = sum + pleat.farStart + pleat.farEnd, count += 2.0;
-        const QString text = QString::fromStdString("opens " + formatValue(first.opens, Unit::Angle));
-        const QFontMetricsF metrics(p.font());
-        const QPointF at = toScreen(sum * (1.0 / count)) + QPointF(-metrics.horizontalAdvance(text) / 2.0, -6.0 - metrics.descent());
-        p.fillRect(metrics.boundingRect(text).translated(at).adjusted(-4.0, -1.0, 4.0, 1.0), theme::panel);
-        p.setPen(theme::formula);
-        p.drawText(at, text);
     }
     p.setPen(Qt::NoPen);
     p.setBrush(Qt::NoBrush);

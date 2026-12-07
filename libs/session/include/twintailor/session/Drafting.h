@@ -356,7 +356,7 @@ struct Outcome {
         FieldId depth;
         FieldId hipDown;        // how far down the hip line is, and how wide the panel is there
         FieldId hipWidth;
-        FieldId opens;          // how far their folds open towards the other side
+        FieldId hold;           // how firmly their folds stay pressed
     };
     std::optional<PleatsField> setPleats{};
 };

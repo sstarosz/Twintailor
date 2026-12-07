@@ -289,7 +289,7 @@ TEST_CASE("a pleated panel whose hem is cut on a slant after its pleats is laid 
     EXPECT(cut < uncut + 0.02, "cut on a slant after its pleats, no face is stretched more than in the uncut panel");
 }
 
-TEST_CASE("a pleated panel is laid with its pleats pressed at the pleated edge and opening to lie flat at the side across")
+TEST_CASE("every pleat is laid pressed all the way down, with no hip line too")
 {
     Document doc;
     const PanelId panel = doc.add(Panel{.name = "skirt", .at = {30, 50}});
@@ -298,32 +298,23 @@ TEST_CASE("a pleated panel is laid with its pleats pressed at the pleated edge a
     const ClothMesh cloth = meshOf(doc, evaluate(doc), {.particleDistance = 1_cm});
     const PanelMesh& mesh = cloth.panels[0];
     const Placement placed = arranged(doc, cloth);
-    // How wide the panel is at a height of the flat panel, and whether every particle there is at the face.
+    // How wide the panel is at a height of the flat panel.
     const auto across = [&](double y) {
         double low = 1e9, high = -1e9;
-        bool flat = true;
         for (std::size_t i = 0; i < placed[0].size(); ++i)
-            if (std::abs(mesh.points[i].y - y) < 1e-9) {
-                low = std::min(low, placed[0][i].x);
-                high = std::max(high, placed[0][i].x);
-                flat = flat && std::abs(placed[0][i].z - unarrangedDistance) < 1e-9;
-            }
-        return std::pair{high - low, flat};
+            if (std::abs(mesh.points[i].y - y) < 1e-9) low = std::min(low, placed[0][i].x), high = std::max(high, placed[0][i].x);
+        return high - low;
     };
     bool behind = true, faces = true;
     for (std::size_t i = 0; i < placed[0].size(); ++i) {
         const Vec2 flat = mesh.points[i];
         const bool hidden = (flat.x > 12.0 + 1e-9 && flat.x < 18.0 - 1e-9) || (flat.x > -6.0 + 1e-9 && flat.x < 0.0 - 1e-9);
-        if (hidden && flat.y > 1e-9) behind = behind && placed[0][i].z < unarrangedDistance - 1e-6;
+        if (hidden) behind = behind && placed[0][i].z < unarrangedDistance - 1e-6;
         if (!hidden) faces = faces && std::abs(placed[0][i].z - unarrangedDistance) < 1e-9;
     }
-    const auto [top, pressed] = across(20.0);
-    const auto [bottom, flatAcross] = across(0.0);
-    EXPECT_NEAR((top), (24.0), "at the pleated edge 36 cm of cloth with two pleats 3 cm deep is 24 cm wide, as worn");
-    EXPECT((!pressed), "its pleats' cloth is behind the face there");
-    EXPECT_NEAR((bottom), (36.0), "at the side across the pleats are open: it is as wide as the cloth");
-    EXPECT((flatAcross), "and flat");
-    EXPECT(behind, "in between, each pleat's cloth stands behind the face");
+    EXPECT_NEAR((across(20.0)), (24.0), "at the pleated edge 36 cm of cloth with two pleats 3 cm deep is 24 cm wide, as worn");
+    EXPECT_NEAR((across(0.0)), (24.0), "and as wide at the side across");
+    EXPECT(behind, "each pleat's cloth is behind the face all the way down");
     EXPECT(faces, "the faces between the pleats are where the panel stands");
 }
 
@@ -463,13 +454,13 @@ TEST_CASE("a panel with creases that open is laid narrow where they are shut and
 }
 
 // #304
-TEST_CASE("a skirt of pleats that open is laid with its pleats open and the cloth that shows not stretched")
+TEST_CASE("a skirt of pleats with no hip line is laid shut where it is sewn and wider towards the hem, the cloth that shows not stretched")
 {
-    // 72 x 45 cm with 24 pleats 3 cm deep that open 80 degrees, wrapped round a hem of about 150 cm.
+    // 72 x 45 cm with 24 pleats 3 cm deep, wrapped round a hem of about 150 cm.
     Document doc;
     const PanelId panel = doc.add(Panel{.name = "skirt"});
     const OpRef<Rect> rect = doc.add(panel, Rect{.width = 72_cm, .height = 45_cm});
-    doc.add(panel, Pleats{.edge = rect.top(), .count = 24, .depth = 3_cm, .opens = 80_deg});
+    doc.add(panel, Pleats{.edge = rect.top(), .count = 24, .depth = 3_cm});
     doc.arrange(panel, Arrangement{.placed = true, .at = {0, 80, 150.0 / (2 * std::numbers::pi)}, .wrap = 360});
     for (const double distance : {2.0, 1.0}) {
         const ClothMesh cloth = meshOf(doc, evaluate(doc), {.particleDistance = distance});
@@ -484,7 +475,7 @@ TEST_CASE("a skirt of pleats that open is laid with its pleats open and the clot
                 longest = std::max(longest, now / flat), shortest = std::min(shortest, now / flat);
                 sum += flat, laid += now;
             }
-        std::printf("      pleats that open, laid, particles %.0f cm apart: sides %.2f to %.2f of their length, all together %.3f\n", distance, shortest, longest, laid / sum);
+        std::printf("      pleats with no hip line, laid, particles %.0f cm apart: sides %.2f to %.2f of their length, all together %.3f\n", distance, shortest, longest, laid / sum);
         EXPECT((longest < 1.25 && shortest > 0.95), "no side of the cloth that shows starts much longer or shorter than it is: only the bend round the body");
         EXPECT(std::abs(laid / sum - 1.0) < 0.05, "and all together they are as long as the cloth");
     }

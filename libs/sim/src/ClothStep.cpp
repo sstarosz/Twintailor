@@ -124,6 +124,41 @@ void Cloth::solve(const std::vector<Tie>& ties, const std::vector<Hidden>& faces
     }
 }
 
+// Each layer folded under a pleat that has come nearer the front than it lies is put back behind the cloth over it,
+// along that cloth's normal. A pleat opens by its layers sliding apart, which this leaves free, as it does a layer
+// that falls further behind; one opened out from under the cloth is let be. A pressed pleat also remembers being shut:
+// where its cloth comes out from under the fold is drawn back there, a little each pass, so that it hangs shut and
+// still opens over what is wider than it. Each correction is shared with the corners of the cloth over the layer, by
+// their lightness and their share.
+void Cloth::keepBehind() {
+    // cm: a layer found on the wrong side comes round over several passes: 0.2 mm each in a thin cloth, far less in a
+    // thick one, whose layers lie further apart and would never come to rest.
+    const double thick = std::max(thickness_, 0.1), mostPerPass = 0.0002 / (thick * thick);
+    constexpr double pressedAgain = 0.003;   // of the way back, each pass, at Layer::press 1
+    for (const Layer& layer : layers_) {
+        const Hidden& under = layer.under;
+        const Vec3 a = at_[under.under[0]], b = at_[under.under[1]], c = at_[under.under[2]];
+        Vec3 normal = cross(b - a, c - a);
+        const double size = length(normal);
+        if (size < 1e-9) continue;
+        normal = normal * (1.0 / size);
+        const std::array<uint32_t, 4> who{under.particle, under.under[0], under.under[1], under.under[2]};
+        const std::array<double, 4> how{1.0, -under.share[0], -under.share[1], -under.share[2]};
+        double whole = 0.0;
+        for (std::size_t k = 0; k < 4; ++k) whole += how[k] * how[k] * lightness_[who[k]];
+        if (whole < 1e-12) continue;
+        const auto putBack = [&](const Vec3& wrong) {
+            for (std::size_t k = 0; k < 4; ++k) at_[who[k]] = at_[who[k]] - wrong * (how[k] * lightness_[who[k]] / whole);
+        };
+        const Vec3 off = at_[under.particle] - underFace(under);
+        if (layer.press > 0.0) putBack((off - normal * under.behind) * (pressedAgain * layer.press));
+        const double out = dot(off, normal);
+        const Vec3 aside = off - normal * out;
+        if (dot(aside, aside) > layer.near * layer.near || out <= under.behind) continue;
+        putBack(normal * std::min(out - under.behind, mostPerPass));
+    }
+}
+
 // A panel put under the floor goes up, as a whole and at rest, to stand on it.
 // Seams it was lifted away from are drawn closed again.
 void Cloth::liftPlacedPanels(double floor) {
@@ -221,6 +256,7 @@ void Cloth::step(const Body& body) {
             solve(edges_);
             solve(edgeTies_, hiddenIn_, behaviour_.stretch / (h * h));
             solve(shutTies_, shutAgainst_, behaviour_.stretch / (h * h));
+            keepBehind();
             if (pass == 0) {
                 solve(folds_);
                 solve(layeredFolds_);

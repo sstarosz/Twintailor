@@ -28,7 +28,7 @@ PleatsCard::PleatsCard(QWidget* parent) : QFrame(parent) {
         "#pleatsCard { background: transparent; }"
         "#pleatsCaption { color: %3; }"
         "#pleatsHipCaption { color: %9; padding: 0 4px; }"
-        "#pleatsOpensCaption { color: %3; padding: 0 4px; }"
+        "#pleatsFoldsCaption { color: %3; padding: 0 4px; }"
         "#pleatsCard QFrame#pleatsNumber { background: %4; border: 1px solid %6; border-radius: 6px; }"
         "#pleatsNumber QLineEdit { background: transparent; color: %5; border: 0; padding: 5px 2px 5px 8px; font-size: 15px; font-weight: 500; selection-background-color: %6; selection-color: %4; }"
         "#pleatsNumber QLabel { color: %3; padding-right: 8px; }"
@@ -124,16 +124,32 @@ PleatsCard::PleatsCard(QWidget* parent) : QFrame(parent) {
     hipWidth_ = number(hips, Unit::Length, "wide folded", "pleatsHipWidth",
                        "How wide the panel is at the hip line with its pleats folded: for a skirt of two panels, half the hips.");
     column->addLayout(hips);
-    auto* opening = new QHBoxLayout;
-    opening->setSpacing(6);
-    auto* opensCaption = new QLabel("or opens", this);  // instead of a hip line, not with one
-    opensCaption->setObjectName("pleatsOpensCaption");
-    opening->addWidget(opensCaption);
-    opens_ = number(opening, Unit::Angle, "less at the far side", "pleatsOpens",
-                    "How much less the folds turn at the side across than at the pleated edge: pressed shut at a skirt's waist and open "
-                    "towards its hem. 80° is a good start.\n0°: pressed the same all the way. Goes with no hip line (0 cm down).");
-    opening->addStretch(1);
-    column->addLayout(opening);
+    auto* folds = new QHBoxLayout;
+    folds->setSpacing(6);
+    auto* foldsCaption = new QLabel("Folds", this);
+    foldsCaption->setObjectName("pleatsFoldsCaption");
+    folds->addWidget(foldsCaption);
+    // Sharp and Soft are the two ends of the number beside them.
+    const auto pressed = [&](const char* text, const char* name, const char* share, const char* tip) {
+        auto* button = new QToolButton(this);
+        button->setObjectName(name);
+        button->setText(text);
+        button->setCheckable(true);
+        button->setFocusPolicy(Qt::ClickFocus);
+        button->setToolTip(tip);
+        connect(button, &QToolButton::clicked, this, [this, share] {
+            hold_->setText(share);
+            showHold(share);
+        });
+        folds->addWidget(button);
+        return button;
+    };
+    sharp_ = pressed("Sharp", "pleatsSharp", "100 %", "Pressed folds, with a crisp edge");
+    soft_ = pressed("Soft", "pleatsSoft", "0 %", "Folds that are not pressed, and fall round");
+    hold_ = number(folds, Unit::Fraction, "pressed", "pleatsHold",
+                   "How firmly the folds stay pressed below where they are sewn shut: 100 % sharp, 0 % soft.\n"
+                   "Press on the number and pull sideways to change it.");
+    column->addLayout(folds);
     problem_ = new QLabel(this);
     problem_->setObjectName("pleatsProblem");
     problem_->setAlignment(Qt::AlignHCenter);
@@ -153,8 +169,9 @@ PleatsCard::PleatsCard(QWidget* parent) : QFrame(parent) {
     connect(hipWidth_, &QLineEdit::textChanged, this, [this](const QString& text) {
         if (what_) emit edited(what_->hipWidth, text);
     });
-    connect(opens_, &QLineEdit::textChanged, this, [this](const QString& text) {
-        if (what_) emit edited(what_->opens, text);
+    connect(hold_, &QLineEdit::textChanged, this, [this](const QString& text) {
+        showHold(text);
+        if (what_) emit edited(what_->hold, text);
     });
     connect(apply_, &QToolButton::clicked, this, &PleatsCard::keep);
     connect(cancel_, &QToolButton::clicked, this, &PleatsCard::cancel);
@@ -169,16 +186,17 @@ void PleatsCard::open(const session::Outcome::PleatsField& what, const Shown& sh
         const QSignalBlocker quietDepth(depth_);
         const QSignalBlocker quietHipDown(hipDown_);
         const QSignalBlocker quietHipWidth(hipWidth_);
-        const QSignalBlocker quietOpens(opens_);
+        const QSignalBlocker quietHold(hold_);
         count_->setText(shown.count);
         depth_->setText(shown.depth);
         hipDown_->setText(shown.hipDown);
         hipWidth_->setText(shown.hipWidth);
-        opens_->setText(shown.opens);
+        hold_->setText(shown.hold);
     }
     kindButton(Pleats::Kind::TowardsEnd)->setText(shown.towardsEnd);
     kindButton(Pleats::Kind::TowardsStart)->setText(shown.towardsStart);
     showKind(shown.kind);
+    showHold(shown.hold);
     showProblem({});
     adjustSize();
     show();
@@ -203,6 +221,15 @@ QString PleatsCard::problem() const { return problem_->text(); }
 
 void PleatsCard::showKind(Pleats::Kind kind) const { kindButton(kind)->setChecked(true); }
 
+void PleatsCard::showHold(const QString& text) const {
+    QString number = text;
+    number.remove('%');
+    bool is = false;
+    const double percent = number.trimmed().toDouble(&is);
+    sharp_->setChecked(is && percent >= 100.0);
+    soft_->setChecked(is && percent <= 0.0);
+}
+
 void PleatsCard::keep() {
     if (!what_ || !problem_->text().isEmpty()) return;  // what is typed does not work yet: it stays
     if (parentWidget()) parentWidget()->setFocus();
@@ -226,7 +253,7 @@ void PleatsCard::cancel() {
 void PleatsCard::wheelEvent(QWheelEvent* event) { event->accept(); }
 
 bool PleatsCard::eventFilter(QObject* watched, QEvent* event) {
-    const bool aField = watched == count_ || watched == depth_ || watched == hipDown_ || watched == hipWidth_ || watched == opens_;
+    const bool aField = watched == count_ || watched == depth_ || watched == hipDown_ || watched == hipWidth_ || watched == hold_;
     // Enter and Escape are the card's, not the field's: the field would close itself.
     if (aField && event->type() == QEvent::KeyPress) {
         const int key = static_cast<QKeyEvent*>(event)->key();

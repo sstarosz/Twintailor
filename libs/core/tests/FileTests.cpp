@@ -448,29 +448,34 @@ TEST_CASE("a crease survives saving and opening, with its angle, its hold and it
 }
 
 // #304
-TEST_CASE("pleats that open survive saving and opening, and pleats saved without an opening do not open")
+TEST_CASE("how firmly pleats are pressed survives saving and opening, and pleats saved without it are held fully")
 {
     Document doc;
     const PanelId panel = doc.add(Panel{.name = "skirt"});
     const OpRef<Rect> rect = doc.add(panel, Rect{.width = 24_cm, .height = 20_cm});
-    const OpRef<Pleats> pleats = doc.add(panel, Pleats{.edge = rect.top(), .count = 2, .depth = 3_cm, .opens = 80_deg});
+    const OpRef<Pleats> pleats = doc.add(panel, Pleats{.edge = rect.top(), .count = 2, .depth = 3_cm, .hold = 0.25});
     const std::string text = toText(doc);
     const std::variant<SavedScene, FileError> read = fromText(text);
     REQUIRE(std::holds_alternative<SavedScene>(read));
     const Document& again = std::get<SavedScene>(read).document;
     EXPECT((toText(again) == text), "it writes the same text again");
-    EXPECT((asNumber(again.get(pleats).opens) == 80.0), "and the pleats open as much");
+    EXPECT((asNumber(again.get(pleats).hold) == 0.25), "and the pleats are pressed as much");
 
+    // The Pleats line with another fifth value, or with none.
     const std::string::size_type pleatsLine = text.find(" Pleats ");
     const std::string::size_type lineEnd = text.find('\n', pleatsLine);
-    std::string without = text.substr(pleatsLine, lineEnd - pleatsLine);
-    without.replace(without.find(" 5 "), 3, " 4 ");
-    without.erase(without.find(" n 80"), 5);
-    std::string older = text;
-    older.replace(pleatsLine, lineEnd - pleatsLine, without);
-    const std::variant<SavedScene, FileError> back = fromText(older);
-    REQUIRE(std::holds_alternative<SavedScene>(back));
-    EXPECT((asNumber(std::get<SavedScene>(back).document.get(pleats).opens) == 0.0), "pleats saved without an opening do not open");
+    const auto saved = [&](std::string_view count, std::string_view fifth) {
+        std::string line = text.substr(pleatsLine, lineEnd - pleatsLine);
+        line.replace(line.find(" 5 "), 3, count);
+        line.replace(line.find(" n 0.25"), 7, fifth);
+        std::string whole = text;
+        whole.replace(pleatsLine, lineEnd - pleatsLine, line);
+        return fromText(whole);
+    };
+    for (const std::variant<SavedScene, FileError>& back : {saved(" 4 ", ""), saved(" 5 ", " n 80")}) {
+        REQUIRE(std::holds_alternative<SavedScene>(back));
+        EXPECT((asNumber(std::get<SavedScene>(back).document.get(pleats).hold) == 1.0), "saved without it, or with an angle in its place, they are held fully");
+    }
 }
 
 TEST_CASE("a set length survives saving and opening, with what it keeps")
@@ -665,12 +670,12 @@ end
 )file";
 
 // A text of an earlier version as it is written today, but for its seams, whose lines are written anew (see
-// "a seam of version 2 opens as one whole edge to another"). Pleats are written with their opening, which pleats
-// saved earlier have none of.
+// "a seam of version 2 opens as one whole edge to another"). Pleats are written with how firmly they are pressed,
+// which pleats saved earlier do not say.
 std::string today(std::string_view text) {
     std::string now = "twintailor 3" + std::string(text.substr(text.find('\n'))) + "end\n";
     constexpr std::string_view pleats = "Pleats 1 4 n 2 n 3 n 8 n 30";
-    if (const std::size_t at = now.find(pleats); at != std::string::npos) now.replace(at, pleats.size(), "Pleats 1 5 n 2 n 3 n 8 n 30 n 0");
+    if (const std::size_t at = now.find(pleats); at != std::string::npos) now.replace(at, pleats.size(), "Pleats 1 5 n 2 n 3 n 8 n 30 n 1");
     return now;
 }
 // The text without its seam lines.

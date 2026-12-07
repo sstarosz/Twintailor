@@ -497,12 +497,12 @@ TEST_CASE("a panel with upright creases is meshed in rows and columns, so that i
 }
 
 // #304
-TEST_CASE("pleats that open are meshed in rows and columns, no coarser than 1.2 cm unless the panel has a particle distance of its own")
+TEST_CASE("pleats with no hip line are meshed in rows and columns, no coarser than 1.2 cm unless the panel has a particle distance of its own")
 {
     Document doc;
     const PanelId panel = doc.add(Panel{.name = "skirt"});
     const OpRef<Rect> rect = doc.add(panel, Rect{.width = 12_cm, .height = 30_cm});
-    doc.add(panel, Pleats{.edge = rect.top(), .count = 4, .depth = 3_cm, .opens = 80_deg});
+    doc.add(panel, Pleats{.edge = rect.top(), .count = 4, .depth = 3_cm});
     const auto rows = [&] {
         const ClothMesh cloth = meshOf(doc, evaluate(doc), {.particleDistance = 2_cm});
         std::set<long long> heights;
@@ -522,31 +522,32 @@ TEST_CASE("pleats that open are meshed in rows and columns, no coarser than 1.2 
 }
 
 // #304
-TEST_CASE("pleats that open stay pleats, with no hinges, and the cloth each hides is shown folded in a Z in it, whichever edge they are on")
+TEST_CASE("pleats stay pleats, with no hinges, and only what they hide where they are sewn shut stands in its fold, whichever edge they are on")
 {
-    const auto folded = [](const PanelMesh& mesh) {
-        std::size_t hidden = 0;
-        for (const auto& pleat : mesh.pressedIn)
-            if (pleat) ++hidden;
-        return hidden > 0 && mesh.inTheFolds.size() == hidden &&
-               std::ranges::all_of(mesh.inTheFolds, [](const PanelMesh::InTheFold& in) { return std::abs(in.depth - 3.0) < 1e-9 && std::abs(std::abs(in.side) - 1.0) < 1e-9; });
+    // Sewn shut 3 cm down from the pleated edge, which is at the top or at the bottom of a 30 cm panel.
+    const auto folded = [](const PanelMesh& mesh, double edge) {
+        std::size_t sewn = 0, below = 0;
+        for (std::size_t i = 0; i < mesh.pressedIn.size(); ++i)
+            if (mesh.pressedIn[i]) ++(std::abs(mesh.points[i].y - edge) < 3.0 + 1e-4 ? sewn : below);
+        return sewn > 0 && below > sewn && mesh.inTheFolds.size() == sewn &&
+               std::ranges::all_of(mesh.inTheFolds, [&](const PanelMesh::InTheFold& in) { return std::abs(mesh.points[in.point].y - edge) < 3.0 + 1e-4; });
     };
     for (const bool onTheBottom : {false, true}) {
         Document doc;
         const PanelId panel = doc.add(Panel{.name = "skirt"});
         const OpRef<Rect> rect = doc.add(panel, Rect{.width = 12_cm, .height = 30_cm});
-        doc.add(panel, Pleats{.edge = onTheBottom ? rect.bottom() : rect.top(), .count = 4, .depth = 3_cm, .opens = 90_deg});
+        doc.add(panel, Pleats{.edge = onTheBottom ? rect.bottom() : rect.top(), .count = 4, .depth = 3_cm});
         const ClothMesh cloth = meshOf(doc, evaluate(doc), {.particleDistance = 2_cm});
         const PanelMesh& mesh = cloth.panels[0];
         EXPECT((mesh.pleats.size() == 4 && mesh.creases.empty() && mesh.hinges.empty()), "four pleats, and no crease or hinge made of them");
-        EXPECT((folded(mesh)), "every particle hidden in a pleat 3 cm deep is shown folded in it");
+        EXPECT((folded(mesh, onTheBottom ? 0.0 : 30.0)), "every particle hidden where a pleat is sewn shut stands in its fold, and none below");
     }
 
     // Cut half way down after the pleats, and split between two of them.
     Document doc;
     const PanelId panel = doc.add(Panel{.name = "short skirt"});
     const OpRef<Rect> rect = doc.add(panel, Rect{.width = 12_cm, .height = 30_cm});
-    doc.add(panel, Pleats{.edge = rect.top(), .count = 4, .depth = 3_cm, .opens = 90_deg});
+    doc.add(panel, Pleats{.edge = rect.top(), .count = 4, .depth = 3_cm});
     Document split = doc;
     const LineOnEdges hem = lineOnEdges(doc, panel, {rect.left(), 0.5}, {rect.right(), 0.5});
     doc.add(panel, Cut{.along = hem.line.line(), .keep = Cut::Side::Left});
@@ -555,7 +556,7 @@ TEST_CASE("pleats that open stay pleats, with no hinges, and the cloth each hide
     const ClothMesh cut = meshOf(doc, shapes, {.particleDistance = 2_cm});
     const bool kept = std::ranges::all_of(cut.panels[0].points, [](Vec2 p) { return p.y > 15.0 - 1e-6; });
     REQUIRE(kept);
-    EXPECT((folded(cut.panels[0])), "the cut skirt's pleats are folded down to the cut");
+    EXPECT((folded(cut.panels[0], 30.0)), "the cut skirt's pleats are folded where they are sewn");
 
     // 36 cm of cloth: the second pleat ends at 16.5 cm and the third starts at 19.5.
     const LineOnEdges down = lineOnEdges(split, panel, {rect.top(), 0.5}, {rect.bottom(), 0.5});
@@ -566,11 +567,11 @@ TEST_CASE("pleats that open stay pleats, with no hinges, and the cloth each hide
     REQUIRE(pieces.ok());
     const ClothMesh both = meshOf(split, pieces, {.particleDistance = 2_cm});
     REQUIRE(both.panels.size() == 2);
-    EXPECT((both.panels[0].problem.empty() && both.panels[1].problem.empty() && folded(both.panels[0]) && folded(both.panels[1])),
+    EXPECT((both.panels[0].problem.empty() && both.panels[1].problem.empty() && folded(both.panels[0], 30.0) && folded(both.panels[1], 30.0)),
            "split between two pleats, each piece has its own two folded");
 }
 
-TEST_CASE("cloth hidden in a pressed pleat knows its pleat, and the triangles at it are covered; pleats without a hip line hide nothing")
+TEST_CASE("cloth hidden in a pressed pleat knows its pleat, and the triangles at it are covered, with a hip line or without")
 {
     // 24 cm at the top with two pleats 3 cm deep: at the top their cloth runs from 12 to 18 cm and from -6 to 0 cm.
     Document doc;
@@ -599,9 +600,9 @@ TEST_CASE("cloth hidden in a pressed pleat knows its pleat, and the triangles at
 
     doc.set(pleats, &Pleats::hipDown, Expr(0_cm));
     const ClothMesh open = meshOf(doc, evaluate(doc), {.particleDistance = 1_cm});
-    EXPECT((std::ranges::none_of(open.panels[0].pressedIn, [](const std::optional<uint32_t>& in) { return in.has_value(); }) &&
-            std::ranges::none_of(open.panels[0].triangles, [&](const auto& t) { return open.panels[0].covered(t); })),
-           "without a hip line nothing is hidden or covered");
+    EXPECT((std::ranges::any_of(open.panels[0].pressedIn, [](const std::optional<uint32_t>& in) { return in.has_value(); }) &&
+            std::ranges::any_of(open.panels[0].triangles, [&](const auto& t) { return open.panels[0].covered(t); })),
+           "without a hip line their cloth is hidden and covered too");
 }
 
 // #316
@@ -805,7 +806,7 @@ TEST_CASE("a pleated panel split with a plain line through a pleat's turn keeps 
     EXPECT(4 * kept >= 3 * rows, "the rows are kept in each piece as far as the cut leaves them there");
 }
 
-TEST_CASE("cloth hidden in a pressed pleat stands in its fold, from the visible fold to where the cloth comes out, as far along as it lies in the pleat")
+TEST_CASE("cloth hidden where a pressed pleat is sewn shut stands in its fold, from the visible fold to where the cloth comes out, as far along as it lies in the pleat")
 {
     // Drawn where the simulation has it, under the face, the hidden cloth was a cut between the folds; left out, a slit.
     Document doc;
@@ -814,8 +815,9 @@ TEST_CASE("cloth hidden in a pressed pleat stands in its fold, from the visible 
     doc.add(panel, Pleats{.edge = rect.top(), .count = 2, .depth = 3_cm, .hipDown = 8_cm, .hipWidth = 30_cm});
     const ClothMesh cloth = meshOf(doc, evaluate(doc), {.particleDistance = 1_cm});
     const PanelMesh& mesh = cloth.panels[0];
-    const auto hidden = std::ranges::count_if(mesh.pressedIn, [](const std::optional<uint32_t>& in) { return in.has_value(); });
-    EXPECT((hidden > 0 && std::cmp_equal(mesh.inTheFolds.size(), hidden)), "every hidden point stands in its fold");
+    std::size_t sewn = 0;  // hidden and no further than the hip line, 8 cm down
+    for (std::size_t i = 0; i < mesh.points.size(); ++i) sewn += mesh.pressedIn[i] && mesh.points[i].y > 12.0 - 1e-3 ? 1 : 0;
+    EXPECT((sewn > 0 && mesh.inTheFolds.size() == sewn), "every hidden point where the pleat is sewn shut stands in its fold");
 
     Placement flat(1);
     for (const Vec2 p : mesh.points) flat[0].push_back({p.x, p.y, 0.0});

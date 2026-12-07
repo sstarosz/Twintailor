@@ -371,10 +371,12 @@ private:
         std::optional<OpData> data = emptyOperation(*kind, std::make_index_sequence<std::variant_size_v<OpData>>{});
         const bool enabled = words.whole() != 0;
         const std::size_t formulas = words.count();
-        // A crease or pleats saved without their opening open by nothing.
-        const bool withoutOpening = (std::holds_alternative<Crease>(*data) || std::holds_alternative<Pleats>(*data)) && formulas + 1 == fields(*data).size();
-        if (formulas != fields(*data).size() && !withoutOpening) throw Problem{std::format("a {} has a different number of values", type)};
+        // A crease saved without its opening opens by nothing; pleats saved without a hold are held fully.
+        const bool withoutTheLast = (std::holds_alternative<Crease>(*data) || std::holds_alternative<Pleats>(*data)) && formulas + 1 == fields(*data).size();
+        if (formulas != fields(*data).size() && !withoutTheLast) throw Problem{std::format("a {} has a different number of values", type)};
         for (std::size_t i = 0; i < formulas; ++i) *fieldAt(*data, i) = readExpr(words);
+        // Pleats saved with an angle there, more than a hold can be, are held fully.
+        if (Pleats* pleats = std::get_if<Pleats>(&*data); pleats && asNumber(pleats->hold).value_or(0.0) > 1.0) pleats->hold = 1.0;
         const std::size_t slots = words.count();
         if (slots != references(*data).size()) throw Problem{std::format("a {} has a different number of references", type)};
         for (std::size_t i = 0; i < slots; ++i)

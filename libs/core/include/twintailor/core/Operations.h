@@ -386,14 +386,14 @@ struct SetLineLength {
 // panel is `hipWidth` wide with its pleats folded, each as deep as that leaves, and
 // from there to the side across they keep that depth; between the edge and the hip
 // line they change evenly. With no hip line (0) every pleat is as deep all the way.
-// `opens` is how many degrees less the folds of such pleats turn at the side across than
-// at the edge: shut at a skirt's waist and open towards its hem, quickly over the hips and
-// easing to all of it. The panel stays as pleats of one depth make it. It goes with no hip line.
+// Each pleat is sewn shut from the edge to the hip line, or a few centimetres down with none; below that
+// its layers are cloth of their own, which opens as the body and the cloth's weight have it. `hold` says
+// how firmly its two folds stay pressed there, as Crease::hold does: 1 sharp, 0 not pressed, a soft fold.
 //
 //   doc.add(skirt, Pleats{.edge = front.top(), .count = 12, .depth = 3_cm});
 //   doc.add(skirt, Pleats{.edge = front.top(), .count = 12, .depth = 3_cm, .hipDown = 18_cm, .hipWidth = 50_cm});
 //   doc.add(skirt, Pleats{.edge = front.top(), .count = 6, .depth = 2_cm, .kind = Pleats::Kind::Box});
-//   doc.add(skirt, Pleats{.edge = front.top(), .count = 24, .depth = 3_cm, .opens = 80_deg});
+//   doc.add(skirt, Pleats{.edge = front.top(), .count = 24, .depth = 3_cm, .hold = 0.0});
 struct Pleats {
     enum class Kind : uint8_t { TowardsEnd, TowardsStart, Box };
 
@@ -402,7 +402,7 @@ struct Pleats {
     Expr depth;
     Expr hipDown = 0_cm;
     Expr hipWidth = 0_cm;
-    Expr opens = 0_deg;
+    Expr hold = 1.0;
     Kind kind = Kind::TowardsEnd;
 
     struct Names {
