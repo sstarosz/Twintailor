@@ -850,6 +850,64 @@ TEST_CASE("a pleated skirt sewn to a waistband sews shut on the avatar, its plea
     EXPECT(deepest() > 0.15, "no particle is inside the body");
 }
 
+// #304
+TEST_CASE("a plain rectangle with creases pressed shut at the waist that open towards the hem hangs from a waistband as a pleated skirt")
+{
+    // The school skirt: 216 x 45 cm with 24 knife pleats 3 cm deep (a crease at 9 k + 3 and 9 k + 6), each fold 180 degrees
+    // at the waist and 100 at the hem, sewn to a 72 cm band and closed at the back.
+    Document doc;
+    const PanelId band = doc.add(Panel{.name = "band"});
+    const OpRef<Rect> bandRect = doc.add(band, Rect{.width = 72_cm, .height = 4_cm});
+    const PanelId skirt = doc.add(Panel{.name = "skirt"});
+    const OpRef<Rect> s = doc.add(skirt, Rect{.width = 216_cm, .height = 45_cm});
+    for (int k = 0; k < 24; ++k)
+        for (const auto& [at, angle] : {std::pair{9.0 * k + 3.0, -180.0}, std::pair{9.0 * k + 6.0, 180.0}}) {
+            const OpRef<LineBetween> line = doc.add(skirt, LineBetween{.from = s.bottomLeft(), .fromOffset = {Expr(at), 0_cm}, .to = s.topLeft(), .toOffset = {Expr(at), 0_cm}});
+            doc.add(skirt, Crease{.line = line.line(), .angle = angle, .opens = 80_deg});
+        }
+    doc.add(Seam::between({band, bandRect.left()}, {band, bandRect.right()}));
+    doc.add(Seam::between({skirt, s.left()}, {skirt, s.right()}));
+    doc.add(Seam::between({band, bandRect.bottom()}, {skirt, s.top()}));
+    doc.arrange(band, Arrangement{.placed = true, .at = {0, 106, 72.0 / (2 * pi)}, .wrap = 350});
+    // Wrapped all the way round, every height goes round one axis, put in the middle of the body: the hem is about 150 cm round.
+    doc.arrange(skirt, Arrangement{.placed = true, .at = {0, 81.5, 150.0 / (2 * pi)}, .wrap = 360});
+    const Result shapes = evaluate(doc);
+    REQUIRE(shapes.ok());
+    const ClothMesh mesh = meshOf(doc, shapes, {.particleDistance = 1.5_cm});
+    Cloth cloth(mesh, arranged(doc, mesh));
+    const Body& body = project::avatar();
+    const auto widestStitch = [&] {
+        double widest = 0.0;
+        for (const Stitch& stitch : mesh.stitches)
+            widest = std::max(widest, length(cloth.positions()[stitch.panelA][stitch.pointA] - cloth.positions()[stitch.panelB][stitch.pointB]));
+        return widest;
+    };
+    // How far from the body's middle the skirt's cloth at a height of the flat panel is, and how high, on average.
+    const auto ring = [&](double y) {
+        double radius = 0.0, height = 0.0, count = 0.0;
+        for (std::size_t i = 0; i < mesh.panels[1].points.size(); ++i) {
+            if (std::abs(mesh.panels[1].points[i].y - y) > 0.8) continue;
+            const Vec3 p = cloth.positions()[1][i];
+            radius += std::hypot(p.x, p.z), height += p.y, count += 1.0;
+        }
+        return std::pair{radius / count, height / count};
+    };
+    EXPECT(widestStitch() < 8.0, "it starts as it will hang, the band next to the skirt's waist");
+    run(cloth, body, 8.0);
+    double nearest = 1e9;
+    for (const auto& panel : cloth.positions())
+        for (const Vec3& p : panel) nearest = std::min(nearest, distanceTo(body, p));
+    const auto [waist, waistHeight] = ring(45.0);
+    const auto [hem, hemHeight] = ring(0.0);
+    std::printf("      creased skirt: widest stitch %.2f cm, nearest to the body %.2f cm, waist %.1f cm from the middle at y %.1f, hem %.1f at y %.1f\n", widestStitch(), nearest, waist, waistHeight,
+                hem, hemHeight);
+    EXPECT((cloth.sound() && !cloth.sewing()), "the sewing is over");
+    EXPECT(widestStitch() < 1.0, "every stitch closes");
+    EXPECT(nearest > 0.15, "no particle is inside the body");
+    EXPECT(waistHeight > 85.0, "it hangs from the waist or the hips, not slid down the legs");
+    EXPECT(hem > 1.35 * waist, "the pleats open towards the hem, which stands wider than the waist");
+}
+
 // #308
 TEST_CASE("the pleated skirt sample with its hem cut on a slant after the pleats hangs as the uncut one: every pleat shut at the hem, nothing stretched, still")
 {

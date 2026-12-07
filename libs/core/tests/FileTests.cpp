@@ -418,7 +418,7 @@ TEST_CASE("a crease survives saving and opening, with its angle, its hold and it
     const PanelId panel = doc.add(Panel{.name = "lapel"});
     const OpRef<Rect> rect = doc.add(panel, Rect{.width = 20_cm, .height = 30_cm});
     const LineOnEdges across = lineOnEdges(doc, panel, {rect.left(), 0.5}, {rect.right(), 0.5});
-    const OpRef<Crease> crease = doc.add(panel, Crease{.line = across.line.line(), .angle = turn, .hold = 0.25});
+    const OpRef<Crease> crease = doc.add(panel, Crease{.line = across.line.line(), .angle = turn, .hold = 0.25, .opens = 40_deg});
     const std::string text = toText(doc);
     const std::variant<SavedScene, FileError> read = fromText(text);
     REQUIRE(std::holds_alternative<SavedScene>(read));
@@ -432,6 +432,19 @@ TEST_CASE("a crease survives saving and opening, with its angle, its hold and it
     REQUIRE(fold.has_value());
     EXPECT_NEAR((fold->angle), (160.0), "which still turns the cloth as far");
     EXPECT_NEAR((fold->hold), (0.25), "and holds it as firmly");
+    EXPECT_NEAR((fold->opens), (40.0), "and opens as much");
+
+    // A crease saved without its opening opens by nothing.
+    const std::string::size_type creaseLine = text.find(" Crease ");
+    const std::string::size_type lineEnd = text.find('\n', creaseLine);
+    std::string without = text.substr(creaseLine, lineEnd - creaseLine);
+    without.replace(without.find(" 3 "), 3, " 2 ");
+    without.erase(without.find(" n 40"), 5);
+    std::string older = text;
+    older.replace(creaseLine, lineEnd - creaseLine, without);
+    const std::variant<SavedScene, FileError> back = fromText(older);
+    REQUIRE(std::holds_alternative<SavedScene>(back));
+    EXPECT_NEAR((evaluate(std::get<SavedScene>(back).document)[panel].line(across.line.line()).fold->opens), (0.0), "a crease saved without its opening opens by nothing");
 }
 
 TEST_CASE("a set length survives saving and opening, with what it keeps")
@@ -574,7 +587,7 @@ op 36 AddPoint 1 1 n 0.5 1 e 35 3 0 0
 op 37 AddPoint 1 1 n 0.5 1 e 35 1 0 0
 op 38 LineBetween 1 5 n 0 n 0 n 0 n 0 n 0 2 c 36 0 0 c 37 0 0 0
 op 39 SetLineLength 1 1 n 30 1 l 38 1 2
-op 43 Crease 1 2 n 180 n 1 1 l 38 0
+op 43 Crease 1 3 n 180 n 1 n 0 1 l 38 0
 panel 40 "pleated" 0 500 0 0
 op 41 Rect 1 2 n 24 n 20 0 0
 op 42 Pleats 1 4 n 2 n 3 n 8 n 30 1 e 41 2 0 1 2

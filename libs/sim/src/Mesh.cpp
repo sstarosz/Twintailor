@@ -759,7 +759,7 @@ PanelMesh meshPanel(PanelId panel, const Pattern& pattern, const Outline& outlin
         };
         const bool straight = line.bulge == 0.0 && line.flat.empty();
         const auto crease = static_cast<uint32_t>(mesh.creases.size());
-        mesh.creases.push_back({line.start, line.end, line.fold->angle, line.fold->hold, straight && line.fold->hold > 0.0 && onTheOutline(line.start) && onTheOutline(line.end)});
+        mesh.creases.push_back({line.start, line.end, foldAngleAt(line, line.start), foldAngleAt(line, line.end), line.fold->hold, straight && line.fold->hold > 0.0 && onTheOutline(line.start) && onTheOutline(line.end)});
         std::vector<Vec2> between = spreadAlong(shape, piecesOf(lengthOf(shape), d));
         for (std::size_t k = 0; k <= between.size(); ++k) {
             uint32_t next = end;

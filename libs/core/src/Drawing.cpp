@@ -162,6 +162,14 @@ std::vector<HipLine> hipLinesOf(const Pattern& pattern) {
     return lines;
 }
 
+double foldAngleAt(const InternalLine& line, Vec2 point) {
+    if (!line.fold) return 0.0;
+    const bool startIsUpper = line.start.y > line.end.y + outline::tolerance || (line.start.y > line.end.y - outline::tolerance && line.start.x <= line.end.x);
+    const Vec2 upper = startIsUpper ? line.start : line.end, down = (startIsUpper ? line.end : line.start) - upper;
+    const double share = dot(down, down) > 0.0 ? std::clamp(dot(point - upper, down) / dot(down, down), 0.0, 1.0) : 0.0;
+    return std::copysign(std::clamp(std::abs(line.fold->angle) - line.fold->opens * share, 0.0, 180.0), line.fold->angle);
+}
+
 std::vector<EdgeSpan> foldedAway(const Pattern& pattern, const Edge& edge) {
     if (edge.seam) return {};
     const Vec2 a = pattern.vertices[edge.start].position, b = pattern.vertices[edge.end].position;
@@ -214,11 +222,12 @@ std::vector<EdgeSpan> foldedAway(const Pattern& pattern, const Edge& edge) {
     // is not sewn, and the cloth on either side of it meets one place of what the edge is sewn to.
     std::vector<double> turns;  // where they meet the edge, as fractions of it
     for (const InternalLine& line : pattern.lines) {
-        if (!line.fold || line.fold->hold <= 0.0 || std::abs(line.fold->angle) < foldedBackFrom || length(line.end - line.start) < outline::tolerance) continue;
+        if (!line.fold || line.fold->hold <= 0.0 || length(line.end - line.start) < outline::tolerance) continue;
         const Vec2 way = normalized(line.end - line.start);
         if (straight && std::abs(dot(way, normalized(b - a))) > acrossAtMost) continue;  // a slanted fold turns the edge off its line
         for (const Vec2 end : {line.start, line.end}) {
-            const double at = onIt(end) ? fractionAlong(pattern, edge, end) : 0.0;
+            // As far as the cloth is turned where the crease meets the edge: open enough there, it lays nothing over itself.
+            const double at = onIt(end) && std::abs(foldAngleAt(line, end)) >= foldedBackFrom ? fractionAlong(pattern, edge, end) : 0.0;
             if (at > 1e-9 && at < 1.0 - 1e-9) turns.push_back(at);
         }
     }

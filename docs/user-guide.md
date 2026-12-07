@@ -234,14 +234,24 @@ length. With no edge selected, Measure is the tape for the body (above).
   folds it the other way, towards the back. On the table a fold towards the front is drawn dashed and one
   towards the back dash and dot, as on a pattern, with its angle by it. The line's Crease layer in the Attribute
   Editor has the numbers, which can be formulas: **Angle**, from -180 to 180 degrees (180 folds the cloth flat
-  onto itself, 90 is a right angle, 160 a lapel turned back, 0 no fold), and **Hold**, from 0 to 1 (1 keeps the
-  fold against the cloth's weight and the body, less lets the cloth give, 0 makes no crease). A crease
+  onto itself, 90 is a right angle, 160 a lapel turned back, 0 no fold), **Hold**, from 0 to 1 (1 keeps the
+  fold against the cloth's weight and the body, less lets the cloth give, 0 makes no crease), and **Opens**,
+  how many degrees less the cloth turns at the line's lower end than at its upper end, evenly between (a level
+  line's left end counts as the upper; a negative number turns it further at the lower end). A crease that
+  opens has its angle on the table by both ends. A crease
   changes no outline: the panel is cut and sewn as it was. A line that runs from one side of the panel to
   another starts folded in 3D, the cloth beyond it as seen from the panel's anchor turned over, and stays so;
   a line that ends inside the panel, or is curved, folds the cloth along it only as far as the cloth goes by
   itself. Two creases a little apart, one each way, make a knife pleat; what the creases of 160 degrees or
   more lay over itself is not sewn, as with the Pleats layer, so a top of 60 cm with three such pleats of 3 cm
   is sewn to a band of 42 cm. A crease is also in the layer list (Crease), added to the panel's latest line.
+- **A pleated skirt from a plain rectangle**: pleats pressed shut at the waist that open towards the hem. Take
+  a rectangle 216 cm wide and 45 cm high, draw upright lines from its bottom to its top in pairs 3 cm apart
+  (at 3 and 6 cm, 12 and 15 cm, and so on every 9 cm: 24 knife pleats 3 cm deep), crease the first of each
+  pair at -180 and the second at 180, and set **Opens** to 80 degrees on all of them. The folds are then shut
+  at the waist, where the top is sewn to a band of 72 cm, and open to 100 degrees at the hem, which stands
+  wide. The rectangle stays a rectangle: the width, the height and the opening can be changed at any time. A
+  parameter in the Opens of every crease changes them together.
 - **Parameters and formulas**: `waist / 4 + ease`, with limits per field, and
   the lengths measured on the body ("Measuring the body" above);
   an edit that would break something is refused and says why. A name too long

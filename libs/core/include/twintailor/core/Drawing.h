@@ -85,6 +85,12 @@ struct HipLine {
 };
 std::vector<HipLine> hipLinesOf(const Pattern& pattern);
 
+// How far a creased line (InternalLine::fold) turns the cloth at the place of it nearest `point`, in
+// degrees, the sign as the fold's: `angle` at its upper end (the left one of a level line), `opens`
+// degrees less at its lower, evenly between, and never more than 180 nor less than 0. Zero for a
+// line with no fold.
+double foldAngleAt(const InternalLine& line, Vec2 point);
+
 // A stretch of an edge, as fractions of its length: 0 its start, 1 its end.
 struct EdgeSpan {
     double from = 0.0;

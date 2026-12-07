@@ -278,12 +278,16 @@ void TableView::paintEvent(QPaintEvent*) {
                 continue;
             }
             // A crease as a pattern is marked: dashes for a fold towards the front, dashes and dots for one towards
-            // the back, its angle by it.
+            // the back, its angle by it, or by each end of one that opens.
             p.setPen(QPen(theme::text, 1.8, internal.fold->angle > 0.0 ? Qt::DashLine : Qt::DashDotLine));
             p.drawPolyline(shape);
-            if (shape.size() >= 2) {
-                const QPointF middle = shape[shape.size() / 2];
-                p.drawText(middle + QPointF(5, -5), QString::fromStdString(formatValue(std::abs(internal.fold->angle), Unit::Angle)));
+            const auto angleBy = [&](QPointF at, Vec2 place) { p.drawText(at + QPointF(5, -5), QString::fromStdString(formatValue(std::abs(foldAngleAt(internal, place)), Unit::Angle))); };
+            if (internal.fold->opens != 0.0) {
+                const QPointF start = toScreen(internal.start), end = toScreen(internal.end);
+                angleBy(start + (end - start) * 0.12, internal.start);
+                angleBy(end + (start - end) * 0.12, internal.end);
+            } else if (shape.size() >= 2) {
+                angleBy(shape[shape.size() / 2], internal.start);
             }
         }
         paintPleats(p, d.pattern, outline);
