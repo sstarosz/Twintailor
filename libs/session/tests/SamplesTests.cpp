@@ -52,7 +52,7 @@ TEST_CASE("the stockings sample is measured on the avatar: its girths are eased,
 }
 
 // #232
-TEST_CASE("the pleated skirt sample: each half is half the waist with its pleats folded, so 108 cm of cloth, fitted to 110 cm hips, and follows the waist")
+TEST_CASE("the pleated skirt sample: each half is half the waist with its pleats folded and half of 110 cm hips from 14 cm down, so 107.8 cm of cloth, whatever the waist")
 {
     Document doc = session::samples()[10].build();
     const std::vector<PanelId> panels = doc.panels();
@@ -65,8 +65,8 @@ TEST_CASE("the pleated skirt sample: each half is half the waist with its pleats
     const Result shapes = evaluate(doc);
     REQUIRE(shapes.ok());
     EXPECT((std::abs(widthOf(shapes, panels[0]) - 72.0) < 1e-6), "the band is as long as the waist");
-    EXPECT((std::abs(widthOf(shapes, panels[2]) - 108.0) < 1e-6 && std::abs(frontWidth(shapes) - 108.0) < 1e-6),
-           "each half is 36 cm and 12 pleats of 2 x 3 cm, the front in two pieces");
+    EXPECT((std::abs(widthOf(shapes, panels[2]) - 107.8) < 1e-6 && std::abs(frontWidth(shapes) - 107.8) < 1e-6),
+           "each half is 55 cm and 12 pleats of 2 x 2.2 cm, the front in two pieces");
     EXPECT((shapes[panels[2]].pleats.size() == 12), "with its 12 pleats");
     EXPECT((shapes[panels[1]].pleats.size() == 12 && shapes[panels[3]].pleats.size() == 12),
            "the front's pieces too, each with the lines on its side, so that they fold as the front would");
@@ -82,14 +82,17 @@ TEST_CASE("the pleated skirt sample: each half is half the waist with its pleats
         EXPECT((seam.sewn() && std::abs(seam.lengthA - seam.lengthB) < 1e-6), "every seam is sewn, its two sides as long: the splits' too");
     }
     const Pleat& pleat = shapes[panels[2]].pleats.front();
-    EXPECT((std::abs(length(pleat.hipEnd - pleat.hipStart) - (108.0 - 55.0) / 12.0) < 1e-6 && std::abs(pleat.start.y - pleat.hipStart.y - 14.0) < 1e-6),
-           "14 cm down, at the hip line, each half is 55 cm wide: each pleat hides (108 - 55) / 12 cm there");
+    EXPECT((std::abs(length(pleat.hipEnd - pleat.hipStart) - 4.4) < 1e-6 && std::abs(pleat.start.y - pleat.hipStart.y - 14.0) < 1e-6),
+           "14 cm down, at the hip line, each pleat hides twice its depth");
+    EXPECT((std::abs(length(pleat.end - pleat.start) - (107.8 - 36.0) / 12.0) < 1e-6), "and at the waist what leaves 36 cm showing");
     for (const Param parameter : doc.parameters())
         if (doc.get(parameter).name == "waist") doc.set(parameter, 66_cm);
     const Result smaller = evaluate(doc);
     REQUIRE(smaller.ok());
-    EXPECT((std::abs(widthOf(smaller, panels[0]) - 66.0) < 1e-6 && std::abs(widthOf(smaller, panels[2]) - 105.0) < 1e-6 && std::abs(frontWidth(smaller) - 105.0) < 1e-6),
-           "a 66 cm waist gives a 66 cm band and halves of 105 cm, the back following the front's formulas");
+    EXPECT((std::abs(widthOf(smaller, panels[0]) - 66.0) < 1e-6 && std::abs(widthOf(smaller, panels[2]) - 107.8) < 1e-6 && std::abs(frontWidth(smaller) - 107.8) < 1e-6),
+           "a 66 cm waist gives a 66 cm band and the same cloth, the hips being the same");
+    const Pleat& deeper = smaller[panels[2]].pleats.front();
+    EXPECT((std::abs(length(deeper.end - deeper.start) - (107.8 - 33.0) / 12.0) < 1e-6), "its pleats deeper at the waist");
 }
 
 // How far under the top each side of a skirt half ends: the lowest point at its left and at its right.

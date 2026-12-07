@@ -406,7 +406,7 @@ TEST_CASE("cloth hidden in a pressed pleat is drawn where the cloth has it, sunk
     Document doc;
     const PanelId panel = doc.add(Panel{.name = "skirt"});
     const OpRef<Rect> rect = doc.add(panel, Rect{.width = 24_cm, .height = 20_cm});
-    doc.add(panel, Pleats{.edge = rect.top(), .count = 2, .depth = 3_cm, .hipDown = 8_cm, .hipWidth = 30_cm});
+    doc.add(panel, Pleats{.edge = rect.top(), .count = 2, .depth = 1.5_cm, .hipDown = 8_cm, .hipWidth = 30_cm});
     doc.arrange(panel, Arrangement{.placed = true, .at = {0, 100, 0}});
     session::Session session(doc, session::Threading::OneStepPerAdvance);
     session.update();
@@ -464,7 +464,7 @@ TEST_CASE("cloth hidden in a pressed pleat is sunk by half the fabric's thicknes
     doc.set(Fabric{.thickness = 0.4});
     const PanelId panel = doc.add(Panel{.name = "skirt"});
     const OpRef<Rect> rect = doc.add(panel, Rect{.width = 24_cm, .height = 20_cm});
-    doc.add(panel, Pleats{.edge = rect.top(), .count = 2, .depth = 3_cm, .hipDown = 8_cm, .hipWidth = 30_cm});
+    doc.add(panel, Pleats{.edge = rect.top(), .count = 2, .depth = 1.5_cm, .hipDown = 8_cm, .hipWidth = 30_cm});
     doc.arrange(panel, Arrangement{.placed = true, .at = {0, 100, 0}});
     session::Session session(doc, session::Threading::OneStepPerAdvance);
     session.update();
@@ -480,7 +480,7 @@ TEST_CASE("at a pressed pleat's fold the cloth turns round, so that its two side
     doc.set(Fabric{.thickness = 0.4});
     const PanelId panel = doc.add(Panel{.name = "skirt"});
     const OpRef<Rect> rect = doc.add(panel, Rect{.width = 24_cm, .height = 20_cm});
-    doc.add(panel, Pleats{.edge = rect.top(), .count = 2, .depth = 3_cm, .hipDown = 8_cm, .hipWidth = 30_cm});
+    doc.add(panel, Pleats{.edge = rect.top(), .count = 2, .depth = 1.5_cm, .hipDown = 8_cm, .hipWidth = 30_cm});
     doc.arrange(panel, Arrangement{.placed = true, .at = {0, 100, 0}});
     session::Session session(doc, session::Threading::OneStepPerAdvance);
     session.update();
@@ -566,7 +566,7 @@ TEST_CASE("the hip line of pleats is drawn on the cloth of its selected panel, a
         Document doc;
         const PanelId panel = doc.add(Panel{.name = "skirt"});
         const OpRef<Rect> rect = doc.add(panel, Rect{.width = 24_cm, .height = 20_cm});
-        doc.add(panel, Pleats{.edge = rect.top(), .count = 2, .depth = 3_cm, .hipDown = Expr(hipDown), .hipWidth = 30_cm});
+        doc.add(panel, Pleats{.edge = rect.top(), .count = 2, .depth = 1.5_cm, .hipDown = Expr(hipDown), .hipWidth = 30_cm});
         doc.arrange(panel, Arrangement{.placed = true, .at = {0, 100, 0}});
         doc.setParticleDistance(panel, 1.0);  // particles along the sides at the hip line
         return std::pair{doc, panel};
@@ -607,12 +607,12 @@ TEST_CASE("the hip line of pleats is drawn on the cloth of its selected panel, a
 // #228
 TEST_CASE("the lines drawn in the selected panel are drawn on its cloth: one trued across pressed pleats lies straight on the folded face, as it was drawn")
 {
-    // 24 cm wide and 20 cm high, two pleats 3 cm deep fitted to 30 cm 8 cm down, at y = 12: a ribbon's line
+    // 24 cm wide and 20 cm high, two pleats 3 cm deep at the top fitted to 30 cm 8 cm down, at y = 12: a ribbon's line
     // from 5 cm up on the left to 10 cm up on the right.
     Document doc;
     const PanelId panel = doc.add(Panel{.name = "skirt"});
     const OpRef<Rect> rect = doc.add(panel, Rect{.width = 24_cm, .height = 20_cm});
-    doc.add(panel, Pleats{.edge = rect.top(), .count = 2, .depth = 3_cm, .hipDown = 8_cm, .hipWidth = 30_cm});
+    doc.add(panel, Pleats{.edge = rect.top(), .count = 2, .depth = 1.5_cm, .hipDown = 8_cm, .hipWidth = 30_cm});
     doc.add(panel, LineBetween{.from = rect.topLeft(), .fromOffset = {0_cm, -15_cm}, .to = rect.topRight(), .toOffset = {0_cm, -10_cm}});
     doc.arrange(panel, Arrangement{.placed = true, .at = {0, 100, 0}});
     session::Session session(doc, session::Threading::OneStepPerAdvance);

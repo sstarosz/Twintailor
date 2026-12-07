@@ -258,12 +258,17 @@ What comes next is in the [roadmap](../ROADMAP.md).
 
 ## Pleats
 
-- A hip line does not change the pattern on the table: a panel pleated from a rectangle stays a rectangle, and
-  the pleats take the extra in. A skirt shaped at the waist by darts cannot be drafted yet.
+- A hip line cuts the cloth wider and keeps its sides straight: the pleats do all the shaping, deeper at the
+  waist than below. A pleated skirt shaped by slanted or curved sides, or at the waist by darts, cannot be
+  drafted yet.
+- How cleanly a skirt with a hip line drapes depends on where it starts. A one-piece skirt of 24 pleats on the
+  avatar hung clean at the sides and the back from **Wrap** 270, 300 and 340 degrees, and crumpled there from
+  320 and 360, with small changes of the pleats' depth moving the crumples about.
 - Pleats with no hip line open over the hips in the simulation, and drape rougher than pleats with one: folds
   can crumple at the sides and the back, and the cloth keeps trembling.
-- A pleated skirt must start round the body (**Wrap** 360 degrees, its top by the band). From 180 degrees one with
-  a hip line still goes on, with a twist in the band; one without falls to the floor, as one left flat does.
+- A pleated skirt must start round the body (**Wrap** about 300 to 360 degrees, its top by the band). From 180
+  degrees one with a hip line goes on badly, crumpled or with a twist in the band; one without falls to the floor,
+  as one left flat does.
 - **Sharp** and **Soft** differ where a pleat hangs free; on a body that spreads the pleats they look much alike.
   Rounded folds, as a soft school skirt's, are not made yet.
 - Below where they are sewn, thick fabric and slanted hems are the worst: in a 5 mm wool most pleats of the

@@ -95,7 +95,7 @@ TEST_CASE("cloth hidden in a pressed pleat, standing in its fold, leaves the nor
     Document doc;
     const PanelId panel = doc.add(Panel{.name = "skirt"});
     const OpRef<Rect> rect = doc.add(panel, Rect{.width = 24_cm, .height = 20_cm});
-    doc.add(panel, Pleats{.edge = rect.top(), .count = 2, .depth = 3_cm, .hipDown = 8_cm, .hipWidth = 30_cm});
+    doc.add(panel, Pleats{.edge = rect.top(), .count = 2, .depth = 1.5_cm, .hipDown = 8_cm, .hipWidth = 30_cm});
     doc.arrange(panel, Arrangement{.placed = true, .at = {0, 100, 0}});
     const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = 1_cm});
     const std::vector<std::vector<Vec3>> normals = clothNormals(mesh, standInTheFolds(mesh, arranged(doc, mesh)));

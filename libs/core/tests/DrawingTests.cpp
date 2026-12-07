@@ -133,7 +133,7 @@ TEST_CASE("small things the window needs")
 
 TEST_CASE("the hip line of pleats crosses the panel from side to side, as wide as the panel is there folded; pleats without one have none")
 {
-    // 36 cm at the waist with 12 pleats 3 cm deep, so 108 cm of cloth; 18 cm down, 50 cm wide folded.
+    // 36 cm at the waist with 12 pleats 3 cm deep; 18 cm down, 50 cm wide folded, so 122 cm of cloth.
     Document doc;
     const PanelId panel = doc.add(Panel{.name = "front"});
     const OpRef<Rect> rect = doc.add(panel, Rect{.width = 36_cm, .height = 45_cm});
@@ -144,7 +144,7 @@ TEST_CASE("the hip line of pleats crosses the panel from side to side, as wide a
     REQUIRE(lines.size() == 1);
     const HipLine& hips = lines[0];
     EXPECT((std::abs(hips.from.y - 27.0) < 1e-6 && std::abs(hips.to.y - 27.0) < 1e-6), "18 cm down from the top");
-    EXPECT_NEAR((std::abs(hips.to.x - hips.from.x)), (108.0), "from one side of the cloth to the other");
+    EXPECT_NEAR((std::abs(hips.to.x - hips.from.x)), (122.0), "from one side of the cloth to the other");
     EXPECT_NEAR((hips.folded), (50.0), "50 cm wide there with the pleats folded");
 
     doc.set(pleats, &Pleats::hipDown, Expr(0_cm));

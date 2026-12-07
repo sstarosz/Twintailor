@@ -796,7 +796,7 @@ TEST_CASE("the kept pieces hold every operation, and open with their lengths")
     EXPECT((std::abs(shapes[hem].length(skirt.left()) - 60.2329144137) < 1e-8), "a curved side");
     EXPECT((std::abs(shapes[hem].length(skirt.right()) - 42.0030890910) < 1e-8), "a side cut slanting");
     const PanelId pleated{40};
-    EXPECT_NEAR((shapes[pleated].length(OpRef<Rect>(OpId{41}).top())), (48.0), "two box pleats 3 cm deep widen 24 cm by 24 cm");
+    EXPECT_NEAR((shapes[pleated].length(OpRef<Rect>(OpId{41}).top())), (54.0), "two box pleats 3 cm deep, fitted by a hip line to 30 cm: 30 cm and the 24 cm they hide");
     EXPECT((shapes[pleated].pleats.size() == 4), "each box is two knife pleats");
 
     EXPECT((doc.get(Param{1}).name == "waist \"low\"" && doc.get(Param{2}).unit == Unit::Angle && doc.get(Param{3}).unit == Unit::None), "names and units");

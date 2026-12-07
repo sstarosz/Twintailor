@@ -262,7 +262,7 @@ TEST_CASE("a pleated panel whose hem is cut on a slant after its pleats is laid 
         Document doc;
         const PanelId panel = doc.add(Panel{.name = "front"});
         const OpRef<Rect> rect = doc.add(panel, Rect{.width = 36_cm, .height = 45_cm});
-        doc.add(panel, Pleats{.edge = rect.top(), .count = 12, .depth = 3_cm, .hipDown = 14_cm, .hipWidth = 55_cm});
+        doc.add(panel, Pleats{.edge = rect.top(), .count = 12, .depth = 53_cm / 24, .hipDown = 14_cm, .hipWidth = 55_cm});
         if (cut) {
             const OpRef<LineBetween> hem = doc.add(panel, LineBetween{.from = rect.bottomLeft(), .fromOffset = {0_cm, 5_cm}, .to = rect.topRight(),
                                                                        .toOffset = {0_cm, -30_cm}, .bulge = -5_cm});
@@ -321,12 +321,12 @@ TEST_CASE("every pleat is laid pressed all the way down, with no hip line too")
 // #232
 TEST_CASE("pleats fitted to the hips by a hip line are laid pressed all the way, as deep as they are at each height")
 {
-    // 24 cm at the top with two pleats 3 cm deep, so 36 cm of cloth; 8 cm down, 30 cm wide: each pleat hides 3 cm
+    // 24 cm at the top with two pleats 3 cm deep at the top, so 36 cm of cloth; 8 cm down, 30 cm wide: each pleat hides 3 cm
     // there and down to the side across.
     Document doc;
     const PanelId panel = doc.add(Panel{.name = "skirt", .at = {30, 50}});
     const OpRef<Rect> rect = doc.add(panel, Rect{.width = 24_cm, .height = 20_cm});
-    doc.add(panel, Pleats{.edge = rect.top(), .count = 2, .depth = 3_cm, .hipDown = 8_cm, .hipWidth = 30_cm});
+    doc.add(panel, Pleats{.edge = rect.top(), .count = 2, .depth = 1.5_cm, .hipDown = 8_cm, .hipWidth = 30_cm});
     const ClothMesh cloth = meshOf(doc, evaluate(doc), {.particleDistance = 1_cm});
     const PanelMesh& mesh = cloth.panels[0];
     const Placement placed = arranged(doc, cloth);

@@ -323,7 +323,7 @@ TEST_CASE("cloth hidden in a pressed pleat stands in its fold in an OBJ: every f
     Document doc;
     const PanelId panel = doc.add(Panel{.name = "skirt"});
     const OpRef<Rect> rect = doc.add(panel, Rect{.width = 24_cm, .height = 20_cm});
-    doc.add(panel, Pleats{.edge = rect.top(), .count = 2, .depth = 3_cm, .hipDown = 8_cm, .hipWidth = 30_cm});
+    doc.add(panel, Pleats{.edge = rect.top(), .count = 2, .depth = 1.5_cm, .hipDown = 8_cm, .hipWidth = 30_cm});
     const Meshed made(doc);
     const auto loaded = readObj(objOf(doc, made.mesh, made.positions).text);
     REQUIRE(loaded.has_value());
@@ -343,7 +343,7 @@ TEST_CASE("an exported skirt with pleats cut across by a curved hem is one clean
     doc.set(Fabric{.thickness = 0.3_cm});
     const PanelId panel = doc.add(Panel{.name = "skirt"});
     const OpRef<Rect> rect = doc.add(panel, Rect{.width = 140_cm, .height = 34.6_cm});
-    doc.add(panel, Pleats{.edge = rect.top(), .count = 14, .depth = 1.82_cm, .hipDown = 15.93_cm, .hipWidth = 163_cm, .kind = Pleats::Kind::Box});
+    doc.add(panel, Pleats{.edge = rect.top(), .count = 14, .depth = Expr(1.82 - 23.0 / 56.0), .hipDown = 15.93_cm, .hipWidth = 163_cm, .kind = Pleats::Kind::Box});
     const OpRef<AddPoint> left = doc.add(panel, AddPoint{.at = {rect.left(), 0.578}});
     const OpRef<AddPoint> right = doc.add(panel, AddPoint{.at = {rect.right(), 0.427}});
     // A hem that sags across the front, above the hip line at the sides and below it between.

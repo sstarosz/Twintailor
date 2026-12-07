@@ -382,10 +382,12 @@ struct SetLineLength {
 // across the panel to a straight side parallel to the edge, crossing no other.
 // The edge keeps its name; "start" and "end" follow the outline
 // counter-clockwise, as for Bezier.
-// A hip line `hipDown` across from the edge fits the pleats to the hips: there the
-// panel is `hipWidth` wide with its pleats folded, each as deep as that leaves, and
-// from there to the side across they keep that depth; between the edge and the hip
-// line they change evenly. With no hip line (0) every pleat is as deep all the way.
+// A hip line `hipDown` across from the edge fits the panel to the hips: from there to
+// the side across it is `hipWidth` wide with its pleats folded, each `depth` deep, so
+// the cloth is cut that wide and what its pleats hide. The cloth keeps straight sides:
+// at the edge, which stays as long as it was folded, each pleat is deeper and takes in
+// the rest, and between the edge and the hip line the pleats change evenly. With no hip
+// line (0) every pleat is `depth` deep all the way.
 // Each pleat is sewn shut from the edge to the hip line, or a few centimetres down with none; below that
 // its layers are cloth of their own, which opens as the body and the cloth's weight have it. `hold` says
 // how firmly its two folds stay pressed there, as Crease::hold does: 1 sharp, 0 not pressed, a soft fold.

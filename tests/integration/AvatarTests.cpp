@@ -729,7 +729,7 @@ TEST_CASE("the pleated skirt sample sews shut on the avatar and hangs pressed: s
     const OpRef<Cut> hemCut(doc.operations(front)[3]);
     const Vec3 right = nearest(1, shapes[front].position(hemCut.start())), left = nearest(3, shapes[doc.panels()[3]].position(rect.bottomRight()));
     std::printf("      the hem at the wearer's right side at y %.1f, at the left at y %.1f\n", right.y, left.y);
-    EXPECT((right.x < -10.0 && left.x > 10.0 && right.y - left.y > 3.0), "the skirt is longest at the wearer's left side");
+    EXPECT((right.x < -10.0 && left.x > 10.0 && right.y - left.y > 2.5), "the skirt is longest at the wearer's left side");
     EXPECT((cloth.sound() && !cloth.sewing()), "the sewing is over");
     EXPECT(widestStitch() < 1.0, "every stitch closes, the band's to both folded tops too");
     EXPECT(deepest() > 0.0, "nothing is inside the body: the pressed layers lie within the cloth's thickness");

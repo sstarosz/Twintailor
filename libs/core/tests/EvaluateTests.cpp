@@ -1685,10 +1685,10 @@ TEST_CASE("pleats widen a panel by the cloth they take, and their lines run acro
 }
 
 // #232
-TEST_CASE("a hip line fits pleats to the hips: shallower there, and as deep from there to the side across")
+TEST_CASE("a hip line adds cloth for the hips: pleats as deep as given from there to the side across, and deeper at the edge, which keeps its length")
 {
-    // The school skirt's front: 36 cm at the waist, 12 pleats 3 cm deep, so 108 cm of cloth; 18 cm down the
-    // hips need 50 cm, so there each pleat hides (108 - 50) / 12 cm.
+    // The school skirt's front: 36 cm at the waist, 18 cm down the hips need 50 cm. 12 pleats 3 cm deep hide
+    // 72 cm there, so the cloth is 122 cm, and at the waist each pleat hides (122 - 36) / 12 cm.
     Document doc;
     const PanelId panel = doc.add(Panel{.name = "front"});
     const OpRef<Rect> rect = doc.add(panel, Rect{.width = 36_cm, .height = 45_cm});
@@ -1696,16 +1696,17 @@ TEST_CASE("a hip line fits pleats to the hips: shallower there, and as deep from
     const Result result = evaluate(doc);
     REQUIRE(result.ok());
     const Pattern& front = result[panel];
-    EXPECT_NEAR((front.length(rect.top())), (108.0), "the cloth is as wide as the waist and its pleats");
+    EXPECT_NEAR((front.length(rect.top())), (122.0), "the cloth is as wide as the hips and what the pleats hide there, at the waist too");
+    EXPECT_NEAR((front.length(rect.bottom())), (122.0), "and at the hem");
     REQUIRE(front.pleats.size() == 12);
     const Pleat& first = front.pleats[0];
-    EXPECT_NEAR((length(first.end - first.start)), (6.0), "at the waist a pleat hides twice its depth");
-    EXPECT_NEAR((length(first.hipEnd - first.hipStart)), (58.0 / 12.0), "at the hip line what leaves 50 cm showing");
+    EXPECT_NEAR((length(first.end - first.start)), (86.0 / 12.0), "at the waist a pleat takes in what leaves 36 cm showing");
+    EXPECT_NEAR((length(first.hipEnd - first.hipStart)), (6.0), "at the hip line it hides twice its depth");
     EXPECT_NEAR((first.hipStart.y), (27.0), "18 cm down from the top");
     EXPECT((std::abs(first.farStart.x - first.hipStart.x) < 1e-9 && std::abs(first.farStart.y) < 1e-9), "from there straight down to the hem");
     double hidden = 0.0;
-    for (const EdgeSpan& span : foldedAway(front, front.edge(rect.bottom()))) hidden += (span.to - span.from) * 108.0;
-    EXPECT_NEAR((hidden), (58.0), "the hem hides as much as the hip line, and shows 50 cm");
+    for (const EdgeSpan& span : foldedAway(front, front.edge(rect.bottom()))) hidden += (span.to - span.from) * 122.0;
+    EXPECT_NEAR((hidden), (72.0), "the hem hides as much as the hip line, and shows 50 cm");
 
     const auto problem = [&](const char* words) {
         for (const Error& error : evaluate(doc).errors)
@@ -1713,7 +1714,11 @@ TEST_CASE("a hip line fits pleats to the hips: shallower there, and as deep from
         return false;
     };
     doc.set(pleats, &Pleats::hipWidth, Expr(120_cm));
-    EXPECT((problem("more than the cloth")), "the hips cannot be wider than the cloth");
+    EXPECT_NEAR((evaluate(doc)[panel].length(rect.top())), (192.0), "wider hips are more cloth");
+    doc.set(pleats, &Pleats::hipWidth, Expr(12_cm));
+    doc.set(pleats, &Pleats::depth, Expr(1_cm));
+    EXPECT((problem("make it at least 24 cm, or the pleats deeper")), "hips much narrower than the waist leave the pleats no depth there");
+    doc.set(pleats, &Pleats::depth, Expr(3_cm));
     doc.set(pleats, &Pleats::hipWidth, Expr(0_cm));
     EXPECT((problem("width at the hip")), "a hip line needs its width");
     doc.set(pleats, &Pleats::hipWidth, Expr(50_cm));
@@ -1796,22 +1801,15 @@ TEST_CASE("a problem the depth can mend says which depths fit, and they do")
             if (error.where == decltype(error.where)(pleats)) return error.message;
         return std::string();
     };
-    EXPECT((problem().find("make them 0.9 to 1 cm deep") != std::string::npos), "12 box pleats 3 cm deep do not fit, and the problem says 0.9 to 1 cm do");
-    for (const double depth : {0.9, 1.0}) {
+    EXPECT((problem().find("make them 0.5 to 0.6 cm deep") != std::string::npos), "12 box pleats 3 cm deep do not fit, and the problem says 0.5 to 0.6 cm do");
+    for (const double depth : {0.5, 0.6}) {
         doc.set(pleats, &Pleats::depth, Expr(depth));
         EXPECT((problem().empty()), std::format("box pleats {} cm deep fit", depth));
     }
-    for (const double depth : {0.8, 1.1}) {
+    for (const double depth : {0.4, 0.7}) {
         doc.set(pleats, &Pleats::depth, Expr(depth));
-        EXPECT((problem().find("make them 0.9 to 1 cm deep") != std::string::npos), std::format("{} cm do not, and say so", depth));
+        EXPECT((problem().find("0.5 to 0.6 cm deep") != std::string::npos), std::format("{} cm do not, and say so", depth));
     }
-
-    doc.set(pleats, &Pleats::kind, Pleats::Kind::TowardsEnd);
-    doc.set(pleats, &Pleats::count, Expr(6.0));
-    doc.set(pleats, &Pleats::depth, Expr(1.2));
-    EXPECT((problem().find("make it less than 50.4 cm, or make them at least 1.6 cm deep") != std::string::npos), "6 knife pleats 1.2 cm deep are too little cloth for the hips: at least 1.6 cm");
-    doc.set(pleats, &Pleats::depth, Expr(1.6));
-    EXPECT((problem().empty()), "and 1.6 cm fits");
 
     doc.set(pleats, &Pleats::kind, Pleats::Kind::Box);
     doc.set(pleats, &Pleats::count, Expr(30.0));
@@ -1847,7 +1845,9 @@ TEST_CASE("pleats that cannot be made say why, and change nothing")
     doc.set(half, &Pleats::count, Expr(2.0));
     doc.set(half, &Pleats::hipDown, Expr(10_cm));
     doc.set(half, &Pleats::hipWidth, Expr(1.5));
+    doc.set(half, &Pleats::depth, Expr(7_cm));  // deep enough to be left with some depth at the edge
     EXPECT((problem(doc, half, "at the hip line only 0.75 cm")), "and at the hip line");
+    doc.set(half, &Pleats::depth, Expr(3_cm));
     doc.set(half, &Pleats::hipWidth, Expr(20_cm));
     EXPECT((!evaluate(doc).failed(half.id)), "wide enough there, it works");
     doc.remove(half);

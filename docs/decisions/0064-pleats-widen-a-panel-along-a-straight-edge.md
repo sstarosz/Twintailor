@@ -29,6 +29,7 @@ and the band had to be sewn to every top: twelve panels and twelve seams for one
 - **A hip line fits pleats to the hips**: two more numbers, how far down it is and how wide the panel is
   there with its pleats folded. The pleats grow shallower in a straight line down to it and stay so to the
   side across; their lines bend there. The card on the table asks for both, under the count and the depth.
+  [0076](0076-a-hip-line-adds-cloth-for-the-hips.md) changes which depth is given and how wide the cloth is.
 - **Pleats with a hip line are pressed in 3D**, shut from the pleated edge to the side across. The cloth
   hidden under a pleat's face is not cloth of its own in the simulation: each hidden particle follows the
   face triangle it lies under when the pleat is folded, one layer (1 mm) behind it, and gives it its weight.

@@ -7807,13 +7807,14 @@ TEST_CASE("the Pleats tool pleats the edge clicked; its card on the table sets t
     card.depthField()->setText("3 cm");
     EXPECT_NEAR(top(), 105.0, "the pleats change as they are typed: 33 cm with 12 pleats hiding 6 cm each is 105 cm of cloth");
     EXPECT((card.hipDownField()->text() == "0 cm" && card.hipWidthField()->text() == "33 cm"), "no hip line yet, and the width there guessed as the edge's");
-    // Fitted to hips 18 cm down, 45 cm wide there: each pleat hides (105 - 45) / 12 = 5 cm there, 2.5 cm deep.
+    // Fitted to hips 18 cm down, 45 cm wide there: 45 cm and 12 pleats hiding 6 cm each is 117 cm of cloth.
     card.hipDownField()->setText("18 cm");
     card.hipWidthField()->setText("45 cm");
     const Pleats& fitted = w.doc().get(OpRef<Pleats>(card.what()->layer));
     EXPECT((asNumber(fitted.hipDown) == 18.0 && asNumber(fitted.hipWidth) == 45.0 && card.problem().isEmpty()), "the hip line and the width there are typed on the card too");
-    card.hipWidthField()->setText("120 cm");
-    EXPECT(!card.problem().isEmpty(), "wider at the hips than the cloth is: it is said");
+    EXPECT_NEAR(top(), 117.0, "the hip line adds cloth for the hips");
+    card.hipWidthField()->setText("6 cm");
+    EXPECT(!card.problem().isEmpty(), "too narrow at the hips to show anything between two folds: it is said");
     card.hipWidthField()->setText("45 cm");
     table->grab();  // the folds are drawn through the hip line
     key(Qt::Key_Return);
@@ -7920,9 +7921,9 @@ TEST_CASE("a pleat kind that is refused leaves the Kind list on the kind the ple
     list->setCurrentIndex(static_cast<int>(Pleats::Kind::Box));  // as a click on "box" does
     emit list->activated(static_cast<int>(Pleats::Kind::Box));
     settle(w);
-    EXPECT((std::get<Pleats>(w.doc().get(pleats)).kind == Pleats::Kind::TowardsEnd), "12 box pleats 3 cm deep do not fit the sample's 36 cm: refused");
+    EXPECT((std::get<Pleats>(w.doc().get(pleats)).kind == Pleats::Kind::TowardsEnd), "12 box pleats 2.2 cm deep do not fit the sample's 36 cm: refused");
     EXPECT((kindList()->currentIndex() == static_cast<int>(Pleats::Kind::TowardsEnd)), "and the Kind list shows the knife pleats the skirt still has");
-    EXPECT((w.window.helpLine().contains("make them 0.9 to 1 cm deep")), "the help line says which depths fit box pleats");
+    EXPECT((w.window.helpLine().contains("make them 0.5 to 0.6 cm deep")), "the help line says which depths fit box pleats");
 
     QWidget* card = w.window.attributes()->findChild<QWidget*>(QString("layer%1").arg(pleats.value));
     REQUIRE(card != nullptr);

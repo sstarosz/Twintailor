@@ -426,11 +426,11 @@ TEST_CASE("a pleat's lines are sides of triangles, with particles where they mee
 
 TEST_CASE("a pleated panel cut, curved or shortened after its pleats is meshed with its folds pressed: a particle where each line ends, no triangle across a line")
 {
-    // 24 cm wide and 20 cm high, two pleats 3 cm deep fitted to 30 cm 8 cm down; each edit comes after the pleats.
+    // 24 cm wide and 20 cm high, two pleats 3 cm deep at the top fitted to 30 cm 8 cm down; each edit comes after the pleats.
     Document doc;
     const PanelId panel = doc.add(Panel{.name = "skirt"});
     const OpRef<Rect> rect = doc.add(panel, Rect{.width = 24_cm, .height = 20_cm});
-    doc.add(panel, Pleats{.edge = rect.top(), .count = 2, .depth = 3_cm, .hipDown = 8_cm, .hipWidth = 30_cm});
+    doc.add(panel, Pleats{.edge = rect.top(), .count = 2, .depth = 1.5_cm, .hipDown = 8_cm, .hipWidth = 30_cm});
     const auto meshedWithItsFolds = [&] {
         const Result shapes = evaluate(doc);
         if (!shapes.ok()) return false;
@@ -573,11 +573,11 @@ TEST_CASE("pleats stay pleats, with no hinges, and only what they hide where the
 
 TEST_CASE("cloth hidden in a pressed pleat knows its pleat, and the triangles at it are covered, with a hip line or without")
 {
-    // 24 cm at the top with two pleats 3 cm deep: at the top their cloth runs from 12 to 18 cm and from -6 to 0 cm.
+    // 24 cm at the top with two pleats 3 cm deep at the top: at the top their cloth runs from 12 to 18 cm and from -6 to 0 cm.
     Document doc;
     const PanelId panel = doc.add(Panel{.name = "skirt"});
     const OpRef<Rect> rect = doc.add(panel, Rect{.width = 24_cm, .height = 20_cm});
-    const OpRef<Pleats> pleats = doc.add(panel, Pleats{.edge = rect.top(), .count = 2, .depth = 3_cm, .hipDown = 8_cm, .hipWidth = 30_cm});
+    const OpRef<Pleats> pleats = doc.add(panel, Pleats{.edge = rect.top(), .count = 2, .depth = 1.5_cm, .hipDown = 8_cm, .hipWidth = 30_cm});
     const ClothMesh cloth = meshOf(doc, evaluate(doc), {.particleDistance = 1_cm});
     const PanelMesh& mesh = cloth.panels[0];
     REQUIRE(mesh.pressedIn.size() == mesh.points.size());
@@ -669,13 +669,13 @@ TEST_CASE("a pressed pleat 2 cm deep is meshed with rows of particles between it
 
 TEST_CASE("each of twelve pleats has the rows across its turns ending on a hem cut on a slant, each at a particle of its own")
 {
-    // As the Pleated skirt sample's front: 36 cm at the top, twelve pleats 3 cm deep, fitted 14 cm down to 55 cm, the hem
+    // As the Pleated skirt sample's front: 36 cm at the top, twelve pleats 3 cm deep at the top, fitted 14 cm down to 55 cm, the hem
     // cut on a slant. The pleats' lines divide the cut hem, and a row ends near where two of its parts meet: on the
     // part it lies on, not on the line's end.
     Document doc;
     const PanelId panel = doc.add(Panel{.name = "skirt"});
     const OpRef<Rect> rect = doc.add(panel, Rect{.width = 36_cm, .height = 42.5_cm});
-    doc.add(panel, Pleats{.edge = rect.top(), .count = 12, .depth = 3_cm, .hipDown = 14_cm, .hipWidth = 55_cm});
+    doc.add(panel, Pleats{.edge = rect.top(), .count = 12, .depth = 53_cm / 24, .hipDown = 14_cm, .hipWidth = 55_cm});
     const OpRef<LineBetween> hem = doc.add(panel, LineBetween{.from = rect.bottomLeft(), .fromOffset = {0_cm, 5_cm}, .to = rect.bottomRight(), .toOffset = {0_cm, 0_cm}});
     doc.add(panel, Cut{.along = hem.line(), .keep = Cut::Side::Left});
     const ClothMesh cloth = meshOf(doc, evaluate(doc));
@@ -812,7 +812,7 @@ TEST_CASE("cloth hidden where a pressed pleat is sewn shut stands in its fold, f
     Document doc;
     const PanelId panel = doc.add(Panel{.name = "skirt"});
     const OpRef<Rect> rect = doc.add(panel, Rect{.width = 24_cm, .height = 20_cm});
-    doc.add(panel, Pleats{.edge = rect.top(), .count = 2, .depth = 3_cm, .hipDown = 8_cm, .hipWidth = 30_cm});
+    doc.add(panel, Pleats{.edge = rect.top(), .count = 2, .depth = 1.5_cm, .hipDown = 8_cm, .hipWidth = 30_cm});
     const ClothMesh cloth = meshOf(doc, evaluate(doc), {.particleDistance = 1_cm});
     const PanelMesh& mesh = cloth.panels[0];
     std::size_t sewn = 0;  // hidden and no further than the hip line, 8 cm down
@@ -842,17 +842,16 @@ TEST_CASE("cloth hidden where a pressed pleat is sewn shut stands in its fold, f
 
 TEST_CASE("pressed pleats make a panel no finer than the cloth that shows asks: the cloth they hide follows it")
 {
-    // A skirt's front: 36 cm with 12 pleats 3 cm deep; 18 cm down, 50 cm wide, where each pleat hides 58 / 12 cm.
+    // A skirt's front: 36 cm with 12 pleats 3 cm deep at the top; 18 cm down, 50 cm wide, where each pleat hides 58 / 12 cm.
     // Open, the narrowest strip is half a pleat there, 2.4 cm; pressed, a face between two pleats, 3 cm.
     Document doc;
     const PanelId panel = doc.add(Panel{.name = "front"});
     const OpRef<Rect> rect = doc.add(panel, Rect{.width = 36_cm, .height = 45_cm});
-    const OpRef<Pleats> pleats = doc.add(panel, Pleats{.edge = rect.top(), .count = 12, .depth = 3_cm, .hipDown = 18_cm, .hipWidth = 50_cm});
+    const OpRef<Pleats> pleats = doc.add(panel, Pleats{.edge = rect.top(), .count = 12, .depth = 29_cm / 12, .hipDown = 18_cm, .hipWidth = 50_cm});
     // Pressed, only the particles that move by themselves count: those hidden in a pleat follow the face.
     const PanelMesh pressedMesh = meshOf(doc, evaluate(doc)).panels[0];
     const auto pressed = static_cast<std::size_t>(std::ranges::count_if(pressedMesh.pressedIn, [](const std::optional<uint32_t>& in) { return !in; }));
     doc.set(pleats, &Pleats::hipDown, Expr(0_cm));
-    doc.set(pleats, &Pleats::depth, Expr(58_cm / 24));
     const std::size_t open = meshOf(doc, evaluate(doc)).panels[0].points.size();
     std::printf("      pressed %zu particles that move by themselves, open %zu\n", pressed, open);
     EXPECT(pressed * 10 < open * 8, "pressed, the panel has a fifth fewer particles that move by themselves at least");
@@ -864,7 +863,7 @@ TEST_CASE("every particle on a pleat's fold or on the line the cloth comes out o
     Document doc;
     const PanelId panel = doc.add(Panel{.name = "skirt"});
     const OpRef<Rect> rect = doc.add(panel, Rect{.width = 140_cm, .height = 34.6_cm});
-    doc.add(panel, Pleats{.edge = rect.top(), .count = 14, .depth = 1.82_cm, .hipDown = 15.93_cm, .hipWidth = 163_cm, .kind = Pleats::Kind::Box});
+    doc.add(panel, Pleats{.edge = rect.top(), .count = 14, .depth = Expr(1.82 - 23.0 / 56.0), .hipDown = 15.93_cm, .hipWidth = 163_cm, .kind = Pleats::Kind::Box});
     const OpRef<AddPoint> left = doc.add(panel, AddPoint{.at = {rect.left(), 0.578}});
     const OpRef<AddPoint> right = doc.add(panel, AddPoint{.at = {rect.right(), 0.427}});
     const OpRef<LineBetween> hem = doc.add(panel, LineBetween{.from = left.corner(), .fromOffset = {0_cm, 4.99_cm}, .to = right.corner(), .toOffset = {0_cm, 4.84_cm}, .bulge = 15.35_cm});

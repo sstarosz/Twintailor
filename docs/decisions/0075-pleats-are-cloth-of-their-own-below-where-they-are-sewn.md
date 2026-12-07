@@ -30,11 +30,11 @@ waist, pressed, and often stitched down to the hips; below the stitching they ar
   crease almost no leverage, so Sharp and Soft looked alike and hanging pleats fell open.
 - **Drawing pleats shut as firmly with no hip line:** the skirt could not open over the hips and rode up.
 - **A skirt that narrows at the waist on the table.** A one-piece skirt cannot have slanted sides and a straight
-  waist; how the hip line should show on the table is still to be decided with the owner.
+  waist; what the hip line does to the cloth is [0076](0076-a-hip-line-adds-cloth-for-the-hips.md).
 
 ## Consequences
 
-- Pleats fitted to the hips hang clean on the avatar. Without a hip line they open over the hips and the drape
-  is rougher.
+- Pleats fitted to the hips can hang clean on the avatar, depending on where the skirt starts. Without a hip line
+  they open over the hips and the drape is rougher.
 - A pleated skirt has about twice the particles.
 - The limits are in [known-limits](../known-limits.md#pleats).

@@ -75,7 +75,7 @@ PleatsCard::PleatsCard(QWidget* parent) : QFrame(parent) {
     };
     count_ = number(bar, Unit::None, "pleats", "pleatsCount", "How many pleats, spread evenly along the edge.\nPress on the number and pull sideways to change it.");
     depth_ = number(bar, Unit::Length, "deep", "pleatsDepth",
-                    "How far each pleat folds under the cloth beside it. The table shows the cloth it hides darker: twice as wide.\n"
+                    "How far each pleat folds under the cloth beside it; with a hip line, from there down. The table shows the cloth it hides darker: twice as wide.\n"
                     "Press on the number and pull sideways to change it. Shift: faster · Alt: finer");
     count_->setDragStep(0.05);
 
@@ -116,13 +116,13 @@ PleatsCard::PleatsCard(QWidget* parent) : QFrame(parent) {
     hips->setSpacing(6);
     auto* hipCaption = new QLabel("Hip line", this);
     hipCaption->setObjectName("pleatsHipCaption");
-    hipCaption->setToolTip("For a skirt: the pleats fit the hips. They get shallower from the pleated edge down to the hip line, "
-                           "so the panel is as wide there as the hips need, and stay pressed shut below it.\nThe table draws it in teal.");
+    hipCaption->setToolTip("For a skirt: draw the panel as wide as the waist and give the hips here. The cloth is cut wider for them, "
+                           "and each pleat is deeper at the pleated edge to take it in, so the edge keeps its length.\nThe table draws the hip line in teal.");
     hips->addWidget(hipCaption);
     hipDown_ = number(hips, Unit::Length, "down", "pleatsHipDown",
                       "How far down from the pleated edge the hip line is.\n0 cm: no hip line, and every pleat is as deep all the way.");
     hipWidth_ = number(hips, Unit::Length, "wide folded", "pleatsHipWidth",
-                       "How wide the panel is at the hip line with its pleats folded: for a skirt of two panels, half the hips.");
+                       "How wide the panel is from the hip line down with its pleats folded: for a skirt of two panels, half the hips.");
     column->addLayout(hips);
     auto* folds = new QHBoxLayout;
     folds->setSpacing(6);

@@ -101,3 +101,4 @@ Write "reason not recorded" rather than guessing one.
 | 0073 | [A seam over creased cloth is as long as the cloth shows](0073-a-seam-over-creased-cloth-is-as-long-as-the-cloth-shows.md) | 7 December 2026 |
 | 0074 | [A crease can open along its line](0074-a-crease-can-open-along-its-line.md) | 7 December 2026 |
 | 0075 | [Pleats are cloth of their own below where they are sewn](0075-pleats-are-cloth-of-their-own-below-where-they-are-sewn.md) | 7 December 2026 |
+| 0076 | [A hip line adds cloth for the hips](0076-a-hip-line-adds-cloth-for-the-hips.md) | 7 December 2026 |

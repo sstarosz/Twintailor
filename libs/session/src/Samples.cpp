@@ -392,11 +392,11 @@ Document stockings() {
 }
 
 // A school skirt with knife pleats all round: a front and a back, each half the waist when its
-// pleats are folded, 12 pleats 3 cm deep spread along its top, so 36 + 12 x 6 = 108 cm of cloth for
-// the avatar's 72 cm waist. A hip line 14 cm down fits them to the hips, 110 cm round, about 10 cm
-// more than the avatar's: there each half is 55 cm wide, each pleat about 2.2 cm deep, and so down to
-// the hem. The hip line is higher than the hips are, and the ease generous: the pleats widen straight
-// to it, and the avatar's belly and hips bulge out over a straight line from the waist to its widest. A
+// pleats are folded, with 12 pleats spread along its top. A hip line 14 cm down gives the hips,
+// 110 cm round, about 10 cm more than the avatar's: from there to the hem each half is 55 cm wide
+// folded and each pleat 2.2 cm deep, so 55 + 12 x 4.4 = 107.8 cm of cloth. At the 72 cm waist each
+// pleat is about 3 cm deep. The hip line is higher than the hips are, and the ease generous: the pleats
+// widen straight to it, and the avatar's belly and hips bulge out over a straight line from the waist to its widest. A
 // waistband as long as the waist, closed at the wearer's right side, is sewn to both tops in one seam;
 // it sews only the cloth that shows, the pleats folded at the seam. The halves are sewn to each other
 // at the sides, the back a copy of the front with the same formulas. Its pleats are pressed all the
@@ -418,7 +418,7 @@ Document pleatedSkirt() {
     const Param waist  = doc.add(Parameter{.name = "waist", .value = 72_cm});
     const Param length = doc.add(Parameter{.name = "skirt_length", .value = 40_cm});
     const Param pleats = doc.add(Parameter{.name = "pleats", .value = 12, .unit = Unit::None});
-    const Param depth  = doc.add(Parameter{.name = "pleat_depth", .value = 3_cm});
+    const Param depth  = doc.add(Parameter{.name = "pleat_depth", .value = 2.2_cm});
     const Param hips   = doc.add(Parameter{.name = "hips", .value = 110_cm});
     const Param hipLine = doc.add(Parameter{.name = "hip_line", .value = 14_cm});
     const Param slant = doc.add(Parameter{.name = "hem_slant", .value = 2.5_cm});
