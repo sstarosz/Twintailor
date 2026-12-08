@@ -423,6 +423,66 @@ TEST_CASE("a pleat's lines are sides of triangles, with particles where they mee
     EXPECT((onePlace(18.0, 12.0) && onePlace(0.0, -6.0)), "both ends of a folded-away stretch are sewn to one place of the band");
 }
 
+TEST_CASE("pleats with round folds have a line of particles more to either side of each fold, from the fold's particle at the pleated edge to the side across")
+{
+    const auto meshed = [](double round) {
+        Document doc;
+        const PanelId panel = doc.add(Panel{.name = "skirt"});
+        const OpRef<Rect> rect = doc.add(panel, Rect{.width = 24_cm, .height = 20_cm});
+        doc.add(panel, Pleats{.edge = rect.top(), .count = 2, .depth = 3_cm, .foldRound = Expr(round)});
+        return std::pair(meshOf(doc, evaluate(doc), {.particleDistance = 1_cm}).panels[0], rect);
+    };
+    EXPECT(meshed(0.0).first.besideFolds.empty(), "with sharp folds there are none");
+
+    const auto [mesh, rect] = meshed(0.3);
+    REQUIRE(mesh.problem.empty());
+    EXPECT((std::abs(mesh.area() - 36.0 * 20.0) < 1e-6 && watertight(mesh)), "the triangles cover the panel as they did");
+    // The folds stand at these places across the panel, and where each pleat's fold is laid at those.
+    const std::vector<double> folds{18.0, 15.0, 0.0, -3.0}, laidOn{12.0, -6.0};
+    const auto particleAt = [&](const EdgeRef& edge, double x) {
+        const EdgeParticles* along = mesh.along(edge);
+        return along && std::ranges::any_of(along->points, [&](uint32_t p) { return std::abs(mesh.points[p].x - x) < 1e-9; });
+    };
+    bool atTheFarSide = true, notAtTheEdge = true, notWhereLaid = true;
+    for (const double x : folds)
+        for (const double out : {-0.3, 0.3}) {
+            atTheFarSide = atTheFarSide && particleAt(rect.bottom(), x + out);
+            notAtTheEdge = notAtTheEdge && !particleAt(rect.top(), x + out);
+        }
+    for (const double x : laidOn)
+        for (const double out : {-0.3, 0.3}) notWhereLaid = notWhereLaid && !particleAt(rect.bottom(), x + out);
+    EXPECT(atTheFarSide, "a particle 0.3 cm to either side of where each fold meets the side across");
+    EXPECT(notAtTheEdge, "none at the pleated edge: the lines start at the fold's own particle there");
+    EXPECT(notWhereLaid, "and none beside the line a fold is laid on, which is no fold");
+
+    REQUIRE(!mesh.besideFolds.empty());
+    bool sides = true, beside = true, named = true;
+    std::array<std::size_t, 4> perFold{};
+    for (const Hinge& side : mesh.besideFolds) {
+        sides = sides && std::ranges::any_of(mesh.triangles, [&](const auto& t) { return std::ranges::contains(t, side.a) && std::ranges::contains(t, side.b); });
+        named = named && side.crease < 4;
+        if (side.crease >= 4) continue;
+        ++perFold[side.crease];
+        const double fold = folds[side.crease];
+        for (const uint32_t p : {side.a, side.b}) {
+            const double off = std::abs(mesh.points[p].x - fold);
+            beside = beside && off < 0.3 + 1e-9;
+            if (mesh.points[p].y < 20.0 - 3.0 - 1e-9) beside = beside && std::abs(off - 0.3) < 1e-9;
+        }
+    }
+    EXPECT(sides, "each piece of those lines is a side of a triangle");
+    EXPECT(named, "and says which fold of which pleat it runs beside");
+    EXPECT(beside, "they come out to 0.3 cm from the fold within three particles' distance of the pleated edge, and stay there");
+    EXPECT((std::ranges::all_of(perFold, [](std::size_t n) { return n >= 2 * 20; })), "two lines the panel's height long beside every fold");
+
+    // Folds asked rounder than the pleat has room for: a quarter of the way to its next line.
+    const PanelMesh wide = meshed(2.0).first;
+    bool aQuarter = !wide.besideFolds.empty();
+    for (const Hinge& side : wide.besideFolds)
+        for (const uint32_t p : {side.a, side.b}) aQuarter = aQuarter && std::abs(wide.points[p].x - folds[side.crease % 4]) < 0.75 + 1e-9;
+    EXPECT(aQuarter, "no further from a fold than a quarter of the way to the pleat's next line");
+}
+
 TEST_CASE("a pleated panel cut, curved or shortened after its pleats is meshed with its folds pressed: a particle where each line ends, no triangle across a line")
 {
     // 24 cm wide and 20 cm high, two pleats 3 cm deep fitted to 30 cm 8 cm down; each edit comes after the pleats.

@@ -554,6 +554,43 @@ TEST_CASE("a crease of 180 degrees folds a sheet onto itself along its line and 
 }
 
 // #304
+TEST_CASE("the cloth goes round a pleat's round fold, turned a third of the way at each of its three lines; a sharp fold turns it at one")
+{
+    // A pleated panel lying on the floor, its pleats folded. How far the cloth is turned at the first pleat's
+    // visible fold itself, in degrees, on average along it below where the lines beside it have come out.
+    const auto turnedAtTheFold = [](double round) {
+        Document doc;
+        const PanelId panel = doc.add(Panel{.name = "skirt"});
+        const OpRef<Rect> rect = doc.add(panel, Rect{.width = 24_cm, .height = 20_cm});
+        doc.add(panel, Pleats{.edge = rect.top(), .count = 2, .depth = 3_cm, .foldRound = Expr(round)});
+        doc.arrange(panel, Arrangement{.placed = true, .at = {0, 5, 0}, .tilt = 90});
+        const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = 1_cm});
+        Cloth cloth(mesh, arranged(doc, mesh));
+        run(cloth, Body{}, 2.0);
+        const PanelMesh& flat = mesh.panels[0];
+        const std::vector<Vec3>& at = cloth.positions()[0];
+        const auto onTheFold = [&](uint32_t p) { return std::abs(flat.points[p].x - 18.0) < 1e-9 && flat.points[p].y > 1.0 && flat.points[p].y < 16.0; };
+        double sum = 0.0;
+        std::size_t sides = 0;
+        for (std::size_t i = 0; i < flat.triangles.size(); ++i)
+            for (std::size_t j = i + 1; j < flat.triangles.size(); ++j) {
+                const auto &t = flat.triangles[i], &u = flat.triangles[j];
+                const auto shared = std::ranges::count_if(t, [&](uint32_t corner) { return std::ranges::contains(u, corner) && onTheFold(corner); });
+                if (shared != 2) continue;
+                const Vec3 n = normalized(cross(at[t[1]] - at[t[0]], at[t[2]] - at[t[0]])), m = normalized(cross(at[u[1]] - at[u[0]], at[u[2]] - at[u[0]]));
+                sum += std::acos(std::clamp(dot(n, m), -1.0, 1.0)) * 180.0 / std::numbers::pi;
+                ++sides;
+            }
+        REQUIRE(sides > 5);
+        EXPECT((cloth.sound()), "every position is still a number");
+        std::printf("      folds %.1f cm round: the cloth is turned %.0f degrees at the fold's own line, fastest %.2f cm/s\n", round, sum / static_cast<double>(sides), cloth.fastest());
+        return sum / static_cast<double>(sides);
+    };
+    EXPECT((turnedAtTheFold(0.0) > 130.0), "a sharp fold turns the cloth right back at its one line");
+    const double round = turnedAtTheFold(0.3);
+    EXPECT((round > 25.0 && round < 100.0), "a round fold turns it there a third of the way, about 60 degrees: the lines beside it turn it the rest");
+}
+
 TEST_CASE("a crease turns the cloth towards the front of its panel for a positive angle and towards its back for a negative one")
 {
     for (const double angle : {90.0, -90.0}) {

@@ -67,6 +67,7 @@ struct Request {
     bool crossings = true;
     bool quiet = false;  // only the table at the end
     std::string csv;  // a file the lines are also written to, if named
+    std::optional<double> round;  // cm: the round of the folds every Pleats of the garment is given; none: as it has them
     std::string obj;  // a folder each case's last drape is written to, if named
     std::size_t movers = 0;  // how many of the particles that moved most in the last step are listed
     bool where = false;     // say where the cloth is through cloth at the end
@@ -108,6 +109,7 @@ void printUse() {
         "  --quiet             print only the table of how each case ended\n"
         "  --csv file          also write every line to a CSV file\n"
         "  --obj folder        write each case's last drape as an OBJ file\n"
+        "  --round cm          give every Pleats of the garment folds this round (Pleats::foldRound)\n"
         "  --set name=a,b      give the garment's parameter of that name each value, one case each\n"
         "  --where             say where the cloth is through cloth at the end: by panels, and in pleated cloth\n"
         "                      by how far from a pleat's lines and how far down from the pleated edge\n"
@@ -133,6 +135,7 @@ std::optional<Request> requestFrom(int argc, char** argv) {
         else if (arg == "--quiet") request.quiet = true;
         else if (arg == "--csv") request.csv = value();
         else if (arg == "--obj") request.obj = value();
+        else if (arg == "--round") request.round = std::stod(std::string(value()));
         else if (arg == "--where") request.where = true;
         else if (arg == "--set") {
             const std::string_view named = value();
@@ -442,6 +445,12 @@ Ending drape(const Request& request, Garment garment, std::optional<double> part
     if (thickness) {
         garment.document.set(Fabric{.thickness = *thickness / 10.0});
         label += ", " + std::to_string(*thickness).substr(0, 4) + " mm thick";
+    }
+    if (request.round) {
+        for (const PanelId panel : garment.document.panels())
+            for (const OpId op : garment.document.operations(panel))
+                if (std::holds_alternative<Pleats>(garment.document.get(op))) garment.document.set(OpRef<Pleats>(op), &Pleats::foldRound, Expr(*request.round));
+        label += ", folds " + std::to_string(*request.round).substr(0, 4) + " cm round";
     }
     const Clock::time_point began = Clock::now();
     const Result shapes = evaluate(garment.document);

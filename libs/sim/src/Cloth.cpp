@@ -81,11 +81,19 @@ Cloth::Cloth(const ClothMesh& mesh, const Placement& start, Behaviour behaviour)
         std::vector<double> apart(lines.size(), panel.layerGap);  // how far apart the layers each line folds lie
         std::map<std::pair<uint32_t, uint32_t>, std::size_t> creased;
         for (const sim::Hinge& hinge : panel.hinges) creased.emplace(std::minmax(hinge.a, hinge.b), hinge.crease);
-        for (const Pleat& pleat : panel.pleats) {
+        for (std::size_t k = 0; k < panel.pleats.size(); ++k) {
+            const Pleat& pleat = panel.pleats[k];
             const std::size_t visible = lines.size(), inner = visible + 1;
-            lines.push_back({pleat.start, pleat.farStart, -180.0, -180.0, pressedFoldHold, false});
-            lines.push_back({pleat.start, pleat.farStart, 180.0, 180.0, pressedFoldHold, false});
-            apart.insert(apart.end(), 2, pressedLayer(panel.thickness));
+            // A fold with a line beside it to either side turns the cloth a third of the way at each of the three.
+            const auto turnOf = [&](std::size_t fold) {
+                return std::ranges::any_of(panel.besideFolds, [&](const sim::Hinge& side) { return side.crease == 2 * k + fold; }) ? 60.0 : 180.0;
+            };
+            lines.push_back({pleat.start, pleat.farStart, -turnOf(0), -turnOf(0), pressedFoldHold, false});
+            lines.push_back({pleat.start, pleat.farStart, turnOf(1), turnOf(1), pressedFoldHold, false});
+            // Turned at three lines the cloth goes round the fold, and its layers stand apart by that alone.
+            for (const std::size_t fold : {0U, 1U}) apart.push_back(turnOf(fold) < 180.0 ? 0.0 : pressedLayer(panel.thickness));
+            for (const sim::Hinge& side : panel.besideFolds)
+                if (side.crease / 2 == k) creased.emplace(std::minmax(side.a, side.b), visible + side.crease % 2);
             for (const std::array<uint32_t, 3>& t : panel.triangles)
                 for (int i = 0; i < 3; ++i) {
                     const uint32_t from = t[i], to = t[(i + 1) % 3];

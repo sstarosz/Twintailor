@@ -88,6 +88,12 @@ struct PanelMesh {
     // arrangement lays the panel folded along those that run across it, each layer `layerGap` from the last.
     std::vector<CreaseLine> creases;
     std::vector<Hinge> hinges;
+    // Beside each fold of a pleat with round folds (Pleat::round) a line of particles more runs to either side,
+    // that far from it, from the fold's particle at the pleated edge to the side across: the cloth turns a third of
+    // the way at each of the three lines. No further from the fold than a quarter of the way to the pleat's next
+    // line. These are the sides of triangles along those lines: `crease` is twice the pleat's index in `pleats`
+    // for its visible fold, and one more for its inner fold.
+    std::vector<Hinge> besideFolds;
     double layerGap = 0.0;  // as far apart as the cloth keeps its layers: what its particles need, for its thickness
     // How thick its cloth is (Fabric::thickness), in cm.
     double thickness = Fabric{}.thickness;

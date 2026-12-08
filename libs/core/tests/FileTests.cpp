@@ -447,6 +447,33 @@ TEST_CASE("a crease survives saving and opening, with its angle, its hold and it
     EXPECT_NEAR((evaluate(std::get<SavedScene>(back).document)[panel].line(across.line.line()).fold->opens), (0.0), "a crease saved without its opening opens by nothing");
 }
 
+TEST_CASE("pleats survive saving and opening with the round of their folds; pleats saved without it have sharp folds")
+{
+    Document doc;
+    const PanelId panel = doc.add(Panel{.name = "skirt"});
+    const OpRef<Rect> rect = doc.add(panel, Rect{.width = 24_cm, .height = 20_cm});
+    const OpRef<Pleats> pleats = doc.add(panel, Pleats{.edge = rect.top(), .count = 2, .depth = 3_cm, .foldRound = 0.3_cm});
+    const std::string text = toText(doc);
+    const std::variant<SavedScene, FileError> read = fromText(text);
+    REQUIRE(std::holds_alternative<SavedScene>(read));
+    const Document& again = std::get<SavedScene>(read).document;
+    EXPECT((toText(again) == text), "it writes the same text again");
+    EXPECT((asNumber(again.get(pleats).foldRound) == 0.3), "the round of the folds is back");
+
+    const std::string::size_type pleatsLine = text.find(" Pleats ");
+    const std::string::size_type lineEnd = text.find('\n', pleatsLine);
+    std::string without = text.substr(pleatsLine, lineEnd - pleatsLine);
+    without.replace(without.find(" 5 "), 3, " 4 ");
+    without.erase(without.find(" n 0.3"), 6);
+    std::string older = text;
+    older.replace(pleatsLine, lineEnd - pleatsLine, without);
+    const std::variant<SavedScene, FileError> back = fromText(older);
+    REQUIRE(std::holds_alternative<SavedScene>(back));
+    const Result opened = evaluate(std::get<SavedScene>(back).document);
+    REQUIRE(opened[panel].pleats.size() == 2);
+    EXPECT((opened[panel].pleats[0].round == 0.0), "pleats saved without the round of their folds have sharp folds");
+}
+
 TEST_CASE("a set length survives saving and opening, with what it keeps")
 {
     Document doc;
@@ -590,7 +617,7 @@ op 39 SetLineLength 1 1 n 30 1 l 38 1 2
 op 43 Crease 1 3 n 180 n 1 n 0 1 l 38 0
 panel 40 "pleated" 0 500 0 0
 op 41 Rect 1 2 n 24 n 20 0 0
-op 42 Pleats 1 4 n 2 n 3 n 8 n 30 1 e 41 2 0 1 2
+op 42 Pleats 1 5 n 2 n 3 n 8 n 30 n 0 1 e 41 2 0 1 2
 seam 30 5 e 6 2 1 12 18 e 19 0 0 1
 frozen 16
 hidden 18

@@ -128,7 +128,7 @@ void flip(Pattern& pattern);
 // pattern.pleats. Fails where a pleat's line would not run straight across
 // the panel to a straight side parallel to the edge.
 // A hip line `hipDown` across (0: none) fits them to a width there, `hipWidth`.
-// They are marked as made by `layer`.
-Problem pleat(Pattern& pattern, std::size_t index, int count, double depth, double hipDown, double hipWidth, Pleats::Kind kind, OpId layer);
+// They are marked as made by `layer`, and their folds are `round` (Pleats::foldRound).
+Problem pleat(Pattern& pattern, std::size_t index, int count, double depth, double hipDown, double hipWidth, double round, Pleats::Kind kind, OpId layer);
 
 } // namespace twintailor::outline

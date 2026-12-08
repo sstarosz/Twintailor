@@ -386,10 +386,14 @@ struct SetLineLength {
 // panel is `hipWidth` wide with its pleats folded, each as deep as that leaves, and
 // from there to the side across they keep that depth; between the edge and the hip
 // line they change evenly. With no hip line (0) every pleat is as deep all the way.
+// `foldRound` is how far to either side of each fold the cloth begins to turn: it goes
+// round the fold that wide, as pressed cloth does, and takes more particles for
+// it. With none (0) a fold is one sharp line.
 //
 //   doc.add(skirt, Pleats{.edge = front.top(), .count = 12, .depth = 3_cm});
 //   doc.add(skirt, Pleats{.edge = front.top(), .count = 12, .depth = 3_cm, .hipDown = 18_cm, .hipWidth = 50_cm});
 //   doc.add(skirt, Pleats{.edge = front.top(), .count = 6, .depth = 2_cm, .kind = Pleats::Kind::Box});
+//   doc.add(skirt, Pleats{.edge = front.top(), .count = 12, .depth = 3_cm, .foldRound = 0.3_cm});
 struct Pleats {
     enum class Kind : uint8_t { TowardsEnd, TowardsStart, Box };
 
@@ -398,6 +402,7 @@ struct Pleats {
     Expr depth;
     Expr hipDown = 0_cm;
     Expr hipWidth = 0_cm;
+    Expr foldRound = 0_cm;
     Kind kind = Kind::TowardsEnd;
 
     struct Names {

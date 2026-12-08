@@ -122,6 +122,7 @@ struct Pleat {
     bool foldAtStart = true;
     OpId layer{};  // the Pleats layer that made it
     std::array<bool, 3> lines{true, true, true};
+    double round = 0.0;  // cm: how far to either side of a fold the cloth begins to turn (Pleats::foldRound)
     friend bool operator==(const Pleat&, const Pleat&) = default;
 };
 
