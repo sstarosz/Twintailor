@@ -11,3 +11,9 @@ twintailor_warnings(twintailor_cloth_probe)
 add_test(NAME "probes: the cloth probe drapes a sample and says how fast a step is" COMMAND twintailor_cloth_probe 1 --seconds 0.5)
 set_tests_properties("probes: the cloth probe drapes a sample and says how fast a step is" PROPERTIES
     LABELS integration TIMEOUT 120 PASS_REGULAR_EXPRESSION "ms a step on average")
+add_test(NAME "probes: the cloth probe hangs a pleated strip from a band held still and says how far its creases are folded" COMMAND twintailor_cloth_probe strip-creases-knife --seconds 0.5)
+set_tests_properties("probes: the cloth probe hangs a pleated strip from a band held still and says how far its creases are folded" PROPERTIES
+    LABELS integration TIMEOUT 120 PASS_REGULAR_EXPRESSION "folded %[^
+]*
+[^
+]*[0-9]+/[0-9]+/[0-9]+  sewn")
