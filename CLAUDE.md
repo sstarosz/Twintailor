@@ -73,6 +73,10 @@ These are goals. Where the program falls short of them is in
   `nearness_`), not abbreviations or pattern names. Members end in `_`.
 - Each header opens with a few lines on what it is for and a short usage
   example.
+- One header, one source, one test file: `X.h`, `X.cpp`, `XTests.cpp`, never
+  `XRead.cpp` and `XWrite.cpp` beside them. A source that does two jobs becomes
+  two headers. The exceptions are in
+  [`docs/architecture.md`](docs/architecture.md#inside-a-library).
 - Comments say why, or what a reader cannot see from the code. They say what
   is, never what changed ("now", "no longer", "instead of before"): the
   history is in git. No issue or PR numbers in source comments; a test may
@@ -91,7 +95,7 @@ These are goals. Where the program falls short of them is in
 - Every feature and every fix arrives with a test that fails without it.
   Tests use Catch2 and read as sentences:
   `EXPECT(r.ok(), "cutting is not an error");` (`tests/support/Expect.h`).
-  Unit tests sit beside each library, one file per source file; tests across
+  Unit tests sit beside each library, one file per header; tests across
   libraries in `tests/integration/`; benchmarks in `tests/benchmarks/`. CTest
   labels: `unit`, `integration`, `benchmark`.
 - Build and run:

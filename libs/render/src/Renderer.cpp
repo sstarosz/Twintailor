@@ -5,14 +5,110 @@
 
 #include <algorithm>
 #include <array>
+#include <cstdint>
 #include <cstring>
 #include <format>
+#include <memory>
+#include <optional>
+#include <span>
 #include <utility>
+#include <vector>
 
+#include "Card.h"
 #include "Geometry.h"
-#include "RendererShared.h"
+#include "WindowChain.h"
 
 namespace twintailor::render {
+
+namespace {
+
+// What the shaders are handed with every draw: 128 bytes, as many as every card allows.
+struct Push {
+    Matrix viewProjection;
+    Colour colour;
+    std::array<float, 4> toLight{};     // for lines: where the eye is, and how far they are lifted towards it
+    Colour back;                        // the colour of a side seen from behind
+    std::array<float, 4> eyeAndSunk{};  // for surfaces: where the eye is, and how far they are sunk away from it
+};
+
+struct Vertex {
+    Point position;
+    Point normal;
+};
+
+// A shape's geometry in the card's own memory, where it is drawn fastest, kept
+// while anything holds the shape.
+struct OnTheCard {
+    std::weak_ptr<const Shape> of;
+    Buffer vertices, indices;
+};
+
+// A surface to draw: where in the buffers it is, and how it looks.
+struct Indexed {
+    std::uint32_t count{}, first{};
+    std::int32_t base{};
+    Colour colour, back;
+    bool lit{}, nearestOnly{};
+    const OnTheCard* shape = nullptr;  // its own buffers; none: the shared ones
+    float sunk{};
+};
+// Lines to draw.
+struct Plain {
+    std::uint32_t count{}, first{};
+    Colour colour;
+    float width{}, lift{};
+};
+
+// Geometry handed to the card: the buffers it is in, and what to draw from them.
+struct Sent {
+    Buffer vertices, indices;
+    std::vector<Indexed> surfaces;
+    std::vector<Plain> lines;
+};
+
+// A render pass for one kind of picture, and the ways of drawing into it.
+struct Pass {
+    vk::Format format = vk::Format::eUndefined;
+    vk::ImageLayout finalLayout = vk::ImageLayout::eUndefined;
+    vk::raii::RenderPass renderPass{nullptr};
+    vk::raii::Pipeline surfaces{nullptr};
+    vk::raii::Pipeline seeThrough{nullptr};  // surfaces that leave no depth: they hide nothing
+    vk::raii::Pipeline depthOnly{nullptr};   // surfaces that leave their depth and no colour
+    vk::raii::Pipeline lines{nullptr};
+};
+
+} // namespace
+
+struct Renderer::Inside {
+    Card card;
+    vk::raii::ShaderModule surfaceVertex{nullptr}, surfaceFragment{nullptr}, lineVertex{nullptr}, lineFragment{nullptr};
+    vk::raii::PipelineLayout layout{nullptr};
+    std::vector<Pass> passes;
+
+    std::vector<std::unique_ptr<OnTheCard>> shapes;
+    Sent scene, overlay;
+    std::weak_ptr<const Scene> sceneSent;  // the scene whose geometry `scene` holds
+
+    // The picture read back by draw(), kept while its size stays.
+    struct Offscreen {
+        vk::Extent2D extent;
+        Image colour, depth;
+        vk::raii::Framebuffer framebuffer{nullptr};
+        Buffer readBack;
+    };
+    std::optional<Offscreen> offscreen;
+
+    const Pass& passFor(vk::Format format, vk::ImageLayout finalLayout);
+    // Where a shape is on the card, putting it there the first time.
+    const OnTheCard& onTheCard(const std::shared_ptr<const Shape>& shape);
+    // Writes geometry into buffers on the card.
+    void fill(Sent& into, std::span<const Surface> surfaces, std::span<const Lines> lines);
+    // Has the card hold what is to be drawn: the scene unless it holds it
+    // already, and what is in front of it. Called with the card idle.
+    void send(const std::shared_ptr<const Scene>& shown, std::span<const Surface> front);
+    void record(const vk::raii::CommandBuffer& commands, const View& view, Colour background, const Pass& pass, vk::Framebuffer framebuffer,
+                vk::Extent2D extent) const;
+};
 
 namespace {
 
@@ -208,6 +304,206 @@ std::expected<Picture, std::string> Renderer::draw(const std::shared_ptr<const S
     return picture;
 } catch (const std::exception& problem) {
     return std::unexpected(std::format("The 3D view could not be drawn: {}", problem.what()));
+}
+
+//----------------------------------------------------------------------------
+// What is drawn, handed to the graphics card: shapes kept in its own memory,
+// and the buffers of a scene and of what is in front of it.
+
+namespace {
+
+// Writes points as the card reads them, each with its normal; one that has none faces +z.
+void writeVertices(Vertex* into, std::span<const Point> points, std::span<const Point> normals) {
+    for (std::size_t i = 0; i < points.size(); ++i) into[i] = {points[i], i < normals.size() ? normals[i] : Point{0, 0, 1}};
+}
+
+} // namespace
+
+const OnTheCard& Renderer::Inside::onTheCard(const std::shared_ptr<const Shape>& shape) {
+    for (const std::unique_ptr<OnTheCard>& one : shapes)
+        if (one->of.lock() == shape) return *one;
+    auto made = std::make_unique<OnTheCard>();
+    made->of = shape;
+    const vk::DeviceSize vertexBytes = shape->points.size() * sizeof(Vertex), indexBytes = shape->triangles.size() * sizeof(std::uint32_t);
+    // Written where the processor can, then copied by the card into its own memory.
+    Buffer staging;
+    staging.fit(card, vertexBytes + indexBytes, vk::BufferUsageFlagBits::eTransferSrc);
+    writeVertices(static_cast<Vertex*>(staging.mapped), shape->points, shape->normals);
+    std::memcpy(static_cast<char*>(staging.mapped) + vertexBytes, shape->triangles.data(), indexBytes);
+    made->vertices = Buffer::of(card, vertexBytes, vk::BufferUsageFlagBits::eVertexBuffer | vk::BufferUsageFlagBits::eTransferDst,
+                                vk::MemoryPropertyFlagBits::eDeviceLocal);
+    made->indices = Buffer::of(card, indexBytes, vk::BufferUsageFlagBits::eIndexBuffer | vk::BufferUsageFlagBits::eTransferDst,
+                               vk::MemoryPropertyFlagBits::eDeviceLocal);
+    card.submit([&](const vk::raii::CommandBuffer& commands) {
+        commands.copyBuffer(*staging.buffer, *made->vertices.buffer, vk::BufferCopy(0, 0, vertexBytes));
+        commands.copyBuffer(*staging.buffer, *made->indices.buffer, vk::BufferCopy(vertexBytes, 0, indexBytes));
+        const vk::MemoryBarrier readable(vk::AccessFlagBits::eTransferWrite, vk::AccessFlagBits::eVertexAttributeRead | vk::AccessFlagBits::eIndexRead);
+        commands.pipelineBarrier(vk::PipelineStageFlagBits::eTransfer, vk::PipelineStageFlagBits::eVertexInput, {}, readable, {}, {});
+    });
+    card.waitUntilDone();  // the staging buffer goes with this call
+    shapes.push_back(std::move(made));
+    return *shapes.back();
+}
+
+void Renderer::Inside::fill(Sent& into, std::span<const Surface> surfaces, std::span<const Lines> lines) {
+    into.surfaces.clear();
+    into.lines.clear();
+    std::size_t vertexCount = 0, indexCount = 0;
+    for (const Surface& s : surfaces)
+        if (!s.shape) vertexCount += s.points.size(), indexCount += s.triangles.size();
+    for (const Lines& l : lines) vertexCount += l.points.size();
+    into.vertices.fit(card, std::max<std::size_t>(vertexCount, 1) * sizeof(Vertex), vk::BufferUsageFlagBits::eVertexBuffer);
+    into.indices.fit(card, std::max<std::size_t>(indexCount, 1) * sizeof(std::uint32_t), vk::BufferUsageFlagBits::eIndexBuffer);
+
+    auto* vertex = static_cast<Vertex*>(into.vertices.mapped);
+    auto* index = static_cast<std::uint32_t*>(into.indices.mapped);
+    std::uint32_t vertexAt = 0, indexAt = 0;
+    for (const Surface& s : surfaces) {
+        if (s.shownTriangles().empty() || s.shownPoints().empty()) continue;
+        if (s.shape) {
+            into.surfaces.push_back({static_cast<std::uint32_t>(s.shape->triangles.size()), 0, 0, s.colour, s.back.value_or(s.colour), s.lit, s.nearestOnly,
+                                     &onTheCard(s.shape), s.sunk});
+            continue;
+        }
+        writeVertices(vertex + vertexAt, s.points, s.normals);
+        std::ranges::copy(s.triangles, index + indexAt);
+        into.surfaces.push_back({static_cast<std::uint32_t>(s.triangles.size()), indexAt, static_cast<std::int32_t>(vertexAt), s.colour,
+                                 s.back.value_or(s.colour), s.lit, s.nearestOnly, nullptr, s.sunk});
+        vertexAt += static_cast<std::uint32_t>(s.points.size());
+        indexAt += static_cast<std::uint32_t>(s.triangles.size());
+    }
+    for (const Lines& l : lines) {
+        if (l.points.size() < 2) continue;
+        writeVertices(vertex + vertexAt, l.points, {});  // a line's shader reads no normal
+        into.lines.push_back({static_cast<std::uint32_t>(l.points.size() / 2 * 2), vertexAt, l.colour, l.width, l.lift});
+        vertexAt += static_cast<std::uint32_t>(l.points.size());
+    }
+}
+
+void Renderer::Inside::send(const std::shared_ptr<const Scene>& shown, std::span<const Surface> front) {
+    // A shape nothing holds is in no scene that will be drawn from here on.
+    std::erase_if(shapes, [](const std::unique_ptr<OnTheCard>& one) { return one->of.expired(); });
+    if (sceneSent.lock() != shown) {
+        sceneSent.reset();  // not held until all of it is there
+        fill(scene, shown->surfaces, shown->lines);
+        sceneSent = shown;
+    }
+    fill(overlay, front, {});
+}
+
+//----------------------------------------------------------------------------
+// Drawing into a window: its swapchain's pictures, one drawn and shown by each
+// present().
+
+namespace {
+
+// Older Vulkan-Hpp gives a std::pair, newer a vk::ResultValue: either, as a pair.
+template <class Given>
+constexpr std::pair<vk::Result, std::uint32_t> resultAndValue(const Given& given) {
+    if constexpr (requires { given.first; }) return {given.first, given.second};
+    else return {given.result, given.value};
+}
+
+} // namespace
+
+struct Swapchain::Inside {
+    Inside(Renderer::Inside& drawing, vk::SurfaceKHR window) : renderer(drawing), chain{.surface = window} {}
+    Renderer::Inside& renderer;
+    WindowChain chain;
+    // What draws into the chain's pictures; it goes before the chain does.
+    Image depth;
+    std::vector<vk::raii::ImageView> views;
+    std::vector<vk::raii::Framebuffer> framebuffers;
+    vk::raii::Semaphore imageReady{nullptr};
+    std::vector<vk::raii::Semaphore> drawn;  // one per image: it is free again once that image is shown
+
+    void remake(vk::Extent2D wanted);
+};
+
+Swapchain::Swapchain(Renderer& renderer, VkSurfaceKHR_T* surface) : inside_(std::make_unique<Inside>(*renderer.inside_, vk::SurfaceKHR(surface))) {}
+
+Swapchain::~Swapchain() {
+    if (!inside_) return;
+    waitBeforeGoing(inside_->renderer.card.device);
+}
+
+std::expected<std::unique_ptr<Swapchain>, std::string> Renderer::swapchainFor(VkSurfaceKHR_T* surface) try {
+    const Card& card = inside_->card;
+    // Vulkan's functions for windows are there only then: calling one would end the program.
+    if (!card.drawsIntoWindows)
+        return std::unexpected("This renderer cannot draw into windows: it was made without them, or the graphics driver offers none. "
+                               "Update the graphics driver.");
+    if (!card.physical.getSurfaceSupportKHR(card.family, vk::SurfaceKHR(surface)))
+        return std::unexpected("The graphics card cannot show pictures in this window. Update the graphics driver.");
+    std::unique_ptr<Swapchain> made(new Swapchain(*this, surface));
+    const std::vector<vk::SurfaceFormatKHR> formats = card.physical.getSurfaceFormatsKHR(vk::SurfaceKHR(surface));
+    if (formats.empty()) return std::unexpected("The window offers no picture format to draw in.");
+    vk::Format& format = made->inside_->chain.format;
+    format = formats.front().format == vk::Format::eUndefined ? vk::Format::eB8G8R8A8Unorm : formats.front().format;
+    // Colours are given as they are to be seen: a plain (not sRGB) format keeps them so.
+    for (const vk::SurfaceFormatKHR& f : formats)
+        if (f.format == vk::Format::eB8G8R8A8Unorm || f.format == vk::Format::eR8G8B8A8Unorm) format = f.format;
+    made->inside_->imageReady = vk::raii::Semaphore(card.device, vk::SemaphoreCreateInfo());
+    return made;
+} catch (const std::exception& problem) {
+    return std::unexpected(std::format("The 3D view could not use the window: {}", problem.what()));
+}
+
+void Swapchain::Inside::remake(vk::Extent2D wanted) {
+    const Card& card = renderer.card;
+    card.device.waitIdle();
+    framebuffers.clear();
+    views.clear();
+    drawn.clear();
+    chain.make(card, wanted);
+    if (chain.images.empty()) return;
+    const Pass& pass = renderer.passFor(chain.format, vk::ImageLayout::ePresentSrcKHR);
+    depth = Image(card, chain.extent, card.depthFormat, vk::ImageUsageFlagBits::eDepthStencilAttachment, vk::ImageAspectFlagBits::eDepth);
+    for (const vk::Image image : chain.images) {
+        views.push_back(viewOf(card, image, chain.format, vk::ImageAspectFlagBits::eColor));
+        const std::array attached{*views.back(), *depth.view};
+        framebuffers.emplace_back(card.device, vk::FramebufferCreateInfo({}, *pass.renderPass, attached, chain.extent.width, chain.extent.height, 1));
+        drawn.emplace_back(card.device, vk::SemaphoreCreateInfo());
+    }
+}
+
+std::expected<void, std::string> Swapchain::present(const std::shared_ptr<const Scene>& scene, const View& view, std::span<const Surface> overlay) try {
+    Inside& in = *inside_;
+    Renderer::Inside& r = in.renderer;
+    if (view.size.width <= 0 || view.size.height <= 0) return {};
+    const vk::Extent2D wanted(static_cast<std::uint32_t>(view.size.width), static_cast<std::uint32_t>(view.size.height));
+    r.card.waitUntilDone();
+    if (in.chain.outgrown(wanted)) in.remake(wanted);
+    if (in.framebuffers.empty()) return {};
+    // What may fail for want of memory comes before a picture is taken from the window.
+    const Pass& pass = r.passFor(in.chain.format, vk::ImageLayout::ePresentSrcKHR);
+    r.send(scene, overlay);
+
+    std::uint32_t image = 0;
+    try {
+        const auto [result, index] = resultAndValue(in.chain.swapchain.acquireNextImage(UINT64_MAX, *in.imageReady));
+        image = index;
+        if (result == vk::Result::eSuboptimalKHR) in.chain.stale = true;  // shown anyway; made again next time
+    } catch (const vk::OutOfDateKHRError&) {
+        in.chain.stale = true;
+        return {};
+    }
+    const vk::Semaphore finished = *in.drawn[image];
+    r.card.submit(
+        [&](const vk::raii::CommandBuffer& commands) { r.record(commands, view, scene->background, pass, *in.framebuffers[image], in.chain.extent); },
+        *in.imageReady, finished);
+    try {
+        const vk::SwapchainKHR chain = *in.chain.swapchain;
+        if (r.card.queue.presentKHR(vk::PresentInfoKHR(finished, chain, image)) == vk::Result::eSuboptimalKHR) in.chain.stale = true;
+    } catch (const vk::OutOfDateKHRError&) {
+        in.chain.stale = true;
+    }
+    // The next acquire signals the same semaphore: wait until this one was used.
+    r.card.waitUntilDone();
+    return {};
+} catch (const std::exception& problem) {
+    inside_->chain.stale = true;
+    return std::unexpected(std::format("The 3D view could not be shown: {}", problem.what()));
 }
 
 } // namespace twintailor::render

@@ -1,25 +1,60 @@
 // The editor put together, with the panel's numbers: its place, and how fine its
-// cloth is. Its seams, its layers and the dragging of a layer have a file each.
+// cloth is. Its layers, its seams and the dragging of a layer follow.
 
 #include "twintailor/ui/AttributeEditor.h"
 
 #include <QApplication>
 #include <QCheckBox>
+#include <QComboBox>
+#include <QEasingCurve>
 #include <QFrame>
+#include <QGraphicsEffect>
 #include <QGridLayout>
+#include <QGuiApplication>
+#include <QHBoxLayout>
 #include <QLabel>
 #include <QMenu>
+#include <QMouseEvent>
+#include <QPropertyAnimation>
+#include <QPushButton>
+#include <QScrollBar>
+#include <QString>
+#include <QStringList>
+#include <QStyleHints>
 #include <QToolButton>
 #include <QVBoxLayout>
+#include <algorithm>
 #include <array>
+#include <cmath>
+#include <utility>
 
+#include "twintailor/core/Find.h"
+#include "twintailor/core/Text.h"
+#include "twintailor/ui/Theme.h"
 #include "twintailor/ui/ValueField.h"
 #include "Icons.h"
+#include "Lists.h"
+#include "Retire.h"
 #include "Section.h"
 
 namespace twintailor::ui {
 
 namespace {
+
+// A layer's card: lighter when open, and outlined brighter while the panel is shown as of that step.
+QString cardStyle(const QString& selector, bool open, bool lookedBackTo) {
+    return QString("%1 { background: %2; border: 1px solid %3; border-radius: 6px; }")
+        .arg(selector, open ? theme::header.name() : theme::panel.name(), (lookedBackTo ? theme::cardEdgeViewed : open ? theme::cardEdgeOpen : theme::cardEdge).name());
+}
+
+// A card's button: its picture alone, with its words in the tooltip.
+QToolButton* smallButton(Icon picture, QColor colour, const QString& tip, QWidget* parent) {
+    auto* button = new QToolButton(parent);
+    button->setIcon(icon(picture, colour));
+    button->setToolTip(tip);
+    button->setAutoRaise(true);
+    return button;
+}
 
 // A name before what it names, quieter than it.
 QLabel* quietLabel(const QString& words, QWidget* parent) {
@@ -277,5 +312,739 @@ ValueField* AttributeEditor::field(OpId layer, FieldId id) const {
 ValueField* AttributeEditor::spaceField(session::SpaceField field) const { return space_[static_cast<std::size_t>(field)]; }
 
 ValueField* AttributeEditor::tableField(session::TableField field) const { return table_[static_cast<std::size_t>(field)]; }
+
+//----------------------------------------------------------------------------
+// The panel's layers, newest on top: their rows, and the fields and choices of
+// the open ones.
+
+namespace {
+
+Icon iconOf(const OpData& op) {
+    return std::visit([](const auto& typed) {
+        using T = std::decay_t<decltype(typed)>;
+        if constexpr (std::is_same_v<T, Rect>) return Icon::Rectangle;
+        else if constexpr (std::is_same_v<T, Circle>) return Icon::Circle;
+        else if constexpr (std::is_same_v<T, RingSector>) return Icon::Ring;
+        else if constexpr (std::is_same_v<T, Instance>) return Icon::Instance;
+        else if constexpr (std::is_same_v<T, Offcut>) return Icon::Split;
+        else if constexpr (std::is_same_v<T, Curve> || std::is_same_v<T, Bezier>) return Icon::Curve;
+        else if constexpr (std::is_same_v<T, Line> || std::is_same_v<T, LineBetween>) return Icon::Line;
+        else if constexpr (std::is_same_v<T, Cut>) return Icon::Cut;
+        else if constexpr (std::is_same_v<T, Mirror>) return Icon::Mirror;
+        else if constexpr (std::is_same_v<T, AddPoint>) return Icon::Point;
+        else if constexpr (std::is_same_v<T, Scale>) return Icon::Scale;
+        else if constexpr (std::is_same_v<T, SetLength> || std::is_same_v<T, SetLineLength>) return Icon::Lengths;  // an edge with its ends marked
+        else if constexpr (std::is_same_v<T, Pleats>) return Icon::Pleats;
+        else if constexpr (std::is_same_v<T, Crease>) return Icon::Crease;
+        else {
+            // Every layer names its icon: a new kind of layer stops the build here until it has one.
+            static_assert(std::is_same_v<T, AdjustPoint>, "give this kind of layer an icon");
+            return Icon::Select;  // a corner moved
+        }
+    }, op);
+}
+
+bool appliedLast(const OpData& op) {
+    const Mirror* mirror = std::get_if<Mirror>(&op);
+    return mirror && mirror->appliedLast;
+}
+
+// A layer's value at a glance: its first field with its unit, and a rectangle's two.
+QString summaryOf(const OpData& op, const Result& shapes) {
+    if (appliedLast(op)) return "on top";
+    const std::vector<Field> all = fields(op);
+    if (all.empty()) return {};
+    const std::optional<double> value = valueOf(all[0].value, shapes);
+    if (!value) return "?";
+    if (std::holds_alternative<Rect>(op))
+        if (const std::optional<double> second = valueOf(all[1].value, shapes))
+            return QString::fromStdString(formatValue(*value, Unit::None) + " × " + formatValue(*second, Unit::Length));
+    return QString::fromStdString(formatValue(*value, all[0].unit));
+}
+
+// The colour of a layer's summary: a value set by a formula is in the formula colour.
+QString summaryStyleOf(const OpData& op) {
+    const std::vector<Field> all = fields(op);
+    return theme::textColour(!all.empty() && !asNumber(all[0].value) ? theme::formula : theme::quiet);
+}
+
+// What a layer uses and chooses, in words: when it changes (undo, a choice),
+// the rows are made again so that they show it.
+std::string choicesOf(const OpData& op, const Document& doc) {
+    std::string words;
+    for (const ReferenceField& reference : references(op)) {
+        words += "|" + nameOf(reference.value, doc);
+        // A panel is chosen from a list of them: with another list, the row is another.
+        if (std::holds_alternative<PanelId>(reference.value))
+            for (const PanelId panel : doc.panels()) words += "," + std::to_string(panel.value) + doc.get(panel).name;
+    }
+    if (const Cut* cut = std::get_if<Cut>(&op)) words += cut->keep == Cut::Side::Left ? "|L" : "|R";
+    if (const SetLength* set = std::get_if<SetLength>(&op)) words += "|keeps" + std::to_string(static_cast<int>(set->keeping));
+    if (const SetLineLength* set = std::get_if<SetLineLength>(&op)) words += "|keeps" + std::to_string(static_cast<int>(set->keeping));
+    if (const Mirror* mirror = std::get_if<Mirror>(&op)) words += mirror->appliedLast ? "|last" : "|inplace";
+    if (const Instance* instance = std::get_if<Instance>(&op)) words += instance->mirrored ? "|mirrored" : "|plain";
+    if (const Pleats* pleats = std::get_if<Pleats>(&op)) words += "|kind" + std::to_string(static_cast<int>(pleats->kind));
+    return words;
+}
+
+} // namespace
+
+void AttributeEditor::rebuildLayers(const Document& doc, const Result& shapes) {
+    // Newest on top; a mirror applied last is on top of everything.
+    std::vector<OpId> order = doc.operations(*panel_);
+    std::ranges::reverse(order);
+    std::ranges::stable_partition(order, [&](OpId op) { return appliedLast(doc.get(op)); });
+    const std::vector<OpId> made = doc.operations(*panel_);  // oldest first: the order they are applied in
+    // What each layer's problem is now, if it has one.
+    std::vector<std::pair<OpId, QString>> problems;
+    for (const Error& error : shapes.errors)
+        if (const OpId* where = std::get_if<OpId>(&error.where); where && doc.contains(*where) && doc.panelOf(*where) == *panel_)
+            problems.emplace_back(*where, QString::fromStdString(error.message));
+    const auto problemOf = [&](OpId op) {
+        for (const auto& [which, words] : problems)
+            if (which == op) return words;
+        return QString();
+    };
+    // A number does not say which operation it is: numbers start again in another pattern, and after an undo.
+    // So each row's kind is part of what it was made from, or its fields would be read from another operation.
+    std::string signature = std::to_string(panel_->value) + "@" + (viewed_ ? std::to_string(viewed_->value) : "-");
+    for (const OpId op : order)
+        signature += "," + std::to_string(op.value) + ":" + std::to_string(doc.get(op).index()) + (doc.enabled(op) ? "+" : "-") + (isOpen(op) ? "o" : "c") +
+                     problemOf(op).toStdString() + choicesOf(doc.get(op), doc);
+    if (signature != shownLayers_) {
+        // Everything is made, laid out and then painted at once, so that the rows never show blank.
+        page_->setUpdatesEnabled(false);
+        shownLayers_ = signature;
+        rows_.clear();
+        made_ = made;
+        onTop_.clear();
+        for (const OpId op : order)
+            if (appliedLast(doc.get(op))) onTop_.push_back(op);
+        problems_ = problems;
+        for (const QPointer<QPropertyAnimation>& slide : slides_)
+            if (slide) slide->stop();  // its row is about to go
+        slides_.clear();
+        while (const QLayoutItem* item = layerRows_->takeAt(0)) {
+            retire(item->widget());
+            delete item;
+        }
+        openFields_.clear();
+        const OpId base = made.empty() ? OpId{} : made.front();
+        const auto indexOf = [&](OpId op) { return static_cast<int>(std::ranges::find(made, op) - made.begin()); };
+        const int viewedIndex = viewed_ ? indexOf(*viewed_) : static_cast<int>(made.size());
+        if (viewed_) {
+            // Looking back: say so, and how to come back.
+            auto* words = new QLabel("Showing an earlier step  ·  Esc shows all", layerPage_);
+            words->setContentsMargins(6, 2, 2, 4);
+            words->setStyleSheet(theme::textColour(theme::formula));
+            layerRows_->addWidget(words);
+        }
+        for (const OpId op : order) {
+            const OpData& operation = doc.get(op);
+            const bool on = doc.enabled(op);
+            const bool showsFields = isOpen(op);
+            const int index = indexOf(op);
+            const bool afterViewed = index > viewedIndex;  // left out of what the table shows now
+            const QString problem = problemOf(op);
+            // Every layer is a card: a little lighter when it shows its fields.
+            auto* box = new QFrame(layerPage_);
+            box->setObjectName(QString("layer%1").arg(op.value));
+            box->setStyleSheet(cardStyle("#" + box->objectName(), showsFields, viewed_ && *viewed_ == op));
+            auto* boxColumn = new QVBoxLayout(box);
+            boxColumn->setContentsMargins(0, 0, 0, showsFields ? 8 : 0);
+            boxColumn->setSpacing(4);
+            // The icon and the name sit on a band a little darker than the card.
+            auto* head = new QFrame(box);
+            head->setObjectName("layerHead");
+            head->setStyleSheet(QString("#layerHead { background: %1; border-radius: 5px; }").arg((showsFields ? theme::cardBandOpen : theme::cardBand).name()));
+            auto* row = new QHBoxLayout(head);
+            row->setContentsMargins(8, 2, 4, 2);
+            row->setSpacing(4);
+            boxColumn->addWidget(head);
+            QToolButton* eye = op == base ? smallButton(Icon::Lock, theme::quiet, "The base shape", box)
+                                          : smallButton(on ? Icon::Eye : Icon::EyeShut, on ? theme::text : theme::quiet, on ? "Switch off" : "Switch on", box);
+            eye->setObjectName("eye");
+            eye->setEnabled(op != base);
+            connect(eye, &QToolButton::clicked, this, [this, op, on] { emit layerSwitched(op, !on); });
+            const QColor colour = !problem.isEmpty() ? theme::error : appliedLast(operation) ? theme::symmetry : on && !afterViewed ? theme::text : theme::quiet;
+            auto* name = new QPushButton(icon(iconOf(operation), colour), QString::fromUtf8(label(operation)), box);
+            name->setObjectName("layerName");
+            name->setFlat(true);
+            name->setStyleSheet(QString("text-align: left; color: %1; %2").arg(colour.name(), on ? "" : "text-decoration: line-through;"));
+            const QString how = "Click: close or open.  Alt+click: show the panel as it was at this step.  Drag: move the layer.";
+            name->setToolTip(problem.isEmpty() ? how : problem + "\n" + how);
+            // The name gives way before the buttons beside it, so a narrow dock needs no scroll bar.
+            name->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
+            // Taken by its name and moved; the base shape and a mirror applied last stay where they are.
+            if (op != base && !appliedLast(operation)) {
+                name->setCursor(Qt::OpenHandCursor);
+                name->installEventFilter(this);
+            }
+            connect(name, &QPushButton::clicked, this, [this, op] {
+                if (QGuiApplication::keyboardModifiers() & Qt::AltModifier) viewStep(op);
+                else toggleLayer(op);
+            });
+            // A layer with a problem has a warning sign where its value is, and says what is wrong in its
+            // tooltip: its card keeps its height, so that no layer below it moves.
+            auto* summary = new QLabel(box);
+            summary->setObjectName("layerSummary");
+            if (problem.isEmpty()) {
+                summary->setText(summaryOf(operation, shapes));
+                summary->setStyleSheet(summaryStyleOf(operation));
+            } else {
+                summary->setPixmap(icon(Icon::Problem, theme::error).pixmap(16, 16));
+            }
+            box->setToolTip(problem);
+            rows_.push_back({op, box, name, summary});
+            // The base shape stays first and stays.
+            QToolButton* bin = smallButton(Icon::Delete, theme::quiet, "Remove this layer", box);
+            bin->setObjectName("remove");
+            bin->setEnabled(op != base);
+            connect(bin, &QToolButton::clicked, this, [this, op] { removeLayer(op); });
+            row->addWidget(name, 1);
+            row->addWidget(summary);
+            row->addWidget(bin);
+            row->addWidget(eye);  // top right, where the eye of a layer is expected
+            if (showsFields) {
+                auto* grid = new QGridLayout();
+                grid->setContentsMargins(26, 2, 8, 0);
+                grid->setSpacing(4);
+                grid->setColumnStretch(1, 1);  // what is chosen or typed has the room the names leave
+                int line = 0;
+                for (const ReferenceField& reference : references(operation)) {
+                    grid->addWidget(new QLabel(QString::fromUtf8(reference.label), box), line, 0);
+                    const QString used = QString::fromStdString(nameOf(reference.value, doc));
+                    if (std::holds_alternative<PanelId>(reference.value)) {
+                        // Any other panel can be chosen; one that would follow itself is refused when chosen.
+                        auto* list = new QComboBox(box);
+                        list->setObjectName("panelReference");
+                        const PanelId own = *panel_;
+                        int current = -1;
+                        for (PanelId other : doc.panels()) {
+                            if (other == own) continue;
+                            if (Reference(other) == reference.value) current = list->count();
+                            list->addItem(QString::fromStdString(doc.get(other).name), QVariant::fromValue(other.value));
+                        }
+                        if (current < 0) list->insertItem(0, used), current = 0;  // nothing chosen, or a panel removed
+                        list->setCurrentIndex(current);
+                        takeWheelOnlyWithFocus(*list);
+                        fitItsPlace(*list);
+                        const ReferenceId id = reference.id;
+                        connect(list, &QComboBox::activated, this, [this, op, id, list](int chosen) {
+                            const QVariant value = list->itemData(chosen);
+                            if (!value.isValid()) return;
+                            chooseFromDocument();
+                            emit panelReferenceChosen(op, id, PanelId{value.toUInt()});
+                        });
+                        grid->addWidget(list, line++, 1);
+                        continue;
+                    }
+                    // An edge, corner or line: clicking it chooses another on the table.
+                    auto* what = new QPushButton(used, box);
+                    what->setFlat(true);
+                    what->setCursor(Qt::PointingHandCursor);
+                    what->setToolTip(used + "\nClick, then click another on the table");
+                    // A long name is cut off at the dock's edge (the tooltip has it all), not scrolled to.
+                    what->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
+                    what->setStyleSheet(QString("text-align: left; color: %1; text-decoration: underline;").arg(theme::seam.name()));
+                    const ReferenceId id = reference.id;
+                    connect(what, &QPushButton::clicked, this, [this, op, id] { emit referenceClicked(op, id); });
+                    grid->addWidget(what, line++, 1);
+                }
+                // Settings that are one of a few choices.
+                if (const Cut* cut = std::get_if<Cut>(&operation)) {
+                    grid->addWidget(new QLabel("Keep", box), line, 0);
+                    auto* keep = new QComboBox(box);
+                    keep->setObjectName("keep");
+                    keep->addItems({"left of the line", "right of the line"});
+                    keep->setCurrentIndex(cut->keep == Cut::Side::Left ? 0 : 1);
+                    takeWheelOnlyWithFocus(*keep);
+                    fitItsPlace(*keep);
+                    connect(keep, &QComboBox::activated, this, [this, op](int chosen) { chooseFromDocument(); emit cutSideChosen(op, chosen == 0 ? Cut::Side::Left : Cut::Side::Right); });
+                    grid->addWidget(keep, line++, 1);
+                }
+                if (const SetLength* set = std::get_if<SetLength>(&operation)) {
+                    // The ends of the edge are named by their corners, where the outline still has the edge: in
+                    // few words in the list, which layer they come from in an entry's tooltip.
+                    QString start = "start", end = "end", startInFull = "the start corner", endInFull = "the end corner";
+                    const PanelId panel = doc.panelOf(op);
+                    if (doc.contains(panel) && shapes[panel].contains(set->edge)) {
+                        const Pattern& shape = shapes[panel];
+                        const Edge& edge = shape.edge(set->edge);
+                        const CornerRef& first = shape.vertices[edge.start].name;
+                        const CornerRef& last = shape.vertices[edge.end].name;
+                        startInFull = "the " + QString::fromStdString(nameOf(Reference(first), doc));
+                        endInFull = "the " + QString::fromStdString(nameOf(Reference(last), doc));
+                        start = QString::fromStdString(shortName(first, doc));
+                        end = QString::fromStdString(shortName(last, doc));
+                        // Two that are alike in few words, as two added points are, are told apart by their layers.
+                        if (start == end) start = startInFull, end = endInFull;
+                    }
+                    grid->addWidget(new QLabel("Keeps", box), line, 0);
+                    auto* keeps = new QComboBox(box);
+                    keeps->setObjectName("keeps");
+                    keeps->addItems({"both ends move evenly", start + " stays", end + " stays"});
+                    keeps->setItemData(1, startInFull + " stays", Qt::ToolTipRole);
+                    keeps->setItemData(2, endInFull + " stays", Qt::ToolTipRole);
+                    keeps->setCurrentIndex(static_cast<int>(set->keeping));
+                    takeWheelOnlyWithFocus(*keeps);
+                    fitItsPlace(*keeps);
+                    keeps->setToolTip("Which corner of the edge stays where it is while the edge gets its length. "
+                                      "On a half panel mirrored across an edge, keep the corner on the mirror.");
+                    connect(keeps, &QComboBox::activated, this, [this, op](int chosen) { chooseFromDocument(); emit lengthKeepingChosen(op, static_cast<SetLength::Keeping>(chosen)); });
+                    grid->addWidget(keeps, line++, 1);
+                }
+                if (const SetLineLength* set = std::get_if<SetLineLength>(&operation)) {
+                    grid->addWidget(new QLabel("Keeps", box), line, 0);
+                    auto* keeps = new QComboBox(box);
+                    keeps->setObjectName("keeps");
+                    keeps->addItems({"both ends move evenly", "the start of the line stays", "the end of the line stays"});
+                    keeps->setCurrentIndex(static_cast<int>(set->keeping));
+                    takeWheelOnlyWithFocus(*keeps);
+                    fitItsPlace(*keeps);
+                    keeps->setToolTip("Which end of the line stays where it is while the distance between its ends is set.");
+                    connect(keeps, &QComboBox::activated, this, [this, op](int chosen) { chooseFromDocument(); emit lengthKeepingChosen(op, static_cast<SetLength::Keeping>(chosen)); });
+                    grid->addWidget(keeps, line++, 1);
+                }
+                if (const Pleats* pleats = std::get_if<Pleats>(&operation)) {
+                    grid->addWidget(new QLabel("Kind", box), line, 0);
+                    auto* kind = new QComboBox(box);
+                    kind->setObjectName("pleatKind");
+                    kind->addItems({"knife, towards the end", "knife, towards the start", "box"});
+                    kind->setCurrentIndex(static_cast<int>(pleats->kind));
+                    takeWheelOnlyWithFocus(*kind);
+                    fitItsPlace(*kind);
+                    kind->setToolTip("Knife pleats are all laid one way along the edge: towards its end or its start.\n"
+                                     "A box pleat is two knife pleats laid away from each other, with a box between them.");
+                    connect(kind, &QComboBox::activated, this, [this, op](int chosen) { chooseFromDocument(); emit pleatKindChosen(op, static_cast<Pleats::Kind>(chosen)); });
+                    grid->addWidget(kind, line++, 1);
+                }
+                if (const Mirror* mirror = std::get_if<Mirror>(&operation)) {
+                    auto* last = new QCheckBox("Applied last", box);
+                    last->setObjectName("appliedLast");
+                    last->setChecked(mirror->appliedLast);
+                    last->setToolTip("Ticked: the mirror waits for every other step, so later edits stay symmetric.\n"
+                                     "Unticked: it runs in its place, and later steps work on the whole panel.");
+                    connect(last, &QCheckBox::clicked, this, [this, op](bool ticked) { chooseFromDocument(); emit mirrorLastChanged(op, ticked); });
+                    grid->addWidget(last, line++, 0, 1, 2);
+                }
+                if (const Instance* instance = std::get_if<Instance>(&operation)) {
+                    auto* mirrored = new QCheckBox("Mirrored", box);
+                    mirrored->setObjectName("mirrored");
+                    mirrored->setChecked(instance->mirrored);
+                    mirrored->setToolTip("Follows the source flipped left to right, as the other sleeve does.");
+                    connect(mirrored, &QCheckBox::clicked, this, [this, op](bool ticked) { chooseFromDocument(); emit instanceMirroredChanged(op, ticked); });
+                    grid->addWidget(mirrored, line++, 0, 1, 2);
+                }
+                for (const Field& f : fields(operation)) {
+                    grid->addWidget(new QLabel(QString::fromUtf8(f.label), box), line, 0);
+                    auto* value = new ValueField(f.unit, box);
+                    value->show(f.value, doc, shapes);
+                    const FieldId id = f.id;
+                    connect(value, &ValueField::typed, this, [this, op, id](const QString& text) { emit fieldTyped(op, id, text); });
+                    connect(value, &ValueField::dragged, this,
+                            [this, op, id](double number, session::DragPhase phase) { emit fieldDragged(op, id, number, phase); });
+                    grid->addWidget(value, line++, 1);
+                    openFields_.push_back({op, id, value});
+                }
+                boxColumn->addLayout(grid);
+            }
+            layerRows_->addWidget(box);
+        }
+        layerPage_->layout()->activate();
+        page_->layout()->activate();
+        page_->setUpdatesEnabled(true);
+    } else {
+        // Same rows: only the values change, and the open fields keep what is being typed.
+        for (const OpenField& open : openFields_)
+            if (doc.contains(open.layer)) open.value->show(fields(doc.get(open.layer))[open.id.index].value, doc, shapes);
+        for (const LayerRow& row : rows_) {
+            if (!doc.contains(row.layer) || !problemOf(row.layer).isEmpty()) continue;
+            const QString words = summaryOf(doc.get(row.layer), shapes), style = summaryStyleOf(doc.get(row.layer));
+            if (row.summary->text() != words) row.summary->setText(words);
+            if (row.summary->styleSheet() != style) row.summary->setStyleSheet(style);
+        }
+    }
+}
+
+std::vector<OpId> AttributeEditor::layersShown() const {
+    std::vector<OpId> shown;
+    shown.reserve(rows_.size());
+    for (const LayerRow& row : rows_) shown.push_back(row.layer);
+    return shown;
+}
+
+// A list or a tick shows what was chosen at once, but a choice that would break the pattern is refused
+// and the document stays as it was: then nothing that the rows are made from changes, and without this
+// the list would go on showing the choice refused (Box, while the pleats stay knife pleats).
+void AttributeEditor::chooseFromDocument() { shownLayers_.clear(); }
+
+bool AttributeEditor::isOpen(OpId layer) const { return !std::ranges::contains(closed_, layer); }
+
+void AttributeEditor::openLayer(OpId layer) {
+    if (isOpen(layer)) return;
+    toggleLayer(layer);
+}
+
+void AttributeEditor::toggleLayer(OpId layer) {
+    if (isOpen(layer)) closed_.push_back(layer);
+    else std::erase(closed_, layer);
+    shownLayers_.clear();
+    emit layerOpened();
+}
+
+void AttributeEditor::switchLayer(OpId layer, bool on) { emit layerSwitched(layer, on); }
+
+void AttributeEditor::moveLayer(OpId layer, std::size_t to) { emit layerMoved(layer, to); }
+
+void AttributeEditor::removeLayer(OpId layer) { emit layerRemoved(layer); }
+
+QString AttributeEditor::problemShown(OpId layer) const {
+    for (const auto& [which, words] : problems_)
+        if (which == layer) return words;
+    return {};
+}
+
+//----------------------------------------------------------------------------
+// The seams of the panel, or the selected seams, one card each.
+
+void AttributeEditor::showOpenSeams(const std::vector<sim::OpenSeam>& open) {
+    if (open == openSeams_) return;
+    openSeams_ = open;
+    sayOpenSeams();
+}
+
+void AttributeEditor::sayOpenSeams() {
+    for (std::size_t i = 0; i < seamCards_.size() && i < seams_.size(); ++i) {
+        SeamCard& card = seamCards_[i];
+        QString state = card.gathered;
+        card.open.clear();
+        // A broken seam sews nothing, nor does one that is off, so the cloth has nothing to say of them.
+        for (const sim::OpenSeam& open : openSeams_)
+            if (open.seam == seams_[i] && !card.broken && !card.off) {
+                const double rounded = std::round(open.widest * 10.0) / 10.0;  // a tenth of a cm: it settles quietly
+                const std::string apart = formatValue(rounded, Unit::Length);
+                state = QString::fromStdString(apart + " open");
+                card.open = QString::fromStdString("Left open: " + apart + " apart. Move the panels closer, then Reset.");
+            }
+        if (card.state->text() != state) card.state->setText(state);
+        const QString colour = theme::textColour(!card.open.isEmpty() ? theme::error : card.uneven && !card.off ? theme::uneven : theme::quiet);
+        if (card.state->styleSheet() != colour) card.state->setStyleSheet(colour);
+        const QString tip = card.open.isEmpty() ? card.about : card.open + "\n" + card.about;
+        if (card.card->toolTip() != tip) card.card->setToolTip(tip);
+    }
+}
+
+QString AttributeEditor::openShown(SeamId seam) const {
+    for (std::size_t i = 0; i < seamCards_.size() && i < seams_.size(); ++i)
+        if (seams_[i] == seam) return seamCards_[i].open;
+    return {};
+}
+
+// The seams that touch the panel, or the selected ones, one small card each:
+// the panels it is sewn to (both sides' panels where none is shown), both
+// lengths and what is gathered or that it is off, a button that turns its
+// second side round, a bin that removes it and a switch. Which edges are sewn,
+// and why a seam is broken or left open, is in the card's tooltip, so that
+// every card has the same height and the layers below stay where they are.
+void AttributeEditor::rebuildSeams(const Document& doc, const Result& shapes, std::optional<PanelId> own, const std::vector<SeamId>& selected) {
+    std::vector<SeamId> mine;
+    for (const SeamId id : doc.seams())
+        if (own ? doc.get(id).sews(*own) : std::ranges::contains(selected, id)) mine.push_back(id);
+    const auto sewnOf = [&](SeamId id) -> const SeamResult* {
+        for (const SeamResult& r : shapes.seams)
+            if (r.seam == id) return &r;
+        return nullptr;
+    };
+    const auto panelName = [&](PanelId panel) {
+        return doc.contains(panel) ? QString::fromStdString(doc.get(panel).name) : QString("A removed panel");
+    };
+    // A side's stretches in words: each its edge or edges and panel, with where a part of an edge starts and ends.
+    const auto sideName = [&](const std::vector<SeamStretch>& side) {
+        QStringList names;
+        for (const SeamStretch& stretch : side) {
+            const std::string panel = doc.contains(stretch.panel) ? doc.get(stretch.panel).name : std::string("a removed panel");
+            const auto place = [&](const OnEdge& end) { return nameOf(Reference(end.edge), doc) + " at " + formatValue(end.at, Unit::Fraction); };
+            const bool whole = stretch.from.edge == stretch.to.edge && std::abs(std::abs(stretch.to.at - stretch.from.at) - 1.0) < 1e-9;
+            names << QString::fromStdString((whole ? nameOf(Reference(stretch.from.edge), doc) : "from " + place(stretch.from) + " to " + place(stretch.to)) + " on " + panel);
+        }
+        return names.join(",\n");
+    };
+    // The panels of a side, each once, in order.
+    const auto panelsOf = [&](const std::vector<SeamStretch>& side) {
+        QStringList names;
+        for (const SeamStretch& stretch : side)
+            if (!names.contains(panelName(stretch.panel))) names << panelName(stretch.panel);
+        return names.join(", ");
+    };
+    // The words each card shows; the cards are made again only when they change.
+    struct Shown {
+        SeamId id;
+        QString partner, lengths, gathered, about;
+        bool broken, reversed, on;
+        bool uneven = false;  // the edges differ in length: one side is gathered
+    };
+    std::vector<Shown> rows;
+    std::string signature = own ? std::to_string(own->value) : "-";
+    for (const SeamId id : mine) {
+        const Seam& seam = doc.get(id);
+        const auto onOwn = [&](const SeamStretch& stretch) { return own && stretch.panel == *own; };
+        const bool swap = own && !std::ranges::any_of(seam.a, onOwn);  // this panel's side first
+        const std::vector<SeamStretch>& here = swap ? seam.b : seam.a;
+        const std::vector<SeamStretch>& there = swap ? seam.a : seam.b;
+        const SeamResult* sewn = sewnOf(id);
+        Shown row{.id = id,
+                  .partner = !own                                ? panelsOf(here) + "  ↔  " + panelsOf(there)
+                             : std::ranges::all_of(there, onOwn) ? QString("Itself")
+                                                                 : panelsOf(there),
+                  .about = sideName(here) + "\nsewn to " + sideName(there),
+                  .broken = sewn && !sewn->sewn(),
+                  .reversed = seam.a.front().forwards == seam.b.front().forwards,
+                  .on = seam.on};
+        if (row.broken) {
+            row.lengths = "Broken";
+            row.gathered = "point here for why";
+            row.about = QString::fromStdString("Broken: " + sewn->problem + ".\nIt comes back if the edge does.\n") + row.about;
+        } else if (sewn) {
+            const double mineLong = swap ? sewn->lengthB : sewn->lengthA, otherLong = swap ? sewn->lengthA : sewn->lengthB;
+            if (std::abs(mineLong - otherLong) < 0.05) {
+                row.lengths = QString::fromStdString(formatValue(mineLong, Unit::Length));
+                row.gathered = "even";
+            } else {
+                row.lengths = QString::fromStdString(formatValue(mineLong, Unit::Length) + "  →  " + formatValue(otherLong, Unit::Length));
+                row.gathered = QString::fromStdString(formatValue(std::abs(mineLong - otherLong), Unit::Length) + " gathered");
+                row.uneven = true;
+            }
+        }
+        if (!row.on) {
+            if (!row.broken) row.gathered = "off";
+            row.about = "Switched off: it sews nothing until its switch is clicked.\n" + row.about;
+        }
+        // The numbers and the tooltip are not in it: a card whose only change is in them is set in place.
+        signature += "," + std::to_string(id.value) + row.partner.toStdString() + (row.reversed ? "r" : "") + (row.broken ? "b" : "") + (row.uneven ? "u" : "") + (row.on ? "" : "o");
+        rows.push_back(row);
+    }
+    seamsSection_->setVisible(!rows.empty());
+    if (signature == shownSeams_) {
+        for (std::size_t i = 0; i < rows.size() && i < seamCards_.size(); ++i) {
+            if (seamCards_[i].lengths->text() != rows[i].lengths) seamCards_[i].lengths->setText(rows[i].lengths);
+            seamCards_[i].gathered = rows[i].gathered;
+            seamCards_[i].about = rows[i].about;
+        }
+        sayOpenSeams();
+        return;
+    }
+    hover(std::nullopt);  // the card pointed at goes with the others
+    shownSeams_ = signature;
+    seams_ = mine;
+    seamCards_.clear();
+    while (const QLayoutItem* item = seamRows_->takeAt(0)) {
+        retire(item->widget());
+        delete item;
+    }
+    for (const Shown& row : rows) {
+        auto* card = new QFrame(seamsSection_->content());
+        const QString name = QString("seam%1").arg(row.id.value);
+        card->setObjectName(name);
+        card->setStyleSheet(cardStyle("QFrame#" + name, false, false));
+        auto* grid = new QGridLayout(card);
+        grid->setContentsMargins(6, 4, 4, 4);
+        grid->setHorizontalSpacing(6);
+        grid->setVerticalSpacing(0);
+        auto* sew = new QLabel(card);
+        sew->setPixmap(icon(Icon::Sew, row.broken ? theme::error : row.on ? theme::seam : theme::quiet).pixmap(16, 16));
+        auto* partner = new QLabel(row.partner, card);
+        partner->setStyleSheet(theme::textColour(row.broken ? theme::error : row.on ? theme::seam : theme::quiet));
+        // Uneven lengths in orange, so a gathered seam stands out from an even one.
+        const QColor said = row.broken ? theme::error : !row.on ? theme::quiet : row.uneven ? theme::uneven : theme::text;
+        auto* lengths = new QLabel(row.lengths, card);
+        lengths->setObjectName("seamLengths");
+        lengths->setStyleSheet(theme::textColour(said));
+        auto* state = new QLabel(card);
+        state->setObjectName("seamState");
+        // One line, cut off at the dock's edge rather than wrapped or widening it.
+        partner->setMinimumWidth(1);
+        lengths->setMinimumWidth(1);
+        state->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
+        // Checked: both sides run the way their outlines do, start to start, which twists two pieces lying side by side.
+        auto* reversed = new QToolButton(card);
+        reversed->setObjectName("reversed");
+        reversed->setCheckable(true);
+        reversed->setChecked(row.reversed);
+        reversed->setAutoRaise(true);
+        reversed->setIcon(icon(Icon::Twist, row.reversed ? theme::seam : theme::quiet));
+        reversed->setToolTip("Turn the second side round: swap which of its ends meets which.\n"
+                             "The dotted links on the table show which do.");
+        const SeamId id = row.id;
+        connect(reversed, &QToolButton::clicked, this, [this, id] { turnSeam(id); });
+        QToolButton* bin = smallButton(Icon::Delete, theme::quiet, "Remove this seam", card);
+        bin->setObjectName("remove");
+        connect(bin, &QToolButton::clicked, this, [this, id] { removeSeam(id); });
+        QToolButton* power = smallButton(row.on ? Icon::Active : Icon::Inactive, row.on ? theme::text : theme::quiet,
+                                         row.on ? "Switch off: it sews nothing" : "Switch on", card);
+        power->setObjectName("switch");
+        connect(power, &QToolButton::clicked, this, [this, id, on = row.on] { switchSeam(id, !on); });
+        grid->addWidget(sew, 0, 0, Qt::AlignVCenter);
+        grid->addWidget(partner, 0, 1);
+        grid->addWidget(reversed, 0, 2, 2, 1, Qt::AlignVCenter);
+        grid->addWidget(bin, 0, 3, 2, 1, Qt::AlignVCenter);
+        grid->addWidget(power, 0, 4, 2, 1, Qt::AlignVCenter);  // at the right, where a layer's eye is
+        auto* numbers = new QHBoxLayout();
+        numbers->setSpacing(10);
+        numbers->addWidget(lengths);
+        numbers->addWidget(state, 1);
+        grid->addLayout(numbers, 1, 1);
+        grid->setColumnStretch(1, 1);
+        card->installEventFilter(this);
+        seamRows_->addWidget(card);
+        seamCards_.push_back({.card = card, .lengths = lengths, .state = state, .gathered = row.gathered, .about = row.about, .open = {},
+                              .broken = row.broken, .uneven = row.uneven, .off = !row.on});
+    }
+    sayOpenSeams();
+}
+
+void AttributeEditor::turnSeam(SeamId seam) { emit seamTurned(seam); }
+
+void AttributeEditor::removeSeam(SeamId seam) { emit seamRemoved(seam); }
+
+void AttributeEditor::switchSeam(SeamId seam, bool on) { emit seamSwitched(seam, on); }
+
+void AttributeEditor::hover(std::optional<SeamId> seam) {
+    if (seam == hovered_) return;
+    hovered_ = seam;
+    emit seamHovered(seam);
+}
+
+//----------------------------------------------------------------------------
+// A layer dragged by its name to another place.
+
+QRect AttributeEditor::placeOf(OpId layer) const {
+    const LayerRow* row = findBy(rows_, layer, &LayerRow::layer);
+    return row ? layerRows_->itemAt(layerRows_->indexOf(row->card))->geometry() : QRect();
+}
+
+// Where a dragged layer lands is read off the rows as the layout places them (not
+// as they slide): the free rows whose middle is above `y` are newer than it, the
+// rest older. A mirror applied last never moves, and nothing goes below the base.
+std::optional<AttributeEditor::Drop> AttributeEditor::dropAt(OpId layer, int y) const {
+    std::vector<OpId> passed;  // the other layers that can be passed, newest first
+    for (const LayerRow& row : rows_)
+        if (!(row.layer == layer) && !std::ranges::contains(onTop_, row.layer)) passed.push_back(row.layer);
+    if (passed.empty()) return std::nullopt;
+    std::size_t newer = 0;
+    while (newer + 1 < passed.size() && placeOf(passed[newer]).center().y() < y) ++newer;
+    std::vector<OpId> others = made_;  // without the dragged one: where it goes is counted among these
+    std::erase(others, layer);
+    // Right after the newest layer that stays older.
+    return Drop{static_cast<std::size_t>(std::ranges::find(others, passed[newer]) - others.begin()) + 1, passed[newer]};
+}
+
+// The dragged row moves to just above `above` in the layout and every row that
+// has to move slides to its new place, so that the gap follows the mouse.
+void AttributeEditor::makeRoom(QWidget* row, OpId above) {
+    const LayerRow* found = findBy(rows_, above, &LayerRow::layer);
+    if (!found || layerRows_->indexOf(row) == layerRows_->indexOf(found->card) - 1) return;
+    const QWidget* target = found->card;
+    std::vector<std::pair<QWidget*, QPoint>> before;
+    for (int i = 0; i < layerRows_->count(); ++i)
+        if (QWidget* other = layerRows_->itemAt(i)->widget()) before.emplace_back(other, other->pos());
+    layerRows_->removeWidget(row);
+    layerRows_->insertWidget(layerRows_->indexOf(target), row);
+    layerPage_->layout()->activate();
+    for (const auto& [other, from] : before) {
+        const QPoint to = other->pos();
+        if (from == to) continue;
+        for (const QPointer<QPropertyAnimation>& old : slides_)
+            if (old && old->targetObject() == other) old->stop();
+        std::erase_if(slides_, [](const QPointer<QPropertyAnimation>& slide) { return slide.isNull(); });
+        other->move(from);
+        auto* slide = new QPropertyAnimation(other, "pos", this);
+        slide->setDuration(140);
+        slide->setEasingCurve(QEasingCurve::OutCubic);
+        slide->setStartValue(from);
+        slide->setEndValue(to);
+        slide->start(QAbstractAnimation::DeleteWhenStopped);
+        slides_.emplace_back(slide);
+    }
+}
+
+void AttributeEditor::endDrag(bool drop) {
+    if (!dragging_) return;
+    const Dragging was = std::move(*dragging_);
+    dragging_.reset();
+    if (was.picture) was.picture->deleteLater();
+    if (!was.started) return;
+    QGuiApplication::restoreOverrideCursor();
+    if (was.row) was.row->setGraphicsEffect(nullptr);  // the gap is full again, where it will land
+    const auto now = static_cast<std::size_t>(std::ranges::find(made_, was.layer) - made_.begin());
+    // Reported after this event: the rows are made again, and this button goes with them.
+    const auto later = [this](auto what) { QMetaObject::invokeMethod(this, what, Qt::QueuedConnection); };
+    if (drop && was.drop && was.drop->to != now) later([this, layer = was.layer, to = was.drop->to] { moveLayer(layer, to); });
+    else later([this] { shownLayers_.clear(); emit layerOpened(); });  // put back as it was
+}
+
+bool AttributeEditor::eventFilter(QObject* watched, QEvent* event) {
+    for (std::size_t i = 0; i < seamCards_.size() && i < seams_.size(); ++i) {
+        if (seamCards_[i].card != watched) continue;
+        if (event->type() == QEvent::Enter) hover(seams_[i]);
+        if (event->type() == QEvent::Leave) hover(std::nullopt);
+        return false;
+    }
+    const LayerRow* taken = findBy(rows_, watched, &LayerRow::name);
+    if (!taken) return QScrollArea::eventFilter(watched, event);
+    const OpId layer = taken->layer;
+    const QEvent::Type type = event->type();
+    if (type != QEvent::MouseButtonPress && type != QEvent::MouseMove && type != QEvent::MouseButtonRelease) return false;
+    const auto* mouse = static_cast<QMouseEvent*>(event);
+    const QPoint where = mouse->globalPosition().toPoint();
+    if (type == QEvent::MouseButtonPress && mouse->button() == Qt::LeftButton) {
+        dragging_ = Dragging{.layer = layer, .from = where};
+    } else if (type == QEvent::MouseMove && dragging_ && (mouse->buttons() & Qt::LeftButton)) {
+        if (!dragging_->started && (where - dragging_->from).manhattanLength() >= QGuiApplication::styleHints()->startDragDistance()) {
+            QWidget* row = taken->card;
+            dragging_->started = true;
+            dragging_->row = row;
+            dragging_->grabbed = layerPage_->mapFromGlobal(dragging_->from).y() - row->y();
+            // A picture of the row follows the mouse; the row stays behind as a dim gap.
+            auto* picture = new QLabel(layerPage_);
+            picture->setPixmap(row->grab());
+            picture->setAttribute(Qt::WA_TransparentForMouseEvents);
+            picture->setStyleSheet(QString("border: 1px solid %1; border-radius: 6px; background: %2;").arg(theme::cardEdgeViewed.name(), theme::header.name()));
+            picture->setGeometry(row->geometry());
+            auto* fade = new QGraphicsOpacityEffect(picture);
+            fade->setOpacity(0.9);
+            picture->setGraphicsEffect(fade);
+            picture->show();
+            picture->raise();
+            dragging_->picture = picture;
+            auto* dim = new QGraphicsOpacityEffect(row);
+            dim->setOpacity(0.25);
+            row->setGraphicsEffect(dim);
+            QGuiApplication::setOverrideCursor(Qt::ClosedHandCursor);
+        }
+        if (dragging_->started) {
+            if (!dragging_->row || !dragging_->picture) return true;  // the rows were made again meanwhile
+            // Near the top or bottom edge of the list, it scrolls on.
+            const int inView = layerScroll_->viewport()->mapFromGlobal(where).y();
+            QScrollBar* bar = layerScroll_->verticalScrollBar();
+            if (inView < 28) bar->setValue(bar->value() - 14);
+            else if (inView > layerScroll_->viewport()->height() - 28) bar->setValue(bar->value() + 14);
+            const int top = layerPage_->mapFromGlobal(where).y() - dragging_->grabbed;
+            const QRect room = layerRows_->geometry();
+            const int height = dragging_->picture->height();
+            dragging_->picture->move(dragging_->picture->x(), std::clamp(top, room.top(), std::max(room.top(), room.bottom() - height)));
+            if (const std::optional<Drop> at = dropAt(layer, dragging_->picture->geometry().center().y())) {
+                dragging_->drop = at;
+                makeRoom(dragging_->row, at->above);
+            }
+            return true;
+        }
+    } else if (type == QEvent::MouseButtonRelease && dragging_) {
+        const bool dragged = dragging_->started;
+        endDrag(true);
+        return dragged;  // a drag is not a click
+    }
+    return false;
+}
 
 } // namespace twintailor::ui

@@ -1,15 +1,13 @@
-# One test file per source file of the library. The tests that need Vulkan draw
+# One test file per header of the library. The tests that need Vulkan draw
 # with whatever the machine has, and are skipped where it has none.
 twintailor_unit_tests(render SOURCES
     CameraTests.cpp
     CardTests.cpp
-    GizmoDrawingTests.cpp
     GizmoTests.cpp
+    GizmoPartsTests.cpp
     LabelsTests.cpp
     PickingTests.cpp
-    RendererGeometryTests.cpp
     RendererTests.cpp
-    RendererWindowTests.cpp
     SceneOfTests.cpp
     WindowChainTests.cpp
 )

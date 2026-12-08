@@ -1,5 +1,8 @@
 # 0008. Catch2, one test file per source file, tests as sentences
 
+**Which file a test goes in is said by
+[0075](0075-one-header-one-source-one-test-file.md), which replaces that part.**
+
 **Date:** 16 November 2026
 **Issues/PRs:** ROADMAP 0.1.1 step 1, PR #64
 
