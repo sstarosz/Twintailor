@@ -8,6 +8,8 @@
 #include <algorithm>
 
 #include "Icons.h"
+#include "twintailor/core/Document.h"
+#include "twintailor/core/Evaluate.h"
 #include "twintailor/core/Fields.h"
 
 namespace twintailor::ui {

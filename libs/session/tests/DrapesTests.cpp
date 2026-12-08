@@ -4,6 +4,7 @@
 
 #include "Expect.h"
 #include "Drapes.h"
+#include "twintailor/session/Editor.h"
 
 using namespace twintailor;
 using namespace twintailor::session;

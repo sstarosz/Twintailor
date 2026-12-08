@@ -5,7 +5,7 @@
 #include <utility>
 #include <vector>
 
-#include "twintailor/core/Fields.h"
+#include "twintailor/core/Ids.h"
 #include "twintailor/core/Operations.h"
 
 namespace twintailor {

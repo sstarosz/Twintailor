@@ -7,7 +7,6 @@
 //      stays equal to the waistband
 //   5. waist = 80  ->  the skirt still fits the waistband
 
-#include <cmath>
 #include <cstdio>
 
 #include "twintailor/core/Document.h"

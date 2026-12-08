@@ -1,7 +1,6 @@
 // Unit tests of LayerCommands.cpp: what adding, removing, switching and moving
 // layers, their choices and baking do to the work.
 
-#include <cmath>
 #include <string>
 
 #include <catch2/catch_test_macros.hpp>
@@ -9,7 +8,7 @@
 #include "Expect.h"
 #include "Lines.h"
 #include "twintailor/core/Drawing.h"
-#include "twintailor/session/Commands.h"
+#include "twintailor/core/Evaluate.h"
 #include "twintailor/session/Editor.h"
 
 using namespace twintailor;

@@ -8,6 +8,7 @@
 #include <utility>
 
 #include "twintailor/core/Drawing.h"
+#include "twintailor/core/Evaluate.h"
 #include "twintailor/core/Fields.h"
 #include "twintailor/core/Find.h"
 #include "twintailor/sim/Layout.h"

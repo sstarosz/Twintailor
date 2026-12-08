@@ -5,7 +5,6 @@
 #include <cmath>
 #include <memory>
 #include <numbers>
-#include <stdexcept>
 #include <variant>
 #include <vector>
 
@@ -14,6 +13,7 @@
 #include "Damaged.h"
 #include "Expect.h"
 #include "Lines.h"
+#include "twintailor/core/Avatar.h"
 #include "twintailor/core/Document.h"
 #include "twintailor/core/Drawing.h"
 #include "twintailor/core/Evaluate.h"

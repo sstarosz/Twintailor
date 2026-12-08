@@ -7,6 +7,7 @@
 #include <stdexcept>
 #include <variant>
 
+#include "twintailor/core/Avatar.h"
 #include "twintailor/core/Find.h"
 #include "internal/FieldAccess.h"
 

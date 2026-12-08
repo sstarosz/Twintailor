@@ -43,7 +43,14 @@
 #include "twintailor/core/Math.h"
 #include "twintailor/render/Scene.h"
 #include "twintailor/session/Drafting.h"
-#include "twintailor/session/Session.h"
+
+namespace twintailor {
+struct BodySurface;
+}  // namespace twintailor
+
+namespace twintailor::session {
+class Session;
+}  // namespace twintailor::session
 
 namespace twintailor::render {
 

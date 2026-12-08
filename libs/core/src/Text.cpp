@@ -10,6 +10,8 @@
 
 #include "internal/ExprNode.h"
 #include "internal/ReadNumber.h"
+#include "twintailor/core/Document.h"
+#include "twintailor/core/Math.h"
 
 namespace twintailor {
 

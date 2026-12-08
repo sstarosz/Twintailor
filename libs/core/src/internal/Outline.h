@@ -9,7 +9,6 @@
 #include <string>
 #include <vector>
 
-#include "internal/Curves.h"
 #include "twintailor/core/Operations.h"
 #include "twintailor/core/Pattern.h"
 

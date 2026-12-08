@@ -9,9 +9,15 @@
 #include <span>
 
 #include "Geometry.h"
+#include "twintailor/core/Avatar.h"
+#include "twintailor/core/Document.h"
 #include "twintailor/core/Drawing.h"
+#include "twintailor/core/Evaluate.h"
 #include "twintailor/core/Find.h"
+#include "twintailor/session/Session.h"
+#include "twintailor/session/Simulation.h"
 #include "twintailor/sim/Measure.h"
+#include "twintailor/sim/Mesh.h"
 #include "twintailor/sim/Normals.h"
 
 namespace twintailor::render {

@@ -2,8 +2,6 @@
 // one mirror applied last or with two, and how a drag there comes to the drawn
 // side.
 
-#include <algorithm>
-#include <cmath>
 #include <utility>
 
 #include <catch2/catch_test_macros.hpp>
@@ -11,6 +9,7 @@
 #include "Expect.h"
 #include "twintailor/core/Evaluate.h"
 #include "twintailor/session/Session.h"
+#include "twintailor/sim/Mesh.h"
 #include "Symmetry.h"
 
 using namespace twintailor;

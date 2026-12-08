@@ -11,7 +11,6 @@
 //   4. chest = 104  ->  both panels widen; the neck and the armholes keep
 //                       their size, the seams still match
 
-#include <cmath>
 #include <cstdio>
 
 #include "twintailor/core/Document.h"

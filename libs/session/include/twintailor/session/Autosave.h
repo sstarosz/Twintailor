@@ -30,9 +30,10 @@
 #include <string>
 
 #include "twintailor/core/File.h"
-#include "twintailor/session/Session.h"
 
 namespace twintailor::session {
+
+class Session;
 
 // The unsaved work as it was last copied.
 struct Recovery {

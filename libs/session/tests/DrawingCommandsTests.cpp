@@ -9,7 +9,7 @@
 #include "Expect.h"
 #include "Lines.h"
 #include "twintailor/core/Drawing.h"
-#include "twintailor/session/Commands.h"
+#include "twintailor/core/Evaluate.h"
 #include "twintailor/session/Editor.h"
 #include "twintailor/session/Locks.h"
 

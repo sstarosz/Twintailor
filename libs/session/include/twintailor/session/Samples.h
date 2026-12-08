@@ -8,7 +8,9 @@
 
 #include <vector>
 
-#include "twintailor/core/Document.h"
+namespace twintailor {
+class Document;
+}  // namespace twintailor
 
 namespace twintailor::session {
 

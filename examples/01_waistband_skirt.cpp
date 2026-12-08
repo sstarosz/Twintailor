@@ -5,9 +5,6 @@
 //   3. skirt     = copy of the waistband, height changed to skirt_length
 //   4. waist = 80  ->  both panels are 80 wide, the skirt is still 60 long
 
-#include <cmath>
-#include <cstdio>
-
 #include "twintailor/core/Document.h"
 #include "twintailor/core/Evaluate.h"
 #include "Expect.h"

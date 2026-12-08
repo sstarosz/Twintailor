@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "Spread.h"
+#include "twintailor/core/Avatar.h"
 #include "twintailor/core/File.h"
 
 namespace twintailor::sim {

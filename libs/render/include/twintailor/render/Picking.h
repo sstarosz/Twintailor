@@ -15,12 +15,20 @@
 #include <optional>
 
 #include "twintailor/core/Ids.h"
-#include "twintailor/core/Measurement.h"
+#include "twintailor/core/Math.h"
 #include "twintailor/render/Camera.h"
-#include "twintailor/render/Scene.h"
-#include "twintailor/sim/Mesh.h"
+
+namespace twintailor {
+struct SurfaceSpot;
+}  // namespace twintailor
+
+namespace twintailor::sim {
+struct ClothMesh;
+}  // namespace twintailor::sim
 
 namespace twintailor::render {
+
+struct Scene;
 
 // The panel drawn at a place, if the nearest surface there is one (not the body).
 std::optional<PanelId> panelAt(const Scene& scene, const View& view, PicturePoint at);

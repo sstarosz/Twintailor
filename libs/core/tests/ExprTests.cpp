@@ -1,18 +1,13 @@
 // Unit tests of Expr.cpp: formulas: numbers, parameters and operators.
 
-#include <cmath>
-#include <stdexcept>
 #include <variant>
-#include <vector>
 
 #include <catch2/catch_test_macros.hpp>
 
 #include "Expect.h"
 #include "twintailor/core/Document.h"
-#include "twintailor/core/Drawing.h"
 #include "twintailor/core/Evaluate.h"
 #include "twintailor/core/Fields.h"
-#include "twintailor/core/File.h"
 #include "twintailor/core/Text.h"
 
 using namespace twintailor;

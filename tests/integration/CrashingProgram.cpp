@@ -4,7 +4,6 @@
 //   twintailor_crashing_program <where the dump goes, or "-"> <how>
 
 #include <cstdlib>
-#include <cstring>
 #include <stdexcept>
 #include <string>
 #include <string_view>

@@ -32,11 +32,21 @@
 
 #include "twintailor/core/SceneState.h"
 #include "twintailor/session/Editor.h"
-#include "twintailor/session/Simulation.h"
-#include "twintailor/sim/Export.h"
-#include "twintailor/sim/Mesh.h"
+#include "twintailor/session/Threading.h"
+#include "twintailor/sim/Layout.h"
+
+namespace twintailor {
+struct BodySurface;
+}  // namespace twintailor
+
+namespace twintailor::sim {
+struct ClothMesh;
+struct Obj;
+}  // namespace twintailor::sim
 
 namespace twintailor::session {
+
+struct ClothNews;
 
 class Session {
 public:
@@ -201,7 +211,7 @@ public:
     bool simulating() const;
     // Whether there is cloth to show: started and not reset.
     bool clothShown() const;
-    const Simulation::News& cloth() const;
+    const ClothNews& cloth() const;
     // How the cloth runs; changing it resets the cloth.
     void setThreading(Threading threading);
 

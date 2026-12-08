@@ -4,6 +4,8 @@
 
 #include "Expect.h"
 #include "ClothMesher.h"
+#include "twintailor/session/ChangeRules.h"
+#include "twintailor/session/Editor.h"
 
 using namespace twintailor;
 using namespace twintailor::session;

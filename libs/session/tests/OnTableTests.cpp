@@ -7,7 +7,9 @@
 
 #include "Expect.h"
 #include "OnTable.h"
+#include "twintailor/core/Document.h"
 #include "twintailor/core/Evaluate.h"
+#include "twintailor/core/Operations.h"
 
 using namespace twintailor;
 using namespace twintailor::session;

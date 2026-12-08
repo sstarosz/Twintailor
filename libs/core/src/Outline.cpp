@@ -11,6 +11,7 @@
 #include "twintailor/core/Drawing.h"
 #include "twintailor/core/Find.h"
 #include "twintailor/core/Math.h"
+#include "internal/Curves.h"
 
 namespace twintailor::outline {
 

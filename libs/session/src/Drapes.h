@@ -13,10 +13,16 @@
 #include <optional>
 #include <vector>
 
-#include "twintailor/session/Editor.h"
-#include "twintailor/sim/Cloth.h"
+#include "twintailor/core/Ids.h"
+#include "twintailor/sim/Layout.h"
+
+namespace twintailor::sim {
+struct ClothMesh;
+}  // namespace twintailor::sim
 
 namespace twintailor::session {
+
+class Editor;
 
 struct Drape {
     std::shared_ptr<const sim::ClothMesh> mesh;

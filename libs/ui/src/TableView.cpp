@@ -8,6 +8,7 @@
 #include <QFontMetricsF>
 #include <QKeyEvent>
 #include <QKeySequence>
+#include <QLineEdit>
 #include <QLineF>
 #include <QMouseEvent>
 #include <QPainter>
@@ -23,10 +24,18 @@
 #include <vector>
 
 #include "twintailor/core/Drawing.h"
+#include "twintailor/core/Evaluate.h"
 #include "twintailor/core/Find.h"
 #include "twintailor/core/Text.h"
+#include "twintailor/session/Drafting.h"
+#include "twintailor/session/Lengths.h"
 #include "twintailor/session/Locks.h"
 #include "twintailor/session/TablePanels.h"
+#include "twintailor/session/Tools.h"
+#include "twintailor/sim/Mesh.h"
+#include "twintailor/ui/LengthCard.h"
+#include "twintailor/ui/NameCard.h"
+#include "twintailor/ui/Shelf.h"
 #include "twintailor/ui/Theme.h"
 
 namespace twintailor::ui {
@@ -1647,6 +1656,14 @@ void TableView::paintChoice(QPainter& p) const {
 //----------------------------------------------------------------------------
 // A length typed on the table: the bar by the edge's label, the anchors that say
 // which end stays, and the outline as it was.
+
+QLineEdit* TableView::lengthEditor() const { return card_ && card_->isVisible() ? card_->field() : nullptr; }
+
+void TableView::showLengthProblem(const QString& problem) { card_->showProblem(problem); }
+
+QLineEdit* TableView::nameEditor() const { return nameCard_ && nameCard_->isOpen() ? nameCard_->field() : nullptr; }
+
+void TableView::showNameProblem(const QString& problem) { nameCard_->showProblem(problem); }
 
 void TableView::closeLength() {
     card_->dismiss();

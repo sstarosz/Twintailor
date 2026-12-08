@@ -14,6 +14,7 @@
 #include <vector>
 
 #include "RecoveryFiles.h"
+#include "twintailor/session/Session.h"
 
 namespace twintailor::session {
 

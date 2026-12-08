@@ -8,10 +8,15 @@
 #include <string>
 #include <string_view>
 
-#include "twintailor/core/Document.h"
-#include "twintailor/core/Evaluate.h"
+#include "twintailor/core/Ids.h"
+#include "twintailor/core/Operations.h"
 #include "twintailor/session/ChangeRules.h"
 #include "twintailor/session/Offers.h"
+
+namespace twintailor {
+class Document;
+struct Result;
+}  // namespace twintailor
 
 namespace twintailor::session {
 

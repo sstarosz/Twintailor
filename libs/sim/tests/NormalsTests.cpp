@@ -10,6 +10,8 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "Expect.h"
+#include "twintailor/core/Evaluate.h"
+#include "twintailor/sim/Mesh.h"
 #include "twintailor/sim/Normals.h"
 
 using namespace twintailor;

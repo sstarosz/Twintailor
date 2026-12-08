@@ -5,7 +5,10 @@
 //   Pattern band = outline::rectangle(op, 76.0, 4.0);
 
 #include "twintailor/core/Ids.h"
-#include "twintailor/core/Pattern.h"
+
+namespace twintailor {
+struct Pattern;
+}  // namespace twintailor
 
 namespace twintailor::outline {
 

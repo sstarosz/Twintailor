@@ -10,6 +10,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "Expect.h"
+#include "twintailor/core/Avatar.h"
 #include "twintailor/core/Document.h"
 #include "twintailor/core/Evaluate.h"
 #include "twintailor/sim/Body.h"

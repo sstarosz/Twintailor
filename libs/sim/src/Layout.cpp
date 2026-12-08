@@ -13,6 +13,7 @@
 
 #include "Arranging.h"
 #include "twintailor/core/Drawing.h"
+#include "twintailor/core/Evaluate.h"
 
 namespace twintailor::sim {
 

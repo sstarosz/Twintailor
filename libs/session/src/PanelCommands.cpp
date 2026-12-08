@@ -3,6 +3,8 @@
 #include <cmath>
 
 #include "twintailor/core/Drawing.h"
+#include "twintailor/core/Evaluate.h"
+#include "twintailor/core/Pattern.h"
 #include "twintailor/sim/Layout.h"
 #include "Names.h"
 

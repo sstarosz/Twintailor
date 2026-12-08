@@ -15,9 +15,14 @@
 
 #include "Change.h"
 #include "Expect.h"
+#include "twintailor/core/Avatar.h"
+#include "twintailor/core/Evaluate.h"
 #include "twintailor/core/File.h"
 #include "twintailor/session/Autosave.h"
 #include "twintailor/session/Session.h"
+#include "twintailor/session/Simulation.h"
+#include "twintailor/sim/Export.h"
+#include "twintailor/sim/Mesh.h"
 #include "twintailor/sim/ObjRead.h"
 
 namespace {
@@ -292,7 +297,7 @@ TEST_CASE("a cloth that failed before a restore reached it is still told of")
     const auto mesh = std::make_shared<const sim::ClothMesh>(sim::meshOf(start.doc, evaluate(start.doc)));
     const sim::Placement at = sim::arranged(start.doc, *mesh);
     Simulation simulation(Threading::OwnThread);
-    Simulation::News news;
+    ClothNews news;
     {
         const NoMemoryElsewhere failing;
         simulation.start(mesh, at, {});

@@ -12,6 +12,7 @@
 
 #include <string>
 
+#include "twintailor/core/Avatar.h"
 #include "twintailor/sim/Body.h"
 #include "twintailor/sim/ObjRead.h"
 

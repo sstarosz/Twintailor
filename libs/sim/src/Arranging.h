@@ -12,7 +12,7 @@
 #include <span>
 #include <vector>
 
-#include "twintailor/sim/Layout.h"
+#include "twintailor/sim/Mesh.h"
 
 namespace twintailor::sim {
 

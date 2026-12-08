@@ -4,6 +4,7 @@
 #include <cmath>
 
 #include "twintailor/core/Drawing.h"
+#include "twintailor/core/Evaluate.h"
 #include "twintailor/session/TableGizmo.h"
 #include "twintailor/sim/Layout.h"
 

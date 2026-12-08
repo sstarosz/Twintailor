@@ -7,9 +7,9 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "Expect.h"
-#include "twintailor/session/Commands.h"
 #include "twintailor/session/Editor.h"
 #include "twintailor/core/Drawing.h"
+#include "twintailor/core/Evaluate.h"
 #include "twintailor/session/TableGizmo.h"
 #include "CommandsHelpers.h"
 

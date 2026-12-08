@@ -9,6 +9,7 @@
 
 #include "Faces.h"
 #include "Spread.h"
+#include "twintailor/core/Avatar.h"
 #include "twintailor/core/Units.h"
 
 namespace twintailor::sim {

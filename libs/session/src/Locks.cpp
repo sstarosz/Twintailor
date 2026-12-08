@@ -6,8 +6,11 @@
 #include <string_view>
 #include <vector>
 
+#include "twintailor/core/Document.h"
+#include "twintailor/core/Evaluate.h"
 #include "twintailor/core/Fields.h"
 #include "twintailor/core/Find.h"
+#include "twintailor/core/Operations.h"
 #include "Drags.h"
 #include "LengthSettings.h"
 #include "Symmetry.h"

@@ -1,6 +1,7 @@
 #pragma once
 // What several of the tests of the commands use.
 
+#include "twintailor/core/Evaluate.h"
 #include "twintailor/session/Editor.h"
 
 namespace twintailor::session::testing {

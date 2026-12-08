@@ -5,6 +5,8 @@
 #include <cmath>
 
 #include "Geometry.h"
+#include "twintailor/core/Measurement.h"
+#include "twintailor/sim/Mesh.h"
 
 namespace twintailor::render {
 

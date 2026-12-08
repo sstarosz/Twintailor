@@ -30,8 +30,10 @@
 
 #include "twintailor/render/Camera.h"
 #include "twintailor/render/Gizmo.h"
+#include "twintailor/render/Renderer.h"
 #include "twintailor/render/SceneOf.h"
 #include "twintailor/session/Samples.h"
+#include "twintailor/session/Simulation.h"
 #include "twintailor/sim/AvatarImport.h"
 #include "twintailor/sim/Mesh.h"
 #include "twintailor/ui/AttributeEditor.h"

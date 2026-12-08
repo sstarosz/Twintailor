@@ -13,10 +13,14 @@
 #include <variant>
 #include <vector>
 
-#include "twintailor/core/Document.h"
+#include "twintailor/core/Ids.h"
 #include "twintailor/core/Pattern.h"
 
 namespace twintailor {
+
+class Document;
+class Expr;
+struct SeamStretch;
 
 // Something that could not be computed, and where: a parameter (bad or
 // circular formula) or an operation.

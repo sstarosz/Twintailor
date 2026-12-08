@@ -5,6 +5,8 @@
 #include <numeric>
 #include <utility>
 
+#include "twintailor/sim/Mesh.h"
+
 namespace twintailor::sim {
 
 std::vector<std::vector<Vec3>> clothNormals(const ClothMesh& mesh, const Placement& positions) {

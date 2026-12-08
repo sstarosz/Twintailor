@@ -11,7 +11,11 @@
 #include <optional>
 #include <vector>
 
-#include "twintailor/core/Document.h"
+#include "twintailor/core/Ids.h"
+
+namespace twintailor {
+class Document;
+}  // namespace twintailor
 
 namespace twintailor::session {
 

@@ -4,7 +4,9 @@
 #include <array>
 #include <cmath>
 
+#include "twintailor/core/Document.h"
 #include "twintailor/core/Drawing.h"
+#include "twintailor/core/Evaluate.h"
 #include "twintailor/core/Find.h"
 #include "OnTable.h"
 

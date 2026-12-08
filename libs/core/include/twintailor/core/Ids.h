@@ -95,6 +95,14 @@ struct FieldId {
 };
 
 // What an operation works on.
+// An edge of a panel. The panel is named too, because an instance shows its
+// source's edges under the same names.
+struct PanelEdge {
+    PanelId panel;
+    EdgeRef edge;
+    friend bool operator==(const PanelEdge&, const PanelEdge&) = default;
+};
+
 using Reference = std::variant<EdgeRef, CornerRef, LineRef, PanelId>;
 
 // Whether something has been chosen for a reference: an operation added from a

@@ -15,7 +15,9 @@
 #endif
 
 #include "twintailor/render/Labels.h"
+#include "twintailor/render/Renderer.h"
 #include "twintailor/render/SceneOf.h"
+#include "twintailor/session/Session.h"
 #include "twintailor/ui/Theme.h"
 
 namespace twintailor::ui {

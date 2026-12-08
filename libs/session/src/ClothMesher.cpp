@@ -1,4 +1,6 @@
 #include "ClothMesher.h"
+#include "twintailor/session/Editor.h"
+#include "twintailor/sim/Mesh.h"
 
 #include <algorithm>
 #include <chrono>

@@ -4,6 +4,10 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "Expect.h"
+#include "twintailor/core/Document.h"
+#include "twintailor/core/Evaluate.h"
+#include "twintailor/core/Ids.h"
+#include "twintailor/core/Operations.h"
 #include "twintailor/session/TableSeams.h"
 
 using namespace twintailor;

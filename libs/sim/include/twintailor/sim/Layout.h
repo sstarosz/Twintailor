@@ -11,10 +11,17 @@
 
 #include <vector>
 
+#include "twintailor/core/Document.h"
 #include "twintailor/core/Math.h"
-#include "twintailor/sim/Mesh.h"
+
+namespace twintailor {
+struct Pattern;
+}  // namespace twintailor
 
 namespace twintailor::sim {
+
+struct ClothMesh;
+struct PanelMesh;
 
 using Placement = std::vector<std::vector<Vec3>>;
 

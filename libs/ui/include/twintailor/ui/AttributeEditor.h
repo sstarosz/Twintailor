@@ -21,11 +21,8 @@
 #include <variant>
 
 #include "twintailor/core/Document.h"
-#include "twintailor/core/Evaluate.h"
-#include "twintailor/core/Fields.h"
-#include "twintailor/session/Drafting.h"
 #include "twintailor/session/Offers.h"
-#include "twintailor/sim/Cloth.h"
+#include "twintailor/session/SettingCommands.h"
 
 class QCheckBox;
 class QFrame;
@@ -33,6 +30,18 @@ class QLabel;
 class QPropertyAnimation;
 class QPushButton;
 class QVBoxLayout;
+
+namespace twintailor {
+struct Result;
+}  // namespace twintailor
+
+namespace twintailor::sim {
+struct OpenSeam;
+}  // namespace twintailor::sim
+
+namespace twintailor::session {
+enum class DragPhase;
+}  // namespace twintailor::session
 
 namespace twintailor::ui {
 
@@ -43,6 +52,7 @@ class AttributeEditor : public QScrollArea {
     Q_OBJECT
 public:
     explicit AttributeEditor(QWidget* parent = nullptr);
+    ~AttributeEditor() override;
     // The simulation's settings as they stand: what its section shows.
     struct SimulationNow {
         bool ground = true;

@@ -156,6 +156,8 @@ void LengthCard::showProblem(const QString& problem) {
 
 QString LengthCard::problem() const { return problem_->text(); }
 
+QLineEdit* LengthCard::field() const { return field_; }
+
 void LengthCard::commit() {
     if (!what_ || !problem_->text().isEmpty()) return;  // what is typed does not work yet: it stays
     const QString text = field_->text();

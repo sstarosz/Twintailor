@@ -15,7 +15,6 @@
 //   window.addToolBar(Qt::LeftToolBarArea, shelf->toolbox());
 
 #include <QWidget>
-#include <optional>
 
 #include "twintailor/session/Tools.h"
 

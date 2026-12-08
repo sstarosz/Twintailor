@@ -66,7 +66,7 @@ and the 3D renderer displays the arranged or draped cloth.
 | --- | --- | --- |
 | `libs/core/` | The document (parameters, panels, operations, seams, the avatar, the measurements of it), formulas, evaluation to 2D outlines, files, and what every library shares: the vector maths (`core/Math.h`) and finding one of many (`core/Find.h`) | the standard library; to put a saved file on the disk, the system ([decision 0046](decisions/0046-a-saved-file-is-whole-and-on-the-disk.md)) |
 | `libs/sim/` | Meshing, arrangement in space, bodies (an avatar's file read in its unit and axes), measuring round them and along their skin (`Measure`), the cloth solver, the garment as OBJ text | `core`, CDT |
-| `libs/session/` | One document being edited and everything worked out from it: `Commands` (what can be done to it, each kind in a header and source of its own), `Editor` (changes, refusals, undo, redo), `Simulation` (the cloth's thread), `Session` (mesh, arrangement, body, cloth kept in step), `Drafting` (what a gesture on the table or in the 3D view changes, what is selected, and the tool and selection mode in use, from `Tools`), `TableGizmo` (the table's gizmo), `TableCorners`, `TableEdges` and `TableSeams` (the corners, edges and seams as they lie on the table, and which a click or a box takes), `TablePanels` (whether a box takes a panel), `MeasureCommands` (the measurements of the body: made, placed again, renamed, removed), `Lengths` (an outline's lengths and the formulas that set them), `Offers` (the operations a panel can be given from a list), `Locks`, `Samples`, `Autosave` (the recovery copy of unsaved work), `CrashReport` (the log of what is done, and the report of a run that crashed), `CrashDump` (the dump a crash writes), `FrameTimes` (what the window's frames take, for View > Frame times) | `core`, `sim` |
+| `libs/session/` | One document being edited and everything worked out from it: `Commands` (what can be done to it, each kind in a header and source of its own), `Editor` (changes, refusals, undo, redo), `Simulation` (the cloth's thread; `Threading` says how it runs), `Session` (mesh, arrangement, body, cloth kept in step), `Drafting` (what a gesture on the table or in the 3D view changes, what is selected, and the tool and selection mode in use, from `Tools`), `TableGizmo` (the table's gizmo), `TableCorners`, `TableEdges` and `TableSeams` (the corners, edges and seams as they lie on the table, and which a click or a box takes), `TablePanels` (whether a box takes a panel), `MeasureCommands` (the measurements of the body: made, placed again, renamed, removed), `Lengths` (an outline's lengths and the formulas that set them), `Offers` (the operations a panel can be given from a list), `Locks`, `Samples`, `Autosave` (the recovery copy of unsaved work), `CrashReport` (the log of what is done, and the report of a run that crashed), `CrashDump` (the dump a crash writes), `FrameTimes` (what the window's frames take, for View > Frame times) | `core`, `sim` |
 | `libs/render/` | The 3D view's drawing with Vulkan through Vulkan-Hpp (`vk::raii`, loaded at run time, no VMA): `Scene` is plain data, `View` (from `OrbitCamera`) says how a picture of one size sees it, and `Renderer` draws the two, with what is in front, into a picture (tests) or a window's `Swapchain`; `sceneOf` turns a session into a scene (its `labels` are words, such as a tape's length, that `Labels` draws flat to the screen in front of it); `Picking` finds what is under the mouse, `Gizmo` is the move, rotate and scale gizmo. Built when the Vulkan SDK is found; its tests skip where there is no Vulkan | `session`, Vulkan headers |
 | `libs/ui/` | The window's parts (Qt 6 Widgets), laid out as Maya is: `MainWindow` owns the session and decides; `Shelf`, `Outliner`, `ParametersPanel`, `AttributeEditor`, `TableView`, `SpaceView` only show and report; `run` is the program as it runs ([decision 0039](decisions/0039-the-window-is-a-library.md)). Built when Qt 6 and the Vulkan SDK are found | `session`, `render`, Qt 6 Widgets |
 | `apps/twintailor/` | The program, `twintailor`: `--version`, a call of `ui::run`, and what goes into the package | `ui` |
@@ -104,6 +104,19 @@ they are in `tests/integration/`.
   It brings no source and no test file of its own.
 - The window is the exception for tests: all of `ui` is tested through the
   whole window, in `tests/integration/QtWindowTests.cpp`.
+
+**A header includes what it needs whole, and declares what it only names**
+([decision 0076](decisions/0076-a-header-declares-what-it-only-names.md)):
+
+- A type that is only named by reference or pointer, held by a smart pointer,
+  or handed to or from a function that is only declared, is declared
+  (`class Document;`, `struct Result;`). Whoever calls that function includes
+  it. A function that needs the whole type has its body in the `.cpp`.
+- What a class or struct holds itself, also inside `std::optional`,
+  `std::variant`, `std::vector` or `std::span`, is included. One exception:
+  `AttributeEditor` keeps a list of open seams without reading `sim/Cloth.h`.
+- The small headers of plain values (`Ids.h`, `Math.h`, `Units.h`, `Tools.h`,
+  `Threading.h`, `ChangeRules.h`) are included: every caller needs them.
 
 ## How data flows
 

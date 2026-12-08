@@ -1,6 +1,5 @@
 // Unit tests of Fields.cpp: operations seen without knowing their type: fields, limits, references.
 
-#include <cmath>
 #include <stdexcept>
 #include <variant>
 #include <vector>
@@ -13,7 +12,6 @@
 #include "twintailor/core/Drawing.h"
 #include "twintailor/core/Evaluate.h"
 #include "twintailor/core/Fields.h"
-#include "twintailor/core/File.h"
 #include "twintailor/core/Text.h"
 
 using namespace twintailor;

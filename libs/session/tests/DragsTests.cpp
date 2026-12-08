@@ -4,6 +4,9 @@
 
 #include "Expect.h"
 #include "Drags.h"
+#include "twintailor/core/Document.h"
+#include "twintailor/core/Evaluate.h"
+#include "twintailor/session/CornerCommands.h"
 
 using namespace twintailor;
 using namespace twintailor::session;

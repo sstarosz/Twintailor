@@ -26,7 +26,6 @@
 #include <utility>
 #include <vector>
 
-#include "twintailor/core/Avatar.h"
 #include "twintailor/core/Expr.h"
 #include "twintailor/core/Ids.h"
 #include "twintailor/core/Measurement.h"
@@ -36,13 +35,7 @@
 
 namespace twintailor {
 
-// An edge of a panel. The panel is named too, because an instance shows its
-// source's edges under the same names.
-struct PanelEdge {
-    PanelId panel;
-    EdgeRef edge;
-    friend bool operator==(const PanelEdge&, const PanelEdge&) = default;
-};
+struct Avatar;
 
 // A named dimension. New properties (unit, description, limits, presets ...)
 // are added here.

@@ -5,7 +5,10 @@
 //   if (boxTouches(shapeOnTable, pressed, pointer)) touched.push_back(panel);
 
 #include "twintailor/core/Math.h"
-#include "twintailor/core/Pattern.h"
+
+namespace twintailor {
+struct Pattern;
+}  // namespace twintailor
 
 namespace twintailor::session {
 

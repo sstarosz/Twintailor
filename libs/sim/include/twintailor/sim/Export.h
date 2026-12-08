@@ -24,10 +24,16 @@
 #include <string>
 #include <vector>
 
+#include "twintailor/core/Ids.h"
 #include "twintailor/sim/Layout.h"
-#include "twintailor/sim/Mesh.h"
+
+namespace twintailor {
+class Document;
+}  // namespace twintailor
 
 namespace twintailor::sim {
+
+struct ClothMesh;
 
 struct ObjOptions {
     std::vector<PanelId> leftOut{};  // panels that are not written

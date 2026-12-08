@@ -7,8 +7,12 @@
 #include <optional>
 #include <vector>
 
-#include "twintailor/core/Document.h"
-#include "twintailor/core/Evaluate.h"
+#include "twintailor/core/Ids.h"
+
+namespace twintailor {
+class Document;
+struct Result;
+}  // namespace twintailor
 
 namespace twintailor::session {
 

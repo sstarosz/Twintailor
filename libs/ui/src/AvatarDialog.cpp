@@ -7,6 +7,9 @@
 #include <QSignalBlocker>
 #include <array>
 
+#include "twintailor/core/Document.h"
+#include "twintailor/core/Evaluate.h"
+#include "twintailor/core/Expr.h"
 #include "twintailor/core/Text.h"
 #include "twintailor/sim/AvatarImport.h"
 #include "twintailor/ui/ValueField.h"

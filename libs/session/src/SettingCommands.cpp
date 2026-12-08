@@ -1,5 +1,7 @@
 #include "twintailor/session/SettingCommands.h"
 
+#include "twintailor/core/Avatar.h"
+#include "twintailor/core/Evaluate.h"
 #include "twintailor/sim/Measure.h"
 
 #include <algorithm>

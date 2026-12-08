@@ -2,6 +2,7 @@
 
 #include <array>
 
+#include "twintailor/core/Document.h"
 #include "twintailor/core/Fields.h"
 #include "Offering.h"
 

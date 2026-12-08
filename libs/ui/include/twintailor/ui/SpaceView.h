@@ -38,14 +38,22 @@
 #include "twintailor/render/Camera.h"
 #include "twintailor/render/Gizmo.h"
 #include "twintailor/render/Picking.h"
-#include "twintailor/render/Renderer.h"
 #include "twintailor/render/Scene.h"
 #include "twintailor/render/SceneOf.h"
 #include "twintailor/session/Drafting.h"
-#include "twintailor/session/Session.h"
+#include "twintailor/session/TableGizmo.h"
 
 class QLabel;
 class QVulkanInstance;
+
+namespace twintailor::render {
+struct Picture;
+class Renderer;
+}  // namespace twintailor::render
+
+namespace twintailor::session {
+class Session;
+}  // namespace twintailor::session
 
 namespace twintailor::ui {
 

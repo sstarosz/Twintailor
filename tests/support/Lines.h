@@ -4,7 +4,6 @@
 //   const OpRef<LineBetween> across = lineOnEdges(doc, panel, {rect.left(), 0.5}, {rect.right(), 0.5});
 
 #include <optional>
-#include <utility>
 
 #include "twintailor/core/Document.h"
 

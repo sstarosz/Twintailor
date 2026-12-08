@@ -5,8 +5,11 @@
 #include <utility>
 #include <vector>
 
+#include "twintailor/core/Document.h"
 #include "twintailor/core/Drawing.h"
 #include "twintailor/core/Evaluate.h"
+#include "twintailor/core/Ids.h"
+#include "twintailor/core/Operations.h"
 
 namespace twintailor::session {
 

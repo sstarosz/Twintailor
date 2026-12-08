@@ -5,11 +5,17 @@
 #include <optional>
 #include <vector>
 
+#include "twintailor/core/Ids.h"
 #include "twintailor/core/Math.h"
-#include "twintailor/core/Pattern.h"
 #include "twintailor/core/Units.h"
 
 namespace twintailor {
+
+struct CubicCurve;
+struct Edge;
+struct InternalLine;
+struct Pattern;
+struct Pleat;
 
 // The outline as a closed polygon, in order, with arcs broken into straight
 // pieces no further than `tolerance` from the true curve. The first point is
