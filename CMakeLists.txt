@@ -10,7 +10,6 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 option(TWINTAILOR_BUILD_TESTS "Unit tests, integration tests and benchmarks" ON)
-option(TWINTAILOR_BUILD_EXAMPLES "The seven garment examples" ON)
 option(TWINTAILOR_BUILD_QT_APP "The window, when Qt 6 and the Vulkan SDK are found" ON)
 # Off: build the window's code and its tests, but not the program that opens
 # a window. For machines without a display, such as a build server.
@@ -75,9 +74,6 @@ if(TWINTAILOR_BUILD_QT_APP)
     endif()
     add_subdirectory(libs/ui)
     add_subdirectory(apps/twintailor)
-endif()
-if(TWINTAILOR_BUILD_EXAMPLES)
-    add_subdirectory(examples)
 endif()
 if(TWINTAILOR_BUILD_TESTS)
     add_subdirectory(tests)

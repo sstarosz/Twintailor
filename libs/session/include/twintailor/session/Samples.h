@@ -1,8 +1,8 @@
 #pragma once
 // The example garments, as documents a window can open, each with the body
-// it is draped on; the same garments as examples/, built through the same
-// verbs, and two that build on them: the T-shirt body worn over the trousers,
-// and the same body with sleeves.
+// it is draped on. Each is built through the same verbs a program would use,
+// so Samples.cpp is also where to read how to make a garment in code; their
+// tests in SamplesTests.cpp change a parameter and check what follows.
 //
 //   for (const Sample& sample : samples()) menu.add(sample.name, sample.build);
 

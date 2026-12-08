@@ -15,6 +15,9 @@ namespace twintailor::session {
 
 namespace {
 
+// A waistband and a rectangle skirt that share the waist: the skirt is a copy
+// of the band whose height is skirt_length, and whose width still refers to
+// the waist, so a wider waist widens both.
 Document waistbandAndSkirt() {
     Document doc;
     const Param waist       = doc.add(Parameter{.name = "waist", .value = 70_cm});
@@ -28,6 +31,9 @@ Document waistbandAndSkirt() {
     return doc;
 }
 
+// A circle skirt whose inner edge always fits the waistband: a ring sector is
+// given its inner length, the waist, and works out its radius; fullness is the
+// part of a full circle it sweeps.
 Document circleSkirt() {
     Document doc;
     const Param waist       = doc.add(Parameter{.name = "waist", .value = 70_cm});
@@ -42,6 +48,11 @@ Document circleSkirt() {
     return doc;
 }
 
+// An asymmetric hem made by a cut that can be changed afterwards: a line from
+// the bottom-left corner at hem_angle, and a cut along it that keeps the upper
+// side. Nothing is destroyed: a new angle or waist rebuilds the rectangle and
+// cuts it again. Too steep an angle (45 degrees) runs the cut out through the
+// waist.
 Document asymmetricHem() {
     Document doc;
     const Param waist       = doc.add(Parameter{.name = "waist", .value = 70_cm});
@@ -55,6 +66,10 @@ Document asymmetricHem() {
     return doc;
 }
 
+// A sleeve with a symmetry of its own, mirrored again for the other arm: half
+// a sleeve with a raised crown, a free-curve cap and a hem narrowed to the
+// wrist, mirrored across its centre line; the right sleeve is a mirrored
+// instance of the whole left one, so one edit reaches all four halves.
 Document mirroredSleeve() {
     Document doc;
     const Param bicep        = doc.add(Parameter{.name = "bicep", .value = 30_cm});
@@ -77,6 +92,11 @@ Document mirroredSleeve() {
     return doc;
 }
 
+// Two fronts that share a base and stay in step, while one gets changes of its
+// own on top: the base is a construction panel, never cut from fabric; the
+// right front is an instance of it, the left a mirrored instance with a
+// slanted hem and a lowered neck corner. The base's names (body.left(), ...)
+// name the instances' edges too.
 Document sharedBase() {
     Document doc;
     const Param halfChest = doc.add(Parameter{.name = "half_chest", .value = 25_cm});
@@ -116,8 +136,12 @@ struct Shirt {
 };
 
 // A T-shirt body, front and back, each a mirrored half shaped by adding
-// points: a neck point on the top, an underarm point on the side. As
-// examples/06_tshirt_body.cpp.
+// points: a neck point on the top, an underarm point on the side. The top
+// corner moved in and down makes the shoulder slope; the edge from the
+// underarm up to it is the armhole, curved inwards; the centre dropped below
+// the neck point makes the neckline, a free curve that arrives level at the
+// centre so the two halves join smoothly. A bigger chest widens both panels;
+// the neck and the armholes keep their size.
 Shirt addTshirtBody(Document& doc) {
     const Param chest         = doc.add(Parameter{.name = "chest", .value = 96_cm});
     const Param ease          = doc.add(Parameter{.name = "ease", .value = 8_cm});
@@ -208,14 +232,14 @@ Document tshirt() {
     return doc;
 }
 
-// Trousers, as examples/07_trousers.cpp: a front and a back for the right
-// leg, each a rectangle shaped by adding points, a crotch point on the inside
-// edge moved out into the crotch and a hip point on the side, with the waist
-// and the hem given lengths of their own (Set length), which a rectangle's
-// width cannot say. The left leg is a mirrored instance of both, sewn as they
-// are; the centre seams, each panel to its mirror image, are sewn by hand.
-// Right and left are the wearer's: the right leg stands at -x, since the body
-// faces +z.
+// Trousers: a front and a back for the right leg, each a rectangle shaped by
+// adding points, a crotch point on the inside edge moved out into the crotch
+// and a hip point on the side, with the waist and the hem given lengths of
+// their own (Set length), which a rectangle's width cannot say; a wider waist
+// moves only the side, the hips, the crotch and the hem stay. The left leg is
+// a mirrored instance of both, sewn as they are; the centre seams, each panel
+// to its mirror image, are sewn by hand. Right and left are the wearer's: the
+// right leg stands at -x, since the body faces +z.
 void addTrousers(Document& doc) {
     const Param waist       = doc.add(Parameter{.name = "waist", .value = 76_cm});
     const Param hips        = doc.add(Parameter{.name = "hips", .value = 94_cm});

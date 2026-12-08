@@ -7,7 +7,7 @@
 
 Libraries come from vcpkg (`vcpkg.json`, with a `builtin-baseline`) and are
 found with `find_package`. Qt comes from the owner's install
-(`C:/Qt/6.12.0/msvc2022_64`), and on CI from `install-qt-action`. A new
+(`C:/Qt/6.12.0/msvc2022_64`), and on CI from aqtinstall (cached). A new
 dependency is added only after asking the owner.
 
 ## Why

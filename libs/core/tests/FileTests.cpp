@@ -484,8 +484,7 @@ TEST_CASE("a set length survives saving and opening, with what it keeps")
 
 namespace {
 
-// The trousers sample (examples/07_trousers.cpp), on a made-up avatar of four
-// points.
+// The trousers sample, on a made-up avatar of four points.
 constexpr const char* trousersText = R"file(twintailor 1
 next 37
 parameter 1 "waist" n 76
