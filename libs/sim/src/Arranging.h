@@ -7,7 +7,7 @@
 //   const Vec2 there = onTable(panel, point);
 //   const std::vector<Vec3> at = arrangedPanel(was, panelMesh);
 //   const PleatHere here = pleatHere(pleat, point);
-//   const Laid laid = laidFolded(panelMesh.pleats, point, panelMesh.layerGap, panelMesh.thickness);
+//   const Laid laid = laidFolded(panelMesh.pleats, point, panelMesh.thickness);
 //   const std::vector<double> out = standingOut(panelMesh);  // how far each point lies in front
 
 #include <algorithm>
@@ -68,7 +68,7 @@ struct Laid {
     Vec2 at;
     double behind = 0.0;
 };
-Laid laidFolded(std::span<const Pleat> pleats, Vec2 flat, double gap, double thickness);
+Laid laidFolded(std::span<const Pleat> pleats, Vec2 flat, double thickness);
 
 // cm: how far apart a pressed pleat's layers lie: as far as the cloth is thick, but at least 2.25 mm, so that
 // each fold stands out over the cloth under it as a pressed wool skirt's does.

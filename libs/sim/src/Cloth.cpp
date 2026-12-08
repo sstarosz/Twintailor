@@ -30,14 +30,6 @@ constexpr double pressedFoldHold = 0.5;
 // Whether each of a point's numbers is one.
 bool somewhere(const Vec3& point) { return std::isfinite(point.x) && std::isfinite(point.y) && std::isfinite(point.z); }
 
-// How far the two triangles on either side of the side from `a` to `b`, whose far corners are `left` and `right` looking
-// from a to b, are turned: positive when their fronts come together, as Cloth::solve measures a crease.
-double turnOf(Vec3 a, Vec3 b, Vec3 left, Vec3 right) {
-    const Vec3 edge = b - a;
-    const Vec3 l = normalized(cross(edge, left - a)), r = normalized(cross(a - b, right - b));
-    return std::atan2(dot(cross(r, l), edge) / std::max(length(edge), 1e-12), dot(r, l));
-}
-
 // Whether two panels' pleats are the same pleats: those of pieces cut from one pleated panel.
 bool samePleat(const Pleat& a, const Pleat& b) { return a.layer == b.layer && length(a.start - b.start) < 1e-6 && length(a.end - b.end) < 1e-6; }
 
@@ -72,7 +64,7 @@ Cloth::Cloth(const ClothMesh& mesh, const Placement& start, Behaviour behaviour)
         const bool pleated = !panel.pleats.empty();
         const std::vector<double> out = standingOut(panel);
         for (std::size_t i = 0; i < panel.points.size(); ++i) {
-            worn_.push_back(pleated ? laidFolded(panel.pleats, panel.points[i], panel.layerGap, panel.thickness).at : panel.points[i]);
+            worn_.push_back(pleated ? laidFolded(panel.pleats, panel.points[i], panel.thickness).at : panel.points[i]);
             standing_.push_back(out[i]);
         }
 

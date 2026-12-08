@@ -253,33 +253,24 @@ Vec2 acrossPressed(const PressedFold& fold, double fromFold) {
     return {-fold.flat + std::min(s, fold.flat), -2.0 * fold.layer};
 }
 
-Laid laidFolded(std::span<const Pleat> pleats, Vec2 flat, [[maybe_unused]] double gap, double pressed) {
+Laid laidFolded(std::span<const Pleat> pleats, Vec2 flat, double thickness) {
     Laid laid{flat};
     for (const Pleat& pleat : pleats | std::views::reverse) {
         const PleatHere here = pleatHere(pleat, laid.at);
         const Vec2 along = here.along;
         const double wide = here.wide, u = here.from;
         if (wide < 1e-9 || u <= 0.0) continue;
-        // How far open it is here, and so how wide it shows: fitted to the hips by a hip line, it is
-        // pressed shut all the way down; else shut at the pleated edge and flat across.
-        const double open = 0.0;
-        const double depth = wide / 2.0, shows = wide * open, layer = pressedLayer(pressed);
+        // Folded shut at every height, as deep as it is there: its cloth turned back under the face and
+        // forward again, its layers pressedLayer(`thickness`) apart.
+        const double depth = wide / 2.0;
         if (u >= wide) {
-            laid.at = laid.at - along * (wide - shows);
+            laid.at = laid.at - along * wide;
             continue;
         }
         // Across the pleat, as if its fold were at its start: along it and behind the face (negative).
         const double fromFold = pleat.foldAtStart ? u : wide - u;
-        const auto opening = [&] {
-            const Vec2 fold{0.0, 0.0}, on{shows, -2.0 * layer * (1.0 - open)};
-            const double apart = std::max(length(on - fold), 1e-12);
-            const double deep = std::sqrt(std::max(0.0, depth * depth - apart * apart / 4.0));
-            const Vec2 inner = (fold + on) * 0.5 + Vec2{on.y, -on.x} * (deep / apart);  // back, and away from where it is laid on
-            return fromFold < depth ? fold + (inner - fold) * (fromFold / depth) : inner + (on - inner) * ((fromFold - depth) / depth);
-        };
-        const Vec2 across = acrossPressed(pressedFold(depth, layer), fromFold);
-        (void)opening;
-        const double worn = pleat.foldAtStart ? across.x : shows - across.x;
+        const Vec2 across = acrossPressed(pressedFold(depth, pressedLayer(thickness)), fromFold);
+        const double worn = pleat.foldAtStart ? across.x : -across.x;
         laid.at = laid.at - along * (u - worn);
         laid.behind -= across.y;
     }
@@ -289,7 +280,7 @@ Laid laidFolded(std::span<const Pleat> pleats, Vec2 flat, [[maybe_unused]] doubl
 std::vector<double> standingOut(const PanelMesh& panel) {
     std::vector<double> out(panel.points.size(), 0.0);
     for (std::size_t i = 0; i < panel.points.size(); ++i)
-        if (!panel.pleats.empty()) out[i] = -laidFolded(panel.pleats, panel.points[i], panel.layerGap, panel.thickness).behind;
+        if (!panel.pleats.empty()) out[i] = -laidFolded(panel.pleats, panel.points[i], panel.thickness).behind;
     const double layer = pressedLayer(panel.thickness);
     // Cloth over a pleat's layers comes down past its inner fold, where they end, along a slope two and a half
     // triangles wide, the same for every layer over them where they lie with the pleats folded: each layer then
@@ -311,7 +302,7 @@ std::vector<double> standingOut(const PanelMesh& panel) {
     };
     for (std::size_t i = 0; i < panel.points.size(); ++i) {
         const Vec2 point = panel.points[i];
-        const Vec2 worn = laidFolded(panel.pleats, point, panel.layerGap, panel.thickness).at;
+        const Vec2 worn = laidFolded(panel.pleats, point, panel.thickness).at;
         // Each pressed pleat at the point's height: whether it is in it (from its visible fold on, short of
         // where the cloth comes out), and how much of its layers lie under the point with the pleats folded,
         // and how far its fold is then.
@@ -329,7 +320,7 @@ std::vector<double> standingOut(const PanelMesh& panel) {
             if (here.wide < 1e-9) continue;
             const double fromFold = pleat.foldAtStart ? here.from : here.wide - here.from;  // along the cloth
             const Vec2 fold = point - here.along * (here.from - (pleat.foldAtStart ? 0.0 : here.wide));
-            const Vec2 foldWorn = laidFolded(panel.pleats, fold, panel.layerGap, panel.thickness).at;
+            const Vec2 foldWorn = laidFolded(panel.pleats, fold, panel.thickness).at;
             const Vec2 back = pleat.foldAtStart ? here.along * -1.0 : here.along;  // the way its layers go from the fold
             const double behindFold = dot(worn - foldWorn, back);
             onALineOf = onALineOf || (fromFold > -onALine && fromFold < here.wide + onALine);
@@ -521,10 +512,10 @@ std::vector<Vec3> arrangedPanel(const Arrangement& in, const PanelMesh& flat) {
         folded = flat;
         const std::vector<double> out = standingOut(flat);
         for (std::size_t i = 0; i < flat.points.size(); ++i) {
-            folded.points[i] = laidFolded(flat.pleats, flat.points[i], flat.layerGap, flat.thickness).at;
+            folded.points[i] = laidFolded(flat.pleats, flat.points[i], flat.thickness).at;
             behind[i] = -out[i];
         }
-        folded.anchor = laidFolded(flat.pleats, flat.anchor, flat.layerGap, flat.thickness).at;
+        folded.anchor = laidFolded(flat.pleats, flat.anchor, flat.thickness).at;
     }
     // A panel with creases across it is laid folded along them, each layer a gap from the last. Creases
     // pressed right back somewhere along their lines but open elsewhere are laid shut all along, and then each
@@ -581,7 +572,7 @@ std::vector<Vec3> arrangedPanel(const Arrangement& in, const PanelMesh& flat) {
     if (pleated && height > 1e-6)
         rows.emplace(bounds(flat.points).value_or(Bounds{}), [&](double y) {
             const Bounds cut = bounds(flat.points).value_or(Bounds{});
-            const double left = laidFolded(flat.pleats, {cut.min.x, y}, flat.layerGap, flat.thickness).at.x, right = laidFolded(flat.pleats, {cut.max.x, y}, flat.layerGap, flat.thickness).at.x;
+            const double left = laidFolded(flat.pleats, {cut.min.x, y}, flat.thickness).at.x, right = laidFolded(flat.pleats, {cut.max.x, y}, flat.thickness).at.x;
             return Row{(left + right) / 2, std::abs(right - left)};
         });
     else if (opening && height > 1e-6) rows.emplace(bounds(flat.points).value_or(Bounds{}), openRow);
