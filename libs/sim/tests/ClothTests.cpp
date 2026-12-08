@@ -278,12 +278,12 @@ TEST_CASE("what a pressed pleat hides is shown under the face as it is shown: se
     const auto seen = [&](const Vec3& p) { return Vec2{dot(p, right), dot(p, up)}; };
     std::size_t hidden = 0, inFront = 0;
     for (uint32_t h = 0; h < flat.points.size(); ++h) {
-        if (!flat.pressedIn[h]) continue;
-        const PleatLines lines = linesOf(flat.pleats[*flat.pressedIn[h]]);
+        if (!pleatOf(flat, h)) continue;
+        const PleatLines lines = linesOf(flat.pleats[*pleatOf(flat, h)]);
         if (std::min(distanceToSegment(flat.points[h], lines.fold[0], lines.fold[1]), distanceToSegment(flat.points[h], lines.fold[1], lines.fold[2])) < foldsRound) continue;
         const Vec2 spot = seen(at[h]);
         for (const auto& t : flat.triangles) {
-            if (flat.covered(t)) continue;
+            if (!allFace(flat, t)) continue;
             const Vec2 a = seen(at[t[0]]), b = seen(at[t[1]]), c = seen(at[t[2]]);
             const double whole = cross(b - a, c - a);
             if (std::abs(whole) < 1e-12) continue;
@@ -300,11 +300,11 @@ TEST_CASE("what a pressed pleat hides is shown under the face as it is shown: se
         const PleatLines lines = linesOf(pleat);
         atTheEdge = std::max(atTheEdge, length(at[nearest(lines.fold[0])] - at[nearest(lines.laidOn[0])]));
         // Below the hip line, where the fold stands out all its three layers, the cloth folds under it within them.
-        const auto onTheFold = [&](uint32_t i) { return !flat.pressedIn[i] && distanceToSegment(flat.points[i], lines.fold[1], lines.fold[2]) < 1e-3; };
+        const auto onTheFold = [&](uint32_t i) { return !pleatOf(flat, i) && distanceToSegment(flat.points[i], lines.fold[1], lines.fold[2]) < 1e-3; };
         for (const auto& t : flat.triangles)
             for (int k = 0; k < 3; ++k) {
                 const uint32_t fold = t[k], under = t[(k + 1) % 3];
-                if ((onTheFold(fold) && flat.pressedIn[under]) || (onTheFold(under) && flat.pressedIn[fold]))
+                if ((onTheFold(fold) && pleatOf(flat, under).has_value()) || (onTheFold(under) && pleatOf(flat, fold).has_value()))
                     turning = std::max(turning, std::abs(dot(at[fold] - at[under], front)));
             }
     }
@@ -347,7 +347,7 @@ TEST_CASE("the cloth of a pressed pleat deeper than the face beside a side lies 
     };
     double nearest = 1e9;
     for (uint32_t h = 0; h < flat.points.size(); ++h) {
-        if (!flat.pressedIn[h]) continue;
+        if (!pleatOf(flat, h)) continue;
         const double x = dot(at[h], across), height = dot(at[h], up);
         nearest = std::min({nearest, x - sideAt(leftSide, height), sideAt(rightSide, height) - x});
     }
@@ -504,7 +504,7 @@ TEST_CASE("the cloth a pressed pleat hides lies behind its face also when the cl
     Placement inFront = start;  // each hidden particle on the other side of the face
     std::size_t hidden = 0;
     for (std::size_t i = 0; i < flat.points.size(); ++i) {
-        if (!flat.pressedIn[i]) continue;
+        if (!pleatOf(flat, i)) continue;
         inFront[0][i].z = -start[0][i].z;
         ++hidden;
     }

@@ -1,6 +1,7 @@
 #include "twintailor/sim/Normals.h"
 
 #include <algorithm>
+#include <array>
 #include <cstdint>
 #include <numeric>
 #include <utility>
@@ -17,19 +18,20 @@ std::vector<std::vector<Vec3>> clothNormals(const ClothMesh& mesh, const Placeme
         first[i + 1] = first[i] + (placed ? static_cast<std::uint32_t>(panel.points.size()) : 0);
         if (!placed) continue;
         sums[i].resize(panel.points.size());
-        std::vector<Vec3> covered(panel.points.size());
-        std::vector<char> faced(panel.points.size(), 0);  // a corner of a triangle that is not covered
+        const auto faceOf = [&](const std::array<uint32_t, 3>& t) {
+            return cross(positions[i][t[1]] - positions[i][t[0]], positions[i][t[2]] - positions[i][t[0]]);  // its length is twice the area
+        };
+        std::vector<Vec3> largest(panel.points.size());
         for (const auto& t : panel.triangles) {
-            const Vec3 face = cross(positions[i][t[1]] - positions[i][t[0]], positions[i][t[2]] - positions[i][t[0]]);  // its length is twice the area
-            const bool hidden = panel.covered(t);
-            for (const std::uint32_t corner : t) {
-                std::vector<Vec3>& into = hidden ? covered : sums[i];
-                into[corner] = into[corner] + face;
-                if (!hidden) faced[corner] = 1;
-            }
+            const Vec3 face = faceOf(t);
+            for (const std::uint32_t corner : t)
+                if (dot(face, face) > dot(largest[corner], largest[corner])) largest[corner] = face;
         }
-        for (std::size_t k = 0; k < covered.size(); ++k)
-            if (!faced[k]) sums[i][k] = covered[k];
+        for (const auto& t : panel.triangles) {
+            const Vec3 face = faceOf(t);
+            for (const std::uint32_t corner : t)
+                if (dot(face, largest[corner]) >= 0.0) sums[i][corner] = sums[i][corner] + face;
+        }
     }
 
     // The particles closed stitches bring together, gathered into groups: each

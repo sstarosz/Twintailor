@@ -236,7 +236,6 @@ void addPanelLines(Scene& scene, const session::Session& session, const SceneOpt
     const auto onCloth = [&](Vec2 from, Vec2 to, std::vector<Point>& points) {
         const Vec2 way = to - from;
         for (const auto& t : panel->triangles) {
-            if (panel->covered(t)) continue;
             const std::array<Vec2, 3> corner{panel->points[t[0]], panel->points[t[1]], panel->points[t[2]]};
             const double area = cross(corner[1] - corner[0], corner[2] - corner[0]);
             if (std::abs(area) < 1e-12) continue;
@@ -423,7 +422,7 @@ constexpr void include(std::optional<Bounds3>& box, Vec3 point) {
 // the front of the cloth (point i) and on its back (point i + particles), so that the sheets have its thickness
 // between them; and the same two again (i + 2 particles, i + 3 particles) facing out across the outline, for the
 // band that joins the sheets there, so that it is lit as an edge and not as the face. Triangles are added by the
-// caller. Where the cloth folds back under a pressed pleat's face, the sheets lie apart across the fold, not along
+// caller. Where the cloth folds right back, as at a pleat's fold, the sheets lie apart across the fold, not along
 // the face's normal: the front goes round the outside of the fold, and the two do not cross there.
 void addSides(Surface& surface, const sim::PanelMesh& panel, std::span<const Vec3> places, std::span<const Vec3> normals) {
     const std::size_t particles = places.size();
@@ -436,16 +435,16 @@ void addSides(Surface& surface, const sim::PanelMesh& panel, std::span<const Vec
             const Vec3 out = cross(places[b] - places[a], normals[a] + normals[b]);
             outwards[a] = outwards[a] + out, outwards[b] = outwards[b] + out;
         }
-    // Which way the sheets lie apart: along the shading normal; at a pressed pleat's fold, where the faces
-    // round a particle and those that fold back under it face opposite ways, out across the fold instead,
+    // Which way the sheets lie apart: along the shading normal; at a fold right back, where some faces round a
+    // particle face the way the shading normal does and others the opposite way, out across the fold instead,
     // away from the cloth that folds back, along the face.
     std::vector<Vec3> apart(normals.begin(), normals.end());
     std::vector<Vec3> open(particles), folded(particles), from(particles);
     for (const auto& t : panel.triangles) {
         if (t[0] >= particles || t[1] >= particles || t[2] >= particles) continue;
         const Vec3 face = cross(places[t[1]] - places[t[0]], places[t[2]] - places[t[0]]);
-        const bool covered = panel.covered(t);
         for (const std::uint32_t corner : t) {
+            const bool covered = dot(face, normals[corner]) < 0.0;
             (covered ? folded : open)[corner] = (covered ? folded : open)[corner] + face;
             if (covered)
                 for (const std::uint32_t other : t) from[corner] = from[corner] + (places[corner] - places[other]);
@@ -522,15 +521,9 @@ Scene sceneOf(const session::Session& session, const SceneOptions& options, Body
         surface.back = behind(surface.colour);
         surface.panel = panel.panel;
         addSides(surface, panel, positions[i], normals[i]);
-        // What pressed pleats hide lies a layer as thick as the cloth or more under the face, whose triangles
-        // do not line up with its own, and meets it at the fold. Sunk by half the thickness, the face hides it
-        // there and wherever it is over it, and it is seen where nothing is, as at the hem, and over the face
-        // seen from inside, which it is nearer than that: a layer, and the cloth's thickness between them.
-        Surface hidden = surface;
-        hidden.sunk = static_cast<float>(panel.thickness / 2.0);
         const auto particles = static_cast<std::uint32_t>(panel.points.size());
         for (const auto& t : panel.triangles) {
-            std::vector<std::uint32_t>& into = panel.covered(t) ? hidden.triangles : surface.triangles;
+            std::vector<std::uint32_t>& into = surface.triangles;
             into.insert(into.end(), t.begin(), t.end());
             into.insert(into.end(), {t[0] + particles, t[1] + particles, t[2] + particles});
             if (options.mesh)
@@ -541,11 +534,9 @@ Scene sceneOf(const session::Session& session, const SceneOptions& options, Body
         for (const sim::EdgeParticles& edge : panel.edges)
             for (std::size_t k = 0; k + 1 < edge.points.size(); ++k) {
                 const std::uint32_t a = edge.points[k], b = edge.points[k + 1];
-                std::vector<std::uint32_t>& into = panel.covered({a, b, b}) ? hidden.triangles : surface.triangles;
-                into.insert(into.end(), {a + front, a + back, b + back, a + front, b + back, b + front});
+                surface.triangles.insert(surface.triangles.end(), {a + front, a + back, b + back, a + front, b + back, b + front});
             }
         scene.surfaces.push_back(std::move(surface));
-        if (!hidden.triangles.empty()) scene.surfaces.push_back(std::move(hidden));
     }
     if (options.floorGrid) addFloor(scene);
     if (!wire.points.empty()) scene.lines.push_back(std::move(wire));

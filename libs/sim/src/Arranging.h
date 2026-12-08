@@ -8,7 +8,9 @@
 //   const std::vector<Vec3> at = arrangedPanel(was, panelMesh);
 //   const PleatHere here = pleatHere(pleat, point);
 //   const Laid laid = laidFolded(panelMesh.pleats, point, panelMesh.layerGap, panelMesh.thickness);
+//   const std::vector<double> out = standingOut(panelMesh);  // how far each point lies in front
 
+#include <algorithm>
 #include <span>
 #include <vector>
 
@@ -59,14 +61,26 @@ inline constexpr double onALine = 1e-4;  // cm: a point this near a pleat's line
 // as the pleat's cloth lets it be, and on to where the fold is laid on, which comes
 // forward to the face as the pleat opens. Pleats fitted to the hips by a hip line
 // are pressed shut all the way down, at each height as deep as they are there,
-// their layers `pressed` apart, as thick as the cloth is, and flat (acrossPressed). What lies past a pleat closes
+// their layers pressedLayer(`thickness`) apart, and flat (acrossPressed). What lies past a pleat closes
 // up by as much as the pleat hides there. The last pleat is folded first, so each
 // earlier one finds the point where the flat panel has it.
 struct Laid {
     Vec2 at;
     double behind = 0.0;
 };
-Laid laidFolded(std::span<const Pleat> pleats, Vec2 flat, double gap, double pressed);
+Laid laidFolded(std::span<const Pleat> pleats, Vec2 flat, double gap, double thickness);
+
+// cm: how far apart a pressed pleat's layers lie: as far as the cloth is thick, but at least 2.25 mm, so that
+// each fold stands out over the cloth under it as a pressed wool skirt's does.
+inline constexpr double pressedLayer(double thickness) { return std::max(thickness, 0.225); }
+
+// How far each point of a pleated panel lies in front of the panel's back as it is worn, its pleats laid as
+// laidFolded lays them, in cm. A pressed pleat's visible fold stands two layers out over the cloth that
+// comes out under it, and what it hides lies between, in the order the pattern folds it. Cloth with a pressed
+// pleat's layers under it lies that pleat's two layers further out, and a pleat's own cloth lies over the
+// layers of pleats further on that reach under it: a pleat deeper than the cloth between two folds reaches
+// under the next fold too. All of it is cloth, kept in that order (Cloth.h).
+std::vector<double> standingOut(const PanelMesh& panel);
 
 // How the cloth of a pressed pleat `depth` deep lies across it, in layers `pressed` apart: from its visible
 // fold it turns round, half a circle as wide as the layers are apart, to lie flat one layer behind the
@@ -83,12 +97,5 @@ PressedFold pressedFold(double depth, double pressed);
 // Where the cloth `fromFold` along the pleat from its visible fold lies, as if its fold were at its start:
 // along the face (below zero back under it) and behind it (below zero).
 Vec2 acrossPressed(const PressedFold& fold, double fromFold);
-// cm: how far apart a pressed pleat's layers lie at least as the cloth is shown, so that each fold stands out
-// over the cloth under it as a pressed wool skirt's does; a thicker fabric's lie as far apart as it is thick.
-// The fold stands out two layers over the cloth that comes out under it, and what it hides fits between.
-inline constexpr double shownLayer = 0.225;
-// cm: how far down from the pleated edge the pleats, sewn flat into what holds them there, rise to
-// their thickness as they are shown.
-inline constexpr double flatAtTheEdge = 2.0;
 
 } // namespace twintailor::sim

@@ -253,7 +253,7 @@ Vec2 acrossPressed(const PressedFold& fold, double fromFold) {
     return {-fold.flat + std::min(s, fold.flat), -2.0 * fold.layer};
 }
 
-Laid laidFolded(std::span<const Pleat> pleats, Vec2 flat, double gap, double pressed) {
+Laid laidFolded(std::span<const Pleat> pleats, Vec2 flat, [[maybe_unused]] double gap, double pressed) {
     Laid laid{flat};
     for (const Pleat& pleat : pleats | std::views::reverse) {
         const PleatHere here = pleatHere(pleat, laid.at);
@@ -262,8 +262,8 @@ Laid laidFolded(std::span<const Pleat> pleats, Vec2 flat, double gap, double pre
         if (wide < 1e-9 || u <= 0.0) continue;
         // How far open it is here, and so how wide it shows: fitted to the hips by a hip line, it is
         // pressed shut all the way down; else shut at the pleated edge and flat across.
-        const double open = here.fitted ? 0.0 : here.reach > 1e-9 ? std::clamp(here.down / here.reach, 0.0, 1.0) : 1.0;
-        const double depth = wide / 2.0, shows = wide * open, layer = here.fitted ? pressed : gap;
+        const double open = 0.0;
+        const double depth = wide / 2.0, shows = wide * open, layer = pressedLayer(pressed);
         if (u >= wide) {
             laid.at = laid.at - along * (wide - shows);
             continue;
@@ -277,19 +277,78 @@ Laid laidFolded(std::span<const Pleat> pleats, Vec2 flat, double gap, double pre
             const Vec2 inner = (fold + on) * 0.5 + Vec2{on.y, -on.x} * (deep / apart);  // back, and away from where it is laid on
             return fromFold < depth ? fold + (inner - fold) * (fromFold / depth) : inner + (on - inner) * ((fromFold - depth) / depth);
         };
-        // Pressed, its turns are as round as they are shown, where its layers lie shownLayer apart at least
-        // (Cloth::show), and as deep behind the face as the cloth is thick.
-        const auto pressing = [&] {
-            const double shown = std::max(shownLayer, layer);
-            const Vec2 at = acrossPressed(pressedFold(depth, shown), fromFold);
-            return Vec2{at.x, at.y * layer / shown};
-        };
-        const Vec2 across = here.fitted ? pressing() : opening();
+        const Vec2 across = acrossPressed(pressedFold(depth, layer), fromFold);
+        (void)opening;
         const double worn = pleat.foldAtStart ? across.x : shows - across.x;
         laid.at = laid.at - along * (u - worn);
         laid.behind -= across.y;
     }
     return laid;
+}
+
+std::vector<double> standingOut(const PanelMesh& panel) {
+    std::vector<double> out(panel.points.size(), 0.0);
+    for (std::size_t i = 0; i < panel.points.size(); ++i)
+        if (!panel.pleats.empty()) out[i] = -laidFolded(panel.pleats, panel.points[i], panel.layerGap, panel.thickness).behind;
+    const double layer = pressedLayer(panel.thickness);
+    // Cloth over a pleat's layers comes down past its inner fold, where they end, along a slope two and a half
+    // triangles wide, the same for every layer over them where they lie with the pleats folded: each layer then
+    // stays over the one under it, wherever its particles are.
+    std::vector<double> sides;
+    for (const auto& t : panel.triangles)
+        for (int k = 0; k < 3; ++k) sides.push_back(length(panel.points[t[(k + 1) % 3]] - panel.points[t[k]]));
+    double slope = 0.0;
+    if (!sides.empty()) {
+        const auto middle = sides.begin() + static_cast<std::ptrdiff_t>(sides.size() / 2);
+        std::ranges::nth_element(sides, middle);
+        slope = 2.5 * *middle;
+    }
+    // How much of a pleat's layers lie under a point as far behind its visible fold, where they are `deep`.
+    const auto over = [slope](double behindFold, double deep) {
+        if (behindFold <= onALine) return 0.0;
+        if (behindFold <= deep) return 1.0;
+        return slope > 0.0 ? std::clamp(1.0 - (behindFold - deep) / slope, 0.0, 1.0) : 0.0;
+    };
+    for (std::size_t i = 0; i < panel.points.size(); ++i) {
+        const Vec2 point = panel.points[i];
+        const Vec2 worn = laidFolded(panel.pleats, point, panel.layerGap, panel.thickness).at;
+        // Each pressed pleat at the point's height: whether it is in it (from its visible fold on, short of
+        // where the cloth comes out), and how much of its layers lie under the point with the pleats folded,
+        // and how far its fold is then.
+        std::optional<std::size_t> in;
+        struct Under {
+            double much;
+            double fromFold;
+        };
+        std::vector<Under> under;
+        double ownFromFold = 0.0;
+        bool onALineOf = false;  // on a line of a pressed pleat: where the cloth comes out lies under no layer of its own
+        for (std::size_t k = 0; k < panel.pleats.size(); ++k) {
+            const Pleat& pleat = panel.pleats[k];
+            const PleatHere here = pleatHere(pleat, point);
+            if (here.wide < 1e-9) continue;
+            const double fromFold = pleat.foldAtStart ? here.from : here.wide - here.from;  // along the cloth
+            const Vec2 fold = point - here.along * (here.from - (pleat.foldAtStart ? 0.0 : here.wide));
+            const Vec2 foldWorn = laidFolded(panel.pleats, fold, panel.layerGap, panel.thickness).at;
+            const Vec2 back = pleat.foldAtStart ? here.along * -1.0 : here.along;  // the way its layers go from the fold
+            const double behindFold = dot(worn - foldWorn, back);
+            onALineOf = onALineOf || (fromFold > -onALine && fromFold < here.wide + onALine);
+            if (fromFold > -onALine && fromFold < here.wide - onALine) {
+                in = k;
+                ownFromFold = behindFold;
+            } else if (const double much = over(behindFold, here.wide / 2.0); much > 0.0) {
+                under.push_back({much, behindFold});
+            }
+        }
+        // The pleats whose layers lie under the point are behind it, and of those under a pleat's own cloth, the
+        // ones whose folds are further off are behind it: a fold nearer lies over what comes from further.
+        if (!in && under.empty() && !onALineOf) continue;
+        double behind = 0.0;
+        for (const Under& u : under)
+            if (!in || u.fromFold > ownFromFold) behind += u.much;
+        out[i] = 2.0 * layer * behind + (in ? 2.0 * layer + out[i] : 0.0);
+    }
+    return out;
 }
 
 Vec3 laidAlongCreases(std::span<const CreaseLine> creases, Vec2 root, Vec2 flat, double gap) {
@@ -460,10 +519,10 @@ std::vector<Vec3> arrangedPanel(const Arrangement& in, const PanelMesh& flat) {
     std::vector<double> behind(flat.points.size(), 0.0);
     if (pleated) {
         folded = flat;
+        const std::vector<double> out = standingOut(flat);
         for (std::size_t i = 0; i < flat.points.size(); ++i) {
-            const Laid laid = laidFolded(flat.pleats, flat.points[i], flat.layerGap, flat.thickness);
-            folded.points[i] = laid.at;
-            behind[i] = laid.behind;
+            folded.points[i] = laidFolded(flat.pleats, flat.points[i], flat.layerGap, flat.thickness).at;
+            behind[i] = -out[i];
         }
         folded.anchor = laidFolded(flat.pleats, flat.anchor, flat.layerGap, flat.thickness).at;
     }
@@ -569,17 +628,5 @@ Placement arranged(const Document& doc, const ClothMesh& cloth) {
     return placement;
 }
 
-Placement standInTheFolds(const ClothMesh& cloth, Placement positions) {
-    for (std::size_t i = 0; i < cloth.panels.size() && i < positions.size(); ++i) {
-        std::vector<Vec3>& at = positions[i];
-        if (at.size() != cloth.panels[i].points.size()) continue;
-        for (const PanelMesh::InTheFold& in : cloth.panels[i].inTheFolds) {
-            const Vec3 fold = at[in.fold[0]] + (at[in.fold[1]] - at[in.fold[0]]) * in.foldShare;
-            const Vec3 out = at[in.out[0]] + (at[in.out[1]] - at[in.out[0]]) * in.outShare;
-            at[in.point] = fold + (out - fold) * in.deep;
-        }
-    }
-    return positions;
-}
 
 } // namespace twintailor::sim

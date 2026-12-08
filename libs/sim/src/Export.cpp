@@ -57,7 +57,7 @@ std::string unitName(double cm) {
 } // namespace
 
 Obj objOf(const Document& doc, const ClothMesh& mesh, const Placement& positions, const ObjOptions& options) {
-    const Placement standing = standInTheFolds(mesh, positions);  // cloth hidden in a pressed pleat stands in its fold
+    const Placement& standing = positions;
     Obj obj;
     std::vector<std::size_t> written;  // indices into the mesh's panels
     for (std::size_t i = 0; i < mesh.panels.size() && i < standing.size(); ++i) {

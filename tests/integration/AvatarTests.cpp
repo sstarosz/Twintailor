@@ -1047,12 +1047,12 @@ TEST_CASE("the pleated skirt sample in a wool 5 mm thick sews shut on the avatar
             }
             std::ranges::sort(face);
             std::size_t visible = 0;
-            while (visible < face.size() && !flat.pressedIn[face[visible].second]) ++visible;
+            while (visible < face.size() && !pleatOf(flat, face[visible].second)) ++visible;
             for (std::size_t other = 1; other < mesh.panels.size(); ++other) {
                 const std::optional<std::size_t> there = samePleat(other, flat.pleats[k]);
                 if (!there) continue;
                 for (const uint32_t i : hemOf(other)) {
-                    if (mesh.panels[other].pressedIn[i] != *there) continue;
+                    if (pleatOf(mesh.panels[other], i) != *there) continue;
                     const double fromFold = std::abs(mesh.panels[other].points[i].x - lines.fold[2].x);
                     const int layer = fromFold > turn - 1e-3 && fromFold < depth + 1e-3 ? 0 : fromFold > depth + turn - 1e-3 && fromFold < 2.0 * depth - 1e-3 ? 1 : -1;
                     if (layer < 0) continue;
@@ -1106,7 +1106,7 @@ TEST_CASE("the pleated skirt sample draped on the avatar keeps its drape when it
         if (!flat) return spots;
         const auto& at = session.cloth().positions[static_cast<std::size_t>(flat - mesh.panels.data())];
         for (std::size_t i = 0; i < flat->points.size(); ++i)
-            if (i >= flat->pressedIn.size() || !flat->pressedIn[i]) spots.emplace_back(flat->points[i], at[i]);
+            if (!pleatOf(*flat, i)) spots.emplace_back(flat->points[i], at[i]);
         return spots;
     };
     const auto bothPieces = [&] {

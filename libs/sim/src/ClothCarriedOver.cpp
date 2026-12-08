@@ -95,7 +95,6 @@ private:
 
 Cloth Cloth::resumed(const ClothMesh& mesh, const Placement& positions, double time, bool sewn, const std::vector<uint32_t>& draped) {
     Cloth cloth(mesh, positions);
-    cloth.takeOffWhatIsShown();
     cloth.time_ = time;
     std::ranges::fill(cloth.put_, Put::Carried);
     if (sewn) {
@@ -130,7 +129,6 @@ Cloth Cloth::carried(const ClothMesh& mesh, const std::vector<Moved>& moved) con
             if (i < cloth.stepFrom_.size()) cloth.stepFrom_[i] = m.motion(cloth.stepFrom_[i]);
         }
     }
-    cloth.pressPleats();
     cloth.show();
     // The seams are drawn in anew, as continued() draws them: a stitch whose two sides are together is closed.
     for (Thread& thread : cloth.threads_) thread.left = cloth.gapOf(thread);

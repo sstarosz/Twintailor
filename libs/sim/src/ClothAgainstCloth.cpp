@@ -24,7 +24,7 @@ void Cloth::findAlone() {
     for (const Thread& thread : threads_)
         if (thread.holds) alone_[thread.a] = alone_[thread.b] = 1;
     for (std::size_t i = 0; i < at_.size(); ++i)
-        if (out_[panelOf_[i]] || hidden_[i]) alone_[i] = 1;
+        if (out_[panelOf_[i]]) alone_[i] = 1;
 }
 
 // Lists the pairs of particles that could come within `apart_` of each other
@@ -79,12 +79,13 @@ void Cloth::findClosePairs(double fastestNow) {
                         const Vec3 between = at_[j] - at_[i];
                         if (dot(between, between) > range * range) continue;
                         // Particles this close in the flat pattern are neighbours, held
-                        // apart by the mesh itself: an edge joins them, or nearly. So are
-                        // those this close with the pressed pleats folded, which lie together.
-                        // Pieces cut from one pleated panel are one cloth.
+                        // apart by the mesh itself: an edge joins them, or nearly. So are those
+                        // this close with the pleats folded: they lie together, or are kept in
+                        // their order (inOrder_). Pieces cut from one pleated panel are one cloth.
                         if (foldsWith_[panelOf_[i]] == foldsWith_[panelOf_[j]]) {
                             const Vec2 flat = flat_[j] - flat_[i], worn = worn_[j] - worn_[i];
-                            if (dot(flat, flat) < neighbours * neighbours || dot(worn, worn) < neighbours * neighbours) continue;
+                            if (dot(flat, flat) < neighbours * neighbours) continue;
+                            if (dot(worn, worn) < neighbours * neighbours) continue;
                         }
                         close_.push_back({i, j});
                     }
