@@ -23,7 +23,7 @@ The costumes that 3D characters wear need all of these.
   What is drafted stays parametric: a changed bust or waist is followed by
   every piece made from it.
 - **The aim is a set of target garments, not a list of features.** Each one
-  becomes an example in `examples/` and a sample in File > Samples:
+  becomes a sample in File > Samples, with its tests in `SamplesTests.cpp`:
   1. thigh-high stockings with a top band;
   2. a pleated skirt with a waistband;
   3. a shirt: a bodice with waist darts, a front placket, set-in sleeves with

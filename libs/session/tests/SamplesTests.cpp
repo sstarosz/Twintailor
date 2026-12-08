@@ -2,6 +2,9 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstddef>
+#include <cstdint>
+#include <numbers>
 #include <optional>
 #include <string>
 #include <utility>
@@ -29,6 +32,300 @@ TEST_CASE("every sample is whole: no problem in its layers, and every parameter 
         for (const MeasurementId measurement : doc.measurements())
             EXPECT((canBeTypedInFormulas(doc.get(measurement).name)), "a measurement is named so that it can be typed in a formula: " + doc.get(measurement).name);
     }
+}
+
+// Sets the parameter of that name, as one typed in the dock would.
+static void setParameter(Document& doc, const std::string& name, double value)
+{
+    for (const Param parameter : doc.parameters())
+        if (doc.get(parameter).name == name) {
+            doc.set(parameter, value);
+            return;
+        }
+    FAIL("no parameter is named " + name);
+}
+
+// The layer at that place in a panel's list, under its own kind, so that its
+// edges and corners can be named as the sample named them.
+template <class Op>
+static OpRef<Op> layer(const Document& doc, PanelId panel, std::size_t at)
+{
+    const std::vector<OpId> layers = doc.operations(panel);
+    REQUIRE(at < layers.size());
+    REQUIRE(std::holds_alternative<Op>(doc.get(layers[at])));
+    return OpRef<Op>(layers[at]);
+}
+
+TEST_CASE("the waistband and skirt sample shares the waist: a wider waist widens both panels, and the skirt keeps its length")
+{
+    Document doc = session::samples()[0].build();
+    const std::vector<PanelId> panels = doc.panels();
+    REQUIRE(panels.size() == 2);
+    const PanelId waistband = panels[0], skirt = panels[1];
+    const OpRef<Rect> band = layer<Rect>(doc, waistband, 0), skirtRect = layer<Rect>(doc, skirt, 0);
+
+    Result shapes = evaluate(doc);
+    REQUIRE(shapes.ok());
+    EXPECT_NEAR(shapes[waistband].length(band.top()), 70.0, "the waistband is as long as the waist");
+    EXPECT_NEAR(shapes[waistband].length(band.left()), 4.0, "and 4 cm high");
+    EXPECT_NEAR(shapes[skirt].length(skirtRect.top()), 70.0, "the skirt, a copy of the band, is as wide as the waist");
+    EXPECT_NEAR(shapes[skirt].length(skirtRect.left()), 60.0, "and as long as skirt_length");
+
+    setParameter(doc, "waist", 80_cm);
+    shapes = evaluate(doc);
+    REQUIRE(shapes.ok());
+    EXPECT_NEAR(shapes[waistband].length(band.top()), 80.0, "with an 80 cm waist the waistband is 80 cm");
+    EXPECT_NEAR(shapes[skirt].length(skirtRect.top()), 80.0, "and so is the skirt's top, since the copy still refers to the waist");
+    EXPECT_NEAR(shapes[skirt].length(skirtRect.left()), 60.0, "the skirt stays 60 cm long");
+}
+
+TEST_CASE("the circle skirt sample fits its waistband at every fullness: the radius changes, the waist edge stays as long as the band")
+{
+    Document doc = session::samples()[1].build();
+    const std::vector<PanelId> panels = doc.panels();
+    REQUIRE(panels.size() == 2);
+    const PanelId waistband = panels[0], skirt = panels[1];
+    const OpRef<Rect> band = layer<Rect>(doc, waistband, 0);
+    const OpRef<RingSector> ring = layer<RingSector>(doc, skirt, 0);
+
+    for (const double fullness : {1.0, 0.75, 0.5, 0.25}) {
+        setParameter(doc, "fullness", fullness);
+        const Result shapes = evaluate(doc);
+        INFO("fullness " << fullness);
+        REQUIRE(shapes.ok());
+        EXPECT_NEAR(shapes[skirt].length(ring.inner()), shapes[waistband].length(band.top()), "the skirt's waist edge is as long as the waistband");
+        EXPECT_NEAR(shapes[skirt].length(ring.startSide()), 60.0, "its side is as long as skirt_length");
+        EXPECT_NEAR(shapes[skirt].edge(ring.inner()).arc->radius, 70.0 / (2 * std::numbers::pi * fullness), "its inner radius is worked out from the waist and the fullness");
+    }
+
+    setParameter(doc, "waist", 80_cm);
+    const Result shapes = evaluate(doc);
+    REQUIRE(shapes.ok());
+    EXPECT_NEAR(shapes[waistband].length(band.top()), 80.0, "with an 80 cm waist the waistband is 80 cm");
+    EXPECT_NEAR(shapes[skirt].length(ring.inner()), 80.0, "and the skirt still fits it");
+}
+
+TEST_CASE("the asymmetric hem sample is a cut that can be changed: too steep it runs out through the waist, at 25 degrees it slants the hem, and it follows the waist")
+{
+    Document doc = session::samples()[2].build();
+    const std::vector<PanelId> panels = doc.panels();
+    REQUIRE(panels.size() == 1);
+    const PanelId skirt = panels[0];
+    const OpRef<Rect> rect = layer<Rect>(doc, skirt, 0);
+    const OpRef<Cut> hem = layer<Cut>(doc, skirt, 2);
+    const auto tan = [](double degrees) { return std::tan(degrees * std::numbers::pi / 180.0); };
+
+    setParameter(doc, "hem_angle", 45_deg);
+    Result shapes = evaluate(doc);
+    REQUIRE(shapes.ok());
+    EXPECT((!shapes[skirt].contains(rect.right())), "at 45 degrees the cut is too deep: the right side is cut away");
+    EXPECT_NEAR(shapes[skirt].length(rect.top()), 60.0, "and the cut runs out through the waist, leaving 60 of its 70 cm");
+    EXPECT_NEAR(shapes[skirt].length(rect.left()), 60.0, "the long side stays");
+
+    setParameter(doc, "hem_angle", 25_deg);
+    shapes = evaluate(doc);
+    REQUIRE(shapes.ok());
+    EXPECT_NEAR(shapes[skirt].length(rect.top()), 70.0, "at 25 degrees the rectangle is rebuilt and cut again: the waist is whole");
+    EXPECT_NEAR(shapes[skirt].length(rect.left()), 60.0, "the long side is skirt_length");
+    EXPECT_NEAR(shapes[skirt].length(rect.right()), 60.0 - 70.0 * tan(25.0), "the short side is shorter by how far the cut climbs");
+    EXPECT_NEAR(shapes[skirt].length(hem.edge()), 70.0 / std::cos(25.0 * std::numbers::pi / 180.0), "the hem is the cut");
+    EXPECT((!shapes[skirt].contains(rect.bottom())), "the rectangle's bottom edge is gone");
+
+    setParameter(doc, "waist", 80_cm);
+    shapes = evaluate(doc);
+    REQUIRE(shapes.ok());
+    EXPECT_NEAR(shapes[skirt].length(rect.top()), 80.0, "with an 80 cm waist the waist edge is 80 cm");
+    EXPECT_NEAR(shapes[skirt].length(rect.right()), 60.0 - 80.0 * tan(25.0), "and the cut follows it");
+}
+
+TEST_CASE("the mirrored sleeve sample is half a sleeve mirrored across its centre line, mirrored again for the other arm, and all four halves follow the bicep")
+{
+    Document doc = session::samples()[3].build();
+    const std::vector<PanelId> panels = doc.panels();
+    REQUIRE(panels.size() == 2);
+    const PanelId leftSleeve = panels[0], rightSleeve = panels[1];
+    const OpRef<Rect> half = layer<Rect>(doc, leftSleeve, 0);
+    const OpRef<Bezier> cap = layer<Bezier>(doc, leftSleeve, 2);
+    const OpRef<Mirror> fold = layer<Mirror>(doc, leftSleeve, 4);
+    const OpRef<Instance> otherArm = layer<Instance>(doc, rightSleeve, 0);
+
+    Result shapes = evaluate(doc);
+    REQUIRE(shapes.ok());
+    const Pattern* left = &shapes[leftSleeve];
+    const Pattern* right = &shapes[rightSleeve];
+    EXPECT_NEAR(left->length(half.bottom()), 11.0, "the drawn half's hem is half the wrist");
+    EXPECT_NEAR(left->length(fold.image(half.bottom())), 11.0, "and so is the mirrored half's");
+    EXPECT_NEAR(left->length(fold.image(half.top())), left->length(half.top()), "the two halves of the cap are as long");
+    EXPECT((left->length(half.top()) > std::hypot(15.0, 12.0)), "the cap is curved, longer than a straight line");
+    EXPECT_NEAR(left->position(half.topLeft()).y, 72.0, "the crown is raised by cap_height");
+    EXPECT_NEAR(left->edge(half.top()).cubic->control2.y, 72.0, "the cap arrives level at the crown, so the halves join smoothly");
+    EXPECT((!left->contains(half.left())), "the centre line is no longer an edge");
+    EXPECT_NEAR(left->length(fold.image(half.right())), std::hypot(4.0, 60.0), "the underarm seam narrows to the wrist");
+    EXPECT((right->flipped), "the right sleeve is flipped");
+    EXPECT_NEAR(right->length(half.bottom()), 11.0, "and has the same hem");
+    EXPECT_NEAR(right->length(half.top()), left->length(half.top()), "and the same cap");
+    EXPECT_NEAR(left->position(half.topRight()).x, 15.0, "the left sleeve's underarm is at +15 cm");
+    EXPECT_NEAR(right->position(half.topRight()).x, -15.0, "the right sleeve's at -15 cm");
+
+    setParameter(doc, "bicep", 36_cm);
+    setParameter(doc, "cap_height", 14_cm);
+    shapes = evaluate(doc);
+    REQUIRE(shapes.ok());
+    left = &shapes[leftSleeve];
+    right = &shapes[rightSleeve];
+    EXPECT_NEAR(left->position(half.topRight()).x, 18.0, "with a 36 cm bicep the drawn half's underarm moves out to 18 cm");
+    EXPECT_NEAR(left->position(fold.image(half.topRight())).x, -18.0, "the mirrored half's too");
+    EXPECT_NEAR(right->position(half.topRight()).x, -18.0, "and the right sleeve's");
+    EXPECT_NEAR(left->length(half.bottom()) + left->length(fold.image(half.bottom())), 22.0, "the hem still fits the wrist");
+    EXPECT_NEAR(left->position(half.topLeft()).y, 74.0, "the crown follows cap_height");
+    EXPECT_NEAR(left->edge(half.top()).cubic->control1.x, 18.0 - 9.0, "the cap's handles follow the bicep");
+    EXPECT((!shapes.failed(OpId(cap))), "the free curve has no problem");
+    EXPECT((!shapes.failed(OpId(otherArm))), "nor has the instance");
+}
+
+TEST_CASE("the shared base sample keeps both fronts in step with one base, while the left front keeps its own slanted hem and lowered neck")
+{
+    Document doc = session::samples()[4].build();
+    const std::vector<PanelId> panels = doc.panels();
+    REQUIRE(panels.size() == 3);
+    const PanelId base = panels[0], rightFront = panels[1], leftFront = panels[2];
+    const OpRef<Rect> body = layer<Rect>(doc, base, 0);
+    const OpRef<Curve> scoop = layer<Curve>(doc, base, 1);
+    const OpRef<Cut> hem = layer<Cut>(doc, leftFront, 2);
+    const OpRef<AdjustPoint> neck = layer<AdjustPoint>(doc, leftFront, 3);
+    const auto rise = [](double halfChest) { return halfChest * std::tan(15.0 * std::numbers::pi / 180.0); };
+
+    Result shapes = evaluate(doc);
+    REQUIRE(shapes.ok());
+    EXPECT_NEAR(shapes[leftFront].length(body.right()), shapes[rightFront].length(body.right()), "the armholes match");
+    EXPECT((shapes[rightFront].length(body.right()) > 45.0), "the armhole is curved");
+    EXPECT_NEAR(shapes[rightFront].length(body.bottom()), 25.0, "the right front's hem is half_chest");
+    EXPECT_NEAR(shapes[rightFront].length(body.left()), 45.0, "its centre front is bodice_length");
+    EXPECT((!shapes[rightFront].contains(hem.edge())), "the right front has no slanted hem");
+    EXPECT((shapes[leftFront].contains(hem.edge())), "the left front has");
+    EXPECT((!shapes[leftFront].contains(body.bottom())), "and no straight hem");
+    EXPECT_NEAR(shapes[leftFront].length(body.left()), 45.0 - rise(25.0) - 3.0, "its centre front is shortened by the cut and the lowered neck");
+    EXPECT_NEAR(shapes[leftFront].position(body.topLeft()).y, 42.0, "its neck corner is 3 cm lower");
+    EXPECT_NEAR(shapes[rightFront].position(body.topLeft()).y, 45.0, "than the right front's");
+
+    setParameter(doc, "armhole_depth", 4_cm);
+    setParameter(doc, "half_chest", 30_cm);
+    shapes = evaluate(doc);
+    REQUIRE(shapes.ok());
+    EXPECT_NEAR(shapes[leftFront].length(body.right()), shapes[rightFront].length(body.right()), "with the base changed the armholes still match");
+    EXPECT_NEAR(shapes[rightFront].length(body.bottom()), 30.0, "the right front's hem follows half_chest");
+    EXPECT((shapes[leftFront].length(body.top()) > 30.0), "the left front's shoulder is slanted by the lowered neck");
+    EXPECT_NEAR(shapes[leftFront].length(body.left()), 45.0 - rise(30.0) - 3.0, "its cut and neck are applied again on top");
+    EXPECT((shapes[leftFront].contains(hem.edge())), "it keeps its slanted hem");
+    EXPECT((!shapes.failed(OpId(neck))), "the neck adjustment has no problem");
+    EXPECT((!shapes.failed(OpId(scoop))), "nor has the armhole curve");
+}
+
+TEST_CASE("the T-shirt body sample is shaped by added points, sewn at the sides and the shoulders, and a bigger chest widens it while the neck and the armholes keep their size")
+{
+    Document doc = session::samples()[5].build();
+    const std::vector<PanelId> panels = doc.panels();
+    REQUIRE(panels.size() == 2);
+    const PanelId front = panels[0], back = panels[1];
+    // Each half: its rectangle, the neck point, the underarm point, the shoulder, the armhole,
+    // the neck's drop, the neckline, and the mirror.
+    const OpRef<Rect> frontBody = layer<Rect>(doc, front, 0), backBody = layer<Rect>(doc, back, 0);
+    const OpRef<AddPoint> neck = layer<AddPoint>(doc, front, 1), underarm = layer<AddPoint>(doc, front, 2);
+    const OpRef<Mirror> backFold = layer<Mirror>(doc, back, 7);
+
+    Result shapes = evaluate(doc);
+    REQUIRE(shapes.ok());
+    const Pattern* f = &shapes[front];
+    const Pattern* b = &shapes[back];
+    EXPECT((f->vertices.size() == 10), "ten corners: six a half, two of them shared on the centre line");
+    EXPECT_NEAR(f->position(neck.corner()).x, 8.0, "the neck point is neck_width from the centre");
+    EXPECT_NEAR(f->position(underarm.corner()).y, 44.0, "the underarm is armhole_depth below the top");
+    EXPECT_NEAR(f->position(frontBody.topRight()).x, 23.0, "the shoulder tip is moved 3 cm in");
+    EXPECT_NEAR(f->position(frontBody.topRight()).y, 62.0, "and shoulder_drop down");
+    EXPECT_NEAR(f->position(frontBody.topLeft()).y, 58.0, "the front neck is front_neck_drop deep at the centre");
+    EXPECT_NEAR(b->position(backBody.topLeft()).y, 64.0, "the back neck back_neck_drop");
+    EXPECT_NEAR(f->edge(neck.after(frontBody.top())).cubic->control2.y, 58.0, "the neckline arrives level at the centre");
+    EXPECT((f->edge(underarm.after(frontBody.right())).arc.has_value()), "the armhole is curved");
+    EXPECT_NEAR(f->length(frontBody.right()), b->length(backFold.image(backBody.right())), "the side seams match");
+    EXPECT_NEAR(f->length(frontBody.top()), b->length(backFold.image(backBody.top())), "the shoulder seams match");
+    EXPECT((shapes.seams.size() == 4), "four seams: two sides, two shoulders");
+
+    setParameter(doc, "chest", 104_cm);
+    shapes = evaluate(doc);
+    REQUIRE(shapes.ok());
+    f = &shapes[front];
+    b = &shapes[back];
+    EXPECT_NEAR(f->position(frontBody.bottomRight()).x, 28.0, "with a 104 cm chest the half is 28 cm wide");
+    EXPECT_NEAR(f->position(neck.corner()).x, 8.0, "the neck point stays");
+    EXPECT_NEAR(f->position(underarm.corner()).y, 44.0, "the underarm stays as high");
+    EXPECT_NEAR(f->position(frontBody.topRight()).x, 25.0, "the shoulder tip moves out");
+    EXPECT_NEAR(f->length(frontBody.top()), b->length(backFold.image(backBody.top())), "the shoulder seams still match");
+}
+
+// How far the outline turns where one arc ends and the next begins, in degrees.
+static double turnAt(const Pattern& pattern, const EdgeRef& before, const EdgeRef& after)
+{
+    const auto heading = [&](const Edge& edge, std::uint32_t at) {
+        const Vec2 point = pattern.vertices[at].position;
+        const double x = point.x - edge.arc->center.x, y = point.y - edge.arc->center.y;
+        return edge.arc->sweep > 0 ? std::atan2(x, -y) : std::atan2(-x, y);
+    };
+    const Edge &first = pattern.edge(before), &second = pattern.edge(after);
+    const double turn = heading(second, second.start) - heading(first, first.end);
+    return std::abs(std::remainder(turn, 2.0 * std::numbers::pi)) * 180.0 / std::numbers::pi;
+}
+
+TEST_CASE("the trousers sample: a front and a back for each leg, the waist and the hem given lengths of their own, and a wider waist moves only the side")
+{
+    Document doc = session::samples()[6].build();
+    const std::vector<PanelId> panels = doc.panels();
+    REQUIRE(panels.size() == 4);
+    const PanelId front = panels[0], back = panels[1], leftFront = panels[2];
+    // The front's layers: its rectangle, the crotch point, the hip point; the back's the same.
+    const OpRef<Rect> frontBody = layer<Rect>(doc, front, 0), backBody = layer<Rect>(doc, back, 0);
+    const OpRef<AddPoint> frontCrotch = layer<AddPoint>(doc, front, 1), frontHip = layer<AddPoint>(doc, front, 2);
+    const OpRef<AddPoint> backCrotch = layer<AddPoint>(doc, back, 1), backHip = layer<AddPoint>(doc, back, 2);
+    // The front has the side on its left and the inside of the leg on its right; the back the other way round.
+    const EdgeRef frontUpperSide = frontBody.left(), frontLowerSide = frontHip.after(frontBody.left());
+    const EdgeRef backUpperSide = backHip.after(backBody.right()), backLowerSide = backBody.right();
+    const EdgeRef frontInseam = frontBody.right(), backInseam = backCrotch.after(backBody.left());
+    const EdgeRef frontRise = frontCrotch.after(frontBody.right());
+
+    Result shapes = evaluate(doc);
+    REQUIRE(shapes.ok());
+    const Pattern* f = &shapes[front];
+    const Pattern* b = &shapes[back];
+    EXPECT_NEAR(f->length(frontBody.top()), 19.0, "the front's waist is a quarter of the waist");
+    EXPECT_NEAR(b->length(backBody.top()), 19.0, "the back's too");
+    EXPECT_NEAR(f->length(frontBody.bottom()), 20.0, "the front's hem is half the ankle");
+    EXPECT_NEAR(b->length(backBody.bottom()), 20.0, "the back's too");
+    EXPECT_NEAR(f->position(frontCrotch.corner()).x, 30.0, "the front's crotch point is moved front_crotch out");
+    EXPECT_NEAR(f->position(frontCrotch.corner()).y, 64.0, "rise below the waist");
+    EXPECT_NEAR(b->position(backCrotch.corner()).x, -12.0, "the back's back_crotch out");
+    EXPECT_NEAR(b->position(backCrotch.corner()).y, 62.8, "and a little lower");
+    EXPECT_NEAR(f->position(frontHip.corner()).y, 74.0, "the hip line is 18 cm below the waist");
+    EXPECT((f->length(frontUpperSide) > std::hypot(6.0, 18.0) + 0.1), "the side above the hips is rounded");
+    EXPECT((turnAt(*f, frontUpperSide, frontLowerSide) < 1.5), "with no corner at the hips: under 1.5 degrees");
+    EXPECT_NEAR(f->length(frontUpperSide), b->length(backUpperSide), "the sides above the hips match");
+    EXPECT_NEAR(f->length(frontLowerSide), b->length(backLowerSide), "the sides below the hips match");
+    EXPECT((std::abs(f->length(frontInseam) - b->length(backInseam)) < 0.05), "the inseams are within 0.5 mm");
+    EXPECT((f->edge(frontRise).arc.has_value()), "the crotch curve is an arc");
+    EXPECT((shapes.seams.size() == 8), "eight seams: three on the right leg, the same three copied to the left, and the centre front and back");
+    EXPECT_NEAR(shapes[leftFront].length(frontBody.top()), 19.0, "the left front, a mirrored instance, has the same waist");
+    EXPECT((shapes[leftFront].position(frontCrotch.corner()).x < shapes[leftFront].position(frontBody.topLeft()).x),
+           "and its crotch on its left");
+
+    setParameter(doc, "waist", 80_cm);
+    shapes = evaluate(doc);
+    REQUIRE(shapes.ok());
+    f = &shapes[front];
+    b = &shapes[back];
+    EXPECT_NEAR(f->length(frontBody.top()), 20.0, "with an 80 cm waist the front's waist widens");
+    EXPECT_NEAR(f->position(frontBody.topRight()).x, 25.0, "the centre front stays");
+    EXPECT_NEAR(f->length(frontBody.bottom()), 20.0, "the hem stays");
+    EXPECT_NEAR(f->position(frontCrotch.corner()).x, 30.0, "the crotch point stays");
+    EXPECT_NEAR(f->length(frontUpperSide), b->length(backUpperSide), "the sides above the hips still match");
+    EXPECT_NEAR(shapes[leftFront].length(frontBody.top()), 20.0, "the left leg follows");
 }
 
 TEST_CASE("the stockings sample is measured on the avatar: its girths are eased, and its widths and heights come from the measurements")
@@ -84,8 +381,7 @@ TEST_CASE("the pleated skirt sample: each half is half the waist with its pleats
     const Pleat& pleat = shapes[panels[2]].pleats.front();
     EXPECT((std::abs(length(pleat.hipEnd - pleat.hipStart) - (108.0 - 55.0) / 12.0) < 1e-6 && std::abs(pleat.start.y - pleat.hipStart.y - 14.0) < 1e-6),
            "14 cm down, at the hip line, each half is 55 cm wide: each pleat hides (108 - 55) / 12 cm there");
-    for (const Param parameter : doc.parameters())
-        if (doc.get(parameter).name == "waist") doc.set(parameter, 66_cm);
+    setParameter(doc, "waist", 66_cm);
     const Result smaller = evaluate(doc);
     REQUIRE(smaller.ok());
     EXPECT((std::abs(widthOf(smaller, panels[0]) - 66.0) < 1e-6 && std::abs(widthOf(smaller, panels[2]) - 105.0) < 1e-6 && std::abs(frontWidth(smaller) - 105.0) < 1e-6),
@@ -128,16 +424,14 @@ TEST_CASE("the pleated skirt sample's hem slants round the body after its pleats
         for (const Pleat& pleat : shapes[half].pleats)
             EXPECT((std::abs(pleat.farStart.y - pleat.farEnd.y) < 1e-6), "the hem is trued: each pleat's fold and the line it is laid on end together");
 
-    for (const Param parameter : doc.parameters())
-        if (doc.get(parameter).name == "hem_slant") doc.set(parameter, 4_cm);
+    setParameter(doc, "hem_slant", 4_cm);
     const Result steeper = evaluate(doc);
     REQUIRE(steeper.ok());
     const Sides frontSteeper = frontSides(steeper), backSteeper = sidesOf(steeper[panels[2]]);
     EXPECT((near(frontSteeper.left, 36.0) && near(frontSteeper.right, 44.0) && near(backSteeper.right, 36.0) && near(backSteeper.left, 44.0)),
            "with hem_slant 4 cm the skirt is 36 cm at the right side and 44 cm at the left: both halves follow the one parameter");
 
-    for (const Param parameter : doc.parameters())
-        if (doc.get(parameter).name == "hem_slant") doc.set(parameter, 0_cm);
+    setParameter(doc, "hem_slant", 0_cm);
     const Result straight = evaluate(doc);
     REQUIRE(straight.ok());
     const Sides frontStraight = frontSides(straight), backStraight = sidesOf(straight[panels[2]]);
@@ -151,10 +445,6 @@ TEST_CASE("the pleated skirt sample has a ribbon's two lines along its hem, 4 an
     Document doc = session::samples()[10].build();
     const std::vector<PanelId> panels = doc.panels();
     REQUIRE(panels.size() == 4);
-    const auto set = [&](const char* name, double value) {
-        for (const Param parameter : doc.parameters())
-            if (doc.get(parameter).name == name) doc.set(parameter, value);
-    };
     // Each half's ribbon lines, lower and upper, after its rectangle, pleats, hem line and cut; the front's
     // are cut by its split, the line's start in the front and its end in the red piece.
     const auto expectRibbon = [&](double lower, double upper, const std::string& when) {
@@ -191,8 +481,8 @@ TEST_CASE("the pleated skirt sample has a ribbon's two lines along its hem, 4 an
         }
     };
     expectRibbon(4.0, 6.0, "");
-    set("ribbon_height", 5.0);
-    set("ribbon_width", 3.0);
-    set("hem_slant", 4.0);
+    setParameter(doc, "ribbon_height", 5.0);
+    setParameter(doc, "ribbon_width", 3.0);
+    setParameter(doc, "hem_slant", 4.0);
     expectRibbon(5.0, 8.0, ", with ribbon_height 5 cm, ribbon_width 3 cm and hem_slant 4 cm");
 }

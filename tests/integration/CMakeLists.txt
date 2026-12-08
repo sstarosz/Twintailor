@@ -67,8 +67,7 @@ twintailor_warnings(twintailor_failure_tests)
 catch_discover_tests(twintailor_failure_tests TEST_PREFIX "failures: " PROPERTIES LABELS integration TIMEOUT 120)
 
 # Tests that run the whole window: driven through its widgets by mouse and
-# keys, without a screen. Labelled "integration", as the examples are (see
-# examples/).
+# keys, without a screen. Labelled "integration".
 #
 # Built when the window is. Its tests are listed when ctest runs (not when
 # built), with Qt's libraries on the path; the avatars are put beside them,

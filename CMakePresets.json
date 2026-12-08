@@ -28,7 +28,6 @@
             "cacheVariables": {
                 "TWINTAILOR_CLANG_TIDY": "ON",
                 "TWINTAILOR_BUILD_TESTS": "OFF",
-                "TWINTAILOR_BUILD_EXAMPLES": "OFF",
                 "TWINTAILOR_WINDOW": "OFF"
             }
         },

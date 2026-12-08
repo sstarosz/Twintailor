@@ -147,7 +147,7 @@ TEST_CASE("a band sewn shut, with a skirt sewn to it, closes every seam on a bod
 
 TEST_CASE("a T-shirt body shaped with added points sews shut on a body")
 {
-    // As examples/06_tshirt_body.cpp: halves with a neck point and an
+    // As the T-shirt body sample: halves with a neck point and an
     // underarm point, shoulders sloped, mirrored; sewn at sides and shoulders,
     // each a drawn edge to a mirrored one, which runs the other way.
     Document doc;
@@ -245,7 +245,7 @@ void expectTrousersToHang(const Document& doc) {
 
 TEST_CASE("the trousers sample sews shut on the avatar and hangs from the waist")
 {
-    // The sample as the window opens it (examples/07_trousers.cpp): a front and
+    // The sample as the window opens it: a front and
     // a back for each leg, the left leg a mirrored instance of the right one.
     expectTrousersToHang(session::samples()[6].build());
 }

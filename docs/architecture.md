@@ -70,7 +70,6 @@ and the 3D renderer displays the arranged or draped cloth.
 | `libs/render/` | The 3D view's drawing with Vulkan through Vulkan-Hpp (`vk::raii`, loaded at run time, no VMA): `Scene` is plain data, `View` (from `OrbitCamera`) says how a picture of one size sees it, and `Renderer` draws the two, with what is in front, into a picture (tests) or a window's `Swapchain`; `sceneOf` turns a session into a scene (its `labels` are words, such as a tape's length, that `Labels` draws flat to the screen in front of it); `Picking` finds what is under the mouse, `Gizmo` is the move, rotate and scale gizmo. Built when the Vulkan SDK is found; its tests skip where there is no Vulkan | `session`, Vulkan headers |
 | `libs/ui/` | The window's parts (Qt 6 Widgets), laid out as Maya is: `MainWindow` owns the session and decides; `Shelf`, `Outliner`, `ParametersPanel`, `AttributeEditor`, `TableView`, `SpaceView` only show and report; `run` is the program as it runs ([decision 0039](decisions/0039-the-window-is-a-library.md)). Built when Qt 6 and the Vulkan SDK are found | `session`, `render`, Qt 6 Widgets |
 | `apps/twintailor/` | The program, `twintailor`: `--version`, a call of `ui::run`, and what goes into the package | `ui` |
-| `examples/` | Seven garments as small programs; they also run as tests | `core` |
 | `tests/integration/` | Tests across libraries, and the whole window driven through its widgets without a screen (`QtWindowTests`) | anything |
 | `tests/benchmarks/` | Frame and step times against baselines (`Perf.h`) | anything |
 
