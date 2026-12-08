@@ -8,6 +8,11 @@ is judged by that page: on every case, not on the one that was being fixed.
 
 ## How to compare a change with `main`
 
+In VS Code, Terminal > Run Task has both steps: **Cloth sheet** on `main`
+(name it `main`), then **Cloth sheet, beside another run** on the branch. Each
+builds the probe, drapes the strips and the pleated skirt sample, and opens
+the page. By hand:
+
 Build the probe (once on each branch, in a Developer Prompt):
 
     cmake --build --preset x64-win-msvc2026-release --target twintailor_cloth_probe
