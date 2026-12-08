@@ -7,6 +7,59 @@ repeating them. When a rule changes, it changes here, in the same pull
 request, with a decision record in [`decisions/`](decisions/README.md) if it
 is a new choice.
 
+## Core data model
+
+`Document` holds the garment definition. Solid arrows below show containment
+in the model. Dotted arrows show references that can cross ownership boundaries.
+
+```mermaid
+flowchart TD
+    doc["Document"]
+    doc --> parameter["Parameter<br/>name, unit, value"]
+    doc --> panel["Panel<br/>table position and angle, 3D Arrangement"]
+    doc --> seam["Seam"]
+    doc --> measurement["Measurement<br/>tape placement, measured length, ease"]
+    doc --> avatar["Avatar (optional)<br/>BodySurface and import settings"]
+
+    panel -->|ordered layers| op["OpId + enabled flag + OpData<br/>e.g. Rect, Instance, SetLength, Cut"]
+    parameter --> expr["Expr"]
+    op -->|numeric fields| expr
+    expr -.->|Param| parameter
+    expr -.->|MeasurementId| measurement
+    op -.->|Instance source| panel
+    seam -->|two ordered sides| stretch["SeamStretch<br/>PanelId, two OnEdge endpoints, direction"]
+    stretch -.->|PanelId| panel
+    stretch -->|each endpoint| edge["EdgeRef + fraction along edge"]
+    measurement -.->|SurfaceSpot on a triangle| avatar
+```
+
+**Table placement belongs to each panel.** `Panel::at` and `Panel::angle`
+locate its local outline on the table. `Panel::arrangement` places it in
+3D before simulation. Panning or zooming changes the view. Moving a whole
+panel on the table edits its saved 2D placement.
+
+**References let geometry be rebuilt.** An `EdgeRef` names the operation
+that created an edge, its role (such as the top of a rectangle), and any
+operations through which that edge was further identified. A seam can
+therefore follow the same edge when a dimension changes. If an edit removes
+the referenced edge, evaluation reports the broken seam.
+
+### Commands, evaluated geometry and saved state
+
+| Kind of data | Types | Example |
+| --- | --- | --- |
+| Edit request | Document command executed through `Session` and `Editor` | `SetField` changes the expression stored in a layer. The editor records the edit for undo. |
+| Authored construction | `OpData` in a panel's ordered layers | A `Rect` keeps its width expression. A later `SetLength` layer can refer to an edge the rectangle created. |
+| Evaluated geometry | `evaluate(Document)` produces `Result`, including a `Pattern` per panel, resolved values, seam results and errors | The Table draws the vertices, edges and internal lines at their evaluated positions. |
+| Cloth geometry | `ClothMesh` and `Placement` | Meshing produces cloth triangles. Arrangement gives them initial 3D positions, and simulation produces draped positions. |
+| Saved scene state | `SceneState`, including an optional `SavedDrape` | A project file keeps panel visibility, participation and the current drape alongside the document. |
+
+For a waistband, the data path is short. A rectangle's width expression
+refers to the waist parameter. Changing the parameter preserves that
+expression. Evaluation produces the new edge positions, and the same seam
+reference still identifies the top edge. The Table displays the outline,
+and the 3D renderer displays the arranged or draped cloth.
+
 ## The parts and what they may use
 
 | Folder | Holds | May use |

@@ -1,0 +1,49 @@
+{
+    // Build and run the benchmarks (Terminal > Run Task). They need an optimised
+    // build, so everything here is Release. Each task sets up the MSVC compiler
+    // first (vcvars64.bat), as a Developer Prompt does; change the path if
+    // Visual Studio is installed elsewhere. The environment variable VCPKG_ROOT
+    // must be set (README, "Building").
+    "version": "2.0.0",
+    "options": {
+        "shell": {
+            "executable": "cmd.exe",
+            "args": ["/d", "/c"]
+        }
+    },
+    "tasks": [
+        {
+            "label": "Build (Release)",
+            "type": "shell",
+            "command": "call \"C:\\Program Files\\Microsoft Visual Studio\\18\\Community\\VC\\Auxiliary\\Build\\vcvars64.bat\" && cmake --preset x64-win-msvc2026 && cmake --build --preset x64-win-msvc2026-release",
+            "group": "build",
+            "problemMatcher": "$msCompile"
+        },
+        {
+            "label": "Benchmarks",
+            "type": "shell",
+            "command": "call \"C:\\Program Files\\Microsoft Visual Studio\\18\\Community\\VC\\Auxiliary\\Build\\vcvars64.bat\" && ctest --preset x64-win-msvc2026-benchmarks",
+            "dependsOn": "Build (Release)",
+            "group": "test",
+            "problemMatcher": []
+        },
+        {
+            "label": "Benchmarks (without building)",
+            "type": "shell",
+            "command": "call \"C:\\Program Files\\Microsoft Visual Studio\\18\\Community\\VC\\Auxiliary\\Build\\vcvars64.bat\" && ctest --preset x64-win-msvc2026-benchmarks",
+            "group": "test",
+            "problemMatcher": []
+        },
+        {
+            "label": "Unit and integration tests",
+            "type": "shell",
+            "command": "call \"C:\\Program Files\\Microsoft Visual Studio\\18\\Community\\VC\\Auxiliary\\Build\\vcvars64.bat\" && ctest --preset x64-win-msvc2026-ci",
+            "dependsOn": "Build (Release)",
+            "group": {
+                "kind": "test",
+                "isDefault": true
+            },
+            "problemMatcher": []
+        }
+    ]
+}
