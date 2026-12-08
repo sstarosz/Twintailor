@@ -44,6 +44,37 @@
                 "isDefault": true
             },
             "problemMatcher": []
+        },
+        {
+            // Drapes the pleated strips and the pleated skirt sample without the window and opens a page
+            // with a picture and the numbers of each (docs/cloth-sheet.md). Run it on main first, under
+            // the name main; then on a branch with "beside another run" to see the two next to each other.
+            "label": "Cloth sheet",
+            "type": "shell",
+            "command": "call \"C:\\Program Files\\Microsoft Visual Studio\\18\\Community\\VC\\Auxiliary\\Build\\vcvars64.bat\" && cmake --preset x64-win-msvc2026 && cmake --build --preset x64-win-msvc2026-release --target twintailor_cloth_probe && out\\build\\x64-win-msvc2026\\tests\\probes\\Release\\twintailor_cloth_probe.exe strips 11 --seconds 10 --quiet --sheet out\\sheets\\${input:sheetName} --name ${input:sheetName} && start \"\" out\\sheets\\${input:sheetName}\\sheet.html",
+            "group": "test",
+            "problemMatcher": "$msCompile"
+        },
+        {
+            "label": "Cloth sheet, beside another run",
+            "type": "shell",
+            "command": "call \"C:\\Program Files\\Microsoft Visual Studio\\18\\Community\\VC\\Auxiliary\\Build\\vcvars64.bat\" && cmake --preset x64-win-msvc2026 && cmake --build --preset x64-win-msvc2026-release --target twintailor_cloth_probe && out\\build\\x64-win-msvc2026\\tests\\probes\\Release\\twintailor_cloth_probe.exe strips 11 --seconds 10 --quiet --sheet out\\sheets\\${input:sheetName} --name ${input:sheetName} --beside out\\sheets\\${input:besideName} && start \"\" out\\sheets\\${input:sheetName}\\sheet.html",
+            "group": "test",
+            "problemMatcher": "$msCompile"
+        }
+    ],
+    "inputs": [
+        {
+            "id": "sheetName",
+            "type": "promptString",
+            "description": "A name for this run, one word (its sheet goes to out/sheets/<name>)",
+            "default": "mine"
+        },
+        {
+            "id": "besideName",
+            "type": "promptString",
+            "description": "The name of the earlier run to show beside it",
+            "default": "main"
         }
     ]
 }

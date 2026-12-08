@@ -11,6 +11,12 @@
 //   twintailor_cloth_probe skirt.twintail            a saved file, on its own avatar
 //   twintailor_cloth_probe 11 --particles 1,2,3 --thickness 1,3,5 --csv sweep.csv
 //   twintailor_cloth_probe all --seconds 4 --quiet   only the table of how each case ended
+//   twintailor_cloth_probe strips                    pleated strips hanging from a band held still, no body
+//   twintailor_cloth_probe strips --sheet out/sheets/main --name main
+//   twintailor_cloth_probe strips --sheet out/sheets/mine --name "my change" --beside out/sheets/main
+//
+// A sheet is a folder with a picture of every case and a page, sheet.html, that shows them with their
+// numbers; with --beside, next to those of an earlier run, so that two builds are compared by eye (Sheet.h).
 //
 // The table at the end has one line a case, the same in every build: built
 // from another branch too (its own checkout and build folder), two builds'
@@ -27,7 +33,9 @@
 #include <expected>
 #include <filesystem>
 #include <fstream>
+#include <map>
 #include <memory>
+#include <numbers>
 #include <optional>
 #include <stdexcept>
 #include <string>
@@ -37,6 +45,7 @@
 
 #include "Avatar.h"
 #include "Helpers.h"
+#include "Sheet.h"
 #include "twintailor/core/Avatar.h"
 #include "twintailor/core/Document.h"
 #include "twintailor/core/Evaluate.h"
@@ -67,17 +76,22 @@ struct Request {
     bool quiet = false;  // only the table at the end
     std::string csv;  // a file the lines are also written to, if named
     std::string obj;  // a folder each case's last drape is written to, if named
+    std::string sheet;  // a folder the pictures and the page of this run are written to, if named
+    std::string name = "this build";  // what the sheet calls this run
+    std::string beside;  // the sheet's folder of an earlier run, shown next to this one, if named
     std::size_t movers = 0;  // how many of the particles that moved most in the last step are listed
     std::string parameter;  // a parameter of the garment, by the name the window shows, given each of `values` in turn
     std::vector<std::optional<double>> values{std::nullopt};
 };
 
-// A garment to drape: its document, the body it is draped on and the panels its scene leaves out.
+// A garment to drape: its document, the body it is draped on, the panels its scene leaves out and those held
+// still where they are arranged, every particle pinned.
 struct Garment {
     std::string name;
     Document document;
     std::shared_ptr<const sim::Body> body;
     std::vector<PanelId> frozen;
+    std::vector<PanelId> pinned;
 };
 
 std::vector<double> numbersIn(std::string_view text) {
@@ -92,11 +106,32 @@ std::vector<double> numbersIn(std::string_view text) {
 
 std::vector<std::optional<double>> optionalsOf(const std::vector<double>& numbers) { return {numbers.begin(), numbers.end()}; }
 
+// A pleated strip: how its folds are made and which way they are laid.
+struct Strip {
+    enum class Made : uint8_t { ByPleats, ByCreases };
+    std::string_view name;
+    Made made = Made::ByPleats;
+    bool box = false;
+};
+
+// Pleated cloth with nothing else in the way: a strip 36 cm wide when pleated and 40 cm long, of six pleats 3 cm
+// deep, sewn to a band that is held still in the air, with no body and no ground. A fold that goes wrong here is
+// the fold's own fault. `ByPleats` is the Pleats layer; `ByCreases` is a plain rectangle as wide as the cloth of
+// the pleats makes it, with a Crease of 180 degrees along every fold line.
+constexpr std::array strips{
+    Strip{.name = "strip-pleats-knife", .made = Strip::Made::ByPleats, .box = false},
+    Strip{.name = "strip-pleats-box", .made = Strip::Made::ByPleats, .box = true},
+    Strip{.name = "strip-creases-knife", .made = Strip::Made::ByCreases, .box = false},
+    Strip{.name = "strip-creases-box", .made = Strip::Made::ByCreases, .box = true},
+};
+
 void printUse() {
     std::printf(
         "Drapes garments on the avatar without a window and prints how the cloth gets on.\n\n"
         "  twintailor_cloth_probe <garment>... [options]\n\n"
-        "A garment is a sample's number (1 to %zu), \"all\" for every sample, or a saved .twintail file.\n\n"
+        "A garment is a sample's number (1 to %zu), \"all\" for every sample, a saved .twintail file, or\n"
+        "\"strips\" for the pleated strips that hang from a band with no body (each also by its name, as\n"
+        "the table shows it).\n\n"
         "  --seconds S         seconds of cloth for each case (6)\n"
         "  --every S           a line every S seconds of cloth (1)\n"
         "  --budget S          stop a case after S seconds of the clock (120)\n"
@@ -106,6 +141,9 @@ void printUse() {
         "  --quiet             print only the table of how each case ended\n"
         "  --csv file          also write every line to a CSV file\n"
         "  --obj folder        write each case's last drape as an OBJ file\n"
+        "  --sheet folder      write a picture of each case's last drape and a page, sheet.html, that shows them\n"
+        "  --name text         what the sheet calls this run (this build)\n"
+        "  --beside folder     the sheet of an earlier run, shown on the page next to this one\n"
         "  --set name=a,b      give the garment's parameter of that name each value, one case each\n"
         "  --movers N          list the N particles that moved most in the last step, and where they are\n",
         session::samples().size());
@@ -129,6 +167,9 @@ std::optional<Request> requestFrom(int argc, char** argv) {
         else if (arg == "--quiet") request.quiet = true;
         else if (arg == "--csv") request.csv = value();
         else if (arg == "--obj") request.obj = value();
+        else if (arg == "--sheet") request.sheet = value();
+        else if (arg == "--name") request.name = value();
+        else if (arg == "--beside") request.beside = value();
         else if (arg == "--set") {
             const std::string_view named = value();
             const std::size_t equals = named.find('=');
@@ -139,10 +180,46 @@ std::optional<Request> requestFrom(int argc, char** argv) {
         else if (arg.starts_with("--")) throw std::invalid_argument("There is no option " + std::string(arg) + "; --help lists them.");
         else if (arg == "all")
             for (std::size_t n = 1; n <= session::samples().size(); ++n) request.garments.push_back(std::to_string(n));
+        else if (arg == "strips")
+            for (const Strip& strip : strips) request.garments.emplace_back(strip.name);
         else request.garments.emplace_back(arg);
     }
     if (request.garments.empty()) return std::nullopt;
+    if (!request.beside.empty() && request.sheet.empty()) throw std::invalid_argument("--beside needs --sheet: the folder this run's page is written to.");
     return request;
+}
+
+Document documentOf(const Strip& strip, PanelId& band) {
+    constexpr double pleated = 36.0, length = 40.0, depth = 3.0, bandHeight = 3.0, hangsAt = 150.0;
+    constexpr int count = 6;
+    Document doc;
+    band = doc.add(Panel{.name = "band"});
+    const OpRef<Rect> bandRect = doc.add(band, Rect{.width = Expr(pleated), .height = Expr(bandHeight)});
+    doc.arrange(band, Arrangement{.placed = true, .at = {0, hangsAt, 0}});
+    const PanelId cloth = doc.add(Panel{.name = "strip"});
+    const double taken = (strip.box ? 4.0 : 2.0) * depth;  // the cloth one pleat takes
+    const bool creased = strip.made == Strip::Made::ByCreases;
+    const OpRef<Rect> rect = doc.add(cloth, Rect{.width = Expr(creased ? pleated + count * taken : pleated), .height = Expr(length)});
+    if (creased) {
+        const double face = pleated / count;
+        const auto fold = [&](double along, double degrees) {
+            const OpRef<LineBetween> line = doc.add(cloth, LineBetween{.from = rect.bottomLeft(), .fromOffset = {Expr(along), 0_cm}, .to = rect.topLeft(), .toOffset = {Expr(along), 0_cm}});
+            doc.add(cloth, Crease{.line = line.line(), .angle = Expr(degrees)});
+        };
+        for (int k = 0; k < count; ++k) {
+            const double from = face / 2.0 + k * (face + taken);
+            if (strip.box) {
+                fold(from, -180.0), fold(from + depth, 180.0), fold(from + 3.0 * depth, 180.0), fold(from + 4.0 * depth, -180.0);
+            } else {
+                fold(from, 180.0), fold(from + depth, -180.0);
+            }
+        }
+    } else {
+        doc.add(cloth, Pleats{.edge = rect.top(), .count = Expr(count), .depth = Expr(depth), .kind = strip.box ? Pleats::Kind::Box : Pleats::Kind::TowardsEnd});
+    }
+    doc.arrange(cloth, Arrangement{.placed = true, .at = {0, hangsAt - bandHeight / 2.0 - length / 2.0, 0}});
+    doc.add(Seam::between({band, bandRect.bottom()}, {cloth, rect.top()}));
+    return doc;
 }
 
 std::shared_ptr<const sim::Body> theProjectsAvatar() {
@@ -151,12 +228,19 @@ std::shared_ptr<const sim::Body> theProjectsAvatar() {
 }
 
 std::expected<Garment, std::string> garmentFrom(const std::string& named) {
+    if (const auto strip = std::ranges::find(strips, named, &Strip::name); strip != strips.end()) {
+        PanelId band;
+        Document document = documentOf(*strip, band);
+        sim::Body nothing;
+        nothing.floor = sim::noGround;
+        return Garment{.name = std::string(strip->name), .document = std::move(document), .body = std::make_shared<const sim::Body>(nothing), .frozen = {}, .pinned = {band}};
+    }
     const bool number = !named.empty() && std::ranges::all_of(named, [](char c) { return c >= '0' && c <= '9'; });
     if (number) {
         const std::size_t n = std::stoul(named);
         if (n < 1 || n > session::samples().size()) return std::unexpected("There is no sample " + named + "; they are 1 to " + std::to_string(session::samples().size()) + ".");
         const session::Sample& sample = session::samples()[n - 1];
-        return Garment{.name = sample.name, .document = sample.build(), .body = theProjectsAvatar(), .frozen = {}};
+        return Garment{.name = sample.name, .document = sample.build(), .body = theProjectsAvatar(), .frozen = {}, .pinned = {}};
     }
     auto opened = open(named);
     if (const FileError* error = std::get_if<FileError>(&opened))
@@ -171,7 +255,7 @@ std::expected<Garment, std::string> garmentFrom(const std::string& named) {
         withoutGround.floor = sim::noGround;
         body = std::make_shared<const sim::Body>(withoutGround);
     }
-    return Garment{.name = std::filesystem::path(named).filename().string(), .document = std::move(scene.document), .body = body, .frozen = scene.state.frozen};
+    return Garment{.name = std::filesystem::path(named).filename().string(), .document = std::move(scene.document), .body = body, .frozen = scene.state.frozen, .pinned = {}};
 }
 
 // How the cloth is at one moment.
@@ -183,7 +267,46 @@ struct Look {
     double lowest = 1e9, highest = -1e9;
     double stretch = 0.0;  // the most stretched triangle side, as a part of its flat length
     double lookedFor = 0.0;  // ms the crossings took to count
+    // How far the cloth is turned at its creases, as a part of what each asks, on average over the third of the
+    // panel's height nearest its top, the middle one and the lowest. None where no crease is.
+    std::array<std::optional<double>, 3> folded;
 };
+
+// How far each third of the creases is turned (Look::folded).
+std::array<std::optional<double>, 3> foldedOf(const sim::ClothMesh& mesh, const sim::Placement& at) {
+    std::array<double, 3> turned{}, asked{};
+    for (std::size_t p = 0; p < mesh.panels.size(); ++p) {
+        const sim::PanelMesh& panel = mesh.panels[p];
+        if (panel.hinges.empty()) continue;
+        std::map<std::pair<uint32_t, uint32_t>, std::vector<uint32_t>> across;  // a side's far corners
+        for (const auto& t : panel.triangles)
+            for (int k = 0; k < 3; ++k) across[std::minmax(t[k], t[(k + 1) % 3])].push_back(t[(k + 2) % 3]);
+        const auto [lowest, highest] = std::ranges::minmax(panel.points, {}, &Vec2::y);
+        for (const sim::Hinge& hinge : panel.hinges) {
+            const auto side = across.find(std::minmax(hinge.a, hinge.b));
+            if (side == across.end() || side->second.size() != 2) continue;
+            const Vec3 a = at[p][hinge.a], along = at[p][hinge.b] - a;
+            const Vec3 one = cross(along, at[p][side->second[0]] - a), other = cross(at[p][side->second[1]] - a, along);
+            if (length(one) < 1e-12 || length(other) < 1e-12) continue;
+            const Vec2 middle = (panel.points[hinge.a] + panel.points[hinge.b]) * 0.5;
+            const double degrees = std::acos(std::clamp(dot(one, other) / (length(one) * length(other)), -1.0, 1.0)) * 180.0 / std::numbers::pi;
+            const double share = highest.y > lowest.y ? (highest.y - middle.y) / (highest.y - lowest.y) : 0.0;
+            const std::size_t third = std::min<std::size_t>(2, static_cast<std::size_t>(share * 3.0));
+            turned[third] += degrees, asked[third] += std::abs(panel.creases[hinge.crease].angleAt(middle));
+        }
+    }
+    std::array<std::optional<double>, 3> folded;
+    for (std::size_t k = 0; k < 3; ++k)
+        if (asked[k] > 0.0) folded[k] = turned[k] / asked[k];
+    return folded;
+}
+
+std::string inWords(const std::array<std::optional<double>, 3>& folded) {
+    if (!folded[0] && !folded[1] && !folded[2]) return "-";
+    std::string words;
+    for (const std::optional<double>& third : folded) words += (words.empty() ? "" : "/") + (third ? std::to_string(static_cast<int>(std::lround(100.0 * *third))) : std::string("-"));
+    return words;
+}
 
 Look lookAt(const sim::Cloth& cloth, const sim::ClothMesh& mesh, const sim::Body& body, bool countCrossings) {
     Look look;
@@ -199,6 +322,7 @@ Look lookAt(const sim::Cloth& cloth, const sim::ClothMesh& mesh, const sim::Body
             look.highest = std::max(look.highest, p.y);
         }
     look.stretch = sim::testing::worstStretch(mesh, at);
+    look.folded = foldedOf(mesh, at);
     if (countCrossings) {
         const Clock::time_point start = Clock::now();
         look.crossings = sim::testing::crossings(mesh, at);
@@ -269,6 +393,7 @@ struct Ending {
     std::size_t arrangedCrossings = 0;  // as it was arranged, before it moved
     std::string state;
     bool stopped = false;
+    std::string picture;  // its file in the sheet's folder, if a sheet is written
 };
 
 // One garment at one particle distance, thickness and value of the parameter that is set, for as long as asked or the budget allows.
@@ -298,11 +423,15 @@ Ending drape(const Request& request, Garment garment, std::optional<double> part
     const Clock::time_point began = Clock::now();
     const Result shapes = evaluate(garment.document);
     const sim::ClothMesh mesh = sim::meshOf(garment.document, shapes);
-    sim::Cloth cloth(mesh, sim::arranged(garment.document, mesh));
+    const sim::Placement asArranged = sim::arranged(garment.document, mesh);
+    sim::Cloth cloth(mesh, asArranged);
     std::vector<uint32_t> leftOut;
     for (uint32_t p = 0; p < mesh.panels.size(); ++p)
         if (std::ranges::contains(garment.frozen, mesh.panels[p].panel)) leftOut.push_back(p);
     if (!leftOut.empty()) cloth.leaveOut(leftOut);
+    for (uint32_t p = 0; p < mesh.panels.size(); ++p)
+        if (std::ranges::contains(garment.pinned, mesh.panels[p].panel))
+            for (uint32_t point = 0; point < mesh.panels[p].points.size(); ++point) cloth.pin(p, point);
     std::size_t particleCount = 0, triangleCount = 0;
     for (const sim::PanelMesh& panel : mesh.panels) particleCount += panel.points.size(), triangleCount += panel.triangles.size();
     if (!request.quiet) std::printf("\n%s: %zu panels, %zu particles, %zu triangles, %zu stitches (made in %.0f ms)\n", label.c_str(), mesh.panels.size(), particleCount, triangleCount,
@@ -351,29 +480,55 @@ Ending drape(const Request& request, Garment garment, std::optional<double> part
                 millisecondsSince(drapeBegan) / 1000.0, average, 1000.0 / std::max(average, 1e-9), slowest, stopped ? "; stopped: over the budget" : "");
     if (request.crossings && look.lookedFor > 1000.0) std::printf("  (counting the crossings took %.1f s a line; --no-crossings leaves it out)\n", look.lookedFor / 1000.0);
     if (request.movers > 0 && stepsTaken > 0) printMovers(mesh, before, cloth.positions(), request.movers);
+    std::string file = label;
+    std::ranges::replace_if(file, [](char c) { return !std::isalnum(static_cast<unsigned char>(c)); }, '-');
     if (!request.obj.empty()) {
-        std::string file = label;
-        std::ranges::replace_if(file, [](char c) { return !std::isalnum(static_cast<unsigned char>(c)); }, '-');
         const std::filesystem::path path = std::filesystem::path(request.obj) / (file + ".obj");
         std::filesystem::create_directories(request.obj);
         writeObj(path, mesh, cloth.positions());
         std::printf("  its last drape: %s\n", path.string().c_str());
     }
-    return {.label = label, .average = average, .slowest = slowest, .fastest = cloth.fastest(), .look = look, .arrangedCrossings = arranged.crossings, .state = stateOf(cloth), .stopped = stopped};
+    std::string picture;
+    if (!request.sheet.empty()) {
+        picture = file + ".png";
+        std::filesystem::create_directories(request.sheet);
+        if (!probes::writePng(std::filesystem::path(request.sheet) / picture, probes::pictureOf(mesh, asArranged, cloth.positions())))
+            throw std::invalid_argument(request.sheet + " cannot be written to; name a folder you can write to, such as one under out/.");
+    }
+    return {.label = label, .average = average, .slowest = slowest, .fastest = cloth.fastest(), .look = look, .arrangedCrossings = arranged.crossings, .state = stateOf(cloth), .stopped = stopped,
+            .picture = picture};
 }
 
-// One line a case, the same in every build, so that two builds' tables can be laid side by side.
+// One line a case, the same in every build, so that two builds' tables can be laid side by side. "folded %" is
+// how far the cloth is turned at its creases, of what they ask: near the top, in the middle, near the bottom.
 void printEndings(const std::vector<Ending>& endings, bool crossings) {
     std::size_t widest = 4;
     for (const Ending& ending : endings) widest = std::max(widest, ending.label.size());
-    std::printf("\n%-*s  ms/step  worst ms  fastest cm/s  crossings  at start  in body  widest stitch  stretch  state\n", static_cast<int>(widest), "case");
+    std::printf("\n%-*s  ms/step  worst ms  fastest cm/s  crossings  at start  in body  widest stitch  stretch  folded %%  state\n", static_cast<int>(widest), "case");
     for (const Ending& ending : endings) {
         const std::string crossed = crossings ? std::to_string(ending.look.crossings) : std::string("-");
         const std::string atStart = crossings ? std::to_string(ending.arrangedCrossings) : std::string("-");
-        std::printf("%-*s  %7.1f  %8.1f  %12.2f  %9s  %8s  %7zu  %13.2f  %6.1f%%  %s%s\n", static_cast<int>(widest), ending.label.c_str(), ending.average, ending.slowest,
-                    ending.fastest, crossed.c_str(), atStart.c_str(), ending.look.inBody, ending.look.widestStitch, 100.0 * ending.look.stretch, ending.state.c_str(),
+        std::printf("%-*s  %7.1f  %8.1f  %12.2f  %9s  %8s  %7zu  %13.2f  %6.1f%%  %8s  %s%s\n", static_cast<int>(widest), ending.label.c_str(), ending.average, ending.slowest,
+                    ending.fastest, crossed.c_str(), atStart.c_str(), ending.look.inBody, ending.look.widestStitch, 100.0 * ending.look.stretch, inWords(ending.look.folded).c_str(), ending.state.c_str(),
                     ending.stopped ? ", stopped: over the budget" : "");
     }
+}
+
+// The run as its sheet has it: the numbers of the table at the end, as text.
+probes::Sheet sheetOf(const Request& request, const std::vector<Ending>& endings) {
+    probes::Sheet sheet{.name = request.name, .columns = {"ms/step", "fastest cm/s", "crossings", "at start", "in body", "widest stitch cm", "stretch", "folded %", "state"}, .cases = {}};
+    const auto number = [](const char* how, double value) {
+        std::array<char, 32> text{};
+        std::snprintf(text.data(), text.size(), how, value);
+        return std::string(text.data());
+    };
+    for (const Ending& ending : endings)
+        sheet.cases.push_back({.label = ending.label,
+                               .picture = ending.picture,
+                               .numbers = {number("%.1f", ending.average), number("%.2f", ending.fastest), request.crossings ? std::to_string(ending.look.crossings) : "-",
+                                           request.crossings ? std::to_string(ending.arrangedCrossings) : "-", std::to_string(ending.look.inBody), number("%.2f", ending.look.widestStitch),
+                                           number("%.1f%%", 100.0 * ending.look.stretch), inWords(ending.look.folded), ending.state + (ending.stopped ? ", stopped: over the budget" : "")}});
+    return sheet;
 }
 
 } // namespace
@@ -406,6 +561,14 @@ int main(int argc, char** argv) {
                     for (const std::optional<double> value : request->values) endings.push_back(drape(*request, *garment, particles, thickness, value, csv));
         }
         printEndings(endings, request->crossings);
+        if (!request->sheet.empty()) {
+            const std::optional<std::filesystem::path> beside = request->beside.empty() ? std::nullopt : std::optional<std::filesystem::path>(request->beside);
+            if (const std::optional<std::string> problem = probes::write(sheetOf(*request, endings), request->sheet, beside)) {
+                std::fprintf(stderr, "%s\n", problem->c_str());
+                return 2;
+            }
+            std::printf("\nThe sheet: %s\n", (std::filesystem::absolute(request->sheet) / "sheet.html").string().c_str());
+        }
         return 0;
     } catch (const std::exception& e) {
         std::fprintf(stderr, "%s\n", e.what());
