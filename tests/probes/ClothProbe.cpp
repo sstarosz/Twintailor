@@ -46,6 +46,7 @@
 #include "twintailor/sim/Cloth.h"
 #include "twintailor/sim/Layout.h"
 #include "twintailor/sim/Mesh.h"
+#include "twintailor/sim/Normals.h"
 
 using namespace twintailor;
 
@@ -217,15 +218,30 @@ std::string stateOf(const sim::Cloth& cloth) {
     return cloth.openSeams().empty() ? "sewn" : std::to_string(cloth.openSeams().size()) + " open";
 }
 
+// With the normals the 3D view shades each corner of a triangle with: a particle's own, or, where the triangle
+// lies on the other side of a fold right back there, the folded-back one. Those follow all the others.
 void writeObj(const std::filesystem::path& file, const sim::ClothMesh& mesh, const sim::Placement& at) {
     std::ofstream out(file);
+    const std::vector<std::vector<Vec3>> normals = sim::clothNormals(mesh, at);
+    const std::vector<std::vector<Vec3>> foldedBack = sim::foldedBackNormals(mesh, at, normals);
+    std::size_t all = 0;
+    for (const auto& panel : at) all += panel.size();
     std::size_t first = 1;
     for (std::size_t p = 0; p < mesh.panels.size(); ++p) {
         out << "o panel" << p << '\n';
         for (const Vec3& v : at[p]) out << "v " << v.x << ' ' << v.y << ' ' << v.z << '\n';
-        for (const auto& t : mesh.panels[p].triangles) out << "f " << first + t[0] << ' ' << first + t[1] << ' ' << first + t[2] << '\n';
+        for (const Vec3& n : normals[p]) out << "vn " << n.x << ' ' << n.y << ' ' << n.z << '\n';
+        for (const auto& t : mesh.panels[p].triangles) {
+            const Vec3 face = cross(at[p][t[1]] - at[p][t[0]], at[p][t[2]] - at[p][t[0]]);
+            out << 'f';
+            for (const std::uint32_t corner : t)
+                out << ' ' << first + corner << "//" << first + corner + (dot(face, normals[p][corner]) < 0.0 ? all : 0);
+            out << '\n';
+        }
         first += at[p].size();
     }
+    for (const auto& panel : foldedBack)
+        for (const Vec3& n : panel) out << "vn " << n.x << ' ' << n.y << ' ' << n.z << '\n';
 }
 
 // The particles that moved most over the last step, each with where it is in the pattern and on the body: cloth

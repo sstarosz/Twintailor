@@ -87,4 +87,22 @@ std::vector<std::vector<Vec3>> clothNormals(const ClothMesh& mesh, const Placeme
     return sums;
 }
 
+std::vector<std::vector<Vec3>> foldedBackNormals(const ClothMesh& mesh, const Placement& positions,
+                                                 const std::vector<std::vector<Vec3>>& normals) {
+    std::vector<std::vector<Vec3>> sums(mesh.panels.size());
+    for (std::size_t i = 0; i < mesh.panels.size() && i < positions.size() && i < normals.size(); ++i) {
+        const PanelMesh& panel = mesh.panels[i];
+        if (positions[i].size() != panel.points.size() || normals[i].size() != panel.points.size()) continue;
+        sums[i].resize(panel.points.size());
+        for (const auto& t : panel.triangles) {
+            const Vec3 face = cross(positions[i][t[1]] - positions[i][t[0]], positions[i][t[2]] - positions[i][t[0]]);
+            for (const std::uint32_t corner : t)
+                if (dot(face, normals[i][corner]) < 0.0) sums[i][corner] = sums[i][corner] + face;
+        }
+        for (Vec3& sum : sums[i])
+            if (length(sum) > 0.0) sum = normalized(sum);
+    }
+    return sums;
+}
+
 } // namespace twintailor::sim

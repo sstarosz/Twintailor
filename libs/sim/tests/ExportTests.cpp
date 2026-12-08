@@ -45,7 +45,8 @@ struct Two {
 struct Read {
     struct Group {
         std::string name;
-        std::vector<std::array<std::size_t, 3>> faces;  // from 0
+        std::vector<std::array<std::size_t, 3>> faces;    // from 0
+        std::vector<std::array<std::size_t, 3>> normals;  // the vn each corner of a face names, from 0
     };
     std::string firstLine;
     std::vector<Vec3> v, vn;
@@ -72,18 +73,20 @@ struct Read {
             } else if (kind == "g") {
                 std::string name;
                 std::getline(words >> std::ws, name);
-                groups.push_back({name, {}});
+                groups.push_back({name, {}, {}});
             } else if (kind == "f") {
                 REQUIRE(!groups.empty());
-                std::array<std::size_t, 3> face{};
-                for (std::size_t& corner : face) {
+                std::array<std::size_t, 3> face{}, normal{};
+                for (std::size_t corner = 0; corner < 3; ++corner) {
                     std::string word;
                     words >> word;
                     const std::string a = word.substr(0, word.find('/'));
                     facesAlike = facesAlike && word == a + "/" + a + "/" + a;
-                    corner = std::stoul(a) - 1;
+                    face[corner] = std::stoul(a) - 1;
+                    normal[corner] = std::stoul(word.substr(word.rfind('/') + 1)) - 1;
                 }
                 groups.back().faces.push_back(face);
+                groups.back().normals.push_back(normal);
             }
         }
     }
@@ -374,4 +377,39 @@ TEST_CASE("an exported skirt with pleats cut across by a curved hem is one clean
     EXPECT(threeVertices, "each face has three different vertices");
     EXPECT(onceEach, "no face is there twice");
     EXPECT(std::ranges::all_of(edges, [](const auto& edge) { return edge.second <= 2; }), "no edge is on more than two faces");
+}
+
+TEST_CASE("in an OBJ a face on the other side of a fold right back names the folded-back normal there, written at the file's end")
+{
+    // Two pleats as the arrangement lays them: their layers fold right back at each fold line.
+    Document doc;
+    const PanelId panel = doc.add(Panel{.name = "skirt"});
+    const OpRef<Rect> rect = doc.add(panel, Rect{.width = 24_cm, .height = 20_cm});
+    doc.add(panel, Pleats{.edge = rect.top(), .count = 2, .depth = 3_cm});
+    doc.arrange(panel, Arrangement{.placed = true, .at = {0, 100, 0}});
+    const Meshed made(doc);
+    const Read read(objOf(doc, made.mesh, made.positions).text);
+    REQUIRE(read.groups.size() == 1);
+    REQUIRE(read.v.size() == made.particles);
+    EXPECT(read.vn.size() > made.particles, "more normals than particles: the folded-back ones");
+    const auto normals = clothNormals(made.mesh, made.positions);
+    bool own = true;
+    for (std::size_t k = 0; k < made.particles; ++k) own = own && length(read.vn[k] - normals[0][k]) < 1e-5;
+    EXPECT(own, "every particle's own come first, in the particles' order");
+    bool faced = true, itsOwn = true;
+    std::size_t foldedBack = 0;
+    const Read::Group& group = read.groups[0];
+    for (std::size_t k = 0; k < group.faces.size(); ++k) {
+        const auto& f = group.faces[k];
+        const Vec3 face = cross(read.v[f[1]] - read.v[f[0]], read.v[f[2]] - read.v[f[0]]);
+        for (std::size_t corner = 0; corner < 3; ++corner) {
+            const std::size_t n = group.normals[k][corner];
+            REQUIRE(n < read.vn.size());
+            faced = faced && dot(face, read.vn[n]) > 0.0;
+            if (n >= made.particles) ++foldedBack;
+            else itsOwn = itsOwn && n == f[corner];
+        }
+    }
+    EXPECT(faced, "every corner's normal faces the way its face does");
+    EXPECT((foldedBack > 0 && itsOwn), "the folded-back ones are named only across a fold; elsewhere a corner names its particle's own");
 }

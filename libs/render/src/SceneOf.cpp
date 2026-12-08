@@ -418,13 +418,16 @@ constexpr void include(std::optional<Bounds3>& box, Vec3 point) {
     else box = Bounds3{point, point};
 }
 
-// A panel's cloth as thick as its fabric. Each particle has four points: half the thickness out of the middle on
+// A panel's cloth as thick as its fabric. Each particle has six points: half the thickness out of the middle on
 // the front of the cloth (point i) and on its back (point i + particles), so that the sheets have its thickness
-// between them; and the same two again (i + 2 particles, i + 3 particles) facing out across the outline, for the
-// band that joins the sheets there, so that it is lit as an edge and not as the face. Triangles are added by the
+// between them; the same two again (i + 2 particles, i + 3 particles) facing out across the outline, for the
+// band that joins the sheets there, so that it is lit as an edge and not as the face; and the same two once more
+// (i + 4 particles, i + 5 particles) facing as the cloth folded right back at the particle does (`foldedBack`,
+// sim::foldedBackNormals), for the triangles on that side of a fold. Triangles are added by the
 // caller. Where the cloth folds right back, as at a pleat's fold, the sheets lie apart across the fold, not along
 // the face's normal: the front goes round the outside of the fold, and the two do not cross there.
-void addSides(Surface& surface, const sim::PanelMesh& panel, std::span<const Vec3> places, std::span<const Vec3> normals) {
+void addSides(Surface& surface, const sim::PanelMesh& panel, std::span<const Vec3> places, std::span<const Vec3> normals,
+              std::span<const Vec3> foldedBack) {
     const std::size_t particles = places.size();
     // Out of the panel, across its outline: the outline runs counter-clockwise seen from the front.
     std::vector<Vec3> outwards(particles);
@@ -457,14 +460,17 @@ void addSides(Surface& surface, const sim::PanelMesh& panel, std::span<const Vec
         if (length(out) > 1e-9) apart[k] = normalized(out);
     }
     const double half = panel.thickness / 2.0;
-    surface.sides = 4;
-    surface.points.reserve(particles * 4);
-    surface.normals.reserve(particles * 4);
-    for (const bool band : {false, true})
+    surface.sides = 6;
+    surface.points.reserve(particles * surface.sides);
+    surface.normals.reserve(particles * surface.sides);
+    enum class Facing { asTheFace, acrossTheOutline, foldedBack };
+    for (const Facing facing : {Facing::asTheFace, Facing::acrossTheOutline, Facing::foldedBack})
         for (const double out : {half, -half})
             for (std::size_t k = 0; k < particles; ++k) {
                 surface.points.push_back(pointOf(places[k] + apart[k] * out));
-                surface.normals.push_back(band && length(outwards[k]) > 0.0 ? normalOf(outwards[k]) : pointOf(normals[k]));
+                const bool across = facing == Facing::acrossTheOutline && length(outwards[k]) > 0.0;
+                const bool back = facing == Facing::foldedBack && length(foldedBack[k]) > 0.0;
+                surface.normals.push_back(across ? normalOf(outwards[k]) : pointOf(back ? foldedBack[k] : normals[k]));
             }
 }
 
@@ -504,6 +510,7 @@ Scene sceneOf(const session::Session& session, const SceneOptions& options, Body
     const sim::Placement& positions = session.shownPositions();
     Lines wire{{}, {0.1F, 0.12F, 0.16F, 0.55F}};
     const std::vector<std::vector<Vec3>> normals = sim::clothNormals(mesh, positions);
+    const std::vector<std::vector<Vec3>> foldedBack = sim::foldedBackNormals(mesh, positions, normals);
     for (std::size_t i = 0; i < mesh.panels.size() && i < positions.size(); ++i) {
         const sim::PanelMesh& panel = mesh.panels[i];
         if (positions[i].size() != panel.points.size() || panel.triangles.empty() || !session.panelShown(panel.panel)) continue;
@@ -520,12 +527,17 @@ Scene sceneOf(const session::Session& session, const SceneOptions& options, Body
         }
         surface.back = behind(surface.colour);
         surface.panel = panel.panel;
-        addSides(surface, panel, positions[i], normals[i]);
+        addSides(surface, panel, positions[i], normals[i], foldedBack[i]);
         const auto particles = static_cast<std::uint32_t>(panel.points.size());
         for (const auto& t : panel.triangles) {
+            // A triangle that faces away from a corner's normal lies on the other side of a fold right back there.
+            const Vec3 face = cross(positions[i][t[1]] - positions[i][t[0]], positions[i][t[2]] - positions[i][t[0]]);
+            std::array<std::uint32_t, 3> shaded = t;
+            for (std::uint32_t& corner : shaded)
+                if (dot(face, normals[i][corner]) < 0.0) corner += 4 * particles;
             std::vector<std::uint32_t>& into = surface.triangles;
-            into.insert(into.end(), t.begin(), t.end());
-            into.insert(into.end(), {t[0] + particles, t[1] + particles, t[2] + particles});
+            into.insert(into.end(), shaded.begin(), shaded.end());
+            into.insert(into.end(), {shaded[0] + particles, shaded[1] + particles, shaded[2] + particles});
             if (options.mesh)
                 for (int side = 0; side < 3; ++side) wire.points.insert(wire.points.end(), {surface.points[t[side]], surface.points[t[(side + 1) % 3]]});
         }

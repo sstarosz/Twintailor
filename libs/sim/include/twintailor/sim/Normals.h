@@ -27,4 +27,11 @@ namespace twintailor::sim {
 // positions do not fit has an empty list.
 std::vector<std::vector<Vec3>> clothNormals(const ClothMesh& mesh, const Placement& positions);
 
+// For every particle, the faces around it that face away from its normal, added up as clothNormals adds the
+// others: the way the cloth on the other side of a fold right back faces there. A triangle is shaded at a corner
+// with this one where it faces away from the corner's normal, so that neither side of a fold is lit with the
+// other's. Of length 1; zero where no face around the particle faces away. `normals` are clothNormals' own.
+std::vector<std::vector<Vec3>> foldedBackNormals(const ClothMesh& mesh, const Placement& positions,
+                                                 const std::vector<std::vector<Vec3>>& normals);
+
 } // namespace twintailor::sim

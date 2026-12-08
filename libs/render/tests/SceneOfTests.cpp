@@ -418,7 +418,7 @@ TEST_CASE("cloth is drawn as thick as its fabric: two sides the thickness apart,
     for (const double thickness : {0.1, 0.4}) {
         const auto [surface, mesh] = drawn(thickness);
         const std::size_t particles = mesh.points.size();
-        REQUIRE((surface.sides == 4 && surface.points.size() == particles * 4));
+        REQUIRE((surface.sides == 6 && surface.points.size() == particles * 6));
         bool apart = true;
         for (std::size_t k = 0; k < particles; ++k)
             apart = apart && std::abs(std::abs(surface.points[k].z - surface.points[k + particles].z) - static_cast<float>(thickness)) < 1e-4f;
@@ -809,4 +809,40 @@ TEST_CASE("a tape has its length written beside it, white; one along the skin ha
     EXPECT((sceneOf(session, {}).labels.empty() && sceneOf(session, {}).markers.empty()), "no tapes asked for, no words and no dots");
     EXPECT(sceneOf(session, {.litMeasurement = along}).labels.size() == 1, "the one pointed at, on its own");
     EXPECT(sceneOf(session, {.body = false, .measures = true}).labels.empty(), "with no body shown, none");
+}
+
+TEST_CASE("cloth folded right back is shaded on each side of the fold with that side's normals")
+{
+    // Two pleats, folded as they start: at each fold line a particle has cloth facing the eye and cloth facing away.
+    Document doc;
+    const PanelId panel = doc.add(Panel{.name = "skirt"});
+    const OpRef<Rect> rect = doc.add(panel, Rect{.width = 24_cm, .height = 20_cm});
+    doc.add(panel, Pleats{.edge = rect.top(), .count = 2, .depth = 3_cm});
+    doc.arrange(panel, Arrangement{.placed = true, .at = {0, 100, 0}});
+    session::Session session(doc, session::Threading::OneStepPerAdvance);
+    session.update();
+    const Scene scene = sceneOf(session, {.body = false});
+    REQUIRE(scene.surfaces.size() == 1);
+    const Surface& surface = scene.surfaces[0];
+    const sim::PanelMesh& mesh = session.shownMesh().panels[0];
+    const std::vector<Vec3>& places = session.shownPositions()[0];
+    const auto particles = static_cast<std::uint32_t>(mesh.points.size());
+    REQUIRE(surface.triangles.size() >= mesh.triangles.size() * 6);
+    bool faced = true, itsOwn = true;
+    std::size_t foldedBack = 0;
+    for (std::size_t k = 0; k < mesh.triangles.size(); ++k) {
+        const auto& t = mesh.triangles[k];
+        const Vec3 face = cross(places[t[1]] - places[t[0]], places[t[2]] - places[t[0]]);
+        for (std::size_t corner = 0; corner < 3; ++corner)
+            for (const std::size_t sheet : {0U, 1U}) {
+                const std::uint32_t drawn = surface.triangles[k * 6 + sheet * 3 + corner];
+                itsOwn = itsOwn && drawn % particles == t[corner];
+                const Point n = surface.normals[drawn];
+                faced = faced && dot(face, Vec3{n.x, n.y, n.z}) > 0.0;
+                if (drawn >= 4 * particles) ++foldedBack;
+            }
+    }
+    EXPECT(itsOwn, "every corner is drawn at its own particle");
+    EXPECT(faced, "and shaded with a normal that faces the way its triangle does");
+    EXPECT(foldedBack > 0, "the corners on the other side of a fold with the folded-back one");
 }
