@@ -228,6 +228,7 @@ struct Ending {
     double average = 0.0, slowest = 0.0;  // ms a step
     double fastest = 0.0;
     Look look;
+    std::size_t arrangedCrossings = 0;  // as it was arranged, before it moved
     std::string state;
     bool stopped = false;
 };
@@ -263,7 +264,21 @@ Ending drape(const Request& request, Garment garment, std::optional<double> part
     double stepping = 0.0, slowest = 0.0, lineTime = 0.0, lineWorst = 0.0;
     int stepsTaken = 0;
     bool stopped = false;
-    Look look;
+    const auto report = [&](double average, double worst) {
+        const Look look = lookAt(cloth, mesh, *garment.body, request.crossings);
+        const std::string crossings = request.crossings ? std::to_string(look.crossings) : std::string("-");
+        // Far from the body its distance is a large number that says only "not near".
+        std::array<char, 32> deepest{"-"};
+        if (look.deepest < 1e6) std::snprintf(deepest.data(), deepest.size(), "%.2f", look.deepest);
+        if (!request.quiet)
+            std::printf("  %7.2f  %8.1f  %8.1f  %12.2f  %9s  %7zu  %10s  %13.2f  %6.1f  %7.1f  %6.1f%%  %s\n", cloth.time(), average, worst, cloth.fastest(), crossings.c_str(),
+                        look.inBody, deepest.data(), look.widestStitch, look.lowest, look.highest, 100.0 * look.stretch, stateOf(cloth).c_str());
+        csv.line(label, cloth.time(), average, worst, cloth, look, request.crossings);
+        return look;
+    };
+    // As it is arranged, before it moves: cloth laid through cloth, or into the body, is the arrangement's.
+    const Look arranged = report(0.0, 0.0);
+    Look look = arranged;
     for (int step = 1; step <= steps; ++step) {
         const Clock::time_point start = Clock::now();
         cloth.step(*garment.body);
@@ -273,14 +288,7 @@ Ending drape(const Request& request, Garment garment, std::optional<double> part
         stopped = millisecondsSince(drapeBegan) > 1000.0 * request.budget;
         if (step % stepsALine == 0 || step == steps || stopped || !cloth.sound()) {
             const int inLine = (step - 1) % stepsALine + 1;
-            look = lookAt(cloth, mesh, *garment.body, request.crossings);
-            const std::string crossings = request.crossings ? std::to_string(look.crossings) : std::string("-");
-            // Far from the body its distance is a large number that says only "not near".
-            std::array<char, 32> deepest{"-"};
-            if (look.deepest < 1e6) std::snprintf(deepest.data(), deepest.size(), "%.2f", look.deepest);
-            if (!request.quiet) std::printf("  %7.2f  %8.1f  %8.1f  %12.2f  %9s  %7zu  %10s  %13.2f  %6.1f  %7.1f  %6.1f%%  %s\n", cloth.time(), lineTime / inLine, lineWorst, cloth.fastest(),
-                        crossings.c_str(), look.inBody, deepest.data(), look.widestStitch, look.lowest, look.highest, 100.0 * look.stretch, stateOf(cloth).c_str());
-            csv.line(label, cloth.time(), lineTime / inLine, lineWorst, cloth, look, request.crossings);
+            look = report(lineTime / inLine, lineWorst);
             lineTime = lineWorst = 0.0;
         }
         if (stopped || !cloth.sound()) break;
@@ -297,18 +305,19 @@ Ending drape(const Request& request, Garment garment, std::optional<double> part
         writeObj(path, mesh, cloth.positions());
         std::printf("  its last drape: %s\n", path.string().c_str());
     }
-    return {.label = label, .average = average, .slowest = slowest, .fastest = cloth.fastest(), .look = look, .state = stateOf(cloth), .stopped = stopped};
+    return {.label = label, .average = average, .slowest = slowest, .fastest = cloth.fastest(), .look = look, .arrangedCrossings = arranged.crossings, .state = stateOf(cloth), .stopped = stopped};
 }
 
 // One line a case, the same in every build, so that two builds' tables can be laid side by side.
 void printEndings(const std::vector<Ending>& endings, bool crossings) {
     std::size_t widest = 4;
     for (const Ending& ending : endings) widest = std::max(widest, ending.label.size());
-    std::printf("\n%-*s  ms/step  worst ms  fastest cm/s  crossings  in body  widest stitch  stretch  state\n", static_cast<int>(widest), "case");
+    std::printf("\n%-*s  ms/step  worst ms  fastest cm/s  crossings  at start  in body  widest stitch  stretch  state\n", static_cast<int>(widest), "case");
     for (const Ending& ending : endings) {
         const std::string crossed = crossings ? std::to_string(ending.look.crossings) : std::string("-");
-        std::printf("%-*s  %7.1f  %8.1f  %12.2f  %9s  %7zu  %13.2f  %6.1f%%  %s%s\n", static_cast<int>(widest), ending.label.c_str(), ending.average, ending.slowest,
-                    ending.fastest, crossed.c_str(), ending.look.inBody, ending.look.widestStitch, 100.0 * ending.look.stretch, ending.state.c_str(),
+        const std::string atStart = crossings ? std::to_string(ending.arrangedCrossings) : std::string("-");
+        std::printf("%-*s  %7.1f  %8.1f  %12.2f  %9s  %8s  %7zu  %13.2f  %6.1f%%  %s%s\n", static_cast<int>(widest), ending.label.c_str(), ending.average, ending.slowest,
+                    ending.fastest, crossed.c_str(), atStart.c_str(), ending.look.inBody, ending.look.widestStitch, 100.0 * ending.look.stretch, ending.state.c_str(),
                     ending.stopped ? ", stopped: over the budget" : "");
     }
 }
