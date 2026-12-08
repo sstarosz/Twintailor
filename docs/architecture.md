@@ -12,7 +12,7 @@ is a new choice.
 | Folder | Holds | May use |
 | --- | --- | --- |
 | `libs/core/` | The document (parameters, panels, operations, seams, the avatar, the measurements of it), formulas, evaluation to 2D outlines, files, and what every library shares: the vector maths (`core/Math.h`) and finding one of many (`core/Find.h`) | the standard library; to put a saved file on the disk, the system ([decision 0046](decisions/0046-a-saved-file-is-whole-and-on-the-disk.md)) |
-| `libs/sim/` | Meshing, arrangement in space, bodies (an avatar's file read in its unit and axes), measuring round them and along their skin (`Measure`, `MeasureAlong`), the cloth solver, the garment as OBJ text | `core`, CDT |
+| `libs/sim/` | Meshing, arrangement in space, bodies (an avatar's file read in its unit and axes), measuring round them and along their skin (`Measure`), the cloth solver, the garment as OBJ text | `core`, CDT |
 | `libs/session/` | One document being edited and everything worked out from it: `Commands` (what can be done to it, each kind in a header and source of its own), `Editor` (changes, refusals, undo, redo), `Simulation` (the cloth's thread), `Session` (mesh, arrangement, body, cloth kept in step), `Drafting` (what a gesture on the table or in the 3D view changes, what is selected, and the tool and selection mode in use, from `Tools`), `TableGizmo` (the table's gizmo), `TableCorners`, `TableEdges` and `TableSeams` (the corners, edges and seams as they lie on the table, and which a click or a box takes), `TablePanels` (whether a box takes a panel), `MeasureCommands` (the measurements of the body: made, placed again, renamed, removed), `Lengths` (an outline's lengths and the formulas that set them), `Offers` (the operations a panel can be given from a list), `Locks`, `Samples`, `Autosave` (the recovery copy of unsaved work), `CrashReport` (the log of what is done, and the report of a run that crashed), `CrashDump` (the dump a crash writes), `FrameTimes` (what the window's frames take, for View > Frame times) | `core`, `sim` |
 | `libs/render/` | The 3D view's drawing with Vulkan through Vulkan-Hpp (`vk::raii`, loaded at run time, no VMA): `Scene` is plain data, `View` (from `OrbitCamera`) says how a picture of one size sees it, and `Renderer` draws the two, with what is in front, into a picture (tests) or a window's `Swapchain`; `sceneOf` turns a session into a scene (its `labels` are words, such as a tape's length, that `Labels` draws flat to the screen in front of it); `Picking` finds what is under the mouse, `Gizmo` is the move, rotate and scale gizmo. Built when the Vulkan SDK is found; its tests skip where there is no Vulkan | `session`, Vulkan headers |
 | `libs/ui/` | The window's parts (Qt 6 Widgets), laid out as Maya is: `MainWindow` owns the session and decides; `Shelf`, `Outliner`, `ParametersPanel`, `AttributeEditor`, `TableView`, `SpaceView` only show and report; `run` is the program as it runs ([decision 0039](decisions/0039-the-window-is-a-library.md)). Built when Qt 6 and the Vulkan SDK are found | `session`, `render`, Qt 6 Widgets |
@@ -29,13 +29,28 @@ Never make `core` depend on anything, never put drawing in `core`, `sim` or
 
 Each library has `include/twintailor/<library>/` (its public headers, the
 only ones other code may include), `src/` (sources and private headers) and
-`tests/` (one test file per source file: `src/Editor.cpp` is tested by
-`tests/EditorTests.cpp`). Implementation details stay in `src/` or in the
-`.cpp`, never under `include/`. CMake makes a library with
+`tests/`. Implementation details stay in `src/` or in the `.cpp`, never under
+`include/`. CMake makes a library with
 `twintailor_library()` from `cmake/Twintailor.cmake`, as
 `twintailor::<library>`; its unit tests with `twintailor_unit_tests()`. `ui`
 has no `tests/`: its tests run the whole window on the project's avatar, so
 they are in `tests/integration/`.
+
+**One header, one source, one test file**
+([decision 0075](decisions/0075-one-header-one-source-one-test-file.md)):
+
+- `Editor.h` is compiled by `src/Editor.cpp` alone and tested by
+  `tests/EditorTests.cpp` alone. There is no `EditorUndo.cpp` beside them.
+- A long source stays one file, with a comment over each part. If it does two
+  jobs, they become two headers, each with its source and its tests.
+- A header with nothing to compile has no source. A source whose tests need
+  files has them in `tests/integration/`, under the same name
+  (`AutosaveTests.cpp`).
+- A private header may declare what another header's source gives its own
+  library only (`core/src/internal/FieldAccess.h`, compiled in `Fields.cpp`).
+  It brings no source and no test file of its own.
+- The window is the exception for tests: all of `ui` is tested through the
+  whole window, in `tests/integration/QtWindowTests.cpp`.
 
 ## How data flows
 

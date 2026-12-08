@@ -1,4 +1,4 @@
-// Unit tests of FileWrite.cpp and FileRead.cpp: documents written as text and
+// Unit tests of File.cpp: documents written as text and
 // read back.
 
 #include <algorithm>

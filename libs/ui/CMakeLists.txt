@@ -17,9 +17,6 @@ twintailor_library(ui
     SOURCES
         src/Application.cpp
         src/AttributeEditor.cpp
-        src/AttributeEditorDragging.cpp
-        src/AttributeEditorLayers.cpp
-        src/AttributeEditorSeams.cpp
         src/AvatarDialog.cpp
         src/Icons.cpp
         src/LengthCard.cpp
@@ -27,12 +24,6 @@ twintailor_library(ui
         src/PleatsCard.cpp
         src/Lists.cpp
         src/MainWindow.cpp
-        src/MainWindowAvatar.cpp
-        src/MainWindowFiles.cpp
-        src/MainWindowMenus.cpp
-        src/MainWindowRecovery.cpp
-        src/MainWindowTyping.cpp
-        src/MainWindowWiring.cpp
         src/Outliner.cpp
         src/ParametersPanel.cpp
         src/Run.cpp
@@ -40,11 +31,6 @@ twintailor_library(ui
         src/Shelf.cpp
         src/SpaceView.cpp
         src/TableView.cpp
-        src/TableViewChoosing.cpp
-        src/TableViewLengths.cpp
-        src/TableViewMouse.cpp
-        src/TableViewPainting.cpp
-        src/TableViewTools.cpp
         src/Theme.cpp
         src/ValueField.cpp
         src/Version.cpp

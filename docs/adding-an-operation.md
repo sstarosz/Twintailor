@@ -21,7 +21,7 @@ on an existing struct is usually better than a new struct.
    `DocumentTests.cpp` (it survives a copy) and `FileTests.cpp` (it
    survives save and open, with a text of its own).
 6. If it has a tool: a gesture struct in `session/Drafting.h`, handled in
-   `Drafting::on(...)` in the `libs/session/src/Drafting*.cpp` of its kind
-   (with a test in that file's tests), reported by `TableView`, with an icon, a
+   `Drafting::on(...)` in `libs/session/src/Drafting.cpp`
+   (with a test in `DraftingTests.cpp`), reported by `TableView`, with an icon, a
    hint and a shelf entry (`Shelf.cpp`). If it
    can be added from a list, an entry in `session/Offers`.

@@ -126,7 +126,7 @@ function(twintailor_library name)
     twintailor_warnings(twintailor_${name})
 endfunction()
 
-# The unit tests of a library: one test file per source file, all in one
+# The unit tests of a library: one test file per header, all in one
 # program, each test case its own CTest test, labelled "unit".
 #
 #   twintailor_unit_tests(core SOURCES ExprTests.cpp ...)

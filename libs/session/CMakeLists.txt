@@ -11,11 +11,6 @@ twintailor_library(session
         src/CrashDump.cpp
         src/CrashReport.cpp
         src/Drafting.cpp
-        src/DraftingDrags.cpp
-        src/DraftingLengths.cpp
-        src/DraftingPanels.cpp
-        src/DraftingSelection.cpp
-        src/DraftingTools.cpp
         src/Drags.cpp
         src/Drapes.cpp
         src/DrawingCommands.cpp
@@ -33,9 +28,6 @@ twintailor_library(session
         src/Samples.cpp
         src/SeamCommands.cpp
         src/Session.cpp
-        src/SessionCloth.cpp
-        src/SessionFile.cpp
-        src/SessionScene.cpp
         src/SettingCommands.cpp
         src/Simulation.cpp
         src/Symmetry.cpp

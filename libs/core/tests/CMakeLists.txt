@@ -1,5 +1,4 @@
-# One test file per source file of the library; writing a file and reading it
-# are tested together, in FileTests.cpp.
+# One test file per header of the library.
 twintailor_unit_tests(core SOURCES
     CurvesTests.cpp
     DocumentTests.cpp

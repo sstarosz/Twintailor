@@ -226,7 +226,7 @@ private:
         Carried,   // moved through space, or brought back: it comes with its drape
     };
 
-    // The step (ClothStep.cpp).
+    // The step.
     // How far the cloth keeps from the floor, and from the body where nothing is pressed under it:
     // Behaviour::fromBody, or half its thickness if that is more.
     double fromBody() const { return std::max(behaviour_.fromBody, thickness_ / 2.0); }
@@ -250,11 +250,11 @@ private:
     // `give`: the ties' compliance over the sub-step squared; `faces`: what their `hidden` indexes.
     void solve(const std::vector<Tie>& ties, const std::vector<Hidden>& faces, double give);
 
-    // Cloth against cloth (ClothAgainstCloth.cpp).
+    // Cloth against cloth.
     void findAlone();
     void findClosePairs(double fastestNow);
 
-    // The seams (ClothSeams.cpp).
+    // The seams.
     double gapOf(const Thread& thread) const;  // how far apart the two it sews are
     void checkTheSeams();
     void sewAgain();             // some threads are to be drawn in: sewing begins again
