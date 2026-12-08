@@ -25,7 +25,7 @@ constexpr double leansAtAFold = 0.05;
 constexpr double togetherAtASeam = 0.02;
 
 // How firmly the two folds of a pleat fitted to the hips are pressed, as Crease::hold says it.
-constexpr double pressedFoldHold = 1.0;
+constexpr double pressedFoldHold = 0.5;
 
 // Whether each of a point's numbers is one.
 bool somewhere(const Vec3& point) { return std::isfinite(point.x) && std::isfinite(point.y) && std::isfinite(point.z); }

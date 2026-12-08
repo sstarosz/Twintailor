@@ -28,6 +28,7 @@ constexpr double topSpeed = 600.0;    // cm per second: nothing moves faster tha
 constexpr double restingWithin = 0.05;  // cm: resting cloth comes no further than this inside its distance from the body
 constexpr int mostWaysOut = 32;         // tries to bring a particle from deep inside the body out of it
 constexpr double mostInOrderPerPass = 0.05;  // cm: how far a layer found out of its order is brought back in one correction
+constexpr double foldedRightBack = 2.6;  // radians: a crease turned further than this is folded right back
 constexpr double mostTurnPerPass = 0.1;  // radians: how far a crease turns its two sides in one correction, so that a fold closes over a few
 
 // A point put at least `distance` out of the body: straight out, and again where one way out leads only part of
@@ -95,9 +96,13 @@ void Cloth::solve(const std::vector<Hinge>& hinges) {
         const double u3 = dot(p3 - p1, edge) / (along * along), u4 = dot(p4 - p1, edge) / (along * along);
         const std::array<Vec3, 4> push{g3 * (u3 - 1.0) + g4 * (u4 - 1.0), g3 * -u3 + g4 * -u4, g3, g4};
         const std::array<uint32_t, 4> who{hinge.a, hinge.b, hinge.left, hinge.right};
-        double whole = hinge.give;
+        // Cloth folded right back cannot turn further: its two sides would go through each other. Past its angle
+        // such a fold does not give, however lightly it is pressed.
+        const bool through = std::abs(hinge.turn) > foldedRightBack && std::abs(turned) > std::abs(hinge.turn);
+        const double give = through ? 0.0 : hinge.give;
+        double whole = give;
         for (std::size_t k = 0; k < 4; ++k) whole += lightness_[who[k]] * dot(push[k], push[k]);
-        if (whole <= hinge.give || whole < 1e-12) continue;
+        if (whole <= give || whole < 1e-12) continue;
         // A turn is put right by moving the far corners about the side. Where they cannot move, as at pins, only
         // an end of the side does, by far more than the turn: no particle moves further than the far corners
         // would for the most a pass turns.
