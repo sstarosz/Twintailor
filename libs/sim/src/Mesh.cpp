@@ -123,10 +123,21 @@ Vec2 acrossAtTheEnd(const std::array<Vec2, 3>& line) {
     return leftOf(normalized(length(last) > 1e-9 ? last : line[2] - line[0]));
 }
 
-// How far beside a pleat's folds their lines of particles more run: as round as the pleat's folds are, and no
-// more than a quarter of the way from a fold to the pleat's next line.
+// How many pieces of a round fold, from the pleated edge, are sharp: a seam there presses the fold flat.
+constexpr std::size_t sharpPieces = 2;
+
+// cm: a fold is no less round than this. Lines of particles nearer the fold than that are sides too short for the
+// cloth to keep.
+constexpr double leastRound = 0.25;
+
+// How far beside a pleat's folds their lines of particles more run: as round as the pleat's folds are and no less
+// than the least, but no more than a quarter of the way from a fold to the pleat's next line. 0, a sharp fold, where
+// none is asked or the pleat has no room for the least.
 double roundOf(const Pleat& pleat, const PleatLines& lines) {
-    return std::min({pleat.round, 0.25 * length(lines.inner[1] - lines.fold[1]), 0.25 * length(lines.inner[2] - lines.fold[2])});
+    if (pleat.round <= 0.0) return 0.0;
+    double room = std::max(pleat.round, leastRound);
+    for (std::size_t at = 0; at < 3; ++at) room = std::min(room, 0.25 * length(lines.inner[at] - lines.fold[at]));
+    return room < leastRound ? 0.0 : room;
 }
 
 // Where the two lines beside a pleat's fold, `round` to its left and to its right, meet the outline at the fold's
@@ -581,24 +592,35 @@ PanelMesh meshPanel(PanelId panel, const Pattern& pattern, const Outline& outlin
             };
             if (onTheOutline(line[0], line[1]) || onTheOutline(line[1], line[2])) continue;
             const bool hip = length(line[1] - line[0]) > 0.3 * d && length(line[2] - line[1]) > 0.3 * d;
+            const std::size_t firstOfTheFold = folds.size();
             lay(*from, hip ? std::vector{line[1]} : std::vector<Vec2>{}, *to);
-            // Beside a fold, a line more to either side: from the fold's own particle at the pleated edge, where a
-            // seam presses it flat, out to the fold's round within three particles' distance, and on to the far end.
+            // Beside a fold, a line more to either side. Near the pleated edge, where a seam presses the fold flat,
+            // the fold is sharp: the lines start at its own particle `sharpPieces` down, come out to the fold's round
+            // beside its next particle, and run on to the far end. The fold is round from that particle on: its own
+            // pieces from there, and those of the lines beside it. A fold too short for that is sharp all the way.
             if (i == 2) continue;
+            const std::size_t endOfTheFold = folds.size(), comesOut = sharpPieces + 1;
             const double round = roundOf(pattern.pleats[k], lines);
             const std::optional<std::array<OutlinePoint, 2>> beside = besideAtTheEnd(pattern, line, round);
-            if (!beside) continue;
-            const Vec2 upper = line[hip ? 1 : 2] - line[0], down = normalized(upper);
+            if (!beside || endOfTheFold - firstOfTheFold < comesOut + 2) continue;
+            const std::size_t toTheHip = hip ? piecesOf(length(line[1] - line[0]), d) : endOfTheFold - firstOfTheFold;
+            const Vec2 across = hip && comesOut < toTheHip ? leftOf(normalized(line[1] - line[0])) : acrossAtTheEnd(line);
+            const uint32_t sharpTo = folds[firstOfTheFold + sharpPieces - 1].b;
+            const Vec2 roundFrom = mesh.points[folds[firstOfTheFold + comesOut - 1].b];
+            bool laid = false;
             for (std::size_t side = 0; side < 2; ++side) {
                 const double out = side == 0 ? round : -round;
                 const std::optional<uint32_t> end = outlineParticle((*beside)[side].position);
                 if (!end || *end == *to || *end == *from) continue;
-                std::vector<Vec2> through{line[0] + down * std::min(3.0 * d, length(upper) / 2.0) + leftOf(down) * out};
-                if (hip) through.push_back(line[1] + acrossAtTheEnd(line) * out);
+                std::vector<Vec2> through{roundFrom + across * out};
+                if (hip && comesOut < toTheHip) through.push_back(line[1] + acrossAtTheEnd(line) * out);
                 const std::size_t first = folds.size();
-                lay(*from, through, *end);
-                for (std::size_t s = first; s < folds.size(); ++s) mesh.besideFolds.push_back({folds[s].a, folds[s].b, static_cast<uint32_t>(2 * k + i)});
+                lay(sharpTo, through, *end);
+                for (std::size_t s = first + 1; s < folds.size(); ++s) mesh.roundFolds.push_back({folds[s].a, folds[s].b, static_cast<uint32_t>(2 * k + i)});
+                laid = true;
             }
+            if (laid)
+                for (std::size_t s = firstOfTheFold + comesOut; s < endOfTheFold; ++s) mesh.roundFolds.push_back({folds[s].a, folds[s].b, static_cast<uint32_t>(2 * k + i)});
         }
     }
     // Then particles along each crease's line, from one end to the other, its pieces kept as sides of

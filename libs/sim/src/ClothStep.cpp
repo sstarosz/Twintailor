@@ -99,7 +99,10 @@ void Cloth::solve(const std::vector<Hinge>& hinges) {
         // Cloth folded right back cannot turn further: its two sides would go through each other. Past its angle
         // such a fold does not give, however lightly it is pressed.
         const bool through = std::abs(hinge.turn) > foldedRightBack && std::abs(turned) > std::abs(hinge.turn);
-        const double give = through ? 0.0 : hinge.give;
+        // Nor does a line of a round fold turn the other way, or more than twice as far as it is to: the cloth
+        // goes round the fold on its outside, and the layers it joins keep their sides.
+        const bool outOfRound = hinge.round && (turned * hinge.turn < 0.0 || std::abs(turned) > 2.0 * std::abs(hinge.turn));
+        const double give = through || outOfRound ? 0.0 : hinge.give;
         double whole = give;
         for (std::size_t k = 0; k < 4; ++k) whole += lightness_[who[k]] * dot(push[k], push[k]);
         if (whole <= give || whole < 1e-12) continue;

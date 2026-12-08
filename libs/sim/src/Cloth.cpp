@@ -79,21 +79,24 @@ Cloth::Cloth(const ClothMesh& mesh, const Placement& start, Behaviour behaviour)
         // right back to the back of the cloth, and its inner fold, turned right back to the front.
         std::vector<CreaseLine> lines = panel.creases;
         std::vector<double> apart(lines.size(), panel.layerGap);  // how far apart the layers each line folds lie
+        std::vector<bool> round(lines.size(), false);             // whether each is a line of a round fold
         std::map<std::pair<uint32_t, uint32_t>, std::size_t> creased;
         for (const sim::Hinge& hinge : panel.hinges) creased.emplace(std::minmax(hinge.a, hinge.b), hinge.crease);
         for (std::size_t k = 0; k < panel.pleats.size(); ++k) {
             const Pleat& pleat = panel.pleats[k];
             const std::size_t visible = lines.size(), inner = visible + 1;
-            // A fold with a line beside it to either side turns the cloth a third of the way at each of the three.
-            const auto turnOf = [&](std::size_t fold) {
-                return std::ranges::any_of(panel.besideFolds, [&](const sim::Hinge& side) { return side.crease == 2 * k + fold; }) ? 60.0 : 180.0;
-            };
-            lines.push_back({pleat.start, pleat.farStart, -turnOf(0), -turnOf(0), pressedFoldHold, false});
-            lines.push_back({pleat.start, pleat.farStart, turnOf(1), turnOf(1), pressedFoldHold, false});
-            // Turned at three lines the cloth goes round the fold, and its layers stand apart by that alone.
-            for (const std::size_t fold : {0U, 1U}) apart.push_back(turnOf(fold) < 180.0 ? 0.0 : pressedLayer(panel.thickness));
-            for (const sim::Hinge& side : panel.besideFolds)
-                if (side.crease / 2 == k) creased.emplace(std::minmax(side.a, side.b), visible + side.crease % 2);
+            lines.push_back({pleat.start, pleat.farStart, -180.0, -180.0, pressedFoldHold, false});
+            lines.push_back({pleat.start, pleat.farStart, 180.0, 180.0, pressedFoldHold, false});
+            apart.insert(apart.end(), 2, pressedLayer(panel.thickness));
+            round.insert(round.end(), 2, false);
+            // Where a fold is round the cloth is turned a third of the way at each of its three lines; it goes
+            // round the fold, and its layers stand apart by that alone.
+            lines.push_back({pleat.start, pleat.farStart, -60.0, -60.0, pressedFoldHold, false});
+            lines.push_back({pleat.start, pleat.farStart, 60.0, 60.0, pressedFoldHold, false});
+            apart.insert(apart.end(), 2, 0.0);
+            round.insert(round.end(), 2, true);
+            for (const sim::Hinge& side : panel.roundFolds)
+                if (side.crease / 2 == k) creased.emplace(std::minmax(side.a, side.b), visible + 2 + side.crease % 2);
             for (const std::array<uint32_t, 3>& t : panel.triangles)
                 for (int i = 0; i < 3; ++i) {
                     const uint32_t from = t[i], to = t[(i + 1) % 3];
@@ -134,7 +137,7 @@ Cloth::Cloth(const ClothMesh& mesh, const Placement& start, Behaviour behaviour)
                         const double whole = std::abs(radians(turned));
                         const double leans = 2.0 * std::atan2(apart[crease->second] / 2.0 * std::sin(whole / 2.0), std::max(stands, 1e-9));
                         double turn = std::copysign(std::max(whole - leans, 0.0), turned);
-                        hinges_.push_back({first + along[0], first + along[1], first + along[2], first + far, turn, line.hold});
+                        hinges_.push_back({first + along[0], first + along[1], first + along[2], first + far, turn, line.hold, 0.0, round[crease->second]});
                     } else {
                         link(folds_, seen->second, far);
                     }
@@ -173,9 +176,17 @@ Cloth::Cloth(const ClothMesh& mesh, const Placement& start, Behaviour behaviour)
     checkTheSeams();
     findAlone();
     if (!edges_.empty()) {
+        // Not the short sides at the lines beside a round fold: they say nothing of how far apart the cloth's
+        // particles are.
+        std::vector<bool> besideAFold(at_.size(), false);
+        for (std::size_t p = 0; p < mesh.panels.size(); ++p)
+            if (firstOf_[p] != none)
+                for (const sim::Hinge& side : mesh.panels[p].roundFolds) besideAFold[firstOf_[p] + side.a] = besideAFold[firstOf_[p] + side.b] = true;
         std::vector<double> lengths;
         lengths.reserve(edges_.size());
-        for (const Link& edge : edges_) lengths.push_back(edge.rest);
+        for (const Link& edge : edges_)
+            if (!besideAFold[edge.a] && !besideAFold[edge.b]) lengths.push_back(edge.rest);
+        if (lengths.empty()) lengths.push_back(edges_.front().rest);
         const auto median = lengths.begin() + std::ssize(lengths) / 2;
         std::ranges::nth_element(lengths, median);
         apart_ = 0.6 * *median + thickerThanHeld();
@@ -296,7 +307,8 @@ void Cloth::tackPressedPleats(const ClothMesh& mesh) {
             if (fold.size() < 2) continue;
             // Two layers behind, and half a layer to spare: the layers between are kept apart no less than that,
             // and the tack does not hold them tighter than they lie where the cloth curves.
-            const double behind = 2.5 * pressedLayer(mesh.panels[p].thickness);
+            // A round fold stands out over its layers by the round it goes: its own line is that much further off.
+            const double behind = 2.5 * pressedLayer(mesh.panels[p].thickness) + pleat.round;
             for (const OnLine& on : laidOn) {
                 if (on.down > hipDown + onALine) continue;
                 const auto after = std::ranges::lower_bound(fold, on.down, {}, &OnLine::down);
