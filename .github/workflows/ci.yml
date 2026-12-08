@@ -71,19 +71,40 @@ jobs:
           key: vcpkg-${{ runner.os }}-${{ hashFiles('vcpkg.json') }}
           restore-keys: vcpkg-${{ runner.os }}-
 
+      # Qt is kept in GitHub's cache and aqtinstall runs only when the cache
+      # misses: install-qt-action set up Python and pip-installed aqtinstall
+      # from git before it even looked in its cache, about a minute on every
+      # run. Only qtbase is installed: Core, Widgets, Test and windeployqt are
+      # all in it. Change the key with the version, the archives or aqtinstall.
+      #
       # aqtinstall 3.3.0, the latest release, cannot read Qt 6.11+ on Windows
       # (Qt changed its repository's layout), so a commit of its main branch
-      # that can is used. Back to the default once aqtinstall releases it:
+      # that can is used. Back to a release once aqtinstall makes one:
       # https://github.com/jurplel/install-qt-action/issues/374
-      - name: Install Qt 6.12
-        uses: jurplel/install-qt-action@b344308e4483fc892e0d27b3cd1b173ebdd95f06 # v4.5.0
+      - name: Restore Qt 6.12
+        id: qt
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
-          aqtsource: git+https://github.com/miurahr/aqtinstall.git@076e1659807d0b362a3ed684d54c2e9c775eb9c7
-          version: 6.12.0
-          host: windows
-          target: desktop
-          arch: win64_msvc2022_64
-          cache: true
+          path: ${{ runner.temp }}\Qt
+          key: qt-${{ runner.os }}-6.12.0-win64_msvc2022_64-qtbase-aqt076e165
+
+      - name: Install Qt 6.12
+        if: steps.qt.outputs.cache-hit != 'true'
+        shell: pwsh
+        run: |
+          python -m pip install --disable-pip-version-check "git+https://github.com/miurahr/aqtinstall.git@076e1659807d0b362a3ed684d54c2e9c775eb9c7"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -m aqt install-qt windows desktop 6.12.0 win64_msvc2022_64 --outputdir "$env:RUNNER_TEMP\Qt" --archives qtbase
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Put Qt 6.12 on the path
+        shell: pwsh
+        run: |
+          $qt = "$env:RUNNER_TEMP\Qt\6.12.0\msvc2022_64"
+          if (-not (Test-Path "$qt\bin\Qt6Core.dll")) { throw "Qt is not in $qt" }
+          "QT_ROOT_DIR=$qt" >> $env:GITHUB_ENV
+          "QT_PLUGIN_PATH=$qt\plugins" >> $env:GITHUB_ENV
+          "$qt\bin" >> $env:GITHUB_PATH
 
       - name: Install the Vulkan SDK
         uses: jakoch/install-vulkan-sdk-action@7fe84289ddbf750f7eff9f8e4588e600e1dd06c8 # v1.8.1
@@ -182,15 +203,30 @@ jobs:
 
       # The same Qt and the same aqtinstall commit as the build job above; see
       # the note there.
-      - name: Install Qt 6.12
-        uses: jurplel/install-qt-action@b344308e4483fc892e0d27b3cd1b173ebdd95f06 # v4.5.0
+      - name: Restore Qt 6.12
+        id: qt
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
-          aqtsource: git+https://github.com/miurahr/aqtinstall.git@076e1659807d0b362a3ed684d54c2e9c775eb9c7
-          version: 6.12.0
-          host: windows
-          target: desktop
-          arch: win64_msvc2022_64
-          cache: true
+          path: ${{ runner.temp }}\Qt
+          key: qt-${{ runner.os }}-6.12.0-win64_msvc2022_64-qtbase-aqt076e165
+
+      - name: Install Qt 6.12
+        if: steps.qt.outputs.cache-hit != 'true'
+        shell: pwsh
+        run: |
+          python -m pip install --disable-pip-version-check "git+https://github.com/miurahr/aqtinstall.git@076e1659807d0b362a3ed684d54c2e9c775eb9c7"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -m aqt install-qt windows desktop 6.12.0 win64_msvc2022_64 --outputdir "$env:RUNNER_TEMP\Qt" --archives qtbase
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Put Qt 6.12 on the path
+        shell: pwsh
+        run: |
+          $qt = "$env:RUNNER_TEMP\Qt\6.12.0\msvc2022_64"
+          if (-not (Test-Path "$qt\bin\Qt6Core.dll")) { throw "Qt is not in $qt" }
+          "QT_ROOT_DIR=$qt" >> $env:GITHUB_ENV
+          "QT_PLUGIN_PATH=$qt\plugins" >> $env:GITHUB_ENV
+          "$qt\bin" >> $env:GITHUB_PATH
 
       - name: Install the Vulkan SDK
         uses: jakoch/install-vulkan-sdk-action@7fe84289ddbf750f7eff9f8e4588e600e1dd06c8 # v1.8.1
@@ -244,15 +280,30 @@ jobs:
 
       # The same Qt and the same aqtinstall commit as the build job above; see
       # the note there.
-      - name: Install Qt 6.12
-        uses: jurplel/install-qt-action@b344308e4483fc892e0d27b3cd1b173ebdd95f06 # v4.5.0
+      - name: Restore Qt 6.12
+        id: qt
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
-          aqtsource: git+https://github.com/miurahr/aqtinstall.git@076e1659807d0b362a3ed684d54c2e9c775eb9c7
-          version: 6.12.0
-          host: windows
-          target: desktop
-          arch: win64_msvc2022_64
-          cache: true
+          path: ${{ runner.temp }}\Qt
+          key: qt-${{ runner.os }}-6.12.0-win64_msvc2022_64-qtbase-aqt076e165
+
+      - name: Install Qt 6.12
+        if: steps.qt.outputs.cache-hit != 'true'
+        shell: pwsh
+        run: |
+          python -m pip install --disable-pip-version-check "git+https://github.com/miurahr/aqtinstall.git@076e1659807d0b362a3ed684d54c2e9c775eb9c7"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -m aqt install-qt windows desktop 6.12.0 win64_msvc2022_64 --outputdir "$env:RUNNER_TEMP\Qt" --archives qtbase
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Put Qt 6.12 on the path
+        shell: pwsh
+        run: |
+          $qt = "$env:RUNNER_TEMP\Qt\6.12.0\msvc2022_64"
+          if (-not (Test-Path "$qt\bin\Qt6Core.dll")) { throw "Qt is not in $qt" }
+          "QT_ROOT_DIR=$qt" >> $env:GITHUB_ENV
+          "QT_PLUGIN_PATH=$qt\plugins" >> $env:GITHUB_ENV
+          "$qt\bin" >> $env:GITHUB_PATH
 
       - name: Install the Vulkan SDK
         uses: jakoch/install-vulkan-sdk-action@7fe84289ddbf750f7eff9f8e4588e600e1dd06c8 # v1.8.1
