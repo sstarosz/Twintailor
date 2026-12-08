@@ -67,6 +67,8 @@ struct Request {
     std::string csv;  // a file the lines are also written to, if named
     std::string obj;  // a folder each case's last drape is written to, if named
     std::size_t movers = 0;  // how many of the particles that moved most in the last step are listed
+    std::string parameter;  // a parameter of the garment, by the name the window shows, given each of `values` in turn
+    std::vector<std::optional<double>> values{std::nullopt};
 };
 
 // A garment to drape: its document, the body it is draped on and the panels its scene leaves out.
@@ -103,6 +105,7 @@ void printUse() {
         "  --quiet             print only the table of how each case ended\n"
         "  --csv file          also write every line to a CSV file\n"
         "  --obj folder        write each case's last drape as an OBJ file\n"
+        "  --set name=a,b      give the garment's parameter of that name each value, one case each\n"
         "  --movers N          list the N particles that moved most in the last step, and where they are\n",
         session::samples().size());
 }
@@ -125,7 +128,13 @@ std::optional<Request> requestFrom(int argc, char** argv) {
         else if (arg == "--quiet") request.quiet = true;
         else if (arg == "--csv") request.csv = value();
         else if (arg == "--obj") request.obj = value();
-        else if (arg == "--movers") request.movers = static_cast<std::size_t>(std::stoul(std::string(value())));
+        else if (arg == "--set") {
+            const std::string_view named = value();
+            const std::size_t equals = named.find('=');
+            if (equals == std::string_view::npos) throw std::invalid_argument("--set needs name=value, as in --set hip_line=0,14.");
+            request.parameter = named.substr(0, equals);
+            request.values = optionalsOf(numbersIn(named.substr(equals + 1)));
+        } else if (arg == "--movers") request.movers = static_cast<std::size_t>(std::stoul(std::string(value())));
         else if (arg.starts_with("--")) throw std::invalid_argument("There is no option " + std::string(arg) + "; --help lists them.");
         else if (arg == "all")
             for (std::size_t n = 1; n <= session::samples().size(); ++n) request.garments.push_back(std::to_string(n));
@@ -261,9 +270,22 @@ struct Ending {
     bool stopped = false;
 };
 
-// One garment at one particle distance and thickness, for as long as asked or the budget allows.
-Ending drape(const Request& request, Garment garment, std::optional<double> particles, std::optional<double> thickness, Csv& csv) {
+// One garment at one particle distance, thickness and value of the parameter that is set, for as long as asked or the budget allows.
+Ending drape(const Request& request, Garment garment, std::optional<double> particles, std::optional<double> thickness, std::optional<double> value, Csv& csv) {
     std::string label = garment.name;
+    if (value) {
+        const std::vector<Param> all = garment.document.parameters();
+        const auto named = std::ranges::find_if(all, [&](Param parameter) { return garment.document.get(parameter).name == request.parameter; });
+        if (named == all.end()) {
+            std::string names;
+            for (const Param parameter : all) names += " " + garment.document.get(parameter).name;
+            throw std::invalid_argument(garment.name + " has no parameter " + request.parameter + ". It has:" + names);
+        }
+        garment.document.set(*named, Expr(*value));
+        std::array<char, 32> number{};
+        std::snprintf(number.data(), number.size(), "%g", *value);
+        label += ", " + request.parameter + " " + number.data();
+    }
     if (particles) {
         for (const PanelId panel : garment.document.panels()) garment.document.setParticleDistance(panel, *particles);
         label += ", particles " + std::to_string(*particles).substr(0, 4) + " cm";
@@ -379,7 +401,8 @@ int main(int argc, char** argv) {
                 return 2;
             }
             for (const std::optional<double> particles : request->particles)
-                for (const std::optional<double> thickness : request->thickness) endings.push_back(drape(*request, *garment, particles, thickness, csv));
+                for (const std::optional<double> thickness : request->thickness)
+                    for (const std::optional<double> value : request->values) endings.push_back(drape(*request, *garment, particles, thickness, value, csv));
         }
         printEndings(endings, request->crossings);
         return 0;
