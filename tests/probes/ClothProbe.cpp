@@ -27,6 +27,7 @@
 #include <expected>
 #include <filesystem>
 #include <fstream>
+#include <map>
 #include <memory>
 #include <optional>
 #include <stdexcept>
@@ -67,6 +68,7 @@ struct Request {
     std::string csv;  // a file the lines are also written to, if named
     std::string obj;  // a folder each case's last drape is written to, if named
     std::size_t movers = 0;  // how many of the particles that moved most in the last step are listed
+    bool where = false;     // say where the cloth is through cloth at the end
     std::string parameter;  // a parameter of the garment, by the name the window shows, given each of `values` in turn
     std::vector<std::optional<double>> values{std::nullopt};
 };
@@ -106,6 +108,8 @@ void printUse() {
         "  --csv file          also write every line to a CSV file\n"
         "  --obj folder        write each case's last drape as an OBJ file\n"
         "  --set name=a,b      give the garment's parameter of that name each value, one case each\n"
+        "  --where             say where the cloth is through cloth at the end: by panels, and in pleated cloth\n"
+        "                      by how far from a pleat's lines and how far down from the pleated edge\n"
         "  --movers N          list the N particles that moved most in the last step, and where they are\n",
         session::samples().size());
 }
@@ -128,6 +132,7 @@ std::optional<Request> requestFrom(int argc, char** argv) {
         else if (arg == "--quiet") request.quiet = true;
         else if (arg == "--csv") request.csv = value();
         else if (arg == "--obj") request.obj = value();
+        else if (arg == "--where") request.where = true;
         else if (arg == "--set") {
             const std::string_view named = value();
             const std::size_t equals = named.find('=');
@@ -248,6 +253,134 @@ void printMovers(const sim::ClothMesh& mesh, const sim::Placement& before, const
     }
 }
 
+// How far a flat point is from the stretch from `a` to `b`.
+double fromStretch(Vec2 point, Vec2 a, Vec2 b) {
+    const Vec2 along = b - a;
+    const double whole = dot(along, along);
+    const double share = whole > 0.0 ? std::clamp(dot(point - a, along) / whole, 0.0, 1.0) : 0.0;
+    return length(point - (a + along * share));
+}
+
+// Where the cloth is through cloth: how many pairs of triangles between each two panels, and for pairs within a
+// pleated panel how far the nearer of the two is from a line of a pleat (its two folds and where it is laid on)
+// and how far down from the pleated edge, so that crossings at the folds, between the layers and at the sewn
+// edge can be told apart.
+void printWhere(const sim::ClothMesh& mesh, const sim::Placement& at, bool atACorner) {
+    const auto pairs = sim::testing::crossingPairs(mesh, at, atACorner);
+    std::map<std::pair<std::size_t, std::size_t>, std::size_t> byPanels;
+    constexpr std::array<double, 4> nearness{0.5, 1.5, 3.0, 1e9};  // cm from a pleat's line, up to
+    constexpr std::array<double, 5> depths{2.0, 6.0, 15.0, 30.0, 1e9};  // cm down from the pleated edge, up to
+    std::array<std::array<std::size_t, 5>, 4> table{};
+    std::size_t pleated = 0;
+    const auto middleOf = [&](const sim::testing::TriangleOf& of) {
+        const auto& t = mesh.panels[of.panel].triangles[of.triangle];
+        const auto& points = mesh.panels[of.panel].points;
+        return (points[t[0]] + points[t[1]] + points[t[2]]) * (1.0 / 3.0);
+    };
+    for (const auto& [one, other] : pairs) {
+        ++byPanels[std::minmax(one.panel, other.panel)];
+        if (one.panel != other.panel || mesh.panels[one.panel].pleats.empty()) continue;
+        ++pleated;
+        double nearest = 1e9, down = 1e9;
+        for (const sim::testing::TriangleOf& of : {one, other}) {
+            const Vec2 middle = middleOf(of);
+            for (const Pleat& pleat : mesh.panels[of.panel].pleats) {
+                const Vec2 halfway = (pleat.start + pleat.end) * 0.5, hipHalfway = (pleat.hipStart + pleat.hipEnd) * 0.5;
+                nearest = std::min({nearest, fromStretch(middle, pleat.start, pleat.hipStart), fromStretch(middle, pleat.hipStart, pleat.farStart),
+                                    fromStretch(middle, pleat.end, pleat.hipEnd), fromStretch(middle, pleat.hipEnd, pleat.farEnd),
+                                    fromStretch(middle, halfway, hipHalfway), fromStretch(middle, hipHalfway, pleat.farMiddle)});
+                const Vec2 edge = pleat.end - pleat.start;
+                if (length(edge) > 1e-9) down = std::min(down, std::abs(cross(edge, middle - pleat.start)) / length(edge));
+            }
+        }
+        const auto row = static_cast<std::size_t>(std::ranges::find_if(nearness, [&](double upTo) { return nearest <= upTo; }) - nearness.begin());
+        const auto column = static_cast<std::size_t>(std::ranges::find_if(depths, [&](double upTo) { return down <= upTo; }) - depths.begin());
+        ++table[row][column];
+    }
+    std::printf("  cloth through cloth, %zu pairs of triangles that share %s:\n", pairs.size(), atACorner ? "one corner" : "no corner");
+    for (const auto& [panels, count] : byPanels) std::printf("    panel %zu with panel %zu: %zu\n", panels.first, panels.second, count);
+    if (pleated == 0) return;
+    std::printf("    within pleated panels, by cm from a pleat's line (down) and cm below the pleated edge (across):\n");
+    std::printf("                 0-2    2-6   6-15  15-30    30+\n");
+    constexpr std::array<const char*, 4> rows{"0-0.5", "0.5-1.5", "1.5-3", "3+"};
+    for (std::size_t row = 0; row < table.size(); ++row)
+        std::printf("    %8s  %5zu  %5zu  %5zu  %5zu  %5zu\n", rows[row], table[row][0], table[row][1], table[row][2], table[row][3], table[row][4]);
+}
+
+// How the cloth is turned along the folds of its pleats: for every side of two triangles that lies on a pleat's
+// visible fold or inner fold, the angle between the two, in eight bands from a half turn one way to a half turn
+// the other. A fold is turned one way all along; sides turned the other way round are where the cloth has gone
+// through itself at the fold, which the count of crossings leaves out, as the two triangles share the side.
+void printFolds(const sim::ClothMesh& mesh, const sim::Placement& at) {
+    std::array<std::array<std::size_t, 8>, 2> bands{};  // the visible folds, the inner folds
+    for (std::size_t p = 0; p < mesh.panels.size(); ++p) {
+        const sim::PanelMesh& panel = mesh.panels[p];
+        if (panel.pleats.empty()) continue;
+        std::map<std::pair<uint32_t, uint32_t>, std::vector<uint32_t>> farCorners;
+        for (const auto& t : panel.triangles)
+            for (int k = 0; k < 3; ++k) farCorners[std::minmax(t[k], t[(k + 1) % 3])].push_back(t[(k + 2) % 3]);
+        for (const auto& [side, far] : farCorners) {
+            if (far.size() != 2) continue;
+            const Vec2 a = panel.points[side.first], b = panel.points[side.second];
+            for (const Pleat& pleat : panel.pleats) {
+                const Vec2 halfway = (pleat.start + pleat.end) * 0.5, hipHalfway = (pleat.hipStart + pleat.hipEnd) * 0.5;
+                const Vec2 fold = pleat.foldAtStart ? pleat.start : pleat.end, hipFold = pleat.foldAtStart ? pleat.hipStart : pleat.hipEnd, farFold = pleat.foldAtStart ? pleat.farStart : pleat.farEnd;
+                const auto on = [&](Vec2 from, Vec2 hip, Vec2 farEnd) {
+                    constexpr double near = 1e-3;
+                    return std::min(fromStretch(a, from, hip), fromStretch(a, hip, farEnd)) < near && std::min(fromStretch(b, from, hip), fromStretch(b, hip, farEnd)) < near;
+                };
+                const bool visible = on(fold, hipFold, farFold), inner = !visible && on(halfway, hipHalfway, pleat.farMiddle);
+                if (!visible && !inner) continue;
+                // Looking along the side away from the pleated edge, the corner on the left and the one on the right.
+                const Vec2 edge = pleat.end - pleat.start;
+                const bool down = std::abs(cross(edge, b - pleat.start)) > std::abs(cross(edge, a - pleat.start));
+                const uint32_t from = down ? side.first : side.second, to = down ? side.second : side.first;
+                const bool firstOnLeft = cross(panel.points[to] - panel.points[from], panel.points[far[0]] - panel.points[from]) > 0.0;
+                const Vec3 p1 = at[p][from], p2 = at[p][to], left = at[p][far[firstOnLeft ? 0 : 1]], right = at[p][far[firstOnLeft ? 1 : 0]];
+                const Vec3 along = p2 - p1;
+                const Vec3 l = cross(along, left - p1), r = cross(p1 - p2, right - p2);
+                if (length(along) < 1e-9 || length(l) < 1e-12 || length(r) < 1e-12) continue;
+                const Vec3 ln = l * (1.0 / length(l)), rn = r * (1.0 / length(r));
+                double turned = std::atan2(dot(cross(rn, ln), along) / length(along), dot(rn, ln)) * 180.0 / 3.14159265358979323846;
+                if (!pleat.foldAtStart) turned = -turned;
+                ++bands[visible ? 0 : 1][std::min<std::size_t>(7, static_cast<std::size_t>((turned + 180.0) / 45.0))];
+                break;
+            }
+        }
+    }
+    std::printf("  the folds of the pleats, sides by how far the cloth is turned at them (degrees):\n");
+    std::printf("             -180..-135  ..-90  ..-45   ..0   ..45  ..90  ..135  ..180\n");
+    constexpr std::array<const char*, 2> rows{"visible", "inner"};
+    for (std::size_t row = 0; row < 2; ++row) {
+        std::printf("    %7s", rows[row]);
+        for (const std::size_t count : bands[row]) std::printf("  %6zu", count);
+        std::printf("\n");
+    }
+}
+
+// The sides of triangles that are stretched most, each with where it is in the pattern.
+void printStretched(const sim::ClothMesh& mesh, const sim::Placement& at) {
+    struct Side {
+        std::size_t panel;
+        Vec2 from, to;
+        double stretch;
+    };
+    std::vector<Side> sides;
+    for (std::size_t p = 0; p < mesh.panels.size(); ++p)
+        for (const auto& t : mesh.panels[p].triangles)
+            for (int k = 0; k < 3; ++k) {
+                const uint32_t a = t[k], b = t[(k + 1) % 3];
+                if (a > b) continue;
+                const Vec2 from = mesh.panels[p].points[a], to = mesh.panels[p].points[b];
+                sides.push_back({p, from, to, length(at[p][b] - at[p][a]) / std::max(length(to - from), 1e-9) - 1.0});
+            }
+    const std::size_t most = std::min<std::size_t>(6, sides.size());
+    std::ranges::partial_sort(sides, sides.begin() + static_cast<std::ptrdiff_t>(most), std::ranges::greater{}, &Side::stretch);
+    std::printf("  the sides stretched most:\n    panel  stretch   from, in the pattern (cm)   to\n");
+    for (std::size_t k = 0; k < most; ++k)
+        std::printf("    %5zu  %6.1f%%   %8.2f, %8.2f   %8.2f, %8.2f\n", sides[k].panel, 100.0 * sides[k].stretch, sides[k].from.x, sides[k].from.y, sides[k].to.x, sides[k].to.y);
+}
+
 struct Csv {
     std::ofstream out;
     void line(const std::string& label, double t, double average, double worst, const sim::Cloth& cloth, const Look& look, bool crossings) {
@@ -349,6 +482,10 @@ Ending drape(const Request& request, Garment garment, std::optional<double> part
     if (!request.quiet) std::printf("  %s: %.2f s of cloth in %.1f s, %.1f ms a step on average (%.0f steps a second; the screen wants 60), slowest %.1f ms%s\n", label.c_str(), cloth.time(),
                 millisecondsSince(drapeBegan) / 1000.0, average, 1000.0 / std::max(average, 1e-9), slowest, stopped ? "; stopped: over the budget" : "");
     if (request.crossings && look.lookedFor > 1000.0) std::printf("  (counting the crossings took %.1f s a line; --no-crossings leaves it out)\n", look.lookedFor / 1000.0);
+    if (request.where) printWhere(mesh, cloth.positions(), false);
+    if (request.where) printWhere(mesh, cloth.positions(), true);
+    if (request.where) printFolds(mesh, cloth.positions());
+    if (request.where) printStretched(mesh, cloth.positions());
     if (request.movers > 0 && stepsTaken > 0) printMovers(mesh, before, cloth.positions(), request.movers);
     if (!request.obj.empty()) {
         std::string file = label;

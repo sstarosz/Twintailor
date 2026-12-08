@@ -78,10 +78,17 @@ inline double worstStretch(const ClothMesh& mesh, const Placement& now) {
     return worst;
 }
 
-// How many pairs of the cloth's triangles pass through each other, a side of one through the other: none when no
+// A triangle of a panel of the mesh.
+struct TriangleOf {
+    std::size_t panel = 0;
+    std::size_t triangle = 0;
+};
+
+// The pairs of the cloth's triangles that pass through each other, a side of one through the other: none when no
 // cloth has gone through cloth. Triangles that share a corner, or have corners sewn together, are passed over:
-// they meet there.
-inline std::size_t crossings(const ClothMesh& mesh, const Placement& now) {
+// they meet there. With `atACorner` only those that share one corner are looked at, the side of each across from
+// it through the other: cloth folded right back along a line of particles goes through itself there first.
+inline std::vector<std::pair<TriangleOf, TriangleOf>> crossingPairs(const ClothMesh& mesh, const Placement& now, bool atACorner = false) {
     // Each corner as one place of the cloth: points sewn together are one.
     std::map<std::pair<std::size_t, uint32_t>, std::pair<std::size_t, uint32_t>> joined;
     const auto placeOf = [&](std::pair<std::size_t, uint32_t> point) {
@@ -95,17 +102,20 @@ inline std::size_t crossings(const ClothMesh& mesh, const Placement& now) {
     struct Triangle {
         std::array<Vec3, 3> at;
         std::array<std::pair<std::size_t, uint32_t>, 3> place;
+        TriangleOf of;
     };
     std::vector<Triangle> all;
     double cell = 0.0;
     for (std::size_t p = 0; p < mesh.panels.size(); ++p)
-        for (const auto& t : mesh.panels[p].triangles) {
+        for (std::size_t n = 0; n < mesh.panels[p].triangles.size(); ++n) {
+            const auto& t = mesh.panels[p].triangles[n];
             Triangle triangle;
+            triangle.of = {p, n};
             for (int k = 0; k < 3; ++k) triangle.at[k] = now[p][t[k]], triangle.place[k] = placeOf({p, t[k]});
             for (int k = 0; k < 3; ++k) cell = std::max(cell, length(triangle.at[(k + 1) % 3] - triangle.at[k]));
             all.push_back(triangle);
         }
-    if (all.empty() || cell <= 0.0) return 0;
+    if (all.empty() || cell <= 0.0) return {};
     const auto through = [](Vec3 p, Vec3 q, const Triangle& t) {
         const Vec3 a = t.at[0], ab = t.at[1] - a, ac = t.at[2] - a, normal = cross(ab, ac);
         const double dp = dot(p - a, normal), dq = dot(q - a, normal);
@@ -129,15 +139,20 @@ inline std::size_t crossings(const ClothMesh& mesh, const Placement& now) {
         for (std::size_t m = 0; m < in.size(); ++m)
             for (std::size_t n = m + 1; n < in.size(); ++n) {
                 const Triangle &s = all[in[m]], &t = all[in[n]];
-                const bool meet = std::ranges::any_of(s.place, [&](const auto& place) { return std::ranges::contains(t.place, place); });
-                if (meet || crossing.contains(std::minmax(in[m], in[n]))) continue;
+                const auto shared = std::ranges::count_if(s.place, [&](const auto& place) { return std::ranges::contains(t.place, place); });
+                if (shared != (atACorner ? 1 : 0) || crossing.contains(std::minmax(in[m], in[n]))) continue;
                 bool crosses = false;
                 for (int k = 0; k < 3 && !crosses; ++k)
                     crosses = through(s.at[k], s.at[(k + 1) % 3], t) || through(t.at[k], t.at[(k + 1) % 3], s);
                 if (crosses) crossing.insert(std::minmax(in[m], in[n]));
             }
-    return crossing.size();
+    std::vector<std::pair<TriangleOf, TriangleOf>> pairs;
+    for (const auto& [one, other] : crossing) pairs.emplace_back(all[one].of, all[other].of);
+    return pairs;
 }
+
+// How many there are.
+inline std::size_t crossings(const ClothMesh& mesh, const Placement& now) { return crossingPairs(mesh, now).size(); }
 
 inline void run(Cloth& cloth, const Body& body, double seconds) {
     for (int i = 0; i < static_cast<int>(seconds * 60.0); ++i) cloth.step(body);

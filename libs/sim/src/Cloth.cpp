@@ -18,6 +18,12 @@ namespace twintailor::sim {
 
 namespace {
 
+// How far cloth turned right back at a fold stands off itself, for each cm from the fold.
+constexpr double leansAtAFold = 0.05;
+
+// cm: how far apart layers sewn through by a seam are kept where they are sewn.
+constexpr double togetherAtASeam = 0.02;
+
 // How firmly the two folds of a pleat fitted to the hips are pressed, as Crease::hold says it.
 constexpr double pressedFoldHold = 1.0;
 
@@ -139,6 +145,7 @@ Cloth::Cloth(const ClothMesh& mesh, const Placement& start, Behaviour behaviour)
         masses.insert(masses.end(), mass.begin(), mass.end());
     }
     tackPressedPleats(mesh);
+    sewThroughPleats(mesh);
     for (const double m : masses) lightness_.push_back(m > 0.0 ? 1.0 / m : 0.0);
     show();
     before_ = at_;
@@ -229,7 +236,7 @@ void Cloth::findLayers() {
                                     InOrder{i, none, -std::numeric_limits<double>::infinity()}};
         for (const uint32_t k : in->second) {
             const std::array<uint32_t, 3>& t = faces_[k];
-            if (nextTo(i, k) || std::ranges::any_of(t, [&](uint32_t corner) { return sewn[corner]; })) continue;
+            if (std::ranges::contains(t, i)) continue;
             const Vec2 a = worn_[t[0]], b = worn_[t[1]], c = worn_[t[2]], p = worn_[i];
             const double whole = cross(b - a, c - a);
             if (std::abs(whole) < 1e-12) continue;
@@ -238,7 +245,15 @@ void Cloth::findLayers() {
             const double inFront = standing_[i] - (u * standing_[t[0]] + v * standing_[t[1]] + w * standing_[t[2]]);
             if (std::abs(inFront) < together) continue;
             InOrder& nearest = next[inFront > 0.0 ? 0 : 1];
-            if (std::abs(inFront) < std::abs(nearest.inFront)) nearest = {i, k, inFront};
+            // Layers that a fold joins come together at it: near the fold they are kept no further apart than
+            // cloth turned right back there stands off itself.
+            double fromFace = std::numeric_limits<double>::infinity();
+            if (panelOf_[t[0]] == panelOf_[i])
+                for (const uint32_t corner : t) fromFace = std::min(fromFace, length(flat_[corner] - flat_[i]));
+            // A seam brings the layers it goes through together: at it they keep their order and no more.
+            if (std::ranges::any_of(t, [&](uint32_t corner) { return sewn[corner]; })) fromFace = std::min(fromFace, togetherAtASeam / leansAtAFold);
+            const double apart = std::copysign(std::min(std::abs(inFront), leansAtAFold * fromFace), inFront);
+            if (std::abs(inFront) < std::abs(nearest.inFront)) nearest = {i, k, apart};
         }
         for (const InOrder& pair : next)
             if (pair.face != none) inOrder_.push_back(pair);
@@ -289,6 +304,64 @@ void Cloth::tackPressedPleats(const ClothMesh& mesh) {
                 const OnLine& b = after == fold.begin() ? fold[1] : after == fold.end() ? fold.back() : *after;
                 const double span = b.down - a.down;
                 const double share = span > 1e-12 ? std::clamp((on.down - a.down) / span, 0.0, 1.0) : 0.0;
+                tacks_.push_back({on.particle, {a.particle, b.particle}, share, behind});
+            }
+        }
+    }
+}
+
+// A seam along a pleated edge goes through every layer of its pleats: the cloth a pleat hides there is sewn to the
+// edge where it lies with the pleat folded, between the two particles of the edge outside the pleats that it lies
+// between then, as many layers behind as a pleat has. Only where the pleat's lines are sewn at the edge: with no
+// seam there nothing holds the pleat.
+void Cloth::sewThroughPleats(const ClothMesh& mesh) {
+    std::vector<bool> sewn(at_.size(), false);
+    for (const Stitch& stitch : mesh.stitches) {
+        if (stitch.panelA >= firstOf_.size() || stitch.panelB >= firstOf_.size() || firstOf_[stitch.panelA] == none || firstOf_[stitch.panelB] == none) continue;
+        sewn[firstOf_[stitch.panelA] + stitch.pointA] = sewn[firstOf_[stitch.panelB] + stitch.pointB] = true;
+    }
+    struct OnEdge {
+        double along;  // where it lies along the edge with the pleats folded
+        uint32_t particle;
+    };
+    for (std::size_t p = 0; p < mesh.panels.size(); ++p) {
+        const PanelMesh& panel = mesh.panels[p];
+        if (firstOf_[p] == none || panel.pleats.empty()) continue;
+        const double behind = 2.0 * pressedLayer(panel.thickness);
+        for (const Pleat& pleat : panel.pleats) {
+            const Vec2 along = pleatHere(pleat, pleat.start).along;
+            // The particles on this pleat's edge, of every piece that folds with the panel: those outside the pleats
+            // of the edge, which the seam sews, and those this pleat hides.
+            std::vector<OnEdge> outside, hidden;
+            bool held = false;
+            for (std::size_t q = 0; q < mesh.panels.size(); ++q) {
+                if (firstOf_[q] == none || foldsWith_[q] != foldsWith_[p]) continue;
+                for (uint32_t i = 0; i < mesh.panels[q].points.size(); ++i) {
+                    const Vec2 point = mesh.panels[q].points[i];
+                    const PleatHere here = pleatHere(pleat, point);
+                    if (std::abs(here.down) > onALine) continue;
+                    const uint32_t particle = firstOf_[q] + i;
+                    const OnEdge on{dot(worn_[particle], along), particle};
+                    if (here.from > onALine && here.from < here.wide - onALine) {
+                        if (q == p) hidden.push_back(on);
+                        continue;
+                    }
+                    if (std::abs(here.from) <= onALine || std::abs(here.from - here.wide) <= onALine) held = held || sewn[particle];
+                    const bool inAnother = std::ranges::any_of(mesh.panels[q].pleats, [&](const Pleat& other) {
+                        const PleatHere there = pleatHere(other, point);
+                        return std::abs(there.down) <= onALine && there.from > onALine && there.from < there.wide - onALine;
+                    });
+                    if (!inAnother && sewn[particle]) outside.push_back(on);
+                }
+            }
+            if (!held || outside.size() < 2) continue;
+            std::ranges::sort(outside, {}, &OnEdge::along);
+            for (const OnEdge& on : hidden) {
+                const auto after = std::ranges::lower_bound(outside, on.along, {}, &OnEdge::along);
+                const OnEdge& a = after == outside.begin() ? outside[0] : after == outside.end() ? outside[outside.size() - 2] : *(after - 1);
+                const OnEdge& b = after == outside.begin() ? outside[1] : after == outside.end() ? outside.back() : *after;
+                const double span = b.along - a.along;
+                const double share = span > 1e-12 ? std::clamp((on.along - a.along) / span, 0.0, 1.0) : 0.0;
                 tacks_.push_back({on.particle, {a.particle, b.particle}, share, behind});
             }
         }

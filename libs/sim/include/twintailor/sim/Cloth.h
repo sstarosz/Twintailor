@@ -240,6 +240,7 @@ private:
     bool nextTo(uint32_t particle, uint32_t face) const;
     void show();         // positions_ from at_
     void tackPressedPleats(const ClothMesh& mesh);  // tacks_
+    void sewThroughPleats(const ClothMesh& mesh);   // tacks_: what a pleat hides at a sewn pleated edge
 
     // Cloth against cloth (ClothAgainstCloth.cpp).
     void findAlone();
