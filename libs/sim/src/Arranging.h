@@ -72,7 +72,7 @@ Laid laidFolded(std::span<const Pleat> pleats, Vec2 flat, double thickness);
 
 // cm: how far apart a pressed pleat's layers lie: as far as the cloth is thick, but at least 2.25 mm, so that
 // each fold stands out over the cloth under it as a pressed wool skirt's does.
-inline constexpr double pressedLayer(double thickness) { return std::max(thickness, 0.225); }
+constexpr double pressedLayer(double thickness) { return std::max(thickness, 0.225); }
 
 // How far each point of a pleated panel lies in front of the panel's back as it is worn, its pleats laid as
 // laidFolded lays them, in cm. A pressed pleat's visible fold stands two layers out over the cloth that

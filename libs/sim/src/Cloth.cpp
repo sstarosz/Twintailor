@@ -136,7 +136,7 @@ Cloth::Cloth(const ClothMesh& mesh, const Placement& start, Behaviour behaviour)
                         const double turned = line.angleAt((sideFrom + sideTo) * 0.5);  // as far as the crease is open there
                         const double whole = std::abs(radians(turned));
                         const double leans = 2.0 * std::atan2(apart[crease->second] / 2.0 * std::sin(whole / 2.0), std::max(stands, 1e-9));
-                        double turn = std::copysign(std::max(whole - leans, 0.0), turned);
+                        const double turn = std::copysign(std::max(whole - leans, 0.0), turned);
                         hinges_.push_back({first + along[0], first + along[1], first + along[2], first + far, turn, line.hold, 0.0, round[crease->second]});
                     } else {
                         link(folds_, seen->second, far);
