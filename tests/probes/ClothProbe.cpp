@@ -12,6 +12,11 @@
 //   twintailor_cloth_probe 11 --particles 1,2,3 --thickness 1,3,5 --csv sweep.csv
 //   twintailor_cloth_probe all --seconds 4 --quiet   only the table of how each case ended
 //   twintailor_cloth_probe strips                    pleated strips hanging from a band held still, no body
+//   twintailor_cloth_probe strips --sheet out/sheets/main --name main
+//   twintailor_cloth_probe strips --sheet out/sheets/mine --name "my change" --beside out/sheets/main
+//
+// A sheet is a folder with a picture of every case and a page, sheet.html, that shows them with their
+// numbers; with --beside, next to those of an earlier run, so that two builds are compared by eye (Sheet.h).
 //
 // The table at the end has one line a case, the same in every build: built
 // from another branch too (its own checkout and build folder), two builds'
@@ -40,6 +45,7 @@
 
 #include "Avatar.h"
 #include "Helpers.h"
+#include "Sheet.h"
 #include "twintailor/core/Avatar.h"
 #include "twintailor/core/Document.h"
 #include "twintailor/core/Evaluate.h"
@@ -70,6 +76,9 @@ struct Request {
     bool quiet = false;  // only the table at the end
     std::string csv;  // a file the lines are also written to, if named
     std::string obj;  // a folder each case's last drape is written to, if named
+    std::string sheet;  // a folder the pictures and the page of this run are written to, if named
+    std::string name = "this build";  // what the sheet calls this run
+    std::string beside;  // the sheet's folder of an earlier run, shown next to this one, if named
     std::size_t movers = 0;  // how many of the particles that moved most in the last step are listed
     std::string parameter;  // a parameter of the garment, by the name the window shows, given each of `values` in turn
     std::vector<std::optional<double>> values{std::nullopt};
@@ -132,6 +141,9 @@ void printUse() {
         "  --quiet             print only the table of how each case ended\n"
         "  --csv file          also write every line to a CSV file\n"
         "  --obj folder        write each case's last drape as an OBJ file\n"
+        "  --sheet folder      write a picture of each case's last drape and a page, sheet.html, that shows them\n"
+        "  --name text         what the sheet calls this run (this build)\n"
+        "  --beside folder     the sheet of an earlier run, shown on the page next to this one\n"
         "  --set name=a,b      give the garment's parameter of that name each value, one case each\n"
         "  --movers N          list the N particles that moved most in the last step, and where they are\n",
         session::samples().size());
@@ -155,6 +167,9 @@ std::optional<Request> requestFrom(int argc, char** argv) {
         else if (arg == "--quiet") request.quiet = true;
         else if (arg == "--csv") request.csv = value();
         else if (arg == "--obj") request.obj = value();
+        else if (arg == "--sheet") request.sheet = value();
+        else if (arg == "--name") request.name = value();
+        else if (arg == "--beside") request.beside = value();
         else if (arg == "--set") {
             const std::string_view named = value();
             const std::size_t equals = named.find('=');
@@ -170,6 +185,7 @@ std::optional<Request> requestFrom(int argc, char** argv) {
         else request.garments.emplace_back(arg);
     }
     if (request.garments.empty()) return std::nullopt;
+    if (!request.beside.empty() && request.sheet.empty()) throw std::invalid_argument("--beside needs --sheet: the folder this run's page is written to.");
     return request;
 }
 
@@ -377,6 +393,7 @@ struct Ending {
     std::size_t arrangedCrossings = 0;  // as it was arranged, before it moved
     std::string state;
     bool stopped = false;
+    std::string picture;  // its file in the sheet's folder, if a sheet is written
 };
 
 // One garment at one particle distance, thickness and value of the parameter that is set, for as long as asked or the budget allows.
@@ -406,7 +423,8 @@ Ending drape(const Request& request, Garment garment, std::optional<double> part
     const Clock::time_point began = Clock::now();
     const Result shapes = evaluate(garment.document);
     const sim::ClothMesh mesh = sim::meshOf(garment.document, shapes);
-    sim::Cloth cloth(mesh, sim::arranged(garment.document, mesh));
+    const sim::Placement asArranged = sim::arranged(garment.document, mesh);
+    sim::Cloth cloth(mesh, asArranged);
     std::vector<uint32_t> leftOut;
     for (uint32_t p = 0; p < mesh.panels.size(); ++p)
         if (std::ranges::contains(garment.frozen, mesh.panels[p].panel)) leftOut.push_back(p);
@@ -462,15 +480,23 @@ Ending drape(const Request& request, Garment garment, std::optional<double> part
                 millisecondsSince(drapeBegan) / 1000.0, average, 1000.0 / std::max(average, 1e-9), slowest, stopped ? "; stopped: over the budget" : "");
     if (request.crossings && look.lookedFor > 1000.0) std::printf("  (counting the crossings took %.1f s a line; --no-crossings leaves it out)\n", look.lookedFor / 1000.0);
     if (request.movers > 0 && stepsTaken > 0) printMovers(mesh, before, cloth.positions(), request.movers);
+    std::string file = label;
+    std::ranges::replace_if(file, [](char c) { return !std::isalnum(static_cast<unsigned char>(c)); }, '-');
     if (!request.obj.empty()) {
-        std::string file = label;
-        std::ranges::replace_if(file, [](char c) { return !std::isalnum(static_cast<unsigned char>(c)); }, '-');
         const std::filesystem::path path = std::filesystem::path(request.obj) / (file + ".obj");
         std::filesystem::create_directories(request.obj);
         writeObj(path, mesh, cloth.positions());
         std::printf("  its last drape: %s\n", path.string().c_str());
     }
-    return {.label = label, .average = average, .slowest = slowest, .fastest = cloth.fastest(), .look = look, .arrangedCrossings = arranged.crossings, .state = stateOf(cloth), .stopped = stopped};
+    std::string picture;
+    if (!request.sheet.empty()) {
+        picture = file + ".png";
+        std::filesystem::create_directories(request.sheet);
+        if (!probes::writePng(std::filesystem::path(request.sheet) / picture, probes::pictureOf(mesh, asArranged, cloth.positions())))
+            throw std::invalid_argument(request.sheet + " cannot be written to; name a folder you can write to, such as one under out/.");
+    }
+    return {.label = label, .average = average, .slowest = slowest, .fastest = cloth.fastest(), .look = look, .arrangedCrossings = arranged.crossings, .state = stateOf(cloth), .stopped = stopped,
+            .picture = picture};
 }
 
 // One line a case, the same in every build, so that two builds' tables can be laid side by side. "folded %" is
@@ -486,6 +512,23 @@ void printEndings(const std::vector<Ending>& endings, bool crossings) {
                     ending.fastest, crossed.c_str(), atStart.c_str(), ending.look.inBody, ending.look.widestStitch, 100.0 * ending.look.stretch, inWords(ending.look.folded).c_str(), ending.state.c_str(),
                     ending.stopped ? ", stopped: over the budget" : "");
     }
+}
+
+// The run as its sheet has it: the numbers of the table at the end, as text.
+probes::Sheet sheetOf(const Request& request, const std::vector<Ending>& endings) {
+    probes::Sheet sheet{.name = request.name, .columns = {"ms/step", "fastest cm/s", "crossings", "at start", "in body", "widest stitch cm", "stretch", "folded %", "state"}, .cases = {}};
+    const auto number = [](const char* how, double value) {
+        std::array<char, 32> text{};
+        std::snprintf(text.data(), text.size(), how, value);
+        return std::string(text.data());
+    };
+    for (const Ending& ending : endings)
+        sheet.cases.push_back({.label = ending.label,
+                               .picture = ending.picture,
+                               .numbers = {number("%.1f", ending.average), number("%.2f", ending.fastest), request.crossings ? std::to_string(ending.look.crossings) : "-",
+                                           request.crossings ? std::to_string(ending.arrangedCrossings) : "-", std::to_string(ending.look.inBody), number("%.2f", ending.look.widestStitch),
+                                           number("%.1f%%", 100.0 * ending.look.stretch), inWords(ending.look.folded), ending.state + (ending.stopped ? ", stopped: over the budget" : "")}});
+    return sheet;
 }
 
 } // namespace
@@ -518,6 +561,14 @@ int main(int argc, char** argv) {
                     for (const std::optional<double> value : request->values) endings.push_back(drape(*request, *garment, particles, thickness, value, csv));
         }
         printEndings(endings, request->crossings);
+        if (!request->sheet.empty()) {
+            const std::optional<std::filesystem::path> beside = request->beside.empty() ? std::nullopt : std::optional<std::filesystem::path>(request->beside);
+            if (const std::optional<std::string> problem = probes::write(sheetOf(*request, endings), request->sheet, beside)) {
+                std::fprintf(stderr, "%s\n", problem->c_str());
+                return 2;
+            }
+            std::printf("\nThe sheet: %s\n", (std::filesystem::absolute(request->sheet) / "sheet.html").string().c_str());
+        }
         return 0;
     } catch (const std::exception& e) {
         std::fprintf(stderr, "%s\n", e.what());

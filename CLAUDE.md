@@ -161,3 +161,5 @@ These are goals. Where the program falls short of them is in
 - [Pull requests and follow-ups](docs/pull-requests-and-follow-ups.md):
   labels, milestones, and limits drafted as issues.
 - [Benchmarks](docs/benchmarks.md): when to run them, and baselines.
+- [The cloth sheet](docs/cloth-sheet.md): pictures and numbers of draped cases,
+  a change beside `main`.

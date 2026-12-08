@@ -1,0 +1,61 @@
+# The cloth sheet: looking at a change of the cloth
+
+`twintailor_cloth_probe` drapes garments without the window and prints how
+the cloth gets on. With `--sheet` it also writes a picture of every case and
+one page, `sheet.html`, that shows them with their numbers; with `--beside`
+the page has an earlier run next to it, case by case. A change of the cloth
+is judged by that page: on every case, not on the one that was being fixed.
+
+## How to compare a change with `main`
+
+Build the probe (once on each branch, in a Developer Prompt):
+
+    cmake --build --preset x64-win-msvc2026-release --target twintailor_cloth_probe
+
+On `main`, write the run to compare with:
+
+    out\build\x64-win-msvc2026\tests\probes\Release\twintailor_cloth_probe.exe strips 11 --seconds 10 --quiet --sheet out\sheets\main --name main
+
+On the branch, build again and write its run beside that one:
+
+    out\build\x64-win-msvc2026\tests\probes\Release\twintailor_cloth_probe.exe strips 11 --seconds 10 --quiet --sheet out\sheets\mine --name "my change" --beside out\sheets\main
+
+Open `out\sheets\mine\sheet.html`. The sheets are under `out/`, which git
+does not keep, so they stay when the branch changes.
+
+## What it drapes
+
+- `strips`: pleated strips that hang from a band held still, with no body and
+  no ground, so that a fold that goes wrong is the fold's own fault. Each is
+  36 cm wide when pleated and 40 cm long, of six pleats 3 cm deep; knife and
+  box, made by the Pleats layer and by a plain rectangle with a Crease of 180
+  degrees on every fold line.
+- a sample's number (`11` is the pleated skirt), `all`, or a saved
+  `.twintail` file, on the avatar.
+- `--particles 1,2`, `--thickness 1,3` and `--set name=a,b` give the same
+  garment other particle distances, thicknesses and values of a parameter,
+  one case each. `--help` lists everything.
+
+## How to read a picture
+
+The cloth from the front and from the back: its front is yellow, its back
+blue, so cloth that shows its wrong side or pokes through is seen. Under them
+are three level cuts through the cloth seen from above, the cloth's front
+downwards: near the top, in the middle and near the bottom. A pleat shows
+there as a Z. Each green bar is 10 cm long.
+
+## The numbers
+
+| Column | What it says |
+| --- | --- |
+| ms/step | how long a step of the cloth takes on average |
+| fastest cm/s | how fast the fastest particle still moves at the end: near 0 is at rest |
+| crossings | pairs of triangles that pass through each other |
+| at start | the same as the cloth was arranged, before it moved |
+| in body | particles inside the body |
+| widest stitch cm | how far apart the two sides of the widest stitch are |
+| stretch | the most stretched side of a triangle, over its flat length |
+| folded % | how far the cloth is turned at its creases, of what they ask: near the top, in the middle, near the bottom |
+| state | whether the seams have closed |
+
+The probe checks nothing and fails nothing: the tests do that.
