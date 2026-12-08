@@ -276,7 +276,7 @@ TEST_CASE("a pleated panel whose hem is cut on a slant after its pleats is laid 
         const std::vector<Vec3> placed = arranged(doc, cloth)[0];
         double worst = 0.0;
         for (const auto& t : mesh.triangles) {
-            if (mesh.covered(t)) continue;
+            if (!allFace(mesh, t)) continue;
             for (int i = 0; i < 3; ++i) {
                 const uint32_t a = t[i], b = t[(i + 1) % 3];
                 worst = std::max(worst, length(placed[a] - placed[b]) / length(mesh.points[a] - mesh.points[b]) - 1.0);
@@ -378,8 +378,8 @@ TEST_CASE("a pressed pleat in 5 mm wool is laid in flat layers a thickness apart
     std::size_t first = 0, second = 0, rounding = 0;
     double worst = 0.0;
     for (uint32_t i = 0; i < mesh.points.size(); ++i) {
-        if (!mesh.pressedIn[i]) continue;
-        const PleatLines lines = linesOf(mesh.pleats[*mesh.pressedIn[i]]);
+        if (!pleatOf(mesh, i)) continue;
+        const PleatLines lines = linesOf(mesh.pleats[*pleatOf(mesh, i)]);
         const double fromFold = std::abs(mesh.points[i].x - lines.fold[2].x), behind = unarrangedDistance - placed[0][i].z;
         // The first layer from where the fold's round ends to the inner fold, the second from the inner fold's round on.
         if (fromFold > turn - 1e-3 && fromFold < 2.0 + 1e-3) {
@@ -497,4 +497,29 @@ TEST_CASE("a panel with a crease of 180 degrees across it is laid folded: half a
     double wide = 0.0, narrow = 1e9;
     for (const Vec3& p : arranged(inside, partCloth)[0]) wide = std::max(wide, p.x), narrow = std::min(narrow, p.x);
     EXPECT_NEAR(wide - narrow, 30.0, "so the panel is laid flat");
+}
+
+TEST_CASE("the layers of pressed pleats are laid in their order: no cloth lies through other cloth at the start, flat or wrapped, however deep and many the pleats")
+{
+    // As the Pleated skirt sample's front: 36 cm at the top, twelve pleats 3 cm deep, as deep as the face between
+    // two folds is wide, so that each pleat's layers reach under the next fold; fitted 14 cm down to 55 cm.
+    struct Case {
+        int count;
+        double depth, hipWidth, wrap;
+    };
+    std::size_t worst = 0;
+    for (const Case& one : {Case{12, 3.0, 55.0, 0.0}, Case{12, 3.0, 55.0, 160.0}, Case{6, 3.0, 45.0, 160.0}, Case{12, 1.5, 45.0, 160.0},
+                            Case{16, 2.5, 60.0, 160.0}, Case{12, 4.0, 60.0, 160.0}}) {
+        Document doc;
+        const PanelId panel = doc.add(Panel{.name = "front"});
+        const OpRef<Rect> rect = doc.add(panel, Rect{.width = 36_cm, .height = 42.5_cm});
+        doc.add(panel, Pleats{.edge = rect.top(), .count = one.count, .depth = one.depth, .hipDown = 14_cm, .hipWidth = one.hipWidth});
+        doc.arrange(panel, Arrangement{.placed = true, .at = {0, 80, 20}, .wrap = one.wrap});
+        const ClothMesh cloth = meshOf(doc, evaluate(doc));
+        REQUIRE(cloth.panels[0].problem.empty());
+        const std::size_t crossed = crossings(cloth, arranged(doc, cloth));
+        std::printf("      %d pleats %.1f cm deep to %.0f cm, wrapped %.0f degrees: %zu triangles through others\n", one.count, one.depth, one.hipWidth, one.wrap, crossed);
+        worst = std::max(worst, crossed);
+    }
+    EXPECT(worst == 0, "no cloth lies through other cloth at the start");
 }

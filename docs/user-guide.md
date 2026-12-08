@@ -211,7 +211,10 @@ length. With no edge selected, Measure is the tape for the body (above).
   face, joined by round turns, as a pressed wool skirt's are. In an exported file it stands in the
   fold instead, from the fold down to the cloth that comes out under it, so that the skirt has no gap
   there. Grey is the cloth's outside in 3D, blue its
-  inside. At least 1 cm of cloth shows between two
+  inside. The pleats' layer in the Attribute Editor also has Fold round: how far to either side of each
+  fold the cloth begins to turn. With 0 a fold is one sharp line, a V; with 0.3 cm the cloth goes round
+  the fold, as pressed cloth does, and the pleats hang straighter. It puts two lines of particles more
+  beside every fold, so the cloth takes about twice as long a step. At least 1 cm of cloth shows between two
   folds, at the edge and at the hip line, and a pleat is at least 0.5 cm deep: closer folds would make
   the cloth too fine to drape. A change that would break the pleats is not made; the help line says
   why and, where the depth can mend it, which depths fit: 12 box pleats on the sample's 36 cm front

@@ -287,6 +287,12 @@ What comes next is in the [roadmap](../ROADMAP.md).
   in a pleat a split goes through is found in the other piece by where the pleat was on the flat panel,
   so both pieces must come from one pleated panel. In an exported file the cloth hidden in a pleat a split
   goes through stays in its pressed layers instead of standing in the fold.
+- Round folds (the Pleats layer's Fold round) are set in the Attribute Editor only, not on the card by
+  the edge. A round under 0.25 cm is 0.25 cm, and a fold is no rounder than a quarter of the way to its
+  pleat's next line; where that leaves less than 0.25 cm the fold stays sharp. For its first three
+  particles below the pleated edge a fold is sharp, as a seam there presses it. With round folds the
+  cloth takes about twice as long a step, and where cloth lies through cloth beside a seam between
+  pleated panels (see the 3D view's limits) it shows more.
 - Every pleat of a layer has the same depth and turns the same way, spread evenly along the whole
   edge. Pleats on part of an edge, or of different depths, are separate panels sewn together.
 - Only pleats with a hip line are pressed in 3D. Without one they start folded at the pleated edge and

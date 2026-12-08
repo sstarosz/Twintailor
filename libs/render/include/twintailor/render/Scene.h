@@ -55,7 +55,8 @@ struct Surface {
     std::optional<PanelId> panel{};          // the panel it shows, for picking; none for the body
     // Of a panel's: how many points it has for each particle of the cloth, a whole layer of points each, so
     // that point k shows particle k % (points / sides). Drawn as thick as its fabric, it has a layer on the
-    // front of the cloth, one on its back, and those two again lit as facing out across its outline.
+    // front of the cloth, one on its back, those two again lit as facing out across its outline, and once more
+    // lit as the cloth on the other side of a fold right back.
     std::uint32_t sides = 1;
     bool lit = true;                         // false: drawn in its colour alone, without light and shade (the gizmo)
     std::optional<Colour> back{};            // its colour seen from behind; none: the same as from the front

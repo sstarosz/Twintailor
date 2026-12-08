@@ -1685,6 +1685,23 @@ TEST_CASE("pleats widen a panel by the cloth they take, and their lines run acro
 }
 
 // #232
+TEST_CASE("pleats give their folds the round they are asked for; with none asked a fold is sharp")
+{
+    Document doc;
+    const PanelId panel = doc.add(Panel{.name = "skirt"});
+    const OpRef<Rect> rect = doc.add(panel, Rect{.width = 24_cm, .height = 20_cm});
+    const OpRef<Pleats> pleats = doc.add(panel, Pleats{.edge = rect.top(), .count = 2, .depth = 3_cm});
+    Result result = evaluate(doc);
+    REQUIRE(result[panel].pleats.size() == 2);
+    EXPECT((result[panel].pleats[0].round == 0.0 && result[panel].pleats[1].round == 0.0), "with none asked a fold is sharp");
+    doc.set(pleats, &Pleats::foldRound, 0.3_cm);
+    result = evaluate(doc);
+    REQUIRE(result.ok());
+    REQUIRE(result[panel].pleats.size() == 2);
+    EXPECT((result[panel].pleats[0].round == 0.3 && result[panel].pleats[1].round == 0.3), "every pleat's folds are as round as asked");
+    EXPECT_NEAR((result[panel].length(rect.top())), (36.0), "and the panel is as wide as with sharp folds");
+}
+
 TEST_CASE("a hip line fits pleats to the hips: shallower there, and as deep from there to the side across")
 {
     // The school skirt's front: 36 cm at the waist, 12 pleats 3 cm deep, so 108 cm of cloth; 18 cm down the

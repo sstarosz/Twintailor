@@ -278,12 +278,12 @@ TEST_CASE("what a pressed pleat hides is shown under the face as it is shown: se
     const auto seen = [&](const Vec3& p) { return Vec2{dot(p, right), dot(p, up)}; };
     std::size_t hidden = 0, inFront = 0;
     for (uint32_t h = 0; h < flat.points.size(); ++h) {
-        if (!flat.pressedIn[h]) continue;
-        const PleatLines lines = linesOf(flat.pleats[*flat.pressedIn[h]]);
+        if (!pleatOf(flat, h)) continue;
+        const PleatLines lines = linesOf(flat.pleats[*pleatOf(flat, h)]);
         if (std::min(distanceToSegment(flat.points[h], lines.fold[0], lines.fold[1]), distanceToSegment(flat.points[h], lines.fold[1], lines.fold[2])) < foldsRound) continue;
         const Vec2 spot = seen(at[h]);
         for (const auto& t : flat.triangles) {
-            if (flat.covered(t)) continue;
+            if (!allFace(flat, t)) continue;
             const Vec2 a = seen(at[t[0]]), b = seen(at[t[1]]), c = seen(at[t[2]]);
             const double whole = cross(b - a, c - a);
             if (std::abs(whole) < 1e-12) continue;
@@ -300,11 +300,11 @@ TEST_CASE("what a pressed pleat hides is shown under the face as it is shown: se
         const PleatLines lines = linesOf(pleat);
         atTheEdge = std::max(atTheEdge, length(at[nearest(lines.fold[0])] - at[nearest(lines.laidOn[0])]));
         // Below the hip line, where the fold stands out all its three layers, the cloth folds under it within them.
-        const auto onTheFold = [&](uint32_t i) { return !flat.pressedIn[i] && distanceToSegment(flat.points[i], lines.fold[1], lines.fold[2]) < 1e-3; };
+        const auto onTheFold = [&](uint32_t i) { return !pleatOf(flat, i) && distanceToSegment(flat.points[i], lines.fold[1], lines.fold[2]) < 1e-3; };
         for (const auto& t : flat.triangles)
             for (int k = 0; k < 3; ++k) {
                 const uint32_t fold = t[k], under = t[(k + 1) % 3];
-                if ((onTheFold(fold) && flat.pressedIn[under]) || (onTheFold(under) && flat.pressedIn[fold]))
+                if ((onTheFold(fold) && pleatOf(flat, under).has_value()) || (onTheFold(under) && pleatOf(flat, fold).has_value()))
                     turning = std::max(turning, std::abs(dot(at[fold] - at[under], front)));
             }
     }
@@ -347,7 +347,7 @@ TEST_CASE("the cloth of a pressed pleat deeper than the face beside a side lies 
     };
     double nearest = 1e9;
     for (uint32_t h = 0; h < flat.points.size(); ++h) {
-        if (!flat.pressedIn[h]) continue;
+        if (!pleatOf(flat, h)) continue;
         const double x = dot(at[h], across), height = dot(at[h], up);
         nearest = std::min({nearest, x - sideAt(leftSide, height), sideAt(rightSide, height) - x});
     }
@@ -504,7 +504,7 @@ TEST_CASE("the cloth a pressed pleat hides lies behind its face also when the cl
     Placement inFront = start;  // each hidden particle on the other side of the face
     std::size_t hidden = 0;
     for (std::size_t i = 0; i < flat.points.size(); ++i) {
-        if (!flat.pressedIn[i]) continue;
+        if (!pleatOf(flat, i)) continue;
         inFront[0][i].z = -start[0][i].z;
         ++hidden;
     }
@@ -554,6 +554,43 @@ TEST_CASE("a crease of 180 degrees folds a sheet onto itself along its line and 
 }
 
 // #304
+TEST_CASE("the cloth goes round a pleat's round fold, turned a third of the way at each of its three lines; a sharp fold turns it at one")
+{
+    // A pleated panel lying on the floor, its pleats folded. How far the cloth is turned at the first pleat's
+    // visible fold itself, in degrees, on average along it below where the lines beside it have come out.
+    const auto turnedAtTheFold = [](double round) {
+        Document doc;
+        const PanelId panel = doc.add(Panel{.name = "skirt"});
+        const OpRef<Rect> rect = doc.add(panel, Rect{.width = 24_cm, .height = 20_cm});
+        doc.add(panel, Pleats{.edge = rect.top(), .count = 2, .depth = 3_cm, .foldRound = Expr(round)});
+        doc.arrange(panel, Arrangement{.placed = true, .at = {0, 5, 0}, .tilt = 90});
+        const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = 1_cm});
+        Cloth cloth(mesh, arranged(doc, mesh));
+        run(cloth, Body{}, 2.0);
+        const PanelMesh& flat = mesh.panels[0];
+        const std::vector<Vec3>& at = cloth.positions()[0];
+        const auto onTheFold = [&](uint32_t p) { return std::abs(flat.points[p].x - 18.0) < 1e-9 && flat.points[p].y > 1.0 && flat.points[p].y < 16.0; };
+        double sum = 0.0;
+        std::size_t sides = 0;
+        for (std::size_t i = 0; i < flat.triangles.size(); ++i)
+            for (std::size_t j = i + 1; j < flat.triangles.size(); ++j) {
+                const auto &t = flat.triangles[i], &u = flat.triangles[j];
+                const auto shared = std::ranges::count_if(t, [&](uint32_t corner) { return std::ranges::contains(u, corner) && onTheFold(corner); });
+                if (shared != 2) continue;
+                const Vec3 n = normalized(cross(at[t[1]] - at[t[0]], at[t[2]] - at[t[0]])), m = normalized(cross(at[u[1]] - at[u[0]], at[u[2]] - at[u[0]]));
+                sum += std::acos(std::clamp(dot(n, m), -1.0, 1.0)) * 180.0 / std::numbers::pi;
+                ++sides;
+            }
+        REQUIRE(sides > 5);
+        EXPECT((cloth.sound()), "every position is still a number");
+        std::printf("      folds %.1f cm round: the cloth is turned %.0f degrees at the fold's own line, fastest %.2f cm/s\n", round, sum / static_cast<double>(sides), cloth.fastest());
+        return sum / static_cast<double>(sides);
+    };
+    EXPECT((turnedAtTheFold(0.0) > 130.0), "a sharp fold turns the cloth right back at its one line");
+    const double round = turnedAtTheFold(0.3);
+    EXPECT((round > 25.0 && round < 100.0), "a round fold turns it there a third of the way, about 60 degrees: the lines beside it turn it the rest");
+}
+
 TEST_CASE("a crease turns the cloth towards the front of its panel for a positive angle and towards its back for a negative one")
 {
     for (const double angle : {90.0, -90.0}) {

@@ -57,7 +57,7 @@ std::string unitName(double cm) {
 } // namespace
 
 Obj objOf(const Document& doc, const ClothMesh& mesh, const Placement& positions, const ObjOptions& options) {
-    const Placement standing = standInTheFolds(mesh, positions);  // cloth hidden in a pressed pleat stands in its fold
+    const Placement& standing = positions;
     Obj obj;
     std::vector<std::size_t> written;  // indices into the mesh's panels
     for (std::size_t i = 0; i < mesh.panels.size() && i < standing.size(); ++i) {
@@ -71,12 +71,21 @@ Obj objOf(const Document& doc, const ClothMesh& mesh, const Placement& positions
 
     const UvSquare square = squareOf(doc, mesh);
     const std::vector<std::vector<Vec3>> normals = clothNormals(mesh, standing);
+    const std::vector<std::vector<Vec3>> foldedBack = foldedBackNormals(mesh, standing, normals);
     auto out = std::back_inserter(obj.text);
     // Written as the avatar's file was, so that the two line up where both are opened.
     const AvatarImport readAs = doc.avatar() ? doc.avatar()->readAs : AvatarImport{};
     std::format_to(out, "# Twintailor, {} panel{}, {}\n", written.size(), written.size() == 1 ? "" : "s", unitName(readAs.cmPerUnit()));
     std::set<std::string> taken;
     std::size_t first = 1;  // OBJ counts from 1, through the whole file
+    std::size_t all = 0, folded = 0;  // particles written in all; folded-back normals so far
+    for (const std::size_t i : written) all += mesh.panels[i].points.size();
+    std::string foldedBackText;
+    auto atTheEnd = std::back_inserter(foldedBackText);
+    const auto writeNormal = [&](auto& into, Vec3 here) {
+        const Vec3 n = directionInFile(readAs, here);
+        std::format_to(into, "vn {:.6f} {:.6f} {:.6f}\n", n.x, n.y, n.z);
+    };
     for (const std::size_t i : written) {
         const PanelMesh& panel = mesh.panels[i];
         const Panel& described = doc.get(panel.panel);
@@ -89,14 +98,25 @@ Obj objOf(const Document& doc, const ClothMesh& mesh, const Placement& positions
             const Vec2 uv = square.uv(onTable(described, point));
             std::format_to(out, "vt {:.6f} {:.6f}\n", uv.x, uv.y);
         }
-        for (const Vec3& here : normals[i]) {
-            const Vec3 n = directionInFile(readAs, here);
-            std::format_to(out, "vn {:.6f} {:.6f} {:.6f}\n", n.x, n.y, n.z);
+        for (const Vec3& here : normals[i]) writeNormal(out, here);
+        // The folded-back normals follow every particle's own, at the file's end: each is numbered here.
+        std::vector<std::size_t> foldedAt(panel.points.size());
+        for (std::size_t k = 0; k < panel.points.size(); ++k)
+            if (length(foldedBack[i][k]) > 0.0) {
+                foldedAt[k] = all + ++folded;
+                writeNormal(atTheEnd, foldedBack[i][k]);
+            }
+        for (const auto& t : panel.triangles) {
+            const Vec3 face = cross(standing[i][t[1]] - standing[i][t[0]], standing[i][t[2]] - standing[i][t[0]]);
+            std::array<std::size_t, 3> normal{};
+            for (std::size_t corner = 0; corner < 3; ++corner)
+                normal[corner] = dot(face, normals[i][t[corner]]) < 0.0 ? foldedAt[t[corner]] : first + t[corner];
+            std::format_to(out, "f {0}/{0}/{3} {1}/{1}/{4} {2}/{2}/{5}\n", first + t[0], first + t[1], first + t[2], normal[0], normal[1],
+                           normal[2]);
         }
-        for (const auto& t : panel.triangles)
-            std::format_to(out, "f {0}/{0}/{0} {1}/{1}/{1} {2}/{2}/{2}\n", first + t[0], first + t[1], first + t[2]);
         first += panel.points.size();
     }
+    obj.text += foldedBackText;
     return obj;
 }
 

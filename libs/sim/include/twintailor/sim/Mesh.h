@@ -77,43 +77,31 @@ struct PanelMesh {
     // the mesh was made: a mesh a few frames old is still placed as it was.
     Vec2 anchor;
     // Its pleats as the flat panel has them (Pattern::pleats): a line of particles
-    // runs along each of their lines, and in pleats fitted to the hips three rows
-    // more across each of their two turns, so that the cloth turns round there; on
-    // an edge sewn to another panel the rows end where the pleat's lines do. The
-    // arrangement lays each pleat pressed
-    // under its face at the pleated edge, its layers `layerGap` apart, opening
-    // towards the side across, before the cloth falls.
+    // runs along each of their lines, and every layer of a pleat is cloth. The
+    // arrangement lays each pleat folded under its face before the cloth falls: one
+    // fitted to the hips by a hip line pressed shut all the way down, its layers as
+    // far apart as the cloth is thick but at least 2.25 mm, and one with none shut at
+    // the pleated edge and opening towards the side across, its layers `layerGap` apart.
     std::vector<Pleat> pleats;
     // Its creases (Pattern::lines with a fold): a line of particles runs along each, from where it meets the
     // outline or ends inside, and on an edge sewn to another panel the rows end where it does. The
     // arrangement lays the panel folded along those that run across it, each layer `layerGap` from the last.
     std::vector<CreaseLine> creases;
     std::vector<Hinge> hinges;
+    // Beside each fold of a pleat with round folds (Pleat::round) a line of particles more runs to either side,
+    // that far from it and no further than a quarter of the way to the pleat's next line: from the fold's own
+    // particle at the pleated edge, where the fold is sharp, out beside the fold's next particle and on to the
+    // side across. These are the sides of triangles where the fold is round, along its own line and the two
+    // beside it: the cloth turns a third of the way at each of the three. `crease` is twice the pleat's index
+    // in `pleats` for its visible fold, and one more for its inner fold.
+    std::vector<Hinge> roundFolds;
     double layerGap = 0.0;  // as far apart as the cloth keeps its layers: what its particles need, for its thickness
-    // How thick its cloth is (Fabric::thickness), in cm: the layers of a pleat fitted to the hips lie this far apart.
+    // How thick its cloth is (Fabric::thickness), in cm.
     double thickness = Fabric{}.thickness;
-    // Per point, for pleats fitted to the hips by a hip line, which the cloth keeps
-    // pressed: the pleat (an index of `pleats`) it lies hidden in, between the pleat's
-    // visible fold and where it is laid on. Empty for a point that is not.
-    std::vector<std::optional<uint32_t>> pressedIn;
-    // Where each point hidden in a pressed pleat is drawn: standing in the fold, on the way from the
-    // pleat's visible fold down to where the cloth comes out under it, as far along that way as it lies
-    // from the fold in the flat pleat; at its height, between the particles of those two lines round it.
-    struct InTheFold {
-        uint32_t point = 0;
-        std::array<uint32_t, 2> fold{}, out{};  // particles of the visible fold, and of the line the cloth comes out on
-        double foldShare = 0.0, outShare = 0.0;  // how far towards the second of each pair
-        double deep = 0.0;                       // from the fold (0) to where the cloth comes out (1)
-    };
-    std::vector<InTheFold> inTheFolds;
 
     // The particles along an edge; nullptr if the panel has no such edge.
     const EdgeParticles* along(const EdgeRef& edge) const;
     double area() const;
-    // Whether a triangle is covered: a corner of it lies hidden in a pressed pleat. The
-    // cloth does not fold it by itself; the 3D view draws it under the face, sunk, and an
-    // exported file has it standing in the fold (standInTheFolds).
-    bool covered(const std::array<uint32_t, 3>& triangle) const;
 };
 
 // Two particles sewn together.

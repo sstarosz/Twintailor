@@ -11,6 +11,7 @@
 #include <numbers>
 #include <utility>
 
+#include "Arranging.h"
 #include "ClothShared.h"
 
 namespace twintailor::sim {
@@ -26,8 +27,9 @@ constexpr double heldWhileSewing = 0.03;  // how much of its weight cloth feels 
 constexpr double topSpeed = 600.0;    // cm per second: nothing moves faster than this
 constexpr double restingWithin = 0.05;  // cm: resting cloth comes no further than this inside its distance from the body
 constexpr int mostWaysOut = 32;         // tries to bring a particle from deep inside the body out of it
+constexpr double mostInOrderPerPass = 0.05;  // cm: how far a layer found out of its order is brought back in one correction
+constexpr double foldedRightBack = 2.6;  // radians: a crease turned further than this is folded right back
 constexpr double mostTurnPerPass = 0.1;  // radians: how far a crease turns its two sides in one correction, so that a fold closes over a few
-constexpr double layersPressed = 3.0;   // a pressed pleat: its face and the two layers under it bend together
 
 // A point put at least `distance` out of the body: straight out, and again where one way out leads only part of
 // the way.
@@ -94,33 +96,88 @@ void Cloth::solve(const std::vector<Hinge>& hinges) {
         const double u3 = dot(p3 - p1, edge) / (along * along), u4 = dot(p4 - p1, edge) / (along * along);
         const std::array<Vec3, 4> push{g3 * (u3 - 1.0) + g4 * (u4 - 1.0), g3 * -u3 + g4 * -u4, g3, g4};
         const std::array<uint32_t, 4> who{hinge.a, hinge.b, hinge.left, hinge.right};
-        double whole = hinge.give;
+        // Cloth folded right back cannot turn further: its two sides would go through each other. Past its angle
+        // such a fold does not give, however lightly it is pressed.
+        const bool through = std::abs(hinge.turn) > foldedRightBack && std::abs(turned) > std::abs(hinge.turn);
+        // Nor does a line of a round fold turn the other way, or more than twice as far as it is to: the cloth
+        // goes round the fold on its outside, and the layers it joins keep their sides.
+        const bool outOfRound = hinge.round && (turned * hinge.turn < 0.0 || std::abs(turned) > 2.0 * std::abs(hinge.turn));
+        const double give = through || outOfRound ? 0.0 : hinge.give;
+        double whole = give;
         for (std::size_t k = 0; k < 4; ++k) whole += lightness_[who[k]] * dot(push[k], push[k]);
-        if (whole <= hinge.give || whole < 1e-12) continue;
-        const double by = -wrong / whole;
+        if (whole <= give || whole < 1e-12) continue;
+        // A turn is put right by moving the far corners about the side. Where they cannot move, as at pins, only
+        // an end of the side does, by far more than the turn: no particle moves further than the far corners
+        // would for the most a pass turns.
+        double by = -wrong / whole, furthest = 0.0;
+        for (std::size_t k = 0; k < 4; ++k) furthest = std::max(furthest, std::abs(by) * lightness_[who[k]] * length(push[k]));
+        const double most = mostTurnPerPass * side_;
+        if (furthest > most) by *= most / furthest;
         for (std::size_t k = 0; k < 4; ++k) at_[who[k]] = at_[who[k]] + push[k] * (by * lightness_[who[k]]);
     }
 }
 
-// The same for ties to hidden particles: the correction is shared between the free
-// particle and the corners of the face the hidden one follows, by their lightness and
-// by how much of the hidden one's place each corner makes.
-void Cloth::solve(const std::vector<Tie>& ties, const std::vector<Hidden>& faces, double give) {
-    for (const Tie& tie : ties) {
-        const Hidden& hidden = faces[tie.hidden];
-        const Vec3 apart = at_[tie.free] - underFace(hidden);
+// Each tacked particle is put back as far behind the point it is sewn to as it is sewn, along the way it lies
+// from there; the correction is shared with the two particles that point lies between, by their lightness and
+// by how much of the point each makes.
+void Cloth::solve(const std::vector<Tack>& tacks) {
+    for (const Tack& tack : tacks) {
+        const Vec3 on = at_[tack.on[0]] * (1.0 - tack.share) + at_[tack.on[1]] * tack.share;
+        const Vec3 apart = at_[tack.particle] - on;
         const double gap = length(apart);
-        if (gap < 1e-9) continue;
+        if (gap < 1e-9 || gap <= tack.rest) continue;
         const Vec3 along = apart * (1.0 / gap);
-        std::array<uint32_t, 4> who{tie.free, hidden.under[0], hidden.under[1], hidden.under[2]};
-        std::array<double, 4> how{1.0, -hidden.share[0], -hidden.share[1], -hidden.share[2]};
-        for (std::size_t k = 1; k < 4; ++k)
-            if (who[k] == tie.free) how[0] += std::exchange(how[k], 0.0);
-        double whole = give;
-        for (std::size_t k = 0; k < 4; ++k) whole += how[k] * how[k] * lightness_[who[k]];
-        if (whole <= give) continue;
-        const double by = (tie.rest - gap) / whole;
-        for (std::size_t k = 0; k < 4; ++k) at_[who[k]] = at_[who[k]] + along * (by * how[k] * lightness_[who[k]]);
+        const std::array<uint32_t, 3> who{tack.particle, tack.on[0], tack.on[1]};
+        const std::array<double, 3> how{1.0, -(1.0 - tack.share), -tack.share};
+        double whole = 0.0;
+        for (std::size_t k = 0; k < 3; ++k) whole += how[k] * how[k] * lightness_[who[k]];
+        if (whole <= 0.0) continue;
+        const double by = (tack.rest - gap) / whole;
+        for (std::size_t k = 0; k < 3; ++k) at_[who[k]] = at_[who[k]] + along * (by * how[k] * lightness_[who[k]]);
+    }
+}
+
+// Each particle of pleated cloth that lies over or under a triangle of another layer is put in their order: as far
+// in front of the triangle, along the way its front faces, as the pattern folds them (InOrder::inFront), or as far
+// behind. One that is that far or further is left as it
+// is, and so is one that does not lie over the triangle. The correction is shared with the triangle's corners, by
+// their lightness and by how much of the place each makes.
+void Cloth::keepInOrder() {
+    for (InOrder& pair : inOrder_) {
+        const std::array<uint32_t, 3>& t = faces_[pair.face];
+        const Vec3 a = at_[t[0]], ab = at_[t[1]] - a, ac = at_[t[2]] - a;
+        Vec3 normal = cross(ab, ac);
+        const double twice = length(normal);
+        if (twice < 1e-12) continue;
+        normal = normal * ((turnedOver_[pair.face] ? -1.0 : 1.0) / twice);
+        // Where the particle lies over the triangle, as shares of its corners.
+        const Vec3 x = at_[pair.particle] - a;
+        const double abab = dot(ab, ab), abac = dot(ab, ac), acac = dot(ac, ac), whole = abab * acac - abac * abac;
+        if (whole < 1e-18) continue;
+        const double v = (acac * dot(ab, x) - abac * dot(ac, x)) / whole, w = (abab * dot(ac, x) - abac * dot(ab, x)) / whole, u = 1.0 - v - w;
+        if (u < 0.0 || v < 0.0 || w < 0.0) {
+            // Slid off it: the next time, the triangle of that layer beyond the side it went past, unless that is
+            // the edge of the layer, or next to the particle.
+            const std::array<double, 3> share{u, v, w};
+            const auto most = static_cast<std::size_t>(std::ranges::min_element(share) - share.begin());
+            const uint32_t next = besideFace_[pair.face][most];
+            if (next != none && !nextTo(pair.particle, next)) pair.face = next;
+            continue;
+        }
+        const double way = pair.inFront > 0.0 ? 1.0 : -1.0;
+        const double short_ = std::abs(pair.inFront) - way * dot(x, normal);
+        if (short_ <= 0.0) continue;
+        const std::array<uint32_t, 4> who{pair.particle, t[0], t[1], t[2]};
+        const std::array<double, 4> how{1.0, -u, -v, -w};
+        double sum = 0.0;
+        for (std::size_t k = 0; k < 4; ++k) sum += how[k] * how[k] * lightness_[who[k]];
+        if (sum <= 0.0) continue;
+        // Shared by lightness and by how much of the point each corner makes; where only a corner that makes
+        // little of it can move, as by pins, no particle moves further than the most a pass corrects.
+        double by = way * short_ / sum, furthest = 0.0;
+        for (std::size_t k = 0; k < 4; ++k) furthest = std::max(furthest, std::abs(by * how[k]) * lightness_[who[k]]);
+        if (furthest > mostInOrderPerPass) by *= mostInOrderPerPass / furthest;
+        for (std::size_t k = 0; k < 4; ++k) at_[who[k]] = at_[who[k]] + normal * (by * how[k] * lightness_[who[k]]);
     }
 }
 
@@ -135,7 +192,7 @@ void Cloth::liftPlacedPanels(double floor) {
         bool free = true;  // none of it is pinned or held
         for (std::size_t i = first; i < end; ++i) {
             lowest = std::min(lowest, at_[i].y);
-            free = free && (lightness_[i] > 0.0 || hidden_[i]);
+            free = free && lightness_[i] > 0.0;
         }
         if (!free || lowest >= floor) continue;
         const double up = floor + fromBody() - lowest;
@@ -163,7 +220,7 @@ void Cloth::step(const Body& body) {
     // in the sub-steps. How far a particle can get follows from how fast the
     // cloth is moving now, with room for what gravity and the seams can add.
     const double fastestNow = fastest();
-    const double reach = offBodyMost_ + 0.2 + 1.5 * stepSeconds * (fastestNow + gravity * stepSeconds + seamSpeed);
+    const double reach = fromBody() + 0.2 + 1.5 * stepSeconds * (fastestNow + gravity * stepSeconds + seamSpeed);
     clearance_.assign(at_.size(), outOfReach);
     // How much nearer the body can come, at most, for each cm a particle
     // moves: what the grid of its distances allows.
@@ -175,8 +232,8 @@ void Cloth::step(const Body& body) {
         if (lightness_[i] == 0.0) continue;
         if (field) {
             double away = field->contact(at_[i]).distance;
-            if (away < offBody_[i] - restingWithin && put_[panelOf_[i]] == Put::Carried) {
-                putOutside(*field, at_[i], offBody_[i]);
+            if (away < fromBody() - restingWithin && put_[panelOf_[i]] == Put::Carried) {
+                putOutside(*field, at_[i], fromBody());
                 away = field->contact(at_[i]).distance;
             }
             if (away < reach) clearance_[i] = away;
@@ -188,7 +245,6 @@ void Cloth::step(const Body& body) {
     stepFrom_ = at_;
     share(edges_, behaviour_.stretch, h * h);
     share(folds_, bends(), h * h);
-    share(layeredFolds_, bends() / layersPressed, h * h);
     for (Hinge& hinge : hinges_) hinge.give = bends() / (4.0 * h * h) * (1.0 - hinge.hold) / std::max(hinge.hold, 1e-3);
     findClosePairs(fastestNow);
     // While stitches are still being drawn closed the cloth is as good as
@@ -219,13 +275,10 @@ void Cloth::step(const Body& body) {
         // stitches first, then the body and the floor, which always win.
         for (int pass = 0; pass < 2; ++pass) {
             solve(edges_);
-            solve(edgeTies_, hiddenIn_, behaviour_.stretch / (h * h));
-            solve(shutTies_, shutAgainst_, behaviour_.stretch / (h * h));
+            solve(tacks_);
             if (pass == 0) {
                 solve(folds_);
-                solve(layeredFolds_);
                 solve(hinges_);
-                solve(foldTies_, hiddenIn_, bends() / (h * h));
             }
             for (Thread& thread : threads_) {
                 if (!thread.holds) continue;
@@ -241,7 +294,9 @@ void Cloth::step(const Body& body) {
                 at_[thread.a] = at_[thread.a] + along * wa;
                 at_[thread.b] = at_[thread.b] - along * wb;
             }
-            // Cloth keeps clear of cloth. Most listed pairs are not touching: those cost one comparison.
+            // The layers of pressed pleats stay in the pattern's order, and cloth keeps clear of cloth. Most listed
+            // pairs are not touching: those cost one comparison.
+            keepInOrder();
             {
                 Vec3* const at = at_.data();
                 const double* const light = lightness_.data();
@@ -277,11 +332,11 @@ void Cloth::step(const Body& body) {
                     // moved far enough to touch it, so nothing asked here could
                     // push it out. Most of a garment is clear most of the time.
                     const Vec3 moved = at_[i] - stepFrom_[i];
-                    const double room = clearance_[i] - offBody_[i];
+                    const double room = clearance_[i] - fromBody();
                     const bool clear = room > 0.0 && nearing * nearing * dot(moved, moved) < room * room;
                     if (!clear) {
                         const Contact contact = field->contact(at_[i]);
-                        if (contact.distance < offBody_[i]) pushOut(contact.outward, offBody_[i] - contact.distance);
+                        if (contact.distance < fromBody()) pushOut(contact.outward, fromBody() - contact.distance);
                     }
                 }
                 if (at_[i].y < standing) pushOut({0.0, 1.0, 0.0}, standing - at_[i].y);
@@ -299,7 +354,6 @@ void Cloth::step(const Body& body) {
             if (fast > topSpeed) speed_[i] = speed_[i] * (topSpeed / fast);
         }
     }
-    pressPleats();
     time_ += stepSeconds;
     measureOpenSeams();
     checkTheSeams();
