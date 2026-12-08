@@ -15,6 +15,7 @@
 #include <vector>
 
 #include "Arranging.h"
+#include "twintailor/sim/Body.h"
 
 namespace twintailor::sim {
 

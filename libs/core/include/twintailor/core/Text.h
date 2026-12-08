@@ -18,9 +18,12 @@
 #include <string_view>
 #include <variant>
 
-#include "twintailor/core/Document.h"
+#include "twintailor/core/Units.h"
 
 namespace twintailor {
+
+class Document;
+class Expr;
 
 struct TextError {
     std::size_t position = 0;  // index into the text where the problem is

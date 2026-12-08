@@ -5,7 +5,7 @@
 //
 //   versionLine();  // "Twintailor 0.1.0 (a1b2c3d)"
 
-#include <QString>
+class QString;
 
 namespace twintailor::ui {
 

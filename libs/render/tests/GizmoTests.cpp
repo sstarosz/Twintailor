@@ -8,7 +8,13 @@
 
 #include "Expect.h"
 #include "GizmoHelpers.h"
+#include "twintailor/core/Operations.h"
+#include "twintailor/render/Scene.h"
+#include "twintailor/session/ClothCommands.h"
+#include "twintailor/session/Session.h"
+#include "twintailor/session/TableGizmo.h"
 #include "twintailor/sim/Layout.h"
+#include "twintailor/sim/Mesh.h"
 
 using namespace twintailor;
 using namespace twintailor::render;

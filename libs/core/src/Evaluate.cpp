@@ -7,12 +7,12 @@
 #include <new>
 #include <optional>
 #include <ranges>
-#include <stdexcept>
 #include <utility>
 
 #include "twintailor/core/Drawing.h"
 #include "twintailor/core/Fields.h"
 #include "twintailor/core/Find.h"
+#include "internal/Curves.h"
 #include "internal/DocumentAccess.h"
 #include "internal/ExprNode.h"
 #include "internal/Outline.h"

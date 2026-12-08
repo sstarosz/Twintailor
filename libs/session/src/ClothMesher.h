@@ -17,12 +17,13 @@
 #include <string>
 #include <vector>
 
-#include "twintailor/session/Editor.h"
-#include "twintailor/session/Simulation.h"
+#include "twintailor/session/Threading.h"
 #include "twintailor/sim/Layout.h"
 #include "twintailor/sim/Mesh.h"
 
 namespace twintailor::session {
+
+class Editor;
 
 // Where a panel stands in space, its anchor left out: a moved anchor is a change
 // of shape, not of place.

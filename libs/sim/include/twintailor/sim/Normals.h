@@ -11,9 +11,10 @@
 #include <vector>
 
 #include "twintailor/sim/Layout.h"
-#include "twintailor/sim/Mesh.h"
 
 namespace twintailor::sim {
+
+struct ClothMesh;
 
 // For every particle, the faces around it added up, weighted by their area;
 // covered ones (PanelMesh::covered) count only for a particle with no other

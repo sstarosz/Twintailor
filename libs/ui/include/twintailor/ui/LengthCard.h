@@ -22,7 +22,6 @@
 #include <optional>
 
 #include "twintailor/session/Drafting.h"
-#include "twintailor/ui/ValueField.h"
 
 class QComboBox;
 class QLabel;
@@ -30,6 +29,8 @@ class QLineEdit;
 class QToolButton;
 
 namespace twintailor::ui {
+
+class ValueField;
 
 
 class LengthCard : public QFrame {
@@ -49,7 +50,7 @@ public:
     QString problem() const;
     // The length being typed, while the bar is open.
     const std::optional<session::Outcome::LengthField>& what() const { return what_; }
-    QLineEdit* field() const { return field_; }
+    QLineEdit* field() const;
     bool eventFilter(QObject* watched, QEvent* event) override;
 
 signals:

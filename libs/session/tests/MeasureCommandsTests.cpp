@@ -8,8 +8,8 @@
 
 #include "Expect.h"
 #include "Limb.h"
+#include "twintailor/core/Evaluate.h"
 #include "twintailor/core/Text.h"
-#include "twintailor/session/Commands.h"
 #include "twintailor/session/Editor.h"
 #include "twintailor/sim/Measure.h"
 

@@ -3,7 +3,10 @@
 #include <cmath>
 #include <ranges>
 
+#include "twintailor/core/Document.h"
+#include "twintailor/core/Evaluate.h"
 #include "twintailor/core/Find.h"
+#include "twintailor/core/Pattern.h"
 
 namespace twintailor::session {
 

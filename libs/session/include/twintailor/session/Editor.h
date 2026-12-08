@@ -34,8 +34,11 @@
 #include <vector>
 
 #include "twintailor/core/Document.h"
-#include "twintailor/core/Evaluate.h"
 #include "twintailor/session/Commands.h"
+
+namespace twintailor {
+struct Result;
+}  // namespace twintailor
 
 namespace twintailor::session {
 

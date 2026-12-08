@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <ranges>
 
+#include "twintailor/core/Document.h"
 #include "twintailor/core/Fields.h"
 #include "Drags.h"
 #include "Symmetry.h"

@@ -13,9 +13,13 @@
 #include "Change.h"
 #include "Expect.h"
 #include "Limb.h"
+#include "twintailor/core/Evaluate.h"
 #include "twintailor/session/Session.h"
+#include "twintailor/session/Simulation.h"
 #include "twintailor/sim/AvatarImport.h"
+#include "twintailor/sim/Export.h"
 #include "twintailor/sim/Layout.h"
+#include "twintailor/sim/Mesh.h"
 #include "twintailor/sim/ObjRead.h"
 
 namespace twintailor::session::testing {

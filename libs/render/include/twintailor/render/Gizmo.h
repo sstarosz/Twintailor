@@ -34,12 +34,18 @@
 #include <optional>
 #include <vector>
 
+#include "twintailor/core/Ids.h"
 #include "twintailor/render/Camera.h"
-#include "twintailor/render/Scene.h"
-#include "twintailor/session/Session.h"
-#include "twintailor/session/TableGizmo.h"
+#include "twintailor/session/Tools.h"
+
+namespace twintailor::session {
+struct Factors;
+class Session;
+}  // namespace twintailor::session
 
 namespace twintailor::render {
+
+struct Surface;
 
 // Its size on the screen, in pixels of the screen's own scale.
 inline constexpr double gizmoArrowPixels = 125.0;     // an arrow or scale handle, from the middle

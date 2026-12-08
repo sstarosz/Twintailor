@@ -1,8 +1,6 @@
 // Unit tests of Drawing.cpp: outlines turned into points to draw and hit-test.
 
 #include <cmath>
-#include <stdexcept>
-#include <variant>
 #include <vector>
 
 #include <catch2/catch_test_macros.hpp>
@@ -12,7 +10,6 @@
 #include "twintailor/core/Drawing.h"
 #include "twintailor/core/Evaluate.h"
 #include "twintailor/core/Fields.h"
-#include "twintailor/core/File.h"
 #include "twintailor/core/Text.h"
 
 using namespace twintailor;

@@ -9,7 +9,10 @@
 
 #include "twintailor/render/Picking.h"
 #include "twintailor/render/SceneOf.h"
+#include "twintailor/session/Session.h"
+#include "twintailor/session/TableGizmo.h"
 #include "twintailor/sim/Layout.h"
+#include "twintailor/sim/Mesh.h"
 #include "Geometry.h"
 #include "GizmoParts.h"
 

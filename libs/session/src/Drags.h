@@ -10,12 +10,18 @@
 #include <string>
 #include <vector>
 
-#include "twintailor/core/Document.h"
-#include "twintailor/core/Evaluate.h"
+#include "twintailor/core/Ids.h"
 #include "twintailor/core/Math.h"
-#include "twintailor/session/CornerCommands.h"
+
+namespace twintailor {
+struct Bezier;
+class Document;
+struct Result;
+}  // namespace twintailor
 
 namespace twintailor::session {
+
+struct PanelCorner;
 
 struct MovingCorner {
     PanelId panel;

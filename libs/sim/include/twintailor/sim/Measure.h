@@ -11,9 +11,13 @@
 #include <optional>
 #include <vector>
 
-#include "twintailor/core/Avatar.h"
 #include "twintailor/core/Math.h"
-#include "twintailor/core/Measurement.h"
+
+namespace twintailor {
+struct BodySurface;
+struct SurfaceSpot;
+enum class TapeLie;
+}  // namespace twintailor
 
 namespace twintailor::sim {
 

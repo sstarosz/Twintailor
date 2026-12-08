@@ -15,9 +15,13 @@
 #include <utility>
 #include <vector>
 
+#include "twintailor/core/Evaluate.h"
 #include "twintailor/core/File.h"
 #include "twintailor/core/Find.h"
 #include "twintailor/session/CrashReport.h"
+#include "twintailor/session/Simulation.h"
+#include "twintailor/sim/Cloth.h"
+#include "twintailor/sim/Export.h"
 #include "AvatarBody.h"
 #include "ClothMesher.h"
 #include "Drapes.h"
@@ -62,7 +66,7 @@ struct Session::State {
 
     // The cloth in motion.
     std::unique_ptr<Simulation> simulation;
-    Simulation::News cloth;
+    ClothNews cloth;
     bool simulating = false;
     std::optional<std::uint64_t> playedAt;  // the state of the history that Play last made
     std::vector<Placed> clothPlaced;  // where each panel stood the last time the cloth was told
@@ -197,7 +201,7 @@ void Session::followBody() {
 // it: a state of the history left in between keeps it, and a file holds it.
 void Session::holdAsTold(std::shared_ptr<const sim::ClothMesh> mesh, sim::Placement positions, double time, bool sewing,
                          std::vector<std::uint32_t> draped) {
-    Simulation::News& cloth = state_->cloth;
+    ClothNews& cloth = state_->cloth;
     cloth.mesh = std::move(mesh);
     cloth.positions = std::move(positions);
     cloth.time = time;
@@ -240,7 +244,7 @@ void Session::pauseForChange() {
 }
 bool Session::pulling() const { return state_->held.has_value(); }
 bool Session::clothShown() const { return state_->simulation->exists() && state_->cloth.mesh != nullptr; }
-const Simulation::News& Session::cloth() const { return state_->cloth; }
+const ClothNews& Session::cloth() const { return state_->cloth; }
 const std::shared_ptr<const sim::ClothMesh>& Session::mesh() const { return state_->mesher.mesh(); }
 std::uint64_t Session::meshesMade() const { return state_->mesher.made(); }
 const sim::ClothMesh& Session::shownMesh() const { return clothShown() ? *state_->cloth.mesh : *mesh(); }
@@ -269,7 +273,7 @@ bool Session::run(const ResetCloth& command) {
 // The named panels go back where they are arranged; the others keep their positions, at rest. The cloth is at
 // rest from here, and the seams are drawn closed again: those of the panels reset, to the ones that keep their drape.
 bool Session::resetPanels(const std::vector<PanelId>& panels) {
-    const Simulation::News& cloth = state_->cloth;
+    const ClothNews& cloth = state_->cloth;
     const std::vector<sim::PanelMesh>& made = cloth.mesh->panels;
     // Only a cloth made of the mesh that is arranged now can be set back by place.
     if (cloth.mesh != state_->mesher.mesh()) return false;
@@ -373,7 +377,7 @@ void Session::setThreading(Threading threading) {
 
 void Session::keepDrape() {
     if (!clothShown()) return;
-    const Simulation::News& cloth = state_->cloth;
+    const ClothNews& cloth = state_->cloth;
     state_->drapes.keep(editor_, state_->shownStep, Drape{cloth.mesh, cloth.positions, cloth.time, cloth.sewing, cloth.draped, state_->scene.frozen});
 }
 
@@ -608,7 +612,7 @@ SceneState Session::state() const {
     eraseGone(state.hidden, document());
     eraseGone(state.hiddenSeams, document());
     if (!clothShown()) return state;
-    const Simulation::News& cloth = state_->cloth;
+    const ClothNews& cloth = state_->cloth;
     SavedDrape drape{.time = cloth.time, .sewing = cloth.sewing, .panels = {}};
     const std::vector<sim::PanelMesh>& panels = cloth.mesh->panels;
     for (std::size_t p = 0; p < panels.size() && p < cloth.positions.size(); ++p) {
@@ -677,7 +681,7 @@ void Session::hang(const SavedDrape& drape) {
 
 bool Session::clothAsSaved() const {
     const State::Saved& saved = state_->saved;
-    const Simulation::News& cloth = state_->cloth;
+    const ClothNews& cloth = state_->cloth;
     if (!clothShown() || !saved.cloth) return clothShown() == saved.cloth;
     if (cloth.time != saved.time) return false;
     return std::ranges::equal(cloth.positions, saved.positions, [](const std::vector<Vec3>& now, const std::vector<Vec3>& then) {

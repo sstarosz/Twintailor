@@ -11,6 +11,9 @@
 #include <span>
 #include <unordered_map>
 
+#include "twintailor/core/Avatar.h"
+#include "twintailor/core/Measurement.h"
+
 namespace twintailor::sim {
 
 namespace {

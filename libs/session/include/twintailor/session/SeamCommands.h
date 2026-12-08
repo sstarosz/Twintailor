@@ -5,14 +5,16 @@
 
 #include <cstddef>
 #include <expected>
-#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
 
 #include "twintailor/core/Document.h"
-#include "twintailor/core/Evaluate.h"
 #include "twintailor/session/ChangeRules.h"
+
+namespace twintailor {
+struct Result;
+}  // namespace twintailor
 
 namespace twintailor::session {
 

@@ -6,7 +6,6 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "Expect.h"
-#include "twintailor/session/Commands.h"
 #include "twintailor/session/Editor.h"
 #include "Sewn.h"
 

@@ -8,9 +8,13 @@
 #include <span>
 #include <vector>
 
-#include "twintailor/core/Document.h"
 #include "twintailor/core/Math.h"
-#include "twintailor/core/Pattern.h"
+
+namespace twintailor {
+struct Edge;
+struct Panel;
+struct Pattern;
+}  // namespace twintailor
 
 namespace twintailor::session {
 

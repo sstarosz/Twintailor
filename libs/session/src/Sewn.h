@@ -3,7 +3,11 @@
 //
 //   if (sewn(doc, panel)) grow away from its seams;
 
-#include "twintailor/core/Document.h"
+#include "twintailor/core/Ids.h"
+
+namespace twintailor {
+class Document;
+}  // namespace twintailor
 
 namespace twintailor::session {
 

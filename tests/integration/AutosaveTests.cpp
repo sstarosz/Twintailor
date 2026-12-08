@@ -15,6 +15,12 @@
 #include "Expect.h"
 #include "Limb.h"
 #include "twintailor/session/Autosave.h"
+#include "twintailor/session/ChangeRules.h"
+#include "twintailor/session/ClothCommands.h"
+#include "twintailor/session/Session.h"
+#include "twintailor/session/SettingCommands.h"
+#include "twintailor/session/Simulation.h"
+#include "twintailor/session/Threading.h"
 #include "twintailor/sim/AvatarImport.h"
 
 using namespace twintailor;

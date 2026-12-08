@@ -1,6 +1,9 @@
 #include "twintailor/session/TableEdges.h"
 
 #include "OnTable.h"
+#include "twintailor/core/Document.h"
+#include "twintailor/core/Evaluate.h"
+#include "twintailor/core/Pattern.h"
 
 namespace twintailor::session {
 

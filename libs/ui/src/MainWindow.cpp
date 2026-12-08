@@ -39,15 +39,21 @@
 #include <new>
 #include <variant>
 
+#include "twintailor/core/Fields.h"
 #include "twintailor/core/File.h"
 #include "twintailor/core/Text.h"
+#include "twintailor/session/Autosave.h"
 #include "twintailor/session/CrashDump.h"
 #include "twintailor/session/CrashReport.h"
 #include "twintailor/session/Samples.h"
+#include "twintailor/session/Simulation.h"
 #include "twintailor/sim/AvatarImport.h"
+#include "twintailor/sim/Export.h"
+#include "twintailor/sim/Mesh.h"
 #include "twintailor/sim/ObjRead.h"
 #include "twintailor/ui/AttributeEditor.h"
 #include "twintailor/ui/AvatarDialog.h"
+#include "twintailor/ui/LengthCard.h"
 #include "twintailor/ui/Outliner.h"
 #include "twintailor/ui/ParametersPanel.h"
 #include "twintailor/ui/SpaceView.h"

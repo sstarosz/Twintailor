@@ -5,7 +5,11 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "Expect.h"
+#include "twintailor/core/Measurement.h"
 #include "twintailor/render/Picking.h"
+#include "twintailor/render/Scene.h"
+#include "twintailor/session/Session.h"
+#include "twintailor/sim/Mesh.h"
 
 using namespace twintailor;
 using namespace twintailor::render;

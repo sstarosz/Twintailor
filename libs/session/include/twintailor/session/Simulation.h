@@ -23,13 +23,25 @@
 #include <thread>
 #include <vector>
 
+#include "twintailor/session/Threading.h"
+#include "twintailor/sim/Body.h"
 #include "twintailor/sim/Cloth.h"
 
 namespace twintailor::session {
 
-enum class Threading {
-    OwnThread,          // the cloth steps on its own, up to sixty times a second
-    OneStepPerAdvance,  // the cloth steps once each time advance() is called
+// What is told of the cloth (Simulation::fetch).
+struct ClothNews {
+    std::uint64_t version = 0;                  // goes up with every piece of news
+    std::uint64_t cloth = 0;                    // goes up with every start(), resume(), restore() and stop()
+    std::shared_ptr<const sim::ClothMesh> mesh;  // what the positions are positions of; empty when there is no cloth
+    sim::Placement positions;
+    double time = 0.0;                          // seconds of cloth time so far
+    bool sewing = false;
+    std::vector<std::uint32_t> draped;          // the mesh's panels whose cloth is draped (sim::Cloth::draped)
+    std::vector<sim::OpenSeam> open;            // the seams that could not close (sim::Cloth::openSeams)
+    bool failed = false;                        // the cloth was dropped: it stopped being numbers (should never happen), or an error stopped it
+    std::string problem;                        // that error's words, if it was one (out of memory)
+    double stepMilliseconds = 0.0;              // how long the latest step took to work out
 };
 
 class Simulation {
@@ -58,7 +70,7 @@ public:
     void hold(std::uint32_t panel, std::uint32_t point, Vec3 to);
     void letGo();
     // The cloth as it was before (undo and redo): `positions` on `mesh`,
-    // at rest, `time` seconds on; `sewing` and `draped` (News) as they were then.
+    // at rest, `time` seconds on; `sewing` and `draped` (ClothNews) as they were then.
     void restore(std::shared_ptr<const sim::ClothMesh> mesh, sim::Placement positions, double time, bool sewing, std::vector<std::uint32_t> draped = {});
     void setBody(sim::Body body);
     // The panels that take no part (see sim::Cloth::leaveOut); the others do.
@@ -76,23 +88,10 @@ public:
     // hands out news of it. It does not wait for a step.
     void waitForChanges();
 
-    struct News {
-        std::uint64_t version = 0;                  // goes up with every piece of news
-        std::uint64_t cloth = 0;                    // goes up with every start(), resume(), restore() and stop()
-        std::shared_ptr<const sim::ClothMesh> mesh;  // what the positions are positions of; empty when there is no cloth
-        sim::Placement positions;
-        double time = 0.0;                          // seconds of cloth time so far
-        bool sewing = false;
-        std::vector<std::uint32_t> draped;          // the mesh's panels whose cloth is draped (sim::Cloth::draped)
-        std::vector<sim::OpenSeam> open;            // the seams that could not close (sim::Cloth::openSeams)
-        bool failed = false;                        // the cloth was dropped: it stopped being numbers (should never happen), or an error stopped it
-        std::string problem;                        // that error's words, if it was one (out of memory)
-        double stepMilliseconds = 0.0;              // how long the latest step took to work out
-    };
     // Copies the latest news into `into` if it is newer than what `into`
     // holds; returns whether it did. News of a cloth from before the latest
     // start(), resume(), restore() or stop(), still on its way, is never handed out.
-    bool fetch(News& into);
+    bool fetch(ClothNews& into);
 
 private:
     // What is handed to the cloth: its work, and whether it is a follow(), which
@@ -141,7 +140,7 @@ private:
     std::vector<Change> changes_;
     bool running_ = false;
     bool quit_ = false;
-    News latest_;
+    ClothNews latest_;
     std::thread thread_;
 };
 

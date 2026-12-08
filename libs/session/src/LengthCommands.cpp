@@ -4,7 +4,10 @@
 #include <format>
 
 #include "twintailor/core/Drawing.h"
+#include "twintailor/core/Evaluate.h"
 #include "twintailor/core/Fields.h"
+#include "twintailor/core/Math.h"
+#include "twintailor/core/Pattern.h"
 #include "LengthSettings.h"
 #include "Names.h"
 #include "Symmetry.h"

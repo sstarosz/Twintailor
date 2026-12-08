@@ -12,7 +12,9 @@
 #include <string>
 #include <string_view>
 
-#include "twintailor/core/Avatar.h"
+namespace twintailor {
+struct BodySurface;
+}  // namespace twintailor
 
 namespace twintailor::sim {
 

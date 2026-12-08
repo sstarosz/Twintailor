@@ -1,11 +1,10 @@
 // Unit tests of Editor.cpp: changes, refusals, undo and redo.
 
-#include <stdexcept>
-
 #include <catch2/catch_test_macros.hpp>
 
 #include "Expect.h"
 #include "twintailor/core/Drawing.h"
+#include "twintailor/core/Evaluate.h"
 #include "twintailor/session/Editor.h"
 #include "twintailor/sim/Layout.h"
 #include "twintailor/sim/Mesh.h"

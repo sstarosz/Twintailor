@@ -5,6 +5,8 @@
 #include <string>
 #include <string_view>
 
+#include <QString>
+
 #ifdef _WIN32
 #define NOMINMAX
 #define WIN32_LEAN_AND_MEAN

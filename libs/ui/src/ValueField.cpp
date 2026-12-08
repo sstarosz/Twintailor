@@ -7,7 +7,10 @@
 #include <cmath>
 #include <string>
 
+#include "twintailor/core/Evaluate.h"
+#include "twintailor/core/Expr.h"
 #include "twintailor/core/Text.h"
+#include "twintailor/session/Drafting.h"
 
 namespace twintailor::ui {
 

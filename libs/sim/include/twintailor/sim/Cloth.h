@@ -48,11 +48,12 @@
 #include <vector>
 
 #include "twintailor/core/Units.h"
-#include "twintailor/sim/Body.h"
 #include "twintailor/sim/Layout.h"
 #include "twintailor/sim/Mesh.h"
 
 namespace twintailor::sim {
+
+struct Body;
 
 // How the cloth behaves beyond what the document says of its fabric (Fabric, PanelMesh::thickness).
 struct Behaviour {

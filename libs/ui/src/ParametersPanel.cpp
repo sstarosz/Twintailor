@@ -12,8 +12,12 @@
 #include <algorithm>
 #include <functional>
 
+#include "twintailor/core/Document.h"
+#include "twintailor/core/Evaluate.h"
 #include "twintailor/core/Find.h"
+#include "twintailor/core/Measurement.h"
 #include "twintailor/core/Text.h"
+#include "twintailor/session/Drafting.h"
 #include "twintailor/ui/Theme.h"
 #include "twintailor/ui/ValueField.h"
 #include "Icons.h"

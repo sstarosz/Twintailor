@@ -4,8 +4,11 @@
 //
 //   const Bounds3 box = boxOfFaces(surface);
 
-#include "twintailor/core/Avatar.h"
 #include "twintailor/core/Math.h"
+
+namespace twintailor {
+struct BodySurface;
+}  // namespace twintailor
 
 namespace twintailor::sim {
 

@@ -28,8 +28,11 @@
 #include <cmath>
 #include <utility>
 
+#include "twintailor/core/Evaluate.h"
+#include "twintailor/core/Fields.h"
 #include "twintailor/core/Find.h"
 #include "twintailor/core/Text.h"
+#include "twintailor/sim/Cloth.h"
 #include "twintailor/ui/Theme.h"
 #include "twintailor/ui/ValueField.h"
 #include "Icons.h"
@@ -233,6 +236,9 @@ AttributeEditor::AttributeEditor(QWidget* parent) : QScrollArea(parent) {
     column->addStretch();  // takes what is left while the layers are closed
     setWidget(page_);
 }
+
+// Here, where the open seams it keeps are whole types.
+AttributeEditor::~AttributeEditor() = default;
 
 void AttributeEditor::show(const Document& doc, const Result& shapes, std::optional<PanelId> panel, std::optional<OpId> viewed,
                            const std::vector<SeamId>& seams, const std::optional<Settings>& settings) {

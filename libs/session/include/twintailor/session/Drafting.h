@@ -21,12 +21,22 @@
 
 #include "twintailor/core/Document.h"
 #include "twintailor/core/Drawing.h"
-#include "twintailor/core/Fields.h"
+#include "twintailor/core/Ids.h"
 #include "twintailor/core/Math.h"
-#include "twintailor/session/Session.h"
+#include "twintailor/session/ChangeRules.h"
+#include "twintailor/session/CornerCommands.h"
+#include "twintailor/session/PanelCommands.h"
 #include "twintailor/session/Tools.h"
 
+namespace twintailor {
+struct Result;
+}  // namespace twintailor
+
 namespace twintailor::session {
+
+struct AddPanel;
+struct DuplicatePanels;
+class Session;
 
 // A drag is reported every time it moves: once as Begin, then Continue,
 // and End when the button is released. One whose edit something else ended
@@ -373,7 +383,7 @@ public:
     // if none is open. Something else done meanwhile ends it: typingEnded says
     // so, and a field shown for it should close.
     Edit typingIn(Session& session);
-    bool typingEnded(const Session& session) const { return typed_ && !session.editing(*typed_); }
+    bool typingEnded(const Session& session) const;
     void commitTyping(Session& session);
     void cancelTyping(Session& session);
 

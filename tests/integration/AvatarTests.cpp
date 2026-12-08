@@ -27,6 +27,7 @@
 #include "twintailor/session/Drafting.h"
 #include "twintailor/session/Samples.h"
 #include "twintailor/session/Session.h"
+#include "twintailor/session/Simulation.h"
 #include "twintailor/sim/AvatarImport.h"
 #include "twintailor/sim/Body.h"
 #include "twintailor/sim/Cloth.h"

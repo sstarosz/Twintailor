@@ -101,3 +101,4 @@ Write "reason not recorded" rather than guessing one.
 | 0073 | [A seam over creased cloth is as long as the cloth shows](0073-a-seam-over-creased-cloth-is-as-long-as-the-cloth-shows.md) | 7 December 2026 |
 | 0074 | [A crease can open along its line](0074-a-crease-can-open-along-its-line.md) | 7 December 2026 |
 | 0075 | [One header, one source, one test file](0075-one-header-one-source-one-test-file.md) | 8 December 2026 |
+| 0076 | [A header declares what it only names](0076-a-header-declares-what-it-only-names.md) | 8 December 2026 |

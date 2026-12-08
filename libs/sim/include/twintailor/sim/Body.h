@@ -14,8 +14,11 @@
 #include <memory>
 #include <vector>
 
-#include "twintailor/core/Avatar.h"
 #include "twintailor/core/Math.h"
+
+namespace twintailor {
+struct BodySurface;
+}  // namespace twintailor
 
 namespace twintailor::sim {
 

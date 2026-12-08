@@ -24,7 +24,6 @@
 #include <string>
 #include <vector>
 
-#include "twintailor/render/Camera.h"
 #include "twintailor/render/Scene.h"
 
 // Vulkan's handles, without its headers.
@@ -32,6 +31,8 @@ struct VkInstance_T;
 struct VkSurfaceKHR_T;
 
 namespace twintailor::render {
+
+struct View;
 
 // A picture read back from the graphics card: rows from the top, four bytes
 // a pixel (red, green, blue, alpha).

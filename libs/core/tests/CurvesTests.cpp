@@ -1,12 +1,10 @@
 // Unit tests of Curves.cpp: the geometry of edges, through evaluate().
 
 #include <cmath>
-#include <variant>
 
 #include <catch2/catch_test_macros.hpp>
 
 #include "Expect.h"
-#include "Lines.h"
 #include "twintailor/core/Document.h"
 #include "twintailor/core/Drawing.h"
 #include "twintailor/core/Evaluate.h"

@@ -13,6 +13,7 @@
 #include "Expect.h"
 #include "HiddenWindow.h"
 #include "Limb.h"
+#include "twintailor/render/Camera.h"
 #include "twintailor/render/Renderer.h"
 #include "twintailor/render/SceneOf.h"
 #include "twintailor/sim/AvatarImport.h"

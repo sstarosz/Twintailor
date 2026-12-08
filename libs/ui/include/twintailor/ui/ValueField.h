@@ -17,9 +17,17 @@
 #include <QLineEdit>
 #include <optional>
 
-#include "twintailor/core/Document.h"
-#include "twintailor/core/Evaluate.h"
-#include "twintailor/session/Drafting.h"
+#include "twintailor/core/Units.h"
+
+namespace twintailor {
+class Document;
+class Expr;
+struct Result;
+}  // namespace twintailor
+
+namespace twintailor::session {
+enum class DragPhase;
+}  // namespace twintailor::session
 
 namespace twintailor::ui {
 

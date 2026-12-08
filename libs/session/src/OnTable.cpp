@@ -2,6 +2,7 @@
 
 #include <algorithm>
 
+#include "twintailor/core/Document.h"
 #include "twintailor/core/Drawing.h"
 
 namespace twintailor::session {

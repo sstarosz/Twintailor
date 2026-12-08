@@ -1,4 +1,5 @@
 #include "twintailor/session/Simulation.h"
+#include "twintailor/sim/Body.h"
 
 #include <algorithm>
 #include <chrono>
@@ -234,7 +235,7 @@ void Simulation::waitForChanges() {
     done.wait();
 }
 
-bool Simulation::fetch(News& into) {
+bool Simulation::fetch(ClothNews& into) {
     const std::scoped_lock hold(lock_);
     if (latest_.version == into.version || latest_.cloth != asked_) return false;
     into = latest_;

@@ -2,8 +2,11 @@
 
 #include <cmath>
 
+#include "twintailor/core/Document.h"
+#include "twintailor/core/Evaluate.h"
 #include "twintailor/core/Fields.h"
 #include "twintailor/core/Text.h"
+#include "twintailor/session/Editor.h"
 #include "LengthSettings.h"
 #include "Symmetry.h"
 

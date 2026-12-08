@@ -1,7 +1,6 @@
 // Unit tests of Shapes.cpp: the outlines a panel starts as, through evaluate().
 
 #include <cmath>
-#include <variant>
 
 #include <catch2/catch_test_macros.hpp>
 

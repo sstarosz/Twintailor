@@ -57,6 +57,7 @@
 
 #include <QImage>
 #include <QWidget>
+class QLineEdit;
 class QPainter;
 #include <array>
 #include <memory>
@@ -66,22 +67,29 @@ class QPainter;
 #include <vector>
 
 #include "twintailor/core/Document.h"
-#include "twintailor/core/Drawing.h"
-#include "twintailor/core/Evaluate.h"
-#include "twintailor/core/Fields.h"
+#include "twintailor/core/Ids.h"
+#include "twintailor/core/Pattern.h"
 #include "twintailor/session/Drafting.h"
 #include "twintailor/session/Lengths.h"
 #include "twintailor/session/TableCorners.h"
 #include "twintailor/session/TableEdges.h"
 #include "twintailor/session/TableGizmo.h"
 #include "twintailor/session/TableSeams.h"
-#include "twintailor/sim/Mesh.h"
-#include "twintailor/ui/LengthCard.h"
-#include "twintailor/ui/NameCard.h"
+#include "twintailor/session/Tools.h"
 #include "twintailor/ui/PleatsCard.h"
-#include "twintailor/ui/Shelf.h"
+
+namespace twintailor {
+struct Result;
+}  // namespace twintailor
+
+namespace twintailor::sim {
+struct ClothMesh;
+}  // namespace twintailor::sim
 
 namespace twintailor::ui {
+
+class LengthCard;
+class NameCard;
 
 class TableView : public QWidget {
     Q_OBJECT
@@ -89,7 +97,7 @@ public:
     explicit TableView(QWidget* parent = nullptr);
     // What to show, and with which tool: another tool than before drops what was half done.
     // `selected` is the panel with handles and gizmo; `others` are panels selected with it.
-    void show(const Document& doc, const Result& shapes, std::optional<PanelId> selected, const std::vector<session::PanelCorner>& corners, Tool tool,
+    void show(const Document& doc, const Result& shapes, std::optional<PanelId> selected, const std::vector<session::PanelCorner>& corners, session::Tool tool,
               const std::vector<PanelId>& others = {}, const std::vector<SeamId>& seams = {},
               session::SelectionMode mode = session::SelectionMode::Panel, const std::vector<PanelEdge>& edges = {});
     // The cloth mesh to draw over the panels, or none. The table keeps a share of it.
@@ -169,7 +177,7 @@ public:
     // Undo while a Sew tool has edges chosen takes back the last one chosen, as Backspace does, and not a change
     // of the pattern. False: no edge is chosen, and undo is the document's.
     bool takeBack();
-    bool sewing() const { return (tool_ == Tool::Sew && sewFrom_) || (tool_ == Tool::SewSeveral && sewing_); }
+    bool sewing() const { return (tool_ == session::Tool::Sew && sewFrom_) || (tool_ == session::Tool::SewSeveral && sewing_); }
     // With a Sew tool, the seam a click would make, with the edge under the pointer (the first edge walked from the
     // end nearer the pointer, every other the way that sews the seam straight); or the selected seam as a
     // drag of one of its ends makes it. The 3D view shows it (render::SceneOptions::sewing); sewingChanged says
@@ -181,7 +189,7 @@ public:
     // reports lengthCommitted; Escape or a click elsewhere, lengthCancelled. For an edge's own length
     // the table also draws three anchors on the edge: a click on one says which stays put.
     void typeLength(const session::Outcome::LengthField& what, const QString& text);
-    QLineEdit* lengthEditor() const { return card_ && card_->isVisible() ? card_->field() : nullptr; }
+    QLineEdit* lengthEditor() const;
     LengthCard* lengthCard() const { return card_; }
     QString anchorWord(SetLength::Keeping keeping) const;
     // Where that anchor is on the screen, and so where it is clicked; the origin when none is shown.
@@ -194,8 +202,8 @@ public:
     // is nameKept. closeName closes the bar when the window took the name.
     void nameLength(const session::Outcome::NameField& what);
     void closeName();
-    void showNameProblem(const QString& problem) { nameCard_->showProblem(problem); }
-    QLineEdit* nameEditor() const { return nameCard_ && nameCard_->isOpen() ? nameCard_->field() : nullptr; }
+    void showNameProblem(const QString& problem);
+    QLineEdit* nameEditor() const;
     NameCard* nameCard() const { return nameCard_; }
     // Pleats just added are asked for their numbers and kind, in a card by their edge (see PleatsCard), whose
     // arrows point the ways the edge runs on the screen. The window answers the card's signals; a click
@@ -206,7 +214,7 @@ public:
     // shown by itself, since the change may be refused.
     void showKeeping(SetLength::Keeping keeping);
     // What is wrong with what is typed, under the field; empty clears it.
-    void showLengthProblem(const QString& problem) { card_->showProblem(problem); }
+    void showLengthProblem(const QString& problem);
 
     // Table point <-> widget pixel, for tests and gestures.
     QPointF toScreen(Vec2 tablePoint) const;
@@ -472,7 +480,7 @@ private:
     bool grouped() const { return !others_.empty(); }
     std::shared_ptr<const sim::ClothMesh> mesh_;
     std::optional<session::ClothSpot> clothSpot_;
-    Tool tool_ = Tool::Select;
+    session::Tool tool_ = session::Tool::Select;
     Vec2 centre_{0, 0};   // the table point in the middle of the widget
     double scale_ = 4.0;  // pixels per cm
     bool fitted_ = false;

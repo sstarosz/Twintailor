@@ -1,8 +1,8 @@
 #include "twintailor/session/MeasureCommands.h"
 
-#include <algorithm>
 #include <cmath>
 
+#include "twintailor/core/Avatar.h"
 #include "twintailor/sim/Measure.h"
 #include "Names.h"
 

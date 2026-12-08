@@ -37,6 +37,7 @@
 
 #include "Avatar.h"
 #include "Helpers.h"
+#include "twintailor/core/Avatar.h"
 #include "twintailor/core/Document.h"
 #include "twintailor/core/Evaluate.h"
 #include "twintailor/core/File.h"

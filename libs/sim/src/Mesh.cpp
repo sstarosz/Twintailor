@@ -1,4 +1,5 @@
 #include "twintailor/sim/Mesh.h"
+#include "twintailor/core/Evaluate.h"
 #include "twintailor/sim/Layout.h"
 
 #include <algorithm>

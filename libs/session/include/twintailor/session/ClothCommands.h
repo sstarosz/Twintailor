@@ -8,7 +8,7 @@
 #include <string_view>
 #include <vector>
 
-#include "twintailor/core/Document.h"
+#include "twintailor/core/Ids.h"
 #include "twintailor/core/Math.h"
 
 namespace twintailor::session {

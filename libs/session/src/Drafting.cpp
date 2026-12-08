@@ -9,10 +9,17 @@
 #include <variant>
 #include <vector>
 
+#include "twintailor/core/Document.h"
 #include "twintailor/core/Drawing.h"
+#include "twintailor/core/Evaluate.h"
+#include "twintailor/core/Fields.h"
 #include "twintailor/core/Find.h"
+#include "twintailor/core/Pattern.h"
 #include "twintailor/core/Text.h"
+#include "twintailor/session/DrawingCommands.h"
 #include "twintailor/session/Locks.h"
+#include "twintailor/session/SeamCommands.h"
+#include "twintailor/session/Session.h"
 #include "Drags.h"
 #include "LengthSettings.h"
 #include "Symmetry.h"
@@ -99,6 +106,8 @@ Edit Drafting::typingIn(Session& session) {
     if (!typed_ || !session.editing(*typed_)) typed_ = session.begin();
     return *typed_;
 }
+
+bool Drafting::typingEnded(const Session& session) const { return typed_ && !session.editing(*typed_); }
 
 void Drafting::commitTyping(Session& session) {
     if (typed_) session.commit(*typed_);

@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "twintailor/render/Gizmo.h"
+#include "twintailor/render/Scene.h"
 
 namespace twintailor::render {
 

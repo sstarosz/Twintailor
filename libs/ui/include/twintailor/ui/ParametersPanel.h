@@ -14,9 +14,7 @@
 #include <optional>
 #include <vector>
 
-#include "twintailor/core/Document.h"
-#include "twintailor/core/Evaluate.h"
-#include "twintailor/session/Drafting.h"
+#include "twintailor/core/Ids.h"
 
 class QComboBox;
 class QGridLayout;
@@ -24,6 +22,16 @@ class QLabel;
 class QLineEdit;
 class QToolButton;
 class QVBoxLayout;
+
+namespace twintailor {
+class Document;
+struct Result;
+enum class TapeLie;
+}  // namespace twintailor
+
+namespace twintailor::session {
+enum class DragPhase;
+}  // namespace twintailor::session
 
 namespace twintailor::ui {
 

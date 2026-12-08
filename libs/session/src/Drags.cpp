@@ -4,6 +4,9 @@
 #include <iterator>
 #include <utility>
 
+#include "twintailor/core/Document.h"
+#include "twintailor/core/Evaluate.h"
+#include "twintailor/session/CornerCommands.h"
 #include "twintailor/session/Locks.h"
 #include "Symmetry.h"
 

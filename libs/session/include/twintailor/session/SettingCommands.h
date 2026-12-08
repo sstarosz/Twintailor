@@ -10,10 +10,16 @@
 #include <string_view>
 #include <variant>
 
-#include "twintailor/core/Document.h"
-#include "twintailor/core/Evaluate.h"
-#include "twintailor/core/Fields.h"
+#include "twintailor/core/Expr.h"
+#include "twintailor/core/Ids.h"
+#include "twintailor/core/Units.h"
 #include "twintailor/session/ChangeRules.h"
+
+namespace twintailor {
+struct Avatar;
+class Document;
+struct Result;
+}  // namespace twintailor
 
 namespace twintailor::session {
 

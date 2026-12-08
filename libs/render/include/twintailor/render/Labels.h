@@ -13,10 +13,12 @@
 
 #include <vector>
 
-#include "twintailor/render/Camera.h"
-#include "twintailor/render/Scene.h"
-
 namespace twintailor::render {
+
+struct Label;
+struct Marker;
+struct Surface;
+struct View;
 
 // `pixel`: picture pixels in one pixel of the screen's own scale, as for the gizmo.
 void addLabels(std::vector<Surface>& overlay, const std::vector<Label>& labels, const View& view, double pixel);

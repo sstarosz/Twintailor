@@ -7,7 +7,9 @@
 
 #include "Expect.h"
 #include "GizmoHelpers.h"
+#include "twintailor/render/Camera.h"
 #include "twintailor/render/Labels.h"
+#include "twintailor/render/Scene.h"
 
 using namespace twintailor;
 using namespace twintailor::render;

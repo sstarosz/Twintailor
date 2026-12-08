@@ -7,6 +7,7 @@
 
 #include "Expect.h"
 #include "Limb.h"
+#include "twintailor/core/Measurement.h"
 #include "twintailor/sim/Measure.h"
 
 using namespace twintailor;

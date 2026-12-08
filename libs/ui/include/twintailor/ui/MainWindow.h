@@ -24,10 +24,12 @@
 #include <optional>
 #include <vector>
 
-#include "twintailor/session/Autosave.h"
+#include "twintailor/core/Avatar.h"
+#include "twintailor/core/Evaluate.h"
 #include "twintailor/session/Drafting.h"
 #include "twintailor/session/FrameTimes.h"
 #include "twintailor/session/Session.h"
+#include "twintailor/session/Threading.h"
 #include "twintailor/ui/Outliner.h"
 #include "twintailor/ui/Shelf.h"
 
@@ -38,6 +40,10 @@ class QProgressBar;
 class QShortcut;
 class QSplitter;
 class QTimer;
+
+namespace twintailor::session {
+class Autosave;
+}  // namespace twintailor::session
 
 namespace twintailor::ui {
 

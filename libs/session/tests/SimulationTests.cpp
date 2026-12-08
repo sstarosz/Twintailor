@@ -12,7 +12,9 @@
 
 #include "Expect.h"
 #include "twintailor/core/Evaluate.h"
+#include "twintailor/core/Operations.h"
 #include "twintailor/session/Simulation.h"
+#include "twintailor/sim/Body.h"
 
 using namespace twintailor;
 using namespace twintailor::session;
@@ -41,7 +43,7 @@ TEST_CASE("stepped on request, the cloth moves one step at a time")
     const auto mesh = aSheet(doc);
     Simulation simulation(Threading::OneStepPerAdvance);
     simulation.start(mesh, sim::arranged(doc, *mesh), sim::Body{});
-    Simulation::News news;
+    ClothNews news;
     EXPECT(simulation.fetch(news), "starting is news");
     EXPECT((news.mesh == mesh && news.time == 0.0), "of the mesh it was given, at time zero");
     simulation.advance();
@@ -61,13 +63,13 @@ TEST_CASE("a changed mesh is followed and the cloth carries on")
     simulation.start(mesh, sim::arranged(doc, *mesh), sim::Body{});
     simulation.run(true);
     for (int i = 0; i < 20; ++i) simulation.advance();
-    Simulation::News before;
+    ClothNews before;
     simulation.fetch(before);
 
     Document wider;
     const auto widerMesh = aSheet(wider, 36);
     simulation.follow(widerMesh, sim::arranged(wider, *widerMesh), {});
-    Simulation::News after;
+    ClothNews after;
     simulation.fetch(after);
     EXPECT(after.mesh == widerMesh, "the news is of the new mesh");
     EXPECT(after.time == before.time, "time carries on");
@@ -81,7 +83,7 @@ TEST_CASE("stopped, there is no cloth")
     Simulation simulation(Threading::OneStepPerAdvance);
     simulation.start(mesh, sim::arranged(doc, *mesh), sim::Body{});
     simulation.stop();
-    Simulation::News news;
+    ClothNews news;
     simulation.fetch(news);
     EXPECT((!simulation.exists() && news.mesh == nullptr && news.positions.empty()), "nothing is left");
 }
@@ -93,7 +95,7 @@ TEST_CASE("on its own thread, the cloth moves without being asked")
     Simulation simulation(Threading::OwnThread);
     simulation.start(mesh, sim::arranged(doc, *mesh), sim::Body{});
     simulation.run(true);
-    Simulation::News news;
+    ClothNews news;
     const auto until = std::chrono::steady_clock::now() + std::chrono::seconds(5);
     while (std::chrono::steady_clock::now() < until && news.time < 0.25) {
         simulation.fetch(news);
@@ -115,7 +117,7 @@ TEST_CASE("pulled by a hand that moves every 2 ms, the cloth keeps the clock's p
     Simulation simulation(Threading::OwnThread);
     simulation.start(mesh, sim::arranged(doc, *mesh), sim::Body{});
     simulation.run(true);
-    Simulation::News news;
+    ClothNews news;
     const auto clock = [] { return std::chrono::steady_clock::now(); };
     const auto until = [&](double seconds, const auto& done) {
         const auto limit = clock() + std::chrono::duration<double>(seconds);
@@ -160,7 +162,7 @@ TEST_CASE("a held cloth runs though it was not told to, and stops again when let
     const auto mesh = aSheet(doc);
     Simulation simulation(Threading::OwnThread);
     simulation.start(mesh, sim::arranged(doc, *mesh), sim::Body{});
-    Simulation::News news;
+    ClothNews news;
     simulation.fetch(news);
     for (int i = 0; i < 200 && !news.mesh; ++i) {
         std::this_thread::sleep_for(std::chrono::milliseconds(2));
@@ -191,7 +193,7 @@ TEST_CASE("a held cloth runs though it was not told to, and stops again when let
     Simulation stepped(Threading::OneStepPerAdvance);
     stepped.start(mesh, sim::arranged(doc, *mesh), sim::Body{});
     stepped.advance();
-    Simulation::News steppedNews;
+    ClothNews steppedNews;
     stepped.fetch(steppedNews);
     EXPECT((steppedNews.time == 0.0), "stepped on request but not running, it does not move");
     stepped.hold(0, 0, steppedNews.positions.front()[0] + Vec3{0.0, 0.0, 5.0});
@@ -209,7 +211,7 @@ TEST_CASE("a panel left out stays put in every cloth until it is taken back")
     simulation.leaveOut({mesh->panels[0].panel});
     simulation.start(mesh, start, sim::Body{});
     simulation.run(true);
-    Simulation::News news;
+    ClothNews news;
     const auto steps = [&](int count) {
         for (int i = 0; i < count; ++i) simulation.advance();
         simulation.fetch(news);
@@ -229,7 +231,7 @@ TEST_CASE("on its own thread, waiting for the changes gives news of what was han
     Document doc;
     const auto mesh = aSheet(doc);
     Simulation simulation(Threading::OwnThread);
-    Simulation::News news;
+    ClothNews news;
     for (int i = 0; i < 20; ++i) {
         const auto next = std::make_shared<const sim::ClothMesh>(*mesh);
         simulation.start(next, sim::arranged(doc, *next), sim::Body{});
@@ -259,7 +261,7 @@ TEST_CASE("a drag that changes the pattern on every frame leaves the cloth no wo
     Simulation simulation(Threading::OwnThread);
     simulation.start(mesh, sim::arranged(doc, *mesh), sim::Body{});
     simulation.waitForChanges();
-    Simulation::News news;
+    ClothNews news;
     REQUIRE(simulation.fetch(news));
     const std::uint64_t before = news.version;
     std::shared_ptr<const sim::ClothMesh> last;

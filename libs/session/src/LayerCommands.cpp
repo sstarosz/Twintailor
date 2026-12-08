@@ -3,6 +3,8 @@
 #include <algorithm>
 
 #include "Offering.h"
+#include "twintailor/core/Document.h"
+#include "twintailor/core/Evaluate.h"
 
 namespace twintailor::session {
 
