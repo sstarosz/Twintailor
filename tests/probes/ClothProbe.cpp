@@ -66,6 +66,7 @@ struct Request {
     bool quiet = false;  // only the table at the end
     std::string csv;  // a file the lines are also written to, if named
     std::string obj;  // a folder each case's last drape is written to, if named
+    std::size_t movers = 0;  // how many of the particles that moved most in the last step are listed
 };
 
 // A garment to drape: its document, the body it is draped on and the panels its scene leaves out.
@@ -101,7 +102,8 @@ void printUse() {
         "  --no-crossings      do not count cloth through cloth (it takes a while on fine cloth)\n"
         "  --quiet             print only the table of how each case ended\n"
         "  --csv file          also write every line to a CSV file\n"
-        "  --obj folder        write each case's last drape as an OBJ file\n",
+        "  --obj folder        write each case's last drape as an OBJ file\n"
+        "  --movers N          list the N particles that moved most in the last step, and where they are\n",
         session::samples().size());
 }
 
@@ -123,6 +125,7 @@ std::optional<Request> requestFrom(int argc, char** argv) {
         else if (arg == "--quiet") request.quiet = true;
         else if (arg == "--csv") request.csv = value();
         else if (arg == "--obj") request.obj = value();
+        else if (arg == "--movers") request.movers = static_cast<std::size_t>(std::stoul(std::string(value())));
         else if (arg.starts_with("--")) throw std::invalid_argument("There is no option " + std::string(arg) + "; --help lists them.");
         else if (arg == "all")
             for (std::size_t n = 1; n <= session::samples().size(); ++n) request.garments.push_back(std::to_string(n));
@@ -211,6 +214,31 @@ void writeObj(const std::filesystem::path& file, const sim::ClothMesh& mesh, con
     }
 }
 
+// The particles that moved most over the last step, each with where it is in the pattern and on the body: cloth
+// that does not come to rest shows here whether it is a few points or all of it, and where to look.
+void printMovers(const sim::ClothMesh& mesh, const sim::Placement& before, const sim::Placement& at, std::size_t most) {
+    struct Mover {
+        std::size_t panel;
+        uint32_t point;
+        double speed;  // cm a second
+    };
+    constexpr double atRest = 5.0;  // cm a second: slower than this is cloth settling
+    std::vector<Mover> movers;
+    for (std::size_t p = 0; p < at.size(); ++p)
+        for (uint32_t i = 0; i < at[p].size(); ++i) movers.push_back({p, i, 60.0 * length(at[p][i] - before[p][i])});
+    const auto moving = static_cast<std::size_t>(std::ranges::count_if(movers, [](const Mover& mover) { return mover.speed > atRest; }));
+    std::printf("  %zu of %zu particles moved faster than %.0f cm/s over the last step; the fastest:\n", moving, movers.size(), atRest);
+    most = std::min(most, movers.size());
+    std::ranges::partial_sort(movers, movers.begin() + static_cast<std::ptrdiff_t>(most), std::ranges::greater{}, &Mover::speed);
+    std::printf("    panel  point    cm/s   in the pattern (cm)       on the body (cm)\n");
+    for (std::size_t k = 0; k < most; ++k) {
+        const Mover& mover = movers[k];
+        const Vec2 flat = mesh.panels[mover.panel].points[mover.point];
+        const Vec3 here = at[mover.panel][mover.point];
+        std::printf("    %5zu  %5u  %6.1f   %8.2f, %8.2f   %8.2f, %8.2f, %8.2f\n", mover.panel, mover.point, mover.speed, flat.x, flat.y, here.x, here.y, here.z);
+    }
+}
+
 struct Csv {
     std::ofstream out;
     void line(const std::string& label, double t, double average, double worst, const sim::Cloth& cloth, const Look& look, bool crossings) {
@@ -279,7 +307,9 @@ Ending drape(const Request& request, Garment garment, std::optional<double> part
     // As it is arranged, before it moves: cloth laid through cloth, or into the body, is the arrangement's.
     const Look arranged = report(0.0, 0.0);
     Look look = arranged;
+    sim::Placement before;  // where the cloth was a step ago
     for (int step = 1; step <= steps; ++step) {
+        if (request.movers > 0) before = cloth.positions();
         const Clock::time_point start = Clock::now();
         cloth.step(*garment.body);
         const double took = millisecondsSince(start);
@@ -297,6 +327,7 @@ Ending drape(const Request& request, Garment garment, std::optional<double> part
     if (!request.quiet) std::printf("  %s: %.2f s of cloth in %.1f s, %.1f ms a step on average (%.0f steps a second; the screen wants 60), slowest %.1f ms%s\n", label.c_str(), cloth.time(),
                 millisecondsSince(drapeBegan) / 1000.0, average, 1000.0 / std::max(average, 1e-9), slowest, stopped ? "; stopped: over the budget" : "");
     if (request.crossings && look.lookedFor > 1000.0) std::printf("  (counting the crossings took %.1f s a line; --no-crossings leaves it out)\n", look.lookedFor / 1000.0);
+    if (request.movers > 0 && stepsTaken > 0) printMovers(mesh, before, cloth.positions(), request.movers);
     if (!request.obj.empty()) {
         std::string file = label;
         std::ranges::replace_if(file, [](char c) { return !std::isalnum(static_cast<unsigned char>(c)); }, '-');
