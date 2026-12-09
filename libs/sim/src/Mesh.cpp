@@ -139,6 +139,13 @@ struct EdgeKey {
     friend bool operator==(const EdgeKey&, const EdgeKey&) = default;
 };
 
+// Where a pleat meets the outline of its panel: its visible fold, its inner fold and the line the fold is laid
+// on, each where it ends there. Between the fold and the line lie the two layers of cloth inside the pleat.
+struct Tuck {
+    PanelId panel;
+    Vec2 fold, inner, laidOn;
+};
+
 // Where the sewn edges are cut, and how their particles pair up.
 //
 // A sewn edge is cut where a part of a seam starts or ends on it, and where a cut
@@ -151,6 +158,10 @@ struct EdgeKey {
 // among them asks, and the pieces of a closed edge no fewer than it needs. A seam
 // that is off is cut as when it is on, so that switching it moves no particle. A
 // seam to a panel that is too large to mesh counts for nothing.
+//
+// A seam along an edge that pleats meet is sewn through the layers of each pleat: the two layers of cloth
+// inside it are sewn, by that seam, to the cloth they lie under, particle to particle, from the visible fold
+// as far as the pleat is deep or the seam goes on.
 class SewnEdges {
 public:
     // A sewn edge: where it is cut, fractions of its length from 0 to 1, and how
@@ -174,9 +185,10 @@ public:
         EdgeKey a, b;
         std::size_t pieceA = 0, pieceB = 0;
         bool forwardsA = true, forwardsB = true;
+        int layersUnder = 0;  // how many layers under the cloth of `a` that of `b` lies, inside a pleat; 0: they meet
     };
 
-    SewnEdges(const Document& doc, const Result& shapes, double fallbackDistance, const std::vector<PanelId>& tooLarge, const std::vector<EdgeKey>& closed) {
+    SewnEdges(const Document& doc, const Result& shapes, double fallbackDistance, const std::vector<PanelId>& tooLarge, const std::vector<EdgeKey>& closed, const std::vector<Tuck>& tucks) {
         const auto refused = [&](const SewnPart& part) { return std::ranges::find(tooLarge, part.edge.panel) != tooLarge.end(); };
         std::vector<Walk> walks;
         for (const SeamResult& sewn : shapes.seams) {
@@ -190,6 +202,7 @@ public:
                     add(cut, part.to);
                 }
             walks.push_back(std::move(walk));
+            throughTheLayers(walks, doc, shapes, fallbackDistance, tucks);
         }
         // A crease's line meets a sewn edge where a particle must be, as a seam's ends do.
         for (Cut& cut : cuts_) {
@@ -219,6 +232,7 @@ private:
     struct Walk {
         SeamId seam;
         std::array<Side, 2> sides;
+        int layersUnder = 0;  // as Pairing's
     };
     // An edge's cuts as they are gathered, closer together than `close` cm counting as one.
     struct Cut {
@@ -251,6 +265,80 @@ private:
         const SewnPart& part = side.parts[i];
         const double into = side.edgeLength[i] > 0.0 ? std::clamp((along - side.before[i]) / side.edgeLength[i], 0.0, std::abs(part.to - part.from)) : 0.0;
         return {i, part.to >= part.from ? part.from + into : part.from - into};
+    }
+
+    // After the seam walked last, a walk for each layer inside each pleat that it sews at: the cloth beside the
+    // visible fold, walked away from it, with the layer under it, walked from the fold or from the line the
+    // fold is laid on towards the inner fold. A layer is walked as far as the pleat is deep, over the places
+    // where one edge goes straight on into the next; one that ends before that, at a corner, is not sewn.
+    void throughTheLayers(std::vector<Walk>& walks, const Document& doc, const Result& shapes, double fallbackDistance, const std::vector<Tuck>& tucks) {
+        const Walk seam = walks.back();  // a copy: the walks grow
+        for (const Side& side : seam.sides)
+            for (const SewnPart& part : side.parts) {
+                const Pattern& pattern = shapes[part.edge.panel];
+                if (!pattern.contains(part.edge.edge)) continue;
+                const Edge& edge = pattern.edge(part.edge.edge);
+                const double edgeLength = pattern.length(edge.name);
+                const double low = std::min(part.from, part.to), high = std::max(part.from, part.to);
+                for (const Tuck& tuck : tucks) {
+                    if (tuck.panel != part.edge.panel) continue;
+                    const std::optional<OutlinePoint> onFold = nearestOnOutline(pattern, tuck.fold), onLine = nearestOnOutline(pattern, tuck.laidOn);
+                    if (!onFold || !onLine || onFold->edge != edge.name || length(onFold->position - tuck.fold) > 1e-5 || length(onLine->position - tuck.laidOn) > 1e-5) continue;
+                    const double fold = fractionAlong(pattern, edge, tuck.fold);
+                    if (fold < low - 1e-9 || fold > high + 1e-9) continue;
+                    // Whether a place lies further along the edge than another does, by where the edge runs there.
+                    const auto ahead = [&](const Edge& of, double at, Vec2 from, Vec2 to) {
+                        const std::vector<Vec2> line = edgePoints(pattern, of);
+                        return dot(pointAlong(line, std::min(at + 1e-3, 1.0)) - pointAlong(line, std::max(at - 1e-3, 0.0)), to - from) > 0.0;
+                    };
+                    // The cloth that shows lies on the side of the fold away from the inner fold.
+                    const bool shows = !ahead(edge, fold, tuck.fold, tuck.inner);
+                    const double deep = std::min({length(tuck.inner - tuck.fold), length(tuck.inner - tuck.laidOn), (shows ? high - fold : fold - low) * edgeLength});
+                    if (deep < weld) continue;
+                    const auto walked = [&](const EdgeRef& from, double at, bool forwards) {
+                        Side walk = walkedFrom(pattern, tuck.panel, from, at, forwards, deep);
+                        for (const SewnPart& piece : walk.parts) {
+                            Cut& cut = cutOf({piece.edge.panel, piece.edge.edge}, pattern.length(piece.edge.edge), distanceOf(doc, tuck.panel, fallbackDistance));
+                            add(cut, piece.from), add(cut, piece.to);
+                        }
+                        return walk;
+                    };
+                    const Edge& lineEdge = pattern.edge(onLine->edge);
+                    const double laidOn = fractionAlong(pattern, lineEdge, tuck.laidOn);
+                    Walk middle{seam.seam, {walked(edge.name, fold, shows), walked(edge.name, fold, !shows)}, 1};
+                    Walk bottom{seam.seam, {walked(edge.name, fold, shows), walked(lineEdge.name, laidOn, ahead(lineEdge, laidOn, tuck.laidOn, tuck.inner))}, 2};
+                    for (Walk* walk : {&middle, &bottom})
+                        if (std::abs(walk->sides[0].length - deep) < weld && std::abs(walk->sides[1].length - deep) < weld) walks.push_back(std::move(*walk));
+                }
+            }
+    }
+
+    // The outline walked from a place on an edge for so many cm, along the edges or against them, as far as it
+    // goes straight on: it ends at a corner.
+    static Side walkedFrom(const Pattern& pattern, PanelId panel, const EdgeRef& from, double at, bool forwards, double cm) {
+        Side side{{}, {}, {}, 0.0};
+        const std::size_t count = pattern.edges.size();
+        std::size_t i = static_cast<std::size_t>(std::ranges::find(pattern.edges, from, &Edge::name) - pattern.edges.begin());
+        const auto wayOf = [&](const Edge& edge, bool atItsEnd) {
+            const std::vector<Vec2> line = edgePoints(pattern, edge);
+            return line.size() < 2 ? Vec2{} : atItsEnd ? normalized(line.back() - line[line.size() - 2]) : normalized(line[1] - line[0]);
+        };
+        for (std::size_t n = 0; n <= count && i < count && cm - side.length > 1e-9; ++n) {
+            const Edge& edge = pattern.edges[i];
+            const double edgeLength = pattern.length(edge.name);
+            const double taken = std::min((forwards ? 1.0 - at : at) * edgeLength, cm - side.length);
+            if (taken > 1e-9) {
+                side.parts.push_back(SewnPart{{panel, edge.name}, at, at + (forwards ? taken : -taken) / edgeLength, taken});
+                side.before.push_back(side.length);
+                side.edgeLength.push_back(edgeLength);
+                side.length += taken;
+            }
+            const std::size_t next = forwards ? (i + 1) % count : (i + count - 1) % count;
+            if (dot(wayOf(edge, forwards), wayOf(pattern.edges[next], !forwards)) < 0.999) break;
+            i = next;
+            at = forwards ? 0.0 : 1.0;
+        }
+        return side;
     }
 
     Cut& cutOf(const EdgeKey& edge, double length, double distance) {
@@ -337,7 +425,7 @@ private:
                 }
                 const std::size_t a = first[pieces[0].first] + pieces[0].second, b = first[pieces[1].first] + pieces[1].second;
                 group[root(a)] = root(b);
-                const Pairing next{walk.seam, cuts_[pieces[0].first].edge, cuts_[pieces[1].first].edge, pieces[0].second, pieces[1].second, forwards[0], forwards[1]};
+                const Pairing next{walk.seam, cuts_[pieces[0].first].edge, cuts_[pieces[1].first].edge, pieces[0].second, pieces[1].second, forwards[0], forwards[1], walk.layersUnder};
                 const bool again = !pairings_.empty() && pairings_.back().seam == next.seam && pairings_.back().a == next.a && pairings_.back().b == next.b &&
                                    pairings_.back().pieceA == next.pieceA && pairings_.back().pieceB == next.pieceB;
                 if (!again) pairings_.push_back(next);  // two shares this close are one place
@@ -641,6 +729,7 @@ struct StitchedDown {
 struct Creased {
     Result shapes;  // each pleat's lines creased in its place; a piece cut through a pleat has those that lie in it
     std::vector<StitchedDown> stitched;
+    std::vector<Tuck> tucks;  // where each pleat meets the pleated edge and the side across
 };
 
 Creased withPleatsAsCreases(Result shapes) {
@@ -656,6 +745,9 @@ Creased withPleatsAsCreases(Result shapes) {
                 line.fold = Fold{.angle = angle, .hold = hold, .opens = 0.0};
                 pattern.lines.push_back(line);
             };
+            // A pleat a split goes through has its layers in two panels: no seam is sewn through them.
+            if (lines.inPanel[0] && lines.inPanel[1] && lines.inPanel[2])
+                for (const std::size_t end : {std::size_t{0}, std::size_t{2}}) made.tucks.push_back({result.panel, lines.fold[end], lines.inner[end], lines.laidOn[end]});
             StitchedDown down{result.panel, {lines.fold[0], lines.fold[1]}, {lines.laidOn[0], lines.laidOn[1]}, {}};
             const std::array<std::pair<const std::array<Vec2, 3>*, double>, 2> folds{{{&lines.fold, -180.0}, {&lines.inner, 180.0}}};
             for (std::size_t k = 0; k < folds.size(); ++k) {
@@ -694,7 +786,7 @@ std::vector<uint32_t> particlesOn(const PanelMesh& panel, const std::array<Vec2,
 }
 
 // The mesh of shapes whose pleats are creases already.
-ClothMesh meshOfCreased(const Document& doc, const Result& shapes, MeshSettings settings) {
+ClothMesh meshOfCreased(const Document& doc, const Result& shapes, MeshSettings settings, const std::vector<Tuck>& tucks) {
     ClothMesh cloth;
     std::vector<Outline> outlines;  // as shapes.panels
     std::vector<PanelId> refused;   // too large by their own outlines
@@ -705,7 +797,7 @@ ClothMesh meshOfCreased(const Document& doc, const Result& shapes, MeshSettings 
         for (const OutlineEdge& side : outlines.back().edges)
             if (side.closed) closed.push_back({result.panel, side.edge->name});
     }
-    const SewnEdges sewn(doc, shapes, settings.particleDistance, refused, closed);
+    const SewnEdges sewn(doc, shapes, settings.particleDistance, refused, closed, tucks);
     for (std::size_t i = 0; i < shapes.panels.size(); ++i) {
         const PanelResult& result = shapes.panels[i];
         if (!doc.contains(result.panel) || doc.get(result.panel).construction) continue;
@@ -739,10 +831,12 @@ ClothMesh meshOfCreased(const Document& doc, const Result& shapes, MeshSettings 
             const uint32_t pointA = alongA->points[pairing.forwardsA ? firstA + k : firstA + count - k];
             const uint32_t pointB = alongB->points[pairing.forwardsB ? firstB + k : firstB + count - k];
             if (*a == *b && pointA == pointB) continue;  // a shared corner is already one particle
-            const Stitch next{*a, pointA, *b, pointB, pairing.seam, startToStart};
+            const Stitch next{*a, pointA, *b, pointB, pairing.seam, startToStart, pairing.layersUnder * doc.fabric().thickness};
             // Where one piece ends and the next begins, the same two particles meet twice.
             const auto same = [&](const Stitch& s) { return s.seam == next.seam && s.panelA == next.panelA && s.pointA == next.pointA && s.panelB == next.panelB && s.pointB == next.pointB; };
             if (k == 0 && !cloth.stitches.empty() && same(cloth.stitches.back())) continue;
+            // The two layers inside a pleat end at one particle, its inner fold: it is sewn once.
+            if (pairing.layersUnder > 0 && std::ranges::any_of(cloth.stitches, same)) continue;
             cloth.stitches.push_back(next);
         }
     }
@@ -753,7 +847,7 @@ ClothMesh meshOfCreased(const Document& doc, const Result& shapes, MeshSettings 
 
 ClothMesh meshOf(const Document& doc, const Result& shapes, MeshSettings settings) {
     const Creased creased = withPleatsAsCreases(shapes);
-    ClothMesh cloth = meshOfCreased(doc, creased.shapes, settings);
+    ClothMesh cloth = meshOfCreased(doc, creased.shapes, settings, creased.tucks);
     for (const StitchedDown& down : creased.stitched) {
         const auto found = std::ranges::find(cloth.panels, down.panel, &PanelMesh::panel);
         if (found == cloth.panels.end()) continue;

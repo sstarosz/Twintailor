@@ -1058,3 +1058,49 @@ TEST_CASE("a strip whose pleats have a hip line, sewn to a band held still, hang
     EXPECT((cloth.fastest() < 5.0), "and it hangs still");
     EXPECT((crossings(mesh, cloth.positions()) <= 20), "with little cloth through cloth: some, where the stitches draw the folds shut");
 }
+
+TEST_CASE("a seam sewn through the layers of a pleat holds each layer behind the back of the cloth that shows, a thickness apart, and no cloth passes through cloth there")
+{
+    // 24 cm at the band with four pleats 3 cm deep, free under the band, of cloth 3 mm thick.
+    Document doc;
+    doc.set(Fabric{.thickness = 0.3});
+    const PanelId band = doc.add(Panel{.name = "band"});
+    const OpRef<Rect> bandRect = doc.add(band, Rect{.width = 24_cm, .height = 3_cm});
+    doc.arrange(band, Arrangement{.placed = true, .at = {0, 150, 0}});
+    const PanelId strip = doc.add(Panel{.name = "strip"});
+    const OpRef<Rect> rect = doc.add(strip, Rect{.width = 24_cm, .height = 30_cm});
+    doc.add(strip, Pleats{.edge = rect.top(), .count = 4, .depth = 3_cm});
+    doc.arrange(strip, Arrangement{.placed = true, .at = {0, 133.5, 0}});
+    doc.add(Seam::between({band, bandRect.bottom()}, {strip, rect.top()}));
+    const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = 1.5_cm});
+    Cloth cloth(mesh, arranged(doc, mesh));
+    const uint32_t bandAt = static_cast<uint32_t>(mesh.find(band) - mesh.panels.data()), stripAt = static_cast<uint32_t>(mesh.find(strip) - mesh.panels.data());
+    for (uint32_t point = 0; point < mesh.panels[bandAt].points.size(); ++point) cloth.pin(bandAt, point);
+    Body nothing;
+    nothing.floor = noGround;
+    run(cloth, nothing, 6.0);
+    const PanelMesh& flat = mesh.panels[stripAt];
+    const std::vector<Vec3>& hangs = cloth.positions()[stripAt];
+    std::size_t through = 0, behind = 0;
+    for (const Stitch& stitch : mesh.stitches) {
+        if (stitch.under == 0.0) continue;
+        // The way the cloth that shows faces, by its triangles at the stitch; on the fold itself they face both ways.
+        Vec3 faces{};
+        double around = 0.0;
+        for (const auto& t : flat.triangles) {
+            if (t[0] != stitch.pointA && t[1] != stitch.pointA && t[2] != stitch.pointA) continue;
+            const Vec3 face = cross(hangs[t[1]] - hangs[t[0]], hangs[t[2]] - hangs[t[0]]);
+            faces = faces + face, around += length(face);
+        }
+        if (length(faces) < 0.8 * around) continue;
+        ++through;
+        const double out = dot(hangs[stitch.pointB] - hangs[stitch.pointA], faces) / length(faces);
+        behind += std::abs(out + stitch.under) < 0.1 ? 1 : 0;
+    }
+    std::printf("      %zu of %zu layers lie behind the cloth that shows, as far as they are sewn; the cloth still moves %.2f cm/s; %zu triangles pass through each other\n", behind, through, cloth.fastest(),
+                crossings(mesh, cloth.positions()));
+    EXPECT(cloth.openSeams().empty(), "the seam is closed, through the layers too");
+    EXPECT((through >= 8 && behind == through), "each layer is behind the back of the cloth that shows: one 3 mm, the next 6 mm");
+    EXPECT((cloth.fastest() < 5.0), "and it hangs still");
+    EXPECT((crossings(mesh, cloth.positions()) <= 4), "with next to no cloth through cloth");
+}

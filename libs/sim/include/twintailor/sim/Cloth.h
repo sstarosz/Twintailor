@@ -162,6 +162,11 @@ private:
         double left = 0.0;  // how much thread is still to be drawn in
         SeamId seam;
         bool holds = true;  // false while a panel it sews is left out
+        // A stitch through layers (Stitch::under): where b is held, from a. It is `under` behind the back of
+        // the cloth at a, by the triangles there, `faces` of throughFaces_ from `firstFace`.
+        double under = 0.0;
+        uint32_t firstFace = 0, faces = 0;
+        Vec3 behind{};
     };
     struct Pair {
         uint32_t a, b;
@@ -214,7 +219,9 @@ private:
     void findClosePairs(double fastestNow);
 
     // The seams.
-    double gapOf(const Thread& thread) const;  // how far apart the two it sews are
+    double gapOf(const Thread& thread) const;  // how far the second of the two it sews is from where it is held
+    void findBehind();  // where each stitch through layers holds its second particle
+    std::vector<std::array<uint32_t, 3>> throughFaces_;  // the triangles at the first particle of each stitch through layers
     void checkTheSeams();
     void sewAgain();             // some threads are to be drawn in: sewing begins again
     void keepClosedSeams();      // a stitch whose two sides are together is closed already
