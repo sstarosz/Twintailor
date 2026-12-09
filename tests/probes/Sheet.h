@@ -4,12 +4,13 @@
 //
 //   Sheet sheet{.name = "main", .columns = {"ms/step", "crossings"}, .cases = {}};
 //   writePng(folder / "skirt.png", pictureOf(mesh, start, cloth.positions()));
-//   sheet.cases.push_back({.label = "skirt", .picture = "skirt.png", .numbers = {"14.0", "179"}});
+//   sheet.cases.push_back({.label = "skirt", .picture = "skirt.png", .views = {}, .numbers = {"14.0", "179"}});
 //   write(sheet, folder, otherRunsFolder);   // folder/sheet.html, and folder/sheet.txt for a later run to read
 
 #include <cstdint>
 #include <filesystem>
 #include <optional>
+#include <span>
 #include <string>
 #include <vector>
 
@@ -33,10 +34,22 @@ Picture pictureOf(const sim::ClothMesh& mesh, const sim::Placement& start, const
 // False if the file cannot be written.
 bool writePng(const std::filesystem::path& file, const Picture& picture);
 
-// One case of a run: its name, its picture's file in the run's folder and its numbers, one a column.
+// A picture of any colours: rows from the top, four bytes a pixel (red, green, blue, alpha). What is seen
+// through is written as it is: the file has no alpha. False if the file cannot be written.
+bool writePng(const std::filesystem::path& file, int width, int height, std::span<const uint8_t> pixels);
+
+// A picture of a case drawn as the program's 3D view draws it (Views.h): what it shows and its file in the run's folder.
+struct SheetView {
+    std::string name;
+    std::string file;
+};
+
+// One case of a run: its name, its picture's file in the run's folder, the 3D view's pictures of it, if any,
+// and its numbers, one a column.
 struct SheetCase {
     std::string label;
     std::string picture;
+    std::vector<SheetView> views;
     std::vector<std::string> numbers;
 };
 

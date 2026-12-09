@@ -49,6 +49,25 @@ are three level cuts through the cloth seen from above, the cloth's front
 downwards: near the top, in the middle and near the bottom. A pleat shows
 there as a Z. Each green bar is 10 cm long.
 
+## The 3D view's pictures
+
+Under that picture the page has the case as the program's 3D view draws it,
+by the same renderer with no window: from the front, the side and the back,
+and near its top from the front and from the back, where a garment is sewn to
+its band. A click on one shows it in full. What only the 3D view shows is seen
+there: the shading at a fold, a sharp crease, the cloth's back in blue where
+it pokes through at a seam.
+
+`--view yaw,pitch,from,to,closer` adds one more: degrees round the cloth (0 is
+the front), degrees down on it, the part of the cloth's height shown from its
+top (0) to its bottom (1), and how many times nearer the camera stands than
+shows all of that part. `--view 60,35,0,0.25,2.5` looks closely at the waist
+from the side.
+
+These pictures need a graphics card. On a machine with none (the build
+server) the probe says that they are left out, and the sheet is whole without
+them. Each is about 2.4 MB: the files are written unpacked.
+
 ## The numbers
 
 | Column | What it says |
