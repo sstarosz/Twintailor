@@ -14,8 +14,7 @@ What comes next is in the [roadmap](../ROADMAP.md).
   a panel's edges is drawn at seams too, inside the seam. Clicking the cloth
   finds its particles whichever side is clicked.
 - Cloth thicker than 6 mm keeps half its thickness from the body; thinner
-  cloth keeps 3 mm. Where a pressed pleat's layers lie under it, the cloth
-  keeps far enough out for them too.
+  cloth keeps 3 mm.
 - One fabric for everything. Only its thickness can be set; its weight,
   stretch and friction are fixed. A thicker fabric bends less easily, by the
   square of how much thicker it is than 1 mm (5 mm bends 25 times less
@@ -283,54 +282,35 @@ What comes next is in the [roadmap](../ROADMAP.md).
   over an edge that a point divides by other means (a sample written in code) sews only the part before the
   point. A line from one side of a seam to the other divides it once, and a cut then leaves the seam over
   the cloth it took away "Broken" until it is deleted
-  ([decision 0070](decisions/0070-a-line-divides-a-seam-once-and-a-cut-takes-its-cloth-with-it.md)). The cloth hidden
-  in a pleat a split goes through is found in the other piece by where the pleat was on the flat panel,
-  so both pieces must come from one pleated panel. In an exported file the cloth hidden in a pleat a split
-  goes through stays in its pressed layers instead of standing in the fold.
+  ([decision 0070](decisions/0070-a-line-divides-a-seam-once-and-a-cut-takes-its-cloth-with-it.md)). A pleat a split
+  goes through is not stitched down from the pleated edge to its hip line: its fold is in one piece and
+  the line it is laid on in the other, and the cloth has no stitch from one panel's inside to another's.
 - Every pleat of a layer has the same depth and turns the same way, spread evenly along the whole
   edge. Pleats on part of an edge, or of different depths, are separate panels sewn together.
-- Pleats are two different things in 3D. With a hip line they are pressed: shut all the way down, the
-  hidden cloth held to the face. Without one each pleat is two creases folded right back, and the cloth
-  folds along them as along any crease: it keeps its folds, about 85 % of a full turn, and is otherwise
-  free, so the pleats open where something pulls them open. Box pleats made that way can still pass
-  through themselves near the pleated edge.
-- A panel pleated with no hip line is arranged with its pleats folded all the way: as wide as its pleated
-  edge from top to bottom. Wrapped all the way round a body that is wider than that, as a 72 cm skirt round
+- In 3D a pleat is two creases folded right back, and the cloth folds along them as along any crease:
+  it keeps its folds, about 85 % of a full turn, and is otherwise free, so the pleats open where
+  something pulls them open. With a hip line the fold is also sewn to the line it is laid on, from the
+  pleated edge to the hip line. Box pleats can still pass through themselves near the pleated edge.
+- A skirt with stitched-down pleats comes to rest slowly: the Pleated skirt sample still moves 1 to
+  2 cm a second after 12 seconds, and about 1 cm a second after 30. Where the stitches draw the folds
+  shut, some of the cloth passes through itself (75 to 160 pairs of triangles on the sample), and the
+  skirt shows a ridge across it at the hip line, where the stitches end.
+- The stitches that hold a pleat down are not seams: they are not listed or drawn, cannot be switched
+  off or made longer or shorter than the hip line, and one that stays open is not marked.
+- A pleated panel's particles are as far apart as any other panel's. A pleat shallower than that has
+  no particle between its folds and folds badly: give the panel a smaller particle distance.
+- At a fold right back the cloth is drawn with its two sides its thickness apart along its normals,
+  which are not defined on the fold itself: in a thick fabric the two sides can cross there.
+- A pleated panel is arranged with its pleats folded all the way: as wide as its pleated edge from top
+  to bottom with no hip line, as wide as its hips with one, until its stitches draw the top in. Wrapped all the way round a body that is wider than that, as a 72 cm skirt round
   the hips, it starts inside the body and the cloth can be thrown about. Wrap it less, so that it stands
   clear, and let its seam draw it shut.
-- Pressed pleats stay shut all the way down, whatever pulls on them: they do not open a little below
-  the hips as real pleats do when the skirt is tight, or as the wearer walks. Give the hips some ease;
-  the sample has 10 cm.
 - A pleat's lines are square to the pleated edge, so pleats cannot fan out: not on a ring, and not on
   panels wider at the hem than at the top, as a skirt whose pleats are stitched down to the hips and
-  released below, falling into soft folds over a flare. Pressed pleats hang straight from the hips.
+  released below, falling into soft folds over a flare.
 - From the pleated edge to the hip line the pleats widen in a straight line. A body that bulges out
   over that line, as a belly and hips do between the waist and their widest, pushes the skirt up into
   ridges: put the hip line higher, or make the width there larger.
-- The cloth hidden in a pressed pleat follows the face over it: it does not meet the body or other
-  cloth, a hand that takes hold of it holds the face, and above the hip line, where the pleats narrow,
-  it may be stretched by up to a third. Each fold is shown two layers out over the cloth that comes out
-  under it, and what it hides lies between: layers as thick as the fabric, but at least 2.25 mm, so that
-  a fold shows also in a thin cotton. In 3D the hidden layers are drawn half the fabric's thickness further
-  from the eye, so that the face hides them where its triangles and theirs do not line up and where they
-  meet at the fold; where the face bends sharply, a speck of them can still show through it. Seen from
-  inside, a pleat's inner layer shows small saw-teeth where it meets the cloth that comes out under it.
-  Each fold turns back round, half a circle as wide as the layers are apart, and the hidden layers lie
-  flat between the turns, parallel to the face. For that the mesh has three rows of particles across
-  each turn, from the pleated edge to the hem, besides the pleat's lines: the sample's skirt has 3,300
-  particles more (6,000 in all), all hidden, which follow the face. On an edge sewn to another panel,
-  as the waistband, the rows end at the pleat's lines, so the seam has no more stitches; the pleats lie
-  flat there anyway. A turn takes cloth: the inner fold lies a pleat's depth in under the face less
-  what the fold's turn takes (3.5 mm of a thin cotton, 8 mm of a 5 mm wool), and a pleat less than one
-  and a half layers deep turns tighter. Between the turns each hidden layer is one triangle wide, as
-  wide as the face's particles are apart. An exported file has no such help: there the hidden cloth is
-  a strip standing in the fold, straight down to the cloth that comes out under it, so the hem of an
-  exported skirt shows that strip, not the layers.
-- The cloth of a pressed pleat lies at least 1 cm in from a side of its panel; a hem, however it is
-  cut, is not a side. A pleat deeper than the face between it and the side, as the first one by the
-  sample's side seams is at the waist, has its hidden cloth pressed together there instead of folding
-  round the seam onto the next panel; it is not seen, but in 3D its layers are thicker there than they
-  would be.
 - At least 1 cm of cloth shows between two folds, at the pleated edge and at the hip line, and a pleat
   is at least 0.5 cm deep, box pleats included: their boxes cannot touch. Folds closer than that need
   particles a few millimetres apart all over the panel, and draping that took minutes.

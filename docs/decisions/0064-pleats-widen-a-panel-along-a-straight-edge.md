@@ -2,6 +2,8 @@
 
 **Date:** 4 December 2026, with the owner
 **Issues/PRs:** #232, #304
+**Changed by:** [0077](0077-a-pleat-is-creases-and-stitches-to-the-cloth.md): pleats are not pressed in 3D; what is said
+here of pressed pleats, their hidden cloth and their layers no longer holds.
 
 ## Context
 

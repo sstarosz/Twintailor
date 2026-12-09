@@ -192,8 +192,8 @@ length. With no edge selected, Measure is the tape for the body (above).
   pieces fold as the whole did, and the table shows each piece only its own side of them. Sew the two
   cut edges together (Sew tool). A seam at a pleat's inner fold lies inside the pleat, where it does not
   show; the inner fold runs straight down even below a hip line, so a straight line from the top to the
-  hem there follows it. In 3D the cloth hidden in one piece lies under the face of the piece next to it,
-  and every fold is as round next to the cut as anywhere else. A layer after them that would move the pleated edge is refused,
+  hem there follows it. In 3D a pleat a split goes through is not stitched down
+  (see below): its fold is in one piece and the line it is laid on in the other. A layer after them that would move the pleated edge is refused,
   and says to put it above the Pleats layer. A seam on the pleated
   edge sews only what shows: a 66 cm waistband sews to two pleated tops of 33 cm each, every pleat
   folded at the seam. In 3D a pleat is two creases folded right back, its fold and its inner fold, from
@@ -205,23 +205,17 @@ length. With no edge selected, Measure is the tape for the body (above).
   the cloth while the panel is selected, to see whether it sits on the hips. The pleats grow shallower down to it,
   where the panel is that wide, and stay so to the hem; their lines bend there. A front 33 cm at the
   waist with 12 pleats 3 cm deep, 18 cm down and 45 cm wide there: each pleat hides (105 - 45) / 12 =
-  5 cm there, 2.5 cm deep. With a hip line the pleats are pressed in 3D: shut from the waist to the
-  hem, the cloth under each face lying against it, and they stay so as the cloth moves. In the 3D
-  view and an exported file each fold stands over the cloth beside it by the pleat's layers; at the
-  waist the pleats lie flat, sewn into the band, and stand out fully 2 cm below it. In the 3D view the
-  cloth a pressed pleat hides turns round at the fold and lies flat a layer behind the face, turns
-  round again at the inner fold and lies flat a layer further back, and goes forward to where the
-  cloth comes out: seen from below the hem or from inside, each pleat is two flat layers under the
-  face, joined by round turns, as a pressed wool skirt's are. In an exported file it stands in the
-  fold instead, from the fold down to the cloth that comes out under it, so that the skirt has no gap
-  there. Grey is the cloth's outside in 3D, blue its
+  5 cm there, 2.5 cm deep. With a hip line each pleat is stitched down in 3D from the
+  waist to the hip line: its fold is sewn to the line it is laid on, as a pleat is stitched down to the
+  hips, and the cloth it takes in above the hip line is its dart. Under the hip line the pleat is two
+  creases and hangs free, so it opens where the hips or a step pull it open. Grey is the cloth's outside in 3D, blue its
   inside. At least 1 cm of cloth shows between two
   folds, at the edge and at the hip line, and a pleat is at least 0.5 cm deep: closer folds would make
   the cloth too fine to drape. A change that would break the pleats is not made; the help line says
   why and, where the depth can mend it, which depths fit: 12 box pleats on the sample's 36 cm front
   with its hip line fit only 0.9 to 1 cm deep. With none
-  (0 cm down) a pleated panel starts with its pleats pressed flat at the pleated edge, opening evenly
-  until they lie flat at the side across, and then falls as it will.
+  (0 cm down) nothing is stitched down: the pleats are folded from the pleated edge to the side across
+  and free all the way.
   The Pleated skirt sample (File > Samples) is made this way: a front and a back, each half the
   waist with 12 knife pleats 3 cm deep, fitted to 110 cm hips 14 cm down, sewn at the sides, and one
   waistband sewn to both tops. The front at the wearer's left side is a piece of its own for red
@@ -479,9 +473,7 @@ length. With no edge selected, Measure is the tape for the body (above).
   number sideways. The 3D view draws the cloth this thick: its front and back
   lie the thickness apart, joined by a band along every edge of a panel, so a
   hem in wool shows a thicker edge than one in silk. Layers of cloth that touch
-  rest further apart in a thicker fabric, by as much as it is thicker, and the
-  layers of pressed pleats lie as far apart as it is thick, so a wool skirt's
-  folds stand out further than a cotton's. A thicker fabric bends less easily:
+  rest further apart in a thicker fabric, by as much as it is thicker. A thicker fabric bends less easily:
   hung over a bar, a wool folds round over a wider curve than a cotton, which
   falls close round it. The cloth carries on from its
   drape. It is part of the pattern: saved with it, and undone with Ctrl+Z.
@@ -679,8 +671,6 @@ Blender, Maya or any other 3D program:
   move the others' UVs.
 - **Normals** are smooth across closed seams, as the 3D view shades them, and
   each panel's front (the side the table shows) is the front of its faces.
-- **Pressed pleats are one surface**: the cloth a pressed pleat hides has no
-  faces, as the 3D view does not draw it; its particles are still in the file.
 
 In Blender, File > Import > Wavefront (.obj) brings the garment in as one
 object; switch on "Split by Group" for one object per panel. Give the garment
