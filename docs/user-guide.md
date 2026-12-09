@@ -670,7 +670,8 @@ Blender, Maya or any other 3D program:
   panels apart on the table to keep their UVs apart. Hiding a panel does not
   move the others' UVs.
 - **Normals** are smooth across closed seams, as the 3D view shades them, and
-  each panel's front (the side the table shows) is the front of its faces.
+  each panel's front (the side the table shows) is the front of its faces. On a
+  fold the cloth faces out of the fold, so it is shaded round it.
 
 In Blender, File > Import > Wavefront (.obj) brings the garment in as one
 object; switch on "Split by Group" for one object per panel. Give the garment

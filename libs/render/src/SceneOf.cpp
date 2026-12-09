@@ -426,7 +426,7 @@ constexpr void include(std::optional<Bounds3>& box, Vec3 point) {
 // the front of the cloth (point i) and on its back (point i + particles), so that the sheets have its thickness
 // between them; and the same two again (i + 2 particles, i + 3 particles) facing out across the outline, for the
 // band that joins the sheets there, so that it is lit as an edge and not as the face. Triangles are added by the
-// caller.
+// caller, and so are the points of creaseSides.
 void addSides(Surface& surface, const sim::PanelMesh& panel, std::span<const Vec3> places, std::span<const Vec3> normals) {
     const std::size_t particles = places.size();
     // Out of the panel, across its outline: the outline runs counter-clockwise seen from the front.
@@ -448,6 +448,49 @@ void addSides(Surface& surface, const sim::PanelMesh& panel, std::span<const Vec
                 surface.points.push_back(pointOf(places[k] + normals[k] * out));
                 surface.normals.push_back(band && length(outwards[k]) > 0.0 ? normalOf(outwards[k]) : pointOf(normals[k]));
             }
+}
+
+// A crease is a sharp line: the cloth on its two sides is shaded as each side lies, not round from one to the
+// other. Each particle gets two more points, where its front and its back point are (i + 4 particles, i + 5
+// particles). A particle on a crease that is held and turned has, in its first two points, the faces on the
+// left of the crease's line added up, and in these two those on its right. For every corner of every
+// triangle, in order: whether it is on the right of a crease it lies on, and so has these points.
+std::vector<char> addCreaseSides(Surface& surface, const sim::PanelMesh& panel, std::span<const Vec3> places) {
+    const std::size_t particles = places.size();
+    std::vector<char> second(panel.triangles.size() * 3, 0);
+    // The way each crease's line runs at its particles, on the flat panel.
+    std::vector<Vec2> along(particles);
+    std::vector<char> creased(particles, 0);
+    for (const sim::Hinge& hinge : panel.hinges) {
+        if (hinge.a >= particles || hinge.b >= particles || hinge.crease >= panel.creases.size()) continue;
+        const sim::CreaseLine& crease = panel.creases[hinge.crease];
+        if (crease.hold <= 0.0 || (crease.angle == 0.0 && crease.endAngle == 0.0)) continue;
+        for (const std::uint32_t end : {hinge.a, hinge.b})
+            if (!creased[end]) creased[end] = 1, along[end] = panel.points[hinge.b] - panel.points[hinge.a];
+    }
+    std::vector<Vec3> left(particles), right(particles);
+    for (std::size_t n = 0; n < panel.triangles.size(); ++n) {
+        const auto& t = panel.triangles[n];
+        if (t[0] >= particles || t[1] >= particles || t[2] >= particles) continue;
+        const Vec3 face = cross(places[t[1]] - places[t[0]], places[t[2]] - places[t[0]]);
+        const Vec2 middle = (panel.points[t[0]] + panel.points[t[1]] + panel.points[t[2]]) * (1.0 / 3.0);
+        for (std::size_t corner = 0; corner < 3; ++corner) {
+            const std::uint32_t k = t[corner];
+            if (!creased[k]) continue;
+            const bool onTheRight = cross(along[k], middle - panel.points[k]) < 0.0;
+            (onTheRight ? right : left)[k] = (onTheRight ? right : left)[k] + face;
+            second[3 * n + corner] = onTheRight ? 1 : 0;
+        }
+    }
+    surface.sides = 6;
+    for (std::size_t sheet = 0; sheet < 2; ++sheet)
+        for (std::size_t k = 0; k < particles; ++k) {
+            const std::size_t own = sheet * particles + k;
+            surface.points.push_back(surface.points[own]);
+            surface.normals.push_back(creased[k] && length(right[k]) > 0.0 ? normalOf(right[k]) : surface.normals[own]);
+            if (creased[k] && length(left[k]) > 0.0) surface.normals[own] = normalOf(left[k]);
+        }
+    return second;
 }
 
 BodyShape shapeOf(const std::shared_ptr<const BodySurface>& body) {
@@ -504,7 +547,12 @@ Scene sceneOf(const session::Session& session, const SceneOptions& options, Body
         surface.panel = panel.panel;
         addSides(surface, panel, positions[i], normals[i]);
         const auto particles = static_cast<std::uint32_t>(panel.points.size());
-        for (const auto& t : panel.triangles) {
+        const std::vector<char> second = addCreaseSides(surface, panel, positions[i]);
+        for (std::size_t n = 0; n < panel.triangles.size(); ++n) {
+            // A corner on a crease is the point of the triangle's own side of it.
+            std::array<std::uint32_t, 3> t = panel.triangles[n];
+            for (int corner = 0; corner < 3; ++corner)
+                if (second[3 * n + static_cast<std::size_t>(corner)]) t[static_cast<std::size_t>(corner)] += 4 * particles;
             surface.triangles.insert(surface.triangles.end(), t.begin(), t.end());
             surface.triangles.insert(surface.triangles.end(), {t[0] + particles, t[1] + particles, t[2] + particles});
             if (options.mesh)

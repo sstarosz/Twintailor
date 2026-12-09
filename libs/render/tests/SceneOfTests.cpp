@@ -16,6 +16,7 @@
 #include "Change.h"
 #include "Expect.h"
 #include "Limb.h"
+#include "Lines.h"
 #include "twintailor/core/Drawing.h"
 #include "twintailor/core/Evaluate.h"
 #include "twintailor/render/SceneOf.h"
@@ -422,7 +423,7 @@ TEST_CASE("cloth is drawn as thick as its fabric: two sides the thickness apart,
     for (const double thickness : {0.1, 0.4}) {
         const auto [surface, mesh] = drawn(thickness);
         const std::size_t particles = mesh.points.size();
-        REQUIRE((surface.sides == 4 && surface.points.size() == particles * 4));
+        REQUIRE((surface.sides == 6 && surface.points.size() == particles * 6));
         bool apart = true;
         for (std::size_t k = 0; k < particles; ++k)
             apart = apart && std::abs(std::abs(surface.points[k].z - surface.points[k + particles].z) - static_cast<float>(thickness)) < 1e-4f;
@@ -441,6 +442,38 @@ TEST_CASE("cloth is drawn as thick as its fabric: two sides the thickness apart,
         const Point lit = surface.normals[surface.triangles[first]];
         EXPECT(dot(Vec3{lit.x, lit.y, lit.z}, facing) > 0.9 * length(facing), "and is lit as facing out, not as the face of the cloth");
     }
+}
+
+TEST_CASE("a crease is a sharp line in 3D: the cloth on each side of it is shaded as that side lies, up to the crease")
+{
+    // A sheet creased across its middle by 90 degrees, as it is arranged: two flat halves square to each other,
+    // but for a lean of the triangles at the crease, where the layout lifts one half off the other.
+    Document doc;
+    const PanelId panel = doc.add(Panel{.name = "sheet"});
+    const OpRef<Rect> rect = doc.add(panel, Rect{.width = 30_cm, .height = 30_cm});
+    const LineOnEdges across = lineOnEdges(doc, panel, {rect.left(), 0.5}, {rect.right(), 0.5});
+    doc.add(panel, Crease{.line = across.line.line(), .angle = 90_deg});
+    doc.arrange(panel, Arrangement{.placed = true, .at = {0, 100, 0}});
+    session::Session session(doc, session::Threading::OneStepPerAdvance);
+    session.update();
+    const Scene scene = sceneOf(session, {.body = false});
+    REQUIRE(scene.surfaces.size() == 1);
+    const Surface& surface = scene.surfaces[0];
+    const sim::PanelMesh& mesh = session.shownMesh().panels[0];
+    REQUIRE((surface.sides == 6 && surface.points.size() == mesh.points.size() * 6 && !mesh.hinges.empty()));
+    const auto at = [&](std::uint32_t i) { return Vec3{surface.points[i].x, surface.points[i].y, surface.points[i].z}; };
+    const auto lit = [&](std::uint32_t i) { return Vec3{surface.normals[i].x, surface.normals[i].y, surface.normals[i].z}; };
+    bool asItLies = true, twoWays = false;
+    // The front's triangles: each is followed by its back's.
+    for (std::size_t n = 0; n < mesh.triangles.size(); ++n) {
+        const std::uint32_t a = surface.triangles[6 * n], b = surface.triangles[6 * n + 1], c = surface.triangles[6 * n + 2];
+        const Vec3 face = normalized(cross(at(b) - at(a), at(c) - at(a)));
+        for (const std::uint32_t corner : {a, b, c}) asItLies = asItLies && dot(lit(corner), face) > 0.95;
+    }
+    for (const sim::Hinge& hinge : mesh.hinges)
+        twoWays = twoWays || std::abs(dot(lit(hinge.a), lit(hinge.a + 4 * static_cast<std::uint32_t>(mesh.points.size())))) < 0.5;
+    EXPECT(asItLies, "every corner of every triangle is lit as the triangle lies, on the crease too");
+    EXPECT(twoWays, "a particle on the crease is lit two ways, far from each other, one for each side");
 }
 
 // #309

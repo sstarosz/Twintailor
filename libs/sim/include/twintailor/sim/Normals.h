@@ -17,12 +17,18 @@ namespace twintailor::sim {
 struct ClothMesh;
 
 // For every particle, the faces around it added up, weighted by their area.
+// At a fold the faces on its two sides cancel, and the cloth faces out of the
+// fold by as much as they do: at a fold right back, straight out of it, so
+// that the cloth is shaded round the fold; its front faces into a fold that
+// is turned towards the front.
 // Particles a closed stitch (see joinedWithin) pairs share theirs, so that
 // cloth is shaded across a seam as it is inside a panel; where three seams
 // meet, all of them do. Across a reversed seam the other panel's front faces
 // the other way, so its share is taken, and given back, turned round. A
-// particle keeps its own where the shared one would face away from it (cloth
-// folded flat at a seam). One with no face around it points up. A panel the
+// particle keeps its own where the shared one is more than 45 degrees from it
+// (cloth folded along a seam, its two sides more than 90 degrees apart): the
+// seam is a sharp line there. A stitch that holds a pleat down shares nothing:
+// it lays one layer of cloth on another. One with no face around it points up. A panel the
 // positions do not fit has an empty list.
 std::vector<std::vector<Vec3>> clothNormals(const ClothMesh& mesh, const Placement& positions);
 
