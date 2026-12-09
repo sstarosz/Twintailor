@@ -297,6 +297,8 @@ What comes next is in the [roadmap](../ROADMAP.md).
   skirt shows a ridge across it at the hip line, where the stitches end.
 - The stitches that hold a pleat down are not seams: they are not listed or drawn, cannot be switched
   off or made longer or shorter than the hip line, and one that stays open is not marked.
+- An exported file has one normal for each particle: on a crease it faces out of the fold, so another
+  program shades the cloth round the fold, where the 3D view shows a sharp line.
 - A pleated panel's particles are as far apart as any other panel's. A pleat shallower than that has
   no particle between its folds and folds badly: give the panel a smaller particle distance.
 - A pleated panel is arranged with its pleats folded all the way: as wide as its pleated edge from top
