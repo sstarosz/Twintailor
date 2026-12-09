@@ -152,7 +152,7 @@ edges come after 0.3 (#243 to #247).
 - **Lines inside a panel:** between any two places, curved, cut along, with
   a length of their own (#235, #249).
 - **Pleats:** knife, box and inverted box pleats along a straight edge, sewn folded, stitched
-  down to a hip line in 3D, trued hems and lines, a split that leaves them to
+  down to a hip line in 3D if asked, trued hems and lines, a split that leaves them to
   both pieces; the fabric has a thickness
   ([decisions 0064](docs/decisions/0064-pleats-widen-a-panel-along-a-straight-edge.md)
   to [0067](docs/decisions/0067-a-split-through-pleats-leaves-them-to-both-pieces.md);

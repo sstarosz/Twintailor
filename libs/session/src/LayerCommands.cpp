@@ -48,6 +48,11 @@ std::expected<Nothing, std::string> SetPleatKind::apply(Document& doc, const Res
     return Nothing{};
 }
 
+std::expected<Nothing, std::string> SetPleatsStitched::apply(Document& doc, const Result&) const {
+    doc.set(layer, &Pleats::stitched, stitched);
+    return Nothing{};
+}
+
 std::expected<Nothing, std::string> SetMirrorLast::apply(Document& doc, const Result&) const {
     doc.set(layer, &Mirror::appliedLast, last);
     return Nothing{};

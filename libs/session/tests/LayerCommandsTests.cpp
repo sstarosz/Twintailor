@@ -140,6 +140,21 @@ TEST_CASE("baking a panel replaces its formulas by numbers and says how many; wi
     EXPECT((!again && again.error().find("Nothing to bake") == 0 && editor.version() == version), "nothing left to bake");
 }
 
+TEST_CASE("whether pleats are stitched down to the hip line is set by a command, and undone")
+{
+    Document doc;
+    const PanelId panel = doc.add(Panel{.name = "skirt"});
+    const OpRef<Rect> rect = doc.add(panel, Rect{.width = 24_cm, .height = 20_cm});
+    const OpRef<Pleats> pleats = doc.add(panel, Pleats{.edge = rect.top(), .count = Expr(4.0), .depth = 2_cm, .hipDown = 8_cm, .hipWidth = 28_cm});
+    Editor editor(doc);
+    const auto stitched = [&] { return std::ranges::all_of(editor.shapes()[panel].pleats, &Pleat::stitched); };
+    EXPECT((!stitched()), "pleats are not stitched until asked");
+    REQUIRE(editor.run(SetPleatsStitched{pleats, true}));
+    EXPECT((stitched() && editor.document().get(pleats).stitched), "every pleat of the layer is stitched");
+    editor.undo();
+    EXPECT((!stitched()), "and undone");
+}
+
 TEST_CASE("which way pleats turn is set by a command; box pleats wider than their room are refused, saying what to do")
 {
     Document doc;

@@ -389,7 +389,7 @@ std::string choicesOf(const OpData& op, const Document& doc) {
     if (const SetLineLength* set = std::get_if<SetLineLength>(&op)) words += "|keeps" + std::to_string(static_cast<int>(set->keeping));
     if (const Mirror* mirror = std::get_if<Mirror>(&op)) words += mirror->appliedLast ? "|last" : "|inplace";
     if (const Instance* instance = std::get_if<Instance>(&op)) words += instance->mirrored ? "|mirrored" : "|plain";
-    if (const Pleats* pleats = std::get_if<Pleats>(&op)) words += "|kind" + std::to_string(static_cast<int>(pleats->kind));
+    if (const Pleats* pleats = std::get_if<Pleats>(&op)) words += "|kind" + std::to_string(static_cast<int>(pleats->kind)) + (pleats->stitched ? "|stitched" : "");
     return words;
 }
 
@@ -625,6 +625,13 @@ void AttributeEditor::rebuildLayers(const Document& doc, const Result& shapes) {
                                      "An inverted box pleat is two laid towards each other: the box lies behind, the wide cloth in front.");
                     connect(kind, &QComboBox::activated, this, [this, op](int chosen) { chooseFromDocument(); emit pleatKindChosen(op, static_cast<Pleats::Kind>(chosen)); });
                     grid->addWidget(kind, line++, 1);
+                    auto* stitched = new QCheckBox("Stitched down to the hip line", box);
+                    stitched->setObjectName("pleatsStitched");
+                    stitched->setChecked(pleats->stitched);
+                    stitched->setToolTip("Ticked: each pleat is sewn shut from the pleated edge down to the hip line.\n"
+                                         "Unticked: the pleats are held by their folds and by the seam on the edge alone.");
+                    connect(stitched, &QCheckBox::clicked, this, [this, op](bool ticked) { chooseFromDocument(); emit pleatsStitchedChanged(op, ticked); });
+                    grid->addWidget(stitched, line++, 0, 1, 2);
                 }
                 if (const Mirror* mirror = std::get_if<Mirror>(&operation)) {
                     auto* last = new QCheckBox("Applied last", box);

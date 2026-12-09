@@ -131,10 +131,11 @@ signals:
     void referenceClicked(twintailor::OpId layer, twintailor::ReferenceId reference);
     // A panel a layer uses (an instance's source) was chosen from the list.
     void panelReferenceChosen(twintailor::OpId layer, twintailor::ReferenceId reference, twintailor::PanelId panel);
-    // The open layer's choices: which side a cut keeps, which end a length keeps, which way pleats turn, a mirror
-    // applied last, an instance mirrored.
+    // The open layer's choices: which side a cut keeps, which end a length keeps, which way pleats turn and
+    // whether they are stitched down, a mirror applied last, an instance mirrored.
     void cutSideChosen(twintailor::OpId layer, twintailor::Cut::Side side);
     void pleatKindChosen(twintailor::OpId layer, twintailor::Pleats::Kind kind);
+    void pleatsStitchedChanged(twintailor::OpId layer, bool stitched);
     void lengthKeepingChosen(twintailor::OpId layer, twintailor::SetLength::Keeping keeping);
     void mirrorLastChanged(twintailor::OpId layer, bool last);
     void instanceMirroredChanged(twintailor::OpId layer, bool mirrored);

@@ -433,13 +433,29 @@ TEST_CASE("a pleat with no hip line is two creases to the cloth, folded right ba
     EXPECT((std::ranges::none_of(cloth.stitches, [](const Stitch& stitch) { return stitch.seam == SeamId{}; })), "with no hip line nothing stitches a pleat down: every stitch is the seam's");
 }
 
-TEST_CASE("a pleat with a hip line is two creases bent at the hip line, stitched down from the pleated edge to the hip line: each particle of its fold is sewn to the one as far down the line it is laid on")
+TEST_CASE("a pleat with a hip line that is not stitched is two creases bent at the hip line and nothing else: no stitch holds it")
+{
+    Document doc;
+    const PanelId panel = doc.add(Panel{.name = "skirt"});
+    const OpRef<Rect> rect = doc.add(panel, Rect{.width = 24_cm, .height = 20_cm});
+    doc.add(panel, Pleats{.edge = rect.top(), .count = 2, .depth = 3_cm, .hipDown = 8_cm, .hipWidth = 30_cm});
+    const Result shapes = evaluate(doc);
+    REQUIRE(shapes.ok());
+    const ClothMesh cloth = meshOf(doc, shapes, {.particleDistance = 1_cm});
+    const PanelMesh& mesh = cloth.panels[0];
+    REQUIRE((mesh.problem.empty() && watertight(mesh)));
+    EXPECT(cloth.stitches.empty(), "the hip line shapes the pattern only: no stitch holds a pleat that is not stitched");
+    EXPECT((mesh.creases.size() == 8), "each pleat's fold and inner fold in two pieces, to the hip line and from it");
+    EXPECT((std::ranges::count(mesh.creases, true, &CreaseLine::across) == 4), "the arrangement lays the panel folded along the pieces under the hip line");
+}
+
+TEST_CASE("a stitched pleat with a hip line is two creases bent at the hip line, stitched down from the pleated edge to the hip line: each particle of its fold is sewn to the one as far down the line it is laid on")
 {
     // 24 cm wide and 20 cm high, two pleats 3 cm deep fitted to 30 cm 8 cm down.
     Document doc;
     const PanelId panel = doc.add(Panel{.name = "skirt"});
     const OpRef<Rect> rect = doc.add(panel, Rect{.width = 24_cm, .height = 20_cm});
-    doc.add(panel, Pleats{.edge = rect.top(), .count = 2, .depth = 3_cm, .hipDown = 8_cm, .hipWidth = 30_cm});
+    doc.add(panel, Pleats{.edge = rect.top(), .count = 2, .depth = 3_cm, .hipDown = 8_cm, .hipWidth = 30_cm, .stitched = true});
     const Result shapes = evaluate(doc);
     REQUIRE(shapes.ok());
     const ClothMesh cloth = meshOf(doc, shapes, {.particleDistance = 1_cm});
@@ -484,11 +500,11 @@ TEST_CASE("a pleat with a hip line is two creases bent at the hip line, stitched
 
 TEST_CASE("a pleated panel cut, curved or shortened after its pleats is meshed with its folds creased: a particle where each line ends, no triangle across a line")
 {
-    // 24 cm wide and 20 cm high, two pleats 3 cm deep fitted to 30 cm 8 cm down; each edit comes after the pleats.
+    // 24 cm wide and 20 cm high, two pleats 3 cm deep fitted to 30 cm 8 cm down and stitched; each edit comes after the pleats.
     Document doc;
     const PanelId panel = doc.add(Panel{.name = "skirt"});
     const OpRef<Rect> rect = doc.add(panel, Rect{.width = 24_cm, .height = 20_cm});
-    doc.add(panel, Pleats{.edge = rect.top(), .count = 2, .depth = 3_cm, .hipDown = 8_cm, .hipWidth = 30_cm});
+    doc.add(panel, Pleats{.edge = rect.top(), .count = 2, .depth = 3_cm, .hipDown = 8_cm, .hipWidth = 30_cm, .stitched = true});
     const auto meshedWithItsFolds = [&] {
         const Result shapes = evaluate(doc);
         if (!shapes.ok()) return false;

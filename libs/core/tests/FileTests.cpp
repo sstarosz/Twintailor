@@ -589,7 +589,7 @@ op 39 SetLineLength 1 1 n 30 1 l 38 1 2
 op 43 Crease 1 3 n 180 n 1 n 0 1 l 38 0
 panel 40 "pleated" 0 500 0 0
 op 41 Rect 1 2 n 24 n 20 0 0
-op 42 Pleats 1 4 n 2 n 3 n 8 n 30 1 e 41 2 0 1 2
+op 42 Pleats 1 4 n 2 n 3 n 8 n 30 1 e 41 2 0 2 2 1
 seam 30 5 e 6 2 1 12 18 e 19 0 0 1
 frozen 16
 hidden 18
@@ -1042,4 +1042,27 @@ TEST_CASE("the fabric's thickness is saved with the pattern; a file that says no
     EXPECT((std::get<SavedScene>(plain).document.fabric() == Fabric{}), "an earlier file has the thickness a new document has");
     EXPECT(toText(Document{}).find("fabric") == std::string::npos, "and a document with it writes nothing");
     EXPECT(std::holds_alternative<FileError>(fromText(lines("fabric 5" + std::string(1, 10)))), "a thickness past the limits is refused");
+}
+
+TEST_CASE("whether pleats are stitched is saved; pleats written before stitching was a choice are read as stitched, as they were")
+{
+    Document doc;
+    const PanelId panel = doc.add(Panel{.name = "skirt"});
+    const OpRef<Rect> rect = doc.add(panel, Rect{.width = 24_cm, .height = 20_cm});
+    const OpRef<Pleats> free = doc.add(panel, Pleats{.edge = rect.top(), .count = 2, .depth = 1_cm, .hipDown = 8_cm, .hipWidth = 26_cm});
+    const auto read = [](const std::string& text) {
+        std::variant<SavedScene, FileError> scene = fromText(text);
+        REQUIRE(std::holds_alternative<SavedScene>(scene));
+        return std::get<SavedScene>(std::move(scene)).document;
+    };
+    const std::string unstitched = toText(doc);
+    EXPECT((!read(unstitched).get(free).stitched), "pleats that are not stitched are read not stitched");
+    doc.set(free, &Pleats::stitched, true);
+    EXPECT((read(toText(doc)).get(free).stitched && toText(read(toText(doc))) == toText(doc)), "stitched ones stitched, and written the same again");
+    // The line as it was written before: the kind alone after the edge.
+    const std::size_t line = unstitched.find(" Pleats ");
+    const std::size_t end = unstitched.find(char(10), line);
+    REQUIRE((line != std::string::npos && unstitched.substr(end - 6, 6) == " 2 0 0"));
+    const std::string before = unstitched.substr(0, end - 6) + " 1 0" + unstitched.substr(end);
+    EXPECT((read(before).get(free).stitched), "a Pleats line with its kind alone was stitched down to the hip line, and still is");
 }

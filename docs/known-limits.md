@@ -306,8 +306,10 @@ What comes next is in the [roadmap](../ROADMAP.md).
   end too near another particle of the edge for one of their own. A corner of a panel that lies inside a
   pleat is held two thicknesses under the cloth that shows, so a side seam that ends there is that far open
   at the band. In cloth 5 mm thick with a hip line near the band, a few of these stitches can stay open.
-- The stitches that hold a pleat down are not seams: they are not listed or drawn, cannot be switched
-  off or made longer or shorter than the hip line, and one that stays open is not marked.
+- The stitches that hold a stitched pleat down are not seams: they are not listed or drawn, cannot be
+  made longer or shorter than the hip line, and one that stays open is not marked. Pleats with no hip
+  line cannot be stitched: Stitched does nothing there.
+- Pleats in a file saved before stitching was a choice are opened stitched, as they draped then.
 - An exported file has one normal for each particle: on a crease it faces out of the fold, so another
   program shades the cloth round the fold, where the 3D view shows a sharp line.
 - A pleated panel's particles are as far apart as any other panel's. A pleat shallower than that has

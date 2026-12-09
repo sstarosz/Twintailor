@@ -118,12 +118,20 @@ PleatsCard::PleatsCard(QWidget* parent) : QFrame(parent) {
     auto* hipCaption = new QLabel("Hip line", this);
     hipCaption->setObjectName("pleatsHipCaption");
     hipCaption->setToolTip("For a skirt: the pleats fit the hips. They get shallower from the pleated edge down to the hip line, "
-                           "so the panel is as wide there as the hips need, and stay pressed shut below it.\nThe table draws it in teal.");
+                           "so the panel is as wide there as the hips need.\nThe table draws it in teal.");
     hips->addWidget(hipCaption);
     hipDown_ = number(hips, Unit::Length, "down", "pleatsHipDown",
                       "How far down from the pleated edge the hip line is.\n0 cm: no hip line, and the pleats open towards the other side.");
     hipWidth_ = number(hips, Unit::Length, "wide folded", "pleatsHipWidth",
                        "How wide the panel is at the hip line with its pleats folded: for a skirt of two panels, half the hips.");
+    stitched_ = new QToolButton(this);
+    stitched_->setObjectName("pleatsStitched");
+    stitched_->setText("Stitched");
+    stitched_->setCheckable(true);
+    stitched_->setFocusPolicy(Qt::ClickFocus);
+    stitched_->setToolTip("Sews each pleat shut from the pleated edge down to the hip line, as pleats topstitched over the hips are.\n"
+                          "Off: the pleats are held by their folds and by the seam on the edge alone.");
+    hips->addWidget(stitched_);
     column->addLayout(hips);
     problem_ = new QLabel(this);
     problem_->setObjectName("pleatsProblem");
@@ -143,6 +151,10 @@ PleatsCard::PleatsCard(QWidget* parent) : QFrame(parent) {
     });
     connect(hipWidth_, &QLineEdit::textChanged, this, [this](const QString& text) {
         if (what_) emit edited(what_->hipWidth, text);
+    });
+    connect(stitched_, &QToolButton::clicked, this, [this](bool stitched) {
+        if (what_) emit stitchedChosen(stitched);
+        count_->setFocus();
     });
     connect(apply_, &QToolButton::clicked, this, &PleatsCard::keep);
     connect(cancel_, &QToolButton::clicked, this, &PleatsCard::cancel);
@@ -165,6 +177,7 @@ void PleatsCard::open(const session::Outcome::PleatsField& what, const Shown& sh
     kindButton(Pleats::Kind::TowardsEnd)->setText(shown.towardsEnd);
     kindButton(Pleats::Kind::TowardsStart)->setText(shown.towardsStart);
     showKind(shown.kind);
+    stitched_->setChecked(shown.stitched);
     showProblem({});
     adjustSize();
     show();

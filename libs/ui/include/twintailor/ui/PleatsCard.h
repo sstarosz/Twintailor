@@ -14,6 +14,7 @@
 //   auto* card = new PleatsCard(table);
 //   connect(card, &PleatsCard::edited, [&](FieldId field, QString text) { ...; card->showProblem(why); });
 //   connect(card, &PleatsCard::kindChosen, [&](Pleats::Kind kind) { ... });
+//   connect(card, &PleatsCard::stitchedChosen, [&](bool stitched) { ... });
 //   connect(card, &PleatsCard::kept, [&] { ... });
 //   connect(card, &PleatsCard::cancelled, [&] { ... });
 //   card->open(what, {.count = "8", .depth = "2 cm", .hipDown = "0 cm", .hipWidth = "33 cm", .kind = Pleats::Kind::TowardsEnd});
@@ -36,7 +37,7 @@ class PleatsCard : public QFrame {
 public:
     explicit PleatsCard(QWidget* parent = nullptr);
 
-    // What the card shows: the pleats' numbers as text, their kind, and the arrows that
+    // What the card shows: the pleats' numbers as text, their kind, whether they are stitched, and the arrows that
     // say on the screen which way "towards the edge's end" and "towards its start" go.
     struct Shown {
         QString count;
@@ -44,6 +45,7 @@ public:
         QString hipDown;
         QString hipWidth;
         Pleats::Kind kind{};
+        bool stitched = false;
         QString towardsEnd = "→";
         QString towardsStart = "←";
     };
@@ -70,11 +72,13 @@ public:
     ValueField* hipDownField() const { return hipDown_; }
     ValueField* hipWidthField() const { return hipWidth_; }
     QToolButton* kindButton(Pleats::Kind kind) const { return kinds_[static_cast<std::size_t>(kind)]; }
+    QToolButton* stitchedButton() const { return stitched_; }
     bool eventFilter(QObject* watched, QEvent* event) override;
 
 signals:
     void edited(twintailor::FieldId field, const QString& text);  // every change of a number's text
     void kindChosen(twintailor::Pleats::Kind kind);
+    void stitchedChosen(bool stitched);  // the pleats are to be stitched down to the hip line, or not
     void kept();       // Enter or apply with no problem showing, or a click elsewhere
     void cancelled();  // Escape or cancel
 
@@ -90,6 +94,7 @@ private:
     ValueField* hipDown_ = nullptr;
     ValueField* hipWidth_ = nullptr;
     std::array<QToolButton*, 4> kinds_{};  // in Pleats::Kind's order
+    QToolButton* stitched_ = nullptr;
     QToolButton* apply_ = nullptr;
     QToolButton* cancel_ = nullptr;
     QLabel* problem_ = nullptr;

@@ -518,7 +518,8 @@ void MainWindow::on(const session::Gesture& gesture) {
                                              .depth = text(pleats.depth, Unit::Length),
                                              .hipDown = text(pleats.hipDown, Unit::Length),
                                              .hipWidth = text(pleats.hipWidth, Unit::Length),
-                                             .kind = pleats.kind});
+                                             .kind = pleats.kind,
+                                             .stitched = pleats.stitched});
     } else if ((lengthGesture && !table_->lengthEditor()) || std::holds_alternative<session::NameLength>(gesture) || std::holds_alternative<session::PleatEdge>(gesture)) {
         drafting_.commitTyping(session_);  // nothing to type, name or set: the gesture was refused, or has nothing to say
     }
@@ -873,6 +874,9 @@ void MainWindow::connectParts() {
     connect(attributes_, &AttributeEditor::pleatKindChosen, this, [this](OpId layer, Pleats::Kind kind) {
         answer(session_.run(session::SetPleatKind{OpRef<Pleats>(layer), kind}));
     });
+    connect(attributes_, &AttributeEditor::pleatsStitchedChanged, this, [this](OpId layer, bool stitched) {
+        answer(session_.run(session::SetPleatsStitched{OpRef<Pleats>(layer), stitched}));
+    });
     connect(attributes_, &AttributeEditor::lengthKeepingChosen, this, [this](OpId layer, SetLength::Keeping keeping) {
         answer(session_.run(session::SetKeeping{layer, keeping}));
     });
@@ -944,6 +948,11 @@ void MainWindow::connectParts() {
     const PleatsCard* pleats = table_->pleatsCard();
     connect(pleats, &PleatsCard::edited, this, [this](FieldId id, const QString& text) { setPleats(id, text); });
     connect(pleats, &PleatsCard::kindChosen, this, [this](Pleats::Kind kind) { setPleatKind(kind); });
+    connect(pleats, &PleatsCard::stitchedChosen, this, [this](bool stitched) {
+        const PleatsCard& card = *table_->pleatsCard();
+        if (!card.what() || !session_.document().contains(card.what()->layer)) return;
+        if (session_.run(drafting_.typingIn(session_), session::SetPleatsStitched{card.what()->layer, stitched})) refresh();
+    });
     connect(pleats, &PleatsCard::kept, this, [this] {
         drafting_.commitTyping(session_);
         say({});

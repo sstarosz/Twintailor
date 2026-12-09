@@ -210,10 +210,12 @@ length. With no edge selected, Measure is the tape for the body (above).
   the cloth while the panel is selected, to see whether it sits on the hips. The pleats grow shallower down to it,
   where the panel is that wide, and stay so to the hem; their lines bend there. A front 33 cm at the
   waist with 12 pleats 3 cm deep, 18 cm down and 45 cm wide there: each pleat hides (105 - 45) / 12 =
-  5 cm there, 2.5 cm deep. With a hip line each pleat is stitched down in 3D from the
-  waist to the hip line: its fold is sewn to the line it is laid on, as a pleat is stitched down to the
-  hips, and the cloth it takes in above the hip line is its dart. Under the hip line the pleat is two
-  creases and hangs free, so it opens where the hips or a step pull it open. Grey is the cloth's outside in 3D, blue its
+  5 cm there, 2.5 cm deep. The hip line only shapes the pattern: the cloth a pleat takes in above it is
+  its dart, and the pleat is two creases that hang free from the band, as pleats pressed and sewn into
+  a waistband are. **Stitched** (on the card, and in the Attribute Editor) stitches each pleat down in
+  3D from the waist to the hip line: its fold is sewn to the line it is laid on, as pleats topstitched
+  over the hips are. Under the hip line a pleat hangs free either way, so it opens where the hips or a
+  step pull it open. Grey is the cloth's outside in 3D, blue its
   inside. At least 1 cm of cloth shows between two
   folds, at the edge and at the hip line, and a pleat is at least 0.5 cm deep: closer folds would make
   the cloth too fine to drape. A change that would break the pleats is not made; the help line says
@@ -221,7 +223,7 @@ length. With no edge selected, Measure is the tape for the body (above).
   with its hip line fit only 0.9 to 1 cm deep. With none
   (0 cm down) nothing is stitched down: the pleats are folded from the pleated edge to the side across
   and free all the way.
-  The Pleated skirt sample (File > Samples) is made this way: a front and a back, each half the
+  The Pleated skirt sample (File > Samples) is made this way, with its pleats stitched: a front and a back, each half the
   waist with 12 knife pleats 3 cm deep, fitted to 110 cm hips 14 cm down, sewn at the sides, and one
   waistband sewn to both tops. The front at the wearer's left side is a piece of its own for red
   cloth: the front is split along one straight line down the inner fold of pleat `red_pleat` (2),

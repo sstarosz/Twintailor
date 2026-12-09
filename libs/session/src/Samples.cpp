@@ -457,7 +457,7 @@ Document pleatedSkirt() {
     const OpRef<Rect> bandRect = doc.add(band, Rect{.width = waist, .height = 4_cm});
     const PanelId front = doc.add(Panel{.name = "skirt front"});
     const OpRef<Rect> frontRect = doc.add(front, Rect{.width = waist / 2, .height = length + slant});
-    doc.add(front, Pleats{.edge = frontRect.top(), .count = pleats, .depth = depth, .hipDown = hipLine, .hipWidth = hips / 2});
+    doc.add(front, Pleats{.edge = frontRect.top(), .count = pleats, .depth = depth, .hipDown = hipLine, .hipWidth = hips / 2, .stitched = true});
     // The hem from the front's left side, the wearer's right, twice the slant up, to its bottom right corner.
     const OpRef<LineBetween> frontHem =
         doc.add(front, LineBetween{.from = frontRect.bottomLeft(), .fromOffset = {0_cm, 2 * slant}, .to = frontRect.bottomRight(), .toOffset = {0_cm, 0_cm}});

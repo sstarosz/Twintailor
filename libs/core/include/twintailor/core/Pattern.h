@@ -106,6 +106,8 @@ struct SymmetryAxis {
 // at `end`; the inner fold is halfway between, and ends at `farMiddle`; the line
 // at the other end is where the visible fold is laid. A line that meets the
 // outline before the hip line ends there, its hip and far points at that place.
+// `stitched`: the visible fold is sewn to the line it is laid on, from the pleated
+// edge to the hip line.
 //
 // A cut leaves every pleat to both pieces, each with the lines on its side
 // (`lines`, at the start, halfway and at the end), none for a pleat wholly on the
@@ -122,6 +124,7 @@ struct Pleat {
     bool foldAtStart = true;
     OpId layer{};  // the Pleats layer that made it
     std::array<bool, 3> lines{true, true, true};
+    bool stitched = false;
     friend bool operator==(const Pleat&, const Pleat&) = default;
 };
 

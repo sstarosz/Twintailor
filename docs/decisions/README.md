@@ -104,3 +104,4 @@ Write "reason not recorded" rather than guessing one.
 | 0076 | [A header declares what it only names](0076-a-header-declares-what-it-only-names.md) | 8 December 2026 |
 | 0077 | [A pleat is creases and stitches to the cloth](0077-a-pleat-is-creases-and-stitches-to-the-cloth.md) | 9 December 2026 |
 | 0078 | [A seam on a pleated edge is sewn through the pleats](0078-a-seam-on-a-pleated-edge-is-sewn-through-the-pleats.md) | 9 December 2026 |
+| 0080 | [Stitching pleats down is a choice](0080-stitching-pleats-down-is-a-choice.md) | 9 December 2026 |

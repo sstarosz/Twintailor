@@ -626,7 +626,12 @@ private:
             return;
         }
         const auto index = static_cast<std::size_t>(edge - pattern.edges.data());
-        attempt(pattern, op, [&](Pattern& changed) { return outline::pleat(changed, index, static_cast<int>(count), value[1], value[2], value[3], pleats.kind, op); });
+        attempt(pattern, op, [&](Pattern& changed) {
+            outline::Problem problem = outline::pleat(changed, index, static_cast<int>(count), value[1], value[2], value[3], pleats.kind, op);
+            for (Pleat& pleat : changed.pleats)
+                if (pleat.layer == op) pleat.stitched = pleats.stitched;
+            return problem;
+        });
     }
 
     void apply(const Crease& crease, const std::vector<double>& value, OpId op, bool first, Pattern& pattern) {

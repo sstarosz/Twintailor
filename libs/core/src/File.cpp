@@ -90,12 +90,14 @@ std::vector<long long> extras(const OpData& data) {
     if (const Mirror* mirror = std::get_if<Mirror>(&data)) return {mirror->appliedLast ? 1 : 0};
     if (const SetLength* set = std::get_if<SetLength>(&data)) return {static_cast<long long>(set->keeping)};
     if (const SetLineLength* set = std::get_if<SetLineLength>(&data)) return {static_cast<long long>(set->keeping)};
-    if (const Pleats* pleats = std::get_if<Pleats>(&data)) return {static_cast<long long>(pleats->kind)};
+    if (const Pleats* pleats = std::get_if<Pleats>(&data)) return {static_cast<long long>(pleats->kind), pleats->stitched ? 1 : 0};
     return {};
 }
 bool setExtras(OpData& data, const std::vector<long long>& values) {
     const std::size_t wanted = extras(data).size();
-    if (values.size() != wanted) return false;
+    // Pleats written before stitching was a choice have their kind only, and were stitched down to the hip line.
+    const bool pleatsOfOld = std::holds_alternative<Pleats>(data) && values.size() == 1;
+    if (values.size() != wanted && !pleatsOfOld) return false;
     if (Instance* instance = std::get_if<Instance>(&data)) instance->mirrored = values[0] != 0;
     if (Offcut* offcut = std::get_if<Offcut>(&data)) offcut->of = OpRef<Cut>(OpId{static_cast<uint32_t>(values[0])});
     if (Cut* cut = std::get_if<Cut>(&data)) cut->keep = values[0] != 0 ? Cut::Side::Right : Cut::Side::Left;
@@ -111,6 +113,7 @@ bool setExtras(OpData& data, const std::vector<long long>& values) {
     if (Pleats* pleats = std::get_if<Pleats>(&data)) {
         if (values[0] < 0 || values[0] > static_cast<long long>(Pleats::Kind::InvertedBox)) return false;  // not a kind of pleat we know
         pleats->kind = static_cast<Pleats::Kind>(values[0]);
+        pleats->stitched = pleatsOfOld || values[1] != 0;
     }
     return true;
 }

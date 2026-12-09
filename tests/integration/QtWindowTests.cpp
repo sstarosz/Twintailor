@@ -7754,6 +7754,11 @@ TEST_CASE("the Pleats tool pleats the edge clicked; its card on the table sets t
     card.depthField()->setText("1 cm");
     card.kindButton(Pleats::Kind::InvertedBox)->click();
     EXPECT((w.doc().get(OpRef<Pleats>(card.what()->layer)).kind == Pleats::Kind::InvertedBox && card.problem().isEmpty()), "the last button lays the two folds of each box towards each other");
+    EXPECT((!card.stitchedButton()->isChecked() && !w.doc().get(OpRef<Pleats>(card.what()->layer)).stitched), "pleats are not stitched until asked");
+    card.stitchedButton()->click();
+    EXPECT((w.doc().get(OpRef<Pleats>(card.what()->layer)).stitched && card.isVisible()), "Stitched on the card stitches them down to the hip line, and the card stays");
+    card.stitchedButton()->click();
+    EXPECT((!w.doc().get(OpRef<Pleats>(card.what()->layer)).stitched), "and again leaves them free");
     card.kindButton(Pleats::Kind::Box)->click();
     card.depthField()->setText("1.5 cm");
     card.depthField()->setText("3 cm");
@@ -7776,6 +7781,10 @@ TEST_CASE("the Pleats tool pleats the edge clicked; its card on the table sets t
     REQUIRE(kind != nullptr);
     emit kind->activated(2);
     EXPECT((w.doc().get(OpRef<Pleats>(w.doc().operations(front).back())).kind == Pleats::Kind::Box), "the Attribute Editor makes them box pleats too");
+    auto* stitched = editor.findChild<QCheckBox*>("pleatsStitched");
+    REQUIRE(stitched != nullptr);
+    stitched->click();
+    EXPECT((w.doc().get(OpRef<Pleats>(w.doc().operations(front).back())).stitched), "and stitches them down");
 }
 
 TEST_CASE("a pleated panel split along a plain line down a pleat's inner fold: each piece shows only its own side of the pleats", "[qt]")
