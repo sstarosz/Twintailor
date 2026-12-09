@@ -34,7 +34,7 @@ struct AddSeam {
 
 // A seam changed as a whole: what it sews and which way, as one undo step (a
 // stretch turned round, an end moved, a side given another edge). Whether it is
-// on stays. Refused if another seam sews the same already.
+// on and how far it folds the cloth stay. Refused if another seam sews the same already.
 struct SetSeam {
     static constexpr std::string_view logName = "SetSeam";
 
@@ -52,6 +52,19 @@ struct SwitchSeam {
 
     SeamId seam;
     bool on{};
+
+    using Done = Nothing;
+    static constexpr ChangeRules rules() { return {}; }
+    std::expected<Done, std::string> apply(Document& doc, const Result& before) const;
+};
+
+// How far a seam folds the cloth (Seam::fold), in degrees: 180 right back towards the front, -180 towards
+// the back, 0 not at all. Refused past a half turn.
+struct FoldSeam {
+    static constexpr std::string_view logName = "FoldSeam";
+
+    SeamId seam;
+    double degrees = 0.0;
 
     using Done = Nothing;
     static constexpr ChangeRules rules() { return {}; }

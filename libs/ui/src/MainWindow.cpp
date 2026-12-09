@@ -854,6 +854,19 @@ void MainWindow::connectParts() {
         for (SeamStretch& stretch : turned.b) stretch = stretch.turned();
         answer(session_.run(session::SetSeam{seam, std::move(turned)}));
     });
+    connect(attributes_, &AttributeEditor::seamFoldTyped, this, [this](SeamId seam, const QString& text) {
+        onceShown([this, seam, text] {
+            if (!session_.document().contains(seam)) return;
+            const std::optional<Expr> value = read(text, Unit::Angle, nullptr);
+            if (!value) return;
+            const std::optional<double> degrees = asNumber(*value);
+            if (!degrees) {
+                say("A seam's fold is a number of degrees: type one from -180 to 180.", true);
+                return;
+            }
+            answer(session_.run(session::FoldSeam{seam, *degrees}));
+        });
+    });
     connect(attributes_, &AttributeEditor::seamSwitched, this, [this](SeamId seam, bool on) {
         if (session_.document().contains(seam)) answer(session_.run(session::SwitchSeam{seam, on}));
     });

@@ -196,7 +196,8 @@ length. With no edge selected, Measure is the tape for the body (above).
   pieces fold as the whole did, and the table shows each piece only its own side of them. Sew the two
   cut edges together (Sew tool). A seam at a pleat's inner fold lies inside the pleat, where it does not
   show; the inner fold runs straight down even below a hip line, so a straight line from the top to the
-  hem there follows it. In 3D a pleat a split goes through is not stitched down
+  hem there follows it. Give that seam a **fold** of 180° on its card (see Seams), so that it folds the
+  cloth as the inner fold did: the Pleated skirt sample's split has it. In 3D a pleat a split goes through is not stitched down
   (see below): its fold is in one piece and the line it is laid on in the other. A layer after them that would move the pleated edge is refused,
   and says to put it above the Pleats layer. A seam on the pleated
   edge sews only what shows: a 66 cm waistband sews to two pleated tops of 33 cm each, every pleat
@@ -346,6 +347,10 @@ length. With no edge selected, Measure is the tape for the body (above).
   the line. When the line is then used to cut, the seam over the part the cut
   takes away is "Broken" (delete it, or switch the cut off and it sews again); the
   other sews what is left.
+- **A seam's fold**, the number at the right of its card, is how far the cloth is turned at the seam, as a
+  Crease turns it at its line: 180° is one side folded flat onto the other towards the front, -180° towards
+  the back, 0° (what a new seam has) leaves the seam to fold as the cloth pleases. It is for a seam that
+  runs down a fold, as a split down a pleat's inner fold.
 - **A seam switched off** with the button at the right of its card sews
   nothing: the cloth comes apart there when it plays, so you can see the drape
   without it, or sew a garment one seam at a time. It is kept: faded on the

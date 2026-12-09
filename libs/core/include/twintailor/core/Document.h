@@ -142,6 +142,9 @@ struct Seam {
     std::vector<SeamStretch> a;  // at least one each
     std::vector<SeamStretch> b;
     bool on = true;
+    // Degrees the cloth is turned at the seam, as a Crease turns it at its line: 180 is one side folded flat
+    // onto the other, 0 no fold. Positive turns the two sides towards their fronts, negative towards their backs.
+    double fold = 0.0;
 
     // One whole edge to another, as two pieces laid side by side meet: the start
     // of `a` to the end of `b`.

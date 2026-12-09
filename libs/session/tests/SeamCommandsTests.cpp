@@ -99,6 +99,25 @@ TEST_CASE("a seam is switched off and on, each as one undo step; sewing its edge
     EXPECT((editor.undo() && !editor.document().get(seam).on && editor.undo() && editor.document().get(seam).on && !editor.canUndo()), "one undo step each");
 }
 
+TEST_CASE("how far a seam folds the cloth is set by a command, kept when the seam is changed, and refused past a half turn")
+{
+    Document doc;
+    const PanelId a = doc.add(Panel{.name = "a"});
+    const OpRef<Rect> first = doc.add(a, Rect{.width = 20_cm, .height = 30_cm});
+    const PanelId b = doc.add(Panel{.name = "b", .at = {40, 0}});
+    const OpRef<Rect> second = doc.add(b, Rect{.width = 20_cm, .height = 30_cm});
+    const SeamId seam = doc.add(Seam::between({a, first.right()}, {b, second.left()}));
+    Editor editor(doc);
+    EXPECT((editor.document().get(seam).fold == 0.0), "a new seam folds nothing");
+    REQUIRE(editor.run(FoldSeam{seam, 180.0}));
+    EXPECT((editor.document().get(seam).fold == 180.0), "folded right back");
+    REQUIRE(editor.run(SetSeam{seam, editor.document().get(seam).turned()}));
+    EXPECT((editor.document().get(seam).fold == 180.0), "a seam changed as a whole folds as it did");
+    const auto refused = editor.run(FoldSeam{seam, 200.0});
+    EXPECT((!refused && refused.error().find("-180 to 180") != std::string::npos && editor.document().get(seam).fold == 180.0), "200 degrees is refused, saying what fits");
+    EXPECT((editor.undo() && editor.undo() && editor.document().get(seam).fold == 0.0), "and undone");
+}
+
 TEST_CASE("an instance's seam is copied off from a source's seam that is off")
 {
     Document doc;

@@ -107,6 +107,9 @@ struct Stitch {
     // cm: how far behind the back of the cloth at A the particle B is held, where a seam is sewn through the
     // layers of a pleat: a layer a thickness under the cloth that shows, the next two. 0: the two meet.
     double under = 0.0;
+    // Degrees the cloth is turned at its seam (Seam::fold), positive towards the front. 0: the seam folds as
+    // the cloth pleases.
+    double fold = 0.0;
 };
 
 // cm: a stitch this short has brought its two sides together.

@@ -496,7 +496,8 @@ Document pleatedSkirt() {
     doc.add(Seam::between({back, backRect.right()}, {front, frontRect.left()}));
     // The split from the top down: the red piece, on the line's left, has the cut edge that way, the front the
     // other way.
-    doc.add(Seam{.a = {SeamStretch::whole({red, redCut.edge()})}, .b = {SeamStretch::whole({front, redCut.edge()}, false)}});
+    // It runs down the pleat's inner fold: there the seam folds the cloth as the fold did.
+    doc.add(Seam{.a = {SeamStretch::whole({red, redCut.edge()})}, .b = {SeamStretch::whole({front, redCut.edge()}, false)}, .fold = 180});
     // The band from its left end: the front's top, then its red piece's, then the back's, each walked from its
     // left end. The front's is the top past the seam's point; the red piece has the top before it.
     doc.add(Seam{.a = {SeamStretch::whole({band, bandRect.bottom()})},

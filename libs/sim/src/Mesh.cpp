@@ -856,7 +856,7 @@ ClothMesh meshOfCreased(const Document& doc, const Result& shapes, MeshSettings 
             const uint32_t pointA = alongA->points[pairing.forwardsA ? firstA + k : firstA + count - k];
             const uint32_t pointB = alongB->points[pairing.forwardsB ? firstB + k : firstB + count - k];
             if (*a == *b && pointA == pointB) continue;  // a shared corner is already one particle
-            const Stitch next{*a, pointA, *b, pointB, pairing.seam, startToStart, pairing.layersUnder * doc.fabric().thickness};
+            const Stitch next{*a, pointA, *b, pointB, pairing.seam, startToStart, pairing.layersUnder * doc.fabric().thickness, pairing.layersUnder == 0 ? doc.get(pairing.seam).fold : 0.0};
             // Where one piece ends and the next begins, the same two particles meet twice.
             const auto same = [&](const Stitch& s) { return s.seam == next.seam && s.panelA == next.panelA && s.pointA == next.pointA && s.panelB == next.panelB && s.pointB == next.pointB; };
             if (k == 0 && !cloth.stitches.empty() && same(cloth.stitches.back())) continue;

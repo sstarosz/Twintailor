@@ -270,7 +270,7 @@ void divideSeamsAtNewCorners(Document& doc, const Result& before, const Result& 
 
         const std::vector<std::vector<SeamStretch>> a = inPieces(seam.a, cuts[0]), b = inPieces(seam.b, cuts[1]);
         for (std::size_t i = 0; i < a.size(); ++i) {
-            const Seam piece{.a = a[i], .b = b[i], .on = seam.on};
+            const Seam piece{.a = a[i], .b = b[i], .on = seam.on, .fold = seam.fold};
             if (i == 0) doc.set(id, piece);
             else doc.add(piece);
         }

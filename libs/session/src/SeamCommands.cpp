@@ -39,6 +39,7 @@ std::expected<Nothing, std::string> SetSeam::apply(Document& doc, const Result&)
     if (const std::optional<SeamId> there = sameAs(doc, value, seam)) return std::unexpected(alreadySewn(doc, *there));
     Seam changed = value;
     changed.on = doc.get(seam).on;
+    changed.fold = doc.get(seam).fold;
     doc.set(seam, std::move(changed));
     return Nothing{};
 }
@@ -46,6 +47,14 @@ std::expected<Nothing, std::string> SetSeam::apply(Document& doc, const Result&)
 std::expected<Nothing, std::string> SwitchSeam::apply(Document& doc, const Result&) const {
     Seam changed = doc.get(seam);
     changed.on = on;
+    doc.set(seam, changed);
+    return Nothing{};
+}
+
+std::expected<Nothing, std::string> FoldSeam::apply(Document& doc, const Result&) const {
+    if (!(std::abs(degrees) <= 180.0)) return std::unexpected("A seam folds the cloth at most right back: give it an angle from -180 to 180 degrees.");
+    Seam changed = doc.get(seam);
+    changed.fold = degrees;
     doc.set(seam, changed);
     return Nothing{};
 }

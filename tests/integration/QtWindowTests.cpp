@@ -6513,6 +6513,35 @@ TEST_CASE("a seam's card has a bin that removes that seam as one undo step", "[q
     EXPECT((!w.doc().contains(w.first) && w.window.selectedSeams() == std::vector<SeamId>{w.second}), "the other stays, and selected");
 }
 
+TEST_CASE("how far a seam folds the cloth is typed on its card: the stitches of that seam fold, and past a half turn is refused", "[qt]")
+{
+    SewnRow w;
+    w.window.select(w.middle);
+    const auto fold = [&](SeamId seam) {
+        QWidget* card = w.card(seam);
+        REQUIRE(card != nullptr);
+        auto* field = card->findChild<ValueField*>("seamFold");
+        REQUIRE((field && field->isVisible()));
+        return field;
+    };
+    const auto folded = [&](SeamId seam) {
+        w.window.tick();
+        return std::ranges::count_if(w.window.session().mesh()->stitches, [&](const sim::Stitch& s) { return s.seam == seam && s.fold == 180.0; });
+    };
+    EXPECT((fold(w.second)->text() == "0°" && folded(w.second) == 0), "a seam folds nothing until asked");
+    type(fold(w.second), "180");
+    w.window.tick();
+    EXPECT((w.doc().get(w.second).fold == 180.0 && w.doc().get(w.first).fold == 0.0), "180 typed on a seam's card folds that seam right back");
+    EXPECT((folded(w.second) > 0 && folded(w.first) == 0), "its stitches fold the cloth; the other seam's do not");
+    EXPECT((fold(w.second)->text() == "180°"), "and the card shows it");
+    type(fold(w.second), "270");
+    w.window.tick();
+    EXPECT((w.doc().get(w.second).fold == 180.0), "270 degrees is refused: the seam folds as it did");
+    w.window.shelf()->undo()->trigger();
+    w.window.tick();
+    EXPECT((w.doc().get(w.second).fold == 0.0 && fold(w.second)->text() == "0°"), "one undo takes the fold back, on the card too");
+}
+
 // #253
 TEST_CASE("a seam is switched off and on with its card; off, it holds nothing and is drawn faded", "[qt]")
 {
