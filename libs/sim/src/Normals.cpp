@@ -9,6 +9,14 @@
 
 namespace twintailor::sim {
 
+namespace {
+
+// A particle takes the normal it shares across a seam if that is within 45 degrees of its own: this is the
+// cosine. Two sides of a seam that stand more than 90 degrees apart are folded along it.
+constexpr double sharedWithin = 0.7071;
+
+} // namespace
+
 std::vector<std::vector<Vec3>> clothNormals(const ClothMesh& mesh, const Placement& positions) {
     // For every panel's particles, the faces around each added up.
     std::vector<std::vector<Vec3>> sums(mesh.panels.size());
@@ -76,6 +84,7 @@ std::vector<std::vector<Vec3>> clothNormals(const ClothMesh& mesh, const Placeme
     for (const Stitch& stitch : mesh.stitches) {
         const std::size_t a = stitch.panelA, b = stitch.panelB;
         if (a >= sums.size() || b >= sums.size() || stitch.pointA >= sums[a].size() || stitch.pointB >= sums[b].size()) continue;
+        if (stitch.seam == SeamId{}) continue;  // it holds a pleat down: one layer on another, not two edges that meet
         if (length(positions[a][stitch.pointA] - positions[b][stitch.pointB]) > joinedWithin) continue;
         const auto [groupA, flippedA] = firstOfGroup(first[a] + stitch.pointA);
         const auto [groupB, flippedB] = firstOfGroup(first[b] + stitch.pointB);
@@ -99,8 +108,10 @@ std::vector<std::vector<Vec3>> clothNormals(const ClothMesh& mesh, const Placeme
     }
     for (const Member& m : members) {
         const auto [group, flipped] = firstOfGroup(first[m.panel] + m.point);
+        // Cloth folded along a seam keeps its own on each side: the seam is a sharp line there, as a crease is.
         const Vec3 together = shared[group] * (flipped ? -1.0 : 1.0);
-        if (dot(together, sums[m.panel][m.point]) > 0.0) sums[m.panel][m.point] = together;
+        const Vec3 own = sums[m.panel][m.point];
+        if (dot(together, own) > sharedWithin * length(together) * length(own)) sums[m.panel][m.point] = together;
     }
 
     for (std::vector<Vec3>& panel : sums)

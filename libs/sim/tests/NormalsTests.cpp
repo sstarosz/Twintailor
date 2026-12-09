@@ -2,6 +2,7 @@
 // the normals look across the seams of a garment is tested where they are
 // drawn, in render's SceneOfTests.
 
+#include <algorithm>
 #include <cmath>
 #include <cstdint>
 #include <numbers>
@@ -122,4 +123,39 @@ TEST_CASE("at a fold right back the cloth faces out of the fold, and its front i
         EXPECT(outOfTheFold, "folded towards the back, the cloth on the fold faces out of the fold; folded towards the front, its front faces into the fold");
         EXPECT(asTheSides, "away from the fold each half faces as it lies");
     }
+}
+
+TEST_CASE("cloth folded along a seam, its two sides more than 90 degrees apart, keeps its own normals on each side: the seam is a sharp line")
+{
+    // As bent(), the right square turned 150 degrees about the seam: folded back behind the left one.
+    Document doc;
+    const PanelId flat = doc.add(Panel{.name = "flat"});
+    const OpRef<Rect> a = doc.add(flat, Rect{.width = 20_cm, .height = 20_cm});
+    doc.arrange(flat, Arrangement{.placed = true, .at = {-10, 100, 0}});
+    const PanelId side = doc.add(Panel{.name = "side"});
+    const OpRef<Rect> b = doc.add(side, Rect{.width = 20_cm, .height = 20_cm});
+    const double turn = 150.0 * std::numbers::pi / 180.0;
+    doc.arrange(side, Arrangement{.placed = true, .at = {10.0 * std::cos(turn), 100, -10.0 * std::sin(turn)}, .turn = 150.0});
+    doc.add(Seam::between({flat, a.right()}, {side, b.left()}));
+    const ClothMesh mesh = meshOf(doc, evaluate(doc));
+    const Placement positions = arranged(doc, mesh);
+    const auto normals = clothNormals(mesh, positions);
+    REQUIRE(mesh.stitches.size() > 3);
+    bool closed = true, own = true;
+    for (const Stitch& s : mesh.stitches) {
+        closed = closed && length(positions[s.panelA][s.pointA] - positions[s.panelB][s.pointB]) < joinedWithin;
+        own = own && same(normals[s.panelA][s.pointA], {0.0, 0.0, 1.0}) && dot(normals[s.panelA][s.pointA], normals[s.panelB][s.pointB]) < -0.8;
+    }
+    EXPECT(closed, "the seam is closed");
+    EXPECT(own, "each side faces as it lies, the two 150 degrees apart");
+}
+
+TEST_CASE("a stitch that holds a pleat down shares no normal: each of the two layers faces as it lies")
+{
+    const Document doc = bent();
+    ClothMesh mesh = meshOf(doc, evaluate(doc));
+    for (Stitch& stitch : mesh.stitches) stitch.seam = SeamId{};  // as a pleat's stitches are: no seam's
+    const auto normals = clothNormals(mesh, arranged(doc, mesh));
+    REQUIRE(mesh.stitches.size() > 3);
+    EXPECT((std::ranges::all_of(mesh.stitches, [&](const Stitch& s) { return same(normals[s.panelA][s.pointA], {0.0, 0.0, 1.0}); })), "the flat square faces straight ahead up to the stitches");
 }
