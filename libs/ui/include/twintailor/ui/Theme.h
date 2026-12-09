@@ -25,6 +25,7 @@ inline const QColor seamSecond{110, 214, 140};  // a seam's second side, while i
 inline const QColor selected{255, 191, 69};
 inline const QColor error{255, 107, 97};
 inline const QColor uneven{240, 140, 60};  // sewn edges of different lengths: one side is gathered
+inline const QColor crease{198, 226, 92};  // a line the cloth folds along, a Crease's or a pleat's, and its angle
 inline const QColor clothSpot{26, 64, 242};  // the spot of the cloth pressed last in 3D, as the 3D view's dot
 inline const QColor axisX{230, 99, 99};
 inline const QColor axisY{120, 209, 120};

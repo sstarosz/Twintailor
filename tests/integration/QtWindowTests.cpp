@@ -7891,7 +7891,7 @@ TEST_CASE("the fabric's thickness is typed under Fabric in the Outliner, drawn i
            "undo gives the default back, and the field shows it");
 }
 
-TEST_CASE("the table draws a pleat's two folds: the one that shows, and the inner fold in the middle of the cloth the pleat hides", "[qt]")
+TEST_CASE("the table draws a pleat's two folds: the one that shows, and the inner fold in the middle of the cloth the pleat hides, which is darkest where it goes back", "[qt]")
 {
     Window w;
     Document doc;
@@ -7917,4 +7917,10 @@ TEST_CASE("the table draws a pleat's two folds: the one that shows, and the inne
     const int fold = marked(lines.fold, lines.inner), inner = marked(lines.inner, lines.laidOn);
     EXPECT((fold > 15), "the fold that shows is drawn down the pleat");
     EXPECT((inner > 15), "and so is the inner fold, in the middle of the cloth the pleat hides");
+    // Halfway down, in the middle of each half of the hidden cloth and on the face beside the fold.
+    const auto lightAt = [&](Vec2 own) { return qGray(pixelAt(table, table->toScreen(own + at)).rgb()); };
+    const Vec2 down = (lines.fold[2] - lines.fold[0]) * 0.47;
+    const int goesBack = lightAt((lines.fold[0] + lines.inner[0]) * 0.5 + down), comesForward = lightAt((lines.inner[0] + lines.laidOn[0]) * 0.5 + down);
+    const int face = lightAt(lines.fold[0] + (lines.fold[0] - lines.inner[0]) * 0.5 + down);
+    EXPECT((goesBack < comesForward && comesForward < face), "the cloth that goes back under the face is darkest, the cloth that comes forward again less dark, the face lightest");
 }

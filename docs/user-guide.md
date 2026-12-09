@@ -174,9 +174,10 @@ length. With no edge selected, Measure is the tape for the body (above).
   tick or a click elsewhere keeps them, Escape or the cross takes them back, all as one undo step.
   The panel widens by what the pleats hide, and keeps its edges' names: a skirt front 33 cm wide with
   12 pleats 3 cm deep is 105 cm of cloth. The table shades the cloth each pleat hides darker, so
-  the light strips are what shows and the dark ones go behind; it draws each pleat's two folds as creases are marked, the fold that shows
-  with dashes and dots and the inner fold, in the middle of the dark strip, with dashes; where the fold is laid is
-  dotted, and a small arrow shows the way it turns. The pleats' layer in the Attribute Editor has the
+  the light strips are what shows and the dark ones go behind; the half that goes back under the face is darkest and
+  the half that comes forward again less dark. It draws each pleat's two folds as creases are marked, in the creases'
+  green with the angle by them: the fold that shows with dashes and dots and the inner fold, in the middle of the dark
+  strip, with dashes; where the fold is laid is dotted, and a small arrow shows the way it turns. The pleats' layer in the Attribute Editor has the
   same numbers, which can be formulas, and the kind. Each pleat runs straight across the panel to
   the side across, which must be a straight edge parallel to the pleated one. Layers after the Pleats
   layer can still shape the panel: a hem cut on a slant or curved, or a side made shorter at the hem, and each
@@ -234,7 +235,8 @@ length. With no edge selected, Measure is the tape for the body (above).
   `ribbon_height` or `ribbon_width` in Parameters and both halves and the band follow.
 - **Creases**: the Crease tool (Draft tab) takes an internal line, drawn with the Line tool: one click and the
   cloth is folded along it, flat onto itself towards the front of the panel; a second click on the same line
-  folds it the other way, towards the back. On the table a fold towards the front is drawn dashed and one
+  folds it the other way, towards the back. On the table a crease is green, so that it is not taken for a plain
+  line: a fold towards the front is drawn dashed and one
   towards the back dash and dot, as on a pattern, with its angle by it. The line's Crease layer in the Attribute
   Editor has the numbers, which can be formulas: **Angle**, from -180 to 180 degrees (180 folds the cloth flat
   onto itself, 90 is a right angle, 160 a lapel turned back, 0 no fold), **Hold**, from 0 to 1 (1 keeps the
