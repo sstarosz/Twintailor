@@ -151,11 +151,14 @@ private:
     // A crease's stretch: the two triangles that share the side a-b, whose far corners are `left` and `right`
     // looking from a to b, are turned `turn` radians (positive towards the front) and held as firmly as
     // `hold` says. `give` is how much the hinge gives, worked out at the start of every step.
+    // A seam's fold is a hinge too: the triangle on the left is one panel's, the one on the right the other's,
+    // whose particles `sewnA` and `sewnB` are sewn to a and b. It turns the cloth as far as both stitches are shut.
     struct Hinge {
         uint32_t a = 0, b = 0, left = 0, right = 0;
         double turn = 0.0;
         double hold = 1.0;
         double give = 0.0;
+        uint32_t sewnA = 0xFFFFFFFFU, sewnB = 0xFFFFFFFFU;  // none: a crease in one panel
     };
     struct Thread {
         uint32_t a = 0, b = 0;

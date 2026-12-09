@@ -841,6 +841,26 @@ TEST_CASE("cloth that was draped before its seams began to close again says so, 
 }
 
 // A kept text (decision 0012): never changed.
+TEST_CASE("how far a seam folds the cloth is saved and read back, also for a seam that is off; one without the word folds nothing")
+{
+    Document doc;
+    const PanelId a = doc.add(Panel{.name = "a"});
+    const OpRef<Rect> first = doc.add(a, Rect{.width = 20_cm, .height = 30_cm});
+    const PanelId b = doc.add(Panel{.name = "b", .at = {40, 0}});
+    const OpRef<Rect> second = doc.add(b, Rect{.width = 20_cm, .height = 30_cm});
+    Seam sewn = Seam::between({a, first.right()}, {b, second.left()});
+    const SeamId plain = doc.add(sewn);
+    EXPECT(toText(doc).find("fold") == std::string::npos, "a seam that folds nothing writes no word for it");
+    sewn.fold = -135.0, sewn.on = false;
+    doc.set(plain, sewn);
+    const std::string text = toText(doc);
+    const SavedScene read = scene(text.c_str());
+    EXPECT((read.document.get(plain).fold == -135.0 && !read.document.get(plain).on && toText(read.document) == text), "-135 degrees and off are read back, and written the same again");
+    std::string tooFar = text;
+    tooFar.replace(tooFar.find("fold -135"), 9, "fold 270");
+    EXPECT(std::holds_alternative<FileError>(fromText(tooFar)), "further than right back is refused");
+}
+
 TEST_CASE("a seam switched off is saved as off and read back; one without the word is on")
 {
     const std::string off = "twintailor 2\nnext 6\npanel 1 \"a\" 0 0 0 0\nop 2 Rect 1 2 n 20 n 30 0 0\npanel 3 \"b\" 0 40 0 0\n"

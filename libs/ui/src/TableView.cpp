@@ -2249,6 +2249,7 @@ void TableView::paintEvent(QPaintEvent*) {
                 if (twoSided(seam) == two && seam.on == on && drawnAsSewn(seam.seam)) alike.push_back(&seam);
             paintSeamWays(p, alike, two, on);
         }
+    paintSeamFolds(p);
     paintEdges(p, holding);
 
     // The spot of the cloth pressed last in 3D, where it lies on its flat panel: a plain blue dot, as the 3D view
@@ -2512,6 +2513,22 @@ void TableView::paintPointedSeams(QPainter& p) const {
     p.setPen(QPen(bright, 2.5, Qt::DashLine));
     for (const session::TableSeam* seam : pointedSeams())
         for (const auto& [from, to] : seam->links) p.drawLine(toScreen(from), toScreen(to));
+}
+
+void TableView::paintSeamFolds(QPainter& p) const {
+    for (const session::TableSeam& seam : seams_) {
+        if (seam.fold == 0.0 || !drawnAsSewn(seam.seam)) continue;
+        const QString angle = QString::fromStdString(formatValue(std::abs(seam.fold), Unit::Angle));
+        const double room = QFontMetricsF(p.font()).horizontalAdvance(angle) + 10.0;
+        p.setPen(QPen(fadedIfOff(theme::crease, seam.on), 2.0, seam.fold > 0.0 ? Qt::DashLine : Qt::DashDotLine, Qt::FlatCap));
+        for (const session::TableSeam::Part& part : seam.parts) {
+            const QPolygonF line = onScreen(part.along);
+            p.drawPolyline(line);
+            double length = 0.0;
+            for (qsizetype i = 1; i < line.size(); ++i) length += QLineF(line[i - 1], line[i]).length();
+            if (length > room) p.drawText(placeAlong(line, 0.35).at + QPointF(5, -5), angle);  // off the middle, where the edge has its length
+        }
+    }
 }
 
 void TableView::paintSeamWays(QPainter& p, std::span<const session::TableSeam* const> seams, bool twoSides, bool on) const {

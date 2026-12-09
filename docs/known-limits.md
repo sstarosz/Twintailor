@@ -286,7 +286,13 @@ What comes next is in the [roadmap](../ROADMAP.md).
   goes through is not stitched down from the pleated edge to its hip line: its fold is in one piece and
   the line it is laid on in the other, and the cloth has no stitch from one panel's inside to another's.
   A seam on the pleated edge is not sewn through that pleat either: its layers hang loose behind the seam
-  and can show the cloth's back there.
+  and can show the cloth's back there. A seam down such a pleat's fold can fold the cloth (its fold, 180°),
+  which lays the pleat as its neighbours lie; stitched all the way down, that pleat alone stays a little
+  open at the hem.
+- A seam's fold is one angle for the whole seam and holds firmly: it cannot open along the seam or give as
+  a Crease's hold lets it. A seam sewn start to start (twisted) folds nothing: its two fronts face opposite
+  ways. The table marks a seam that folds; the 3D view does not, and the
+  arrangement does not lay panels folded at a seam.
 - Every pleat of a layer has the same depth and turns the same way, spread evenly along the whole
   edge. Pleats on part of an edge, or of different depths, are separate panels sewn together.
 - In 3D a pleat is two creases folded right back, and the cloth folds along them as along any crease:

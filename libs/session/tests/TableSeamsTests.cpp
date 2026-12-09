@@ -88,6 +88,16 @@ TEST_CASE("a broken seam keeps the edge that is there, without links")
     EXPECT((seamAt(seams, {20.0, 5.0}, 1.0) == sewn.sides), "and it can still be chosen");
 }
 
+TEST_CASE("a seam that folds the cloth says on the table how far")
+{
+    Sewn sewn;
+    Seam folded = sewn.doc.get(sewn.sides);
+    folded.fold = -180.0;
+    sewn.doc.set(sewn.sides, folded);
+    const std::vector<TableSeam> seams = sewn.seams();
+    EXPECT((seams[0].fold == -180.0 && seams[1].fold == 0.0), "the one folds right back, the other not at all");
+}
+
 TEST_CASE("a seam switched off lies on the table as before, says that it is off, and can be chosen")
 {
     Sewn sewn;

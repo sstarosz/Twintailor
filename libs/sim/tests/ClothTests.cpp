@@ -238,6 +238,40 @@ TEST_CASE("a crease of 180 degrees folds a sheet onto itself along its line and 
     }
 }
 
+TEST_CASE("a seam that folds the cloth turns its two panels at the seam as a crease turns one: towards their fronts for a positive angle, towards their backs for a negative one")
+{
+    for (const double angle : {90.0, -90.0}) {
+        // Two halves of the crease's flap, one above the other, sewn where the crease was.
+        Document doc;
+        const PanelId lower = doc.add(Panel{.name = "held"});
+        const OpRef<Rect> held = doc.add(lower, Rect{.width = 30_cm, .height = 15_cm});
+        const PanelId upper = doc.add(Panel{.name = "free"});
+        const OpRef<Rect> free = doc.add(upper, Rect{.width = 30_cm, .height = 15_cm});
+        Seam seam = Seam::between({lower, held.top()}, {upper, free.bottom()});
+        seam.fold = angle;
+        doc.add(seam);
+        doc.arrange(lower, Arrangement{.placed = true, .at = {0, 92.5, 0}});  // standing, their fronts towards the viewer
+        doc.arrange(upper, Arrangement{.placed = true, .at = {0, 107.5, 0}});
+        const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = 2_cm});
+        EXPECT((std::ranges::all_of(mesh.stitches, [&](const Stitch& stitch) { return stitch.fold == angle; })), "each stitch of the seam has its fold");
+        Cloth cloth(mesh, arranged(doc, mesh), Behaviour{.bend = 1e-6});  // stiff, as card is: the free panel does not sag
+        for (uint32_t i = 0; i < mesh.panels[0].points.size(); ++i) cloth.pin(0, i);
+        run(cloth, Body{}, 3.0);
+        const Placement start = arranged(doc, mesh);
+        const std::array<uint32_t, 3>& t = mesh.panels[0].triangles[0];
+        const Vec3 facing = normalized(cross(start[0][t[1]] - start[0][t[0]], start[0][t[2]] - start[0][t[0]]));
+        double front = 0.0;
+        std::size_t count = 0;
+        for (uint32_t i = 0; i < mesh.panels[1].points.size(); ++i)
+            if (mesh.panels[1].points[i].y > 6.0) front += dot(cloth.positions()[1][i], facing), ++count;
+        front /= static_cast<double>(count);
+        const double depth = dot(cloth.positions()[0][0], facing);
+        std::printf("      seam folded %.0f degrees: the free panel stands %.1f cm in front of the held one\n", angle, front - depth);
+        EXPECT((cloth.sound() && !cloth.sewing()), "the seam is shut and every position is still a number");
+        EXPECT((angle > 0.0 ? front - depth > 5.0 : front - depth < -5.0), "the free panel turns towards the front for a positive angle, and towards the back for a negative one");
+    }
+}
+
 // #304
 TEST_CASE("a crease turns the cloth towards the front of its panel for a positive angle and towards its back for a negative one")
 {

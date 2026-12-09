@@ -261,6 +261,7 @@ std::string toText(const Document& doc, const SceneState& state) {
                 add(out, " {} {:d}", stretch.to.at, stretch.forwards);
             }
         }
+        if (seam.fold != 0.0) add(out, " fold {}", seam.fold);
         out += seam.on ? "\n" : " off\n";
     }
     // The fabric says nothing when it is the one a new document has.
@@ -675,9 +676,17 @@ private:
                 if (side->empty()) throw Problem{"a side of a seam has nothing sewn"};
             }
         }
-        if (!words.done()) {
-            if (words.word() != "off") throw Problem{"a seam is followed by a word this program does not know"};
-            seam.on = false;
+        // After its sides: how far it folds the cloth, if it does, and that it is off, if it is.
+        while (!words.done()) {
+            const std::string word = words.word();
+            if (word == "fold") {
+                seam.fold = words.real();
+                if (!(std::abs(seam.fold) <= 180.0)) throw Problem{"a seam folds the cloth further than right back"};
+            } else if (word == "off") {
+                seam.on = false;
+            } else {
+                throw Problem{"a seam is followed by a word this program does not know"};
+            }
         }
         for (const std::vector<SeamStretch>* side : {&seam.a, &seam.b})
             for (const SeamStretch& stretch : *side)
