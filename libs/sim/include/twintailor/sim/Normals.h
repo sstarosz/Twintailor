@@ -16,10 +16,7 @@ namespace twintailor::sim {
 
 struct ClothMesh;
 
-// For every particle, the faces around it added up, weighted by their area;
-// covered ones (PanelMesh::covered) count only for a particle with no other
-// face around it: the cloth a pressed pleat hides folds back under the face,
-// and would turn the face's own normals round at the fold.
+// For every particle, the faces around it added up, weighted by their area.
 // Particles a closed stitch (see joinedWithin) pairs share theirs, so that
 // cloth is shaded across a seam as it is inside a panel; where three seams
 // meet, all of them do. Across a reversed seam the other panel's front faces

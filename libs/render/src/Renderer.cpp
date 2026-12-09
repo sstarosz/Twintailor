@@ -28,7 +28,6 @@ struct Push {
     Colour colour;
     std::array<float, 4> toLight{};     // for lines: where the eye is, and how far they are lifted towards it
     Colour back;                        // the colour of a side seen from behind
-    std::array<float, 4> eyeAndSunk{};  // for surfaces: where the eye is, and how far they are sunk away from it
 };
 
 struct Vertex {
@@ -50,7 +49,6 @@ struct Indexed {
     Colour colour, back;
     bool lit{}, nearestOnly{};
     const OnTheCard* shape = nullptr;  // its own buffers; none: the shared ones
-    float sunk{};
 };
 // Lines to draw.
 struct Plain {
@@ -224,14 +222,13 @@ void Renderer::Inside::record(const vk::raii::CommandBuffer& commands, const Vie
     commands.setViewport(0, vk::Viewport(0.0F, 0.0F, static_cast<float>(extent.width), static_cast<float>(extent.height), 0.0F, 1.0F));
     commands.setScissor(0, vk::Rect2D({0, 0}, extent));
     const Point toLight = pointOf(view.toLight), eye = pointOf(view.eye);
-    Push push{view.matrix, {}, {toLight.x, toLight.y, toLight.z, 0.0F}, {}, {eye.x, eye.y, eye.z, 0.0F}};
+    Push push{view.matrix, {}, {toLight.x, toLight.y, toLight.z, 0.0F}, {}};
     const vk::ShaderStageFlags stages = vk::ShaderStageFlagBits::eVertex | vk::ShaderStageFlagBits::eFragment;
     const auto drawSurface = [&](const vk::raii::Pipeline& pipeline, const Sent& from, const Indexed& d) {
         commands.bindPipeline(vk::PipelineBindPoint::eGraphics, *pipeline);
         push.colour = d.colour;
         push.back = d.back;
         push.toLight[3] = d.lit ? 0.0F : 1.0F;  // the light's w: lit (0), or drawn in its colour alone (1)
-        push.eyeAndSunk[3] = d.sunk;
         commands.pushConstants<Push>(*layout, stages, 0, push);
         commands.bindVertexBuffers(0, {d.shape ? *d.shape->vertices.buffer : *from.vertices.buffer}, {vk::DeviceSize{0}});
         commands.bindIndexBuffer(d.shape ? *d.shape->indices.buffer : *from.indices.buffer, 0, vk::IndexType::eUint32);
@@ -362,13 +359,13 @@ void Renderer::Inside::fill(Sent& into, std::span<const Surface> surfaces, std::
         if (s.shownTriangles().empty() || s.shownPoints().empty()) continue;
         if (s.shape) {
             into.surfaces.push_back({static_cast<std::uint32_t>(s.shape->triangles.size()), 0, 0, s.colour, s.back.value_or(s.colour), s.lit, s.nearestOnly,
-                                     &onTheCard(s.shape), s.sunk});
+                                     &onTheCard(s.shape)});
             continue;
         }
         writeVertices(vertex + vertexAt, s.points, s.normals);
         std::ranges::copy(s.triangles, index + indexAt);
         into.surfaces.push_back({static_cast<std::uint32_t>(s.triangles.size()), indexAt, static_cast<std::int32_t>(vertexAt), s.colour,
-                                 s.back.value_or(s.colour), s.lit, s.nearestOnly, nullptr, s.sunk});
+                                 s.back.value_or(s.colour), s.lit, s.nearestOnly, nullptr});
         vertexAt += static_cast<std::uint32_t>(s.points.size());
         indexAt += static_cast<std::uint32_t>(s.triangles.size());
     }

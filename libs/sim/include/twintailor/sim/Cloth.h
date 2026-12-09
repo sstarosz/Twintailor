@@ -21,24 +21,6 @@
 // rest that far apart, and cloth that is stretched open or moving very fast
 // can still slip through.
 //
-// Pleats fitted to the hips by a hip line are pressed: the cloth hidden under a
-// pleat's face lies against it, a layer as thick as the cloth, and goes
-// where the face goes, carrying its weight with it; the cloth joined to it pulls
-// on that face, and the cloth where the pleat ends is held under its fold. What is
-// hidden takes no part on its own: it does not meet the body or other cloth, and a
-// hand that takes hold of it holds the face over it. It lies at least 1 cm in from
-// a side of its panel, where the cloth sewn there bends in behind the face; a hem, however
-// it is cut, is not a side. As the cloth is shown
-// (positions()), the cloth between two pleats rises from where it comes out under one's
-// fold to two layers at the next one's fold, each as thick as the cloth but at least 2.25 mm,
-// and from a side to the fold nearest it: each fold stands over the cloth beside it, the cloth
-// at a side meets the panel sewn there, and nothing shown goes further in. The pleats lie flat
-// at the pleated edge, sewn into what holds them there, and rise to that within 2 cm. What is
-// hidden is lifted with the face over it, its layers as far apart as the fold's: from the fold it
-// turns round to lie flat one layer behind the face, at the inner fold turns round again to lie flat
-// two layers behind, and goes forward to where the cloth comes out. It lies behind the face the way
-// the face faces, smoothly from one of its triangles to the next.
-//
 // Lengths are cm, time is seconds, weight is grams.
 
 #include <algorithm>
@@ -135,8 +117,7 @@ public:
     // is pushed out as it falls.
     void step(const Body& body);
 
-    // Where the cloth is, as it is shown: with pressed pleats' layers as thick as they show (see above).
-    // resumed() takes such positions back.
+    // Where the cloth is. resumed() takes such positions back.
     const Placement& positions() const { return positions_; }
     double time() const { return time_; }
     // The speed of the fastest particle, in cm per second: near zero once
@@ -185,23 +166,6 @@ private:
     struct Pair {
         uint32_t a, b;
     };
-    // A particle hidden in a pressed pleat: where it is follows from the face it lies
-    // under, a triangle's corners shared out, and `behind` it along the triangle's normal.
-    struct Hidden {
-        uint32_t particle = 0;
-        std::array<uint32_t, 3> under{};
-        std::array<double, 3> share{};
-        double behind = 0.0;
-        double shown = 1.0;  // `behind` times this as the cloth is shown (positions()): see Cloth::show
-    };
-    // A link from a particle to one hidden in a pressed pleat (an index of hiddenIn_),
-    // measured to where that is in the face it follows: what puts it right moves the
-    // face too, so the pleat carries what hangs from it.
-    struct Tie {
-        uint32_t free = 0;
-        uint32_t hidden = 0;
-        double rest = 0.0;
-    };
     struct Held {
         uint32_t particle;
         double lightness;  // what it had before it was taken hold of
@@ -228,7 +192,7 @@ private:
     };
 
     // The step.
-    // How far the cloth keeps from the floor, and from the body where nothing is pressed under it:
+    // How far the cloth keeps from the floor and from the body:
     // Behaviour::fromBody, or half its thickness if that is more.
     double fromBody() const { return std::max(behaviour_.fromBody, thickness_ / 2.0); }
     // How much thicker the cloth is than what its particles' distance apart holds: a new document's fabric.
@@ -243,13 +207,7 @@ private:
     void share(std::vector<Link>& links, double compliance, double stepSquared) const;
     void solve(const std::vector<Link>& links);
     void solve(const std::vector<Hinge>& hinges);  // turns each crease's two sides towards its angle
-    void findFacing();   // facing_ from at_
-    void pressPleats();  // what is hidden in pressed pleats goes under its face; and findFacing
-    void show();         // positions_ from at_ and facing_, with the pressed layers as thick as they show
-    void takeOffWhatIsShown();  // at_ handed in as shown, back to where the cloth is
-    Vec3 underFace(const Hidden& hidden) const;  // where a hidden particle is in the face it follows
-    // `give`: the ties' compliance over the sub-step squared; `faces`: what their `hidden` indexes.
-    void solve(const std::vector<Tie>& ties, const std::vector<Hidden>& faces, double give);
+    void show();  // positions_ from at_
 
     // Cloth against cloth.
     void findAlone();
@@ -274,42 +232,21 @@ private:
     std::vector<Put> put_;           // how it came to be where it is
     Placement positions_;            // at_, panel by panel, as it is handed out
     std::vector<Waiting> waiting_;
-    // The first panel whose cloth folds with its own: cut from the same pleated panel, with the same pleats
-    // and the same flat pattern, so that its particles' flat and worn places are those of one cloth.
-    std::vector<uint32_t> foldsWith_;
 
     // Per particle.
     std::vector<Vec3> at_, before_, speed_;
     std::vector<double> lightness_;  // one over its mass; zero when it stands still: pinned, held or left out
     std::vector<double> own_;        // its lightness while it takes part and is not held
     std::vector<double> clearance_;  // how far the body was when this step began, if within reach
-    // How far it keeps from the body: fromBody(), or further over the layers of a pressed pleat, which lie
-    // between it and the body, by as far as they lie behind it and half the cloth's thickness.
-    std::vector<double> offBody_;
-    double offBodyMost_ = 0.0;
     std::vector<Vec3> stepFrom_;     // where it was when this step began
     std::vector<uint32_t> panelOf_;  // its panel
     std::vector<Vec2> flat_;         // where it is in its panel's flat pattern
-    std::vector<Vec2> worn_;         // where it is in the pattern with its pressed pleats folded
-    std::vector<char> hidden_;       // it is hidden in a pressed pleat
     std::vector<char> alone_;        // cloth against cloth passes it by (a stitch holds it, or its panel is left out)
     std::vector<uint8_t> draped_;    // one: it keeps its weight and friction while seams are drawn closed
 
     // What holds the particles together.
     std::vector<Link> edges_, folds_;
     std::vector<Hinge> hinges_;  // creases: where the cloth is pressed, which folds_ leaves out
-    std::vector<Hidden> hiddenIn_;
-    std::vector<Tie> edgeTies_, foldTies_;  // the edges and folds that reach a hidden particle
-    // Where a pressed pleat's far side ends, the cloth is held against its face: each tie's `hidden` is a
-    // place of shutAgainst_, whose `particle` is the one held there.
-    std::vector<Tie> shutTies_;
-    std::vector<Hidden> shutAgainst_;
-    std::vector<Link> layeredFolds_;        // folds of cloth with a pressed pleat under it, which bend as its layers do
-    // As it is shown: how far each particle stands out over the pressed layers under it (along its
-    // triangles' normals), the triangles over pressed pleats, and which way each particle faces there.
-    std::vector<double> lift_;
-    std::vector<std::array<uint32_t, 3>> shownFaces_;
-    std::vector<Vec3> facing_;
     std::vector<Thread> threads_;
     std::optional<Held> held_;
 

@@ -19,19 +19,10 @@ std::vector<std::vector<Vec3>> clothNormals(const ClothMesh& mesh, const Placeme
         first[i + 1] = first[i] + (placed ? static_cast<std::uint32_t>(panel.points.size()) : 0);
         if (!placed) continue;
         sums[i].resize(panel.points.size());
-        std::vector<Vec3> covered(panel.points.size());
-        std::vector<char> faced(panel.points.size(), 0);  // a corner of a triangle that is not covered
         for (const auto& t : panel.triangles) {
             const Vec3 face = cross(positions[i][t[1]] - positions[i][t[0]], positions[i][t[2]] - positions[i][t[0]]);  // its length is twice the area
-            const bool hidden = panel.covered(t);
-            for (const std::uint32_t corner : t) {
-                std::vector<Vec3>& into = hidden ? covered : sums[i];
-                into[corner] = into[corner] + face;
-                if (!hidden) faced[corner] = 1;
-            }
+            for (const std::uint32_t corner : t) sums[i][corner] = sums[i][corner] + face;
         }
-        for (std::size_t k = 0; k < covered.size(); ++k)
-            if (!faced[k]) sums[i][k] = covered[k];
     }
 
     // The particles closed stitches bring together, gathered into groups: each

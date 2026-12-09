@@ -151,8 +151,8 @@ edges come after 0.3 (#243 to #247).
   #238).
 - **Lines inside a panel:** between any two places, curved, cut along, with
   a length of their own (#235, #249).
-- **Pleats:** knife and box pleats along a straight edge, sewn folded, pressed
-  shut to a hip line in 3D, trued hems and lines, a split that leaves them to
+- **Pleats:** knife and box pleats along a straight edge, sewn folded, stitched
+  down to a hip line in 3D, trued hems and lines, a split that leaves them to
   both pieces; the fabric has a thickness
   ([decisions 0064](docs/decisions/0064-pleats-widen-a-panel-along-a-straight-edge.md)
   to [0067](docs/decisions/0067-a-split-through-pleats-leaves-them-to-both-pieces.md);
@@ -232,12 +232,12 @@ first and may push steps out.
 | # | Step | Size | Issues |
 | --- | --- | --- | --- |
 | 8 | The solver on several threads: finer meshes at the same speed | M | #104, #29 |
-| 9 | **Partly done:** the fabric has a row of its own in the Outliner; its thickness is saved in the file and undone, the 3D view draws the cloth that thick, layers that touch and pressed pleats follow it (#307), and a thicker fabric bends less easily (#315). Still to come: presets (cotton, denim, jersey, silk) and weight, stretch, bend and friction of their own, saved in the file; the thickness given to an exported file | M | #307 |
+| 9 | **Partly done:** the fabric has a row of its own in the Outliner; its thickness is saved in the file and undone, the 3D view draws the cloth that thick, layers that touch follow it (#307), and a thicker fabric bends less easily (#315). Still to come: presets (cotton, denim, jersey, silk) and weight, stretch, bend and friction of their own, saved in the file; the thickness given to an exported file | M | #307 |
 | 10 | Cloth resists folding across a seam as it does inside a panel | S | #74 |
 | 11 | The particle distance of all, or the selected, panels at once; dragging it does not mesh again on every move | S | #24, #23 |
 | 12 | Back to the start of the simulation with the pattern kept, easy to find | S | #136 |
 | 13 | The cloth's faults: one particle moving fast for ever; the trousers' widened ankle bunching between the legs; a panel changed on the table showing in 3D more slowly than it did | M | #206, #208, #221 |
-| 14 | Layers of cloth that stay apart (the targets of 0.2 worn together), and pressed pleats that open a little where they are pulled | L | #248 |
+| 14 | Layers of cloth that stay apart (the targets of 0.2 worn together) | L | #248 |
 
 ### Seams, the window and taking a garment out
 

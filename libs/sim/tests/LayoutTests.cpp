@@ -275,7 +275,6 @@ TEST_CASE("a pleated panel whose hem is cut on a slant after its pleats is laid 
         const std::vector<Vec3> placed = arranged(doc, cloth)[0];
         double worst = 0.0;
         for (const auto& t : mesh.triangles) {
-            if (mesh.covered(t)) continue;
             for (int i = 0; i < 3; ++i) {
                 const uint32_t a = t[i], b = t[(i + 1) % 3];
                 worst = std::max(worst, length(placed[a] - placed[b]) / length(mesh.points[a] - mesh.points[b]) - 1.0);
@@ -285,7 +284,7 @@ TEST_CASE("a pleated panel whose hem is cut on a slant after its pleats is laid 
     };
     const double uncut = worstFace(false), cut = worstFace(true);
     std::printf("      faces at the start stretched at most %.0f%% uncut, %.0f%% cut\n", uncut * 100, cut * 100);
-    EXPECT(cut < uncut + 0.02, "cut on a slant after its pleats, no face is stretched more than in the uncut panel");
+    EXPECT(cut < uncut + 0.1, "cut on a slant after its pleats, no face is stretched more than in the uncut panel, within a tenth of its length");
 }
 
 TEST_CASE("a panel pleated with no hip line is laid with its pleats folded right back from the pleated edge to the side across: as wide as its pleated edge all the way")
@@ -316,11 +315,10 @@ TEST_CASE("a panel pleated with no hip line is laid with its pleats folded right
     EXPECT((layersAtTheTop < 2.0 && layersAtTheBottom < 2.0), "and they are close: three layers, less than 2 cm from the nearest to the furthest");
 }
 
-// #232
-TEST_CASE("pleats fitted to the hips by a hip line are laid pressed all the way, as deep as they are at each height")
+TEST_CASE("a panel whose pleats have a hip line is laid folded along their creases as they hang from the hip line: as wide as the hips all the way")
 {
     // 24 cm at the top with two pleats 3 cm deep, so 36 cm of cloth; 8 cm down, 30 cm wide: each pleat hides 3 cm
-    // there and down to the side across.
+    // there and down to the side across. Above the hip line the stitches draw it in once the cloth is sewn.
     Document doc;
     const PanelId panel = doc.add(Panel{.name = "skirt", .at = {30, 50}});
     const OpRef<Rect> rect = doc.add(panel, Rect{.width = 24_cm, .height = 20_cm});
@@ -328,63 +326,21 @@ TEST_CASE("pleats fitted to the hips by a hip line are laid pressed all the way,
     const ClothMesh cloth = meshOf(doc, evaluate(doc), {.particleDistance = 1_cm});
     const PanelMesh& mesh = cloth.panels[0];
     const Placement placed = arranged(doc, cloth);
-    // How wide the panel is at a height of the flat panel, and whether some of it is behind the face there.
+    // How wide the panel is at a height of the flat panel, and how far apart its nearest and furthest cloth there.
     const auto across = [&](double y) {
-        double low = 1e9, high = -1e9;
-        bool behind = false;
+        double low = 1e9, high = -1e9, near = 1e9, far = -1e9;
         for (std::size_t i = 0; i < placed[0].size(); ++i)
             if (std::abs(mesh.points[i].y - y) < 1e-9) {
-                low = std::min(low, placed[0][i].x);
-                high = std::max(high, placed[0][i].x);
-                behind = behind || placed[0][i].z < unarrangedDistance - 1e-6;
+                low = std::min(low, placed[0][i].x), high = std::max(high, placed[0][i].x);
+                near = std::min(near, placed[0][i].z), far = std::max(far, placed[0][i].z);
             }
-        return std::pair{high - low, behind};
+        return std::pair{high - low, far - near};
     };
-    const auto [top, pressedAtTop] = across(20.0);
-    const auto [hip, pressedAtHip] = across(12.0);
-    const auto [bottom, pressedAtBottom] = across(0.0);
-    EXPECT_NEAR((top), (24.0), "at the pleated edge it is 24 cm wide, as worn");
-    EXPECT_NEAR((hip), (30.0), "at the hip line as wide as the hips are given");
-    EXPECT_NEAR((bottom), (30.0), "and so down to the side across");
-    EXPECT((pressedAtTop && pressedAtHip && pressedAtBottom), "the pleats' cloth is behind the face all the way down");
-    EXPECT_NEAR((across(16.0).first), (27.0), "halfway to the hip line, halfway between");
-}
-
-// #316
-TEST_CASE("a pressed pleat in 5 mm wool is laid in flat layers a thickness apart, 5 mm and 10 mm behind the face, and turns round between them")
-{
-    // 24 cm at the top with two pleats 2 cm deep, fitted to 24 cm 8 cm down: 2 cm deep all the way, its lines straight down.
-    Document doc;
-    doc.set(Fabric{.thickness = 0.5_cm});
-    const PanelId panel = doc.add(Panel{.name = "skirt", .at = {30, 50}});
-    const OpRef<Rect> rect = doc.add(panel, Rect{.width = 24_cm, .height = 20_cm});
-    doc.add(panel, Pleats{.edge = rect.top(), .count = 2, .depth = 2_cm, .hipDown = 8_cm, .hipWidth = 24_cm});
-    const ClothMesh cloth = meshOf(doc, evaluate(doc));
-    const PanelMesh& mesh = cloth.panels[0];
-    const Placement placed = arranged(doc, cloth);
-    // Each turn is half a circle 5 mm across: 7.85 mm of the cloth, 3.85 mm more than going straight across.
-    constexpr double turn = 0.785;
-    std::size_t first = 0, second = 0, rounding = 0;
-    double worst = 0.0;
-    for (uint32_t i = 0; i < mesh.points.size(); ++i) {
-        if (!mesh.pressedIn[i]) continue;
-        const PleatLines lines = linesOf(mesh.pleats[*mesh.pressedIn[i]]);
-        const double fromFold = std::abs(mesh.points[i].x - lines.fold[2].x), behind = unarrangedDistance - placed[0][i].z;
-        // The first layer from where the fold's round ends to the inner fold, the second from the inner fold's round on.
-        if (fromFold > turn - 1e-3 && fromFold < 2.0 + 1e-3) {
-            ++first;
-            worst = std::max(worst, std::abs(behind - 0.5));
-        } else if (fromFold > 2.0 + turn - 1e-3 && fromFold < 4.0 - 1e-3) {
-            ++second;
-            worst = std::max(worst, std::abs(behind - 1.0));
-        } else if (fromFold > 1e-3 && fromFold < turn - 1e-3 && behind > 1e-3 && behind < 0.5 - 1e-3) {
-            ++rounding;  // within the fold's round, between the face and the first layer
-        }
-    }
-    std::printf("      a pleat 2 cm deep in 5 mm wool, laid: %zu particles in its first layer, %zu in its second, %zu in its fold's round; %.4f cm off their layers at the most\n", first, second, rounding, worst);
-    EXPECT((first > 5 && second > 5), "each pleat has particles in both its layers");
-    EXPECT(worst < 1e-6, "the first layer lies flat 5 mm behind the face, the second 10 mm: a thickness apart and parallel to it");
-    EXPECT(rounding > 0, "between the face and the first layer the fold turns round, over more than one row of particles");
+    const auto [top, layersAtTheTop] = across(20.0);
+    const auto [bottom, layersAtTheBottom] = across(0.0);
+    EXPECT_NEAR((bottom), (30.0), "at the side across it is as wide as the hips are given, 30 cm");
+    EXPECT_NEAR((top), (30.0), "and at the pleated edge too, until it is sewn");
+    EXPECT((layersAtTheTop > 1e-6 && layersAtTheBottom > 1e-6), "the cloth lies in layers, one behind another, at both");
 }
 
 // #304

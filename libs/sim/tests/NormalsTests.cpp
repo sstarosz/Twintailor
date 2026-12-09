@@ -88,27 +88,3 @@ TEST_CASE("a panel the positions do not fit has no normals, and the others their
     EXPECT(normals[0].size() == mesh.panels[0].points.size(), "the other has them all");
     EXPECT(clothNormals(mesh, {})[0].empty(), "with no positions at all, nothing");
 }
-
-TEST_CASE("cloth hidden in a pressed pleat, standing in its fold, leaves the normals as the face has them: at a pleat's fold the cloth faces as its face does")
-{
-    // Two pleats fitted by a hip line, pressed as the arrangement lays them: at each visible fold the face
-    // turns back on itself, and the hidden layers facing the other way, as the simulation has them, would
-    // cancel the face's normal there. Drawn, they stand in the fold.
-    Document doc;
-    const PanelId panel = doc.add(Panel{.name = "skirt"});
-    const OpRef<Rect> rect = doc.add(panel, Rect{.width = 24_cm, .height = 20_cm});
-    doc.add(panel, Pleats{.edge = rect.top(), .count = 2, .depth = 3_cm, .hipDown = 8_cm, .hipWidth = 30_cm});
-    doc.arrange(panel, Arrangement{.placed = true, .at = {0, 100, 0}});
-    const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = 1_cm});
-    const std::vector<std::vector<Vec3>> normals = clothNormals(mesh, standInTheFolds(mesh, arranged(doc, mesh)));
-    const PanelMesh& flat = mesh.panels[0];
-    REQUIRE(normals[0].size() == flat.points.size());
-    // The face's way: a corner of the panel, far from any pleat.
-    uint32_t corner = 0;
-    for (uint32_t i = 0; i < flat.points.size(); ++i)
-        if (flat.points[i].x + flat.points[i].y < flat.points[corner].x + flat.points[corner].y) corner = i;
-    bool alike = true;
-    for (uint32_t i = 0; i < flat.points.size(); ++i)
-        if (!flat.pressedIn[i]) alike = alike && dot(normals[0][i], normals[0][corner]) > 0.9;
-    EXPECT(alike, "every particle that is seen faces as the face does, those on the folds too");
-}

@@ -4,8 +4,7 @@
 // asked. Colours keep their meaning: the selected panel amber, and, when
 // instances are marked, an instance violet. A panel's front (the side the
 // table shows) has that colour; its back is a darker, cooler shade of it.
-// Cloth hidden in a pressed pleat is not drawn (sim::PanelMesh::covered). A
-// seam that is still open is lined in blue
+// A seam that is still open is lined in blue
 // along both its edges, with a thin line from each particle to the one it is
 // sewn to, where the cloth has them now. A closed seam has no lines, and both
 // its sides are shaded as one cloth, with the same normals; the selected seam
@@ -15,7 +14,7 @@
 // first side and green along its second, with threads from places on the one
 // to where they will meet the other: a twisted one's threads cross. The hip
 // line of pleats is drawn on the cloth of its selected panel, in the table's
-// teal, along the face over the pleats, and so are the lines drawn inside
+// teal, and so are the lines drawn inside
 // that panel, in grey. The spot of the cloth pressed last
 // (SceneOptions::clothSpot) has a blue dot where the cloth has it now, seen
 // from either side; the table has one on the same spot of the flat panel. The

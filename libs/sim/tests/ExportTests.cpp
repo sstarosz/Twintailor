@@ -320,24 +320,6 @@ TEST_CASE("a mirrored instance placed as its source's mirror image faces the mir
     EXPECT(length(Vec3{-a.x, a.y, a.z} - b) < 1e-4, "one the mirror image of the other");
 }
 
-TEST_CASE("cloth hidden in a pressed pleat stands in its fold in an OBJ: every face is there, and no slit shows between the folds")
-{
-    Document doc;
-    const PanelId panel = doc.add(Panel{.name = "skirt"});
-    const OpRef<Rect> rect = doc.add(panel, Rect{.width = 24_cm, .height = 20_cm});
-    doc.add(panel, Pleats{.edge = rect.top(), .count = 2, .depth = 3_cm, .hipDown = 8_cm, .hipWidth = 30_cm});
-    const Meshed made(doc);
-    const auto loaded = readObj(objOf(doc, made.mesh, made.positions).text);
-    REQUIRE(loaded.has_value());
-    const PanelMesh& flat = made.mesh.panels[0];
-    EXPECT((loaded->points.size() == made.particles), "every particle is there");
-    EXPECT((loaded->triangles.size() == made.triangles && !flat.inTheFolds.empty()), "and every triangle, those a pleat hides too");
-    const Placement standing = standInTheFolds(made.mesh, made.positions);
-    bool inTheFold = true;
-    for (const PanelMesh::InTheFold& in : flat.inTheFolds) inTheFold = inTheFold && length(loaded->points[in.point] - standing[0][in.point]) < 1e-4;
-    EXPECT(inTheFold, "each hidden point standing in its fold");
-}
-
 // #349
 TEST_CASE("an exported skirt with pleats cut across by a curved hem is one clean surface: no stretched face, three different vertices to each, none twice, no edge on more than two")
 {
@@ -356,9 +338,8 @@ TEST_CASE("an exported skirt with pleats cut across by a curved hem is one clean
     const Read read(obj.text);
     REQUIRE(read.groups.size() == 1);
     const PanelMesh& flat = made.mesh.panels[0];
-    REQUIRE(!flat.inTheFolds.empty());
 
-    // A face is no longer than the cloth it is made of, however it stands in its fold.
+    // A face is no longer than the cloth it is made of.
     double stretched = 0.0;
     std::map<std::pair<std::size_t, std::size_t>, int> edges;
     std::set<std::array<std::size_t, 3>> faces;

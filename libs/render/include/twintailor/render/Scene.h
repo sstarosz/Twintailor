@@ -60,7 +60,6 @@ struct Surface {
     bool lit = true;                         // false: drawn in its colour alone, without light and shade (the gizmo)
     std::optional<Colour> back{};            // its colour seen from behind; none: the same as from the front
     bool nearestOnly = false;                // of one that lets light through: only its nearest side is blended in
-    float sunk = 0.0F;                       // drawn this many cm further from the eye, on the same spot of the picture, so that a surface over it nearer than that hides it
     std::shared_ptr<const Shape> shape{};    // its geometry, in place of the three lists above, which are then empty
 
     // The geometry that is drawn and picked, wherever it is held.

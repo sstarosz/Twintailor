@@ -379,7 +379,7 @@ TEST_CASE("a pleat with no hip line is two creases to the cloth, folded right ba
     const PanelMesh& mesh = *cloth.find(panel);
     REQUIRE(mesh.problem.empty());
     EXPECT((std::abs(mesh.area() - 36.0 * 20.0) < 1e-6 && watertight(mesh)), "the triangles cover the widened panel");
-    EXPECT((mesh.pleats.empty() && mesh.creases.size() == 4 && !mesh.hinges.empty()), "the mesh has no pleat, and a crease for each of the two pleats' fold and inner fold");
+    EXPECT((mesh.creases.size() == 4 && !mesh.hinges.empty()), "a crease for each of the two pleats' fold and inner fold");
     std::vector<double> lines;  // where the creases stand across the panel
     bool back = true, each = true;
     for (const CreaseLine& crease : mesh.creases) {
@@ -430,9 +430,59 @@ TEST_CASE("a pleat with no hip line is two creases to the cloth, folded right ba
         return first && second && length(*first - *second) < 1e-9;
     };
     EXPECT((onePlace(18.0, 12.0) && onePlace(0.0, -6.0)), "both ends of a folded-away stretch are sewn to one place of the band");
+    EXPECT((std::ranges::none_of(cloth.stitches, [](const Stitch& stitch) { return stitch.panelA == stitch.panelB; })), "with no hip line nothing stitches a pleat down");
 }
 
-TEST_CASE("a pleated panel cut, curved or shortened after its pleats is meshed with its folds pressed: a particle where each line ends, no triangle across a line")
+TEST_CASE("a pleat with a hip line is two creases bent at the hip line, stitched down from the pleated edge to the hip line: each particle of its fold is sewn to the one as far down the line it is laid on")
+{
+    // 24 cm wide and 20 cm high, two pleats 3 cm deep fitted to 30 cm 8 cm down.
+    Document doc;
+    const PanelId panel = doc.add(Panel{.name = "skirt"});
+    const OpRef<Rect> rect = doc.add(panel, Rect{.width = 24_cm, .height = 20_cm});
+    doc.add(panel, Pleats{.edge = rect.top(), .count = 2, .depth = 3_cm, .hipDown = 8_cm, .hipWidth = 30_cm});
+    const Result shapes = evaluate(doc);
+    REQUIRE(shapes.ok());
+    const ClothMesh cloth = meshOf(doc, shapes, {.particleDistance = 1_cm});
+    const PanelMesh& mesh = cloth.panels[0];
+    REQUIRE((mesh.problem.empty() && watertight(mesh)));
+    EXPECT((mesh.creases.size() == 10), "each pleat's fold and inner fold in two pieces, to the hip line and from it, and the line the fold is laid on down to the hip line");
+    const auto has = [&](Vec2 from, Vec2 to) {
+        return std::ranges::find_if(mesh.creases, [&](const CreaseLine& crease) { return length(crease.start - from) < 1e-6 && length(crease.end - to) < 1e-6; });
+    };
+    // How far a point is down a line from `from` to `to`, as a share of it; nothing for a point off the line.
+    const auto downTheLine = [](Vec2 from, Vec2 to, Vec2 point) -> std::optional<double> {
+        const Vec2 way = to - from;
+        const double share = dot(point - from, way) / dot(way, way);
+        if (share < -1e-6 || share > 1.0 + 1e-6 || length(from + way * share - point) > 1e-6) return std::nullopt;
+        return share;
+    };
+    bool creased = true, hanging = true, laidOn = true;
+    std::size_t stitched = 0, onTheFolds = 0;
+    for (const Pleat& pleat : shapes.panels[0].pattern.pleats) {
+        const PleatLines lines = linesOf(pleat);
+        for (const auto& [line, angle] : {std::pair{lines.fold, -180.0}, std::pair{lines.inner, 180.0}}) {
+            const auto above = has(line[0], line[1]), below = has(line[1], line[2]);
+            creased = creased && above != mesh.creases.end() && below != mesh.creases.end() && above->angle == angle && below->angle == angle && above->hold == 1.0;
+            hanging = hanging && creased && below->across && !above->across;
+        }
+        const auto on = has(lines.laidOn[0], lines.laidOn[1]);
+        laidOn = laidOn && on != mesh.creases.end() && on->angle == 0.0 && on->hold == 0.0 && !on->across && has(lines.laidOn[1], lines.laidOn[2]) == mesh.creases.end();
+        for (const Vec2 point : mesh.points) onTheFolds += downTheLine(lines.fold[0], lines.fold[1], point) ? 1 : 0;
+        for (const Stitch& stitch : cloth.stitches) {
+            const std::optional<double> fold = downTheLine(lines.fold[0], lines.fold[1], mesh.points[stitch.pointA]);
+            const std::optional<double> under = downTheLine(lines.laidOn[0], lines.laidOn[1], mesh.points[stitch.pointB]);
+            if (fold && under && std::abs(*fold - *under) < 1e-6) ++stitched;
+        }
+    }
+    EXPECT(creased, "the fold turns the cloth right back towards its back, the inner fold towards its front, above the hip line and under it");
+    EXPECT(hanging, "the arrangement lays the panel folded along the pieces under the hip line");
+    EXPECT(laidOn, "the line the fold is laid on turns nothing, and ends at the hip line");
+    EXPECT((std::ranges::all_of(cloth.stitches, [](const Stitch& stitch) { return stitch.panelA == 0 && stitch.panelB == 0 && stitch.seam == SeamId{}; })),
+           "the stitches are in the panel itself and are no seam's");
+    EXPECT((onTheFolds > 10 && stitched == onTheFolds && cloth.stitches.size() == stitched), "each particle of a fold above the hip line is sewn to the one as far down the line it is laid on, and nothing else");
+}
+
+TEST_CASE("a pleated panel cut, curved or shortened after its pleats is meshed with its folds creased: a particle where each line ends, no triangle across a line")
 {
     // 24 cm wide and 20 cm high, two pleats 3 cm deep fitted to 30 cm 8 cm down; each edit comes after the pleats.
     Document doc;
@@ -444,10 +494,10 @@ TEST_CASE("a pleated panel cut, curved or shortened after its pleats is meshed w
         if (!shapes.ok()) return false;
         const ClothMesh cloth = meshOf(doc, shapes, {.particleDistance = 1_cm});
         const PanelMesh& mesh = cloth.panels[0];
-        if (!mesh.problem.empty() || !watertight(mesh) || mesh.pleats.size() != 2) return false;
-        for (const Pleat& pleat : mesh.pleats) {
+        if (!mesh.problem.empty() || !watertight(mesh) || shapes.panels[0].pattern.pleats.size() != 2 || mesh.creases.size() != 10) return false;
+        for (const Pleat& pleat : shapes.panels[0].pattern.pleats) {
             const PleatLines lines = linesOf(pleat);
-            for (const std::array<Vec2, 3>& line : {lines.fold, lines.inner, lines.laidOn}) {
+            for (const std::array<Vec2, 3>& line : {lines.fold, lines.inner}) {
                 // The outline is meshed as drawn, to 0.01 cm of a curve.
                 if (std::ranges::none_of(mesh.points, [&](Vec2 p) { return length(p - line[2]) < 0.02; })) return false;
                 // Below the hip line the line runs straight down: no triangle lies across it there.
@@ -457,13 +507,8 @@ TEST_CASE("a pleated panel cut, curved or shortened after its pleats is meshed w
                     if (left < line[1].x - 0.02 && right > line[1].x + 0.02 && high < line[1].y && low > line[2].y) return false;
                 }
             }
-            // Pressed down to the hem: cloth hidden in the pleat beside where its lines end.
-            const Vec2 hem = (pleat.farStart + pleat.farEnd) * 0.5;
-            bool hidden = false;
-            for (std::size_t i = 0; i < mesh.points.size(); ++i) hidden = hidden || (mesh.pressedIn[i] && length(mesh.points[i] - hem) < 1.5);
-            if (!hidden) return false;
         }
-        return !mesh.inTheFolds.empty();
+        return !cloth.stitches.empty();
     };
     REQUIRE(meshedWithItsFolds());
 
@@ -480,329 +525,6 @@ TEST_CASE("a pleated panel cut, curved or shortened after its pleats is meshed w
 
     doc.add(panel, SetLength{.edge = rect.right(), .length = 15_cm, .keeping = SetLength::Keeping::End});
     EXPECT((meshedWithItsFolds()), "with a side made shorter from the hem after the pleats");
-}
-
-TEST_CASE("cloth hidden in a pressed pleat knows its pleat, and the triangles at it are covered; pleats without a hip line hide nothing")
-{
-    // 24 cm at the top with two pleats 3 cm deep: at the top their cloth runs from 12 to 18 cm and from -6 to 0 cm.
-    Document doc;
-    const PanelId panel = doc.add(Panel{.name = "skirt"});
-    const OpRef<Rect> rect = doc.add(panel, Rect{.width = 24_cm, .height = 20_cm});
-    const OpRef<Pleats> pleats = doc.add(panel, Pleats{.edge = rect.top(), .count = 2, .depth = 3_cm, .hipDown = 8_cm, .hipWidth = 30_cm});
-    const ClothMesh cloth = meshOf(doc, evaluate(doc), {.particleDistance = 1_cm});
-    const PanelMesh& mesh = cloth.panels[0];
-    REQUIRE(mesh.pressedIn.size() == mesh.points.size());
-    bool known = true;
-    for (const uint32_t p : mesh.along(rect.top())->points) {
-        const double x = mesh.points[p].x;
-        const bool inFirst = x > 12.0 + 1e-9 && x < 18.0 - 1e-9, inSecond = x > -6.0 + 1e-9 && x < 0.0 - 1e-9;
-        known = known && (inFirst || inSecond ? mesh.pressedIn[p].has_value() : !mesh.pressedIn[p].has_value());
-        if (inFirst && inSecond) known = false;
-    }
-    EXPECT(known, "a particle of the top is hidden between a pleat's visible fold and where it is laid on, and not on those lines");
-    std::size_t covered = 0;
-    bool rightly = true;
-    for (const auto& t : mesh.triangles) {
-        const bool hidden = std::ranges::any_of(t, [&](uint32_t corner) { return mesh.pressedIn[corner].has_value(); });
-        rightly = rightly && mesh.covered(t) == hidden;
-        covered += mesh.covered(t) ? 1 : 0;
-    }
-    EXPECT((rightly && covered > 0 && covered < mesh.triangles.size()), "a triangle with a hidden corner is covered, and the face is not");
-
-    doc.set(pleats, &Pleats::hipDown, Expr(0_cm));
-    const ClothMesh open = meshOf(doc, evaluate(doc), {.particleDistance = 1_cm});
-    EXPECT((std::ranges::none_of(open.panels[0].pressedIn, [](const std::optional<uint32_t>& in) { return in.has_value(); }) &&
-            std::ranges::none_of(open.panels[0].triangles, [&](const auto& t) { return open.panels[0].covered(t); })),
-           "without a hip line nothing is hidden or covered");
-}
-
-// #316
-TEST_CASE("a pressed pleat 2 cm deep is meshed with rows of particles between its lines, across both its turns, down to the hem; a band sewn to its top gets none")
-{
-    // 24 cm at the top with two pleats 2 cm deep, fitted to 24 cm 8 cm down: 2 cm deep all the way, in a wool 5 mm thick.
-    const auto meshed = [](bool banded) {
-        Document doc;
-        doc.set(Fabric{.thickness = 0.5_cm});
-        const PanelId panel = doc.add(Panel{.name = "skirt"});
-        const OpRef<Rect> rect = doc.add(panel, Rect{.width = 24_cm, .height = 20_cm});
-        doc.add(panel, Pleats{.edge = rect.top(), .count = 2, .depth = 2_cm, .hipDown = 8_cm, .hipWidth = 24_cm});
-        if (banded) {
-            const PanelId band = doc.add(Panel{.name = "band"});
-            const OpRef<Rect> bandRect = doc.add(band, Rect{.width = 24_cm, .height = 4_cm});
-            doc.add(Seam::between({band, bandRect.bottom()}, {panel, rect.top()}));
-        }
-        return std::pair{meshOf(doc, evaluate(doc)), rect};
-    };
-    const auto [cloth, rect] = meshed(false);
-    const PanelMesh& mesh = cloth.panels[0];
-    REQUIRE(mesh.problem.empty());
-    EXPECT(watertight(mesh), "the triangles cover the panel once");
-    // At the hem, the particles of each pleat between its fold and where the cloth comes out: all hidden in it.
-    std::size_t fewest = 1000;
-    bool hidden = true, across = false;
-    for (std::size_t k = 0; k < mesh.pleats.size(); ++k) {
-        const PleatLines lines = linesOf(mesh.pleats[k]);
-        const auto [low, high] = std::minmax(lines.fold[2].x, lines.laidOn[2].x);
-        std::size_t between = 0;
-        for (const uint32_t p : mesh.along(rect.bottom())->points)
-            if (mesh.points[p].x > low + 1e-6 && mesh.points[p].x < high - 1e-6) {
-                ++between;
-                hidden = hidden && mesh.pressedIn[p] == k;
-            }
-        fewest = std::min(fewest, between);
-        for (const auto& t : mesh.triangles)
-            for (const auto* line : {&lines.fold, &lines.inner, &lines.laidOn}) {
-                const auto [left, right] = std::ranges::minmax({mesh.points[t[0]].x, mesh.points[t[1]].x, mesh.points[t[2]].x});
-                across = across || (left < (*line)[2].x - 1e-6 && right > (*line)[2].x + 1e-6);
-            }
-    }
-    std::printf("      a pleat 2 cm deep in 5 mm wool: %zu particles across it at the hem, between its fold and where the cloth comes out\n", fewest);
-    EXPECT(fewest >= 5, "at the hem, rows of particles lie between a pleat's lines, in both its turns");
-    EXPECT(hidden, "each is hidden in the pleat");
-    EXPECT(!across, "no triangle lies across a line of a pleat");
-
-    // On the top, the particles within a centimetre of a fold, on its hidden side, where the rows of its turn meet the top.
-    const auto inTheTurns = [](const PanelMesh& top, const OpRef<Rect>& edge) {
-        std::size_t count = 0;
-        for (const Pleat& pleat : top.pleats) {
-            const PleatLines lines = linesOf(pleat);
-            const double inward = lines.inner[0].x > lines.fold[0].x ? 1.0 : -1.0;
-            for (const uint32_t p : top.along(edge.top())->points)
-                if (const double from = (top.points[p].x - lines.fold[0].x) * inward; from > 1e-6 && from < 1.0) ++count;
-        }
-        return count;
-    };
-    const auto [sewn, sewnRect] = meshed(true);
-    REQUIRE((sewn.panels.size() == 2 && sewn.panels[0].problem.empty()));
-    EXPECT(inTheTurns(mesh, rect) > 0, "the rows end on a top that is not sewn, each at a particle of its own");
-    EXPECT(inTheTurns(sewn.panels[0], sewnRect) == 0, "on a top sewn to a band they end where the pleat's lines do: the seam gets no more particles for them");
-}
-
-TEST_CASE("each of twelve pleats has the rows across its turns ending on a hem cut on a slant, each at a particle of its own")
-{
-    // As the Pleated skirt sample's front: 36 cm at the top, twelve pleats 3 cm deep, fitted 14 cm down to 55 cm, the hem
-    // cut on a slant. The pleats' lines divide the cut hem, and a row ends near where two of its parts meet: on the
-    // part it lies on, not on the line's end.
-    Document doc;
-    const PanelId panel = doc.add(Panel{.name = "skirt"});
-    const OpRef<Rect> rect = doc.add(panel, Rect{.width = 36_cm, .height = 42.5_cm});
-    doc.add(panel, Pleats{.edge = rect.top(), .count = 12, .depth = 3_cm, .hipDown = 14_cm, .hipWidth = 55_cm});
-    const OpRef<LineBetween> hem = doc.add(panel, LineBetween{.from = rect.bottomLeft(), .fromOffset = {0_cm, 5_cm}, .to = rect.bottomRight(), .toOffset = {0_cm, 0_cm}});
-    doc.add(panel, Cut{.along = hem.line(), .keep = Cut::Side::Left});
-    const ClothMesh cloth = meshOf(doc, evaluate(doc));
-    REQUIRE((cloth.panels.size() == 1 && cloth.panels[0].problem.empty()));
-    const PanelMesh& mesh = cloth.panels[0];
-    REQUIRE(mesh.pleats.size() == 12);
-    // For each pleat, the particles of the outline within 1 cm of where its fold meets the hem, on its hidden side.
-    std::size_t without = 0;
-    for (const Pleat& pleat : mesh.pleats) {
-        const PleatLines lines = linesOf(pleat);
-        const Vec2 end = lines.fold[2];
-        const double inward = lines.inner[2].x > end.x ? 1.0 : -1.0;
-        std::size_t inTheTurn = 0;
-        for (const EdgeParticles& along : mesh.edges)
-            for (const uint32_t p : along.points)
-                if (const double from = (mesh.points[p].x - end.x) * inward; from > 1e-6 && from < 1.0 && std::abs(mesh.points[p].y - end.y) < 0.5) ++inTheTurn;
-        if (inTheTurn == 0) ++without;
-    }
-    std::printf("      pleats whose rows do not end on the hem at particles of their own: %zu of 12\n", without);
-    EXPECT(without == 0, "every pleat's rows end on the hem cut on a slant, each at a particle of its own");
-}
-
-TEST_CASE("a point on the top 1 mm inside a pleat's turn leaves the rows across it ending on the top, each at a particle of its own")
-{
-    // As above: two pleats 2 cm deep in a wool 5 mm thick. The point divides the top between the inner fold and the
-    // rows of its turn, so the two lines a row lies between end on different parts of the top: as where the Line tool
-    // starts a line by hand a little off the inner fold.
-    Document doc;
-    doc.set(Fabric{.thickness = 0.5_cm});
-    const PanelId panel = doc.add(Panel{.name = "skirt"});
-    const OpRef<Rect> rect = doc.add(panel, Rect{.width = 24_cm, .height = 20_cm});
-    doc.add(panel, Pleats{.edge = rect.top(), .count = 2, .depth = 2_cm, .hipDown = 8_cm, .hipWidth = 24_cm});
-    const Result plain = evaluate(doc);
-    REQUIRE(plain.ok());
-    const Pattern& whole = plain.panels[0].pattern;
-    const PleatLines lines = linesOf(whole.pleats[0]);
-    const double inner = lines.inner[0].x, outward = lines.laidOn[0].x > inner ? 1.0 : -1.0;
-    // The particles of the top, in all its parts, within 1 cm of the inner fold on the side the cloth comes out.
-    const auto ends = [&](const PanelMesh& mesh) {
-        std::size_t count = 0;
-        for (const EdgeParticles& along : mesh.edges)
-            if (along.edge.op == rect.top().op && along.edge.role == rect.top().role)
-                for (const uint32_t p : along.points)
-                    if (const double from = (mesh.points[p].x - inner) * outward; from > 0.1 + 1e-6 && from < 1.0) ++count;
-        return count;
-    };
-    const std::size_t before = ends(meshOf(doc, plain).panels[0]);
-    REQUIRE(before > 0);
-    const Edge& top = whole.edge(rect.top());
-    doc.add(panel, AddPoint{.at = {rect.top(), fractionAlong(whole, top, {inner + 0.1 * outward, whole.vertices[top.start].position.y})}});
-    const Result pointed = evaluate(doc);
-    REQUIRE(pointed.ok());
-    const std::size_t after = ends(meshOf(doc, pointed).panels[0]);
-    std::printf("      the inner fold's rows end on the top at %zu particles; %zu with a point 1 mm inside the turn\n", before, after);
-    EXPECT(after == before, "with the point 1 mm inside the turn, the rows end on the top as before, each at a particle of its own");
-}
-
-TEST_CASE("a pleated panel split with a plain line through a pleat's turn keeps the rows across the turn in the piece that has them, so its fold is round; sewn back along a slant, too")
-{
-    // As above: 24 cm at the top with two pleats 2 cm deep all the way, in a wool 5 mm thick. The first pleat's first
-    // turn, from its fold towards its inner fold, takes about 0.8 cm; a line runs through the pleat past it.
-    Document doc;
-    doc.set(Fabric{.thickness = 0.5_cm});
-    const PanelId panel = doc.add(Panel{.name = "skirt"});
-    const OpRef<Rect> rect = doc.add(panel, Rect{.width = 24_cm, .height = 20_cm});
-    doc.add(panel, Pleats{.edge = rect.top(), .count = 2, .depth = 2_cm, .hipDown = 8_cm, .hipWidth = 24_cm});
-    const Result uncut = evaluate(doc);
-    REQUIRE(uncut.ok());
-    const Pattern& whole = uncut.panels[0].pattern;
-    const PleatLines lines = linesOf(whole.pleats[0]);
-    const double fold = lines.fold[0].x, inward = lines.inner[0].x > fold ? 1.0 : -1.0, top = lines.fold[0].y, hem = lines.fold[2].y;
-    // The particles inside the panel, off its outline, within 1 cm of the fold on its hidden side: those of the rows.
-    const auto inTheTurn = [&](const PanelMesh& mesh) {
-        std::vector<char> onTheOutline(mesh.points.size(), 0);
-        for (const EdgeParticles& edge : mesh.edges)
-            for (const uint32_t p : edge.points) onTheOutline[p] = 1;
-        std::size_t count = 0;
-        for (std::size_t i = 0; i < mesh.points.size(); ++i) {
-            const Vec2 p = mesh.points[i];
-            const double from = (p.x - fold) * inward;
-            if (onTheOutline[i]) continue;
-            if (from > 1e-6 && from < 1.0 && p.y < top - 1e-6 && p.y > hem + 1e-6) ++count;
-        }
-        return count;
-    };
-    const std::size_t rows = inTheTurn(meshOf(doc, uncut).panels[0]);
-    REQUIRE(rows > 0);
-
-    // Through the turn, 1.2 cm from the fold, from the top to the hem: the fold and its rows on one side.
-    const auto along = [&](const EdgeRef& edge, double x) {
-        const Edge& e = whole.edge(edge);
-        return fractionAlong(whole, e, {x, whole.vertices[e.start].position.y});
-    };
-    const auto split = [&](double atTop, double atHem, bool sewn) {
-        Document cut = doc;
-        const LineOnEdges line = lineOnEdges(cut, panel, {rect.top(), along(rect.top(), fold + inward * atTop)}, {rect.bottom(), along(rect.bottom(), fold + inward * atHem)});
-        const OpRef<Cut> through = cut.add(panel, Cut{.along = line.line, .keep = Cut::Side::Left});
-        const PanelId piece = cut.add(Panel{.name = "piece"});
-        cut.add(piece, Offcut{.of = through});
-        if (sewn) cut.add(Seam::between({panel, through.edge()}, {piece, through.edge()}));
-        const Result shapes = evaluate(cut);
-        return std::pair{shapes.ok(), meshOf(cut, shapes)};
-    };
-    const auto [straightOk, straight] = split(1.2, 1.2, false);
-    REQUIRE((straightOk && straight.panels.size() == 2));
-    bool clean = true;
-    std::size_t kept = 0;
-    for (const PanelMesh& mesh : straight.panels) {
-        clean = clean && mesh.problem.empty() && watertight(mesh);
-        kept += inTheTurn(mesh);
-    }
-    std::printf("      rows across the first turn: %zu particles in the whole panel, %zu in its two pieces\n", rows, kept);
-    EXPECT(clean, "both pieces mesh cleanly");
-    EXPECT(kept == rows, "the piece with the fold has the rows across its turn, as the whole panel has them");
-
-    // From 1.2 cm into the pleat at the top to 1 cm before the fold at the hem, the pieces sewn back together along it:
-    // the cut crosses the rows, which end on it.
-    const auto [slantOk, slant] = split(1.2, -1.0, true);
-    REQUIRE((slantOk && slant.panels.size() == 2));
-    clean = true;
-    kept = 0;
-    for (const PanelMesh& mesh : slant.panels) {
-        clean = clean && mesh.problem.empty() && watertight(mesh);
-        kept += inTheTurn(mesh);
-    }
-    std::printf("      with the pieces sewn back along a slant: %zu\n", kept);
-    EXPECT(clean, "both pieces sewn along a slant mesh cleanly");
-    EXPECT(4 * kept >= 3 * rows, "the rows are kept in each piece as far as the cut leaves them there");
-}
-
-TEST_CASE("cloth hidden in a pressed pleat stands in its fold, from the visible fold to where the cloth comes out, as far along as it lies in the pleat")
-{
-    // Drawn where the simulation has it, under the face, the hidden cloth was a cut between the folds; left out, a slit.
-    Document doc;
-    const PanelId panel = doc.add(Panel{.name = "skirt"});
-    const OpRef<Rect> rect = doc.add(panel, Rect{.width = 24_cm, .height = 20_cm});
-    doc.add(panel, Pleats{.edge = rect.top(), .count = 2, .depth = 3_cm, .hipDown = 8_cm, .hipWidth = 30_cm});
-    const ClothMesh cloth = meshOf(doc, evaluate(doc), {.particleDistance = 1_cm});
-    const PanelMesh& mesh = cloth.panels[0];
-    const auto hidden = std::ranges::count_if(mesh.pressedIn, [](const std::optional<uint32_t>& in) { return in.has_value(); });
-    EXPECT((hidden > 0 && std::cmp_equal(mesh.inTheFolds.size(), hidden)), "every hidden point stands in its fold");
-
-    Placement flat(1);
-    for (const Vec2 p : mesh.points) flat[0].push_back({p.x, p.y, 0.0});
-    const Placement again = standInTheFolds(cloth, flat);
-    bool inPlace = true;
-    for (std::size_t i = 0; i < flat[0].size(); ++i) inPlace = inPlace && length(again[0][i] - flat[0][i]) < 1e-3;
-    EXPECT(inPlace, "with the panel flat, each stands where the flat pleat has it: as far from the fold as it lies there");
-
-    // The visible folds stand 4.5 mm out, as the cloth shows them over the cloth that comes out under them.
-    Placement shown = flat;
-    for (const PanelMesh::InTheFold& in : mesh.inTheFolds)
-        for (const uint32_t fold : in.fold) shown[0][fold].z = 0.45;
-    const Placement standing = standInTheFolds(cloth, shown);
-    bool between = true;
-    for (const PanelMesh::InTheFold& in : mesh.inTheFolds) {
-        const double z = standing[0][in.point].z;
-        between = between && in.deep > 0.0 && in.deep < 1.0 && std::abs(z - 0.45 * (1.0 - in.deep)) < 1e-9;
-        between = between && !mesh.pressedIn[in.fold[0]] && !mesh.pressedIn[in.out[0]];
-    }
-    EXPECT(between, "from the fold down to the cloth under it, the deeper in the pleat the lower");
-}
-
-TEST_CASE("pressed pleats make a panel no finer than the cloth that shows asks: the cloth they hide follows it")
-{
-    // A skirt's front: 36 cm with 12 pleats 3 cm deep; 18 cm down, 50 cm wide, where each pleat hides 58 / 12 cm.
-    // Open, the narrowest strip is half a pleat there, 2.4 cm; pressed, a face between two pleats, 3 cm.
-    Document doc;
-    const PanelId panel = doc.add(Panel{.name = "front"});
-    const OpRef<Rect> rect = doc.add(panel, Rect{.width = 36_cm, .height = 45_cm});
-    const OpRef<Pleats> pleats = doc.add(panel, Pleats{.edge = rect.top(), .count = 12, .depth = 3_cm, .hipDown = 18_cm, .hipWidth = 50_cm});
-    // Pressed, only the particles that move by themselves count: those hidden in a pleat follow the face.
-    const PanelMesh pressedMesh = meshOf(doc, evaluate(doc)).panels[0];
-    const auto pressed = static_cast<std::size_t>(std::ranges::count_if(pressedMesh.pressedIn, [](const std::optional<uint32_t>& in) { return !in; }));
-    doc.set(pleats, &Pleats::hipDown, Expr(0_cm));
-    doc.set(pleats, &Pleats::depth, Expr(58_cm / 24));
-    const std::size_t open = meshOf(doc, evaluate(doc)).panels[0].points.size();
-    std::printf("      pressed %zu particles that move by themselves, open %zu\n", pressed, open);
-    EXPECT(pressed * 10 < open * 8, "pressed, the panel has a fifth fewer particles that move by themselves at least");
-}
-
-// #351
-TEST_CASE("every particle on a pleat's fold or on the line the cloth comes out on is on the face, down to a curved hem that cuts across the pleats: none is hidden in the pleat")
-{
-    Document doc;
-    const PanelId panel = doc.add(Panel{.name = "skirt"});
-    const OpRef<Rect> rect = doc.add(panel, Rect{.width = 140_cm, .height = 34.6_cm});
-    doc.add(panel, Pleats{.edge = rect.top(), .count = 14, .depth = 1.82_cm, .hipDown = 15.93_cm, .hipWidth = 163_cm, .kind = Pleats::Kind::Box});
-    const OpRef<AddPoint> left = doc.add(panel, AddPoint{.at = {rect.left(), 0.578}});
-    const OpRef<AddPoint> right = doc.add(panel, AddPoint{.at = {rect.right(), 0.427}});
-    const OpRef<LineBetween> hem = doc.add(panel, LineBetween{.from = left.corner(), .fromOffset = {0_cm, 4.99_cm}, .to = right.corner(), .toOffset = {0_cm, 4.84_cm}, .bulge = 15.35_cm});
-    doc.add(panel, Cut{.along = hem.line(), .keep = Cut::Side::Left});
-    const ClothMesh cloth = meshOf(doc, evaluate(doc));
-    REQUIRE((cloth.panels.size() == 1 && cloth.panels[0].problem.empty()));
-    const PanelMesh& mesh = cloth.panels[0];
-
-    // How far a point is from the line that runs from `a` through `b` to `c`.
-    const auto away = [](Vec2 point, Vec2 a, Vec2 b, Vec2 c) {
-        const auto toSegment = [&](Vec2 from, Vec2 to) {
-            const Vec2 along = to - from;
-            const double share = std::clamp(dot(point - from, along) / std::max(dot(along, along), 1e-18), 0.0, 1.0);
-            return length(point - (from + along * share));
-        };
-        return std::min(toSegment(a, b), toSegment(b, c));
-    };
-    std::size_t onLines = 0, hiddenOnALine = 0;
-    for (const Pleat& pleat : mesh.pleats) {
-        for (std::size_t i = 0; i < mesh.points.size(); ++i) {
-            const bool onOne = away(mesh.points[i], pleat.start, pleat.hipStart, pleat.farStart) < 1e-3 || away(mesh.points[i], pleat.end, pleat.hipEnd, pleat.farEnd) < 1e-3;
-            if (!onOne) continue;
-            ++onLines;
-            if (mesh.pressedIn[i]) ++hiddenOnALine;
-        }
-    }
-    EXPECT((onLines > 28 * 8), "the lines of every pleat have particles on them, down to the hem");
-    EXPECT((hiddenOnALine == 0), "none of them is hidden in a pleat: every pleat starts with its fold and the cloth that comes out under it on the face");
 }
 
 // #304

@@ -175,7 +175,7 @@ AttributeEditor::AttributeEditor(QWidget* parent) : QScrollArea(parent) {
     thickness_ = new ValueField(Unit::Length, fabricSection_->content());
     thickness_->setObjectName("fabricThickness");
     thickness_->setToolTip("How thick the fabric is: 1 mm is a cotton shirting, 3 mm a wool coating. The 3D view draws the cloth this thick; "
-                           "layers of cloth that touch, and the layers of pressed pleats, lie this far apart.");
+                           "layers of cloth that touch lie this far apart.");
     thickness_->setDragStep(0.01);
     fabric->addWidget(thickness_, 0, 1);
     fabric->setColumnStretch(1, 1);
