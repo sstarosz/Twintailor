@@ -42,6 +42,7 @@ struct BodySurface;
 namespace twintailor::sim {
 struct ClothMesh;
 struct Obj;
+enum class Solver : char;
 }  // namespace twintailor::sim
 
 namespace twintailor::session {
@@ -171,6 +172,10 @@ public:
     // it the cloth still stops far below (sim::noGround). Saved with the scene.
     void setGroundPresent(bool present);
     bool groundPresent() const;
+    // How the cloth's steps are worked out (sim::Solver). Chosen while a cloth is draped, the cloth carries on
+    // from where it is. It is the program's for as long as it runs: not saved, and not undone.
+    void setClothSolver(sim::Solver solver);
+    sim::Solver clothSolver() const;
     // A body shown in place of the avatar's while another is being chosen. It is
     // only drawn: the document, the cloth and what it collides with stay as they
     // are. Null: the avatar's own again. Opening a document ends it.

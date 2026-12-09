@@ -12,6 +12,7 @@
 //   twintailor_cloth_probe 11 --particles 1,2,3 --thickness 1,3,5 --csv sweep.csv
 //   twintailor_cloth_probe all --seconds 4 --quiet   only the table of how each case ended
 //   twintailor_cloth_probe strips                    pleated strips hanging from a band held still, no body
+//   twintailor_cloth_probe 11 --triangles            stepped by triangles (sim::Solver::Triangles), to set beside a run without
 //   twintailor_cloth_probe strips --sheet out/sheets/main --name main
 //   twintailor_cloth_probe strips --sheet out/sheets/mine --name "my change" --beside out/sheets/main
 //
@@ -81,6 +82,7 @@ struct Request {
     std::vector<std::optional<double>> particles{std::nullopt};  // cm; none: as the garment has them
     std::vector<std::optional<double>> thickness{std::nullopt};  // mm; none: as the garment has it
     bool crossings = true;
+    sim::Solver solver = sim::Solver::Particles;
     bool quiet = false;  // only the table at the end
     std::string csv;  // a file the lines are also written to, if named
     std::string obj;  // a folder each case's last drape is written to, if named
@@ -151,6 +153,7 @@ void printUse() {
         "  --particles a,b     particle distances in cm, one case each\n"
         "  --thickness a,b     fabric thicknesses in mm, one case each\n"
         "  --no-crossings      do not count cloth through cloth (it takes a while on fine cloth)\n"
+        "  --triangles         step by triangles (sim::Solver::Triangles), not by particles\n"
         "  --quiet             print only the table of how each case ended\n"
         "  --csv file          also write every line to a CSV file\n"
         "  --obj folder        write each case's last drape as an OBJ file\n"
@@ -180,6 +183,7 @@ std::optional<Request> requestFrom(int argc, char** argv) {
         else if (arg == "--particles") request.particles = optionalsOf(numbersIn(value()));
         else if (arg == "--thickness") request.thickness = optionalsOf(numbersIn(value()));
         else if (arg == "--no-crossings") request.crossings = false;
+        else if (arg == "--triangles") request.solver = sim::Solver::Triangles;
         else if (arg == "--quiet") request.quiet = true;
         else if (arg == "--csv") request.csv = value();
         else if (arg == "--obj") request.obj = value();
@@ -517,7 +521,7 @@ Ending drape(const Request& request, Garment garment, std::optional<double> part
     for (int step = 1; step <= steps; ++step) {
         if (request.movers > 0) before = cloth.positions();
         const Clock::time_point start = Clock::now();
-        cloth.step(*garment.body);
+        cloth.step(*garment.body, request.solver);
         const double took = millisecondsSince(start);
         stepping += took, lineTime += took, ++stepsTaken;
         slowest = std::max(slowest, took), lineWorst = std::max(lineWorst, took);

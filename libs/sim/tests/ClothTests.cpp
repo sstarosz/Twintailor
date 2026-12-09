@@ -631,6 +631,106 @@ TEST_CASE("layers of cloth that touch rest further apart in a thicker fabric, by
 }
 
 //----------------------------------------------------------------------------
+// The step by triangles (Solver::Triangles).
+
+TEST_CASE("stepped by triangles, a sheet dropped onto another rests on it as far away as the fabric is thick, whatever the particles' distance")
+{
+    // A sheet dropped onto another lying on the floor, in a fabric 1 mm thick and in one 5 mm thick, of particles 1.5 cm and 3 cm apart.
+    struct Rested {
+        double above;  // how far the upper sheet lies above the lower, in the middle of it
+        double fastest;
+        std::size_t crossings;
+    };
+    const auto settle = [](double thickness, double particles) {
+        Document doc;
+        doc.set(Fabric{.thickness = thickness});
+        PanelId lower = doc.add(Panel{.name = "lower"});
+        doc.add(lower, Rect{.width = 40_cm, .height = 40_cm});
+        PanelId upper = doc.add(Panel{.name = "upper"});
+        doc.add(upper, Rect{.width = 20_cm, .height = 20_cm});
+        doc.arrange(lower, Arrangement{.placed = true, .at = {0, 2, 0}, .tilt = 90});
+        doc.arrange(upper, Arrangement{.placed = true, .at = {3.3, 8, 2.7}, .tilt = 90, .roll = 20});
+        const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = particles});
+        Cloth cloth(mesh, arranged(doc, mesh));
+        run(cloth, Body{}, 3.0, Solver::Triangles);
+        // The height most of a sheet lies at, its middle one: part of the upper sheet may hang over the lower one's edge.
+        const auto height = [&](std::size_t panel) {
+            std::vector<double> heights;
+            for (const Vec3& p : cloth.positions()[panel]) heights.push_back(p.y);
+            std::ranges::sort(heights);
+            return heights[heights.size() / 2];
+        };
+        return Rested{height(1) - height(0), cloth.fastest(), crossings(mesh, cloth.positions())};
+    };
+    for (const double thickness : {0.1, 0.5})
+        for (const double particles : {1.5, 3.0}) {
+            const Rested rested = settle(thickness, particles);
+            std::printf("      fabric %.0f mm, particles %.1f cm: the upper sheet rests %.2f cm above the lower, fastest %.2f cm/s, %zu crossings\n", 10 * thickness, particles,
+                        rested.above, rested.fastest, rested.crossings);
+            EXPECT((rested.fastest < 1.0), "both sheets come to rest");
+            EXPECT((rested.crossings == 0), "no cloth passes through cloth");
+            EXPECT((rested.above > thickness - 0.02 && rested.above < thickness + 0.2), "the upper sheet lies on the lower one as far from it as the fabric is thick, and a millimetre more");
+        }
+}
+
+TEST_CASE("stepped by triangles, a hand that leads cloth through cloth does not get it through")
+{
+    // A sheet held still in the air by its edges, a smaller one above it, and a hand that leads the middle of the smaller one to well below the other.
+    Document doc;
+    PanelId lower = doc.add(Panel{.name = "lower"});
+    OpRef<Rect> rect = doc.add(lower, Rect{.width = 40_cm, .height = 40_cm});
+    PanelId upper = doc.add(Panel{.name = "upper"});
+    doc.add(upper, Rect{.width = 20_cm, .height = 20_cm});
+    doc.arrange(lower, Arrangement{.placed = true, .at = {0, 40, 0}, .tilt = 90});
+    doc.arrange(upper, Arrangement{.placed = true, .at = {0, 43, 0}, .tilt = 90});
+    const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = 2_cm});
+    uint32_t middle = 0;
+    for (uint32_t i = 0; i < mesh.panels[1].points.size(); ++i)
+        if (length(mesh.panels[1].points[i] - Vec2{10, 10}) < length(mesh.panels[1].points[middle] - Vec2{10, 10})) middle = i;
+    const auto pulled = [&](Solver solver) {
+        Cloth cloth(mesh, arranged(doc, mesh));
+        for (const auto& edge : {rect.top(), rect.bottom(), rect.left(), rect.right()})
+            for (const uint32_t point : mesh.panels[0].along(edge)->points) cloth.pin(0, point);
+        run(cloth, Body{}, 0.5, solver);
+        const Vec3 from = cloth.positions()[1][middle];
+        cloth.hold(1, middle, from - Vec3{0, 25, 0});
+        run(cloth, Body{}, 2.0, solver);
+        struct Ended {
+            std::size_t crossings;
+            double went;  // how far down the hand got its particle
+        };
+        return Ended{crossings(mesh, cloth.positions()), from.y - cloth.positions()[1][middle].y};
+    };
+    const auto byTriangles = pulled(Solver::Triangles), byParticles = pulled(Solver::Particles);
+    std::printf("      led 25 cm down through a sheet: by triangles %zu crossings, the particle %.1f cm down; by particles %zu crossings, %.1f cm down\n", byTriangles.crossings,
+                byTriangles.went, byParticles.crossings, byParticles.went);
+    EXPECT((byTriangles.crossings == 0), "no cloth has passed through cloth");
+    EXPECT((byTriangles.went < 25.0), "the particle is held back by the sheet under it, short of where the hand leads");
+    EXPECT((byParticles.crossings > 0), "which the step by particles lets through");
+}
+
+TEST_CASE("a cloth draped by particles carries on by triangles from where it is")
+{
+    Document doc;
+    PanelId panel = doc.add(Panel{.name = "flag"});
+    OpRef<Rect> rect = doc.add(panel, Rect{.width = 30_cm, .height = 40_cm});
+    doc.arrange(panel, Arrangement{.placed = true, .at = {0, 150, 0}, .tilt = 60});
+    const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = 2_cm});
+    Cloth cloth(mesh, arranged(doc, mesh));
+    for (uint32_t point : mesh.panels[0].along(rect.top())->points) cloth.pin(0, point);
+    run(cloth, Body{}, 6.0);
+    const Placement draped = cloth.positions();
+    const double time = cloth.time();
+    run(cloth, Body{}, 2.0, Solver::Triangles);
+    double moved = 0.0;
+    for (std::size_t i = 0; i < draped[0].size(); ++i) moved = std::max(moved, length(cloth.positions()[0][i] - draped[0][i]));
+    std::printf("      two seconds by triangles after six by particles: no particle moved more than %.2f cm, fastest %.2f cm/s\n", moved, cloth.fastest());
+    EXPECT((cloth.sound() && cloth.time() > time + 1.9), "time goes on");
+    EXPECT((moved < 1.0 && cloth.fastest() < 1.0), "and the cloth hangs as it hung");
+    EXPECT((worstStretch(mesh, cloth.positions()) < 0.03), "as long as it was");
+}
+
+//----------------------------------------------------------------------------
 // Seams drawn closed, and those left open.
 
 TEST_CASE("seams pull panels together")

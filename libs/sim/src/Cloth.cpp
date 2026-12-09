@@ -13,6 +13,7 @@
 #include <vector>
 
 #include "Arranging.h"
+#include "Touching.h"
 #include "twintailor/sim/Body.h"
 
 namespace twintailor::sim {
@@ -63,6 +64,7 @@ Cloth::Cloth(const ClothMesh& mesh, const Placement& start, Behaviour behaviour)
         for (const std::array<uint32_t, 3>& t : panel.triangles) {
             const Vec2 a = panel.points[t[0]], b = panel.points[t[1]], c = panel.points[t[2]];
             const double area = std::abs(cross(b - a, c - a)) / 2.0;
+            faces_.push_back({first + t[0], first + t[1], first + t[2]});
             for (const uint32_t corner : t) mass[corner] += area * behaviour_.weight / 3.0;
             for (int i = 0; i < 3; ++i) {
                 const uint32_t from = t[i], to = t[(i + 1) % 3], far = t[(i + 2) % 3];
@@ -181,6 +183,7 @@ void Cloth::leaveOut(const std::vector<uint32_t>& panels) {
         before_[i] = at_[i];
     }
     out_ = std::move(out);
+    searchedAt_.clear();  // what is near what is searched for again
     bool joined = false;
     for (Thread& thread : threads_) {
         const bool holds = !out_[panelOf_[thread.a]] && !out_[panelOf_[thread.b]];
@@ -382,7 +385,171 @@ void Cloth::liftPlacedPanels(double floor) {
     }
 }
 
-void Cloth::step(const Body& body) {
+//----------------------------------------------------------------------------
+// Cloth against cloth by triangles. Two triangles are nearest at a corner of
+// one and the face of the other, or at a side of each: those pairs are pushed
+// apart when they are nearer than the cloth is thick. And what the lengths, the
+// stitches and the hand ask for moves no particle further than part of the way
+// to the nearest cloth before that is measured again, so that cloth which is
+// not through cloth does not go through it.
+
+namespace {
+
+constexpr int roomEvery = 3;            // sub-steps between two measurings of how near the cloth is
+constexpr double touchingBeyond = 0.1;  // cm: cloth pushes cloth away from this much further than it is thick
+constexpr double nearlyTouching = 0.2;  // cm: pairs this much further apart than touching may touch before the next measuring
+constexpr double lookedBeyond = 0.5;    // cm: how much further than touching the search for cloth nearby looks, at least
+constexpr double asNearAsFlat = 0.8;    // of how far apart two parts of a panel are in its pattern: they may come that near
+constexpr double nextDoor = 1.2;        // of a typical side: particles of a panel nearer than that in its pattern are neighbours in the mesh
+constexpr double partOfTheWay = 0.45;   // of the way to the nearest cloth: two that come towards each other still do not meet
+
+} // namespace
+
+// How far each particle may go until this is asked again: part of the way to the nearest cloth. That is the
+// nearest of the pairs the search listed, or, if none of them is nearer, what the search did not list: it
+// was further than the search looked, and is nearer now by no more than the two have moved since. Once that
+// is nearly touching, the search is made again, `reach` far.
+void Cloth::findRoom(double touching, double reach) {
+    const std::size_t count = at_.size();
+    // How far the particles have moved since the search, not counting what all of them moved together:
+    // that brings none nearer to another.
+    double moved = std::numeric_limits<double>::infinity();
+    if (searchedAt_.size() == count && count > 0) {
+        Vec3 together{};
+        for (std::size_t i = 0; i < count; ++i) together = together + (at_[i] - searchedAt_[i]);
+        together = together * (1.0 / static_cast<double>(count));
+        moved = 0.0;
+        for (std::size_t i = 0; i < count; ++i) {
+            const Vec3 gone = at_[i] - searchedAt_[i] - together;
+            moved = std::max(moved, dot(gone, gone));
+        }
+        moved = std::sqrt(moved);
+    }
+    if (!(searchedWithin_ - 2.0 * moved >= touching + nearlyTouching)) {
+        near_.clear();
+        nearSides_.clear();
+        nearTouching_.clear();
+        if (behaviour_.collidesWithItself) {
+            if (sides_.empty()) {
+                for (const std::array<uint32_t, 3>& face : faces_)
+                    for (std::size_t k = 0; k < 3; ++k) sides_.push_back({std::min(face[k], face[(k + 1) % 3]), std::max(face[k], face[(k + 1) % 3])});
+                std::ranges::sort(sides_);
+                sides_.erase(std::ranges::unique(sides_).begin(), sides_.end());
+                double all = 0.0;
+                for (const std::array<uint32_t, 2>& side : sides_) all += length(flat_[side[1]] - flat_[side[0]]);
+                typicalSide_ = sides_.empty() ? 0.0 : all / static_cast<double>(sides_.size());
+            }
+            std::vector<Vec3> flat;  // the pattern of each panel, to measure in
+            // What a stitch holds is passed by: a seam brings cloth to cloth. So are a particle's neighbours
+            // in its panel, most of what is near it: the mesh holds them apart.
+            for (const Touch& touch : touchesWithin(at_, faces_, sides_, {flat_, panelOf_, nextDoor * typicalSide_}, alone_, reach)) {
+                double least = touching;
+                const std::array<uint32_t, 4>& who = touch.who;
+                // Parts of one panel are not asked to be further apart than they are in its flat pattern.
+                if (panelOf_[who[0]] == panelOf_[who[1]] && panelOf_[who[0]] == panelOf_[who[2]] && panelOf_[who[0]] == panelOf_[who[3]]) {
+                    if (flat.empty()) {
+                        flat.reserve(count);
+                        for (const Vec2& spot : flat_) flat.push_back({spot.x, spot.y, 0.0});
+                    }
+                    least = std::min(touching, asNearAsFlat * nearestOf(touch, flat).apart);
+                }
+                near_.push_back(who);
+                nearSides_.push_back(touch.sides ? 1 : 0);
+                nearTouching_.push_back(least);
+            }
+        }
+        searchedAt_ = at_;
+        searchedWithin_ = reach;
+        moved = 0.0;
+    }
+    room_.assign(count, behaviour_.collidesWithItself ? searchedWithin_ - 2.0 * moved : std::numeric_limits<double>::infinity());
+    touchWho_.clear();
+    touchShare_.clear();
+    touchTouching_.clear();
+    for (std::size_t n = 0; n < near_.size(); ++n) {
+        const std::array<uint32_t, 4>& who = near_[n];
+        const Nearest nearest = nearestOf(Touch{who, nearSides_[n] != 0}, at_);
+        for (const uint32_t particle : who) room_[particle] = std::min(room_[particle], nearest.apart);
+        if (nearest.apart < nearTouching_[n] + nearlyTouching) {
+            touchWho_.push_back(who);
+            touchShare_.push_back(nearest.share);
+            touchTouching_.push_back(nearTouching_[n]);
+        }
+    }
+    for (double& room : room_) room *= partOfTheWay;
+    roomFrom_ = at_;
+}
+
+// Pushes apart the pairs that are nearer than they may come, the lighter particles further, each by its share
+// of the place where the pair is nearest. Where they are pushed apart they also hold each other back
+// sideways, by friction. The particle a hand holds gives way as if it were free: a hand does not press
+// cloth through cloth.
+void Cloth::keepTrianglesApart() {
+    const auto lightnessOf = [&](uint32_t particle) { return held_ && held_->particle == particle ? held_->lightness : lightness_[particle]; };
+    for (std::size_t n = 0; n < touchWho_.size(); ++n) {
+        const std::array<uint32_t, 4>& who = touchWho_[n];
+        const std::array<double, 4>& share = touchShare_[n];
+        const double touching = touchTouching_[n];
+        const Vec3 between = at_[who[0]] * share[0] + at_[who[1]] * share[1] + at_[who[2]] * share[2] + at_[who[3]] * share[3];
+        const double squared = dot(between, between);
+        if (squared >= touching * touching || squared < 1e-18) continue;
+        const std::array<double, 4> light{lightnessOf(who[0]), lightnessOf(who[1]), lightnessOf(who[2]), lightnessOf(who[3])};
+        double whole = 0.0;
+        for (std::size_t k = 0; k < 4; ++k) whole += light[k] * share[k] * share[k];
+        if (whole <= 0.0) continue;
+        const double apart = std::sqrt(squared);
+        const Vec3 away = between * (1.0 / apart);
+        const double depth = touching - apart;
+        // How the two have slid past each other in this sub-step, across the way they are pushed.
+        Vec3 slid{};
+        for (std::size_t k = 0; k < 4; ++k) slid = slid + (at_[who[k]] - before_[who[k]]) * share[k];
+        slid = slid - away * dot(slid, away);
+        const double far = length(slid);
+        const Vec3 push = away * depth - (far > 1e-12 ? slid * (std::min(far, behaviour_.friction * depth) / far) : Vec3{});
+        for (std::size_t k = 0; k < 4; ++k) at_[who[k]] = at_[who[k]] + push * (light[k] * share[k] / whole);
+    }
+}
+
+// No particle is further from where it was when room was found than its room.
+void Cloth::keepInRoom() {
+    for (std::size_t i = 0; i < at_.size(); ++i) {
+        const Vec3 gone = at_[i] - roomFrom_[i];
+        const double squared = dot(gone, gone);
+        if (squared > room_[i] * room_[i]) at_[i] = roomFrom_[i] + gone * (room_[i] / std::sqrt(squared));
+    }
+}
+
+// Nothing may be inside the body or under the floor: cloth there is put outside, the nearest way out.
+void Cloth::restOnBody(const DistanceField* field, double nearing, double standing, const std::array<double, 2>& friction) {
+    // What is pushed out is also held back sideways, by friction.
+    for (std::size_t i = 0; i < at_.size(); ++i) {
+        if (lightness_[i] == 0.0) continue;
+        const bool bodyInReach = field && clearance_[i] < outOfReach;
+        if (!bodyInReach && at_[i].y >= standing) continue;  // nothing within reach
+        const auto pushOut = [&](Vec3 outward, double depth) {
+            at_[i] = at_[i] + outward * depth;
+            const Vec3 moved = at_[i] - before_[i];
+            const Vec3 sideways = moved - outward * dot(moved, outward);
+            const double slid = length(sideways);
+            if (slid > 1e-12) at_[i] = at_[i] - sideways * (std::min(slid, friction[draped_[i]] * depth) / slid);
+        };
+        if (bodyInReach) {
+            // Still clear of the body: since the step began it has not
+            // moved far enough to touch it, so nothing asked here could
+            // push it out. Most of a garment is clear most of the time.
+            const Vec3 moved = at_[i] - stepFrom_[i];
+            const double room = clearance_[i] - fromBody();
+            const bool clear = room > 0.0 && nearing * nearing * dot(moved, moved) < room * room;
+            if (!clear) {
+                const Contact contact = field->contact(at_[i]);
+                if (contact.distance < fromBody()) pushOut(contact.outward, fromBody() - contact.distance);
+            }
+        }
+        if (at_[i].y < standing) pushOut({0.0, 1.0, 0.0}, standing - at_[i].y);
+    }
+}
+
+void Cloth::step(const Body& body, Solver solver) {
     constexpr double h = stepSeconds / subSteps;
     const double standing = body.floor + fromBody();  // how high a particle is that rests on the floor
     liftPlacedPanels(body.floor);
@@ -414,10 +581,6 @@ void Cloth::step(const Body& body) {
     for (std::size_t p = 0; p < put_.size(); ++p)
         if (out_[p] == 0) put_[p] = Put::No;  // one left out stays as it was put, until it takes part
     stepFrom_ = at_;
-    share(edges_, behaviour_.stretch, h * h);
-    share(folds_, bends(), h * h);
-    for (Hinge& hinge : hinges_) hinge.give = bends() / (4.0 * h * h) * (1.0 - hinge.hold) / std::max(hinge.hold, 1e-3);
-    findClosePairs(fastestNow);
     // While stitches are still being drawn closed the cloth is as good as
     // held in place: it barely feels its weight, so the pieces meet where
     // they were arranged instead of falling to the floor first.
@@ -427,7 +590,15 @@ void Cloth::step(const Body& body) {
     // by Cloth::draped_: not draped, and draped.
     const std::array<double, 2> weight{gravity * (sewing() ? heldWhileSewing : 1.0), gravity};
     const std::array<double, 2> friction{sewing() ? 0.0 : behaviour_.friction, behaviour_.friction};
+    const bool byTriangles = solver == Solver::Triangles;
+    const double touching = thickness_ + touchingBeyond;  // how near cloth comes to cloth, by triangles
+    share(edges_, behaviour_.stretch, h * h);
+    share(folds_, bends(), h * h);
+    for (Hinge& hinge : hinges_) hinge.give = bends() / (4.0 * h * h) * (1.0 - hinge.hold) / std::max(hinge.hold, 1e-3);
+    if (!byTriangles) findClosePairs(fastestNow);
     for (int sub = 0; sub < subSteps; ++sub) {
+        // The search looks as far as the cloth can come nearer in a step, within reason.
+        if (byTriangles && sub % roomEvery == 0) findRoom(touching, touching + lookedBeyond + std::min(2.4 * fastestNow * stepSeconds, 0.6));
         // Move freely.
         for (std::size_t i = 0; i < at_.size(); ++i) {
             before_[i] = at_[i];
@@ -466,7 +637,12 @@ void Cloth::step(const Body& body) {
                 at_[thread.b] = at_[thread.b] - along * wb;
             }
             // Cloth keeps clear of cloth. Most listed pairs are not touching: those cost one comparison.
-            {
+            // By triangles: what the lengths, folds and stitches asked for is not followed through cloth, and
+            // then cloth is pushed off cloth, which is never the way through.
+            if (byTriangles) {
+                keepInRoom();
+                keepTrianglesApart();
+            } else {
                 Vec3* const at = at_.data();
                 const double* const light = lightness_.data();
                 const double apartSquared = apart_ * apart_;
@@ -483,33 +659,7 @@ void Cloth::step(const Body& body) {
                     b.x += dx * push * wb, b.y += dy * push * wb, b.z += dz * push * wb;
                 }
             }
-            // Nothing may be inside the body or under the floor. What is
-            // pushed out is also held back sideways, by friction.
-            for (std::size_t i = 0; i < at_.size(); ++i) {
-                if (lightness_[i] == 0.0) continue;
-                const bool bodyInReach = field && clearance_[i] < outOfReach;
-                if (!bodyInReach && at_[i].y >= standing) continue;  // nothing within reach
-                const auto pushOut = [&](Vec3 outward, double depth) {
-                    at_[i] = at_[i] + outward * depth;
-                    const Vec3 moved = at_[i] - before_[i];
-                    const Vec3 sideways = moved - outward * dot(moved, outward);
-                    const double slid = length(sideways);
-                    if (slid > 1e-12) at_[i] = at_[i] - sideways * (std::min(slid, friction[draped_[i]] * depth) / slid);
-                };
-                if (bodyInReach) {
-                    // Still clear of the body: since the step began it has not
-                    // moved far enough to touch it, so nothing asked here could
-                    // push it out. Most of a garment is clear most of the time.
-                    const Vec3 moved = at_[i] - stepFrom_[i];
-                    const double room = clearance_[i] - fromBody();
-                    const bool clear = room > 0.0 && nearing * nearing * dot(moved, moved) < room * room;
-                    if (!clear) {
-                        const Contact contact = field->contact(at_[i]);
-                        if (contact.distance < fromBody()) pushOut(contact.outward, fromBody() - contact.distance);
-                    }
-                }
-                if (at_[i].y < standing) pushOut({0.0, 1.0, 0.0}, standing - at_[i].y);
-            }
+            restOnBody(field, nearing, standing, friction);
         }
         // The speed is whatever movement is left.
         const double keep = std::max(0.0, 1.0 - behaviour_.airDrag * h);

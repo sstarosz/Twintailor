@@ -23,8 +23,10 @@
 #include "twintailor/core/Document.h"
 #include "twintailor/session/Offers.h"
 #include "twintailor/session/SettingCommands.h"
+#include "twintailor/sim/Cloth.h"
 
 class QCheckBox;
+class QComboBox;
 class QFrame;
 class QLabel;
 class QPropertyAnimation;
@@ -56,6 +58,7 @@ public:
     // The simulation's settings as they stand: what its section shows.
     struct SimulationNow {
         bool ground = true;
+        sim::Solver solver = sim::Solver::Particles;
         friend bool operator==(const SimulationNow&, const SimulationNow&) = default;
     };
     // The settings shown when no panel or seam is: the simulation's, or the fabric's.
@@ -65,6 +68,7 @@ public:
     void show(const Document& doc, const Result& shapes, std::optional<PanelId> panel, std::optional<OpId> viewed = std::nullopt,
               const std::vector<SeamId>& seams = {}, const std::optional<Settings>& settings = std::nullopt);
     QCheckBox* groundBox() const { return ground_; }  // for tests; hidden unless the simulation's settings are shown
+    QComboBox* solverList() const { return solver_; }  // its entries in the order of sim::Solver
     ValueField* thickness() const { return thickness_; }  // hidden unless the fabric's settings are shown
     // How many particles, triangles and stitches the selected panel's cloth
     // has now; none while it has no mesh. The mesh follows the shape a few
@@ -107,6 +111,8 @@ public:
 signals:
     // The simulation's ground switched on or off.
     void groundChosen(bool on);
+    // How the cloth's steps are worked out, picked from the list.
+    void solverChosen(sim::Solver solver);
     // The fabric's thickness, typed or dragged.
     void thicknessTyped(QString text);
     void thicknessDragged(double value, twintailor::session::DragPhase phase);
@@ -186,6 +192,7 @@ private:
     Section* simulationSection_;
     Section* fabricSection_;
     QCheckBox* ground_;
+    QComboBox* solver_;
     ValueField* thickness_;
     ValueField* distance_;
     QLabel* meshCounts_;
