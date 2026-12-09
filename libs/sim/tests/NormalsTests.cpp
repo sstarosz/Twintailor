@@ -10,6 +10,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "Expect.h"
+#include "Lines.h"
 #include "twintailor/core/Evaluate.h"
 #include "twintailor/sim/Mesh.h"
 #include "twintailor/sim/Normals.h"
@@ -87,4 +88,38 @@ TEST_CASE("a panel the positions do not fit has no normals, and the others their
     EXPECT(normals[1].empty(), "none for the one that does not fit");
     EXPECT(normals[0].size() == mesh.panels[0].points.size(), "the other has them all");
     EXPECT(clothNormals(mesh, {})[0].empty(), "with no positions at all, nothing");
+}
+
+TEST_CASE("at a fold right back the cloth faces out of the fold, and its front into a fold turned towards the front; beside the fold it faces as its side does")
+{
+    for (const double angle : {-180.0, 180.0}) {
+        // A sheet of 30 cm creased across its middle and laid folded: its upper half lies on its lower half.
+        Document doc;
+        const PanelId panel = doc.add(Panel{.name = "sheet"});
+        const OpRef<Rect> rect = doc.add(panel, Rect{.width = 30_cm, .height = 30_cm});
+        const LineOnEdges across = lineOnEdges(doc, panel, {rect.left(), 0.5}, {rect.right(), 0.5});
+        doc.add(panel, Crease{.line = across.line.line(), .angle = Expr(angle), .hold = 1.0});
+        doc.arrange(panel, Arrangement{.placed = true, .at = {0, 100, 0}});
+        const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = 2_cm});
+        const Placement positions = arranged(doc, mesh);
+        const auto normals = clothNormals(mesh, positions);
+        const PanelMesh& flat = mesh.panels[0];
+        REQUIRE((normals[0].size() == flat.points.size() && !flat.hinges.empty()));
+        std::vector<char> onTheFold(flat.points.size(), 0);
+        for (const Hinge& hinge : flat.hinges) onTheFold[hinge.a] = onTheFold[hinge.b] = 1;
+        Vec3 middle{};
+        for (const Vec3& at : positions[0]) middle = middle + at * (1.0 / static_cast<double>(positions[0].size()));
+        bool outOfTheFold = true, asTheSides = true, whole = true;
+        for (std::size_t k = 0; k < flat.points.size(); ++k) {
+            const Vec3 n = normals[0][k];
+            whole = whole && std::abs(length(n) - 1.0) < 1e-9;
+            // The fold runs level: out of it is up or down, away from the middle of the cloth.
+            const double out = positions[0][k].y > middle.y ? n.y : -n.y;
+            if (onTheFold[k]) outOfTheFold = outOfTheFold && (angle < 0.0 ? out > 0.9 : out < -0.9);
+            else if (std::abs(flat.points[k].y - 15.0) > 4.0) asTheSides = asTheSides && std::abs(n.z) > 0.99;
+        }
+        EXPECT(whole, "every normal is of length 1");
+        EXPECT(outOfTheFold, "folded towards the back, the cloth on the fold faces out of the fold; folded towards the front, its front faces into the fold");
+        EXPECT(asTheSides, "away from the fold each half faces as it lies");
+    }
 }

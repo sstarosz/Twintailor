@@ -299,8 +299,6 @@ What comes next is in the [roadmap](../ROADMAP.md).
   off or made longer or shorter than the hip line, and one that stays open is not marked.
 - A pleated panel's particles are as far apart as any other panel's. A pleat shallower than that has
   no particle between its folds and folds badly: give the panel a smaller particle distance.
-- At a fold right back the cloth is drawn with its two sides its thickness apart along its normals,
-  which are not defined on the fold itself: in a thick fabric the two sides can cross there.
 - A pleated panel is arranged with its pleats folded all the way: as wide as its pleated edge from top
   to bottom with no hip line, as wide as its hips with one, until its stitches draw the top in. Wrapped all the way round a body that is wider than that, as a 72 cm skirt round
   the hips, it starts inside the body and the cloth can be thrown about. Wrap it less, so that it stands
