@@ -121,12 +121,16 @@ Cloth::Cloth(const ClothMesh& mesh, const Placement& start, Behaviour behaviour)
     // A seam that folds the cloth: where two neighbours on one side's outline are sewn to two neighbours on
     // the other's, the triangle on each side of the seam is turned as a crease's two are.
     std::map<uint32_t, std::vector<std::pair<uint32_t, double>>> sewnTo;
+    std::vector<std::pair<uint32_t, uint32_t>> lieOnEachOther;  // the particles a stitch lays one on the other, the lower first
     for (const Stitch& stitch : mesh.stitches) {
+        if (stitch.panelA >= firstOf_.size() || stitch.panelB >= firstOf_.size() || firstOf_[stitch.panelA] == none || firstOf_[stitch.panelB] == none) continue;
+        const uint32_t one = firstOf_[stitch.panelA] + stitch.pointA, other = firstOf_[stitch.panelB] + stitch.pointB;
+        if (stitch.under == 0.0) lieOnEachOther.emplace_back(std::min(one, other), std::max(one, other));
         // Start to start the two fronts face opposite ways, and neither way is towards the front of both.
         if (stitch.fold == 0.0 || stitch.under != 0.0 || stitch.reversed) continue;
-        if (stitch.panelA >= firstOf_.size() || stitch.panelB >= firstOf_.size() || firstOf_[stitch.panelA] == none || firstOf_[stitch.panelB] == none) continue;
-        sewnTo[firstOf_[stitch.panelA] + stitch.pointA].emplace_back(firstOf_[stitch.panelB] + stitch.pointB, stitch.fold);
+        sewnTo[one].emplace_back(other, stitch.fold);
     }
+    std::ranges::sort(lieOnEachOther);
     const auto standsFrom = [&](const std::array<uint32_t, 3>& side) {
         const Vec2 from = flat_[side[0]], to = flat_[side[1]];
         return std::abs(cross(to - from, flat_[side[2]] - from)) / std::max(length(to - from), 1e-9);
@@ -139,7 +143,9 @@ Cloth::Cloth(const ClothMesh& mesh, const Placement& start, Behaviour behaviour)
                 const auto other = outline.find(std::minmax(sewnFrom, sewnEnd.first));
                 if (other == outline.end()) continue;
                 const double stands = (standsFrom(side) + standsFrom(other->second)) / 2.0;
-                hinges_.push_back({side[0], side[1], side[2], other->second[2], turnOf(fold, stands, mesh.panels[panelOf_[side[0]]].layerGap), 1.0, 0.0, sewnFrom, sewnEnd.first});
+                // Its two far corners stitched to each other lie on each other: there the fold leans nothing.
+                const bool stitchedShut = std::ranges::binary_search(lieOnEachOther, std::pair{std::min(side[2], other->second[2]), std::max(side[2], other->second[2])});
+                hinges_.push_back({side[0], side[1], side[2], other->second[2], turnOf(fold, stands, stitchedShut ? 0.0 : mesh.panels[panelOf_[side[0]]].layerGap), 1.0, 0.0, sewnFrom, sewnEnd.first});
             }
     }
 

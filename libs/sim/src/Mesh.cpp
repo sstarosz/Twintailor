@@ -139,10 +139,11 @@ struct EdgeKey {
     friend bool operator==(const EdgeKey&, const EdgeKey&) = default;
 };
 
-// Where a pleat meets the outline of its panel: its visible fold, its inner fold and the line the fold is laid
-// on, each where it ends there. Between the fold and the line lie the two layers of cloth inside the pleat.
+// Where a pleat meets the outline: its visible fold, its inner fold and the line the fold is laid on, each
+// where it ends there. Between the fold and the line lie the two layers of cloth inside the pleat. A pleat a
+// split goes through has its fold in one panel and the line in another.
 struct Tuck {
-    PanelId panel;
+    PanelId foldPanel, linePanel;
     Vec2 fold, inner, laidOn;
 };
 
@@ -281,32 +282,36 @@ private:
                 const double edgeLength = pattern.length(edge.name);
                 const double low = std::min(part.from, part.to), high = std::max(part.from, part.to);
                 for (const Tuck& tuck : tucks) {
-                    if (tuck.panel != part.edge.panel) continue;
-                    const std::optional<OutlinePoint> onFold = nearestOnOutline(pattern, tuck.fold), onLine = nearestOnOutline(pattern, tuck.laidOn);
+                    if (tuck.foldPanel != part.edge.panel) continue;
+                    const Pattern& under = shapes[tuck.linePanel];  // the pattern with the line the fold is laid on
+                    const std::optional<OutlinePoint> onFold = nearestOnOutline(pattern, tuck.fold), onLine = nearestOnOutline(under, tuck.laidOn);
                     if (!onFold || !onLine || onFold->edge != edge.name || length(onFold->position - tuck.fold) > 1e-5 || length(onLine->position - tuck.laidOn) > 1e-5) continue;
                     const double fold = fractionAlong(pattern, edge, tuck.fold);
                     if (fold < low - 1e-9 || fold > high + 1e-9) continue;
                     // Whether a place lies further along the edge than another does, by where the edge runs there.
-                    const auto ahead = [&](const Edge& of, double at, Vec2 from, Vec2 to) {
-                        const std::vector<Vec2> line = edgePoints(pattern, of);
+                    const auto ahead = [&](const Pattern& in, const Edge& of, double at, Vec2 from, Vec2 to) {
+                        const std::vector<Vec2> line = edgePoints(in, of);
                         return dot(pointAlong(line, std::min(at + 1e-3, 1.0)) - pointAlong(line, std::max(at - 1e-3, 0.0)), to - from) > 0.0;
                     };
                     // The cloth that shows lies on the side of the fold away from the inner fold.
-                    const bool shows = !ahead(edge, fold, tuck.fold, tuck.inner);
+                    const bool shows = !ahead(pattern, edge, fold, tuck.fold, tuck.inner);
                     const double deep = std::min({length(tuck.inner - tuck.fold), length(tuck.inner - tuck.laidOn), (shows ? high - fold : fold - low) * edgeLength});
                     if (deep < weld) continue;
-                    const auto walked = [&](const EdgeRef& from, double at, bool forwards) {
-                        Side walk = walkedFrom(pattern, tuck.panel, from, at, forwards, deep);
+                    const auto walked = [&](PanelId panel, const Pattern& in, const EdgeRef& from, double at, bool forwards) {
+                        Side walk = walkedFrom(in, panel, from, at, forwards, deep);
                         for (const SewnPart& piece : walk.parts) {
-                            Cut& cut = cutOf({piece.edge.panel, piece.edge.edge}, pattern.length(piece.edge.edge), distanceOf(doc, tuck.panel, fallbackDistance));
+                            Cut& cut = cutOf({piece.edge.panel, piece.edge.edge}, in.length(piece.edge.edge), distanceOf(doc, panel, fallbackDistance));
                             add(cut, piece.from), add(cut, piece.to);
                         }
                         return walk;
                     };
-                    const Edge& lineEdge = pattern.edge(onLine->edge);
-                    const double laidOn = fractionAlong(pattern, lineEdge, tuck.laidOn);
-                    Walk middle{seam.seam, {walked(edge.name, fold, shows), walked(edge.name, fold, !shows)}, 1};
-                    Walk bottom{seam.seam, {walked(edge.name, fold, shows), walked(lineEdge.name, laidOn, ahead(lineEdge, laidOn, tuck.laidOn, tuck.inner))}, 2};
+                    const Edge& lineEdge = under.edge(onLine->edge);
+                    const double laidOn = fractionAlong(under, lineEdge, tuck.laidOn);
+                    Walk middle{seam.seam, {walked(tuck.foldPanel, pattern, edge.name, fold, shows), walked(tuck.foldPanel, pattern, edge.name, fold, !shows)}, 1};
+                    Walk bottom{seam.seam,
+                                {walked(tuck.foldPanel, pattern, edge.name, fold, shows),
+                                 walked(tuck.linePanel, under, lineEdge.name, laidOn, ahead(under, lineEdge, laidOn, tuck.laidOn, tuck.inner))},
+                                2};
                     for (Walk* walk : {&middle, &bottom})
                         if (std::abs(walk->sides[0].length - deep) < weld && std::abs(walk->sides[1].length - deep) < weld) walks.push_back(std::move(*walk));
                 }
@@ -726,9 +731,10 @@ namespace {
 // A pleat as the cloth has it. Its visible fold and its inner fold are creases, the first turning the cloth
 // right back towards its back, the second right back towards its front, each bent where the hip line is, and
 // the cloth is free to fold along them. A pleat is stitched down from the pleated edge as far across as it
-// says: there its visible fold is sewn to the line it is laid on.
+// says: there its visible fold is sewn to the line it is laid on. A pleat a split goes through has the fold in
+// one piece and the line in another: it is stitched down from the one to the other.
 struct StitchedDown {
-    PanelId panel;
+    PanelId foldPanel, linePanel;
     std::array<Vec2, 2> fold, laidOn;  // a straight stretch of each, as long as the other
 };
 
@@ -747,10 +753,19 @@ struct Creased {
 
 Creased withPleatsAsCreases(Result shapes) {
     Creased made;
+    // The panel that has the line a pleat's fold is laid on: its own, or the piece a split left it to.
+    const auto lineOf = [&](PanelId panel, const Pleat& pleat) -> std::optional<PanelId> {
+        if (linesOf(pleat).inPanel[2]) return panel;
+        for (const PanelResult& other : shapes.panels)
+            for (const Pleat& same : other.pattern.pleats)
+                if (same.layer == pleat.layer && length(same.start - pleat.start) < 1e-6 && length(same.end - pleat.end) < 1e-6 && linesOf(same).inPanel[2]) return other.panel;
+        return std::nullopt;
+    };
     for (PanelResult& result : shapes.panels) {
         Pattern& pattern = result.pattern;
         for (const Pleat& pleat : pattern.pleats) {
             const PleatLines lines = linesOf(pleat);
+            const std::optional<PanelId> linePanel = lines.inPanel[0] ? lineOf(result.panel, pleat) : std::nullopt;
             const auto creased = [&](Vec2 from, Vec2 to, double angle, double hold) {
                 if (length(to - from) < 1e-6) return;  // no hip line: it lies on the pleated edge
                 InternalLine line;
@@ -758,9 +773,8 @@ Creased withPleatsAsCreases(Result shapes) {
                 line.fold = Fold{.angle = angle, .hold = hold, .opens = 0.0};
                 pattern.lines.push_back(line);
             };
-            // A pleat a split goes through has its layers in two panels: no seam is sewn through them.
-            if (lines.inPanel[0] && lines.inPanel[1] && lines.inPanel[2])
-                for (const std::size_t end : {std::size_t{0}, std::size_t{2}}) made.tucks.push_back({result.panel, lines.fold[end], lines.inner[end], lines.laidOn[end]});
+            if (linePanel)
+                for (const std::size_t end : {std::size_t{0}, std::size_t{2}}) made.tucks.push_back({result.panel, *linePanel, lines.fold[end], lines.inner[end], lines.laidOn[end]});
             // A pleat a split goes through hangs in two panels, and neither is laid folded along its part.
             const bool whole = lines.inPanel[0] && lines.inPanel[2];
             const bool hip = length(lines.fold[1] - lines.fold[0]) > 1e-6;
@@ -783,12 +797,12 @@ Creased withPleatsAsCreases(Result shapes) {
             }
             for (const PleatStitches& stretch : stitches) {
                 // The line the fold is laid on turns nothing: it is there for the particles the fold is sewn to.
-                creased(stretch.laidOn[0], stretch.laidOn[1], 0.0, 0.0);
-                made.stitched.push_back({result.panel, stretch.fold, stretch.laidOn});
+                if (lines.inPanel[2]) creased(stretch.laidOn[0], stretch.laidOn[1], 0.0, 0.0);
+                if (linePanel) made.stitched.push_back({result.panel, *linePanel, stretch.fold, stretch.laidOn});
             }
         }
-        pattern.pleats.clear();
     }
+    for (PanelResult& result : shapes.panels) result.pattern.pleats.clear();
     made.shapes = std::move(shapes);
     return made;
 }
@@ -880,19 +894,30 @@ ClothMesh meshOf(const Document& doc, const Result& shapes, MeshSettings setting
         for (CreaseLine& crease : found->creases)
             if (length(crease.start - hanging.line[0]) < 1e-6 && length(crease.end - hanging.line[1]) < 1e-6) crease.across = true;
     }
+    // Two pieces of a panel are one cloth where a seam that is on sews them to each other.
+    const auto sewnTogether = [&](PanelId a, PanelId b) {
+        const auto on = [](const std::vector<SewnPart>& parts, PanelId panel) { return std::ranges::any_of(parts, [&](const SewnPart& part) { return part.edge.panel == panel; }); };
+        return std::ranges::any_of(shapes.seams, [&](const SeamResult& seam) {
+            return seam.sewn() && doc.contains(seam.seam) && doc.get(seam.seam).on && ((on(seam.partsA, a) && on(seam.partsB, b)) || (on(seam.partsA, b) && on(seam.partsB, a)));
+        });
+    };
     for (const StitchedDown& down : creased.stitched) {
-        const auto found = std::ranges::find(cloth.panels, down.panel, &PanelMesh::panel);
-        if (found == cloth.panels.end()) continue;
-        const PanelMesh& panel = *found;
-        // The two lines are as long and have as many particles: each of the fold's is sewn to the one as far down.
-        const std::vector<uint32_t> fold = particlesOn(panel, down.fold), laidOn = particlesOn(panel, down.laidOn);
-        const auto index = static_cast<uint32_t>(found - cloth.panels.begin());
+        const auto foldIn = std::ranges::find(cloth.panels, down.foldPanel, &PanelMesh::panel), lineIn = std::ranges::find(cloth.panels, down.linePanel, &PanelMesh::panel);
+        if (foldIn == cloth.panels.end() || lineIn == cloth.panels.end()) continue;
+        if (foldIn != lineIn && !sewnTogether(down.foldPanel, down.linePanel)) continue;
+        // The two lines are as long: each of the fold's particles is sewn to the one as far down.
+        const std::vector<uint32_t> fold = particlesOn(*foldIn, down.fold), laidOn = particlesOn(*lineIn, down.laidOn);
+        if (fold.empty() || laidOn.empty()) continue;
+        const auto a = static_cast<uint32_t>(foldIn - cloth.panels.begin()), b = static_cast<uint32_t>(lineIn - cloth.panels.begin());
         // The stretch to the hip line and the one under it share the particle at the hip line.
-        const auto sewn = [&](uint32_t a, uint32_t b) {
-            return std::ranges::any_of(cloth.stitches, [&](const Stitch& stitch) { return stitch.seam == SeamId{} && stitch.panelA == index && stitch.panelB == index && stitch.pointA == a && stitch.pointB == b; });
+        const auto sewn = [&](uint32_t pointA, uint32_t pointB) {
+            return std::ranges::any_of(cloth.stitches, [&](const Stitch& stitch) { return stitch.seam == SeamId{} && stitch.panelA == a && stitch.panelB == b && stitch.pointA == pointA && stitch.pointB == pointB; });
         };
-        for (std::size_t k = 0; k < std::min(fold.size(), laidOn.size()); ++k)
-            if (fold[k] != laidOn[k] && !sewn(fold[k], laidOn[k])) cloth.stitches.push_back({index, fold[k], index, laidOn[k], SeamId{}, false});
+        for (std::size_t k = 0; k < fold.size(); ++k) {
+            // Two pieces with particles a different distance apart have a different number on the two lines.
+            const uint32_t onLine = laidOn[fold.size() > 1 ? (k * (laidOn.size() - 1) + (fold.size() - 1) / 2) / (fold.size() - 1) : 0];
+            if ((a != b || fold[k] != onLine) && !sewn(fold[k], onLine)) cloth.stitches.push_back({a, fold[k], b, onLine, SeamId{}, false});
+        }
     }
     return cloth;
 }

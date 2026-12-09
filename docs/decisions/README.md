@@ -107,3 +107,4 @@ Write "reason not recorded" rather than guessing one.
 | 0079 | [A seam can fold the cloth](0079-a-seam-can-fold-the-cloth.md) | 9 December 2026 |
 | 0080 | [How far down pleats are stitched is a number of its own](0080-how-far-down-pleats-are-stitched.md) | 9 December 2026 |
 | 0081 | [A number that shapes the garment shows on the table](0081-a-number-shows-on-the-table.md) | 9 December 2026 |
+| 0082 | [A pleat a split goes through is stitched and sewn across its two pieces](0082-a-pleat-a-split-goes-through-is-stitched-across-its-pieces.md) | 9 December 2026 |

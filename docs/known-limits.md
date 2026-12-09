@@ -283,12 +283,13 @@ What comes next is in the [roadmap](../ROADMAP.md).
   point. A line from one side of a seam to the other divides it once, and a cut then leaves the seam over
   the cloth it took away "Broken" until it is deleted
   ([decision 0070](decisions/0070-a-line-divides-a-seam-once-and-a-cut-takes-its-cloth-with-it.md)). A pleat a split
-  goes through is not stitched down from the pleated edge to its hip line: its fold is in one piece and
-  the line it is laid on in the other, and the cloth has no stitch from one panel's inside to another's.
-  A seam on the pleated edge is not sewn through that pleat either: its layers hang loose behind the seam
-  and can show the cloth's back there. A seam down such a pleat's fold can fold the cloth (its fold, 180°),
-  which lays the pleat as its neighbours lie; stitched all the way down, that pleat alone stays a little
-  open at the hem.
+  goes through is stitched down and sewn through at a seam on the pleated edge only while a seam that is
+  on sews its two pieces to each other, and it lies as its neighbours do only if that seam folds the cloth
+  (its fold, 180°). A split that is not down the pleat's inner fold cuts one of its layers in two: that
+  layer is not sewn through at the seam on the pleated edge. The two pieces are laid one by one, not folded
+  into each other, so the cloth starts with some triangles through each other there. In cloth 5 mm thick
+  the hems of pleats twitch now and then, a few cm/s and for a moment up to about 15, more with a pleat
+  stitched across a split than without.
 - A seam's fold is one angle for the whole seam and holds firmly: it cannot open along the seam or give as
   a Crease's hold lets it. A seam sewn start to start (twisted) folds nothing: its two fronts face opposite
   ways. The table marks a seam that folds; the 3D view does not, and the

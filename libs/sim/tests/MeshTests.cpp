@@ -540,6 +540,64 @@ TEST_CASE("a pleat stitched down to its hip line is two creases bent at the hip 
     EXPECT((onTheFolds > 10 && stitched == onTheFolds && cloth.stitches.size() == stitched), "each particle of a fold above the hip line is sewn to the one as far down the line it is laid on, and nothing else");
 }
 
+TEST_CASE("a pleat a split goes through is stitched down from one piece to the other, and a seam along the pleated edge is sewn through its layers in both, where the pieces are sewn to each other")
+{
+    // 12 cm at the band, two pleats 3 cm deep stitched 8 cm down, split down the inner fold of the first pleat
+    // from the right: its fold is in the piece cut off, the line it is laid on in the rest.
+    Document doc;
+    const PanelId panel = doc.add(Panel{.name = "skirt"});
+    const OpRef<Rect> rect = doc.add(panel, Rect{.width = 12_cm, .height = 20_cm});
+    doc.add(panel, Pleats{.edge = rect.top(), .count = 2, .depth = 3_cm, .stitchedDown = 8_cm});
+    const OpRef<AddPoint> top = doc.add(panel, AddPoint{.at = {rect.top(), Expr(0.25)}});
+    const OpRef<Line> down = doc.add(panel, Line{.from = top.corner(), .angle = 270_deg});
+    const OpRef<Cut> cut = doc.add(panel, Cut{.along = down.line(), .keep = Cut::Side::Right});
+    const PanelId piece = doc.add(Panel{.name = "piece"});
+    doc.add(piece, Offcut{.of = cut});
+    const SeamId split = doc.add(Seam{.a = {SeamStretch::whole({piece, cut.edge()})}, .b = {SeamStretch::whole({panel, cut.edge()}, false)}, .fold = 180});
+    const PanelId band = doc.add(Panel{.name = "band"});
+    const OpRef<Rect> bandRect = doc.add(band, Rect{.width = 12_cm, .height = 4_cm});
+    const SeamId waist = doc.add(Seam{.a = {SeamStretch::whole({band, bandRect.bottom()})},
+                                      .b = {SeamStretch::whole({panel, top.after(rect.top())}, false), SeamStretch::whole({piece, rect.top()}, false)}});
+    const Result shapes = evaluate(doc);
+    REQUIRE(shapes.ok());
+    const Pleat* through = nullptr;  // the pleat the split goes through, as the piece has it
+    for (const Pleat& pleat : shapes[piece].pleats)
+        if (const PleatLines lines = linesOf(pleat); lines.inPanel[0] && !lines.inPanel[2]) through = &pleat;
+    REQUIRE(through != nullptr);
+    const PleatLines lines = linesOf(*through);
+    const ClothMesh cloth = meshOf(doc, shapes, {.particleDistance = 1_cm});
+    const PanelMesh& rest = *cloth.find(panel);
+    const PanelMesh& cutOff = *cloth.find(piece);
+    REQUIRE((rest.problem.empty() && cutOff.problem.empty()));
+    const auto restIs = static_cast<uint32_t>(&rest - cloth.panels.data()), pieceIs = static_cast<uint32_t>(&cutOff - cloth.panels.data());
+    std::size_t down8 = 0, layers = 0;
+    bool asFarDown = true, inPlace = true;
+    for (const Stitch& stitch : cloth.stitches) {
+        if (stitch.panelA != pieceIs || stitch.panelB != restIs) continue;
+        const Vec2 on = cutOff.points[stitch.pointA], under = rest.points[stitch.pointB];
+        if (stitch.seam == SeamId{}) {
+            ++down8;
+            asFarDown = asFarDown && std::abs(on.x - lines.fold[0].x) < 1e-6 && std::abs(under.x - lines.laidOn[0].x) < 1e-6 && std::abs(on.y - under.y) < 1e-6 && on.y > 12.0 - 1e-6;
+        } else if (stitch.seam == waist && stitch.under != 0.0) {
+            ++layers;
+            // The layer in the rest lies two thicknesses under the piece's face, as far from the fold as from the line it is laid on.
+            inPlace = inPlace && std::abs(stitch.under - 2.0 * doc.fabric().thickness) < 1e-9 && std::abs(std::abs(on.x - lines.fold[0].x) - std::abs(under.x - lines.laidOn[0].x)) < 1e-6;
+        }
+    }
+    std::printf("      split pleat: %zu stitches hold it down across the two pieces, %zu sew the layer in the other piece to the band's seam\n", down8, layers);
+    EXPECT((down8 >= 8 && asFarDown), "each particle of the fold in the one piece is sewn to the one as far down the line in the other, 8 cm down");
+    EXPECT((layers >= 3 && inPlace), "the band's seam sews the layer in the other piece two thicknesses under the face of the piece with the fold");
+    const auto acrossWith = [&](const Document& changed) {
+        const ClothMesh mesh = meshOf(changed, evaluate(changed), {.particleDistance = 1_cm});
+        return std::ranges::count_if(mesh.stitches, [](const Stitch& stitch) { return stitch.seam == SeamId{} && stitch.panelA != stitch.panelB; });
+    };
+    Document apart = doc;
+    Seam off = apart.get(split);
+    off.on = false;
+    apart.set(split, off);
+    EXPECT((acrossWith(apart) == 0), "with the seam between the pieces off, nothing stitches the one to the other");
+}
+
 TEST_CASE("a pleated panel cut, curved or shortened after its pleats is meshed with its folds creased: a particle where each line ends, no triangle across a line")
 {
     // 24 cm wide and 20 cm high, two pleats 3 cm deep fitted to 30 cm 8 cm down and stitched; each edit comes after the pleats.

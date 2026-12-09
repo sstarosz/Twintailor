@@ -84,8 +84,9 @@ PleatLines linesOf(const Pleat& pleat);
 // Where a pleat is stitched down (Pleat::stitchedDown): each straight stretch of its
 // visible fold that is sewn, with the stretch of the line it is laid on that it is
 // sewn to, as long. From the pleated edge to the hip line or short of it, and from
-// the hip line on; none for a pleat that is not stitched, or that a split goes
-// through, whose fold and the line it is laid on are in two panels.
+// the hip line on; none for a pleat that is not stitched. A pleat a split goes
+// through is stitched from one piece to the other: each piece says the same
+// stretches, and has of the two lines those that `linesOf` says are in it.
 struct PleatStitches {
     std::array<Vec2, 2> fold;
     std::array<Vec2, 2> laidOn;

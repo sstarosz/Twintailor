@@ -24,7 +24,7 @@ thickness apart, and what is drawn then shows now one layer, now the other.
   of the fabric under it, the next one two. On a fold, where the cloth faces both ways, the two meet.
 - **This is the seam's doing, not the pleat's.** A pleated edge that no seam is sewn to has no such stitch,
   and the pattern is as it was: what a seam on a pleated edge is sewn to, and its length, do not change.
-- **Only in one panel.** A pleat a split goes through has its layers in two panels, and no seam is sewn
+- **Only in one panel** (changed by [0082](0082-a-pleat-a-split-goes-through-is-stitched-across-its-pieces.md)). A pleat a split goes through has its layers in two panels, and no seam is sewn
   through them. Sewing them was tried four ways and each left more cloth through cloth: the pieces of a split
   are laid one by one, so the two halves of the pleat do not start folded into each other.
 - **The layers are sewn as far as their panel goes.** A pleat near the side of its panel has its layers

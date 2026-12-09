@@ -129,7 +129,7 @@ std::vector<PleatStitches> stitchesOf(const Pleat& pleat) {
     const PleatLines lines = linesOf(pleat);
     std::vector<PleatStitches> stitches;
     const Vec2 edge = pleat.end - pleat.start;
-    if (!lines.inPanel[0] || !lines.inPanel[2] || pleat.stitchedDown <= 0.0 || length(edge) < outline::tolerance) return stitches;
+    if ((!lines.inPanel[0] && !lines.inPanel[2]) || pleat.stitchedDown <= 0.0 || length(edge) < outline::tolerance) return stitches;
     constexpr double least = 0.05;  // cm: a shorter stretch is none, and one that ends nearer a line's end goes to it
     // A share of the way to the hip line, and a length under it. Under the hip line the lines run square
     // to the pleated edge, so a length down is a length along.
