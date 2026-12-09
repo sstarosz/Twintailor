@@ -820,9 +820,9 @@ TEST_CASE("a pleated skirt sewn to a waistband sews shut on the avatar, its plea
     doc.add(Seam::between({skirt, s.left()}, {skirt, s.right()}));
     doc.add(Seam::between({band, bandRect.bottom()}, {skirt, s.top()}));
     doc.arrange(band, Arrangement{.placed = true, .at = {0, 106, 72.0 / (2 * pi)}, .wrap = 350});
-    // Wrapped all the way round, every height of it goes round one axis, put in the middle of the body: the
-    // hem, where the pleats lie open, is 216 cm round.
-    doc.arrange(skirt, Arrangement{.placed = true, .at = {0, 80, 216.0 / (2 * pi) + 3}, .wrap = 360});
+    // Its pleats folded, it is 72 cm wide from the waist to the hem, less than the hips are round: wrapped two
+    // thirds of the way round, it stands clear of them, and the seam at the back draws it shut.
+    doc.arrange(skirt, Arrangement{.placed = true, .at = {0, 80, 72.0 / (240 * pi / 180) + 2}, .wrap = 240});
     const Result shapes = evaluate(doc);
     REQUIRE(shapes.ok());
     const ClothMesh mesh = meshOf(doc, shapes, {.particleDistance = 1.5_cm});

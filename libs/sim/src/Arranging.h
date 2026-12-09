@@ -7,7 +7,7 @@
 //   const Vec2 there = onTable(panel, point);
 //   const std::vector<Vec3> at = arrangedPanel(was, panelMesh);
 //   const PleatHere here = pleatHere(pleat, point);
-//   const Laid laid = laidFolded(panelMesh.pleats, point, panelMesh.layerGap, panelMesh.thickness);
+//   const Laid laid = laidFolded(panelMesh.pleats, point, panelMesh.thickness);
 
 #include <span>
 #include <vector>
@@ -52,13 +52,9 @@ PleatHere pleatHere(const Pleat& pleat, Vec2 point);
 inline constexpr double onALine = 1e-4;  // cm: a point this near a pleat's line is on it
 
 // A flat point as the panel is worn with its pleats in: where it lies, and how far
-// behind the face. Each pleat is pressed at the pleated edge, its cloth laid back
-// under the face a layer `gap` behind it and forward again two layers behind; it
-// opens evenly towards the side across, where it lies flat. In between its cloth
-// stands behind the face: from the visible fold to the inner fold, which is as deep
-// as the pleat's cloth lets it be, and on to where the fold is laid on, which comes
-// forward to the face as the pleat opens. Pleats fitted to the hips by a hip line
-// are pressed shut all the way down, at each height as deep as they are there,
+// behind the face. The pleats are those fitted to the hips by a hip line (the mesher
+// makes creases of the others): pressed shut all the way down, at each height as deep
+// as they are there, their cloth laid back under the face and forward again,
 // their layers `pressed` apart, as thick as the cloth is, and flat (acrossPressed). What lies past a pleat closes
 // up by as much as the pleat hides there. The last pleat is folded first, so each
 // earlier one finds the point where the flat panel has it.
@@ -66,7 +62,7 @@ struct Laid {
     Vec2 at;
     double behind = 0.0;
 };
-Laid laidFolded(std::span<const Pleat> pleats, Vec2 flat, double gap, double pressed);
+Laid laidFolded(std::span<const Pleat> pleats, Vec2 flat, double pressed);
 
 // How the cloth of a pressed pleat `depth` deep lies across it, in layers `pressed` apart: from its visible
 // fold it turns round, half a circle as wide as the layers are apart, to lie flat one layer behind the

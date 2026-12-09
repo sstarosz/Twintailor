@@ -114,8 +114,8 @@ struct Strip {
     bool box = false;
 };
 
-// Pleated cloth with nothing else in the way: a strip 36 cm wide when pleated and 40 cm long, of six pleats 3 cm
-// deep, sewn to a band that is held still in the air, with no body and no ground. A fold that goes wrong here is
+// Pleated cloth with nothing else in the way: a strip 36 cm wide when pleated and 40 cm long, of six knife pleats
+// 3 cm deep or six box pleats 2 cm deep, sewn to a band that is held still in the air, with no body and no ground. A fold that goes wrong here is
 // the fold's own fault. `ByPleats` is the Pleats layer; `ByCreases` is a plain rectangle as wide as the cloth of
 // the pleats makes it, with a Crease of 180 degrees along every fold line.
 constexpr std::array strips{
@@ -190,7 +190,8 @@ std::optional<Request> requestFrom(int argc, char** argv) {
 }
 
 Document documentOf(const Strip& strip, PanelId& band) {
-    constexpr double pleated = 36.0, length = 40.0, depth = 3.0, bandHeight = 3.0, hangsAt = 150.0;
+    constexpr double pleated = 36.0, length = 40.0, bandHeight = 3.0, hangsAt = 150.0;
+    const double depth = strip.box ? 2.0 : 3.0;
     constexpr int count = 6;
     Document doc;
     band = doc.add(Panel{.name = "band"});
@@ -207,11 +208,14 @@ Document documentOf(const Strip& strip, PanelId& band) {
             doc.add(cloth, Crease{.line = line.line(), .angle = Expr(degrees)});
         };
         for (int k = 0; k < count; ++k) {
-            const double from = face / 2.0 + k * (face + taken);
+            // A fold that shows turns the cloth towards its back, the inner fold under it towards its front. A box is
+            // two knife pleats laid away from each other, the box between their visible folds twice the depth wide.
             if (strip.box) {
-                fold(from, -180.0), fold(from + depth, 180.0), fold(from + 3.0 * depth, 180.0), fold(from + 4.0 * depth, -180.0);
+                const double from = (face - 2.0 * depth) / 2.0 + k * (face + taken);
+                fold(from + depth, 180.0), fold(from + 2.0 * depth, -180.0), fold(from + 4.0 * depth, -180.0), fold(from + 5.0 * depth, 180.0);
             } else {
-                fold(from, 180.0), fold(from + depth, -180.0);
+                const double from = face / 2.0 + k * (face + taken);
+                fold(from, -180.0), fold(from + depth, 180.0);
             }
         }
     } else {
@@ -422,6 +426,8 @@ Ending drape(const Request& request, Garment garment, std::optional<double> part
     }
     const Clock::time_point began = Clock::now();
     const Result shapes = evaluate(garment.document);
+    // A layer that is refused leaves its panel as it was before it: said, so that such a case is not taken for a drape of what was asked.
+    for (const Error& error : shapes.errors) std::printf("%s: the pattern has a problem: %s\n", label.c_str(), error.message.c_str());
     const sim::ClothMesh mesh = sim::meshOf(garment.document, shapes);
     const sim::Placement asArranged = sim::arranged(garment.document, mesh);
     sim::Cloth cloth(mesh, asArranged);

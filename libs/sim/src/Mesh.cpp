@@ -947,7 +947,34 @@ const PanelMesh* ClothMesh::find(PanelId panel) const {
     return found == panels.end() ? nullptr : &*found;
 }
 
-ClothMesh meshOf(const Document& doc, const Result& shapes, MeshSettings settings) {
+namespace {
+
+// A pleat with no hip line is two creases to the cloth: its visible fold turns the cloth right back towards its
+// back, its inner fold right back towards its front, and the cloth folds along them as along any crease. The
+// shapes with those two lines creased in place of each such pleat; a piece cut through a pleat has those of the
+// lines that lie in it.
+Result withPleatsAsCreases(Result shapes) {
+    for (PanelResult& result : shapes.panels) {
+        Pattern& pattern = result.pattern;
+        for (const Pleat& pleat : pattern.pleats) {
+            if (pleatHere(pleat, pleat.start).fitted) continue;
+            const PleatLines lines = linesOf(pleat);
+            const auto creased = [&](const std::array<Vec2, 3>& line, double angle) {
+                InternalLine made;
+                made.start = line.front(), made.end = line.back();
+                made.fold = Fold{.angle = angle, .hold = 1.0, .opens = 0.0};
+                pattern.lines.push_back(made);
+            };
+            if (lines.inPanel[0]) creased(lines.fold, -180.0);
+            if (lines.inPanel[1]) creased(lines.inner, 180.0);
+        }
+        std::erase_if(pattern.pleats, [](const Pleat& pleat) { return !pleatHere(pleat, pleat.start).fitted; });
+    }
+    return shapes;
+}
+
+// The mesh of shapes whose pleats with no hip line are creases already.
+ClothMesh meshOfCreased(const Document& doc, const Result& shapes, MeshSettings settings) {
     ClothMesh cloth;
     std::vector<Outline> outlines;  // as shapes.panels
     std::vector<PanelId> refused;   // too large by their own outlines
@@ -1001,5 +1028,9 @@ ClothMesh meshOf(const Document& doc, const Result& shapes, MeshSettings setting
     }
     return cloth;
 }
+
+} // namespace
+
+ClothMesh meshOf(const Document& doc, const Result& shapes, MeshSettings settings) { return meshOfCreased(doc, withPleatsAsCreases(shapes), settings); }
 
 } // namespace twintailor::sim

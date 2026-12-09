@@ -1309,3 +1309,33 @@ TEST_CASE("with the first part of a split edge sewn and draped, sewing the secon
         EXPECT(moved < 0.5, "the first part stays where it was");
     }
 }
+
+TEST_CASE("a strip pleated with no hip line, sewn to a band held still, hangs with its pleats folded from the band to the hem")
+{
+    Document doc;
+    const PanelId band = doc.add(Panel{.name = "band"});
+    const OpRef<Rect> bandRect = doc.add(band, Rect{.width = 24_cm, .height = 3_cm});
+    doc.arrange(band, Arrangement{.placed = true, .at = {0, 150, 0}});
+    const PanelId strip = doc.add(Panel{.name = "strip"});
+    const OpRef<Rect> rect = doc.add(strip, Rect{.width = 24_cm, .height = 30_cm});
+    doc.add(strip, Pleats{.edge = rect.top(), .count = 4, .depth = 3_cm});
+    doc.arrange(strip, Arrangement{.placed = true, .at = {0, 133.5, 0}});
+    doc.add(Seam::between({band, bandRect.bottom()}, {strip, rect.top()}));
+    const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = 2_cm});
+    Cloth cloth(mesh, arranged(doc, mesh));
+    const uint32_t bandAt = static_cast<uint32_t>(mesh.find(band) - mesh.panels.data()), stripAt = static_cast<uint32_t>(mesh.find(strip) - mesh.panels.data());
+    for (uint32_t point = 0; point < mesh.panels[bandAt].points.size(); ++point) cloth.pin(bandAt, point);
+    Body nothing;
+    nothing.floor = noGround;
+    run(cloth, nothing, 4.0);
+    // How wide the strip hangs at its hem: flat it is 48 cm of cloth, with its four pleats folded 24 cm.
+    const PanelMesh& flat = mesh.panels[stripAt];
+    double left = 1e9, right = -1e9;
+    for (std::size_t i = 0; i < flat.points.size(); ++i)
+        if (flat.points[i].y < 1e-9) left = std::min(left, cloth.positions()[stripAt][i].x), right = std::max(right, cloth.positions()[stripAt][i].x);
+    std::printf("      the hem hangs %.1f cm wide; the cloth still moves %.2f cm/s; %zu triangles pass through each other\n", right - left, cloth.fastest(), crossings(mesh, cloth.positions()));
+    EXPECT(cloth.openSeams().empty(), "the seam to the band is closed");
+    EXPECT((right - left < 30.0), "at the hem the strip is nearer its pleated 24 cm than the 48 cm of its cloth: the pleats are folded there too");
+    EXPECT((cloth.fastest() < 5.0), "and it hangs still");
+    EXPECT((crossings(mesh, cloth.positions()) <= 8), "with next to no cloth through cloth");
+}
