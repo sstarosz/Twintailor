@@ -25,7 +25,16 @@ thickness apart, and what is drawn then shows now one layer, now the other.
 - **This is the seam's doing, not the pleat's.** A pleated edge that no seam is sewn to has no such stitch,
   and the pattern is as it was: what a seam on a pleated edge is sewn to, and its length, do not change.
 - **Only in one panel.** A pleat a split goes through has its layers in two panels, and no seam is sewn
-  through them.
+  through them. Sewing them was tried four ways and each left more cloth through cloth: the pieces of a split
+  are laid one by one, so the two halves of the pleat do not start folded into each other.
+- **The layers are sewn as far as their panel goes.** A pleat near the side of its panel has its layers
+  under the next panel too. Following the cloth that shows over the seam between the two was tried: over the
+  sample's range of pleats it left as much cloth through cloth, and a skirt with a slanted hem no longer
+  came to rest.
+- **A stretch between two cuts that one side of a seam cannot take is left unsewn.** An edge takes no cut
+  nearer than a quarter of the particle distance to one it has. The layers of a pleat end where no other cut
+  is, so one side of a seam can have a cut there that the other has not; the few millimetres between it and
+  the next cut are then sewn to nothing, instead of one particle to two places.
 
 ## Consequences
 
@@ -33,6 +42,5 @@ thickness apart, and what is drawn then shows now one layer, now the other.
   quarter as much cloth passes through cloth (25 pairs of triangles where there were 105).
 - The corner of a panel that lies inside a pleat is held two thicknesses under the cloth that shows: a side
   seam that ends there is that far open at the band.
-- With no hip line the pleats are sewn flat only at the band and want to open just under it: there the sample
-  has more cloth through cloth than before, at the pleat its split goes through.
+- With no hip line the pleats are sewn flat only at the band and want to open just under it.
 - See [known-limits](../known-limits.md#pleats).

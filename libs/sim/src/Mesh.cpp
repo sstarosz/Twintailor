@@ -418,11 +418,18 @@ private:
                 const double middle = (shares[k] + shares[k + 1]) / 2.0;
                 std::array<std::pair<std::size_t, std::size_t>, 2> pieces{};
                 std::array<bool, 2> forwards{};
+                bool cutThere = true;
                 for (std::size_t s = 0; s < 2; ++s) {
                     const auto [i, at] = placeAt(walk.sides[s], middle);
                     pieces[s] = pieceOf(walk.sides[s].parts[i], at);
                     forwards[s] = !walk.sides[s].parts[i].backwards();
+                    // A cut too near another on its edge is not made there, though the other side may have it:
+                    // the piece is then longer than the stretch between the two cuts, which is left unsewn.
+                    const Cut& cut = cuts_[pieces[s].first];
+                    const double piece = (cut.at[pieces[s].second + 1] - cut.at[pieces[s].second]) * cut.length;
+                    cutThere = cutThere && piece - (shares[k + 1] - shares[k]) * walk.sides[s].length < 0.26 * cut.distance;
                 }
+                if (!cutThere) continue;
                 const std::size_t a = first[pieces[0].first] + pieces[0].second, b = first[pieces[1].first] + pieces[1].second;
                 group[root(a)] = root(b);
                 const Pairing next{walk.seam, cuts_[pieces[0].first].edge, cuts_[pieces[1].first].edge, pieces[0].second, pieces[1].second, forwards[0], forwards[1], walk.layersUnder};
