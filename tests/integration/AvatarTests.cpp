@@ -724,7 +724,8 @@ TEST_CASE("the pleated skirt sample sews shut on the avatar and hangs with its p
     for (std::size_t i = 0; i < mesh.panels[1].points.size(); ++i)
         if (length(mesh.panels[1].points[i] - bandEnds) < length(mesh.panels[1].points[corner] - bandEnds)) corner = i;
     const Vec3 closing = cloth.positions()[1][corner];
-    EXPECT((closing.x < -10.0 && std::abs(closing.z) < std::abs(closing.x)), "the band's ends meet at the wearer's right side (the body faces +z)");
+    // That corner is where the first pleat's fold is laid, two layers under the cloth that shows.
+    EXPECT((closing.x < -8.0 && std::abs(closing.z) < std::abs(closing.x)), "the band's ends meet at the wearer's right side (the body faces +z)");
     // The hem at the wearer's right side, where the front's hem cut starts, and at the left, its red piece's
     // bottom right corner: 5 cm lower, as the skirt is 37.5 cm long at the one and 42.5 cm at the other.
     const OpRef<Rect> rect(doc.operations(front)[0]);
@@ -802,7 +803,8 @@ TEST_CASE("the pleated skirt sample's side seams stay shut on the avatar: next t
     std::printf("      side seams: widest stitch %.2f mm; %zu of the front's %zu triangles and the back's %zu beside them cross\n", widest * 10, crossing,
                 fronts.size(), backs.size());
     EXPECT(crossing <= 3, "next to no triangle of the front crosses one of the back beside a side seam: three of some hundred and fifty at most");
-    EXPECT(widest < 0.1, "the side seams' two edges stay within a millimetre of each other");
+    // At the band a side seam's corner lies inside a pleat the band's seam is sewn through: two layers of cloth 1 mm thick under what shows.
+    EXPECT(widest < 0.25, "the side seams' two edges stay within a millimetre of each other, and within the layers of a pleat at the band");
     }
 }
 
@@ -960,7 +962,7 @@ TEST_CASE("the pleated skirt sample in a wool 5 mm thick sews shut on the avatar
     run(cloth, body, 6.0);
     double widest = 0.0, deepest = 1e9, hem = 1e9;
     for (const Stitch& stitch : mesh.stitches)
-        widest = std::max(widest, length(cloth.positions()[stitch.panelA][stitch.pointA] - cloth.positions()[stitch.panelB][stitch.pointB]));
+        widest = std::max(widest, length(cloth.positions()[stitch.panelA][stitch.pointA] - cloth.positions()[stitch.panelB][stitch.pointB]) - stitch.under);
     for (std::size_t panel = 0; panel < cloth.positions().size(); ++panel)
         for (const Vec3& p : cloth.positions()[panel]) {
             deepest = std::min(deepest, distanceTo(body, p));
@@ -1026,8 +1028,9 @@ TEST_CASE("the pleated skirt sample draped on the avatar keeps its drape when it
     frames(session, 120);
     const double again = furthest(first, bothPieces());
     std::printf("      in the frame after the switch, the cloth that shows went at most %.2f cm with the cut off, %.2f cm with it on again; hanging, it is %.2f cm from where it hung before\n", off, on, again);
-    // In a frame the cloth moves a few millimetres while its pleats still swing; a seam that lets go moves it a little.
-    EXPECT(off < 3.0, "with the cut off, the front's cloth, with the part it gets back, stays where the front and the red piece hung");
+    // In a frame the cloth moves a few millimetres while its pleats still swing; a seam that lets go moves it a little, and
+    // so does the band's seam, sewn through the pleat that is whole again.
+    EXPECT(off < 4.5, "with the cut off, the front's cloth, with the part it gets back, stays where the front and the red piece hung");
     EXPECT(on < 3.0, "with it on again, the red piece's cloth is where the front's was");
     EXPECT(again < 5.0, "and the skirt hangs as it did before the cut was switched off: no fold turned over");
 }

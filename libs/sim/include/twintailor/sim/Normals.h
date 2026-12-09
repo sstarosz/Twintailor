@@ -27,7 +27,8 @@ struct ClothMesh;
 // the other way, so its share is taken, and given back, turned round. A
 // particle keeps its own where the shared one is more than 45 degrees from it
 // (cloth folded along a seam, its two sides more than 90 degrees apart): the
-// seam is a sharp line there. A stitch that holds a pleat down shares nothing:
+// seam is a sharp line there. A stitch that holds a pleat down shares nothing,
+// nor does a stitch through the layers of a pleat:
 // it lays one layer of cloth on another. One with no face around it points up. A panel the
 // positions do not fit has an empty list.
 std::vector<std::vector<Vec3>> clothNormals(const ClothMesh& mesh, const Placement& positions);

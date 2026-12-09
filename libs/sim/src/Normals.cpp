@@ -84,7 +84,7 @@ std::vector<std::vector<Vec3>> clothNormals(const ClothMesh& mesh, const Placeme
     for (const Stitch& stitch : mesh.stitches) {
         const std::size_t a = stitch.panelA, b = stitch.panelB;
         if (a >= sums.size() || b >= sums.size() || stitch.pointA >= sums[a].size() || stitch.pointB >= sums[b].size()) continue;
-        if (stitch.seam == SeamId{}) continue;  // it holds a pleat down: one layer on another, not two edges that meet
+        if (stitch.seam == SeamId{} || stitch.under != 0.0) continue;  // it holds a pleat down, or a layer inside one: one layer on another, not two edges that meet
         if (length(positions[a][stitch.pointA] - positions[b][stitch.pointB]) > joinedWithin) continue;
         const auto [groupA, flippedA] = firstOfGroup(first[a] + stitch.pointA);
         const auto [groupB, flippedB] = firstOfGroup(first[b] + stitch.pointB);

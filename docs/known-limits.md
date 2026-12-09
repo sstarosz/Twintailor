@@ -285,16 +285,27 @@ What comes next is in the [roadmap](../ROADMAP.md).
   ([decision 0070](decisions/0070-a-line-divides-a-seam-once-and-a-cut-takes-its-cloth-with-it.md)). A pleat a split
   goes through is not stitched down from the pleated edge to its hip line: its fold is in one piece and
   the line it is laid on in the other, and the cloth has no stitch from one panel's inside to another's.
+  A seam on the pleated edge is not sewn through that pleat either: its layers hang loose behind the seam
+  and can show the cloth's back there.
 - Every pleat of a layer has the same depth and turns the same way, spread evenly along the whole
   edge. Pleats on part of an edge, or of different depths, are separate panels sewn together.
 - In 3D a pleat is two creases folded right back, and the cloth folds along them as along any crease:
   it keeps its folds, about 85 % of a full turn, and is otherwise free, so the pleats open where
   something pulls them open. With a hip line the fold is also sewn to the line it is laid on, from the
-  pleated edge to the hip line. Box pleats can still pass through themselves near the pleated edge.
+  pleated edge to the hip line. Box pleats can still pass through themselves near the pleated edge, and one
+  box can end up through the next along its whole length.
 - A skirt with stitched-down pleats comes to rest slowly: the Pleated skirt sample still moves 1 to
   2 cm a second after 12 seconds, and about 1 cm a second after 30. Where the stitches draw the folds
-  shut, some of the cloth passes through itself (75 to 160 pairs of triangles on the sample), and the
+  shut, some of the cloth passes through itself (20 to 50 pairs of triangles on the sample), and the
   skirt shows a ridge across it at the hip line, where the stitches end.
+- A seam on a pleated edge is sewn through each pleat only at that edge
+  ([decision 0078](decisions/0078-a-seam-on-a-pleated-edge-is-sewn-through-the-pleats.md)). Just under it
+  the layers are kept apart as all cloth is, by more than the fabric is thick, so a pleat is a little thicker
+  there than at the seam. With no hip line the pleats want to open right under the seam, and the Pleated skirt
+  sample then has more cloth through cloth than without these stitches (about 135 pairs of triangles against
+  50), at the pleat its split goes through. A corner of a panel that lies inside a pleat is held two
+  thicknesses under the cloth that shows, so a side seam that ends there is that far open at the band. In
+  cloth 5 mm thick with a hip line near the band, a few of these stitches can stay open.
 - The stitches that hold a pleat down are not seams: they are not listed or drawn, cannot be switched
   off or made longer or shorter than the hip line, and one that stays open is not marked.
 - An exported file has one normal for each particle: on a crease it faces out of the fold, so another

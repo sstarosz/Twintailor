@@ -99,9 +99,17 @@ Cloth::Cloth(const ClothMesh& mesh, const Placement& start, Behaviour behaviour)
         if (firstOf_[stitch.panelA] == none || firstOf_[stitch.panelB] == none) continue;
         const uint32_t a = firstOf_[stitch.panelA] + stitch.pointA, b = firstOf_[stitch.panelB] + stitch.pointB;
         Thread thread{a, b, 0.0, stitch.seam};
-        thread.left = gapOf(thread);
+        if (stitch.under != 0.0) {
+            thread.under = stitch.under;
+            thread.firstFace = static_cast<uint32_t>(throughFaces_.size());
+            for (const std::array<uint32_t, 3>& t : mesh.panels[stitch.panelA].triangles)
+                if (std::ranges::contains(t, stitch.pointA)) throughFaces_.push_back({firstOf_[stitch.panelA] + t[0], firstOf_[stitch.panelA] + t[1], firstOf_[stitch.panelA] + t[2]});
+            thread.faces = static_cast<uint32_t>(throughFaces_.size()) - thread.firstFace;
+        }
         threads_.push_back(thread);
     }
+    findBehind();
+    for (Thread& thread : threads_) thread.left = gapOf(thread);
 
     // Particles are kept six tenths of a typical triangle side apart: close
     // enough that neighbours in the mesh are left alone, far enough that one
@@ -396,6 +404,7 @@ void Cloth::step(const Body& body) {
                 solve(folds_);
                 solve(hinges_);
             }
+            if (pass == 0) findBehind();
             for (Thread& thread : threads_) {
                 if (!thread.holds) continue;
                 // A stitch is a thread being drawn in: it may be no longer than
@@ -403,7 +412,7 @@ void Cloth::step(const Body& body) {
                 if (pass == 0) thread.left = std::max(0.0, thread.left - seamSpeed * h);
                 const double wa = lightness_[thread.a], wb = lightness_[thread.b];
                 if (wa + wb <= 0.0) continue;
-                const Vec3 apart = at_[thread.b] - at_[thread.a];
+                const Vec3 apart = at_[thread.b] - thread.behind - at_[thread.a];
                 const double gap = length(apart);
                 if (gap < 1e-9 || gap <= thread.left) continue;
                 const Vec3 along = apart * ((gap - thread.left) / gap / (wa + wb));
@@ -566,7 +575,27 @@ constexpr double givingUpAfter = 3.0;  // seconds after the last thread is drawn
 
 } // namespace
 
-double Cloth::gapOf(const Thread& thread) const { return length(at_[thread.b] - at_[thread.a]); }
+double Cloth::gapOf(const Thread& thread) const { return length(at_[thread.b] - thread.behind - at_[thread.a]); }
+
+// A stitch through layers holds its second particle behind the back of the cloth at its first. On a fold the
+// cloth has no one back: its triangles face opposite ways, and there the two particles meet.
+void Cloth::findBehind() {
+    for (Thread& thread : threads_) {
+        if (thread.under == 0.0) continue;
+        Vec3 sum{};
+        double around = 0.0;
+        for (uint32_t f = thread.firstFace; f < thread.firstFace + thread.faces; ++f) {
+            const std::array<uint32_t, 3>& t = throughFaces_[f];
+            const Vec3 face = cross(at_[t[1]] - at_[t[0]], at_[t[2]] - at_[t[0]]);
+            sum = sum + face, around += length(face);
+        }
+        // Less far the more the triangles face different ways, and not at all once they face as much one way
+        // as the other: a place that is nearly a fold does not jump between the two.
+        const double size = length(sum);
+        const double oneWay = around > 1e-12 ? std::clamp((size / around - 0.4) / 0.4, 0.0, 1.0) : 0.0;
+        thread.behind = oneWay > 0.0 ? sum * (-thread.under * oneWay / size) : Vec3{};
+    }
+}
 
 void Cloth::checkTheSeams() {
     if (seamsClosed_) return;

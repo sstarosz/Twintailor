@@ -159,3 +159,13 @@ TEST_CASE("a stitch that holds a pleat down shares no normal: each of the two la
     REQUIRE(mesh.stitches.size() > 3);
     EXPECT((std::ranges::all_of(mesh.stitches, [&](const Stitch& s) { return same(normals[s.panelA][s.pointA], {0.0, 0.0, 1.0}); })), "the flat square faces straight ahead up to the stitches");
 }
+
+TEST_CASE("a stitch through the layers of a pleat shares no normal: the layer under the cloth that shows faces as it lies")
+{
+    const Document doc = bent();
+    ClothMesh mesh = meshOf(doc, evaluate(doc));
+    for (Stitch& stitch : mesh.stitches) stitch.under = 0.1;  // as a seam through a pleat holds a layer: a thickness under
+    const auto normals = clothNormals(mesh, arranged(doc, mesh));
+    REQUIRE(mesh.stitches.size() > 3);
+    EXPECT((std::ranges::all_of(mesh.stitches, [&](const Stitch& s) { return same(normals[s.panelA][s.pointA], {0.0, 0.0, 1.0}); })), "the flat square faces straight ahead up to the stitches");
+}
