@@ -106,3 +106,4 @@ Write "reason not recorded" rather than guessing one.
 | 0078 | [A seam on a pleated edge is sewn through the pleats](0078-a-seam-on-a-pleated-edge-is-sewn-through-the-pleats.md) | 9 December 2026 |
 | 0079 | [A seam can fold the cloth](0079-a-seam-can-fold-the-cloth.md) | 9 December 2026 |
 | 0080 | [How far down pleats are stitched is a number of its own](0080-how-far-down-pleats-are-stitched.md) | 9 December 2026 |
+| 0081 | [A number that shapes the garment shows on the table](0081-a-number-shows-on-the-table.md) | 9 December 2026 |

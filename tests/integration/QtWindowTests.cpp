@@ -6528,12 +6528,24 @@ TEST_CASE("how far a seam folds the cloth is typed on its card: the stitches of 
         w.window.tick();
         return std::ranges::count_if(w.window.session().mesh()->stitches, [&](const sim::Stitch& s) { return s.seam == seam && s.fold == 180.0; });
     };
+    // The crease's colour within a few pixels of a place on the table, along the seam there.
+    const auto creaseDrawn = [&](QPointF at) {
+        const QImage picture = w.table()->grab().toImage();
+        const double ratio = picture.devicePixelRatio();
+        const int x = static_cast<int>(std::lround(at.x() * ratio)), y = static_cast<int>(std::lround(at.y() * ratio));
+        for (int down = y - 40; down <= y + 40; ++down)
+            for (int across = x - 3; across <= x + 3; ++across)
+                if (picture.valid(across, down) && picture.pixelColor(across, down) == theme::crease) return true;
+        return false;
+    };
     EXPECT((fold(w.second)->text() == "0°" && folded(w.second) == 0), "a seam folds nothing until asked");
+    EXPECT((!creaseDrawn(w.onSecond())), "and the table marks no fold on it");
     type(fold(w.second), "180");
     w.window.tick();
     EXPECT((w.doc().get(w.second).fold == 180.0 && w.doc().get(w.first).fold == 0.0), "180 typed on a seam's card folds that seam right back");
     EXPECT((folded(w.second) > 0 && folded(w.first) == 0), "its stitches fold the cloth; the other seam's do not");
     EXPECT((fold(w.second)->text() == "180°"), "and the card shows it");
+    EXPECT((creaseDrawn(w.onSecond()) && !creaseDrawn(w.onFirst())), "the table marks the seam that folds as a crease is marked, and no other");
     type(fold(w.second), "270");
     w.window.tick();
     EXPECT((w.doc().get(w.second).fold == 180.0), "270 degrees is refused: the seam folds as it did");

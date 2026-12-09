@@ -350,7 +350,9 @@ length. With no edge selected, Measure is the tape for the body (above).
 - **A seam's fold**, the number at the right of its card, is how far the cloth is turned at the seam, as a
   Crease turns it at its line: 180° is one side folded flat onto the other towards the front, -180° towards
   the back, 0° (what a new seam has) leaves the seam to fold as the cloth pleases. It is for a seam that
-  runs down a fold, as a split down a pleat's inner fold.
+  runs down a fold, as a split down a pleat's inner fold. The table marks a seam that folds as it marks a
+  crease, over the seam's blue in the creases' green: dashes for a fold towards the front, dashes and dots
+  for one towards the back, with the angle by it.
 - **A seam switched off** with the button at the right of its card sews
   nothing: the cloth comes apart there when it plays, so you can see the drape
   without it, or sew a garment one seam at a time. It is kept: faded on the

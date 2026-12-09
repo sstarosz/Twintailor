@@ -53,7 +53,10 @@ These are goals. Where the program falls short of them is in
 4. **Easy to test.** Everything that matters works without a window.
 5. **Viewport-driven interface.** Work happens on the table and in the 3D
    view with a small shelf; the docks only show and fine-tune. Little text:
-   units on every number, hints in the help line.
+   units on every number, hints in the help line. A number that changes the
+   pattern or the drape is drawn on the table where it acts, in the same
+   change that adds it
+   ([decision 0081](docs/decisions/0081-a-number-shows-on-the-table.md)).
 6. **Small steps.** One contained piece at a time, with its limits written
    down, not a large rewrite.
 

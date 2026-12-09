@@ -168,6 +168,7 @@ std::vector<TableSeam> tableSeams(const Document& doc, const Result& shapes) {
         }
         placed.seam = id;
         placed.on = seam.on;
+        placed.fold = seam.fold;
         seams.push_back(std::move(placed));
     }
     return seams;

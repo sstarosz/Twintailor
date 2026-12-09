@@ -45,6 +45,7 @@ struct TableSeam {
     // sides' lengths, as the cloth is stitched. None while the seam is broken.
     std::vector<std::pair<Vec2, Vec2>> stitches;
     bool on = true;  // Seam::on
+    double fold = 0.0;  // Seam::fold, in degrees
     friend bool operator==(const TableSeam&, const TableSeam&) = default;
 };
 

@@ -291,7 +291,7 @@ What comes next is in the [roadmap](../ROADMAP.md).
   open at the hem.
 - A seam's fold is one angle for the whole seam and holds firmly: it cannot open along the seam or give as
   a Crease's hold lets it. A seam sewn start to start (twisted) folds nothing: its two fronts face opposite
-  ways. The table and the 3D view do not show which seams fold, only the seam's card does, and the
+  ways. The table marks a seam that folds; the 3D view does not, and the
   arrangement does not lay panels folded at a seam.
 - Every pleat of a layer has the same depth and turns the same way, spread evenly along the whole
   edge. Pleats on part of an edge, or of different depths, are separate panels sewn together.

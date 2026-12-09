@@ -362,6 +362,10 @@ private:
     // The lengths of the edges of every panel, but where `chosenIsLabelled` the chosen panel's, which are drawn already.
     void paintEdgeLengths(QPainter& painter, std::vector<QRectF>& taken, bool chosenIsLabelled);
     void paintPointedSeams(QPainter& painter) const;
+    // A seam that folds the cloth, as a crease is marked, over each of its parts in the crease's colour: dashes for
+    // a fold towards the front, dashes and dots for one towards the back, its angle by each part long enough on the
+    // screen for it to be read.
+    void paintSeamFolds(QPainter& painter) const;
     // Which way seams' parts run: a notch across each part a fifth of the way from where it starts. `twoSides`: the
     // second side's in green; `on`: else faded.
     void paintSeamWays(QPainter& painter, std::span<const session::TableSeam* const> seams, bool twoSides, bool on) const;

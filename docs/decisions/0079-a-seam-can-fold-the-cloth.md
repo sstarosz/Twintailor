@@ -23,6 +23,9 @@ The owner: the fold should be the seam's, an angle among the seam's settings.
 - **It is the seam's, not the pleat's.** Nothing in it knows of pleats: any seam can fold.
 - **It is set on the seam's card** in the Attribute Editor (`session::FoldSeam`), saved with the seam, and kept
   when the seam is changed or divided.
+- **The table marks it as a crease is marked**, over the seam: dashes for a fold towards the front, dashes and
+  dots for one towards the back, with the angle
+  ([0081](0081-a-number-shows-on-the-table.md)).
 - **Start to start it folds nothing**: a twisted seam's fronts face opposite ways, and no way is towards both.
 
 ## Consequences
