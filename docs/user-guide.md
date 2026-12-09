@@ -215,7 +215,8 @@ length. With no edge selected, Measure is the tape for the body (above).
   a waistband are. **Stitched down** (on the card, and in the Attribute Editor) is how far down from
   the pleated edge each pleat is sewn shut in 3D: its fold is sewn to the line it is laid on, as
   pleats topstitched over the hips are. 0 cm sews nothing; as far as the hip line holds the pleats
-  flat over the hips; longer than the panel is all the way to the hem. It needs no hip line. Under
+  flat over the hips; longer than the panel is all the way to the hem. It needs no hip line. The table
+  draws the stitches as a blue dashed thread along each pleat's fold, with a bar where they end. Under
   its stitches a pleat hangs free, so it opens where the hips or a step pull it open. Grey is the cloth's outside in 3D, blue its
   inside. At least 1 cm of cloth shows between two
   folds, at the edge and at the hip line, and a pleat is at least 0.5 cm deep: closer folds would make

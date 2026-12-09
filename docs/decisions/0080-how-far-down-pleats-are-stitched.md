@@ -27,6 +27,9 @@ hips is the pattern maker's to mend.
   wanted (`= hip_line`, `= skirt_length / 2`).
 - **It is a field of the layer like the others**: typed or pulled on the pleats' card on the table and in the
   Attribute Editor, set by `SetField`. No command of its own.
+- **The table shows it**: a thread in the seams' colour along each pleat's fold as far as it is stitched,
+  with a bar where it ends. Where the stitches are is worked out in one place (`stitchesOf` in `core`), which
+  the mesh and the table both read.
 - **A file written before** has pleats without it. They are read stitched down to their hip line, as they
   draped then.
 - **The Pleated skirt sample** has a parameter `stitched_down`, 14 cm as its hip line: the same skirt as

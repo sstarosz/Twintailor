@@ -761,49 +761,30 @@ Creased withPleatsAsCreases(Result shapes) {
             // A pleat a split goes through has its layers in two panels: no seam is sewn through them.
             if (lines.inPanel[0] && lines.inPanel[1] && lines.inPanel[2])
                 for (const std::size_t end : {std::size_t{0}, std::size_t{2}}) made.tucks.push_back({result.panel, lines.fold[end], lines.inner[end], lines.laidOn[end]});
-            // A pleat a split goes through has its fold in one panel and the line it is laid on in the other:
-            // it is not stitched down, and neither panel is laid folded along its part.
+            // A pleat a split goes through hangs in two panels, and neither is laid folded along its part.
             const bool whole = lines.inPanel[0] && lines.inPanel[2];
             const bool hip = length(lines.fold[1] - lines.fold[0]) > 1e-6;
-            // How far down the pleat is stitched: a share of the way to the hip line, and a length under it.
-            // The lines run square to the pleated edge under the hip line, so a length down is a length along.
-            const Vec2 edge = pleat.end - pleat.start;
-            const double toTheHip = hip && length(edge) > 1e-9 ? std::abs(cross(edge, lines.fold[1] - lines.fold[0])) / length(edge) : 0.0;
-            const double foldUnder = length(lines.fold[2] - lines.fold[1]), laidOnUnder = length(lines.laidOn[2] - lines.laidOn[1]);
-            const double down = whole ? pleat.stitchedDown : 0.0;
-            constexpr double least = 0.05;  // cm: a shorter stretch has no particle of its own
-            double above = hip ? std::clamp(down / toTheHip, 0.0, 1.0) : 0.0;
-            if (above * toTheHip < least) above = 0.0;
-            if ((1.0 - above) * toTheHip < least) above = hip ? 1.0 : 0.0;
-            double under = std::clamp(down - toTheHip, 0.0, std::min(foldUnder, laidOnUnder));
-            if (under < least) under = 0.0;
-            const auto along = [](const std::array<Vec2, 3>& line, std::size_t from, double far) {
-                const Vec2 way = line[from + 1] - line[from];
-                return length(way) > 1e-9 ? line[from] + way * (far / length(way)) : line[from];
-            };
-            const Vec2 foldAbove = lines.fold[0] + (lines.fold[1] - lines.fold[0]) * above, laidOnAbove = lines.laidOn[0] + (lines.laidOn[1] - lines.laidOn[0]) * above;
-            const Vec2 foldEnds = along(lines.fold, 1, under), laidOnEnds = along(lines.laidOn, 1, under);
+            const std::vector<PleatStitches> stitches = stitchesOf(pleat);
             const std::array<std::pair<const std::array<Vec2, 3>*, double>, 2> folds{{{&lines.fold, -180.0}, {&lines.inner, 180.0}}};
             for (std::size_t k = 0; k < folds.size(); ++k) {
                 if (!lines.inPanel[k]) continue;
                 const std::array<Vec2, 3>& line = *folds[k].first;
-                // The visible fold has a particle where its stitches end, as the line it is laid on has.
-                const bool endsAbove = k == 0 && above > 0.0 && above < 1.0, endsUnder = k == 0 && under > 0.0 && foldUnder - under > least;
-                if (endsAbove) creased(line[0], foldAbove, folds[k].second, 1.0), creased(foldAbove, line[1], folds[k].second, 1.0);
-                else creased(line[0], line[1], folds[k].second, 1.0);
-                if (endsUnder) creased(line[1], foldEnds, folds[k].second, 1.0), creased(foldEnds, line[2], folds[k].second, 1.0);
-                else creased(line[1], line[2], folds[k].second, 1.0);
-                // One piece says where the line is: the arrangement folds the panel along the whole line it lies on.
-                if (whole && (hip || endsUnder)) made.hanging.push_back({result.panel, {endsUnder ? foldEnds : line[1], line[2]}});
+                for (const std::size_t piece : {std::size_t{0}, std::size_t{1}}) {
+                    const Vec2 from = line[piece], to = line[piece + 1];
+                    // The visible fold has a particle where its stitches end, as the line it is laid on has.
+                    std::optional<Vec2> ends;
+                    for (const PleatStitches& stretch : stitches)
+                        if (k == 0 && length(to - from) > 1e-6 && length(stretch.fold[0] - from) < 1e-9 && length(to - stretch.fold[1]) > 1e-6) ends = stretch.fold[1];
+                    if (ends) creased(from, *ends, folds[k].second, 1.0), creased(*ends, to, folds[k].second, 1.0);
+                    else creased(from, to, folds[k].second, 1.0);
+                    // One piece says where the line is: the arrangement folds the panel along the whole line it lies on.
+                    if (piece == 1 && whole && (hip || ends)) made.hanging.push_back({result.panel, {ends ? *ends : from, to}});
+                }
             }
-            // The line the fold is laid on turns nothing: it is there for the particles the fold is sewn to.
-            if (above > 0.0) {
-                creased(lines.laidOn[0], laidOnAbove, 0.0, 0.0);
-                made.stitched.push_back({result.panel, {lines.fold[0], foldAbove}, {lines.laidOn[0], laidOnAbove}});
-            }
-            if (under > 0.0) {
-                creased(lines.laidOn[1], laidOnEnds, 0.0, 0.0);
-                made.stitched.push_back({result.panel, {lines.fold[1], foldEnds}, {lines.laidOn[1], laidOnEnds}});
+            for (const PleatStitches& stretch : stitches) {
+                // The line the fold is laid on turns nothing: it is there for the particles the fold is sewn to.
+                creased(stretch.laidOn[0], stretch.laidOn[1], 0.0, 0.0);
+                made.stitched.push_back({result.panel, stretch.fold, stretch.laidOn});
             }
         }
         pattern.pleats.clear();

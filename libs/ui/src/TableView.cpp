@@ -2453,6 +2453,17 @@ void TableView::paintPleats(QPainter& p, const Pattern& pattern, const QPolygonF
         if (lines.inPanel[1]) fold(lines.inner, Qt::DashLine);
         p.setPen(QPen(theme::quiet, 1.2, Qt::DotLine));
         if (lines.inPanel[2]) through(lines.laidOn);
+        // Where it is stitched down: a thread along its fold in the seams' colour, with a bar where it ends.
+        const std::vector<PleatStitches> stitches = stitchesOf(pleat);
+        for (const PleatStitches& stretch : stitches) {
+            const QLineF thread(toScreen(stretch.fold[0]), toScreen(stretch.fold[1]));
+            p.setPen(QPen(theme::seam, 3.0, Qt::DashLine, Qt::FlatCap));
+            p.drawLine(thread);
+            if (&stretch != &stitches.back() || thread.length() < 1e-6) continue;
+            const QPointF across = QPointF(-thread.dy(), thread.dx()) / thread.length() * 5.0;
+            p.setPen(QPen(theme::seam, 2.0));
+            p.drawLine(thread.p2() - across, thread.p2() + across);
+        }
         if (!lines.inPanel[0]) continue;  // the way it turns is shown where its fold is
         // 2 cm in from the pleated edge, or less on a short panel; towards the hip line, or the side
         // across when there is none.

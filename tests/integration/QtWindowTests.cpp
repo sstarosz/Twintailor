@@ -7757,8 +7757,22 @@ TEST_CASE("the Pleats tool pleats the edge clicked; its card on the table sets t
     EXPECT((card.stitchedDownField()->text() == "0 cm" && asNumber(w.doc().get(OpRef<Pleats>(card.what()->layer)).stitchedDown) == 0.0), "pleats are not stitched until asked");
     card.stitchedDownField()->setText("6 cm");
     EXPECT((asNumber(w.doc().get(OpRef<Pleats>(card.what()->layer)).stitchedDown) == 6.0 && card.problem().isEmpty()), "a length typed on the card stitches them that far down");
+    // The thread's colour on the table: no seam is there to have it.
+    const auto threadDrawn = [&] {
+        const QImage picture = table->grab().toImage();
+        int drawn = 0;
+        for (int y = 0; y < picture.height(); ++y)
+            for (int x = 0; x < picture.width(); ++x) drawn += picture.pixelColor(x, y) == theme::seam ? 1 : 0;
+        return drawn;
+    };
+    card.stitchedDownField()->setText("20 cm");
+    const int long20 = threadDrawn();
+    card.stitchedDownField()->setText("6 cm");
+    const int short6 = threadDrawn();
+    EXPECT((short6 > 0 && long20 > short6), "the table draws a thread along each fold as far as it is stitched: longer for 20 cm than for 6");
     card.stitchedDownField()->setText("0 cm");
     EXPECT((asNumber(w.doc().get(OpRef<Pleats>(card.what()->layer)).stitchedDown) == 0.0), "and 0 cm leaves them free");
+    EXPECT((threadDrawn() == 0), "with no thread on the table");
     card.kindButton(Pleats::Kind::Box)->click();
     card.depthField()->setText("1.5 cm");
     card.depthField()->setText("3 cm");
