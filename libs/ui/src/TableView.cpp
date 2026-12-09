@@ -2434,8 +2434,13 @@ void TableView::paintPleats(QPainter& p, const Pattern& pattern, const QPolygonF
             const std::array<QPointF, 3> points{toScreen(line[0]), toScreen(line[1]), toScreen(line[2])};
             p.drawPolyline(points.data(), static_cast<int>(points.size()));
         };
-        p.setPen(QPen(mark, 1.2, Qt::DashLine));
+        // Its two folds as a crease is marked: the fold that shows turns the cloth towards its back, dashes and
+        // dots; the inner fold, in the middle of the cloth the pleat hides, towards its front, dashes. Where the
+        // fold is laid is no fold: dots, quiet.
+        p.setPen(QPen(theme::text, 1.8, Qt::DashDotLine));
         if (lines.inPanel[0]) through(lines.fold);
+        p.setPen(QPen(theme::text, 1.8, Qt::DashLine));
+        if (lines.inPanel[1]) through(lines.inner);
         p.setPen(QPen(theme::quiet, 1.2, Qt::DotLine));
         if (lines.inPanel[2]) through(lines.laidOn);
         if (!lines.inPanel[0]) continue;  // the way it turns is shown where its fold is

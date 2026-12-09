@@ -174,8 +174,9 @@ length. With no edge selected, Measure is the tape for the body (above).
   tick or a click elsewhere keeps them, Escape or the cross takes them back, all as one undo step.
   The panel widens by what the pleats hide, and keeps its edges' names: a skirt front 33 cm wide with
   12 pleats 3 cm deep is 105 cm of cloth. The table shades the cloth each pleat hides darker, so
-  the light strips are what shows and the dark ones go behind; it draws each pleat's fold dashed,
-  where it lies dotted, and a small arrow for the way it turns. The pleats' layer in the Attribute Editor has the
+  the light strips are what shows and the dark ones go behind; it draws each pleat's two folds as creases are marked, the fold that shows
+  with dashes and dots and the inner fold, in the middle of the dark strip, with dashes; where the fold is laid is
+  dotted, and a small arrow shows the way it turns. The pleats' layer in the Attribute Editor has the
   same numbers, which can be formulas, and the kind. Each pleat runs straight across the panel to
   the side across, which must be a straight edge parallel to the pleated one. Layers after the Pleats
   layer can still shape the panel: a hem cut on a slant or curved, or a side made shorter at the hem, and each
