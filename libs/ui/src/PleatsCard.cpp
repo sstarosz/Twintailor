@@ -124,15 +124,19 @@ PleatsCard::PleatsCard(QWidget* parent) : QFrame(parent) {
                       "How far down from the pleated edge the hip line is.\n0 cm: no hip line, and the pleats open towards the other side.");
     hipWidth_ = number(hips, Unit::Length, "wide folded", "pleatsHipWidth",
                        "How wide the panel is at the hip line with its pleats folded: for a skirt of two panels, half the hips.");
-    stitched_ = new QToolButton(this);
-    stitched_->setObjectName("pleatsStitched");
-    stitched_->setText("Stitched");
-    stitched_->setCheckable(true);
-    stitched_->setFocusPolicy(Qt::ClickFocus);
-    stitched_->setToolTip("Sews each pleat shut from the pleated edge down to the hip line, as pleats topstitched over the hips are.\n"
-                          "Off: the pleats are held by their folds and by the seam on the edge alone.");
-    hips->addWidget(stitched_);
     column->addLayout(hips);
+    auto* stitches = new QHBoxLayout;
+    stitches->setSpacing(6);
+    auto* stitchedCaption = new QLabel("Stitched", this);
+    stitchedCaption->setObjectName("pleatsStitchedCaption");
+    stitchedCaption->setToolTip("Each pleat sewn shut from the pleated edge down, as pleats topstitched over the hips are.");
+    stitches->addWidget(stitchedCaption);
+    stitchedDown_ = number(stitches, Unit::Length, "down", "pleatsStitchedDown",
+                           "How far down from the pleated edge each pleat is sewn shut.\n"
+                           "0 cm: not at all, and the pleats are held by their folds and by the seam on the edge alone.\n"
+                           "As far as the hip line: flat over the hips and free under them. Longer than the panel: all the way.");
+    stitches->addStretch(1);
+    column->addLayout(stitches);
     problem_ = new QLabel(this);
     problem_->setObjectName("pleatsProblem");
     problem_->setAlignment(Qt::AlignHCenter);
@@ -152,9 +156,8 @@ PleatsCard::PleatsCard(QWidget* parent) : QFrame(parent) {
     connect(hipWidth_, &QLineEdit::textChanged, this, [this](const QString& text) {
         if (what_) emit edited(what_->hipWidth, text);
     });
-    connect(stitched_, &QToolButton::clicked, this, [this](bool stitched) {
-        if (what_) emit stitchedChosen(stitched);
-        count_->setFocus();
+    connect(stitchedDown_, &QLineEdit::textChanged, this, [this](const QString& text) {
+        if (what_) emit edited(what_->stitchedDown, text);
     });
     connect(apply_, &QToolButton::clicked, this, &PleatsCard::keep);
     connect(cancel_, &QToolButton::clicked, this, &PleatsCard::cancel);
@@ -169,15 +172,16 @@ void PleatsCard::open(const session::Outcome::PleatsField& what, const Shown& sh
         const QSignalBlocker quietDepth(depth_);
         const QSignalBlocker quietHipDown(hipDown_);
         const QSignalBlocker quietHipWidth(hipWidth_);
+        const QSignalBlocker quietStitchedDown(stitchedDown_);
         count_->setText(shown.count);
         depth_->setText(shown.depth);
         hipDown_->setText(shown.hipDown);
         hipWidth_->setText(shown.hipWidth);
+        stitchedDown_->setText(shown.stitchedDown);
     }
     kindButton(Pleats::Kind::TowardsEnd)->setText(shown.towardsEnd);
     kindButton(Pleats::Kind::TowardsStart)->setText(shown.towardsStart);
     showKind(shown.kind);
-    stitched_->setChecked(shown.stitched);
     showProblem({});
     adjustSize();
     show();
@@ -225,7 +229,7 @@ void PleatsCard::cancel() {
 void PleatsCard::wheelEvent(QWheelEvent* event) { event->accept(); }
 
 bool PleatsCard::eventFilter(QObject* watched, QEvent* event) {
-    const bool aField = watched == count_ || watched == depth_ || watched == hipDown_ || watched == hipWidth_;
+    const bool aField = watched == count_ || watched == depth_ || watched == hipDown_ || watched == hipWidth_ || watched == stitchedDown_;
     // Enter and Escape are the card's, not the field's: the field would close itself.
     if (aField && event->type() == QEvent::KeyPress) {
         const int key = static_cast<QKeyEvent*>(event)->key();

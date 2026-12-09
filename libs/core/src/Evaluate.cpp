@@ -629,7 +629,7 @@ private:
         attempt(pattern, op, [&](Pattern& changed) {
             outline::Problem problem = outline::pleat(changed, index, static_cast<int>(count), value[1], value[2], value[3], pleats.kind, op);
             for (Pleat& pleat : changed.pleats)
-                if (pleat.layer == op) pleat.stitched = pleats.stitched;
+                if (pleat.layer == op) pleat.stitchedDown = value[4];
             return problem;
         });
     }

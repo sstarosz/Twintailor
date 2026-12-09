@@ -647,7 +647,7 @@ TEST_CASE("the pleated skirt sample with its pleats not stitched sews shut on th
     std::size_t freed = 0;
     for (const PanelId panel : doc.panels())
         for (const OpId op : doc.operations(panel))
-            if (std::holds_alternative<Pleats>(doc.get(op))) doc.set(OpRef<Pleats>(op), &Pleats::stitched, false), ++freed;
+            if (std::holds_alternative<Pleats>(doc.get(op))) doc.set(OpRef<Pleats>(op), &Pleats::stitchedDown, Expr(0.0)), ++freed;
     REQUIRE(freed > 0);
     const Result shapes = evaluate(doc);
     REQUIRE(shapes.ok());

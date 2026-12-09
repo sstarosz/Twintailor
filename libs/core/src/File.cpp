@@ -90,14 +90,12 @@ std::vector<long long> extras(const OpData& data) {
     if (const Mirror* mirror = std::get_if<Mirror>(&data)) return {mirror->appliedLast ? 1 : 0};
     if (const SetLength* set = std::get_if<SetLength>(&data)) return {static_cast<long long>(set->keeping)};
     if (const SetLineLength* set = std::get_if<SetLineLength>(&data)) return {static_cast<long long>(set->keeping)};
-    if (const Pleats* pleats = std::get_if<Pleats>(&data)) return {static_cast<long long>(pleats->kind), pleats->stitched ? 1 : 0};
+    if (const Pleats* pleats = std::get_if<Pleats>(&data)) return {static_cast<long long>(pleats->kind)};
     return {};
 }
 bool setExtras(OpData& data, const std::vector<long long>& values) {
     const std::size_t wanted = extras(data).size();
-    // Pleats written before stitching was a choice have their kind only, and were stitched down to the hip line.
-    const bool pleatsOfOld = std::holds_alternative<Pleats>(data) && values.size() == 1;
-    if (values.size() != wanted && !pleatsOfOld) return false;
+    if (values.size() != wanted) return false;
     if (Instance* instance = std::get_if<Instance>(&data)) instance->mirrored = values[0] != 0;
     if (Offcut* offcut = std::get_if<Offcut>(&data)) offcut->of = OpRef<Cut>(OpId{static_cast<uint32_t>(values[0])});
     if (Cut* cut = std::get_if<Cut>(&data)) cut->keep = values[0] != 0 ? Cut::Side::Right : Cut::Side::Left;
@@ -113,7 +111,6 @@ bool setExtras(OpData& data, const std::vector<long long>& values) {
     if (Pleats* pleats = std::get_if<Pleats>(&data)) {
         if (values[0] < 0 || values[0] > static_cast<long long>(Pleats::Kind::InvertedBox)) return false;  // not a kind of pleat we know
         pleats->kind = static_cast<Pleats::Kind>(values[0]);
-        pleats->stitched = pleatsOfOld || values[1] != 0;
     }
     return true;
 }
@@ -636,8 +633,11 @@ private:
         const std::size_t formulas = words.count();
         // A crease saved without its opening opens by nothing.
         const bool creaseWithoutOpening = std::holds_alternative<Crease>(*data) && formulas + 1 == fields(*data).size();
-        if (formulas != fields(*data).size() && !creaseWithoutOpening) throw Problem{std::format("a {} has a different number of values", type)};
+        // Pleats saved without how far down they are stitched were stitched down to the hip line.
+        const bool pleatsWithoutStitching = std::holds_alternative<Pleats>(*data) && formulas + 1 == fields(*data).size();
+        if (formulas != fields(*data).size() && !creaseWithoutOpening && !pleatsWithoutStitching) throw Problem{std::format("a {} has a different number of values", type)};
         for (std::size_t i = 0; i < formulas; ++i) *fieldAt(*data, i) = readExpr(words);
+        if (pleatsWithoutStitching) std::get<Pleats>(*data).stitchedDown = std::get<Pleats>(*data).hipDown;
         const std::size_t slots = words.count();
         if (slots != references(*data).size()) throw Problem{std::format("a {} has a different number of references", type)};
         for (std::size_t i = 0; i < slots; ++i)

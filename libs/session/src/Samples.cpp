@@ -448,6 +448,7 @@ Document pleatedSkirt() {
     const Param depth  = doc.add(Parameter{.name = "pleat_depth", .value = 3_cm});
     const Param hips   = doc.add(Parameter{.name = "hips", .value = 110_cm});
     const Param hipLine = doc.add(Parameter{.name = "hip_line", .value = 14_cm});
+    const Param stitchedDown = doc.add(Parameter{.name = "stitched_down", .value = 14_cm});
     const Param slant = doc.add(Parameter{.name = "hem_slant", .value = 2.5_cm});
     const Param ribbonHeight = doc.add(Parameter{.name = "ribbon_height", .value = 4_cm});
     const Param ribbonWidth = doc.add(Parameter{.name = "ribbon_width", .value = 2_cm});
@@ -457,7 +458,7 @@ Document pleatedSkirt() {
     const OpRef<Rect> bandRect = doc.add(band, Rect{.width = waist, .height = 4_cm});
     const PanelId front = doc.add(Panel{.name = "skirt front"});
     const OpRef<Rect> frontRect = doc.add(front, Rect{.width = waist / 2, .height = length + slant});
-    doc.add(front, Pleats{.edge = frontRect.top(), .count = pleats, .depth = depth, .hipDown = hipLine, .hipWidth = hips / 2, .stitched = true});
+    doc.add(front, Pleats{.edge = frontRect.top(), .count = pleats, .depth = depth, .hipDown = hipLine, .hipWidth = hips / 2, .stitchedDown = stitchedDown});
     // The hem from the front's left side, the wearer's right, twice the slant up, to its bottom right corner.
     const OpRef<LineBetween> frontHem =
         doc.add(front, LineBetween{.from = frontRect.bottomLeft(), .fromOffset = {0_cm, 2 * slant}, .to = frontRect.bottomRight(), .toOffset = {0_cm, 0_cm}});

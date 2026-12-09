@@ -449,13 +449,55 @@ TEST_CASE("a pleat with a hip line that is not stitched is two creases bent at t
     EXPECT((std::ranges::count(mesh.creases, true, &CreaseLine::across) == 4), "the arrangement lays the panel folded along the pieces under the hip line");
 }
 
-TEST_CASE("a stitched pleat with a hip line is two creases bent at the hip line, stitched down from the pleated edge to the hip line: each particle of its fold is sewn to the one as far down the line it is laid on")
+TEST_CASE("a pleat is stitched down as far across from the pleated edge as it says: short of the hip line, past it, all the way, and with no hip line")
+{
+    // 24 cm wide and 20 cm high, two pleats 3 cm deep; with a hip line they are fitted to 30 cm 8 cm down.
+    // How far down the stitches reach, and whether each sews a particle of a fold to one as far down.
+    struct Stitched {
+        double reach = 0.0;
+        std::size_t stitches = 0;
+        bool level = true, meshed = false;
+        std::size_t across = 0;
+    };
+    const auto stitched = [](double hipDown, double down) {
+        Document doc;
+        const PanelId panel = doc.add(Panel{.name = "skirt"});
+        const OpRef<Rect> rect = doc.add(panel, Rect{.width = 24_cm, .height = 20_cm});
+        doc.add(panel, Pleats{.edge = rect.top(), .count = 2, .depth = 3_cm, .hipDown = Expr(hipDown), .hipWidth = Expr(hipDown > 0.0 ? 30.0 : 0.0), .stitchedDown = Expr(down)});
+        const Result shapes = evaluate(doc);
+        REQUIRE(shapes.ok());
+        const double top = bounds(shapes.panels[0].pattern)->max.y;
+        const ClothMesh cloth = meshOf(doc, shapes, {.particleDistance = 1_cm});
+        const PanelMesh& mesh = cloth.panels[0];
+        Stitched found{.stitches = cloth.stitches.size(), .meshed = mesh.problem.empty() && watertight(mesh)};
+        found.across = static_cast<std::size_t>(std::ranges::count(mesh.creases, true, &CreaseLine::across));
+        for (const Stitch& stitch : cloth.stitches) {
+            found.reach = std::max(found.reach, top - mesh.points[stitch.pointA].y);
+            found.level = found.level && std::abs(mesh.points[stitch.pointA].y - mesh.points[stitch.pointB].y) < 1e-6 && stitch.pointA != stitch.pointB;
+        }
+        return found;
+    };
+    const Stitched none = stitched(8, 0), half = stitched(8, 4), toTheHip = stitched(8, 8), past = stitched(8, 14), all = stitched(8, 100), noHip = stitched(0, 5), noHipAll = stitched(0, 20);
+    std::printf("      stitched down: 4 of 8 cm reach %.2f (%zu stitches), 8: %.2f (%zu), 14: %.2f (%zu), all the way: %.2f (%zu); no hip line, 5 cm: %.2f (%zu)\n", half.reach, half.stitches,
+                toTheHip.reach, toTheHip.stitches, past.reach, past.stitches, all.reach, all.stitches, noHip.reach, noHip.stitches);
+    EXPECT((none.stitches == 0), "0 cm sews nothing");
+    EXPECT((std::abs(half.reach - 4.0) < 1e-6 && std::abs(toTheHip.reach - 8.0) < 1e-6), "short of the hip line the stitches end there; at it, at the hip line");
+    EXPECT((std::abs(past.reach - 14.0) < 1e-6 && std::abs(all.reach - 20.0) < 1e-6), "past the hip line they go on down the fold, and no further than the panel");
+    EXPECT((std::abs(noHip.reach - 5.0) < 1e-6 && std::abs(noHipAll.reach - 20.0) < 1e-6), "with no hip line too");
+    EXPECT((half.stitches < toTheHip.stitches && toTheHip.stitches < past.stitches && past.stitches < all.stitches), "the further down, the more stitches");
+    for (const Stitched& one : {half, toTheHip, past, all, noHip, noHipAll}) {
+        EXPECT((one.meshed && one.level), "each stitch sews a particle of a fold to the one as far down the line it is laid on");
+        EXPECT((one.across == 4), "and the arrangement still lays the panel folded along each fold once");
+    }
+}
+
+TEST_CASE("a pleat stitched down to its hip line is two creases bent at the hip line, stitched down from the pleated edge to the hip line: each particle of its fold is sewn to the one as far down the line it is laid on")
 {
     // 24 cm wide and 20 cm high, two pleats 3 cm deep fitted to 30 cm 8 cm down.
     Document doc;
     const PanelId panel = doc.add(Panel{.name = "skirt"});
     const OpRef<Rect> rect = doc.add(panel, Rect{.width = 24_cm, .height = 20_cm});
-    doc.add(panel, Pleats{.edge = rect.top(), .count = 2, .depth = 3_cm, .hipDown = 8_cm, .hipWidth = 30_cm, .stitched = true});
+    doc.add(panel, Pleats{.edge = rect.top(), .count = 2, .depth = 3_cm, .hipDown = 8_cm, .hipWidth = 30_cm, .stitchedDown = 8_cm});
     const Result shapes = evaluate(doc);
     REQUIRE(shapes.ok());
     const ClothMesh cloth = meshOf(doc, shapes, {.particleDistance = 1_cm});
@@ -504,7 +546,7 @@ TEST_CASE("a pleated panel cut, curved or shortened after its pleats is meshed w
     Document doc;
     const PanelId panel = doc.add(Panel{.name = "skirt"});
     const OpRef<Rect> rect = doc.add(panel, Rect{.width = 24_cm, .height = 20_cm});
-    doc.add(panel, Pleats{.edge = rect.top(), .count = 2, .depth = 3_cm, .hipDown = 8_cm, .hipWidth = 30_cm, .stitched = true});
+    doc.add(panel, Pleats{.edge = rect.top(), .count = 2, .depth = 3_cm, .hipDown = 8_cm, .hipWidth = 30_cm, .stitchedDown = 8_cm});
     const auto meshedWithItsFolds = [&] {
         const Result shapes = evaluate(doc);
         if (!shapes.ok()) return false;

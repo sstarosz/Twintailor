@@ -95,19 +95,6 @@ struct SetCutSide {
     std::expected<Done, std::string> apply(Document& doc, const Result& before) const;
 };
 
-// Whether pleats are stitched down from their edge to the hip line. A field of the layer that is no
-// number, as SetPleatKind's: SetField sets formulas only.
-struct SetPleatsStitched {
-    static constexpr std::string_view logName = "SetPleatsStitched";
-
-    OpRef<Pleats> layer;
-    bool stitched = false;
-
-    using Done = Nothing;
-    static constexpr ChangeRules rules() { return {}; }
-    std::expected<Done, std::string> apply(Document& doc, const Result& before) const;
-};
-
 // Which way knife pleats are turned, or that they are box pleats or inverted ones. Refused, with why,
 // where pleats of that kind do not fit.
 struct SetPleatKind {

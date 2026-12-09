@@ -1,7 +1,7 @@
 # 0077. A pleat is creases and stitches to the cloth
 
 **Date:** 9 December 2026, with the owner
-**Issues/PRs:** #369, #370 (changes [0064](0064-pleats-widen-a-panel-along-a-straight-edge.md)); changed by [0080](0080-stitching-pleats-down-is-a-choice.md): a pleat is stitched down only if asked
+**Issues/PRs:** #369, #370 (changes [0064](0064-pleats-widen-a-panel-along-a-straight-edge.md)); changed by [0080](0080-how-far-down-pleats-are-stitched.md): a pleat is stitched down as far as asked, not to the hip line
 
 ## Context
 
