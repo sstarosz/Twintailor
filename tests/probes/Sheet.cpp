@@ -5,6 +5,7 @@
 #include <cmath>
 #include <fstream>
 #include <sstream>
+#include <string_view>
 
 #include "twintailor/core/Math.h"
 
@@ -134,6 +135,41 @@ void chunk(std::string& file, const char* kind, const std::string& data) {
     fourBytes(file, crcOf(checked));
 }
 
+// A PNG of rows of bytes, as many a pixel as its kind of colour has (3: numbers of the palette, 2: red, green and blue).
+bool writePngOf(const std::filesystem::path& file, int width, int height, char kind, const std::string& palette, std::string_view bytes) {
+    std::string out("\x89PNG\r\n\x1a\n", 8);
+    std::string header;
+    fourBytes(header, static_cast<uint32_t>(width));
+    fourBytes(header, static_cast<uint32_t>(height));
+    header += '\x08', header += kind, header += std::string(3, '\0');
+    chunk(out, "IHDR", header);
+    if (!palette.empty()) chunk(out, "PLTE", palette);
+    // The rows, each after a byte that says it is as it is, kept as they are: zlib's "stored" blocks.
+    const std::size_t rowBytes = height > 0 ? bytes.size() / static_cast<std::size_t>(height) : 0;
+    std::string rows;
+    rows.reserve(bytes.size() + static_cast<std::size_t>(std::max(height, 0)));
+    for (int y = 0; y < height; ++y) {
+        rows.push_back('\0');
+        rows.append(bytes.substr(static_cast<std::size_t>(y) * rowBytes, rowBytes));
+    }
+    std::string packed("\x78\x01", 2);
+    uint32_t a = 1, b = 0;
+    for (const char c : rows) a = (a + static_cast<uint8_t>(c)) % 65521U, b = (b + a) % 65521U;
+    for (std::size_t from = 0; from < rows.size() || from == 0; from += 65535) {
+        const std::size_t count = std::min<std::size_t>(65535, rows.size() - from);
+        packed.push_back(from + count >= rows.size() ? '\x01' : '\x00');
+        packed.push_back(static_cast<char>(count & 0xFFU)), packed.push_back(static_cast<char>(count >> 8));
+        packed.push_back(static_cast<char>(~count & 0xFFU)), packed.push_back(static_cast<char>((~count >> 8) & 0xFFU));
+        packed.append(rows, from, count);
+    }
+    fourBytes(packed, (b << 16) | a);
+    chunk(out, "IDAT", packed);
+    chunk(out, "IEND", {});
+    std::ofstream to(file, std::ios::binary);
+    to.write(out.data(), static_cast<std::streamsize>(out.size()));
+    return static_cast<bool>(to);
+}
+
 // For a page: the text with what HTML reads as its own signs written out.
 std::string inHtml(const std::string& text) {
     std::string out;
@@ -164,7 +200,15 @@ std::optional<Sheet> readSheet(const std::filesystem::path& folder) {
     while (std::getline(in, line)) {
         std::vector<std::string> parts = partsOf(line);
         if (parts.size() < 2) continue;
-        SheetCase one{.label = parts[0], .picture = parts[1], .numbers = {}};
+        // The picture's part holds the 3D view's pictures after it: skirt.png|front=skirt-front.png|...
+        std::vector<std::string> pictures;
+        for (std::size_t from = 0, bar = 0; bar != std::string::npos; from = bar + 1) {
+            bar = parts[1].find('|', from);
+            pictures.push_back(parts[1].substr(from, bar == std::string::npos ? bar : bar - from));
+        }
+        SheetCase one{.label = parts[0], .picture = pictures[0], .views = {}, .numbers = {}};
+        for (std::size_t k = 1; k < pictures.size(); ++k)
+            if (const std::size_t equals = pictures[k].find('='); equals != std::string::npos) one.views.push_back({pictures[k].substr(0, equals), pictures[k].substr(equals + 1)});
         one.numbers.assign(parts.begin() + 2, parts.end());
         sheet.cases.push_back(std::move(one));
     }
@@ -172,13 +216,19 @@ std::optional<Sheet> readSheet(const std::filesystem::path& folder) {
 }
 
 // One run's side of a case on the page: its numbers and its picture.
-void cell(std::ostream& page, const Sheet& sheet, const SheetCase& one, const std::string& pictureAt) {
+void cell(std::ostream& page, const Sheet& sheet, const SheetCase& one, const std::filesystem::path& picturesAt) {
+    const auto at = [&](const std::string& file) { return inHtml((picturesAt / file).generic_string()); };
     page << "<td><div class=\"run\">" << inHtml(sheet.name) << "</div><table class=\"numbers\"><tr>";
     for (const std::string& column : sheet.columns) page << "<th>" << inHtml(column) << "</th>";
     page << "</tr><tr>";
     for (const std::string& number : one.numbers) page << "<td>" << inHtml(number) << "</td>";
     page << "</tr></table><div class=\"parts\"><span>from the front</span><span>from the back</span></div>"
-         << "<img src=\"" << inHtml(pictureAt) << "\" alt=\"" << inHtml(one.label) << "\"></td>";
+         << "<img src=\"" << at(one.picture) << "\" alt=\"" << inHtml(one.label) << "\">";
+    if (!one.views.empty()) page << "<div class=\"views\">";
+    for (const SheetView& view : one.views)
+        page << "<a href=\"" << at(view.file) << "\"><img src=\"" << at(view.file) << "\" alt=\"" << inHtml(view.name) << "\"><span>" << inHtml(view.name) << "</span></a>";
+    if (!one.views.empty()) page << "</div>";
+    page << "</td>";
 }
 
 } // namespace
@@ -207,41 +257,22 @@ Picture pictureOf(const sim::ClothMesh& mesh, const sim::Placement& start, const
 }
 
 bool writePng(const std::filesystem::path& file, const Picture& picture) {
-    std::string out("\x89PNG\r\n\x1a\n", 8);
-    std::string header;
-    fourBytes(header, static_cast<uint32_t>(picture.width));
-    fourBytes(header, static_cast<uint32_t>(picture.height));
-    header += std::string("\x08\x03\x00\x00\x00", 5);  // eight bits a pixel, each a number of the palette
-    chunk(out, "IHDR", header);
     std::string palette(static_cast<std::size_t>(backFrom + shades) * 3, '\0');
     const auto colour = [&](std::size_t at, std::array<uint8_t, 3> rgb, double lit) {
         for (std::size_t k = 0; k < 3; ++k) palette[at * 3 + k] = static_cast<char>(static_cast<uint8_t>(rgb[k] * lit));
     };
     colour(behind, behindRgb, 1.0), colour(lineColour, lineRgb, 1.0), colour(barColour, barRgb, 1.0);
     for (int k = 0; k < shades; ++k) colour(frontFrom + k, frontRgb, (k + 0.5) / shades), colour(backFrom + k, backRgb, (k + 0.5) / shades);
-    chunk(out, "PLTE", palette);
-    // The rows, each after a byte that says it is as it is, kept as they are: zlib's "stored" blocks.
-    std::string rows;
-    for (int y = 0; y < picture.height; ++y) {
-        rows.push_back('\0');
-        rows.append(reinterpret_cast<const char*>(picture.pixels.data()) + static_cast<std::size_t>(y) * static_cast<std::size_t>(picture.width), static_cast<std::size_t>(picture.width));
-    }
-    std::string packed("\x78\x01", 2);
-    uint32_t a = 1, b = 0;
-    for (const char c : rows) a = (a + static_cast<uint8_t>(c)) % 65521U, b = (b + a) % 65521U;
-    for (std::size_t from = 0; from < rows.size() || from == 0; from += 65535) {
-        const std::size_t count = std::min<std::size_t>(65535, rows.size() - from);
-        packed.push_back(from + count >= rows.size() ? '\x01' : '\x00');
-        packed.push_back(static_cast<char>(count & 0xFFU)), packed.push_back(static_cast<char>(count >> 8));
-        packed.push_back(static_cast<char>(~count & 0xFFU)), packed.push_back(static_cast<char>((~count >> 8) & 0xFFU));
-        packed.append(rows, from, count);
-    }
-    fourBytes(packed, (b << 16) | a);
-    chunk(out, "IDAT", packed);
-    chunk(out, "IEND", {});
-    std::ofstream to(file, std::ios::binary);
-    to.write(out.data(), static_cast<std::streamsize>(out.size()));
-    return static_cast<bool>(to);
+    // Eight bits a pixel, each a number of the palette.
+    return writePngOf(file, picture.width, picture.height, '\x03', palette, {reinterpret_cast<const char*>(picture.pixels.data()), picture.pixels.size()});
+}
+
+bool writePng(const std::filesystem::path& file, int width, int height, std::span<const uint8_t> pixels) {
+    std::string colours;
+    colours.reserve(pixels.size() / 4 * 3);
+    for (std::size_t k = 0; k + 3 < pixels.size(); k += 4) colours.append(reinterpret_cast<const char*>(pixels.data()) + k, 3);
+    // Eight bits each of red, green and blue.
+    return writePngOf(file, width, height, '\x02', {}, colours);
 }
 
 std::optional<std::string> write(const Sheet& sheet, const std::filesystem::path& folder, const std::optional<std::filesystem::path>& beside) {
@@ -256,6 +287,7 @@ std::optional<std::string> write(const Sheet& sheet, const std::filesystem::path
     text << '\n';
     for (const SheetCase& one : sheet.cases) {
         text << one.label << '\t' << one.picture;
+        for (const SheetView& view : one.views) text << '|' << view.name << '=' << view.file;
         for (const std::string& number : one.numbers) text << '\t' << number;
         text << '\n';
     }
@@ -267,15 +299,18 @@ std::optional<std::string> write(const Sheet& sheet, const std::filesystem::path
          << ".run{font-weight:bold;margin:2px 0}\n"
          << "table.numbers{border-collapse:collapse;font-size:13px;margin:2px 0 6px}table.numbers th,table.numbers td{border:1px solid #555;padding:2px 7px;text-align:right}\n"
          << ".parts{display:flex;width:" << 2 * viewSize << "px;font-size:12px;color:#aaa}.parts span{flex:1}\n"
-         << "img{display:block}\n</style></head><body>\n"
+         << "img{display:block}\n"
+         << ".views{display:flex;flex-wrap:wrap;gap:6px;width:" << 2 * viewSize << "px;margin-top:6px}.views a{color:#aaa;font-size:12px;text-decoration:none}.views img{width:" << viewSize - 3 << "px}\n"
+         << "</style></head><body>\n"
          << "<p>In each picture: the cloth from the front and from the back, its front yellow and its back blue; under them three cuts across it seen from above, "
-         << "the cloth's front downwards: near the top, in the middle, near the bottom. Each green bar is 10 cm long.</p>\n";
+         << "the cloth's front downwards: near the top, in the middle, near the bottom. Each green bar is 10 cm long. "
+         << "Under them, where the run had a graphics card: the case as the program's 3D view draws it; a click shows a picture in full.</p>\n";
     for (const SheetCase& one : sheet.cases) {
         page << "<h2>" << inHtml(one.label) << "</h2>\n<table class=\"case\"><tr>";
-        cell(page, sheet, one, one.picture);
+        cell(page, sheet, one, {});
         if (other) {
             const auto same = std::ranges::find(other->cases, one.label, &SheetCase::label);
-            if (same != other->cases.end()) cell(page, *other, *same, (std::filesystem::relative(*beside, folder) / same->picture).generic_string());
+            if (same != other->cases.end()) cell(page, *other, *same, std::filesystem::relative(*beside, folder));
             else page << "<td><div class=\"run\">" << inHtml(other->name) << "</div>This run has no such case.</td>";
         }
         page << "</tr></table>\n";

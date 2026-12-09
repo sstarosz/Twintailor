@@ -15,8 +15,12 @@
 //   twintailor_cloth_probe strips --sheet out/sheets/main --name main
 //   twintailor_cloth_probe strips --sheet out/sheets/mine --name "my change" --beside out/sheets/main
 //
+//   twintailor_cloth_probe 11 --sheet out/sheets/mine --view 30,20,0,0.3,2   also from 30 degrees round, the top 30 % of the cloth, twice as near
+//
 // A sheet is a folder with a picture of every case and a page, sheet.html, that shows them with their
 // numbers; with --beside, next to those of an earlier run, so that two builds are compared by eye (Sheet.h).
+// On a machine with a graphics card the sheet also has each case as the program's 3D view draws it, from the
+// front, the side and the back and near its top (Views.h); without one it says so and leaves them out.
 //
 // The table at the end has one line a case, the same in every build: built
 // from another branch too (its own checkout and build folder), two builds'
@@ -46,15 +50,19 @@
 #include "Avatar.h"
 #include "Helpers.h"
 #include "Sheet.h"
+#include "Views.h"
 #include "twintailor/core/Avatar.h"
 #include "twintailor/core/Document.h"
 #include "twintailor/core/Evaluate.h"
 #include "twintailor/core/File.h"
+#include "twintailor/core/SceneState.h"
+#include "twintailor/render/Renderer.h"
 #include "twintailor/session/Samples.h"
 #include "twintailor/sim/Body.h"
 #include "twintailor/sim/Cloth.h"
 #include "twintailor/sim/Layout.h"
 #include "twintailor/sim/Mesh.h"
+#include "twintailor/sim/ObjRead.h"
 
 using namespace twintailor;
 
@@ -79,19 +87,22 @@ struct Request {
     std::string sheet;  // a folder the pictures and the page of this run are written to, if named
     std::string name = "this build";  // what the sheet calls this run
     std::string beside;  // the sheet's folder of an earlier run, shown next to this one, if named
+    std::vector<probes::Looked> views = probes::usualViews();  // from where the sheet's pictures of the 3D view are taken
     std::size_t movers = 0;  // how many of the particles that moved most in the last step are listed
     std::string parameter;  // a parameter of the garment, by the name the window shows, given each of `values` in turn
     std::vector<std::optional<double>> values{std::nullopt};
 };
 
 // A garment to drape: its document, the body it is draped on, the panels its scene leaves out and those held
-// still where they are arranged, every particle pinned.
+// still where they are arranged, every particle pinned. The document's avatar is the body the 3D view's pictures
+// show, if `bodyShown`.
 struct Garment {
     std::string name;
     Document document;
     std::shared_ptr<const sim::Body> body;
     std::vector<PanelId> frozen;
     std::vector<PanelId> pinned;
+    bool bodyShown = true;
 };
 
 std::vector<double> numbersIn(std::string_view text) {
@@ -144,6 +155,9 @@ void printUse() {
         "  --sheet folder      write a picture of each case's last drape and a page, sheet.html, that shows them\n"
         "  --name text         what the sheet calls this run (this build)\n"
         "  --beside folder     the sheet of an earlier run, shown on the page next to this one\n"
+        "  --view yaw,pitch[,from,to[,closer]]  one more picture of the 3D view in the sheet: degrees round the\n"
+        "                      cloth and down on it, the part of its height shown, from its top (0) to its\n"
+        "                      bottom (1), and how many times nearer the camera stands than shows all of it\n"
         "  --set name=a,b      give the garment's parameter of that name each value, one case each\n"
         "  --movers N          list the N particles that moved most in the last step, and where they are\n",
         session::samples().size());
@@ -170,7 +184,16 @@ std::optional<Request> requestFrom(int argc, char** argv) {
         else if (arg == "--sheet") request.sheet = value();
         else if (arg == "--name") request.name = value();
         else if (arg == "--beside") request.beside = value();
-        else if (arg == "--set") {
+        else if (arg == "--view") {
+            const std::vector<double> numbers = numbersIn(value());
+            if (numbers.size() != 2 && numbers.size() != 4 && numbers.size() != 5) throw std::invalid_argument("--view needs yaw,pitch or yaw,pitch,from,to or yaw,pitch,from,to,closer, as in --view 30,20,0,0.3,2.");
+            probes::Looked looked{.name = "view-" + std::to_string(request.views.size() - probes::usualViews().size() + 1), .yaw = numbers[0], .pitch = numbers[1]};
+            if (numbers.size() >= 4) looked.from = numbers[2], looked.to = numbers[3];
+            if (numbers.size() == 5) looked.closer = numbers[4];
+            if (looked.closer <= 0.0) throw std::invalid_argument("--view's last number is how many times nearer the camera stands: more than 0, as in --view 30,20,0,0.3,2.");
+            if (looked.from < 0.0 || looked.to > 1.0 || looked.from >= looked.to) throw std::invalid_argument("--view shows a part of the cloth's height from its top (0) to its bottom (1), as in --view 30,20,0,0.3.");
+            request.views.push_back(std::move(looked));
+        } else if (arg == "--set") {
             const std::string_view named = value();
             const std::size_t equals = named.find('=');
             if (equals == std::string_view::npos) throw std::invalid_argument("--set needs name=value, as in --set hip_line=0,14.");
@@ -226,8 +249,14 @@ Document documentOf(const Strip& strip, PanelId& band) {
     return doc;
 }
 
-std::shared_ptr<const sim::Body> theProjectsAvatar() {
-    static const auto body = std::make_shared<const sim::Body>(project::avatar());
+// The project's avatar as a document holds it, read once.
+std::shared_ptr<const Avatar> theProjectsAvatar() {
+    static const auto avatar = std::make_shared<const Avatar>(Avatar{.name = "avatarV1.obj", .surface = sim::loadObj(project::avatarPath()).value()});
+    return avatar;
+}
+
+std::shared_ptr<const sim::Body> theProjectsBody() {
+    static const auto body = std::make_shared<const sim::Body>(sim::bodyFrom(theProjectsAvatar()->surface));
     return body;
 }
 
@@ -237,14 +266,16 @@ std::expected<Garment, std::string> garmentFrom(const std::string& named) {
         Document document = documentOf(*strip, band);
         sim::Body nothing;
         nothing.floor = sim::noGround;
-        return Garment{.name = std::string(strip->name), .document = std::move(document), .body = std::make_shared<const sim::Body>(nothing), .frozen = {}, .pinned = {band}};
+        return Garment{.name = std::string(strip->name), .document = std::move(document), .body = std::make_shared<const sim::Body>(nothing), .frozen = {}, .pinned = {band}, .bodyShown = false};
     }
     const bool number = !named.empty() && std::ranges::all_of(named, [](char c) { return c >= '0' && c <= '9'; });
     if (number) {
         const std::size_t n = std::stoul(named);
         if (n < 1 || n > session::samples().size()) return std::unexpected("There is no sample " + named + "; they are 1 to " + std::to_string(session::samples().size()) + ".");
         const session::Sample& sample = session::samples()[n - 1];
-        return Garment{.name = sample.name, .document = sample.build(), .body = theProjectsAvatar(), .frozen = {}, .pinned = {}};
+        Document document = sample.build();
+        if (!document.avatar()) document.setAvatar(theProjectsAvatar());
+        return Garment{.name = sample.name, .document = std::move(document), .body = theProjectsBody(), .frozen = {}, .pinned = {}, .bodyShown = true};
     }
     auto opened = open(named);
     if (const FileError* error = std::get_if<FileError>(&opened))
@@ -253,13 +284,16 @@ std::expected<Garment, std::string> garmentFrom(const std::string& named) {
     std::shared_ptr<const sim::Body> body;
     if (scene.state.bodyHidden) body = std::make_shared<const sim::Body>();
     else if (scene.document.avatar()) body = std::make_shared<const sim::Body>(sim::bodyFrom(scene.document.avatar()->surface));
-    else body = theProjectsAvatar();
+    else {
+        body = theProjectsBody();
+        scene.document.setAvatar(theProjectsAvatar());
+    }
     if (scene.state.groundOff) {
         sim::Body withoutGround = *body;
         withoutGround.floor = sim::noGround;
         body = std::make_shared<const sim::Body>(withoutGround);
     }
-    return Garment{.name = std::filesystem::path(named).filename().string(), .document = std::move(scene.document), .body = body, .frozen = scene.state.frozen, .pinned = {}};
+    return Garment{.name = std::filesystem::path(named).filename().string(), .document = std::move(scene.document), .body = body, .frozen = scene.state.frozen, .pinned = {}, .bodyShown = !scene.state.bodyHidden};
 }
 
 // How the cloth is at one moment.
@@ -398,10 +432,22 @@ struct Ending {
     std::string state;
     bool stopped = false;
     std::string picture;  // its file in the sheet's folder, if a sheet is written
+    std::vector<probes::SheetView> views;  // the 3D view's pictures of it there, if they could be drawn
 };
 
+// The cloth as it hangs, as a file would keep it: what a session opens to show it.
+SavedDrape savedDrapeOf(const sim::ClothMesh& mesh, const sim::Cloth& cloth) {
+    SavedDrape drape{.time = cloth.time(), .sewing = false, .panels = {}};
+    for (std::size_t p = 0; p < mesh.panels.size(); ++p) {
+        const sim::PanelMesh& panel = mesh.panels[p];
+        drape.panels.push_back({.panel = panel.panel, .anchor = panel.anchor, .flat = panel.points, .at = cloth.positions()[p], .triangles = panel.triangles, .draped = true});
+    }
+    return drape;
+}
+
 // One garment at one particle distance, thickness and value of the parameter that is set, for as long as asked or the budget allows.
-Ending drape(const Request& request, Garment garment, std::optional<double> particles, std::optional<double> thickness, std::optional<double> value, Csv& csv) {
+// With a renderer, the sheet also gets the case as the 3D view draws it.
+Ending drape(const Request& request, Garment garment, std::optional<double> particles, std::optional<double> thickness, std::optional<double> value, Csv& csv, render::Renderer* renderer) {
     std::string label = garment.name;
     if (value) {
         const std::vector<Param> all = garment.document.parameters();
@@ -501,8 +547,16 @@ Ending drape(const Request& request, Garment garment, std::optional<double> part
         if (!probes::writePng(std::filesystem::path(request.sheet) / picture, probes::pictureOf(mesh, asArranged, cloth.positions())))
             throw std::invalid_argument(request.sheet + " cannot be written to; name a folder you can write to, such as one under out/.");
     }
+    std::vector<probes::SheetView> views;
+    if (!request.sheet.empty() && renderer) {
+        SceneState state{.frozen = garment.frozen, .hidden = {}, .hiddenSeams = {}, .bodyHidden = !garment.bodyShown, .bodySeeThrough = false, .groundOff = garment.body->floor == sim::noGround,
+                         .drape = savedDrapeOf(mesh, cloth)};
+        std::expected<std::vector<probes::SheetView>, std::string> drawn = probes::writeViews(*renderer, garment.document, std::move(state), request.views, request.sheet, file);
+        if (drawn) views = std::move(*drawn);
+        else std::printf("%s: %s\n", label.c_str(), drawn.error().c_str());
+    }
     return {.label = label, .average = average, .slowest = slowest, .fastest = cloth.fastest(), .look = look, .arrangedCrossings = arranged.crossings, .state = stateOf(cloth), .stopped = stopped,
-            .picture = picture};
+            .picture = picture, .views = std::move(views)};
 }
 
 // One line a case, the same in every build, so that two builds' tables can be laid side by side. "folded %" is
@@ -531,6 +585,7 @@ probes::Sheet sheetOf(const Request& request, const std::vector<Ending>& endings
     for (const Ending& ending : endings)
         sheet.cases.push_back({.label = ending.label,
                                .picture = ending.picture,
+                               .views = ending.views,
                                .numbers = {number("%.1f", ending.average), number("%.2f", ending.fastest), request.crossings ? std::to_string(ending.look.crossings) : "-",
                                            request.crossings ? std::to_string(ending.arrangedCrossings) : "-", std::to_string(ending.look.inBody), number("%.2f", ending.look.widestStitch),
                                            number("%.1f%%", 100.0 * ending.look.stretch), inWords(ending.look.folded), ending.state + (ending.stopped ? ", stopped: over the budget" : "")}});
@@ -555,6 +610,13 @@ int main(int argc, char** argv) {
             }
             csv.out << "case,cloth seconds,ms a step,worst ms,fastest cm/s,crossings,in body,deepest cm,widest stitch cm,lowest cm,highest cm,stretch %,state\n";
         }
+        // The 3D view's pictures need a graphics card; a sheet without them is still a sheet.
+        std::unique_ptr<render::Renderer> renderer;
+        if (!request->sheet.empty()) {
+            std::expected<std::unique_ptr<render::Renderer>, std::string> made = render::Renderer::create({});
+            if (made) renderer = std::move(*made);
+            else std::printf("The 3D view's pictures are left out of the sheet: %s\n", made.error().c_str());
+        }
         std::vector<Ending> endings;
         for (const std::string& named : request->garments) {
             const std::expected<Garment, std::string> garment = garmentFrom(named);
@@ -564,7 +626,7 @@ int main(int argc, char** argv) {
             }
             for (const std::optional<double> particles : request->particles)
                 for (const std::optional<double> thickness : request->thickness)
-                    for (const std::optional<double> value : request->values) endings.push_back(drape(*request, *garment, particles, thickness, value, csv));
+                    for (const std::optional<double> value : request->values) endings.push_back(drape(*request, *garment, particles, thickness, value, csv, renderer.get()));
         }
         printEndings(endings, request->crossings);
         if (!request->sheet.empty()) {
@@ -574,6 +636,7 @@ int main(int argc, char** argv) {
                 return 2;
             }
             std::printf("\nThe sheet: %s\n", (std::filesystem::absolute(request->sheet) / "sheet.html").string().c_str());
+            if (renderer) std::printf("The 3D view's pictures of each case are in it and beside it, %zu a case.\n", request->views.size());
         }
         return 0;
     } catch (const std::exception& e) {
