@@ -95,7 +95,7 @@ struct SetCutSide {
     std::expected<Done, std::string> apply(Document& doc, const Result& before) const;
 };
 
-// Which way knife pleats are turned, or that they are box pleats. Refused, with why,
+// Which way knife pleats are turned, or that they are box pleats or inverted ones. Refused, with why,
 // where pleats of that kind do not fit.
 struct SetPleatKind {
     static constexpr std::string_view logName = "SetPleatKind";

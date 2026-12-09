@@ -664,6 +664,8 @@ Problem pleat(Pattern& pattern, std::size_t index, int count, double depth, doub
     const Vec2 along = normalized(end - start);
     const Vec2 inward = leftOf(along);  // a counter-clockwise outline has its inside on the left
 
+    const bool inverted = kind == Pleats::Kind::InvertedBox;
+    const bool box = kind == Pleats::Kind::Box || inverted;
     // Where each knife pleat's cloth goes in, along the edge as it is; a box pleat is two.
     struct Insert {
         double at = 0.0;
@@ -675,9 +677,11 @@ Problem pleat(Pattern& pattern, std::size_t index, int count, double depth, doub
         const double room = shows / count;
         for (int i = 0; i < count; ++i) {
             const double place = room * (i + 0.5);
-            if (kind == Pleats::Kind::Box) {
-                inserts.push_back({place - deep, false});
-                inserts.push_back({place + deep, true});
+            if (box) {
+                // A box's two folds are laid away from it, over the cloth beside it; an inverted box's towards
+                // it, so the cloth beside it lies over them.
+                inserts.push_back({place - deep, inverted});
+                inserts.push_back({place + deep, !inverted});
             } else {
                 inserts.push_back({place, kind == Pleats::Kind::TowardsEnd});
             }
@@ -697,13 +701,14 @@ Problem pleat(Pattern& pattern, std::size_t index, int count, double depth, doub
     // they are, rounded inwards to a millimetre: finding them by trying is slow, and for box pleats with
     // a hip line they can be a millimetre or two apart.
     const auto depthsThatFit = [&]() -> std::string {
-        const bool box = kind == Pleats::Kind::Box;
         double least = leastDepth, most = std::numeric_limits<double>::infinity();
         if (box) most = (width / count - leastShowing) / 2.0;  // a box's two folds and the cloth between boxes
+        if (inverted) most = std::min(most, width / count / 4.0);  // the cloth in front covers the folds of both its sides
         if (hip) {
             const double lost = (hipWidth - width) / (2.0 * folds);  // how much shallower each is at the hip line
             least = std::max(least, lost + (box ? leastShowing / 2.0 : 0.01));
             if (box) most = std::min(most, lost + (hipWidth / count - leastShowing) / 2.0);
+            if (inverted) most = std::min(most, lost + hipWidth / count / 4.0);
         }
         least = std::ceil(least * 10.0 - 1e-9) / 10.0;
         most = std::floor(most * 10.0 + 1e-9) / 10.0;
@@ -712,13 +717,18 @@ Problem pleat(Pattern& pattern, std::size_t index, int count, double depth, doub
         if (least == most) return std::format("make them {:g} cm deep", least);
         return std::format("make them {:g} to {:g} cm deep", least, most);
     };
-    if (kind == Pleats::Kind::Box && 2.0 * depth >= width / count)
+    if (box && 2.0 * depth >= width / count)
         return "the boxes are wider than the room each pleat has: " + depthsThatFit();
+    // The cloth in front of two inverted boxes has the folds of both under it, each as deep as its pleat.
+    if (inverted && 4.0 * depth > width / count + tolerance)
+        return "the folds of two neighbours would lie on each other under the cloth between them: " + depthsThatFit();
     if (hip && hipWidth <= tolerance) return "give the width at the hip line, as wide as the panel is to be there with its pleats folded";
     if (hip && hipDepth <= tolerance)
         return std::format("the width at the hip line is more than the cloth: make it less than {:g} cm, or {}", cloth, depthsThatFit());
-    if (hip && kind == Pleats::Kind::Box && 2.0 * hipDepth >= hipWidth / count)
+    if (hip && box && 2.0 * hipDepth >= hipWidth / count)
         return "at the hip line the boxes are wider than the room each pleat has: make the width at the hip larger, or " + depthsThatFit();
+    if (hip && inverted && 4.0 * hipDepth > hipWidth / count + tolerance)
+        return "at the hip line the folds of two neighbours would lie on each other: make the width at the hip larger, or " + depthsThatFit();
     const std::vector<Insert> atTheHip = hip ? spread(hipWidth, hipDepth) : inserts;
     if (depth < leastDepth - tolerance) return std::format("a pleat is at least {:g} cm deep: {}", leastDepth, depthsThatFit());
     const auto narrowest = [](const std::vector<Insert>& folds) {
@@ -728,10 +738,10 @@ Problem pleat(Pattern& pattern, std::size_t index, int count, double depth, doub
     };
     if (const double shows = narrowest(inserts); shows < leastShowing - tolerance)
         return std::format("only {:.2g} cm of cloth shows between two folds, and at least {:g} cm must: {}", shows, leastShowing,
-                           kind == Pleats::Kind::Box ? depthsThatFit() : "make the pleats fewer");
+                           box ? depthsThatFit() : "make the pleats fewer");
     if (const double shows = narrowest(atTheHip); hip && shows < leastShowing - tolerance)
         return std::format("at the hip line only {:.2g} cm of cloth shows between two folds, and at least {:g} cm must: make the width at the hip larger, or {}",
-                           shows, leastShowing, kind == Pleats::Kind::Box ? depthsThatFit() : "the pleats fewer");
+                           shows, leastShowing, box ? depthsThatFit() : "the pleats fewer");
 
     // Each pleat's line runs across the panel to a straight side parallel to the edge, and no other edge
     // crosses it: then what lies past it can move along the edge and the outline stays as it was, only wider.

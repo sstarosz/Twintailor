@@ -616,12 +616,13 @@ void AttributeEditor::rebuildLayers(const Document& doc, const Result& shapes) {
                     grid->addWidget(new QLabel("Kind", box), line, 0);
                     auto* kind = new QComboBox(box);
                     kind->setObjectName("pleatKind");
-                    kind->addItems({"knife, towards the end", "knife, towards the start", "box"});
+                    kind->addItems({"knife, towards the end", "knife, towards the start", "box", "inverted box"});
                     kind->setCurrentIndex(static_cast<int>(pleats->kind));
                     takeWheelOnlyWithFocus(*kind);
                     fitItsPlace(*kind);
                     kind->setToolTip("Knife pleats are all laid one way along the edge: towards its end or its start.\n"
-                                     "A box pleat is two knife pleats laid away from each other, with a box between them.");
+                                     "A box pleat is two knife pleats laid away from each other, with a box between them.\n"
+                                     "An inverted box pleat is two laid towards each other: the box lies behind, the wide cloth in front.");
                     connect(kind, &QComboBox::activated, this, [this, op](int chosen) { chooseFromDocument(); emit pleatKindChosen(op, static_cast<Pleats::Kind>(chosen)); });
                     grid->addWidget(kind, line++, 1);
                 }

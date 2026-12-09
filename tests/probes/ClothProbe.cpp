@@ -123,15 +123,17 @@ struct Strip {
     std::string_view name;
     Made made = Made::ByPleats;
     bool box = false;
+    bool inverted = false;  // a box pleat's two folds laid towards each other
 };
 
 // Pleated cloth with nothing else in the way: a strip 36 cm wide when pleated and 40 cm long, of six knife pleats
-// 3 cm deep or six box pleats 2 cm deep, sewn to a band that is held still in the air, with no body and no ground. A fold that goes wrong here is
+// 3 cm deep, six box pleats 2 cm deep or six inverted box pleats 1 cm deep (their folds laid towards each other, 4 cm of cloth in front between two), sewn to a band that is held still in the air, with no body and no ground. A fold that goes wrong here is
 // the fold's own fault. `ByPleats` is the Pleats layer; `ByCreases` is a plain rectangle as wide as the cloth of
 // the pleats makes it, with a Crease of 180 degrees along every fold line.
 constexpr std::array strips{
     Strip{.name = "strip-pleats-knife", .made = Strip::Made::ByPleats, .box = false},
     Strip{.name = "strip-pleats-box", .made = Strip::Made::ByPleats, .box = true},
+    Strip{.name = "strip-pleats-inverted-box", .made = Strip::Made::ByPleats, .box = true, .inverted = true},
     Strip{.name = "strip-creases-knife", .made = Strip::Made::ByCreases, .box = false},
     Strip{.name = "strip-creases-box", .made = Strip::Made::ByCreases, .box = true},
 };
@@ -214,7 +216,7 @@ std::optional<Request> requestFrom(int argc, char** argv) {
 
 Document documentOf(const Strip& strip, PanelId& band) {
     constexpr double pleated = 36.0, length = 40.0, bandHeight = 3.0, hangsAt = 150.0;
-    const double depth = strip.box ? 2.0 : 3.0;
+    const double depth = strip.inverted ? 1.0 : strip.box ? 2.0 : 3.0;
     constexpr int count = 6;
     Document doc;
     band = doc.add(Panel{.name = "band"});
@@ -242,7 +244,7 @@ Document documentOf(const Strip& strip, PanelId& band) {
             }
         }
     } else {
-        doc.add(cloth, Pleats{.edge = rect.top(), .count = Expr(count), .depth = Expr(depth), .kind = strip.box ? Pleats::Kind::Box : Pleats::Kind::TowardsEnd});
+        doc.add(cloth, Pleats{.edge = rect.top(), .count = Expr(count), .depth = Expr(depth), .kind = strip.inverted ? Pleats::Kind::InvertedBox : strip.box ? Pleats::Kind::Box : Pleats::Kind::TowardsEnd});
     }
     doc.arrange(cloth, Arrangement{.placed = true, .at = {0, hangsAt - bandHeight / 2.0 - length / 2.0, 0}});
     doc.add(Seam::between({band, bandRect.bottom()}, {cloth, rect.top()}));

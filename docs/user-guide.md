@@ -170,7 +170,11 @@ length. With no edge selected, Measure is the tape for the body (above).
 - **Pleats**: the Pleats tool (Draft tab) takes a straight edge, as a skirt's top. A click
   spreads pleats evenly along it, about one every 4 cm, and a card by the edge sets them: how many,
   how deep (each pleat hides twice its depth of cloth), and which way they turn, an arrow for knife
-  pleats laid each way along the edge, or Box. The numbers are typed or pulled sideways. Enter, the
+  pleats laid each way along the edge, Box, or Inverted. A box pleat is two knife pleats laid away from
+  each other: a box twice the depth wide stands in front, sewn to the band, and the cloth between two boxes
+  lies behind. An inverted box pleat is the same two laid towards each other: the box lies behind and the
+  cloth between two boxes is in front, so the part in front is the wide one when the pleats are shallow.
+  The numbers are typed or pulled sideways. Enter, the
   tick or a click elsewhere keeps them, Escape or the cross takes them back, all as one undo step.
   The panel widens by what the pleats hide, and keeps its edges' names: a skirt front 33 cm wide with
   12 pleats 3 cm deep is 105 cm of cloth. The table shades the cloth each pleat hides darker, so

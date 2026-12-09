@@ -109,7 +109,7 @@ bool setExtras(OpData& data, const std::vector<long long>& values) {
         set->keeping = static_cast<SetLength::Keeping>(values[0]);
     }
     if (Pleats* pleats = std::get_if<Pleats>(&data)) {
-        if (values[0] < 0 || values[0] > static_cast<long long>(Pleats::Kind::Box)) return false;  // not a kind of pleat we know
+        if (values[0] < 0 || values[0] > static_cast<long long>(Pleats::Kind::InvertedBox)) return false;  // not a kind of pleat we know
         pleats->kind = static_cast<Pleats::Kind>(values[0]);
     }
     return true;

@@ -1736,6 +1736,49 @@ TEST_CASE("a box pleat is two knife pleats laid away from each other, with a box
     EXPECT_NEAR((length(linesOf(skirt.pleats[1]).fold[0] - linesOf(skirt.pleats[0]).fold[0])), (4.0), "the box is twice the depth wide");
 }
 
+TEST_CASE("an inverted box pleat is two knife pleats laid towards each other: the box between them lies behind, as much cloth and in the same places as a box pleat")
+{
+    Document doc;
+    const PanelId panel = doc.add(Panel{.name = "skirt"});
+    const OpRef<Rect> rect = doc.add(panel, Rect{.width = 24_cm, .height = 20_cm});
+    const OpRef<Pleats> pleats = doc.add(panel, Pleats{.edge = rect.top(), .count = 2, .depth = 2_cm, .kind = Pleats::Kind::Box});
+    const Pattern box = evaluate(doc)[panel];
+    doc.set(pleats, &Pleats::kind, Pleats::Kind::InvertedBox);
+    const Result result = evaluate(doc);
+    REQUIRE(result.ok());
+    const Pattern& skirt = result[panel];
+    EXPECT_NEAR((skirt.length(rect.top())), (40.0), "each takes four times its depth, as a box does");
+    REQUIRE((skirt.pleats.size() == 4 && box.pleats.size() == 4));
+    EXPECT((skirt.pleats[0].foldAtStart && !skirt.pleats[1].foldAtStart), "the two sides fold towards the box");
+    bool samePlaces = true;
+    for (std::size_t k = 0; k < 4; ++k) samePlaces = samePlaces && length(skirt.pleats[k].start - box.pleats[k].start) < 1e-9 && length(skirt.pleats[k].end - box.pleats[k].end) < 1e-9;
+    EXPECT(samePlaces, "the cloth goes in where a box pleat's does");
+    // Folded, a fold lies on the line it is laid on: the two of a box are then 4 cm apart, the box between them.
+    EXPECT_NEAR((length(linesOf(skirt.pleats[1]).laidOn[0] - linesOf(skirt.pleats[0]).laidOn[0])), (4.0), "the box behind is twice the depth wide");
+    EXPECT_NEAR((length(linesOf(skirt.pleats[1]).fold[0] - linesOf(skirt.pleats[0]).fold[0])), (12.0), "its folds, flat, are the box and the cloth of both pleats apart");
+}
+
+TEST_CASE("inverted box pleats so deep that the folds of two neighbours would lie on each other are a problem that says which depths fit")
+{
+    // 12 cm for each pleat: the cloth in front of two boxes covers a fold from each side, so 3 cm is the deepest.
+    Document doc;
+    const PanelId panel = doc.add(Panel{.name = "skirt"});
+    const OpRef<Rect> rect = doc.add(panel, Rect{.width = 24_cm, .height = 20_cm});
+    const OpRef<Pleats> pleats = doc.add(panel, Pleats{.edge = rect.top(), .count = 2, .depth = 3_cm, .kind = Pleats::Kind::InvertedBox});
+    const auto problem = [&] {
+        const Result result = evaluate(doc);
+        for (const Error& error : result.errors)
+            if (error.where == decltype(error.where)(pleats)) return error.message;
+        return std::string();
+    };
+    EXPECT((problem().empty()), "3 cm deep, the folds of two neighbours just meet");
+    doc.set(pleats, &Pleats::depth, 3.5_cm);
+    EXPECT((problem().find("the folds of two neighbours would lie on each other") != std::string::npos), "3.5 cm deep they would overlap");
+    EXPECT((problem().find("make them 0.5 to 3 cm deep") != std::string::npos), "and the problem says 0.5 to 3 cm fit");
+    doc.set(pleats, &Pleats::kind, Pleats::Kind::Box);
+    EXPECT((problem().empty()), "a box pleat that deep fits: its folds lie under the box");
+}
+
 TEST_CASE("a seam sews a pleated edge as it is folded: only what shows")
 {
     Document doc;
