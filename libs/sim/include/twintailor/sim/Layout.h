@@ -13,6 +13,7 @@
 
 #include "twintailor/core/Document.h"
 #include "twintailor/core/Math.h"
+#include "twintailor/sim/Body.h"
 
 namespace twintailor {
 struct Pattern;
@@ -109,6 +110,9 @@ struct Moved {
 // Every particle where its panel's arrangement puts it: the panel is bent by
 // its wrap, rolled, tilted and turned about its anchor, and its anchor put at
 // the arrangement's place.
-Placement arranged(const Document& doc, const ClothMesh& cloth);
+// A wrapped panel with pleats is laid round `body`: each height with its folds shut where that goes round
+// the body there, and opened as far as it takes where the body is wider, never wider than its cloth nor
+// narrower than a height above it. With no body every fold is laid shut.
+Placement arranged(const Document& doc, const ClothMesh& cloth, const Body& body = {});
 
 } // namespace twintailor::sim

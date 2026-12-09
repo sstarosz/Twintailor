@@ -410,7 +410,7 @@ void Session::followShapes(bool now) {
     const bool remeshed = mesher.remesh(editor_, now || drapeBack.has_value());
     if (std::optional<std::string> failed = mesher.takeProblem()) state_->toTell = std::move(failed);
     // Where its particles are arranged is worked out again only when the mesh or a placement changed.
-    if (mesher.arrange(document(), remeshed)) ++state_->sceneVersion;
+    if (mesher.arrange(document(), state_->bodyForCloth(), remeshed)) ++state_->sceneVersion;
     const std::vector<Placed>& placed = mesher.places();
     Simulation& simulation = *state_->simulation;
 
@@ -599,7 +599,7 @@ bool Session::open(Document document, SceneState state) {
         hang(*drape);
     } else {
         state_->mesher.remesh(editor_, true);
-        state_->mesher.arrange(editor_.document(), true);
+        state_->mesher.arrange(editor_.document(), state_->bodyForCloth(), true);
     }
     markSaved();
     ++state_->sceneVersion;
@@ -634,7 +634,7 @@ SceneState Session::state() const {
 void Session::hang(const SavedDrape& drape) {
     ClothMesher& mesher = state_->mesher;
     mesher.make(editor_);
-    mesher.arrange(document(), true);
+    mesher.arrange(document(), state_->bodyForCloth(), true);
     const std::shared_ptr<const sim::ClothMesh>& mesh = mesher.mesh();
 
     sim::ClothMesh then;

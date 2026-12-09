@@ -10,6 +10,7 @@
 #include <span>
 #include <vector>
 
+#include "twintailor/sim/Body.h"
 #include "twintailor/sim/Mesh.h"
 
 namespace twintailor::sim {
@@ -20,7 +21,9 @@ Vec2 onTable(const Panel& panel, Vec2 own);
 
 // A position for each of the mesh's points: the panel flat about its anchor, folded along the creases
 // that run across it, bent by the wrap, rolled, tilted, turned and put at the arrangement's place.
-std::vector<Vec3> arrangedPanel(const Arrangement& in, const PanelMesh& flat);
+// A wrapped panel whose folds are all pressed right back has each height opened as far as it takes to go
+// round `body` there; with no body it is laid shut.
+std::vector<Vec3> arrangedPanel(const Arrangement& in, const PanelMesh& flat, const Body& body = {});
 
 // A flat point of a panel with creases as the panel is laid with them folded: the cloth on the far side of
 // each crease that runs across the panel, as seen from `root` (the panel's anchor), turned about it by its

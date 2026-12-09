@@ -368,7 +368,159 @@ Vec3 Motion::turned(Vec3 direction) const { return Orientation(after).applied(Or
 
 Vec3 Motion::operator()(Vec3 point) const { return turned(point - before.at) + after.at; }
 
-std::vector<Vec3> arrangedPanel(const Arrangement& in, const PanelMesh& flat) {
+namespace {
+
+// A wrapped panel with pleats pressed shut, opened to go round a body: how far each height's folds are
+// turned, and how wide and about where that leaves it.
+struct Fitted {
+    double lowest = 0.0, step = 1.0;
+    std::vector<double> turned;  // degrees, 180: shut
+    std::vector<Row> rows;
+    double shutAxis = 0.0;  // how far behind its front the panel's upright axis is with every fold shut
+
+    double place(double y) const { return std::clamp((y - lowest) / step, 0.0, static_cast<double>(rows.size() - 1)); }
+    double turnedAt(double y) const {
+        const double at = place(y);
+        const std::size_t below = std::min(static_cast<std::size_t>(at), rows.size() - 2);
+        return turned[below] + (turned[below + 1] - turned[below]) * (at - static_cast<double>(below));
+    }
+    Row rowAt(double y) const {
+        const double at = place(y);
+        const std::size_t below = std::min(static_cast<std::size_t>(at), rows.size() - 2);
+        const double up = at - static_cast<double>(below);
+        return {rows[below].middle + (rows[below + 1].middle - rows[below].middle) * up, rows[below].width + (rows[below + 1].width - rows[below].width) * up};
+    }
+};
+
+// The creases that run across, each turned `degrees` the way it turns.
+void turnAll(std::span<CreaseLine> creases, double degrees) {
+    for (CreaseLine& crease : creases) crease.angle = crease.endAngle = std::copysign(degrees, std::abs(crease.angle) > std::abs(crease.endAngle) ? crease.angle : crease.endAngle);
+}
+
+// A height of a panel laid with its folds part open, seen from above. Folds that all turn as far lay the
+// cloth as stairs, each pleat a step down: the height is measured along the line from its one end to the
+// other, about which it is a row of teeth, and across it. The layers are laid with no gap between them, so
+// that a height with its folds shut is as wide as the panel laid shut is.
+struct Toothed {
+    Vec3 low;
+    double alongX = 1.0, alongZ = 0.0, wide = 0.0;
+    Toothed(std::span<const CreaseLine> creases, const PanelMesh& flat, const Bounds& box, double y) : low(laidAlongCreases(creases, flat.anchor, {box.min.x, y}, 0.0)) {
+        const Vec3 high = laidAlongCreases(creases, flat.anchor, {box.max.x, y}, 0.0);
+        wide = std::hypot(high.x - low.x, high.z - low.z);
+        if (wide > 1e-9) alongX = (high.x - low.x) / wide, alongZ = (high.z - low.z) / wide;
+    }
+    // How far along the height a laid point is, and how far in front of it.
+    Vec2 of(Vec3 laid) const { return {(laid.x - low.x) * alongX + (laid.z - low.z) * alongZ, (laid.z - low.z) * alongX - (laid.x - low.x) * alongZ}; }
+};
+
+// Each height of a wrapped panel whose folds are all pressed right back, laid as wide as the body is there:
+// its folds shut where the panel folded goes round the body, and opened, all of a height alike, as far as
+// it takes to go round it with `clear` to spare, the cloth folded under the panel included. A height is
+// never laid narrower than one above it, as a skirt hangs from the hips, nor wider than its cloth, and one
+// above a much wider height opens early, so that the cloth leans out gently. The body
+// is measured from the upright axis the panel is wrapped round with its folds shut, out to where it ends;
+// a height whose axis is outside the body, as between the legs, is laid as the heights above it.
+std::optional<Fitted> fittedTo(const Body& body, const Arrangement& in, const PanelMesh& flat, const Bounds& box, double anchorHeight) {
+    constexpr double clear = 1.0;      // cm between the body and the cloth nearest it
+    constexpr double measured = 0.25;  // cm between the places the body is looked for along a ray
+    const double wrap = radians(in.wrap);
+    const double tall = box.max.y - box.min.y;
+    if (!body.field || std::abs(wrap) < 1e-6 || tall < 1e-6) return std::nullopt;
+    std::vector<CreaseLine> creases(flat.creases.begin(), flat.creases.end());
+    struct Across {
+        double wide, deepest;  // from side to side, and how far under the panel its cloth reaches
+    };
+    const auto across = [&](double degrees, double y) {
+        turnAll(creases, degrees);
+        const Toothed teeth(creases, flat, box, y);
+        double deepest = 0.0;
+        constexpr int places = 96;
+        for (int k = 0; k <= places; ++k) deepest = std::max(deepest, -teeth.of(laidAlongCreases(creases, flat.anchor, {box.min.x + (box.max.x - box.min.x) * k / places, y}, 0.0)).y);
+        return Across{teeth.wide, deepest};
+    };
+    Fitted fitted;
+    const auto count = static_cast<std::size_t>(std::clamp(tall / rowEvery, 1.0, 400.0)) + 1;
+    fitted.lowest = box.min.y, fitted.step = tall / static_cast<double>(count - 1);
+    const auto heightOf = [&](std::size_t k) { return std::clamp(box.min.y + fitted.step * static_cast<double>(k), box.min.y + 1e-7, box.max.y - 1e-7); };
+    double shutWidest = 0.0;
+    for (std::size_t k = 0; k < count; ++k) {
+        const Across shut = across(180.0, heightOf(k));
+        shutWidest = std::max(shutWidest, shut.wide);
+    }
+    if (shutWidest < 1e-6) return std::nullopt;
+    fitted.shutAxis = shutWidest / wrap;
+    const Orientation orientation(in);
+    const double flatWide = box.max.x - box.min.x;
+    const double furthest = flatWide / std::abs(wrap);
+    // How far from the axis the body reaches at a height, the furthest of the ways the panel goes round it.
+    const auto bodyRound = [&](double y) {
+        const Vec3 axis = orientation.applied({0.0, y - anchorHeight, -fitted.shutAxis}) + in.at;
+        if (distanceTo(body, axis) > 0.0) return 0.0;
+        double reach = 0.0;
+        constexpr int ways = 36;
+        for (int w = 0; w <= ways; ++w) {
+            const double angle = wrap * (static_cast<double>(w) / ways - 0.5);
+            const Vec3 way = orientation.applied(Vec3{std::sin(angle), 0.0, std::cos(angle)} * (wrap > 0.0 ? 1.0 : -1.0));
+            double out = 0.0;
+            while (out < furthest && distanceTo(body, axis + way * out) <= 0.0) out += measured;
+            reach = std::max(reach, out);
+        }
+        return reach;
+    };
+    // A height with its folds turned as far as leaves it `wanted` wide, between shut and its cloth laid open.
+    struct Opened {
+        double degrees;
+        Across across;
+    };
+    const auto opened = [&](double y, double wanted) {
+        const Across shut = across(180.0, y);
+        if (std::min(wanted, flatWide) <= shut.wide + 1e-6) return Opened{180.0, shut};
+        double open = 0.0, closed = 180.0;  // degrees: wider than wanted, narrower
+        for (int halving = 0; halving < 24; ++halving) {
+            const double middle = (open + closed) / 2.0;
+            (across(middle, y).wide > wanted ? open : closed) = middle;
+        }
+        return Opened{(open + closed) / 2.0, across((open + closed) / 2.0, y)};
+    };
+    // From the highest in space down, so that a height is as wide as those above it.
+    const bool upIsUp = orientation.applied({0.0, 1.0, 0.0}).y >= 0.0;
+    fitted.turned.assign(count, 180.0);
+    fitted.rows.resize(count);
+    double widestAbove = 0.0;
+    for (std::size_t n = 0; n < count; ++n) {
+        const std::size_t k = upIsUp ? count - 1 - n : n;
+        const double y = heightOf(k);
+        const double reach = bodyRound(y);
+        const Across shut = across(180.0, y);
+        Opened laid{180.0, shut};
+        // The cloth folded under the panel reaches a different depth with every turn of the folds: a few rounds settle it.
+        for (int round = 0; round < 4; ++round) {
+            const double needed = reach > 0.0 ? (reach + clear + laid.across.deepest) * std::abs(wrap) : 0.0;
+            laid = opened(y, std::max(needed, widestAbove));
+            if (laid.degrees >= 180.0) break;
+        }
+        widestAbove = std::max(widestAbove, laid.across.wide);
+        fitted.turned[k] = laid.degrees;
+        fitted.rows[k] = {laid.across.wide / 2.0, laid.across.wide};
+    }
+    // From the lowest up: a height under which the panel is much wider opens before the body asks it to, so
+    // that the cloth leans out no more than `leans` and is not stretched from one height to the next.
+    constexpr double leans = 0.5;  // cm further from the axis for each cm of height
+    for (std::size_t n = 1; n < count; ++n) {
+        const std::size_t k = upIsUp ? n : count - 1 - n, below = upIsUp ? n - 1 : count - n;
+        const double least = fitted.rows[below].width - leans * std::abs(wrap) * fitted.step;
+        if (fitted.rows[k].width >= least - 1e-6) continue;
+        const Opened laid = opened(heightOf(k), least);
+        fitted.turned[k] = laid.degrees;
+        fitted.rows[k] = {laid.across.wide / 2.0, laid.across.wide};
+    }
+    if (std::ranges::all_of(fitted.turned, [](double degrees) { return degrees >= 180.0 - 1e-9; })) return std::nullopt;
+    return fitted;
+}
+
+} // namespace
+
+std::vector<Vec3> arrangedPanel(const Arrangement& in, const PanelMesh& flat, const Body& body) {
     PanelMesh folded;
     std::vector<double> behind(flat.points.size(), 0.0);
     // A panel with creases across it is laid folded along them, each layer a gap from the last. Creases
@@ -378,6 +530,7 @@ std::vector<Vec3> arrangedPanel(const Arrangement& in, const PanelMesh& flat) {
     const bool creased = std::ranges::any_of(flat.creases, &CreaseLine::across);
     bool opening = false;
     std::function<Row(double)> openRow;  // of an opening panel: how wide a height of it is laid, and about where
+    std::optional<Fitted> fitted;
     if (creased) {
         constexpr double pressedFrom = 160.0;  // degrees: a fold turned this far lays the cloth over itself
         const bool right = std::ranges::all_of(flat.creases, [](const CreaseLine& crease) { return !crease.across || std::max(std::abs(crease.angle), std::abs(crease.endAngle)) >= pressedFrom; });
@@ -414,8 +567,30 @@ std::vector<Vec3> arrangedPanel(const Arrangement& in, const PanelMesh& flat) {
                 return Row{row.middle, row.open};
             };
         }
+        // Pressed right back all over and wrapped round a body, each height is opened as far as the body needs.
+        const Bounds whole = bounds(flat.points).value_or(Bounds{});
+        if (right && !opening) fitted = fittedTo(body, in, flat, whole, flat.anchor.y);
+        if (fitted) {
+            // Shut, the layers lie a gap above each other. A fold a little open still has them nearer than
+            // that beside its line, so they keep the gap until it is `apartFrom` open; then the gap goes
+            // little by little, so that no cloth is stretched from one height to the next.
+            constexpr double apartFrom = 135.0;  // degrees: turned further, the layers keep their whole gap
+            constexpr double besideFrom = 45.0;  // degrees: turned no further, no layer lies on another
+            std::vector<CreaseLine> turned = shut;
+            for (std::size_t i = 0; i < flat.points.size(); ++i) {
+                const double degrees = fitted->turnedAt(flat.points[i].y);
+                turnAll(turned, degrees);
+                const Vec2 laid = Toothed(turned, flat, whole, flat.points[i].y).of(laidAlongCreases(turned, flat.anchor, flat.points[i], 0.0));
+                folded.points[i] = {laid.x, flat.points[i].y};
+                const double open = std::clamp((apartFrom - degrees) / (apartFrom - besideFrom), 0.0, 1.0);
+                height[i] = laid.y + height[i] * (1.0 - open);
+            }
+            openRow = [&fitted](double y) { return fitted->rowAt(y); };
+        }
         for (std::size_t i = 0; i < height.size(); ++i) behind[i] = -height[i];
     }
+    // Laid about its own middle at each height, each as wide as its folds leave it.
+    const bool byRows = opening || fitted.has_value();
     const PanelMesh& mesh = creased ? folded : flat;
     const Bounds box = bounds(mesh.points).value_or(Bounds{});
     Vec2 centre = mesh.anchor;
@@ -423,18 +598,18 @@ std::vector<Vec3> arrangedPanel(const Arrangement& in, const PanelMesh& flat) {
     const double wrap = radians(in.wrap);
     const bool bent = std::abs(wrap) > 1e-6 && width > 1e-9;
     std::optional<Rows> rows;
-    if (opening && height > 1e-6) rows.emplace(bounds(flat.points).value_or(Bounds{}), openRow);
+    if (byRows && height > 1e-6) rows.emplace(bounds(flat.points).value_or(Bounds{}), openRow);
     else if (bent && height > 1e-6) rows.emplace(mesh, box);
     if (rows && rows->empty()) rows.reset();
     // A panel whose creases open is laid about its own middle at each height, and the anchor gives only
     // the height: where the anchor lies folded depends on how the creases fold.
-    const auto middleOf = [&](double y) { return opening && rows ? rows->at(y).middle : centre.x; };
-    if (opening) centre.x = box.middle().x;
+    const auto middleOf = [&](double y) { return byRows && rows ? rows->at(y).middle : centre.x; };
+    if (byRows) centre.x = box.middle().x;
     const double widest = rows ? rows->widest() : width;
     // How far the rows share one upright axis: not at all when barely bent, so
     // that the front stays flat, and wholly when wrapped all the way round. An
     // opening panel's rows always share it.
-    const double shared = opening ? 1.0 : std::min(1.0, in.wrap * in.wrap / (360.0 * 360.0));
+    const double shared = byRows ? 1.0 : std::min(1.0, in.wrap * in.wrap / (360.0 * 360.0));
     const Orientation orientation(in);
 
     std::vector<Vec3> positions;
@@ -451,17 +626,18 @@ std::vector<Vec3> arrangedPanel(const Arrangement& in, const PanelMesh& flat) {
             const double axis = radius + (widest / wrap - radius) * shared;  // how far behind the front
             const double angle = (row.middle - middleOf(point.y)) / axis + (point.x - row.middle) / radius;
             const double round = radius - behind[i];
-            p = {round * std::sin(angle), p.y, round * std::cos(angle) - axis};
+            // A panel opened round a body keeps the upright axis it has shut: it widens about it, not backwards.
+            p = {round * std::sin(angle), p.y, round * std::cos(angle) - (fitted ? fitted->shutAxis : axis)};
         }
         positions.push_back(orientation.applied(p) + in.at);
     }
     return positions;
 }
 
-Placement arranged(const Document& doc, const ClothMesh& cloth) {
+Placement arranged(const Document& doc, const ClothMesh& cloth, const Body& body) {
     Placement placement;
     placement.reserve(cloth.panels.size());
-    for (const PanelMesh& mesh : cloth.panels) placement.push_back(arrangedPanel(arrangementOf(doc, mesh), mesh));
+    for (const PanelMesh& mesh : cloth.panels) placement.push_back(arrangedPanel(arrangementOf(doc, mesh), mesh, body));
     return placement;
 }
 

@@ -37,7 +37,7 @@ does not keep, so they stay when the branch changes.
   degrees on every fold line.
 - a sample's number (`11` is the pleated skirt), `all`, or a saved
   `.twintail` file, on the avatar.
-- `--particles 1,2`, `--thickness 1,3` and `--set name=a,b` give the same
+- `--particles 1,2`, `--thickness 1,3` and `--set name=a,b` (with `--with name=a` for a parameter that has one value in every case) give the same
   garment other particle distances, thicknesses and values of a parameter,
   one case each. `--help` lists everything.
 

@@ -124,10 +124,11 @@ void ClothMesher::couldNotMake(std::uint64_t shapes, const char* why) {
     problem_ = std::format("The cloth mesh could not be made ({}), so the one before is shown. Undo the last change, or save your work and start Twintailor again.", why);
 }
 
-bool ClothMesher::arrange(const Document& doc, bool remeshed) {
+bool ClothMesher::arrange(const Document& doc, const sim::Body& body, bool remeshed) {
     std::vector<Placed> places = placesOf(doc, *mesh_);
-    if (!remeshed && places == places_) return false;
-    arranged_ = sim::arranged(doc, *mesh_);
+    if (!remeshed && places == places_ && body.field.get() == laidRound_) return false;
+    arranged_ = sim::arranged(doc, *mesh_, body);
+    laidRound_ = body.field.get();
     places_ = std::move(places);
     return true;
 }

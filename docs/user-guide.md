@@ -430,7 +430,10 @@ length. With no edge selected, Measure is the tape for the body (above).
   wrapped all the way round its sides meet all the way down. One whose width
   changes by more than a centimetre in each centimetre of height, as at a
   neckline, a sleeve's cap, a slanted edge or round a circle or a ring, is bent
-  about one radius, from its widest part.
+  about one radius, from its widest part. A wrapped panel with pleats and no
+  hip line starts with its pleats shut where that goes round the body, and
+  opened where the body is wider, as over the hips: it does not start inside
+  the body.
 - **Front and back**: a panel's front is the side the table shows, drawn in
   the panel's colour; its back is a darker, cooler shade of it (grey cloth,
   the amber selection and violet instances alike). A panel that has not been

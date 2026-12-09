@@ -3,7 +3,7 @@
 // its particles are arranged in space.
 //
 //   const bool remeshed = mesher.remesh(editor, false);  // each frame
-//   mesher.arrange(editor.document(), remeshed);
+//   mesher.arrange(editor.document(), body, remeshed);
 //   draw(*mesher.mesh(), mesher.arranged());
 //
 // With Threading::OwnThread a mesh is made in the background: the last one made
@@ -42,9 +42,9 @@ public:
     bool remesh(const Editor& editor, bool now);
     // The mesh of the outlines as they are, made at once. Throws if it cannot be.
     void make(const Editor& editor);
-    // Arranges the mesh again if it is another (`remeshed`) or a panel of it
-    // stands elsewhere. Whether it did.
-    bool arrange(const Document& doc, bool remeshed);
+    // Arranges the mesh again if it is another (`remeshed`), a panel of it
+    // stands elsewhere, or the body it is laid round is another. Whether it did.
+    bool arrange(const Document& doc, const sim::Body& body, bool remeshed);
     // No mesh, and none under way: what there was is of another document.
     void forget();
 
@@ -67,6 +67,7 @@ private:
     std::uint64_t made_ = 0;
     sim::Placement arranged_;
     std::vector<Placed> places_;
+    const sim::DistanceField* laidRound_ = nullptr;  // the body it was arranged round, to tell another by
     // A mesh being made in the background, and what it is made from.
     struct Making {
         std::future<std::shared_ptr<const sim::ClothMesh>> mesh;

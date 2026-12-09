@@ -854,8 +854,13 @@ Cloth Cloth::continued(const ClothMesh& mesh, const Placement& arrangedNow, cons
         // A new wrap bends the panel itself, which no motion through space does:
         // each particle goes where the new arrangement puts its spot, plus how
         // far it hung from where the old arrangement put it.
-        std::vector<Vec3> arrangedBefore;
-        if (motion != moved.end() && motion->motion.before.wrap != motion->motion.after.wrap) arrangedBefore = arrangedPanel(motion->motion.before, *was);
+        // Both as the arrangements lay the panel with its folds shut: what a body opens of them is in how the
+        // cloth hung already.
+        std::vector<Vec3> arrangedBefore, arrangedAfter;
+        if (motion != moved.end() && motion->motion.before.wrap != motion->motion.after.wrap) {
+            arrangedBefore = arrangedPanel(motion->motion.before, *was);
+            arrangedAfter = arrangedPanel(motion->motion.after, panel);
+        }
         for (std::size_t i = 0; i < panel.points.size(); ++i) {
             const Vec2 spot = panel.points[i] + shift;
             Locator::Found found;
@@ -881,7 +886,7 @@ Cloth Cloth::continued(const ClothMesh& mesh, const Placement& arrangedNow, cons
             if (arrangedBefore.empty()) {
                 start[p][i] = motion->motion(start[p][i]);
             } else {
-                start[p][i] = arrangedNow[p][i] + motion->motion.turned(start[p][i] - found.blend(arrangedBefore.data()));
+                start[p][i] = arrangedAfter[i] + motion->motion.turned(start[p][i] - found.blend(arrangedBefore.data()));
             }
             speed[p][i] = motion->motion.turned(speed[p][i]);
         }

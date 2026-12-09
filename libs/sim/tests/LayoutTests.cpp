@@ -2,6 +2,9 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstddef>
+#include <cstdint>
+#include <memory>
 #include <cstdio>
 #include <numbers>
 #include <tuple>
@@ -12,9 +15,11 @@
 
 #include "Expect.h"
 #include "Helpers.h"
+#include "twintailor/core/Avatar.h"
 #include "twintailor/core/Document.h"
 #include "twintailor/core/Drawing.h"
 #include "twintailor/core/Evaluate.h"
+#include "twintailor/sim/Body.h"
 #include "twintailor/sim/Layout.h"
 #include "twintailor/sim/Mesh.h"
 
@@ -442,4 +447,52 @@ TEST_CASE("a panel with a crease of 180 degrees across it is laid folded: half a
     double wide = 0.0, narrow = 1e9;
     for (const Vec3& p : arranged(inside, partCloth)[0]) wide = std::max(wide, p.x), narrow = std::min(narrow, p.x);
     EXPECT_NEAR(wide - narrow, 30.0, "so the panel is laid flat");
+}
+
+TEST_CASE("a wrapped panel with pleats is laid round a body: shut where it goes round the body folded, its pleats opened where the body is wider, never wider than its cloth")
+{
+    // A body 24 cm wide and 16 deep up to 100 cm. A skirt 60 cm round with its ten pleats shut, 140 cm of
+    // cloth, hangs from 130 cm down to 90: its top 30 cm are above the body, its last 10 round it.
+    BodySurface box;
+    const Vec3 low{-12, 0, -8}, high{12, 100, 8};
+    for (int i = 0; i < 8; ++i) box.points.push_back({i & 1 ? high.x : low.x, i & 2 ? high.y : low.y, i & 4 ? high.z : low.z});
+    box.triangles = {{0, 2, 3}, {0, 3, 1}, {4, 5, 7}, {4, 7, 6}, {0, 1, 5}, {0, 5, 4}, {2, 6, 7}, {2, 7, 3}, {0, 4, 6}, {0, 6, 2}, {1, 3, 7}, {1, 7, 5}};
+    const Body body{.field = std::make_shared<const DistanceField>(box)};
+    Document doc;
+    const PanelId panel = doc.add(Panel{.name = "skirt"});
+    const OpRef<Rect> rect = doc.add(panel, Rect{.width = 60_cm, .height = 40_cm});
+    doc.add(panel, Pleats{.edge = rect.top(), .count = 10, .depth = 4_cm});
+    const double wrap = 350.0 * std::numbers::pi / 180.0;
+    doc.arrange(panel, Arrangement{.placed = true, .at = {0, 110, 60.0 / wrap}, .wrap = 350});  // its upright axis through the body's middle
+    const ClothMesh cloth = meshOf(doc, evaluate(doc), {.particleDistance = 2_cm});
+    const PanelMesh& mesh = cloth.panels[0];
+    const std::vector<Vec3> shut = arranged(doc, cloth)[0], round = arranged(doc, cloth, body)[0];
+    // How far from the axis the cloth of a stretch of heights reaches, and how much longer than flat a side of a triangle is laid.
+    const auto reach = [&](const std::vector<Vec3>& at, double from, double to) {
+        double furthest = 0.0;
+        for (std::size_t i = 0; i < at.size(); ++i)
+            if (at[i].y >= from && at[i].y <= to) furthest = std::max(furthest, std::hypot(at[i].x, at[i].z));
+        return furthest;
+    };
+    const auto stretched = [&](const std::vector<Vec3>& at) {
+        double most = 0.0;
+        for (const auto& t : mesh.triangles)
+            for (int k = 0; k < 3; ++k) {
+                const uint32_t a = t[k], b = t[(k + 1) % 3];
+                most = std::max(most, length(at[b] - at[a]) / length(mesh.points[b] - mesh.points[a]) - 1.0);
+            }
+        return most;
+    };
+    std::size_t inside = 0, insideShut = 0;
+    for (std::size_t i = 0; i < round.size(); ++i) inside += distanceTo(body, round[i]) < 0.0 ? 1 : 0, insideShut += distanceTo(body, shut[i]) < 0.0 ? 1 : 0;
+    const double atTheTop = reach(round, 120, 130), roundTheBody = reach(round, 90, 98), laidOpen = 140.0 / wrap;
+    std::printf("      shut it reaches %.1f cm from its axis and %zu particles are in the body; round the body %.1f cm at the top, %.1f cm at the body (the cloth laid open: %.1f), %zu in it; "
+                "stretched %.0f%% shut, %.0f%% round the body\n",
+                reach(shut, 90, 130), insideShut, atTheTop, roundTheBody, laidOpen, inside, 100 * stretched(shut), 100 * stretched(round));
+    EXPECT((insideShut > 0), "laid shut, the skirt is narrower than the body and starts inside it");
+    EXPECT((inside == 0), "laid round the body, no particle is inside it");
+    EXPECT((std::abs(atTheTop - reach(shut, 120, 130)) < 0.5), "above the body its pleats are shut, as with no body");
+    EXPECT((roundTheBody > std::hypot(12.0, 8.0) && roundTheBody < laidOpen + 0.5), "at the body it is as wide as the body's corners need, and not wider than its cloth");
+    EXPECT((stretched(round) < stretched(shut) + 0.3), "opening the pleats stretches the cloth little more than its layers' gap does shut: it leans out gently above the body");
+    EXPECT((arranged(doc, cloth, Body{})[0] == shut), "with no body every fold is laid shut");
 }

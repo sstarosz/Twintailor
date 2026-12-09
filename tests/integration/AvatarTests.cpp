@@ -1034,3 +1034,44 @@ TEST_CASE("the pleated skirt sample draped on the avatar keeps its drape when it
     EXPECT(on < 3.0, "with it on again, the red piece's cloth is where the front's was");
     EXPECT(again < 5.0, "and the skirt hangs as it did before the cut was switched off: no fold turned over");
 }
+
+TEST_CASE("a pleated skirt with no hip line wrapped round the avatar is laid with its pleats opened over the hips: none of it starts inside the body, and it is sewn shut")
+{
+    // 68 cm at the band with its fourteen pleats shut, 180 cm of cloth: folded it is a ring narrower than the hips.
+    const Document sample = session::samples()[10].build();
+    Arrangement place = sample.get(sample.panels()[0]).arrangement;  // where the sample's band goes round the waist
+    place.placed = true, place.wrap = 320.0, place.anchor.reset();
+    Document doc;
+    const PanelId band = doc.add(Panel{.name = "band"});
+    const OpRef<Rect> bandRect = doc.add(band, Rect{.width = 68_cm, .height = 3.5_cm});
+    doc.arrange(band, place);
+    const PanelId skirt = doc.add(Panel{.name = "skirt"});
+    const OpRef<Rect> rect = doc.add(skirt, Rect{.width = 68_cm, .height = 40_cm});
+    doc.add(skirt, Pleats{.edge = rect.top(), .count = 14, .depth = 4_cm});
+    place.at.y -= 22.0;
+    doc.arrange(skirt, place);
+    doc.add(Seam::between({band, bandRect.bottom()}, {skirt, rect.top()}));
+    doc.add(Seam::between({band, bandRect.left()}, {band, bandRect.right()}));
+    doc.add(Seam::between({skirt, rect.left()}, {skirt, rect.right()}));
+    const Result shapes = evaluate(doc);
+    REQUIRE(shapes.ok());
+    const ClothMesh mesh = meshOf(doc, shapes);
+    const Body& body = project::avatar();
+    const auto inTheBody = [&](const Placement& at) {
+        std::size_t inside = 0;
+        for (const Vec3& p : at[1]) inside += distanceTo(body, p) < 0.0 ? 1 : 0;
+        return inside;
+    };
+    const Placement shut = arranged(doc, mesh), round = arranged(doc, mesh, body);
+    Cloth cloth(mesh, round);
+    run(cloth, body, 12.0);
+    double widest = 0.0;
+    for (const Stitch& stitch : mesh.stitches) widest = std::max(widest, length(cloth.positions()[stitch.panelA][stitch.pointA] - cloth.positions()[stitch.panelB][stitch.pointB]));
+    std::printf("      wrapped pleated skirt: %zu of its %zu particles start in the body laid shut, %zu laid round it; widest stitch %.2f cm, stretch %.1f%%\n", inTheBody(shut), shut[1].size(),
+                inTheBody(round), widest, 100 * worstStretch(mesh, cloth.positions()));
+    EXPECT((inTheBody(shut) > 50), "laid shut, much of the skirt starts inside the hips");
+    EXPECT((inTheBody(round) == 0), "laid round the body, none of it does");
+    EXPECT((cloth.sound() && !cloth.sewing()), "the sewing is over");
+    EXPECT(widest < 1.0, "every stitch closes");
+    EXPECT(worstStretch(mesh, cloth.positions()) < 0.4, "and nothing is stretched as cloth pushed out of the body is");
+}

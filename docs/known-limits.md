@@ -312,10 +312,23 @@ What comes next is in the [roadmap](../ROADMAP.md).
   program shades the cloth round the fold, where the 3D view shows a sharp line.
 - A pleated panel's particles are as far apart as any other panel's. A pleat shallower than that has
   no particle between its folds and folds badly: give the panel a smaller particle distance.
-- A pleated panel is arranged with its pleats folded all the way: as wide as its pleated edge from top
-  to bottom with no hip line, as wide as its hips with one, until its stitches draw the top in. Wrapped all the way round a body that is wider than that, as a 72 cm skirt round
-  the hips, it starts inside the body and the cloth can be thrown about. Wrap it less, so that it stands
-  clear, and let its seam draw it shut.
+- A wrapped pleated panel with no hip line is arranged round the body: its pleats shut where that goes
+  round the body, and opened where the body is wider, as over the hips
+  ([decision 0079](decisions/0079-a-wrapped-pleated-panel-is-arranged-round-the-body.md)). What that does not do:
+  - A panel with a hip line is arranged as wide as its hips from the hip line down, whatever the body is:
+    wrapped all the way round a body wider than that it starts inside the body and the cloth can be thrown
+    about. Wrap it less, so that it stands clear, and let its seam draw it shut.
+  - Only the pleats open. A panel with no pleats, or one whose cloth laid open is still narrower than the
+    body, starts inside the body as before.
+  - The body is measured from the axis the panel is wrapped round, out to where it first ends: an arm
+    beside the hips is not gone round. Where that axis is outside the body, as between the legs, the
+    panel is as wide as above.
+  - The panel is opened about the middle of its width, each pleat as far as the others: on a body much
+    wider on one side the cloth is not moved to that side.
+  - With the body hidden, or none loaded, every pleat is arranged shut.
+  - A draped panel whose wrap you change is bent as if its pleats were shut at both wraps.
+  - Arranged with its pleats part open, a height's layers are nearer each other than shut: with deep or
+    many pleats some cloth still passes through cloth while the seams close.
 - A pleat's lines are square to the pleated edge, so pleats cannot fan out: not on a ring, and not on
   panels wider at the hem than at the top, as a skirt whose pleats are stitched down to the hips and
   released below, falling into soft folds over a flare.

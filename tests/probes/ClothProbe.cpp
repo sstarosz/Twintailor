@@ -91,6 +91,7 @@ struct Request {
     std::size_t movers = 0;  // how many of the particles that moved most in the last step are listed
     std::string parameter;  // a parameter of the garment, by the name the window shows, given each of `values` in turn
     std::vector<std::optional<double>> values{std::nullopt};
+    std::vector<std::pair<std::string, double>> held;  // parameters given one value in every case
 };
 
 // A garment to drape: its document, the body it is draped on, the panels its scene leaves out and those held
@@ -159,6 +160,7 @@ void printUse() {
         "                      cloth and down on it, the part of its height shown, from its top (0) to its\n"
         "                      bottom (1), and how many times nearer the camera stands than shows all of it\n"
         "  --set name=a,b      give the garment's parameter of that name each value, one case each\n"
+        "  --with name=a       give the garment's parameter of that name this value in every case\n"
         "  --movers N          list the N particles that moved most in the last step, and where they are\n",
         session::samples().size());
 }
@@ -199,6 +201,12 @@ std::optional<Request> requestFrom(int argc, char** argv) {
             if (equals == std::string_view::npos) throw std::invalid_argument("--set needs name=value, as in --set hip_line=0,14.");
             request.parameter = named.substr(0, equals);
             request.values = optionalsOf(numbersIn(named.substr(equals + 1)));
+        } else if (arg == "--with") {
+            const std::string_view named = value();
+            const std::size_t equals = named.find('=');
+            const std::vector<double> numbers = equals == std::string_view::npos ? std::vector<double>{} : numbersIn(named.substr(equals + 1));
+            if (numbers.size() != 1) throw std::invalid_argument("--with needs name=value with one value, as in --with hip_line=0.");
+            request.held.emplace_back(named.substr(0, equals), numbers[0]);
         } else if (arg == "--movers") request.movers = static_cast<std::size_t>(std::stoul(std::string(value())));
         else if (arg.starts_with("--")) throw std::invalid_argument("There is no option " + std::string(arg) + "; --help lists them.");
         else if (arg == "all")
@@ -449,19 +457,21 @@ SavedDrape savedDrapeOf(const sim::ClothMesh& mesh, const sim::Cloth& cloth) {
 // With a renderer, the sheet also gets the case as the 3D view draws it.
 Ending drape(const Request& request, Garment garment, std::optional<double> particles, std::optional<double> thickness, std::optional<double> value, Csv& csv, render::Renderer* renderer) {
     std::string label = garment.name;
-    if (value) {
+    const auto set = [&](const std::string& parameter, double to) {
         const std::vector<Param> all = garment.document.parameters();
-        const auto named = std::ranges::find_if(all, [&](Param parameter) { return garment.document.get(parameter).name == request.parameter; });
+        const auto named = std::ranges::find_if(all, [&](Param one) { return garment.document.get(one).name == parameter; });
         if (named == all.end()) {
             std::string names;
-            for (const Param parameter : all) names += " " + garment.document.get(parameter).name;
-            throw std::invalid_argument(garment.name + " has no parameter " + request.parameter + ". It has:" + names);
+            for (const Param one : all) names += " " + garment.document.get(one).name;
+            throw std::invalid_argument(garment.name + " has no parameter " + parameter + ". It has:" + names);
         }
-        garment.document.set(*named, Expr(*value));
+        garment.document.set(*named, Expr(to));
         std::array<char, 32> number{};
-        std::snprintf(number.data(), number.size(), "%g", *value);
-        label += ", " + request.parameter + " " + number.data();
-    }
+        std::snprintf(number.data(), number.size(), "%g", to);
+        label += ", " + parameter + " " + number.data();
+    };
+    for (const auto& [parameter, to] : request.held) set(parameter, to);
+    if (value) set(request.parameter, *value);
     if (particles) {
         for (const PanelId panel : garment.document.panels()) garment.document.setParticleDistance(panel, *particles);
         label += ", particles " + std::to_string(*particles).substr(0, 4) + " cm";
@@ -475,7 +485,7 @@ Ending drape(const Request& request, Garment garment, std::optional<double> part
     // A layer that is refused leaves its panel as it was before it: said, so that such a case is not taken for a drape of what was asked.
     for (const Error& error : shapes.errors) std::printf("%s: the pattern has a problem: %s\n", label.c_str(), error.message.c_str());
     const sim::ClothMesh mesh = sim::meshOf(garment.document, shapes);
-    const sim::Placement asArranged = sim::arranged(garment.document, mesh);
+    const sim::Placement asArranged = sim::arranged(garment.document, mesh, *garment.body);
     sim::Cloth cloth(mesh, asArranged);
     std::vector<uint32_t> leftOut;
     for (uint32_t p = 0; p < mesh.panels.size(); ++p)
