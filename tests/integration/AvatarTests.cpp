@@ -641,6 +641,33 @@ TEST_CASE("on the project's avatar the way along the front of the thigh from the
 }
 
 // #232, #304
+TEST_CASE("the pleated skirt sample with its pleats not stitched sews shut on the avatar: the hip line gives the cloth for the hips and nothing holds the pleats but the band and their folds")
+{
+    Document doc = session::samples()[10].build();
+    std::size_t freed = 0;
+    for (const PanelId panel : doc.panels())
+        for (const OpId op : doc.operations(panel))
+            if (std::holds_alternative<Pleats>(doc.get(op))) doc.set(OpRef<Pleats>(op), &Pleats::stitchedDown, Expr(0.0)), ++freed;
+    REQUIRE(freed > 0);
+    const Result shapes = evaluate(doc);
+    REQUIRE(shapes.ok());
+    const ClothMesh mesh = meshOf(doc, shapes);
+    EXPECT((std::ranges::none_of(mesh.stitches, [](const Stitch& stitch) { return stitch.seam == SeamId{}; })), "every stitch is a seam's: none holds a pleat");
+    Cloth cloth(mesh, arranged(doc, mesh));
+    const Body& body = project::avatar();
+    run(cloth, body, 12.0);
+    double widest = 0.0, nearest = 1e9;
+    for (const Stitch& stitch : mesh.stitches) widest = std::max(widest, length(cloth.positions()[stitch.panelA][stitch.pointA] - cloth.positions()[stitch.panelB][stitch.pointB]));
+    for (const auto& panel : cloth.positions())
+        for (const Vec3& p : panel) nearest = std::min(nearest, distanceTo(body, p));
+    std::printf("      pleated skirt sample, not stitched: widest stitch %.2f cm, nearest to the body %.2f cm, stretch %.1f%%, fastest %.2f cm/s\n", widest, nearest,
+                100 * worstStretch(mesh, cloth.positions()), cloth.fastest());
+    EXPECT((cloth.sound() && !cloth.sewing()), "the sewing is over");
+    EXPECT(widest < 1.0, "every seam closes");
+    EXPECT(nearest > 0.0, "no cloth is in the body");
+    EXPECT(worstStretch(mesh, cloth.positions()) < 0.4, "and nothing is stretched as cloth pushed out of the body is");
+}
+
 TEST_CASE("the pleated skirt sample sews shut on the avatar and hangs with its pleats stitched down: shut from the waist to the hip line, folded under it, and still")
 {
     const Document doc = session::samples()[10].build();

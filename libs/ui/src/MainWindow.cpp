@@ -518,6 +518,7 @@ void MainWindow::on(const session::Gesture& gesture) {
                                              .depth = text(pleats.depth, Unit::Length),
                                              .hipDown = text(pleats.hipDown, Unit::Length),
                                              .hipWidth = text(pleats.hipWidth, Unit::Length),
+                                             .stitchedDown = text(pleats.stitchedDown, Unit::Length),
                                              .kind = pleats.kind});
     } else if ((lengthGesture && !table_->lengthEditor()) || std::holds_alternative<session::NameLength>(gesture) || std::holds_alternative<session::PleatEdge>(gesture)) {
         drafting_.commitTyping(session_);  // nothing to type, name or set: the gesture was refused, or has nothing to say

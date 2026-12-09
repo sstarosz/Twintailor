@@ -125,6 +125,29 @@ PleatLines linesOf(const Pleat& pleat) {
     return pleat.foldAtStart ? PleatLines{atStart, middle, atEnd, pleat.lines} : PleatLines{atEnd, middle, atStart, {pleat.lines[2], pleat.lines[1], pleat.lines[0]}};
 }
 
+std::vector<PleatStitches> stitchesOf(const Pleat& pleat) {
+    const PleatLines lines = linesOf(pleat);
+    std::vector<PleatStitches> stitches;
+    const Vec2 edge = pleat.end - pleat.start;
+    if (!lines.inPanel[0] || !lines.inPanel[2] || pleat.stitchedDown <= 0.0 || length(edge) < outline::tolerance) return stitches;
+    constexpr double least = 0.05;  // cm: a shorter stretch is none, and one that ends nearer a line's end goes to it
+    // A share of the way to the hip line, and a length under it. Under the hip line the lines run square
+    // to the pleated edge, so a length down is a length along.
+    const double toTheHip = std::abs(cross(edge, lines.fold[1] - lines.fold[0])) / length(edge);
+    if (toTheHip > least) {
+        double share = std::min(pleat.stitchedDown / toTheHip, 1.0);
+        if ((1.0 - share) * toTheHip < least) share = 1.0;
+        if (share * toTheHip >= least)
+            stitches.push_back({{lines.fold[0], lines.fold[0] + (lines.fold[1] - lines.fold[0]) * share}, {lines.laidOn[0], lines.laidOn[0] + (lines.laidOn[1] - lines.laidOn[0]) * share}});
+    }
+    const double foldUnder = length(lines.fold[2] - lines.fold[1]), laidOnUnder = length(lines.laidOn[2] - lines.laidOn[1]);
+    double under = std::min({pleat.stitchedDown - toTheHip, foldUnder, laidOnUnder});
+    if (under < least) return stitches;
+    if (std::min(foldUnder, laidOnUnder) - under < least) under = std::min(foldUnder, laidOnUnder);
+    stitches.push_back({{lines.fold[1], lines.fold[1] + (lines.fold[2] - lines.fold[1]) * (under / foldUnder)}, {lines.laidOn[1], lines.laidOn[1] + (lines.laidOn[2] - lines.laidOn[1]) * (under / laidOnUnder)}});
+    return stitches;
+}
+
 std::vector<HipLine> hipLinesOf(const Pattern& pattern) {
     std::vector<HipLine> lines;
     const std::vector<Vec2> outline = outlinePoints(pattern);

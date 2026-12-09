@@ -210,18 +210,22 @@ length. With no edge selected, Measure is the tape for the body (above).
   the cloth while the panel is selected, to see whether it sits on the hips. The pleats grow shallower down to it,
   where the panel is that wide, and stay so to the hem; their lines bend there. A front 33 cm at the
   waist with 12 pleats 3 cm deep, 18 cm down and 45 cm wide there: each pleat hides (105 - 45) / 12 =
-  5 cm there, 2.5 cm deep. With a hip line each pleat is stitched down in 3D from the
-  waist to the hip line: its fold is sewn to the line it is laid on, as a pleat is stitched down to the
-  hips, and the cloth it takes in above the hip line is its dart. Under the hip line the pleat is two
-  creases and hangs free, so it opens where the hips or a step pull it open. Grey is the cloth's outside in 3D, blue its
+  5 cm there, 2.5 cm deep. The hip line only shapes the pattern: the cloth a pleat takes in above it is
+  its dart, and the pleat is two creases that hang free from the band, as pleats pressed and sewn into
+  a waistband are. **Stitched down** (on the card, and in the Attribute Editor) is how far down from
+  the pleated edge each pleat is sewn shut in 3D: its fold is sewn to the line it is laid on, as
+  pleats topstitched over the hips are. 0 cm sews nothing; as far as the hip line holds the pleats
+  flat over the hips; longer than the panel is all the way to the hem. It needs no hip line. The table
+  draws the stitches as a blue dashed thread along each pleat's fold, with a bar where they end. Under
+  its stitches a pleat hangs free, so it opens where the hips or a step pull it open. Grey is the cloth's outside in 3D, blue its
   inside. At least 1 cm of cloth shows between two
   folds, at the edge and at the hip line, and a pleat is at least 0.5 cm deep: closer folds would make
   the cloth too fine to drape. A change that would break the pleats is not made; the help line says
   why and, where the depth can mend it, which depths fit: 12 box pleats on the sample's 36 cm front
   with its hip line fit only 0.9 to 1 cm deep. With none
-  (0 cm down) nothing is stitched down: the pleats are folded from the pleated edge to the side across
+  (0 cm down) the pleats are folded from the pleated edge to the side across
   and free all the way.
-  The Pleated skirt sample (File > Samples) is made this way: a front and a back, each half the
+  The Pleated skirt sample (File > Samples) is made this way, with its pleats stitched down to the hip line: a front and a back, each half the
   waist with 12 knife pleats 3 cm deep, fitted to 110 cm hips 14 cm down, sewn at the sides, and one
   waistband sewn to both tops. The front at the wearer's left side is a piece of its own for red
   cloth: the front is split along one straight line down the inner fold of pleat `red_pleat` (2),
@@ -230,7 +234,7 @@ length. With no edge selected, Measure is the tape for the body (above).
   wearer's right side and as much longer at the left. Each half's hem is cut on a straight slant after
   the pleats, so it is trued. A ribbon `ribbon_width` (2 cm) wide goes round `ribbon_height` (4 cm)
   above the hem: two lines on each half, drawn after the pleats along the hem, mark its edges, and are
-  trued too. Change `waist`, `pleats`, `pleat_depth`, `hips`, `hip_line`, `skirt_length`, `hem_slant`,
+  trued too. Change `waist`, `pleats`, `pleat_depth`, `hips`, `hip_line`, `stitched_down`, `skirt_length`, `hem_slant`,
   `ribbon_height` or `ribbon_width` in Parameters and both halves and the band follow.
 - **Creases**: the Crease tool (Draft tab) takes an internal line, drawn with the Line tool: one click and the
   cloth is folded along it, flat onto itself towards the front of the panel; a second click on the same line

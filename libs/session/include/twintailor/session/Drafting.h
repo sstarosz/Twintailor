@@ -366,6 +366,7 @@ struct Outcome {
         FieldId depth;
         FieldId hipDown;        // how far down the hip line is, and how wide the panel is there
         FieldId hipWidth;
+        FieldId stitchedDown;   // how far down from the edge they are stitched shut
     };
     std::optional<PleatsField> setPleats{};
 };

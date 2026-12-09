@@ -43,6 +43,7 @@ public:
         QString depth;
         QString hipDown;
         QString hipWidth;
+        QString stitchedDown;
         Pleats::Kind kind{};
         QString towardsEnd = "→";
         QString towardsStart = "←";
@@ -70,6 +71,7 @@ public:
     ValueField* hipDownField() const { return hipDown_; }
     ValueField* hipWidthField() const { return hipWidth_; }
     QToolButton* kindButton(Pleats::Kind kind) const { return kinds_[static_cast<std::size_t>(kind)]; }
+    ValueField* stitchedDownField() const { return stitchedDown_; }
     bool eventFilter(QObject* watched, QEvent* event) override;
 
 signals:
@@ -90,6 +92,7 @@ private:
     ValueField* hipDown_ = nullptr;
     ValueField* hipWidth_ = nullptr;
     std::array<QToolButton*, 4> kinds_{};  // in Pleats::Kind's order
+    ValueField* stitchedDown_ = nullptr;
     QToolButton* apply_ = nullptr;
     QToolButton* cancel_ = nullptr;
     QLabel* problem_ = nullptr;

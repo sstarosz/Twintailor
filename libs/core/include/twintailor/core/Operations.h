@@ -388,6 +388,10 @@ struct SetLineLength {
 // panel is `hipWidth` wide with its pleats folded, each as deep as that leaves, and
 // from there to the side across they keep that depth; between the edge and the hip
 // line they change evenly. With no hip line (0) every pleat is as deep all the way.
+// The hip line only shapes the pattern. `stitchedDown` is how far across from the
+// edge each pleat is sewn shut, as pleats topstitched over the hips are, with a hip
+// line or with none; 0 sews nothing, and the pleats are held by their folds and by
+// the seam on the edge alone. Further than the panel reaches is all the way.
 //
 //   doc.add(skirt, Pleats{.edge = front.top(), .count = 12, .depth = 3_cm});
 //   doc.add(skirt, Pleats{.edge = front.top(), .count = 12, .depth = 3_cm, .hipDown = 18_cm, .hipWidth = 50_cm});
@@ -400,6 +404,7 @@ struct Pleats {
     Expr depth;
     Expr hipDown = 0_cm;
     Expr hipWidth = 0_cm;
+    Expr stitchedDown = 0_cm;
     Kind kind = Kind::TowardsEnd;
 
     struct Names {

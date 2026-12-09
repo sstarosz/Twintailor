@@ -9,7 +9,7 @@
 // Every point is a cloth particle. Along a seam both edges get the same
 // number of particles, so they pair up one to one even when the edges differ
 // in length. A pleat (Pleats) is two creases to the cloth, its visible fold and its
-// inner fold, and from the pleated edge to its hip line it is stitched down: its
+// inner fold, and from the pleated edge as far across as it says it is stitched down: its
 // visible fold is sewn to the line it is laid on. A seam along an edge that pleats meet is sewn through the
 // layers of each pleat: the two layers of cloth inside it are sewn to the cloth they lie under. Like evaluate(), this recomputes everything and never throws for a
 // problem of the pattern; running out of memory comes out as std::bad_alloc.

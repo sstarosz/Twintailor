@@ -128,6 +128,36 @@ TEST_CASE("small things the window needs")
     EXPECT((!canBeTypedInFormulas("pi") && !canBeTypedInFormulas("min") && !canBeTypedInFormulas("cm")), "not a word formulas use");
 }
 
+TEST_CASE("a pleat's stitches run down its visible fold from the pleated edge as far as it is stitched down, each stretch with one as long of the line it is laid on")
+{
+    // 24 cm wide and 20 cm high, two pleats 3 cm deep fitted to 30 cm 8 cm down.
+    const auto stitched = [](double hipDown, double down) {
+        Document doc;
+        const PanelId panel = doc.add(Panel{.name = "skirt"});
+        const OpRef<Rect> rect = doc.add(panel, Rect{.width = 24_cm, .height = 20_cm});
+        doc.add(panel, Pleats{.edge = rect.top(), .count = 2, .depth = 3_cm, .hipDown = Expr(hipDown), .hipWidth = Expr(hipDown > 0.0 ? 30.0 : 0.0), .stitchedDown = Expr(down)});
+        const Result result = evaluate(doc);
+        REQUIRE(result.ok());
+        return std::pair{stitchesOf(result[panel].pleats[0]), linesOf(result[panel].pleats[0])};
+    };
+    const auto downTo = [](const std::vector<PleatStitches>& stitches) { return stitches.front().fold[0].y - stitches.back().fold[1].y; };
+    const auto asLong = [](const std::vector<PleatStitches>& stitches) {
+        return std::ranges::all_of(stitches, [](const PleatStitches& s) { return std::abs(length(s.fold[1] - s.fold[0]) - length(s.laidOn[1] - s.laidOn[0])) < 1e-9; });
+    };
+    EXPECT(stitched(8, 0).first.empty(), "not stitched: none");
+    const auto [half, lines] = stitched(8, 4);
+    REQUIRE(half.size() == 1);
+    EXPECT((half[0].fold[0] == lines.fold[0] && half[0].laidOn[0] == lines.laidOn[0] && std::abs(downTo(half) - 4.0) < 1e-9 && asLong(half)), "4 cm of 8: one stretch from the pleated edge, 4 cm down");
+    const auto toTheHip = stitched(8, 8).first;
+    EXPECT((toTheHip.size() == 1 && toTheHip[0].fold[1] == lines.fold[1] && toTheHip[0].laidOn[1] == lines.laidOn[1]), "8 cm: to the hip line");
+    const auto past = stitched(8, 14).first;
+    EXPECT((past.size() == 2 && past[1].fold[0] == lines.fold[1] && std::abs(downTo(past) - 14.0) < 1e-9 && asLong(past)), "14 cm: to the hip line and 6 cm on under it");
+    const auto all = stitched(8, 100).first;
+    EXPECT((all.size() == 2 && all[1].fold[1] == lines.fold[2] && all[1].laidOn[1] == lines.laidOn[2]), "further than the panel reaches: all the way");
+    const auto noHip = stitched(0, 5).first;
+    EXPECT((noHip.size() == 1 && std::abs(downTo(noHip) - 5.0) < 1e-9 && asLong(noHip)), "with no hip line: one stretch straight down");
+}
+
 TEST_CASE("the hip line of pleats crosses the panel from side to side, as wide as the panel is there folded; pleats without one have none")
 {
     // 36 cm at the waist with 12 pleats 3 cm deep, so 108 cm of cloth; 18 cm down, 50 cm wide folded.

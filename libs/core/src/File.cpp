@@ -633,8 +633,11 @@ private:
         const std::size_t formulas = words.count();
         // A crease saved without its opening opens by nothing.
         const bool creaseWithoutOpening = std::holds_alternative<Crease>(*data) && formulas + 1 == fields(*data).size();
-        if (formulas != fields(*data).size() && !creaseWithoutOpening) throw Problem{std::format("a {} has a different number of values", type)};
+        // Pleats saved without how far down they are stitched were stitched down to the hip line.
+        const bool pleatsWithoutStitching = std::holds_alternative<Pleats>(*data) && formulas + 1 == fields(*data).size();
+        if (formulas != fields(*data).size() && !creaseWithoutOpening && !pleatsWithoutStitching) throw Problem{std::format("a {} has a different number of values", type)};
         for (std::size_t i = 0; i < formulas; ++i) *fieldAt(*data, i) = readExpr(words);
+        if (pleatsWithoutStitching) std::get<Pleats>(*data).stitchedDown = std::get<Pleats>(*data).hipDown;
         const std::size_t slots = words.count();
         if (slots != references(*data).size()) throw Problem{std::format("a {} has a different number of references", type)};
         for (std::size_t i = 0; i < slots; ++i)

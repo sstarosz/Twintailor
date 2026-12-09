@@ -501,7 +501,7 @@ Outcome Drafting::on(Session& session, const PleatEdge& g) {
     show(session.document(), g.panel);
     outcome.notice = "Type how many pleats and how deep, and choose which way they turn; for a skirt, how far down the hips are and how wide it is there. "
                      "Enter keeps them, Esc takes them back.";
-    outcome.setPleats = Outcome::PleatsField{added->pleats, PanelEdge{g.panel, g.edge}, FieldId{0}, FieldId{1}, FieldId{2}, FieldId{3}};
+    outcome.setPleats = Outcome::PleatsField{added->pleats, PanelEdge{g.panel, g.edge}, FieldId{0}, FieldId{1}, FieldId{2}, FieldId{3}, FieldId{4}};
     return outcome;
 }
 
