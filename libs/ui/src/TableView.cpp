@@ -2186,9 +2186,9 @@ void TableView::paintEvent(QPaintEvent*) {
                 p.drawPolyline(shape);
                 continue;
             }
-            // A crease as a pattern is marked: dashes for a fold towards the front, dashes and dots for one towards
-            // the back, its angle by it, or by each end of one that opens.
-            p.setPen(QPen(theme::text, 1.8, internal.fold->angle > 0.0 ? Qt::DashLine : Qt::DashDotLine));
+            // A crease in its own colour, as a pattern is marked: dashes for a fold towards the front, dashes and dots
+            // for one towards the back, its angle by it, or by each end of one that opens.
+            p.setPen(QPen(theme::crease, 1.8, internal.fold->angle > 0.0 ? Qt::DashLine : Qt::DashDotLine));
             p.drawPolyline(shape);
             const auto angleBy = [&](QPointF at, Vec2 place) { p.drawText(at + QPointF(5, -5), QString::fromStdString(formatValue(std::abs(foldAngleAt(internal, place)), Unit::Angle))); };
             if (internal.fold->opens != 0.0) {
@@ -2406,14 +2406,18 @@ void TableView::paintPleats(QPainter& p, const Pattern& pattern, const QPolygonF
         inside.addPolygon(outline);
         p.setClipPath(inside);
     }
-    // The cloth each pleat hides, darker: from its visible fold to where that is laid on.
+    // The cloth each pleat hides, darker, in two shades: darkest from its visible fold back to the inner fold, and
+    // less dark from there forward to where the fold is laid on.
     p.setPen(Qt::NoPen);
-    p.setBrush(QColor(0, 0, 0, 105));
     for (const Pleat& pleat : pattern.pleats) {
         const PleatLines lines = linesOf(pleat);
-        const std::array<QPointF, 6> hidden{toScreen(lines.fold[0]),   toScreen(lines.fold[1]),   toScreen(lines.fold[2]),
-                                            toScreen(lines.laidOn[2]), toScreen(lines.laidOn[1]), toScreen(lines.laidOn[0])};
-        p.drawPolygon(hidden.data(), static_cast<int>(hidden.size()));
+        const auto between = [&](const std::array<Vec2, 3>& one, const std::array<Vec2, 3>& other, int dark) {
+            const std::array<QPointF, 6> hidden{toScreen(one[0]), toScreen(one[1]), toScreen(one[2]), toScreen(other[2]), toScreen(other[1]), toScreen(other[0])};
+            p.setBrush(QColor(0, 0, 0, dark));
+            p.drawPolygon(hidden.data(), static_cast<int>(hidden.size()));
+        };
+        between(lines.fold, lines.inner, 132);
+        between(lines.inner, lines.laidOn, 62);
     }
     // The hip line, with how wide the panel is there folded.
     for (const HipLine& hips : hipLinesOf(pattern)) {
@@ -2434,8 +2438,19 @@ void TableView::paintPleats(QPainter& p, const Pattern& pattern, const QPolygonF
             const std::array<QPointF, 3> points{toScreen(line[0]), toScreen(line[1]), toScreen(line[2])};
             p.drawPolyline(points.data(), static_cast<int>(points.size()));
         };
-        p.setPen(QPen(mark, 1.2, Qt::DashLine));
-        if (lines.inPanel[0]) through(lines.fold);
+        // Its two folds as a crease is marked, in the crease's colour: the fold that shows turns the cloth towards
+        // its back, dashes and dots; the inner fold, in the middle of the cloth the pleat hides, towards its front,
+        // dashes. Each has its angle by it where the pleat is wide enough on the screen for it to be read. Where
+        // the fold is laid is no fold: dots, quiet.
+        const QString turned = QString::fromStdString(formatValue(180.0, Unit::Angle));
+        const bool room = QLineF(toScreen(lines.fold[2]), toScreen(lines.inner[2])).length() > QFontMetricsF(p.font()).horizontalAdvance(turned) + 10.0;
+        const auto fold = [&](const std::array<Vec2, 3>& line, Qt::PenStyle style) {
+            p.setPen(QPen(theme::crease, 1.8, style));
+            through(line);
+            if (room) p.drawText(toScreen((line[1] + line[2]) * 0.5) + QPointF(5, -5), turned);
+        };
+        if (lines.inPanel[0]) fold(lines.fold, Qt::DashDotLine);
+        if (lines.inPanel[1]) fold(lines.inner, Qt::DashLine);
         p.setPen(QPen(theme::quiet, 1.2, Qt::DotLine));
         if (lines.inPanel[2]) through(lines.laidOn);
         if (!lines.inPanel[0]) continue;  // the way it turns is shown where its fold is

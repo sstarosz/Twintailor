@@ -289,9 +289,15 @@ What comes next is in the [roadmap](../ROADMAP.md).
   goes through stays in its pressed layers instead of standing in the fold.
 - Every pleat of a layer has the same depth and turns the same way, spread evenly along the whole
   edge. Pleats on part of an edge, or of different depths, are separate panels sewn together.
-- Only pleats with a hip line are pressed in 3D. Without one they start folded at the pleated edge and
-  open evenly towards the side across, and the cloth then falls as it will, so knife pleats open into a
-  flare below the seam.
+- Pleats are two different things in 3D. With a hip line they are pressed: shut all the way down, the
+  hidden cloth held to the face. Without one each pleat is two creases folded right back, and the cloth
+  folds along them as along any crease: it keeps its folds, about 85 % of a full turn, and is otherwise
+  free, so the pleats open where something pulls them open. Box pleats made that way can still pass
+  through themselves near the pleated edge.
+- A panel pleated with no hip line is arranged with its pleats folded all the way: as wide as its pleated
+  edge from top to bottom. Wrapped all the way round a body that is wider than that, as a 72 cm skirt round
+  the hips, it starts inside the body and the cloth can be thrown about. Wrap it less, so that it stands
+  clear, and let its seam draw it shut.
 - Pressed pleats stay shut all the way down, whatever pulls on them: they do not open a little below
   the hips as real pleats do when the skirt is tight, or as the wearer walks. Give the hips some ease;
   the sample has 10 cm.

@@ -7890,3 +7890,37 @@ TEST_CASE("the fabric's thickness is typed under Fabric in the Outliner, drawn i
     EXPECT((w.doc().fabric() == Fabric{} && thickness->text() == QString::fromStdString(formatValue(Fabric{}.thickness, Unit::Length))),
            "undo gives the default back, and the field shows it");
 }
+
+TEST_CASE("the table draws a pleat's two folds: the one that shows, and the inner fold in the middle of the cloth the pleat hides, which is darkest where it goes back", "[qt]")
+{
+    Window w;
+    Document doc;
+    const Vec2 at{10, 5};
+    const PanelId front = doc.add(Panel{.name = "front", .at = at});
+    const OpRef<Rect> rect = doc.add(front, Rect{.width = 24_cm, .height = 40_cm});
+    doc.add(front, Pleats{.edge = rect.top(), .count = 2, .depth = 4_cm});
+    w.window.open(std::move(doc), "pleated");
+    w.window.tick();
+    TableView* table = w.window.table();
+    table->setGridShown(false);
+    const PleatLines lines = linesOf(w.window.session().editor().shapes()[front].pleats[0]);
+    // Down a line of the pleat, how many of 60 places are drawn otherwise than the cloth a little beside them,
+    // a quarter of the way to the next line: the places a dash or a dot covers.
+    const auto marked = [&](const std::array<Vec2, 3>& line, const std::array<Vec2, 3>& towards) {
+        int count = 0;
+        for (int k = 3; k < 57; ++k) {
+            const Vec2 on = line[0] + (line[2] - line[0]) * (k / 60.0), beside = on + (towards[0] - line[0]) * 0.25;
+            if (pixelAt(table, table->toScreen(on + at)).rgb() != pixelAt(table, table->toScreen(beside + at)).rgb()) ++count;
+        }
+        return count;
+    };
+    const int fold = marked(lines.fold, lines.inner), inner = marked(lines.inner, lines.laidOn);
+    EXPECT((fold > 15), "the fold that shows is drawn down the pleat");
+    EXPECT((inner > 15), "and so is the inner fold, in the middle of the cloth the pleat hides");
+    // Halfway down, in the middle of each half of the hidden cloth and on the face beside the fold.
+    const auto lightAt = [&](Vec2 own) { return qGray(pixelAt(table, table->toScreen(own + at)).rgb()); };
+    const Vec2 down = (lines.fold[2] - lines.fold[0]) * 0.47;
+    const int goesBack = lightAt((lines.fold[0] + lines.inner[0]) * 0.5 + down), comesForward = lightAt((lines.inner[0] + lines.laidOn[0]) * 0.5 + down);
+    const int face = lightAt(lines.fold[0] + (lines.fold[0] - lines.inner[0]) * 0.5 + down);
+    EXPECT((goesBack < comesForward && comesForward < face), "the cloth that goes back under the face is darkest, the cloth that comes forward again less dark, the face lightest");
+}

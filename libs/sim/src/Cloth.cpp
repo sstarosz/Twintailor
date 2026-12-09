@@ -139,19 +139,18 @@ Cloth::Cloth(const ClothMesh& mesh, const Placement& start, Behaviour behaviour)
         // down when it is folded, so what is hidden in it is measured with that one
         // pleat folded and no other: links that reach into it keep their length as
         // it is folded, and it lies under the face it lies under then.
-        const double layer = panel.layerGap;
         const bool pressing = pressedPleats(panel);
         const std::size_t foldsBefore = folds_.size();
         std::vector<std::optional<std::size_t>> hidden(panel.points.size());
         for (std::size_t i = 0; i < panel.points.size(); ++i) {
-            worn_.push_back(pressing ? laidFolded(panel.pleats, panel.points[i], layer, panel.thickness).at : panel.points[i]);
+            worn_.push_back(pressing ? laidFolded(panel.pleats, panel.points[i], panel.thickness).at : panel.points[i]);
             if (i < panel.pressedIn.size()) hidden[i] = panel.pressedIn[i];
             hidden_.push_back(hidden[i] ? 1 : 0);
         }
         std::vector<std::vector<Laid>> foldedBy(panel.pleats.size());
         const auto folded = [&](std::size_t pleat, uint32_t point) -> const Laid& {
             if (foldedBy[pleat].empty())
-                for (const Vec2 flat : panel.points) foldedBy[pleat].push_back(laidFolded(std::span(&panel.pleats[pleat], 1), flat, layer, panel.thickness));
+                for (const Vec2 flat : panel.points) foldedBy[pleat].push_back(laidFolded(std::span(&panel.pleats[pleat], 1), flat, panel.thickness));
             return foldedBy[pleat][point];
         };
         // A link that reaches into a pressed pleat, or across one, keeps its length as that pleat is
@@ -506,7 +505,7 @@ Cloth::Cloth(const ClothMesh& mesh, const Placement& start, Behaviour behaviour)
             const std::span<const Pleat> alone(&*same, 1);
             std::vector<std::optional<Laid>> laid(other.points.size());
             const auto foldedThere = [&](uint32_t point) -> const Laid& {
-                if (!laid[point]) laid[point] = laidFolded(alone, other.points[point], other.layerGap, other.thickness);
+                if (!laid[point]) laid[point] = laidFolded(alone, other.points[point], other.thickness);
                 return *laid[point];
             };
             for (const std::array<uint32_t, 3>& t : other.triangles) {

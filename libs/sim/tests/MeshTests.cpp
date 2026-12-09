@@ -366,7 +366,7 @@ TEST_CASE("a seam to a very small circle sews it")
     EXPECT((cloth.stitches.size() == round->points.size()), "and they are sewn");
 }
 
-TEST_CASE("a pleat's lines are sides of triangles, with particles where they meet the edges, and a band is sewn to what shows")
+TEST_CASE("a pleat with no hip line is two creases to the cloth, folded right back: its fold and its inner fold are sides of triangles, and a band is sewn to what shows")
 {
     Document doc;
     const PanelId panel = doc.add(Panel{.name = "skirt"});
@@ -379,10 +379,20 @@ TEST_CASE("a pleat's lines are sides of triangles, with particles where they mee
     const PanelMesh& mesh = *cloth.find(panel);
     REQUIRE(mesh.problem.empty());
     EXPECT((std::abs(mesh.area() - 36.0 * 20.0) < 1e-6 && watertight(mesh)), "the triangles cover the widened panel");
-    EXPECT((mesh.pleats.size() == 2 && mesh.layerGap > 0.0), "the mesh knows its pleats");
-
-    // The pleats' lines stand at these places across the panel (the top runs from the right).
-    const std::vector<double> lines{18.0, 15.0, 12.0, 0.0, -3.0, -6.0};
+    EXPECT((mesh.pleats.empty() && mesh.creases.size() == 4 && !mesh.hinges.empty()), "the mesh has no pleat, and a crease for each of the two pleats' fold and inner fold");
+    std::vector<double> lines;  // where the creases stand across the panel
+    bool back = true, each = true;
+    for (const CreaseLine& crease : mesh.creases) {
+        lines.push_back(crease.start.x);
+        back = back && std::abs(std::abs(crease.angle) - 180.0) < 1e-9 && crease.across;
+        each = each && std::abs(crease.start.x - crease.end.x) < 1e-9;
+    }
+    EXPECT((back && each), "each folds the cloth right back, from the pleated edge straight to the side across");
+    std::ranges::sort(lines);
+    // The pleats' lines stand at 18, 15 and 12 and at 0, -3 and -6 across the panel (the top runs from the right).
+    EXPECT((lines.size() == 4 && std::abs(lines[1] - lines[0]) < 3.0 + 1e-9 && std::abs(lines[1] - lines[0]) > 3.0 - 1e-9 && std::abs(lines[3] - lines[2] - 3.0) < 1e-9),
+           "a pleat's two creases are its depth apart, 3 cm");
+    EXPECT((mesh.creases[0].angle * mesh.creases[1].angle < 0.0), "the fold that shows turns the cloth one way, the inner fold the other");
     const auto particleAt = [&](const EdgeRef& edge, double x) {
         const EdgeParticles* along = mesh.along(edge);
         return along && std::ranges::any_of(along->points, [&](uint32_t p) { return std::abs(mesh.points[p].x - x) < 1e-9; });
@@ -395,7 +405,7 @@ TEST_CASE("a pleat's lines are sides of triangles, with particles where they mee
             const auto [low, high] = std::ranges::minmax({mesh.points[t[0]].x, mesh.points[t[1]].x, mesh.points[t[2]].x});
             across = across || (low < x - 1e-9 && high > x + 1e-9);
         }
-    EXPECT((!across), "no triangle lies across a line of a pleat");
+    EXPECT((!across), "no triangle lies across a crease");
 
     // Where on the band the top's particle at `x` is sewn; nothing if it is not sewn.
     const std::size_t skirt = 0;
