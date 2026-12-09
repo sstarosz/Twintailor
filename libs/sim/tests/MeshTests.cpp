@@ -641,6 +641,36 @@ TEST_CASE("a seam along a pleated edge is sewn through the layers of each pleat:
     EXPECT((hidden >= 10 && sewn == hidden), "no particle of the pleated edge inside a pleat is left unsewn");
 }
 
+TEST_CASE("a cut that one side of a seam has and the other is too near a cut of its own to take sews no particle to two places")
+{
+    // The cloth that shows of each pleat is 3 cm wide and its layers 2.5 cm deep: they end half a centimetre
+    // before the next pleat, a quarter of the particle distance, where an edge may or may not take a cut.
+    Document doc;
+    const PanelId panel = doc.add(Panel{.name = "skirt"});
+    const OpRef<Rect> rect = doc.add(panel, Rect{.width = 12_cm, .height = 20_cm});
+    doc.add(panel, Pleats{.edge = rect.top(), .count = 4, .depth = 2.5_cm});
+    const PanelId band = doc.add(Panel{.name = "band"});
+    const OpRef<Rect> bandRect = doc.add(band, Rect{.width = 12_cm, .height = 4_cm});
+    doc.add(Seam::between({band, bandRect.bottom()}, {panel, rect.top()}));
+    const ClothMesh cloth = meshOf(doc, evaluate(doc), {.particleDistance = 2_cm});
+    const PanelMesh& skirt = *cloth.find(panel);
+    const auto bandIndex = static_cast<uint32_t>(cloth.find(band) - cloth.panels.data());
+    // Where one pleat ends and the next begins, a particle of the band is sewn to both sides of the 5 cm of
+    // cloth inside the pleat, give or take the quarter of the particle distance a cut may be off.
+    std::size_t sewn = 0, acrossAPleat = 0, twoPlaces = 0;
+    for (const Stitch& one : cloth.stitches)
+        for (const Stitch& other : cloth.stitches) {
+            if (one.under != 0.0 || other.under != 0.0 || one.panelA != bandIndex || other.panelA != bandIndex || one.pointA != other.pointA) continue;
+            ++sewn;
+            const double apart = length(skirt.points[one.pointB] - skirt.points[other.pointB]);
+            acrossAPleat += apart > 4.4 ? 1 : 0;
+            twoPlaces += apart > 1e-6 && apart <= 4.4 ? 1 : 0;
+        }
+    std::printf("      %zu times a particle of the band is sewn to two places of the cloth that shows, %zu times to both sides of a pleat\n", twoPlaces, acrossAPleat);
+    EXPECT((sewn >= 5 && acrossAPleat >= 2), "the band is sewn to the skirt, over its pleats");
+    EXPECT((twoPlaces == 0), "each particle of the band is sewn to one place of the cloth that shows beside a fold");
+}
+
 TEST_CASE("an edge with pleats that no seam is sewn to has no stitch through their layers")
 {
     Document doc;
