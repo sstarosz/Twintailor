@@ -34,7 +34,7 @@ does not keep, so they stay when the branch changes.
   no ground, so that a fold that goes wrong is the fold's own fault. Each is
   36 cm wide when pleated and 40 cm long, of six knife pleats 3 cm deep or six
   box pleats 2 cm deep, made by the Pleats layer and by a plain rectangle with a Crease of 180
-  degrees on every fold line.
+  degrees on every fold line; one more has six inverted box pleats 1 cm deep.
 - a sample's number (`11` is the pleated skirt), `all`, or a saved
   `.twintail` file, on the avatar.
 - `--particles 1,2`, `--thickness 1,3` and `--set name=a,b` give the same

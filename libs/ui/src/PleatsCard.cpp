@@ -97,6 +97,8 @@ PleatsCard::PleatsCard(QWidget* parent) : QFrame(parent) {
     kind(Pleats::Kind::TowardsEnd, "pleatsTowardsEnd", "Knife pleats, all laid this way");
     kind(Pleats::Kind::Box, "pleatsBox", "Box pleats: two knife pleats laid away from each other, with a box between them");
     kindButton(Pleats::Kind::Box)->setText("Box");
+    kind(Pleats::Kind::InvertedBox, "pleatsInvertedBox", "Inverted box pleats: two knife pleats laid towards each other, with the box behind them and the wide cloth in front");
+    kindButton(Pleats::Kind::InvertedBox)->setText("Inverted");
 
     apply_ = new QToolButton(this);
     apply_->setObjectName("pleatsApply");

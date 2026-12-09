@@ -89,7 +89,7 @@ private:
     ValueField* depth_ = nullptr;
     ValueField* hipDown_ = nullptr;
     ValueField* hipWidth_ = nullptr;
-    std::array<QToolButton*, 3> kinds_{};  // in Pleats::Kind's order
+    std::array<QToolButton*, 4> kinds_{};  // in Pleats::Kind's order
     QToolButton* apply_ = nullptr;
     QToolButton* cancel_ = nullptr;
     QLabel* problem_ = nullptr;

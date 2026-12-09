@@ -323,7 +323,9 @@ What comes next is in the [roadmap](../ROADMAP.md).
   over that line, as a belly and hips do between the waist and their widest, pushes the skirt up into
   ridges: put the hip line higher, or make the width there larger.
 - At least 1 cm of cloth shows between two folds, at the pleated edge and at the hip line, and a pleat
-  is at least 0.5 cm deep, box pleats included: their boxes cannot touch. Folds closer than that need
+  is at least 0.5 cm deep, box pleats included: their boxes cannot touch. An inverted box pleat is at most a
+  quarter of the room each pleat has deep: deeper, the folds of two neighbours would lie on each other under
+  the cloth in front, and that does not drape. Folds closer than that need
   particles a few millimetres apart all over the panel, and draping that took minutes.
 - A pleated panel is placed by the middle of its width at each height; its anchor sets only the height.
 

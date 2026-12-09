@@ -7751,6 +7751,11 @@ TEST_CASE("the Pleats tool pleats the edge clicked; its card on the table sets t
     card.depthField()->setText("1.5 cm");
     card.kindButton(Pleats::Kind::Box)->click();
     EXPECT((w.doc().get(OpRef<Pleats>(card.what()->layer)).kind == Pleats::Kind::Box && card.problem().isEmpty()), "boxes 3 cm wide fit in the room each has, more than 1 cm apart");
+    card.depthField()->setText("1 cm");
+    card.kindButton(Pleats::Kind::InvertedBox)->click();
+    EXPECT((w.doc().get(OpRef<Pleats>(card.what()->layer)).kind == Pleats::Kind::InvertedBox && card.problem().isEmpty()), "the last button lays the two folds of each box towards each other");
+    card.kindButton(Pleats::Kind::Box)->click();
+    card.depthField()->setText("1.5 cm");
     card.depthField()->setText("3 cm");
     EXPECT((!card.problem().isEmpty() && asNumber(w.doc().get(OpRef<Pleats>(card.what()->layer)).depth) == 1.5), "boxes 6 cm wide do not: it is said, and the pleats stay as they were");
     key(Qt::Key_Return);

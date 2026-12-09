@@ -378,7 +378,9 @@ struct SetLineLength {
 // its face before the cloth falls. A knife pleat `depth` deep takes twice its
 // depth, its fold laid towards the edge's end or its start; a box pleat is two
 // knife pleats laid away from each other, a box twice as wide as the depth
-// between them, and takes four times its depth. Each pleat's line must run
+// between them, and takes four times its depth; an inverted box pleat is the
+// same two laid towards each other, so the box lies behind and the wide cloth
+// between two boxes in front. Each pleat's line must run
 // across the panel to a straight side parallel to the edge, crossing no other.
 // The edge keeps its name; "start" and "end" follow the outline
 // counter-clockwise, as for Bezier.
@@ -391,7 +393,7 @@ struct SetLineLength {
 //   doc.add(skirt, Pleats{.edge = front.top(), .count = 12, .depth = 3_cm, .hipDown = 18_cm, .hipWidth = 50_cm});
 //   doc.add(skirt, Pleats{.edge = front.top(), .count = 6, .depth = 2_cm, .kind = Pleats::Kind::Box});
 struct Pleats {
-    enum class Kind : uint8_t { TowardsEnd, TowardsStart, Box };
+    enum class Kind : uint8_t { TowardsEnd, TowardsStart, Box, InvertedBox };
 
     EdgeRef edge;
     Expr count;
