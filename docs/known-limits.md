@@ -50,6 +50,11 @@ What comes next is in the [roadmap](../ROADMAP.md).
   one of the two can be less than a millimetre in.
 - The search for cloth near cloth (Triangles) is spread over the processor's
   cores; the rest of a step runs on one.
+- A cloth that ends a second no further than half a millimetre from where it began it rests: it is not
+  stepped until something is done to it (an edit, a pull, another body or solver, Play pressed again).
+  Cloth that creeps slower than that, a garment slipping down a few centimetres a minute, stops where it
+  is; a pull or Play sets it going. Some cloth never rests and is stepped all the time (the Waistband
+  sample by Particles).
 - While seams are drawn shut a garment loses a quarter of its turn round its upright axis each step, so
   that it does not go on turning round the body: the body's friction does not hold it then. A garment
   is the panels its seams join; one with cloth that is draped already is left alone. A garment sewn

@@ -181,6 +181,48 @@ TEST_CASE("pulled by a hand that moves every 2 ms, the cloth keeps the clock's p
     simulation.run(false);
 }
 
+TEST_CASE("a cloth that hangs still rests: no step is worked out for it until it is held, or told to run again")
+{
+    Document doc;
+    const PanelId panel = doc.add(Panel{.name = "sheet"});
+    doc.add(panel, Rect{.width = 30_cm, .height = 30_cm});
+    doc.arrange(panel, Arrangement{.placed = true, .at = {0, 2, 0}, .tilt = 90});
+    const auto mesh = std::make_shared<const sim::ClothMesh>(sim::meshOf(doc, evaluate(doc), {.particleDistance = 3_cm}));
+    Simulation simulation(Threading::OneStepPerAdvance);
+    simulation.start(mesh, sim::arranged(doc, *mesh), sim::Body{});
+    simulation.run(true);
+    ClothNews news;
+    const auto stepUntilItRests = [&] {
+        int steps = 0;
+        for (; steps < 1200; ++steps) {
+            simulation.advance();
+            simulation.fetch(news);
+            if (news.resting) break;
+        }
+        return steps;
+    };
+    const int steps = stepUntilItRests();
+    std::printf("      the sheet dropped on the floor rests after %d steps, at %.2f s\n", steps, news.time);
+    REQUIRE(news.resting);
+    EXPECT(news.time >= 1.0, "it rests once a second has ended where it began");
+    const double rested = news.time;
+    for (int i = 0; i < 30; ++i) simulation.advance();
+    EXPECT((!simulation.fetch(news) && news.time == rested), "resting, it is not stepped and there is no news of it");
+
+    simulation.hold(0, 0, news.positions.front()[0] + Vec3{0.0, 5.0, 0.0});
+    simulation.advance();
+    EXPECT((simulation.fetch(news) && !news.resting && news.time > rested), "held, it is stepped again");
+    simulation.letGo();
+    stepUntilItRests();
+    EXPECT(news.resting, "let go, it comes to rest again");
+
+    const double again = news.time;
+    simulation.run(false);
+    simulation.run(true);
+    simulation.advance();
+    EXPECT((simulation.fetch(news) && news.time > again), "told to run again, it is stepped again");
+}
+
 TEST_CASE("a held cloth runs though it was not told to, and stops again when let go")
 {
     // #106: so that a paused cloth moves as soon as it is taken hold of, not

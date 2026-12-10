@@ -639,10 +639,11 @@ length. With no edge selected, Measure is the tape for the body (above).
   written after every change (on Windows in
   `%LOCALAPPDATA%\Twintailor\recovery`); your file changes only when you save.
   A change here is a finished drag or typed value, undo and redo, hiding or
-  deactivating, and the cloth as it comes to rest: Pause (a change pauses it),
-  the end of a pull, Reset. While the cloth plays or is pulled nothing of its
-  motion is copied, nor the undo step Play makes, so after a crash the cloth is
-  as it was before Play; it is copied when it stops. A drag or a typing that goes on for half a minute is
+  deactivating, and the cloth as it comes to rest: hanging still while it
+  plays, Pause (a change pauses it), the end of a pull, Reset. While the cloth
+  moves or is pulled nothing of its motion is copied, nor the undo step Play
+  makes, so after a crash the cloth is as it was before Play; it is copied
+  when it hangs still or is stopped. A drag or a typing that goes on for half a minute is
   copied too. If the program stopped before
   the work was saved, the next start offers the copy: Open (Save then writes it
   to the pattern's own file), Delete, or Not Now, which asks again at the next
