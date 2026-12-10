@@ -106,6 +106,8 @@ struct Stitch {
     bool reversed = false;  // its seam sews start to start: the two panels' fronts face opposite ways across it
     // cm: how far behind the back of the cloth at A the particle B is held, where a seam is sewn through the
     // layers of a pleat: a layer a thickness under the cloth that shows, the next two. 0: the two meet.
+    // Negative: that far in front of the cloth at A, as a pleat's fold that is stitched down lies on the
+    // cloth under it, the pleat's two layers thick.
     double under = 0.0;
     // Degrees the cloth is turned at its seam (Seam::fold), positive towards the front. 0: the seam folds as
     // the cloth pleases.

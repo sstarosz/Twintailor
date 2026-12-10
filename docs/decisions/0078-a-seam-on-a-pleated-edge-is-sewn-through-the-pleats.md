@@ -44,3 +44,25 @@ thickness apart, and what is drawn then shows now one layer, now the other.
   seam that ends there is that far open at the band.
 - With no hip line the pleats are sewn flat only at the band and want to open just under it.
 - See [known-limits](../known-limits.md#pleats).
+
+## Added 10 December 2026: beside the stitches the layers keep their order
+
+The owner saw the back of the cloth show through its front under the band of the Pleated skirt sample, a
+patch at every pleat. The stitches held each layer's particles in their order, but beside them nothing
+did: particles beside a stitch are left out of what keeps cloth from cloth, and two layers a millimetre
+apart, of triangles that do not match, cross between their particles.
+
+- **A stitch through layers says an order for the cloth beside it.** A particle beside the stitch's
+  second particle stays on its side of the triangles round the first (two triangles from it, not past a
+  crease), and a side at the one stays on its side of a side at the other: the diagonals of two layers
+  cross while every particle is on its side. They are held half a millimetre apart, or half of what the
+  stitch holds, and moved back three quarters of the way at a time; all at once, the cloth does not rest.
+- **A fold that is stitched down is a stitch through layers too** (`Stitch::under`, negative): from the
+  line it is laid on, the fold is held two layers in front, at most 2 mm. Sewn to that line at no
+  distance, the fold's two layers and the cloth under it met in one place and had no order there.
+- **The fold is held off its cloth only once the seams are shut.** A stitch that pulls sideways at a
+  particle standing off the cloth turns the cloth round, and every fold of knife pleats turns it the same
+  way: with the fold held off from the start the skirt went half way round the waist while it was sewn.
+- Tried and dropped: the order on every second or third sub-step (the cloth did not rest), the order of
+  the cloth that shows against the triangles of the layers under it as well (it did not rest), and a
+  fold held off its cloth by the whole of two thick layers (a 5 mm fabric did not rest).

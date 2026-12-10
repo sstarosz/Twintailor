@@ -182,10 +182,23 @@ private:
         SeamId seam;
         bool holds = true;  // false while a panel it sews is left out
         // A stitch through layers (Stitch::under): where b is held, from a. It is `under` behind the back of
-        // the cloth at a, by the triangles there, `faces` of throughFaces_ from `firstFace`.
+        // the cloth at a, by the triangles there, `faces` of throughFaces_ from `firstFace`; negative, b is
+        // held that far in front of it. `front` is the way the cloth at a faces, shorter the nearer a is to a fold.
         double under = 0.0;
         uint32_t firstFace = 0, faces = 0;
-        Vec3 behind{};
+        Vec3 behind{}, front{};
+    };
+    // Cloth beside a particle that a stitch through layers holds under other cloth: `particle`, a neighbour of
+    // the stitch's second particle, stays on that side of `face`, a triangle near its first.
+    struct Layered {
+        uint32_t particle = 0;
+        std::array<uint32_t, 3> face{};
+        uint32_t thread = 0;
+    };
+    // And a side of a triangle beside the second particle stays on that side of a side near the first.
+    struct LayeredSides {
+        std::array<uint32_t, 2> under{}, over{};
+        uint32_t thread = 0;
     };
     struct Pair {
         uint32_t a, b;
@@ -248,6 +261,12 @@ private:
     // The seams.
     double gapOf(const Thread& thread) const;  // how far the second of the two it sews is from where it is held
     void findBehind();  // where each stitch through layers holds its second particle
+    // Puts the cloth beside the stitches through layers back on its side of the cloth it is sewn under or
+    // over. Every pair is looked at once a step (`lookAtAll`), then only those that lay over each other.
+    void keepLayersInOrder(bool lookAtAll);
+    std::vector<Layered> layered_;
+    std::vector<LayeredSides> layeredSides_;
+    std::vector<uint32_t> layeredNow_, layeredSidesNow_;  // those of the two that lie over each other, or nearly, this step
     std::vector<std::array<uint32_t, 3>> throughFaces_;  // the triangles at the first particle of each stitch through layers
     void checkTheSeams();
     void sewAgain();             // some threads are to be drawn in: sewing begins again
