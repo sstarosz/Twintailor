@@ -673,68 +673,66 @@ TEST_CASE("stepped by triangles, a sheet dropped onto another rests on it as far
         }
 }
 
-TEST_CASE("the cloth under a hand is led through other cloth, and what lies on cloth with no hand does not go through it")
+TEST_CASE("stepped by triangles, a hand that leads cloth through cloth does not get it through")
 {
-    // A sheet held still in the air by its edges and a small one lying on it. A hand leads the middle of the small one to below the sheet.
-    Document doc;
-    PanelId lower = doc.add(Panel{.name = "lower"});
-    OpRef<Rect> rect = doc.add(lower, Rect{.width = 30_cm, .height = 30_cm});
-    PanelId upper = doc.add(Panel{.name = "upper"});
-    doc.add(upper, Rect{.width = 3_cm, .height = 3_cm});
-    doc.arrange(lower, Arrangement{.placed = true, .at = {0, 40, 0}, .tilt = 90});
-    doc.arrange(upper, Arrangement{.placed = true, .at = {0, 41.5, 0}, .tilt = 90});
-    const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = 1_cm});
-    uint32_t middle = 0;
-    for (uint32_t i = 0; i < mesh.panels[1].points.size(); ++i)
-        if (length(mesh.panels[1].points[i] - Vec2{1.5, 1.5}) < length(mesh.panels[1].points[middle] - Vec2{1.5, 1.5})) middle = i;
-    for (const Solver solver : {Solver::Particles, Solver::Triangles}) {
-        Cloth cloth(mesh, arranged(doc, mesh));
-        for (const auto& edge : {rect.top(), rect.bottom(), rect.left(), rect.right()})
-            for (const uint32_t point : mesh.panels[0].along(edge)->points) cloth.pin(0, point);
-        // How far the small sheet is over the sheet where it lies, by the middle heights of the two, and how far its highest
-        // particle is under the lowest of the sheet there.
-        const auto beside = [&] {
-            const Vec3 centre = cloth.positions()[1][middle];
-            std::vector<Vec3> there;
-            for (const Vec3& at : cloth.positions()[0])
-                if (std::hypot(at.x - centre.x, at.z - centre.z) < 3.0) there.push_back(at);
-            return there;
-        };
-        const auto height = [](const std::vector<Vec3>& of) { return std::ranges::fold_left(of, 0.0, [](double sum, Vec3 at) { return sum + at.y; }) / static_cast<double>(of.size()); };
-        const auto over = [&] { return height(cloth.positions()[1]) - height(beside()); };
-        const auto under = [&] { return std::ranges::min(beside(), {}, &Vec3::y).y - std::ranges::max(cloth.positions()[1], {}, &Vec3::y).y; };
-        run(cloth, Body{}, 1.0, solver);
-        const double lying = over();
-        cloth.hold(1, middle, cloth.positions()[1][middle] - Vec3{0, 5, 0});
-        run(cloth, Body{}, 1.0, solver);
-        const double led = under();
-        cloth.letGo();
-        run(cloth, Body{}, 0.25, solver);
-        std::printf("      %s: lying on the sheet %.2f cm over it; led by the hand %.2f cm under it; let go, %zu crossings\n", solver == Solver::Triangles ? "by triangles" : "by particles", lying, led,
-                    crossings(mesh, cloth.positions()));
-        EXPECT((lying > 0.0), "with no hand the small sheet lies on the other");
-        EXPECT((led > 0.0), "led by the hand, all of it is under the other");
-        EXPECT((crossings(mesh, cloth.positions()) == 0), "and no cloth is left through cloth");
-    }
-}
-
-TEST_CASE("stepped by triangles, cloth that goes through cloth is moved back out of it")
-{
-    // A sheet held still in the air by its edges, and a smaller one arranged aslant through it.
+    // A sheet held still in the air by its edges, a smaller one above it, and a hand that leads the middle of the smaller one to well below the other.
     Document doc;
     PanelId lower = doc.add(Panel{.name = "lower"});
     OpRef<Rect> rect = doc.add(lower, Rect{.width = 40_cm, .height = 40_cm});
     PanelId upper = doc.add(Panel{.name = "upper"});
     doc.add(upper, Rect{.width = 20_cm, .height = 20_cm});
     doc.arrange(lower, Arrangement{.placed = true, .at = {0, 40, 0}, .tilt = 90});
-    doc.arrange(upper, Arrangement{.placed = true, .at = {0, 41, 0}, .tilt = 60});
+    doc.arrange(upper, Arrangement{.placed = true, .at = {0, 43, 0}, .tilt = 90});
     const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = 2_cm});
+    uint32_t middle = 0;
+    for (uint32_t i = 0; i < mesh.panels[1].points.size(); ++i)
+        if (length(mesh.panels[1].points[i] - Vec2{10, 10}) < length(mesh.panels[1].points[middle] - Vec2{10, 10})) middle = i;
+    const auto pulled = [&](Solver solver) {
+        Cloth cloth(mesh, arranged(doc, mesh));
+        for (const auto& edge : {rect.top(), rect.bottom(), rect.left(), rect.right()})
+            for (const uint32_t point : mesh.panels[0].along(edge)->points) cloth.pin(0, point);
+        run(cloth, Body{}, 0.5, solver);
+        const Vec3 from = cloth.positions()[1][middle];
+        cloth.hold(1, middle, from - Vec3{0, 25, 0});
+        run(cloth, Body{}, 2.0, solver);
+        struct Ended {
+            std::size_t crossings;
+            double went;  // how far down the hand got its particle
+        };
+        return Ended{crossings(mesh, cloth.positions()), from.y - cloth.positions()[1][middle].y};
+    };
+    const auto byTriangles = pulled(Solver::Triangles), byParticles = pulled(Solver::Particles);
+    std::printf("      led 25 cm down through a sheet: by triangles %zu crossings, the particle %.1f cm down; by particles %zu crossings, %.1f cm down\n", byTriangles.crossings,
+                byTriangles.went, byParticles.crossings, byParticles.went);
+    EXPECT((byTriangles.crossings == 0), "no cloth has passed through cloth");
+    EXPECT((byTriangles.went < 25.0), "the particle is held back by the sheet under it, short of where the hand leads");
+    EXPECT((byParticles.crossings > 0), "which the step by particles lets through");
+}
+
+TEST_CASE("stepped by triangles, cloth that goes through cloth is moved back out of it")
+{
+    // A sheet held still in the air by its edges, and a smaller one that a hand has led half through it, stepped by particles, which lets it through.
+    Document doc;
+    PanelId lower = doc.add(Panel{.name = "lower"});
+    OpRef<Rect> rect = doc.add(lower, Rect{.width = 40_cm, .height = 40_cm});
+    PanelId upper = doc.add(Panel{.name = "upper"});
+    doc.add(upper, Rect{.width = 20_cm, .height = 20_cm});
+    doc.arrange(lower, Arrangement{.placed = true, .at = {0, 40, 0}, .tilt = 90});
+    doc.arrange(upper, Arrangement{.placed = true, .at = {0, 43, 0}, .tilt = 90});
+    const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = 2_cm});
+    uint32_t middle = 0;
+    for (uint32_t i = 0; i < mesh.panels[1].points.size(); ++i)
+        if (length(mesh.panels[1].points[i] - Vec2{10, 10}) < length(mesh.panels[1].points[middle] - Vec2{10, 10})) middle = i;
     Cloth cloth(mesh, arranged(doc, mesh));
     for (const auto& edge : {rect.top(), rect.bottom(), rect.left(), rect.right()})
         for (const uint32_t point : mesh.panels[0].along(edge)->points) cloth.pin(0, point);
+    run(cloth, Body{}, 0.5);
+    cloth.hold(1, middle, cloth.positions()[1][middle] - Vec3{0, 8, 0});
+    run(cloth, Body{}, 1.0);
+    cloth.letGo();
     const std::size_t through = crossings(mesh, cloth.positions());
     run(cloth, Body{}, 4.0, Solver::Triangles);
-    std::printf("      arranged through a sheet: %zu crossings; after four seconds by triangles %zu, fastest %.2f cm/s\n", through, crossings(mesh, cloth.positions()), cloth.fastest());
+    std::printf("      led through a sheet by particles: %zu crossings; after four seconds by triangles %zu, fastest %.2f cm/s\n", through, crossings(mesh, cloth.positions()), cloth.fastest());
     EXPECT((through > 0), "the smaller sheet goes through the other");
     EXPECT((crossings(mesh, cloth.positions()) == 0), "and by triangles it comes back out");
     EXPECT((cloth.fastest() < 5.0), "and settles");

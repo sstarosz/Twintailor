@@ -61,8 +61,7 @@ QString hintFor(render::GizmoHandle handle, session::GizmoMode mode) {
 // What a drag on draped cloth does, for the help line.
 QString hintFor(session::ClothDrag drag, bool playing) {
     switch (drag) {
-    case session::ClothDrag::Pull:
-        return playing ? "Drag to pull the cloth. Under the hand it passes through other cloth." : "Drag to pull the cloth. Under the hand it passes through other cloth. It runs while you hold it.";
+    case session::ClothDrag::Pull: return playing ? "Drag to pull the cloth." : "Drag to pull the cloth. It runs while you hold it.";
     case session::ClothDrag::Carry: return "The cloth is paused: drag to move the panel, drape and all. Ctrl: whole centimetres.";
     case session::ClothDrag::Nothing:
         return "The cloth is paused: choose Move (W) to move the selected panel, or Pull (H) to pull the cloth.";

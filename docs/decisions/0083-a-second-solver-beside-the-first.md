@@ -30,9 +30,8 @@ The present one stays until the new one is better; then it goes.
     part of the way (0.45) to the nearest cloth; how near that is, is measured again every third sub-step.
     Two parts that come towards each other so never meet, so cloth that is not through cloth does not go
     through it.
-  - The particle a hand holds gives way to cloth it is pressed against as if it were free: a hand does
-    not press cloth through cloth. The cloth under the hand is led through other cloth
-    ([0084](0084-the-hand-leads-cloth-through-cloth.md)).
+  - The particle a hand holds gives way to cloth it is pressed against as if it were free: a hand is
+    stopped by cloth, it does not press cloth through cloth or stretch it.
   - Sewn cloth takes part like any other, against all but what it is sewn to and that one's neighbours:
     passed by altogether, as with `Particles`, it ended through cloth at every seam (10 December, after the
     owner saw the same crossings with both solvers). A particle's neighbours in its panel (nearer than 1.2
