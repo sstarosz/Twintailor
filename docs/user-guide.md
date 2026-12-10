@@ -197,8 +197,9 @@ length. With no edge selected, Measure is the tape for the body (above).
   cut edges together (Sew tool). A seam at a pleat's inner fold lies inside the pleat, where it does not
   show; the inner fold runs straight down even below a hip line, so a straight line from the top to the
   hem there follows it. Give that seam a **fold** of 180° on its card (see Seams), so that it folds the
-  cloth as the inner fold did: the Pleated skirt sample's split has it. In 3D a pleat a split goes through is not stitched down
-  (see below): its fold is in one piece and the line it is laid on in the other. A layer after them that would move the pleated edge is refused,
+  cloth as the inner fold did: the Pleated skirt sample's split has it. In 3D a pleat a split goes through is stitched down
+  as the others are, from the piece with its fold to the piece with the line it is laid on, while the seam
+  between the two pieces is on. A layer after them that would move the pleated edge is refused,
   and says to put it above the Pleats layer. A seam on the pleated
   edge sews only what shows: a 66 cm waistband sews to two pleated tops of 33 cm each, every pleat
   folded at the seam. In 3D the seam is sewn through each pleat, as a waistband is: the two layers of cloth

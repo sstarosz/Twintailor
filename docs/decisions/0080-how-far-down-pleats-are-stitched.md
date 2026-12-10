@@ -41,7 +41,8 @@ hips is the pattern maker's to mend.
   from the band, with 60 cm it is shut to the hem.
 - Where its stitches end short of the hip line or under it, a pleat's visible fold is a crease in one more
   piece, so that a particle lies where they end.
-- A pleat a split goes through is still not stitched.
+- A pleat a split goes through is still not stitched (changed by
+  [0082](0082-a-pleat-a-split-goes-through-is-stitched-across-its-pieces.md)).
 - A stitch as a tool of its own, anywhere and between any cloth, is still to come; these stitches then
   become stitches the artist can see.
 - See [known-limits](../known-limits.md#pleats).

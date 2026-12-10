@@ -128,6 +128,34 @@ TEST_CASE("small things the window needs")
     EXPECT((!canBeTypedInFormulas("pi") && !canBeTypedInFormulas("min") && !canBeTypedInFormulas("cm")), "not a word formulas use");
 }
 
+TEST_CASE("a pleat a split goes through says its stitches in both pieces: the one has its fold, the other the line it is laid on")
+{
+    // 12 cm at the band, two pleats 3 cm deep stitched 8 cm down, split down the inner fold of the first from the right.
+    Document doc;
+    const PanelId panel = doc.add(Panel{.name = "skirt"});
+    const OpRef<Rect> rect = doc.add(panel, Rect{.width = 12_cm, .height = 20_cm});
+    doc.add(panel, Pleats{.edge = rect.top(), .count = 2, .depth = 3_cm, .stitchedDown = 8_cm});
+    const OpRef<AddPoint> top = doc.add(panel, AddPoint{.at = {rect.top(), Expr(0.25)}});
+    const OpRef<Line> down = doc.add(panel, Line{.from = top.corner(), .angle = 270_deg});
+    const OpRef<Cut> cut = doc.add(panel, Cut{.along = down.line(), .keep = Cut::Side::Right});
+    const PanelId piece = doc.add(Panel{.name = "piece"});
+    doc.add(piece, Offcut{.of = cut});
+    const Result result = evaluate(doc);
+    REQUIRE(result.ok());
+    const auto split = [&](PanelId of, std::size_t has) -> const Pleat* {
+        for (const Pleat& pleat : result[of].pleats)
+            if (const PleatLines lines = linesOf(pleat); lines.inPanel[has] && !lines.inPanel[2 - has]) return &pleat;
+        return nullptr;
+    };
+    const Pleat* const withFold = split(piece, 0);
+    const Pleat* const withLine = split(panel, 2);
+    REQUIRE((withFold && withLine));
+    const std::vector<PleatStitches> one = stitchesOf(*withFold), other = stitchesOf(*withLine);
+    REQUIRE((one.size() == 1 && other.size() == 1));
+    EXPECT((one[0].fold == other[0].fold && one[0].laidOn == other[0].laidOn), "both pieces say the same stretch");
+    EXPECT((std::abs(length(one[0].fold[1] - one[0].fold[0]) - 8.0) < 1e-9), "8 cm down, as a whole pleat's");
+}
+
 TEST_CASE("a pleat's stitches run down its visible fold from the pleated edge as far as it is stitched down, each stretch with one as long of the line it is laid on")
 {
     // 24 cm wide and 20 cm high, two pleats 3 cm deep fitted to 30 cm 8 cm down.

@@ -40,6 +40,13 @@ What comes next is in the [roadmap](../ROADMAP.md).
   - Layers rest a millimetre further apart than the fabric is thick.
   - Which solver is used is not saved with the file and is no undo step; the
     program starts with Particles.
+- While seams are drawn shut a garment loses a quarter of its turn round its upright axis each step, so
+  that it does not go on turning round the body: the body's friction does not hold it then. A garment
+  is the panels its seams join; one with cloth that is draped already is left alone. A garment sewn
+  lying down, or one meant to turn while it is sewn, is slowed about the upright axis all the same.
+- A particle that two things push to and fro between the parts of a step (a stitch and the body, say)
+  moves about 2 mm there and back, 30 times a step. It is not seen and not counted as moving: how fast
+  the cloth moves is measured over a whole step.
 - In 3D the cloth's two sides are drawn half its thickness out from its
   particles, along the cloth's normals; nothing keeps them apart. Where cloth
   folds tighter than it is thick, the sides of the fold cross. The band along
@@ -321,12 +328,12 @@ What comes next is in the [roadmap](../ROADMAP.md).
   point. A line from one side of a seam to the other divides it once, and a cut then leaves the seam over
   the cloth it took away "Broken" until it is deleted
   ([decision 0070](decisions/0070-a-line-divides-a-seam-once-and-a-cut-takes-its-cloth-with-it.md)). A pleat a split
-  goes through is not stitched down from the pleated edge to its hip line: its fold is in one piece and
-  the line it is laid on in the other, and the cloth has no stitch from one panel's inside to another's.
-  A seam on the pleated edge is not sewn through that pleat either: its layers hang loose behind the seam
-  and can show the cloth's back there. A seam down such a pleat's fold can fold the cloth (its fold, 180°),
-  which lays the pleat as its neighbours lie; stitched all the way down, that pleat alone stays a little
-  open at the hem.
+  goes through is stitched down and sewn through at a seam on the pleated edge only while a seam that is
+  on sews its two pieces to each other, and it lies as its neighbours do only if that seam folds the cloth
+  (its fold, 180°). A split that is not down the pleat's inner fold cuts one of its layers in two: that
+  layer is not sewn through at the seam on the pleated edge. The two pieces are laid one by one, not folded
+  into each other, so the cloth starts with some triangles through each other there. In cloth 5 mm thick
+  the hems of pleats twitch now and then, a few cm/s.
 - A seam's fold is one angle for the whole seam and holds firmly: it cannot open along the seam or give as
   a Crease's hold lets it. A seam sewn start to start (twisted) folds nothing: its two fronts face opposite
   ways. The table marks a seam that folds; the 3D view does not, and the
@@ -338,10 +345,11 @@ What comes next is in the [roadmap](../ROADMAP.md).
   something pulls them open. With a hip line the fold is also sewn to the line it is laid on, from the
   pleated edge to the hip line. Box pleats can still pass through themselves near the pleated edge, and one
   box can end up through the next along its whole length.
-- A skirt with stitched-down pleats comes to rest slowly: the Pleated skirt sample still moves 1 to
-  3 cm a second after 12 seconds. A few pairs of triangles still pass through each other on the sample
-  (6 in its fabric of 1 mm, 2 to 17 from 0.5 to 5 mm), among them at the pleat its split goes through, which is not
-  sewn through, and where the band meets the pleats. The skirt shows a ridge across it at the hip line,
+- A skirt with stitched-down pleats comes to rest slowly: the Pleated skirt sample still moves up to
+  2 cm a second after 10 seconds. A few pairs of triangles still pass through each other on the sample:
+  with Triangles 8 in its fabric of 1 mm, none of them between its red piece and the rest; with Particles
+  1, and from 4 to 37 in fabrics from 0.3 to 5 mm, where the pleat its split goes through can end on the
+  wrong side of the rest (seen at 0.3, 0.5 and 0.8 mm). The skirt shows a ridge across it at the hip line,
   where the stitches end. Box pleats stitched down still pass through themselves (see above).
 - A seam on a pleated edge is sewn through each pleat only at that edge
   ([decision 0078](decisions/0078-a-seam-on-a-pleated-edge-is-sewn-through-the-pleats.md)). Beside the
