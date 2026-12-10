@@ -224,7 +224,8 @@ What comes next is in the [roadmap](../ROADMAP.md).
   double-click on the point); on a curved edge the arrow is drawn straight. A drag of a point
   changes its Point layer's offset only while no later layer moves corners or depends on it: after
   a Scale, a Set length, a cut, pleats or a mirror in place, and where another point was put later
-  on an edge this point ends, it adds an Adjust point, as a drag of any other corner does; the
+  on an edge this point ends and is not dragged with it, it adds an Adjust point, as a drag of any
+  other corner does; the
   card's **Moved** does not show that Adjust point. Typing a point's numbers on its card does move
   the points put later on the edges it ends: they are measured along those edges. A point a Line's end made, and one in a
   file saved before, are a share of the edge until their measure is changed. A corner on a mirror

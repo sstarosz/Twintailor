@@ -159,7 +159,8 @@ length. With no edge selected, Measure is the tape for the body (above).
   on the edge. Each number can be a formula (`= neck_width / 2`). The point can be dragged while
   its card is open: the card stays and shows the new numbers. Enter (or the tick) keeps what was
   set, Escape (the cross) takes back what was typed, a click elsewhere keeps it. With the Point
-  tool the selected panel's corners stay drawn. A drag of a point never moves another point. The
+  tool the selected panel's corners stay drawn. A drag of a point never moves another point; points
+  selected and dragged together each change their own layer. The
   layer in the Attribute Editor has the same numbers, and a **Measured** list.
 - **Lines inside a panel**: the Line tool (L) draws between any two places. Click
   where it starts and where it ends: on a corner, on the end of another line, on an

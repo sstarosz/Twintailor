@@ -5924,7 +5924,7 @@ TEST_CASE("only a plain number in the field's own unit is dragged from what is t
     from(Unit::Length, "  12.5  ", 12.5);
     from(Unit::Length, "12.5 cm", 12.5);
     from(Unit::Length, "12.5cm", 12.5);
-    from(Unit::Fraction, "50 %", 50.0);
+    from(Unit::Fraction, "50 %", 0.5);  // a share's value: the half that "50 %" says
     for (const char* odd : {"", "-", "+", ".", "+-5", "-+5", "--5", "++5", "5 mm", "5 cm x", "5 5", "5..", "inf", "-inf", "infinity", "nan", "0x10", "1e3", "= 5", "2*3", "width"}) {
         INFO("'" << odd << "'");
         CHECK(!pulled(Unit::Length, odd).has_value());
@@ -7954,6 +7954,12 @@ TEST_CASE("the Point tool adds one Point layer with no card; a double-click on t
     card.measureButton(Measured::Share)->click();
     EXPECT((w.doc().get(point()).measured == Measured::Share && std::abs(where().x - 8.3) < 1e-9), "as a share, the point stays where it is");
     EXPECT((card.placeField()->text().contains("%") && card.measureButton(Measured::Share)->isChecked()), "and the card shows its share");
+    // 12.7 of 21 cm from the start is 60.5 %; a pull of 40 px is 4 % more, 0.84 cm further from the start.
+    dragField(*card.placeField(), 40.0);
+    EXPECT((card.placeField()->text() == "64.5 %" && std::abs(where().x - (8.3 - 0.84)) < 0.02), "a pull on the share changes it by a tenth of a percent a pixel");
+    dragField(*card.placeField(), -40.0);
+    EXPECT((card.placeField()->text() == "60.5 %"), "and back");
+    card.placeField()->setText(QString::number(12.7 / 21.0 * 100.0, 'g', 17) + " %");  // where it was, to the last digit
     card.measureButton(Measured::FromStart)->click();
     EXPECT((w.doc().get(point()).measured == Measured::FromStart && std::abs(where().x - 8.3) < 1e-9 && card.placeField()->text() == "12.7 cm"),
            "from the other corner it is 12.7 cm, in the same place");

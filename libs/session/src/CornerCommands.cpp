@@ -22,24 +22,22 @@ bool leavesCornersInPlace(const OpData& data) {
 }
 
 // Whether a point was put on an edge that `corner` is an end of: moved from under it, the point
-// would move too. `shape` is the panel as it is now: the edge still begins at the corner, or the
-// piece after the point still ends at it.
-bool liesOnAnEdgeOf(const Pattern& shape, const OpRef<AddPoint>& layer, const AddPoint& point, const CornerRef& corner) {
-    const auto endsAt = [&](const EdgeRef& name, bool itsStart) {
-        if (!shape.contains(name)) return false;
-        const Edge& edge = shape.edge(name);
-        return shape.vertices[itsStart ? edge.start : edge.end].name == corner;
-    };
-    return endsAt(point.at.edge, true) || endsAt(layer.after(point.at.edge), false);
+// would move too. The edge is the one the point's layer got to work on, whatever divided it since.
+bool liesOnAnEdgeOf(const Document& doc, const OpRef<AddPoint>& layer, const AddPoint& point, const CornerRef& corner) {
+    const Pattern saw = outlineBefore(doc, layer.id);
+    if (!saw.contains(point.at.edge)) return false;
+    const Edge& edge = saw.edge(point.at.edge);
+    return saw.vertices[edge.start].name == corner || saw.vertices[edge.end].name == corner;
 }
 
 // The layer that goes on moving `corner`: the last one that moves it, if that is an Adjust point of
 // plain numbers or the Point layer that made the corner, with nothing after it but layers that
 // leave corners in place, adjustments of other corners, layers that are off and a mirror applied last.
 // A point put after it on an edge the corner ends would move with the corner: a drag of one corner
-// moves no other, so that ends it too. Nothing: the drag gets an Adjust point of its own.
+// moves no other, so that ends it too, unless those points are dragged `together` with it and are
+// put where they belong afterwards. Nothing: the drag gets an Adjust point of its own.
 using Mover = std::variant<std::monostate, OpRef<AdjustPoint>, OpRef<AddPoint>>;
-Mover moverOf(const Document& doc, const Pattern& shape, PanelId panel, const CornerRef& corner) {
+Mover moverOf(const Document& doc, PanelId panel, const CornerRef& corner, bool together) {
     const std::vector<OpId> operations = doc.operations(panel);
     for (const OpId op : operations | std::views::reverse) {
         if (!doc.enabled(op)) continue;
@@ -50,7 +48,7 @@ Mover moverOf(const Document& doc, const Pattern& shape, PanelId panel, const Co
                 if (asNumber(point->offset.x) && asNumber(point->offset.y)) return OpRef<AddPoint>(op);
                 break;
             }
-            if (liesOnAnEdgeOf(shape, OpRef<AddPoint>(op), *point, corner)) break;
+            if (!together && liesOnAnEdgeOf(doc, OpRef<AddPoint>(op), *point, corner)) break;
             continue;
         }
         if (const AdjustPoint* adjust = std::get_if<AdjustPoint>(&data)) {
@@ -63,11 +61,38 @@ Mover moverOf(const Document& doc, const Pattern& shape, PanelId panel, const Co
     return std::monostate{};
 }
 
+// Which of the corners that move have a point on an edge they end, and whether every such point moves
+// with them: then each corner's own layer can take the move, and the points are put right after it.
+struct Dependents {
+    bool any = false;
+    bool allMoving = true;
+};
+Dependents dependentsOf(const Document& doc, const std::vector<MovingCorner>& moving) {
+    Dependents found;
+    for (const MovingCorner& m : moving)
+        for (const OpId op : doc.operations(m.panel)) {
+            const AddPoint* point = std::get_if<AddPoint>(&doc.get(op));
+            const OpRef<AddPoint> layer(op);
+            if (!point || !doc.enabled(op) || m.corner == layer.corner() || !liesOnAnEdgeOf(doc, layer, *point, m.corner)) continue;
+            found.any = true;
+            found.allMoving &= std::ranges::any_of(moving, [&](const MovingCorner& other) { return other.panel == m.panel && other.corner == layer.corner(); });
+        }
+    return found;
+}
+
 } // namespace
 
 std::expected<Nothing, std::string> MoveCorners::apply(Document& doc, const Result& before) const {
     const std::expected<std::vector<MovingCorner>, std::string> moving = movableCorners(doc, before, corners, by);
     if (!moving) return std::unexpected(moving.error().empty() ? std::string("there is no such corner") : moving.error());
+    const Dependents dependents = dependentsOf(doc, *moving);
+    const bool together = dependents.any && dependents.allMoving;
+    // What moved each corner, for putting it right where another corner's move carried it along.
+    struct Moved {
+        const MovingCorner* corner;
+        std::variant<OpRef<AdjustPoint>, OpRef<AddPoint>> by;
+    };
+    std::vector<Moved> moved;
     for (const MovingCorner& m : *moving) {
         // The end of a line is moved by the line's own offset from its corner.
         if (doc.contains(m.corner.op))
@@ -78,21 +103,49 @@ std::expected<Nothing, std::string> MoveCorners::apply(Document& doc, const Resu
                 doc.set(drawn, atStart ? &LineBetween::fromOffset : &LineBetween::toOffset, Offset{Expr(*asNumber(was.x) + m.by.x), Expr(*asNumber(was.y) + m.by.y)});
                 continue;
             }
-        const Mover mover = moverOf(doc, before[m.panel], m.panel, m.corner);
+        const Mover mover = moverOf(doc, m.panel, m.corner, together);
         if (const OpRef<AddPoint>* point = std::get_if<OpRef<AddPoint>>(&mover)) {
             // A Point layer's own corner is moved by the layer's offset: one layer says where it is.
             const Offset& was = doc.get(*point).offset;
             doc.set(*point, &AddPoint::offset, Offset{Expr(*asNumber(was.x) + m.by.x), Expr(*asNumber(was.y) + m.by.y)});
+            moved.push_back({&m, *point});
             continue;
         }
         const OpRef<AdjustPoint>* kept = std::get_if<OpRef<AdjustPoint>>(&mover);
         if (!kept) {
-            doc.add(m.panel, AdjustPoint{.corner = m.corner, .dx = Expr(m.by.x), .dy = Expr(m.by.y)});
+            moved.push_back({&m, doc.add(m.panel, AdjustPoint{.corner = m.corner, .dx = Expr(m.by.x), .dy = Expr(m.by.y)})});
             continue;
         }
         const double x = *asNumber(doc.get(*kept).dx) + m.by.x, y = *asNumber(doc.get(*kept).dy) + m.by.y;
         doc.set(*kept, &AdjustPoint::dx, Expr(x));
         doc.set(*kept, &AdjustPoint::dy, Expr(y));
+        moved.push_back({&m, *kept});
+    }
+    if (!together) return Nothing{};
+    // A point on an edge that a moved corner ends was carried along by that edge, and moved by its own
+    // layer too: what it went too far is taken off its layer. Each round puts right the points one
+    // edge further from the first corner.
+    for (int round = 0; round < 16; ++round) {
+        const Result now = evaluate(doc);
+        bool right = true;
+        for (const Moved& m : moved) {
+            const Pattern& was = before[m.corner->panel];
+            const Pattern& is = now[m.corner->panel];
+            if (!was.contains(m.corner->corner) || !is.contains(m.corner->corner)) continue;
+            const Vec2 off = was.position(m.corner->corner) + m.corner->by - is.position(m.corner->corner);
+            if (length(off) < 1e-9) continue;
+            right = false;
+            if (const OpRef<AddPoint>* point = std::get_if<OpRef<AddPoint>>(&m.by)) {
+                const Offset& has = doc.get(*point).offset;
+                doc.set(*point, &AddPoint::offset, Offset{Expr(*asNumber(has.x) + off.x), Expr(*asNumber(has.y) + off.y)});
+            } else {
+                const OpRef<AdjustPoint> adjust = std::get<OpRef<AdjustPoint>>(m.by);
+                const double x = *asNumber(doc.get(adjust).dx) + off.x, y = *asNumber(doc.get(adjust).dy) + off.y;
+                doc.set(adjust, &AdjustPoint::dx, Expr(x));
+                doc.set(adjust, &AdjustPoint::dy, Expr(y));
+            }
+        }
+        if (right) break;
     }
     return Nothing{};
 }

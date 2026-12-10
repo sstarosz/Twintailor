@@ -29,7 +29,9 @@ too, and another one each time a different kind of layer had come between.
   distance runs. A distance past a corner stops a millimetre before it, with no message.
 - **A drag of one point moves no other point** (the owner: "if I move a point that another point depends
   on we move both: this is bad"). Where a later point lies on an edge the dragged corner ends, the drag
-  is an Adjust point after it, not a change of the earlier layer.
+  is an Adjust point after it, not a change of the earlier layer. Dragged together with every point
+  that lies on its edges, each changes its own layer: the points are put back where the drag wants
+  them after the edges under them have moved.
 - **A drag of the point's corner changes the layer's offset**, as long as nothing after the layer moves
   corners: points, curves, lines, creases and adjustments of other corners may follow. After a Scale, a
   length, a cut, pleats or a mirror in place, the drag is an Adjust point, as before.

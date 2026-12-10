@@ -154,6 +154,39 @@ TEST_CASE("a drag of a point's corner changes the Point layer's offset, with a c
     EXPECT((adjustments() == 3 && asNumber(editor.document().get(point).offset.y) == -2.0), "after a Scale the point's drag is an Adjust point of its own, and its offset stays");
 }
 
+// #134
+TEST_CASE("points dragged together, one on an edge the other ends, each change their own Point layer and go as far as they were dragged")
+{
+    Document doc;
+    const PanelId panel = doc.add(Panel{.name = "front"});
+    const OpRef<Rect> rect = doc.add(panel, Rect{.width = 21_cm, .height = 44.8_cm});
+    Editor editor(doc);
+    const auto neck = editor.run(AddCorner{panel, {rect.top(), 0.6}});
+    REQUIRE(neck.has_value());
+    REQUIRE(editor.run(MoveCorners{.corners = {{panel, neck->corner}}, .by = {0, -2}}));
+    // On the slanted piece of the top that ends at the neck point, and one more on the piece between them.
+    const auto shoulder = editor.run(AddCorner{panel, {rect.top(), 0.5}});
+    REQUIRE(shoulder.has_value());
+    const auto between = editor.run(AddCorner{panel, {OpRef<AddPoint>(shoulder->corner.op).after(rect.top()), 0.5}});
+    REQUIRE(between.has_value());
+    const std::size_t layers = editor.document().operations(panel).size();
+    const auto at = [&](const CornerRef& corner) { return editor.shapes()[panel].position(corner); };
+    const Vec2 neckWas = at(neck->corner), shoulderWas = at(shoulder->corner), betweenWas = at(between->corner), cornerWas = at(rect.topRight());
+
+    REQUIRE(editor.run(MoveCorners{.corners = {{panel, neck->corner}, {panel, shoulder->corner}, {panel, between->corner}}, .by = {1.5, 1}}));
+    EXPECT((editor.document().operations(panel).size() == layers), "the three points dragged together: no Adjust point is added");
+    EXPECT((length(at(neck->corner) - neckWas - Vec2{1.5, 1}) < 1e-6 && length(at(shoulder->corner) - shoulderWas - Vec2{1.5, 1}) < 1e-6 &&
+            length(at(between->corner) - betweenWas - Vec2{1.5, 1}) < 1e-6),
+           "each is where it was dragged to, as far as the others");
+    EXPECT((length(at(rect.topRight()) - cornerWas) < 1e-9), "and the rectangle's corner has stayed");
+
+    REQUIRE(editor.run(MoveCorners{.corners = {{panel, neck->corner}, {panel, between->corner}}, .by = {0, 1}}));
+    EXPECT((editor.document().operations(panel).size() == layers + 1),
+           "without the shoulder point, which lies on an edge the neck point ends: the neck point gets an Adjust point, and the last point, with none on its edges, changes its own layer");
+    EXPECT((length(at(neck->corner) - neckWas - Vec2{1.5, 2}) < 1e-6 && length(at(between->corner) - betweenWas - Vec2{1.5, 2}) < 1e-6), "both go as far as they were dragged");
+    EXPECT((length(at(shoulder->corner) - shoulderWas - Vec2{1.5, 1}) < 1e-6), "and the one left out stays where it is");
+}
+
 TEST_CASE("a corner that a formula places is not moved, and the command says why")
 {
     Front start;
