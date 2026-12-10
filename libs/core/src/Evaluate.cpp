@@ -604,16 +604,25 @@ private:
         });
     }
 
-    // Why a corner cannot be moved by `by`: it is on a line the panel is mirrored across at the end, and
-    // would leave it. The halves would open or overlap there, or the line would turn.
+    // Why a corner cannot be moved by `by`, for a line the panel is mirrored across at the end. A corner
+    // on the line would leave it: the halves would open or overlap there, or the line would turn. Any
+    // other corner would cross the line, which goes on past its edge both ways: the half would lie over
+    // its own image. The outline runs counter-clockwise, so the half is on the left of the line.
     outline::Problem leavesTheMirrorLine(const Pattern& pattern, std::size_t vertex, Vec2 by) const {
         if (!foldedAlong_) return std::nullopt;
         for (const EdgeRef& fold : *foldedAlong_) {
             const std::vector<std::size_t> side = outline::cornersOfSide(pattern, fold);
-            if (!std::ranges::contains(side, vertex)) continue;
-            const Vec2 along = normalized(pattern.vertices[side.back()].position - pattern.vertices[side.front()].position);
-            if (std::abs(cross(by, along)) > 1e-9)
-                return "the corner is on the line the panel is mirrored across, and moves only along it: leave the move across the line at 0";
+            if (side.empty()) continue;
+            const Vec2 start = pattern.vertices[side.front()].position;
+            const Vec2 along = normalized(pattern.vertices[side.back()].position - start);
+            if (std::ranges::contains(side, vertex)) {
+                if (std::abs(cross(by, along)) > 1e-9)
+                    return "the corner is on the line the panel is mirrored across, and moves only along it: leave the move across the line at 0";
+                continue;
+            }
+            const double was = cross(along, pattern.vertices[vertex].position - start);
+            if (was >= -1e-9 && was + cross(along, by) < -1e-9)
+                return "the corner would cross the line the panel is mirrored across: keep it on its own side of the line";
         }
         return std::nullopt;
     }

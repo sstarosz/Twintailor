@@ -18,6 +18,13 @@ The owner: "moving it in x will go through the mirror line, so the value should 
   line is a problem of that layer: "the corner is on the line the panel is mirrored across, and moves
   only along it: leave the move across the line at 0". As any layer with a problem it is left out, and a
   change in the window that would make it so is refused.
+- Any other corner of the panel does not cross the line, which goes on past the mirrored edge both
+  ways: the half would lie over its own image (the owner, with a picture of two halves crossed like a
+  bow: "treat the mirror line as an infinite line which cannot be crossed"). A move that takes a corner
+  from its own side over the line is a problem of its layer: "the corner would cross the line the
+  panel is mirrored across: keep it on its own side of the line". A drag stops 0.1 cm before the
+  line: on it the corner would meet its own image. A corner that is across the line already, by a
+  layer that is not held, may be moved back.
 - The side is the one the mirror would fold along if it were applied at that layer: the edge it names
   and the straight pieces that run on along it.
 - A mirror in place (not applied last) holds nothing: the layers after it shape the whole panel, each
@@ -30,5 +37,6 @@ The owner: "moving it in x will go through the mirror line, so the value should 
   not sideways.
 - A file that moved such a corner across its line shows a problem on that layer. None of the samples
   does.
-- Not held: a length set on an edge that ends on the line (Set length) can still turn it. The help
-  line does not name the line during a drag (#202).
+- Not held: a length set on an edge (Set length) can still turn the line or carry a corner over it,
+  a curve can bulge over it, and a shape can be drawn over it. The help line does not name the line
+  during a drag (#202).

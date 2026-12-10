@@ -653,9 +653,24 @@ TEST_CASE("a corner on the line a panel is mirrored across moves only along it: 
     EXPECT((result.failed(waist.id)), "moved across it, it is");
     doc.remove(waist);
 
-    // Any other corner moves freely, and a mirror in place holds nothing: the layers after it shape each half alone.
-    doc.add(panel, AdjustPoint{.corner = rect.topRight(), .dx = -3_cm, .dy = 1_cm});
-    EXPECT((evaluate(doc).ok()), "a corner off the line moves any way");
+    // Any other corner moves freely on its own side of the line, and does not cross it. The line goes
+    // on past the centre front both ways: the shoulder, moved above the neck, does not cross it there.
+    const OpRef<AdjustPoint> shoulder = doc.add(panel, AdjustPoint{.corner = rect.topRight(), .dx = -3_cm, .dy = 1_cm});
+    EXPECT((evaluate(doc).ok()), "a corner off the line moves any way on its side");
+    doc.set(shoulder, &AdjustPoint::dx, Expr(-22_cm));
+    doc.set(shoulder, &AdjustPoint::dy, Expr(10_cm));
+    result = evaluate(doc);
+    EXPECT((result.failed(shoulder.id)), "moved 1 cm past the line, above the end of the centre front, it is a problem");
+    const bool crossing = std::ranges::any_of(result.errors, [](const Error& error) { return error.message.find("would cross the line") != std::string::npos; });
+    EXPECT(crossing, "that says it would cross the line");
+    doc.set(shoulder, &AdjustPoint::dx, Expr(-21_cm));
+    EXPECT((evaluate(doc).ok()), "moved up to the line it is none");
+    doc.set(shoulder, &AdjustPoint::dx, Expr(-3_cm));
+    const OpRef<AddPoint> hem = doc.add(panel, AddPoint{.at = {rect.bottom(), 0.5}, .offset = {-11_cm, 0_cm}});
+    EXPECT((evaluate(doc).failed(hem.id)), "a point on the hem, 10.5 cm from the line and moved 11 cm towards it, is a problem too");
+    doc.remove(hem);
+
+    // A mirror in place holds nothing: the layers after it shape each half alone.
     doc.set(mirror, &Mirror::appliedLast, false);
     doc.set(neck, &AdjustPoint::dx, Expr(2_cm));
     EXPECT((!evaluate(doc).failed(neck.id)), "after a mirror in place the corner is one of the whole panel's, and moves any way");

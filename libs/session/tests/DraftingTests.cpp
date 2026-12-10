@@ -1033,6 +1033,43 @@ TEST_CASE("a corner on the mirror's axis only slides along it")
     EXPECT((session.editor().shapes()[half.panel].axes.size() == 1), "the mirror still holds");
 }
 
+TEST_CASE("a corner beside the mirror's line, dragged over it, stops 0.1 cm before the line; the line goes on past its edge")
+{
+    Half half;  // 10 by 20 cm, mirrored across its left edge at x = 0
+    Session session(half.doc, Threading::OneStepPerAdvance);
+    Drafting drafting;
+    const auto at = [&](const CornerRef& corner) { return session.editor().shapes()[half.panel].position(corner); };
+
+    drag(drafting, session, MoveCorner{half.panel, half.rect.bottomRight(), {}, DragPhase::Begin}, -15.0, -3.0);
+    EXPECT((session.editor().shapes().ok()), "dragged 15 cm towards the line from 10 cm away, there is no problem");
+    EXPECT_NEAR(at(half.rect.bottomRight()).x, 0.1, "the corner stops 0.1 cm before the line");
+    EXPECT_NEAR(at(half.rect.bottomRight()).y, -3.0, "and goes the whole way along it");
+    drag(drafting, session, MoveCorner{half.panel, half.rect.bottomRight(), {}, DragPhase::Begin}, -2.0, 0.0);
+    EXPECT_NEAR(at(half.rect.bottomRight()).x, 0.1, "dragged on, it stays there");
+    drag(drafting, session, MoveCorner{half.panel, half.rect.bottomRight(), {}, DragPhase::Begin}, 4.0, 0.0);
+    EXPECT_NEAR(at(half.rect.bottomRight()).x, 4.1, "and away from the line it follows the mouse");
+
+    // Above the end of the mirrored edge the line is still there.
+    drag(drafting, session, MoveCorner{half.panel, half.rect.topRight(), {}, DragPhase::Begin}, 0.0, 10.0);
+    drag(drafting, session, MoveCorner{half.panel, half.rect.topRight(), {}, DragPhase::Begin}, -15.0, 0.0);
+    EXPECT_NEAR(at(half.rect.topRight()).x, 0.1, "a corner 10 cm above the edge's end stops before the line too");
+    EXPECT_NEAR(at(half.rect.topRight()).y, 30.0, "where it was put");
+
+    // The image of a corner is the corner: dragged over the line from the other side, it stops the same.
+    const CornerRef image = half.fold.image(half.rect.bottomRight());
+    drag(drafting, session, MoveCorner{half.panel, image, {}, DragPhase::Begin}, 9.0, 0.0);
+    EXPECT_NEAR(at(image).x, -0.1, "the image, dragged 9 cm towards the line from 4.1 cm away, stops 0.1 cm before it");
+    EXPECT((session.editor().shapes().ok()), "with no problem");
+
+    const OpRef<AdjustPoint> moved = [&] {
+        for (const OpId op : session.document().operations(half.panel))
+            if (const AdjustPoint* adjust = std::get_if<AdjustPoint>(&session.document().get(op)); adjust && adjust->corner == half.rect.bottomRight()) return OpRef<AdjustPoint>(op);
+        return OpRef<AdjustPoint>(OpId{});
+    }();
+    const auto typed = session.run(SetField{OperationField{moved, FieldId{0}}, Expr(-12_cm)});
+    EXPECT((!typed && typed.error().find("would cross the line") != std::string::npos), "12 cm towards the line typed for it is refused, and says it would cross the line");
+}
+
 TEST_CASE("a panel turns about the middle of its box; a corner of a turned panel follows the mouse")
 {
     Document doc;

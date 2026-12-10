@@ -230,9 +230,12 @@ What comes next is in the [roadmap](../ROADMAP.md).
   the points put later on the edges it ends: they are measured along those edges. A point a Line's end made, and one in a
   file saved before, are a share of the edge until their measure is changed.
 - A corner on the line a panel is mirrored across moves only along it, by a drag or by a typed
-  number, while the mirror is applied last. With "Applied last" off the corner belongs to the whole
-  panel and moves any way. The help line does not name the line while the corner is dragged, and a
-  length set on an edge may still turn the line.
+  number, while the mirror is applied last. Any other corner of the panel does not cross the line,
+  which goes on past the mirrored edge both ways: a drag stops 0.1 cm before it, and a typed number
+  that would take the corner over it is refused. With "Applied last" off the corner belongs to the
+  whole panel and moves any way. The help line does not name the line while the corner is dragged.
+  Only a move of a corner is held: a length set on an edge may still turn the line or carry a corner
+  over it, a curve may bulge over it, and a shape may be drawn over it.
 - Delete on a corner works only for corners added with the Point tool; any
   other corner is part of a shape, and the help line names the layer to
   change or remove. Deleting a panel that an instance or a seam uses

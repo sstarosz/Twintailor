@@ -120,7 +120,7 @@ length. With no edge selected, Measure is the tape for the body (above).
   lines, cuts and splits, mirrors that keep both halves in step (also two, for a
   piece drawn as a quarter; a corner on the mirror line, as the neck on the centre front, moves
   only along the line: a drag keeps it there, and a move across it typed as a number is a problem
-  of its layer), instances
+  of its layer; any other corner stops 0.1 cm before the line and does not cross it), instances
   and mirrored instances, moving single corners or groups of them, and
   scaling a panel along its own x and y (the scale gizmo changes the lengths
   of its rectangle, circle or ring, or a Scale layer), and giving any one
