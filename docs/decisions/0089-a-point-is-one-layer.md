@@ -48,5 +48,5 @@ too, and another one each time a different kind of layer had come between.
 - `Pattern::length(edge, upTo)` gives an edge's length as far as a share of it: the Point tool and the
   switch of the measure count cm with it.
 - A point's `along` and offset can be formulas; a formula locks the corner against a drag as before.
-- Not done here: a corner on a mirror line that stays on it (#346), and the locks a formula's length puts
-  on the ends of an edge a point divides (#198).
+- Not done here: the locks a formula's length puts on the ends of an edge a point divides (#198). A corner
+  on a mirror line stays on it by [0090](0090-a-corner-on-the-mirror-line-moves-only-along-it.md).

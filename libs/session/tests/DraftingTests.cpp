@@ -370,6 +370,27 @@ TEST_CASE("the Point tool adds one Point layer in cm from the nearer corner; a d
     EXPECT((session.undo() && session.document().operations(front).size() == 1), "and a third time the point");
 }
 
+// #346
+TEST_CASE("the neck corner on the centre front of a mirrored bodice, dragged sideways and down, moves only down; a move across the line typed for it is refused")
+{
+    Document doc;
+    const PanelId front = doc.add(Panel{.name = "front"});
+    const OpRef<Rect> rect = doc.add(front, Rect{.width = 21_cm, .height = 44.8_cm});
+    doc.add(front, Mirror{.across = rect.left()});
+    Session session(doc, Threading::OneStepPerAdvance);
+    Drafting drafting;
+    drag(drafting, session, MoveCorner{front, rect.topLeft(), {}, DragPhase::Begin}, 3.0, -7.0);
+    const Vec2 neck = session.editor().shapes()[front].position(rect.topLeft());
+    EXPECT_NEAR(neck.x, 0.0, "dragged 3 cm sideways and 7 cm down, the corner is still on the centre front");
+    EXPECT_NEAR(neck.y, 44.8 - 7.0, "7 cm down it");
+    EXPECT((session.editor().shapes().ok()), "with no problem");
+
+    const OpRef<AdjustPoint> moved(session.document().operations(front).back());
+    const auto typed = session.run(SetField{OperationField{moved, FieldId{0}}, Expr(2_cm)});
+    EXPECT((!typed && typed.error().find("moves only along it") != std::string::npos), "2 cm across the line typed for it is refused, and says it moves only along the line");
+    EXPECT((asNumber(session.document().get(moved).dx) == 0.0), "and it stays on the line");
+}
+
 TEST_CASE("seams are selected to replace, to add or to toggle, and Delete removes them all as one undo step")
 {
     Row row;

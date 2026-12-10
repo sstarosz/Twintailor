@@ -115,3 +115,4 @@ Write "reason not recorded" rather than guessing one.
 | 0087 | [A pleated edge laps under what it is sewn to](0087-a-pleated-edge-laps-under-what-it-is-sewn-to.md) | 10 December 2026 |
 | 0088 | [The solver may break the rules for speed](0088-the-solver-may-break-the-rules-for-speed.md) | 10 December 2026 |
 | 0089 | [A point is one layer: its place in cm or as a share, and its offset](0089-a-point-is-one-layer.md) | 10 December 2026 |
+| 0090 | [A corner on the mirror line moves only along it](0090-a-corner-on-the-mirror-line-moves-only-along-it.md) | 11 December 2026 |

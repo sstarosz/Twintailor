@@ -621,6 +621,46 @@ TEST_CASE("a point in cm with an offset is mirrored with its half, followed by a
     EXPECT_NEAR((result[panel].position(neck.corner()).x), (5.1), "a Scale after it stretches the point's place with the panel, about its middle");
 }
 
+// #346
+TEST_CASE("a corner on the line a panel is mirrored across moves only along it: an offset across the line is a problem")
+{
+    // The shirt front, mirrored across its left edge, the centre front.
+    Document doc;
+    const Param neckDepth = doc.add(Parameter{.name = "neck_depth", .value = 7});
+    const PanelId panel = doc.add(Panel{.name = "front"});
+    const OpRef<Rect> rect = doc.add(panel, Rect{.width = 21_cm, .height = 44.8_cm});
+    const OpRef<Mirror> mirror = doc.add(panel, Mirror{.across = rect.left()});
+    const OpRef<AdjustPoint> neck = doc.add(panel, AdjustPoint{.corner = rect.topLeft(), .dx = 0_cm, .dy = -Expr(neckDepth)});
+    Result result = evaluate(doc);
+    REQUIRE(result.ok());
+    EXPECT_NEAR((result[panel].position(rect.topLeft()).y), (44.8 - 7.0), "down the centre front it moves: the neck is 7 cm deep");
+    EXPECT_NEAR((result[panel].position(rect.topLeft()).x), (0.0), "on the line");
+
+    doc.set(neck, &AdjustPoint::dx, Expr(2_cm));
+    result = evaluate(doc);
+    EXPECT((result.failed(neck.id)), "moved 2 cm across the line too, it is a problem");
+    const bool said = std::ranges::any_of(result.errors, [](const Error& error) { return error.message.find("moves only along it") != std::string::npos; });
+    EXPECT(said, "that says it moves only along the line");
+    EXPECT_NEAR((result[panel].position(rect.topLeft()).y), (44.8), "and the layer is left out, as any layer with a problem");
+    doc.set(neck, &AdjustPoint::dx, Expr(0_cm));
+
+    // A point on the centre front, with an offset: along the line it is taken, across it not.
+    const OpRef<AddPoint> waist = doc.add(panel, AddPoint{.at = {rect.left(), 0.5}, .offset = {0_cm, 1_cm}});
+    result = evaluate(doc);
+    EXPECT((result.ok()), "a point on the centre front moved along it is no problem");
+    doc.set(waist, &AddPoint::offset, Offset{1_cm, 0_cm});
+    result = evaluate(doc);
+    EXPECT((result.failed(waist.id)), "moved across it, it is");
+    doc.remove(waist);
+
+    // Any other corner moves freely, and a mirror in place holds nothing: the layers after it shape each half alone.
+    doc.add(panel, AdjustPoint{.corner = rect.topRight(), .dx = -3_cm, .dy = 1_cm});
+    EXPECT((evaluate(doc).ok()), "a corner off the line moves any way");
+    doc.set(mirror, &Mirror::appliedLast, false);
+    doc.set(neck, &AdjustPoint::dx, Expr(2_cm));
+    EXPECT((!evaluate(doc).failed(neck.id)), "after a mirror in place the corner is one of the whole panel's, and moves any way");
+}
+
 TEST_CASE("a point 5 cm from the start of a free curve has 5 cm of the curve before it")
 {
     Document doc;

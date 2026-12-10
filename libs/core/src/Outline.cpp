@@ -581,6 +581,36 @@ Problem cut(Pattern& pattern, Vec2 from, Vec2 to, double bulge, bool keepLeft,
     return std::nullopt;
 }
 
+namespace {
+
+// The whole straight side an edge is part of: the pieces before and after it that run on along its
+// line. The index of its first edge and how many edges it has.
+struct Side {
+    std::size_t first = 0;
+    std::size_t pieces = 1;
+};
+Side sideOf(const Pattern& pattern, std::size_t index) {
+    const std::size_t count = pattern.edges.size();
+    const Edge& named = pattern.edges[index];
+    const Vec2 unitAlong = normalized(endOf(pattern, named) - startOf(pattern, named));
+    const auto goesOn = [&](std::size_t at) { return runsAlong(pattern, pattern.edges[at % count], startOf(pattern, named), unitAlong); };
+    Side side{index, 1};
+    for (; side.pieces < count && goesOn(side.first + count - 1); ++side.pieces) side.first = (side.first + count - 1) % count;
+    while (side.pieces < count && goesOn(side.first + side.pieces)) ++side.pieces;
+    return side;
+}
+
+} // namespace
+
+std::vector<std::size_t> cornersOfSide(const Pattern& pattern, const EdgeRef& edge) {
+    const auto found = std::ranges::find(pattern.edges, edge, &Edge::name);
+    if (found == pattern.edges.end() || found->arc || found->cubic || length(endOf(pattern, *found) - startOf(pattern, *found)) < tolerance) return {};
+    const Side side = sideOf(pattern, static_cast<std::size_t>(found - pattern.edges.begin()));
+    std::vector<std::size_t> corners{pattern.edges[side.first].start};
+    for (std::size_t step = 0; step < side.pieces; ++step) corners.push_back(pattern.edges[(side.first + step) % pattern.edges.size()].end);
+    return corners;
+}
+
 Problem mirror(Pattern& pattern, const EdgeRef& axis, OpId mirrorOp) {
     const std::size_t count = pattern.edges.size();
     const auto found = std::ranges::find(pattern.edges, axis, &Edge::name);
@@ -597,10 +627,7 @@ Problem mirror(Pattern& pattern, const EdgeRef& axis, OpId mirrorOp) {
     // the pieces before and after it that run on along its line go too, such as
     // the image an earlier mirror made of it. One left would lie inside the
     // joined outline, walked once each way.
-    const auto goesOn = [&](std::size_t index) { return runsAlong(pattern, pattern.edges[index % count], startOf(pattern, named), unitAlong); };
-    std::size_t first = axisIndex, pieces = 1;
-    for (; pieces < count && goesOn(first + count - 1); ++pieces) first = (first + count - 1) % count;
-    while (pieces < count && goesOn(first + pieces)) ++pieces;
+    const auto [first, pieces] = sideOf(pattern, axisIndex);
     const uint32_t from = pattern.edges[first].start, to = pattern.edges[(first + pieces - 1) % count].end;
     const Vec2 a = pattern.vertices[from].position, b = pattern.vertices[to].position;
 

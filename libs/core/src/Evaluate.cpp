@@ -376,6 +376,10 @@ private:
         Pattern pattern;
         bool first = true;
         std::vector<OpId> waiting;
+        // The edges this panel is folded along at the end, for the layers that move corners.
+        std::vector<EdgeRef> folds;
+        for (const OpId op : doc_.operations(panel))
+            if (const Mirror* mirror = std::get_if<Mirror>(&doc_.get(op)); mirror && mirror->appliedLast && doc_.enabled(op)) folds.push_back(mirror->across);
         for (OpId op : doc_.operations(panel)) {
             if (stopBefore && op == *stopBefore) return pattern;
             if (!doc_.enabled(op)) continue;
@@ -384,8 +388,10 @@ private:
                 waiting.push_back(op);
                 continue;
             }
+            foldedAlong_ = &folds;  // before each layer: an instance's source, built on the way, has its own
             if (const std::optional<std::vector<double>> values = fieldValues(data, op))
                 std::visit([&](const auto& typed) { apply(typed, *values, op, first, pattern); }, data);
+            foldedAlong_ = nullptr;
             outline::followCorners(pattern);
             first = false;
         }
@@ -592,7 +598,24 @@ private:
         const Vertex* corner = named(pattern.vertices, adjust.corner, op, "the corner to adjust");
         if (!corner) return;
         const auto vertex = static_cast<std::size_t>(corner - pattern.vertices.data());
-        attempt(pattern, op, [&](Pattern& changed) { return outline::moveCorners(changed, {{vertex, {value[0], value[1]}}}); });
+        attempt(pattern, op, [&](Pattern& changed) -> outline::Problem {
+            if (outline::Problem leaves = leavesTheMirrorLine(changed, vertex, {value[0], value[1]})) return leaves;
+            return outline::moveCorners(changed, {{vertex, {value[0], value[1]}}});
+        });
+    }
+
+    // Why a corner cannot be moved by `by`: it is on a line the panel is mirrored across at the end, and
+    // would leave it. The halves would open or overlap there, or the line would turn.
+    outline::Problem leavesTheMirrorLine(const Pattern& pattern, std::size_t vertex, Vec2 by) const {
+        if (!foldedAlong_) return std::nullopt;
+        for (const EdgeRef& fold : *foldedAlong_) {
+            const std::vector<std::size_t> side = outline::cornersOfSide(pattern, fold);
+            if (!std::ranges::contains(side, vertex)) continue;
+            const Vec2 along = normalized(pattern.vertices[side.back()].position - pattern.vertices[side.front()].position);
+            if (std::abs(cross(by, along)) > 1e-9)
+                return "the corner is on the line the panel is mirrored across, and moves only along it: leave the move across the line at 0";
+        }
+        return std::nullopt;
     }
 
     void apply(const SetLength& set, const std::vector<double>& value, OpId op, bool first, Pattern& pattern) {
@@ -624,8 +647,9 @@ private:
         attempt(pattern, op, [&](Pattern& changed) {
             outline::Problem problem = outline::addPoint(changed, point.at.edge, along, names.corner(), names.after(point.at.edge));
             if (problem || (value[1] == 0.0 && value[2] == 0.0)) return problem;
-            const auto corner = std::ranges::find(changed.vertices, names.corner(), &Vertex::name);
-            return outline::moveCorners(changed, {{static_cast<std::size_t>(corner - changed.vertices.begin()), {value[1], value[2]}}});
+            const auto corner = static_cast<std::size_t>(std::ranges::find(changed.vertices, names.corner(), &Vertex::name) - changed.vertices.begin());
+            if (outline::Problem leaves = leavesTheMirrorLine(changed, corner, {value[1], value[2]})) return leaves;
+            return outline::moveCorners(changed, {{corner, {value[1], value[2]}}});
         });
     }
 
@@ -667,6 +691,7 @@ private:
     std::vector<PanelState> panels_;
     Result result_;
     int quiet_ = 0;  // above zero: operation problems are not recorded
+    const std::vector<EdgeRef>* foldedAlong_ = nullptr;  // while a layer is applied: the edges its panel is mirrored across at the end
     int depth_ = 0;  // how many offcuts deep the current build is
 };
 

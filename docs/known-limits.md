@@ -228,8 +228,11 @@ What comes next is in the [roadmap](../ROADMAP.md).
   other corner does; the
   card's **Moved** does not show that Adjust point. Typing a point's numbers on its card does move
   the points put later on the edges it ends: they are measured along those edges. A point a Line's end made, and one in a
-  file saved before, are a share of the edge until their measure is changed. A corner on a mirror
-  line can still be dragged off it (#346).
+  file saved before, are a share of the edge until their measure is changed.
+- A corner on the line a panel is mirrored across moves only along it, by a drag or by a typed
+  number, while the mirror is applied last. With "Applied last" off the corner belongs to the whole
+  panel and moves any way. The help line does not name the line while the corner is dragged, and a
+  length set on an edge may still turn the line.
 - Delete on a corner works only for corners added with the Point tool; any
   other corner is part of a shape, and the help line names the layer to
   change or remove. Deleting a panel that an instance or a seam uses
