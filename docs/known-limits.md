@@ -48,8 +48,10 @@ What comes next is in the [roadmap](../ROADMAP.md).
   allowance. Which side lies under is told by the pleats: with pleats on both sides the seam is edge to
   edge. Where a fold and the cloth it lies on meet at one place of the band, in cloth 3 mm thick or more,
   one of the two can be less than a millimetre in.
-- The search for cloth near cloth (Triangles) is spread over the processor's
-  cores; the rest of a step runs on one.
+- Of a step by Triangles, the search for cloth near cloth, the measuring of
+  how near each pair is and the search for cloth that goes through cloth are
+  spread over the processor's cores; the rest of a step runs on one. By
+  Particles a step runs on one core.
 - A cloth that ends a second no further than half a millimetre from where it began it rests: it is not
   stepped until something is done to it (an edit, a pull, another body or solver, Play pressed again).
   Cloth that creeps slower than that, a garment slipping down a few centimetres a minute, stops where it

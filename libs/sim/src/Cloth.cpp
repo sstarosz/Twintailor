@@ -14,6 +14,7 @@
 #include <vector>
 
 #include "Arranging.h"
+#include "Spread.h"
 #include "Touching.h"
 #include "twintailor/sim/Body.h"
 
@@ -490,6 +491,25 @@ constexpr double partOfTheWay = 0.45;   // of the way to the nearest cloth: two 
 // nearest of the pairs the search listed, or, if none of them is nearer, what the search did not list: it
 // was further than the search looked, and is nearer now by no more than the two have moved since. Once that
 // is nearly touching, the search is made again, `reach` far.
+namespace {
+
+// Work on the things 0 ... count - 1, a stretch of them at a time, spread over the cores: work(from, to,
+// stretch) for each stretch. What a stretch finds it keeps to itself or writes at its own things, so that
+// the outcome is the same however many cores there are. Few things are worked on here, at once.
+template <class Work>
+void inStretches(std::size_t count, const Work& work) {
+    const std::size_t stretches = std::min<std::size_t>(2 * threadsToUse(), count / 2048 + 1);
+    if (stretches <= 1) {
+        work(std::size_t{0}, count, std::size_t{0});
+        return;
+    }
+    spread(stretches, [&](std::size_t stretch) { work(count * stretch / stretches, count * (stretch + 1) / stretches, stretch); });
+}
+// As many lists as inStretches() has stretches for so many things.
+std::size_t stretchesOf(std::size_t count) { return std::min<std::size_t>(2 * threadsToUse(), count / 2048 + 1); }
+
+} // namespace
+
 void Cloth::findRoom(double touching, double reach) {
     const std::size_t count = at_.size();
     // How far the particles have moved since the search, not counting what all of them moved together:
@@ -598,19 +618,31 @@ void Cloth::findRoom(double touching, double reach) {
     touchWho_.clear();
     touchShare_.clear();
     touchTouching_.clear();
+    // How far apart each pair is: measured on all the cores, then gone through in the pairs' order.
+    nearApart_.resize(near_.size());
+    nearShare_.resize(near_.size());
+    inStretches(near_.size(), [&](std::size_t from, std::size_t to, std::size_t) {
+        for (std::size_t n = from; n < to; ++n) {
+            const std::array<uint32_t, 4>& who = near_[n];
+            // Cloth that goes through cloth is neither kept from it nor pushed off it: which way is out is not
+            // known from how near the two are. It is moved out as untangle() finds.
+            const bool sides = nearSides_[n] != 0;
+            nearApart_[n] = -1.0;
+            // Nor is the cloth under a hand: it is led through other cloth.
+            if (!led_.empty() && (led_[who[0]] || led_[who[1]] || led_[who[2]] || led_[who[3]])) continue;
+            if ((tangled_[who[0]] || (sides && tangled_[who[1]])) && (tangled_[who[2]] || tangled_[who[3]] || (!sides && tangled_[who[1]]))) continue;
+            const Nearest nearest = nearestOf(Touch{who, sides}, at_);
+            nearApart_[n] = nearest.apart;
+            nearShare_[n] = nearest.share;
+        }
+    });
     for (std::size_t n = 0; n < near_.size(); ++n) {
-        const std::array<uint32_t, 4>& who = near_[n];
-        // Cloth that goes through cloth is neither kept from it nor pushed off it: which way is out is not
-        // known from how near the two are. It is moved out as untangle() finds.
-        const bool sides = nearSides_[n] != 0;
-        // Nor is the cloth under a hand: it is led through other cloth.
-        if (!led_.empty() && (led_[who[0]] || led_[who[1]] || led_[who[2]] || led_[who[3]])) continue;
-        if ((tangled_[who[0]] || (sides && tangled_[who[1]])) && (tangled_[who[2]] || tangled_[who[3]] || (!sides && tangled_[who[1]]))) continue;
-        const Nearest nearest = nearestOf(Touch{who, sides}, at_);
-        for (const uint32_t particle : who) room_[particle] = std::min(room_[particle], nearest.apart);
-        if (nearest.apart < nearTouching_[n] + nearlyTouching) {
-            touchWho_.push_back(who);
-            touchShare_.push_back(nearest.share);
+        const double apart = nearApart_[n];
+        if (apart < 0.0) continue;
+        for (const uint32_t particle : near_[n]) room_[particle] = std::min(room_[particle], apart);
+        if (apart < nearTouching_[n] + nearlyTouching) {
+            touchWho_.push_back(near_[n]);
+            touchShare_.push_back(nearShare_[n]);
             touchTouching_.push_back(nearTouching_[n]);
         }
     }
@@ -631,7 +663,7 @@ void Cloth::untangle() {
     struct Through {
         uint32_t a, b, face;  // the side a-b goes through the triangle
     };
-    std::vector<Through> through;
+    std::vector<std::vector<Through>> throughIn(stretchesOf(near_.size()));  // what each stretch of the pairs finds
     const auto facesOf = [&](uint32_t a, uint32_t b) -> const std::array<uint32_t, 2>& {
         const std::array<uint32_t, 2> side{std::min(a, b), std::max(a, b)};
         return sideFaces_[static_cast<std::size_t>(std::ranges::lower_bound(sides_, side) - sides_.begin())];
@@ -648,15 +680,20 @@ void Cloth::untangle() {
         if (dot(cross(p1 - p0, point - p0), facing) < 0.0 || dot(cross(p2 - p1, point - p1), facing) < 0.0 || dot(cross(p0 - p2, point - p2), facing) < 0.0) return std::nullopt;
         return point;
     };
-    for (std::size_t n = 0; n < near_.size(); ++n) {
-        if (nearSides_[n] == 0) continue;
-        const std::array<uint32_t, 4>& who = near_[n];
-        const std::array<uint32_t, 4>& faces = nearFaces_[n];
-        for (const uint32_t face : {faces[2], faces[3]})
-            if (face != none && goesThrough(who[0], who[1], face)) through.push_back({std::min(who[0], who[1]), std::max(who[0], who[1]), face});
-        for (const uint32_t face : {faces[0], faces[1]})
-            if (face != none && goesThrough(who[2], who[3], face)) through.push_back({std::min(who[2], who[3]), std::max(who[2], who[3]), face});
-    }
+    inStretches(near_.size(), [&](std::size_t from, std::size_t to, std::size_t stretch) {
+        std::vector<Through>& found = throughIn[stretch];
+        for (std::size_t n = from; n < to; ++n) {
+            if (nearSides_[n] == 0) continue;
+            const std::array<uint32_t, 4>& who = near_[n];
+            const std::array<uint32_t, 4>& faces = nearFaces_[n];
+            for (const uint32_t face : {faces[2], faces[3]})
+                if (face != none && goesThrough(who[0], who[1], face)) found.push_back({std::min(who[0], who[1]), std::max(who[0], who[1]), face});
+            for (const uint32_t face : {faces[0], faces[1]})
+                if (face != none && goesThrough(who[2], who[3], face)) found.push_back({std::min(who[2], who[3]), std::max(who[2], who[3]), face});
+        }
+    });
+    std::vector<Through> through;
+    for (const std::vector<Through>& found : throughIn) through.insert(through.end(), found.begin(), found.end());
     if (through.empty()) {
         eagerness_ = 1.0;
         return;

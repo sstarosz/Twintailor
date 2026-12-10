@@ -3,13 +3,8 @@
 //
 //   spread(pieces.size(), [&](std::size_t i) { read(pieces[i]); });
 
-#include <algorithm>
-#include <atomic>
 #include <cstddef>
-#include <exception>
-#include <mutex>
 #include <thread>
-#include <vector>
 
 namespace twintailor::sim {
 
@@ -19,29 +14,21 @@ inline std::size_t threadsToUse() {
     return cores > 2 ? cores - 1 : 1;
 }
 
+// Calls call(work, 0) ... call(work, count - 1): what spread() hands its work to.
+void spreadOverWorkers(std::size_t count, void (*call)(const void*, std::size_t), const void* work);
+
 // Calls work(0) ... work(count - 1), each once, on threads that take the next
 // as they finish one, and returns when all are done. If one throws (out of
 // memory), no more are begun, and the first error comes out here, on the
 // caller's thread: one that left another thread would end the program.
+//
+// The threads are the program's workers, started once and kept: starting
+// threads for each call costs half a millisecond, as much as a small piece of
+// work takes. While they are busy with another call (one from another thread,
+// or one from inside a piece of work), a call starts threads of its own.
 template <class Work>
 void spread(std::size_t count, const Work& work) {
-    std::atomic<std::size_t> next{0};
-    std::once_flag once;
-    std::exception_ptr failed;
-    const auto take = [&] {
-        try {
-            for (std::size_t i = next++; i < count; i = next++) work(i);
-        } catch (...) {
-            std::call_once(once, [&] { failed = std::current_exception(); });
-            next = count;
-        }
-    };
-    {
-        std::vector<std::jthread> others;
-        for (std::size_t k = 1; k < std::min(threadsToUse(), count); ++k) others.emplace_back(take);
-        take();
-    }  // the others are waited for as they go
-    if (failed) std::rethrow_exception(failed);
+    spreadOverWorkers(count, [](const void* given, std::size_t i) { (*static_cast<const Work*>(given))(i); }, &work);
 }
 
 } // namespace twintailor::sim

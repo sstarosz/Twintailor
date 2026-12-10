@@ -88,7 +88,10 @@ These are goals. Where the program falls short of them is in
   it, so that searching one finds the other.
 - Messages to the user are whole sentences that say what to do next.
 - No macros (the tests' `EXPECT`, `EXPECT_NEAR`, `EXPECT_THROWS` are the only
-  ones), no global state, no inheritance where a `std::variant` or a table
+  ones), no global state (the cloth solver may break this and the other rules
+  of style where that makes it faster,
+  [decision 0088](docs/decisions/0088-the-solver-may-break-the-rules-for-speed.md)),
+  no inheritance where a `std::variant` or a table
   will do. Errors a caller must handle are `std::expected<T, std::string>`;
   prefer `std::optional` and small structs to out-parameters.
 - Match the code around you before inventing a new way.
