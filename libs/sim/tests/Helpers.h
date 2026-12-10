@@ -125,8 +125,8 @@ inline std::vector<std::pair<TriangleOf, TriangleOf>> crossingPairs(const ClothM
 // How many there are.
 inline std::size_t crossings(const ClothMesh& mesh, const Placement& now) { return crossingPairs(mesh, now).size(); }
 
-inline void run(Cloth& cloth, const Body& body, double seconds) {
-    for (int i = 0; i < static_cast<int>(seconds * 60.0); ++i) cloth.step(body);
+inline void run(Cloth& cloth, const Body& body, double seconds, Solver solver = Solver::Particles) {
+    for (int i = 0; i < static_cast<int>(seconds * 60.0); ++i) cloth.step(body, solver);
 }
 
 } // namespace twintailor::sim::testing

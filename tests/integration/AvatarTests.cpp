@@ -989,7 +989,7 @@ TEST_CASE("the pleated skirt sample in a wool 5 mm thick sews shut on the avatar
     run(cloth, body, 6.0);
     double widest = 0.0, deepest = 1e9, hem = 1e9;
     for (const Stitch& stitch : mesh.stitches)
-        widest = std::max(widest, length(cloth.positions()[stitch.panelA][stitch.pointA] - cloth.positions()[stitch.panelB][stitch.pointB]) - stitch.under);
+        widest = std::max(widest, length(cloth.positions()[stitch.panelA][stitch.pointA] - cloth.positions()[stitch.panelB][stitch.pointB]) - std::abs(stitch.under));
     for (std::size_t panel = 0; panel < cloth.positions().size(); ++panel)
         for (const Vec3& p : cloth.positions()[panel]) {
             deepest = std::min(deepest, distanceTo(body, p));

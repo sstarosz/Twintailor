@@ -432,7 +432,10 @@ length. With no edge selected, Measure is the tape for the body (above).
   Move (W) a drag on the selected panel moves it in space, drape and all, with
   Select (Q) a drag does nothing, and the Pull tool (H) pulls the cloth, which
   runs while it is held. The help line says which happens. Escape while the
-  cloth is held takes the pull back. A draped panel whose wrap you change bends
+  cloth is held takes the pull back. The cloth under the hand passes through
+  other cloth while you hold it: where a piece lies on the wrong side of
+  another, or sticks through it, take hold of it there, lead it to the right
+  side and let go. Let go, it keeps clear of cloth again. A draped panel whose wrap you change bends
   with it and keeps how it hangs.
 - **Where you pressed the cloth**: a press on the cloth in 3D, with any tool
   but Measure, puts a blue dot on that spot, on the cloth and on the same
@@ -477,12 +480,25 @@ length. With no edge selected, Measure is the tape for the body (above).
   Cloth that has gone into the body, or is behind it, shows through, and can be
   clicked and dragged through it. The body is still in the simulation.
 - **Simulation**: the first row of the Outliner. Choose it and the Attribute
-  Editor shows how the cloth behaves; for now, **Ground**. It is on by default:
-  the avatar stands on the floor (y = 0) and the cloth rests on it. Switched
-  off, the cloth goes through y = 0, as for a sock that goes under a foot; it
-  still stops on a floor 10 m below, so that it cannot fall for ever. Like the
-  body's looks it is saved with the file, is no undo step, and pauses the cloth
-  when it is switched. Choosing a panel or a seam shows that instead.
+  Editor shows how the cloth behaves: **Ground** and **Solver**. The ground is
+  on by default: the avatar stands on the floor (y = 0) and the cloth rests on
+  it. Switched off, the cloth goes through y = 0, as for a sock that goes under
+  a foot; it still stops on a floor 10 m below, so that it cannot fall for
+  ever. Like the body's looks it is saved with the file, is no undo step, and
+  pauses the cloth when it is switched. Choosing a panel or a seam shows that
+  instead.
+- **Solver**, in the same place, is how the cloth is worked out. *Particles*
+  is the one the program starts with. *Triangles (beta)* is being tried beside
+  it: it keeps cloth from cloth by its triangles, so layers lie as far apart
+  as the fabric is thick, a millimetre more, whatever the particles' distance;
+  cloth that is not through cloth does not go through it, and cloth that is
+  through cloth is moved back out where no seam holds it there; cloth lying on cloth
+  is held by friction and comes to rest; and a hand that pulls cloth against
+  other cloth is stopped by it. Pick the other one at any time, also while the
+  cloth plays: the drape carries on from where it is, so the two can be
+  compared on the same garment. It is the program's, not the file's: it is
+  not saved, is no undo step, and a program started anew uses Particles. What
+  it cannot do yet is in the [known limits](known-limits.md#cloth).
 - **Fabric**: the row under the body in the Outliner. Choose it and the
   Attribute Editor shows the cloth every panel is cut from; for now, its
   **Thickness**: 1 mm (the default) is a cotton shirting, 3 to 4 mm a wool for

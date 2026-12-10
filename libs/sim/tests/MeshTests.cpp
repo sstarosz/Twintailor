@@ -527,9 +527,9 @@ TEST_CASE("a pleat stitched down to its hip line is two creases bent at the hip 
         laidOn = laidOn && on != mesh.creases.end() && on->angle == 0.0 && on->hold == 0.0 && !on->across && has(lines.laidOn[1], lines.laidOn[2]) == mesh.creases.end();
         for (const Vec2 point : mesh.points) onTheFolds += downTheLine(lines.fold[0], lines.fold[1], point) ? 1 : 0;
         for (const Stitch& stitch : cloth.stitches) {
-            const std::optional<double> fold = downTheLine(lines.fold[0], lines.fold[1], mesh.points[stitch.pointA]);
-            const std::optional<double> under = downTheLine(lines.laidOn[0], lines.laidOn[1], mesh.points[stitch.pointB]);
-            if (fold && under && std::abs(*fold - *under) < 1e-6) ++stitched;
+            const std::optional<double> fold = downTheLine(lines.fold[0], lines.fold[1], mesh.points[stitch.pointB]);
+            const std::optional<double> under = downTheLine(lines.laidOn[0], lines.laidOn[1], mesh.points[stitch.pointA]);
+            if (fold && under && std::abs(*fold - *under) < 1e-6 && std::abs(stitch.under + 2.0 * doc.fabric().thickness) < 1e-9) ++stitched;
         }
     }
     EXPECT(creased, "the fold turns the cloth right back towards its back, the inner fold towards its front, above the hip line and under it");
@@ -537,7 +537,7 @@ TEST_CASE("a pleat stitched down to its hip line is two creases bent at the hip 
     EXPECT(laidOn, "the line the fold is laid on turns nothing, and ends at the hip line");
     EXPECT((std::ranges::all_of(cloth.stitches, [](const Stitch& stitch) { return stitch.panelA == 0 && stitch.panelB == 0 && stitch.seam == SeamId{}; })),
            "the stitches are in the panel itself and are no seam's");
-    EXPECT((onTheFolds > 10 && stitched == onTheFolds && cloth.stitches.size() == stitched), "each particle of a fold above the hip line is sewn to the one as far down the line it is laid on, and nothing else");
+    EXPECT((onTheFolds > 10 && stitched == onTheFolds && cloth.stitches.size() == stitched), "each particle of a fold above the hip line is sewn to the one as far down the line it is laid on, two layers in front of it, and nothing else");
 }
 
 TEST_CASE("a pleat a split goes through is stitched down from one piece to the other, and a seam along the pleated edge is sewn through its layers in both, where the pieces are sewn to each other")
@@ -573,19 +573,24 @@ TEST_CASE("a pleat a split goes through is stitched down from one piece to the o
     std::size_t down8 = 0, layers = 0;
     bool asFarDown = true, inPlace = true;
     for (const Stitch& stitch : cloth.stitches) {
+        // A stitch that holds the fold down goes from the line it is laid on, in the rest, to the fold, in the piece.
+        if (stitch.seam == SeamId{} && stitch.panelA == restIs && stitch.panelB == pieceIs) {
+            const Vec2 on = cutOff.points[stitch.pointB], under = rest.points[stitch.pointA];
+            ++down8;
+            asFarDown = asFarDown && std::abs(on.x - lines.fold[0].x) < 1e-6 && std::abs(under.x - lines.laidOn[0].x) < 1e-6 && std::abs(on.y - under.y) < 1e-6 && on.y > 12.0 - 1e-6 &&
+                        std::abs(stitch.under + 2.0 * doc.fabric().thickness) < 1e-9;
+            continue;
+        }
         if (stitch.panelA != pieceIs || stitch.panelB != restIs) continue;
         const Vec2 on = cutOff.points[stitch.pointA], under = rest.points[stitch.pointB];
-        if (stitch.seam == SeamId{}) {
-            ++down8;
-            asFarDown = asFarDown && std::abs(on.x - lines.fold[0].x) < 1e-6 && std::abs(under.x - lines.laidOn[0].x) < 1e-6 && std::abs(on.y - under.y) < 1e-6 && on.y > 12.0 - 1e-6;
-        } else if (stitch.seam == waist && stitch.under != 0.0) {
+        if (stitch.seam == waist && stitch.under != 0.0) {
             ++layers;
             // The layer in the rest lies two thicknesses under the piece's face, as far from the fold as from the line it is laid on.
             inPlace = inPlace && std::abs(stitch.under - 2.0 * doc.fabric().thickness) < 1e-9 && std::abs(std::abs(on.x - lines.fold[0].x) - std::abs(under.x - lines.laidOn[0].x)) < 1e-6;
         }
     }
     std::printf("      split pleat: %zu stitches hold it down across the two pieces, %zu sew the layer in the other piece to the band's seam\n", down8, layers);
-    EXPECT((down8 >= 8 && asFarDown), "each particle of the fold in the one piece is sewn to the one as far down the line in the other, 8 cm down");
+    EXPECT((down8 >= 8 && asFarDown), "each particle of the fold in the one piece is sewn to the one as far down the line in the other, 8 cm down, and held two thicknesses in front of it");
     EXPECT((layers >= 3 && inPlace), "the band's seam sews the layer in the other piece two thicknesses under the face of the piece with the fold");
     const auto acrossWith = [&](const Document& changed) {
         const ClothMesh mesh = meshOf(changed, evaluate(changed), {.particleDistance = 1_cm});

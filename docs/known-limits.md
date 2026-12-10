@@ -7,7 +7,39 @@ What comes next is in the [roadmap](../ROADMAP.md).
 - Cloth keeps clear of cloth by keeping particles apart, so layers rest
   about 1 cm apart, and cloth pulled open or moving very fast can slip
   through. A thicker fabric adds what it has over 1 mm to that, a thinner one
-  takes it off: layers of any fabric rest further apart than they would.
+  takes it off: layers of any fabric rest further apart than they would. That
+  is the Particles solver, the one the program starts with.
+- The Triangles solver (Simulation > Solver) is a beta, and not yet better
+  everywhere:
+  - It is slower: 2 to 3 times a step on the samples at particles 2 cm apart
+    (more for a fabric 5 mm thick), and 5 times or more at 1.2 cm, where the cloth
+    no longer plays at the screen's pace. Cloth that moves fast is searched
+    for cloth nearby several times a step, and a step then takes many times
+    longer for a moment.
+  - A fabric 5 mm thick can stay restless: the pleated skirt sample does at
+    particles 3 cm apart, and at 1.2 cm it does not sew shut and a step takes
+    about a second.
+  - Cloth that goes through cloth is moved back out, but not where a seam
+    holds it there, pulled tight: within two triangles of a seam it stays.
+    After ten seconds at particles 2 cm apart the T-shirt sample keeps 20
+    crossings at its armholes (Particles 30), the T-shirt and trousers 2 to 8
+    (41), the T-shirt body 3 (26), the trousers 2 to 6 (5).
+  - The pleated skirt sample is not better: about 12 crossings against 6
+    with Particles. At particles 1.2 cm apart it is arranged with 145 to 277
+    crossings and drapes badly.
+  - While seams are drawn shut cloth is pushed off cloth but not held back
+    from it, so cloth can still go through cloth then. A particle and what it
+    is sewn to pass each other by, and so do a particle's neighbours in its
+    panel: a fold sharper than the mesh can go through itself there.
+  - Cloth that nearly touches other cloth moves towards it slowly, so layers
+    that are pulled over each other quickly lag behind.
+  - After a hand has led cloth through cloth and let go while it was half
+    through, a few crossings can stay where the two meet.
+  - The body and the floor still win over cloth: cloth pressed between the
+    body and other cloth can be pushed through that cloth.
+  - Layers rest a millimetre further apart than the fabric is thick.
+  - Which solver is used is not saved with the file and is no undo step; the
+    program starts with Particles.
 - In 3D the cloth's two sides are drawn half its thickness out from its
   particles, along the cloth's normals; nothing keeps them apart. Where cloth
   folds tighter than it is thick, the sides of the fold cross. The band along
@@ -23,6 +55,12 @@ What comes next is in the [roadmap](../ROADMAP.md).
   some seconds before it hangs still. No pins in the window.
 - Pulling the cloth holds one particle; the cloth runs while it is held and
   stops again when it is let go, if it was paused.
+- The cloth under the hand, 4 cm round that particle along the cloth and
+  across its seams, passes through other cloth while it is held. The 4 cm
+  cannot be set and are not drawn. Cloth further from the hand does not pass:
+  a piece larger than that is brought over in several pulls, and a hand that
+  leads far stretches the cloth it holds. The hand cannot push other cloth
+  aside. The body still stops the cloth under the hand.
 - The blue dot of the spot of the cloth pressed last is drawn over everything
   in 3D, also where other cloth or the body is in front of it. A click on the
   table does not move it, and nothing takes it away but a press elsewhere on
@@ -302,13 +340,17 @@ What comes next is in the [roadmap](../ROADMAP.md).
   pleated edge to the hip line. Box pleats can still pass through themselves near the pleated edge, and one
   box can end up through the next along its whole length.
 - A skirt with stitched-down pleats comes to rest slowly: the Pleated skirt sample still moves 1 to
-  2 cm a second after 12 seconds, and about 1 cm a second after 30. Where the stitches draw the folds
-  shut, some of the cloth passes through itself (20 to 50 pairs of triangles on the sample), and the
-  skirt shows a ridge across it at the hip line, where the stitches end.
+  3 cm a second after 12 seconds. A few pairs of triangles still pass through each other on the sample
+  (6 in its fabric of 1 mm, 2 to 17 from 0.5 to 5 mm), among them at the pleat its split goes through, which is not
+  sewn through, and where the band meets the pleats. The skirt shows a ridge across it at the hip line,
+  where the stitches end. Box pleats stitched down still pass through themselves (see above).
 - A seam on a pleated edge is sewn through each pleat only at that edge
-  ([decision 0078](decisions/0078-a-seam-on-a-pleated-edge-is-sewn-through-the-pleats.md)). Just under it
-  the layers are kept apart as all cloth is, by more than the fabric is thick, so a pleat is a little thicker
-  there than at the seam. A pleat near the side of its panel is sewn through only as far as the panel goes, not
+  ([decision 0078](decisions/0078-a-seam-on-a-pleated-edge-is-sewn-through-the-pleats.md)). Beside the
+  stitches the layers are kept in their order, the cloth that shows in front, two triangles from each
+  stitch; further from it they are kept apart as all cloth is, by more than the fabric is thick, so a
+  pleat is a little thicker there than at the seam. Keeping that order costs time: a step of the Pleated
+  skirt sample takes 19 ms where it took 11. A fold that is stitched down is held two layers in front of
+  the cloth it lies on, but no more than 2 mm: in a thicker fabric it lies nearer than its layers are thick. A pleat near the side of its panel is sewn through only as far as the panel goes, not
   under the next panel. The last few millimetres of a pleat's layers can be left unsewn, where they
   end too near another particle of the edge for one of their own. A corner of a panel that lies inside a
   pleat is held two thicknesses under the cloth that shows, so a side seam that ends there is that far open

@@ -901,6 +901,9 @@ ClothMesh meshOf(const Document& doc, const Result& shapes, MeshSettings setting
             return seam.sewn() && doc.contains(seam.seam) && doc.get(seam.seam).on && ((on(seam.partsA, a) && on(seam.partsB, b)) || (on(seam.partsA, b) && on(seam.partsB, a)));
         });
     };
+    // cm: a fold is held no further off the cloth it lies on. The stitch pulls sideways at a particle that
+    // stands off the cloth, and the further off, the more that turns the cloth and the less it rests.
+    constexpr double furthestOff = 0.2;
     for (const StitchedDown& down : creased.stitched) {
         const auto foldIn = std::ranges::find(cloth.panels, down.foldPanel, &PanelMesh::panel), lineIn = std::ranges::find(cloth.panels, down.linePanel, &PanelMesh::panel);
         if (foldIn == cloth.panels.end() || lineIn == cloth.panels.end()) continue;
@@ -908,15 +911,20 @@ ClothMesh meshOf(const Document& doc, const Result& shapes, MeshSettings setting
         // The two lines are as long: each of the fold's particles is sewn to the one as far down.
         const std::vector<uint32_t> fold = particlesOn(*foldIn, down.fold), laidOn = particlesOn(*lineIn, down.laidOn);
         if (fold.empty() || laidOn.empty()) continue;
-        const auto a = static_cast<uint32_t>(foldIn - cloth.panels.begin()), b = static_cast<uint32_t>(lineIn - cloth.panels.begin());
+        const auto foldPanel = static_cast<uint32_t>(foldIn - cloth.panels.begin()), linePanel = static_cast<uint32_t>(lineIn - cloth.panels.begin());
+        // The fold lies on the cloth under it, the pleat's two layers in front of it: the stitch says so from
+        // the line the fold is laid on, where the cloth has one front.
         // The stretch to the hip line and the one under it share the particle at the hip line.
-        const auto sewn = [&](uint32_t pointA, uint32_t pointB) {
-            return std::ranges::any_of(cloth.stitches, [&](const Stitch& stitch) { return stitch.seam == SeamId{} && stitch.panelA == a && stitch.panelB == b && stitch.pointA == pointA && stitch.pointB == pointB; });
+        const auto sewn = [&](uint32_t onLine, uint32_t onFold) {
+            return std::ranges::any_of(cloth.stitches, [&](const Stitch& stitch) {
+                return stitch.seam == SeamId{} && stitch.panelA == linePanel && stitch.panelB == foldPanel && stitch.pointA == onLine && stitch.pointB == onFold;
+            });
         };
         for (std::size_t k = 0; k < fold.size(); ++k) {
             // Two pieces with particles a different distance apart have a different number on the two lines.
             const uint32_t onLine = laidOn[fold.size() > 1 ? (k * (laidOn.size() - 1) + (fold.size() - 1) / 2) / (fold.size() - 1) : 0];
-            if ((a != b || fold[k] != onLine) && !sewn(fold[k], onLine)) cloth.stitches.push_back({a, fold[k], b, onLine, SeamId{}, false});
+            if ((foldPanel != linePanel || fold[k] != onLine) && !sewn(onLine, fold[k]))
+                cloth.stitches.push_back({linePanel, onLine, foldPanel, fold[k], SeamId{}, false, -std::min(2.0 * doc.fabric().thickness, furthestOff)});
         }
     }
     return cloth;
