@@ -120,6 +120,7 @@ public:
     bool bodyShown() const { return session_.bodyPresent(); }
     void showBodySeeThrough(bool seeThrough);  // the body drawn so that cloth inside it shows
     void setGround(bool on);                   // the simulation's ground: without it the cloth goes below y = 0
+    void setClothSolver(sim::Solver solver);   // how the cloth's steps are worked out, from now on
     void chooseSetting(Outliner::Setting setting);  // as a click on its row in the Outliner
     void markInstances(bool on);               // instances drawn violet in 3D; remembered by the program
     bool bodySeeThrough() const { return session_.bodySeeThrough(); }

@@ -55,6 +55,33 @@ TEST_CASE("stepped on request, the cloth moves one step at a time")
     EXPECT(lowest(news.positions) < 85.0 - 1.0, "and the sheet has fallen");
 }
 
+TEST_CASE("told to step by triangles, a sheet dropped onto another rests on it as far away as the fabric is thick; by particles, further")
+{
+    Document doc;
+    const PanelId lower = doc.add(Panel{.name = "lower"});
+    doc.add(lower, Rect{.width = 40_cm, .height = 40_cm});
+    const PanelId upper = doc.add(Panel{.name = "upper"});
+    doc.add(upper, Rect{.width = 20_cm, .height = 20_cm});
+    doc.arrange(lower, Arrangement{.placed = true, .at = {0, 2, 0}, .tilt = 90});
+    doc.arrange(upper, Arrangement{.placed = true, .at = {0, 6, 0}, .tilt = 90});
+    const auto mesh = std::make_shared<const sim::ClothMesh>(sim::meshOf(doc, evaluate(doc), {.particleDistance = 3_cm}));
+    // How far above the lower sheet the upper one comes to rest.
+    const auto restsAbove = [&](sim::Solver solver) {
+        Simulation simulation(Threading::OneStepPerAdvance);
+        simulation.setSolver(solver);
+        simulation.start(mesh, sim::arranged(doc, *mesh), sim::Body{});
+        simulation.run(true);
+        for (int i = 0; i < 120; ++i) simulation.advance();
+        ClothNews news;
+        simulation.fetch(news);
+        return lowest({news.positions[1]}) - lowest({news.positions[0]});
+    };
+    const double byTriangles = restsAbove(sim::Solver::Triangles), byParticles = restsAbove(sim::Solver::Particles);
+    std::printf("      the upper sheet rests %.2f cm above the lower by triangles, %.2f cm by particles\n", byTriangles, byParticles);
+    EXPECT((byTriangles > 0.1 && byTriangles < 0.4), "by triangles it lies a fabric's thickness above, and a millimetre more");
+    EXPECT(byParticles > byTriangles + 0.2, "by particles it lies further above: as far as particles 3 cm apart keep from each other");
+}
+
 TEST_CASE("a changed mesh is followed and the cloth carries on")
 {
     Document doc;

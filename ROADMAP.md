@@ -287,7 +287,7 @@ Tools that help a pattern fit real body proportions, kept together.
 
 | Step | Size | Issues | Why |
 | --- | --- | --- | --- |
-| Cloth against cloth with triangles, not only particles | L | | Thin layers, no slipping through |
+| Cloth against cloth with triangles, not only particles: begun as the Triangles solver (beta), picked under Simulation; done when it is as good as Particles on every sample and Particles is taken out ([decision 0083](docs/decisions/0083-a-second-solver-beside-the-first.md)) | L | | Thin layers, no slipping through |
 | A fabric per panel, and different stretch along and across the weave | M | | Linings, knits, bias cuts |
 | Bending from the angle between triangles | M | | Stiffness that does not depend on the mesh |
 | Friction between layers of cloth | S | | Layers that stay where they are put |

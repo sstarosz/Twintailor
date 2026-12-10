@@ -161,8 +161,16 @@ AttributeEditor::AttributeEditor(QWidget* parent) : QScrollArea(parent) {
     ground_->setObjectName("groundOn");
     ground_->setToolTip("The cloth rests on the floor, y = 0. Off, it goes through it, as a sock goes under a foot, and still stops far below.");
     simulation->addWidget(ground_, 0, 1);
+    simulation->addWidget(quietLabel("Solver", simulationSection_->content()), 1, 0);
+    solver_ = new QComboBox(simulationSection_->content());
+    solver_->setObjectName("clothSolver");
+    solver_->addItems({"Particles", "Triangles (beta)"});  // in the order of sim::Solver
+    solver_->setToolTip("How the cloth is worked out. Triangles is being tried: it keeps cloth from cloth by its triangles, as far apart as the fabric is "
+                        "thick, and does not let cloth pass through cloth. Change it at any time: the cloth carries on from where it is.");
+    simulation->addWidget(solver_, 1, 1);
     simulation->setColumnStretch(1, 1);
     connect(ground_, &QCheckBox::clicked, this, &AttributeEditor::groundChosen);
+    connect(solver_, &QComboBox::activated, this, [this](int chosen) { emit solverChosen(static_cast<sim::Solver>(chosen)); });
     simulationSection_->setVisible(false);
     column->addWidget(simulationSection_);
 
@@ -262,6 +270,8 @@ void AttributeEditor::show(const Document& doc, const Result& shapes, std::optio
     if (simulation) {
         const QSignalBlocker quiet(ground_);
         ground_->setChecked(simulation->ground);
+        const QSignalBlocker alsoQuiet(solver_);
+        solver_->setCurrentIndex(static_cast<int>(simulation->solver));
     }
     if (fabric) thickness_->show(Expr(fabric->thickness), doc, shapes);
     if (!panel) {

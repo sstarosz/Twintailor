@@ -71,6 +71,7 @@ struct Session::State {
     std::optional<std::uint64_t> playedAt;  // the state of the history that Play last made
     std::vector<Placed> clothPlaced;  // where each panel stood the last time the cloth was told
     BodyInUse bodyInUse;
+    sim::Solver clothSolver = sim::Solver::Particles;
     struct Held {
         std::uint32_t panel, point;  // panel indexes cloth.mesh's panels
     };
@@ -559,6 +560,14 @@ void Session::setGroundPresent(bool present) {
     pauseForChange();  // the cloth meets another floor
     state_->scene.groundOff = !present;
     ++state_->sceneVersion;
+}
+
+sim::Solver Session::clothSolver() const { return state_->clothSolver; }
+
+void Session::setClothSolver(sim::Solver solver) {
+    if (clothSolver() == solver) return;
+    state_->clothSolver = solver;
+    state_->simulation->setSolver(solver);
 }
 
 void Session::previewBody(std::shared_ptr<const BodySurface> body) {

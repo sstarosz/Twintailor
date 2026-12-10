@@ -215,6 +215,12 @@ void MainWindow::setGround(bool on) {
     tick();
 }
 
+void MainWindow::setClothSolver(sim::Solver solver) {
+    session_.setClothSolver(solver);
+    refresh();
+    tick();
+}
+
 void MainWindow::chooseSetting(Outliner::Setting setting) {
     drafting_.handle(session_, session::SelectPanel{std::nullopt});
     settingChosen_ = setting;
@@ -416,7 +422,7 @@ void MainWindow::refresh() {
     showAllSteps_->setEnabled(viewUntil_.has_value());
     if (viewUntil_) past_ = evaluateUpTo(doc, *viewUntil_);
     std::optional<AttributeEditor::Settings> settings;
-    if (settingChosen_ == Outliner::Setting::simulation) settings = AttributeEditor::SimulationNow{.ground = session_.groundPresent()};
+    if (settingChosen_ == Outliner::Setting::simulation) settings = AttributeEditor::SimulationNow{.ground = session_.groundPresent(), .solver = session_.clothSolver()};
     if (settingChosen_ == Outliner::Setting::fabric) settings = doc.fabric();
     attributes_->show(doc, shapes, selected, viewUntil_, seams, settings);
     table_->show(doc, viewUntil_ ? past_ : shapes, selected, drafting_.selection.corners, drafting_.tool, drafting_.selection.others, seams, drafting_.mode(),
@@ -658,6 +664,7 @@ void MainWindow::connectParts() {
     connect(shelf_, &Shelf::layoutChosen, this, &MainWindow::setViewLayout);
     connect(outliner_, &Outliner::settingChosen, this, &MainWindow::chooseSetting);
     connect(attributes_, &AttributeEditor::groundChosen, this, &MainWindow::setGround);
+    connect(attributes_, &AttributeEditor::solverChosen, this, &MainWindow::setClothSolver);
     connect(attributes_, &AttributeEditor::thicknessTyped, this, [this](const QString& text) {
         onceShown([this, text] {
             ValueField* field = attributes_->thickness();

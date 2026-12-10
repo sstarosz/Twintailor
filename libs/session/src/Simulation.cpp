@@ -139,6 +139,10 @@ void Simulation::setBody(sim::Body body) {
     hand([this, body = std::move(body)]() mutable { body_ = std::move(body); });
 }
 
+void Simulation::setSolver(sim::Solver solver) {
+    hand([this, solver] { solver_ = solver; });
+}
+
 void Simulation::leaveOut(std::vector<PanelId> panels) {
     hand([this, panels = std::move(panels)]() mutable {
         leftOut_ = std::move(panels);
@@ -208,7 +212,7 @@ bool Simulation::stepOnce() {
     if (!cloth_) return false;
     carryOut([this] {
         const auto began = std::chrono::steady_clock::now();
-        cloth_->step(body_);
+        cloth_->step(body_, solver_);
         stepMilliseconds_ = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - began).count();
         if (cloth_->sound()) publish();
         else drop("");  // failed, with no error's words

@@ -1583,6 +1583,22 @@ TEST_CASE("another document's mesh is there as it is opened, so that Play starts
            "and the cloth is of it");
 }
 
+TEST_CASE("how the cloth's steps are worked out is the program's: chosen, it is no unsaved work, and a draped cloth carries on")
+{
+    Skirt start;
+    Session session(start.doc, Threading::OneStepPerAdvance);
+    session.update();
+    EXPECT(session.clothSolver() == sim::Solver::Particles, "a session steps by particles to begin with");
+    session.simulate(true);
+    for (int i = 0; i < 30; ++i) session.update();
+    const double time = session.cloth().time;
+    const bool unsaved = session.unsaved();
+    session.setClothSolver(sim::Solver::Triangles);
+    EXPECT((session.clothSolver() == sim::Solver::Triangles && session.unsaved() == unsaved), "chosen, it is by triangles, and no more is unsaved than was");
+    for (int i = 0; i < 30; ++i) session.update();
+    EXPECT((session.cloth().mesh && !session.cloth().failed && session.cloth().time > time), "the cloth that was draped carries on");
+}
+
 // #251
 TEST_CASE("the ground is part of the scene a file keeps, and switching it is unsaved work")
 {

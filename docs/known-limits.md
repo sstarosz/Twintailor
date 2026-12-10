@@ -7,7 +7,39 @@ What comes next is in the [roadmap](../ROADMAP.md).
 - Cloth keeps clear of cloth by keeping particles apart, so layers rest
   about 1 cm apart, and cloth pulled open or moving very fast can slip
   through. A thicker fabric adds what it has over 1 mm to that, a thinner one
-  takes it off: layers of any fabric rest further apart than they would.
+  takes it off: layers of any fabric rest further apart than they would. That
+  is the Particles solver, the one the program starts with.
+- The Triangles solver (Simulation > Solver) is a beta, and not yet better
+  everywhere:
+  - It is slower: 2 to 3 times a step on the samples at particles 2 cm apart
+    (more for a fabric 5 mm thick), and 5 times or more at 1.2 cm, where the cloth
+    no longer plays at the screen's pace. Cloth that moves fast is searched
+    for cloth nearby several times a step, and a step then takes many times
+    longer for a moment.
+  - A fabric 5 mm thick can stay restless: the pleated skirt sample does at
+    particles 3 cm apart, and at 1.2 cm it does not sew shut and a step takes
+    about a second.
+  - Cloth that goes through cloth is moved back out, but not where a seam
+    holds it there, pulled tight: within two triangles of a seam it stays.
+    After ten seconds at particles 2 cm apart the T-shirt sample keeps 20
+    crossings at its armholes (Particles 30), the T-shirt and trousers 2 to 8
+    (41), the T-shirt body 3 (26), the trousers 2 to 6 (5).
+  - The pleated skirt sample is not better: about 12 crossings against 6
+    with Particles. At particles 1.2 cm apart it is arranged with 145 to 277
+    crossings and drapes badly.
+  - While seams are drawn shut cloth is pushed off cloth but not held back
+    from it, so cloth can still go through cloth then. A particle and what it
+    is sewn to pass each other by, and so do a particle's neighbours in its
+    panel: a fold sharper than the mesh can go through itself there.
+  - Cloth that nearly touches other cloth moves towards it slowly, so layers
+    that are pulled over each other quickly lag behind.
+  - The hand's particle gives way to cloth in front of it: a hand cannot push
+    one cloth aside with the particle it holds, only pull cloth along.
+  - The body and the floor still win over cloth: cloth pressed between the
+    body and other cloth can be pushed through that cloth.
+  - Layers rest a millimetre further apart than the fabric is thick.
+  - Which solver is used is not saved with the file and is no undo step; the
+    program starts with Particles.
 - In 3D the cloth's two sides are drawn half its thickness out from its
   particles, along the cloth's normals; nothing keeps them apart. Where cloth
   folds tighter than it is thick, the sides of the fold cross. The band along

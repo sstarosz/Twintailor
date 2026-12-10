@@ -12,6 +12,7 @@ twintailor_library(sim
         src/Mesh.cpp
         src/Normals.cpp
         src/ObjRead.cpp
+        src/Touching.cpp
     DEPENDS twintailor::core
     PRIVATE_DEPENDS CDT::CDT Threads::Threads
 )
