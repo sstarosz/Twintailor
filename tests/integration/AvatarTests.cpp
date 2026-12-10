@@ -752,7 +752,8 @@ TEST_CASE("the pleated skirt sample sews shut on the avatar and hangs with its p
         if (length(mesh.panels[1].points[i] - bandEnds) < length(mesh.panels[1].points[corner] - bandEnds)) corner = i;
     const Vec3 closing = cloth.positions()[1][corner];
     // That corner is where the first pleat's fold is laid, two layers under the cloth that shows.
-    EXPECT((closing.x < -8.0 && std::abs(closing.z) < std::abs(closing.x)), "the band's ends meet at the wearer's right side (the body faces +z)");
+    std::printf("      the band's ends meet at x %.1f, z %.1f\n", closing.x, closing.z);
+    EXPECT((closing.x < -8.0 && std::abs(closing.z) < 0.25 * std::abs(closing.x)), "the band's ends meet at the wearer's right side (the body faces +z): the skirt has not turned round the waist");
     // The hem at the wearer's right side, where the front's hem cut starts, and at the left, its red piece's
     // bottom right corner: 5 cm lower, as the skirt is 37.5 cm long at the one and 42.5 cm at the other.
     const OpRef<Rect> rect(doc.operations(front)[0]);
@@ -969,7 +970,7 @@ TEST_CASE("the pleated skirt sample with its hem cut on a slant after the pleats
     const ClothMesh mesh = meshOf(doc, shapes);  // at the particle distance the window has
     Cloth cloth(mesh, arranged(doc, mesh));
     run(cloth, project::avatar(), 11.0);
-    // Its pleats twitch about twice a second: the fastest it moves is looked for through a whole second, not at one moment.
+    // Its pleats twitch now and then: the fastest it moves is looked for through a whole second, not at one moment.
     double fastest = 0.0;
     for (int step = 0; step < 60; ++step) {
         cloth.step(project::avatar());
@@ -979,7 +980,7 @@ TEST_CASE("the pleated skirt sample with its hem cut on a slant after the pleats
     std::printf("      cut pleated skirt: stretch %.1f%%, fastest in its twelfth second %.2f cm/s\n", 100 * stretch, fastest);
     EXPECT((cloth.sound() && !cloth.sewing()), "the sewing is over");
     EXPECT(stretch < 0.3, "nowhere stretched more than the uncut skirt is");
-    EXPECT(fastest < 12.0, "in its twelfth second it moves no faster than a twitch of its pleats");
+    EXPECT(fastest < 8.0, "in its twelfth second it moves no faster than a twitch of its pleats");
 }
 
 // #307

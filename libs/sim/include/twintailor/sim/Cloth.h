@@ -139,9 +139,9 @@ public:
     // Where the cloth is. resumed() takes such positions back.
     const Placement& positions() const { return positions_; }
     double time() const { return time_; }
-    // The speed of the fastest particle, in cm per second: near zero once
-    // the cloth has come to rest.
-    double fastest() const;
+    // How fast the fastest particle went over the last step, in cm per second, from where it was to where
+    // it is: near zero once the cloth has come to rest.
+    double fastest() const { return fastest_; }
     // Whether the seams are still closing. Until they have, cloth that is not
     // draped yet is held nearly weightless and slides freely on the body, so
     // that it meets where it was arranged and nothing holds a seam open. Sewing
@@ -267,6 +267,7 @@ private:
     // Puts the cloth beside the stitches through layers back on its side of the cloth it is sewn under or
     // over. Every pair is looked at once a step (`lookAtAll`), then only those that lay over each other.
     void keepLayersInOrder(bool lookAtAll);
+    void keepFromTurning();
     std::vector<Layered> layered_;
     std::vector<LayeredSides> layeredSides_;
     std::vector<uint32_t> layeredNow_, layeredSidesNow_;  // those of the two that lie over each other, or nearly, this step
@@ -305,6 +306,7 @@ private:
     std::vector<Hinge> hinges_;  // creases: where the cloth is pressed, which folds_ leaves out
     std::vector<Thread> threads_;
     std::optional<Held> held_;
+    double fastest_ = 0.0;           // cm per second: the furthest a particle went over the last step, by that step's time
     std::vector<char> led_;          // of each particle, while a hand holds one: whether it is under the hand
 
     // Cloth against cloth.
