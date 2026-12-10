@@ -108,3 +108,4 @@ Write "reason not recorded" rather than guessing one.
 | 0080 | [How far down pleats are stitched is a number of its own](0080-how-far-down-pleats-are-stitched.md) | 9 December 2026 |
 | 0081 | [A number that shapes the garment shows on the table](0081-a-number-shows-on-the-table.md) | 9 December 2026 |
 | 0083 | [A second solver beside the first, chosen from a list](0083-a-second-solver-beside-the-first.md) | 9 December 2026 |
+| 0084 | [The hand leads cloth through cloth](0084-the-hand-leads-cloth-through-cloth.md) | 10 December 2026 |

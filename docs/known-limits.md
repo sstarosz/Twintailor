@@ -33,8 +33,8 @@ What comes next is in the [roadmap](../ROADMAP.md).
     panel: a fold sharper than the mesh can go through itself there.
   - Cloth that nearly touches other cloth moves towards it slowly, so layers
     that are pulled over each other quickly lag behind.
-  - The hand's particle gives way to cloth in front of it: a hand cannot push
-    one cloth aside with the particle it holds, only pull cloth along.
+  - After a hand has led cloth through cloth and let go while it was half
+    through, a few crossings can stay where the two meet.
   - The body and the floor still win over cloth: cloth pressed between the
     body and other cloth can be pushed through that cloth.
   - Layers rest a millimetre further apart than the fabric is thick.
@@ -55,6 +55,12 @@ What comes next is in the [roadmap](../ROADMAP.md).
   some seconds before it hangs still. No pins in the window.
 - Pulling the cloth holds one particle; the cloth runs while it is held and
   stops again when it is let go, if it was paused.
+- The cloth under the hand, 4 cm round that particle along the cloth and
+  across its seams, passes through other cloth while it is held. The 4 cm
+  cannot be set and are not drawn. Cloth further from the hand does not pass:
+  a piece larger than that is brought over in several pulls, and a hand that
+  leads far stretches the cloth it holds. The hand cannot push other cloth
+  aside. The body still stops the cloth under the hand.
 - The blue dot of the spot of the cloth pressed last is drawn over everything
   in 3D, also where other cloth or the body is in front of it. A click on the
   table does not move it, and nothing takes it away but a press elsewhere on
