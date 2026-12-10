@@ -10,6 +10,7 @@
 #include <QToolButton>
 #include <QVBoxLayout>
 #include <QWheelEvent>
+#include <algorithm>
 
 #include "twintailor/core/Text.h"
 #include "twintailor/ui/Theme.h"
@@ -65,7 +66,10 @@ PointCard::PointCard(QWidget* parent) : QFrame(parent) {
         field->setToolTip(tip);
         field->installEventFilter(this);
         // A pull changes the text, and the text is shown at once like anything typed.
-        connect(field, &ValueField::dragged, this, [field, unit](double value, session::DragPhase) { field->setText(QString::fromStdString(formatValue(value, unit))); });
+        connect(field, &ValueField::dragged, this, [this, field, unit](double value, session::DragPhase) {
+            const bool place = field == inCm_ || field == asShare_;
+            field->setText(QString::fromStdString(formatValue(place ? placeWithin(value) : value, unit)));
+        });
         qobject_cast<QHBoxLayout*>(frame->layout())->addWidget(field, 1);  // the number takes the room, a word after it what it needs
         return field;
     };
@@ -98,8 +102,8 @@ PointCard::PointCard(QWidget* parent) : QFrame(parent) {
         bar->addWidget(button);
     };
     measure(AddPoint::Measured::Share, "pointShare", "As a share of the edge: the point keeps its share when the edge changes");
-    measure(AddPoint::Measured::FromStart, "pointFromStart", "In cm from the corner of the edge on this side: the point stays so far from it when the edge changes");
-    measure(AddPoint::Measured::FromEnd, "pointFromEnd", "In cm from the corner of the edge on this side: the point stays so far from it when the edge changes");
+    measure(AddPoint::Measured::FromStart, "pointFromStart", "In cm from a corner of the edge, counted the way the arrow goes: the point stays so far from it when the edge changes");
+    measure(AddPoint::Measured::FromEnd, "pointFromEnd", "In cm from the other corner of the edge, counted the way the arrow goes: the point stays so far from it when the edge changes");
     measureButton(AddPoint::Measured::Share)->setText("%");
 
     apply_ = new QToolButton(this);
@@ -157,16 +161,7 @@ ValueField* PointCard::placeField() const { return asShare_->isHidden() ? inCm_ 
 
 void PointCard::open(const session::Outcome::PointField& what, const Shown& shown) {
     what_ = what;
-    {
-        const QSignalBlocker quietX(moveX_);
-        const QSignalBlocker quietY(moveY_);
-        moveX_->setText(shown.moveX);
-        moveY_->setText(shown.moveY);
-    }
-    measureButton(AddPoint::Measured::FromStart)->setText(shown.towardsStart + " cm");
-    measureButton(AddPoint::Measured::FromEnd)->setText("cm " + shown.towardsEnd);
-    showPlace(shown.place, shown.measured);
-    showProblem({});
+    showNumbers(shown);
     adjustSize();
     show();
     raise();
@@ -174,13 +169,31 @@ void PointCard::open(const session::Outcome::PointField& what, const Shown& show
     placeField()->selectAll();
 }
 
-void PointCard::showPlace(const QString& place, AddPoint::Measured measured) {
-    const bool share = measured == AddPoint::Measured::Share;
+void PointCard::showNumbers(const Shown& shown) {
+    edgeLength_ = shown.edgeLength;
+    if (!shown.fromStart.isEmpty()) measureButton(AddPoint::Measured::FromStart)->setText("cm " + shown.fromStart);
+    if (!shown.fromEnd.isEmpty()) measureButton(AddPoint::Measured::FromEnd)->setText("cm " + shown.fromEnd);
+    const bool share = shown.measured == AddPoint::Measured::Share;
     asShare_->setVisible(share);
     inCm_->setVisible(!share);
-    const QSignalBlocker quiet(placeField());
-    placeField()->setText(place);
-    measureButton(measured)->setChecked(true);
+    measureButton(shown.measured)->setChecked(true);
+    // A text that is the same stays as it is, with its cursor.
+    const auto quietly = [](ValueField* field, const QString& text) {
+        if (field->text() == text) return;
+        const QSignalBlocker quiet(field);
+        field->setText(text);
+    };
+    quietly(placeField(), shown.place);
+    quietly(moveX_, shown.moveX);
+    quietly(moveY_, shown.moveY);
+    showProblem({});
+}
+
+double PointCard::placeWithin(double value) const {
+    constexpr double fromACorner = 0.1, shareFromACorner = 0.001;
+    if (!asShare_->isHidden()) return std::clamp(value, shareFromACorner, 1.0 - shareFromACorner);
+    if (edgeLength_ <= 2.0 * fromACorner) return value;  // no room to keep: the pattern says what is wrong
+    return std::clamp(value, fromACorner, edgeLength_ - fromACorner);
 }
 
 void PointCard::dismiss() {

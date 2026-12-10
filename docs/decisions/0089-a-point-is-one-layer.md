@@ -24,7 +24,12 @@ too, and another one each time a different kind of layer had come between.
   much. **A double-click on the point opens its card** on the table: the place, the measure (an arrow to
   each corner, and %), and the offset. Switching the measure counts the place over, so the point stays
   where it is. What is set on the card is one undo step. The card stays where it opened while the point
-  moves under it.
+  moves under it, and the point can be dragged while it is open. The table rings the point and draws its
+  distance as an arrow from the corner it is measured from. Each cm button's arrow is the way its
+  distance runs. A distance past a corner stops a millimetre before it, with no message.
+- **A drag of one point moves no other point** (the owner: "if I move a point that another point depends
+  on we move both: this is bad"). Where a later point lies on an edge the dragged corner ends, the drag
+  is an Adjust point after it, not a change of the earlier layer.
 - **A drag of the point's corner changes the layer's offset**, as long as nothing after the layer moves
   corners: points, curves, lines, creases and adjustments of other corners may follow. After a Scale, a
   length, a cut, pleats or a mirror in place, the drag is an Adjust point, as before.

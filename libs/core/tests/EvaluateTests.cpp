@@ -579,7 +579,7 @@ TEST_CASE("a point 5 cm from an edge's start or end stays 5 cm from it when the 
     doc.set(neck, Expr(50));
     result = evaluate(doc);
     EXPECT((result.failed(neckPoint.id)), "a point further from the end than the edge is long is a problem");
-    const bool said = std::ranges::any_of(result.errors, [](const Error& error) { return error.message.find("25 cm from the end of an edge that is 23 cm long") != std::string::npos; });
+    const bool said = std::ranges::any_of(result.errors, [](const Error& error) { return error.message.find("25 cm from the end is past the edge, which is 23 cm long") != std::string::npos; });
     EXPECT(said, "that says how far and how long");
 }
 

@@ -133,14 +133,25 @@ TEST_CASE("a drag of a point's corner changes the Point layer's offset, with a c
 
     // The rectangle's own corner gets an Adjust point, and keeps that one when points and curves follow.
     REQUIRE(editor.run(MoveCorners{.corners = {{panel, rect.bottomLeft()}}, .by = {0, 1}}));
-    REQUIRE(editor.run(AddCorner{panel, {rect.bottom(), 0.5}}));
+    REQUIRE(editor.run(AddCorner{panel, {rect.right(), 0.3}}));
     REQUIRE(editor.run(MoveCorners{.corners = {{panel, rect.bottomLeft()}}, .by = {0, 1}}));
-    EXPECT((adjustments() == 1), "a shape's corner dragged, a point added, the corner dragged again: one Adjust point");
+    EXPECT((adjustments() == 1), "a shape's corner dragged, a point added on another edge, the corner dragged again: one Adjust point");
+
+    // A point on the piece of the top that ends at the neck point: a drag of the neck point leaves it where it is.
+    const auto shoulder = editor.run(AddCorner{panel, {rect.top(), 0.5}});
+    REQUIRE(shoulder.has_value());
+    const Vec2 shoulderWas = editor.shapes()[panel].position(shoulder->corner), neckWas = editor.shapes()[panel].position(neck->corner);
+    REQUIRE(editor.run(MoveCorners{.corners = {{panel, neck->corner}}, .by = {1, 1}}));
+    EXPECT((length(editor.shapes()[panel].position(shoulder->corner) - shoulderWas) < 1e-9), "a drag of one point does not move a point put on an edge it ends");
+    EXPECT((length(editor.shapes()[panel].position(neck->corner) - neckWas - Vec2{1, 1}) < 1e-9), "and the dragged one goes where it was dragged");
+    EXPECT((adjustments() == 2 && asNumber(editor.document().get(point).offset.y) == -2.0), "the drag is an Adjust point then, after the other point");
+    REQUIRE(editor.run(MoveCorners{.corners = {{panel, neck->corner}}, .by = {0, 1}}));
+    EXPECT((adjustments() == 2 && length(editor.shapes()[panel].position(shoulder->corner) - shoulderWas) < 1e-9), "dragged again, that one Adjust point goes on");
 
     // A Scale stretches what is before it: after one, the drag is a layer of its own.
     REQUIRE(editor.change([&](Document& changed) { changed.add(panel, Scale{.x = 1.0, .y = 2.0}); }));
     REQUIRE(editor.run(MoveCorners{.corners = {{panel, neck->corner}}, .by = {0, 1}}));
-    EXPECT((adjustments() == 2 && asNumber(editor.document().get(point).offset.y) == -2.0), "after a Scale the point's drag is an Adjust point, and its offset stays");
+    EXPECT((adjustments() == 3 && asNumber(editor.document().get(point).offset.y) == -2.0), "after a Scale the point's drag is an Adjust point of its own, and its offset stays");
 }
 
 TEST_CASE("a corner that a formula places is not moved, and the command says why")

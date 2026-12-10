@@ -5,6 +5,7 @@
 #include <variant>
 
 #include "twintailor/core/Document.h"
+#include "twintailor/core/Evaluate.h"
 #include "twintailor/core/Fields.h"
 #include "Drags.h"
 #include "Symmetry.h"
@@ -20,20 +21,37 @@ bool leavesCornersInPlace(const OpData& data) {
            std::holds_alternative<LineBetween>(data) || std::holds_alternative<Crease>(data);
 }
 
+// Whether a point was put on an edge that `corner` is an end of: moved from under it, the point
+// would move too. `shape` is the panel as it is now: the edge still begins at the corner, or the
+// piece after the point still ends at it.
+bool liesOnAnEdgeOf(const Pattern& shape, const OpRef<AddPoint>& layer, const AddPoint& point, const CornerRef& corner) {
+    const auto endsAt = [&](const EdgeRef& name, bool itsStart) {
+        if (!shape.contains(name)) return false;
+        const Edge& edge = shape.edge(name);
+        return shape.vertices[itsStart ? edge.start : edge.end].name == corner;
+    };
+    return endsAt(point.at.edge, true) || endsAt(layer.after(point.at.edge), false);
+}
+
 // The layer that goes on moving `corner`: the last one that moves it, if that is an Adjust point of
 // plain numbers or the Point layer that made the corner, with nothing after it but layers that
 // leave corners in place, adjustments of other corners, layers that are off and a mirror applied last.
-// Nothing: the drag gets an Adjust point of its own.
+// A point put after it on an edge the corner ends would move with the corner: a drag of one corner
+// moves no other, so that ends it too. Nothing: the drag gets an Adjust point of its own.
 using Mover = std::variant<std::monostate, OpRef<AdjustPoint>, OpRef<AddPoint>>;
-Mover moverOf(const Document& doc, PanelId panel, const CornerRef& corner) {
+Mover moverOf(const Document& doc, const Pattern& shape, PanelId panel, const CornerRef& corner) {
     const std::vector<OpId> operations = doc.operations(panel);
     for (const OpId op : operations | std::views::reverse) {
         if (!doc.enabled(op)) continue;
         const OpData& data = doc.get(op);
         if (const Mirror* mirror = std::get_if<Mirror>(&data); mirror && mirror->appliedLast) continue;
-        if (const AddPoint* point = std::get_if<AddPoint>(&data); point && corner == OpRef<AddPoint>(op).corner()) {
-            if (asNumber(point->offset.x) && asNumber(point->offset.y)) return OpRef<AddPoint>(op);
-            break;
+        if (const AddPoint* point = std::get_if<AddPoint>(&data)) {
+            if (corner == OpRef<AddPoint>(op).corner()) {
+                if (asNumber(point->offset.x) && asNumber(point->offset.y)) return OpRef<AddPoint>(op);
+                break;
+            }
+            if (liesOnAnEdgeOf(shape, OpRef<AddPoint>(op), *point, corner)) break;
+            continue;
         }
         if (const AdjustPoint* adjust = std::get_if<AdjustPoint>(&data)) {
             if (!(adjust->corner == corner)) continue;
@@ -60,7 +78,7 @@ std::expected<Nothing, std::string> MoveCorners::apply(Document& doc, const Resu
                 doc.set(drawn, atStart ? &LineBetween::fromOffset : &LineBetween::toOffset, Offset{Expr(*asNumber(was.x) + m.by.x), Expr(*asNumber(was.y) + m.by.y)});
                 continue;
             }
-        const Mover mover = moverOf(doc, m.panel, m.corner);
+        const Mover mover = moverOf(doc, before[m.panel], m.panel, m.corner);
         if (const OpRef<AddPoint>* point = std::get_if<OpRef<AddPoint>>(&mover)) {
             // A Point layer's own corner is moved by the layer's offset: one layer says where it is.
             const Offset& was = doc.get(*point).offset;

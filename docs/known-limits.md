@@ -220,11 +220,13 @@ What comes next is in the [roadmap](../ROADMAP.md).
 - A mirror folds along the whole straight side its edge is part of, not along
   one piece of it. The corners between the pieces go, and a seam or layer that
   used one of them or one of the pieces shows a problem.
-- A point's distance from its corner has no label of its own on the table: it is on the point's
-  card (a double-click on the point), and while the point is not moved off its edge the lengths of
-  the two pieces of the edge show it. A drag of a point changes its Point layer's offset only while
-  no later layer moves corners: after a Scale, a Set length, a cut, pleats or a mirror in place it
-  adds an Adjust point, as a drag of any other corner does. A point a Line's end made, and one in a
+- A point's distance from its corner is drawn on the table only while its card is open (a
+  double-click on the point); on a curved edge the arrow is drawn straight. A drag of a point
+  changes its Point layer's offset only while no later layer moves corners or depends on it: after
+  a Scale, a Set length, a cut, pleats or a mirror in place, and where another point was put later
+  on an edge this point ends, it adds an Adjust point, as a drag of any other corner does; the
+  card's **Moved** does not show that Adjust point. Typing a point's numbers on its card does move
+  the points put later on the edges it ends: they are measured along those edges. A point a Line's end made, and one in a
   file saved before, are a share of the edge until their measure is changed. A corner on a mirror
   line can still be dragged off it (#346).
 - Delete on a corner works only for corners added with the Point tool; any

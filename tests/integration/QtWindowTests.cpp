@@ -7885,6 +7885,15 @@ TEST_CASE("the Point tool adds one Point layer with no card; a double-click on t
         click(table, table->toScreen({x, 44.8}));
         settle(w);
     };
+    // The corners' own colour, in a small square about a place on the table.
+    const auto cornerDrawnAt = [&](Vec2 at) {
+        const QImage picture = table->grab().toImage();
+        const QPoint on = (table->toScreen(at) * picture.devicePixelRatio()).toPoint();
+        for (int y = on.y() - 8; y <= on.y() + 8; ++y)
+            for (int x = on.x() - 8; x <= on.x() + 8; ++x)
+                if (picture.valid(x, y) && picture.pixelColor(x, y) == theme::text) return true;
+        return false;
+    };
     const auto doubleClick = [&](Vec2 at) {
         const QPointF on = table->toScreen(at);
         click(table, on);
@@ -7898,6 +7907,10 @@ TEST_CASE("the Point tool adds one Point layer with no card; a double-click on t
     };
     using Measured = AddPoint::Measured;
 
+    w.window.select(front);
+    EXPECT(cornerDrawnAt({21.0, 0.0}), "the selected panel's corners are drawn");
+    w.window.shelf()->action(Tool::Point)->trigger();
+    EXPECT(cornerDrawnAt({21.0, 0.0}), "with the Point tool they stay drawn");
     // The top runs from the right corner to the left one, the centre front: 6 cm from the left is nearer its end.
     pointOnTop(6.0);
     EXPECT((layers() == 2 && !card.isVisible() && w.window.shelf()->tool() == Tool::Select), "a click on the top adds a point, and no card opens");
@@ -7906,8 +7919,17 @@ TEST_CASE("the Point tool adds one Point layer with no card; a double-click on t
     doubleClick({6.0, 44.8});
     REQUIRE(card.what().has_value());
     EXPECT((card.isVisible() && card.measureButton(Measured::FromEnd)->isChecked() && card.placeField()->text() == "6 cm"), "a double-click on the point opens its card, with its place");
-    EXPECT((card.measureButton(Measured::FromEnd)->text() == "cm ←" && card.measureButton(Measured::FromStart)->text() == "→ cm"),
-           "the arrows point to the edge's two corners on the screen");
+    EXPECT((card.measureButton(Measured::FromEnd)->text() == "cm →" && card.measureButton(Measured::FromStart)->text() == "cm ←"),
+           "each arrow says which way its distance runs on the screen: from the left corner to the right, and from the right one to the left");
+    // The table marks the point and draws its distance, in the colour of formulas, inside the panel.
+    const auto marked = [&] {
+        const QImage picture = table->grab().toImage();
+        int drawn = 0;
+        for (int y = 0; y < picture.height(); ++y)
+            for (int x = 0; x < picture.width(); ++x) drawn += picture.pixelColor(x, y) == theme::formula ? 1 : 0;
+        return drawn;
+    };
+    EXPECT((marked() > 0), "the point is ringed and its distance from the corner drawn on the table");
     for (QWidget* part : card.findChildren<QLabel*>()) {
         if (part->isHidden()) continue;
         const QPointF inside = part->rect().center();
@@ -7936,17 +7958,38 @@ TEST_CASE("the Point tool adds one Point layer with no card; a double-click on t
     EXPECT((w.doc().get(point()).measured == Measured::FromStart && std::abs(where().x - 8.3) < 1e-9 && card.placeField()->text() == "12.7 cm"),
            "from the other corner it is 12.7 cm, in the same place");
     card.placeField()->setText("30 cm");
-    EXPECT((!card.problem().isEmpty() && std::abs(where().x - 8.3) < 1e-9), "further than the edge is long: it is said, and the point stays");
+    EXPECT((card.problem().isEmpty() && std::abs(where().x - 0.1) < 1e-9), "further than the edge is long: the point stops a millimetre before the other corner, with no problem");
+    card.placeField()->setText("-4 cm");
+    EXPECT((card.problem().isEmpty() && std::abs(where().x - 20.9) < 1e-9), "less than nothing: it stops a millimetre from the corner it is measured from");
+    dragField(*card.placeField(), -4000.0);
+    EXPECT((card.placeField()->text() == "0.1 cm" && std::abs(where().x - 20.9) < 1e-9), "pulled far below nothing, the number stops at 0.1 cm too");
+    card.placeField()->setText("twelve");
+    EXPECT((!card.problem().isEmpty()), "what is no number is said");
     key(Qt::Key_Return);
     EXPECT(card.isVisible(), "Enter waits while a problem shows");
     card.placeField()->setText("12.7 cm");
     key(Qt::Key_Return);
     EXPECT((!card.isVisible() && layers() == 2 && std::abs(where().x - 8.3) < 1e-9), "Enter keeps what was set, and the card closes");
+    EXPECT((marked() == 0), "and the table marks the point no more");
 
     drag(table, table->toScreen({8.3, 44.8}), table->toScreen({8.3, 43.8}));
     settle(w);
     EXPECT((layers() == 2), "dragged down 1 cm, the panel still has the rectangle and the one Point layer");
     EXPECT((std::abs(*asNumber(w.doc().get(point()).offset.y) + 1.0) < 1e-6 && std::abs(where().y - 43.8) < 1e-6), "whose offset is 1 cm down");
+
+    // With its card open the point is dragged under it: the card stays, and shows where the point is.
+    doubleClick({8.3, 43.8});
+    REQUIRE(card.isVisible());
+    card.moveXField()->setText("1 cm");
+    drag(table, table->toScreen({9.3, 43.8}), table->toScreen({9.3, 41.8}));
+    settle(w);
+    EXPECT((card.isVisible() && layers() == 2), "a drag of the point leaves its card open, and adds no layer");
+    EXPECT((card.moveYField()->text() == "-3 cm" && card.moveXField()->text() == "1 cm" && std::abs(where().y - 41.8) < 1e-6), "the card shows the offset the drag gave it");
+    card.moveYField()->setText("-1 cm");
+    card.moveXField()->setText("0 cm");
+    key(Qt::Key_Return);
+    for (int step = 0; step < 3; ++step) w.window.shelf()->undo()->trigger();
+    EXPECT((std::abs(where().x - 8.3) < 1e-9 && std::abs(where().y - 43.8) < 1e-9 && !card.isVisible()), "what was typed before the drag, the drag, and what was typed after it are three undo steps");
 
     doubleClick({8.3, 43.8});
     REQUIRE(card.isVisible());

@@ -580,7 +580,7 @@ void TableView::mousePressEvent(QMouseEvent* event) {
     }
     nameCard_->keep();  // a click elsewhere leaves the bar, keeping the name, and does what it was going to do
     pleatsCard_->leave();  // the same for pleats being set: they stay as they are
-    pointCard_->leave();   // and for a point being set
+    if (!onThePointBeingSet(event->position())) pointCard_->leave();  // and for a point being set, unless it is the point that is pressed: it is dragged under its card
     if (choosing_) {
         // Only the candidates can be clicked while a layer's reference is chosen.
         if (const std::optional<Reference> picked = choiceAt(event->position())) emit referencePicked(*picked);
@@ -1862,10 +1862,11 @@ void TableView::openPoint(const session::Outcome::PointField& what, PointCard::S
     const CornerRef corner = what.layer.corner();
     if (const Drawn* d = drawnOf(what.panel); d && d->pattern.contains(corner)) {
         // The edge runs from its start through the point to the end of the piece after it.
+        // An arrow says which way the distance runs: from the edge's start towards the point, or from its end.
         const QPointF at = toScreen(d->pattern.position(corner));
         for (const Edge& edge : d->pattern.edges) {
-            if (d->pattern.vertices[edge.end].name == corner) shown.towardsStart = arrowFor(toScreen(d->pattern.vertices[edge.start].position) - at);
-            if (d->pattern.vertices[edge.start].name == corner) shown.towardsEnd = arrowFor(toScreen(d->pattern.vertices[edge.end].position) - at);
+            if (d->pattern.vertices[edge.end].name == corner) shown.fromStart = arrowFor(at - toScreen(d->pattern.vertices[edge.start].position));
+            if (d->pattern.vertices[edge.start].name == corner) shown.fromEnd = arrowFor(at - toScreen(d->pattern.vertices[edge.end].position));
         }
     }
     // By the point as it is now, on the side away from the panel; where it is gone, by the pointer.
@@ -1878,6 +1879,52 @@ void TableView::openPoint(const session::Outcome::PointField& what, PointCard::S
     pointCard_->open(what, shown);
     placePointCard();
     update();
+}
+
+void TableView::showPointMeasure(std::optional<PointMeasure> measure) {
+    if (measure == pointMeasure_) return;
+    pointMeasure_ = std::move(measure);
+    update();
+}
+
+bool TableView::onThePointBeingSet(QPointF screen) const {
+    if (!pointMeasure_ || !pointCard_->what()) return false;
+    const Drawn* d = drawnOf(pointMeasure_->panel);
+    return d && d->pattern.contains(pointMeasure_->corner) && distance(screen, toScreen(d->pattern.position(pointMeasure_->corner))) < reach;
+}
+
+void TableView::paintPointMeasure(QPainter& p) const {
+    if (!pointMeasure_ || !pointCard_->what()) return;
+    const Drawn* d = drawnOf(pointMeasure_->panel);
+    if (!d || !d->pattern.contains(pointMeasure_->corner)) return;
+    const auto onScreen = [&](Vec2 own) { return toScreen(turned(own, d->angle) + d->place); };
+    const QPointF from = onScreen(pointMeasure_->from), place = onScreen(pointMeasure_->place), point = toScreen(d->pattern.position(pointMeasure_->corner));
+    p.setBrush(Qt::NoBrush);
+    const QPointF along = place - from;
+    if (const double far = std::hypot(along.x(), along.y()); far > 1.0) {
+        // Inside the panel, where the edges' own lengths are not written.
+        const QPointF way = along / far;
+        QPointF in(-way.y(), way.x());
+        if (pointCardPlace_ && QPointF::dotProduct(in, pointCardPlace_->outward) > 0.0) in = -in;
+        const QPointF a = from + in * 12.0, b = place + in * 12.0;
+        p.setPen(QPen(theme::formula, 1.5));
+        p.drawLine(a, b);
+        p.drawLine(from + in * 6.0, from + in * 18.0);  // where it is measured from
+        p.drawLine(b, b - way * 8.0 + in * 4.0);        // and the arrow's head at the point's place
+        p.drawLine(b, b - way * 8.0 - in * 4.0);
+        const QRectF words = QRectF(p.fontMetrics().boundingRect(pointMeasure_->label)).adjusted(-4, -2, 4, 2);
+        const QPointF middle = (a + b) / 2.0 + in * (words.height() / 2.0 + 6.0);
+        QRectF box = words;
+        box.moveCenter(middle);
+        p.fillRect(box, theme::table);
+        p.drawText(box, Qt::AlignCenter, pointMeasure_->label);
+    }
+    if (distance(place, point) > 2.0) {
+        p.setPen(QPen(theme::formula, 1.0, Qt::DashLine));
+        p.drawLine(place, point);
+    }
+    p.setPen(QPen(theme::formula, 2.0));
+    p.drawEllipse(point, 9.0, 9.0);
 }
 
 void TableView::placePointCard() {
@@ -2383,9 +2430,13 @@ void TableView::paintEvent(QPaintEvent*) {
         for (const InnerPoint& point : d->pattern.points)
             if (const std::optional<OutlinePoint> near = nearestOnOutline(d->pattern, point.position); !near || length(near->position - point.position) > 1e-5)
                 paintCorner(p, toScreen(point.position), cornersStay && isFilled(d->panel, point.name), false);
+    } else if (const Drawn* shown = chosen(); shown && tool_ == Tool::Point && !choosing_) {
+        // With the Point tool the corners stay drawn: a new point is put between them.
+        for (const Vertex& vertex : shown->pattern.vertices) paintCorner(p, toScreen(vertex.position), false, false);
     }
     if (pickingCorners()) paintCorners(p, cornersStay);
     if (cornered) paintTaken(p, *cornered);
+    paintPointMeasure(p);
     paintGizmo(p);
 
     if (choosing_) paintChoice(p);

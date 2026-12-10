@@ -616,7 +616,7 @@ private:
             const bool fromStart = point.measured == AddPoint::Measured::FromStart;
             const double length = pattern.length(point.at.edge);
             if (value[0] >= length - 1e-9) {
-                error(op, std::format("the point is {:g} cm from the {} of an edge that is {:g} cm long: put it nearer, or make the edge longer", value[0], fromStart ? "start" : "end", length));
+                error(op, std::format("{:g} cm from the {} is past the edge, which is {:g} cm long", value[0], fromStart ? "start" : "end", length));
                 return;
             }
             along = outline::alongAt(pattern, pattern.edge(point.at.edge), fromStart ? value[0] : length - value[0]);
