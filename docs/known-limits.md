@@ -40,6 +40,10 @@ What comes next is in the [roadmap](../ROADMAP.md).
   - Layers rest a millimetre further apart than the fabric is thick.
   - Which solver is used is not saved with the file and is no undo step; the
     program starts with Particles.
+- A pleated skirt whose hem is cut on a slant after the pleats does not hang
+  still: its pleats twitch now and then, up to about 4 cm/s for a moment.
+- The search for cloth near cloth (Triangles) is spread over the processor's
+  cores; the rest of a step runs on one.
 - While seams are drawn shut a garment loses a quarter of its turn round its upright axis each step, so
   that it does not go on turning round the body: the body's friction does not hold it then. A garment
   is the panels its seams join; one with cloth that is draped already is left alone. A garment sewn
