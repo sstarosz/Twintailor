@@ -66,21 +66,20 @@ PointCard::PointCard(QWidget* parent) : QFrame(parent) {
         field->installEventFilter(this);
         // A pull changes the text, and the text is shown at once like anything typed.
         connect(field, &ValueField::dragged, this, [field, unit](double value, session::DragPhase) { field->setText(QString::fromStdString(formatValue(value, unit))); });
-        frame->layout()->addWidget(field);
+        qobject_cast<QHBoxLayout*>(frame->layout())->addWidget(field, 1);  // the number takes the room, a word after it what it needs
         return field;
     };
 
     auto* bar = new QHBoxLayout;
     bar->setSpacing(6);
     QFrame* place = frameIn(bar);
+    place->setMinimumWidth(150);  // "123.4 cm" whole
     inCm_ = number(place, Unit::Length, "pointInCm",
                    "How far the point is from the corner of its edge, along the edge. It stays so far from it when the edge gets longer.\n"
                    "Press on the number and pull sideways to change it. Shift: faster · Alt: finer");
     asShare_ = number(place, Unit::Fraction, "pointAsShare",
                       "How far along its edge the point is, as a share of the edge. It keeps its share when the edge gets longer.\n"
                       "Press on the number and pull sideways to change it. Shift: faster · Alt: finer");
-    placeWord_ = new QLabel(place);
-    place->layout()->addWidget(placeWord_);
 
     auto* group = new QButtonGroup(this);
     const auto measure = [&](AddPoint::Measured which, const char* name, const char* tip) {
@@ -150,7 +149,7 @@ PointCard::PointCard(QWidget* parent) : QFrame(parent) {
     });
     connect(apply_, &QToolButton::clicked, this, &PointCard::keep);
     connect(cancel_, &QToolButton::clicked, this, &PointCard::cancel);
-    setFixedWidth(400);
+    setFixedWidth(480);
     hide();
 }
 
@@ -179,7 +178,6 @@ void PointCard::showPlace(const QString& place, AddPoint::Measured measured) {
     const bool share = measured == AddPoint::Measured::Share;
     asShare_->setVisible(share);
     inCm_->setVisible(!share);
-    placeWord_->setText(share ? "along" : "from " + measureButton(measured)->text().remove("cm").trimmed());
     const QSignalBlocker quiet(placeField());
     placeField()->setText(place);
     measureButton(measured)->setChecked(true);

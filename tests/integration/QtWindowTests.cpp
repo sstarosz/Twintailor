@@ -7906,6 +7906,9 @@ TEST_CASE("the Point tool adds one Point layer; its card on the table sets its p
     }
     EXPECT((card.isVisible() && w.window.selectedPanels() == std::vector<PanelId>{front}), "a click on the card's words leaves it open, and the panel chosen");
 
+    // The field's padding is 8 px before the text and 2 after it. Which corner it is from is on the button that is lit.
+    INFO("the field is " << card.placeField()->width() << " px wide, the text " << card.placeField()->fontMetrics().horizontalAdvance("128.5 cm") << ", the card " << card.width());
+    EXPECT((card.placeField()->fontMetrics().horizontalAdvance("128.5 cm") + 12 <= card.placeField()->width()), "the place's field shows a number as long as 128.5 cm whole");
     card.placeField()->setText("8.3");
     EXPECT_NEAR(where().x, 8.3, "the point moves as its place is typed: 8.3 cm from the centre front");
     card.measureButton(Measured::Share)->click();
