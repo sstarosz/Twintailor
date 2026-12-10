@@ -508,6 +508,7 @@ void Cloth::findRoom(double touching, double reach) {
     if (!(searchedWithin_ - 2.0 * moved >= touching + nearlyTouching)) {
         near_.clear();
         nearSides_.clear();
+        nearFaces_.clear();
         nearTouching_.clear();
         if (behaviour_.collidesWithItself) {
             if (sides_.empty()) {
@@ -573,6 +574,17 @@ void Cloth::findRoom(double touching, double reach) {
                 }
                 near_.push_back(who);
                 nearSides_.push_back(touch.sides ? 1 : 0);
+                // The triangles of two sides: where a side of one goes through a triangle of the other is looked for there.
+                if (touch.sides) {
+                    const auto facesOf = [&](uint32_t a, uint32_t b) {
+                        const std::array<uint32_t, 2> side{std::min(a, b), std::max(a, b)};
+                        return sideFaces_[static_cast<std::size_t>(std::ranges::lower_bound(sides_, side) - sides_.begin())];
+                    };
+                    const std::array<uint32_t, 2> first = facesOf(who[0], who[1]), second = facesOf(who[2], who[3]);
+                    nearFaces_.push_back({first[0], first[1], second[0], second[1]});
+                } else {
+                    nearFaces_.push_back({none, none, none, none});
+                }
                 nearTouching_.push_back(least);
             }
         }
@@ -638,9 +650,10 @@ void Cloth::untangle() {
     for (std::size_t n = 0; n < near_.size(); ++n) {
         if (nearSides_[n] == 0) continue;
         const std::array<uint32_t, 4>& who = near_[n];
-        for (const uint32_t face : facesOf(who[2], who[3]))
+        const std::array<uint32_t, 4>& faces = nearFaces_[n];
+        for (const uint32_t face : {faces[2], faces[3]})
             if (face != none && goesThrough(who[0], who[1], face)) through.push_back({std::min(who[0], who[1]), std::max(who[0], who[1]), face});
-        for (const uint32_t face : facesOf(who[0], who[1]))
+        for (const uint32_t face : {faces[0], faces[1]})
             if (face != none && goesThrough(who[2], who[3], face)) through.push_back({std::min(who[2], who[3]), std::max(who[2], who[3]), face});
     }
     if (through.empty()) {
@@ -770,6 +783,11 @@ void Cloth::restOnBody(const DistanceField* field, double nearing, double standi
 // two layers a millimetre apart, of triangles that do not match, cross at their sides while every particle
 // is on its side.
 void Cloth::keepLayersInOrder(bool lookAtAll) {
+    // A pair in its order is looked at through the step only if it could get out of order during it: it is
+    // within `sure` of that, or as much nearer as the two come towards each other in two steps at the speed
+    // they have. The others, most of them in cloth at rest, cost one look a step.
+    constexpr double sure = 0.03;  // cm
+    constexpr double twoSteps = 2.0 * stepSeconds;
     if (layered_.empty() && layeredSides_.empty()) return;
     // Which stitches say an order just now: those that are shut, and not on a fold, where the cloth has no one
     // back (findBehind) and no side to stay on.
@@ -798,7 +816,11 @@ void Cloth::keepLayersInOrder(bool lookAtAll) {
         const double s = (uo * ob - oo * ub) / det, t = (uu * ob - uo * ub) / det;
         if (s <= -nearly || s >= 1.0 + nearly || t <= -nearly || t >= 1.0 + nearly) return false;
         const double short_ = apartOf(thread) - dot(o0 + wholeO * t - u0 - wholeU * s, up);
-        if (short_ <= -nearly || short_ > 4.0 * std::abs(thread.under) + 0.5) return false;
+        if (short_ > 4.0 * std::abs(thread.under) + 0.5) return false;
+        if (lookAtAll && short_ <= -sure) {
+            const double nearing = dot(speed_[one.under[0]] * (1.0 - s) + speed_[one.under[1]] * s - speed_[one.over[0]] * (1.0 - t) - speed_[one.over[1]] * t, up);
+            if (short_ <= -std::min(nearly, sure + twoSteps * std::max(nearing, 0.0))) return false;
+        }
         if (short_ <= 0.0 || s <= 0.0 || s >= 1.0 || t <= 0.0 || t >= 1.0) return true;
         const double push = partBack * short_;
         const std::array<double, 4> share{1.0 - s, s, 1.0 - t, t};
@@ -824,11 +846,15 @@ void Cloth::keepLayersInOrder(bool lookAtAll) {
         // Behind the cloth for a stitch that holds its particle under it, in front for one that holds it over.
         const double side = thread.under > 0.0 ? -1.0 : 1.0;
         const double short_ = apartOf(thread) - side * dot(from, facing);
-        if (short_ <= -nearly) return false;
+        if (lookAtAll && short_ <= -nearly) return false;
         // Where the particle is over the triangle: outside it, the triangle says nothing of the cloth there.
         const Vec3 on = from - facing * dot(from, facing);
         const double b1 = dot(cross(on, p2 - p0), facing) / size, b2 = dot(cross(p1 - p0, on), facing) / size, b0 = 1.0 - b1 - b2;
         if (b0 < -nearly || b1 < -nearly || b2 < -nearly) return false;
+        if (lookAtAll && short_ <= -sure) {
+            const double nearing = -side * dot(speed_[one.particle] - speed_[one.face[0]] * b0 - speed_[one.face[1]] * b1 - speed_[one.face[2]] * b2, facing);
+            if (short_ <= -(sure + twoSteps * std::max(nearing, 0.0))) return false;
+        }
         if (short_ <= 0.0 || b0 < 0.0 || b1 < 0.0 || b2 < 0.0) return true;
         const double push = partBack * short_;
         const std::array<double, 3> share{b0, b1, b2};

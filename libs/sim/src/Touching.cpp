@@ -5,6 +5,8 @@
 #include <cmath>
 #include <numeric>
 
+#include "Spread.h"
+
 namespace twintailor::sim {
 
 namespace {
@@ -132,7 +134,18 @@ std::vector<Touch> touchesWithin(std::span<const Vec3> at, std::span<const std::
     for (const std::array<uint32_t, 2>& side : sides) all += length(at[side[1]] - at[side[0]]);
     const double cell = std::max(reach, all / static_cast<double>(sides.size()));
     const Vec3 further{reach, reach, reach};
-    std::vector<uint32_t> metBy;  // of each thing, the last search that met it, plus one
+    // The searches are spread over the cores, a stretch of them at a time. Each stretch lists what it finds,
+    // and the lists are joined in the stretches' order: the pairs come out in the same order however many
+    // cores there are.
+    const auto inStretches = [&](std::size_t searches, std::size_t things, const auto& search) {
+        const std::size_t stretches = std::min<std::size_t>(2 * threadsToUse(), searches / 256 + 1);
+        std::vector<std::vector<Touch>> found(stretches);
+        spread(stretches, [&](std::size_t stretch) {
+            std::vector<uint32_t> metBy(things, 0);  // of each thing, the last search that met it, plus one
+            for (std::size_t n = searches * stretch / stretches; n < searches * (stretch + 1) / stretches; ++n) search(static_cast<uint32_t>(n), metBy, found[stretch]);
+        });
+        for (const std::vector<Touch>& some : found) touches.insert(touches.end(), some.begin(), some.end());
+    };
     const auto nextDoor = [&](uint32_t a, uint32_t b) {
         if (a == b) return true;
         if (pattern.sheet[a] != pattern.sheet[b]) return false;
@@ -159,9 +172,8 @@ std::vector<Touch> touchesWithin(std::span<const Vec3> at, std::span<const std::
     }
     {
         const Cells cells(cell, boxes, skipped);
-        metBy.assign(faces.size(), 0);
-        for (uint32_t p = 0; p < at.size(); ++p) {
-            if (leftOut[p]) continue;
+        inStretches(at.size(), faces.size(), [&](uint32_t p, std::vector<uint32_t>& metBy, std::vector<Touch>& found) {
+            if (leftOut[p]) return;
             const Box here{at[p], at[p]};
             cells.around(at[p] - further, at[p] + further, [&](uint32_t f) {
                 if (metBy[f] == p + 1) return;
@@ -169,9 +181,9 @@ std::vector<Touch> touchesWithin(std::span<const Vec3> at, std::span<const std::
                 const std::array<uint32_t, 3>& t = faces[f];
                 if (!near(here, boxes[f], reach) || neighbours(p, t[0]) || neighbours(p, t[1]) || neighbours(p, t[2])) return;
                 const Touch touch{{p, t[0], t[1], t[2]}, false};
-                if (nearestOf(touch, at).apart < reach) touches.push_back(touch);
+                if (nearestOf(touch, at).apart < reach) found.push_back(touch);
             });
-        }
+        });
     }
 
     // A side with the sides near it, each pair once.
@@ -182,9 +194,8 @@ std::vector<Touch> touchesWithin(std::span<const Vec3> at, std::span<const std::
         boxes[s] = {lowest(at[sides[s][0]], at[sides[s][1]]), highest(at[sides[s][0]], at[sides[s][1]])};
     }
     const Cells cells(cell, boxes, skipped);
-    metBy.assign(sides.size(), 0);
-    for (uint32_t s = 0; s < sides.size(); ++s) {
-        if (skipped[s]) continue;
+    inStretches(sides.size(), sides.size(), [&](uint32_t s, std::vector<uint32_t>& metBy, std::vector<Touch>& found) {
+        if (skipped[s]) return;
         const std::array<uint32_t, 2>& one = sides[s];
         cells.around(boxes[s].low - further, boxes[s].high + further, [&](uint32_t o) {
             if (o <= s || metBy[o] == s + 1) return;
@@ -193,9 +204,9 @@ std::vector<Touch> touchesWithin(std::span<const Vec3> at, std::span<const std::
             if (!near(boxes[s], boxes[o], reach) || neighbours(one[0], other[0]) || neighbours(one[0], other[1]) || neighbours(one[1], other[0]) || neighbours(one[1], other[1]))
                 return;
             const Touch touch{{one[0], one[1], other[0], other[1]}, true};
-            if (nearestOf(touch, at).apart < reach) touches.push_back(touch);
+            if (nearestOf(touch, at).apart < reach) found.push_back(touch);
         });
-    }
+    });
     return touches;
 }
 

@@ -40,6 +40,10 @@ What comes next is in the [roadmap](../ROADMAP.md).
   - Layers rest a millimetre further apart than the fabric is thick.
   - Which solver is used is not saved with the file and is no undo step; the
     program starts with Particles.
+- A pleated skirt whose hem is cut on a slant after the pleats does not hang
+  still: its pleats twitch about twice a second, up to 10.5 cm/s for a moment.
+- The search for cloth near cloth (Triangles) is spread over the processor's
+  cores; the rest of a step runs on one.
 - In 3D the cloth's two sides are drawn half its thickness out from its
   particles, along the cloth's normals; nothing keeps them apart. Where cloth
   folds tighter than it is thick, the sides of the fold cross. The band along
