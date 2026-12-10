@@ -527,9 +527,9 @@ TEST_CASE("a pleat stitched down to its hip line is two creases bent at the hip 
         laidOn = laidOn && on != mesh.creases.end() && on->angle == 0.0 && on->hold == 0.0 && !on->across && has(lines.laidOn[1], lines.laidOn[2]) == mesh.creases.end();
         for (const Vec2 point : mesh.points) onTheFolds += downTheLine(lines.fold[0], lines.fold[1], point) ? 1 : 0;
         for (const Stitch& stitch : cloth.stitches) {
-            const std::optional<double> fold = downTheLine(lines.fold[0], lines.fold[1], mesh.points[stitch.pointA]);
-            const std::optional<double> under = downTheLine(lines.laidOn[0], lines.laidOn[1], mesh.points[stitch.pointB]);
-            if (fold && under && std::abs(*fold - *under) < 1e-6) ++stitched;
+            const std::optional<double> fold = downTheLine(lines.fold[0], lines.fold[1], mesh.points[stitch.pointB]);
+            const std::optional<double> under = downTheLine(lines.laidOn[0], lines.laidOn[1], mesh.points[stitch.pointA]);
+            if (fold && under && std::abs(*fold - *under) < 1e-6 && std::abs(stitch.under + 2.0 * doc.fabric().thickness) < 1e-9) ++stitched;
         }
     }
     EXPECT(creased, "the fold turns the cloth right back towards its back, the inner fold towards its front, above the hip line and under it");
@@ -537,7 +537,7 @@ TEST_CASE("a pleat stitched down to its hip line is two creases bent at the hip 
     EXPECT(laidOn, "the line the fold is laid on turns nothing, and ends at the hip line");
     EXPECT((std::ranges::all_of(cloth.stitches, [](const Stitch& stitch) { return stitch.panelA == 0 && stitch.panelB == 0 && stitch.seam == SeamId{}; })),
            "the stitches are in the panel itself and are no seam's");
-    EXPECT((onTheFolds > 10 && stitched == onTheFolds && cloth.stitches.size() == stitched), "each particle of a fold above the hip line is sewn to the one as far down the line it is laid on, and nothing else");
+    EXPECT((onTheFolds > 10 && stitched == onTheFolds && cloth.stitches.size() == stitched), "each particle of a fold above the hip line is sewn to the one as far down the line it is laid on, two layers in front of it, and nothing else");
 }
 
 TEST_CASE("a pleated panel cut, curved or shortened after its pleats is meshed with its folds creased: a particle where each line ends, no triangle across a line")

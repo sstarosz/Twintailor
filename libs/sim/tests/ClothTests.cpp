@@ -1090,7 +1090,7 @@ TEST_CASE("a strip whose pleats have a hip line, sewn to a band held still, hang
     EXPECT((stitches >= 16 && widest < joinedWithin), "each fold lies on the line it is laid on, from the band to the hip line");
     EXPECT((right - left < 42.0), "at the hem the strip is nearer the 36 cm of its hips than the 48 cm of its cloth: the pleats are folded there too");
     EXPECT((cloth.fastest() < 5.0), "and it hangs still");
-    EXPECT((crossings(mesh, cloth.positions()) <= 20), "with little cloth through cloth: some, where the stitches draw the folds shut");
+    EXPECT((crossings(mesh, cloth.positions()) == 0), "with no cloth through cloth: the layers the stitches hold lie in their order");
 }
 
 TEST_CASE("a seam sewn through the layers of a pleat holds each layer behind the back of the cloth that shows, a thickness apart, and no cloth passes through cloth there")
@@ -1136,5 +1136,5 @@ TEST_CASE("a seam sewn through the layers of a pleat holds each layer behind the
     EXPECT(cloth.openSeams().empty(), "the seam is closed, through the layers too");
     EXPECT((through >= 8 && behind == through), "each layer is behind the back of the cloth that shows: one 3 mm, the next 6 mm");
     EXPECT((cloth.fastest() < 5.0), "and it hangs still");
-    EXPECT((crossings(mesh, cloth.positions()) <= 4), "with next to no cloth through cloth");
+    EXPECT((crossings(mesh, cloth.positions()) == 0), "with no cloth through cloth: beside the seam too the layers lie in their order");
 }

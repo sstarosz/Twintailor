@@ -118,6 +118,58 @@ Cloth::Cloth(const ClothMesh& mesh, const Placement& start, Behaviour behaviour)
     }
     findBehind();
     for (Thread& thread : threads_) thread.left = gapOf(thread);
+    // What keepLayersInOrder looks at: the particles beside the second particle of each stitch through
+    // layers with the triangles round its first, two triangles from it, and the sides at the one with the
+    // sides at the other.
+    {
+        std::vector<std::array<uint32_t, 3>> triangles;
+        for (std::size_t p = 0; p < mesh.panels.size(); ++p)
+            if (firstOf_[p] != none)
+                for (const std::array<uint32_t, 3>& t : mesh.panels[p].triangles) triangles.push_back({firstOf_[p] + t[0], firstOf_[p] + t[1], firstOf_[p] + t[2]});
+        std::vector<std::vector<uint32_t>> facesAt(at_.size());
+        for (uint32_t f = 0; f < triangles.size(); ++f)
+            for (const uint32_t corner : triangles[f]) facesAt[corner].push_back(f);
+        // Not past a crease: the cloth beyond it is turned, and is another layer.
+        std::vector<char> creased(at_.size(), 0);
+        for (const Hinge& hinge : hinges_) creased[hinge.a] = creased[hinge.b] = 1;
+        const auto round = [&](uint32_t particle) {
+            std::vector<uint32_t> faces = facesAt[particle];
+            for (std::size_t n = 0, first = faces.size(); n < first; ++n)
+                for (const uint32_t corner : triangles[faces[n]])
+                    for (const uint32_t f : facesAt[corner])
+                        if (!creased[corner] && !std::ranges::contains(faces, f)) faces.push_back(f);
+            return faces;
+        };
+        for (uint32_t n = 0; n < threads_.size(); ++n) {
+            const Thread& thread = threads_[n];
+            if (thread.under == 0.0) continue;
+            std::vector<uint32_t> beside;
+            for (const uint32_t f : facesAt[thread.b])
+                for (const uint32_t corner : triangles[f])
+                    if (corner != thread.b && !std::ranges::contains(beside, corner)) beside.push_back(corner);
+            const std::vector<uint32_t> over = round(thread.a);
+            for (const uint32_t f : over)
+                for (const uint32_t particle : beside)
+                    if (!std::ranges::contains(triangles[f], particle)) layered_.push_back({particle, triangles[f], n});
+            // The sides at the second particle, with the sides round the first.
+            for (const uint32_t under : facesAt[thread.b])
+                for (std::size_t i = 0; i < 3; ++i) {
+                    const std::array<uint32_t, 2> low{std::min(triangles[under][i], triangles[under][(i + 1) % 3]), std::max(triangles[under][i], triangles[under][(i + 1) % 3])};
+                    for (const uint32_t f : facesAt[thread.a])
+                        for (std::size_t k = 0; k < 3; ++k) {
+                            const std::array<uint32_t, 2> high{std::min(triangles[f][k], triangles[f][(k + 1) % 3]), std::max(triangles[f][k], triangles[f][(k + 1) % 3])};
+                            if (low[0] != high[0] && low[0] != high[1] && low[1] != high[0] && low[1] != high[1]) layeredSides_.push_back({low, high, n});
+                        }
+                }
+        }
+        const auto sameSides = [](const LayeredSides& one) { return std::pair{one.under, one.over}; };
+        std::ranges::stable_sort(layeredSides_, {}, sameSides);
+        layeredSides_.erase(std::ranges::unique(layeredSides_, {}, sameSides).begin(), layeredSides_.end());
+        // One stitch says it for a particle and a triangle: the stitches beside it say the same.
+        const auto same = [](const Layered& one) { return std::pair{one.particle, one.face}; };
+        std::ranges::stable_sort(layered_, {}, same);
+        layered_.erase(std::ranges::unique(layered_, {}, same).begin(), layered_.end());
+    }
     // A seam that folds the cloth: where two neighbours on one side's outline are sewn to two neighbours on
     // the other's, the triangle on each side of the seam is turned as a crease's two are.
     std::map<uint32_t, std::vector<std::pair<uint32_t, double>>> sewnTo;
@@ -382,6 +434,94 @@ void Cloth::liftPlacedPanels(double floor) {
     }
 }
 
+// Cloth beside a stitch through layers stays on the side of the other cloth that the stitch holds it on: a
+// layer sewn under the cloth that shows does not show through it beside the stitch. A particle of the one
+// is kept on its side of a triangle of the other, and a side of the one on its side of a side of the other:
+// two layers a millimetre apart, of triangles that do not match, cross at their sides while every particle
+// is on its side.
+void Cloth::keepLayersInOrder(bool lookAtAll) {
+    if (layered_.empty() && layeredSides_.empty()) return;
+    // Which stitches say an order just now: those that are shut, and not on a fold, where the cloth has no one
+    // back (findBehind) and no side to stay on.
+    std::vector<char> says(threads_.size(), 0);
+    for (std::size_t n = 0; n < threads_.size(); ++n) {
+        const Thread& thread = threads_[n];
+        if (thread.under != 0.0 && thread.holds && gapOf(thread) <= joinedWithin && length(thread.front) >= 0.9) says[n] = 1;
+    }
+    constexpr double partBack = 0.75;  // of the way back into order at a time: all of it at once, the cloth does not rest
+    const auto moved = [&](uint32_t particle, Vec3 by) { at_[particle] = at_[particle] + by; };
+    constexpr double apartAtLeast = 0.05;  // cm: two layers in their order are left alone from this far apart, or half of what the stitch holds them apart
+    const auto apartOf = [&](const Thread& thread) { return std::min(std::abs(thread.under) / 2.0, apartAtLeast); };
+    constexpr double nearly = 0.3;  // cm, and of a side: this near to lying over each other out of order, a pair is looked at every time
+    // Whether the two sides lie over each other, or nearly; out of order, they are moved apart.
+    const auto sides = [&](const LayeredSides& one) {
+        if (!says[one.thread]) return false;
+        const Thread& thread = threads_[one.thread];
+        // Towards the front of the cloth at the stitch for a layer held under it, towards its back for one held over.
+        const Vec3 up = thread.front * ((thread.under > 0.0 ? 1.0 : -1.0) / length(thread.front));
+        // Where one side lies over the other, seen along that way: within both, or it does not.
+        const auto flat = [&](Vec3 v) { return v - up * dot(v, up); };
+        const Vec3 u0 = at_[one.under[0]], o0 = at_[one.over[0]], wholeU = at_[one.under[1]] - u0, wholeO = at_[one.over[1]] - o0;
+        const Vec3 u = flat(wholeU), o = flat(wholeO), between = flat(u0 - o0);
+        const double uu = dot(u, u), oo = dot(o, o), uo = dot(u, o), ub = dot(u, between), ob = dot(o, between), det = uu * oo - uo * uo;
+        if (det < 1e-9 * uu * oo) return false;
+        const double s = (uo * ob - oo * ub) / det, t = (uu * ob - uo * ub) / det;
+        if (s <= -nearly || s >= 1.0 + nearly || t <= -nearly || t >= 1.0 + nearly) return false;
+        const double short_ = apartOf(thread) - dot(o0 + wholeO * t - u0 - wholeU * s, up);
+        if (short_ <= -nearly || short_ > 4.0 * std::abs(thread.under) + 0.5) return false;
+        if (short_ <= 0.0 || s <= 0.0 || s >= 1.0 || t <= 0.0 || t >= 1.0) return true;
+        const double push = partBack * short_;
+        const std::array<double, 4> share{1.0 - s, s, 1.0 - t, t};
+        const std::array<uint32_t, 4> who{one.under[0], one.under[1], one.over[0], one.over[1]};
+        double all = 0.0;
+        for (std::size_t k = 0; k < 4; ++k) all += share[k] * share[k] * lightness_[who[k]];
+        if (all <= 0.0) return true;
+        for (std::size_t k = 0; k < 4; ++k) moved(who[k], up * ((k < 2 ? -1.0 : 1.0) * push * share[k] * lightness_[who[k]] / all));
+        return true;
+    };
+    // The same of a particle and a triangle.
+    const auto particle = [&](const Layered& one) {
+        if (!says[one.thread]) return false;
+        const Thread& thread = threads_[one.thread];
+        const Vec3 p0 = at_[one.face[0]], p1 = at_[one.face[1]], p2 = at_[one.face[2]];
+        const Vec3 front = cross(p1 - p0, p2 - p0);
+        const double size = length(front);
+        if (size < 1e-12) return false;
+        const Vec3 facing = front * (1.0 / size);
+        // A triangle turned away from the cloth at the stitch is not the cloth the stitch holds the layer under.
+        if (dot(facing, thread.front) < 0.7) return false;
+        const Vec3 from = at_[one.particle] - p0;
+        // Behind the cloth for a stitch that holds its particle under it, in front for one that holds it over.
+        const double side = thread.under > 0.0 ? -1.0 : 1.0;
+        const double short_ = apartOf(thread) - side * dot(from, facing);
+        if (short_ <= -nearly) return false;
+        // Where the particle is over the triangle: outside it, the triangle says nothing of the cloth there.
+        const Vec3 on = from - facing * dot(from, facing);
+        const double b1 = dot(cross(on, p2 - p0), facing) / size, b2 = dot(cross(p1 - p0, on), facing) / size, b0 = 1.0 - b1 - b2;
+        if (b0 < -nearly || b1 < -nearly || b2 < -nearly) return false;
+        if (short_ <= 0.0 || b0 < 0.0 || b1 < 0.0 || b2 < 0.0) return true;
+        const double push = partBack * short_;
+        const std::array<double, 3> share{b0, b1, b2};
+        double all = lightness_[one.particle];
+        for (std::size_t k = 0; k < 3; ++k) all += share[k] * share[k] * lightness_[one.face[k]];
+        if (all <= 0.0) return true;
+        moved(one.particle, facing * (side * push * lightness_[one.particle] / all));
+        for (std::size_t k = 0; k < 3; ++k) moved(one.face[k], facing * (-side * push * share[k] * lightness_[one.face[k]] / all));
+        return true;
+    };
+    if (lookAtAll) {
+        layeredNow_.clear();
+        layeredSidesNow_.clear();
+        for (uint32_t n = 0; n < layeredSides_.size(); ++n)
+            if (sides(layeredSides_[n])) layeredSidesNow_.push_back(n);
+        for (uint32_t n = 0; n < layered_.size(); ++n)
+            if (particle(layered_[n])) layeredNow_.push_back(n);
+        return;
+    }
+    for (const uint32_t n : layeredSidesNow_) sides(layeredSides_[n]);
+    for (const uint32_t n : layeredNow_) particle(layered_[n]);
+}
+
 void Cloth::step(const Body& body) {
     constexpr double h = stepSeconds / subSteps;
     const double standing = body.floor + fromBody();  // how high a particle is that rests on the floor
@@ -465,6 +605,8 @@ void Cloth::step(const Body& body) {
                 at_[thread.a] = at_[thread.a] + along * wa;
                 at_[thread.b] = at_[thread.b] - along * wb;
             }
+            // Layers sewn through each other are put in their order before cloth is kept from cloth.
+            if (pass == 0) keepLayersInOrder(sub == 0);
             // Cloth keeps clear of cloth. Most listed pairs are not touching: those cost one comparison.
             {
                 Vec3* const at = at_.data();
@@ -639,7 +781,11 @@ void Cloth::findBehind() {
         // as the other: a place that is nearly a fold does not jump between the two.
         const double size = length(sum);
         const double oneWay = around > 1e-12 ? std::clamp((size / around - 0.4) / 0.4, 0.0, 1.0) : 0.0;
-        thread.behind = oneWay > 0.0 ? sum * (-thread.under * oneWay / size) : Vec3{};
+        thread.front = oneWay > 0.0 ? sum * (oneWay / size) : Vec3{};
+        // A fold held in front of the cloth it lies on meets it while seams are drawn shut, and is held off it
+        // after: the stitch pulls sideways at a particle that stands off the cloth, which turns the cloth
+        // round, and all the folds of knife pleats turn it the same way. Sewn, the cloth is held by friction.
+        thread.behind = thread.under > 0.0 || !sewing() ? thread.front * -thread.under : Vec3{};
     }
 }
 

@@ -301,13 +301,17 @@ What comes next is in the [roadmap](../ROADMAP.md).
   pleated edge to the hip line. Box pleats can still pass through themselves near the pleated edge, and one
   box can end up through the next along its whole length.
 - A skirt with stitched-down pleats comes to rest slowly: the Pleated skirt sample still moves 1 to
-  2 cm a second after 12 seconds, and about 1 cm a second after 30. Where the stitches draw the folds
-  shut, some of the cloth passes through itself (20 to 50 pairs of triangles on the sample), and the
-  skirt shows a ridge across it at the hip line, where the stitches end.
+  3 cm a second after 12 seconds. A few pairs of triangles still pass through each other on the sample
+  (6 in its fabric of 1 mm, 2 to 17 from 0.5 to 5 mm), among them at the pleat its split goes through, which is not
+  sewn through, and where the band meets the pleats. The skirt shows a ridge across it at the hip line,
+  where the stitches end. Box pleats stitched down still pass through themselves (see above).
 - A seam on a pleated edge is sewn through each pleat only at that edge
-  ([decision 0078](decisions/0078-a-seam-on-a-pleated-edge-is-sewn-through-the-pleats.md)). Just under it
-  the layers are kept apart as all cloth is, by more than the fabric is thick, so a pleat is a little thicker
-  there than at the seam. A pleat near the side of its panel is sewn through only as far as the panel goes, not
+  ([decision 0078](decisions/0078-a-seam-on-a-pleated-edge-is-sewn-through-the-pleats.md)). Beside the
+  stitches the layers are kept in their order, the cloth that shows in front, two triangles from each
+  stitch; further from it they are kept apart as all cloth is, by more than the fabric is thick, so a
+  pleat is a little thicker there than at the seam. Keeping that order costs time: a step of the Pleated
+  skirt sample takes 19 ms where it took 11. A fold that is stitched down is held two layers in front of
+  the cloth it lies on, but no more than 2 mm: in a thicker fabric it lies nearer than its layers are thick. A pleat near the side of its panel is sewn through only as far as the panel goes, not
   under the next panel. The last few millimetres of a pleat's layers can be left unsewn, where they
   end too near another particle of the edge for one of their own. A corner of a panel that lies inside a
   pleat is held two thicknesses under the cloth that shows, so a side seam that ends there is that far open
