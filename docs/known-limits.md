@@ -333,8 +333,7 @@ What comes next is in the [roadmap](../ROADMAP.md).
   (its fold, 180°). A split that is not down the pleat's inner fold cuts one of its layers in two: that
   layer is not sewn through at the seam on the pleated edge. The two pieces are laid one by one, not folded
   into each other, so the cloth starts with some triangles through each other there. In cloth 5 mm thick
-  the hems of pleats twitch now and then, a few cm/s and for a moment up to about 15, more with a pleat
-  stitched across a split than without.
+  the hems of pleats twitch now and then, a few cm/s.
 - A seam's fold is one angle for the whole seam and holds firmly: it cannot open along the seam or give as
   a Crease's hold lets it. A seam sewn start to start (twisted) folds nothing: its two fronts face opposite
   ways. The table marks a seam that folds; the 3D view does not, and the
