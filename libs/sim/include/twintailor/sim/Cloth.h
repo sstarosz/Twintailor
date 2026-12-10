@@ -326,6 +326,8 @@ private:
     std::vector<std::array<uint32_t, 4>> near_;   // the pairs within the search: a particle and a triangle, or two sides
     std::vector<char> nearSides_;                 // which of the two each is
     std::vector<std::array<uint32_t, 4>> nearFaces_;  // of two sides, the triangles of the first and of the second; `none` where there is none
+    std::vector<double> nearApart_;               // how far apart each is now, as findRoom() measured it; less than 0: not measured
+    std::vector<std::array<double, 4>> nearShare_;  // and where each is nearest (Touching.h)
     std::vector<double> nearTouching_;            // how near each may come: no nearer than the fabric is thick, or than the pair is in the flat pattern
     std::vector<Vec3> searchedAt_;                // where the particles were at the search
     double searchedWithin_ = 0.0;                 // how far it looked

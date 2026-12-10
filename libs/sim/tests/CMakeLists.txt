@@ -9,4 +9,5 @@ twintailor_unit_tests(sim SOURCES
     MeshTests.cpp
     NormalsTests.cpp
     ObjReadTests.cpp
+    SpreadTests.cpp
 )
