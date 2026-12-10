@@ -38,6 +38,9 @@ struct InPattern {
     std::span<const Vec2> flat;
     std::span<const uint32_t> sheet;
     double neighbours = 0.0;  // particles of one sheet nearer than this in its pattern are neighbours in the mesh
+    // Of each particle, those sewn to it, sewnTo[sewnFirst[i]] to sewnTo[sewnFirst[i + 1]]: they are as good
+    // as the same particle, so their neighbours are its neighbours too. Empty: nothing is sewn.
+    std::span<const uint32_t> sewnFirst, sewnTo;
 };
 
 // Every pair nearer than `reach` that the mesh itself does not hold apart (the two have a particle in

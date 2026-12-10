@@ -709,6 +709,35 @@ TEST_CASE("stepped by triangles, a hand that leads cloth through cloth does not 
     EXPECT((byParticles.crossings > 0), "which the step by particles lets through");
 }
 
+TEST_CASE("stepped by triangles, cloth that goes through cloth is moved back out of it")
+{
+    // A sheet held still in the air by its edges, and a smaller one that a hand has led half through it, stepped by particles, which lets it through.
+    Document doc;
+    PanelId lower = doc.add(Panel{.name = "lower"});
+    OpRef<Rect> rect = doc.add(lower, Rect{.width = 40_cm, .height = 40_cm});
+    PanelId upper = doc.add(Panel{.name = "upper"});
+    doc.add(upper, Rect{.width = 20_cm, .height = 20_cm});
+    doc.arrange(lower, Arrangement{.placed = true, .at = {0, 40, 0}, .tilt = 90});
+    doc.arrange(upper, Arrangement{.placed = true, .at = {0, 43, 0}, .tilt = 90});
+    const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = 2_cm});
+    uint32_t middle = 0;
+    for (uint32_t i = 0; i < mesh.panels[1].points.size(); ++i)
+        if (length(mesh.panels[1].points[i] - Vec2{10, 10}) < length(mesh.panels[1].points[middle] - Vec2{10, 10})) middle = i;
+    Cloth cloth(mesh, arranged(doc, mesh));
+    for (const auto& edge : {rect.top(), rect.bottom(), rect.left(), rect.right()})
+        for (const uint32_t point : mesh.panels[0].along(edge)->points) cloth.pin(0, point);
+    run(cloth, Body{}, 0.5);
+    cloth.hold(1, middle, cloth.positions()[1][middle] - Vec3{0, 8, 0});
+    run(cloth, Body{}, 1.0);
+    cloth.letGo();
+    const std::size_t through = crossings(mesh, cloth.positions());
+    run(cloth, Body{}, 4.0, Solver::Triangles);
+    std::printf("      led through a sheet by particles: %zu crossings; after four seconds by triangles %zu, fastest %.2f cm/s\n", through, crossings(mesh, cloth.positions()), cloth.fastest());
+    EXPECT((through > 0), "the smaller sheet goes through the other");
+    EXPECT((crossings(mesh, cloth.positions()) == 0), "and by triangles it comes back out");
+    EXPECT((cloth.fastest() < 5.0), "and settles");
+}
+
 TEST_CASE("a cloth draped by particles carries on by triangles from where it is")
 {
     Document doc;

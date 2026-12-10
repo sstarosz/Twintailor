@@ -238,6 +238,7 @@ private:
     void findRoom(double touching, double reach);   // how far each particle may go for now, and what could touch
     void keepTrianglesApart();
     void keepInRoom();
+    void untangle();  // moves cloth that goes through cloth back out of it, a little
     void show();  // positions_ from at_
 
     // Cloth against cloth.
@@ -302,6 +303,9 @@ private:
     std::vector<Vec3> searchedAt_;                // where the particles were at the search
     double searchedWithin_ = 0.0;                 // how far it looked
     double typicalSide_ = 0.0;                    // how long a side of a triangle is in the pattern, on average
+    std::vector<std::array<uint32_t, 2>> sideFaces_;  // of each side, the one or two triangles it is a side of
+    double eagerness_ = 1.0;                      // how much of its way out tangled cloth is moved: less while it does not come out
+    std::vector<char> tangled_;                   // of each particle: whether cloth it is part of goes through other cloth just now
     std::vector<std::array<uint32_t, 4>> touchWho_;  // the pairs that could touch before room is found again
     std::vector<std::array<double, 4>> touchShare_;  // where each of them is nearest (Touching.h)
     std::vector<double> touchTouching_;              // and how near it may come

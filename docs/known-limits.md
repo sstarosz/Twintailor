@@ -11,26 +11,27 @@ What comes next is in the [roadmap](../ROADMAP.md).
   is the Particles solver, the one the program starts with.
 - The Triangles solver (Simulation > Solver) is a beta, and not yet better
   everywhere:
-  - It is slower: about 1.5 times a step at particles 2 or 3 cm apart (3 times
-    for a fabric 5 mm thick), and 5 times or more at 1.2 cm, where the cloth
+  - It is slower: 2 to 3 times a step on the samples at particles 2 cm apart
+    (more for a fabric 5 mm thick), and 5 times or more at 1.2 cm, where the cloth
     no longer plays at the screen's pace. Cloth that moves fast is searched
     for cloth nearby several times a step, and a step then takes many times
     longer for a moment.
   - A fabric 5 mm thick can stay restless: the pleated skirt sample does at
     particles 3 cm apart, and at 1.2 cm it does not sew shut and a step takes
     about a second.
-  - On the pleated skirt sample at particles 2 cm apart more cloth ends
-    through cloth than with Particles (69 crossings against 35 at 0.5 mm, 43
-    against 21 at 2 mm), all beside its stitched lines.
-  - It keeps cloth out of cloth; it does not take cloth out of cloth. A
-    garment whose pieces are arranged through each other stays so, and is
-    restless there. The pleated skirt sample is arranged with 145 to 277
-    crossings at particles 1.2 cm apart (10 at 2 cm, none at 3 cm), and
-    drapes badly at 1.2 cm for that reason.
-  - Particles a stitch holds are passed by, as with Particles, so cloth still
-    crosses cloth beside the stitched lines of pleats and at a seam while it
-    is sewn. A particle's neighbours in its panel are passed by too: a fold
-    sharper than the mesh can go through itself there.
+  - Cloth that goes through cloth is moved back out, but not where a seam
+    holds it there, pulled tight: within two triangles of a seam it stays.
+    After ten seconds at particles 2 cm apart the T-shirt sample keeps 20
+    crossings at its armholes (Particles 30), the T-shirt and trousers 2 to 8
+    (41), the T-shirt body 3 (26), the trousers 2 to 6 (5).
+  - The pleated skirt sample is not better: about 35 crossings against 25
+    with Particles, under the band where its pleats are stitched and where
+    its panels meet. At particles 1.2 cm apart it is arranged with 145 to 277
+    crossings and drapes badly.
+  - While seams are drawn shut cloth is pushed off cloth but not held back
+    from it, so cloth can still go through cloth then. A particle and what it
+    is sewn to pass each other by, and so do a particle's neighbours in its
+    panel: a fold sharper than the mesh can go through itself there.
   - Cloth that nearly touches other cloth moves towards it slowly, so layers
     that are pulled over each other quickly lag behind.
   - The hand's particle gives way to cloth in front of it: a hand cannot push

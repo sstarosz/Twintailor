@@ -133,11 +133,20 @@ std::vector<Touch> touchesWithin(std::span<const Vec3> at, std::span<const std::
     const double cell = std::max(reach, all / static_cast<double>(sides.size()));
     const Vec3 further{reach, reach, reach};
     std::vector<uint32_t> metBy;  // of each thing, the last search that met it, plus one
-    const auto neighbours = [&](uint32_t a, uint32_t b) {
+    const auto nextDoor = [&](uint32_t a, uint32_t b) {
         if (a == b) return true;
         if (pattern.sheet[a] != pattern.sheet[b]) return false;
         const Vec2 apart = pattern.flat[a] - pattern.flat[b];
         return dot(apart, apart) < pattern.neighbours * pattern.neighbours;
+    };
+    const auto neighbours = [&](uint32_t a, uint32_t b) {
+        if (nextDoor(a, b)) return true;
+        if (pattern.sewnFirst.empty()) return false;
+        for (uint32_t n = pattern.sewnFirst[a]; n < pattern.sewnFirst[a + 1]; ++n)
+            if (nextDoor(pattern.sewnTo[n], b)) return true;
+        for (uint32_t n = pattern.sewnFirst[b]; n < pattern.sewnFirst[b + 1]; ++n)
+            if (nextDoor(a, pattern.sewnTo[n])) return true;
+        return false;
     };
 
     // A particle with the triangles near it.

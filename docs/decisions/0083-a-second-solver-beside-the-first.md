@@ -32,10 +32,21 @@ The present one stays until the new one is better; then it goes.
     through it.
   - The particle a hand holds gives way to cloth it is pressed against as if it were free: a hand is
     stopped by cloth, it does not press cloth through cloth or stretch it.
-  - Particles a stitch holds are passed by, as with `Particles`: a seam brings cloth to cloth. So are a
-    particle's neighbours in its panel (nearer than 1.2 sides in the flat pattern): the mesh holds them
-    apart. Parts of one panel are not asked to be further apart than 0.8 of what they are in its pattern,
-    so that a fine mesh of a thick fabric does not push itself out of shape.
+  - Sewn cloth takes part like any other, against all but what it is sewn to and that one's neighbours:
+    passed by altogether, as with `Particles`, it ended through cloth at every seam (10 December, after the
+    owner saw the same crossings with both solvers). A particle's neighbours in its panel (nearer than 1.2
+    sides in the flat pattern) are passed by: the mesh holds them apart. Parts of one panel are not asked
+    to be further apart than 0.8 of what they are in its pattern, so that a fine mesh of a thick fabric
+    does not push itself out of shape.
+  - While seams are drawn shut cloth is not held back part of the way, only pushed off cloth: a seam
+    brings its cloth past other cloth, and what could not follow stayed behind, stretched.
+  - Cloth that goes through cloth is moved back out: where a side of one triangle goes through another
+    triangle, the side is moved one way and the triangle the other, the way that shortens the line along
+    which the two cross. Such cloth is neither held back from nor pushed off what it crosses. What does
+    not come out, because a seam holds it there pulled tight, is moved less and less and then left, so
+    that the cloth comes to rest. Tried and dropped: taking the speed from tangled cloth while seams
+    close (the trousers' seam then closed round the wrong side of the ankle), and letting the cloth
+    around a crossing through as well (more crossings, none fewer).
 - **A first try that was dropped:** placing each particle in turn where its weight, the lengths, the
   stitches and the cloth it touches together want it. At the cost of the present solver it left the cloth
   20% stretched where the present one leaves 3%; holding lengths as well took three times the work. The

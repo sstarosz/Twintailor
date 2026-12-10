@@ -487,7 +487,8 @@ length. With no edge selected, Measure is the tape for the body (above).
   is the one the program starts with. *Triangles (beta)* is being tried beside
   it: it keeps cloth from cloth by its triangles, so layers lie as far apart
   as the fabric is thick, a millimetre more, whatever the particles' distance;
-  cloth that is not through cloth does not go through it; cloth lying on cloth
+  cloth that is not through cloth does not go through it, and cloth that is
+  through cloth is moved back out where no seam holds it there; cloth lying on cloth
   is held by friction and comes to rest; and a hand that pulls cloth against
   other cloth is stopped by it. Pick the other one at any time, also while the
   cloth plays: the drape carries on from where it is, so the two can be
