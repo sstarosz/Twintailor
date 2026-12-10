@@ -325,12 +325,6 @@ void Cloth::drape(uint32_t panel) {
         std::ranges::fill_n(draped_.begin() + firstOf_[panel], std::ssize(positions_[panel]), std::uint8_t{1});
 }
 
-double Cloth::fastest() const {
-    double squared = 0.0;
-    for (const Vec3& v : speed_) squared = std::max(squared, dot(v, v));
-    return std::sqrt(squared);
-}
-
 bool Cloth::sound() const {
     return std::ranges::all_of(at_, somewhere);
 }
@@ -858,6 +852,57 @@ void Cloth::keepLayersInOrder(bool lookAtAll) {
     for (const uint32_t n : layeredNow_) particle(layered_[n]);
 }
 
+// While seams are drawn shut the body's friction does not hold the cloth, and a garment that the closing
+// seams set turning round the body would go on turning until they are shut: a skirt ends with its side seam
+// towards the back. Cloth that is being sewn keeps no turn as a whole round its upright axis: each garment,
+// the panels its seams join, about the upright line through its middle.
+void Cloth::keepFromTurning() {
+    // Of the turn, taken away each sub-step: a quarter of it is gone in a step. More disturbs how other garments are
+    // sewn (at 5% a seam of the trousers ends on the wrong side of a leg).
+    constexpr double partOfTheTurn = 0.01;
+    std::vector<uint32_t> garmentOf(firstOf_.size());  // of each panel, the first of the panels that seams join it to
+    std::ranges::iota(garmentOf, uint32_t{0});
+    const auto first = [&](uint32_t panel) {
+        while (garmentOf[panel] != panel) panel = garmentOf[panel] = garmentOf[garmentOf[panel]];
+        return panel;
+    };
+    for (const Thread& thread : threads_)
+        if (thread.holds) garmentOf[first(panelOf_[thread.a])] = first(panelOf_[thread.b]);
+    for (uint32_t panel = 0; panel < garmentOf.size(); ++panel) garmentOf[panel] = first(panel);
+    struct Turning {
+        Vec3 middle{}, moving{};
+        double heavy = 0.0, turn = 0.0, spread = 0.0;
+        bool draped = false;
+    };
+    std::vector<Turning> turning(firstOf_.size());
+    // A garment with cloth that is draped already is held by the body's friction there, and is left as it is.
+    for (std::size_t i = 0; i < at_.size(); ++i)
+        if (draped_[i] && !out_[panelOf_[i]]) turning[garmentOf[panelOf_[i]]].draped = true;
+    const auto taking = [&](std::size_t i) { return lightness_[i] != 0.0 && !out_[panelOf_[i]] && !turning[garmentOf[panelOf_[i]]].draped; };
+    for (std::size_t i = 0; i < at_.size(); ++i) {
+        if (!taking(i)) continue;
+        Turning& one = turning[garmentOf[panelOf_[i]]];
+        const double mass = 1.0 / lightness_[i];
+        one.middle = one.middle + at_[i] * mass, one.moving = one.moving + speed_[i] * mass, one.heavy += mass;
+    }
+    for (Turning& one : turning)
+        if (one.heavy > 0.0) one.middle = one.middle * (1.0 / one.heavy), one.moving = one.moving * (1.0 / one.heavy);
+    for (std::size_t i = 0; i < at_.size(); ++i) {
+        if (!taking(i)) continue;
+        Turning& one = turning[garmentOf[panelOf_[i]]];
+        const double mass = 1.0 / lightness_[i], x = at_[i].x - one.middle.x, z = at_[i].z - one.middle.z;
+        one.turn += mass * (z * (speed_[i].x - one.moving.x) - x * (speed_[i].z - one.moving.z));
+        one.spread += mass * (x * x + z * z);
+    }
+    for (std::size_t i = 0; i < at_.size(); ++i) {
+        if (!taking(i)) continue;
+        const Turning& one = turning[garmentOf[panelOf_[i]]];
+        if (one.spread < 1e-9) continue;
+        const double round = partOfTheTurn * one.turn / one.spread;  // radians a second round the upright axis
+        speed_[i].x -= round * (at_[i].z - one.middle.z), speed_[i].z += round * (at_[i].x - one.middle.x);
+    }
+}
+
 void Cloth::step(const Body& body, Solver solver) {
     constexpr double h = stepSeconds / subSteps;
     const double standing = body.floor + fromBody();  // how high a particle is that rests on the floor
@@ -866,7 +911,11 @@ void Cloth::step(const Body& body, Solver solver) {
     // What each particle could reach during this step: only that is looked at
     // in the sub-steps. How far a particle can get follows from how fast the
     // cloth is moving now, with room for what gravity and the seams can add.
-    const double fastestNow = fastest();
+    // The speed the particles have, which is that of the last sub-step. A particle that two things push to
+    // and fro between sub-steps has speed and goes nowhere: fastest() is over the whole step.
+    double fastestNow = 0.0;
+    for (const Vec3& v : speed_) fastestNow = std::max(fastestNow, dot(v, v));
+    fastestNow = std::sqrt(fastestNow);
     const double reach = fromBody() + 0.2 + 1.5 * stepSeconds * (fastestNow + gravity * stepSeconds + seamSpeed);
     clearance_.assign(at_.size(), outOfReach);
     // How much nearer the body can come, at most, for each cm a particle
@@ -988,8 +1037,12 @@ void Cloth::step(const Body& body, Solver solver) {
             const double fast = length(speed_[i]);
             if (fast > topSpeed) speed_[i] = speed_[i] * (topSpeed / fast);
         }
+        if (sewing()) keepFromTurning();
     }
     time_ += stepSeconds;
+    double furthest = 0.0;
+    for (std::size_t i = 0; i < at_.size(); ++i) furthest = std::max(furthest, dot(at_[i] - stepFrom_[i], at_[i] - stepFrom_[i]));
+    fastest_ = std::sqrt(furthest) / stepSeconds;
     measureOpenSeams();
     checkTheSeams();
     show();

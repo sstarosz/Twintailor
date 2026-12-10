@@ -110,3 +110,4 @@ Write "reason not recorded" rather than guessing one.
 | 0082 | [A pleat a split goes through is stitched and sewn across its two pieces](0082-a-pleat-a-split-goes-through-is-stitched-across-its-pieces.md) | 9 December 2026 |
 | 0083 | [A second solver beside the first, chosen from a list](0083-a-second-solver-beside-the-first.md) | 9 December 2026 |
 | 0084 | [The hand leads cloth through cloth](0084-the-hand-leads-cloth-through-cloth.md) | 10 December 2026 |
+| 0085 | [A garment being sewn does not go on turning round the body](0085-a-garment-being-sewn-does-not-go-on-turning.md) | 10 December 2026 |
