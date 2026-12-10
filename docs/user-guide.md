@@ -431,7 +431,10 @@ length. With no edge selected, Measure is the tape for the body (above).
   Move (W) a drag on the selected panel moves it in space, drape and all, with
   Select (Q) a drag does nothing, and the Pull tool (H) pulls the cloth, which
   runs while it is held. The help line says which happens. Escape while the
-  cloth is held takes the pull back. A draped panel whose wrap you change bends
+  cloth is held takes the pull back. The cloth under the hand passes through
+  other cloth while you hold it: where a piece lies on the wrong side of
+  another, or sticks through it, take hold of it there, lead it to the right
+  side and let go. Let go, it keeps clear of cloth again. A draped panel whose wrap you change bends
   with it and keeps how it hangs.
 - **Where you pressed the cloth**: a press on the cloth in 3D, with any tool
   but Measure, puts a blue dot on that spot, on the cloth and on the same

@@ -111,6 +111,9 @@ public:
 
     // Takes hold of a particle and leads it to `to`, as a hand pulling the
     // cloth: it goes there at no more than 3 m a second, and the cloth follows.
+    // The cloth under the hand, a few centimetres round the particle, is led
+    // through other cloth while it is held: so cloth that lies on the wrong
+    // side of other cloth is brought back. Let go, it keeps clear of cloth.
     // One particle at a time; holding another lets go of the first. `panel`
     // indexes the mesh's panels; a particle that is not there is ignored, and
     // so is a place that is no number.
@@ -302,6 +305,7 @@ private:
     std::vector<Hinge> hinges_;  // creases: where the cloth is pressed, which folds_ leaves out
     std::vector<Thread> threads_;
     std::optional<Held> held_;
+    std::vector<char> led_;          // of each particle, while a hand holds one: whether it is under the hand
 
     // Cloth against cloth.
     double apart_ = 0.0;       // how far apart particles are kept

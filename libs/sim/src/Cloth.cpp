@@ -252,6 +252,12 @@ void Cloth::leaveOut(const std::vector<uint32_t>& panels) {
     findAlone();
 }
 
+namespace {
+
+constexpr double underTheHand = 4.0;  // cm along the cloth: this much round the held particle is led through other cloth
+
+} // namespace
+
 std::optional<uint32_t> Cloth::particleAt(uint32_t panel, uint32_t point) const {
     if (panel >= firstOf_.size() || firstOf_[panel] == none || point >= positions_[panel].size()) return std::nullopt;
     return firstOf_[panel] + point;
@@ -265,15 +271,33 @@ void Cloth::hold(uint32_t panel, uint32_t point, Vec3 to) {
         return;
     }
     letGo();
-    eagerness_ = 1.0;  // what the hand tangles is moved out at full strength
     held_ = Held{*particle, lightness_[*particle], to};
     lightness_[*particle] = 0.0;  // the hand moves it; the cloth does not
+    // The cloth under the hand: what is within the hand's reach of the particle along the cloth, and
+    // across its seams.
+    std::vector<double> along(at_.size(), std::numeric_limits<double>::infinity());
+    along[*particle] = 0.0;
+    for (bool nearer = true; nearer;) {
+        nearer = false;
+        const auto reach = [&](uint32_t a, uint32_t b, double far) {
+            if (along[a] + far < along[b] && along[a] + far <= underTheHand) along[b] = along[a] + far, nearer = true;
+            if (along[b] + far < along[a] && along[b] + far <= underTheHand) along[a] = along[b] + far, nearer = true;
+        };
+        for (const Link& edge : edges_) reach(edge.a, edge.b, edge.rest);
+        for (const Thread& thread : threads_)
+            if (thread.holds) reach(thread.a, thread.b, 0.0);
+    }
+    led_.assign(at_.size(), 0);
+    for (std::size_t i = 0; i < at_.size(); ++i)
+        if (along[i] <= underTheHand) led_[i] = 1;
 }
 
 void Cloth::letGo() {
     if (!held_) return;
     lightness_[held_->particle] = held_->lightness;
     held_.reset();
+    led_.clear();
+    eagerness_ = 1.0;  // what the hand left through other cloth is moved out at full strength
 }
 
 void Cloth::pin(uint32_t panel, uint32_t point) {
@@ -566,6 +590,8 @@ void Cloth::findRoom(double touching, double reach) {
         // Cloth that goes through cloth is neither kept from it nor pushed off it: which way is out is not
         // known from how near the two are. It is moved out as untangle() finds.
         const bool sides = nearSides_[n] != 0;
+        // Nor is the cloth under a hand: it is led through other cloth.
+        if (!led_.empty() && (led_[who[0]] || led_[who[1]] || led_[who[2]] || led_[who[3]])) continue;
         if ((tangled_[who[0]] || (sides && tangled_[who[1]])) && (tangled_[who[2]] || tangled_[who[3]] || (!sides && tangled_[who[1]]))) continue;
         const Nearest nearest = nearestOf(Touch{who, sides}, at_);
         for (const uint32_t particle : who) room_[particle] = std::min(room_[particle], nearest.apart);
@@ -626,12 +652,14 @@ void Cloth::untangle() {
     through.erase(std::ranges::unique(through, {}, key).begin(), through.end());
     // Cloth that does not come out (a seam holds it through other cloth, pulled tight) is moved less and
     // less, and left alone in the end: moved against what holds it, it would never rest. While seams are
-    // drawn shut, after a hand takes hold and once nothing is tangled, it is moved at full strength again.
+    // drawn shut, after a hand lets go and once nothing is tangled, it is moved at full strength again.
     if (sewing()) eagerness_ = 1.0;
     else eagerness_ *= lessEager;
     std::vector<Vec3> out(at_.size());
     for (const Through& one : through) {
         const std::array<uint32_t, 3>& t = faces_[one.face];
+        // What a hand leads through other cloth is not moved back out while it is held.
+        if (!led_.empty() && (led_[one.a] || led_[one.b] || led_[t[0]] || led_[t[1]] || led_[t[2]])) continue;
         for (const uint32_t particle : {one.a, one.b, t[0], t[1], t[2]}) tangled_[particle] = 1;
         const Vec3 point = *goesThrough(one.a, one.b, one.face);
         const Vec3 facing = normalized(cross(at_[t[1]] - at_[t[0]], at_[t[2]] - at_[t[0]]));
@@ -923,7 +951,9 @@ void Cloth::step(const Body& body, Solver solver) {
                 Vec3* const at = at_.data();
                 const double* const light = lightness_.data();
                 const double apartSquared = apart_ * apart_;
+                const char* const led = led_.empty() ? nullptr : led_.data();
                 for (const Pair& pair : close_) {
+                    if (led && (led[pair.a] || led[pair.b])) continue;  // the cloth under a hand is led through other cloth
                     Vec3& a = at[pair.a];
                     Vec3& b = at[pair.b];
                     const double dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z;
