@@ -345,8 +345,19 @@ std::expected<Nothing, std::string> MoveCurveHandle::apply(Document& doc, const 
 
 std::expected<AddCorner::Done, std::string> AddCorner::apply(Document& doc, const Result& before) const {
     // On a symmetric panel the point goes on the half that was drawn, and the mirror makes its image.
-    const EdgePoint drawn = onDrawnSide(doc, panel, at).at;
-    const OpRef<AddPoint> point = doc.add(panel, AddPoint{.at = drawn});
+    EdgePoint drawn = onDrawnSide(doc, panel, at).at;
+    AddPoint::Measured measured = AddPoint::Measured::Share;
+    // In cm from the end it is nearer to, to a tenth of a centimetre: a neck point stays where it is from
+    // the centre front when the panel is made wider. A formula stays the share it is.
+    const std::optional<double> share = asNumber(drawn.along);
+    if (const Pattern* shape = doc.contains(panel) ? &before[panel] : nullptr; share && shape && shape->contains(drawn.edge)) {
+        const double whole = shape->length(drawn.edge), fromStart = shape->length(drawn.edge, *share);
+        measured = fromStart <= whole / 2.0 ? AddPoint::Measured::FromStart : AddPoint::Measured::FromEnd;
+        const double fromNearer = measured == AddPoint::Measured::FromStart ? fromStart : whole - fromStart;
+        const double toTheMillimetre = std::round(fromNearer * 10.0) / 10.0;
+        drawn.along = Expr(toTheMillimetre > 0.0 && toTheMillimetre < whole ? toTheMillimetre : fromNearer);
+    }
+    const OpRef<AddPoint> point = doc.add(panel, AddPoint{.at = drawn, .measured = measured});
     divideSeamsAtNewCorners(doc, before);
     return Done{point.corner()};
 }

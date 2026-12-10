@@ -153,17 +153,37 @@ std::optional<Place> nearest(const Pattern& p, Vec2 point) {
     return best;
 }
 
-double lengthOf(const Pattern& p, const Edge& e) {
-    if (e.cubic) {
-        // Simpson's rule on the curve's speed.
-        const Cubic curve = cubicOf(p, e, *e.cubic);
-        const int pieces = 2 * cubicPieces;
-        double sum = length(curve.speed(0.0)) + length(curve.speed(1.0));
-        for (int i = 1; i < pieces; ++i) sum += length(curve.speed(static_cast<double>(i) / pieces)) * (i % 2 == 1 ? 4.0 : 2.0);
-        return sum / (3.0 * pieces);
+namespace {
+
+// The length of a free curve from its start up to `t`: Simpson's rule on the curve's speed.
+double lengthUpTo(const Cubic& curve, double t) {
+    const int pieces = 2 * cubicPieces;
+    double sum = length(curve.speed(0.0)) + length(curve.speed(t));
+    for (int i = 1; i < pieces; ++i) sum += length(curve.speed(t * i / pieces)) * (i % 2 == 1 ? 4.0 : 2.0);
+    return sum * t / (3.0 * pieces);
+}
+
+} // namespace
+
+double lengthOf(const Pattern& p, const Edge& e, double upTo) {
+    if (e.cubic) return lengthUpTo(cubicOf(p, e, *e.cubic), upTo);
+    if (e.arc) return std::abs(radians(e.arc->sweep)) * e.arc->radius * upTo;
+    return length(endOf(p, e) - startOf(p, e)) * upTo;
+}
+
+double alongAt(const Pattern& p, const Edge& e, double fromStart) {
+    const double whole = lengthOf(p, e);
+    if (whole <= 0.0) return 0.0;
+    if (!e.cubic) return fromStart / whole;  // a straight edge and an arc are walked at one speed
+    if (fromStart <= 0.0) return 0.0;
+    if (fromStart >= whole) return 1.0;
+    const Cubic curve = cubicOf(p, e, *e.cubic);
+    double low = 0.0, high = 1.0;
+    for (int halving = 0; halving < 40; ++halving) {
+        const double middle = (low + high) / 2.0;
+        (lengthUpTo(curve, middle) < fromStart ? low : high) = middle;
     }
-    if (e.arc) return std::abs(radians(e.arc->sweep)) * e.arc->radius;
-    return length(endOf(p, e) - startOf(p, e));
+    return (low + high) / 2.0;
 }
 
 std::optional<Arc> arcFromBulge(Vec2 a, Vec2 b, double bulge) {

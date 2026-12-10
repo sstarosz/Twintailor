@@ -95,6 +95,20 @@ struct SetCutSide {
     std::expected<Done, std::string> apply(Document& doc, const Result& before) const;
 };
 
+// How a Point layer's place on its edge is measured: in cm from the edge's start or its end, or as a
+// share of it. The point stays where it is: its place is counted over. Refused, with why, where a
+// formula gives the place: there is no number to count over.
+struct SetPointMeasure {
+    static constexpr std::string_view logName = "SetPointMeasure";
+
+    OpRef<AddPoint> layer;
+    AddPoint::Measured measured{};
+
+    using Done = Nothing;
+    static constexpr ChangeRules rules() { return {}; }
+    std::expected<Done, std::string> apply(Document& doc, const Result& before) const;
+};
+
 // Which way knife pleats are turned, or that they are box pleats or inverted ones. Refused, with why,
 // where pleats of that kind do not fit.
 struct SetPleatKind {

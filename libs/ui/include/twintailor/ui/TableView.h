@@ -77,6 +77,7 @@ class QPainter;
 #include "twintailor/session/TableSeams.h"
 #include "twintailor/session/Tools.h"
 #include "twintailor/ui/PleatsCard.h"
+#include "twintailor/ui/PointCard.h"
 
 namespace twintailor {
 struct Result;
@@ -210,6 +211,25 @@ public:
     // elsewhere on the table keeps the pleats.
     void openPleats(const session::Outcome::PleatsField& what, PleatsCard::Shown shown);
     PleatsCard* pleatsCard() const { return pleatsCard_; }
+    // A point that is double-clicked is asked for its place on its edge, in a card (see PointCard) whose
+    // arrows point to the edge's two corners on the screen. The card stays beside where the point was when
+    // it opened, so that it does not move under the pointer as the point does. The window answers the
+    // card's signals; a click elsewhere on the table keeps what was set.
+    void openPoint(const session::Outcome::PointField& what, PointCard::Shown shown);
+    PointCard* pointCard() const { return pointCard_; }
+    // The point whose card is open, for the table to mark: its corner ringed, and how its place is
+    // measured drawn inside the panel, an arrow from the corner it is measured from to its place on
+    // the edge with the number beside it, and a dashed line from there to the point where it is moved.
+    // In the panel's own coordinates. A press on that point drags it and leaves the card open.
+    struct PointMeasure {
+        PanelId panel;
+        CornerRef corner;
+        Vec2 from;      // the corner of the edge it is measured from
+        Vec2 place;     // its place on the edge, before it is moved
+        QString label;  // "8.3 cm"
+        friend bool operator==(const PointMeasure&, const PointMeasure&) = default;
+    };
+    void showPointMeasure(std::optional<PointMeasure> measure);
     // Shows which end is kept as the document has it: the click on an anchor does not change what is
     // shown by itself, since the change may be refused.
     void showKeeping(SetLength::Keeping keeping);
@@ -404,6 +424,8 @@ private:
     void paintTaken(QPainter& painter, const session::SelectCorners& takes) const;
     bool isLit(SeamId seam) const;
     void paintGizmo(QPainter& painter) const;
+    void paintPointMeasure(QPainter& painter) const;
+    bool onThePointBeingSet(QPointF screen) const;
     // The gizmo's handle, a curve handle or a corner of the selected panel under a screen point;
     // `locked` says why when it is one that cannot be dragged.
     std::optional<Grab> grabAt(QPointF screen, std::string& locked) const;
@@ -450,6 +472,13 @@ private:
     LengthCard* card_ = nullptr;
     NameCard* nameCard_ = nullptr;
     PleatsCard* pleatsCard_ = nullptr;
+    PointCard* pointCard_ = nullptr;
+    struct CardPlace {
+        Vec2 by;           // on the table
+        QPointF outward;   // on the screen
+    };
+    std::optional<CardPlace> pointCardPlace_;  // where the point was when its card opened
+    std::optional<PointMeasure> pointMeasure_;
     std::optional<session::Outcome::NameField> naming_;  // the length being asked a name for, while its bar is open
     std::optional<session::Outcome::LengthField> typing_;  // the length being typed, while the bar is open
     Pattern ghost_;                                        // the panel as it was when the bar opened
@@ -473,6 +502,7 @@ private:
     void placeEditor();  // by the label of the edge being typed, once the labels have places
     void placeNameCard();  // under the label of the edge being named
     void placePleatsCard();  // beside the edge being pleated, away from its panel
+    void placePointCard();   // beside where the point was when its card opened, away from its panel
     // A card put by `anchor` on the screen, a step `outward` from it, inside the table.
     void placeBeside(QWidget& card, QPointF anchor, QPointF outward);
     std::optional<PanelId> selected_;

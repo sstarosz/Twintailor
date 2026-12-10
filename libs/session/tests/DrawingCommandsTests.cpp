@@ -116,7 +116,9 @@ TEST_CASE("a corner is added on the drawn side of a symmetric panel; a seam over
     const auto sewn = editor.run(AddCorner{half.panel, {half.fold.image(half.rect.right()), 0.25}});
     REQUIRE(sewn.has_value());
     const AddPoint& point = std::get<AddPoint>(editor.document().get(sewn->corner.op));
-    EXPECT((point.at.edge == half.rect.right() && asNumber(point.at.along) == 0.75), "on the original edge, which runs the other way");
+    const double side = editor.shapes()[half.panel].length(half.rect.right()) + editor.shapes()[half.panel].length(OpRef<AddPoint>(sewn->corner.op).after(half.rect.right()));
+    EXPECT((point.at.edge == half.rect.right() && point.measured == AddPoint::Measured::FromEnd), "on the original edge, which runs the other way: nearer its end");
+    EXPECT_NEAR((*asNumber(point.at.along)), (side * 0.25), "a quarter of the edge from it, in cm");
     const EdgeRef after = OpRef<AddPoint>(sewn->corner.op).after(half.rect.right());
     REQUIRE(editor.document().seams().size() == 2);
     const std::vector<SeamId> seams = editor.document().seams();

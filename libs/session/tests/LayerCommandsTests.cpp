@@ -140,6 +140,36 @@ TEST_CASE("baking a panel replaces its formulas by numbers and says how many; wi
     EXPECT((!again && again.error().find("Nothing to bake") == 0 && editor.version() == version), "nothing left to bake");
 }
 
+// #134
+TEST_CASE("how a point's place is measured is set by a command, and the point stays where it is; a place that is a formula is refused, saying what to do")
+{
+    Document doc;
+    const Param neckWidth = doc.add(Parameter{.name = "neck_width", .value = 16.6});
+    const PanelId panel = doc.add(Panel{.name = "front"});
+    const OpRef<Rect> rect = doc.add(panel, Rect{.width = 21_cm, .height = 44.8_cm});
+    // Lopsided, so that a share of the curve is not the same share of its length.
+    doc.add(panel, Bezier{.edge = rect.right(), .startHandle = {8, 2}, .endHandle = {1, -3}});
+    const OpRef<AddPoint> onTop = doc.add(panel, AddPoint{.at = {rect.top(), 0.25}});
+    const OpRef<AddPoint> onCurve = doc.add(panel, AddPoint{.at = {rect.right(), 0.3}});
+    const OpRef<AddPoint> byFormula = doc.add(panel, AddPoint{.at = {rect.bottom(), Expr(neckWidth) / 2}, .measured = AddPoint::Measured::FromStart});
+    Editor editor(doc);
+    using Measured = AddPoint::Measured;
+    for (const OpRef<AddPoint>& point : {onTop, onCurve}) {
+        const Vec2 was = editor.shapes()[panel].position(point.corner());
+        for (const Measured measured : {Measured::FromEnd, Measured::FromStart, Measured::Share, Measured::FromEnd, Measured::Share}) {
+            REQUIRE(editor.run(SetPointMeasure{point, measured}));
+            EXPECT((editor.document().get(point).measured == measured), "the measure is the one chosen");
+            EXPECT((length(editor.shapes()[panel].position(point.corner()) - was) < 1e-4), "and the point is where it was");
+        }
+    }
+    REQUIRE(editor.run(SetPointMeasure{onTop, Measured::FromStart}));
+    EXPECT_NEAR((*asNumber(editor.document().get(onTop).at.along)), (21.0 * 0.25), "a quarter along 21 cm is 5.25 cm from the start");
+
+    const auto refused = editor.run(SetPointMeasure{byFormula, Measured::Share});
+    EXPECT((!refused && refused.error().find("Type a number for it first") != std::string::npos), "a place that is a formula is refused, with what to do");
+    EXPECT((editor.document().get(byFormula).measured == Measured::FromStart), "and stays as it was");
+}
+
 TEST_CASE("which way pleats turn is set by a command; box pleats wider than their room are refused, saying what to do")
 {
     Document doc;

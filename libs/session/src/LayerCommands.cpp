@@ -43,6 +43,35 @@ std::expected<Nothing, std::string> SetCutSide::apply(Document& doc, const Resul
     return Nothing{};
 }
 
+std::expected<Nothing, std::string> SetPointMeasure::apply(Document& doc, const Result&) const {
+    const AddPoint point = doc.get(layer);
+    if (point.measured == measured) return Nothing{};
+    const std::optional<double> place = asNumber(point.at.along);
+    if (!place) return std::unexpected("This point's place is a formula. Type a number for it first, then choose how it is measured.");
+    const Pattern outline = outlineBefore(doc, layer.id);
+    if (outline.contains(point.at.edge)) {
+        const EdgeRef& edge = point.at.edge;
+        const double whole = outline.length(edge);
+        // How far along the curve the point is from the edge's start.
+        const double fromStart = point.measured == AddPoint::Measured::Share       ? outline.length(edge, *place)
+                                 : point.measured == AddPoint::Measured::FromStart ? *place
+                                                                                   : whole - *place;
+        double counted = measured == AddPoint::Measured::FromStart ? fromStart : whole - fromStart;
+        if (measured == AddPoint::Measured::Share) {
+            // The share that has so much of the edge before it: on a free curve not the same share of its length.
+            double low = 0.0, high = 1.0;
+            for (int halving = 0; halving < 40; ++halving) {
+                const double middle = (low + high) / 2.0;
+                (outline.length(edge, middle) < fromStart ? low : high) = middle;
+            }
+            counted = (low + high) / 2.0;
+        }
+        doc.set(layer, &AddPoint::at, EdgePoint{edge, Expr(counted)});
+    }
+    doc.set(layer, &AddPoint::measured, measured);
+    return Nothing{};
+}
+
 std::expected<Nothing, std::string> SetPleatKind::apply(Document& doc, const Result&) const {
     doc.set(layer, &Pleats::kind, kind);
     return Nothing{};

@@ -71,7 +71,10 @@ template <class Visit> std::string_view describe(AdjustPoint& op, Visit visit) {
 }
 template <class Visit> std::string_view describe(AddPoint& op, Visit visit) {
     // Not at the very ends: a point there would be a corner already present.
-    visit("Position", op.at.along, Limits::strictlyBetween(0.0, 1.0), Unit::Fraction);
+    if (op.measured == AddPoint::Measured::Share) visit("Position", op.at.along, Limits::strictlyBetween(0.0, 1.0), Unit::Fraction);
+    else visit(op.measured == AddPoint::Measured::FromStart ? "From the start" : "From the end", op.at.along, Limits::moreThan(0.0), Unit::Length);
+    visit("Move x", op.offset.x, Limits::any(), Unit::Length);
+    visit("Move y", op.offset.y, Limits::any(), Unit::Length);
     return "Add point";
 }
 template <class Visit> std::string_view describe(Scale& op, Visit visit) {

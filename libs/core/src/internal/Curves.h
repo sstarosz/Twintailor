@@ -30,8 +30,12 @@ struct Place {
 // The place on the outline nearest to a point. Empty for an empty outline.
 std::optional<Place> nearest(const Pattern& pattern, Vec2 point);
 
-// An edge's length along its curve.
-double lengthOf(const Pattern& pattern, const Edge& edge);
+// An edge's length along its curve, from its start as far as `upTo` (0 to 1) along it.
+double lengthOf(const Pattern& pattern, const Edge& edge, double upTo = 1.0);
+
+// How far along an edge (0 to 1) the place is that lies `fromStart` cm from its start,
+// measured along its curve. On a free curve that is not the same share of its length.
+double alongAt(const Pattern& pattern, const Edge& edge, double fromStart);
 
 // An edge cut in two `along` the way along it: both keep its name and its ends,
 // and each has its own piece of the curve. The caller joins them at a new corner.

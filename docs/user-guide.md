@@ -144,6 +144,24 @@ length. With no edge selected, Measure is the tape for the body (above).
   for an edge that runs up; in a row beside it where the edge is short on the
   screen): a click on one says which end stays where it is, and the end
   that stays is marked on the edge.
+- **A point on an edge**: the Point tool (P) puts a corner where an edge is clicked, in one
+  Point layer; drag it with Select to move it, which changes the same layer. The layer keeps the
+  point's place in cm from the corner of the edge it is nearer to (to a millimetre): a neck point
+  8.3 cm from the centre front stays 8.3 cm from it when the front is made wider. To type its
+  numbers, double-click the point: a card opens beside it on the table, the point is ringed, and
+  its distance is drawn inside the panel as an arrow from the corner it is measured from, with the
+  number on it (and a dashed line to the point, where it is moved off the edge). The number on the
+  card is how far the point is from a corner of its edge, and the buttons beside it say how it is
+  measured: two arrows for cm, each the way its distance runs along the edge (from the one corner or
+  from the other), and % for a share of the edge, which keeps its share instead. Choosing another
+  leaves the point where it is and counts the number over. A distance typed or pulled past a corner
+  stops a millimetre before it. Under it, **Moved** x and y say how far the point is from its place
+  on the edge. Each number can be a formula (`= neck_width / 2`). The point can be dragged while
+  its card is open: the card stays and shows the new numbers. Enter (or the tick) keeps what was
+  set, Escape (the cross) takes back what was typed, a click elsewhere keeps it. With the Point
+  tool the selected panel's corners stay drawn. A drag of a point never moves another point; points
+  selected and dragged together each change their own layer. The
+  layer in the Attribute Editor has the same numbers, and a **Measured** list.
 - **Lines inside a panel**: the Line tool (L) draws between any two places. Click
   where it starts and where it ends: on a corner, on the end of another line, on an
   edge (a corner is made there, as the Point tool does), or anywhere inside the

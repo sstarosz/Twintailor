@@ -46,11 +46,13 @@ namespace twintailor {
 namespace {
 
 // A file's first line is what wrote it and the version of its format, as
-// "twintailor 3". From version 2 on the last line is lastLine: a file without it
+// "twintailor 4". From version 2 on the last line is lastLine: a file without it
 // has lost its end. From version 3 on a seam is its stretches; before, it was
-// one whole edge to another. Older versions are read as they are.
+// one whole edge to another. From version 4 on a point says how its place is
+// measured and has an offset; before, it was at a share of its edge, on it.
+// Older versions are read as they are.
 constexpr std::string_view programWord = "twintailor";
-constexpr long long formatVersion = 3;
+constexpr long long formatVersion = 4;
 constexpr std::string_view lastLine = "end";
 
 // The operation types by the names they have in a file, in OpData's order.
@@ -91,11 +93,18 @@ std::vector<long long> extras(const OpData& data) {
     if (const SetLength* set = std::get_if<SetLength>(&data)) return {static_cast<long long>(set->keeping)};
     if (const SetLineLength* set = std::get_if<SetLineLength>(&data)) return {static_cast<long long>(set->keeping)};
     if (const Pleats* pleats = std::get_if<Pleats>(&data)) return {static_cast<long long>(pleats->kind)};
+    if (const AddPoint* point = std::get_if<AddPoint>(&data)) return {static_cast<long long>(point->measured)};
     return {};
 }
 bool setExtras(OpData& data, const std::vector<long long>& values) {
+    // A point saved without how its place is measured is at a share of its edge.
+    if (std::holds_alternative<AddPoint>(data) && values.empty()) return true;
     const std::size_t wanted = extras(data).size();
     if (values.size() != wanted) return false;
+    if (AddPoint* point = std::get_if<AddPoint>(&data)) {
+        if (values[0] < 0 || values[0] > static_cast<long long>(AddPoint::Measured::FromEnd)) return false;  // not a way of measuring we know
+        point->measured = static_cast<AddPoint::Measured>(values[0]);
+    }
     if (Instance* instance = std::get_if<Instance>(&data)) instance->mirrored = values[0] != 0;
     if (Offcut* offcut = std::get_if<Offcut>(&data)) offcut->of = OpRef<Cut>(OpId{static_cast<uint32_t>(values[0])});
     if (Cut* cut = std::get_if<Cut>(&data)) cut->keep = values[0] != 0 ? Cut::Side::Right : Cut::Side::Left;
@@ -636,7 +645,9 @@ private:
         const bool creaseWithoutOpening = std::holds_alternative<Crease>(*data) && formulas + 1 == fields(*data).size();
         // Pleats saved without how far down they are stitched were stitched down to the hip line.
         const bool pleatsWithoutStitching = std::holds_alternative<Pleats>(*data) && formulas + 1 == fields(*data).size();
-        if (formulas != fields(*data).size() && !creaseWithoutOpening && !pleatsWithoutStitching) throw Problem{std::format("a {} has a different number of values", type)};
+        // A point saved without an offset is on its edge.
+        const bool pointWithoutOffset = std::holds_alternative<AddPoint>(*data) && formulas + 2 == fields(*data).size();
+        if (formulas != fields(*data).size() && !creaseWithoutOpening && !pleatsWithoutStitching && !pointWithoutOffset) throw Problem{std::format("a {} has a different number of values", type)};
         for (std::size_t i = 0; i < formulas; ++i) *fieldAt(*data, i) = readExpr(words);
         if (pleatsWithoutStitching) std::get<Pleats>(*data).stitchedDown = std::get<Pleats>(*data).hipDown;
         const std::size_t slots = words.count();

@@ -173,6 +173,13 @@ struct AddPointOn {
     PanelId panel;
     OutlinePoint at;
 };
+// A double-click on a corner that a Point layer made: the outcome asks for the point's place in cm
+// or as a share, and how far it is moved from there (setPoint). Changing them in the typing edit
+// (typingIn), then commitTyping, is one undo step. Any other corner has nothing to ask for.
+struct EditPoint {
+    PanelId panel;
+    CornerRef corner;
+};
 // Two clicks with the Line tool. A place on an edge gets a corner; a place inside the panel is an
 // offset from the nearest corner.
 struct DrawLine {
@@ -327,7 +334,7 @@ struct PlaceAgain {
 struct CancelDrag {};
 
 using Gesture = std::variant<SelectPanel, MovePanel, MoveCorner, MoveHandle, DrawRect, DrawCircle, PlaceRing, BendEdge, BendLineAt, MoveLineBend,
-                             DrawLine, EditLineLength, FoldAt, CutAway, SplitAt, MirrorAcross, PleatEdge, NameLength, EditLength, UseShapeLength, RotatePanel, SelectCorners, SewEdges, Sew, AddPointOn,
+                             DrawLine, EditLineLength, FoldAt, CutAway, SplitAt, MirrorAcross, PleatEdge, NameLength, EditLength, UseShapeLength, RotatePanel, SelectCorners, SewEdges, Sew, AddPointOn, EditPoint,
                              ScalePanel, MoveInSpace, TurnInSpace, AddBeside, DeletePanel, DeleteSelection, CopySelection, DuplicateSelection, PastePanel, SelectPanels,
                              SewAsSource, SelectEdges, SelectSeams, ChooseMode, MeasureAt, PlaceAgain, CancelDrag>;
 
@@ -369,6 +376,14 @@ struct Outcome {
         FieldId stitchedDown;   // how far down from the edge they are stitched shut
     };
     std::optional<PleatsField> setPleats{};
+    struct PointField {         // EditPoint: the point that was chosen, for the window to ask for its place
+        OpRef<AddPoint> layer;
+        PanelId panel;          // the panel whose corner it is, where the window shows it
+        FieldId place;          // the layer's fields for where it is on its edge,
+        FieldId moveX;          // and how far it is moved from there
+        FieldId moveY;
+    };
+    std::optional<PointField> setPoint{};
 };
 
 class Drafting {
@@ -450,6 +465,7 @@ private:
     Outcome on(Session&, const Sew&);
     Outcome on(Session&, const EditLength&);
     Outcome on(Session&, const EditLineLength&);
+    Outcome on(Session&, const EditPoint&);
     Outcome on(Session&, const UseShapeLength&);
     Outcome on(Session&, const MoveInSpace&);
     Outcome on(Session&, const TurnInSpace&);

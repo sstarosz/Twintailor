@@ -72,7 +72,7 @@ void ValueField::show(const Expr& value, const Document& doc, const Result& shap
 // A number not being typed in shows that it can be dragged sideways.
 void ValueField::showCursor() { setCursor(number_ && !hasFocus() ? Qt::SizeHorCursor : Qt::IBeamCursor); }
 
-// The number that is typed in the field now: a plain number, alone or with the field's own unit. A
+// The value of the number that is typed in the field now: a plain number, alone or with the field's own unit. A
 // formula, or a number in another unit, is not one to drag.
 std::optional<double> ValueField::typedNumber() const {
     const std::string typed = text().trimmed().toStdString();
@@ -89,7 +89,7 @@ std::optional<double> ValueField::typedNumber() const {
     const std::string unit = formatValue(1.0, unit_);  // "1 cm": what follows the number
     const std::string own = unit.substr(unit.contains(' ') ? unit.find(' ') + 1 : unit.size());
     if (!after.empty() && after != own) return std::nullopt;
-    return value;
+    return unit_ == Unit::Fraction ? value / 100.0 : value;  // a share is written in hundredths: "40 %" is 0.4
 }
 
 void ValueField::mousePressEvent(QMouseEvent* event) {

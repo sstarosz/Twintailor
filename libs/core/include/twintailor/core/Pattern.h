@@ -143,7 +143,8 @@ struct Pattern {
     // These throw std::out_of_range if the name is absent.
     const Edge& edge(const EdgeRef& edge) const;
     const InternalLine& line(LineRef line) const;
-    double length(const EdgeRef& edge) const;
+    // An edge's length along its curve, from its start as far as the share `upTo` of it.
+    double length(const EdgeRef& edge, double upTo = 1.0) const;
     Vec2 position(const CornerRef& corner) const;
     friend bool operator==(const Pattern&, const Pattern&) = default;
 };
