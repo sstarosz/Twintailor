@@ -142,11 +142,11 @@ private:
     void take(sim::Cloth cloth, std::shared_ptr<const sim::ClothMesh> mesh, std::optional<Held> held = std::nullopt);
     void forget();  // no cloth, no mesh, nothing held
     bool failed_ = false;
+    bool resting_ = false;
+    int stepsOfSecond_ = 0;  // steps since secondAgo_
     std::string problem_;  // the error that failed it
     double stepMilliseconds_ = 0.0;
-    bool resting_ = false;
     sim::Placement secondAgo_;  // where the cloth was when the second being looked through began; empty before one has
-    int stepsOfSecond_ = 0;
     std::uint64_t made_ = 0;  // which of the asked cloths this is
 
     // Shared between the two threads, under the lock.
