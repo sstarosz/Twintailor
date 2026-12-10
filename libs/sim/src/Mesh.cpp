@@ -880,6 +880,9 @@ ClothMesh meshOf(const Document& doc, const Result& shapes, MeshSettings setting
         for (CreaseLine& crease : found->creases)
             if (length(crease.start - hanging.line[0]) < 1e-6 && length(crease.end - hanging.line[1]) < 1e-6) crease.across = true;
     }
+    // cm: a fold is held no further off the cloth it lies on. The stitch pulls sideways at a particle that
+    // stands off the cloth, and the further off, the more that turns the cloth and the less it rests.
+    constexpr double furthestOff = 0.2;
     for (const StitchedDown& down : creased.stitched) {
         const auto found = std::ranges::find(cloth.panels, down.panel, &PanelMesh::panel);
         if (found == cloth.panels.end()) continue;
@@ -887,12 +890,14 @@ ClothMesh meshOf(const Document& doc, const Result& shapes, MeshSettings setting
         // The two lines are as long and have as many particles: each of the fold's is sewn to the one as far down.
         const std::vector<uint32_t> fold = particlesOn(panel, down.fold), laidOn = particlesOn(panel, down.laidOn);
         const auto index = static_cast<uint32_t>(found - cloth.panels.begin());
+        // The fold lies on the cloth under it, the pleat's two layers in front of it: the stitch says so from
+        // the line the fold is laid on, where the cloth has one front.
         // The stretch to the hip line and the one under it share the particle at the hip line.
         const auto sewn = [&](uint32_t a, uint32_t b) {
             return std::ranges::any_of(cloth.stitches, [&](const Stitch& stitch) { return stitch.seam == SeamId{} && stitch.panelA == index && stitch.panelB == index && stitch.pointA == a && stitch.pointB == b; });
         };
         for (std::size_t k = 0; k < std::min(fold.size(), laidOn.size()); ++k)
-            if (fold[k] != laidOn[k] && !sewn(fold[k], laidOn[k])) cloth.stitches.push_back({index, fold[k], index, laidOn[k], SeamId{}, false});
+            if (fold[k] != laidOn[k] && !sewn(laidOn[k], fold[k])) cloth.stitches.push_back({index, laidOn[k], index, fold[k], SeamId{}, false, -std::min(2.0 * doc.fabric().thickness, furthestOff)});
     }
     return cloth;
 }
