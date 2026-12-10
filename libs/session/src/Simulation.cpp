@@ -62,14 +62,20 @@ void Simulation::drop(const char* why) {
     }
 }
 
+// Whatever is handed to the cloth may set it moving: it is stepped again.
 void Simulation::hand(std::function<void()> work, Kind kind) {
     if (threading_ == Threading::OneStepPerAdvance) {
+        wake();
         carryOut(work);
         return;
     }
     {
         const std::scoped_lock hold(lock_);
-        changes_.push_back({std::move(work), kind});
+        changes_.push_back({[this, work = std::move(work)] {
+                                wake();
+                                work();
+                            },
+                            kind});
     }
     news_.notify_all();
 }
@@ -168,6 +174,7 @@ void Simulation::run(bool on) {
         if (running_ == on) return;
         running_ = on;
     }
+    if (on) hand([] {});
     news_.notify_all();
 }
 
@@ -189,6 +196,7 @@ void Simulation::publish() {
     latest_.failed = failed_;
     latest_.problem = problem_;
     latest_.stepMilliseconds = stepMilliseconds_;
+    latest_.resting = resting_ && cloth_.has_value();
     if (cloth_) {
         latest_.mesh = mesh_;
         latest_.positions = cloth_->positions();
@@ -208,14 +216,46 @@ void Simulation::publish() {
     ++latest_.version;
 }
 
+void Simulation::wake() {
+    resting_ = false;
+    secondAgo_.clear();
+    stepsOfSecond_ = 0;
+}
+
+// After a step: the cloth rests when a second of steps ends with none of it further than stillWithin from
+// where it began. Where it is in between does not count: a hem that twitches and comes back is still.
+void Simulation::restIfStill() {
+    if (!cloth_) return;
+    if (cloth_->sewing() || held_) {
+        wake();
+        return;
+    }
+    if (++stepsOfSecond_ < 60 && !secondAgo_.empty()) return;
+    const sim::Placement& now = cloth_->positions();
+    bool still = stepsOfSecond_ >= 60 && secondAgo_.size() == now.size();
+    for (std::size_t panel = 0; still && panel < now.size(); ++panel) {
+        still = secondAgo_[panel].size() == now[panel].size();
+        for (std::size_t i = 0; still && i < now[panel].size(); ++i) still = length(now[panel][i] - secondAgo_[panel][i]) <= stillWithin;
+    }
+    resting_ = still;
+    secondAgo_ = now;
+    stepsOfSecond_ = 0;
+}
+
+// A cloth that rests is not stepped: nothing is worked out and nothing told until it is woken.
 bool Simulation::stepOnce() {
     if (!cloth_) return false;
+    if (resting_) return true;
     carryOut([this] {
         const auto began = std::chrono::steady_clock::now();
         cloth_->step(body_, solver_);
         stepMilliseconds_ = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - began).count();
-        if (cloth_->sound()) publish();
-        else drop("");  // failed, with no error's words
+        if (!cloth_->sound()) {
+            drop("");  // failed, with no error's words
+            return;
+        }
+        restIfStill();
+        publish();
     });
     return true;
 }
