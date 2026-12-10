@@ -694,6 +694,18 @@ TEST_CASE("the pleated skirt sample sews shut on the avatar and hangs with its p
         for (const Vec3& p : cloth.positions()[panel]) hem = std::min(hem, p.y);
     std::printf("      pleated skirt sample: widest stitch %.2f cm, nearest to the body %.2f cm, hem at y %.1f, stretch %.1f%%, fastest %.2f cm/s\n", widestStitch(), deepest(),
                 hem, 100 * worstStretch(mesh, cloth.positions()), cloth.fastest());
+    // The skirt's top lies inside the band: each particle of it above the particle of the band's lower edge
+    // it is sewn to. Edge to edge, the layers of a pleat pushed each other off the seam and left holes in it.
+    std::size_t lapped = 0, inside = 0;
+    double least = 1e9;
+    for (const Stitch& stitch : mesh.stitches) {
+        if (stitch.lap == 0.0) continue;
+        const double up = cloth.positions()[stitch.panelB][stitch.pointB].y - cloth.positions()[stitch.panelA][stitch.pointA].y;
+        ++lapped, least = std::min(least, up);
+        inside += up > 0.03 ? 1 : 0;
+    }
+    std::printf("      %zu of %zu particles of the skirt's top lie inside the band, the least %.2f cm above its edge\n", inside, lapped, least);
+    EXPECT((lapped >= 60 && inside == lapped), "the skirt's top lies inside the band: no hole shows in the seam");
     // How many pleats are shut at the waist, at the hip line and at the hem: each visible fold lies on the
     // line it is laid on, the two layers under it between them. Open, the two are a pleat's cloth apart.
     // Under the hip line nothing holds a pleat shut.

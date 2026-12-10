@@ -41,7 +41,13 @@ What comes next is in the [roadmap](../ROADMAP.md).
   - Which solver is used is not saved with the file and is no undo step; the
     program starts with Particles.
 - A pleated skirt whose hem is cut on a slant after the pleats does not hang
-  still: its pleats twitch now and then, up to about 4 cm/s for a moment.
+  still: its pleats twitch now and then, up to about 7 cm/s for a moment.
+- A pleated edge lies 3 mm inside the cloth its seam sews it to, under it. How far is not a number of
+  the seam and is not drawn on the table; nor is the sewing through a pleat's layers, of which the table
+  shows only the parts of the edge that show. Other seams are sewn edge to edge: no seam has an
+  allowance. Which side lies under is told by the pleats: with pleats on both sides the seam is edge to
+  edge. Where a fold and the cloth it lies on meet at one place of the band, in cloth 3 mm thick or more,
+  one of the two can be less than a millimetre in.
 - The search for cloth near cloth (Triangles) is spread over the processor's
   cores; the rest of a step runs on one.
 - While seams are drawn shut a garment loses a quarter of its turn round its upright axis each step, so

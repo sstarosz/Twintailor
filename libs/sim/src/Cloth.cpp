@@ -112,6 +112,7 @@ Cloth::Cloth(const ClothMesh& mesh, const Placement& start, Behaviour behaviour)
         Thread thread{a, b, 0.0, stitch.seam};
         if (stitch.under != 0.0) {
             thread.under = stitch.under;
+            thread.lap = stitch.lap;
             thread.firstFace = static_cast<uint32_t>(throughFaces_.size());
             for (const std::array<uint32_t, 3>& t : mesh.panels[stitch.panelA].triangles)
                 if (std::ranges::contains(t, stitch.pointA)) throughFaces_.push_back({firstOf_[stitch.panelA] + t[0], firstOf_[stitch.panelA] + t[1], firstOf_[stitch.panelA] + t[2]});
@@ -1189,6 +1190,15 @@ void Cloth::findBehind() {
         // after: the stitch pulls sideways at a particle that stands off the cloth, which turns the cloth
         // round, and all the folds of knife pleats turn it the same way. Sewn, the cloth is held by friction.
         thread.behind = thread.under > 0.0 || !sewing() ? thread.front * -thread.under : Vec3{};
+        if (thread.lap == 0.0 || oneWay <= 0.0) continue;
+        // In from the edge: towards the middle of the triangles at a, along the cloth.
+        Vec3 in{};
+        for (uint32_t f = thread.firstFace; f < thread.firstFace + thread.faces; ++f) {
+            const std::array<uint32_t, 3>& t = throughFaces_[f];
+            in = in + (at_[t[0]] + at_[t[1]] + at_[t[2]]) * (1.0 / 3.0) - at_[thread.a];
+        }
+        in = in - sum * (dot(in, sum) / (size * size));
+        if (length(in) > 1e-9) thread.behind = thread.behind + in * (thread.lap / length(in));
     }
 }
 

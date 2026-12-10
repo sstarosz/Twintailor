@@ -781,7 +781,8 @@ TEST_CASE("a cut that one side of a seam has and the other is too near a cut of 
     std::size_t sewn = 0, acrossAPleat = 0, twoPlaces = 0;
     for (const Stitch& one : cloth.stitches)
         for (const Stitch& other : cloth.stitches) {
-            if (one.under != 0.0 || other.under != 0.0 || one.panelA != bandIndex || other.panelA != bandIndex || one.pointA != other.pointA) continue;
+            // The skirt's edge laps under the band's: those are the stitches edge to edge.
+            if (one.lap == 0.0 || other.lap == 0.0 || one.panelA != bandIndex || other.panelA != bandIndex || one.pointA != other.pointA) continue;
             ++sewn;
             const double apart = length(skirt.points[one.pointB] - skirt.points[other.pointB]);
             acrossAPleat += apart > 4.4 ? 1 : 0;
@@ -790,6 +791,43 @@ TEST_CASE("a cut that one side of a seam has and the other is too near a cut of 
     std::printf("      %zu times a particle of the band is sewn to two places of the cloth that shows, %zu times to both sides of a pleat\n", twoPlaces, acrossAPleat);
     EXPECT((sewn >= 5 && acrossAPleat >= 2), "the band is sewn to the skirt, over its pleats");
     EXPECT((twoPlaces == 0), "each particle of the band is sewn to one place of the cloth that shows beside a fold");
+}
+
+TEST_CASE("the edge of a pleated piece laps under what its seam sews it to: every stitch of that seam holds it in from the other edge, a layer under it; a seam with no pleats is sewn edge to edge")
+{
+    Document doc;
+    doc.set(Fabric{.thickness = 0.1});
+    const PanelId panel = doc.add(Panel{.name = "skirt"});
+    const OpRef<Rect> rect = doc.add(panel, Rect{.width = 24_cm, .height = 20_cm});
+    doc.add(panel, Pleats{.edge = rect.top(), .count = 4, .depth = 3_cm});
+    const PanelId band = doc.add(Panel{.name = "band"});
+    const OpRef<Rect> bandRect = doc.add(band, Rect{.width = 24_cm, .height = 4_cm});
+    // The skirt is the seam's first side: which side laps under is told by the pleats, not by the order.
+    const SeamId pleated = doc.add(Seam::between({panel, rect.top()}, {band, bandRect.bottom()}));
+    const PanelId plain = doc.add(Panel{.name = "plain"});
+    const OpRef<Rect> plainRect = doc.add(plain, Rect{.width = 24_cm, .height = 4_cm});
+    const SeamId flat = doc.add(Seam::between({band, bandRect.top()}, {plain, plainRect.bottom()}));
+    const ClothMesh cloth = meshOf(doc, evaluate(doc), {.particleDistance = 1.5_cm});
+    const auto bandIndex = static_cast<uint32_t>(cloth.find(band) - cloth.panels.data()), skirtIndex = static_cast<uint32_t>(cloth.find(panel) - cloth.panels.data());
+    std::size_t lapped = 0, edgeToEdge = 0, throughLayers = 0, plainStitches = 0;
+    bool underTheBand = true;
+    for (const Stitch& stitch : cloth.stitches) {
+        if (stitch.seam == flat) {
+            ++plainStitches;
+            edgeToEdge += stitch.lap == 0.0 && stitch.under == 0.0 ? 1 : 0;
+        }
+        if (stitch.seam != pleated) continue;
+        if (stitch.panelA == skirtIndex && stitch.panelB == skirtIndex) {
+            throughLayers += stitch.lap == 0.0 && stitch.under > 0.0 ? 1 : 0;
+            continue;
+        }
+        ++lapped;
+        underTheBand = underTheBand && stitch.panelA == bandIndex && stitch.panelB == skirtIndex && std::abs(stitch.lap - 0.3) < 1e-9 && std::abs(stitch.under - 0.1) < 1e-9;
+    }
+    std::printf("      %zu stitches lap the skirt under the band, %zu go through the layers, %zu of %zu of the plain seam are edge to edge\n", lapped, throughLayers, edgeToEdge, plainStitches);
+    EXPECT((lapped >= 8 && underTheBand), "every stitch from the band to the skirt holds the skirt 3 mm in from the band's edge, a thickness under it");
+    EXPECT((throughLayers >= 8), "the layers of the pleats are sewn to the cloth that shows as before, not lapped");
+    EXPECT((plainStitches >= 8 && edgeToEdge == plainStitches), "a seam with no pleats is sewn edge to edge");
 }
 
 TEST_CASE("an edge with pleats that no seam is sewn to has no stitch through their layers")

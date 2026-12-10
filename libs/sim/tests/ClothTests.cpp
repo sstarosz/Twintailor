@@ -1247,8 +1247,19 @@ TEST_CASE("a seam sewn through the layers of a pleat holds each layer behind the
     const PanelMesh& flat = mesh.panels[stripAt];
     const std::vector<Vec3>& hangs = cloth.positions()[stripAt];
     std::size_t through = 0, behind = 0;
+    // The strip's top lies inside the band: in from the band's lower edge, which is up, and behind the band.
+    std::size_t lapped = 0, inside = 0;
     for (const Stitch& stitch : mesh.stitches) {
-        if (stitch.under == 0.0) continue;
+        if (stitch.lap == 0.0) continue;
+        ++lapped;
+        const Vec3 from = cloth.positions()[stitch.panelA][stitch.pointA], to = cloth.positions()[stitch.panelB][stitch.pointB];
+        // Cloth 3 mm thick: where a fold and the cloth it lies on meet at one particle of the band, one of the two is less far in.
+        inside += to.y - from.y > 0.05 && to.y - from.y < 0.45 && to.z < from.z ? 1 : 0;
+    }
+    std::printf("      %zu of %zu stitches hold the strip's top inside the band\n", inside, lapped);
+    EXPECT((lapped >= 8 && inside == lapped), "the strip's top lies inside the band: in from its edge, as far as 3 mm, and behind it");
+    for (const Stitch& stitch : mesh.stitches) {
+        if (stitch.under == 0.0 || stitch.lap != 0.0) continue;
         // The way the cloth that shows faces, by its triangles at the stitch; on the fold itself they face both ways.
         Vec3 faces{};
         double around = 0.0;

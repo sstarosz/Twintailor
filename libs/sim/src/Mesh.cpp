@@ -879,6 +879,48 @@ ClothMesh meshOfCreased(const Document& doc, const Result& shapes, MeshSettings 
             cloth.stitches.push_back(next);
         }
     }
+    // The edge of a pleated piece laps under what a seam sews it to, as a skirt's top lies inside its
+    // waistband: the layers of a pleat, each as thick as the cloth, cannot all end at one line, and edge to
+    // edge the ones pushed off it leave holes in the seam. Where a seam is sewn through pleats, the pleated
+    // side's edge lies `lapsUnder` in from the other side's edge, a layer under it.
+    constexpr double lapsUnder = 0.3;  // cm
+    struct Shows {
+        SeamId seam;
+        uint32_t panel, point;
+    };
+    std::vector<Shows> pleated;  // the cloth that shows over a pleat's layers, where a seam is sewn through them
+    for (const Stitch& through : cloth.stitches)
+        if (through.under > 0.0) pleated.push_back({through.seam, through.panelA, through.pointA});
+    struct Lapped {
+        SeamId seam;
+        uint32_t over, under;
+    };
+    std::vector<Lapped> lapped;  // a seam, and the two pieces of which it laps one under the other
+    const auto laps = [&](SeamId seam, uint32_t over, uint32_t under) {
+        return std::ranges::any_of(lapped, [&](const Lapped& one) { return one.seam == seam && one.over == over && one.under == under; });
+    };
+    const auto lap = [&](Stitch& stitch, bool turned) {
+        if (turned) std::swap(stitch.panelA, stitch.panelB), std::swap(stitch.pointA, stitch.pointB);
+        stitch.under = doc.fabric().thickness;
+        stitch.lap = lapsUnder;
+        stitch.fold = 0.0;
+    };
+    for (Stitch& stitch : cloth.stitches) {
+        if (stitch.under != 0.0) continue;
+        const auto shows = [&](uint32_t panel, uint32_t point) {
+            return std::ranges::any_of(pleated, [&](const Shows& one) { return one.seam == stitch.seam && one.panel == panel && one.point == point; });
+        };
+        const bool pleatedA = shows(stitch.panelA, stitch.pointA), pleatedB = shows(stitch.panelB, stitch.pointB);
+        if (pleatedA == pleatedB) continue;  // no pleats, or pleats sewn to pleats
+        lap(stitch, pleatedA);
+        if (!laps(stitch.seam, stitch.panelA, stitch.panelB)) lapped.push_back({stitch.seam, stitch.panelA, stitch.panelB});
+    }
+    // And the rest of that seam between the two pieces, where no pleat is: an edge lies under the other whole.
+    for (Stitch& stitch : cloth.stitches) {
+        if (stitch.under != 0.0 || stitch.panelA == stitch.panelB) continue;
+        const bool asItIs = laps(stitch.seam, stitch.panelA, stitch.panelB);
+        if (asItIs || laps(stitch.seam, stitch.panelB, stitch.panelA)) lap(stitch, !asItIs);
+    }
     return cloth;
 }
 

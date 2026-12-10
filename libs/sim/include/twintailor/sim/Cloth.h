@@ -188,6 +188,7 @@ private:
         // the cloth at a, by the triangles there, `faces` of throughFaces_ from `firstFace`; negative, b is
         // held that far in front of it. `front` is the way the cloth at a faces, shorter the nearer a is to a fold.
         double under = 0.0;
+        double lap = 0.0;  // and b is held that far in from the edge at a (Stitch::lap)
         uint32_t firstFace = 0, faces = 0;
         Vec3 behind{}, front{};
     };
