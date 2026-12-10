@@ -112,3 +112,4 @@ Write "reason not recorded" rather than guessing one.
 | 0084 | [The hand leads cloth through cloth](0084-the-hand-leads-cloth-through-cloth.md) | 10 December 2026 |
 | 0085 | [A garment being sewn does not go on turning round the body](0085-a-garment-being-sewn-does-not-go-on-turning.md) | 10 December 2026 |
 | 0086 | [A cloth that hangs still is not stepped](0086-a-cloth-that-hangs-still-is-not-stepped.md) | 10 December 2026 |
+| 0087 | [A pleated edge laps under what it is sewn to](0087-a-pleated-edge-laps-under-what-it-is-sewn-to.md) | 10 December 2026 |

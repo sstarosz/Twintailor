@@ -112,6 +112,9 @@ struct Stitch {
     // Degrees the cloth is turned at its seam (Seam::fold), positive towards the front. 0: the seam folds as
     // the cloth pleases.
     double fold = 0.0;
+    // cm that the cloth at B lies in from the edge at A, under the cloth there, as a skirt's top lies inside
+    // its waistband: the edge of a pleated piece laps under what it is sewn to. 0: edge to edge.
+    double lap = 0.0;
 };
 
 // cm: a stitch this short has brought its two sides together.

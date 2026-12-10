@@ -203,7 +203,9 @@ length. With no edge selected, Measure is the tape for the body (above).
   and says to put it above the Pleats layer. A seam on the pleated
   edge sews only what shows: a 66 cm waistband sews to two pleated tops of 33 cm each, every pleat
   folded at the seam. In 3D the seam is sewn through each pleat, as a waistband is: the two layers of cloth
-  inside it are sewn to the cloth they lie under, each a thickness of the fabric under the one above. In 3D a pleat is two creases folded right back, its fold and its inner fold, from
+  inside it are sewn to the cloth they lie under, each a thickness of the fabric under the one above. The
+  pleated edge lies 3 mm inside what it is sewn to, under it, as a skirt's top lies inside its waistband:
+  the layers of the pleats are hidden there and no hole shows in the seam. In 3D a pleat is two creases folded right back, its fold and its inner fold, from
   the pleated edge to the side across: the cloth starts folded along them and keeps its folds as it
   hangs, free to open where something pulls it open.
   For a skirt, the card's second row, Hip line, fits the pleats to the hips: how far down the hip
