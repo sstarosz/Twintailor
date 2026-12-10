@@ -42,6 +42,10 @@ struct ClothNews {
     bool failed = false;                        // the cloth was dropped: it stopped being numbers (should never happen), or an error stopped it
     std::string problem;                        // that error's words, if it was one (out of memory)
     double stepMilliseconds = 0.0;              // how long the latest step took to work out
+    // The cloth hangs still, and no step is worked out for it until something is handed to it: through a
+    // second none of it ended further than Simulation::stillWithin from where it was. Never while seams are
+    // drawn shut or the cloth is held.
+    bool resting = false;
 };
 
 class Simulation {
@@ -78,8 +82,11 @@ public:
     // The panels that take no part (see sim::Cloth::leaveOut); the others do.
     // Kept for every cloth from now on, until told otherwise.
     void leaveOut(std::vector<PanelId> panels);
-    // Lets time pass, or holds the cloth still (unless a particle is held).
+    // Lets time pass, or holds the cloth still (unless a particle is held). Told to run, a cloth that rests
+    // is stepped again.
     void run(bool on);
+    // cm: cloth that ends a second no further than this from where it began it rests (ClothNews::resting).
+    static constexpr double stillWithin = 0.05;
     // Forgets the cloth.
     void stop();
     bool exists() const { return exists_; }
@@ -112,6 +119,8 @@ private:
     void publish();
     void leaveThemOut();
     bool stepOnce();
+    void restIfStill();
+    void wake();
     void work();
 
     const Threading threading_;
@@ -135,6 +144,9 @@ private:
     bool failed_ = false;
     std::string problem_;  // the error that failed it
     double stepMilliseconds_ = 0.0;
+    bool resting_ = false;
+    sim::Placement secondAgo_;  // where the cloth was when the second being looked through began; empty before one has
+    int stepsOfSecond_ = 0;
     std::uint64_t made_ = 0;  // which of the asked cloths this is
 
     // Shared between the two threads, under the lock.

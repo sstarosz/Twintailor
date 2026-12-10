@@ -184,6 +184,20 @@ TEST_CASE("the cloth is copied as it comes to rest, not as it moves")
     EXPECT((band.copiedState().drape.has_value()), "and its undo");
 }
 
+TEST_CASE("the cloth is copied when it rests while it plays")
+{
+    Copied band("resting");
+    Session& session = band.session;
+    band.waist(90);
+    band.frame();
+    session.simulate(true);
+    for (int i = 0; i < 1200 && !session.cloth().resting; ++i) band.frame();
+    REQUIRE(session.cloth().resting);
+    band.frame();
+    band.frame();
+    EXPECT((session.simulating() && band.copiedState().drape && band.copiedState().drape->time == session.cloth().time), "still playing, the cloth at rest is copied");
+}
+
 TEST_CASE("the avatar of a copy is in a file of its own, written only when it is another one")
 {
     const std::shared_ptr<const Avatar> small = ball(15), large = ball(25);
