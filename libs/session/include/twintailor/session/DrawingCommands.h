@@ -74,7 +74,8 @@ struct MoveCurveHandle {
     std::expected<Done, std::string> apply(Document& doc, const Result& before) const;
 };
 
-// A corner added on an edge (an AddPoint layer), splitting it in two. A seam over
+// A corner added on an edge (an AddPoint layer), splitting it in two: `at` says where as a
+// share of the edge, and the layer keeps it in cm from the end it is nearer to, to a tenth of a centimetre. A seam over
 // the edge passes the new corner: it stays whole, its ends where they were.
 struct AddCorner {
     static constexpr std::string_view logName = "AddCorner";

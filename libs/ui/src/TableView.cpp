@@ -144,6 +144,9 @@ TableView::TableView(QWidget* parent) : QWidget(parent) {
     // The card goes as the pleats are kept or taken back: what is under it is the pattern as it is now.
     connect(pleatsCard_, &PleatsCard::kept, this, qOverload<>(&TableView::update));
     connect(pleatsCard_, &PleatsCard::cancelled, this, qOverload<>(&TableView::update));
+    pointCard_ = new PointCard(this);
+    connect(pointCard_, &PointCard::kept, this, qOverload<>(&TableView::update));
+    connect(pointCard_, &PointCard::cancelled, this, qOverload<>(&TableView::update));
     connect(nameCard_, &NameCard::chosen, this, [this](const QString& name) {
         if (naming_) emit nameChosen(naming_->parameter, name);
     });
@@ -297,6 +300,7 @@ void TableView::showClothSpot(std::optional<session::ClothSpot> spot) {
 void TableView::cancel() {
     nameCard_->keep();  // the name it has stays
     pleatsCard_->leave();  // and the pleats as they are
+    pointCard_->leave();   // and a point where it is
     drag_.reset();
     drawFrom_.reset();
     sewFrom_.reset();
@@ -576,6 +580,7 @@ void TableView::mousePressEvent(QMouseEvent* event) {
     }
     nameCard_->keep();  // a click elsewhere leaves the bar, keeping the name, and does what it was going to do
     pleatsCard_->leave();  // the same for pleats being set: they stay as they are
+    pointCard_->leave();   // and for a point being set
     if (choosing_) {
         // Only the candidates can be clicked while a layer's reference is chosen.
         if (const std::optional<Reference> picked = choiceAt(event->position())) emit referencePicked(*picked);
@@ -903,6 +908,13 @@ void TableView::mouseDoubleClickEvent(QMouseEvent* event) {
     // A double-click on the selected panel's edge or its length types the length; a corner or handle under it is
     // taken first.
     if (!picking() && !grouped()) {
+        // On a point the Point tool made, its card opens again; a formula that locks it against a drag is typed there.
+        if (const Drawn* d = chosen())
+            for (const Vertex& vertex : d->pattern.vertices)
+                if (distance(at, toScreen(vertex.position)) < reach) {
+                    emit gestured(session::EditPoint{d->panel, vertex.name});
+                    return;
+                }
         std::string locked;
         if (grabAt(at, locked) || !locked.empty()) return;
         for (const auto& [box, edge] : lengthLabels_)
@@ -1846,6 +1858,36 @@ void TableView::placePleatsCard() {
     placeBeside(*pleatsCard_, anchor, outward);
 }
 
+void TableView::openPoint(const session::Outcome::PointField& what, PointCard::Shown shown) {
+    const CornerRef corner = what.layer.corner();
+    if (const Drawn* d = drawnOf(what.panel); d && d->pattern.contains(corner)) {
+        // The edge runs from its start through the point to the end of the piece after it.
+        const QPointF at = toScreen(d->pattern.position(corner));
+        for (const Edge& edge : d->pattern.edges) {
+            if (d->pattern.vertices[edge.end].name == corner) shown.towardsStart = arrowFor(toScreen(d->pattern.vertices[edge.start].position) - at);
+            if (d->pattern.vertices[edge.start].name == corner) shown.towardsEnd = arrowFor(toScreen(d->pattern.vertices[edge.end].position) - at);
+        }
+    }
+    pointCard_->open(what, shown);
+    placePointCard();
+    update();
+}
+
+void TableView::placePointCard() {
+    const std::optional<session::Outcome::PointField>& what = pointCard_->what();
+    if (!what || !pointCard_->isVisible()) return;
+    // By the point, on the side away from the panel; where it is gone, by the pointer.
+    QPointF anchor = pointer_;
+    QPointF outward(0, -1);
+    const CornerRef corner = what->layer.corner();
+    if (const Drawn* d = drawnOf(what->panel); d && d->pattern.contains(corner)) {
+        anchor = toScreen(d->pattern.position(corner));
+        for (const Edge& edge : d->pattern.edges)
+            if (d->pattern.vertices[edge.end].name == corner) outward = stepAway(*this, d->pattern, edge);
+    }
+    placeBeside(*pointCard_, anchor, outward);
+}
+
 void TableView::placeNameCard() {
     if (!naming_ || !nameCard_->isOpen()) return;
     // Under the label of the edge, where it is painted; where it has none, by the pointer.
@@ -2394,6 +2436,7 @@ void TableView::paintEvent(QPaintEvent*) {
     placeEditor();  // the labels have their places now
     placeNameCard();
     placePleatsCard();
+    placePointCard();
     emit painted(static_cast<double>(took.nsecsElapsed()) / 1e6);
 }
 

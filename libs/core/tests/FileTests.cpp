@@ -82,7 +82,7 @@ TEST_CASE("documents round-trip through text")
     EXPECT((bad("")), "an empty file is refused");
     EXPECT((bad("hello")), "so is another kind of file");
     EXPECT((bad("clothcad 1\n")), "and one of the name the program had before");
-    EXPECT((bad("twintailor 4\n")), "and a newer version");
+    EXPECT((bad("twintailor 5\n")), "and a newer version");
     std::variant<SavedScene, FileError> broken = fromText("twintailor 1\npanel 1 \"a\" 0 0 0 0\nop 2 Rect 1 2 n 5 oops 0 0\n");
     EXPECT((std::holds_alternative<FileError>(broken) && std::get<FileError>(broken).line == 3), "a bad line is reported by number");
     EXPECT((bad("twintailor 1\npanel 1 \"a\" 0 0 0 0\npanel 1 \"b\" 0 0 0 0\n")), "an id used twice is refused");
@@ -639,7 +639,22 @@ end
 
 // A text of an earlier version as it is written today, but for its seams, whose lines are written anew (see
 // "a seam of version 2 opens as one whole edge to another").
-std::string today(std::string_view text) { return "twintailor 3" + std::string(text.substr(text.find('\n'))) + "end\n"; }
+// A point of an earlier version is at a share of its edge with no offset: two more values, and how it is measured.
+std::string today(std::string_view text) {
+    std::string now = "twintailor 4";
+    for (std::size_t at = text.find('\n'); at < text.size();) {
+        const std::size_t end = std::min(text.find('\n', at + 1), text.size());
+        std::string line(text.substr(at, end - at));  // from its line break on
+        if (const std::size_t point = line.find(" AddPoint 1 1 "); point != std::string::npos) {
+            line.replace(point, 14, " AddPoint 1 3 ");
+            line.insert(line.rfind(" 1 e "), " n 0 n 0");
+            line.replace(line.size() - 2, 2, " 1 0");
+        }
+        now += line;
+        at = end;
+    }
+    return now + "end\n";
+}
 // The text without its seam lines.
 std::string withoutSeams(const std::string& text) {
     std::string kept;
@@ -666,7 +681,7 @@ TEST_CASE("a file says that Twintailor wrote it, and one that does opens")
     const Result shapes = evaluate(doc);
     REQUIRE(shapes.errors.empty());
     EXPECT_NEAR((shapes[PanelId{2}].length(OpRef<Rect>(OpId{3}).top())), (38.0), "half the waist");
-    EXPECT((toText(doc).starts_with("twintailor 3\n")), "a file is written under the program's name");
+    EXPECT((toText(doc).starts_with("twintailor 4\n")), "a file is written under the program's name");
 }
 
 TEST_CASE("the kept trousers open, with their lengths, seams and avatar")
@@ -783,6 +798,27 @@ TEST_CASE("the kept pieces hold every operation, and open with their lengths")
            "and the next one's");
 }
 
+TEST_CASE("a point's place in cm from an end and its offset are saved and read; a point saved before it had them is at its share, on its edge")
+{
+    Document doc;
+    const PanelId panel = doc.add(Panel{.name = "front"});
+    const OpRef<Rect> rect = doc.add(panel, Rect{.width = 21_cm, .height = 44.8_cm});
+    const OpRef<AddPoint> neck = doc.add(panel, AddPoint{.at = {rect.top(), 8.3_cm}, .measured = AddPoint::Measured::FromEnd, .offset = {0_cm, -1.5_cm}});
+    const std::string text = toText(doc);
+    const Document again = opened(text.c_str());
+    EXPECT((again.get(neck).measured == AddPoint::Measured::FromEnd), "how its place is measured");
+    EXPECT((asNumber(again.get(neck).at.along) == 8.3 && asNumber(again.get(neck).offset.y) == -1.5), "its place and its offset");
+    EXPECT((toText(again) == text), "and it is written the same again");
+
+    const Document old = opened("twintailor 3\nnext 4\npanel 1 \"a\" 0 0 0 0\nop 2 Rect 1 2 n 20 n 30 0 0\nop 3 AddPoint 1 1 n 0.25 1 e 2 3 0 0\nend\n");
+    const OpRef<AddPoint> point(OpId{3});
+    EXPECT((old.get(point).measured == AddPoint::Measured::Share && asNumber(old.get(point).at.along) == 0.25), "a point of version 3 is at its share");
+    EXPECT((asNumber(old.get(point).offset.x) == 0.0 && asNumber(old.get(point).offset.y) == 0.0), "with no offset");
+    EXPECT((evaluate(old).ok()), "and its panel has its shape");
+    const std::variant<SavedScene, FileError> unknown = fromText("twintailor 4\nnext 4\npanel 1 \"a\" 0 0 0 0\nop 2 Rect 1 2 n 20 n 30 0 0\nop 3 AddPoint 1 3 n 5 n 0 n 0 1 e 2 3 0 1 7\nend\n");
+    EXPECT((std::holds_alternative<FileError>(unknown)), "a way of measuring this version does not know is refused");
+}
+
 TEST_CASE("the kept texts are written back to the letter")
 {
     for (const char* text : {trousersText, piecesText, bandText}) {
@@ -790,7 +826,7 @@ TEST_CASE("the kept texts are written back to the letter")
         CHECK(withoutSeams(toText(read.document, read.state)) == withoutSeams(today(text)));
     }
     std::string ended = endedBandText;
-    ended.replace(0, 12, "twintailor 3");
+    ended.replace(0, 12, "twintailor 4");
     const SavedScene read = scene(endedBandText);
     CHECK(toText(read.document, read.state) == ended);
 }
@@ -823,7 +859,7 @@ TEST_CASE("a saved file cut short between two lines is not opened, and says that
 
 TEST_CASE("a file of a version this program does not know says that it is newer")
 {
-    const std::variant<SavedScene, FileError> opened = fromText("twintailor 4\nend\n");
+    const std::variant<SavedScene, FileError> opened = fromText("twintailor 5\nend\n");
     REQUIRE(std::holds_alternative<FileError>(opened));
     EXPECT((std::get<FileError>(opened).message.find("newer") != std::string::npos), "and nothing is read of it");
 }
@@ -869,7 +905,7 @@ TEST_CASE("a seam switched off is saved as off and read back; one without the wo
     REQUIRE(read.document.contains(SeamId{5}));
     EXPECT((!read.document.get(SeamId{5}).on && evaluate(read.document)[SeamId{5}].sewn()), "off, and its edges are there");
     std::string written = off;
-    written.replace(0, 12, "twintailor 3");
+    written.replace(0, 12, "twintailor 4");
     const std::size_t line = written.find("seam 5");
     written.replace(line, written.find(" off") - line, "seam 5 1 1 e 2 1 0 0 e 2 1 0 1 1 1 3 e 4 3 0 1 e 4 3 0 0 0");
     EXPECT(toText(read.document, read.state) == written, "written back to the letter, as today");
@@ -920,15 +956,15 @@ TEST_CASE("a file is written to the letter")
                                                            .triangles = {{0, 1, 2}}}}}};
 
     const std::string written = toText(doc, state);
-    const std::string expected = R"(twintailor 3
+    const std::string expected = R"(twintailor 4
 next 17
 parameter 1 "waist \"w\"" n 70.1
 parameter 2 "share" - * min max neg p 1 n 1e-07 abs / p 1 n 3 n 1e+05 n 1e+20 unit fraction
 panel 3 "half" 0 1e+05 -0.3333333333333333 -0 1.5
 arrange 0.1 100 1e+21 90 -5 180 60 7.5 0.6666666666666666
 op 4 Rect 1 2 + p 1 p 2 n 60 0 0
-op 5 AddPoint 1 1 n 0.5 1 e 4 3 0 0
-op 6 AddPoint 1 1 n 0.25 1 e 4 1 0 0
+op 5 AddPoint 1 3 n 0.5 n 0 n 0 1 e 4 3 0 1 0
+op 6 AddPoint 1 3 n 0.25 n 0 n 0 1 e 4 1 0 1 0
 op 7 LineBetween 1 5 n 0 n 0 n 0 n 0 n 0 2 c 5 0 0 c 6 0 0 0
 op 8 Cut 1 0 1 l 7 1 1
 op 9 Mirror 1 0 1 e 4 3 1 8 1 0
@@ -980,7 +1016,7 @@ TEST_CASE("a formula deeper than any typed one saves and opens, and a far deeper
 // #250
 TEST_CASE("measurements are saved with their spots; one to be placed again is saved without")
 {
-    const std::string text = "twintailor 3\nnext 3\nmeasure 1 \"waist\" level 68.25 0 0.25 0.5\nmeasure 2 \"upper arm\" across 27\n"
+    const std::string text = "twintailor 4\nnext 3\nmeasure 1 \"waist\" level 68.25 0 0.25 0.5\nmeasure 2 \"upper arm\" across 27\n"
                              "avatar \"a\" 3 1\nv 0 0 0\nv 1 0 0\nv 0 1 0\nt 0 1 2\nend\n";
     const std::variant<SavedScene, FileError> read = fromText(text);
     REQUIRE(std::holds_alternative<SavedScene>(read));
@@ -1032,7 +1068,7 @@ TEST_CASE("the ground switched off is saved with the scene; a file that says not
 // #250
 TEST_CASE("a measurement along the skin is saved with all its spots, and a tape that has the wrong number of them is refused")
 {
-    const std::string text = "twintailor 3" + std::string(1, 10) + "next 3" + std::string(1, 10) +
+    const std::string text = "twintailor 4" + std::string(1, 10) + "next 3" + std::string(1, 10) +
                              "measure 1 \"hip to knee\" along 38.5 0 0.25 0.5 7 0.1 0.2" + std::string(1, 10) +
                              "measure 2 \"leg\" along 80" + std::string(1, 10) + "end" + std::string(1, 10);
     const std::variant<SavedScene, FileError> read = fromText(text);

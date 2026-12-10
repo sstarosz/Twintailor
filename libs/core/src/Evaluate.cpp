@@ -611,8 +611,21 @@ private:
     void apply(const AddPoint& point, const std::vector<double>& value, OpId op, bool first, Pattern& pattern) {
         if (!modifies(first, "a point", op, pattern)) return;
         const OpRef<AddPoint> names(op);
+        double along = value[0];
+        if (point.measured != AddPoint::Measured::Share && pattern.contains(point.at.edge)) {
+            const bool fromStart = point.measured == AddPoint::Measured::FromStart;
+            const double length = pattern.length(point.at.edge);
+            if (value[0] >= length - 1e-9) {
+                error(op, std::format("the point is {:g} cm from the {} of an edge that is {:g} cm long: put it nearer, or make the edge longer", value[0], fromStart ? "start" : "end", length));
+                return;
+            }
+            along = outline::alongAt(pattern, pattern.edge(point.at.edge), fromStart ? value[0] : length - value[0]);
+        }
         attempt(pattern, op, [&](Pattern& changed) {
-            return outline::addPoint(changed, point.at.edge, value[0], names.corner(), names.after(point.at.edge));
+            outline::Problem problem = outline::addPoint(changed, point.at.edge, along, names.corner(), names.after(point.at.edge));
+            if (problem || (value[1] == 0.0 && value[2] == 0.0)) return problem;
+            const auto corner = std::ranges::find(changed.vertices, names.corner(), &Vertex::name);
+            return outline::moveCorners(changed, {{static_cast<std::size_t>(corner - changed.vertices.begin()), {value[1], value[2]}}});
         });
     }
 

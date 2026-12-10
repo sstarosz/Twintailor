@@ -283,17 +283,22 @@ struct AdjustPoint {
     };
 };
 
-// Adds a corner on an edge, splitting it in two: what a shoulder, a side
-// seam's waist or an armhole needs before AdjustPoint can shape it. The part
-// before the point keeps the edge's name (a seam on it now sews that part);
-// the part after it is point.after(edge). A curved edge stays the same
-// curve, in two pieces. The point keeps its place along the edge (0 its
-// start, 1 its end) when the panel changes.
+// Adds a corner on an edge, splitting it in two, and moves it from there by an
+// offset: a shoulder, a side seam's waist, a neck or an armhole in one layer.
+// The part before the point keeps the edge's name (a seam on it now sews that
+// part); the part after it is point.after(edge). A curved edge stays the same
+// curve, in two pieces.
+// Where on the edge is `at.along`, read as `measured` says: a share of the edge
+// (0 its start, 1 its end), which the point keeps when the edge changes, or cm
+// from the edge's start or from its end, which it keeps when the edge grows.
 //
-//   OpRef<AddPoint> shoulder = doc.add(front, AddPoint{.at = {body.top(), 0.3}});
-//   doc.add(front, AdjustPoint{.corner = shoulder.corner(), .dx = 0_cm, .dy = -4_cm});
+//   OpRef<AddPoint> shoulder = doc.add(front, AddPoint{.at = {body.top(), 0.3}, .offset = {0_cm, -4_cm}});
+//   doc.add(front, AddPoint{.at = {body.top(), neckWidth / 2}, .measured = AddPoint::Measured::FromStart});
 struct AddPoint {
     EdgePoint at;
+    enum class Measured : uint8_t { Share, FromStart, FromEnd };
+    Measured measured = Measured::Share;
+    Offset offset{Expr(0.0), Expr(0.0)};
 
     enum class Corner : uint16_t { Point };
 

@@ -220,6 +220,13 @@ What comes next is in the [roadmap](../ROADMAP.md).
 - A mirror folds along the whole straight side its edge is part of, not along
   one piece of it. The corners between the pieces go, and a seam or layer that
   used one of them or one of the pieces shows a problem.
+- A point's distance from its corner has no label of its own on the table: it is on the point's
+  card (a double-click on the point), and while the point is not moved off its edge the lengths of
+  the two pieces of the edge show it. A drag of a point changes its Point layer's offset only while
+  no later layer moves corners: after a Scale, a Set length, a cut, pleats or a mirror in place it
+  adds an Adjust point, as a drag of any other corner does. A point a Line's end made, and one in a
+  file saved before, are a share of the edge until their measure is changed. A corner on a mirror
+  line can still be dragged off it (#346).
 - Delete on a corner works only for corners added with the Point tool; any
   other corner is part of a shape, and the help line names the layer to
   change or remove. Deleting a panel that an instance or a seam uses

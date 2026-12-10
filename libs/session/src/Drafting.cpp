@@ -438,10 +438,25 @@ Outcome Drafting::on(Session& session, const AddPointOn& g) {
     Outcome outcome;
     tool = Tool::Select;                                              // to drag the new corner straight away,
     if (mode_ != SelectionMode::Corner) enter(SelectionMode::Panel);  // in a mode that has corners
-    const auto added = session.run(AddCorner{g.panel, {g.at.edge, Expr(g.at.along)}});
+    const auto added = session.run(typingIn(session), AddCorner{g.panel, {g.at.edge, Expr(g.at.along)}});
     if (!taken(added, outcome)) return outcome;
     show(session.document(), g.panel);
     if (mode_ == SelectionMode::Corner) selection.corners = {{g.panel, added->corner}};
+    outcome.notice = "Type how far the point is from the corner, or choose the other corner or a share of the edge. Enter keeps it, Esc takes it back; then drag it to move it off the edge.";
+    outcome.setPoint = Outcome::PointField{OpRef<AddPoint>(added->corner.op), g.panel, FieldId{0}, FieldId{1}, FieldId{2}};
+    return outcome;
+}
+
+Outcome Drafting::on(Session& session, const EditPoint& g) {
+    Outcome outcome;
+    const Document& doc = session.document();
+    if (!doc.contains(g.panel)) return outcome;
+    // On a symmetric panel the point is the drawn one, whichever of the two was clicked.
+    const OpId made = drawnSide(doc, g.panel, g.corner).corner.op;
+    if (!doc.contains(made) || !std::holds_alternative<AddPoint>(doc.get(made)) || !(doc.panelOf(made) == g.panel)) return outcome;
+    show(doc, g.panel);
+    outcome.notice = "Type how far the point is from the corner, or choose the other corner or a share of the edge. Enter keeps it, Esc takes the changes back.";
+    outcome.setPoint = Outcome::PointField{OpRef<AddPoint>(made), g.panel, FieldId{0}, FieldId{1}, FieldId{2}};
     return outcome;
 }
 

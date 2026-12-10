@@ -23,7 +23,7 @@ const Edge& Pattern::edge(const EdgeRef& edge) const {
     return orThrow(findBy(edges, edge, &Edge::name), "twintailor::Pattern: no such edge");
 }
 
-double Pattern::length(const EdgeRef& edge) const { return outline::lengthOf(*this, this->edge(edge)); }
+double Pattern::length(const EdgeRef& edge, double upTo) const { return outline::lengthOf(*this, this->edge(edge), upTo); }
 
 Vec2 Pattern::position(const CornerRef& corner) const {
     if (const Vertex* vertex = findBy(vertices, corner, &Vertex::name)) return vertex->position;

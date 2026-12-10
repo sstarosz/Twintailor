@@ -526,7 +526,19 @@ void MainWindow::on(const session::Gesture& gesture) {
                                              .hipWidth = text(pleats.hipWidth, Unit::Length),
                                              .stitchedDown = text(pleats.stitchedDown, Unit::Length),
                                              .kind = pleats.kind});
-    } else if ((lengthGesture && !table_->lengthEditor()) || std::holds_alternative<session::NameLength>(gesture) || std::holds_alternative<session::PleatEdge>(gesture)) {
+    } else if (done.setPoint) {
+        // The point was added in the typing edit: what is set on its card is part of it.
+        const AddPoint& point = session_.document().get(done.setPoint->layer);
+        const auto text = [&](const Expr& value, Unit unit) {
+            const std::optional<double> number = asNumber(value);
+            return QString::fromStdString(number ? formatValue(*number, unit) : "= " + formatExpr(value, session_.document()));
+        };
+        table_->openPoint(*done.setPoint, {.place = text(point.at.along, point.measured == AddPoint::Measured::Share ? Unit::Fraction : Unit::Length),
+                                           .measured = point.measured,
+                                           .moveX = text(point.offset.x, Unit::Length),
+                                           .moveY = text(point.offset.y, Unit::Length)});
+    } else if ((lengthGesture && !table_->lengthEditor()) || std::holds_alternative<session::NameLength>(gesture) || std::holds_alternative<session::PleatEdge>(gesture) ||
+               std::holds_alternative<session::AddPointOn>(gesture)) {
         drafting_.commitTyping(session_);  // nothing to type, name or set: the gesture was refused, or has nothing to say
     }
     gesturing_ = false;
@@ -891,6 +903,9 @@ void MainWindow::connectParts() {
     connect(attributes_, &AttributeEditor::cutSideChosen, this, [this](OpId layer, Cut::Side side) {
         answer(session_.run(session::SetCutSide{OpRef<Cut>(layer), side}));
     });
+    connect(attributes_, &AttributeEditor::pointMeasureChosen, this, [this](OpId layer, AddPoint::Measured measured) {
+        answer(session_.run(session::SetPointMeasure{OpRef<AddPoint>(layer), measured}));
+    });
     connect(attributes_, &AttributeEditor::pleatKindChosen, this, [this](OpId layer, Pleats::Kind kind) {
         answer(session_.run(session::SetPleatKind{OpRef<Pleats>(layer), kind}));
     });
@@ -971,6 +986,23 @@ void MainWindow::connectParts() {
         refresh();
     });
     connect(pleats, &PleatsCard::cancelled, this, [this] {
+        drafting_.cancelTyping(session_);  // all of the edit goes, and is forgotten: it must not be left to redo
+        const session::Drafting::Selection chosen = drafting_.selection;
+        drafting_.forget(session_.document());
+        drafting_.selection = chosen;
+        say({});
+        refresh();
+    });
+    // A point just added is set on its card in the same undo step, as pleats are.
+    const PointCard* point = table_->pointCard();
+    connect(point, &PointCard::edited, this, [this](FieldId id, const QString& text) { setPoint(id, text); });
+    connect(point, &PointCard::measureChosen, this, [this](AddPoint::Measured measured) { setPointMeasure(measured); });
+    connect(point, &PointCard::kept, this, [this] {
+        drafting_.commitTyping(session_);
+        say({});
+        refresh();
+    });
+    connect(point, &PointCard::cancelled, this, [this] {
         drafting_.cancelTyping(session_);  // all of the edit goes, and is forgotten: it must not be left to redo
         const session::Drafting::Selection chosen = drafting_.selection;
         drafting_.forget(session_.document());
@@ -1179,8 +1211,8 @@ bool MainWindow::eventFilter(QObject* watched, QEvent* event) {
     if (event->type() == QEvent::MouseButtonPress && !failed_ && !QApplication::activePopupWidget()) {  // a field's own menu leaves it
         const auto* typing = qobject_cast<QLineEdit*>(QApplication::focusWidget());
         const auto* pressed = qobject_cast<QWidget*>(watched);
-        // The length bar and the pleats card are left as they are: leaving them is for them to decide.
-        const bool onACard = typing && (typing == table_->lengthEditor() || table_->pleatsCard()->isAncestorOf(typing));
+        // The length bar and the cards of pleats and of a point are left as they are: leaving them is for them to decide.
+        const bool onACard = typing && (typing == table_->lengthEditor() || table_->pleatsCard()->isAncestorOf(typing) || table_->pointCard()->isAncestorOf(typing));
         if (typing && pressed && typing->window() == this && !onACard && pressed != typing && !typing->isAncestorOf(pressed))
             takeWhatIsTyped();
     }
@@ -1193,8 +1225,8 @@ bool MainWindow::takeWhatIsTyped() {
         return false;
     }
     auto* typing = qobject_cast<QLineEdit*>(QApplication::focusWidget());
-    // The length bar and the pleats card on the table show what is typed in them already.
-    if (!typing || typing == table_->lengthEditor() || table_->pleatsCard()->isAncestorOf(typing)) return true;
+    // The length bar and the cards of pleats and of a point on the table show what is typed in them already.
+    if (!typing || typing == table_->lengthEditor() || table_->pleatsCard()->isAncestorOf(typing) || table_->pointCard()->isAncestorOf(typing)) return true;
     const std::uint64_t before = problemsSaid_;
     typing->clearFocus();
     return problemsSaid_ == before;
@@ -1273,7 +1305,39 @@ void MainWindow::setPleatKind(Pleats::Kind kind) {
     if (done) refresh();
 }
 
+void MainWindow::setPoint(FieldId id, const QString& text) {
+    PointCard& card = *table_->pointCard();
+    if (!card.what() || !session_.document().contains(card.what()->layer)) return;
+    const OpId layer = card.what()->layer;
+    const std::variant<Expr, TextError> parsed = parseValue(text.toStdString(), unitOf(layer, id), session_.document());
+    if (const TextError* problem = std::get_if<TextError>(&parsed)) {
+        card.showProblem(QString::fromStdString(problem->message));
+        return;
+    }
+    const auto done = session_.run(drafting_.typingIn(session_), session::SetField{session::OperationField{layer, id}, std::get<Expr>(parsed)});
+    card.showProblem(done ? QString() : QString::fromStdString(done.error()));  // refused: the point is as it was
+    if (done) refresh();
+}
+
+void MainWindow::setPointMeasure(AddPoint::Measured measured) {
+    PointCard& card = *table_->pointCard();
+    if (!card.what() || !session_.document().contains(card.what()->layer)) return;
+    const OpRef<AddPoint> layer = card.what()->layer;
+    const auto done = session_.run(drafting_.typingIn(session_), session::SetPointMeasure{layer, measured});
+    card.showProblem(done ? QString() : QString::fromStdString(done.error()));
+    // The place counted over in the measure it has: one that was refused goes back to the one before.
+    const AddPoint& point = session_.document().get(layer);
+    const std::optional<double> number = asNumber(point.at.along);
+    const Unit unit = point.measured == AddPoint::Measured::Share ? Unit::Fraction : Unit::Length;
+    card.showPlace(QString::fromStdString(number ? formatValue(*number, unit) : "= " + formatExpr(point.at.along, session_.document())), point.measured);
+    if (done) refresh();
+}
+
 void MainWindow::closeTypingIfOver() {
+    if (const auto& point = table_->pointCard()->what(); point && (!session_.document().contains(point->layer) || drafting_.typingEnded(session_))) {
+        table_->pointCard()->dismiss();
+        drafting_.commitTyping(session_);
+    }
     if (const auto& pleats = table_->pleatsCard()->what(); pleats && (!session_.document().contains(pleats->layer) || drafting_.typingEnded(session_))) {
         table_->pleatsCard()->dismiss();
         drafting_.commitTyping(session_);

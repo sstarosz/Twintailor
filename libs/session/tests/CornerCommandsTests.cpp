@@ -98,6 +98,51 @@ TEST_CASE("a corner gets a new adjustment when another kind of layer came after 
     EXPECT((layers() == 5 && heightOf(editor, start.panel, corner) == before + 1.0), "one that is off is left as it is, and the corner still moves");
 }
 
+// #134
+TEST_CASE("a drag of a point's corner changes the Point layer's offset, with a curve, a line and other points after it; a corner an Adjust point moves keeps that one adjustment")
+{
+    Document doc;
+    const PanelId panel = doc.add(Panel{.name = "front"});
+    const OpRef<Rect> rect = doc.add(panel, Rect{.width = 21_cm, .height = 44.8_cm});
+    Editor editor(doc);
+    const auto count = [&](auto holds) {
+        std::size_t found = 0;
+        for (const OpId op : editor.document().operations(panel)) found += holds(editor.document().get(op)) ? 1 : 0;
+        return found;
+    };
+    const auto adjustments = [&] { return count([](const OpData& data) { return std::holds_alternative<AdjustPoint>(data); }); };
+
+    const auto neck = editor.run(AddCorner{panel, {rect.top(), 0.6}});
+    REQUIRE(neck.has_value());
+    const OpRef<AddPoint> point(neck->corner.op);
+    const Vec2 was = editor.shapes()[panel].position(neck->corner);
+    REQUIRE(editor.run(MoveCorners{.corners = {{panel, neck->corner}}, .by = {0, -1}}));
+    EXPECT((adjustments() == 0), "the drag adds no Adjust point");
+    EXPECT((asNumber(editor.document().get(point).offset.y) == -1.0 && asNumber(editor.document().get(point).offset.x) == 0.0), "the Point layer's offset is 1 cm down");
+    EXPECT((length(editor.shapes()[panel].position(neck->corner) - was - Vec2{0, -1}) < 1e-9), "and the corner is 1 cm lower");
+
+    // A neckline curve, another point and a line come after it: the same layer goes on moving it.
+    REQUIRE(editor.run(CurveEdge{panel, rect.top()}));
+    const auto armhole = editor.run(AddCorner{panel, {rect.right(), 0.8}});
+    REQUIRE(armhole.has_value());
+    REQUIRE(editor.run(AddLine{panel, neck->corner, armhole->corner}));
+    REQUIRE(editor.run(MoveCorners{.corners = {{panel, neck->corner}}, .by = {0.5, -1}}));
+    EXPECT((adjustments() == 0 && asNumber(editor.document().get(point).offset.y) == -2.0 && asNumber(editor.document().get(point).offset.x) == 0.5),
+           "dragged again after a curve, a point and a line: still the one layer, its offset 0.5 cm across and 2 cm down");
+    EXPECT((length(editor.shapes()[panel].position(neck->corner) - was - Vec2{0.5, -2}) < 1e-9), "and the corner is where it was dragged to");
+
+    // The rectangle's own corner gets an Adjust point, and keeps that one when points and curves follow.
+    REQUIRE(editor.run(MoveCorners{.corners = {{panel, rect.bottomLeft()}}, .by = {0, 1}}));
+    REQUIRE(editor.run(AddCorner{panel, {rect.bottom(), 0.5}}));
+    REQUIRE(editor.run(MoveCorners{.corners = {{panel, rect.bottomLeft()}}, .by = {0, 1}}));
+    EXPECT((adjustments() == 1), "a shape's corner dragged, a point added, the corner dragged again: one Adjust point");
+
+    // A Scale stretches what is before it: after one, the drag is a layer of its own.
+    REQUIRE(editor.change([&](Document& changed) { changed.add(panel, Scale{.x = 1.0, .y = 2.0}); }));
+    REQUIRE(editor.run(MoveCorners{.corners = {{panel, neck->corner}}, .by = {0, 1}}));
+    EXPECT((adjustments() == 2 && asNumber(editor.document().get(point).offset.y) == -2.0), "after a Scale the point's drag is an Adjust point, and its offset stays");
+}
+
 TEST_CASE("a corner that a formula places is not moved, and the command says why")
 {
     Front start;

@@ -400,6 +400,7 @@ std::string choicesOf(const OpData& op, const Document& doc) {
     if (const Mirror* mirror = std::get_if<Mirror>(&op)) words += mirror->appliedLast ? "|last" : "|inplace";
     if (const Instance* instance = std::get_if<Instance>(&op)) words += instance->mirrored ? "|mirrored" : "|plain";
     if (const Pleats* pleats = std::get_if<Pleats>(&op)) words += "|kind" + std::to_string(static_cast<int>(pleats->kind));
+    if (const AddPoint* point = std::get_if<AddPoint>(&op)) words += "|measured" + std::to_string(static_cast<int>(point->measured));
     return words;
 }
 
@@ -621,6 +622,19 @@ void AttributeEditor::rebuildLayers(const Document& doc, const Result& shapes) {
                     keeps->setToolTip("Which end of the line stays where it is while the distance between its ends is set.");
                     connect(keeps, &QComboBox::activated, this, [this, op](int chosen) { chooseFromDocument(); emit lengthKeepingChosen(op, static_cast<SetLength::Keeping>(chosen)); });
                     grid->addWidget(keeps, line++, 1);
+                }
+                if (const AddPoint* point = std::get_if<AddPoint>(&operation)) {
+                    grid->addWidget(new QLabel("Measured", box), line, 0);
+                    auto* measured = new QComboBox(box);
+                    measured->setObjectName("pointMeasured");
+                    measured->addItems({"as a share of the edge", "in cm from the edge's start", "in cm from the edge's end"});
+                    measured->setCurrentIndex(static_cast<int>(point->measured));
+                    takeWheelOnlyWithFocus(*measured);
+                    fitItsPlace(*measured);
+                    measured->setToolTip("How the point's place on its edge is kept when the edge changes: its share of the edge,\n"
+                                         "or so many cm from one of the edge's corners. Choosing another keeps the point where it is.");
+                    connect(measured, &QComboBox::activated, this, [this, op](int chosen) { chooseFromDocument(); emit pointMeasureChosen(op, static_cast<AddPoint::Measured>(chosen)); });
+                    grid->addWidget(measured, line++, 1);
                 }
                 if (const Pleats* pleats = std::get_if<Pleats>(&operation)) {
                     grid->addWidget(new QLabel("Kind", box), line, 0);

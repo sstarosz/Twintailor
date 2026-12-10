@@ -543,6 +543,104 @@ TEST_CASE("add point splits an edge, and the new corner can be moved")
     EXPECT_NEAR((result[panel].length(rect.top())), (std::hypot(12.0, 5.0)), "the shoulder slopes from the corner to it");
 }
 
+TEST_CASE("a point 5 cm from an edge's start or end stays 5 cm from it when the edge grows; a share keeps its share; its offset moves it from there")
+{
+    // The shirt front: 21 cm wide, the neck point 8.3 cm from the centre front along the top, the armhole
+    // point 18 cm down the side and 2 cm in.
+    Document doc;
+    const Param width = doc.add(Parameter{.name = "width", .value = 21});
+    const Param neck = doc.add(Parameter{.name = "neck_width", .value = 16.6});
+    const PanelId panel = doc.add(Panel{.name = "front"});
+    const OpRef<Rect> rect = doc.add(panel, Rect{.width = width, .height = 44.8_cm});
+    // The top runs from the right corner to the left one, the centre front: the neck is measured from its end.
+    const OpRef<AddPoint> neckPoint = doc.add(panel, AddPoint{.at = {rect.top(), Expr(neck) / 2}, .measured = AddPoint::Measured::FromEnd});
+    // The right side runs up: the armhole is measured from its end, the top.
+    const OpRef<AddPoint> armhole = doc.add(panel, AddPoint{.at = {rect.right(), 18_cm}, .measured = AddPoint::Measured::FromEnd, .offset = {-2_cm, 0_cm}});
+    const OpRef<AddPoint> hem = doc.add(panel, AddPoint{.at = {rect.bottom(), 5_cm}, .measured = AddPoint::Measured::FromStart});
+    const OpRef<AddPoint> waist = doc.add(panel, AddPoint{.at = {rect.left(), 0.3}, .offset = {1_cm, 0_cm}});
+    Result result = evaluate(doc);
+    REQUIRE(result.ok());
+    EXPECT_NEAR((result[panel].position(neckPoint.corner()).x), (8.3), "the neck point is 8.3 cm from the centre front");
+    EXPECT_NEAR((result[panel].position(armhole.corner()).y), (44.8 - 18.0), "the armhole point is 18 cm down from the top");
+    EXPECT_NEAR((result[panel].position(armhole.corner()).x), (21.0 - 2.0), "and 2 cm in from the side, by its offset");
+    EXPECT_NEAR((result[panel].position(hem.corner()).x), (5.0), "a point 5 cm from the start of the bottom");
+    EXPECT((result[panel].vertices.size() == 8u), "each is one corner more: four layers, four corners");
+
+    doc.set(width, Expr(23));
+    result = evaluate(doc);
+    REQUIRE(result.ok());
+    EXPECT_NEAR((result[panel].position(neckPoint.corner()).x), (8.3), "wider, the neck point is still 8.3 cm from the centre front");
+    EXPECT_NEAR((result[panel].position(armhole.corner()).x), (23.0 - 2.0), "the armhole point is still 2 cm in from the side");
+    EXPECT_NEAR((result[panel].position(hem.corner()).x), (5.0), "and the hem's point still 5 cm from its start");
+    // The left side runs down from the top: 30% along it, and 1 cm in.
+    EXPECT_NEAR((result[panel].position(waist.corner()).y), (44.8 * 0.7), "a share keeps its share");
+    EXPECT_NEAR((result[panel].position(waist.corner()).x), (1.0), "moved by its offset");
+
+    doc.set(neck, Expr(50));
+    result = evaluate(doc);
+    EXPECT((result.failed(neckPoint.id)), "a point further from the end than the edge is long is a problem");
+    const bool said = std::ranges::any_of(result.errors, [](const Error& error) { return error.message.find("25 cm from the end of an edge that is 23 cm long") != std::string::npos; });
+    EXPECT(said, "that says how far and how long");
+}
+
+TEST_CASE("a point in cm with an offset is mirrored with its half, followed by an instance, stretched by a Scale, and kept by a length set on the piece after it")
+{
+    Document doc;
+    const Param width = doc.add(Parameter{.name = "width", .value = 21});
+    const PanelId panel = doc.add(Panel{.name = "front"});
+    const OpRef<Rect> rect = doc.add(panel, Rect{.width = width, .height = 44.8_cm});
+    const OpRef<Mirror> mirror = doc.add(panel, Mirror{.across = rect.left()});
+    // After the mirror, which is applied last: the point is on the drawn half and its image on the other.
+    const OpRef<AddPoint> neck = doc.add(panel, AddPoint{.at = {rect.top(), 8.3_cm}, .measured = AddPoint::Measured::FromEnd, .offset = {0_cm, 1_cm}});
+    const PanelId copy = doc.add(Panel{.name = "copy"});
+    doc.add(copy, Instance{.source = panel});
+    Result result = evaluate(doc);
+    REQUIRE(result.ok());
+    EXPECT_NEAR((result[panel].position(neck.corner()).x), (8.3), "the point is 8.3 cm from the mirror line");
+    EXPECT_NEAR((result[panel].position(mirror.image(neck.corner())).x), (-8.3), "and its image as far on the other side");
+    EXPECT_NEAR((result[panel].position(mirror.image(neck.corner())).y), (45.8), "moved up 1 cm by the offset, as the point is");
+    EXPECT((length(result[copy].position(neck.corner()) - result[panel].position(neck.corner())) < 1e-9), "an instance has the point where its source has it");
+
+    doc.set(width, Expr(23));
+    result = evaluate(doc);
+    REQUIRE(result.ok());
+    EXPECT_NEAR((result[panel].position(neck.corner()).x), (8.3), "wider, it is still 8.3 cm from the mirror line");
+    EXPECT_NEAR((result[copy].position(mirror.image(neck.corner())).x), (-8.3), "in the instance too");
+
+    // The shoulder, the piece of the top before the point, gets a length of its own: the point stays.
+    const OpRef<SetLength> shoulder = doc.add(panel, SetLength{.edge = rect.top(), .length = 12_cm, .keeping = SetLength::Keeping::End});
+    result = evaluate(doc);
+    REQUIRE(result.ok());
+    EXPECT_NEAR((result[panel].position(neck.corner()).x), (8.3), "a length set on the piece beside it, keeping its end, leaves the point");
+    doc.remove(shoulder);
+
+    doc.add(panel, Scale{.x = 2.0, .y = 1.0});
+    result = evaluate(doc);
+    REQUIRE(result.ok());
+    // The drawn half, 23 cm wide, is stretched about its middle: 11.5 - 2 * (11.5 - 8.3).
+    EXPECT_NEAR((result[panel].position(neck.corner()).x), (5.1), "a Scale after it stretches the point's place with the panel, about its middle");
+}
+
+TEST_CASE("a point 5 cm from the start of a free curve has 5 cm of the curve before it")
+{
+    Document doc;
+    const PanelId panel = doc.add(Panel{.name = "panel"});
+    const OpRef<Rect> rect = doc.add(panel, Rect{.width = 30_cm, .height = 30_cm});
+    // Lopsided: the curve is not walked at one speed, so 5 cm is not the same share of it.
+    doc.add(panel, Bezier{.edge = rect.left(), .startHandle = {-12, -2}, .endHandle = {-1, 3}});
+    const double whole = evaluate(doc)[panel].length(rect.left());
+    const OpRef<AddPoint> fromStart = doc.add(panel, AddPoint{.at = {rect.left(), 5_cm}, .measured = AddPoint::Measured::FromStart});
+    Result result = evaluate(doc);
+    REQUIRE(result.ok());
+    EXPECT_NEAR((result[panel].length(rect.left())), (5.0), "the piece before the point is 5 cm long");
+    EXPECT((std::abs(result[panel].length(fromStart.after(rect.left())) - (whole - 5.0)) < 1e-4), "and the piece after it the rest");
+
+    doc.set(fromStart, &AddPoint::measured, AddPoint::Measured::FromEnd);
+    result = evaluate(doc);
+    REQUIRE(result.ok());
+    EXPECT_NEAR((result[panel].length(fromStart.after(rect.left()))), (5.0), "from the end, the piece after it is 5 cm long");
+}
+
 TEST_CASE("add point keeps a curved edge the same curve, in two pieces")
 {
     Document doc;

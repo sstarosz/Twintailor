@@ -144,6 +144,19 @@ length. With no edge selected, Measure is the tape for the body (above).
   for an edge that runs up; in a row beside it where the edge is short on the
   screen): a click on one says which end stays where it is, and the end
   that stays is marked on the edge.
+- **A point on an edge**: the Point tool (P) puts a corner where an edge is clicked, in one
+  Point layer, and opens a card beside it on the table. The number is how far the point is from a
+  corner of its edge, in cm (to a millimetre, from the corner it is nearer to): a neck point
+  8.3 cm from the centre front stays 8.3 cm from it when the front is made wider. The buttons
+  beside the number say how it is measured: an arrow to each corner of the edge for cm from that
+  corner, and % for a share of the edge, which keeps its share instead. Choosing another leaves
+  the point where it is and counts the number over. Under it, **Moved** x and y say how far the
+  point is from its place on the edge; a drag of the point with Select changes these, in the same
+  layer. Each number can be a formula (`= neck_width / 2`). Enter (or the tick) keeps the point,
+  Escape (the cross) takes it back, a click elsewhere keeps it; a place that cannot be (further
+  than the edge is long) is said under the field, and Enter waits. A double-click on the point
+  opens its card again. The layer in the Attribute Editor has the same numbers, and a
+  **Measured** list.
 - **Lines inside a panel**: the Line tool (L) draws between any two places. Click
   where it starts and where it ends: on a corner, on the end of another line, on an
   edge (a corner is made there, as the Point tool does), or anywhere inside the

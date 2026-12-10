@@ -331,6 +331,44 @@ TEST_CASE("selected corners stay with their panel: work on another panel lets go
     EXPECT((drafting.selection.panel == right && drafting.selection.corners == std::vector<PanelCorner>{{right, rect.bottomRight()}}), "dragged, it is selected on its panel");
 }
 
+// #134
+TEST_CASE("the Point tool adds one Point layer in cm from the nearer corner and asks for its place; set, then dragged, it is still one layer")
+{
+    Document doc;
+    const PanelId front = doc.add(Panel{.name = "front"});
+    const OpRef<Rect> rect = doc.add(front, Rect{.width = 21_cm, .height = 44.8_cm});
+    Session session(doc, Threading::OneStepPerAdvance);
+    Drafting drafting;
+    drafting.use(Tool::Point);
+    // The top runs from the right corner to the left: 0.7 along it is nearer its end.
+    const Outcome clicked = drafting.handle(session, AddPointOn{front, OutlinePoint{.edge = rect.top(), .along = 0.7, .position = {}}});
+    REQUIRE(clicked.setPoint.has_value());
+    const OpRef<AddPoint> point = clicked.setPoint->layer;
+    EXPECT((OpId(point) == session.document().operations(front).back() && clicked.setPoint->panel == front), "the point added is the one to set");
+    EXPECT((session.document().get(point).measured == AddPoint::Measured::FromEnd), "it is measured from the corner it is nearer to");
+    EXPECT_NEAR((*asNumber(session.document().get(point).at.along)), (21.0 * 0.3), "in cm: 6.3 cm from it");
+    const std::vector<Field> numbers = fields(session.document().get(point));
+    EXPECT((numbers[clicked.setPoint->place.index].label == "From the end" && numbers[clicked.setPoint->moveX.index].label == "Move x" &&
+            numbers[clicked.setPoint->moveY.index].label == "Move y"),
+           "with the fields of its place and of how far it is moved");
+
+    const Edit typing = drafting.typingIn(session);
+    REQUIRE(session.run(typing, SetField{OperationField{point, clicked.setPoint->place}, Expr(8.3_cm)}));
+    drafting.commitTyping(session);
+    EXPECT_NEAR((session.editor().shapes()[front].position(point.corner()).x), (8.3), "typed, the neck point is 8.3 cm from the centre front");
+
+    drag(drafting, session, MoveCorner{front, point.corner(), {}, DragPhase::Begin}, 0.0, -1.0);
+    EXPECT((session.document().operations(front).size() == 2), "dragged, the panel still has the rectangle and the one Point layer");
+    EXPECT((asNumber(session.document().get(point).offset.y) == -1.0), "whose offset is 1 cm down");
+
+    const Outcome again = drafting.handle(session, EditPoint{front, point.corner()});
+    EXPECT((again.setPoint && OpId(again.setPoint->layer) == OpId(point) && !again.refused), "a double-click on the point asks for its place again");
+    EXPECT((!drafting.handle(session, EditPoint{front, rect.topLeft()}).setPoint), "a shape's own corner has nothing to ask for");
+
+    EXPECT((session.undo() && asNumber(session.document().get(point).offset.y) == 0.0), "undo takes the drag back");
+    EXPECT((session.undo() && session.document().operations(front).size() == 1), "and once more the point with what was typed for it");
+}
+
 TEST_CASE("seams are selected to replace, to add or to toggle, and Delete removes them all as one undo step")
 {
     Row row;
