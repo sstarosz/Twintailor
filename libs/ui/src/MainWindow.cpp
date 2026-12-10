@@ -527,7 +527,7 @@ void MainWindow::on(const session::Gesture& gesture) {
                                              .stitchedDown = text(pleats.stitchedDown, Unit::Length),
                                              .kind = pleats.kind});
     } else if (done.setPoint) {
-        // The point was added in the typing edit: what is set on its card is part of it.
+        // What is set on the point's card is one typing edit.
         const AddPoint& point = session_.document().get(done.setPoint->layer);
         const auto text = [&](const Expr& value, Unit unit) {
             const std::optional<double> number = asNumber(value);
@@ -537,8 +537,7 @@ void MainWindow::on(const session::Gesture& gesture) {
                                            .measured = point.measured,
                                            .moveX = text(point.offset.x, Unit::Length),
                                            .moveY = text(point.offset.y, Unit::Length)});
-    } else if ((lengthGesture && !table_->lengthEditor()) || std::holds_alternative<session::NameLength>(gesture) || std::holds_alternative<session::PleatEdge>(gesture) ||
-               std::holds_alternative<session::AddPointOn>(gesture)) {
+    } else if ((lengthGesture && !table_->lengthEditor()) || std::holds_alternative<session::NameLength>(gesture) || std::holds_alternative<session::PleatEdge>(gesture)) {
         drafting_.commitTyping(session_);  // nothing to type, name or set: the gesture was refused, or has nothing to say
     }
     gesturing_ = false;
@@ -993,7 +992,7 @@ void MainWindow::connectParts() {
         say({});
         refresh();
     });
-    // A point just added is set on its card in the same undo step, as pleats are.
+    // A point is set on its card in one undo step.
     const PointCard* point = table_->pointCard();
     connect(point, &PointCard::edited, this, [this](FieldId id, const QString& text) { setPoint(id, text); });
     connect(point, &PointCard::measureChosen, this, [this](AddPoint::Measured measured) { setPointMeasure(measured); });

@@ -20,9 +20,11 @@ too, and another one each time a different kind of layer had come between.
   free curve the cm are counted along the curve. Further from the corner than the edge is long is a
   problem of the layer, which says both lengths.
 - **The Point tool makes the point in cm from the corner it is nearer to**, to a tenth of a centimetre,
-  and opens a card by it on the table: the place, the measure (an arrow to each corner, and %), and the
-  offset. Switching the measure counts the place over, so the point stays where it is. What is set on the
-  card is one undo step with the point. A double-click on the point opens the card again.
+  and asks for nothing: adding a point is a plain step, and the owner found a card at every point too
+  much. **A double-click on the point opens its card** on the table: the place, the measure (an arrow to
+  each corner, and %), and the offset. Switching the measure counts the place over, so the point stays
+  where it is. What is set on the card is one undo step. The card stays where it opened while the point
+  moves under it.
 - **A drag of the point's corner changes the layer's offset**, as long as nothing after the layer moves
   corners: points, curves, lines, creases and adjustments of other corners may follow. After a Scale, a
   length, a cut, pleats or a mirror in place, the drag is an Adjust point, as before.

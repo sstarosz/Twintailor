@@ -211,9 +211,10 @@ public:
     // elsewhere on the table keeps the pleats.
     void openPleats(const session::Outcome::PleatsField& what, PleatsCard::Shown shown);
     PleatsCard* pleatsCard() const { return pleatsCard_; }
-    // A point just added is asked for its place on its edge, in a card by its corner (see PointCard), whose
-    // arrows point to the edge's two corners on the screen. The window answers the card's signals; a click
-    // elsewhere on the table keeps the point.
+    // A point that is double-clicked is asked for its place on its edge, in a card (see PointCard) whose
+    // arrows point to the edge's two corners on the screen. The card stays beside where the point was when
+    // it opened, so that it does not move under the pointer as the point does. The window answers the
+    // card's signals; a click elsewhere on the table keeps what was set.
     void openPoint(const session::Outcome::PointField& what, PointCard::Shown shown);
     PointCard* pointCard() const { return pointCard_; }
     // Shows which end is kept as the document has it: the click on an anchor does not change what is
@@ -457,6 +458,11 @@ private:
     NameCard* nameCard_ = nullptr;
     PleatsCard* pleatsCard_ = nullptr;
     PointCard* pointCard_ = nullptr;
+    struct CardPlace {
+        Vec2 by;           // on the table
+        QPointF outward;   // on the screen
+    };
+    std::optional<CardPlace> pointCardPlace_;  // where the point was when its card opened
     std::optional<session::Outcome::NameField> naming_;  // the length being asked a name for, while its bar is open
     std::optional<session::Outcome::LengthField> typing_;  // the length being typed, while the bar is open
     Pattern ghost_;                                        // the panel as it was when the bar opened
@@ -480,7 +486,7 @@ private:
     void placeEditor();  // by the label of the edge being typed, once the labels have places
     void placeNameCard();  // under the label of the edge being named
     void placePleatsCard();  // beside the edge being pleated, away from its panel
-    void placePointCard();   // beside the point being set, away from its panel
+    void placePointCard();   // beside where the point was when its card opened, away from its panel
     // A card put by `anchor` on the screen, a step `outward` from it, inside the table.
     void placeBeside(QWidget& card, QPointF anchor, QPointF outward);
     std::optional<PanelId> selected_;

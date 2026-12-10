@@ -908,7 +908,7 @@ void TableView::mouseDoubleClickEvent(QMouseEvent* event) {
     // A double-click on the selected panel's edge or its length types the length; a corner or handle under it is
     // taken first.
     if (!picking() && !grouped()) {
-        // On a point the Point tool made, its card opens again; a formula that locks it against a drag is typed there.
+        // On a point the Point tool made, its card opens; a formula that locks it against a drag is typed there.
         if (const Drawn* d = chosen())
             for (const Vertex& vertex : d->pattern.vertices)
                 if (distance(at, toScreen(vertex.position)) < reach) {
@@ -1868,24 +1868,21 @@ void TableView::openPoint(const session::Outcome::PointField& what, PointCard::S
             if (d->pattern.vertices[edge.start].name == corner) shown.towardsEnd = arrowFor(toScreen(d->pattern.vertices[edge.end].position) - at);
         }
     }
+    // By the point as it is now, on the side away from the panel; where it is gone, by the pointer.
+    pointCardPlace_ = CardPlace{toTable(pointer_), QPointF(0, -1)};
+    if (const Drawn* d = drawnOf(what.panel); d && d->pattern.contains(corner)) {
+        pointCardPlace_->by = d->pattern.position(corner);
+        for (const Edge& edge : d->pattern.edges)
+            if (d->pattern.vertices[edge.end].name == corner) pointCardPlace_->outward = stepAway(*this, d->pattern, edge);
+    }
     pointCard_->open(what, shown);
     placePointCard();
     update();
 }
 
 void TableView::placePointCard() {
-    const std::optional<session::Outcome::PointField>& what = pointCard_->what();
-    if (!what || !pointCard_->isVisible()) return;
-    // By the point, on the side away from the panel; where it is gone, by the pointer.
-    QPointF anchor = pointer_;
-    QPointF outward(0, -1);
-    const CornerRef corner = what->layer.corner();
-    if (const Drawn* d = drawnOf(what->panel); d && d->pattern.contains(corner)) {
-        anchor = toScreen(d->pattern.position(corner));
-        for (const Edge& edge : d->pattern.edges)
-            if (d->pattern.vertices[edge.end].name == corner) outward = stepAway(*this, d->pattern, edge);
-    }
-    placeBeside(*pointCard_, anchor, outward);
+    if (!pointCard_->what() || !pointCard_->isVisible() || !pointCardPlace_) return;
+    placeBeside(*pointCard_, toScreen(pointCardPlace_->by), pointCardPlace_->outward);
 }
 
 void TableView::placeNameCard() {

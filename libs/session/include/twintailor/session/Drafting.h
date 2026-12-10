@@ -168,15 +168,14 @@ struct MoveLineBend {
 // A place a click means on a panel: a corner or the end of a line that is there, a place on an edge, or a
 // place inside the panel, in table coordinates.
 using ClickedPlace = std::variant<CornerRef, OutlinePoint, Vec2>;
-// A click on an edge with the Point tool: a corner goes there (AddCorner), in the typing edit
-// (typingIn), and the outcome asks for its place in cm or as a share, and how far it is moved from
-// there (setPoint): changing them there, then commitTyping, is one undo step with the point.
+// A click on an edge with the Point tool: a corner goes there.
 struct AddPointOn {
     PanelId panel;
     OutlinePoint at;
 };
-// A double-click on a corner that a Point layer made: the outcome asks for the point's place and
-// offset again (setPoint). Any other corner has nothing to ask for.
+// A double-click on a corner that a Point layer made: the outcome asks for the point's place in cm
+// or as a share, and how far it is moved from there (setPoint). Changing them in the typing edit
+// (typingIn), then commitTyping, is one undo step. Any other corner has nothing to ask for.
 struct EditPoint {
     PanelId panel;
     CornerRef corner;
@@ -377,7 +376,7 @@ struct Outcome {
         FieldId stitchedDown;   // how far down from the edge they are stitched shut
     };
     std::optional<PleatsField> setPleats{};
-    struct PointField {         // AddPointOn, EditPoint: the point that was added or chosen, for the window to ask for its place
+    struct PointField {         // EditPoint: the point that was chosen, for the window to ask for its place
         OpRef<AddPoint> layer;
         PanelId panel;          // the panel whose corner it is, where the window shows it
         FieldId place;          // the layer's fields for where it is on its edge,

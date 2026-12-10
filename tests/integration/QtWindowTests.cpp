@@ -7866,7 +7866,7 @@ TEST_CASE("the Pleats tool pleats the edge clicked; its card on the table sets t
 }
 
 // #134
-TEST_CASE("the Point tool adds one Point layer; its card on the table sets its place in cm from either corner or as a share, Enter keeps it in one undo step, and a drag changes its offset",
+TEST_CASE("the Point tool adds one Point layer with no card; a double-click on the point opens its card, which sets its place in cm from either corner or as a share; a drag changes its offset",
           "[qt]")
 {
     Window w;
@@ -7885,6 +7885,13 @@ TEST_CASE("the Point tool adds one Point layer; its card on the table sets its p
         click(table, table->toScreen({x, 44.8}));
         settle(w);
     };
+    const auto doubleClick = [&](Vec2 at) {
+        const QPointF on = table->toScreen(at);
+        click(table, on);
+        send(table, QEvent::MouseButtonDblClick, on, Qt::LeftButton, Qt::LeftButton, {});
+        send(table, QEvent::MouseButtonRelease, on, Qt::LeftButton, Qt::NoButton, {});
+        settle(w);
+    };
     const auto key = [&](Qt::Key which) {
         QKeyEvent pressed(QEvent::KeyPress, which, Qt::NoModifier);
         QApplication::sendEvent(card.placeField(), &pressed);
@@ -7893,9 +7900,12 @@ TEST_CASE("the Point tool adds one Point layer; its card on the table sets its p
 
     // The top runs from the right corner to the left one, the centre front: 6 cm from the left is nearer its end.
     pointOnTop(6.0);
+    EXPECT((layers() == 2 && !card.isVisible() && w.window.shelf()->tool() == Tool::Select), "a click on the top adds a point, and no card opens");
+    EXPECT((w.doc().get(point()).measured == Measured::FromEnd && asNumber(w.doc().get(point()).at.along) == 6.0), "measured in cm from the corner it is nearer to: 6 cm");
+
+    doubleClick({6.0, 44.8});
     REQUIRE(card.what().has_value());
-    EXPECT((layers() == 2 && card.isVisible() && w.window.shelf()->tool() == Tool::Select), "a click on the top adds a point, and the card opens");
-    EXPECT((card.measureButton(Measured::FromEnd)->isChecked() && card.placeField()->text() == "6 cm"), "measured in cm from the corner it is nearer to: 6 cm");
+    EXPECT((card.isVisible() && card.measureButton(Measured::FromEnd)->isChecked() && card.placeField()->text() == "6 cm"), "a double-click on the point opens its card, with its place");
     EXPECT((card.measureButton(Measured::FromEnd)->text() == "cm ←" && card.measureButton(Measured::FromStart)->text() == "→ cm"),
            "the arrows point to the edge's two corners on the screen");
     for (QWidget* part : card.findChildren<QLabel*>()) {
@@ -7905,12 +7915,20 @@ TEST_CASE("the Point tool adds one Point layer; its card on the table sets its p
         send(part, QEvent::MouseButtonRelease, inside, Qt::LeftButton, Qt::NoButton, {});
     }
     EXPECT((card.isVisible() && w.window.selectedPanels() == std::vector<PanelId>{front}), "a click on the card's words leaves it open, and the panel chosen");
-
     // The field's padding is 8 px before the text and 2 after it. Which corner it is from is on the button that is lit.
     INFO("the field is " << card.placeField()->width() << " px wide, the text " << card.placeField()->fontMetrics().horizontalAdvance("128.5 cm") << ", the card " << card.width());
     EXPECT((card.placeField()->fontMetrics().horizontalAdvance("128.5 cm") + 12 <= card.placeField()->width()), "the place's field shows a number as long as 128.5 cm whole");
+
+    table->grab();
+    const QPoint opened = card.pos();
     card.placeField()->setText("8.3");
     EXPECT_NEAR(where().x, 8.3, "the point moves as its place is typed: 8.3 cm from the centre front");
+    card.moveYField()->setText("-3 cm");
+    card.moveXField()->setText("4 cm");
+    table->grab();
+    EXPECT((card.pos() == opened), "the card stays where it opened while the point moves");
+    card.moveYField()->setText("0 cm");
+    card.moveXField()->setText("0 cm");
     card.measureButton(Measured::Share)->click();
     EXPECT((w.doc().get(point()).measured == Measured::Share && std::abs(where().x - 8.3) < 1e-9), "as a share, the point stays where it is");
     EXPECT((card.placeField()->text().contains("%") && card.measureButton(Measured::Share)->isChecked()), "and the card shows its share");
@@ -7922,49 +7940,42 @@ TEST_CASE("the Point tool adds one Point layer; its card on the table sets its p
     key(Qt::Key_Return);
     EXPECT(card.isVisible(), "Enter waits while a problem shows");
     card.placeField()->setText("12.7 cm");
-    card.moveYField()->setText("-0.5 cm");
-    EXPECT_NEAR(where().y, 44.3, "how far it is moved from the edge is typed on the card too");
-    card.moveYField()->setText("0 cm");
-    table->grab();
     key(Qt::Key_Return);
-    EXPECT((!card.isVisible() && layers() == 2), "Enter keeps it, and the card closes");
+    EXPECT((!card.isVisible() && layers() == 2 && std::abs(where().x - 8.3) < 1e-9), "Enter keeps what was set, and the card closes");
 
     drag(table, table->toScreen({8.3, 44.8}), table->toScreen({8.3, 43.8}));
     settle(w);
     EXPECT((layers() == 2), "dragged down 1 cm, the panel still has the rectangle and the one Point layer");
     EXPECT((std::abs(*asNumber(w.doc().get(point()).offset.y) + 1.0) < 1e-6 && std::abs(where().y - 43.8) < 1e-6), "whose offset is 1 cm down");
-    // A double-click on the point opens its card again.
-    const QPointF onPoint = table->toScreen({8.3, 43.8});
-    click(table, onPoint);
-    send(table, QEvent::MouseButtonDblClick, onPoint, Qt::LeftButton, Qt::LeftButton, {});
-    send(table, QEvent::MouseButtonRelease, onPoint, Qt::LeftButton, Qt::NoButton, {});
-    settle(w);
+
+    doubleClick({8.3, 43.8});
     REQUIRE(card.isVisible());
-    EXPECT((card.placeField()->text() == "12.7 cm" && card.moveYField()->text() == "-1 cm"), "a double-click on the point opens its card again, with its place and its offset");
+    EXPECT((card.placeField()->text() == "12.7 cm" && card.moveYField()->text() == "-1 cm"), "its card shows its place and its offset");
     card.moveXField()->setText("2 cm");
     EXPECT_NEAR(where().x, 10.3, "what is typed there moves the point");
     key(Qt::Key_Escape);
     EXPECT((!card.isVisible() && layers() == 2 && std::abs(where().x - 8.3) < 1e-9), "Esc takes back what was typed, and the point stays");
-    w.window.shelf()->undo()->trigger();
-    EXPECT((layers() == 2 && std::abs(where().y - 44.8) < 1e-9), "one undo takes the drag back");
-    w.window.shelf()->undo()->trigger();
-    EXPECT((layers() == 1), "and one more the point with all that was set on its card");
-
-    pointOnTop(6.0);
+    doubleClick({8.3, 43.8});
     REQUIRE(card.isVisible());
-    key(Qt::Key_Escape);
-    EXPECT((!card.isVisible() && layers() == 1 && !w.window.shelf()->redo()->isEnabled()), "Esc takes the point back, with nothing left to redo");
-
-    pointOnTop(6.0);
-    REQUIRE(card.isVisible());
+    card.moveXField()->setText("2 cm");
     click(table, table->toScreen({90, 90}));
-    EXPECT((!card.isVisible() && layers() == 2), "a click elsewhere on the table keeps the point");
+    EXPECT((!card.isVisible() && std::abs(where().x - 10.3) < 1e-9), "a click elsewhere on the table keeps what was typed");
+    w.window.shelf()->undo()->trigger();
+    EXPECT((std::abs(where().x - 8.3) < 1e-9 && std::abs(where().y - 43.8) < 1e-9), "one undo takes back what was set on the card");
+    w.window.shelf()->undo()->trigger();
+    EXPECT((layers() == 2 && std::abs(where().y - 44.8) < 1e-9), "one more the drag");
+    w.window.shelf()->undo()->trigger();
+    EXPECT((std::abs(where().x - 6.0) < 1e-9), "one more what was set on the card before it");
+    w.window.shelf()->undo()->trigger();
+    EXPECT((layers() == 1), "and one more the point");
+
+    pointOnTop(6.0);
     pointOnTop(15.0);
-    REQUIRE(card.isVisible());
-    EXPECT((layers() == 3 && card.measureButton(Measured::FromStart)->isChecked() && card.placeField()->text() == "6 cm"), "a second point, nearer the other corner: 6 cm from that one");
-    key(Qt::Key_Return);
+    EXPECT((layers() == 3 && w.doc().get(point()).measured == Measured::FromStart && asNumber(w.doc().get(point()).at.along) == 6.0), "a second point, nearer the other corner: 6 cm from that one");
     w.window.shelf()->undo()->trigger();
     EXPECT((layers() == 2), "each point is an undo step of its own");
+    doubleClick({0.0, 44.8});
+    EXPECT((!card.isVisible()), "a double-click on the rectangle's own corner opens no card");
 
     AttributeEditor& editor = *w.window.attributes();
     w.window.select(front);

@@ -1,9 +1,9 @@
 #pragma once
-// The card that opens on the table by a corner the Point tool has just added on an edge:
+// The card that opens on the table by a point on an edge (a Point layer's corner) that is double-clicked:
 // how far along the edge it is, a number with its unit, and how that is measured: in cm from
 // one corner of the edge or from the other, each an arrow towards that corner as the screen
 // shows it, or as a share of the edge. Under it, how far the point is moved from that place.
-// Enter or apply keeps it; Escape or cancel takes the point back, and a click elsewhere keeps
+// Enter or apply keeps it; Escape or cancel takes the changes back, and a click elsewhere keeps
 // it. A number that cannot be used is said on a line under it, and Enter waits until there is
 // none.
 // The numbers are ValueFields, as in the Attribute Editor: type them, or press on one

@@ -41,7 +41,7 @@ PointCard::PointCard(QWidget* parent) : QFrame(parent) {
     auto* column = new QVBoxLayout(this);
     column->setContentsMargins(0, 0, 0, 0);
     column->setSpacing(5);
-    caption_ = new QLabel("Point · Enter keeps it · Esc takes it back", this);
+    caption_ = new QLabel("Point · Enter keeps · Esc takes the changes back", this);
     caption_->setObjectName("pointCaption");
     caption_->setAlignment(Qt::AlignHCenter);
     column->addWidget(caption_);
@@ -110,7 +110,7 @@ PointCard::PointCard(QWidget* parent) : QFrame(parent) {
     cancel_ = new QToolButton(this);
     cancel_->setObjectName("pointCancel");
     cancel_->setText("✕");
-    cancel_->setToolTip("Take the point back · Esc");
+    cancel_->setToolTip("Take the changes back · Esc");
     cancel_->setFocusPolicy(Qt::ClickFocus);
     bar->addWidget(apply_);
     bar->addWidget(cancel_);
