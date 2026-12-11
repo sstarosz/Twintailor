@@ -57,6 +57,11 @@ struct CreaseLine {
     double hold = 1.0;
     bool across = false;
     bool laidShut = false;
+    // Degrees: a crease turned less than this fades out, as firmly held and as sharp as its share of it,
+    // and at 0 it is no crease there: the cloth bends as it does anywhere else.
+    static constexpr double fadesBelow = 30.0;
+    // How firmly it holds at a place of the flat panel: `hold`, less where it fades out.
+    double holdAt(Vec2 flat) const { return hold * std::min(std::abs(angleAt(flat)) / fadesBelow, 1.0); }
     // How far the cloth is turned at the place of the line nearest a point of the flat panel.
     double angleAt(Vec2 flat) const {
         const Vec2 along = end - start;

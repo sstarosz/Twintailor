@@ -1316,6 +1316,39 @@ TEST_CASE("a hand pulling a pleat's fold sideways by 2 cm parts it from the clot
     EXPECT((after < hanging + 0.5 * flat.layerGap), "let go, it shuts again within 2 seconds");
 }
 
+TEST_CASE("a crease fades out where it is hardly turned: a sheet held level by one half hangs down over a crease of 1 degree as over no crease, and stays up over one of 30")
+{
+    // 20 cm square, level, its upper half held; the other half hangs over the line across its middle.
+    const auto droops = [](std::optional<Expr> angle) {
+        Document doc;
+        const PanelId panel = doc.add(Panel{.name = "sheet"});
+        const OpRef<Rect> rect = doc.add(panel, Rect{.width = 20_cm, .height = 20_cm});
+        const LineOnEdges across = lineOnEdges(doc, panel, {rect.left(), 0.5}, {rect.right(), 0.5});
+        if (angle) doc.add(panel, Crease{.line = across.line.line(), .angle = *angle});
+        doc.arrange(panel, Arrangement{.placed = true, .at = {0, 100, 0}, .tilt = 90});
+        const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = 2_cm});
+        Cloth cloth(mesh, arranged(doc, mesh));
+        const PanelMesh& flat = mesh.panels[0];
+        for (uint32_t point = 0; point < flat.points.size(); ++point)
+            if (flat.points[point].y > 10.0 - 1e-6) cloth.pin(0, point);
+        Body nothing;
+        nothing.floor = noGround;
+        run(cloth, nothing, 2.0);
+        // How far under the held half the free edge hangs.
+        double held = 0.0, free = 0.0;
+        int heldCount = 0, freeCount = 0;
+        for (uint32_t point = 0; point < flat.points.size(); ++point) {
+            if (flat.points[point].y > 10.0 - 1e-6) held += cloth.positions()[0][point].y, ++heldCount;
+            if (flat.points[point].y < 1e-6) free += cloth.positions()[0][point].y, ++freeCount;
+        }
+        return held / heldCount - free / freeCount;
+    };
+    const double plain = droops(std::nullopt), faded = droops(Expr(1.0)), turned = droops(Expr(30.0));
+    std::printf("      the free edge hangs %.1f cm down over no crease, %.1f cm over a crease of 1 degree, %.1f cm over one of 30\n", plain, faded, turned);
+    EXPECT((std::abs(faded - plain) < 1.0), "a crease of 1 degree holds next to nothing: the cloth hangs as it does over no crease");
+    EXPECT((turned < plain - 2.0), "a crease of 30 degrees holds the cloth up, firmly");
+}
+
 TEST_CASE("pleats that open towards the hem hang wider there than pressed ones; one pleat whose folds have creases of their own, not pressed, opens while its neighbours stay shut")
 {
     // 24 cm at the band with four pleats 3 cm deep, 30 cm long, hung from a band held still.

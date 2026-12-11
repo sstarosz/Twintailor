@@ -451,7 +451,7 @@ void addSides(Surface& surface, const sim::PanelMesh& panel, std::span<const Vec
 }
 
 // A crease is a sharp line: the cloth on its two sides is shaded as each side lies, not round from one to the
-// other. Each particle gets two more points, where its front and its back point are (i + 4 particles, i + 5
+// other. Where it fades out (CreaseLine::fadesBelow) it is as much less sharp, and round where it is not turned. Each particle gets two more points, where its front and its back point are (i + 4 particles, i + 5
 // particles). A particle on a crease that is held and turned has, in its first two points, the faces on the
 // left of the crease's line added up, and in these two those on its right. For every corner of every
 // triangle, in order: whether it is on the right of a crease it lies on, and so has these points.
@@ -461,12 +461,15 @@ std::vector<char> addCreaseSides(Surface& surface, const sim::PanelMesh& panel, 
     // The way each crease's line runs at its particles, on the flat panel.
     std::vector<Vec2> along(particles);
     std::vector<char> creased(particles, 0);
+    std::vector<double> sharp(particles, 0.0);  // 1: each side as it lies; 0: round
     for (const sim::Hinge& hinge : panel.hinges) {
         if (hinge.a >= particles || hinge.b >= particles || hinge.crease >= panel.creases.size()) continue;
         const sim::CreaseLine& crease = panel.creases[hinge.crease];
         if (crease.hold <= 0.0 || (crease.angle == 0.0 && crease.endAngle == 0.0)) continue;
-        for (const std::uint32_t end : {hinge.a, hinge.b})
+        for (const std::uint32_t end : {hinge.a, hinge.b}) {
             if (!creased[end]) creased[end] = 1, along[end] = panel.points[hinge.b] - panel.points[hinge.a];
+            sharp[end] = std::max(sharp[end], std::min(std::abs(crease.angleAt(panel.points[end])) / sim::CreaseLine::fadesBelow, 1.0));
+        }
     }
     std::vector<Vec3> left(particles), right(particles);
     for (std::size_t n = 0; n < panel.triangles.size(); ++n) {
@@ -487,8 +490,16 @@ std::vector<char> addCreaseSides(Surface& surface, const sim::PanelMesh& panel, 
         for (std::size_t k = 0; k < particles; ++k) {
             const std::size_t own = sheet * particles + k;
             surface.points.push_back(surface.points[own]);
-            surface.normals.push_back(creased[k] && length(right[k]) > 0.0 ? normalOf(right[k]) : surface.normals[own]);
-            if (creased[k] && length(left[k]) > 0.0) surface.normals[own] = normalOf(left[k]);
+            // Between the round normal the point has and its side's own, by how sharp the crease is there.
+            const Point round = surface.normals[own];
+            const auto side = [&](const Vec3& faces) {
+                if (!creased[k] || length(faces) <= 0.0) return round;
+                const Vec3 smooth{round.x, round.y, round.z};
+                return normalOf(smooth + (normalized(faces) - smooth) * sharp[k]);
+            };
+            const auto onTheRight = side(right[k]), onTheLeft = side(left[k]);
+            surface.normals.push_back(onTheRight);
+            surface.normals[own] = onTheLeft;
         }
     return second;
 }

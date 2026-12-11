@@ -476,6 +476,36 @@ TEST_CASE("a crease is a sharp line in 3D: the cloth on each side of it is shade
     EXPECT(twoWays, "a particle on the crease is lit two ways, far from each other, one for each side");
 }
 
+TEST_CASE("a crease that opens to nothing is sharp where it is turned and round where it is not")
+{
+    // Down the middle of a sheet: turned 90 degrees at the top, not at all at the bottom.
+    Document doc;
+    const PanelId panel = doc.add(Panel{.name = "sheet"});
+    const OpRef<Rect> rect = doc.add(panel, Rect{.width = 30_cm, .height = 30_cm});
+    const LineOnEdges down = lineOnEdges(doc, panel, {rect.top(), 0.5}, {rect.bottom(), 0.5});
+    doc.add(panel, Crease{.line = down.line.line(), .angle = 90_deg, .opens = 90_deg});
+    doc.arrange(panel, Arrangement{.placed = true, .at = {0, 100, 0}});
+    session::Session session(doc, session::Threading::OneStepPerAdvance);
+    session.update();
+    const Scene scene = sceneOf(session, {.body = false});
+    REQUIRE(scene.surfaces.size() == 1);
+    const Surface& surface = scene.surfaces[0];
+    const sim::PanelMesh& mesh = session.shownMesh().panels[0];
+    REQUIRE((surface.sides == 6 && !mesh.hinges.empty()));
+    const auto lit = [&](std::uint32_t i) { return Vec3{surface.normals[i].x, surface.normals[i].y, surface.normals[i].z}; };
+    const auto particles = static_cast<std::uint32_t>(mesh.points.size());
+    // How alike a particle on the crease is lit on its two sides: 1 the same way.
+    double atTheTop = 1.0, atTheBottom = 0.0;
+    for (const sim::Hinge& hinge : mesh.hinges)
+        for (const std::uint32_t end : {hinge.a, hinge.b}) {
+            const double alike = dot(lit(end), lit(end + 4 * particles));
+            if (mesh.points[end].y > 30.0 - 1e-6) atTheTop = alike;
+            if (mesh.points[end].y < 1e-6) atTheBottom = alike;
+        }
+    EXPECT((atTheTop < 0.5), "where it is turned 90 degrees its two sides are lit apart");
+    EXPECT((atTheBottom > 0.999), "where it is not turned the cloth is lit round, as with no crease");
+}
+
 // #309
 TEST_CASE("the hip line of pleats is drawn on the cloth of its selected panel, as wide as the panel is there folded; with no hip line there is none")
 {

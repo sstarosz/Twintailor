@@ -32,6 +32,10 @@ layer for it. Asked which numbers: the angle is enough, all three are welcome.
 - **A mirror's image of a fold has the fold's name**, so both sides are creased alike.
 - **Pleats start shut in 3D whatever they are pressed to**, as they are sewn at their edge; the cloth opens
   them as far as their numbers let it. A crease the cloth has for a pleat says so (`CreaseLine::laidShut`).
+- **A crease fades out where it is hardly turned.** Turned less than 30 degrees it holds as much less
+  firmly and is shaded as much less sharply in 3D, and where it is not turned at all it is no crease: the
+  cloth bends and is shaded as anywhere else. So a fold that opens all the way is pressed at the waist and
+  plain cloth at the hem, and not a line held flat. This is so for every crease, not only a pleat's.
 - **On the table** the Crease tool takes a pleat's fold as it takes a line. The click makes the Crease layer
   with the numbers the fold had, to be changed in the layer. A fold with a crease of its own is drawn
   thicker and always has its angle by it; a fold that opens has its angle by the pleated edge too. The

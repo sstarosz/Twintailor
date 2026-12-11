@@ -79,7 +79,7 @@ Cloth::Cloth(const ClothMesh& mesh, const Placement& start, Behaviour behaviour)
                     link(edges_, from, to);
                 } else {
                     const auto crease = creased.find(side);
-                    if (crease != creased.end() && panel.creases[crease->second->crease].hold > 0.0) {
+                    if (crease != creased.end() && panel.creases[crease->second->crease].holdAt((panel.points[from] + panel.points[to]) * 0.5) > 0.0) {
                         const std::array<uint32_t, 3>& along = firstAlong[side];  // the first triangle's side, its far corner on the left
                         const CreaseLine& line = panel.creases[crease->second->crease];
                         // Folded, the two layers lie a layer apart and the crease between them: its two triangles lean
@@ -88,7 +88,7 @@ Cloth::Cloth(const ClothMesh& mesh, const Placement& start, Behaviour behaviour)
                         const double stands = (std::abs(cross(sideTo - sideFrom, panel.points[along[2]] - sideFrom)) + std::abs(cross(sideTo - sideFrom, panel.points[far] - sideFrom))) /
                                               (2.0 * std::max(length(sideTo - sideFrom), 1e-9));
                         const double turned = line.angleAt((sideFrom + sideTo) * 0.5);  // as far as the crease is open there
-                        hinges_.push_back({first + along[0], first + along[1], first + along[2], first + far, turnOf(turned, stands, panel.layerGap), line.hold});
+                        hinges_.push_back({first + along[0], first + along[1], first + along[2], first + far, turnOf(turned, stands, panel.layerGap), line.holdAt((sideFrom + sideTo) * 0.5)});
                     } else {
                         link(folds_, seen->second, far);
                     }
