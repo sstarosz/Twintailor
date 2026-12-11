@@ -207,6 +207,28 @@ TEST_CASE("only a corner added as a point is deleted; a shape's corner says whic
     EXPECT((editor.document().operations(start.panel).size() == 1), "the point's layer is gone");
 }
 
+TEST_CASE("a corner of a dart deleted takes the dart and the seam of its legs, into an edge or inside the panel; the seam over the edge stays") {
+    for (const double fromEdge : {0.0, 20.0}) {
+        Document doc;
+        const PanelId back = doc.add(Panel{.name = "back"});
+        const OpRef<Rect> body = doc.add(back, Rect{.width = 40_cm, .height = 50_cm});
+        const PanelId facing = doc.add(Panel{.name = "facing", .at = {0, -10}});
+        const OpRef<Rect> strip = doc.add(facing, Rect{.width = 40_cm, .height = 4_cm});
+        doc.add(Seam::between({back, body.bottom()}, {facing, strip.top()}));
+        Editor editor(doc);
+        const auto added = editor.run(AddDart{back, {body.bottom(), Expr(0.25)}, fromEdge});
+        REQUIRE(added.has_value());
+        const std::size_t sewn = editor.document().seams().size();
+        REQUIRE(editor.run(DeleteCorners{.corners = {{back, added->dart.tip()}}}));
+        INFO((fromEdge > 0.0 ? "inside the panel" : "into the edge"));
+        EXPECT((editor.document().operations(back).size() == 1), "the dart is gone");
+        EXPECT((editor.document().seams().size() == sewn - 1), "and the seam of its legs");
+        EXPECT((editor.shapes().ok()), "nothing is left with a problem");
+        editor.undo();
+        EXPECT((editor.document().operations(back).size() == 2 && editor.document().seams().size() == sewn && editor.shapes().ok()), "one undo brings both back");
+    }
+}
+
 TEST_CASE("points of several panels are deleted together; an instance's goes with its source's")
 {
     Plain start;

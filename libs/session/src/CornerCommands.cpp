@@ -7,6 +7,7 @@
 #include "twintailor/core/Document.h"
 #include "twintailor/core/Evaluate.h"
 #include "twintailor/core/Fields.h"
+#include "twintailor/session/LayerCommands.h"
 #include "Drags.h"
 #include "Symmetry.h"
 
@@ -202,7 +203,7 @@ std::expected<Nothing, std::string> MoveCorners::apply(Document& doc, const Resu
     return Nothing{};
 }
 
-std::expected<Nothing, std::string> DeleteCorners::apply(Document& doc, const Result&) const {
+std::expected<Nothing, std::string> DeleteCorners::apply(Document& doc, const Result& before) const {
     std::vector<OpId> points;
     for (const auto& [panel, corner] : corners) {
         if (!doc.contains(panel)) continue;
@@ -213,12 +214,14 @@ std::expected<Nothing, std::string> DeleteCorners::apply(Document& doc, const Re
             if (std::ranges::contains(corners, PanelCorner{owner, corner})) continue;
             return std::unexpected("This corner comes from the panel " + doc.get(owner).name + ". Change that panel instead.");
         }
-        if (!std::holds_alternative<AddPoint>(doc.get(made)))
+        if (!std::holds_alternative<AddPoint>(doc.get(made)) && !std::holds_alternative<Dart>(doc.get(made)))
             return std::unexpected("This corner belongs to the " + layerName(made, doc) + " layer. Remove or change that layer instead.");
         if (!std::ranges::contains(points, made)) points.push_back(made);
     }
     if (points.empty()) return std::unexpected("There is no such corner to delete.");
-    for (const OpId point : points) doc.remove(point);
+    // A corner of a dart takes the whole dart, and the seam of its legs.
+    for (const OpId point : points)
+        if (const auto gone = RemoveLayer{point}.apply(doc, before); !gone) return std::unexpected(gone.error());
     return Nothing{};
 }
 

@@ -82,8 +82,14 @@ DartCard::DartCard(QWidget* parent) : QFrame(parent) {
     cancel_->setText("✕");
     cancel_->setToolTip("Take the changes back · Esc");
     cancel_->setFocusPolicy(Qt::ClickFocus);
+    remove_ = new QToolButton(this);
+    remove_->setObjectName("dartRemove");
+    remove_->setText("Delete");
+    remove_->setToolTip("Take the dart out of the panel, with its seam");
+    remove_->setFocusPolicy(Qt::ClickFocus);
     bar->addWidget(apply_);
     bar->addWidget(cancel_);
+    bar->addWidget(remove_);
     column->addLayout(bar);
 
     inside_ = new QWidget(this);
@@ -141,6 +147,13 @@ DartCard::DartCard(QWidget* parent) : QFrame(parent) {
     });
     connect(apply_, &QToolButton::clicked, this, &DartCard::keep);
     connect(cancel_, &QToolButton::clicked, this, &DartCard::cancel);
+    connect(remove_, &QToolButton::clicked, this, [this] {
+        if (!what_) return;
+        const OpId dart = what_->layer.id;
+        if (parentWidget()) parentWidget()->setFocus();
+        dismiss();
+        emit removed(dart);
+    });
     setFixedWidth(420);
     hide();
 }

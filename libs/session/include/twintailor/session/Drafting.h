@@ -300,7 +300,8 @@ struct DeletePanel {
     PanelId panel;
 };
 // What Delete does: the selected seams go; else the selected corners that were
-// added with the Point tool go (their layer is dropped); with no corner
+// added with the Point tool go (their layer is dropped), and the darts whose corners
+// are selected; with no corner
 // selected, the selected panels go. Each is one undo step. With edges
 // selected nothing goes, and the outcome says what to do.
 struct DeleteSelection {

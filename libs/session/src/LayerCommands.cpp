@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <optional>
+#include <variant>
 
 #include "Offering.h"
 #include "twintailor/core/Document.h"
@@ -16,6 +17,13 @@ std::expected<Added, std::string> AddLayer::apply(Document& doc, const Result&) 
 }
 
 std::expected<Nothing, std::string> RemoveLayer::apply(Document& doc, const Result&) const {
+    // A dart goes with the seam that sews its legs to each other: the seam has nothing else to sew.
+    if (std::holds_alternative<Dart>(doc.get(layer)))
+        for (const SeamId id : doc.seams()) {
+            const Seam& seam = doc.get(id);
+            const auto ofTheDart = [&](const SeamStretch& stretch) { return stretch.from.edge.op == layer && stretch.to.edge.op == layer; };
+            if (std::ranges::all_of(seam.a, ofTheDart) && std::ranges::all_of(seam.b, ofTheDart)) doc.remove(id);
+        }
     doc.remove(layer);
     return Nothing{};
 }

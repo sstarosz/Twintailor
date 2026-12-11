@@ -70,6 +70,7 @@ public:
     ValueField* fromEdgeField() const { return fromEdge_; }
     ValueField* tailField() const { return tail_; }
     QToolButton* legsButton(Dart::Legs legs) const { return legs_[static_cast<std::size_t>(legs)]; }
+    QToolButton* removeButton() const { return remove_; }
     bool eventFilter(QObject* watched, QEvent* event) override;
 
 signals:
@@ -77,6 +78,7 @@ signals:
     void legsChosen(twintailor::Dart::Legs legs);
     void kept();       // Enter or apply with no problem showing, or a click elsewhere
     void cancelled();  // Escape or cancel
+    void removed(twintailor::OpId dart);  // Delete: the card is closed, and the dart is to go
 
 protected:
     // The wheel stays on the card, as clicks do: the table zoomed under it would move what is being set.
@@ -93,6 +95,7 @@ private:
     std::array<QToolButton*, 3> legs_{};  // in Dart::Legs's order
     QToolButton* apply_ = nullptr;
     QToolButton* cancel_ = nullptr;
+    QToolButton* remove_ = nullptr;
     QLabel* problem_ = nullptr;
 };
 

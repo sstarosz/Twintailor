@@ -34,7 +34,8 @@ struct AddLayer {
     std::expected<Done, std::string> apply(Document& doc, const Result& before) const;
 };
 
-// A layer removed. What used something it made shows a problem.
+// A layer removed. What used something it made shows a problem; a dart goes with the seam
+// that sews its legs to each other.
 struct RemoveLayer {
     static constexpr std::string_view logName = "RemoveLayer";
 

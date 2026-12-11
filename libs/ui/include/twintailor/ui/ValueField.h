@@ -59,6 +59,7 @@ protected:
     void mousePressEvent(QMouseEvent* event) override;
     void mouseMoveEvent(QMouseEvent* event) override;
     void mouseReleaseEvent(QMouseEvent* event) override;
+    void mouseDoubleClickEvent(QMouseEvent* event) override;
     void keyPressEvent(QKeyEvent* event) override;
     void focusInEvent(QFocusEvent* event) override;
     void focusOutEvent(QFocusEvent* event) override;
@@ -80,6 +81,7 @@ private:
         double value = 0.0;  // the last value reported
     };
     std::optional<Drag> drag_;
+    bool clickedIn_ = false;  // pressed while another widget had the focus
 };
 
 } // namespace twintailor::ui

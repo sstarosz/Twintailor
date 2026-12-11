@@ -2037,7 +2037,7 @@ void TableView::paintDarts(QPainter& p) const {
                 p.drawLine(toScreen(*dart.foot), toScreen(*dart.tail));
             }
             if (&d != selected) continue;
-            // How wide, outside the panel over the opening; how deep, beside the middle line.
+            // How wide and how deep.
             const QPointF down = tip - middle;
             const double deep = std::hypot(down.x(), down.y());
             if (deep < 24.0) continue;  // too small on the screen to write on
@@ -2050,11 +2050,17 @@ void TableView::paintDarts(QPainter& p) const {
                 p.drawText(box, Qt::AlignCenter, text);
             };
             const Vec2 widest = (dart.start + dart.end) * 0.5;
-            words(QString::fromStdString(formatValue(length(dart.tip - widest), Unit::Length)), tip + in * 14.0);
+            const QString depth = QString::fromStdString(formatValue(length(dart.tip - widest), Unit::Length));
             if (!dart.tail || !dart.foot) {
-                words(QString::fromStdString(formatValue(length(dart.end - dart.start), Unit::Length)), middle - in * 14.0);
+                // Into an edge: a dashed line across its opening too, and each number on the line it measures.
+                p.setPen(QPen(theme::quiet, 1.0, Qt::DashLine));
+                p.drawLine(start, end);
+                p.setPen(QPen(theme::formula, 1.0));
+                words(depth, (middle + tip) / 2.0);
+                words(QString::fromStdString(formatValue(length(dart.end - dart.start), Unit::Length)), middle);
                 continue;
             }
+            words(depth, tip + in * 14.0);
             // Inside the panel: how wide beside its widest place, how long the tail beyond it, and how far in the
             // widest place is from the edge, on the line from the foot.
             const QPointF across = (end - start) / std::max(1e-6, std::hypot((end - start).x(), (end - start).y()));

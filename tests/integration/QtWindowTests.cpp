@@ -8030,6 +8030,50 @@ TEST_CASE("the Dart tool draws a dart inside a panel from where it is pressed to
     EXPECT((w.doc().operations(back).size() == 2), "Esc while drawing drops the dart that was being drawn");
 }
 
+TEST_CASE("a click in another number of a dart's card selects it for typing, a double-click all of it; the card's Delete takes the dart out with its seam", "[qt]") {
+    Window w;
+    Document doc;
+    const PanelId back = doc.add(Panel{.name = "back"});
+    doc.add(back, Rect{.width = 40_cm, .height = 50_cm});
+    w.window.open(std::move(doc), "shirt");
+    w.window.tick();
+    TableView* table = w.window.table();
+    DartCard& card = *table->dartCard();
+    const auto put = [&] {
+        w.window.shelf()->action(Tool::Dart)->trigger();
+        click(table, table->toScreen({10.0, 0.0}));
+        settle(w);
+    };
+    put();
+    REQUIRE((card.isVisible() && w.doc().operations(back).size() == 2 && w.doc().seams().size() == 1));
+    clickOn(card.depthField());
+    EXPECT((card.depthField()->hasFocus() && card.depthField()->selectedText() == "10 cm"), "a click in the depth, from the width, selects all of it: what is typed next takes its place");
+    clickOn(card.depthField());
+    EXPECT((card.depthField()->hasFocus() && card.depthField()->selectedText().isEmpty()), "a second click there puts the cursor");
+    send(card.widthField(), QEvent::MouseButtonDblClick, card.widthField()->rect().center(), Qt::LeftButton, Qt::LeftButton, {});
+    EXPECT((card.widthField()->selectedText() == card.widthField()->text()), "a double-click selects the number with its unit, not one word of it");
+
+    clickOn(card.removeButton());
+    settle(w);
+    EXPECT((!card.isVisible() && w.doc().operations(back).size() == 1 && w.doc().seams().empty()), "Delete on the card of a dart just put takes it out, with its seam");
+
+    put();
+    QKeyEvent enter(QEvent::KeyPress, Qt::Key_Return, Qt::NoModifier);
+    QApplication::sendEvent(card.widthField(), &enter);
+    settle(w);
+    REQUIRE((!card.isVisible() && w.doc().operations(back).size() == 2));
+    const OpRef<Dart> dart(w.doc().operations(back).back());
+    const QPointF tip = table->toScreen(w.window.session().editor().shapes()[back].position(dart.tip()));
+    click(table, tip);
+    send(table, QEvent::MouseButtonDblClick, tip, Qt::LeftButton, Qt::LeftButton, {});
+    send(table, QEvent::MouseButtonRelease, tip, Qt::LeftButton, Qt::NoButton, {});
+    settle(w);
+    REQUIRE(card.isVisible());
+    clickOn(card.removeButton());
+    settle(w);
+    EXPECT((!card.isVisible() && w.doc().operations(back).size() == 1 && w.doc().seams().empty() && w.window.session().editor().shapes().ok()), "and of a dart that was kept, opened again by a double-click on its tip");
+}
+
 TEST_CASE("the card of a dart inside a mirrored panel covers neither the dart nor its image", "[qt]") {
     Window w;
     Document doc;

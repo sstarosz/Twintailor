@@ -1056,6 +1056,16 @@ void MainWindow::connectParts() {
         say({});
         refresh();
     });
+    connect(dart, &DartCard::removed, this, [this](OpId layer) {
+        // What was typed goes first; a dart the tool had just added goes with it, any other in a step of its own.
+        drafting_.cancelTyping(session_);
+        const session::Drafting::Selection chosen = drafting_.selection;
+        drafting_.forget(session_.document());
+        drafting_.selection = chosen;
+        say({});
+        if (session_.document().contains(layer)) answer(session_.run(session::RemoveLayer{layer}));
+        refresh();
+    });
     // A point is set on its card in one undo step.
     const PointCard* point = table_->pointCard();
     connect(point, &PointCard::edited, this, [this](FieldId id, const QString& text) { setPoint(id, text); });

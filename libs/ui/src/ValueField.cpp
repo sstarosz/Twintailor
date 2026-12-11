@@ -94,6 +94,9 @@ std::optional<double> ValueField::typedNumber() const {
 
 void ValueField::mousePressEvent(QMouseEvent* event) {
     if (event->button() == Qt::LeftButton && dragWhileTyping_) {
+        // The field takes the focus by Tab only, so that a press elsewhere pulls it: here a press is for typing.
+        clickedIn_ = !hasFocus();
+        if (clickedIn_) setFocus(Qt::MouseFocusReason);
         if (const std::optional<double> number = typedNumber()) drag_ = Drag{event->position().x(), *number, dragStep_ ? *dragStep_ : stepFor(unit_, *number)};
         QLineEdit::mousePressEvent(event);  // the cursor goes where it was clicked
         return;
@@ -127,8 +130,12 @@ void ValueField::mouseMoveEvent(QMouseEvent* event) {
 }
 
 void ValueField::mouseReleaseEvent(QMouseEvent* event) {
+    // A click into a field that is typed in while it can be pulled, from another: all of it is selected, as Tab
+    // selects it, so that what is typed next takes its place. A click in the field with the focus puts the cursor.
+    const bool into = std::exchange(clickedIn_, false) && dragWhileTyping_ && event->button() == Qt::LeftButton;
     if (!drag_) {
         QLineEdit::mouseReleaseEvent(event);
+        if (into) selectAll();
         return;
     }
     const Drag was = *drag_;
@@ -136,6 +143,7 @@ void ValueField::mouseReleaseEvent(QMouseEvent* event) {
     if (dragWhileTyping_) {
         if (was.moving) emit dragged(was.value, twintailor::session::DragPhase::End);
         else QLineEdit::mouseReleaseEvent(event);
+        if (into && !was.moving) selectAll();
         return;
     }
     if (was.moving) {
@@ -145,6 +153,15 @@ void ValueField::mouseReleaseEvent(QMouseEvent* event) {
         setFocus(Qt::MouseFocusReason);
         selectAll();
     }
+}
+
+// A double-click selects the number with its unit, not the one word under the pointer: the unit alone is
+// never what is meant.
+void ValueField::mouseDoubleClickEvent(QMouseEvent* event) {
+    if (event->button() != Qt::LeftButton) return QLineEdit::mouseDoubleClickEvent(event);
+    setFocus(Qt::MouseFocusReason);
+    selectAll();
+    event->accept();
 }
 
 // While typing, Enter takes what was typed and Escape puts back what was
