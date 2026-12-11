@@ -200,7 +200,8 @@ length. With no edge selected, Measure is the tape for the body (above).
   to the waist by the side seams, a waist dart inside each half, measured from the hem, and a bust
   dart from each side seam of the front. Each has numbers of its own: `side_in` for the side seams,
   `front_waist_dart` and `front_dart_from_centre`, `back_waist_dart` and `back_dart_from_centre` for
-  the waist darts (a wider dart is only a wider dart), `waist_height` for both, and `bust_dart`. Its
+  the waist darts (a wider dart is only a wider dart), `waist_height` for both, `bust_dart`, and `hem`
+  for how wide it is at the hem. Its
   shoulders are `shoulder_width` apart, so the armholes lie round the arms; change `bust` and the
   panels, the side seams and the darts follow.
 - **A point on an edge**: the Point tool (P) puts a corner where an edge is clicked, in one
