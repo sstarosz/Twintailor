@@ -196,9 +196,9 @@ AttributeEditor::AttributeEditor(QWidget* parent) : QScrollArea(parent) {
     seamRows_ = new QVBoxLayout(seamsSection_->content());
     seamRows_->setContentsMargins(8, 6, 8, 6);
     seamRows_->setSpacing(6);
+    column->addWidget(seamsSection_);
 
-    // The layers take the room that is left: they are what grows as the panel is worked on. The seams are
-    // under them, so that a layer switched off that takes its seams with it, as a dart does, moves no layer.
+    // The layers come last: they are what grows as the panel is worked on.
     layersSection_ = new Section("Layers", page_);
     auto* layersColumn = new QVBoxLayout(layersSection_->content());
     layersColumn->setContentsMargins(0, 0, 0, 0);
@@ -241,7 +241,6 @@ AttributeEditor::AttributeEditor(QWidget* parent) : QScrollArea(parent) {
     layerScroll_->setWidget(layerPage_);
     layersColumn->addWidget(layerScroll_, 1);
     column->addWidget(layersSection_, 1);
-    column->addWidget(seamsSection_);
     column->addStretch();  // takes what is left while the layers are closed
     setWidget(page_);
 }
@@ -846,6 +845,7 @@ void AttributeEditor::rebuildSeams(const Document& doc, const Result& shapes, st
         SeamId id;
         QString partner, lengths, gathered, about, fold;
         bool broken, reversed, on;
+        bool waits = false;   // its edges are those of a layer that is switched off: it sews again with the layer
         bool uneven = false;  // the edges differ in length: one side is gathered
     };
     std::vector<Shown> rows;
@@ -866,7 +866,13 @@ void AttributeEditor::rebuildSeams(const Document& doc, const Result& shapes, st
                   .broken = sewn && !sewn->sewn(),
                   .reversed = seam.a.front().forwards == seam.b.front().forwards,
                   .on = seam.on};
-        if (row.broken) {
+        const auto ofALayerOff = [&](const SeamStretch& stretch) { return doc.contains(stretch.from.edge.op) && !doc.enabled(stretch.from.edge.op); };
+        row.waits = row.broken && std::ranges::all_of(seam.a, ofALayerOff) && std::ranges::all_of(seam.b, ofALayerOff);
+        if (row.waits) {
+            row.lengths = "Off";
+            row.gathered = "with its layer";
+            row.about = "Its layer is switched off: it sews again when the layer is switched on.\n" + row.about;
+        } else if (row.broken) {
             row.lengths = "Broken";
             row.gathered = "point here for why";
             row.about = QString::fromStdString("Broken: " + sewn->problem + ".\nIt comes back if the edge does.\n") + row.about;
@@ -886,7 +892,7 @@ void AttributeEditor::rebuildSeams(const Document& doc, const Result& shapes, st
             row.about = "Switched off: it sews nothing until its switch is clicked.\n" + row.about;
         }
         // The numbers and the tooltip are not in it: a card whose only change is in them is set in place.
-        signature += "," + std::to_string(id.value) + row.partner.toStdString() + (row.reversed ? "r" : "") + (row.broken ? "b" : "") + (row.uneven ? "u" : "") + (row.on ? "" : "o");
+        signature += "," + std::to_string(id.value) + row.partner.toStdString() + (row.reversed ? "r" : "") + (row.broken ? "b" : "") + (row.uneven ? "u" : "") + (row.on ? "" : "o") + (row.waits ? "w" : "");
         rows.push_back(row);
     }
     seamsSection_->setVisible(!rows.empty());
@@ -921,11 +927,13 @@ void AttributeEditor::rebuildSeams(const Document& doc, const Result& shapes, st
         grid->setHorizontalSpacing(6);
         grid->setVerticalSpacing(0);
         auto* sew = new QLabel(card);
-        sew->setPixmap(icon(Icon::Sew, row.broken ? theme::error : row.on ? theme::seam : theme::quiet).pixmap(16, 16));
+        // One that waits for its layer is grey as one switched off, not red as one that is broken.
+        const QColor named = row.waits ? theme::quiet : row.broken ? theme::error : row.on ? theme::seam : theme::quiet;
+        sew->setPixmap(icon(Icon::Sew, named).pixmap(16, 16));
         auto* partner = new QLabel(row.partner, card);
-        partner->setStyleSheet(theme::textColour(row.broken ? theme::error : row.on ? theme::seam : theme::quiet));
+        partner->setStyleSheet(theme::textColour(named));
         // Uneven lengths in orange, so a gathered seam stands out from an even one.
-        const QColor said = row.broken ? theme::error : !row.on ? theme::quiet : row.uneven ? theme::uneven : theme::text;
+        const QColor said = row.waits ? theme::quiet : row.broken ? theme::error : !row.on ? theme::quiet : row.uneven ? theme::uneven : theme::text;
         auto* lengths = new QLabel(row.lengths, card);
         lengths->setObjectName("seamLengths");
         lengths->setStyleSheet(theme::textColour(said));

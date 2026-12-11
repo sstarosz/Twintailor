@@ -763,7 +763,7 @@ TEST_CASE("a seam over an edge stays sewn whatever is done with a dart in it: pu
                 if (then == 4 || then >= 9) {
                     did = then == 4 ? "switched off" : then == 9 ? "switched off and on again" : then == 10 ? "switched off, twice over" : "inside the panel, switched off and on again";
                     REQUIRE(editor.run(SwitchLayer{dart.id, false}).has_value());
-                    EXPECT((editor.document().seams().size() < sewn), "switched off, the seam of its legs is gone with it");
+                    EXPECT((editor.document().seams().size() == sewn), "switched off, the seam of its legs stays in the document");
                     if (then == 10) REQUIRE(editor.run(SwitchLayer{dart.id, false}).has_value());
                     if (then == 9 || then == 11) {
                         REQUIRE(editor.run(SwitchLayer{dart.id, true}).has_value());
@@ -786,9 +786,14 @@ TEST_CASE("a seam over an edge stays sewn whatever is done with a dart in it: pu
                 }
                 INFO("a dart " << along << " along the hem" << (mirrored ? " of a mirrored panel, " : ", ") << did);
                 EXPECT((editor.shapes().ok()), "no layer has a problem");
+                std::size_t waiting = 0;
                 for (const SeamId seam : editor.document().seams()) {
                     INFO(editor.shapes()[seam].problem);
-                    EXPECT((editor.shapes()[seam].sewn()), "every seam is sewn");
+                    // The seam of the legs of a dart that is switched off sews nothing until it is switched on.
+                    const OpId of = editor.document().get(seam).a.front().from.edge.op;
+                    if (of == dart.id && !editor.document().enabled(of)) ++waiting;
+                    else EXPECT((editor.shapes()[seam].sewn()), "every seam is sewn");
                 }
+                EXPECT((waiting == (then == 4 || then == 10 ? (mirrored ? 2u : 1u) : 0u)), "only the seams of a dart that is off wait for it, one on each half");
             }
 }

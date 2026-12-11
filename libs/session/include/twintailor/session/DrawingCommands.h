@@ -130,8 +130,9 @@ double leanByHand(double degrees, bool snapping);
 // and on each image, and the seams over its edge on either side of it. AddDart does this, and so does a dart
 // switched on again in the layers. `before` has the panels without the dart.
 void sewDart(Document& doc, const Result& before, OpRef<Dart> dart);
-// And taken away, for a dart that was removed or switched off: the seam of its legs goes, and the seams' ends
-// on the part of its edge after it go back onto the whole edge, so that a seam over the edge stays sewn.
+// And taken away, for a dart that was removed or switched off: the seams' ends on the part of its edge after
+// it go back onto the whole edge, so that a seam over the edge stays sewn. The seam of a removed dart's legs
+// goes; that of a dart switched off stays in the document and sews nothing until the dart is switched on.
 // `before` has the panels with the dart.
 void unsewDart(Document& doc, const Result& before, OpId dart);
 

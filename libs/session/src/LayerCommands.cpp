@@ -27,8 +27,8 @@ std::expected<Nothing, std::string> RemoveLayer::apply(Document& doc, const Resu
 std::expected<Nothing, std::string> SwitchLayer::apply(Document& doc, const Result& before) const {
     const bool changes = doc.enabled(layer) != on;
     doc.setEnabled(layer, on);
-    // A dart's seams are switched with it: off, the seam of its legs goes and the seams over its edge sew the
-    // whole edge; on, they are as when it was put.
+    // A dart's seams are switched with it: off, the seam of its legs sews nothing and the seams over its edge
+    // sew the whole edge; on, they are as when it was put.
     if (changes && std::holds_alternative<Dart>(doc.get(layer))) {
         if (on) sewDart(doc, before, OpRef<Dart>(layer));
         else unsewDart(doc, before, layer);

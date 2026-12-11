@@ -6018,11 +6018,7 @@ TEST_CASE("a closed section of the Attribute Editor gives up its room: closed, t
         }
         sectionHeader(w, "Layers")->click();
         settle(w);
-        // The Seams section is under the layers: the two together reach the foot.
-        const QWidget* seams = sectionHeader(w, "Seams")->parentWidget();
-        REQUIRE((seams->isVisible() && seams->y() > layers->y()));
-        EXPECT((layers->y() + layers->height() + layers->parentWidget()->layout()->spacing() == seams->y() && seams->y() + seams->height() == layers->parentWidget()->height()),
-               "opened again, it reaches down to the seams, and they to the foot of the editor");
+        EXPECT((layers->y() + layers->height() == layers->parentWidget()->height()), "opened again, it reaches the foot of the editor");
     }
 }
 
@@ -6159,6 +6155,11 @@ TEST_CASE("switching any layer of any sample off and on moves no layer, with eve
                 if (w.doc().enabled(made[i])) continue;  // refused
                 ++switched;
                 EXPECT((eyes() == before), "switched off, every eye is where it was");
+                if (std::holds_alternative<Dart>(w.doc().get(made[i]))) {
+                    const QList<QLabel*> said = editor.findChildren<QLabel*>("seamLengths");
+                    EXPECT((std::ranges::any_of(said, [](const QLabel* lengths) { return lengths->isVisible() && lengths->text() == "Off"; })),
+                           "a dart switched off keeps the seam of its legs in the list, off with its layer and not broken");
+                }
                 editor.switchLayer(made[i], true);
                 settle(w);
                 EXPECT((eyes() == before), "and switched on again");

@@ -255,10 +255,12 @@ they are in `tests/integration/`.
   its unit on a click, Tab or a double-click, and is pulled sideways. A new
   `Unit` is added to the test "only a plain number in the field's own unit is
   dragged from what is typed".
-- **A dart's seams go and come with it.** Removing a dart or switching it off
-  takes the seam of its legs away and puts the ends of the seams over its edge
-  back on the whole edge (`unsewDart`); switching it on makes them as when it
-  was put (`sewDart`). A seam over the edge stays sewn through all of it; the
+- **A dart's seams go and come with it.** Removing a dart takes the seam of
+  its legs away; switching it off keeps that seam in the document, where it
+  sews nothing and its card stays in the Seams list, grey, so that no row
+  under the pointer moves. Both put the ends of the seams over its edge back
+  on the whole edge (`unsewDart`); switching it on makes them as when it was
+  put (`sewDart`). A seam over the edge stays sewn through all of it; the
   test "a seam over an edge stays sewn whatever is done with a dart in it"
   sweeps the cases.
 
