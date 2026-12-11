@@ -57,7 +57,7 @@ struct CreaseLine {
     double hold = 1.0;
     bool across = false;
     bool laidShut = false;
-    // Degrees: a crease turned less than this fades out, as firmly held and as sharp as its share of it,
+    // Degrees: a crease turned less than this fades out, as firmly held as its share of it,
     // and at 0 it is no crease there: the cloth bends as it does anywhere else.
     static constexpr double fadesBelow = 30.0;
     // How firmly it holds at a place of the flat panel: `hold`, less where it fades out.

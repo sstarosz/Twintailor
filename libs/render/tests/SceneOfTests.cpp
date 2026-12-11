@@ -40,7 +40,7 @@ void putOn(session::Session& session, const BodySurface& body) {
 
 // Where a particle of a panel's surface is drawn: the middle of the cloth, between its two sides.
 Point middleOf(const Surface& surface, std::size_t particle) {
-    const std::size_t particles = surface.points.size() / surface.sides;
+    const std::size_t particles = surface.particles();
     const Point front = surface.points[particle], back = surface.points[particle + (surface.sides > 1 ? particles : 0)];
     return {(front.x + back.x) / 2, (front.y + back.y) / 2, (front.z + back.z) / 2};
 }
@@ -79,7 +79,7 @@ TEST_CASE("the scene has the body, every panel and the floor")
            "and otherwise has the colour of other cloth");
     EXPECT((one.surfaces[2].colour.red == 1.0f && one.surfaces[2].colour.blue < 0.5f), "selected, it is amber all the same");
     bool level = true;
-    for (std::size_t k = 0; k < front.points.size() / front.sides; ++k) level = level && std::abs(middleOf(front, k).z - 30.0f) < 1e-3f;
+    for (std::size_t k = 0; k < front.particles(); ++k) level = level && std::abs(middleOf(front, k).z - 30.0f) < 1e-3f;
     EXPECT(level, "a panel stands where it is arranged");
     EXPECT((!scene.lines.empty() && scene.lines[0].points.front().y == 0.0f), "the floor is at y = 0");
 
@@ -423,7 +423,7 @@ TEST_CASE("cloth is drawn as thick as its fabric: two sides the thickness apart,
     for (const double thickness : {0.1, 0.4}) {
         const auto [surface, mesh] = drawn(thickness);
         const std::size_t particles = mesh.points.size();
-        REQUIRE((surface.sides == 6 && surface.points.size() == particles * 6));
+        REQUIRE((surface.sides == 4 && surface.points.size() == particles * 4));
         bool apart = true;
         for (std::size_t k = 0; k < particles; ++k)
             apart = apart && std::abs(std::abs(surface.points[k].z - surface.points[k + particles].z) - static_cast<float>(thickness)) < 1e-4f;
@@ -444,66 +444,104 @@ TEST_CASE("cloth is drawn as thick as its fabric: two sides the thickness apart,
     }
 }
 
-TEST_CASE("a crease is a sharp line in 3D: the cloth on each side of it is shaded as that side lies, up to the crease")
-{
-    // A sheet creased across its middle by 90 degrees, as it is arranged: two flat halves square to each other,
-    // but for a lean of the triangles at the crease, where the layout lifts one half off the other.
-    Document doc;
-    const PanelId panel = doc.add(Panel{.name = "sheet"});
-    const OpRef<Rect> rect = doc.add(panel, Rect{.width = 30_cm, .height = 30_cm});
-    const LineOnEdges across = lineOnEdges(doc, panel, {rect.left(), 0.5}, {rect.right(), 0.5});
-    doc.add(panel, Crease{.line = across.line.line(), .angle = 90_deg});
-    doc.arrange(panel, Arrangement{.placed = true, .at = {0, 100, 0}});
-    session::Session session(doc, session::Threading::OneStepPerAdvance);
-    session.update();
-    const Scene scene = sceneOf(session, {.body = false});
-    REQUIRE(scene.surfaces.size() == 1);
-    const Surface& surface = scene.surfaces[0];
-    const sim::PanelMesh& mesh = session.shownMesh().panels[0];
-    REQUIRE((surface.sides == 6 && surface.points.size() == mesh.points.size() * 6 && !mesh.hinges.empty()));
-    const auto at = [&](std::uint32_t i) { return Vec3{surface.points[i].x, surface.points[i].y, surface.points[i].z}; };
-    const auto lit = [&](std::uint32_t i) { return Vec3{surface.normals[i].x, surface.normals[i].y, surface.normals[i].z}; };
-    bool asItLies = true, twoWays = false;
-    // The front's triangles: each is followed by its back's.
-    for (std::size_t n = 0; n < mesh.triangles.size(); ++n) {
-        const std::uint32_t a = surface.triangles[6 * n], b = surface.triangles[6 * n + 1], c = surface.triangles[6 * n + 2];
-        const Vec3 face = normalized(cross(at(b) - at(a), at(c) - at(a)));
-        for (const std::uint32_t corner : {a, b, c}) asItLies = asItLies && dot(lit(corner), face) > 0.95;
-    }
-    for (const sim::Hinge& hinge : mesh.hinges)
-        twoWays = twoWays || std::abs(dot(lit(hinge.a), lit(hinge.a + 4 * static_cast<std::uint32_t>(mesh.points.size())))) < 0.5;
-    EXPECT(asItLies, "every corner of every triangle is lit as the triangle lies, on the crease too");
-    EXPECT(twoWays, "a particle on the crease is lit two ways, far from each other, one for each side");
-}
+namespace {
 
-TEST_CASE("a crease that opens to nothing is sharp where it is turned and round where it is not")
-{
-    // Down the middle of a sheet: turned 90 degrees at the top, not at all at the bottom.
+// A sheet 30 cm square with a crease down its middle, as it is arranged, and how it is drawn.
+struct CreasedSheet {
+    Surface surface;
+    sim::PanelMesh mesh;
+    Vec3 at(std::uint32_t i) const { return {surface.points[i].x, surface.points[i].y, surface.points[i].z}; }
+    Vec3 lit(std::uint32_t i) const { return {surface.normals[i].x, surface.normals[i].y, surface.normals[i].z}; }
+    // The points beside the crease are after the layers: the first of them.
+    std::uint32_t firstBeside() const { return static_cast<std::uint32_t>(surface.points.size() - surface.between.size()); }
+    // Where a point beside the crease lies on the flat panel.
+    Vec2 flat(const Surface::Between& point) const { return mesh.points[point.from] + (mesh.points[point.to] - mesh.points[point.from]) * static_cast<double>(point.share); }
+};
+
+CreasedSheet creasedSheet(Crease crease) {
     Document doc;
     const PanelId panel = doc.add(Panel{.name = "sheet"});
     const OpRef<Rect> rect = doc.add(panel, Rect{.width = 30_cm, .height = 30_cm});
     const LineOnEdges down = lineOnEdges(doc, panel, {rect.top(), 0.5}, {rect.bottom(), 0.5});
-    doc.add(panel, Crease{.line = down.line.line(), .angle = 90_deg, .opens = 90_deg});
+    crease.line = down.line.line();
+    doc.add(panel, crease);
     doc.arrange(panel, Arrangement{.placed = true, .at = {0, 100, 0}});
     session::Session session(doc, session::Threading::OneStepPerAdvance);
     session.update();
     const Scene scene = sceneOf(session, {.body = false});
     REQUIRE(scene.surfaces.size() == 1);
-    const Surface& surface = scene.surfaces[0];
-    const sim::PanelMesh& mesh = session.shownMesh().panels[0];
-    REQUIRE((surface.sides == 6 && !mesh.hinges.empty()));
-    const auto lit = [&](std::uint32_t i) { return Vec3{surface.normals[i].x, surface.normals[i].y, surface.normals[i].z}; };
-    const auto particles = static_cast<std::uint32_t>(mesh.points.size());
-    // How alike a particle on the crease is lit on its two sides: 1 the same way.
-    double atTheTop = 1.0, atTheBottom = 0.0;
-    for (const sim::Hinge& hinge : mesh.hinges)
-        for (const std::uint32_t end : {hinge.a, hinge.b}) {
-            const double alike = dot(lit(end), lit(end + 4 * particles));
-            if (mesh.points[end].y > 30.0 - 1e-6) atTheTop = alike;
-            if (mesh.points[end].y < 1e-6) atTheBottom = alike;
+    return {scene.surfaces[0], session.shownMesh().panels[0]};
+}
+
+} // namespace
+
+TEST_CASE("a crease is drawn round in 3D, not as a sharp line: the light turns from one side to the other in a narrow band along it")
+{
+    // Creased by 90 degrees, as it is arranged: two flat halves square to each other.
+    const CreasedSheet sheet = creasedSheet({.angle = 90_deg});
+    const Surface& surface = sheet.surface;
+    const auto particles = static_cast<std::uint32_t>(sheet.mesh.points.size());
+    REQUIRE((surface.sides == 4 && surface.particles() == particles && !sheet.mesh.hinges.empty() && !surface.between.empty()));
+    std::vector<char> onTheCrease(particles, 0);
+    for (const sim::Hinge& hinge : sheet.mesh.hinges) onTheCrease[hinge.a] = onTheCrease[hinge.b] = 1;
+
+    bool narrow = true, fromTheCrease = true;
+    for (const Surface::Between& point : surface.between) {
+        const double off = std::abs(sheet.flat(point).x - 15.0);
+        narrow = narrow && off > 0.05 && off < 0.3 + 1e-6;
+        fromTheCrease = fromTheCrease && onTheCrease[point.from] && !onTheCrease[point.to];
+    }
+    EXPECT(fromTheCrease, "a triangle that touches the crease has points of its own between the crease's particle and the next");
+    EXPECT(narrow, "they lie 3 mm from the crease's line or nearer");
+
+    // The front's triangles: each is followed by its back's.
+    bool asItLies = true, roundTheCrease = true;
+    std::size_t touching = 0;
+    for (std::size_t n = 0; n + 5 < surface.triangles.size(); n += 6) {
+        const std::array<std::uint32_t, 3> t{surface.triangles[n], surface.triangles[n + 1], surface.triangles[n + 2]};
+        const bool sheetOfTheCloth = std::ranges::all_of(t, [&](std::uint32_t i) { return i < particles || i >= sheet.firstBeside(); });
+        if (!sheetOfTheCloth) continue;  // the band along the outline
+        const Vec3 face = normalized(cross(sheet.at(t[1]) - sheet.at(t[0]), sheet.at(t[2]) - sheet.at(t[0])));
+        const bool touches = std::ranges::any_of(t, [&](std::uint32_t i) { return i < particles && onTheCrease[i]; });
+        touching += touches ? 1 : 0;
+        for (const std::uint32_t corner : t) {
+            if (corner < particles && onTheCrease[corner]) roundTheCrease = roundTheCrease && dot(sheet.lit(corner), face) > 0.4 && dot(sheet.lit(corner), face) < 0.93;
+            else if (!touches) asItLies = asItLies && dot(sheet.lit(corner), face) > 0.95;
         }
-    EXPECT((atTheTop < 0.5), "where it is turned 90 degrees its two sides are lit apart");
-    EXPECT((atTheBottom > 0.999), "where it is not turned the cloth is lit round, as with no crease");
+    }
+    EXPECT(touching > 0, "pieces of triangles touch the crease");
+    EXPECT(asItLies, "away from the crease's line every corner of every piece is lit as the cloth lies there");
+    EXPECT(roundTheCrease, "on the crease the cloth is lit halfway between its two sides: no particle is lit two ways");
+
+    bool besideAsItsSide = true;
+    for (std::size_t k = 0; k < surface.between.size(); ++k) {
+        // The half of the sheet it is on faces one way everywhere: as a particle far from the crease is lit.
+        const std::uint32_t point = sheet.firstBeside() + static_cast<std::uint32_t>(k);
+        std::uint32_t far = 0;
+        for (std::uint32_t i = 0; i < particles; ++i) {
+            const double side = sheet.flat(surface.between[k]).x - 15.0;
+            if ((sheet.mesh.points[i].x - 15.0) * side > 0.0 && std::abs(sheet.mesh.points[i].x - 15.0) > 5.0) far = i;
+        }
+        besideAsItsSide = besideAsItsSide && dot(sheet.lit(point), sheet.lit(far)) > 0.95;
+    }
+    EXPECT(besideAsItsSide, "a point beside the crease is lit as the cloth on its side of the crease lies");
+}
+
+TEST_CASE("a crease that opens to nothing is drawn round where it is turned and as plain cloth where it is not")
+{
+    // Turned 90 degrees at the top, not at all at the bottom.
+    const CreasedSheet sheet = creasedSheet({.angle = 90_deg, .opens = 90_deg});
+    REQUIRE(!sheet.surface.between.empty());
+    // How alike the points beside a particle of the crease are lit and the particle itself: 1 the same way.
+    double atTheTop = 1.0, atTheBottom = 1.0;
+    for (std::size_t k = 0; k < sheet.surface.between.size(); ++k) {
+        const std::uint32_t on = sheet.surface.between[k].from;
+        const double alike = dot(sheet.lit(sheet.firstBeside() + static_cast<std::uint32_t>(k)), sheet.lit(on));
+        if (sheet.mesh.points[on].y > 30.0 - 1e-6) atTheTop = std::min(atTheTop, alike);
+        if (sheet.mesh.points[on].y < 1e-6) atTheBottom = std::min(atTheBottom, alike);
+    }
+    EXPECT((atTheTop < 0.9), "where it is turned 90 degrees the cloth beside it is lit apart from the crease");
+    EXPECT((atTheBottom > 0.999), "where it is not turned the cloth is lit as with no crease");
 }
 
 // #309
@@ -745,7 +783,7 @@ TEST_CASE("where seams meet in a corner all its sides share one normal, also wit
     const auto atTheCorner = [&] {
         std::vector<Point> found;
         for (const Surface& surface : sceneOf(session, {.body = false}).surfaces)
-            for (std::size_t i = 0; i < surface.points.size() / surface.sides; ++i)
+            for (std::size_t i = 0; i < surface.particles(); ++i)
                 if (const Point p = middleOf(surface, i); std::abs(p.x) < 0.01f && std::abs(p.y - 110.0f) < 0.01f && std::abs(p.z) < 0.01f)
                     found.push_back(surface.normals[i]);
         return found;

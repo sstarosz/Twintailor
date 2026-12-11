@@ -9,6 +9,7 @@
 //   scene->surfaces.push_back({.points = ..., .normals = ..., .triangles = ..., .colour = {0.8F, 0.8F, 0.8F}});
 //   renderer.draw(scene, camera.view(size));
 
+#include <algorithm>
 #include <cstdint>
 #include <memory>
 #include <optional>
@@ -54,10 +55,16 @@ struct Surface {
     Colour colour{};
     std::optional<PanelId> panel{};          // the panel it shows, for picking; none for the body
     // Of a panel's: how many points it has for each particle of the cloth, a whole layer of points each, so
-    // that point k shows particle k % (points / sides). Drawn as thick as its fabric, it has a layer on the
-    // front of the cloth, one on its back, those two again lit as facing out across its outline, and the first
-    // two again for the cloth on the other side of a crease, which is lit as that side lies.
+    // that point k of the layers shows particle k % particles(). Drawn as thick as its fabric, it has a layer
+    // on the front of the cloth, one on its back, and those two again lit as facing out across its outline.
     std::uint32_t sides = 1;
+    // Of a panel's: its points after the layers. Each lies between two particles, `share` of the way from the
+    // one on a crease to another beside it: there the cloth is drawn round the crease.
+    struct Between {
+        std::uint32_t from = 0, to = 0;
+        float share = 0.0F;
+    };
+    std::vector<Between> between{};
     bool lit = true;                         // false: drawn in its colour alone, without light and shade (the gizmo)
     std::optional<Colour> back{};            // its colour seen from behind; none: the same as from the front
     bool nearestOnly = false;                // of one that lets light through: only its nearest side is blended in
@@ -67,6 +74,8 @@ struct Surface {
     const std::vector<Point>& shownPoints() const { return shape ? shape->points : points; }
     const std::vector<Point>& shownNormals() const { return shape ? shape->normals : normals; }
     const std::vector<std::uint32_t>& shownTriangles() const { return shape ? shape->triangles : triangles; }
+    // How many particles each layer of a panel's shows.
+    std::size_t particles() const { return (points.size() - between.size()) / std::max(sides, 1U); }
 };
 
 // Straight lines, blended by their alpha.

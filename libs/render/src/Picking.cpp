@@ -73,14 +73,39 @@ std::optional<ClothHit> clothAt(const Scene& scene, const View& view, PicturePoi
     if (!met || !scene.surfaces[met->surface].panel) return std::nullopt;  // nothing, or the body in front
     const Surface& surface = scene.surfaces[met->surface];
     const Vec3 spot = ray.from + ray.direction * met->distance;
-    const std::uint32_t nearest =
-        std::ranges::min(met->corners, {}, [&](std::uint32_t corner) { return length(spaceOf(surface.shownPoints()[corner]) - spot); });
-    const auto particles = static_cast<std::uint32_t>(surface.shownPoints().size() / std::max(surface.sides, 1U));
-    return ClothHit{.panel = *surface.panel,
-                    .point = nearest % particles,
-                    .at = spot,
-                    .particles = {met->corners[0] % particles, met->corners[1] % particles, met->corners[2] % particles},
-                    .shares = {1.0 - met->u - met->v, met->u, met->v}};
+    const auto particles = static_cast<std::uint32_t>(surface.particles());
+    const std::uint32_t layers = particles * std::max(surface.sides, 1U);
+    // A corner beside a crease (Surface::between) lies between two particles, and the nearest particle is asked
+    // of those.
+    const auto particlesOf = [&](std::uint32_t point) {
+        if (point < layers) return std::pair{point % particles, point % particles};
+        const Surface::Between& between = surface.between[point - layers];
+        return std::pair{between.from, between.to};
+    };
+    ClothHit hit{.panel = *surface.panel, .point = 0, .at = spot, .particles = {}, .shares = {}};
+    // The particles the spot lies between: all of the one triangle of the cloth its piece was cut from.
+    std::size_t found = 0;
+    double nearest = -1.0;
+    const auto share = [&](std::uint32_t particle, double of) {
+        std::size_t k = 0;
+        while (k < found && hit.particles[k] != particle) ++k;
+        if (k == hit.particles.size()) return;
+        if (k == found) hit.particles[found++] = particle;
+        hit.shares[k] += of;
+    };
+    const std::array<double, 3> ofCorner{1.0 - met->u - met->v, met->u, met->v};
+    for (std::size_t corner = 0; corner < 3; ++corner) {
+        const std::uint32_t point = met->corners[corner];
+        const double away = length(spaceOf(surface.shownPoints()[point]) - spot);
+        const double along = point < layers ? 0.0 : static_cast<double>(surface.between[point - layers].share);
+        const auto [from, to] = particlesOf(point);
+        if (nearest < 0.0 || away < nearest) nearest = away, hit.point = along > 0.5 ? to : from;
+        share(from, ofCorner[corner] * (1.0 - along));
+        if (along > 0.0) share(to, ofCorner[corner] * along);
+    }
+    // Fewer than three: the last again, with no share.
+    for (std::size_t k = found; k < hit.particles.size(); ++k) hit.particles[k] = hit.particles[found - 1];
+    return hit;
 }
 
 std::optional<Vec2> flatOf(const sim::ClothMesh& mesh, const ClothHit& hit) {

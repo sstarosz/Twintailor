@@ -117,6 +117,37 @@ TEST_CASE("the spot of the cloth under the mouse is found on its flat panel, fro
     EXPECT((!flatOf(sim::ClothMesh{}, *hit)), "a mesh without the panel has no such spot");
 }
 
+TEST_CASE("the spot under the mouse on a piece of cloth beside a crease is found between the particles of the cloth's triangle")
+{
+    const OrbitCamera camera = level();
+    // One layer of four particles, and after it two points beside a crease down the left side: each a tenth of
+    // the way from a particle on the crease (0, 3) to the third of their triangle (1). The piece drawn is the
+    // strip along the crease.
+    Surface cloth = square(40.0f, 0.0f, PanelId{3});
+    const auto between = [&](std::uint32_t from, std::uint32_t to) {
+        const Point a = cloth.points[from], b = cloth.points[to];
+        cloth.points.push_back({a.x + (b.x - a.x) * 0.1f, a.y + (b.y - a.y) * 0.1f, a.z});
+        cloth.normals.push_back(cloth.normals[from]);
+        cloth.between.push_back({.from = from, .to = to, .share = 0.1f});
+    };
+    between(0, 1);
+    between(3, 1);
+    cloth.triangles = {0, 4, 5, 0, 5, 3};
+    Scene scene;
+    scene.surfaces.push_back(cloth);
+    sim::ClothMesh mesh;
+    mesh.panels.push_back({.panel = PanelId{3}, .points = {{0, 0}, {40, 0}, {40, 40}, {0, 40}}, .triangles = {{0, 1, 3}, {1, 2, 3}}});
+    // 3 cm from the left side, 10 cm up.
+    const std::optional<ClothHit> hit = clothAt(scene, camera.view(size), *pictureOf(camera.view(size), {-17.0, 90.0, 0.0}));
+    REQUIRE(hit.has_value());
+    EXPECT((hit->particles[0] < 4 && hit->particles[1] < 4 && hit->particles[2] < 4), "its particles are particles of the cloth, not points beside the crease");
+    EXPECT((std::abs(hit->shares[0] + hit->shares[1] + hit->shares[2] - 1.0) < 1e-9), "their shares add up to 1");
+    EXPECT((hit->point == 0u), "the particle nearest the spot is the one on the crease below it");
+    const std::optional<Vec2> flat = flatOf(mesh, *hit);
+    REQUIRE(flat.has_value());
+    EXPECT((length(*flat - Vec2{3.0, 10.0}) < 0.01), "and the spot is where it was clicked on the flat panel");
+}
+
 // #307
 TEST_CASE("cloth drawn with two sides gives the particle under the mouse from either side")
 {

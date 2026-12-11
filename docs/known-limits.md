@@ -458,7 +458,10 @@ What comes next is in the [roadmap](../ROADMAP.md).
 - Pleats in a file saved before Stitched down was a number are opened stitched down to their hip line,
   as they draped then.
 - An exported file has one normal for each particle: on a crease it faces out of the fold, so another
-  program shades the cloth round the fold, where the 3D view shows a sharp line.
+  program shades the cloth round the fold across the uneven triangles beside it, which can show as teeth
+  along a pressed fold, where the 3D view lights it in a narrow band of points of its own.
+- A crease is drawn round by the light alone: the cloth still turns along one line of particles, so the
+  fold's outline against the light is a corner, not a curve.
 - A pleated panel's particles are as far apart as any other panel's. A pleat shallower than that has
   no particle between its folds and folds badly: give the panel a smaller particle distance.
 - A pleated panel is arranged with its pleats folded all the way: as wide as its pleated edge from top

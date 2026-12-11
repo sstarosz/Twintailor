@@ -33,9 +33,15 @@ layer for it. Asked which numbers: the angle is enough, all three are welcome.
 - **Pleats start shut in 3D whatever they are pressed to**, as they are sewn at their edge; the cloth opens
   them as far as their numbers let it. A crease the cloth has for a pleat says so (`CreaseLine::laidShut`).
 - **A crease fades out where it is hardly turned.** Turned less than 30 degrees it holds as much less
-  firmly and is shaded as much less sharply in 3D, and where it is not turned at all it is no crease: the
-  cloth bends and is shaded as anywhere else. So a fold that opens all the way is pressed at the waist and
-  plain cloth at the hem, and not a line held flat. This is so for every crease, not only a pleat's.
+  firmly, and where it is not turned at all it is no crease: the cloth bends as anywhere else. So a fold
+  that opens all the way is pressed at the waist and plain cloth at the hem, and not a line held flat.
+  This is so for every crease, not only a pleat's.
+- **No crease is a sharp line in 3D.** Cloth has a round edge also where it is pressed, so the view lights
+  the cloth round a crease, in a band 3 mm wide on each side, by how the cloth really lies there and not by
+  the crease's numbers. The band is points of the drawing only (`Surface::between`): the cloth has no more
+  particles for it, so a step takes as long as before. Particles of their own beside each crease, which
+  would make the fold itself round, were weighed and left: they slow every step and change how pleats
+  drape, for a roundness of a few millimetres.
 - **On the table** the Crease tool takes a pleat's fold as it takes a line. The click makes the Crease layer
   with the numbers the fold had, to be changed in the layer. A fold with a crease of its own is drawn
   thicker and always has its angle by it; a fold that opens has its angle by the pleated edge too. The

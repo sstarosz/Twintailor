@@ -444,8 +444,8 @@ struct Pleats {
 // 0 no fold. Positive turns the cloth towards the front of the panel, negative towards its back, whatever
 // way the panel lies. `hold` says how firmly it keeps that: 1 holds against the cloth's own weight and
 // the body, 0 lets the cloth bend as it does anywhere else, and between the cloth gives way as
-// much as that leaves. Turned less than 30 degrees it fades out, in how firmly it holds and how sharp it
-// is drawn in 3D, to no crease where it is not turned at all. It changes no outline: the pattern is cut and sewn as it was. A line
+// much as that leaves. Turned less than 30 degrees it fades out, in how firmly it holds,
+// to no crease where it is not turned at all. It changes no outline: the pattern is cut and sewn as it was. A line
 // that a later cut takes away takes its crease with it; a second Crease on the same line replaces the first.
 // On a fold of a Pleats layer it replaces what that layer says for the fold: the pleat keeps the way
 // it turns, so only the angle's size counts, and it opens from the pleated edge to the side across.
