@@ -450,14 +450,30 @@ namespace {
 
 constexpr const char* dartNumbers = "Type how wide and how deep the dart is, and choose straight, concave or convex legs. Drag its tip to move it. Enter keeps it, Esc takes the changes back.";
 
-Outcome::DartField dartField(OpRef<Dart> dart, PanelId panel) { return {dart, panel, FieldId{1}, FieldId{2}, FieldId{3}}; }
+Outcome::DartField dartField(OpRef<Dart> dart, PanelId panel) { return {dart, panel, FieldId{1}, FieldId{2}, FieldId{3}, FieldId{4}, FieldId{5}, FieldId{6}}; }
 
 } // namespace
 
 Outcome Drafting::on(Session& session, const AddDartOn& g) {
     Outcome outcome;
     tool = Tool::Select;
-    const auto added = session.run(typingIn(session), AddDart{g.panel, {g.at.edge, Expr(g.at.along)}});
+    AddDart add{.panel = g.panel, .at = {g.at.edge, Expr(g.at.along)}};
+    if (g.inside) {
+        const Document& doc = session.document();
+        const std::optional<DartFoot> foot =
+            doc.contains(g.panel) ? dartFootFor(session.editor().shapes()[g.panel], inOwn(doc, g.panel, *g.inside), g.toward.transform([&](Vec2 to) { return inOwn(doc, g.panel, to); }), g.snapping) : std::nullopt;
+        if (!foot) {
+            outcome.notice = "A dart inside the panel is measured from the edge under it, and there is none here. Draw it over an edge.";
+            outcome.refused = true;
+            return outcome;
+        }
+        add.at = {foot->foot.edge, Expr(foot->foot.along)};
+        add.fromEdge = foot->fromEdge;
+        add.depth = foot->depth;
+        add.tail = foot->tail;
+        add.lean = foot->lean;
+    }
+    const auto added = session.run(typingIn(session), add);
     if (!taken(added, outcome)) return outcome;
     show(session.document(), g.panel);
     outcome.notice = dartNumbers;

@@ -100,9 +100,13 @@ void moveSeamEndsOntoPieces(Document& doc, const Result& before, const Result& a
                     }
                     if (!was->pattern.contains(end->edge)) continue;
                     const Vec2 at = placeOf(was->pattern, *end);
-                    // Its own edge first: at the new corner, where both pieces meet, it keeps its edge.
+                    // Its own edge first: at the new corner, where both pieces meet, it keeps its edge. Then the
+                    // pieces of that edge, before what else is new: at the end of a dart's opening, where the edge
+                    // goes on and a leg ends, it is on the edge.
                     std::vector<EdgeRef> candidates{end->edge};
-                    candidates.insert(candidates.end(), pieces.begin(), pieces.end());
+                    for (const bool ofItsEdge : {true, false})
+                        for (const EdgeRef& piece : pieces)
+                            if ((piece.op == end->edge.op && piece.role == end->edge.role) == ofItsEdge) candidates.push_back(piece);
                     std::optional<OnEdge> nearest;
                     double off = 1e300;
                     for (const EdgeRef& candidate : candidates) {
@@ -427,10 +431,179 @@ std::expected<AddCorner::Done, std::string> AddCorner::apply(Document& doc, cons
     return Done{point.corner()};
 }
 
+double leanByHand(double degrees, bool snapping) {
+    return snapping ? std::clamp(std::round(degrees / 45.0) * 45.0, -45.0, 45.0) : std::clamp(std::round(degrees * 10.0) / 10.0, -80.0, 80.0);
+}
+
+void sewDart(Document& doc, const Result& before, OpRef<Dart> dart) {
+    const PanelId panel = doc.panelOf(dart.id);
+    const Result after = evaluate(doc);
+    const PanelResult* now = findBy(after.panels, panel, &PanelResult::panel);
+    if (!now) return;
+    if (!now->pattern.contains(dart.foot())) {
+        // Into an edge: the seams over the edge sew it on either side of the dart.
+        divideSeamsAtDart(doc, before, after, dart);
+        // Its legs are sewn to each other, the tip to itself: on the drawn half and on each image of it.
+        for (const Edge& edge : now->pattern.edges) {
+            if (edge.name.op != dart.id || edge.name.role != std::to_underlying(Dart::Edge::FirstLeg)) continue;
+            EdgeRef second = edge.name;
+            second.role = std::to_underlying(Dart::Edge::SecondLeg);
+            if (now->pattern.contains(second)) doc.add(Seam::between({panel, edge.name}, {panel, second}));
+        }
+        return;
+    }
+    moveSeamEndsOntoPieces(doc, before, after);
+    // Its legs are sewn to each other from the tail to the tip: on the drawn half and on each image of it.
+    for (const Edge& edge : now->pattern.edges) {
+        if (edge.name.op != dart.id || edge.name.role != std::to_underlying(Dart::Edge::FirstLeg)) continue;
+        const auto leg = [&](Dart::Edge role) {
+            EdgeRef other = edge.name;
+            other.role = std::to_underlying(role);
+            return other;
+        };
+        const EdgeRef second = leg(Dart::Edge::SecondLeg), firstTail = leg(Dart::Edge::FirstTailLeg), secondTail = leg(Dart::Edge::SecondTailLeg);
+        if (!now->pattern.contains(second) || !now->pattern.contains(firstTail) || !now->pattern.contains(secondTail)) continue;
+        // Each side is walked from the tail to the tip, whichever way its legs run: an image's run the other way.
+        const bool tailFirst = now->pattern.edge(firstTail).end == edge.start;
+        Seam seam{.a = {SeamStretch::whole({panel, firstTail}), SeamStretch::whole({panel, edge.name})},
+                  .b = {SeamStretch::whole({panel, secondTail}, false), SeamStretch::whole({panel, second}, false)}};
+        if (!tailFirst) {
+            std::ranges::reverse(seam.a);
+            std::ranges::reverse(seam.b);
+        }
+        doc.add(std::move(seam));
+    }
+}
+
+void unsewDart(Document& doc, const Result& before, OpId dart) {
+    // The seam of its legs has nothing else to sew.
+    for (const SeamId id : doc.seams()) {
+        const Seam& seam = doc.get(id);
+        const auto ofTheDart = [&](const SeamStretch& stretch) { return stretch.from.edge.op == dart && stretch.to.edge.op == dart; };
+        if (std::ranges::all_of(seam.a, ofTheDart) && std::ranges::all_of(seam.b, ofTheDart)) doc.remove(id);
+    }
+    // The dart gave the part of its edge after it a name of its own, and left the edge's name to the part before
+    // it. The seams' ends on either part go onto the edge as it is without the dart, at the same place, so that
+    // a seam over the edge stays sewn, each along what it sewed.
+    const Result after = evaluate(doc);
+    for (const SeamId id : doc.seams()) {
+        Seam seam = doc.get(id);
+        bool moved = false;
+        for (std::vector<SeamStretch>* side : {&seam.a, &seam.b})
+            for (SeamStretch& stretch : *side) {
+                const PanelResult* was = findBy(before.panels, stretch.panel, &PanelResult::panel);
+                const PanelResult* now = findBy(after.panels, stretch.panel, &PanelResult::panel);
+                if (!was || !now) continue;
+                for (OnEdge* end : {&stretch.from, &stretch.to}) {
+                    if (!was->pattern.contains(end->edge)) continue;
+                    const Vec2 at = placeOf(was->pattern, *end);
+                    // The edge it was a part of, by its name without the dart; else whatever edge is there.
+                    EdgeRef whole = end->edge;
+                    std::erase(whole.via, dart);
+                    OnEdge back = *end;
+                    if (now->pattern.contains(whole)) back = OnEdge{whole, std::round(fractionAlong(now->pattern, now->pattern.edge(whole), at) * 1e6) / 1e6};
+                    else if (const std::optional<OutlinePoint> nearest = nearestOnOutline(now->pattern, at)) back = OnEdge{nearest->edge, std::round(nearest->along * 1e6) / 1e6};
+                    if (back.edge == end->edge && std::abs(back.at - end->at) < 2e-6) continue;
+                    *end = back;
+                    moved = true;
+                }
+            }
+        if (moved) doc.set(id, seam);
+    }
+}
+
+std::optional<DartFoot> dartFootFor(const Pattern& pattern, Vec2 inside, std::optional<Vec2> toward, bool snapping) {
+    struct Under {
+        const Edge* edge = nullptr;
+        Vec2 at;
+        double off = 0.0;
+        // Degrees between square to the edge and the way the dart was drawn; of one clicked, the grain, which
+        // runs along the panel's own y.
+        double lean = 0.0;
+    };
+    // The place of an edge nearest a point, and how far off it is; square under the point unless that is an end
+    // of the edge, which is no place to measure a dart from.
+    const auto nearestOn = [&](const Edge& edge, Vec2 point) -> std::optional<std::pair<Vec2, double>> {
+        const std::vector<Vec2> line = edgePoints(pattern, edge);
+        Vec2 nearest{};
+        double off = std::numeric_limits<double>::max();
+        for (std::size_t i = 1; i < line.size(); ++i) {
+            const Vec2 piece = line[i] - line[i - 1];
+            const double share = dot(piece, piece) > 0.0 ? std::clamp(dot(point - line[i - 1], piece) / dot(piece, piece), 0.0, 1.0) : 0.0;
+            const Vec2 at = line[i - 1] + piece * share;
+            if (const double away = length(point - at); away < off) off = away, nearest = at;
+        }
+        if (line.size() < 2 || length(nearest - line.front()) < 1e-6 || length(nearest - line.back()) < 1e-6 || off < 1e-6) return std::nullopt;
+        return std::pair{nearest, off};
+    };
+    const double drawn = toward ? length(*toward - inside) : 0.0;
+    const bool byHand = drawn >= 1.0;
+    const Vec2 way = byHand ? (*toward - inside) * (1.0 / drawn) : Vec2{0.0, 1.0};
+    // The middle of its widest place: where it was clicked, or half way along what was drawn.
+    Vec2 middle = byHand ? (inside + *toward) * 0.5 : inside;
+    std::optional<Under> best;
+    for (const Edge& edge : pattern.edges) {
+        if (edge.seam) continue;
+        const std::optional<std::pair<Vec2, double>> nearest = nearestOn(edge, middle);
+        if (!nearest) continue;
+        // The most upright wins; of two that lean within 5 degrees of each other, the nearer.
+        const Under under{&edge, nearest->first, nearest->second, degrees(std::acos(std::clamp(std::abs(dot(middle - nearest->first, way)) / nearest->second, 0.0, 1.0)))};
+        if (!best || under.lean < best->lean - 5.0 || (under.lean <= best->lean + 5.0 && under.off < best->off)) best = under;
+    }
+    if (!best) return std::nullopt;
+    DartFoot under{.fromEdge = best->off, .widest = middle};
+    if (byHand) {
+        // The outline runs counter-clockwise, so the edge runs on to the right of the way in. Its tip is the end
+        // further from the edge.
+        const Vec2 in = (middle - best->at) * (1.0 / best->off), ahead{in.y, -in.x};
+        const bool tipLast = dot(way, in) >= 0.0;
+        const Vec2 toTip = tipLast ? way : way * -1.0;
+        under.lean = leanByHand(degrees(std::atan2(dot(toTip, ahead), dot(toTip, in))), snapping);
+        // The end where it was pressed stays there: the dart runs from it the way it leans, as far as the pointer
+        // went that way, and its widest place is half way along that.
+        const Vec2 leaning = (in * std::cos(radians(under.lean)) + ahead * std::sin(radians(under.lean))) * (tipLast ? 1.0 : -1.0);
+        const double along = dot(*toward - inside, leaning);
+        if (along < 1.0) return std::nullopt;
+        middle = inside + leaning * (along / 2.0);
+        const std::optional<std::pair<Vec2, double>> nearest = nearestOn(*best->edge, middle);
+        if (!nearest) return std::nullopt;
+        best->at = nearest->first;
+        under.fromEdge = nearest->second;
+        under.widest = middle;
+        under.depth = under.tail = along / 2.0;
+    }
+    const std::optional<OutlinePoint> foot = nearestOnOutline(pattern, best->at);
+    if (!foot) return std::nullopt;
+    under.foot = *foot;
+    return under;
+}
+
 std::expected<AddDart::Done, std::string> AddDart::apply(Document& doc, const Result& before) const {
     if (!doc.contains(panel) || !before[panel].contains(at.edge)) return std::unexpected("there is no such edge");
     // On a symmetric panel the dart goes on the half that was drawn, and the mirror makes its image.
-    KeptPlace kept = fromTheNearerEnd(doc, before, panel, onDrawnSide(doc, panel, at).at);
+    const DrawnPoint drawn = onDrawnSide(doc, panel, at);
+    KeptPlace kept = fromTheNearerEnd(doc, before, panel, drawn.at);
+    if (fromEdge > 0.0) {
+        const double in = tenth(fromEdge);
+        if (in < 1.0) return std::unexpected("A dart inside the panel needs 1 cm between it and the edge. Click further in, or on the edge for a dart into it.");
+        // 2 cm wide, as deep and with as long a tail as asked; a tail that would reach the edge ends half a
+        // centimetre from it, and where the panel has no room for the dart it is half the size, or a quarter.
+        // In an image the dart leans the other way.
+        const double leaning = drawn.through.size() % 2 == 1 ? -lean : lean;
+        const double room = tenth((in - 0.5) / std::cos(radians(leaning)));  // for its tail
+        const OpRef<Dart> dart =
+            doc.add(panel, Dart{.at = kept.at, .measured = kept.measured, .depth = Expr(tenth(depth)), .fromEdge = Expr(in), .tail = Expr(std::min(tenth(tail), room)), .lean = Expr(leaning)});
+        Result after = evaluate(doc);
+        for (const double smaller : {0.5, 0.25}) {
+            if (!after.failed(dart.id)) break;
+            doc.set(dart, &Dart::width, Expr(2.0 * smaller));
+            doc.set(dart, &Dart::depth, Expr(tenth(depth * smaller)));
+            doc.set(dart, &Dart::tail, Expr(std::min(tenth(tail * smaller), room)));
+            after = evaluate(doc);
+        }
+        sewDart(doc, before, dart);
+        return Done{dart};
+    }
     // 2 cm wide and 10 cm deep, as a waist dart; on a short edge a quarter of the edge wide, and five times as deep.
     const double whole = before[panel].length(at.edge);
     const double width = std::min(2.0, std::max(tenth(whole / 4.0), 0.1));
@@ -438,16 +611,7 @@ std::expected<AddDart::Done, std::string> AddDart::apply(Document& doc, const Re
     if (const std::optional<double> fromNearer = asNumber(kept.at.along); fromNearer && kept.measured != AddPoint::Measured::Share)
         kept.at.along = Expr(std::max(*fromNearer, tenth(width / 2.0 + 0.1)));
     const OpRef<Dart> dart = doc.add(panel, Dart{.at = kept.at, .measured = kept.measured, .width = Expr(width), .depth = Expr(tenth(width * 5.0))});
-    const Result after = evaluate(doc);
-    divideSeamsAtDart(doc, before, after, dart);
-    // Its legs are sewn to each other, the tip to itself: on the drawn half and on each image of it.
-    if (const PanelResult* now = findBy(after.panels, panel, &PanelResult::panel))
-        for (const Edge& edge : now->pattern.edges) {
-            if (edge.name.op != dart.id || edge.name.role != std::to_underlying(Dart::Edge::FirstLeg)) continue;
-            EdgeRef second = edge.name;
-            second.role = std::to_underlying(Dart::Edge::SecondLeg);
-            if (now->pattern.contains(second)) doc.add(Seam::between({panel, edge.name}, {panel, second}));
-        }
+    sewDart(doc, before, dart);
     return Done{dart};
 }
 

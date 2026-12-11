@@ -12,6 +12,7 @@
 #include "twintailor/core/Evaluate.h"
 #include "twintailor/session/Editor.h"
 #include "twintailor/session/Locks.h"
+#include "twintailor/session/TableSeams.h"
 
 using namespace twintailor;
 using namespace twintailor::session;
@@ -195,6 +196,118 @@ TEST_CASE("a dart added near a corner keeps the room it needs; on a short edge i
     const auto narrow = editor.run(AddDart{tab, {small.top(), Expr(0.5)}});
     REQUIRE(narrow.has_value());
     EXPECT((asNumber(editor.document().get(narrow->dart).width) == 0.5 && asNumber(editor.document().get(narrow->dart).depth) == 2.5 && editor.shapes().ok()), "on an edge of 2 cm it is 0.5 cm wide and 2.5 cm deep");
+}
+
+TEST_CASE("a dart put inside a panel is a diamond measured from the edge under it, its legs sewn from the tail to the tip; a seam over that edge stays one seam, which passes its foot")
+{
+    Document doc;
+    const PanelId back = doc.add(Panel{.name = "back"});
+    const OpRef<Rect> body = doc.add(back, Rect{.width = 40_cm, .height = 50_cm});
+    const PanelId facing = doc.add(Panel{.name = "facing", .at = {0, -10}});
+    const OpRef<Rect> strip = doc.add(facing, Rect{.width = 40_cm, .height = 4_cm});
+    const SeamId hem = doc.add(Seam::between({back, body.bottom()}, {facing, strip.top()}));
+    Editor editor(doc);
+
+    const Pattern& plain = editor.shapes()[back];
+    const std::optional<DartFoot> under = dartFootFor(plain, {10.02, 20.04});
+    REQUIRE(under.has_value());
+    EXPECT((under->foot.edge == body.bottom() && length(under->foot.position - Vec2{10.02, 0.0}) < 1e-6), "a place 20 cm over the hem is measured from the hem, square under it");
+    EXPECT_NEAR(under->fromEdge, 20.04, "that far in");
+    EXPECT((dartFootFor(plain, {10.0, 45.0})->foot.edge == body.top()), "a place nearer the top from the top");
+    EXPECT((dartFootFor(plain, {1.0, 20.0})->foot.edge == body.bottom()), "a place 1 cm from the side all the same from the hem: the dart stands upright, along the grain");
+    // A shoulder that slopes 14 degrees, as a shirt's: the top's right end 10 cm lower.
+    Document shirt;
+    const PanelId sloped = shirt.add(Panel{.name = "sloped"});
+    const OpRef<Rect> half = shirt.add(sloped, Rect{.width = 40_cm, .height = 50_cm});
+    shirt.add(sloped, AdjustPoint{.corner = half.topRight(), .dx = 0_cm, .dy = -10_cm});
+    EXPECT((dartFootFor(evaluate(shirt)[sloped], {20.0, 30.0})->foot.edge == half.bottom()), "under a sloping shoulder that is nearer, from the hem: the dart stands more upright on it");
+    {
+        // Drawn by hand: its tips are where it was pressed and where it was let go, along its middle line.
+        const std::optional<DartFoot> up = dartFootFor(plain, {10.0, 14.0}, Vec2{10.0, 26.0});
+        REQUIRE(up.has_value());
+        EXPECT((up->foot.edge == body.bottom() && length(up->foot.position - Vec2{10.0, 0.0}) < 1e-6 && up->lean == 0.0), "a dart drawn up the panel is square to the hem and measured from it, square under what was drawn");
+        EXPECT((std::abs(up->fromEdge - 20.0) < 1e-9 && std::abs(up->depth - 6.0) < 1e-9 && std::abs(up->tail - 6.0) < 1e-9), "drawn from 14 cm to 26 cm over the hem its widest place is 20 cm in, half way, and its tips are 6 cm from there");
+        // How far the dart's nearer tip is from a place.
+        const auto tipFrom = [&](const DartFoot& drawn, Vec2 place) {
+            const Vec2 in = normalized(drawn.widest - drawn.foot.position), ahead{in.y, -in.x};
+            const Vec2 way = in * std::cos(radians(drawn.lean)) + ahead * std::sin(radians(drawn.lean));
+            return std::min(length(drawn.widest - way * drawn.tail - place), length(drawn.widest + way * drawn.depth - place));
+        };
+        for (const Vec2 pointer : {Vec2{10.4, 26.0}, Vec2{12.5, 26.0}, Vec2{18.0, 26.0}, Vec2{3.0, 22.0}, Vec2{20.0, 15.0}, Vec2{11.0, 5.0}, Vec2{14.0, 8.0}}) {
+            INFO("pressed at (10, 14), the pointer at (" << pointer.x << ", " << pointer.y << ")");
+            const DartFoot free = *dartFootFor(plain, {10.0, 14.0}, pointer), held = *dartFootFor(plain, {10.0, 14.0}, pointer, true);
+            EXPECT((tipFrom(free, {10.0, 14.0}) < 1e-6 && tipFrom(held, {10.0, 14.0}) < 1e-6), "one tip of the dart is where it was pressed, snapping or not");
+            EXPECT((tipFrom(free, pointer) < 0.02), "the other tip is where the pointer is, to a tenth of a degree");
+            EXPECT((held.lean == 0.0 || std::abs(held.lean) == 45.0), "snapping, it is square to its edge or leans 45 degrees");
+        }
+        EXPECT((dartFootFor(plain, {10.0, 14.0}, Vec2{10.4, 26.0})->lean == 1.9), "drawn 0.4 cm off to the side over 12 cm it leans 1.9 degrees: nothing is snapped unless asked for");
+        const DartFoot squared = *dartFootFor(plain, {10.0, 14.0}, Vec2{13.5, 26.0}, true);
+        EXPECT((squared.lean == 0.0 && length(squared.foot.position - Vec2{10.0, 0.0}) < 1e-6 && std::abs(squared.depth - 6.0) < 1e-9), "snapping, drawn 16 degrees off it is square to the hem, under where it was pressed, as long as the pointer went up");
+        EXPECT((dartFootFor(plain, {10.0, 14.0}, Vec2{18.0, 26.0}, true)->lean == 45.0 && dartFootFor(plain, {10.0, 14.0}, Vec2{2.0, 26.0}, true)->lean == -45.0), "snapping, drawn 34 degrees off it leans 45, either way");
+        EXPECT((leanByHand(-14.94, false) == -14.9 && leanByHand(89.0, false) == 80.0 && leanByHand(22.4, true) == 0.0 && leanByHand(-23.0, true) == -45.0 && leanByHand(89.0, true) == 45.0), "a lean by hand is to a tenth of a degree, at most 80; snapping, none or 45 degrees");
+        const std::optional<DartFoot> across = dartFootFor(plain, {30.0, 25.0}, Vec2{36.0, 25.0});
+        REQUIRE(across.has_value());
+        EXPECT((across->foot.edge == body.right() && std::abs(across->fromEdge - 7.0) < 1e-9 && std::abs(across->depth - 3.0) < 1e-9 && across->lean == 0.0), "a dart drawn across the panel is measured from the side it runs to: from 10 cm to 4 cm from it, 7 cm in and 3 cm deep");
+        const std::optional<DartFoot> leaning = dartFootFor(plain, {10.0, 10.0}, Vec2{18.0, 22.0});
+        REQUIRE(leaning.has_value());
+        EXPECT((leaning->foot.edge == body.bottom() && leaning->lean == 33.7 && std::abs(leaning->fromEdge - 16.0) < 0.01), "drawn 8 cm across and 12 cm up it leans 33.7 degrees towards the end of the hem, its widest place 16 cm in");
+        EXPECT((dartFootFor(plain, {18.0, 22.0}, Vec2{10.0, 10.0})->lean == 33.7), "drawn the other way, from its tip to its tail, it is the same dart");
+        EXPECT((dartFootFor(plain, {18.0, 10.0}, Vec2{10.0, 22.0})->lean == -33.7), "drawn up and towards the start of the hem it leans the other way");
+        const std::optional<DartFoot> short_ = dartFootFor(plain, {10.0, 20.0}, Vec2{10.5, 20.0});
+        EXPECT((short_ && short_->foot.edge == body.bottom() && short_->depth == 10.0 && short_->tail == 8.0), "drawn under 1 cm long it is as one clicked");
+    }
+
+    EXPECT((!editor.run(AddDart{back, {body.bottom(), Expr(0.25)}, 0.6}).has_value() && editor.document().operations(back).size() == 1), "0.6 cm in from the edge is refused: it needs 1 cm");
+    const auto added = editor.run(AddDart{back, {under->foot.edge, Expr(under->foot.along)}, under->fromEdge});
+    REQUIRE(added.has_value());
+    const OpRef<Dart> dart = added->dart;
+    const Dart& made = editor.document().get(dart);
+    EXPECT((made.at.edge == body.bottom() && made.measured == AddPoint::Measured::FromStart && asNumber(made.at.along) == 10.0 && asNumber(made.fromEdge) == 20.0),
+           "its foot is 10 cm from the corner it is nearer to and it is 20 cm in, each to a tenth of a centimetre");
+    EXPECT((asNumber(made.width) == 2.0 && asNumber(made.depth) == 10.0 && asNumber(made.tail) == 8.0 && made.legs == Dart::Legs::Straight), "2 cm wide, 10 cm deep with a tail of 8 cm, with straight legs");
+    EXPECT((editor.shapes().ok()), "with no problem");
+
+    REQUIRE(editor.document().seams().size() == 2);
+    EXPECT((editor.document().seams()[0] == hem && editor.shapes()[hem].sewn()), "the hem's seam is still one seam");
+    EXPECT_NEAR(editor.shapes()[hem].lengthA, 40.0, "that sews all 40 cm of the hem, past the foot of the dart");
+    EXPECT_NEAR(editor.shapes()[hem].lengthB, 40.0, "to all of the facing");
+    const SeamId legsSeam = editor.document().seams()[1];
+    const Seam& legs = editor.document().get(legsSeam);
+    EXPECT((legs.a.size() == 2 && legs.a[0] == SeamStretch::whole({back, dart.firstTailLeg()}) && legs.a[1] == SeamStretch::whole({back, dart.firstLeg()})), "the second seam sews the first tail leg and the first leg, from the tail to the tip");
+    EXPECT((legs.b.size() == 2 && legs.b[0] == SeamStretch::whole({back, dart.secondTailLeg()}, false) && legs.b[1] == SeamStretch::whole({back, dart.secondLeg()}, false)), "to the second tail leg and the second leg");
+    EXPECT((editor.shapes()[legsSeam].sewn()), "it can be sewn");
+    EXPECT_NEAR(editor.shapes()[legsSeam].lengthA, std::hypot(1.0, 8.0) + std::hypot(1.0, 10.0), "along both legs of one side");
+    EXPECT_NEAR(editor.shapes()[legsSeam].lengthB, editor.shapes()[legsSeam].lengthA, "to as much of the other");
+    const std::vector<TableSeam> onTable = tableSeams(editor.document(), editor.shapes());
+    EXPECT((onTable[1].fromOnePlace && onTable[1].links.empty()), "on the table it is sewn from one place, with no links");
+    EXPECT((onTable[0].links.size() == 2), "and the hem's seam has a link at each end of the hem, none at the foot of the dart");
+
+    REQUIRE(editor.run(SetDartLegs{dart, Dart::Legs::Concave}));
+    EXPECT((editor.shapes().ok() && *asNumber(editor.document().get(dart).bow) <= Dart::mostConcave(2.0, 8.0)), "made concave, its legs bow no more than those of its shorter end may");
+
+    const PanelId tab = editor.run(AddPanel{.shape = Rect{.width = 6_cm, .height = 8_cm}, .at = {60, 0}, .name = "tab"})->panel;
+    const OpRef<Rect> small(editor.document().operations(tab).front());
+    const auto tight = editor.run(AddDart{tab, {small.bottom(), Expr(0.5)}, 4.0});
+    REQUIRE(tight.has_value());
+    const Dart& little = editor.document().get(tight->dart);
+    EXPECT((asNumber(little.width) == 0.5 && asNumber(little.depth) == 2.5 && asNumber(little.tail) == 2.0 && editor.shapes().ok()), "in a panel 8 cm tall it is a quarter of the size: the panel has no room for more");
+}
+
+TEST_CASE("a dart put inside the mirrored half of a panel is a dart of the drawn half; the legs of both are sewn, each from one place")
+{
+    Half half;  // 10 by 20 cm, mirrored across its left edge
+    Editor editor(half.doc);
+    const std::optional<DartFoot> under = dartFootFor(editor.shapes()[half.panel], {-5.0, 8.0});
+    REQUIRE(under.has_value());
+    EXPECT((under->foot.edge == half.fold.image(half.rect.bottom())), "a place in the mirrored half is measured from the image of the hem");
+    const auto added = editor.run(AddDart{half.panel, {under->foot.edge, Expr(under->foot.along)}, under->fromEdge});
+    REQUIRE(added.has_value());
+    const Dart& made = editor.document().get(added->dart);
+    EXPECT((made.at.edge == half.rect.bottom() && asNumber(made.fromEdge) == 8.0 && editor.shapes().ok()), "it is a dart of the drawn hem, 8 cm in, with no problem");
+    EXPECT((length(editor.shapes()[half.panel].position(added->dart.tip()) - Vec2{5.0, 18.0}) < 1e-9), "as far from the fold on the drawn half as the click was on the other");
+    REQUIRE(editor.document().seams().size() == 2);
+    for (const TableSeam& seam : tableSeams(editor.document(), editor.shapes())) EXPECT((seam.fromOnePlace && seam.parts.size() == 4), "the four legs of the drawn dart are sewn from one place, and those of its image");
+    for (const SeamId seam : editor.document().seams()) EXPECT((editor.shapes()[seam].sewn()), "both can be sewn");
 }
 
 TEST_CASE("a corner on a sewn part of an edge divides the seam there; its parts end where the part did")
@@ -613,3 +726,69 @@ TEST_CASE("pleats are added along a straight edge, about one every 4 cm, each ha
     EXPECT((symmetric.document().get(mirrored->pleats).edge == half.rect.top() && symmetric.shapes()[half.panel].pleats.size() == 2 * 3), "on a symmetric panel they go on the drawn side, and the mirror has them too");
 }
 
+
+TEST_CASE("a seam over an edge stays sewn whatever is done with a dart in it: put anywhere along it, a second one beside it, moved, made wider, switched off, switched on again, deleted, inside the panel too; over the whole edge or a part of it")
+{
+    for (const double along : {0.1, 0.3, 0.5, 0.75, 0.9})
+        for (const bool mirrored : {false, true})
+            for (const int then : {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11}) {
+                Document doc;
+                const PanelId back = doc.add(Panel{.name = "back"});
+                const OpRef<Rect> body = doc.add(back, Rect{.width = 40_cm, .height = 50_cm});
+                if (mirrored) doc.add(back, Mirror{.across = body.left()});
+                const PanelId facing = doc.add(Panel{.name = "facing", .at = {0, -10}});
+                const OpRef<Rect> strip = doc.add(facing, Rect{.width = 40_cm, .height = 4_cm});
+                // The hem to the facing: all of it, or in the last three cases from 20 % to 80 % of it.
+                if (then < 6) doc.add(Seam::between({back, body.bottom()}, {facing, strip.top()}));
+                else doc.add(Seam{.a = {SeamStretch{back, {body.bottom(), 0.2}, {body.bottom(), 0.8}}}, .b = {SeamStretch::whole({facing, strip.top()}, false)}});
+                doc.add(Seam::between({back, body.right()}, {facing, strip.right()}));
+                Editor editor(doc);
+                const auto added = editor.run(AddDart{back, {body.bottom(), Expr(along)}, then == 8 || then == 11 ? 15.0 : 0.0});
+                REQUIRE(added.has_value());
+                const OpRef<Dart> dart = added->dart;
+                const char* did = "put";
+                if (then == 1) {
+                    did = "a second one beside it";
+                    REQUIRE(editor.run(AddDart{back, {body.bottom(), Expr(along > 0.5 ? 0.1 : 0.5)}}).has_value());
+                }
+                if (then == 2) {
+                    did = "moved";
+                    REQUIRE(editor.run(MoveCorners{.corners = {{back, dart.tip()}}, .by = {along > 0.5 ? -4.0 : 4.0, 1.0}}).has_value());
+                }
+                if (then == 3) {
+                    did = "made wider";
+                    REQUIRE(editor.run(SetField{OperationField{dart.id, FieldId{1}}, Expr(3.0)}).has_value());
+                }
+                const std::size_t sewn = editor.document().seams().size();
+                if (then == 4 || then >= 9) {
+                    did = then == 4 ? "switched off" : then == 9 ? "switched off and on again" : then == 10 ? "switched off, twice over" : "inside the panel, switched off and on again";
+                    REQUIRE(editor.run(SwitchLayer{dart.id, false}).has_value());
+                    EXPECT((editor.document().seams().size() < sewn), "switched off, the seam of its legs is gone with it");
+                    if (then == 10) REQUIRE(editor.run(SwitchLayer{dart.id, false}).has_value());
+                    if (then == 9 || then == 11) {
+                        REQUIRE(editor.run(SwitchLayer{dart.id, true}).has_value());
+                        EXPECT((editor.document().seams().size() == sewn), "switched on again it has as many seams as it had");
+                    }
+                }
+                if (then == 6) did = "over a seam along a part of the hem";
+                if (then == 8) did = "inside the panel, deleted";
+                if (then == 5 || then == 7 || then == 8) {
+                    if (then != 8) did = then == 5 ? "deleted" : "over a seam along a part of the hem, deleted";
+                    REQUIRE(editor.run(DeleteCorners{.corners = {{back, dart.tip()}}}).has_value());
+                }
+                if ((then == 4 || then == 5) && !mirrored) {
+                    double sewnOfTheHem = 0.0;
+                    for (const SeamId seam : editor.document().seams())
+                        for (const std::vector<SewnPart>* parts : {&editor.shapes()[seam].partsA, &editor.shapes()[seam].partsB})
+                            for (const SewnPart& part : *parts)
+                                if (part.edge == PanelEdge{back, body.bottom()}) sewnOfTheHem += part.length;
+                    EXPECT_NEAR(sewnOfTheHem, 38.0, "without the dart the seams sew the hem on either side of where its 2 cm opening was, each along what it sewed, not twice over");
+                }
+                INFO("a dart " << along << " along the hem" << (mirrored ? " of a mirrored panel, " : ", ") << did);
+                EXPECT((editor.shapes().ok()), "no layer has a problem");
+                for (const SeamId seam : editor.document().seams()) {
+                    INFO(editor.shapes()[seam].problem);
+                    EXPECT((editor.shapes()[seam].sewn()), "every seam is sewn");
+                }
+            }
+}

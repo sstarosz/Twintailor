@@ -176,9 +176,16 @@ struct AddPointOn {
 // A click on an edge with the Dart tool: a dart goes there (AddDart), its legs sewn, in the typing
 // edit (typingIn), and the outcome asks for its width, its depth and its legs (setDart): changing
 // them there, then commitTyping, is one undo step with the dart.
+// With `inside`, a click inside the panel (where on the table), the dart is a diamond there,
+// measured from the edge under it (dartFootFor), and `at` is not read. With `toward` too it was
+// drawn by hand, pressed at `inside` and let go there: its tips are at the two. `snapping`, it is
+// square to its edge or leans 45 degrees, whichever is nearer the way it was drawn.
 struct AddDartOn {
     PanelId panel;
     OutlinePoint at;
+    std::optional<Vec2> inside{};
+    std::optional<Vec2> toward{};
+    bool snapping = false;
 };
 // A double-click on a corner that a Point layer made: the outcome asks for the point's place in cm
 // or as a share, and how far it is moved from there (setPoint). On a corner of a dart it asks for the
@@ -295,7 +302,8 @@ struct DeletePanel {
     PanelId panel;
 };
 // What Delete does: the selected seams go; else the selected corners that were
-// added with the Point tool go (their layer is dropped); with no corner
+// added with the Point tool go (their layer is dropped), and the darts whose corners
+// are selected; with no corner
 // selected, the selected panels go. Each is one undo step. With edges
 // selected nothing goes, and the outcome says what to do.
 struct DeleteSelection {
@@ -398,6 +406,9 @@ struct Outcome {
         FieldId width;          // the layer's fields for how wide it is at the edge, how deep,
         FieldId depth;
         FieldId bow;            // and how far concave or convex legs bow
+        FieldId fromEdge;       // a dart inside the panel: how far in from its edge, and how long its tail
+        FieldId tail;
+        FieldId lean;           // and how many degrees it leans
     };
     std::optional<DartField> setDart{};
 };

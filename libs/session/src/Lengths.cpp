@@ -81,7 +81,9 @@ std::vector<EdgeLength> lengthsOf(const Document& doc, const Result& shapes, Pan
     if (!doc.contains(panel)) return lengths;
     const Pattern& pattern = shapes[panel];
     for (const Edge& edge : pattern.edges) {
-        if (!edge.seam) lengths.push_back(lengthOf(edge, pattern, doc, shapes, panel));
+        // A leg of a dart follows from the dart's width and depth, which are written by the dart.
+        const bool legOfADart = doc.contains(edge.name.op) && std::holds_alternative<Dart>(doc.get(edge.name.op));
+        if (!edge.seam && !legOfADart) lengths.push_back(lengthOf(edge, pattern, doc, shapes, panel));
     }
     return lengths;
 }

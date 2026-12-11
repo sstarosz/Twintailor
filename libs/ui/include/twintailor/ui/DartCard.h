@@ -40,6 +40,11 @@ public:
         QString depth;
         QString bow;
         Dart::Legs legs{};
+        // Of a dart inside the panel: how far in from its edge it is, how long its tail, and its lean. Not set for a
+        // dart into an edge, which has neither: the card leaves their fields out.
+        std::optional<QString> fromEdge{};
+        std::optional<QString> tail{};
+        std::optional<QString> lean{};
     };
     // Shows the card for this dart, its width selected for typing.
     void open(const session::Outcome::DartField& what, const Shown& shown);
@@ -63,7 +68,11 @@ public:
     ValueField* widthField() const { return width_; }
     ValueField* depthField() const { return depth_; }
     ValueField* bowField() const { return bow_; }
+    ValueField* fromEdgeField() const { return fromEdge_; }
+    ValueField* tailField() const { return tail_; }
+    ValueField* leanField() const { return lean_; }
     QToolButton* legsButton(Dart::Legs legs) const { return legs_[static_cast<std::size_t>(legs)]; }
+    QToolButton* removeButton() const { return remove_; }
     bool eventFilter(QObject* watched, QEvent* event) override;
 
 signals:
@@ -71,6 +80,7 @@ signals:
     void legsChosen(twintailor::Dart::Legs legs);
     void kept();       // Enter or apply with no problem showing, or a click elsewhere
     void cancelled();  // Escape or cancel
+    void removed(twintailor::OpId dart);  // Delete: the card is closed, and the dart is to go
 
 protected:
     // The wheel stays on the card, as clicks do: the table zoomed under it would move what is being set.
@@ -81,9 +91,14 @@ private:
     ValueField* width_ = nullptr;
     ValueField* depth_ = nullptr;
     ValueField* bow_ = nullptr;
+    QWidget* inside_ = nullptr;  // the row of a dart inside the panel
+    ValueField* fromEdge_ = nullptr;
+    ValueField* tail_ = nullptr;
+    ValueField* lean_ = nullptr;
     std::array<QToolButton*, 3> legs_{};  // in Dart::Legs's order
     QToolButton* apply_ = nullptr;
     QToolButton* cancel_ = nullptr;
+    QToolButton* remove_ = nullptr;
     QLabel* problem_ = nullptr;
 };
 

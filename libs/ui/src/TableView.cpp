@@ -28,6 +28,7 @@
 #include "twintailor/core/Find.h"
 #include "twintailor/core/Text.h"
 #include "twintailor/session/Drafting.h"
+#include "twintailor/session/DrawingCommands.h"
 #include "twintailor/session/Lengths.h"
 #include "twintailor/session/Locks.h"
 #include "twintailor/session/TablePanels.h"
@@ -221,7 +222,12 @@ void TableView::show(const Document& doc, const Result& shapes, std::optional<Pa
             CornerRef start = tip.name, end = tip.name;
             start.role = std::to_underlying(Dart::Corner::Start);
             end.role = std::to_underlying(Dart::Corner::End);
-            if (d.pattern.contains(start) && d.pattern.contains(end)) d.darts.push_back({d.pattern.position(start), tip.position, d.pattern.position(end)});
+            if (!d.pattern.contains(start) || !d.pattern.contains(end)) continue;
+            d.darts.push_back({d.pattern.position(start), tip.position, d.pattern.position(end)});
+            CornerRef tail = tip.name, foot = tip.name;
+            tail.role = std::to_underlying(Dart::Corner::Tail);
+            foot.role = std::to_underlying(Dart::Corner::Foot);
+            if (d.pattern.contains(tail) && d.pattern.contains(foot)) d.darts.back().tail = d.pattern.position(tail), d.darts.back().foot = d.pattern.position(foot);
         }
         d.lengths = session::lengthsOf(doc, shapes, result.panel);
         drawn_.push_back(std::move(d));
@@ -318,6 +324,7 @@ void TableView::cancel() {
     sewFrom_.reset();
     sewing_.reset();
     alongOutline_.reset();
+    dartDrawn_.reset();
     endHeld_.reset();
     lineFrom_.reset();
     offer_.reset();
@@ -751,6 +758,13 @@ void TableView::mouseMoveEvent(QMouseEvent* event) {
         if (was != choiceOffered_) update();
     } else if (alongOutline_ && (event->buttons() & Qt::LeftButton)) {
         dragAlongOutline(event->position());
+    } else if (dartDrawn_ && (event->buttons() & Qt::LeftButton)) {
+        if (dartDrawn_->to || distance(event->position(), dartDrawn_->pressedOnScreen) >= 6.0) {
+            const Vec2 to = toTable(event->position());
+            dartDrawn_->to = Vec2{roundTo(to.x, 0.1), roundTo(to.y, 0.1)};
+            dartDrawn_->snapping = event->modifiers() & Qt::ControlModifier;
+        }
+        update();
     } else if (endHeld_ && (event->buttons() & Qt::LeftButton)) {
         // The held end goes to the place on its panel's outline nearest the pointer, once the pointer has moved.
         const SeamHandle& handle = endHeld_->handle;
@@ -818,6 +832,13 @@ void TableView::mouseReleaseEvent(QMouseEvent* event) {
         const AlongOutline held = *alongOutline_;
         alongOutline_.reset();
         take(dragged ? *dragged : sewnFrom({held.panel, held.from.edge}, held.along));
+        update();
+        return;
+    }
+    if (event->button() == Qt::LeftButton && dartDrawn_) {
+        const DartDrawn drawn = *dartDrawn_;
+        dartDrawn_.reset();
+        emit gestured(session::AddDartOn{.panel = drawn.panel, .at = {}, .inside = drawn.from, .toward = drawn.to, .snapping = drawn.to && (event->modifiers() & Qt::ControlModifier)});
         update();
         return;
     }
@@ -1099,6 +1120,13 @@ std::optional<TableView::Offer> TableView::offerAt(QPointF screen) const {
                 }
             }
         }
+        // Nothing of the outline is near: with the Dart tool a place inside a panel, for a dart inside it.
+        if (!best && inside && tool_ == Tool::Dart) {
+            best = Offer{.panel = inside->panel};
+            best->placeAt = {roundTo(at.x, 0.1), roundTo(at.y, 0.1)};
+            best->place = best->placeAt;
+            best->note = "press and drag: a dart inside the panel";
+        }
         // Nothing of the outline is near: a place inside a panel, for a line to start or end on.
         if (!best && inside && tool_ == Tool::Line && (!lineFrom_ || lineFrom_->panel == inside->panel)) {
             best = Offer{.panel = inside->panel};
@@ -1182,8 +1210,10 @@ void TableView::pressWithTool(QPointF screen, bool snapping) {
         } else if (offer->place) {
             if (tool_ == Tool::Point)
                 if (const OutlinePoint* onEdge = std::get_if<OutlinePoint>(&*offer->place)) emit gestured(session::AddPointOn{offer->panel, *onEdge});
-            if (tool_ == Tool::Dart)
+            if (tool_ == Tool::Dart) {
                 if (const OutlinePoint* onEdge = std::get_if<OutlinePoint>(&*offer->place)) emit gestured(session::AddDartOn{offer->panel, *onEdge});
+                else if (const Vec2* within = std::get_if<Vec2>(&*offer->place)) dartDrawn_ = DartDrawn{offer->panel, *within, std::nullopt, false, screen};
+            }
             if (tool_ == Tool::Line && !lineFrom_) {
                 lineFrom_ = LineStart{offer->panel, *offer->place, offer->placeAt};
                 emit hinted("Now click where the line ends: a corner, a place on an edge, or inside the panel. Esc cancels.");
@@ -1828,15 +1858,37 @@ void TableView::placeEditor() {
     placeBeside(*card_, anchor, outward);
 }
 
-void TableView::placeBeside(QWidget& card, QPointF anchor, QPointF outward) {
+void TableView::placeBeside(QWidget& card, QPointF anchor, QPointF outward, std::span<const Bounds> clearOf) {
     const QSize size = card.size();
-    QPointF at = anchor - QPointF(size.width() / 2.0, size.height() / 2.0);
-    if (std::abs(outward.y()) >= std::abs(outward.x())) at.ry() += outward.y() * (size.height() / 2.0 + 18);
-    else at.rx() += outward.x() * (size.width() / 2.0 + 24);
-    const int margin = 6;
-    const int x = std::clamp(qRound(at.x()), margin, std::max(margin, width() - size.width() - margin));
-    const int y = std::clamp(qRound(at.y()), margin, std::max(margin, height() - size.height() - margin));
-    if (card.pos() != QPoint(x, y)) card.move(x, y);
+    // Where the card would be, beside a place on one side of it and pushed in from the view's border.
+    const auto placed = [&](QPointF by, QPointF side) {
+        QPointF at = by - QPointF(size.width() / 2.0, size.height() / 2.0);
+        if (std::abs(side.y()) >= std::abs(side.x())) at.ry() += side.y() * (size.height() / 2.0 + 18);
+        else at.rx() += side.x() * (size.width() / 2.0 + 24);
+        const int margin = 6;
+        return QRect(QPoint(std::clamp(qRound(at.x()), margin, std::max(margin, width() - size.width() - margin)),
+                            std::clamp(qRound(at.y()), margin, std::max(margin, height() - size.height() - margin))),
+                     size);
+    };
+    const auto onScreen = [&](const Bounds& box) { return QRectF(toScreen(box.min), toScreen(box.max)).normalized().adjusted(-12, -12, 12, 12); };
+    const auto covers = [&](const QRect& there) { return std::ranges::any_of(clearOf, [&](const Bounds& box) { return QRectF(there).intersects(onScreen(box)); }); };
+    QRect best = placed(anchor, outward);
+    if (covers(best)) {
+        // Pushed back over what it sets: the first side of that where it covers nothing it must not.
+        const QRectF own = onScreen(clearOf.front());
+        const std::array<std::pair<QPointF, QPointF>, 4> sides{{
+            {{own.right(), own.center().y()}, {1, 0}},
+            {{own.left(), own.center().y()}, {-1, 0}},
+            {{own.center().x(), own.bottom()}, {0, 1}},
+            {{own.center().x(), own.top()}, {0, -1}},
+        }};
+        for (const auto& [by, side] : sides)
+            if (const QRect there = placed(by, side); !covers(there)) {
+                best = there;
+                break;
+            }
+    }
+    if (card.pos() != best.topLeft()) card.move(best.topLeft());
 }
 
 namespace {
@@ -1892,6 +1944,7 @@ void TableView::openPoint(const session::Outcome::PointField& what, PointCard::S
         pointCardPlace_->by = d->pattern.position(corner);
         for (const Edge& edge : d->pattern.edges)
             if (d->pattern.vertices[edge.end].name == corner) pointCardPlace_->outward = stepAway(*this, d->pattern, edge);
+        pointCardPlace_->clearOf.push_back(Bounds{pointCardPlace_->by, pointCardPlace_->by});  // the card does not cover the point
     }
     pointCard_->open(what, shown);
     placePointCard();
@@ -1946,7 +1999,7 @@ void TableView::paintPointMeasure(QPainter& p) const {
 
 void TableView::placePointCard() {
     if (!pointCard_->what() || !pointCard_->isVisible() || !pointCardPlace_) return;
-    placeBeside(*pointCard_, toScreen(pointCardPlace_->by), pointCardPlace_->outward);
+    placeBeside(*pointCard_, toScreen(pointCardPlace_->by), pointCardPlace_->outward, pointCardPlace_->clearOf);
 }
 
 void TableView::openDart(const session::Outcome::DartField& what, const DartCard::Shown& shown) {
@@ -1956,6 +2009,11 @@ void TableView::openDart(const session::Outcome::DartField& what, const DartCard
         dartCardPlace_->by = (d->pattern.position(what.layer.start()) + d->pattern.position(what.layer.end())) * 0.5;
         const QPointF out = toScreen(dartCardPlace_->by) - toScreen(d->pattern.position(what.layer.tip()));
         if (const double far = std::hypot(out.x(), out.y()); far > 1e-6) dartCardPlace_->outward = out / far;
+        // The card covers no part of the dart, of the panel's other darts or of their images on a mirrored panel.
+        const auto boxOf = [](Vec2 start, Vec2 tip, Vec2 end, Vec2 tail) { return *bounds(std::array{start, tip, end, tail}); };
+        const Vec2 tip = d->pattern.position(what.layer.tip());
+        dartCardPlace_->clearOf.push_back(boxOf(d->pattern.position(what.layer.start()), tip, d->pattern.position(what.layer.end()), d->pattern.contains(what.layer.tail()) ? d->pattern.position(what.layer.tail()) : tip));
+        for (const Drawn::DrawnDart& dart : d->darts) dartCardPlace_->clearOf.push_back(boxOf(dart.start, dart.tip, dart.end, dart.tail.value_or(dart.tip)));
     }
     dartCard_->open(what, shown);
     placeDartCard();
@@ -1964,7 +2022,7 @@ void TableView::openDart(const session::Outcome::DartField& what, const DartCard
 
 void TableView::placeDartCard() {
     if (!dartCard_->what() || !dartCard_->isVisible() || !dartCardPlace_) return;
-    placeBeside(*dartCard_, toScreen(dartCardPlace_->by), dartCardPlace_->outward);
+    placeBeside(*dartCard_, toScreen(dartCardPlace_->by), dartCardPlace_->outward, dartCardPlace_->clearOf);
 }
 
 void TableView::paintDarts(QPainter& p) const {
@@ -1975,8 +2033,14 @@ void TableView::paintDarts(QPainter& p) const {
             p.setBrush(Qt::NoBrush);
             p.setPen(QPen(theme::quiet, 1.0, Qt::DashLine));
             p.drawLine(middle, tip);
+            if (dart.tail) p.drawLine(middle, toScreen(*dart.tail));
+            // From the foot of a dart inside the panel to the middle of its widest place: where it is measured from.
+            if (dart.tail && dart.foot && &d == selected) {
+                p.setPen(QPen(theme::quiet, 1.0, Qt::DotLine));
+                p.drawLine(toScreen(*dart.foot), middle);
+            }
             if (&d != selected) continue;
-            // How wide, outside the panel over the opening; how deep, beside the middle line.
+            // How wide and how deep.
             const QPointF down = tip - middle;
             const double deep = std::hypot(down.x(), down.y());
             if (deep < 24.0) continue;  // too small on the screen to write on
@@ -1988,9 +2052,52 @@ void TableView::paintDarts(QPainter& p) const {
                 p.fillRect(box, theme::table);
                 p.drawText(box, Qt::AlignCenter, text);
             };
-            words(QString::fromStdString(formatValue(length(dart.end - dart.start), Unit::Length)), middle - in * 14.0);
-            words(QString::fromStdString(formatValue(length(dart.tip - (dart.start + dart.end) * 0.5), Unit::Length)), tip + in * 14.0);
+            const Vec2 widest = (dart.start + dart.end) * 0.5;
+            const QString depth = QString::fromStdString(formatValue(length(dart.tip - widest), Unit::Length));
+            if (!dart.tail || !dart.foot) {
+                // Into an edge: a dashed line across its opening too, and each number on the line it measures.
+                p.setPen(QPen(theme::quiet, 1.0, Qt::DashLine));
+                p.drawLine(start, end);
+                p.setPen(QPen(theme::formula, 1.0));
+                words(depth, (middle + tip) / 2.0);
+                words(QString::fromStdString(formatValue(length(dart.end - dart.start), Unit::Length)), middle);
+                continue;
+            }
+            words(depth, tip + in * 14.0);
+            const QPointF past = tip + in * 36.0;  // its lean, past its depth
+            // Inside the panel: how wide beside its widest place, how long the tail beyond it, how far in the
+            // widest place is from the edge, on the line from the foot, and how many degrees it leans, if it does.
+            const QPointF across = (end - start) / std::max(1e-6, std::hypot((end - start).x(), (end - start).y()));
+            const QString wide = QString::fromStdString(formatValue(length(dart.end - dart.start), Unit::Length));
+            words(wide, end + across * (p.fontMetrics().horizontalAdvance(wide) / 2.0 + 10.0));
+            const QPointF tail = toScreen(*dart.tail);
+            words(QString::fromStdString(formatValue(length(*dart.tail - widest), Unit::Length)), tail + across * 24.0);
+            const Vec2 inward = normalized(widest - *dart.foot), onward{inward.y, -inward.x};
+            // On the part of that line the dart leaves clear.
+            const double clear = std::max(0.0, dot(*dart.tail - *dart.foot, inward));
+            if (clear * scale_ > 30.0) words(QString::fromStdString(formatValue(length(widest - *dart.foot), Unit::Length)), toScreen(*dart.foot + inward * (clear / 2.0)));
+            const double lean = degrees(std::atan2(dot(dart.tip - widest, onward), dot(dart.tip - widest, inward)));
+            if (const QString leans = QString::fromStdString(formatValue(std::round(lean * 10.0) / 10.0, Unit::Angle)); std::abs(lean) >= 0.05)
+                words(leans, past);
         }
+    // A dart being drawn inside a panel, as it would be put: one tip where it was pressed, the other at the
+    // pointer (with Ctrl square to its edge or leaning 45 degrees), and the line from its foot on the edge it
+    // would be measured from.
+    if (!dartDrawn_ || !dartDrawn_->to) return;
+    const Vec2 from = dartDrawn_->from, to = *dartDrawn_->to;
+    const Drawn* d = drawnOf(dartDrawn_->panel);
+    const std::optional<session::DartFoot> under = d ? session::dartFootFor(d->pattern, from, to, dartDrawn_->snapping) : std::nullopt;
+    if (!under || length(to - from) < 1.0) return;
+    const Vec2 widest = under->widest;
+    if (length(widest - under->foot.position) < 1e-6) return;
+    // The outline runs counter-clockwise: the edge runs on to the right of the way in.
+    const Vec2 in = normalized(widest - under->foot.position), ahead{in.y, -in.x};
+    const Vec2 way = in * std::cos(radians(under->lean)) + ahead * std::sin(radians(under->lean)), across{-way.y, way.x};
+    p.setBrush(Qt::NoBrush);
+    p.setPen(QPen(theme::quiet, 1.0, Qt::DotLine));
+    p.drawLine(toScreen(under->foot.position), toScreen(widest));
+    p.setPen(QPen(theme::formula, 1.5));
+    p.drawPolygon(QPolygonF({toScreen(widest - way * under->tail), toScreen(widest + across), toScreen(widest + way * under->depth), toScreen(widest - across)}));
 }
 
 void TableView::placeNameCard() {

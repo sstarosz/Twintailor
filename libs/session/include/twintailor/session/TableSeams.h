@@ -38,9 +38,9 @@ struct TableSeam {
     // Between the places that meet: the two starts, the two ends, and where a
     // part ends and where the next starts on either side, to its place on the
     // other; one link where those two are one place on the table. None while the
-    // seam is broken. A seam sewn from one place has no link between its ends,
-    // and no seam has a link to an end of the opening that such a seam closes:
-    // the dart there shows what meets.
+    // seam is broken. A seam sewn from one place has no links, and no seam has
+    // a link to an end of the opening that such a seam closes, nor to the foot
+    // of a dart inside a panel: the dart there shows what meets.
     std::vector<std::pair<Vec2, Vec2>> links;
     // Stitch lines: between the places of the two sides that are sewn together,
     // about every 2 cm along the longer side, each at the same share of both

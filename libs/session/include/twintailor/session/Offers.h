@@ -21,7 +21,7 @@ namespace twintailor::session {
 
 enum class Offer {
     Rectangle, Circle, RingSector, Instance,  // shapes: for an empty panel
-    Curve, FreeCurve, Line, AngledLine, Cut, Mirror, AdjustPoint, AddPoint, Scale, SetLength, Pleats, Crease,  // changes to a shape
+    Curve, FreeCurve, Line, AngledLine, Cut, Mirror, AdjustPoint, AddPoint, Scale, SetLength, Pleats, Crease, Dart,  // changes to a shape
 };
 
 struct Offered {

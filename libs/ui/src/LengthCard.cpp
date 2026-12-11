@@ -139,7 +139,7 @@ void LengthCard::open(const session::Outcome::LengthField& what, const QString& 
     show();
     raise();
     field_->setFocus();
-    field_->selectAll();
+    field_->selectNumber();
 }
 
 void LengthCard::dismiss() {

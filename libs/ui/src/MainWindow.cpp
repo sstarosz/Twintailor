@@ -565,11 +565,18 @@ void MainWindow::on(const session::Gesture& gesture) {
     } else if (done.setDart) {
         // The dart was added in the typing edit, or what is set on its card is one: all of it is one undo step.
         const Dart& dart = session_.document().get(done.setDart->layer);
-        const auto text = [&](const Expr& value) {
+        const auto text = [&](const Expr& value, Unit unit = Unit::Length) {
             const std::optional<double> number = asNumber(value);
-            return QString::fromStdString(number ? formatValue(*number, Unit::Length) : "= " + formatExpr(value, session_.document()));
+            return QString::fromStdString(number ? formatValue(*number, unit) : "= " + formatExpr(value, session_.document()));
         };
-        table_->openDart(*done.setDart, {.width = text(dart.width), .depth = text(dart.depth), .bow = text(dart.bow), .legs = dart.legs});
+        const bool inside = asNumber(dart.fromEdge) != 0.0;  // a formula too: only a plain 0 is a dart into the edge
+        table_->openDart(*done.setDart, {.width = text(dart.width),
+                                         .depth = text(dart.depth),
+                                         .bow = text(dart.bow),
+                                         .legs = dart.legs,
+                                         .fromEdge = inside ? std::optional(text(dart.fromEdge)) : std::nullopt,
+                                         .tail = inside ? std::optional(text(dart.tail)) : std::nullopt,
+                                         .lean = inside ? std::optional(text(dart.lean, Unit::Angle)) : std::nullopt});
     } else if (done.setPoint) {
         // What is set on the point's card is one typing edit.
         table_->openPoint(*done.setPoint, shownPoint(session_.document(), done.setPoint->layer));
@@ -1048,6 +1055,16 @@ void MainWindow::connectParts() {
         drafting_.forget(session_.document());
         drafting_.selection = chosen;
         say({});
+        refresh();
+    });
+    connect(dart, &DartCard::removed, this, [this](OpId layer) {
+        // What was typed goes first; a dart the tool had just added goes with it, any other in a step of its own.
+        drafting_.cancelTyping(session_);
+        const session::Drafting::Selection chosen = drafting_.selection;
+        drafting_.forget(session_.document());
+        drafting_.selection = chosen;
+        say({});
+        if (session_.document().contains(layer)) answer(session_.run(session::RemoveLayer{layer}));
         refresh();
     });
     // A point is set on its card in one undo step.

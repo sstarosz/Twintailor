@@ -9,6 +9,7 @@
 #include <string_view>
 #include <variant>
 
+#include "twintailor/core/Drawing.h"
 #include "twintailor/core/Ids.h"
 #include "twintailor/core/Math.h"
 #include "twintailor/core/Operations.h"
@@ -94,11 +95,19 @@ struct AddCorner {
 // from the end it is nearer to, as a point's place. It is 2 cm wide and 10 cm deep with straight legs, or a
 // quarter of a short edge wide and five times as deep. Its two legs are sewn to each other, and a seam over the
 // edge sews the edge on either side of the dart, divided there into two seams as a point divides it.
+//
+// With `fromEdge` above 0 the dart is inside the panel, a diamond that far in from `at`, its foot: 2 cm wide,
+// 10 cm deep and with a tail of 8 cm, or as much smaller as the panel has room for. Its legs are sewn to each
+// other from the tail to the tip, and a seam over the edge stays one seam, which passes the foot.
 struct AddDart {
     static constexpr std::string_view logName = "AddDart";
 
     PanelId panel;
     EdgePoint at;
+    double fromEdge = 0.0;  // cm
+    double depth = 10.0;    // cm, of a dart inside the panel
+    double tail = 8.0;      // cm
+    double lean = 0.0;      // degrees from square to the edge, towards its end as the edge is shown
 
     struct Done {
         OpRef<Dart> dart;
@@ -112,6 +121,40 @@ struct AddDart {
 // panel, in the panel's own coordinates, which is an offset (to a tenth of a
 // centimetre) from the nearest corner or line end.
 using LineEnd = std::variant<CornerRef, EdgePoint, Vec2>;
+
+// The lean a dart gets that was drawn or turned by hand so many degrees from square to its edge: as it was
+// drawn, to a tenth of a degree, at most 80. Snapping, it is square to its edge or leans 45 degrees.
+double leanByHand(double degrees, bool snapping);
+
+// The seams a dart has, made for one that is in the document: its legs sewn to each other, on the drawn half
+// and on each image, and the seams over its edge on either side of it. AddDart does this, and so does a dart
+// switched on again in the layers. `before` has the panels without the dart.
+void sewDart(Document& doc, const Result& before, OpRef<Dart> dart);
+// And taken away, for a dart that was removed or switched off: the seam of its legs goes, and the seams' ends
+// on the part of its edge after it go back onto the whole edge, so that a seam over the edge stays sewn.
+// `before` has the panels with the dart.
+void unsewDart(Document& doc, const Result& before, OpId dart);
+
+// Where a dart inside a panel, clicked at `inside` (in the panel's own coordinates), is measured from: its foot,
+// the place of an edge square under it, and how far in it is from there. The edge is the one the dart stands
+// most upright on, along the cloth's grain (a hem before a sloping shoulder, a shoulder before a side seam); of
+// two it stands as upright on, within 5 degrees, the nearer. Nothing for a place the outline has no edge square
+// under.
+//
+// With `toward`, the dart was drawn by hand from `inside` to there: it leans as it was drawn from square to
+// the edge it is most nearly square to, as far as leanByHand says, so its tips are where it was pressed and
+// where the pointer is. `snapping`, the tip where it was pressed stays there still, wherever the pointer
+// goes; the other is as far from it, the way the dart leans, as the pointer went that way. Its widest place
+// is half way between its tips. Drawn under 1 cm long it is as one clicked.
+struct DartFoot {
+    OutlinePoint foot;
+    double fromEdge = 0.0;  // cm, to its widest place
+    double depth = 10.0;    // cm
+    double tail = 8.0;      // cm
+    double lean = 0.0;      // degrees
+    Vec2 widest{};          // the middle of its widest place, in the pattern's coordinates
+};
+std::optional<DartFoot> dartFootFor(const Pattern& pattern, Vec2 inside, std::optional<Vec2> toward = {}, bool snapping = false);
 
 // An internal line between two places: one LineBetween layer, after an AddPoint layer
 // for each end on an edge. Refused across the mirror of a symmetric panel, and for a

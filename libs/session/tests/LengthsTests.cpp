@@ -37,6 +37,19 @@ TEST_CASE("each edge's length is labelled; a formula that sets it is shown with 
     EXPECT((session::lengthsOf(doc, shapes, PanelId{999}).empty()), "an unknown panel has none");
 }
 
+TEST_CASE("the legs of a dart are not labelled with their length; the edge on either side of it is")
+{
+    Document doc;
+    const PanelId back = doc.add(Panel{.name = "back"});
+    const OpRef<Rect> rect = doc.add(back, Rect{.width = 40_cm, .height = 50_cm});
+    const OpRef<Dart> into = doc.add(back, Dart{.at = {rect.top(), 20_cm}});
+    const OpRef<Dart> inside = doc.add(back, Dart{.at = {rect.bottom(), 10_cm}, .fromEdge = 20_cm});
+    const std::vector<session::EdgeLength> lengths = session::lengthsOf(doc, evaluate(doc), back);
+    EXPECT((lengths.size() == 6), "the four sides, and the parts of the top and of the hem after the darts");
+    for (const session::EdgeLength& length : lengths) EXPECT((length.edge.op != into.id && length.edge.op != inside.id), "no leg of a dart, and no way in to one");
+    EXPECT((std::ranges::any_of(lengths, [&](const session::EdgeLength& l) { return l.edge == inside.after(rect.bottom()) && std::abs(l.length - 30.0) < 1e-9; })), "the hem after the foot of the dart inside is 30 cm");
+}
+
 TEST_CASE("what sets an edge's length: the last length given to it, else the shape; a later step takes it away")
 {
     Document doc;

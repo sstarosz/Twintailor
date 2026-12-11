@@ -34,6 +34,7 @@ TEST_CASE("documents round-trip through text")
     doc.add(half, AdjustPoint{.corner = rect.bottomRight(), .dx = 4_cm, .dy = 0_cm});
     const OpRef<AddPoint> point = doc.add(half, AddPoint{.at = {rect.bottom(), waist / 200}});
     const OpRef<Dart> dart = doc.add(half, Dart{.at = {rect.right(), waist / 8}, .measured = AddPoint::Measured::FromEnd, .width = 1.5_cm, .depth = ease, .legs = Dart::Legs::Convex, .bow = 0.4_cm});
+    const OpRef<Dart> inside = doc.add(half, Dart{.at = {rect.left(), 0.5}, .measured = AddPoint::Measured::Share, .width = 2_cm, .depth = 9_cm, .fromEdge = ease * 3, .tail = 5_cm, .lean = 12.0});
     OpRef<LineBetween> line = lineOnEdges(doc, half, EdgePoint{rect.left(), 0.5}, EdgePoint{rect.right(), 0.25});
     OpRef<Cut> cut = doc.add(half, Cut{.along = line.line(), .keep = Cut::Side::Right});
     OpRef<Mirror> fold = doc.add(half, Mirror{.across = cut.farPart(rect.left())});
@@ -62,6 +63,7 @@ TEST_CASE("documents round-trip through text")
     EXPECT((again.get(dart).measured == AddPoint::Measured::FromEnd && again.get(dart).legs == Dart::Legs::Convex && asNumber(again.get(dart).bow) == 0.4 &&
             !asNumber(again.get(dart).depth) && text.find(" Dart ") != std::string::npos),
            "a dart survives: where it is measured from, its kind of legs, its numbers and its formulas");
+    EXPECT((!asNumber(again.get(inside).fromEdge) && asNumber(again.get(inside).tail) == 5.0 && asNumber(again.get(inside).lean) == 12.0), "a dart inside the panel too: how far in from its edge, its tail and its lean");
     EXPECT((asNumber(again.get(scale).y) == 0.9 && !asNumber(again.get(scale).x) && toText(again).find(" Scale ") != std::string::npos),
            "a scale survives, its formula too");
     EXPECT((again.get(waist).name == "waist \"low\"" && again.get(half).angle == 30.0 && !again.enabled(curve)), "names, placement and switched-off steps survive");
@@ -645,6 +647,7 @@ end
 // A text of an earlier version as it is written today, but for its seams, whose lines are written anew (see
 // "a seam of version 2 opens as one whole edge to another").
 // A point of an earlier version is at a share of its edge with no offset: two more values, and how it is measured.
+// A dart written without how far in it is from its edge is on the edge, with the tail a new dart has: two more values.
 std::string today(std::string_view text) {
     std::string now = "twintailor 4";
     for (std::size_t at = text.find('\n'); at < text.size();) {
@@ -654,6 +657,10 @@ std::string today(std::string_view text) {
             line.replace(point, 14, " AddPoint 1 3 ");
             line.insert(line.rfind(" 1 e "), " n 0 n 0");
             line.replace(line.size() - 2, 2, " 1 0");
+        }
+        if (const std::size_t dart = line.find(" Dart 1 4 "); dart != std::string::npos) {
+            line.replace(dart, 10, " Dart 1 7 ");
+            line.insert(line.rfind(" 1 e "), " n 0 n 8 n 0");
         }
         now += line;
         at = end;
@@ -757,6 +764,7 @@ TEST_CASE("the kept pieces hold every operation, and open with their lengths")
                 if (const std::size_t kind = each.get(op).index(); std::find(kinds.begin(), kinds.end(), kind) == kinds.end()) kinds.push_back(kind);
     }
     EXPECT((kinds.size() == std::variant_size_v<OpData>), "the two files hold every operation there is");
+    EXPECT((asNumber(doc.get(OpRef<Dart>(OpId{44})).fromEdge) == 0.0), "a dart saved without how far in it is from its edge is on the edge");
 
     const PanelId half{5}, rest{14}, twin{16}, ring{18}, disc{20}, slice{22}, hem{24};
     const OpRef<Rect> body(OpId{6}), skirt(OpId{25});

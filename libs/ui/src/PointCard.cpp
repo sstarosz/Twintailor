@@ -96,7 +96,7 @@ PointCard::PointCard(QWidget* parent) : QFrame(parent) {
         connect(button, &QToolButton::clicked, this, [this, which] {
             if (what_) emit measureChosen(which);
             placeField()->setFocus();
-            placeField()->selectAll();
+            placeField()->selectNumber();
         });
         measures_[static_cast<std::size_t>(which)] = button;
         bar->addWidget(button);
@@ -166,7 +166,7 @@ void PointCard::open(const session::Outcome::PointField& what, const Shown& show
     show();
     raise();
     placeField()->setFocus();
-    placeField()->selectAll();
+    placeField()->selectNumber();
 }
 
 void PointCard::showNumbers(const Shown& shown) {

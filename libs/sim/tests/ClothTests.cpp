@@ -838,6 +838,46 @@ TEST_CASE("a dart whose legs are sewn to each other is drawn shut: straight, con
     }
 }
 
+TEST_CASE("a dart inside a panel whose legs are sewn to each other is drawn shut: straight, concave and convex ones")
+{
+    for (const Dart::Legs legs : {Dart::Legs::Straight, Dart::Legs::Concave, Dart::Legs::Convex}) {
+        // A shirt's back, 40 cm wide and 50 cm long, with a waist dart 3 cm wide in the middle of it: 14 cm up and 12 cm down.
+        Document doc;
+        const PanelId back = doc.add(Panel{.name = "back"});
+        const OpRef<Rect> rect = doc.add(back, Rect{.width = 40_cm, .height = 50_cm});
+        const OpRef<Dart> dart = doc.add(back, Dart{.at = {rect.bottom(), 20_cm}, .width = 3_cm, .depth = 14_cm, .legs = legs, .bow = 0.3_cm, .fromEdge = 22_cm, .tail = 12_cm});
+        doc.add(Seam{.a = {SeamStretch::whole({back, dart.firstTailLeg()}), SeamStretch::whole({back, dart.firstLeg()})},
+                     .b = {SeamStretch::whole({back, dart.secondTailLeg()}, false), SeamStretch::whole({back, dart.secondLeg()}, false)}});
+        // Tilted, so that its weight pulls it out of its own plane: a cloth that stays flat cannot close a dart without stretching.
+        doc.arrange(back, Arrangement{.placed = true, .at = {0, 100, 0}, .tilt = 60});
+        const Result shapes = evaluate(doc);
+        REQUIRE(shapes.ok());
+        const ClothMesh mesh = meshOf(doc, shapes, {.particleDistance = 1_cm});
+        Cloth cloth(mesh, arranged(doc, mesh));
+        cloth.pin(0, mesh.panels[0].along(rect.top())->points.front());
+        const auto widestGap = [&] {
+            double gap = 0.0;
+            for (const Stitch& s : mesh.stitches) gap = std::max(gap, length(cloth.positions()[s.panelA][s.pointA] - cloth.positions()[s.panelB][s.pointB]));
+            return gap;
+        };
+        EXPECT((mesh.stitches.size() >= 20), "the legs are stitched to each other from the tail to the tip");
+        EXPECT_NEAR(widestGap(), 3.0, "the stitches start as long as the dart is wide");
+        run(cloth, Body{}, 5.0);
+        // How much the cloth about the dart is stretched: within 8 cm of its middle line, away from the corner that carries the weight.
+        double stretch = 0.0;
+        for (const auto& t : mesh.panels[0].triangles)
+            for (int i = 0; i < 3; ++i) {
+                const Vec2 a = mesh.panels[0].points[t[i]], b = mesh.panels[0].points[t[(i + 1) % 3]];
+                if (std::abs(a.x - 20.0) > 8.0 || std::abs(b.x - 20.0) > 8.0) continue;
+                stretch = std::max(stretch, length(cloth.positions()[0][t[(i + 1) % 3]] - cloth.positions()[0][t[i]]) / std::hypot(b.x - a.x, b.y - a.y) - 1.0);
+            }
+        std::printf("      dart inside, legs %d: widest stitch %.3f cm, stretch about it %.1f%%\n", static_cast<int>(legs), widestGap(), 100 * stretch);
+        EXPECT((cloth.sound() && widestGap() < 0.1), "and end up closed");
+        EXPECT((!cloth.sewing() && cloth.openSeams().empty()), "no seam is left open");
+        EXPECT((stretch < 0.10), "and no edge about it is stretched by more than 10%");
+    }
+}
+
 TEST_CASE("a seam that cannot close is reported as left open, with how far apart it stayed")
 {
     // Two panels 20 cm apart, every particle pinned: their seam cannot close.

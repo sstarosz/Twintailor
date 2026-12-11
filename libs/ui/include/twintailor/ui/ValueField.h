@@ -48,6 +48,10 @@ public:
     // a pull sideways changes the number in it (a click places the cursor, as in any field), taking
     // the number that is typed in it now, if it is a plain number in the field's unit.
     void setDragWhileTyping(bool on) { dragWhileTyping_ = on; }
+    // Selects the number without its unit, so that what is typed next takes its place and the unit stays;
+    // all of the text when it is not a plain number in the field's unit. A click into the field, Tab and a
+    // double-click do this themselves.
+    void selectNumber();
 
 signals:
     // The user typed something different from what was shown.
@@ -59,6 +63,8 @@ protected:
     void mousePressEvent(QMouseEvent* event) override;
     void mouseMoveEvent(QMouseEvent* event) override;
     void mouseReleaseEvent(QMouseEvent* event) override;
+    void mouseDoubleClickEvent(QMouseEvent* event) override;
+    void paintEvent(QPaintEvent* event) override;
     void keyPressEvent(QKeyEvent* event) override;
     void focusInEvent(QFocusEvent* event) override;
     void focusOutEvent(QFocusEvent* event) override;
@@ -66,6 +72,8 @@ protected:
 private:
     void showCursor();
     std::optional<double> typedNumber() const;
+    QString unitWord() const;
+    int numberLength() const;
 
     Unit unit_;
     QString shown_;                 // the text as last shown, to tell whether anything was typed
@@ -80,6 +88,7 @@ private:
         double value = 0.0;  // the last value reported
     };
     std::optional<Drag> drag_;
+    bool clickedIn_ = false;  // pressed while another widget had the focus
 };
 
 } // namespace twintailor::ui

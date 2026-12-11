@@ -3,10 +3,12 @@
 #include <algorithm>
 #include <cmath>
 #include <optional>
+#include <variant>
 
 #include "Offering.h"
 #include "twintailor/core/Document.h"
 #include "twintailor/core/Evaluate.h"
+#include "twintailor/session/DrawingCommands.h"
 
 namespace twintailor::session {
 
@@ -15,13 +17,22 @@ std::expected<Added, std::string> AddLayer::apply(Document& doc, const Result&) 
     return addOffered(doc, panel, offer);
 }
 
-std::expected<Nothing, std::string> RemoveLayer::apply(Document& doc, const Result&) const {
+std::expected<Nothing, std::string> RemoveLayer::apply(Document& doc, const Result& before) const {
+    const bool dart = std::holds_alternative<Dart>(doc.get(layer));
     doc.remove(layer);
+    if (dart) unsewDart(doc, before, layer);
     return Nothing{};
 }
 
-std::expected<Nothing, std::string> SwitchLayer::apply(Document& doc, const Result&) const {
+std::expected<Nothing, std::string> SwitchLayer::apply(Document& doc, const Result& before) const {
+    const bool changes = doc.enabled(layer) != on;
     doc.setEnabled(layer, on);
+    // A dart's seams are switched with it: off, the seam of its legs goes and the seams over its edge sew the
+    // whole edge; on, they are as when it was put.
+    if (changes && std::holds_alternative<Dart>(doc.get(layer))) {
+        if (on) sewDart(doc, before, OpRef<Dart>(layer));
+        else unsewDart(doc, before, layer);
+    }
     return Nothing{};
 }
 
@@ -82,9 +93,13 @@ std::expected<Nothing, std::string> SetPleatKind::apply(Document& doc, const Res
 std::expected<Nothing, std::string> SetDartLegs::apply(Document& doc, const Result&) const {
     doc.set(layer, &Dart::legs, legs);
     const Dart& dart = doc.get(layer);
-    const std::optional<double> width = asNumber(dart.width), depth = asNumber(dart.depth), bow = asNumber(dart.bow);
-    if (legs == Dart::Legs::Concave && width && depth && bow)
-        if (const double most = std::floor(Dart::mostConcave(*width, *depth) * 100.0) / 100.0; *bow > most) doc.set(layer, &Dart::bow, Expr(most));
+    const std::optional<double> width = asNumber(dart.width), depth = asNumber(dart.depth), bow = asNumber(dart.bow), fromEdge = asNumber(dart.fromEdge), tail = asNumber(dart.tail);
+    if (legs == Dart::Legs::Concave && width && depth && bow) {
+        // A dart inside the panel has two tips: the legs to neither may cross.
+        double most = Dart::mostConcave(*width, *depth);
+        if (fromEdge && tail && *fromEdge > 0.0) most = std::min(most, Dart::mostConcave(*width, *tail));
+        if (most = std::floor(most * 100.0) / 100.0; *bow > most) doc.set(layer, &Dart::bow, Expr(most));
+    }
     return Nothing{};
 }
 

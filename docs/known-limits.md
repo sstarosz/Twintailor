@@ -304,12 +304,34 @@ What comes next is in the [roadmap](../ROADMAP.md).
 
 ## Darts
 
-- A dart is a V into an edge. A dart inside a panel (a diamond at the waist line of a shirt) cannot
-  be made yet.
-- A dart is square to its edge: it cannot lean, and its two legs are always the same length. Its tip
+- A dart inside a panel divides the edge it is measured from at its foot: the edge has a corner
+  there, its length is written in two parts, and a new seam over it is sewn along both parts (the
+  Sew tool with several edges). A seam that was there before the dart stays one seam.
+- A dart inside a panel is measured from one edge, chosen when it is made (the one it stands
+  most upright on, or for one drawn by hand the one it is most nearly square to). It cannot be
+  measured from a line, from a corner or from two edges at once. It leans up to 80 degrees from
+  square to that edge. Ctrl squares it, or leans it 45 degrees, only while it is drawn: its tip
+  dragged afterwards turns it freely.
+- Only the four corners of a dart inside a panel are checked against the outline: one whose legs
+  reach over an armhole, a line or another dart is not refused.
+- A corner of the mirrored image of a dart cannot be dragged; drag the dart on the drawn half.
+- The corners of a dart are not moved one by one: a drag of one changes the dart's numbers (its
+  depth, width, tail, lean), so the dart stays symmetric about its middle line. A dart with one leg
+  longer, or with its widest place off the middle, cannot be made yet.
+- A dart deleted or switched off in the layers leaves the seam over its edge as the two seams the
+  dart divided it into, side by side on the whole edge; they are not made one seam again. A dart
+  switched on again gets the seam of its legs anew, also where that seam had been deleted by hand.
+- The numbers of a dragged dart are whole millimetres; Ctrl, which snaps a dragged corner to the
+  grid, does not make them rounder than that.
+- A number pulled sideways in a field goes on past what the layer allows, and the layer then shows a
+  problem; it does not stop at the limit.
+- A Cut or a Split through a dart inside a panel is refused: neither piece could keep its part of
+  the dart. Keep the line clear of the dart.
+- A dart into an edge is square to its edge: it cannot lean, because its two legs would not be the
+  same length, and a real one that leans has its edge trued for that. Only a dart inside a panel leans. Its tip
   can be moved off by an Adjust point added in the layers by hand; the legs are then sewn at the same
   share of each.
-- The dart is cut out of the pattern. Its cloth is not kept folded inside the garment, as a sewn
+- The dart is cut out of the pattern, a dart inside a panel as a hole. Its cloth is not kept folded inside the garment, as a sewn
   dart's is, and there is no choice of which way it is pressed.
 - A dart's place is measured from the corner of its edge that was nearer when it was made. The card
   does not change that, or type the place: drag the tip, or type "From the start" in the Attribute

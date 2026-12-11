@@ -46,8 +46,9 @@ struct MoveCorners {
 };
 
 // Corners removed, of one panel or of several. A corner can only go with the
-// operation that made it, and only one added as a point is only that corner: any
-// other is part of a shape, and the command says which operation to change instead.
+// operation that made it, and only one added as a point is only that corner; a corner
+// of a dart takes the dart, with the seam of its legs. Any other is part of a shape,
+// and the command says which operation to change instead.
 struct DeleteCorners {
     static constexpr std::string_view logName = "DeleteCorners";
 

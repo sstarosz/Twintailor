@@ -187,7 +187,7 @@ void PleatsCard::open(const session::Outcome::PleatsField& what, const Shown& sh
     show();
     raise();
     count_->setFocus();
-    count_->selectAll();
+    count_->selectNumber();
 }
 
 void PleatsCard::dismiss() {

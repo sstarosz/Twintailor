@@ -308,9 +308,11 @@ private:
         // Its edges' lengths, each with the formula that sets it, if one does, and the parameters that read it.
         std::vector<session::EdgeLength> lengths;
         std::vector<session::LineLength> lineLengths;  // and those of its lines
-        // Its darts and their images, in table coordinates: the two ends of the opening and the tip.
+        // Its darts and their images, in table coordinates: the two ends of the opening and the tip; of a dart
+        // inside the panel the ends of its widest place, its tail and its foot on the edge too.
         struct DrawnDart {
             Vec2 start, tip, end;
+            std::optional<Vec2> tail{}, foot{};
             friend bool operator==(const DrawnDart&, const DrawnDart&) = default;
         };
         std::vector<DrawnDart> darts;
@@ -488,6 +490,9 @@ private:
     struct CardPlace {
         Vec2 by;           // on the table
         QPointF outward;   // on the screen
+        // What the card sets, the thing itself first (a dart's box, then those of the panel's other darts and
+        // of their images; a point), on the table as it was when the card opened. The card covers none of it.
+        std::vector<Bounds> clearOf{};
     };
     std::optional<CardPlace> pointCardPlace_;  // where the point was when its card opened
     DartCard* dartCard_ = nullptr;
@@ -522,7 +527,11 @@ private:
     // and how deep it is.
     void paintDarts(QPainter& painter) const;
     // A card put by `anchor` on the screen, a step `outward` from it, inside the table.
-    void placeBeside(QWidget& card, QPointF anchor, QPointF outward);
+    // Puts a card beside `anchor` on the screen, on the `outward` side, inside the view. Every card on the table
+    // is placed by this. `clearOf` is what the card sets, on the table, the thing itself first: where the view's
+    // border would push the card back over any of it, the card goes on the first other side of the first
+    // (right, left, below, above) where it covers none.
+    void placeBeside(QWidget& card, QPointF anchor, QPointF outward, std::span<const Bounds> clearOf = {});
     std::optional<PanelId> selected_;
     std::vector<session::PanelCorner> corners_;
     std::vector<PanelId> others_;  // selected with `selected_`: drawn as selected
@@ -605,6 +614,16 @@ private:
         Vec2 at;  // where it is on the table
     };
     std::optional<LineStart> lineFrom_;  // Line: the first end
+    // The Dart tool's press inside a panel, told on release: let go where it was pressed it is a click, and the
+    // dart has its usual size there; dragged, the dart is drawn from where it was pressed to the pointer.
+    struct DartDrawn {
+        PanelId panel;
+        Vec2 from;                // on the table
+        std::optional<Vec2> to;   // once the pointer has moved
+        bool snapping = false;    // Ctrl is down: square to its edge, or leaning 45 degrees
+        QPointF pressedOnScreen;
+    };
+    std::optional<DartDrawn> dartDrawn_;
 };
 
 } // namespace twintailor::ui

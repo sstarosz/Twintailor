@@ -7,6 +7,8 @@
 #include "twintailor/core/Document.h"
 #include "twintailor/core/Evaluate.h"
 #include "twintailor/core/Fields.h"
+#include "twintailor/session/DrawingCommands.h"
+#include "twintailor/session/LayerCommands.h"
 #include "Drags.h"
 #include "Symmetry.h"
 
@@ -64,19 +66,63 @@ Mover moverOf(const Document& doc, PanelId panel, const CornerRef& corner, bool 
 // A corner of a dart dragged changes the dart's own layer, so that it stays a dart: its tip, moved
 // in or out, makes it deeper or less deep, and moved along the edge takes the dart along it; an end
 // of its opening makes it wider or narrower about its middle. Not under a millimetre wide or deep,
-// and not nearer a corner of its edge than it has room for.
+// and not nearer a corner of its edge than it has room for. Its numbers are whole millimetres.
+// The tip of a dart inside the panel, taken more than 1 cm to the side of the dart's middle line,
+// turns the dart about its widest place, to lean as far as the tip was taken, to a tenth of a degree;
+// nearer the line than that it only makes the dart deeper or less deep.
 void moveDart(Document& doc, const Pattern& shape, const OpRef<Dart>& layer, const CornerRef& corner, Vec2 by) {
     const Dart dart = doc.get(layer);
     const std::optional<double> width = asNumber(dart.width), depth = asNumber(dart.depth), place = asNumber(dart.at.along);
     if (!width || !depth || !place || !shape.contains(layer.start()) || !shape.contains(layer.end())) return;
     const Vec2 along = normalized(shape.position(layer.end()) - shape.position(layer.start()));
     constexpr double least = 0.1;
-    if (!(corner == layer.tip())) {
-        const double wider = (corner == layer.end() ? 2.0 : -2.0) * dot(by, along);
-        doc.set(layer, &Dart::width, Expr(std::max(least, *width + wider)));
+    const auto tenth = [](double cm) { return std::round(cm * 10.0) / 10.0; };
+    if (const std::optional<double> fromEdge = asNumber(dart.fromEdge), tail = asNumber(dart.tail); fromEdge && tail && *fromEdge > 0.0) {
+        // Inside the panel: its tip goes where it is taken, which makes the dart deeper and leans it; its tail
+        // makes the tail longer along the dart's middle line; an end of its widest place makes it wider, and takes
+        // the widest place nearer the edge or further from it; the foot, moved along the edge, takes the dart along it.
+        if (!shape.contains(layer.foot()) || !shape.contains(layer.tip())) return;
+        const Vec2 widest = (shape.position(layer.start()) + shape.position(layer.end())) * 0.5, way = leftOf(along);
+        const Vec2 fromFoot = widest - shape.position(layer.foot());
+        if (length(fromFoot) < 1e-9) return;
+        const Vec2 inward = normalized(fromFoot), onward{inward.y, -inward.x};  // square to the edge, and along it
+        const std::optional<double> lean = asNumber(dart.lean);
+        const double upright = lean ? std::cos(radians(*lean)) : 1.0;
+        if (corner == layer.tip()) {
+            const Vec2 to = shape.position(layer.tip()) + by - widest;
+            if (!lean || std::abs(dot(by, along)) < 1.0) {
+                doc.set(layer, &Dart::depth, Expr(std::max(least, tenth(*depth + dot(by, way)))));
+                return;
+            }
+            doc.set(layer, &Dart::depth, Expr(std::max(least, tenth(length(to)))));
+            doc.set(layer, &Dart::lean, Expr(leanByHand(degrees(std::atan2(dot(to, onward), dot(to, inward))), false)));
+            return;
+        }
+        if (corner == layer.tail() || corner == layer.tailAgain()) {
+            doc.set(layer, &Dart::tail, Expr(std::clamp(tenth(*tail - dot(by, way)), least, std::max(least, std::floor((*fromEdge - least) / upright * 10.0) / 10.0))));
+            return;
+        }
+        const double in = dot(by, inward), ahead = dot(by, onward);
+        if (corner == layer.start() || corner == layer.end()) {
+            doc.set(layer, &Dart::width, Expr(std::max(least, tenth(*width + (corner == layer.end() ? 2.0 : -2.0) * dot(by, along)))));
+            doc.set(layer, &Dart::fromEdge, Expr(std::max(std::ceil((*tail * upright + least) * 10.0 - 1e-9) / 10.0, tenth(*fromEdge + in))));
+            return;
+        }
+        const EdgeRef after = layer.after(dart.at.edge);
+        const double whole = (shape.contains(dart.at.edge) ? shape.length(dart.at.edge) : 0.0) + (shape.contains(after) ? shape.length(after) : 0.0);
+        if (whole <= 2.0 * least) return;
+        const double fromStart = dart.measured == AddPoint::Measured::Share ? *place * whole : dart.measured == AddPoint::Measured::FromStart ? *place : whole - *place;
+        const double moved = std::clamp(fromStart + ahead, least, whole - least);
+        const double kept = dart.measured == AddPoint::Measured::Share ? moved / whole : dart.measured == AddPoint::Measured::FromStart ? moved : whole - moved;
+        if (corner == layer.foot() || corner == layer.footAgain()) doc.set(layer, &Dart::at, EdgePoint{dart.at.edge, Expr(kept)});
         return;
     }
-    doc.set(layer, &Dart::depth, Expr(std::max(least, *depth + dot(by, leftOf(along)))));
+    if (!(corner == layer.tip())) {
+        const double wider = (corner == layer.end() ? 2.0 : -2.0) * dot(by, along);
+        doc.set(layer, &Dart::width, Expr(std::max(least, tenth(*width + wider))));
+        return;
+    }
+    doc.set(layer, &Dart::depth, Expr(std::max(least, tenth(*depth + dot(by, leftOf(along))))));
     // The edge as it was before the dart: what is left of it on either side, and the opening.
     const EdgeRef after = layer.after(dart.at.edge);
     const double whole = (shape.contains(dart.at.edge) ? shape.length(dart.at.edge) : 0.0) + *width + (shape.contains(after) ? shape.length(after) : 0.0);
@@ -181,7 +227,7 @@ std::expected<Nothing, std::string> MoveCorners::apply(Document& doc, const Resu
     return Nothing{};
 }
 
-std::expected<Nothing, std::string> DeleteCorners::apply(Document& doc, const Result&) const {
+std::expected<Nothing, std::string> DeleteCorners::apply(Document& doc, const Result& before) const {
     std::vector<OpId> points;
     for (const auto& [panel, corner] : corners) {
         if (!doc.contains(panel)) continue;
@@ -192,12 +238,14 @@ std::expected<Nothing, std::string> DeleteCorners::apply(Document& doc, const Re
             if (std::ranges::contains(corners, PanelCorner{owner, corner})) continue;
             return std::unexpected("This corner comes from the panel " + doc.get(owner).name + ". Change that panel instead.");
         }
-        if (!std::holds_alternative<AddPoint>(doc.get(made)))
+        if (!std::holds_alternative<AddPoint>(doc.get(made)) && !std::holds_alternative<Dart>(doc.get(made)))
             return std::unexpected("This corner belongs to the " + layerName(made, doc) + " layer. Remove or change that layer instead.");
         if (!std::ranges::contains(points, made)) points.push_back(made);
     }
     if (points.empty()) return std::unexpected("There is no such corner to delete.");
-    for (const OpId point : points) doc.remove(point);
+    // A corner of a dart takes the whole dart, and the seam of its legs.
+    for (const OpId point : points)
+        if (const auto gone = RemoveLayer{point}.apply(doc, before); !gone) return std::unexpected(gone.error());
     return Nothing{};
 }
 
