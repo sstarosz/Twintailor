@@ -2079,19 +2079,24 @@ void TableView::paintDarts(QPainter& p) const {
             if (const QString leans = QString::fromStdString(formatValue(std::round(lean * 10.0) / 10.0, Unit::Angle)); std::abs(lean) >= 0.05)
                 words(leans, past);
         }
-    // A dart being drawn inside a panel, as it would be put: its two tips where it was pressed and where the
-    // pointer is, its widest place half way, and the line from its foot on the edge it would be measured from.
+    // A dart being drawn inside a panel, as it would be put: its widest place half way between where it was
+    // pressed and the pointer, leaning as far as it will (square to its edge unless it is drawn well off that),
+    // and the line from its foot on the edge it would be measured from.
     if (!dartDrawn_ || !dartDrawn_->to) return;
     const Vec2 from = dartDrawn_->from, to = *dartDrawn_->to;
     const Drawn* d = drawnOf(dartDrawn_->panel);
     const std::optional<session::DartFoot> under = d ? session::dartFootFor(d->pattern, from, to) : std::nullopt;
     if (!under || length(to - from) < 1.0) return;
-    const Vec2 widest = (from + to) * 0.5, way = normalized(to - from), across{-way.y, way.x};
+    const Vec2 widest = (from + to) * 0.5;
+    if (length(widest - under->foot.position) < 1e-6) return;
+    // The outline runs counter-clockwise: the edge runs on to the right of the way in.
+    const Vec2 in = normalized(widest - under->foot.position), ahead{in.y, -in.x};
+    const Vec2 way = in * std::cos(radians(under->lean)) + ahead * std::sin(radians(under->lean)), across{-way.y, way.x};
     p.setBrush(Qt::NoBrush);
     p.setPen(QPen(theme::quiet, 1.0, Qt::DotLine));
     p.drawLine(toScreen(under->foot.position), toScreen(widest));
     p.setPen(QPen(theme::formula, 1.5));
-    p.drawPolygon(QPolygonF({toScreen(from), toScreen(widest + across), toScreen(to), toScreen(widest - across)}));
+    p.drawPolygon(QPolygonF({toScreen(widest - way * under->tail), toScreen(widest + across), toScreen(widest + way * under->depth), toScreen(widest - across)}));
 }
 
 void TableView::placeNameCard() {

@@ -465,10 +465,10 @@ TEST_CASE("the Dart tool puts a diamond where the inside of a panel is clicked a
         const Outcome leaning = drawing.handle(other, AddDartOn{.panel = back, .at = {}, .inside = Vec2{10.0, 10.0}, .toward = Vec2{18.0, 22.0}});
         REQUIRE(leaning.setDart.has_value());
         const Dart& turned = other.document().get(leaning.setDart->layer);
-        EXPECT((asNumber(turned.lean) == 34.0 && asNumber(turned.fromEdge) == 16.0 && asNumber(turned.depth) == 7.2 && other.editor().shapes().ok()),
-               "drawn 8 cm across and 12 cm up it leans 34 degrees from square to the hem, towards the hem's end, 16 cm in and 7.2 cm deep");
+        EXPECT((asNumber(turned.lean) == 35.0 && asNumber(turned.fromEdge) == 16.0 && asNumber(turned.depth) == 7.2 && other.editor().shapes().ok()),
+               "drawn 8 cm across and 12 cm up, 34 degrees from square to the hem, it leans 35 degrees, towards the hem's end, 16 cm in and 7.2 cm deep");
         const Vec2 tip = other.editor().shapes()[back].position(leaning.setDart->layer.tip());
-        EXPECT((length(tip - Vec2{18.0, 22.0}) < 0.1), "its tip is where it was let go, to a millimetre");
+        EXPECT((length(tip - Vec2{18.0, 22.0}) < 0.3), "its tip is where it was let go, but for the step of its lean");
     }
     const Outcome clicked = drafting.handle(session, AddDartOn{.panel = back, .at = {}, .inside = Vec2{10.0, 20.0}});
     REQUIRE(clicked.setDart.has_value());
@@ -515,7 +515,7 @@ TEST_CASE("the Dart tool puts a diamond where the inside of a panel is clicked a
     EXPECT((length(at(dart.tip()) - Vec2{13.0, 35.0}) < 0.1 && asNumber(made().at.along) == 10.0), "the tip is where it was dragged to, to a millimetre, and the foot stays");
     EXPECT_NEAR(cross(at(dart.tail()) - Vec2{10.0, 24.0}, at(dart.tip()) - Vec2{10.0, 24.0}), 0.0, "the tail is on the same line, the other way");
     drag(drafting, session, MoveCorner{back, dart.tip(), {}, DragPhase::Begin}, -2.8, 1.0);
-    EXPECT((asNumber(made().lean) == 0.0), "the tip taken back to within 3 degrees of square to the hem: the dart is square to it");
+    EXPECT((asNumber(made().lean) == 0.0), "the tip taken back to within 15 degrees of square to the hem: the dart is square to it");
     EXPECT((session.editor().shapes().ok() && session.editor().shapes()[session.document().seams()[0]].sewn()), "it is still a dart, sewn shut");
 }
 

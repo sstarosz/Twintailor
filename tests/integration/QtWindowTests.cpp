@@ -8047,8 +8047,8 @@ TEST_CASE("the Dart tool draws a dart inside a panel from where it is pressed to
     settle(w);
     REQUIRE((w.doc().operations(back).size() == 3 && table->dartCard()->isVisible()));
     const OpRef<Dart> leaning(w.doc().operations(back).back());
-    EXPECT((asNumber(w.doc().get(leaning).lean) == 34.0 && w.window.session().editor().shapes().ok()), "drawn 8 cm across and 12 cm up, the dart leans 34 degrees from square to the hem");
-    EXPECT((table->dartCard()->leanField()->isVisible() && table->dartCard()->leanField()->text() == "34°"), "and its card has its lean, to correct it");
+    EXPECT((asNumber(w.doc().get(leaning).lean) == 35.0 && w.window.session().editor().shapes().ok()), "drawn 8 cm across and 12 cm up, the dart leans 35 degrees from square to the hem");
+    EXPECT((table->dartCard()->leanField()->isVisible() && table->dartCard()->leanField()->text() == "35°"), "and its card has its lean, to correct it");
     table->dartCard()->leanField()->setText("20°");
     EXPECT((asNumber(w.doc().get(leaning).lean) == 20.0), "what is typed there is taken at once");
 }

@@ -255,10 +255,12 @@ they are in `tests/integration/`.
   its unit on a click, Tab or a double-click, and is pulled sideways. A new
   `Unit` is added to the test "only a plain number in the field's own unit is
   dragged from what is typed".
-- **A layer that goes puts the seams back.** Removing a layer that divided an
-  edge (a dart, a point) puts the seams' ends back on the whole edge
-  (`RemoveLayer`), so a seam over the edge stays sewn; the test "a seam over
-  an edge stays sewn whatever is done with a dart in it" sweeps the cases.
+- **A dart's seams go and come with it.** Removing a dart or switching it off
+  takes the seam of its legs away and puts the ends of the seams over its edge
+  back on the whole edge (`unsewDart`); switching it on makes them as when it
+  was put (`sewDart`). A seam over the edge stays sewn through all of it; the
+  test "a seam over an edge stays sewn whatever is done with a dart in it"
+  sweeps the cases.
 
 ### Placing and the cloth
 

@@ -310,18 +310,21 @@ What comes next is in the [roadmap](../ROADMAP.md).
 - A dart inside a panel is measured from one edge, chosen when it is made (the one it stands
   most upright on, or for one drawn by hand the one it is most nearly square to). It cannot be
   measured from a line, from a corner or from two edges at once. It leans up to 80 degrees from
-  square to that edge, in whole degrees when it is drawn or its tip is dragged.
+  square to that edge; drawn or turned by hand it is square within 15 degrees of that and leans in
+  steps of 5 degrees past it (any lean can be typed).
 - Only the four corners of a dart inside a panel are checked against the outline: one whose legs
   reach over an armhole, a line or another dart is not refused.
 - A corner of the mirrored image of a dart cannot be dragged; drag the dart on the drawn half.
 - The corners of a dart are not moved one by one: a drag of one changes the dart's numbers (its
   depth, width, tail, lean), so the dart stays symmetric about its middle line. A dart with one leg
   longer, or with its widest place off the middle, cannot be made yet.
-- A dart switched off in the layers leaves its own seam, and the second half of a seam over its
-  edge, with a problem until it is switched on again. Deleting the dart does not: the seam over the
-  edge goes back onto the whole edge, as the two seams the dart divided it into.
-- The numbers of a dragged dart are whole millimetres and whole degrees; Ctrl, which snaps a dragged
-  corner to the grid, does not make them rounder than that.
+- A dart deleted or switched off in the layers leaves the seam over its edge as the two seams the
+  dart divided it into, side by side on the whole edge; they are not made one seam again. A dart
+  switched on again gets the seam of its legs anew, also where that seam had been deleted by hand.
+- The numbers of a dragged dart are whole millimetres; Ctrl, which snaps a dragged corner to the
+  grid, does not make them rounder than that.
+- A number pulled sideways in a field goes on past what the layer allows, and the layer then shows a
+  problem; it does not stop at the limit.
 - A Cut or a Split through a dart inside a panel is refused: neither piece could keep its part of
   the dart. Keep the line clear of the dart.
 - A dart into an edge is square to its edge: it cannot lean, because its two legs would not be the

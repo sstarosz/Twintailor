@@ -227,15 +227,17 @@ TEST_CASE("a dart put inside a panel is a diamond measured from the edge under i
         REQUIRE(up.has_value());
         EXPECT((up->foot.edge == body.bottom() && length(up->foot.position - Vec2{10.2, 0.0}) < 1e-6), "a dart drawn up the panel is measured from the hem, square under the middle of what was drawn");
         EXPECT((std::abs(up->fromEdge - 20.0) < 1e-9 && std::abs(up->depth - up->tail) < 1e-9 && std::abs(up->depth - std::hypot(0.4, 12.0) / 2.0) < 1e-9), "drawn from 14 cm to 26 cm over the hem its widest place is 20 cm in, half way, and its tips are half its length from there");
-        EXPECT((up->lean == 0.0), "drawn within 3 degrees of square to the hem it is square to it");
+        EXPECT((up->lean == 0.0), "drawn within 15 degrees of square to the hem it is square to it");
+        EXPECT((dartFootFor(plain, {10.0, 14.0}, Vec2{13.0, 26.0})->lean == 0.0 && dartFootFor(plain, {10.0, 14.0}, Vec2{13.5, 26.0})->lean == 15.0), "14 degrees off is square still, 16 degrees off leans 15");
+        EXPECT((leanByHand(-14.9) == 0.0 && leanByHand(22.4) == 20.0 && leanByHand(-23.0) == -25.0 && leanByHand(89.0) == 80.0), "a lean by hand goes in steps of 5 degrees, at most 80");
         const std::optional<DartFoot> across = dartFootFor(plain, {30.0, 25.0}, Vec2{36.0, 25.0});
         REQUIRE(across.has_value());
         EXPECT((across->foot.edge == body.right() && std::abs(across->fromEdge - 7.0) < 1e-9 && std::abs(across->depth - 3.0) < 1e-9 && across->lean == 0.0), "a dart drawn across the panel is measured from the side it runs to: from 10 cm to 4 cm from it, 7 cm in and 3 cm deep");
         const std::optional<DartFoot> leaning = dartFootFor(plain, {10.0, 10.0}, Vec2{18.0, 22.0});
         REQUIRE(leaning.has_value());
-        EXPECT((leaning->foot.edge == body.bottom() && leaning->lean == 34.0 && std::abs(leaning->fromEdge - 16.0) < 1e-9), "drawn 8 cm across and 12 cm up it leans 34 degrees towards the end of the hem, its widest place 16 cm in");
-        EXPECT((dartFootFor(plain, {18.0, 22.0}, Vec2{10.0, 10.0})->lean == 34.0), "drawn the other way, from its tip to its tail, it is the same dart");
-        EXPECT((dartFootFor(plain, {18.0, 10.0}, Vec2{10.0, 22.0})->lean == -34.0), "drawn up and towards the start of the hem it leans the other way");
+        EXPECT((leaning->foot.edge == body.bottom() && leaning->lean == 35.0 && std::abs(leaning->fromEdge - 16.0) < 1e-9), "drawn 8 cm across and 12 cm up it leans 34 degrees towards the end of the hem, its widest place 16 cm in");
+        EXPECT((dartFootFor(plain, {18.0, 22.0}, Vec2{10.0, 10.0})->lean == 35.0), "drawn the other way, from its tip to its tail, it is the same dart");
+        EXPECT((dartFootFor(plain, {18.0, 10.0}, Vec2{10.0, 22.0})->lean == -35.0), "drawn up and towards the start of the hem it leans the other way");
         const std::optional<DartFoot> short_ = dartFootFor(plain, {10.0, 20.0}, Vec2{10.5, 20.0});
         EXPECT((short_ && short_->foot.edge == body.bottom() && short_->depth == 10.0 && short_->tail == 8.0), "drawn under 1 cm long it is as one clicked");
     }
@@ -710,11 +712,11 @@ TEST_CASE("pleats are added along a straight edge, about one every 4 cm, each ha
 }
 
 
-TEST_CASE("a seam over an edge stays sewn whatever is done with a dart in it: put anywhere along it, a second one beside it, moved, made wider, deleted, inside the panel too; over the whole edge or a part of it")
+TEST_CASE("a seam over an edge stays sewn whatever is done with a dart in it: put anywhere along it, a second one beside it, moved, made wider, switched off, switched on again, deleted, inside the panel too; over the whole edge or a part of it")
 {
     for (const double along : {0.1, 0.3, 0.5, 0.75, 0.9})
         for (const bool mirrored : {false, true})
-            for (const int then : {0, 1, 2, 3, 5, 6, 7, 8}) {
+            for (const int then : {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11}) {
                 Document doc;
                 const PanelId back = doc.add(Panel{.name = "back"});
                 const OpRef<Rect> body = doc.add(back, Rect{.width = 40_cm, .height = 50_cm});
@@ -726,7 +728,7 @@ TEST_CASE("a seam over an edge stays sewn whatever is done with a dart in it: pu
                 else doc.add(Seam{.a = {SeamStretch{back, {body.bottom(), 0.2}, {body.bottom(), 0.8}}}, .b = {SeamStretch::whole({facing, strip.top()}, false)}});
                 doc.add(Seam::between({back, body.right()}, {facing, strip.right()}));
                 Editor editor(doc);
-                const auto added = editor.run(AddDart{back, {body.bottom(), Expr(along)}, then == 8 ? 15.0 : 0.0});
+                const auto added = editor.run(AddDart{back, {body.bottom(), Expr(along)}, then == 8 || then == 11 ? 15.0 : 0.0});
                 REQUIRE(added.has_value());
                 const OpRef<Dart> dart = added->dart;
                 const char* did = "put";
@@ -742,11 +744,30 @@ TEST_CASE("a seam over an edge stays sewn whatever is done with a dart in it: pu
                     did = "made wider";
                     REQUIRE(editor.run(SetField{OperationField{dart.id, FieldId{1}}, Expr(3.0)}).has_value());
                 }
+                const std::size_t sewn = editor.document().seams().size();
+                if (then == 4 || then >= 9) {
+                    did = then == 4 ? "switched off" : then == 9 ? "switched off and on again" : then == 10 ? "switched off, twice over" : "inside the panel, switched off and on again";
+                    REQUIRE(editor.run(SwitchLayer{dart.id, false}).has_value());
+                    EXPECT((editor.document().seams().size() < sewn), "switched off, the seam of its legs is gone with it");
+                    if (then == 10) REQUIRE(editor.run(SwitchLayer{dart.id, false}).has_value());
+                    if (then == 9 || then == 11) {
+                        REQUIRE(editor.run(SwitchLayer{dart.id, true}).has_value());
+                        EXPECT((editor.document().seams().size() == sewn), "switched on again it has as many seams as it had");
+                    }
+                }
                 if (then == 6) did = "over a seam along a part of the hem";
                 if (then == 8) did = "inside the panel, deleted";
                 if (then == 5 || then == 7 || then == 8) {
                     if (then != 8) did = then == 5 ? "deleted" : "over a seam along a part of the hem, deleted";
                     REQUIRE(editor.run(DeleteCorners{.corners = {{back, dart.tip()}}}).has_value());
+                }
+                if ((then == 4 || then == 5) && !mirrored) {
+                    double sewnOfTheHem = 0.0;
+                    for (const SeamId seam : editor.document().seams())
+                        for (const std::vector<SewnPart>* parts : {&editor.shapes()[seam].partsA, &editor.shapes()[seam].partsB})
+                            for (const SewnPart& part : *parts)
+                                if (part.edge == PanelEdge{back, body.bottom()}) sewnOfTheHem += part.length;
+                    EXPECT_NEAR(sewnOfTheHem, 38.0, "without the dart the seams sew the hem on either side of where its 2 cm opening was, each along what it sewed, not twice over");
                 }
                 INFO("a dart " << along << " along the hem" << (mirrored ? " of a mirrored panel, " : ", ") << did);
                 EXPECT((editor.shapes().ok()), "no layer has a problem");

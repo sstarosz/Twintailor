@@ -7,6 +7,7 @@
 #include "twintailor/core/Document.h"
 #include "twintailor/core/Evaluate.h"
 #include "twintailor/core/Fields.h"
+#include "twintailor/session/DrawingCommands.h"
 #include "twintailor/session/LayerCommands.h"
 #include "Drags.h"
 #include "Symmetry.h"
@@ -67,7 +68,7 @@ Mover moverOf(const Document& doc, PanelId panel, const CornerRef& corner, bool 
 // of its opening makes it wider or narrower about its middle. Not under a millimetre wide or deep,
 // and not nearer a corner of its edge than it has room for. Its numbers are whole millimetres.
 // The tip of a dart inside the panel, taken more than 1 cm to the side of the dart's middle line,
-// turns the dart about its widest place, to lean as far as the tip was taken, in whole degrees;
+// turns the dart about its widest place, to lean as far as the tip was taken, as leanByHand says;
 // nearer the line than that it only makes the dart deeper or less deep.
 void moveDart(Document& doc, const Pattern& shape, const OpRef<Dart>& layer, const CornerRef& corner, Vec2 by) {
     const Dart dart = doc.get(layer);
@@ -93,10 +94,8 @@ void moveDart(Document& doc, const Pattern& shape, const OpRef<Dart>& layer, con
                 doc.set(layer, &Dart::depth, Expr(std::max(least, tenth(*depth + dot(by, way)))));
                 return;
             }
-            // Within 3 degrees of square to the edge it is square to it.
-            const double turned = std::round(degrees(std::atan2(dot(to, onward), dot(to, inward))));
             doc.set(layer, &Dart::depth, Expr(std::max(least, tenth(length(to)))));
-            doc.set(layer, &Dart::lean, Expr(std::abs(turned) < 3.0 ? 0.0 : std::clamp(turned, -80.0, 80.0)));
+            doc.set(layer, &Dart::lean, Expr(leanByHand(degrees(std::atan2(dot(to, onward), dot(to, inward))))));
             return;
         }
         if (corner == layer.tail() || corner == layer.tailAgain()) {

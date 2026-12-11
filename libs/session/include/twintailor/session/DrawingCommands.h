@@ -122,6 +122,20 @@ struct AddDart {
 // centimetre) from the nearest corner or line end.
 using LineEnd = std::variant<CornerRef, EdgePoint, Vec2>;
 
+// The lean a dart gets that was drawn or turned by hand so many degrees from square to its edge: none within
+// 15 degrees of square, since a dart that leans is the rarer one and a hand is not that steady; past that in
+// steps of 5 degrees, at most 80. Any lean can be typed.
+double leanByHand(double degrees);
+
+// The seams a dart has, made for one that is in the document: its legs sewn to each other, on the drawn half
+// and on each image, and the seams over its edge on either side of it. AddDart does this, and so does a dart
+// switched on again in the layers. `before` has the panels without the dart.
+void sewDart(Document& doc, const Result& before, OpRef<Dart> dart);
+// And taken away, for a dart that was removed or switched off: the seam of its legs goes, and the seams' ends
+// on the part of its edge after it go back onto the whole edge, so that a seam over the edge stays sewn.
+// `before` has the panels with the dart.
+void unsewDart(Document& doc, const Result& before, OpId dart);
+
 // Where a dart inside a panel, clicked at `inside` (in the panel's own coordinates), is measured from: its foot,
 // the place of an edge square under it, and how far in it is from there. The edge is the one the dart stands
 // most upright on, along the cloth's grain (a hem before a sloping shoulder, a shoulder before a side seam); of
@@ -129,9 +143,8 @@ using LineEnd = std::variant<CornerRef, EdgePoint, Vec2>;
 // under.
 //
 // With `toward`, the dart was drawn by hand from `inside` to there: its two tips are at the two, its widest
-// place half way between them, and it leans as it was drawn, in whole degrees, from square to the edge it is
-// most nearly square to; drawn within 3 degrees of square it is square. Drawn under 1 cm long it is as one
-// clicked.
+// place half way between them, and it leans as it was drawn from square to the edge it is most nearly square
+// to, as far as leanByHand says. Drawn under 1 cm long it is as one clicked.
 struct DartFoot {
     OutlinePoint foot;
     double fromEdge = 0.0;  // cm, to its widest place
