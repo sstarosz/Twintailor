@@ -778,6 +778,82 @@ TEST_CASE("a dart that does not fit on its edge, or whose tip would be outside t
     EXPECT((back.contains(fold.image(curved.tip())) && back.contains(fold.image(curved.firstLeg()))), "and the mirrored half has the dart too");
 }
 
+TEST_CASE("a dart 14 cm in from a hem is a diamond inside the panel: a hole with two tips and four legs, measured from its foot on the hem; it stays 10 cm along when the hem grows")
+{
+    Document doc;
+    const Param width = doc.add(Parameter{.name = "width", .value = 40});
+    const PanelId panel = doc.add(Panel{.name = "back"});
+    const OpRef<Rect> rect = doc.add(panel, Rect{.width = width, .height = 30_cm});
+    // The bottom edge runs from the bottom-left corner (0, 0) to the bottom-right one.
+    const OpRef<Dart> dart = doc.add(panel, Dart{.at = {rect.bottom(), 10_cm}, .width = 3_cm, .depth = 12_cm, .fromEdge = 14_cm, .tail = 10_cm});
+    Result result = evaluate(doc);
+    REQUIRE(result.ok());
+    const Pattern* back = &result[panel];
+    EXPECT((back->vertices.size() == 11u && back->edges.size() == 11u), "seven more corners and seven more edges");
+    const auto at = [&](const CornerRef& corner, Vec2 place) { return length(back->position(corner) - place) < 1e-9; };
+    EXPECT((at(dart.start(), {8.5, 14.0}) && at(dart.end(), {11.5, 14.0})), "its widest place is 14 cm in from the hem, 3 cm wide about 10 cm along it");
+    EXPECT((at(dart.tip(), {10.0, 26.0})), "the tip is 12 cm further in");
+    EXPECT((at(dart.tail(), {10.0, 4.0}) && at(dart.tailAgain(), {10.0, 4.0})), "the tail 10 cm back towards the hem");
+    EXPECT((at(dart.foot(), {10.0, 0.0}) && at(dart.footAgain(), {10.0, 0.0})), "the foot on the hem under them");
+    EXPECT_NEAR((back->length(dart.firstLeg())), (std::hypot(1.5, 12.0)), "a leg runs from the widest place to the tip");
+    EXPECT_NEAR((back->length(dart.secondLeg())), (back->length(dart.firstLeg())), "the two legs are the same length");
+    EXPECT_NEAR((back->length(dart.firstTailLeg())), (std::hypot(1.5, 10.0)), "a tail leg from the tail to the widest place");
+    EXPECT_NEAR((back->length(dart.secondTailLeg())), (back->length(dart.firstTailLeg())), "the two tail legs are the same length");
+    EXPECT((back->edge(dart.wayIn()).seam && back->edge(dart.wayOut()).seam), "the way in and the way out are slits, not edges of the cloth");
+    EXPECT((!back->edge(dart.firstLeg()).seam && !back->edge(dart.firstTailLeg()).seam), "the legs are edges of the cloth");
+    EXPECT_NEAR((back->length(rect.bottom())), (10.0), "the hem before the foot keeps its name");
+    EXPECT_NEAR((back->length(dart.after(rect.bottom()))), (30.0), "the hem after it is the bottom's after-part");
+    EXPECT((!encloses(*back, {10.0, 14.0}) && !encloses(*back, {10.0, 20.0})), "the dart is a hole: no cloth inside it");
+    EXPECT((encloses(*back, {10.5, 2.0}) && encloses(*back, {13.0, 14.0}) && encloses(*back, {10.0, 28.0})), "and cloth all round it");
+    EXPECT((!encloses(*back, {9.35, 20.0}) && !encloses(*back, {10.65, 20.0})), "none 0.1 cm inside a straight leg");
+
+    doc.set(dart, &Dart::legs, Dart::Legs::Concave);
+    result = evaluate(doc);
+    REQUIRE(result.ok());
+    for (const EdgeRef& leg : {dart.firstLeg(), dart.secondLeg(), dart.firstTailLeg(), dart.secondTailLeg()}) EXPECT((result[panel].edge(leg).arc.has_value()), "concave, each of the four legs is an arc");
+    EXPECT((!encloses(result[panel], {10.0, 14.0}) && encloses(result[panel], {9.35, 20.0}) && encloses(result[panel], {10.65, 20.0})), "that bows into the dart: cloth where a straight leg had none");
+    doc.set(dart, &Dart::legs, Dart::Legs::Straight);
+
+    doc.set(width, Expr(48));
+    result = evaluate(doc);
+    REQUIRE(result.ok());
+    EXPECT_NEAR((result[panel].position(dart.tip()).x), (10.0), "wider, the dart is still 10 cm from the hem's start");
+    doc.set(dart, &Dart::measured, AddPoint::Measured::FromEnd);
+    EXPECT_NEAR((evaluate(doc)[panel].position(dart.tip()).x), (38.0), "measured from the end, 10 cm from the other corner");
+}
+
+TEST_CASE("a dart inside a panel whose tail would reach its edge, or that would reach out of the panel, is a problem that says what to do; a mirrored half has the dart too")
+{
+    Document doc;
+    const PanelId panel = doc.add(Panel{.name = "back"});
+    const OpRef<Rect> rect = doc.add(panel, Rect{.width = 20_cm, .height = 30_cm});
+    const OpRef<Dart> dart = doc.add(panel, Dart{.at = {rect.bottom(), 10_cm}, .width = 3_cm, .depth = 12_cm, .fromEdge = 14_cm, .tail = 14_cm});
+    Result result = evaluate(doc);
+    const auto says = [&](std::string_view words) { return std::ranges::any_of(result.errors, [&](const Error& error) { return error.message.find(words) != std::string::npos; }); };
+    EXPECT((result.failed(dart.id) && says("would reach the edge") && says("13.9 cm or less")), "a tail as long as the dart is far from the hem would reach it: it says how long the tail may be");
+    EXPECT((result[panel].edges.size() == 4u), "and the layer is left out");
+
+    doc.set(dart, &Dart::tail, Expr(10_cm));
+    doc.set(dart, &Dart::depth, Expr(17_cm));
+    result = evaluate(doc);
+    EXPECT((result.failed(dart.id) && says("reach out of the panel")), "17 cm deep from 14 cm in, in a panel 30 cm tall, the tip would be outside");
+    doc.set(dart, &Dart::depth, Expr(12_cm));
+    doc.set(dart, &Dart::legs, Dart::Legs::Concave);
+    doc.set(dart, &Dart::bow, Expr(1_cm));
+    result = evaluate(doc);
+    EXPECT((result.failed(dart.id) && says("cross each other")), "concave legs that bow 1 cm in a dart 3 cm wide would cross each other");
+    doc.set(dart, &Dart::legs, Dart::Legs::Straight);
+
+    const OpRef<Mirror> fold = doc.add(panel, Mirror{.across = rect.left()});
+    result = evaluate(doc);
+    REQUIRE(result.ok());
+    const Pattern& back = result[panel];
+    EXPECT((back.contains(fold.image(dart.tip())) && back.contains(fold.image(dart.firstTailLeg()))), "the mirrored half has the dart too");
+    EXPECT((length(back.position(fold.image(dart.tail())) - Vec2{-10.0, 4.0}) < 1e-9), "its tail 10 cm on the other side of the fold");
+    EXPECT((back.edge(fold.image(dart.wayIn())).seam), "with slits of its own");
+    EXPECT((!encloses(back, {-10.0, 14.0}) && !encloses(back, {10.0, 14.0}) && encloses(back, {0.0, 14.0})), "both darts are holes, with cloth between them");
+}
+
 TEST_CASE("a point 5 cm from the start of a free curve has 5 cm of the curve before it")
 {
     Document doc;

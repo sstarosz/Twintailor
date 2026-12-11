@@ -457,9 +457,16 @@ struct Crease {
 // and the legs and the three corners have names of their own, so that the legs can be sewn to each
 // other and a later layer can move the tip.
 //
+// With `fromEdge` above 0 the dart is inside the panel, a diamond (a back waist dart of a shirt): its
+// widest place is that far in from the edge, square to it, and it has a second tip, the tail, `tail`
+// from the widest place towards the edge. Its four legs are a hole in the cloth; the outline goes in
+// to it and out again from the foot, the place on the edge the dart is measured from, by two slits
+// that are not edges of the cloth (Edge::seam).
+//
 //   OpRef<Dart> dart = doc.add(back, Dart{.at = {body.top(), 9_cm}, .width = 2.5_cm, .depth = 12_cm});
 //   doc.add(Seam::between(back, dart.firstLeg(), back, dart.secondLeg()));
 //   doc.add(front, Dart{.at = {body.top(), 0.5}, .measured = AddPoint::Measured::Share, .legs = Dart::Legs::Convex});
+//   OpRef<Dart> waist = doc.add(back, Dart{.at = {body.bottom(), 10_cm}, .depth = 14_cm, .fromEdge = 24_cm, .tail = 12_cm});
 struct Dart {
     enum class Legs : uint8_t { Straight, Concave, Convex };
 
@@ -469,6 +476,8 @@ struct Dart {
     Expr depth = 10_cm;
     Legs legs = Legs::Straight;
     Expr bow = 0.2_cm;  // how far the middle of a concave or convex leg is from the straight line; a straight leg has none
+    Expr fromEdge = 0_cm;  // how far in from the edge the widest place is; 0: on the edge, a V
+    Expr tail = 8_cm;      // a dart inside the panel: how far its second tip is from the widest place, towards the edge
 
     // The most a concave leg of a dart so wide and so deep can bow: bowed more, the two legs would cross
     // each other before the tip. They meet there along the dart's middle line.
@@ -477,8 +486,9 @@ struct Dart {
         return leg / 2.0 * std::tan(std::atan2(width / 2.0, depth) / 2.0);
     }
 
-    enum class Corner : uint16_t { Start, Tip, End };
-    enum class Edge : uint16_t { FirstLeg, SecondLeg };
+    // The corners and edges after End and SecondLeg are those of a dart inside the panel alone.
+    enum class Corner : uint16_t { Start, Tip, End, Foot, Tail, TailAgain, FootAgain };
+    enum class Edge : uint16_t { FirstLeg, SecondLeg, FirstTailLeg, SecondTailLeg, WayIn, WayOut };
 
     struct Names {
         OpId id;
@@ -488,6 +498,16 @@ struct Dart {
         EdgeRef firstLeg() const { return edgeOf(id, Edge::FirstLeg); }    // from start to the tip
         EdgeRef secondLeg() const { return edgeOf(id, Edge::SecondLeg); }  // from the tip to end
         EdgeRef after(EdgeRef original) const { return passedThrough(std::move(original), id); }
+        // Of a dart inside the panel. The outline comes along the edge to the foot, goes in to the tail,
+        // round the dart by the first tail leg, the two legs and the second tail leg, and out again.
+        CornerRef foot() const { return cornerOf(id, Corner::Foot); }  // on the edge, where the dart is measured from
+        CornerRef tail() const { return cornerOf(id, Corner::Tail); }  // the second tip
+        CornerRef tailAgain() const { return cornerOf(id, Corner::TailAgain); }  // the same places, on the way out
+        CornerRef footAgain() const { return cornerOf(id, Corner::FootAgain); }
+        EdgeRef firstTailLeg() const { return edgeOf(id, Edge::FirstTailLeg); }    // from the tail to start
+        EdgeRef secondTailLeg() const { return edgeOf(id, Edge::SecondTailLeg); }  // from end to the tail
+        EdgeRef wayIn() const { return edgeOf(id, Edge::WayIn); }                  // the slit from the foot to the tail
+        EdgeRef wayOut() const { return edgeOf(id, Edge::WayOut); }                // and back
     };
 };
 

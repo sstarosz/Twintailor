@@ -247,6 +247,40 @@ Problem dart(Pattern& pattern, const EdgeRef& edge, double from, double to, doub
     return std::nullopt;
 }
 
+Problem dartInside(Pattern& pattern, const EdgeRef& edge, double at, double fromEdge, double width, double depth, double tail, double bulge, const InnerDartNames& names) {
+    const auto found = std::ranges::find(pattern.edges, edge, &Edge::name);
+    if (found == pattern.edges.end()) return "the edge to measure a dart from does not exist; an earlier operation may have removed it";
+    const auto index = static_cast<std::size_t>(found - pattern.edges.begin());
+    // Which way the edge runs at the foot, from a little before it to a little after.
+    const double near = 1e-4;
+    const Vec2 along = pointAt(pattern, *found, std::min(at + near, 1.0)) - pointAt(pattern, *found, std::max(at - near, 0.0));
+    if (length(along) < 1e-12) return "the edge to measure a dart from has no length";
+    const Vec2 ahead = normalized(along), in = leftOf(ahead);  // the outline runs counter-clockwise: the cloth is on the left
+    const Vec2 on = pointAt(pattern, *found, at), widest = on + in * fromEdge;
+    const Vec2 start = widest - ahead * (width / 2.0), end = widest + ahead * (width / 2.0), tip = widest + in * depth, back = widest - in * tail;
+    for (const Vec2 corner : {start, end, tip, back})
+        if (!encloses(pattern, corner)) return "the dart would reach out of the panel; make it smaller, or move it further in";
+
+    const std::size_t corners = pattern.vertices.size();
+    const uint32_t foot = splitAt(pattern, Place{index, at}, names.foot);
+    if (pattern.vertices.size() == corners) return "the dart would be measured from a corner that is already there; put it further along the edge";
+    const auto first = static_cast<uint32_t>(pattern.vertices.size());
+    pattern.vertices.insert(pattern.vertices.end(), {{names.tail, back}, {names.start, start}, {names.tip, tip}, {names.end, end}, {names.tailAgain, back}, {names.footAgain, on}});
+    const uint32_t tailAt = first, startAt = first + 1, tipAt = first + 2, endAt = first + 3, tailAgain = first + 4, footAgain = first + 5;
+    std::array<Edge, 6> round{Edge{.name = names.wayIn, .start = foot, .end = tailAt, .seam = true},
+                              Edge{.name = names.firstTailLeg, .start = tailAt, .end = startAt},
+                              Edge{.name = names.firstLeg, .start = startAt, .end = tipAt},
+                              Edge{.name = names.secondLeg, .start = tipAt, .end = endAt},
+                              Edge{.name = names.secondTailLeg, .start = endAt, .end = tailAgain},
+                              Edge{.name = names.wayOut, .start = tailAgain, .end = footAgain, .seam = true}};
+    if (std::abs(bulge) > tolerance)
+        for (std::size_t leg = 1; leg <= 4; ++leg) round[leg].arc = arcFromBulge(pattern.vertices[round[leg].start].position, pattern.vertices[round[leg].end].position, bulge);
+    pattern.edges[index + 1].start = footAgain;
+    pattern.edges[index + 1].name = names.after;
+    pattern.edges.insert(pattern.edges.begin() + static_cast<std::ptrdiff_t>(index) + 1, round.begin(), round.end());
+    return std::nullopt;
+}
+
 void followCorners(Pattern& pattern) {
     // In the order they were made: a point may hang on an earlier one.
     for (InnerPoint& point : pattern.points)

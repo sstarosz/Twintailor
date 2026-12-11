@@ -112,6 +112,8 @@ template <class Visit> std::string_view describe(Dart& op, Visit visit) {
     visit("Width", op.width, Limits::moreThan(0.0), Unit::Length);
     visit("Depth", op.depth, Limits::moreThan(0.0), Unit::Length);
     visit("Bow", op.bow, Limits::between(0.0, 1000.0), Unit::Length);
+    visit("From edge", op.fromEdge, Limits::between(0.0, 1000.0), Unit::Length);
+    visit("Tail", op.tail, Limits::moreThan(0.0), Unit::Length);
     return "Dart";
 }
 
@@ -151,7 +153,9 @@ std::string_view edgeRoleName(const OpData& operation, uint16_t role) {
     if (std::holds_alternative<RingSector>(operation) && role < ring.size()) return ring[role];
     if (std::holds_alternative<Circle>(operation) && role < circle.size()) return circle[role];
     if (std::holds_alternative<Cut>(operation)) return "cut edge";
-    if (std::holds_alternative<Dart>(operation)) return role == std::to_underlying(Dart::Edge::FirstLeg) ? "first leg of the dart" : "second leg of the dart";
+    static constexpr auto dart = std::to_array<std::string_view>(
+        {"first leg of the dart", "second leg of the dart", "first tail leg of the dart", "second tail leg of the dart", "way in to the dart", "way out of the dart"});
+    if (std::holds_alternative<Dart>(operation) && role < dart.size()) return dart[role];
     return "edge";
 }
 
@@ -163,7 +167,7 @@ std::string_view cornerRoleName(const OpData& operation, uint16_t role) {
     static constexpr auto circle = std::to_array<std::string_view>({"start corner", "end corner", "centre"});
     static constexpr auto cut = std::to_array<std::string_view>({"cut start corner", "cut end corner"});
     static constexpr auto line = std::to_array<std::string_view>({"line start", "line end"});
-    static constexpr auto dart = std::to_array<std::string_view>({"start of the dart", "tip of the dart", "end of the dart"});
+    static constexpr auto dart = std::to_array<std::string_view>({"start of the dart", "tip of the dart", "end of the dart", "foot of the dart", "tail of the dart", "tail of the dart", "foot of the dart"});
     if (std::holds_alternative<Dart>(operation) && role < dart.size()) return dart[role];
     if (std::holds_alternative<Rect>(operation) && role < rect.size()) return rect[role];
     if (std::holds_alternative<RingSector>(operation) && role < ring.size()) return ring[role];

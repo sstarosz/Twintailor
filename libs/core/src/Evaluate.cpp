@@ -668,6 +668,31 @@ private:
         // Where the middle of the opening is, and how long the edge is, in cm along it.
         const double length = pattern.length(dart.at.edge);
         const double middle = dart.measured == AddPoint::Measured::Share ? value[0] * length : dart.measured == AddPoint::Measured::FromStart ? value[0] : length - value[0];
+        const double bow = dart.legs == Dart::Legs::Straight ? 0.0 : dart.legs == Dart::Legs::Concave ? value[3] : -value[3];
+        const OpRef<Dart> names(op);
+        const Edge& edge = pattern.edge(dart.at.edge);
+        if (const double fromEdge = value[4], tail = value[5]; fromEdge > 1e-6) {
+            // Inside the panel: a diamond, measured from its foot on the edge.
+            if (middle < 1e-6 || middle > length - 1e-6) {
+                error(op, std::format("the dart is measured from a place that is not on its edge, which is {:g} cm long; put it between the edge's corners", length));
+                return;
+            }
+            if (tail > fromEdge - 0.1 + 1e-9) {
+                error(op, std::format("the tail of the dart, {:g} cm, would reach the edge it is {:g} cm from: make the tail {:g} cm or less, or the dart further from the edge", tail, fromEdge,
+                                      std::max(0.0, fromEdge - 0.1)));
+                return;
+            }
+            if (const double most = std::min(Dart::mostConcave(value[1], value[2]), Dart::mostConcave(value[1], tail)); dart.legs == Dart::Legs::Concave && value[3] > most + 1e-9) {
+                error(op, std::format("concave legs that bow {:g} cm would cross each other before a tip: make the bow {:.2f} cm or less, or the dart wider", value[3], std::floor(most * 100.0) / 100.0));
+                return;
+            }
+            attempt(pattern, op, [&](Pattern& changed) {
+                return outline::dartInside(changed, dart.at.edge, outline::alongAt(pattern, edge, middle), fromEdge, value[1], value[2], tail, bow,
+                                           {names.start(), names.tip(), names.end(), names.foot(), names.tail(), names.tailAgain(), names.footAgain(), names.firstLeg(), names.secondLeg(),
+                                            names.firstTailLeg(), names.secondTailLeg(), names.wayIn(), names.wayOut(), names.after(dart.at.edge)});
+            });
+            return;
+        }
         const double from = middle - value[1] / 2.0, to = middle + value[1] / 2.0;
         if (from < 1e-6 || to > length - 1e-6) {
             error(op, std::format("the dart, {:g} cm wide, does not fit on its edge there: it has {:g} cm of room; make it narrower, or move it away from the corner", value[1],
@@ -678,9 +703,6 @@ private:
             error(op, std::format("concave legs that bow {:g} cm would cross each other before the tip: make the bow {:.2f} cm or less, or the dart wider", value[3], std::floor(most * 100.0) / 100.0));
             return;
         }
-        const double bow = dart.legs == Dart::Legs::Straight ? 0.0 : dart.legs == Dart::Legs::Concave ? value[3] : -value[3];
-        const OpRef<Dart> names(op);
-        const Edge& edge = pattern.edge(dart.at.edge);
         attempt(pattern, op, [&](Pattern& changed) {
             return outline::dart(changed, dart.at.edge, outline::alongAt(pattern, edge, from), outline::alongAt(pattern, edge, to), value[2], bow,
                                  {names.start(), names.tip(), names.end(), names.firstLeg(), names.secondLeg(), names.after(dart.at.edge)});

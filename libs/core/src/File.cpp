@@ -655,7 +655,9 @@ private:
         const bool pleatsWithoutStitching = std::holds_alternative<Pleats>(*data) && formulas + 1 == fields(*data).size();
         // A point saved without an offset is on its edge.
         const bool pointWithoutOffset = std::holds_alternative<AddPoint>(*data) && formulas + 2 == fields(*data).size();
-        if (formulas != fields(*data).size() && !creaseWithoutOpening && !pleatsWithoutStitching && !pointWithoutOffset) throw Problem{std::format("a {} has a different number of values", type)};
+        // A dart saved without how far in it is from its edge is on the edge.
+        const bool dartOnItsEdge = std::holds_alternative<Dart>(*data) && formulas + 2 == fields(*data).size();
+        if (formulas != fields(*data).size() && !creaseWithoutOpening && !pleatsWithoutStitching && !pointWithoutOffset && !dartOnItsEdge) throw Problem{std::format("a {} has a different number of values", type)};
         for (std::size_t i = 0; i < formulas; ++i) *fieldAt(*data, i) = readExpr(words);
         if (pleatsWithoutStitching) std::get<Pleats>(*data).stitchedDown = std::get<Pleats>(*data).hipDown;
         const std::size_t slots = words.count();
