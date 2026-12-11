@@ -1268,6 +1268,54 @@ TEST_CASE("a strip pleated with no hip line, sewn to a band held still, hangs wi
     EXPECT((crossings(mesh, cloth.positions()) <= 8), "with next to no cloth through cloth");
 }
 
+// #319
+TEST_CASE("a hand pulling a pleat's fold sideways by 2 cm parts it from the cloth it lies on, and let go it shuts again within 2 seconds")
+{
+    Document doc;
+    const PanelId band = doc.add(Panel{.name = "band"});
+    const OpRef<Rect> bandRect = doc.add(band, Rect{.width = 24_cm, .height = 3_cm});
+    doc.arrange(band, Arrangement{.placed = true, .at = {0, 150, 0}});
+    const PanelId strip = doc.add(Panel{.name = "strip"});
+    const OpRef<Rect> rect = doc.add(strip, Rect{.width = 24_cm, .height = 30_cm});
+    doc.add(strip, Pleats{.edge = rect.top(), .count = 4, .depth = 3_cm});
+    doc.arrange(strip, Arrangement{.placed = true, .at = {0, 133.5, 0}});
+    doc.add(Seam::between({band, bandRect.bottom()}, {strip, rect.top()}));
+    const Result shapes = evaluate(doc);
+    const ClothMesh mesh = meshOf(doc, shapes, {.particleDistance = 2_cm});
+    Cloth cloth(mesh, arranged(doc, mesh));
+    const uint32_t bandAt = static_cast<uint32_t>(mesh.find(band) - mesh.panels.data()), stripAt = static_cast<uint32_t>(mesh.find(strip) - mesh.panels.data());
+    for (uint32_t point = 0; point < mesh.panels[bandAt].points.size(); ++point) cloth.pin(bandAt, point);
+    Body nothing;
+    nothing.floor = noGround;
+    run(cloth, nothing, 4.0);
+    // The second pleat's fold half way down, the inner fold beside it, and the line the fold is laid on, at that height.
+    const PanelMesh& flat = mesh.panels[stripAt];
+    const PleatLines lines = linesOf(shapes[strip].pleats[1]);
+    const auto nearestTo = [&](Vec2 place) {
+        uint32_t best = 0;
+        for (uint32_t i = 0; i < flat.points.size(); ++i)
+            if (length(flat.points[i] - place) < length(flat.points[best] - place)) best = i;
+        return best;
+    };
+    const uint32_t fold = nearestTo({lines.fold[0].x, 15.0});
+    const uint32_t inner = nearestTo({lines.inner[0].x, flat.points[fold].y}), laidOn = nearestTo({lines.laidOn[0].x, flat.points[fold].y});
+    const auto open = [&] { return length(cloth.positions()[stripAt][fold] - cloth.positions()[stripAt][laidOn]); };
+    const double hanging = open();
+    // Towards the inner fold, back over its pleat: the other way the strip, which hangs free, follows the hand whole.
+    const Vec3 from = cloth.positions()[stripAt][fold];
+    const double away = from.x >= cloth.positions()[stripAt][inner].x ? -1.0 : 1.0;
+    cloth.hold(stripAt, fold, from + Vec3{2.0 * away, 0, 0});
+    run(cloth, nothing, 1.0);
+    const double pulled = open();
+    cloth.letGo();
+    run(cloth, nothing, 2.0);
+    const double after = open();
+    std::printf("      the fold lies %.2f cm from the line it is laid on; pulled 2 cm, %.2f cm; 2 s after it is let go, %.2f cm; a layer is %.2f cm from the next\n", hanging, pulled, after,
+                flat.layerGap);
+    EXPECT((pulled > hanging + flat.layerGap), "pulled, the fold parts from the line it is laid on by more than a layer: the layers are cloth of their own and slide, not held to the face");
+    EXPECT((after < hanging + 0.5 * flat.layerGap), "let go, it shuts again within 2 seconds");
+}
+
 TEST_CASE("a strip whose pleats have a hip line, sewn to a band held still, hangs with its pleats stitched shut from the band to the hip line and folded under it")
 {
     // 24 cm at the band with four pleats 3 cm deep, so 48 cm of cloth; 8 cm down it is 36 cm wide.

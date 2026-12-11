@@ -113,7 +113,7 @@ Pattern placedOnTable(const Pattern& own, double angle, Vec2 place) {
     }
     for (SymmetryAxis& axis : pattern.axes) axis.start = moved(axis.start), axis.end = moved(axis.end);
     for (Pleat& pleat : pattern.pleats)
-        pleat.start = moved(pleat.start), pleat.end = moved(pleat.end), pleat.hipStart = moved(pleat.hipStart), pleat.hipEnd = moved(pleat.hipEnd), pleat.farStart = moved(pleat.farStart), pleat.farEnd = moved(pleat.farEnd), pleat.farMiddle = moved(pleat.farMiddle);
+        pleat.start = moved(pleat.start), pleat.end = moved(pleat.end), pleat.hipStart = moved(pleat.hipStart), pleat.hipEnd = moved(pleat.hipEnd), pleat.farStart = moved(pleat.farStart), pleat.farEnd = moved(pleat.farEnd), pleat.farMiddle = moved(pleat.farMiddle), pleat.centre = pleat.centre ? std::optional<Vec2>(moved(*pleat.centre)) : std::nullopt;
     return pattern;
 }
 
@@ -1058,7 +1058,8 @@ std::optional<TableView::Offer> TableView::offerAt(QPointF screen) const {
         for (const Drawn& d : drawn_)
             for (const Edge& edge : d.pattern.edges) {
                 if (edge.seam) continue;                                         // a ring's closing slit is not an edge of the cloth
-                if ((tool_ == Tool::Mirror || tool_ == Tool::Pleats) && (edge.arc || edge.cubic)) continue;  // a mirror and pleats need a straight edge
+                if (tool_ == Tool::Mirror && (edge.arc || edge.cubic)) continue;  // a mirror needs a straight edge
+                if (tool_ == Tool::Pleats && edge.cubic) continue;                // pleats a straight edge or an arc
                 if (sewFrom_ && sewFrom_->panel == d.panel && sewFrom_->from.edge == edge.name && wholeEdge(*sewFrom_)) continue;
                 if (const double off = pixelsFrom(screen, edgePoints(d.pattern, edge)); off < nearest) {
                     nearest = off;
@@ -1907,6 +1908,7 @@ void TableView::openPleats(const session::Outcome::PleatsField& what, PleatsCard
         const QPointF runs = toScreen(d->pattern.vertices[edge.end].position) - toScreen(d->pattern.vertices[edge.start].position);
         shown.towardsEnd = arrowFor(runs);
         shown.towardsStart = arrowFor(-runs);
+        shown.hipLine = !edge.arc;
     }
     pleatsCard_->open(what, shown);
     placePleatsCard();

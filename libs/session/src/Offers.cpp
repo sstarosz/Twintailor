@@ -25,7 +25,7 @@ constexpr std::array<Offered, 17> everything{{
     {Offer::AddPoint, "Add point", "a new corner on an edge (easier with the Point tool)", false},
     {Offer::Scale, "Scale", "bigger or smaller along x and y (easier with the scale gizmo, R)", false},
     {Offer::SetLength, "Set length", "give one edge its own length, such as a trousers' waist and ankle", false},
-    {Offer::Pleats, "Pleats", "fold cloth along a straight edge (easier with the Pleats tool)", false},
+    {Offer::Pleats, "Pleats", "fold cloth along a straight edge or a ring's inner edge (easier with the Pleats tool)", false},
     {Offer::Crease, "Crease", "fold cloth along a line, as pressed (easier with the Crease tool)", false},
     {Offer::Dart, "Dart", "a V into an edge, or with From edge a dart inside the panel (easier with the Dart tool, which sews it shut)", false},
 }};

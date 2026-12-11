@@ -113,6 +113,9 @@ struct SymmetryAxis {
 // (`lines`, at the start, halfway and at the end), none for a pleat wholly on the
 // other: the pieces fold as the whole did, and sewn together along the cut they
 // are the whole.
+//
+// A pleat on an arc fans out: its lines run along the radii from `centre`, the arc's
+// centre, so it is deeper the further from the edge. It has no hip line.
 struct Pleat {
     Vec2 start;
     Vec2 end;
@@ -125,6 +128,7 @@ struct Pleat {
     OpId layer{};  // the Pleats layer that made it
     std::array<bool, 3> lines{true, true, true};
     double stitchedDown = 0.0;
+    std::optional<Vec2> centre{};  // of the arc a pleat that fans out is on
     friend bool operator==(const Pleat&, const Pleat&) = default;
 };
 

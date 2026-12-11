@@ -118,3 +118,4 @@ Write "reason not recorded" rather than guessing one.
 | 0090 | [A corner on the mirror line moves only along it](0090-a-corner-on-the-mirror-line-moves-only-along-it.md) | 11 December 2026 |
 | 0091 | [A dart is one layer, cut out of its edge and sewn shut](0091-a-dart-is-one-layer.md) | 11 December 2026 |
 | 0092 | [A dart inside a panel is the same layer, a hole the outline goes in to by a slit](0092-a-dart-inside-a-panel.md) | 11 December 2026 |
+| 0093 | [Pleats on an arc fan out along its radii](0093-pleats-on-an-arc-fan-out.md) | 11 December 2026 |

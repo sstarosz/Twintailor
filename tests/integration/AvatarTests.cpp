@@ -701,6 +701,41 @@ TEST_CASE("the pleated skirt sample with its pleats not stitched sews shut on th
     EXPECT(worstStretch(mesh, cloth.positions()) < 0.4, "and nothing is stretched as cloth pushed out of the body is");
 }
 
+// #322
+TEST_CASE("the flared pleated skirt sample sews shut on the avatar and flares: its pleats fan out, the hem is wider round than the hips, and it comes to rest")
+{
+    const Document doc = session::samples()[12].build();
+    const Result shapes = evaluate(doc);
+    REQUIRE(shapes.ok());
+    const ClothMesh mesh = meshOf(doc, shapes);
+    const Placement start = arranged(doc, mesh);
+    Cloth cloth(mesh, start);
+    const Body& body = project::avatar();
+    run(cloth, body, 10.0);
+    double widest = 0.0, nearest = 1e9;
+    for (const Stitch& stitch : mesh.stitches) widest = std::max(widest, length(cloth.positions()[stitch.panelA][stitch.pointA] - cloth.positions()[stitch.panelB][stitch.pointB]));
+    for (const auto& panel : cloth.positions())
+        for (const Vec3& p : panel) nearest = std::min(nearest, distanceTo(body, p));
+    // How far out the hem is, side to side and front to back: the outer edge of each half's ring.
+    double left = 1e9, right = -1e9, back = 1e9, front = -1e9;
+    for (std::size_t i = 0; i < mesh.panels.size(); ++i)
+        for (const EdgeParticles& edge : mesh.panels[i].edges) {
+            if (!(edge.edge == OpRef<RingSector>(doc.operations(mesh.panels[i].panel).front()).outer())) continue;
+            for (const uint32_t point : edge.points) {
+                const Vec3 p = cloth.positions()[i][point];
+                left = std::min(left, p.x), right = std::max(right, p.x), back = std::min(back, p.z), front = std::max(front, p.z);
+            }
+        }
+    std::printf("      flared pleated skirt sample: widest stitch %.2f cm, nearest to the body %.2f cm, stretch %.1f%%, fastest %.2f cm/s, the hem %.1f cm across and %.1f cm deep\n", widest,
+                nearest, 100 * worstStretch(mesh, cloth.positions()), cloth.fastest(), right - left, front - back);
+    EXPECT((cloth.sound() && !cloth.sewing()), "the sewing is over");
+    EXPECT(widest < 1.0, "every seam closes");
+    EXPECT(nearest > 0.0, "no cloth is in the body");
+    EXPECT((right - left > 50.0 && front - back > 40.0), "the hem stands out round the body: wider than the hips, which are 35 cm across");
+    EXPECT(worstStretch(mesh, cloth.positions()) < 0.4, "nothing is stretched as cloth pushed out of the body is");
+    EXPECT(cloth.fastest() < 3.0, "and it has come to rest");
+}
+
 TEST_CASE("the pleated skirt sample sews shut on the avatar and hangs with its pleats stitched down: shut from the waist to the hip line, folded under it, and still")
 {
     const Document doc = session::samples()[10].build();

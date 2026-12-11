@@ -558,24 +558,34 @@ void trueTheLines(Pattern& pattern) {
     }
 }
 
+namespace {
+
+// The way a pleat's line runs from its top on the pleated edge: square to the edge, or along the radius for a
+// pleat that fans out. Into the panel for pleats as they were made; a mirror's image has it the other way.
+Vec2 downFrom(const Pleat& pleat, Vec2 top) {
+    return pleat.centre ? normalized(top - *pleat.centre) : leftOf(normalized(pleat.end - pleat.start));
+}
+
+}  // namespace
+
 Problem fitPleats(Pattern& pattern) {
     for (const Pleat& pleat : pattern.pleats)
         if ((pleat.lines[0] && !locate(pattern, pleat.start)) || (pleat.lines[2] && !locate(pattern, pleat.end)) ||
-            (pleat.lines[1] && !locate(pattern, (pleat.start + pleat.end) * 0.5)))
+            (pleat.lines[1] && !locate(pattern, linesOf(pleat).inner[0])))
             return "this moves the edge the pleats are on, which they cannot follow: make the change before the pleats, with this layer above the Pleats layer";
     trueTheHem(pattern);
     // The first place a ray leaving `from` meets the outline, past `from` itself.
     const auto firstMet = [&](Vec2 from, Vec2 way) { return firstHit(pattern, from, normalized(way)); };
     for (Pleat& pleat : pattern.pleats) {
-        const Vec2 along = normalized(pleat.end - pleat.start);
+        const PleatLines whole = linesOf(pleat);
+        const std::array<Vec2, 3> tops{pleat.start, whole.inner[0], pleat.end};
         // Into the panel from the top of one of its lines the panel has; one on a cut through the pleat is on the outline.
-        Vec2 inward = leftOf(along);
+        double inward = 1.0;
         for (std::size_t k = 0; k < 3; ++k) {
-            const Vec2 top = pleat.start + (pleat.end - pleat.start) * (0.5 * static_cast<double>(k));
             if (!pleat.lines[k]) continue;
-            if (encloses(pattern, top + leftOf(along) * 1e-3)) break;
-            if (encloses(pattern, top - leftOf(along) * 1e-3)) {
-                inward = leftOf(along) * -1.0;
+            if (encloses(pattern, tops[k] + downFrom(pleat, tops[k]) * 1e-3)) break;
+            if (encloses(pattern, tops[k] - downFrom(pleat, tops[k]) * 1e-3)) {
+                inward = -1.0;
                 break;
             }
         }
@@ -587,12 +597,12 @@ Problem fitPleats(Pattern& pattern) {
             }
             // A hip point on the outline, where a hem was cut at the hip line, is where the line ends; a line a cut
             // runs along lies on the outline all the way.
-            const std::optional<Vec2> met = firstMet(hip, inward);
+            const std::optional<Vec2> met = firstMet(hip, downFrom(pleat, from) * inward);
             far = met && (encloses(pattern, (hip + *met) * 0.5) || locate(pattern, (hip + *met) * 0.5)) ? *met : hip;
         };
         // A line another panel has, past a cut through the pleat, stays as it was.
-        Vec2 middleHip = (pleat.hipStart + pleat.hipEnd) * 0.5;
-        if (pleat.lines[1]) fit((pleat.start + pleat.end) * 0.5, middleHip, pleat.farMiddle);
+        Vec2 middleHip = whole.inner[1];
+        if (pleat.lines[1]) fit(tops[1], middleHip, pleat.farMiddle);
         if (pleat.lines[0]) fit(pleat.start, pleat.hipStart, pleat.farStart);
         if (pleat.lines[2]) fit(pleat.end, pleat.hipEnd, pleat.farEnd);
     }
@@ -651,9 +661,11 @@ Problem cut(Pattern& pattern, Vec2 from, Vec2 to, double bulge, bool keepLeft,
     // halfway to its hip point, or a little way in where it has none.
     const std::vector<Vec2> loop = outlinePoints(pattern);
     for (Pleat& pleat : pattern.pleats) {
-        const Vec2 in = leftOf(normalized(pleat.end - pleat.start)) * 1e-3;
-        const auto onKeptSide = [&](Vec2 top, Vec2 hip) { return insideOrOn(pattern, loop, length(hip - top) > tolerance ? (top + hip) * 0.5 : top + in); };
-        pleat.lines = {pleat.lines[0] && onKeptSide(pleat.start, pleat.hipStart), pleat.lines[1] && onKeptSide((pleat.start + pleat.end) * 0.5, (pleat.hipStart + pleat.hipEnd) * 0.5),
+        const auto onKeptSide = [&](Vec2 top, Vec2 hip) {
+            return insideOrOn(pattern, loop, length(hip - top) > tolerance ? (top + hip) * 0.5 : top + downFrom(pleat, top) * 1e-3);
+        };
+        const PleatLines whole = linesOf(pleat);
+        pleat.lines = {pleat.lines[0] && onKeptSide(pleat.start, pleat.hipStart), pleat.lines[1] && onKeptSide(whole.inner[0], whole.inner[1]),
                        pleat.lines[2] && onKeptSide(pleat.end, pleat.hipEnd)};
     }
     return std::nullopt;
@@ -752,6 +764,7 @@ Problem mirror(Pattern& pattern, const EdgeRef& axis, OpId mirrorOp) {
     for (std::size_t i = 0; i < drawn; ++i) {
         Pleat reflected = pattern.pleats[i];
         for (Vec2* p : {&reflected.start, &reflected.end, &reflected.hipStart, &reflected.hipEnd, &reflected.farStart, &reflected.farEnd, &reflected.farMiddle}) *p = reflect(*p, a, unitAlong);
+        if (reflected.centre) reflected.centre = reflect(*reflected.centre, a, unitAlong);
         pattern.pleats.push_back(reflected);
     }
     for (SymmetryAxis& earlier : pattern.axes) reachIntoImage(earlier, a, unitAlong);
@@ -762,12 +775,21 @@ Problem mirror(Pattern& pattern, const EdgeRef& axis, OpId mirrorOp) {
 Problem pleat(Pattern& pattern, std::size_t index, int count, double depth, double hipDown, double hipWidth, Pleats::Kind kind, OpId layer) {
     const Edge pleated = pattern.edges[index];
     if (pleated.seam) return "this edge is the closing slit of a whole ring, which is not an edge of the cloth: pleat another edge";
-    if (pleated.arc || pleated.cubic) return "pleats go on a straight edge: take the curve off this edge, or pleat another";
+    if (pleated.cubic) return "pleats go on a straight edge or on an arc: take the free curve off this edge, or pleat another";
+    // Pleats on an arc fan out along its radii. The outline is counter-clockwise, so an arc that runs clockwise
+    // has the panel on its far side from the centre, as the inner edge of a ring has.
+    const std::optional<Arc> fan = pleated.arc;
+    if (fan && fan->sweep > 0.0)
+        return "pleats on a curved edge fan out from it, so the edge must curve into its panel, as the inner edge of a ring does: pleat that edge, or a straight one";
     const Vec2 start = startOf(pattern, pleated), end = endOf(pattern, pleated);
-    const double width = length(end - start);
+    const double width = fan ? fan->radius * radians(-fan->sweep) : length(end - start);
     if (width < tolerance) return "the edge has no length to pleat";
-    const Vec2 along = normalized(end - start);
+    if (fan && hipDown > tolerance) return "pleats on a curved edge fan out by themselves and have no hip line: set Hip line down to 0";
+    const Vec2 along = fan ? Vec2{} : normalized(end - start);
     const Vec2 inward = leftOf(along);  // a counter-clockwise outline has its inside on the left
+    // A place on the arc, as far along it from its start, and as far from the centre as `radius`.
+    double fanFrom = fan ? angleOf(start - fan->center) : 0.0;  // where the arc starts, as an angle about its centre
+    const auto onTheFan = [&](double at, double radius) { return fan->center + unitAt(fanFrom - at / fan->radius) * radius; };
 
     const bool inverted = kind == Pleats::Kind::InvertedBox;
     const bool box = kind == Pleats::Kind::Box || inverted;
@@ -850,15 +872,36 @@ Problem pleat(Pattern& pattern, std::size_t index, int count, double depth, doub
 
     // Each pleat's line runs across the panel to a straight side parallel to the edge, and no other edge
     // crosses it: then what lies past it can move along the edge and the outline stays as it was, only wider.
+    if (const double round = fan ? -fan->sweep + degrees(2.0 * depth * folds / fan->radius) : 0.0; round > 359.0)
+        return std::format("the cloth of the pleats does not fit round the ring: it would go {:.0f} degrees round, and a ring has 360. Make the pleats fewer or shallower, or the ring's sweep smaller", round);
     std::vector<double> across(inserts.size());
     for (std::size_t k = 0; k < inserts.size(); ++k) {
-        const Vec2 place = start + along * inserts[k].at;
+        const Vec2 place = fan ? onTheFan(inserts[k].at, fan->radius) : start + along * inserts[k].at;
         std::optional<double> reach;
         std::optional<std::size_t> far;
         for (std::size_t e = 0; e < pattern.edges.size(); ++e) {
             if (e == index) continue;
             const Edge& edge = pattern.edges[e];
             const std::vector<Vec2> shape = edgePoints(pattern, edge);
+            if (fan) {
+                // The line runs out along the radius, to an arc about the same centre.
+                const Vec2 out = normalized(place - fan->center);
+                bool crosses = false;
+                std::optional<Vec2> last;  // the last of its points that is off the line: one may lie on it
+                for (const Vec2 point : shape) {
+                    const double side = cross(out, point - place);
+                    if (std::abs(side) < tolerance) continue;
+                    if (const double before = last ? cross(out, *last - place) : side; (before > 0.0) != (side > 0.0))
+                        crosses = crosses || dot(*last + (point - *last) * (before / (before - side)) - place, out) > tolerance;
+                    last = point;
+                }
+                if (!crosses) continue;
+                if (!edge.arc || length(edge.arc->center - fan->center) > tolerance || far)
+                    return "a pleat's line on a curved edge must run across the panel to an arc about the same centre, crossing no other edge: pleat the inner edge of a ring";
+                far = e;
+                reach = edge.arc->radius - fan->radius;
+                continue;
+            }
             const auto [low, high] = std::ranges::minmax(shape | std::views::transform([&](Vec2 p) { return dot(p - place, along); }));
             if (low > -tolerance || high < tolerance) continue;  // on one side of the line, or ends on it
             const Vec2 from = startOf(pattern, edge), to = endOf(pattern, edge);
@@ -878,20 +921,33 @@ Problem pleat(Pattern& pattern, std::size_t index, int count, double depth, doub
     for (std::size_t k = inserts.size(); k-- > 0;) {
         const Vec2 place = start + along * inserts[k].at;
         const Vec2 shift = along * (2.0 * depth);
-        const auto past = [&](Vec2 p) { return dot(p - place, along) > tolerance; };
+        // On an arc what lies past the place turns about the centre, clockwise as the arc runs: past it as far
+        // round as the arc's end, and half of what the ring leaves open beyond that.
+        const double turn = fan ? -2.0 * depth / fan->radius : 0.0;
+        const double placed = fan ? fanFrom - inserts[k].at / fan->radius : 0.0;
+        const double swept = fan ? radians(-pattern.edges[index].arc->sweep) : 0.0;  // with the cloth put in so far
+        const double beyond = swept - (fan ? inserts[k].at / fan->radius : 0.0) + (2.0 * pi - swept) / 2.0;
+        const auto past = [&](Vec2 p) {
+            if (!fan) return dot(p - place, along) > tolerance;
+            const double round = std::fmod(std::fmod(placed - angleOf(p - fan->center), 2.0 * pi) + 2.0 * pi, 2.0 * pi);
+            return round * length(p - fan->center) > tolerance && round < beyond;
+        };
+        const auto carried = [&](Vec2 p) { return fan ? fan->center + turned(p - fan->center, degrees(turn)) : p + shift; };
         std::vector<bool> moved(pattern.vertices.size(), false);
         for (std::size_t v = 0; v < pattern.vertices.size(); ++v)
             if (past(pattern.vertices[v].position)) {
-                pattern.vertices[v].position = pattern.vertices[v].position + shift;
+                pattern.vertices[v].position = carried(pattern.vertices[v].position);
                 moved[v] = true;
             }
         for (Edge& e : pattern.edges) {
-            if (e.arc && moved[e.start] && moved[e.end]) e.arc->center = e.arc->center + shift;
-            if (e.cubic && moved[e.start]) e.cubic->control1 = e.cubic->control1 + shift;
-            if (e.cubic && moved[e.end]) e.cubic->control2 = e.cubic->control2 + shift;
+            if (e.arc && moved[e.start] && moved[e.end]) e.arc->center = carried(e.arc->center);
+            // The pleated arc and the one across from it go further round by the cloth put in.
+            else if (e.arc && fan && moved[e.start] != moved[e.end]) e.arc->sweep += degrees(turn) * (moved[e.end] ? 1.0 : -1.0);
+            if (e.cubic && moved[e.start]) e.cubic->control1 = carried(e.cubic->control1);
+            if (e.cubic && moved[e.end]) e.cubic->control2 = carried(e.cubic->control2);
         }
         const auto carry = [&](Vec2& p) {
-            if (past(p)) p = p + shift;
+            if (past(p)) p = carried(p);
         };
         for (InnerPoint& point : pattern.points) carry(point.position);
         for (InternalLine& line : pattern.lines) {
@@ -913,8 +969,22 @@ Problem pleat(Pattern& pattern, std::size_t index, int count, double depth, doub
         }
     }
 
+    // A ring stays hanging as it did: it goes further round by half the cloth either way.
+    if (fan) {
+        const double back = depth * folds / fan->radius;
+        forEachPoint(pattern, [&](Vec2& p) { p = fan->center + turned(p - fan->center, degrees(back)); });
+        fanFrom += back;
+    }
     for (std::size_t k = 0; k < inserts.size(); ++k) {
         const auto before = static_cast<double>(k);  // pleats before this one, each hiding its cloth
+        if (fan) {
+            const double first = inserts[k].at + 2.0 * depth * before, last = first + 2.0 * depth, hem = fan->radius + across[k];
+            Pleat pleat{onTheFan(first, fan->radius), onTheFan(last, fan->radius), onTheFan(first, fan->radius), onTheFan(last, fan->radius), onTheFan(first, hem), onTheFan(last, hem),
+                        onTheFan((first + last) / 2.0, hem), inserts[k].foldAtStart, layer};
+            pleat.centre = fan->center;
+            pattern.pleats.push_back(pleat);
+            continue;
+        }
         const Vec2 from = start + along * (inserts[k].at + 2.0 * depth * before);
         const Vec2 to = from + along * (2.0 * depth);
         const Vec2 hipFrom = start + along * (atTheHip[k].at + 2.0 * hipDepth * before) + inward * (hip ? hipDown : 0.0);

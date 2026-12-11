@@ -7885,6 +7885,47 @@ TEST_CASE("the Pleats tool pleats the edge clicked; its card on the table sets t
 }
 
 // #100
+// #322
+TEST_CASE("the Pleats tool pleats the inner edge of a ring clicked: the pleats fan out, and the card's hip line cannot be typed", "[qt]")
+{
+    Window w;
+    Document doc;
+    const PanelId front = doc.add(Panel{.name = "front"});
+    const OpRef<RingSector> ring = doc.add(front, RingSector{.innerLength = 70_cm, .sweep = 180_deg, .depth = 30_cm});
+    w.window.open(std::move(doc), "fanned pleats");
+    w.window.tick();
+    TableView* table = w.window.table();
+    PleatsCard& card = *table->pleatsCard();
+    const auto shape = [&]() -> const Pattern& { return w.window.session().editor().shapes()[front]; };
+    const auto pleatsOn = [&] {
+        std::size_t n = 0;
+        for (const OpId op : w.doc().operations(front)) n += std::holds_alternative<Pleats>(w.doc().get(op));
+        return n;
+    };
+    const auto clickOn = [&](const EdgeRef& edge) {
+        w.window.shelf()->action(Tool::Pleats)->trigger();
+        click(table, table->toScreen(w.doc().get(front).at + midpoint(shape(), shape().edge(edge))));
+        settle(w);
+    };
+
+    clickOn(ring.outer());
+    EXPECT((pleatsOn() == 0 && !card.isVisible()), "the hem curves out of its panel: a click on it pleats nothing");
+
+    clickOn(ring.inner());
+    REQUIRE(card.what().has_value());
+    EXPECT((pleatsOn() == 1 && card.isVisible() && card.problem().isEmpty()), "a click on the inner edge pleats it, and the card opens");
+    EXPECT((!shape().pleats.empty() && std::ranges::all_of(shape().pleats, [](const Pleat& pleat) { return pleat.centre.has_value(); })),
+           "the pleats fan out from the ring's centre");
+    EXPECT((shape().length(ring.inner()) > 70.0 + 1e-9), "the inner edge is longer by the cloth they take");
+    EXPECT((card.countField()->isEnabled() && card.depthField()->isEnabled() && card.stitchedDownField()->isEnabled()), "how many, how deep and how far stitched are typed on the card");
+    EXPECT((!card.hipDownField()->isEnabled() && !card.hipWidthField()->isEnabled()), "pleats that fan out have no hip line: its two fields cannot be typed");
+    table->grab();  // the folds are drawn along the radii
+    card.countField()->setText("400");
+    EXPECT(!card.problem().isEmpty(), "more pleats than go round the ring: it is said");
+    card.countField()->setText("10");
+    EXPECT((card.problem().isEmpty() && shape().pleats.size() == 10), "and fewer are made again");
+}
+
 TEST_CASE("the Dart tool puts a dart where an edge is clicked, sewn shut, and its card sets how wide and deep it is and its kind of legs; its numbers are drawn on the table; a drag of its tip moves it",
           "[qt]")
 {

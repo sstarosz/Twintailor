@@ -121,7 +121,12 @@ Pattern turned(const Pattern& pattern, double degrees) {
 
 PleatLines linesOf(const Pleat& pleat) {
     const std::array<Vec2, 3> atStart{pleat.start, pleat.hipStart, pleat.farStart}, atEnd{pleat.end, pleat.hipEnd, pleat.farEnd};
-    const std::array<Vec2, 3> middle{(pleat.start + pleat.end) * 0.5, (pleat.hipStart + pleat.hipEnd) * 0.5, pleat.farMiddle};
+    // Halfway between its outer lines: on the arc, for a pleat that fans out.
+    const auto halfway = [&](Vec2 a, Vec2 b) {
+        if (!pleat.centre || length(a + b - *pleat.centre * 2.0) < outline::tolerance) return (a + b) * 0.5;
+        return *pleat.centre + normalized(a + b - *pleat.centre * 2.0) * length(a - *pleat.centre);
+    };
+    const std::array<Vec2, 3> middle{halfway(pleat.start, pleat.end), halfway(pleat.hipStart, pleat.hipEnd), pleat.farMiddle};
     return pleat.foldAtStart ? PleatLines{atStart, middle, atEnd, pleat.lines} : PleatLines{atEnd, middle, atStart, {pleat.lines[2], pleat.lines[1], pleat.lines[0]}};
 }
 
@@ -209,6 +214,24 @@ std::vector<EdgeSpan> foldedAway(const Pattern& pattern, const Edge& edge) {
         double wide = length(pleat.end - pleat.start);
         if (wide < outline::tolerance) continue;
         const Vec2 along = normalized(pleat.end - pleat.start);
+        if (pleat.centre) {
+            // A pleat that fans out folds away what lies between its outer lines, on the pleated arc and on
+            // the side across, each wider than the last; an edge a cut left wholly between them, whole.
+            const double turn = cross(pleat.start - *pleat.centre, pleat.end - *pleat.centre);
+            const auto between = [&](Vec2 p) {
+                return cross(pleat.start - *pleat.centre, p - *pleat.centre) * turn > 0.0 && cross(p - *pleat.centre, pleat.end - *pleat.centre) * turn > 0.0;
+            };
+            for (const auto& [from, to] : {std::pair{pleat.start, pleat.end}, std::pair{pleat.farStart, pleat.farEnd}}) {
+                if (length(to - from) < outline::tolerance) continue;
+                if (onIt(from) && onIt(to)) {
+                    const double atStart = fractionAlong(pattern, edge, from), atEnd = fractionAlong(pattern, edge, to);
+                    if (std::abs(atEnd - atStart) > 1e-9) spans.push_back({std::min(atStart, atEnd), std::max(atStart, atEnd)});
+                    break;
+                }
+            }
+            if (between(a) && between(b) && (onIt(pleat.farStart) || onIt(pleat.farEnd) || onIt(pleat.farMiddle))) spans.push_back({0.0, 1.0});
+            continue;
+        }
         // Where a later layer shaped the side across, as a curved or slanted hem, the stretch between
         // where the pleat's outer lines end on it.
         // A piece of a trued hem lies wholly between them.

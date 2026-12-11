@@ -480,6 +480,33 @@ static Sides sidesOf(const Pattern& pattern) {
 static bool near(double a, double b) { return std::abs(a - b) < 1e-6; }
 
 // #228
+// #322
+TEST_CASE("the flared pleated skirt sample: each half is a piece of a ring whose pleats fan out, half the waist folded, and a larger flare gives a longer hem from the same waist")
+{
+    Document doc = session::samples()[12].build();
+    const std::vector<PanelId> panels = doc.panels();
+    REQUIRE(panels.size() == 3);  // the waistband, the front and the back
+    const auto ringOf = [&](PanelId panel) { return OpRef<RingSector>(doc.operations(panel).front()); };
+    Result shapes = evaluate(doc);
+    REQUIRE(shapes.ok());
+    for (const PanelId half : {panels[1], panels[2]}) {
+        const Pattern& pattern = shapes[half];
+        EXPECT((pattern.pleats.size() == 12), "a half has 12 pleats");
+        EXPECT_NEAR((pattern.length(ringOf(half).inner())), (36.0 + 12 * 4.0), "36 cm of waist and 12 pleats 2 cm deep there");
+        EXPECT((std::ranges::all_of(pattern.pleats, [](const Pleat& pleat) { return pleat.centre.has_value(); })), "and they fan out from the ring's centre");
+    }
+    for (const SeamId seam : doc.seams()) EXPECT((shapes[seam].sewn()), "every seam is sewn");
+    const double radius = 36.0 / radians(60.0);
+    const double hemAt60 = shapes[panels[1]].length(ringOf(panels[1]).outer());
+    EXPECT_NEAR((hemAt60), (84.0 * (radius + 40.0) / radius), "the hem is longer than the waist as it is further from the centre: 181.7 cm of cloth");
+
+    setParameter(doc, "flare", 90.0);
+    shapes = evaluate(doc);
+    REQUIRE(shapes.ok());
+    EXPECT_NEAR((shapes[panels[1]].length(ringOf(panels[1]).inner())), (84.0), "with a flare of 90 degrees the waist is as it was");
+    EXPECT((shapes[panels[1]].length(ringOf(panels[1]).outer()) > hemAt60 + 40.0), "and the hem much longer");
+}
+
 TEST_CASE("the pleated skirt sample's hem slants round the body after its pleats: 37.5 cm long at the wearer's right side and 42.5 cm at the left, trued across the pleats")
 {
     Document doc = session::samples()[10].build();

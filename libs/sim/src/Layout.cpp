@@ -207,7 +207,32 @@ Opened openedAt(const PanelMesh& flat, std::span<const CreaseLine> shut, const B
 
 } // namespace
 
-Vec3 laidAlongCreases(std::span<const CreaseLine> creases, Vec2 root, Vec2 flat, double gap) {
+std::optional<Fan> fanOf(const PanelMesh& flat) {
+    std::vector<const CreaseLine*> across;
+    for (const CreaseLine& crease : flat.creases)
+        if (crease.across && length(crease.end - crease.start) > 1e-9) across.push_back(&crease);
+    if (across.size() < 2) return std::nullopt;
+    // Where the first meets the one that runs least like it; the rest must pass through there too.
+    const Vec2 from = across[0]->start, way = normalized(across[0]->end - across[0]->start);
+    const CreaseLine* other = across[1];
+    for (const CreaseLine* crease : across)
+        if (std::abs(cross(way, normalized(crease->end - crease->start))) > std::abs(cross(way, normalized(other->end - other->start)))) other = crease;
+    const Vec2 otherWay = normalized(other->end - other->start);
+    if (std::abs(cross(way, otherWay)) < 1e-6) return std::nullopt;  // side by side: they meet nowhere
+    const Vec2 apex = from + way * (cross(other->start - from, otherWay) / cross(way, otherWay));
+    for (const CreaseLine* crease : across) {
+        const Vec2 along = normalized(crease->end - crease->start);
+        const double at = dot(apex - crease->start, along);
+        if (std::abs(cross(along, apex - crease->start)) > 1e-4 || (at > -1e-6 && at < length(crease->end - crease->start) + 1e-6)) return std::nullopt;
+    }
+    Vec2 sum{};
+    for (const Vec2 point : flat.points)
+        if (length(point - apex) > 1e-9) sum = sum + normalized(point - apex);
+    if (length(sum) < 1e-9) return std::nullopt;
+    return Fan{apex, angleOf(sum)};
+}
+
+Vec3 laidAlongCreases(std::span<const CreaseLine> creases, Vec2 root, Vec2 flat, double gap, const std::optional<Fan>& fan) {
     // The creases between the point and the root, the nearest the root first, each with how far its line is from it.
     struct Between {
         Vec2 from, along;
@@ -222,7 +247,13 @@ Vec3 laidAlongCreases(std::span<const CreaseLine> creases, Vec2 root, Vec2 flat,
         const double size = length(crease.end - crease.start);
         if (!crease.across || size < 1e-9) continue;
         const Vec2 along = (crease.end - crease.start) * (1.0 / size);
-        const auto side = [&](Vec2 at) { return cross(along, at - crease.start); };
+        // How far to the left of the line a place is, looking along it: across it, or going round the apex of a fan.
+        const auto side = [&](Vec2 at) {
+            if (!fan) return cross(along, at - crease.start);
+            const auto round = [&](Vec2 p) { return length(p - fan->apex) > 1e-9 ? std::remainder(angleOf(p - fan->apex) - fan->middle, 2.0 * std::numbers::pi) : 0.0; };
+            const double outwards = dot(along, crease.start - fan->apex) > 0.0 ? 1.0 : -1.0;
+            return (round(at) - round((crease.start + crease.end) * 0.5)) * length(at - fan->apex) * outwards;
+        };
         const double rootSide = side(root), pointSide = side(flat);
         const bool onTheLine = std::abs(pointSide) < 1e-6;
         if (!onTheLine && (pointSide > 0.0) == (rootSide > 0.0) && std::abs(rootSide) > 1e-9) continue;
@@ -400,6 +431,7 @@ std::vector<Vec3> arrangedPanel(const Arrangement& in, const PanelMesh& flat) {
     const bool creased = std::ranges::any_of(flat.creases, &CreaseLine::across);
     bool opening = false;
     std::function<Row(double)> openRow;  // of an opening panel: how wide a height of it is laid, and about where
+    std::optional<Fan> fan;
     if (creased) {
         constexpr double pressedFrom = 160.0;  // degrees: a fold turned this far lays the cloth over itself
         const bool right = std::ranges::all_of(flat.creases, [](const CreaseLine& crease) { return !crease.across || std::max(std::abs(crease.angle), std::abs(crease.endAngle)) >= pressedFrom; });
@@ -411,9 +443,10 @@ std::vector<Vec3> arrangedPanel(const Arrangement& in, const PanelMesh& flat) {
                 crease.endAngle = crease.angle;
             }
         folded = flat;
+        if (!opening) fan = fanOf(flat);
         std::vector<double> height(flat.points.size());
         for (std::size_t i = 0; i < flat.points.size(); ++i) {
-            const Vec3 laid = laidAlongCreases(shut, flat.anchor, flat.points[i], flat.layerGap);
+            const Vec3 laid = laidAlongCreases(shut, flat.anchor, flat.points[i], flat.layerGap, fan);
             folded.points[i] = {laid.x, laid.y};
             height[i] = laid.z;
         }
@@ -459,6 +492,32 @@ std::vector<Vec3> arrangedPanel(const Arrangement& in, const PanelMesh& flat) {
     const double shared = opening ? 1.0 : std::min(1.0, in.wrap * in.wrap / (360.0 * 360.0));
     const Orientation orientation(in);
 
+    // A fan, folded, is a piece of a ring, and a piece of a ring goes round an upright axis as a cone without
+    // stretching: the wider end further out and each of its arcs level. It can be one when it is bent further
+    // round than the folded fan goes round its apex, and is one wholly from half as far again; between, it
+    // is laid part of the way from bent like any panel to the cone, so that a wrap that grows moves it evenly.
+    // The front of its narrow end is where the arrangement's place is, not its anchor, so that a waist stays
+    // where it is round the body when the fan is made longer, wider or fuller.
+    struct Cone {
+        Vec2 apex, down;  // of the flat fan: its apex, and the way from there to its middle
+        double middle = 0.0, round = 0.0;  // the angle about the apex of the folded fan's middle, and how far round it goes
+        double sine = 0.0, nearest = 0.0, share = 0.0;  // of the angle between the cone's side and its axis; how far from the apex the narrow end is
+    };
+    std::optional<Cone> cone;
+    if (fan && bent) {
+        const auto about = [&](Vec2 p) { return std::remainder(angleOf(p - fan->apex) - fan->middle, 2.0 * std::numbers::pi); };
+        double low = 1e300, high = -1e300, nearest = 1e300;
+        for (const Vec2 point : mesh.points) {
+            if (length(point - fan->apex) < 1e-9) continue;
+            low = std::min(low, about(point)), high = std::max(high, about(point));
+            nearest = std::min(nearest, length(point - fan->apex));
+        }
+        if (const double round = high - low; round > 1e-6 && std::abs(wrap) > round) {
+            const double middle = fan->middle + (low + high) / 2.0;
+            cone = Cone{fan->apex, unitAt(middle), middle, round, round / std::abs(wrap), nearest, std::min(1.0, (std::abs(wrap) - round) / (0.5 * round))};
+        }
+    }
+
     std::vector<Vec3> positions;
     positions.reserve(mesh.points.size());
     for (std::size_t i = 0; i < mesh.points.size(); ++i) {
@@ -474,6 +533,14 @@ std::vector<Vec3> arrangedPanel(const Arrangement& in, const PanelMesh& flat) {
             const double angle = (row.middle - middleOf(point.y)) / axis + (point.x - row.middle) / radius;
             const double round = radius - behind[i];
             p = {round * std::sin(angle), p.y, round * std::cos(angle) - axis};
+        }
+        if (cone) {
+            const double out = length(point - cone->apex);
+            const double angle = std::remainder(angleOf(point - cone->apex) - cone->middle, 2.0 * std::numbers::pi) * std::abs(wrap) / cone->round;
+            const double round = out * cone->sine - behind[i];
+            const Vec2 level = cone->down * ((out - cone->nearest) * std::sqrt(1.0 - cone->sine * cone->sine)) + leftOf(cone->down) * (round * std::sin(angle));
+            const Vec3 onIt{level.x, level.y, (round * std::cos(angle) - cone->nearest * cone->sine) * (wrap > 0.0 ? 1.0 : -1.0)};
+            p = p + (onIt - p) * cone->share;
         }
         positions.push_back(orientation.applied(p) + in.at);
     }

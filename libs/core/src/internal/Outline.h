@@ -47,6 +47,7 @@ void forEachPoint(Pattern& pattern, const Visit& visit) {
         visit(pleat.farStart);
         visit(pleat.farEnd);
         visit(pleat.farMiddle);
+        if (pleat.centre) visit(*pleat.centre);
     }
 }
 
@@ -147,7 +148,7 @@ Problem mirror(Pattern& pattern, const EdgeRef& axis, OpId mirrorOp);
 // Flips the whole pattern left-to-right about the vertical axis.
 void flip(Pattern& pattern);
 
-// Pleats along a straight edge (its index in pattern.edges), as the Pleats
+// Pleats along a straight edge or an arc (its index in pattern.edges), as the Pleats
 // operation says: `count` of them spread evenly along it as it is, `depth`
 // deep. The cloth of each goes in across the panel, square to the edge, and
 // what lies past it moves along the edge; the pleats are added to

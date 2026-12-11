@@ -392,7 +392,7 @@ What comes next is in the [roadmap](../ROADMAP.md).
 
 ## Pleats
 
-- Pleats go on a straight edge whose side across is, where the Pleats layer comes, a straight edge
+- Pleats on a straight edge need the side across to be, where the Pleats layer comes, a straight edge
   parallel to it: a panel is pleated before its hem is curved or cut, not after. Layers after the pleats
   may shape the hem and the sides, and each pleat's lines then run on, square to the pleated edge, to the
   first edge they meet. A layer after the pleats that moves the pleated edge itself, as a curve on it or
@@ -465,9 +465,28 @@ What comes next is in the [roadmap](../ROADMAP.md).
   to bottom with no hip line, as wide as its hips with one, until its stitches draw the top in. Wrapped all the way round a body that is wider than that, as a 72 cm skirt round
   the hips, it starts inside the body and the cloth can be thrown about. Wrap it less, so that it stands
   clear, and let its seam draw it shut.
-- A pleat's lines are square to the pleated edge, so pleats cannot fan out: not on a ring, and not on
-  panels wider at the hem than at the top, as a skirt whose pleats are stitched down to the hips and
-  released below, falling into soft folds over a flare.
+- Pleats fan out only on an arc that curves into its panel and has, across the panel, an arc about the
+  same centre, as the inner edge of a ring has its hem
+  ([decision 0093](decisions/0093-pleats-on-an-arc-fan-out.md)). Not on the hem of a ring, not on a free
+  curve, and not on a straight top of a panel that is wider at the hem: such a skirt is drawn as a ring.
+  Where the hem was cut or curved before the Pleats layer, the layer is refused and says why.
+- Pleats that fan out have no hip line: the ring's sweep sets how wide the skirt is at the hips.
+- A ring with its pleats goes at most 359 degrees round, so a full circle cannot be pleated: make it of
+  two halves, as the Flared pleated skirt sample is.
+- A hem or a line shaped after pleats that fan out is not trued: worn, the hem of a ring cut on a slant
+  after its pleats is not the line drawn.
+- Every fold of a pleat is pressed as hard, from the waist to the hem: how sharp a fold is, how far it
+  opens and how hard it holds cannot be set on the Pleats layer, for all folds or for one. A very full
+  fan (the Flared pleated skirt sample with `flare` at 120 degrees) stands out stiffly, as its pressed
+  folds hold it, and its layers cross here and there; so they do with pleats deeper than about 3 cm.
+- A fanned skirt narrower at the hips than the body is not pushed out before it is sewn: the Flared
+  pleated skirt sample with `flare` under about 40 degrees starts inside the hips, one side seam stays
+  a little open and layers cross. Give it more flare.
+- A fanned panel is laid as a cone round the body only when it is wrapped further than its folded cloth
+  goes round; wrapped less it is laid flat and folded, and between the two the shapes are mixed, so a
+  small change of Wrap near that point changes how the panel starts.
+- The Flared pleated skirt sample slides from the waist onto the hips as the Pleated skirt sample does,
+  and its waist is stretched there.
 - From the pleated edge to the hip line the pleats widen in a straight line. A body that bulges out
   over that line, as a belly and hips do between the waist and their widest, pushes the skirt up into
   ridges: put the hip line higher, or make the width there larger.
