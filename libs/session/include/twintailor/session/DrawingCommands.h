@@ -142,15 +142,18 @@ void unsewDart(Document& doc, const Result& before, OpId dart);
 // two it stands as upright on, within 5 degrees, the nearer. Nothing for a place the outline has no edge square
 // under.
 //
-// With `toward`, the dart was drawn by hand from `inside` to there: its two tips are at the two, its widest
-// place half way between them, and it leans as it was drawn from square to the edge it is most nearly square
-// to, as far as leanByHand says. Drawn under 1 cm long it is as one clicked.
+// With `toward`, the dart was drawn by hand from `inside` to there: it leans as it was drawn from square to
+// the edge it is most nearly square to, as far as leanByHand says. One of its tips is where it was pressed,
+// and stays there wherever the pointer goes; the other is as far from it, the way the dart leans, as the
+// pointer went that way, and its widest place is half way between them. Drawn under 1 cm long it is as one
+// clicked.
 struct DartFoot {
     OutlinePoint foot;
     double fromEdge = 0.0;  // cm, to its widest place
     double depth = 10.0;    // cm
     double tail = 8.0;      // cm
     double lean = 0.0;      // degrees
+    Vec2 widest{};          // the middle of its widest place, in the pattern's coordinates
 };
 std::optional<DartFoot> dartFootFor(const Pattern& pattern, Vec2 inside, std::optional<Vec2> toward = {});
 

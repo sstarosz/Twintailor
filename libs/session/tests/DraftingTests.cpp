@@ -465,10 +465,11 @@ TEST_CASE("the Dart tool puts a diamond where the inside of a panel is clicked a
         const Outcome leaning = drawing.handle(other, AddDartOn{.panel = back, .at = {}, .inside = Vec2{10.0, 10.0}, .toward = Vec2{18.0, 22.0}});
         REQUIRE(leaning.setDart.has_value());
         const Dart& turned = other.document().get(leaning.setDart->layer);
-        EXPECT((asNumber(turned.lean) == 35.0 && asNumber(turned.fromEdge) == 16.0 && asNumber(turned.depth) == 7.2 && other.editor().shapes().ok()),
-               "drawn 8 cm across and 12 cm up, 34 degrees from square to the hem, it leans 35 degrees, towards the hem's end, 16 cm in and 7.2 cm deep");
+        EXPECT((asNumber(turned.lean) == 35.0 && asNumber(turned.fromEdge) == 15.9 && asNumber(turned.depth) == 7.2 && other.editor().shapes().ok()),
+               "drawn 8 cm across and 12 cm up, 34 degrees from square to the hem, it leans 35 degrees, towards the hem's end, 15.9 cm in and 7.2 cm deep");
+        EXPECT((length(other.editor().shapes()[back].position(leaning.setDart->layer.tail()) - Vec2{10.0, 10.0}) < 0.1), "its tail is where it was pressed, to a millimetre");
         const Vec2 tip = other.editor().shapes()[back].position(leaning.setDart->layer.tip());
-        EXPECT((length(tip - Vec2{18.0, 22.0}) < 0.3), "its tip is where it was let go, but for the step of its lean");
+        EXPECT((length(tip - Vec2{18.0, 22.0}) < 0.5), "its tip is where it was let go, but for the step of its lean");
     }
     const Outcome clicked = drafting.handle(session, AddDartOn{.panel = back, .at = {}, .inside = Vec2{10.0, 20.0}});
     REQUIRE(clicked.setDart.has_value());

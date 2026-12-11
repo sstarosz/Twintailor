@@ -2079,15 +2079,15 @@ void TableView::paintDarts(QPainter& p) const {
             if (const QString leans = QString::fromStdString(formatValue(std::round(lean * 10.0) / 10.0, Unit::Angle)); std::abs(lean) >= 0.05)
                 words(leans, past);
         }
-    // A dart being drawn inside a panel, as it would be put: its widest place half way between where it was
-    // pressed and the pointer, leaning as far as it will (square to its edge unless it is drawn well off that),
-    // and the line from its foot on the edge it would be measured from.
+    // A dart being drawn inside a panel, as it would be put: one tip where it was pressed, leaning as far as it
+    // will (square to its edge unless it is drawn well off that), and the line from its foot on the edge it
+    // would be measured from.
     if (!dartDrawn_ || !dartDrawn_->to) return;
     const Vec2 from = dartDrawn_->from, to = *dartDrawn_->to;
     const Drawn* d = drawnOf(dartDrawn_->panel);
     const std::optional<session::DartFoot> under = d ? session::dartFootFor(d->pattern, from, to) : std::nullopt;
     if (!under || length(to - from) < 1.0) return;
-    const Vec2 widest = (from + to) * 0.5;
+    const Vec2 widest = under->widest;
     if (length(widest - under->foot.position) < 1e-6) return;
     // The outline runs counter-clockwise: the edge runs on to the right of the way in.
     const Vec2 in = normalized(widest - under->foot.position), ahead{in.y, -in.x};

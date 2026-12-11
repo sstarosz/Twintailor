@@ -225,8 +225,19 @@ TEST_CASE("a dart put inside a panel is a diamond measured from the edge under i
         // Drawn by hand: its tips are where it was pressed and where it was let go, along its middle line.
         const std::optional<DartFoot> up = dartFootFor(plain, {10.0, 14.0}, Vec2{10.4, 26.0});
         REQUIRE(up.has_value());
-        EXPECT((up->foot.edge == body.bottom() && length(up->foot.position - Vec2{10.2, 0.0}) < 1e-6), "a dart drawn up the panel is measured from the hem, square under the middle of what was drawn");
-        EXPECT((std::abs(up->fromEdge - 20.0) < 1e-9 && std::abs(up->depth - up->tail) < 1e-9 && std::abs(up->depth - std::hypot(0.4, 12.0) / 2.0) < 1e-9), "drawn from 14 cm to 26 cm over the hem its widest place is 20 cm in, half way, and its tips are half its length from there");
+        EXPECT((up->foot.edge == body.bottom() && length(up->foot.position - Vec2{10.0, 0.0}) < 1e-6), "a dart drawn up the panel, 0.4 cm off to the side, is square to the hem and measured from it, square under where it was pressed");
+        EXPECT((std::abs(up->fromEdge - 20.0) < 1e-9 && std::abs(up->depth - 6.0) < 1e-9 && std::abs(up->tail - 6.0) < 1e-9), "drawn from 14 cm to 26 cm over the hem its widest place is 20 cm in, half way, and its tips are 6 cm from there");
+        // The end where it was pressed stays where it was pressed, wherever the pointer goes.
+        const auto pressedEnd = [&](Vec2 pressed, Vec2 pointer) {
+            const DartFoot drawn = *dartFootFor(plain, pressed, pointer);
+            const Vec2 in = normalized(drawn.widest - drawn.foot.position), ahead{in.y, -in.x};
+            const Vec2 way = in * std::cos(radians(drawn.lean)) + ahead * std::sin(radians(drawn.lean));
+            return std::min(length(drawn.widest - way * drawn.tail - pressed), length(drawn.widest + way * drawn.depth - pressed));
+        };
+        for (const Vec2 pointer : {Vec2{10.4, 26.0}, Vec2{12.5, 26.0}, Vec2{18.0, 26.0}, Vec2{3.0, 22.0}, Vec2{20.0, 15.0}, Vec2{11.0, 5.0}, Vec2{14.0, 8.0}}) {
+            INFO("pressed at (10, 14), the pointer at (" << pointer.x << ", " << pointer.y << ")");
+            EXPECT((pressedEnd({10.0, 14.0}, pointer) < 1e-6), "one tip of the dart is where it was pressed");
+        }
         EXPECT((up->lean == 0.0), "drawn within 15 degrees of square to the hem it is square to it");
         EXPECT((dartFootFor(plain, {10.0, 14.0}, Vec2{13.0, 26.0})->lean == 0.0 && dartFootFor(plain, {10.0, 14.0}, Vec2{13.5, 26.0})->lean == 15.0), "14 degrees off is square still, 16 degrees off leans 15");
         EXPECT((leanByHand(-14.9) == 0.0 && leanByHand(22.4) == 20.0 && leanByHand(-23.0) == -25.0 && leanByHand(89.0) == 80.0), "a lean by hand goes in steps of 5 degrees, at most 80");
@@ -235,7 +246,7 @@ TEST_CASE("a dart put inside a panel is a diamond measured from the edge under i
         EXPECT((across->foot.edge == body.right() && std::abs(across->fromEdge - 7.0) < 1e-9 && std::abs(across->depth - 3.0) < 1e-9 && across->lean == 0.0), "a dart drawn across the panel is measured from the side it runs to: from 10 cm to 4 cm from it, 7 cm in and 3 cm deep");
         const std::optional<DartFoot> leaning = dartFootFor(plain, {10.0, 10.0}, Vec2{18.0, 22.0});
         REQUIRE(leaning.has_value());
-        EXPECT((leaning->foot.edge == body.bottom() && leaning->lean == 35.0 && std::abs(leaning->fromEdge - 16.0) < 1e-9), "drawn 8 cm across and 12 cm up it leans 34 degrees towards the end of the hem, its widest place 16 cm in");
+        EXPECT((leaning->foot.edge == body.bottom() && leaning->lean == 35.0 && std::abs(leaning->fromEdge - 15.9) < 0.05), "drawn 8 cm across and 12 cm up, 34 degrees off, it leans 35 degrees towards the end of the hem, its widest place 15.9 cm in");
         EXPECT((dartFootFor(plain, {18.0, 22.0}, Vec2{10.0, 10.0})->lean == 35.0), "drawn the other way, from its tip to its tail, it is the same dart");
         EXPECT((dartFootFor(plain, {18.0, 10.0}, Vec2{10.0, 22.0})->lean == -35.0), "drawn up and towards the start of the hem it leans the other way");
         const std::optional<DartFoot> short_ = dartFootFor(plain, {10.0, 20.0}, Vec2{10.5, 20.0});

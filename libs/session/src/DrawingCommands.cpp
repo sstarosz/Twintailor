@@ -512,47 +512,67 @@ void unsewDart(Document& doc, const Result& before, OpId dart) {
 
 std::optional<DartFoot> dartFootFor(const Pattern& pattern, Vec2 inside, std::optional<Vec2> toward) {
     struct Under {
+        const Edge* edge = nullptr;
         Vec2 at;
         double off = 0.0;
         // Degrees between square to the edge and the way the dart was drawn; of one clicked, the grain, which
         // runs along the panel's own y.
         double lean = 0.0;
     };
-    const double drawn = toward ? length(*toward - inside) : 0.0;
-    const bool byHand = drawn >= 1.0;
-    const Vec2 way = byHand ? (*toward - inside) * (1.0 / drawn) : Vec2{0.0, 1.0};
-    // The middle of its widest place: where it was clicked, or half way along what was drawn.
-    const Vec2 middle = byHand ? (inside + *toward) * 0.5 : inside;
-    std::optional<Under> best;
-    for (const Edge& edge : pattern.edges) {
-        if (edge.seam) continue;
+    // The place of an edge nearest a point, and how far off it is; square under the point unless that is an end
+    // of the edge, which is no place to measure a dart from.
+    const auto nearestOn = [&](const Edge& edge, Vec2 point) -> std::optional<std::pair<Vec2, double>> {
         const std::vector<Vec2> line = edgePoints(pattern, edge);
-        // The place of the edge nearest the middle; square under it unless that is an end of the edge.
         Vec2 nearest{};
         double off = std::numeric_limits<double>::max();
         for (std::size_t i = 1; i < line.size(); ++i) {
             const Vec2 piece = line[i] - line[i - 1];
-            const double share = dot(piece, piece) > 0.0 ? std::clamp(dot(middle - line[i - 1], piece) / dot(piece, piece), 0.0, 1.0) : 0.0;
+            const double share = dot(piece, piece) > 0.0 ? std::clamp(dot(point - line[i - 1], piece) / dot(piece, piece), 0.0, 1.0) : 0.0;
             const Vec2 at = line[i - 1] + piece * share;
-            if (const double away = length(middle - at); away < off) off = away, nearest = at;
+            if (const double away = length(point - at); away < off) off = away, nearest = at;
         }
-        if (line.size() < 2 || length(nearest - line.front()) < 1e-6 || length(nearest - line.back()) < 1e-6 || off < 1e-6) continue;
+        if (line.size() < 2 || length(nearest - line.front()) < 1e-6 || length(nearest - line.back()) < 1e-6 || off < 1e-6) return std::nullopt;
+        return std::pair{nearest, off};
+    };
+    const double drawn = toward ? length(*toward - inside) : 0.0;
+    const bool byHand = drawn >= 1.0;
+    const Vec2 way = byHand ? (*toward - inside) * (1.0 / drawn) : Vec2{0.0, 1.0};
+    // The middle of its widest place: where it was clicked, or half way along what was drawn.
+    Vec2 middle = byHand ? (inside + *toward) * 0.5 : inside;
+    std::optional<Under> best;
+    for (const Edge& edge : pattern.edges) {
+        if (edge.seam) continue;
+        const std::optional<std::pair<Vec2, double>> nearest = nearestOn(edge, middle);
+        if (!nearest) continue;
         // The most upright wins; of two that lean within 5 degrees of each other, the nearer.
-        const Under under{nearest, off, degrees(std::acos(std::clamp(std::abs(dot(middle - nearest, way)) / off, 0.0, 1.0)))};
+        const Under under{&edge, nearest->first, nearest->second, degrees(std::acos(std::clamp(std::abs(dot(middle - nearest->first, way)) / nearest->second, 0.0, 1.0)))};
         if (!best || under.lean < best->lean - 5.0 || (under.lean <= best->lean + 5.0 && under.off < best->off)) best = under;
     }
     if (!best) return std::nullopt;
+    DartFoot under{.fromEdge = best->off, .widest = middle};
+    if (byHand) {
+        // The outline runs counter-clockwise, so the edge runs on to the right of the way in. Its tip is the end
+        // further from the edge.
+        const Vec2 in = (middle - best->at) * (1.0 / best->off), ahead{in.y, -in.x};
+        const bool tipLast = dot(way, in) >= 0.0;
+        const Vec2 toTip = tipLast ? way : way * -1.0;
+        under.lean = leanByHand(degrees(std::atan2(dot(toTip, ahead), dot(toTip, in))));
+        // The end where it was pressed stays there: the dart runs from it the way it leans, as far as the pointer
+        // went that way, and its widest place is half way along that.
+        const Vec2 leaning = (in * std::cos(radians(under.lean)) + ahead * std::sin(radians(under.lean))) * (tipLast ? 1.0 : -1.0);
+        const double along = dot(*toward - inside, leaning);
+        if (along < 1.0) return std::nullopt;
+        middle = inside + leaning * (along / 2.0);
+        const std::optional<std::pair<Vec2, double>> nearest = nearestOn(*best->edge, middle);
+        if (!nearest) return std::nullopt;
+        best->at = nearest->first;
+        under.fromEdge = nearest->second;
+        under.widest = middle;
+        under.depth = under.tail = along / 2.0;
+    }
     const std::optional<OutlinePoint> foot = nearestOnOutline(pattern, best->at);
     if (!foot) return std::nullopt;
-    DartFoot under{.foot = *foot, .fromEdge = best->off};
-    if (byHand) {
-        // Its tip is the end further from the edge. The outline runs counter-clockwise, so the edge runs on to the
-        // right of the way in.
-        const Vec2 in = (middle - best->at) * (1.0 / best->off), ahead{in.y, -in.x};
-        const Vec2 toTip = dot(way, in) >= 0.0 ? way : way * -1.0;
-        under.depth = under.tail = drawn / 2.0;
-        under.lean = leanByHand(degrees(std::atan2(dot(toTip, ahead), dot(toTip, in))));
-    }
+    under.foot = *foot;
     return under;
 }
 
