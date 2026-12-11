@@ -8,6 +8,7 @@
 //   Curve, Bezier, Line, LineBetween, Cut, Mirror, AdjustPoint, AddPoint, Scale, SetLength, SetLineLength, Pleats, Crease
 // Offcut is a starting operation too: the piece a cut in another panel removes.
 
+#include <cmath>
 #include <concepts>
 #include <cstdint>
 #include <utility>
@@ -446,7 +447,51 @@ struct Crease {
     };
 };
 
-using OpData = std::variant<Rect, Circle, RingSector, Instance, Offcut, Curve, Bezier, Line, LineBetween, Cut, Mirror, AdjustPoint, AddPoint, Scale, SetLength, SetLineLength, Pleats, Crease>;
+// A dart: a V taken out of an edge and sewn shut, which shapes the flat cloth over a round of the
+// body (a back waist over the seat, a shoulder, a bust). It is `width` wide at the edge and `depth`
+// deep, square to the edge at the middle of its opening, so its two legs are the same length.
+// The middle of the opening is at `at.along`, read as `measured` says (as a Point's place is).
+// The legs are straight, or bowed by `bow` in their middle: concave legs bow into the dart, which
+// takes less cloth away between the edge and the tip, and convex legs bow out of it, which takes more.
+// The part of the edge before the dart keeps the edge's name, the part after it is dart.after(edge),
+// and the legs and the three corners have names of their own, so that the legs can be sewn to each
+// other and a later layer can move the tip.
+//
+//   OpRef<Dart> dart = doc.add(back, Dart{.at = {body.top(), 9_cm}, .width = 2.5_cm, .depth = 12_cm});
+//   doc.add(Seam::between(back, dart.firstLeg(), back, dart.secondLeg()));
+//   doc.add(front, Dart{.at = {body.top(), 0.5}, .measured = AddPoint::Measured::Share, .legs = Dart::Legs::Convex});
+struct Dart {
+    enum class Legs : uint8_t { Straight, Concave, Convex };
+
+    EdgePoint at;
+    AddPoint::Measured measured = AddPoint::Measured::FromStart;
+    Expr width = 2_cm;
+    Expr depth = 10_cm;
+    Legs legs = Legs::Straight;
+    Expr bow = 0.2_cm;  // how far the middle of a concave or convex leg is from the straight line; a straight leg has none
+
+    // The most a concave leg of a dart so wide and so deep can bow: bowed more, the two legs would cross
+    // each other before the tip. They meet there along the dart's middle line.
+    static double mostConcave(double width, double depth) {
+        const double leg = std::hypot(width / 2.0, depth);
+        return leg / 2.0 * std::tan(std::atan2(width / 2.0, depth) / 2.0);
+    }
+
+    enum class Corner : uint16_t { Start, Tip, End };
+    enum class Edge : uint16_t { FirstLeg, SecondLeg };
+
+    struct Names {
+        OpId id;
+        CornerRef start() const { return cornerOf(id, Corner::Start); }  // where the first leg leaves the edge
+        CornerRef tip() const { return cornerOf(id, Corner::Tip); }
+        CornerRef end() const { return cornerOf(id, Corner::End); }
+        EdgeRef firstLeg() const { return edgeOf(id, Edge::FirstLeg); }    // from start to the tip
+        EdgeRef secondLeg() const { return edgeOf(id, Edge::SecondLeg); }  // from the tip to end
+        EdgeRef after(EdgeRef original) const { return passedThrough(std::move(original), id); }
+    };
+};
+
+using OpData = std::variant<Rect, Circle, RingSector, Instance, Offcut, Curve, Bezier, Line, LineBetween, Cut, Mirror, AdjustPoint, AddPoint, Scale, SetLength, SetLineLength, Pleats, Crease, Dart>;
 
 // True only for the exact types listed in OpData.
 template <class T, class Variant>

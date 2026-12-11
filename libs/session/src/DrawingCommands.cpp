@@ -200,9 +200,45 @@ std::vector<std::vector<SeamStretch>> inPieces(const std::vector<SeamStretch>& s
     return pieces;
 }
 
+// Divides one seam where `divisions` say: it becomes as many seams as there are parts between them, which sew
+// together what the one seam sewed. The first keeps the seam's place in the document. A division that falls at the
+// start or the end of either side divides nothing.
+void divideAt(Document& doc, SeamId id, const Seam& seam, const std::array<const WalkedSide*, 2>& walks, std::vector<Division> divisions) {
+    std::ranges::sort(divisions, {}, &Division::share);
+    std::vector<Division> merged;
+    for (const Division& division : divisions) {
+        if (!merged.empty() && division.share - merged.back().share < nearly / walks[0]->length) {
+            for (std::size_t s = 0; s < 2; ++s)
+                if (division.corner[s]) merged.back().corner[s] = division.corner[s];
+        } else {
+            merged.push_back(division);
+        }
+    }
+
+    std::array<std::vector<Spot>, 2> cuts;
+    for (const Division& division : merged) {
+        std::array<std::optional<Spot>, 2> here;
+        for (std::size_t s = 0; s < 2; ++s) {
+            const std::optional<Division::Place>& corner = division.corner[s];
+            if (corner) here[s] = Spot{corner->stretch, corner};
+            else here[s] = spotAt(*walks[s], division.share);
+        }
+        if (!here[0] || !here[1]) continue;
+        for (std::size_t s = 0; s < 2; ++s) cuts[s].push_back(*here[s]);
+    }
+    if (cuts[0].empty()) return;
+
+    const std::vector<std::vector<SeamStretch>> a = inPieces(seam.a, cuts[0]), b = inPieces(seam.b, cuts[1]);
+    for (std::size_t i = 0; i < a.size(); ++i) {
+        const Seam piece{.a = a[i], .b = b[i], .on = seam.on, .fold = seam.fold};
+        if (i == 0) doc.set(id, piece);
+        else doc.add(piece);
+    }
+}
+
 // A seam that passes a new corner becomes two seams, one each side of it, which sew together what the one seam
 // sewed: the other side is divided at the same share of its length. One that passes several becomes as many seams
-// as there are parts between them. The first keeps the seam's place in the document.
+// as there are parts between them.
 void divideSeamsAtNewCorners(Document& doc, const Result& before, const Result& after) {
     for (const SeamId id : doc.seams()) {
         const Seam seam = doc.get(id);
@@ -246,35 +282,74 @@ void divideSeamsAtNewCorners(Document& doc, const Result& before, const Result& 
             divisions[0].corner[0] = divisions[1].corner[0];
             divisions.pop_back();
         }
-        std::ranges::sort(divisions, {}, &Division::share);
-        std::vector<Division> merged;
-        for (const Division& division : divisions) {
-            if (!merged.empty() && division.share - merged.back().share < nearly / walks[0]->length) {
-                for (std::size_t s = 0; s < 2; ++s)
-                    if (division.corner[s]) merged.back().corner[s] = division.corner[s];
-            } else {
-                merged.push_back(division);
+        divideAt(doc, id, seam, {&*walks[0], &*walks[1]}, std::move(divisions));
+    }
+}
+
+// What a dart in an edge does to the seams over it: each sews the edge on either side of the dart and not its
+// legs, and is divided there into two, as a point divides it. `after` is the pattern with the dart made.
+void divideSeamsAtDart(Document& doc, const Result& before, const Result& after, OpRef<Dart> dart) {
+    moveSeamEndsOntoPieces(doc, before, after);
+    const auto isLeg = [&](const SewnPart& part) { return part.edge.edge.op == dart.id; };
+    for (const SeamId id : doc.seams()) {
+        Seam seam = doc.get(id);
+        // After which stretch of which side the dart is.
+        std::array<std::vector<std::size_t>, 2> darts;
+        bool changed = false;
+        for (std::size_t s = 0; s < 2; ++s) {
+            std::vector<SeamStretch>& side = s == 0 ? seam.a : seam.b;
+            for (std::size_t k = 0; k < side.size(); ++k) {
+                const SeamStretch stretch = side[k];
+                const PanelResult* now = findBy(after.panels, stretch.panel, &PanelResult::panel);
+                if (!now) continue;
+                const std::vector<SewnPart> parts = partsOf(now->pattern, stretch);
+                const auto first = std::ranges::find_if(parts, isLeg);
+                if (first == parts.end()) continue;
+                const auto past = std::ranges::find_if_not(first, parts.end(), isLeg);
+                std::vector<SeamStretch> pieces;
+                if (first != parts.begin()) pieces.push_back({stretch.panel, stretch.from, OnEdge{std::prev(first)->edge.edge, std::prev(first)->to}, stretch.forwards});
+                if (past != parts.end()) pieces.push_back({stretch.panel, OnEdge{past->edge.edge, past->from}, stretch.to, stretch.forwards});
+                if (pieces.empty()) continue;  // it sews the legs alone
+                if (pieces.size() == 2) darts[s].push_back(k);
+                side.erase(side.begin() + static_cast<std::ptrdiff_t>(k));
+                side.insert(side.begin() + static_cast<std::ptrdiff_t>(k), pieces.begin(), pieces.end());
+                k += pieces.size() - 1;
+                changed = true;
             }
         }
-
-        // The cuts of each side, leaving out a division that falls at the start or the end of either.
-        std::array<std::vector<Spot>, 2> cuts;
-        for (const Division& division : merged) {
-            std::array<std::optional<Spot>, 2> here;
-            for (std::size_t s = 0; s < 2; ++s)
-                here[s] = division.corner[s] ? std::optional(Spot{division.corner[s]->stretch, division.corner[s]}) : spotAt(*walks[s], division.share);
-            if (!here[0] || !here[1]) continue;
-            for (std::size_t s = 0; s < 2; ++s) cuts[s].push_back(*here[s]);
-        }
-        if (cuts[0].empty()) continue;
-
-        const std::vector<std::vector<SeamStretch>> a = inPieces(seam.a, cuts[0]), b = inPieces(seam.b, cuts[1]);
-        for (std::size_t i = 0; i < a.size(); ++i) {
-            const Seam piece{.a = a[i], .b = b[i], .on = seam.on, .fold = seam.fold};
-            if (i == 0) doc.set(id, piece);
-            else doc.add(piece);
-        }
+        if (!changed) continue;
+        doc.set(id, seam);
+        const std::array<std::optional<WalkedSide>, 2> walks{walked(after, seam.a), walked(after, seam.b)};
+        if (!walks[0] || !walks[1] || walks[0]->length < nearly || walks[1]->length < nearly) continue;
+        std::vector<Division> divisions;
+        for (std::size_t s = 0; s < 2; ++s)
+            for (const std::size_t stretch : darts[s]) {
+                double done = 0.0;
+                for (const SewnPart& part : walks[s]->parts)
+                    if (part.stretch <= stretch) done += part.length;
+                divisions.push_back(Division{.share = done / walks[s]->length});
+            }
+        divideAt(doc, id, seam, {&*walks[0], &*walks[1]}, std::move(divisions));
     }
+}
+
+// A place on an edge of the drawn side as a layer keeps it: in cm from the end it is nearer to, to a tenth of a
+// centimetre, so that it stays where it is from that corner when the edge grows. A formula stays the share it is.
+struct KeptPlace {
+    EdgePoint at;
+    AddPoint::Measured measured = AddPoint::Measured::Share;
+};
+KeptPlace fromTheNearerEnd(const Document& doc, const Result& before, PanelId panel, EdgePoint drawn) {
+    KeptPlace kept{std::move(drawn), AddPoint::Measured::Share};
+    const std::optional<double> share = asNumber(kept.at.along);
+    if (const Pattern* shape = doc.contains(panel) ? &before[panel] : nullptr; share && shape && shape->contains(kept.at.edge)) {
+        const double whole = shape->length(kept.at.edge), fromStart = shape->length(kept.at.edge, *share);
+        kept.measured = fromStart <= whole / 2.0 ? AddPoint::Measured::FromStart : AddPoint::Measured::FromEnd;
+        const double fromNearer = kept.measured == AddPoint::Measured::FromStart ? fromStart : whole - fromStart;
+        const double toTheMillimetre = std::round(fromNearer * 10.0) / 10.0;
+        kept.at.along = Expr(toTheMillimetre > 0.0 && toTheMillimetre < whole ? toTheMillimetre : fromNearer);
+    }
+    return kept;
 }
 
 // What a new corner on an edge does to the seams over it: each sews on, divided into two at the corner.
@@ -345,21 +420,35 @@ std::expected<Nothing, std::string> MoveCurveHandle::apply(Document& doc, const 
 
 std::expected<AddCorner::Done, std::string> AddCorner::apply(Document& doc, const Result& before) const {
     // On a symmetric panel the point goes on the half that was drawn, and the mirror makes its image.
-    EdgePoint drawn = onDrawnSide(doc, panel, at).at;
-    AddPoint::Measured measured = AddPoint::Measured::Share;
-    // In cm from the end it is nearer to, to a tenth of a centimetre: a neck point stays where it is from
-    // the centre front when the panel is made wider. A formula stays the share it is.
-    const std::optional<double> share = asNumber(drawn.along);
-    if (const Pattern* shape = doc.contains(panel) ? &before[panel] : nullptr; share && shape && shape->contains(drawn.edge)) {
-        const double whole = shape->length(drawn.edge), fromStart = shape->length(drawn.edge, *share);
-        measured = fromStart <= whole / 2.0 ? AddPoint::Measured::FromStart : AddPoint::Measured::FromEnd;
-        const double fromNearer = measured == AddPoint::Measured::FromStart ? fromStart : whole - fromStart;
-        const double toTheMillimetre = std::round(fromNearer * 10.0) / 10.0;
-        drawn.along = Expr(toTheMillimetre > 0.0 && toTheMillimetre < whole ? toTheMillimetre : fromNearer);
-    }
-    const OpRef<AddPoint> point = doc.add(panel, AddPoint{.at = drawn, .measured = measured});
+    // A neck point stays where it is from the centre front when the panel is made wider.
+    const KeptPlace kept = fromTheNearerEnd(doc, before, panel, onDrawnSide(doc, panel, at).at);
+    const OpRef<AddPoint> point = doc.add(panel, AddPoint{.at = kept.at, .measured = kept.measured});
     divideSeamsAtNewCorners(doc, before);
     return Done{point.corner()};
+}
+
+std::expected<AddDart::Done, std::string> AddDart::apply(Document& doc, const Result& before) const {
+    if (!doc.contains(panel) || !before[panel].contains(at.edge)) return std::unexpected("there is no such edge");
+    // On a symmetric panel the dart goes on the half that was drawn, and the mirror makes its image.
+    KeptPlace kept = fromTheNearerEnd(doc, before, panel, onDrawnSide(doc, panel, at).at);
+    // 2 cm wide and 10 cm deep, as a waist dart; on a short edge a quarter of the edge wide, and five times as deep.
+    const double whole = before[panel].length(at.edge);
+    const double width = std::min(2.0, std::max(tenth(whole / 4.0), 0.1));
+    // Not nearer a corner than it has room for, with a millimetre to spare.
+    if (const std::optional<double> fromNearer = asNumber(kept.at.along); fromNearer && kept.measured != AddPoint::Measured::Share)
+        kept.at.along = Expr(std::max(*fromNearer, tenth(width / 2.0 + 0.1)));
+    const OpRef<Dart> dart = doc.add(panel, Dart{.at = kept.at, .measured = kept.measured, .width = Expr(width), .depth = Expr(tenth(width * 5.0))});
+    const Result after = evaluate(doc);
+    divideSeamsAtDart(doc, before, after, dart);
+    // Its legs are sewn to each other, the tip to itself: on the drawn half and on each image of it.
+    if (const PanelResult* now = findBy(after.panels, panel, &PanelResult::panel))
+        for (const Edge& edge : now->pattern.edges) {
+            if (edge.name.op != dart.id || edge.name.role != std::to_underlying(Dart::Edge::FirstLeg)) continue;
+            EdgeRef second = edge.name;
+            second.role = std::to_underlying(Dart::Edge::SecondLeg);
+            if (now->pattern.contains(second)) doc.add(Seam::between({panel, edge.name}, {panel, second}));
+        }
+    return Done{dart};
 }
 
 std::expected<AddLine::Done, std::string> AddLine::apply(Document& doc, const Result& before) const {

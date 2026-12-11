@@ -676,6 +676,108 @@ TEST_CASE("a corner on the line a panel is mirrored across moves only along it: 
     EXPECT((!evaluate(doc).failed(neck.id)), "after a mirror in place the corner is one of the whole panel's, and moves any way");
 }
 
+// #100
+TEST_CASE("a dart 2.5 cm wide and 12 cm deep, 9 cm along a waist, has two legs of the same length and a tip 12 cm in; it stays 9 cm along when the waist grows")
+{
+    Document doc;
+    const Param width = doc.add(Parameter{.name = "width", .value = 40});
+    const PanelId panel = doc.add(Panel{.name = "back"});
+    const OpRef<Rect> rect = doc.add(panel, Rect{.width = width, .height = 30_cm});
+    // The top edge runs from the top-right corner (40, 30) to the top-left one.
+    const OpRef<Dart> dart = doc.add(panel, Dart{.at = {rect.top(), 9_cm}, .width = 2.5_cm, .depth = 12_cm});
+    Result result = evaluate(doc);
+    REQUIRE(result.ok());
+    const Pattern* back = &result[panel];
+    EXPECT((back->vertices.size() == 7u && back->edges.size() == 7u), "three more corners and three more edges");
+    EXPECT_NEAR((back->position(dart.start()).x), (40.0 - 9.0 + 1.25), "the dart opens 1.25 cm before 9 cm along the waist");
+    EXPECT_NEAR((back->position(dart.end()).x), (40.0 - 9.0 - 1.25), "and ends 1.25 cm after it: 2.5 cm wide");
+    EXPECT_NEAR((back->position(dart.tip()).x), (31.0), "the tip is under the middle of the opening");
+    EXPECT_NEAR((back->position(dart.tip()).y), (18.0), "12 cm in from the waist");
+    EXPECT_NEAR((back->length(dart.firstLeg())), (std::hypot(1.25, 12.0)), "the first leg runs from the opening to the tip");
+    EXPECT_NEAR((back->length(dart.secondLeg())), (back->length(dart.firstLeg())), "the two legs are the same length");
+    EXPECT_NEAR((back->length(rect.top())), (7.75), "the waist before the dart keeps its name");
+    EXPECT_NEAR((back->length(dart.after(rect.top()))), (29.75), "the waist after it is the top's after-part");
+
+    doc.set(width, Expr(48));
+    result = evaluate(doc);
+    REQUIRE(result.ok());
+    EXPECT_NEAR((result[panel].position(dart.tip()).x), (48.0 - 9.0), "wider, the dart is still 9 cm from the waist's start");
+    doc.set(dart, &Dart::measured, AddPoint::Measured::FromEnd);
+    EXPECT_NEAR((evaluate(doc)[panel].position(dart.tip()).x), (9.0), "measured from the end, 9 cm from the other corner");
+    doc.set(dart, &Dart::measured, AddPoint::Measured::Share);
+    doc.set(dart, &Dart::at, EdgePoint{rect.top(), 0.5});
+    EXPECT_NEAR((evaluate(doc)[panel].position(dart.tip()).x), (24.0), "as a share, in the middle of the waist");
+}
+
+TEST_CASE("the legs of a concave dart bow into the dart and those of a convex one out of it, by the bow; straight legs have none")
+{
+    Document doc;
+    const PanelId panel = doc.add(Panel{.name = "back"});
+    const OpRef<Rect> rect = doc.add(panel, Rect{.width = 40_cm, .height = 30_cm});
+    const OpRef<Dart> dart = doc.add(panel, Dart{.at = {rect.top(), 20_cm}, .width = 4_cm, .depth = 12_cm, .bow = 0.4_cm});
+    // How far the middle of the first leg is from the dart's middle line, at x = 20.
+    const auto out = [&] {
+        const Result result = evaluate(doc);
+        REQUIRE(result.ok());
+        return midpoint(result[panel], result[panel].edge(dart.firstLeg())).x - 20.0;
+    };
+    const auto legs = [&] {
+        const Result result = evaluate(doc);
+        return std::pair{result[panel].length(dart.firstLeg()), result[panel].length(dart.secondLeg())};
+    };
+    const double straight = out();
+    EXPECT_NEAR(straight, 1.0, "a straight leg is 1 cm from the middle line halfway down: half of half the width");
+    EXPECT((!evaluate(doc)[panel].edge(dart.firstLeg()).arc), "and is a straight edge, whatever its bow says");
+    doc.set(dart, &Dart::legs, Dart::Legs::Concave);
+    EXPECT((out() < straight - 0.35 && out() > straight - 0.45), "a concave leg is 0.4 cm nearer the middle line there: less cloth is taken");
+    EXPECT_NEAR(legs().first, legs().second, "its two legs are the same length");
+    doc.set(dart, &Dart::legs, Dart::Legs::Convex);
+    EXPECT((out() > straight + 0.35 && out() < straight + 0.45), "a convex leg is 0.4 cm further from it: more cloth is taken");
+    EXPECT_NEAR(legs().first, legs().second, "its two legs are the same length");
+    EXPECT((legs().first > std::hypot(2.0, 12.0)), "and longer than straight ones");
+
+    // Concave legs bowed too far would cross each other before the tip: 4 cm wide and 12 cm deep, they can bow 0.5 cm.
+    EXPECT_NEAR(Dart::mostConcave(4.0, 12.0), std::hypot(2.0, 12.0) / 2.0 * std::tan(std::atan2(2.0, 12.0) / 2.0), "the most a concave leg can bow is where the legs meet along the middle line at the tip");
+    doc.set(dart, &Dart::bow, Expr(0.6_cm));
+    EXPECT((evaluate(doc).ok()), "convex legs bow as far as is asked");
+    doc.set(dart, &Dart::legs, Dart::Legs::Concave);
+    const Result crossed = evaluate(doc);
+    const bool said = std::ranges::any_of(crossed.errors, [](const Error& error) { return error.message.find("would cross each other before the tip") != std::string::npos && error.message.find("0.50 cm or less") != std::string::npos; });
+    EXPECT((crossed.failed(dart.id) && said), "concave legs that bow 0.6 cm would cross each other before the tip: a problem that says 0.50 cm or less");
+    doc.set(dart, &Dart::bow, Expr(0.5_cm));
+    EXPECT((evaluate(doc).ok()), "0.5 cm is none");
+}
+
+TEST_CASE("a dart that does not fit on its edge, or whose tip would be outside the panel, is a problem that says what to do; on a curved waist and on a mirrored half it is made as on a straight one")
+{
+    Document doc;
+    const PanelId panel = doc.add(Panel{.name = "back"});
+    const OpRef<Rect> rect = doc.add(panel, Rect{.width = 40_cm, .height = 30_cm});
+    const OpRef<Dart> dart = doc.add(panel, Dart{.at = {rect.top(), 1_cm}, .width = 2.5_cm, .depth = 12_cm});
+    Result result = evaluate(doc);
+    EXPECT((result.failed(dart.id)), "1 cm from the corner a dart 2.5 cm wide does not fit");
+    const auto says = [&](std::string_view words) { return std::ranges::any_of(result.errors, [&](const Error& error) { return error.message.find(words) != std::string::npos; }); };
+    EXPECT((says("does not fit on its edge") && says("2 cm of room")), "it says so, and how much room there is");
+    EXPECT((result[panel].edges.size() == 4u), "and the layer is left out");
+
+    doc.set(dart, &Dart::at, EdgePoint{rect.top(), 20_cm});
+    doc.set(dart, &Dart::depth, Expr(31_cm));
+    result = evaluate(doc);
+    EXPECT((result.failed(dart.id) && says("less deep")), "31 cm deep in a panel 30 cm tall, its tip would be outside: make it less deep");
+    doc.set(dart, &Dart::depth, Expr(12_cm));
+
+    doc.remove(dart);
+    doc.add(panel, Curve{.edge = rect.top(), .bulge = -2_cm});
+    const OpRef<Mirror> fold = doc.add(panel, Mirror{.across = rect.left()});
+    const OpRef<Dart> curved = doc.add(panel, Dart{.at = {rect.top(), 15_cm}, .width = 3_cm, .depth = 10_cm});
+    result = evaluate(doc);
+    REQUIRE(result.ok());
+    const Pattern& back = result[panel];
+    EXPECT_NEAR((back.length(rect.top())), (13.5), "on a curved waist the dart is measured along the curve: 13.5 cm of it before the opening");
+    EXPECT_NEAR((back.length(curved.firstLeg())), (back.length(curved.secondLeg())), "its legs are the same length");
+    EXPECT((back.contains(fold.image(curved.tip())) && back.contains(fold.image(curved.firstLeg()))), "and the mirrored half has the dart too");
+}
+
 TEST_CASE("a point 5 cm from the start of a free curve has 5 cm of the curve before it")
 {
     Document doc;

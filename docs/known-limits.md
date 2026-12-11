@@ -302,6 +302,27 @@ What comes next is in the [roadmap](../ROADMAP.md).
 - A typed formula may hold at most 200 numbers, names, brackets and minus
   signs. Put a part of a longer one in a parameter of its own.
 
+## Darts
+
+- A dart is a V into an edge. A dart inside a panel (a diamond at the waist line of a shirt) cannot
+  be made yet.
+- A dart is square to its edge: it cannot lean, and its two legs are always the same length. Its tip
+  can be moved off by an Adjust point added in the layers by hand; the legs are then sewn at the same
+  share of each.
+- The dart is cut out of the pattern. Its cloth is not kept folded inside the garment, as a sewn
+  dart's is, and there is no choice of which way it is pressed.
+- A dart's place is measured from the corner of its edge that was nearer when it was made. The card
+  does not change that, or type the place: drag the tip, or type "From the start" in the Attribute
+  Editor.
+- Only the tip is checked against the outline: a dart whose legs reach over another edge, or over
+  another dart, is not refused.
+- Concave legs can bow only as far as lets them meet at the tip without crossing; the card makes a
+  larger bow that much. A bow given by a formula that is too large is a problem of the layer.
+- A dart switched off or removed leaves its seam without edges, and a seam it divided stays in two.
+  Undo takes the dart back whole.
+- A dart added to a panel does not sew itself in the panel's instances: sew the legs there by hand.
+- In 3D a dart is drawn as a seam like any other.
+
 ## Creases
 
 - Only creases of 160 degrees or more that run across the edge (within about 12 degrees of a right angle) are

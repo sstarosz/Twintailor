@@ -52,6 +52,32 @@ TEST_CASE("a seam on the table has its two sewn edges where the panels are, and 
     EXPECT((!(sewn.seams()[0].links[0].second == wentTo)), "one side turned round, each end goes to the other end");
 }
 
+TEST_CASE("a seam sewn from one place, as a dart's legs from its tip, has no links; a seam beside it has no link to an end of the opening")
+{
+    Document doc;
+    const PanelId back = doc.add(Panel{.name = "back"});
+    const OpRef<Rect> body = doc.add(back, Rect{.width = 40_cm, .height = 30_cm});
+    const OpRef<Dart> dart = doc.add(back, Dart{.at = {body.top(), Expr(20.0)}});
+    const PanelId left = doc.add(Panel{.name = "left", .at = {0, 40}});
+    const OpRef<Rect> leftRect = doc.add(left, Rect{.width = 19_cm, .height = 4_cm});
+    const PanelId right = doc.add(Panel{.name = "right", .at = {21, 40}});
+    const OpRef<Rect> rightRect = doc.add(right, Rect{.width = 19_cm, .height = 4_cm});
+    doc.add(Seam::between({back, body.top()}, {left, leftRect.bottom()}));
+    doc.add(Seam::between({back, dart.after(body.top())}, {right, rightRect.bottom()}));
+    std::vector<TableSeam> seams = tableSeams(doc, evaluate(doc));
+    REQUIRE(seams.size() == 2);
+    EXPECT((seams[0].links.size() == 2 && seams[1].links.size() == 2), "beside an open dart, each seam has a link at both its ends");
+
+    doc.add(Seam::between({back, dart.firstLeg()}, {back, dart.secondLeg()}));
+    seams = tableSeams(doc, evaluate(doc));
+    REQUIRE(seams.size() == 3);
+    EXPECT((seams[2].fromOnePlace && seams[2].parts.size() == 2 && seams[2].links.empty()), "the legs are sewn from one place, the tip: the seam has its two legs and no links");
+    EXPECT((!seams[0].fromOnePlace && !seams[1].fromOnePlace), "the seams beside it are not");
+    REQUIRE((seams[0].links.size() == 1 && seams[1].links.size() == 1));
+    for (const TableSeam& beside : {seams[0], seams[1]})
+        EXPECT((std::abs(beside.links[0].first.x - 20.0) > 5.0), "each keeps the link at the panel's corner, and has none to an end of the opening");
+}
+
 TEST_CASE("a click takes the seam with the nearest sewn edge, or where none is near, the nearest link")
 {
     const Sewn sewn;

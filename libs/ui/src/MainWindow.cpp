@@ -562,11 +562,20 @@ void MainWindow::on(const session::Gesture& gesture) {
                                              .hipWidth = text(pleats.hipWidth, Unit::Length),
                                              .stitchedDown = text(pleats.stitchedDown, Unit::Length),
                                              .kind = pleats.kind});
+    } else if (done.setDart) {
+        // The dart was added in the typing edit, or what is set on its card is one: all of it is one undo step.
+        const Dart& dart = session_.document().get(done.setDart->layer);
+        const auto text = [&](const Expr& value) {
+            const std::optional<double> number = asNumber(value);
+            return QString::fromStdString(number ? formatValue(*number, Unit::Length) : "= " + formatExpr(value, session_.document()));
+        };
+        table_->openDart(*done.setDart, {.width = text(dart.width), .depth = text(dart.depth), .bow = text(dart.bow), .legs = dart.legs});
     } else if (done.setPoint) {
         // What is set on the point's card is one typing edit.
         table_->openPoint(*done.setPoint, shownPoint(session_.document(), done.setPoint->layer));
         table_->showPointMeasure(pointMeasure(session_, table_->pointCard()->what()));
-    } else if ((lengthGesture && !table_->lengthEditor()) || std::holds_alternative<session::NameLength>(gesture) || std::holds_alternative<session::PleatEdge>(gesture)) {
+    } else if ((lengthGesture && !table_->lengthEditor()) || std::holds_alternative<session::NameLength>(gesture) || std::holds_alternative<session::PleatEdge>(gesture) ||
+               std::holds_alternative<session::AddDartOn>(gesture)) {
         drafting_.commitTyping(session_);  // nothing to type, name or set: the gesture was refused, or has nothing to say
     }
     gesturing_ = false;
@@ -937,6 +946,9 @@ void MainWindow::connectParts() {
     connect(attributes_, &AttributeEditor::pleatKindChosen, this, [this](OpId layer, Pleats::Kind kind) {
         answer(session_.run(session::SetPleatKind{OpRef<Pleats>(layer), kind}));
     });
+    connect(attributes_, &AttributeEditor::dartLegsChosen, this, [this](OpId layer, Dart::Legs legs) {
+        answer(session_.run(session::SetDartLegs{OpRef<Dart>(layer), legs}));
+    });
     connect(attributes_, &AttributeEditor::lengthKeepingChosen, this, [this](OpId layer, SetLength::Keeping keeping) {
         answer(session_.run(session::SetKeeping{layer, keeping}));
     });
@@ -1014,6 +1026,23 @@ void MainWindow::connectParts() {
         refresh();
     });
     connect(pleats, &PleatsCard::cancelled, this, [this] {
+        drafting_.cancelTyping(session_);  // all of the edit goes, and is forgotten: it must not be left to redo
+        const session::Drafting::Selection chosen = drafting_.selection;
+        drafting_.forget(session_.document());
+        drafting_.selection = chosen;
+        say({});
+        refresh();
+    });
+    // A dart is set on its card in one undo step, with the dart if the tool has just added it.
+    const DartCard* dart = table_->dartCard();
+    connect(dart, &DartCard::edited, this, [this](FieldId id, const QString& text) { setDart(id, text); });
+    connect(dart, &DartCard::legsChosen, this, [this](Dart::Legs legs) { setDartLegs(legs); });
+    connect(dart, &DartCard::kept, this, [this] {
+        drafting_.commitTyping(session_);
+        say({});
+        refresh();
+    });
+    connect(dart, &DartCard::cancelled, this, [this] {
         drafting_.cancelTyping(session_);  // all of the edit goes, and is forgotten: it must not be left to redo
         const session::Drafting::Selection chosen = drafting_.selection;
         drafting_.forget(session_.document());
@@ -1239,8 +1268,9 @@ bool MainWindow::eventFilter(QObject* watched, QEvent* event) {
     if (event->type() == QEvent::MouseButtonPress && !failed_ && !QApplication::activePopupWidget()) {  // a field's own menu leaves it
         const auto* typing = qobject_cast<QLineEdit*>(QApplication::focusWidget());
         const auto* pressed = qobject_cast<QWidget*>(watched);
-        // The length bar and the cards of pleats and of a point are left as they are: leaving them is for them to decide.
-        const bool onACard = typing && (typing == table_->lengthEditor() || table_->pleatsCard()->isAncestorOf(typing) || table_->pointCard()->isAncestorOf(typing));
+        // The length bar and the cards of pleats, of a point and of a dart are left as they are: leaving them is for them to decide.
+        const bool onACard = typing && (typing == table_->lengthEditor() || table_->pleatsCard()->isAncestorOf(typing) || table_->pointCard()->isAncestorOf(typing) ||
+                                        table_->dartCard()->isAncestorOf(typing));
         if (typing && pressed && typing->window() == this && !onACard && pressed != typing && !typing->isAncestorOf(pressed))
             takeWhatIsTyped();
     }
@@ -1253,8 +1283,10 @@ bool MainWindow::takeWhatIsTyped() {
         return false;
     }
     auto* typing = qobject_cast<QLineEdit*>(QApplication::focusWidget());
-    // The length bar and the cards of pleats and of a point on the table show what is typed in them already.
-    if (!typing || typing == table_->lengthEditor() || table_->pleatsCard()->isAncestorOf(typing) || table_->pointCard()->isAncestorOf(typing)) return true;
+    // The length bar and the cards of pleats, of a point and of a dart on the table show what is typed in them already.
+    if (!typing || typing == table_->lengthEditor() || table_->pleatsCard()->isAncestorOf(typing) || table_->pointCard()->isAncestorOf(typing) ||
+        table_->dartCard()->isAncestorOf(typing))
+        return true;
     const std::uint64_t before = problemsSaid_;
     typing->clearFocus();
     return problemsSaid_ == before;
@@ -1333,6 +1365,33 @@ void MainWindow::setPleatKind(Pleats::Kind kind) {
     if (done) refresh();
 }
 
+void MainWindow::setDart(FieldId id, const QString& text) {
+    DartCard& card = *table_->dartCard();
+    if (!card.what() || !session_.document().contains(card.what()->layer)) return;
+    const OpId layer = card.what()->layer;
+    const std::variant<Expr, TextError> parsed = parseValue(text.toStdString(), unitOf(layer, id), session_.document());
+    if (const TextError* problem = std::get_if<TextError>(&parsed)) {
+        card.showProblem(QString::fromStdString(problem->message));
+        return;
+    }
+    const auto done = session_.run(drafting_.typingIn(session_), session::SetField{session::OperationField{layer, id}, std::get<Expr>(parsed)});
+    card.showProblem(done ? QString() : QString::fromStdString(done.error()));  // refused: the dart is as it was
+    if (done) refresh();
+}
+
+void MainWindow::setDartLegs(Dart::Legs legs) {
+    DartCard& card = *table_->dartCard();
+    if (!card.what() || !session_.document().contains(card.what()->layer)) return;
+    const OpRef<Dart> layer = card.what()->layer;
+    const auto done = session_.run(drafting_.typingIn(session_), session::SetDartLegs{layer, legs});
+    card.showProblem(done ? QString() : QString::fromStdString(done.error()));
+    // A kind that was refused goes back to the one it has; a bow made smaller for concave legs is shown.
+    const Dart& now = session_.document().get(layer);
+    const std::optional<double> bow = asNumber(now.bow);
+    card.showLegs(now.legs, QString::fromStdString(bow ? formatValue(*bow, Unit::Length) : "= " + formatExpr(now.bow, session_.document())));
+    if (done) refresh();
+}
+
 void MainWindow::setPoint(FieldId id, const QString& text) {
     PointCard& card = *table_->pointCard();
     if (!card.what() || !session_.document().contains(card.what()->layer)) return;
@@ -1370,6 +1429,10 @@ void MainWindow::closeTypingIfOver() {
         const bool gone = !session_.document().contains(point->layer);
         if (gone) table_->pointCard()->dismiss();
         if (gone || drafting_.typingEnded(session_)) drafting_.commitTyping(session_);
+    }
+    if (const auto& dart = table_->dartCard()->what(); dart && (!session_.document().contains(dart->layer) || drafting_.typingEnded(session_))) {
+        table_->dartCard()->dismiss();
+        drafting_.commitTyping(session_);
     }
     if (const auto& pleats = table_->pleatsCard()->what(); pleats && (!session_.document().contains(pleats->layer) || drafting_.typingEnded(session_))) {
         table_->pleatsCard()->dismiss();

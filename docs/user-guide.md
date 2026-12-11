@@ -146,6 +146,23 @@ length. With no edge selected, Measure is the tape for the body (above).
   for an edge that runs up; in a row beside it where the edge is short on the
   screen): a click on one says which end stays where it is, and the end
   that stays is marked on the edge.
+- **A dart**: the Dart tool puts a dart where an edge is clicked: a V taken out of the edge, in one
+  Dart layer, with its two legs sewn to each other, so the cloth is drawn shut there and rises over a
+  round of the body (a back waist over the seat, a shoulder, a bust). A card opens beside it: how
+  **wide** it is at the edge, how **deep** (how far its tip is from the edge), and its legs:
+  **Straight**, **Concave** (the legs bow into the dart, and less cloth is taken between the edge and
+  the tip) or **Convex** (they bow out of it, and more is taken), with how far they **bow**. It
+  starts 2 cm wide and 10 cm deep with straight legs. Enter keeps it, Esc takes it back, and the
+  dart with its numbers and its seam is one undo step. On the table a dart has a dashed line from
+  its opening to its tip, and on the selected panel its width and its depth are written beside it.
+  Drag its tip to move it: along the edge the dart goes with it, in or out it gets deeper or less
+  deep. Drag an end of its opening to make it wider or narrower. Double-click one of its corners to
+  open the card again. The dart keeps its place in cm from the corner of the edge it is nearer to, as
+  a point does, and is square to the edge, so its legs are always the same length. A seam over the
+  edge (a waistband) is divided at the dart into two seams, which sew the edge on either side of it
+  and not its legs. On a mirrored panel the other half gets the dart too, sewn as well. The seam of
+  a dart is drawn quietly: its two legs in the seam's colour, with no notches and no dashed line
+  across the opening, and the seams beside it have no dashed line to the ends of the opening.
 - **A point on an edge**: the Point tool (P) puts a corner where an edge is clicked, in one
   Point layer; drag it with Select to move it, which changes the same layer. The layer keeps the
   point's place in cm from the corner of the edge it is nearer to (to a millimetre): a neck point

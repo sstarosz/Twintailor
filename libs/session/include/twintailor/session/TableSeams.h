@@ -38,7 +38,9 @@ struct TableSeam {
     // Between the places that meet: the two starts, the two ends, and where a
     // part ends and where the next starts on either side, to its place on the
     // other; one link where those two are one place on the table. None while the
-    // seam is broken.
+    // seam is broken. A seam sewn from one place has no link between its ends,
+    // and no seam has a link to an end of the opening that such a seam closes:
+    // the dart there shows what meets.
     std::vector<std::pair<Vec2, Vec2>> links;
     // Stitch lines: between the places of the two sides that are sewn together,
     // about every 2 cm along the longer side, each at the same share of both
@@ -46,6 +48,9 @@ struct TableSeam {
     std::vector<std::pair<Vec2, Vec2>> stitches;
     bool on = true;  // Seam::on
     double fold = 0.0;  // Seam::fold, in degrees
+    // Sewn from one place: its two sides start, or end, at one place on the
+    // table, as a dart's legs at its tip. Which way they run shows without marks.
+    bool fromOnePlace = false;
     friend bool operator==(const TableSeam&, const TableSeam&) = default;
 };
 

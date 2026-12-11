@@ -18,6 +18,7 @@ twintailor_library(ui
         src/Application.cpp
         src/AttributeEditor.cpp
         src/AvatarDialog.cpp
+        src/DartCard.cpp
         src/Icons.cpp
         src/LengthCard.cpp
         src/NameCard.cpp
@@ -38,6 +39,7 @@ twintailor_library(ui
         # Headers with Q_OBJECT: moc does not look for them in include/ by itself.
         include/twintailor/ui/AttributeEditor.h
         include/twintailor/ui/AvatarDialog.h
+        include/twintailor/ui/DartCard.h
         include/twintailor/ui/LengthCard.h
         include/twintailor/ui/NameCard.h
         include/twintailor/ui/PleatsCard.h

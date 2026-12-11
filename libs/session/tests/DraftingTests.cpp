@@ -370,6 +370,79 @@ TEST_CASE("the Point tool adds one Point layer in cm from the nearer corner; a d
     EXPECT((session.undo() && session.document().operations(front).size() == 1), "and a third time the point");
 }
 
+// #100
+TEST_CASE("the Dart tool puts a dart where an edge is clicked, sewn shut, and asks for its numbers; a double-click on its tip asks again; it is one undo step with them")
+{
+    // A skirt's back: 40 cm at the waist, with a dart 2.5 cm wide and 12 cm long, 9 cm from the side.
+    Document doc;
+    const PanelId back = doc.add(Panel{.name = "back"});
+    const OpRef<Rect> rect = doc.add(back, Rect{.width = 40_cm, .height = 30_cm});
+    Session session(doc, Threading::OneStepPerAdvance);
+    Drafting drafting;
+    drafting.use(Tool::Dart);
+    const Outcome clicked = drafting.handle(session, AddDartOn{back, OutlinePoint{rect.top(), 9.0 / 40.0}});
+    REQUIRE(clicked.setDart.has_value());
+    const OpRef<Dart> dart = clicked.setDart->layer;
+    EXPECT((OpId(dart) == session.document().operations(back).back() && clicked.setDart->panel == back), "the dart added is the one to set");
+    EXPECT((drafting.tool == Tool::Select && !clicked.notice.empty()), "the tool has done its work, and the help line says what to do next");
+    const std::vector<Field> numbers = fields(session.document().get(dart));
+    EXPECT((numbers[clicked.setDart->width.index].label == "Width" && numbers[clicked.setDart->depth.index].label == "Depth" && numbers[clicked.setDart->bow.index].label == "Bow"),
+           "with the fields of its width, its depth and its bow");
+    EXPECT((session.document().seams().size() == 1), "its legs are sewn to each other");
+
+    const Edit typing = drafting.typingIn(session);
+    REQUIRE(session.run(typing, SetField{OperationField{dart, clicked.setDart->width}, Expr(2.5_cm)}));
+    REQUIRE(session.run(typing, SetField{OperationField{dart, clicked.setDart->depth}, Expr(12_cm)}));
+    REQUIRE(session.run(typing, SetDartLegs{dart, Dart::Legs::Concave}));
+    drafting.commitTyping(session);
+    const Pattern& shape = session.editor().shapes()[back];
+    EXPECT_NEAR((shape.position(dart.tip()).y), (18.0), "typed 12 cm deep, its tip is 12 cm under the waist");
+    EXPECT_NEAR((length(shape.position(dart.end()) - shape.position(dart.start()))), (2.5), "and it is 2.5 cm wide");
+    EXPECT((shape.edge(dart.firstLeg()).arc.has_value()), "with concave legs");
+
+    const Outcome again = drafting.handle(session, EditPoint{back, dart.tip()});
+    EXPECT((again.setDart && OpId(again.setDart->layer) == OpId(dart) && !again.setPoint), "a double-click on its tip asks for the dart's numbers again");
+    EXPECT((drafting.handle(session, EditPoint{back, dart.start()}).setDart.has_value()), "and so does one on an end of its opening");
+
+    EXPECT((session.undo() && count<Dart>(session.document(), back) == 0 && session.document().seams().empty()), "one undo takes the dart, its numbers and its seam back");
+    drafting.use(Tool::Dart);
+    REQUIRE(drafting.handle(session, AddDartOn{back, OutlinePoint{rect.top(), 0.5}}).setDart.has_value());
+    drafting.cancelTyping(session);
+    EXPECT((count<Dart>(session.document(), back) == 0 && session.document().seams().empty() && !session.editor().canRedo()), "Esc takes it back, with nothing left to redo");
+}
+
+TEST_CASE("a dart's tip dragged makes it deeper and takes it along its edge; an end of its opening dragged makes it wider; it stays a dart with legs of one length")
+{
+    Document doc;
+    const PanelId back = doc.add(Panel{.name = "back"});
+    const OpRef<Rect> rect = doc.add(back, Rect{.width = 40_cm, .height = 30_cm});
+    // The top runs from (40, 30) to (0, 30): 9 cm along it is x = 31.
+    const OpRef<Dart> dart = doc.add(back, Dart{.at = {rect.top(), 9_cm}, .width = 2_cm, .depth = 10_cm});
+    Session session(doc, Threading::OneStepPerAdvance);
+    Drafting drafting;
+    const auto at = [&](const CornerRef& corner) { return session.editor().shapes()[back].position(corner); };
+    const auto made = [&]() -> const Dart& { return session.document().get(dart); };
+
+    drag(drafting, session, MoveCorner{back, dart.tip(), {}, DragPhase::Begin}, -3.0, -2.0);
+    EXPECT((session.document().operations(back).size() == 2), "the tip dragged 3 cm left and 2 cm down: no layer is added");
+    EXPECT_NEAR(*asNumber(made().depth), 12.0, "the dart is 2 cm deeper");
+    EXPECT_NEAR(*asNumber(made().at.along), 12.0, "and 3 cm further along its edge");
+    EXPECT_NEAR(at(dart.tip()).x, 28.0, "the tip is where it was dragged to");
+    EXPECT_NEAR(at(dart.tip()).y, 18.0, "12 cm under the waist");
+    EXPECT_NEAR(session.editor().shapes()[back].length(dart.firstLeg()), session.editor().shapes()[back].length(dart.secondLeg()), "its legs are still the same length");
+
+    drag(drafting, session, MoveCorner{back, dart.end(), {}, DragPhase::Begin}, -0.5, 4.0);
+    EXPECT_NEAR(*asNumber(made().width), 3.0, "an end of the opening dragged 0.5 cm outwards: the dart is 1 cm wider, about its middle");
+    EXPECT_NEAR(at(dart.end()).y, 30.0, "and the end stays on the waist, wherever the mouse went");
+    EXPECT_NEAR(at(dart.tip()).x, 28.0, "the tip stays where it is");
+
+    drag(drafting, session, MoveCorner{back, dart.tip(), {}, DragPhase::Begin}, 50.0, 50.0);
+    EXPECT((session.editor().shapes().ok()), "dragged far past the corner and out of the panel, the dart is no problem");
+    EXPECT_NEAR(*asNumber(made().at.along), 1.6, "it stops where it has room: half its width and a millimetre from the corner");
+    EXPECT_NEAR(*asNumber(made().depth), 0.1, "and is a millimetre deep at the least");
+    EXPECT((session.undo() && asNumber(made().depth) == 12.0), "one undo takes a drag back");
+}
+
 // #346
 TEST_CASE("the neck corner on the centre front of a mirrored bodice, dragged sideways and down, moves only down; a move across the line typed for it is refused")
 {

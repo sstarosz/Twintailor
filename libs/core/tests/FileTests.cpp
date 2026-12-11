@@ -33,6 +33,7 @@ TEST_CASE("documents round-trip through text")
     OpRef<Bezier> curve = doc.add(half, Bezier{.edge = rect.top(), .startHandle = {5, -7.5}, .endHandle = {-5, 3}});
     doc.add(half, AdjustPoint{.corner = rect.bottomRight(), .dx = 4_cm, .dy = 0_cm});
     const OpRef<AddPoint> point = doc.add(half, AddPoint{.at = {rect.bottom(), waist / 200}});
+    const OpRef<Dart> dart = doc.add(half, Dart{.at = {rect.right(), waist / 8}, .measured = AddPoint::Measured::FromEnd, .width = 1.5_cm, .depth = ease, .legs = Dart::Legs::Convex, .bow = 0.4_cm});
     OpRef<LineBetween> line = lineOnEdges(doc, half, EdgePoint{rect.left(), 0.5}, EdgePoint{rect.right(), 0.25});
     OpRef<Cut> cut = doc.add(half, Cut{.along = line.line(), .keep = Cut::Side::Right});
     OpRef<Mirror> fold = doc.add(half, Mirror{.across = cut.farPart(rect.left())});
@@ -58,6 +59,9 @@ TEST_CASE("documents round-trip through text")
     EXPECT((before.errors.size() == after.errors.size() && before.seams.size() == after.seams.size()), "same problems, same seams");
     EXPECT_NEAR((after[half].length(rect.bottom())), (before[half].length(rect.bottom())), "same shapes");
     EXPECT((again.get(point).at.edge == rect.bottom() && toText(again).find("AddPoint") != std::string::npos), "an added point survives");
+    EXPECT((again.get(dart).measured == AddPoint::Measured::FromEnd && again.get(dart).legs == Dart::Legs::Convex && asNumber(again.get(dart).bow) == 0.4 &&
+            !asNumber(again.get(dart).depth) && text.find(" Dart ") != std::string::npos),
+           "a dart survives: where it is measured from, its kind of legs, its numbers and its formulas");
     EXPECT((asNumber(again.get(scale).y) == 0.9 && !asNumber(again.get(scale).x) && toText(again).find(" Scale ") != std::string::npos),
            "a scale survives, its formula too");
     EXPECT((again.get(waist).name == "waist \"low\"" && again.get(half).angle == 30.0 && !again.enabled(curve)), "names, placement and switched-off steps survive");
@@ -541,7 +545,7 @@ t 1 2 3
 // A document of made-up pieces with the operations the trousers lack, and the
 // rest of what a file can say.
 constexpr const char* piecesText = R"file(twintailor 1
-next 44
+next 45
 parameter 1 "waist \"low\"" n 80
 parameter 2 "sweep" n 180 unit angle
 parameter 3 "fullness" n 0.5 unit none
@@ -587,6 +591,7 @@ op 37 AddPoint 1 1 n 0.5 1 e 35 1 0 0
 op 38 LineBetween 1 5 n 0 n 0 n 0 n 0 n 0 2 c 36 0 0 c 37 0 0 0
 op 39 SetLineLength 1 1 n 30 1 l 38 1 2
 op 43 Crease 1 3 n 180 n 1 n 0 1 l 38 0
+op 44 Dart 1 4 n 10 n 2 n 8 n 0.3 1 e 35 0 0 2 1 0
 panel 40 "pleated" 0 500 0 0
 op 41 Rect 1 2 n 24 n 20 0 0
 op 42 Pleats 1 5 n 2 n 3 n 8 n 30 n 8 1 e 41 2 0 1 2

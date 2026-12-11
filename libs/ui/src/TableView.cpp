@@ -144,6 +144,9 @@ TableView::TableView(QWidget* parent) : QWidget(parent) {
     // The card goes as the pleats are kept or taken back: what is under it is the pattern as it is now.
     connect(pleatsCard_, &PleatsCard::kept, this, qOverload<>(&TableView::update));
     connect(pleatsCard_, &PleatsCard::cancelled, this, qOverload<>(&TableView::update));
+    dartCard_ = new DartCard(this);
+    connect(dartCard_, &DartCard::kept, this, qOverload<>(&TableView::update));
+    connect(dartCard_, &DartCard::cancelled, this, qOverload<>(&TableView::update));
     pointCard_ = new PointCard(this);
     connect(pointCard_, &PointCard::kept, this, qOverload<>(&TableView::update));
     connect(pointCard_, &PointCard::cancelled, this, qOverload<>(&TableView::update));
@@ -211,6 +214,14 @@ void TableView::show(const Document& doc, const Result& shapes, std::optional<Pa
                 d.handleLocks.push_back(e.cubic ? std::pair{session::handleLock(doc, result.panel, e.name, false), session::handleLock(doc, result.panel, e.name, true)}
                                                 : std::pair<std::string, std::string>{});
             d.lineLengths = session::lineLengthsOf(doc, shapes, result.panel);
+        }
+        for (const Vertex& tip : d.pattern.vertices) {
+            if (tip.name.role != std::to_underlying(Dart::Corner::Tip) || !doc.contains(tip.name.op) || !std::holds_alternative<Dart>(doc.get(tip.name.op))) continue;
+            // The ends of the same dart: the drawn one's, or those of the same image of it.
+            CornerRef start = tip.name, end = tip.name;
+            start.role = std::to_underlying(Dart::Corner::Start);
+            end.role = std::to_underlying(Dart::Corner::End);
+            if (d.pattern.contains(start) && d.pattern.contains(end)) d.darts.push_back({d.pattern.position(start), tip.position, d.pattern.position(end)});
         }
         d.lengths = session::lengthsOf(doc, shapes, result.panel);
         drawn_.push_back(std::move(d));
@@ -301,6 +312,7 @@ void TableView::cancel() {
     nameCard_->keep();  // the name it has stays
     pleatsCard_->leave();  // and the pleats as they are
     pointCard_->leave();   // and a point where it is
+    dartCard_->leave();    // and a dart as it is
     drag_.reset();
     drawFrom_.reset();
     sewFrom_.reset();
@@ -580,6 +592,7 @@ void TableView::mousePressEvent(QMouseEvent* event) {
     }
     nameCard_->keep();  // a click elsewhere leaves the bar, keeping the name, and does what it was going to do
     pleatsCard_->leave();  // the same for pleats being set: they stay as they are
+    dartCard_->leave();    // and for a dart
     if (!onThePointBeingSet(event->position())) pointCard_->leave();  // and for a point being set, unless it is the point that is pressed: it is dragged under its card
     if (choosing_) {
         // Only the candidates can be clicked while a layer's reference is chosen.
@@ -1049,6 +1062,7 @@ std::optional<TableView::Offer> TableView::offerAt(QPointF screen) const {
         return best;
 
     case Tool::Point:
+    case Tool::Dart:
     case Tool::Line: {
         // A corner or a point inside that is near, a place on an edge that is near, or else a place inside the
         // panel the pointer is in.
@@ -1168,6 +1182,8 @@ void TableView::pressWithTool(QPointF screen, bool snapping) {
         } else if (offer->place) {
             if (tool_ == Tool::Point)
                 if (const OutlinePoint* onEdge = std::get_if<OutlinePoint>(&*offer->place)) emit gestured(session::AddPointOn{offer->panel, *onEdge});
+            if (tool_ == Tool::Dart)
+                if (const OutlinePoint* onEdge = std::get_if<OutlinePoint>(&*offer->place)) emit gestured(session::AddDartOn{offer->panel, *onEdge});
             if (tool_ == Tool::Line && !lineFrom_) {
                 lineFrom_ = LineStart{offer->panel, *offer->place, offer->placeAt};
                 emit hinted("Now click where the line ends: a corner, a place on an edge, or inside the panel. Esc cancels.");
@@ -1455,6 +1471,7 @@ std::vector<TableView::SeamHandle> TableView::seamHandles() const {
         if (i + 1 == seam->parts.size() || !same(seam->parts[i + 1], part))
             handles.push_back({SeamHandle::Kind::End, part.sideB, part.stretch, toScreen(part.along.back())});
     }
+    if (seam->fromOnePlace) return handles;  // it has no notches: turned round, a side would not start where the other does
     for (const Part& part : seam->parts)
         if (const std::optional<AlongLine> notch = notchOf(onScreen(part.along))) handles.push_back({SeamHandle::Kind::Notch, part.sideB, part.stretch, notch->at});
     return handles;
@@ -1930,6 +1947,50 @@ void TableView::paintPointMeasure(QPainter& p) const {
 void TableView::placePointCard() {
     if (!pointCard_->what() || !pointCard_->isVisible() || !pointCardPlace_) return;
     placeBeside(*pointCard_, toScreen(pointCardPlace_->by), pointCardPlace_->outward);
+}
+
+void TableView::openDart(const session::Outcome::DartField& what, const DartCard::Shown& shown) {
+    // By the middle of the dart's opening as it is now, on the side away from its tip; where it is gone, by the pointer.
+    dartCardPlace_ = CardPlace{toTable(pointer_), QPointF(0, -1)};
+    if (const Drawn* d = drawnOf(what.panel); d && d->pattern.contains(what.layer.start()) && d->pattern.contains(what.layer.end()) && d->pattern.contains(what.layer.tip())) {
+        dartCardPlace_->by = (d->pattern.position(what.layer.start()) + d->pattern.position(what.layer.end())) * 0.5;
+        const QPointF out = toScreen(dartCardPlace_->by) - toScreen(d->pattern.position(what.layer.tip()));
+        if (const double far = std::hypot(out.x(), out.y()); far > 1e-6) dartCardPlace_->outward = out / far;
+    }
+    dartCard_->open(what, shown);
+    placeDartCard();
+    update();
+}
+
+void TableView::placeDartCard() {
+    if (!dartCard_->what() || !dartCard_->isVisible() || !dartCardPlace_) return;
+    placeBeside(*dartCard_, toScreen(dartCardPlace_->by), dartCardPlace_->outward);
+}
+
+void TableView::paintDarts(QPainter& p) const {
+    const Drawn* selected = chosen();
+    for (const Drawn& d : drawn_)
+        for (const Drawn::DrawnDart& dart : d.darts) {
+            const QPointF start = toScreen(dart.start), end = toScreen(dart.end), tip = toScreen(dart.tip), middle = (start + end) / 2.0;
+            p.setBrush(Qt::NoBrush);
+            p.setPen(QPen(theme::quiet, 1.0, Qt::DashLine));
+            p.drawLine(middle, tip);
+            if (&d != selected) continue;
+            // How wide, outside the panel over the opening; how deep, beside the middle line.
+            const QPointF down = tip - middle;
+            const double deep = std::hypot(down.x(), down.y());
+            if (deep < 24.0) continue;  // too small on the screen to write on
+            const QPointF in = down / deep;
+            p.setPen(QPen(theme::formula, 1.0));
+            const auto words = [&](const QString& text, QPointF at) {
+                QRectF box = QRectF(p.fontMetrics().boundingRect(text)).adjusted(-4, -2, 4, 2);
+                box.moveCenter(at);
+                p.fillRect(box, theme::table);
+                p.drawText(box, Qt::AlignCenter, text);
+            };
+            words(QString::fromStdString(formatValue(length(dart.end - dart.start), Unit::Length)), middle - in * 14.0);
+            words(QString::fromStdString(formatValue(length(dart.tip - (dart.start + dart.end) * 0.5), Unit::Length)), tip + in * 14.0);
+        }
 }
 
 void TableView::placeNameCard() {
@@ -2430,12 +2491,13 @@ void TableView::paintEvent(QPaintEvent*) {
         for (const InnerPoint& point : d->pattern.points)
             if (const std::optional<OutlinePoint> near = nearestOnOutline(d->pattern, point.position); !near || length(near->position - point.position) > 1e-5)
                 paintCorner(p, toScreen(point.position), cornersStay && isFilled(d->panel, point.name), false);
-    } else if (const Drawn* shown = chosen(); shown && tool_ == Tool::Point && !choosing_) {
-        // With the Point tool the corners stay drawn: a new point is put between them.
+    } else if (const Drawn* shown = chosen(); shown && (tool_ == Tool::Point || tool_ == Tool::Dart) && !choosing_) {
+        // With the Point and the Dart tool the corners stay drawn: a new point or a dart is put between them.
         for (const Vertex& vertex : shown->pattern.vertices) paintCorner(p, toScreen(vertex.position), false, false);
     }
     if (pickingCorners()) paintCorners(p, cornersStay);
     if (cornered) paintTaken(p, *cornered);
+    paintDarts(p);
     paintPointMeasure(p);
     paintGizmo(p);
 
@@ -2485,6 +2547,7 @@ void TableView::paintEvent(QPaintEvent*) {
     placeNameCard();
     placePleatsCard();
     placePointCard();
+    placeDartCard();
     emit painted(static_cast<double>(took.nsecsElapsed()) / 1e6);
 }
 
@@ -2632,7 +2695,7 @@ void TableView::paintSeamWays(QPainter& p, std::span<const session::TableSeam* c
         QPainterPath notches;
         for (const session::TableSeam* seam : seams)
             for (const Part& part : seam->parts)
-                if (part.sideB == sideB)
+                if (part.sideB == sideB && !seam->fromOnePlace)
                     if (const std::optional<AlongLine> notch = notchOf(onScreen(part.along))) addNotch(notches, notch->at, notch->ahead, 7.0, 3.0);
         p.fillPath(notches, seamColour(sideB, twoSides, on).lighter(150));
     }

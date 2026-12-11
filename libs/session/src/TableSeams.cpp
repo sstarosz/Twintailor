@@ -16,6 +16,7 @@ namespace {
 
 constexpr double stitchSpacing = 2.0;  // cm between stitch lines, along the longer side
 constexpr int mostStitches = 500;      // so that a very long seam does not draw thousands
+constexpr double samePlace = 1e-6;     // cm: two points this near are one place on the table
 
 double lengthOf(const std::vector<Vec2>& line) {
     double sum = 0.0;
@@ -110,7 +111,9 @@ TableSeam tableSeamOf(const EdgeOnTable& edgeAt, const std::vector<SewnPart>& a,
             else seam.parts.push_back({part.edge.panel, along[s].back(), s == 1, part.stretch});
         }
     if (!whole || a.empty() || b.empty()) return seam;
-    seam.links = {{along[0].front().front(), along[1].front().front()}, {along[0].back().back(), along[1].back().back()}};
+    const std::pair<Vec2, Vec2> starts{along[0].front().front(), along[1].front().front()}, ends{along[0].back().back(), along[1].back().back()};
+    seam.fromOnePlace = length(starts.first - starts.second) < samePlace || length(ends.first - ends.second) < samePlace;
+    if (!seam.fromOnePlace) seam.links = {starts, ends};
     const SideOnTable first(a, along[0]), second(b, along[1]);
     // Where a part ends and where the next starts, each to its place on the other side: one link where the two are
     // one place on the table, two where they lie apart, as on two panels.
@@ -171,6 +174,21 @@ std::vector<TableSeam> tableSeams(const Document& doc, const Result& shapes) {
         placed.fold = seam.fold;
         seams.push_back(std::move(placed));
     }
+    // The ends of each opening that a seam sewn from one place closes; a link of another seam to one of them goes.
+    std::vector<Vec2> openings;
+    for (const TableSeam& seam : seams) {
+        if (!seam.fromOnePlace || seam.parts.empty() || seam.parts.front().sideB || !seam.parts.back().sideB) continue;
+        const auto second = std::ranges::find(seam.parts, true, &TableSeam::Part::sideB);
+        const Vec2 startA = seam.parts.front().along.front(), endA = std::prev(second)->along.back();
+        const Vec2 startB = second->along.front(), endB = seam.parts.back().along.back();
+        if (length(startA - startB) < samePlace) openings.insert(openings.end(), {endA, endB});
+        else openings.insert(openings.end(), {startA, startB});
+    }
+    const auto atAnOpening = [&](const std::pair<Vec2, Vec2>& link) {
+        return std::ranges::any_of(openings, [&](Vec2 end) { return length(link.first - end) < samePlace || length(link.second - end) < samePlace; });
+    };
+    for (TableSeam& seam : seams)
+        if (!seam.fromOnePlace) std::erase_if(seam.links, atAnOpening);
     return seams;
 }
 

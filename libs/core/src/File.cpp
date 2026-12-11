@@ -60,7 +60,7 @@ constexpr std::string_view lastLine = "end";
 constexpr std::array<std::string_view, std::variant_size_v<OpData>> typeNames = {
     "Rect", "Circle", "RingSector", "Instance", "Offcut", "Curve",
     "Bezier", "Line", "LineBetween", "Cut", "Mirror", "AdjustPoint", "AddPoint", "Scale",
-    "SetLength", "SetLineLength", "Pleats", "Crease",
+    "SetLength", "SetLineLength", "Pleats", "Crease", "Dart",
 };
 // Units by their names in a file, in Unit's order; never renamed once released.
 constexpr std::array<std::string_view, 4> unitNames = {"length", "angle", "fraction", "none"};
@@ -82,8 +82,9 @@ static_assert(std::is_same_v<std::variant_alternative_t<14, OpData>, SetLength>)
 static_assert(std::is_same_v<std::variant_alternative_t<15, OpData>, SetLineLength>);
 static_assert(std::is_same_v<std::variant_alternative_t<16, OpData>, Pleats>);
 static_assert(std::is_same_v<std::variant_alternative_t<17, OpData>, Crease>);
+static_assert(std::is_same_v<std::variant_alternative_t<18, OpData>, Dart>);
 
-// What an operation holds besides formulas and references: one number each.
+// What an operation holds besides formulas and references: one number each, a dart two.
 // Written as extras() gives them, read back by setExtras().
 std::vector<long long> extras(const OpData& data) {
     if (const Instance* instance = std::get_if<Instance>(&data)) return {instance->mirrored ? 1 : 0};
@@ -94,6 +95,7 @@ std::vector<long long> extras(const OpData& data) {
     if (const SetLineLength* set = std::get_if<SetLineLength>(&data)) return {static_cast<long long>(set->keeping)};
     if (const Pleats* pleats = std::get_if<Pleats>(&data)) return {static_cast<long long>(pleats->kind)};
     if (const AddPoint* point = std::get_if<AddPoint>(&data)) return {static_cast<long long>(point->measured)};
+    if (const Dart* dart = std::get_if<Dart>(&data)) return {static_cast<long long>(dart->measured), static_cast<long long>(dart->legs)};
     return {};
 }
 bool setExtras(OpData& data, const std::vector<long long>& values) {
@@ -104,6 +106,12 @@ bool setExtras(OpData& data, const std::vector<long long>& values) {
     if (AddPoint* point = std::get_if<AddPoint>(&data)) {
         if (values[0] < 0 || values[0] > static_cast<long long>(AddPoint::Measured::FromEnd)) return false;  // not a way of measuring we know
         point->measured = static_cast<AddPoint::Measured>(values[0]);
+    }
+    if (Dart* dart = std::get_if<Dart>(&data)) {
+        if (values[0] < 0 || values[0] > static_cast<long long>(AddPoint::Measured::FromEnd)) return false;  // not a way of measuring we know
+        if (values[1] < 0 || values[1] > static_cast<long long>(Dart::Legs::Convex)) return false;           // not a kind of leg we know
+        dart->measured = static_cast<AddPoint::Measured>(values[0]);
+        dart->legs = static_cast<Dart::Legs>(values[1]);
     }
     if (Instance* instance = std::get_if<Instance>(&data)) instance->mirrored = values[0] != 0;
     if (Offcut* offcut = std::get_if<Offcut>(&data)) offcut->of = OpRef<Cut>(OpId{static_cast<uint32_t>(values[0])});

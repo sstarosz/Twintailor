@@ -662,6 +662,31 @@ private:
         });
     }
 
+    void apply(const Dart& dart, const std::vector<double>& value, OpId op, bool first, Pattern& pattern) {
+        if (!modifies(first, "a dart", op, pattern)) return;
+        if (!named(pattern.edges, dart.at.edge, op, "the edge to put a dart in")) return;
+        // Where the middle of the opening is, and how long the edge is, in cm along it.
+        const double length = pattern.length(dart.at.edge);
+        const double middle = dart.measured == AddPoint::Measured::Share ? value[0] * length : dart.measured == AddPoint::Measured::FromStart ? value[0] : length - value[0];
+        const double from = middle - value[1] / 2.0, to = middle + value[1] / 2.0;
+        if (from < 1e-6 || to > length - 1e-6) {
+            error(op, std::format("the dart, {:g} cm wide, does not fit on its edge there: it has {:g} cm of room; make it narrower, or move it away from the corner", value[1],
+                                  std::max(0.0, 2.0 * std::min(middle, length - middle))));
+            return;
+        }
+        if (const double most = Dart::mostConcave(value[1], value[2]); dart.legs == Dart::Legs::Concave && value[3] > most + 1e-9) {
+            error(op, std::format("concave legs that bow {:g} cm would cross each other before the tip: make the bow {:.2f} cm or less, or the dart wider", value[3], std::floor(most * 100.0) / 100.0));
+            return;
+        }
+        const double bow = dart.legs == Dart::Legs::Straight ? 0.0 : dart.legs == Dart::Legs::Concave ? value[3] : -value[3];
+        const OpRef<Dart> names(op);
+        const Edge& edge = pattern.edge(dart.at.edge);
+        attempt(pattern, op, [&](Pattern& changed) {
+            return outline::dart(changed, dart.at.edge, outline::alongAt(pattern, edge, from), outline::alongAt(pattern, edge, to), value[2], bow,
+                                 {names.start(), names.tip(), names.end(), names.firstLeg(), names.secondLeg(), names.after(dart.at.edge)});
+        });
+    }
+
     void apply(const Pleats& pleats, const std::vector<double>& value, OpId op, bool first, Pattern& pattern) {
         if (!modifies(first, "pleats", op, pattern)) return;
         const Edge* edge = named(pattern.edges, pleats.edge, op, "the edge to pleat");

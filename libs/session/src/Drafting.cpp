@@ -446,12 +446,37 @@ Outcome Drafting::on(Session& session, const AddPointOn& g) {
     return outcome;
 }
 
+namespace {
+
+constexpr const char* dartNumbers = "Type how wide and how deep the dart is, and choose straight, concave or convex legs. Drag its tip to move it. Enter keeps it, Esc takes the changes back.";
+
+Outcome::DartField dartField(OpRef<Dart> dart, PanelId panel) { return {dart, panel, FieldId{1}, FieldId{2}, FieldId{3}}; }
+
+} // namespace
+
+Outcome Drafting::on(Session& session, const AddDartOn& g) {
+    Outcome outcome;
+    tool = Tool::Select;
+    const auto added = session.run(typingIn(session), AddDart{g.panel, {g.at.edge, Expr(g.at.along)}});
+    if (!taken(added, outcome)) return outcome;
+    show(session.document(), g.panel);
+    outcome.notice = dartNumbers;
+    outcome.setDart = dartField(added->dart, g.panel);
+    return outcome;
+}
+
 Outcome Drafting::on(Session& session, const EditPoint& g) {
     Outcome outcome;
     const Document& doc = session.document();
     if (!doc.contains(g.panel)) return outcome;
     // On a symmetric panel the point is the drawn one, whichever of the two was clicked.
     const OpId made = drawnSide(doc, g.panel, g.corner).corner.op;
+    if (doc.contains(made) && std::holds_alternative<Dart>(doc.get(made)) && doc.panelOf(made) == g.panel) {
+        show(doc, g.panel);
+        outcome.notice = dartNumbers;
+        outcome.setDart = dartField(OpRef<Dart>(made), g.panel);
+        return outcome;
+    }
     if (!doc.contains(made) || !std::holds_alternative<AddPoint>(doc.get(made)) || !(doc.panelOf(made) == g.panel)) return outcome;
     show(doc, g.panel);
     outcome.notice = "Type how far the point is from the corner, or choose the other corner or a share of the edge. Enter keeps it, Esc takes the changes back.";

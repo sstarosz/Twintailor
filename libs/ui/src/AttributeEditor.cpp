@@ -352,6 +352,7 @@ Icon iconOf(const OpData& op) {
         else if constexpr (std::is_same_v<T, SetLength> || std::is_same_v<T, SetLineLength>) return Icon::Lengths;  // an edge with its ends marked
         else if constexpr (std::is_same_v<T, Pleats>) return Icon::Pleats;
         else if constexpr (std::is_same_v<T, Crease>) return Icon::Crease;
+        else if constexpr (std::is_same_v<T, Dart>) return Icon::Dart;
         else {
             // Every layer names its icon: a new kind of layer stops the build here until it has one.
             static_assert(std::is_same_v<T, AdjustPoint>, "give this kind of layer an icon");
@@ -441,6 +442,16 @@ void AttributeEditor::rebuildLayers(const Document& doc, const Result& shapes) {
         for (const QPointer<QPropertyAnimation>& slide : slides_)
             if (slide) slide->stop();  // its row is about to go
         slides_.clear();
+        // A row that has the focus would pass it on when it goes, and the dock would scroll to whatever took it:
+        // so the focus is put down first, and given to the same field of the same layer when the rows are made.
+        QString focusedRow, focusedField;
+        if (QWidget* focused = QApplication::focusWidget(); focused && layerPage_->isAncestorOf(focused)) {
+            focusedField = focused->objectName();
+            for (const QWidget* row = focused; row && row != layerPage_; row = row->parentWidget())
+                if (row->parentWidget() == layerPage_) focusedRow = row->objectName();
+            focused->clearFocus();
+        }
+        const int scrolledLayers = layerScroll_->verticalScrollBar()->value(), scrolledDock = verticalScrollBar()->value();
         while (const QLayoutItem* item = layerRows_->takeAt(0)) {
             retire(item->widget());
             delete item;
@@ -650,6 +661,19 @@ void AttributeEditor::rebuildLayers(const Document& doc, const Result& shapes) {
                     connect(kind, &QComboBox::activated, this, [this, op](int chosen) { chooseFromDocument(); emit pleatKindChosen(op, static_cast<Pleats::Kind>(chosen)); });
                     grid->addWidget(kind, line++, 1);
                 }
+                if (const Dart* dart = std::get_if<Dart>(&operation)) {
+                    grid->addWidget(new QLabel("Shape", box), line, 0);
+                    auto* legs = new QComboBox(box);
+                    legs->setObjectName("dartLegs");
+                    legs->addItems({"straight", "concave", "convex"});
+                    legs->setCurrentIndex(static_cast<int>(dart->legs));
+                    takeWheelOnlyWithFocus(*legs);
+                    fitItsPlace(*legs);
+                    legs->setToolTip("Concave legs bow into the dart, and take less cloth between the edge and the tip.\n"
+                                     "Convex legs bow out of it, and take more. Bow says how far.");
+                    connect(legs, &QComboBox::activated, this, [this, op](int chosen) { chooseFromDocument(); emit dartLegsChosen(op, static_cast<Dart::Legs>(chosen)); });
+                    grid->addWidget(legs, line++, 1);
+                }
                 if (const Mirror* mirror = std::get_if<Mirror>(&operation)) {
                     auto* last = new QCheckBox("Applied last", box);
                     last->setObjectName("appliedLast");
@@ -684,6 +708,11 @@ void AttributeEditor::rebuildLayers(const Document& doc, const Result& shapes) {
         }
         layerPage_->layout()->activate();
         page_->layout()->activate();
+        layerScroll_->verticalScrollBar()->setValue(scrolledLayers);
+        verticalScrollBar()->setValue(scrolledDock);
+        if (!focusedRow.isEmpty() && !focusedField.isEmpty())
+            if (const QWidget* row = layerPage_->findChild<QWidget*>(focusedRow, Qt::FindDirectChildrenOnly))
+                if (auto* field = row->findChild<QWidget*>(focusedField)) field->setFocus();
         page_->setUpdatesEnabled(true);
     } else {
         // Same rows: only the values change, and the open fields keep what is being typed.
