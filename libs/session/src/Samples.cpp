@@ -10,6 +10,7 @@
 #include "twintailor/core/Evaluate.h"
 #include "twintailor/core/Ids.h"
 #include "twintailor/core/Operations.h"
+#include "twintailor/session/DrawingCommands.h"
 
 namespace twintailor::session {
 
@@ -528,6 +529,99 @@ Document pleatedSkirt() {
     return doc;
 }
 
+// The body of a fitted shirt, without sleeves or collar: a front and a back, each a mirrored half as the
+// T-shirt body's, taken in to the waist three ways, as a shirt is. The side seam goes in at the waist by
+// side_in and on to the hem; a waist dart inside each half, a diamond measured from the hem, takes
+// more; and a bust dart from each side seam of the front shapes it over the bust. The front is longer than
+// the back by what its bust dart takes, so that the side seams are the same length when the dart is sewn.
+// Each of the three takes its own part and has its own numbers: a wider dart is only a wider dart, and the
+// front's darts and the back's are set apart. The shoulders are as wide as the body's, so that the armhole
+// lies round the arm where a sleeve would be sewn in. A bigger bust widens both panels.
+Document fittedShirtBody() {
+    Document doc;
+    const Param bust          = doc.add(Parameter{.name = "bust", .value = 88_cm});
+    const Param hem           = doc.add(Parameter{.name = "hem", .value = 78_cm});   // round the body where the hem lies, over the hips
+    const Param ease          = doc.add(Parameter{.name = "ease", .value = 8_cm});
+    const Param length        = doc.add(Parameter{.name = "length", .value = 52_cm});
+    const Param waistHeight   = doc.add(Parameter{.name = "waist_height", .value = 21_cm});  // over the hem
+    const Param sideIn        = doc.add(Parameter{.name = "side_in", .value = 3.5_cm});      // how far the side seam goes in at the waist
+    const Param neckWidth     = doc.add(Parameter{.name = "neck_width", .value = 7_cm});
+    const Param frontNeckDrop = doc.add(Parameter{.name = "front_neck_drop", .value = 8_cm});
+    const Param backNeckDrop  = doc.add(Parameter{.name = "back_neck_drop", .value = 2_cm});
+    const Param shoulderWidth = doc.add(Parameter{.name = "shoulder_width", .value = 34_cm});  // from one shoulder's tip to the other's
+    const Param shoulderDrop  = doc.add(Parameter{.name = "shoulder_drop", .value = 4_cm});
+    const Param armholeDepth  = doc.add(Parameter{.name = "armhole_depth", .value = 23.7_cm});
+    // Each dart's width, and how far a waist dart is from the centre line.
+    const Param frontWaistDart = doc.add(Parameter{.name = "front_waist_dart", .value = 2.5_cm});
+    const Param frontDartPlace = doc.add(Parameter{.name = "front_dart_from_centre", .value = 9_cm});
+    const Param backWaistDart  = doc.add(Parameter{.name = "back_waist_dart", .value = 8.3_cm});
+    const Param backDartPlace  = doc.add(Parameter{.name = "back_dart_from_centre", .value = 8_cm});
+    const Param bustDart       = doc.add(Parameter{.name = "bust_dart", .value = 7.5_cm});
+    const Expr quarter = (bust + ease) / 4;
+
+    struct Half {
+        PanelId panel;
+        OpRef<Rect> body;
+        OpRef<Mirror> fold;
+        EdgeRef lowerSide, upperSide;  // from the hem to the waist, and from the waist to the underarm
+    };
+    // `longer` is what the half is longer than the shirt, between the waist and the underarm.
+    const auto half = [&](const char* name, Param neckDrop, const Expr& longer) {
+        const PanelId panel = doc.add(Panel{.name = name});
+        const Expr height = length + longer;
+        const OpRef<Rect> body = doc.add(panel, Rect{.width = quarter, .height = height});
+        // The top runs from the side to the centre; the side from the hem up.
+        const OpRef<AddPoint> neck = doc.add(panel, AddPoint{.at = {body.top(), (quarter - neckWidth) / quarter}});
+        const OpRef<AddPoint> underarm = doc.add(panel, AddPoint{.at = {body.right(), (height - armholeDepth) / height}});
+        const OpRef<AddPoint> atWaist = doc.add(panel, AddPoint{.at = {body.right(), waistHeight}, .measured = AddPoint::Measured::FromStart});
+        doc.add(panel, AdjustPoint{.corner = atWaist.corner(), .dx = -sideIn, .dy = 0_cm});                                  // in at the waist
+        doc.add(panel, AdjustPoint{.corner = body.bottomRight(), .dx = (hem - bust) / 4, .dy = 0_cm});                 // to the hem's width
+        doc.add(panel, AdjustPoint{.corner = body.topRight(), .dx = -(quarter - shoulderWidth / 2), .dy = -shoulderDrop});  // the shoulder's tip
+        doc.add(panel, Curve{.edge = underarm.after(body.right()), .bulge = -3_cm});                                   // the armhole
+        doc.add(panel, AdjustPoint{.corner = body.topLeft(), .dx = 0_cm, .dy = -neckDrop});                            // the neckline drops
+        doc.add(panel, Bezier{.edge = neck.after(body.top()), .startHandle = {0_cm, -neckDrop * 0.6}, .endHandle = {neckWidth / 2, 0_cm}});
+        return Half{.panel = panel, .body = body, .fold = doc.add(panel, Mirror{.across = body.left()}), .lowerSide = body.right(), .upperSide = atWaist.after(body.right())};
+    };
+    const Half front = half("front", frontNeckDrop, Expr(bustDart));
+    const Half back = half("back", backNeckDrop, Expr(0_cm));
+    // The back is turned round in space: the front's drawn half meets the back's mirrored half.
+    const auto sew = [&](const EdgeRef& a, const EdgeRef& b) {
+        doc.add(Seam::between({front.panel, a}, {back.panel, back.fold.image(b)}));
+        doc.add(Seam::between({front.panel, front.fold.image(a)}, {back.panel, b}));
+    };
+    sew(front.lowerSide, back.lowerSide);
+    sew(front.upperSide, back.upperSide);
+    sew(front.body.top(), back.body.top());
+
+    // The darts are put as the Dart tool puts them, which sews their legs, on the mirror's image too, and
+    // sews a side seam on either side of a dart in it. Each is then given its numbers.
+    const auto dart = [&](const Half& on, const EdgeRef& edge, double share, double fromEdge) {
+        return AddDart{.panel = on.panel, .at = {edge, share}, .fromEdge = fromEdge}.apply(doc, evaluate(doc)).value().dart;
+    };
+    const auto waistDartOn = [&](const Half& on, Param width, Param fromCentre, double depth, double tail) {
+        const OpRef<Dart> made = dart(on, on.body.bottom(), 0.4, 21.0);
+        doc.set(made, &Dart::at, EdgePoint{on.body.bottom(), Expr(fromCentre)});
+        doc.set(made, &Dart::fromEdge, Expr(waistHeight));
+        doc.set(made, &Dart::width, Expr(width));
+        doc.set(made, &Dart::depth, Expr(depth));
+        doc.set(made, &Dart::tail, Expr(tail));
+    };
+    // The front's tip is 5 cm under the bust, where the body is already much wider than the waist. The back's
+    // is much wider and longer: the back is hollow at the waist, up to the shoulder blades.
+    waistDartOn(front, frontWaistDart, frontDartPlace, 7_cm, 12_cm);
+    waistDartOn(back, backWaistDart, backDartPlace, 21.7_cm, 17.7_cm);
+    // 2 cm under the armhole, 16 cm deep, to the bust's point: it takes up what the armhole would gape by.
+    const OpRef<Dart> bustDartMade = dart(front, front.upperSide, 0.7, 0.0);
+    doc.set(bustDartMade, &Dart::at, EdgePoint{front.upperSide, Expr(2_cm + bustDart / 2)});
+    doc.set(bustDartMade, &Dart::measured, AddPoint::Measured::FromEnd);
+    doc.set(bustDartMade, &Dart::width, Expr(bustDart));
+    doc.set(bustDartMade, &Dart::depth, Expr(16_cm));
+
+    doc.arrange(front.panel, Arrangement{.placed = true, .at = {0, 107, 17}, .wrap = 150});
+    doc.arrange(back.panel, Arrangement{.placed = true, .at = {0, 108, -17}, .turn = 180, .wrap = 150});
+    return doc;
+}
+
 } // namespace
 
 const std::vector<Sample>& samples() {
@@ -544,6 +638,7 @@ const std::vector<Sample>& samples() {
         {"9. T-shirt", tshirt, avatar},
         {"10. Thigh-high stockings", stockings, avatar},
         {"11. Pleated skirt", pleatedSkirt, avatar},
+        {"12. Fitted shirt body", fittedShirtBody, avatar},
     };
     return all;
 }

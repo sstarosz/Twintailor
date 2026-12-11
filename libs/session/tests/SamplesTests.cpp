@@ -263,6 +263,78 @@ TEST_CASE("the T-shirt body sample is shaped by added points, sewn at the sides 
     EXPECT_NEAR(f->length(frontBody.top()), b->length(backFold.image(backBody.top())), "the shoulder seams still match");
 }
 
+TEST_CASE("the fitted shirt body sample is taken in to the waist by its side seams and its darts, every dart sewn shut; each has numbers of its own, and a bigger bust widens it")
+{
+    Document doc = session::samples()[11].build();
+    const std::vector<PanelId> panels = doc.panels();
+    REQUIRE(panels.size() == 2);
+    const PanelId front = panels[0], back = panels[1];
+    const OpRef<Rect> frontBody = layer<Rect>(doc, front, 0), backBody = layer<Rect>(doc, back, 0);
+    const OpRef<AddPoint> frontWaist = layer<AddPoint>(doc, front, 3), backWaist = layer<AddPoint>(doc, back, 3);
+    const auto darts = [&](PanelId panel) {
+        std::vector<OpRef<Dart>> found;
+        for (const OpId op : doc.operations(panel))
+            if (std::holds_alternative<Dart>(doc.get(op))) found.emplace_back(op);
+        return found;
+    };
+    REQUIRE((darts(front).size() == 2 && darts(back).size() == 1));
+    const OpRef<Dart> frontWaistDart = darts(front)[0], backWaistDart = darts(back)[0];
+    const auto wide = [](const Pattern& pattern, const OpRef<Dart>& dart) { return length(pattern.position(dart.end()) - pattern.position(dart.start())); };
+
+    // The cloth round the waist when the darts are sewn: four halves, each less its waist dart.
+    const auto roundTheWaist = [&](const Result& shapes) {
+        return 2.0 * (shapes[front].position(frontWaist.corner()).x - wide(shapes[front], frontWaistDart) + shapes[back].position(backWaist.corner()).x - wide(shapes[back], backWaistDart));
+    };
+    const auto allSewn = [](const Result& shapes) { return std::ranges::all_of(shapes.seams, &SeamResult::sewn); };
+    // How much longer one side of the seams between the front and the back is than the other, for each side of the body.
+    const auto sidesApart = [&](const Result& shapes) {
+        double a = 0.0, b = 0.0;
+        for (const SeamResult& sewn : shapes.seams)
+            if (!sewn.partsA.empty() && !sewn.partsB.empty() && sewn.partsA.front().edge.panel != sewn.partsB.front().edge.panel) a += sewn.lengthA, b += sewn.lengthB;
+        return std::abs(a - b) / 2.0;
+    };
+
+    Result shapes = evaluate(doc);
+    REQUIRE(shapes.ok());
+    EXPECT((shapes.seams.size() == 14 && allSewn(shapes)), "14 seams, all sewn: two sides in three parts each, two shoulders, and the legs of six darts");
+    EXPECT_NEAR(shapes[front].position(frontWaist.corner()).x, 20.5, "the side seam is side_in further in at the waist than the bust is wide: 24 - 3.5 cm");
+    EXPECT_NEAR(roundTheWaist(shapes), 60.4, "round the waist it is 60.4 cm: the bust and its ease, less the four side seams and the four waist darts");
+    EXPECT_NEAR(shapes[front].position(frontBody.bottomRight()).x, 21.5, "the hem is a quarter of hem and the ease wide: 21.5 cm");
+    EXPECT_NEAR(shapes[front].position(frontBody.topRight()).x, 17.0, "the shoulder's tip is half of shoulder_width from the centre");
+    EXPECT_NEAR(shapes[front].position(frontWaistDart.foot()).x, 9.0, "the front's waist dart is front_dart_from_centre from the centre front");
+    EXPECT_NEAR(shapes[back].position(backWaistDart.foot()).x, 8.0, "the back's is back_dart_from_centre from the centre back");
+    EXPECT_NEAR(shapes[front].position(frontWaistDart.start()).y, 21.0, "its widest place is at the waist, waist_height over the hem");
+    EXPECT_NEAR(shapes[back].position(backWaistDart.start()).y, 21.0, "the back's too");
+    EXPECT_NEAR(wide(shapes[front], frontWaistDart), 2.5, "the front's is 2.5 cm wide");
+    EXPECT_NEAR(wide(shapes[back], backWaistDart), 8.3, "the back's 8.3 cm");
+    EXPECT_NEAR(shapes[front].position(frontBody.topRight()).y - shapes[back].position(backBody.topRight()).y, 7.5, "the front is longer than the back by its bust dart");
+    EXPECT((sidesApart(shapes) < 0.5), "so the side seams are the same length with the bust dart sewn, on either side to 5 mm, which the seam eases: the front's runs on a slant");
+    EXPECT((shapes[front].vertices.size() > shapes[back].vertices.size()), "the bust darts are corners of the front only");
+
+    setParameter(doc, "front_waist_dart", 4_cm);
+    shapes = evaluate(doc);
+    REQUIRE(shapes.ok());
+    EXPECT_NEAR(wide(shapes[front], frontWaistDart), 4.0, "a front waist dart of 4 cm is 4 cm wide");
+    EXPECT_NEAR(wide(shapes[back], backWaistDart), 8.3, "the back's stays as wide");
+    EXPECT_NEAR(shapes[front].position(frontWaist.corner()).x, 20.5, "and the side seam where it was: only the dart is wider");
+    EXPECT_NEAR(bounds(shapes[front])->max.x, 24.0, "the panel is as wide");
+    setParameter(doc, "front_waist_dart", 2.5_cm);
+
+    setParameter(doc, "bust", 96_cm);
+    shapes = evaluate(doc);
+    REQUIRE(shapes.ok());
+    EXPECT_NEAR(shapes[front].position(frontWaist.corner()).x, 22.5, "with a 96 cm bust the half is 26 cm wide at the bust, and the side seam side_in further in at the waist");
+    EXPECT_NEAR(shapes[front].position(frontBody.bottomRight()).x, 21.5, "the hem is as wide: it has a number of its own");
+    EXPECT_NEAR(shapes[front].position(frontBody.topRight()).x, 17.0, "and the shoulders too");
+    EXPECT((allSewn(shapes) && sidesApart(shapes) < 0.5), "every seam is sewn still, and the sides match");
+
+    setParameter(doc, "bust_dart", 4_cm);
+    shapes = evaluate(doc);
+    REQUIRE(shapes.ok());
+    EXPECT_NEAR(shapes[front].position(frontBody.topRight()).y - shapes[back].position(backBody.topRight()).y, 4.0, "a bust dart of 4 cm makes the front 4 cm longer");
+    EXPECT((allSewn(shapes) && sidesApart(shapes) < 0.5), "and the sides match still");
+}
+
 // How far the outline turns where one arc ends and the next begins, in degrees.
 static double turnAt(const Pattern& pattern, const EdgeRef& before, const EdgeRef& after)
 {

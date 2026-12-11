@@ -130,6 +130,19 @@ What comes next is in the [roadmap](../ROADMAP.md).
 - The avatar's armpits pinch a top without sleeves (sample 6) at its
   underarm points: a few edges there stretch up to about 30 %. The T-shirt
   with sleeves (sample 9) is pinched there too.
+- The Fitted shirt body sample (12) is a body only: no sleeves, collar or placket, and each half is a
+  mirrored piece, not two fronts. Its shoulder is a drop in cm, not an angle: a formula has no tangent.
+  It has no `waist` to type: the cloth round the waist is what the side seams (`side_in`) and the four
+  waist darts leave of the bust. The avatar's arms lie against its body, so the cloth at the armholes is
+  pinched harder than the T-shirt's: about 130 sides of triangles are stretched more than 15 %, the worst
+  about 50 %.
+  A little of the back's cloth stands away from the body under each arm: the armhole is one arc, not
+  the deeper curve with a flat foot that a drafted armhole has. Its bust dart is square to the side seam (a dart into an edge does not lean), and the
+  front's side seam is up to 4 mm shorter than the back's, which the seam eases. Its numbers fit the
+  avatar closely, so the body shows through the cloth at the bust in places. It does not
+  drape well at every size: with some values the cloth goes through itself or does not come to rest
+  (seen with `bust` 94, `length` 58, `hem` 74, and a little with `bust_dart` 5 and `shoulder_width` 36),
+  and with a `length` of 46 or less the bust dart has no room on the side seam above the waist.
 - The sleeve caps of sample 9 are not measured from the armholes: after a
   change of `armhole_depth`, `shoulder_drop` or the sleeve's `bicep` or
   `cap_height`, the two may differ in length, and one is eased onto the other.
@@ -320,7 +333,8 @@ What comes next is in the [roadmap](../ROADMAP.md).
   longer, or with its widest place off the middle, cannot be made yet.
 - A dart deleted or switched off in the layers leaves the seam over its edge as the two seams the
   dart divided it into, side by side on the whole edge; they are not made one seam again. A dart
-  switched on again gets the seam of its legs anew, also where that seam had been deleted by hand.
+  switched off keeps the seam of its legs: it stays in the Seams list, grey, and sews nothing until
+  the dart is switched on. Where that seam was deleted by hand, the dart switched on gets it anew.
 - The numbers of a dragged dart are whole millimetres; Ctrl, which snaps a dragged corner to the
   grid, does not make them rounder than that.
 - A number pulled sideways in a field goes on past what the layer allows, and the layer then shows a
@@ -340,8 +354,8 @@ What comes next is in the [roadmap](../ROADMAP.md).
   another dart, is not refused.
 - Concave legs can bow only as far as lets them meet at the tip without crossing; the card makes a
   larger bow that much. A bow given by a formula that is too large is a problem of the layer.
-- A dart switched off or removed leaves its seam without edges, and a seam it divided stays in two.
-  Undo takes the dart back whole.
+- A seam that a dart divided stays in two when the dart is switched off or removed. Undo takes the
+  dart back whole.
 - A dart added to a panel does not sew itself in the panel's instances: sew the legs there by hand.
 - In 3D a dart is drawn as a seam like any other.
 

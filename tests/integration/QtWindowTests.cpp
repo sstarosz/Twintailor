@@ -6155,6 +6155,11 @@ TEST_CASE("switching any layer of any sample off and on moves no layer, with eve
                 if (w.doc().enabled(made[i])) continue;  // refused
                 ++switched;
                 EXPECT((eyes() == before), "switched off, every eye is where it was");
+                if (std::holds_alternative<Dart>(w.doc().get(made[i]))) {
+                    const QList<QLabel*> said = editor.findChildren<QLabel*>("seamLengths");
+                    EXPECT((std::ranges::any_of(said, [](const QLabel* lengths) { return lengths->isVisible() && lengths->text() == "Off"; })),
+                           "a dart switched off keeps the seam of its legs in the list, off with its layer and not broken");
+                }
                 editor.switchLayer(made[i], true);
                 settle(w);
                 EXPECT((eyes() == before), "and switched on again");
