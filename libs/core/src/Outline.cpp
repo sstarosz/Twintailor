@@ -626,6 +626,18 @@ Problem cut(Pattern& pattern, Vec2 from, Vec2 to, double bulge, bool keepLeft,
     added.end = keepLeft ? end : start;
     // A curved line leaves a curved edge: walked the other way round, the same curve bulges the other way.
     added.arc = arcFromBulge(pattern.vertices[added.start].position, pattern.vertices[added.end].position, keepLeft ? bulge : -bulge);
+    // A hole in the panel (a dart inside it) is what the outline walks round between going in by a slit and
+    // coming out by the next. A cut through one would leave neither piece its dart whole.
+    const std::vector<Vec2> along = edgePoints(pattern, added);
+    bool roundAHole = false;
+    for (const Edge& edge : pattern.edges) {
+        if (edge.seam) roundAHole = !roundAHole;
+        if (edge.seam || !roundAHole) continue;
+        const std::vector<Vec2> side = edgePoints(pattern, edge);
+        for (std::size_t i = 1; i < along.size(); ++i)
+            for (std::size_t j = 1; j < side.size(); ++j)
+                if (crossing(along[i - 1], along[i], side[j - 1], side[j])) return "the cut would go through a dart inside the panel; move the line clear of the dart, or the dart clear of the line";
+    }
     if (keepLeft) kept.insert(kept.begin(), added);
     else kept.push_back(added);
 

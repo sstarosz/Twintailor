@@ -40,6 +40,10 @@ public:
         QString depth;
         QString bow;
         Dart::Legs legs{};
+        // Of a dart inside the panel: how far in from its edge it is, and how long its tail. Not set for a
+        // dart into an edge, which has neither: the card leaves their fields out.
+        std::optional<QString> fromEdge{};
+        std::optional<QString> tail{};
     };
     // Shows the card for this dart, its width selected for typing.
     void open(const session::Outcome::DartField& what, const Shown& shown);
@@ -63,6 +67,8 @@ public:
     ValueField* widthField() const { return width_; }
     ValueField* depthField() const { return depth_; }
     ValueField* bowField() const { return bow_; }
+    ValueField* fromEdgeField() const { return fromEdge_; }
+    ValueField* tailField() const { return tail_; }
     QToolButton* legsButton(Dart::Legs legs) const { return legs_[static_cast<std::size_t>(legs)]; }
     bool eventFilter(QObject* watched, QEvent* event) override;
 
@@ -81,6 +87,9 @@ private:
     ValueField* width_ = nullptr;
     ValueField* depth_ = nullptr;
     ValueField* bow_ = nullptr;
+    QWidget* inside_ = nullptr;  // the row of a dart inside the panel
+    ValueField* fromEdge_ = nullptr;
+    ValueField* tail_ = nullptr;
     std::array<QToolButton*, 3> legs_{};  // in Dart::Legs's order
     QToolButton* apply_ = nullptr;
     QToolButton* cancel_ = nullptr;

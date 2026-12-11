@@ -466,7 +466,7 @@ std::expected<AddDart::Done, std::string> AddDart::apply(Document& doc, const Re
         if (in < 1.0) return std::unexpected("A dart inside the panel needs 1 cm between it and the edge. Click further in, or on the edge for a dart into it.");
         // 2 cm wide, 10 cm deep with a tail of 8 cm; a tail that would reach the edge ends half a centimetre from it,
         // and where the panel has no room for the dart it is half the size, or a quarter.
-        OpRef<Dart> dart = doc.add(panel, Dart{.at = kept.at, .measured = kept.measured, .fromEdge = Expr(in), .tail = Expr(std::min(8.0, tenth(in - 0.5)))});
+        const OpRef<Dart> dart = doc.add(panel, Dart{.at = kept.at, .measured = kept.measured, .fromEdge = Expr(in), .tail = Expr(std::min(8.0, tenth(in - 0.5)))});
         Result after = evaluate(doc);
         for (const double smaller : {0.5, 0.25}) {
             if (!after.failed(dart.id)) break;

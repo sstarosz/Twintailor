@@ -176,7 +176,7 @@ struct AddPointOn {
 // A click on an edge with the Dart tool: a dart goes there (AddDart), its legs sewn, in the typing
 // edit (typingIn), and the outcome asks for its width, its depth and its legs (setDart): changing
 // them there, then commitTyping, is one undo step with the dart.
-// With `inside`, a click inside the panel (in the panel's own coordinates), the dart is a diamond there,
+// With `inside`, a click inside the panel (where on the table), the dart is a diamond there,
 // measured from the edge under it (dartFootFor), and `at` is not read.
 struct AddDartOn {
     PanelId panel;

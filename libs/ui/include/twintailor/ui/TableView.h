@@ -308,9 +308,11 @@ private:
         // Its edges' lengths, each with the formula that sets it, if one does, and the parameters that read it.
         std::vector<session::EdgeLength> lengths;
         std::vector<session::LineLength> lineLengths;  // and those of its lines
-        // Its darts and their images, in table coordinates: the two ends of the opening and the tip.
+        // Its darts and their images, in table coordinates: the two ends of the opening and the tip; of a dart
+        // inside the panel the ends of its widest place, its tail and its foot on the edge too.
         struct DrawnDart {
             Vec2 start, tip, end;
+            std::optional<Vec2> tail{}, foot{};
             friend bool operator==(const DrawnDart&, const DrawnDart&) = default;
         };
         std::vector<DrawnDart> darts;

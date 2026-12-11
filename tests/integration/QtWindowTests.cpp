@@ -6309,8 +6309,9 @@ TEST_CASE("a point put on a sewn edge divides its seam in two; a click on each p
     const SeamId lower = w.first, upper = w.doc().seams().back();
     const auto lengthOf = [&](SeamId seam) { return w.window.session().editor().shapes()[seam].lengthA; };
     EXPECT((std::abs(lengthOf(lower) - 10.0) < 1e-6 && std::abs(lengthOf(upper) - 30.0) < 1e-6), "the seam of the 40 cm side is a part of 10 cm and a part of 30 cm");
+    EXPECT((w.doc().get(w.left).at == Vec2{0, 0}), "the panel stays where it was on the table");
     w.seamMode();
-    click(w.table(), w.at(30, 15));
+    click(w.table(), w.at(30, 5));
     w.window.tick();
     EXPECT((w.window.selectedSeams() == std::vector<SeamId>{lower}), "a click on the short part chooses the first");
     click(w.table(), w.at(30, 35));
@@ -7984,6 +7985,84 @@ TEST_CASE("the Dart tool puts a dart where an edge is clicked, sewn shut, and it
     REQUIRE(legs != nullptr);
     emit legs->activated(2);
     EXPECT((w.doc().get(dart()).legs == Dart::Legs::Convex), "the Attribute Editor makes its legs convex too");
+}
+
+TEST_CASE("the Dart tool puts a diamond where the inside of the selected panel is clicked, sewn shut; its card sets its tail and how far in it is too; its numbers are drawn on the table; a drag of its tail makes the tail longer",
+          "[qt]")
+{
+    Window w;
+    Document doc;
+    const PanelId back = doc.add(Panel{.name = "back"});
+    const OpRef<Rect> rect = doc.add(back, Rect{.width = 40_cm, .height = 50_cm});
+    const PanelId facing = doc.add(Panel{.name = "facing", .at = {0, -10}});
+    const OpRef<Rect> strip = doc.add(facing, Rect{.width = 40_cm, .height = 4_cm});
+    doc.add(Seam::between({back, rect.bottom()}, {facing, strip.top()}));
+    w.window.open(std::move(doc), "shirt");
+    w.window.tick();
+    TableView* table = w.window.table();
+    DartCard& card = *table->dartCard();
+    const auto dart = [&] { return OpRef<Dart>(w.doc().operations(back).back()); };
+    const auto at = [&](const CornerRef& corner) { return w.window.session().editor().shapes()[back].position(corner); };
+    const auto key = [&](Qt::Key which) {
+        QKeyEvent pressed(QEvent::KeyPress, which, Qt::NoModifier);
+        QApplication::sendEvent(card.widthField(), &pressed);
+    };
+    const auto written = [&] {
+        const QImage picture = table->grab().toImage();
+        int drawn = 0;
+        for (int y = 0; y < picture.height(); ++y)
+            for (int x = 0; x < picture.width(); ++x) drawn += picture.pixelColor(x, y) == theme::formula ? 1 : 0;
+        return drawn;
+    };
+
+    w.window.select(back);
+    settle(w);
+    const int plain = written();
+    w.window.shelf()->action(Tool::Dart)->trigger();
+    click(table, table->toScreen({10.0, 20.0}));
+    settle(w);
+    REQUIRE((w.doc().operations(back).size() == 2 && std::holds_alternative<Dart>(w.doc().get(w.doc().operations(back).back()))));
+    EXPECT((asNumber(w.doc().get(dart()).fromEdge) == 20.0 && asNumber(w.doc().get(dart()).at.along) == 10.0), "a click inside the panel, 20 cm over its hem, puts a dart there: 20 cm in from the hem, 10 cm along it");
+    EXPECT((w.doc().seams().size() == 2 && w.window.session().editor().shapes().ok()), "its legs are sewn, and the hem's seam is still one");
+    REQUIRE(card.isVisible());
+    EXPECT((card.tailField()->isVisible() && card.tailField()->text() == "8 cm" && card.fromEdgeField()->text() == "20 cm"), "its card has its tail and how far in from the edge it is");
+    EXPECT((card.widthField()->text() == "2 cm" && card.depthField()->text() == "10 cm"), "with its width and its depth");
+    EXPECT((!card.geometry().contains(table->toScreen(at(dart().tip())).toPoint()) && !card.geometry().contains(table->toScreen(at(dart().tail())).toPoint())), "the card covers neither tip of the dart");
+    card.tailField()->setText("12 cm");
+    card.fromEdgeField()->setText("22 cm");
+    EXPECT((asNumber(w.doc().get(dart()).tail) == 12.0 && asNumber(w.doc().get(dart()).fromEdge) == 22.0), "what is typed is taken at once");
+    card.tailField()->setText("30 cm");
+    EXPECT((card.problem().contains("would reach the edge") && asNumber(w.doc().get(dart()).tail) == 12.0), "a tail of 30 cm from 22 cm in is refused, and the card says how long it may be");
+    card.tailField()->setText("12 cm");
+    key(Qt::Key_Return);
+    EXPECT((!card.isVisible() && w.doc().operations(back).size() == 2), "Enter keeps the dart");
+    w.window.select(back);
+    settle(w);
+    EXPECT((written() > plain + 60), "on the selected panel its width, its depth, its tail and how far in it is are written by it");
+
+    drag(table, table->toScreen(at(dart().tail())), table->toScreen(at(dart().tail()) + Vec2{0.0, -3.0}));
+    settle(w);
+    EXPECT_NEAR(*asNumber(w.doc().get(dart()).tail), 15.0, "its tail dragged 3 cm towards the hem is 3 cm longer");
+    EXPECT((w.doc().operations(back).size() == 2), "with no layer added");
+
+    const QPointF tip = table->toScreen(at(dart().tip()));
+    click(table, tip);
+    send(table, QEvent::MouseButtonDblClick, tip, Qt::LeftButton, Qt::LeftButton, {});
+    send(table, QEvent::MouseButtonRelease, tip, Qt::LeftButton, Qt::NoButton, {});
+    settle(w);
+    EXPECT((card.isVisible() && card.tailField()->text() == "15 cm"), "a double-click on its tip opens the card again, with its numbers");
+    key(Qt::Key_Escape);
+    w.window.shelf()->undo()->trigger();
+    w.window.shelf()->undo()->trigger();
+    settle(w);
+    EXPECT((w.doc().operations(back).size() == 1 && w.doc().seams().size() == 1), "undo takes the drag and then the dart back, with its seam");
+
+    // A dart into the edge has no tail: its card leaves those fields out.
+    w.window.shelf()->action(Tool::Dart)->trigger();
+    click(table, table->toScreen({20.0, 50.0}));
+    settle(w);
+    EXPECT((card.isVisible() && !card.tailField()->isVisible() && !card.fromEdgeField()->isVisible()), "the card of a dart into an edge has neither field");
+    key(Qt::Key_Escape);
 }
 
 TEST_CASE("a choice from a list in a layer leaves the layers and the dock scrolled where they were, and the list with the focus", "[qt]")

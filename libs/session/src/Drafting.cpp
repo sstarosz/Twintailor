@@ -460,7 +460,7 @@ Outcome Drafting::on(Session& session, const AddDartOn& g) {
     OutlinePoint at = g.at;
     double fromEdge = 0.0;
     if (g.inside) {
-        const std::optional<DartFoot> foot = session.document().contains(g.panel) ? dartFootFor(session.editor().shapes()[g.panel], *g.inside) : std::nullopt;
+        const std::optional<DartFoot> foot = session.document().contains(g.panel) ? dartFootFor(session.editor().shapes()[g.panel], inOwn(session.document(), g.panel, *g.inside)) : std::nullopt;
         if (!foot) {
             outcome.notice = "A dart inside the panel is measured from the edge under it, and there is none here. Click a place over an edge.";
             outcome.refused = true;

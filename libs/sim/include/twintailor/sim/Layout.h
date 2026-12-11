@@ -58,7 +58,9 @@ Vec2 anchorOf(const Arrangement& arrangement, const Pattern& outline);
 // `after`, so that its sewn edges stay where they are in space. It moves with
 // the sewn edges whose length did not change (a skirt's waist, when the skirt
 // is made longer: it grows at the hem); if every sewn edge changed, with all
-// of them; a panel sewn to nothing grows about the middle of its box.
+// of them; a panel sewn to nothing grows about the middle of its box. An edge
+// that a point or a dart divided is one edge still, and a seam that sews the
+// panel to itself alone (a dart's legs) does not count.
 Vec2 anchorAfterChange(const Document& doc, PanelId panel, const Pattern& before, const Pattern& after, Vec2 anchorBefore);
 
 // The mirror image of an arrangement across x = 0, the body's middle, for a

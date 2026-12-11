@@ -569,7 +569,13 @@ void MainWindow::on(const session::Gesture& gesture) {
             const std::optional<double> number = asNumber(value);
             return QString::fromStdString(number ? formatValue(*number, Unit::Length) : "= " + formatExpr(value, session_.document()));
         };
-        table_->openDart(*done.setDart, {.width = text(dart.width), .depth = text(dart.depth), .bow = text(dart.bow), .legs = dart.legs});
+        const bool inside = asNumber(dart.fromEdge) != 0.0;  // a formula too: only a plain 0 is a dart into the edge
+        table_->openDart(*done.setDart, {.width = text(dart.width),
+                                         .depth = text(dart.depth),
+                                         .bow = text(dart.bow),
+                                         .legs = dart.legs,
+                                         .fromEdge = inside ? std::optional(text(dart.fromEdge)) : std::nullopt,
+                                         .tail = inside ? std::optional(text(dart.tail)) : std::nullopt});
     } else if (done.setPoint) {
         // What is set on the point's card is one typing edit.
         table_->openPoint(*done.setPoint, shownPoint(session_.document(), done.setPoint->layer));

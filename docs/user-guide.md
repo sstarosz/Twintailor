@@ -162,7 +162,24 @@ length. With no edge selected, Measure is the tape for the body (above).
   edge (a waistband) is divided at the dart into two seams, which sew the edge on either side of it
   and not its legs. On a mirrored panel the other half gets the dart too, sewn as well. The seam of
   a dart is drawn quietly: its two legs in the seam's colour, with no notches and no dashed line
-  across the opening, and the seams beside it have no dashed line to the ends of the opening.
+  across the opening, and the seams beside it have no dashed line to the ends of the opening. The
+  legs of a dart have no length written by them: it follows from the width and the depth.
+- **A dart inside a panel**: with the Dart tool, click inside the selected panel instead of on an
+  edge, and the dart is a diamond there (the waist dart on a shirt's back): its widest place where
+  the click was, one tip further in and a second tip, the **tail**, back towards the edge. It is the
+  same Dart layer, measured from the edge under it: its **foot** is the place on that edge square
+  under the dart, kept in cm from the nearer corner, and **From edge** says how far in the widest
+  place is. The edge is the nearest one the dart stands upright on (along the grain), so on a
+  shirt's back it is the hem, and the dart follows when the hem or the waist changes. It starts
+  2 cm wide and 10 cm deep with a tail of 8 cm, or smaller where the panel has no room. Its card has
+  the same numbers as a dart into an edge and two more: **tail** and **from edge**. Its four legs
+  are sewn to each other from the tail to the tip in one seam. On the table it has a dashed middle
+  line, and on the selected panel a dotted line from its foot with how far in it is, and its width,
+  depth and tail beside it. Drag the tip to make it deeper or to move it along the edge; drag the
+  tail to make the tail longer or shorter; drag an end of the widest place sideways to make it
+  wider, or up and down to move the widest place; drag the foot along the edge to move the dart. A
+  seam over the edge it is measured from stays one seam, and a mirrored panel gets the dart on both
+  halves.
 - **A point on an edge**: the Point tool (P) puts a corner where an edge is clicked, in one
   Point layer; drag it with Select to move it, which changes the same layer. The layer keeps the
   point's place in cm from the corner of the edge it is nearer to (to a millimetre): a neck point

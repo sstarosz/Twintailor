@@ -61,6 +61,42 @@ TEST_CASE("a panel's anchor moves with its sewn edges, so it grows away from the
     EXPECT((anchorAfterChange(doc, skirt, before, after, middle) == Vec2{15, 30}), "sides that grew longer do not hold it; the waist, which kept its length, does");
 }
 
+TEST_CASE("a sewn edge that a point, a dart or the foot of a dart inside the panel divides holds the anchor where it was")
+{
+    for (const int divided : {0, 1, 2}) {
+        INFO((divided == 0 ? "a point" : divided == 1 ? "a dart into the edge" : "a dart inside the panel"));
+        Document doc;
+        const PanelId back = doc.add(Panel{.name = "back"});
+        const OpRef<Rect> rect = doc.add(back, Rect{.width = 40_cm, .height = 50_cm});
+        const PanelId facing = doc.add(Panel{.name = "facing"});
+        const OpRef<Rect> strip = doc.add(facing, Rect{.width = 40_cm, .height = 4_cm});
+        doc.add(Seam::between({back, rect.bottom()}, {facing, strip.top()}));
+        const Pattern before = evaluate(doc)[back];
+        if (divided == 0) doc.add(back, AddPoint{.at = {rect.bottom(), 10_cm}, .measured = AddPoint::Measured::FromStart});
+        if (divided == 1) doc.add(back, Dart{.at = {rect.bottom(), 10_cm}});
+        if (divided == 2) doc.add(back, Dart{.at = {rect.bottom(), 10_cm}, .fromEdge = 20_cm});
+        const Result shapes = evaluate(doc);
+        REQUIRE(shapes.ok());
+        EXPECT((anchorAfterChange(doc, back, before, shapes[back], {20, 25}) == Vec2{20, 25}), "the hem is where it was from end to end: the panel does not move");
+    }
+}
+
+TEST_CASE("a seam that sews a panel to itself alone, as a dart's legs, does not move its anchor when the dart changes")
+{
+    Document doc;
+    const PanelId back = doc.add(Panel{.name = "back"});
+    const OpRef<Rect> rect = doc.add(back, Rect{.width = 40_cm, .height = 50_cm});
+    const PanelId facing = doc.add(Panel{.name = "facing"});
+    const OpRef<Rect> strip = doc.add(facing, Rect{.width = 40_cm, .height = 4_cm});
+    doc.add(Seam::between({back, rect.left()}, {facing, strip.top()}));
+    const OpRef<Dart> dart = doc.add(back, Dart{.at = {rect.top(), 20_cm}, .width = 2_cm, .depth = 10_cm});
+    doc.add(Seam::between({back, dart.firstLeg()}, {back, dart.secondLeg()}));
+    const Pattern before = evaluate(doc)[back];
+    doc.set(dart, &Dart::depth, Expr(16_cm));
+    const Pattern after = evaluate(doc)[back];
+    EXPECT((anchorAfterChange(doc, back, before, after, {20, 25}) == Vec2{20, 25}), "the dart made deeper, its legs' middles move, and the panel stays where its side seam holds it");
+}
+
 TEST_CASE("a panel far out on the table wraps round to stand near the body")
 {
     Document doc;

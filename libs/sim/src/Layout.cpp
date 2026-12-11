@@ -294,20 +294,42 @@ Vec2 anchorAfterChange(const Document& doc, PanelId panel, const Pattern& before
         bool sameLength;
     };
     std::vector<SewnEdge> sewn;
-    const auto middle = [](const Pattern& pattern, const EdgeRef& edge) {
-        const Edge& e = pattern.edge(edge);
-        const Vec2 a = pattern.vertices[e.start].position, b = pattern.vertices[e.end].position;
-        return (a + b) * 0.5;
+    // An edge that a point, or a dart, divided is still one sewn edge: from where its first piece starts to
+    // where its last ends, as long as all its pieces. The pieces are named after it, with the layers that
+    // divided it added.
+    struct Run {
+        Vec2 middle;
+        double length = 0.0;
+    };
+    const auto runOf = [](const Pattern& pattern, const EdgeRef& edge) {
+        const auto pieceOf = [&](const EdgeRef& piece) {
+            return piece.op == edge.op && piece.role == edge.role && piece.via.size() >= edge.via.size() && std::equal(edge.via.begin(), edge.via.end(), piece.via.begin());
+        };
+        const std::size_t count = pattern.edges.size();
+        const auto first = static_cast<std::size_t>(std::ranges::find(pattern.edges, edge, &Edge::name) - pattern.edges.begin());
+        std::size_t last = first;
+        double length = 0.0;
+        for (std::size_t n = 0; n < count; ++n) {
+            const std::size_t i = (first + n) % count;
+            if (!pieceOf(pattern.edges[i].name)) continue;
+            last = i;
+            length += pattern.length(pattern.edges[i].name);
+        }
+        return Run{(pattern.vertices[pattern.edges[first].start].position + pattern.vertices[pattern.edges[last].end].position) * 0.5, length};
     };
     for (const SeamId id : doc.seams()) {
         const Seam& seam = doc.get(id);
+        // A seam that sews the panel to itself alone, as a dart's legs, holds it nowhere: its edges go with the panel.
+        const auto own = [&](const SeamStretch& stretch) { return stretch.panel == panel; };
+        if (std::ranges::all_of(seam.a, own) && std::ranges::all_of(seam.b, own)) continue;
         for (const std::vector<SeamStretch>* side : {&seam.a, &seam.b})
             for (const SeamStretch& stretch : *side) {
                 if (!(stretch.panel == panel)) continue;
                 for (const SewnPart& part : partsOf(before, stretch)) {
                     const EdgeRef& edge = part.edge.edge;
                     if (!after.contains(edge)) continue;
-                    sewn.push_back({middle(after, edge) - middle(before, edge), std::abs(after.length(edge) - before.length(edge)) < 0.01_cm});
+                    const Run was = runOf(before, edge), is = runOf(after, edge);
+                    sewn.push_back({is.middle - was.middle, std::abs(is.length - was.length) < 0.01_cm});
                 }
             }
     }

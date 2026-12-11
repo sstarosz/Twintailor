@@ -861,6 +861,40 @@ TEST_CASE("a dart inside a panel whose tail would reach its edge, or that would 
     EXPECT((!encloses(back, {-10.0, 14.0}) && !encloses(back, {10.0, 14.0}) && encloses(back, {0.0, 14.0})), "both darts are holes, with cloth between them");
 }
 
+TEST_CASE("a cut beside a dart inside a panel keeps the dart in the piece it is in, and leaves the other piece without it; a cut through the dart is a problem that says what to do")
+{
+    for (const Cut::Side keep : {Cut::Side::Left, Cut::Side::Right}) {
+        Document doc;
+        const PanelId panel = doc.add(Panel{.name = "back"});
+        const OpRef<Rect> rect = doc.add(panel, Rect{.width = 40_cm, .height = 50_cm});
+        const OpRef<Dart> dart = doc.add(panel, Dart{.at = {rect.bottom(), 10_cm}, .fromEdge = 20_cm});
+        // Straight up the middle, 20 cm along the hem: the dart is in the left piece.
+        const OpRef<LineBetween> line = lineOnEdges(doc, panel, EdgePoint{dart.after(rect.bottom()), 1.0 / 3.0}, EdgePoint{rect.top(), 0.5});
+        doc.add(panel, Cut{.along = line.line(), .keep = keep});
+        const Result result = evaluate(doc);
+        REQUIRE(result.ok());
+        const Pattern& piece = result[panel];
+        if (keep == Cut::Side::Left) {
+            EXPECT((piece.contains(dart.tip()) && piece.contains(dart.wayIn()) && !encloses(piece, {10.0, 20.0}) && encloses(piece, {15.0, 20.0})), "the left piece has the dart, a hole in it still");
+        } else {
+            EXPECT((!piece.contains(dart.tip()) && !piece.contains(dart.wayIn()) && encloses(piece, {30.0, 20.0}) && !encloses(piece, {15.0, 20.0})), "the right piece has no dart");
+        }
+    }
+    for (const Cut::Side keep : {Cut::Side::Left, Cut::Side::Right}) {
+        Document doc;
+        const PanelId panel = doc.add(Panel{.name = "back"});
+        const OpRef<Rect> rect = doc.add(panel, Rect{.width = 40_cm, .height = 50_cm});
+        const OpRef<Dart> dart = doc.add(panel, Dart{.at = {rect.bottom(), 10_cm}, .fromEdge = 20_cm});
+        // Across the panel 20 cm over the hem: through the dart's widest place.
+        const OpRef<LineBetween> through = lineOnEdges(doc, panel, EdgePoint{rect.left(), 0.6}, EdgePoint{rect.right(), 0.4});
+        const OpRef<Cut> cut = doc.add(panel, Cut{.along = through.line(), .keep = keep});
+        const Result result = evaluate(doc);
+        EXPECT((result.failed(cut.id) && std::ranges::any_of(result.errors, [](const Error& error) { return error.message.find("through a dart inside the panel") != std::string::npos; })),
+               "a cut through the dart is refused: it says to move the line clear of the dart");
+        EXPECT((result[panel].contains(dart.tip()) && result[panel].contains(dart.tail()) && result[panel].contains(rect.top()) && result[panel].contains(rect.bottom())), "and the panel is whole, with its dart");
+    }
+}
+
 TEST_CASE("a point 5 cm from the start of a free curve has 5 cm of the curve before it")
 {
     Document doc;

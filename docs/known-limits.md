@@ -304,12 +304,21 @@ What comes next is in the [roadmap](../ROADMAP.md).
 
 ## Darts
 
-- A dart is a V into an edge. A dart inside a panel (a diamond at the waist line of a shirt) cannot
-  be made yet.
+- A dart inside a panel divides the edge it is measured from at its foot: the edge has a corner
+  there, its length is written in two parts, and a new seam over it is sewn along both parts (the
+  Sew tool with several edges). A seam that was there before the dart stays one seam.
+- A dart inside a panel is measured from one edge, chosen when it is made (the nearest one it stands
+  upright on). It cannot be measured from a line, from a corner or from two edges at once, and it
+  cannot lean: its middle line is square to that edge at its foot.
+- Only the four corners of a dart inside a panel are checked against the outline: one whose legs
+  reach over an armhole, a line or another dart is not refused.
+- A corner of the mirrored image of a dart cannot be dragged; drag the dart on the drawn half.
+- A Cut or a Split through a dart inside a panel is refused: neither piece could keep its part of
+  the dart. Keep the line clear of the dart.
 - A dart is square to its edge: it cannot lean, and its two legs are always the same length. Its tip
   can be moved off by an Adjust point added in the layers by hand; the legs are then sewn at the same
   share of each.
-- The dart is cut out of the pattern. Its cloth is not kept folded inside the garment, as a sewn
+- The dart is cut out of the pattern, a dart inside a panel as a hole. Its cloth is not kept folded inside the garment, as a sewn
   dart's is, and there is no choice of which way it is pressed.
 - A dart's place is measured from the corner of its edge that was nearer when it was made. The card
   does not change that, or type the place: drag the tip, or type "From the start" in the Attribute

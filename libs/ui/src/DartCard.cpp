@@ -86,6 +86,14 @@ DartCard::DartCard(QWidget* parent) : QFrame(parent) {
     bar->addWidget(cancel_);
     column->addLayout(bar);
 
+    inside_ = new QWidget(this);
+    auto* inner = new QHBoxLayout(inside_);
+    inner->setContentsMargins(0, 0, 0, 0);
+    inner->setSpacing(6);
+    tail_ = number(inner, "dartTail", "tail", "How far the dart's second tip, its tail, is from its widest place, towards the edge.\nPress on the number and pull sideways to change it. Shift: faster · Alt: finer");
+    fromEdge_ = number(inner, "dartFromEdge", "from edge", "How far the dart's widest place is in from the edge it is measured from.\nPress on the number and pull sideways to change it. Shift: faster · Alt: finer");
+    column->addWidget(inside_);
+
     auto* shape = new QHBoxLayout;
     shape->setSpacing(6);
     auto* group = new QButtonGroup(this);
@@ -125,6 +133,12 @@ DartCard::DartCard(QWidget* parent) : QFrame(parent) {
     connect(bow_, &QLineEdit::textChanged, this, [this](const QString& text) {
         if (what_) emit edited(what_->bow, text);
     });
+    connect(tail_, &QLineEdit::textChanged, this, [this](const QString& text) {
+        if (what_) emit edited(what_->tail, text);
+    });
+    connect(fromEdge_, &QLineEdit::textChanged, this, [this](const QString& text) {
+        if (what_) emit edited(what_->fromEdge, text);
+    });
     connect(apply_, &QToolButton::clicked, this, &DartCard::keep);
     connect(cancel_, &QToolButton::clicked, this, &DartCard::cancel);
     setFixedWidth(420);
@@ -135,6 +149,9 @@ void DartCard::open(const session::Outcome::DartField& what, const Shown& shown)
     what_.reset();  // the texts are put in without saying they were typed
     width_->setText(shown.width);
     depth_->setText(shown.depth);
+    inside_->setVisible(shown.fromEdge.has_value());
+    tail_->setText(shown.tail.value_or(QString()));
+    fromEdge_->setText(shown.fromEdge.value_or(QString()));
     what_ = what;
     showLegs(shown.legs, shown.bow);
     showProblem({});
@@ -191,7 +208,7 @@ void DartCard::cancel() {
 void DartCard::wheelEvent(QWheelEvent* event) { event->accept(); }
 
 bool DartCard::eventFilter(QObject* watched, QEvent* event) {
-    const bool aField = watched == width_ || watched == depth_ || watched == bow_;
+    const bool aField = watched == width_ || watched == depth_ || watched == bow_ || watched == tail_ || watched == fromEdge_;
     // Enter and Escape are the card's, not the field's: the field would close itself.
     if (aField && event->type() == QEvent::KeyPress) {
         const int key = static_cast<QKeyEvent*>(event)->key();

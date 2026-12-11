@@ -27,7 +27,7 @@ struct EdgeLength {
     friend bool operator==(const EdgeLength&, const EdgeLength&) = default;
 };
 
-// Every edge of the panel's outline, except a ring's closing slit.
+// Every edge of the panel's outline, except a ring's closing slit and the legs of a dart.
 std::vector<EdgeLength> lengthsOf(const Document& doc, const Result& shapes, PanelId panel);
 
 // The distance between the two ends of an internal line, with the formula that sets it, if one does.
