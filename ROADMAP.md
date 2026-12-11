@@ -177,7 +177,7 @@ Steps in different lanes can be built at the same time.
 | --- | --- | --- | --- | --- |
 | 1 | **Done.** **The skirt's faults:** folds turned the wrong way, a seam broken by a cut, a broken export | Pleats | M | #351, #350, #349 |
 | 2 | **Pleats that can be used:** a hip line taken from the avatar and said in words; a problem shown where it is, not only in the status bar; then the skirt sample is closed | Pleats | M | #348, #347, #228 |
-| 3 | **One Point layer:** its place in cm from either end or as a share, and its offset, in one layer; a drag changes that layer, not a new one (**done**, #134); still to come: a corner on a mirror line stays on it | Drafting | L | #134, #346, #198 |
+| 3 | **One Point layer:** its place in cm from either end or as a share, and its offset, in one layer; a drag changes that layer, not a new one (**done**, #134); a corner on a mirror line stays on it (**done**, #346); still to come: the locks after a point (#198) | Drafting | L | #134, #346, #198 |
 | 4 | **Numbers and parameters:** the unit is not part of the text, a parameter is a length or a share, a field keeps its value without its parameter, a parameter is duplicated, a drag reaches its limit and goes on past the screen's edge, a Set length starts at the edge's own length | Window | M | #345, #344, #343, #342, #341, #5, #197 |
 | 5 | **Layers that say what they do:** pointing at a layer lights what it changes on the table, a layer has a name | Window | M | #340, #339 |
 | 6 | **Halves and copies:** a mirrored panel split into a half and its mirrored instance; an instance as a base for its own edits; copies come sewn; instances follow a scaled or turned source | Copies | M | #338, #192, #72, #70, #117, #127 |

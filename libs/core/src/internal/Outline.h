@@ -113,6 +113,10 @@ Problem cut(Pattern& pattern, Vec2 from, Vec2 to, double bulge, bool keepLeft,
 // splitting it: the first part keeps the edge's name, the second is `after`.
 Problem addPoint(Pattern& pattern, const EdgeRef& edge, double along, const CornerRef& corner, const EdgeRef& after);
 
+// The corners (indices in pattern.vertices) on the whole straight side that an edge is part of: the
+// line a mirror across the edge folds along. Empty if the edge is absent, curved or has no length.
+std::vector<std::size_t> cornersOfSide(const Pattern& pattern, const EdgeRef& edge);
+
 // Reflects the outline across the straight side that one of its edges is part
 // of, and joins the halves.
 Problem mirror(Pattern& pattern, const EdgeRef& axis, OpId mirrorOp);

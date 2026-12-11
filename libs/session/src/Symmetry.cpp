@@ -1,5 +1,6 @@
 #include "Symmetry.h"
 
+#include <algorithm>
 #include <cmath>
 #include <ranges>
 
@@ -11,6 +12,10 @@
 namespace twintailor::session {
 
 namespace {
+
+// How near a mirror's line a corner beside it may be dragged, in cm: on the line it would meet its
+// own image.
+constexpr double nearestToTheMirrorLine = 0.1;
 
 // Takes off a name the mirrors it passed through last, and says which they were.
 template <class Name>
@@ -57,8 +62,19 @@ Vec2 acrossTheMirrors(const Document& doc, const Result& shapes, PanelId panel, 
     if (!position) return moved;
     for (const OpId mirror : mirrorsOf(doc, panel)) {
         const SymmetryAxis* axis = findBy(axes, mirror, &SymmetryAxis::mirror);
-        if (const std::optional<Vec2> unit = along(axis); unit && std::abs(cross(*position - axis->start, *unit)) < 1e-6)
+        const std::optional<Vec2> unit = along(axis);
+        if (!unit) continue;
+        // How far the point is from the line, on the drawn side of it: the outline runs
+        // counter-clockwise, so that side is on the left.
+        const Vec2 inwards = leftOf(*unit);
+        const double from = dot(*position - axis->start, inwards);
+        if (std::abs(from) < 1e-6) {
             moved = *unit * dot(moved, *unit);
+            continue;
+        }
+        // A point across the line already is left free, so that it can be brought back.
+        const double least = std::min(0.0, nearestToTheMirrorLine - from);
+        if (const double towards = dot(moved, inwards); from > 0.0 && towards < least) moved = moved + inwards * (least - towards);
     }
     return moved;
 }

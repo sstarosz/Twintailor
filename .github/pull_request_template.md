@@ -1,6 +1,7 @@
 ## What changes
 
 <!-- One contained step. What it does and how to use it. -->
+<!-- `Closes #N` for an issue this finishes; `Refs #N` for one it only moves forward, with what is still open on it. -->
 
 ## Limits
 
