@@ -461,7 +461,9 @@ struct Crease {
 // widest place is that far in from the edge, square to it, and it has a second tip, the tail, `tail`
 // from the widest place towards the edge. Its four legs are a hole in the cloth; the outline goes in
 // to it and out again from the foot, the place on the edge the dart is measured from, by two slits
-// that are not edges of the cloth (Edge::seam).
+// that are not edges of the cloth (Edge::seam). With `lean` the dart is turned about the middle of
+// its widest place, so many degrees from square to the edge towards the edge's end: its four legs stay
+// two equal pairs. A dart into an edge does not lean: its legs would not be the same length.
 //
 //   OpRef<Dart> dart = doc.add(back, Dart{.at = {body.top(), 9_cm}, .width = 2.5_cm, .depth = 12_cm});
 //   doc.add(Seam::between(back, dart.firstLeg(), back, dart.secondLeg()));
@@ -478,6 +480,7 @@ struct Dart {
     Expr bow = 0.2_cm;  // how far the middle of a concave or convex leg is from the straight line; a straight leg has none
     Expr fromEdge = 0_cm;  // how far in from the edge the widest place is; 0: on the edge, a V
     Expr tail = 8_cm;      // a dart inside the panel: how far its second tip is from the widest place, towards the edge
+    Expr lean = 0.0;       // a dart inside the panel: degrees its middle line is turned from square to the edge, towards the edge's end
 
     // The most a concave leg of a dart so wide and so deep can bow: bowed more, the two legs would cross
     // each other before the tip. They meet there along the dart's middle line.

@@ -128,14 +128,15 @@ Problem dart(Pattern& pattern, const EdgeRef& edge, double from, double to, doub
 
 // A dart inside the panel, measured from the place `at` along an edge (as addPoint's), its foot: its
 // widest place is `fromEdge` in from there, square to the edge, `width` wide; one tip is `depth`
-// further in and the other, the tail, `tail` back towards the edge. The four legs bow as dart's do.
+// further in and the other, the tail, `tail` back towards the edge; all of it turned `lean` degrees about
+// the middle of the widest place, towards the edge's end. The four legs bow as dart's do.
 // The outline goes from the foot in to the tail, round the dart and out again by two slits that are
 // not edges of the cloth; the part of the edge after the foot is `after`.
 struct InnerDartNames {
     CornerRef start, tip, end, foot, tail, tailAgain, footAgain;
     EdgeRef firstLeg, secondLeg, firstTailLeg, secondTailLeg, wayIn, wayOut, after;
 };
-Problem dartInside(Pattern& pattern, const EdgeRef& edge, double at, double fromEdge, double width, double depth, double tail, double bulge, const InnerDartNames& names);
+Problem dartInside(Pattern& pattern, const EdgeRef& edge, double at, double fromEdge, double width, double depth, double tail, double lean, double bulge, const InnerDartNames& names);
 
 std::vector<std::size_t> cornersOfSide(const Pattern& pattern, const EdgeRef& edge);
 

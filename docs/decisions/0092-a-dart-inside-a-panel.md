@@ -25,7 +25,10 @@ edges of the cloth.
 - **It is drawn by hand, the card corrects**: with the Dart tool a press inside any panel, selected or not,
   and a drag draw the dart from one tip to the other, shown on the way; its widest place is half way and it
   is 2 cm wide. It is measured from the edge it runs most nearly square to, so the way it is drawn chooses
-  the edge. The owner asked for this: a dart put by a click and then sized by typing in its card was not a
+  the edge, and it leans from square to that edge as it was drawn (`Dart::lean`, whole degrees, square within
+  3 degrees): the owner could not draw a dart diagonally in a rectangle. The diamond is turned about the middle
+  of its widest place, so its legs stay two equal pairs; its foot stays square under that middle. Dragging its
+  tip turns it the same way. A dart into an edge does not lean: its legs would be of two lengths. The owner asked for this: a dart put by a click and then sized by typing in its card was not a
   thing done with the mouse. A click without a drag still puts a dart of the usual size.
 - **The tool chooses the edge**: a click inside a panel is measured from the edge the dart
   stands most upright on, along the panel's own y (the grain); of two it stands as upright on, within 5
@@ -60,6 +63,6 @@ taught to each of them.
 - The edge the dart is measured from is divided at the foot: it has a corner there and its length is
   written in two parts. A new seam over it is sewn along both parts.
 - The dart's cloth is cut away, as the V's is, not folded inside the garment.
-- It cannot lean, and it is measured from one edge only: not from a line or from two edges.
+- It is measured from one edge only: not from a line or from two edges.
 - Only its four corners are checked against the outline. A cut through it is refused: neither piece
   keeps half a dart.

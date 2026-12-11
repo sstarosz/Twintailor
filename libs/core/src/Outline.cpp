@@ -247,7 +247,7 @@ Problem dart(Pattern& pattern, const EdgeRef& edge, double from, double to, doub
     return std::nullopt;
 }
 
-Problem dartInside(Pattern& pattern, const EdgeRef& edge, double at, double fromEdge, double width, double depth, double tail, double bulge, const InnerDartNames& names) {
+Problem dartInside(Pattern& pattern, const EdgeRef& edge, double at, double fromEdge, double width, double depth, double tail, double lean, double bulge, const InnerDartNames& names) {
     const auto found = std::ranges::find(pattern.edges, edge, &Edge::name);
     if (found == pattern.edges.end()) return "the edge to measure a dart from does not exist; an earlier operation may have removed it";
     const auto index = static_cast<std::size_t>(found - pattern.edges.begin());
@@ -257,7 +257,9 @@ Problem dartInside(Pattern& pattern, const EdgeRef& edge, double at, double from
     if (length(along) < 1e-12) return "the edge to measure a dart from has no length";
     const Vec2 ahead = normalized(along), in = leftOf(ahead);  // the outline runs counter-clockwise: the cloth is on the left
     const Vec2 on = pointAt(pattern, *found, at), widest = on + in * fromEdge;
-    const Vec2 start = widest - ahead * (width / 2.0), end = widest + ahead * (width / 2.0), tip = widest + in * depth, back = widest - in * tail;
+    // Its middle line, from the tail to the tip, and its widest place across that.
+    const Vec2 way = in * std::cos(radians(lean)) + ahead * std::sin(radians(lean)), across = ahead * std::cos(radians(lean)) - in * std::sin(radians(lean));
+    const Vec2 start = widest - across * (width / 2.0), end = widest + across * (width / 2.0), tip = widest + way * depth, back = widest - way * tail;
     for (const Vec2 corner : {start, end, tip, back})
         if (!encloses(pattern, corner)) return "the dart would reach out of the panel; make it smaller, or move it further in";
 

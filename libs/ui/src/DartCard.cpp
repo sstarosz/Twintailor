@@ -47,21 +47,21 @@ DartCard::DartCard(QWidget* parent) : QFrame(parent) {
     column->addWidget(caption);
 
     // A number in a frame, with a word after it that says which it is.
-    const auto number = [&](QHBoxLayout* row, const char* name, const char* word, const char* tip) {
+    const auto number = [&](QHBoxLayout* row, const char* name, const char* word, const char* tip, Unit unit = Unit::Length) {
         auto* frame = new QFrame(this);
         frame->setObjectName("dartNumber");
-        frame->setMinimumWidth(120);
+        frame->setMinimumWidth(unit == Unit::Angle ? 90 : 120);
         auto* inside = new QHBoxLayout(frame);
         inside->setContentsMargins(0, 0, 0, 0);
         inside->setSpacing(0);
-        auto* field = new ValueField(Unit::Length, frame);
+        auto* field = new ValueField(unit, frame);
         field->setObjectName(name);
         field->setDragWhileTyping(true);
         field->setCursor(Qt::SizeHorCursor);
         field->setToolTip(tip);
         field->installEventFilter(this);
         // A pull changes the text, and the text is shown at once like anything typed.
-        connect(field, &ValueField::dragged, this, [field](double value, session::DragPhase) { field->setText(QString::fromStdString(formatValue(value, Unit::Length))); });
+        connect(field, &ValueField::dragged, this, [field, unit](double value, session::DragPhase) { field->setText(QString::fromStdString(formatValue(value, unit))); });
         inside->addWidget(field, 1);
         inside->addWidget(new QLabel(word, frame));
         row->addWidget(frame, 1);
@@ -98,6 +98,7 @@ DartCard::DartCard(QWidget* parent) : QFrame(parent) {
     inner->setSpacing(6);
     tail_ = number(inner, "dartTail", "tail", "How far the dart's second tip, its tail, is from its widest place, towards the edge.\nPress on the number and pull sideways to change it. Shift: faster · Alt: finer");
     fromEdge_ = number(inner, "dartFromEdge", "from edge", "How far the dart's widest place is in from the edge it is measured from.\nPress on the number and pull sideways to change it. Shift: faster · Alt: finer");
+    lean_ = number(inner, "dartLean", "lean", "How many degrees the dart is turned from square to its edge, towards the edge's end; below 0, towards its start.\nPress on the number and pull sideways to change it. Shift: faster · Alt: finer", Unit::Angle);
     column->addWidget(inside_);
 
     auto* shape = new QHBoxLayout;
@@ -142,6 +143,9 @@ DartCard::DartCard(QWidget* parent) : QFrame(parent) {
     connect(tail_, &QLineEdit::textChanged, this, [this](const QString& text) {
         if (what_) emit edited(what_->tail, text);
     });
+    connect(lean_, &QLineEdit::textChanged, this, [this](const QString& text) {
+        if (what_) emit edited(what_->lean, text);
+    });
     connect(fromEdge_, &QLineEdit::textChanged, this, [this](const QString& text) {
         if (what_) emit edited(what_->fromEdge, text);
     });
@@ -165,6 +169,7 @@ void DartCard::open(const session::Outcome::DartField& what, const Shown& shown)
     inside_->setVisible(shown.fromEdge.has_value());
     tail_->setText(shown.tail.value_or(QString()));
     fromEdge_->setText(shown.fromEdge.value_or(QString()));
+    lean_->setText(shown.lean.value_or(QString()));
     what_ = what;
     showLegs(shown.legs, shown.bow);
     showProblem({});
@@ -221,7 +226,7 @@ void DartCard::cancel() {
 void DartCard::wheelEvent(QWheelEvent* event) { event->accept(); }
 
 bool DartCard::eventFilter(QObject* watched, QEvent* event) {
-    const bool aField = watched == width_ || watched == depth_ || watched == bow_ || watched == tail_ || watched == fromEdge_;
+    const bool aField = watched == width_ || watched == depth_ || watched == bow_ || watched == tail_ || watched == fromEdge_ || watched == lean_;
     // Enter and Escape are the card's, not the field's: the field would close itself.
     if (aField && event->type() == QEvent::KeyPress) {
         const int key = static_cast<QKeyEvent*>(event)->key();

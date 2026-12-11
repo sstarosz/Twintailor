@@ -154,7 +154,10 @@ length. With no edge selected, Measure is the tape for the body (above).
   the tip) or **Convex** (they bow out of it, and more is taken), with how far they **bow**. It
   starts 2 cm wide and 10 cm deep with straight legs. Enter keeps it, Esc takes it back, and the
   dart with its numbers and its seam is one undo step. On the table a dart has a dashed line from
-  its opening to its tip, and on the selected panel its width and its depth are written beside it.
+  its opening to its tip, and on the selected panel a dashed line across its opening too, with its
+  depth and its width written on the two lines. **Delete** on its card takes the dart out with its
+  seam, and so does the Delete key with one of its corners selected (press 1, click the corner). A
+  click in a number of the card selects it for typing.
   Drag its tip to move it: along the edge the dart goes with it, in or out it gets deeper or less
   deep. Drag an end of its opening to make it wider or narrower. Double-click one of its corners to
   open the card again. The dart keeps its place in cm from the corner of the edge it is nearer to, as
@@ -167,8 +170,9 @@ length. With no edge selected, Measure is the tape for the body (above).
 - **A dart inside a panel**: with the Dart tool, press inside a panel, selected or not, and drag:
   the dart is drawn as a diamond from where you pressed to where you let go (the waist dart on a
   shirt's back), one tip at each, its widest place half way, and it is shown while you drag. It
-  stands square to the edge it runs most nearly towards, so a drag up the panel is measured from
-  the hem and a drag across it from the side. Esc while dragging drops it. A click without a drag
+  is measured from the edge it runs most nearly square to, so a drag up the panel is measured from
+  the hem and a drag across it from the side, and drawn diagonally it **leans** from square to that
+  edge, in whole degrees (within 3 degrees of square it is square). Esc while dragging drops it. A click without a drag
   puts a dart of the usual size: its widest place where the click was, one tip further in and a
   second tip, the **tail**, back towards the edge. Its card is for correcting it afterwards. It is the
   same Dart layer, measured from the edge under it: its **foot** is the place on that edge square
@@ -176,13 +180,14 @@ length. With no edge selected, Measure is the tape for the body (above).
   place is. For a click the edge is the one the dart stands most upright on (along the grain), so on a
   shirt's back it is the hem, not a sloping shoulder that is nearer, and the dart follows when the hem or the waist changes. A clicked dart starts
   2 cm wide and 10 cm deep with a tail of 8 cm, or smaller where the panel has no room; a drawn one is 2 cm wide. Its card has
-  the same numbers as a dart into an edge and two more: **tail** and **from edge**; the card opens
+  the same numbers as a dart into an edge and three more: **tail**, **from edge** and **lean**; the card opens
   beside the dart, where it covers neither the dart nor its image on a mirrored panel. Its four legs
   are sewn to each other from the tail to the tip in one seam. On the table it has a dashed middle
   line, and on the selected panel a dotted line from its foot with how far in it is, and its width,
-  depth and tail beside it. Drag the tip to make it deeper or to move it along the edge; drag the
-  tail to make the tail longer or shorter; drag an end of the widest place sideways to make it
-  wider, or up and down to move the widest place; drag the foot along the edge to move the dart. A
+  depth and tail beside it, and its lean if it leans. Drag the tip to where it should be: the dart
+  gets deeper or less deep and turns about its widest place to lean that way; drag the
+  tail to make the tail longer or shorter; drag an end of the widest place across the dart to make it
+  wider, or towards the edge or away from it to move the widest place; drag the foot along the edge to move the dart. A
   seam over the edge it is measured from stays one seam, and a mirrored panel gets the dart on both
   halves.
 - **A point on an edge**: the Point tool (P) puts a corner where an edge is clicked, in one

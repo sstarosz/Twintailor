@@ -2031,10 +2031,10 @@ void TableView::paintDarts(QPainter& p) const {
             p.setPen(QPen(theme::quiet, 1.0, Qt::DashLine));
             p.drawLine(middle, tip);
             if (dart.tail) p.drawLine(middle, toScreen(*dart.tail));
-            // From the foot of a dart inside the panel to its tail: where it is measured from.
+            // From the foot of a dart inside the panel to the middle of its widest place: where it is measured from.
             if (dart.tail && dart.foot && &d == selected) {
                 p.setPen(QPen(theme::quiet, 1.0, Qt::DotLine));
-                p.drawLine(toScreen(*dart.foot), toScreen(*dart.tail));
+                p.drawLine(toScreen(*dart.foot), middle);
             }
             if (&d != selected) continue;
             // How wide and how deep.
@@ -2061,29 +2061,34 @@ void TableView::paintDarts(QPainter& p) const {
                 continue;
             }
             words(depth, tip + in * 14.0);
-            // Inside the panel: how wide beside its widest place, how long the tail beyond it, and how far in the
-            // widest place is from the edge, on the line from the foot.
+            // Inside the panel: how wide beside its widest place, how long the tail beyond it, how far in the
+            // widest place is from the edge, on the line from the foot, and how many degrees it leans, if it does.
             const QPointF across = (end - start) / std::max(1e-6, std::hypot((end - start).x(), (end - start).y()));
             const QString wide = QString::fromStdString(formatValue(length(dart.end - dart.start), Unit::Length));
             words(wide, end + across * (p.fontMetrics().horizontalAdvance(wide) / 2.0 + 10.0));
             const QPointF tail = toScreen(*dart.tail), foot = toScreen(*dart.foot);
             words(QString::fromStdString(formatValue(length(*dart.tail - widest), Unit::Length)), tail + across * 24.0);
-            if (std::hypot((tail - foot).x(), (tail - foot).y()) > 30.0) words(QString::fromStdString(formatValue(length(widest - *dart.foot), Unit::Length)), (tail + foot) / 2.0);
+            const Vec2 inward = normalized(widest - *dart.foot), onward{inward.y, -inward.x};
+            // On the part of that line the dart leaves clear.
+            const double clear = std::max(0.0, dot(*dart.tail - *dart.foot, inward));
+            if (clear * scale_ > 30.0) words(QString::fromStdString(formatValue(length(widest - *dart.foot), Unit::Length)), toScreen(*dart.foot + inward * (clear / 2.0)));
+            const double lean = degrees(std::atan2(dot(dart.tip - widest, onward), dot(dart.tip - widest, inward)));
+            if (const QString leans = QString::fromStdString(formatValue(std::round(lean * 10.0) / 10.0, Unit::Angle)); std::abs(lean) >= 0.05)
+                words(leans, start - across * (p.fontMetrics().horizontalAdvance(leans) / 2.0 + 10.0));
         }
-    // A dart being drawn inside a panel, as it would be put: its two tips, its widest place, and the line from its
-    // foot on the edge it would be measured from.
+    // A dart being drawn inside a panel, as it would be put: its two tips where it was pressed and where the
+    // pointer is, its widest place half way, and the line from its foot on the edge it would be measured from.
     if (!dartDrawn_ || !dartDrawn_->to) return;
-    const Vec2 from = dartDrawn_->from;
+    const Vec2 from = dartDrawn_->from, to = *dartDrawn_->to;
     const Drawn* d = drawnOf(dartDrawn_->panel);
-    const std::optional<session::DartFoot> under = d ? session::dartFootFor(d->pattern, from, dartDrawn_->to) : std::nullopt;
-    if (!under || length(from - under->foot.position) < 1e-6) return;
-    const Vec2 in = normalized(from - under->foot.position), across{-in.y, in.x};
-    const Vec2 widest = under->foot.position + in * under->fromEdge, tail = widest - in * under->tail;
+    const std::optional<session::DartFoot> under = d ? session::dartFootFor(d->pattern, from, to) : std::nullopt;
+    if (!under || length(to - from) < 1.0) return;
+    const Vec2 widest = (from + to) * 0.5, way = normalized(to - from), across{-way.y, way.x};
     p.setBrush(Qt::NoBrush);
     p.setPen(QPen(theme::quiet, 1.0, Qt::DotLine));
-    p.drawLine(toScreen(under->foot.position), toScreen(tail));
+    p.drawLine(toScreen(under->foot.position), toScreen(widest));
     p.setPen(QPen(theme::formula, 1.5));
-    p.drawPolygon(QPolygonF({toScreen(tail), toScreen(widest + across), toScreen(widest + in * under->depth), toScreen(widest - across)}));
+    p.drawPolygon(QPolygonF({toScreen(from), toScreen(widest + across), toScreen(to), toScreen(widest - across)}));
 }
 
 void TableView::placeNameCard() {

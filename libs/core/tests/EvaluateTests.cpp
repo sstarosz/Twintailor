@@ -829,6 +829,38 @@ TEST_CASE("a dart 14 cm in from a hem is a diamond inside the panel: a hole with
     EXPECT_NEAR((evaluate(doc)[panel].position(dart.tip()).x), (38.0), "measured from the end, 10 cm from the other corner");
 }
 
+TEST_CASE("a dart inside a panel that leans is turned about the middle of its widest place, towards the end of its edge; its legs stay two equal pairs")
+{
+    Document doc;
+    const PanelId panel = doc.add(Panel{.name = "back"});
+    const OpRef<Rect> rect = doc.add(panel, Rect{.width = 40_cm, .height = 40_cm});
+    const OpRef<Dart> dart = doc.add(panel, Dart{.at = {rect.bottom(), 20_cm}, .width = 2_cm, .depth = 10_cm, .fromEdge = 20_cm, .tail = 10_cm, .lean = 90.0});
+    // 90 degrees is past what a dart may lean; the layer says so.
+    EXPECT((evaluate(doc).failed(dart.id)), "a lean of 90 degrees is refused: it is at most 80");
+    doc.set(dart, &Dart::lean, Expr(30.0));
+    const Result result = evaluate(doc);
+    REQUIRE(result.ok());
+    const Pattern& back = result[panel];
+    const auto at = [&](const CornerRef& corner, Vec2 place) { return length(back.position(corner) - place) < 1e-9; };
+    const double s = std::sin(radians(30.0)), c = std::cos(radians(30.0));
+    EXPECT((at(dart.foot(), {20.0, 0.0})), "its foot stays on the hem, square under the middle of its widest place");
+    EXPECT((at(dart.tip(), {20.0 + 10.0 * s, 20.0 + 10.0 * c})), "leaning 30 degrees its tip is 10 cm from there, towards the end of the hem");
+    EXPECT((at(dart.tail(), {20.0 - 10.0 * s, 20.0 - 10.0 * c})), "and its tail as far the other way");
+    EXPECT((at(dart.start(), {20.0 - c, 20.0 + s}) && at(dart.end(), {20.0 + c, 20.0 - s})), "its widest place is across its middle line");
+    EXPECT_NEAR((back.length(dart.firstLeg())), (back.length(dart.secondLeg())), "the two legs are the same length");
+    EXPECT_NEAR((back.length(dart.firstTailLeg())), (back.length(dart.secondTailLeg())), "and the two tail legs");
+
+    doc.set(dart, &Dart::lean, Expr(-30.0));
+    EXPECT((length(evaluate(doc)[panel].position(dart.tip()) - Vec2{20.0 - 10.0 * s, 20.0 + 10.0 * c}) < 1e-9), "a lean below 0 is towards the start of the hem");
+    // Leaning, a longer tail has room: it comes nearer the hem only by its upright part.
+    doc.set(dart, &Dart::lean, Expr(60.0));
+    doc.set(dart, &Dart::fromEdge, Expr(6.0));
+    doc.set(dart, &Dart::tail, Expr(11.0));
+    EXPECT((evaluate(doc).ok()), "a tail of 11 cm, 6 cm in, has room when the dart leans 60 degrees: it comes 5.5 cm nearer the hem");
+    doc.set(dart, &Dart::tail, Expr(12.0));
+    EXPECT((evaluate(doc).failed(dart.id)), "one of 12 cm would reach the hem");
+}
+
 TEST_CASE("a dart inside a panel whose tail would reach its edge, or that would reach out of the panel, is a problem that says what to do; a mirrored half has the dart too")
 {
     Document doc;

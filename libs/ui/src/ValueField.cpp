@@ -158,7 +158,10 @@ void ValueField::mouseReleaseEvent(QMouseEvent* event) {
 // A double-click selects the number with its unit, not the one word under the pointer: the unit alone is
 // never what is meant.
 void ValueField::mouseDoubleClickEvent(QMouseEvent* event) {
-    if (event->button() != Qt::LeftButton) return QLineEdit::mouseDoubleClickEvent(event);
+    if (event->button() != Qt::LeftButton) {
+        QLineEdit::mouseDoubleClickEvent(event);
+        return;
+    }
     setFocus(Qt::MouseFocusReason);
     selectAll();
     event->accept();

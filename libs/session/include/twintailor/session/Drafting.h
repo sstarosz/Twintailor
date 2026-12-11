@@ -406,6 +406,7 @@ struct Outcome {
         FieldId bow;            // and how far concave or convex legs bow
         FieldId fromEdge;       // a dart inside the panel: how far in from its edge, and how long its tail
         FieldId tail;
+        FieldId lean;           // and how many degrees it leans
     };
     std::optional<DartField> setDart{};
 };

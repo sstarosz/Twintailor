@@ -671,15 +671,15 @@ private:
         const double bow = dart.legs == Dart::Legs::Straight ? 0.0 : dart.legs == Dart::Legs::Concave ? value[3] : -value[3];
         const OpRef<Dart> names(op);
         const Edge& edge = pattern.edge(dart.at.edge);
-        if (const double fromEdge = value[4], tail = value[5]; fromEdge > 1e-6) {
+        if (const double fromEdge = value[4], tail = value[5], lean = value[6]; fromEdge > 1e-6) {
             // Inside the panel: a diamond, measured from its foot on the edge.
             if (middle < 1e-6 || middle > length - 1e-6) {
                 error(op, std::format("the dart is measured from a place that is not on its edge, which is {:g} cm long; put it between the edge's corners", length));
                 return;
             }
-            if (tail > fromEdge - 0.1 + 1e-9) {
+            if (const double upright = std::cos(radians(lean)); tail * upright > fromEdge - 0.1 + 1e-9) {
                 error(op, std::format("the tail of the dart, {:g} cm, would reach the edge it is {:g} cm from: make the tail {:g} cm or less, or the dart further from the edge", tail, fromEdge,
-                                      std::max(0.0, fromEdge - 0.1)));
+                                      std::floor(std::max(0.0, fromEdge - 0.1) / upright * 100.0) / 100.0));
                 return;
             }
             if (const double most = std::min(Dart::mostConcave(value[1], value[2]), Dart::mostConcave(value[1], tail)); dart.legs == Dart::Legs::Concave && value[3] > most + 1e-9) {
@@ -687,7 +687,7 @@ private:
                 return;
             }
             attempt(pattern, op, [&](Pattern& changed) {
-                return outline::dartInside(changed, dart.at.edge, outline::alongAt(pattern, edge, middle), fromEdge, value[1], value[2], tail, bow,
+                return outline::dartInside(changed, dart.at.edge, outline::alongAt(pattern, edge, middle), fromEdge, value[1], value[2], tail, lean, bow,
                                            {names.start(), names.tip(), names.end(), names.foot(), names.tail(), names.tailAgain(), names.footAgain(), names.firstLeg(), names.secondLeg(),
                                             names.firstTailLeg(), names.secondTailLeg(), names.wayIn(), names.wayOut(), names.after(dart.at.edge)});
             });

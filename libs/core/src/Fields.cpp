@@ -114,6 +114,7 @@ template <class Visit> std::string_view describe(Dart& op, Visit visit) {
     visit("Bow", op.bow, Limits::between(0.0, 1000.0), Unit::Length);
     visit("From edge", op.fromEdge, Limits::between(0.0, 1000.0), Unit::Length);
     visit("Tail", op.tail, Limits::moreThan(0.0), Unit::Length);
+    visit("Lean", op.lean, Limits::between(-80.0, 80.0), Unit::Angle);
     return "Dart";
 }
 

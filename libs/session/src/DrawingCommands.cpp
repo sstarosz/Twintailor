@@ -431,42 +431,45 @@ std::optional<DartFoot> dartFootFor(const Pattern& pattern, Vec2 inside, std::op
     struct Under {
         Vec2 at;
         double off = 0.0;
-        // Degrees between the dart's middle line and the way it was drawn; of one clicked, the grain, which runs
-        // along the panel's own y.
+        // Degrees between square to the edge and the way the dart was drawn; of one clicked, the grain, which
+        // runs along the panel's own y.
         double lean = 0.0;
     };
     const double drawn = toward ? length(*toward - inside) : 0.0;
-    const Vec2 way = drawn >= 1.0 ? (*toward - inside) * (1.0 / drawn) : Vec2{0.0, 1.0};
+    const bool byHand = drawn >= 1.0;
+    const Vec2 way = byHand ? (*toward - inside) * (1.0 / drawn) : Vec2{0.0, 1.0};
+    // The middle of its widest place: where it was clicked, or half way along what was drawn.
+    const Vec2 middle = byHand ? (inside + *toward) * 0.5 : inside;
     std::optional<Under> best;
     for (const Edge& edge : pattern.edges) {
         if (edge.seam) continue;
         const std::vector<Vec2> line = edgePoints(pattern, edge);
-        // The place of the edge nearest the click; square under it unless that is an end of the edge.
+        // The place of the edge nearest the middle; square under it unless that is an end of the edge.
         Vec2 nearest{};
         double off = std::numeric_limits<double>::max();
         for (std::size_t i = 1; i < line.size(); ++i) {
             const Vec2 piece = line[i] - line[i - 1];
-            const double share = dot(piece, piece) > 0.0 ? std::clamp(dot(inside - line[i - 1], piece) / dot(piece, piece), 0.0, 1.0) : 0.0;
+            const double share = dot(piece, piece) > 0.0 ? std::clamp(dot(middle - line[i - 1], piece) / dot(piece, piece), 0.0, 1.0) : 0.0;
             const Vec2 at = line[i - 1] + piece * share;
-            if (const double away = length(inside - at); away < off) off = away, nearest = at;
+            if (const double away = length(middle - at); away < off) off = away, nearest = at;
         }
         if (line.size() < 2 || length(nearest - line.front()) < 1e-6 || length(nearest - line.back()) < 1e-6 || off < 1e-6) continue;
         // The most upright wins; of two that lean within 5 degrees of each other, the nearer.
-        const Under under{nearest, off, degrees(std::acos(std::clamp(std::abs(dot(inside - nearest, way)) / off, 0.0, 1.0)))};
+        const Under under{nearest, off, degrees(std::acos(std::clamp(std::abs(dot(middle - nearest, way)) / off, 0.0, 1.0)))};
         if (!best || under.lean < best->lean - 5.0 || (under.lean <= best->lean + 5.0 && under.off < best->off)) best = under;
     }
     if (!best) return std::nullopt;
     const std::optional<OutlinePoint> foot = nearestOnOutline(pattern, best->at);
     if (!foot) return std::nullopt;
     DartFoot under{.foot = *foot, .fromEdge = best->off};
-    if (drawn >= 1.0) {
-        // Its tips along its middle line, in cm from the edge: the nearer one not under half a centimetre.
-        const double other = best->off + dot(*toward - inside, inside - best->at) / best->off;
-        const double near = std::max(std::min(best->off, other), 0.5), far = std::max(best->off, other);
-        if (far - near >= 1.0) {
-            under.fromEdge = (near + far) / 2.0;
-            under.depth = under.tail = (far - near) / 2.0;
-        }
+    if (byHand) {
+        // Its tip is the end further from the edge. The outline runs counter-clockwise, so the edge runs on to the
+        // right of the way in. Drawn within 3 degrees of square to the edge, it is square to it.
+        const Vec2 in = (middle - best->at) * (1.0 / best->off), ahead{in.y, -in.x};
+        const Vec2 toTip = dot(way, in) >= 0.0 ? way : way * -1.0;
+        const double lean = std::round(degrees(std::atan2(dot(toTip, ahead), dot(toTip, in))));
+        under.depth = under.tail = drawn / 2.0;
+        under.lean = std::abs(lean) < 3.0 ? 0.0 : std::clamp(lean, -80.0, 80.0);
     }
     return under;
 }
@@ -474,19 +477,24 @@ std::optional<DartFoot> dartFootFor(const Pattern& pattern, Vec2 inside, std::op
 std::expected<AddDart::Done, std::string> AddDart::apply(Document& doc, const Result& before) const {
     if (!doc.contains(panel) || !before[panel].contains(at.edge)) return std::unexpected("there is no such edge");
     // On a symmetric panel the dart goes on the half that was drawn, and the mirror makes its image.
-    KeptPlace kept = fromTheNearerEnd(doc, before, panel, onDrawnSide(doc, panel, at).at);
+    const DrawnPoint drawn = onDrawnSide(doc, panel, at);
+    KeptPlace kept = fromTheNearerEnd(doc, before, panel, drawn.at);
     if (fromEdge > 0.0) {
         const double in = tenth(fromEdge);
         if (in < 1.0) return std::unexpected("A dart inside the panel needs 1 cm between it and the edge. Click further in, or on the edge for a dart into it.");
         // 2 cm wide, as deep and with as long a tail as asked; a tail that would reach the edge ends half a
         // centimetre from it, and where the panel has no room for the dart it is half the size, or a quarter.
-        const OpRef<Dart> dart = doc.add(panel, Dart{.at = kept.at, .measured = kept.measured, .depth = Expr(tenth(depth)), .fromEdge = Expr(in), .tail = Expr(std::min(tenth(tail), tenth(in - 0.5)))});
+        // In an image the dart leans the other way.
+        const double leaning = drawn.through.size() % 2 == 1 ? -lean : lean;
+        const double room = tenth((in - 0.5) / std::cos(radians(leaning)));  // for its tail
+        const OpRef<Dart> dart =
+            doc.add(panel, Dart{.at = kept.at, .measured = kept.measured, .depth = Expr(tenth(depth)), .fromEdge = Expr(in), .tail = Expr(std::min(tenth(tail), room)), .lean = Expr(leaning)});
         Result after = evaluate(doc);
         for (const double smaller : {0.5, 0.25}) {
             if (!after.failed(dart.id)) break;
             doc.set(dart, &Dart::width, Expr(2.0 * smaller));
             doc.set(dart, &Dart::depth, Expr(tenth(depth * smaller)));
-            doc.set(dart, &Dart::tail, Expr(std::min(tenth(tail * smaller), tenth(in - 0.5))));
+            doc.set(dart, &Dart::tail, Expr(std::min(tenth(tail * smaller), room)));
             after = evaluate(doc);
         }
         moveSeamEndsOntoPieces(doc, before, after);

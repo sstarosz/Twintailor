@@ -8008,7 +8008,7 @@ TEST_CASE("the Dart tool draws a dart inside a panel from where it is pressed to
     };
     w.window.shelf()->action(Tool::Dart)->trigger();
     settle(w);
-    const QPointF from = table->toScreen({10.0, 20.0}), to = table->toScreen({10.0, 32.0});
+    const QPointF from = table->toScreen({10.0, 14.0}), to = table->toScreen({10.0, 26.0});
     const int plain = written();
     press(table, from);
     send(table, QEvent::MouseMove, (from + to) / 2.0, Qt::NoButton, Qt::LeftButton, {});
@@ -8018,7 +8018,7 @@ TEST_CASE("the Dart tool draws a dart inside a panel from where it is pressed to
     settle(w);
     REQUIRE((w.doc().operations(back).size() == 2 && std::holds_alternative<Dart>(w.doc().get(w.doc().operations(back).back()))));
     const OpRef<Dart> dart(w.doc().operations(back).back());
-    EXPECT((asNumber(w.doc().get(dart).fromEdge) == 26.0 && asNumber(w.doc().get(dart).depth) == 6.0 && asNumber(w.doc().get(dart).tail) == 6.0), "let go 12 cm higher, the dart has its tips at the two places: 26 cm in, 6 cm deep, with a tail of 6 cm");
+    EXPECT((asNumber(w.doc().get(dart).fromEdge) == 20.0 && asNumber(w.doc().get(dart).depth) == 6.0 && asNumber(w.doc().get(dart).tail) == 6.0), "let go 12 cm higher, the dart has its tips at the two places: 20 cm in, 6 cm deep, with a tail of 6 cm");
     EXPECT((table->dartCard()->isVisible() && table->dartCard()->depthField()->text() == "6 cm"), "and its card opens with its numbers, to correct them");
 
     press(table, table->toScreen({30.0, 20.0}));
@@ -8028,6 +8028,16 @@ TEST_CASE("the Dart tool draws a dart inside a panel from where it is pressed to
     send(table, QEvent::MouseButtonRelease, table->toScreen({30.0, 30.0}), Qt::LeftButton, Qt::NoButton, {});
     settle(w);
     EXPECT((w.doc().operations(back).size() == 2), "Esc while drawing drops the dart that was being drawn");
+
+    w.window.shelf()->action(Tool::Dart)->trigger();
+    drag(table, table->toScreen({25.0, 10.0}), table->toScreen({33.0, 22.0}));
+    settle(w);
+    REQUIRE((w.doc().operations(back).size() == 3 && table->dartCard()->isVisible()));
+    const OpRef<Dart> leaning(w.doc().operations(back).back());
+    EXPECT((asNumber(w.doc().get(leaning).lean) == 34.0 && w.window.session().editor().shapes().ok()), "drawn 8 cm across and 12 cm up, the dart leans 34 degrees from square to the hem");
+    EXPECT((table->dartCard()->leanField()->isVisible() && table->dartCard()->leanField()->text() == "34°"), "and its card has its lean, to correct it");
+    table->dartCard()->leanField()->setText("20°");
+    EXPECT((asNumber(w.doc().get(leaning).lean) == 20.0), "what is typed there is taken at once");
 }
 
 TEST_CASE("a click in another number of a dart's card selects it for typing, a double-click all of it; the card's Delete takes the dart out with its seam", "[qt]") {
