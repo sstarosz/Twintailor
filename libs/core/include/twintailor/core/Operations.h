@@ -377,7 +377,7 @@ struct SetLineLength {
     };
 };
 
-// Pleats along a straight edge, spread evenly along it as it is: the waist of a
+// Pleats along a straight edge or an arc, spread evenly along it as it is: the waist of a
 // pleated skirt. Each pleat's cloth is put in across the whole panel, square to
 // the edge, so the panel widens and the edge, folded, keeps its length: a
 // seam on it sews only what shows, and the 3D view lays each pleat folded under
@@ -398,10 +398,16 @@ struct SetLineLength {
 // edge each pleat is sewn shut, as pleats topstitched over the hips are, with a hip
 // line or with none; 0 sews nothing, and the pleats are held by their folds and by
 // the seam on the edge alone. Further than the panel reaches is all the way.
+// On an arc that curves into its panel, as the inner edge of a ring, the pleats
+// fan out: their lines run along the radii to an arc about the same centre, each
+// pleat deeper the further it is from the edge, and the ring goes further round by
+// the cloth they take, as much at either side. `depth` is measured on the edge.
+// Such pleats have no hip line, and the ring with them must stay open.
 //
 //   doc.add(skirt, Pleats{.edge = front.top(), .count = 12, .depth = 3_cm});
 //   doc.add(skirt, Pleats{.edge = front.top(), .count = 12, .depth = 3_cm, .hipDown = 18_cm, .hipWidth = 50_cm});
 //   doc.add(skirt, Pleats{.edge = front.top(), .count = 6, .depth = 2_cm, .kind = Pleats::Kind::Box});
+//   doc.add(flared, Pleats{.edge = ring.inner(), .count = 12, .depth = 2_cm});
 struct Pleats {
     enum class Kind : uint8_t { TowardsEnd, TowardsStart, Box, InvertedBox };
 

@@ -351,6 +351,77 @@ TEST_CASE("a panel pleated with no hip line is laid with its pleats folded right
     EXPECT((layersAtTheTop < 2.0 && layersAtTheBottom < 2.0), "and they are close: three layers, less than 2 cm from the nearest to the furthest");
 }
 
+// #322
+TEST_CASE("a pleated piece of a ring is laid folded along its radii, also when it goes more than half way round: as far round its centre as the ring was before its pleats")
+{
+    // 90 degrees of a ring, and 12 pleats 2 cm deep at a waist of 36 cm: 210 degrees of cloth.
+    Document doc;
+    const PanelId panel = doc.add(Panel{.name = "skirt"});
+    const OpRef<RingSector> ring = doc.add(panel, RingSector{.innerLength = 36_cm, .sweep = 90_deg, .depth = 30_cm});
+    doc.add(panel, Pleats{.edge = ring.inner(), .count = 12, .depth = 2_cm});
+    const Result shapes = evaluate(doc);
+    REQUIRE(shapes.ok());
+    EXPECT_NEAR((shapes[panel].edge(ring.inner()).arc->sweep), (-210.0), "the cloth goes 210 degrees round");
+    const ClothMesh cloth = meshOf(doc, shapes, {.particleDistance = 1.5_cm});
+    const Placement placed = arranged(doc, cloth);
+    // Standing flat in front of the body, the ring's centre is as far over the middle of the waist as the waist's radius.
+    const double radius = 36.0 / radians(90.0);
+    Vec3 middle{};
+    double nearest = 1e9;
+    for (std::size_t i = 0; i < placed[0].size(); ++i)
+        if (const double off = length(cloth.panels[0].points[i] - Vec2{0.0, -radius}); off < nearest) nearest = off, middle = placed[0][i];
+    const Vec3 centre = middle + Vec3{0.0, radius, 0.0};
+    double low = 1e9, high = -1e9, layers = 0.0;
+    for (const Vec3& p : placed[0]) {
+        const double round = degrees(std::atan2(p.x - centre.x, centre.y - p.y));  // from straight down, to the right
+        low = std::min(low, round), high = std::max(high, round);
+        layers = std::max(layers, std::abs(p.z - middle.z));
+        EXPECT((std::hypot(p.x - centre.x, p.y - centre.y) > radius - 0.5), "no cloth is folded over the ring's centre");
+    }
+    std::printf("      folded, the cloth goes from %.1f to %.1f degrees round the ring's centre, its layers within %.2f cm\n", low, high, layers);
+    EXPECT((high - low > 89.0 && high - low < 96.0), "folded it goes 90 degrees round, and the width of a pleat's fold at most");
+    EXPECT((layers < 4.5), "in three or four layers that lie on each other, 0.9 cm apart, not one higher with each of its 24 folds");
+}
+
+// #322
+TEST_CASE("a pleated piece of a ring that is wrapped is laid as a cone round an upright axis: its waist level and as far from the axis all round, its hem level and further out")
+{
+    Document doc;
+    const PanelId panel = doc.add(Panel{.name = "skirt"});
+    const OpRef<RingSector> ring = doc.add(panel, RingSector{.innerLength = 36_cm, .sweep = 60_deg, .depth = 40_cm});
+    doc.add(panel, Pleats{.edge = ring.inner(), .count = 12, .depth = 2_cm});
+    doc.arrange(panel, Arrangement{.placed = true, .at = {0, 100, 0}, .wrap = 180});
+    const Result shapes = evaluate(doc);
+    REQUIRE(shapes.ok());
+    const ClothMesh cloth = meshOf(doc, shapes, {.particleDistance = 1.5_cm});
+    const PanelMesh& mesh = cloth.panels[0];
+    const Placement placed = arranged(doc, cloth);
+    // Half way round with 36 cm at the waist: a ring of 72 cm, its axis that far behind the front of the waist.
+    const double waistRadius = 36.0 / std::numbers::pi, flatRadius = 36.0 / radians(60.0);
+    const Vec3 axis{0.0, 0.0, -waistRadius};
+    const auto along = [&](const EdgeRef& edge) {
+        const EdgeParticles& particles = *std::ranges::find(mesh.edges, edge, &EdgeParticles::edge);
+        double lowest = 1e9, highest = -1e9, nearest = 1e9, furthest = -1e9, behind = 1e9;
+        for (const uint32_t i : particles.points) {
+            const Vec3 p = placed[0][i];
+            lowest = std::min(lowest, p.y), highest = std::max(highest, p.y);
+            const double out = std::hypot(p.x - axis.x, p.z - axis.z);
+            nearest = std::min(nearest, out), furthest = std::max(furthest, out);
+            behind = std::min(behind, p.z - axis.z);
+        }
+        return std::array{lowest, highest, nearest, furthest, behind};
+    };
+    const auto waist = along(ring.inner()), hem = along(ring.outer());
+    std::printf("      the waist at %.2f to %.2f cm high and %.2f to %.2f cm from the axis; the hem at %.2f to %.2f cm and %.2f to %.2f cm\n", waist[0], waist[1], waist[2], waist[3], hem[0],
+                hem[1], hem[2], hem[3]);
+    EXPECT((std::abs(waist[0] - 100.0) < 0.3 && std::abs(waist[1] - 100.0) < 0.3), "the waist is level, at the height of the arrangement's place");
+    EXPECT((waist[2] > waistRadius - 1.5 && waist[3] < waistRadius + 4.5), "and a ring of 72 cm about the axis, the layers of its pleats on it, each 0.9 cm outside the last");
+    EXPECT((waist[4] > -1.0), "half way round: none of it behind the axis by more than its layers");
+    const double slant = std::sqrt(1.0 - 1.0 / 9.0);  // 60 degrees of a ring over 180: the cone's side is asin(1/3) off its axis
+    EXPECT((std::abs(hem[0] - (100.0 - 40.0 * slant)) < 0.3 && std::abs(hem[1] - hem[0]) < 0.6), "the hem is level too, 40 cm down the cone's side");
+    EXPECT((hem[2] > (flatRadius + 40.0) / 3.0 - 1.5 && hem[3] < (flatRadius + 40.0) / 3.0 + 4.5), "and a third as far from the axis as from the ring's centre on the flat: the cloth is as long round the cone as it is on the table");
+}
+
 TEST_CASE("a panel whose pleats have a hip line is laid folded along their creases as they hang from the hip line: as wide as the hips all the way")
 {
     // 24 cm at the top with two pleats 3 cm deep, so 36 cm of cloth; 8 cm down, 30 cm wide: each pleat hides 3 cm

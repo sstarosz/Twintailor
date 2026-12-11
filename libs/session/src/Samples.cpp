@@ -529,6 +529,46 @@ Document pleatedSkirt() {
     return doc;
 }
 
+// A pleated skirt that flares: a front and a back, each a piece of a ring with knife pleats on its inner
+// edge, the waist. The pleats fan out along the ring's radii, so each is deeper at the hem than at the
+// waist, and the skirt has more cloth the further down it goes: it falls in folds that open towards the hem.
+// `flare` is how far round each half goes with its pleats folded: more is a wider hem. With 60 degrees a
+// half is 36 cm at the waist and 78 cm at the hem folded, and its 12 pleats, 2 cm deep at the waist, are
+// 4.3 cm deep at the hem. A waistband as long as the waist is sewn to both waists, which it sews as they
+// are folded.
+Document flaredPleatedSkirt() {
+    Document doc;
+    const Param waist  = doc.add(Parameter{.name = "waist", .value = 72_cm});
+    const Param length = doc.add(Parameter{.name = "skirt_length", .value = 40_cm});
+    const Param flare  = doc.add(Parameter{.name = "flare", .value = 60_deg, .unit = Unit::Angle});
+    const Param pleats = doc.add(Parameter{.name = "pleats", .value = 12, .unit = Unit::None});
+    const Param depth  = doc.add(Parameter{.name = "pleat_depth", .value = 2_cm});
+    const Param stitchedDown = doc.add(Parameter{.name = "stitched_down", .value = 0_cm});
+
+    const PanelId band = doc.add(Panel{.name = "waistband"});
+    const OpRef<Rect> bandRect = doc.add(band, Rect{.width = waist, .height = 4_cm});
+    const PanelId front = doc.add(Panel{.name = "skirt front"});
+    const OpRef<RingSector> frontRing = doc.add(front, RingSector{.innerLength = waist / 2, .sweep = flare, .depth = length});
+    doc.add(front, Pleats{.edge = frontRing.inner(), .count = pleats, .depth = depth, .stitchedDown = stitchedDown});
+    const PanelCopy back = doc.copy(front, Panel{.name = "skirt back"});
+    const OpRef<RingSector> backRing = back[frontRing];
+
+    doc.add(Seam::between({band, bandRect.left()}, {band, bandRect.right()}));
+    doc.add(Seam::between({front, frontRing.endSide()}, {back, backRing.startSide()}));
+    doc.add(Seam::between({back, backRing.endSide()}, {front, frontRing.startSide()}));
+    doc.add(Seam{.a = {SeamStretch::whole({band, bandRect.bottom()})},
+                 .b = {SeamStretch::whole({front, frontRing.inner()}, false), SeamStretch::whole({back, backRing.inner()}, false)}});
+
+    const double bandRadius = 72.0 / (2 * std::numbers::pi);
+    doc.arrange(band, Arrangement{.placed = true, .at = {bandRadius, 106, 0}, .turn = 90, .wrap = 350});
+    // Each half a little less than half way round the body, as a cone: its waist's front under the band, as
+    // far from the body's middle as a ring of the waist is, so that the body is inside.
+    const double waistRadius = 36.0 / radians(160.0);
+    doc.arrange(front, Arrangement{.placed = true, .at = {0, 102.5, waistRadius}, .turn = 0, .wrap = 160});
+    doc.arrange(back, Arrangement{.placed = true, .at = {0, 102.5, -waistRadius}, .turn = 180, .wrap = 160});
+    return doc;
+}
+
 // The body of a fitted shirt, without sleeves or collar: a front and a back, each a mirrored half as the
 // T-shirt body's, taken in to the waist three ways, as a shirt is. The side seam goes in at the waist by
 // side_in and on to the hem; a waist dart inside each half, a diamond measured from the hem, takes
@@ -639,6 +679,7 @@ const std::vector<Sample>& samples() {
         {"10. Thigh-high stockings", stockings, avatar},
         {"11. Pleated skirt", pleatedSkirt, avatar},
         {"12. Fitted shirt body", fittedShirtBody, avatar},
+        {"13. Flared pleated skirt", flaredPleatedSkirt, avatar},
     };
     return all;
 }

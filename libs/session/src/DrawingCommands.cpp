@@ -747,10 +747,14 @@ std::expected<AddPleats::Done, std::string> AddPleats::apply(Document& doc, cons
     const EdgeRef drawn = drawnSide(doc, panel, edge).edge;
     const Pattern& shape = before[panel];
     if (!shape.contains(drawn)) return std::unexpected("there is no such edge");
-    if (const Edge& straight = shape.edge(drawn); straight.arc || straight.cubic) return std::unexpected("pleats go on a straight edge: choose a straight one");
     const double width = shape.length(drawn);
     const double count = std::max(1.0, std::round(width / 4_cm));
-    const double depth = std::max(0.5_cm, std::round(width / count) / 2.0);  // half the room, to the nearest half centimetre
+    double depth = std::max(0.5_cm, std::round(width / count) / 2.0);  // half the room, to the nearest half centimetre
+    // On a ring the cloth of the pleats takes it further round: no deeper than leaves it open, to the half centimetre below.
+    if (const Edge& curved = shape.edge(drawn); curved.arc) {
+        const double room = curved.arc->radius * radians(350.0 - std::abs(curved.arc->sweep));
+        depth = std::clamp(std::floor(room / (2.0 * count) * 2.0) / 2.0, 0.5_cm, depth);
+    }
     // No hip line yet; given one, the panel is as wide there as at the edge until told otherwise.
     return Done{doc.add(panel, Pleats{.edge = drawn, .count = Expr(count), .depth = Expr(depth), .hipWidth = Expr(width)})};
 }

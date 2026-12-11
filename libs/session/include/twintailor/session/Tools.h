@@ -13,7 +13,7 @@
 namespace twintailor::session {
 
 // Sew joins one edge to one edge in two clicks; Sew several joins edges to edges, M to N, a side at a time.
-// Pleats folds cloth along a straight edge; Crease along an internal line; Dart takes a V out of an edge.
+// Pleats folds cloth along a straight edge or the inner edge of a ring; Crease along an internal line; Dart takes a V out of an edge.
 enum class Tool { Select, Move, Rotate, Scale, Rectangle, Circle, Ring, Point, Dart, Curve, Line, Length, Mirror, Pleats, Crease, Cut, Split, Sew, SewSeveral, Pull, Measure, MeasureAlong };
 
 // The tools whose clicks in 3D are on the body: they measure it.

@@ -245,7 +245,7 @@ length. With no edge selected, Measure is the tape for the body (above).
   two ends slide along the line until it is that long, and the sides bend there. The anchors (left,
   middle, right fixed) say which end stays, as for an edge. Every line shows its length. A line with
   an end inside the panel has nothing to move.
-- **Pleats**: the Pleats tool (Draft tab) takes a straight edge, as a skirt's top. A click
+- **Pleats**: the Pleats tool (Draft tab) takes a straight edge, as a skirt's top, or the inner edge of a ring. A click
   spreads pleats evenly along it, about one every 4 cm, and a card by the edge sets them: how many,
   how deep (each pleat hides twice its depth of cloth), and which way they turn, an arrow for knife
   pleats laid each way along the edge, Box, or Inverted. A box pleat is two knife pleats laid away from
@@ -318,6 +318,21 @@ length. With no edge selected, Measure is the tape for the body (above).
   above the hem: two lines on each half, drawn after the pleats along the hem, mark its edges, and are
   trued too. Change `waist`, `pleats`, `pleat_depth`, `hips`, `hip_line`, `stitched_down`, `skirt_length`, `hem_slant`,
   `ribbon_height` or `ribbon_width` in Parameters and both halves and the band follow.
+  **On a ring the pleats fan out.** Click the inner edge of a ring (the Ring tool, or the Circle skirt
+  sample) with the Pleats tool: each pleat's lines run along the ring's radii from the waist to the hem,
+  so a pleat is as deep as you typed at the waist and deeper the further down it is, and the ring goes
+  further round by the cloth the pleats take, as much at either side. A ring of 36 cm at the waist with
+  a sweep of 60 degrees and 12 pleats 2 cm deep is 84 cm of cloth at the waist and goes 140 degrees
+  round; its hem is as much longer as it is further from the centre. The waist, folded, keeps its
+  36 cm, and a seam on it sews only what shows. The cloth below hangs in folds that are pressed at the
+  waist and soft and wide at the hem: the ring's sweep sets how far the skirt flares, the pleats add
+  the cloth for its folds. Count, depth, kind and Stitched down are typed on the card as on a straight
+  edge; the Hip line row cannot be typed, since the flare does what a hip line does. The pleats must
+  leave the ring open: all together it goes at most 359 degrees round, and the card says so when it would not.
+  The Flared pleated skirt sample (File > Samples) is made this way: a front and a back, each a ring
+  sector half the `waist` long with `pleats` (12) pleats `pleat_depth` (2 cm) deep, sewn at the sides
+  and to one waistband. `flare` (60 degrees) is each half's sweep before the pleats, `skirt_length`
+  its length, and `stitched_down` how far the pleats are sewn shut from the waist.
 - **Creases**: the Crease tool (Draft tab) takes an internal line, drawn with the Line tool: one click and the
   cloth is folded along it, flat onto itself towards the front of the panel; a second click on the same line
   folds it the other way, towards the back. On the table a crease is green, so that it is not taken for a plain

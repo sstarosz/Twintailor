@@ -179,6 +179,8 @@ void PleatsCard::open(const session::Outcome::PleatsField& what, const Shown& sh
         hipWidth_->setText(shown.hipWidth);
         stitchedDown_->setText(shown.stitchedDown);
     }
+    hipDown_->setEnabled(shown.hipLine);
+    hipWidth_->setEnabled(shown.hipLine);
     kindButton(Pleats::Kind::TowardsEnd)->setText(shown.towardsEnd);
     kindButton(Pleats::Kind::TowardsStart)->setText(shown.towardsStart);
     showKind(shown.kind);

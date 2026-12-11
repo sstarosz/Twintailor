@@ -220,7 +220,7 @@ struct MirrorAcross {
     PanelId panel;
     EdgeRef edge;
 };
-// A click on a straight edge with the Pleats tool: pleats are spread evenly along it
+// A click on an edge with the Pleats tool: pleats are spread evenly along it
 // (AddPleats), in the typing edit (typingIn), and the outcome asks for their count,
 // depth and kind (setPleats): changing them there, then commitTyping, is one undo
 // step with the pleats.

@@ -2088,6 +2088,97 @@ TEST_CASE("pleats widen a panel by the cloth they take, and their lines run acro
            "laid towards the start, the fold is at the far end of its cloth");
 }
 
+// #322
+TEST_CASE("pleats on the inner edge of a ring fan out: the ring goes further round by the cloth they take, and their lines run along its radii")
+{
+    // A sixth of a ring, 36 cm at the waist and 40 cm long, with 6 knife pleats 3 cm deep at the waist.
+    Document doc;
+    const PanelId panel = doc.add(Panel{.name = "skirt"});
+    const OpRef<RingSector> ring = doc.add(panel, RingSector{.innerLength = 36_cm, .sweep = 60_deg, .depth = 40_cm});
+    const OpRef<Pleats> pleats = doc.add(panel, Pleats{.edge = ring.inner(), .count = 6, .depth = 3_cm, .stitchedDown = 10_cm});
+    const PanelId band = doc.add(Panel{.name = "band"});
+    const OpRef<Rect> bandRect = doc.add(band, Rect{.width = 36_cm, .height = 4_cm});
+    const SeamId seam = doc.add(Seam::between({band, bandRect.bottom()}, {panel, ring.inner()}));
+    Result result = evaluate(doc);
+    REQUIRE(result.ok());
+    const Pattern& skirt = result[panel];
+    const double radius = 36.0 / radians(60.0);
+    EXPECT_NEAR((skirt.length(ring.inner())), (72.0), "36 cm with six knife pleats 3 cm deep is 72 cm of cloth at the waist");
+    EXPECT_NEAR((skirt.length(ring.outer())), (72.0 * (radius + 40.0) / radius), "and the hem is longer as it is further from the centre: each pleat is deeper there");
+    EXPECT_NEAR((skirt.length(ring.startSide())), (40.0), "as long as it was");
+    EXPECT_NEAR((skirt.edge(ring.inner()).arc->sweep), (-120.0), "the ring goes twice as far round");
+    EXPECT_NEAR((length(skirt.position(ring.innerStart()) - unitAt(radians(-150.0)) * radius)), (0.0), "it grows as much either way about the same centre, and hangs as it did");
+    EXPECT_NEAR((length(skirt.position(ring.innerEnd()) - unitAt(radians(-30.0)) * radius)), (0.0), "30 degrees further at each side");
+    REQUIRE(skirt.pleats.size() == 6);
+    for (const Pleat& pleat : skirt.pleats) {
+        const PleatLines lines = linesOf(pleat);
+        for (const std::array<Vec2, 3>* line : {&lines.fold, &lines.inner, &lines.laidOn}) {
+            EXPECT_NEAR((length((*line)[0])), (radius), "a line starts on the waist");
+            EXPECT_NEAR((length((*line)[2])), (radius + 40.0), "and ends on the hem");
+            EXPECT_NEAR((cross((*line)[0], (*line)[2])), (0.0), "along a radius");
+        }
+        EXPECT_NEAR((length(lines.fold[0] - lines.laidOn[0])), (2.0 * radius * std::sin(3.0 / radius)), "6 cm of the waist lie between the fold and where it is laid");
+        const std::vector<PleatStitches> stitches = stitchesOf(pleat);
+        REQUIRE(stitches.size() == 1);
+        EXPECT_NEAR((length(stitches[0].fold[1] - stitches[0].fold[0])), (10.0), "stitched down 10 cm along the fold");
+        EXPECT_NEAR((length(stitches[0].laidOn[1] - stitches[0].laidOn[0])), (10.0), "to as much of the line it is laid on");
+    }
+    REQUIRE(result[seam].sewn());
+    EXPECT_NEAR((result[seam].lengthB), (36.0), "a seam sews the waist as it is folded: only what shows");
+    const std::vector<EdgeSpan> hidden = foldedAway(skirt, skirt.edge(ring.outer()));
+    REQUIRE(hidden.size() == 6);
+    EXPECT((std::abs(hidden[0].to - hidden[0].from - 1.0 / 12.0) < 1e-5), "the hem folds away the same share of itself");
+    EXPECT((foldedAway(skirt, skirt.edge(ring.startSide())).empty()), "a side does not");
+
+    // A hem cut after the pleats: every line ends on it.
+    const OpRef<LineBetween> hem = doc.add(panel, LineBetween{.from = ring.outerStart(), .to = ring.outerEnd()});
+    doc.add(panel, Cut{.along = hem.line(), .keep = Cut::Side::Left});
+    result = evaluate(doc);
+    REQUIRE(result.ok());
+    for (const Pleat& pleat : result[panel].pleats)
+        for (const Vec2 end : {pleat.farStart, pleat.farMiddle, pleat.farEnd}) {
+            EXPECT((nearestOnOutline(result[panel], end) && length(nearestOnOutline(result[panel], end)->position - end) < 1e-6), "a line ends on the outline");
+            EXPECT((length(end) < radius + 40.0 - 1.0), "on the chord, short of where the hem was");
+        }
+
+    // Three box pleats are six knife pleats laid in pairs, and take as much.
+    doc.set(pleats, &Pleats::count, Expr(3.0));
+    doc.set(pleats, &Pleats::kind, Pleats::Kind::Box);
+    result = evaluate(doc);
+    REQUIRE(result.ok());
+    EXPECT((result[panel].pleats.size() == 6 && std::ranges::all_of(result[panel].pleats, [](const Pleat& pleat) { return pleat.centre.has_value(); })), "box pleats fan out too");
+    EXPECT_NEAR((result[panel].length(ring.inner())), (72.0), "three boxes take four times their depth each");
+    doc.set(pleats, &Pleats::kind, Pleats::Kind::TowardsEnd);
+
+    doc.set(pleats, &Pleats::count, Expr(30.0));
+    EXPECT((evaluate(doc).failed(pleats.id)), "pleats that would take the ring all the way round are refused");
+}
+
+TEST_CASE("pleats on a curved edge that cannot be made say why")
+{
+    const auto problem = [](const Document& doc, OpId layer, const char* words) {
+        const Result result = evaluate(doc);
+        for (const Error& error : result.errors)
+            if (error.where == decltype(error.where)(layer) && error.message.find(words) != std::string::npos) return true;
+        return false;
+    };
+    Document doc;
+    const PanelId panel = doc.add(Panel{.name = "skirt"});
+    const OpRef<RingSector> ring = doc.add(panel, RingSector{.innerLength = 72_cm, .sweep = 200_deg, .depth = 40_cm});
+    const OpRef<Pleats> pleats = doc.add(panel, Pleats{.edge = ring.inner(), .count = 24, .depth = 3_cm});
+    EXPECT((problem(doc, pleats, "does not fit round the ring: it would go 600 degrees round")), "144 cm of cloth more does not fit round a ring 72 cm long over 200 degrees");
+    doc.set(ring, &RingSector::sweep, Expr(100_deg));
+    EXPECT((!evaluate(doc).failed(pleats.id)), "over 100 degrees it does, 300 degrees round");
+    doc.set(pleats, &Pleats::hipDown, Expr(10_cm));
+    doc.set(pleats, &Pleats::hipWidth, Expr(100_cm));
+    EXPECT((problem(doc, pleats, "have no hip line: set Hip line down to 0")), "pleats that fan out have no hip line");
+    doc.set(pleats, &Pleats::hipDown, Expr(0_cm));
+    doc.set(pleats, &Pleats::edge, ring.outer());
+    EXPECT((problem(doc, pleats, "must curve into its panel")), "the hem of a ring bulges out of it: its pleats would run together");
+    doc.set(pleats, &Pleats::edge, ring.startSide());
+    EXPECT((problem(doc, pleats, "parallel")), "and a ring's side has no straight side across");
+}
+
 // #232
 TEST_CASE("a hip line fits pleats to the hips: shallower there, and as deep from there to the side across")
 {
@@ -2280,7 +2371,7 @@ TEST_CASE("pleats that cannot be made say why, and change nothing")
 
     const OpRef<Curve> curved = doc.add(panel, Curve{.edge = rect.bottom(), .bulge = 3_cm});
     const OpRef<Pleats> onCurve = doc.add(panel, Pleats{.edge = rect.bottom(), .count = 2, .depth = 3_cm});
-    EXPECT((problem(doc, onCurve, "straight edge")), "not on a curved edge");
+    EXPECT((problem(doc, onCurve, "must curve into its panel")), "not on an edge that bulges out of its panel");
     const OpRef<Pleats> acrossCurve = doc.add(panel, Pleats{.edge = rect.top(), .count = 2, .depth = 3_cm});
     EXPECT((problem(doc, acrossCurve, "parallel")), "nor where the side across is curved");
     doc.remove(curved);

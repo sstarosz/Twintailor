@@ -727,6 +727,24 @@ TEST_CASE("pleats are added along a straight edge, about one every 4 cm, each ha
 }
 
 
+// #322
+TEST_CASE("pleats are added along the inner edge of a ring, no deeper than leaves the ring open; its hem, which bulges out, is refused")
+{
+    // Half a ring with 70 cm at the waist: 18 pleats, and 2 cm deep they would take it 365 degrees round.
+    Document doc;
+    const PanelId panel = doc.add(Panel{.name = "skirt"});
+    const OpRef<RingSector> ring = doc.add(panel, RingSector{.innerLength = 70_cm, .sweep = 180_deg, .depth = 60_cm});
+    Editor editor(doc);
+    const auto added = editor.run(AddPleats{panel, ring.inner()});
+    REQUIRE(added.has_value());
+    const Pleats& pleats = editor.document().get(added->pleats);
+    EXPECT((asNumber(pleats.count) == 18.0 && asNumber(pleats.depth) == 1.5), "70 cm get 18 knife pleats, 1.5 cm deep and not 2");
+    const Edge& waist = editor.shapes()[panel].edge(ring.inner());
+    EXPECT((waist.arc && waist.arc->sweep < -300.0 && waist.arc->sweep > -350.0), "and the ring stays open");
+    const auto hem = editor.run(AddPleats{panel, ring.outer()});
+    EXPECT((!hem && hem.error().find("curve into its panel") != std::string::npos && layers<Pleats>(editor.document(), panel) == 1), "the hem is refused, with why");
+}
+
 TEST_CASE("a seam over an edge stays sewn whatever is done with a dart in it: put anywhere along it, a second one beside it, moved, made wider, switched off, switched on again, deleted, inside the panel too; over the whole edge or a part of it")
 {
     for (const double along : {0.1, 0.3, 0.5, 0.75, 0.9})

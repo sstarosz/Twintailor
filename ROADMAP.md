@@ -189,7 +189,7 @@ Steps in different lanes can be built at the same time.
 | 12 | **A colour for each panel** | Any | S | #303 |
 | 13 | **A quieter table:** seams drawn faintly unless chosen, the Outliner lights every selected panel and shows on and off clearly, one measurement hidden and tapes not drawn through cloth, snapping while drawing and dragging, panels hidden with a key | Window | M | #335, #334, #333, #332, #141, #77 |
 | 14 | **The jacket sample, and which cloth is inside:** a shirt in the skirt and under the jacket | Garments | L | #226, #331 |
-| 15 | **Pleats with more freedom:** folds that are round and part a little, pleats that fan out or are released below the hips | Pleats | L | #319, #322 |
+| 15 | **Pleats with more freedom:** folds that are round and part a little, pleats that fan out or are released below the hips — built: pleats on the inner edge of a ring fan out ([decision 0093](docs/decisions/0093-pleats-on-an-arc-fan-out.md)), and a fold pulled by hand parts and shuts again; to come: how sharp and how free each fold is, for all folds of a Pleats layer or for one | Pleats | L | #319, #322 |
 | 16 | **The school uniform sample** | Garments | M | #225 |
 
 **Lanes:** Pleats 1, 2, 11, 15. Drafting 3, 7, 8, 9. Window 4, 5, 13. Copies 6,

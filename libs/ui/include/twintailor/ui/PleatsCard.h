@@ -47,6 +47,7 @@ public:
         Pleats::Kind kind{};
         QString towardsEnd = "→";
         QString towardsStart = "←";
+        bool hipLine = true;  // false for pleats on a curved edge, which fan out and have none: its fields are switched off
     };
     // Shows the card for these pleats, the count selected for typing.
     void open(const session::Outcome::PleatsField& what, const Shown& shown);
