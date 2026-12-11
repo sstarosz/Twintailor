@@ -8047,10 +8047,19 @@ TEST_CASE("the Dart tool draws a dart inside a panel from where it is pressed to
     settle(w);
     REQUIRE((w.doc().operations(back).size() == 3 && table->dartCard()->isVisible()));
     const OpRef<Dart> leaning(w.doc().operations(back).back());
-    EXPECT((asNumber(w.doc().get(leaning).lean) == 35.0 && w.window.session().editor().shapes().ok()), "drawn 8 cm across and 12 cm up, the dart leans 35 degrees from square to the hem");
-    EXPECT((table->dartCard()->leanField()->isVisible() && table->dartCard()->leanField()->text() == "35°"), "and its card has its lean, to correct it");
+    EXPECT((asNumber(w.doc().get(leaning).lean) == 33.7 && w.window.session().editor().shapes().ok()), "drawn 8 cm across and 12 cm up, the dart leans 33.7 degrees from square to the hem");
+    EXPECT((table->dartCard()->leanField()->isVisible() && table->dartCard()->leanField()->text() == "33.7°"), "and its card has its lean, to correct it");
     table->dartCard()->leanField()->setText("20°");
     EXPECT((asNumber(w.doc().get(leaning).lean) == 20.0), "what is typed there is taken at once");
+
+    QApplication::sendEvent(table, &escape);
+    settle(w);
+    w.window.shelf()->action(Tool::Dart)->trigger();
+    const std::size_t layersBefore = w.doc().operations(back).size();
+    drag(table, table->toScreen({8.0, 30.0}), table->toScreen({11.0, 42.0}), Qt::ControlModifier);
+    settle(w);
+    REQUIRE((w.doc().operations(back).size() == layersBefore + 1));
+    EXPECT((asNumber(w.doc().get(OpRef<Dart>(w.doc().operations(back).back())).lean) == 0.0), "drawn with Ctrl, 14 degrees off, the dart is square to the hem");
 }
 
 TEST_CASE("a click in another number of a dart's card selects the number for typing, without its unit, and so does a double-click; the card's Delete takes the dart out with its seam", "[qt]") {

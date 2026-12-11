@@ -25,8 +25,9 @@ edges of the cloth.
 - **It is drawn by hand, the card corrects**: with the Dart tool a press inside any panel, selected or not,
   and a drag draw the dart from one tip to the other, shown on the way; its widest place is half way and it
   is 2 cm wide. It is measured from the edge it runs most nearly square to, so the way it is drawn chooses
-  the edge, and it leans from square to that edge as it was drawn (`Dart::lean`; by hand square within 15 degrees
-  and in steps of 5 past that, since the owner found a lean too easy to make by accident): the owner could not draw a dart diagonally in a rectangle. The diamond is turned about the middle
+  the edge, and it leans from square to that edge as it was drawn (`Dart::lean`; with Ctrl square to the edge or leaning 45 degrees. A snap that was always on, square within
+  15 degrees and steps of 5 past that, was tried and dropped: the owner wanted the tip under the pointer, and
+  the snap only when asked for): the owner could not draw a dart diagonally in a rectangle. The diamond is turned about the middle
   of its widest place, so its legs stay two equal pairs; its foot stays square under that middle. Dragging its
   tip turns it the same way. A dart into an edge does not lean: its legs would be of two lengths. The owner asked for this: a dart put by a click and then sized by typing in its card was not a
   thing done with the mouse. A click without a drag still puts a dart of the usual size.

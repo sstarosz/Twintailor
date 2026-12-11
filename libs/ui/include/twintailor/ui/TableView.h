@@ -620,6 +620,7 @@ private:
         PanelId panel;
         Vec2 from;                // on the table
         std::optional<Vec2> to;   // once the pointer has moved
+        bool snapping = false;    // Ctrl is down: square to its edge, or leaning 45 degrees
         QPointF pressedOnScreen;
     };
     std::optional<DartDrawn> dartDrawn_;

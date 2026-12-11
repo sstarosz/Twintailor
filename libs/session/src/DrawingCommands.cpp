@@ -431,7 +431,9 @@ std::expected<AddCorner::Done, std::string> AddCorner::apply(Document& doc, cons
     return Done{point.corner()};
 }
 
-double leanByHand(double degrees) { return std::abs(degrees) < 15.0 ? 0.0 : std::clamp(std::round(degrees / 5.0) * 5.0, -80.0, 80.0); }
+double leanByHand(double degrees, bool snapping) {
+    return snapping ? std::clamp(std::round(degrees / 45.0) * 45.0, -45.0, 45.0) : std::clamp(std::round(degrees * 10.0) / 10.0, -80.0, 80.0);
+}
 
 void sewDart(Document& doc, const Result& before, OpRef<Dart> dart) {
     const PanelId panel = doc.panelOf(dart.id);
@@ -510,7 +512,7 @@ void unsewDart(Document& doc, const Result& before, OpId dart) {
     }
 }
 
-std::optional<DartFoot> dartFootFor(const Pattern& pattern, Vec2 inside, std::optional<Vec2> toward) {
+std::optional<DartFoot> dartFootFor(const Pattern& pattern, Vec2 inside, std::optional<Vec2> toward, bool snapping) {
     struct Under {
         const Edge* edge = nullptr;
         Vec2 at;
@@ -556,7 +558,7 @@ std::optional<DartFoot> dartFootFor(const Pattern& pattern, Vec2 inside, std::op
         const Vec2 in = (middle - best->at) * (1.0 / best->off), ahead{in.y, -in.x};
         const bool tipLast = dot(way, in) >= 0.0;
         const Vec2 toTip = tipLast ? way : way * -1.0;
-        under.lean = leanByHand(degrees(std::atan2(dot(toTip, ahead), dot(toTip, in))));
+        under.lean = leanByHand(degrees(std::atan2(dot(toTip, ahead), dot(toTip, in))), snapping);
         // The end where it was pressed stays there: the dart runs from it the way it leans, as far as the pointer
         // went that way, and its widest place is half way along that.
         const Vec2 leaning = (in * std::cos(radians(under.lean)) + ahead * std::sin(radians(under.lean))) * (tipLast ? 1.0 : -1.0);

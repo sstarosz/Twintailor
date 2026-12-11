@@ -34,7 +34,7 @@ const auto toolInfo = std::to_array<ToolInfo>({
     {Tool::Circle, Icon::Circle, theme::text, "Circle", "C", "Drag from the centre out."},
     {Tool::Ring, Icon::Ring, theme::text, "Ring", "G", "Click on the table."},
     {Tool::Point, Icon::Point, theme::text, "Point", "P", "Click an edge: a point goes there. Drag it to move it; double-click it to type how far it is from the corner."},
-    {Tool::Dart, Icon::Dart, theme::text, "Dart", "", "Click an edge: a dart goes into it, sewn shut. Press inside a panel and drag: a dart with two tips is drawn from one tip to the other, leaning as you draw it. A click inside puts one of the usual size. Then drag its points to correct it, or type its numbers in its card."},
+    {Tool::Dart, Icon::Dart, theme::text, "Dart", "", "Click an edge: a dart goes into it, sewn shut. Press inside a panel and drag: a dart with two tips is drawn from one tip to the other, leaning as you draw it; Ctrl: square to its edge, or 45°. A click inside puts one of the usual size. Then drag its points to correct it, or type its numbers in its card."},
     {Tool::Curve, Icon::Curve, theme::text, "Curve", "V", "Click an edge or a line, then drag its handles."},
     {Tool::Line, Icon::Line, theme::text, "Line", "L", "Click where it starts, then where it ends."},
     {Tool::Length, Icon::Lengths, theme::text, "Length", "", "Click an edge or a line, then type its length: a waist and an ankle can differ, and so can a knee."},

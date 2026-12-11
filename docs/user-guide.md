@@ -174,8 +174,8 @@ length. With no edge selected, Measure is the tape for the body (above).
   shirt's back), one tip at each, its widest place half way, and it is shown while you drag. It
   is measured from the edge it runs most nearly square to, so a drag up the panel is measured from
   the hem and a drag across it from the side, and drawn diagonally it **leans** from square to that
-  edge. A hand is not steady, and a dart that leans is the rarer one: drawn within 15 degrees of
-  square it is square to its edge, and past that it leans in steps of 5 degrees; what you see while
+  edge. Nothing is snapped: the tip follows the pointer. Hold **Ctrl** while you drag for a dart
+  square to its edge, or one that leans 45 degrees, whichever is nearer; what you see while
   you drag is the dart you will get. Any lean can be typed in the card. Esc while dragging drops it. A click without a drag
   puts a dart of the usual size: its widest place where the click was, one tip further in and a
   second tip, the **tail**, back towards the edge. Its card is for correcting it afterwards. It is the

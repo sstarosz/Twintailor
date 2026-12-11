@@ -68,7 +68,7 @@ Mover moverOf(const Document& doc, PanelId panel, const CornerRef& corner, bool 
 // of its opening makes it wider or narrower about its middle. Not under a millimetre wide or deep,
 // and not nearer a corner of its edge than it has room for. Its numbers are whole millimetres.
 // The tip of a dart inside the panel, taken more than 1 cm to the side of the dart's middle line,
-// turns the dart about its widest place, to lean as far as the tip was taken, as leanByHand says;
+// turns the dart about its widest place, to lean as far as the tip was taken, to a tenth of a degree;
 // nearer the line than that it only makes the dart deeper or less deep.
 void moveDart(Document& doc, const Pattern& shape, const OpRef<Dart>& layer, const CornerRef& corner, Vec2 by) {
     const Dart dart = doc.get(layer);
@@ -95,7 +95,7 @@ void moveDart(Document& doc, const Pattern& shape, const OpRef<Dart>& layer, con
                 return;
             }
             doc.set(layer, &Dart::depth, Expr(std::max(least, tenth(length(to)))));
-            doc.set(layer, &Dart::lean, Expr(leanByHand(degrees(std::atan2(dot(to, onward), dot(to, inward))))));
+            doc.set(layer, &Dart::lean, Expr(leanByHand(degrees(std::atan2(dot(to, onward), dot(to, inward))), false)));
             return;
         }
         if (corner == layer.tail() || corner == layer.tailAgain()) {

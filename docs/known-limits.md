@@ -310,8 +310,8 @@ What comes next is in the [roadmap](../ROADMAP.md).
 - A dart inside a panel is measured from one edge, chosen when it is made (the one it stands
   most upright on, or for one drawn by hand the one it is most nearly square to). It cannot be
   measured from a line, from a corner or from two edges at once. It leans up to 80 degrees from
-  square to that edge; drawn or turned by hand it is square within 15 degrees of that and leans in
-  steps of 5 degrees past it (any lean can be typed).
+  square to that edge. Ctrl squares it, or leans it 45 degrees, only while it is drawn: its tip
+  dragged afterwards turns it freely.
 - Only the four corners of a dart inside a panel are checked against the outline: one whose legs
   reach over an armhole, a line or another dart is not refused.
 - A corner of the mirrored image of a dart cannot be dragged; drag the dart on the drawn half.

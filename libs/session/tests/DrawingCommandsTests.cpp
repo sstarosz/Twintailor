@@ -223,32 +223,36 @@ TEST_CASE("a dart put inside a panel is a diamond measured from the edge under i
     EXPECT((dartFootFor(evaluate(shirt)[sloped], {20.0, 30.0})->foot.edge == half.bottom()), "under a sloping shoulder that is nearer, from the hem: the dart stands more upright on it");
     {
         // Drawn by hand: its tips are where it was pressed and where it was let go, along its middle line.
-        const std::optional<DartFoot> up = dartFootFor(plain, {10.0, 14.0}, Vec2{10.4, 26.0});
+        const std::optional<DartFoot> up = dartFootFor(plain, {10.0, 14.0}, Vec2{10.0, 26.0});
         REQUIRE(up.has_value());
-        EXPECT((up->foot.edge == body.bottom() && length(up->foot.position - Vec2{10.0, 0.0}) < 1e-6), "a dart drawn up the panel, 0.4 cm off to the side, is square to the hem and measured from it, square under where it was pressed");
+        EXPECT((up->foot.edge == body.bottom() && length(up->foot.position - Vec2{10.0, 0.0}) < 1e-6 && up->lean == 0.0), "a dart drawn up the panel is square to the hem and measured from it, square under what was drawn");
         EXPECT((std::abs(up->fromEdge - 20.0) < 1e-9 && std::abs(up->depth - 6.0) < 1e-9 && std::abs(up->tail - 6.0) < 1e-9), "drawn from 14 cm to 26 cm over the hem its widest place is 20 cm in, half way, and its tips are 6 cm from there");
-        // The end where it was pressed stays where it was pressed, wherever the pointer goes.
-        const auto pressedEnd = [&](Vec2 pressed, Vec2 pointer) {
-            const DartFoot drawn = *dartFootFor(plain, pressed, pointer);
+        // How far the dart's nearer tip is from a place.
+        const auto tipFrom = [&](const DartFoot& drawn, Vec2 place) {
             const Vec2 in = normalized(drawn.widest - drawn.foot.position), ahead{in.y, -in.x};
             const Vec2 way = in * std::cos(radians(drawn.lean)) + ahead * std::sin(radians(drawn.lean));
-            return std::min(length(drawn.widest - way * drawn.tail - pressed), length(drawn.widest + way * drawn.depth - pressed));
+            return std::min(length(drawn.widest - way * drawn.tail - place), length(drawn.widest + way * drawn.depth - place));
         };
         for (const Vec2 pointer : {Vec2{10.4, 26.0}, Vec2{12.5, 26.0}, Vec2{18.0, 26.0}, Vec2{3.0, 22.0}, Vec2{20.0, 15.0}, Vec2{11.0, 5.0}, Vec2{14.0, 8.0}}) {
             INFO("pressed at (10, 14), the pointer at (" << pointer.x << ", " << pointer.y << ")");
-            EXPECT((pressedEnd({10.0, 14.0}, pointer) < 1e-6), "one tip of the dart is where it was pressed");
+            const DartFoot free = *dartFootFor(plain, {10.0, 14.0}, pointer), held = *dartFootFor(plain, {10.0, 14.0}, pointer, true);
+            EXPECT((tipFrom(free, {10.0, 14.0}) < 1e-6 && tipFrom(held, {10.0, 14.0}) < 1e-6), "one tip of the dart is where it was pressed, snapping or not");
+            EXPECT((tipFrom(free, pointer) < 0.02), "the other tip is where the pointer is, to a tenth of a degree");
+            EXPECT((held.lean == 0.0 || std::abs(held.lean) == 45.0), "snapping, it is square to its edge or leans 45 degrees");
         }
-        EXPECT((up->lean == 0.0), "drawn within 15 degrees of square to the hem it is square to it");
-        EXPECT((dartFootFor(plain, {10.0, 14.0}, Vec2{13.0, 26.0})->lean == 0.0 && dartFootFor(plain, {10.0, 14.0}, Vec2{13.5, 26.0})->lean == 15.0), "14 degrees off is square still, 16 degrees off leans 15");
-        EXPECT((leanByHand(-14.9) == 0.0 && leanByHand(22.4) == 20.0 && leanByHand(-23.0) == -25.0 && leanByHand(89.0) == 80.0), "a lean by hand goes in steps of 5 degrees, at most 80");
+        EXPECT((dartFootFor(plain, {10.0, 14.0}, Vec2{10.4, 26.0})->lean == 1.9), "drawn 0.4 cm off to the side over 12 cm it leans 1.9 degrees: nothing is snapped unless asked for");
+        const DartFoot squared = *dartFootFor(plain, {10.0, 14.0}, Vec2{13.5, 26.0}, true);
+        EXPECT((squared.lean == 0.0 && length(squared.foot.position - Vec2{10.0, 0.0}) < 1e-6 && std::abs(squared.depth - 6.0) < 1e-9), "snapping, drawn 16 degrees off it is square to the hem, under where it was pressed, as long as the pointer went up");
+        EXPECT((dartFootFor(plain, {10.0, 14.0}, Vec2{18.0, 26.0}, true)->lean == 45.0 && dartFootFor(plain, {10.0, 14.0}, Vec2{2.0, 26.0}, true)->lean == -45.0), "snapping, drawn 34 degrees off it leans 45, either way");
+        EXPECT((leanByHand(-14.94, false) == -14.9 && leanByHand(89.0, false) == 80.0 && leanByHand(22.4, true) == 0.0 && leanByHand(-23.0, true) == -45.0 && leanByHand(89.0, true) == 45.0), "a lean by hand is to a tenth of a degree, at most 80; snapping, none or 45 degrees");
         const std::optional<DartFoot> across = dartFootFor(plain, {30.0, 25.0}, Vec2{36.0, 25.0});
         REQUIRE(across.has_value());
         EXPECT((across->foot.edge == body.right() && std::abs(across->fromEdge - 7.0) < 1e-9 && std::abs(across->depth - 3.0) < 1e-9 && across->lean == 0.0), "a dart drawn across the panel is measured from the side it runs to: from 10 cm to 4 cm from it, 7 cm in and 3 cm deep");
         const std::optional<DartFoot> leaning = dartFootFor(plain, {10.0, 10.0}, Vec2{18.0, 22.0});
         REQUIRE(leaning.has_value());
-        EXPECT((leaning->foot.edge == body.bottom() && leaning->lean == 35.0 && std::abs(leaning->fromEdge - 15.9) < 0.05), "drawn 8 cm across and 12 cm up, 34 degrees off, it leans 35 degrees towards the end of the hem, its widest place 15.9 cm in");
-        EXPECT((dartFootFor(plain, {18.0, 22.0}, Vec2{10.0, 10.0})->lean == 35.0), "drawn the other way, from its tip to its tail, it is the same dart");
-        EXPECT((dartFootFor(plain, {18.0, 10.0}, Vec2{10.0, 22.0})->lean == -35.0), "drawn up and towards the start of the hem it leans the other way");
+        EXPECT((leaning->foot.edge == body.bottom() && leaning->lean == 33.7 && std::abs(leaning->fromEdge - 16.0) < 0.01), "drawn 8 cm across and 12 cm up it leans 33.7 degrees towards the end of the hem, its widest place 16 cm in");
+        EXPECT((dartFootFor(plain, {18.0, 22.0}, Vec2{10.0, 10.0})->lean == 33.7), "drawn the other way, from its tip to its tail, it is the same dart");
+        EXPECT((dartFootFor(plain, {18.0, 10.0}, Vec2{10.0, 22.0})->lean == -33.7), "drawn up and towards the start of the hem it leans the other way");
         const std::optional<DartFoot> short_ = dartFootFor(plain, {10.0, 20.0}, Vec2{10.5, 20.0});
         EXPECT((short_ && short_->foot.edge == body.bottom() && short_->depth == 10.0 && short_->tail == 8.0), "drawn under 1 cm long it is as one clicked");
     }

@@ -762,6 +762,7 @@ void TableView::mouseMoveEvent(QMouseEvent* event) {
         if (dartDrawn_->to || distance(event->position(), dartDrawn_->pressedOnScreen) >= 6.0) {
             const Vec2 to = toTable(event->position());
             dartDrawn_->to = Vec2{roundTo(to.x, 0.1), roundTo(to.y, 0.1)};
+            dartDrawn_->snapping = event->modifiers() & Qt::ControlModifier;
         }
         update();
     } else if (endHeld_ && (event->buttons() & Qt::LeftButton)) {
@@ -837,7 +838,7 @@ void TableView::mouseReleaseEvent(QMouseEvent* event) {
     if (event->button() == Qt::LeftButton && dartDrawn_) {
         const DartDrawn drawn = *dartDrawn_;
         dartDrawn_.reset();
-        emit gestured(session::AddDartOn{.panel = drawn.panel, .at = {}, .inside = drawn.from, .toward = drawn.to});
+        emit gestured(session::AddDartOn{.panel = drawn.panel, .at = {}, .inside = drawn.from, .toward = drawn.to, .snapping = drawn.to && (event->modifiers() & Qt::ControlModifier)});
         update();
         return;
     }
@@ -1211,7 +1212,7 @@ void TableView::pressWithTool(QPointF screen, bool snapping) {
                 if (const OutlinePoint* onEdge = std::get_if<OutlinePoint>(&*offer->place)) emit gestured(session::AddPointOn{offer->panel, *onEdge});
             if (tool_ == Tool::Dart) {
                 if (const OutlinePoint* onEdge = std::get_if<OutlinePoint>(&*offer->place)) emit gestured(session::AddDartOn{offer->panel, *onEdge});
-                else if (const Vec2* within = std::get_if<Vec2>(&*offer->place)) dartDrawn_ = DartDrawn{offer->panel, *within, std::nullopt, screen};
+                else if (const Vec2* within = std::get_if<Vec2>(&*offer->place)) dartDrawn_ = DartDrawn{offer->panel, *within, std::nullopt, false, screen};
             }
             if (tool_ == Tool::Line && !lineFrom_) {
                 lineFrom_ = LineStart{offer->panel, *offer->place, offer->placeAt};
@@ -2079,13 +2080,13 @@ void TableView::paintDarts(QPainter& p) const {
             if (const QString leans = QString::fromStdString(formatValue(std::round(lean * 10.0) / 10.0, Unit::Angle)); std::abs(lean) >= 0.05)
                 words(leans, past);
         }
-    // A dart being drawn inside a panel, as it would be put: one tip where it was pressed, leaning as far as it
-    // will (square to its edge unless it is drawn well off that), and the line from its foot on the edge it
+    // A dart being drawn inside a panel, as it would be put: one tip where it was pressed, the other at the
+    // pointer (with Ctrl square to its edge or leaning 45 degrees), and the line from its foot on the edge it
     // would be measured from.
     if (!dartDrawn_ || !dartDrawn_->to) return;
     const Vec2 from = dartDrawn_->from, to = *dartDrawn_->to;
     const Drawn* d = drawnOf(dartDrawn_->panel);
-    const std::optional<session::DartFoot> under = d ? session::dartFootFor(d->pattern, from, to) : std::nullopt;
+    const std::optional<session::DartFoot> under = d ? session::dartFootFor(d->pattern, from, to, dartDrawn_->snapping) : std::nullopt;
     if (!under || length(to - from) < 1.0) return;
     const Vec2 widest = under->widest;
     if (length(widest - under->foot.position) < 1e-6) return;

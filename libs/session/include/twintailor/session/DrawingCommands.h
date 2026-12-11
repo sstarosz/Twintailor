@@ -122,10 +122,9 @@ struct AddDart {
 // centimetre) from the nearest corner or line end.
 using LineEnd = std::variant<CornerRef, EdgePoint, Vec2>;
 
-// The lean a dart gets that was drawn or turned by hand so many degrees from square to its edge: none within
-// 15 degrees of square, since a dart that leans is the rarer one and a hand is not that steady; past that in
-// steps of 5 degrees, at most 80. Any lean can be typed.
-double leanByHand(double degrees);
+// The lean a dart gets that was drawn or turned by hand so many degrees from square to its edge: as it was
+// drawn, to a tenth of a degree, at most 80. Snapping, it is square to its edge or leans 45 degrees.
+double leanByHand(double degrees, bool snapping);
 
 // The seams a dart has, made for one that is in the document: its legs sewn to each other, on the drawn half
 // and on each image, and the seams over its edge on either side of it. AddDart does this, and so does a dart
@@ -143,10 +142,10 @@ void unsewDart(Document& doc, const Result& before, OpId dart);
 // under.
 //
 // With `toward`, the dart was drawn by hand from `inside` to there: it leans as it was drawn from square to
-// the edge it is most nearly square to, as far as leanByHand says. One of its tips is where it was pressed,
-// and stays there wherever the pointer goes; the other is as far from it, the way the dart leans, as the
-// pointer went that way, and its widest place is half way between them. Drawn under 1 cm long it is as one
-// clicked.
+// the edge it is most nearly square to, as far as leanByHand says, so its tips are where it was pressed and
+// where the pointer is. `snapping`, the tip where it was pressed stays there still, wherever the pointer
+// goes; the other is as far from it, the way the dart leans, as the pointer went that way. Its widest place
+// is half way between its tips. Drawn under 1 cm long it is as one clicked.
 struct DartFoot {
     OutlinePoint foot;
     double fromEdge = 0.0;  // cm, to its widest place
@@ -155,7 +154,7 @@ struct DartFoot {
     double lean = 0.0;      // degrees
     Vec2 widest{};          // the middle of its widest place, in the pattern's coordinates
 };
-std::optional<DartFoot> dartFootFor(const Pattern& pattern, Vec2 inside, std::optional<Vec2> toward = {});
+std::optional<DartFoot> dartFootFor(const Pattern& pattern, Vec2 inside, std::optional<Vec2> toward = {}, bool snapping = false);
 
 // An internal line between two places: one LineBetween layer, after an AddPoint layer
 // for each end on an edge. Refused across the mirror of a symmetric panel, and for a
