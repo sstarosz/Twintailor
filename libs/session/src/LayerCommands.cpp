@@ -82,9 +82,13 @@ std::expected<Nothing, std::string> SetPleatKind::apply(Document& doc, const Res
 std::expected<Nothing, std::string> SetDartLegs::apply(Document& doc, const Result&) const {
     doc.set(layer, &Dart::legs, legs);
     const Dart& dart = doc.get(layer);
-    const std::optional<double> width = asNumber(dart.width), depth = asNumber(dart.depth), bow = asNumber(dart.bow);
-    if (legs == Dart::Legs::Concave && width && depth && bow)
-        if (const double most = std::floor(Dart::mostConcave(*width, *depth) * 100.0) / 100.0; *bow > most) doc.set(layer, &Dart::bow, Expr(most));
+    const std::optional<double> width = asNumber(dart.width), depth = asNumber(dart.depth), bow = asNumber(dart.bow), fromEdge = asNumber(dart.fromEdge), tail = asNumber(dart.tail);
+    if (legs == Dart::Legs::Concave && width && depth && bow) {
+        // A dart inside the panel has two tips: the legs to neither may cross.
+        double most = Dart::mostConcave(*width, *depth);
+        if (fromEdge && tail && *fromEdge > 0.0) most = std::min(most, Dart::mostConcave(*width, *tail));
+        if (most = std::floor(most * 100.0) / 100.0; *bow > most) doc.set(layer, &Dart::bow, Expr(most));
+    }
     return Nothing{};
 }
 

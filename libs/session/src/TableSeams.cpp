@@ -124,8 +124,10 @@ TableSeam tableSeamOf(const EdgeOnTable& edgeAt, const std::vector<SewnPart>& a,
             if (std::ranges::none_of(seam.links, same)) seam.links.push_back(ends);
         }
     };
-    for (const double share : first.joints()) link(share);
-    for (const double share : second.joints()) link(share);
+    if (!seam.fromOnePlace) {
+        for (const double share : first.joints()) link(share);
+        for (const double share : second.joints()) link(share);
+    }
     double longer = 0.0;
     for (const std::vector<SewnPart>* side : {&a, &b}) {
         double sum = 0.0;
@@ -174,8 +176,13 @@ std::vector<TableSeam> tableSeams(const Document& doc, const Result& shapes) {
         placed.fold = seam.fold;
         seams.push_back(std::move(placed));
     }
-    // The ends of each opening that a seam sewn from one place closes; a link of another seam to one of them goes.
+    // The ends of each opening that a seam sewn from one place closes, and the foot of each dart inside a panel,
+    // where an edge only passes the way in to it; a link of another seam to one of them goes.
     std::vector<Vec2> openings;
+    for (const PanelResult& result : shapes.panels)
+        for (const Edge& edge : result.pattern.edges)
+            if (edge.seam && doc.contains(edge.name.op) && std::holds_alternative<Dart>(doc.get(edge.name.op)))
+                if (const std::vector<Vec2> slit = edgeAt({result.panel, edge.name}); !slit.empty()) openings.push_back(edge.name.role == std::to_underlying(Dart::Edge::WayIn) ? slit.front() : slit.back());
     for (const TableSeam& seam : seams) {
         if (!seam.fromOnePlace || seam.parts.empty() || seam.parts.front().sideB || !seam.parts.back().sideB) continue;
         const auto second = std::ranges::find(seam.parts, true, &TableSeam::Part::sideB);

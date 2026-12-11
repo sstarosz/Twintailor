@@ -803,10 +803,14 @@ std::vector<SewnPart> partsOf(const Pattern& pattern, const SeamStretch& stretch
     if (last == count && first != count) last = farthestPiece(first, stretch.to.edge, true), to = stretch.forwards ? 1.0 : 0.0;
     if (first == count || last == count || pattern.edges[first].seam || pattern.edges[last].seam) return {};
     std::vector<SewnPart> parts;
+    // Where the outline goes in by a slit and out again by the next (round a dart inside the panel), the stretch
+    // goes on along the edge: what lies between the two slits is not on its way.
+    bool roundAHole = false;
     // What pleats fold away is not sewn: the parts on either side of it meet one place of the other side.
     const auto add = [&](std::size_t i, double start, double end) {
         const Edge& edge = pattern.edges[i];
-        if (edge.seam) return;
+        if (edge.seam) roundAHole = !roundAHole;
+        if (edge.seam || roundAHole) return;
         const double edgeLength = pattern.length(edge.name);
         const auto part = [&](double from, double to) { return SewnPart{{stretch.panel, edge.name}, from, to, std::abs(to - from) * edgeLength}; };
         const std::vector<EdgeSpan> away = foldedAway(pattern, edge);

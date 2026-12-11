@@ -806,6 +806,13 @@ TEST_CASE("a dart 14 cm in from a hem is a diamond inside the panel: a hole with
     EXPECT((!encloses(*back, {10.0, 14.0}) && !encloses(*back, {10.0, 20.0})), "the dart is a hole: no cloth inside it");
     EXPECT((encloses(*back, {10.5, 2.0}) && encloses(*back, {13.0, 14.0}) && encloses(*back, {10.0, 28.0})), "and cloth all round it");
     EXPECT((!encloses(*back, {9.35, 20.0}) && !encloses(*back, {10.65, 20.0})), "none 0.1 cm inside a straight leg");
+    for (const bool forwards : {true, false}) {
+        const SeamStretch hem = forwards ? SeamStretch{panel, {rect.bottom(), 0.0}, {dart.after(rect.bottom()), 1.0}, true} : SeamStretch{panel, {dart.after(rect.bottom()), 1.0}, {rect.bottom(), 0.0}, false};
+        const std::vector<SewnPart> parts = partsOf(*back, hem);
+        REQUIRE(parts.size() == 2);
+        EXPECT((parts[0].edge.edge == (forwards ? rect.bottom() : dart.after(rect.bottom())) && std::abs(parts[0].length + parts[1].length - 40.0) < 1e-9),
+               "a stretch over the hem passes the foot of the dart: it sews the hem on both sides of it, 40 cm, and no leg");
+    }
 
     doc.set(dart, &Dart::legs, Dart::Legs::Concave);
     result = evaluate(doc);

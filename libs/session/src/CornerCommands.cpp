@@ -71,6 +71,27 @@ void moveDart(Document& doc, const Pattern& shape, const OpRef<Dart>& layer, con
     if (!width || !depth || !place || !shape.contains(layer.start()) || !shape.contains(layer.end())) return;
     const Vec2 along = normalized(shape.position(layer.end()) - shape.position(layer.start()));
     constexpr double least = 0.1;
+    if (const std::optional<double> fromEdge = asNumber(dart.fromEdge), tail = asNumber(dart.tail); fromEdge && tail && *fromEdge > 0.0) {
+        // Inside the panel: its tip makes it deeper and its tail makes the tail longer; an end of its widest place
+        // makes it wider, and takes the widest place nearer the edge or further from it; the tip or the foot, moved
+        // along the edge, takes the dart along it.
+        const double in = dot(by, leftOf(along)), ahead = dot(by, along);
+        if (corner == layer.tip()) doc.set(layer, &Dart::depth, Expr(std::max(least, *depth + in)));
+        else if (corner == layer.tail() || corner == layer.tailAgain()) doc.set(layer, &Dart::tail, Expr(std::clamp(*tail - in, least, std::max(least, *fromEdge - least))));
+        else if (corner == layer.start() || corner == layer.end()) {
+            doc.set(layer, &Dart::width, Expr(std::max(least, *width + (corner == layer.end() ? 2.0 : -2.0) * ahead)));
+            doc.set(layer, &Dart::fromEdge, Expr(std::max(*tail + least, *fromEdge + in)));
+            return;
+        }
+        const EdgeRef after = layer.after(dart.at.edge);
+        const double whole = (shape.contains(dart.at.edge) ? shape.length(dart.at.edge) : 0.0) + (shape.contains(after) ? shape.length(after) : 0.0);
+        if (whole <= 2.0 * least) return;
+        const double fromStart = dart.measured == AddPoint::Measured::Share ? *place * whole : dart.measured == AddPoint::Measured::FromStart ? *place : whole - *place;
+        const double moved = std::clamp(fromStart + ahead, least, whole - least);
+        const double kept = dart.measured == AddPoint::Measured::Share ? moved / whole : dart.measured == AddPoint::Measured::FromStart ? moved : whole - moved;
+        if (corner == layer.tip() || corner == layer.foot() || corner == layer.footAgain()) doc.set(layer, &Dart::at, EdgePoint{dart.at.edge, Expr(kept)});
+        return;
+    }
     if (!(corner == layer.tip())) {
         const double wider = (corner == layer.end() ? 2.0 : -2.0) * dot(by, along);
         doc.set(layer, &Dart::width, Expr(std::max(least, *width + wider)));

@@ -9,6 +9,7 @@
 #include <string_view>
 #include <variant>
 
+#include "twintailor/core/Drawing.h"
 #include "twintailor/core/Ids.h"
 #include "twintailor/core/Math.h"
 #include "twintailor/core/Operations.h"
@@ -94,11 +95,16 @@ struct AddCorner {
 // from the end it is nearer to, as a point's place. It is 2 cm wide and 10 cm deep with straight legs, or a
 // quarter of a short edge wide and five times as deep. Its two legs are sewn to each other, and a seam over the
 // edge sews the edge on either side of the dart, divided there into two seams as a point divides it.
+//
+// With `fromEdge` above 0 the dart is inside the panel, a diamond that far in from `at`, its foot: 2 cm wide,
+// 10 cm deep and with a tail of 8 cm, or as much smaller as the panel has room for. Its legs are sewn to each
+// other from the tail to the tip, and a seam over the edge stays one seam, which passes the foot.
 struct AddDart {
     static constexpr std::string_view logName = "AddDart";
 
     PanelId panel;
     EdgePoint at;
+    double fromEdge = 0.0;  // cm
 
     struct Done {
         OpRef<Dart> dart;
@@ -112,6 +118,16 @@ struct AddDart {
 // panel, in the panel's own coordinates, which is an offset (to a tenth of a
 // centimetre) from the nearest corner or line end.
 using LineEnd = std::variant<CornerRef, EdgePoint, Vec2>;
+
+// Where a dart inside a panel, clicked at `inside` (in the panel's own coordinates), is measured from: its foot,
+// the place of an edge square under it, and how far in it is from there. The edge is the nearest one the dart
+// stands upright on, along the cloth's grain, or the nearest of all where there is none. Nothing for a place the
+// outline has no edge square under.
+struct DartFoot {
+    OutlinePoint foot;
+    double fromEdge = 0.0;  // cm
+};
+std::optional<DartFoot> dartFootFor(const Pattern& pattern, Vec2 inside);
 
 // An internal line between two places: one LineBetween layer, after an AddPoint layer
 // for each end on an edge. Refused across the mirror of a symmetric panel, and for a

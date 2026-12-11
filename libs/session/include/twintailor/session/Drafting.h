@@ -176,9 +176,12 @@ struct AddPointOn {
 // A click on an edge with the Dart tool: a dart goes there (AddDart), its legs sewn, in the typing
 // edit (typingIn), and the outcome asks for its width, its depth and its legs (setDart): changing
 // them there, then commitTyping, is one undo step with the dart.
+// With `inside`, a click inside the panel (in the panel's own coordinates), the dart is a diamond there,
+// measured from the edge under it (dartFootFor), and `at` is not read.
 struct AddDartOn {
     PanelId panel;
     OutlinePoint at;
+    std::optional<Vec2> inside{};
 };
 // A double-click on a corner that a Point layer made: the outcome asks for the point's place in cm
 // or as a share, and how far it is moved from there (setPoint). On a corner of a dart it asks for the
@@ -398,6 +401,8 @@ struct Outcome {
         FieldId width;          // the layer's fields for how wide it is at the edge, how deep,
         FieldId depth;
         FieldId bow;            // and how far concave or convex legs bow
+        FieldId fromEdge;       // a dart inside the panel: how far in from its edge, and how long its tail
+        FieldId tail;
     };
     std::optional<DartField> setDart{};
 };

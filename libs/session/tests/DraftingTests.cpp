@@ -443,6 +443,50 @@ TEST_CASE("a dart's tip dragged makes it deeper and takes it along its edge; an 
     EXPECT((session.undo() && asNumber(made().depth) == 12.0), "one undo takes a drag back");
 }
 
+TEST_CASE("the Dart tool puts a diamond where the inside of a panel is clicked and asks for its numbers; its tip, its tail, an end of its widest place and its foot dragged change the one layer")
+{
+    Document doc;
+    const PanelId back = doc.add(Panel{.name = "back"});
+    const OpRef<Rect> rect = doc.add(back, Rect{.width = 40_cm, .height = 50_cm});
+    Session session(doc, Threading::OneStepPerAdvance);
+    Drafting drafting;
+    drafting.use(Tool::Dart);
+    const Outcome clicked = drafting.handle(session, AddDartOn{.panel = back, .at = {}, .inside = Vec2{10.0, 20.0}});
+    REQUIRE(clicked.setDart.has_value());
+    const OpRef<Dart> dart = clicked.setDart->layer;
+    const std::vector<Field> numbers = fields(session.document().get(dart));
+    EXPECT((numbers[clicked.setDart->fromEdge.index].label == "From edge" && numbers[clicked.setDart->tail.index].label == "Tail"), "it asks for how far in from the edge it is and for its tail too");
+    drafting.commitTyping(session);
+    const auto at = [&](const CornerRef& corner) { return session.editor().shapes()[back].position(corner); };
+    const auto made = [&]() -> const Dart& { return session.document().get(dart); };
+    REQUIRE((session.editor().shapes().ok() && session.document().seams().size() == 1));
+    EXPECT((length(at(dart.tip()) - Vec2{10.0, 30.0}) < 1e-9 && length(at(dart.tail()) - Vec2{10.0, 12.0}) < 1e-9), "its widest place is where the click was: the tip 10 cm over it, the tail 8 cm under");
+
+    drag(drafting, session, MoveCorner{back, dart.tip(), {}, DragPhase::Begin}, 3.0, 2.0);
+    EXPECT((session.document().operations(back).size() == 2), "the tip dragged 3 cm right and 2 cm up: no layer is added");
+    EXPECT_NEAR(*asNumber(made().depth), 12.0, "the dart is 2 cm deeper");
+    EXPECT_NEAR(*asNumber(made().at.along), 13.0, "and 3 cm further along the hem");
+    EXPECT((length(at(dart.tip()) - Vec2{13.0, 32.0}) < 1e-9 && length(at(dart.tail()) - Vec2{13.0, 12.0}) < 1e-9), "the tip is where it was dragged to, the tail under it");
+
+    drag(drafting, session, MoveCorner{back, dart.tail(), {}, DragPhase::Begin}, 5.0, -3.0);
+    EXPECT_NEAR(*asNumber(made().tail), 11.0, "the tail dragged 3 cm down is 3 cm longer");
+    EXPECT_NEAR(at(dart.tail()).x, 13.0, "and stays under the tip, wherever the mouse went");
+    drag(drafting, session, MoveCorner{back, dart.tail(), {}, DragPhase::Begin}, 0.0, -30.0);
+    EXPECT_NEAR(*asNumber(made().tail), 19.9, "dragged past the hem it stops a millimetre from it");
+    EXPECT((session.editor().shapes().ok()), "with no problem");
+
+    drag(drafting, session, MoveCorner{back, dart.end(), {}, DragPhase::Begin}, 0.5, 4.0);
+    EXPECT_NEAR(*asNumber(made().width), 3.0, "an end of the widest place dragged 0.5 cm outwards: the dart is 1 cm wider, about its middle");
+    EXPECT_NEAR(*asNumber(made().fromEdge), 24.0, "and dragged 4 cm up, the widest place is 4 cm further from the hem");
+    EXPECT_NEAR(at(dart.tip()).y, 36.0, "the tip and the tail go with it");
+
+    drag(drafting, session, MoveCorner{back, dart.foot(), {}, DragPhase::Begin}, -6.0, 9.0);
+    EXPECT_NEAR(*asNumber(made().at.along), 7.0, "the foot dragged 6 cm left takes the dart 6 cm along the hem");
+    EXPECT_NEAR(at(dart.foot()).y, 0.0, "and stays on the hem");
+    EXPECT((session.editor().shapes().ok() && session.editor().shapes()[session.document().seams()[0]].sewn()), "it is still a dart, sewn shut");
+    EXPECT((session.undo() && asNumber(made().at.along) == 13.0), "one undo takes a drag back");
+}
+
 // #346
 TEST_CASE("the neck corner on the centre front of a mirrored bodice, dragged sideways and down, moves only down; a move across the line typed for it is refused")
 {
