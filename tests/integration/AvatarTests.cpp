@@ -499,6 +499,39 @@ TEST_CASE("the T-shirt sample sews shut on the avatar, a sleeve round each arm")
     EXPECT((cloth.fastest() < 5.0), "it has settled");
 }
 
+TEST_CASE("the fitted shirt body sample sews shut on the avatar, its darts closed, and comes to rest")
+{
+    const Document doc = session::samples()[11].build();
+    const Result shapes = evaluate(doc);
+    REQUIRE(shapes.ok());
+    const ClothMesh mesh = meshOf(doc, shapes, {.particleDistance = 2_cm});
+    Cloth cloth(mesh, arranged(doc, mesh));
+    const Body& body = project::avatar();
+    run(cloth, body, 6.0);
+    double widest = 0.0, deepest = 1e9, lowest = 1e9, highest = -1e9;
+    for (const Stitch& stitch : mesh.stitches)
+        widest = std::max(widest, length(cloth.positions()[stitch.panelA][stitch.pointA] - cloth.positions()[stitch.panelB][stitch.pointB]));
+    for (const auto& panel : cloth.positions())
+        for (const Vec3& p : panel) deepest = std::min(deepest, distanceTo(body, p)), lowest = std::min(lowest, p.y), highest = std::max(highest, p.y);
+    // The sides of triangles stretched more than 15 %, and the longest of them as it is flat.
+    std::size_t stretched = 0;
+    double longestStretched = 0.0;
+    for (std::size_t p = 0; p < mesh.panels.size(); ++p)
+        for (const auto& t : mesh.panels[p].triangles)
+            for (int i = 0; i < 3; ++i) {
+                const Vec2 a = mesh.panels[p].points[t[i]], b = mesh.panels[p].points[t[(i + 1) % 3]];
+                const double flat = std::hypot(b.x - a.x, b.y - a.y);
+                if (length(cloth.positions()[p][t[(i + 1) % 3]] - cloth.positions()[p][t[i]]) > 1.15 * flat) ++stretched, longestStretched = std::max(longestStretched, flat);
+            }
+    std::printf("      fitted shirt body: widest stitch %.2f cm, nearest to the body %.2f cm, from %.1f to %.1f cm, %zu sides stretched over 15 %% (the longest %.2f cm flat), worst %.0f%%, fastest %.1f cm/s\n",
+                widest, deepest, lowest, highest, stretched, longestStretched, 100 * worstStretch(mesh, cloth.positions()), cloth.fastest());
+    EXPECT((cloth.sound() && !cloth.sewing()), "it is sewn, and every position is a number");
+    EXPECT((widest < 0.5), "every stitch is closed: the sides, the shoulders and the legs of the six darts");
+    EXPECT((deepest > -0.5), "no particle is deep inside the body");
+    EXPECT((lowest > 75.0 && highest > 130.0), "it hangs from the shoulders, its hem at the hips");
+    EXPECT((cloth.fastest() < 5.0), "it has settled");
+}
+
 TEST_CASE("trousers with only the right leg arranged, the left made as mirrored instances, hang as well")
 {
     // The sample without its left leg, which is then made as in the window:

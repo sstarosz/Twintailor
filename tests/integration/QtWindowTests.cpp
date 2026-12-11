@@ -6018,7 +6018,11 @@ TEST_CASE("a closed section of the Attribute Editor gives up its room: closed, t
         }
         sectionHeader(w, "Layers")->click();
         settle(w);
-        EXPECT((layers->y() + layers->height() == layers->parentWidget()->height()), "opened again, it reaches the foot of the editor");
+        // The Seams section is under the layers: the two together reach the foot.
+        const QWidget* seams = sectionHeader(w, "Seams")->parentWidget();
+        REQUIRE((seams->isVisible() && seams->y() > layers->y()));
+        EXPECT((layers->y() + layers->height() + layers->parentWidget()->layout()->spacing() == seams->y() && seams->y() + seams->height() == layers->parentWidget()->height()),
+               "opened again, it reaches down to the seams, and they to the foot of the editor");
     }
 }
 

@@ -196,9 +196,9 @@ AttributeEditor::AttributeEditor(QWidget* parent) : QScrollArea(parent) {
     seamRows_ = new QVBoxLayout(seamsSection_->content());
     seamRows_->setContentsMargins(8, 6, 8, 6);
     seamRows_->setSpacing(6);
-    column->addWidget(seamsSection_);
 
-    // The layers come last: they are what grows as the panel is worked on.
+    // The layers take the room that is left: they are what grows as the panel is worked on. The seams are
+    // under them, so that a layer switched off that takes its seams with it, as a dart does, moves no layer.
     layersSection_ = new Section("Layers", page_);
     auto* layersColumn = new QVBoxLayout(layersSection_->content());
     layersColumn->setContentsMargins(0, 0, 0, 0);
@@ -241,6 +241,7 @@ AttributeEditor::AttributeEditor(QWidget* parent) : QScrollArea(parent) {
     layerScroll_->setWidget(layerPage_);
     layersColumn->addWidget(layerScroll_, 1);
     column->addWidget(layersSection_, 1);
+    column->addWidget(seamsSection_);
     column->addStretch();  // takes what is left while the layers are closed
     setWidget(page_);
 }

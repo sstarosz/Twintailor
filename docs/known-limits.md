@@ -130,6 +130,15 @@ What comes next is in the [roadmap](../ROADMAP.md).
 - The avatar's armpits pinch a top without sleeves (sample 6) at its
   underarm points: a few edges there stretch up to about 30 %. The T-shirt
   with sleeves (sample 9) is pinched there too.
+- The Fitted shirt body sample (12) is a body only: no sleeves, collar or placket, and each half is a
+  mirrored piece, not two fronts. Its shoulder is a drop in cm, not an angle: a formula has no tangent.
+  The avatar's arms lie against its body, so the cloth at the armholes is pinched harder than the
+  T-shirt's: about 100 sides of triangles are stretched more than 15 %, the worst about 60 %. Its bust
+  dart is square to the side seam (a dart into an edge does not lean), and the front's side seam is up
+  to 3 mm shorter than the back's when the bust changes, which the seam eases. The back folds across at
+  the waist, where the avatar's back is hollow. Far from the avatar's own size it drapes badly: a bust
+  of 82 cm is smaller than the body and the cloth goes through itself, and a length of 46 cm does not
+  come to rest.
 - The sleeve caps of sample 9 are not measured from the armholes: after a
   change of `armhole_depth`, `shoulder_drop` or the sleeve's `bicep` or
   `cap_height`, the two may differ in length, and one is eased onto the other.
