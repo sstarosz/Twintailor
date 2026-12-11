@@ -1,5 +1,9 @@
 // Unit tests of Locks.cpp: what may not be dragged, because a formula decides it.
 
+#include <algorithm>
+#include <string>
+#include <vector>
+
 #include <catch2/catch_test_macros.hpp>
 
 #include "Expect.h"
@@ -62,6 +66,36 @@ TEST_CASE("only the length that is in force locks: a formula that a later length
     doc.add(panel, AdjustPoint{.corner = rect.topRight(), .dx = 3_cm, .dy = 0_cm});
     EXPECT((lockOf(rect.topRight()).empty() && lockOf(rect.topLeft()).empty()), "a corner moved after it leaves the formula with nothing to hold");
     (void)formula;
+}
+
+// #198
+TEST_CASE("a point put on an edge whose length a formula gives leaves its ends locked, and is free itself")
+{
+    Document doc;
+    const Param waist = doc.add(Parameter{.name = "waist", .value = 70_cm});
+    const PanelId panel = doc.add(Panel{.name = "trousers"});
+    const OpRef<Rect> rect = doc.add(panel, Rect{.width = 20_cm, .height = 30_cm});
+    doc.add(panel, SetLength{.edge = rect.top(), .length = waist / 2});
+    const OpRef<AddPoint> dart = doc.add(panel, AddPoint{.at = {rect.top(), 0.5}});
+    const auto lockOf = [&](const CornerRef& corner) { return session::cornerLock(doc, evaluate(doc), panel, corner); };
+    EXPECT((lockOf(rect.topRight()).contains("formula") && lockOf(rect.topLeft()).contains("formula")), "the corners the formula moved are still locked");
+    EXPECT((lockOf(dart.corner()).empty()), "the new point is not");
+    EXPECT((lockOf(rect.bottomRight()).empty() && lockOf(rect.bottomLeft()).empty()), "nor are the other corners");
+
+    const OpRef<AddPoint> second = doc.add(panel, AddPoint{.at = {dart.after(rect.top()), 0.5}});
+    EXPECT((!lockOf(rect.topRight()).empty() && !lockOf(rect.topLeft()).empty() && lockOf(second.corner()).empty()), "a second point on the same edge changes nothing of that");
+
+    const Result shapes = evaluate(doc);
+    const std::vector<std::string> all = session::cornerLocks(doc, shapes, panel);
+    REQUIRE(all.size() == shapes[panel].vertices.size());
+    bool same = true;
+    for (std::size_t i = 0; i < all.size(); ++i) same = same && all[i] == session::cornerLock(doc, shapes, panel, shapes[panel].vertices[i].name);
+    EXPECT((same && std::ranges::count_if(all, [](const std::string& lock) { return !lock.empty(); }) == 2), "asked for the whole panel at once, the answers are the same: two corners locked");
+
+    doc.add(panel, AdjustPoint{.corner = dart.corner(), .dx = 0_cm, .dy = 2_cm});
+    EXPECT((!lockOf(rect.topRight()).empty()), "the point moved leaves the ends where the formula put them: still locked");
+    doc.add(panel, AdjustPoint{.corner = rect.topRight(), .dx = 3_cm, .dy = 0_cm});
+    EXPECT((lockOf(rect.topRight()).empty() && lockOf(rect.topLeft()).empty()), "an end moved after it leaves the formula with nothing to hold");
 }
 
 TEST_CASE("a formula adjustment locks the corner it moves: not while it is off, and not from a panel made after this one")

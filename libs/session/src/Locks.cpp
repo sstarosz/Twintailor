@@ -1,6 +1,8 @@
 #include "twintailor/session/Locks.h"
 
 #include <algorithm>
+#include <cmath>
+#include <cstddef>
 #include <format>
 #include <optional>
 #include <string_view>
@@ -63,24 +65,74 @@ bool adjustedByAFormula(const Document& doc, PanelId panel, const CornerRef& cor
     return false;
 }
 
+// An edge whose length a formula gives, and the two corners that length places.
+struct HeldEdge {
+    OpId length;
+    CornerRef start;
+    CornerRef end;
+};
+
+// The edges of `panel` whose length a formula gives, if that is the length in force: a later length
+// of the same edge, or a corner moved after it, leaves the formula with nothing to hold. A point put
+// on the edge later leaves it in force: the edge of that name is shorter, and the formula still
+// places the corners it moved. Those are asked of the outline as the length left it, which is worked
+// out only for a length that the edge of its name does not have at the end.
+std::vector<HeldEdge> edgesHeldByFormulas(const Document& doc, const Result& shapes, PanelId panel) {
+    std::vector<HeldEdge> held;
+    const Pattern& shape = shapes[panel];
+    const std::vector<OpId>& layers = doc.operations(panel);
+    for (std::size_t at = 0; at < layers.size(); ++at) {
+        const OpId op = layers[at];
+        const SetLength* set = std::get_if<SetLength>(&doc.get(op));
+        if (!set || !doc.enabled(op) || !usesAFormula(doc.get(op))) continue;
+        if (shape.contains(set->edge))
+            if (const std::optional<LengthSetting> inForce = lengthSetBy(doc, shapes, panel, set->edge); inForce && inForce->operation == op) {
+                const Edge& edge = shape.edge(set->edge);
+                held.push_back({op, shape.vertices[edge.start].name, shape.vertices[edge.end].name});
+                continue;
+            }
+        const bool lastOfItsEdge = std::ranges::none_of(layers.begin() + static_cast<std::ptrdiff_t>(at) + 1, layers.end(), [&](OpId later) {
+            const SetLength* other = std::get_if<SetLength>(&doc.get(later));
+            return other && other->edge == set->edge && doc.enabled(later);
+        });
+        const std::optional<double> length = valueOf(set->length, shapes);
+        if (!lastOfItsEdge || !length || at + 1 == layers.size()) continue;
+        const Pattern left = outlineBefore(doc, layers[at + 1]);
+        if (!left.contains(set->edge) || std::abs(left.length(set->edge) - *length) > 1e-6) continue;
+        const Edge& edge = left.edge(set->edge);
+        const Vertex& start = left.vertices[edge.start];
+        const Vertex& end = left.vertices[edge.end];
+        const auto stayed = [&](const Vertex& corner) { return shape.contains(corner.name) && twintailor::length(shape.position(corner.name) - corner.position) <= 1e-6; };
+        if (stayed(start) && stayed(end)) held.push_back({op, start.name, end.name});
+    }
+    return held;
+}
+
+// Why the drawn corner `drawn` can't be dragged, with the edges that formulas hold already found.
+std::string lockOf(const Document& doc, const Result& shapes, PanelId panel, const CornerRef& drawn, const std::vector<HeldEdge>& held);
+
 } // namespace
 
 std::string cornerLock(const Document& doc, const Result& shapes, PanelId panel, const CornerRef& corner) {
-    const CornerRef drawn = drawnSide(doc, panel, corner).corner;
+    return lockOf(doc, shapes, panel, drawnSide(doc, panel, corner).corner, edgesHeldByFormulas(doc, shapes, panel));
+}
+
+std::vector<std::string> cornerLocks(const Document& doc, const Result& shapes, PanelId panel) {
+    const std::vector<HeldEdge> held = edgesHeldByFormulas(doc, shapes, panel);
+    std::vector<std::string> locks;
+    for (const Vertex& corner : shapes[panel].vertices) locks.push_back(lockOf(doc, shapes, panel, drawnSide(doc, panel, corner.name).corner, held));
+    return locks;
+}
+
+namespace {
+
+std::string lockOf(const Document& doc, const Result& shapes, PanelId panel, const CornerRef& drawn, const std::vector<HeldEdge>& held) {
     // The operation that made the corner decides where it is.
     if (doc.contains(drawn.op) && usesAFormula(doc.get(drawn.op))) return lockedBy(doc, doc.get(drawn.op), "this corner's position comes from");
-    // So does a length that a formula gives to an edge it ends, if that is the length in force: a
-    // later length of the same edge, or a corner moved after it, leaves the formula with nothing to hold.
+    // So does a length that a formula gives to an edge it ends, if that is the length in force.
     const Pattern& shape = shapes[panel];
-    for (const OpId op : doc.operations(panel)) {
-        const SetLength* set = std::get_if<SetLength>(&doc.get(op));
-        if (!set || !doc.enabled(op) || !usesAFormula(doc.get(op)) || !shape.contains(set->edge)) continue;
-        const std::optional<LengthSetting> inForce = lengthSetBy(doc, shapes, panel, set->edge);
-        if (!inForce || !(inForce->operation == op)) continue;
-        const Edge& edge = shape.edge(set->edge);
-        if (shape.vertices[edge.start].name == drawn || shape.vertices[edge.end].name == drawn)
-            return lockedBy(doc, doc.get(op), "this corner is an end of an edge whose length comes from");
-    }
+    for (const HeldEdge& edge : held)
+        if (edge.start == drawn || edge.end == drawn) return lockedBy(doc, doc.get(edge.length), "this corner is an end of an edge whose length comes from");
     // And a distance that a formula gives to a line it is an end of.
     for (const OpId op : doc.operations(panel)) {
         const SetLineLength* set = std::get_if<SetLineLength>(&doc.get(op));
@@ -94,6 +146,8 @@ std::string cornerLock(const Document& doc, const Result& shapes, PanelId panel,
     if (adjustedByAFormula(doc, panel, drawn)) return "Locked: this corner is moved by a formula. Change the formula in its layer.";
     return {};
 }
+
+} // namespace
 
 std::string handleLock(const Document& doc, PanelId panel, const EdgeRef& edge, bool endHandle) {
     // On the mirrored side of a symmetric panel, the handle stands for the

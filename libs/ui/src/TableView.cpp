@@ -206,7 +206,7 @@ void TableView::show(const Document& doc, const Result& shapes, std::optional<Pa
         d.instance = doc.instanceOf(result.panel).has_value();
         d.pivot = session::middleOfPanels(doc, shapes, {result.panel}).value_or(panel.at);
         if (selected && *selected == result.panel && others.empty()) {
-            for (const Vertex& v : d.pattern.vertices) d.cornerLocks.push_back(session::cornerLock(doc, shapes, result.panel, v.name));
+            d.cornerLocks = session::cornerLocks(doc, shapes, result.panel);
             for (const Edge& e : d.pattern.edges)
                 d.handleLocks.push_back(e.cubic ? std::pair{session::handleLock(doc, result.panel, e.name, false), session::handleLock(doc, result.panel, e.name, true)}
                                                 : std::pair<std::string, std::string>{});
