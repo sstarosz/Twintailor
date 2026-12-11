@@ -1471,6 +1471,7 @@ std::vector<TableView::SeamHandle> TableView::seamHandles() const {
         if (i + 1 == seam->parts.size() || !same(seam->parts[i + 1], part))
             handles.push_back({SeamHandle::Kind::End, part.sideB, part.stretch, toScreen(part.along.back())});
     }
+    if (seam->fromOnePlace) return handles;  // it has no notches: turned round, a side would not start where the other does
     for (const Part& part : seam->parts)
         if (const std::optional<AlongLine> notch = notchOf(onScreen(part.along))) handles.push_back({SeamHandle::Kind::Notch, part.sideB, part.stretch, notch->at});
     return handles;
@@ -2694,7 +2695,7 @@ void TableView::paintSeamWays(QPainter& p, std::span<const session::TableSeam* c
         QPainterPath notches;
         for (const session::TableSeam* seam : seams)
             for (const Part& part : seam->parts)
-                if (part.sideB == sideB)
+                if (part.sideB == sideB && !seam->fromOnePlace)
                     if (const std::optional<AlongLine> notch = notchOf(onScreen(part.along))) addNotch(notches, notch->at, notch->ahead, 7.0, 3.0);
         p.fillPath(notches, seamColour(sideB, twoSides, on).lighter(150));
     }

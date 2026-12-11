@@ -160,7 +160,9 @@ length. With no edge selected, Measure is the tape for the body (above).
   open the card again. The dart keeps its place in cm from the corner of the edge it is nearer to, as
   a point does, and is square to the edge, so its legs are always the same length. A seam over the
   edge (a waistband) is divided at the dart into two seams, which sew the edge on either side of it
-  and not its legs. On a mirrored panel the other half gets the dart too, sewn as well.
+  and not its legs. On a mirrored panel the other half gets the dart too, sewn as well. The seam of
+  a dart is drawn quietly: its two legs in the seam's colour, with no notches and no dashed line
+  across the opening, and the seams beside it have no dashed line to the ends of the opening.
 - **A point on an edge**: the Point tool (P) puts a corner where an edge is clicked, in one
   Point layer; drag it with Select to move it, which changes the same layer. The layer keeps the
   point's place in cm from the corner of the edge it is nearer to (to a millimetre): a neck point

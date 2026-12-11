@@ -442,6 +442,16 @@ void AttributeEditor::rebuildLayers(const Document& doc, const Result& shapes) {
         for (const QPointer<QPropertyAnimation>& slide : slides_)
             if (slide) slide->stop();  // its row is about to go
         slides_.clear();
+        // A row that has the focus would pass it on when it goes, and the dock would scroll to whatever took it:
+        // so the focus is put down first, and given to the same field of the same layer when the rows are made.
+        QString focusedRow, focusedField;
+        if (QWidget* focused = QApplication::focusWidget(); focused && layerPage_->isAncestorOf(focused)) {
+            focusedField = focused->objectName();
+            for (const QWidget* row = focused; row && row != layerPage_; row = row->parentWidget())
+                if (row->parentWidget() == layerPage_) focusedRow = row->objectName();
+            focused->clearFocus();
+        }
+        const int scrolledLayers = layerScroll_->verticalScrollBar()->value(), scrolledDock = verticalScrollBar()->value();
         while (const QLayoutItem* item = layerRows_->takeAt(0)) {
             retire(item->widget());
             delete item;
@@ -652,7 +662,7 @@ void AttributeEditor::rebuildLayers(const Document& doc, const Result& shapes) {
                     grid->addWidget(kind, line++, 1);
                 }
                 if (const Dart* dart = std::get_if<Dart>(&operation)) {
-                    grid->addWidget(new QLabel("Legs", box), line, 0);
+                    grid->addWidget(new QLabel("Shape", box), line, 0);
                     auto* legs = new QComboBox(box);
                     legs->setObjectName("dartLegs");
                     legs->addItems({"straight", "concave", "convex"});
@@ -698,6 +708,11 @@ void AttributeEditor::rebuildLayers(const Document& doc, const Result& shapes) {
         }
         layerPage_->layout()->activate();
         page_->layout()->activate();
+        layerScroll_->verticalScrollBar()->setValue(scrolledLayers);
+        verticalScrollBar()->setValue(scrolledDock);
+        if (!focusedRow.isEmpty() && !focusedField.isEmpty())
+            if (const QWidget* row = layerPage_->findChild<QWidget*>(focusedRow, Qt::FindDirectChildrenOnly))
+                if (auto* field = row->findChild<QWidget*>(focusedField)) field->setFocus();
         page_->setUpdatesEnabled(true);
     } else {
         // Same rows: only the values change, and the open fields keep what is being typed.

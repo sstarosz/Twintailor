@@ -36,6 +36,10 @@ shown in the 2D view.
 - **On the table** every dart has a dashed middle line, and the selected panel's darts have their width
   and depth written by them. The card opens when the tool adds the dart, since a dart is made to numbers,
   and again on a double-click of one of its corners.
+- **A dart's seam is drawn quietly.** A seam sewn from one place (the tip) has no notches and no dashed
+  links, and no other seam has a link to an end of the opening it closes: the dart shows what meets. The
+  rule is about the seam's shape on the table, not about the Dart layer, so a V sewn by hand is drawn
+  the same.
 
 ## Why
 

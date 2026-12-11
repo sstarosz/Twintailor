@@ -7986,6 +7986,42 @@ TEST_CASE("the Dart tool puts a dart where an edge is clicked, sewn shut, and it
     EXPECT((w.doc().get(dart()).legs == Dart::Legs::Convex), "the Attribute Editor makes its legs convex too");
 }
 
+TEST_CASE("a choice from a list in a layer leaves the layers and the dock scrolled where they were, and the list with the focus", "[qt]")
+{
+    Window w;
+    Document doc;
+    const PanelId back = doc.add(Panel{.name = "back"});
+    const OpRef<Rect> body = doc.add(back, Rect{.width = 40_cm, .height = 30_cm});
+    doc.add(back, Dart{.at = {body.top(), Expr(20.0)}});
+    doc.add(back, Dart{.at = {body.bottom(), Expr(20.0)}});
+    doc.add(back, Dart{.at = {body.left(), Expr(15.0)}});
+    const OpRef<Dart> newest = doc.add(back, Dart{.at = {body.right(), Expr(15.0)}});
+    w.window.open(std::move(doc), "darts");
+    w.window.select(back);
+    w.window.resize(1000, 420);  // so low that the dock scrolls too
+    settle(w);
+    AttributeEditor& editor = *w.window.attributes();
+    QScrollBar* bar = editor.findChild<QScrollArea*>("layerScroll")->verticalScrollBar();
+    QScrollBar* dock = editor.verticalScrollBar();
+    REQUIRE(dock->maximum() > 0);
+    dock->setValue(0);
+    const int dockScrolled = dock->value();
+    const QString row = QString("layer%1").arg(OpId(newest).value);
+    const auto list = [&] { return editor.findChild<QWidget*>(row)->findChild<QComboBox*>("dartLegs"); };
+    REQUIRE((list() != nullptr && bar->maximum() > 40));
+    // The newest dart is the layer on top: the layers are scrolled to their start.
+    bar->setValue(0);
+    const int scrolled = bar->value();
+    list()->setFocus(Qt::MouseFocusReason);
+    REQUIRE(list()->hasFocus());
+    REQUIRE((bar->value() == scrolled && dock->value() == dockScrolled));
+    emit list()->activated(2);
+    settle(w);
+    EXPECT((w.doc().get(newest).legs == Dart::Legs::Convex), "the dart's legs are convex");
+    EXPECT((bar->value() == scrolled && dock->value() == dockScrolled), "the layers are scrolled where they were, and the dock");
+    EXPECT((list()->hasFocus()), "and the list of the same layer has the focus");
+}
+
 // #134
 TEST_CASE("the Point tool adds one Point layer with no card; a double-click on the point opens its card, which sets its place in cm from either corner or as a share; a drag changes its offset",
           "[qt]")
