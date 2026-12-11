@@ -2070,7 +2070,7 @@ void TableView::paintDarts(QPainter& p) const {
             const QPointF across = (end - start) / std::max(1e-6, std::hypot((end - start).x(), (end - start).y()));
             const QString wide = QString::fromStdString(formatValue(length(dart.end - dart.start), Unit::Length));
             words(wide, end + across * (p.fontMetrics().horizontalAdvance(wide) / 2.0 + 10.0));
-            const QPointF tail = toScreen(*dart.tail), foot = toScreen(*dart.foot);
+            const QPointF tail = toScreen(*dart.tail);
             words(QString::fromStdString(formatValue(length(*dart.tail - widest), Unit::Length)), tail + across * 24.0);
             const Vec2 inward = normalized(widest - *dart.foot), onward{inward.y, -inward.x};
             // On the part of that line the dart leaves clear.
