@@ -431,7 +431,7 @@ std::optional<DartFoot> dartFootFor(const Pattern& pattern, Vec2 inside) {
     struct Under {
         Vec2 at;
         double off = 0.0;
-        bool upright = false;
+        double lean = 0.0;  // degrees between the dart's middle line and the grain, which runs along the panel's own y
     };
     std::optional<Under> best;
     for (const Edge& edge : pattern.edges) {
@@ -447,9 +447,9 @@ std::optional<DartFoot> dartFootFor(const Pattern& pattern, Vec2 inside) {
             if (const double away = length(inside - at); away < off) off = away, nearest = at;
         }
         if (line.size() < 2 || length(nearest - line.front()) < 1e-6 || length(nearest - line.back()) < 1e-6 || off < 1e-6) continue;
-        // Upright: within 15 degrees of the grain, which runs along the panel's own y.
-        const Under under{nearest, off, std::abs((inside - nearest).y) / off > std::cos(radians(15.0))};
-        if (!best || (under.upright && !best->upright) || (under.upright == best->upright && under.off < best->off)) best = under;
+        // The most upright wins; of two that lean within 5 degrees of each other, the nearer.
+        const Under under{nearest, off, degrees(std::acos(std::clamp(std::abs((inside - nearest).y) / off, 0.0, 1.0)))};
+        if (!best || under.lean < best->lean - 5.0 || (under.lean <= best->lean + 5.0 && under.off < best->off)) best = under;
     }
     if (!best) return std::nullopt;
     const std::optional<OutlinePoint> foot = nearestOnOutline(pattern, best->at);

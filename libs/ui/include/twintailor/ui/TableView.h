@@ -490,6 +490,9 @@ private:
     struct CardPlace {
         Vec2 by;           // on the table
         QPointF outward;   // on the screen
+        // Of a dart inside the panel: its own box first, then those of the panel's other darts and of their
+        // images, on the table as they were when the card opened. The card covers none of them.
+        std::vector<Bounds> clearOf{};
     };
     std::optional<CardPlace> pointCardPlace_;  // where the point was when its card opened
     DartCard* dartCard_ = nullptr;

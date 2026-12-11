@@ -10,7 +10,7 @@ namespace twintailor::session {
 
 namespace {
 
-constexpr std::array<Offered, 16> everything{{
+constexpr std::array<Offered, 17> everything{{
     {Offer::Rectangle, "Rectangle", "a width and a height", true},
     {Offer::Circle, "Circle", "a radius; a sweep below 360 makes a slice", true},
     {Offer::RingSector, "Ring sector", "for a circle skirt: inner length, sweep, depth", true},
@@ -27,6 +27,7 @@ constexpr std::array<Offered, 16> everything{{
     {Offer::SetLength, "Set length", "give one edge its own length, such as a trousers' waist and ankle", false},
     {Offer::Pleats, "Pleats", "fold cloth along a straight edge (easier with the Pleats tool)", false},
     {Offer::Crease, "Crease", "fold cloth along a line, as pressed (easier with the Crease tool)", false},
+    {Offer::Dart, "Dart", "a V into an edge, or with From edge a dart inside the panel (easier with the Dart tool, which sews it shut)", false},
 }};
 
 // What each starts as.
@@ -59,6 +60,7 @@ OpData startOf(const Document& doc, PanelId panel, Offer offer) {
     case Offer::Scale: return Scale{.x = 1.0, .y = 1.0};
     case Offer::SetLength: return SetLength{.edge = {}, .length = 20_cm};
     case Offer::Pleats: return Pleats{.edge = {}, .count = 6.0, .depth = 2_cm};
+    case Offer::Dart: return Dart{.at = {{}, 10_cm}};
     case Offer::Crease: {
         // Along the panel's latest line that is on, if it has one.
         Crease crease{};

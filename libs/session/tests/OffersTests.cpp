@@ -25,7 +25,7 @@ TEST_CASE("an empty panel is offered shapes; a panel with a shape is offered cha
     addOffered(doc, panel, Offer::Rectangle);
     bool changes = true;
     for (const Offered& offer : offersFor(doc, panel)) changes = changes && !offer.starting;
-    EXPECT((changes && offersFor(doc, panel).size() == 12), "then twelve changes, no shape");
+    EXPECT((changes && offersFor(doc, panel).size() == 13), "then thirteen changes, no shape");
 }
 
 TEST_CASE("an added shape works at once; a change that needs an edge asks for it")
@@ -104,6 +104,40 @@ TEST_CASE("a cut is along the latest line that is on, however it was drawn")
     doc.setEnabled(between, false);
     const Added second = addOffered(doc, panel, Offer::Cut);
     EXPECT((std::get<Cut>(doc.get(second.operation)).along == angled.line()), "switched off, the one before it");
+}
+
+TEST_CASE("a dart is offered for a shape, asks for its edge, and once it is chosen is a V into it")
+{
+    Document doc;
+    const PanelId panel = doc.add(Panel{.name = "back"});
+    const OpRef<Rect> rect = doc.add(panel, Rect{.width = 40_cm, .height = 30_cm});
+    const Added added = addOffered(doc, panel, Offer::Dart);
+    EXPECT((std::holds_alternative<Dart>(doc.get(added.operation)) && added.toChoose.has_value()), "it is added, and its edge is to be chosen next");
+    doc.set(added.operation, *added.toChoose, Reference(rect.top()));
+    const Result result = evaluate(doc);
+    REQUIRE(result.ok());
+    EXPECT_NEAR((result[panel].position(OpRef<Dart>(added.operation).tip()).y), 20.0, "10 cm deep, in from the top");
+}
+
+TEST_CASE("every kind of operation can be added from the list, but for a piece cut off and a line's length")
+{
+    // A new kind of operation fails here until it is offered, or named here with why it is not.
+    Document doc;
+    const PanelId other = doc.add(Panel{.name = "other"});
+    doc.add(other, Rect{.width = 10_cm, .height = 10_cm});
+    std::vector<std::size_t> kinds;
+    for (const bool empty : {true, false}) {
+        const PanelId panel = doc.add(Panel{.name = "panel"});
+        if (!empty) doc.add(panel, Rect{.width = 20_cm, .height = 20_cm});
+        for (const Offered& offered : offersFor(doc, panel)) {
+            const PanelId tried = doc.add(Panel{.name = "tried"});
+            const std::size_t kind = doc.get(addOffered(doc, tried, offered.offer).operation).index();
+            if (!std::ranges::contains(kinds, kind)) kinds.push_back(kind);
+        }
+    }
+    // An Offcut is made by Split alone, and a line's length by the Length tool on the line.
+    EXPECT((kinds.size() == std::variant_size_v<OpData> - 2), "all the others are offered");
+    EXPECT((!std::ranges::contains(kinds, OpData(Offcut{}).index()) && !std::ranges::contains(kinds, OpData(SetLineLength{}).index())), "those two are not");
 }
 
 TEST_CASE("pleats are offered for a shape, ask for their edge, and once it is chosen widen the panel")

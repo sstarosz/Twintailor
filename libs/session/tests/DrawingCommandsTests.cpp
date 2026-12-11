@@ -215,6 +215,12 @@ TEST_CASE("a dart put inside a panel is a diamond measured from the edge under i
     EXPECT_NEAR(under->fromEdge, 20.04, "that far in");
     EXPECT((dartFootFor(plain, {10.0, 45.0})->foot.edge == body.top()), "a place nearer the top from the top");
     EXPECT((dartFootFor(plain, {1.0, 20.0})->foot.edge == body.bottom()), "a place 1 cm from the side all the same from the hem: the dart stands upright, along the grain");
+    // A shoulder that slopes 14 degrees, as a shirt's: the top's right end 10 cm lower.
+    Document shirt;
+    const PanelId sloped = shirt.add(Panel{.name = "sloped"});
+    const OpRef<Rect> half = shirt.add(sloped, Rect{.width = 40_cm, .height = 50_cm});
+    shirt.add(sloped, AdjustPoint{.corner = half.topRight(), .dx = 0_cm, .dy = -10_cm});
+    EXPECT((dartFootFor(evaluate(shirt)[sloped], {20.0, 30.0})->foot.edge == half.bottom()), "under a sloping shoulder that is nearer, from the hem: the dart stands more upright on it");
 
     EXPECT((!editor.run(AddDart{back, {body.bottom(), Expr(0.25)}, 0.6}).has_value() && editor.document().operations(back).size() == 1), "0.6 cm in from the edge is refused: it needs 1 cm");
     const auto added = editor.run(AddDart{back, {under->foot.edge, Expr(under->foot.along)}, under->fromEdge});

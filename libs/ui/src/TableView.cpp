@@ -1968,11 +1968,13 @@ void TableView::openDart(const session::Outcome::DartField& what, const DartCard
     dartCardPlace_ = CardPlace{toTable(pointer_), QPointF(0, -1)};
     if (const Drawn* d = drawnOf(what.panel); d && d->pattern.contains(what.layer.start()) && d->pattern.contains(what.layer.end()) && d->pattern.contains(what.layer.tip())) {
         dartCardPlace_->by = (d->pattern.position(what.layer.start()) + d->pattern.position(what.layer.end())) * 0.5;
-        // A dart inside the panel has cloth all round it: the card goes beside its widest place, past its end.
-        const bool inside = d->pattern.contains(what.layer.tail());
-        if (inside) dartCardPlace_->by = d->pattern.position(what.layer.end());
-        const QPointF out = toScreen(dartCardPlace_->by) - toScreen(d->pattern.position(inside ? what.layer.start() : what.layer.tip()));
+        const QPointF out = toScreen(dartCardPlace_->by) - toScreen(d->pattern.position(what.layer.tip()));
         if (const double far = std::hypot(out.x(), out.y()); far > 1e-6) dartCardPlace_->outward = out / far;
+        if (d->pattern.contains(what.layer.tail())) {
+            const auto boxOf = [](Vec2 start, Vec2 tip, Vec2 end, Vec2 tail) { return *bounds(std::array{start, tip, end, tail}); };
+            dartCardPlace_->clearOf.push_back(boxOf(d->pattern.position(what.layer.start()), d->pattern.position(what.layer.tip()), d->pattern.position(what.layer.end()), d->pattern.position(what.layer.tail())));
+            for (const Drawn::DrawnDart& dart : d->darts) dartCardPlace_->clearOf.push_back(boxOf(dart.start, dart.tip, dart.end, dart.tail.value_or(dart.tip)));
+        }
     }
     dartCard_->open(what, shown);
     placeDartCard();
@@ -1981,7 +1983,28 @@ void TableView::openDart(const session::Outcome::DartField& what, const DartCard
 
 void TableView::placeDartCard() {
     if (!dartCard_->what() || !dartCard_->isVisible() || !dartCardPlace_) return;
-    placeBeside(*dartCard_, toScreen(dartCardPlace_->by), dartCardPlace_->outward);
+    const CardPlace& place = *dartCardPlace_;
+    placeBeside(*dartCard_, toScreen(place.by), place.outward);
+    // A dart inside the panel has cloth all round it, and on a mirrored panel its image beside it: the card goes
+    // on the first side of the dart where it covers no part of a dart of the panel or of an image of one.
+    if (place.clearOf.empty()) return;
+    const auto onScreen = [&](const Bounds& box) { return QRectF(toScreen(box.min), toScreen(box.max)).normalized().adjusted(-6, -6, 6, 6); };
+    const QRectF own = onScreen(place.clearOf.front());
+    const auto clear = [&] {
+        const QRectF card = dartCard_->geometry();
+        return std::ranges::none_of(place.clearOf, [&](const Bounds& box) { return card.intersects(onScreen(box)); });
+    };
+    const std::array<std::pair<QPointF, QPointF>, 4> sides{{
+        {{own.right(), own.center().y()}, {1, 0}},
+        {{own.left(), own.center().y()}, {-1, 0}},
+        {{own.center().x(), own.bottom()}, {0, 1}},
+        {{own.center().x(), own.top()}, {0, -1}},
+    }};
+    for (const auto& [anchor, outward] : sides) {
+        placeBeside(*dartCard_, anchor, outward);
+        if (clear()) return;
+    }
+    placeBeside(*dartCard_, toScreen(place.by), place.outward);
 }
 
 void TableView::paintDarts(QPainter& p) const {

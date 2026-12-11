@@ -7987,6 +7987,34 @@ TEST_CASE("the Dart tool puts a dart where an edge is clicked, sewn shut, and it
     EXPECT((w.doc().get(dart()).legs == Dart::Legs::Convex), "the Attribute Editor makes its legs convex too");
 }
 
+TEST_CASE("the card of a dart inside a mirrored panel covers neither the dart nor its image", "[qt]") {
+    Window w;
+    Document doc;
+    const PanelId back = doc.add(Panel{.name = "back"});
+    const OpRef<Rect> rect = doc.add(back, Rect{.width = 20_cm, .height = 50_cm});
+    doc.add(back, Mirror{.across = rect.left()});
+    w.window.open(std::move(doc), "shirt");
+    w.window.tick();
+    TableView* table = w.window.table();
+    DartCard& card = *table->dartCard();
+    w.window.select(back);
+    settle(w);
+    w.window.shelf()->action(Tool::Dart)->trigger();
+    click(table, table->toScreen({6.0, 20.0}));
+    settle(w);
+    REQUIRE(card.isVisible());
+    const OpRef<Dart> dart(w.doc().operations(back).back());
+    const auto at = [&](const CornerRef& corner) { return w.window.session().editor().shapes()[back].position(corner); };
+    const auto boxOf = [&](double side) {
+        QPolygonF corners;
+        for (const CornerRef& corner : {dart.start(), dart.tip(), dart.end(), dart.tail()}) corners << table->toScreen({side * at(corner).x, at(corner).y});
+        return corners.boundingRect();
+    };
+    EXPECT((boxOf(1).intersects(table->rect()) && boxOf(-1).intersects(table->rect())), "the dart and its image, across the fold at the left, are both in sight");
+    EXPECT((!QRectF(card.geometry()).intersects(boxOf(1))), "the card covers no part of the dart");
+    EXPECT((!QRectF(card.geometry()).intersects(boxOf(-1))), "nor of its image");
+}
+
 TEST_CASE("the Dart tool puts a diamond where the inside of the selected panel is clicked, sewn shut; its card sets its tail and how far in it is too; its numbers are drawn on the table; a drag of its tail makes the tail longer",
           "[qt]")
 {
@@ -8027,7 +8055,10 @@ TEST_CASE("the Dart tool puts a diamond where the inside of the selected panel i
     REQUIRE(card.isVisible());
     EXPECT((card.tailField()->isVisible() && card.tailField()->text() == "8 cm" && card.fromEdgeField()->text() == "20 cm"), "its card has its tail and how far in from the edge it is");
     EXPECT((card.widthField()->text() == "2 cm" && card.depthField()->text() == "10 cm"), "with its width and its depth");
-    EXPECT((!card.geometry().contains(table->toScreen(at(dart().tip())).toPoint()) && !card.geometry().contains(table->toScreen(at(dart().tail())).toPoint())), "the card covers neither tip of the dart");
+    {
+        const QRectF dartBox = QRectF(table->toScreen(at(dart().start())), table->toScreen(at(dart().end()))).normalized().united(QRectF(table->toScreen(at(dart().tip())), table->toScreen(at(dart().tail()))).normalized());
+        EXPECT((!QRectF(card.geometry()).intersects(dartBox)), "the card covers no part of the dart");
+    }
     card.tailField()->setText("12 cm");
     card.fromEdgeField()->setText("22 cm");
     EXPECT((asNumber(w.doc().get(dart()).tail) == 12.0 && asNumber(w.doc().get(dart()).fromEdge) == 22.0), "what is typed is taken at once");

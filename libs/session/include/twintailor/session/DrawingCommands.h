@@ -120,9 +120,10 @@ struct AddDart {
 using LineEnd = std::variant<CornerRef, EdgePoint, Vec2>;
 
 // Where a dart inside a panel, clicked at `inside` (in the panel's own coordinates), is measured from: its foot,
-// the place of an edge square under it, and how far in it is from there. The edge is the nearest one the dart
-// stands upright on, along the cloth's grain, or the nearest of all where there is none. Nothing for a place the
-// outline has no edge square under.
+// the place of an edge square under it, and how far in it is from there. The edge is the one the dart stands
+// most upright on, along the cloth's grain (a hem before a sloping shoulder, a shoulder before a side seam); of
+// two it stands as upright on, within 5 degrees, the nearer. Nothing for a place the outline has no edge square
+// under.
 struct DartFoot {
     OutlinePoint foot;
     double fromEdge = 0.0;  // cm
