@@ -106,6 +106,15 @@ template <class Visit> std::string_view describe(Crease& op, Visit visit) {
     return "Crease";
 }
 
+template <class Visit> std::string_view describe(Dart& op, Visit visit) {
+    if (op.measured == AddPoint::Measured::Share) visit("Position", op.at.along, Limits::strictlyBetween(0.0, 1.0), Unit::Fraction);
+    else visit(op.measured == AddPoint::Measured::FromStart ? "From the start" : "From the end", op.at.along, Limits::moreThan(0.0), Unit::Length);
+    visit("Width", op.width, Limits::moreThan(0.0), Unit::Length);
+    visit("Depth", op.depth, Limits::moreThan(0.0), Unit::Length);
+    visit("Bow", op.bow, Limits::between(0.0, 1000.0), Unit::Length);
+    return "Dart";
+}
+
 // One overload per operation type again: each reference it holds, in the
 // order the window shows them. `visit(label, reference)` is called per slot.
 // A copy of a panel follows this list too (remapReferences).
@@ -130,6 +139,7 @@ template <class Visit> void describeReferences(SetLength& op, Visit visit) { vis
 template <class Visit> void describeReferences(SetLineLength& op, Visit visit) { visit("Line", op.line); }
 template <class Visit> void describeReferences(Pleats& op, Visit visit) { visit("Edge", op.edge); }
 template <class Visit> void describeReferences(Crease& op, Visit visit) { visit("Line", op.line); }
+template <class Visit> void describeReferences(Dart& op, Visit visit) { visit("Edge", op.at.edge); }
 
 // What each operation type calls the edges and corners it creates, in the
 // order of its Edge and Corner enums.
@@ -141,6 +151,7 @@ std::string_view edgeRoleName(const OpData& operation, uint16_t role) {
     if (std::holds_alternative<RingSector>(operation) && role < ring.size()) return ring[role];
     if (std::holds_alternative<Circle>(operation) && role < circle.size()) return circle[role];
     if (std::holds_alternative<Cut>(operation)) return "cut edge";
+    if (std::holds_alternative<Dart>(operation)) return role == std::to_underlying(Dart::Edge::FirstLeg) ? "first leg of the dart" : "second leg of the dart";
     return "edge";
 }
 
@@ -152,6 +163,8 @@ std::string_view cornerRoleName(const OpData& operation, uint16_t role) {
     static constexpr auto circle = std::to_array<std::string_view>({"start corner", "end corner", "centre"});
     static constexpr auto cut = std::to_array<std::string_view>({"cut start corner", "cut end corner"});
     static constexpr auto line = std::to_array<std::string_view>({"line start", "line end"});
+    static constexpr auto dart = std::to_array<std::string_view>({"start of the dart", "tip of the dart", "end of the dart"});
+    if (std::holds_alternative<Dart>(operation) && role < dart.size()) return dart[role];
     if (std::holds_alternative<Rect>(operation) && role < rect.size()) return rect[role];
     if (std::holds_alternative<RingSector>(operation) && role < ring.size()) return ring[role];
     if (std::holds_alternative<Circle>(operation) && role < circle.size()) return circle[role];
@@ -178,6 +191,7 @@ std::string viaWords(const std::vector<OpId>& via, const Document& doc) {
         const OpData& passed = doc.get(op);
         if (std::holds_alternative<Cut>(passed)) words += "far part of ";
         else if (std::holds_alternative<AddPoint>(passed)) words += "part after the point of ";
+        else if (std::holds_alternative<Dart>(passed)) words += "part after the dart of ";
         else words += "mirrored ";
     }
     return words;

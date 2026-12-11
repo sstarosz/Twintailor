@@ -115,6 +115,17 @@ Problem addPoint(Pattern& pattern, const EdgeRef& edge, double along, const Corn
 
 // The corners (indices in pattern.vertices) on the whole straight side that an edge is part of: the
 // line a mirror across the edge folds along. Empty if the edge is absent, curved or has no length.
+// A dart into an edge: the part of it between `from` and `to` (how far along it, as addPoint's) is
+// taken out, and two legs go from its ends to a tip `depth` in from the middle between them, square
+// to the line between them. Each leg is an arc that rises `bulge` over its straight line, to the
+// right of the way it is walked: above 0 into the dart, below 0 into the cloth. The part of the edge
+// before the dart keeps its name, the part after it is `after`.
+struct DartNames {
+    CornerRef start, tip, end;
+    EdgeRef firstLeg, secondLeg, after;
+};
+Problem dart(Pattern& pattern, const EdgeRef& edge, double from, double to, double depth, double bulge, const DartNames& names);
+
 std::vector<std::size_t> cornersOfSide(const Pattern& pattern, const EdgeRef& edge);
 
 // Reflects the outline across the straight side that one of its edges is part

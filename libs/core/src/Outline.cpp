@@ -217,6 +217,36 @@ Problem addPoint(Pattern& pattern, const EdgeRef& edge, double along, const Corn
     return std::nullopt;
 }
 
+Problem dart(Pattern& pattern, const EdgeRef& edge, double from, double to, double depth, double bulge, const DartNames& names) {
+    const auto found = std::ranges::find(pattern.edges, edge, &Edge::name);
+    if (found == pattern.edges.end()) return "the edge to put a dart in does not exist; an earlier operation may have removed it";
+    const auto index = static_cast<std::size_t>(found - pattern.edges.begin());
+    const std::size_t corners = pattern.vertices.size();
+    const uint32_t start = splitAt(pattern, Place{index, from}, names.start);
+    // What is left after the first corner is a piece of its own: the second is as far along that.
+    const uint32_t end = pattern.vertices.size() == corners ? start : splitAt(pattern, Place{index + 1, (to - from) / (1.0 - from)}, names.end);
+    if (pattern.vertices.size() != corners + 2) return "the dart would start or end on a corner that is already there; put it further along the edge, or make it narrower";
+
+    const Vec2 a = pattern.vertices[start].position, b = pattern.vertices[end].position;
+    if (length(b - a) < tolerance) return "the dart has no width; make it wider";
+    // The outline runs counter-clockwise: the cloth is on the left of the edge.
+    const Vec2 tip = (a + b) * 0.5 + leftOf(normalized(b - a)) * depth;
+    if (!encloses(pattern, tip)) return "the tip of the dart would be outside the panel; make the dart less deep";
+    const auto tipIndex = static_cast<uint32_t>(pattern.vertices.size());
+    pattern.vertices.push_back({names.tip, tip});
+
+    Edge first{.name = names.firstLeg, .start = start, .end = tipIndex};
+    Edge second{.name = names.secondLeg, .start = tipIndex, .end = end};
+    if (std::abs(bulge) > tolerance) {
+        first.arc = arcFromBulge(a, tip, bulge);
+        second.arc = arcFromBulge(tip, b, bulge);
+    }
+    pattern.edges[index + 1] = first;  // the opening, between the two corners
+    pattern.edges[index + 2].name = names.after;
+    pattern.edges.insert(pattern.edges.begin() + static_cast<std::ptrdiff_t>(index) + 2, second);
+    return std::nullopt;
+}
+
 void followCorners(Pattern& pattern) {
     // In the order they were made: a point may hang on an earlier one.
     for (InnerPoint& point : pattern.points)
