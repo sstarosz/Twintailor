@@ -142,6 +142,7 @@ signals:
     void cutSideChosen(twintailor::OpId layer, twintailor::Cut::Side side);
     void pointMeasureChosen(twintailor::OpId layer, twintailor::AddPoint::Measured measured);
     void pleatKindChosen(twintailor::OpId layer, twintailor::Pleats::Kind kind);
+    void dartLegsChosen(twintailor::OpId layer, twintailor::Dart::Legs legs);
     void lengthKeepingChosen(twintailor::OpId layer, twintailor::SetLength::Keeping keeping);
     void mirrorLastChanged(twintailor::OpId layer, bool last);
     void instanceMirroredChanged(twintailor::OpId layer, bool mirrored);

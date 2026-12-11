@@ -78,6 +78,7 @@ void draw(Icon which, Pen& d) {
         break;
     }
     case Icon::Point: d.line({3, 16}, {21, 16}); d.dot({12, 16}, 3); d.line({12, 4}, {12, 10}); d.line({9, 7}, {15, 7}); break;
+    case Icon::Dart: d.lines({{3, 6}, {9, 6}, {12, 20}, {15, 6}, {21, 6}}); d.dashed({12, 6}, {12, 16}); break;
     case Icon::Curve: {
         QPainterPath curve;
         curve.moveTo(4, 18);

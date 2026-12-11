@@ -77,6 +77,7 @@ class QPainter;
 #include "twintailor/session/TableSeams.h"
 #include "twintailor/session/Tools.h"
 #include "twintailor/ui/PleatsCard.h"
+#include "twintailor/ui/DartCard.h"
 #include "twintailor/ui/PointCard.h"
 
 namespace twintailor {
@@ -217,6 +218,11 @@ public:
     // card's signals; a click elsewhere on the table keeps what was set.
     void openPoint(const session::Outcome::PointField& what, PointCard::Shown shown);
     PointCard* pointCard() const { return pointCard_; }
+    // A dart just added, or one whose corner is double-clicked, is asked for its numbers and its kind of
+    // legs, in a card (see DartCard) beside its opening, which stays where it opened. The window answers
+    // the card's signals; a click elsewhere on the table keeps the dart.
+    void openDart(const session::Outcome::DartField& what, const DartCard::Shown& shown);
+    DartCard* dartCard() const { return dartCard_; }
     // The point whose card is open, for the table to mark: its corner ringed, and how its place is
     // measured drawn inside the panel, an arrow from the corner it is measured from to its place on
     // the edge with the number beside it, and a dashed line from there to the point where it is moved.
@@ -302,6 +308,12 @@ private:
         // Its edges' lengths, each with the formula that sets it, if one does, and the parameters that read it.
         std::vector<session::EdgeLength> lengths;
         std::vector<session::LineLength> lineLengths;  // and those of its lines
+        // Its darts and their images, in table coordinates: the two ends of the opening and the tip.
+        struct DrawnDart {
+            Vec2 start, tip, end;
+            friend bool operator==(const DrawnDart&, const DrawnDart&) = default;
+        };
+        std::vector<DrawnDart> darts;
         friend bool operator==(const Drawn&, const Drawn&) = default;
     };
 
@@ -478,6 +490,8 @@ private:
         QPointF outward;   // on the screen
     };
     std::optional<CardPlace> pointCardPlace_;  // where the point was when its card opened
+    DartCard* dartCard_ = nullptr;
+    std::optional<CardPlace> dartCardPlace_;   // where the middle of the dart's opening was when its card opened
     std::optional<PointMeasure> pointMeasure_;
     std::optional<session::Outcome::NameField> naming_;  // the length being asked a name for, while its bar is open
     std::optional<session::Outcome::LengthField> typing_;  // the length being typed, while the bar is open
@@ -503,6 +517,10 @@ private:
     void placeNameCard();  // under the label of the edge being named
     void placePleatsCard();  // beside the edge being pleated, away from its panel
     void placePointCard();   // beside where the point was when its card opened, away from its panel
+    void placeDartCard();    // beside where the dart's opening was when its card opened, away from its panel
+    // Each dart's middle line, dashed from its opening to its tip; on the selected panel also how wide
+    // and how deep it is.
+    void paintDarts(QPainter& painter) const;
     // A card put by `anchor` on the screen, a step `outward` from it, inside the table.
     void placeBeside(QWidget& card, QPointF anchor, QPointF outward);
     std::optional<PanelId> selected_;

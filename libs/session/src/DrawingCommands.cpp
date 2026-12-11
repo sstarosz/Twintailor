@@ -203,7 +203,7 @@ std::vector<std::vector<SeamStretch>> inPieces(const std::vector<SeamStretch>& s
 // Divides one seam where `divisions` say: it becomes as many seams as there are parts between them, which sew
 // together what the one seam sewed. The first keeps the seam's place in the document. A division that falls at the
 // start or the end of either side divides nothing.
-void divideAt(Document& doc, SeamId id, const Seam& seam, const std::array<std::optional<WalkedSide>, 2>& walks, std::vector<Division> divisions) {
+void divideAt(Document& doc, SeamId id, const Seam& seam, const std::array<const WalkedSide*, 2>& walks, std::vector<Division> divisions) {
     std::ranges::sort(divisions, {}, &Division::share);
     std::vector<Division> merged;
     for (const Division& division : divisions) {
@@ -218,8 +218,11 @@ void divideAt(Document& doc, SeamId id, const Seam& seam, const std::array<std::
     std::array<std::vector<Spot>, 2> cuts;
     for (const Division& division : merged) {
         std::array<std::optional<Spot>, 2> here;
-        for (std::size_t s = 0; s < 2; ++s)
-            here[s] = division.corner[s] ? std::optional(Spot{division.corner[s]->stretch, division.corner[s]}) : spotAt(*walks[s], division.share);
+        for (std::size_t s = 0; s < 2; ++s) {
+            const std::optional<Division::Place>& corner = division.corner[s];
+            if (corner) here[s] = Spot{corner->stretch, corner};
+            else here[s] = spotAt(*walks[s], division.share);
+        }
         if (!here[0] || !here[1]) continue;
         for (std::size_t s = 0; s < 2; ++s) cuts[s].push_back(*here[s]);
     }
@@ -279,7 +282,7 @@ void divideSeamsAtNewCorners(Document& doc, const Result& before, const Result& 
             divisions[0].corner[0] = divisions[1].corner[0];
             divisions.pop_back();
         }
-        divideAt(doc, id, seam, walks, std::move(divisions));
+        divideAt(doc, id, seam, {&*walks[0], &*walks[1]}, std::move(divisions));
     }
 }
 
@@ -326,7 +329,7 @@ void divideSeamsAtDart(Document& doc, const Result& before, const Result& after,
                     if (part.stretch <= stretch) done += part.length;
                 divisions.push_back(Division{.share = done / walks[s]->length});
             }
-        divideAt(doc, id, seam, walks, std::move(divisions));
+        divideAt(doc, id, seam, {&*walks[0], &*walks[1]}, std::move(divisions));
     }
 }
 

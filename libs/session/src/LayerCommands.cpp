@@ -1,6 +1,8 @@
 #include "twintailor/session/LayerCommands.h"
 
 #include <algorithm>
+#include <cmath>
+#include <optional>
 
 #include "Offering.h"
 #include "twintailor/core/Document.h"
@@ -79,6 +81,10 @@ std::expected<Nothing, std::string> SetPleatKind::apply(Document& doc, const Res
 
 std::expected<Nothing, std::string> SetDartLegs::apply(Document& doc, const Result&) const {
     doc.set(layer, &Dart::legs, legs);
+    const Dart& dart = doc.get(layer);
+    const std::optional<double> width = asNumber(dart.width), depth = asNumber(dart.depth), bow = asNumber(dart.bow);
+    if (legs == Dart::Legs::Concave && width && depth && bow)
+        if (const double most = std::floor(Dart::mostConcave(*width, *depth) * 100.0) / 100.0; *bow > most) doc.set(layer, &Dart::bow, Expr(most));
     return Nothing{};
 }
 

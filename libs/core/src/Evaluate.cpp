@@ -674,6 +674,10 @@ private:
                                   std::max(0.0, 2.0 * std::min(middle, length - middle))));
             return;
         }
+        if (const double most = Dart::mostConcave(value[1], value[2]); dart.legs == Dart::Legs::Concave && value[3] > most + 1e-9) {
+            error(op, std::format("concave legs that bow {:g} cm would cross each other before the tip: make the bow {:.2f} cm or less, or the dart wider", value[3], std::floor(most * 100.0) / 100.0));
+            return;
+        }
         const double bow = dart.legs == Dart::Legs::Straight ? 0.0 : dart.legs == Dart::Legs::Concave ? value[3] : -value[3];
         const OpRef<Dart> names(op);
         const Edge& edge = pattern.edge(dart.at.edge);

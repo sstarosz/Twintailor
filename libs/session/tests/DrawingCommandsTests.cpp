@@ -171,6 +171,10 @@ TEST_CASE("a dart added 9 cm along a waist sewn to a band is 2 cm wide and 10 cm
 
     REQUIRE(editor.run(SetDartLegs{dart, Dart::Legs::Convex}));
     EXPECT((editor.document().get(dart).legs == Dart::Legs::Convex && editor.shapes()[seams[2]].lengthA > std::hypot(1.0, 10.0)), "made convex, its legs are longer, and still sewn");
+    REQUIRE(editor.run(SetField{OperationField{dart, FieldId{3}}, Expr(0.4_cm)}));
+    REQUIRE(editor.run(SetDartLegs{dart, Dart::Legs::Concave}));
+    EXPECT((asNumber(editor.document().get(dart).bow) == 0.25 && editor.shapes().ok()), "made concave with a bow of 0.4 cm, its bow is 0.25 cm: the most its legs can bow without crossing");
+    EXPECT((editor.undo() && editor.undo()), "(taken back)");
     EXPECT((editor.undo() && editor.undo() && editor.document().seams().size() == 1 && editor.document().get(waist) == doc.get(waist) && editor.document().operations(back).size() == 1),
            "one undo takes the dart, its seam and the division of the waist seam back");
 }

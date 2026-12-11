@@ -352,6 +352,7 @@ Icon iconOf(const OpData& op) {
         else if constexpr (std::is_same_v<T, SetLength> || std::is_same_v<T, SetLineLength>) return Icon::Lengths;  // an edge with its ends marked
         else if constexpr (std::is_same_v<T, Pleats>) return Icon::Pleats;
         else if constexpr (std::is_same_v<T, Crease>) return Icon::Crease;
+        else if constexpr (std::is_same_v<T, Dart>) return Icon::Dart;
         else {
             // Every layer names its icon: a new kind of layer stops the build here until it has one.
             static_assert(std::is_same_v<T, AdjustPoint>, "give this kind of layer an icon");
@@ -649,6 +650,19 @@ void AttributeEditor::rebuildLayers(const Document& doc, const Result& shapes) {
                                      "An inverted box pleat is two laid towards each other: the box lies behind, the wide cloth in front.");
                     connect(kind, &QComboBox::activated, this, [this, op](int chosen) { chooseFromDocument(); emit pleatKindChosen(op, static_cast<Pleats::Kind>(chosen)); });
                     grid->addWidget(kind, line++, 1);
+                }
+                if (const Dart* dart = std::get_if<Dart>(&operation)) {
+                    grid->addWidget(new QLabel("Legs", box), line, 0);
+                    auto* legs = new QComboBox(box);
+                    legs->setObjectName("dartLegs");
+                    legs->addItems({"straight", "concave", "convex"});
+                    legs->setCurrentIndex(static_cast<int>(dart->legs));
+                    takeWheelOnlyWithFocus(*legs);
+                    fitItsPlace(*legs);
+                    legs->setToolTip("Concave legs bow into the dart, and take less cloth between the edge and the tip.\n"
+                                     "Convex legs bow out of it, and take more. Bow says how far.");
+                    connect(legs, &QComboBox::activated, this, [this, op](int chosen) { chooseFromDocument(); emit dartLegsChosen(op, static_cast<Dart::Legs>(chosen)); });
+                    grid->addWidget(legs, line++, 1);
                 }
                 if (const Mirror* mirror = std::get_if<Mirror>(&operation)) {
                     auto* last = new QCheckBox("Applied last", box);

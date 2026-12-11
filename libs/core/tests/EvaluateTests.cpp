@@ -714,7 +714,7 @@ TEST_CASE("the legs of a concave dart bow into the dart and those of a convex on
     Document doc;
     const PanelId panel = doc.add(Panel{.name = "back"});
     const OpRef<Rect> rect = doc.add(panel, Rect{.width = 40_cm, .height = 30_cm});
-    const OpRef<Dart> dart = doc.add(panel, Dart{.at = {rect.top(), 20_cm}, .width = 4_cm, .depth = 12_cm, .bow = 0.5_cm});
+    const OpRef<Dart> dart = doc.add(panel, Dart{.at = {rect.top(), 20_cm}, .width = 4_cm, .depth = 12_cm, .bow = 0.4_cm});
     // How far the middle of the first leg is from the dart's middle line, at x = 20.
     const auto out = [&] {
         const Result result = evaluate(doc);
@@ -729,12 +729,23 @@ TEST_CASE("the legs of a concave dart bow into the dart and those of a convex on
     EXPECT_NEAR(straight, 1.0, "a straight leg is 1 cm from the middle line halfway down: half of half the width");
     EXPECT((!evaluate(doc)[panel].edge(dart.firstLeg()).arc), "and is a straight edge, whatever its bow says");
     doc.set(dart, &Dart::legs, Dart::Legs::Concave);
-    EXPECT((out() < straight - 0.45 && out() > straight - 0.55), "a concave leg is 0.5 cm nearer the middle line there: less cloth is taken");
+    EXPECT((out() < straight - 0.35 && out() > straight - 0.45), "a concave leg is 0.4 cm nearer the middle line there: less cloth is taken");
     EXPECT_NEAR(legs().first, legs().second, "its two legs are the same length");
     doc.set(dart, &Dart::legs, Dart::Legs::Convex);
-    EXPECT((out() > straight + 0.45 && out() < straight + 0.55), "a convex leg is 0.5 cm further from it: more cloth is taken");
+    EXPECT((out() > straight + 0.35 && out() < straight + 0.45), "a convex leg is 0.4 cm further from it: more cloth is taken");
     EXPECT_NEAR(legs().first, legs().second, "its two legs are the same length");
     EXPECT((legs().first > std::hypot(2.0, 12.0)), "and longer than straight ones");
+
+    // Concave legs bowed too far would cross each other before the tip: 4 cm wide and 12 cm deep, they can bow 0.5 cm.
+    EXPECT_NEAR(Dart::mostConcave(4.0, 12.0), std::hypot(2.0, 12.0) / 2.0 * std::tan(std::atan2(2.0, 12.0) / 2.0), "the most a concave leg can bow is where the legs meet along the middle line at the tip");
+    doc.set(dart, &Dart::bow, Expr(0.6_cm));
+    EXPECT((evaluate(doc).ok()), "convex legs bow as far as is asked");
+    doc.set(dart, &Dart::legs, Dart::Legs::Concave);
+    const Result crossed = evaluate(doc);
+    const bool said = std::ranges::any_of(crossed.errors, [](const Error& error) { return error.message.find("would cross each other before the tip") != std::string::npos && error.message.find("0.50 cm or less") != std::string::npos; });
+    EXPECT((crossed.failed(dart.id) && said), "concave legs that bow 0.6 cm would cross each other before the tip: a problem that says 0.50 cm or less");
+    doc.set(dart, &Dart::bow, Expr(0.5_cm));
+    EXPECT((evaluate(doc).ok()), "0.5 cm is none");
 }
 
 TEST_CASE("a dart that does not fit on its edge, or whose tip would be outside the panel, is a problem that says what to do; on a curved waist and on a mirrored half it is made as on a straight one")

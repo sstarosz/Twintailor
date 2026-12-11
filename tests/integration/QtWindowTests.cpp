@@ -7865,6 +7865,127 @@ TEST_CASE("the Pleats tool pleats the edge clicked; its card on the table sets t
     EXPECT((w.doc().get(OpRef<Pleats>(w.doc().operations(front).back())).kind == Pleats::Kind::Box), "the Attribute Editor makes them box pleats too");
 }
 
+// #100
+TEST_CASE("the Dart tool puts a dart where an edge is clicked, sewn shut, and its card sets how wide and deep it is and its kind of legs; its numbers are drawn on the table; a drag of its tip moves it",
+          "[qt]")
+{
+    Window w;
+    Document doc;
+    const PanelId back = doc.add(Panel{.name = "back"});
+    const OpRef<Rect> rect = doc.add(back, Rect{.width = 40_cm, .height = 30_cm});
+    w.window.open(std::move(doc), "skirt");
+    w.window.tick();
+    TableView* table = w.window.table();
+    DartCard& card = *table->dartCard();
+    const auto darts = [&] {
+        std::size_t n = 0;
+        for (const OpId op : w.doc().operations(back)) n += std::holds_alternative<Dart>(w.doc().get(op));
+        return n;
+    };
+    const auto dart = [&] { return OpRef<Dart>(w.doc().operations(back).back()); };
+    const auto at = [&](const CornerRef& corner) { return w.window.session().editor().shapes()[back].position(corner); };
+    const auto dartOnTop = [&](double x) {
+        w.window.shelf()->action(Tool::Dart)->trigger();
+        click(table, table->toScreen({x, 30.0}));
+        settle(w);
+    };
+    const auto key = [&](Qt::Key which) {
+        QKeyEvent pressed(QEvent::KeyPress, which, Qt::NoModifier);
+        QApplication::sendEvent(card.widthField(), &pressed);
+    };
+    // How much of the table is drawn in the colour of the numbers that are set on it.
+    const auto written = [&] {
+        const QImage picture = table->grab().toImage();
+        int drawn = 0;
+        for (int y = 0; y < picture.height(); ++y)
+            for (int x = 0; x < picture.width(); ++x) drawn += picture.pixelColor(x, y) == theme::formula ? 1 : 0;
+        return drawn;
+    };
+
+    w.window.select(back);
+    EXPECT((written() == 0), "a panel with no dart has no dart's numbers on it");
+    // The top runs from the right corner to the left: x = 31 is 9 cm along it.
+    dartOnTop(31.0);
+    REQUIRE(card.what().has_value());
+    EXPECT((darts() == 1 && card.isVisible() && w.window.shelf()->tool() == Tool::Select), "a click on the waist puts a dart there, and its card opens");
+    EXPECT((w.doc().get(dart()).measured == AddPoint::Measured::FromStart && asNumber(w.doc().get(dart()).at.along) == 9.0), "9 cm from the corner it is nearer to");
+    EXPECT((card.widthField()->text() == "2 cm" && card.depthField()->text() == "10 cm" && card.legsButton(Dart::Legs::Straight)->isChecked() && !card.bowField()->isEnabled()),
+           "2 cm wide and 10 cm deep with straight legs, which have no bow to set");
+    EXPECT((w.doc().seams().size() == 1), "its legs are sewn to each other");
+    EXPECT((written() > 0), "how wide and how deep it is are written on the table");
+    for (QWidget* part : card.findChildren<QLabel*>()) {
+        if (part->isHidden()) continue;
+        const QPointF inside = part->rect().center();
+        send(part, QEvent::MouseButtonPress, inside, Qt::LeftButton, Qt::LeftButton, {});
+        send(part, QEvent::MouseButtonRelease, inside, Qt::LeftButton, Qt::NoButton, {});
+    }
+    EXPECT((card.isVisible() && w.window.selectedPanels() == std::vector<PanelId>{back}), "a click on the card's words leaves it open, and the panel chosen");
+
+    // A skirt's back waist dart: 2.5 cm wide and 12 cm long.
+    table->grab();
+    const QPoint opened = card.pos();
+    card.widthField()->setText("2.5 cm");
+    card.depthField()->setText("12 cm");
+    EXPECT_NEAR(at(dart().tip()).y, 18.0, "the dart changes as it is typed: its tip is 12 cm under the waist");
+    EXPECT_NEAR(length(at(dart().end()) - at(dart().start())), 2.5, "and it is 2.5 cm wide");
+    table->grab();
+    EXPECT((card.pos() == opened), "the card stays where it opened while the dart changes under it");
+    clickOn(card.legsButton(Dart::Legs::Convex));
+    EXPECT((w.doc().get(dart()).legs == Dart::Legs::Convex && card.legsButton(Dart::Legs::Convex)->isChecked() && card.bowField()->isEnabled()), "Convex makes its legs convex, and their bow can be set");
+    card.bowField()->setText("0.5 cm");
+    EXPECT((asNumber(w.doc().get(dart()).bow) == 0.5 && w.window.session().editor().shapes().ok()), "0.5 cm");
+    clickOn(card.legsButton(Dart::Legs::Concave));
+    EXPECT((w.doc().get(dart()).legs == Dart::Legs::Concave && w.window.session().editor().shapes().ok()), "and Concave concave");
+    EXPECT((card.bowField()->text() == "0.31 cm" && card.problem().isEmpty()), "whose bow is made 0.31 cm, the most they can bow without crossing, and shown");
+
+    card.depthField()->setText("40 cm");
+    EXPECT((card.problem().contains("less deep") && asNumber(w.doc().get(dart()).depth) == 12.0), "40 cm deep in a panel 30 cm tall is refused, and the card says to make it less deep");
+    key(Qt::Key_Return);
+    EXPECT((card.isVisible()), "Enter waits while that is said");
+    card.depthField()->setText("12 cm");
+    key(Qt::Key_Return);
+    EXPECT((!card.isVisible() && darts() == 1), "Enter keeps the dart");
+    w.window.shelf()->undo()->trigger();
+    settle(w);
+    EXPECT((darts() == 0 && w.doc().seams().empty()), "one undo takes the dart, its numbers and its seam back");
+
+    dartOnTop(20.0);
+    REQUIRE(card.isVisible());
+    key(Qt::Key_Escape);
+    EXPECT((!card.isVisible() && darts() == 0 && w.doc().seams().empty() && !w.window.session().editor().canRedo()), "Esc takes a dart just added back, with nothing left to redo");
+
+    dartOnTop(31.0);
+    click(table, table->toScreen({90, 90}));
+    EXPECT((!card.isVisible() && darts() == 1), "a click elsewhere on the table keeps the dart");
+    w.window.select(back);
+    settle(w);
+
+    // Its tip dragged 3 cm left and 2 cm down: the dart goes along the waist and gets deeper.
+    drag(table, table->toScreen(at(dart().tip())), table->toScreen(at(dart().tip()) + Vec2{-3.0, -2.0}));
+    settle(w);
+    EXPECT((darts() == 1 && w.doc().operations(back).size() == 2), "a drag of the tip adds no layer");
+    EXPECT_NEAR(*asNumber(w.doc().get(dart()).depth), 12.0, "the dart is 2 cm deeper");
+    EXPECT_NEAR(*asNumber(w.doc().get(dart()).at.along), 12.0, "and 3 cm further along the waist");
+
+    const QPointF tip = table->toScreen(at(dart().tip()));
+    click(table, tip);
+    send(table, QEvent::MouseButtonDblClick, tip, Qt::LeftButton, Qt::LeftButton, {});
+    send(table, QEvent::MouseButtonRelease, tip, Qt::LeftButton, Qt::NoButton, {});
+    settle(w);
+    EXPECT((card.isVisible() && card.depthField()->text() == "12 cm"), "a double-click on its tip opens the card again, with its numbers");
+    card.widthField()->setText("3 cm");
+    key(Qt::Key_Escape);
+    EXPECT((!card.isVisible() && asNumber(w.doc().get(dart()).width) == 2.0 && darts() == 1), "Esc takes what was typed back, and the dart stays");
+
+    AttributeEditor& editor = *w.window.attributes();
+    w.window.select(back);
+    editor.openLayer(w.doc().operations(back).back());
+    auto* legs = editor.findChild<QComboBox*>("dartLegs");
+    REQUIRE(legs != nullptr);
+    emit legs->activated(2);
+    EXPECT((w.doc().get(dart()).legs == Dart::Legs::Convex), "the Attribute Editor makes its legs convex too");
+}
+
 // #134
 TEST_CASE("the Point tool adds one Point layer with no card; a double-click on the point opens its card, which sets its place in cm from either corner or as a share; a drag changes its offset",
           "[qt]")

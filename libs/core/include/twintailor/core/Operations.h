@@ -8,6 +8,7 @@
 //   Curve, Bezier, Line, LineBetween, Cut, Mirror, AdjustPoint, AddPoint, Scale, SetLength, SetLineLength, Pleats, Crease
 // Offcut is a starting operation too: the piece a cut in another panel removes.
 
+#include <cmath>
 #include <concepts>
 #include <cstdint>
 #include <utility>
@@ -467,7 +468,14 @@ struct Dart {
     Expr width = 2_cm;
     Expr depth = 10_cm;
     Legs legs = Legs::Straight;
-    Expr bow = 0.3_cm;  // how far the middle of a concave or convex leg is from the straight line; a straight leg has none
+    Expr bow = 0.2_cm;  // how far the middle of a concave or convex leg is from the straight line; a straight leg has none
+
+    // The most a concave leg of a dart so wide and so deep can bow: bowed more, the two legs would cross
+    // each other before the tip. They meet there along the dart's middle line.
+    static double mostConcave(double width, double depth) {
+        const double leg = std::hypot(width / 2.0, depth);
+        return leg / 2.0 * std::tan(std::atan2(width / 2.0, depth) / 2.0);
+    }
 
     enum class Corner : uint16_t { Start, Tip, End };
     enum class Edge : uint16_t { FirstLeg, SecondLeg };

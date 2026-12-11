@@ -245,6 +245,8 @@ private:
     void setPleats(FieldId id, const QString& text);
     void setPleatKind(Pleats::Kind kind);
     void setPoint(FieldId id, const QString& text);
+    void setDart(FieldId id, const QString& text);
+    void setDartLegs(Dart::Legs legs);
     void setPointMeasure(AddPoint::Measured measured);
     bool gesturing_ = false;                       // a gesture is being handled: the bar may be reopened on something else
     // A bar or a card on the table goes when what it sets was undone or removed, or something else was done.
