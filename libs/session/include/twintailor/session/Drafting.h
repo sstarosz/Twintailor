@@ -173,9 +173,17 @@ struct AddPointOn {
     PanelId panel;
     OutlinePoint at;
 };
+// A click on an edge with the Dart tool: a dart goes there (AddDart), its legs sewn, in the typing
+// edit (typingIn), and the outcome asks for its width, its depth and its legs (setDart): changing
+// them there, then commitTyping, is one undo step with the dart.
+struct AddDartOn {
+    PanelId panel;
+    OutlinePoint at;
+};
 // A double-click on a corner that a Point layer made: the outcome asks for the point's place in cm
-// or as a share, and how far it is moved from there (setPoint). Changing them in the typing edit
-// (typingIn), then commitTyping, is one undo step. Any other corner has nothing to ask for.
+// or as a share, and how far it is moved from there (setPoint). On a corner of a dart it asks for the
+// dart's numbers (setDart). Changing them in the typing edit (typingIn), then commitTyping, is one
+// undo step. Any other corner has nothing to ask for.
 struct EditPoint {
     PanelId panel;
     CornerRef corner;
@@ -334,7 +342,7 @@ struct PlaceAgain {
 struct CancelDrag {};
 
 using Gesture = std::variant<SelectPanel, MovePanel, MoveCorner, MoveHandle, DrawRect, DrawCircle, PlaceRing, BendEdge, BendLineAt, MoveLineBend,
-                             DrawLine, EditLineLength, FoldAt, CutAway, SplitAt, MirrorAcross, PleatEdge, NameLength, EditLength, UseShapeLength, RotatePanel, SelectCorners, SewEdges, Sew, AddPointOn, EditPoint,
+                             DrawLine, EditLineLength, FoldAt, CutAway, SplitAt, MirrorAcross, PleatEdge, NameLength, EditLength, UseShapeLength, RotatePanel, SelectCorners, SewEdges, Sew, AddPointOn, AddDartOn, EditPoint,
                              ScalePanel, MoveInSpace, TurnInSpace, AddBeside, DeletePanel, DeleteSelection, CopySelection, DuplicateSelection, PastePanel, SelectPanels,
                              SewAsSource, SelectEdges, SelectSeams, ChooseMode, MeasureAt, PlaceAgain, CancelDrag>;
 
@@ -384,6 +392,14 @@ struct Outcome {
         FieldId moveY;
     };
     std::optional<PointField> setPoint{};
+    struct DartField {          // AddDartOn, EditPoint: the dart that was added or chosen, for the window to ask for its numbers
+        OpRef<Dart> layer;
+        PanelId panel;          // the panel it is in, where the window shows it
+        FieldId width;          // the layer's fields for how wide it is at the edge, how deep,
+        FieldId depth;
+        FieldId bow;            // and how far concave or convex legs bow
+    };
+    std::optional<DartField> setDart{};
 };
 
 class Drafting {
@@ -454,6 +470,7 @@ private:
     Outcome on(Session&, const BendLineAt&);
     Outcome on(Session&, const MoveLineBend&);
     Outcome on(Session&, const AddPointOn&);
+    Outcome on(Session&, const AddDartOn&);
     Outcome on(Session&, const DrawLine&);
     Outcome on(Session&, const FoldAt&);
     Outcome on(Session&, const CutAway&);

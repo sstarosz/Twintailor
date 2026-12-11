@@ -61,6 +61,33 @@ Mover moverOf(const Document& doc, PanelId panel, const CornerRef& corner, bool 
     return std::monostate{};
 }
 
+// A corner of a dart dragged changes the dart's own layer, so that it stays a dart: its tip, moved
+// in or out, makes it deeper or less deep, and moved along the edge takes the dart along it; an end
+// of its opening makes it wider or narrower about its middle. Not under a millimetre wide or deep,
+// and not nearer a corner of its edge than it has room for.
+void moveDart(Document& doc, const Pattern& shape, const OpRef<Dart>& layer, const CornerRef& corner, Vec2 by) {
+    const Dart dart = doc.get(layer);
+    const std::optional<double> width = asNumber(dart.width), depth = asNumber(dart.depth), place = asNumber(dart.at.along);
+    if (!width || !depth || !place || !shape.contains(layer.start()) || !shape.contains(layer.end())) return;
+    const Vec2 along = normalized(shape.position(layer.end()) - shape.position(layer.start()));
+    constexpr double least = 0.1;
+    if (!(corner == layer.tip())) {
+        const double wider = (corner == layer.end() ? 2.0 : -2.0) * dot(by, along);
+        doc.set(layer, &Dart::width, Expr(std::max(least, *width + wider)));
+        return;
+    }
+    doc.set(layer, &Dart::depth, Expr(std::max(least, *depth + dot(by, leftOf(along)))));
+    // The edge as it was before the dart: what is left of it on either side, and the opening.
+    const EdgeRef after = layer.after(dart.at.edge);
+    const double whole = (shape.contains(dart.at.edge) ? shape.length(dart.at.edge) : 0.0) + *width + (shape.contains(after) ? shape.length(after) : 0.0);
+    const double room = *width / 2.0 + least;
+    if (whole <= 2.0 * room) return;
+    const double fromStart = dart.measured == AddPoint::Measured::Share ? *place * whole : dart.measured == AddPoint::Measured::FromStart ? *place : whole - *place;
+    const double moved = std::clamp(fromStart + dot(by, along), room, whole - room);
+    const double kept = dart.measured == AddPoint::Measured::Share ? moved / whole : dart.measured == AddPoint::Measured::FromStart ? moved : whole - moved;
+    doc.set(layer, &Dart::at, EdgePoint{dart.at.edge, Expr(kept)});
+}
+
 // Which of the corners that move have a point on an edge they end, and whether every such point moves
 // with them: then each corner's own layer can take the move, and the points are put right after it.
 struct Dependents {
@@ -103,6 +130,10 @@ std::expected<Nothing, std::string> MoveCorners::apply(Document& doc, const Resu
                 doc.set(drawn, atStart ? &LineBetween::fromOffset : &LineBetween::toOffset, Offset{Expr(*asNumber(was.x) + m.by.x), Expr(*asNumber(was.y) + m.by.y)});
                 continue;
             }
+        if (doc.contains(m.corner.op) && std::holds_alternative<Dart>(doc.get(m.corner.op)) && m.corner.via.empty() && doc.panelOf(m.corner.op) == m.panel) {
+            moveDart(doc, before[m.panel], OpRef<Dart>(m.corner.op), m.corner, m.by);
+            continue;
+        }
         const Mover mover = moverOf(doc, m.panel, m.corner, together);
         if (const OpRef<AddPoint>* point = std::get_if<OpRef<AddPoint>>(&mover)) {
             // A Point layer's own corner is moved by the layer's offset: one layer says where it is.
