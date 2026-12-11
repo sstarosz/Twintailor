@@ -3,6 +3,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <format>
 #include <memory>
 #include <numbers>
 #include <variant>
@@ -662,6 +663,11 @@ std::string today(std::string_view text) {
             line.replace(dart, 10, " Dart 1 7 ");
             line.insert(line.rfind(" 1 e "), " n 0 n 8 n 0");
         }
+        // Pleats written without how their folds are pressed are folded flat and held: three more values.
+        if (const std::size_t pleats = line.find(" Pleats 1 5 "); pleats != std::string::npos) {
+            line.replace(pleats, 12, " Pleats 1 8 ");
+            line.insert(line.rfind(" 1 e "), " n 180 n 1 n 0");
+        }
         now += line;
         at = end;
     }
@@ -1127,9 +1133,34 @@ TEST_CASE("how far down pleats are stitched is saved; pleats written before it w
     const std::string text = toText(doc);
     EXPECT((asNumber(read(text).get(pleats).stitchedDown) == 5.0 && toText(read(text)) == text), "5 cm is read as 5 cm, and written the same again");
     // The line as it was written before: four numbers, the last the hip line's width.
-    const std::size_t line = text.find(" Pleats 1 5 ");
-    const std::size_t last = text.find(" n 5 ", line);
+    const std::size_t line = text.find(" Pleats 1 8 ");
+    const std::size_t last = text.find(" n 5 n 180 n 1 n 0 ", line);
     REQUIRE((line != std::string::npos && last != std::string::npos));
-    const std::string before = text.substr(0, line) + " Pleats 1 4 " + text.substr(line + 12, last - line - 12) + text.substr(last + 4);
+    const std::string before = text.substr(0, line) + " Pleats 1 4 " + text.substr(line + 12, last - line - 12) + text.substr(last + 18);
     EXPECT((asNumber(read(before).get(pleats).stitchedDown) == 8.0), "a Pleats line without it was stitched down to the hip line, and still is");
+}
+
+TEST_CASE("how a Pleats layer presses its folds is saved, and a crease on one fold with the fold's name; pleats written before are read folded flat and held, as they were")
+{
+    Document doc;
+    const PanelId panel = doc.add(Panel{.name = "skirt"});
+    const OpRef<Rect> rect = doc.add(panel, Rect{.width = 24_cm, .height = 20_cm});
+    const OpRef<Pleats> pleats = doc.add(panel, Pleats{.edge = rect.top(), .count = 4, .depth = 1_cm, .angle = 150_deg, .hold = 0.5, .opens = 40_deg});
+    const OpRef<Crease> own = doc.add(panel, Crease{.line = pleats.innerFold(3), .angle = 90_deg});
+    const auto read = [](const std::string& text) {
+        std::variant<SavedScene, FileError> scene = fromText(text);
+        REQUIRE(std::holds_alternative<SavedScene>(scene));
+        return std::get<SavedScene>(std::move(scene)).document;
+    };
+    const std::string text = toText(doc);
+    const Document again = read(text);
+    EXPECT((toText(again) == text), "it writes the same text again");
+    EXPECT((asNumber(again.get(pleats).angle) == 150.0 && asNumber(again.get(pleats).hold) == 0.5 && asNumber(again.get(pleats).opens) == 40.0), "the layer's angle, hold and opening are back");
+    EXPECT((again.get(own).line == pleats.innerFold(3) && text.find(std::format(" 1 f {} 6", pleats.id.value)) != std::string::npos), "and the crease is on the inner fold of the third pleat: fold 6 of the layer");
+    // The line as it was written before: five numbers, the last how far down they are stitched.
+    const std::size_t line = text.find(" Pleats 1 8 ");
+    const std::size_t last = text.find(" n 150 n 0.5 n 40 ", line);
+    REQUIRE((line != std::string::npos && last != std::string::npos));
+    const Document before = read(text.substr(0, line) + " Pleats 1 5 " + text.substr(line + 12, last - line - 12) + text.substr(last + 17));
+    EXPECT((asNumber(before.get(pleats).angle) == 180.0 && asNumber(before.get(pleats).hold) == 1.0 && asNumber(before.get(pleats).opens) == 0.0), "a Pleats line without them folds flat, holds, and opens by nothing");
 }

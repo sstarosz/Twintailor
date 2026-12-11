@@ -482,6 +482,30 @@ TEST_CASE("folding along a line makes a crease of 180 degrees; folding again tur
     EXPECT((!none && none.error().find("no such line") != std::string::npos), "a line that is not there says so");
 }
 
+TEST_CASE("folding along a fold of a pleat gives that fold a Crease layer with the numbers it had; a second time is refused, with where its numbers are")
+{
+    Box start;
+    Editor editor(start.doc);
+    const auto added = editor.run(AddPleats{start.panel, start.rect.top()});
+    REQUIRE(added.has_value());
+    const OpRef<Pleats> pleats = added->pleats;
+    REQUIRE(editor.run(SetField{OperationField{pleats.id, FieldId{7}}, Expr(60.0)}));  // Opens
+    REQUIRE(editor.shapes()[start.panel].pleats.size() >= 2);
+
+    const auto folded = editor.run(FoldLine{start.panel, pleats.innerFold(2)});
+    REQUIRE(folded.has_value());
+    const Crease& own = editor.document().get(folded->crease);
+    EXPECT((own.line == pleats.innerFold(2) && asNumber(own.angle) == 180.0 && asNumber(own.hold) == 1.0 && asNumber(own.opens) == 60.0), "the crease is on that fold, with the numbers the fold had");
+    REQUIRE(editor.run(SetField{OperationField{folded->crease.id, FieldId{0}}, Expr(90.0)}));
+    const Pleat& second = editor.shapes()[start.panel].pleats[1];
+    EXPECT((second.creased[1] && second.pressed[1].angle == 90.0 && !second.creased[0] && second.pressed[0].angle == -180.0), "its angle changed in that layer changes that fold alone");
+
+    const auto again = editor.run(FoldLine{start.panel, pleats.innerFold(2)});
+    EXPECT((!again && again.error().find("in its Crease layer") != std::string::npos && layers<Crease>(editor.document(), start.panel) == 1), "a fold that has a crease of its own is not folded again: its numbers are in its layer");
+    const auto none = editor.run(FoldLine{start.panel, pleats.fold(99)});
+    EXPECT((!none && none.error().find("no such line") != std::string::npos), "a fold of a pleat that is not there says so");
+}
+
 TEST_CASE("a line is drawn between two points of the outline and the panel cut along it")
 {
     Box start;

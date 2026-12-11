@@ -202,7 +202,7 @@ struct DrawLine {
     ClickedPlace from, to;
 };
 // A click on an internal line with the Crease tool: the cloth folds along it (FoldLine); clicked again, the
-// other way.
+// other way. On a fold of a pleat: the fold gets a crease of its own.
 struct FoldAt {
     PanelId panel;
     LineRef line;
@@ -390,6 +390,9 @@ struct Outcome {
         FieldId hipDown;        // how far down the hip line is, and how wide the panel is there
         FieldId hipWidth;
         FieldId stitchedDown;   // how far down from the edge they are stitched shut
+        FieldId angle;          // how every fold is pressed: how far turned at the edge, how firmly held,
+        FieldId hold;
+        FieldId opens;          // and how much less it is turned at the side across
     };
     std::optional<PleatsField> setPleats{};
     struct PointField {         // EditPoint: the point that was chosen, for the window to ask for its place

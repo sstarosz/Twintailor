@@ -2336,6 +2336,72 @@ TEST_CASE("a problem the depth can mend says which depths fit, and they do")
     EXPECT((problem().find("no depth fits so many pleats here: make them fewer") != std::string::npos), "30 box pleats on 36 cm fit no depth");
 }
 
+TEST_CASE("a Pleats layer presses every fold by its angle, hold and opening; a Crease on one fold presses that fold its own way, and one on a pleat that is gone says so")
+{
+    // A front 24 cm wide and 20 cm long with 4 knife pleats 2 cm deep.
+    Document doc;
+    const PanelId panel = doc.add(Panel{.name = "front"});
+    const OpRef<Rect> rect = doc.add(panel, Rect{.width = 24_cm, .height = 20_cm});
+    const OpRef<Pleats> pleats = doc.add(panel, Pleats{.edge = rect.top(), .count = 4, .depth = 2_cm});
+    Result result = evaluate(doc);
+    REQUIRE(result.ok());
+    REQUIRE(result[panel].pleats.size() == 4);
+    for (const Pleat& pleat : result[panel].pleats)
+        EXPECT((pleat.pressed[0] == Fold{-180.0, 1.0, 0.0} && pleat.pressed[1] == Fold{180.0, 1.0, 0.0} && !pleat.creased[0] && !pleat.creased[1]),
+               "as made, each fold is folded flat and held: the fold that shows towards the back, the inner one towards the front");
+    // Numbered from the edge's start, whichever way the pleats are laid.
+    const Vec2 edgeStart = result[panel].position(rect.topRight());
+    for (std::size_t k = 0; k < 4; ++k) {
+        const Pleat& pleat = result[panel].pleats[k];
+        EXPECT((pleat.folds[0] == pleats.fold(static_cast<uint16_t>(k + 1)) && pleat.folds[1] == pleats.innerFold(static_cast<uint16_t>(k + 1))), "a pleat's two folds have its number in their names");
+        EXPECT((k == 0 || length(pleat.start - edgeStart) > length(result[panel].pleats[k - 1].start - edgeStart)), "counted from the edge's start");
+    }
+
+    doc.set(pleats, &Pleats::angle, Expr(150.0));
+    doc.set(pleats, &Pleats::hold, Expr(0.5));
+    doc.set(pleats, &Pleats::opens, Expr(60.0));
+    result = evaluate(doc);
+    REQUIRE(result.ok());
+    for (const Pleat& pleat : result[panel].pleats) {
+        EXPECT((pleat.pressed[0] == Fold{-150.0, 0.5, 60.0} && pleat.pressed[1] == Fold{150.0, 0.5, 60.0}), "the layer's angle, hold and opening press every fold, each the way it turns");
+        const PleatLines lines = linesOf(pleat);
+        EXPECT_NEAR((foldAngleAt(pleat, 0, lines.fold[0])), (-150.0), "150 degrees at the pleated edge");
+        EXPECT_NEAR((foldAngleAt(pleat, 0, lines.fold[2])), (-90.0), "60 less at the side across");
+        EXPECT_NEAR((foldAngleAt(pleat, 1, (lines.inner[0] + lines.inner[2]) * 0.5)), (120.0), "and halfway between, half way down");
+    }
+
+    // The third pleat's fold a right angle, firmly: the others stay as the layer says.
+    const OpRef<Crease> own = doc.add(panel, Crease{.line = pleats.fold(3), .angle = 90_deg});
+    result = evaluate(doc);
+    REQUIRE(result.ok());
+    for (std::size_t k = 0; k < 4; ++k) {
+        const Pleat& pleat = result[panel].pleats[k];
+        if (k == 2) EXPECT((pleat.pressed[0] == Fold{-90.0, 1.0, 0.0} && pleat.creased[0]), "a Crease on a fold presses it by its own numbers, the way the pleat turns it");
+        else EXPECT((pleat.pressed[0] == Fold{-150.0, 0.5, 60.0} && !pleat.creased[0]), "the other folds are the layer's");
+        EXPECT((pleat.pressed[1] == Fold{150.0, 0.5, 60.0} && !pleat.creased[1]), "and so is every inner fold");
+    }
+    doc.set(own, &Crease::angle, Expr(-120.0));
+    EXPECT_NEAR((evaluate(doc)[panel].pleats[2].pressed[0].angle), (-120.0), "only the size of its angle counts");
+    doc.set(pleats, &Pleats::angle, Expr(180.0));
+    EXPECT_NEAR((evaluate(doc)[panel].pleats[2].pressed[0].angle), (-120.0), "and it stays when the layer's angle changes");
+    EXPECT_NEAR((evaluate(doc)[panel].length(rect.top())), (40.0), "the pattern is as it was: 24 cm and four pleats of 4 cm");
+
+    // Mirrored, the image of the third pleat has its crease too.
+    const OpRef<Mirror> mirror = doc.add(panel, Mirror{.across = rect.left()});
+    result = evaluate(doc);
+    REQUIRE(result.ok());
+    EXPECT((std::ranges::count_if(result[panel].pleats, [](const Pleat& pleat) { return pleat.creased[0]; }) == 2), "a mirror's image of the fold is creased as the fold is");
+    doc.remove(mirror);
+
+    doc.set(pleats, &Pleats::count, Expr(2.0));
+    result = evaluate(doc);
+    EXPECT((result.failed(own.id) && !result.failed(pleats.id)), "with two pleats the third is gone: the crease says so, and the pleats are made");
+    EXPECT((std::ranges::any_of(result.errors, [](const Error& error) { return error.message.find("Give that layer more pleats again") != std::string::npos; })), "and says what to do");
+    doc.set(pleats, &Pleats::count, Expr(4.0));
+    result = evaluate(doc);
+    EXPECT((result.ok() && result[panel].pleats[2].creased[0]), "with four again the crease is back on its fold");
+}
+
 TEST_CASE("pleats that cannot be made say why, and change nothing")
 {
     const auto problem = [](const Document& doc, OpId layer, const char* words) {

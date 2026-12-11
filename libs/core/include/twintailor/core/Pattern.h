@@ -116,6 +116,11 @@ struct SymmetryAxis {
 //
 // A pleat on an arc fans out: its lines run along the radii from `centre`, the arc's
 // centre, so it is deeper the further from the edge. It has no hip line.
+//
+// `folds` names its visible fold and its inner fold, and `pressed` says how the cloth
+// is pressed along each, as a crease: by its Pleats layer, or by a Crease layer on
+// that fold (`creased`). The angle's sign is the way the fold turns; it is `angle` at
+// the pleated edge and `opens` less at the side across (foldAngleAt in Drawing.h).
 struct Pleat {
     Vec2 start;
     Vec2 end;
@@ -129,6 +134,9 @@ struct Pleat {
     std::array<bool, 3> lines{true, true, true};
     double stitchedDown = 0.0;
     std::optional<Vec2> centre{};  // of the arc a pleat that fans out is on
+    std::array<LineRef, 2> folds{};
+    std::array<Fold, 2> pressed{Fold{-180.0, 1.0, 0.0}, Fold{180.0, 1.0, 0.0}};
+    std::array<bool, 2> creased{false, false};
     friend bool operator==(const Pleat&, const Pleat&) = default;
 };
 

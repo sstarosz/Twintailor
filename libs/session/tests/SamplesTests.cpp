@@ -505,6 +505,13 @@ TEST_CASE("the flared pleated skirt sample: each half is a piece of a ring whose
     REQUIRE(shapes.ok());
     EXPECT_NEAR((shapes[panels[1]].length(ringOf(panels[1]).inner())), (84.0), "with a flare of 90 degrees the waist is as it was");
     EXPECT((shapes[panels[1]].length(ringOf(panels[1]).outer()) > hemAt60 + 40.0), "and the hem much longer");
+
+    EXPECT((shapes[panels[1]].pleats.front().pressed[0] == Fold{-180.0, 1.0, 0.0}), "as it opens its folds are pressed flat all the way");
+    setParameter(doc, "fold_opens", 60.0);
+    shapes = evaluate(doc);
+    REQUIRE(shapes.ok());
+    for (const PanelId half : {panels[1], panels[2]})
+        EXPECT((std::ranges::all_of(shapes[half].pleats, [](const Pleat& pleat) { return pleat.pressed[0].opens == 60.0 && pleat.pressed[1].opens == 60.0; })), "fold_opens opens every fold of both halves towards the hem");
 }
 
 TEST_CASE("the pleated skirt sample's hem slants round the body after its pleats: 37.5 cm long at the wearer's right side and 42.5 cm at the left, trued across the pleats")

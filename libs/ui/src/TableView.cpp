@@ -1146,6 +1146,16 @@ std::optional<TableView::Offer> TableView::offerAt(QPointF screen) const {
                     nearest = off;
                     best = Offer{.panel = d.panel, .line = line.name};
                 }
+        // And a pleat's two folds, each a line of its Pleats layer.
+        for (const Drawn& d : drawn_)
+            for (const Pleat& pleat : d.pattern.pleats) {
+                const PleatLines lines = linesOf(pleat);
+                for (std::size_t k = 0; k < pleat.folds.size(); ++k)
+                    if (const double off = lines.inPanel[k] ? pixelsFrom(screen, k == 0 ? lines.fold : lines.inner) : nearest; off < nearest) {
+                        nearest = off;
+                        best = Offer{.panel = d.panel, .line = pleat.folds[k]};
+                    }
+            }
         return best;
 
     case Tool::Cut:
@@ -2706,15 +2716,19 @@ void TableView::paintPleats(QPainter& p, const Pattern& pattern, const QPolygonF
         // its back, dashes and dots; the inner fold, in the middle of the cloth the pleat hides, towards its front,
         // dashes. Each has its angle by it where the pleat is wide enough on the screen for it to be read. Where
         // the fold is laid is no fold: dots, quiet.
-        const QString turned = QString::fromStdString(formatValue(180.0, Unit::Angle));
-        const bool room = QLineF(toScreen(lines.fold[2]), toScreen(lines.inner[2])).length() > QFontMetricsF(p.font()).horizontalAdvance(turned) + 10.0;
-        const auto fold = [&](const std::array<Vec2, 3>& line, Qt::PenStyle style) {
-            p.setPen(QPen(theme::crease, 1.8, style));
+        // A fold with a Crease layer of its own is drawn thicker and always has its angle; one that opens has
+        // its angle by the pleated edge too.
+        const bool room = QLineF(toScreen(lines.fold[2]), toScreen(lines.inner[2])).length() > QFontMetricsF(p.font()).horizontalAdvance(QString::fromStdString(formatValue(180.0, Unit::Angle))) + 10.0;
+        const auto fold = [&](std::size_t which, const std::array<Vec2, 3>& line, Qt::PenStyle style) {
+            p.setPen(QPen(theme::crease, pleat.creased[which] ? 3.0 : 1.8, style));
             through(line);
-            if (room) p.drawText(toScreen((line[1] + line[2]) * 0.5) + QPointF(5, -5), turned);
+            if (!room && !pleat.creased[which]) return;
+            const auto angleBy = [&](Vec2 place) { p.drawText(toScreen(place) + QPointF(5, -5), QString::fromStdString(formatValue(std::abs(foldAngleAt(pleat, which, place)), Unit::Angle))); };
+            angleBy((line[1] + line[2]) * 0.5);
+            if (pleat.pressed[which].opens != 0.0) angleBy(line[0] + (line[1] - line[0]) * 0.12 + (line[2] - line[1]) * 0.12);
         };
-        if (lines.inPanel[0]) fold(lines.fold, Qt::DashDotLine);
-        if (lines.inPanel[1]) fold(lines.inner, Qt::DashLine);
+        if (lines.inPanel[0]) fold(0, lines.fold, Qt::DashDotLine);
+        if (lines.inPanel[1]) fold(1, lines.inner, Qt::DashLine);
         p.setPen(QPen(theme::quiet, 1.2, Qt::DotLine));
         if (lines.inPanel[2]) through(lines.laidOn);
         // Where it is stitched down: a thread along its fold in the seams' colour, with a bar where it ends.

@@ -137,6 +137,19 @@ PleatsCard::PleatsCard(QWidget* parent) : QFrame(parent) {
                            "As far as the hip line: flat over the hips and free under them. Longer than the panel: all the way.");
     stitches->addStretch(1);
     column->addLayout(stitches);
+    auto* folds = new QHBoxLayout;
+    folds->setSpacing(6);
+    auto* foldsCaption = new QLabel("Folds", this);
+    foldsCaption->setObjectName("pleatsFoldsCaption");
+    foldsCaption->setToolTip("How every fold of these pleats is pressed, as a crease.\nOne fold can have numbers of its own: click it with the Crease tool.");
+    folds->addWidget(foldsCaption);
+    angle_ = number(folds, Unit::Angle, "folded", "pleatsAngle",
+                    "How far the cloth is turned at each fold, at the pleated edge.\n180: folded flat, a pressed pleat. Less: a softer, open fold. 0: not pressed at all.");
+    hold_ = number(folds, Unit::Fraction, "hold", "pleatsHold",
+                   "How firmly each fold keeps its angle.\n1: against the cloth's weight and the body. 0: not at all.");
+    opens_ = number(folds, Unit::Angle, "opens", "pleatsOpens",
+                    "How much less each fold is turned at the other side than at the pleated edge, evenly between.\n60: pressed at the waist and opening towards the hem.");
+    column->addLayout(folds);
     problem_ = new QLabel(this);
     problem_->setObjectName("pleatsProblem");
     problem_->setAlignment(Qt::AlignHCenter);
@@ -159,6 +172,15 @@ PleatsCard::PleatsCard(QWidget* parent) : QFrame(parent) {
     connect(stitchedDown_, &QLineEdit::textChanged, this, [this](const QString& text) {
         if (what_) emit edited(what_->stitchedDown, text);
     });
+    connect(angle_, &QLineEdit::textChanged, this, [this](const QString& text) {
+        if (what_) emit edited(what_->angle, text);
+    });
+    connect(hold_, &QLineEdit::textChanged, this, [this](const QString& text) {
+        if (what_) emit edited(what_->hold, text);
+    });
+    connect(opens_, &QLineEdit::textChanged, this, [this](const QString& text) {
+        if (what_) emit edited(what_->opens, text);
+    });
     connect(apply_, &QToolButton::clicked, this, &PleatsCard::keep);
     connect(cancel_, &QToolButton::clicked, this, &PleatsCard::cancel);
     setFixedWidth(470);
@@ -178,6 +200,12 @@ void PleatsCard::open(const session::Outcome::PleatsField& what, const Shown& sh
         hipDown_->setText(shown.hipDown);
         hipWidth_->setText(shown.hipWidth);
         stitchedDown_->setText(shown.stitchedDown);
+        const QSignalBlocker quietAngle(angle_);
+        const QSignalBlocker quietHold(hold_);
+        const QSignalBlocker quietOpens(opens_);
+        angle_->setText(shown.angle);
+        hold_->setText(shown.hold);
+        opens_->setText(shown.opens);
     }
     hipDown_->setEnabled(shown.hipLine);
     hipWidth_->setEnabled(shown.hipLine);
@@ -231,7 +259,7 @@ void PleatsCard::cancel() {
 void PleatsCard::wheelEvent(QWheelEvent* event) { event->accept(); }
 
 bool PleatsCard::eventFilter(QObject* watched, QEvent* event) {
-    const bool aField = watched == count_ || watched == depth_ || watched == hipDown_ || watched == hipWidth_ || watched == stitchedDown_;
+    const bool aField = watched == count_ || watched == depth_ || watched == hipDown_ || watched == hipWidth_ || watched == stitchedDown_ || watched == angle_ || watched == hold_ || watched == opens_;
     // Enter and Escape are the card's, not the field's: the field would close itself.
     if (aField && event->type() == QEvent::KeyPress) {
         const int key = static_cast<QKeyEvent*>(event)->key();

@@ -421,7 +421,15 @@ Vec3 Motion::turned(Vec3 direction) const { return Orientation(after).applied(Or
 
 Vec3 Motion::operator()(Vec3 point) const { return turned(point - before.at) + after.at; }
 
-std::vector<Vec3> arrangedPanel(const Arrangement& in, const PanelMesh& flat) {
+std::vector<Vec3> arrangedPanel(const Arrangement& in, const PanelMesh& given) {
+    // Creases laid shut are folded right back here, the way they turn, whatever they are pressed to.
+    std::optional<PanelMesh> shutWhereLaid;
+    if (std::ranges::any_of(given.creases, &CreaseLine::laidShut)) {
+        shutWhereLaid = given;
+        for (CreaseLine& crease : shutWhereLaid->creases)
+            if (crease.laidShut) crease.angle = crease.endAngle = std::copysign(180.0, crease.angle != 0.0 ? crease.angle : crease.endAngle);
+    }
+    const PanelMesh& flat = shutWhereLaid ? *shutWhereLaid : given;
     PanelMesh folded;
     std::vector<double> behind(flat.points.size(), 0.0);
     // A panel with creases across it is laid folded along them, each layer a gap from the last. Creases

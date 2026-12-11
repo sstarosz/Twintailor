@@ -716,11 +716,19 @@ std::expected<CutPanel::Done, std::string> CutPanel::apply(Document& doc, const 
 }
 
 std::expected<FoldLine::Done, std::string> FoldLine::apply(Document& doc, const Result& before) const {
-    if (!doc.contains(panel) || !before[panel].contains(line)) return std::unexpected("there is no such line to fold along");
+    if (!doc.contains(panel)) return std::unexpected("there is no such line to fold along");
+    // A pleat's fold, as it is pressed.
+    std::optional<Fold> ofPleat;
+    for (const Pleat& pleat : before[panel].pleats)
+        for (std::size_t k = 0; k < pleat.folds.size(); ++k)
+            if (pleat.folds[k] == line) ofPleat = pleat.pressed[k];
+    if (!ofPleat && !before[panel].contains(line)) return std::unexpected("there is no such line to fold along");
     // The line's own crease layer, the latest that is on: it is turned round; else one is made.
     std::optional<OpRef<Crease>> own;
     for (const OpId op : doc.operations(panel))
         if (const Crease* crease = std::get_if<Crease>(&doc.get(op)); crease && crease->line == line && doc.enabled(op)) own = OpRef<Crease>(op);
+    if (ofPleat && own) return std::unexpected("this fold has a crease of its own already, and its pleat sets which way it turns: change the angle, the hold or the opening in its Crease layer");
+    if (ofPleat) return Done{doc.add(panel, Crease{.line = line, .angle = Expr(std::abs(ofPleat->angle)), .hold = Expr(ofPleat->hold), .opens = Expr(ofPleat->opens)})};
     if (!own) return Done{doc.add(panel, Crease{.line = line})};
     const std::optional<double> angle = asNumber(doc.get(*own).angle);
     if (!angle) return std::unexpected("this crease's angle is a formula: change the formula, or the layer's angle");

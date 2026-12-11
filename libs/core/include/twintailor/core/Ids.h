@@ -70,9 +70,11 @@ Name passedThrough(Name name, OpId op) {
     return name;
 }
 
-// A named internal line, created by a Line operation.
+// A named line inside a panel: the one a Line operation draws, or, of a Pleats
+// operation that makes many, its fold number `fold` (Pleats::Names counts them).
 struct LineRef {
     OpId op;
+    uint16_t fold = 0;
     friend bool operator==(LineRef, LineRef) = default;
 };
 

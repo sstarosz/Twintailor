@@ -561,6 +561,9 @@ void MainWindow::on(const session::Gesture& gesture) {
                                              .hipDown = text(pleats.hipDown, Unit::Length),
                                              .hipWidth = text(pleats.hipWidth, Unit::Length),
                                              .stitchedDown = text(pleats.stitchedDown, Unit::Length),
+                                             .angle = text(pleats.angle, Unit::Angle),
+                                             .hold = text(pleats.hold, Unit::Fraction),
+                                             .opens = text(pleats.opens, Unit::Angle),
                                              .kind = pleats.kind});
     } else if (done.setDart) {
         // The dart was added in the typing edit, or what is set on its card is one: all of it is one undo step.

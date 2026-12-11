@@ -1316,6 +1316,64 @@ TEST_CASE("a hand pulling a pleat's fold sideways by 2 cm parts it from the clot
     EXPECT((after < hanging + 0.5 * flat.layerGap), "let go, it shuts again within 2 seconds");
 }
 
+TEST_CASE("pleats that open towards the hem hang wider there than pressed ones; one pleat whose folds have creases of their own, not pressed, opens while its neighbours stay shut")
+{
+    // 24 cm at the band with four pleats 3 cm deep, 30 cm long, hung from a band held still.
+    struct Hung {
+        double hem = 0.0;               // how wide the strip is 2 cm above its hem
+        std::array<double, 4> open{};  // how far each pleat's fold is from the line it is laid on there
+    };
+    const auto hang = [](Expr opens, bool thirdNotPressed) {
+        Document doc;
+        const PanelId band = doc.add(Panel{.name = "band"});
+        const OpRef<Rect> bandRect = doc.add(band, Rect{.width = 24_cm, .height = 3_cm});
+        doc.arrange(band, Arrangement{.placed = true, .at = {0, 150, 0}});
+        const PanelId strip = doc.add(Panel{.name = "strip"});
+        const OpRef<Rect> rect = doc.add(strip, Rect{.width = 24_cm, .height = 30_cm});
+        const OpRef<Pleats> pleats = doc.add(strip, Pleats{.edge = rect.top(), .count = 4, .depth = 3_cm, .opens = opens});
+        if (thirdNotPressed) {
+            doc.add(strip, Crease{.line = pleats.fold(3), .angle = 0_deg, .hold = 0.0});
+            doc.add(strip, Crease{.line = pleats.innerFold(3), .angle = 0_deg, .hold = 0.0});
+        }
+        doc.arrange(strip, Arrangement{.placed = true, .at = {0, 133.5, 0}});
+        doc.add(Seam::between({band, bandRect.bottom()}, {strip, rect.top()}));
+        const Result shapes = evaluate(doc);
+        const ClothMesh mesh = meshOf(doc, shapes, {.particleDistance = 2_cm});
+        Cloth cloth(mesh, arranged(doc, mesh));
+        const uint32_t bandAt = static_cast<uint32_t>(mesh.find(band) - mesh.panels.data()), stripAt = static_cast<uint32_t>(mesh.find(strip) - mesh.panels.data());
+        for (uint32_t point = 0; point < mesh.panels[bandAt].points.size(); ++point) cloth.pin(bandAt, point);
+        Body nothing;
+        nothing.floor = noGround;
+        run(cloth, nothing, 4.0);
+        const PanelMesh& flat = mesh.panels[stripAt];
+        const std::vector<Vec3>& at = cloth.positions()[stripAt];
+        const auto nearestTo = [&](Vec2 place) {
+            uint32_t best = 0;
+            for (uint32_t i = 0; i < flat.points.size(); ++i)
+                if (length(flat.points[i] - place) < length(flat.points[best] - place)) best = i;
+            return best;
+        };
+        Hung hung;
+        double low = 1e9, high = -1e9;
+        for (uint32_t i = 0; i < flat.points.size(); ++i)
+            if (std::abs(flat.points[i].y - 2.0) < 1.1) low = std::min(low, at[i].x), high = std::max(high, at[i].x);
+        hung.hem = high - low;
+        for (std::size_t k = 0; k < 4; ++k) {
+            const PleatLines lines = linesOf(shapes[strip].pleats[k]);
+            hung.open[k] = length(at[nearestTo({lines.fold[0].x, 2.0})] - at[nearestTo({lines.laidOn[0].x, 2.0})]);
+        }
+        return hung;
+    };
+    const Hung pressed = hang(0_deg, false), opening = hang(120_deg, false), one = hang(0_deg, true);
+    std::printf("      pressed: hem %.1f cm, folds %.1f %.1f %.1f %.1f cm off; opening 120: hem %.1f cm, folds %.1f %.1f %.1f %.1f; the third not pressed: hem %.1f cm, folds %.1f %.1f %.1f %.1f\n", pressed.hem,
+                pressed.open[0], pressed.open[1], pressed.open[2], pressed.open[3], opening.hem, opening.open[0], opening.open[1], opening.open[2], opening.open[3], one.hem, one.open[0], one.open[1],
+                one.open[2], one.open[3]);
+    EXPECT((pressed.hem < 28.0), "pressed pleats hang about as wide at the hem as at the band, 24 cm");
+    EXPECT((opening.hem > pressed.hem + 4.0), "pleats that open by 120 degrees hang wider at the hem");
+    EXPECT((one.open[2] > pressed.open[2] + 1.5), "the pleat whose two folds are not pressed opens");
+    EXPECT((one.open[0] < pressed.open[0] + 1.0 && one.open[1] < pressed.open[1] + 1.0), "and the pleats before it stay shut, as the Pleats layer presses them");
+}
+
 TEST_CASE("a strip whose pleats have a hip line, sewn to a band held still, hangs with its pleats stitched shut from the band to the hip line and folded under it")
 {
     // 24 cm at the band with four pleats 3 cm deep, so 48 cm of cloth; 8 cm down it is 36 cm wide.

@@ -722,13 +722,29 @@ private:
         attempt(pattern, op, [&](Pattern& changed) {
             outline::Problem problem = outline::pleat(changed, index, static_cast<int>(count), value[1], value[2], value[3], pleats.kind, op);
             for (Pleat& pleat : changed.pleats)
-                if (pleat.layer == op) pleat.stitchedDown = value[4];
+                if (pleat.layer == op) {
+                    pleat.stitchedDown = value[4];
+                    pleat.pressed = {Fold{-value[5], value[6], value[7]}, Fold{value[5], value[6], value[7]}};
+                }
             return problem;
         });
     }
 
     void apply(const Crease& crease, const std::vector<double>& value, OpId op, bool first, Pattern& pattern) {
         if (!modifies(first, "a crease", op, pattern)) return;
+        if (doc_.contains(crease.line.op) && std::holds_alternative<Pleats>(doc_.get(crease.line.op))) {
+            // A fold of a pleat: the pleat keeps the way it turns. Its image in a mirror has the same name.
+            bool found = false;
+            for (Pleat& pleat : pattern.pleats)
+                for (std::size_t k = 0; k < pleat.folds.size(); ++k)
+                    if (pleat.folds[k] == crease.line) {
+                        pleat.pressed[k] = Fold{std::copysign(std::abs(value[0]), pleat.pressed[k].angle), value[1], value[2]};
+                        pleat.creased[k] = true;
+                        found = true;
+                    }
+            if (!found) error(op, "the pleat this fold belongs to is not there: its Pleats layer has fewer pleats. Give that layer more pleats again, or take this crease away");
+            return;
+        }
         const auto line = std::ranges::find(pattern.lines, crease.line, &InternalLine::name);
         if (line == pattern.lines.end()) {
             error(op, "the line to fold along does not exist in this panel; choose a line that is still there");

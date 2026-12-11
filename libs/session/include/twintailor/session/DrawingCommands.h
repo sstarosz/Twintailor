@@ -210,6 +210,9 @@ struct CutPanel {
 // A line that has one already is turned the other way, towards the back, and back again; its angle is
 // kept, so that a lapel's 160 degrees stays. A line whose crease has a formula for its angle is refused,
 // with why: change the formula, or the layer.
+// A fold of a pleat (a line of a Pleats layer) is given a Crease layer of its own with the numbers the fold
+// has, to be changed there: the other folds keep the Pleats layer's. One that has its own already is
+// refused, with where its numbers are: the pleat sets which way it turns.
 struct FoldLine {
     static constexpr std::string_view logName = "FoldLine";
 

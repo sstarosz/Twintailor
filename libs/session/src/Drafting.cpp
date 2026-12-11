@@ -513,7 +513,8 @@ Outcome Drafting::on(Session& session, const FoldAt& g) {
     Outcome outcome;
     show(session.document(), g.panel);
     if (!taken(session.run(FoldLine{g.panel, g.line}), outcome)) return outcome;
-    outcome.notice = "Folded along the line. Click it again to fold the other way; the angle and the hold are in its Crease layer.";
+    outcome.notice = g.line.fold == 0 ? "Folded along the line. Click it again to fold the other way; the angle and the hold are in its Crease layer."
+                                      : "This fold has a Crease layer of its own, with the numbers it had: change its angle, hold and opening there. The other folds keep the Pleats layer's.";
     return outcome;
 }
 
@@ -556,7 +557,7 @@ Outcome Drafting::on(Session& session, const PleatEdge& g) {
     show(session.document(), g.panel);
     outcome.notice = "Type how many pleats and how deep, and choose which way they turn; for a skirt, how far down the hips are and how wide it is there. "
                      "Enter keeps them, Esc takes them back.";
-    outcome.setPleats = Outcome::PleatsField{added->pleats, PanelEdge{g.panel, g.edge}, FieldId{0}, FieldId{1}, FieldId{2}, FieldId{3}, FieldId{4}};
+    outcome.setPleats = Outcome::PleatsField{added->pleats, PanelEdge{g.panel, g.edge}, FieldId{0}, FieldId{1}, FieldId{2}, FieldId{3}, FieldId{4}, FieldId{5}, FieldId{6}, FieldId{7}};
     return outcome;
 }
 
