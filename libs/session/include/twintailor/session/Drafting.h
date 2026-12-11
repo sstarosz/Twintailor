@@ -177,11 +177,13 @@ struct AddPointOn {
 // edit (typingIn), and the outcome asks for its width, its depth and its legs (setDart): changing
 // them there, then commitTyping, is one undo step with the dart.
 // With `inside`, a click inside the panel (where on the table), the dart is a diamond there,
-// measured from the edge under it (dartFootFor), and `at` is not read.
+// measured from the edge under it (dartFootFor), and `at` is not read. With `toward` too it was
+// drawn by hand, pressed at `inside` and let go there: its tips are at the two.
 struct AddDartOn {
     PanelId panel;
     OutlinePoint at;
     std::optional<Vec2> inside{};
+    std::optional<Vec2> toward{};
 };
 // A double-click on a corner that a Point layer made: the outcome asks for the point's place in cm
 // or as a share, and how far it is moved from there (setPoint). On a corner of a dart it asks for the

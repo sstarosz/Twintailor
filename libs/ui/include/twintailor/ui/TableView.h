@@ -610,6 +610,15 @@ private:
         Vec2 at;  // where it is on the table
     };
     std::optional<LineStart> lineFrom_;  // Line: the first end
+    // The Dart tool's press inside a panel, told on release: let go where it was pressed it is a click, and the
+    // dart has its usual size there; dragged, the dart is drawn from where it was pressed to the pointer.
+    struct DartDrawn {
+        PanelId panel;
+        Vec2 from;                // on the table
+        std::optional<Vec2> to;   // once the pointer has moved
+        QPointF pressedOnScreen;
+    };
+    std::optional<DartDrawn> dartDrawn_;
 };
 
 } // namespace twintailor::ui

@@ -7983,8 +7983,51 @@ TEST_CASE("the Dart tool puts a dart where an edge is clicked, sewn shut, and it
     editor.openLayer(w.doc().operations(back).back());
     auto* legs = editor.findChild<QComboBox*>("dartLegs");
     REQUIRE(legs != nullptr);
-    emit legs->activated(2);
+    emit legs->activated(0);
+    REQUIRE(editor.field(dart().id, FieldId{3}) != nullptr);
+    EXPECT((!editor.field(dart().id, FieldId{3})->isEnabled() && editor.field(dart().id, FieldId{2})->isEnabled()), "the bow of a dart with straight legs is greyed in the Attribute Editor, its depth is not");
+    emit editor.findChild<QComboBox*>("dartLegs")->activated(2);
     EXPECT((w.doc().get(dart()).legs == Dart::Legs::Convex), "the Attribute Editor makes its legs convex too");
+    EXPECT((editor.field(dart().id, FieldId{3})->isEnabled()), "and then their bow can be set there");
+}
+
+TEST_CASE("the Dart tool draws a dart inside a panel from where it is pressed to where it is let go, with the dart shown on the way; the panel need not be selected", "[qt]") {
+    Window w;
+    Document doc;
+    const PanelId back = doc.add(Panel{.name = "back"});
+    doc.add(back, Rect{.width = 40_cm, .height = 50_cm});
+    w.window.open(std::move(doc), "shirt");
+    w.window.tick();
+    TableView* table = w.window.table();
+    const auto written = [&] {
+        const QImage picture = table->grab().toImage();
+        int drawn = 0;
+        for (int y = 0; y < picture.height(); ++y)
+            for (int x = 0; x < picture.width(); ++x) drawn += picture.pixelColor(x, y) == theme::formula ? 1 : 0;
+        return drawn;
+    };
+    w.window.shelf()->action(Tool::Dart)->trigger();
+    settle(w);
+    const QPointF from = table->toScreen({10.0, 20.0}), to = table->toScreen({10.0, 32.0});
+    const int plain = written();
+    press(table, from);
+    send(table, QEvent::MouseMove, (from + to) / 2.0, Qt::NoButton, Qt::LeftButton, {});
+    send(table, QEvent::MouseMove, to, Qt::NoButton, Qt::LeftButton, {});
+    EXPECT((w.doc().operations(back).size() == 1 && written() > plain), "while it is dragged nothing is put yet, and the dart is drawn as it would be");
+    send(table, QEvent::MouseButtonRelease, to, Qt::LeftButton, Qt::NoButton, {});
+    settle(w);
+    REQUIRE((w.doc().operations(back).size() == 2 && std::holds_alternative<Dart>(w.doc().get(w.doc().operations(back).back()))));
+    const OpRef<Dart> dart(w.doc().operations(back).back());
+    EXPECT((asNumber(w.doc().get(dart).fromEdge) == 26.0 && asNumber(w.doc().get(dart).depth) == 6.0 && asNumber(w.doc().get(dart).tail) == 6.0), "let go 12 cm higher, the dart has its tips at the two places: 26 cm in, 6 cm deep, with a tail of 6 cm");
+    EXPECT((table->dartCard()->isVisible() && table->dartCard()->depthField()->text() == "6 cm"), "and its card opens with its numbers, to correct them");
+
+    press(table, table->toScreen({30.0, 20.0}));
+    send(table, QEvent::MouseMove, table->toScreen({30.0, 30.0}), Qt::NoButton, Qt::LeftButton, {});
+    QKeyEvent escape(QEvent::KeyPress, Qt::Key_Escape, Qt::NoModifier);
+    QApplication::sendEvent(table, &escape);
+    send(table, QEvent::MouseButtonRelease, table->toScreen({30.0, 30.0}), Qt::LeftButton, Qt::NoButton, {});
+    settle(w);
+    EXPECT((w.doc().operations(back).size() == 2), "Esc while drawing drops the dart that was being drawn");
 }
 
 TEST_CASE("the card of a dart inside a mirrored panel covers neither the dart nor its image", "[qt]") {
@@ -7997,13 +8040,12 @@ TEST_CASE("the card of a dart inside a mirrored panel covers neither the dart no
     w.window.tick();
     TableView* table = w.window.table();
     DartCard& card = *table->dartCard();
-    w.window.select(back);
-    settle(w);
     w.window.shelf()->action(Tool::Dart)->trigger();
     click(table, table->toScreen({6.0, 20.0}));
     settle(w);
     REQUIRE(card.isVisible());
     const OpRef<Dart> dart(w.doc().operations(back).back());
+    EXPECT((w.doc().operations(back).size() == 3 && asNumber(w.doc().get(dart).depth) == 10.0), "a click inside a panel that is not selected puts a dart of the usual size there");
     const auto at = [&](const CornerRef& corner) { return w.window.session().editor().shapes()[back].position(corner); };
     const auto boxOf = [&](double side) {
         QPolygonF corners;

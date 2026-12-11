@@ -699,6 +699,9 @@ void AttributeEditor::rebuildLayers(const Document& doc, const Result& shapes) {
                     connect(value, &ValueField::typed, this, [this, op, id](const QString& text) { emit fieldTyped(op, id, text); });
                     connect(value, &ValueField::dragged, this,
                             [this, op, id](double number, session::DragPhase phase) { emit fieldDragged(op, id, number, phase); });
+                    // The bow of a dart with straight legs changes nothing: its field is there, greyed. It is the
+                    // dart's fourth field, after its place, its width and its depth.
+                    if (const Dart* dart = std::get_if<Dart>(&operation); dart && dart->legs == Dart::Legs::Straight && id == FieldId{3}) value->setEnabled(false);
                     grid->addWidget(value, line++, 1);
                     openFields_.push_back({op, id, value});
                 }

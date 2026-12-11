@@ -105,6 +105,8 @@ struct AddDart {
     PanelId panel;
     EdgePoint at;
     double fromEdge = 0.0;  // cm
+    double depth = 10.0;    // cm, of a dart inside the panel
+    double tail = 8.0;      // cm
 
     struct Done {
         OpRef<Dart> dart;
@@ -124,11 +126,17 @@ using LineEnd = std::variant<CornerRef, EdgePoint, Vec2>;
 // most upright on, along the cloth's grain (a hem before a sloping shoulder, a shoulder before a side seam); of
 // two it stands as upright on, within 5 degrees, the nearer. Nothing for a place the outline has no edge square
 // under.
+//
+// With `toward`, the dart was drawn by hand from `inside` to there: the edge is the one the dart, square to it,
+// runs most nearly the way it was drawn; its two tips are where it was pressed and as far along its middle line
+// as it was drawn, and its widest place is half way between them. Drawn under 1 cm long it is as one clicked.
 struct DartFoot {
     OutlinePoint foot;
-    double fromEdge = 0.0;  // cm
+    double fromEdge = 0.0;  // cm, to its widest place
+    double depth = 10.0;    // cm
+    double tail = 8.0;      // cm
 };
-std::optional<DartFoot> dartFootFor(const Pattern& pattern, Vec2 inside);
+std::optional<DartFoot> dartFootFor(const Pattern& pattern, Vec2 inside, std::optional<Vec2> toward = {});
 
 // An internal line between two places: one LineBetween layer, after an AddPoint layer
 // for each end on an edge. Refused across the mirror of a symmetric panel, and for a

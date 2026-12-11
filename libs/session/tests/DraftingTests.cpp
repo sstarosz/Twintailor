@@ -451,6 +451,17 @@ TEST_CASE("the Dart tool puts a diamond where the inside of a panel is clicked a
     Session session(doc, Threading::OneStepPerAdvance);
     Drafting drafting;
     drafting.use(Tool::Dart);
+    {
+        // Drawn by hand in a session of its own, from 20 cm to 32 cm over the hem.
+        Session other(doc, Threading::OneStepPerAdvance);
+        Drafting drawing;
+        drawing.use(Tool::Dart);
+        const Outcome drawn = drawing.handle(other, AddDartOn{.panel = back, .at = {}, .inside = Vec2{10.0, 20.0}, .toward = Vec2{10.0, 32.0}});
+        REQUIRE(drawn.setDart.has_value());
+        const Dart& made = other.document().get(drawn.setDart->layer);
+        EXPECT((asNumber(made.fromEdge) == 26.0 && asNumber(made.depth) == 6.0 && asNumber(made.tail) == 6.0 && asNumber(made.width) == 2.0 && other.editor().shapes().ok()),
+               "a dart drawn from one place to another has its tips there: 26 cm in, 6 cm deep, with a tail of 6 cm, 2 cm wide, and its card opens");
+    }
     const Outcome clicked = drafting.handle(session, AddDartOn{.panel = back, .at = {}, .inside = Vec2{10.0, 20.0}});
     REQUIRE(clicked.setDart.has_value());
     const OpRef<Dart> dart = clicked.setDart->layer;

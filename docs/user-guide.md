@@ -164,14 +164,18 @@ length. With no edge selected, Measure is the tape for the body (above).
   a dart is drawn quietly: its two legs in the seam's colour, with no notches and no dashed line
   across the opening, and the seams beside it have no dashed line to the ends of the opening. The
   legs of a dart have no length written by them: it follows from the width and the depth.
-- **A dart inside a panel**: with the Dart tool, click inside the selected panel instead of on an
-  edge, and the dart is a diamond there (the waist dart on a shirt's back): its widest place where
-  the click was, one tip further in and a second tip, the **tail**, back towards the edge. It is the
+- **A dart inside a panel**: with the Dart tool, press inside a panel, selected or not, and drag:
+  the dart is drawn as a diamond from where you pressed to where you let go (the waist dart on a
+  shirt's back), one tip at each, its widest place half way, and it is shown while you drag. It
+  stands square to the edge it runs most nearly towards, so a drag up the panel is measured from
+  the hem and a drag across it from the side. Esc while dragging drops it. A click without a drag
+  puts a dart of the usual size: its widest place where the click was, one tip further in and a
+  second tip, the **tail**, back towards the edge. Its card is for correcting it afterwards. It is the
   same Dart layer, measured from the edge under it: its **foot** is the place on that edge square
   under the dart, kept in cm from the nearer corner, and **From edge** says how far in the widest
-  place is. The edge is the one the dart stands most upright on (along the grain), so on a
-  shirt's back it is the hem, not a sloping shoulder that is nearer, and the dart follows when the hem or the waist changes. It starts
-  2 cm wide and 10 cm deep with a tail of 8 cm, or smaller where the panel has no room. Its card has
+  place is. For a click the edge is the one the dart stands most upright on (along the grain), so on a
+  shirt's back it is the hem, not a sloping shoulder that is nearer, and the dart follows when the hem or the waist changes. A clicked dart starts
+  2 cm wide and 10 cm deep with a tail of 8 cm, or smaller where the panel has no room; a drawn one is 2 cm wide. Its card has
   the same numbers as a dart into an edge and two more: **tail** and **from edge**; the card opens
   beside the dart, where it covers neither the dart nor its image on a mirrored panel. Its four legs
   are sewn to each other from the tail to the tip in one seam. On the table it has a dashed middle

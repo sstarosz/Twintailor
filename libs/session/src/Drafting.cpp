@@ -457,19 +457,22 @@ Outcome::DartField dartField(OpRef<Dart> dart, PanelId panel) { return {dart, pa
 Outcome Drafting::on(Session& session, const AddDartOn& g) {
     Outcome outcome;
     tool = Tool::Select;
-    OutlinePoint at = g.at;
-    double fromEdge = 0.0;
+    AddDart add{.panel = g.panel, .at = {g.at.edge, Expr(g.at.along)}};
     if (g.inside) {
-        const std::optional<DartFoot> foot = session.document().contains(g.panel) ? dartFootFor(session.editor().shapes()[g.panel], inOwn(session.document(), g.panel, *g.inside)) : std::nullopt;
+        const Document& doc = session.document();
+        const std::optional<DartFoot> foot =
+            doc.contains(g.panel) ? dartFootFor(session.editor().shapes()[g.panel], inOwn(doc, g.panel, *g.inside), g.toward.transform([&](Vec2 to) { return inOwn(doc, g.panel, to); })) : std::nullopt;
         if (!foot) {
-            outcome.notice = "A dart inside the panel is measured from the edge under it, and there is none here. Click a place over an edge.";
+            outcome.notice = "A dart inside the panel is measured from the edge under it, and there is none here. Draw it over an edge.";
             outcome.refused = true;
             return outcome;
         }
-        at = foot->foot;
-        fromEdge = foot->fromEdge;
+        add.at = {foot->foot.edge, Expr(foot->foot.along)};
+        add.fromEdge = foot->fromEdge;
+        add.depth = foot->depth;
+        add.tail = foot->tail;
     }
-    const auto added = session.run(typingIn(session), AddDart{g.panel, {at.edge, Expr(at.along)}, fromEdge});
+    const auto added = session.run(typingIn(session), add);
     if (!taken(added, outcome)) return outcome;
     show(session.document(), g.panel);
     outcome.notice = dartNumbers;

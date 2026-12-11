@@ -22,7 +22,12 @@ edges of the cloth.
 - **It is measured from an edge.** Its foot is the place on the edge square under it, kept in cm from a
   corner as the V's middle is, and the dart stands square to the edge there. So the dart follows when the
   hem or the waist changes, and a dart 10 cm from the centre back stays 10 cm from it.
-- **The tool chooses the edge**: a click inside the selected panel is measured from the edge the dart
+- **It is drawn by hand, the card corrects**: with the Dart tool a press inside any panel, selected or not,
+  and a drag draw the dart from one tip to the other, shown on the way; its widest place is half way and it
+  is 2 cm wide. It is measured from the edge it runs most nearly square to, so the way it is drawn chooses
+  the edge. The owner asked for this: a dart put by a click and then sized by typing in its card was not a
+  thing done with the mouse. A click without a drag still puts a dart of the usual size.
+- **The tool chooses the edge**: a click inside a panel is measured from the edge the dart
   stands most upright on, along the panel's own y (the grain); of two it stands as upright on, within 5
   degrees, from the nearer. On a shirt's back that is the hem, not the side seam beside the click, and not
   a sloping shoulder that is nearer: the owner's first dart leaned with the shoulder.
