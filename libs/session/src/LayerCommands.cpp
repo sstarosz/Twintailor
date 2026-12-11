@@ -77,6 +77,11 @@ std::expected<Nothing, std::string> SetPleatKind::apply(Document& doc, const Res
     return Nothing{};
 }
 
+std::expected<Nothing, std::string> SetDartLegs::apply(Document& doc, const Result&) const {
+    doc.set(layer, &Dart::legs, legs);
+    return Nothing{};
+}
+
 std::expected<Nothing, std::string> SetMirrorLast::apply(Document& doc, const Result&) const {
     doc.set(layer, &Mirror::appliedLast, last);
     return Nothing{};

@@ -122,6 +122,18 @@ struct SetPleatKind {
     std::expected<Done, std::string> apply(Document& doc, const Result& before) const;
 };
 
+// Whether a dart's legs are straight, concave or convex.
+struct SetDartLegs {
+    static constexpr std::string_view logName = "SetDartLegs";
+
+    OpRef<Dart> layer;
+    Dart::Legs legs{};
+
+    using Done = Nothing;
+    static constexpr ChangeRules rules() { return {}; }
+    std::expected<Done, std::string> apply(Document& doc, const Result& before) const;
+};
+
 // Whether a mirror is applied after every other layer of its panel.
 struct SetMirrorLast {
     static constexpr std::string_view logName = "SetMirrorLast";

@@ -90,6 +90,23 @@ struct AddCorner {
     std::expected<Done, std::string> apply(Document& doc, const Result& before) const;
 };
 
+// A dart put in an edge (a Dart layer) with its middle at `at`, a share of the edge: the layer keeps it in cm
+// from the end it is nearer to, as a point's place. It is 2 cm wide and 10 cm deep with straight legs, or a
+// quarter of a short edge wide and five times as deep. Its two legs are sewn to each other, and a seam over the
+// edge sews the edge on either side of the dart, divided there into two seams as a point divides it.
+struct AddDart {
+    static constexpr std::string_view logName = "AddDart";
+
+    PanelId panel;
+    EdgePoint at;
+
+    struct Done {
+        OpRef<Dart> dart;
+    };
+    static constexpr ChangeRules rules() { return {.ifItBreaks = IfItBreaks::Allow}; }
+    std::expected<Done, std::string> apply(Document& doc, const Result& before) const;
+};
+
 // Where a line starts or ends: a corner of the outline or the end of another line;
 // a place on an edge, which gets a corner (an AddPoint layer); or a place inside the
 // panel, in the panel's own coordinates, which is an offset (to a tenth of a
