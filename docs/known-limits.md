@@ -314,6 +314,14 @@ What comes next is in the [roadmap](../ROADMAP.md).
 - Only the four corners of a dart inside a panel are checked against the outline: one whose legs
   reach over an armhole, a line or another dart is not refused.
 - A corner of the mirrored image of a dart cannot be dragged; drag the dart on the drawn half.
+- The corners of a dart are not moved one by one: a drag of one changes the dart's numbers (its
+  depth, width, tail, lean), so the dart stays symmetric about its middle line. A dart with one leg
+  longer, or with its widest place off the middle, cannot be made yet.
+- A dart switched off in the layers leaves its own seam, and the second half of a seam over its
+  edge, with a problem until it is switched on again. Deleting the dart does not: the seam over the
+  edge goes back onto the whole edge, as the two seams the dart divided it into.
+- The numbers of a dragged dart are whole millimetres and whole degrees; Ctrl, which snaps a dragged
+  corner to the grid, does not make them rounder than that.
 - A Cut or a Split through a dart inside a panel is refused: neither piece could keep its part of
   the dart. Keep the line clear of the dart.
 - A dart into an edge is square to its edge: it cannot lean, because its two legs would not be the

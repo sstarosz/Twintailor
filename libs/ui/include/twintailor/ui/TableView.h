@@ -490,8 +490,8 @@ private:
     struct CardPlace {
         Vec2 by;           // on the table
         QPointF outward;   // on the screen
-        // Of a dart inside the panel: its own box first, then those of the panel's other darts and of their
-        // images, on the table as they were when the card opened. The card covers none of them.
+        // What the card sets, the thing itself first (a dart's box, then those of the panel's other darts and
+        // of their images; a point), on the table as it was when the card opened. The card covers none of it.
         std::vector<Bounds> clearOf{};
     };
     std::optional<CardPlace> pointCardPlace_;  // where the point was when its card opened
@@ -527,7 +527,11 @@ private:
     // and how deep it is.
     void paintDarts(QPainter& painter) const;
     // A card put by `anchor` on the screen, a step `outward` from it, inside the table.
-    void placeBeside(QWidget& card, QPointF anchor, QPointF outward);
+    // Puts a card beside `anchor` on the screen, on the `outward` side, inside the view. Every card on the table
+    // is placed by this. `clearOf` is what the card sets, on the table, the thing itself first: where the view's
+    // border would push the card back over any of it, the card goes on the first other side of the first
+    // (right, left, below, above) where it covers none.
+    void placeBeside(QWidget& card, QPointF anchor, QPointF outward, std::span<const Bounds> clearOf = {});
     std::optional<PanelId> selected_;
     std::vector<session::PanelCorner> corners_;
     std::vector<PanelId> others_;  // selected with `selected_`: drawn as selected

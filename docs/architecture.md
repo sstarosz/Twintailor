@@ -244,6 +244,21 @@ they are in `tests/integration/`.
 - **On a symmetric panel** (mirrors applied last), what is done on a mirrored
   side is done on the drawn side, the mirrored way (`drawnSide`,
   `acrossTheMirrors`).
+- **A card on the table never covers what it sets.** Every card is put by
+  `TableView::placeBeside`, which is given the thing the card sets (a dart, a
+  point) and moves the card to another side of it where the view's border
+  would push the card over it. A new card passes what it sets, and is added to
+  the test "a card on the table never covers what it sets".
+- **A number is typed and pulled in a `ValueField`,** never in a plain line
+  edit: it reads the number with or without its unit, in every `Unit`, keeps
+  the unit in sight while a bare number is typed, selects the number without
+  its unit on a click, Tab or a double-click, and is pulled sideways. A new
+  `Unit` is added to the test "only a plain number in the field's own unit is
+  dragged from what is typed".
+- **A layer that goes puts the seams back.** Removing a layer that divided an
+  edge (a dart, a point) puts the seams' ends back on the whole edge
+  (`RemoveLayer`), so a seam over the edge stays sewn; the test "a seam over
+  an edge stays sewn whatever is done with a dart in it" sweeps the cases.
 
 ### Placing and the cloth
 

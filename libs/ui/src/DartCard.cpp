@@ -177,7 +177,7 @@ void DartCard::open(const session::Outcome::DartField& what, const Shown& shown)
     show();
     raise();
     width_->setFocus();
-    width_->selectAll();
+    width_->selectNumber();
 }
 
 void DartCard::dismiss() {

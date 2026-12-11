@@ -157,7 +157,9 @@ length. With no edge selected, Measure is the tape for the body (above).
   its opening to its tip, and on the selected panel a dashed line across its opening too, with its
   depth and its width written on the two lines. **Delete** on its card takes the dart out with its
   seam, and so does the Delete key with one of its corners selected (press 1, click the corner). A
-  click in a number of the card selects it for typing.
+  click in a number of the card selects the number for typing, and its unit stays: type 8 and it
+  is 8 cm. The card never lies over the dart: where the view's border is in the way it goes to
+  another side of it.
   Drag its tip to move it: along the edge the dart goes with it, in or out it gets deeper or less
   deep. Drag an end of its opening to make it wider or narrower. Double-click one of its corners to
   open the card again. The dart keeps its place in cm from the corner of the edge it is nearer to, as
@@ -184,8 +186,10 @@ length. With no edge selected, Measure is the tape for the body (above).
   beside the dart, where it covers neither the dart nor its image on a mirrored panel. Its four legs
   are sewn to each other from the tail to the tip in one seam. On the table it has a dashed middle
   line, and on the selected panel a dotted line from its foot with how far in it is, and its width,
-  depth and tail beside it, and its lean if it leans. Drag the tip to where it should be: the dart
-  gets deeper or less deep and turns about its widest place to lean that way; drag the
+  depth and tail beside it, and its lean past its tip if it leans. Drag the tip along the dart to
+  make it deeper or less deep; taken more than 1 cm to the side of the dart's middle line, the
+  dart turns about its widest place to lean that way too. Dragged numbers are whole millimetres
+  and whole degrees. Drag the
   tail to make the tail longer or shorter; drag an end of the widest place across the dart to make it
   wider, or towards the edge or away from it to move the widest place; drag the foot along the edge to move the dart. A
   seam over the edge it is measured from stays one seam, and a mirrored panel gets the dart on both

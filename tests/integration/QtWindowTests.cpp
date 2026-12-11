@@ -3012,7 +3012,7 @@ TEST_CASE("a number is dragged in an active window too; a click without a drag o
     EXPECT((!b.field().hasFocus()), "and the field is not open for typing after it");
 
     dragField(b.field(), 0.0);
-    EXPECT((b.field().hasFocus() && b.field().selectedText() == b.field().text()), "a click without a drag opens the number for typing, all selected");
+    EXPECT((b.field().hasFocus() && !b.field().selectedText().isEmpty() && b.field().text() == b.field().selectedText() + " cm"), "a click without a drag opens the number for typing, selected without its unit");
     EXPECT_NEAR(b.value(), 75.0, "and changes nothing");
 }
 
@@ -5925,6 +5925,19 @@ TEST_CASE("only a plain number in the field's own unit is dragged from what is t
     from(Unit::Length, "12.5 cm", 12.5);
     from(Unit::Length, "12.5cm", 12.5);
     from(Unit::Fraction, "50 %", 0.5);  // a share's value: the half that "50 %" says
+    from(Unit::Angle, "34°", 34.0);
+    from(Unit::Angle, "-14 °", -14.0);
+    from(Unit::None, "7", 7.0);
+    // Whatever the unit, a number as the program writes it is pulled, and selected without its unit.
+    for (const Unit unit : {Unit::Length, Unit::Angle, Unit::Fraction, Unit::None}) {
+        const std::string written = formatValue(unit == Unit::Fraction ? 0.25 : 12.5, unit);
+        INFO("'" << written << "'");
+        CHECK(pulled(unit, written.c_str()).has_value());
+        ValueField field(unit);
+        field.setText(QString::fromStdString(written));
+        field.selectNumber();
+        CHECK(field.selectedText() == (unit == Unit::Fraction ? "25" : "12.5"));
+    }
     for (const char* odd : {"", "-", "+", ".", "+-5", "-+5", "--5", "++5", "5 mm", "5 cm x", "5 5", "5..", "inf", "-inf", "infinity", "nan", "0x10", "1e3", "= 5", "2*3", "width"}) {
         INFO("'" << odd << "'");
         CHECK(!pulled(Unit::Length, odd).has_value());
@@ -8040,7 +8053,7 @@ TEST_CASE("the Dart tool draws a dart inside a panel from where it is pressed to
     EXPECT((asNumber(w.doc().get(leaning).lean) == 20.0), "what is typed there is taken at once");
 }
 
-TEST_CASE("a click in another number of a dart's card selects it for typing, a double-click all of it; the card's Delete takes the dart out with its seam", "[qt]") {
+TEST_CASE("a click in another number of a dart's card selects the number for typing, without its unit, and so does a double-click; the card's Delete takes the dart out with its seam", "[qt]") {
     Window w;
     Document doc;
     const PanelId back = doc.add(Panel{.name = "back"});
@@ -8057,11 +8070,19 @@ TEST_CASE("a click in another number of a dart's card selects it for typing, a d
     put();
     REQUIRE((card.isVisible() && w.doc().operations(back).size() == 2 && w.doc().seams().size() == 1));
     clickOn(card.depthField());
-    EXPECT((card.depthField()->hasFocus() && card.depthField()->selectedText() == "10 cm"), "a click in the depth, from the width, selects all of it: what is typed next takes its place");
+    EXPECT((card.depthField()->hasFocus() && card.depthField()->selectedText() == "10"), "a click in the depth, from the width, selects its number: what is typed next takes its place, and the unit stays");
+    {
+        QKeyEvent eight(QEvent::KeyPress, Qt::Key_8, Qt::NoModifier, "8");
+        QApplication::sendEvent(card.depthField(), &eight);
+        EXPECT((card.depthField()->text() == "8 cm" && asNumber(w.doc().get(OpRef<Dart>(w.doc().operations(back).back())).depth) == 8.0), "8 typed there makes it 8 cm deep: the cm is still there");
+        card.depthField()->setText("10 cm");
+        clickOn(card.widthField());
+    }
+    clickOn(card.depthField());
     clickOn(card.depthField());
     EXPECT((card.depthField()->hasFocus() && card.depthField()->selectedText().isEmpty()), "a second click there puts the cursor");
     send(card.widthField(), QEvent::MouseButtonDblClick, card.widthField()->rect().center(), Qt::LeftButton, Qt::LeftButton, {});
-    EXPECT((card.widthField()->selectedText() == card.widthField()->text()), "a double-click selects the number with its unit, not one word of it");
+    EXPECT((card.widthField()->selectedText() == "2"), "a double-click selects the number, not one word of it");
 
     clickOn(card.removeButton());
     settle(w);
@@ -8082,6 +8103,52 @@ TEST_CASE("a click in another number of a dart's card selects it for typing, a d
     clickOn(card.removeButton());
     settle(w);
     EXPECT((!card.isVisible() && w.doc().operations(back).size() == 1 && w.doc().seams().empty() && w.window.session().editor().shapes().ok()), "and of a dart that was kept, opened again by a double-click on its tip");
+}
+
+TEST_CASE("a card on the table never covers what it sets: a dart into each edge of a panel, one inside near each, and a point on each, in wide and narrower windows", "[qt]") {
+    for (const QSize window : {QSize(2400, 1300), QSize(1900, 1000), QSize(1700, 900)})
+        for (const int edge : {0, 1, 2, 3})
+            for (const int kind : {0, 1, 2}) {
+                Window w;
+                w.window.resize(window);
+                Document doc;
+                const PanelId back = doc.add(Panel{.name = "back"});
+                const OpRef<Rect> rect = doc.add(back, Rect{.width = 60_cm, .height = 60_cm});
+                w.window.open(std::move(doc), "shirt");
+                w.window.tick();
+                TableView* table = w.window.table();
+                // The middle of each edge, and 12 cm in from it.
+                const std::array<Vec2, 4> on{Vec2{30.0, 0.0}, Vec2{60.0, 30.0}, Vec2{30.0, 60.0}, Vec2{0.0, 30.0}};
+                const std::array<Vec2, 4> within{Vec2{30.0, 12.0}, Vec2{48.0, 30.0}, Vec2{30.0, 48.0}, Vec2{12.0, 30.0}};
+                w.window.shelf()->action(kind == 2 ? Tool::Point : Tool::Dart)->trigger();
+                click(table, table->toScreen(kind == 1 ? within[edge] : on[edge]));
+                settle(w);
+                REQUIRE(w.doc().operations(back).size() == 2);
+                const OpId made = w.doc().operations(back).back();
+                const Pattern& shape = w.window.session().editor().shapes()[back];
+                QPolygonF corners;
+                QWidget* card = table->dartCard();
+                if (kind == 2) {
+                    // A point has no card until it is double-clicked.
+                    const QPointF at = table->toScreen(shape.position(OpRef<AddPoint>(made).corner()));
+                    w.window.shelf()->action(Tool::Select)->trigger();
+                    click(table, at);
+                    send(table, QEvent::MouseButtonDblClick, at, Qt::LeftButton, Qt::LeftButton, {});
+                    send(table, QEvent::MouseButtonRelease, at, Qt::LeftButton, Qt::NoButton, {});
+                    settle(w);
+                    card = table->pointCard();
+                    corners << at - QPointF(9, 9) << at + QPointF(9, 9);
+                } else {
+                    const OpRef<Dart> dart(made);
+                    for (const CornerRef& corner : {dart.start(), dart.tip(), dart.end()}) corners << table->toScreen(shape.position(corner));
+                    if (kind == 1) corners << table->toScreen(shape.position(dart.tail()));
+                }
+                INFO((kind == 0 ? "a dart into" : kind == 1 ? "a dart inside near" : "a point on") << " edge " << edge << ", the window " << window.width() << " wide");
+                REQUIRE(card->isVisible());
+                EXPECT((!QRectF(card->geometry()).intersects(corners.boundingRect())), "the card covers no part of what it sets");
+                INFO("view " << table->width() << "x" << table->height() << " card " << card->x() << "," << card->y() << " " << card->width() << "x" << card->height());
+                EXPECT((table->rect().contains(card->geometry())), "and is all in the view");
+            }
 }
 
 TEST_CASE("the card of a dart inside a mirrored panel covers neither the dart nor its image", "[qt]") {

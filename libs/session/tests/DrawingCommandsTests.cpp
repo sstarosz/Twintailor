@@ -709,3 +709,50 @@ TEST_CASE("pleats are added along a straight edge, about one every 4 cm, each ha
     EXPECT((symmetric.document().get(mirrored->pleats).edge == half.rect.top() && symmetric.shapes()[half.panel].pleats.size() == 2 * 3), "on a symmetric panel they go on the drawn side, and the mirror has them too");
 }
 
+
+TEST_CASE("a seam over an edge stays sewn whatever is done with a dart in it: put anywhere along it, a second one beside it, moved, made wider, deleted, inside the panel too; over the whole edge or a part of it")
+{
+    for (const double along : {0.1, 0.3, 0.5, 0.75, 0.9})
+        for (const bool mirrored : {false, true})
+            for (const int then : {0, 1, 2, 3, 5, 6, 7, 8}) {
+                Document doc;
+                const PanelId back = doc.add(Panel{.name = "back"});
+                const OpRef<Rect> body = doc.add(back, Rect{.width = 40_cm, .height = 50_cm});
+                if (mirrored) doc.add(back, Mirror{.across = body.left()});
+                const PanelId facing = doc.add(Panel{.name = "facing", .at = {0, -10}});
+                const OpRef<Rect> strip = doc.add(facing, Rect{.width = 40_cm, .height = 4_cm});
+                // The hem to the facing: all of it, or in the last three cases from 20 % to 80 % of it.
+                if (then < 6) doc.add(Seam::between({back, body.bottom()}, {facing, strip.top()}));
+                else doc.add(Seam{.a = {SeamStretch{back, {body.bottom(), 0.2}, {body.bottom(), 0.8}}}, .b = {SeamStretch::whole({facing, strip.top()}, false)}});
+                doc.add(Seam::between({back, body.right()}, {facing, strip.right()}));
+                Editor editor(doc);
+                const auto added = editor.run(AddDart{back, {body.bottom(), Expr(along)}, then == 8 ? 15.0 : 0.0});
+                REQUIRE(added.has_value());
+                const OpRef<Dart> dart = added->dart;
+                const char* did = "put";
+                if (then == 1) {
+                    did = "a second one beside it";
+                    REQUIRE(editor.run(AddDart{back, {body.bottom(), Expr(along > 0.5 ? 0.1 : 0.5)}}).has_value());
+                }
+                if (then == 2) {
+                    did = "moved";
+                    REQUIRE(editor.run(MoveCorners{.corners = {{back, dart.tip()}}, .by = {along > 0.5 ? -4.0 : 4.0, 1.0}}).has_value());
+                }
+                if (then == 3) {
+                    did = "made wider";
+                    REQUIRE(editor.run(SetField{OperationField{dart.id, FieldId{1}}, Expr(3.0)}).has_value());
+                }
+                if (then == 6) did = "over a seam along a part of the hem";
+                if (then == 8) did = "inside the panel, deleted";
+                if (then == 5 || then == 7 || then == 8) {
+                    if (then != 8) did = then == 5 ? "deleted" : "over a seam along a part of the hem, deleted";
+                    REQUIRE(editor.run(DeleteCorners{.corners = {{back, dart.tip()}}}).has_value());
+                }
+                INFO("a dart " << along << " along the hem" << (mirrored ? " of a mirrored panel, " : ", ") << did);
+                EXPECT((editor.shapes().ok()), "no layer has a problem");
+                for (const SeamId seam : editor.document().seams()) {
+                    INFO(editor.shapes()[seam].problem);
+                    EXPECT((editor.shapes()[seam].sewn()), "every seam is sewn");
+                }
+            }
+}

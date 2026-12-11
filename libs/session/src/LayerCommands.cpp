@@ -7,6 +7,8 @@
 
 #include "Offering.h"
 #include "twintailor/core/Document.h"
+#include "twintailor/core/Drawing.h"
+#include "twintailor/core/Find.h"
 #include "twintailor/core/Evaluate.h"
 
 namespace twintailor::session {
@@ -16,7 +18,54 @@ std::expected<Added, std::string> AddLayer::apply(Document& doc, const Result&) 
     return addOffered(doc, panel, offer);
 }
 
-std::expected<Nothing, std::string> RemoveLayer::apply(Document& doc, const Result&) const {
+namespace {
+
+// Where a place on an edge is in the panel's own coordinates, by its share of the edge's length.
+Vec2 placeOn(const Pattern& pattern, const OnEdge& place) {
+    const std::vector<Vec2> points = edgePoints(pattern, pattern.edge(place.edge));
+    double total = 0.0;
+    for (std::size_t i = 1; i < points.size(); ++i) total += length(points[i] - points[i - 1]);
+    double left = std::clamp(place.at, 0.0, 1.0) * total;
+    for (std::size_t i = 1; i < points.size(); ++i) {
+        const double piece = length(points[i] - points[i - 1]);
+        if (piece >= left && piece > 0.0) return points[i - 1] + (points[i] - points[i - 1]) * (left / piece);
+        left -= piece;
+    }
+    return points.back();
+}
+
+// A layer that divided an edge (a dart, a point) gave the part after it a name of its own. With the layer gone,
+// the seams' ends on that part go back onto the edge as it is without the layer, at the same place, so that a
+// seam over the edge stays sewn. `before` has the panels with the layer, the document is without it.
+void putSeamEndsBackOnTheEdge(Document& doc, const Result& before, OpId layer) {
+    const Result after = evaluate(doc);
+    for (const SeamId id : doc.seams()) {
+        Seam seam = doc.get(id);
+        bool moved = false;
+        for (std::vector<SeamStretch>* side : {&seam.a, &seam.b})
+            for (SeamStretch& stretch : *side) {
+                const PanelResult* was = findBy(before.panels, stretch.panel, &PanelResult::panel);
+                const PanelResult* now = findBy(after.panels, stretch.panel, &PanelResult::panel);
+                if (!was || !now) continue;
+                for (OnEdge* end : {&stretch.from, &stretch.to}) {
+                    if (now->pattern.contains(end->edge) || !was->pattern.contains(end->edge)) continue;
+                    const Vec2 at = placeOn(was->pattern, *end);
+                    // The edge it was a part of, by its name without the layer; else whatever edge is there.
+                    EdgeRef whole = end->edge;
+                    std::erase(whole.via, layer);
+                    if (now->pattern.contains(whole)) *end = OnEdge{whole, std::round(fractionAlong(now->pattern, now->pattern.edge(whole), at) * 1e6) / 1e6};
+                    else if (const std::optional<OutlinePoint> nearest = nearestOnOutline(now->pattern, at)) *end = OnEdge{nearest->edge, std::round(nearest->along * 1e6) / 1e6};
+                    else continue;
+                    moved = true;
+                }
+            }
+        if (moved) doc.set(id, seam);
+    }
+}
+
+} // namespace
+
+std::expected<Nothing, std::string> RemoveLayer::apply(Document& doc, const Result& before) const {
     // A dart goes with the seam that sews its legs to each other: the seam has nothing else to sew.
     if (std::holds_alternative<Dart>(doc.get(layer)))
         for (const SeamId id : doc.seams()) {
@@ -25,6 +74,7 @@ std::expected<Nothing, std::string> RemoveLayer::apply(Document& doc, const Resu
             if (std::ranges::all_of(seam.a, ofTheDart) && std::ranges::all_of(seam.b, ofTheDart)) doc.remove(id);
         }
     doc.remove(layer);
+    putSeamEndsBackOnTheEdge(doc, before, layer);
     return Nothing{};
 }
 

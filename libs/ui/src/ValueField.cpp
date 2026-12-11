@@ -2,7 +2,10 @@
 
 #include <QKeyEvent>
 #include <QMouseEvent>
+#include <QPainter>
 #include <QStyle>
+#include <QStyleOptionFrame>
+#include <algorithm>
 #include <charconv>
 #include <cmath>
 #include <string>
@@ -11,6 +14,7 @@
 #include "twintailor/core/Expr.h"
 #include "twintailor/core/Text.h"
 #include "twintailor/session/Drafting.h"
+#include "twintailor/ui/Theme.h"
 
 namespace twintailor::ui {
 
@@ -31,6 +35,7 @@ constexpr double dragSlack = 3.0;
 // Change per pixel of a drag: small numbers move in finer steps.
 double stepFor(Unit unit, double value) {
     if (unit == Unit::Fraction) return 0.001;
+    if (unit == Unit::Angle) return 0.2;
     return std::abs(value) < 5.0 ? 0.01 : 0.1;
 }
 
@@ -72,6 +77,42 @@ void ValueField::show(const Expr& value, const Document& doc, const Result& shap
 // A number not being typed in shows that it can be dragged sideways.
 void ValueField::showCursor() { setCursor(number_ && !hasFocus() ? Qt::SizeHorCursor : Qt::IBeamCursor); }
 
+// What follows a number of the field's unit, as it is written: " cm", "°", " %"; nothing for a bare number.
+QString ValueField::unitWord() const {
+    const std::string written = formatValue(1.0, unit_);
+    return QString::fromStdString(written.substr(std::min(written.find_first_not_of("0123456789.-"), written.size())));
+}
+
+// How many letters of the text are the number, before its unit; none when the text is not a plain number.
+int ValueField::numberLength() const {
+    if (!typedNumber()) return 0;
+    const QString typed = text();
+    int length = 0;
+    while (length < typed.size() && (typed[length].isSpace() || typed[length].isDigit() || typed[length] == '.' || typed[length] == '-' || typed[length] == '+')) ++length;
+    while (length > 0 && typed[length - 1].isSpace()) --length;
+    return length;
+}
+
+void ValueField::selectNumber() {
+    if (const int length = numberLength(); length > 0) setSelection(0, length);
+    else selectAll();
+}
+
+// A number typed without its unit is shown with it, in the colour of a label: the unit is never gone from sight.
+void ValueField::paintEvent(QPaintEvent* event) {
+    QLineEdit::paintEvent(event);
+    const QString typed = text();
+    const int number = numberLength();
+    if (unitWord().isEmpty() || number == 0 || typed.left(number).trimmed() != typed.trimmed()) return;
+    QStyleOptionFrame option;
+    initStyleOption(&option);
+    const QRect inside = style()->subElementRect(QStyle::SE_LineEditContents, &option, this);
+    QPainter painter(this);
+    painter.setPen(theme::quiet);
+    // Qt draws the text two pixels in from the contents.
+    painter.drawText(inside.adjusted(2 + fontMetrics().horizontalAdvance(typed), 0, 0, 0), Qt::AlignLeft | Qt::AlignVCenter, unitWord());
+}
+
 // The value of the number that is typed in the field now: a plain number, alone or with the field's own unit. A
 // formula, or a number in another unit, is not one to drag.
 std::optional<double> ValueField::typedNumber() const {
@@ -86,9 +127,7 @@ std::optional<double> ValueField::typedNumber() const {
     const auto [stopped, error] = std::from_chars(first, end, value, std::chars_format::fixed);
     if (error != std::errc{} || !std::isfinite(value)) return std::nullopt;
     const std::string after = QString::fromStdString(std::string(stopped, end)).trimmed().toStdString();
-    const std::string unit = formatValue(1.0, unit_);  // "1 cm": what follows the number
-    const std::string own = unit.substr(unit.contains(' ') ? unit.find(' ') + 1 : unit.size());
-    if (!after.empty() && after != own) return std::nullopt;
+    if (!after.empty() && after != unitWord().trimmed().toStdString()) return std::nullopt;
     return unit_ == Unit::Fraction ? value / 100.0 : value;  // a share is written in hundredths: "40 %" is 0.4
 }
 
@@ -135,7 +174,7 @@ void ValueField::mouseReleaseEvent(QMouseEvent* event) {
     const bool into = std::exchange(clickedIn_, false) && dragWhileTyping_ && event->button() == Qt::LeftButton;
     if (!drag_) {
         QLineEdit::mouseReleaseEvent(event);
-        if (into) selectAll();
+        if (into) selectNumber();
         return;
     }
     const Drag was = *drag_;
@@ -143,7 +182,7 @@ void ValueField::mouseReleaseEvent(QMouseEvent* event) {
     if (dragWhileTyping_) {
         if (was.moving) emit dragged(was.value, twintailor::session::DragPhase::End);
         else QLineEdit::mouseReleaseEvent(event);
-        if (into && !was.moving) selectAll();
+        if (into && !was.moving) selectNumber();
         return;
     }
     if (was.moving) {
@@ -151,7 +190,7 @@ void ValueField::mouseReleaseEvent(QMouseEvent* event) {
     } else {
         // A click without a drag: type.
         setFocus(Qt::MouseFocusReason);
-        selectAll();
+        selectNumber();
     }
 }
 
@@ -163,7 +202,7 @@ void ValueField::mouseDoubleClickEvent(QMouseEvent* event) {
         return;
     }
     setFocus(Qt::MouseFocusReason);
-    selectAll();
+    selectNumber();
     event->accept();
 }
 
@@ -193,6 +232,8 @@ void ValueField::keyPressEvent(QKeyEvent* event) {
 
 void ValueField::focusInEvent(QFocusEvent* event) {
     QLineEdit::focusInEvent(event);
+    // Tab selects the number, as a click does: what is typed next takes its place, and its unit stays.
+    if (event->reason() == Qt::TabFocusReason || event->reason() == Qt::BacktabFocusReason) selectNumber();
     showCursor();
 }
 

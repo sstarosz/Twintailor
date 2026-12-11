@@ -507,7 +507,11 @@ TEST_CASE("the Dart tool puts a diamond where the inside of a panel is clicked a
     // Its widest place is at (10, 24) and its tip 12 cm over that.
     drag(drafting, session, MoveCorner{back, dart.tip(), {}, DragPhase::Begin}, 3.0, -1.0);
     EXPECT((asNumber(made().lean) == 15.0), "the tip dragged 3 cm right and 1 cm down leans the dart 15 degrees, towards the end of the hem");
-    EXPECT_NEAR(*asNumber(made().depth), std::hypot(3.0, 11.0), "and it is as deep as the tip is far from its widest place");
+    EXPECT_NEAR(*asNumber(made().depth), 11.4, "and it is as deep as the tip is far from its widest place, to a millimetre");
+    drag(drafting, session, MoveCorner{back, dart.tip(), {}, DragPhase::Begin}, 1.2, 2.0);
+    EXPECT((asNumber(made().lean) == 15.0), "the tip pulled out along the dart, under 1 cm to the side of its middle line, leaves the lean as it is");
+    EXPECT_NEAR(*asNumber(made().depth), 13.6, "and only makes it deeper");
+    EXPECT((session.undo()), "taken back");
     EXPECT((length(at(dart.tip()) - Vec2{13.0, 35.0}) < 0.1 && asNumber(made().at.along) == 10.0), "the tip is where it was dragged to, to a millimetre, and the foot stays");
     EXPECT_NEAR(cross(at(dart.tail()) - Vec2{10.0, 24.0}, at(dart.tip()) - Vec2{10.0, 24.0}), 0.0, "the tail is on the same line, the other way");
     drag(drafting, session, MoveCorner{back, dart.tip(), {}, DragPhase::Begin}, -2.8, 1.0);
