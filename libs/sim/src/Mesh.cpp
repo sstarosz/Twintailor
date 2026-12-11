@@ -686,11 +686,24 @@ PanelMesh meshPanel(PanelId panel, const Pattern& pattern, const Outline& outlin
         // Lines inside the outline would be taken for the sides of holes.
         if (folds.empty()) cdt.eraseOuterTrianglesAndHoles();
         else cdt.eraseOuterTriangles();
+        // With such lines the holes are still filled: a full ring's middle, a dart inside the panel. Those are
+        // where the outline goes in by a slit; a triangle in one has an even number of the outline's pieces to
+        // its right.
+        const bool holesFilled = !folds.empty() && std::ranges::any_of(pattern.edges, &Edge::seam);
+        const auto inAHole = [&](Vec2 p) {
+            std::size_t crossings = 0;
+            for (const Segment& s : boundary) {
+                const Vec2 a = mesh.points[s.a], b = mesh.points[s.b];
+                if ((a.y > p.y) != (b.y > p.y) && p.x < (b.x - a.x) * (p.y - a.y) / (b.y - a.y) + a.x) ++crossings;
+            }
+            return crossings % 2 == 0;
+        };
         for (const CDT::Triangle& t : cdt.triangles) {
             std::array<uint32_t, 3> corners{t.vertices[0], t.vertices[1], t.vertices[2]};
             const Vec2 a = mesh.points[corners[0]], b = mesh.points[corners[1]], c = mesh.points[corners[2]];
             const double twiceArea = cross(b - a, c - a);
             if (std::abs(twiceArea) < 1e-12) continue;
+            if (holesFilled && inAHole((a + b + c) * (1.0 / 3.0))) continue;
             if (twiceArea < 0.0) std::swap(corners[1], corners[2]);
             mesh.triangles.push_back(corners);
         }

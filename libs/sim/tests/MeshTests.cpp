@@ -308,6 +308,49 @@ TEST_CASE("a part of an edge has particles at its ends, and only it is sewn")
     EXPECT(along, "from 10 cm to 30 cm along the edge, to the band from its left end to its right");
 }
 
+TEST_CASE("a dart inside a panel is a hole in its mesh, with particles along its four legs that pair up when they are sewn; so too beside a crease")
+{
+    for (const bool creased : {false, true}) {
+        INFO((creased ? "with a crease" : "without a crease"));
+        Document doc;
+        const PanelId back = doc.add(Panel{.name = "back"});
+        const OpRef<Rect> rect = doc.add(back, Rect{.width = 40_cm, .height = 30_cm});
+        const OpRef<Dart> dart = doc.add(back, Dart{.at = {rect.bottom(), 20_cm}, .width = 4_cm, .depth = 12_cm, .fromEdge = 14_cm, .tail = 10_cm});
+        doc.add(Seam{.a = {SeamStretch::whole({back, dart.firstTailLeg()}), SeamStretch::whole({back, dart.firstLeg()})},
+                     .b = {SeamStretch::whole({back, dart.secondTailLeg()}, false), SeamStretch::whole({back, dart.secondLeg()}, false)}});
+        if (creased) {
+            const OpRef<LineBetween> line = lineOnEdges(doc, back, EdgePoint{rect.left(), 0.5}, EdgePoint{rect.top(), 0.75});
+            doc.add(back, Crease{.line = line.line(), .angle = 90_deg});
+        }
+        const Result shapes = evaluate(doc);
+        REQUIRE(shapes.ok());
+        const ClothMesh cloth = meshOf(doc, shapes, {.particleDistance = 1_cm});
+        REQUIRE((cloth.panels.size() == 1 && cloth.panels[0].problem.empty()));
+        const PanelMesh& mesh = cloth.panels[0];
+        // The diamond is 4 cm wide and 22 cm long: half of that is its area.
+        EXPECT((std::abs(mesh.area() - (1200.0 - 44.0)) < 1e-6), "the triangles cover the rectangle but for the dart");
+        EXPECT((watertight(mesh)), "no side is shared by more than two triangles");
+        for (const auto& t : mesh.triangles) {
+            const Vec2 middle = (mesh.points[t[0]] + mesh.points[t[1]] + mesh.points[t[2]]) * (1.0 / 3.0);
+            EXPECT((encloses(shapes[back], middle)), "no triangle lies in the dart");
+        }
+        for (const EdgeRef& leg : {dart.firstLeg(), dart.secondLeg(), dart.firstTailLeg(), dart.secondTailLeg()}) EXPECT((mesh.along(leg) && mesh.along(leg)->points.size() >= 10), "each leg has its particles");
+        EXPECT((!mesh.along(dart.wayIn()) && !mesh.along(dart.wayOut())), "the slits in and out have none: the cloth is whole there");
+        EXPECT((mesh.along(dart.firstLeg())->points.back() == mesh.along(dart.secondLeg())->points.front()), "the two legs share the particle at the tip");
+        EXPECT((mesh.along(dart.firstTailLeg())->points.front() == mesh.along(dart.secondTailLeg())->points.back()), "the two tail legs the one at the tail");
+        EXPECT((mesh.along(dart.firstTailLeg())->points.back() == mesh.along(dart.firstLeg())->points.front()), "and a tail leg and its leg the one at the widest place");
+        EXPECT((mesh.along(rect.bottom())->points.back() == mesh.along(dart.after(rect.bottom()))->points.front()), "the hem is one line of particles through the foot");
+        double widest = 0.0;
+        for (const Stitch& s : cloth.stitches) {
+            const Vec2 a = mesh.points[s.pointA], b = mesh.points[s.pointB];
+            EXPECT((std::abs(a.y - b.y) < 1e-6 && std::abs((a.x + b.x) / 2.0 - 20.0) < 1e-6), "each stitch goes straight across the dart");
+            widest = std::max(widest, length(a - b));
+        }
+        EXPECT((cloth.stitches.size() >= 18), "the legs are stitched to each other from the tail to the tip");
+        EXPECT_NEAR(widest, 4.0, "the longest stitch is as long as the dart is wide");
+    }
+}
+
 TEST_CASE("a cut is passed on through a seam: an edge sewn whole to one and in half to another")
 {
     Document doc;
