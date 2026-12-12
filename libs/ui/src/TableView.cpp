@@ -353,6 +353,7 @@ void TableView::cancel() {
     sewing_.reset();
     alongOutline_.reset();
     dartDrawn_.reset();
+    if (endHeld_) unsetCursor();
     endHeld_.reset();
     lineFrom_.reset();
     offer_.reset();
@@ -642,12 +643,15 @@ void TableView::mousePressEvent(QMouseEvent* event) {
         return;
     }
     const Vec2 at = toTable(event->position());
-    // The selected seam's handles: a notch turns its stretch round at once; an end ring is held, to be dragged.
+    // The selected seam's handles: a notch turns its stretch round at once; a grip at an end is held, to be dragged.
     if (pickingSeams() && selectedSeam_)
         if (const std::optional<SeamHandle> handle = seamHandleAt(event->position())) {
             const SeamId seam = selectedSeam_->id;
             offered_.reset();
-            if (handle->kind != SeamHandle::Kind::Notch) endHeld_ = EndHeld{*handle, event->position()};
+            if (handle->kind != SeamHandle::Kind::Notch) {
+                endHeld_ = EndHeld{*handle, event->position()};
+                setCursor(Qt::ClosedHandCursor);
+            }
             else if (const std::optional<Seam> turned = seamTurnedAt(*handle))
                 emit gestured(session::Sew{.a = turned->a, .b = turned->b, .replacing = seam});
             update();
@@ -834,7 +838,8 @@ void TableView::mouseMoveEvent(QMouseEvent* event) {
         const std::optional<SeamHandle> handle = seamHandleAt(event->position());
         offered_ = handle ? std::optional<QPointF>(handle->at) : std::nullopt;
         hovered_ = handle ? std::nullopt : session::seamAt(seams_, toTable(event->position()), reach / scale_);
-        if (handle || hovered_) setCursor(Qt::PointingHandCursor);
+        if (handle && handle->kind != SeamHandle::Kind::Notch) setCursor(Qt::OpenHandCursor);
+        else if (handle || hovered_) setCursor(Qt::PointingHandCursor);
         else unsetCursor();
         if (was != hovered_ || wasOffered != offered_) update();
     } else {
@@ -855,9 +860,10 @@ void TableView::mouseMoveEvent(QMouseEvent* event) {
 
 void TableView::mouseReleaseEvent(QMouseEvent* event) {
     if (event->button() == Qt::LeftButton && endHeld_) {
-        // An end dot let go where it was dragged: the seam changed in one step. Let go where it was taken, nothing changes.
+        // A grip let go where it was dragged: the seam changed in one step. Let go where it was taken, nothing changes.
         const std::optional<Seam> moved = seamAsHeld();
         endHeld_.reset();
+        unsetCursor();
         if (moved && selectedSeam_ && !(*moved == selectedSeam_->seam)) emit gestured(session::Sew{.a = moved->a, .b = moved->b, .replacing = selectedSeam_->id});
         update();
         return;
@@ -1542,32 +1548,50 @@ bool TableView::drawnAsSewn(SeamId seam) const {
 
 std::vector<TableView::SeamHandle> TableView::seamHandles() const {
     using Part = session::TableSeam::Part;
-    std::vector<SeamHandle> handles;
-    if (!pickingSeams() || !selectedSeam_) return handles;
+    if (!pickingSeams() || !selectedSeam_) return {};
     const session::TableSeam* seam = findBy(seams_, selectedSeam_->id, &session::TableSeam::seam);
-    if (!seam) return handles;
-    // Each stretch's ends: where its first part starts and where its last part ends.
-    const auto same = [](const Part& one, const Part& other) { return one.sideB == other.sideB && one.stretch == other.stretch; };
-    for (std::size_t i = 0; i < seam->parts.size(); ++i) {
-        const Part& part = seam->parts[i];
-        if (part.along.empty()) continue;
-        if (i == 0 || !same(seam->parts[i - 1], part)) handles.push_back({SeamHandle::Kind::Start, part.sideB, part.stretch, toScreen(part.along.front())});
-        if (i + 1 == seam->parts.size() || !same(seam->parts[i + 1], part))
-            handles.push_back({SeamHandle::Kind::End, part.sideB, part.stretch, toScreen(part.along.back())});
-    }
+    if (!seam) return {};
+    std::vector<SeamHandle> handles = endsOf(*seam);
     if (seam->fromOnePlace) return handles;  // it has no notches: turned round, a side would not start where the other does
     for (const Part& part : seam->parts)
         if (const std::optional<AlongLine> notch = notchOf(onScreen(part.along))) handles.push_back({SeamHandle::Kind::Notch, part.sideB, part.stretch, notch->at});
     return handles;
 }
 
+std::vector<TableView::SeamHandle> TableView::endsOf(const session::TableSeam& seam) const {
+    using Part = session::TableSeam::Part;
+    std::vector<SeamHandle> ends;
+    // Each stretch's ends: where its first part starts and where its last part ends, with the way the edge runs there.
+    const auto same = [](const Part& one, const Part& other) { return one.sideB == other.sideB && one.stretch == other.stretch; };
+    const auto add = [&](SeamHandle::Kind kind, const Part& part) {
+        const QPolygonF line = onScreen(part.along);
+        const bool first = kind == SeamHandle::Kind::Start;
+        SeamHandle handle{kind, part.sideB, part.stretch, first ? line.front() : line.back()};
+        for (qsizetype n = 1; n < line.size(); ++n) {
+            const QPointF way = first ? line[n] - line.front() : line.back() - line[line.size() - 1 - n];
+            if (const double size = std::hypot(way.x(), way.y()); size > 1.0) {
+                handle.along = way / size;
+                break;
+            }
+        }
+        ends.push_back(handle);
+    };
+    for (std::size_t i = 0; i < seam.parts.size(); ++i) {
+        const Part& part = seam.parts[i];
+        if (part.along.empty()) continue;
+        if (i == 0 || !same(seam.parts[i - 1], part)) add(SeamHandle::Kind::Start, part);
+        if (i + 1 == seam.parts.size() || !same(seam.parts[i + 1], part)) add(SeamHandle::Kind::End, part);
+    }
+    return ends;
+}
+
 std::optional<TableView::SeamHandle> TableView::seamHandleAt(QPointF screen) const {
-    // A ring before a notch: a ring sits at an end, where a notch may be near.
+    // A grip before a notch: a grip sits at an end, where a notch may be near.
     std::optional<SeamHandle> best;
     double nearest = reach;
-    for (const bool rings : {true, false}) {
+    for (const bool grips : {true, false}) {
         for (const SeamHandle& handle : seamHandles())
-            if ((handle.kind != SeamHandle::Kind::Notch) == rings)
+            if ((handle.kind != SeamHandle::Kind::Notch) == grips)
                 if (const double off = distance(screen, handle.at); off < nearest) nearest = off, best = handle;
         if (best) return best;
     }
@@ -1641,22 +1665,46 @@ void TableView::paintTool(QPainter& p) const {
         for (const auto& [from, to] : preview->links) p.drawLine(toScreen(from), toScreen(to));
         if (preview->links.empty() && !first.isEmpty()) p.drawLine(first[first.size() / 2], pointer_);
     }
-    // The selected seam's end dots, as rings to take hold of; while one is dragged, the seam as it will be, and the
-    // length of the stretch whose end it is by the pointer.
+    // The grips at the selected seam's ends, bars across the edge to take hold of; the one under the pointer has arrows
+    // for the two ways it goes, and the length of its stretch by the pointer. While one is dragged, the seam as it
+    // will be, with its grips and that length.
+    const auto paintGrip = [&](const SeamHandle& end, bool held) {
+        const QPointF across(-end.along.y(), end.along.x());
+        const double reaches = held ? 11.0 : 9.0;
+        for (const auto& [colour, width] : {std::pair{theme::table, 8.0}, std::pair{held ? theme::offered : theme::selected, 5.0}}) {
+            p.setPen(QPen(colour, width, Qt::SolidLine, Qt::RoundCap));
+            p.drawLine(end.at - across * reaches, end.at + across * reaches);
+        }
+        if (!held) return;
+        p.setPen(QPen(theme::offered, 2, Qt::SolidLine, Qt::RoundCap));
+        for (const double way : {-1.0, 1.0}) {
+            const QPointF tip = end.at + end.along * (way * 19.0), back = end.along * (way * 5.0);
+            p.drawPolyline(QPolygonF({tip - back + across * 5.0, tip, tip - back - across * 5.0}));
+        }
+    };
+    const auto paintLength = [&](const Seam& seam, const SeamHandle& end) {
+        const std::vector<SeamStretch>& side = end.sideB ? seam.b : seam.a;
+        if (end.stretch >= side.size()) return;
+        if (const Drawn* d = drawnOf(side[end.stretch].panel)) {
+            p.setPen(theme::offered);
+            p.drawText(pointer_ + QPointF(14, 22), QString::fromStdString(formatValue(lengthOf(d->pattern, side[end.stretch]), Unit::Length)));
+        }
+    };
     if (const std::optional<Seam> held = seamAsHeld(); held && preview && endHeld_) {
         paintSides(*preview, 6);
         p.setPen(QPen(theme::selected, 1.5, Qt::DashLine));
         for (const auto& [from, to] : preview->links) p.drawLine(toScreen(from), toScreen(to));
         const SeamHandle& handle = endHeld_->handle;
-        const SeamStretch& stretch = (handle.sideB ? held->b : held->a)[handle.stretch];
-        if (const Drawn* d = drawnOf(stretch.panel)) {
-            p.setPen(theme::offered);
-            p.drawText(pointer_ + QPointF(14, 22), QString::fromStdString(formatValue(lengthOf(d->pattern, stretch), Unit::Length)));
-        }
+        for (const SeamHandle& end : endsOf(*preview))
+            paintGrip(end, end.kind == handle.kind && end.sideB == handle.sideB && end.stretch == handle.stretch);
+        paintLength(*held, handle);
     } else {
-        p.setPen(QPen(theme::selected, 1.5));
-        for (const SeamHandle& handle : seamHandles())
-            if (handle.kind != SeamHandle::Kind::Notch) p.drawEllipse(handle.at, 6, 6);
+        for (const SeamHandle& handle : seamHandles()) {
+            if (handle.kind == SeamHandle::Kind::Notch) continue;
+            const bool pointed = offered_ == handle.at;
+            paintGrip(handle, pointed);
+            if (pointed && selectedSeam_) paintLength(selectedSeam_->seam, handle);
+        }
     }
     // A stretch being dragged along an outline: its length by the pointer.
     if (alongOutline_)
@@ -2686,7 +2734,9 @@ void TableView::paintEvent(QPaintEvent*) {
     else paintTool(p);
 
     // What the pointer would take hold of, and what a drag is doing.
-    if (offered_ && !drag_) {
+    // A seam's grip says so itself, with its arrows.
+    const bool onGrip = std::ranges::any_of(seamHandles(), [&](const SeamHandle& handle) { return handle.kind != SeamHandle::Kind::Notch && offered_ == handle.at; });
+    if (offered_ && !drag_ && !onGrip) {
         p.setPen(QPen(theme::offered, 2.5));
         p.setBrush(Qt::NoBrush);
         p.drawEllipse(*offered_, 9, 9);

@@ -447,8 +447,10 @@ length. With no edge selected, Measure is the tape for the body (above).
   shows a stitch line about every 2 cm of every seam (at the same share of both
   sides, as the cloth is stitched), to find what is wrong.
 - **Changing a seam**: in the seam mode (key 4), select one seam. A click on
-  one of its notches turns that stretch round; the ring at a stretch's start or
-  end, dragged along the outline, moves that end. Shift+S opens the seam in Sew
+  one of its notches turns that stretch round. A short bar lies across the edge
+  at each stretch's start and end: point at it and two arrows show the ways it
+  goes, with the stretch's length, and dragged along the outline it moves that
+  end. Shift+S opens the seam in Sew
   several with both sides chosen: click a sewn edge to turn its stretch round,
   other edges to add them, Backspace or Ctrl+Z to take the last off; Enter puts the
   changed seam in its place, Esc leaves it as it was. Each change is one undo
@@ -459,7 +461,7 @@ length. With no edge selected, Measure is the tape for the body (above).
   moved, and a front and a back stay sewn 30 cm to 30 cm. When a line across
   the side seams is then used to cut, the seam sews what is left. To leave part
   of a seam open (a slit, a leg draped before it is closed below the knee),
-  drag the ring at the seam's end up to where it should stop, and back again to
+  drag the bar at the seam's end up to where it should stop, and back again to
   close it.
 - **A seam's fold**, the number at the right of its card, is how far the cloth is turned at the seam, as a
   Crease turns it at its line: 180° is one side folded flat onto the other towards the front, -180° towards

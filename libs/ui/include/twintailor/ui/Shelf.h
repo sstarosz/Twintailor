@@ -38,8 +38,9 @@ enum class ViewLayout { SpaceOnly, TableOnly, SideBySide, Stacked };
 // Its name and a few words on what to do with it, for the tooltip and the help line.
 const char* nameOf(Tool tool);
 const char* hintFor(Tool tool);
-// What a click takes in a selection mode, and the keys that go with it.
-const char* hintFor(SelectionMode mode);
+// What a click takes in a selection mode, and the keys that go with it. `oneSeam`: in the seam mode one seam is
+// chosen, and what can be done with it is said.
+const char* hintFor(SelectionMode mode, bool oneSeam = false);
 
 class Shelf : public QWidget {
     Q_OBJECT

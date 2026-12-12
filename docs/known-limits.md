@@ -173,8 +173,8 @@ What comes next is in the [roadmap](../ROADMAP.md).
 - A seam's card lists its stretches in its tooltip only, and has no button to
   open it for changing: Shift+S on the table does that. A seam is changed on
   the table only when it is the one seam selected.
-- The ring at a stretch's end moves that end along its own panel's outline
-  only. Where two stretches of a side meet, the ring taken is the end of the
+- The bar at a stretch's end moves that end along its own panel's outline
+  only. Where two stretches of a side meet, the bar taken is the end of the
   first; the start of the next is taken after it has been moved off.
 - A band is not made and sewn in one go: draw it, then sew it (#233).
 - There is no zip, button stand or other closure: a garment is sewn shut where it would open, as the

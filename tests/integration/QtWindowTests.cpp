@@ -7648,7 +7648,7 @@ TEST_CASE("in the seam mode a click on a notch of the selected seam turns that s
     REQUIRE(w.window.selectedSeams() == std::vector<SeamId>{w.second});
     const std::vector<Handle> handles = w.table()->seamHandles();
     const auto count = [&](Handle::Kind kind) { return std::ranges::count(handles, kind, &Handle::kind); };
-    EXPECT((count(Handle::Kind::Start) == 2 && count(Handle::Kind::End) == 2 && count(Handle::Kind::Notch) == 2), "a ring at each stretch's start and end, and a notch on each part");
+    EXPECT((count(Handle::Kind::Start) == 2 && count(Handle::Kind::End) == 2 && count(Handle::Kind::Notch) == 2), "a grip at each stretch's start and end, and a notch on each part");
     EXPECT(w.window.helpLine().contains("notch"), "the help line says what a click on a notch does");
 
     const auto notch = std::ranges::find_if(handles, [](const Handle& h) { return h.kind == Handle::Kind::Notch && h.sideB; });
@@ -7664,7 +7664,7 @@ TEST_CASE("in the seam mode a click on a notch of the selected seam turns that s
     EXPECT((w.doc().get(w.second) == was), "one undo turns it back");
 }
 
-TEST_CASE("in the seam mode the ring at a stretch's end, dragged along the outline, moves that end in one undo step", "[qt]")
+TEST_CASE("in the seam mode the grip at a stretch's end, dragged along the outline, moves that end in one undo step", "[qt]")
 {
     using Handle = TableView::SeamHandle;
     SewnRow w;
@@ -7677,8 +7677,13 @@ TEST_CASE("in the seam mode the ring at a stretch's end, dragged along the outli
     const auto end = std::ranges::find_if(handles, [](const Handle& h) { return h.kind == Handle::Kind::End && !h.sideB; });
     REQUIRE(end != handles.end());
     EXPECT((QLineF(end->at, w.at(80, 40)).length() < 1.0), "the first side's end is at the top of the middle panel's right edge");
+    EXPECT((std::abs(end->along.x()) < 1e-9 && std::abs(std::abs(end->along.y()) - 1.0) < 1e-9), "the grip knows that the edge runs up and down there");
+    EXPECT(w.window.helpLine().startsWith("Drag a bar at an end of the seam"), "the help line says first that an end can be dragged");
+    moveOver(w.table(), end->at);
+    EXPECT((w.table()->cursor().shape() == Qt::OpenHandCursor && w.table()->ringed() == std::optional<QPointF>(end->at)), "over it the pointer is an open hand");
 
     press(w.table(), end->at);
+    EXPECT((w.table()->cursor().shape() == Qt::ClosedHandCursor), "and a closed one while it is held");
     for (int i = 1; i <= 5; ++i) pull(w.table(), w.at(80.4, 40.0 - 4.0 * i));
     EXPECT((!w.table()->previewLinks().empty()), "while it is dragged the seam shows as it will be");
     letGo(w.table(), w.at(80.4, 20));
@@ -7691,7 +7696,7 @@ TEST_CASE("in the seam mode the ring at a stretch's end, dragged along the outli
 
     // Taken and let go where it was, or dropped with Esc, nothing changes.
     click(w.table(), end->at);
-    EXPECT((w.doc().get(w.second) == was && w.window.selectedSeams() == std::vector<SeamId>{w.second}), "a click on a ring changes nothing and keeps the seam");
+    EXPECT((w.doc().get(w.second) == was && w.window.selectedSeams() == std::vector<SeamId>{w.second}), "a click on a grip changes nothing and keeps the seam");
     press(w.table(), end->at);
     pull(w.table(), w.at(80.4, 25));
     pressKey(w.table(), Qt::Key_Escape);

@@ -325,7 +325,7 @@ void MainWindow::chooseMode(session::SelectionMode mode) {
     shelf_->setTool(drafting_.tool);
     refresh();
     table_->setFocus();  // so that Delete and Escape reach it
-    say(hintFor(mode));
+    say(hintFor(mode, drafting_.selection.seams.size() == 1));
 }
 
 void MainWindow::setTicking(bool running) {
@@ -536,6 +536,9 @@ void MainWindow::on(const session::Gesture& gesture) {
     const session::Outcome done = drafting_.handle(session_, gesture);
     if (!done.notice.empty()) say(QString::fromStdString(done.notice), done.refused);
     else if ((std::holds_alternative<session::MoveCorner>(gesture) || std::holds_alternative<session::MovePanel>(gesture)) && helpLine() != pausedHint) say({});
+    // What can be done with the seam just chosen.
+    if (std::holds_alternative<session::SelectSeams>(gesture) && drafting_.mode() == session::SelectionMode::Seam && done.notice.empty() && helpLine() != pausedHint)
+        say(hintFor(drafting_.mode(), drafting_.selection.seams.size() == 1));
     shelf_->setTool(drafting_.tool);  // a drawing tool that has done its work is back to Select
     refresh();
     frameTimes_.took(session::FrameTimes::Work::Change, static_cast<double>(took.nsecsElapsed()) / 1e6);
