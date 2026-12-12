@@ -280,6 +280,8 @@ std::string toText(const Document& doc, const SceneState& state) {
             }
         }
         if (seam.fold != 0.0) add(out, " fold {}", seam.fold);
+        if (seam.opens != 0.0) add(out, " opens {}", seam.opens);
+        if (seam.hold != 1.0) add(out, " hold {}", seam.hold);
         out += seam.on ? "\n" : " off\n";
     }
     // The fabric says nothing when it is the one a new document has.
@@ -711,6 +713,13 @@ private:
             if (word == "fold") {
                 seam.fold = words.real();
                 if (!(std::abs(seam.fold) <= 180.0)) throw Problem{"a seam folds the cloth further than right back"};
+            } else if (word == "opens") {
+                seam.opens = words.real();
+                if (!(std::abs(seam.opens) <= 180.0)) throw Problem{"a seam's fold opens further than a half turn"};
+            } else if (word == "hold") {
+                seam.hold = words.real();
+                // Said as what fits, so that a hold that is no number is refused too.
+                if (const bool fits = seam.hold >= 0.0 && seam.hold <= 1.0; !fits) throw Problem{"a seam holds its fold more than firmly, or less than not at all"};
             } else if (word == "off") {
                 seam.on = false;
             } else {

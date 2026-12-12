@@ -48,6 +48,7 @@ struct TableSeam {
     std::vector<std::pair<Vec2, Vec2>> stitches;
     bool on = true;  // Seam::on
     double fold = 0.0;  // Seam::fold, in degrees
+    double opens = 0.0;  // Seam::opens, in degrees
     // Sewn from one place: its two sides start, or end, at one place on the
     // table, as a dart's legs at its tip. Which way they run shows without marks.
     bool fromOnePlace = false;

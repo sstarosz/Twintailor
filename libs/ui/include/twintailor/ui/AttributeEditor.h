@@ -150,6 +150,8 @@ signals:
     void seamRemoved(twintailor::SeamId seam);
     void seamSwitched(twintailor::SeamId seam, bool on);
     void seamFoldTyped(twintailor::SeamId seam, const QString& text);  // how far a seam folds the cloth, as typed on its card
+    void seamOpensTyped(twintailor::SeamId seam, const QString& text);  // how much less at its lower end
+    void seamHoldTyped(twintailor::SeamId seam, const QString& text);  // how firmly it keeps its fold
     // The pointer is on a seam's card, or (empty) has left it.
     void seamHovered(std::optional<twintailor::SeamId> seam);
     // An operation chosen from the "+ Add operation" list.
@@ -208,8 +210,12 @@ private:
         QFrame* card = nullptr;
         QLabel* lengths = nullptr;
         QLabel* state = nullptr;  // what is gathered, or how far apart the cloth left the seam
-        ValueField* fold = nullptr;  // how far it folds the cloth
-        QString folds;               // as the seam has it: the field is set when that changes, not while it is typed in
+        // How it folds the cloth: how far, how much less at its lower end, how firmly.
+        ValueField* fold = nullptr;
+        ValueField* opens = nullptr;
+        ValueField* hold = nullptr;
+        // As the seam has them: a field is set when its number changes, not while it is typed in.
+        QString folds, opened, held;
         QString gathered;         // the state's words while the seam is not left open
         QString about;            // the tooltip then: why it is broken, and which edges it sews
         QString open;             // why it is left open and what to do; empty while it is not

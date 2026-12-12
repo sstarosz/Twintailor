@@ -424,9 +424,11 @@ What comes next is in the [roadmap](../ROADMAP.md).
   layer is not sewn through at the seam on the pleated edge. The two pieces are laid one by one, not folded
   into each other, so the cloth starts with some triangles through each other there. In cloth 5 mm thick
   the hems of pleats twitch now and then, a few cm/s.
-- A seam's fold is one angle for the whole seam and holds firmly: it cannot open along the seam or give as
-  a Crease's hold lets it. A seam sewn start to start (twisted) folds nothing: its two fronts face opposite
-  ways. The table marks a seam that folds; the 3D view does not, and the
+- A seam's fold opens from the seam's upper end on the table to its lower end, never the other way, and
+  along a seam of several stretches on different panels by the count of its stitches. A seam cut in two by
+  a line's end opens over each piece anew. A seam with no fold at all still folds as the cloth pleases:
+  nothing keeps it from folding to a ridge (#74). A seam sewn start to start (twisted) folds nothing: its
+  two fronts face opposite ways. The table marks a seam that folds; the 3D view does not, and the
   arrangement does not lay panels folded at a seam.
 - Every pleat of a layer has the same depth and turns the same way, spread evenly along the whole
   edge. Pleats on part of an edge, or of different depths, are separate panels sewn together.

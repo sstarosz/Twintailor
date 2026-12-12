@@ -2795,7 +2795,9 @@ void TableView::paintPointedSeams(QPainter& p) const {
 void TableView::paintSeamFolds(QPainter& p) const {
     for (const session::TableSeam& seam : seams_) {
         if (seam.fold == 0.0 || !drawnAsSewn(seam.seam)) continue;
-        const QString angle = QString::fromStdString(formatValue(std::abs(seam.fold), Unit::Angle));
+        // Its angle, and by how much it opens towards its lower end when it does.
+        QString angle = QString::fromStdString(formatValue(std::abs(seam.fold), Unit::Angle));
+        if (seam.opens != 0.0) angle += QString::fromStdString(" opens " + formatValue(seam.opens, Unit::Angle));
         const double room = QFontMetricsF(p.font()).horizontalAdvance(angle) + 10.0;
         p.setPen(QPen(fadedIfOff(theme::crease, seam.on), 2.0, seam.fold > 0.0 ? Qt::DashLine : Qt::DashDotLine, Qt::FlatCap));
         for (const session::TableSeam::Part& part : seam.parts) {

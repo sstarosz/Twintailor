@@ -234,7 +234,7 @@ void divideAt(Document& doc, SeamId id, const Seam& seam, const std::array<const
 
     const std::vector<std::vector<SeamStretch>> a = inPieces(seam.a, cuts[0]), b = inPieces(seam.b, cuts[1]);
     for (std::size_t i = 0; i < a.size(); ++i) {
-        const Seam piece{.a = a[i], .b = b[i], .on = seam.on, .fold = seam.fold};
+        const Seam piece{.a = a[i], .b = b[i], .on = seam.on, .fold = seam.fold, .opens = seam.opens, .hold = seam.hold};
         if (i == 0) doc.set(id, piece);
         else doc.add(piece);
     }

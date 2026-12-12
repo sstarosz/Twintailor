@@ -174,6 +174,7 @@ std::vector<TableSeam> tableSeams(const Document& doc, const Result& shapes) {
         placed.seam = id;
         placed.on = seam.on;
         placed.fold = seam.fold;
+        placed.opens = seam.opens;
         seams.push_back(std::move(placed));
     }
     // The ends of each opening that a seam sewn from one place closes, and the foot of each dart inside a panel,

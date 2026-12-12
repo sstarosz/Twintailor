@@ -9,6 +9,7 @@
 #include <new>
 #include <numbers>
 #include <optional>
+#include <span>
 #include <utility>
 #include <vector>
 
@@ -901,6 +902,32 @@ ClothMesh meshOfCreased(const Document& doc, const Result& shapes, MeshSettings 
             // The two layers inside a pleat end at one particle, its inner fold: it is sewn once.
             if (pairing.layersUnder > 0 && std::ranges::any_of(cloth.stitches, same)) continue;
             cloth.stitches.push_back(next);
+        }
+    }
+    // A seam's fold opens along it as a crease's does along its line: all of it at the seam's upper end on
+    // the flat panel of its first side, Seam::opens less at its lower end, and held as a crease is.
+    for (std::size_t from = 0; from < cloth.stitches.size();) {
+        std::size_t to = from + 1;
+        while (to < cloth.stitches.size() && cloth.stitches[to].seam == cloth.stitches[from].seam) ++to;
+        const std::span<Stitch> seam(cloth.stitches.data() + from, to - from);
+        from = to;
+        if (seam.front().seam == SeamId{}) continue;
+        const Seam& sewnAs = doc.get(seam.front().seam);
+        if (sewnAs.fold == 0.0) continue;
+        const Stitch& first = seam.front(), &last = seam.back();
+        const bool onOnePanel = first.panelA == last.panelA;
+        const Vec2 start = cloth.panels[first.panelA].points[first.pointA], end = cloth.panels[last.panelA].points[last.pointA];
+        const bool startIsUpper = !onOnePanel || start.y > end.y + 1e-6 || (start.y > end.y - 1e-6 && start.x <= end.x);
+        const Vec2 upper = startIsUpper ? start : end, down = (startIsUpper ? end : start) - upper;
+        for (std::size_t k = 0; k < seam.size(); ++k) {
+            Stitch& stitch = seam[k];
+            // How far along the seam: on one panel as its particle lies between the two ends, else as it is counted.
+            double share = seam.size() > 1 ? static_cast<double>(k) / static_cast<double>(seam.size() - 1) : 0.0;
+            if (onOnePanel && stitch.panelA == first.panelA && dot(down, down) > 0.0)
+                share = std::clamp(dot(cloth.panels[stitch.panelA].points[stitch.pointA] - upper, down) / dot(down, down), 0.0, 1.0);
+            const double turned = std::clamp(std::abs(sewnAs.fold) - sewnAs.opens * share, 0.0, 180.0);
+            stitch.hold = sewnAs.hold * std::min(turned / CreaseLine::fadesBelow, 1.0);
+            if (stitch.fold != 0.0) stitch.fold = std::copysign(turned, sewnAs.fold);
         }
     }
     // The edge of a pleated piece laps under what a seam sews it to, as a skirt's top lies inside its

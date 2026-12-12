@@ -920,18 +920,30 @@ void MainWindow::connectParts() {
         for (SeamStretch& stretch : turned.b) stretch = stretch.turned();
         answer(session_.run(session::SetSeam{seam, std::move(turned)}));
     });
-    connect(attributes_, &AttributeEditor::seamFoldTyped, this, [this](SeamId seam, const QString& text) {
-        onceShown([this, seam, text] {
+    // A number of a seam's fold, as typed on its card: how far, how much less at the lower end, how firmly.
+    const auto foldTyped = [this](SeamId seam, const QString& text, Unit unit, std::optional<double> session::FoldSeam::* number, const char* whenNoNumber) {
+        onceShown([this, seam, text, unit, number, whenNoNumber] {
             if (!session_.document().contains(seam)) return;
-            const std::optional<Expr> value = read(text, Unit::Angle, nullptr);
+            const std::optional<Expr> value = read(text, unit, nullptr);
             if (!value) return;
-            const std::optional<double> degrees = asNumber(*value);
-            if (!degrees) {
-                say("A seam's fold is a number of degrees: type one from -180 to 180.", true);
+            const std::optional<double> typed = asNumber(*value);
+            if (!typed) {
+                say(whenNoNumber, true);
                 return;
             }
-            answer(session_.run(session::FoldSeam{seam, *degrees}));
+            session::FoldSeam fold{.seam = seam};
+            fold.*number = *typed;
+            answer(session_.run(fold));
         });
+    };
+    connect(attributes_, &AttributeEditor::seamFoldTyped, this, [foldTyped](SeamId seam, const QString& text) {
+        foldTyped(seam, text, Unit::Angle, &session::FoldSeam::degrees, "A seam's fold is a number of degrees: type one from -180 to 180.");
+    });
+    connect(attributes_, &AttributeEditor::seamOpensTyped, this, [foldTyped](SeamId seam, const QString& text) {
+        foldTyped(seam, text, Unit::Angle, &session::FoldSeam::opens, "How far a seam's fold opens is a number of degrees: type one from -180 to 180.");
+    });
+    connect(attributes_, &AttributeEditor::seamHoldTyped, this, [foldTyped](SeamId seam, const QString& text) {
+        foldTyped(seam, text, Unit::None, &session::FoldSeam::hold, "How firmly a seam holds its fold is a number: type one from 0 to 1.");
     });
     connect(attributes_, &AttributeEditor::seamSwitched, this, [this](SeamId seam, bool on) {
         if (session_.document().contains(seam)) answer(session_.run(session::SwitchSeam{seam, on}));
