@@ -470,9 +470,11 @@ What comes next is in the [roadmap](../ROADMAP.md).
   as they draped then.
 - An exported file has one normal for each particle: on a crease it faces out of the fold, so another
   program shades the cloth round the fold across the uneven triangles beside it, which can show as teeth
-  along a pressed fold, where the 3D view lights it in a narrow band of points of its own.
-- A crease is drawn round by the light alone: the cloth still turns along one line of particles, so the
-  fold's outline against the light is a corner, not a curve.
+  along a pressed fold, where the 3D view draws it round with points of its own.
+- The round nose of a fold is only drawn, in the 3D view: the simulation turns the cloth along one line of
+  particles, and Export OBJ writes it so, which another program shows as a sharp edge. A closed seam has no
+  nose, only the light turns round it. Where particles lie close beside a fold, its nose can be a little
+  uneven.
 - A pleated panel's particles are as far apart as any other panel's. A pleat shallower than that has
   no particle between its folds and folds badly: give the panel a smaller particle distance.
 - A pleated panel is arranged with its pleats folded all the way: as wide as its pleated edge from top

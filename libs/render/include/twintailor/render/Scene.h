@@ -58,8 +58,9 @@ struct Surface {
     // that point k of the layers shows particle k % particles(). Drawn as thick as its fabric, it has a layer
     // on the front of the cloth, one on its back, and those two again lit as facing out across its outline.
     std::uint32_t sides = 1;
-    // Of a panel's: its points after the layers. Each lies between two particles, `share` of the way from the
-    // one on a crease to another beside it: there the cloth is drawn round the crease.
+    // Of a panel's: its points after the layers. Each stands for a spot between two particles, `share` of the
+    // way from the one on a crease to another beside it on the flat panel: there the cloth is drawn round the
+    // crease.
     struct Between {
         std::uint32_t from = 0, to = 0;
         float share = 0.0F;

@@ -351,9 +351,10 @@ length. With no edge selected, Measure is the tape for the body (above).
   edge's start: with fewer pleats, a crease on a pleat that is gone says so in its layer and waits until
   the pleat is back. In 3D pleats always start folded shut and open as far as their numbers let them.
   Where a fold is turned less than 30 degrees it fades out, and where it is not turned at all the cloth
-  is plain there: no line holds it. The 3D view draws no crease as a sharp line: the cloth is lit round
-  it, in a band 3 mm wide on each side, as far as the cloth is really folded there. A closed seam is
-  drawn the same way.
+  is plain there: no line holds it. The 3D view draws no crease as a sharp line: a fold has a round nose,
+  as thick cloth has, rounded on its outside by about the fabric's thickness. It takes the last 1.25 times
+  the thickness of each side, and no less than 3 mm, and is as round as the cloth is really folded there.
+  A closed seam the cloth folds along is lit round, without a nose.
 - **Creases**: the Crease tool (Draft tab) takes an internal line, drawn with the Line tool: one click and the
   cloth is folded along it, flat onto itself towards the front of the panel, and a card opens beside the line
   with its numbers; a second click on the same line folds it the other way, towards the back. In the edge

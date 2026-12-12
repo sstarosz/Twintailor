@@ -30,6 +30,10 @@ edges, sagged in between them.
   plain two-panel tube stretched 15 % in places; at full correction a 5 mm strip over a thin bar crept along
   it for good.
 
+A fold under straight faces is one line of particles, and shows as a sharp edge. The sagging faces had hidden
+that. So the 3D view draws a fold's nose as the fabric's thickness gives it: a piece of a circle that both
+sides run into. Softening the crease instead only unsettled the cloth.
+
 ## Why not the other ways
 
 - **The dihedral angle of every side**, as a crease is solved: right at every angle, but a step of the skirt
