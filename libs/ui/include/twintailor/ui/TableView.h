@@ -45,7 +45,7 @@
 // In the edge mode a double-click on a line with a crease, or on a pleat's
 // fold, opens the crease's card; on any other line it types its length. A box takes what it touches, and what it would take
 // shows while it is held (boxTakes). With one seam selected in the seam mode, a
-// click on one of its notches turns that stretch round, and the ring at a
+// click on one of its notches turns that stretch round, and the grip at a
 // stretch's start or end dragged along the outline moves that end (seamHandles).
 // Holding Ctrl snaps to the grid; F frames every panel; Esc drops what is
 // half done, and then goes back to the panel mode. Delete removes the selected corners that were added with the
@@ -157,13 +157,14 @@ public:
     // Stretches being sewn, as the table would have their seam.
     session::TableSeam placedSeam(const std::vector<SeamStretch>& a, const std::vector<SeamStretch>& b) const;
     // In the seam mode, with one seam selected, its handles on the screen: the notch of each part (a click turns its
-    // stretch round) and the rings at each stretch's start and end (dragged along the outline, they move that end).
-    // The rings first.
+    // stretch round) and the grips at each stretch's start and end, bars across the edge (dragged along the outline,
+    // they move that end). The grips first.
     struct SeamHandle {
         enum class Kind { Notch, Start, End } kind;
         bool sideB = false;
         std::size_t stretch = 0;  // of its side, counted from 0
         QPointF at;               // where it is on the screen
+        QPointF along{1, 0};      // the way the edge runs there, one pixel long
     };
     std::vector<SeamHandle> seamHandles() const;
     // The edges lit as the selected seams', as points on the table.
@@ -605,15 +606,17 @@ private:
     // Whether a seam is drawn as the document has it: not while it is open in Sew several, nor while an end of it is dragged.
     bool drawnAsSewn(SeamId seam) const;
     std::optional<Sewing> sewing_;
-    // In the seam mode, with one seam selected: that seam as the document has it. Its notches and the rings at its
-    // stretches' ends are handles: a click on a notch turns that stretch round, a ring is dragged along the outline.
+    // In the seam mode, with one seam selected: that seam as the document has it. Its notches and the grips at its
+    // stretches' ends are handles: a click on a notch turns that stretch round, a grip is dragged along the outline.
     struct SelectedSeam {
         SeamId id;
         Seam seam;
     };
     std::optional<SelectedSeam> selectedSeam_;
     std::optional<SeamHandle> seamHandleAt(QPointF screen) const;
-    // An end dot held, and where on the outline it has been dragged to.
+    // The grips at the ends of a seam's stretches.
+    std::vector<SeamHandle> endsOf(const session::TableSeam& seam) const;
+    // A grip held, and where on the outline it has been dragged to.
     struct EndHeld {
         SeamHandle handle;
         QPointF pressedOnScreen;

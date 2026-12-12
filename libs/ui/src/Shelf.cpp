@@ -63,13 +63,15 @@ const char* nameOf(Tool tool) { return infoOf(tool).name; }
 
 const char* hintFor(Tool tool) { return infoOf(tool).hint; }
 
-const char* hintFor(SelectionMode mode) {
+const char* hintFor(SelectionMode mode, bool oneSeam) {
     if (mode == SelectionMode::Panel) return "Panel mode: a click or a box takes panels; the chosen panel's corners and handles drag. 2 chooses corners, 3 edges, 4 seams.";
     if (mode == SelectionMode::Corner)
         return "Corner mode: click or drag any corner, or box several; Shift or Ctrl adds. Delete removes added points. Esc: panels.";
     if (mode == SelectionMode::Edge)
         return "Edge mode: click an edge or a line, or drag a box across several; Shift or Ctrl adds. S sews two; V curves one, M mirrors, T names its length. Double-click a crease or a pleat's fold to set it. Esc: panels.";
-    return "Seam mode: click a sewn edge or its dotted link, or drag a box across edges; Shift or Ctrl adds. On one selected seam, click a notch (the short mark across an edge, near where it starts) to turn its stretch round, or drag a ring at a stretch's end along the outline; Shift+S opens it to change more; Delete removes. Esc goes back to panels.";
+    if (oneSeam)
+        return "Drag a bar at an end of the seam along the outline to shorten or extend it. Click a notch (the short mark across an edge) to turn its stretch round; Shift+S opens the seam to change more; Delete removes it. Esc goes back to panels.";
+    return "Seam mode: click a seam to choose it, then drag its ends to shorten or extend it. Click a sewn edge or its dotted link, or drag a box across edges; Shift or Ctrl adds. Esc goes back to panels.";
 }
 
 Shelf::Shelf(QWidget* parent) : QWidget(parent) {
