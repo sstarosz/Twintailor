@@ -339,11 +339,13 @@ length. With no edge selected, Measure is the tape for the body (above).
   how firmly it **holds**, and how far it **opens**: that many degrees less at the other side than at
   the pleated edge. Pleats pressed at the waist and soft at the hem are 180 folded, opening 60. The same
   three numbers are in the Pleats layer in the Attribute Editor, and can be formulas. For one fold,
-  take the Crease tool and click that fold on the table, the fold that shows or the inner one: it gets a
-  Crease layer of its own with the numbers it had, and what you type there (Angle, Hold, Opens) presses
-  that fold alone, whatever the Pleats layer says for the others. The table draws such a fold thicker,
-  with its angle by it. Switch the Crease layer off, or remove it, and the fold follows the Pleats layer
-  again. The pleat keeps the way its folds turn. A fold is known by its pleat's number, counted from the
+  take the Crease tool and click that fold on the table, the fold that shows or the inner one (it is lit
+  under the pointer), or in the edge mode (3) double-click it: it gets a Crease layer of its own with the
+  numbers it had, and a card opens beside it with them. What you type there (folded, hold, opens) presses
+  that fold alone, whatever the Pleats layer says for the others; Enter keeps it, Esc takes it back, and
+  the card's Delete gives the fold back to the Pleats layer. The table draws such a fold thicker, with its
+  angle by it, and a double-click on it opens its card again. Switch the Crease layer off, or remove it,
+  and the fold follows the Pleats layer again. The pleat keeps the way its folds turn. A fold is known by its pleat's number, counted from the
   edge's start: with fewer pleats, a crease on a pleat that is gone says so in its layer and waits until
   the pleat is back. In 3D pleats always start folded shut and open as far as their numbers let them.
   Where a fold is turned less than 30 degrees it fades out, and where it is not turned at all the cloth
@@ -351,11 +353,12 @@ length. With no edge selected, Measure is the tape for the body (above).
   it, in a band 3 mm wide on each side, as far as the cloth is really folded there. A closed seam is
   drawn the same way.
 - **Creases**: the Crease tool (Draft tab) takes an internal line, drawn with the Line tool: one click and the
-  cloth is folded along it, flat onto itself towards the front of the panel; a second click on the same line
-  folds it the other way, towards the back. On the table a crease is green, so that it is not taken for a plain
+  cloth is folded along it, flat onto itself towards the front of the panel, and a card opens beside the line
+  with its numbers; a second click on the same line folds it the other way, towards the back. In the edge
+  mode (3) a double-click on a crease opens its card again. On the table a crease is green, so that it is not taken for a plain
   line: a fold towards the front is drawn dashed and one
-  towards the back dash and dot, as on a pattern, with its angle by it. The line's Crease layer in the Attribute
-  Editor has the numbers, which can be formulas: **Angle**, from -180 to 180 degrees (180 folds the cloth flat
+  towards the back dash and dot, as on a pattern, with its angle by it. The card and the line's Crease layer in
+  the Attribute Editor have the numbers, which can be formulas: **Angle**, from -180 to 180 degrees (180 folds the cloth flat
   onto itself, 90 is a right angle, 160 a lapel turned back, 0 no fold), **Hold**, from 0 to 1 (1 keeps the
   fold against the cloth's weight and the body, less lets the cloth give, 0 makes no crease), and **Opens**,
   how many degrees less the cloth turns at the line's lower end than at its upper end, evenly between (a level
@@ -660,7 +663,10 @@ length. With no edge selected, Measure is the tape for the body (above).
   together, each drag or Delete one undo step. An instance's corner dragged with
   the same one of its source only follows it. The docks show the panel of the
   corner picked last. In the edge mode a click on an edge
-  selects it. In the seam mode a click on a sewn edge, or on the dotted link
+  selects it, and so does a click on a line inside a panel or on a pleat's fold, which are lit under the
+  pointer as edges are; a box takes lines with edges. With one line selected, the Crease, Curve, Length and
+  Split tools act on it as soon as they are chosen. A double-click on a crease or on a pleat's fold opens
+  the card of its crease; on any other line it types its length. In the seam mode a click on a sewn edge, or on the dotted link
   between the ends of a seam, selects the seam; a box takes the seams by their
   sewn edges, not by their links. In these three, Shift or Ctrl adds one or, on
   a selected one, takes it out, and what a click would take is ringed or lit

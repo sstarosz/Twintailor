@@ -75,6 +75,13 @@ constexpr const char* patternFiles = "Patterns (*.twintail)";
 // A file named in a folder; the name alone where there is no folder to name.
 QString inFolder(const QString& folder, const QString& name) { return folder.isEmpty() ? name : QDir(folder).filePath(name); }
 
+// Whether a field is the length bar's or one of a card's on the table, which show what is typed in them already and
+// decide themselves when they are left.
+bool onTheTable(const TableView& table, const QWidget* typing) {
+    return typing && (typing == table.lengthEditor() || table.pleatsCard()->isAncestorOf(typing) || table.pointCard()->isAncestorOf(typing) ||
+                      table.dartCard()->isAncestorOf(typing) || table.creaseCard()->isAncestorOf(typing));
+}
+
 // The pointer that says "wait", for as long as this is there.
 struct Waiting {
     Waiting() { QGuiApplication::setOverrideCursor(Qt::WaitCursor); }
@@ -462,7 +469,7 @@ void MainWindow::refresh() {
     if (settingChosen_ == Outliner::Setting::fabric) settings = doc.fabric();
     attributes_->show(doc, shapes, selected, viewUntil_, seams, settings);
     table_->show(doc, viewUntil_ ? past_ : shapes, selected, drafting_.selection.corners, drafting_.tool, drafting_.selection.others, seams, drafting_.mode(),
-                 drafting_.selection.edges);
+                 drafting_.selection.edges, drafting_.selection.lines);
     showSpace();
     // A layer's reference being chosen: offer what that layer could use.
     if (picking_ && (!doc.contains(picking_->operation))) picking_.reset();
@@ -580,12 +587,20 @@ void MainWindow::on(const session::Gesture& gesture) {
                                          .fromEdge = inside ? std::optional(text(dart.fromEdge)) : std::nullopt,
                                          .tail = inside ? std::optional(text(dart.tail)) : std::nullopt,
                                          .lean = inside ? std::optional(text(dart.lean, Unit::Angle)) : std::nullopt});
+    } else if (done.setCrease) {
+        // A crease the gesture made is in the typing edit: what is set on its card is one undo step with it.
+        const Crease& crease = session_.document().get(done.setCrease->layer);
+        const auto text = [&](const Expr& value, Unit unit) {
+            const std::optional<double> number = asNumber(value);
+            return QString::fromStdString(number ? formatValue(*number, unit) : "= " + formatExpr(value, session_.document()));
+        };
+        table_->openCrease(*done.setCrease, {.angle = text(crease.angle, Unit::Angle), .hold = text(crease.hold, Unit::Fraction), .opens = text(crease.opens, Unit::Angle)});
     } else if (done.setPoint) {
         // What is set on the point's card is one typing edit.
         table_->openPoint(*done.setPoint, shownPoint(session_.document(), done.setPoint->layer));
         table_->showPointMeasure(pointMeasure(session_, table_->pointCard()->what()));
     } else if ((lengthGesture && !table_->lengthEditor()) || std::holds_alternative<session::NameLength>(gesture) || std::holds_alternative<session::PleatEdge>(gesture) ||
-               std::holds_alternative<session::AddDartOn>(gesture)) {
+               std::holds_alternative<session::AddDartOn>(gesture) || std::holds_alternative<session::FoldAt>(gesture) || std::holds_alternative<session::EditCrease>(gesture)) {
         drafting_.commitTyping(session_);  // nothing to type, name or set: the gesture was refused, or has nothing to say
     }
     gesturing_ = false;
@@ -1082,6 +1097,32 @@ void MainWindow::connectParts() {
         if (session_.document().contains(layer)) answer(session_.run(session::RemoveLayer{layer}));
         refresh();
     });
+    // A crease is set on its card in one undo step, with the crease if the gesture has just made it.
+    const CreaseCard* crease = table_->creaseCard();
+    connect(crease, &CreaseCard::edited, this, [this](FieldId id, const QString& text) { setCrease(id, text); });
+    connect(crease, &CreaseCard::kept, this, [this] {
+        drafting_.commitTyping(session_);
+        say({});
+        refresh();
+    });
+    connect(crease, &CreaseCard::cancelled, this, [this] {
+        drafting_.cancelTyping(session_);  // all of the edit goes, and is forgotten: it must not be left to redo
+        const session::Drafting::Selection chosen = drafting_.selection;
+        drafting_.forget(session_.document());
+        drafting_.selection = chosen;
+        say({});
+        refresh();
+    });
+    connect(crease, &CreaseCard::removed, this, [this](OpId layer) {
+        // What was typed goes first; a crease the gesture had just made goes with it, any other in a step of its own.
+        drafting_.cancelTyping(session_);
+        const session::Drafting::Selection chosen = drafting_.selection;
+        drafting_.forget(session_.document());
+        drafting_.selection = chosen;
+        say({});
+        if (session_.document().contains(layer)) answer(session_.run(session::RemoveLayer{layer}));
+        refresh();
+    });
     // A point is set on its card in one undo step.
     const PointCard* point = table_->pointCard();
     connect(point, &PointCard::edited, this, [this](FieldId id, const QString& text) { setPoint(id, text); });
@@ -1300,10 +1341,8 @@ bool MainWindow::eventFilter(QObject* watched, QEvent* event) {
     if (event->type() == QEvent::MouseButtonPress && !failed_ && !QApplication::activePopupWidget()) {  // a field's own menu leaves it
         const auto* typing = qobject_cast<QLineEdit*>(QApplication::focusWidget());
         const auto* pressed = qobject_cast<QWidget*>(watched);
-        // The length bar and the cards of pleats, of a point and of a dart are left as they are: leaving them is for them to decide.
-        const bool onACard = typing && (typing == table_->lengthEditor() || table_->pleatsCard()->isAncestorOf(typing) || table_->pointCard()->isAncestorOf(typing) ||
-                                        table_->dartCard()->isAncestorOf(typing));
-        if (typing && pressed && typing->window() == this && !onACard && pressed != typing && !typing->isAncestorOf(pressed))
+        // The length bar and the cards on the table are left as they are: leaving them is for them to decide.
+        if (typing && pressed && typing->window() == this && !onTheTable(*table_, typing) && pressed != typing && !typing->isAncestorOf(pressed))
             takeWhatIsTyped();
     }
     return QMainWindow::eventFilter(watched, event);
@@ -1315,10 +1354,8 @@ bool MainWindow::takeWhatIsTyped() {
         return false;
     }
     auto* typing = qobject_cast<QLineEdit*>(QApplication::focusWidget());
-    // The length bar and the cards of pleats, of a point and of a dart on the table show what is typed in them already.
-    if (!typing || typing == table_->lengthEditor() || table_->pleatsCard()->isAncestorOf(typing) || table_->pointCard()->isAncestorOf(typing) ||
-        table_->dartCard()->isAncestorOf(typing))
-        return true;
+    // The length bar and the cards on the table show what is typed in them already.
+    if (!typing || onTheTable(*table_, typing)) return true;
     const std::uint64_t before = problemsSaid_;
     typing->clearFocus();
     return problemsSaid_ == before;
@@ -1411,6 +1448,20 @@ void MainWindow::setDart(FieldId id, const QString& text) {
     if (done) refresh();
 }
 
+void MainWindow::setCrease(FieldId id, const QString& text) {
+    CreaseCard& card = *table_->creaseCard();
+    if (!card.what() || !session_.document().contains(card.what()->layer)) return;
+    const OpId layer = card.what()->layer;
+    const std::variant<Expr, TextError> parsed = parseValue(text.toStdString(), unitOf(layer, id), session_.document());
+    if (const TextError* problem = std::get_if<TextError>(&parsed)) {
+        card.showProblem(QString::fromStdString(problem->message));
+        return;
+    }
+    const auto done = session_.run(drafting_.typingIn(session_), session::SetField{session::OperationField{layer, id}, std::get<Expr>(parsed)});
+    card.showProblem(done ? QString() : QString::fromStdString(done.error()));  // refused: the crease is as it was
+    if (done) refresh();
+}
+
 void MainWindow::setDartLegs(Dart::Legs legs) {
     DartCard& card = *table_->dartCard();
     if (!card.what() || !session_.document().contains(card.what()->layer)) return;
@@ -1464,6 +1515,10 @@ void MainWindow::closeTypingIfOver() {
     }
     if (const auto& dart = table_->dartCard()->what(); dart && (!session_.document().contains(dart->layer) || drafting_.typingEnded(session_))) {
         table_->dartCard()->dismiss();
+        drafting_.commitTyping(session_);
+    }
+    if (const auto& crease = table_->creaseCard()->what(); crease && (!session_.document().contains(crease->layer) || drafting_.typingEnded(session_))) {
+        table_->creaseCard()->dismiss();
         drafting_.commitTyping(session_);
     }
     if (const auto& pleats = table_->pleatsCard()->what(); pleats && (!session_.document().contains(pleats->layer) || drafting_.typingEnded(session_))) {

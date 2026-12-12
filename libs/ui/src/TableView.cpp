@@ -117,6 +117,26 @@ Pattern placedOnTable(const Pattern& own, double angle, Vec2 place) {
     return pattern;
 }
 
+// The points of a line inside the panel, or of a pleat's fold, from its start to its end; empty where the panel has
+// neither.
+std::vector<Vec2> pointsOfLine(const Pattern& pattern, LineRef name) {
+    for (const InternalLine& line : pattern.lines)
+        if (line.name == name) return linePoints(line);
+    for (const Pleat& pleat : pattern.pleats) {
+        const PleatLines through = linesOf(pleat);
+        if (pleat.folds[0] == name && through.inPanel[0]) return {through.fold.begin(), through.fold.end()};
+        if (pleat.folds[1] == name && through.inPanel[1]) return {through.inner.begin(), through.inner.end()};
+    }
+    return {};
+}
+
+// Whether a line has a crease to set: one of its own, or as a fold of a pleat.
+bool hasCrease(const Pattern& pattern, LineRef name) {
+    for (const InternalLine& line : pattern.lines)
+        if (line.name == name) return line.fold.has_value();
+    return std::ranges::any_of(pattern.pleats, [&](const Pleat& pleat) { return std::ranges::contains(pleat.folds, name); });
+}
+
 } // namespace
 
 TableView::TableView(QWidget* parent) : QWidget(parent) {
@@ -148,6 +168,9 @@ TableView::TableView(QWidget* parent) : QWidget(parent) {
     dartCard_ = new DartCard(this);
     connect(dartCard_, &DartCard::kept, this, qOverload<>(&TableView::update));
     connect(dartCard_, &DartCard::cancelled, this, qOverload<>(&TableView::update));
+    creaseCard_ = new CreaseCard(this);
+    connect(creaseCard_, &CreaseCard::kept, this, qOverload<>(&TableView::update));
+    connect(creaseCard_, &CreaseCard::cancelled, this, qOverload<>(&TableView::update));
     pointCard_ = new PointCard(this);
     connect(pointCard_, &PointCard::kept, this, qOverload<>(&TableView::update));
     connect(pointCard_, &PointCard::cancelled, this, qOverload<>(&TableView::update));
@@ -170,7 +193,7 @@ TableView::TableView(QWidget* parent) : QWidget(parent) {
 
 void TableView::show(const Document& doc, const Result& shapes, std::optional<PanelId> selected, const std::vector<session::PanelCorner>& corners, Tool tool,
                      const std::vector<PanelId>& others, const std::vector<SeamId>& chosenSeams, session::SelectionMode mode,
-                     const std::vector<PanelEdge>& chosenEdges) {
+                     const std::vector<PanelEdge>& chosenEdges, const std::vector<PanelLine>& chosenLines) {
     // Painted again only if something drawn here changed: a panel carried in
     // space, or a change in a dock that the table does not show, leaves it be.
     const std::vector<SeamId> chosenBefore = chosenSeams_;
@@ -183,9 +206,12 @@ void TableView::show(const Document& doc, const Result& shapes, std::optional<Pa
     const std::vector<session::TableSeam> seamsBefore = std::move(seams_);
     const std::vector<PanelEdge> chosenEdgesBefore = chosenEdges_;
     const std::vector<session::TableEdge> edgesBefore = std::move(edges_);
+    const std::vector<PanelLine> chosenLinesBefore = chosenLines_;
+    const std::vector<session::TableLine> linesBefore = std::move(lines_);
     const std::vector<session::TableCorner> allCornersBefore = std::move(allCorners_);
     chosenSeams_ = chosenSeams;
     chosenEdges_ = chosenEdges;
+    chosenLines_ = chosenLines;
     const bool toolChosen = tool != tool_ || mode != mode_;
     if (toolChosen) {
         tool_ = tool;
@@ -234,6 +260,7 @@ void TableView::show(const Document& doc, const Result& shapes, std::optional<Pa
     }
     seams_ = session::tableSeams(doc, shapes);
     edges_ = mode == session::SelectionMode::Edge ? session::tableEdges(doc, shapes) : std::vector<session::TableEdge>{};
+    lines_ = mode == session::SelectionMode::Edge ? session::tableLines(doc, shapes) : std::vector<session::TableLine>{};
     allCorners_ = mode == session::SelectionMode::Corner ? session::tableCorners(doc, shapes) : std::vector<session::TableCorner>{};
     if (!fitted_ && !drawn_.empty()) fit();
     selectedSeam_.reset();
@@ -248,7 +275,7 @@ void TableView::show(const Document& doc, const Result& shapes, std::optional<Pa
     }
     if (chosenSeams_ != chosenBefore || mode_ != modeBefore || selected_ != selectedBefore || corners_ != cornersBefore || others_ != othersBefore ||
         !(groupPivot_ == groupPivotBefore) || drawn_ != drawnBefore || seams_ != seamsBefore || chosenEdges_ != chosenEdgesBefore || edges_ != edgesBefore ||
-        allCorners_ != allCornersBefore)
+        chosenLines_ != chosenLinesBefore || lines_ != linesBefore || allCorners_ != allCornersBefore)
         update();
     tellSewing();
 }
@@ -319,6 +346,7 @@ void TableView::cancel() {
     pleatsCard_->leave();  // and the pleats as they are
     pointCard_->leave();   // and a point where it is
     dartCard_->leave();    // and a dart as it is
+    creaseCard_->leave();  // and a crease
     drag_.reset();
     drawFrom_.reset();
     sewFrom_.reset();
@@ -332,6 +360,7 @@ void TableView::cancel() {
     gizmoOffered_.reset();
     hovered_.reset();
     pointedEdge_.reset();
+    pointedLine_.reset();
     readout_.clear();
     update();
     tellSewing();
@@ -494,9 +523,10 @@ bool TableView::edit(const QKeyEvent& event) {
 
 void TableView::leaveEvent(QEvent*) {
     pointerInside_ = false;
-    if (!hovered_ && !pointedEdge_) return;
+    if (!hovered_ && !pointedEdge_ && !pointedLine_) return;
     hovered_.reset();
     pointedEdge_.reset();
+    pointedLine_.reset();
     update();
 }
 
@@ -600,6 +630,7 @@ void TableView::mousePressEvent(QMouseEvent* event) {
     nameCard_->keep();  // a click elsewhere leaves the bar, keeping the name, and does what it was going to do
     pleatsCard_->leave();  // the same for pleats being set: they stay as they are
     dartCard_->leave();    // and for a dart
+    creaseCard_->leave();  // and for a crease
     if (!onThePointBeingSet(event->position())) pointCard_->leave();  // and for a point being set, unless it is the point that is pressed: it is dragged under its card
     if (choosing_) {
         // Only the candidates can be clicked while a layer's reference is chosen.
@@ -697,6 +728,7 @@ void TableView::dragTo(QPointF screen, bool snapping, bool oneAxis, bool release
     case Grab::Kind::Box:  // only drawn; what it takes is chosen on release
         hovered_.reset();    // a box takes more than what was under the pointer
         pointedEdge_.reset();
+        pointedLine_.reset();
         break;
     case Grab::Kind::Gizmo: {
         // The gizmo as it stood when it was taken hold of: what it stands on changes as it is dragged.
@@ -787,11 +819,14 @@ void TableView::mouseMoveEvent(QMouseEvent* event) {
         else unsetCursor();
         if (was != offered_) update();
     } else if (pickingEdges()) {
+        // An edge first; a line inside a panel, a pleat's fold too, where no edge is near.
         const std::optional<PanelEdge> was = pointedEdge_;
+        const std::optional<PanelLine> wasLine = pointedLine_;
         pointedEdge_ = session::edgeAt(edges_, toTable(event->position()), reach / scale_);
-        if (pointedEdge_) setCursor(Qt::PointingHandCursor);
+        pointedLine_ = pointedEdge_ ? std::nullopt : session::lineAt(lines_, toTable(event->position()), reach / scale_);
+        if (pointedEdge_ || pointedLine_) setCursor(Qt::PointingHandCursor);
         else unsetCursor();
-        if (was != pointedEdge_) update();
+        if (was != pointedEdge_ || wasLine != pointedLine_) update();
     } else if (pickingSeams()) {
         // A handle of the selected seam is ringed; else the seam a click would take is lit.
         const std::optional<SeamId> was = hovered_;
@@ -891,7 +926,7 @@ std::optional<session::Gesture> TableView::boxTakes() const {
     if (!drag_ || !drag_->moved || drag_->grab.kind != Grab::Kind::Box) return std::nullopt;
     const Vec2 from = drag_->pressedAt, to = toTable(pointer_);
     const session::Pick how = drag_->adds ? session::Pick::Add : session::Pick::Replace;
-    if (pickingEdges()) return session::SelectEdges{session::edgesIn(edges_, from, to), how};
+    if (pickingEdges()) return session::SelectEdges{session::edgesIn(edges_, from, to), how, session::linesIn(lines_, from, to)};
     if (pickingSeams()) return session::SelectSeams{session::seamsIn(seams_, from, to), how};
     if (pickingCorners()) {
         const std::vector<session::TableCorner> taken = session::cornersIn(allCorners_, from, to);
@@ -922,7 +957,8 @@ void TableView::clickOn(Vec2 at, bool adding) {
     const session::Pick one = adding ? session::Pick::Toggle : session::Pick::Replace;
     if (pickingEdges()) {
         if (const std::optional<PanelEdge> edge = session::edgeAt(edges_, at, reach / scale_)) emit gestured(session::SelectEdges{{*edge}, one});
-        else if (!adding) emit gestured(session::SelectEdges{{}, session::Pick::Replace});  // a click away from every edge
+        else if (const std::optional<PanelLine> line = session::lineAt(lines_, at, reach / scale_)) emit gestured(session::SelectEdges{{}, one, {*line}});
+        else if (!adding) emit gestured(session::SelectEdges{{}, session::Pick::Replace});  // a click away from every edge and line
     } else if (pickingSeams()) {
         if (const std::optional<SeamId> seam = session::seamAt(seams_, at, reach / scale_)) emit gestured(session::SelectSeams{{*seam}, one});
         else if (!adding) emit gestured(session::SelectSeams{{}, session::Pick::Replace});  // a click away from every seam
@@ -968,11 +1004,19 @@ void TableView::mouseDoubleClickEvent(QMouseEvent* event) {
         return;
     }
     // In the edge mode a double-click on an edge types its length; with Shift or Ctrl it is two clicks, that pick edges.
-    if (pickingEdges() && !(event->modifiers() & (Qt::ShiftModifier | Qt::ControlModifier)))
+    // On a line with a crease, or a pleat's fold, it opens the crease's card; on any other line it types its length.
+    if (pickingEdges() && !(event->modifiers() & (Qt::ShiftModifier | Qt::ControlModifier))) {
         if (const std::optional<PanelEdge> edge = session::edgeAt(edges_, toTable(at), reach / scale_)) {
             emit gestured(session::EditLength{edge->panel, edge->edge});
             return;
         }
+        if (const std::optional<PanelLine> line = session::lineAt(lines_, toTable(at), reach / scale_)) {
+            const Drawn* d = drawnOf(line->panel);
+            if (d && hasCrease(d->pattern, line->line)) emit gestured(session::EditCrease{line->panel, line->line});
+            else emit gestured(session::EditLineLength{line->panel, line->line});
+            return;
+        }
+    }
     // On corners or seams, two quick clicks are two clicks.
     if (picking()) {
         mousePressEvent(event);
@@ -1148,14 +1192,13 @@ std::optional<TableView::Offer> TableView::offerAt(QPointF screen) const {
                 }
         // And a pleat's two folds, each a line of its Pleats layer.
         for (const Drawn& d : drawn_)
-            for (const Pleat& pleat : d.pattern.pleats) {
-                const PleatLines lines = linesOf(pleat);
-                for (std::size_t k = 0; k < pleat.folds.size(); ++k)
-                    if (const double off = lines.inPanel[k] ? pixelsFrom(screen, k == 0 ? lines.fold : lines.inner) : nearest; off < nearest) {
-                        nearest = off;
-                        best = Offer{.panel = d.panel, .line = pleat.folds[k]};
-                    }
-            }
+            for (const Pleat& pleat : d.pattern.pleats)
+                for (const LineRef fold : pleat.folds)
+                    if (const std::vector<Vec2> along = pointsOfLine(d.pattern, fold); !along.empty())
+                        if (const double off = pixelsFrom(screen, along); off < nearest) {
+                            nearest = off;
+                            best = Offer{.panel = d.panel, .line = fold};
+                        }
         return best;
 
     case Tool::Cut:
@@ -1650,9 +1693,7 @@ void TableView::paintTool(QPainter& p) const {
         // With edges chosen to sew, the edge under the pointer is in the preview already, in its side's colour.
         const bool inPreview = preview && (sewing_ || sewFrom_);
         if (offer_->edge && !inPreview) p.drawPolyline(polyline(*d, *offer_->edge));
-        if (offer_->line)
-            for (const InternalLine& line : d->pattern.lines)
-                if (line.name == *offer_->line) p.drawPolyline(onScreen(linePoints(line)));
+        if (offer_->line) p.drawPolyline(onScreen(pointsOfLine(d->pattern, *offer_->line)));
         if (offer_->place) {
             p.setPen(Qt::NoPen);
             p.setBrush(theme::offered);
@@ -2035,6 +2076,27 @@ void TableView::openDart(const session::Outcome::DartField& what, const DartCard
 void TableView::placeDartCard() {
     if (!dartCard_->what() || !dartCard_->isVisible() || !dartCardPlace_) return;
     placeBeside(*dartCard_, toScreen(dartCardPlace_->by), dartCardPlace_->outward, dartCardPlace_->clearOf);
+}
+
+void TableView::openCrease(const session::Outcome::CreaseField& what, const CreaseCard::Shown& shown) {
+    // By the middle of the line as it is now, beside it, covering none of it; where it is gone, by the pointer.
+    creaseCardPlace_ = CardPlace{toTable(pointer_), QPointF(0, -1)};
+    const Drawn* d = drawnOf(what.line.panel);
+    if (const std::vector<Vec2> along = d ? pointsOfLine(d->pattern, what.line.line) : std::vector<Vec2>{}; along.size() >= 2) {
+        const QPolygonF onTheScreen = onScreen(along);
+        const AlongLine middle = placeAlong(onTheScreen, 0.5);
+        creaseCardPlace_->by = toTable(middle.at);
+        creaseCardPlace_->outward = lineSideways(middle.ahead);
+        creaseCardPlace_->clearOf.push_back(*bounds(along));
+    }
+    creaseCard_->open(what, shown);
+    placeCreaseCard();
+    update();
+}
+
+void TableView::placeCreaseCard() {
+    if (!creaseCard_->what() || !creaseCard_->isVisible() || !creaseCardPlace_) return;
+    placeBeside(*creaseCard_, toScreen(creaseCardPlace_->by), creaseCardPlace_->outward, creaseCardPlace_->clearOf);
 }
 
 void TableView::paintDarts(QPainter& p) const {
@@ -2667,6 +2729,7 @@ void TableView::paintEvent(QPaintEvent*) {
     placePleatsCard();
     placePointCard();
     placeDartCard();
+    placeCreaseCard();
     emit painted(static_cast<double>(took.nsecsElapsed()) / 1e6);
 }
 
@@ -2881,6 +2944,17 @@ void TableView::paintEdges(QPainter& p, const std::optional<Held>& box) const {
         if (pointedEdge_ == edge.side || (boxed && std::ranges::contains(boxed->edges, edge.side))) {
             p.setPen(QPen(offered, 9, Qt::SolidLine, Qt::RoundCap));
             strokeSegments(p, onScreen(edge.along), false);
+        }
+    }
+    // The lines inside the panels as the edges: the selected ones amber, the one a click would take lit over them.
+    for (const session::TableLine& line : lines_) {
+        if ((!box || box->adds) && std::ranges::contains(chosenLines_, line.line)) {
+            p.setPen(QPen(theme::selected, 4, Qt::SolidLine, Qt::RoundCap));
+            p.drawPolyline(onScreen(line.along));
+        }
+        if (pointedLine_ == line.line || (boxed && std::ranges::contains(boxed->lines, line.line))) {
+            p.setPen(QPen(offered, 9, Qt::SolidLine, Qt::RoundCap));
+            p.drawPolyline(onScreen(line.along));
         }
     }
 }

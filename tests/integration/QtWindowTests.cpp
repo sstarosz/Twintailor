@@ -47,6 +47,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include "twintailor/core/Drawing.h"
 #include "twintailor/core/Fields.h"
 #include "twintailor/core/File.h"
 #include "twintailor/core/Text.h"
@@ -60,6 +61,7 @@
 #include "twintailor/ui/Application.h"
 #include "twintailor/ui/AttributeEditor.h"
 #include "twintailor/ui/AvatarDialog.h"
+#include "twintailor/ui/CreaseCard.h"
 #include "twintailor/ui/LengthCard.h"
 #include "twintailor/ui/MainWindow.h"
 #include "twintailor/ui/NameCard.h"
@@ -8248,30 +8250,39 @@ TEST_CASE("a click in another number of a dart's card selects the number for typ
     EXPECT((!card.isVisible() && w.doc().operations(back).size() == 1 && w.doc().seams().empty() && w.window.session().editor().shapes().ok()), "and of a dart that was kept, opened again by a double-click on its tip");
 }
 
-TEST_CASE("a card on the table never covers what it sets: a dart into each edge of a panel, one inside near each, and a point on each, in wide and narrower windows", "[qt]") {
+TEST_CASE("a card on the table never covers what it sets: a dart into each edge of a panel, one inside near each, a point on each, and a crease on a line near each, in wide and narrower windows", "[qt]") {
     for (const QSize window : {QSize(2400, 1300), QSize(1900, 1000), QSize(1700, 900)})
         for (const int edge : {0, 1, 2, 3})
-            for (const int kind : {0, 1, 2}) {
+            for (const int kind : {0, 1, 2, 3}) {
                 Window w;
                 w.window.resize(window);
                 Document doc;
                 const PanelId back = doc.add(Panel{.name = "back"});
                 const OpRef<Rect> rect = doc.add(back, Rect{.width = 60_cm, .height = 60_cm});
+                // The middle of each edge, and 12 cm in from it; and a line through that place along the edge, from side to side.
+                const std::array<Vec2, 4> on{Vec2{30.0, 0.0}, Vec2{60.0, 30.0}, Vec2{30.0, 60.0}, Vec2{0.0, 30.0}};
+                const std::array<Vec2, 4> within{Vec2{30.0, 12.0}, Vec2{48.0, 30.0}, Vec2{30.0, 48.0}, Vec2{12.0, 30.0}};
+                const std::array<std::pair<Vec2, Vec2>, 4> along{std::pair{Vec2{0.0, 12.0}, Vec2{60.0, 12.0}}, std::pair{Vec2{48.0, 0.0}, Vec2{48.0, 60.0}},
+                                                                 std::pair{Vec2{0.0, 48.0}, Vec2{60.0, 48.0}}, std::pair{Vec2{12.0, 0.0}, Vec2{12.0, 60.0}}};
+                if (kind == 3)
+                    doc.add(back, LineBetween{.from = rect.bottomLeft(), .fromOffset = {Expr(along[edge].first.x), Expr(along[edge].first.y)}, .to = rect.bottomLeft(),
+                                              .toOffset = {Expr(along[edge].second.x), Expr(along[edge].second.y)}});
                 w.window.open(std::move(doc), "shirt");
                 w.window.tick();
                 TableView* table = w.window.table();
-                // The middle of each edge, and 12 cm in from it.
-                const std::array<Vec2, 4> on{Vec2{30.0, 0.0}, Vec2{60.0, 30.0}, Vec2{30.0, 60.0}, Vec2{0.0, 30.0}};
-                const std::array<Vec2, 4> within{Vec2{30.0, 12.0}, Vec2{48.0, 30.0}, Vec2{30.0, 48.0}, Vec2{12.0, 30.0}};
-                w.window.shelf()->action(kind == 2 ? Tool::Point : Tool::Dart)->trigger();
-                click(table, table->toScreen(kind == 1 ? within[edge] : on[edge]));
+                w.window.shelf()->action(kind == 2 ? Tool::Point : kind == 3 ? Tool::Crease : Tool::Dart)->trigger();
+                click(table, table->toScreen(kind == 1 || kind == 3 ? within[edge] : on[edge]));
                 settle(w);
-                REQUIRE(w.doc().operations(back).size() == 2);
+                REQUIRE(w.doc().operations(back).size() == (kind == 3 ? 3U : 2U));
                 const OpId made = w.doc().operations(back).back();
                 const Pattern& shape = w.window.session().editor().shapes()[back];
                 QPolygonF corners;
                 QWidget* card = table->dartCard();
-                if (kind == 2) {
+                if (kind == 3) {
+                    card = table->creaseCard();
+                    // The line is as thick as it is drawn, so that its box is not empty.
+                    for (const Vec2 end : {along[edge].first, along[edge].second}) corners << table->toScreen(end) - QPointF(4, 4) << table->toScreen(end) + QPointF(4, 4);
+                } else if (kind == 2) {
                     // A point has no card until it is double-clicked.
                     const QPointF at = table->toScreen(shape.position(OpRef<AddPoint>(made).corner()));
                     w.window.shelf()->action(Tool::Select)->trigger();
@@ -8286,12 +8297,146 @@ TEST_CASE("a card on the table never covers what it sets: a dart into each edge 
                     for (const CornerRef& corner : {dart.start(), dart.tip(), dart.end()}) corners << table->toScreen(shape.position(corner));
                     if (kind == 1) corners << table->toScreen(shape.position(dart.tail()));
                 }
-                INFO((kind == 0 ? "a dart into" : kind == 1 ? "a dart inside near" : "a point on") << " edge " << edge << ", the window " << window.width() << " wide");
+                INFO((kind == 0 ? "a dart into" : kind == 1 ? "a dart inside near" : kind == 2 ? "a point on" : "a crease on a line near") << " edge " << edge << ", the window " << window.width() << " wide");
                 REQUIRE(card->isVisible());
                 EXPECT((!QRectF(card->geometry()).intersects(corners.boundingRect())), "the card covers no part of what it sets");
                 INFO("view " << table->width() << "x" << table->height() << " card " << card->x() << "," << card->y() << " " << card->width() << "x" << card->height());
                 EXPECT((table->rect().contains(card->geometry())), "and is all in the view");
             }
+}
+
+// A skirt's front, 33 by 45 cm with four pleats 2 cm deep along its top, and a lining 20 cm square right of it with a
+// line across its middle, in a window.
+struct PleatedFront {
+    Window w;
+    PanelId front;
+    OpRef<Pleats> pleats;
+    PanelId lining;
+    OpRef<LineBetween> across;
+    TableView* table = nullptr;
+    PleatedFront() {
+        Document doc;
+        front = doc.add(Panel{.name = "front"});
+        const OpRef<Rect> rect = doc.add(front, Rect{.width = 33_cm, .height = 45_cm});
+        pleats = doc.add(front, Pleats{.edge = rect.top(), .count = 4, .depth = 2_cm});
+        lining = doc.add(Panel{.name = "lining", .at = {60, 0}});
+        const OpRef<Rect> square = doc.add(lining, Rect{.width = 20_cm, .height = 20_cm});
+        across = doc.add(lining, LineBetween{.from = square.bottomLeft(), .fromOffset = {0_cm, 10_cm}, .to = square.bottomLeft(), .toOffset = {20_cm, 10_cm}});
+        w.window.open(std::move(doc), "skirt");
+        w.window.tick();
+        table = w.window.table();
+    }
+    // The second pleat as the panel has it now.
+    Pleat second() const {
+        for (const Pleat& pleat : w.window.session().editor().shapes()[front].pleats)
+            if (pleat.folds[0] == pleats.fold(2)) return pleat;
+        FAIL("the second pleat is there");
+        return {};
+    }
+    // The middle of the second pleat's visible fold, on the screen.
+    QPointF onFold() const {
+        const PleatLines lines = linesOf(second());
+        return table->toScreen((lines.fold[0] + lines.fold[2]) * 0.5);
+    }
+    std::size_t creases(PanelId panel) const {
+        std::size_t n = 0;
+        for (const OpId op : w.doc().operations(panel)) n += std::holds_alternative<Crease>(w.doc().get(op));
+        return n;
+    }
+    QColor colourAt(QPointF at) const {
+        QApplication::processEvents();
+        const QImage picture = table->grab().toImage();
+        return QColor(picture.pixel((at * picture.devicePixelRatio()).toPoint()));
+    }
+    void doubleClick(QPointF at) {
+        click(table, at);
+        send(table, QEvent::MouseButtonDblClick, at, Qt::LeftButton, Qt::LeftButton, {});
+        send(table, QEvent::MouseButtonRelease, at, Qt::LeftButton, Qt::NoButton, {});
+        settle(w);
+    }
+    void key(QWidget* field, Qt::Key which) {
+        QKeyEvent pressed(QEvent::KeyPress, which, Qt::NoModifier);
+        QApplication::sendEvent(field, &pressed);
+        settle(w);
+    }
+};
+
+TEST_CASE("with the Crease tool a pleat's fold under the pointer is lit, and a click on it opens the card of its crease: what is typed there presses that fold alone, in one undo step; Esc leaves it to its Pleats layer",
+          "[qt]")
+{
+    PleatedFront skirt;
+    CreaseCard& card = *skirt.table->creaseCard();
+    const QColor plain = skirt.colourAt(skirt.onFold());
+    skirt.w.window.shelf()->action(Tool::Crease)->trigger();
+    settle(skirt.w);
+    moveOver(skirt.table, skirt.onFold());
+    const QColor lit = skirt.colourAt(skirt.onFold());
+    EXPECT((lit == theme::offered && plain != theme::offered), "the fold under the pointer is lit, as a line is");
+
+    click(skirt.table, skirt.onFold());
+    settle(skirt.w);
+    REQUIRE(card.what().has_value());
+    EXPECT((card.isVisible() && skirt.creases(skirt.front) == 1 && card.angleField()->text() == "180°"), "a click gives the fold a crease of its own, and its card opens with the numbers it had");
+    card.angleField()->setText("90°");
+    EXPECT((std::abs(skirt.second().pressed[0].angle) == 90.0 && skirt.second().creased[0] && !skirt.second().creased[1]), "90 degrees typed presses that fold alone at a right angle, at once");
+    skirt.key(card.angleField(), Qt::Key_Return);
+    EXPECT((!card.isVisible() && skirt.creases(skirt.front) == 1), "Enter keeps it");
+    skirt.w.window.shelf()->undo()->trigger();
+    settle(skirt.w);
+    EXPECT((skirt.creases(skirt.front) == 0), "one undo takes the crease and its numbers back");
+
+    skirt.w.window.shelf()->action(Tool::Crease)->trigger();
+    click(skirt.table, skirt.onFold());
+    settle(skirt.w);
+    REQUIRE(card.isVisible());
+    skirt.key(card.angleField(), Qt::Key_Escape);
+    EXPECT((!card.isVisible() && skirt.creases(skirt.front) == 0 && !skirt.w.window.session().editor().canRedo()), "Esc leaves the fold to its Pleats layer, with nothing to redo");
+}
+
+TEST_CASE("in the edge mode a line and a pleat's fold are lit under the pointer and selected by a click or a box, as an edge is; a double-click on the fold opens the card of its crease, whose Delete leaves the fold to its Pleats layer",
+          "[qt]")
+{
+    PleatedFront skirt;
+    CreaseCard& card = *skirt.table->creaseCard();
+    MainWindow& window = skirt.w.window;
+    const PanelLine fold{skirt.front, skirt.pleats.fold(2)}, line{skirt.lining, skirt.across.line()};
+    const QPointF onLine = skirt.table->toScreen({70.0, 10.0}), inside = skirt.table->toScreen({70.0, 4.0});
+    window.shelf()->action(session::SelectionMode::Edge)->trigger();
+    settle(skirt.w);
+
+    const QColor plain = skirt.colourAt(skirt.onFold());
+    moveOver(skirt.table, skirt.onFold());
+    EXPECT((skirt.table->pointedLine() == fold && !skirt.table->pointedEdge()), "the fold a click would take is lit");
+    EXPECT((skirt.colourAt(skirt.onFold()) != plain), "and drawn so");
+    moveOver(skirt.table, inside);
+    EXPECT((!skirt.table->pointedLine() && !skirt.table->pointedEdge()), "none inside a panel, away from its lines");
+
+    click(skirt.table, skirt.onFold());
+    settle(skirt.w);
+    EXPECT((window.selectedLines() == std::vector<PanelLine>{fold} && window.selectedEdges().empty() && !window.selected()), "a click selects the fold, not its panel");
+    const QColor chosen = skirt.colourAt(skirt.onFold());
+    EXPECT((chosen.red() > 200 && chosen.blue() < 120), "drawn in the selection colour");
+    click(skirt.table, onLine, Qt::ShiftModifier);
+    EXPECT((window.selectedLines() == std::vector<PanelLine>{fold, line}), "Shift-click adds a line a layer drew, on another panel");
+    click(skirt.table, inside);
+    EXPECT(window.selectedLines().empty(), "a click away from every edge and line lets them go");
+    drag(skirt.table, skirt.table->toScreen({66.0, 8.0}), skirt.table->toScreen({72.0, 12.0}));
+    EXPECT((window.selectedLines() == std::vector<PanelLine>{line} && window.selectedEdges().empty()), "a box takes the line it crosses");
+    const std::string pattern = toText(skirt.w.doc());
+    pressKey(skirt.table, Qt::Key_Delete);
+    EXPECT((window.helpLine().contains("Delete does not remove a line") && toText(skirt.w.doc()) == pattern), "Delete says that it does nothing to a line");
+
+    skirt.doubleClick(skirt.onFold());
+    REQUIRE(card.what().has_value());
+    EXPECT((card.isVisible() && card.what()->ofPleat && skirt.creases(skirt.front) == 1), "a double-click on the fold opens the card of a crease of its own");
+    EXPECT((window.shelf()->action(session::SelectionMode::Edge)->isChecked()), "and the edge mode stays");
+    clickOn(card.removeButton());
+    settle(skirt.w);
+    EXPECT((!card.isVisible() && skirt.creases(skirt.front) == 0 && !skirt.second().creased[0]), "Delete on the card leaves the fold to its Pleats layer");
+
+    skirt.doubleClick(onLine);
+    EXPECT((!card.isVisible() && skirt.creases(skirt.lining) == 0 && window.helpLine().contains("line length")),
+           "a double-click on a line with no crease does what the Length tool does: this one, whose ends are not corners, says why its length cannot be set");
 }
 
 TEST_CASE("the card of a dart inside a mirrored panel covers neither the dart nor its image", "[qt]") {

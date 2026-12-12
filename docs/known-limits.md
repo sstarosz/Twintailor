@@ -373,7 +373,7 @@ What comes next is in the [roadmap](../ROADMAP.md).
   72 cm tube does not hang on the hips whatever the hold, and ends between the thighs. A skirt needs creases
   that open towards the hem (**Opens**).
 - Creases are made one at a time: the Crease tool makes one that does not open, and a school skirt of 24 knife
-  pleats is 48 lines and 48 creases, each with its Opens set in the Attribute Editor.
+  pleats is 48 lines and 48 creases, each with its Opens set on its card or in the Attribute Editor.
 - A crease opens evenly over its whole line: it cannot stay shut down to the hips and open below. A cut that
   shortens the line fits the whole opening into what is left of it.
 - A skirt of opening creases on a band settles from the waist onto the hips on the avatar, as the skirt of the

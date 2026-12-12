@@ -75,7 +75,7 @@ Outcome Drafting::handle(Session& session, const Gesture& gesture) {
             }
         },
         gesture);
-    if (selection.panel) selection.seams.clear(), selection.edges.clear();  // whatever selected a panel lets go of them
+    if (selection.panel) selection.seams.clear(), selection.edges.clear(), selection.lines.clear();  // whatever selected a panel lets go of them
     return outcome;
 }
 
@@ -141,6 +141,7 @@ void Drafting::forget(const Document& doc) {
         if (!doc.contains(gone)) drop(gone);
     std::erase_if(selection.seams, [&](SeamId seam) { return !doc.contains(seam); });
     std::erase_if(selection.edges, [&](const PanelEdge& edge) { return !doc.contains(edge.panel); });
+    std::erase_if(selection.lines, [&](const PanelLine& line) { return !doc.contains(line.panel); });
     if (clothSpot && !doc.contains(clothSpot->panel)) clothSpot.reset();
 }
 
@@ -160,6 +161,19 @@ void take(std::vector<Thing>& chosen, const Thing& one, Pick how) {
 bool there(const Result& shapes, const PanelEdge& side) {
     const PanelResult* panel = findBy(shapes.panels, side.panel, &PanelResult::panel);
     return panel && panel->pattern.contains(side.edge);
+}
+
+// Whether the panel is there and has that line, or a pleat with that fold, and which of the two.
+struct LineFound {
+    bool there = false;
+    bool ofPleat = false;
+};
+LineFound lineIn(const Result& shapes, const PanelLine& line) {
+    const PanelResult* shape = findBy(shapes.panels, line.panel, &PanelResult::panel);
+    if (!shape) return {};
+    for (const Pleat& pleat : shape->pattern.pleats)
+        if (std::ranges::contains(pleat.folds, line.line)) return {true, true};
+    return {shape->pattern.contains(line.line), false};
 }
 
 } // namespace
@@ -208,6 +222,7 @@ Outcome Drafting::on(Session& session, const SelectPanel& g) {
         selection.others.clear();
         selection.seams.clear();
         selection.edges.clear();
+        selection.lines.clear();
     } else if (g.panel && session.document().contains(*g.panel)) {
         if (g.how == Pick::Toggle && selection.has(*g.panel)) drop(*g.panel);
         else join(*g.panel);
@@ -223,6 +238,7 @@ Outcome Drafting::on(Session& session, const SelectPanels& g) {
         selection.corners.clear();
         selection.seams.clear();
         selection.edges.clear();
+        selection.lines.clear();
     }
     for (const PanelId panel : g.panels) {
         if (!doc.contains(panel)) continue;
@@ -234,10 +250,17 @@ Outcome Drafting::on(Session& session, const SelectPanels& g) {
 
 Outcome Drafting::on(Session& session, const SelectEdges& g) {
     if (g.how == Pick::Replace) selection = {};
+    const Result& shapes = session.editor().shapes();
+    const auto onlyEdgesAndLines = [&] { selection = {.panel = {}, .corners = {}, .others = {}, .edges = std::move(selection.edges), .lines = std::move(selection.lines)}; };
     for (const PanelEdge& edge : g.edges) {
-        if (!there(session.editor().shapes(), edge)) continue;
-        selection = {.panel = {}, .corners = {}, .others = {}, .edges = std::move(selection.edges)};
+        if (!there(shapes, edge)) continue;
+        onlyEdgesAndLines();
         take(selection.edges, edge, g.how);
+    }
+    for (const PanelLine& line : g.lines) {
+        if (!lineIn(shapes, line).there) continue;
+        onlyEdgesAndLines();
+        take(selection.lines, line, g.how);
     }
     return {};
 }
@@ -251,6 +274,16 @@ std::optional<Gesture> Drafting::onSelectedEdges(const Result& shapes) const {
     for (const PanelEdge& edge : selection.edges)
         if (there(shapes, edge)) edges.push_back(edge);
     if (tool == Tool::Sew && edges.size() == 2) return SewEdges{edges[0], edges[1]};
+    std::vector<PanelLine> lines;
+    for (const PanelLine& line : selection.lines)
+        if (lineIn(shapes, line).there) lines.push_back(line);
+    if (edges.empty() && lines.size() == 1) {
+        const auto [panel, line] = lines.front();
+        if (tool == Tool::Crease) return FoldAt{panel, line};
+        if (tool == Tool::Curve) return BendLineAt{panel, line};
+        if (tool == Tool::Length) return EditLineLength{panel, line};
+        if (tool == Tool::Split) return SplitAt{panel, line};
+    }
     if (edges.size() != 1) return std::nullopt;
     const auto [panel, edge] = edges.front();
     if (tool == Tool::Curve) return BendEdge{panel, edge};
@@ -273,7 +306,7 @@ Outcome Drafting::on(Session& session, const SelectSeams& g) {
 
 void Drafting::enter(SelectionMode chosen) {
     mode_ = chosen;
-    if (chosen != SelectionMode::Edge) selection.edges.clear();
+    if (chosen != SelectionMode::Edge) selection.edges.clear(), selection.lines.clear();
     if (chosen != SelectionMode::Seam) selection.seams.clear();
     if (chosen == SelectionMode::Panel) {
         // It shows the corners of one panel only.
@@ -284,7 +317,7 @@ void Drafting::enter(SelectionMode chosen) {
         selection.others.clear();
         letGoOfABarePanel();
     } else {
-        selection = {.panel = {}, .corners = {}, .others = {}, .seams = std::move(selection.seams), .edges = std::move(selection.edges)};
+        selection = {.panel = {}, .corners = {}, .others = {}, .seams = std::move(selection.seams), .edges = std::move(selection.edges), .lines = std::move(selection.lines)};
     }
 }
 
@@ -509,12 +542,56 @@ Outcome Drafting::on(Session& session, const DrawLine& g) {
     return outcome;
 }
 
+namespace {
+
+// The line's own crease: the latest Crease layer on it that is on.
+std::optional<OpRef<Crease>> creaseOn(const Document& doc, PanelId panel, LineRef line) {
+    std::optional<OpRef<Crease>> own;
+    for (const OpId op : doc.operations(panel))
+        if (const Crease* crease = std::get_if<Crease>(&doc.get(op)); crease && crease->line == line && doc.enabled(op)) own = OpRef<Crease>(op);
+    return own;
+}
+
+constexpr const char* creaseNumbers = "Type how far the cloth is turned at the line, how firmly it is held, and how much less it is turned at its lower end. Enter keeps it, Esc takes the changes back.";
+
+Outcome::CreaseField creaseField(OpRef<Crease> crease, PanelLine line, bool ofPleat) { return {crease, line, FieldId{0}, FieldId{1}, FieldId{2}, ofPleat}; }
+
+} // namespace
+
 Outcome Drafting::on(Session& session, const FoldAt& g) {
     Outcome outcome;
-    show(session.document(), g.panel);
-    if (!taken(session.run(FoldLine{g.panel, g.line}), outcome)) return outcome;
-    outcome.notice = g.line.fold == 0 ? "Folded along the line. Click it again to fold the other way; the angle and the hold are in its Crease layer."
-                                      : "This fold has a Crease layer of its own, with the numbers it had: change its angle, hold and opening there. The other folds keep the Pleats layer's.";
+    const Document& doc = session.document();
+    if (!doc.contains(g.panel)) return outcome;
+    show(doc, g.panel);
+    const LineFound found = lineIn(session.editor().shapes(), {g.panel, g.line});
+    if (found.ofPleat && creaseOn(doc, g.panel, g.line)) return on(session, EditCrease{g.panel, g.line});  // the pleat sets which way it turns
+    const auto folded = session.run(typingIn(session), FoldLine{g.panel, g.line});
+    if (!taken(folded, outcome)) return outcome;
+    outcome.notice = found.ofPleat ? "This fold has a crease of its own now, with the numbers it had: change them on its card. The other folds keep the Pleats layer's."
+                                   : "Folded along the line. Click it again to fold the other way; change its angle, hold and opening on its card.";
+    outcome.setCrease = creaseField(folded->crease, {g.panel, g.line}, found.ofPleat);
+    return outcome;
+}
+
+Outcome Drafting::on(Session& session, const EditCrease& g) {
+    Outcome outcome;
+    const Document& doc = session.document();
+    if (!doc.contains(g.panel)) return outcome;
+    const LineFound found = lineIn(session.editor().shapes(), {g.panel, g.line});
+    if (!found.there) return outcome;
+    std::optional<OpRef<Crease>> crease = creaseOn(doc, g.panel, g.line);
+    if (!crease && !found.ofPleat) {
+        refuse(outcome, "This line has no crease. Click it with the Crease tool to fold the cloth along it.");
+        return outcome;
+    }
+    if (!crease) {
+        const auto made = session.run(typingIn(session), FoldLine{g.panel, g.line});
+        if (!taken(made, outcome)) return outcome;
+        crease = made->crease;
+    }
+    if (mode_ == SelectionMode::Panel) show(session.document(), g.panel);
+    outcome.notice = creaseNumbers;
+    outcome.setCrease = creaseField(*crease, {g.panel, g.line}, found.ofPleat);
     return outcome;
 }
 
@@ -893,6 +970,10 @@ Outcome Drafting::on(Session& session, const DeleteSelection& g) {
     }
     if (!selection.edges.empty()) {
         refuse(outcome, "Delete does not remove an edge. To take out a point you added, press 1, click its corner and press Delete.");
+        return outcome;
+    }
+    if (!selection.lines.empty()) {
+        refuse(outcome, "Delete does not remove a line. To take a crease away, double-click it and press Delete on its card; to take a line out, remove its layer under Layers in the Attribute Editor.");
         return outcome;
     }
     const std::vector<PanelId> panels = selectedInOrder(doc, selection);

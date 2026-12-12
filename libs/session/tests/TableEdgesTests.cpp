@@ -1,5 +1,5 @@
-// Unit tests of TableEdges.cpp: where the edges lie on the table, and which a
-// click or a box takes.
+// Unit tests of TableEdges.cpp: where the edges and the lines inside the panels lie on
+// the table, and which a click or a box takes.
 
 #include <algorithm>
 
@@ -81,4 +81,26 @@ TEST_CASE("a box takes the edges it holds or crosses")
     EXPECT((side.size() == 3 && std::ranges::contains(side, PanelEdge{two.a, two.first.top()})), "around a side, also the two edges that reach into the box");
     EXPECT(edgesIn(edges, {45, 11}, {-1, -1}).size() == 7, "all of the first panel and three of the second, from any two corners");
     EXPECT(edgesIn(edges, {2, 2}, {18, 8}).empty(), "inside a panel, away from its edges, nothing");
+}
+
+TEST_CASE("every line inside a panel lies on the table where its panel is, a pleat's two folds too; a click takes the nearest, a box those it reaches")
+{
+    Two two;
+    const OpRef<LineBetween> across =
+        two.doc.add(two.b, LineBetween{.from = two.second.bottomLeft(), .fromOffset = {0_cm, 5_cm}, .to = two.second.bottomLeft(), .toOffset = {20_cm, 5_cm}});
+    const OpRef<Pleats> pleats = two.doc.add(two.a, Pleats{.edge = two.first.top(), .count = 2, .depth = 1_cm});
+    const std::vector<TableLine> lines = tableLines(two.doc, evaluate(two.doc));
+    EXPECT(lines.size() == 5, "the line, and the two folds of each of the two pleats");
+    const auto line = std::ranges::find(lines, PanelLine{two.b, across.line()}, &TableLine::line);
+    REQUIRE((line != lines.end() && line->along.size() >= 2));
+    EXPECT((length(line->along.front() - Vec2{40, 5}) < 1e-9 && length(line->along.back() - Vec2{60, 5}) < 1e-9), "the line across the second panel, where that panel is");
+    const auto fold = std::ranges::find(lines, PanelLine{two.a, pleats.fold(1)}, &TableLine::line);
+    REQUIRE((fold != lines.end() && fold->along.size() >= 2));
+    const Vec2 onFold = (fold->along.front() + fold->along.back()) * 0.5;
+
+    EXPECT((lineAt(lines, {50, 5.4}, 1.0) == PanelLine{two.b, across.line()}), "a click beside the line takes it");
+    EXPECT((lineAt(lines, onFold, 0.4) == PanelLine{two.a, pleats.fold(1)}), "one on a pleat's fold takes that fold");
+    EXPECT((!lineAt(lines, {50, 8}, 1.0)), "away from every line, nothing");
+    EXPECT((linesIn(lines, {45, 0}, {46, 10}) == std::vector<PanelLine>{{two.b, across.line()}}), "a box across the line takes it");
+    EXPECT(linesIn(lines, {45, 6}, {55, 9}).empty(), "a box beside it, nothing");
 }
