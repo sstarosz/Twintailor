@@ -797,6 +797,49 @@ TEST_CASE("seams pull panels together")
     EXPECT((worstStretch(mesh, cloth.positions()) < 0.05), "without stretching");
 }
 
+// #74
+TEST_CASE("cloth resists folding across a seam: a tube sewn of a front and a back, wider than the limb it hangs round, is round at its seams and not folded to a ridge")
+{
+    // A front and a back of 20 cm, sewn down both sides, round an upright limb 31 cm about: 9 cm to spare.
+    Document doc;
+    PanelId front = doc.add(Panel{.name = "front"});
+    OpRef<Rect> frontRect = doc.add(front, Rect{.width = 20_cm, .height = 30_cm});
+    PanelId back = doc.add(Panel{.name = "back"});
+    OpRef<Rect> backRect = doc.add(back, Rect{.width = 20_cm, .height = 30_cm});
+    doc.add(Seam::between({front, frontRect.right()}, {back, backRect.left()}));
+    doc.add(Seam::between({front, frontRect.left()}, {back, backRect.right()}));
+    doc.arrange(front, Arrangement{.placed = true, .at = {0, 100, 8}});
+    doc.arrange(back, Arrangement{.placed = true, .at = {0, 100, -8}, .turn = 180});
+    const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = 1_cm});
+    Cloth cloth(mesh, arranged(doc, mesh));
+    for (const uint32_t point : mesh.panels[0].along(frontRect.top())->points) cloth.pin(0, point);
+    for (const uint32_t point : mesh.panels[1].along(backRect.top())->points) cloth.pin(1, point);
+    const Body limb = bodyFrom(tests::limb({0, 60, 0}, {0, 130, 0}, 5, 5, 48));
+    run(cloth, limb, 5.0);
+    // At each stitch of the lower half: the angle between the cloth of the front and of the back, from the seam
+    // to the particle of each 3 cm in from it at the same height. 180 degrees is flat, 0 folded shut.
+    const auto inFrom = [&](uint32_t panel, uint32_t point) {
+        const PanelMesh& flat = mesh.panels[panel];
+        const Vec2 at = flat.points[point];
+        const Vec2 aim{at.x < 10.0 ? at.x + 3.0 : at.x - 3.0, at.y};
+        uint32_t nearest = 0;
+        for (uint32_t k = 0; k < flat.points.size(); ++k)
+            if (length(flat.points[k] - aim) < length(flat.points[nearest] - aim)) nearest = k;
+        return normalized(cloth.positions()[panel][nearest] - cloth.positions()[panel][point]);
+    };
+    double sharpest = 180.0, sum = 0.0;
+    int count = 0;
+    for (const Stitch& s : mesh.stitches) {
+        const double up = mesh.panels[s.panelA].points[s.pointA].y;
+        if (up < 3.0 || up > 15.0) continue;
+        const double angle = degrees(std::acos(std::clamp(dot(inFrom(s.panelA, s.pointA), inFrom(s.panelB, s.pointB)), -1.0, 1.0)));
+        sharpest = std::min(sharpest, angle), sum += angle, ++count;
+    }
+    REQUIRE(count > 0);
+    std::printf("      at its seams the tube is open %.0f degrees on average, %.0f at the sharpest\n", sum / count, sharpest);
+    EXPECT((sum / count > 95.0), "the cloth goes round at the seams, not back on itself");
+}
+
 // #100
 TEST_CASE("a dart whose legs are sewn to each other is drawn shut: straight, concave and convex ones")
 {

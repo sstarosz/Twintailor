@@ -148,8 +148,9 @@ What comes next is in the [roadmap](../ROADMAP.md).
   `cap_height`, the two may differ in length, and one is eased onto the other.
   Draped from the start with a `sleeve_length` of 14 or 16 cm, its cloth does
   not come to rest.
-- Cloth does not resist folding across a seam as it does inside a panel, and a
-  pressed seam is shaded round like any other fold.
+- A seam resists folding with one firmness, a little more than the cloth's own, whatever the fabric: it
+  does not follow the fabric's bending, and a seam sewn start to start (twisted) or through the layers of
+  a pleat resists nothing.
 
 ## Seams
 

@@ -248,6 +248,7 @@ private:
     void share(std::vector<Link>& links, double compliance, double stepSquared) const;
     void solve(const std::vector<Link>& links);
     void solve(const std::vector<Hinge>& hinges);  // turns each crease's two sides towards its angle
+    void solveSeamFolds();  // keeps the cloth from folding across a shut seam, as inside a panel
     // Puts what is inside the body or under the floor outside, held back sideways by friction (of cloth not draped, and draped).
     void restOnBody(const DistanceField* field, double nearing, double standing, const std::array<double, 2>& friction);
 
@@ -305,6 +306,11 @@ private:
     // What holds the particles together.
     std::vector<Link> edges_, folds_;
     std::vector<Hinge> hinges_;  // creases: where the cloth is pressed, which folds_ leaves out
+    // Across each seam that folds nothing, between two neighbouring stitches: the far corners of the triangle
+    // on either side, kept apart as folds_ keeps those inside a panel; and the stitches' four particles, one
+    // side's and the particle it is sewn to, twice.
+    std::vector<Link> seamFolds_;
+    std::vector<std::array<uint32_t, 4>> seamFoldEnds_;
     std::vector<Thread> threads_;
     std::optional<Held> held_;
     double fastest_ = 0.0;           // cm per second: the furthest a particle went over the last step, by that step's time
