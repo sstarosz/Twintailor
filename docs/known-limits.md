@@ -414,15 +414,12 @@ What comes next is in the [roadmap](../ROADMAP.md).
   with a slight point at each side seam.
 - After a split of a pleated panel the two cut edges are sewn back by hand with the Sew tool
   ([decision 0067](decisions/0067-a-split-through-pleats-leaves-them-to-both-pieces.md)). A seam follows
-  a whole edge across a split. A seam over an edge that the Point or Line tool puts a point on is divided
-  there into two seams ([decision 0068](decisions/0068-a-point-on-a-sewn-edge-divides-its-seam.md)). The
-  other panel's side is divided at the same length once, when the point is put: it does not follow when the
-  point is moved afterwards, so the two seams are then sewn uneven, and the ends of two lines that meet across
-  a seam are not held together. A seam
-  over an edge that a point divides by other means (a sample written in code) sews only the part before the
-  point. A line from one side of a seam to the other divides it once, and a cut then leaves the seam over
-  the cloth it took away "Broken" until it is deleted
-  ([decision 0070](decisions/0070-a-line-divides-a-seam-once-and-a-cut-takes-its-cloth-with-it.md)). A pleat a split
+  a whole edge across a split. A point the Point or Line tool puts on a sewn edge leaves the seam whole
+  ([decision 0097](decisions/0097-a-point-leaves-a-seam-whole.md)); one that other means put (a sample written
+  in code) leaves it sewing only the part before the point. A seam that ends part way along an edge, past a
+  point on it, keeps that end as a share of the part after the point, so moving the point moves the seam's end
+  too. A seam is not broken in two at a point: to leave part of it open, its end is dragged, and a second part
+  is sewn by hand. The ends of two lines that meet across a seam are not held together. A pleat a split
   goes through is stitched down and sewn through at a seam on the pleated edge only while a seam that is
   on sews its two pieces to each other, and it lies as its neighbours do only if that seam folds the cloth
   (its fold, 180°). A split that is not down the pleat's inner fold cuts one of its layers in two: that

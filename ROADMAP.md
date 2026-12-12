@@ -137,11 +137,11 @@ edges come after 0.3 (#243 to #247).
   seams chosen, deleted and switched off on the table (#80, #79, #78, #9,
   #254, #253, #201, #271).
 - **Sewing tools:** edge to edge, edges to edges, part of an edge, seams
-  that can be seen and changed; a point divides a seam, a seam follows its
+  that can be seen and changed; a point leaves a seam whole, a seam follows its
   edge across a split
   ([decisions 0061](docs/decisions/0061-which-way-a-seam-runs-is-chosen-not-guessed.md),
   [0063](docs/decisions/0063-a-seam-is-sewn-straight-unless-turned.md),
-  [0068](docs/decisions/0068-a-point-on-a-sewn-edge-divides-its-seam.md);
+  [0097](docs/decisions/0097-a-point-leaves-a-seam-whole.md);
   #96, #252, #15, #97, #98, #13).
 - **The body measured** round and along the skin, kept, drawn with lengths,
   used in formulas (#250, #283).

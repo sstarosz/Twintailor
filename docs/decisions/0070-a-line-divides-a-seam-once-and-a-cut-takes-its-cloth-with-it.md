@@ -3,6 +3,8 @@
 **Date:** 7 December 2026
 **Issues/PRs:** #350, #351; changes part of [0068](0068-a-point-on-a-sewn-edge-divides-its-seam.md)
 
+**Changed by [0097](0097-a-point-leaves-a-seam-whole.md):** a line no longer divides a seam. What a cut does with a seam stays.
+
 ## Context
 
 The owner drew the pleated skirt's slanted hem as a line from a point on one side to a point on the other,

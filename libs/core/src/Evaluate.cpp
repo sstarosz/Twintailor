@@ -129,8 +129,8 @@ private:
     }
 
     // Whether a seam other than `id` sews one of `parts`. A stretch whose pieces of an edge are all gone sews what is
-    // left of that edge (partsOf), but not what another seam sews already: a seam that a point divided, with the cloth
-    // of one of its pieces cut away, does not sew the pieces of the others twice.
+    // left of that edge (partsOf), but not what another seam sews already: of two seams on the pieces of one edge,
+    // the one with its cloth cut away does not sew the other's twice.
     bool onWhatAnotherSews(SeamId id, PanelId panel, const std::vector<SewnPart>& parts) const {
         return std::ranges::any_of(doc_.seams(), [&](SeamId other) {
             if (other == id) return false;
@@ -148,9 +148,13 @@ private:
     // split divides sews both pieces' parts, and with the cut switched off, the panel's whole edge. They are
     // walked as they lie along the edge: the pieces of a panel lie in its flat coordinates.
     std::vector<SewnPart> followed(const SeamStretch& stretch, std::vector<SewnPart> own) const {
-        const EdgeRef& edge = stretch.from.edge;
-        const bool wholeEdge = stretch.to.edge == edge && stretch.from.at == (stretch.forwards ? 0.0 : 1.0) && stretch.to.at == (stretch.forwards ? 1.0 : 0.0);
+        // A whole edge, also one that points divide: from the start of one of its pieces to the end of another.
+        const EdgeRef &from = stretch.from.edge, &to = stretch.to.edge;
+        const bool wholeEdge = from.op == to.op && from.role == to.role && stretch.from.at == (stretch.forwards ? 0.0 : 1.0) && stretch.to.at == (stretch.forwards ? 1.0 : 0.0);
         if (!wholeEdge || !doc_.contains(stretch.panel)) return own;
+        // The edge both are pieces of: the layers that split the one as well as the other.
+        EdgeRef edge = from;
+        edge.via.erase(std::ranges::mismatch(edge.via, to.via).in1, edge.via.end());
         // Its own pieces, as a split names them: the edge's name, with the layers that split it added.
         const auto pieceOf = [&](const EdgeRef& piece) {
             return piece.op == edge.op && piece.role == edge.role && piece.via.size() >= edge.via.size() && std::equal(edge.via.begin(), edge.via.end(), piece.via.begin());

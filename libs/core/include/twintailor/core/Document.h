@@ -131,7 +131,9 @@ struct SeamStretch {
 //
 // The edges are named, so the seam follows them through every later change of
 // shape. A seam follows its edge across a split too: a stretch over a whole edge
-// sews the parts of it a split gave to another piece, unless a seam names them.
+// (also one that points divide, from the start of its first part to the end of
+// its last) sews the parts of it a split gave to another piece, unless a seam
+// names them.
 // Outlines run counter-clockwise, so two pieces laid side by side meet
 // with their edges running opposite ways: `between` walks the second edge
 // backwards.

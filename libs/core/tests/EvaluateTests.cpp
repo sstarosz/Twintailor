@@ -1275,6 +1275,27 @@ TEST_CASE("a seam follows its edge across a split: a side the split takes whole 
            "a part a seam of its own sews is left to it, and the band's seam sews what the skirt has left");
 }
 
+TEST_CASE("a seam over an edge that points divide follows it across a split as over a whole edge")
+{
+    Document doc;
+    const PanelId skirt = doc.add(Panel{.name = "skirt"});
+    const OpRef<Rect> rect = doc.add(skirt, Rect{.width = 30_cm, .height = 40_cm});
+    const PanelId band = doc.add(Panel{.name = "band"});
+    const OpRef<Rect> bandRect = doc.add(band, Rect{.width = 30_cm, .height = 4_cm});
+    const OpRef<AddPoint> point = doc.add(skirt, AddPoint{.at = {rect.top(), 0.5}});
+    // As the Point tool leaves a seam that was over the whole top: from the start of one part to the end of the other.
+    const SeamId waist = doc.add(Seam{.a = {SeamStretch::whole({band, bandRect.bottom()})}, .b = {{skirt, {rect.top(), 0.0}, {point.after(rect.top()), 1.0}, true}}});
+    const OpRef<LineBetween> line = doc.add(skirt, LineBetween{.from = rect.topRight(), .fromOffset = {-7.5_cm, 0_cm}, .to = rect.bottomRight(), .toOffset = {-7.5_cm, 0_cm}});
+    const OpRef<Cut> cut = doc.add(skirt, Cut{.along = line.line(), .keep = Cut::Side::Right});
+    const PanelId piece = doc.add(Panel{.name = "piece"});
+    doc.add(piece, Offcut{.of = cut});
+
+    const Result r = evaluate(doc);
+    REQUIRE((r.ok() && r[waist].sewn()));
+    EXPECT_NEAR(r[waist].lengthB, 30.0, "the band is sewn to the whole top, both pieces' parts");
+    EXPECT((std::ranges::any_of(r[waist].partsB, [&](const SewnPart& part) { return part.edge.panel == piece; })), "the piece's part too");
+}
+
 namespace {
 
 // Whether the parts are these: the same edges, places and ways, and lengths to a hundredth of a millimetre.
