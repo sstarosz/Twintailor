@@ -338,17 +338,27 @@ void divideSeamsAtDart(Document& doc, const Result& before, const Result& after,
 }
 
 // A place on an edge of the drawn side as a layer keeps it: in cm from the end it is nearer to, to a tenth of a
-// centimetre, so that it stays where it is from that corner when the edge grows. A formula stays the share it is.
+// centimetre, so that it stays where it is from that corner when the edge grows. Where one end of the edge is a
+// point that a layer put on an edge, and the other is not, it is measured from the other: moving that point does
+// not move this one. `from` asks for one end whatever the others are. A formula stays the share it is.
 struct KeptPlace {
     EdgePoint at;
     AddPoint::Measured measured = AddPoint::Measured::Share;
 };
-KeptPlace fromTheNearerEnd(const Document& doc, const Result& before, PanelId panel, EdgePoint drawn) {
+KeptPlace fromTheNearerEnd(const Document& doc, const Result& before, PanelId panel, EdgePoint drawn, std::optional<AddPoint::Measured> from = {}) {
     KeptPlace kept{std::move(drawn), AddPoint::Measured::Share};
     const std::optional<double> share = asNumber(kept.at.along);
     if (const Pattern* shape = doc.contains(panel) ? &before[panel] : nullptr; share && shape && shape->contains(kept.at.edge)) {
         const double whole = shape->length(kept.at.edge), fromStart = shape->length(kept.at.edge, *share);
-        kept.measured = fromStart <= whole / 2.0 ? AddPoint::Measured::FromStart : AddPoint::Measured::FromEnd;
+        const Edge& edge = shape->edge(kept.at.edge);
+        const auto putOnAnEdge = [&](std::size_t corner) {
+            const OpId made = shape->vertices[corner].name.op;
+            return doc.contains(made) && (std::holds_alternative<AddPoint>(doc.get(made)) || std::holds_alternative<Dart>(doc.get(made)));
+        };
+        const bool startMoves = putOnAnEdge(edge.start), endMoves = putOnAnEdge(edge.end);
+        if (from) kept.measured = *from;
+        else if (startMoves != endMoves) kept.measured = startMoves ? AddPoint::Measured::FromEnd : AddPoint::Measured::FromStart;
+        else kept.measured = fromStart <= whole / 2.0 ? AddPoint::Measured::FromStart : AddPoint::Measured::FromEnd;
         const double fromNearer = kept.measured == AddPoint::Measured::FromStart ? fromStart : whole - fromStart;
         const double toTheMillimetre = std::round(fromNearer * 10.0) / 10.0;
         kept.at.along = Expr(toTheMillimetre > 0.0 && toTheMillimetre < whole ? toTheMillimetre : fromNearer);
@@ -651,20 +661,19 @@ std::expected<AddLine::Done, std::string> AddLine::apply(Document& doc, const Re
         return std::unexpected("a line can't cross the mirror of a symmetric panel. Draw it on one half, or switch off \"Applied last\" on the mirror.");
     if (ends[0].corner && ends[1].corner && *ends[0].corner == *ends[1].corner) return std::unexpected("a line needs two different ends");
 
-    // Two places on one edge: the one further along gets its corner first, so that it does not move the other.
+    // Two places on one edge: the one further along gets its corner first, and the other is measured from the
+    // edge's start, which is the start of the piece it is then on: neither moves the other.
     std::array<std::size_t, 2> order{0, 1};
-    EdgePoint* const a = ends[0].onEdge ? &*ends[0].onEdge : nullptr;
-    EdgePoint* const b = ends[1].onEdge ? &*ends[1].onEdge : nullptr;
+    std::array<std::optional<AddPoint::Measured>, 2> measuredFrom;
+    const EdgePoint* const a = ends[0].onEdge ? &*ends[0].onEdge : nullptr;
+    const EdgePoint* const b = ends[1].onEdge ? &*ends[1].onEdge : nullptr;
     if (a && b && a->edge == b->edge) {
         const std::optional<double> x = asNumber(a->along), y = asNumber(b->along);
         if (x && y) {
             if (*x == *y) return std::unexpected("a line needs two different ends");
-            if (*x < *y) {
-                order = {1, 0};
-                a->along = Expr(*x / *y);
-            } else {
-                b->along = Expr(*y / *x);
-            }
+            const std::size_t nearer = *x < *y ? 0 : 1;
+            order = {1 - nearer, nearer};
+            measuredFrom[nearer] = AddPoint::Measured::FromStart;
         }
     }
 
@@ -675,7 +684,10 @@ std::expected<AddLine::Done, std::string> AddLine::apply(Document& doc, const Re
         if (end.corner) {
             placed[i] = {*end.corner, {}};
         } else if (end.onEdge) {
-            placed[i] = {doc.add(panel, AddPoint{.at = *end.onEdge}).corner(), {}};
+            // Kept in cm from a corner, as the Point tool keeps a point, so that it stays where it is when another
+            // point on its edge is moved.
+            KeptPlace kept = fromTheNearerEnd(doc, before, panel, *end.onEdge, measuredFrom[i]);
+            placed[i] = {doc.add(panel, AddPoint{.at = std::move(kept.at), .measured = kept.measured}).corner(), {}};
         } else {
             const std::optional<Anchored> anchored = anchoredAt(shape, *end.inside);
             if (!anchored) return std::unexpected("there is no outline to draw a line in");

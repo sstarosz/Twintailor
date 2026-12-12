@@ -239,9 +239,11 @@ What comes next is in the [roadmap](../ROADMAP.md).
   a Scale, a Set length, a cut, pleats or a mirror in place, and where another point was put later
   on an edge this point ends and is not dragged with it, it adds an Adjust point, as a drag of any
   other corner does; the
-  card's **Moved** does not show that Adjust point. Typing a point's numbers on its card does move
-  the points put later on the edges it ends: they are measured along those edges. A point a Line's end made, and one in a
-  file saved before, are a share of the edge until their measure is changed.
+  card's **Moved** does not show that Adjust point. A point, or a line's end, put beside another point on
+  one edge is measured from the corner on its other side, so that it stays where it is when the first is moved.
+  Put between two such points it is measured from the nearer one, and moves with it. A point cannot
+  be moved past another on its edge: the layer of the one behind then says that it is past the edge, until either
+  is moved back. A point in a file saved before is a share of its edge until its measure is changed.
 - A corner on the line a panel is mirrored across moves only along it, by a drag or by a typed
   number, while the mirror is applied last. Any other corner of the panel does not cross the line,
   which goes on past the mirrored edge both ways: a drag stops 0.1 cm before it, and a typed number

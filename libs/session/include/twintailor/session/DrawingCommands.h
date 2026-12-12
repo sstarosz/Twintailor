@@ -76,7 +76,8 @@ struct MoveCurveHandle {
 };
 
 // A corner added on an edge (an AddPoint layer), splitting it in two: `at` says where as a
-// share of the edge, and the layer keeps it in cm from the end it is nearer to, to a tenth of a centimetre. A seam over
+// share of the edge, and the layer keeps it in cm from the end it is nearer to, to a tenth of a centimetre; beside
+// a point a layer put on the edge, from the other end, so that it stays where it is when that point is moved. A seam over
 // the edge passes the new corner: it stays whole, its ends where they were.
 struct AddCorner {
     static constexpr std::string_view logName = "AddCorner";
@@ -158,7 +159,7 @@ struct DartFoot {
 std::optional<DartFoot> dartFootFor(const Pattern& pattern, Vec2 inside, std::optional<Vec2> toward = {}, bool snapping = false);
 
 // An internal line between two places: one LineBetween layer, after an AddPoint layer
-// for each end on an edge. Refused across the mirror of a symmetric panel, and for a
+// for each end on an edge, its place kept as AddCorner keeps one. Refused across the mirror of a symmetric panel, and for a
 // place inside a mirrored panel. A seam over an edge that gets a corner stays whole.
 struct AddLine {
     static constexpr std::string_view logName = "AddLine";

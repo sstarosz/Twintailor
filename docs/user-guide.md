@@ -207,7 +207,9 @@ length. With no edge selected, Measure is the tape for the body (above).
 - **A point on an edge**: the Point tool (P) puts a corner where an edge is clicked, in one
   Point layer; drag it with Select to move it, which changes the same layer. The layer keeps the
   point's place in cm from the corner of the edge it is nearer to (to a millimetre): a neck point
-  8.3 cm from the centre front stays 8.3 cm from it when the front is made wider. To type its
+  8.3 cm from the centre front stays 8.3 cm from it when the front is made wider. Beside another
+  point on the same edge it is measured from the corner on its other side, so each of the two can
+  be moved without the other; the end of a line on an edge is kept the same way. To type its
   numbers, double-click the point: a card opens beside it on the table, the point is ringed, and
   its distance is drawn inside the panel as an arrow from the corner it is measured from, with the
   number on it (and a dashed line to the point, where it is moved off the edge). The number on the
