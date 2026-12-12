@@ -198,6 +198,23 @@ double foldAngleAt(const InternalLine& line, Vec2 point) {
     return std::copysign(std::clamp(std::abs(line.fold->angle) - line.fold->opens * share, 0.0, 180.0), line.fold->angle);
 }
 
+double foldAngleAt(const Pleat& pleat, std::size_t fold, Vec2 point) {
+    const PleatLines lines = linesOf(pleat);
+    const std::array<Vec2, 3>& line = fold == 0 ? lines.fold : lines.inner;
+    // How far along the fold, from the pleated edge through the hip line: on the stretch the point is nearest to.
+    const double above = length(line[1] - line[0]), below = length(line[2] - line[1]);
+    const auto on = [&](Vec2 from, Vec2 to) {
+        const Vec2 way = to - from;
+        return dot(way, way) > 0.0 ? std::clamp(dot(point - from, way) / dot(way, way), 0.0, 1.0) : 0.0;
+    };
+    const double onAbove = on(line[0], line[1]), onBelow = on(line[1], line[2]);
+    const bool isBelow = above < outline::tolerance || length(point - (line[1] + (line[2] - line[1]) * onBelow)) < length(point - (line[0] + (line[1] - line[0]) * onAbove));
+    const double whole = above + below;
+    const double share = whole > 0.0 ? (isBelow ? above + below * onBelow : above * onAbove) / whole : 0.0;
+    const Fold& pressed = pleat.pressed[fold];
+    return std::copysign(std::clamp(std::abs(pressed.angle) - pressed.opens * share, 0.0, 180.0), pressed.angle);
+}
+
 std::vector<EdgeSpan> foldedAway(const Pattern& pattern, const Edge& edge) {
     if (edge.seam) return {};
     const Vec2 a = pattern.vertices[edge.start].position, b = pattern.vertices[edge.end].position;

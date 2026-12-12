@@ -403,11 +403,19 @@ struct SetLineLength {
 // pleat deeper the further it is from the edge, and the ring goes further round by
 // the cloth they take, as much at either side. `depth` is measured on the edge.
 // Such pleats have no hip line, and the ring with them must stay open.
+// Every fold is pressed as a Crease presses a line: turned `angle` degrees at the
+// pleated edge (180 is folded flat), kept as firmly as `hold` says, and `opens`
+// degrees less at the side across than at the edge, evenly between. Which way a
+// fold turns is the pleat's. Each fold is a line with a name, counted from the
+// edge's start, a box pleat as two pleats: a Crease on it presses that fold its
+// own way, whatever the layer says for the others.
 //
 //   doc.add(skirt, Pleats{.edge = front.top(), .count = 12, .depth = 3_cm});
 //   doc.add(skirt, Pleats{.edge = front.top(), .count = 12, .depth = 3_cm, .hipDown = 18_cm, .hipWidth = 50_cm});
 //   doc.add(skirt, Pleats{.edge = front.top(), .count = 6, .depth = 2_cm, .kind = Pleats::Kind::Box});
 //   doc.add(flared, Pleats{.edge = ring.inner(), .count = 12, .depth = 2_cm});
+//   OpRef<Pleats> soft = doc.add(skirt, Pleats{.edge = front.top(), .count = 12, .depth = 3_cm, .opens = 60_deg});
+//   doc.add(skirt, Crease{.line = soft.fold(3), .angle = 90_deg});  // the third pleat's visible fold, a right angle
 struct Pleats {
     enum class Kind : uint8_t { TowardsEnd, TowardsStart, Box, InvertedBox };
 
@@ -418,9 +426,15 @@ struct Pleats {
     Expr hipWidth = 0_cm;
     Expr stitchedDown = 0_cm;
     Kind kind = Kind::TowardsEnd;
+    Expr angle = 180_deg;
+    Expr hold = 1.0;
+    Expr opens = 0_deg;
 
     struct Names {
         OpId id;
+        // The fold that shows, and the inner fold, of pleat `pleat`: 1 is the first from the edge's start.
+        LineRef fold(uint16_t pleat) const { return {id, static_cast<uint16_t>(2 * pleat - 1)}; }
+        LineRef innerFold(uint16_t pleat) const { return {id, static_cast<uint16_t>(2 * pleat)}; }
     };
 };
 
@@ -430,8 +444,11 @@ struct Pleats {
 // 0 no fold. Positive turns the cloth towards the front of the panel, negative towards its back, whatever
 // way the panel lies. `hold` says how firmly it keeps that: 1 holds against the cloth's own weight and
 // the body, 0 lets the cloth bend as it does anywhere else, and between the cloth gives way as
-// much as that leaves. It changes no outline: the pattern is cut and sewn as it was. A line
+// much as that leaves. Turned less than 30 degrees it fades out, in how firmly it holds,
+// to no crease where it is not turned at all. It changes no outline: the pattern is cut and sewn as it was. A line
 // that a later cut takes away takes its crease with it; a second Crease on the same line replaces the first.
+// On a fold of a Pleats layer it replaces what that layer says for the fold: the pleat keeps the way
+// it turns, so only the angle's size counts, and it opens from the pleated edge to the side across.
 //
 //   OpRef<LineBetween> roll = doc.add(lapel, LineBetween{.from = lapel.topButton(), .to = lapel.neckPoint()});
 //   doc.add(lapel, Crease{.line = roll.line(), .angle = 160_deg});

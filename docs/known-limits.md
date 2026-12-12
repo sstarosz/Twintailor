@@ -458,7 +458,10 @@ What comes next is in the [roadmap](../ROADMAP.md).
 - Pleats in a file saved before Stitched down was a number are opened stitched down to their hip line,
   as they draped then.
 - An exported file has one normal for each particle: on a crease it faces out of the fold, so another
-  program shades the cloth round the fold, where the 3D view shows a sharp line.
+  program shades the cloth round the fold across the uneven triangles beside it, which can show as teeth
+  along a pressed fold, where the 3D view lights it in a narrow band of points of its own.
+- A crease is drawn round by the light alone: the cloth still turns along one line of particles, so the
+  fold's outline against the light is a corner, not a curve.
 - A pleated panel's particles are as far apart as any other panel's. A pleat shallower than that has
   no particle between its folds and folds badly: give the panel a smaller particle distance.
 - A pleated panel is arranged with its pleats folded all the way: as wide as its pleated edge from top
@@ -475,10 +478,23 @@ What comes next is in the [roadmap](../ROADMAP.md).
   two halves, as the Flared pleated skirt sample is.
 - A hem or a line shaped after pleats that fan out is not trued: worn, the hem of a ring cut on a slant
   after its pleats is not the line drawn.
-- Every fold of a pleat is pressed as hard, from the waist to the hem: how sharp a fold is, how far it
-  opens and how hard it holds cannot be set on the Pleats layer, for all folds or for one. A very full
-  fan (the Flared pleated skirt sample with `flare` at 120 degrees) stands out stiffly, as its pressed
-  folds hold it, and its layers cross here and there; so they do with pleats deeper than about 3 cm.
+- A very full fan (the Flared pleated skirt sample with `flare` at 120 degrees) stands out stiffly while
+  its folds are pressed flat all the way, and its layers cross here and there; so they do with pleats
+  deeper than about 3 cm. Opens on the Pleats layer lets the folds open towards the hem.
+- How a pleat's folds are pressed (Angle, Hold, Opens on the Pleats layer, or a Crease on one fold,
+  [decision 0094](decisions/0094-a-pleats-folds-are-lines-a-crease-can-take.md)):
+  - The seam on the pleated edge sews the pleats folded flat whatever the Angle is. An Angle much under
+    180 pulls against it: on the Flared pleated skirt sample 150 degrees is fine, at 120 the waist is
+    stretched (54 %) and layers cross, at 90 a seam stays a little open. Use Opens for folds that are
+    pressed at the waist and soft below: 60 degrees hangs clean, 120 with a few crossings, 180 restless.
+  - A Hold under 1 lets the layers of a pleat pass through each other: about 400 crossings on that
+    sample at 0.5 and under, against none at 1.
+  - A Crease on a fold cannot turn it the other way, and has no card on the table: its numbers are typed
+    in the Attribute Editor. The first click only makes the layer, with the numbers the fold had.
+  - A fold is named by its pleat's number from the edge's start. With fewer pleats a Crease on a pleat
+    that is gone shows a problem and does nothing; pleats are not renumbered to keep it.
+  - The line a fold is laid on has no name, and stitches are one number for all pleats of a layer.
+  - Pleats always start folded shut in 3D and open in the first moments, also ones not pressed at all.
 - A fanned skirt narrower at the hips than the body is not pushed out before it is sewn: the Flared
   pleated skirt sample with `flare` under about 40 degrees starts inside the hips, one side seam stays
   a little open and layers cross. Give it more flare.

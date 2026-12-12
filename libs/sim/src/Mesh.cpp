@@ -761,6 +761,7 @@ struct Creased {
     Result shapes;  // each pleat's lines creased in its place; a piece cut through a pleat has those that lie in it
     std::vector<StitchedDown> stitched;
     std::vector<Hanging> hanging;
+    std::vector<Hanging> folds;  // every stretch of a pleat's two folds: laid shut, whatever it is pressed to
     std::vector<Tuck> tucks;  // where each pleat meets the pleated edge and the side across
 };
 
@@ -779,12 +780,22 @@ Creased withPleatsAsCreases(Result shapes) {
         for (const Pleat& pleat : pattern.pleats) {
             const PleatLines lines = linesOf(pleat);
             const std::optional<PanelId> linePanel = lines.inPanel[0] ? lineOf(result.panel, pleat) : std::nullopt;
-            const auto creased = [&](Vec2 from, Vec2 to, double angle, double hold) {
+            // A stretch of a line, the cloth turned `fromAngle` at one end and `toAngle` at the other.
+            const auto creased = [&](Vec2 from, Vec2 to, double fromAngle, double toAngle, double hold) {
                 if (length(to - from) < 1e-6) return;  // no hip line: it lies on the pleated edge
                 InternalLine line;
                 line.start = from, line.end = to;
-                line.fold = Fold{.angle = angle, .hold = hold, .opens = 0.0};
+                // A crease's angle is said at its upper end: whichever end that is, the stretch turns as asked.
+                // The way it turns is kept by an end that is not turned at all, too.
+                const double way = fromAngle != 0.0 ? fromAngle : toAngle;
+                const double atFrom = std::copysign(std::abs(fromAngle), way), atTo = std::copysign(std::abs(toAngle), way);
+                line.fold = Fold{.angle = atFrom, .hold = hold, .opens = std::abs(atFrom) - std::abs(atTo)};
+                if (std::abs(foldAngleAt(line, to) - toAngle) > 1e-9) line.fold = Fold{.angle = atTo, .hold = hold, .opens = std::abs(atTo) - std::abs(atFrom)};
                 pattern.lines.push_back(line);
+            };
+            const auto pressed = [&](std::size_t fold, Vec2 from, Vec2 to) {
+                creased(from, to, foldAngleAt(pleat, fold, from), foldAngleAt(pleat, fold, to), pleat.pressed[fold].hold);
+                made.folds.push_back({result.panel, {from, to}});
             };
             if (linePanel)
                 for (const std::size_t end : {std::size_t{0}, std::size_t{2}}) made.tucks.push_back({result.panel, *linePanel, lines.fold[end], lines.inner[end], lines.laidOn[end]});
@@ -792,25 +803,25 @@ Creased withPleatsAsCreases(Result shapes) {
             const bool whole = lines.inPanel[0] && lines.inPanel[2];
             const bool hip = length(lines.fold[1] - lines.fold[0]) > 1e-6;
             const std::vector<PleatStitches> stitches = stitchesOf(pleat);
-            const std::array<std::pair<const std::array<Vec2, 3>*, double>, 2> folds{{{&lines.fold, -180.0}, {&lines.inner, 180.0}}};
+            const std::array<const std::array<Vec2, 3>*, 2> folds{&lines.fold, &lines.inner};
             for (std::size_t k = 0; k < folds.size(); ++k) {
                 if (!lines.inPanel[k]) continue;
-                const std::array<Vec2, 3>& line = *folds[k].first;
+                const std::array<Vec2, 3>& line = *folds[k];
                 for (const std::size_t piece : {std::size_t{0}, std::size_t{1}}) {
                     const Vec2 from = line[piece], to = line[piece + 1];
                     // The visible fold has a particle where its stitches end, as the line it is laid on has.
                     std::optional<Vec2> ends;
                     for (const PleatStitches& stretch : stitches)
                         if (k == 0 && length(to - from) > 1e-6 && length(stretch.fold[0] - from) < 1e-9 && length(to - stretch.fold[1]) > 1e-6) ends = stretch.fold[1];
-                    if (ends) creased(from, *ends, folds[k].second, 1.0), creased(*ends, to, folds[k].second, 1.0);
-                    else creased(from, to, folds[k].second, 1.0);
+                    if (ends) pressed(k, from, *ends), pressed(k, *ends, to);
+                    else pressed(k, from, to);
                     // One piece says where the line is: the arrangement folds the panel along the whole line it lies on.
                     if (piece == 1 && whole && (hip || ends)) made.hanging.push_back({result.panel, {ends ? *ends : from, to}});
                 }
             }
             for (const PleatStitches& stretch : stitches) {
                 // The line the fold is laid on turns nothing: it is there for the particles the fold is sewn to.
-                if (lines.inPanel[2]) creased(stretch.laidOn[0], stretch.laidOn[1], 0.0, 0.0);
+                if (lines.inPanel[2]) creased(stretch.laidOn[0], stretch.laidOn[1], 0.0, 0.0, 0.0);
                 if (linePanel) made.stitched.push_back({result.panel, *linePanel, stretch.fold, stretch.laidOn});
             }
         }
@@ -948,6 +959,21 @@ ClothMesh meshOf(const Document& doc, const Result& shapes, MeshSettings setting
         if (found == cloth.panels.end()) continue;
         for (CreaseLine& crease : found->creases)
             if (length(crease.start - hanging.line[0]) < 1e-6 && length(crease.end - hanging.line[1]) < 1e-6) crease.across = true;
+    }
+    for (const Hanging& fold : creased.folds) {
+        const auto found = std::ranges::find(cloth.panels, fold.panel, &PanelMesh::panel);
+        if (found == cloth.panels.end()) continue;
+        const Pattern& pattern = creased.shapes[fold.panel];
+        const auto onTheOutline = [&](Vec2 at) {
+            const std::optional<OutlinePoint> on = nearestOnOutline(pattern, at);
+            return on && length(on->position - at) < 1e-5;
+        };
+        for (CreaseLine& crease : found->creases)
+            if (length(crease.start - fold.line[0]) < 1e-6 && length(crease.end - fold.line[1]) < 1e-6) {
+                crease.laidShut = true;
+                // One that holds nothing is laid folded all the same.
+                crease.across = crease.across || (onTheOutline(crease.start) && onTheOutline(crease.end));
+            }
     }
     // Two pieces of a panel are one cloth where a seam that is on sews them to each other.
     const auto sewnTogether = [&](PanelId a, PanelId b) {

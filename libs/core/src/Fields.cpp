@@ -96,6 +96,9 @@ template <class Visit> std::string_view describe(Pleats& op, Visit visit) {
     visit("Hip line down", op.hipDown, Limits::between(0.0, 1000.0), Unit::Length);
     visit("Hip line width", op.hipWidth, Limits::between(0.0, 10000.0), Unit::Length);
     visit("Stitched down", op.stitchedDown, Limits::between(0.0, 1000.0), Unit::Length);
+    visit("Angle", op.angle, Limits::between(0.0, 180.0), Unit::Angle);
+    visit("Hold", op.hold, Limits::between(0.0, 1.0), Unit::Fraction);
+    visit("Opens", op.opens, Limits::between(-180.0, 180.0), Unit::Angle);
     return "Pleats";
 }
 
@@ -302,7 +305,8 @@ std::string nameOf(const Reference& reference, const Document& doc) {
     }
     if (const LineRef* line = std::get_if<LineRef>(&reference)) {
         if (!doc.contains(line->op)) return missing(line->op);
-        return std::format("line of {}", layerName(line->op, doc));
+        if (line->fold == 0) return std::format("line of {}", layerName(line->op, doc));
+        return std::format("{} of pleat {} of {}", line->fold % 2 == 1 ? "fold" : "inner fold", (line->fold + 1) / 2, layerName(line->op, doc));
     }
     const PanelId panel = std::get<PanelId>(reference);
     if (!doc.contains(panel)) return panel == PanelId{} ? "nothing chosen" : "a panel that was removed";

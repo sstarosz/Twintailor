@@ -544,12 +544,13 @@ Document flaredPleatedSkirt() {
     const Param pleats = doc.add(Parameter{.name = "pleats", .value = 12, .unit = Unit::None});
     const Param depth  = doc.add(Parameter{.name = "pleat_depth", .value = 2_cm});
     const Param stitchedDown = doc.add(Parameter{.name = "stitched_down", .value = 0_cm});
+    const Param foldOpens = doc.add(Parameter{.name = "fold_opens", .value = 0_deg, .unit = Unit::Angle});
 
     const PanelId band = doc.add(Panel{.name = "waistband"});
     const OpRef<Rect> bandRect = doc.add(band, Rect{.width = waist, .height = 4_cm});
     const PanelId front = doc.add(Panel{.name = "skirt front"});
     const OpRef<RingSector> frontRing = doc.add(front, RingSector{.innerLength = waist / 2, .sweep = flare, .depth = length});
-    doc.add(front, Pleats{.edge = frontRing.inner(), .count = pleats, .depth = depth, .stitchedDown = stitchedDown});
+    doc.add(front, Pleats{.edge = frontRing.inner(), .count = pleats, .depth = depth, .stitchedDown = stitchedDown, .opens = foldOpens});
     const PanelCopy back = doc.copy(front, Panel{.name = "skirt back"});
     const OpRef<RingSector> backRing = back[frontRing];
 

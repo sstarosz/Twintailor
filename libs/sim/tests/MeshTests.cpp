@@ -476,6 +476,38 @@ TEST_CASE("a pleat with no hip line is two creases to the cloth, folded right ba
     EXPECT((std::ranges::none_of(cloth.stitches, [](const Stitch& stitch) { return stitch.seam == SeamId{}; })), "with no hip line nothing stitches a pleat down: every stitch is the seam's");
 }
 
+TEST_CASE("a pleat's creases turn and hold the cloth as its Pleats layer says, a fold with a Crease of its own as that says, and all of them are laid shut")
+{
+    Document doc;
+    const PanelId panel = doc.add(Panel{.name = "skirt"});
+    const OpRef<Rect> rect = doc.add(panel, Rect{.width = 24_cm, .height = 20_cm});
+    const OpRef<Pleats> pleats = doc.add(panel, Pleats{.edge = rect.top(), .count = 2, .depth = 3_cm, .angle = 150_deg, .hold = 0.5, .opens = 60_deg});
+    doc.add(panel, Crease{.line = pleats.fold(2), .angle = 90_deg});
+    const Result shapes = evaluate(doc);
+    REQUIRE(shapes.ok());
+    const ClothMesh cloth = meshOf(doc, shapes, {.particleDistance = 1_cm});
+    const PanelMesh& mesh = *cloth.find(panel);
+    REQUIRE(mesh.problem.empty());
+    REQUIRE(mesh.creases.size() == 4);
+    const double own = linesOf(shapes[panel].pleats[1]).fold[0].x;
+    for (const CreaseLine& crease : mesh.creases) {
+        // Each runs between the pleated edge, at y 20, and the side across.
+        const double atEdge = crease.start.y > crease.end.y ? crease.angle : crease.endAngle, across = crease.start.y > crease.end.y ? crease.endAngle : crease.angle;
+        if (std::abs(crease.start.x - own) < 1e-6) {
+            EXPECT((std::abs(atEdge + 90.0) < 1e-9 && std::abs(across + 90.0) < 1e-9 && crease.hold == 1.0), "the fold with a Crease of its own is a right angle all the way, held firmly");
+        } else {
+            EXPECT((std::abs(std::abs(atEdge) - 150.0) < 1e-9 && std::abs(std::abs(across) - 90.0) < 1e-9 && crease.hold == 0.5), "the others turn 150 degrees at the pleated edge and 60 less at the side across, held half as firmly");
+        }
+        EXPECT((crease.laidShut && crease.across), "each is laid shut, folded right back, whatever it is pressed to");
+    }
+
+    doc.set(pleats, &Pleats::hold, Expr(0.0));
+    doc.set(pleats, &Pleats::angle, Expr(0.0));
+    doc.set(pleats, &Pleats::opens, Expr(0.0));
+    const ClothMesh loose = meshOf(doc, evaluate(doc), {.particleDistance = 1_cm});
+    EXPECT((std::ranges::all_of(loose.find(panel)->creases, [](const CreaseLine& crease) { return crease.laidShut && crease.across; })), "folds that are not pressed at all are laid shut too");
+}
+
 TEST_CASE("a pleat with a hip line that is not stitched is two creases bent at the hip line and nothing else: no stitch holds it")
 {
     Document doc;

@@ -21,7 +21,7 @@ Vec2 onTable(const Panel& panel, Vec2 own);
 
 // A position for each of the mesh's points: the panel flat about its anchor, folded along the creases
 // that run across it, bent by the wrap, rolled, tilted, turned and put at the arrangement's place.
-std::vector<Vec3> arrangedPanel(const Arrangement& in, const PanelMesh& flat);
+std::vector<Vec3> arrangedPanel(const Arrangement& in, const PanelMesh& given);
 
 // Creases that fan out: the lines a panel is laid folded along all run through one point outside the
 // cloth, the `apex`, as the folds of pleats on a ring run through its centre. `middle` is the angle about

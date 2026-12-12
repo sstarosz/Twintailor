@@ -352,6 +352,29 @@ TEST_CASE("a panel pleated with no hip line is laid with its pleats folded right
 }
 
 // #322
+TEST_CASE("pleats pressed to any angle, hold and opening are laid as pleats folded flat are: shut, as they are sewn at their edge")
+{
+    const auto placedWith = [](Expr angle, Expr hold, Expr opens) {
+        Document doc;
+        const PanelId panel = doc.add(Panel{.name = "skirt", .at = {30, 50}});
+        const OpRef<Rect> rect = doc.add(panel, Rect{.width = 24_cm, .height = 20_cm});
+        doc.add(panel, Pleats{.edge = rect.top(), .count = 2, .depth = 3_cm, .angle = angle, .hold = hold, .opens = opens});
+        const ClothMesh cloth = meshOf(doc, evaluate(doc), {.particleDistance = 1_cm});
+        return arranged(doc, cloth)[0];
+    };
+    const std::vector<Vec3> flat = placedWith(180_deg, 1.0, 0_deg);
+    const auto same = [&](const std::vector<Vec3>& other) {
+        if (other.size() != flat.size()) return false;
+        for (std::size_t i = 0; i < flat.size(); ++i)
+            if (length(other[i] - flat[i]) > 1e-9) return false;
+        return true;
+    };
+    EXPECT(same(placedWith(180_deg, 1.0, 120_deg)), "pleats that open towards the hem start shut");
+    EXPECT(same(placedWith(120_deg, 1.0, 0_deg)), "pleats pressed to 120 degrees start shut");
+    EXPECT(same(placedWith(180_deg, 0.0, 0_deg)), "pleats that hold nothing start shut");
+    EXPECT(same(placedWith(0_deg, 1.0, 0_deg)), "and pleats not pressed at all, each fold the way its pleat turns it");
+}
+
 TEST_CASE("a pleated piece of a ring is laid folded along its radii, also when it goes more than half way round: as far round its centre as the ring was before its pleats")
 {
     // 90 degrees of a ring, and 12 pleats 2 cm deep at a waist of 36 cm: 210 degrees of cloth.

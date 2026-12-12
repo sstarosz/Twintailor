@@ -40,7 +40,7 @@ const auto toolInfo = std::to_array<ToolInfo>({
     {Tool::Length, Icon::Lengths, theme::text, "Length", "", "Click an edge or a line, then type its length: a waist and an ankle can differ, and so can a knee."},
     {Tool::Mirror, Icon::Mirror, theme::symmetry, "Mirror", "M", "Click a straight edge."},
     {Tool::Pleats, Icon::Pleats, theme::text, "Pleats", "", "Click a straight edge, or the inner edge of a ring: pleats are spread evenly along it, to the side across; on a ring they fan out. Then type how many and how deep, and choose which way they turn."},
-    {Tool::Crease, Icon::Crease, theme::text, "Crease", "", "Click an internal line: the cloth folds along it, flat towards the front. Click it again to fold the other way. Its angle and hold are in its Crease layer."},
+    {Tool::Crease, Icon::Crease, theme::text, "Crease", "", "Click an internal line: the cloth folds along it, flat towards the front. Click it again to fold the other way. Its angle and hold are in its Crease layer. Click a fold of a pleat to give that one fold numbers of its own."},
     {Tool::Cut, Icon::Cut, theme::text, "Cut", "X", "Click the side to cut away."},
     {Tool::Split, Icon::Split, theme::text, "Split", "", "Click an internal line."},
     {Tool::Sew, Icon::Sew, theme::seam, "Sew", "S", "Click an edge near the end where it starts, then the edge to sew it to: it runs the way that sews the two straight, and start meets start."},

@@ -3,7 +3,8 @@
 // many pleats and how deep, each a number with its unit, and which way they turn: an
 // arrow for knife pleats laid each way along the edge as the screen shows it, and box
 // pleats. Under them, for a skirt, how far down the hip line is and how wide the panel
-// is there: 0 cm down is none. Enter or apply keeps them; Escape or cancel takes the pleats back, and a
+// is there: 0 cm down is none; how far down they are stitched; and how every fold is pressed: its angle
+// at the edge, how firmly it is held, and how far it opens towards the other side. Enter or apply keeps them; Escape or cancel takes the pleats back, and a
 // click elsewhere keeps them. A number or a kind that cannot be used is said on a line
 // under it, and Enter waits until there is none.
 // The numbers are ValueFields, as in the Attribute Editor: type them, or press on one
@@ -44,6 +45,9 @@ public:
         QString hipDown;
         QString hipWidth;
         QString stitchedDown;
+        QString angle;
+        QString hold;
+        QString opens;
         Pleats::Kind kind{};
         QString towardsEnd = "→";
         QString towardsStart = "←";
@@ -73,6 +77,9 @@ public:
     ValueField* hipWidthField() const { return hipWidth_; }
     QToolButton* kindButton(Pleats::Kind kind) const { return kinds_[static_cast<std::size_t>(kind)]; }
     ValueField* stitchedDownField() const { return stitchedDown_; }
+    ValueField* angleField() const { return angle_; }
+    ValueField* holdField() const { return hold_; }
+    ValueField* opensField() const { return opens_; }
     bool eventFilter(QObject* watched, QEvent* event) override;
 
 signals:
@@ -94,6 +101,9 @@ private:
     ValueField* hipWidth_ = nullptr;
     std::array<QToolButton*, 4> kinds_{};  // in Pleats::Kind's order
     ValueField* stitchedDown_ = nullptr;
+    ValueField* angle_ = nullptr;
+    ValueField* hold_ = nullptr;
+    ValueField* opens_ = nullptr;
     QToolButton* apply_ = nullptr;
     QToolButton* cancel_ = nullptr;
     QLabel* problem_ = nullptr;

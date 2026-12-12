@@ -186,7 +186,8 @@ void write(std::string& out, const Reference& reference) {
         add(out, " c {} {}", corner->op.value, corner->role);
         writeVia(out, corner->via);
     } else if (const LineRef* line = std::get_if<LineRef>(&reference)) {
-        add(out, " l {}", line->op.value);
+        if (line->fold == 0) add(out, " l {}", line->op.value);
+        else add(out, " f {} {}", line->op.value, line->fold);
     } else {
         add(out, " P {}", std::get<PanelId>(reference).value);
     }
@@ -435,6 +436,11 @@ Reference readReference(Words& words) {
         return CornerRef{OpId{target}, static_cast<uint16_t>(role), std::move(via)};
     }
     if (kind == "l") return LineRef{OpId{target}};
+    if (kind == "f") {
+        const long long fold = words.whole();
+        if (fold < 1 || fold > 65535) throw Problem{"a reference is out of range"};
+        return LineRef{OpId{target}, static_cast<uint16_t>(fold)};
+    }
     if (kind == "P") return PanelId{target};
     throw Problem{std::format("\"{}\" is not a kind of reference", kind)};
 }
@@ -652,12 +658,14 @@ private:
         // A crease saved without its opening opens by nothing.
         const bool creaseWithoutOpening = std::holds_alternative<Crease>(*data) && formulas + 1 == fields(*data).size();
         // Pleats saved without how far down they are stitched were stitched down to the hip line.
-        const bool pleatsWithoutStitching = std::holds_alternative<Pleats>(*data) && formulas + 1 == fields(*data).size();
+        const bool pleatsWithoutStitching = std::holds_alternative<Pleats>(*data) && formulas == 4;
+        // Pleats saved without how their folds are pressed were folded flat and held, all the way.
+        const bool pleatsPressedFlat = std::holds_alternative<Pleats>(*data) && formulas == 5;
         // A point saved without an offset is on its edge.
         const bool pointWithoutOffset = std::holds_alternative<AddPoint>(*data) && formulas + 2 == fields(*data).size();
         // A dart saved without how far in it is from its edge is on the edge.
         const bool dartOnItsEdge = std::holds_alternative<Dart>(*data) && formulas + 3 == fields(*data).size();
-        if (formulas != fields(*data).size() && !creaseWithoutOpening && !pleatsWithoutStitching && !pointWithoutOffset && !dartOnItsEdge) throw Problem{std::format("a {} has a different number of values", type)};
+        if (formulas != fields(*data).size() && !creaseWithoutOpening && !pleatsWithoutStitching && !pleatsPressedFlat && !pointWithoutOffset && !dartOnItsEdge) throw Problem{std::format("a {} has a different number of values", type)};
         for (std::size_t i = 0; i < formulas; ++i) *fieldAt(*data, i) = readExpr(words);
         if (pleatsWithoutStitching) std::get<Pleats>(*data).stitchedDown = std::get<Pleats>(*data).hipDown;
         const std::size_t slots = words.count();

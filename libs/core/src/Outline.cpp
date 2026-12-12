@@ -977,11 +977,14 @@ Problem pleat(Pattern& pattern, std::size_t index, int count, double depth, doub
     }
     for (std::size_t k = 0; k < inserts.size(); ++k) {
         const auto before = static_cast<double>(k);  // pleats before this one, each hiding its cloth
+        const auto number = static_cast<uint16_t>(k + 1);
+        const OpRef<Pleats> names(layer);
         if (fan) {
             const double first = inserts[k].at + 2.0 * depth * before, last = first + 2.0 * depth, hem = fan->radius + across[k];
             Pleat pleat{onTheFan(first, fan->radius), onTheFan(last, fan->radius), onTheFan(first, fan->radius), onTheFan(last, fan->radius), onTheFan(first, hem), onTheFan(last, hem),
                         onTheFan((first + last) / 2.0, hem), inserts[k].foldAtStart, layer};
             pleat.centre = fan->center;
+            pleat.folds = {names.fold(number), names.innerFold(number)};
             pattern.pleats.push_back(pleat);
             continue;
         }
@@ -992,6 +995,7 @@ Problem pleat(Pattern& pattern, std::size_t index, int count, double depth, doub
         const double below = across[k] - (hip ? hipDown : 0.0);  // from the hip line to the side across
         pattern.pleats.push_back({from, to, hipFrom, hipTo, hipFrom + inward * below, hipTo + inward * below,
                                   (hipFrom + hipTo) * 0.5 + inward * below, inserts[k].foldAtStart, layer});
+        pattern.pleats.back().folds = {names.fold(number), names.innerFold(number)};
     }
     return std::nullopt;
 }

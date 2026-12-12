@@ -108,6 +108,10 @@ std::vector<HipLine> hipLinesOf(const Pattern& pattern);
 // degrees less at its lower, evenly between, and never more than 180 nor less than 0. Zero for a
 // line with no fold.
 double foldAngleAt(const InternalLine& line, Vec2 point);
+// The same for a pleat's visible fold (`fold` 0) or its inner fold (1), as Pleat::pressed says:
+// its angle at the pleated edge, `opens` degrees less where the fold ends at the side across,
+// evenly along the fold between.
+double foldAngleAt(const Pleat& pleat, std::size_t fold, Vec2 point);
 
 // A stretch of an edge, as fractions of its length: 0 its start, 1 its end.
 struct EdgeSpan {

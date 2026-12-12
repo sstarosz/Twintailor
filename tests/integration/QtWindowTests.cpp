@@ -7885,6 +7885,64 @@ TEST_CASE("the Pleats tool pleats the edge clicked; its card on the table sets t
 }
 
 // #100
+TEST_CASE("the Pleats card sets how every fold is pressed; the Crease tool on one fold of a pleat gives that fold a crease of its own, drawn with its angle", "[qt]")
+{
+    Window w;
+    Document doc;
+    const PanelId front = doc.add(Panel{.name = "front"});
+    const OpRef<Rect> rect = doc.add(front, Rect{.width = 33_cm, .height = 45_cm});
+    w.window.open(std::move(doc), "folds");
+    w.window.tick();
+    TableView* table = w.window.table();
+    PleatsCard& card = *table->pleatsCard();
+    const auto shape = [&]() -> const Pattern& { return w.window.session().editor().shapes()[front]; };
+    const auto creases = [&] {
+        std::size_t n = 0;
+        for (const OpId op : w.doc().operations(front)) n += std::holds_alternative<Crease>(w.doc().get(op));
+        return n;
+    };
+    const auto angleText = [](double degrees) { return QString::fromStdString(formatValue(degrees, Unit::Angle)); };
+
+    w.window.shelf()->action(Tool::Pleats)->trigger();
+    click(table, table->toScreen({16.5, 45}));
+    settle(w);
+    REQUIRE(card.what().has_value());
+    const OpRef<Pleats> pleats = card.what()->layer;
+    EXPECT((card.angleField()->text() == angleText(180.0) && card.holdField()->text() == QString::fromStdString(formatValue(1.0, Unit::Fraction)) && card.opensField()->text() == angleText(0.0)),
+           "the card's Folds row says how every fold is pressed: folded flat, held, not opening");
+    card.opensField()->setText(angleText(60.0));
+    card.angleField()->setText(angleText(170.0));
+    card.holdField()->setText(QString::fromStdString(formatValue(0.9, Unit::Fraction)));
+    EXPECT((asNumber(w.doc().get(pleats).opens) == 60.0 && asNumber(w.doc().get(pleats).angle) == 170.0 && asNumber(w.doc().get(pleats).hold) == 0.9 && card.problem().isEmpty()),
+           "an angle, a hold and an opening typed there are the layer's");
+    EXPECT((std::ranges::all_of(shape().pleats, [](const Pleat& pleat) { return pleat.pressed[0] == Fold{-170.0, 0.9, 60.0} && pleat.pressed[1] == Fold{170.0, 0.9, 60.0}; })), "and press every fold");
+    card.angleField()->setText(angleText(200.0));
+    EXPECT(!card.problem().isEmpty(), "an angle past flat is said on the card");
+    card.angleField()->setText(angleText(180.0));
+    QKeyEvent enter(QEvent::KeyPress, Qt::Key_Return, Qt::NoModifier);
+    QApplication::sendEvent(card.countField(), &enter);
+    REQUIRE(!card.isVisible());
+
+    // The second pleat's fold, half way down.
+    REQUIRE(shape().pleats.size() >= 2);
+    const PleatLines lines = linesOf(shape().pleats[1]);
+    const QPointF onFold = table->toScreen(w.doc().get(front).at + (lines.fold[0] + lines.fold[2]) * 0.5);
+    const QImage before = table->grab().toImage();
+    w.window.shelf()->action(Tool::Crease)->trigger();
+    click(table, onFold);
+    settle(w);
+    REQUIRE(creases() == 1);
+    const Crease& own = std::get<Crease>(w.doc().get(w.doc().operations(front).back()));
+    EXPECT((own.line == pleats.fold(2) && asNumber(own.angle) == 180.0 && asNumber(own.opens) == 60.0), "a click on a pleat's fold with the Crease tool gives that fold a Crease layer, with the numbers it had");
+    EXPECT((shape().pleats[1].creased[0] && !shape().pleats[1].creased[1] && !shape().pleats[0].creased[0]), "that fold alone");
+    EXPECT((table->grab().toImage() != before), "and the table draws it apart from the others");
+    click(table, onFold);
+    settle(w);
+    EXPECT((creases() == 1), "a second click adds nothing: the fold's numbers are in its layer");
+    w.window.shelf()->undo()->trigger();
+    EXPECT((creases() == 0 && !shape().pleats[1].creased[0]), "undo takes the crease away, and the fold is the Pleats layer's again");
+}
+
 // #322
 TEST_CASE("the Pleats tool pleats the inner edge of a ring clicked: the pleats fan out, and the card's hip line cannot be typed", "[qt]")
 {

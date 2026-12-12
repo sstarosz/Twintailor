@@ -332,7 +332,23 @@ length. With no edge selected, Measure is the tape for the body (above).
   The Flared pleated skirt sample (File > Samples) is made this way: a front and a back, each a ring
   sector half the `waist` long with `pleats` (12) pleats `pleat_depth` (2 cm) deep, sewn at the sides
   and to one waistband. `flare` (60 degrees) is each half's sweep before the pleats, `skirt_length`
-  its length, and `stitched_down` how far the pleats are sewn shut from the waist.
+  its length, and `stitched_down` how far the pleats are sewn shut from the waist. `fold_opens` opens
+  every fold towards the hem (try 60 degrees).
+  **How the folds are pressed.** The card's last row, Folds, has what a Crease has, for every fold of
+  the layer: how far the cloth is **folded** at the pleated edge (180 degrees is flat, a pressed pleat),
+  how firmly it **holds**, and how far it **opens**: that many degrees less at the other side than at
+  the pleated edge. Pleats pressed at the waist and soft at the hem are 180 folded, opening 60. The same
+  three numbers are in the Pleats layer in the Attribute Editor, and can be formulas. For one fold,
+  take the Crease tool and click that fold on the table, the fold that shows or the inner one: it gets a
+  Crease layer of its own with the numbers it had, and what you type there (Angle, Hold, Opens) presses
+  that fold alone, whatever the Pleats layer says for the others. The table draws such a fold thicker,
+  with its angle by it. Switch the Crease layer off, or remove it, and the fold follows the Pleats layer
+  again. The pleat keeps the way its folds turn. A fold is known by its pleat's number, counted from the
+  edge's start: with fewer pleats, a crease on a pleat that is gone says so in its layer and waits until
+  the pleat is back. In 3D pleats always start folded shut and open as far as their numbers let them.
+  Where a fold is turned less than 30 degrees it fades out, and where it is not turned at all the cloth
+  is plain there: no line holds it. The 3D view draws no crease as a sharp line: the cloth is lit round
+  it, in a band 3 mm wide on each side, as far as the cloth is really folded there.
 - **Creases**: the Crease tool (Draft tab) takes an internal line, drawn with the Line tool: one click and the
   cloth is folded along it, flat onto itself towards the front of the panel; a second click on the same line
   folds it the other way, towards the back. On the table a crease is green, so that it is not taken for a plain
