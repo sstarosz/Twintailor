@@ -458,6 +458,64 @@ TEST_CASE("a line from one sewn side to another divides each of the seams: two p
     EXPECT((across.document().seams().size() == 2), "a point on the sewn side divides it; the side that is not sewn has no seam to divide");
 }
 
+TEST_CASE("moving an end of one line leaves another line on the same edge where it is")
+{
+    Box start;
+    Editor editor(start.doc);
+    const auto first = editor.run(AddLine{start.panel, EdgePoint{start.rect.top(), 0.5}, EdgePoint{start.rect.bottom(), 0.5}});
+    REQUIRE(first.has_value());
+    const CornerRef firstEnd = std::get<LineBetween>(editor.document().get(first->line.id)).from;
+    const EdgeRef beyond = OpRef<AddPoint>(firstEnd.op).after(start.rect.top());
+    // One line on each side of the first: an end on the part of the top before its end, and one on the part after.
+    const auto before = editor.run(AddLine{start.panel, EdgePoint{start.rect.top(), 0.6}, Vec2{4.0, 5.0}});
+    const auto after = editor.run(AddLine{start.panel, EdgePoint{beyond, 0.4}, Vec2{16.0, 5.0}});
+    REQUIRE((before.has_value() && after.has_value()));
+    const CornerRef endBefore = std::get<LineBetween>(editor.document().get(before->line.id)).from;
+    const CornerRef endAfter = std::get<LineBetween>(editor.document().get(after->line.id)).from;
+    const Vec2 wasBefore = editor.shapes()[start.panel].position(endBefore), wasAfter = editor.shapes()[start.panel].position(endAfter);
+    const Vec2 wasFirst = editor.shapes()[start.panel].position(firstEnd);
+
+    REQUIRE(editor.run(SetField{OperationField{firstEnd.op, FieldId{0}}, Expr(8.5_cm)}));
+    const Pattern& shape = editor.shapes()[start.panel];
+    EXPECT((length(shape.position(firstEnd) - wasFirst) > 1.0), "the first line's end is moved along the edge");
+    EXPECT((length(shape.position(endBefore) - wasBefore) < 1e-9), "the end of the line before it stays where it is");
+    EXPECT((length(shape.position(endAfter) - wasAfter) < 1e-9), "the end of the line after it stays where it is");
+}
+
+TEST_CASE("a line with both ends on one edge: moving one end leaves the other where it is")
+{
+    Box start;
+    Editor editor(start.doc);
+    const auto line = editor.run(AddLine{start.panel, EdgePoint{start.rect.top(), 0.2}, EdgePoint{start.rect.top(), 0.7}});
+    REQUIRE(line.has_value());
+    const LineBetween drawn = std::get<LineBetween>(editor.document().get(line->line.id));
+    const Vec2 wasFrom = editor.shapes()[start.panel].position(drawn.from), wasTo = editor.shapes()[start.panel].position(drawn.to);
+    EXPECT_NEAR(length(wasFrom - wasTo), 10.0, "the ends are 10 cm apart, as drawn");
+
+    REQUIRE(editor.run(SetField{OperationField{drawn.to.op, FieldId{0}}, Expr(3.0_cm)}));
+    EXPECT((length(editor.shapes()[start.panel].position(drawn.to) - wasTo) > 1.0), "the further end is moved");
+    EXPECT((length(editor.shapes()[start.panel].position(drawn.from) - wasFrom) < 1e-9), "the nearer end stays where it is");
+    REQUIRE(editor.run(SetField{OperationField{drawn.from.op, FieldId{0}}, Expr(2.0_cm)}));
+    EXPECT((length(editor.shapes()[start.panel].position(drawn.from) - wasFrom) > 1.0), "the nearer end is moved");
+    EXPECT_NEAR(length(editor.shapes()[start.panel].position(drawn.from) - editor.shapes()[start.panel].position(drawn.to)), 15.0, "and the further stays: 15 cm apart");
+}
+
+TEST_CASE("a point beside another on one edge stays where it is when the other is moved")
+{
+    Box start;
+    Editor editor(start.doc);
+    const auto first = editor.run(AddCorner{start.panel, {start.rect.top(), 0.5}});
+    REQUIRE(first.has_value());
+    // 2 cm beyond the first point: nearer to it than to the corner of the box.
+    const auto second = editor.run(AddCorner{start.panel, {OpRef<AddPoint>(first->corner.op).after(start.rect.top()), 0.2}});
+    REQUIRE(second.has_value());
+    const Vec2 was = editor.shapes()[start.panel].position(second->corner);
+    EXPECT((*asNumber(std::get<AddPoint>(editor.document().get(second->corner.op)).at.along) == 8.0), "it is kept as 8 cm from the corner of the box");
+
+    REQUIRE(editor.run(SetField{OperationField{first->corner.op, FieldId{0}}, Expr(7.0_cm)}));
+    EXPECT((length(editor.shapes()[start.panel].position(second->corner) - was) < 1e-9), "the second point stays where it is");
+}
+
 // #304
 TEST_CASE("folding along a line makes a crease of 180 degrees; folding again turns it the other way, with its angle kept")
 {

@@ -239,9 +239,11 @@ What comes next is in the [roadmap](../ROADMAP.md).
   a Scale, a Set length, a cut, pleats or a mirror in place, and where another point was put later
   on an edge this point ends and is not dragged with it, it adds an Adjust point, as a drag of any
   other corner does; the
-  card's **Moved** does not show that Adjust point. Typing a point's numbers on its card does move
-  the points put later on the edges it ends: they are measured along those edges. A point a Line's end made, and one in a
-  file saved before, are a share of the edge until their measure is changed.
+  card's **Moved** does not show that Adjust point. A point, or a line's end, put beside another point on
+  one edge is measured from the corner on its other side, so that it stays where it is when the first is moved.
+  Put between two such points it is measured from the nearer one, and moves with it. A point cannot
+  be moved past another on its edge: the layer of the one behind then says that it is past the edge, until either
+  is moved back. A point in a file saved before is a share of its edge until its measure is changed.
 - A corner on the line a panel is mirrored across moves only along it, by a drag or by a typed
   number, while the mirror is applied last. Any other corner of the panel does not cross the line,
   which goes on past the mirrored edge both ways: a drag stops 0.1 cm before it, and a typed number
@@ -413,7 +415,10 @@ What comes next is in the [roadmap](../ROADMAP.md).
 - After a split of a pleated panel the two cut edges are sewn back by hand with the Sew tool
   ([decision 0067](decisions/0067-a-split-through-pleats-leaves-them-to-both-pieces.md)). A seam follows
   a whole edge across a split. A seam over an edge that the Point or Line tool puts a point on is divided
-  there into two seams ([decision 0068](decisions/0068-a-point-on-a-sewn-edge-divides-its-seam.md)); one
+  there into two seams ([decision 0068](decisions/0068-a-point-on-a-sewn-edge-divides-its-seam.md)). The
+  other panel's side is divided at the same length once, when the point is put: it does not follow when the
+  point is moved afterwards, so the two seams are then sewn uneven, and the ends of two lines that meet across
+  a seam are not held together. A seam
   over an edge that a point divides by other means (a sample written in code) sews only the part before the
   point. A line from one side of a seam to the other divides it once, and a cut then leaves the seam over
   the cloth it took away "Broken" until it is deleted
