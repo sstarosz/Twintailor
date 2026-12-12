@@ -843,7 +843,7 @@ void AttributeEditor::rebuildSeams(const Document& doc, const Result& shapes, st
     // The words each card shows; the cards are made again only when they change.
     struct Shown {
         SeamId id;
-        QString partner, lengths, gathered, about, fold;
+        QString partner, lengths, gathered, about, fold, opens, hold;
         bool broken, reversed, on;
         bool waits = false;   // its edges are those of a layer that is switched off: it sews again with the layer
         bool uneven = false;  // the edges differ in length: one side is gathered
@@ -863,6 +863,8 @@ void AttributeEditor::rebuildSeams(const Document& doc, const Result& shapes, st
                                                                  : panelsOf(there),
                   .about = sideName(here) + "\nsewn to " + sideName(there),
                   .fold = QString::fromStdString(formatValue(seam.fold, Unit::Angle)),
+                  .opens = QString::fromStdString(formatValue(seam.opens, Unit::Angle)),
+                  .hold = QString::fromStdString(formatValue(seam.hold, Unit::None)),
                   .broken = sewn && !sewn->sewn(),
                   .reversed = seam.a.front().forwards == seam.b.front().forwards,
                   .on = seam.on};
@@ -899,10 +901,14 @@ void AttributeEditor::rebuildSeams(const Document& doc, const Result& shapes, st
     if (signature == shownSeams_) {
         for (std::size_t i = 0; i < rows.size() && i < seamCards_.size(); ++i) {
             if (seamCards_[i].lengths->text() != rows[i].lengths) seamCards_[i].lengths->setText(rows[i].lengths);
-            if (seamCards_[i].folds != rows[i].fold) {
-                seamCards_[i].folds = rows[i].fold;
-                seamCards_[i].fold->setText(rows[i].fold);
-            }
+            const auto show = [](ValueField* field, QString& shown, const QString& now) {
+                if (shown == now) return;
+                shown = now;
+                field->setText(now);
+            };
+            show(seamCards_[i].fold, seamCards_[i].folds, rows[i].fold);
+            show(seamCards_[i].opens, seamCards_[i].opened, rows[i].opens);
+            show(seamCards_[i].hold, seamCards_[i].held, rows[i].hold);
             seamCards_[i].gathered = rows[i].gathered;
             seamCards_[i].about = rows[i].about;
         }
@@ -980,10 +986,34 @@ void AttributeEditor::rebuildSeams(const Document& doc, const Result& shapes, st
         connect(fold, &ValueField::typed, this, [this, id](const QString& text) { emit seamFoldTyped(id, text); });
         numbers->addWidget(fold);
         grid->addLayout(numbers, 1, 1);
+        // How the fold opens and is held, as a Crease's: under the fold, with what each is.
+        auto* opens = new ValueField(Unit::Angle, card);
+        opens->setObjectName("seamOpens");
+        opens->setText(row.opens);
+        opens->setFixedWidth(52);
+        opens->setToolTip("Opens: how many degrees less the cloth is turned at the seam's lower end than at its upper end.\n"
+                          "A fold of 180 that opens 180 is folded right back at the top and not at all at the hem, as a pleat that opens.");
+        connect(opens, &ValueField::typed, this, [this, id](const QString& text) { emit seamOpensTyped(id, text); });
+        auto* hold = new ValueField(Unit::None, card);
+        hold->setObjectName("seamHold");
+        hold->setText(row.hold);
+        hold->setFixedWidth(52);
+        hold->setToolTip("Hold: how firmly the seam keeps its fold. 1: firmly; 0: not at all, the cloth bends as it pleases.");
+        connect(hold, &ValueField::typed, this, [this, id](const QString& text) { emit seamHoldTyped(id, text); });
+        auto* pressing = new QHBoxLayout();
+        pressing->setSpacing(6);
+        pressing->addStretch(1);
+        for (const auto& [what, field] : {std::pair<const char*, ValueField*>{"opens", opens}, {"hold", hold}}) {
+            auto* label = new QLabel(what, card);
+            label->setStyleSheet(QString("color: %1;").arg(theme::quiet.name()));
+            pressing->addWidget(label);
+            pressing->addWidget(field);
+        }
+        grid->addLayout(pressing, 2, 0, 1, 5);  // across the card: under the partner's name it would make the card wider
         grid->setColumnStretch(1, 1);
         card->installEventFilter(this);
         seamRows_->addWidget(card);
-        seamCards_.push_back({.card = card, .lengths = lengths, .state = state, .fold = fold, .folds = row.fold, .gathered = row.gathered, .about = row.about, .open = {},
+        seamCards_.push_back({.card = card, .lengths = lengths, .state = state, .fold = fold, .opens = opens, .hold = hold, .folds = row.fold, .opened = row.opens, .held = row.hold, .gathered = row.gathered, .about = row.about, .open = {},
                               .broken = row.broken, .uneven = row.uneven, .off = !row.on});
     }
     sayOpenSeams();

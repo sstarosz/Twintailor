@@ -914,6 +914,16 @@ TEST_CASE("how far a seam folds the cloth is saved and read back, also for a sea
     std::string tooFar = text;
     tooFar.replace(tooFar.find("fold -135"), 9, "fold 270");
     EXPECT(std::holds_alternative<FileError>(fromText(tooFar)), "further than right back is refused");
+    EXPECT((text.find("opens") == std::string::npos && text.find("hold") == std::string::npos), "a fold that opens nothing and holds firmly writes no word for either");
+    sewn.opens = 120.0, sewn.hold = 0.25;
+    doc.set(plain, sewn);
+    const std::string opening = toText(doc);
+    const SavedScene again = scene(opening.c_str());
+    EXPECT((again.document.get(plain).opens == 120.0 && again.document.get(plain).hold == 0.25 && toText(again.document) == opening),
+           "how far the fold opens and how firmly it holds are read back, and written the same again");
+    std::string tooFirm = opening;
+    tooFirm.replace(tooFirm.find("hold 0.25"), 9, "hold 3");
+    EXPECT(std::holds_alternative<FileError>(fromText(tooFirm)), "a hold past 1 is refused");
 }
 
 TEST_CASE("a seam switched off is saved as off and read back; one without the word is on")

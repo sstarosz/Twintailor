@@ -465,7 +465,12 @@ length. With no edge selected, Measure is the tape for the body (above).
   the back, 0° (what a new seam has) leaves the seam to fold as the cloth pleases. It is for a seam that
   runs down a fold, as a split down a pleat's inner fold. The table marks a seam that folds as it marks a
   crease, over the seam's blue in the creases' green: dashes for a fold towards the front, dashes and dots
-  for one towards the back, with the angle by it.
+  for one towards the back, with the angle by it. Under it on the card are **opens** and **hold**, as a
+  Crease has them: opens is how many degrees less the cloth is turned at the seam's lower end than at its
+  upper end, and hold how firmly the fold is kept, from 0 to 1. A fold of -180° that opens 180° is folded
+  right back at the waist and not at all at the hem, as a pleat that opens is: use it on the side seams of
+  a pleated skirt whose pleats open, so that the seam hangs as one of the folds. Where the fold has opened
+  to nothing the cloth goes round at the seam as it does inside a panel.
 - **A seam switched off** with the button at the right of its card sews
   nothing: the cloth comes apart there when it plays, so you can see the drape
   without it, or sew a garment one seam at a time. It is kept: faded on the

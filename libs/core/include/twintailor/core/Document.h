@@ -145,6 +145,10 @@ struct Seam {
     // Degrees the cloth is turned at the seam, as a Crease turns it at its line: 180 is one side folded flat
     // onto the other, 0 no fold. Positive turns the two sides towards their fronts, negative towards their backs.
     double fold = 0.0;
+    // As a Crease's: degrees less the cloth is turned at the seam's lower end than `fold` says at its upper
+    // end, never past 0 (a fold that opens towards a hem), and how firmly the fold is kept, from 0 to 1.
+    double opens = 0.0;
+    double hold = 1.0;
 
     // One whole edge to another, as two pieces laid side by side meet: the start
     // of `a` to the end of `b`.

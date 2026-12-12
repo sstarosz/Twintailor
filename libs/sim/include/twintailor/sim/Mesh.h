@@ -117,9 +117,13 @@ struct Stitch {
     // Negative: that far in front of the cloth at A, as a pleat's fold that is stitched down lies on the
     // cloth under it, the pleat's two layers thick.
     double under = 0.0;
-    // Degrees the cloth is turned at its seam (Seam::fold), positive towards the front. 0: the seam folds as
-    // the cloth pleases.
+    // Degrees the cloth is turned at its seam here, positive towards the front: Seam::fold at the seam's
+    // upper end, Seam::opens less at its lower end. And how firmly that is kept: Seam::hold, less where the
+    // fold fades out (CreaseLine::fadesBelow). A seam with no fold turns nothing and holds all (0 and 1): it
+    // folds as the cloth pleases. A fold that has opened to nothing turns nothing and holds nothing (0 and
+    // 0): there the cloth resists folding across the seam as it does inside a panel.
     double fold = 0.0;
+    double hold = 1.0;
     // cm that the cloth at B lies in from the edge at A, under the cloth there, as a skirt's top lies inside
     // its waistband: the edge of a pleated piece laps under what it is sewn to. 0: edge to edge.
     double lap = 0.0;

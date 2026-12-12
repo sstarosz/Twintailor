@@ -5,6 +5,7 @@
 
 #include <cstddef>
 #include <expected>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -58,13 +59,16 @@ struct SwitchSeam {
     std::expected<Done, std::string> apply(Document& doc, const Result& before) const;
 };
 
-// How far a seam folds the cloth (Seam::fold), in degrees: 180 right back towards the front, -180 towards
-// the back, 0 not at all. Refused past a half turn.
+// How a seam folds the cloth, each number that is given: how far (Seam::fold), in degrees, 180 right back
+// towards the front, -180 towards the back, 0 not at all; how many degrees less at its lower end
+// (Seam::opens); and how firmly (Seam::hold), from 0 to 1. Refused past a half turn, or past 0 and 1.
 struct FoldSeam {
     static constexpr std::string_view logName = "FoldSeam";
 
     SeamId seam;
-    double degrees = 0.0;
+    std::optional<double> degrees{};
+    std::optional<double> opens{};
+    std::optional<double> hold{};
 
     using Done = Nothing;
     static constexpr ChangeRules rules() { return {}; }

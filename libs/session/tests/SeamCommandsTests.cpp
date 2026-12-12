@@ -115,7 +115,15 @@ TEST_CASE("how far a seam folds the cloth is set by a command, kept when the sea
     EXPECT((editor.document().get(seam).fold == 180.0), "a seam changed as a whole folds as it did");
     const auto refused = editor.run(FoldSeam{seam, 200.0});
     EXPECT((!refused && refused.error().find("-180 to 180") != std::string::npos && editor.document().get(seam).fold == 180.0), "200 degrees is refused, saying what fits");
-    EXPECT((editor.undo() && editor.undo() && editor.document().get(seam).fold == 0.0), "and undone");
+    REQUIRE(editor.run(FoldSeam{.seam = seam, .opens = 120.0}));
+    REQUIRE(editor.run(FoldSeam{.seam = seam, .hold = 0.5}));
+    const Seam opening = editor.document().get(seam);
+    EXPECT((opening.fold == 180.0 && opening.opens == 120.0 && opening.hold == 0.5), "how far it opens and how firmly it holds are set one by one, the others kept");
+    REQUIRE(editor.run(SetSeam{seam, editor.document().get(seam).turned()}));
+    EXPECT((editor.document().get(seam).opens == 120.0 && editor.document().get(seam).hold == 0.5), "a seam changed as a whole opens and holds as it did");
+    const auto tooFirm = editor.run(FoldSeam{.seam = seam, .hold = 1.5});
+    EXPECT((!tooFirm && tooFirm.error().find("0 to 1") != std::string::npos && editor.document().get(seam).hold == 0.5), "a hold of 1.5 is refused, saying what fits");
+    EXPECT((editor.undo() && editor.undo() && editor.undo() && editor.undo() && editor.undo() && editor.document().get(seam).fold == 0.0), "and undone");
 }
 
 TEST_CASE("an instance's seam is copied off from a source's seam that is off")

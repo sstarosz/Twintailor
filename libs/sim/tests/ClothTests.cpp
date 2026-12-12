@@ -797,6 +797,61 @@ TEST_CASE("seams pull panels together")
     EXPECT((worstStretch(mesh, cloth.positions()) < 0.05), "without stretching");
 }
 
+TEST_CASE("a seam's fold that opens is folded at the seam's upper end and round at its lower end, as cloth: a tube sewn of a front and a back round a limb")
+{
+    // A front and a back of 20 cm, sewn down both sides, round an upright limb 31 cm about: 9 cm to spare.
+    // How far open the cloth is at the seams, front to back, near their upper ends and near their lower ends:
+    // 180 degrees is flat, 0 folded shut.
+    struct Open {
+        double upper = 0.0, lower = 0.0;
+    };
+    const auto tube = [](double fold, double opens) {
+        Document doc;
+        PanelId front = doc.add(Panel{.name = "front"});
+        OpRef<Rect> frontRect = doc.add(front, Rect{.width = 20_cm, .height = 30_cm});
+        PanelId back = doc.add(Panel{.name = "back"});
+        OpRef<Rect> backRect = doc.add(back, Rect{.width = 20_cm, .height = 30_cm});
+        for (Seam seam : {Seam::between({front, frontRect.right()}, {back, backRect.left()}), Seam::between({back, backRect.right()}, {front, frontRect.left()})}) {
+            seam.fold = fold, seam.opens = opens;
+            doc.add(seam);
+        }
+        doc.arrange(front, Arrangement{.placed = true, .at = {0, 100, 8}});
+        doc.arrange(back, Arrangement{.placed = true, .at = {0, 100, -8}, .turn = 180});
+        const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = 1_cm});
+        Cloth cloth(mesh, arranged(doc, mesh));
+        for (const uint32_t point : mesh.panels[0].along(frontRect.top())->points) cloth.pin(0, point);
+        for (const uint32_t point : mesh.panels[1].along(backRect.top())->points) cloth.pin(1, point);
+        const Body limb = bodyFrom(tests::limb({0, 60, 0}, {0, 130, 0}, 5, 5, 48));
+        run(cloth, limb, 5.0);
+        // From a stitch's particle to the particle of its panel 3 cm in from the seam at the same height.
+        const auto inFrom = [&](uint32_t panel, uint32_t point) {
+            const PanelMesh& flat = mesh.panels[panel];
+            const Vec2 at = flat.points[point];
+            const Vec2 aim{at.x < 10.0 ? at.x + 3.0 : at.x - 3.0, at.y};
+            uint32_t nearest = 0;
+            for (uint32_t k = 0; k < flat.points.size(); ++k)
+                if (length(flat.points[k] - aim) < length(flat.points[nearest] - aim)) nearest = k;
+            return normalized(cloth.positions()[panel][nearest] - cloth.positions()[panel][point]);
+        };
+        Open open;
+        int upper = 0, lower = 0;
+        for (const Stitch& s : mesh.stitches) {
+            const double up = mesh.panels[s.panelA].points[s.pointA].y;
+            const double angle = degrees(std::acos(std::clamp(dot(inFrom(s.panelA, s.pointA), inFrom(s.panelB, s.pointB)), -1.0, 1.0)));
+            if (up > 18.0 && up < 26.0) open.upper += angle, ++upper;
+            if (up > 2.0 && up < 10.0) open.lower += angle, ++lower;
+        }
+        REQUIRE((upper > 0 && lower > 0));
+        return Open{open.upper / upper, open.lower / lower};
+    };
+    const Open plain = tube(0.0, 0.0), pressed = tube(-180.0, 0.0), opening = tube(-180.0, 180.0);
+    std::printf("      the tube is open at its seams, upper end and lower end: %.0f and %.0f degrees with no fold, %.0f and %.0f folded right back, %.0f and %.0f with a fold that opens\n",
+                plain.upper, plain.lower, pressed.upper, pressed.lower, opening.upper, opening.lower);
+    EXPECT((pressed.upper < plain.upper - 15.0 && pressed.lower < plain.lower), "a seam folded right back keeps the cloth folded, as far as the limb inside lets it, to its lower end");
+    EXPECT((opening.lower > pressed.lower + 30.0), "a fold that opens lets the cloth open towards the seam's lower end");
+    EXPECT((opening.lower > plain.lower + 15.0), "and near its lower end, where it has opened to nothing, the cloth goes round: rounder than a seam with no fold, which nothing keeps from folding");
+}
+
 // #100
 TEST_CASE("a dart whose legs are sewn to each other is drawn shut: straight, concave and convex ones")
 {

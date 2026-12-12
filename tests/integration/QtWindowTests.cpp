@@ -6574,6 +6574,36 @@ TEST_CASE("how far a seam folds the cloth is typed on its card: the stitches of 
     EXPECT((w.doc().get(w.second).fold == 0.0 && fold(w.second)->text() == "0°"), "one undo takes the fold back, on the card too");
 }
 
+TEST_CASE("how far a seam's fold opens and how firmly it holds are typed on its card, as a crease's: the seam's stitches fold less and less towards its lower end", "[qt]")
+{
+    SewnRow w;
+    w.window.select(w.middle);
+    const auto field = [&](const char* name) {
+        QWidget* card = w.card(w.second);
+        REQUIRE(card != nullptr);
+        auto* found = card->findChild<ValueField*>(name);
+        REQUIRE((found && found->isVisible()));
+        return found;
+    };
+    EXPECT((field("seamOpens")->text() == "0°" && field("seamHold")->text() == "1"), "a seam's fold opens nothing and holds firmly until asked");
+    type(field("seamFold"), "180");
+    w.window.tick();
+    type(field("seamOpens"), "180");
+    w.window.tick();
+    type(field("seamHold"), "0.5");
+    w.window.tick();
+    const Seam& seam = w.doc().get(w.second);
+    EXPECT((seam.fold == 180.0 && seam.opens == 180.0 && seam.hold == 0.5), "each number typed is the seam's, and the others stay");
+    EXPECT((field("seamOpens")->text() == "180°" && field("seamHold")->text() == "0.5"), "and the card shows them");
+    double most = 0.0, least = 180.0;
+    for (const sim::Stitch& stitch : w.window.session().mesh()->stitches)
+        if (stitch.seam == w.second) most = std::max(most, stitch.fold), least = std::min(least, stitch.fold);
+    EXPECT((most == 180.0 && least == 0.0), "its stitches fold right back at one end of the seam and nothing at the other");
+    type(field("seamHold"), "2");
+    w.window.tick();
+    EXPECT((w.doc().get(w.second).hold == 0.5), "a hold past 1 is refused: the seam holds as it did");
+}
+
 // #253
 TEST_CASE("a seam is switched off and on with its card; off, it holds nothing and is drawn faded", "[qt]")
 {

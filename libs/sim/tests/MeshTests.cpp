@@ -914,3 +914,30 @@ TEST_CASE("an edge with pleats that no seam is sewn to has no stitch through the
     const ClothMesh cloth = meshOf(doc, evaluate(doc), {.particleDistance = 1_cm});
     EXPECT(cloth.stitches.empty(), "the pleats are free at an edge that is not sewn");
 }
+
+TEST_CASE("a seam's fold that opens gives its stitches less and less fold towards the seam's lower end, and less hold where it fades out")
+{
+    // Two panels side by side, sewn along their sides of 30 cm: folded right back at the top, opening to nothing.
+    const auto sewn = [](double fold, double opens, double hold) {
+        Document doc;
+        const PanelId a = doc.add(Panel{.name = "a"});
+        const OpRef<Rect> first = doc.add(a, Rect{.width = 20_cm, .height = 30_cm});
+        const PanelId b = doc.add(Panel{.name = "b", .at = {40, 0}});
+        const OpRef<Rect> second = doc.add(b, Rect{.width = 20_cm, .height = 30_cm});
+        Seam seam = Seam::between({a, first.right()}, {b, second.left()});
+        seam.fold = fold, seam.opens = opens, seam.hold = hold;
+        doc.add(seam);
+        return meshOf(doc, evaluate(doc), {.particleDistance = 2_cm});
+    };
+    const ClothMesh mesh = sewn(-180.0, 180.0, 0.5);
+    REQUIRE(mesh.stitches.size() > 4);
+    bool tapers = true;
+    for (const Stitch& stitch : mesh.stitches) {
+        const double up = mesh.panels[stitch.panelA].points[stitch.pointA].y;
+        const double turned = 180.0 * up / 30.0;  // all of it at the top, nothing at the bottom
+        tapers = tapers && std::abs(stitch.fold + turned) < 1e-6 && std::abs(stitch.hold - 0.5 * std::min(turned / 30.0, 1.0)) < 1e-6;
+    }
+    EXPECT(tapers, "each stitch folds as far as its place along the seam says, towards the back, and holds half as firmly, less under 30 degrees");
+    const ClothMesh plain = sewn(0.0, 0.0, 1.0);
+    EXPECT((std::ranges::all_of(plain.stitches, [](const Stitch& stitch) { return stitch.fold == 0.0 && stitch.hold == 1.0; })), "a seam with no fold has stitches that turn nothing");
+}
