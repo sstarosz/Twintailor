@@ -6319,29 +6319,22 @@ TEST_CASE("in the seam mode a click on a sewn edge chooses the seam, lit in both
     EXPECT((w.window.selected() == w.middle && w.window.selectedSeams().empty()), "back in the panel mode, a click takes a panel");
 }
 
-TEST_CASE("a point put on a sewn edge divides its seam in two; a click on each part chooses that part, and Delete removes only it", "[qt]")
+TEST_CASE("a point put on a sewn edge leaves its seam one: a click on either side of the point chooses it", "[qt]")
 {
     SewnRow w;
     w.window.shelf()->action(Tool::Point)->trigger();
     click(w.table(), w.at(30, 10));
     w.window.tick();
-    REQUIRE(w.doc().seams().size() == 3);
-    const SeamId lower = w.first, upper = w.doc().seams().back();
-    const auto lengthOf = [&](SeamId seam) { return w.window.session().editor().shapes()[seam].lengthA; };
-    EXPECT((std::abs(lengthOf(lower) - 10.0) < 1e-6 && std::abs(lengthOf(upper) - 30.0) < 1e-6), "the seam of the 40 cm side is a part of 10 cm and a part of 30 cm");
+    REQUIRE(w.doc().seams().size() == 2);
+    EXPECT((std::abs(w.window.session().editor().shapes()[w.first].lengthA - 40.0) < 1e-6), "the seam of the 40 cm side sews all of it");
     EXPECT((w.doc().get(w.left).at == Vec2{0, 0}), "the panel stays where it was on the table");
     w.seamMode();
     click(w.table(), w.at(30, 5));
     w.window.tick();
-    EXPECT((w.window.selectedSeams() == std::vector<SeamId>{lower}), "a click on the short part chooses the first");
+    EXPECT((w.window.selectedSeams() == std::vector<SeamId>{w.first}), "a click on one side of the point chooses the seam");
     click(w.table(), w.at(30, 35));
     w.window.tick();
-    EXPECT((w.window.selectedSeams() == std::vector<SeamId>{upper}), "a click on the long part chooses the second");
-    pressKey(w.table(), Qt::Key_Delete);
-    w.window.tick();
-    EXPECT((w.doc().seams().size() == 2 && !w.doc().contains(upper) && w.doc().contains(lower)), "Delete takes away that part alone");
-    w.window.shelf()->undo()->trigger();
-    EXPECT(w.doc().seams().size() == 3, "one undo brings it back");
+    EXPECT((w.window.selectedSeams() == std::vector<SeamId>{w.first}), "and a click on the other side the same one");
 }
 
 TEST_CASE("Shift- or Ctrl-click and a box choose several seams; the Outliner marks each, and their cards are shown", "[qt]")

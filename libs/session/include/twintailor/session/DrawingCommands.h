@@ -95,7 +95,7 @@ struct AddCorner {
 // A dart put in an edge (a Dart layer) with its middle at `at`, a share of the edge: the layer keeps it in cm
 // from the end it is nearer to, as a point's place. It is 2 cm wide and 10 cm deep with straight legs, or a
 // quarter of a short edge wide and five times as deep. Its two legs are sewn to each other, and a seam over the
-// edge sews the edge on either side of the dart, divided there into two seams as a point divides it.
+// edge sews the edge on either side of the dart, divided there into two seams.
 //
 // With `fromEdge` above 0 the dart is inside the panel, a diamond that far in from `at`, its foot: 2 cm wide,
 // 10 cm deep and with a tail of 8 cm, or as much smaller as the panel has room for. Its legs are sewn to each

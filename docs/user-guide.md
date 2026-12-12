@@ -454,17 +454,13 @@ length. With no edge selected, Measure is the tape for the body (above).
   changed seam in its place, Esc leaves it as it was. Each change is one undo
   step. The twist button on a seam's card turns its second side round, and the
   card's bin removes the seam. The card's tooltip lists each side's stretches.
-- **A point on a sewn edge** (the Point tool, or a line's end) divides the seam
-  in two, one each side of the new corner, in the same undo step: a front and a
-  back sewn side to side, with a point 10 cm down the front's side, are
-  sewn 0 to 10 cm and 10 to 30 cm. The other side is divided at the same share of
-  its length. Together they sew what the seam sewed, so a knee can be added on
-  a sewn leg and dragged, and the side seam follows. In the seam mode, choose
-  either part and delete it if you do not want it sewn. A line with one end on
-  each side of a seam, as the hem line of a skirt whose sides are sewn together, divides it once, at
-  the line. When the line is then used to cut, the seam over the part the cut
-  takes away is "Broken" (delete it, or switch the cut off and it sews again); the
-  other sews what is left.
+- **A point on a sewn edge** (the Point tool, or a line's end) leaves the seam
+  one seam, sewing what it sewed, so a knee can be added on a sewn leg and
+  moved, and a front and a back stay sewn 30 cm to 30 cm. When a line across
+  the side seams is then used to cut, the seam sews what is left. To leave part
+  of a seam open (a slit, a leg draped before it is closed below the knee),
+  drag the ring at the seam's end up to where it should stop, and back again to
+  close it.
 - **A seam's fold**, the number at the right of its card, is how far the cloth is turned at the seam, as a
   Crease turns it at its line: 180° is one side folded flat onto the other towards the front, -180° towards
   the back, 0° (what a new seam has) leaves the seam to fold as the cloth pleases. It is for a seam that

@@ -3,6 +3,8 @@
 **Date:** 6 December 2026, with the owner
 **Issues/PRs:** changes part of [0067](0067-a-split-through-pleats-leaves-them-to-both-pieces.md)
 
+**Replaced by [0097](0097-a-point-leaves-a-seam-whole.md):** a point leaves a seam whole.
+
 ## Context
 
 A point put on an edge splits it in two. Until now a seam over that edge stayed one seam, with one stretch
