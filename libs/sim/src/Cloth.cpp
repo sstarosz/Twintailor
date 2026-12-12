@@ -56,7 +56,8 @@ Cloth::Cloth(const ClothMesh& mesh, const Placement& start, Behaviour behaviour)
         // A particle weighs a third of each triangle it is a corner of.
         std::vector<double> mass(panel.points.size(), 0.0);
         // Each side of a triangle keeps its flat length. A side shared by two
-        // triangles also keeps their far corners apart, which resists folding.
+        // triangles also resists bending, unless it is a crease: their far
+        // corners are kept apart, and they are kept in one plane.
         const auto link = [&](std::vector<Link>& links, uint32_t a, uint32_t b) { links.push_back({first + a, first + b, length(panel.points[b] - panel.points[a])}); };
         std::map<std::pair<uint32_t, uint32_t>, uint32_t> farCorner;
         // A crease's side, by its two particles: its angle and hold; and the triangle first seen along it.
@@ -91,6 +92,8 @@ Cloth::Cloth(const ClothMesh& mesh, const Placement& start, Behaviour behaviour)
                         hinges_.push_back({first + along[0], first + along[1], first + along[2], first + far, turnOf(turned, stands, panel.layerGap), line.holdAt((sideFrom + sideTo) * 0.5)});
                     } else {
                         link(folds_, seen->second, far);
+                        const Vec2 atFrom = panel.points[from], atTo = panel.points[to];
+                        bends_.push_back(bendOf({first + from, first + to, first + seen->second, first + far}, {atFrom, atTo, panel.points[seen->second]}, {atFrom, atTo, panel.points[far]}));
                     }
                     seen->second = none;  // a side of two triangles is not on the outline
                     outline.erase(std::minmax(first + from, first + to));
@@ -214,6 +217,8 @@ Cloth::Cloth(const ClothMesh& mesh, const Placement& start, Behaviour behaviour)
                     };
                     const double along = alongOf(side, side[0]) - alongOf(other->second, sewnFrom), across = standsFrom(side) + standsFrom(other->second);
                     seamFolds_.push_back({side[2], other->second[2], std::sqrt(along * along + across * across)});
+                    seamBends_.push_back(bendOf({side[0], side[1], side[2], other->second[2]}, {flat_[side[0]], flat_[side[1]], flat_[side[2]]},
+                                                {flat_[sewnFrom], flat_[sewnEnd.to], flat_[other->second[2]]}));
                     seamFoldEnds_.push_back({{side[0], sewnFrom, side[1], sewnEnd.to}, faded});
                 }
                 if (fold == 0.0 || hold <= 0.0) continue;
@@ -365,6 +370,9 @@ constexpr double topSpeed = 600.0;    // cm per second: nothing moves faster tha
 constexpr double restingWithin = 0.05;  // cm: resting cloth comes no further than this inside its distance from the body
 constexpr int mostWaysOut = 32;         // tries to bring a particle from deep inside the body out of it
 constexpr double mostTurnPerPass = 0.1;  // radians: how far a crease turns its two sides in one correction, so that a fold closes over a few
+// How much of a Bend's correction is made at a time. All of it, and very stiff cloth over a thin bar creeps
+// along it for good: past a gentle bend the shortest way to flat squeezes the triangles.
+constexpr double bendPart = 0.6;
 
 // A point put at least `distance` out of the body: straight out, and again where one way out leads only part of
 // the way.
@@ -390,6 +398,41 @@ void Cloth::share(std::vector<Link>& links, double compliance, double stepSquare
     }
 }
 
+// The curve of each of the four particles is made of the cotangents of the angles at the side's ends (the
+// quadratic bending of Bergou et al. 2006). The other triangle's are scaled to the first's length of side:
+// two sides a seam eases into each other differ, and flat cloth must still read as flat.
+Cloth::Bend Cloth::bendOf(const std::array<uint32_t, 4>& particles, const std::array<Vec2, 3>& left, const std::array<Vec2, 3>& right) {
+    const auto cotangent = [](Vec2 u, Vec2 v) { return dot(u, v) / std::max(std::abs(cross(u, v)), 1e-9); };
+    const auto angles = [&](const std::array<Vec2, 3>& of) {
+        return std::pair{cotangent(of[1] - of[0], of[2] - of[0]), cotangent(of[0] - of[1], of[2] - of[1])};  // at its start, at its end
+    };
+    const auto area = [](const std::array<Vec2, 3>& of) { return std::abs(cross(of[1] - of[0], of[2] - of[0])) / 2.0; };
+    const double scale = length(left[1] - left[0]) / std::max(length(right[1] - right[0]), 1e-9);
+    const auto [c01, c03] = angles(left);
+    const auto [rightStart, rightEnd] = angles(right);
+    const double c02 = rightStart * scale, c04 = rightEnd * scale;
+    return {particles, {c03 + c04, c01 + c02, -c01 - c03, -c02 - c04}, {}, area(left) + area(right) * scale * scale};
+}
+
+// A Bend's energy is half of 3 times the stiffness over its area, times the square of the sum: a constraint
+// that the sum is nothing, which gives by one over that (XPBD's compliance).
+void Cloth::share(std::vector<Bend>& bends, double stiffness, double stepSquared) const {
+    for (Bend& bend : bends) {
+        double whole = bend.area / (3.0 * std::max(stiffness, 1e-12) * stepSquared);
+        for (std::size_t k = 0; k < 4; ++k) whole += lightness_[bend.particles[k]] * bend.curve[k] * bend.curve[k];
+        for (std::size_t k = 0; k < 4; ++k) bend.share[k] = whole > 0.0 ? bendPart * lightness_[bend.particles[k]] * bend.curve[k] / whole : 0.0;
+    }
+}
+
+void Cloth::solve(const std::vector<Bend>& bends) {
+    Vec3* const at = at_.data();
+    for (const Bend& bend : bends) {
+        const std::array<uint32_t, 4> who = bend.particles;  // read once: the writes below cannot change it
+        const Vec3 off = at[who[0]] * bend.curve[0] + at[who[1]] * bend.curve[1] + at[who[2]] * bend.curve[2] + at[who[3]] * bend.curve[3];
+        for (std::size_t k = 0; k < 4; ++k) at[who[k]] = at[who[k]] - off * bend.share[k];
+    }
+}
+
 // Moves the two ends of every link so that it is its rest length again.
 void Cloth::solve(const std::vector<Link>& links) {
     Vec3* const at = at_.data();
@@ -406,9 +449,8 @@ void Cloth::solve(const std::vector<Link>& links) {
     }
 }
 
-// Keeps the far corners of the two triangles on either side of a seam apart where the seam's fold has
-// faded out, as far as the seam's two stitches there are shut: wholly within `joinedWithin`, less and less
-// up to twice that.
+// Resists bending across a seam where the seam's fold has faded out, as far as the seam's two stitches there
+// are shut: wholly within `joinedWithin`, less and less up to twice that.
 void Cloth::solveSeamFolds() {
     for (std::size_t k = 0; k < seamFolds_.size(); ++k) {
         const Link& link = seamFolds_[k];
@@ -417,6 +459,10 @@ void Cloth::solveSeamFolds() {
         const double open = std::max(length(at_[ends[0]] - at_[ends[1]]), length(at_[ends[2]] - at_[ends[3]]));
         const double shut = std::clamp(2.0 - open / joinedWithin, 0.0, 1.0);
         if (shut <= 0.0) continue;
+        const Bend& bend = seamBends_[k];
+        Vec3 off{};
+        for (std::size_t n = 0; n < 4; ++n) off = off + at_[bend.particles[n]] * bend.curve[n];
+        for (std::size_t n = 0; n < 4; ++n) at_[bend.particles[n]] = at_[bend.particles[n]] - off * (bend.share[n] * shut * seamFoldEnds_[k].faded);
         const Vec3 between = at_[link.b] - at_[link.a];
         const double apart = length(between);
         if (apart < 1e-9) continue;
@@ -1055,6 +1101,8 @@ void Cloth::step(const Body& body, Solver solver) {
     share(edges_, behaviour_.stretch, h * h);
     share(folds_, bends(), h * h);
     share(seamFolds_, bends(), h * h);
+    share(bends_, stiffness(), h * h);
+    share(seamBends_, stiffness(), h * h);
     for (Hinge& hinge : hinges_) hinge.give = bends() / (4.0 * h * h) * (1.0 - hinge.hold) / std::max(hinge.hold, 1e-3);
     if (!byTriangles) findClosePairs(fastestNow);
     for (int sub = 0; sub < subSteps; ++sub) {
@@ -1077,6 +1125,8 @@ void Cloth::step(const Body& body, Solver solver) {
         // Then put right what that broke, twice over: lengths, folds and
         // stitches first, then the body and the floor, which always win.
         for (int pass = 0; pass < 2; ++pass) {
+            // Bending first: it can squeeze triangles, and the lengths put that right in both passes.
+            if (pass == 0) solve(bends_);
             solve(edges_);
             if (pass == 0) {
                 solve(folds_);

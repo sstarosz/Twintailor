@@ -77,6 +77,13 @@ What comes next is in the [roadmap](../ROADMAP.md).
   easily), whatever it is woven from; being no heavier, a thick fabric here
   hangs stiffer than a real one of that thickness. A stiff cloth swings for
   some seconds before it hangs still. No pins in the window.
+- How stiff flat cloth is follows its thickness too and cannot be set apart
+  from it: 1 mm is a cotton shirting, so a soft wool or a silk of the same
+  thickness stands as flat as cotton does.
+- Keeping flat cloth stiff costs about a sixth of a step's time. Some garments
+  on the body cross themselves in more places than they would without it (the
+  T-shirt samples most), and the Fitted shirt body sample keeps moving a few
+  cm a second where it hangs.
 - Pulling the cloth holds one particle; the cloth runs while it is held and
   stops again when it is let go, if it was paused.
 - The cloth under the hand, 4 cm round that particle along the cloth and

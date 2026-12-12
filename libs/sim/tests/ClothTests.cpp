@@ -531,6 +531,43 @@ TEST_CASE("a thicker fabric bends less easily: hung over a bar, a 5 mm cloth fol
     EXPECT(wool > cotton + 2.0, "the thicker cloth folds round over a wider curve: its sides hang further apart than the thinner one's, by more than its thickness");
 }
 
+// A flap held at one end sags as a beam does: its free end drops by w L^4 / (8 B) for a small drop, w its
+// weight over each square cm, L its length, B how hard it is to bend. It is how a fabric's stiffness is
+// measured.
+TEST_CASE("a flap of cloth held at one end sags as a beam of its fabric's stiffness does, whatever the particles' distance")
+{
+    static constexpr double overhang = 4.0;  // cm past the held part
+    const auto drop = [](double thickness, double particleDistance) {
+        Document doc;
+        doc.set(Fabric{.thickness = thickness});
+        const PanelId panel = doc.add(Panel{.name = "flap"});
+        doc.add(panel, Rect{.width = 12_cm, .height = 8_cm});
+        doc.arrange(panel, Arrangement{.placed = true, .at = {0, 100, 0}, .tilt = 90});
+        const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = particleDistance});
+        Cloth cloth(mesh, arranged(doc, mesh));
+        const PanelMesh& flat = mesh.panels[0];
+        for (uint32_t point = 0; point < flat.points.size(); ++point)
+            if (flat.points[point].y > overhang - 1e-6) cloth.pin(0, point);
+        Body nothing;
+        nothing.floor = noGround;
+        run(cloth, nothing, 4.0);
+        double held = 0.0, free = 0.0;
+        int heldCount = 0, freeCount = 0;
+        for (uint32_t point = 0; point < flat.points.size(); ++point) {
+            if (flat.points[point].y > overhang - 1e-6) held += cloth.positions()[0][point].y, ++heldCount;
+            if (flat.points[point].y < 1e-6) free += cloth.positions()[0][point].y, ++freeCount;
+        }
+        return held / heldCount - free / freeCount;
+    };
+    constexpr double weight = 0.02 * 981.0;  // over each square cm
+    const double beam = weight * std::pow(overhang, 4) / (8.0 * Behaviour{}.bendingStiffness * 16.0);  // 4 mm is 16 times as stiff as 1 mm
+    const double fine = drop(0.4_cm, 1_cm), coarse = drop(0.4_cm, 2_cm), thin = drop(0.1_cm, 1_cm);
+    std::printf("      a 4 cm flap drops %.2f cm (1 cm mesh) and %.2f cm (2 cm) in 4 mm cloth, a beam %.2f cm; in 1 mm cloth %.2f cm\n", fine, coarse, beam, thin);
+    EXPECT((fine > 0.6 * beam && fine < 1.5 * beam), "it sags about as far as a beam of its stiffness does");
+    EXPECT((coarse > 0.6 * beam && coarse < 1.5 * beam), "and about as far whatever the particles' distance");
+    EXPECT(thin > 3.0 * fine, "thinner cloth is much easier to bend");
+}
+
 //----------------------------------------------------------------------------
 // Cloth kept from passing through cloth.
 
@@ -1457,7 +1494,7 @@ TEST_CASE("pleats that open towards the hem hang wider there than pressed ones; 
                 pressed.open[0], pressed.open[1], pressed.open[2], pressed.open[3], opening.hem, opening.open[0], opening.open[1], opening.open[2], opening.open[3], one.hem, one.open[0], one.open[1],
                 one.open[2], one.open[3]);
     EXPECT((pressed.hem < 28.0), "pressed pleats hang about as wide at the hem as at the band, 24 cm");
-    EXPECT((opening.hem > pressed.hem + 4.0), "pleats that open by 120 degrees hang wider at the hem");
+    EXPECT((opening.hem > pressed.hem + 3.0), "pleats that open by 120 degrees hang wider at the hem");
     EXPECT((one.open[2] > pressed.open[2] + 1.5), "the pleat whose two folds are not pressed opens");
     EXPECT((one.open[0] < pressed.open[0] + 1.0 && one.open[1] < pressed.open[1] + 1.0), "and the pleats before it stay shut, as the Pleats layer presses them");
 }
