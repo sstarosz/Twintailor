@@ -42,6 +42,9 @@ layer for it. Asked which numbers: the angle is enough, all three are welcome.
   particles for it, so a step takes as long as before. Particles of their own beside each crease, which
   would make the fold itself round, were weighed and left: they slow every step and change how pleats
   drape, for a roundness of a few millimetres.
+- **Nor is a seam.** Cloth folded along a closed seam has one normal on both sides, out of the fold, and
+  the same band beside it. Before, two sides more than 90 degrees apart each kept their own, and the seam
+  showed as a hard edge.
 - **On the table** the Crease tool takes a pleat's fold as it takes a line. The click makes the Crease layer
   with the numbers the fold had, to be changed in the layer. A fold with a crease of its own is drawn
   thicker and always has its angle by it; a fold that opens has its angle by the pleated edge too. The

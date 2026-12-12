@@ -527,6 +527,39 @@ TEST_CASE("a crease is drawn round in 3D, not as a sharp line: the light turns f
     EXPECT(besideAsItsSide, "a point beside the crease is lit as the cloth on its side of the crease lies");
 }
 
+TEST_CASE("a closed seam the cloth is folded along is drawn round as a crease is: both sides lit one way on the seam, and each as it lies 3 mm from it")
+{
+    // Two squares of 20 cm sewn side by side, the right one turned 120 degrees about the seam, behind the left.
+    Document doc;
+    const PanelId flat = doc.add(Panel{.name = "flat"});
+    const OpRef<Rect> a = doc.add(flat, Rect{.width = 20_cm, .height = 20_cm});
+    doc.arrange(flat, Arrangement{.placed = true, .at = {-10, 100, 0}});
+    const PanelId side = doc.add(Panel{.name = "side"});
+    const OpRef<Rect> b = doc.add(side, Rect{.width = 20_cm, .height = 20_cm});
+    const double turn = 120.0 * std::numbers::pi / 180.0;
+    doc.arrange(side, Arrangement{.placed = true, .at = {10.0 * std::cos(turn), 100, -10.0 * std::sin(turn)}, .turn = 120.0});
+    doc.add(Seam::between({flat, a.right()}, {side, b.left()}));
+    session::Session session(doc, session::Threading::OneStepPerAdvance);
+    session.update();
+    const Scene scene = sceneOf(session, {.body = false});
+    REQUIRE(scene.surfaces.size() == 2);
+    const Surface& surface = scene.surfaces[0];
+    const sim::PanelMesh& mesh = session.shownMesh().panels[0];
+    const auto lit = [&](std::size_t i) { return Vec3{surface.normals[i].x, surface.normals[i].y, surface.normals[i].z}; };
+    REQUIRE(!surface.between.empty());
+    const std::size_t firstBeside = surface.points.size() - surface.between.size();
+    bool fromTheSeam = true, asItLies = true, turnedOnTheSeam = true;
+    for (std::size_t k = 0; k < surface.between.size(); ++k) {
+        const std::uint32_t on = surface.between[k].from;
+        fromTheSeam = fromTheSeam && std::abs(mesh.points[on].x - 20.0) < 1e-6;
+        asItLies = asItLies && lit(firstBeside + k).z > 0.99;  // the left square faces the viewer
+        turnedOnTheSeam = turnedOnTheSeam && lit(on).z < 0.8 && lit(on).x > 0.5;
+    }
+    EXPECT(fromTheSeam, "the triangles that touch the seam have points of their own beside it");
+    EXPECT(asItLies, "which are lit as the panel lies");
+    EXPECT(turnedOnTheSeam, "while on the seam the cloth is lit out of the fold, as the other side is");
+}
+
 TEST_CASE("a crease that opens to nothing is drawn round where it is turned and as plain cloth where it is not")
 {
     // Turned 90 degrees at the top, not at all at the bottom.

@@ -9,27 +9,23 @@
 
 namespace twintailor::sim {
 
-namespace {
-
-// A particle takes the normal it shares across a seam if that is within 45 degrees of its own: this is the
-// cosine. Two sides of a seam that stand more than 90 degrees apart are folded along it.
-constexpr double sharedWithin = 0.7071;
-
-} // namespace
-
 std::vector<std::vector<Vec3>> clothNormals(const ClothMesh& mesh, const Placement& positions) {
     // For every panel's particles, the faces around each added up.
     std::vector<std::vector<Vec3>> sums(mesh.panels.size());
     std::vector<std::uint32_t> first(mesh.panels.size() + 1, 0);  // where each panel's particles start among all
+    // Beside the faces added up: how much face there is round each particle, and which way leads away from it all.
+    std::vector<std::vector<double>> aroundOf(mesh.panels.size());
+    std::vector<std::vector<Vec3>> awayOf(mesh.panels.size());
     for (std::size_t i = 0; i < mesh.panels.size(); ++i) {
         const PanelMesh& panel = mesh.panels[i];
         const bool placed = i < positions.size() && positions[i].size() == panel.points.size();
         first[i + 1] = first[i] + (placed ? static_cast<std::uint32_t>(panel.points.size()) : 0);
         if (!placed) continue;
         sums[i].resize(panel.points.size());
-        // Beside the faces added up: how much face there is round each particle, and which way leads away from it all.
-        std::vector<double> around(panel.points.size(), 0.0);
-        std::vector<Vec3> away(panel.points.size());
+        std::vector<double>& around = aroundOf[i];
+        std::vector<Vec3>& away = awayOf[i];
+        around.assign(panel.points.size(), 0.0);
+        away.assign(panel.points.size(), Vec3{});
         for (const auto& t : panel.triangles) {
             const Vec3 face = cross(positions[i][t[1]] - positions[i][t[0]], positions[i][t[2]] - positions[i][t[0]]);  // its length is twice the area
             const Vec3 middle = (positions[i][t[0]] + positions[i][t[1]] + positions[i][t[2]]) * (1.0 / 3.0);
@@ -101,17 +97,26 @@ std::vector<std::vector<Vec3>> clothNormals(const ClothMesh& mesh, const Placeme
     const auto repeated = std::ranges::unique(members, {}, order);
     members.erase(repeated.begin(), repeated.end());
 
-    std::vector<Vec3> shared(first.back());
+    std::vector<Vec3> shared(first.back()), away(first.back());
+    std::vector<double> around(first.back(), 0.0);
     for (const Member& m : members) {
         const auto [group, flipped] = firstOfGroup(first[m.panel] + m.point);
         shared[group] = shared[group] + sums[m.panel][m.point] * (flipped ? -1.0 : 1.0);
+        around[group] += aroundOf[m.panel][m.point];
+        away[group] = away[group] + awayOf[m.panel][m.point];
+    }
+    // Cloth folded along a seam faces out of the fold there, as cloth folded inside a panel does: its two sides
+    // share that normal, and the seam is no sharp line.
+    for (std::size_t group = 0; group < shared.size(); ++group) {
+        const double out = length(away[group]);
+        if (around[group] <= 0.0 || out <= 0.0) continue;
+        const double cancelled = 1.0 - std::min(length(shared[group]) / around[group], 1.0);
+        const bool inside = dot(shared[group], away[group]) < 0.0;
+        shared[group] = shared[group] + away[group] * ((inside ? -1.0 : 1.0) * cancelled * around[group] / out);
     }
     for (const Member& m : members) {
         const auto [group, flipped] = firstOfGroup(first[m.panel] + m.point);
-        // Cloth folded along a seam keeps its own on each side: the seam is a sharp line there, as a crease is.
-        const Vec3 together = shared[group] * (flipped ? -1.0 : 1.0);
-        const Vec3 own = sums[m.panel][m.point];
-        if (dot(together, own) > sharedWithin * length(together) * length(own)) sums[m.panel][m.point] = together;
+        sums[m.panel][m.point] = shared[group] * (flipped ? -1.0 : 1.0);
     }
 
     for (std::vector<Vec3>& panel : sums)

@@ -457,8 +457,10 @@ constexpr double roundBeside = 0.3;
 // round, not as a sharp line: a triangle that touches one has points of its own a little way from the crease
 // (Surface::between), lit as the cloth on that side of the crease lies, and is cut in pieces there, so that the
 // light turns from one side to the other in a narrow band of one width along the crease and not across the
-// uneven triangles beside it.
-void addSheets(Surface& surface, const sim::PanelMesh& panel, std::span<const Vec3> places) {
+// uneven triangles beside it. A closed seam is drawn round as a crease is: `sewn` says, for each particle,
+// whether a stitch that is shut holds it, and the cloth beside two such neighbours on the outline is lit as
+// the panel lies there, up to the band.
+void addSheets(Surface& surface, const sim::PanelMesh& panel, std::span<const Vec3> places, std::span<const char> sewn) {
     const auto particles = static_cast<std::uint32_t>(places.size());
     struct Corner {
         std::uint32_t front, back;
@@ -479,6 +481,15 @@ void addSheets(Surface& surface, const sim::PanelMesh& panel, std::span<const Ve
             if (!creased[end]) creased[end] = 1, along[end] = normalized(panel.points[hinge.b] - panel.points[hinge.a]);
         onACrease.emplace_back(std::minmax(hinge.a, hinge.b));
     }
+    if (sewn.size() == particles)
+        for (const sim::EdgeParticles& edge : panel.edges)
+            for (std::size_t k = 0; k + 1 < edge.points.size(); ++k) {
+                const std::uint32_t a = edge.points[k], b = edge.points[k + 1];
+                if (a >= particles || b >= particles || !sewn[a] || !sewn[b]) continue;
+                for (const std::uint32_t end : {a, b})
+                    if (!creased[end]) creased[end] = 1, along[end] = normalized(panel.points[b] - panel.points[a]);
+                onACrease.emplace_back(std::minmax(a, b));
+            }
     std::ranges::sort(onACrease);
     const auto within = [&](const std::array<std::uint32_t, 3>& t) { return t[0] < particles && t[1] < particles && t[2] < particles; };
     const auto onTheRight = [&](std::uint32_t k, Vec2 middle) { return cross(along[k], middle - panel.points[k]) < 0.0; };
@@ -582,6 +593,18 @@ Scene sceneOf(const session::Session& session, const SceneOptions& options, Body
     const sim::Placement& positions = session.shownPositions();
     Lines wire{{}, {0.1F, 0.12F, 0.16F, 0.55F}};
     const std::vector<std::vector<Vec3>> normals = sim::clothNormals(mesh, positions);
+    // The particles a seam's shut stitch holds: the two sides share a normal there (sim::clothNormals).
+    std::vector<std::vector<char>> sewn(mesh.panels.size());
+    for (const sim::Stitch& stitch : mesh.stitches) {
+        const std::size_t a = stitch.panelA, b = stitch.panelB;
+        if (stitch.seam == SeamId{} || stitch.under != 0.0 || a >= positions.size() || b >= positions.size()) continue;
+        if (stitch.pointA >= positions[a].size() || stitch.pointB >= positions[b].size()) continue;
+        if (length(positions[a][stitch.pointA] - positions[b][stitch.pointB]) > sim::joinedWithin) continue;
+        for (const auto& [panel, point] : {std::pair{a, stitch.pointA}, std::pair{b, stitch.pointB}}) {
+            if (sewn[panel].empty()) sewn[panel].assign(positions[panel].size(), 0);
+            sewn[panel][point] = 1;
+        }
+    }
     for (std::size_t i = 0; i < mesh.panels.size() && i < positions.size(); ++i) {
         const sim::PanelMesh& panel = mesh.panels[i];
         if (positions[i].size() != panel.points.size() || panel.triangles.empty() || !session.panelShown(panel.panel)) continue;
@@ -600,7 +623,7 @@ Scene sceneOf(const session::Session& session, const SceneOptions& options, Body
         surface.panel = panel.panel;
         addSides(surface, panel, positions[i], normals[i]);
         const auto particles = static_cast<std::uint32_t>(panel.points.size());
-        addSheets(surface, panel, positions[i]);
+        addSheets(surface, panel, positions[i], sewn[i]);
         if (options.mesh)
             for (const auto& t : panel.triangles)
                 for (std::size_t side = 0; side < 3; ++side) wire.points.insert(wire.points.end(), {surface.points[t[side]], surface.points[t[(side + 1) % 3]]});

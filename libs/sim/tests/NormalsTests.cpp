@@ -125,7 +125,7 @@ TEST_CASE("at a fold right back the cloth faces out of the fold, and its front i
     }
 }
 
-TEST_CASE("cloth folded along a seam, its two sides more than 90 degrees apart, keeps its own normals on each side: the seam is a sharp line")
+TEST_CASE("cloth folded along a seam, its two sides more than 90 degrees apart, faces out of the fold on both sides alike: the seam is no sharp line")
 {
     // As bent(), the right square turned 150 degrees about the seam: folded back behind the left one.
     Document doc;
@@ -141,13 +141,17 @@ TEST_CASE("cloth folded along a seam, its two sides more than 90 degrees apart, 
     const Placement positions = arranged(doc, mesh);
     const auto normals = clothNormals(mesh, positions);
     REQUIRE(mesh.stitches.size() > 3);
-    bool closed = true, own = true;
+    bool closed = true, alike = true, outOfTheFold = true;
     for (const Stitch& s : mesh.stitches) {
         closed = closed && length(positions[s.panelA][s.pointA] - positions[s.panelB][s.pointB]) < joinedWithin;
-        own = own && same(normals[s.panelA][s.pointA], {0.0, 0.0, 1.0}) && dot(normals[s.panelA][s.pointA], normals[s.panelB][s.pointB]) < -0.8;
+        alike = alike && same(normals[s.panelA][s.pointA], normals[s.panelB][s.pointB]);
+        // The left square lies to the left of the seam and the right one behind it: out of the fold is to the
+        // right, at the seam's two ends also a little up or down, out of the corner.
+        outOfTheFold = outOfTheFold && normals[s.panelA][s.pointA].x > 0.75;
     }
     EXPECT(closed, "the seam is closed");
-    EXPECT(own, "each side faces as it lies, the two 150 degrees apart");
+    EXPECT(alike, "the two sides of the seam have one normal");
+    EXPECT(outOfTheFold, "and it faces out of the fold, away from both squares");
 }
 
 TEST_CASE("a stitch that holds a pleat down shares no normal: each of the two layers faces as it lies")

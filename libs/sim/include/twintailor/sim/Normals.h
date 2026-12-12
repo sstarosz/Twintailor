@@ -24,10 +24,9 @@ struct ClothMesh;
 // Particles a closed stitch (see joinedWithin) pairs share theirs, so that
 // cloth is shaded across a seam as it is inside a panel; where three seams
 // meet, all of them do. Across a reversed seam the other panel's front faces
-// the other way, so its share is taken, and given back, turned round. A
-// particle keeps its own where the shared one is more than 45 degrees from it
-// (cloth folded along a seam, its two sides more than 90 degrees apart): the
-// seam is a sharp line there. A stitch that holds a pleat down shares nothing,
+// the other way, so its share is taken, and given back, turned round. Cloth
+// folded along a seam faces out of the fold there on both sides alike, as cloth
+// folded inside a panel does. A stitch that holds a pleat down shares nothing,
 // nor does a stitch through the layers of a pleat:
 // it lays one layer of cloth on another. One with no face around it points up. A panel the
 // positions do not fit has an empty list.
