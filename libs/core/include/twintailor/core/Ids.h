@@ -104,6 +104,12 @@ struct PanelEdge {
     EdgeRef edge;
     friend bool operator==(const PanelEdge&, const PanelEdge&) = default;
 };
+// A line inside a panel, a pleat's fold too, with its panel, as an edge is named.
+struct PanelLine {
+    PanelId panel;
+    LineRef line;
+    friend bool operator==(const PanelLine&, const PanelLine&) = default;
+};
 
 using Reference = std::variant<EdgeRef, CornerRef, LineRef, PanelId>;
 

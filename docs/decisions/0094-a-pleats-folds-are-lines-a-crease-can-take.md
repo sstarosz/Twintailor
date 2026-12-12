@@ -62,7 +62,7 @@ its place in the list.
 
 - A fold cannot be turned the other way by a Crease: that is the pleat's kind.
 - A Crease on a fold has no card on the table: its numbers are typed in the Attribute Editor, as any
-  Crease's are.
+  Crease's are. (Given back by [0096](0096-a-line-is-selected-as-an-edge-and-a-crease-set-on-a-card.md).)
 - The seam on the pleated edge still sews the pleats folded flat. An Angle much under 180 pulls against
   that seam; Opens is the number for a skirt that is pressed at the waist and soft below.
 - The line a fold is laid on is no fold and has no name. Stitches stay one number of the layer.

@@ -121,3 +121,4 @@ Write "reason not recorded" rather than guessing one.
 | 0093 | [Pleats on an arc fan out along its radii](0093-pleats-on-an-arc-fan-out.md) | 11 December 2026 |
 | 0094 | [A pleat's folds are lines, and a Crease on one presses that fold its own way](0094-a-pleats-folds-are-lines-a-crease-can-take.md) | 11 December 2026 |
 | 0095 | [A seam's fold opens and holds as a crease's does](0095-a-seams-fold-opens-and-holds-as-a-creases.md) | 12 December 2026 |
+| 0096 | [A line is selected as an edge is, and a crease is set on a card](0096-a-line-is-selected-as-an-edge-and-a-crease-set-on-a-card.md) | 12 December 2026 |

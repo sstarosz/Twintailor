@@ -64,11 +64,14 @@ struct SelectPanel {
     Pick how = Pick::Replace;
 };
 // Edges chosen by a click or a box on the table, each with its panel, on one
-// panel or on several. Panels, edges and seams are not selected together:
-// choosing one kind lets go of the others. Replace with none chooses nothing.
+// panel or on several, and with them the lines inside the panels, a pleat's
+// folds too, which are chosen as edges are. Panels, edges and seams are not
+// selected together: choosing one kind lets go of the others. Replace with none
+// chooses nothing.
 struct SelectEdges {
     std::vector<PanelEdge> edges;
     Pick how = Pick::Replace;
+    std::vector<PanelLine> lines{};
 };
 // Seams chosen: a click or a box on the table, or a row in the Outliner.
 // Replace with none chooses nothing.
@@ -202,8 +205,19 @@ struct DrawLine {
     ClickedPlace from, to;
 };
 // A click on an internal line with the Crease tool: the cloth folds along it (FoldLine); clicked again, the
-// other way. On a fold of a pleat: the fold gets a crease of its own.
+// other way. On a fold of a pleat: the fold gets a crease of its own, with the numbers it had; one that has
+// its own already is only opened. Either way the outcome asks for the crease's numbers (setCrease), as
+// EditCrease does, in the typing edit (typingIn) with the fold: commitTyping keeps both as one undo step.
 struct FoldAt {
+    PanelId panel;
+    LineRef line;
+};
+// A double-click on a line that has a crease, or on a fold of a pleat: the outcome asks for the crease's
+// angle, hold and opening (setCrease). A fold of a pleat with no crease of its own gets one, with the numbers
+// its Pleats layer gives it, in the typing edit (typingIn): changing them there, then commitTyping, is one
+// undo step; cancelTyping leaves the fold to its Pleats layer. A line with no crease is refused: the
+// Crease tool folds it.
+struct EditCrease {
     PanelId panel;
     LineRef line;
 };
@@ -304,7 +318,7 @@ struct DeletePanel {
 // What Delete does: the selected seams go; else the selected corners that were
 // added with the Point tool go (their layer is dropped), and the darts whose corners
 // are selected; with no corner
-// selected, the selected panels go. Each is one undo step. With edges
+// selected, the selected panels go. Each is one undo step. With edges or lines
 // selected nothing goes, and the outcome says what to do.
 struct DeleteSelection {
     bool wholePanels = false;  // ignore selected corners: the 3D view shows none
@@ -350,7 +364,7 @@ struct PlaceAgain {
 struct CancelDrag {};
 
 using Gesture = std::variant<SelectPanel, MovePanel, MoveCorner, MoveHandle, DrawRect, DrawCircle, PlaceRing, BendEdge, BendLineAt, MoveLineBend,
-                             DrawLine, EditLineLength, FoldAt, CutAway, SplitAt, MirrorAcross, PleatEdge, NameLength, EditLength, UseShapeLength, RotatePanel, SelectCorners, SewEdges, Sew, AddPointOn, AddDartOn, EditPoint,
+                             DrawLine, EditLineLength, FoldAt, EditCrease, CutAway, SplitAt, MirrorAcross, PleatEdge, NameLength, EditLength, UseShapeLength, RotatePanel, SelectCorners, SewEdges, Sew, AddPointOn, AddDartOn, EditPoint,
                              ScalePanel, MoveInSpace, TurnInSpace, AddBeside, DeletePanel, DeleteSelection, CopySelection, DuplicateSelection, PastePanel, SelectPanels,
                              SewAsSource, SelectEdges, SelectSeams, ChooseMode, MeasureAt, PlaceAgain, CancelDrag>;
 
@@ -414,6 +428,15 @@ struct Outcome {
         FieldId lean;           // and how many degrees it leans
     };
     std::optional<DartField> setDart{};
+    struct CreaseField {        // FoldAt, EditCrease: the crease to set, for the window to ask for its numbers
+        OpRef<Crease> layer;
+        PanelLine line;         // the line or fold it presses, where the window shows it
+        FieldId angle;          // the layer's fields for how far the cloth is turned, how firmly it is held,
+        FieldId hold;
+        FieldId opens;          // and how much less it is turned at the line's lower end
+        bool ofPleat = false;   // a fold of a pleat: the pleat sets which way it turns, only the angle's size counts
+    };
+    std::optional<CreaseField> setCrease{};
 };
 
 class Drafting {
@@ -443,6 +466,7 @@ public:
         std::vector<PanelId> others;
         std::vector<SeamId> seams{};  // the selected seams; there are none while a panel is selected
         std::vector<PanelEdge> edges{};  // the selected edges, as a seam names a panel's edge; none while a panel is
+        std::vector<PanelLine> lines{};  // the selected lines inside panels, a pleat's folds too; selected with edges
         // Every selected panel, `panel` first.
         std::vector<PanelId> panels() const;
         bool has(PanelId candidate) const;
@@ -461,7 +485,8 @@ public:
     const std::vector<SurfaceSpot>& spotsSoFar() const { return along_; }
     SelectionMode mode() const { return mode_; }
     // What the tool in use does to the selected edges as soon as it is chosen, for a window to
-    // hand back to handle(): Sew sews two; Curve, Length, Mirror, Pleats and Measure act on one. Empty: nothing,
+    // hand back to handle(): Sew sews two; Curve, Length, Mirror, Pleats and Measure act on one. With one
+    // line selected and no edge, Crease, Curve, Length and Split act on the line. Empty: nothing,
     // and the tool waits for its clicks. `shapes` are the panels as they are now.
     std::optional<Gesture> onSelectedEdges(const Result& shapes) const;
     // The panels Paste would copy, if any were copied. A new Drafting (a new
@@ -487,6 +512,7 @@ private:
     Outcome on(Session&, const AddDartOn&);
     Outcome on(Session&, const DrawLine&);
     Outcome on(Session&, const FoldAt&);
+    Outcome on(Session&, const EditCrease&);
     Outcome on(Session&, const CutAway&);
     Outcome on(Session&, const SplitAt&);
     Outcome on(Session&, const MirrorAcross&);

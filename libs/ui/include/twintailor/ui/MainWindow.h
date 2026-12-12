@@ -112,6 +112,8 @@ public:
     const std::vector<SeamId>& selectedSeams() const { return drafting_.selection.seams; }
     // The edges chosen on the table.
     const std::vector<PanelEdge>& selectedEdges() const { return drafting_.selection.edges; }
+    // The lines chosen on the table, a pleat's folds too.
+    const std::vector<PanelLine>& selectedLines() const { return drafting_.selection.lines; }
     // Every selected panel, the one the docks show first.
     std::vector<PanelId> selectedPanels() const { return drafting_.selection.panels(); }
     std::optional<OpId> viewedStep() const { return viewUntil_; }
@@ -247,6 +249,7 @@ private:
     void setPoint(FieldId id, const QString& text);
     void setDart(FieldId id, const QString& text);
     void setDartLegs(Dart::Legs legs);
+    void setCrease(FieldId id, const QString& text);
     void setPointMeasure(AddPoint::Measured measured);
     bool gesturing_ = false;                       // a gesture is being handled: the bar may be reopened on something else
     // A bar or a card on the table goes when what it sets was undone or removed, or something else was done.

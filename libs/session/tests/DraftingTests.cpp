@@ -1162,6 +1162,134 @@ TEST_CASE("the Pleats tool spreads pleats along the edge clicked, asks for their
     EXPECT((curved.refused && curved.notice.find("straight") != std::string::npos && !curved.setPleats && count<Pleats>(session.document(), disc) == 0), "a curved edge is refused, with why");
 }
 
+// A skirt's front, 33 by 45 cm with four pleats 2 cm deep along its top, and a lining 20 cm square with a line across
+// its middle from side to side.
+struct PleatsAndLine {
+    Document doc;
+    PanelId front;
+    OpRef<Rect> rect;
+    OpRef<Pleats> pleats;
+    PanelId lining;
+    OpRef<LineBetween> across;
+    PleatsAndLine() {
+        front = doc.add(Panel{.name = "front"});
+        rect = doc.add(front, Rect{.width = 33_cm, .height = 45_cm});
+        pleats = doc.add(front, Pleats{.edge = rect.top(), .count = 4, .depth = 2_cm});
+        lining = doc.add(Panel{.name = "lining", .at = {50, 0}});
+        const OpRef<Rect> square = doc.add(lining, Rect{.width = 20_cm, .height = 20_cm});
+        across = doc.add(lining, LineBetween{.from = square.bottomLeft(), .fromOffset = {0_cm, 10_cm}, .to = square.bottomLeft(), .toOffset = {20_cm, 10_cm}});
+    }
+};
+
+TEST_CASE("lines inside panels and the folds of pleats are picked as edges are, together with them, and let go as they are; Delete does not remove a line")
+{
+    PleatsAndLine skirt;
+    Session session(skirt.doc, Threading::OneStepPerAdvance);
+    Drafting drafting;
+    const PanelLine fold{skirt.front, skirt.pleats.fold(2)}, inner{skirt.front, skirt.pleats.innerFold(2)}, line{skirt.lining, skirt.across.line()};
+    const PanelEdge top{skirt.front, skirt.rect.top()};
+    const auto lines = [&] { return drafting.selection.lines; };
+
+    drafting.handle(session, ChooseMode{SelectionMode::Edge});
+    drafting.handle(session, SelectEdges{.edges = {top}, .lines = {fold}});
+    EXPECT((drafting.selection.edges == std::vector<PanelEdge>{top} && lines() == std::vector<PanelLine>{fold}), "an edge and a fold of a pleat are selected together");
+    drafting.handle(session, SelectEdges{.edges = {}, .how = Pick::Toggle, .lines = {line, fold}});
+    EXPECT((lines() == std::vector<PanelLine>{line} && drafting.selection.edges.size() == 1), "Toggle adds a line a layer drew and takes the fold out; the edge stays");
+    drafting.handle(session, SelectEdges{.lines = {inner, {skirt.lining, skirt.pleats.fold(2)}, {skirt.front, LineRef{OpId{999}}}}});
+    EXPECT((lines() == std::vector<PanelLine>{inner} && drafting.selection.edges.empty()), "Replace leaves only a line that is there: the inner fold, not a fold on a panel without it, nor a line of no layer");
+    for (const bool wholePanels : {false, true}) {
+        const Outcome refused = drafting.handle(session, DeleteSelection{.wholePanels = wholePanels});
+        EXPECT((refused.refused && refused.notice.contains("Delete does not remove a line")), "Delete says it does not remove a line");
+    }
+    EXPECT((!session.editor().canUndo() && lines().size() == 1), "nothing changes, and the line stays selected");
+
+    drafting.handle(session, SelectPanel{skirt.front});
+    EXPECT(lines().empty(), "a panel selected lets the lines go");
+    drafting.handle(session, SelectEdges{.lines = {inner}});
+    EXPECT((lines().size() == 1 && !drafting.selection.panel), "and a line lets the panel go");
+    drafting.handle(session, ChooseMode{SelectionMode::Seam});
+    EXPECT(lines().empty(), "another mode lets the lines go");
+    EXPECT(!session.editor().canUndo(), "selecting changes nothing");
+}
+
+TEST_CASE("one selected line is creased, curved, given a length or split by its tool as soon as the tool is chosen; with an edge selected too, the tool waits")
+{
+    PleatsAndLine skirt;
+    Session session(skirt.doc, Threading::OneStepPerAdvance);
+    Drafting drafting;
+    const PanelLine line{skirt.lining, skirt.across.line()};
+    const auto choose = [&](std::vector<PanelEdge> edges, Tool tool) {
+        drafting.handle(session, ChooseMode{SelectionMode::Edge});
+        drafting.handle(session, SelectEdges{.edges = std::move(edges), .lines = {line}});
+        drafting.use(tool);
+        return drafting.onSelectedEdges(session.editor().shapes());
+    };
+    const auto on = [&](const std::optional<Gesture>& act, auto kind) {
+        using Kind = decltype(kind);
+        const Kind* gesture = act ? std::get_if<Kind>(&*act) : nullptr;
+        return gesture && gesture->panel == line.panel && gesture->line == line.line;
+    };
+    EXPECT((!choose({}, Tool::Select) && !choose({}, Tool::Mirror) && !choose({}, Tool::Point)), "Select, Mirror and Point do nothing to a line");
+    EXPECT(on(choose({}, Tool::Crease), FoldAt{}), "Crease folds the cloth along it");
+    EXPECT(on(choose({}, Tool::Curve), BendLineAt{}), "Curve bends it");
+    EXPECT(on(choose({}, Tool::Length), EditLineLength{}), "Length asks for its length");
+    EXPECT(on(choose({}, Tool::Split), SplitAt{}), "Split splits the panel along it");
+    EXPECT(!choose({{skirt.front, skirt.rect.top()}}, Tool::Crease), "with an edge selected too, Crease waits for its click");
+}
+
+TEST_CASE("a fold of a pleat clicked with the Crease tool or double-clicked gets a crease of its own, whose numbers are asked for in the same undo step; Esc leaves the fold to its Pleats layer")
+{
+    PleatsAndLine skirt;
+    Session session(skirt.doc, Threading::OneStepPerAdvance);
+    Drafting drafting;
+    const auto creases = [&](PanelId panel) { return count<Crease>(session.document(), panel); };
+    const auto second = [&] {
+        for (const Pleat& pleat : session.editor().shapes()[skirt.front].pleats)
+            if (pleat.folds[0] == skirt.pleats.fold(2)) return pleat;
+        FAIL("the second pleat is there");
+        return Pleat{};
+    };
+
+    Outcome opened = drafting.handle(session, EditCrease{skirt.front, skirt.pleats.fold(2)});
+    REQUIRE(opened.setCrease.has_value());
+    const OpRef<Crease> crease = opened.setCrease->layer;
+    EXPECT((creases(skirt.front) == 1 && opened.setCrease->line == PanelLine{skirt.front, skirt.pleats.fold(2)} && opened.setCrease->ofPleat), "a double-click gives the fold a crease of its own");
+    EXPECT((asNumber(session.document().get(crease).angle) == 180.0 && asNumber(session.document().get(crease).hold) == 1.0), "with the numbers its Pleats layer gives it");
+    const std::vector<Field> numbers = fields(session.document().get(crease));
+    EXPECT((numbers[opened.setCrease->angle.index].label == "Angle" && numbers[opened.setCrease->hold.index].label == "Hold" && numbers[opened.setCrease->opens.index].label == "Opens"),
+           "and asks for its angle, hold and opening");
+    REQUIRE(session.run(drafting.typingIn(session), SetField{OperationField{crease, opened.setCrease->angle}, Expr(90_deg)}));
+    drafting.commitTyping(session);
+    EXPECT((second().creased[0] && std::abs(second().pressed[0].angle) == 90.0 && !second().creased[1]), "90 degrees typed presses that fold alone at a right angle");
+    EXPECT((session.undo() && creases(skirt.front) == 0), "one undo takes the crease and its numbers back");
+
+    opened = drafting.handle(session, EditCrease{skirt.front, skirt.pleats.fold(2)});
+    REQUIRE(opened.setCrease.has_value());
+    drafting.cancelTyping(session);
+    EXPECT((creases(skirt.front) == 0 && !session.editor().canRedo()), "Esc leaves the fold to its Pleats layer, with nothing to redo");
+
+    opened = drafting.handle(session, FoldAt{skirt.front, skirt.pleats.fold(2)});
+    REQUIRE(opened.setCrease.has_value());
+    drafting.commitTyping(session);
+    const Outcome again = drafting.handle(session, FoldAt{skirt.front, skirt.pleats.fold(2)});
+    EXPECT((!again.refused && again.setCrease && OpId(again.setCrease->layer) == OpId(opened.setCrease->layer) && creases(skirt.front) == 1),
+           "the Crease tool gives a fold a crease of its own, and a second click opens that one");
+    drafting.commitTyping(session);
+
+    const Outcome none = drafting.handle(session, EditCrease{skirt.lining, skirt.across.line()});
+    EXPECT((none.refused && none.notice.contains("Crease tool") && !none.setCrease && creases(skirt.lining) == 0), "a line with no crease is refused: the Crease tool folds it");
+    const Outcome folded = drafting.handle(session, FoldAt{skirt.lining, skirt.across.line()});
+    REQUIRE(folded.setCrease.has_value());
+    drafting.commitTyping(session);
+    EXPECT((!folded.setCrease->ofPleat && asNumber(session.document().get(folded.setCrease->layer).angle) == 180.0), "the Crease tool folds a line flat, and asks for its numbers");
+    const Outcome turned = drafting.handle(session, FoldAt{skirt.lining, skirt.across.line()});
+    drafting.commitTyping(session);
+    EXPECT((turned.setCrease && asNumber(session.document().get(folded.setCrease->layer).angle) == -180.0 && creases(skirt.lining) == 1), "a second click turns it the other way");
+    const Outcome edited = drafting.handle(session, EditCrease{skirt.lining, skirt.across.line()});
+    EXPECT((edited.setCrease && OpId(edited.setCrease->layer) == OpId(folded.setCrease->layer) && !edited.refused), "and a double-click on a line with a crease asks for its numbers");
+    drafting.commitTyping(session);
+}
+
 //----------------------------------------------------------------------------
 // What is dragged on the table and in space.
 

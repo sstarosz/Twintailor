@@ -141,7 +141,7 @@ PleatsCard::PleatsCard(QWidget* parent) : QFrame(parent) {
     folds->setSpacing(6);
     auto* foldsCaption = new QLabel("Folds", this);
     foldsCaption->setObjectName("pleatsFoldsCaption");
-    foldsCaption->setToolTip("How every fold of these pleats is pressed, as a crease.\nOne fold can have numbers of its own: click it with the Crease tool.");
+    foldsCaption->setToolTip("How every fold of these pleats is pressed, as a crease.\nOne fold can have numbers of its own: click it with the Crease tool, or double-click it in the edge mode (3).");
     folds->addWidget(foldsCaption);
     angle_ = number(folds, Unit::Angle, "folded", "pleatsAngle",
                     "How far the cloth is turned at each fold, at the pleated edge.\n180: folded flat, a pressed pleat. Less: a softer, open fold. 0: not pressed at all.");

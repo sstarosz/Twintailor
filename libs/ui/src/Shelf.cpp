@@ -40,7 +40,7 @@ const auto toolInfo = std::to_array<ToolInfo>({
     {Tool::Length, Icon::Lengths, theme::text, "Length", "", "Click an edge or a line, then type its length: a waist and an ankle can differ, and so can a knee."},
     {Tool::Mirror, Icon::Mirror, theme::symmetry, "Mirror", "M", "Click a straight edge."},
     {Tool::Pleats, Icon::Pleats, theme::text, "Pleats", "", "Click a straight edge, or the inner edge of a ring: pleats are spread evenly along it, to the side across; on a ring they fan out. Then type how many and how deep, and choose which way they turn."},
-    {Tool::Crease, Icon::Crease, theme::text, "Crease", "", "Click an internal line: the cloth folds along it, flat towards the front. Click it again to fold the other way. Its angle and hold are in its Crease layer. Click a fold of a pleat to give that one fold numbers of its own."},
+    {Tool::Crease, Icon::Crease, theme::text, "Crease", "", "Click an internal line: the cloth folds along it, flat towards the front, and a card opens with its angle, hold and opening. Click it again to fold the other way. Click a fold of a pleat to give that one fold numbers of its own."},
     {Tool::Cut, Icon::Cut, theme::text, "Cut", "X", "Click the side to cut away."},
     {Tool::Split, Icon::Split, theme::text, "Split", "", "Click an internal line."},
     {Tool::Sew, Icon::Sew, theme::seam, "Sew", "S", "Click an edge near the end where it starts, then the edge to sew it to: it runs the way that sews the two straight, and start meets start."},
@@ -68,7 +68,7 @@ const char* hintFor(SelectionMode mode) {
     if (mode == SelectionMode::Corner)
         return "Corner mode: click or drag any corner, or box several; Shift or Ctrl adds. Delete removes added points. Esc: panels.";
     if (mode == SelectionMode::Edge)
-        return "Edge mode: click an edge, or drag a box across several; Shift or Ctrl adds. S sews two; V curves one, M mirrors, T names its length. Delete does not remove edges. Esc: panels.";
+        return "Edge mode: click an edge or a line, or drag a box across several; Shift or Ctrl adds. S sews two; V curves one, M mirrors, T names its length. Double-click a crease or a pleat's fold to set it. Esc: panels.";
     return "Seam mode: click a sewn edge or its dotted link, or drag a box across edges; Shift or Ctrl adds. On one selected seam, click a notch (the short mark across an edge, near where it starts) to turn its stretch round, or drag a ring at a stretch's end along the outline; Shift+S opens it to change more; Delete removes. Esc goes back to panels.";
 }
 

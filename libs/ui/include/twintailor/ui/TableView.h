@@ -37,10 +37,13 @@
 // tools a press on an edge dragged along the outline takes only the part
 // dragged over, past corners too, the way it was dragged; its ends snap to
 // corners and the middles of edges. Line clicks two points on one outline, Cut
-// and Split click an internal line.
+// and Split click an internal line, and Crease an internal line or a pleat's
+// fold, which is lit under the pointer, and opens its crease's card.
 // In the other modes (session::SelectionMode) a click or a box takes corners of
-// any panels, which drag at once, or edges, or seams, and the one under the
-// pointer is ringed or lit. A box takes what it touches, and what it would take
+// any panels, which drag at once, or edges and the lines inside the panels, a
+// pleat's folds too, or seams, and the one under the pointer is ringed or lit.
+// In the edge mode a double-click on a line with a crease, or on a pleat's
+// fold, opens the crease's card; on any other line it types its length. A box takes what it touches, and what it would take
 // shows while it is held (boxTakes). With one seam selected in the seam mode, a
 // click on one of its notches turns that stretch round, and the ring at a
 // stretch's start or end dragged along the outline moves that end (seamHandles).
@@ -52,7 +55,8 @@
 // while the table has the focus (a click on it gives it). It only reports
 // what the user did: the window hands each gesture to session::Drafting.
 //
-//   table->show(doc, shapes, selected, corners, drafting.tool, others, drafting.selection.seams, drafting.mode(), drafting.selection.edges);
+//   table->show(doc, shapes, selected, corners, drafting.tool, others, drafting.selection.seams, drafting.mode(), drafting.selection.edges,
+//               drafting.selection.lines);
 //   connect(table, &TableView::gestured, [&](const session::Gesture& g) { ... });
 
 #include <QImage>
@@ -77,6 +81,7 @@ class QPainter;
 #include "twintailor/session/TableSeams.h"
 #include "twintailor/session/Tools.h"
 #include "twintailor/ui/PleatsCard.h"
+#include "twintailor/ui/CreaseCard.h"
 #include "twintailor/ui/DartCard.h"
 #include "twintailor/ui/PointCard.h"
 
@@ -101,7 +106,7 @@ public:
     // `selected` is the panel with handles and gizmo; `others` are panels selected with it.
     void show(const Document& doc, const Result& shapes, std::optional<PanelId> selected, const std::vector<session::PanelCorner>& corners, session::Tool tool,
               const std::vector<PanelId>& others = {}, const std::vector<SeamId>& seams = {},
-              session::SelectionMode mode = session::SelectionMode::Panel, const std::vector<PanelEdge>& edges = {});
+              session::SelectionMode mode = session::SelectionMode::Panel, const std::vector<PanelEdge>& edges = {}, const std::vector<PanelLine>& lines = {});
     // The cloth mesh to draw over the panels, or none. The table keeps a share of it.
     void setMesh(std::shared_ptr<const sim::ClothMesh> mesh);
     bool meshShown() const { return mesh_ != nullptr; }
@@ -170,8 +175,9 @@ public:
     std::vector<std::vector<Vec2>> pointedSeamEdges() const;
     // Where the ring is that shows which corner or handle a press would take hold of.
     std::optional<QPointF> ringed() const { return offered_; }
-    // The edge a click would take in the edge mode.
+    // The edge a click would take in the edge mode; or the line inside a panel, a pleat's fold too, where no edge is near.
     std::optional<PanelEdge> pointedEdge() const { return pointedEdge_; }
+    std::optional<PanelLine> pointedLine() const { return pointedLine_; }
     // What letting go of the box held on the table would select, which is lit while it is held.
     // Empty with no box, and for one that would change nothing.
     std::optional<session::Gesture> boxTakes() const;
@@ -223,6 +229,11 @@ public:
     // the card's signals; a click elsewhere on the table keeps the dart.
     void openDart(const session::Outcome::DartField& what, const DartCard::Shown& shown);
     DartCard* dartCard() const { return dartCard_; }
+    // A crease the Crease tool has just made or clicked, or one whose line or pleat's fold is double-clicked in
+    // the edge mode, is asked for its numbers in a card (see CreaseCard) beside the middle of its line, which
+    // stays where it opened. The window answers the card's signals; a click elsewhere on the table keeps it.
+    void openCrease(const session::Outcome::CreaseField& what, const CreaseCard::Shown& shown);
+    CreaseCard* creaseCard() const { return creaseCard_; }
     // The point whose card is open, for the table to mark: its corner ringed, and how its place is
     // measured drawn inside the panel, an arrow from the corner it is measured from to its place on
     // the edge with the number beside it, and a dashed line from there to the point where it is moved.
@@ -478,6 +489,9 @@ private:
     std::vector<session::TableEdge> edges_;         // every edge, in the edge mode only
     std::vector<PanelEdge> chosenEdges_;
     std::optional<PanelEdge> pointedEdge_;
+    std::vector<session::TableLine> lines_;         // every line inside a panel, a pleat's folds too, in the edge mode only
+    std::vector<PanelLine> chosenLines_;
+    std::optional<PanelLine> pointedLine_;
     // Where the length labels were painted, for a double-click on one.
     std::vector<std::pair<QRectF, EdgeRef>> lengthLabels_;
     std::vector<std::pair<QRectF, LineRef>> lineLabels_;  // and of the distance between the ends of a line
@@ -497,6 +511,8 @@ private:
     std::optional<CardPlace> pointCardPlace_;  // where the point was when its card opened
     DartCard* dartCard_ = nullptr;
     std::optional<CardPlace> dartCardPlace_;   // where the middle of the dart's opening was when its card opened
+    CreaseCard* creaseCard_ = nullptr;
+    std::optional<CardPlace> creaseCardPlace_;  // where the middle of the crease's line was when its card opened
     std::optional<PointMeasure> pointMeasure_;
     std::optional<session::Outcome::NameField> naming_;  // the length being asked a name for, while its bar is open
     std::optional<session::Outcome::LengthField> typing_;  // the length being typed, while the bar is open
@@ -523,6 +539,7 @@ private:
     void placePleatsCard();  // beside the edge being pleated, away from its panel
     void placePointCard();   // beside where the point was when its card opened, away from its panel
     void placeDartCard();    // beside where the dart's opening was when its card opened, away from its panel
+    void placeCreaseCard();  // beside where the middle of the crease's line was when its card opened
     // Each dart's middle line, dashed from its opening to its tip; on the selected panel also how wide
     // and how deep it is.
     void paintDarts(QPainter& painter) const;
