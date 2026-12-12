@@ -415,7 +415,10 @@ What comes next is in the [roadmap](../ROADMAP.md).
 - After a split of a pleated panel the two cut edges are sewn back by hand with the Sew tool
   ([decision 0067](decisions/0067-a-split-through-pleats-leaves-them-to-both-pieces.md)). A seam follows
   a whole edge across a split. A seam over an edge that the Point or Line tool puts a point on is divided
-  there into two seams ([decision 0068](decisions/0068-a-point-on-a-sewn-edge-divides-its-seam.md)); one
+  there into two seams ([decision 0068](decisions/0068-a-point-on-a-sewn-edge-divides-its-seam.md)). The
+  other panel's side is divided at the same length once, when the point is put: it does not follow when the
+  point is moved afterwards, so the two seams are then sewn uneven, and the ends of two lines that meet across
+  a seam are not held together. A seam
   over an edge that a point divides by other means (a sample written in code) sews only the part before the
   point. A line from one side of a seam to the other divides it once, and a cut then leaves the seam over
   the cloth it took away "Broken" until it is deleted
