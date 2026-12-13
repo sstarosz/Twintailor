@@ -570,7 +570,7 @@ Document flaredPleatedSkirt() {
     return doc;
 }
 
-// A fitted shirt with long sleeves and cuffs, without a collar: a front and a back, each a mirrored half as the
+// A fitted shirt with long sleeves, cuffs and a collar: a front and a back, each a mirrored half as the
 // T-shirt body's, taken in to the waist three ways, as a shirt is. The side seam goes in at the waist by
 // side_in and on to the hem; a waist dart inside each half, a diamond measured from the hem, takes
 // more; and a bust dart from each side seam of the front shapes it over the bust. The front is longer than
@@ -579,7 +579,8 @@ Document flaredPleatedSkirt() {
 // front's darts and the back's are set apart. The shoulders are as wide as the body's, so that the armhole
 // lies round the arm where the sleeve is sewn in. A bigger bust widens both panels. Each sleeve's cap is
 // 1.5 cm longer than the two armholes it is sewn into, which the seam eases in; that is so for the numbers
-// the sample has, not by a formula.
+// the sample has, not by a formula. So is the collar's length to the neckline's: `collar` is a number of its
+// own, a little longer than the neckline, which the seam eases in.
 Document fittedShirt() {
     Document doc;
     const Param bust          = doc.add(Parameter{.name = "bust", .value = 88_cm});
@@ -608,6 +609,7 @@ Document fittedShirt() {
         OpRef<Mirror> fold;
         EdgeRef lowerSide, upperSide;  // from the hem to the waist, and from the waist to the underarm
         EdgeRef armhole;               // the drawn half's; the other is fold.image(armhole)
+        EdgeRef neckline;              // the drawn half's, from the shoulder to the centre
     };
     // `longer` is what the half is longer than the shirt, between the waist and the underarm.
     const auto half = [&](const char* name, Param neckDrop, const Expr& longer) {
@@ -624,8 +626,9 @@ Document fittedShirt() {
         const EdgeRef armhole = underarm.after(body.right());
         doc.add(panel, Curve{.edge = armhole, .bulge = -3_cm});
         doc.add(panel, AdjustPoint{.corner = body.topLeft(), .dx = 0_cm, .dy = -neckDrop});                            // the neckline drops
-        doc.add(panel, Bezier{.edge = neck.after(body.top()), .startHandle = {0_cm, -neckDrop * 0.6}, .endHandle = {neckWidth / 2, 0_cm}});
-        return Half{.panel = panel, .body = body, .fold = doc.add(panel, Mirror{.across = body.left()}), .lowerSide = body.right(), .upperSide = atWaist.after(body.right()), .armhole = armhole};
+        const EdgeRef neckline = neck.after(body.top());
+        doc.add(panel, Bezier{.edge = neckline, .startHandle = {0_cm, -neckDrop * 0.6}, .endHandle = {neckWidth / 2, 0_cm}});
+        return Half{.panel = panel, .body = body, .fold = doc.add(panel, Mirror{.across = body.left()}), .lowerSide = body.right(), .upperSide = atWaist.after(body.right()), .armhole = armhole, .neckline = neckline};
     };
     const Half front = half("front", frontNeckDrop, Expr(bustDart));
     const Half back = half("back", backNeckDrop, Expr(0_cm));
@@ -709,6 +712,30 @@ Document fittedShirt() {
     doc.arrange(rightSleeve, Arrangement{.placed = true, .at = {-27.8, 105, -0.2}, .turn = -60, .tilt = -23, .wrap = 300});
     doc.arrange(leftCuff, Arrangement{.placed = true, .at = {36.2, 77.5, 5.9}, .turn = 60, .tilt = -23, .wrap = 300});
     doc.arrange(rightCuff, Arrangement{.placed = true, .at = {-36.2, 77.5, 5.9}, .turn = -60, .tilt = -23, .wrap = 300});
+
+    // The collar, open at the centre front: a stand sewn round the neckline, from the centre front round the
+    // left shoulder and the back to the centre front again, and a leaf sewn to the stand's top that hangs down
+    // over it. The leaf is deeper at its points than at the back. Both are of finer cloth than the body, for the
+    // stand is only a few particles high; both start wider than the neck and leaning back, clear of the body and
+    // of the shirt's shoulders, and the leaf starts turned down outside the stand, its front side out.
+    const Param collarLength = doc.add(Parameter{.name = "collar", .value = 40_cm});        // round the neckline
+    const Param standHeight  = doc.add(Parameter{.name = "collar_stand", .value = 3_cm});
+    const Param leafDepth    = doc.add(Parameter{.name = "collar_leaf", .value = 4.5_cm});  // at the back
+    const Param leafPoint    = doc.add(Parameter{.name = "collar_point", .value = 7_cm});   // at its points
+    const PanelId     stand     = doc.add(Panel{.name = "collar stand", .particleDistance = 1.0});
+    const OpRef<Rect> standBand = doc.add(stand, Rect{.width = collarLength, .height = standHeight});
+    doc.add(Seam{.a = {SeamStretch::whole({stand, standBand.bottom()})},
+                 .b = {SeamStretch::whole({front.panel, front.neckline}, false), SeamStretch::whole({back.panel, back.fold.image(back.neckline)}, false),
+                       SeamStretch::whole({back.panel, back.neckline}, false), SeamStretch::whole({front.panel, front.fold.image(front.neckline)}, false)}});
+    const PanelId     leaf     = doc.add(Panel{.name = "collar", .particleDistance = 1.0});
+    const OpRef<Rect> leafBand = doc.add(leaf, Rect{.width = collarLength, .height = leafDepth});
+    const OpRef<AddPoint> leafBack = doc.add(leaf, AddPoint{.at = {leafBand.top(), 0.5}});
+    doc.add(leaf, AdjustPoint{.corner = leafBand.topLeft(), .dx = 0_cm, .dy = leafPoint - leafDepth});
+    doc.add(leaf, AdjustPoint{.corner = leafBand.topRight(), .dx = 0_cm, .dy = leafPoint - leafDepth});
+    static_cast<void>(leafBack);
+    doc.add(Seam{.a = {SeamStretch::whole({stand, standBand.top()})}, .b = {SeamStretch::whole({leaf, leafBand.bottom()})}});
+    doc.arrange(stand, Arrangement{.placed = true, .at = {0, 138, -8.8}, .turn = 180, .tilt = 20, .wrap = 240});
+    doc.arrange(leaf, Arrangement{.placed = true, .at = {0, 137.2, -11}, .turn = 180, .tilt = 20, .roll = 180, .wrap = 200});
     return doc;
 }
 

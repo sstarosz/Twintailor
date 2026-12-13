@@ -137,8 +137,15 @@ What comes next is in the [roadmap](../ROADMAP.md).
 - The avatar's armpits pinch a top without sleeves (sample 6) at its
   underarm points: a few edges there stretch up to about 30 %. The T-shirt
   with sleeves (sample 9) is pinched there too.
-- The Fitted shirt sample (12) has no collar or placket, and each half is a
-  mirrored piece, not two fronts. Its sleeve caps are not measured from the armholes: with the sample's
+- The thin grey line of a closed seam is drawn in the 3D view only: an exported model has none, its colour
+  and width cannot be chosen, and there is no top stitching beside a seam or along a hem. A line drawn
+  inside a panel shows on the cloth only while its panel is selected.
+- The Fitted shirt sample (12) has no placket, and each half is a
+  mirrored piece, not two fronts. Its collar is as long as its number `collar` says, not as the neckline is:
+  after a change of `neck_width`, `front_neck_drop` or `back_neck_drop`, type the new length (the seam eases
+  in 2 cm or so). The collar's ends meet at the centre front, where the shirt does not open. The stand and
+  the leaf start wide round the sample's avatar's neck and are pulled in by their seams; a side of the
+  collar can bunch a little where it lands, and a point longer than about 8 cm can curl up. Its sleeve caps are not measured from the armholes: with the sample's
   numbers each cap is 1.5 cm longer than its two armholes, and after a change of `bust`, `armhole_depth`,
   `shoulder_width`, `shoulder_drop`, `bicep` or `cap_height` the two differ by another amount, which the
   seam eases in. The sleeve's hem is as wide as the cuff: it is not gathered or pleated into it, and the

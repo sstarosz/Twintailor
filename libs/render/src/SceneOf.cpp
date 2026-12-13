@@ -47,6 +47,9 @@ constexpr Colour hipLineColour{0.22F, 0.77F, 0.73F};  // the table's teal of a l
 constexpr float hipLineWidth = 2.5F;
 constexpr Colour drawnLineColour{0.36F, 0.38F, 0.43F};  // the table's grey of a line drawn in a panel, deeper: it is seen against pale cloth
 constexpr float drawnLineWidth = 2.0F;
+constexpr Colour stitchLineColour{0.42F, 0.44F, 0.5F};  // a closed seam's line on the cloth: a soft grey, as a sewn seam shows on pale cloth
+constexpr float stitchLineWidth = 1.0F;
+constexpr float stitchLineLift = 0.15F;  // cm: small, so that cloth lying further than that over a seam hides its line
 constexpr float threadWidth = 1.0F;                              // the lines from each particle to the one it is sewn to: thin, so a cross reads
 constexpr float threadAlpha = 0.75F;                             // many lie close together: a little of what is behind shows
 constexpr float seamLift = 0.5F;                             // cm
@@ -164,9 +167,9 @@ void addSewing(Scene& scene, const session::Session& session, const Seam& seam, 
 
 // The lines of every seam there is something to see of: one along both its sewn
 // edges, and one from each particle to the particle it is sewn to, which shows
-// which end meets which (a twisted seam's lines cross). A closed seam has none,
-// so that the cloth is seen as it will be, unless it is the selected one, which
-// is in amber and comes last, to lie on top. One the cloth could not close is
+// which end meets which (a twisted seam's lines cross). A closed seam has only
+// a thin grey line along its edges, as a sewn seam shows on cloth, unless it is
+// the selected one, which is in amber and comes last, to lie on top. One the cloth could not close is
 // lined in red. A hidden seam has no lines, and a hidden panel's side of a seam
 // is left out with the lines to it. A seam that is off holds nothing: it is
 // lined only while selected, along its edges, in amber.
@@ -209,7 +212,12 @@ void addSeams(Scene& scene, const session::Session& session, const SceneOptions&
             if (session.panelShown(mesh.panels[stitch.panelA].panel) && session.panelShown(mesh.panels[stitch.panelB].panel))
                 threads.points.insert(threads.points.end(), {pointOf(a), pointOf(b)});
         }
-        if (closed && !chosen) continue;
+        if (closed && !chosen) {
+            Lines stitched = edgesOf(id, stitchLineColour, stitchLineWidth);
+            stitched.lift = stitchLineLift;
+            if (!stitched.points.empty()) scene.lines.push_back(std::move(stitched));
+            continue;
+        }
         Lines edges = edgesOf(id, colour, chosen ? selectedSeamWidth : seamWidth);
         for (Lines* lines : {&edges, &threads}) {
             if (lines->points.empty()) continue;

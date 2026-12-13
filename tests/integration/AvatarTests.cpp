@@ -499,7 +499,7 @@ TEST_CASE("the T-shirt sample sews shut on the avatar, a sleeve round each arm")
     EXPECT((cloth.fastest() < 5.0), "it has settled");
 }
 
-TEST_CASE("the fitted shirt sample sews shut on the avatar, its darts closed and its arms in the sleeves, and comes to rest")
+TEST_CASE("the fitted shirt sample sews shut on the avatar, its darts closed, its arms in the sleeves and its collar turned down round the neck, and comes to rest")
 {
     const Document doc = session::samples()[11].build();
     const Result shapes = evaluate(doc);
@@ -535,6 +535,25 @@ TEST_CASE("the fitted shirt sample sews shut on the avatar, its darts closed and
         for (const Vec3& p : cloth.positions()[sleeve]) farthest = std::max(farthest, distanceTo(body, p));
         EXPECT((farthest < 4.0), "no part of a sleeve is more than 4 cm from the arm");
     }
+    // The collar's leaf hangs from the stand's top, outside it: its free edge is below the edge sewn to the stand
+    // on both sides of the neck, and it lies on the shirt.
+    const std::size_t leaf = 7;
+    double farthest = 0.0;
+    std::array<double, 2> sewnEdge{}, freeEdge{};
+    std::array<int, 2> sewnCount{}, freeCount{};
+    for (std::size_t k = 0; k < mesh.panels[leaf].points.size(); ++k) {
+        const Vec2 flat = mesh.panels[leaf].points[k];
+        const Vec3 p = cloth.positions()[leaf][k];
+        farthest = std::max(farthest, distanceTo(body, p));
+        const std::size_t side = p.x < 0.0 ? 0 : 1;
+        if (flat.y < 0.1) sewnEdge[side] += p.y, ++sewnCount[side];
+        else if (flat.y > 4.0) freeEdge[side] += p.y, ++freeCount[side];
+    }
+    std::printf("      its collar: the leaf's sewn edge at %.1f and %.1f cm, its free edge at %.1f and %.1f cm, farthest from the body %.2f cm\n",
+                sewnEdge[0] / sewnCount[0], sewnEdge[1] / sewnCount[1], freeEdge[0] / freeCount[0], freeEdge[1] / freeCount[1], farthest);
+    for (const std::size_t side : {std::size_t{0}, std::size_t{1}})
+        EXPECT((freeEdge[side] / freeCount[side] < sewnEdge[side] / sewnCount[side] - 1.5), "the leaf's free edge is at least 1.5 cm below the edge sewn to the stand, on each side of the neck");
+    EXPECT((farthest < 4.0), "no part of the leaf is more than 4 cm from the body");
     EXPECT((cloth.fastest() < 5.0), "it has settled");
 }
 

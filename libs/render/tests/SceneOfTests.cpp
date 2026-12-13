@@ -231,7 +231,7 @@ TEST_CASE("a seam being sewn is lined in blue along its first side and green alo
     EXPECT((crossed[8] < crossed[0] - 10.0 && crossed[8] < crossed[16] - 10.0), "a twisted seam's cross, shortest in the middle");
 }
 
-TEST_CASE("an open seam is lined along both edges; a closed one has no lines unless it is selected")
+TEST_CASE("an open seam is lined along both edges; a closed one has only a thin grey line along them, as a sewn seam shows on cloth, unless it is selected")
 {
     Document doc;
     const PanelId left = doc.add(Panel{.name = "left"});
@@ -273,8 +273,17 @@ TEST_CASE("an open seam is lined along both edges; a closed one has no lines unl
         return all;
     };
 
+    // The thin lines of closed seams: those lifted less than an open seam's.
+    const auto stitched = [&](const SceneOptions& options) {
+        std::vector<Lines> found;
+        for (const Lines& lines : sceneOf(session, options).lines)
+            if (lines.lift > 0.0f && lines.lift < 0.3f) found.push_back(lines);
+        return found;
+    };
+
     const std::vector<Lines> flat = seams({});
     REQUIRE(flat.size() == 1);
+    EXPECT(stitched({}).empty(), "an open seam has no thin grey line");
     EXPECT(alongBothEdges(flat[0]), "along both sewn edges of the arranged panels");
     EXPECT((flat[0].colour.blue > 0.9f && flat[0].colour.red < 0.5f), "in blue");
     EXPECT(flat[0].width > 1.0f, "wider than the floor's lines");
@@ -292,7 +301,19 @@ TEST_CASE("an open seam is lined along both edges; a closed one has no lines unl
     session.simulate(true);
     for (int i = 0; i < 240; ++i) session.update();
     REQUIRE(!session.cloth().sewing);
-    EXPECT(seams({}).empty(), "closed, the seam is left undrawn");
+    EXPECT(seams({}).empty(), "closed, the seam has no wide line");
+    const std::vector<Lines> thin = stitched({});
+    REQUIRE(thin.size() == 1);
+    EXPECT(alongBothEdges(thin[0]), "but a line along both sewn edges, where the draped cloth is");
+    EXPECT((thin[0].width == 1.0f && stitched({.pixel = 2.0})[0].width == 2.0f), "one pixel of the screen's own scale wide");
+    EXPECT((thin[0].colour.red < 0.5f && thin[0].colour.blue < 0.55f && thin[0].colour.blue - thin[0].colour.red < 0.1f && thin[0].colour.alpha == 1.0f), "in grey");
+    EXPECT(stitched({.seams = {seam}}).empty(), "selected, the seam has its amber line and no grey one");
+    session.setSeamShown(seam, false);
+    EXPECT(stitched({}).empty(), "a hidden closed seam has no thin line");
+    session.setSeamShown(seam, true);
+    session.setPanelShown(left, false);
+    EXPECT((stitched({}).size() == 1 && stitched({})[0].points.size() == thin[0].points.size() / 2), "with a panel hidden, the line is along the shown side only");
+    session.setPanelShown(left, true);
     const std::vector<Lines> draped = seams({.seams = {seam}});
     REQUIRE(draped.size() == 1);
     EXPECT(alongBothEdges(draped[0]), "selected, it is lined where the draped cloth is");
@@ -304,7 +325,7 @@ TEST_CASE("an open seam is lined along both edges; a closed one has no lines unl
     session.simulate(false);
     REQUIRE(session.run(session::SwitchSeam{seam, false}));
     session.update();
-    EXPECT(seams({}).empty(), "a seam switched off has no lines");
+    EXPECT((seams({}).empty() && stitched({}).empty()), "a seam switched off has no lines");
     const std::vector<Lines> off = seams({.seams = {seam}});
     REQUIRE(off.size() == 1);
     EXPECT((off[0].colour.red == 1.0f && off[0].colour.blue < 0.5f && alongBothEdges(off[0])), "selected, its edges are amber, without threads");

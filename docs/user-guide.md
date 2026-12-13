@@ -205,7 +205,10 @@ length. With no edge selected, Measure is the tape for the body (above).
   shoulders are `shoulder_width` apart, so the armholes lie round the arms; change `bust` and the
   panels, the side seams and the darts follow. It has long set-in sleeves with cuffs: `bicep`,
   `sleeve_length` (under the arm, down to the cuff), `cap_height`, `wrist` and `cuff`. The left sleeve
-  and cuff are drawn, and the right ones are mirrored instances of them.
+  and cuff are drawn, and the right ones are mirrored instances of them. Its collar is two panels, open
+  at the centre front: a stand (`collar` long, `collar_stand` high) sewn round the neckline, and a leaf
+  sewn to the stand's top that hangs down over it, `collar_leaf` deep at the back and `collar_point` at
+  its points. Both have particles 1 cm apart, finer than the body's.
 - **A point on an edge**: the Point tool (P) puts a corner where an edge is clicked, in one
   Point layer; drag it with Select to move it, which changes the same layer. The layer keeps the
   point's place in cm from the corner of the edge it is nearer to (to a millimetre): a neck point
@@ -587,7 +590,8 @@ length. With no edge selected, Measure is the tape for the body (above).
 - **Seams in 3D**: while a seam is open, both its edges are lined in blue and
   a thin line runs from each point to the point it is sewn to, so you see which
   end meets which: the lines of a twisted seam cross. Once the seam has closed
-  its lines are gone. A selected seam, chosen on the table or by its row in the
+  those lines are gone and a thin grey line is left along it, as a sewn seam shows on cloth: a
+  shirt shows its darts, armholes and side seams. A selected seam, chosen on the table or by its row in the
   Outliner, is amber in 3D, open or closed, and on the table. The eye on a
   seam's row hides its lines; the eye on "Seams" hides or shows all of them.
 - **A seam left open**: if a seam is still open 3 seconds after its thread is
