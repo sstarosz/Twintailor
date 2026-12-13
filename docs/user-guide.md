@@ -599,6 +599,8 @@ length. With no edge selected, Measure is the tape for the body (above).
   nothing touches it and its seams hold nothing, until it is activated again.
   Neither changes the pattern or is an undo step; both are saved with the file,
   so a part of a garment simulated and then deactivated stays as it was.
+  With several panels selected, the eye or the button of one of them does the
+  same to them all: select a jacket's panels and hide them with one click.
 - **See-through body**: View > See-through body, or the button beside the eye
   on the body's row in the Outliner, draws the body as one sheet of dark glass.
   Cloth that has gone into the body, or is behind it, shows through, and can be
@@ -714,7 +716,11 @@ length. With no edge selected, Measure is the tape for the body (above).
   them all, and the rotate gizmo turns them all about the middle of the group;
   each is one undo step. A click on one of them selects it alone. The last one
   added is the one the docks show; the others are drawn as selected, and the
-  gizmo stands at the middle of the group.
+  gizmo stands at the middle of the group. Every selected panel is amber in
+  the 3D view and has a lit row in the Outliner, and panels are picked there
+  too: Shift- or Ctrl-click on a panel in 3D adds it or takes it out, Ctrl-click
+  on a row of the Outliner does the same, and Shift-click on a row adds every
+  row from the current one to it.
 - **Selecting corners** in the panel mode: with one panel chosen, a box dragged
   on empty table that touches only that panel selects its corners inside it
   (Shift adds them to the ones already selected; Shift-click on a corner adds or

@@ -78,6 +78,9 @@ TEST_CASE("the scene has the body, every panel and the floor")
     EXPECT((unmarked.surfaces[2].colour.red == unmarked.surfaces[1].colour.red && unmarked.surfaces[2].colour.blue == unmarked.surfaces[1].colour.blue),
            "and otherwise has the colour of other cloth");
     EXPECT((one.surfaces[2].colour.red == 1.0f && one.surfaces[2].colour.blue < 0.5f), "selected, it is amber all the same");
+    const Scene both = sceneOf(session, {.selected = start.copy, .others = {start.front}});
+    EXPECT((both.surfaces[1].colour.red == 1.0f && both.surfaces[1].colour.blue < 0.5f && both.surfaces[2].colour.red == 1.0f && both.surfaces[2].colour.blue < 0.5f),
+           "a panel selected with it is amber too");
     bool level = true;
     for (std::size_t k = 0; k < front.particles(); ++k) level = level && std::abs(middleOf(front, k).z - 30.0f) < 1e-3f;
     EXPECT(level, "a panel stands where it is arranged");

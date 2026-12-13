@@ -273,6 +273,7 @@ void MainWindow::showSpace() {
     const bool choosing = choosing_.has_value();
     space_->show(session_, choosing ? Tool::Select : drafting_.tool,
                  {.selected = choosing ? std::nullopt : drafting_.selection.panel,
+                  .others = choosing ? std::vector<PanelId>{} : drafting_.selection.others,
                   .body = session_.bodyPresent(),
                   .floorGrid = floorGridAction_->isChecked(),
                   .mesh = shelf_->mesh()->isChecked(),
@@ -307,10 +308,12 @@ void MainWindow::startPicking(OpId layer, ReferenceId reference) {
 
 void MainWindow::select(std::optional<PanelId> panel) {
     if (panel && !session_.document().contains(*panel)) panel.reset();
-    if (panel == drafting_.selection.panel && drafting_.selection.seams.empty() && drafting_.selection.edges.empty()) return;
+    if (panel == drafting_.selection.panel && drafting_.selection.others.empty() && drafting_.selection.seams.empty() && drafting_.selection.edges.empty()) return;
     drafting_.handle(session_, session::SelectPanel{panel});
     refresh();
 }
+
+bool MainWindow::panelsAreSelected() const { return drafting_.selection.seams.empty() && drafting_.selection.edges.empty() && drafting_.selection.lines.empty(); }
 
 void MainWindow::selectSeam(SeamId seam) {
     if (!session_.document().contains(seam) || drafting_.selection.seams == std::vector<SeamId>{seam}) return;
@@ -453,7 +456,7 @@ void MainWindow::refresh() {
     std::erase_if(drafting_.selection.corners, [&](const session::PanelCorner& corner) { return !doc.contains(corner.panel); });
     if (!drafting_.selection.panels().empty() || !seams.empty() || !drafting_.selection.corners.empty() || !drafting_.selection.edges.empty()) settingChosen_.reset();
     shelf_->setMode(drafting_.mode());
-    outliner_->show(doc, shapes, selected, bodyNow(), seams, settingChosen_);
+    outliner_->show(doc, shapes, selected, drafting_.selection.others, bodyNow(), seams, settingChosen_);
     exportAction_->setEnabled(session_.hasGarment());
     for (QAction* onPanel : {shelf_->instance(), shelf_->mirroredInstance(), shelf_->bake(), shelf_->placeFromTable()}) onPanel->setEnabled(selected.has_value());
     const std::vector<PanelId> chosen = drafting_.selection.panels();
@@ -753,11 +756,23 @@ void MainWindow::connectParts() {
         dragField(phase, session::SetThickness{Expr(std::clamp(value, thinnestFabric, thickestFabric))});
     });
     connect(outliner_, &Outliner::panelChosen, this, [this](PanelId panel) { select(panel); });
+    connect(outliner_, &Outliner::panelsPicked, this, [this](const std::vector<PanelId>& panels, session::Pick how) {
+        drafting_.handle(session_, session::SelectPanels{panels, panelsAreSelected() ? how : session::Pick::Replace});
+        refresh();
+    });
     connect(outliner_, &Outliner::seamChosen, this, [this](SeamId seam) { selectSeam(seam); });
     connect(table_, &TableView::gestured, this, &MainWindow::on);
     // While an avatar is chosen the 3D view only turns: nothing done in it changes anything.
-    connect(space_, &SpaceView::panelClicked, this, [this](std::optional<PanelId> panel) {
-        if (!choosing_) select(panel);
+    // A click with Shift or Ctrl on nothing leaves the selection as it was.
+    connect(space_, &SpaceView::panelClicked, this, [this](std::optional<PanelId> panel, session::Pick how) {
+        if (choosing_) return;
+        if (how == session::Pick::Replace) {
+            select(panel);
+            return;
+        }
+        if (!panel) return;
+        drafting_.handle(session_, session::SelectPanel{panel, panelsAreSelected() ? how : session::Pick::Replace});
+        refresh();
     });
     connect(space_, &SpaceView::gestured, this, [this](const session::Gesture& gesture) {
         if (!choosing_) on(gesture);
@@ -1189,12 +1204,17 @@ void MainWindow::connectParts() {
     });
     connect(outliner_, &Outliner::bodyShownChanged, this, &MainWindow::showBody);
     connect(outliner_, &Outliner::bodySeeThroughChanged, this, &MainWindow::showBodySeeThrough);
-    connect(outliner_, &Outliner::panelShownChanged, this, [this](PanelId panel, bool shown) {
-        session_.setPanelShown(panel, shown);
+    // The eye or the activation of one of several selected panels does the same to them all.
+    const auto withIt = [this](PanelId panel) {
+        const std::vector<PanelId> chosen = drafting_.selection.panels();
+        return std::ranges::contains(chosen, panel) ? chosen : std::vector<PanelId>{panel};
+    };
+    connect(outliner_, &Outliner::panelShownChanged, this, [this, withIt](PanelId panel, bool shown) {
+        for (const PanelId each : withIt(panel)) session_.setPanelShown(each, shown);
         tick();
     });
-    connect(outliner_, &Outliner::panelActiveChanged, this, [this](PanelId panel, bool active) {
-        session_.setPanelActive(panel, active);
+    connect(outliner_, &Outliner::panelActiveChanged, this, [this, withIt](PanelId panel, bool active) {
+        for (const PanelId each : withIt(panel)) session_.setPanelActive(each, active);
         tick();
     });
     connect(outliner_, &Outliner::seamShownChanged, this, [this](SeamId seam, bool shown) {

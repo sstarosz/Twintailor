@@ -354,6 +354,7 @@ void SpaceView::press(QPointF at, Qt::MouseButton button, Qt::KeyboardModifiers 
         hand_ = Hand::Pick;
         lie_ = tool_ == session::Tool::MeasureAlong ? TapeLie::Along : keys & Qt::ShiftModifier ? TapeLie::Across : TapeLie::Level;
         more_ = keys & Qt::ControlModifier;
+        joins_ = keys & (Qt::ShiftModifier | Qt::ControlModifier);
         const std::optional<render::Gizmo> shown = gizmo();
         const std::optional<render::GizmoHandle> handle = shown ? render::handleAt(*shown, view(), inPicture(at)) : std::nullopt;
         if (handle && selected_) {
@@ -445,7 +446,7 @@ void SpaceView::release(Qt::MouseButton button) {
         else if (pulling_ && pullingStarted_) emit clothPulled(pulling_->held.panel, pulling_->held.point, pulling_->to, session::DragPhase::End);
         else if (session::measuring(tool_)) {
             if (!movedFromPress_) emit gestured(session::MeasureAt{render::bodyAt(*scene_, view(), inPicture(pressedAt_)), lie_, more_});
-        } else if (!(carrying_ && carrying_->byGizmo) && !movedFromPress_) emit panelClicked(render::panelAt(*scene_, view(), inPicture(pressedAt_)));
+        } else if (!(carrying_ && carrying_->byGizmo) && !movedFromPress_) emit panelClicked(render::panelAt(*scene_, view(), inPicture(pressedAt_)), joins_ ? session::Pick::Toggle : session::Pick::Replace);
     }
     hand_ = Hand::None;
     carrying_.reset();

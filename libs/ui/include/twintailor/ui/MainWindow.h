@@ -279,6 +279,8 @@ private:
     void takeBackTheDrag();
     // What a click takes on the table (session::ChooseMode), and says so.
     void chooseMode(session::SelectionMode mode);
+    // No seam, edge or line is selected, so a panel picked with Shift or Ctrl joins the selected panels; otherwise it is the only one.
+    bool panelsAreSelected() const;
 
     session::Session session_;
     Shelf* shelf_;

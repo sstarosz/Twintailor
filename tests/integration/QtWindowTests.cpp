@@ -2411,6 +2411,104 @@ TEST_CASE("a panel's eye hides it in 3D and its other button takes it out of the
     EXPECT(w.window.selected() == front, "and leaves the selection too");
 }
 
+TEST_CASE("every selected panel is lit in the Outliner and amber in 3D; Ctrl- or Shift-click picks more of them there, and the eye or the activation of one "
+          "does the same to them all (#334)",
+          "[qt]")
+{
+    Table w;
+    Document row;
+    for (int i = 0; i < 4; ++i) {
+        const PanelId panel = row.add(Panel{.name = std::string(1, static_cast<char>('a' + i)), .at = {40.0 * i, 0.0}});
+        row.add(panel, Rect{.width = 20_cm, .height = 10_cm});
+    }
+    w.window.open(std::move(row), "row");
+    w.window.tick();
+    TableView* table = w.table();
+    Outliner& outliner = *w.window.outliner();
+    SpaceView& space = *w.window.space();
+    const session::Session& worked = w.window.session();
+    const PanelId a = w.panel("a"), b = w.panel("b"), c = w.panel("c"), d = w.panel("d");
+    REQUIRE(outliner.panelsShown() == std::vector<PanelId>{a, b, c, d});
+    const auto sorted = [](std::vector<PanelId> panels) {
+        std::ranges::sort(panels, {}, &PanelId::value);
+        return panels;
+    };
+    const auto selected = [&] { return sorted(w.window.selectedPanels()); };
+    // A press and release with the mouse on the nth panel's row: on its name, or on one of its buttons.
+    const auto press = [&](int n, Qt::KeyboardModifiers keys, int column = 0) {
+        const QTreeWidgetItem* item = outliner.topLevelItem(3)->child(n);
+        REQUIRE(item != nullptr);
+        const QPointF at(column == 0 ? outliner.visualItemRect(item).center().x() : outliner.columnViewportPosition(column) + outliner.columnWidth(column) / 2.0,
+                         outliner.visualItemRect(item).center().y());
+        REQUIRE(outliner.viewport()->rect().contains(at.toPoint()));
+        send(outliner.viewport(), QEvent::MouseButtonPress, at, Qt::LeftButton, Qt::LeftButton, keys);
+        send(outliner.viewport(), QEvent::MouseButtonRelease, at, Qt::LeftButton, Qt::NoButton, keys);
+        w.window.tick();
+    };
+    const auto colourOf = [&](PanelId panel) {
+        for (const render::Surface& surface : space.scene()->surfaces)
+            if (surface.panel == panel) return std::array{surface.colour.red, surface.colour.green, surface.colour.blue};
+        FAIL("the panel is not drawn in 3D");
+    };
+
+    // Selected on the table: shown by the other two.
+    click(table, table->toScreen(w.middle(a)));
+    click(table, table->toScreen(w.middle(b)), Qt::ControlModifier);
+    w.window.tick();
+    EXPECT((outliner.panelsLit() == std::vector<PanelId>{a, b}), "two panels selected on the table are two lit rows in the Outliner");
+    EXPECT((colourOf(a) == colourOf(b) && colourOf(a) != colourOf(c)), "and both are amber in 3D");
+
+    // Picked in the Outliner.
+    press(2, Qt::ControlModifier);
+    EXPECT((selected() == std::vector<PanelId>{a, b, c} && w.window.selected() == c), "Ctrl-click on a row adds its panel; it is the one shown");
+    EXPECT((outliner.panelsLit() == std::vector<PanelId>{a, b, c} && colourOf(c) == colourOf(a)), "three lit rows, three amber panels");
+    press(0, Qt::ControlModifier);
+    EXPECT((selected() == std::vector<PanelId>{b, c} && outliner.panelsLit() == std::vector<PanelId>{b, c}), "Ctrl-click on a lit row takes its panel out");
+    press(0, {});
+    EXPECT((selected() == std::vector<PanelId>{a} && outliner.panelsLit() == std::vector<PanelId>{a}), "a plain click selects only that panel");
+    press(2, Qt::ShiftModifier);
+    EXPECT((selected() == std::vector<PanelId>{a, b, c} && w.window.selected() == c), "Shift-click adds every row from the current one to the clicked one");
+    EXPECT((outliner.panelsLit() == std::vector<PanelId>{a, b, c}), "and they are lit");
+
+    // One click for all of them.
+    press(1, {}, Outliner::eyeColumn);
+    EXPECT((!worked.panelShown(a) && !worked.panelShown(b) && !worked.panelShown(c) && worked.panelShown(d)), "the eye of one selected panel hides them all, and no other");
+    EXPECT((selected() == std::vector<PanelId>{a, b, c}), "and the selection is as it was");
+    press(3, {}, Outliner::eyeColumn);
+    EXPECT((!worked.panelShown(d) && selected() == std::vector<PanelId>{a, b, c}), "the eye of a panel that is not selected hides only it");
+    press(3, {}, Outliner::eyeColumn);
+    press(0, {}, Outliner::eyeColumn);
+    EXPECT((worked.panelShown(a) && worked.panelShown(b) && worked.panelShown(c)), "the eye of one shows them all again");
+    press(2, {}, Outliner::activeColumn);
+    EXPECT((!worked.panelActive(a) && !worked.panelActive(b) && !worked.panelActive(c) && worked.panelActive(d)), "the activation of one deactivates them all");
+    press(2, {}, Outliner::activeColumn);
+    EXPECT((worked.panelActive(a) && worked.panelActive(b) && worked.panelActive(c)), "and activates them all again");
+    press(2, {});
+    EXPECT((selected() == std::vector<PanelId>{c} && outliner.panelsLit() == std::vector<PanelId>{c}), "a plain click on the current row of several selects only it");
+
+    // Picked in the 3D view.
+    const auto in3d = [&](PanelId panel, Qt::KeyboardModifiers keys) {
+        const std::optional<render::PicturePoint> middle = render::pictureOf(space.view(), w.doc().get(panel).arrangement.at);
+        REQUIRE(middle.has_value());
+        REQUIRE(render::panelAt(*space.scene(), space.view(), *middle) == panel);
+        space.press(onView(space, *middle), Qt::LeftButton, keys);
+        space.release(Qt::LeftButton);
+        w.window.tick();
+    };
+    in3d(a, Qt::ControlModifier);
+    EXPECT((selected() == std::vector<PanelId>{a, c} && w.window.selected() == a), "Ctrl-click on a panel in 3D adds it; it is the one shown");
+    EXPECT((outliner.panelsLit() == std::vector<PanelId>{a, c} && colourOf(a) == colourOf(c) && colourOf(a) != colourOf(b)), "lit in the Outliner and amber in 3D");
+    in3d(d, Qt::ShiftModifier);
+    EXPECT((selected() == std::vector<PanelId>{a, c, d}), "Shift-click adds one, as Ctrl-click does");
+    in3d(a, Qt::ControlModifier);
+    EXPECT((selected() == std::vector<PanelId>{c, d}), "Ctrl-click on a selected panel takes it out");
+    space.press({2, 2}, Qt::LeftButton, Qt::ControlModifier);
+    space.release(Qt::LeftButton);
+    EXPECT((selected() == std::vector<PanelId>{c, d}), "Ctrl-click on nothing leaves the selection as it was");
+    in3d(d, {});
+    EXPECT((selected() == std::vector<PanelId>{d}), "a plain click selects only that panel");
+}
+
 TEST_CASE("View > See-through body and the button on the body's row draw the body see-through, and back", "[qt]")
 {
     Window w;
@@ -4252,7 +4350,7 @@ TEST_CASE("while an avatar is chosen only the dialog and the 3D camera take the 
     w.window.tick();
     EXPECT(!w.window.shelf()->undo()->isEnabled(), "a frame changes nothing of that");
     // What the 3D view reports meanwhile is not acted on.
-    emit w.window.space()->panelClicked(std::nullopt);
+    emit w.window.space()->panelClicked(std::nullopt, session::Pick::Replace);
     emit w.window.space()->gestured(session::MoveInSpace{front, {10, 0, 0}, session::DragPhase::Begin});
     for (const Qt::Key key : {Qt::Key_Delete, Qt::Key_Space, Qt::Key_W}) emit w.window.space()->keyed(QKeyCombination(key));
     EXPECT((toText(w.doc()) == pattern && w.window.selected() == front && !w.window.shelf()->simulate()->isChecked()), "the pattern and the choice stay");

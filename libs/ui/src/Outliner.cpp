@@ -70,6 +70,7 @@ Outliner::Outliner(QWidget* parent) : QTreeWidget(parent) {
     // A click on the current row, as when several seams are selected and it is to be the only one.
     connect(this, &QTreeWidget::itemClicked, this, [this](QTreeWidgetItem* item) {
         if (const std::optional<SeamId> seam = seamOf(item)) emit seamChosen(*seam);
+        else if (const std::optional<PanelId> panel = panelOf(item)) emit panelChosen(*panel);
     });
     // Only the name column of a panel is edited, and only by double click or F2.
     setEditTriggers(QAbstractItemView::EditKeyPressed);
@@ -181,8 +182,23 @@ bool Outliner::pressButton(const QMouseEvent* event) {
     return true;
 }
 
+bool Outliner::pressToPick(const QMouseEvent* event) {
+    const bool toggles = event->modifiers() & Qt::ControlModifier, extends = event->modifiers() & Qt::ShiftModifier;
+    if (event->button() != Qt::LeftButton || (!toggles && !extends)) return false;
+    const QTreeWidgetItem* item = itemAt(event->position().toPoint());
+    const std::optional<PanelId> panel = panelOf(item);
+    if (!panel) return false;
+    // What is reported may make the rows again: nothing of them is used afterwards.
+    std::vector<PanelId> picked;
+    if (const int from = panels_->indexOfChild(currentItem()), to = panels_->indexOfChild(const_cast<QTreeWidgetItem*>(item)); extends && !toggles && from >= 0)
+        for (int row = from; row != to; row += to > from ? 1 : -1) picked.push_back(*panelOf(panels_->child(row)));
+    picked.push_back(*panel);
+    emit panelsPicked(std::move(picked), toggles ? session::Pick::Toggle : session::Pick::Add);
+    return true;
+}
+
 void Outliner::mousePressEvent(QMouseEvent* event) {
-    onButton_ = pressButton(event);
+    onButton_ = pressButton(event) || pressToPick(event);
     if (!onButton_) QTreeWidget::mousePressEvent(event);
 }
 
@@ -283,7 +299,7 @@ QString Outliner::bodySeeThroughHint() const { return body_->toolTip(seeThroughC
 
 QString Outliner::bodyShown() const { return body_->text(0); }
 
-void Outliner::show(const Document& doc, const Result& shapes, std::optional<PanelId> selected, const Body& body, const std::vector<SeamId>& chosen,
+void Outliner::show(const Document& doc, const Result& shapes, std::optional<PanelId> selected, const std::vector<PanelId>& others, const Body& body, const std::vector<SeamId>& chosen,
                     std::optional<Setting> setting) {
     showBody(body);
     // Everything the rows say. The window shows the document again after every
@@ -294,6 +310,7 @@ void Outliner::show(const Document& doc, const Result& shapes, std::optional<Pan
                             : setting == Setting::simulation ? "S"
                             : setting == Setting::fabric     ? "F"
                                                              : "-";
+    for (const PanelId other : others) signature += "+" + std::to_string(other.value);
     for (const SeamId seam : chosen) signature += "," + std::to_string(seam.value);
     for (const PanelId panel : panels) {
         QColor colour;
@@ -362,6 +379,8 @@ void Outliner::show(const Document& doc, const Result& shapes, std::optional<Pan
     }
     for (int i = 0; i < seams_->childCount(); ++i)
         if (const std::optional<SeamId> seam = seamOf(seams_->child(i)); seam && std::ranges::contains(chosen, *seam)) seams_->child(i)->setSelected(true);
+    for (int i = 0; i < panels_->childCount(); ++i)
+        if (const std::optional<PanelId> panel = panelOf(panels_->child(i)); panel && std::ranges::contains(others, *panel)) panels_->child(i)->setSelected(true);
     seams_->setText(1, QString::number(doc.seams().size()));
     seams_->setForeground(1, theme::quiet);
     showSeamRows();
@@ -374,6 +393,13 @@ std::vector<SeamId> Outliner::seamsShown() const {
     shown.reserve(static_cast<std::size_t>(seams_->childCount()));
     for (int i = 0; i < seams_->childCount(); ++i) shown.push_back(SeamId{seams_->child(i)->data(0, seamRole).toUInt()});
     return shown;
+}
+
+std::vector<PanelId> Outliner::panelsLit() const {
+    std::vector<PanelId> lit;
+    for (int i = 0; i < panels_->childCount(); ++i)
+        if (panels_->child(i)->isSelected()) lit.push_back(*panelOf(panels_->child(i)));
+    return lit;
 }
 
 std::vector<PanelId> Outliner::panelsShown() const {
