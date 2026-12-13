@@ -713,11 +713,13 @@ Document fittedShirt() {
     doc.arrange(leftCuff, Arrangement{.placed = true, .at = {36.2, 77.5, 5.9}, .turn = 60, .tilt = -23, .wrap = 300});
     doc.arrange(rightCuff, Arrangement{.placed = true, .at = {-36.2, 77.5, 5.9}, .turn = -60, .tilt = -23, .wrap = 300});
 
-    // The collar, open at the centre front: a stand sewn round the neckline, from the centre front round the
-    // left shoulder and the back to the centre front again, and a leaf sewn to the stand's top that hangs down
-    // over it. The leaf is deeper at its points than at the back. Both are of finer cloth than the body, for the
-    // stand is only a few particles high; both start wider than the neck and leaning back, clear of the body and
-    // of the shirt's shoulders, and the leaf starts turned down outside the stand, its front side out.
+    // The collar: a stand sewn round the neckline, from the centre front round the left shoulder and the back
+    // to the centre front again, its two ends sewn to each other there as a buttoned collar's are, so that it
+    // stands as a ring round the neck; and a leaf sewn to the stand's top, pressed down over it by that seam's
+    // fold. The leaf is deeper at its points than at the back, and open at the centre front. Both are of finer
+    // cloth than the body, for the stand is only a few particles high. Both start as rings round the neck,
+    // leaning forwards as the neck does, clear of the body: the stand close to the neck, the leaf outside it and
+    // turned down, its front side out. Sewn start to start, the seam folds towards the stand's front.
     const Param collarLength = doc.add(Parameter{.name = "collar", .value = 40_cm});        // round the neckline
     const Param standHeight  = doc.add(Parameter{.name = "collar_stand", .value = 3_cm});
     const Param leafDepth    = doc.add(Parameter{.name = "collar_leaf", .value = 4.5_cm});  // at the back
@@ -733,9 +735,10 @@ Document fittedShirt() {
     doc.add(leaf, AdjustPoint{.corner = leafBand.topLeft(), .dx = 0_cm, .dy = leafPoint - leafDepth});
     doc.add(leaf, AdjustPoint{.corner = leafBand.topRight(), .dx = 0_cm, .dy = leafPoint - leafDepth});
     static_cast<void>(leafBack);
-    doc.add(Seam{.a = {SeamStretch::whole({stand, standBand.top()})}, .b = {SeamStretch::whole({leaf, leafBand.bottom()})}});
-    doc.arrange(stand, Arrangement{.placed = true, .at = {0, 138, -8.8}, .turn = 180, .tilt = 20, .wrap = 240});
-    doc.arrange(leaf, Arrangement{.placed = true, .at = {0, 137.2, -11}, .turn = 180, .tilt = 20, .roll = 180, .wrap = 200});
+    doc.add(Seam{.a = {SeamStretch::whole({stand, standBand.top()})}, .b = {SeamStretch::whole({leaf, leafBand.bottom()})}, .fold = 170});
+    doc.add(Seam{.a = {SeamStretch::whole({stand, standBand.right()})}, .b = {SeamStretch::whole({stand, standBand.left()}, false)}});
+    doc.arrange(stand, Arrangement{.placed = true, .at = {0, 140, -6.9}, .turn = 180, .tilt = -15, .wrap = 300});
+    doc.arrange(leaf, Arrangement{.placed = true, .at = {0, 138, -8.9}, .turn = 180, .tilt = -15, .roll = 180, .wrap = 240});
     return doc;
 }
 

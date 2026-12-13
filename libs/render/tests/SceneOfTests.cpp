@@ -231,7 +231,7 @@ TEST_CASE("a seam being sewn is lined in blue along its first side and green alo
     EXPECT((crossed[8] < crossed[0] - 10.0 && crossed[8] < crossed[16] - 10.0), "a twisted seam's cross, shortest in the middle");
 }
 
-TEST_CASE("an open seam is lined along both edges; a closed one has only one thin grey line, smooth along its first side, as a sewn seam shows on cloth, unless it is selected")
+TEST_CASE("an open seam is lined along both edges; a closed one has no lines unless it is selected")
 {
     Document doc;
     const PanelId left = doc.add(Panel{.name = "left"});
@@ -273,45 +273,8 @@ TEST_CASE("an open seam is lined along both edges; a closed one has only one thi
         return all;
     };
 
-    // The thin lines of closed seams: those lifted more than an open seam's.
-    // The particles along one side of the seam, where the cloth has them.
-    const auto particlesOf = [&](bool first) {
-        const SewnPart& part = (first ? session.editor().shapes()[seam].partsA : session.editor().shapes()[seam].partsB).front();
-        const sim::PanelMesh* panel = session.shownMesh().find(part.edge.panel);
-        const auto i = static_cast<std::size_t>(panel - session.shownMesh().panels.data());
-        std::vector<Vec3> places;
-        for (std::uint32_t point : panel->along(part.edge.edge)->points) places.push_back(session.shownPositions()[i][point]);
-        return places;
-    };
-    // How far a point of a line is from the nearest of some places, in cm.
-    const auto farthestFrom = [](const Lines& lines, const std::vector<Vec3>& places) {
-        double farthest = 0.0;
-        for (const Point& p : lines.points) {
-            double nearest = 1e9;
-            for (const Vec3& place : places) nearest = std::min(nearest, length(Vec3{p.x, p.y, p.z} - place));
-            farthest = std::max(farthest, nearest);
-        }
-        return farthest;
-    };
-    // The sharpest turn between two pieces of a line that follow each other, in degrees.
-    const auto sharpestTurn = [](const std::vector<Vec3>& along) {
-        double sharpest = 0.0;
-        for (std::size_t k = 1; k + 1 < along.size(); ++k) {
-            const Vec3 in = along[k] - along[k - 1], out = along[k + 1] - along[k];
-            if (length(in) > 1e-9 && length(out) > 1e-9) sharpest = std::max(sharpest, degrees(std::acos(std::clamp(dot(in, out) / (length(in) * length(out)), -1.0, 1.0))));
-        }
-        return sharpest;
-    };
-    const auto stitched = [&](const SceneOptions& options) {
-        std::vector<Lines> found;
-        for (const Lines& lines : sceneOf(session, options).lines)
-            if (lines.lift > 0.55f) found.push_back(lines);
-        return found;
-    };
-
     const std::vector<Lines> flat = seams({});
     REQUIRE(flat.size() == 1);
-    EXPECT(stitched({}).empty(), "an open seam has no thin grey line");
     EXPECT(alongBothEdges(flat[0]), "along both sewn edges of the arranged panels");
     EXPECT((flat[0].colour.blue > 0.9f && flat[0].colour.red < 0.5f), "in blue");
     EXPECT(flat[0].width > 1.0f, "wider than the floor's lines");
@@ -329,26 +292,7 @@ TEST_CASE("an open seam is lined along both edges; a closed one has only one thi
     session.simulate(true);
     for (int i = 0; i < 240; ++i) session.update();
     REQUIRE(!session.cloth().sewing);
-    EXPECT(seams({}).empty(), "closed, the seam has no wide line");
-    const std::vector<Lines> thin = stitched({});
-    REQUIRE(thin.size() == 1);
-    const std::vector<Vec3> firstSide = particlesOf(true);
-    EXPECT((thin[0].points.size() == 2 * (2 * firstSide.size() - 3)), "but one line, along its first side only: two pieces for each particle between the ends and one at each end");
-    EXPECT((farthestFrom(thin[0], firstSide) < 1.5), "no point of it more than 1.5 cm from a particle of that side, where the draped cloth is");
-    const Point from = thin[0].points.front(), to = thin[0].points.back();
-    EXPECT((length(Vec3{from.x, from.y, from.z} - firstSide.front()) < 1e-4 && length(Vec3{to.x, to.y, to.z} - firstSide.back()) < 1e-4), "from the side's first particle to its last");
-    std::vector<Vec3> drawn{Vec3{from.x, from.y, from.z}};
-    for (std::size_t k = 1; k < thin[0].points.size(); k += 2) drawn.push_back({thin[0].points[k].x, thin[0].points[k].y, thin[0].points[k].z});
-    EXPECT((sharpestTurn(drawn) <= sharpestTurn(firstSide) * 0.75 + 0.01), "smooth: its sharpest turn is no more than three quarters of the sharpest between the particles");
-    EXPECT((thin[0].width == 1.5f && stitched({.pixel = 2.0})[0].width == 3.0f), "a pixel and a half of the screen's own scale wide");
-    EXPECT((thin[0].colour.red < 0.5f && thin[0].colour.blue < 0.55f && thin[0].colour.blue - thin[0].colour.red < 0.1f && thin[0].colour.alpha == 1.0f), "in grey");
-    EXPECT(stitched({.seams = {seam}}).empty(), "selected, the seam has its amber line and no grey one");
-    session.setSeamShown(seam, false);
-    EXPECT(stitched({}).empty(), "a hidden closed seam has no thin line");
-    session.setSeamShown(seam, true);
-    session.setPanelShown(left, false);
-    EXPECT((stitched({}).size() == 1 && farthestFrom(stitched({})[0], particlesOf(false)) < 1.5), "with the first side's panel hidden, the line is along the second side");
-    session.setPanelShown(left, true);
+    EXPECT(seams({}).empty(), "closed, the seam is left undrawn");
     const std::vector<Lines> draped = seams({.seams = {seam}});
     REQUIRE(draped.size() == 1);
     EXPECT(alongBothEdges(draped[0]), "selected, it is lined where the draped cloth is");
@@ -360,7 +304,7 @@ TEST_CASE("an open seam is lined along both edges; a closed one has only one thi
     session.simulate(false);
     REQUIRE(session.run(session::SwitchSeam{seam, false}));
     session.update();
-    EXPECT((seams({}).empty() && stitched({}).empty()), "a seam switched off has no lines");
+    EXPECT(seams({}).empty(), "a seam switched off has no lines");
     const std::vector<Lines> off = seams({.seams = {seam}});
     REQUIRE(off.size() == 1);
     EXPECT((off[0].colour.red == 1.0f && off[0].colour.blue < 0.5f && alongBothEdges(off[0])), "selected, its edges are amber, without threads");

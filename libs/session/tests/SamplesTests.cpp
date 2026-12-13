@@ -296,7 +296,7 @@ TEST_CASE("the fitted shirt sample is taken in to the waist by its side seams an
 
     Result shapes = evaluate(doc);
     REQUIRE(shapes.ok());
-    EXPECT((shapes.seams.size() == 26 && allSewn(shapes)), "26 seams, all sewn: two sides in three parts each, two shoulders, the legs of six darts, ten of the sleeves and cuffs, and two of the collar");
+    EXPECT((shapes.seams.size() == 27 && allSewn(shapes)), "27 seams, all sewn: two sides in three parts each, two shoulders, the legs of six darts, ten of the sleeves and cuffs, and three of the collar");
     EXPECT_NEAR(shapes[front].position(frontWaist.corner()).x, 20.5, "the side seam is side_in further in at the waist than the bust is wide: 24 - 3.5 cm");
     EXPECT_NEAR(roundTheWaist(shapes), 60.4, "round the waist it is 60.4 cm: the bust and its ease, less the four side seams and the four waist darts");
     EXPECT_NEAR(shapes[front].position(frontBody.bottomRight()).x, 21.5, "the hem is a quarter of hem and the ease wide: 21.5 cm");
@@ -643,7 +643,7 @@ TEST_CASE("the fitted shirt sample has long sleeves: each cap is as long as its 
     EXPECT(std::ranges::all_of(shapes.seams, &SeamResult::sewn), "every seam is sewn still");
 }
 
-TEST_CASE("the fitted shirt sample has a collar: a stand as long as the collar is sewn round the whole neckline, a leaf as long is sewn to the stand's top, deeper at its points than at the back, and both are of finer cloth than the body")
+TEST_CASE("the fitted shirt sample has a collar: a stand as long as the collar is sewn round the whole neckline, a leaf as long is sewn to the stand's top and pressed down over it by the seam's fold, deeper at its points than at the back, the stand's two ends are sewn to each other at the centre front, and both are of finer cloth than the body")
 {
     Document doc = session::samples()[11].build();
     const std::vector<PanelId> panels = doc.panels();
@@ -669,6 +669,10 @@ TEST_CASE("the fitted shirt sample has a collar: a stand as long as the collar i
     REQUIRE(turned != shapes.seams.end());
     EXPECT_NEAR(turned->lengthA, 40.0, "the stand's top is 40 cm");
     EXPECT_NEAR(turned->lengthB, 40.0, "and the leaf sewn to it is as long");
+    EXPECT((doc.get(turned->seam).fold == 170.0), "that seam folds the cloth 170 degrees: the leaf is pressed down over the stand");
+    const auto closed = std::ranges::find_if(shapes.seams, [&](const SeamResult& sewn) { return on(sewn.partsA, stand) && on(sewn.partsB, stand); });
+    REQUIRE(closed != shapes.seams.end());
+    EXPECT((closed->sewn() && std::abs(closed->lengthA - 3.0) < 1e-6 && std::abs(closed->lengthB - 3.0) < 1e-6), "the stand's two ends, each collar_stand long, are sewn to each other: the collar is closed at the centre front");
     EXPECT_NEAR(bounds(shapes[stand])->max.y - bounds(shapes[stand])->min.y, 3.0, "the stand is collar_stand high: 3 cm");
     EXPECT_NEAR(bounds(shapes[leaf])->max.y - bounds(shapes[leaf])->min.y, 7.0, "the leaf is collar_point deep at its points: 7 cm");
     EXPECT_NEAR(shapes[leaf].position(layer<AddPoint>(doc, leaf, 1).corner()).y, 4.5, "and collar_leaf deep at the back, its middle: 4.5 cm");

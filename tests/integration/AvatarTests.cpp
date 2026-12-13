@@ -554,6 +554,32 @@ TEST_CASE("the fitted shirt sample sews shut on the avatar, its darts closed, it
     for (const std::size_t side : {std::size_t{0}, std::size_t{1}})
         EXPECT((freeEdge[side] / freeCount[side] < sewnEdge[side] / sewnCount[side] - 1.5), "the leaf's free edge is at least 1.5 cm below the edge sewn to the stand, on each side of the neck");
     EXPECT((farthest < 4.0), "no part of the leaf is more than 4 cm from the body");
+    // The seam's fold turns the leaf down over the stand: the angle between the two at the seam, from each particle
+    // of the leaf's first row beside the seam to the seam and on to the stand's first row. With no fold it is
+    // over 110 degrees: the leaf leans away from the stand and the stand's top shows.
+    const std::size_t stand = 6;
+    double between = 0.0;
+    int beside = 0;
+    const auto nearestOf = [&](std::size_t panel, Vec3 to, double low, double high) {
+        std::optional<Vec3> nearest;
+        for (std::size_t k = 0; k < mesh.panels[panel].points.size(); ++k) {
+            const double y = mesh.panels[panel].points[k].y;
+            if (y >= low && y <= high && (!nearest || length(cloth.positions()[panel][k] - to) < length(*nearest - to))) nearest = cloth.positions()[panel][k];
+        }
+        return nearest;
+    };
+    for (std::size_t k = 0; k < mesh.panels[leaf].points.size(); ++k) {
+        if (mesh.panels[leaf].points[k].y < 0.5 || mesh.panels[leaf].points[k].y > 1.5) continue;
+        const Vec3 onLeaf = cloth.positions()[leaf][k];
+        const std::optional<Vec3> seam = nearestOf(leaf, onLeaf, -0.1, 0.1);
+        const std::optional<Vec3> onStand = seam ? nearestOf(stand, *seam, 1.5, 2.5) : std::nullopt;  // the stand is 3 cm high, its top the seam
+        if (!onStand || length(onLeaf - *seam) < 1e-6 || length(*onStand - *seam) < 1e-6) continue;
+        between += degrees(std::acos(std::clamp(dot(normalized(onLeaf - *seam), normalized(*onStand - *seam)), -1.0, 1.0)));
+        ++beside;
+    }
+    REQUIRE(beside > 0);
+    std::printf("      at the seam the leaf and the stand are %.0f degrees apart\n", between / beside);
+    EXPECT((between / beside < 95.0), "the seam's fold turns the leaf down over the stand: at the seam the two are less than 95 degrees apart");
     EXPECT((cloth.fastest() < 5.0), "it has settled");
 }
 

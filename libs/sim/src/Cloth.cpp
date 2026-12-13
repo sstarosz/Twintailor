@@ -295,9 +295,10 @@ Cloth::Cloth(const ClothMesh& mesh, const Placement& start, Behaviour behaviour)
         if (stitch.panelA >= firstOf_.size() || stitch.panelB >= firstOf_.size() || firstOf_[stitch.panelA] == none || firstOf_[stitch.panelB] == none) continue;
         const uint32_t one = firstOf_[stitch.panelA] + stitch.pointA, other = firstOf_[stitch.panelB] + stitch.pointB;
         if (stitch.under == 0.0) lieOnEachOther.emplace_back(std::min(one, other), std::max(one, other));
-        // Start to start the two fronts face opposite ways, and neither way is towards the front of both.
+        // Start to start the two fronts face opposite ways: the seam folds towards the front of its first side,
+        // whose triangle the hinge is read from.
         // A seam with no fold has stitches that turn nothing and hold all: it folds as the cloth pleases.
-        if ((stitch.fold == 0.0 && stitch.hold > 0.0) || stitch.under != 0.0 || stitch.reversed) continue;
+        if ((stitch.fold == 0.0 && stitch.hold > 0.0) || stitch.under != 0.0) continue;
         sewnTo[one].push_back({other, stitch.fold, stitch.hold});
     }
     std::ranges::sort(lieOnEachOther);
