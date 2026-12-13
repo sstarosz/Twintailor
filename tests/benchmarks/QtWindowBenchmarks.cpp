@@ -279,7 +279,7 @@ void phases(MainWindow& window, perf::Report& report, const std::string& of) {
     const Result& shapes = window.session().editor().shapes();
     const Outliner::Body body{.name = "avatar", .shown = true, .ready = true};
     const int runs = 20;
-    report.record(phase + "the Outliner shows the document", 8.0, perf::bestMilliseconds([&] { window.outliner()->show(doc, shapes, front, body); }, runs));
+    report.record(phase + "the Outliner shows the document", 8.0, perf::bestMilliseconds([&] { window.outliner()->show(doc, shapes, front, {}, body); }, runs));
     report.record(phase + "the Parameters dock shows the document", 8.0, perf::bestMilliseconds([&] { window.parameters()->show(doc, shapes); }, runs));
     report.record(phase + "the Attribute Editor shows a panel", 8.0, perf::bestMilliseconds([&] { window.attributes()->show(doc, shapes, front); }, runs));
     report.record(phase + "the table is given a document", 8.0, perf::bestMilliseconds([&] { window.table()->show(doc, shapes, front, {}, session::Tool::Select); }, runs));

@@ -767,7 +767,7 @@ Scene sceneOf(const session::Session& session, const SceneOptions& options, Body
         const bool instance = doc.contains(panel.panel) && std::ranges::any_of(doc.operations(panel.panel), [&](OpId op) {
                                   return std::holds_alternative<Instance>(doc.get(op));
                               });
-        const bool selected = options.selected && *options.selected == panel.panel;
+        const bool selected = (options.selected && *options.selected == panel.panel) || std::ranges::contains(options.others, panel.panel);
         Surface surface;
         surface.colour = selected ? selectedColour : instance && options.markInstances ? instanceColour : clothColour;
         // Seen through, the cloth's two sides are one sheet of glass, as the see-through body is.

@@ -267,8 +267,8 @@ What comes next is in the [roadmap](../ROADMAP.md).
 - Several selected panels are selected, moved, turned, scaled evenly, copied,
   pasted, duplicated and deleted together, but the docks, corners and lengths
   work on one panel only: the shown one, or the single panel selected. They
-  cannot be stretched one way together (the help line says so). The 3D view
-  and the Outliner show the shown panel only. The instance buttons and "Sew as
+  cannot be stretched one way together (the help line says so). In the 3D
+  view a gizmo carries the shown panel only. The instance buttons and "Sew as
   source" work on all the selected panels. A paste or Ctrl+D does not copy
   seams, nor a panel's place and wrap in space. An instance of a turned panel
   is not turned.

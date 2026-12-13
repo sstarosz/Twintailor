@@ -5,7 +5,8 @@
 // the wheel dollies too and F frames everything.
 //
 // A click with the left button picks the panel under it (or none, on the
-// body or the floor; through a see-through body, the panel behind it). With Move (W), Rotate (E) or Scale (R) the selected
+// body or the floor; through a see-through body, the panel behind it); with Shift or Ctrl it joins the selected
+// panels, or goes out of them. With Move (W), Rotate (E) or Scale (R) the selected
 // panel shows that gizmo (render/Gizmo): arrows and squares move it, rings
 // turn it, handles scale it; Ctrl moves in whole centimetres, turns in steps
 // of 15° and scales in steps of 10 %. With Move, dragging the selected panel
@@ -109,8 +110,9 @@ public:
     std::optional<render::Gizmo> gizmo() const;
 
 signals:
-    // A click (not a drag) with the left button: the panel under it, if any.
-    void panelClicked(std::optional<twintailor::PanelId> panel);
+    // A click (not a drag) with the left button: the panel under it, if any. With Shift or Ctrl held it is
+    // Toggle: the panel joins the selected ones, or goes out of them.
+    void panelClicked(std::optional<twintailor::PanelId> panel, twintailor::session::Pick how);
     // The selected panel dragged by its gizmo or by itself: carried
     // (MoveInSpace), turned (TurnInSpace) or scaled (ScalePanel).
     void gestured(const twintailor::session::Gesture& gesture);
@@ -171,6 +173,7 @@ private:
     QPointF pressedAt_;
     TapeLie lie_ = TapeLie::Level;  // how a measurement clicked now would lie: Shift says across
     bool more_ = false;             // Ctrl: the tape along the skin goes on through another spot
+    bool joins_ = false;            // Shift or Ctrl: a click on a panel adds it to the selected ones, or takes it out
     bool movedFromPress_ = false;  // the button held has moved beyond a click
 
     // The selected panel held, by a handle of its gizmo or by a spot on it
