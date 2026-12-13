@@ -82,7 +82,7 @@ What comes next is in the [roadmap](../ROADMAP.md).
   thickness stands as flat as cotton does.
 - Keeping flat cloth stiff costs about a sixth of a step's time. Some garments
   on the body cross themselves in more places than they would without it (the
-  T-shirt samples most), and the Fitted shirt body sample keeps moving a few
+  T-shirt samples most), and the Fitted shirt sample keeps moving a few
   cm a second where it hangs.
 - Pulling the cloth holds one particle; the cloth runs while it is held and
   stops again when it is let go, if it was paused.
@@ -137,8 +137,13 @@ What comes next is in the [roadmap](../ROADMAP.md).
 - The avatar's armpits pinch a top without sleeves (sample 6) at its
   underarm points: a few edges there stretch up to about 30 %. The T-shirt
   with sleeves (sample 9) is pinched there too.
-- The Fitted shirt body sample (12) is a body only: no sleeves, collar or placket, and each half is a
-  mirrored piece, not two fronts. Its shoulder is a drop in cm, not an angle: a formula has no tangent.
+- The Fitted shirt sample (12) has no collar or placket, and each half is a
+  mirrored piece, not two fronts. Its sleeve caps are not measured from the armholes: with the sample's
+  numbers each cap is 1.5 cm longer than its two armholes, and after a change of `bust`, `armhole_depth`,
+  `shoulder_width`, `shoulder_drop`, `bicep` or `cap_height` the two differ by another amount, which the
+  seam eases in. The sleeve's hem is as wide as the cuff: it is not gathered or pleated into it, and the
+  cuff is a closed ring with no opening. The sleeves and cuffs are placed for the sample's avatar; on a
+  body whose arms hang another way they must be placed again by hand. Its shoulder is a drop in cm, not an angle: a formula has no tangent.
   It has no `waist` to type: the cloth round the waist is what the side seams (`side_in`) and the four
   waist darts leave of the bust. The avatar's arms lie against its body, so the cloth at the armholes is
   pinched harder than the T-shirt's: about 130 sides of triangles are stretched more than 15 %, the worst

@@ -570,15 +570,17 @@ Document flaredPleatedSkirt() {
     return doc;
 }
 
-// The body of a fitted shirt, without sleeves or collar: a front and a back, each a mirrored half as the
+// A fitted shirt with long sleeves and cuffs, without a collar: a front and a back, each a mirrored half as the
 // T-shirt body's, taken in to the waist three ways, as a shirt is. The side seam goes in at the waist by
 // side_in and on to the hem; a waist dart inside each half, a diamond measured from the hem, takes
 // more; and a bust dart from each side seam of the front shapes it over the bust. The front is longer than
 // the back by what its bust dart takes, so that the side seams are the same length when the dart is sewn.
 // Each of the three takes its own part and has its own numbers: a wider dart is only a wider dart, and the
 // front's darts and the back's are set apart. The shoulders are as wide as the body's, so that the armhole
-// lies round the arm where a sleeve would be sewn in. A bigger bust widens both panels.
-Document fittedShirtBody() {
+// lies round the arm where the sleeve is sewn in. A bigger bust widens both panels. Each sleeve's cap is
+// 1.5 cm longer than the two armholes it is sewn into, which the seam eases in; that is so for the numbers
+// the sample has, not by a formula.
+Document fittedShirt() {
     Document doc;
     const Param bust          = doc.add(Parameter{.name = "bust", .value = 88_cm});
     const Param hem           = doc.add(Parameter{.name = "hem", .value = 78_cm});   // round the body where the hem lies, over the hips
@@ -605,6 +607,7 @@ Document fittedShirtBody() {
         OpRef<Rect> body;
         OpRef<Mirror> fold;
         EdgeRef lowerSide, upperSide;  // from the hem to the waist, and from the waist to the underarm
+        EdgeRef armhole;               // the drawn half's; the other is fold.image(armhole)
     };
     // `longer` is what the half is longer than the shirt, between the waist and the underarm.
     const auto half = [&](const char* name, Param neckDrop, const Expr& longer) {
@@ -618,10 +621,11 @@ Document fittedShirtBody() {
         doc.add(panel, AdjustPoint{.corner = atWaist.corner(), .dx = -sideIn, .dy = 0_cm});                                  // in at the waist
         doc.add(panel, AdjustPoint{.corner = body.bottomRight(), .dx = (hem - bust) / 4, .dy = 0_cm});                 // to the hem's width
         doc.add(panel, AdjustPoint{.corner = body.topRight(), .dx = -(quarter - shoulderWidth / 2), .dy = -shoulderDrop});  // the shoulder's tip
-        doc.add(panel, Curve{.edge = underarm.after(body.right()), .bulge = -3_cm});                                   // the armhole
+        const EdgeRef armhole = underarm.after(body.right());
+        doc.add(panel, Curve{.edge = armhole, .bulge = -3_cm});
         doc.add(panel, AdjustPoint{.corner = body.topLeft(), .dx = 0_cm, .dy = -neckDrop});                            // the neckline drops
         doc.add(panel, Bezier{.edge = neck.after(body.top()), .startHandle = {0_cm, -neckDrop * 0.6}, .endHandle = {neckWidth / 2, 0_cm}});
-        return Half{.panel = panel, .body = body, .fold = doc.add(panel, Mirror{.across = body.left()}), .lowerSide = body.right(), .upperSide = atWaist.after(body.right())};
+        return Half{.panel = panel, .body = body, .fold = doc.add(panel, Mirror{.across = body.left()}), .lowerSide = body.right(), .upperSide = atWaist.after(body.right()), .armhole = armhole};
     };
     const Half front = half("front", frontNeckDrop, Expr(bustDart));
     const Half back = half("back", backNeckDrop, Expr(0_cm));
@@ -660,6 +664,51 @@ Document fittedShirtBody() {
 
     doc.arrange(front.panel, Arrangement{.placed = true, .at = {0, 107, 17}, .wrap = 150});
     doc.arrange(back.panel, Arrangement{.placed = true, .at = {0, 108, -17}, .turn = 180, .wrap = 150});
+
+    // Long set-in sleeves. The left one is drawn as a half: its left edge is the centre line, the cap rises
+    // to it, and the hem is as wide as the cuff. The right one is a mirrored instance. Left is the wearer's:
+    // the left arm is at +x.
+    const Param bicep        = doc.add(Parameter{.name = "bicep", .value = 33_cm});
+    const Param sleeveLength = doc.add(Parameter{.name = "sleeve_length", .value = 39_cm});  // under the arm, to the cuff
+    const Param capHeight    = doc.add(Parameter{.name = "cap_height", .value = 14_cm});
+    const Param wrist        = doc.add(Parameter{.name = "wrist", .value = 21_cm});
+    const Param cuffHeight   = doc.add(Parameter{.name = "cuff", .value = 5_cm});
+
+    const PanelId     leftSleeve = doc.add(Panel{.name = "left sleeve"});
+    const OpRef<Rect> sleeve     = doc.add(leftSleeve, Rect{.width = bicep / 2, .height = sleeveLength});
+    doc.add(leftSleeve, AdjustPoint{.corner = sleeve.topLeft(), .dx = 0_cm, .dy = capHeight});
+    doc.add(leftSleeve, Bezier{.edge = sleeve.top(), .startHandle = {-bicep / 4, 0_cm}, .endHandle = {bicep / 4, 0_cm}});
+    doc.add(leftSleeve, AdjustPoint{.corner = sleeve.bottomRight(), .dx = (wrist - bicep) / 2, .dy = 0_cm});
+    const OpRef<Mirror> sleeveFold = doc.add(leftSleeve, Mirror{.across = sleeve.left()});
+    doc.add(Seam::between({leftSleeve, sleeve.right()}, {leftSleeve, sleeveFold.image(sleeve.right())}));  // under the arm
+
+    const PanelId     leftCuff = doc.add(Panel{.name = "left cuff"});
+    const OpRef<Rect> cuff     = doc.add(leftCuff, Rect{.width = wrist, .height = cuffHeight});
+    doc.add(Seam::between({leftCuff, cuff.left()}, {leftCuff, cuff.right()}));
+    doc.add(Seam{.a = {SeamStretch::whole({leftCuff, cuff.top()})},
+                 .b = {SeamStretch::whole({leftSleeve, sleeve.bottom()}, false), SeamStretch::whole({leftSleeve, sleeveFold.image(sleeve.bottom())}, false)}});
+
+    const PanelId rightSleeve = doc.add(Panel{.name = "right sleeve"});
+    doc.add(rightSleeve, Instance{.source = leftSleeve, .mirrored = true});
+    doc.sewAsSource(rightSleeve);
+    const PanelId rightCuff = doc.add(Panel{.name = "right cuff"});
+    doc.add(rightCuff, Instance{.source = leftCuff, .mirrored = true});
+    doc.sewAsSource(rightCuff);
+
+    // The caps into the armholes. On both arms the half of the sleeve that faces the front is the mirrored one.
+    const auto sewCap = [&](const Half& to, const EdgeRef& armhole, PanelId into, const EdgeRef& cap) { doc.add(Seam::between({to.panel, armhole}, {into, cap})); };
+    sewCap(front, front.armhole, leftSleeve, sleeveFold.image(sleeve.top()));
+    sewCap(back, back.fold.image(back.armhole), leftSleeve, sleeve.top());
+    sewCap(front, front.fold.image(front.armhole), rightSleeve, sleeveFold.image(sleeve.top()));
+    sewCap(back, back.armhole, rightSleeve, sleeve.top());
+
+    // Each sleeve bent most of the way round its arm and each cuff round its wrist, with the arm in the middle
+    // of the tube: the avatar's arm hangs outwards and forwards, so the tube is turned to face that way and
+    // leans as the arm does. A sleeve that starts with the arm through its cloth does not find its way on.
+    doc.arrange(leftSleeve, Arrangement{.placed = true, .at = {27.8, 105, -0.2}, .turn = 60, .tilt = -23, .wrap = 300});
+    doc.arrange(rightSleeve, Arrangement{.placed = true, .at = {-27.8, 105, -0.2}, .turn = -60, .tilt = -23, .wrap = 300});
+    doc.arrange(leftCuff, Arrangement{.placed = true, .at = {36.2, 77.5, 5.9}, .turn = 60, .tilt = -23, .wrap = 300});
+    doc.arrange(rightCuff, Arrangement{.placed = true, .at = {-36.2, 77.5, 5.9}, .turn = -60, .tilt = -23, .wrap = 300});
     return doc;
 }
 
@@ -679,7 +728,7 @@ const std::vector<Sample>& samples() {
         {"9. T-shirt", tshirt, avatar},
         {"10. Thigh-high stockings", stockings, avatar},
         {"11. Pleated skirt", pleatedSkirt, avatar},
-        {"12. Fitted shirt body", fittedShirtBody, avatar},
+        {"12. Fitted shirt", fittedShirt, avatar},
         {"13. Flared pleated skirt", flaredPleatedSkirt, avatar},
     };
     return all;

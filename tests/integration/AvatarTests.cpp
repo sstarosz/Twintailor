@@ -499,7 +499,7 @@ TEST_CASE("the T-shirt sample sews shut on the avatar, a sleeve round each arm")
     EXPECT((cloth.fastest() < 5.0), "it has settled");
 }
 
-TEST_CASE("the fitted shirt body sample sews shut on the avatar, its darts closed, and comes to rest")
+TEST_CASE("the fitted shirt sample sews shut on the avatar, its darts closed and its arms in the sleeves, and comes to rest")
 {
     const Document doc = session::samples()[11].build();
     const Result shapes = evaluate(doc);
@@ -523,12 +523,18 @@ TEST_CASE("the fitted shirt body sample sews shut on the avatar, its darts close
                 const double flat = std::hypot(b.x - a.x, b.y - a.y);
                 if (length(cloth.positions()[p][t[(i + 1) % 3]] - cloth.positions()[p][t[i]]) > 1.15 * flat) ++stretched, longestStretched = std::max(longestStretched, flat);
             }
-    std::printf("      fitted shirt body: widest stitch %.2f cm, nearest to the body %.2f cm, from %.1f to %.1f cm, %zu sides stretched over 15 %% (the longest %.2f cm flat), worst %.0f%%, fastest %.1f cm/s\n",
+    std::printf("      fitted shirt: widest stitch %.2f cm, nearest to the body %.2f cm, from %.1f to %.1f cm, %zu sides stretched over 15 %% (the longest %.2f cm flat), worst %.0f%%, fastest %.1f cm/s\n",
                 widest, deepest, lowest, highest, stretched, longestStretched, 100 * worstStretch(mesh, cloth.positions()), cloth.fastest());
     EXPECT((cloth.sound() && !cloth.sewing()), "it is sewn, and every position is a number");
-    EXPECT((widest < 0.5), "every stitch is closed: the sides, the shoulders and the legs of the six darts");
+    EXPECT((widest < 0.5), "every stitch is closed: the sides, the shoulders, the legs of the six darts, the sleeves and the cuffs");
     EXPECT((deepest > -0.5), "no particle is deep inside the body");
-    EXPECT((lowest > 75.0 && highest > 130.0), "it hangs from the shoulders, its hem at the hips");
+    EXPECT((lowest > 65.0 && highest > 130.0), "it hangs from the shoulders, its cuffs at the wrists");
+    // Each arm is in its sleeve: all the way down, the sleeve's cloth is round the arm's own line, never beside it.
+    for (const std::size_t sleeve : {std::size_t{2}, std::size_t{4}}) {
+        double farthest = 0.0;
+        for (const Vec3& p : cloth.positions()[sleeve]) farthest = std::max(farthest, distanceTo(body, p));
+        EXPECT((farthest < 4.0), "no part of a sleeve is more than 4 cm from the arm");
+    }
     EXPECT((cloth.fastest() < 5.0), "it has settled");
 }
 
