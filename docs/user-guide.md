@@ -196,14 +196,19 @@ length. With no edge selected, Measure is the tape for the body (above).
   wider, or towards the edge or away from it to move the widest place; drag the foot along the edge to move the dart. A
   seam over the edge it is measured from stays one seam, and a mirrored panel gets the dart on both
   halves.
-  The Fitted shirt body sample (File > Samples) is made with both kinds: a front and a back taken in
+  The Fitted shirt sample (File > Samples) is made with both kinds: a front and a back taken in
   to the waist by the side seams, a waist dart inside each half, measured from the hem, and a bust
   dart from each side seam of the front. Each has numbers of its own: `side_in` for the side seams,
   `front_waist_dart` and `front_dart_from_centre`, `back_waist_dart` and `back_dart_from_centre` for
   the waist darts (a wider dart is only a wider dart), `waist_height` for both, `bust_dart`, and `hem`
   for how wide it is at the hem. Its
   shoulders are `shoulder_width` apart, so the armholes lie round the arms; change `bust` and the
-  panels, the side seams and the darts follow.
+  panels, the side seams and the darts follow. It has long set-in sleeves with cuffs: `bicep`,
+  `sleeve_length` (under the arm, down to the cuff), `cap_height`, `wrist` and `cuff`. The left sleeve
+  and cuff are drawn, and the right ones are mirrored instances of them. Its collar is two panels: a stand (`collar` long, `collar_stand` high) sewn round the neckline, its two
+  ends sewn to each other at the centre front as a buttoned collar's are, and a leaf
+  sewn to the stand's top and turned down over it by that seam's fold of 170°, open at the centre front, `collar_leaf` deep at the back and `collar_point` at
+  its points. Both have particles 1 cm apart, finer than the body's.
 - **A point on an edge**: the Point tool (P) puts a corner where an edge is clicked, in one
   Point layer; drag it with Select to move it, which changes the same layer. The layer keeps the
   point's place in cm from the corner of the edge it is nearer to (to a millimetre): a neck point
@@ -354,7 +359,8 @@ length. With no edge selected, Measure is the tape for the body (above).
   is plain there: no line holds it. The 3D view draws no crease as a sharp line: a fold has a round nose,
   as thick cloth has, rounded on its outside by about the fabric's thickness. It takes the last 1.25 times
   the thickness of each side, and no less than 3 mm, and is as round as the cloth is really folded there.
-  A closed seam the cloth folds along is lit round, without a nose. A fold held less than all the way
+  A closed seam with a fold is lit round, without a nose; one with no fold, as a dart's or a side seam, is
+  shaded across as cloth inside a panel, so that it shows no edge. A fold held less than all the way
   is round in the cloth itself: see Hold, under Creases.
 - **Creases**: the Crease tool (Draft tab) takes an internal line, drawn with the Line tool: one click and the
   cloth is folded along it, flat onto itself towards the front of the panel, and a card opens beside the line
@@ -470,7 +476,9 @@ length. With no edge selected, Measure is the tape for the body (above).
 - **A seam's fold**, the number at the right of its card, is how far the cloth is turned at the seam, as a
   Crease turns it at its line: 180° is one side folded flat onto the other towards the front, -180° towards
   the back, 0° (what a new seam has) leaves the seam to fold as the cloth pleases. It is for a seam that
-  runs down a fold, as a split down a pleat's inner fold. The table marks a seam that folds as it marks a
+  runs down a fold, as a split down a pleat's inner fold or a collar's leaf over its stand. A seam sewn
+  start to start, whose two panels' fronts face opposite ways, folds towards the front of its first side
+  for a positive angle. The table marks a seam that folds as it marks a
   crease, over the seam's blue in the creases' green: dashes for a fold towards the front, dashes and dots
   for one towards the back, with the angle by it. Under it on the card are **opens** and **hold**, as a
   Crease has them: opens is how many degrees less the cloth is turned at the seam's lower end than at its

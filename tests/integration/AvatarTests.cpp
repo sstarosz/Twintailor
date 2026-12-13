@@ -499,7 +499,7 @@ TEST_CASE("the T-shirt sample sews shut on the avatar, a sleeve round each arm")
     EXPECT((cloth.fastest() < 5.0), "it has settled");
 }
 
-TEST_CASE("the fitted shirt body sample sews shut on the avatar, its darts closed, and comes to rest")
+TEST_CASE("the fitted shirt sample sews shut on the avatar, its darts closed, its arms in the sleeves and its collar turned down round the neck, and comes to rest")
 {
     const Document doc = session::samples()[11].build();
     const Result shapes = evaluate(doc);
@@ -523,12 +523,63 @@ TEST_CASE("the fitted shirt body sample sews shut on the avatar, its darts close
                 const double flat = std::hypot(b.x - a.x, b.y - a.y);
                 if (length(cloth.positions()[p][t[(i + 1) % 3]] - cloth.positions()[p][t[i]]) > 1.15 * flat) ++stretched, longestStretched = std::max(longestStretched, flat);
             }
-    std::printf("      fitted shirt body: widest stitch %.2f cm, nearest to the body %.2f cm, from %.1f to %.1f cm, %zu sides stretched over 15 %% (the longest %.2f cm flat), worst %.0f%%, fastest %.1f cm/s\n",
+    std::printf("      fitted shirt: widest stitch %.2f cm, nearest to the body %.2f cm, from %.1f to %.1f cm, %zu sides stretched over 15 %% (the longest %.2f cm flat), worst %.0f%%, fastest %.1f cm/s\n",
                 widest, deepest, lowest, highest, stretched, longestStretched, 100 * worstStretch(mesh, cloth.positions()), cloth.fastest());
     EXPECT((cloth.sound() && !cloth.sewing()), "it is sewn, and every position is a number");
-    EXPECT((widest < 0.5), "every stitch is closed: the sides, the shoulders and the legs of the six darts");
+    EXPECT((widest < 0.5), "every stitch is closed: the sides, the shoulders, the legs of the six darts, the sleeves and the cuffs");
     EXPECT((deepest > -0.5), "no particle is deep inside the body");
-    EXPECT((lowest > 75.0 && highest > 130.0), "it hangs from the shoulders, its hem at the hips");
+    EXPECT((lowest > 65.0 && highest > 130.0), "it hangs from the shoulders, its cuffs at the wrists");
+    // Each arm is in its sleeve: all the way down, the sleeve's cloth is round the arm's own line, never beside it.
+    for (const std::size_t sleeve : {std::size_t{2}, std::size_t{4}}) {
+        double farthest = 0.0;
+        for (const Vec3& p : cloth.positions()[sleeve]) farthest = std::max(farthest, distanceTo(body, p));
+        EXPECT((farthest < 4.0), "no part of a sleeve is more than 4 cm from the arm");
+    }
+    // The collar's leaf hangs from the stand's top, outside it: its free edge is below the edge sewn to the stand
+    // on both sides of the neck, and it lies on the shirt.
+    const std::size_t leaf = 7;
+    double farthest = 0.0;
+    std::array<double, 2> sewnEdge{}, freeEdge{};
+    std::array<int, 2> sewnCount{}, freeCount{};
+    for (std::size_t k = 0; k < mesh.panels[leaf].points.size(); ++k) {
+        const Vec2 flat = mesh.panels[leaf].points[k];
+        const Vec3 p = cloth.positions()[leaf][k];
+        farthest = std::max(farthest, distanceTo(body, p));
+        const std::size_t side = p.x < 0.0 ? 0 : 1;
+        if (flat.y < 0.1) sewnEdge[side] += p.y, ++sewnCount[side];
+        else if (flat.y > 4.0) freeEdge[side] += p.y, ++freeCount[side];
+    }
+    std::printf("      its collar: the leaf's sewn edge at %.1f and %.1f cm, its free edge at %.1f and %.1f cm, farthest from the body %.2f cm\n",
+                sewnEdge[0] / sewnCount[0], sewnEdge[1] / sewnCount[1], freeEdge[0] / freeCount[0], freeEdge[1] / freeCount[1], farthest);
+    for (const std::size_t side : {std::size_t{0}, std::size_t{1}})
+        EXPECT((freeEdge[side] / freeCount[side] < sewnEdge[side] / sewnCount[side] - 1.5), "the leaf's free edge is at least 1.5 cm below the edge sewn to the stand, on each side of the neck");
+    EXPECT((farthest < 4.0), "no part of the leaf is more than 4 cm from the body");
+    // The seam's fold turns the leaf down over the stand: the angle between the two at the seam, from each particle
+    // of the leaf's first row beside the seam to the seam and on to the stand's first row. With no fold it is
+    // over 110 degrees: the leaf leans away from the stand and the stand's top shows.
+    const std::size_t stand = 6;
+    double between = 0.0;
+    int beside = 0;
+    const auto nearestOf = [&](std::size_t panel, Vec3 to, double low, double high) {
+        std::optional<Vec3> nearest;
+        for (std::size_t k = 0; k < mesh.panels[panel].points.size(); ++k) {
+            const double y = mesh.panels[panel].points[k].y;
+            if (y >= low && y <= high && (!nearest || length(cloth.positions()[panel][k] - to) < length(*nearest - to))) nearest = cloth.positions()[panel][k];
+        }
+        return nearest;
+    };
+    for (std::size_t k = 0; k < mesh.panels[leaf].points.size(); ++k) {
+        if (mesh.panels[leaf].points[k].y < 0.5 || mesh.panels[leaf].points[k].y > 1.5) continue;
+        const Vec3 onLeaf = cloth.positions()[leaf][k];
+        const std::optional<Vec3> seam = nearestOf(leaf, onLeaf, -0.1, 0.1);
+        const std::optional<Vec3> onStand = seam ? nearestOf(stand, *seam, 1.5, 2.5) : std::nullopt;  // the stand is 3 cm high, its top the seam
+        if (!onStand || length(onLeaf - *seam) < 1e-6 || length(*onStand - *seam) < 1e-6) continue;
+        between += degrees(std::acos(std::clamp(dot(normalized(onLeaf - *seam), normalized(*onStand - *seam)), -1.0, 1.0)));
+        ++beside;
+    }
+    REQUIRE(beside > 0);
+    std::printf("      at the seam the leaf and the stand are %.0f degrees apart\n", between / beside);
+    EXPECT((between / beside < 95.0), "the seam's fold turns the leaf down over the stand: at the seam the two are less than 95 degrees apart");
     EXPECT((cloth.fastest() < 5.0), "it has settled");
 }
 

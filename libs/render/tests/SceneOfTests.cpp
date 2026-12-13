@@ -584,7 +584,7 @@ TEST_CASE("a fold of thick cloth has a round nose: across the line the drawn clo
     EXPECT((sharpest < 30.0), "no edge in the nose is sharper than a third of the fold");
 }
 
-TEST_CASE("a closed seam the cloth is folded along is drawn round as a crease is: both sides lit one way on the seam, and each as it lies 3 mm from it")
+TEST_CASE("a closed seam with a fold is drawn round as a crease is: both sides lit one way on the seam, and each as it lies 3 mm from it; a seam with no fold, as a dart's, is lit as cloth inside a panel")
 {
     // Two squares of 20 cm sewn side by side, the right one turned 120 degrees about the seam, behind the left.
     Document doc;
@@ -595,7 +595,11 @@ TEST_CASE("a closed seam the cloth is folded along is drawn round as a crease is
     const OpRef<Rect> b = doc.add(side, Rect{.width = 20_cm, .height = 20_cm});
     const double turn = 120.0 * std::numbers::pi / 180.0;
     doc.arrange(side, Arrangement{.placed = true, .at = {10.0 * std::cos(turn), 100, -10.0 * std::sin(turn)}, .turn = 120.0});
-    doc.add(Seam::between({flat, a.right()}, {side, b.left()}));
+    Seam folded = Seam::between({flat, a.right()}, {side, b.left()});
+    folded.fold = -120.0;
+    Document plain = doc;
+    plain.add(Seam::between({flat, a.right()}, {side, b.left()}));
+    doc.add(folded);
     session::Session session(doc, session::Threading::OneStepPerAdvance);
     session.update();
     const Scene scene = sceneOf(session, {.body = false});
@@ -615,6 +619,14 @@ TEST_CASE("a closed seam the cloth is folded along is drawn round as a crease is
     EXPECT(fromTheSeam, "the triangles that touch the seam have points of their own beside it");
     EXPECT(asItLies, "which are lit as the panel lies");
     EXPECT(turnedOnTheSeam, "while on the seam the cloth is lit out of the fold, as the other side is");
+
+    // With no fold the seam is no line: its sides share their normals and nothing is put beside it, so the
+    // cloth is lit across it as it is inside a panel, and a dart shows no edge.
+    session::Session unfolded(plain, session::Threading::OneStepPerAdvance);
+    unfolded.update();
+    const Scene smooth = sceneOf(unfolded, {.body = false});
+    REQUIRE(smooth.surfaces.size() == 2);
+    EXPECT(smooth.surfaces[0].between.empty(), "a seam with no fold has no points of its own beside it");
 }
 
 TEST_CASE("a crease that opens to nothing is drawn round where it is turned and as plain cloth where it is not")

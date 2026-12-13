@@ -489,7 +489,7 @@ struct Nose {
 // along its outline that joins them. A fold is drawn round, not as a sharp line: a triangle that touches a
 // crease has points of its own beside it (Surface::between), lit as the cloth on that side of the crease lies,
 // and is cut in pieces there, and the cloth between those points and the crease is bent round (Nose). A closed
-// seam is lit round in the same way: `sewn` says, for each particle, whether a stitch that is shut holds it,
+// seam with a fold is lit round in the same way: `sewn` says, for each particle, whether a shut stitch of one holds it,
 // and the cloth beside two such neighbours on the outline is lit as the panel lies there, up to the band. A
 // particle a stitch holds is drawn where it is, with the other cloth.
 void addSheets(Surface& surface, const sim::PanelMesh& panel, std::span<const Vec3> places, std::span<const char> sewn) {
@@ -749,11 +749,13 @@ Scene sceneOf(const session::Session& session, const SceneOptions& options, Body
     const sim::Placement& positions = session.shownPositions();
     Lines wire{{}, {0.1F, 0.12F, 0.16F, 0.55F}};
     const std::vector<std::vector<Vec3>> normals = sim::clothNormals(mesh, positions);
-    // The particles a seam's shut stitch holds: the two sides share a normal there (sim::clothNormals).
+    // The particles a shut stitch of a seam with a fold holds: the two sides share a normal there
+    // (sim::clothNormals), and the cloth beside them is lit as each side lies. A seam with no fold, as a dart's
+    // legs or a side seam, is lit across as cloth inside a panel is: it is no line.
     std::vector<std::vector<char>> sewn(mesh.panels.size());
     for (const sim::Stitch& stitch : mesh.stitches) {
         const std::size_t a = stitch.panelA, b = stitch.panelB;
-        if (stitch.seam == SeamId{} || stitch.under != 0.0 || a >= positions.size() || b >= positions.size()) continue;
+        if (stitch.seam == SeamId{} || stitch.under != 0.0 || stitch.fold == 0.0 || a >= positions.size() || b >= positions.size()) continue;
         if (stitch.pointA >= positions[a].size() || stitch.pointB >= positions[b].size()) continue;
         if (length(positions[a][stitch.pointA] - positions[b][stitch.pointB]) > sim::joinedWithin) continue;
         for (const auto& [panel, point] : {std::pair{a, stitch.pointA}, std::pair{b, stitch.pointB}}) {

@@ -82,7 +82,7 @@ What comes next is in the [roadmap](../ROADMAP.md).
   thickness stands as flat as cotton does.
 - Keeping flat cloth stiff costs about a sixth of a step's time. Some garments
   on the body cross themselves in more places than they would without it (the
-  T-shirt samples most), and the Fitted shirt body sample keeps moving a few
+  T-shirt samples most), and the Fitted shirt sample keeps moving a few
   cm a second where it hangs.
 - Pulling the cloth holds one particle; the cloth runs while it is held and
   stops again when it is let go, if it was paused.
@@ -137,8 +137,23 @@ What comes next is in the [roadmap](../ROADMAP.md).
 - The avatar's armpits pinch a top without sleeves (sample 6) at its
   underarm points: a few edges there stretch up to about 30 %. The T-shirt
   with sleeves (sample 9) is pinched there too.
-- The Fitted shirt body sample (12) is a body only: no sleeves, collar or placket, and each half is a
-  mirrored piece, not two fronts. Its shoulder is a drop in cm, not an angle: a formula has no tangent.
+- A closed seam shows nothing on the cloth in the 3D view but its fold: there is no stitching along a
+  seam, beside it or along a hem. A line drawn inside a panel shows on the cloth only while its panel is
+  selected.
+- The Fitted shirt sample (12) has no placket, and each half is a
+  mirrored piece, not two fronts. Its collar is as long as its number `collar` says, not as the neckline is:
+  after a change of `neck_width`, `front_neck_drop` or `back_neck_drop`, type the new length (the seam eases
+  in 2 cm or so). The stand's ends are sewn to each other at the centre front, where the shirt does not
+  open: the collar cannot be worn open. The stand and the leaf start as rings round the sample's avatar's
+  neck. The leaf is turned down by its seam's fold but not pressed flat: at the seam it stands about 75
+  degrees from the stand, not the 10 its 170 degrees ask for, and at a side it can sink a little into the
+  shirt. A point longer than about 8 cm can curl up or tuck under, and the stand's ends can twist a little
+  where they meet. With particles finer than 1 cm the collar is crisper but does not always come to rest. Its sleeve caps are not measured from the armholes: with the sample's
+  numbers each cap is 1.5 cm longer than its two armholes, and after a change of `bust`, `armhole_depth`,
+  `shoulder_width`, `shoulder_drop`, `bicep` or `cap_height` the two differ by another amount, which the
+  seam eases in. The sleeve's hem is as wide as the cuff: it is not gathered or pleated into it, and the
+  cuff is a closed ring with no opening. The sleeves and cuffs are placed for the sample's avatar; on a
+  body whose arms hang another way they must be placed again by hand. Its shoulder is a drop in cm, not an angle: a formula has no tangent.
   It has no `waist` to type: the cloth round the waist is what the side seams (`side_in`) and the four
   waist darts leave of the bust. The avatar's arms lie against its body, so the cloth at the armholes is
   pinched harder than the T-shirt's: about 130 sides of triangles are stretched more than 15 %, the worst
@@ -436,8 +451,9 @@ What comes next is in the [roadmap](../ROADMAP.md).
 - A seam's fold opens from the seam's upper end on the table to its lower end, never the other way, and
   along a seam of several stretches on different panels by the count of its stitches. A seam cut in two by
   a line's end opens over each piece anew. A seam with no fold at all still folds as the cloth pleases:
-  nothing keeps it from folding to a ridge (#74). A seam sewn start to start (twisted) folds nothing: its
-  two fronts face opposite ways. The table marks a seam that folds; the 3D view does not, and the
+  nothing keeps it from folding to a ridge (#74). A seam sewn start to start, whose two
+  fronts face opposite ways, folds towards the front of its first side; the table and the seam's card do
+  not say which side that is. The table marks a seam that folds; the 3D view does not, and the
   arrangement does not lay panels folded at a seam.
 - Every pleat of a layer has the same depth and turns the same way, spread evenly along the whole
   edge. Pleats on part of an edge, or of different depths, are separate panels sewn together.
