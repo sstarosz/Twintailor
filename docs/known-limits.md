@@ -471,7 +471,13 @@ What comes next is in the [roadmap](../ROADMAP.md).
 - An exported file has one normal for each particle: on a crease it faces out of the fold, so another
   program shades the cloth round the fold across the uneven triangles beside it, which can show as teeth
   along a pressed fold, where the 3D view draws it round with points of its own.
-- The round nose of a fold is only drawn, in the 3D view: the simulation turns the cloth along one line of
+- A round fold (Hold less than 1, in thick cloth) is as smooth as the mesh is fine: a loop with a radius of
+  0.8 cm is bumpy with particles 1 cm apart, and wants 0.7 cm or less, which makes the cloth slower. Hold
+  sets how round a fold is and how firmly it is kept together; the radius has no number of its own. In
+  thin cloth, or with particles far apart, a fold held less is sharp as one held all the way: its radius
+  is under half the distance the layers keep. At an end on a sewn edge a fold is sharp, also where nothing
+  is sewn across it there.
+- The round nose of a fold pressed sharp is only drawn, in the 3D view: the simulation turns the cloth along one line of
   particles, and Export OBJ writes it so, which another program shows as a sharp edge. A closed seam has no
   nose, only the light turns round it. Where particles lie close beside a fold, its nose can be a little
   uneven.

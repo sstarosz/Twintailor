@@ -519,6 +519,7 @@ void addSheets(Surface& surface, const sim::PanelMesh& panel, std::span<const Ve
         if (hinge.a >= particles || hinge.b >= particles || hinge.crease >= panel.creases.size()) continue;
         const sim::CreaseLine& crease = panel.creases[hinge.crease];
         if (crease.hold <= 0.0 || (crease.angle == 0.0 && crease.endAngle == 0.0)) continue;
+        if (panel.roundOf(crease) > 0.0) continue;  // the cloth itself is round there
         lineAlong(hinge.a, hinge.b);
     }
     if (sewn.size() == particles)

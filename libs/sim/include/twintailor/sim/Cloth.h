@@ -20,6 +20,10 @@
 // the far corners of two triangles are kept apart too (Behaviour::bend), which
 // is strong on a sharp fold and nothing near flat.
 //
+// A crease held all the way is pressed sharp: the cloth turns along its line.
+// One held less in thick cloth is round (PanelMesh::roundOf): the cloth turns
+// over a band beside the line, and its two layers stand apart at the fold.
+//
 // Cloth is kept from passing through cloth by keeping its particles apart:
 // no two may come closer than about six tenths of the mesh's particle
 // distance, unless they are that close in the flat pattern or sewn together.
@@ -201,6 +205,7 @@ private:
         double hold = 1.0;
         double give = 0.0;
         uint32_t sewnA = 0xFFFFFFFFU, sewnB = 0xFFFFFFFFU;  // none: a crease in one panel
+        bool beside = false;  // of a round fold: a side beside its line, which turns a share of the fold
     };
     struct Thread {
         uint32_t a = 0, b = 0;

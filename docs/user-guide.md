@@ -354,7 +354,8 @@ length. With no edge selected, Measure is the tape for the body (above).
   is plain there: no line holds it. The 3D view draws no crease as a sharp line: a fold has a round nose,
   as thick cloth has, rounded on its outside by about the fabric's thickness. It takes the last 1.25 times
   the thickness of each side, and no less than 3 mm, and is as round as the cloth is really folded there.
-  A closed seam the cloth folds along is lit round, without a nose.
+  A closed seam the cloth folds along is lit round, without a nose. A fold held less than all the way
+  is round in the cloth itself: see Hold, under Creases.
 - **Creases**: the Crease tool (Draft tab) takes an internal line, drawn with the Line tool: one click and the
   cloth is folded along it, flat onto itself towards the front of the panel, and a card opens beside the line
   with its numbers; a second click on the same line folds it the other way, towards the back. In the edge
@@ -363,7 +364,9 @@ length. With no edge selected, Measure is the tape for the body (above).
   towards the back dash and dot, as on a pattern, with its angle by it. The card and the line's Crease layer in
   the Attribute Editor have the numbers, which can be formulas: **Angle**, from -180 to 180 degrees (180 folds the cloth flat
   onto itself, 90 is a right angle, 160 a lapel turned back, 0 no fold), **Hold**, from 0 to 1 (1 keeps the
-  fold against the cloth's weight and the body, less lets the cloth give, 0 makes no crease), and **Opens**,
+  fold against the cloth's weight and the body and presses it sharp; less lets the cloth give and makes the
+  fold round, a loop with a radius of 5 times the fabric's thickness times what is missing to 1, so 0.8 cm
+  for 4 mm cloth held 0.6; 0 makes no crease), and **Opens**,
   how many degrees less the cloth turns at the line's lower end than at its upper end, evenly between (a level
   line's left end counts as the upper; a negative number turns it further at the lower end). A crease that
   opens has its angle on the table by both ends. A crease

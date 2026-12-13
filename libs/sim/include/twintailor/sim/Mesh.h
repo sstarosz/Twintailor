@@ -101,6 +101,16 @@ struct PanelMesh {
     // How thick its cloth is (Fabric::thickness), in cm.
     double thickness = Fabric{}.thickness;
 
+    // How many thicknesses of its cloth the radius is that a fold held by nothing would turn with.
+    static constexpr double roundestFold = 5.0;
+    // The radius, in cm, that a crease's fold turns with where nothing presses it flat; 0 for one pressed
+    // sharp. A crease held all the way is pressed sharp; one held less is rounder, and thick cloth folds
+    // rounder than thin: the cloth turns over a band beside the line, not along the line alone.
+    double roundOf(const CreaseLine& line) const {
+        const double radius = thickness * roundestFold * (1.0 - line.hold);
+        return line.hold > 0.0 && radius > layerGap / 2.0 ? radius : 0.0;
+    }
+
     // The particles along an edge; nullptr if the panel has no such edge.
     const EdgeParticles* along(const EdgeRef& edge) const;
     double area() const;

@@ -238,6 +238,37 @@ TEST_CASE("a crease of 180 degrees folds a sheet onto itself along its line and 
     }
 }
 
+TEST_CASE("a fold held less than all the way in thick cloth is round: the cloth turns over a band beside the line, and its two layers stand apart at the fold; held all the way it is pressed sharp")
+{
+    // How high a sheet of 4 mm cloth folded in half on the floor stands at its fold, and how far the cloth is
+    // turned at the fold's own line.
+    const auto folded = [](double hold) {
+        Document doc;
+        doc.set(Fabric{.thickness = 0.4});
+        const PanelId panel = doc.add(Panel{.name = "sheet"});
+        const OpRef<Rect> rect = doc.add(panel, Rect{.width = 30_cm, .height = 30_cm});
+        const LineOnEdges across = lineOnEdges(doc, panel, {rect.left(), 0.5}, {rect.right(), 0.5});
+        doc.arrange(panel, Arrangement{.placed = true, .at = {0, 5, 0}, .tilt = 90});
+        const Vec3 up = inSpace(doc.get(panel).arrangement, {0.0, 0.0, 1.0});
+        doc.add(panel, Crease{.line = across.line.line(), .angle = up.y > 0.0 ? 180_deg : -180_deg, .hold = hold});
+        const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = 1_cm});
+        Cloth cloth(mesh, arranged(doc, mesh));
+        run(cloth, Body{}, 4.0);
+        EXPECT((cloth.sound()), "every position is still a number");
+        // The fold is the cloth within 2 cm of the line on the flat panel.
+        const std::vector<Vec3>& at = cloth.positions()[0];
+        double lowest = 1e9, highest = -1e9;
+        for (std::size_t k = 0; k < at.size(); ++k)
+            if (std::abs(mesh.panels[0].points[k].y - 15.0) < 2.0) lowest = std::min(lowest, at[k].y), highest = std::max(highest, at[k].y);
+        std::printf("      hold %.1f: the fold stands %.2f cm high, fastest %.2f cm/s, stretch %.1f%%\n", hold, highest - lowest, cloth.fastest(), 100 * worstStretch(mesh, cloth.positions()));
+        return highest - lowest;
+    };
+    const double pressed = folded(1.0), soft = folded(0.6);
+    // Held 0.6, 4 mm cloth turns with a radius of 0.8 cm: 5 thicknesses for a fold not held at all.
+    EXPECT((soft > 1.55 && soft < 2.2), "the round fold stands about twice its radius of 0.8 cm high");
+    EXPECT((pressed < soft - 0.25), "the pressed one lies flatter: its layers a layer apart");
+}
+
 TEST_CASE("a seam that folds the cloth turns its two panels at the seam as a crease turns one: towards their fronts for a positive angle, towards their backs for a negative one")
 {
     for (const double angle : {90.0, -90.0}) {
