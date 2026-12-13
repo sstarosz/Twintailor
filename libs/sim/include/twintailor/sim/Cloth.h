@@ -9,9 +9,20 @@
 //
 // The method is XPBD with small steps: every step is cut into short
 // sub-steps, and in each the particles move freely and are then corrected so
-// that edges keep their length, folds resist bending, stitches close and
+// that edges keep their length, the cloth resists bending, stitches close and
 // nothing is inside the body. It is stable for any setting, and the same
 // input always gives the same motion.
+//
+// Bending is resisted twice over. Cloth is cut flat and is as hard to bend out
+// of that as its fabric is stiff (Behaviour::bendingStiffness): a box pleat's
+// face stands flat, and a flap held at one end sags as a beam of that
+// stiffness does. That push is weak where the cloth is folded right back, so
+// the far corners of two triangles are kept apart too (Behaviour::bend), which
+// is strong on a sharp fold and nothing near flat.
+//
+// A crease held all the way is pressed sharp: the cloth turns along its line.
+// One held less in thick cloth is round (PanelMesh::roundOf): the cloth turns
+// over a band beside the line, and its two layers stand apart at the fold.
 //
 // Cloth is kept from passing through cloth by keeping its particles apart:
 // no two may come closer than about six tenths of the mesh's particle
@@ -58,6 +69,7 @@ struct Behaviour {
     double weight = 0.02;      // grams per square cm; 0.02 is a 200 g/m2 cotton
     double stretch = 1e-7;     // how easily it stretches: 0 not at all, larger is stretchier
     double bend = 5e-3;        // how easily a cloth 1 mm thick folds: smaller is stiffer, like card; a thicker fabric bends less easily
+    double bendingStiffness = 50.0;  // g cm2/s2: how hard flat cloth 1 mm thick is to bend, the moment over each cm of width for a curve of 1 cm radius
     double friction = 0.35;    // against the body and the floor: 0 slides freely
     double fromBody = 0.3_cm;  // how far its particles stay from the body and the floor; half the cloth's thickness if that is more
     double airDrag = 1.5;      // how quickly motion dies away, per second
@@ -167,6 +179,21 @@ private:
         double rest = 0.0;
         double shareA = 0.0, shareB = 0.0;  // how much of a correction each end takes; set at the start of every step
     };
+    // The two triangles beside a side of the cloth that is no crease, brought back into one plane as they
+    // were cut, as hard to bend as the fabric is: the side's two particles and the two far corners. The sum
+    // of their places, each by its `curve`, is nothing while they lie flat, however stretched or turned, and
+    // points out of the bend when they do not. `area` is that of the two triangles; `share` is how much of a
+    // correction each particle takes, set at the start of every step.
+    struct Bend {
+        std::array<uint32_t, 4> particles{};
+        std::array<double, 4> curve{};
+        std::array<double, 4> share{};
+        double area = 0.0;
+    };
+    // The Bend of two triangles with a side in common, as they were cut: `left` is the side's two ends and
+    // the far corner of one, `right` the same ends and the far corner of the other, each in its own panel's
+    // flat pattern.
+    static Bend bendOf(const std::array<uint32_t, 4>& particles, const std::array<Vec2, 3>& left, const std::array<Vec2, 3>& right);
     // A crease's stretch: the two triangles that share the side a-b, whose far corners are `left` and `right`
     // looking from a to b, are turned `turn` radians (positive towards the front) and held as firmly as
     // `hold` says. `give` is how much the hinge gives, worked out at the start of every step.
@@ -178,6 +205,7 @@ private:
         double hold = 1.0;
         double give = 0.0;
         uint32_t sewnA = 0xFFFFFFFFU, sewnB = 0xFFFFFFFFU;  // none: a crease in one panel
+        bool beside = false;  // of a round fold: a side beside its line, which turns a share of the fold
     };
     struct Thread {
         uint32_t a = 0, b = 0;
@@ -238,17 +266,22 @@ private:
     double fromBody() const { return std::max(behaviour_.fromBody, thickness_ / 2.0); }
     // How much thicker the cloth is than what its particles' distance apart holds: a new document's fabric.
     double thickerThanHeld() const { return thickness_ - Fabric{}.thickness; }
-    // How easily the cloth folds: Behaviour::bend for a new document's fabric; a thicker fabric bends less
-    // easily by the square of how much thicker it is, a thinner one more easily.
-    double bends() const {
+    // How much harder to bend the cloth is than a new document's fabric: the square of how much thicker it is.
+    double stiffer() const {
         const double thicker = std::max(thickness_, thinnestFabric) / Fabric{}.thickness;
-        return behaviour_.bend / (thicker * thicker);
+        return thicker * thicker;
     }
+    // How easily the cloth folds, and how stiff it is flat: Behaviour::bend and Behaviour::bendingStiffness,
+    // for its thickness.
+    double bends() const { return behaviour_.bend / stiffer(); }
+    double stiffness() const { return behaviour_.bendingStiffness * stiffer(); }
     void liftPlacedPanels(double floor);  // those put under the floor since the last step
     void share(std::vector<Link>& links, double compliance, double stepSquared) const;
     void solve(const std::vector<Link>& links);
+    void share(std::vector<Bend>& bends, double stiffness, double stepSquared) const;
+    void solve(const std::vector<Bend>& bends);  // brings each pair of triangles nearer to one plane
     void solve(const std::vector<Hinge>& hinges);  // turns each crease's two sides towards its angle
-    void solveSeamFolds();  // keeps the cloth from folding across a shut seam where its fold has opened to nothing
+    void solveSeamFolds();  // resists bending across a shut seam where its fold has opened to nothing, as inside a panel
     // Puts what is inside the body or under the floor outside, held back sideways by friction (of cloth not draped, and draped).
     void restOnBody(const DistanceField* field, double nearing, double standing, const std::array<double, 2>& friction);
 
@@ -305,15 +338,18 @@ private:
 
     // What holds the particles together.
     std::vector<Link> edges_, folds_;
-    std::vector<Hinge> hinges_;  // creases: where the cloth is pressed, which folds_ leaves out
+    std::vector<Bend> bends_;    // the same sides as folds_
+    std::vector<Hinge> hinges_;  // creases: where the cloth is pressed, which folds_ and bends_ leave out
     // Across a seam whose fold has faded out, between two neighbouring stitches: the far corners of the
-    // triangle on either side, kept apart as folds_ keeps those inside a panel; with the stitches' four
-    // particles (one side's and the particle it is sewn to, twice) and how far the fold has faded, 0 to 1.
+    // triangle on either side, kept apart as folds_ keeps those inside a panel, and the two triangles, kept
+    // in one plane as bends_ keeps them; with the stitches' four particles (one side's and the particle it is
+    // sewn to, twice) and how far the fold has faded, 0 to 1.
     struct SeamFoldEnds {
         std::array<uint32_t, 4> sewn{};
         double faded = 1.0;
     };
     std::vector<Link> seamFolds_;
+    std::vector<Bend> seamBends_;
     std::vector<SeamFoldEnds> seamFoldEnds_;
     std::vector<Thread> threads_;
     std::optional<Held> held_;

@@ -123,3 +123,5 @@ Write "reason not recorded" rather than guessing one.
 | 0095 | [A seam's fold opens and holds as a crease's does](0095-a-seams-fold-opens-and-holds-as-a-creases.md) | 12 December 2026 |
 | 0096 | [A line is selected as an edge is, and a crease is set on a card](0096-a-line-is-selected-as-an-edge-and-a-crease-set-on-a-card.md) | 12 December 2026 |
 | 0097 | [A point leaves a seam whole](0097-a-point-leaves-a-seam-whole.md) | 12 December 2026 |
+| 0098 | [Flat cloth is as hard to bend as its fabric](0098-flat-cloth-is-as-hard-to-bend-as-its-fabric.md) | 12 December 2026 |
+| 0099 | [A fold held less is round](0099-a-fold-held-less-is-round.md) | 13 December 2026 |

@@ -77,6 +77,13 @@ What comes next is in the [roadmap](../ROADMAP.md).
   easily), whatever it is woven from; being no heavier, a thick fabric here
   hangs stiffer than a real one of that thickness. A stiff cloth swings for
   some seconds before it hangs still. No pins in the window.
+- How stiff flat cloth is follows its thickness too and cannot be set apart
+  from it: 1 mm is a cotton shirting, so a soft wool or a silk of the same
+  thickness stands as flat as cotton does.
+- Keeping flat cloth stiff costs about a sixth of a step's time. Some garments
+  on the body cross themselves in more places than they would without it (the
+  T-shirt samples most), and the Fitted shirt body sample keeps moving a few
+  cm a second where it hangs.
 - Pulling the cloth holds one particle; the cloth runs while it is held and
   stops again when it is let go, if it was paused.
 - The cloth under the hand, 4 cm round that particle along the cloth and
@@ -463,9 +470,17 @@ What comes next is in the [roadmap](../ROADMAP.md).
   as they draped then.
 - An exported file has one normal for each particle: on a crease it faces out of the fold, so another
   program shades the cloth round the fold across the uneven triangles beside it, which can show as teeth
-  along a pressed fold, where the 3D view lights it in a narrow band of points of its own.
-- A crease is drawn round by the light alone: the cloth still turns along one line of particles, so the
-  fold's outline against the light is a corner, not a curve.
+  along a pressed fold, where the 3D view draws it round with points of its own.
+- A round fold (Hold less than 1, in thick cloth) is as smooth as the mesh is fine: a loop with a radius of
+  0.8 cm is bumpy with particles 1 cm apart, and wants 0.7 cm or less, which makes the cloth slower. Hold
+  sets how round a fold is and how firmly it is kept together; the radius has no number of its own. In
+  thin cloth, or with particles far apart, a fold held less is sharp as one held all the way: its radius
+  is under half the distance the layers keep. At an end on a sewn edge a fold is sharp, also where nothing
+  is sewn across it there.
+- The round nose of a fold pressed sharp is only drawn, in the 3D view: the simulation turns the cloth along one line of
+  particles, and Export OBJ writes it so, which another program shows as a sharp edge. A closed seam has no
+  nose, only the light turns round it. Where particles lie close beside a fold, its nose can be a little
+  uneven.
 - A pleated panel's particles are as far apart as any other panel's. A pleat shallower than that has
   no particle between its folds and folds badly: give the panel a smaller particle distance.
 - A pleated panel is arranged with its pleats folded all the way: as wide as its pleated edge from top

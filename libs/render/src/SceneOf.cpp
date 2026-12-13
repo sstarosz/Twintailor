@@ -4,6 +4,7 @@
 #include <array>
 #include <cmath>
 #include <format>
+#include <numbers>
 #include <optional>
 #include <ranges>
 #include <span>
@@ -450,16 +451,47 @@ void addSides(Surface& surface, const sim::PanelMesh& panel, std::span<const Vec
             }
 }
 
-// How far from a crease's line, in cm on the flat panel, the cloth is drawn round the crease.
+// How far from a crease's line, in cm on the flat panel, the cloth is drawn round the crease: 1.25 times its
+// thickness, which rounds the outside of a fold by about the cloth's thickness, and never less than this.
 constexpr double roundBeside = 0.3;
 
-// The triangles of a panel's two sheets, each of the front followed by the same of the back. A crease is drawn
-// round, not as a sharp line: a triangle that touches one has points of its own a little way from the crease
-// (Surface::between), lit as the cloth on that side of the crease lies, and is cut in pieces there, so that the
-// light turns from one side to the other in a narrow band of one width along the crease and not across the
-// uneven triangles beside it. A closed seam is drawn round as a crease is: `sewn` says, for each particle,
-// whether a stitch that is shut holds it, and the cloth beside two such neighbours on the outline is lit as
-// the panel lies there, up to the band.
+// The sharpest turn a fold is drawn round: pressed flat, one side on the other, a nose still has a width.
+constexpr double mostRoundTurn = 150.0 * std::numbers::pi / 180.0;
+
+// The nose of a fold at one particle of a crease: a piece of a circle that both sides run into, `reach` from
+// where they meet, in place of the edge they would meet in.
+struct Nose {
+    std::array<Vec3, 2> into{};  // from the particle into its left and its right side, across the line
+    double turn = 0.0;           // how far the cloth turns over the fold; 0: it lies flat and there is no nose
+    double radius = 0.0;
+    double reach = 0.0;
+
+    // How much of the way round to the line the cloth `x` cm from it is: 0 where its side runs into the circle,
+    // `reach` from the line, 1 on the line. The cloth of the last `reach` of a side is laid evenly on the circle.
+    double roundAt(double x) const { return turn > 0.0 ? std::max(0.0, 1.0 - x / reach) : 0.0; }
+    // How far the cloth there on one side (0 the left, 1 the right) is drawn from where that side's flat face
+    // would have it.
+    Vec3 liftAt(std::size_t side, double x) const {
+        if (turn <= 0.0 || x >= reach) return {};
+        const Vec3 other = into[1 - side] - into[side] * dot(into[side], into[1 - side]);
+        if (length(other) <= 0.0) return {};
+        const double angle = turn / 2.0 * roundAt(x);
+        return into[side] * (reach - radius * std::sin(angle) - x) + normalized(other) * (radius * (1.0 - std::cos(angle)));
+    }
+    // How far the line itself is drawn back from where the sides would meet.
+    Vec3 liftOfTheLine() const {
+        const Vec3 between = into[0] + into[1];
+        return turn > 0.0 && length(between) > 0.0 ? normalized(between) * (radius * (1.0 / std::cos(turn / 2.0) - 1.0)) : Vec3{};
+    }
+};
+
+// The triangles of a panel's two sheets, each of the front followed by the same of the back, and of the band
+// along its outline that joins them. A fold is drawn round, not as a sharp line: a triangle that touches a
+// crease has points of its own beside it (Surface::between), lit as the cloth on that side of the crease lies,
+// and is cut in pieces there, and the cloth between those points and the crease is bent round (Nose). A closed
+// seam is lit round in the same way: `sewn` says, for each particle, whether a stitch that is shut holds it,
+// and the cloth beside two such neighbours on the outline is lit as the panel lies there, up to the band. A
+// particle a stitch holds is drawn where it is, with the other cloth.
 void addSheets(Surface& surface, const sim::PanelMesh& panel, std::span<const Vec3> places, std::span<const char> sewn) {
     const auto particles = static_cast<std::uint32_t>(places.size());
     struct Corner {
@@ -469,64 +501,162 @@ void addSheets(Surface& surface, const sim::PanelMesh& panel, std::span<const Ve
         surface.triangles.insert(surface.triangles.end(), {a.front, b.front, c.front, a.back, b.back, c.back});
     };
     const auto particle = [&](std::uint32_t k) { return Corner{k, k + particles}; };
-    // The way each crease's line runs at its particles, on the flat panel, and the sides of triangles along it.
+    // The way each crease's line runs at its particles, on the flat panel and in space, and the sides of
+    // triangles along it.
     std::vector<Vec2> along(particles);
+    std::vector<Vec3> runs(particles);
     std::vector<char> creased(particles, 0);
     std::vector<std::pair<std::uint32_t, std::uint32_t>> onACrease;
+    const auto lineAlong = [&](std::uint32_t a, std::uint32_t b) {
+        for (const std::uint32_t end : {a, b}) {
+            if (!creased[end]) creased[end] = 1, along[end] = normalized(panel.points[b] - panel.points[a]);
+            const Vec3 way = places[b] - places[a];
+            runs[end] = runs[end] + (dot(panel.points[b] - panel.points[a], along[end]) < 0.0 ? way * -1.0 : way);
+        }
+        onACrease.emplace_back(std::minmax(a, b));
+    };
     for (const sim::Hinge& hinge : panel.hinges) {
         if (hinge.a >= particles || hinge.b >= particles || hinge.crease >= panel.creases.size()) continue;
         const sim::CreaseLine& crease = panel.creases[hinge.crease];
         if (crease.hold <= 0.0 || (crease.angle == 0.0 && crease.endAngle == 0.0)) continue;
-        for (const std::uint32_t end : {hinge.a, hinge.b})
-            if (!creased[end]) creased[end] = 1, along[end] = normalized(panel.points[hinge.b] - panel.points[hinge.a]);
-        onACrease.emplace_back(std::minmax(hinge.a, hinge.b));
+        if (panel.roundOf(crease) > 0.0) continue;  // the cloth itself is round there
+        lineAlong(hinge.a, hinge.b);
     }
     if (sewn.size() == particles)
         for (const sim::EdgeParticles& edge : panel.edges)
             for (std::size_t k = 0; k + 1 < edge.points.size(); ++k) {
                 const std::uint32_t a = edge.points[k], b = edge.points[k + 1];
-                if (a >= particles || b >= particles || !sewn[a] || !sewn[b]) continue;
-                for (const std::uint32_t end : {a, b})
-                    if (!creased[end]) creased[end] = 1, along[end] = normalized(panel.points[b] - panel.points[a]);
-                onACrease.emplace_back(std::minmax(a, b));
+                if (a < particles && b < particles && sewn[a] && sewn[b]) lineAlong(a, b);
             }
     std::ranges::sort(onACrease);
+    const auto isCreaseSide = [&](std::uint32_t a, std::uint32_t b) { return creased[a] && creased[b] && std::ranges::binary_search(onACrease, std::minmax(a, b)); };
     const auto within = [&](const std::array<std::uint32_t, 3>& t) { return t[0] < particles && t[1] < particles && t[2] < particles; };
-    const auto onTheRight = [&](std::uint32_t k, Vec2 middle) { return cross(along[k], middle - panel.points[k]) < 0.0; };
+    const auto onTheRight = [&](std::uint32_t k, Vec2 point) { return cross(along[k], point - panel.points[k]) < 0.0; };
     const auto middleOf = [&](const std::array<std::uint32_t, 3>& t) { return (panel.points[t[0]] + panel.points[t[1]] + panel.points[t[2]]) * (1.0 / 3.0); };
-    // The faces on the left of the crease's line at each of its particles, added up, and those on its right.
-    std::vector<Vec3> left(onACrease.empty() ? 0 : particles), right(left.size());
+    // At each particle of a crease, the faces on the left of its line added up and those on its right, and the
+    // way from the particle into each of the two.
+    struct Side {
+        Vec3 faces, into;
+    };
+    std::vector<Side> left(onACrease.empty() ? 0 : particles), right(left.size());
     if (!onACrease.empty())
         for (const auto& t : panel.triangles) {
             if (!within(t)) continue;
             const Vec3 face = cross(places[t[1]] - places[t[0]], places[t[2]] - places[t[0]]);
-            for (const std::uint32_t k : t)
-                if (creased[k]) (onTheRight(k, middleOf(t)) ? right : left)[k] = (onTheRight(k, middleOf(t)) ? right : left)[k] + face;
+            const Vec3 middle = (places[t[0]] + places[t[1]] + places[t[2]]) * (1.0 / 3.0);
+            for (const std::uint32_t k : t) {
+                if (!creased[k]) continue;
+                Side& side = (onTheRight(k, middleOf(t)) ? right : left)[k];
+                side.faces = side.faces + face, side.into = side.into + (middle - places[k]);
+            }
         }
     const double half = panel.thickness / 2.0;
-    // A point beside the crease at particle k, towards particle `to`, on the front and on the back of the cloth.
-    const auto beside = [&](std::uint32_t k, std::uint32_t to, bool rightOfIt) {
-        const double away = std::abs(cross(along[k], panel.points[to] - panel.points[k]));
-        constexpr double most = 0.4;  // of the way to the other particle, so that two from its two ends do not meet
-        const double share = away * most > roundBeside ? roundBeside / away : most;
-        const Vec3 faces = (rightOfIt ? right : left)[k];
-        const Vec3 facing = length(faces) > 0.0 ? normalized(faces) : spaceOf(surface.normals[k]);
-        const Vec3 place = places[k] + (places[to] - places[k]) * share;
-        const auto front = static_cast<std::uint32_t>(surface.points.size());
-        for (const double out : {half, -half}) {
-            surface.points.push_back(pointOf(place + facing * out));
-            surface.normals.push_back(pointOf(facing));
-            surface.between.push_back({.from = k, .to = to, .share = static_cast<float>(share)});
+    const double reach = std::max(roundBeside, 1.25 * panel.thickness);
+    const auto move = [&](std::uint32_t k, Vec3 by) {
+        for (std::uint32_t layer = 0; layer < 4; ++layer) {
+            Point& point = surface.points[k + layer * particles];
+            point = pointOf(spaceOf(point) + by);
         }
-        return Corner{front, front + 1};
+    };
+    std::vector<Nose> noses(left.size());
+    // The way the cloth faces `x` cm from the line on one side of the crease at particle k: as that side's faces
+    // lie, turning evenly towards the way the cloth faces on the line.
+    const auto litOnTheNose = [&](std::uint32_t k, bool rightOfIt, double x) {
+        const Vec3 faces = (rightOfIt ? right : left)[k].faces;
+        const Vec3 facing = length(faces) > 0.0 ? normalized(faces) : spaceOf(surface.normals[k]);
+        const double round = noses[k].roundAt(x);
+        const Vec3 between = facing * (1.0 - round) + spaceOf(surface.normals[k]) * round;
+        return length(between) > 0.0 ? normalized(between) : facing;
+    };
+    for (std::uint32_t k = 0; k < noses.size(); ++k) {
+        if (!creased[k] || (k < sewn.size() && sewn[k]) || length(left[k].into) <= 0.0 || length(right[k].into) <= 0.0) continue;
+        const Vec3 way = length(runs[k]) > 0.0 ? normalized(runs[k]) : Vec3{};
+        const auto acrossTheLine = [&](Vec3 into) {
+            const Vec3 out = into - way * dot(into, way);
+            return length(out) > 0.0 ? normalized(out) : Vec3{};
+        };
+        Nose& nose = noses[k];
+        nose.into = {acrossTheLine(left[k].into), acrossTheLine(right[k].into)};
+        const double turn = std::min(std::numbers::pi - std::acos(std::clamp(dot(nose.into[0], nose.into[1]), -1.0, 1.0)), mostRoundTurn);
+        constexpr double flat = 0.05;  // radians: less is not a fold to round
+        if (turn < flat || length(nose.into[0]) <= 0.0 || length(nose.into[1]) <= 0.0) continue;
+        nose.turn = turn, nose.reach = reach, nose.radius = reach / std::tan(turn / 2.0);
+        move(k, nose.liftOfTheLine());
+    }
+    // Particles off the line that lie within reach of it are on the round too: each by the crease it is nearest to.
+    if (!noses.empty()) {
+        std::vector<std::pair<double, std::uint32_t>> nearest(particles, {reach, 0});
+        for (const auto& t : panel.triangles) {
+            if (!within(t)) continue;
+            for (const std::uint32_t k : t)
+                for (const std::uint32_t j : t)
+                    if (creased[k] && !creased[j])
+                        if (const double x = std::abs(cross(along[k], panel.points[j] - panel.points[k])); x < nearest[j].first) nearest[j] = {x, k};
+        }
+        for (std::uint32_t j = 0; j < particles; ++j) {
+            const auto [x, k] = nearest[j];
+            if (x >= reach || noses[k].turn <= 0.0) continue;
+            const bool rightOfIt = onTheRight(k, panel.points[j]);
+            move(j, noses[k].liftAt(rightOfIt ? 1 : 0, x));
+            surface.normals[j] = surface.normals[j + particles] = pointOf(litOnTheNose(k, rightOfIt, x));
+        }
+    }
+    // The points from a crease's particle k towards particle `to`, the nearer first: where the round ends, and,
+    // of cloth thick enough for its nose to show, one half way there. Each has a point on the front and on the
+    // back of the cloth.
+    struct Round {
+        std::array<Corner, 2> at{};
+        std::size_t count = 0;
+        std::uint32_t to = 0;
+        std::int32_t next = -1;  // of the same particle
+    };
+    // Those made, and each particle's first: a side two triangles share is asked for by both.
+    std::vector<Round> rounds;
+    std::vector<std::int32_t> firstRound(left.size(), -1);
+    const auto madeAlready = [&](std::uint32_t k, std::uint32_t to) -> const Round* {
+        for (std::int32_t n = firstRound.empty() ? -1 : firstRound[k]; n >= 0; n = rounds[n].next)
+            if (rounds[n].to == to) return &rounds[n];
+        return nullptr;
+    };
+    if (!onACrease.empty()) {
+        // Room at once for what the rounds add: a crease's particle has some six sides, each with its points.
+        const auto most = static_cast<std::size_t>(std::ranges::count(creased, char{1})) * 6;
+        rounds.reserve(most);
+        surface.points.reserve(surface.points.size() + most * 4);
+        surface.normals.reserve(surface.normals.size() + most * 4);
+        surface.between.reserve(most * 4);
+        surface.triangles.reserve(panel.triangles.size() * 6 + most * 24);
+    }
+    const auto round = [&](std::uint32_t k, std::uint32_t to, bool rightOfIt) -> Round {
+        if (const Round* found = madeAlready(k, to)) return *found;
+        Round made{.to = to, .next = firstRound[k]};
+        const double away = std::abs(cross(along[k], panel.points[to] - panel.points[k]));
+        const double most = creased[to] ? 0.4 : 0.8;  // of the way there, so that two from the two ends do not meet
+        const double whole = away * most > reach ? reach / away : most;
+        const Nose& nose = noses[k];
+        made.count = reach > roundBeside ? 2 : 1;
+        for (std::size_t n = 0; n < made.count; ++n) {
+            const double share = whole * static_cast<double>(n + 1) / static_cast<double>(made.count);
+            const Vec3 place = places[k] + (places[to] - places[k]) * share + nose.liftAt(rightOfIt ? 1 : 0, share * away);
+            const Vec3 lit = litOnTheNose(k, rightOfIt, share * away);
+            const auto front = static_cast<std::uint32_t>(surface.points.size());
+            for (const double out : {half, -half}) {
+                surface.points.push_back(pointOf(place + lit * out));
+                surface.normals.push_back(pointOf(lit));
+                surface.between.push_back({.from = k, .to = to, .share = static_cast<float>(share)});
+            }
+            made.at[n] = {front, front + 1};
+        }
+        firstRound[k] = static_cast<std::int32_t>(rounds.size());
+        rounds.push_back(made);
+        return made;
     };
     for (const auto& t : panel.triangles) {
         const bool touches = within(t) && (creased[t[0]] || creased[t[1]] || creased[t[2]]);
         // Whether the side from each corner to the next lies along a crease.
         std::array<bool, 3> lies{};
         if (touches)
-            for (std::size_t i = 0; i < 3; ++i)
-                lies[i] = creased[t[i]] && creased[t[(i + 1) % 3]] && std::ranges::binary_search(onACrease, std::minmax(t[i], t[(i + 1) % 3]));
+            for (std::size_t i = 0; i < 3; ++i) lies[i] = isCreaseSide(t[i], t[(i + 1) % 3]);
         // One in the corner of two creases is too small to cut.
         if (!touches || std::ranges::count(lies, true) > 1) {
             add(particle(t[0]), particle(t[1]), particle(t[2]));
@@ -542,19 +672,45 @@ void addSheets(Surface& surface, const sim::PanelMesh& panel, std::span<const Ve
                 rest[kept++] = particle(k);
             } else if (lies[i]) {
                 // The strip along the crease from this corner to the next.
-                const Corner here = beside(k, before, onTheRight(k, middle)), there = beside(next, before, onTheRight(next, middle));
-                add(particle(k), particle(next), there);
-                add(particle(k), there, here);
-                rest[kept++] = here, rest[kept++] = there;
+                const Round here = round(k, before, onTheRight(k, middle)), there = round(next, before, onTheRight(next, middle));
+                Corner from = particle(k), to = particle(next);
+                for (std::size_t n = 0; n < here.count; ++n) {
+                    add(from, to, there.at[n]);
+                    add(from, there.at[n], here.at[n]);
+                    from = here.at[n], to = there.at[n];
+                }
+                rest[kept++] = from, rest[kept++] = to;
             } else if (!lies[(i + 2) % 3]) {
                 // The tip at a corner that alone is on a crease.
-                const Corner back = beside(k, before, onTheRight(k, middle)), on = beside(k, next, onTheRight(k, middle));
-                add(particle(k), on, back);
-                rest[kept++] = back, rest[kept++] = on;
+                const Round back = round(k, before, onTheRight(k, middle)), on = round(k, next, onTheRight(k, middle));
+                add(particle(k), on.at[0], back.at[0]);
+                for (std::size_t n = 1; n < on.count; ++n) {
+                    add(back.at[n - 1], on.at[n - 1], on.at[n]);
+                    add(back.at[n - 1], on.at[n], back.at[n]);
+                }
+                rest[kept++] = back.at[back.count - 1], rest[kept++] = on.at[on.count - 1];
             }
         }
         for (std::size_t i = 1; i + 1 < kept; ++i) add(rest[0], rest[i], rest[i + 1]);
     }
+    // The band along the outline, of the points that face out across it, and through the points of a fold's
+    // round that lie on the outline: its front faces out.
+    const auto edgeOf = [&](std::uint32_t k) { return Corner{k + 2 * particles, k + 3 * particles}; };
+    for (const sim::EdgeParticles& edge : panel.edges)
+        for (std::size_t k = 0; k + 1 < edge.points.size(); ++k) {
+            const std::uint32_t a = edge.points[k], b = edge.points[k + 1];
+            if (a >= particles || b >= particles) continue;
+            Corner last = edgeOf(a);
+            const auto on = [&](Corner next) {
+                surface.triangles.insert(surface.triangles.end(), {last.front, last.back, next.back, last.front, next.back, next.front});
+                last = next;
+            };
+            if (const Round* found = madeAlready(a, b))
+                for (std::size_t n = 0; n < found->count; ++n) on(found->at[n]);
+            if (const Round* found = madeAlready(b, a))
+                for (std::size_t n = found->count; n > 0; --n) on(found->at[n - 1]);
+            on(edgeOf(b));
+        }
 }
 
 BodyShape shapeOf(const std::shared_ptr<const BodySurface>& body) {
@@ -622,18 +778,10 @@ Scene sceneOf(const session::Session& session, const SceneOptions& options, Body
         surface.back = behind(surface.colour);
         surface.panel = panel.panel;
         addSides(surface, panel, positions[i], normals[i]);
-        const auto particles = static_cast<std::uint32_t>(panel.points.size());
         addSheets(surface, panel, positions[i], sewn[i]);
         if (options.mesh)
             for (const auto& t : panel.triangles)
                 for (std::size_t side = 0; side < 3; ++side) wire.points.insert(wire.points.end(), {surface.points[t[side]], surface.points[t[(side + 1) % 3]]});
-        // The band along the outline, of the points that face out across it: its front faces out.
-        const std::uint32_t front = 2 * particles, back = 3 * particles;
-        for (const sim::EdgeParticles& edge : panel.edges)
-            for (std::size_t k = 0; k + 1 < edge.points.size(); ++k) {
-                const std::uint32_t a = edge.points[k], b = edge.points[k + 1];
-                surface.triangles.insert(surface.triangles.end(), {a + front, a + back, b + back, a + front, b + back, b + front});
-            }
         scene.surfaces.push_back(std::move(surface));
     }
     if (options.floorGrid) addFloor(scene);

@@ -458,8 +458,9 @@ struct CreasedSheet {
     Vec2 flat(const Surface::Between& point) const { return mesh.points[point.from] + (mesh.points[point.to] - mesh.points[point.from]) * static_cast<double>(point.share); }
 };
 
-CreasedSheet creasedSheet(Crease crease) {
+CreasedSheet creasedSheet(Crease crease, double thickness = Fabric{}.thickness) {
     Document doc;
+    doc.set(Fabric{.thickness = thickness});
     const PanelId panel = doc.add(Panel{.name = "sheet"});
     const OpRef<Rect> rect = doc.add(panel, Rect{.width = 30_cm, .height = 30_cm});
     const LineOnEdges down = lineOnEdges(doc, panel, {rect.top(), 0.5}, {rect.bottom(), 0.5});
@@ -495,7 +496,7 @@ TEST_CASE("a crease is drawn round in 3D, not as a sharp line: the light turns f
     EXPECT(narrow, "they lie 3 mm from the crease's line or nearer");
 
     // The front's triangles: each is followed by its back's.
-    bool asItLies = true, roundTheCrease = true;
+    bool asItLies = true;
     std::size_t touching = 0;
     for (std::size_t n = 0; n + 5 < surface.triangles.size(); n += 6) {
         const std::array<std::uint32_t, 3> t{surface.triangles[n], surface.triangles[n + 1], surface.triangles[n + 2]};
@@ -505,13 +506,20 @@ TEST_CASE("a crease is drawn round in 3D, not as a sharp line: the light turns f
         const bool touches = std::ranges::any_of(t, [&](std::uint32_t i) { return i < particles && onTheCrease[i]; });
         touching += touches ? 1 : 0;
         for (const std::uint32_t corner : t) {
-            if (corner < particles && onTheCrease[corner]) roundTheCrease = roundTheCrease && dot(sheet.lit(corner), face) > 0.4 && dot(sheet.lit(corner), face) < 0.93;
-            else if (!touches) asItLies = asItLies && dot(sheet.lit(corner), face) > 0.95;
+            if (!touches) asItLies = asItLies && dot(sheet.lit(corner), face) > 0.95;
         }
     }
     EXPECT(touching > 0, "pieces of triangles touch the crease");
     EXPECT(asItLies, "away from the crease's line every corner of every piece is lit as the cloth lies there");
-    EXPECT(roundTheCrease, "on the crease the cloth is lit halfway between its two sides: no particle is lit two ways");
+
+    // Halfway between two sides square to each other is 45 degrees from each: the cosine is 0.71.
+    bool halfway = true;
+    for (std::uint32_t i = 0; i < particles; ++i) {
+        if (!onTheCrease[i]) continue;
+        for (std::uint32_t far = 0; far < particles; ++far)
+            if (std::abs(sheet.mesh.points[far].x - 15.0) > 5.0) halfway = halfway && std::abs(dot(sheet.lit(i), sheet.lit(far)) - 0.707) < 0.05;
+    }
+    EXPECT(halfway, "on the crease the cloth is lit halfway between its two sides: no particle is lit two ways");
 
     bool besideAsItsSide = true;
     for (std::size_t k = 0; k < surface.between.size(); ++k) {
@@ -525,6 +533,52 @@ TEST_CASE("a crease is drawn round in 3D, not as a sharp line: the light turns f
         besideAsItsSide = besideAsItsSide && dot(sheet.lit(point), sheet.lit(far)) > 0.95;
     }
     EXPECT(besideAsItsSide, "a point beside the crease is lit as the cloth on its side of the crease lies");
+}
+
+TEST_CASE("a fold of thick cloth has a round nose: across the line the drawn cloth turns a little at a time, not at one edge")
+{
+    // 4 mm cloth creased by 90 degrees, as it is arranged.
+    const CreasedSheet sheet = creasedSheet({.angle = 90_deg}, 0.4);
+    const Surface& surface = sheet.surface;
+    const auto particles = static_cast<std::uint32_t>(sheet.mesh.points.size());
+    // Halfway through the cloth's thickness: between a point's front and back.
+    const auto middle = [&](std::uint32_t front, std::uint32_t back) { return (sheet.at(front) + sheet.at(back)) * 0.5; };
+    std::uint32_t k = 0;
+    for (std::uint32_t i = 0; i < particles; ++i)
+        if (std::abs(sheet.mesh.points[i].x - 15.0) < 1e-6 && std::abs(sheet.mesh.points[i].y - 15.0) < std::abs(sheet.mesh.points[k].y - 15.0) + (sheet.mesh.points[k].x == 15.0 ? 0.0 : 100.0)) k = i;
+
+    // From one side of the line to the other: the points towards one particle on each side, the farther first on
+    // the left, the crease's own, then the nearer first on the right.
+    std::array<std::vector<Vec3>, 2> sides;
+    std::array<std::uint32_t, 2> towards{particles, particles};
+    for (std::size_t n = 0; n + 1 < surface.between.size(); n += 2) {  // a point's front, then its back
+        const Surface::Between& point = surface.between[n];
+        if (point.from != k) continue;
+        const std::size_t side = sheet.mesh.points[point.to].x < 15.0 ? 0 : 1;
+        if (towards[side] == particles) towards[side] = point.to;
+        const auto front = sheet.firstBeside() + static_cast<std::uint32_t>(n);
+        if (towards[side] == point.to) sides[side].push_back(middle(front, front + 1));
+    }
+    REQUIRE((!sides[0].empty() && !sides[1].empty()));
+    // And a particle far out on each side, where the cloth lies flat.
+    std::array<Vec3, 2> far{};
+    for (std::uint32_t i = 0; i < particles; ++i)
+        if (const double off = sheet.mesh.points[i].x - 15.0; std::abs(off) > 5.0) far[off < 0.0 ? 0 : 1] = middle(i, i + particles);
+    for (Vec3& point : far) point.y = sheet.at(k).y;
+    std::vector<Vec3> across{far[0]};
+    across.insert(across.end(), sides[0].rbegin(), sides[0].rend());
+    across.push_back(middle(k, k + particles));
+    across.insert(across.end(), sides[1].begin(), sides[1].end());
+    across.push_back(far[1]);
+    // Seen along the crease, which stands upright.
+    double sharpest = 0.0, whole = 0.0;
+    for (std::size_t i = 1; i + 1 < across.size(); ++i) {
+        const Vec3 in = across[i] - across[i - 1], out = across[i + 1] - across[i];
+        const double turn = std::abs(std::atan2(in.x * out.z - in.z * out.x, in.x * out.x + in.z * out.z)) * 180.0 / std::numbers::pi;
+        sharpest = std::max(sharpest, turn), whole += turn;
+    }
+    EXPECT((std::abs(whole - 90.0) < 10.0), "from one flat side to the other the cloth turns the whole fold");
+    EXPECT((sharpest < 30.0), "no edge in the nose is sharper than a third of the fold");
 }
 
 TEST_CASE("a closed seam the cloth is folded along is drawn round as a crease is: both sides lit one way on the seam, and each as it lies 3 mm from it")

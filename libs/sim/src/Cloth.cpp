@@ -29,6 +29,89 @@ constexpr double closedWithin = 0.2;        // cm: a stitch this short is closed
 // Whether each of a point's numbers is one.
 bool somewhere(const Vec3& point) { return std::isfinite(point.x) && std::isfinite(point.y) && std::isfinite(point.z); }
 
+// Over how many of its radii a round fold grows to its roundness from an end that is sewn: the seam presses
+// the cloth flat there.
+constexpr double roundGrowsOver = 8.0;
+// Radians: a side that a round fold turns less than this is plain cloth.
+constexpr double hardlyTurned = 0.02;
+
+// A crease whose fold is round (PanelMesh::roundOf): the cloth turns about its line with a radius, over a band as wide as the turn
+// is long on that circle, and not along the one line of particles. Each side of two triangles in the band
+// turns its share: as far as its four particles are turned when the flat panel is rolled round the circle.
+struct RoundFold {
+    const CreaseLine* line = nullptr;
+    Vec2 along{};         // the way the line runs on the flat panel
+    double length = 0.0;
+    double sharp = 0.0;   // cm: the radius of a fold pressed sharp, its two layers a layer apart
+    double radius = 0.0;  // cm: its radius where nothing presses it
+    bool sewnAtStart = false, sewnAtEnd = false;
+
+    // Its radius `far` cm along the line.
+    double radiusAt(double far) const {
+        double grown = 1.0;
+        if (sewnAtStart) grown = std::min(grown, far / (roundGrowsOver * radius));
+        if (sewnAtEnd) grown = std::min(grown, (length - far) / (roundGrowsOver * radius));
+        return sharp + (radius - sharp) * std::clamp(grown, 0.0, 1.0);
+    }
+    struct Turned {
+        double turn = 0.0;  // radians, as a hinge's
+        double off = 0.0;   // cm from the line to the middle of the side
+    };
+    // How far the side from `flat[0]` to `flat[1]` is turned, with the far corner `flat[2]` on its left and
+    // `flat[3]` on its right; nothing where the fold does not reach it.
+    std::optional<Turned> turned(const std::array<Vec2, 4>& flat) const {
+        const Vec2 middle = (flat[0] + flat[1]) * 0.5;
+        const double whole = line->angleAt(middle) * std::numbers::pi / 180.0;
+        const double round = radiusAt(dot(along, middle - line->start));
+        const double band = std::abs(whole) * round;
+        bool reached = false;
+        std::array<Vec3, 4> rolled{};
+        for (std::size_t k = 0; k < 4; ++k) {
+            const Vec2 from = flat[k] - line->start;
+            const double across = cross(along, from), far = dot(along, from);
+            reached = reached || (std::abs(across) < band / 2.0 && far > -1e-6 && far < length + 1e-6);
+            // Round the circle within the band, straight on beyond it; towards the front for a turn that is positive.
+            const double onIt = std::clamp(across, -band / 2.0, band / 2.0), angle = onIt / round, beyond = across - onIt;
+            rolled[k] = {far, round * std::sin(angle) + beyond * std::cos(angle), std::copysign(round * (1.0 - std::cos(angle)) + beyond * std::sin(angle), whole)};
+        }
+        if (!reached) return std::nullopt;
+        const Vec3 edge = rolled[1] - rolled[0];
+        const Vec3 left = cross(edge, rolled[2] - rolled[0]), right = cross(rolled[0] - rolled[1], rolled[3] - rolled[1]);
+        if (length3(edge) < 1e-12 || length3(left) < 1e-12 || length3(right) < 1e-12) return std::nullopt;
+        const Vec3 leftFacing = normalized(left), rightFacing = normalized(right);
+        const double turn = std::atan2(dot(cross(rightFacing, leftFacing), edge) / length3(edge), dot(rightFacing, leftFacing));
+        if (std::abs(turn) < hardlyTurned) return std::nullopt;
+        return Turned{turn, std::abs(cross(along, middle - line->start))};
+    }
+    static double length3(Vec3 v) { return twintailor::length(v); }
+};
+
+// The creases of a panel whose folds are round.
+// `sewn` says for each of the panel's particles whether a stitch holds it.
+std::vector<RoundFold> roundFoldsOf(const PanelMesh& panel, const std::vector<char>& sewn) {
+    std::vector<RoundFold> folds;
+    for (const CreaseLine& line : panel.creases) {
+        const double length = twintailor::length(line.end - line.start);
+        const double radius = panel.roundOf(line), sharp = panel.layerGap / 2.0;
+        if (length < 1e-9 || radius <= 0.0) continue;
+        // Whether the line ends on an edge that is sewn: the particle of the line nearest that end is on an
+        // edge with a particle a stitch holds. A pleat is sewn so at its edge, its inner folds with it.
+        const auto crease = static_cast<uint32_t>(&line - panel.creases.data());
+        const auto sewnAt = [&](Vec2 end) {
+            uint32_t nearest = none;
+            for (const sim::Hinge& hinge : panel.hinges)
+                for (const uint32_t k : {hinge.a, hinge.b})
+                    if (hinge.crease == crease && k < panel.points.size() && (nearest == none || twintailor::length(panel.points[k] - end) < twintailor::length(panel.points[nearest] - end))) nearest = k;
+            if (nearest == none || sewn.empty()) return false;
+            for (const EdgeParticles& edge : panel.edges)
+                if (std::ranges::contains(edge.points, nearest) && std::ranges::any_of(edge.points, [&](uint32_t k) { return k < sewn.size() && sewn[k] != 0; })) return true;
+            return false;
+        };
+        folds.push_back({&line, (line.end - line.start) * (1.0 / length), length, sharp, radius, sewnAt(line.start), sewnAt(line.end)});
+    }
+    return folds;
+}
+
 } // namespace
 
 Cloth::Cloth(const ClothMesh& mesh, const Placement& start, Behaviour behaviour) : behaviour_(behaviour) {
@@ -43,9 +126,18 @@ Cloth::Cloth(const ClothMesh& mesh, const Placement& start, Behaviour behaviour)
         const double leans = 2.0 * std::atan2(gap / 2.0 * std::sin(whole / 2.0), std::max(stands, 1e-9));
         return std::copysign(std::max(whole - leans, 0.0), degrees);
     };
+    // The particles a stitch holds, panel by panel.
+    std::vector<std::vector<char>> sewn(mesh.panels.size());
+    for (const Stitch& stitch : mesh.stitches)
+        for (const auto& [panel, point] : {std::pair{stitch.panelA, stitch.pointA}, std::pair{stitch.panelB, stitch.pointB}}) {
+            if (panel >= mesh.panels.size() || point >= mesh.panels[panel].points.size()) continue;
+            if (sewn[panel].empty()) sewn[panel].assign(mesh.panels[panel].points.size(), 0);
+            sewn[panel][point] = 1;
+        }
     for (std::size_t p = 0; p < mesh.panels.size(); ++p) {
         const PanelMesh& panel = mesh.panels[p];
         if (p >= start.size() || start[p].size() != panel.points.size() || panel.triangles.empty()) continue;
+        const std::vector<RoundFold> roundFolds = roundFoldsOf(panel, sewn[p]);
         const auto first = static_cast<uint32_t>(at_.size());
         firstOf_[p] = first;
         at_.insert(at_.end(), start[p].begin(), start[p].end());
@@ -56,7 +148,8 @@ Cloth::Cloth(const ClothMesh& mesh, const Placement& start, Behaviour behaviour)
         // A particle weighs a third of each triangle it is a corner of.
         std::vector<double> mass(panel.points.size(), 0.0);
         // Each side of a triangle keeps its flat length. A side shared by two
-        // triangles also keeps their far corners apart, which resists folding.
+        // triangles also resists bending, unless it is a crease: their far
+        // corners are kept apart, and they are kept in one plane.
         const auto link = [&](std::vector<Link>& links, uint32_t a, uint32_t b) { links.push_back({first + a, first + b, length(panel.points[b] - panel.points[a])}); };
         std::map<std::pair<uint32_t, uint32_t>, uint32_t> farCorner;
         // A crease's side, by its two particles: its angle and hold; and the triangle first seen along it.
@@ -78,8 +171,18 @@ Cloth::Cloth(const ClothMesh& mesh, const Placement& start, Behaviour behaviour)
                     if (creased.contains(side)) firstAlong[side] = {from, to, far};
                     link(edges_, from, to);
                 } else {
+                    // A round fold turns every side it reaches, the one nearest its line the most.
+                    const std::array<uint32_t, 4> round{to, from, seen->second, far};
+                    const RoundFold* nearest = nullptr;
+                    RoundFold::Turned turnedBy{};
+                    for (const RoundFold& fold : roundFolds)
+                        if (const auto turned = fold.turned({panel.points[round[0]], panel.points[round[1]], panel.points[round[2]], panel.points[round[3]]}); turned && (!nearest || turned->off < turnedBy.off))
+                            nearest = &fold, turnedBy = *turned;
                     const auto crease = creased.find(side);
-                    if (crease != creased.end() && panel.creases[crease->second->crease].holdAt((panel.points[from] + panel.points[to]) * 0.5) > 0.0) {
+                    if (nearest && nearest->line->holdAt((panel.points[from] + panel.points[to]) * 0.5) > 0.0) {
+                        hinges_.push_back({first + round[0], first + round[1], first + round[2], first + round[3], turnedBy.turn, nearest->line->holdAt((panel.points[from] + panel.points[to]) * 0.5), 0.0, none, none,
+                                           crease == creased.end()});
+                    } else if (crease != creased.end() && panel.creases[crease->second->crease].holdAt((panel.points[from] + panel.points[to]) * 0.5) > 0.0) {
                         const std::array<uint32_t, 3>& along = firstAlong[side];  // the first triangle's side, its far corner on the left
                         const CreaseLine& line = panel.creases[crease->second->crease];
                         // Folded, the two layers lie a layer apart and the crease between them: its two triangles lean
@@ -91,6 +194,8 @@ Cloth::Cloth(const ClothMesh& mesh, const Placement& start, Behaviour behaviour)
                         hinges_.push_back({first + along[0], first + along[1], first + along[2], first + far, turnOf(turned, stands, panel.layerGap), line.holdAt((sideFrom + sideTo) * 0.5)});
                     } else {
                         link(folds_, seen->second, far);
+                        const Vec2 atFrom = panel.points[from], atTo = panel.points[to];
+                        bends_.push_back(bendOf({first + from, first + to, first + seen->second, first + far}, {atFrom, atTo, panel.points[seen->second]}, {atFrom, atTo, panel.points[far]}));
                     }
                     seen->second = none;  // a side of two triangles is not on the outline
                     outline.erase(std::minmax(first + from, first + to));
@@ -136,7 +241,8 @@ Cloth::Cloth(const ClothMesh& mesh, const Placement& start, Behaviour behaviour)
             for (const uint32_t corner : triangles[f]) facesAt[corner].push_back(f);
         // Not past a crease: the cloth beyond it is turned, and is another layer.
         std::vector<char> creased(at_.size(), 0);
-        for (const Hinge& hinge : hinges_) creased[hinge.a] = creased[hinge.b] = 1;
+        for (const Hinge& hinge : hinges_)
+            if (!hinge.beside) creased[hinge.a] = creased[hinge.b] = 1;
         const auto round = [&](uint32_t particle) {
             std::vector<uint32_t> faces = facesAt[particle];
             for (std::size_t n = 0, first = faces.size(); n < first; ++n)
@@ -214,6 +320,8 @@ Cloth::Cloth(const ClothMesh& mesh, const Placement& start, Behaviour behaviour)
                     };
                     const double along = alongOf(side, side[0]) - alongOf(other->second, sewnFrom), across = standsFrom(side) + standsFrom(other->second);
                     seamFolds_.push_back({side[2], other->second[2], std::sqrt(along * along + across * across)});
+                    seamBends_.push_back(bendOf({side[0], side[1], side[2], other->second[2]}, {flat_[side[0]], flat_[side[1]], flat_[side[2]]},
+                                                {flat_[sewnFrom], flat_[sewnEnd.to], flat_[other->second[2]]}));
                     seamFoldEnds_.push_back({{side[0], sewnFrom, side[1], sewnEnd.to}, faded});
                 }
                 if (fold == 0.0 || hold <= 0.0) continue;
@@ -365,6 +473,9 @@ constexpr double topSpeed = 600.0;    // cm per second: nothing moves faster tha
 constexpr double restingWithin = 0.05;  // cm: resting cloth comes no further than this inside its distance from the body
 constexpr int mostWaysOut = 32;         // tries to bring a particle from deep inside the body out of it
 constexpr double mostTurnPerPass = 0.1;  // radians: how far a crease turns its two sides in one correction, so that a fold closes over a few
+// How much of a Bend's correction is made at a time. All of it, and very stiff cloth over a thin bar creeps
+// along it for good: past a gentle bend the shortest way to flat squeezes the triangles.
+constexpr double bendPart = 0.6;
 
 // A point put at least `distance` out of the body: straight out, and again where one way out leads only part of
 // the way.
@@ -390,6 +501,41 @@ void Cloth::share(std::vector<Link>& links, double compliance, double stepSquare
     }
 }
 
+// The curve of each of the four particles is made of the cotangents of the angles at the side's ends (the
+// quadratic bending of Bergou et al. 2006). The other triangle's are scaled to the first's length of side:
+// two sides a seam eases into each other differ, and flat cloth must still read as flat.
+Cloth::Bend Cloth::bendOf(const std::array<uint32_t, 4>& particles, const std::array<Vec2, 3>& left, const std::array<Vec2, 3>& right) {
+    const auto cotangent = [](Vec2 u, Vec2 v) { return dot(u, v) / std::max(std::abs(cross(u, v)), 1e-9); };
+    const auto angles = [&](const std::array<Vec2, 3>& of) {
+        return std::pair{cotangent(of[1] - of[0], of[2] - of[0]), cotangent(of[0] - of[1], of[2] - of[1])};  // at its start, at its end
+    };
+    const auto area = [](const std::array<Vec2, 3>& of) { return std::abs(cross(of[1] - of[0], of[2] - of[0])) / 2.0; };
+    const double scale = length(left[1] - left[0]) / std::max(length(right[1] - right[0]), 1e-9);
+    const auto [c01, c03] = angles(left);
+    const auto [rightStart, rightEnd] = angles(right);
+    const double c02 = rightStart * scale, c04 = rightEnd * scale;
+    return {particles, {c03 + c04, c01 + c02, -c01 - c03, -c02 - c04}, {}, area(left) + area(right) * scale * scale};
+}
+
+// A Bend's energy is half of 3 times the stiffness over its area, times the square of the sum: a constraint
+// that the sum is nothing, which gives by one over that (XPBD's compliance).
+void Cloth::share(std::vector<Bend>& bends, double stiffness, double stepSquared) const {
+    for (Bend& bend : bends) {
+        double whole = bend.area / (3.0 * std::max(stiffness, 1e-12) * stepSquared);
+        for (std::size_t k = 0; k < 4; ++k) whole += lightness_[bend.particles[k]] * bend.curve[k] * bend.curve[k];
+        for (std::size_t k = 0; k < 4; ++k) bend.share[k] = whole > 0.0 ? bendPart * lightness_[bend.particles[k]] * bend.curve[k] / whole : 0.0;
+    }
+}
+
+void Cloth::solve(const std::vector<Bend>& bends) {
+    Vec3* const at = at_.data();
+    for (const Bend& bend : bends) {
+        const std::array<uint32_t, 4> who = bend.particles;  // read once: the writes below cannot change it
+        const Vec3 off = at[who[0]] * bend.curve[0] + at[who[1]] * bend.curve[1] + at[who[2]] * bend.curve[2] + at[who[3]] * bend.curve[3];
+        for (std::size_t k = 0; k < 4; ++k) at[who[k]] = at[who[k]] - off * bend.share[k];
+    }
+}
+
 // Moves the two ends of every link so that it is its rest length again.
 void Cloth::solve(const std::vector<Link>& links) {
     Vec3* const at = at_.data();
@@ -406,9 +552,8 @@ void Cloth::solve(const std::vector<Link>& links) {
     }
 }
 
-// Keeps the far corners of the two triangles on either side of a seam apart where the seam's fold has
-// faded out, as far as the seam's two stitches there are shut: wholly within `joinedWithin`, less and less
-// up to twice that.
+// Resists bending across a seam where the seam's fold has faded out, as far as the seam's two stitches there
+// are shut: wholly within `joinedWithin`, less and less up to twice that.
 void Cloth::solveSeamFolds() {
     for (std::size_t k = 0; k < seamFolds_.size(); ++k) {
         const Link& link = seamFolds_[k];
@@ -417,6 +562,10 @@ void Cloth::solveSeamFolds() {
         const double open = std::max(length(at_[ends[0]] - at_[ends[1]]), length(at_[ends[2]] - at_[ends[3]]));
         const double shut = std::clamp(2.0 - open / joinedWithin, 0.0, 1.0);
         if (shut <= 0.0) continue;
+        const Bend& bend = seamBends_[k];
+        Vec3 off{};
+        for (std::size_t n = 0; n < 4; ++n) off = off + at_[bend.particles[n]] * bend.curve[n];
+        for (std::size_t n = 0; n < 4; ++n) at_[bend.particles[n]] = at_[bend.particles[n]] - off * (bend.share[n] * shut * seamFoldEnds_[k].faded);
         const Vec3 between = at_[link.b] - at_[link.a];
         const double apart = length(between);
         if (apart < 1e-9) continue;
@@ -1055,6 +1204,8 @@ void Cloth::step(const Body& body, Solver solver) {
     share(edges_, behaviour_.stretch, h * h);
     share(folds_, bends(), h * h);
     share(seamFolds_, bends(), h * h);
+    share(bends_, stiffness(), h * h);
+    share(seamBends_, stiffness(), h * h);
     for (Hinge& hinge : hinges_) hinge.give = bends() / (4.0 * h * h) * (1.0 - hinge.hold) / std::max(hinge.hold, 1e-3);
     if (!byTriangles) findClosePairs(fastestNow);
     for (int sub = 0; sub < subSteps; ++sub) {
@@ -1077,6 +1228,8 @@ void Cloth::step(const Body& body, Solver solver) {
         // Then put right what that broke, twice over: lengths, folds and
         // stitches first, then the body and the floor, which always win.
         for (int pass = 0; pass < 2; ++pass) {
+            // Bending first: it can squeeze triangles, and the lengths put that right in both passes.
+            if (pass == 0) solve(bends_);
             solve(edges_);
             if (pass == 0) {
                 solve(folds_);

@@ -43,6 +43,7 @@ std::vector<std::vector<Vec3>> clothNormals(const ClothMesh& mesh, const Placeme
         std::vector<Vec3> along(panel.points.size());
         for (const Hinge& hinge : panel.hinges) {
             if (hinge.a >= creased.size() || hinge.b >= creased.size() || hinge.crease >= panel.creases.size()) continue;
+            if (panel.roundOf(panel.creases[hinge.crease]) > 0.0) continue;  // a round fold is lit as the cloth lies
             for (const std::uint32_t end : {hinge.a, hinge.b}) {
                 creased[end] = 1;
                 towardsFront[end] = panel.creases[hinge.crease].angleAt(panel.points[end]) > 0.0 ? 1 : 0;

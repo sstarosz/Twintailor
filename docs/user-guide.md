@@ -351,9 +351,11 @@ length. With no edge selected, Measure is the tape for the body (above).
   edge's start: with fewer pleats, a crease on a pleat that is gone says so in its layer and waits until
   the pleat is back. In 3D pleats always start folded shut and open as far as their numbers let them.
   Where a fold is turned less than 30 degrees it fades out, and where it is not turned at all the cloth
-  is plain there: no line holds it. The 3D view draws no crease as a sharp line: the cloth is lit round
-  it, in a band 3 mm wide on each side, as far as the cloth is really folded there. A closed seam is
-  drawn the same way.
+  is plain there: no line holds it. The 3D view draws no crease as a sharp line: a fold has a round nose,
+  as thick cloth has, rounded on its outside by about the fabric's thickness. It takes the last 1.25 times
+  the thickness of each side, and no less than 3 mm, and is as round as the cloth is really folded there.
+  A closed seam the cloth folds along is lit round, without a nose. A fold held less than all the way
+  is round in the cloth itself: see Hold, under Creases.
 - **Creases**: the Crease tool (Draft tab) takes an internal line, drawn with the Line tool: one click and the
   cloth is folded along it, flat onto itself towards the front of the panel, and a card opens beside the line
   with its numbers; a second click on the same line folds it the other way, towards the back. In the edge
@@ -362,7 +364,9 @@ length. With no edge selected, Measure is the tape for the body (above).
   towards the back dash and dot, as on a pattern, with its angle by it. The card and the line's Crease layer in
   the Attribute Editor have the numbers, which can be formulas: **Angle**, from -180 to 180 degrees (180 folds the cloth flat
   onto itself, 90 is a right angle, 160 a lapel turned back, 0 no fold), **Hold**, from 0 to 1 (1 keeps the
-  fold against the cloth's weight and the body, less lets the cloth give, 0 makes no crease), and **Opens**,
+  fold against the cloth's weight and the body and presses it sharp; less lets the cloth give and makes the
+  fold round, a loop with a radius of 5 times the fabric's thickness times what is missing to 1, so 0.8 cm
+  for 4 mm cloth held 0.6; 0 makes no crease), and **Opens**,
   how many degrees less the cloth turns at the line's lower end than at its upper end, evenly between (a level
   line's left end counts as the upper; a negative number turns it further at the lower end). A crease that
   opens has its angle on the table by both ends. A crease
@@ -628,7 +632,7 @@ length. With no edge selected, Measure is the tape for the body (above).
   hem in wool shows a thicker edge than one in silk. Layers of cloth that touch
   rest further apart in a thicker fabric, by as much as it is thicker. A thicker fabric bends less easily:
   hung over a bar, a wool folds round over a wider curve than a cotton, which
-  falls close round it. The cloth carries on from its
+  falls close round it, and a pleat's face stands flatter in it. The cloth carries on from its
   drape. It is part of the pattern: saved with it, and undone with Ctrl+Z.
 - **Floor grid**: View > Floor grid draws or hides the floor's grid in 3D. It
   is only a view: it changes nothing in the simulation, and is not saved.
