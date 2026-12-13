@@ -356,7 +356,8 @@ length. With no edge selected, Measure is the tape for the body (above).
   is plain there: no line holds it. The 3D view draws no crease as a sharp line: a fold has a round nose,
   as thick cloth has, rounded on its outside by about the fabric's thickness. It takes the last 1.25 times
   the thickness of each side, and no less than 3 mm, and is as round as the cloth is really folded there.
-  A closed seam the cloth folds along is lit round, without a nose. A fold held less than all the way
+  A closed seam with a fold is lit round, without a nose; one with no fold, as a dart's or a side seam, is
+  shaded across as cloth inside a panel, so that it shows no edge. A fold held less than all the way
   is round in the cloth itself: see Hold, under Creases.
 - **Creases**: the Crease tool (Draft tab) takes an internal line, drawn with the Line tool: one click and the
   cloth is folded along it, flat onto itself towards the front of the panel, and a card opens beside the line
