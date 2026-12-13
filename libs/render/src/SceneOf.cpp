@@ -48,8 +48,8 @@ constexpr float hipLineWidth = 2.5F;
 constexpr Colour drawnLineColour{0.36F, 0.38F, 0.43F};  // the table's grey of a line drawn in a panel, deeper: it is seen against pale cloth
 constexpr float drawnLineWidth = 2.0F;
 constexpr Colour stitchLineColour{0.42F, 0.44F, 0.5F};  // a closed seam's line on the cloth: a soft grey, as a sewn seam shows on pale cloth
-constexpr float stitchLineWidth = 1.0F;
-constexpr float stitchLineLift = 0.15F;  // cm: small, so that cloth lying further than that over a seam hides its line
+constexpr float stitchLineWidth = 1.5F;
+constexpr float stitchLineLift = 0.6F;  // cm: more than a seam's, for a smooth line cuts under round cloth between its particles
 constexpr float threadWidth = 1.0F;                              // the lines from each particle to the one it is sewn to: thin, so a cross reads
 constexpr float threadAlpha = 0.75F;                             // many lie close together: a little of what is behind shows
 constexpr float seamLift = 0.5F;                             // cm
@@ -111,6 +111,35 @@ Lines edgeLinesOf(const session::Session& session, std::span<const SewnPart> par
     return edges;
 }
 
+// A closed seam's line on the cloth: one line, along its first side's sewn edges where the cloth has them, or
+// along its second's while the first's panels are hidden. It runs smoothly: each particle between a part's
+// ends is drawn half way to the middle of its two neighbours, so that particles lying a little to each side of
+// the seam make no zigzag, and each corner left is cut once.
+Lines stitchLineOf(const session::Session& session, const SeamResult& sewn, float pixel) {
+    Lines line{.points = {}, .colour = stitchLineColour, .width = stitchLineWidth * pixel, .lift = stitchLineLift};
+    for (const std::vector<SewnPart>* side : {&sewn.partsA, &sewn.partsB}) {
+        for (const SewnPart& part : *side) {
+            const AlongEdge along = alongEdge(session, part.edge);
+            const double low = std::min(part.from, part.to) - 1e-6, high = std::max(part.from, part.to) + 1e-6;
+            std::vector<Vec3> on;
+            for (std::size_t k = 0; k < along.places.size(); ++k)
+                if (along.shares[k] >= low && along.shares[k] <= high) on.push_back(along.places[k]);
+            if (on.size() < 2) continue;
+            std::vector<Vec3> even = on;
+            for (std::size_t k = 1; k + 1 < on.size(); ++k) even[k] = (on[k - 1] + on[k] * 2.0 + on[k + 1]) * 0.25;
+            std::vector<Vec3> cut{even.front()};
+            for (std::size_t k = 0; k + 1 < even.size(); ++k) {
+                if (k > 0) cut.push_back(even[k] * 0.75 + even[k + 1] * 0.25);
+                if (k + 2 < even.size()) cut.push_back(even[k] * 0.25 + even[k + 1] * 0.75);
+            }
+            cut.push_back(even.back());
+            for (std::size_t k = 1; k < cut.size(); ++k) line.points.insert(line.points.end(), {pointOf(cut[k - 1]), pointOf(cut[k])});
+        }
+        if (!line.points.empty()) break;
+    }
+    return line;
+}
+
 // Where a share of a side's whole length is, between the particles of the part it falls on.
 std::optional<Vec3> placeOnSide(const session::Session& session, std::span<const SewnPart> parts, double share) {
     double total = 0.0;
@@ -168,7 +197,7 @@ void addSewing(Scene& scene, const session::Session& session, const Seam& seam, 
 // The lines of every seam there is something to see of: one along both its sewn
 // edges, and one from each particle to the particle it is sewn to, which shows
 // which end meets which (a twisted seam's lines cross). A closed seam has only
-// a thin grey line along its edges, as a sewn seam shows on cloth, unless it is
+// one thin grey line (stitchLineOf), as a sewn seam shows on cloth, unless it is
 // the selected one, which is in amber and comes last, to lie on top. One the cloth could not close is
 // lined in red. A hidden seam has no lines, and a hidden panel's side of a seam
 // is left out with the lines to it. A seam that is off holds nothing: it is
@@ -213,9 +242,8 @@ void addSeams(Scene& scene, const session::Session& session, const SceneOptions&
                 threads.points.insert(threads.points.end(), {pointOf(a), pointOf(b)});
         }
         if (closed && !chosen) {
-            Lines stitched = edgesOf(id, stitchLineColour, stitchLineWidth);
-            stitched.lift = stitchLineLift;
-            if (!stitched.points.empty()) scene.lines.push_back(std::move(stitched));
+            const SeamResult* sewn = findBy(session.editor().shapes().seams, id, &SeamResult::seam);
+            if (Lines stitched = sewn ? stitchLineOf(session, *sewn, pixel) : Lines{}; !stitched.points.empty()) scene.lines.push_back(std::move(stitched));
             continue;
         }
         Lines edges = edgesOf(id, colour, chosen ? selectedSeamWidth : seamWidth);

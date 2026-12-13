@@ -590,7 +590,7 @@ length. With no edge selected, Measure is the tape for the body (above).
 - **Seams in 3D**: while a seam is open, both its edges are lined in blue and
   a thin line runs from each point to the point it is sewn to, so you see which
   end meets which: the lines of a twisted seam cross. Once the seam has closed
-  those lines are gone and a thin grey line is left along it, as a sewn seam shows on cloth: a
+  those lines are gone and one thin grey line is left along it, smooth over the cloth's particles, as a sewn seam shows on cloth: a
   shirt shows its darts, armholes and side seams. A selected seam, chosen on the table or by its row in the
   Outliner, is amber in 3D, open or closed, and on the table. The eye on a
   seam's row hides its lines; the eye on "Seams" hides or shows all of them.
