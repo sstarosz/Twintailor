@@ -573,9 +573,25 @@ public:
             for (std::size_t row = rowOf(std::min(pieces_[i].first.y, pieces_[i].second.y)); row <= rowOf(std::max(pieces_[i].first.y, pieces_[i].second.y)); ++row)
                 rows_[row].push_back(static_cast<uint32_t>(i));
     }
+    // The creases' pieces.
+    std::span<const std::pair<Vec2, Vec2>> creasePieces() const { return std::span(pieces_).subspan(outlinePieces_); }
     // Whether a piece of the outline or of a crease's line is nearer the place than `reach`.
     bool within(Vec2 p, double reach) const {
         return cells_.anyNear(p, reach, [&](uint32_t i) { return distanceToSegment(p, pieces_[i].first, pieces_[i].second) < reach; });
+    }
+    // How far from `from` the way `way` (of length 1) meets a piece, up to `reach`.
+    double across(Vec2 from, Vec2 way, double reach) const {
+        double nearest = reach;
+        cells_.anyNear(from + way * (reach / 2.0), reach / 2.0, [&](uint32_t i) {
+            const auto& [a, b] = pieces_[i];
+            const Vec2 side = b - a;
+            const double turn = cross(way, side);
+            if (std::abs(turn) < 1e-12) return false;
+            const double t = cross(a - from, side) / turn, s = cross(a - from, way) / turn;
+            if (s >= 0.0 && s <= 1.0 && t > 1e-6 && t < nearest) nearest = t;
+            return false;
+        });
+        return nearest;
     }
     // Inside: an odd number of the outline's pieces cross the row to the right of the place.
     bool inside(Vec2 p) const {
@@ -603,7 +619,7 @@ private:
 // Where a place lies and when it is tried come from the square it is in, counted from the panel's anchor:
 // so the same spot gets the same particle however the outline changes away from it, and a drape carried
 // over to a changed pattern keeps its particles there exactly (Cloth::continued).
-void spreadInside(std::vector<Vec2>& points, const Lines& lines, double distance, const Bounds& box, Vec2 anchor) {
+std::size_t spreadInside(std::vector<Vec2>& points, const Lines& lines, double distance, const Bounds& box, Vec2 anchor) {
     const double apart = keptApart * distance, off = keptOff * distance, fromLines = std::max(keptFromLines * distance, apart);
     const std::size_t onLines = points.size();  // the outline's and the creases' particles
     constexpr uint64_t triesInASquare = 6;
@@ -620,17 +636,37 @@ void spreadInside(std::vector<Vec2>& points, const Lines& lines, double distance
                 const uint64_t first = mixed(key), second = mixed(first), third = mixed(second);
                 const Vec2 at = anchor + Vec2{(static_cast<double>(column) + shareOf(first)) * apart, (static_cast<double>(row) + shareOf(second)) * apart};
                 if (lines.inside(at) && !lines.within(at, off)) places.push_back({third, at});
-                if (places.size() > triesInASquare * mostPoints) return;
+                if (places.size() > triesInASquare * mostPoints) return points.size();
             }
     std::ranges::sort(places, [](const Place& a, const Place& b) { return a.order < b.order; });
     Cells near(box, apart / std::numbers::sqrt2);
     for (std::size_t i = 0; i < points.size(); ++i) near.add(points[i], points[i], static_cast<uint32_t>(i));
+    // First a row along every crease's line: over each piece, on each side, the particle that makes it an
+    // even triangle, or half way to the next line where that is nearer, as between the folds of a pleat. The
+    // cloth folds there, and a fold leans as far as the corners beside it stand from the line: alike all
+    // along, the fold lies evenly.
+    for (const auto& [a, b] : lines.creasePieces()) {
+        const Vec2 along = b - a;
+        const double size = length(along);
+        if (size < weld) continue;
+        const Vec2 middle = (a + b) * 0.5, out = Vec2{-along.y, along.x} * (1.0 / size);
+        const double even = size * std::numbers::sqrt3 / 2.0;
+        for (const double side : {1.0, -1.0}) {
+            const Vec2 at = middle + out * (side * std::min(even, lines.across(middle, out * side, 2.0 * even) / 2.0));
+            if (!lines.inside(at) || lines.within(at, off)) continue;
+            if (near.anyNear(at, fromLines, [&](uint32_t i) { return length(points[i] - at) < (i < onLines ? 0.9 * size : apart); })) continue;
+            near.add(at, at, static_cast<uint32_t>(points.size()));
+            points.push_back(at);
+        }
+    }
+    const std::size_t free = points.size();
     for (const Place& place : places) {
         if (points.size() >= mostPoints) break;
         if (near.anyNear(place.at, fromLines, [&](uint32_t i) { return length(points[i] - place.at) < (i < onLines ? fromLines : apart); })) continue;
         near.add(place.at, place.at, static_cast<uint32_t>(points.size()));
         points.push_back(place.at);
     }
+    return free;
 }
 
 // The outline and the creases' lines triangulated (Delaunay), their pieces kept as sides of triangles;
@@ -885,14 +921,13 @@ PanelMesh meshPanel(PanelId panel, const Pattern& pattern, const Outline& outlin
     // Then particles inside, spread evenly but in no pattern, and triangles between all of them. The
     // particles inside are smoothed twice, each time the triangles made again (Delaunay) where they lie
     // then.
-    const std::size_t firstInside = mesh.points.size();
     const Lines lines(mesh.points, boundary, folds, box, d);
-    spreadInside(mesh.points, lines, d, box, anchor);
+    const std::size_t firstFree = spreadInside(mesh.points, lines, d, box, anchor);
     const bool holesFilled = !folds.empty() && std::ranges::any_of(pattern.edges, &Edge::seam);
     try {
         mesh.triangles = triangulated(mesh.points, boundary, folds, holesFilled);
         for (int round = 0; round < smoothings; ++round) {
-            smoothed(mesh.points, firstInside, mesh.triangles, lines, d);
+            smoothed(mesh.points, firstFree, mesh.triangles, lines, d);
             mesh.triangles = triangulated(mesh.points, boundary, folds, holesFilled);
         }
     } catch (const std::bad_alloc&) {

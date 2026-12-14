@@ -120,10 +120,11 @@ Cloth::Cloth(const ClothMesh& mesh, const Placement& start, Behaviour behaviour)
     // Each side of a triangle that no other shares, by its two particles: from, to and the triangle's far corner.
     std::map<std::pair<uint32_t, uint32_t>, std::array<uint32_t, 3>> outline;
     // How far short of its whole turn a fold leans: folded, the two layers lie a layer apart and the
-    // fold between them, so its two triangles lean as far as their far corners stand from the line.
-    const auto turnOf = [](double degrees, double stands, double gap) {
+    // fold between them, so each of its two triangles leans as far as its own far corner stands from the
+    // line. In a mesh whose far corners stand differently on the two sides, each leans by its own.
+    const auto turnOf = [](double degrees, std::array<double, 2> stands, double gap) {
         const double whole = std::abs(radians(degrees));
-        const double leans = 2.0 * std::atan2(gap / 2.0 * std::sin(whole / 2.0), std::max(stands, 1e-9));
+        const double leans = std::atan2(gap / 2.0 * std::sin(whole / 2.0), std::max(stands[0], 1e-9)) + std::atan2(gap / 2.0 * std::sin(whole / 2.0), std::max(stands[1], 1e-9));
         return std::copysign(std::max(whole - leans, 0.0), degrees);
     };
     // The particles a stitch holds, panel by panel.
@@ -188,8 +189,9 @@ Cloth::Cloth(const ClothMesh& mesh, const Placement& start, Behaviour behaviour)
                         // Folded, the two layers lie a layer apart and the crease between them: its two triangles lean
                         // a little short of the full turn, as far as the far corners stand from the line.
                         const Vec2 sideFrom = panel.points[along[0]], sideTo = panel.points[along[1]];
-                        const double stands = (std::abs(cross(sideTo - sideFrom, panel.points[along[2]] - sideFrom)) + std::abs(cross(sideTo - sideFrom, panel.points[far] - sideFrom))) /
-                                              (2.0 * std::max(length(sideTo - sideFrom), 1e-9));
+                        const double sideLength = std::max(length(sideTo - sideFrom), 1e-9);
+                        const std::array<double, 2> stands{std::abs(cross(sideTo - sideFrom, panel.points[along[2]] - sideFrom)) / sideLength,
+                                                           std::abs(cross(sideTo - sideFrom, panel.points[far] - sideFrom)) / sideLength};
                         const double turned = line.angleAt((sideFrom + sideTo) * 0.5);  // as far as the crease is open there
                         hinges_.push_back({first + along[0], first + along[1], first + along[2], first + far, turnOf(turned, stands, panel.layerGap), line.holdAt((sideFrom + sideTo) * 0.5)});
                     } else {
@@ -326,7 +328,7 @@ Cloth::Cloth(const ClothMesh& mesh, const Placement& start, Behaviour behaviour)
                     seamFoldEnds_.push_back({{side[0], sewnFrom, side[1], sewnEnd.to}, faded});
                 }
                 if (fold == 0.0 || hold <= 0.0) continue;
-                const double stands = (standsFrom(side) + standsFrom(other->second)) / 2.0;
+                const std::array<double, 2> stands{standsFrom(side), standsFrom(other->second)};
                 // Its two far corners stitched to each other lie on each other: there the fold leans nothing.
                 const bool stitchedShut = std::ranges::binary_search(lieOnEachOther, std::pair{std::min(side[2], other->second[2]), std::max(side[2], other->second[2])});
                 hinges_.push_back({side[0], side[1], side[2], other->second[2], turnOf(fold, stands, stitchedShut ? 0.0 : mesh.panels[panelOf_[side[0]]].layerGap), hold, 0.0, sewnFrom, sewnEnd.to});
@@ -610,15 +612,23 @@ void Cloth::solve(const std::vector<Hinge>& hinges) {
         const double u3 = dot(p3 - p1, edge) / (along * along), u4 = dot(p4 - p1, edge) / (along * along);
         const std::array<Vec3, 4> push{g3 * (u3 - 1.0) + g4 * (u4 - 1.0), g3 * -u3 + g4 * -u4, g3, g4};
         const std::array<uint32_t, 4> who{hinge.a, hinge.b, hinge.left, hinge.right};
+        // The particles sewn to the side's two go with them, as one: the seam's threads have nothing to draw
+        // back, and the fold turns the cloth round nothing, as the four alone would.
+        const auto together = [&](uint32_t one, uint32_t sewn) {
+            const double light = lightness_[one];
+            if (sewn == none || light <= 0.0) return light;
+            const double other = lightness_[sewn];
+            return other > 0.0 ? light * other / (light + other) : 0.0;
+        };
+        const std::array<double, 4> light{together(hinge.a, hinge.sewnA), together(hinge.b, hinge.sewnB), lightness_[hinge.left], lightness_[hinge.right]};
         double whole = hinge.give;
-        for (std::size_t k = 0; k < 4; ++k) whole += lightness_[who[k]] * dot(push[k], push[k]);
+        for (std::size_t k = 0; k < 4; ++k) whole += light[k] * dot(push[k], push[k]);
         if (whole <= hinge.give || whole < 1e-12) continue;
         const double by = -wrong / whole;
-        for (std::size_t k = 0; k < 4; ++k) at_[who[k]] = at_[who[k]] + push[k] * (by * lightness_[who[k]]);
-        // The particles sewn to the side's two go with them: the seam's threads have nothing to draw back.
+        for (std::size_t k = 0; k < 4; ++k) at_[who[k]] = at_[who[k]] + push[k] * (by * light[k]);
         if (hinge.sewnA != none) {
-            at_[hinge.sewnA] = at_[hinge.sewnA] + push[0] * (by * lightness_[who[0]]) * (lightness_[hinge.sewnA] > 0.0 ? 1.0 : 0.0);
-            at_[hinge.sewnB] = at_[hinge.sewnB] + push[1] * (by * lightness_[who[1]]) * (lightness_[hinge.sewnB] > 0.0 ? 1.0 : 0.0);
+            at_[hinge.sewnA] = at_[hinge.sewnA] + push[0] * (by * light[0]);
+            at_[hinge.sewnB] = at_[hinge.sewnB] + push[1] * (by * light[1]);
         }
     }
 }
