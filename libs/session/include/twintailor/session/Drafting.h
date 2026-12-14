@@ -373,6 +373,7 @@ using Gesture = std::variant<SelectPanel, MovePanel, MoveCorner, MoveHandle, Dra
 struct Outcome {
     std::string notice{};       // empty: nothing to say
     bool refused = false;       // the notice says why nothing changed
+    std::optional<OpId> openLayer{};  // DeleteSelection refused: the layer to change instead, for the window to open
     struct LengthField {        // EditLength: the field that is this edge's length
         OpId operation;
         FieldId field;

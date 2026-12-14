@@ -611,7 +611,7 @@ std::optional<TableView::Grab> TableView::grabAt(QPointF screen, std::string& lo
     }
     for (std::size_t i = 0; i < d->pattern.vertices.size(); ++i) {
         const Vertex& vertex = d->pattern.vertices[i];
-        if (distance(screen, toScreen(vertex.position)) >= reach) continue;
+        if (vertex.seam || distance(screen, toScreen(vertex.position)) >= reach) continue;
         if (!d->cornerLocks[i].empty()) {
             locked = d->cornerLocks[i];
             return std::nullopt;
@@ -987,7 +987,7 @@ std::optional<session::Gesture> TableView::boxTakes() const {
     const auto [low, high] = std::minmax({from.y, to.y});
     std::vector<session::PanelCorner> inside;
     for (const Vertex& v : only->pattern.vertices)
-        if (v.position.x >= left && v.position.x <= right && v.position.y >= low && v.position.y <= high) inside.push_back({only->panel, v.name});
+        if (!v.seam && v.position.x >= left && v.position.x <= right && v.position.y >= low && v.position.y <= high) inside.push_back({only->panel, v.name});
     return session::SelectCorners{std::move(inside), how};
 }
 
@@ -1024,7 +1024,7 @@ void TableView::mouseDoubleClickEvent(QMouseEvent* event) {
         // On a point the Point tool made, its card opens; a formula that locks it against a drag is typed there.
         if (const Drawn* d = chosen())
             for (const Vertex& vertex : d->pattern.vertices)
-                if (distance(at, toScreen(vertex.position)) < reach) {
+                if (!vertex.seam && distance(at, toScreen(vertex.position)) < reach) {
                     emit gestured(session::EditPoint{d->panel, vertex.name});
                     return;
                 }
@@ -1192,7 +1192,8 @@ std::optional<TableView::Offer> TableView::offerAt(QPointF screen) const {
                     best->note = "A corner is here already.";
                 }
             };
-            for (const Vertex& vertex : d.pattern.vertices) here(vertex.name, vertex.position);
+            for (const Vertex& vertex : d.pattern.vertices)
+                if (!vertex.seam) here(vertex.name, vertex.position);
             if (tool_ == Tool::Line)
                 for (const InnerPoint& point : d.pattern.points) here(point.name, point.position);
             if (onACorner) continue;  // a corner under the pointer is what is meant, not the edge beside it
@@ -1807,7 +1808,8 @@ void TableView::choose(std::optional<Choice> choice) {
                     if (!edge.seam) now->push_back({Reference(edge.name), edgePoints(placed, edge)});
                 break;
             case Choice::Kind::Corner:
-                for (const Vertex& vertex : placed.vertices) now->push_back({Reference(vertex.name), {vertex.position}});
+                for (const Vertex& vertex : placed.vertices)
+                    if (!vertex.seam) now->push_back({Reference(vertex.name), {vertex.position}});
                 for (const InnerPoint& point : placed.points) now->push_back({Reference(point.name), {point.position}});
                 break;
             case Choice::Kind::Line:
@@ -2569,7 +2571,10 @@ void TableView::paintEvent(QPaintEvent*) {
         p.setRenderHint(QPainter::Antialiasing, true);
         p.setPen(QPen(line, isChosen ? 2.5 : 1.8, Qt::SolidLine, Qt::SquareCap));
         p.setBrush(Qt::NoBrush);
-        strokeSegments(p, outline, true);
+        if (std::ranges::none_of(d.pattern.edges, &Edge::seam)) strokeSegments(p, outline, true);
+        else  // a slit is not drawn: the other edges, each by itself
+            for (const Edge& edge : d.pattern.edges)
+                if (!edge.seam) strokeSegments(p, onScreen(edgePoints(d.pattern, edge)), false);
         // The cloth mesh: triangle sides, or why there are none.
         if (const sim::PanelMesh* mesh = mesh_ ? mesh_->find(d.panel) : nullptr) {
             std::vector<QPointF> at;
@@ -2752,14 +2757,15 @@ void TableView::paintEvent(QPaintEvent*) {
             if (line.startCorner) p.drawEllipse(toScreen(pointOnLine(line, 0.5)), 3.5, 3.5);
         for (std::size_t i = 0; i < d->pattern.vertices.size(); ++i) {
             const Vertex& vertex = d->pattern.vertices[i];
-            paintCorner(p, toScreen(vertex.position), cornersStay && isFilled(d->panel, vertex.name), !d->cornerLocks[i].empty());
+            if (!vertex.seam) paintCorner(p, toScreen(vertex.position), cornersStay && isFilled(d->panel, vertex.name), !d->cornerLocks[i].empty());
         }
         for (const InnerPoint& point : d->pattern.points)
             if (const std::optional<OutlinePoint> near = nearestOnOutline(d->pattern, point.position); !near || length(near->position - point.position) > 1e-5)
                 paintCorner(p, toScreen(point.position), cornersStay && isFilled(d->panel, point.name), false);
     } else if (const Drawn* shown = chosen(); shown && (tool_ == Tool::Point || tool_ == Tool::Dart) && !choosing_) {
         // With the Point and the Dart tool the corners stay drawn: a new point or a dart is put between them.
-        for (const Vertex& vertex : shown->pattern.vertices) paintCorner(p, toScreen(vertex.position), false, false);
+        for (const Vertex& vertex : shown->pattern.vertices)
+            if (!vertex.seam) paintCorner(p, toScreen(vertex.position), false, false);
     }
     if (pickingCorners()) paintCorners(p, cornersStay);
     if (cornered) paintTaken(p, *cornered);

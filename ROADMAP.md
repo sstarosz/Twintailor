@@ -178,7 +178,7 @@ Steps in different lanes can be built at the same time.
 | 1 | **Done.** **The skirt's faults:** folds turned the wrong way, a seam broken by a cut, a broken export | Pleats | M | #351, #350, #349 |
 | 2 | **Pleats that can be used:** a hip line taken from the avatar and said in words; a problem shown where it is, not only in the status bar; then the skirt sample is closed | Pleats | M | #348, #347, #228 |
 | 3 | **One Point layer:** its place in cm from either end or as a share, and its offset, in one layer; a drag changes that layer, not a new one (**done**, #134); a corner on a mirror line stays on it (**done**, #346); a point put on an edge whose length a formula gives leaves its ends locked (**done**, #198) | Drafting | L | #134, #346, #198 |
-| 4 | **Numbers and parameters:** the unit is not part of the text, a parameter is a length or a share, a field keeps its value without its parameter, a parameter is duplicated, a drag reaches its limit and goes on past the screen's edge, a Set length starts at the edge's own length | Window | M | #345, #344, #343, #342, #341, #5, #197 |
+| 4 | **Numbers and parameters:** the unit is not part of the text, a parameter is a length or a share, a field keeps its value without its parameter, a parameter is duplicated, a drag reaches its limit and goes on past the screen's edge, a Set length starts at the edge's own length (**done**, #197) | Window | M | #345, #344, #343, #342, #341, #5, #197 |
 | 5 | **Layers that say what they do:** pointing at a layer lights what it changes on the table, a layer has a name | Window | M | #340, #339 |
 | 6 | **Halves and copies:** a mirrored panel split into a half and its mirrored instance; an instance as a base for its own edits; copies come sewn; instances follow a scaled or turned source | Copies | M | #338, #192, #72, #70, #117, #127 |
 | 7 | **Darts:** a V into an edge, placed in cm, with straight, concave or convex legs, sewn shut, and a diamond inside a panel, measured from the edge under it, with two tips (**done**, #100) | Drafting | M | #100 |
@@ -204,7 +204,7 @@ the shirt for 3, 6, 7, 8 and 9; the jacket for 10 and 11; the uniform for all.
 | Exact moves: a gizmo on the chosen corner, its place typed in cm | M | #204, #203 |
 | A right-click menu on edges, corners and panels | M | #239 |
 | An outline that would cross itself is refused | M | #190 |
-| Smaller things on the table: a whole ring's slit, a paste that follows the pointer, instances told from the background, names not hidden, Delete opens a shape's layer, the shelf's tabs, lengths in the corner mode, room for parameter names | M | #255, #138, #142, #207, #61, #32, #276, #126 |
+| Smaller things on the table: a whole ring's slit (**done**, #255), a paste that follows the pointer, instances told from the background, names not hidden, Delete opens a shape's layer (**done**, #61), the shelf's tabs, lengths in the corner mode, room for parameter names | M | #255, #138, #142, #207, #61, #32, #276, #126 |
 | The window tests stop crashing as the program ends, and the Attribute Editor is tested with every section open | S | #165, #268, #36 |
 | The program's icon and version; repaint only what changed if the table is measured slow | S | #161, #58, #59 |
 

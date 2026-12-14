@@ -47,7 +47,14 @@ std::expected<Nothing, std::string> MoveLayer::apply(Document& doc, const Result
 }
 
 std::expected<Nothing, std::string> SetReference::apply(Document& doc, const Result&) const {
+    // A Set length from the list has no edge yet. The first one chosen starts at its own length, so that
+    // choosing it leaves the outline as it was; a length typed before is kept.
+    const SetLength* set = std::get_if<SetLength>(&doc.get(layer));
+    const bool first = set && set->edge == EdgeRef{} && asNumber(set->length) == unchosenLength;
     doc.set(layer, reference, value);
+    if (const EdgeRef* edge = std::get_if<EdgeRef>(&value); first && edge)
+        if (const Pattern before = outlineBefore(doc, layer); before.contains(*edge))
+            doc.set(OpRef<SetLength>(layer), &SetLength::length, Expr(before.length(*edge)));
     return Nothing{};
 }
 
