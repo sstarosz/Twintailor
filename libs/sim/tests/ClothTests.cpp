@@ -354,9 +354,14 @@ TEST_CASE("a crease turns the cloth towards the front of its panel for a positiv
         for (uint32_t i = 0; i < flat.points.size(); ++i)
             if (flat.points[i].y <= line + 1e-6) cloth.pin(0, i);
         run(cloth, Body{}, 3.0);
-        // Which way the panel's front faces, from its first triangle as it was arranged.
+        // Which way the panel's front faces, from a triangle of the held half as it was arranged: the free
+        // half may be arranged folded already.
         const Placement start = arranged(doc, mesh);
-        const std::array<uint32_t, 3>& t = flat.triangles[0];
+        const auto held = std::ranges::find_if(flat.triangles, [&](const std::array<uint32_t, 3>& corners) {
+            return std::ranges::all_of(corners, [&](uint32_t corner) { return flat.points[corner].y <= line + 1e-6; });
+        });
+        REQUIRE(held != flat.triangles.end());
+        const std::array<uint32_t, 3>& t = *held;
         const Vec3 facing = normalized(cross(start[0][t[1]] - start[0][t[0]], start[0][t[2]] - start[0][t[0]]));
         double front = 0.0, depth = 0.0;
         std::size_t count = 0;

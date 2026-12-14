@@ -1,4 +1,4 @@
-#include "twintailor/sim/Mesh.h"
+﻿#include "twintailor/sim/Mesh.h"
 #include "twintailor/core/Evaluate.h"
 #include "twintailor/sim/Layout.h"
 
@@ -491,11 +491,256 @@ std::vector<Vec2> sliceOf(const std::vector<Vec2>& line, double from, double to)
     return slice;
 }
 
-PanelMesh meshPanel(PanelId panel, const Pattern& pattern, const Outline& outline, const SewnEdges& sewn, double thickness) {
+// Random numbers of our own (splitmix64), each from a key: the standard library's distributions differ
+// from one maker to the next, and a panel must get the same particles on every machine.
+uint64_t mixed(uint64_t key) {
+    key += 0x9E3779B97F4A7C15ULL;
+    key = (key ^ (key >> 30U)) * 0xBF58476D1CE4E5B9ULL;
+    key = (key ^ (key >> 27U)) * 0x94D049BB133111EBULL;
+    return key ^ (key >> 31U);
+}
+// A number from 0 up to 1, not 1 itself.
+double shareOf(uint64_t random) { return static_cast<double>(random >> 11U) * 0x1.0p-53; }
+
+// Things with a place, sorted into square cells, so that a place asks only the things near it.
+class Cells {
+public:
+    Cells(const Bounds& box, double size)
+        : origin_(box.min), size_(size), columns_(across(box.max.x - box.min.x)), rows_(across(box.max.y - box.min.y)), first_(columns_ * rows_, none) {}
+
+    // A thing that reaches from `from` to `to`: it is in every cell the box around those two touches.
+    void add(Vec2 from, Vec2 to, uint32_t thing) {
+        const auto [left, bottom] = cellOf({std::min(from.x, to.x), std::min(from.y, to.y)});
+        const auto [right, top] = cellOf({std::max(from.x, to.x), std::max(from.y, to.y)});
+        for (std::size_t row = bottom; row <= top; ++row)
+            for (std::size_t column = left; column <= right; ++column) {
+                const std::size_t cell = row * columns_ + column;
+                next_.push_back(first_[cell]);
+                things_.push_back(thing);
+                first_[cell] = static_cast<uint32_t>(things_.size() - 1);
+            }
+    }
+    // Whether `close` is true of a thing in a cell no further than `reach` from `at`.
+    template <class Close>
+    bool anyNear(Vec2 at, double reach, Close close) const {
+        const auto [left, bottom] = cellOf({at.x - reach, at.y - reach});
+        const auto [right, top] = cellOf({at.x + reach, at.y + reach});
+        for (std::size_t row = bottom; row <= top; ++row)
+            for (std::size_t column = left; column <= right; ++column)
+                for (uint32_t entry = first_[row * columns_ + column]; entry != none; entry = next_[entry])
+                    if (close(things_[entry])) return true;
+        return false;
+    }
+
+private:
+    static constexpr uint32_t none = std::numeric_limits<uint32_t>::max();
+    std::size_t across(double span) const { return static_cast<std::size_t>(std::max(std::ceil(span / size_), 0.0)) + 1; }
+    std::pair<std::size_t, std::size_t> cellOf(Vec2 at) const {
+        const auto clamped = [&](double offset, std::size_t count) { return static_cast<std::size_t>(std::clamp(std::floor(offset / size_), 0.0, static_cast<double>(count - 1))); };
+        return {clamped(at.x - origin_.x, columns_), clamped(at.y - origin_.y, rows_)};
+    }
+    Vec2 origin_;
+    double size_;
+    std::size_t columns_, rows_;
+    std::vector<uint32_t> first_;   // each cell's latest entry
+    std::vector<uint32_t> next_;    // each entry's next in its cell
+    std::vector<uint32_t> things_;  // what each entry is
+};
+
+// How far apart the particles inside are kept at least, as a share of the particle distance. Spread
+// as evenly as particles kept this far apart can be, and then smoothed, they lie about the particle
+// distance apart, as many as a triangular grid of that distance has.
+constexpr double keptApart = 0.73;
+// How far particles inside are kept from the outline and from creases' lines, as a share of the particle
+// distance: nearer, the cloth would keep them apart from the particles there (Cloth.h).
+constexpr double keptOff = 0.6;
+// How far particles inside are kept from the outline's and the creases' particles, as a share of the
+// particle distance: as far as those are from each other. Nearer, a narrow strip between two creases, as a
+// pleat's layers are, gets more particles than its share of the cloth, and its layers hold to each other.
+constexpr double keptFromLines = 1.0;
+// How many times the particles inside are smoothed, the triangles made again each time.
+constexpr int smoothings = 4;
+
+// The outline's and the creases' pieces, for how near a place is to them and whether it is inside.
+class Lines {
+public:
+    Lines(const std::vector<Vec2>& points, const std::vector<Segment>& boundary, const std::vector<Segment>& folds, const Bounds& box, double distance)
+        : cells_(box, distance), outlinePieces_(boundary.size()), bottom_(box.min.y), rowHeight_(distance), rows_(static_cast<std::size_t>((box.max.y - box.min.y) / distance) + 1) {
+        for (const std::vector<Segment>* lines : {&boundary, &folds})
+            for (const Segment& s : *lines) pieces_.emplace_back(points[s.a], points[s.b]);
+        for (std::size_t i = 0; i < pieces_.size(); ++i) cells_.add(pieces_[i].first, pieces_[i].second, static_cast<uint32_t>(i));
+        for (std::size_t i = 0; i < outlinePieces_; ++i)
+            for (std::size_t row = rowOf(std::min(pieces_[i].first.y, pieces_[i].second.y)); row <= rowOf(std::max(pieces_[i].first.y, pieces_[i].second.y)); ++row)
+                rows_[row].push_back(static_cast<uint32_t>(i));
+    }
+    // Whether a piece of the outline or of a crease's line is nearer the place than `reach`.
+    bool within(Vec2 p, double reach) const {
+        return cells_.anyNear(p, reach, [&](uint32_t i) { return distanceToSegment(p, pieces_[i].first, pieces_[i].second) < reach; });
+    }
+    // Inside: an odd number of the outline's pieces cross the row to the right of the place.
+    bool inside(Vec2 p) const {
+        std::size_t crossings = 0;
+        for (const uint32_t i : rows_[rowOf(p.y)]) {
+            const auto& [a, b] = pieces_[i];
+            if ((a.y > p.y) != (b.y > p.y) && p.x < (b.x - a.x) * (p.y - a.y) / (b.y - a.y) + a.x) ++crossings;
+        }
+        return crossings % 2 == 1;
+    }
+
+private:
+    std::size_t rowOf(double y) const { return static_cast<std::size_t>(std::clamp(std::floor((y - bottom_) / rowHeight_), 0.0, static_cast<double>(rows_.size() - 1))); }
+    std::vector<std::pair<Vec2, Vec2>> pieces_;  // the outline's, then the creases'
+    Cells cells_;
+    std::size_t outlinePieces_;
+    double bottom_, rowHeight_;
+    std::vector<std::vector<uint32_t>> rows_;  // the outline's pieces by the rows of height `rowHeight_` they cross
+};
+
+// Particles inside the outline, spread evenly but in no pattern, so that the cloth has no lines it folds
+// along more easily than others. Places to try are scattered at random over squares as wide as
+// `keptApart`, a few in each, and are tried in an order drawn at random too; a place is kept if it is
+// inside, `keptOff` from the lines and no particle is as close as `keptApart` (a Poisson disc sampling).
+// Where a place lies and when it is tried come from the square it is in, counted from the panel's anchor:
+// so the same spot gets the same particle however the outline changes away from it, and a drape carried
+// over to a changed pattern keeps its particles there exactly (Cloth::continued).
+void spreadInside(std::vector<Vec2>& points, const Lines& lines, double distance, const Bounds& box, Vec2 anchor) {
+    const double apart = keptApart * distance, off = keptOff * distance, fromLines = std::max(keptFromLines * distance, apart);
+    const std::size_t onLines = points.size();  // the outline's and the creases' particles
+    constexpr uint64_t triesInASquare = 6;
+    struct Place {
+        uint64_t order;
+        Vec2 at;
+    };
+    std::vector<Place> places;
+    const auto squareOf = [&](double offset) { return static_cast<int64_t>(std::floor(offset / apart)); };
+    for (int64_t row = squareOf(box.min.y - anchor.y); row <= squareOf(box.max.y - anchor.y); ++row)
+        for (int64_t column = squareOf(box.min.x - anchor.x); column <= squareOf(box.max.x - anchor.x); ++column)
+            for (uint64_t k = 0; k < triesInASquare; ++k) {
+                const uint64_t key = mixed(mixed(static_cast<uint64_t>(column)) ^ static_cast<uint64_t>(row)) ^ k;
+                const uint64_t first = mixed(key), second = mixed(first), third = mixed(second);
+                const Vec2 at = anchor + Vec2{(static_cast<double>(column) + shareOf(first)) * apart, (static_cast<double>(row) + shareOf(second)) * apart};
+                if (lines.inside(at) && !lines.within(at, off)) places.push_back({third, at});
+                if (places.size() > triesInASquare * mostPoints) return;
+            }
+    std::ranges::sort(places, [](const Place& a, const Place& b) { return a.order < b.order; });
+    Cells near(box, apart / std::numbers::sqrt2);
+    for (std::size_t i = 0; i < points.size(); ++i) near.add(points[i], points[i], static_cast<uint32_t>(i));
+    for (const Place& place : places) {
+        if (points.size() >= mostPoints) break;
+        if (near.anyNear(place.at, fromLines, [&](uint32_t i) { return length(points[i] - place.at) < (i < onLines ? fromLines : apart); })) continue;
+        near.add(place.at, place.at, static_cast<uint32_t>(points.size()));
+        points.push_back(place.at);
+    }
+}
+
+// The outline and the creases' lines triangulated (Delaunay), their pieces kept as sides of triangles;
+// every triangle counter-clockwise. Throws for an outline the triangulation cannot take.
+std::vector<std::array<uint32_t, 3>> triangulated(const std::vector<Vec2>& points, const std::vector<Segment>& boundary, const std::vector<Segment>& folds, bool holesFilled) {
+    CDT::Triangulation<double> cdt(CDT::VertexInsertionOrder::Auto, CDT::IntersectingConstraintEdges::NotAllowed, 0.0);
+    std::vector<CDT::V2d<double>> vertices;
+    vertices.reserve(points.size());
+    for (const Vec2& p : points) vertices.emplace_back(p.x, p.y);
+    std::vector<CDT::Edge> edges;
+    edges.reserve(boundary.size() + folds.size());
+    for (const Segment& s : boundary) edges.emplace_back(s.a, s.b);
+    for (const Segment& s : folds) edges.emplace_back(s.a, s.b);
+    cdt.insertVertices(vertices);
+    cdt.insertEdges(edges);
+    // Lines inside the outline would be taken for the sides of holes.
+    if (folds.empty()) cdt.eraseOuterTrianglesAndHoles();
+    else cdt.eraseOuterTriangles();
+    // With such lines the holes are still filled: a full ring's middle, a dart inside the panel. Those are
+    // where the outline goes in by a slit; a triangle in one has an even number of the outline's pieces to
+    // its right.
+    const auto inAHole = [&](Vec2 p) {
+        std::size_t crossings = 0;
+        for (const Segment& s : boundary) {
+            const Vec2 a = points[s.a], b = points[s.b];
+            if ((a.y > p.y) != (b.y > p.y) && p.x < (b.x - a.x) * (p.y - a.y) / (b.y - a.y) + a.x) ++crossings;
+        }
+        return crossings % 2 == 0;
+    };
+    std::vector<std::array<uint32_t, 3>> triangles;
+    triangles.reserve(cdt.triangles.size());
+    for (const CDT::Triangle& t : cdt.triangles) {
+        std::array<uint32_t, 3> corners{t.vertices[0], t.vertices[1], t.vertices[2]};
+        const Vec2 a = points[corners[0]], b = points[corners[1]], c = points[corners[2]];
+        const double twiceArea = cross(b - a, c - a);
+        if (std::abs(twiceArea) < 1e-12) continue;
+        if (holesFilled && inAHole((a + b + c) * (1.0 / 3.0))) continue;
+        if (twiceArea < 0.0) std::swap(corners[1], corners[2]);
+        triangles.push_back(corners);
+    }
+    return triangles;
+}
+
+// Each particle from `firstFree` on moved to the middle of its neighbours, so that the triangles around
+// it are more alike (Laplacian smoothing). All move at once, from where their neighbours were: where a
+// particle goes depends on the cloth around it alone, not on the order particles are counted in. A particle goes only as far as no triangle
+// around it turns over or gets thin and it stays `keptOff` from the outline and the creases' lines; one
+// whose triangles do not close round it stays.
+void smoothed(std::vector<Vec2>& points, std::size_t firstFree, const std::vector<std::array<uint32_t, 3>>& triangles, const Lines& lines, double distance) {
+    // Each particle's triangles, and its neighbours, as lists one after the other.
+    std::vector<uint32_t> firstTriangle(points.size() + 1, 0);
+    for (const auto& t : triangles)
+        for (const uint32_t corner : t) ++firstTriangle[corner + 1];
+    for (std::size_t i = 0; i < points.size(); ++i) firstTriangle[i + 1] += firstTriangle[i];
+    std::vector<uint32_t> around(firstTriangle.back());
+    std::vector<uint32_t> filled(firstTriangle.begin(), firstTriangle.end() - 1);
+    for (std::size_t t = 0; t < triangles.size(); ++t)
+        for (const uint32_t corner : triangles[t]) around[filled[corner]++] = static_cast<uint32_t>(t);
+
+    const double thinnest = 0.05 * distance * distance;  // twice the area of the thinnest triangle let be
+    std::vector<uint32_t> neighbours;
+    std::vector<Vec2> moved(points);
+    for (std::size_t i = firstFree; i < points.size(); ++i) {
+        neighbours.clear();
+        for (uint32_t k = firstTriangle[i]; k < firstTriangle[i + 1]; ++k)
+            for (const uint32_t corner : triangles[around[k]])
+                if (corner != i && std::ranges::find(neighbours, corner) == neighbours.end()) neighbours.push_back(corner);
+        if (neighbours.size() < 3 || neighbours.size() != firstTriangle[i + 1] - firstTriangle[i]) continue;
+        // The middle of its own share of the cloth: its triangles' circumcentres, each weighed by its
+        // triangle's area (optimal Delaunay smoothing, close to Lloyd's relaxation). Particles moved there
+        // again and again take up equal shares: even, but in no pattern.
+        Vec2 weighed{};
+        double weight = 0.0;
+        for (uint32_t k = firstTriangle[i]; k < firstTriangle[i + 1]; ++k) {
+            const auto& t = triangles[around[k]];
+            const Vec2 a = points[t[0]], b = points[t[1]] - a, c = points[t[2]] - a;
+            const double twiceArea = cross(b, c);
+            if (twiceArea <= 0.0) continue;
+            const Vec2 centre = a + Vec2{c.y * dot(b, b) - b.y * dot(c, c), b.x * dot(c, c) - c.x * dot(b, b)} * (1.0 / (2.0 * twiceArea));
+            weighed = weighed + centre * twiceArea;
+            weight += twiceArea;
+        }
+        if (weight <= 0.0) continue;
+        const Vec2 middle = weighed * (1.0 / weight);
+        const auto keepsAll = [&](Vec2 p) {
+            if (lines.within(p, keptOff * distance)) return false;
+            for (uint32_t k = firstTriangle[i]; k < firstTriangle[i + 1]; ++k) {
+                std::array<Vec2, 3> corners{};
+                for (std::size_t c = 0; c < 3; ++c) corners[c] = triangles[around[k]][c] == i ? p : points[triangles[around[k]][c]];
+                if (cross(corners[1] - corners[0], corners[2] - corners[0]) < thinnest) return false;
+            }
+            return true;
+        };
+        for (const double share : {1.0, 0.5, 0.25}) {
+            const Vec2 p = points[i] + (middle - points[i]) * share;
+            if (keepsAll(p)) {
+                moved[i] = p;
+                break;
+            }
+        }
+    }
+    points = std::move(moved);
+}
+
+PanelMesh meshPanel(PanelId panel, const Pattern& pattern, const Outline& outline, const SewnEdges& sewn, double thickness, Vec2 anchor) {
     const double d = outline.distance;
     PanelMesh mesh;
     mesh.panel = panel;
     mesh.thickness = thickness;
+    mesh.anchor = anchor;
     std::vector<Segment> boundary;
 
     // Corners first. Corners in the same place are one particle: that is
@@ -637,76 +882,18 @@ PanelMesh meshPanel(PanelId panel, const Pattern& pattern, const Outline& outlin
             }
         }
 
-    // Then particles inside, on a triangular grid, which gives even triangles:
-    // the spots inside the outline and not too close to it. A row of the grid
-    // asks only the pieces of the outline that cross it or come near it: every
-    // spot asking every piece takes most of the time of a large panel.
-    std::vector<double> crossings;               // where the outline crosses the row
-    std::vector<std::pair<Vec2, Vec2>> nearby;   // its pieces that a spot of the row may be too close to
-    // Each spot is the one before it plus a step. Worked out from a count
-    // instead, spots would differ in their last digits, and so would every mesh.
-    int row = 0;
-    // NOLINTNEXTLINE(bugprone-float-loop-counter,clang-analyzer-security.FloatLoopCounter)
-    for (double y = box.min.y + rowHeight / 2.0; y < box.max.y; y += rowHeight, ++row) {
-        crossings.clear();
-        nearby.clear();
-        for (const Segment& s : boundary) {
-            const Vec2 a = mesh.points[s.a], b = mesh.points[s.b];
-            if ((a.y > y) != (b.y > y)) crossings.push_back((b.x - a.x) * (y - a.y) / (b.y - a.y) + a.x);
-            if (y > std::min(a.y, b.y) - d && y < std::max(a.y, b.y) + d) nearby.emplace_back(a, b);
-        }
-        for (const Segment& s : folds) {
-            const Vec2 a = mesh.points[s.a], b = mesh.points[s.b];
-            if (y > std::min(a.y, b.y) - d && y < std::max(a.y, b.y) + d) nearby.emplace_back(a, b);
-        }
-        // NOLINTNEXTLINE(bugprone-float-loop-counter,clang-analyzer-security.FloatLoopCounter)
-        for (double x = box.min.x + (row % 2 == 0 ? d / 2.0 : d); x < box.max.x; x += d) {
-            const Vec2 p{x, y};
-            // Inside: an odd number of crossings lie to the right of the spot.
-            if (std::ranges::count_if(crossings, [&](double at) { return x < at; }) % 2 == 0) continue;
-            const bool tooClose = std::ranges::any_of(nearby, [&](const auto& piece) {
-                const auto& [a, b] = piece;
-                return x > std::min(a.x, b.x) - d && x < std::max(a.x, b.x) + d && distanceToSegment(p, a, b) < 0.6 * d;
-            });
-            if (!tooClose) mesh.points.push_back(p);
-        }
-    }
-
-    // Triangulate, keeping the outline's segments as triangle sides.
+    // Then particles inside, spread evenly but in no pattern, and triangles between all of them. The
+    // particles inside are smoothed twice, each time the triangles made again (Delaunay) where they lie
+    // then.
+    const std::size_t firstInside = mesh.points.size();
+    const Lines lines(mesh.points, boundary, folds, box, d);
+    spreadInside(mesh.points, lines, d, box, anchor);
+    const bool holesFilled = !folds.empty() && std::ranges::any_of(pattern.edges, &Edge::seam);
     try {
-        CDT::Triangulation<double> cdt(CDT::VertexInsertionOrder::Auto, CDT::IntersectingConstraintEdges::NotAllowed, 0.0);
-        std::vector<CDT::V2d<double>> vertices;
-        vertices.reserve(mesh.points.size());
-        for (const Vec2& p : mesh.points) vertices.emplace_back(p.x, p.y);
-        std::vector<CDT::Edge> edges;
-        edges.reserve(boundary.size() + folds.size());
-        for (const Segment& s : boundary) edges.emplace_back(s.a, s.b);
-        for (const Segment& s : folds) edges.emplace_back(s.a, s.b);
-        cdt.insertVertices(vertices);
-        cdt.insertEdges(edges);
-        // Lines inside the outline would be taken for the sides of holes.
-        if (folds.empty()) cdt.eraseOuterTrianglesAndHoles();
-        else cdt.eraseOuterTriangles();
-        // With such lines the holes are still filled: a full ring's middle, a dart inside the panel. Those are
-        // where the outline goes in by a slit; a triangle in one has an even number of the outline's pieces to
-        // its right.
-        const bool holesFilled = !folds.empty() && std::ranges::any_of(pattern.edges, &Edge::seam);
-        const auto inAHole = [&](Vec2 p) {
-            std::size_t crossings = 0;
-            for (const Segment& s : boundary) {
-                const Vec2 a = mesh.points[s.a], b = mesh.points[s.b];
-                if ((a.y > p.y) != (b.y > p.y) && p.x < (b.x - a.x) * (p.y - a.y) / (b.y - a.y) + a.x) ++crossings;
-            }
-            return crossings % 2 == 0;
-        };
-        for (const CDT::Triangle& t : cdt.triangles) {
-            std::array<uint32_t, 3> corners{t.vertices[0], t.vertices[1], t.vertices[2]};
-            const Vec2 a = mesh.points[corners[0]], b = mesh.points[corners[1]], c = mesh.points[corners[2]];
-            const double twiceArea = cross(b - a, c - a);
-            if (std::abs(twiceArea) < 1e-12) continue;
-            if (holesFilled && inAHole((a + b + c) * (1.0 / 3.0))) continue;
-            if (twiceArea < 0.0) std::swap(corners[1], corners[2]);
-            mesh.triangles.push_back(corners);
+        mesh.triangles = triangulated(mesh.points, boundary, folds, holesFilled);
+        for (int round = 0; round < smoothings; ++round) {
+            smoothed(mesh.points, firstInside, mesh.triangles, lines, d);
+            mesh.triangles = triangulated(mesh.points, boundary, folds, holesFilled);
         }
     } catch (const std::bad_alloc&) {
         throw;  // no fault of the shape
@@ -866,8 +1053,7 @@ ClothMesh meshOfCreased(const Document& doc, const Result& shapes, MeshSettings 
         const PanelResult& result = shapes.panels[i];
         if (!doc.contains(result.panel) || doc.get(result.panel).construction) continue;
         if (result.pattern.edges.empty()) continue;
-        cloth.panels.push_back(meshPanel(result.panel, result.pattern, outlines[i], sewn, doc.fabric().thickness));
-        cloth.panels.back().anchor = anchorOf(doc.get(result.panel).arrangement, result.pattern);
+        cloth.panels.push_back(meshPanel(result.panel, result.pattern, outlines[i], sewn, doc.fabric().thickness, anchorOf(doc.get(result.panel).arrangement, result.pattern)));
         cloth.panels.back().whole = doc.wholeOf(result.panel);
     }
 
