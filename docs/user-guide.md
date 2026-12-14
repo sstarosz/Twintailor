@@ -649,6 +649,11 @@ length. With no edge selected, Measure is the tape for the body (above).
 
 ### Selecting and editing
 
+- **F frames the selection**, as in Maya, in the view that has the keys. On
+  the table: the selected corners, else the selected edges and lines, else
+  the selected seams, else the selected panels. In 3D: the selected panels
+  and seams, and the camera then turns about them. With nothing selected, and
+  with View > Frame everything, the whole pattern or garment is framed.
 - **Gizmos as in Maya**, in the 3D view and on the table alike: Q selects
   only, W moves (an arrow per axis, a square per plane, the middle across
   the view), E turns (a ring per axis, one about the line of sight, and

@@ -2,7 +2,8 @@
 // The 3D view: the body, the cloth and the floor, drawn with our own Vulkan
 // renderer (libs/render). The camera works as Maya's: Alt with the left
 // button orbits, with the middle button pans, with the right button dollies;
-// the wheel dollies too and F frames everything.
+// the wheel dollies too. F frames what is selected, the panels and seams lit
+// amber (render::Scene::chosen), or everything where nothing is.
 //
 // A click with the left button picks the panel under it (or none, on the
 // body or the floor; through a see-through body, the panel behind it); with Shift or Ctrl it joins the selected

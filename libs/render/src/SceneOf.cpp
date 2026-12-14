@@ -95,6 +95,12 @@ AlongEdge alongEdge(const session::Session& session, const PanelEdge& edge) {
     return found;
 }
 
+// A box grown to take a point in, made by the first.
+constexpr void include(std::optional<Bounds3>& box, Vec3 point) {
+    if (box) box->include(point);
+    else box = Bounds3{point, point};
+}
+
 // The lines along sewn parts of edges, where the cloth has them.
 Lines edgeLinesOf(const session::Session& session, std::span<const SewnPart> parts, Colour colour, float width) {
     Lines edges{.points = {}, .colour = colour, .width = width, .lift = seamLift};
@@ -221,7 +227,10 @@ void addSeams(Scene& scene, const session::Session& session, const SceneOptions&
         if (!doc.contains(id) || doc.get(id).on || !session.seamShown(id)) continue;
         if (Lines edges = edgesOf(id, selectedColour, selectedSeamWidth); !edges.points.empty()) selected.push_back(std::move(edges));
     }
-    for (Lines& lines : selected) scene.lines.push_back(std::move(lines));
+    for (Lines& lines : selected) {
+        for (const Point& point : lines.points) include(scene.chosen, {point.x, point.y, point.z});
+        scene.lines.push_back(std::move(lines));
+    }
 }
 
 // The selected panel's lines on the cloth as it is now: the hip lines of its pleats (hipLinesOf) in the table's
@@ -416,12 +425,6 @@ std::vector<Point> normalsOf(const std::vector<Point>& points, const std::vector
 }
 
 namespace {
-
-// A box grown to take a point in, made by the first.
-constexpr void include(std::optional<Bounds3>& box, Vec3 point) {
-    if (box) box->include(point);
-    else box = Bounds3{point, point};
-}
 
 // A panel's cloth as thick as its fabric. Each particle has four points: half the thickness out of the middle on
 // the front of the cloth (point i) and on its back (point i + particles), so that the sheets have its thickness
@@ -779,6 +782,8 @@ Scene sceneOf(const session::Session& session, const SceneOptions& options, Body
         }
         surface.back = behind(surface.colour);
         surface.panel = panel.panel;
+        if (selected)
+            for (const Vec3& p : positions[i]) include(scene.chosen, p);
         addSides(surface, panel, positions[i], normals[i]);
         addSheets(surface, panel, positions[i], sewn[i]);
         if (options.mesh)

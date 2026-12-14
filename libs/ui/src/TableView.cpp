@@ -368,7 +368,6 @@ void TableView::cancel() {
 }
 
 void TableView::fit() {
-    if (width() <= 0) return;
     std::optional<Bounds> all;
     for (const Drawn& d : drawn_)
         if (const std::optional<Bounds> b = bounds(d.pattern)) {
@@ -376,12 +375,36 @@ void TableView::fit() {
             all->include(b->min);
             all->include(b->max);
         }
-    if (!all) return;
-    centre_ = all->middle();
-    const double w = std::max(all->max.x - all->min.x, 1.0), h = std::max(all->max.y - all->min.y, 1.0);
+    if (all) frameOn(*all);
+}
+
+void TableView::frameOn(const Bounds& box) {
+    if (width() <= 0) return;
+    centre_ = box.middle();
+    const double w = std::max(box.max.x - box.min.x, 1.0), h = std::max(box.max.y - box.min.y, 1.0);
     scale_ = std::clamp(0.85 * std::min(width() / w, height() / h), 0.2, 200.0);
     fitted_ = true;
     update();
+}
+
+std::optional<Bounds> TableView::chosenBounds() const {
+    std::vector<Vec2> points;
+    for (const session::PanelCorner& chosen : corners_)
+        if (const Drawn* d = drawnOf(chosen.panel); d && d->pattern.contains(chosen.corner)) points.push_back(d->pattern.position(chosen.corner));
+    if (!points.empty()) return bounds(points);
+    for (const session::TableEdge& edge : edges_)
+        if (std::ranges::contains(chosenEdges_, edge.side)) points.append_range(edge.along);
+    for (const session::TableLine& line : lines_)
+        if (std::ranges::contains(chosenLines_, line.line)) points.append_range(line.along);
+    if (!points.empty()) return bounds(points);
+    for (const session::TableSeam& seam : seams_)
+        if (isLit(seam.seam))
+            for (const session::TableSeam::Part& part : seam.parts) points.append_range(part.along);
+    if (!points.empty()) return bounds(points);
+    for (const Drawn& d : drawn_)
+        if (isSelected(d.panel))
+            if (const std::optional<Bounds> b = bounds(d.pattern)) points.insert(points.end(), {b->min, b->max});
+    return bounds(points);
 }
 
 QPointF TableView::toScreen(Vec2 tablePoint) const {
@@ -505,7 +528,16 @@ void TableView::keyPressEvent(QKeyEvent* event) {
         if (drag_) emit gestured(session::CancelDrag{});
         cancel();
         if (back) emit gestured(session::ChooseMode{session::SelectionMode::Panel});
-    } else if (event->key() == Qt::Key_F) fit();  // as in Maya
+    } else if (event->key() == Qt::Key_F) {  // as in Maya
+        if (std::optional<Bounds> chosen = chosenBounds()) {
+            // A single corner or a short edge keeps what is round it in view.
+            constexpr Vec2 around{5.0, 5.0};  // cm
+            const Vec2 middle = chosen->middle();
+            chosen->include(middle - around);
+            chosen->include(middle + around);
+            frameOn(*chosen);
+        } else fit();
+    }
     // While a click is wanted or a drag is in the hands there is no editing.
     else if (choosing_ || drag_ || !edit(*event)) QWidget::keyPressEvent(event);
 }

@@ -17,6 +17,7 @@
 #include <vector>
 
 #include "twintailor/core/Ids.h"
+#include "twintailor/core/Math.h"
 
 namespace twintailor::render {
 
@@ -116,6 +117,7 @@ struct Scene {
     std::vector<Lines> lines;
     std::vector<Label> labels;
     std::vector<Marker> markers;
+    std::optional<Bounds3> chosen{};  // around what is selected and lit amber, for a view to frame; none: nothing is
 };
 
 } // namespace twintailor::render

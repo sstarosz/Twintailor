@@ -47,8 +47,9 @@
 // shows while it is held (boxTakes). With one seam selected in the seam mode, a
 // click on one of its notches turns that stretch round, and the grip at a
 // stretch's start or end dragged along the outline moves that end (seamHandles).
-// Holding Ctrl snaps to the grid; F frames every panel; Esc drops what is
-// half done, and then goes back to the panel mode. Delete removes the selected corners that were added with the
+// Holding Ctrl snaps to the grid; F frames what is selected (corners, else
+// edges and lines, else seams, else panels), or every panel where nothing is;
+// Esc drops what is half done, and then goes back to the panel mode. Delete removes the selected corners that were added with the
 // Point tool, or, with no corner selected, the selected panel; Ctrl+C
 // remembers the selected panel, Ctrl+V pastes a copy with its middle under
 // the pointer, and Ctrl+D duplicates it beside the original. The keys work
@@ -300,6 +301,10 @@ protected:
 private:
     // Shift or Ctrl pressed or let go while a box is held changes whether it adds.
     void keyOverBox(const QKeyEvent& event, bool down);
+    // The box around what is selected: the corners, else the edges and lines, else the seams, else the panels.
+    // None: nothing is.
+    std::optional<Bounds> chosenBounds() const;
+    void frameOn(const Bounds& box);  // this much of the table in view
     // Delete, copy, paste and duplicate; false for any other key.
     bool edit(const QKeyEvent& event);
 
