@@ -200,6 +200,8 @@ public:
     // the table also draws three anchors on the edge: a click on one says which stays put.
     void typeLength(const session::Outcome::LengthField& what, const QString& text);
     QLineEdit* lengthEditor() const;
+    // What is written beside the pointer while something is dragged, "+3.0, +0.0 cm  x only"; empty with no drag.
+    [[nodiscard]] QString readout() const { return readout_; }
     LengthCard* lengthCard() const { return card_; }
     QString anchorWord(SetLength::Keeping keeping) const;
     // Where that anchor is on the screen, and so where it is clicked; the origin when none is shown.

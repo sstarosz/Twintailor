@@ -116,10 +116,22 @@ Shelf::Shelf(QWidget* parent) : QWidget(parent) {
     }
     action(SelectionMode::Panel)->setChecked(true);
 
+    const auto fileAction = [&](Icon picture, const char* objectName, const QString& text, QKeySequence::StandardKey key, const QString& tip) {
+        auto* made = new QAction(icon(picture), text, this);
+        made->setObjectName(objectName);
+        made->setShortcut(key);
+        made->setToolTip(tip);
+        return made;
+    };
+    fileNew_ = fileAction(Icon::NewFile, "fileNew", "New", QKeySequence::New, "New  ·  Ctrl+N");
+    fileOpen_ = fileAction(Icon::OpenFile, "fileOpen", "Open…", QKeySequence::Open, "Open  ·  Ctrl+O");
+    fileSave_ = fileAction(Icon::SaveFile, "fileSave", "Save", QKeySequence::Save, "Save  ·  Ctrl+S");
     undo_ = new QAction(icon(Icon::Undo), "Undo", this);
     undo_->setShortcut(QKeySequence::Undo);
+    undo_->setToolTip("Undo  ·  Ctrl+Z");
     redo_ = new QAction(icon(Icon::Redo), "Redo", this);
     redo_->setShortcuts({QKeySequence::Redo, QKeySequence("Ctrl+Y")});
+    redo_->setToolTip("Redo  ·  Ctrl+Y");
     simulate_ = new QAction(icon(Icon::Play, theme::formula), "Simulate", this);
     simulate_->setCheckable(true);
     simulate_->setShortcut(QKeySequence("Space"));
@@ -197,6 +209,10 @@ Shelf::Shelf(QWidget* parent) : QWidget(parent) {
     // Under the menu, whichever tab is shown. More can be added at the end:
     // the room that is left is the bar's own.
     actionRow_ = bar(22);
+    actionRow_->addAction(fileNew_);
+    actionRow_->addAction(fileOpen_);
+    actionRow_->addAction(fileSave_);
+    actionRow_->addSeparator();
     actionRow_->addAction(undo_);
     actionRow_->addAction(redo_);
     actionRow_->addSeparator();
@@ -220,7 +236,7 @@ Shelf::Shelf(QWidget* parent) : QWidget(parent) {
     // Keys work from every tab, as the actions are on the shelf, which is always shown.
     for (const auto& [which, toolAction] : tools_) addAction(toolAction);
     for (const auto& [mode, modeAction] : modes_) addAction(modeAction);
-    for (QAction* keyed : {undo_, redo_, simulate_, reset_, mesh_}) addAction(keyed);
+    for (QAction* keyed : {fileNew_, fileOpen_, fileSave_, undo_, redo_, simulate_, reset_, mesh_}) addAction(keyed);
 }
 
 QToolBar* Shelf::bar(int iconSize) {

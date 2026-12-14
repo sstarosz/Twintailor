@@ -92,10 +92,7 @@ ParametersPanel::ParametersPanel(QWidget* parent) : QWidget(parent) {
     setObjectName("parameters");
     auto* column = new QVBoxLayout(this);
     column->setContentsMargins(6, 4, 6, 6);
-    auto* add = new QToolButton(this);
-    add->setIcon(icon(Icon::Plus));
-    add->setToolTip("Add a parameter");
-    add->setAutoRaise(true);
+    QToolButton* add = smallButton(Icon::Plus, theme::text, "Add a parameter", this);
     connect(add, &QToolButton::clicked, this, &ParametersPanel::addRequested);
     auto* top = new QHBoxLayout();
     top->addStretch(1);
@@ -150,12 +147,10 @@ void ParametersPanel::showMeasurements(const Document& doc) {
             connect(made.lie, &QComboBox::activated, this, [this, id](int chosen) { emit lieChosen(id, chosen == 0 ? TapeLie::Level : TapeLie::Across); });
             made.place = new QToolButton(made.row);
             made.place->setText("Place");
+            made.place->setAutoRaise(true);  // flat until pointed at, as the buttons beside it
             made.place->setToolTip("The avatar has another shape: click, then click the body where this is measured");
             connect(made.place, &QToolButton::clicked, this, [this, id] { emit placeRequested(id); });
-            made.bin = new QToolButton(made.row);
-            made.bin->setIcon(icon(Icon::Delete, theme::quiet));
-            made.bin->setToolTip("Remove this measurement");
-            made.bin->setAutoRaise(true);
+            made.bin = smallButton(Icon::Delete, theme::quiet, "Remove this measurement", made.row);
             connect(made.bin, &QToolButton::clicked, this, [this, id] { emit measurementRemoved(id); });
             across->addWidget(made.name, 1);
             for (QWidget* widget : std::initializer_list<QWidget*>{made.length, made.ease, made.lie, made.place, made.bin}) across->addWidget(widget);
@@ -236,17 +231,11 @@ void ParametersPanel::show(const Document& doc, const Result& shapes) {
             field->setMinimumWidth(96);
             connect(field, &ValueField::typed, this, [this, parameter](const QString& text) { emit valueTyped(parameter, text); });
             connect(field, &ValueField::dragged, this, [this, parameter](double value, session::DragPhase phase) { emit valueDragged(parameter, value, phase); });
-            auto* copy = new QToolButton(this);
+            QToolButton* copy = smallButton(Icon::Copy, theme::quiet, "Duplicate this parameter: the same value or formula under its name with \"_copy\".", this);
             copy->setObjectName("duplicateParameter");
-            copy->setIcon(icon(Icon::Copy, theme::quiet));
-            copy->setToolTip("Duplicate this parameter: the same value or formula under its name with \"_copy\".");
-            copy->setAutoRaise(true);
             connect(copy, &QToolButton::clicked, this, [this, parameter] { emit duplicateRequested(parameter); });
-            auto* bin = new QToolButton(this);
+            QToolButton* bin = smallButton(Icon::Delete, theme::quiet, "Remove this parameter. Formulas that use it show a problem until they are changed.", this);
             bin->setObjectName("removeParameter");
-            bin->setIcon(icon(Icon::Delete, theme::quiet));
-            bin->setToolTip("Remove this parameter. Formulas that use it show a problem until they are changed.");
-            bin->setAutoRaise(true);
             connect(bin, &QToolButton::clicked, this, [this, parameter] { remove(parameter); });
             auto* problem = new QLabel(this);
             problem->setWordWrap(true);

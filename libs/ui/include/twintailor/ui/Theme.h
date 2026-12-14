@@ -38,12 +38,14 @@ inline const QColor header{43, 45, 50};
 inline const QColor field{20, 21, 23};
 inline const QColor table{23, 24, 27};
 inline const QColor edge{58, 61, 68};  // around a field
+inline const QColor hovered{62, 66, 74};  // a button the pointer is over
 
 // What goes with amber: behind what is selected, its words, and what the pointer would take hold of.
 inline const QColor selectedFill{74, 61, 31};
 inline const QColor selectedText{255, 210, 122};
 inline const QColor chosenFill{61, 51, 32};  // behind a chosen anchor and the length bar's apply
 inline const QColor offered{255, 226, 150};
+inline const QColor chosenHovered{84, 69, 38};  // a chosen button the pointer is over
 
 // A layer's card in the Attribute Editor: its outline (shut, open, and while
 // the panel is shown as of that step) and the band its name sits on.
@@ -56,5 +58,8 @@ inline const QColor cardBandOpen{35, 37, 41};
 void apply(QApplication& app);
 // The style sheet that writes a widget's words in this colour.
 QString textColour(const QColor& colour);
+// How every button of a card on the table looks, for the card's own style sheet, which the window's cannot
+// reach into: `card` and `apply` are the selectors of the card and of its apply button, "#dartApply".
+QString cardButtons(const QString& card, const QString& apply);
 
 } // namespace twintailor::ui::theme

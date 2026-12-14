@@ -249,6 +249,12 @@ they are in `tests/integration/`.
   point) and moves the card to another side of it where the view's border
   would push the card over it. A new card passes what it sets, and is added to
   the test "a card on the table never covers what it sets".
+- **A button is one of three, made one way.** On the shelf and its two bars, a
+  `QAction`; small, in a row of a dock, `smallButton` (`libs/ui/src/Icons.h`);
+  on a card on the table, a `QToolButton` styled by `theme::cardButtons`. Every
+  button lights under the pointer and is faint when switched off; the tests
+  "every kind of button is lit under the pointer" and "a switched-off button
+  looks switched off" sweep them.
 - **A number is typed and pulled in a `ValueField`,** never in a plain line
   edit: it reads the number with or without its unit, in every `Unit`, keeps
   the unit in sight while a bare number is typed, selects the number without
