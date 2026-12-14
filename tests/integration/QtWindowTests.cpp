@@ -3602,10 +3602,13 @@ TEST_CASE("Delete on the table takes the selected panel, or the corners the Poin
     EXPECT((w.doc().panels().size() == 2 && w.window.helpLine().contains("Nothing is selected")), "with nothing selected, Delete says so and removes nothing");
 
     w.window.select(plain);
+    const OpId shape = w.doc().operations(plain).front();
+    w.window.attributes()->toggleLayer(shape);  // closed by hand
     click(table, table->toScreen(w.corner(plain, 1, 1)));
     REQUIRE(w.window.selectedCorners().size() == 1);
     pressKey(table, Qt::Key_Delete);
     EXPECT((w.doc().panels().size() == 2 && w.window.helpLine().contains("1. Rectangle")), "a corner of the rectangle is refused, and the help line names its layer");
+    EXPECT((w.window.attributes()->isOpen(shape)), "and that layer is opened");
     EXPECT((!canUndo(w)), "nothing was changed");
 
     choose(w, Tool::Point);

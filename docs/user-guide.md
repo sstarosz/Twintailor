@@ -689,7 +689,9 @@ length. With no edge selected, Measure is the tape for the body (above).
   first, and corners of several panels are selected, dragged and deleted
   together, each drag or Delete one undo step. An instance's corner dragged with
   the same one of its source only follows it. The docks show the panel of the
-  corner picked last. In the edge mode a click on an edge
+  corner picked last. Delete on a corner that a shape made (a rectangle's)
+  takes nothing away: it says which layer the corner belongs to and opens that
+  layer in the Attribute Editor. In the edge mode a click on an edge
   selects it, and so does a click on a line inside a panel or on a pleat's fold, which are lit under the
   pointer as edges are; a box takes lines with edges. With one line selected, the Crease, Curve, Length and
   Split tools act on it as soon as they are chosen. A double-click on a crease or on a pleat's fold opens

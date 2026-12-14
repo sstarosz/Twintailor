@@ -227,8 +227,7 @@ std::expected<Nothing, std::string> MoveCorners::apply(Document& doc, const Resu
     return Nothing{};
 }
 
-std::expected<Nothing, std::string> DeleteCorners::apply(Document& doc, const Result& before) const {
-    std::vector<OpId> points;
+std::optional<DeleteCorners::Refusal> DeleteCorners::refusal(const Document& doc) const {
     for (const auto& [panel, corner] : corners) {
         if (!doc.contains(panel)) continue;
         const OpId made = drawnSide(doc, panel, corner).corner.op;
@@ -236,10 +235,22 @@ std::expected<Nothing, std::string> DeleteCorners::apply(Document& doc, const Re
         if (const PanelId owner = doc.panelOf(made); !(owner == panel)) {
             // It goes with the owner's corner, if that is one of those to delete.
             if (std::ranges::contains(corners, PanelCorner{owner, corner})) continue;
-            return std::unexpected("This corner comes from the panel " + doc.get(owner).name + ". Change that panel instead.");
+            return Refusal{"This corner comes from the panel " + doc.get(owner).name + ". Change that panel instead."};
         }
         if (!std::holds_alternative<AddPoint>(doc.get(made)) && !std::holds_alternative<Dart>(doc.get(made)))
-            return std::unexpected("This corner belongs to the " + layerName(made, doc) + " layer. Remove or change that layer instead.");
+            return Refusal{"This corner belongs to the " + layerName(made, doc) + " layer. Remove or change that layer instead.", made};
+    }
+    return std::nullopt;
+}
+
+std::expected<Nothing, std::string> DeleteCorners::apply(Document& doc, const Result& before) const {
+    if (const std::optional<Refusal> no = refusal(doc)) return std::unexpected(no->why);
+    std::vector<OpId> points;
+    for (const auto& [panel, corner] : corners) {
+        if (!doc.contains(panel)) continue;
+        const OpId made = drawnSide(doc, panel, corner).corner.op;
+        if (!doc.contains(made)) continue;
+        if (!(doc.panelOf(made) == panel)) continue;  // it goes with its owner's
         if (!std::ranges::contains(points, made)) points.push_back(made);
     }
     if (points.empty()) return std::unexpected("There is no such corner to delete.");
