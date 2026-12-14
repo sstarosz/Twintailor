@@ -50,15 +50,6 @@ QString cardStyle(const QString& selector, bool open, bool lookedBackTo) {
         .arg(selector, open ? theme::header.name() : theme::panel.name(), (lookedBackTo ? theme::cardEdgeViewed : open ? theme::cardEdgeOpen : theme::cardEdge).name());
 }
 
-// A card's button: its picture alone, with its words in the tooltip.
-QToolButton* smallButton(Icon picture, QColor colour, const QString& tip, QWidget* parent) {
-    auto* button = new QToolButton(parent);
-    button->setIcon(icon(picture, colour));
-    button->setToolTip(tip);
-    button->setAutoRaise(true);
-    return button;
-}
-
 // A button whose words are cut with "…" where its place is too narrow for them.
 class ElidedButton : public QPushButton {
 public:
@@ -969,14 +960,12 @@ void AttributeEditor::rebuildSeams(const Document& doc, const Result& shapes, st
         lengths->setMinimumWidth(1);
         state->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
         // Checked: both sides run the way their outlines do, start to start, which twists two pieces lying side by side.
-        auto* reversed = new QToolButton(card);
+        QToolButton* reversed = smallButton(Icon::Twist, row.reversed ? theme::seam : theme::quiet,
+                                            "Turn the second side round: swap which of its ends meets which.\n"
+                                            "The dotted links on the table show which do.", card);
         reversed->setObjectName("reversed");
         reversed->setCheckable(true);
         reversed->setChecked(row.reversed);
-        reversed->setAutoRaise(true);
-        reversed->setIcon(icon(Icon::Twist, row.reversed ? theme::seam : theme::quiet));
-        reversed->setToolTip("Turn the second side round: swap which of its ends meets which.\n"
-                             "The dotted links on the table show which do.");
         const SeamId id = row.id;
         connect(reversed, &QToolButton::clicked, this, [this, id] { turnSeam(id); });
         QToolButton* bin = smallButton(Icon::Delete, theme::quiet, "Remove this seam", card);

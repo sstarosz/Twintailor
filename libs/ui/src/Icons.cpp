@@ -3,6 +3,7 @@
 #include <QPainter>
 #include <QPainterPath>
 #include <QPixmap>
+#include <QToolButton>
 
 namespace twintailor::ui {
 
@@ -144,6 +145,16 @@ void draw(Icon which, Pen& d) {
     case Icon::Body: p.drawEllipse(QPointF(12, 5), 3, 3); d.lines({{8, 10}, {16, 10}, {15, 21}, {9, 21}, {8, 10}}); break;
     case Icon::Mesh: p.drawRect(QRectF(3, 3, 18, 18)); d.line({3, 3}, {21, 21}); d.line({12, 3}, {12, 21}); d.line({3, 12}, {21, 12}); break;
     case Icon::Lengths: d.line({3, 12}, {21, 12}); d.line({3, 8}, {3, 16}); d.line({21, 8}, {21, 16}); break;
+    case Icon::NewFile: d.lines({{14, 3}, {6, 3}, {6, 21}, {19, 21}, {19, 8}, {14, 3}, {14, 8}, {19, 8}}); break;  // a sheet with a corner turned
+    case Icon::OpenFile:  // a folder with its front let down
+        d.lines({{3, 19}, {3, 5}, {9, 5}, {11, 8}, {19, 8}, {19, 11}});
+        d.lines({{3, 19}, {6, 11}, {22, 11}, {19, 19}, {3, 19}});
+        break;
+    case Icon::SaveFile:  // a floppy disk
+        d.lines({{4, 4}, {17, 4}, {20, 7}, {20, 20}, {4, 20}, {4, 4}});
+        d.lines({{8, 4}, {8, 9}, {15, 9}, {15, 4}});
+        p.drawRect(QRectF(7, 13, 10, 7));
+        break;
     case Icon::SetLength:  // an edge made longer: two arrows out from its middle
         d.line({3, 12}, {21, 12}); d.line({12, 7}, {12, 17});
         d.lines({{7, 8}, {3, 12}, {7, 16}}); d.lines({{17, 8}, {21, 12}, {17, 16}});
@@ -225,23 +236,48 @@ void draw(Icon which, Pen& d) {
 
 } // namespace
 
+namespace {
+
+QPixmap picture(Icon which, int size, QColor colour) {
+    QPixmap pixmap(size, size);
+    pixmap.fill(Qt::transparent);
+    QPainter painter(&pixmap);
+    painter.setRenderHint(QPainter::Antialiasing);
+    painter.scale(size / 24.0, size / 24.0);
+    const QPen pen(colour, 2.0, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin);
+    painter.setPen(pen);
+    painter.setBrush(Qt::NoBrush);
+    Pen d{painter, colour};
+    draw(which, d);
+    return pixmap;
+}
+
+} // namespace
+
 QIcon icon(Icon which, QColor colour) {
     QIcon made;
     // Drawn at the sizes the window asks for, so it is sharp on a 4K screen too.
     for (const int size : {16, 24, 32, 48, 64}) {
-        QPixmap pixmap(size, size);
-        pixmap.fill(Qt::transparent);
-        QPainter painter(&pixmap);
-        painter.setRenderHint(QPainter::Antialiasing);
-        painter.scale(size / 24.0, size / 24.0);
-        const QPen pen(colour, 2.0, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin);
-        painter.setPen(pen);
-        painter.setBrush(Qt::NoBrush);
-        Pen d{painter, colour};
-        draw(which, d);
-        made.addPixmap(pixmap);
+        made.addPixmap(picture(which, size, colour));
+        // Switched off: grey and faint, so that it is not taken for one that can be clicked. Faded as a whole,
+        // or lines that cross would show darker where they do.
+        QPixmap off(size, size);
+        off.fill(Qt::transparent);
+        QPainter painter(&off);
+        painter.setOpacity(0.35);
+        painter.drawPixmap(0, 0, picture(which, size, theme::quiet));
+        painter.end();
+        made.addPixmap(off, QIcon::Disabled);
     }
     return made;
+}
+
+QToolButton* smallButton(Icon which, QColor colour, const QString& tip, QWidget* parent) {
+    auto* button = new QToolButton(parent);
+    button->setIcon(icon(which, colour));
+    button->setToolTip(tip);
+    button->setAutoRaise(true);
+    return button;
 }
 
 } // namespace twintailor::ui

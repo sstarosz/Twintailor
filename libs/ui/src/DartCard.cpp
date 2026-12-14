@@ -25,19 +25,14 @@ DartCard::DartCard(QWidget* parent) : QFrame(parent) {
     setAttribute(Qt::WA_NoMousePropagation, true);
     setStyleSheet(QString(
         "#dartCard { background: transparent; }"
-        "#dartCaption { color: %3; }"
-        "#dartCard QFrame#dartNumber { background: %4; border: 1px solid %6; border-radius: 6px; }"
-        "#dartNumber QLineEdit { background: transparent; color: %5; border: 0; padding: 5px 2px 5px 8px; font-size: 15px; font-weight: 500; selection-background-color: %6; selection-color: %4; }"
-        "#dartNumber QLineEdit:disabled { color: %3; }"
-        "#dartNumber QLabel { color: %3; padding-right: 8px; }"
-        "#dartCard QToolButton { background: %1; color: %5; border: 1px solid %2; border-radius: 6px; min-width: 30px; min-height: 30px; font-size: 13px; padding: 0 8px; }"
-        "#dartCard QToolButton:checked { background: %7; color: %6; border-color: %6; }"
-        "#dartCard QToolButton#dartApply { background: %7; color: %6; border-color: %6; }"
-        "#dartCard QToolButton:disabled { color: %3; border-color: %2; background: %1; }"
-        "#dartProblem { color: %8; background: %1; border-radius: 4px; padding: 3px 8px; }")
-                      .arg(theme::panel.name(), theme::cardEdgeOpen.name(), theme::quiet.name(), theme::field.name(), theme::text.name(), theme::selected.name(),
-                           theme::chosenFill.name(), theme::error.name()) +
-                  theme::cardButtonHover("#dartCard", "#dartApply"));
+        "#dartCaption { color: %2; }"
+        "#dartCard QFrame#dartNumber { background: %3; border: 1px solid %5; border-radius: 6px; }"
+        "#dartNumber QLineEdit { background: transparent; color: %4; border: 0; padding: 5px 2px 5px 8px; font-size: 15px; font-weight: 500; selection-background-color: %5; selection-color: %3; }"
+        "#dartNumber QLineEdit:disabled { color: %2; }"
+        "#dartNumber QLabel { color: %2; padding-right: 8px; }"
+        "#dartProblem { color: %6; background: %1; border-radius: 4px; padding: 3px 8px; }")
+                      .arg(theme::panel.name(), theme::quiet.name(), theme::field.name(), theme::text.name(), theme::selected.name(), theme::error.name()) +
+                  theme::cardButtons("#dartCard", "#dartApply"));
 
     auto* column = new QVBoxLayout(this);
     column->setContentsMargins(0, 0, 0, 0);

@@ -2,8 +2,9 @@
 // The shelf, as in Maya, and the two bars that go with it. It owns every
 // action, and shows each one in one place only:
 //   - the shelf: tabs of tools that make something (Draft, Sew, Simulate);
-//   - the action row, under the menu: undo, redo, play, pause, reset, and
-//     the room for more of what is wanted whichever tab is shown;
+//   - the action row, under the menu: new, open, save, undo, redo, play,
+//     pause, reset, and the room for more of what is wanted whichever tab is
+//     shown;
 //   - the toolbox, at the window's left edge: Select, Move, Rotate, Scale,
 //     the selection mode (panels, corners, edges or seams), and how the two views share the
 //     middle.
@@ -54,6 +55,10 @@ public:
     QAction* action(SelectionMode mode) const;
     void setMode(SelectionMode mode);  // the mode shown as chosen
 
+    // The File menu's too; the window says what they do.
+    QAction* fileNew() const { return fileNew_; }
+    QAction* fileOpen() const { return fileOpen_; }
+    QAction* fileSave() const { return fileSave_; }
     QAction* undo() const { return undo_; }
     QAction* redo() const { return redo_; }
     QAction* simulate() const { return simulate_; }  // checkable: running or paused
@@ -102,6 +107,9 @@ private:
     std::vector<std::pair<Tool, QAction*>> tools_;
     std::vector<std::pair<SelectionMode, QAction*>> modes_;
     std::vector<std::pair<ViewLayout, QAction*>> layouts_;
+    QAction* fileNew_;
+    QAction* fileOpen_;
+    QAction* fileSave_;
     QAction* undo_;
     QAction* redo_;
     QAction* simulate_;

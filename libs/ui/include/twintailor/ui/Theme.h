@@ -58,8 +58,8 @@ inline const QColor cardBandOpen{35, 37, 41};
 void apply(QApplication& app);
 // The style sheet that writes a widget's words in this colour.
 QString textColour(const QColor& colour);
-// The rules that light a card's buttons under the pointer, for a card's own style sheet, which the window's
-// cannot reach into: `card` and `apply` are the selectors of the card and of its apply button, "#dartApply".
-QString cardButtonHover(const QString& card, const QString& apply);
+// How every button of a card on the table looks, for the card's own style sheet, which the window's cannot
+// reach into: `card` and `apply` are the selectors of the card and of its apply button, "#dartApply".
+QString cardButtons(const QString& card, const QString& apply);
 
 } // namespace twintailor::ui::theme

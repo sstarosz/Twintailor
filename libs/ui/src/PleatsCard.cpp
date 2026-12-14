@@ -26,19 +26,14 @@ PleatsCard::PleatsCard(QWidget* parent) : QFrame(parent) {
     setAttribute(Qt::WA_NoMousePropagation, true);
     setStyleSheet(QString(
         "#pleatsCard { background: transparent; }"
-        "#pleatsCaption { color: %3; }"
-        "#pleatsHipCaption { color: %9; padding: 0 4px; }"
-        "#pleatsCard QFrame#pleatsNumber { background: %4; border: 1px solid %6; border-radius: 6px; }"
-        "#pleatsNumber QLineEdit { background: transparent; color: %5; border: 0; padding: 5px 2px 5px 8px; font-size: 15px; font-weight: 500; selection-background-color: %6; selection-color: %4; }"
-        "#pleatsNumber QLabel { color: %3; padding-right: 8px; }"
-        "#pleatsCard QToolButton { background: %1; color: %5; border: 1px solid %2; border-radius: 6px; min-width: 30px; min-height: 30px; font-size: 15px; padding: 0 6px; }"
-        "#pleatsCard QToolButton:checked { background: %7; color: %6; border-color: %6; }"
-        "#pleatsCard QToolButton#pleatsApply { background: %7; color: %6; border-color: %6; }"
-        "#pleatsCard QToolButton:disabled { color: %3; border-color: %2; background: %1; }"
-        "#pleatsProblem { color: %8; background: %1; border-radius: 4px; padding: 3px 8px; }")
-                      .arg(theme::panel.name(), theme::cardEdgeOpen.name(), theme::quiet.name(), theme::field.name(), theme::text.name(), theme::selected.name(),
-                           theme::chosenFill.name(), theme::error.name(), theme::formula.name()) +
-                  theme::cardButtonHover("#pleatsCard", "#pleatsApply"));
+        "#pleatsCaption { color: %2; }"
+        "#pleatsHipCaption { color: %7; padding: 0 4px; }"
+        "#pleatsCard QFrame#pleatsNumber { background: %3; border: 1px solid %5; border-radius: 6px; }"
+        "#pleatsNumber QLineEdit { background: transparent; color: %4; border: 0; padding: 5px 2px 5px 8px; font-size: 15px; font-weight: 500; selection-background-color: %5; selection-color: %3; }"
+        "#pleatsNumber QLabel { color: %2; padding-right: 8px; }"
+        "#pleatsProblem { color: %6; background: %1; border-radius: 4px; padding: 3px 8px; }")
+                      .arg(theme::panel.name(), theme::quiet.name(), theme::field.name(), theme::text.name(), theme::selected.name(), theme::error.name(), theme::formula.name()) +
+                  theme::cardButtons("#pleatsCard", "#pleatsApply"));
 
     auto* column = new QVBoxLayout(this);
     column->setContentsMargins(0, 0, 0, 0);

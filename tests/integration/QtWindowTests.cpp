@@ -1,6 +1,7 @@
 // The Qt window, used through its own widgets the way a person would, without
 // a screen (QT_QPA_PLATFORM=offscreen): what the document became is checked.
 
+#include <QAbstractButton>
 #include <QAction>
 #include <algorithm>
 #include <QApplication>
@@ -9134,6 +9135,18 @@ TEST_CASE("every kind of button is lit under the pointer (#135)", "[qt]")
     for (QToolButton* button : w.table()->lengthCard()->findChildren<QToolButton*>())
         if (button->isVisible() && button->isEnabled()) onACard = button;
     EXPECT((lit(onACard)), "a button of a card on the table");
+
+    // And whatever other button the window shows, so that a new one is not forgotten. A chosen one stays as it is,
+    // and a dock draws its own.
+    std::size_t others = 0;
+    for (QAbstractButton* button : w.window.findChildren<QAbstractButton*>()) {
+        if (!button->isVisible() || !button->isEnabled() || button->isChecked() || button->width() < 4) continue;
+        if (qobject_cast<QCheckBox*>(button) || button->inherits("QDockWidgetTitleButton")) continue;
+        ++others;
+        INFO(button->metaObject()->className() << " " << button->objectName().toStdString() << " " << button->text().toStdString() << " " << button->toolTip().toStdString());
+        EXPECT((lit(button)), "lit under the pointer");
+    }
+    EXPECT((others > 30), "the whole window was looked at");
 }
 
 TEST_CASE("a name too long for its place in a layer is cut with an ellipsis and whole in its tooltip (#35)", "[qt]")
@@ -9179,4 +9192,58 @@ TEST_CASE("the Set length layer has an icon of its own, not the Length tool's (#
     // The shape alone: the colour of a picture says other things.
     const auto shapeOf = [](const QIcon& which) { return which.pixmap(32, 32).toImage().convertToFormat(QImage::Format_Alpha8); };
     EXPECT((shapeOf(layer->findChild<QPushButton*>("layerName")->icon()) != shapeOf(w.window.shelf()->action(Tool::Length)->icon())), "two pictures for two things");
+}
+
+TEST_CASE("New, Open and Save are buttons beside Undo and Redo, the File menu's own actions", "[qt]")
+{
+    Window w;
+    Shelf& shelf = *w.window.shelf();
+    const QList<QAction*> row = shelf.actionRow()->actions();
+    REQUIRE(row.size() > 5);
+    EXPECT((row[0] == shelf.fileNew() && row[1] == shelf.fileOpen() && row[2] == shelf.fileSave() && row[3]->isSeparator() && row[4] == shelf.undo()),
+           "at the start of the action row, as in Maya");
+    for (QAction* action : {shelf.fileNew(), shelf.fileOpen(), shelf.fileSave()}) {
+        EXPECT((w.window.findChild<QAction*>(action->objectName()) == action), "one action for the button and the menu");
+        EXPECT((!action->shortcut().isEmpty() && action->toolTip().contains("Ctrl+")), "its tooltip says the key");
+    }
+    auto* made = qobject_cast<QToolButton*>(shelf.actionRow()->widgetForAction(shelf.fileNew()));
+    REQUIRE(made != nullptr);
+    REQUIRE(!w.doc().panels().empty());
+    made->click();  // nothing is unsaved in a sample just opened, so nothing is asked
+    EXPECT((w.doc().panels().empty()), "New starts a new pattern");
+}
+
+TEST_CASE("a switched-off button looks switched off", "[qt]")
+{
+    Window w;
+    // How much of a picture is drawn: the sum of how solid its pixels are.
+    const auto ink = [](const QIcon& which, QIcon::Mode mode) {
+        const QImage picture = which.pixmap(QSize(32, 32), mode).toImage().convertToFormat(QImage::Format_ARGB32);
+        double sum = 0.0;
+        for (int y = 0; y < picture.height(); ++y)
+            for (int x = 0; x < picture.width(); ++x) sum += qAlpha(picture.pixel(x, y));
+        return sum;
+    };
+    std::size_t looked = 0;
+    for (QToolBar* bar : w.window.findChildren<QToolBar*>())
+        for (QAction* action : bar->actions()) {
+            if (action->isSeparator() || action->icon().isNull()) continue;
+            ++looked;
+            INFO(action->text().toStdString());
+            EXPECT((ink(action->icon(), QIcon::Disabled) < 0.5 * ink(action->icon(), QIcon::Normal)), "faint when it cannot be clicked");
+        }
+    EXPECT((looked > 20), "every button of the bars was looked at");
+}
+
+TEST_CASE("the buttons of every card on the table look alike", "[qt]")
+{
+    Table w;
+    std::size_t looked = 0;
+    for (QToolButton* button : w.table()->findChildren<QToolButton*>()) {
+        button->ensurePolished();
+        ++looked;
+        INFO(button->parentWidget()->objectName().toStdString() << " " << button->text().toStdString());
+        EXPECT((button->font().pixelSize() == 15), "words and signs of one size");
+    }
+    EXPECT((looked > 10), "the cards are there with their buttons, shown or not");
 }
