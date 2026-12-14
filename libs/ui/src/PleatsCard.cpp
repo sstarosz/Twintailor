@@ -142,7 +142,7 @@ PleatsCard::PleatsCard(QWidget* parent) : QFrame(parent) {
     angle_ = number(folds, Unit::Angle, "folded", "pleatsAngle",
                     "How far the cloth is turned at each fold, at the pleated edge.\n180: folded flat, a pressed pleat. Less: a softer, open fold. 0: not pressed at all.");
     hold_ = number(folds, Unit::Fraction, "hold", "pleatsHold",
-                   "How firmly each fold keeps its angle.\n1: against the cloth's weight and the body. 0: not at all.");
+                   "How firmly each fold keeps its angle.\n100 %: against the cloth's weight and the body. 0 %: not at all.");
     opens_ = number(folds, Unit::Angle, "opens", "pleatsOpens",
                     "How much less each fold is turned at the other side than at the pleated edge, evenly between.\n60: pressed at the waist and opening towards the hem.");
     column->addLayout(folds);

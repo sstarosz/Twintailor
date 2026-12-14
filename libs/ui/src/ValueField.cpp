@@ -1,5 +1,8 @@
 #include "twintailor/ui/ValueField.h"
 
+#include <QAction>
+#include <QContextMenuEvent>
+#include <QMenu>
 #include <QKeyEvent>
 #include <QMouseEvent>
 #include <QPainter>
@@ -57,11 +60,11 @@ void ValueField::show(const Expr& value, const Document& doc, const Result& shap
     const std::optional<double> number = asNumber(value);
     const bool formula = !number.has_value();
     number_ = number;
+    worked_ = formula ? valueOf(value, shapes) : std::nullopt;
     QString tip;
     if (formula) {
         shown_ = QString::fromStdString("= " + formatExpr(value, doc));
-        const std::optional<double> worked = valueOf(value, shapes);
-        if (worked) tip = QString::fromStdString(formatValue(*worked, unit_));
+        if (worked_) tip = QString::fromStdString(formatValue(*worked_, unit_));
     } else {
         shown_ = QString::fromStdString(formatValue(*number, unit_));
     }
@@ -228,6 +231,26 @@ void ValueField::keyPressEvent(QKeyEvent* event) {
         }
     }
     QLineEdit::keyPressEvent(event);
+}
+
+// The menu a text field has, and above it, for a formula, what takes the formula out of the field.
+void ValueField::contextMenuEvent(QContextMenuEvent* event) {
+    QMenu* menu = createStandardContextMenu();
+    menu->setAttribute(Qt::WA_DeleteOnClose);
+    if (worked_) {
+        auto* plain = new QAction("Formula to number", menu);
+        plain->setObjectName("formulaToNumber");
+        connect(plain, &QAction::triggered, this, [this, value = *worked_] {
+            setText(shown_);  // nothing typed before is left to be taken as the field closes
+            setModified(false);
+            // Typed with all its digits, so that the shape stays as it is.
+            emit typed(QString::number(unit_ == Unit::Fraction ? value * 100.0 : value, 'f', 10));
+        });
+        QAction* first = menu->actions().value(0);
+        menu->insertAction(first, plain);
+        menu->insertSeparator(first);
+    }
+    menu->popup(event->globalPos());
 }
 
 void ValueField::focusInEvent(QFocusEvent* event) {

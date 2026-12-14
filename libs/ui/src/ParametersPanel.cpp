@@ -231,6 +231,9 @@ void ParametersPanel::show(const Document& doc, const Result& shapes) {
             field->setMinimumWidth(96);
             connect(field, &ValueField::typed, this, [this, parameter](const QString& text) { emit valueTyped(parameter, text); });
             connect(field, &ValueField::dragged, this, [this, parameter](double value, session::DragPhase phase) { emit valueDragged(parameter, value, phase); });
+            QToolButton* copy = smallButton(Icon::Copy, theme::quiet, "Duplicate this parameter: the same value or formula under its name with \"_copy\".", this);
+            copy->setObjectName("duplicateParameter");
+            connect(copy, &QToolButton::clicked, this, [this, parameter] { emit duplicateRequested(parameter); });
             QToolButton* bin = smallButton(Icon::Delete, theme::quiet, "Remove this parameter. Formulas that use it show a problem until they are changed.", this);
             bin->setObjectName("removeParameter");
             connect(bin, &QToolButton::clicked, this, [this, parameter] { remove(parameter); });
@@ -240,8 +243,9 @@ void ParametersPanel::show(const Document& doc, const Result& shapes) {
             problem->hide();
             grid_->addWidget(name, row, 0);
             grid_->addWidget(field, row, 1);
-            grid_->addWidget(bin, row, 2);
-            grid_->addWidget(problem, row + 1, 0, 1, 3);
+            grid_->addWidget(copy, row, 2);
+            grid_->addWidget(bin, row, 3);
+            grid_->addWidget(problem, row + 1, 0, 1, 4);
             rows_.push_back({parameter, name, field, problem});
             row += 2;
         }

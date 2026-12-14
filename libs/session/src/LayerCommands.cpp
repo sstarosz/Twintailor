@@ -116,7 +116,7 @@ std::expected<Nothing, std::string> SetInstanceMirrored::apply(Document& doc, co
 std::expected<BakePanel::Done, std::string> BakePanel::apply(Document& doc, const Result&) const {
     static_cast<void>(doc.get(panel));  // it is there
     const std::size_t replaced = bake(doc, panel);
-    if (replaced == 0) return std::unexpected("Nothing to bake: the panel has no formulas.");
+    if (replaced == 0) return std::unexpected("Nothing to change: the panel has no formulas.");
     return Done{replaced};
 }
 

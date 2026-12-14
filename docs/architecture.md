@@ -255,11 +255,13 @@ they are in `tests/integration/`.
   button lights under the pointer and is faint when switched off; the tests
   "every kind of button is lit under the pointer" and "a switched-off button
   looks switched off" sweep them. Menus, tabs and tree rows light the same way
-  from the app's style sheet, and a layer's whole bar lights and takes a click.
+  from the app's style sheet, and a layer's whole bar and a seam card's line
+  light and take a click.
 - **A number is typed and pulled in a `ValueField`,** never in a plain line
   edit: it reads the number with or without its unit, in every `Unit`, keeps
   the unit in sight while a bare number is typed, selects the number without
-  its unit on a click, Tab or a double-click, and is pulled sideways. A new
+  its unit on a click, Tab or a double-click, and is pulled sideways. It is
+  filled with `show`, not `setText`, or it cannot be pulled. A new
   `Unit` is added to the test "only a plain number in the field's own unit is
   dragged from what is typed".
 - **A dart's seams go and come with it.** Removing a dart takes the seam of

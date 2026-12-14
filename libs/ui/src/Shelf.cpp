@@ -151,8 +151,8 @@ Shelf::Shelf(QWidget* parent) : QWidget(parent) {
     instance_->setToolTip("Instance  ·  a panel that follows the selected one entirely, sewn as it is.\nSeveral selected panels get one each.");
     mirroredInstance_ = new QAction(icon(Icon::Mirror, theme::instance), "Mirrored instance", this);
     mirroredInstance_->setToolTip("Mirrored instance  ·  follows the selected panel, flipped left to right, sewn as it is.\nSeveral selected panels get one each.");
-    bake_ = new QAction(icon(Icon::Lock, theme::formula), "Bake", this);
-    bake_->setToolTip("Bake  ·  replace every formula of the selected panel with the number it comes to now,\nso that it follows no parameter. Useful on a copy.");
+    bake_ = new QAction(icon(Icon::Lock, theme::formula), "Formulas to numbers", this);
+    bake_->setToolTip("Formulas to numbers  ·  every formula of the selected panel becomes the number it comes to now,\nso that it follows no parameter. Useful on a copy.");
     placeFromTable_ = new QAction(icon(Icon::Reset, theme::quiet), "Place in space from the table", this);
     placeFromTable_->setToolTip("Place in space from the table  ·  put the selected panel in space where the table has it, as when it was new");
     sewAsSource_ = new QAction(icon(Icon::Instance, theme::seam), "Sew as source", this);

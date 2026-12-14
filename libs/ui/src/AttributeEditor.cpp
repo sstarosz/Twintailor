@@ -50,6 +50,21 @@ QString cardStyle(const QString& selector, bool open, bool lookedBackTo) {
         .arg(selector, open ? theme::header.name() : theme::panel.name(), (lookedBackTo ? theme::cardEdgeViewed : open ? theme::cardEdgeOpen : theme::cardEdge).name());
 }
 
+// The band a card's icon and name sit on, a little darker than the card: all of it lights under the pointer,
+// not the name in a box of its own.
+QString bandStyle(const QString& band, const QString& name, bool open) {
+    return QString("%1 { background: %2; border-radius: 5px; } %1:hover { background: %3; } %4:hover { background: transparent; border: 1px solid transparent; }")
+        .arg(band, (open ? theme::cardBandOpen : theme::cardBand).name(), theme::hoveredBand.name(), name);
+}
+
+// A seam's card, open with its numbers to change or closed to its one line.
+void openSeamCard(QFrame& card, QFrame& head, QWidget& folding, bool open) {
+    card.setStyleSheet(cardStyle("QFrame#" + card.objectName(), open, false));
+    card.layout()->setContentsMargins(0, 0, 0, open ? 8 : 0);
+    head.setStyleSheet(bandStyle("#seamHead", "#seamName", open));
+    folding.setVisible(open);
+}
+
 // A button whose words are cut with "…" where its place is too narrow for them.
 class ElidedButton : public QPushButton {
 public:
@@ -491,10 +506,7 @@ void AttributeEditor::rebuildLayers(const Document& doc, const Result& shapes) {
             // The icon and the name sit on a band a little darker than the card.
             auto* head = new QFrame(box);
             head->setObjectName("layerHead");
-            // The whole bar lights under the pointer, not the name in a box of its own.
-            head->setStyleSheet(QString("#layerHead { background: %1; border-radius: 5px; } #layerHead:hover { background: %2; }"
-                                        "#layerName:hover { background: transparent; border: 1px solid transparent; }")
-                                    .arg((showsFields ? theme::cardBandOpen : theme::cardBand).name(), theme::hoveredBand.name()));
+            head->setStyleSheet(bandStyle("#layerHead", "#layerName", showsFields));
             auto* row = new QHBoxLayout(head);
             row->setContentsMargins(8, 2, 4, 2);
             row->setSpacing(4);
@@ -554,7 +566,7 @@ void AttributeEditor::rebuildLayers(const Document& doc, const Result& shapes) {
             for (QToolButton* button : {bin, eye}) button->setAttribute(Qt::WA_NoMousePropagation);
             if (showsFields) {
                 auto* grid = new QGridLayout();
-                grid->setContentsMargins(26, 2, 8, 0);
+                grid->setContentsMargins(26, 2, 4, 0);  // as a seam card's; wider, a card would not fit a dock that scrolls
                 grid->setSpacing(4);
                 grid->setColumnStretch(1, 1);  // what is chosen or typed has the room the names leave
                 int line = 0;
@@ -862,7 +874,8 @@ void AttributeEditor::rebuildSeams(const Document& doc, const Result& shapes, st
     // The words each card shows; the cards are made again only when they change.
     struct Shown {
         SeamId id;
-        QString partner, lengths, gathered, about, fold, opens, hold;
+        QString partner, lengths, gathered, about;
+        double fold, opens, hold;
         bool broken, reversed, on;
         bool waits = false;   // its edges are those of a layer that is switched off: it sews again with the layer
         bool uneven = false;  // the edges differ in length: one side is gathered
@@ -881,9 +894,9 @@ void AttributeEditor::rebuildSeams(const Document& doc, const Result& shapes, st
                              : std::ranges::all_of(there, onOwn) ? QString("Itself")
                                                                  : panelsOf(there),
                   .about = sideName(here) + "\nsewn to " + sideName(there),
-                  .fold = QString::fromStdString(formatValue(seam.fold, Unit::Angle)),
-                  .opens = QString::fromStdString(formatValue(seam.opens, Unit::Angle)),
-                  .hold = QString::fromStdString(formatValue(seam.hold, Unit::None)),
+                  .fold = seam.fold,
+                  .opens = seam.opens,
+                  .hold = seam.hold,
                   .broken = sewn && !sewn->sewn(),
                   .reversed = seam.a.front().forwards == seam.b.front().forwards,
                   .on = seam.on};
@@ -895,7 +908,6 @@ void AttributeEditor::rebuildSeams(const Document& doc, const Result& shapes, st
             row.about = "Its layer is switched off: it sews again when the layer is switched on.\n" + row.about;
         } else if (row.broken) {
             row.lengths = "Broken";
-            row.gathered = "point here for why";
             row.about = QString::fromStdString("Broken: " + sewn->problem + ".\nIt comes back if the edge does.\n") + row.about;
         } else if (sewn) {
             const double mineLong = swap ? sewn->lengthB : sewn->lengthA, otherLong = swap ? sewn->lengthA : sewn->lengthB;
@@ -904,7 +916,8 @@ void AttributeEditor::rebuildSeams(const Document& doc, const Result& shapes, st
                 row.gathered = "even";
             } else {
                 row.lengths = QString::fromStdString(formatValue(mineLong, Unit::Length) + "  →  " + formatValue(otherLong, Unit::Length));
-                row.gathered = QString::fromStdString(formatValue(std::abs(mineLong - otherLong), Unit::Length) + " gathered");
+                // The two lengths say it on the card's line, in orange.
+                row.about += QString::fromStdString("\n" + formatValue(std::abs(mineLong - otherLong), Unit::Length) + " gathered.");
                 row.uneven = true;
             }
         }
@@ -912,6 +925,8 @@ void AttributeEditor::rebuildSeams(const Document& doc, const Result& shapes, st
             if (!row.broken) row.gathered = "off";
             row.about = "Switched off: it sews nothing until its switch is clicked.\n" + row.about;
         }
+        row.about += QString::fromStdString("\nFold " + formatValue(seam.fold, Unit::Angle) + ", opens " + formatValue(seam.opens, Unit::Angle) + ", hold " + formatValue(seam.hold, Unit::Fraction)
+                                            + ". Click the card to open or close it.");
         // The numbers and the tooltip are not in it: a card whose only change is in them is set in place.
         signature += "," + std::to_string(id.value) + row.partner.toStdString() + (row.reversed ? "r" : "") + (row.broken ? "b" : "") + (row.uneven ? "u" : "") + (row.on ? "" : "o") + (row.waits ? "w" : "");
         rows.push_back(row);
@@ -920,14 +935,9 @@ void AttributeEditor::rebuildSeams(const Document& doc, const Result& shapes, st
     if (signature == shownSeams_) {
         for (std::size_t i = 0; i < rows.size() && i < seamCards_.size(); ++i) {
             if (seamCards_[i].lengths->text() != rows[i].lengths) seamCards_[i].lengths->setText(rows[i].lengths);
-            const auto show = [](ValueField* field, QString& shown, const QString& now) {
-                if (shown == now) return;
-                shown = now;
-                field->setText(now);
-            };
-            show(seamCards_[i].fold, seamCards_[i].folds, rows[i].fold);
-            show(seamCards_[i].opens, seamCards_[i].opened, rows[i].opens);
-            show(seamCards_[i].hold, seamCards_[i].held, rows[i].hold);
+            seamCards_[i].fold->show(Expr(rows[i].fold), doc, shapes);
+            seamCards_[i].opens->show(Expr(rows[i].opens), doc, shapes);
+            seamCards_[i].hold->show(Expr(rows[i].hold), doc, shapes);
             seamCards_[i].gathered = rows[i].gathered;
             seamCards_[i].about = rows[i].about;
         }
@@ -946,94 +956,108 @@ void AttributeEditor::rebuildSeams(const Document& doc, const Result& shapes, st
         auto* card = new QFrame(seamsSection_->content());
         const QString name = QString("seam%1").arg(row.id.value);
         card->setObjectName(name);
-        card->setStyleSheet(cardStyle("QFrame#" + name, false, false));
-        auto* grid = new QGridLayout(card);
-        grid->setContentsMargins(6, 4, 4, 4);
-        grid->setHorizontalSpacing(6);
-        grid->setVerticalSpacing(0);
-        auto* sew = new QLabel(card);
+        auto* column = new QVBoxLayout(card);
+        column->setSpacing(4);
+        // The card's line is a band as a layer's bar is: who it sews to and by how much, and its buttons.
+        auto* head = new QFrame(card);
+        head->setObjectName("seamHead");
+        column->addWidget(head);
+        auto* line = new QHBoxLayout(head);
+        line->setContentsMargins(8, 2, 4, 2);
+        line->setSpacing(4);
         // One that waits for its layer is grey as one switched off, not red as one that is broken.
         const QColor named = row.waits ? theme::quiet : row.broken ? theme::error : row.on ? theme::seam : theme::quiet;
-        sew->setPixmap(icon(Icon::Sew, named).pixmap(16, 16));
-        auto* partner = new QLabel(row.partner, card);
-        partner->setStyleSheet(theme::textColour(named));
+        auto* partner = new ElidedButton(row.partner, head);
+        partner->setObjectName("seamName");
+        partner->setIcon(icon(Icon::Sew, named));
+        partner->setFlat(true);
+        partner->setStyleSheet(QString("text-align: left; color: %1;").arg(named.name()));
+        // The name gives way before what is beside it.
+        partner->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
+        const SeamId id = row.id;
+        connect(partner, &QPushButton::clicked, this, [this, id] { toggleSeam(id); });
         // Uneven lengths in orange, so a gathered seam stands out from an even one.
         const QColor said = row.waits ? theme::quiet : row.broken ? theme::error : !row.on ? theme::quiet : row.uneven ? theme::uneven : theme::text;
-        auto* lengths = new QLabel(row.lengths, card);
+        auto* lengths = new QLabel(row.lengths, head);
         lengths->setObjectName("seamLengths");
         lengths->setStyleSheet(theme::textColour(said));
-        auto* state = new QLabel(card);
+        auto* state = new QLabel(head);
         state->setObjectName("seamState");
-        // One line, cut off at the dock's edge rather than wrapped or widening it.
-        partner->setMinimumWidth(1);
+        // Cut off at the dock's edge rather than wrapped or widening it.
         lengths->setMinimumWidth(1);
-        state->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
+        state->setMinimumWidth(1);
         // Checked: both sides run the way their outlines do, start to start, which twists two pieces lying side by side.
         QToolButton* reversed = smallButton(Icon::Twist, row.reversed ? theme::seam : theme::quiet,
                                             "Turn the second side round: swap which of its ends meets which.\n"
-                                            "The dotted links on the table show which do.", card);
+                                            "The dotted links on the table show which do.", head);
         reversed->setObjectName("reversed");
         reversed->setCheckable(true);
         reversed->setChecked(row.reversed);
-        const SeamId id = row.id;
         connect(reversed, &QToolButton::clicked, this, [this, id] { turnSeam(id); });
-        QToolButton* bin = smallButton(Icon::Delete, theme::quiet, "Remove this seam", card);
+        QToolButton* bin = smallButton(Icon::Delete, theme::quiet, "Remove this seam", head);
         bin->setObjectName("remove");
         connect(bin, &QToolButton::clicked, this, [this, id] { removeSeam(id); });
         QToolButton* power = smallButton(row.on ? Icon::Active : Icon::Inactive, row.on ? theme::text : theme::quiet,
-                                         row.on ? "Switch off: it sews nothing" : "Switch on", card);
+                                         row.on ? "Switch off: it sews nothing" : "Switch on", head);
         power->setObjectName("switch");
         connect(power, &QToolButton::clicked, this, [this, id, on = row.on] { switchSeam(id, !on); });
-        grid->addWidget(sew, 0, 0, Qt::AlignVCenter);
-        grid->addWidget(partner, 0, 1);
-        grid->addWidget(reversed, 0, 2, 2, 1, Qt::AlignVCenter);
-        grid->addWidget(bin, 0, 3, 2, 1, Qt::AlignVCenter);
-        grid->addWidget(power, 0, 4, 2, 1, Qt::AlignVCenter);  // at the right, where a layer's eye is
-        auto* numbers = new QHBoxLayout();
-        numbers->setSpacing(10);
-        numbers->addWidget(lengths);
-        numbers->addWidget(state, 1);
-        auto* fold = new ValueField(Unit::Angle, card);
-        fold->setObjectName("seamFold");
-        fold->setText(row.fold);
-        fold->setFixedWidth(64);
-        fold->setToolTip("Fold: how far the cloth is turned at this seam, as a crease turns it at its line.\n"
-                         "180: one side folded flat onto the other, towards the front; -180: towards the back; 0: no fold.\n"
-                         "For a seam that runs down a pleat's fold.");
-        connect(fold, &ValueField::typed, this, [this, id](const QString& text) { emit seamFoldTyped(id, text); });
-        numbers->addWidget(fold);
-        grid->addLayout(numbers, 1, 1);
-        // How the fold opens and is held, as a Crease's: under the fold, with what each is.
-        auto* opens = new ValueField(Unit::Angle, card);
-        opens->setObjectName("seamOpens");
-        opens->setText(row.opens);
-        opens->setFixedWidth(52);
-        opens->setToolTip("Opens: how many degrees less the cloth is turned at the seam's lower end than at its upper end.\n"
-                          "A fold of 180 that opens 180 is folded right back at the top and not at all at the hem, as a pleat that opens.");
-        connect(opens, &ValueField::typed, this, [this, id](const QString& text) { emit seamOpensTyped(id, text); });
-        auto* hold = new ValueField(Unit::None, card);
-        hold->setObjectName("seamHold");
-        hold->setText(row.hold);
-        hold->setFixedWidth(52);
-        hold->setToolTip("Hold: how firmly the seam keeps its fold. 1: firmly; 0: not at all, the cloth bends as it pleases.");
-        connect(hold, &ValueField::typed, this, [this, id](const QString& text) { emit seamHoldTyped(id, text); });
-        auto* pressing = new QHBoxLayout();
-        pressing->setSpacing(6);
-        pressing->addStretch(1);
-        for (const auto& [what, field] : {std::pair<const char*, ValueField*>{"opens", opens}, {"hold", hold}}) {
-            auto* label = new QLabel(what, card);
-            label->setStyleSheet(QString("color: %1;").arg(theme::quiet.name()));
-            pressing->addWidget(label);
-            pressing->addWidget(field);
-        }
-        grid->addLayout(pressing, 2, 0, 1, 5);  // across the card: under the partner's name it would make the card wider
-        grid->setColumnStretch(1, 1);
+        line->addWidget(partner, 1);
+        line->addWidget(lengths);
+        line->addWidget(state);
+        line->addWidget(reversed);
+        line->addWidget(bin);
+        line->addWidget(power);  // at the right, where a layer's eye is
+        auto* folding = new QWidget(card);
+        column->addWidget(folding);
+        auto* pressing = new QGridLayout(folding);
+        pressing->setContentsMargins(26, 2, 4, 0);  // as a layer's fields
+        pressing->setSpacing(4);
+        pressing->setColumnStretch(1, 1);
+        int next = 0;
+        const auto number = [&](const char* what, const char* objectName, Unit unit, double value,
+                                std::optional<double> session::FoldSeam::* which,
+                                void (AttributeEditor::*typed)(SeamId, const QString&), const char* tip) {
+            pressing->addWidget(new QLabel(what, card), next, 0);
+            auto* field = new ValueField(unit, card);
+            field->setObjectName(objectName);
+            field->show(Expr(value), doc, shapes);
+            field->setToolTip(tip);
+            connect(field, &ValueField::typed, this, [this, id, typed](const QString& text) { emit (this->*typed)(id, text); });
+            connect(field, &ValueField::dragged, this, [this, id, which](double pulled, session::DragPhase phase) {
+                session::FoldSeam fold{.seam = id, .pulled = true};
+                fold.*which = pulled;
+                emit seamDragged(fold, phase);
+            });
+            pressing->addWidget(field, next++, 1);
+            return field;
+        };
+        ValueField* fold = number("Fold", "seamFold", Unit::Angle, row.fold, &session::FoldSeam::degrees, &AttributeEditor::seamFoldTyped,
+                                  "Fold: how far the cloth is turned at this seam, as a crease turns it at its line.\n"
+                                  "180: one side folded flat onto the other, towards the front; -180: towards the back; 0: no fold.\n"
+                                  "For a seam that runs down a pleat's fold.");
+        ValueField* opens = number("Opens", "seamOpens", Unit::Angle, row.opens, &session::FoldSeam::opens, &AttributeEditor::seamOpensTyped,
+                                   "Opens: how many degrees less the cloth is turned at the seam's lower end than at its upper end.\n"
+                                   "A fold of 180 that opens 180 is folded right back at the top and not at all at the hem, as a pleat that opens.");
+        ValueField* hold = number("Hold", "seamHold", Unit::Fraction, row.hold, &session::FoldSeam::hold, &AttributeEditor::seamHoldTyped,
+                                  "Hold: how firmly the seam keeps its fold. 100 %: firmly; 0 %: not at all, the cloth bends as it pleases.");
+        openSeamCard(*card, *head, *folding, std::ranges::contains(unfolded_, id));
+        head->installEventFilter(this);
         card->installEventFilter(this);
         seamRows_->addWidget(card);
-        seamCards_.push_back({.card = card, .lengths = lengths, .state = state, .fold = fold, .opens = opens, .hold = hold, .folds = row.fold, .opened = row.opens, .held = row.hold, .gathered = row.gathered, .about = row.about, .open = {},
+        seamCards_.push_back({.card = card, .head = head, .folding = folding, .lengths = lengths, .state = state, .fold = fold, .opens = opens, .hold = hold, .gathered = row.gathered, .about = row.about, .open = {},
                               .broken = row.broken, .uneven = row.uneven, .off = !row.on});
     }
     sayOpenSeams();
+}
+
+void AttributeEditor::toggleSeam(SeamId seam) {
+    const auto at = std::ranges::find(seams_, seam) - seams_.begin();
+    if (at >= std::ssize(seamCards_)) return;
+    const bool opens = !std::ranges::contains(unfolded_, seam);
+    if (opens) unfolded_.push_back(seam);
+    else std::erase(unfolded_, seam);
+    const SeamCard& card = seamCards_[static_cast<std::size_t>(at)];
+    openSeamCard(*card.card, *card.head, *card.folding, opens);
 }
 
 void AttributeEditor::turnSeam(SeamId seam) { emit seamTurned(seam); }
@@ -1118,10 +1142,20 @@ void AttributeEditor::endDrag(bool drop) {
 
 bool AttributeEditor::eventFilter(QObject* watched, QEvent* event) {
     for (std::size_t i = 0; i < seamCards_.size() && i < seams_.size(); ++i) {
-        if (seamCards_[i].card != watched) continue;
-        if (event->type() == QEvent::Enter) hover(seams_[i]);
-        if (event->type() == QEvent::Leave) hover(std::nullopt);
-        return false;
+        const SeamCard& seam = seamCards_[i];
+        if (seam.card == watched) {
+            if (event->type() == QEvent::Enter) hover(seams_[i]);
+            if (event->type() == QEvent::Leave) hover(std::nullopt);
+            return false;
+        }
+        if (seam.head != watched) continue;
+        // A click on the top of the card opens it, and closes it again.
+        const QEvent::Type type = event->type();
+        if (type != QEvent::MouseButtonPress && type != QEvent::MouseButtonDblClick && type != QEvent::MouseButtonRelease) return false;
+        const auto* mouse = static_cast<QMouseEvent*>(event);
+        if (mouse->button() != Qt::LeftButton) return false;
+        if (type == QEvent::MouseButtonRelease && seam.head->rect().contains(mouse->position().toPoint())) toggleSeam(seams_[i]);
+        return true;  // the top keeps the press, so that the release comes to it
     }
     // A layer is taken by its name, or anywhere else on its bar.
     const LayerRow* taken = findBy(rows_, watched, &LayerRow::name);

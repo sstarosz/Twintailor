@@ -2,8 +2,10 @@
 // The selected panel, as Maya's Attribute Editor: where it is in space and
 // on the table, its seams, and at the bottom its operations as layers (newest
 // on top, the base shape last). Every layer is open, showing its fields; a
-// click on its name closes it. The eye switches one off, dragging a name moves
-// the layer, the bin removes it, Alt+click on a name shows the panel as it was
+// click on its name closes it. A seam's card is closed, one line as a layer's
+// bar, and a click there opens it to fold the cloth at the seam. The eye
+// switches a layer off, dragging a name moves it, the bin removes it,
+// Alt+click on a name shows the panel as it was
 // at that step (Escape shows all steps again). A seam that is broken or left
 // open says so in red in few words, a layer with a problem has a red name and
 // a warning sign, and the card's tooltip says why: no card changes its height,
@@ -22,6 +24,7 @@
 
 #include "twintailor/core/Document.h"
 #include "twintailor/session/Offers.h"
+#include "twintailor/session/SeamCommands.h"
 #include "twintailor/session/SettingCommands.h"
 #include "twintailor/sim/Cloth.h"
 
@@ -152,6 +155,7 @@ signals:
     void seamFoldTyped(twintailor::SeamId seam, const QString& text);  // how far a seam folds the cloth, as typed on its card
     void seamOpensTyped(twintailor::SeamId seam, const QString& text);  // how much less at its lower end
     void seamHoldTyped(twintailor::SeamId seam, const QString& text);  // how firmly it keeps its fold
+    void seamDragged(const twintailor::session::FoldSeam& fold, twintailor::session::DragPhase phase);  // one of the three pulled
     // The pointer is on a seam's card, or (empty) has left it.
     void seamHovered(std::optional<twintailor::SeamId> seam);
     // An operation chosen from the "+ Add operation" list.
@@ -210,14 +214,14 @@ private:
     // number during a drag, and what the cloth leaves open.
     struct SeamCard {
         QFrame* card = nullptr;
+        QFrame* head = nullptr;      // the card's one line when closed: a click opens or closes it
+        QWidget* folding = nullptr;  // the three numbers' fields, hidden while the card is closed
         QLabel* lengths = nullptr;
         QLabel* state = nullptr;  // what is gathered, or how far apart the cloth left the seam
         // How it folds the cloth: how far, how much less at its lower end, how firmly.
         ValueField* fold = nullptr;
         ValueField* opens = nullptr;
         ValueField* hold = nullptr;
-        // As the seam has them: a field is set when its number changes, not while it is typed in.
-        QString folds, opened, held;
         QString gathered;         // the state's words while the seam is not left open
         QString about;            // the tooltip then: why it is broken, and which edges it sews
         QString open;             // why it is left open and what to do; empty while it is not
@@ -226,6 +230,8 @@ private:
     std::vector<SeamCard> seamCards_;  // in the order of seams_
     std::vector<sim::OpenSeam> openSeams_;
     void sayOpenSeams();
+    void toggleSeam(SeamId seam);  // as a click on its card's top
+    std::vector<SeamId> unfolded_;  // seam cards the user opened; every other one is closed
     std::vector<ValueField*> space_;  // in the order of session::SpaceField
     std::vector<ValueField*> table_;  // in the order of session::TableField
     struct OpenField {

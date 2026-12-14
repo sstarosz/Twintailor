@@ -1,7 +1,7 @@
 #pragma once
 // The document's parameters: a name and a value with its unit each, a
-// formula in teal, a bin to remove one, and a parameter's problem in red
-// under it. Below them the measurements of the body, if any: a name, how far
+// formula in teal, a button to duplicate one and a bin to remove it, and a
+// parameter's problem in red under it. Below them the measurements of the body, if any: a name, how far
 // round, how the tape lies and a bin each; one that is to be placed again on a
 // new body says so and has a button for that. A formula uses a measurement by
 // its name, as it uses a parameter. Typing and clicking are only
@@ -60,6 +60,7 @@ signals:
     void valueDragged(twintailor::Param parameter, double value, twintailor::session::DragPhase phase);
     void renamed(twintailor::Param parameter, QString name);
     void removeRequested(twintailor::Param parameter);
+    void duplicateRequested(twintailor::Param parameter);
     void addRequested();
     void measurementRenamed(twintailor::MeasurementId measurement, QString name);
     void lieChosen(twintailor::MeasurementId measurement, twintailor::TapeLie lie);

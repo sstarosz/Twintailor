@@ -7,6 +7,7 @@
 #include <QApplication>
 #include <QCheckBox>
 #include <QComboBox>
+#include <QContextMenuEvent>
 #include <QCoreApplication>
 #include <QDialogButtonBox>
 #include <QDir>
@@ -3052,6 +3053,76 @@ TEST_CASE("a number is dragged sideways to change it, as one undo step; a formul
     EXPECT((!asNumber(w.doc().get(hip).value).has_value()), "a formula stays a formula: it is typed, not dragged");
 }
 
+TEST_CASE("a layer's number pulled past its limit reads the limit, with no problem (#341)", "[qt]")
+{
+    Window w;
+    Document doc;
+    const PanelId band = doc.add(Panel{.name = "band"});
+    const auto rect = doc.add(band, Rect{.width = 30_cm, .height = 20_cm});
+    const OpId pleats = doc.add(band, Pleats{.edge = rect.bottom(), .count = 3, .depth = 2_cm, .hold = 0.95}).id;
+    w.window.open(doc, "band");
+    w.window.select(band);
+    w.window.attributes()->openLayer(pleats);
+    settle(w);
+    ValueField* hold = w.window.attributes()->field(pleats, FieldId{6});
+    REQUIRE((hold != nullptr && hold->text() == "95 %"));
+
+    dragField(*hold, 80.0);  // 8 % more than there is room for
+    settle(w);
+    hold = w.window.attributes()->field(pleats, FieldId{6});
+    EXPECT((hold->text() == "100 %"), "it stops at the limit itself");
+    EXPECT((!hold->refused() && !w.window.helpLine().contains("Not changed")), "and nothing is said to be wrong");
+}
+
+TEST_CASE("Formula to number takes a formula out of a field, and Ctrl+Z gives it back (#343)", "[qt]")
+{
+    Window w;
+    Document doc;
+    const Param neck = doc.add(Parameter{.name = "neck_width", .value = 14_cm});
+    const PanelId band = doc.add(Panel{.name = "band"});
+    const OpId rect = doc.add(band, Rect{.width = neck / 2, .height = 4_cm}).id;
+    w.window.open(doc, "band");
+    w.window.select(band);
+    w.window.attributes()->openLayer(rect);
+    settle(w);
+    const auto plainOn = [&](ValueField* field) {
+        QContextMenuEvent asked(QContextMenuEvent::Mouse, QPoint(10, 5), field->mapToGlobal(QPoint(10, 5)));
+        QApplication::sendEvent(field, &asked);
+        QWidget* menu = QApplication::activePopupWidget();
+        REQUIRE(menu != nullptr);
+        QAction* plain = menu->findChild<QAction*>("formulaToNumber");
+        if (plain) plain->trigger();
+        menu->close();
+        settle(w);
+        return plain != nullptr;
+    };
+    const auto width = [&] { return asNumber(fields(w.doc().get(rect))[0].value); };
+
+    REQUIRE(plainOn(w.window.attributes()->field(rect, FieldId{0})));
+    EXPECT((width() == 7.0), "the field has the number the formula had");
+    EXPECT((asNumber(w.doc().get(neck).value) == 14.0), "and the parameter is left alone");
+    EXPECT((!plainOn(w.window.attributes()->field(rect, FieldId{0}))), "a number has no formula to take out");
+    w.window.shelf()->undo()->trigger();
+    EXPECT((!width().has_value()), "undo gives the formula back");
+}
+
+TEST_CASE("a parameter is duplicated by the button beside it, as one undo step (#342)", "[qt]")
+{
+    Window w;
+    Document doc;
+    const Param depth = doc.add(Parameter{.name = "neck_depth", .value = 8_cm});
+    doc.add(doc.add(Panel{.name = "band"}), Rect{.width = 20_cm, .height = depth});
+    w.window.open(doc, "band");
+    QToolButton* copy = w.window.parameters()->findChild<QToolButton*>("duplicateParameter");
+    REQUIRE(copy != nullptr);
+    copy->click();
+    const Param made = w.parameter("neck_depth_copy");
+    EXPECT((asNumber(w.doc().get(made).value) == 8.0), "with the same value");
+    EXPECT((w.window.parameters()->field(made)->text() == "8 cm"), "and a row of its own");
+    w.window.shelf()->undo()->trigger();
+    EXPECT((w.doc().parameters().size() == 1), "one undo step");
+}
+
 namespace {
 
 // Presses one key on a widget, with the text it types.
@@ -5792,6 +5863,7 @@ TEST_CASE("a number typed in a layer is taken before a click on another layer's 
     EXPECT((w.doc().enabled(armhole) && width() == 33.0), "the width was taken first: one undo switches the layer on and leaves it");
 
     startTyping(w, w.window.attributes()->field(rect, FieldId{0}), "34");
+    settle(w);  // the rows the undo made again are laid out over a few events
     clickOn(buttonOfLayer(w, armhole, "remove"));
     EXPECT((!w.doc().contains(armhole) && width() == 34.0), "the width is taken and the layer removed");
     w.window.shelf()->undo()->trigger();
@@ -6447,6 +6519,8 @@ struct SewnRow : Window {
         QApplication::processEvents();
         return window.attributes()->findChild<QWidget*>(QString("seam%1").arg(seam.value));
     }
+    // A card starts closed: a click on its top opens it, to type or pull its numbers.
+    void unfold(SeamId seam) const { clickOn(card(seam)->findChild<QWidget*>("seamHead")); }
 };
 
 void hoverCard(QWidget* card, QEvent::Type type) {
@@ -6575,9 +6649,8 @@ TEST_CASE("a chosen seam shows its card in the Attribute Editor, where it is twi
     QWidget* card = w.card(w.second);
     REQUIRE(card != nullptr);
     EXPECT((card->isVisible() && !w.card(w.first)), "the chosen seam's card alone");
-    QStringList words;
-    for (const QLabel* label : card->findChildren<QLabel*>()) words << label->text();
-    EXPECT(words.join(' ').contains("middle  ↔  right"), "naming both panels");
+    // A long pair of names is cut with "…" on the card's line; the tooltip has both.
+    EXPECT((card->toolTip().contains("on middle") && card->toolTip().contains("on right")), "naming both panels");
     EXPECT((!w.window.attributes()->findChild<QWidget*>("layerScroll")->isVisible()), "with no panel there are no layers");
 
     const Seam was = w.doc().get(w.second);
@@ -6700,6 +6773,7 @@ TEST_CASE("how far a seam folds the cloth is typed on its card: the stitches of 
 {
     SewnRow w;
     w.window.select(w.middle);
+    w.unfold(w.second);
     const auto fold = [&](SeamId seam) {
         QWidget* card = w.card(seam);
         REQUIRE(card != nullptr);
@@ -6741,6 +6815,7 @@ TEST_CASE("how far a seam's fold opens and how firmly it holds are typed on its 
 {
     SewnRow w;
     w.window.select(w.middle);
+    w.unfold(w.second);
     const auto field = [&](const char* name) {
         QWidget* card = w.card(w.second);
         REQUIRE(card != nullptr);
@@ -6748,23 +6823,48 @@ TEST_CASE("how far a seam's fold opens and how firmly it holds are typed on its 
         REQUIRE((found && found->isVisible()));
         return found;
     };
-    EXPECT((field("seamOpens")->text() == "0°" && field("seamHold")->text() == "1"), "a seam's fold opens nothing and holds firmly until asked");
+    EXPECT((field("seamOpens")->text() == "0°" && field("seamHold")->text() == "100 %"), "a seam's fold opens nothing and holds firmly until asked");
     type(field("seamFold"), "180");
     w.window.tick();
     type(field("seamOpens"), "180");
     w.window.tick();
-    type(field("seamHold"), "0.5");
+    type(field("seamHold"), "50");
     w.window.tick();
     const Seam& seam = w.doc().get(w.second);
     EXPECT((seam.fold == 180.0 && seam.opens == 180.0 && seam.hold == 0.5), "each number typed is the seam's, and the others stay");
-    EXPECT((field("seamOpens")->text() == "180°" && field("seamHold")->text() == "0.5"), "and the card shows them");
+    EXPECT((field("seamOpens")->text() == "180°" && field("seamHold")->text() == "50 %"), "and the card shows them");
     double most = 0.0, least = 180.0;
     for (const sim::Stitch& stitch : w.window.session().mesh()->stitches)
         if (stitch.seam == w.second) most = std::max(most, stitch.fold), least = std::min(least, stitch.fold);
     EXPECT((most == 180.0 && least == 0.0), "its stitches fold right back at one end of the seam and nothing at the other");
-    type(field("seamHold"), "2");
+    type(field("seamHold"), "200");
     w.window.tick();
-    EXPECT((w.doc().get(w.second).hold == 0.5), "a hold past 1 is refused: the seam holds as it did");
+    EXPECT((w.doc().get(w.second).hold == 0.5), "a hold past 100 % is refused: the seam holds as it did");
+}
+
+TEST_CASE("a seam's numbers are pulled sideways as a layer's are, each one undo step, and stop at their limits", "[qt]")
+{
+    SewnRow w;
+    w.window.select(w.middle);
+    w.unfold(w.second);
+    const auto pulled = [&](const char* name, double by) {
+        QWidget* card = w.card(w.second);
+        REQUIRE(card != nullptr);
+        auto* field = card->findChild<ValueField*>(name);
+        REQUIRE((field && field->isVisible()));
+        dragField(*field, by);
+        w.window.tick();
+        return w.doc().get(w.second);
+    };
+    EXPECT((std::abs(pulled("seamFold", 100.0).fold - 20.0) < 1e-9), "a pull to the right turns the fold further, 0.2 degrees a pixel");
+    EXPECT((pulled("seamFold", 2000.0).fold == 180.0), "past a half turn it stops at it");
+    EXPECT((std::abs(pulled("seamOpens", 100.0).opens - 20.0) < 1e-9), "how far it opens is pulled too");
+    EXPECT((std::abs(pulled("seamHold", -100.0).hold - 0.9) < 1e-9), "and how firmly it holds, a tenth of a percent a pixel");
+    EXPECT((pulled("seamHold", -2000.0).hold == 0.0), "stopping at nothing");
+    EXPECT((!w.window.helpLine().contains("Not changed")), "and nothing is said to be wrong");
+    w.window.shelf()->undo()->trigger();
+    w.window.tick();
+    EXPECT((std::abs(w.doc().get(w.second).hold - 0.9) < 1e-9 && std::abs(w.doc().get(w.second).opens - 20.0) < 1e-9), "one undo takes back one pull");
 }
 
 // #253
@@ -9141,7 +9241,7 @@ TEST_CASE("every kind of button is lit under the pointer (#135)", "[qt]")
     for (QAbstractButton* button : w.window.findChildren<QAbstractButton*>()) {
         if (!button->isVisible() || !button->isEnabled() || button->isChecked() || button->width() < 4) continue;
         if (qobject_cast<QCheckBox*>(button) || button->inherits("QDockWidgetTitleButton")) continue;
-        if (button->objectName() == "layerName") continue;  // lit with its whole bar: the test below
+        if (button->objectName() == "layerName" || button->objectName() == "seamName") continue;  // lit with its whole bar: tests of their own
         ++others;
         INFO(button->metaObject()->className() << " " << button->objectName().toStdString() << " " << button->text().toStdString() << " " << button->toolTip().toStdString());
         EXPECT((lit(button)), "lit under the pointer");
@@ -9327,4 +9427,51 @@ TEST_CASE("the arrow of a button that opens a menu sits level with its words", "
     CAPTURE(top, bottom, drawn.width(), drawn.height());
     EXPECT(bottom >= 0, "the arrow is at the right end");
     EXPECT(std::abs((top + bottom) - (drawn.height() - 1)) <= 4, "the arrow is at the middle of the height");
+}
+
+TEST_CASE("a seam's card starts closed, one line as high as a layer's bar, and a click on it, which lights it whole, opens it to change its numbers", "[qt]")
+{
+    SewnRow w;
+    w.window.select(w.middle);
+    settle(w);
+    const auto part = [&](SeamId seam, const char* name) {
+        QWidget* card = w.card(seam);
+        REQUIRE(card != nullptr);
+        QWidget* found = card->findChild<QWidget*>(name);
+        REQUIRE(found != nullptr);
+        return found;
+    };
+    const auto numbers = [&](SeamId seam) {
+        return part(seam, "seamFold")->isVisible() + part(seam, "seamOpens")->isVisible() + part(seam, "seamHold")->isVisible();
+    };
+    EXPECT((numbers(w.second) == 0 && numbers(w.first) == 0), "closed to begin with");
+    EXPECT((part(w.second, "seamLengths")->isVisible() && part(w.second, "switch")->isVisible()), "saying what it sews, with its buttons");
+    QWidget* top = part(w.second, "seamHead");
+    const QWidget* bar = w.window.attributes()->findChild<QWidget*>("layerHead");
+    REQUIRE(bar != nullptr);
+    CAPTURE(top->height(), bar->height(), w.card(w.second)->height());
+    EXPECT((top->height() == bar->height() && w.card(w.second)->height() <= bar->height() + 2), "one line, as a layer's bar is");
+    EXPECT(w.card(w.second)->toolTip().contains("Fold 0°, opens 0°, hold 100 %."), "the tooltip says its numbers");
+
+    const QPoint margin(3, top->height() / 2);
+    const auto colourThere = [&] { return top->grab().toImage().pixelColor(margin * top->devicePixelRatio()); };
+    top->setAttribute(Qt::WA_UnderMouse, true);
+    EXPECT((colourThere() == theme::hoveredBand), "the line is lit from end to end under the pointer");
+    top->setAttribute(Qt::WA_UnderMouse, false);
+
+    clickOn(part(w.second, "seamHead"));
+    EXPECT((numbers(w.second) == 3), "open, the numbers are fields");
+    EXPECT((numbers(w.first) == 0), "the other card stays closed");
+
+    static_cast<QToolButton*>(part(w.second, "switch"))->click();
+    w.window.tick();
+    EXPECT((!w.doc().get(w.second).on && numbers(w.second) == 3), "made again as it is switched off, it is still open");
+    type(static_cast<QLineEdit*>(part(w.second, "seamFold")), "90");
+    w.window.tick();
+    EXPECT(w.card(w.second)->toolTip().contains("Fold 90°"), "the tooltip says what was typed");
+
+    static_cast<QPushButton*>(part(w.second, "seamName"))->click();  // the name is the line too
+    EXPECT((numbers(w.second) == 0), "and a second click closes it");
+    clickOn(part(w.second, "seamLengths"));  // and so is a word on it
+    EXPECT((numbers(w.second) == 3), "and a third opens it");
 }

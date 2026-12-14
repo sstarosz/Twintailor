@@ -54,13 +54,20 @@ std::expected<Nothing, std::string> SwitchSeam::apply(Document& doc, const Resul
 }
 
 std::expected<Nothing, std::string> FoldSeam::apply(Document& doc, const Result&) const {
-    if (degrees && !(std::abs(*degrees) <= 180.0)) return std::unexpected("A seam folds the cloth at most right back: give it an angle from -180 to 180 degrees.");
-    if (opens && !(std::abs(*opens) <= 180.0)) return std::unexpected("A seam's fold opens by a half turn at most: give it an angle from -180 to 180 degrees.");
-    if (const bool fits = !hold || (*hold >= 0.0 && *hold <= 1.0); !fits) return std::unexpected("A seam holds its fold from not at all to firmly: give it a number from 0 to 1.");
+    FoldSeam given = *this;
+    if (pulled) {
+        if (given.degrees) given.degrees = std::clamp(*given.degrees, -180.0, 180.0);
+        if (given.opens) given.opens = std::clamp(*given.opens, -180.0, 180.0);
+        if (given.hold) given.hold = std::clamp(*given.hold, 0.0, 1.0);
+    }
+    if (given.degrees && !(std::abs(*given.degrees) <= 180.0)) return std::unexpected("A seam folds the cloth at most right back: give it an angle from -180 to 180 degrees.");
+    if (given.opens && !(std::abs(*given.opens) <= 180.0)) return std::unexpected("A seam's fold opens by a half turn at most: give it an angle from -180 to 180 degrees.");
+    if (const bool fits = !given.hold || (*given.hold >= 0.0 && *given.hold <= 1.0); !fits)
+        return std::unexpected("A seam holds its fold from not at all to firmly: give it a share from 0 to 100 %.");
     Seam changed = doc.get(seam);
-    changed.fold = degrees.value_or(changed.fold);
-    changed.opens = opens.value_or(changed.opens);
-    changed.hold = hold.value_or(changed.hold);
+    changed.fold = given.degrees.value_or(changed.fold);
+    changed.opens = given.opens.value_or(changed.opens);
+    changed.hold = given.hold.value_or(changed.hold);
     doc.set(seam, changed);
     return Nothing{};
 }

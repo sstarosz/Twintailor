@@ -361,8 +361,10 @@ What comes next is in the [roadmap](../ROADMAP.md).
   the dart is switched on. Where that seam was deleted by hand, the dart switched on gets it anew.
 - The numbers of a dragged dart are whole millimetres; Ctrl, which snaps a dragged corner to the
   grid, does not make them rounder than that.
-- A number pulled sideways in a field goes on past what the layer allows, and the layer then shows a
-  problem; it does not stop at the limit.
+- A number pulled sideways in a layer's field or on a seam's card stops at the limits the field has of
+  itself (a Hold at 100 %). Past what depends on the rest of the pattern (a point farther along an edge than the edge is
+  long), past a limit it may not be (a length of 0) and, for a parameter, past what a layer using it
+  allows, the change is refused or the layer shows a problem.
 - A Cut or a Split through a dart inside a panel is refused: neither piece could keep its part of
   the dart. Keep the line clear of the dart.
 - A dart into an edge is square to its edge: it cannot lean, because its two legs would not be the
@@ -487,7 +489,7 @@ What comes next is in the [roadmap](../ROADMAP.md).
 - An exported file has one normal for each particle: on a crease it faces out of the fold, so another
   program shades the cloth round the fold across the uneven triangles beside it, which can show as teeth
   along a pressed fold, where the 3D view draws it round with points of its own.
-- A round fold (Hold less than 1, in thick cloth) is as smooth as the mesh is fine: a loop with a radius of
+- A round fold (Hold less than 100 %, in thick cloth) is as smooth as the mesh is fine: a loop with a radius of
   0.8 cm is bumpy with particles 1 cm apart, and wants 0.7 cm or less, which makes the cloth slower. Hold
   sets how round a fold is and how firmly it is kept together; the radius has no number of its own. In
   thin cloth, or with particles far apart, a fold held less is sharp as one held all the way: its radius

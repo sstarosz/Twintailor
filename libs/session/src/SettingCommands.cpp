@@ -2,6 +2,7 @@
 
 #include "twintailor/core/Avatar.h"
 #include "twintailor/core/Evaluate.h"
+#include "twintailor/core/Fields.h"
 #include "twintailor/sim/Measure.h"
 
 #include <algorithm>
@@ -32,6 +33,20 @@ constexpr double& numberOf(Arrangement& place, SpaceField field) {
     return place.wrap;
 }
 
+// A plain number past a limit the field takes is that limit; past one it may not be, it is left to be refused.
+Expr heldToLimits(const OpData& operation, FieldId id, const Expr& value) {
+    const std::optional<double> number = asNumber(value);
+    if (!number) return value;
+    for (const Field& field : fields(operation)) {
+        if (field.id != id) continue;
+        double held = *number;
+        if (field.limits.lowIncluded) held = std::max(held, field.limits.low);
+        if (field.limits.highIncluded) held = std::min(held, field.limits.high);
+        return held;
+    }
+    return value;
+}
+
 void setPlace(Document& doc, const PanelField& of, double number) {
     const Panel& panel = doc.get(of.panel);
     if (const SpaceField* space = std::get_if<SpaceField>(&of.field)) {
@@ -57,7 +72,7 @@ std::expected<Nothing, std::string> SetField::apply(Document& doc, const Result&
     if (const Param* parameter = std::get_if<Param>(&field)) {
         doc.set(*parameter, value);
     } else if (const OperationField* of = std::get_if<OperationField>(&field)) {
-        doc.set(of->operation, of->field, value);
+        doc.set(of->operation, of->field, pulled ? heldToLimits(doc.get(of->operation), of->field, value) : value);
     } else {
         const std::optional<double> number = valueOf(value, before);
         if (!number) return std::unexpected("This works out to no number now.");
@@ -96,6 +111,12 @@ std::expected<Nothing, std::string> SetThickness::apply(Document& doc, const Res
 }
 
 std::expected<AddParameter::Done, std::string> AddParameter::apply(Document& doc, const Result&) const {
+    if (copyOf) {
+        Parameter copy = doc.get(*copyOf);
+        const std::string base = copy.name + "_copy";
+        copy.name = nameTaken(doc, base) ? firstFreeNumbered(base, 2, [&](const std::string& free) { return nameTaken(doc, free); }) : base;
+        return Done{doc.add(std::move(copy))};
+    }
     std::string chosen = name;
     if (chosen.empty()) {
         chosen = firstFreeNumbered("p", 1, [&](const std::string& free) { return nameTaken(doc, free); });

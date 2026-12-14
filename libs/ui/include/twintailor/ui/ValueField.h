@@ -4,7 +4,8 @@
 // tooltip. A number is dragged left or right to change it (Shift: faster,
 // Alt: finer); a click opens it for typing, as does any click on a formula.
 // Enter takes what was typed and Escape puts the value back; both close the
-// field, so the next press drags again.
+// field, so the next press drags again. The menu of a field that shows a
+// formula offers "Formula to number": the number the formula has now is typed.
 // What is typed is reported as text: whoever owns the document reads it
 // (parseValue) and says if it was not taken. A drag is reported as numbers,
 // in the field's unit, from its beginning to its end.
@@ -66,6 +67,7 @@ protected:
     void mouseDoubleClickEvent(QMouseEvent* event) override;
     void paintEvent(QPaintEvent* event) override;
     void keyPressEvent(QKeyEvent* event) override;
+    void contextMenuEvent(QContextMenuEvent* event) override;
     void focusInEvent(QFocusEvent* event) override;
     void focusOutEvent(QFocusEvent* event) override;
 
@@ -78,6 +80,7 @@ private:
     Unit unit_;
     QString shown_;                 // the text as last shown, to tell whether anything was typed
     std::optional<double> number_;  // the number shown; empty for a formula
+    std::optional<double> worked_;  // what the formula shown comes to; empty for a number, and with a problem
     std::optional<double> dragStep_;
     bool dragWhileTyping_ = false;
     struct Drag {

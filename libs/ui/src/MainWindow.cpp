@@ -866,6 +866,9 @@ void MainWindow::connectParts() {
         });
     });
     connect(parameters_, &ParametersPanel::addRequested, this, [this] { answer(session_.run(session::AddParameter{})); });
+    connect(parameters_, &ParametersPanel::duplicateRequested, this, [this](Param parameter) {
+        if (session_.document().contains(parameter)) answer(session_.run(session::AddParameter{.copyOf = parameter}));
+    });
     connect(parameters_, &ParametersPanel::measurementRenamed, this, [this](MeasurementId measurement, const QString& name) {
         if (session_.document().contains(measurement)) answer(session_.run(session::RenameMeasurement{measurement, name.toStdString()}));
     });
@@ -905,7 +908,7 @@ void MainWindow::connectParts() {
         if (session_.document().contains(parameter)) dragField(phase, session::SetField{parameter, Expr(value)});
     });
     connect(attributes_, &AttributeEditor::fieldDragged, this, [this](OpId layer, FieldId id, double value, session::DragPhase phase) {
-        if (session_.document().contains(layer)) dragField(phase, session::SetField{session::OperationField{layer, id}, Expr(value)});
+        if (session_.document().contains(layer)) dragField(phase, session::SetField{.field = session::OperationField{layer, id}, .value = Expr(value), .pulled = true});
     });
     connect(attributes_, &AttributeEditor::placeDragged, this, [this](session::PanelField place, double value, session::DragPhase phase) {
         if (session_.document().contains(place.panel)) dragField(phase, session::SetField{place, Expr(value)});
@@ -976,7 +979,10 @@ void MainWindow::connectParts() {
         foldTyped(seam, text, Unit::Angle, &session::FoldSeam::opens, "How far a seam's fold opens is a number of degrees: type one from -180 to 180.");
     });
     connect(attributes_, &AttributeEditor::seamHoldTyped, this, [foldTyped](SeamId seam, const QString& text) {
-        foldTyped(seam, text, Unit::None, &session::FoldSeam::hold, "How firmly a seam holds its fold is a number: type one from 0 to 1.");
+        foldTyped(seam, text, Unit::Fraction, &session::FoldSeam::hold, "How firmly a seam holds its fold is a share: type one from 0 to 100 %.");
+    });
+    connect(attributes_, &AttributeEditor::seamDragged, this, [this](const session::FoldSeam& fold, session::DragPhase phase) {
+        if (session_.document().contains(fold.seam)) dragField(phase, fold);
     });
     connect(attributes_, &AttributeEditor::seamSwitched, this, [this](SeamId seam, bool on) {
         if (session_.document().contains(seam)) answer(session_.run(session::SwitchSeam{seam, on}));
@@ -1177,7 +1183,7 @@ void MainWindow::connectParts() {
             say(QString::fromStdString(baked.error()));
             return;
         }
-        say(QString("Baked %1 formula%2 into numbers.").arg(baked->replaced).arg(baked->replaced == 1 ? "" : "s"));
+        say(QString("Turned %1 formula%2 into numbers.").arg(baked->replaced).arg(baked->replaced == 1 ? "" : "s"));
         refresh();
     });
     connect(shelf_, &Shelf::placeFromTableRequested, this, [this] {
