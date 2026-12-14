@@ -537,17 +537,26 @@ TEST_CASE("the fitted shirt sample sews shut on the avatar, its darts closed, it
     }
     // The collar's leaf hangs from the stand's top, outside it: its free edge is below the edge sewn to the stand
     // on both sides of the neck, and it lies on the shirt.
-    const std::size_t leaf = 7;
+    const std::size_t stand = 6, leaf = 7;
+    // How far each particle of the leaf is, on the table, from the edge sewn to the stand: that edge is curved.
+    std::vector<uint32_t> sewnToStand;
+    for (const Stitch& stitch : mesh.stitches) {
+        if (stitch.panelA == stand && stitch.panelB == leaf) sewnToStand.push_back(stitch.pointB);
+        if (stitch.panelA == leaf && stitch.panelB == stand) sewnToStand.push_back(stitch.pointA);
+    }
+    REQUIRE(!sewnToStand.empty());
+    std::vector<double> fromSeam(mesh.panels[leaf].points.size(), 1e9);
+    for (std::size_t k = 0; k < fromSeam.size(); ++k)
+        for (const uint32_t sewn : sewnToStand) fromSeam[k] = std::min(fromSeam[k], length(mesh.panels[leaf].points[k] - mesh.panels[leaf].points[sewn]));
     double farthest = 0.0;
     std::array<double, 2> sewnEdge{}, freeEdge{};
     std::array<int, 2> sewnCount{}, freeCount{};
     for (std::size_t k = 0; k < mesh.panels[leaf].points.size(); ++k) {
-        const Vec2 flat = mesh.panels[leaf].points[k];
         const Vec3 p = cloth.positions()[leaf][k];
         farthest = std::max(farthest, distanceTo(body, p));
         const std::size_t side = p.x < 0.0 ? 0 : 1;
-        if (flat.y < 0.1) sewnEdge[side] += p.y, ++sewnCount[side];
-        else if (flat.y > 4.0) freeEdge[side] += p.y, ++freeCount[side];
+        if (fromSeam[k] < 0.1) sewnEdge[side] += p.y, ++sewnCount[side];
+        else if (fromSeam[k] > 4.0) freeEdge[side] += p.y, ++freeCount[side];
     }
     std::printf("      its collar: the leaf's sewn edge at %.1f and %.1f cm, its free edge at %.1f and %.1f cm, farthest from the body %.2f cm\n",
                 sewnEdge[0] / sewnCount[0], sewnEdge[1] / sewnCount[1], freeEdge[0] / freeCount[0], freeEdge[1] / freeCount[1], farthest);
@@ -557,24 +566,21 @@ TEST_CASE("the fitted shirt sample sews shut on the avatar, its darts closed, it
     // The seam's fold turns the leaf down over the stand: the angle between the two at the seam, from each particle
     // of the leaf's first row beside the seam to the seam and on to the stand's first row. With no fold it is
     // over 110 degrees: the leaf leans away from the stand and the stand's top shows.
-    const std::size_t stand = 6;
     double between = 0.0;
     int beside = 0;
-    const auto nearestOf = [&](std::size_t panel, Vec3 to, double low, double high) {
-        std::optional<Vec3> nearest;
-        for (std::size_t k = 0; k < mesh.panels[panel].points.size(); ++k) {
-            const double y = mesh.panels[panel].points[k].y;
-            if (y >= low && y <= high && (!nearest || length(cloth.positions()[panel][k] - to) < length(*nearest - to))) nearest = cloth.positions()[panel][k];
-        }
-        return nearest;
-    };
     for (std::size_t k = 0; k < mesh.panels[leaf].points.size(); ++k) {
-        if (mesh.panels[leaf].points[k].y < 0.5 || mesh.panels[leaf].points[k].y > 1.5) continue;
+        if (fromSeam[k] < 0.5 || fromSeam[k] > 1.5) continue;
         const Vec3 onLeaf = cloth.positions()[leaf][k];
-        const std::optional<Vec3> seam = nearestOf(leaf, onLeaf, -0.1, 0.1);
-        const std::optional<Vec3> onStand = seam ? nearestOf(stand, *seam, 1.5, 2.5) : std::nullopt;  // the stand is 3 cm high, its top the seam
-        if (!onStand || length(onLeaf - *seam) < 1e-6 || length(*onStand - *seam) < 1e-6) continue;
-        between += degrees(std::acos(std::clamp(dot(normalized(onLeaf - *seam), normalized(*onStand - *seam)), -1.0, 1.0)));
+        Vec3 seam = cloth.positions()[leaf][sewnToStand.front()];
+        for (const uint32_t sewn : sewnToStand)
+            if (length(cloth.positions()[leaf][sewn] - onLeaf) < length(seam - onLeaf)) seam = cloth.positions()[leaf][sewn];
+        std::optional<Vec3> onStand;  // the stand is 3 cm high, its top the seam
+        for (std::size_t s = 0; s < mesh.panels[stand].points.size(); ++s) {
+            const double y = mesh.panels[stand].points[s].y;
+            if (y >= 1.5 && y <= 2.5 && (!onStand || length(cloth.positions()[stand][s] - seam) < length(*onStand - seam))) onStand = cloth.positions()[stand][s];
+        }
+        if (!onStand || length(onLeaf - seam) < 1e-6 || length(*onStand - seam) < 1e-6) continue;
+        between += degrees(std::acos(std::clamp(dot(normalized(onLeaf - seam), normalized(*onStand - seam)), -1.0, 1.0)));
         ++beside;
     }
     REQUIRE(beside > 0);

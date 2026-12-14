@@ -149,10 +149,14 @@ What comes next is in the [roadmap](../ROADMAP.md).
   after a change of `neck_width`, `front_neck_drop` or `back_neck_drop`, type the new length (the seam eases
   in 2 cm or so). The stand's ends are sewn to each other at the centre front, where the shirt does not
   open: the collar cannot be worn open. The stand and the leaf start as rings round the sample's avatar's
-  neck. The leaf is turned down by its seam's fold but not pressed flat: at the seam it stands about 75
-  degrees from the stand, not the 10 its 170 degrees ask for, and at a side it can sink a little into the
-  shirt. A point longer than about 8 cm can curl up or tuck under, and the stand's ends can twist a little
-  where they meet. With particles finer than 1 cm the collar is crisper but does not always come to rest. Its sleeve caps are not measured from the armholes: with the sample's
+  neck. The leaf is turned down by its seam's fold and lies on the shoulders, but it is not pressed flat
+  onto the stand: at the seam it stands nearly 90 degrees from it, not the 10 its 170 degrees ask for. The
+  collar is sewn on in the same second as the rest of the shirt, which pulls at it from the front and the
+  back: with other numbers than the sample's (a lower stand, shorter or longer points, a wider neck, less
+  `collar_curve`) one side of the leaf can end rolled or with its point tucked under, in about one change
+  of a number in three. Pull the point out by hand, or simulate again. With more than about 5 cm of
+  `collar_curve` the leaf stands off the back of the neck. The stand's ends can twist a little where they
+  meet. With particles finer than 1 cm the collar is crisper but does not always come to rest. Its sleeve caps are not measured from the armholes: with the sample's
   numbers each cap is 1.5 cm longer than its two armholes, and after a change of `bust`, `armhole_depth`,
   `shoulder_width`, `shoulder_drop`, `bicep` or `cap_height` the two differ by another amount, which the
   seam eases in. The sleeve's hem is as wide as the cuff: it is not gathered or pleated into it, and the

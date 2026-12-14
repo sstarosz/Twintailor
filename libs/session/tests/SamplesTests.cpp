@@ -643,7 +643,7 @@ TEST_CASE("the fitted shirt sample has long sleeves: each cap is as long as its 
     EXPECT(std::ranges::all_of(shapes.seams, &SeamResult::sewn), "every seam is sewn still");
 }
 
-TEST_CASE("the fitted shirt sample has a collar: a stand as long as the collar is sewn round the whole neckline, a leaf as long is sewn to the stand's top and pressed down over it by the seam's fold, deeper at its points than at the back, the stand's two ends are sewn to each other at the centre front, and both are of finer cloth than the body")
+TEST_CASE("the fitted shirt sample has a collar: a stand as long as the collar is sewn round the whole neckline, a leaf as long is sewn to the stand's top and pressed down over it by the seam's fold, deeper at its points than at the back and curved so that its free edge is longer than its sewn one, the stand's two ends are sewn to each other at the centre front, and both are of finer cloth than the body")
 {
     Document doc = session::samples()[11].build();
     const std::vector<PanelId> panels = doc.panels();
@@ -668,20 +668,26 @@ TEST_CASE("the fitted shirt sample has a collar: a stand as long as the collar i
     const auto turned = std::ranges::find_if(shapes.seams, [&](const SeamResult& sewn) { return on(sewn.partsA, stand) && on(sewn.partsB, leaf); });
     REQUIRE(turned != shapes.seams.end());
     EXPECT_NEAR(turned->lengthA, 40.0, "the stand's top is 40 cm");
-    EXPECT_NEAR(turned->lengthB, 40.0, "and the leaf sewn to it is as long");
+    EXPECT((turned->lengthB > 40.5 && turned->lengthB < 42.0), "and the leaf's edge sewn to it, curved, is a little longer and eased in");
     EXPECT((doc.get(turned->seam).fold == 170.0), "that seam folds the cloth 170 degrees: the leaf is pressed down over the stand");
     const auto closed = std::ranges::find_if(shapes.seams, [&](const SeamResult& sewn) { return on(sewn.partsA, stand) && on(sewn.partsB, stand); });
     REQUIRE(closed != shapes.seams.end());
     EXPECT((closed->sewn() && std::abs(closed->lengthA - 3.0) < 1e-6 && std::abs(closed->lengthB - 3.0) < 1e-6), "the stand's two ends, each collar_stand long, are sewn to each other: the collar is closed at the centre front");
     EXPECT_NEAR(bounds(shapes[stand])->max.y - bounds(shapes[stand])->min.y, 3.0, "the stand is collar_stand high: 3 cm");
-    EXPECT_NEAR(bounds(shapes[leaf])->max.y - bounds(shapes[leaf])->min.y, 7.0, "the leaf is collar_point deep at its points: 7 cm");
-    EXPECT_NEAR(shapes[leaf].position(layer<AddPoint>(doc, leaf, 1).corner()).y, 4.5, "and collar_leaf deep at the back, its middle: 4.5 cm");
+    EXPECT_NEAR(shapes[leaf].position(layer<Rect>(doc, leaf, 0).topLeft()).y, 7.0, "the leaf is collar_point deep at its points: 7 cm");
+    EXPECT_NEAR(shapes[leaf].position(layer<AddPoint>(doc, leaf, 1).corner()).y, 8.5, "and collar_leaf deep at the back, its middle, above the sewn edge that bows collar_curve up there: 4.5 + 4 cm");
+    EXPECT_NEAR(bounds(shapes[leaf])->max.x - bounds(shapes[leaf])->min.x, 45.6, "its free edge reaches 0.7 of collar_curve past the sewn one at each end: 45.6 cm from point to point");
 
     setParameter(doc, "collar", 42_cm);
     setParameter(doc, "collar_point", 9_cm);
     shapes = evaluate(doc);
     REQUIRE(shapes.ok());
     EXPECT_NEAR(roundTheNeck(shapes)->lengthA, 42.0, "a longer collar lengthens the stand");
-    EXPECT_NEAR(bounds(shapes[leaf])->max.x - bounds(shapes[leaf])->min.x, 42.0, "and the leaf with it");
-    EXPECT_NEAR(bounds(shapes[leaf])->max.y - bounds(shapes[leaf])->min.y, 9.0, "and longer points are longer");
+    EXPECT_NEAR(bounds(shapes[leaf])->max.x - bounds(shapes[leaf])->min.x, 47.6, "and the leaf with it");
+    EXPECT_NEAR(shapes[leaf].position(layer<Rect>(doc, leaf, 0).topLeft()).y, 9.0, "and longer points are longer");
+
+    setParameter(doc, "collar_curve", 0_cm);
+    shapes = evaluate(doc);
+    REQUIRE(shapes.ok());
+    EXPECT_NEAR(bounds(shapes[leaf])->max.x - bounds(shapes[leaf])->min.x, 42.0, "with no curve the leaf is straight: as long as the stand from point to point");
 }
