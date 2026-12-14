@@ -417,6 +417,10 @@ What comes next is in the [roadmap](../ROADMAP.md).
 - A crease laid folded in 3D must run from one side of the panel to another and be straight. One that ends inside
   or is curved is held by the cloth alone, and a crease put on cloth that is draped already turns it only as
   far as the cloth lets it. A pleated panel (a Pleats layer) is not laid folded along its creases.
+- Folds pressed by creases come to rest when each fold is two particle distances wide or more. A narrower
+  fold can twitch: a knife pleat of 3 cm folds at 2 cm goes on moving at up to 12 cm/s. A smaller particle
+  distance on that panel lets it rest
+  ([decision 0101](decisions/0101-a-crease-alone-keeps-its-sides-apart.md)).
 - The cloth beyond a crease holds its shape as the cloth does: a long flap of soft cloth sags beyond a crease
   turned 90 degrees, as the cloth does anywhere. Nothing stiffens it yet (an interlining).
 - Which way a crease folds is by the panel's front and back, and a click on the table folds towards the front;

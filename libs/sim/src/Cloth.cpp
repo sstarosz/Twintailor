@@ -30,6 +30,27 @@ constexpr int subSteps = 30;
 constexpr int mostSubSteps = 960;
 constexpr double closedWithin = 0.2;        // cm: a stitch this short is closed
 
+// How far from a crease's line, in particle distances, particles on its two sides are left to the crease: it alone
+// keeps them apart, by its angle and the gap its layers need. Kept apart by their distance as well, the two pushed
+// the cloth to and fro for good, and a pleat pressed by creases never came to rest. So are two particles that each
+// lie on a crease turned the same way: the edges of two folds, which meet side by side as a knife pleat's fold
+// meets the next pleat's, and which a particle distance between them would push open. Folds turned the other way
+// (the two of one pleat) lie a layer apart and are kept apart as all other cloth.
+constexpr double besideACrease = 1.25;
+
+// Whether two places of a flat panel lie on the two sides of a crease, each within `reach` of its line.
+bool acrossACrease(const std::vector<CreaseLine>& creases, Vec2 one, Vec2 other, double reach) {
+    for (const CreaseLine& line : creases) {
+        const Vec2 along = line.end - line.start;
+        const double length2 = dot(along, along);
+        if (length2 < 1e-12) continue;
+        const double sideOne = cross(along, one - line.start), sideOther = cross(along, other - line.start);
+        if (sideOne * sideOther >= 0.0) continue;
+        if (distanceToSegment(one, line.start, line.end) <= reach && distanceToSegment(other, line.start, line.end) <= reach) return true;
+    }
+    return false;
+}
+
 // Whether each of a point's numbers is one.
 bool somewhere(const Vec3& point) { return std::isfinite(point.x) && std::isfinite(point.y) && std::isfinite(point.z); }
 
@@ -120,6 +141,7 @@ std::vector<RoundFold> roundFoldsOf(const PanelMesh& panel, const std::vector<ch
 
 Cloth::Cloth(const ClothMesh& mesh, const Placement& start, Behaviour behaviour) : behaviour_(behaviour) {
     firstOf_.assign(mesh.panels.size(), none);
+    creasesOf_.resize(mesh.panels.size());
     positions_.resize(mesh.panels.size());
     // Each side of a triangle that no other shares, by its two particles: from, to and the triangle's far corner.
     std::map<std::pair<uint32_t, uint32_t>, std::array<uint32_t, 3>> outline;
@@ -148,6 +170,13 @@ Cloth::Cloth(const ClothMesh& mesh, const Placement& start, Behaviour behaviour)
         panelOf_.insert(panelOf_.end(), panel.points.size(), static_cast<uint32_t>(p));
         flat_.insert(flat_.end(), panel.points.begin(), panel.points.end());
         positions_[p] = start[p];
+        creasesOf_[p] = {panel.creases, besideACrease * panel.particleDistance};
+        for (const Vec2 point : panel.points) {
+            char on = 0;
+            for (const CreaseLine& line : panel.creases)
+                if (distanceToSegment(point, line.start, line.end) < 1e-6) on = line.angle > 0.0 ? 1 : 2;
+            onACrease_.push_back(on);
+        }
 
         // A particle weighs a third of each triangle it is a corner of.
         std::vector<double> mass(panel.points.size(), 0.0);
@@ -1395,6 +1424,9 @@ void Cloth::findClosePairs(double fastestNow) {
                         if (panelOf_[i] == panelOf_[j]) {
                             const Vec2 flat = flat_[j] - flat_[i];
                             if (dot(flat, flat) < neighbours * neighbours) continue;
+                            if (onACrease_[i] && onACrease_[i] == onACrease_[j]) continue;
+                            const Creases& creases = creasesOf_[panelOf_[i]];
+                            if (!creases.lines.empty() && acrossACrease(creases.lines, flat_[i], flat_[j], creases.reach)) continue;
                         }
                         close_.push_back({i, j});
                     }

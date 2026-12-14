@@ -126,3 +126,4 @@ Write "reason not recorded" rather than guessing one.
 | 0098 | [Flat cloth is as hard to bend as its fabric](0098-flat-cloth-is-as-hard-to-bend-as-its-fabric.md) | 12 December 2026 |
 | 0099 | [A fold held less is round](0099-a-fold-held-less-is-round.md) | 13 December 2026 |
 | 0100 | [A seam sewn start to start folds towards its first side's front](0100-a-seam-sewn-start-to-start-folds-towards-its-first-side.md) | 13 December 2026 |
+| 0101 | [A crease alone keeps its two sides apart](0101-a-crease-alone-keeps-its-sides-apart.md) | 14 December 2026 (proposed) |

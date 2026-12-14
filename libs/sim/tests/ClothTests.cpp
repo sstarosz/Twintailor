@@ -406,6 +406,41 @@ TEST_CASE("a panel with knife pleats pressed by creases hangs with its pleats cl
     EXPECT((cloth.fastest() < 2.0), "and the cloth comes to rest");
 }
 
+TEST_CASE("knife pleats pressed by creases stay at rest at any particle distance: they do not twitch")
+{
+    // The panel of the test above, at 2, 1.5 and 1 cm (30, 40 and 60 sub-steps a step), each fold two particle
+    // distances wide. Particles beside a crease, and the edges of two folds that meet, were kept a particle distance
+    // apart as well as by the creases; the two pushed the cloth to and fro and it went at 3.5 to 7 cm/s for good.
+    for (const double distance : {2.0, 1.5, 1.0}) {
+        Document doc;
+        const PanelId panel = doc.add(Panel{.name = "skirt"});
+        const double scale = distance / 1.5;
+        const OpRef<Rect> rect = doc.add(panel, Rect{.width = Expr(24.0 * scale), .height = 20_cm});
+        const auto fold = [&](double at, double angle) {
+            const OpRef<LineBetween> line = doc.add(panel, LineBetween{.from = rect.bottomLeft(), .fromOffset = {Expr(at), 0_cm}, .to = rect.topLeft(), .toOffset = {Expr(at), 0_cm}});
+            doc.add(panel, Crease{.line = line.line(), .angle = angle});
+        };
+        fold(6.0 * scale, -180.0);
+        fold(9.0 * scale, 180.0);
+        fold(15.0 * scale, 180.0);
+        fold(18.0 * scale, -180.0);
+        doc.arrange(panel, Arrangement{.placed = true, .at = {0, 100, 0}});
+        const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = distance});
+        Cloth cloth(mesh, arranged(doc, mesh));
+        for (const uint32_t point : mesh.panels[0].along(rect.top())->points) cloth.pin(0, point);
+        run(cloth, Body{}, 4.0);
+        double fastest = 0.0;
+        while (cloth.time() < 6.0) {
+            cloth.step(Body{});
+            fastest = std::max(fastest, cloth.fastest());
+        }
+        std::printf("      creased pleats at %.1f cm, %d sub-steps, from 4 to 6 s: fastest %.2f cm/s, %zu triangles through each other\n", distance, cloth.substeps(), fastest,
+                    crossings(mesh, cloth.positions()));
+        EXPECT((fastest < 1.0), "from 4 to 6 s no particle goes faster than 1 cm/s");
+        EXPECT((crossings(mesh, cloth.positions()) == 0), "and no cloth goes through cloth");
+    }
+}
+
 //----------------------------------------------------------------------------
 // The cloth falling, hanging and resting.
 

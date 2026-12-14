@@ -369,6 +369,14 @@ private:
 
     // Cloth against cloth.
     double apart_ = 0.0;       // how far apart particles are kept
+    // Of each panel, its creases' lines in the flat pattern and how far from them a crease alone keeps its two
+    // sides apart: particles there are not kept apart by their distance too (besideACrease in Cloth.cpp).
+    struct Creases {
+        std::vector<CreaseLine> lines;
+        double reach = 0.0;
+    };
+    std::vector<Creases> creasesOf_;
+    std::vector<char> onACrease_;  // of each particle: 0, or 1 or 2 on a crease turned forwards or back, the edge of a fold
     double thickness_ = 0.0;   // how thick the cloth is (PanelMesh::thickness): its thickest panel's
     std::vector<Pair> close_;  // the pairs that could touch during this step
     // The search for them, kept from step to step: each particle's cell, the
