@@ -303,6 +303,46 @@ TEST_CASE("a seam that folds the cloth turns its two panels at the seam as a cre
     }
 }
 
+TEST_CASE("a seam's fold turns the cloth round nothing: two panels sewn with a fold, falling freely, do not start turning as a whole")
+{
+    // The two panels of the test above, folded 90 degrees at their seam, falling with nothing to hold them: only
+    // the cloth itself acts on itself, and what it does to itself cannot turn it as a whole.
+    Document doc;
+    const PanelId lower = doc.add(Panel{.name = "lower"});
+    const OpRef<Rect> held = doc.add(lower, Rect{.width = 30_cm, .height = 15_cm});
+    const PanelId upper = doc.add(Panel{.name = "upper"});
+    const OpRef<Rect> free = doc.add(upper, Rect{.width = 30_cm, .height = 15_cm});
+    Seam seam = Seam::between({lower, held.top()}, {upper, free.bottom()});
+    seam.fold = 90.0;
+    doc.add(seam);
+    doc.arrange(lower, Arrangement{.placed = true, .at = {0, 992.5, 0}});
+    doc.arrange(upper, Arrangement{.placed = true, .at = {0, 1007.5, 0}});
+    const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = 2_cm});
+    Cloth cloth(mesh, arranged(doc, mesh));
+    run(cloth, Body{}, 1.0);
+    const Placement before = cloth.positions();
+    cloth.step(Body{});
+    // How fast it turns as a whole, about its middle: the turn of all its particles together, each counted
+    // alike (their masses differ a little, so a little turn is left even in cloth that does not turn).
+    Vec3 middle{};
+    std::size_t count = 0;
+    for (const auto& panel : cloth.positions())
+        for (const Vec3& p : panel) middle = middle + p, ++count;
+    middle = middle * (1.0 / static_cast<double>(count));
+    Vec3 turning{};
+    double spread = 0.0;
+    for (std::size_t p = 0; p < cloth.positions().size(); ++p)
+        for (std::size_t i = 0; i < cloth.positions()[p].size(); ++i) {
+            const Vec3 from = cloth.positions()[p][i] - middle, speed = (cloth.positions()[p][i] - before[p][i]) * 60.0;
+            turning = turning + cross(from, speed);
+            spread += dot(from, from);
+        }
+    const double degreesASecond = length(turning) / spread * 180.0 / std::numbers::pi;
+    std::printf("      a folded seam falling freely: the cloth turns %.2f degrees a second\n", degreesASecond);
+    EXPECT((cloth.sound()), "every position is still a number");
+    EXPECT((degreesASecond < 3.0), "the cloth folds at its seam but does not turn as a whole");
+}
+
 TEST_CASE("a seam sewn start to start, whose two fronts face opposite ways, folds towards the front of its first side for a positive angle and towards its back for a negative one")
 {
     for (const double angle : {90.0, -90.0}) {
