@@ -560,6 +560,8 @@ constexpr double keptOff = 0.6;
 constexpr double keptFromLines = 1.0;
 // How many times the particles inside are smoothed, the triangles made again each time.
 constexpr int smoothings = 4;
+// How many rows of even triangles lie along each side of a crease's line.
+constexpr int rowsBesideFolds = 2;
 
 // The outline's and the creases' pieces, for how near a place is to them and whether it is inside.
 class Lines {
@@ -574,7 +576,7 @@ public:
                 rows_[row].push_back(static_cast<uint32_t>(i));
     }
     // The creases' pieces.
-    std::span<const std::pair<Vec2, Vec2>> creasePieces() const { return std::span(pieces_).subspan(outlinePieces_); }
+    std::span<const std::pair<Vec2, Vec2>> creasePieces() const { return std::span(pieces_); }
     // Whether a piece of the outline or of a crease's line is nearer the place than `reach`.
     bool within(Vec2 p, double reach) const {
         return cells_.anyNear(p, reach, [&](uint32_t i) { return distanceToSegment(p, pieces_[i].first, pieces_[i].second) < reach; });
@@ -641,22 +643,26 @@ std::size_t spreadInside(std::vector<Vec2>& points, const Lines& lines, double d
     std::ranges::sort(places, [](const Place& a, const Place& b) { return a.order < b.order; });
     Cells near(box, apart / std::numbers::sqrt2);
     for (std::size_t i = 0; i < points.size(); ++i) near.add(points[i], points[i], static_cast<uint32_t>(i));
-    // First a row along every crease's line: over each piece, on each side, the particle that makes it an
-    // even triangle, or half way to the next line where that is nearer, as between the folds of a pleat. The
-    // cloth folds there, and a fold leans as far as the corners beside it stand from the line: alike all
-    // along, the fold lies evenly.
+    // First rows along every crease's line, as even triangles: the cloth folds there, and a fold leans as far
+    // as the corners beside it stand from the line, so alike all along it lies evenly. Between two lines
+    // nearer than a few rows, as between the folds of a pleat, the rows share the space evenly.
     for (const auto& [a, b] : lines.creasePieces()) {
         const Vec2 along = b - a;
         const double size = length(along);
-        if (size < weld) continue;
+        if (size < off) continue;  // the short end of a line: its neighbours have rows over it
         const Vec2 middle = (a + b) * 0.5, out = Vec2{-along.y, along.x} * (1.0 / size);
         const double even = size * std::numbers::sqrt3 / 2.0;
         for (const double side : {1.0, -1.0}) {
-            const Vec2 at = middle + out * (side * std::min(even, lines.across(middle, out * side, 2.0 * even) / 2.0));
-            if (!lines.inside(at) || lines.within(at, off)) continue;
-            if (near.anyNear(at, fromLines, [&](uint32_t i) { return length(points[i] - at) < (i < onLines ? 0.9 * size : apart); })) continue;
-            near.add(at, at, static_cast<uint32_t>(points.size()));
-            points.push_back(at);
+            const double space = lines.across(middle, out * side, (2.0 * rowsBesideFolds + 1.0) * even);
+            const int slots = std::max(1, static_cast<int>(std::lround(space / even)));
+            const double row = space / slots;
+            for (int k = 1; k <= std::min(rowsBesideFolds, slots - 1); ++k) {
+                const Vec2 at = (k % 2 == 1 ? middle : a) + out * (side * row * k);
+                if (!lines.inside(at) || lines.within(at, off)) continue;
+                if (near.anyNear(at, fromLines, [&](uint32_t i) { return length(points[i] - at) < (i < onLines ? 0.9 * size : std::max(0.9 * row, off)); })) continue;
+                near.add(at, at, static_cast<uint32_t>(points.size()));
+                points.push_back(at);
+            }
         }
     }
     const std::size_t free = points.size();
