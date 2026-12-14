@@ -204,7 +204,7 @@ the shirt for 3, 6, 7, 8 and 9; the jacket for 10 and 11; the uniform for all.
 | Exact moves: a gizmo on the chosen corner, its place typed in cm | M | #204, #203 |
 | A right-click menu on edges, corners and panels | M | #239 |
 | An outline that would cross itself is refused | M | #190 |
-| Smaller things on the table: a whole ring's slit, a paste that follows the pointer, instances told from the background, names not hidden, Delete opens a shape's layer (**done**, #61), the shelf's tabs, lengths in the corner mode, room for parameter names | M | #255, #138, #142, #207, #61, #32, #276, #126 |
+| Smaller things on the table: a whole ring's slit (**done**, #255), a paste that follows the pointer, instances told from the background, names not hidden, Delete opens a shape's layer (**done**, #61), the shelf's tabs, lengths in the corner mode, room for parameter names | M | #255, #138, #142, #207, #61, #32, #276, #126 |
 | The window tests stop crashing as the program ends, and the Attribute Editor is tested with every section open | S | #165, #268, #36 |
 | The program's icon and version; repaint only what changed if the table is measured slow | S | #161, #58, #59 |
 

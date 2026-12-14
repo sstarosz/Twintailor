@@ -9491,3 +9491,47 @@ TEST_CASE("the edge chosen for a Set length from the list keeps its length", "[q
     REQUIRE(std::holds_alternative<SetLength>(w.doc().get(added)));
     EXPECT((asNumber(std::get<SetLength>(w.doc().get(added)).length) == 30.0 && w.width(plain) == 30.0), "it starts at the edge's own length");
 }
+
+TEST_CASE("a whole ring shows no slit and no corner at its ends; a half ring keeps both sides and four corners", "[qt]")
+{
+    Window w;
+    Document doc;
+    const PanelId whole = doc.add(Panel{.name = "whole"});
+    doc.add(whole, RingSector{.innerLength = 70_cm, .sweep = 360_deg, .depth = 20_cm});
+    const PanelId half = doc.add(Panel{.name = "half", .at = {100, 0}});
+    doc.add(half, RingSector{.innerLength = 70_cm, .sweep = 180_deg, .depth = 20_cm});
+    w.window.open(std::move(doc), "rings");
+    w.window.tick();
+    TableView* table = w.window.table();
+
+    // Whether the selected panel's outline colour is painted across the middle of this side.
+    const auto lined = [&](PanelId panel, const char* side) {
+        w.window.select(panel);
+        const Pattern& shape = w.window.session().editor().shapes()[panel];
+        const OpRef<RingSector> ring(w.doc().operations(panel).front());
+        const Edge& edge = shape.edge(std::string_view(side) == "start" ? ring.startSide() : ring.endSide());
+        const QPointF at = table->toScreen(midpoint(shape, edge) + w.doc().get(panel).at);
+        const QPointF runs = table->toScreen(shape.vertices[edge.end].position + w.doc().get(panel).at) -
+                             table->toScreen(shape.vertices[edge.start].position + w.doc().get(panel).at);
+        const QPointF across = QPointF(-runs.y(), runs.x()) / std::hypot(runs.x(), runs.y());
+        const QImage picture = table->grab().toImage();
+        for (int off = -3; off <= 3; ++off)
+            if (pixelAt(picture, at + across * off) == theme::selected) return true;
+        return false;
+    };
+    EXPECT((!lined(whole, "start") && !lined(whole, "end")), "a whole ring shows no line across it");
+    EXPECT((lined(half, "start") && lined(half, "end")), "a half ring keeps both sides");
+
+    w.window.shelf()->action(session::SelectionMode::Corner)->trigger();
+    const auto clickCorners = [&](PanelId panel) {
+        std::size_t taken = 0;
+        for (const Vertex& vertex : w.window.session().editor().shapes()[panel].vertices) {
+            w.window.select(panel);
+            click(table, table->toScreen(vertex.position + w.doc().get(panel).at));
+            taken += w.window.selectedCorners().size();
+        }
+        return taken;
+    };
+    EXPECT((clickCorners(whole) == 0), "no corner there");
+    EXPECT((clickCorners(half) == 4), "four corners");
+}
