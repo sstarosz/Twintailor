@@ -59,6 +59,22 @@ QToolButton* smallButton(Icon picture, QColor colour, const QString& tip, QWidge
     return button;
 }
 
+// A button whose words are cut with "…" where its place is too narrow for them.
+class ElidedButton : public QPushButton {
+public:
+    ElidedButton(const QString& words, QWidget* parent) : QPushButton(words, parent), words_(words) {}
+
+protected:
+    void resizeEvent(QResizeEvent* event) override {
+        QPushButton::resizeEvent(event);
+        const int beside = (icon().isNull() ? 0 : iconSize().width() + 4) + 8;  // the picture and the margins
+        setText(fontMetrics().elidedText(words_, Qt::ElideRight, width() - beside));
+    }
+
+private:
+    QString words_;
+};
+
 // A name before what it names, quieter than it.
 QLabel* quietLabel(const QString& words, QWidget* parent) {
     auto* label = new QLabel(words, parent);
@@ -349,7 +365,7 @@ Icon iconOf(const OpData& op) {
         else if constexpr (std::is_same_v<T, Mirror>) return Icon::Mirror;
         else if constexpr (std::is_same_v<T, AddPoint>) return Icon::Point;
         else if constexpr (std::is_same_v<T, Scale>) return Icon::Scale;
-        else if constexpr (std::is_same_v<T, SetLength> || std::is_same_v<T, SetLineLength>) return Icon::Lengths;  // an edge with its ends marked
+        else if constexpr (std::is_same_v<T, SetLength> || std::is_same_v<T, SetLineLength>) return Icon::SetLength;
         else if constexpr (std::is_same_v<T, Pleats>) return Icon::Pleats;
         else if constexpr (std::is_same_v<T, Crease>) return Icon::Crease;
         else if constexpr (std::is_same_v<T, Dart>) return Icon::Dart;
@@ -495,12 +511,15 @@ void AttributeEditor::rebuildLayers(const Document& doc, const Result& shapes) {
             eye->setEnabled(op != base);
             connect(eye, &QToolButton::clicked, this, [this, op, on] { emit layerSwitched(op, !on); });
             const QColor colour = !problem.isEmpty() ? theme::error : appliedLast(operation) ? theme::symmetry : on && !afterViewed ? theme::text : theme::quiet;
-            auto* name = new QPushButton(icon(iconOf(operation), colour), QString::fromUtf8(label(operation)), box);
+            auto* name = new ElidedButton(QString::fromUtf8(label(operation)), box);
+            name->setIcon(icon(iconOf(operation), colour));
             name->setObjectName("layerName");
             name->setFlat(true);
             name->setStyleSheet(QString("text-align: left; color: %1; %2").arg(colour.name(), on ? "" : "text-decoration: line-through;"));
             const QString how = "Click: close or open.  Alt+click: show the panel as it was at this step.  Drag: move the layer.";
-            name->setToolTip(problem.isEmpty() ? how : problem + "\n" + how);
+            // What is wrong first; then the whole name, which the button may be too narrow for.
+            const QString said = QString::fromUtf8(label(operation)) + "\n" + how;
+            name->setToolTip(problem.isEmpty() ? said : problem + "\n" + said);
             // The name gives way before the buttons beside it, so a narrow dock needs no scroll bar.
             name->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
             // Taken by its name and moved; the base shape and a mirror applied last stay where they are.
@@ -568,11 +587,11 @@ void AttributeEditor::rebuildLayers(const Document& doc, const Result& shapes) {
                         continue;
                     }
                     // An edge, corner or line: clicking it chooses another on the table.
-                    auto* what = new QPushButton(used, box);
+                    auto* what = new ElidedButton(used, box);
                     what->setFlat(true);
                     what->setCursor(Qt::PointingHandCursor);
                     what->setToolTip(used + "\nClick, then click another on the table");
-                    // A long name is cut off at the dock's edge (the tooltip has it all), not scrolled to.
+                    // A long name is cut with "…" at the dock's edge (the tooltip has it all), not scrolled to.
                     what->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
                     what->setStyleSheet(QString("text-align: left; color: %1; text-decoration: underline;").arg(theme::seam.name()));
                     const ReferenceId id = reference.id;

@@ -743,8 +743,9 @@ length. With no edge selected, Measure is the tape for the body (above).
   curve handle, or a panel (or the selected panels, by the panel or by the
   middle of the move gizmo) is dragged keeps it on the table's x or y,
   whichever the pointer moved furthest along first; a dashed line in that
-  axis's colour shows it. The other coordinate does not change at all. With
-  Ctrl as well, the free one is put on the grid.
+  axis's colour shows it, and the numbers beside the pointer end in "x only"
+  or "y only". The other coordinate does not change at all. With Ctrl as well,
+  the free one is put on the grid.
 - **Taking a drag back**: Escape while something is held, on the table or in
   3D (a panel, corners, a handle, a gizmo), puts it back where the drag began,
   and so does choosing a tool; the drag leaves no undo step. In 3D another

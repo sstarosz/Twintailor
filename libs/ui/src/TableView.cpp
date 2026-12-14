@@ -760,6 +760,11 @@ void TableView::dragTo(QPointF screen, bool snapping, bool oneAxis, bool release
         if (drag.along == session::Along::X) dy = 0.0;
         if (drag.along == session::Along::Y) dx = 0.0;
     };
+    // How far it has gone, and along which axis Shift holds it.
+    const auto moveSaid = [&](double dx, double dy) {
+        const QString held = drag.along == session::Along::X ? "  x only" : drag.along == session::Along::Y ? "  y only" : "";
+        return signedCm(dx) + ", " + signedCm(dy) + " cm" + held;
+    };
     switch (grab.kind) {
     case Grab::Kind::Box:  // only drawn; what it takes is chosen on release
         hovered_.reset();    // a box takes more than what was under the pointer
@@ -777,7 +782,7 @@ void TableView::dragTo(QPointF screen, bool snapping, bool oneAxis, bool release
             double dx = grab.handle == session::TableHandle::AlongY ? 0.0 : roundTo(target.x - grab.thingWasAt.x, snapping ? 1e-6 : 0.1);
             double dy = grab.handle == session::TableHandle::AlongX ? 0.0 : roundTo(target.y - grab.thingWasAt.y, snapping ? 1e-6 : 0.1);
             if (grab.handle == session::TableHandle::Middle) holdToAxis(dx, dy);  // the arrows are held to their axis already
-            readout_ = signedCm(dx) + ", " + signedCm(dy) + " cm";
+            readout_ = moveSaid(dx, dy);
             emit gestured(session::MovePanel{grab.panel, grab.thingWasAt + Vec2{dx, dy}, phase});
         } else if (held.mode == session::GizmoMode::Rotate) {
             double angle = drag.angleWas + session::turnBy(held, drag.pressedAt, at);
@@ -801,7 +806,7 @@ void TableView::dragTo(QPointF screen, bool snapping, bool oneAxis, bool release
         double dx = roundTo(target.x - grab.thingWasAt.x, snapping ? 1e-6 : 0.1);
         double dy = roundTo(target.y - grab.thingWasAt.y, snapping ? 1e-6 : 0.1);
         holdToAxis(dx, dy);
-        readout_ = signedCm(dx) + ", " + signedCm(dy) + " cm";
+        readout_ = moveSaid(dx, dy);
         if (grab.kind == Grab::Kind::Panel) emit gestured(session::MovePanel{grab.panel, grab.thingWasAt + Vec2{dx, dy}, phase});
         if (grab.kind == Grab::Kind::Corner) emit gestured(session::MoveCorner{grab.panel, grab.corner, {dx, dy}, phase, drag.along});
         if (grab.kind == Grab::Kind::Handle) emit gestured(session::MoveHandle{grab.panel, grab.edge, grab.endHandle, {dx, dy}, phase});

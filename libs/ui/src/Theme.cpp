@@ -37,10 +37,18 @@ void apply(QApplication& app) {
         QLineEdit[refused="true"] { border-color: %6; }
         QPushButton#sectionHeader { text-align: left; background: #26282c; border: 0; border-top: 1px solid #1a1b1e; padding: 4px 8px; font-weight: 600; }
         QStatusBar { background: #121315; }
+        QToolButton:hover, QPushButton:hover { background: %7; border: 1px solid %4; border-radius: 4px; }
+        QPushButton#sectionHeader:hover { background: %7; }
     )")
-                          .arg(header.name(), selectedFill.name(), selected.name(), edge.name(), formula.name(), error.name()));
+                          .arg(header.name(), selectedFill.name(), selected.name(), edge.name(), formula.name(), error.name(), hovered.name()));
 }
 
 QString textColour(const QColor& colour) { return QString("color: %1").arg(colour.name()); }
+
+QString cardButtonHover(const QString& card, const QString& apply) {
+    return QString("%1 QToolButton:hover { background: %3; border-color: %4; }"
+                   "%1 QToolButton:checked:hover, %1 QToolButton%2:hover { background: %5; border-color: %6; }")
+        .arg(card, apply, hovered.name(), quiet.name(), chosenHovered.name(), selectedText.name());
+}
 
 } // namespace twintailor::ui::theme

@@ -32,7 +32,8 @@ CreaseCard::CreaseCard(QWidget* parent) : QFrame(parent) {
         "#creaseCard QToolButton:disabled { color: %3; border-color: %2; background: %1; }"
         "#creaseProblem { color: %8; background: %1; border-radius: 4px; padding: 3px 8px; }")
                       .arg(theme::panel.name(), theme::cardEdgeOpen.name(), theme::quiet.name(), theme::field.name(), theme::text.name(), theme::selected.name(),
-                           theme::chosenFill.name(), theme::error.name()));
+                           theme::chosenFill.name(), theme::error.name()) +
+                  theme::cardButtonHover("#creaseCard", "#creaseApply"));
 
     auto* column = new QVBoxLayout(this);
     column->setContentsMargins(0, 0, 0, 0);

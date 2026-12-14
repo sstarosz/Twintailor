@@ -9070,3 +9070,113 @@ TEST_CASE("the table draws a pleat's two folds: the one that shows, and the inne
     const int face = lightAt(lines.fold[0] + (lines.fold[0] - lines.inner[0]) * 0.5 + down);
     EXPECT((goesBack < comesForward && comesForward < face), "the cloth that goes back under the face is darkest, the cloth that comes forward again less dark, the face lightest");
 }
+
+TEST_CASE("while Shift holds a corner to an axis, the readout beside the pointer names it (#202)", "[qt]")
+{
+    Table w;
+    const PanelId plain = w.panel("plain");
+    w.window.select(plain);
+    const QPointF from = w.table()->toScreen(w.corner(plain, 1, 1));
+    const auto readWhileDragging = [&](double xCm, double yCm, Qt::KeyboardModifiers keys) {
+        const QPointF to = by(from, w.table(), xCm, yCm);
+        send(w.table(), QEvent::MouseButtonPress, from, Qt::LeftButton, Qt::LeftButton, keys);
+        send(w.table(), QEvent::MouseMove, to, Qt::NoButton, Qt::LeftButton, keys);
+        const QString read = w.table()->readout();
+        send(w.table(), QEvent::MouseButtonRelease, to, Qt::LeftButton, Qt::NoButton, keys);
+        w.window.shelf()->undo()->trigger();
+        return read;
+    };
+    const QString along = readWhileDragging(6, 2.5, Qt::ShiftModifier), up = readWhileDragging(1.5, 5, Qt::ShiftModifier), freely = readWhileDragging(6, 2.5, {});
+    EXPECT((along.endsWith("x only")), "held to x, the readout says so");
+    EXPECT((up.endsWith("y only")), "held to y, the readout says so");
+    EXPECT((freely.endsWith("cm")), "with no Shift it says how far and no more");
+    EXPECT((w.table()->readout().isEmpty()), "and nothing when nothing is dragged");
+}
+
+TEST_CASE("every kind of button is lit under the pointer (#135)", "[qt]")
+{
+    Table w;
+    const PanelId plain = w.panel("plain");
+    w.window.select(plain);
+    // A second layer, open: it has a button to remove it and one that names its corner.
+    const QPointF corner = w.table()->toScreen(w.corner(plain, 1, 1));
+    drag(w.table(), corner, by(corner, w.table(), 5, 0));
+    AttributeEditor& editor = *w.window.attributes();
+    editor.openLayer(w.doc().operations(plain).back());
+    QApplication::processEvents();
+    QFrame* layer = editor.findChild<QFrame*>(QString("layer%1").arg(w.doc().operations(plain).back().value));
+    REQUIRE(layer != nullptr);
+
+    // As with the pointer on a button and off it: a push button asks for the pointer to have moved over it.
+    const auto lit = [](QWidget* button) {
+        REQUIRE(button != nullptr);
+        REQUIRE(button->isEnabled());
+        const QImage away = button->grab().toImage();
+        button->setAttribute(Qt::WA_UnderMouse, true);
+        send(button, QEvent::MouseMove, button->rect().center(), Qt::NoButton, Qt::NoButton, {});
+        const QImage under = button->grab().toImage();
+        button->setAttribute(Qt::WA_UnderMouse, false);
+        return away != under;
+    };
+    QPushButton* reference = nullptr;
+    for (QPushButton* button : layer->findChildren<QPushButton*>())
+        if (button->objectName() != "layerName") reference = button;
+    EXPECT((lit(w.window.shelf()->toolbox()->widgetForAction(w.window.shelf()->action(Tool::Move)))), "a tool's button");
+    EXPECT((lit(editor.findChild<QPushButton*>("sectionHeader"))), "a section's header");
+    EXPECT((lit(layer->findChild<QPushButton*>("layerName"))), "a layer's name");
+    EXPECT((lit(reference)), "the name of a layer's corner");
+    EXPECT((lit(layer->findChild<QToolButton*>("remove"))), "a layer's small button");
+
+    const Vec2 left = w.corner(plain, -1, -1), right = w.corner(plain, 1, -1);
+    send(w.table(), QEvent::MouseButtonDblClick, w.table()->toScreen({(left.x + right.x) / 2, (left.y + right.y) / 2}), Qt::LeftButton, Qt::LeftButton, {});
+    REQUIRE(w.table()->lengthCard() != nullptr);
+    QToolButton* onACard = nullptr;
+    for (QToolButton* button : w.table()->lengthCard()->findChildren<QToolButton*>())
+        if (button->isVisible() && button->isEnabled()) onACard = button;
+    EXPECT((lit(onACard)), "a button of a card on the table");
+}
+
+TEST_CASE("a name too long for its place in a layer is cut with an ellipsis and whole in its tooltip (#35)", "[qt]")
+{
+    Table w;
+    const PanelId plain = w.panel("plain");
+    w.window.select(plain);
+    const QPointF corner = w.table()->toScreen(w.corner(plain, 1, 1));
+    drag(w.table(), corner, by(corner, w.table(), 5, 0));
+    AttributeEditor& editor = *w.window.attributes();
+    editor.openLayer(w.doc().operations(plain).back());
+    QApplication::processEvents();
+    QFrame* layer = editor.findChild<QFrame*>(QString("layer%1").arg(w.doc().operations(plain).back().value));
+    REQUIRE(layer != nullptr);
+
+    const QString ellipsis{QChar(0x2026)};
+    for (QPushButton* button : layer->findChildren<QPushButton*>()) {
+        const QString whole = button->toolTip().section('\n', 0, 0);
+        button->resize(90, button->height());
+        const QString shown = button->text();
+        INFO(whole.toStdString() << " is shown as " << shown.toStdString());
+        EXPECT((shown.endsWith(ellipsis) && whole.startsWith(shown.chopped(1))), "cut, it shows its start and an ellipsis");
+        EXPECT((button->toolTip().startsWith(whole)), "and the tooltip has all of it");
+        button->resize(600, button->height());
+        EXPECT((button->text() == whole), "with room again it is whole again");
+    }
+}
+
+TEST_CASE("the Set length layer has an icon of its own, not the Length tool's (#196)", "[qt]")
+{
+    Table w;
+    const PanelId plain = w.panel("plain");
+    w.window.select(plain);
+    const QPointF corner = w.table()->toScreen(w.corner(plain, 1, 1));
+    drag(w.table(), corner, by(corner, w.table(), -5, 0));
+    const Vec2 left = w.corner(plain, -1, 1), right = w.corner(plain, 1, 1);
+    send(w.table(), QEvent::MouseButtonDblClick, w.table()->toScreen({(left.x + right.x) / 2, (left.y + right.y) / 2}), Qt::LeftButton, Qt::LeftButton, {});
+    REQUIRE(std::holds_alternative<SetLength>(w.doc().get(w.doc().operations(plain).back())));
+    QApplication::processEvents();
+
+    const QFrame* layer = w.window.attributes()->findChild<QFrame*>(QString("layer%1").arg(w.doc().operations(plain).back().value));
+    REQUIRE(layer != nullptr);
+    // The shape alone: the colour of a picture says other things.
+    const auto shapeOf = [](const QIcon& which) { return which.pixmap(32, 32).toImage().convertToFormat(QImage::Format_Alpha8); };
+    EXPECT((shapeOf(layer->findChild<QPushButton*>("layerName")->icon()) != shapeOf(w.window.shelf()->action(Tool::Length)->icon())), "two pictures for two things");
+}

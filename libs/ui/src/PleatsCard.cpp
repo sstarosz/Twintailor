@@ -37,7 +37,8 @@ PleatsCard::PleatsCard(QWidget* parent) : QFrame(parent) {
         "#pleatsCard QToolButton:disabled { color: %3; border-color: %2; background: %1; }"
         "#pleatsProblem { color: %8; background: %1; border-radius: 4px; padding: 3px 8px; }")
                       .arg(theme::panel.name(), theme::cardEdgeOpen.name(), theme::quiet.name(), theme::field.name(), theme::text.name(), theme::selected.name(),
-                           theme::chosenFill.name(), theme::error.name(), theme::formula.name()));
+                           theme::chosenFill.name(), theme::error.name(), theme::formula.name()) +
+                  theme::cardButtonHover("#pleatsCard", "#pleatsApply"));
 
     auto* column = new QVBoxLayout(this);
     column->setContentsMargins(0, 0, 0, 0);
