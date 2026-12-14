@@ -369,10 +369,10 @@ length. With no edge selected, Measure is the tape for the body (above).
   line: a fold towards the front is drawn dashed and one
   towards the back dash and dot, as on a pattern, with its angle by it. The card and the line's Crease layer in
   the Attribute Editor have the numbers, which can be formulas: **Angle**, from -180 to 180 degrees (180 folds the cloth flat
-  onto itself, 90 is a right angle, 160 a lapel turned back, 0 no fold), **Hold**, from 0 to 1 (1 keeps the
+  onto itself, 90 is a right angle, 160 a lapel turned back, 0 no fold), **Hold**, from 0 to 100 % (100 % keeps the
   fold against the cloth's weight and the body and presses it sharp; less lets the cloth give and makes the
-  fold round, a loop with a radius of 5 times the fabric's thickness times what is missing to 1, so 0.8 cm
-  for 4 mm cloth held 0.6; 0 makes no crease), and **Opens**,
+  fold round, a loop with a radius of 5 times the fabric's thickness times what is missing to 100 %, so 0.8 cm
+  for 4 mm cloth held 60 %; 0 % makes no crease), and **Opens**,
   how many degrees less the cloth turns at the line's lower end than at its upper end, evenly between (a level
   line's left end counts as the upper; a negative number turns it further at the lower end). A crease that
   opens has its angle on the table by both ends. A crease
@@ -394,9 +394,10 @@ length. With no edge selected, Measure is the tape for the body (above).
   an edit that would break something is refused and says why. A name too long
   for the Parameters dock shows its start, and whole in its tooltip. The button
   beside a parameter duplicates it (`neck_depth_copy`, with the same value or
-  formula). Right-click a field that holds a formula and choose **Keep the
-  value** to leave the number it comes to now; Bake does that to every field.
-  A layer's number pulled sideways stops at its limit.
+  formula). Right-click a field that holds a formula and choose **Formula to
+  number** to leave the number it comes to now; **Formulas to numbers** on the shelf
+  does that to every field of the selected panel. A number pulled sideways in a layer
+  or on a seam's card stops at its limit.
 - **Timeline**: every step of a panel can be changed, switched off, or looked
   back at. A layer switched off or on stays where it is on screen, to compare
   by clicking its eye again and again.
@@ -486,7 +487,7 @@ length. With no edge selected, Measure is the tape for the body (above).
   crease, over the seam's blue in the creases' green: dashes for a fold towards the front, dashes and dots
   for one towards the back, with the angle by it. Under it on the card are **opens** and **hold**, as a
   Crease has them: opens is how many degrees less the cloth is turned at the seam's lower end than at its
-  upper end, and hold how firmly the fold is kept, from 0 to 1. A fold of -180° that opens 180° is folded
+  upper end, and hold how firmly the fold is kept, from 0 to 100 %. A fold of -180° that opens 180° is folded
   right back at the waist and not at all at the hem, as a pleat that opens is: use it on the side seams of
   a pleated skirt whose pleats open, so that the seam hangs as one of the folds. Where the fold has opened
   to nothing the cloth goes round at the seam as it does inside a panel.

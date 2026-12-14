@@ -3074,7 +3074,7 @@ TEST_CASE("a layer's number pulled past its limit reads the limit, with no probl
     EXPECT((!hold->refused() && !w.window.helpLine().contains("Not changed")), "and nothing is said to be wrong");
 }
 
-TEST_CASE("Keep the value takes a formula out of a field, and Ctrl+Z gives it back (#343)", "[qt]")
+TEST_CASE("Formula to number takes a formula out of a field, and Ctrl+Z gives it back (#343)", "[qt]")
 {
     Window w;
     Document doc;
@@ -3085,23 +3085,23 @@ TEST_CASE("Keep the value takes a formula out of a field, and Ctrl+Z gives it ba
     w.window.select(band);
     w.window.attributes()->openLayer(rect);
     settle(w);
-    const auto keepOn = [&](ValueField* field) {
+    const auto plainOn = [&](ValueField* field) {
         QContextMenuEvent asked(QContextMenuEvent::Mouse, QPoint(10, 5), field->mapToGlobal(QPoint(10, 5)));
         QApplication::sendEvent(field, &asked);
         QWidget* menu = QApplication::activePopupWidget();
         REQUIRE(menu != nullptr);
-        QAction* keep = menu->findChild<QAction*>("keepValue");
-        if (keep) keep->trigger();
+        QAction* plain = menu->findChild<QAction*>("formulaToNumber");
+        if (plain) plain->trigger();
         menu->close();
         settle(w);
-        return keep != nullptr;
+        return plain != nullptr;
     };
     const auto width = [&] { return asNumber(fields(w.doc().get(rect))[0].value); };
 
-    REQUIRE(keepOn(w.window.attributes()->field(rect, FieldId{0})));
+    REQUIRE(plainOn(w.window.attributes()->field(rect, FieldId{0})));
     EXPECT((width() == 7.0), "the field has the number the formula had");
     EXPECT((asNumber(w.doc().get(neck).value) == 14.0), "and the parameter is left alone");
-    EXPECT((!keepOn(w.window.attributes()->field(rect, FieldId{0}))), "a number has no formula to take out");
+    EXPECT((!plainOn(w.window.attributes()->field(rect, FieldId{0}))), "a number has no formula to take out");
     w.window.shelf()->undo()->trigger();
     EXPECT((!width().has_value()), "undo gives the formula back");
 }
@@ -5863,6 +5863,7 @@ TEST_CASE("a number typed in a layer is taken before a click on another layer's 
     EXPECT((w.doc().enabled(armhole) && width() == 33.0), "the width was taken first: one undo switches the layer on and leaves it");
 
     startTyping(w, w.window.attributes()->field(rect, FieldId{0}), "34");
+    settle(w);  // the rows the undo made again are laid out over a few events
     clickOn(buttonOfLayer(w, armhole, "remove"));
     EXPECT((!w.doc().contains(armhole) && width() == 34.0), "the width is taken and the layer removed");
     w.window.shelf()->undo()->trigger();
@@ -6819,23 +6820,47 @@ TEST_CASE("how far a seam's fold opens and how firmly it holds are typed on its 
         REQUIRE((found && found->isVisible()));
         return found;
     };
-    EXPECT((field("seamOpens")->text() == "0°" && field("seamHold")->text() == "1"), "a seam's fold opens nothing and holds firmly until asked");
+    EXPECT((field("seamOpens")->text() == "0°" && field("seamHold")->text() == "100 %"), "a seam's fold opens nothing and holds firmly until asked");
     type(field("seamFold"), "180");
     w.window.tick();
     type(field("seamOpens"), "180");
     w.window.tick();
-    type(field("seamHold"), "0.5");
+    type(field("seamHold"), "50");
     w.window.tick();
     const Seam& seam = w.doc().get(w.second);
     EXPECT((seam.fold == 180.0 && seam.opens == 180.0 && seam.hold == 0.5), "each number typed is the seam's, and the others stay");
-    EXPECT((field("seamOpens")->text() == "180°" && field("seamHold")->text() == "0.5"), "and the card shows them");
+    EXPECT((field("seamOpens")->text() == "180°" && field("seamHold")->text() == "50 %"), "and the card shows them");
     double most = 0.0, least = 180.0;
     for (const sim::Stitch& stitch : w.window.session().mesh()->stitches)
         if (stitch.seam == w.second) most = std::max(most, stitch.fold), least = std::min(least, stitch.fold);
     EXPECT((most == 180.0 && least == 0.0), "its stitches fold right back at one end of the seam and nothing at the other");
-    type(field("seamHold"), "2");
+    type(field("seamHold"), "200");
     w.window.tick();
-    EXPECT((w.doc().get(w.second).hold == 0.5), "a hold past 1 is refused: the seam holds as it did");
+    EXPECT((w.doc().get(w.second).hold == 0.5), "a hold past 100 % is refused: the seam holds as it did");
+}
+
+TEST_CASE("a seam's numbers are pulled sideways as a layer's are, each one undo step, and stop at their limits", "[qt]")
+{
+    SewnRow w;
+    w.window.select(w.middle);
+    const auto pulled = [&](const char* name, double by) {
+        QWidget* card = w.card(w.second);
+        REQUIRE(card != nullptr);
+        auto* field = card->findChild<ValueField*>(name);
+        REQUIRE((field && field->isVisible()));
+        dragField(*field, by);
+        w.window.tick();
+        return w.doc().get(w.second);
+    };
+    EXPECT((std::abs(pulled("seamFold", 100.0).fold - 20.0) < 1e-9), "a pull to the right turns the fold further, 0.2 degrees a pixel");
+    EXPECT((pulled("seamFold", 2000.0).fold == 180.0), "past a half turn it stops at it");
+    EXPECT((std::abs(pulled("seamOpens", 100.0).opens - 20.0) < 1e-9), "how far it opens is pulled too");
+    EXPECT((std::abs(pulled("seamHold", -100.0).hold - 0.9) < 1e-9), "and how firmly it holds, a tenth of a percent a pixel");
+    EXPECT((pulled("seamHold", -2000.0).hold == 0.0), "stopping at nothing");
+    EXPECT((!w.window.helpLine().contains("Not changed")), "and nothing is said to be wrong");
+    w.window.shelf()->undo()->trigger();
+    w.window.tick();
+    EXPECT((std::abs(w.doc().get(w.second).hold - 0.9) < 1e-9 && std::abs(w.doc().get(w.second).opens - 20.0) < 1e-9), "one undo takes back one pull");
 }
 
 // #253

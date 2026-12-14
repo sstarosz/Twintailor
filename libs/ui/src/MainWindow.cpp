@@ -979,7 +979,10 @@ void MainWindow::connectParts() {
         foldTyped(seam, text, Unit::Angle, &session::FoldSeam::opens, "How far a seam's fold opens is a number of degrees: type one from -180 to 180.");
     });
     connect(attributes_, &AttributeEditor::seamHoldTyped, this, [foldTyped](SeamId seam, const QString& text) {
-        foldTyped(seam, text, Unit::None, &session::FoldSeam::hold, "How firmly a seam holds its fold is a number: type one from 0 to 1.");
+        foldTyped(seam, text, Unit::Fraction, &session::FoldSeam::hold, "How firmly a seam holds its fold is a share: type one from 0 to 100 %.");
+    });
+    connect(attributes_, &AttributeEditor::seamDragged, this, [this](const session::FoldSeam& fold, session::DragPhase phase) {
+        if (session_.document().contains(fold.seam)) dragField(phase, fold);
     });
     connect(attributes_, &AttributeEditor::seamSwitched, this, [this](SeamId seam, bool on) {
         if (session_.document().contains(seam)) answer(session_.run(session::SwitchSeam{seam, on}));
@@ -1180,7 +1183,7 @@ void MainWindow::connectParts() {
             say(QString::fromStdString(baked.error()));
             return;
         }
-        say(QString("Baked %1 formula%2 into numbers.").arg(baked->replaced).arg(baked->replaced == 1 ? "" : "s"));
+        say(QString("Turned %1 formula%2 into numbers.").arg(baked->replaced).arg(baked->replaced == 1 ? "" : "s"));
         refresh();
     });
     connect(shelf_, &Shelf::placeFromTableRequested, this, [this] {

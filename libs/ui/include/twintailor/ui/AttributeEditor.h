@@ -22,6 +22,7 @@
 
 #include "twintailor/core/Document.h"
 #include "twintailor/session/Offers.h"
+#include "twintailor/session/SeamCommands.h"
 #include "twintailor/session/SettingCommands.h"
 #include "twintailor/sim/Cloth.h"
 
@@ -152,6 +153,7 @@ signals:
     void seamFoldTyped(twintailor::SeamId seam, const QString& text);  // how far a seam folds the cloth, as typed on its card
     void seamOpensTyped(twintailor::SeamId seam, const QString& text);  // how much less at its lower end
     void seamHoldTyped(twintailor::SeamId seam, const QString& text);  // how firmly it keeps its fold
+    void seamDragged(const twintailor::session::FoldSeam& fold, twintailor::session::DragPhase phase);  // one of the three pulled
     // The pointer is on a seam's card, or (empty) has left it.
     void seamHovered(std::optional<twintailor::SeamId> seam);
     // An operation chosen from the "+ Add operation" list.
@@ -216,8 +218,6 @@ private:
         ValueField* fold = nullptr;
         ValueField* opens = nullptr;
         ValueField* hold = nullptr;
-        // As the seam has them: a field is set when its number changes, not while it is typed in.
-        QString folds, opened, held;
         QString gathered;         // the state's words while the seam is not left open
         QString about;            // the tooltip then: why it is broken, and which edges it sews
         QString open;             // why it is left open and what to do; empty while it is not

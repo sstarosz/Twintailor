@@ -69,7 +69,7 @@ CreaseCard::CreaseCard(QWidget* parent) : QFrame(parent) {
                     "Press on the number and pull sideways to change it. Shift: faster · Alt: finer",
                     Unit::Angle);
     hold_ = number(numbers, "creaseHold", "hold",
-                   "How firmly the crease keeps its angle.\n1: against the cloth's weight and the body. 0: not at all.\n"
+                   "How firmly the crease keeps its angle.\n100 %: against the cloth's weight and the body. 0 %: not at all.\n"
                    "Press on the number and pull sideways to change it. Shift: faster · Alt: finer",
                    Unit::Fraction);
     opens_ = number(numbers, "creaseOpens", "opens",

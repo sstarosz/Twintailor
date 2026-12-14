@@ -61,7 +61,8 @@ struct SwitchSeam {
 
 // How a seam folds the cloth, each number that is given: how far (Seam::fold), in degrees, 180 right back
 // towards the front, -180 towards the back, 0 not at all; how many degrees less at its lower end
-// (Seam::opens); and how firmly (Seam::hold), from 0 to 1. Refused past a half turn, or past 0 and 1.
+// (Seam::opens); and how firmly (Seam::hold), from 0 to 1. Refused past a half turn, or past 0 and 1; a
+// number that was pulled stops at the limit instead.
 struct FoldSeam {
     static constexpr std::string_view logName = "FoldSeam";
 
@@ -69,6 +70,7 @@ struct FoldSeam {
     std::optional<double> degrees{};
     std::optional<double> opens{};
     std::optional<double> hold{};
+    bool pulled = false;  // as SetField::pulled
 
     using Done = Nothing;
     static constexpr ChangeRules rules() { return {}; }

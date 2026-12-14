@@ -5,7 +5,7 @@
 // Alt: finer); a click opens it for typing, as does any click on a formula.
 // Enter takes what was typed and Escape puts the value back; both close the
 // field, so the next press drags again. The menu of a field that shows a
-// formula offers "Keep the value": the number the formula has now is typed.
+// formula offers "Formula to number": the number the formula has now is typed.
 // What is typed is reported as text: whoever owns the document reads it
 // (parseValue) and says if it was not taken. A drag is reported as numbers,
 // in the field's unit, from its beginning to its end.

@@ -238,16 +238,16 @@ void ValueField::contextMenuEvent(QContextMenuEvent* event) {
     QMenu* menu = createStandardContextMenu();
     menu->setAttribute(Qt::WA_DeleteOnClose);
     if (worked_) {
-        auto* keep = new QAction("Keep the value", menu);
-        keep->setObjectName("keepValue");
-        connect(keep, &QAction::triggered, this, [this, value = *worked_] {
+        auto* plain = new QAction("Formula to number", menu);
+        plain->setObjectName("formulaToNumber");
+        connect(plain, &QAction::triggered, this, [this, value = *worked_] {
             setText(shown_);  // nothing typed before is left to be taken as the field closes
             setModified(false);
             // Typed with all its digits, so that the shape stays as it is.
             emit typed(QString::number(unit_ == Unit::Fraction ? value * 100.0 : value, 'f', 10));
         });
         QAction* first = menu->actions().value(0);
-        menu->insertAction(first, keep);
+        menu->insertAction(first, plain);
         menu->insertSeparator(first);
     }
     menu->popup(event->globalPos());

@@ -137,7 +137,7 @@ TEST_CASE("baking a panel replaces its formulas by numbers and says how many; wi
     EXPECT((baked->replaced == 2 && asNumber(editor.document().get(rect).height) == 10.0), "both are numbers");
     const std::uint64_t version = editor.version();
     const auto again = editor.run(BakePanel{panel});
-    EXPECT((!again && again.error().find("Nothing to bake") == 0 && editor.version() == version), "nothing left to bake");
+    EXPECT((!again && again.error().find("Nothing to change") == 0 && editor.version() == version), "nothing left to bake");
 }
 
 // #134
