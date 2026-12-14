@@ -1,6 +1,7 @@
 // The Qt window, used through its own widgets the way a person would, without
 // a screen (QT_QPA_PLATFORM=offscreen): what the document became is checked.
 
+#include <QAbstractButton>
 #include <QAction>
 #include <algorithm>
 #include <QApplication>
@@ -9069,4 +9070,261 @@ TEST_CASE("the table draws a pleat's two folds: the one that shows, and the inne
     const int goesBack = lightAt((lines.fold[0] + lines.inner[0]) * 0.5 + down), comesForward = lightAt((lines.inner[0] + lines.laidOn[0]) * 0.5 + down);
     const int face = lightAt(lines.fold[0] + (lines.fold[0] - lines.inner[0]) * 0.5 + down);
     EXPECT((goesBack < comesForward && comesForward < face), "the cloth that goes back under the face is darkest, the cloth that comes forward again less dark, the face lightest");
+}
+
+TEST_CASE("while Shift holds a corner to an axis, the readout beside the pointer names it (#202)", "[qt]")
+{
+    Table w;
+    const PanelId plain = w.panel("plain");
+    w.window.select(plain);
+    const QPointF from = w.table()->toScreen(w.corner(plain, 1, 1));
+    const auto readWhileDragging = [&](double xCm, double yCm, Qt::KeyboardModifiers keys) {
+        const QPointF to = by(from, w.table(), xCm, yCm);
+        send(w.table(), QEvent::MouseButtonPress, from, Qt::LeftButton, Qt::LeftButton, keys);
+        send(w.table(), QEvent::MouseMove, to, Qt::NoButton, Qt::LeftButton, keys);
+        const QString read = w.table()->readout();
+        send(w.table(), QEvent::MouseButtonRelease, to, Qt::LeftButton, Qt::NoButton, keys);
+        w.window.shelf()->undo()->trigger();
+        return read;
+    };
+    const QString along = readWhileDragging(6, 2.5, Qt::ShiftModifier), up = readWhileDragging(1.5, 5, Qt::ShiftModifier), freely = readWhileDragging(6, 2.5, {});
+    EXPECT((along.endsWith("x only")), "held to x, the readout says so");
+    EXPECT((up.endsWith("y only")), "held to y, the readout says so");
+    EXPECT((freely.endsWith("cm")), "with no Shift it says how far and no more");
+    EXPECT((w.table()->readout().isEmpty()), "and nothing when nothing is dragged");
+}
+
+TEST_CASE("every kind of button is lit under the pointer (#135)", "[qt]")
+{
+    Table w;
+    const PanelId plain = w.panel("plain");
+    w.window.select(plain);
+    // A second layer, open: it has a button to remove it and one that names its corner.
+    const QPointF corner = w.table()->toScreen(w.corner(plain, 1, 1));
+    drag(w.table(), corner, by(corner, w.table(), 5, 0));
+    AttributeEditor& editor = *w.window.attributes();
+    editor.openLayer(w.doc().operations(plain).back());
+    QApplication::processEvents();
+    QFrame* layer = editor.findChild<QFrame*>(QString("layer%1").arg(w.doc().operations(plain).back().value));
+    REQUIRE(layer != nullptr);
+
+    // As with the pointer on a button and off it: a push button asks for the pointer to have moved over it.
+    const auto lit = [](QWidget* button) {
+        REQUIRE(button != nullptr);
+        REQUIRE(button->isEnabled());
+        const QImage away = button->grab().toImage();
+        button->setAttribute(Qt::WA_UnderMouse, true);
+        send(button, QEvent::MouseMove, button->rect().center(), Qt::NoButton, Qt::NoButton, {});
+        const QImage under = button->grab().toImage();
+        button->setAttribute(Qt::WA_UnderMouse, false);
+        return away != under;
+    };
+    QPushButton* reference = nullptr;
+    for (QPushButton* button : layer->findChildren<QPushButton*>())
+        if (button->objectName() != "layerName") reference = button;
+    EXPECT((lit(w.window.shelf()->toolbox()->widgetForAction(w.window.shelf()->action(Tool::Move)))), "a tool's button");
+    EXPECT((lit(editor.findChild<QPushButton*>("sectionHeader"))), "a section's header");
+    EXPECT((lit(reference)), "the name of a layer's corner");
+    EXPECT((lit(layer->findChild<QToolButton*>("remove"))), "a layer's small button");
+
+    const Vec2 left = w.corner(plain, -1, -1), right = w.corner(plain, 1, -1);
+    send(w.table(), QEvent::MouseButtonDblClick, w.table()->toScreen({(left.x + right.x) / 2, (left.y + right.y) / 2}), Qt::LeftButton, Qt::LeftButton, {});
+    REQUIRE(w.table()->lengthCard() != nullptr);
+    QToolButton* onACard = nullptr;
+    for (QToolButton* button : w.table()->lengthCard()->findChildren<QToolButton*>())
+        if (button->isVisible() && button->isEnabled()) onACard = button;
+    EXPECT((lit(onACard)), "a button of a card on the table");
+
+    // And whatever other button the window shows, so that a new one is not forgotten. A chosen one stays as it is,
+    // and a dock draws its own.
+    std::size_t others = 0;
+    for (QAbstractButton* button : w.window.findChildren<QAbstractButton*>()) {
+        if (!button->isVisible() || !button->isEnabled() || button->isChecked() || button->width() < 4) continue;
+        if (qobject_cast<QCheckBox*>(button) || button->inherits("QDockWidgetTitleButton")) continue;
+        if (button->objectName() == "layerName") continue;  // lit with its whole bar: the test below
+        ++others;
+        INFO(button->metaObject()->className() << " " << button->objectName().toStdString() << " " << button->text().toStdString() << " " << button->toolTip().toStdString());
+        EXPECT((lit(button)), "lit under the pointer");
+    }
+    EXPECT((others > 30), "the whole window was looked at");
+
+    // What is clicked and is no button: the menu bar, a tab, a row of the Outliner.
+    const auto pointedAt = [](QWidget* widget, QPoint at) {
+        const QImage away = widget->grab().toImage();
+        widget->setAttribute(Qt::WA_UnderMouse, true);
+        QHoverEvent over(QEvent::HoverMove, at, widget->mapToGlobal(at), QPointF(-1, -1));
+        QApplication::sendEvent(widget, &over);
+        send(widget, QEvent::MouseMove, at, Qt::NoButton, Qt::NoButton, {});
+        const QImage under = widget->grab().toImage();
+        QHoverEvent gone(QEvent::HoverLeave, QPointF(-1, -1), QPointF(-1, -1), at);
+        QApplication::sendEvent(widget, &gone);
+        widget->setAttribute(Qt::WA_UnderMouse, false);
+        return away != under;
+    };
+    QMenuBar* menu = w.window.menuBar();
+    EXPECT((pointedAt(menu, menu->actionGeometry(menu->actions().value(1)).center())), "a menu's name");
+    QTabBar* tabs = w.window.shelf()->findChild<QTabBar*>();
+    REQUIRE((tabs != nullptr && tabs->currentIndex() == 0));
+    EXPECT((pointedAt(tabs, tabs->tabRect(1).center())), "a tab of the shelf");
+    Outliner* outliner = w.window.outliner();
+    EXPECT((pointedAt(outliner->viewport(), outliner->visualItemRect(outliner->topLevelItem(0)).center())), "a row of the Outliner");
+}
+
+TEST_CASE("a layer's whole bar lights and takes a click, as its name does (#135)", "[qt]")
+{
+    Table w;
+    const PanelId plain = w.panel("plain");
+    w.window.select(plain);
+    const QPointF corner = w.table()->toScreen(w.corner(plain, 1, 1));
+    drag(w.table(), corner, by(corner, w.table(), 5, 0));
+    AttributeEditor& editor = *w.window.attributes();
+    const OpId moved = w.doc().operations(plain).back();
+    const OpId base = w.doc().operations(plain).front();
+    const auto layer = [&](OpId op) { return editor.findChild<QFrame*>(QString("layer%1").arg(op.value)); };
+    const auto bar = [&](OpId op) { return layer(op)->findChild<QFrame*>("layerHead"); };
+    const auto isOpen = [&](OpId op) { return editor.field(op, FieldId{0}) != nullptr; };
+    const auto clickOnBar = [&](OpId op, QPoint at) {
+        QWidget* on = bar(op);
+        send(on, QEvent::MouseButtonPress, at, Qt::LeftButton, Qt::LeftButton, {});
+        send(on, QEvent::MouseButtonRelease, at, Qt::LeftButton, Qt::NoButton, {});
+        QApplication::processEvents();
+    };
+    QApplication::processEvents();
+    REQUIRE((layer(moved) != nullptr && layer(base) != nullptr));
+
+    // At its left margin, where there is no name.
+    const QPoint margin(3, bar(moved)->height() / 2);
+    const auto colourThere = [&] { return bar(moved)->grab().toImage().pixelColor(margin * bar(moved)->devicePixelRatio()); };
+    const QColor away = colourThere();
+    bar(moved)->setAttribute(Qt::WA_UnderMouse, true);
+    EXPECT((colourThere() != away && colourThere() == theme::hoveredBand), "the bar is lit from end to end");
+    bar(moved)->setAttribute(Qt::WA_UnderMouse, false);
+
+    for (const OpId op : {moved, base}) {
+        const bool was = isOpen(op);
+        clickOnBar(op, {3, bar(op)->height() / 2});
+        EXPECT((isOpen(op) != was), "a click on the bar opens or shuts the layer, the base shape too");
+        clickOnBar(op, {3, bar(op)->height() / 2});
+        EXPECT((isOpen(op) == was), "and a second one takes it back");
+    }
+}
+
+TEST_CASE("a name too long for its place in a layer is cut with an ellipsis and whole in its tooltip (#35)", "[qt]")
+{
+    Table w;
+    const PanelId plain = w.panel("plain");
+    w.window.select(plain);
+    const QPointF corner = w.table()->toScreen(w.corner(plain, 1, 1));
+    drag(w.table(), corner, by(corner, w.table(), 5, 0));
+    AttributeEditor& editor = *w.window.attributes();
+    editor.openLayer(w.doc().operations(plain).back());
+    QApplication::processEvents();
+    QFrame* layer = editor.findChild<QFrame*>(QString("layer%1").arg(w.doc().operations(plain).back().value));
+    REQUIRE(layer != nullptr);
+
+    const QString ellipsis{QChar(0x2026)};
+    for (QPushButton* button : layer->findChildren<QPushButton*>()) {
+        const QString whole = button->toolTip().section('\n', 0, 0);
+        button->resize(90, button->height());
+        const QString shown = button->text();
+        INFO(whole.toStdString() << " is shown as " << shown.toStdString());
+        EXPECT((shown.endsWith(ellipsis) && whole.startsWith(shown.chopped(1))), "cut, it shows its start and an ellipsis");
+        EXPECT((button->toolTip().startsWith(whole)), "and the tooltip has all of it");
+        button->resize(600, button->height());
+        EXPECT((button->text() == whole), "with room again it is whole again");
+    }
+}
+
+TEST_CASE("the Set length layer has an icon of its own, not the Length tool's (#196)", "[qt]")
+{
+    Table w;
+    const PanelId plain = w.panel("plain");
+    w.window.select(plain);
+    const QPointF corner = w.table()->toScreen(w.corner(plain, 1, 1));
+    drag(w.table(), corner, by(corner, w.table(), -5, 0));
+    const Vec2 left = w.corner(plain, -1, 1), right = w.corner(plain, 1, 1);
+    send(w.table(), QEvent::MouseButtonDblClick, w.table()->toScreen({(left.x + right.x) / 2, (left.y + right.y) / 2}), Qt::LeftButton, Qt::LeftButton, {});
+    REQUIRE(std::holds_alternative<SetLength>(w.doc().get(w.doc().operations(plain).back())));
+    QApplication::processEvents();
+
+    const QFrame* layer = w.window.attributes()->findChild<QFrame*>(QString("layer%1").arg(w.doc().operations(plain).back().value));
+    REQUIRE(layer != nullptr);
+    // The shape alone: the colour of a picture says other things.
+    const auto shapeOf = [](const QIcon& which) { return which.pixmap(32, 32).toImage().convertToFormat(QImage::Format_Alpha8); };
+    EXPECT((shapeOf(layer->findChild<QPushButton*>("layerName")->icon()) != shapeOf(w.window.shelf()->action(Tool::Length)->icon())), "two pictures for two things");
+}
+
+TEST_CASE("New, Open and Save are buttons beside Undo and Redo, the File menu's own actions", "[qt]")
+{
+    Window w;
+    Shelf& shelf = *w.window.shelf();
+    const QList<QAction*> row = shelf.actionRow()->actions();
+    REQUIRE(row.size() > 5);
+    EXPECT((row[0] == shelf.fileNew() && row[1] == shelf.fileOpen() && row[2] == shelf.fileSave() && row[3]->isSeparator() && row[4] == shelf.undo()),
+           "at the start of the action row, as in Maya");
+    for (QAction* action : {shelf.fileNew(), shelf.fileOpen(), shelf.fileSave()}) {
+        EXPECT((w.window.findChild<QAction*>(action->objectName()) == action), "one action for the button and the menu");
+        EXPECT((!action->shortcut().isEmpty() && action->toolTip().contains("Ctrl+")), "its tooltip says the key");
+    }
+    auto* made = qobject_cast<QToolButton*>(shelf.actionRow()->widgetForAction(shelf.fileNew()));
+    REQUIRE(made != nullptr);
+    REQUIRE(!w.doc().panels().empty());
+    made->click();  // nothing is unsaved in a sample just opened, so nothing is asked
+    EXPECT((w.doc().panels().empty()), "New starts a new pattern");
+}
+
+TEST_CASE("a switched-off button looks switched off", "[qt]")
+{
+    Window w;
+    // How much of a picture is drawn: the sum of how solid its pixels are.
+    const auto ink = [](const QIcon& which, QIcon::Mode mode) {
+        const QImage picture = which.pixmap(QSize(32, 32), mode).toImage().convertToFormat(QImage::Format_ARGB32);
+        double sum = 0.0;
+        for (int y = 0; y < picture.height(); ++y)
+            for (int x = 0; x < picture.width(); ++x) sum += qAlpha(picture.pixel(x, y));
+        return sum;
+    };
+    std::size_t looked = 0;
+    for (QToolBar* bar : w.window.findChildren<QToolBar*>())
+        for (QAction* action : bar->actions()) {
+            if (action->isSeparator() || action->icon().isNull()) continue;
+            ++looked;
+            INFO(action->text().toStdString());
+            EXPECT((ink(action->icon(), QIcon::Disabled) < 0.5 * ink(action->icon(), QIcon::Normal)), "faint when it cannot be clicked");
+        }
+    EXPECT((looked > 20), "every button of the bars was looked at");
+}
+
+TEST_CASE("the buttons of every card on the table look alike", "[qt]")
+{
+    Table w;
+    std::size_t looked = 0;
+    for (QToolButton* button : w.table()->findChildren<QToolButton*>()) {
+        button->ensurePolished();
+        ++looked;
+        INFO(button->parentWidget()->objectName().toStdString() << " " << button->text().toStdString());
+        EXPECT((button->font().pixelSize() == 15), "words and signs of one size");
+    }
+    EXPECT((looked > 10), "the cards are there with their buttons, shown or not");
+}
+
+TEST_CASE("the arrow of a button that opens a menu sits level with its words", "[qt]")
+{
+    Table w;
+    w.window.select(w.panel("plain"));
+    QApplication::processEvents();
+    QToolButton* add = w.window.attributes()->findChild<QToolButton*>("addOperation");
+    const QImage drawn = add->grab().toImage();
+    const int ground = qGray(drawn.pixel(drawn.width() - 2, 1));
+    int top = drawn.height();
+    int bottom = -1;
+    for (int y = 1; y < drawn.height() - 1; ++y)
+        for (int x = drawn.width() - 16; x < drawn.width() - 2; ++x)
+            if (std::abs(qGray(drawn.pixel(x, y)) - ground) > 30) {
+                top = std::min(top, y);
+                bottom = std::max(bottom, y);
+            }
+    CAPTURE(top, bottom, drawn.width(), drawn.height());
+    EXPECT(bottom >= 0, "the arrow is at the right end");
+    EXPECT(std::abs((top + bottom) - (drawn.height() - 1)) <= 4, "the arrow is at the middle of the height");
 }

@@ -23,16 +23,13 @@ CreaseCard::CreaseCard(QWidget* parent) : QFrame(parent) {
     setAttribute(Qt::WA_NoMousePropagation, true);
     setStyleSheet(QString(
         "#creaseCard { background: transparent; }"
-        "#creaseCaption { color: %3; }"
-        "#creaseCard QFrame#creaseNumber { background: %4; border: 1px solid %6; border-radius: 6px; }"
-        "#creaseNumber QLineEdit { background: transparent; color: %5; border: 0; padding: 5px 2px 5px 8px; font-size: 15px; font-weight: 500; selection-background-color: %6; selection-color: %4; }"
-        "#creaseNumber QLabel { color: %3; padding-right: 8px; }"
-        "#creaseCard QToolButton { background: %1; color: %5; border: 1px solid %2; border-radius: 6px; min-width: 30px; min-height: 30px; font-size: 13px; padding: 0 8px; }"
-        "#creaseCard QToolButton#creaseApply { background: %7; color: %6; border-color: %6; }"
-        "#creaseCard QToolButton:disabled { color: %3; border-color: %2; background: %1; }"
-        "#creaseProblem { color: %8; background: %1; border-radius: 4px; padding: 3px 8px; }")
-                      .arg(theme::panel.name(), theme::cardEdgeOpen.name(), theme::quiet.name(), theme::field.name(), theme::text.name(), theme::selected.name(),
-                           theme::chosenFill.name(), theme::error.name()));
+        "#creaseCaption { color: %2; }"
+        "#creaseCard QFrame#creaseNumber { background: %3; border: 1px solid %5; border-radius: 6px; }"
+        "#creaseNumber QLineEdit { background: transparent; color: %4; border: 0; padding: 5px 2px 5px 8px; font-size: 15px; font-weight: 500; selection-background-color: %5; selection-color: %3; }"
+        "#creaseNumber QLabel { color: %2; padding-right: 8px; }"
+        "#creaseProblem { color: %6; background: %1; border-radius: 4px; padding: 3px 8px; }")
+                      .arg(theme::panel.name(), theme::quiet.name(), theme::field.name(), theme::text.name(), theme::selected.name(), theme::error.name()) +
+                  theme::cardButtons("#creaseCard", "#creaseApply"));
 
     auto* column = new QVBoxLayout(this);
     column->setContentsMargins(0, 0, 0, 0);

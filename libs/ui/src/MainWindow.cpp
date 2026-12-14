@@ -1241,15 +1241,17 @@ QAction* item(QMenu* menu, const QString& text, const QKeySequence& shortcut, QO
 
 void MainWindow::buildMenus() {
     QMenu* file = menuBar()->addMenu("File");
-    item(file, "New", QKeySequence::New, this, [this] {
+    // These three are buttons of the action row too.
+    for (QAction* shared : {shelf_->fileNew(), shelf_->fileOpen(), shelf_->fileSave()}) file->addAction(shared);
+    connect(shelf_->fileNew(), &QAction::triggered, this, [this] {
         if (mayDiscard("starting a new pattern")) open(Document{}, "untitled");
-    })->setObjectName("fileNew");
-    item(file, "Open…", QKeySequence::Open, this, [this] {
+    });
+    connect(shelf_->fileOpen(), &QAction::triggered, this, [this] {
         if (!mayDiscard("opening another pattern")) return;
         const QString path = QFileDialog::getOpenFileName(this, "Open", folderFor(Files::Patterns), patternFiles);
         if (!path.isEmpty()) openFile(path);
-    })->setObjectName("fileOpen");
-    item(file, "Save", QKeySequence::Save, this, [this] { save(); })->setObjectName("fileSave");
+    });
+    connect(shelf_->fileSave(), &QAction::triggered, this, [this] { save(); });
     item(file, "Save as…", QKeySequence::SaveAs, this, [this] {
         if (takeWhatIsTyped()) saveWhereAsked("Save as");
     })->setObjectName("fileSaveAs");

@@ -50,14 +50,21 @@ QString cardStyle(const QString& selector, bool open, bool lookedBackTo) {
         .arg(selector, open ? theme::header.name() : theme::panel.name(), (lookedBackTo ? theme::cardEdgeViewed : open ? theme::cardEdgeOpen : theme::cardEdge).name());
 }
 
-// A card's button: its picture alone, with its words in the tooltip.
-QToolButton* smallButton(Icon picture, QColor colour, const QString& tip, QWidget* parent) {
-    auto* button = new QToolButton(parent);
-    button->setIcon(icon(picture, colour));
-    button->setToolTip(tip);
-    button->setAutoRaise(true);
-    return button;
-}
+// A button whose words are cut with "…" where its place is too narrow for them.
+class ElidedButton : public QPushButton {
+public:
+    ElidedButton(const QString& words, QWidget* parent) : QPushButton(words, parent), words_(words) {}
+
+protected:
+    void resizeEvent(QResizeEvent* event) override {
+        QPushButton::resizeEvent(event);
+        const int beside = (icon().isNull() ? 0 : iconSize().width() + 4) + 8;  // the picture and the margins
+        setText(fontMetrics().elidedText(words_, Qt::ElideRight, width() - beside));
+    }
+
+private:
+    QString words_;
+};
 
 // A name before what it names, quieter than it.
 QLabel* quietLabel(const QString& words, QWidget* parent) {
@@ -349,7 +356,7 @@ Icon iconOf(const OpData& op) {
         else if constexpr (std::is_same_v<T, Mirror>) return Icon::Mirror;
         else if constexpr (std::is_same_v<T, AddPoint>) return Icon::Point;
         else if constexpr (std::is_same_v<T, Scale>) return Icon::Scale;
-        else if constexpr (std::is_same_v<T, SetLength> || std::is_same_v<T, SetLineLength>) return Icon::Lengths;  // an edge with its ends marked
+        else if constexpr (std::is_same_v<T, SetLength> || std::is_same_v<T, SetLineLength>) return Icon::SetLength;
         else if constexpr (std::is_same_v<T, Pleats>) return Icon::Pleats;
         else if constexpr (std::is_same_v<T, Crease>) return Icon::Crease;
         else if constexpr (std::is_same_v<T, Dart>) return Icon::Dart;
@@ -484,7 +491,10 @@ void AttributeEditor::rebuildLayers(const Document& doc, const Result& shapes) {
             // The icon and the name sit on a band a little darker than the card.
             auto* head = new QFrame(box);
             head->setObjectName("layerHead");
-            head->setStyleSheet(QString("#layerHead { background: %1; border-radius: 5px; }").arg((showsFields ? theme::cardBandOpen : theme::cardBand).name()));
+            // The whole bar lights under the pointer, not the name in a box of its own.
+            head->setStyleSheet(QString("#layerHead { background: %1; border-radius: 5px; } #layerHead:hover { background: %2; }"
+                                        "#layerName:hover { background: transparent; border: 1px solid transparent; }")
+                                    .arg((showsFields ? theme::cardBandOpen : theme::cardBand).name(), theme::hoveredBand.name()));
             auto* row = new QHBoxLayout(head);
             row->setContentsMargins(8, 2, 4, 2);
             row->setSpacing(4);
@@ -495,19 +505,26 @@ void AttributeEditor::rebuildLayers(const Document& doc, const Result& shapes) {
             eye->setEnabled(op != base);
             connect(eye, &QToolButton::clicked, this, [this, op, on] { emit layerSwitched(op, !on); });
             const QColor colour = !problem.isEmpty() ? theme::error : appliedLast(operation) ? theme::symmetry : on && !afterViewed ? theme::text : theme::quiet;
-            auto* name = new QPushButton(icon(iconOf(operation), colour), QString::fromUtf8(label(operation)), box);
+            auto* name = new ElidedButton(QString::fromUtf8(label(operation)), box);
+            name->setIcon(icon(iconOf(operation), colour));
             name->setObjectName("layerName");
             name->setFlat(true);
             name->setStyleSheet(QString("text-align: left; color: %1; %2").arg(colour.name(), on ? "" : "text-decoration: line-through;"));
             const QString how = "Click: close or open.  Alt+click: show the panel as it was at this step.  Drag: move the layer.";
-            name->setToolTip(problem.isEmpty() ? how : problem + "\n" + how);
+            // What is wrong first; then the whole name, which the button may be too narrow for.
+            const QString said = QString::fromUtf8(label(operation)) + "\n" + how;
+            name->setToolTip(problem.isEmpty() ? said : problem + "\n" + said);
             // The name gives way before the buttons beside it, so a narrow dock needs no scroll bar.
             name->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
             // Taken by its name and moved; the base shape and a mirror applied last stay where they are.
             if (op != base && !appliedLast(operation)) {
                 name->setCursor(Qt::OpenHandCursor);
+                head->setCursor(Qt::OpenHandCursor);
                 name->installEventFilter(this);
             }
+            // Beside the name the bar does what the name does.
+            head->setToolTip(name->toolTip());
+            head->installEventFilter(this);
             connect(name, &QPushButton::clicked, this, [this, op] {
                 if (QGuiApplication::keyboardModifiers() & Qt::AltModifier) viewStep(op);
                 else toggleLayer(op);
@@ -523,7 +540,7 @@ void AttributeEditor::rebuildLayers(const Document& doc, const Result& shapes) {
                 summary->setPixmap(icon(Icon::Problem, theme::error).pixmap(16, 16));
             }
             box->setToolTip(problem);
-            rows_.push_back({op, box, name, summary});
+            rows_.push_back({op, box, name, summary, head});
             // The base shape stays first and stays.
             QToolButton* bin = smallButton(Icon::Delete, theme::quiet, "Remove this layer", box);
             bin->setObjectName("remove");
@@ -533,6 +550,8 @@ void AttributeEditor::rebuildLayers(const Document& doc, const Result& shapes) {
             row->addWidget(summary);
             row->addWidget(bin);
             row->addWidget(eye);  // top right, where the eye of a layer is expected
+            // A click on one that is switched off is not a click on the bar.
+            for (QToolButton* button : {bin, eye}) button->setAttribute(Qt::WA_NoMousePropagation);
             if (showsFields) {
                 auto* grid = new QGridLayout();
                 grid->setContentsMargins(26, 2, 8, 0);
@@ -568,11 +587,11 @@ void AttributeEditor::rebuildLayers(const Document& doc, const Result& shapes) {
                         continue;
                     }
                     // An edge, corner or line: clicking it chooses another on the table.
-                    auto* what = new QPushButton(used, box);
+                    auto* what = new ElidedButton(used, box);
                     what->setFlat(true);
                     what->setCursor(Qt::PointingHandCursor);
                     what->setToolTip(used + "\nClick, then click another on the table");
-                    // A long name is cut off at the dock's edge (the tooltip has it all), not scrolled to.
+                    // A long name is cut with "…" at the dock's edge (the tooltip has it all), not scrolled to.
                     what->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
                     what->setStyleSheet(QString("text-align: left; color: %1; text-decoration: underline;").arg(theme::seam.name()));
                     const ReferenceId id = reference.id;
@@ -950,14 +969,12 @@ void AttributeEditor::rebuildSeams(const Document& doc, const Result& shapes, st
         lengths->setMinimumWidth(1);
         state->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
         // Checked: both sides run the way their outlines do, start to start, which twists two pieces lying side by side.
-        auto* reversed = new QToolButton(card);
+        QToolButton* reversed = smallButton(Icon::Twist, row.reversed ? theme::seam : theme::quiet,
+                                            "Turn the second side round: swap which of its ends meets which.\n"
+                                            "The dotted links on the table show which do.", card);
         reversed->setObjectName("reversed");
         reversed->setCheckable(true);
         reversed->setChecked(row.reversed);
-        reversed->setAutoRaise(true);
-        reversed->setIcon(icon(Icon::Twist, row.reversed ? theme::seam : theme::quiet));
-        reversed->setToolTip("Turn the second side round: swap which of its ends meets which.\n"
-                             "The dotted links on the table show which do.");
         const SeamId id = row.id;
         connect(reversed, &QToolButton::clicked, this, [this, id] { turnSeam(id); });
         QToolButton* bin = smallButton(Icon::Delete, theme::quiet, "Remove this seam", card);
@@ -1106,16 +1123,23 @@ bool AttributeEditor::eventFilter(QObject* watched, QEvent* event) {
         if (event->type() == QEvent::Leave) hover(std::nullopt);
         return false;
     }
+    // A layer is taken by its name, or anywhere else on its bar.
     const LayerRow* taken = findBy(rows_, watched, &LayerRow::name);
+    const bool byBar = !taken;
+    if (byBar) taken = findBy(rows_, watched, &LayerRow::bar);
     if (!taken) return QScrollArea::eventFilter(watched, event);
     const OpId layer = taken->layer;
+    // The base shape and a mirror applied last stay where they are.
+    const bool moves = layer != made_.front() && !std::ranges::contains(onTop_, layer);
     const QEvent::Type type = event->type();
     if (type != QEvent::MouseButtonPress && type != QEvent::MouseMove && type != QEvent::MouseButtonRelease) return false;
     const auto* mouse = static_cast<QMouseEvent*>(event);
     const QPoint where = mouse->globalPosition().toPoint();
     if (type == QEvent::MouseButtonPress && mouse->button() == Qt::LeftButton) {
-        dragging_ = Dragging{.layer = layer, .from = where};
-    } else if (type == QEvent::MouseMove && dragging_ && (mouse->buttons() & Qt::LeftButton)) {
+        if (moves) dragging_ = Dragging{.layer = layer, .from = where};
+        return byBar;  // the bar keeps its press; the name is a button, which needs it
+    }
+    if (type == QEvent::MouseMove && dragging_ && (mouse->buttons() & Qt::LeftButton)) {
         if (!dragging_->started && (where - dragging_->from).manhattanLength() >= QGuiApplication::styleHints()->startDragDistance()) {
             QWidget* row = taken->card;
             dragging_->started = true;
@@ -1155,10 +1179,15 @@ bool AttributeEditor::eventFilter(QObject* watched, QEvent* event) {
             }
             return true;
         }
-    } else if (type == QEvent::MouseButtonRelease && dragging_) {
-        const bool dragged = dragging_->started;
-        endDrag(true);
-        return dragged;  // a drag is not a click
+    } else if (type == QEvent::MouseButtonRelease && mouse->button() == Qt::LeftButton) {
+        const bool dragged = dragging_ && dragging_->started;
+        if (dragging_) endDrag(true);
+        if (dragged) return true;  // a drag is not a click
+        // The name clicks itself; let go on the bar, its name is clicked for it.
+        if (byBar && static_cast<QWidget*>(watched)->rect().contains(mouse->position().toPoint())) {
+            taken->name->click();
+            return true;
+        }
     }
     return false;
 }

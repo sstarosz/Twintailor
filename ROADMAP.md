@@ -201,10 +201,10 @@ the shirt for 3, 6, 7, 8 and 9; the jacket for 10 and 11; the uniform for all.
 | Step | Size | Issues |
 | --- | --- | --- |
 | A card on the table for each drawing tool, and a number typed during a drag | M | #242, #241, #240, #133, #21, #22, #38 |
-| Exact moves: a gizmo on the chosen corner, its place typed in cm, the readout names the axis | M | #204, #203, #202 |
+| Exact moves: a gizmo on the chosen corner, its place typed in cm | M | #204, #203 |
 | A right-click menu on edges, corners and panels | M | #239 |
 | An outline that would cross itself is refused | M | #190 |
-| Smaller things on the table: a whole ring's slit, a paste that follows the pointer, instances told from the background, hover on the shelf, names not hidden, "…" for long names, Delete opens a shape's layer, the Set length icon, the shelf's tabs, lengths in the corner mode, room for parameter names | M | #255, #138, #142, #135, #207, #35, #61, #196, #32, #276, #126 |
+| Smaller things on the table: a whole ring's slit, a paste that follows the pointer, instances told from the background, names not hidden, Delete opens a shape's layer, the shelf's tabs, lengths in the corner mode, room for parameter names | M | #255, #138, #142, #207, #61, #32, #276, #126 |
 | The window tests stop crashing as the program ends, and the Attribute Editor is tested with every section open | S | #165, #268, #36 |
 | The program's icon and version; repaint only what changed if the table is measured slow | S | #161, #58, #59 |
 

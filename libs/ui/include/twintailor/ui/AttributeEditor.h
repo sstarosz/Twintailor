@@ -173,12 +173,14 @@ private:
         OpId above;
     };
     std::optional<Drop> dropAt(OpId layer, int y) const;
-    // A layer's row as shown: its card, the name it is dragged by, and its summary.
+    // A layer's row as shown: its card, its name, its summary, and the bar they are on, which is clicked and
+    // dragged as the name is.
     struct LayerRow {
         OpId layer;
         QFrame* card = nullptr;
         QPushButton* name = nullptr;
         QLabel* summary = nullptr;
+        QFrame* bar = nullptr;
     };
     QRect placeOf(OpId layer) const;          // where the layout puts a layer's row
     void makeRoom(QWidget* row, OpId above);  // the other rows slide to make a gap for it

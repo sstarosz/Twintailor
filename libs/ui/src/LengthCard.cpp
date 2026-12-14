@@ -33,14 +33,11 @@ LengthCard::LengthCard(QWidget* parent) : QFrame(parent) {
         "#lengthNumber { background: %4; border: 1px solid %6; border-radius: 6px; }"
         "#lengthNumber QLineEdit { background: transparent; color: %5; border: 0; padding: 5px 4px 5px 10px; font-size: 16px; font-weight: 500; selection-background-color: %6; selection-color: %4; }"
         "#lengthNumber QLabel { color: %3; padding-right: 10px; }"
-        "#lengthNumber QLabel#lengthNamed { color: %9; padding: 0 0 0 10px; font-size: 16px; font-weight: 500; }"
+        "#lengthNumber QLabel#lengthNamed { color: %8; padding: 0 0 0 10px; font-size: 16px; font-weight: 500; }"
         "#lengthCard QComboBox { background: %1; color: %5; border: 1px solid %2; border-radius: 6px; padding: 6px 8px; }"
-        "#lengthCard QToolButton { background: %1; color: %5; border: 1px solid %2; border-radius: 6px; min-width: 30px; min-height: 30px; font-size: 15px; }"
-        "#lengthCard QToolButton#lengthApply { background: %7; color: %6; border-color: %6; }"
-        "#lengthCard QToolButton:disabled { color: %3; border-color: %2; background: %1; }"
-        "#lengthProblem { color: %8; background: %1; border-radius: 4px; padding: 3px 8px; }")
-                      .arg(theme::panel.name(), theme::cardEdgeOpen.name(), theme::quiet.name(), theme::field.name(), theme::text.name(), theme::selected.name(),
-                           theme::chosenFill.name(), theme::error.name(), theme::formula.name()));
+        "#lengthProblem { color: %7; background: %1; border-radius: 4px; padding: 3px 8px; }")
+                      .arg(theme::panel.name(), theme::cardEdgeOpen.name(), theme::quiet.name(), theme::field.name(), theme::text.name(), theme::selected.name(), theme::error.name(), theme::formula.name()) +
+                  theme::cardButtons("#lengthCard", "#lengthApply"));
 
     auto* column = new QVBoxLayout(this);
     column->setContentsMargins(0, 0, 0, 0);
