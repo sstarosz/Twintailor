@@ -2,9 +2,10 @@
 // The selected panel, as Maya's Attribute Editor: where it is in space and
 // on the table, its seams, and at the bottom its operations as layers (newest
 // on top, the base shape last). Every layer is open, showing its fields; a
-// click on its name closes it, and a click on a seam card's top closes that.
-// The eye switches one off, dragging a name moves the layer, the bin removes
-// it, Alt+click on a name shows the panel as it was
+// click on its name closes it. A seam's card is closed, its numbers in small
+// words on its top, and a click there opens it to change them. The eye
+// switches a layer off, dragging a name moves it, the bin removes it,
+// Alt+click on a name shows the panel as it was
 // at that step (Escape shows all steps again). A seam that is broken or left
 // open says so in red in few words, a layer with a problem has a red name and
 // a warning sign, and the card's tooltip says why: no card changes its height,
@@ -214,7 +215,8 @@ private:
     struct SeamCard {
         QFrame* card = nullptr;
         QFrame* head = nullptr;     // the top of the card: a click closes or opens it
-        QWidget* folding = nullptr;  // the three numbers, hidden while the card is closed
+        QWidget* folding = nullptr;  // the three numbers' fields, hidden while the card is closed
+        QLabel* summary = nullptr;   // the same numbers in words, on the top of a closed card
         QLabel* lengths = nullptr;
         QLabel* state = nullptr;  // what is gathered, or how far apart the cloth left the seam
         // How it folds the cloth: how far, how much less at its lower end, how firmly.
@@ -230,7 +232,7 @@ private:
     std::vector<sim::OpenSeam> openSeams_;
     void sayOpenSeams();
     void toggleSeam(SeamId seam);  // as a click on its card's top
-    std::vector<SeamId> closedSeams_;  // seam cards the user closed; every other one shows its numbers
+    std::vector<SeamId> unfolded_;  // seam cards the user opened; every other one is closed
     std::vector<ValueField*> space_;  // in the order of session::SpaceField
     std::vector<ValueField*> table_;  // in the order of session::TableField
     struct OpenField {

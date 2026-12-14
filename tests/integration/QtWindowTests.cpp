@@ -6519,6 +6519,8 @@ struct SewnRow : Window {
         QApplication::processEvents();
         return window.attributes()->findChild<QWidget*>(QString("seam%1").arg(seam.value));
     }
+    // A card starts closed: a click on its top opens it, to type or pull its numbers.
+    void unfold(SeamId seam) const { clickOn(card(seam)->findChild<QWidget*>("seamHead")); }
 };
 
 void hoverCard(QWidget* card, QEvent::Type type) {
@@ -6772,6 +6774,7 @@ TEST_CASE("how far a seam folds the cloth is typed on its card: the stitches of 
 {
     SewnRow w;
     w.window.select(w.middle);
+    w.unfold(w.second);
     const auto fold = [&](SeamId seam) {
         QWidget* card = w.card(seam);
         REQUIRE(card != nullptr);
@@ -6813,6 +6816,7 @@ TEST_CASE("how far a seam's fold opens and how firmly it holds are typed on its 
 {
     SewnRow w;
     w.window.select(w.middle);
+    w.unfold(w.second);
     const auto field = [&](const char* name) {
         QWidget* card = w.card(w.second);
         REQUIRE(card != nullptr);
@@ -6843,6 +6847,7 @@ TEST_CASE("a seam's numbers are pulled sideways as a layer's are, each one undo 
 {
     SewnRow w;
     w.window.select(w.middle);
+    w.unfold(w.second);
     const auto pulled = [&](const char* name, double by) {
         QWidget* card = w.card(w.second);
         REQUIRE(card != nullptr);
@@ -9425,7 +9430,7 @@ TEST_CASE("the arrow of a button that opens a menu sits level with its words", "
     EXPECT(std::abs((top + bottom) - (drawn.height() - 1)) <= 4, "the arrow is at the middle of the height");
 }
 
-TEST_CASE("a seam's card closes and opens by a click on its top, which lights as a layer's bar does, and stays closed when it is made again", "[qt]")
+TEST_CASE("a seam's card starts closed with its numbers in words, and a click on its top, which lights as a layer's bar does, opens it to change them", "[qt]")
 {
     SewnRow w;
     w.window.select(w.middle);
@@ -9440,7 +9445,10 @@ TEST_CASE("a seam's card closes and opens by a click on its top, which lights as
     const auto numbers = [&](SeamId seam) {
         return part(seam, "seamFold")->isVisible() + part(seam, "seamOpens")->isVisible() + part(seam, "seamHold")->isVisible();
     };
-    EXPECT((numbers(w.second) == 3), "open to begin with");
+    const auto words = [&](SeamId seam) { return static_cast<QLabel*>(part(seam, "seamSummary")); };
+    EXPECT((numbers(w.second) == 0 && numbers(w.first) == 0), "closed to begin with");
+    EXPECT((words(w.second)->isVisible() && words(w.second)->text() == "fold 0°  ·  opens 0°  ·  hold 100 %"), "its numbers in words");
+    EXPECT((part(w.second, "seamLengths")->isVisible() && part(w.second, "switch")->isVisible()), "with what it sews and its buttons");
 
     QWidget* top = part(w.second, "seamHead");
     const QPoint margin(3, top->height() / 2);
@@ -9450,14 +9458,16 @@ TEST_CASE("a seam's card closes and opens by a click on its top, which lights as
     top->setAttribute(Qt::WA_UnderMouse, false);
 
     clickOn(part(w.second, "seamHead"));
-    EXPECT((numbers(w.second) == 0), "closed, its three numbers are away");
-    EXPECT((part(w.second, "seamLengths")->isVisible() && part(w.second, "switch")->isVisible()), "what it sews and its buttons stay");
-    EXPECT((numbers(w.first) == 3), "the other card stays open");
+    EXPECT((numbers(w.second) == 3 && !words(w.second)->isVisible()), "open, the numbers are fields, and not said twice");
+    EXPECT((numbers(w.first) == 0), "the other card stays closed");
 
     static_cast<QToolButton*>(part(w.second, "switch"))->click();
     w.window.tick();
-    EXPECT((!w.doc().get(w.second).on && numbers(w.second) == 0), "made again as it is switched off, it is still closed");
+    EXPECT((!w.doc().get(w.second).on && numbers(w.second) == 3), "made again as it is switched off, it is still open");
+    type(static_cast<QLineEdit*>(part(w.second, "seamFold")), "90");
+    w.window.tick();
 
     clickOn(part(w.second, "seamLengths"));  // a word on the top is the top too
-    EXPECT((numbers(w.second) == 3), "and a second click opens it");
+    EXPECT((numbers(w.second) == 0), "and a second click closes it");
+    EXPECT((words(w.second)->text().startsWith("fold 90°")), "the words say what was typed");
 }
