@@ -6649,9 +6649,8 @@ TEST_CASE("a chosen seam shows its card in the Attribute Editor, where it is twi
     QWidget* card = w.card(w.second);
     REQUIRE(card != nullptr);
     EXPECT((card->isVisible() && !w.card(w.first)), "the chosen seam's card alone");
-    QStringList words;
-    for (const QLabel* label : card->findChildren<QLabel*>()) words << label->text();
-    EXPECT(words.join(' ').contains("middle  ↔  right"), "naming both panels");
+    // A long pair of names is cut with "…" on the card's line; the tooltip has both.
+    EXPECT((card->toolTip().contains("on middle") && card->toolTip().contains("on right")), "naming both panels");
     EXPECT((!w.window.attributes()->findChild<QWidget*>("layerScroll")->isVisible()), "with no panel there are no layers");
 
     const Seam was = w.doc().get(w.second);
@@ -9242,7 +9241,7 @@ TEST_CASE("every kind of button is lit under the pointer (#135)", "[qt]")
     for (QAbstractButton* button : w.window.findChildren<QAbstractButton*>()) {
         if (!button->isVisible() || !button->isEnabled() || button->isChecked() || button->width() < 4) continue;
         if (qobject_cast<QCheckBox*>(button) || button->inherits("QDockWidgetTitleButton")) continue;
-        if (button->objectName() == "layerName") continue;  // lit with its whole bar: the test below
+        if (button->objectName() == "layerName" || button->objectName() == "seamName") continue;  // lit with its whole bar: tests of their own
         ++others;
         INFO(button->metaObject()->className() << " " << button->objectName().toStdString() << " " << button->text().toStdString() << " " << button->toolTip().toStdString());
         EXPECT((lit(button)), "lit under the pointer");
@@ -9430,7 +9429,7 @@ TEST_CASE("the arrow of a button that opens a menu sits level with its words", "
     EXPECT(std::abs((top + bottom) - (drawn.height() - 1)) <= 4, "the arrow is at the middle of the height");
 }
 
-TEST_CASE("a seam's card starts closed with its numbers in words, and a click on its top, which lights as a layer's bar does, opens it to change them", "[qt]")
+TEST_CASE("a seam's card starts closed, one line as high as a layer's bar, and a click on it, which lights it whole, opens it to change its numbers", "[qt]")
 {
     SewnRow w;
     w.window.select(w.middle);
@@ -9445,20 +9444,23 @@ TEST_CASE("a seam's card starts closed with its numbers in words, and a click on
     const auto numbers = [&](SeamId seam) {
         return part(seam, "seamFold")->isVisible() + part(seam, "seamOpens")->isVisible() + part(seam, "seamHold")->isVisible();
     };
-    const auto words = [&](SeamId seam) { return static_cast<QLabel*>(part(seam, "seamSummary")); };
     EXPECT((numbers(w.second) == 0 && numbers(w.first) == 0), "closed to begin with");
-    EXPECT((words(w.second)->isVisible() && words(w.second)->text() == "fold 0°  ·  opens 0°  ·  hold 100 %"), "its numbers in words");
-    EXPECT((part(w.second, "seamLengths")->isVisible() && part(w.second, "switch")->isVisible()), "with what it sews and its buttons");
-
+    EXPECT((part(w.second, "seamLengths")->isVisible() && part(w.second, "switch")->isVisible()), "saying what it sews, with its buttons");
     QWidget* top = part(w.second, "seamHead");
+    const QWidget* bar = w.window.attributes()->findChild<QWidget*>("layerHead");
+    REQUIRE(bar != nullptr);
+    CAPTURE(top->height(), bar->height(), w.card(w.second)->height());
+    EXPECT((top->height() == bar->height() && w.card(w.second)->height() <= bar->height() + 2), "one line, as a layer's bar is");
+    EXPECT(w.card(w.second)->toolTip().contains("Fold 0°, opens 0°, hold 100 %."), "the tooltip says its numbers");
+
     const QPoint margin(3, top->height() / 2);
     const auto colourThere = [&] { return top->grab().toImage().pixelColor(margin * top->devicePixelRatio()); };
     top->setAttribute(Qt::WA_UnderMouse, true);
-    EXPECT((colourThere() == theme::hoveredBand), "the top is lit under the pointer");
+    EXPECT((colourThere() == theme::hoveredBand), "the line is lit from end to end under the pointer");
     top->setAttribute(Qt::WA_UnderMouse, false);
 
     clickOn(part(w.second, "seamHead"));
-    EXPECT((numbers(w.second) == 3 && !words(w.second)->isVisible()), "open, the numbers are fields, and not said twice");
+    EXPECT((numbers(w.second) == 3), "open, the numbers are fields");
     EXPECT((numbers(w.first) == 0), "the other card stays closed");
 
     static_cast<QToolButton*>(part(w.second, "switch"))->click();
@@ -9466,8 +9468,10 @@ TEST_CASE("a seam's card starts closed with its numbers in words, and a click on
     EXPECT((!w.doc().get(w.second).on && numbers(w.second) == 3), "made again as it is switched off, it is still open");
     type(static_cast<QLineEdit*>(part(w.second, "seamFold")), "90");
     w.window.tick();
+    EXPECT(w.card(w.second)->toolTip().contains("Fold 90°"), "the tooltip says what was typed");
 
-    clickOn(part(w.second, "seamLengths"));  // a word on the top is the top too
+    static_cast<QPushButton*>(part(w.second, "seamName"))->click();  // the name is the line too
     EXPECT((numbers(w.second) == 0), "and a second click closes it");
-    EXPECT((words(w.second)->text().startsWith("fold 90°")), "the words say what was typed");
+    clickOn(part(w.second, "seamLengths"));  // and so is a word on it
+    EXPECT((numbers(w.second) == 3), "and a third opens it");
 }

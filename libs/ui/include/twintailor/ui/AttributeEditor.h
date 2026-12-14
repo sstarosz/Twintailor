@@ -2,8 +2,8 @@
 // The selected panel, as Maya's Attribute Editor: where it is in space and
 // on the table, its seams, and at the bottom its operations as layers (newest
 // on top, the base shape last). Every layer is open, showing its fields; a
-// click on its name closes it. A seam's card is closed, its numbers in small
-// words on its top, and a click there opens it to change them. The eye
+// click on its name closes it. A seam's card is closed, one line as a layer's
+// bar, and a click there opens it to fold the cloth at the seam. The eye
 // switches a layer off, dragging a name moves it, the bin removes it,
 // Alt+click on a name shows the panel as it was
 // at that step (Escape shows all steps again). A seam that is broken or left
@@ -214,9 +214,8 @@ private:
     // number during a drag, and what the cloth leaves open.
     struct SeamCard {
         QFrame* card = nullptr;
-        QFrame* head = nullptr;     // the top of the card: a click closes or opens it
+        QFrame* head = nullptr;      // the card's one line when closed: a click opens or closes it
         QWidget* folding = nullptr;  // the three numbers' fields, hidden while the card is closed
-        QLabel* summary = nullptr;   // the same numbers in words, on the top of a closed card
         QLabel* lengths = nullptr;
         QLabel* state = nullptr;  // what is gathered, or how far apart the cloth left the seam
         // How it folds the cloth: how far, how much less at its lower end, how firmly.

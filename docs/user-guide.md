@@ -478,14 +478,14 @@ length. With no edge selected, Measure is the tape for the body (above).
   of a seam open (a slit, a leg draped before it is closed below the knee),
   drag the bar at the seam's end up to where it should stop, and back again to
   close it.
-- **A seam's fold**, the number at the right of its card, is how far the cloth is turned at the seam, as a
+- **A seam's fold**, **Fold** on its open card, is how far the cloth is turned at the seam, as a
   Crease turns it at its line: 180° is one side folded flat onto the other towards the front, -180° towards
   the back, 0° (what a new seam has) leaves the seam to fold as the cloth pleases. It is for a seam that
   runs down a fold, as a split down a pleat's inner fold or a collar's leaf over its stand. A seam sewn
   start to start, whose two panels' fronts face opposite ways, folds towards the front of its first side
   for a positive angle. The table marks a seam that folds as it marks a
   crease, over the seam's blue in the creases' green: dashes for a fold towards the front, dashes and dots
-  for one towards the back, with the angle by it. Under it on the card are **opens** and **hold**, as a
+  for one towards the back, with the angle by it. Under it on the card are **Opens** and **Hold**, as a
   Crease has them: opens is how many degrees less the cloth is turned at the seam's lower end than at its
   upper end, and hold how firmly the fold is kept, from 0 to 100 %. A fold of -180° that opens 180° is folded
   right back at the waist and not at all at the hem, as a pleat that opens is: use it on the side seams of
@@ -714,9 +714,9 @@ length. With no edge selected, Measure is the tape for the body (above).
   type. Delete does not remove an edge.
 - **Selected seams** are wider on the table, their second side green, with amber dashed lines and rings, and amber in 3D; their rows are marked in
   the Outliner, and the Attribute Editor shows their cards, where each can be
-  twisted, switched off or removed. A card is closed: it says what it sews, and in small words how it
-  folds (fold, opens, hold). A click on its top opens it, to type or pull those numbers, and closes it
-  again. While the pointer is on a seam's card, its two edges
+  twisted, switched off or removed. A card is one line, saying what it sews and how long. A click on it opens its
+  numbers (**Fold**, **Opens**, **Hold**), to type or pull them, and closes it again; its tooltip says
+  them too. While the pointer is on a seam's card, its two edges
   are lit on the table.
 - **Editing on the table**, and in 3D on the selected panels: Delete removes
   the selected seams, or the selected panels, or, with corners selected, the
