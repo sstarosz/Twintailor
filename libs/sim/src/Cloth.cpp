@@ -1122,9 +1122,11 @@ void Cloth::keepLayersInOrder(bool lookAtAll) {
 // towards the back. Cloth that is being sewn keeps no turn as a whole round its upright axis: each garment,
 // the panels its seams join, about the upright line through its middle.
 void Cloth::keepFromTurning() {
-    // Of the turn, taken away each sub-step: a quarter of it is gone in a step. More disturbs how other garments are
-    // sewn (at 5% a seam of the trousers ends on the wrong side of a leg).
+    // Of the turn, taken away each of the 30 sub-steps of cloth at the default distance: a quarter of it is gone in
+    // a step. More disturbs how other garments are sewn (at 5% a seam of the trousers ends on the wrong side of a
+    // leg). Finer cloth, with more sub-steps, loses less in each, and as much in a step.
     constexpr double partOfTheTurn = 0.01;
+    const double part = substeps_ == subSteps ? partOfTheTurn : 1.0 - std::pow(1.0 - partOfTheTurn, static_cast<double>(subSteps) / substeps_);
     std::vector<uint32_t> garmentOf(firstOf_.size());  // of each panel, the first of the panels that seams join it to
     std::ranges::iota(garmentOf, uint32_t{0});
     const auto first = [&](uint32_t panel) {
@@ -1163,7 +1165,7 @@ void Cloth::keepFromTurning() {
         if (!taking(i)) continue;
         const Turning& one = turning[garmentOf[panelOf_[i]]];
         if (one.spread < 1e-9) continue;
-        const double round = partOfTheTurn * one.turn / one.spread;  // radians a second round the upright axis
+        const double round = part * one.turn / one.spread;  // radians a second round the upright axis
         speed_[i].x -= round * (at_[i].z - one.middle.z), speed_[i].z += round * (at_[i].x - one.middle.x);
     }
 }
