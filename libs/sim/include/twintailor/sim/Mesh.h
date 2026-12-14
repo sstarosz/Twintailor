@@ -98,6 +98,9 @@ struct PanelMesh {
     std::vector<CreaseLine> creases;
     std::vector<Hinge> hinges;
     double layerGap = 0.0;  // as far apart as the cloth keeps its layers: what its particles need, for its thickness
+    // Roughly how far apart its particles are, in cm (Panel::particleDistance, or MeshSettings'). Finer cloth
+    // takes more sub-steps (Cloth::substeps).
+    double particleDistance = defaultParticleDistance;
     // How thick its cloth is (Fabric::thickness), in cm.
     double thickness = Fabric{}.thickness;
 
