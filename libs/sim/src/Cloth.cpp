@@ -40,15 +40,12 @@ constexpr double besideACrease = 1.25;
 
 // Whether two places of a flat panel lie on the two sides of a crease, each within `reach` of its line.
 bool acrossACrease(const std::vector<CreaseLine>& creases, Vec2 one, Vec2 other, double reach) {
-    for (const CreaseLine& line : creases) {
+    return std::ranges::any_of(creases, [&](const CreaseLine& line) {
         const Vec2 along = line.end - line.start;
-        const double length2 = dot(along, along);
-        if (length2 < 1e-12) continue;
-        const double sideOne = cross(along, one - line.start), sideOther = cross(along, other - line.start);
-        if (sideOne * sideOther >= 0.0) continue;
-        if (distanceToSegment(one, line.start, line.end) <= reach && distanceToSegment(other, line.start, line.end) <= reach) return true;
-    }
-    return false;
+        if (dot(along, along) < 1e-12) return false;
+        return cross(along, one - line.start) * cross(along, other - line.start) < 0.0 && distanceToSegment(one, line.start, line.end) <= reach &&
+               distanceToSegment(other, line.start, line.end) <= reach;
+    });
 }
 
 // Whether each of a point's numbers is one.
