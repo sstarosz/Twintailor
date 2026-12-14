@@ -111,10 +111,10 @@ struct Square {
     Document doc;
     Param width;
     PanelId panel;
-    Square() {
-        width = doc.add(Parameter{.name = "width", .value = 100});
+    explicit Square(double side = 100) {
+        width = doc.add(Parameter{.name = "width", .value = side});
         panel = doc.add(Panel{.name = "square"});
-        doc.add(panel, Rect{.width = width, .height = 100_cm});
+        doc.add(panel, Rect{.width = width, .height = Expr(side)});
     }
 };
 
@@ -444,7 +444,7 @@ TEST_CASE("a mesh that cannot be made as a panel is removed is said; the rest of
 
 TEST_CASE("running out of memory while a panel is meshed is told as that, not as an outline that crosses itself")
 {
-    const Square start;
+    const Square start(20);  // small: the mesh is made once for every allocation it takes
     if (movingTakesMemory(start.doc)) SKIP("in this build running out of memory in a move ends the program");
     const Result shapes = evaluate(start.doc);
     for (long after = 0;; ++after) {
