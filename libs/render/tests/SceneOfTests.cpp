@@ -90,6 +90,33 @@ TEST_CASE("the scene has the body, every panel and the floor")
     EXPECT((bare.surfaces.size() == 2 && bare.lines.size() == 3), "without the body, and with the mesh's sides as lines");
 }
 
+TEST_CASE("the box of what is chosen is around what is lit amber: the selected panels and seams")
+{
+    Document doc;
+    const PanelId left = doc.add(Panel{.name = "left"});
+    const OpRef<Rect> leftRect = doc.add(left, Rect{.width = 20_cm, .height = 30_cm});
+    doc.arrange(left, Arrangement{.placed = true, .at = {-40, 100, 0}});
+    const PanelId right = doc.add(Panel{.name = "right"});
+    const OpRef<Rect> rightRect = doc.add(right, Rect{.width = 20_cm, .height = 30_cm});
+    doc.arrange(right, Arrangement{.placed = true, .at = {40, 100, 0}});
+    const SeamId seam = doc.add(Seam::between({left, leftRect.right()}, {right, rightRect.left()}));
+    session::Session session(doc, session::Threading::OneStepPerAdvance);
+    session.update();
+
+    EXPECT(!sceneOf(session, {}).chosen, "nothing selected, nothing to frame");
+    const auto one = sceneOf(session, {.selected = right}).chosen;
+    REQUIRE(one);
+    EXPECT_NEAR(one->middle().x, 40.0, "the selected panel alone");
+    EXPECT_NEAR(one->max.x - one->min.x, 20.0, "all of it");
+    const auto both = sceneOf(session, {.selected = right, .others = {left}}).chosen;
+    REQUIRE(both);
+    EXPECT_NEAR(both->middle().x, 0.0, "and those selected with it");
+    EXPECT_NEAR(both->max.x - both->min.x, 100.0, "all of them");
+    const auto sewn = sceneOf(session, {.seams = {seam}}).chosen;
+    REQUIRE(sewn);
+    EXPECT((sewn->min.x > -31.0 && sewn->max.x < 31.0), "a selected seam: along its edges, not the whole panels");
+}
+
 TEST_CASE("a body being chosen is drawn in the avatar's place, also when that is hidden, and is framed")
 {
     TwoPanels start;

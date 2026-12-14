@@ -1627,6 +1627,75 @@ TEST_CASE("Alt with the mouse turns, pans and dollies the camera; F frames every
            "F frames everything again, from where the camera looks");
 }
 
+TEST_CASE("F frames what is selected, on the table and in 3D, and View > Frame everything does not", "[qt]")
+{
+    Window w;
+    TableView* table = w.window.table();
+    SpaceView* space = w.window.space();
+    settle(w);
+    const auto pressF = [&] {
+        QKeyEvent f(QEvent::KeyPress, Qt::Key_F, Qt::NoModifier);
+        QApplication::sendEvent(table, &f);
+    };
+    const auto shown = [&] { return table->toTable({table->width() / 2.0, table->height() / 2.0}); };
+    const auto corners = [&] { return session::tableCorners(w.doc(), w.window.session().editor().shapes()); };
+    pressF();
+    const double whole = table->scale();
+    const Vec2 wholeMiddle = shown();
+
+    const PanelId front = w.panel("front");
+    std::vector<Vec2> points;
+    for (const session::TableCorner& corner : corners())
+        if (corner.panel == front) points.push_back(corner.at);
+    const std::optional<Bounds> box = bounds(points);
+    REQUIRE(box);
+    w.window.select(front);
+    settle(w);
+    pressF();
+    EXPECT((table->scale() > whole), "F with one panel selected comes nearer on the table");
+    EXPECT((length(shown() - box->middle()) < 1.0), "with that panel in the middle");
+
+    const std::vector<session::TableCorner> all = corners();
+    const session::TableCorner one = *std::ranges::find(all, front, &session::TableCorner::panel);
+    emit table->gestured(session::SelectCorners{{{front, one.corner}}, session::Pick::Replace});
+    settle(w);
+    pressF();
+    EXPECT((length(shown() - one.at) < 1e-6), "a selected corner is framed rather than its panel");
+    EXPECT((table->scale() * 10.0 <= std::min(table->width(), table->height())), "with 10 cm round it left in view");
+
+    if (space->drawing() != SpaceView::Drawing::Nothing) {
+        const double far = space->camera().distance;
+        space->key(Qt::Key_F);
+        REQUIRE(space->scene()->chosen);
+        EXPECT((length(space->camera().target - space->scene()->chosen->middle()) < 1e-6 && space->camera().distance < far),
+               "F in 3D frames the selected panel");
+    }
+
+    for (QAction* action : w.window.findChildren<QAction*>())
+        if (action->text() == "Frame everything") action->trigger();
+    EXPECT((std::abs(table->scale() - whole) < 1e-9 && length(shown() - wholeMiddle) < 1e-9), "View > Frame everything keeps framing everything");
+
+    emit table->gestured(session::SelectCorners{{}, session::Pick::Replace});
+    w.window.select(front);
+    settle(w);
+    pressF();
+    REQUIRE(table->scale() > whole);
+    w.window.select(std::nullopt);
+    settle(w);
+    pressF();
+    EXPECT((std::abs(table->scale() - whole) < 1e-9), "with nothing selected F frames everything");
+
+    w.window.shelf()->action(session::SelectionMode::Edge)->trigger();
+    const std::vector<session::TableEdge> edges = session::tableEdges(w.doc(), w.window.session().editor().shapes());
+    const session::TableEdge edge = *std::ranges::find(edges, front, [](const session::TableEdge& e) { return e.side.panel; });
+    emit table->gestured(session::SelectEdges{{edge.side}});
+    settle(w);
+    pressF();
+    const std::optional<Bounds> along = bounds(edge.along);
+    REQUIRE(along);
+    EXPECT((length(shown() - along->middle()) < 1e-6), "a selected edge is framed too");
+}
+
 namespace {
 
 // Where a point of the picture is in the view's own coordinates, as press() takes them.

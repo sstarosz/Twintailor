@@ -633,6 +633,8 @@ What comes next is in the [roadmap](../ROADMAP.md).
 
 ## 3D view
 
+- F in 3D frames the selected panels and seams. Edges and lines selected on the
+  table are not shown in 3D, so with only those selected it frames everything.
 - The see-through body shows cloth inside or behind it, not the body inside
   the cloth: draped cloth hides what it covers. Only the body's nearest side
   shows (not the torso behind an arm). A deactivated panel and the body are

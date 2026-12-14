@@ -481,8 +481,12 @@ void SpaceView::wheel(double steps) {
 }
 
 void SpaceView::key(QKeyCombination pressed) {
-    if (pressed == QKeyCombination(Qt::Key_F)) frame();
-    else if (pressed == QKeyCombination(Qt::Key_Escape) && (carryingStarted_ || pullingStarted_)) emit gestured(session::CancelDrag{});
+    if (pressed == QKeyCombination(Qt::Key_F)) {
+        if (scene_->chosen) {
+            camera_.frame(*scene_->chosen, pictureSize());
+            redraw();
+        } else frame();
+    } else if (pressed == QKeyCombination(Qt::Key_Escape) && (carryingStarted_ || pullingStarted_)) emit gestured(session::CancelDrag{});
     else emit keyed(pressed);
 }
 

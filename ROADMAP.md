@@ -204,7 +204,7 @@ the shirt for 3, 6, 7, 8 and 9; the jacket for 10 and 11; the uniform for all.
 | Exact moves: a gizmo on the chosen corner, its place typed in cm, the readout names the axis | M | #204, #203, #202 |
 | A right-click menu on edges, corners and panels | M | #239 |
 | An outline that would cross itself is refused | M | #190 |
-| Smaller things on the table: a whole ring's slit, a paste that follows the pointer, instances told from the background, hover on the shelf, F frames the selection, names not hidden, "…" for long names, Delete opens a shape's layer, the Set length icon, the shelf's tabs, lengths in the corner mode, room for parameter names | M | #255, #138, #142, #135, #140, #207, #35, #61, #196, #32, #276, #126 |
+| Smaller things on the table: a whole ring's slit, a paste that follows the pointer, instances told from the background, hover on the shelf, names not hidden, "…" for long names, Delete opens a shape's layer, the Set length icon, the shelf's tabs, lengths in the corner mode, room for parameter names | M | #255, #138, #142, #135, #207, #35, #61, #196, #32, #276, #126 |
 | The window tests stop crashing as the program ends, and the Attribute Editor is tested with every section open | S | #165, #268, #36 |
 | The program's icon and version; repaint only what changed if the table is measured slow | S | #161, #58, #59 |
 
@@ -221,7 +221,7 @@ first and may push steps out.
 | --- | --- | --- | --- |
 | 1 | Alignment points on the avatar (chest, waist, hips, sides, shoulders, arms, legs): one click puts a panel there instead of seven numbers | M | #90 |
 | 2 | Pins: click particles in 3D to hold them while the rest drapes. Freeze a panel: it keeps still and cloth rests on it | S | #211 |
-| 3 | Several panels selected in the 3D view and the Outliner, as on the table; the scale gizmo's point chosen; F frames the selection in 3D | M | #89, #139 |
+| 3 | Several panels selected in the 3D view and the Outliner, as on the table; the scale gizmo's point chosen | M | #89, #139 |
 | 4 | A deactivated panel in front does not stop the cloth behind it being pulled | S | #76 |
 | 5 | A copy or an instance of a draped panel starts with its source's drape, mirrored for a mirrored instance. A copy keeps its wrap and turn in space | M | #91, #128 |
 | 6 | Stretch shown as colour on the cloth, to see where a garment is tight, and a word when the pieces do not fit though their seams closed | M | #129 |
