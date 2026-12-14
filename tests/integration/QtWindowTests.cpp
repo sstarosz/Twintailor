@@ -9424,3 +9424,40 @@ TEST_CASE("the arrow of a button that opens a menu sits level with its words", "
     EXPECT(bottom >= 0, "the arrow is at the right end");
     EXPECT(std::abs((top + bottom) - (drawn.height() - 1)) <= 4, "the arrow is at the middle of the height");
 }
+
+TEST_CASE("a seam's card closes and opens by a click on its top, which lights as a layer's bar does, and stays closed when it is made again", "[qt]")
+{
+    SewnRow w;
+    w.window.select(w.middle);
+    settle(w);
+    const auto part = [&](SeamId seam, const char* name) {
+        QWidget* card = w.card(seam);
+        REQUIRE(card != nullptr);
+        QWidget* found = card->findChild<QWidget*>(name);
+        REQUIRE(found != nullptr);
+        return found;
+    };
+    const auto numbers = [&](SeamId seam) {
+        return part(seam, "seamFold")->isVisible() + part(seam, "seamOpens")->isVisible() + part(seam, "seamHold")->isVisible();
+    };
+    EXPECT((numbers(w.second) == 3), "open to begin with");
+
+    QWidget* top = part(w.second, "seamHead");
+    const QPoint margin(3, top->height() / 2);
+    const auto colourThere = [&] { return top->grab().toImage().pixelColor(margin * top->devicePixelRatio()); };
+    top->setAttribute(Qt::WA_UnderMouse, true);
+    EXPECT((colourThere() == theme::hoveredBand), "the top is lit under the pointer");
+    top->setAttribute(Qt::WA_UnderMouse, false);
+
+    clickOn(part(w.second, "seamHead"));
+    EXPECT((numbers(w.second) == 0), "closed, its three numbers are away");
+    EXPECT((part(w.second, "seamLengths")->isVisible() && part(w.second, "switch")->isVisible()), "what it sews and its buttons stay");
+    EXPECT((numbers(w.first) == 3), "the other card stays open");
+
+    static_cast<QToolButton*>(part(w.second, "switch"))->click();
+    w.window.tick();
+    EXPECT((!w.doc().get(w.second).on && numbers(w.second) == 0), "made again as it is switched off, it is still closed");
+
+    clickOn(part(w.second, "seamLengths"));  // a word on the top is the top too
+    EXPECT((numbers(w.second) == 3), "and a second click opens it");
+}

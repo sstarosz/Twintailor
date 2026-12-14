@@ -714,8 +714,9 @@ length. With no edge selected, Measure is the tape for the body (above).
   type. Delete does not remove an edge.
 - **Selected seams** are wider on the table, their second side green, with amber dashed lines and rings, and amber in 3D; their rows are marked in
   the Outliner, and the Attribute Editor shows their cards, where each can be
-  twisted, switched off or removed. While the pointer is on a seam's card, its two edges are lit on the
-  table.
+  twisted, switched off or removed. A click on the top of a card closes it to what it sews and its
+  buttons, and opens it again, as a layer's bar does. While the pointer is on a seam's card, its two edges
+  are lit on the table.
 - **Editing on the table**, and in 3D on the selected panels: Delete removes
   the selected seams, or the selected panels, or, with corners selected, the
   ones added with the Point tool; Ctrl+C remembers the panels, Ctrl+V pastes
