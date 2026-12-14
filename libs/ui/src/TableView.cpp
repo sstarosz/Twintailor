@@ -2571,8 +2571,10 @@ void TableView::paintEvent(QPaintEvent*) {
         p.setRenderHint(QPainter::Antialiasing, true);
         p.setPen(QPen(line, isChosen ? 2.5 : 1.8, Qt::SolidLine, Qt::SquareCap));
         p.setBrush(Qt::NoBrush);
-        for (const Edge& edge : d.pattern.edges)
-            if (!edge.seam) strokeSegments(p, onScreen(edgePoints(d.pattern, edge)), false);  // a slit is not drawn
+        if (std::ranges::none_of(d.pattern.edges, &Edge::seam)) strokeSegments(p, outline, true);
+        else  // a slit is not drawn: the other edges, each by itself
+            for (const Edge& edge : d.pattern.edges)
+                if (!edge.seam) strokeSegments(p, onScreen(edgePoints(d.pattern, edge)), false);
         // The cloth mesh: triangle sides, or why there are none.
         if (const sim::PanelMesh* mesh = mesh_ ? mesh_->find(d.panel) : nullptr) {
             std::vector<QPointF> at;
