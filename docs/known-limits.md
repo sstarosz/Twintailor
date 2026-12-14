@@ -52,6 +52,10 @@ What comes next is in the [roadmap](../ROADMAP.md).
   how near each pair is and the search for cloth that goes through cloth are
   spread over the processor's cores; the rest of a step runs on one. By
   Particles a step runs on one core.
+- Finer cloth is slower than its count of particles says: so that it stretches as little as cloth at 2 cm,
+  a step takes more sub-steps, twice as many at 1 cm and four times at 0.5 cm, and the finest panel sets
+  them for the whole cloth. The T-shirt and trousers sample takes about 32 ms a step at 2 cm, 240 ms at
+  1 cm and 2.3 s at 0.5 cm.
 - A cloth that ends a second no further than half a millimetre from where it began it rests: it is not
   stepped until something is done to it (an edit, a pull, another body or solver, Play pressed again).
   Cloth that creeps slower than that, a garment slipping down a few centimetres a minute, stops where it
@@ -413,6 +417,10 @@ What comes next is in the [roadmap](../ROADMAP.md).
 - A crease laid folded in 3D must run from one side of the panel to another and be straight. One that ends inside
   or is curved is held by the cloth alone, and a crease put on cloth that is draped already turns it only as
   far as the cloth lets it. A pleated panel (a Pleats layer) is not laid folded along its creases.
+- Folds pressed by creases come to rest when each fold is two particle distances wide or more. A narrower
+  fold can twitch: a knife pleat of 3 cm folds at 2 cm goes on moving at up to 12 cm/s. A smaller particle
+  distance on that panel lets it rest
+  ([decision 0101](decisions/0101-a-crease-alone-keeps-its-sides-apart.md)).
 - The cloth beyond a crease holds its shape as the cloth does: a long flap of soft cloth sags beyond a crease
   turned 90 degrees, as the cloth does anywhere. Nothing stiffens it yet (an interlining).
 - Which way a crease folds is by the panel's front and back, and a click on the table folds towards the front;
