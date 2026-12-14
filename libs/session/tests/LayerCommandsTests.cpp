@@ -190,3 +190,17 @@ TEST_CASE("which way pleats turn is set by a command; box pleats wider than thei
     const auto refused = editor.run(SetPleatKind{pleats, Pleats::Kind::Box});
     EXPECT((!refused && refused.error().find("make them 0.5 to 2.5 cm deep") != std::string::npos && editor.document().get(pleats).kind == Pleats::Kind::TowardsEnd), "boxes 8 cm wide in 6 cm of room are refused, saying which depths fit");
 }
+
+TEST_CASE("the first edge chosen for a Set length from the list gives it that edge's own length")
+{
+    Layered start;
+    Editor editor(start.doc);
+    const auto added = editor.run(AddLayer{start.panel, Offer::SetLength});
+    REQUIRE((added.has_value() && added->toChoose.has_value()));
+    const double before = width(editor, start.panel);  // 40: the rectangle made twice as wide
+    REQUIRE(editor.run(SetReference{added->operation, *added->toChoose, Reference(start.rect.bottom())}));
+    const auto length = [&] { return asNumber(std::get<SetLength>(editor.document().get(added->operation)).length); };
+    EXPECT((editor.shapes().ok() && length() == 40.0 && width(editor, start.panel) == before), "choosing the edge leaves the outline as it was");
+    REQUIRE(editor.run(SetReference{added->operation, *added->toChoose, Reference(start.rect.top())}));
+    EXPECT((length() == 40.0), "another edge chosen later keeps the length the layer has");
+}

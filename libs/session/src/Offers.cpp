@@ -58,7 +58,7 @@ OpData startOf(const Document& doc, PanelId panel, Offer offer) {
     case Offer::AdjustPoint: return AdjustPoint{.corner = {}, .dx = 0_cm, .dy = 0_cm};
     case Offer::AddPoint: return AddPoint{.at = {{}, 0.5}};
     case Offer::Scale: return Scale{.x = 1.0, .y = 1.0};
-    case Offer::SetLength: return SetLength{.edge = {}, .length = 20_cm};
+    case Offer::SetLength: return SetLength{.edge = {}, .length = unchosenLength};
     case Offer::Pleats: return Pleats{.edge = {}, .count = 6.0, .depth = 2_cm};
     case Offer::Dart: return Dart{.at = {{}, 10_cm}};
     case Offer::Crease: {

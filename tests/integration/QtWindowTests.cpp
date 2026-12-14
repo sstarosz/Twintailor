@@ -9475,3 +9475,16 @@ TEST_CASE("a seam's card starts closed, one line as high as a layer's bar, and a
     clickOn(part(w.second, "seamLengths"));  // and so is a word on it
     EXPECT((numbers(w.second) == 3), "and a third opens it");
 }
+
+TEST_CASE("the edge chosen for a Set length from the list keeps its length", "[qt]")
+{
+    Table w;
+    TableView* table = w.table();
+    const PanelId plain = w.panel("plain");
+    w.window.select(plain);
+    w.window.attributes()->addOperation(session::Offer::SetLength);
+    click(table, table->toScreen(between(w.corner(plain, -1, 1), w.corner(plain, 1, 1), 0.5)));
+    const OpId added = w.doc().operations(plain).back();
+    REQUIRE(std::holds_alternative<SetLength>(w.doc().get(added)));
+    EXPECT((asNumber(std::get<SetLength>(w.doc().get(added)).length) == 30.0 && w.width(plain) == 30.0), "it starts at the edge's own length");
+}

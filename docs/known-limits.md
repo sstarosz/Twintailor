@@ -316,9 +316,7 @@ What comes next is in the [roadmap](../ROADMAP.md).
   arcs (an arc keeps its angle); a free curve, a whole circle and a full
   ring's closing slit cannot be given a length, and the layer says so. Lines
   drawn before it keep their places, as they do for a moved corner. The ends
-  of an edge whose length a formula sets cannot be dragged. A Set length
-  added from the list starts at 20 cm, so choosing its edge makes the edge
-  jump; the Length tool and a double-click start from the edge's length.
+  of an edge whose length a formula sets cannot be dragged.
   On a rectangle, a double-click on its top types the width, which the
   bottom shares, until "Edge only" is chosen. Scaling a
   panel that has a Set length adds a Scale layer instead of changing the

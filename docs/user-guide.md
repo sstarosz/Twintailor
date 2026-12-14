@@ -126,6 +126,8 @@ length. With no edge selected, Measure is the tape for the body (above).
   of its rectangle, circle or ring, or a Scale layer), and giving any one
   edge its own length (the Set length layer): a trousers' waist and ankle,
   which a rectangle's top and bottom cannot say, or a T-shirt's shoulder.
+  Added from a panel's list of layers, it starts at the length of the edge
+  you choose for it, so the outline stays as it was.
   The Length tool (Draft tab): click an edge, then type its length in a bar
   on the table. A double-click on an edge's length label opens the same bar;
   on an edge nothing sets it adds a Set length layer as long as the edge is
