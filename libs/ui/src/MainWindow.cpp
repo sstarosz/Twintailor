@@ -866,6 +866,9 @@ void MainWindow::connectParts() {
         });
     });
     connect(parameters_, &ParametersPanel::addRequested, this, [this] { answer(session_.run(session::AddParameter{})); });
+    connect(parameters_, &ParametersPanel::duplicateRequested, this, [this](Param parameter) {
+        if (session_.document().contains(parameter)) answer(session_.run(session::AddParameter{.copyOf = parameter}));
+    });
     connect(parameters_, &ParametersPanel::measurementRenamed, this, [this](MeasurementId measurement, const QString& name) {
         if (session_.document().contains(measurement)) answer(session_.run(session::RenameMeasurement{measurement, name.toStdString()}));
     });
@@ -905,7 +908,7 @@ void MainWindow::connectParts() {
         if (session_.document().contains(parameter)) dragField(phase, session::SetField{parameter, Expr(value)});
     });
     connect(attributes_, &AttributeEditor::fieldDragged, this, [this](OpId layer, FieldId id, double value, session::DragPhase phase) {
-        if (session_.document().contains(layer)) dragField(phase, session::SetField{session::OperationField{layer, id}, Expr(value)});
+        if (session_.document().contains(layer)) dragField(phase, session::SetField{.field = session::OperationField{layer, id}, .value = Expr(value), .pulled = true});
     });
     connect(attributes_, &AttributeEditor::placeDragged, this, [this](session::PanelField place, double value, session::DragPhase phase) {
         if (session_.document().contains(place.panel)) dragField(phase, session::SetField{place, Expr(value)});

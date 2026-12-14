@@ -11,6 +11,8 @@
 #include "Expect.h"
 #include "twintailor/core/Avatar.h"
 #include "twintailor/core/Evaluate.h"
+#include "twintailor/core/Fields.h"
+#include "twintailor/core/Text.h"
 #include "twintailor/session/Editor.h"
 #include "CommandsHelpers.h"
 
@@ -101,6 +103,42 @@ TEST_CASE("a parameter is added with the first free name, renamed to one that fo
     REQUIRE(editor.run(RenameParameter{first->parameter, "hip"}));
     REQUIRE(editor.run(RemoveParameter{first->parameter}));
     EXPECT((editor.document().parameters().size() == 2), "removed");
+}
+
+TEST_CASE("a number pulled past a limit of a layer's field stays at the limit; typed, it is refused (#341)")
+{
+    Front start;
+    const OpId pleats = start.doc.add(start.panel, Pleats{.edge = start.rect.bottom(), .count = 3, .depth = 2_cm}).id;
+    Editor editor(start.doc);
+    const OperationField hold{pleats, FieldId{6}}, depth{pleats, FieldId{1}};
+    const auto numberOf = [&](FieldId id) { return asNumber(fields(editor.document().get(pleats))[id.index].value); };
+
+    REQUIRE(editor.run(SetField{.field = hold, .value = 0.5, .pulled = true}));
+    REQUIRE(editor.run(SetField{.field = hold, .value = 1.004, .pulled = true}));
+    EXPECT((numberOf(hold.field) == 1.0), "pulled past the most it may be, it is that");
+    REQUIRE(editor.run(SetField{.field = hold, .value = -0.3, .pulled = true}));
+    EXPECT((numberOf(hold.field) == 0.0), "and past the least, that");
+    EXPECT((!editor.run(SetField{.field = hold, .value = 1.004})), "typed, a number past the limit is refused");
+    EXPECT((!editor.run(SetField{.field = depth, .value = -1.0, .pulled = true}) && numberOf(depth.field) == 2.0),
+           "a limit the field may not be, as a depth of nothing, is no place to stop at");
+}
+
+TEST_CASE("a parameter is duplicated with its formula and kind, named with _copy, numbered if that is taken (#342)")
+{
+    Front start;
+    const Param half = start.doc.add(Parameter{.name = "half", .value = start.width / 2});
+    const Param share = start.doc.add(Parameter{.name = "share", .value = 0.25, .unit = Unit::Fraction});
+    Editor editor(start.doc);
+    const auto first = editor.run(AddParameter{.copyOf = half});
+    const auto second = editor.run(AddParameter{.copyOf = half});
+    const auto third = editor.run(AddParameter{.copyOf = share});
+    REQUIRE((first && second && third));
+    const Document& doc = editor.document();
+    EXPECT((doc.get(first->parameter).name == "half_copy" && doc.get(second->parameter).name == "half_copy2"), "named after it, numbered when taken");
+    EXPECT((formatExpr(doc.get(first->parameter).value, doc) == formatExpr(doc.get(half).value, doc)), "a formula stays a formula");
+    EXPECT((doc.get(third->parameter).unit == Unit::Fraction && asNumber(doc.get(third->parameter).value) == 0.25), "of the same kind");
+    REQUIRE(editor.undo());
+    EXPECT((editor.document().parameters().size() == 5), "each is one undo step");
 }
 
 TEST_CASE("putting on an avatar is a command and an undo step, and no outline is worked out again")

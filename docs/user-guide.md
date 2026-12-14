@@ -392,7 +392,11 @@ length. With no edge selected, Measure is the tape for the body (above).
 - **Parameters and formulas**: `waist / 4 + ease`, with limits per field, and
   the lengths measured on the body ("Measuring the body" above);
   an edit that would break something is refused and says why. A name too long
-  for the Parameters dock shows its start, and whole in its tooltip.
+  for the Parameters dock shows its start, and whole in its tooltip. The button
+  beside a parameter duplicates it (`neck_depth_copy`, with the same value or
+  formula). Right-click a field that holds a formula and choose **Keep the
+  value** to leave the number it comes to now; Bake does that to every field.
+  A layer's number pulled sideways stops at its limit.
 - **Timeline**: every step of a panel can be changed, switched off, or looked
   back at. A layer switched off or on stays where it is on screen, to compare
   by clicking its eye again and again.

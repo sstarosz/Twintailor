@@ -6,6 +6,7 @@
 #include <QApplication>
 #include <QCheckBox>
 #include <QComboBox>
+#include <QContextMenuEvent>
 #include <QCoreApplication>
 #include <QDialogButtonBox>
 #include <QDir>
@@ -3049,6 +3050,76 @@ TEST_CASE("a number is dragged sideways to change it, as one undo step; a formul
 
     dragField(*parameters.field(hip), 50.0);
     EXPECT((!asNumber(w.doc().get(hip).value).has_value()), "a formula stays a formula: it is typed, not dragged");
+}
+
+TEST_CASE("a layer's number pulled past its limit reads the limit, with no problem (#341)", "[qt]")
+{
+    Window w;
+    Document doc;
+    const PanelId band = doc.add(Panel{.name = "band"});
+    const auto rect = doc.add(band, Rect{.width = 30_cm, .height = 20_cm});
+    const OpId pleats = doc.add(band, Pleats{.edge = rect.bottom(), .count = 3, .depth = 2_cm, .hold = 0.95}).id;
+    w.window.open(doc, "band");
+    w.window.select(band);
+    w.window.attributes()->openLayer(pleats);
+    settle(w);
+    ValueField* hold = w.window.attributes()->field(pleats, FieldId{6});
+    REQUIRE((hold != nullptr && hold->text() == "95 %"));
+
+    dragField(*hold, 80.0);  // 8 % more than there is room for
+    settle(w);
+    hold = w.window.attributes()->field(pleats, FieldId{6});
+    EXPECT((hold->text() == "100 %"), "it stops at the limit itself");
+    EXPECT((!hold->refused() && !w.window.helpLine().contains("Not changed")), "and nothing is said to be wrong");
+}
+
+TEST_CASE("Keep the value takes a formula out of a field, and Ctrl+Z gives it back (#343)", "[qt]")
+{
+    Window w;
+    Document doc;
+    const Param neck = doc.add(Parameter{.name = "neck_width", .value = 14_cm});
+    const PanelId band = doc.add(Panel{.name = "band"});
+    const OpId rect = doc.add(band, Rect{.width = neck / 2, .height = 4_cm}).id;
+    w.window.open(doc, "band");
+    w.window.select(band);
+    w.window.attributes()->openLayer(rect);
+    settle(w);
+    const auto keepOn = [&](ValueField* field) {
+        QContextMenuEvent asked(QContextMenuEvent::Mouse, QPoint(10, 5), field->mapToGlobal(QPoint(10, 5)));
+        QApplication::sendEvent(field, &asked);
+        QWidget* menu = QApplication::activePopupWidget();
+        REQUIRE(menu != nullptr);
+        QAction* keep = menu->findChild<QAction*>("keepValue");
+        if (keep) keep->trigger();
+        menu->close();
+        settle(w);
+        return keep != nullptr;
+    };
+    const auto width = [&] { return asNumber(fields(w.doc().get(rect))[0].value); };
+
+    REQUIRE(keepOn(w.window.attributes()->field(rect, FieldId{0})));
+    EXPECT((width() == 7.0), "the field has the number the formula had");
+    EXPECT((asNumber(w.doc().get(neck).value) == 14.0), "and the parameter is left alone");
+    EXPECT((!keepOn(w.window.attributes()->field(rect, FieldId{0}))), "a number has no formula to take out");
+    w.window.shelf()->undo()->trigger();
+    EXPECT((!width().has_value()), "undo gives the formula back");
+}
+
+TEST_CASE("a parameter is duplicated by the button beside it, as one undo step (#342)", "[qt]")
+{
+    Window w;
+    Document doc;
+    const Param depth = doc.add(Parameter{.name = "neck_depth", .value = 8_cm});
+    doc.add(doc.add(Panel{.name = "band"}), Rect{.width = 20_cm, .height = depth});
+    w.window.open(doc, "band");
+    QToolButton* copy = w.window.parameters()->findChild<QToolButton*>("duplicateParameter");
+    REQUIRE(copy != nullptr);
+    copy->click();
+    const Param made = w.parameter("neck_depth_copy");
+    EXPECT((asNumber(w.doc().get(made).value) == 8.0), "with the same value");
+    EXPECT((w.window.parameters()->field(made)->text() == "8 cm"), "and a row of its own");
+    w.window.shelf()->undo()->trigger();
+    EXPECT((w.doc().parameters().size() == 1), "one undo step");
 }
 
 namespace {

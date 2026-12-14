@@ -361,8 +361,10 @@ What comes next is in the [roadmap](../ROADMAP.md).
   the dart is switched on. Where that seam was deleted by hand, the dart switched on gets it anew.
 - The numbers of a dragged dart are whole millimetres; Ctrl, which snaps a dragged corner to the
   grid, does not make them rounder than that.
-- A number pulled sideways in a field goes on past what the layer allows, and the layer then shows a
-  problem; it does not stop at the limit.
+- A number pulled sideways in a layer's field stops at the limits the field has of itself (a Hold at
+  100 %). Past what depends on the rest of the pattern (a point farther along an edge than the edge is
+  long), past a limit it may not be (a length of 0) and, for a parameter, past what a layer using it
+  allows, the change is refused or the layer shows a problem.
 - A Cut or a Split through a dart inside a panel is refused: neither piece could keep its part of
   the dart. Keep the line clear of the dart.
 - A dart into an edge is square to its edge: it cannot lean, because its two legs would not be the

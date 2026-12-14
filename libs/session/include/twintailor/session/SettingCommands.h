@@ -6,6 +6,7 @@
 
 #include <expected>
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <variant>
@@ -47,6 +48,8 @@ struct SetField {
     std::variant<Param, OperationField, PanelField> field;
     Expr value;
     Grows grows = Grows::AwayFromSeams;  // how the panels it reshapes grow
+    // A number pulled in a field: past a limit that the field of an operation takes, it is that limit.
+    bool pulled = false;
 
     using Done = Nothing;
     ChangeRules rules() const {
@@ -106,13 +109,16 @@ struct SetThickness {
 };
 
 // A new parameter. With no name it gets the first free of "p1", "p2" ...; a
-// name must be one that formulas can use and that no other parameter has.
+// name must be one that formulas can use and that no other parameter has. A
+// copy of one has its formula and its kind, and its name with "_copy",
+// numbered if that is taken; what else is asked for is not looked at.
 struct AddParameter {
     static constexpr std::string_view logName = "AddParameter";
 
     std::string name{};
     Expr value = 10_cm;
     Unit unit = Unit::Length;
+    std::optional<Param> copyOf{};
 
     struct Done {
         Param parameter;
