@@ -38,9 +38,18 @@ void apply(QApplication& app) {
         QPushButton#sectionHeader { text-align: left; background: #26282c; border: 0; border-top: 1px solid #1a1b1e; padding: 4px 8px; font-weight: 600; }
         QStatusBar { background: #121315; }
         QToolButton:hover, QPushButton:hover { background: %7; border: 1px solid %4; border-radius: 4px; }
+        QToolButton#addOperation { background: transparent; border: 1px solid transparent; border-radius: 4px; padding: 3px 20px 3px 5px; }
+        QToolButton#addOperation:hover { background: %7; border-color: %4; }
+        QToolButton#addOperation::menu-indicator { subcontrol-origin: padding; subcontrol-position: center right; right: 4px; }
         QPushButton#sectionHeader:hover { background: %7; }
+        QMenuBar::item { background: transparent; padding: 4px 9px; border-radius: 4px; }
+        QMenuBar::item:selected, QMenuBar::item:pressed { background: %7; }
+        QTabBar::tab { background: transparent; color: %8; border: 0; border-radius: 4px; padding: 4px 12px; margin: 1px 1px 0 1px; }
+        QTabBar::tab:selected { background: %1; color: %9; }
+        QTabBar::tab:hover:!selected { background: %7; color: %9; }
+        QTreeView::item:hover:!selected { background: %7; }
     )")
-                          .arg(header.name(), selectedFill.name(), selected.name(), edge.name(), formula.name(), error.name(), hovered.name()));
+                          .arg(header.name(), selectedFill.name(), selected.name(), edge.name(), formula.name(), error.name(), hovered.name(), quiet.name(), text.name()));
 }
 
 QString textColour(const QColor& colour) { return QString("color: %1").arg(colour.name()); }

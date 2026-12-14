@@ -254,7 +254,8 @@ they are in `tests/integration/`.
   on a card on the table, a `QToolButton` styled by `theme::cardButtons`. Every
   button lights under the pointer and is faint when switched off; the tests
   "every kind of button is lit under the pointer" and "a switched-off button
-  looks switched off" sweep them.
+  looks switched off" sweep them. Menus, tabs and tree rows light the same way
+  from the app's style sheet, and a layer's whole bar lights and takes a click.
 - **A number is typed and pulled in a `ValueField`,** never in a plain line
   edit: it reads the number with or without its unit, in every `Unit`, keeps
   the unit in sight while a bare number is typed, selects the number without
