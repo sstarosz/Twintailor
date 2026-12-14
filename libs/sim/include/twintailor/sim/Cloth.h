@@ -13,6 +13,13 @@
 // nothing is inside the body. It is stable for any setting, and the same
 // input always gives the same motion.
 //
+// Finer cloth takes more sub-steps (substeps()): each sub-step corrects a
+// length only once or twice, and a correction reaches one particle further
+// each time, so a mesh with more particles across the same cloth would hold
+// its lengths less well and be stretchier. With sub-steps in proportion to
+// how many particles there are along a length, cloth at 0.5 cm stretches as
+// little as at 2 cm, at four times the work per particle.
+//
 // Bending is resisted twice over. Cloth is cut flat and is as hard to bend out
 // of that as its fabric is stiff (Behaviour::bendingStiffness): a box pleat's
 // face stands flat, and a flap held at one end sags as a beam of that
@@ -172,6 +179,9 @@ public:
     const std::vector<OpenSeam>& openSeams() const { return open_; }
     // False if any position has stopped being a number.
     bool sound() const;
+    // How many sub-steps a step is cut into: 30 for cloth whose finest panel has particles 2 cm apart
+    // (defaultParticleDistance), and more for finer cloth, in proportion, up to 960.
+    int substeps() const { return substeps_; }
 
 private:
     struct Link {
@@ -316,6 +326,7 @@ private:
     void measureOpenSeams();  // the listed ones again; those that have closed leave the list
 
     Behaviour behaviour_;
+    int substeps_ = 30;  // substeps()
     double time_ = 0.0;
 
     // Per panel.

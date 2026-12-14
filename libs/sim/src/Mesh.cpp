@@ -496,6 +496,7 @@ PanelMesh meshPanel(PanelId panel, const Pattern& pattern, const Outline& outlin
     PanelMesh mesh;
     mesh.panel = panel;
     mesh.thickness = thickness;
+    mesh.particleDistance = d;
     std::vector<Segment> boundary;
 
     // Corners first. Corners in the same place are one particle: that is

@@ -1656,3 +1656,43 @@ TEST_CASE("a seam sewn through the layers of a pleat holds each layer behind the
     EXPECT((cloth.fastest() < 5.0), "and it hangs still");
     EXPECT((crossings(mesh, cloth.positions()) == 0), "with no cloth through cloth: beside the seam too the layers lie in their order");
 }
+
+TEST_CASE("finer cloth takes more sub-steps, in proportion to how many particles there are along a length")
+{
+    const auto substepsAt = [](double distance) {
+        Document doc;
+        const PanelId panel = doc.add(Panel{.name = "flag"});
+        doc.add(panel, Rect{.width = 10_cm, .height = 10_cm});
+        doc.arrange(panel, Arrangement{.placed = true, .at = {0, 100, 0}});
+        const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = distance});
+        return Cloth(mesh, arranged(doc, mesh)).substeps();
+    };
+    EXPECT((substepsAt(defaultParticleDistance) == 30), "cloth at the default particle distance takes 30 sub-steps a step");
+    EXPECT((substepsAt(3_cm) == 30), "coarser cloth takes no fewer");
+    EXPECT((substepsAt(1_cm) == 60), "cloth at 1 cm takes twice as many");
+    EXPECT((substepsAt(0.5_cm) == 120), "cloth at 0.5 cm takes four times as many");
+}
+
+TEST_CASE("finer cloth stretches as little as coarser cloth under its own weight")
+{
+    // A strip hanging from its top: with as many sub-steps at every particle distance, cloth at 0.5 cm hung
+    // several times further past its length than cloth at 2 cm, and trousers at 0.5 cm slid off the body.
+    const auto hangsBeyond = [](double distance) {
+        Document doc;
+        const PanelId panel = doc.add(Panel{.name = "strip"});
+        OpRef<Rect> rect = doc.add(panel, Rect{.width = 6_cm, .height = 30_cm});
+        doc.arrange(panel, Arrangement{.placed = true, .at = {0, 100, 0}});
+        const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = distance});
+        Cloth cloth(mesh, arranged(doc, mesh));
+        const EdgeParticles* top = mesh.panels[0].along(rect.top());
+        for (const uint32_t point : top->points) cloth.pin(0, point);
+        run(cloth, Body{}, 1.0);
+        const double pinned = cloth.positions()[0][top->points.front()].y;
+        double lowest = pinned;
+        for (const Vec3& p : cloth.positions()[0]) lowest = std::min(lowest, p.y);
+        return pinned - lowest - 30.0;
+    };
+    const double coarse = hangsBeyond(2_cm), fine = hangsBeyond(0.5_cm);
+    std::printf("      hangs beyond its 30 cm: %.2f cm at 2 cm, %.2f cm at 0.5 cm\n", coarse, fine);
+    EXPECT((fine < 1.5 * coarse + 0.1), "at 0.5 cm it hangs about as far past its length as at 2 cm");
+}

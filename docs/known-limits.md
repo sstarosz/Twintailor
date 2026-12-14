@@ -52,6 +52,10 @@ What comes next is in the [roadmap](../ROADMAP.md).
   how near each pair is and the search for cloth that goes through cloth are
   spread over the processor's cores; the rest of a step runs on one. By
   Particles a step runs on one core.
+- Finer cloth is slower than its count of particles says: so that it stretches as little as cloth at 2 cm,
+  a step takes more sub-steps, twice as many at 1 cm and four times at 0.5 cm, and the finest panel sets
+  them for the whole cloth. The T-shirt and trousers sample takes about 32 ms a step at 2 cm, 240 ms at
+  1 cm and 2.3 s at 0.5 cm.
 - A cloth that ends a second no further than half a millimetre from where it began it rests: it is not
   stepped until something is done to it (an edit, a pull, another body or solver, Play pressed again).
   Cloth that creeps slower than that, a garment slipping down a few centimetres a minute, stops where it

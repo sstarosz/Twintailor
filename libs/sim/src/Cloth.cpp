@@ -24,6 +24,10 @@ namespace {
 
 constexpr std::uint32_t none = 0xFFFFFFFFU;   // as a panel's first particle: it has none
 constexpr double stepSeconds = 1.0 / 60.0;  // how far Cloth::step moves time on
+// How many sub-steps a step is cut into, for cloth with particles defaultParticleDistance apart; finer cloth
+// takes more, in proportion (Cloth::substeps), up to the most.
+constexpr int subSteps = 30;
+constexpr int mostSubSteps = 960;
 constexpr double closedWithin = 0.2;        // cm: a stitch this short is closed
 
 // Whether each of a point's numbers is one.
@@ -342,6 +346,11 @@ Cloth::Cloth(const ClothMesh& mesh, const Placement& start, Behaviour behaviour)
         if (firstOf_[p] != none) thickness_ = std::max(thickness_, mesh.panels[p].thickness);
     checkTheSeams();
     findAlone();
+    // Finer cloth takes more sub-steps, so that it holds its lengths as well as cloth at the default distance.
+    double finest = defaultParticleDistance;
+    for (std::size_t p = 0; p < mesh.panels.size(); ++p)
+        if (firstOf_[p] != none) finest = std::min(finest, mesh.panels[p].particleDistance);
+    substeps_ = std::clamp(static_cast<int>(std::ceil(subSteps * defaultParticleDistance / finest - 1e-9)), subSteps, mostSubSteps);
     if (!edges_.empty()) {
         std::vector<double> lengths;
         lengths.reserve(edges_.size());
@@ -465,7 +474,6 @@ bool Cloth::sound() const {
 namespace {
 
 constexpr double outOfReach = std::numeric_limits<double>::infinity();  // a body too far to be met this step
-constexpr int subSteps = 30;
 constexpr double gravity = 981.0;     // cm per second squared
 constexpr double seamSpeed = 40.0;    // cm per second: how fast a stitch's thread is drawn in
 constexpr double leadSpeed = 300.0;    // cm per second: how fast a held particle follows the hand
@@ -613,7 +621,12 @@ void Cloth::solve(const std::vector<Hinge>& hinges) {
         double whole = hinge.give;
         for (std::size_t k = 0; k < 4; ++k) whole += lightness_[who[k]] * dot(push[k], push[k]);
         if (whole <= hinge.give || whole < 1e-12) continue;
-        const double by = -wrong / whole;
+        double by = -wrong / whole;
+        // A crease turns its sides no faster with more sub-steps a step: by no more than mostTurnPerPass in
+        // the time of one of the 30 sub-steps of cloth at the default distance. A hinge that gives is held
+        // back by that already; one held all the way, which does not give, is held back here.
+        const double turns = std::abs(wrong * ((whole - hinge.give) / whole)), most = mostTurnPerPass * subSteps / substeps_;
+        if (turns > most) by *= most / turns;
         for (std::size_t k = 0; k < 4; ++k) at_[who[k]] = at_[who[k]] + push[k] * (by * lightness_[who[k]]);
         // The particles sewn to the side's two go with them: the seam's threads have nothing to draw back.
         if (hinge.sewnA != none) {
@@ -1156,7 +1169,7 @@ void Cloth::keepFromTurning() {
 }
 
 void Cloth::step(const Body& body, Solver solver) {
-    constexpr double h = stepSeconds / subSteps;
+    const double h = stepSeconds / substeps_;
     const double standing = body.floor + fromBody();  // how high a particle is that rests on the floor
     liftPlacedPanels(body.floor);
 
@@ -1209,7 +1222,7 @@ void Cloth::step(const Body& body, Solver solver) {
     share(seamBends_, stiffness(), h * h);
     for (Hinge& hinge : hinges_) hinge.give = bends() / (4.0 * h * h) * (1.0 - hinge.hold) / std::max(hinge.hold, 1e-3);
     if (!byTriangles) findClosePairs(fastestNow);
-    for (int sub = 0; sub < subSteps; ++sub) {
+    for (int sub = 0; sub < substeps_; ++sub) {
         // The search looks as far as the cloth can come nearer in a step, within reason.
         if (byTriangles && sub % roomEvery == 0) findRoom(touching, touching + lookedBeyond + std::min(2.4 * fastestNow * stepSeconds, 0.6));
         // Move freely.
