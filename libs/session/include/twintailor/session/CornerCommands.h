@@ -54,6 +54,13 @@ struct DeleteCorners {
 
     std::vector<PanelCorner> corners;
 
+    // Why these corners cannot go, and the layer to change instead, where there is one.
+    struct Refusal {
+        std::string why;
+        std::optional<OpId> layer{};
+    };
+    std::optional<Refusal> refusal(const Document& doc) const;
+
     using Done = Nothing;
     static constexpr ChangeRules rules() { return {.ifItBreaks = IfItBreaks::Allow}; }
     std::expected<Done, std::string> apply(Document& doc, const Result& before) const;

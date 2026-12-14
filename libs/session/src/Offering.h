@@ -14,6 +14,9 @@ namespace twintailor::session {
 struct Added;
 enum class Offer;
 
+// How long a Set length from the list is until its edge is chosen, in cm.
+inline constexpr double unchosenLength = 20.0;
+
 // Adds the offered operation at the end of the panel's operations.
 Added addOffered(Document& doc, PanelId panel, Offer offer);
 

@@ -2,6 +2,8 @@
 
 #include <cmath>
 
+#include <algorithm>
+
 #include <catch2/catch_test_macros.hpp>
 
 #include "Expect.h"
@@ -102,10 +104,12 @@ TEST_CASE("a full ring closes on itself")
     Pattern shape = evaluate(doc)[panel];
     EXPECT((shape.edge(ring.startSide()).seam && shape.edge(ring.endSide()).seam), "its two sides are a seam");
     EXPECT((!shape.edge(ring.inner()).seam && !shape.edge(ring.outer()).seam), "its circles are real edges");
+    EXPECT((std::ranges::all_of(shape.vertices, &Vertex::seam)), "the ends of the slit are not corners of the cloth");
     Document half;
     PanelId h = half.add(Panel{.name = "half"});
     OpRef<RingSector> open = half.add(h, RingSector{.innerLength = 70_cm, .sweep = 180_deg, .depth = 60_cm});
     EXPECT((!evaluate(half)[h].edge(open.startSide()).seam), "a partial ring's sides are edges");
+    EXPECT((std::ranges::none_of(evaluate(half)[h].vertices, &Vertex::seam)), "and their ends are corners");
 }
 
 TEST_CASE("a sweep within a millionth of a degree of a full turn is a whole turn")

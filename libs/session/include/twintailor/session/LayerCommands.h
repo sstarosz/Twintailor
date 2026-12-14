@@ -71,7 +71,8 @@ struct MoveLayer {
     std::expected<Done, std::string> apply(Document& doc, const Result& before) const;
 };
 
-// What a layer uses (an edge, a corner, a line, a panel) set to another.
+// What a layer uses (an edge, a corner, a line, a panel) set to another. The first edge chosen for a
+// Set length from the list gives it that edge's own length.
 struct SetReference {
     static constexpr std::string_view logName = "SetReference";
 

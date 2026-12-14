@@ -776,8 +776,12 @@ void AttributeEditor::chooseFromDocument() { shownLayers_.clear(); }
 bool AttributeEditor::isOpen(OpId layer) const { return !std::ranges::contains(closed_, layer); }
 
 void AttributeEditor::openLayer(OpId layer) {
-    if (isOpen(layer)) return;
-    toggleLayer(layer);
+    layersSection_->setOpen(true);
+    if (!isOpen(layer)) toggleLayer(layer);  // the rows are made anew
+    if (const LayerRow* row = findBy(rows_, layer, &LayerRow::layer)) {
+        layerScroll_->ensureWidgetVisible(row->card);
+        ensureWidgetVisible(row->card);
+    }
 }
 
 void AttributeEditor::toggleLayer(OpId layer) {

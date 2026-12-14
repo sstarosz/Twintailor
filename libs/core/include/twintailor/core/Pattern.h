@@ -14,6 +14,7 @@ namespace twintailor {
 struct Vertex {
     CornerRef name;
     Vec2 position;
+    bool seam = false;  // an end of a full ring's closing slit, which is not a corner of the cloth: not drawn, not picked
     friend bool operator==(const Vertex&, const Vertex&) = default;
 };
 

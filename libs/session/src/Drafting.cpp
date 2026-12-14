@@ -986,9 +986,11 @@ Outcome Drafting::on(Session& session, const DeleteSelection& g) {
             for (const PanelId panel : panels) drop(panel);
         return outcome;
     }
-    if (const auto done = session.run(DeleteCorners{selection.corners}); !done)
+    const DeleteCorners remove{selection.corners};
+    if (const auto done = session.run(remove); !done) {
         refuse(outcome, done.error());  // a sentence that says what to do instead
-    else {
+        if (const auto no = remove.refusal(doc)) outcome.openLayer = no->layer;
+    } else {
         selection.corners.clear();
         letGoOfABarePanel();
     }
