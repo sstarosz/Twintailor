@@ -9195,7 +9195,6 @@ TEST_CASE("every kind of button is lit under the pointer (#135)", "[qt]")
         if (button->objectName() != "layerName") reference = button;
     EXPECT((lit(w.window.shelf()->toolbox()->widgetForAction(w.window.shelf()->action(Tool::Move)))), "a tool's button");
     EXPECT((lit(editor.findChild<QPushButton*>("sectionHeader"))), "a section's header");
-    EXPECT((lit(layer->findChild<QPushButton*>("layerName"))), "a layer's name");
     EXPECT((lit(reference)), "the name of a layer's corner");
     EXPECT((lit(layer->findChild<QToolButton*>("remove"))), "a layer's small button");
 
@@ -9213,11 +9212,72 @@ TEST_CASE("every kind of button is lit under the pointer (#135)", "[qt]")
     for (QAbstractButton* button : w.window.findChildren<QAbstractButton*>()) {
         if (!button->isVisible() || !button->isEnabled() || button->isChecked() || button->width() < 4) continue;
         if (qobject_cast<QCheckBox*>(button) || button->inherits("QDockWidgetTitleButton")) continue;
+        if (button->objectName() == "layerName") continue;  // lit with its whole bar: the test below
         ++others;
         INFO(button->metaObject()->className() << " " << button->objectName().toStdString() << " " << button->text().toStdString() << " " << button->toolTip().toStdString());
         EXPECT((lit(button)), "lit under the pointer");
     }
     EXPECT((others > 30), "the whole window was looked at");
+
+    // What is clicked and is no button: the menu bar, a tab, a row of the Outliner.
+    const auto pointedAt = [](QWidget* widget, QPoint at) {
+        const QImage away = widget->grab().toImage();
+        widget->setAttribute(Qt::WA_UnderMouse, true);
+        QHoverEvent over(QEvent::HoverMove, at, widget->mapToGlobal(at), QPointF(-1, -1));
+        QApplication::sendEvent(widget, &over);
+        send(widget, QEvent::MouseMove, at, Qt::NoButton, Qt::NoButton, {});
+        const QImage under = widget->grab().toImage();
+        QHoverEvent gone(QEvent::HoverLeave, QPointF(-1, -1), QPointF(-1, -1), at);
+        QApplication::sendEvent(widget, &gone);
+        widget->setAttribute(Qt::WA_UnderMouse, false);
+        return away != under;
+    };
+    QMenuBar* menu = w.window.menuBar();
+    EXPECT((pointedAt(menu, menu->actionGeometry(menu->actions().value(1)).center())), "a menu's name");
+    QTabBar* tabs = w.window.shelf()->findChild<QTabBar*>();
+    REQUIRE((tabs != nullptr && tabs->currentIndex() == 0));
+    EXPECT((pointedAt(tabs, tabs->tabRect(1).center())), "a tab of the shelf");
+    Outliner* outliner = w.window.outliner();
+    EXPECT((pointedAt(outliner->viewport(), outliner->visualItemRect(outliner->topLevelItem(0)).center())), "a row of the Outliner");
+}
+
+TEST_CASE("a layer's whole bar lights and takes a click, as its name does (#135)", "[qt]")
+{
+    Table w;
+    const PanelId plain = w.panel("plain");
+    w.window.select(plain);
+    const QPointF corner = w.table()->toScreen(w.corner(plain, 1, 1));
+    drag(w.table(), corner, by(corner, w.table(), 5, 0));
+    AttributeEditor& editor = *w.window.attributes();
+    const OpId moved = w.doc().operations(plain).back();
+    const OpId base = w.doc().operations(plain).front();
+    const auto layer = [&](OpId op) { return editor.findChild<QFrame*>(QString("layer%1").arg(op.value)); };
+    const auto bar = [&](OpId op) { return layer(op)->findChild<QFrame*>("layerHead"); };
+    const auto isOpen = [&](OpId op) { return editor.field(op, FieldId{0}) != nullptr; };
+    const auto clickOnBar = [&](OpId op, QPoint at) {
+        QWidget* on = bar(op);
+        send(on, QEvent::MouseButtonPress, at, Qt::LeftButton, Qt::LeftButton, {});
+        send(on, QEvent::MouseButtonRelease, at, Qt::LeftButton, Qt::NoButton, {});
+        QApplication::processEvents();
+    };
+    QApplication::processEvents();
+    REQUIRE((layer(moved) != nullptr && layer(base) != nullptr));
+
+    // At its left margin, where there is no name.
+    const QPoint margin(3, bar(moved)->height() / 2);
+    const auto colourThere = [&] { return bar(moved)->grab().toImage().pixelColor(margin * bar(moved)->devicePixelRatio()); };
+    const QColor away = colourThere();
+    bar(moved)->setAttribute(Qt::WA_UnderMouse, true);
+    EXPECT((colourThere() != away && colourThere() == theme::hoveredBand), "the bar is lit from end to end");
+    bar(moved)->setAttribute(Qt::WA_UnderMouse, false);
+
+    for (const OpId op : {moved, base}) {
+        const bool was = isOpen(op);
+        clickOnBar(op, {3, bar(op)->height() / 2});
+        EXPECT((isOpen(op) != was), "a click on the bar opens or shuts the layer, the base shape too");
+        clickOnBar(op, {3, bar(op)->height() / 2});
+        EXPECT((isOpen(op) == was), "and a second one takes it back");
+    }
 }
 
 TEST_CASE("a name too long for its place in a layer is cut with an ellipsis and whole in its tooltip (#35)", "[qt]")
@@ -9317,4 +9377,25 @@ TEST_CASE("the buttons of every card on the table look alike", "[qt]")
         EXPECT((button->font().pixelSize() == 15), "words and signs of one size");
     }
     EXPECT((looked > 10), "the cards are there with their buttons, shown or not");
+}
+
+TEST_CASE("the arrow of a button that opens a menu sits level with its words", "[qt]")
+{
+    Table w;
+    w.window.select(w.panel("plain"));
+    QApplication::processEvents();
+    QToolButton* add = w.window.attributes()->findChild<QToolButton*>("addOperation");
+    const QImage drawn = add->grab().toImage();
+    const int ground = qGray(drawn.pixel(drawn.width() - 2, 1));
+    int top = drawn.height();
+    int bottom = -1;
+    for (int y = 1; y < drawn.height() - 1; ++y)
+        for (int x = drawn.width() - 16; x < drawn.width() - 2; ++x)
+            if (std::abs(qGray(drawn.pixel(x, y)) - ground) > 30) {
+                top = std::min(top, y);
+                bottom = std::max(bottom, y);
+            }
+    CAPTURE(top, bottom, drawn.width(), drawn.height());
+    EXPECT(bottom >= 0, "the arrow is at the right end");
+    EXPECT(std::abs((top + bottom) - (drawn.height() - 1)) <= 4, "the arrow is at the middle of the height");
 }
