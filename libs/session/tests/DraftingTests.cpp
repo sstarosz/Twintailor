@@ -2113,6 +2113,7 @@ TEST_CASE("Delete removes corners added with the Point tool and refuses the corn
     const Outcome refused = drafting.handle(session, DeleteSelection{});
     EXPECT((refused.refused && refused.notice.find("1. Rectangle") != std::string::npos && refused.notice.find("Remove or change that layer") != std::string::npos),
            "a corner of the rectangle says which layer it belongs to");
+    EXPECT((refused.openLayer == layers[0]), "and that layer is the one to open");
     EXPECT((session.editor().version() == steps && drafting.selection.corners.size() == 1), "and nothing changes");
 
     drafting.handle(session, SelectCorners{{{front, first}, {front, rect.topLeft()}}, Pick::Replace});

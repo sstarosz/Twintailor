@@ -68,3 +68,13 @@ TEST_CASE("a box takes the corners inside it, of whichever panels")
     EXPECT((both.size() == 6 && both.front().panel == two.a && both.back().panel == two.b), "where the panels meet, the corners of both");
     EXPECT(cornersIn(corners, {5, 2}, {15, 8}).empty(), "nothing inside");
 }
+
+TEST_CASE("the ends of a whole ring's slit are not offered as corners; a half ring has its four")
+{
+    Document doc;
+    doc.add(doc.add(Panel{.name = "whole"}), RingSector{.innerLength = 70_cm, .sweep = 360_deg, .depth = 20_cm});
+    const PanelId half = doc.add(Panel{.name = "half", .at = {200, 0}});
+    doc.add(half, RingSector{.innerLength = 70_cm, .sweep = 180_deg, .depth = 20_cm});
+    const std::vector<TableCorner> corners = tableCorners(doc, evaluate(doc));
+    EXPECT((corners.size() == 4 && std::ranges::all_of(corners, [&](const TableCorner& c) { return c.panel == half; })), "only the half ring's");
+}

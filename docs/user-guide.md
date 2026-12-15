@@ -126,6 +126,8 @@ length. With no edge selected, Measure is the tape for the body (above).
   of its rectangle, circle or ring, or a Scale layer), and giving any one
   edge its own length (the Set length layer): a trousers' waist and ankle,
   which a rectangle's top and bottom cannot say, or a T-shirt's shoulder.
+  Added from a panel's list of layers, it starts at the length of the edge
+  you choose for it, so the outline stays as it was.
   The Length tool (Draft tab): click an edge, then type its length in a bar
   on the table. A double-click on an edge's length label opens the same bar;
   on an edge nothing sets it adds a Set length layer as long as the edge is
@@ -687,7 +689,9 @@ length. With no edge selected, Measure is the tape for the body (above).
   first, and corners of several panels are selected, dragged and deleted
   together, each drag or Delete one undo step. An instance's corner dragged with
   the same one of its source only follows it. The docks show the panel of the
-  corner picked last. In the edge mode a click on an edge
+  corner picked last. Delete on a corner that a shape made (a rectangle's)
+  takes nothing away: it says which layer the corner belongs to and opens that
+  layer in the Attribute Editor. In the edge mode a click on an edge
   selects it, and so does a click on a line inside a panel or on a pleat's fold, which are lit under the
   pointer as edges are; a box takes lines with edges. With one line selected, the Crease, Curve, Length and
   Split tools act on it as soon as they are chosen. A double-click on a crease or on a pleat's fold opens

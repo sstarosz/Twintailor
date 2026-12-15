@@ -24,7 +24,29 @@ namespace {
 
 constexpr std::uint32_t none = 0xFFFFFFFFU;   // as a panel's first particle: it has none
 constexpr double stepSeconds = 1.0 / 60.0;  // how far Cloth::step moves time on
+// How many sub-steps a step is cut into, for cloth with particles defaultParticleDistance apart; finer cloth
+// takes more, in proportion (Cloth::substeps), up to the most.
+constexpr int subSteps = 30;
+constexpr int mostSubSteps = 960;
 constexpr double closedWithin = 0.2;        // cm: a stitch this short is closed
+
+// How far from a crease's line, in particle distances, particles on its two sides are left to the crease: it alone
+// keeps them apart, by its angle and the gap its layers need. Kept apart by their distance as well, the two pushed
+// the cloth to and fro for good, and a pleat pressed by creases never came to rest. So are two particles that each
+// lie on a crease turned the same way: the edges of two folds, which meet side by side as a knife pleat's fold
+// meets the next pleat's, and which a particle distance between them would push open. Folds turned the other way
+// (the two of one pleat) lie a layer apart and are kept apart as all other cloth.
+constexpr double besideACrease = 1.25;
+
+// Whether two places of a flat panel lie on the two sides of a crease, each within `reach` of its line.
+bool acrossACrease(const std::vector<CreaseLine>& creases, Vec2 one, Vec2 other, double reach) {
+    return std::ranges::any_of(creases, [&](const CreaseLine& line) {
+        const Vec2 along = line.end - line.start;
+        if (dot(along, along) < 1e-12) return false;
+        return cross(along, one - line.start) * cross(along, other - line.start) < 0.0 && distanceToSegment(one, line.start, line.end) <= reach &&
+               distanceToSegment(other, line.start, line.end) <= reach;
+    });
+}
 
 // Whether each of a point's numbers is one.
 bool somewhere(const Vec3& point) { return std::isfinite(point.x) && std::isfinite(point.y) && std::isfinite(point.z); }
@@ -116,6 +138,7 @@ std::vector<RoundFold> roundFoldsOf(const PanelMesh& panel, const std::vector<ch
 
 Cloth::Cloth(const ClothMesh& mesh, const Placement& start, Behaviour behaviour) : behaviour_(behaviour) {
     firstOf_.assign(mesh.panels.size(), none);
+    creasesOf_.resize(mesh.panels.size());
     positions_.resize(mesh.panels.size());
     // Each side of a triangle that no other shares, by its two particles: from, to and the triangle's far corner.
     std::map<std::pair<uint32_t, uint32_t>, std::array<uint32_t, 3>> outline;
@@ -145,6 +168,13 @@ Cloth::Cloth(const ClothMesh& mesh, const Placement& start, Behaviour behaviour)
         panelOf_.insert(panelOf_.end(), panel.points.size(), static_cast<uint32_t>(p));
         flat_.insert(flat_.end(), panel.points.begin(), panel.points.end());
         positions_[p] = start[p];
+        creasesOf_[p] = {panel.creases, besideACrease * panel.particleDistance};
+        for (const Vec2 point : panel.points) {
+            char on = 0;
+            for (const CreaseLine& line : panel.creases)
+                if (distanceToSegment(point, line.start, line.end) < 1e-6) on = line.angle > 0.0 ? 1 : 2;
+            onACrease_.push_back(on);
+        }
 
         // A particle weighs a third of each triangle it is a corner of.
         std::vector<double> mass(panel.points.size(), 0.0);
@@ -344,6 +374,11 @@ Cloth::Cloth(const ClothMesh& mesh, const Placement& start, Behaviour behaviour)
         if (firstOf_[p] != none) thickness_ = std::max(thickness_, mesh.panels[p].thickness);
     checkTheSeams();
     findAlone();
+    // Finer cloth takes more sub-steps, so that it holds its lengths as well as cloth at the default distance.
+    double finest = defaultParticleDistance;
+    for (std::size_t p = 0; p < mesh.panels.size(); ++p)
+        if (firstOf_[p] != none) finest = std::min(finest, mesh.panels[p].particleDistance);
+    substeps_ = std::clamp(static_cast<int>(std::ceil(subSteps * defaultParticleDistance / finest - 1e-9)), subSteps, mostSubSteps);
     if (!edges_.empty()) {
         std::vector<double> lengths;
         lengths.reserve(edges_.size());
@@ -467,7 +502,6 @@ bool Cloth::sound() const {
 namespace {
 
 constexpr double outOfReach = std::numeric_limits<double>::infinity();  // a body too far to be met this step
-constexpr int subSteps = 30;
 constexpr double gravity = 981.0;     // cm per second squared
 constexpr double seamSpeed = 40.0;    // cm per second: how fast a stitch's thread is drawn in
 constexpr double leadSpeed = 300.0;    // cm per second: how fast a held particle follows the hand
@@ -624,7 +658,12 @@ void Cloth::solve(const std::vector<Hinge>& hinges) {
         double whole = hinge.give;
         for (std::size_t k = 0; k < 4; ++k) whole += light[k] * dot(push[k], push[k]);
         if (whole <= hinge.give || whole < 1e-12) continue;
-        const double by = -wrong / whole;
+        double by = -wrong / whole;
+        // A crease turns its sides no faster with more sub-steps a step: by no more than mostTurnPerPass in
+        // the time of one of the 30 sub-steps of cloth at the default distance. A hinge that gives is held
+        // back by that already; one held all the way, which does not give, is held back here.
+        const double turns = std::abs(wrong * ((whole - hinge.give) / whole)), most = mostTurnPerPass * subSteps / substeps_;
+        if (turns > most) by *= most / turns;
         for (std::size_t k = 0; k < 4; ++k) at_[who[k]] = at_[who[k]] + push[k] * (by * light[k]);
         if (hinge.sewnA != none) {
             at_[hinge.sewnA] = at_[hinge.sewnA] + push[0] * (by * light[0]);
@@ -1119,9 +1158,11 @@ void Cloth::keepLayersInOrder(bool lookAtAll) {
 // towards the back. Cloth that is being sewn keeps no turn as a whole round its upright axis: each garment,
 // the panels its seams join, about the upright line through its middle.
 void Cloth::keepFromTurning() {
-    // Of the turn, taken away each sub-step: a quarter of it is gone in a step. More disturbs how other garments are
-    // sewn (at 5% a seam of the trousers ends on the wrong side of a leg).
+    // Of the turn, taken away each of the 30 sub-steps of cloth at the default distance: a quarter of it is gone in
+    // a step. More disturbs how other garments are sewn (at 5% a seam of the trousers ends on the wrong side of a
+    // leg). Finer cloth, with more sub-steps, loses less in each, and as much in a step.
     constexpr double partOfTheTurn = 0.01;
+    const double part = substeps_ == subSteps ? partOfTheTurn : 1.0 - std::pow(1.0 - partOfTheTurn, static_cast<double>(subSteps) / substeps_);
     std::vector<uint32_t> garmentOf(firstOf_.size());  // of each panel, the first of the panels that seams join it to
     std::ranges::iota(garmentOf, uint32_t{0});
     const auto first = [&](uint32_t panel) {
@@ -1160,13 +1201,13 @@ void Cloth::keepFromTurning() {
         if (!taking(i)) continue;
         const Turning& one = turning[garmentOf[panelOf_[i]]];
         if (one.spread < 1e-9) continue;
-        const double round = partOfTheTurn * one.turn / one.spread;  // radians a second round the upright axis
+        const double round = part * one.turn / one.spread;  // radians a second round the upright axis
         speed_[i].x -= round * (at_[i].z - one.middle.z), speed_[i].z += round * (at_[i].x - one.middle.x);
     }
 }
 
 void Cloth::step(const Body& body, Solver solver) {
-    constexpr double h = stepSeconds / subSteps;
+    const double h = stepSeconds / substeps_;
     const double standing = body.floor + fromBody();  // how high a particle is that rests on the floor
     liftPlacedPanels(body.floor);
 
@@ -1219,7 +1260,7 @@ void Cloth::step(const Body& body, Solver solver) {
     share(seamBends_, stiffness(), h * h);
     for (Hinge& hinge : hinges_) hinge.give = bends() / (4.0 * h * h) * (1.0 - hinge.hold) / std::max(hinge.hold, 1e-3);
     if (!byTriangles) findClosePairs(fastestNow);
-    for (int sub = 0; sub < subSteps; ++sub) {
+    for (int sub = 0; sub < substeps_; ++sub) {
         // The search looks as far as the cloth can come nearer in a step, within reason.
         if (byTriangles && sub % roomEvery == 0) findRoom(touching, touching + lookedBeyond + std::min(2.4 * fastestNow * stepSeconds, 0.6));
         // Move freely.
@@ -1390,6 +1431,9 @@ void Cloth::findClosePairs(double fastestNow) {
                         if (panelOf_[i] == panelOf_[j]) {
                             const Vec2 flat = flat_[j] - flat_[i];
                             if (dot(flat, flat) < neighbours * neighbours) continue;
+                            if (onACrease_[i] && onACrease_[i] == onACrease_[j]) continue;
+                            const Creases& creases = creasesOf_[panelOf_[i]];
+                            if (!creases.lines.empty() && acrossACrease(creases.lines, flat_[i], flat_[j], creases.reach)) continue;
                         }
                         close_.push_back({i, j});
                     }

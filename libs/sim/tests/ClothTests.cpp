@@ -303,6 +303,46 @@ TEST_CASE("a seam that folds the cloth turns its two panels at the seam as a cre
     }
 }
 
+TEST_CASE("a seam's fold turns the cloth round nothing: two panels sewn with a fold, falling freely, do not start turning as a whole")
+{
+    // The two panels of the test above, folded 90 degrees at their seam, falling with nothing to hold them: only
+    // the cloth itself acts on itself, and what it does to itself cannot turn it as a whole.
+    Document doc;
+    const PanelId lower = doc.add(Panel{.name = "lower"});
+    const OpRef<Rect> held = doc.add(lower, Rect{.width = 30_cm, .height = 15_cm});
+    const PanelId upper = doc.add(Panel{.name = "upper"});
+    const OpRef<Rect> free = doc.add(upper, Rect{.width = 30_cm, .height = 15_cm});
+    Seam seam = Seam::between({lower, held.top()}, {upper, free.bottom()});
+    seam.fold = 90.0;
+    doc.add(seam);
+    doc.arrange(lower, Arrangement{.placed = true, .at = {0, 992.5, 0}});
+    doc.arrange(upper, Arrangement{.placed = true, .at = {0, 1007.5, 0}});
+    const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = 2_cm});
+    Cloth cloth(mesh, arranged(doc, mesh));
+    run(cloth, Body{}, 1.0);
+    const Placement before = cloth.positions();
+    cloth.step(Body{});
+    // How fast it turns as a whole, about its middle: the turn of all its particles together, each counted
+    // alike (their masses differ a little, so a little turn is left even in cloth that does not turn).
+    Vec3 middle{};
+    std::size_t count = 0;
+    for (const auto& panel : cloth.positions())
+        for (const Vec3& p : panel) middle = middle + p, ++count;
+    middle = middle * (1.0 / static_cast<double>(count));
+    Vec3 turning{};
+    double spread = 0.0;
+    for (std::size_t p = 0; p < cloth.positions().size(); ++p)
+        for (std::size_t i = 0; i < cloth.positions()[p].size(); ++i) {
+            const Vec3 from = cloth.positions()[p][i] - middle, speed = (cloth.positions()[p][i] - before[p][i]) * 60.0;
+            turning = turning + cross(from, speed);
+            spread += dot(from, from);
+        }
+    const double degreesASecond = length(turning) / spread * 180.0 / std::numbers::pi;
+    std::printf("      a folded seam falling freely: the cloth turns %.2f degrees a second\n", degreesASecond);
+    EXPECT((cloth.sound()), "every position is still a number");
+    EXPECT((degreesASecond < 3.0), "the cloth folds at its seam but does not turn as a whole");
+}
+
 TEST_CASE("a seam sewn start to start, whose two fronts face opposite ways, folds towards the front of its first side for a positive angle and towards its back for a negative one")
 {
     for (const double angle : {90.0, -90.0}) {
@@ -409,6 +449,41 @@ TEST_CASE("a panel with knife pleats pressed by creases hangs with its pleats cl
     EXPECT((std::abs(topRight - topLeft - 12.0) < 1.0), "the top is as wide as the pleats leave it: 24 cm less 12 hidden");
     EXPECT((right - left < 15.0), "and the pleats stay closed down to the bottom, which is no wider");
     EXPECT((cloth.fastest() < 2.0), "and the cloth comes to rest");
+}
+
+TEST_CASE("knife pleats pressed by creases stay at rest at any particle distance: they do not twitch")
+{
+    // The panel of the test above, at 2, 1.5 and 1 cm (30, 40 and 60 sub-steps a step), each fold two particle
+    // distances wide. Particles beside a crease, and the edges of two folds that meet, were kept a particle distance
+    // apart as well as by the creases; the two pushed the cloth to and fro and it went at 3.5 to 7 cm/s for good.
+    for (const double distance : {2.0, 1.5, 1.0}) {
+        Document doc;
+        const PanelId panel = doc.add(Panel{.name = "skirt"});
+        const double scale = distance / 1.5;
+        const OpRef<Rect> rect = doc.add(panel, Rect{.width = Expr(24.0 * scale), .height = 20_cm});
+        const auto fold = [&](double at, double angle) {
+            const OpRef<LineBetween> line = doc.add(panel, LineBetween{.from = rect.bottomLeft(), .fromOffset = {Expr(at), 0_cm}, .to = rect.topLeft(), .toOffset = {Expr(at), 0_cm}});
+            doc.add(panel, Crease{.line = line.line(), .angle = angle});
+        };
+        fold(6.0 * scale, -180.0);
+        fold(9.0 * scale, 180.0);
+        fold(15.0 * scale, 180.0);
+        fold(18.0 * scale, -180.0);
+        doc.arrange(panel, Arrangement{.placed = true, .at = {0, 100, 0}});
+        const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = distance});
+        Cloth cloth(mesh, arranged(doc, mesh));
+        for (const uint32_t point : mesh.panels[0].along(rect.top())->points) cloth.pin(0, point);
+        run(cloth, Body{}, 4.0);
+        double fastest = 0.0;
+        while (cloth.time() < 6.0) {
+            cloth.step(Body{});
+            fastest = std::max(fastest, cloth.fastest());
+        }
+        std::printf("      creased pleats at %.1f cm, %d sub-steps, from 4 to 6 s: fastest %.2f cm/s, %zu triangles through each other\n", distance, cloth.substeps(), fastest,
+                    crossings(mesh, cloth.positions()));
+        EXPECT((fastest < 1.0), "from 4 to 6 s no particle goes faster than 1 cm/s");
+        EXPECT((crossings(mesh, cloth.positions()) == 0), "and no cloth goes through cloth");
+    }
 }
 
 //----------------------------------------------------------------------------
@@ -1660,4 +1735,44 @@ TEST_CASE("a seam sewn through the layers of a pleat holds each layer behind the
     EXPECT((through >= 8 && behind == through), "each layer is behind the back of the cloth that shows: one 3 mm, the next 6 mm");
     EXPECT((cloth.fastest() < 5.0), "and it hangs still");
     EXPECT((crossings(mesh, cloth.positions()) == 0), "with no cloth through cloth: beside the seam too the layers lie in their order");
+}
+
+TEST_CASE("finer cloth takes more sub-steps, in proportion to how many particles there are along a length")
+{
+    const auto substepsAt = [](double distance) {
+        Document doc;
+        const PanelId panel = doc.add(Panel{.name = "flag"});
+        doc.add(panel, Rect{.width = 10_cm, .height = 10_cm});
+        doc.arrange(panel, Arrangement{.placed = true, .at = {0, 100, 0}});
+        const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = distance});
+        return Cloth(mesh, arranged(doc, mesh)).substeps();
+    };
+    EXPECT((substepsAt(defaultParticleDistance) == 30), "cloth at the default particle distance takes 30 sub-steps a step");
+    EXPECT((substepsAt(3_cm) == 30), "coarser cloth takes no fewer");
+    EXPECT((substepsAt(1_cm) == 60), "cloth at 1 cm takes twice as many");
+    EXPECT((substepsAt(0.5_cm) == 120), "cloth at 0.5 cm takes four times as many");
+}
+
+TEST_CASE("finer cloth stretches as little as coarser cloth under its own weight")
+{
+    // A strip hanging from its top: with as many sub-steps at every particle distance, cloth at 0.5 cm hung
+    // several times further past its length than cloth at 2 cm, and trousers at 0.5 cm slid off the body.
+    const auto hangsBeyond = [](double distance) {
+        Document doc;
+        const PanelId panel = doc.add(Panel{.name = "strip"});
+        OpRef<Rect> rect = doc.add(panel, Rect{.width = 6_cm, .height = 30_cm});
+        doc.arrange(panel, Arrangement{.placed = true, .at = {0, 100, 0}});
+        const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = distance});
+        Cloth cloth(mesh, arranged(doc, mesh));
+        const EdgeParticles* top = mesh.panels[0].along(rect.top());
+        for (const uint32_t point : top->points) cloth.pin(0, point);
+        run(cloth, Body{}, 1.0);
+        const double pinned = cloth.positions()[0][top->points.front()].y;
+        double lowest = pinned;
+        for (const Vec3& p : cloth.positions()[0]) lowest = std::min(lowest, p.y);
+        return pinned - lowest - 30.0;
+    };
+    const double coarse = hangsBeyond(2_cm), fine = hangsBeyond(0.5_cm);
+    std::printf("      hangs beyond its 30 cm: %.2f cm at 2 cm, %.2f cm at 0.5 cm\n", coarse, fine);
+    EXPECT((fine < 1.5 * coarse + 0.1), "at 0.5 cm it hangs about as far past its length as at 2 cm");
 }

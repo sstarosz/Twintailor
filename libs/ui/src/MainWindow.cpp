@@ -545,6 +545,7 @@ void MainWindow::on(const session::Gesture& gesture) {
     shelf_->setTool(drafting_.tool);  // a drawing tool that has done its work is back to Select
     refresh();
     frameTimes_.took(session::FrameTimes::Work::Change, static_cast<double>(took.nsecsElapsed()) / 1e6);
+    if (done.openLayer) attributes_->openLayer(*done.openLayer);
     if (done.typeLength) {
         // The length is a field of a layer, but it is typed on the table, where the edge is: the
         // Attribute Editor is the back end of this, not the way to work.

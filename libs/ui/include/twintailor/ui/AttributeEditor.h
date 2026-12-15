@@ -89,7 +89,7 @@ public:
     // The layers as shown, top first; and whether one shows its fields.
     std::vector<OpId> layersShown() const;
     bool isOpen(OpId layer) const;
-    void openLayer(OpId layer);              // shows its fields, if closed
+    void openLayer(OpId layer);              // shows its fields, and scrolls to it
     void toggleLayer(OpId layer);            // as a click on its name
     void switchLayer(OpId layer, bool on);   // as a click on its eye
     // As dragging its name: `to` is its place among the panel's operations, oldest first.
