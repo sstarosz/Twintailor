@@ -77,7 +77,14 @@ struct Panel {
     // is finer and slower. None: the default, 2 cm. Where a seam joins panels
     // of different distances, the finer one sets the seam's particles.
     std::optional<double> particleDistance{};
+    // Which cloth it is worn over: 0 is worn next to the body, 1 over cloth of
+    // 0 (a jacket over a shirt), and so on. A panel starts outside the cloth of
+    // every lower wear order (sim::arranged); panels of one garment share one.
+    int wearOrder = 0;
 };
+
+// What a panel's wear order may be.
+inline constexpr int outermostWearOrder = 9;
 
 // What a panel's particle distance may be, in cm.
 inline constexpr double defaultParticleDistance = 2.0;
@@ -225,6 +232,8 @@ public:
     void setConstruction(PanelId panel, bool construction);
     // How fine the panel's cloth is meshed; none for the default.
     void setParticleDistance(PanelId panel, std::optional<double> cm);
+    // Which cloth the panel is worn over (Panel::wearOrder).
+    void setWearOrder(PanelId panel, int order);
     void remove(PanelId panel);
 
     // ---- Operations --------------------------------------------------------

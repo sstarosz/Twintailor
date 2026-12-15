@@ -570,6 +570,25 @@ What comes next is in the [roadmap](../ROADMAP.md).
 - A panel grows away from its sewn edges that kept their length. If every
   sewn edge changed (only side seams, and the panel got longer) it grows about
   the middle of those edges; a turn of the outline itself is not followed.
+- A wear order (Worn > Order) only puts cloth in order where it starts. While
+  it drapes, cloth is kept from cloth the same way whatever its order, so a
+  jacket pulled hard against a shirt can still go through it, and the shirt
+  is not kept inside the jacket.
+- A panel worn over other cloth is moved out by the deepest of its particles
+  that lies under that cloth, the whole panel as far: one corner deep inside
+  a sleeve moves the whole front out. Cloth more than 15 cm under the other
+  is taken as cloth on the other side of the body and left where it is.
+- "Out" is away from the upright line through x = 0, z = 0, the middle of a
+  body made on the program's axes: on an avatar that stands elsewhere, or for
+  cloth on a raised arm, it is not straight out from the skin.
+- A wrapped panel worn over other cloth is moved out all round, and so is
+  wider round at the start than its outline; a narrow ring moved far is
+  stretched a lot (in the owner's school uniform file, with the skirt worn
+  over the shirt, the most stretched side of the skirt started 6.7 times its
+  length). Its seams pull it back in, and while they do it can go through the
+  cloth it was moved outside. Arrange outer cloth near where it is worn.
+- An instance takes its source's wear order when it is made; a later change of
+  the source's is not followed. Select both to change them together.
 - A new panel stands where the table has it only within ±100 cm across and
   0-200 cm up around the body; further out it wraps round, a step further
   forward each time, and may then stand in front of another panel.

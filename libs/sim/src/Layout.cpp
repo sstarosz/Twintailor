@@ -1,7 +1,10 @@
 #include "twintailor/sim/Layout.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
+#include <cstddef>
+#include <cstdint>
 #include <functional>
 #include <numbers>
 #include <optional>
@@ -14,6 +17,7 @@
 #include "Arranging.h"
 #include "twintailor/core/Drawing.h"
 #include "twintailor/core/Evaluate.h"
+#include "twintailor/sim/Normals.h"
 
 namespace twintailor::sim {
 
@@ -555,10 +559,141 @@ std::vector<Vec3> arrangedPanel(const Arrangement& in, const PanelMesh& given) {
     return positions;
 }
 
+namespace {
+
+// Away from the body: level, straight out from the upright line through its middle (x = 0, z = 0); up
+// over that line.
+Vec3 awayFromBody(Vec3 at) {
+    const Vec3 level{at.x, 0.0, at.z};
+    return length(level) > 1e-9 ? normalized(level) : Vec3{0.0, 1.0, 0.0};
+}
+
+// Particles of cloth worn under a panel, found by where they are.
+class Underneath {
+public:
+    explicit Underneath(double cell) : cell_(cell) {}
+
+    void add(Vec3 at, Vec3 out, double layerGap, double particleDistance) {
+        const std::size_t index = particles_.size();
+        particles_.push_back({at, out, layerGap, particleDistance});
+        cells_[keyOf(cellOf(at))].push_back(static_cast<uint32_t>(index));
+    }
+    bool empty() const { return particles_.empty(); }
+
+    // How far `at` lies out from the cloth underneath, along the way that cloth faces, at the particle
+    // nearest it of those it lies over (or under) within `reach`: one it lies beside is passed by. With that
+    // particle's layer gap. None: it lies over or under none of them.
+    struct Over {
+        double out = 0.0;
+        Vec3 facing;
+        double layerGap = 0.0;
+    };
+    std::optional<Over> over(Vec3 at, double reach) const {
+        const std::array<long long, 3> low = cellOf(at - Vec3{reach, reach, reach}), high = cellOf(at + Vec3{reach, reach, reach});
+        std::optional<Over> found;
+        double nearest = reach * reach;
+        for (long long x = low[0]; x <= high[0]; ++x)
+            for (long long y = low[1]; y <= high[1]; ++y)
+                for (long long z = low[2]; z <= high[2]; ++z) {
+                    const auto cell = cells_.find(keyOf({x, y, z}));
+                    if (cell == cells_.end()) continue;
+                    for (const uint32_t index : cell->second) {
+                        const Particle& under = particles_[index];
+                        const Vec3 apart = at - under.at;
+                        const double distance = dot(apart, apart);
+                        if (distance >= nearest) continue;
+                        const double out = dot(apart, under.out);
+                        if (length(apart - under.out * out) > under.particleDistance) continue;  // beside it
+                        nearest = distance;
+                        found = Over{out, under.out, under.layerGap};
+                    }
+                }
+        return found;
+    }
+
+private:
+    struct Particle {
+        Vec3 at, out;
+        double layerGap = 0.0, particleDistance = 0.0;
+    };
+    std::array<long long, 3> cellOf(Vec3 at) const {
+        return {static_cast<long long>(std::floor(at.x / cell_)), static_cast<long long>(std::floor(at.y / cell_)), static_cast<long long>(std::floor(at.z / cell_))};
+    }
+    // Cells within a few metres of the body, each its own key.
+    static long long keyOf(std::array<long long, 3> cell) { return ((cell[0] + 4096) * 8192 + (cell[1] + 4096)) * 8192 + (cell[2] + 4096); }
+
+    double cell_;
+    std::vector<Particle> particles_;
+    std::unordered_map<long long, std::vector<uint32_t>> cells_;
+};
+
+// How deep under cloth of a lower wear order a panel's particle may lie and still be taken as worn under
+// it: deeper, and it is cloth on the other side of the body.
+constexpr double deepestUnder = 15.0_cm;
+// How many layer gaps out from the cloth underneath a panel starts: the gap the cloth keeps, and as much
+// again for the folds it falls into at the start.
+constexpr double layerGapsOut = 2.0;
+
+// Every panel moved out from the body until it lies outside the cloth of every lower wear order: a panel
+// with no wrap straight out, one that is wrapped round, each particle out from the body. Its shape is
+// kept, and the panels of one wear order are moved as the panels under them are.
+void wornOverLowerOrders(const Document& doc, const ClothMesh& cloth, Placement& placement) {
+    std::vector<int> orders(cloth.panels.size(), 0);
+    for (std::size_t i = 0; i < cloth.panels.size(); ++i)
+        if (doc.contains(cloth.panels[i].panel)) orders[i] = doc.get(cloth.panels[i].panel).wearOrder;
+    std::vector<int> outer = orders;
+    std::ranges::sort(outer);
+    outer.erase(std::ranges::unique(outer).begin(), outer.end());
+    for (std::size_t o = 1; o < outer.size(); ++o) {
+        const int order = outer[o];
+        const std::vector<std::vector<Vec3>> facing = clothNormals(cloth, placement);
+        Underneath underneath(5.0_cm);
+        for (std::size_t i = 0; i < cloth.panels.size(); ++i) {
+            if (orders[i] >= order || facing[i].size() != placement[i].size()) continue;
+            const PanelMesh& mesh = cloth.panels[i];
+            for (std::size_t k = 0; k < placement[i].size(); ++k) {
+                // The way out of the cloth: its front, or its back where that faces away from the body. Cloth
+                // lying level faces up.
+                const Vec3 front = facing[i][k];
+                const double level = dot(front, awayFromBody(placement[i][k]));
+                const bool outward = std::abs(level) >= 0.2 ? level > 0.0 : front.y >= 0.0;
+                underneath.add(placement[i][k], outward ? front : front * -1.0, mesh.layerGap, mesh.particleDistance);
+            }
+        }
+        if (underneath.empty()) continue;
+        for (std::size_t i = 0; i < cloth.panels.size(); ++i) {
+            if (orders[i] != order || placement[i].empty()) continue;
+            std::vector<Vec3>& at = placement[i];
+            const PanelMesh& mesh = cloth.panels[i];
+            Vec3 middle{};
+            for (const Vec3& point : at) middle = middle + point;
+            const Vec3 straight = awayFromBody(middle * (1.0 / static_cast<double>(at.size())));
+            const bool wrapped = arrangementOf(doc, mesh).wrap != 0.0;
+            // A particle that has been moved out may lie under other cloth now: a few rounds see to that.
+            for (int round = 0; round < 4; ++round) {
+                double furthest = 0.0;
+                for (const Vec3& point : at) {
+                    const std::optional<Underneath::Over> under = underneath.over(point, deepestUnder);
+                    if (!under) continue;
+                    const double gap = layerGapsOut * std::max(mesh.layerGap, under->layerGap);
+                    if (under->out >= gap) continue;
+                    const Vec3 way = wrapped ? awayFromBody(point) : straight;
+                    furthest = std::max(furthest, (gap - under->out) / std::max(dot(way, under->facing), 0.25));
+                }
+                if (furthest <= 0.0) break;
+                for (Vec3& point : at) point = point + (wrapped ? awayFromBody(point) : straight) * furthest;
+            }
+        }
+    }
+}
+
+} // namespace
+
 Placement arranged(const Document& doc, const ClothMesh& cloth) {
     Placement placement;
     placement.reserve(cloth.panels.size());
     for (const PanelMesh& mesh : cloth.panels) placement.push_back(arrangedPanel(arrangementOf(doc, mesh), mesh));
+    wornOverLowerOrders(doc, cloth, placement);
     return placement;
 }
 

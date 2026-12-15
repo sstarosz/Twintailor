@@ -250,6 +250,8 @@ std::string toText(const Document& doc, const SceneState& state) {
             if (in.anchor) add(out, " {} {}", in.anchor->x, in.anchor->y);
             out += '\n';
         }
+        // Next to the body says nothing: it is what a panel is unless told.
+        if (panel.wearOrder != 0) add(out, "worn {}\n", panel.wearOrder);
         for (OpId op : doc.operations(id)) {
             const OpData& data = doc.get(op);
             add(out, "op {} {} {:d}", op.value, typeNames[data.index()], doc.enabled(op));
@@ -549,6 +551,7 @@ private:
             {"parameter", &Reader::readParameter},
             {"panel", &Reader::readPanel},
             {"arrange", &Reader::readArrangement},
+            {"worn", &Reader::readWearOrder},
             {"op", &Reader::readOperation},
             {"seam", &Reader::readSeam},
             {"measure", &Reader::readMeasurement},
@@ -633,6 +636,14 @@ private:
         if (!words.done()) description.particleDistance = words.particleDistance();  // none: the default
         DocumentAccess::restore(doc_, id, std::move(description));
         panel_ = id;
+    }
+
+    // The window writes no wear order outside its limits, so one that is has been damaged.
+    void readWearOrder(Words& words) {
+        if (!panel_) throw Problem{"a wear order comes before any panel"};
+        const long long order = words.whole();
+        if (order < 0 || order > outermostWearOrder) throw Problem{std::format("a panel's wear order must be from 0 to {}", outermostWearOrder)};
+        doc_.setWearOrder(*panel_, static_cast<int>(order));
     }
 
     void readArrangement(Words& words) {

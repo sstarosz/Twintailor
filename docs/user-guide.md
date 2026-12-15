@@ -546,6 +546,16 @@ length. With no edge selected, Measure is the tape for the body (above).
   and the other panels keep their drape, at rest. The seams between them are
   drawn closed again. It is an undo step too. Select every panel and it is a
   Reset of all.
+- **Which cloth is worn over which**: a panel's **Worn > Order** in the
+  Attribute Editor says which cloth it is worn over: 0 next to the body (the
+  default), 1 over that, and so on up to 9. Select a jacket's panels, type 1,
+  and all of them are worn over the shirt's 0; one undo step. A panel starts
+  outside the cloth of every lower order: in 3D, before Play and after Reset,
+  it stands two layers of cloth out from the shirt it was arranged inside, the
+  whole panel moved straight out from the body (a wrapped one moved out all
+  round), its shape kept. Its place in space (In space) stays as you set it.
+  A draped panel keeps its drape: Reset it to start it outside. An instance
+  or a copy is worn as its source is. The order is saved with the file.
 - **Live link**: edit the pattern while the cloth is draped and it stays
   draped. A panel that cannot be made into cloth for a while (its outline
   crosses itself, say) comes back as it hung when the shape is put right.
