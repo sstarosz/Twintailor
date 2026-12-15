@@ -4,6 +4,7 @@
 #include <array>
 #include <bit>
 #include <cmath>
+#include <cstdlib>
 #include <cstdint>
 #include <limits>
 #include <map>
@@ -22,6 +23,11 @@ namespace twintailor::sim {
 
 namespace {
 
+double knob(const char* name, double fallback) {
+#pragma warning(suppress : 4996)
+    const char* v = std::getenv(name);
+    return v ? std::atof(v) : fallback;
+}
 constexpr std::uint32_t none = 0xFFFFFFFFU;   // as a panel's first particle: it has none
 constexpr double stepSeconds = 1.0 / 60.0;  // how far Cloth::step moves time on
 // How many sub-steps a step is cut into, for cloth with particles defaultParticleDistance apart; finer cloth
@@ -385,7 +391,20 @@ Cloth::Cloth(const ClothMesh& mesh, const Placement& start, Behaviour behaviour)
         for (const Link& edge : edges_) lengths.push_back(edge.rest);
         const auto median = lengths.begin() + std::ssize(lengths) / 2;
         std::ranges::nth_element(lengths, median);
-        apart_ = 0.6 * *median + thickerThanHeld();
+        apart_ = knob("TT_APART", 0.6) * *median + thickerThanHeld();
+        if (knob("TT_RING", 0) > 0) {
+            linked_.assign(at_.size(), {});
+            for (const Link& e : edges_) linked_[e.a].push_back(e.b), linked_[e.b].push_back(e.a);
+            if (knob("TT_RING", 0) > 1) for (const Link& e : folds_) linked_[e.a].push_back(e.b), linked_[e.b].push_back(e.a);
+            if (knob("TT_RING", 0) > 2) {
+                std::vector<std::vector<uint32_t>> two(linked_.size());
+                for (std::size_t i = 0; i < linked_.size(); ++i) {
+                    for (uint32_t n : linked_[i]) { two[i].push_back(n); for (uint32_t m : linked_[n]) if (m != i) two[i].push_back(m); }
+                    std::ranges::sort(two[i]); two[i].erase(std::unique(two[i].begin(), two[i].end()), two[i].end());
+                }
+                linked_ = std::move(two);
+            }
+        }
     }
 }
 
@@ -1315,6 +1334,16 @@ void Cloth::step(const Body& body, Solver solver) {
                 Vec3* const at = at_.data();
                 const double* const light = lightness_.data();
                 const double apartSquared = apart_ * apart_;
+                static const double byNormal = knob("TT_X", 0);
+                std::vector<Vec3> normals;
+                if (byNormal > 0) {
+                    normals.assign(at_.size(), Vec3{});
+                    for (const auto& f : faces_) {
+                        const Vec3 n = cross(at_[f[1]] - at_[f[0]], at_[f[2]] - at_[f[0]]);
+                        for (uint32_t c : f) normals[c] = normals[c] + n;
+                    }
+                    for (Vec3& n : normals) { const double l = length(n); if (l > 1e-12) n = n * (1.0 / l); }
+                }
                 const char* const led = led_.empty() ? nullptr : led_.data();
                 for (const Pair& pair : close_) {
                     if (led && (led[pair.a] || led[pair.b])) continue;  // the cloth under a hand is led through other cloth
@@ -1326,6 +1355,21 @@ void Cloth::step(const Body& body, Solver solver) {
                     const double gap = std::sqrt(squared);
                     const double wa = light[pair.a], wb = light[pair.b];
                     const double push = (apart_ - gap) / gap / (wa + wb);
+                    if (byNormal > 0) {
+                        const Vec3 na = normals[pair.a], nb = normals[pair.b];
+                        Vec3 n = na + (dot(na, nb) >= 0.0 ? nb : nb * -1.0);
+                        const double l = length(n);
+                        if (l > 1e-6) {
+                            n = n * (1.0 / l);
+                            const double along = (dx * n.x + dy * n.y + dz * n.z) / gap;
+                            if (std::abs(along) > byNormal) {
+                                const Vec3 way = n * (along > 0.0 ? gap : -gap);
+                                a.x -= way.x * push * wa, a.y -= way.y * push * wa, a.z -= way.z * push * wa;
+                                b.x += way.x * push * wb, b.y += way.y * push * wb, b.z += way.z * push * wb;
+                                continue;
+                            }
+                        }
+                    }
                     a.x -= dx * push * wa, a.y -= dy * push * wa, a.z -= dz * push * wa;
                     b.x += dx * push * wb, b.y += dy * push * wb, b.z += dz * push * wb;
                 }
@@ -1431,6 +1475,7 @@ void Cloth::findClosePairs(double fastestNow) {
                         if (panelOf_[i] == panelOf_[j]) {
                             const Vec2 flat = flat_[j] - flat_[i];
                             if (dot(flat, flat) < neighbours * neighbours) continue;
+                            if (!linked_.empty() && std::ranges::find(linked_[i], j) != linked_[i].end()) continue;
                             if (onACrease_[i] && onACrease_[i] == onACrease_[j]) continue;
                             const Creases& creases = creasesOf_[panelOf_[i]];
                             if (!creases.lines.empty() && acrossACrease(creases.lines, flat_[i], flat_[j], creases.reach)) continue;

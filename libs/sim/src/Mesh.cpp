@@ -1,4 +1,5 @@
-﻿#include "twintailor/sim/Mesh.h"
+#include "twintailor/sim/Mesh.h"
+#include <cstdlib>
 #include "twintailor/core/Evaluate.h"
 #include "twintailor/sim/Layout.h"
 
@@ -577,6 +578,7 @@ public:
     }
     // The creases' pieces.
     std::span<const std::pair<Vec2, Vec2>> creasePieces() const { return std::span(pieces_); }
+    std::size_t outlinePieces() const { return outlinePieces_; }
     // Whether a piece of the outline or of a crease's line is nearer the place than `reach`.
     bool within(Vec2 p, double reach) const {
         return cells_.anyNear(p, reach, [&](uint32_t i) { return distanceToSegment(p, pieces_[i].first, pieces_[i].second) < reach; });
@@ -646,17 +648,25 @@ std::size_t spreadInside(std::vector<Vec2>& points, const Lines& lines, double d
     // First rows along every crease's line, as even triangles: the cloth folds there, and a fold leans as far
     // as the corners beside it stand from the line, so alike all along it lies evenly. Between two lines
     // nearer than a few rows, as between the folds of a pleat, the rows share the space evenly.
+    std::size_t pieceIndex = 0;
+#pragma warning(suppress : 4996)
+    const char* outRowsText = std::getenv("TT_OUTROWS");
+#pragma warning(suppress : 4996)
+    const char* rowsText = std::getenv("TT_ROWS");
+    const int outRows = outRowsText ? std::atoi(outRowsText) : rowsBesideFolds, creaseRows = rowsText ? std::atoi(rowsText) : rowsBesideFolds;
     for (const auto& [a, b] : lines.creasePieces()) {
+        const int rowsHere = pieceIndex++ < lines.outlinePieces() ? outRows : creaseRows;
+        if (rowsHere <= 0) continue;
         const Vec2 along = b - a;
         const double size = length(along);
         if (size < off) continue;  // the short end of a line: its neighbours have rows over it
         const Vec2 middle = (a + b) * 0.5, out = Vec2{-along.y, along.x} * (1.0 / size);
         const double even = size * std::numbers::sqrt3 / 2.0;
         for (const double side : {1.0, -1.0}) {
-            const double space = lines.across(middle, out * side, (2.0 * rowsBesideFolds + 1.0) * even);
+            const double space = lines.across(middle, out * side, (2.0 * rowsHere + 1.0) * even);
             const int slots = std::max(1, static_cast<int>(std::lround(space / even)));
             const double row = space / slots;
-            for (int k = 1; k <= std::min(rowsBesideFolds, slots - 1); ++k) {
+            for (int k = 1; k <= std::min(rowsHere, slots - 1); ++k) {
                 const Vec2 at = (k % 2 == 1 ? middle : a) + out * (side * row * k);
                 if (!lines.inside(at) || lines.within(at, off)) continue;
                 if (near.anyNear(at, fromLines, [&](uint32_t i) { return length(points[i] - at) < (i < onLines ? 0.9 * size : std::max(0.9 * row, off)); })) continue;

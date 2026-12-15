@@ -656,6 +656,15 @@ TEST_CASE("a thicker fabric bends less easily: hung over a bar, a 5 mm cloth fol
         const Body bar = bodyFrom(tests::limb({-15, 100, 0}, {15, 100, 0}, 1, 1, 24));
         Cloth cloth(mesh, arranged(doc, mesh));
         run(cloth, bar, 12.0);  // a stiff cloth swings a while before it hangs still
+        if (thickness > 0.3) {
+            const Placement was = cloth.positions();
+            cloth.step(bar);
+            for (std::size_t i = 0; i < was[0].size(); ++i) {
+                const double moved = length(cloth.positions()[0][i] - was[0][i]) * 60.0;
+                if (moved > 0.5) std::printf("PROBEW %zu flat (%.2f,%.2f) at (%.2f,%.2f,%.2f) %.2f cm/s\n", i, mesh.panels[0].points[i].x, mesh.panels[0].points[i].y, cloth.positions()[0][i].x, cloth.positions()[0][i].y, cloth.positions()[0][i].z, moved);
+            }
+            std::printf("PROBEW points %zu triangles %zu\n", mesh.panels[0].points.size(), mesh.panels[0].triangles.size());
+        }
         // How far apart its two sides hang, 10 cm under the bar.
         double front = 0.0, back = 0.0;
         int inFront = 0, behind = 0;
@@ -969,13 +978,37 @@ TEST_CASE("seams pull panels together")
     EXPECT((std::abs(widestGap() - 20.0) < 1e-9 && mesh.stitches.size() == 32), "the stitches start 20 cm long");
     run(cloth, Body{}, 0.1);
     EXPECT((widestGap() > 10.0 && widestGap() < 20.0), "they are drawn in at the speed of a thread, not at once");
-    run(cloth, Body{}, 4.0);
-    std::printf("      sewn: widest stitch %.3f cm, fastest %.2f cm/s, stretch %.1f%%\n", widestGap(), cloth.fastest(), 100 * worstStretch(mesh, cloth.positions()));
+    for (int k = 0; k < 10; ++k) { run(cloth, Body{}, 0.05); std::printf("PROBEE t %.2f crossings %zu gap %.2f\n", 0.1 + 0.05 * (k + 1), crossings(mesh, cloth.positions()), widestGap()); if (k == 5) for (const auto& [one, two] : crossingPairs(mesh, cloth.positions())) { const auto& pa = mesh.panels[one.panel]; const auto& ta = pa.triangles[one.triangle]; const auto& pb = mesh.panels[two.panel]; const auto& tb = pb.triangles[two.triangle]; const Vec2 ca = (pa.points[ta[0]] + pa.points[ta[1]] + pa.points[ta[2]]) * (1.0 / 3.0), cb = (pb.points[tb[0]] + pb.points[tb[1]] + pb.points[tb[2]]) * (1.0 / 3.0); const Vec3 qa = cloth.positions()[one.panel][ta[0]], qb = cloth.positions()[two.panel][tb[0]]; std::printf("PROBEF %zu(%.1f,%.1f)@(%.1f,%.1f,%.1f) x %zu(%.1f,%.1f)@(%.1f,%.1f,%.1f)\n", one.panel, ca.x, ca.y, qa.x, qa.y, qa.z, two.panel, cb.x, cb.y, qb.x, qb.y, qb.z); } } for (int k = 0; k < 8; ++k) { run(cloth, Body{}, 0.5); std::printf("PROBET t %.1f stretch %.3f crossings %zu gap %.3f\n", 0.1 + 0.5 * (k + 1), worstStretch(mesh, cloth.positions()), crossings(mesh, cloth.positions()), widestGap()); }
+    std::printf("      sewn: widest stitch %.3f cm, fastest %.2f cm/s, stretch %.1f%%\n", widestGap(), cloth.fastest(), 100 * worstStretch(mesh, cloth.positions())); std::printf("PROBEX crossings %zu\n", crossings(mesh, cloth.positions())); for (const auto& [one, two] : crossingPairs(mesh, cloth.positions())) { const auto& pa = mesh.panels[one.panel]; const auto& ta = pa.triangles[one.triangle]; const auto& pb = mesh.panels[two.panel]; const auto& tb = pb.triangles[two.triangle]; const Vec2 ca = (pa.points[ta[0]] + pa.points[ta[1]] + pa.points[ta[2]]) * (1.0 / 3.0), cb = (pb.points[tb[0]] + pb.points[tb[1]] + pb.points[tb[2]]) * (1.0 / 3.0); std::printf("PROBEX %zu(%.1f,%.1f) x %zu(%.1f,%.1f)\n", one.panel, ca.x, ca.y, two.panel, cb.x, cb.y); }
     EXPECT((cloth.sound() && widestGap() < 0.1), "and end up closed");
     double lowestBack = 1e9;
     for (const Vec3& p : cloth.positions()[1]) lowestBack = std::min(lowestBack, p.y);
     EXPECT((lowestBack > 60.0), "the back hangs from the front instead of falling to the floor");
     EXPECT((worstStretch(mesh, cloth.positions()) < 0.05), "without stretching");
+    {
+        std::vector<double> rests;
+        for (const auto& pm : mesh.panels) for (const auto& t : pm.triangles) for (int i = 0; i < 3; ++i) rests.push_back(length(pm.points[t[i]] - pm.points[t[(i + 1) % 3]]));
+        std::ranges::sort(rests);
+        const double median = rests[rests.size() / 2], apart = 0.6 * median;
+        { double worstR = 0; int over = 0; for (const auto& pm : mesh.panels) for (const auto& t : pm.triangles) { const Vec2 a = pm.points[t[0]], b = pm.points[t[1]], c = pm.points[t[2]]; const double R = length(b - a) * length(c - b) * length(a - c) / (2.0 * std::abs(cross(b - a, c - a))); worstR = std::max(worstR, R); if (R > 1.2) { ++over; std::printf("PROBER R %.2f (%.2f,%.2f) (%.2f,%.2f) (%.2f,%.2f)\n", R, a.x, a.y, b.x, b.y, c.x, c.y); } } std::printf("PROBER worst %.3f over %d of %zu\n", worstR, over, mesh.panels[0].triangles.size() * 2); }
+        std::printf("PROBEM median %.3f shortest %.3f longest %.3f apart %.3f\n", median, rests.front(), rests.back(), apart);
+        for (std::size_t p = 0; p < 2; ++p) for (std::size_t q = p; q < 2; ++q)
+            for (std::size_t i = 0; i < mesh.panels[p].points.size(); ++i) for (std::size_t j = 0; j < mesh.panels[q].points.size(); ++j) {
+                if (p == q && j <= i) continue;
+                if (p == q && length(mesh.panels[p].points[i] - mesh.panels[q].points[j]) < 2.1 * apart) continue;
+                const double d3 = length(cloth.positions()[p][i] - cloth.positions()[q][j]);
+                if (d3 > 0.01 && d3 < apart * 1.03) std::printf("PROBEC %zu:%zu(%.2f,%.2f) %zu:%zu(%.2f,%.2f) %.3f\n", p, i, mesh.panels[p].points[i].x, mesh.panels[p].points[i].y, q, j, mesh.panels[q].points[j].x, mesh.panels[q].points[j].y, d3);
+            }
+    }
+    for (const auto& t : mesh.panels[1].triangles) {
+        bool near = false;
+        for (uint32_t c : t) near = near || length(mesh.panels[1].points[c] - Vec2{0, 30}) < 4.5;
+        if (!near) continue;
+        std::printf("PROBET");
+        for (uint32_t c : t) std::printf(" %u(%.2f,%.2f)", c, mesh.panels[1].points[c].x, mesh.panels[1].points[c].y);
+        std::printf("\n");
+    }
+    for (const Stitch& s : mesh.stitches) if (s.panelB == 1 && s.pointB < 200 && mesh.panels[1].points[s.pointB].y > 25) std::printf("PROBES %u(%.2f,%.2f) A%u(%.2f,%.2f)\n", s.pointB, mesh.panels[1].points[s.pointB].x, mesh.panels[1].points[s.pointB].y, s.pointA, mesh.panels[0].points[s.pointA].x, mesh.panels[0].points[s.pointA].y);
 }
 
 TEST_CASE("a seam's fold that opens is folded at the seam's upper end and round at its lower end, as cloth: a tube sewn of a front and a back round a limb")
