@@ -41,12 +41,14 @@
 #include <atomic>
 #include <chrono>
 #include <clocale>
+#include <array>
 #include <cmath>
 #include <cstdlib>
 #include <fstream>
 #include <new>
 #include <numbers>
 #include <random>
+#include <span>
 #include <thread>
 
 #include <catch2/catch_test_macros.hpp>
@@ -2985,52 +2987,65 @@ TEST_CASE("Add operation offers a shape for an empty panel, then changes; one ne
 namespace {
 
 // Presses a field, moves the mouse sideways in steps with the button held, and lets go.
-void dragField(QWidget& field, double pixels) {
-    const QPointF from(10.0, 5.0);
-    const auto send = [&](QEvent::Type type, QPointF at, Qt::MouseButton button, Qt::MouseButtons held) {
-        QMouseEvent event(type, at, field.mapToGlobal(at), button, held, Qt::NoModifier);
+// The mouse moved sideways in steps while its button is held on a field, as the system sends it: the pointer goes
+// with the mouse, unless the field hides it and holds it still, and then each move starts from where it is held.
+void pullField(QWidget& field, std::span<const double> steps, Qt::KeyboardModifiers keys = {}) {
+    QPoint pointer = field.mapToGlobal(QPoint(10, 5));
+    QCursor::setPos(field.screen(), pointer);
+    const auto send = [&](QEvent::Type type, QPoint at, Qt::MouseButton button, Qt::MouseButtons held) {
+        QMouseEvent event(type, field.mapFromGlobal(QPointF(at)), QPointF(at), button, held, keys);
         QApplication::sendEvent(&field, &event);
     };
-    send(QEvent::MouseButtonPress, from, Qt::LeftButton, Qt::LeftButton);
-    for (int step = 1; step <= 5; ++step) send(QEvent::MouseMove, from + QPointF(pixels * step / 5.0, 0.0), Qt::NoButton, Qt::LeftButton);
-    send(QEvent::MouseButtonRelease, from + QPointF(pixels, 0.0), Qt::LeftButton, Qt::NoButton);
+    send(QEvent::MouseButtonPress, pointer, Qt::LeftButton, Qt::LeftButton);
+    for (const double step : steps) {
+        const QPoint to = pointer + QPoint(static_cast<int>(std::lround(step)), 0);
+        send(QEvent::MouseMove, to, Qt::NoButton, Qt::LeftButton);
+        pointer = field.cursor().shape() == Qt::BlankCursor ? QCursor::pos() : to;
+    }
+    send(QEvent::MouseButtonRelease, pointer, Qt::LeftButton, Qt::NoButton);
+}
+
+void dragField(QWidget& field, double pixels) {
+    const std::array<double, 5> steps{pixels / 5.0, pixels / 5.0, pixels / 5.0, pixels / 5.0, pixels / 5.0};
+    pullField(field, steps);
 }
 
 } // namespace
 
 // #5
-TEST_CASE("a number dragged past the edge of the screen goes on: the pointer comes back in at the other edge, and it is one undo step", "[qt]")
+TEST_CASE("a number dragged has no edge of the screen: the pointer is hidden and held still while the number moves, shows again where it was pressed, and it is one undo step", "[qt]")
 {
     Table w;
-    QWidget& field = *w.window.parameters()->field(w.widthParameter);
+    ValueField& field = *w.window.parameters()->field(w.widthParameter);
     const auto width = [&] { return *asNumber(w.doc().get(w.widthParameter).value); };
     const double was = width();
-    const QRect edges = field.screen()->virtualGeometry();
-    const auto send = [&](QEvent::Type type, QPointF global, Qt::MouseButton button, Qt::MouseButtons held) {
-        QMouseEvent event(type, field.mapFromGlobal(global), global, button, held, Qt::NoModifier);
-        QApplication::sendEvent(&field, &event);
-    };
-    // 200 pixels to the right, which there is room for.
-    const QPointF pressed = field.mapToGlobal(QPointF(10.0, 5.0));
-    REQUIRE(pressed.x() + 200.0 < edges.right() - 1);
-    send(QEvent::MouseButtonPress, pressed, Qt::LeftButton, Qt::LeftButton);
-    for (int step = 1; step <= 4; ++step) send(QEvent::MouseMove, pressed + QPointF(50.0 * step, 0.0), Qt::NoButton, Qt::LeftButton);
-    send(QEvent::MouseButtonRelease, pressed + QPointF(200.0, 0.0), Qt::LeftButton, Qt::NoButton);
+    dragField(field, 200.0);
     const double perPixel = (width() - was) / 200.0;
     REQUIRE(perPixel > 0.0);
     w.window.shelf()->undo()->trigger();
     REQUIRE(width() == was);
 
-    // To the right edge, in again at the left, and 200 pixels on from there.
+    // Further than every screen together is wide, in steps of 100 pixels.
+    const QPoint pressed = field.mapToGlobal(QPoint(10, 5));
+    const auto send = [&](QEvent::Type type, QPoint at, Qt::MouseButton button, Qt::MouseButtons held) {
+        QMouseEvent event(type, field.mapFromGlobal(QPointF(at)), QPointF(at), button, held, Qt::NoModifier);
+        QApplication::sendEvent(&field, &event);
+    };
+    QCursor::setPos(field.screen(), pressed);
     send(QEvent::MouseButtonPress, pressed, Qt::LeftButton, Qt::LeftButton);
-    const QPointF edge(edges.right(), pressed.y());
-    send(QEvent::MouseMove, edge, Qt::NoButton, Qt::LeftButton);
-    const QPointF cameIn = QCursor::pos();
-    EXPECT((cameIn.x() < edges.left() + 10), "at the right edge the pointer comes back in at the left");
-    send(QEvent::MouseMove, cameIn + QPointF(200.0, 0.0), Qt::NoButton, Qt::LeftButton);
-    send(QEvent::MouseButtonRelease, cameIn + QPointF(200.0, 0.0), Qt::LeftButton, Qt::NoButton);
-    const double way = (edge.x() - pressed.x()) + 200.0;
-    EXPECT((std::abs(width() - was - way * perPixel) <= perPixel * 2.0), "the number followed the whole way, further than the screen allows");
+    send(QEvent::MouseMove, pressed + QPoint(100, 0), Qt::NoButton, Qt::LeftButton);
+    const QPoint held = QCursor::pos();
+    EXPECT((field.cursor().shape() == Qt::BlankCursor && held == pressed + QPoint(100, 0)), "once the number moves the pointer is hidden, held where it is");
+    const int screens = field.screen()->virtualGeometry().width();
+    int way = 100;
+    while (way <= screens + 1000) {
+        send(QEvent::MouseMove, QCursor::pos() + QPoint(100, 0), Qt::NoButton, Qt::LeftButton);
+        way += 100;
+    }
+    EXPECT((QCursor::pos() == held), "after each move the pointer is put back where it is held");
+    send(QEvent::MouseButtonRelease, QCursor::pos(), Qt::LeftButton, Qt::NoButton);
+    EXPECT((std::abs(width() - was - way * perPixel) <= perPixel * 2.0), "the number followed the whole way, further than the screens are wide");
+    EXPECT((field.cursor().shape() != Qt::BlankCursor && QCursor::pos() == held), "let go, the pointer shows again where it was held");
     w.window.shelf()->undo()->trigger();
     EXPECT((width() == was), "and one undo takes all of it back");
 }
@@ -5335,17 +5350,9 @@ TEST_CASE("the length in the bar is typed or dragged sideways, as in the Attribu
 
     // A press on the number and a pull sideways, as a hand does it: the number follows, and is shown at once.
     const auto pull = [&](int pixels, Qt::KeyboardModifiers keys = {}) {
-        const QPointF from = QPointF(field->width() / 2.0, field->height() / 2.0);
-        QMouseEvent press(QEvent::MouseButtonPress, from, field->mapToGlobal(from), Qt::LeftButton, Qt::LeftButton, keys);
-        QApplication::sendEvent(field, &press);
-        for (int i = 1; i <= 5; ++i) {
-            const QPointF at = from + QPointF(pixels * i / 5.0, 0);
-            QMouseEvent move(QEvent::MouseMove, at, field->mapToGlobal(at), Qt::NoButton, Qt::LeftButton, keys);
-            QApplication::sendEvent(field, &move);
-        }
-        const QPointF to = from + QPointF(pixels, 0);
-        QMouseEvent release(QEvent::MouseButtonRelease, to, field->mapToGlobal(to), Qt::LeftButton, Qt::NoButton, keys);
-        QApplication::sendEvent(field, &release);
+        const double fifth = pixels / 5.0;
+        const std::array<double, 5> steps{fifth, fifth, fifth, fifth, fifth};
+        pullField(*field, steps, keys);
     };
     pull(40);
     EXPECT_NEAR((bottom()), (34.0), "pulling right makes it more: a tenth of a centimetre a pixel");
@@ -8294,6 +8301,10 @@ TEST_CASE("a number pulled on a card stops at its limits, and a count of pleats 
     dragField(*card.holdField(), -2000.0);
     settle(w);
     EXPECT((card.holdField()->text() == QString::fromStdString(formatValue(0.0, Unit::Fraction))), "and its hold at nothing");
+    const std::array<double, 2> pastAndBack{-2000.0, 40.0};
+    pullField(*card.holdField(), pastAndBack);
+    settle(w);
+    EXPECT((card.holdField()->text() != QString::fromStdString(formatValue(0.0, Unit::Fraction))), "pulled far past nothing and back a little, the hold comes up at once: the way past the limit does not count");
 
     const QString before = card.countField()->text();
     dragField(*card.countField(), 30.0);  // a pleat and a half, at a twentieth of a pleat a pixel
@@ -8659,6 +8670,46 @@ TEST_CASE("a click in another number of a dart's card selects the number for typ
     clickOn(card.removeButton());
     settle(w);
     EXPECT((!card.isVisible() && w.doc().operations(back).size() == 1 && w.doc().seams().empty() && w.window.session().editor().shapes().ok()), "and of a dart that was kept, opened again by a double-click on its tip");
+}
+
+TEST_CASE("a number on a card is pulled by a press and a move, with no text cursor; a click without a move is for typing; a pull stops where the card would have a problem", "[qt]") {
+    Window w;
+    Document doc;
+    const PanelId back = doc.add(Panel{.name = "back"});
+    doc.add(back, Rect{.width = 40_cm, .height = 50_cm});
+    w.window.open(std::move(doc), "shirt");
+    w.window.tick();
+    TableView* table = w.window.table();
+    DartCard& card = *table->dartCard();
+    w.window.shelf()->action(Tool::Dart)->trigger();
+    click(table, table->toScreen({10.0, 0.0}));
+    settle(w);
+    REQUIRE(card.isVisible());
+    ValueField& depth = *card.depthField();
+    const auto dart = [&] { return w.doc().get(OpRef<Dart>(w.doc().operations(back).back())); };
+    clickOn(card.widthField());
+    REQUIRE(!depth.hasFocus());
+
+    const double before = *asNumber(dart().depth);
+    dragField(depth, 30.0);
+    settle(w);
+    EXPECT((*asNumber(dart().depth) > before), "a press and a move sideways pulls the number");
+    EXPECT((!depth.hasFocus() && depth.selectedText().isEmpty()), "and does not start typing in it: no text cursor, nothing selected");
+
+    clickOn(&depth);
+    EXPECT((depth.hasFocus() && !depth.selectedText().isEmpty()), "a click without a move is for typing: it selects the number");
+    clickOn(card.widthField());
+
+    // 40 cm wide, the dart cannot be 200 cm deep: the pull stops where the panel still takes it.
+    dragField(depth, 3000.0);
+    settle(w);
+    const double stopped = *asNumber(dart().depth);
+    EXPECT((stopped < 50.0 && card.problem().isEmpty() && depth.text() == QString::fromStdString(formatValue(stopped, Unit::Length))),
+           "pulled far beyond what the panel takes, the number stops at the last value taken, with no problem left");
+    const std::array<double, 2> pastAndBack{3000.0, -20.0};
+    pullField(depth, pastAndBack);
+    settle(w);
+    EXPECT((*asNumber(dart().depth) < stopped), "pulled past it and back a little, it comes down at once");
 }
 
 TEST_CASE("a card on the table never covers what it sets: a dart into each edge of a panel, one inside near each, a point on each, and a crease on a line near each, in wide and narrower windows", "[qt]") {

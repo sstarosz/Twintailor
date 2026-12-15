@@ -245,9 +245,9 @@ What comes next is in the [roadmap](../ROADMAP.md).
 
 ## Editing
 
-- A number pulled past the edge of the screen goes on by moving the pointer to the other
-  edge. Over remote desktop, or where the system does not let a program move the pointer,
-  the pull stops at the edge as before.
+- A number pulled is followed by holding the hidden pointer still. Over remote desktop, or
+  where the system does not let a program move the pointer, the pull stops at the edge of
+  the screen.
 - Edges are selected on the table only: the 3D view neither selects nor shows
   them. Where two edges lie on one another, as of panels that touch on the
   table, a click takes one of them; a box takes both, and moving a panel
