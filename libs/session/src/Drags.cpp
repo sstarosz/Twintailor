@@ -53,4 +53,14 @@ std::optional<OpRef<Bezier>> curveOf(const Document& doc, PanelId panel, const E
     return found;
 }
 
+std::optional<OpRef<Curve>> arcOf(const Document& doc, PanelId panel, const EdgeRef& edge) {
+    std::optional<OpRef<Curve>> found;
+    for (const OpId op : doc.operations(panel)) {
+        if (!doc.enabled(op)) continue;
+        if (const Curve* curve = std::get_if<Curve>(&doc.get(op)); curve && curve->edge == edge) found = OpRef<Curve>(op);
+        if (const Bezier* bezier = std::get_if<Bezier>(&doc.get(op)); bezier && bezier->edge == edge) found.reset();  // the last one wins
+    }
+    return found;
+}
+
 } // namespace twintailor::session

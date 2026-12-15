@@ -236,7 +236,7 @@ TEST_CASE("the Draft row is in groups: shapes, edges and lines, folds, whole pan
     };
     REQUIRE(groups.size() == 6);
     EXPECT((groups[0] == toolsOf({Tool::Rectangle, Tool::Circle, Tool::Ring})), "first the shapes");
-    EXPECT((groups[1] == toolsOf({Tool::Point, Tool::Curve, Tool::Line, Tool::Length, Tool::Cut, Tool::Split})), "then what changes an edge or a line");
+    EXPECT((groups[1] == toolsOf({Tool::Point, Tool::Curve, Tool::FreeCurve, Tool::Line, Tool::Length, Tool::Cut, Tool::Split})), "then what changes an edge or a line");
     EXPECT((groups[2] == toolsOf({Tool::Dart, Tool::Pleats, Tool::Crease})), "then the folds");
     EXPECT((groups[3] == std::vector<QAction*>{shelf.action(Tool::Mirror), shelf.instance(), shelf.mirroredInstance()}), "then what repeats a whole panel: mirror and the instances");
     EXPECT((groups[4] == toolsOf({Tool::Measure, Tool::MeasureAlong})), "then measuring the body");
@@ -868,7 +868,7 @@ TEST_CASE("Rectangle and Circle are dragged out and Ring is a click; each new pa
     EXPECT((w.doc().panels().size() == 4), "each is one undo step");
 }
 
-TEST_CASE("Point puts a corner on an edge; Curve makes an edge a curve with handles", "[qt]")
+TEST_CASE("Point puts a corner on an edge; Curve bends an edge into an arc whose circle is dragged; Free curve gives it handles", "[qt]")
 {
     Table w;
     TableView* table = w.table();
@@ -884,7 +884,19 @@ TEST_CASE("Point puts a corner on an edge; Curve makes an edge a curve with hand
 
     choose(w, Tool::Curve);
     click(table, table->toScreen(between(bottomRight, topRight, 0.5)));
-    EXPECT((lastIs<Bezier>(w.doc(), plain) && w.window.shelf()->tool() == Tool::Select), "a click on an edge makes it a curve, ready to drag its handles");
+    REQUIRE(lastIs<Curve>(w.doc(), plain));
+    EXPECT((w.window.shelf()->tool() == Tool::Select), "a click on an edge bends it into an arc, ready to drag its circle");
+    const OpRef<Curve> arc(w.doc().operations(plain).back());
+    const double was = *asNumber(w.doc().get(arc).bulge);
+    const QPointF middleOnTable = table->toScreen(between(bottomRight, topRight, 0.5) + Vec2{was, 0.0});  // the right edge bulges out, to the right
+    drag(table, middleOnTable, middleOnTable + QPointF(table->toScreen({3.0, 0.0}).x() - table->toScreen({0.0, 0.0}).x(), 0.0));
+    EXPECT((std::abs(*asNumber(w.doc().get(arc).bulge) - (was + 3.0)) < 0.15), "dragging the circle in its middle 3 cm out bulges it 3 cm more");
+    w.window.shelf()->undo()->trigger();
+    EXPECT((std::abs(*asNumber(w.doc().get(arc).bulge) - was) < 1e-9), "one undo takes the drag back");
+
+    choose(w, Tool::FreeCurve);
+    click(table, table->toScreen(between(bottomLeft, w.corner(plain, -1, 1), 0.5)));
+    EXPECT((lastIs<Bezier>(w.doc(), plain) && w.window.shelf()->tool() == Tool::Select), "Free curve makes an edge a free curve, ready to drag its handles");
 }
 
 TEST_CASE("Line joins two places, on an edge or inside; Cut takes away the side clicked; Split makes two panels", "[qt]")
@@ -4644,7 +4656,7 @@ TEST_CASE("View > Instances in violet marks instances in 3D, is off at first and
     QTemporaryDir folder(QCoreApplication::applicationDirPath() + "/twintailor-violet-XXXXXX");
     REQUIRE(folder.isValid());
     const QString settings = folder.filePath("settings.ini");
-    // How many panels the 3D view draws violet; the trousers' left leg is two instances.
+    // How many panels the 3D view draws violet; the trousers' left leg and left waistband are three instances.
     const auto violet = [](Window& w) {
         int count = 0;
         for (const render::Surface& surface : w.window.space()->scene()->surfaces)
@@ -4660,14 +4672,14 @@ TEST_CASE("View > Instances in violet marks instances in 3D, is off at first and
         REQUIRE(action != nullptr);
         EXPECT((!action->isChecked() && violet(w) == 0), "at first the legs look alike");
         choose(w, "markInstances");
-        EXPECT((action->isChecked() && violet(w) == 2), "switched on, the instances are violet at once");
+        EXPECT((action->isChecked() && violet(w) == 3), "switched on, the instances are violet at once");
     }
     {
         Window w;
         w.window.keepSettingsIn(settings);
         w.window.openSample(6);
         w.window.tick();
-        EXPECT(violet(w) == 2, "the next run has them violet too");
+        EXPECT(violet(w) == 3, "the next run has them violet too");
         choose(w, "markInstances");
         EXPECT((violet(w) == 0 && !w.window.isWindowModified()), "off again; the pattern is as it was saved");
     }
@@ -5147,7 +5159,7 @@ TEST_CASE("every sample meshes; random clicks, drags and keys on both views and 
     const int rounds = qEnvironmentVariableIsSet("FUZZ") ? qEnvironmentVariableIntValue("FUZZ") : 60;
     const std::vector<QAction*> tools = [&] {
         std::vector<QAction*> found;
-        for (const Tool tool : {Tool::Select, Tool::Move, Tool::Rotate, Tool::Scale, Tool::Rectangle, Tool::Circle, Tool::Ring, Tool::Point, Tool::Curve,
+        for (const Tool tool : {Tool::Select, Tool::Move, Tool::Rotate, Tool::Scale, Tool::Rectangle, Tool::Circle, Tool::Ring, Tool::Point, Tool::Curve, Tool::FreeCurve,
                                 Tool::Line, Tool::Length, Tool::Mirror, Tool::Cut, Tool::Split, Tool::Sew})
             found.push_back(w.window.shelf()->action(tool));
         return found;
@@ -7197,7 +7209,7 @@ TEST_CASE("selected edges are sewn with the Sew tool's key; one is curved, given
     click(w.table(), w.at(15, 0));
     shelf.action(Tool::Curve)->trigger();
     EXPECT((layers() == 2 && w.window.selected() == w.left && shelf.tool() == Tool::Select), "V curves the selected edge");
-    EXPECT((shelf.action(session::SelectionMode::Panel)->isChecked() && w.window.helpLine().contains("handles")), "in the panel mode, where its handles are dragged");
+    EXPECT((shelf.action(session::SelectionMode::Panel)->isChecked() && w.window.helpLine().contains("circle")), "in the panel mode, where the circle in its middle is dragged");
     shelf.undo()->trigger();
 
     // With nothing selected the tool waits for its click, and the handles are there afterwards.
@@ -8228,6 +8240,35 @@ TEST_CASE("the Pleats tool pleats the edge clicked; its card on the table sets t
 }
 
 // #100
+TEST_CASE("a number pulled on a card stops at its limits, and a count of pleats moves in whole numbers", "[qt]")
+{
+    Window w;
+    Document doc;
+    const PanelId front = doc.add(Panel{.name = "front"});
+    doc.add(front, Rect{.width = 33_cm, .height = 45_cm});
+    w.window.open(std::move(doc), "limits");
+    w.window.tick();
+    TableView* table = w.window.table();
+    PleatsCard& card = *table->pleatsCard();
+    w.window.shelf()->action(Tool::Pleats)->trigger();
+    click(table, table->toScreen({16.5, 45}));
+    settle(w);
+    REQUIRE(card.what().has_value());
+
+    dragField(*card.angleField(), 300.0);  // 60 degrees past folded flat
+    settle(w);
+    EXPECT((card.angleField()->text() == QString::fromStdString(formatValue(180.0, Unit::Angle)) && card.problem().isEmpty()), "the fold's angle stops at 180 degrees, with no problem");
+    dragField(*card.holdField(), -2000.0);
+    settle(w);
+    EXPECT((card.holdField()->text() == QString::fromStdString(formatValue(0.0, Unit::Fraction))), "and its hold at nothing");
+
+    const QString before = card.countField()->text();
+    dragField(*card.countField(), 30.0);  // a pleat and a half, at a twentieth of a pleat a pixel
+    settle(w);
+    const QString after = card.countField()->text();
+    EXPECT((after != before && !after.contains('.') && card.problem().isEmpty()), "the count is a whole number of pleats while it is pulled");
+}
+
 TEST_CASE("a card's apply button looks as its other buttons do, and turns amber under the pointer", "[qt]")
 {
     Window w;

@@ -286,7 +286,7 @@ std::optional<Gesture> Drafting::onSelectedEdges(const Result& shapes) const {
     }
     if (edges.size() != 1) return std::nullopt;
     const auto [panel, edge] = edges.front();
-    if (tool == Tool::Curve) return BendEdge{panel, edge};
+    if (tool == Tool::Curve || tool == Tool::FreeCurve) return BendEdge{panel, edge, tool == Tool::FreeCurve};
     if (tool == Tool::Length) return EditLength{panel, edge, true};
     if (tool == Tool::Mirror) return MirrorAcross{panel, edge};
     if (tool == Tool::Pleats) return PleatEdge{panel, edge};
@@ -424,12 +424,22 @@ Outcome Drafting::on(Session& session, const BendEdge& g) {
     if (!doc.contains(g.panel)) return outcome;
     const bool wasSelected = picked(g.panel, g.edge);
     const EdgeRef drawn = drawnSide(doc, g.panel, g.edge).edge;
-    // A free curve already shows its handles.
-    const bool bends = !curveOf(doc, g.panel, drawn) && session.editor().shapes()[g.panel].contains(drawn);
-    if (bends && !taken(session.run(CurveEdge{g.panel, g.edge}), outcome)) return outcome;
+    if (g.free) {
+        // A free curve already shows its handles.
+        const bool bends = !curveOf(doc, g.panel, drawn) && session.editor().shapes()[g.panel].contains(drawn);
+        if (bends && !taken(session.run(CurveEdge{g.panel, g.edge}), outcome)) return outcome;
+    } else if (!arcOf(doc, g.panel, drawn)) {
+        // The usual gentle bend, or less where that would break the panel. An arc already shows its circle.
+        std::expected<Nothing, std::string> bent = std::unexpected("");
+        for (const double gently : {1.0, 0.5, 0.25}) {
+            bent = session.run(ArcEdge{g.panel, g.edge, std::nullopt, gently});
+            if (bent) break;
+        }
+        if (!taken(bent, outcome)) return outcome;
+    }
     enter(SelectionMode::Panel);  // the mode that has the handles
     show(session.document(), g.panel);
-    if (wasSelected) outcome.notice = "Drag the curve's handles to shape it.";
+    if (wasSelected || !g.free) outcome.notice = g.free ? "Drag the curve's handles to shape it." : "Drag the circle in the middle of the edge to shape the arc.";
     return outcome;
 }
 
@@ -801,6 +811,20 @@ Outcome Drafting::on(Session& session, const MoveLineBend& g) {
     }
     if (!draggingHandle_) return outcome;
     taken(session.preview(dragIn(session), BendLine{g.panel, g.line, inOwn(doc, g.panel, g.to)}), outcome);
+    return outcome;
+}
+
+Outcome Drafting::on(Session& session, const MoveEdgeBend& g) {
+    Outcome outcome;
+    const Document& doc = session.document();
+    if (!doc.contains(g.panel)) return outcome;
+    if (g.phase == DragPhase::Begin) {
+        const std::optional<std::string> why = bulgeLock(doc, g.panel, g.edge);
+        draggingHandle_ = why && why->empty();
+        if (why && !why->empty()) outcome.notice = *why;
+    }
+    if (!draggingHandle_) return outcome;
+    taken(session.preview(dragIn(session), ArcEdge{g.panel, g.edge, inOwn(doc, g.panel, g.to)}), outcome);
     return outcome;
 }
 

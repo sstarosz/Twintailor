@@ -8,7 +8,10 @@
 #include <QToolButton>
 #include <QVBoxLayout>
 #include <QWheelEvent>
+#include <utility>
+#include <vector>
 
+#include "twintailor/core/Fields.h"
 #include "twintailor/core/Text.h"
 #include "twintailor/ui/Theme.h"
 #include "twintailor/ui/ValueField.h"
@@ -131,6 +134,10 @@ CreaseCard::CreaseCard(QWidget* parent) : QFrame(parent) {
 
 void CreaseCard::open(const session::Outcome::CreaseField& what, const Shown& shown) {
     what_.reset();  // the texts are put in without saying they were typed
+    const std::vector<Field> limited = fields(Crease{});  // a pull stops at what the layer takes
+    angle_->setLimits(limited.at(what.angle.index).limits);
+    hold_->setLimits(limited.at(what.hold.index).limits);
+    opens_->setLimits(limited.at(what.opens.index).limits);
     angle_->setText(shown.angle);
     hold_->setText(shown.hold);
     opens_->setText(shown.opens);

@@ -11,7 +11,10 @@
 #include <QVBoxLayout>
 #include <QWheelEvent>
 #include <cmath>
+#include <utility>
+#include <vector>
 
+#include "twintailor/core/Fields.h"
 #include "twintailor/core/Text.h"
 #include "twintailor/ui/Theme.h"
 #include "twintailor/ui/ValueField.h"
@@ -195,6 +198,10 @@ PleatsCard::PleatsCard(QWidget* parent) : QFrame(parent) {
 
 void PleatsCard::open(const session::Outcome::PleatsField& what, const Shown& shown) {
     what_ = what;
+    const std::vector<Field> limited = fields(Pleats{});  // a pull stops at what the layer takes, and a count is whole
+    for (const auto& [field, id] : {std::pair{count_, what.count}, {depth_, what.depth}, {hipDown_, what.hipDown}, {hipWidth_, what.hipWidth},
+                                    {stitchedDown_, what.stitchedDown}, {angle_, what.angle}, {hold_, what.hold}, {opens_, what.opens}})
+        field->setLimits(limited.at(id.index).limits);
     {
         const QSignalBlocker quietCount(count_);
         const QSignalBlocker quietDepth(depth_);

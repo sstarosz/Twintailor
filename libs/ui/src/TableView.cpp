@@ -237,9 +237,11 @@ void TableView::show(const Document& doc, const Result& shapes, std::optional<Pa
         d.pivot = session::middleOfPanels(doc, shapes, {result.panel}).value_or(panel.at);
         if (selected && *selected == result.panel && others.empty()) {
             d.cornerLocks = session::cornerLocks(doc, shapes, result.panel);
-            for (const Edge& e : d.pattern.edges)
+            for (const Edge& e : d.pattern.edges) {
                 d.handleLocks.push_back(e.cubic ? std::pair{session::handleLock(doc, result.panel, e.name, false), session::handleLock(doc, result.panel, e.name, true)}
                                                 : std::pair<std::string, std::string>{});
+                d.bulgeLocks.push_back(e.arc ? session::bulgeLock(doc, result.panel, e.name) : std::nullopt);
+            }
             d.lineLengths = session::lineLengthsOf(doc, shapes, result.panel);
         }
         for (const Vertex& tip : d.pattern.vertices) {
@@ -622,6 +624,19 @@ std::optional<TableView::Grab> TableView::grabAt(QPointF screen, std::string& lo
     for (const InnerPoint& point : d->pattern.points)
         if (distance(screen, toScreen(point.position)) < reach)
             return Grab{Grab::Kind::Corner, d->panel, point.name, {}, false, point.position, session::TableHandle::Middle};
+    // The circle in the middle of an edge an arc layer bends.
+    for (std::size_t i = 0; i < d->pattern.edges.size(); ++i) {
+        const std::optional<std::string>& why = d->bulgeLocks[i];
+        if (!why) continue;
+        const Edge& edge = d->pattern.edges[i];
+        const Vec2 middle = midpoint(d->pattern, edge);
+        if (distance(screen, toScreen(middle)) >= reach) continue;
+        if (!why->empty()) {
+            locked = *why;
+            return std::nullopt;
+        }
+        return Grab{Grab::Kind::Bend, d->panel, {}, edge.name, false, middle, session::TableHandle::Middle};
+    }
     // The middle of a line that can be bent: one drawn by the Line tool.
     for (const InternalLine& line : d->pattern.lines) {
         if (!line.startCorner) continue;
@@ -802,7 +817,8 @@ void TableView::dragTo(QPointF screen, bool snapping, bool oneAxis, bool release
         if (grab.kind == Grab::Kind::Panel) emit gestured(session::MovePanel{grab.panel, grab.thingWasAt + Vec2{dx, dy}, phase});
         if (grab.kind == Grab::Kind::Corner) emit gestured(session::MoveCorner{grab.panel, grab.corner, {dx, dy}, phase, drag.along});
         if (grab.kind == Grab::Kind::Handle) emit gestured(session::MoveHandle{grab.panel, grab.edge, grab.endHandle, {dx, dy}, phase});
-        if (grab.kind == Grab::Kind::Bend) emit gestured(session::MoveLineBend{grab.panel, grab.line, grab.thingWasAt + Vec2{dx, dy}, phase});
+        if (grab.kind == Grab::Kind::Bend && grab.line != LineRef{}) emit gestured(session::MoveLineBend{grab.panel, grab.line, grab.thingWasAt + Vec2{dx, dy}, phase});
+        if (grab.kind == Grab::Kind::Bend && grab.line == LineRef{}) emit gestured(session::MoveEdgeBend{grab.panel, grab.edge, grab.thingWasAt + Vec2{dx, dy}, phase});
     }
     }
     update();
@@ -1128,6 +1144,7 @@ std::optional<TableView::Offer> TableView::offerAt(QPointF screen) const {
     double nearest = reach * 1.5;
     switch (tool_) {
     case Tool::Curve:
+    case Tool::FreeCurve:
     case Tool::Length:
     case Tool::Mirror:
     case Tool::Pleats:
@@ -1288,7 +1305,7 @@ void TableView::pressWithTool(QPointF screen, bool snapping) {
         if (!offer) break;
         if (offer->edge) {
             const PanelEdge side{offer->panel, *offer->edge};
-            if (tool_ == Tool::Curve) emit gestured(session::BendEdge{side.panel, side.edge});
+            if (tool_ == Tool::Curve || tool_ == Tool::FreeCurve) emit gestured(session::BendEdge{side.panel, side.edge, tool_ == Tool::FreeCurve});
             if (tool_ == Tool::Length) emit gestured(session::EditLength{side.panel, side.edge, true});
             if (tool_ == Tool::Mirror) emit gestured(session::MirrorAcross{side.panel, side.edge});
             if (tool_ == Tool::Pleats) emit gestured(session::PleatEdge{side.panel, side.edge});
@@ -2742,9 +2759,24 @@ void TableView::paintEvent(QPaintEvent*) {
                 p.drawEllipse(toScreen(controls[which]), 3.5, 3.5);
             }
         }
-        // The handle in the middle of a line that can be bent.
+        // The handle in the middle of a line that can be bent, and of an edge an arc layer bends, with how far
+        // the edge bulges written beside it.
         p.setPen(QPen(theme::text, 1));
         p.setBrush(Qt::NoBrush);
+        for (std::size_t i = 0; i < d->pattern.edges.size(); ++i) {
+            const std::optional<std::string>& why = d->bulgeLocks[i];
+            const Edge& edge = d->pattern.edges[i];
+            if (!why || !edge.arc) continue;
+            const QPointF middle = toScreen(midpoint(d->pattern, edge));
+            const QColor colour = why->empty() ? theme::text : theme::formula;
+            p.setPen(QPen(colour, 1));
+            p.drawEllipse(middle, 3.5, 3.5);
+            const Vec2 start = d->pattern.vertices[edge.start].position, end = d->pattern.vertices[edge.end].position;
+            const double bulge = length(end - start) / 2.0 * std::tan(radians(edge.arc->sweep) / 4.0);
+            const QPointF outward = lineSideways(toScreen(end) - toScreen(start));
+            p.drawText(QRectF(middle + outward * 16.0 - QPointF(40, 9), QSizeF(80, 18)), Qt::AlignCenter, QString::fromStdString(formatValue(roundTo(bulge, 0.1), Unit::Length)));
+        }
+        p.setPen(QPen(theme::text, 1));
         for (const InternalLine& line : d->pattern.lines)
             if (line.startCorner) p.drawEllipse(toScreen(pointOnLine(line, 0.5)), 3.5, 3.5);
         for (std::size_t i = 0; i < d->pattern.vertices.size(); ++i) {

@@ -324,6 +324,9 @@ private:
         // start then end) cannot be dragged; empty when it can.
         std::vector<std::string> cornerLocks;
         std::vector<std::pair<std::string, std::string>> handleLocks;
+        // By edge: why the circle in the middle of an edge an arc layer bends cannot be dragged (empty when
+        // it can); none for an edge with no such circle.
+        std::vector<std::optional<std::string>> bulgeLocks;
         // Its edges' lengths, each with the formula that sets it, if one does, and the parameters that read it.
         std::vector<session::EdgeLength> lengths;
         std::vector<session::LineLength> lineLengths;  // and those of its lines
@@ -347,7 +350,7 @@ private:
         bool endHandle = false;
         Vec2 thingWasAt{};  // where the panel's place, the corner or the handle was
         session::TableHandle handle = session::TableHandle::Middle;  // the gizmo's handle taken hold of
-        LineRef line{};  // Bend: the internal line whose middle was taken hold of
+        LineRef line{};  // Bend: the internal line whose middle was taken hold of; with none, `edge`'s
     };
     struct Drag {
         Grab grab;
