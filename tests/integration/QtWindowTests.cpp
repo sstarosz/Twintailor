@@ -209,8 +209,35 @@ TEST_CASE("undo, play and reset sit in a row under the menu; the tools and view 
         EXPECT((shelf.toolbox()->actions().contains(shelf.action(tool)) && shownIn(shelf.action(tool)) == 1), std::string(nameOf(tool)) + " is in the toolbox only");
     for (ViewLayout layout : {ViewLayout::SpaceOnly, ViewLayout::TableOnly, ViewLayout::SideBySide, ViewLayout::Stacked})
         EXPECT((shelf.toolbox()->actions().contains(shelf.layout(layout))), "the toolbox chooses how the views share the window");
-    for (int tool = 0; tool <= static_cast<int>(Tool::Pull); ++tool)
+    for (int tool = 0; tool < static_cast<int>(Tool::Measure); ++tool)
         EXPECT((shownIn(shelf.action(static_cast<Tool>(tool))) == 1), std::string(nameOf(static_cast<Tool>(tool))) + " is shown in one place");
+}
+
+TEST_CASE("the Draft row is in groups: shapes, edges and lines, folds, whole panels, the body, the panel's formulas and place", "[qt]")
+{
+    Window w;
+    Shelf& shelf = *w.window.shelf();
+    QToolBar* draft = nullptr;
+    for (QToolBar* bar : w.window.findChildren<QToolBar*>())
+        if (bar->actions().contains(shelf.action(Tool::Rectangle))) draft = bar;
+    REQUIRE(draft != nullptr);
+    std::vector<std::vector<QAction*>> groups(1);
+    for (QAction* action : draft->actions()) {
+        if (action->isSeparator()) groups.emplace_back();
+        else groups.back().push_back(action);
+    }
+    const auto toolsOf = [&](std::initializer_list<Tool> tools) {
+        std::vector<QAction*> actions;
+        for (Tool tool : tools) actions.push_back(shelf.action(tool));
+        return actions;
+    };
+    REQUIRE(groups.size() == 6);
+    EXPECT((groups[0] == toolsOf({Tool::Rectangle, Tool::Circle, Tool::Ring})), "first the shapes");
+    EXPECT((groups[1] == toolsOf({Tool::Point, Tool::Curve, Tool::Line, Tool::Length, Tool::Cut, Tool::Split})), "then what changes an edge or a line");
+    EXPECT((groups[2] == toolsOf({Tool::Dart, Tool::Pleats, Tool::Crease})), "then the folds");
+    EXPECT((groups[3] == std::vector<QAction*>{shelf.action(Tool::Mirror), shelf.instance(), shelf.mirroredInstance()}), "then what repeats a whole panel: mirror and the instances");
+    EXPECT((groups[4] == toolsOf({Tool::Measure, Tool::MeasureAlong})), "then measuring the body");
+    EXPECT((groups[5] == std::vector<QAction*>{shelf.bake(), shelf.placeFromTable()}), "and last the panel's formulas and place");
 }
 
 TEST_CASE("the toolbox keeps the tools on top and the view layouts at the bottom; the two views share the middle in half", "[qt]")
@@ -704,7 +731,7 @@ TEST_CASE("Q, W, E and R choose Select, Move, Rotate and Scale; only the last th
     space.key(QKeyCombination(Qt::Key_R));
     EXPECT((w.window.shelf()->tool() == Tool::Scale && space.gizmo()->mode == session::GizmoMode::Scale), "R: Scale");
     space.key(QKeyCombination(Qt::Key_W));
-    EXPECT((w.window.shelf()->tool() == Tool::Move && w.table()->gizmo()->mode == session::GizmoMode::Move), "W: Move");
+    EXPECT((w.window.shelf()->tool() == Tool::Move && !w.table()->gizmo() && space.gizmo()->mode == session::GizmoMode::Move), "W: Move, with its gizmo in 3D only");
     space.key(QKeyCombination(Qt::Key_Q));
     EXPECT((w.window.shelf()->tool() == Tool::Select && !space.gizmo() && !w.table()->gizmo()), "Q: back to Select, no gizmo");
 }
@@ -737,21 +764,6 @@ TEST_CASE("Shift held while a panel is dragged keeps it on the axis it first mov
     EXPECT((std::abs(x / step - std::round(x / step)) < 1e-6 && w.doc().get(plain).at.y == was.at.y), "with Ctrl as well, x is on the grid and y stays");
     w.window.shelf()->undo()->trigger();
 
-    // The gizmo goes with the panel while it is dragged, not only when the button is let go.
-    choose(w, Tool::Select);
-    choose(w, Tool::Move);
-    const Vec2 centreWas = table->gizmo()->centre;
-    const QPointF arrow = table->toScreen(session::handleEnd(*table->gizmo(), session::TableHandle::AlongX)) - QPointF(25.0, 0.0);
-    send(table, QEvent::MouseButtonPress, arrow, Qt::LeftButton, Qt::LeftButton, {});
-    send(table, QEvent::MouseMove, arrow + QPointF(60.0, 0.0), Qt::NoButton, Qt::LeftButton, {});
-    send(table, QEvent::MouseMove, arrow + QPointF(120.0, 0.0), Qt::NoButton, Qt::LeftButton, {});
-    REQUIRE(table->gizmoDrawn());
-    EXPECT((std::abs(table->gizmoDrawn()->centre.x - centreWas.x - 120.0 / table->scale()) < 0.06 && table->gizmoDrawn()->centre.y == centreWas.y),
-           "mid-drag, the gizmo has moved with the pointer along x");
-    EXPECT((std::abs(table->gizmoDrawn()->centre.x - table->gizmo()->centre.x) < 1e-9), "and it stands where the panel's gizmo does");
-    send(table, QEvent::MouseButtonRelease, arrow + QPointF(120.0, 0.0), Qt::LeftButton, Qt::NoButton, {});
-    w.window.shelf()->undo()->trigger();
-
     // A ring does not move while it turns the panel: the turn is measured about it.
     choose(w, Tool::Rotate);
     const QPointF pivotNow = table->toScreen(table->gizmo()->centre);
@@ -762,15 +774,14 @@ TEST_CASE("Shift held while a panel is dragged keeps it on the axis it first mov
     w.window.shelf()->undo()->trigger();
     choose(w, Tool::Move);
 
-    // The middle of the move gizmo is a free move: Shift holds it too.
+    // Move shows no gizmo on the table: the panel itself is dragged, and Shift holds it too.
     choose(w, Tool::Move);
-    REQUIRE(table->gizmo());
-    const QPointF middle = table->toScreen(table->gizmo()->centre);
-    drag(table, middle, by(middle, table, 3, 9), Qt::ShiftModifier);
-    EXPECT((w.doc().get(plain).at.x == was.at.x && std::abs(w.doc().get(plain).at.y - (was.at.y + 9)) < 0.2), "the gizmo's middle goes up only");
+    EXPECT((!table->gizmo()), "Move has no gizmo on the table");
+    drag(table, at, by(at, table, 3, 9), Qt::ShiftModifier);
+    EXPECT((w.doc().get(plain).at.x == was.at.x && std::abs(w.doc().get(plain).at.y - (was.at.y + 9)) < 0.2), "with Move, a drag of the panel up with Shift goes up only");
 }
 
-TEST_CASE("on the table the move gizmo's arrow moves a panel along x only, its ring turns it, its handle scales it", "[qt]")
+TEST_CASE("on the table Move drags the panel itself, the rotate ring turns it, the scale handle scales it", "[qt]")
 {
     Table w;
     const PanelId plain = w.panel("plain");
@@ -778,12 +789,12 @@ TEST_CASE("on the table the move gizmo's arrow moves a panel along x only, its r
     TableView* table = w.table();
 
     choose(w, Tool::Move);
-    REQUIRE(table->gizmo());
+    REQUIRE(!table->gizmo());
     const Panel was = w.doc().get(plain);
-    const QPointF onArrow = table->toScreen(session::handleEnd(*table->gizmo(), session::TableHandle::AlongX)) - QPointF(25.0, 0.0);
-    drag(table, onArrow, onArrow + QPointF(40.0, -30.0));
-    EXPECT((std::abs(w.doc().get(plain).at.x - (was.at.x + 40.0 / table->scale())) < 0.06), "the x arrow moves the panel along x");
-    EXPECT((w.doc().get(plain).at.y == was.at.y), "and not along y");
+    const QPointF onPanel = table->toScreen(w.middle(plain)) + QPointF(20.0, 15.0);
+    drag(table, onPanel, onPanel + QPointF(40.0, 0.0));
+    EXPECT((std::abs(w.doc().get(plain).at.x - (was.at.x + 40.0 / table->scale())) < 0.06), "a drag on the panel moves it");
+    EXPECT((w.doc().get(plain).at.y == was.at.y), "as far as the pointer went");
     w.window.shelf()->undo()->trigger();
     EXPECT((w.doc().get(plain).at.x == was.at.x), "the drag is one step to undo");
 
@@ -1911,7 +1922,7 @@ TEST_CASE("in 3D the selected panel is carried by dragging it; draped cloth is p
     EXPECT((toText(w.doc()) == pattern), "pulling the cloth changes nothing in the document");
 }
 
-TEST_CASE("with the cloth paused a drag in 3D selects or carries; it is pulled while it plays, or with the Pull tool", "[qt]")
+TEST_CASE("with the cloth paused a drag in 3D with Move carries the panel, and with Select pulls the cloth; it is pulled while it plays, whatever the tool", "[qt]")
 {
     Window w;
     SpaceView& space = *w.window.space();
@@ -1923,7 +1934,7 @@ TEST_CASE("with the cloth paused a drag in 3D selects or carries; it is pulled w
     w.window.tick();
     const session::Session& session = w.window.session();
     REQUIRE((session.clothShown() && !session.simulating()));
-    EXPECT((w.window.helpLine().contains("Paused") && w.window.helpLine().contains("(H)")), "pausing says what a drag does now");
+    EXPECT((w.window.helpLine().contains("Paused") && w.window.helpLine().contains("Select (Q) pulls")), "pausing says what a drag does now");
 
     // Real mouse events on the surface the picture is drawn on. Without Vulkan
     // (as in CI) there is no surface: the view is then told what it would pass on.
@@ -1956,16 +1967,8 @@ TEST_CASE("with the cloth paused a drag in 3D selects or carries; it is pulled w
         return most;
     };
 
-    // Select (Q): the drag changes nothing.
     sim::Placement positions = session.cloth().positions;
     double time = session.cloth().time;
-    std::uint64_t version = session.editor().version();
-    drag();
-    EXPECT((!held && !session.simulating() && session.cloth().time == time), "with Select the paused cloth is not held and stays paused");
-    EXPECT((moved(positions) == 0.0 && session.editor().version() == version), "and nothing moved");
-    EXPECT((w.window.selected() == front), "the panel stays selected");
-    EXPECT((w.window.helpLine().contains("paused")), "and the help line says why");
-
     // Move (W): the selected panel is carried, drape and all.
     w.window.shelf()->action(Tool::Move)->trigger();
     w.window.tick();
@@ -1979,14 +1982,14 @@ TEST_CASE("with the cloth paused a drag in 3D selects or carries; it is pulled w
     w.window.tick();
     EXPECT((w.doc().get(front).arrangement == before && moved(positions) < 1e-9), "one undo puts panel and drape back");
 
-    // Pull (H): the paused cloth is pulled, and runs while it is held.
-    w.window.shelf()->action(Tool::Pull)->trigger();
+    // Select (Q): the paused cloth is pulled, and runs while it is held.
+    w.window.shelf()->action(Tool::Select)->trigger();
     w.window.tick();
     const std::string pattern = toText(w.doc());
     const sim::Placement unpulled = session.cloth().positions;
     time = session.cloth().time;
     drag();
-    EXPECT((held && session.cloth().time > time && moved(positions) > 1.0), "with Pull the cloth is held and runs");
+    EXPECT((held && session.cloth().time > time && moved(positions) > 1.0), "with Select the paused cloth is held and runs");
     EXPECT((!session.pulling() && !session.simulating() && toText(w.doc()) == pattern), "let go, it is paused again and the document is as it was");
     const sim::Placement pulled = session.cloth().positions;
     REQUIRE(w.window.shelf()->undo()->isEnabled());
@@ -2031,16 +2034,35 @@ TEST_CASE("with the cloth paused a drag in 3D selects or carries; it is pulled w
     drag();
     EXPECT((w.doc().get(back).arrangement.at.x > backBefore.at.x + 1.0 && !held && session.cloth().time == time), "through a see-through body Move carries the paused panel behind it");
     w.window.shelf()->undo()->trigger();
-    w.window.shelf()->action(Tool::Pull)->trigger();
+    w.window.shelf()->action(Tool::Select)->trigger();
     w.window.tick();
     drag();
-    EXPECT((held && session.cloth().time > time), "and Pull pulls it");
+    EXPECT((held && session.cloth().time > time), "and Select pulls it");
 
     w.window.shelf()->simulate()->setChecked(true);
     w.window.tick();
     w.window.shelf()->reset()->trigger();
     w.window.tick();
     EXPECT((!w.window.helpLine().contains("Playing")), "after Reset the help line no longer says that it plays");
+}
+
+TEST_CASE("H hides the selected panels in 3D, and H again shows them; there is no Pull tool", "[qt]")
+{
+    Table w;
+    w.window.activateWindow();
+    QApplication::processEvents();
+    REQUIRE(w.window.isActiveWindow());
+    const PanelId plain = w.panel("plain");
+    const session::Session& session = w.window.session();
+    w.window.select(plain);
+    w.table()->setFocus();
+    REQUIRE(session.panelShown(plain));
+    QTest::keyClick(w.table(), 'h');
+    EXPECT((!session.panelShown(plain)), "H hides the selected panel in 3D");
+    QTest::keyClick(w.table(), 'h');
+    EXPECT((session.panelShown(plain)), "and H again shows it");
+    for (int tool = 0; tool <= static_cast<int>(Tool::MeasureAlong); ++tool)
+        EXPECT((w.window.shelf()->action(static_cast<Tool>(tool))->shortcut() != QKeySequence(Qt::Key_H)), "no tool takes H");
 }
 
 TEST_CASE("a press on the cloth in 3D gives the spot a blue dot there and on the table, paused or playing, without a pull; it stays until another spot is pressed", "[qt]")
@@ -3172,7 +3194,7 @@ TEST_CASE("Space and the tool keys typed into a field are only typed: the cloth 
     REQUIRE(w.window.isActiveWindow());
     Shelf& shelf = *w.window.shelf();
     QString keys = " ";  // Space, then every tool's key
-    for (int tool = 0; tool <= static_cast<int>(Tool::Pull); ++tool) keys += shelf.action(static_cast<Tool>(tool))->shortcut().toString().toLower();
+    for (int tool = 0; tool < static_cast<int>(Tool::Measure); ++tool) keys += shelf.action(static_cast<Tool>(tool))->shortcut().toString().toLower();
     for (const session::SelectionMode mode : {session::SelectionMode::Corner, session::SelectionMode::Edge, session::SelectionMode::Seam, session::SelectionMode::Panel}) keys += shelf.action(mode)->shortcut().toString();
     REQUIRE((keys.contains('q') && keys.contains('s') && keys.contains('2') && keys.contains('3') && keys.contains('4') && keys.size() > 12));
 
@@ -3855,15 +3877,11 @@ TEST_CASE("several selected panels are dragged together, as one undo step; a cli
     EXPECT((w.window.selectedPanels().size() == 2), "and stay selected");
     w.window.shelf()->undo()->trigger();
 
-    // The move gizmo moves them all, from the middle of the group.
+    // Move has no gizmo on the table: dragging one of them moves them all.
     choose(w, Tool::Move);
-    REQUIRE(table->gizmo());
-    EXPECT((std::abs(table->gizmo()->centre.x - 30.0) < 1e-6 && std::abs(table->gizmo()->centre.y - 5.0) < 1e-6), "the gizmo stands at the middle of the group");
-    const QPointF onArrow = table->toScreen(session::handleEnd(*table->gizmo(), session::TableHandle::AlongX)) - QPointF(25.0, 0.0);
-    drag(table, onArrow, onArrow + QPointF(40.0, -30.0));
-    EXPECT((std::abs(w.doc().get(a).at.x - aWas.at.x - 40.0 / table->scale()) < 0.06 && std::abs(w.doc().get(b).at.x - bWas.at.x - 40.0 / table->scale()) < 0.06 &&
-            w.doc().get(a).at.y == aWas.at.y && w.doc().get(b).at.y == bWas.at.y),
-           "its x arrow moves both along x only");
+    REQUIRE(!table->gizmo());
+    drag(table, at(a), by(at(a), table, 4, 0));
+    EXPECT((std::abs(w.doc().get(a).at.x - aWas.at.x - 4.0) < 0.2 && std::abs(w.doc().get(b).at.x - bWas.at.x - 4.0) < 0.2), "with Move, dragging one moves both");
     w.window.shelf()->undo()->trigger();
     choose(w, Tool::Select);
 
@@ -6041,7 +6059,7 @@ TEST_CASE("Escape in the 3D view while the cloth is pulled takes the pull back",
     w.window.shelf()->simulate()->setChecked(true);
     for (int i = 0; i < 5; ++i) w.window.tick();
     w.window.shelf()->simulate()->setChecked(false);
-    w.window.shelf()->action(Tool::Pull)->trigger();
+    w.window.shelf()->action(Tool::Select)->trigger();
     w.window.tick();
     const session::Session& session = w.window.session();
     const std::uint64_t step = session.editor().step();
@@ -8326,8 +8344,8 @@ TEST_CASE("the Pleats tool pleats the inner edge of a ring clicked: the pleats f
     table->grab();  // the folds are drawn along the radii
     card.countField()->setText("400");
     EXPECT(!card.problem().isEmpty(), "more pleats than go round the ring: it is said");
-    card.countField()->setText("10");
-    EXPECT((card.problem().isEmpty() && shape().pleats.size() == 10), "and fewer are made again");
+    card.countField()->setText("6");
+    EXPECT((card.problem().isEmpty() && shape().pleats.size() == 6), "and fewer are made again");
 }
 
 TEST_CASE("the Dart tool puts a dart where an edge is clicked, sewn shut, and its card sets how wide and deep it is and its kind of legs; its numbers are drawn on the table; a drag of its tip moves it",
@@ -9325,6 +9343,29 @@ TEST_CASE("every kind of button is lit under the pointer (#135)", "[qt]")
     EXPECT((pointedAt(tabs, tabs->tabRect(1).center())), "a tab of the shelf");
     Outliner* outliner = w.window.outliner();
     EXPECT((pointedAt(outliner->viewport(), outliner->visualItemRect(outliner->topLevelItem(0)).center())), "a row of the Outliner");
+}
+
+TEST_CASE("a layer's bar shows the number that says what it is, a size, and none for a point, a dart or a free curve", "[qt]")
+{
+    Window w;
+    Document doc;
+    const PanelId panel = doc.add(Panel{.name = "panel"});
+    const OpRef<Rect> rect = doc.add(panel, Rect{.width = 30_cm, .height = 40_cm});
+    const OpRef<AddPoint> point = doc.add(panel, AddPoint{.at = {rect.top(), 0.5}});
+    const OpRef<Dart> dart = doc.add(panel, Dart{.at = {rect.bottom(), 0.5}});
+    const OpRef<Bezier> curve = doc.add(panel, Bezier{.edge = rect.left(), .startHandle = {-3_cm, 5_cm}, .endHandle = {-3_cm, -5_cm}});
+    w.window.open(std::move(doc), "bars");
+    w.window.select(panel);
+    settle(w);
+    const auto summary = [&](OpId layer) {
+        QWidget* card = w.window.attributes()->findChild<QWidget*>(QString("layer%1").arg(layer.value));
+        REQUIRE(card != nullptr);
+        QLabel* label = card->findChild<QLabel*>("layerSummary");
+        REQUIRE(label != nullptr);
+        return label->text();
+    };
+    EXPECT((summary(rect) == QString::fromStdString("30 × " + formatValue(40.0, Unit::Length))), "a rectangle shows its size");
+    EXPECT((summary(point).isEmpty() && summary(dart).isEmpty() && summary(curve).isEmpty()), "a point, a dart and a free curve show no number");
 }
 
 TEST_CASE("the View menu ticks the cloth mesh as it ticks its other choices, and leaves showing the body to the Outliner", "[qt]")

@@ -452,7 +452,8 @@ bool TableView::pickingSeams() const { return mode_ == session::SelectionMode::S
 std::optional<session::TableGizmo> TableView::gizmo() const {
     const Drawn* d = chosen();
     const std::optional<session::GizmoMode> mode = session::gizmoOf(tool_);
-    if (!d || !mode || choosing_) return std::nullopt;
+    // Move has none on the table: the panel itself is dragged, and Shift holds it to an axis.
+    if (!d || !mode || *mode == session::GizmoMode::Move || choosing_) return std::nullopt;
     return session::TableGizmo{.mode = *mode, .centre = grouped() ? groupPivot_ : d->pivot, .angle = d->angle, .cmPerPixel = 1.0 / scale_};
 }
 
@@ -775,16 +776,7 @@ void TableView::dragTo(QPointF screen, bool snapping, bool oneAxis, bool release
         // The gizmo as it stood when it was taken hold of: what it stands on changes as it is dragged.
         if (!drag.gizmo) break;
         const session::TableGizmo& held = *drag.gizmo;
-        if (held.mode == session::GizmoMode::Move) {
-            // As a drag of the panel, along one axis only for an arrow.
-            const Vec2 by = session::moveBy(grab.handle, drag.pressedAt, at);
-            const Vec2 target = snapped(grab.thingWasAt + by, snapping);
-            double dx = grab.handle == session::TableHandle::AlongY ? 0.0 : roundTo(target.x - grab.thingWasAt.x, snapping ? 1e-6 : 0.1);
-            double dy = grab.handle == session::TableHandle::AlongX ? 0.0 : roundTo(target.y - grab.thingWasAt.y, snapping ? 1e-6 : 0.1);
-            if (grab.handle == session::TableHandle::Middle) holdToAxis(dx, dy);  // the arrows are held to their axis already
-            readout_ = moveSaid(dx, dy);
-            emit gestured(session::MovePanel{grab.panel, grab.thingWasAt + Vec2{dx, dy}, phase});
-        } else if (held.mode == session::GizmoMode::Rotate) {
+        if (held.mode == session::GizmoMode::Rotate) {
             double angle = drag.angleWas + session::turnBy(held, drag.pressedAt, at);
             angle = std::remainder(roundTo(angle, snapping ? 15.0 : 0.1), 360.0);
             readout_ = QString::fromStdString(formatValue(angle, Unit::Angle));
@@ -3105,9 +3097,8 @@ void TableView::paintEdgeLengths(QPainter& p, std::vector<QRectF>& taken, bool c
 
 std::optional<session::TableGizmo> TableView::gizmoDrawn() const {
     // A ring or a scale handle that is dragged stays as it was taken hold of, so that the drag is measured
-    // from the same place; a move goes with the panel, so the gizmo follows the pointer.
-    const bool held = drag_ && drag_->gizmo && drag_->gizmo->mode != session::GizmoMode::Move;
-    return held ? drag_->gizmo : gizmo();
+    // from the same place.
+    return drag_ && drag_->gizmo ? drag_->gizmo : gizmo();
 }
 
 void TableView::paintGizmo(QPainter& p) const {
@@ -3131,13 +3122,10 @@ void TableView::paintGizmo(QPainter& p) const {
         const QPointF unit = (end - centre) / session::tableArrowPixels;  // one pixel along it
         const QPointF across(-unit.y(), unit.x());
         p.setPen(QPen(colour, 3.0));
-        p.drawLine(centre + unit * session::tableMiddlePixels, end - unit * (shown->mode == session::GizmoMode::Move ? 16.0 : 6.0));
+        p.drawLine(centre + unit * session::tableMiddlePixels, end - unit * 6.0);
         p.setPen(Qt::NoPen);
         p.setBrush(colour);
-        if (shown->mode == session::GizmoMode::Move)
-            p.drawPolygon(QPolygonF({end, end - unit * 19.0 + across * 7.0, end - unit * 19.0 - across * 7.0}));  // the head
-        else
-            p.drawPolygon(QPolygonF({end + (unit + across) * 6.0, end + (unit - across) * 6.0, end - (unit + across) * 6.0, end - (unit - across) * 6.0}));
+        p.drawPolygon(QPolygonF({end + (unit + across) * 6.0, end + (unit - across) * 6.0, end - (unit + across) * 6.0, end - (unit - across) * 6.0}));
         p.setBrush(Qt::NoBrush);
     }
     if (shown->mode == session::GizmoMode::Scale) {
