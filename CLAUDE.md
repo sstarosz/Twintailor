@@ -72,6 +72,9 @@ These are goals. Where the program falls short of them is in
 
 ## Style
 
+- One word for one thing, the same in the window, the docs and the code:
+  [`docs/glossary.md`](docs/glossary.md). Look there before naming something,
+  and add a new word in the same change.
 - Names are plain words for what a thing is (`placedNow`, `carriedFrom_`,
   `nearness_`), not abbreviations or pattern names. Members end in `_`.
 - Each header opens with a few lines on what it is for and a short usage
