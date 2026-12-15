@@ -101,7 +101,8 @@ std::expected<DuplicatePanels::Done, std::string> DuplicatePanels::apply(Documen
             like.arrangement = {};
             done.panels.push_back(doc.copy(source, std::move(like)));
         } else {
-            const PanelId panel = doc.add(Panel{.name = name, .at = places[i]});
+            // Worn as its source is: a jacket's other front is a jacket's too.
+            const PanelId panel = doc.add(Panel{.name = name, .at = places[i], .wearOrder = doc.get(source).wearOrder});
             doc.add(panel, Instance{.source = source, .mirrored = how == Follow::MirroredInstance});
             if (how == Follow::MirroredInstance)
                 if (const std::optional<Arrangement> image = mirrorImageInSpace(doc, before, source)) doc.arrange(panel, *image);

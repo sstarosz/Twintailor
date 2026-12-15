@@ -188,7 +188,7 @@ Steps in different lanes can be built at the same time.
 | 11 | **A crease:** an internal line the cloth folds along (a collar, a lapel, a cuff) — built: the Crease tool and layer, laid folded and held in 3D, a seam over creases that fold right back is as long as the cloth shows, and a crease can open along its line, so that a plain rectangle hangs as a pleated skirt; a layer that makes the creases of the pleats comes next | Pleats | M | #304 |
 | 12 | **A colour for each panel** | Any | S | #303 |
 | 13 | **A quieter table:** seams drawn faintly unless chosen, the Outliner lights every selected panel and shows on and off clearly, one measurement hidden and tapes not drawn through cloth, snapping while drawing and dragging, panels hidden with a key | Window | M | #335, #334, #333, #332, #141, #77 |
-| 14 | **The jacket sample, and which cloth is inside:** a shirt in the skirt and under the jacket | Garments | L | #226, #331 |
+| 14 | **The jacket sample, and which cloth is inside:** a shirt in the skirt and under the jacket — begun: a panel's wear order puts it outside the cloth of lower orders where it starts ([decision 0102](docs/decisions/0102-a-wear-order-says-which-cloth-starts-outside.md)); keeping it outside while it drapes comes next | Garments | L | #226, #331 |
 | 15 | **Pleats with more freedom:** folds that are round and part a little, pleats that fan out or are released below the hips — built: pleats on the inner edge of a ring fan out ([decision 0093](docs/decisions/0093-pleats-on-an-arc-fan-out.md)), and a fold pulled by hand parts and shuts again; and the Pleats layer says how its folds are pressed (angle, hold, opening), with a Crease on one fold for that fold alone ([decision 0094](docs/decisions/0094-a-pleats-folds-are-lines-a-crease-can-take.md)) | Pleats | L | #319, #322 |
 | 16 | **The school uniform sample** | Garments | M | #225 |
 
@@ -287,7 +287,7 @@ Tools that help a pattern fit real body proportions, kept together.
 
 | Step | Size | Issues | Why |
 | --- | --- | --- | --- |
-| Cloth against cloth with triangles, not only particles: Triangles is the program's solver, on particles spread evenly ([decision 0102](docs/decisions/0102-even-particles-and-cloth-kept-from-cloth-by-triangles.md)); done when the pleated skirt has no more crossings than it had by Particles, a step is as fast as one by Particles was, and Particles is taken out with the list | L | | Thin layers, no slipping through |
+| Cloth against cloth with triangles, not only particles: Triangles is the program's solver, on particles spread evenly ([decision 0103](docs/decisions/0103-even-particles-and-cloth-kept-from-cloth-by-triangles.md)); done when the pleated skirt has no more crossings than it had by Particles, a step is as fast as one by Particles was, and Particles is taken out with the list | L | | Thin layers, no slipping through |
 | A faster search for cloth near cloth: points in its grid, not boxes (tried: a step about 15 % faster, but one seam-fold test then misses by a few degrees), and searching again only round the cloth that moved | M | | Triangles as fast as Particles was |
 | A fabric per panel, and different stretch along and across the weave | M | | Linings, knits, bias cuts |
 | Bending from the angle between triangles | M | | Stiffness that does not depend on the mesh |

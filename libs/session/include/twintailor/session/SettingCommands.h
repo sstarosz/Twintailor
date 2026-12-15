@@ -10,6 +10,7 @@
 #include <string>
 #include <string_view>
 #include <variant>
+#include <vector>
 
 #include "twintailor/core/Expr.h"
 #include "twintailor/core/Ids.h"
@@ -90,6 +91,20 @@ struct SetParticleDistance {
 
     PanelId panel;
     Expr distance;
+
+    using Done = Nothing;
+    static constexpr ChangeRules rules() { return {}; }
+    std::expected<Done, std::string> apply(Document& doc, const Result& before) const;
+};
+
+// Which cloth the panels are worn over (Panel::wearOrder): a whole number from 0,
+// next to the body, to outermostWearOrder. A garment's panels are given one
+// together: a jacket's over a shirt's.
+struct SetWearOrder {
+    static constexpr std::string_view logName = "SetWearOrder";
+
+    std::vector<PanelId> panels;
+    Expr order;
 
     using Done = Nothing;
     static constexpr ChangeRules rules() { return {}; }

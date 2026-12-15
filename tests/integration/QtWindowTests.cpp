@@ -3722,6 +3722,24 @@ TEST_CASE("Delete, Ctrl+C, Ctrl+V and Ctrl+D work in the 3D view on the selected
     EXPECT((w.doc().panels().size() == panels + 2 && w.window.helpLine().contains("Nothing is selected")), "with nothing selected it says so");
 }
 
+TEST_CASE("a wear order typed in the Attribute Editor is given to every selected panel, and one not whole is refused", "[qt]")
+{
+    Table w;
+    const PanelId plain = w.panel("plain");
+    const PanelId driven = w.panel("driven");
+    TableView* table = w.table();
+    click(table, table->toScreen(w.middle(plain)));
+    click(table, table->toScreen(w.middle(driven)), Qt::ControlModifier);
+    REQUIRE(w.window.selectedPanels().size() == 2);
+    auto* editor = w.window.attributes();
+    type(editor->wearOrder(), "1");
+    EXPECT((w.doc().get(plain).wearOrder == 1 && w.doc().get(driven).wearOrder == 1), "typing 1 puts both selected panels over cloth next to the body");
+    type(editor->wearOrder(), "1.5");
+    EXPECT((w.doc().get(driven).wearOrder == 1 && editor->wearOrder()->property("refused").toBool()), "half an order is refused, with the field marked");
+    w.window.shelf()->undo()->trigger();
+    EXPECT((w.doc().get(plain).wearOrder == 0 && w.doc().get(driven).wearOrder == 0), "one undo gives both back");
+}
+
 TEST_CASE("Shift- or Ctrl-click adds a panel to the selection or takes it out; a box selects the panels it touches", "[qt]")
 {
     Table w;

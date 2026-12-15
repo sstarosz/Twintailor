@@ -6,6 +6,7 @@
 #include "twintailor/sim/Measure.h"
 
 #include <algorithm>
+#include <cmath>
 #include <format>
 #include <optional>
 
@@ -97,6 +98,14 @@ std::expected<Nothing, std::string> SetParticleDistance::apply(Document& doc, co
     if (!cm || *cm < finestParticleDistance || *cm > coarsestParticleDistance)
         return std::unexpected("Between " + formatValue(finestParticleDistance, Unit::Length) + " and " + formatValue(coarsestParticleDistance, Unit::Length) + ".");
     doc.setParticleDistance(panel, *cm);
+    return Nothing{};
+}
+
+std::expected<Nothing, std::string> SetWearOrder::apply(Document& doc, const Result&) const {
+    const std::optional<double> number = asNumber(order);
+    if (!number || *number < 0.0 || *number > outermostWearOrder || *number != std::floor(*number))
+        return std::unexpected(std::format("A whole number from 0, next to the body, to {}: a jacket over a shirt is 1.", outermostWearOrder));
+    for (const PanelId panel : panels) doc.setWearOrder(panel, static_cast<int>(*number));
     return Nothing{};
 }
 

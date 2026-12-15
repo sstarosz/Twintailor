@@ -1,4 +1,4 @@
-# 0102. Particles spread evenly, and cloth kept from cloth by triangles
+# 0103. Particles spread evenly, and cloth kept from cloth by triangles
 
 **Date:** 15 December 2026, with the owner
 **Issues/PRs:** the roadmap's "Cloth against cloth with triangles, not only particles"

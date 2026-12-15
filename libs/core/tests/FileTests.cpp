@@ -293,6 +293,30 @@ TEST_CASE("a particle distance outside its limits is refused: the window never w
     }
 }
 
+TEST_CASE("a panel's wear order is saved and read back; one next to the body says nothing")
+{
+    Document doc;
+    const PanelId shirt = doc.add(Panel{.name = "shirt"});
+    const PanelId jacket = doc.add(Panel{.name = "jacket"});
+    doc.setWearOrder(jacket, 2);
+    const std::string text = toText(doc);
+    EXPECT((text.find("worn 2") != std::string::npos && text.find("worn 0") == std::string::npos), "only the jacket's is written");
+    const std::variant<SavedScene, FileError> read = fromText(text);
+    REQUIRE(std::holds_alternative<SavedScene>(read));
+    const Document& again = std::get<SavedScene>(read).document;
+    EXPECT((again.get(jacket).wearOrder == 2 && again.get(shirt).wearOrder == 0), "the jacket is worn over, the shirt next to the body");
+
+    const auto opened = [](const char* order) { return fromText(std::string("twintailor 1\npanel 1 \"a\" 0 0 0 0\nworn ") + order + "\n"); };
+    for (const char* order : {"-1", "10"}) {
+        INFO(order);
+        const std::variant<SavedScene, FileError> refused = opened(order);
+        REQUIRE(std::holds_alternative<FileError>(refused));
+        EXPECT((std::get<FileError>(refused).message == "a panel's wear order must be from 0 to 9"), "one outside its limits is refused");
+    }
+    const std::variant<SavedScene, FileError> before = fromText("twintailor 1\nworn 1\n");
+    EXPECT((std::holds_alternative<FileError>(before) && std::get<FileError>(before).message == "a wear order comes before any panel"), "a wear order before any panel is refused");
+}
+
 TEST_CASE("a parameter's unit is saved, and a length needs none")
 {
     Document doc;
