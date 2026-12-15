@@ -85,10 +85,12 @@ struct CornerMove {
 };
 
 // Moves corners together, and keeps the curves on them in shape: a free
-// curve's handle travels with its corner, an arc turns through the same angle
-// between its moved ends. Fails for a corner of a whole turn of a circle, and
-// where a curved edge would be left with no length.
-Problem moveCorners(Pattern& pattern, const std::vector<CornerMove>& moves);
+// curve's handle travels with its corner; an arc up to half a circle turns
+// through the same angle between its moved ends, and a longer one keeps its
+// radius as far as it can. `sized`, the edge whose length is being set, turns
+// through the same angle whatever it is. Fails for a corner of a whole turn
+// of a circle, and where a curved edge would be left with no length.
+Problem moveCorners(Pattern& pattern, const std::vector<CornerMove>& moves, std::optional<std::size_t> sized = std::nullopt);
 
 // Gives an edge (its index in pattern.edges) the length `wanted`, by moving its
 // corners along the straight line between them, as `keeping` says.

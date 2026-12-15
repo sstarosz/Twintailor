@@ -98,9 +98,20 @@ void reachIntoImage(SymmetryAxis& axis, Vec2 a, Vec2 unitAlong) {
     axis.end = last;
 }
 
+// The arc between an edge's ends after one of them moved. Up to half a circle it turns through the same
+// angle. Past that it keeps its radius, as far as the ends allow (down to half a circle): a point moved on
+// a ring's whole circle then moves its own piece of the circle and leaves the rest where it was. Turning
+// through the same angle, a long piece would swing out to a far larger circle for a small move of its end.
+std::optional<Arc> arcBetweenMoved(Vec2 start, Vec2 end, const Arc& was) {
+    if (std::abs(was.sweep) <= 180.0) return arcFromSweep(start, end, was.sweep);
+    const double halfChord = length(end - start) / 2.0;
+    const double halfAngle = halfChord >= was.radius ? 90.0 : degrees(std::asin(halfChord / was.radius));
+    return arcFromSweep(start, end, std::copysign(360.0 - 2.0 * halfAngle, was.sweep));
+}
+
 } // namespace
 
-Problem moveCorners(Pattern& pattern, const std::vector<CornerMove>& moves) {
+Problem moveCorners(Pattern& pattern, const std::vector<CornerMove>& moves, std::optional<std::size_t> sized) {
     const auto moved = [&](uint32_t vertex) {
         return std::ranges::contains(moves, vertex, &CornerMove::vertex);
     };
@@ -117,12 +128,18 @@ Problem moveCorners(Pattern& pattern, const std::vector<CornerMove>& moves) {
             if (e.end == m.vertex) handles.control2 = handles.control2 + m.by;
         }
     }
-    // An arc keeps turning through the same angle, between the new ends. Every
-    // corner is in place first, so no arc is worked out from a half-moved edge.
-    for (Edge& e : pattern.edges) {
+    // An arc stays an arc between the new ends (arcBetweenMoved). Every corner is
+    // in place first, so no arc is worked out from a half-moved edge.
+    for (std::size_t i = 0; i < pattern.edges.size(); ++i) {
+        Edge& e = pattern.edges[i];
         if (!e.arc || (!moved(e.start) && !moved(e.end))) continue;
-        const std::optional<Arc> arc = arcFromSweep(pattern.vertices[e.start].position, pattern.vertices[e.end].position, e.arc->sweep);
+        const Vec2 start = pattern.vertices[e.start].position, end = pattern.vertices[e.end].position;
+        const std::optional<Arc> arc = i == sized ? arcFromSweep(start, end, e.arc->sweep) : arcBetweenMoved(start, end, *e.arc);
         if (!arc) return "the corner cannot move there: the curved edge would have no length";
+        // Moved off its circle, a point beside a corner leaves the long piece of the circle no round way
+        // between them that stays near where it was.
+        if (i != sized && std::abs(e.arc->sweep) > 180.0 && length(arc->center - e.arc->center) > e.arc->radius / 2.0)
+            return "the point is on a circle, and moved there the rest of the circle would swing far off: move it less, or along the circle";
         e.arc = arc;
     }
     return std::nullopt;
@@ -142,10 +159,12 @@ Problem setLength(Pattern& pattern, std::size_t index, double wanted, SetLength:
     const double growth = *chord - now;
     const double startShare = keeping == SetLength::Keeping::Start ? 0.0 : keeping == SetLength::Keeping::End ? 1.0 : 0.5;
     const double endShare = 1.0 - startShare;
-    return moveCorners(pattern, {
-        {edge.start, along * (-growth * startShare)},
-        {edge.end, along * (growth * endShare)},
-    });
+    return moveCorners(pattern,
+                       {
+                           {edge.start, along * (-growth * startShare)},
+                           {edge.end, along * (growth * endShare)},
+                       },
+                       index);
 }
 
 Problem setLineLength(Pattern& pattern, const LineRef& line, double wanted, SetLength::Keeping keeping) {

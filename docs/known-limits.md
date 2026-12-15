@@ -321,6 +321,10 @@ What comes next is in the [roadmap](../ROADMAP.md).
   ring's closing slit cannot be given a length, and the layer says so. Lines
   drawn before it keep their places, as they do for a moved corner. The ends
   of an edge whose length a formula sets cannot be dragged.
+- A point on a circle is one corner splitting it into two arcs. Moved along the circle, the long arc
+  keeps its radius and nothing else moves; moved off it, each arc must still be one round arc, so a
+  point beside another corner (such as a ring's slit) moved straight out is refused: the long arc
+  would swing far off. An arc up to half a circle keeps its angle when a corner of it moves.
   On a rectangle, a double-click on its top types the width, which the
   bottom shares, until "Edge only" is chosen. Scaling a
   panel that has a Set length adds a Scale layer instead of changing the

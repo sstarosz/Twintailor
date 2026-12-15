@@ -2,6 +2,7 @@
 
 #include <cmath>
 #include <cstddef>
+#include <numbers>
 #include <vector>
 
 #include <catch2/catch_test_macros.hpp>
@@ -296,6 +297,29 @@ TEST_CASE("a corner is moved with the curves on it: a big arc, two corners of on
     REQUIRE(moved.ok());
     EXPECT_NEAR((moved[sliced].length(quarter.endSide())), (15.0), "the side has its length");
     EXPECT((std::abs(moved[sliced].edge(quarter.arc()).arc->sweep - 90.0) < 1e-6), "and the arc, whose end moved with it, turns through the same angle");
+
+    // A point on a whole ring's outer circle, moved along it: the long piece of the circle keeps its radius
+    // and stays where it was; through the same angle it would swing out to a far larger circle. Moved
+    // straight out beside the ring's slit, no round long piece stays near: that is refused.
+    Document ring;
+    const PanelId skirt = ring.add(Panel{.name = "skirt"});
+    const OpRef<RingSector> whole = ring.add(skirt, RingSector{.innerLength = 90_cm, .sweep = 360_deg, .depth = 12_cm});
+    const OpRef<AddPoint> point = ring.add(skirt, AddPoint{.at = {whole.outer(), 5_cm}, .measured = AddPoint::Measured::FromStart});
+    const double outerRadius = 90.0 / (2.0 * std::numbers::pi) + 12.0;
+    const Vec2 on = evaluate(ring)[skirt].position(point.corner());
+    const Vec2 further = normalized(turned(on, -5.0)) * outerRadius;  // 5 degrees on along the circle
+    ring.set(point, &AddPoint::offset, Offset{Expr(further.x - on.x), Expr(further.y - on.y)});
+    const Result slid = evaluate(ring);
+    REQUIRE(slid.ok());
+    const EdgeRef longPiece = point.after(whole.outer());
+    REQUIRE(slid[skirt].edge(longPiece).arc.has_value());
+    EXPECT_NEAR((slid[skirt].edge(longPiece).arc->radius), (outerRadius), "a point moved along a ring's whole circle leaves the long piece of the circle on its radius");
+    EXPECT((length(slid[skirt].edge(longPiece).arc->center) < 1e-6), "and round the same centre");
+    ring.set(point, &AddPoint::offset, Offset{0_cm, 0_cm});
+    ring.set(point, &AddPoint::at, EdgePoint{whole.outer(), 0.3_cm});
+    ring.set(point, &AddPoint::offset, Offset{0_cm, 2_cm});  // the ring hangs down from its slit, so up is out
+    const Result out = evaluate(ring);
+    EXPECT((!out.ok() && out.errors.front().message.find("rest of the circle would swing far off") != std::string::npos), "moved straight out beside the slit, the point is refused");
 
     // A corner moved onto the other end of its arc leaves it no length: refused where it is, and the outline is as it was.
     Document flat;
