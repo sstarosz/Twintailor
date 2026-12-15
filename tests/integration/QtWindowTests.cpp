@@ -9464,6 +9464,41 @@ TEST_CASE("a switched-off button looks switched off", "[qt]")
     EXPECT((looked > 20), "every button of the bars was looked at");
 }
 
+TEST_CASE("every card on the table is wide enough for its words, and no wider: no button or label is squeezed, no number stretched", "[qt]")
+{
+    Window w;
+    // The words a widget shows that do not fit in it: a label cut short, or a button whose word is elided.
+    const auto squeezed = [](QWidget& card) {
+        card.show();
+        card.adjustSize();
+        QCoreApplication::processEvents();
+        std::vector<std::string> cut;
+        for (QWidget* part : card.findChildren<QWidget*>()) {
+            if (!part->isVisibleTo(&card) || (!qobject_cast<QLabel*>(part) && !qobject_cast<QAbstractButton*>(part))) continue;
+            if (const auto* label = qobject_cast<QLabel*>(part); label && label->wordWrap()) continue;
+            if (part->width() < part->sizeHint().width()) cut.push_back(part->objectName().toStdString() + " " + part->property("text").toString().toStdString());
+        }
+        // And no number takes more room than a number needs.
+        for (ValueField* field : card.findChildren<ValueField*>())
+            if (field->isVisibleTo(&card) && field->width() > field->sizeHint().width() * 3 / 2) cut.push_back(field->objectName().toStdString() + " is too wide");
+        for (QWidget* part : card.findChildren<QWidget*>()) if (part->isVisibleTo(&card)) std::printf("DEBUG %s %s %d hint %d\n", part->metaObject()->className(), part->objectName().toStdString().c_str(), part->width(), part->sizeHint().width());
+        card.hide();
+        return cut;
+    };
+    PleatsCard pleats(w.window.table());
+    DartCard dart(w.window.table());
+    CreaseCard crease(w.window.table());
+    LengthCard length(w.window.table());
+    PointCard point(w.window.table());
+    NameCard name(w.window.table());
+    for (QWidget* card : std::initializer_list<QWidget*>{&pleats, &dart, &crease, &length, &point, &name}) {
+        std::string said = card->objectName().toStdString() + ":";
+        for (const std::string& part : squeezed(*card)) said += " [" + part + "]";
+        INFO(said);
+        EXPECT((said.find('[') == std::string::npos), "nothing on the card is squeezed");
+    }
+}
+
 TEST_CASE("the buttons of every card on the table look alike", "[qt]")
 {
     Table w;

@@ -70,8 +70,7 @@ PointCard::PointCard(QWidget* parent) : QFrame(parent) {
         auto* inside = new QHBoxLayout(frame);
         inside->setContentsMargins(0, 0, 0, 0);
         inside->setSpacing(0);
-        frame->setMinimumWidth(100);
-        row->addWidget(frame, 1);
+        row->addWidget(frame);
         return frame;
     };
     const auto number = [&](QFrame* frame, Unit unit, const char* name, const char* tip) {
@@ -132,6 +131,7 @@ PointCard::PointCard(QWidget* parent) : QFrame(parent) {
     cancel_->setText("✕");
     cancel_->setToolTip("Take the changes back · Esc");
     cancel_->setFocusPolicy(Qt::ClickFocus);
+    bar->addStretch(1);
     bar->addWidget(apply_);
     bar->addWidget(cancel_);
     column->addLayout(bar);
@@ -152,12 +152,11 @@ PointCard::PointCard(QWidget* parent) : QFrame(parent) {
     QFrame* upFrame = frameIn(moved);
     moveY_ = number(upFrame, Unit::Length, "pointMoveY", "How far the point is moved up or down from its place on the edge, in the panel's own directions.");
     upFrame->layout()->addWidget(new QLabel("y", upFrame));
-    // A move is a few cm: its fields need no more room than that, and the rest of the row stays empty.
-    for (QFrame* frame : {acrossFrame, upFrame}) frame->setFixedWidth(110);
     moved->addStretch(1);
     column->addLayout(moved);
 
     problem_ = new QLabel(this);
+    problem_->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);  // a problem wraps; it does not widen the card
     problem_->setObjectName("pointProblem");
     problem_->setAlignment(Qt::AlignHCenter);
     problem_->setWordWrap(true);
@@ -177,7 +176,6 @@ PointCard::PointCard(QWidget* parent) : QFrame(parent) {
     });
     connect(apply_, &QToolButton::clicked, this, &PointCard::keep);
     connect(cancel_, &QToolButton::clicked, this, &PointCard::cancel);
-    setFixedWidth(480);
     hide();
 }
 
