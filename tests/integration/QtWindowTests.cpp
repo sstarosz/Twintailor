@@ -19,6 +19,7 @@
 #include <QLabel>
 #include <QLayout>
 #include <QLineEdit>
+#include <QMenu>
 #include <QMenuBar>
 #include <QMessageBox>
 #include <QMouseEvent>
@@ -5824,7 +5825,7 @@ TEST_CASE("a layer of another pattern that has the same number is shown as what 
         REQUIRE(name != nullptr);
         return name->text();
     };
-    EXPECT(cardOf(RingSector{.innerLength = 60_cm, .sweep = 180_deg, .depth = 30_cm}) == "Ring sector", "three numbers");
+    EXPECT(cardOf(RingSector{.innerLength = 60_cm, .sweep = 180_deg, .depth = 30_cm}) == "Ring", "three numbers");
     // The same numbers name a shape with two now: its card is made for it, and no third number is read.
     EXPECT(cardOf(Rect{.width = 40_cm, .height = 20_cm}) == "Rectangle", "two numbers");
     EXPECT(cardOf(Circle{.radius = 10_cm}) == "Circle", "and another two, called by their own name");
@@ -8204,6 +8205,32 @@ TEST_CASE("the Pleats tool pleats the edge clicked; its card on the table sets t
 }
 
 // #100
+TEST_CASE("a card's apply button looks as its other buttons do, and turns amber under the pointer", "[qt]")
+{
+    Window w;
+    Document doc;
+    const PanelId front = doc.add(Panel{.name = "front"});
+    doc.add(front, Rect{.width = 33_cm, .height = 45_cm});
+    w.window.open(std::move(doc), "apply");
+    w.window.tick();
+    TableView* table = w.window.table();
+    w.window.shelf()->action(Tool::Pleats)->trigger();
+    click(table, table->toScreen({16.5, 45}));
+    settle(w);
+    auto* apply = table->pleatsCard()->findChild<QToolButton*>("pleatsApply");
+    REQUIRE(apply != nullptr);
+    const auto fill = [&] {
+        const QImage picture = apply->grab().toImage();
+        return QColor(picture.pixel(QPoint(apply->width() / 2, 4) * picture.devicePixelRatio()));
+    };
+    EXPECT((fill() == theme::panel), "away from the pointer it has the card's colour, as the others");
+    apply->setAttribute(Qt::WA_UnderMouse, true);
+    QHoverEvent over(QEvent::HoverEnter, QPointF(5, 5), apply->mapToGlobal(QPointF(5, 5)), QPointF(-1, -1));
+    QApplication::sendEvent(apply, &over);
+    EXPECT((fill() == theme::chosenFill), "under the pointer it is amber");
+    apply->setAttribute(Qt::WA_UnderMouse, false);
+}
+
 TEST_CASE("the Pleats card sets how every fold is pressed; the Crease tool on one fold of a pleat gives that fold a crease of its own, drawn with its angle", "[qt]")
 {
     Window w;
@@ -9312,6 +9339,18 @@ TEST_CASE("a layer's bar shows the number that says what it is, a size, and none
     };
     EXPECT((summary(rect) == QString::fromStdString("30 × " + formatValue(40.0, Unit::Length))), "a rectangle shows its size");
     EXPECT((summary(point).isEmpty() && summary(dart).isEmpty() && summary(curve).isEmpty()), "a point, a dart and a free curve show no number");
+}
+
+TEST_CASE("the View menu ticks the cloth mesh as it ticks its other choices, and leaves showing the body to the Outliner", "[qt]")
+{
+    Window w;
+    QMenu* view = nullptr;
+    for (QAction* top : w.window.menuBar()->actions())
+        if (top->text() == "View") view = top->menu();
+    REQUIRE(view != nullptr);
+    QAction* mesh = w.window.shelf()->mesh();
+    EXPECT((view->actions().contains(mesh) && mesh->isCheckable() && !mesh->isIconVisibleInMenu()), "the cloth mesh has a tick in the menu, not its icon");
+    EXPECT((std::ranges::none_of(view->actions(), [](const QAction* a) { return a->text() == "Body"; })), "the body is shown or hidden on its row in the Outliner");
 }
 
 TEST_CASE("a layer's whole bar lights and takes a click, as its name does (#135)", "[qt]")
