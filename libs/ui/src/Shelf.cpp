@@ -35,7 +35,8 @@ const auto toolInfo = std::to_array<ToolInfo>({
     {Tool::Ring, Icon::Ring, theme::text, "Ring", "G", "Click on the table."},
     {Tool::Point, Icon::Point, theme::text, "Point", "P", "Click an edge: a point goes there. Drag it to move it; double-click it to type how far it is from the corner."},
     {Tool::Dart, Icon::Dart, theme::text, "Dart", "", "Click an edge: a dart goes into it, sewn shut. Press inside a panel and drag: a dart with two tips is drawn from one tip to the other, leaning as you draw it; Ctrl: square to its edge, or 45°. A click inside puts one of the usual size. Then drag its points to correct it, or type its numbers in its card."},
-    {Tool::Curve, Icon::Curve, theme::text, "Curve", "V", "Click an edge or a line, then drag its handles."},
+    {Tool::Curve, Icon::Curve, theme::text, "Curve", "V", "Click an edge or a line: it bends into an arc. Drag the circle in its middle to shape it."},
+    {Tool::FreeCurve, Icon::FreeCurve, theme::text, "Free curve", "Shift+V", "Click an edge: it becomes a free curve. Drag its two handles to shape it."},
     {Tool::Line, Icon::Line, theme::text, "Line", "L", "Click where it starts, then where it ends."},
     {Tool::Length, Icon::Lengths, theme::text, "Length", "", "Click an edge or a line, then type its length: a waist and an ankle can differ, and so can a knee."},
     {Tool::Mirror, Icon::Mirror, theme::symmetry, "Mirror", "M", "Click a straight edge."},
@@ -46,7 +47,6 @@ const auto toolInfo = std::to_array<ToolInfo>({
     {Tool::Sew, Icon::Sew, theme::seam, "Sew", "S", "Click an edge near the end where it starts, then the edge to sew it to: it runs the way that sews the two straight, and start meets start."},
     {Tool::SewSeveral, Icon::SewSeveral, theme::seam, "Sew several", "Shift+S",
      "Click the edges of one side, the first near the end where it starts; the others run the way that sews it straight, and edges that meet are sewn in the order round the outline. A chosen one clicked again turns round, Backspace or Ctrl+Z takes the last back. Enter, then the other side, and Enter sews. Esc drops it. With a seam selected, it opens that seam to change it."},
-    {Tool::Pull, Icon::Pull, theme::text, "Pull", "H", "Drag the cloth in 3D, playing or paused."},
     {Tool::Measure, Icon::Measure, theme::text, "Measure", "T", "Click the body in 3D to measure round it, level. Shift-click: straight across an arm or a leg. With one edge selected on the table: names its length, to use in formulas."},
     {Tool::MeasureAlong, Icon::MeasureAlong, theme::text, "Measure along", "Shift+T", "Click two spots on the body in 3D to measure the way along the skin between them. Ctrl-click adds a spot on the way."},
 });
@@ -187,14 +187,19 @@ Shelf::Shelf(QWidget* parent) : QWidget(parent) {
         to->addSeparator();
     };
     // Each action is shown once. What every stage needs is in the two bars
-    // around the shelf; the tabs hold what is made in that stage.
+    // around the shelf; the tabs hold what is made in that stage. Draft is in
+    // groups: shapes; what changes an edge or a line; the folds that stand for
+    // several of those at once; what repeats a whole panel; the body; the panel's
+    // formulas and place.
     QToolBar* draft = row("Draft");
     tools(draft, {Tool::Rectangle, Tool::Circle, Tool::Ring});
-    tools(draft, {Tool::Point, Tool::Dart, Tool::Curve, Tool::Line, Tool::Length, Tool::Mirror, Tool::Pleats, Tool::Crease});
-    tools(draft, {Tool::Cut, Tool::Split});
-    tools(draft, {Tool::Measure, Tool::MeasureAlong});
+    tools(draft, {Tool::Point, Tool::Curve, Tool::FreeCurve, Tool::Line, Tool::Length, Tool::Cut, Tool::Split});
+    tools(draft, {Tool::Dart, Tool::Pleats, Tool::Crease});
+    draft->addAction(action(Tool::Mirror));
     draft->addAction(instance_);
     draft->addAction(mirroredInstance_);
+    draft->addSeparator();
+    tools(draft, {Tool::Measure, Tool::MeasureAlong});
     draft->addAction(bake_);
     draft->addAction(placeFromTable_);
     QToolBar* sew = row("Sew");
@@ -202,7 +207,6 @@ Shelf::Shelf(QWidget* parent) : QWidget(parent) {
     sew->addAction(action(Tool::SewSeveral));
     sew->addAction(sewAsSource_);
     QToolBar* simulate = row("Simulate");
-    simulate->addAction(action(Tool::Pull));
     simulate->addAction(resetSelected_);
     connect(tabs_, &QTabBar::currentChanged, rows_, &QStackedWidget::setCurrentIndex);
 

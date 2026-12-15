@@ -66,6 +66,14 @@ TEST_CASE("a new panel is added with its starting shape and the first free name 
     EXPECT((editor.undo() && editor.document().panels().size() == 3), "each is one undo step");
 }
 
+TEST_CASE("a new ring is named ring1, as its tool and its layer call it")
+{
+    Editor editor;
+    const auto ring = editor.run(AddPanel{.shape = RingSector{.innerLength = 60_cm, .sweep = 360_deg, .depth = 40_cm}, .at = {}});
+    REQUIRE(ring);
+    EXPECT((editor.document().get(ring->panel).name == "ring1"), "a ring is called a ring");
+}
+
 TEST_CASE("an edge is made a free curve that starts as it is drawn; it is made one once")
 {
     Box start;
@@ -736,7 +744,7 @@ TEST_CASE("pleats are added along a straight edge, about one every 4 cm, each ha
 // #322
 TEST_CASE("pleats are added along the inner edge of a ring, no deeper than leaves the ring open; its hem, which bulges out, is refused")
 {
-    // Half a ring with 70 cm at the waist: 18 pleats, and 2 cm deep they would take it 365 degrees round.
+    // Half a ring with 70 cm at the waist: 8 pleats at first, and 4.5 cm deep they would take it 365 degrees round.
     Document doc;
     const PanelId panel = doc.add(Panel{.name = "skirt"});
     const OpRef<RingSector> ring = doc.add(panel, RingSector{.innerLength = 70_cm, .sweep = 180_deg, .depth = 60_cm});
@@ -744,7 +752,7 @@ TEST_CASE("pleats are added along the inner edge of a ring, no deeper than leave
     const auto added = editor.run(AddPleats{panel, ring.inner()});
     REQUIRE(added.has_value());
     const Pleats& pleats = editor.document().get(added->pleats);
-    EXPECT((asNumber(pleats.count) == 18.0 && asNumber(pleats.depth) == 1.5), "70 cm get 18 knife pleats, 1.5 cm deep and not 2");
+    EXPECT((asNumber(pleats.count) == 8.0 && asNumber(pleats.depth) == 4.0), "70 cm get 8 knife pleats, 4 cm deep and not 4.5");
     const Edge& waist = editor.shapes()[panel].edge(ring.inner());
     EXPECT((waist.arc && waist.arc->sweep < -300.0 && waist.arc->sweep > -350.0), "and the ring stays open");
     const auto hem = editor.run(AddPleats{panel, ring.outer()});

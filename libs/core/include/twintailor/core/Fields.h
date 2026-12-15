@@ -24,12 +24,14 @@ struct Limits {
     bool lowIncluded;   // whether `low` itself is allowed
     double high;        // +infinity when there is no upper limit
     bool highIncluded;
+    bool whole = false; // only whole numbers: a count of things
 
     static Limits any();                                 // every number
     static Limits moreThan(double low);                  // low < value
     static Limits moreThanUpTo(double low, double high); // low < value <= high
     static Limits between(double low, double high);      // low <= value <= high
     static Limits strictlyBetween(double low, double high);  // low < value < high
+    static Limits wholeBetween(double low, double high);     // low <= value <= high, a whole number
 
     bool allows(double value) const;
     std::string rule() const;  // "must be greater than 0"; empty when every number is allowed

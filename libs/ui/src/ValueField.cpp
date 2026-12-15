@@ -44,6 +44,19 @@ double stepFor(Unit unit, double value) {
 
 } // namespace
 
+// A dragged number goes no further than the field's limits: to a limit it may be, or a grain short of one it may
+// not be. A count is the nearest whole number inside them.
+double ValueField::heldToLimits(double value, double grain) const {
+    if (std::isfinite(limits_.low)) value = std::max(value, limits_.lowIncluded ? limits_.low : limits_.low + grain);
+    if (std::isfinite(limits_.high)) value = std::min(value, limits_.highIncluded ? limits_.high : limits_.high - grain);
+    if (limits_.whole) {
+        const double least = limits_.lowIncluded ? std::ceil(limits_.low) : std::floor(limits_.low) + 1.0;
+        const double most = limits_.highIncluded ? std::floor(limits_.high) : std::ceil(limits_.high) - 1.0;
+        value = std::clamp(std::round(value), least, most);
+    }
+    return value;
+}
+
 ValueField::ValueField(Unit unit, QWidget* parent) : QLineEdit(parent), unit_(unit) {
     // A click must not give focus by itself: Qt gives it before the press
     // reaches the field, and a focused field types instead of dragging. The
@@ -163,7 +176,7 @@ void ValueField::mouseMoveEvent(QMouseEvent* event) {
     if (!drag_->moving && std::abs(pulled) <= dragSlack) return;
     const double step = drag_->step * (event->modifiers() & Qt::ShiftModifier ? 10.0 : event->modifiers() & Qt::AltModifier ? 0.1 : 1.0);
     const double grain = drag_->step * 0.1;  // values land on a tenth of a step, whatever the keys
-    const double value = std::round((drag_->start + std::round(pulled) * step) / grain) * grain;
+    const double value = heldToLimits(std::round((drag_->start + std::round(pulled) * step) / grain) * grain, grain);
     const bool first = !drag_->moving;
     drag_->moving = true;
     if (!first && value == drag_->value) return;
