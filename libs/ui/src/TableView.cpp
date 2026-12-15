@@ -625,12 +625,13 @@ std::optional<TableView::Grab> TableView::grabAt(QPointF screen, std::string& lo
             return Grab{Grab::Kind::Corner, d->panel, point.name, {}, false, point.position, session::TableHandle::Middle};
     // The circle in the middle of an edge an arc layer bends.
     for (std::size_t i = 0; i < d->pattern.edges.size(); ++i) {
-        if (!d->bulgeLocks[i]) continue;
+        const std::optional<std::string>& why = d->bulgeLocks[i];
+        if (!why) continue;
         const Edge& edge = d->pattern.edges[i];
         const Vec2 middle = midpoint(d->pattern, edge);
         if (distance(screen, toScreen(middle)) >= reach) continue;
-        if (!d->bulgeLocks[i]->empty()) {
-            locked = *d->bulgeLocks[i];
+        if (!why->empty()) {
+            locked = *why;
             return std::nullopt;
         }
         return Grab{Grab::Kind::Bend, d->panel, {}, edge.name, false, middle, session::TableHandle::Middle};
@@ -2771,10 +2772,11 @@ void TableView::paintEvent(QPaintEvent*) {
         p.setPen(QPen(theme::text, 1));
         p.setBrush(Qt::NoBrush);
         for (std::size_t i = 0; i < d->pattern.edges.size(); ++i) {
-            if (!d->bulgeLocks[i]) continue;
+            const std::optional<std::string>& why = d->bulgeLocks[i];
             const Edge& edge = d->pattern.edges[i];
+            if (!why || !edge.arc) continue;
             const QPointF middle = toScreen(midpoint(d->pattern, edge));
-            const QColor colour = d->bulgeLocks[i]->empty() ? theme::text : theme::formula;
+            const QColor colour = why->empty() ? theme::text : theme::formula;
             p.setPen(QPen(colour, 1));
             p.drawEllipse(middle, 3.5, 3.5);
             const Vec2 start = d->pattern.vertices[edge.start].position, end = d->pattern.vertices[edge.end].position;
