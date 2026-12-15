@@ -186,9 +186,9 @@ AttributeEditor::AttributeEditor(QWidget* parent) : QScrollArea(parent) {
     simulation->addWidget(quietLabel("Solver", simulationSection_->content()), 1, 0);
     solver_ = new QComboBox(simulationSection_->content());
     solver_->setObjectName("clothSolver");
-    solver_->addItems({"Particles", "Triangles (beta)"});  // in the order of sim::Solver
-    solver_->setToolTip("How the cloth is worked out. Triangles is being tried: it keeps cloth from cloth by its triangles, as far apart as the fabric is "
-                        "thick, and does not let cloth pass through cloth. Change it at any time: the cloth carries on from where it is.");
+    solver_->addItems({"Particles (old)", "Triangles"});  // in the order of sim::Solver
+    solver_->setToolTip("How the cloth is worked out. Triangles keeps cloth from cloth by its triangles, as far apart as the fabric is thick. Particles "
+                        "is the old way, to compare: cloth slips through cloth with it. Change it at any time: the cloth carries on from where it is.");
     simulation->addWidget(solver_, 1, 1);
     simulation->setColumnStretch(1, 1);
     connect(ground_, &QCheckBox::clicked, this, &AttributeEditor::groundChosen);

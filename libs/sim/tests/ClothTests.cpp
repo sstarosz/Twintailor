@@ -745,11 +745,12 @@ TEST_CASE("cloth does not pass through cloth")
         for (const Vec3& p : cloth.positions()[panel]) sum += p.y;
         return sum / cloth.positions()[panel].size();
     };
-    std::printf("      two sheets: closest particles %.2f cm apart (%.2f without), upper rests %.2f cm above the lower, fastest %.2f cm/s\n", closest(with),
-                closest(without), meanHeight(with, 1) - meanHeight(with, 0), with.fastest());
+    std::printf("      two sheets: closest particles %.2f cm apart (%.2f without), upper rests %.2f cm above the lower, fastest %.2f cm/s, %zu crossings\n",
+                closest(with), closest(without), meanHeight(with, 1) - meanHeight(with, 0), with.fastest(), crossings(mesh, with.positions()));
     EXPECT((with.sound() && with.fastest() < 2.0), "both sheets come to rest");
-    EXPECT((closest(with) > 1.1), "no particle of one is closer than the cloth's thickness to the other");
-    EXPECT((meanHeight(with, 1) - meanHeight(with, 0) > 0.8), "the upper sheet lies on the lower one");
+    EXPECT((crossings(mesh, with.positions()) == 0), "no cloth of one goes through the other");
+    EXPECT((closest(with) > Fabric{}.thickness), "no particle of one is closer than the cloth's thickness to the other");
+    EXPECT((meanHeight(with, 1) - meanHeight(with, 0) > Fabric{}.thickness), "the upper sheet lies on the lower one");
     EXPECT((closest(without) < 0.5), "switched off, the sheets end up in the same place");
     EXPECT((worstStretch(mesh, with.positions()) < 0.03), "and neither is stretched");
 
@@ -769,10 +770,11 @@ TEST_CASE("cloth does not pass through cloth")
     for (const Stitch& stitch : loop.stitches) sewn[stitch.pointA] = sewn[stitch.pointB] = 1;
     for (std::size_t i = 0; i < now.size(); ++i)
         for (std::size_t j = i + 1; j < now.size(); ++j)
-            if (!sewn[i] && !sewn[j] && std::hypot(pattern[i].x - pattern[j].x, pattern[i].y - pattern[j].y) > 3.0 && length(now[i] - now[j]) < 1.0) ++tooClose;
+            if (!sewn[i] && !sewn[j] && std::hypot(pattern[i].x - pattern[j].x, pattern[i].y - pattern[j].y) > 3.0 && length(now[i] - now[j]) < Fabric{}.thickness) ++tooClose;
     double widest = 0.0;
     for (const Stitch& stitch : loop.stitches) widest = std::max(widest, length(now[stitch.pointA] - now[stitch.pointB]));
-    std::printf("      folded loop: widest stitch %.2f cm, %g pairs of far-apart particles closer than 1 cm\n", widest, tooClose);
+    std::printf("      folded loop: widest stitch %.2f cm, %g pairs of far-apart particles closer than the cloth is thick, %zu crossings\n", widest, tooClose,
+                crossings(loop, folded.positions()));
     EXPECT((folded.sound() && widest < 0.1), "its seam closes");
     EXPECT((tooClose == 0), "and its two layers stay apart");
 }
@@ -793,17 +795,20 @@ TEST_CASE("layers of cloth that touch rest further apart in a thicker fabric, by
         const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = 2_cm});
         Cloth cloth(mesh, arranged(doc, mesh));
         run(cloth, Body{}, 3.0);
-        double above = 0.0;
-        for (const Vec3& a : cloth.positions()[1]) {
-            double nearest = 1e9;
-            for (const Vec3& b : cloth.positions()[0]) nearest = std::min(nearest, length(a - b));
-            above += nearest;
-        }
+        // The height most of a sheet lies at, its middle one: part of the upper sheet may hang over the lower one's
+        // edge. The particles of the two lie beside each other, not over each other, so their distance would
+        // say more of the mesh than of the fabric.
+        const auto height = [&](std::size_t panel) {
+            std::vector<double> heights;
+            for (const Vec3& p : cloth.positions()[panel]) heights.push_back(p.y);
+            std::ranges::sort(heights);
+            return heights[heights.size() / 2];
+        };
         struct Rested {
             double apart;
             bool still;
         };
-        return Rested{above / static_cast<double>(cloth.positions()[1].size()), cloth.sound() && cloth.fastest() < 2.0};
+        return Rested{height(1) - height(0), cloth.sound() && cloth.fastest() < 2.0};
     };
     const auto thin = settle(0.02), thick = settle(0.8);
     std::printf("      upper sheet on the lower: %.2f cm from it in a fabric of 0.2 mm, %.2f cm in one of 8 mm\n", thin.apart, thick.apart);
@@ -930,7 +935,7 @@ TEST_CASE("a cloth draped by particles carries on by triangles from where it is"
     const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = 2_cm});
     Cloth cloth(mesh, arranged(doc, mesh));
     for (uint32_t point : mesh.panels[0].along(rect.top())->points) cloth.pin(0, point);
-    run(cloth, Body{}, 6.0);
+    run(cloth, Body{}, 6.0, Solver::Particles);
     const Placement draped = cloth.positions();
     const double time = cloth.time();
     run(cloth, Body{}, 2.0, Solver::Triangles);
@@ -1550,7 +1555,8 @@ TEST_CASE("a hand pulling a pleat's fold sideways by 2 cm parts it from the clot
         const Placement& now = cloth.positions();
         return now[stripAt][t[0]] * u + now[stripAt][t[1]] * v + now[stripAt][t[2]] * (1.0 - u - v);
     };
-    const auto open = [&] { return length(cloth.positions()[stripAt][fold] - laidOnNow()); };
+    // Sideways, the way the hand pulls: across the cloth the fold lies layers away from the line whatever the hand does.
+    const auto open = [&] { return std::abs(cloth.positions()[stripAt][fold].x - laidOnNow().x); };
     const double hanging = open();
     // Towards the inner fold, back over its pleat: the other way the strip, which hangs free, follows the hand whole.
     const Vec3 from = cloth.positions()[stripAt][fold];

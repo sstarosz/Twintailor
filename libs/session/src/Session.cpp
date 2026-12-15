@@ -71,7 +71,7 @@ struct Session::State {
     std::optional<std::uint64_t> playedAt;  // the state of the history that Play last made
     std::vector<Placed> clothPlaced;  // where each panel stood the last time the cloth was told
     BodyInUse bodyInUse;
-    sim::Solver clothSolver = sim::Solver::Particles;
+    sim::Solver clothSolver = sim::Solver::Triangles;
     struct Held {
         std::uint32_t panel, point;  // panel indexes cloth.mesh's panels
     };

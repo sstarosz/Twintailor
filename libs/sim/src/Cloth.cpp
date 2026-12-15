@@ -4,11 +4,7 @@
 #include <array>
 #include <bit>
 #include <cmath>
-#include <cstdio>
-#include <chrono>
-#include <cstdlib>
 #include <cstdint>
-#include <cstring>
 #include <limits>
 #include <map>
 #include <numeric>
@@ -751,25 +747,6 @@ std::size_t stretchesOf(std::size_t count) { return std::min<std::size_t>(2 * th
 
 } // namespace
 
-namespace {  // KNOB timing
-struct KnobTimes {
-    std::array<double, 8> ms{};
-    std::array<double, 12> turn{};
-    std::array<double, 12> work{};
-    ~KnobTimes() {
-        if (turn[11] > 0.0) std::fprintf(stderr, "WORK move %.3g bends %.3g edges %.3g folds %.3g seamfolds %.3g hinges %.3g threads %.3g layers %.3g contact %.3g body %.3g\n", work[0], work[1], work[2], work[3], work[4], work[5], work[6], work[7], work[8], work[9]);
-        if (turn[11] > 0.0) std::fprintf(stderr, "TURN move %.3g bends %.3g edges %.3g folds %.3g seamfolds %.3g hinges %.3g threads %.3g layers %.3g contact %.3g body %.3g\n", turn[0], turn[1], turn[2], turn[3], turn[4], turn[5], turn[6], turn[7], turn[8], turn[9]);
-        if (ms[7] > 0.0) std::fprintf(stderr, "TIMES room %.0f search %.0f untangle %.0f nearest+pairs %.0f links %.0f bends %.0f body %.0f all %.0f\n", ms[0], ms[1], ms[2], ms[3], ms[4], ms[5], ms[6], ms[7]);
-    }
-};
-KnobTimes knobTimes;
-struct KnobClock {
-    int slot;
-    std::chrono::steady_clock::time_point from = std::chrono::steady_clock::now();
-    ~KnobClock() { knobTimes.ms[static_cast<std::size_t>(slot)] += std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - from).count(); }
-};
-} // namespace
-
 void Cloth::findRoom(double touching, double reach) {
     const std::size_t count = at_.size();
     // How far the particles have moved since the search, not counting what all of them moved together:
@@ -787,7 +764,6 @@ void Cloth::findRoom(double touching, double reach) {
         moved = std::sqrt(moved);
     }
     if (!(searchedWithin_ - 2.0 * moved >= touching + nearlyTouching)) {
-        const KnobClock searchClock{1};
         near_.clear();
         nearSides_.clear();
         nearFaces_.clear();
@@ -875,8 +851,7 @@ void Cloth::findRoom(double touching, double reach) {
         moved = 0.0;
     }
     room_.assign(count, behaviour_.collidesWithItself ? searchedWithin_ - 2.0 * moved : std::numeric_limits<double>::infinity());
-    { const KnobClock k{2}; untangle(); }
-    const KnobClock nearestClock{3};
+    untangle();
     touchWho_.clear();
     touchShare_.clear();
     touchTouching_.clear();
@@ -1033,70 +1008,8 @@ void Cloth::keepTrianglesApart() {
         for (std::size_t k = 0; k < 4; ++k) slid = slid + (at_[who[k]] - before_[who[k]]) * share[k];
         slid = slid - away * dot(slid, away);
         const double far = length(slid);
-#pragma warning(suppress : 4996)
-        static const bool noClothFrictionKnob = std::getenv("TT_NOCF") != nullptr, velocityKnob = std::getenv("TT_VF") != nullptr;
-        const bool noClothFriction = noClothFrictionKnob || (velocityKnob && !sewing());  // KNOB
-        const Vec3 push = away * depth - (far > 1e-12 && !noClothFriction ? slid * (std::min(far, behaviour_.friction * depth) / far) : Vec3{});
+        const Vec3 push = away * depth - (far > 1e-12 ? slid * (std::min(far, behaviour_.friction * depth) / far) : Vec3{});
         for (std::size_t k = 0; k < 4; ++k) at_[who[k]] = at_[who[k]] + push * (light[k] * share[k] / whole);
-        pushed_.push_back({static_cast<uint32_t>(n), away, depth});
-    }
-}
-
-// KNOB: a pair pushed apart in this sub-step does not fly apart: what speed it has away from each other is taken.
-void Cloth::noRebound(double h, bool rebound, bool friction) {
-    const auto lightnessOf = [&](uint32_t particle) { return held_ && held_->particle == particle ? held_->lightness : lightness_[particle]; };
-    for (const auto& [n, away, depth] : pushed_) {
-        const std::array<uint32_t, 4>& who = touchWho_[n];
-        const std::array<double, 4>& share = touchShare_[n];
-        Vec3 relative{};
-        double whole = 0.0;
-        for (std::size_t k = 0; k < 4; ++k) {
-            relative = relative + speed_[who[k]] * share[k];
-            whole += lightnessOf(who[k]) * share[k] * share[k];
-        }
-        if (whole <= 0.0) continue;
-        const double off = dot(relative, away);
-        Vec3 take = rebound && off > 0.0 ? away * off : Vec3{};
-        if (friction) {
-            const Vec3 slide = relative - away * off;
-            const double fast = length(slide), most = behaviour_.friction * depth / h;
-            if (fast > 1e-12) take = take + slide * (std::min(fast, most) / fast);
-        }
-        for (std::size_t k = 0; k < 4; ++k) speed_[who[k]] = speed_[who[k]] - take * (lightnessOf(who[k]) * share[k] / whole);
-    }
-}
-
-// KNOB: a stitch pulls the cloth at a at the place behind it, not at a: the cloth round a is turned as much as
-// that pull turns it there, so that the stitch turns the garment round nothing.
-void Cloth::balanceTurn(const Thread& thread, Vec3 pull) {
-    const Vec3 turn = cross(thread.behind, pull);
-    std::array<uint32_t, 16> corners{};
-    std::size_t count = 0;
-    for (uint32_t f = thread.firstFace; f < thread.firstFace + thread.faces; ++f)
-        for (const uint32_t corner : throughFaces_[f])
-            if (count < corners.size() && std::find(corners.begin(), corners.begin() + static_cast<std::ptrdiff_t>(count), corner) == corners.begin() + static_cast<std::ptrdiff_t>(count)) corners[count++] = corner;
-    if (count < 3) return;
-    const Vec3 facing = normalized(thread.front);
-    Vec3 middle{};
-    for (std::size_t k = 0; k < count; ++k) middle = middle + at_[corners[k]];
-    middle = middle * (1.0 / static_cast<double>(count));
-    // The sums of (r x n)(r x n): a 3 by 3 matrix of rank two, solved in the plane of the cloth.
-    const Vec3 u = normalized(std::abs(facing.x) < 0.9 ? cross(facing, Vec3{1.0, 0.0, 0.0}) : cross(facing, Vec3{0.0, 1.0, 0.0}));
-    const Vec3 v = cross(facing, u);
-    double uu = 0.0, uv = 0.0, vv = 0.0;
-    std::array<std::array<double, 2>, 16> arm{};
-    for (std::size_t k = 0; k < count; ++k) {
-        const Vec3 lever = cross(at_[corners[k]] - middle, facing);
-        arm[k] = {dot(lever, u), dot(lever, v)};
-        uu += arm[k][0] * arm[k][0], uv += arm[k][0] * arm[k][1], vv += arm[k][1] * arm[k][1];
-    }
-    const double det = uu * vv - uv * uv;
-    if (std::abs(det) < 1e-12) return;
-    const double tu = dot(turn, u), tv = dot(turn, v);
-    const double su = (vv * tu - uv * tv) / det, sv = (uu * tv - uv * tu) / det;
-    for (std::size_t k = 0; k < count; ++k) {
-        const double force = arm[k][0] * su + arm[k][1] * sv;
-        at_[corners[k]] = at_[corners[k]] + facing * (force * lightness_[corners[k]]);
     }
 }
 
@@ -1294,12 +1207,6 @@ void Cloth::keepFromTurning() {
 }
 
 void Cloth::step(const Body& body, Solver solver) {
-    const KnobClock allClock{7};
-#pragma warning(suppress : 4996)
-    if (const char* tri = std::getenv("TT_TRI"); tri && *tri == '1') solver = Solver::Triangles;  // KNOB
-#pragma warning(suppress : 4996)
-    const char* offKnob = std::getenv("TT_OFF");  // KNOB
-    const auto off = [&](char what) { return offKnob && std::strchr(offKnob, what); };  // KNOB
     const double h = stepSeconds / substeps_;
     const double standing = body.floor + fromBody();  // how high a particle is that rests on the floor
     liftPlacedPanels(body.floor);
@@ -1343,7 +1250,7 @@ void Cloth::step(const Body& body, Solver solver) {
     // it stays where it is while a new seam closes. The two of each are picked
     // by Cloth::draped_: not draped, and draped.
     const std::array<double, 2> weight{gravity * (sewing() ? heldWhileSewing : 1.0), gravity};
-    const std::array<double, 2> friction{sewing() || off('f') ? 0.0 : behaviour_.friction, off('f') ? 0.0 : behaviour_.friction};
+    const std::array<double, 2> friction{sewing() ? 0.0 : behaviour_.friction, behaviour_.friction};
     const bool byTriangles = solver == Solver::Triangles;
     const double touching = thickness_ + touchingBeyond;  // how near cloth comes to cloth, by triangles
     share(edges_, behaviour_.stretch, h * h);
@@ -1352,36 +1259,10 @@ void Cloth::step(const Body& body, Solver solver) {
     share(bends_, stiffness(), h * h);
     share(seamBends_, stiffness(), h * h);
     for (Hinge& hinge : hinges_) hinge.give = bends() / (4.0 * h * h) * (1.0 - hinge.hold) / std::max(hinge.hold, 1e-3);
-    if (!byTriangles) { const KnobClock k{3}; findClosePairs(fastestNow); }
-    Vec3 knobMiddle{};  // KNOB
-    double knobHeavy = 0.0;
-    for (std::size_t i = 0; i < at_.size(); ++i) if (lightness_[i] > 0.0) { knobMiddle = knobMiddle + at_[i] * (1.0 / lightness_[i]); knobHeavy += 1.0 / lightness_[i]; }
-    if (knobHeavy > 0.0) knobMiddle = knobMiddle * (1.0 / knobHeavy);
-    std::vector<Vec3> knobWas;
-#pragma warning(suppress : 4996)
-    const bool knobOn = time_ > 3.0 && std::getenv("TT_TURN") != nullptr;
-    const auto mark = [&] { if (knobOn) knobWas = at_; };
-    const auto turned = [&](std::size_t slot) {
-        if (!knobOn) return;
-        double sum = 0.0, work = 0.0;
-        for (std::size_t i = 0; i < at_.size(); ++i) {
-            if (lightness_[i] <= 0.0) continue;
-            const Vec3 r = knobWas[i] - knobMiddle, d = at_[i] - knobWas[i];
-            sum += (r.z * d.x - r.x * d.z) / lightness_[i];
-            work += dot(knobWas[i] - before_[i] + d * 0.5, d) / lightness_[i];
-        }
-        knobTimes.work[slot] += work;
-        knobTimes.turn[slot] += sum;
-        knobTimes.turn[11] = 1.0;
-        knobWas = at_;
-    };
-#pragma warning(suppress : 4996)
-    const bool coupleKnob = std::getenv("TT_COUPLE") != nullptr;  // KNOB
+    if (!byTriangles) findClosePairs(fastestNow);
     for (int sub = 0; sub < substeps_; ++sub) {
         // The search looks as far as the cloth can come nearer in a step, within reason.
-        if (byTriangles && sub % roomEvery == 0) if (const KnobClock k{0}; true) findRoom(touching, touching + lookedBeyond + std::min(2.4 * fastestNow * stepSeconds, 0.6));
-        pushed_.clear();  // KNOB
-        mark();
+        if (byTriangles && sub % roomEvery == 0) findRoom(touching, touching + lookedBeyond + std::min(2.4 * fastestNow * stepSeconds, 0.6));
         // Move freely.
         for (std::size_t i = 0; i < at_.size(); ++i) {
             before_[i] = at_[i];
@@ -1400,18 +1281,12 @@ void Cloth::step(const Body& body, Solver solver) {
         // stitches first, then the body and the floor, which always win.
         for (int pass = 0; pass < 2; ++pass) {
             // Bending first: it can squeeze triangles, and the lengths put that right in both passes.
-            turned(0);
-            if (pass == 0 && !off('b')) { const KnobClock k{5}; solve(bends_); }
-            turned(1);
-            { const KnobClock k{4}; solve(edges_); }
-            turned(2);
+            if (pass == 0) solve(bends_);
+            solve(edges_);
             if (pass == 0) {
                 solve(folds_);
-                turned(3);
-                if (!off('s')) solveSeamFolds();
-                turned(4);
-                if (!off('h')) solve(hinges_);
-                turned(5);
+                solveSeamFolds();
+                solve(hinges_);
             }
             if (pass == 0) findBehind();
             for (Thread& thread : threads_) {
@@ -1427,17 +1302,13 @@ void Cloth::step(const Body& body, Solver solver) {
                 const Vec3 along = apart * ((gap - thread.left) / gap / (wa + wb));
                 at_[thread.a] = at_[thread.a] + along * wa;
                 at_[thread.b] = at_[thread.b] - along * wb;
-                if (coupleKnob && !sewing() && dot(thread.behind, thread.behind) > 1e-12) balanceTurn(thread, along);  // KNOB
             }
-            turned(6);
             // Layers sewn through each other are put in their order before cloth is kept from cloth.
-            if (pass == 0 && !off('o')) keepLayersInOrder(sub == 0);
-            turned(7);
+            if (pass == 0) keepLayersInOrder(sub == 0);
             // Cloth keeps clear of cloth. Most listed pairs are not touching: those cost one comparison.
             // By triangles: what the lengths, folds and stitches asked for is not followed through cloth, and
             // then cloth is pushed off cloth, which is never the way through.
-            if (off('c')) {
-            } else if (byTriangles) {
+            if (byTriangles) {
                 keepInRoom();
                 keepTrianglesApart();
             } else {
@@ -1459,16 +1330,10 @@ void Cloth::step(const Body& body, Solver solver) {
                     b.x += dx * push * wb, b.y += dy * push * wb, b.z += dz * push * wb;
                 }
             }
-            turned(8);
-            { const KnobClock k{6}; restOnBody(field, nearing, standing, friction); }
-            turned(9);
+            restOnBody(field, nearing, standing, friction);
         }
         // The speed is whatever movement is left.
         const double keep = std::max(0.0, 1.0 - behaviour_.airDrag * h);
-#pragma warning(suppress : 4996)
-        const bool noReboundKnob = std::getenv("TT_NOREBOUND") != nullptr;  // KNOB
-#pragma warning(suppress : 4996)
-        const bool velocityFrictionKnob = std::getenv("TT_VF") != nullptr;  // KNOB
         for (std::size_t i = 0; i < at_.size(); ++i) {
             if (lightness_[i] == 0.0) {
                 speed_[i] = {};
@@ -1481,7 +1346,6 @@ void Cloth::step(const Body& body, Solver solver) {
             const double fast = length(speed_[i]);
             if (fast > topSpeed) speed_[i] = speed_[i] * (topSpeed / fast);
         }
-        if (byTriangles && (noReboundKnob || velocityFrictionKnob)) noRebound(h, noReboundKnob && !sewing(), velocityFrictionKnob && !sewing());  // KNOB
         if (sewing()) keepFromTurning();
     }
     time_ += stepSeconds;

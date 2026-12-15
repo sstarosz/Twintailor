@@ -31,22 +31,19 @@
 // One held less in thick cloth is round (PanelMesh::roundOf): the cloth turns
 // over a band beside the line, and its two layers stand apart at the fold.
 //
-// Cloth is kept from passing through cloth by keeping its particles apart:
-// no two may come closer than about six tenths of the mesh's particle
-// distance, unless they are that close in the flat pattern or sewn together.
-// That holds a cloth 1 mm thick; a thicker cloth (PanelMesh::thickness) is
-// kept further apart by as much as it is thicker, a thinner one nearer. Layers therefore
-// rest that far apart, and cloth that is stretched open or moving very fast
-// can still slip through.
+// Cloth is kept from passing through cloth triangle against triangle
+// (Solver::Triangles): two layers rest as far apart as the cloth is thick
+// (PanelMesh::thickness) and 1 mm, whatever the particles' distance, held back
+// sideways by friction; and what the lengths, the stitches and the hand ask
+// for moves no particle further at a time than part of the way to the nearest
+// cloth, so that cloth which is not through cloth does not go through it.
+// What a stitch holds, and a particle's neighbours in its panel, are passed by.
 //
-// A second way to work out a step is beside it (Solver::Triangles), still being
-// tried. It differs in how cloth is kept from cloth: triangle against triangle,
-// as far apart as the cloth is thick whatever the particles' distance, held
-// back sideways by friction; and what the lengths, the stitches and the hand
-// ask for moves no particle further at a time than part of the way to the
-// nearest cloth, so that cloth which is not through cloth does not go through
-// it. What a stitch holds, and a particle's neighbours in its panel, are
-// passed by.
+// The first way is beside it (Solver::Particles), to compare: particles are
+// kept about six tenths of the particle distance apart, and a thicker cloth
+// further by as much as it is thicker. That stops cloth only where the mesh's
+// triangles are about equal, and cloth that is stretched open or moving very
+// fast slips through.
 //
 // Lengths are cm, time is seconds, weight is grams.
 
@@ -67,8 +64,8 @@ class DistanceField;
 
 // How a step is worked out. A cloth can change from one to the other between any two steps.
 enum class Solver : char {
-    Particles,  // particles kept apart from particles, as far as their distance asks
-    Triangles,  // triangles kept apart from triangles, as far as the cloth is thick; still being tried
+    Particles,  // particles kept apart from particles, as far as their distance asks; the first way, to compare
+    Triangles,  // triangles kept apart from triangles, as far as the cloth is thick
 };
 
 // How the cloth behaves beyond what the document says of its fabric (Fabric, PanelMesh::thickness).
@@ -153,7 +150,7 @@ public:
     // Cloth under the floor, or carried or brought back into the body, is put
     // outside without gaining speed from it. A panel arranged inside the body
     // is pushed out as it falls.
-    void step(const Body& body, Solver solver = Solver::Particles);
+    void step(const Body& body, Solver solver = Solver::Triangles);
 
     // Where the cloth is. resumed() takes such positions back.
     const Placement& positions() const { return positions_; }
@@ -298,8 +295,6 @@ private:
     // Cloth against cloth by triangles (Solver::Triangles).
     void findRoom(double touching, double reach);   // how far each particle may go for now, and what could touch
     void keepTrianglesApart();
-    void noRebound(double h, bool rebound, bool friction);  // KNOB
-    void balanceTurn(const Thread& thread, Vec3 pull);  // KNOB
     void keepInRoom();
     void untangle();  // moves cloth that goes through cloth back out of it, a little
     void show();  // positions_ from at_
@@ -404,8 +399,6 @@ private:
     std::vector<char> tangled_;                   // of each particle: whether cloth it is part of goes through other cloth just now
     std::vector<std::array<uint32_t, 4>> touchWho_;  // the pairs that could touch before room is found again
     std::vector<std::array<double, 4>> touchShare_;  // where each of them is nearest (Touching.h)
-    struct Pushed { uint32_t n; Vec3 away; double depth; };  // KNOB
-    std::vector<Pushed> pushed_;  // KNOB: the pairs pushed apart in this sub-step, and which way
     std::vector<double> touchTouching_;              // and how near it may come
     std::vector<double> room_;                    // how far each particle may go from where it was when room was found
     std::vector<Vec3> roomFrom_;

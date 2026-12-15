@@ -7476,21 +7476,21 @@ TEST_CASE("the cloth's solver is picked from a list under Simulation in the Outl
     EXPECT(!solver->isVisibleTo(&attributes), "nothing of the simulation is shown until its row is chosen");
     w.window.outliner()->choose(Outliner::Setting::simulation);
     w.window.tick();
-    EXPECT((solver->isVisibleTo(&attributes) && solver->count() == 2 && solver->currentIndex() == 0 && session.clothSolver() == sim::Solver::Particles),
-           "choosing its row shows the list of two, on Particles");
-    solver->setCurrentIndex(1);
-    emit solver->activated(1);
+    EXPECT((solver->isVisibleTo(&attributes) && solver->count() == 2 && solver->currentIndex() == 1 && session.clothSolver() == sim::Solver::Triangles),
+           "choosing its row shows the list of two, on Triangles");
+    solver->setCurrentIndex(0);
+    emit solver->activated(0);
     w.window.tick();
-    EXPECT((session.clothSolver() == sim::Solver::Triangles && solver->currentIndex() == 1), "picking Triangles has the cloth stepped by triangles");
+    EXPECT((session.clothSolver() == sim::Solver::Particles && solver->currentIndex() == 0), "picking Particles has the cloth stepped by particles");
     EXPECT(!w.window.isWindowModified(), "which is no unsaved work");
     w.window.select(w.panel("front"));
     w.window.outliner()->choose(Outliner::Setting::simulation);
     w.window.tick();
-    EXPECT(solver->currentIndex() == 1, "shown again, the list still says Triangles");
-    solver->setCurrentIndex(0);
-    emit solver->activated(0);
+    EXPECT(solver->currentIndex() == 0, "shown again, the list still says Particles");
+    solver->setCurrentIndex(1);
+    emit solver->activated(1);
     w.window.tick();
-    EXPECT(session.clothSolver() == sim::Solver::Particles, "and Particles is picked back");
+    EXPECT(session.clothSolver() == sim::Solver::Triangles, "and Triangles is picked back");
 }
 
 // #250
