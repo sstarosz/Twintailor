@@ -8299,8 +8299,8 @@ TEST_CASE("the Pleats tool pleats the inner edge of a ring clicked: the pleats f
     table->grab();  // the folds are drawn along the radii
     card.countField()->setText("400");
     EXPECT(!card.problem().isEmpty(), "more pleats than go round the ring: it is said");
-    card.countField()->setText("10");
-    EXPECT((card.problem().isEmpty() && shape().pleats.size() == 10), "and fewer are made again");
+    card.countField()->setText("6");
+    EXPECT((card.problem().isEmpty() && shape().pleats.size() == 6), "and fewer are made again");
 }
 
 TEST_CASE("the Dart tool puts a dart where an edge is clicked, sewn shut, and its card sets how wide and deep it is and its kind of legs; its numbers are drawn on the table; a drag of its tip moves it",
