@@ -252,10 +252,10 @@ void addTrousers(Document& doc) {
     const Param ease        = doc.add(Parameter{.name = "ease", .value = 6_cm});
     const Param length      = doc.add(Parameter{.name = "length", .value = 92_cm});
     const Param rise        = doc.add(Parameter{.name = "rise", .value = 28_cm});
-    const Param ankle       = doc.add(Parameter{.name = "ankle", .value = 40_cm});
+    const Param ankle       = doc.add(Parameter{.name = "ankle", .value = 34_cm});
     const Param frontCrotch = doc.add(Parameter{.name = "front_crotch", .value = 5_cm});
     const Param backCrotch  = doc.add(Parameter{.name = "back_crotch", .value = 12_cm});
-    const Param dart        = doc.add(Parameter{.name = "dart", .value = 2_cm});
+    const Param dart        = doc.add(Parameter{.name = "dart", .value = 3_cm});
     const Param band        = doc.add(Parameter{.name = "band", .value = 4_cm});
     const Expr quarter = (hips + ease) / 4;
     const Expr hipDepth = 22_cm;  // from the waist down to the hips
@@ -306,7 +306,7 @@ void addTrousers(Document& doc) {
         const OpRef<AddPoint> seat = doc.add(panel, AddPoint{.at = {body.left(), hipDepth / rise}});
         const OpRef<AddPoint> hip = doc.add(panel, AddPoint{.at = {body.right(), (length - hipDepth) / length}});
         // A little lower than the front's, as patterns have it: the two inseams are then about as long.
-        doc.add(panel, AdjustPoint{.corner = crotch.corner(), .dx = -backCrotch, .dy = -1.2_cm});
+        doc.add(panel, AdjustPoint{.corner = crotch.corner(), .dx = -backCrotch, .dy = -1.4_cm});
         doc.add(panel, Curve{.edge = seat.after(body.left()), .bulge = -2_cm});  // the crotch curve
         doc.add(panel, SetLength{.edge = body.top(), .length = waist / 4 + dart, .keeping = SetLength::Keeping::End});  // the centre back stays
         const OpRef<Dart> waistShaped = waistDart(panel, body.top(), 12_cm);
@@ -331,21 +331,25 @@ void addTrousers(Document& doc) {
     sew(back.panel, back.rise, leftBack, back.rise);          // the crotch, behind
     sew(back.panel, back.centre, leftBack, back.centre);      // the centre back
 
-    // A waistband for each half of the waist, from the centre front round the side to the centre back, sewn
+    // A waistband for each half of the waist, from the centre front round the side to the centre back, cut
+    // curved, a piece of a ring, so that its top is shorter than its bottom: the body is about 4 cm less round
+    // at the band's top than at its bottom, and a straight band would stand off it there. It is sewn
     // to the front's waist and the back's on either side of their darts. Seen from outside, the band in
     // front has the centre front on its right, as the front has: its lower edge is sewn from there, its
     // first half to the front and its second to the back. Two seams, one to each panel, so that the left
     // band, a mirrored instance, is sewn to the left leg as the right band is to the right one.
     const PanelId rightBand = doc.add(Panel{.name = "right waistband"});
-    const OpRef<Rect> bandRect = doc.add(rightBand, Rect{.width = waist / 2, .height = band});
-    const auto bandFrom = [&](double from, double to) { return SeamStretch{rightBand, {bandRect.bottom(), from}, {bandRect.bottom(), to}, false}; };
+    const Expr narrowsBy = 4_cm;  // the band's top is so much shorter than its bottom, round the whole waist
+    const OpRef<RingSector> bandRing = doc.add(rightBand, RingSector{.innerLength = (waist - narrowsBy) / 2,
+                                                                   .sweep = narrowsBy / 2 / band * (180.0 / std::numbers::pi), .depth = band});
+    const auto bandFrom = [&](double from, double to) { return SeamStretch{rightBand, {bandRing.outer(), from}, {bandRing.outer(), to}, false}; };
     doc.add(Seam{.a = {bandFrom(1.0, 0.5)}, .b = {SeamStretch::whole({front.panel, front.waist}), SeamStretch::whole({front.panel, front.waistAfterDart})}});
     doc.add(Seam{.a = {bandFrom(0.5, 0.0)}, .b = {SeamStretch::whole({back.panel, back.waist}), SeamStretch::whole({back.panel, back.waistAfterDart})}});
     const PanelId leftBand = doc.add(Panel{.name = "left waistband"});
     doc.add(leftBand, Instance{.source = rightBand, .mirrored = true});
     doc.sewAsSource(leftBand);
-    sew(rightBand, bandRect.right(), leftBand, bandRect.right());  // the band's centre front
-    sew(rightBand, bandRect.left(), leftBand, bandRect.left());    // and its centre back
+    sew(rightBand, bandRing.endSide(), leftBand, bandRing.endSide());      // the band's centre front
+    sew(rightBand, bandRing.startSide(), leftBand, bandRing.startSide());  // and its centre back
 
     // Each panel bent half round its leg, the fronts before the body and the
     // backs behind it, inside the arms, which hang beside the hips. The hem
@@ -382,8 +386,9 @@ Document tshirtAndTrousers() {
         Arrangement raised = doc.get(panel).arrangement;
         raised.at.y = 111;  // the shoulders stay where they were: half of what was taken off
         raised.at.z = raised.at.z > 0 ? 36 : -37;  // well outside the trousers' fronts and backs
-        raised.wrap = 200;
+        raised.wrap = 140;
         doc.arrange(panel, raised);
+        doc.setWearOrder(panel, 1);  // worn over the trousers
     }
     addTrousers(doc);
     return doc;

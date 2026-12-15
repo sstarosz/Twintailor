@@ -224,9 +224,11 @@ void expectTrousersToHang(const Document& doc) {
         widest = std::max(widest, length(cloth.positions()[stitch.panelA][stitch.pointA] - cloth.positions()[stitch.panelB][stitch.pointB]));
     for (std::size_t p = 0; p < mesh.panels.size(); ++p) {
         for (const Vec3& at : cloth.positions()[p]) deepest = std::min(deepest, distanceTo(body, at)), lowest = std::min(lowest, at.y);
-        // A panel's waist is the top of the rectangle it starts with: its source's, for an instance.
+        // A leg's waist is the top of the rectangle it starts with: its source's, for an instance. The
+        // waistbands, pieces of a ring, are left out.
         const PanelId panel = mesh.panels[p].panel;
         const PanelId drawn = doc.instanceOf(panel) ? doc.instanceOf(panel)->source : panel;
+        if (!std::holds_alternative<Rect>(doc.get(doc.operations(drawn).front()))) continue;
         const EdgeRef top = OpRef<Rect>(doc.operations(drawn).front()).top();
         for (const uint32_t i : mesh.panels[p].along(top)->points) waist += cloth.positions()[p][i].y, ++waistPoints;
     }

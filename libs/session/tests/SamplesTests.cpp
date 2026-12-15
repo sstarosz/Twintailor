@@ -377,19 +377,21 @@ TEST_CASE("the trousers sample: a front and a back for each leg, the waist and t
     EXPECT_NEAR(sewnWaist(*b, backBody, backDart), 17.5, "the back's too");
     EXPECT_NEAR(f->position(frontDart.tip()).y, 84.0, "the front's dart is 8 cm deep");
     EXPECT_NEAR(b->position(backDart.tip()).y, 80.0, "the back's 12 cm, over the seat");
-    EXPECT_NEAR(shapes[rightBand].length(layer<Rect>(doc, rightBand, 0).bottom()), 35.0, "the waistband is half the waist");
-    EXPECT_NEAR(f->length(frontBody.bottom()), 20.0, "the front's hem is half the ankle");
-    EXPECT_NEAR(b->length(backBody.bottom()), 20.0, "the back's too");
+    const OpRef<RingSector> bandRing = layer<RingSector>(doc, rightBand, 0);
+    EXPECT_NEAR(shapes[rightBand].length(bandRing.outer()), 35.0, "the waistband's bottom is half the waist");
+    EXPECT_NEAR(shapes[rightBand].length(bandRing.inner()), 33.0, "and its top 2 cm shorter: it is cut curved, as the body narrows above the waist");
+    EXPECT_NEAR(f->length(frontBody.bottom()), 17.0, "the front's hem is half the ankle");
+    EXPECT_NEAR(b->length(backBody.bottom()), 17.0, "the back's too");
     EXPECT_NEAR(f->position(frontCrotch.corner()).x, 30.0, "the front's crotch point is moved front_crotch out");
     EXPECT_NEAR(f->position(frontCrotch.corner()).y, 64.0, "rise below the waist");
     EXPECT_NEAR(b->position(backCrotch.corner()).x, -12.0, "the back's back_crotch out");
-    EXPECT_NEAR(b->position(backCrotch.corner()).y, 62.8, "and a little lower");
+    EXPECT_NEAR(b->position(backCrotch.corner()).y, 62.6, "and a little lower");
     EXPECT_NEAR(f->position(frontHip.corner()).y, 70.0, "the hip line is 22 cm below the waist");
     EXPECT_NEAR(f->position(frontSeat.corner()).x, 25.0, "the centre front is straight down to the hip line, where the crotch curve begins");
     EXPECT_NEAR(f->position(frontSeat.corner()).y, 70.0, "at the height of the hip point");
     EXPECT_NEAR(b->position(backSeat.corner()).x, 0.0, "the centre back too");
     EXPECT_NEAR(b->position(backSeat.corner()).y, 70.0, "at the same height");
-    EXPECT((f->length(frontUpperSide) > std::hypot(5.5, 22.0) + 0.05), "the side above the hips is rounded");
+    EXPECT((f->length(frontUpperSide) > std::hypot(4.5, 22.0) + 0.05), "the side above the hips is rounded");
     EXPECT((turnAt(*f, frontUpperSide, frontLowerSide) < 1.5), "with no corner at the hips: under 1.5 degrees");
     EXPECT_NEAR(f->length(frontUpperSide), b->length(backUpperSide), "the sides above the hips match");
     EXPECT_NEAR(f->length(frontLowerSide), b->length(backLowerSide), "the sides below the hips match");
@@ -408,11 +410,11 @@ TEST_CASE("the trousers sample: a front and a back for each leg, the waist and t
     b = &shapes[back];
     EXPECT_NEAR(sewnWaist(*f, frontBody, frontDart), 20.0, "with an 80 cm waist the front's waist widens");
     EXPECT_NEAR(f->position(frontBody.topRight()).x, 25.0, "the centre front stays");
-    EXPECT_NEAR(f->length(frontBody.bottom()), 20.0, "the hem stays");
+    EXPECT_NEAR(f->length(frontBody.bottom()), 17.0, "the hem stays");
     EXPECT_NEAR(f->position(frontCrotch.corner()).x, 30.0, "the crotch point stays");
     EXPECT_NEAR(f->length(frontUpperSide), b->length(backUpperSide), "the sides above the hips still match");
     EXPECT_NEAR(sewnWaist(shapes[leftFront], frontBody, frontDart), 20.0, "the left leg follows");
-    EXPECT_NEAR(shapes[rightBand].length(layer<Rect>(doc, rightBand, 0).bottom()), 40.0, "and the band");
+    EXPECT_NEAR(shapes[rightBand].length(bandRing.outer()), 40.0, "and the band");
 }
 
 TEST_CASE("the stockings sample is measured on the avatar: its girths are eased, and its widths and heights come from the measurements")
