@@ -406,8 +406,9 @@ length. With no edge selected, Measure is the tape for the body (above).
   formula). Right-click a field that holds a formula and choose **Formula to
   number** to leave the number it comes to now; **Formulas to numbers** on the shelf
   does that to every field of the selected panel. A number pulled sideways in a layer
-  or on a seam's card stops at its limit. A pull goes on past the edge of the screen: the
-  pointer comes back in at the other edge, so a big change is one pull.
+  or on a card on the table stops at its limit, and a count (of pleats) moves in whole numbers.
+  A pull goes on past the edge of the screen: the pointer comes back in at the other edge, so
+  a big change is one pull.
 - **Timeline**: every step of a panel can be changed, switched off, or looked
   back at. A layer switched off or on stays where it is on screen, to compare
   by clicking its eye again and again.
