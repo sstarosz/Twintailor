@@ -80,11 +80,23 @@ void draw(Icon which, Pen& d) {
     }
     case Icon::Point: d.line({3, 16}, {21, 16}); d.dot({12, 16}, 3); d.line({12, 4}, {12, 10}); d.line({9, 7}, {15, 7}); break;
     case Icon::Dart: d.lines({{3, 6}, {9, 6}, {12, 20}, {15, 6}, {21, 6}}); d.dashed({12, 6}, {12, 16}); break;
-    case Icon::Curve: {
+    case Icon::Curve: {  // an arc, with the circle in its middle
         QPainterPath curve;
         curve.moveTo(4, 18);
-        curve.cubicTo(8, 5, 16, 5, 20, 18);
+        curve.arcTo(QRectF(4, 6, 16, 24), 180, -180);
         p.drawPath(curve);
+        p.drawEllipse(QPointF(12, 6), 1.8, 1.8);
+        break;
+    }
+    case Icon::FreeCurve: {  // a free curve, with its two handles
+        QPainterPath curve;
+        curve.moveTo(4, 18);
+        curve.cubicTo(6, 4, 18, 20, 20, 6);
+        p.drawPath(curve);
+        d.line({4, 18}, {6, 7});
+        d.line({20, 6}, {18, 17});
+        p.drawEllipse(QPointF(6, 7), 1.5, 1.5);
+        p.drawEllipse(QPointF(18, 17), 1.5, 1.5);
         break;
     }
     case Icon::Line: d.line({5, 19}, {19, 5}); p.drawEllipse(QPointF(5, 19), 2, 2); p.drawEllipse(QPointF(19, 5), 2, 2); break;

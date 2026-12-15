@@ -162,4 +162,12 @@ std::string handleLock(const Document& doc, PanelId panel, const EdgeRef& edge, 
     return {};
 }
 
+std::optional<std::string> bulgeLock(const Document& doc, PanelId panel, const EdgeRef& edge) {
+    // On the mirrored side of a symmetric panel, the circle stands for the original edge's.
+    const std::optional<OpRef<Curve>> arc = arcOf(doc, panel, drawnSide(doc, panel, edge).edge);
+    if (!arc) return std::nullopt;
+    if (!asNumber(doc.get(*arc).bulge)) return "Locked: this edge's bulge comes from a formula. Change the formula in its layer.";
+    return std::string{};
+}
+
 } // namespace twintailor::session
