@@ -1,5 +1,6 @@
 #include "Icons.h"
 
+#include <QFont>
 #include <QPainter>
 #include <QPainterPath>
 #include <QPixmap>
@@ -228,6 +229,23 @@ void draw(Icon which, Pen& d) {
     case Icon::Instance: p.drawRect(QRectF(4, 4, 10, 10)); p.drawRect(QRectF(10, 10, 10, 10)); break;
     case Icon::Delete: d.line({4, 7}, {20, 7}); d.lines({{9, 7}, {9, 4}, {15, 4}, {15, 7}}); d.lines({{6, 7}, {7, 20}, {17, 20}, {18, 7}}); break;
     case Icon::Folder: d.lines({{3, 7}, {10, 7}, {12, 9}, {21, 9}, {21, 19}, {3, 19}, {3, 7}}); break;
+    case Icon::FormulaToNumber: {  // f(x) above, and an arrow to 39 under it
+        QFont font = d.p.font();
+        font.setPixelSize(10);
+        font.setBold(true);
+        d.p.setFont(font);
+        font.setItalic(true);
+        d.p.save();
+        d.p.setFont(font);
+        d.p.drawText(QRectF(0, 0, 24, 12), Qt::AlignCenter, QStringLiteral("f(x)"));
+        d.p.restore();
+        d.p.save();
+        d.p.setPen(QPen(d.colour, 1.5, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+        d.line({2, 18}, {8, 18});
+        d.lines({{6, 16}, {8, 18}, {6, 20}});
+        d.p.restore();
+        d.p.drawText(QRectF(9, 12, 15, 12), Qt::AlignCenter, QStringLiteral("39"));
+    } break;
     case Icon::Fabric:  // a swatch, its side cut with pinking shears
         d.lines({{18, 5}, {4, 5}, {4, 19}, {18, 19}, {20, 17}, {18, 15}, {20, 13}, {18, 11}, {20, 9}, {18, 7}, {18, 5}});
         break;
