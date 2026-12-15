@@ -99,6 +99,9 @@ Application& application() {
     static char name[] = "twintailor_qt_window_tests";
     static char* argv[] = {name, nullptr};
     if (!qEnvironmentVariableIsSet("QT_QPA_PLATFORM")) qputenv("QT_QPA_PLATFORM", "offscreen");
+    // The off-screen platform finds no fonts of its own and draws every letter a square; with the screen's
+    // fonts, words and cards are as wide as the window has them.
+    if (!qEnvironmentVariableIsSet("QT_QPA_FONTDIR")) qputenv("QT_QPA_FONTDIR", "C:/Windows/Fonts");
     static Application& app = *new Application(argc, argv);
     static const bool themed = (theme::apply(app), true);
     (void)themed;
@@ -5435,7 +5438,9 @@ TEST_CASE("the status bar's help line gives way to the frame times, and both to 
         EXPECT((pointer->width() >= pointer->sizeHint().width()), "the pointer's place is shown whole");
     };
     at(2400);  // as wide as the owner's window
-    EXPECT((times->width() >= times->sizeHint().width()), "with room, the frame times are shown whole");
+    EXPECT((times->width() >= times->sizeHint().width() && help->fontMetrics().horizontalAdvance(help->text()) <= help->width()), "with room, the frame times and the hint are shown whole");
+    at(1400);
+    EXPECT((times->width() >= times->sizeHint().width()), "with less room, the frame times are still whole");
     EXPECT((help->fontMetrics().horizontalAdvance(help->text()) > help->width()), "and the Select tool's hint is what is cut");
     at(1100);
     EXPECT((times->toolTip() == times->text() && help->toolTip() == help->text()), "what is cut is whole in its tooltip");
@@ -9522,7 +9527,6 @@ TEST_CASE("every card on the table is wide enough for its words, and no wider: n
         // And no number takes more room than a number needs.
         for (ValueField* field : card.findChildren<ValueField*>())
             if (field->isVisibleTo(&card) && field->width() > field->sizeHint().width() * 3 / 2) cut.push_back(field->objectName().toStdString() + " is too wide");
-        for (QWidget* part : card.findChildren<QWidget*>()) if (part->isVisibleTo(&card)) std::printf("DEBUG %s %s %d hint %d\n", part->metaObject()->className(), part->objectName().toStdString().c_str(), part->width(), part->sizeHint().width());
         card.hide();
         return cut;
     };
