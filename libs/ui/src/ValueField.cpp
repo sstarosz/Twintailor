@@ -2,10 +2,12 @@
 
 #include <QAction>
 #include <QContextMenuEvent>
+#include <QCursor>
 #include <QMenu>
 #include <QKeyEvent>
 #include <QMouseEvent>
 #include <QPainter>
+#include <QScreen>
 #include <QStyle>
 #include <QStyleOptionFrame>
 #include <algorithm>
@@ -139,13 +141,13 @@ void ValueField::mousePressEvent(QMouseEvent* event) {
         // The field takes the focus by Tab only, so that a press elsewhere pulls it: here a press is for typing.
         clickedIn_ = !hasFocus();
         if (clickedIn_) setFocus(Qt::MouseFocusReason);
-        if (const std::optional<double> number = typedNumber()) drag_ = Drag{event->position().x(), *number, dragStep_ ? *dragStep_ : stepFor(unit_, *number)};
+        if (const std::optional<double> number = typedNumber()) drag_ = Drag{.lastX = event->position().x(), .start = *number, .step = dragStep_ ? *dragStep_ : stepFor(unit_, *number)};
         QLineEdit::mousePressEvent(event);  // the cursor goes where it was clicked
         return;
     }
     if (event->button() == Qt::LeftButton && !hasFocus()) {
         if (number_) {
-            drag_ = Drag{event->position().x(), *number_, dragStep_ ? *dragStep_ : stepFor(unit_, *number_)};
+            drag_ = Drag{.lastX = event->position().x(), .start = *number_, .step = dragStep_ ? *dragStep_ : stepFor(unit_, *number_)};
             event->accept();
             return;
         }
@@ -159,7 +161,22 @@ void ValueField::mouseMoveEvent(QMouseEvent* event) {
         QLineEdit::mouseMoveEvent(event);
         return;
     }
-    const double pulled = event->position().x() - drag_->pressedX;  // right is more
+    drag_->pulled += event->position().x() - drag_->lastX;
+    drag_->lastX = event->position().x();
+    // At the edge of the screens the pointer comes back in at the other, and the drag goes on.
+    if (QScreen* on = screen()) {
+        const QRect edges = on->virtualGeometry();
+        const QPointF at = event->globalPosition();
+        const bool inside = at.y() >= edges.top() && at.y() <= edges.bottom();
+        std::optional<int> to;
+        if (inside && at.x() >= edges.right() - 1 && at.x() <= edges.right()) to = edges.left() + 2;
+        if (inside && at.x() <= edges.left() + 1 && at.x() >= edges.left()) to = edges.right() - 2;
+        if (to) {
+            QCursor::setPos(on, QPoint(*to, static_cast<int>(at.y())));
+            drag_->lastX += *to - at.x();
+        }
+    }
+    const double pulled = drag_->pulled;
     if (!drag_->moving && std::abs(pulled) <= dragSlack) return;
     const double step = drag_->step * (event->modifiers() & Qt::ShiftModifier ? 10.0 : event->modifiers() & Qt::AltModifier ? 0.1 : 1.0);
     const double grain = drag_->step * 0.1;  // values land on a tenth of a step, whatever the keys

@@ -25,6 +25,7 @@
 #include <QMouseEvent>
 #include <QProgressBar>
 #include <QPushButton>
+#include <QCursor>
 #include <QScreen>
 #include <QScrollArea>
 #include <QShortcut>
@@ -2996,6 +2997,43 @@ void dragField(QWidget& field, double pixels) {
 }
 
 } // namespace
+
+// #5
+TEST_CASE("a number dragged past the edge of the screen goes on: the pointer comes back in at the other edge, and it is one undo step", "[qt]")
+{
+    Table w;
+    QWidget& field = *w.window.parameters()->field(w.widthParameter);
+    const auto width = [&] { return *asNumber(w.doc().get(w.widthParameter).value); };
+    const double was = width();
+    const QRect edges = field.screen()->virtualGeometry();
+    const auto send = [&](QEvent::Type type, QPointF global, Qt::MouseButton button, Qt::MouseButtons held) {
+        QMouseEvent event(type, field.mapFromGlobal(global), global, button, held, Qt::NoModifier);
+        QApplication::sendEvent(&field, &event);
+    };
+    // 200 pixels to the right, which there is room for.
+    const QPointF pressed = field.mapToGlobal(QPointF(10.0, 5.0));
+    REQUIRE(pressed.x() + 200.0 < edges.right() - 1);
+    send(QEvent::MouseButtonPress, pressed, Qt::LeftButton, Qt::LeftButton);
+    for (int step = 1; step <= 4; ++step) send(QEvent::MouseMove, pressed + QPointF(50.0 * step, 0.0), Qt::NoButton, Qt::LeftButton);
+    send(QEvent::MouseButtonRelease, pressed + QPointF(200.0, 0.0), Qt::LeftButton, Qt::NoButton);
+    const double perPixel = (width() - was) / 200.0;
+    REQUIRE(perPixel > 0.0);
+    w.window.shelf()->undo()->trigger();
+    REQUIRE(width() == was);
+
+    // To the right edge, in again at the left, and 200 pixels on from there.
+    send(QEvent::MouseButtonPress, pressed, Qt::LeftButton, Qt::LeftButton);
+    const QPointF edge(edges.right(), pressed.y());
+    send(QEvent::MouseMove, edge, Qt::NoButton, Qt::LeftButton);
+    const QPointF cameIn = QCursor::pos();
+    EXPECT((cameIn.x() < edges.left() + 10), "at the right edge the pointer comes back in at the left");
+    send(QEvent::MouseMove, cameIn + QPointF(200.0, 0.0), Qt::NoButton, Qt::LeftButton);
+    send(QEvent::MouseButtonRelease, cameIn + QPointF(200.0, 0.0), Qt::LeftButton, Qt::NoButton);
+    const double way = (edge.x() - pressed.x()) + 200.0;
+    EXPECT((std::abs(width() - was - way * perPixel) <= perPixel * 2.0), "the number followed the whole way, further than the screen allows");
+    w.window.shelf()->undo()->trigger();
+    EXPECT((width() == was), "and one undo takes all of it back");
+}
 
 TEST_CASE("a change on the table, in a dock or in 3D, and undo, pause the cloth, and the help line says how to go on (#137)", "[qt]")
 {

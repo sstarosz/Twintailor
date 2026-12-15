@@ -8,7 +8,8 @@
 // formula offers "Formula to number": the number the formula has now is typed.
 // What is typed is reported as text: whoever owns the document reads it
 // (parseValue) and says if it was not taken. A drag is reported as numbers,
-// in the field's unit, from its beginning to its end.
+// in the field's unit, from its beginning to its end. A drag goes on past the
+// screen's edge: the pointer comes back in at the other edge, as in Maya.
 //
 //   auto* width = new ValueField(Unit::Length);
 //   width->show(rect.width, doc, shapes);
@@ -84,11 +85,12 @@ private:
     std::optional<double> dragStep_;
     bool dragWhileTyping_ = false;
     struct Drag {
-        double pressedX;
+        double lastX;    // where the pointer was at the last move, in the field
         double start;    // the number when the button went down
         double step;     // change per pixel
         bool moving = false;
-        double value = 0.0;  // the last value reported
+        double value = 0.0;   // the last value reported
+        double pulled = 0.0;  // pixels, right is more: the whole way the pointer went, across the screen's edges
     };
     std::optional<Drag> drag_;
     bool clickedIn_ = false;  // pressed while another widget had the focus
