@@ -8924,8 +8924,8 @@ TEST_CASE("the Point tool adds one Point layer with no card; a double-click on t
     doubleClick({6.0, 44.8});
     REQUIRE(card.what().has_value());
     EXPECT((card.isVisible() && card.measureButton(Measured::FromEnd)->isChecked() && card.placeField()->text() == "6 cm"), "a double-click on the point opens its card, with its place");
-    EXPECT((card.measureButton(Measured::FromEnd)->text() == "cm →" && card.measureButton(Measured::FromStart)->text() == "cm ←"),
-           "each arrow says which way its distance runs on the screen: from the left corner to the right, and from the right one to the left");
+    EXPECT((card.measureButton(Measured::FromEnd)->text() == "cm →" && card.measureButton(Measured::FromStart)->text() == "← cm"),
+           "each arrow says which way its distance runs on the screen, on the side it points to: from the left corner to the right, and from the right one to the left");
     // The table marks the point and draws its distance, in the colour of formulas, inside the panel.
     const auto marked = [&] {
         const QImage picture = table->grab().toImage();
@@ -8950,6 +8950,8 @@ TEST_CASE("the Point tool adds one Point layer with no card; a double-click on t
     const QPoint opened = card.pos();
     card.placeField()->setText("8.3");
     EXPECT_NEAR(where().x, 8.3, "the point moves as its place is typed: 8.3 cm from the centre front");
+    const auto otherMeasure = [&] { return card.findChild<QLabel*>("pointOtherMeasure")->text(); };
+    EXPECT((otherMeasure() == QString::fromStdString("= " + formatValue(8.3 / 21.0, Unit::Fraction))), "beside the cm, the share of the edge they come to");
     card.moveYField()->setText("-3 cm");
     card.moveXField()->setText("4 cm");
     table->grab();
@@ -8958,6 +8960,8 @@ TEST_CASE("the Point tool adds one Point layer with no card; a double-click on t
     card.moveXField()->setText("0 cm");
     card.measureButton(Measured::Share)->click();
     EXPECT((w.doc().get(point()).measured == Measured::Share && std::abs(where().x - 8.3) < 1e-9), "as a share, the point stays where it is");
+    INFO("beside the share: " << otherMeasure().toStdString());
+    EXPECT((otherMeasure().startsWith("= 12.7") && otherMeasure().endsWith("cm")), "and beside the share, the cm it comes to from the edge's start, as the share shown rounds it");
     EXPECT((card.placeField()->text().contains("%") && card.measureButton(Measured::Share)->isChecked()), "and the card shows its share");
     // 12.7 of 21 cm from the start is 60.5 %; a pull of 40 px is 4 % more, 0.84 cm further from the start.
     dragField(*card.placeField(), 40.0);
