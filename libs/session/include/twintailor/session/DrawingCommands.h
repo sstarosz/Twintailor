@@ -28,7 +28,7 @@ namespace twintailor::session {
 
 // A new panel with its starting shape: a rectangle has its bottom left corner at
 // `at` on the table, a circle or a ring its centre. With no name it gets the
-// first free one of its kind: "panel1", "circle1", "skirt1".
+// first free one of its kind: "panel1", "circle1", "ring1".
 struct AddPanel {
     static constexpr std::string_view logName = "AddPanel";
 
