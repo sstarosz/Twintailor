@@ -4,7 +4,9 @@
 // tooltip. A number is dragged left or right to change it (Shift: faster,
 // Alt: finer); a click opens it for typing, as does any click on a formula.
 // Enter takes what was typed and Escape puts the value back; both close the
-// field, so the next press drags again. The menu of a field that shows a
+// field, so the next press drags again. A drag stops at the field's limits,
+// and a count moves in whole numbers; a number typed past them is left to be
+// refused. The menu of a field that shows a
 // formula offers "Formula to number": the number the formula has now is typed.
 // What is typed is reported as text: whoever owns the document reads it
 // (parseValue) and says if it was not taken. A drag is reported as numbers,
@@ -18,6 +20,7 @@
 #include <QLineEdit>
 #include <optional>
 
+#include "twintailor/core/Fields.h"
 #include "twintailor/core/Units.h"
 
 namespace twintailor {
@@ -45,6 +48,8 @@ public:
     Unit unit() const { return unit_; }
     // How much a drag changes the number per pixel; by default it follows the number's size.
     void setDragStep(double perPixel) { dragStep_ = perPixel; }
+    // The values the number takes (Fields.h): a drag stops at them. Every number, until it is set.
+    void setLimits(const Limits& limits) { limits_ = limits; }
     // A field that is open for typing from the start (the length bar) is dragged as well: a press and
     // a pull sideways changes the number in it (a click places the cursor, as in any field), taking
     // the number that is typed in it now, if it is a plain number in the field's unit.
@@ -72,6 +77,7 @@ protected:
     void focusOutEvent(QFocusEvent* event) override;
 
 private:
+    double heldToLimits(double value, double grain) const;
     void showCursor();
     std::optional<double> typedNumber() const;
     QString unitWord() const;
@@ -82,6 +88,7 @@ private:
     std::optional<double> number_;  // the number shown; empty for a formula
     std::optional<double> worked_;  // what the formula shown comes to; empty for a number, and with a problem
     std::optional<double> dragStep_;
+    Limits limits_ = Limits::any();
     bool dragWhileTyping_ = false;
     struct Drag {
         double pressedX;
