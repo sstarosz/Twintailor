@@ -8205,6 +8205,32 @@ TEST_CASE("the Pleats tool pleats the edge clicked; its card on the table sets t
 }
 
 // #100
+TEST_CASE("a card's apply button looks as its other buttons do, and turns amber under the pointer", "[qt]")
+{
+    Window w;
+    Document doc;
+    const PanelId front = doc.add(Panel{.name = "front"});
+    doc.add(front, Rect{.width = 33_cm, .height = 45_cm});
+    w.window.open(std::move(doc), "apply");
+    w.window.tick();
+    TableView* table = w.window.table();
+    w.window.shelf()->action(Tool::Pleats)->trigger();
+    click(table, table->toScreen({16.5, 45}));
+    settle(w);
+    auto* apply = table->pleatsCard()->findChild<QToolButton*>("pleatsApply");
+    REQUIRE(apply != nullptr);
+    const auto fill = [&] {
+        const QImage picture = apply->grab().toImage();
+        return QColor(picture.pixel(QPoint(apply->width() / 2, 4) * picture.devicePixelRatio()));
+    };
+    EXPECT((fill() == theme::panel), "away from the pointer it has the card's colour, as the others");
+    apply->setAttribute(Qt::WA_UnderMouse, true);
+    QHoverEvent over(QEvent::HoverEnter, QPointF(5, 5), apply->mapToGlobal(QPointF(5, 5)), QPointF(-1, -1));
+    QApplication::sendEvent(apply, &over);
+    EXPECT((fill() == theme::chosenFill), "under the pointer it is amber");
+    apply->setAttribute(Qt::WA_UnderMouse, false);
+}
+
 TEST_CASE("the Pleats card sets how every fold is pressed; the Crease tool on one fold of a pleat gives that fold a crease of its own, drawn with its angle", "[qt]")
 {
     Window w;
