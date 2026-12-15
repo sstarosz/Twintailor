@@ -171,6 +171,17 @@ TableView::TableView(QWidget* parent) : QWidget(parent) {
     creaseCard_ = new CreaseCard(this);
     connect(creaseCard_, &CreaseCard::kept, this, qOverload<>(&TableView::update));
     connect(creaseCard_, &CreaseCard::cancelled, this, qOverload<>(&TableView::update));
+    cutCard_ = new CutCard(this);
+    connect(cutCard_, &CutCard::chosen, this, [this](PanelId panel, LineRef line, Cut::Side keep) {
+        emit gestured(session::CutAway{panel, line, keep});
+        update();
+    });
+    connect(cutCard_, &CutCard::split, this, [this](PanelId panel, LineRef line) {
+        emit gestured(session::SplitAt{panel, line});
+        update();
+    });
+    connect(cutCard_, &CutCard::pointed, this, qOverload<>(&TableView::update));
+    connect(cutCard_, &CutCard::cancelled, this, qOverload<>(&TableView::update));
     pointCard_ = new PointCard(this);
     connect(pointCard_, &PointCard::kept, this, qOverload<>(&TableView::update));
     connect(pointCard_, &PointCard::cancelled, this, qOverload<>(&TableView::update));
@@ -347,6 +358,7 @@ void TableView::cancel() {
     pointCard_->leave();   // and a point where it is
     dartCard_->leave();    // and a dart as it is
     creaseCard_->leave();  // and a crease
+    cutCard_->cancel();    // and nothing is cut
     drag_.reset();
     drawFrom_.reset();
     sewFrom_.reset();
@@ -664,6 +676,7 @@ void TableView::mousePressEvent(QMouseEvent* event) {
     pleatsCard_->leave();  // the same for pleats being set: they stay as they are
     dartCard_->leave();    // and for a dart
     creaseCard_->leave();  // and for a crease
+    cutCard_->cancel();    // a cut not chosen yet cuts nothing
     if (!onThePointBeingSet(event->position())) pointCard_->leave();  // and for a point being set, unless it is the point that is pressed: it is dragged under its card
     if (choosing_) {
         // Only the candidates can be clicked while a layer's reference is chosen.
@@ -1263,14 +1276,7 @@ std::optional<TableView::Offer> TableView::offerAt(QPointF screen) const {
                 const double off = pixelsFrom(screen, shape);
                 if (off >= nearest) continue;
                 nearest = off;
-                // The pointer's side of the line is cut away; looking along the line, left is where the turn is positive.
-                // For a curved line, the side of the piece of it nearest the pointer.
-                std::size_t piece = 0;
-                for (std::size_t k = 1; k + 1 < shape.size(); ++k)
-                    if (distanceToSegment(at, shape[k], shape[k + 1]) < distanceToSegment(at, shape[piece], shape[piece + 1])) piece = k;
-                const Vec2 from = shape[piece], to = shape[piece + 1];
-                const double side = (to.x - from.x) * (at.y - from.y) - (to.y - from.y) * (at.x - from.x);
-                best = Offer{.panel = d.panel, .line = line.name, .keep = side > 0 ? Cut::Side::Right : Cut::Side::Left};
+                best = Offer{.panel = d.panel, .line = line.name};
             }
         }
         if (!best && inside && tool_ == Tool::Cut) best = Offer{.panel = inside->panel, .note = "Draw a line across it first."};
@@ -1324,7 +1330,7 @@ void TableView::pressWithTool(QPointF screen, bool snapping) {
             if (tool_ == Tool::Curve) emit gestured(session::BendLineAt{offer->panel, *offer->line});
             if (tool_ == Tool::Length) emit gestured(session::EditLineLength{offer->panel, *offer->line});
             if (tool_ == Tool::Crease) emit gestured(session::FoldAt{offer->panel, *offer->line});
-            if (tool_ == Tool::Cut) emit gestured(session::CutAway{offer->panel, *offer->line, offer->keep});
+            if (tool_ == Tool::Cut) openCut(offer->panel, *offer->line);
             if (tool_ == Tool::Split) emit gestured(session::SplitAt{offer->panel, *offer->line});
         } else if (!offer->note.isEmpty()) {
             emit told(offer->note);
@@ -2186,6 +2192,55 @@ void TableView::placeCreaseCard() {
     placeBeside(*creaseCard_, toScreen(creaseCardPlace_->by), creaseCardPlace_->outward, creaseCardPlace_->clearOf);
 }
 
+void TableView::openCut(PanelId panel, LineRef line) {
+    const Drawn* d = drawnOf(panel);
+    const std::vector<Vec2> along = d ? pointsOfLine(d->pattern, line) : std::vector<Vec2>{};
+    if (along.size() < 2) return;
+    // Each side named by where it is on the screen: its left side (looking along the line on the table) is
+    // the one its left normal points to, as the screen shows it.
+    const QPolygonF onTheScreen = onScreen(along);
+    const AlongLine middle = placeAlong(onTheScreen, 0.5);
+    const Vec2 ahead = along.back() - along.front();
+    const QPointF leftward = toScreen(toTable(middle.at) + Vec2{-ahead.y, ahead.x}) - middle.at;
+    const bool across = std::abs(leftward.x()) > std::abs(leftward.y());
+    const QString leftWord = across ? (leftward.x() < 0.0 ? "left" : "right") : (leftward.y() < 0.0 ? "upper" : "lower");
+    const QString rightWord = across ? (leftward.x() < 0.0 ? "right" : "left") : (leftward.y() < 0.0 ? "lower" : "upper");
+    cutCard_->open(panel, line, {.left = leftWord, .right = rightWord});
+    placeBeside(*cutCard_, middle.at, lineSideways(middle.ahead), std::array{*bounds(along)});
+    update();
+}
+
+void TableView::paintCutAway(QPainter& p) const {
+    const std::optional<CutCard::What>& what = cutCard_->what();
+    const std::optional<Cut::Side> keep = cutCard_->pointedAt();
+    if (!what || !keep) return;
+    const Drawn* d = drawnOf(what->panel);
+    const std::vector<Vec2> along = d ? pointsOfLine(d->pattern, what->line) : std::vector<Vec2>{};
+    if (along.size() < 2) return;
+    // The side that goes, as far as the panel reaches: the line drawn on past both ends, closed round on that
+    // side by a box larger than the panel, and cut down to the panel's outline.
+    const std::optional<Bounds> box = bounds(outlinePoints(d->pattern));
+    if (!box) return;
+    const double far = 2.0 * (box->max.x - box->min.x + box->max.y - box->min.y) + 1.0;
+    const Vec2 first = normalized(along[1] - along[0]), last = normalized(along.back() - along[along.size() - 2]);
+    const Vec2 ahead = normalized(along.back() - along.front());
+    const Vec2 goes = *keep == Cut::Side::Left ? Vec2{ahead.y, -ahead.x} : Vec2{-ahead.y, ahead.x};  // the side that is cut away
+    std::vector<Vec2> side{along.front() - first * far};
+    side.insert(side.end(), along.begin(), along.end());
+    side.push_back(along.back() + last * far);
+    side.push_back(along.back() + last * far + goes * far);
+    side.push_back(along.front() - first * far + goes * far);
+    QPainterPath away;
+    away.addPolygon(onScreen(side));
+    away.closeSubpath();
+    QPainterPath panel;
+    panel.addPolygon(onScreen(outlinePoints(d->pattern)));
+    panel.closeSubpath();
+    QColor shade = theme::error;
+    shade.setAlpha(90);
+    p.fillPath(panel.intersected(away), shade);
+}
+
 void TableView::paintDarts(QPainter& p) const {
     const Drawn* selected = chosen();
     for (const Drawn& d : drawn_)
@@ -2770,6 +2825,7 @@ void TableView::paintEvent(QPaintEvent*) {
     if (pickingCorners()) paintCorners(p, cornersStay);
     if (cornered) paintTaken(p, *cornered);
     paintDarts(p);
+    paintCutAway(p);
     paintPointMeasure(p);
     paintGizmo(p);
 

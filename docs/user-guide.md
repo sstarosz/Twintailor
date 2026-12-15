@@ -242,6 +242,10 @@ length. With no edge selected, Measure is the tape for the body (above).
   left, cuts short one that crosses it, and drops one that is outside; a split
   gives each piece its lines. Cut and Split are offered only the lines that go from
   one side to another.
+  A click on a line with the Cut tool cuts nothing yet: a card opens beside the line with
+  **Keep left** and **Keep right** (or **Keep upper** and **Keep lower**, by where the sides are on the
+  screen) and **Keep both**, which splits the panel. With the pointer on a Keep button the cloth that
+  would go is shaded red. Esc, the cross or a click elsewhere closes it and cuts nothing.
 - **Curved lines**: the Curve tool (V) takes a line too. A click bends it a little and
   shows a small circle in its middle; drag that circle with Select to shape the arc
   (the line's layer has the same number, **Bulge**, which can be a formula). A cut along

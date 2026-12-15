@@ -83,6 +83,7 @@ class QPainter;
 #include "twintailor/session/Tools.h"
 #include "twintailor/ui/PleatsCard.h"
 #include "twintailor/ui/CreaseCard.h"
+#include "twintailor/ui/CutCard.h"
 #include "twintailor/ui/DartCard.h"
 #include "twintailor/ui/PointCard.h"
 
@@ -238,6 +239,8 @@ public:
     // stays where it opened. The window answers the card's signals; a click elsewhere on the table keeps it.
     void openCrease(const session::Outcome::CreaseField& what, const CreaseCard::Shown& shown);
     CreaseCard* creaseCard() const { return creaseCard_; }
+    // The card the Cut tool opens by the line clicked, to choose which side stays.
+    CutCard* cutCard() const { return cutCard_; }
     // The point whose card is open, for the table to mark: its corner ringed, and how its place is
     // measured drawn inside the panel, an arrow from the corner it is measured from to its place on
     // the edge with the number beside it, and a dashed line from there to the point where it is moved.
@@ -371,7 +374,6 @@ private:
         std::optional<session::ClickedPlace> place{};  // Point, Line: what a click would be about
         Vec2 placeAt{};                                // and where it is on the table
         std::optional<LineRef> line{};        // Cut, Split
-        Cut::Side keep = Cut::Side::Left;     // Cut: the side that stays
         QString note{};                       // shown by the pointer: "26.0 cm", "40 % along"
         double along = 0.0;                   // Sew: how far along the edge the pointer is
     };
@@ -520,6 +522,7 @@ private:
     DartCard* dartCard_ = nullptr;
     std::optional<CardPlace> dartCardPlace_;   // where the middle of the dart's opening was when its card opened
     CreaseCard* creaseCard_ = nullptr;
+    CutCard* cutCard_ = nullptr;
     std::optional<CardPlace> creaseCardPlace_;  // where the middle of the crease's line was when its card opened
     std::optional<PointMeasure> pointMeasure_;
     std::optional<session::Outcome::NameField> naming_;  // the length being asked a name for, while its bar is open
@@ -547,7 +550,9 @@ private:
     void placePleatsCard();  // beside the edge being pleated, away from its panel
     void placePointCard();   // beside where the point was when its card opened, away from its panel
     void placeDartCard();    // beside where the dart's opening was when its card opened, away from its panel
-    void placeCreaseCard();  // beside where the middle of the crease's line was when its card opened
+    void placeCreaseCard();
+    void openCut(PanelId panel, LineRef line);  // the Cut tool's card, beside the middle of the line
+    void paintCutAway(QPainter& painter) const;  // the cloth that would go, while a side is pointed at on that card  // beside where the middle of the crease's line was when its card opened
     // Each dart's middle line, dashed from its opening to its tip; on the selected panel also how wide
     // and how deep it is.
     void paintDarts(QPainter& painter) const;
