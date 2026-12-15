@@ -67,7 +67,7 @@ DartCard::DartCard(QWidget* parent) : QFrame(parent) {
     auto* bar = new QHBoxLayout;
     bar->setSpacing(6);
     width_ = number(bar, "dartWidth", "wide", "How wide the dart is at the edge.\nPress on the number and pull sideways to change it. Shift: faster · Alt: finer");
-    depth_ = number(bar, "dartDepth", "deep", "How far the dart's tip is from the edge.\nPress on the number and pull sideways to change it. Shift: faster · Alt: finer");
+    height_ = number(bar, "dartHeight", "high", "How far the dart's tip is from the edge; inside the panel, from its tail, which the tip and the tail share.\nPress on the number and pull sideways to change it. Shift: faster · Alt: finer");
     apply_ = new QToolButton(this);
     apply_->setObjectName("dartApply");
     apply_->setText("✓");
@@ -88,11 +88,17 @@ DartCard::DartCard(QWidget* parent) : QFrame(parent) {
     bar->addWidget(remove_);
     column->addLayout(bar);
 
+    // Fine tuning: the tip, or the tail, further than the height puts it, or below 0 less far.
+    auto* fine = new QHBoxLayout;
+    fine->setSpacing(6);
+    depth_ = number(fine, "dartDepth", "tip +", "How much further the dart's tip goes than its height puts it; below 0, less far.\nPress on the number and pull sideways to change it. Shift: faster · Alt: finer");
+    tail_ = number(fine, "dartTail", "tail +", "How much further the dart's second tip, its tail, goes than its height puts it, towards the edge; below 0, less far.\nPress on the number and pull sideways to change it. Shift: faster · Alt: finer");
+    column->addLayout(fine);
+
     inside_ = new QWidget(this);
     auto* inner = new QHBoxLayout(inside_);
     inner->setContentsMargins(0, 0, 0, 0);
     inner->setSpacing(6);
-    tail_ = number(inner, "dartTail", "tail", "How far the dart's second tip, its tail, is from its widest place, towards the edge.\nPress on the number and pull sideways to change it. Shift: faster · Alt: finer");
     fromEdge_ = number(inner, "dartFromEdge", "from edge", "How far the dart's widest place is in from the edge it is measured from.\nPress on the number and pull sideways to change it. Shift: faster · Alt: finer");
     lean_ = number(inner, "dartLean", "lean", "How many degrees the dart is turned from square to its edge, towards the edge's end; below 0, towards its start.\nPress on the number and pull sideways to change it. Shift: faster · Alt: finer", Unit::Angle);
     column->addWidget(inside_);
@@ -130,6 +136,9 @@ DartCard::DartCard(QWidget* parent) : QFrame(parent) {
     connect(width_, &QLineEdit::textChanged, this, [this](const QString& text) {
         if (what_) emit edited(what_->width, text);
     });
+    connect(height_, &QLineEdit::textChanged, this, [this](const QString& text) {
+        if (what_) emit edited(what_->height, text);
+    });
     connect(depth_, &QLineEdit::textChanged, this, [this](const QString& text) {
         if (what_) emit edited(what_->depth, text);
     });
@@ -161,8 +170,10 @@ DartCard::DartCard(QWidget* parent) : QFrame(parent) {
 void DartCard::open(const session::Outcome::DartField& what, const Shown& shown) {
     what_.reset();  // the texts are put in without saying they were typed
     width_->setText(shown.width);
+    height_->setText(shown.height);
     depth_->setText(shown.depth);
     inside_->setVisible(shown.fromEdge.has_value());
+    tail_->parentWidget()->setVisible(shown.fromEdge.has_value());
     tail_->setText(shown.tail.value_or(QString()));
     fromEdge_->setText(shown.fromEdge.value_or(QString()));
     lean_->setText(shown.lean.value_or(QString()));
@@ -222,7 +233,7 @@ void DartCard::cancel() {
 void DartCard::wheelEvent(QWheelEvent* event) { event->accept(); }
 
 bool DartCard::eventFilter(QObject* watched, QEvent* event) {
-    const bool aField = watched == width_ || watched == depth_ || watched == bow_ || watched == tail_ || watched == fromEdge_ || watched == lean_;
+    const bool aField = watched == width_ || watched == height_ || watched == depth_ || watched == bow_ || watched == tail_ || watched == fromEdge_ || watched == lean_;
     // Enter and Escape are the card's, not the field's: the field would close itself.
     if (aField && event->type() == QEvent::KeyPress) {
         const int key = static_cast<QKeyEvent*>(event)->key();

@@ -421,11 +421,12 @@ struct Outcome {
     struct DartField {          // AddDartOn, EditPoint: the dart that was added or chosen, for the window to ask for its numbers
         OpRef<Dart> layer;
         PanelId panel;          // the panel it is in, where the window shows it
-        FieldId width;          // the layer's fields for how wide it is at the edge, how deep,
-        FieldId depth;
+        FieldId width;          // the layer's fields for how wide it is at the edge, how high,
+        FieldId height;
+        FieldId depth;          // how much further its tip goes than the height puts it
         FieldId bow;            // and how far concave or convex legs bow
         FieldId fromEdge;       // a dart inside the panel: how far in from its edge, and how long its tail
-        FieldId tail;
+        FieldId tail;           // (how much further than the height puts it)
         FieldId lean;           // and how many degrees it leans
     };
     std::optional<DartField> setDart{};
