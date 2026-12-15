@@ -634,9 +634,75 @@ constexpr double deepestUnder = 15.0_cm;
 // again for the folds it falls into at the start.
 constexpr double layerGapsOut = 2.0;
 
-// Every panel moved out from the body until it lies outside the cloth of every lower wear order: a panel
-// with no wrap straight out, one that is wrapped round, each particle out from the body. Its shape is
-// kept, and the panels of one wear order are moved as the panels under them are.
+// How many times the cloth under a panel is looked for again: a particle moved out may lie under other
+// cloth then, as a jacket's front moved out of the shirt's front may lie under its collar.
+constexpr int lookingAgain = 3;
+// How many times a panel's moves are smoothed in a round: each spreads a move one particle further, so
+// that the cloth beside a particle that is moved goes with it and the panel keeps its shape nearly.
+constexpr int smoothings = 40;
+
+// Particles of a panel joined by a side of a triangle.
+std::vector<std::vector<uint32_t>> neighboursOf(const PanelMesh& mesh) {
+    std::vector<std::vector<uint32_t>> neighbours(mesh.points.size());
+    for (const std::array<uint32_t, 3>& triangle : mesh.triangles)
+        for (std::size_t side = 0; side < 3; ++side) {
+            const uint32_t a = triangle[side], b = triangle[(side + 1) % 3];
+            if (!std::ranges::contains(neighbours[a], b)) neighbours[a].push_back(b);
+            if (!std::ranges::contains(neighbours[b], a)) neighbours[b].push_back(a);
+        }
+    return neighbours;
+}
+
+// A panel's particles moved out of the cloth underneath, each as far as it needs to lie `layerGapsOut`
+// layer gaps out from that cloth, along the way that cloth faces: a particle over no cloth is moved only
+// as its neighbours are. The moves are smoothed over the panel, so its shape is kept nearly, and none is
+// longer than deepestUnder and the gap.
+void movedOut(std::vector<Vec3>& at, const PanelMesh& mesh, const Underneath& underneath) {
+    // What a particle needs: to be at least `out` along `facing` from where it was arranged.
+    struct Need {
+        Vec3 facing;
+        double out = 0.0;
+    };
+    const std::vector<std::vector<uint32_t>> neighbours = neighboursOf(mesh);
+    std::vector<std::optional<Need>> needs(at.size());
+    std::vector<Vec3> moves(at.size()), smoothed(at.size());
+    double longest = deepestUnder;
+    const auto met = [&](std::size_t k) {
+        if (!needs[k]) return;
+        const double missing = needs[k]->out - dot(moves[k], needs[k]->facing);
+        if (missing > 0.0) moves[k] = moves[k] + needs[k]->facing * missing;
+    };
+    for (int round = 0; round < lookingAgain; ++round) {
+        bool more = false;
+        for (std::size_t k = 0; k < at.size(); ++k) {
+            const std::optional<Underneath::Over> under = underneath.over(at[k] + moves[k], deepestUnder);
+            if (!under) continue;
+            const double gap = layerGapsOut * std::max(mesh.layerGap, under->layerGap);
+            longest = std::max(longest, deepestUnder + gap);
+            if (under->out >= gap - 1e-9) continue;
+            needs[k] = Need{under->facing, dot(moves[k], under->facing) + gap - under->out};
+            more = true;
+        }
+        if (!more) break;
+        for (std::size_t k = 0; k < at.size(); ++k) met(k);
+        for (int pass = 0; pass < smoothings; ++pass) {
+            for (std::size_t k = 0; k < at.size(); ++k) {
+                Vec3 sum = moves[k];
+                for (const uint32_t n : neighbours[k]) sum = sum + moves[n];
+                smoothed[k] = sum * (1.0 / static_cast<double>(neighbours[k].size() + 1));
+            }
+            std::swap(moves, smoothed);
+            for (std::size_t k = 0; k < at.size(); ++k) met(k);
+        }
+        for (Vec3& move : moves)
+            if (length(move) > longest) move = move * (longest / length(move));
+    }
+    for (std::size_t k = 0; k < at.size(); ++k) at[k] = at[k] + moves[k];
+}
+
+// Every panel moved out from the body until it lies outside the cloth of every lower wear order, each
+// particle as far as it needs (movedOut), and the panels of one wear order are moved as the panels under
+// them are.
 void wornOverLowerOrders(const Document& doc, const ClothMesh& cloth, Placement& placement) {
     std::vector<int> orders(cloth.panels.size(), 0);
     for (std::size_t i = 0; i < cloth.panels.size(); ++i)
@@ -661,29 +727,8 @@ void wornOverLowerOrders(const Document& doc, const ClothMesh& cloth, Placement&
             }
         }
         if (underneath.empty()) continue;
-        for (std::size_t i = 0; i < cloth.panels.size(); ++i) {
-            if (orders[i] != order || placement[i].empty()) continue;
-            std::vector<Vec3>& at = placement[i];
-            const PanelMesh& mesh = cloth.panels[i];
-            Vec3 middle{};
-            for (const Vec3& point : at) middle = middle + point;
-            const Vec3 straight = awayFromBody(middle * (1.0 / static_cast<double>(at.size())));
-            const bool wrapped = arrangementOf(doc, mesh).wrap != 0.0;
-            // A particle that has been moved out may lie under other cloth now: a few rounds see to that.
-            for (int round = 0; round < 4; ++round) {
-                double furthest = 0.0;
-                for (const Vec3& point : at) {
-                    const std::optional<Underneath::Over> under = underneath.over(point, deepestUnder);
-                    if (!under) continue;
-                    const double gap = layerGapsOut * std::max(mesh.layerGap, under->layerGap);
-                    if (under->out >= gap) continue;
-                    const Vec3 way = wrapped ? awayFromBody(point) : straight;
-                    furthest = std::max(furthest, (gap - under->out) / std::max(dot(way, under->facing), 0.25));
-                }
-                if (furthest <= 0.0) break;
-                for (Vec3& point : at) point = point + (wrapped ? awayFromBody(point) : straight) * furthest;
-            }
-        }
+        for (std::size_t i = 0; i < cloth.panels.size(); ++i)
+            if (orders[i] == order && !placement[i].empty()) movedOut(placement[i], cloth.panels[i], underneath);
     }
 }
 

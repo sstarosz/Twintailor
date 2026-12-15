@@ -551,9 +551,10 @@ length. With no edge selected, Measure is the tape for the body (above).
   default), 1 over that, and so on up to 9. Select a jacket's panels, type 1,
   and all of them are worn over the shirt's 0; one undo step. A panel starts
   outside the cloth of every lower order: in 3D, before Play and after Reset,
-  it stands two layers of cloth out from the shirt it was arranged inside, the
-  whole panel moved straight out from the body (a wrapped one moved out all
-  round), its shape kept. Its place in space (In space) stays as you set it.
+  it stands two layers of cloth out from the shirt it was arranged inside:
+  each part of it moved only as far as it needs, out of the cloth under it,
+  and the panel bent a little to follow. Its place in space (In space) stays
+  as you set it.
   A draped panel keeps its drape: Reset it to start it outside. An instance
   or a copy is worn as its source is. The order is saved with the file.
 - **Live link**: edit the pattern while the cloth is draped and it stays

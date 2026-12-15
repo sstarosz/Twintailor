@@ -574,19 +574,22 @@ What comes next is in the [roadmap](../ROADMAP.md).
   it drapes, cloth is kept from cloth the same way whatever its order, so a
   jacket pulled hard against a shirt can still go through it, and the shirt
   is not kept inside the jacket.
-- A panel worn over other cloth is moved out by the deepest of its particles
-  that lies under that cloth, the whole panel as far: one corner deep inside
-  a sleeve moves the whole front out. Cloth more than 15 cm under the other
-  is taken as cloth on the other side of the body and left where it is.
-- "Out" is away from the upright line through x = 0, z = 0, the middle of a
-  body made on the program's axes: on an avatar that stands elsewhere, or for
-  cloth on a raised arm, it is not straight out from the skin.
+- A panel worn over other cloth starts with each particle moved out as far
+  as it needs, along the way the cloth under it faces, and the moves smoothed
+  over the panel: so the panel is bent a little at the start (a front moved
+  12 cm out of a shirt is no longer flat beside its sleeve's seam). Panels
+  sewn together are smoothed each on its own, so a seam between two outer
+  panels can start a little open. Cloth more than 15 cm under the other is
+  taken as cloth on the other side of the body and left where it is, and no
+  particle is moved further than 15 cm and two layer gaps.
+- Which side of the cloth underneath is "out" is guessed: the side that
+  faces away from the upright line through x = 0, z = 0 (the middle of a body
+  made on the program's axes), or up for cloth lying level. On an avatar that
+  stands elsewhere, or for cloth on a raised arm, the guess can be wrong.
 - A wrapped panel worn over other cloth is moved out all round, and so is
-  wider round at the start than its outline; a narrow ring moved far is
-  stretched a lot (in the owner's school uniform file, with the skirt worn
-  over the shirt, the most stretched side of the skirt started 6.7 times its
-  length). Its seams pull it back in, and while they do it can go through the
-  cloth it was moved outside. Arrange outer cloth near where it is worn.
+  wider round at the start than its outline. Its seams pull it back in, and
+  while they do it can go through the cloth it was moved outside. Arrange
+  outer cloth near where it is worn.
 - An instance takes its source's wear order when it is made; a later change of
   the source's is not followed. Select both to change them together.
 - A new panel stands where the table has it only within ±100 cm across and

@@ -17,9 +17,10 @@ panels, so the order has to be said of panels.
   (none for 0). It is set in the Attribute Editor (Worn > Order) for every selected panel at once, and
   an instance or a copy is made with its source's.
 - **A panel starts outside the cloth of every lower order** (`sim::arranged`): after every panel is
-  arranged, each order in turn is moved out from the body until it lies two layer gaps
-  (`PanelMesh::layerGap`) out from the cloth under it, within 15 cm. A panel with no wrap moves
-  straight out, so its shape is kept; a wrapped one moves out all round. The `Arrangement` is not
+  arranged, each order in turn is moved out until it lies two layer gaps (`PanelMesh::layerGap`) out
+  from the cloth under it, within 15 cm. Each particle is moved only as far as it needs, along the way
+  the cloth under it faces, and the moves are smoothed over the panel, so it is bent a little and
+  keeps its shape nearly; no move is longer than 15 cm and the gap. The `Arrangement` is not
   changed: the order acts where the cloth is computed, as everything else does, and a changed order or
   arrangement is followed at once.
 - Keeping an outer order outside while the cloth drapes is a later step, in the solver.
@@ -31,6 +32,10 @@ panels, so the order has to be said of panels.
   selected together and given one order.
 - Doing it in `arranged()` and not in the arrangement keeps it non-destructive: the artist's place
   stays, and what the 3D view shows before Play is what the cloth starts from.
+- Each particle as far as it needs, not the whole panel as far as its deepest particle: moved whole
+  (straight out from the body, as far as the deepest particle needed, a few times over), the uniform's
+  jacket started 12 to 69 cm out, its shoulders off the body, and fell to the floor when the seams
+  had closed. A panel kept exactly flat cannot follow a shirt that is not.
 - The solver's cloth-on-cloth code was being changed for the even mesh at the same time
   (`Cloth.cpp`, `Mesh.cpp`). Starting in order needs none of it, and it is most of what went wrong in
   the uniform: cloth that starts on the right side stays there unless it is pulled through.

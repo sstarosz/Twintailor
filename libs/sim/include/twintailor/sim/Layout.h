@@ -112,12 +112,12 @@ struct Moved {
 // its wrap, rolled, tilted and turned about its anchor, and its anchor put at
 // the arrangement's place.
 //
-// A panel worn over other cloth (Panel::wearOrder) starts outside it: it is
-// moved out from the body until it lies two layer gaps (PanelMesh::layerGap)
-// out from all cloth of lower wear orders that it lies over or under, within
-// 15 cm. A panel with no wrap is moved straight out, its shape kept; a wrapped
-// one each particle out from the upright line through the body's middle
-// (x = 0, z = 0), so it is a little wider round. Its Arrangement stays as it is.
+// A panel worn over other cloth (Panel::wearOrder) starts outside it: each
+// particle that lies over or under cloth of a lower wear order, within 15 cm,
+// is moved out along the way that cloth faces until it lies two layer gaps
+// (PanelMesh::layerGap) out from it. The moves are smoothed over the panel,
+// so the cloth beside goes with them and its shape is kept nearly; none is
+// longer than 15 cm and the gap. Its Arrangement stays as it is.
 Placement arranged(const Document& doc, const ClothMesh& cloth);
 
 } // namespace twintailor::sim

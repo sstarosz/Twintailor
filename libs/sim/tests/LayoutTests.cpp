@@ -200,6 +200,34 @@ TEST_CASE("a panel worn over another starts outside it, two layer gaps out, its 
     EXPECT((zOf(arranged(doc, cloth)[1]).first == 19.0), "and so does one beside it, over no cloth of the shirt");
 }
 
+TEST_CASE("a sleeve worn over a sleeve, arranged turned and tilted in the same place, starts about two layer gaps out, not tens of cm")
+{
+    // A sleeve arranged turned to the side and tilted well up, as a raised arm's: moving it straight out from
+    // the body moves it far less out of the cloth under it than it goes.
+    Document doc;
+    const PanelId shirt = doc.add(Panel{.name = "shirt sleeve"});
+    doc.add(shirt, Rect{.width = 30_cm, .height = 40_cm});
+    const PanelId jacket = doc.add(Panel{.name = "jacket sleeve"});
+    doc.add(jacket, Rect{.width = 26_cm, .height = 36_cm});
+    const Arrangement sleeve{.placed = true, .at = {35, 104, -1}, .turn = 96, .tilt = -70, .roll = -3};
+    doc.arrange(shirt, sleeve);
+    doc.arrange(jacket, sleeve);
+    const ClothMesh cloth = meshOf(doc, evaluate(doc), {.particleDistance = 2_cm});
+    const Placement alone = arranged(doc, cloth);
+    doc.setWearOrder(jacket, 1);
+    const Placement worn = arranged(doc, cloth);
+    const double gap = cloth.panels[1].layerGap;
+    double least = 1e9, most = 0.0;
+    for (std::size_t k = 0; k < worn[1].size(); ++k) {
+        const double moved = length(worn[1][k] - alone[1][k]);
+        least = std::min(least, moved);
+        most = std::max(most, moved);
+    }
+    INFO("moved from " << least << " to " << most << " cm; a layer gap is " << gap << " cm");
+    EXPECT((least >= 1.9 * gap), "every particle of the jacket's sleeve is moved out of the shirt's, two layer gaps");
+    EXPECT((most <= 2.5 * gap), "and none much further: the sleeve stays where it was arranged");
+}
+
 TEST_CASE("a wrapped panel worn over a wrapped one starts round outside it, every particle")
 {
     Document doc;
