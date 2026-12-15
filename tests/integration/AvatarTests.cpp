@@ -214,7 +214,7 @@ void expectTrousersToHang(const Document& doc) {
     const Result shapes = evaluate(doc);
     REQUIRE(shapes.ok());
     const ClothMesh mesh = meshOf(doc, shapes, {.particleDistance = 2_cm});
-    REQUIRE(mesh.panels.size() == 4);
+    REQUIRE(mesh.panels.size() == 6);
     Cloth cloth(mesh, arranged(doc, mesh));
     const Body& body = project::avatar();
     run(cloth, body, 6.0);
@@ -273,7 +273,7 @@ TEST_CASE("the T-shirt and trousers sample sews shut on the avatar, the shirt ov
     const Result shapes = evaluate(doc);
     REQUIRE(shapes.ok());
     const ClothMesh mesh = meshOf(doc, shapes, {.particleDistance = 2_cm});
-    REQUIRE(mesh.panels.size() == 6);  // the shirt's two, then the trousers' four
+    REQUIRE(mesh.panels.size() == 8);  // the shirt's two, then the trousers' four and their two waistbands
     Cloth cloth(mesh, arranged(doc, mesh));
     const Body& body = project::avatar();
     run(cloth, body, 6.0);
@@ -607,31 +607,37 @@ TEST_CASE("the fitted shirt sample sews shut on the avatar, its darts closed, it
 
 TEST_CASE("trousers with only the right leg arranged, the left made as mirrored instances, hang as well")
 {
-    // The sample without its left leg, which is then made as in the window:
-    // nothing of it is placed or sewn by hand but the centre seams, in front
-    // and behind each the crotch curve and the straight centre above it.
+    // The sample without its left leg and its left waistband, which are then
+    // made as in the window: nothing of them is placed or sewn by hand but the
+    // centre seams, in front and behind each the crotch curve and the straight
+    // centre above it, and the two ends of the waistband.
     Document right = session::samples()[6].build();
-    std::vector<PanelId> legs = right.panels();
-    REQUIRE(legs.size() == 4);
-    const PanelId front = legs[0], back = legs[1];
+    std::vector<PanelId> pieces = right.panels();
+    REQUIRE(pieces.size() == 6);
+    const PanelId front = pieces[0], back = pieces[1], band = pieces[4];
+    // The last seams of the sample: the centre seams, the bands sewn to the legs, right then left, and the bands' ends.
     const std::vector<SeamId> seams = right.seams();
     const auto edgeOfSeam = [&](std::size_t fromLast) { return right.get(seams[seams.size() - fromLast]).a.front().from.edge; };
-    const EdgeRef frontRise = edgeOfSeam(4), frontCentre = edgeOfSeam(3), backRise = edgeOfSeam(2), backCentre = edgeOfSeam(1);
-    right.remove(legs[2]);
-    right.remove(legs[3]);
-    REQUIRE((right.panels().size() == 2 && right.seams().size() == 3));
+    const EdgeRef frontRise = edgeOfSeam(10), frontCentre = edgeOfSeam(9), backRise = edgeOfSeam(8), backCentre = edgeOfSeam(7);
+    const EdgeRef bandFront = edgeOfSeam(2), bandBack = edgeOfSeam(1);
+    right.remove(pieces[2]);
+    right.remove(pieces[3]);
+    right.remove(pieces[5]);
+    REQUIRE((right.panels().size() == 3 && right.seams().size() == 7));
 
     session::Session table(right, session::Threading::OneStepPerAdvance);
     session::Drafting drafting;
-    drafting.handle(table, session::SelectPanels{{front, back}, session::Pick::Replace});
+    drafting.handle(table, session::SelectPanels{{front, back, band}, session::Pick::Replace});
     drafting.handle(table, session::DuplicateSelection{session::Follow::MirroredInstance});
     const std::vector<PanelId> made = drafting.selection.panels();
-    REQUIRE(made.size() == 2);
+    REQUIRE(made.size() == 3);
     drafting.handle(table, session::SewEdges{{front, frontRise}, {made[0], frontRise}});
     drafting.handle(table, session::SewEdges{{front, frontCentre}, {made[0], frontCentre}});
     drafting.handle(table, session::SewEdges{{back, backRise}, {made[1], backRise}});
     drafting.handle(table, session::SewEdges{{back, backCentre}, {made[1], backCentre}});
-    REQUIRE(table.document().seams().size() == 10);
+    drafting.handle(table, session::SewEdges{{band, bandFront}, {made[2], bandFront}});
+    drafting.handle(table, session::SewEdges{{band, bandBack}, {made[2], bandBack}});
+    REQUIRE(table.document().seams().size() == 20);
     expectTrousersToHang(table.document());
 }
 

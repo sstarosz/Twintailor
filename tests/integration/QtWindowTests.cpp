@@ -4622,7 +4622,7 @@ TEST_CASE("View > Instances in violet marks instances in 3D, is off at first and
     QTemporaryDir folder(QCoreApplication::applicationDirPath() + "/twintailor-violet-XXXXXX");
     REQUIRE(folder.isValid());
     const QString settings = folder.filePath("settings.ini");
-    // How many panels the 3D view draws violet; the trousers' left leg is two instances.
+    // How many panels the 3D view draws violet; the trousers' left leg and left waistband are three instances.
     const auto violet = [](Window& w) {
         int count = 0;
         for (const render::Surface& surface : w.window.space()->scene()->surfaces)
@@ -4638,14 +4638,14 @@ TEST_CASE("View > Instances in violet marks instances in 3D, is off at first and
         REQUIRE(action != nullptr);
         EXPECT((!action->isChecked() && violet(w) == 0), "at first the legs look alike");
         choose(w, "markInstances");
-        EXPECT((action->isChecked() && violet(w) == 2), "switched on, the instances are violet at once");
+        EXPECT((action->isChecked() && violet(w) == 3), "switched on, the instances are violet at once");
     }
     {
         Window w;
         w.window.keepSettingsIn(settings);
         w.window.openSample(6);
         w.window.tick();
-        EXPECT(violet(w) == 2, "the next run has them violet too");
+        EXPECT(violet(w) == 3, "the next run has them violet too");
         choose(w, "markInstances");
         EXPECT((violet(w) == 0 && !w.window.isWindowModified()), "off again; the pattern is as it was saved");
     }
