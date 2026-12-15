@@ -298,6 +298,8 @@ private:
     // Cloth against cloth by triangles (Solver::Triangles).
     void findRoom(double touching, double reach);   // how far each particle may go for now, and what could touch
     void keepTrianglesApart();
+    void noRebound(double h, bool rebound, bool friction);  // KNOB
+    void balanceTurn(const Thread& thread, Vec3 pull);  // KNOB
     void keepInRoom();
     void untangle();  // moves cloth that goes through cloth back out of it, a little
     void show();  // positions_ from at_
@@ -402,6 +404,8 @@ private:
     std::vector<char> tangled_;                   // of each particle: whether cloth it is part of goes through other cloth just now
     std::vector<std::array<uint32_t, 4>> touchWho_;  // the pairs that could touch before room is found again
     std::vector<std::array<double, 4>> touchShare_;  // where each of them is nearest (Touching.h)
+    struct Pushed { uint32_t n; Vec3 away; double depth; };  // KNOB
+    std::vector<Pushed> pushed_;  // KNOB: the pairs pushed apart in this sub-step, and which way
     std::vector<double> touchTouching_;              // and how near it may come
     std::vector<double> room_;                    // how far each particle may go from where it was when room was found
     std::vector<Vec3> roomFrom_;
