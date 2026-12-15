@@ -471,8 +471,9 @@ struct Crease {
 };
 
 // A dart: a V taken out of an edge and sewn shut, which shapes the flat cloth over a round of the
-// body (a back waist over the seat, a shoulder, a bust). It is `width` wide at the edge and `depth`
-// deep, square to the edge at the middle of its opening, so its two legs are the same length.
+// body (a back waist over the seat, a shoulder, a bust). It is `width` wide at the edge and `height`
+// deep, square to the edge at the middle of its opening, so its two legs are the same length; `depth`
+// takes the tip further (or, below 0, less far), for fine tuning.
 // The middle of the opening is at `at.along`, read as `measured` says (as a Point's place is).
 // The legs are straight, or bowed by `bow` in their middle: concave legs bow into the dart, which
 // takes less cloth away between the edge and the tip, and convex legs bow out of it, which takes more.
@@ -484,26 +485,33 @@ struct Crease {
 // widest place is that far in from the edge, square to it, and it has a second tip, the tail, `tail`
 // from the widest place towards the edge. Its four legs are a hole in the cloth; the outline goes in
 // to it and out again from the foot, the place on the edge the dart is measured from, by two slits
-// that are not edges of the cloth (Edge::seam). With `lean` the dart is turned about the middle of
+// that are not edges of the cloth (Edge::seam). Its `height` is from the tail to the tip, half on
+// each side of the widest place; `depth` takes the tip further and `tail` the tail, each alone. With `lean` the dart is turned about the middle of
 // its widest place, so many degrees from square to the edge towards the edge's end: its four legs stay
 // two equal pairs. A dart into an edge does not lean: its legs would not be the same length.
 //
-//   OpRef<Dart> dart = doc.add(back, Dart{.at = {body.top(), 9_cm}, .width = 2.5_cm, .depth = 12_cm});
+//   OpRef<Dart> dart = doc.add(back, Dart{.at = {body.top(), 9_cm}, .width = 2.5_cm, .height = 12_cm});
 //   doc.add(Seam::between(back, dart.firstLeg(), back, dart.secondLeg()));
 //   doc.add(front, Dart{.at = {body.top(), 0.5}, .measured = AddPoint::Measured::Share, .legs = Dart::Legs::Convex});
-//   OpRef<Dart> waist = doc.add(back, Dart{.at = {body.bottom(), 10_cm}, .depth = 14_cm, .fromEdge = 24_cm, .tail = 12_cm});
+//   OpRef<Dart> waist = doc.add(back, Dart{.at = {body.bottom(), 10_cm}, .height = 26_cm, .depth = 1_cm, .fromEdge = 24_cm, .tail = -1_cm});
 struct Dart {
     enum class Legs : uint8_t { Straight, Concave, Convex };
 
     EdgePoint at;
     AddPoint::Measured measured = AddPoint::Measured::FromStart;
     Expr width = 2_cm;
-    Expr depth = 10_cm;
+    Expr height = 10_cm;  // from the edge to the tip; inside the panel, from the tail to the tip
+    Expr depth = 0_cm;    // how much further the tip is than the height puts it
     Legs legs = Legs::Straight;
     Expr bow = 0.2_cm;  // how far the middle of a concave or convex leg is from the straight line; a straight leg has none
     Expr fromEdge = 0_cm;  // how far in from the edge the widest place is; 0: on the edge, a V
-    Expr tail = 8_cm;      // a dart inside the panel: how far its second tip is from the widest place, towards the edge
+    Expr tail = 0_cm;      // a dart inside the panel: how much further its second tip is than the height puts it, towards the edge
     Expr lean = 0.0;       // a dart inside the panel: degrees its middle line is turned from square to the edge, towards the edge's end
+
+    // How far the tip is from the edge, or inside the panel from the widest place, and how far the tail is
+    // from the widest place, of a dart with these numbers.
+    static constexpr double toTip(double height, double depth, bool inside) { return (inside ? height / 2.0 : height) + depth; }
+    static constexpr double toTail(double height, double tail) { return height / 2.0 + tail; }
 
     // The most a concave leg of a dart so wide and so deep can bow: bowed more, the two legs would cross
     // each other before the tip. They meet there along the dart's middle line.

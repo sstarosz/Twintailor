@@ -525,14 +525,21 @@ std::expected<AddDart::Done, std::string> AddDart::apply(Document& doc, const Re
         // In an image the dart leans the other way.
         const double leaning = drawn.through.size() % 2 == 1 ? -lean : lean;
         const double room = tenth((in - 0.5) / std::cos(radians(leaning)));  // for its tail
-        const OpRef<Dart> dart =
-            doc.add(panel, Dart{.at = kept.at, .measured = kept.measured, .depth = Expr(tenth(depth)), .fromEdge = Expr(in), .tail = Expr(std::min(tenth(tail), room)), .lean = Expr(leaning)});
+        // Its height is from the tail to the tip; where the two are not as far from the widest place, the
+        // tip's own depth and the tail's own make up the difference.
+        const auto sized = [&](const OpRef<Dart>& dart, double scale) {
+            const double toTip = tenth(depth * scale), toTail = std::min(tenth(tail * scale), room);
+            doc.set(dart, &Dart::height, Expr(toTip + toTail));
+            doc.set(dart, &Dart::depth, Expr((toTip - toTail) / 2.0));
+            doc.set(dart, &Dart::tail, Expr((toTail - toTip) / 2.0));
+        };
+        const OpRef<Dart> dart = doc.add(panel, Dart{.at = kept.at, .measured = kept.measured, .fromEdge = Expr(in), .lean = Expr(leaning)});
+        sized(dart, 1.0);
         Result after = evaluate(doc);
         for (const double smaller : {0.5, 0.25}) {
             if (!after.failed(dart.id)) break;
             doc.set(dart, &Dart::width, Expr(2.0 * smaller));
-            doc.set(dart, &Dart::depth, Expr(tenth(depth * smaller)));
-            doc.set(dart, &Dart::tail, Expr(std::min(tenth(tail * smaller), room)));
+            sized(dart, smaller);
             after = evaluate(doc);
         }
         sewDart(doc, before, dart);
@@ -544,7 +551,7 @@ std::expected<AddDart::Done, std::string> AddDart::apply(Document& doc, const Re
     // Not nearer a corner than it has room for, with a millimetre to spare.
     if (const std::optional<double> fromNearer = asNumber(kept.at.along); fromNearer && kept.measured != AddPoint::Measured::Share)
         kept.at.along = Expr(std::max(*fromNearer, tenth(width / 2.0 + 0.1)));
-    const OpRef<Dart> dart = doc.add(panel, Dart{.at = kept.at, .measured = kept.measured, .width = Expr(width), .depth = Expr(tenth(width * 5.0))});
+    const OpRef<Dart> dart = doc.add(panel, Dart{.at = kept.at, .measured = kept.measured, .width = Expr(width), .height = Expr(tenth(width * 5.0))});
     sewDart(doc, before, dart);
     return Done{dart};
 }

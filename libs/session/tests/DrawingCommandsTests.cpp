@@ -153,7 +153,7 @@ TEST_CASE("a dart added 9 cm along a waist sewn to a band is 2 cm wide and 10 cm
     const OpRef<Dart> dart = added->dart;
     const Dart& made = editor.document().get(dart);
     EXPECT((made.at.edge == body.top() && made.measured == AddPoint::Measured::FromStart && asNumber(made.at.along) == 9.0), "its middle is 9 cm from the corner it is nearer to, to a tenth of a centimetre");
-    EXPECT((asNumber(made.width) == 2.0 && asNumber(made.depth) == 10.0 && made.legs == Dart::Legs::Straight), "2 cm wide and 10 cm deep, with straight legs");
+    EXPECT((asNumber(made.width) == 2.0 && asNumber(made.height) == 10.0 && asNumber(made.depth) == 0.0 && made.legs == Dart::Legs::Straight), "2 cm wide and 10 cm high, with straight legs");
     EXPECT((editor.shapes().ok()), "with no problem");
 
     REQUIRE(editor.document().seams().size() == 3);
@@ -175,7 +175,7 @@ TEST_CASE("a dart added 9 cm along a waist sewn to a band is 2 cm wide and 10 cm
 
     REQUIRE(editor.run(SetDartLegs{dart, Dart::Legs::Convex}));
     EXPECT((editor.document().get(dart).legs == Dart::Legs::Convex && editor.shapes()[seams[2]].lengthA > std::hypot(1.0, 10.0)), "made convex, its legs are longer, and still sewn");
-    REQUIRE(editor.run(SetField{OperationField{dart, FieldId{3}}, Expr(0.4_cm)}));
+    REQUIRE(editor.run(SetField{OperationField{dart, FieldId{4}}, Expr(0.4_cm)}));
     REQUIRE(editor.run(SetDartLegs{dart, Dart::Legs::Concave}));
     EXPECT((asNumber(editor.document().get(dart).bow) == 0.25 && editor.shapes().ok()), "made concave with a bow of 0.4 cm, its bow is 0.25 cm: the most its legs can bow without crossing");
     EXPECT((editor.undo() && editor.undo()), "(taken back)");
@@ -198,7 +198,7 @@ TEST_CASE("a dart added near a corner keeps the room it needs; on a short edge i
     const OpRef<Rect> small(editor.document().operations(tab).front());
     const auto narrow = editor.run(AddDart{tab, {small.top(), Expr(0.5)}});
     REQUIRE(narrow.has_value());
-    EXPECT((asNumber(editor.document().get(narrow->dart).width) == 0.5 && asNumber(editor.document().get(narrow->dart).depth) == 2.5 && editor.shapes().ok()), "on an edge of 2 cm it is 0.5 cm wide and 2.5 cm deep");
+    EXPECT((asNumber(editor.document().get(narrow->dart).width) == 0.5 && asNumber(editor.document().get(narrow->dart).height) == 2.5 && editor.shapes().ok()), "on an edge of 2 cm it is 0.5 cm wide and 2.5 cm high");
 }
 
 TEST_CASE("a dart put inside a panel is a diamond measured from the edge under it, its legs sewn from the tail to the tip; a seam over that edge stays one seam, which passes its foot")
@@ -267,7 +267,8 @@ TEST_CASE("a dart put inside a panel is a diamond measured from the edge under i
     const Dart& made = editor.document().get(dart);
     EXPECT((made.at.edge == body.bottom() && made.measured == AddPoint::Measured::FromStart && asNumber(made.at.along) == 10.0 && asNumber(made.fromEdge) == 20.0),
            "its foot is 10 cm from the corner it is nearer to and it is 20 cm in, each to a tenth of a centimetre");
-    EXPECT((asNumber(made.width) == 2.0 && asNumber(made.depth) == 10.0 && asNumber(made.tail) == 8.0 && made.legs == Dart::Legs::Straight), "2 cm wide, 10 cm deep with a tail of 8 cm, with straight legs");
+    EXPECT((asNumber(made.width) == 2.0 && asNumber(made.height) == 18.0 && asNumber(made.depth) == 1.0 && asNumber(made.tail) == -1.0 && made.legs == Dart::Legs::Straight),
+           "2 cm wide and 18 cm high, its tip 10 cm from its widest place and its tail 8 cm, with straight legs");
     EXPECT((editor.shapes().ok()), "with no problem");
 
     REQUIRE(editor.document().seams().size() == 2);
@@ -293,7 +294,9 @@ TEST_CASE("a dart put inside a panel is a diamond measured from the edge under i
     const auto tight = editor.run(AddDart{tab, {small.bottom(), Expr(0.5)}, 4.0});
     REQUIRE(tight.has_value());
     const Dart& little = editor.document().get(tight->dart);
-    EXPECT((asNumber(little.width) == 0.5 && asNumber(little.depth) == 2.5 && asNumber(little.tail) == 2.0 && editor.shapes().ok()), "in a panel 8 cm tall it is a quarter of the size: the panel has no room for more");
+    EXPECT((asNumber(little.width) == 0.5 && asNumber(little.height) == 4.5 && Dart::toTip(4.5, *asNumber(little.depth), true) == 2.5 && Dart::toTail(4.5, *asNumber(little.tail)) == 2.0 &&
+            editor.shapes().ok()),
+           "in a panel 8 cm tall it is a quarter of the size: the panel has no room for more");
 }
 
 TEST_CASE("a dart put inside the mirrored half of a panel is a dart of the drawn half; the legs of both are sewn, each from one place")

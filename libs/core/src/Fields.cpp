@@ -113,10 +113,11 @@ template <class Visit> std::string_view describe(Dart& op, Visit visit) {
     if (op.measured == AddPoint::Measured::Share) visit("Position", op.at.along, Limits::strictlyBetween(0.0, 1.0), Unit::Fraction);
     else visit(op.measured == AddPoint::Measured::FromStart ? "From the start" : "From the end", op.at.along, Limits::moreThan(0.0), Unit::Length);
     visit("Width", op.width, Limits::moreThan(0.0), Unit::Length);
-    visit("Depth", op.depth, Limits::moreThan(0.0), Unit::Length);
+    visit("Height", op.height, Limits::moreThan(0.0), Unit::Length);
+    visit("Depth", op.depth, Limits::between(-1000.0, 1000.0), Unit::Length);
     visit("Bow", op.bow, Limits::between(0.0, 1000.0), Unit::Length);
     visit("From edge", op.fromEdge, Limits::between(0.0, 1000.0), Unit::Length);
-    visit("Tail", op.tail, Limits::moreThan(0.0), Unit::Length);
+    visit("Tail", op.tail, Limits::between(-1000.0, 1000.0), Unit::Length);
     visit("Lean", op.lean, Limits::between(-80.0, 80.0), Unit::Angle);
     return "Dart";
 }
