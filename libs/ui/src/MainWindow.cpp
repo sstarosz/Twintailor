@@ -237,7 +237,6 @@ MainWindow::MainWindow(session::Threading threading, QWidget* parent) : QMainWin
 
 void MainWindow::showBody(bool shown) {
     session_.setBodyPresent(shown);
-    if (bodyAction_) bodyAction_->setChecked(shown);
     outliner_->showBody(bodyNow());
     tick();
 }
@@ -503,7 +502,6 @@ void MainWindow::refresh() {
     if (choice) table_->setFocus();  // so Esc reaches it
     shelf_->undo()->setEnabled(session_.editor().canUndo() || table_->sewing());
     shelf_->redo()->setEnabled(session_.editor().canRedo());
-    if (bodyAction_) bodyAction_->setChecked(session_.bodyPresent());  // as the file that was opened has it
     if (seeThroughAction_) seeThroughAction_->setChecked(session_.bodySeeThrough());
     showUnsaved();
     if (pausedByChange()) say({});  // after a change that had nothing else to say, as undo
@@ -727,7 +725,7 @@ void MainWindow::connectParts() {
         // What a drag on the cloth does changes with Play and Pause.
         if (on && session_.bodyProblem()) say(QString::fromStdString(*session_.bodyProblem()), true);
         else if (on) say(session_.bodyReady() ? playingHint : waitingHint);
-        else if (!followed && session_.clothShown()) say("Paused: in 3D, Move (W) moves the selected panel, drape and all; Pull (H) pulls the cloth.");
+        else if (!followed && session_.clothShown()) say("Paused: in 3D, Select (Q) pulls the cloth and Move (W) moves the selected panel, drape and all. H hides the selected panels.");
         else if (helpLine() == playingHint || helpLine() == waitingHint) say({});  // reset, or another garment: no cloth to drag
     });
     connect(shelf_->reset(), &QAction::triggered, this, [this] {
@@ -1305,12 +1303,18 @@ void MainWindow::buildMenus() {
         table_->fit();
         space_->frame();
     });
+    // H, as in Maya: the selected panels go from the 3D view, and come back when all of them were hidden.
+    item(view, "Hide or show the selected panels", QKeySequence(Qt::Key_H), this, [this] {
+        const std::vector<PanelId> panels = selectedPanels();
+        if (panels.empty()) {
+            say("Select a panel first: H hides it in 3D, and H again shows it.");
+            return;
+        }
+        const bool show = std::ranges::none_of(panels, [this](PanelId panel) { return session_.panelShown(panel); });
+        for (const PanelId panel : panels) session_.setPanelShown(panel, show);
+        tick();
+    })->setObjectName("hidePanels");
     view->addSeparator();
-    bodyAction_ = view->addAction("Body");
-    bodyAction_->setCheckable(true);
-    bodyAction_->setChecked(session_.bodyPresent());
-    bodyAction_->setToolTip("Hidden, the body is also taken out of the simulation.");
-    connect(bodyAction_, &QAction::triggered, this, &MainWindow::showBody);
     seeThroughAction_ = view->addAction("See-through body");
     seeThroughAction_->setObjectName("seeThroughBody");
     seeThroughAction_->setCheckable(true);
@@ -1350,6 +1354,8 @@ void MainWindow::buildMenus() {
     stitches->setToolTip("Draws the stitch lines of every seam on the table, and the numbers of its stretches, to see the whole picture.\n"
                          "Off, only the seam under the pointer, the selected seams and the one being sewn show theirs.");
     connect(stitches, &QAction::triggered, this, [this](bool on) { table_->setAllStitchesShown(on); });
+    // As every other choice of the menu, with a tick: an icon there would stand where the tick is.
+    shelf_->mesh()->setIconVisibleInMenu(false);
     view->addAction(shelf_->mesh());
     view->addSeparator();
     // For finding what is slow: the frames as this window and this screen have them.

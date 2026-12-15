@@ -413,11 +413,21 @@ bool appliedLast(const OpData& op) {
     return mirror && mirror->appliedLast;
 }
 
-// A layer's value at a glance: its first field with its unit, and a rectangle's two.
+// Whether a layer's first number says what the layer is: a shape's size, a length set, how many pleats, how far
+// a crease folds. The first number of a point, a dart, a curve or a line is where or how it starts, which says
+// little without the others.
+bool sizedByItsFirstNumber(const OpData& op) {
+    return std::holds_alternative<Rect>(op) || std::holds_alternative<Circle>(op) || std::holds_alternative<RingSector>(op) ||
+           std::holds_alternative<SetLength>(op) || std::holds_alternative<SetLineLength>(op) || std::holds_alternative<Scale>(op) ||
+           std::holds_alternative<Pleats>(op) || std::holds_alternative<Crease>(op);
+}
+
+// A layer's value at a glance: its first field with its unit, and a rectangle's two; nothing where that
+// number would say little.
 QString summaryOf(const OpData& op, const Result& shapes) {
     if (appliedLast(op)) return "on top";
     const std::vector<Field> all = fields(op);
-    if (all.empty()) return {};
+    if (all.empty() || !sizedByItsFirstNumber(op)) return {};
     const std::optional<double> value = valueOf(all[0].value, shapes);
     if (!value) return "?";
     if (std::holds_alternative<Rect>(op))
