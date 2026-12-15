@@ -15,6 +15,7 @@
 
 namespace twintailor {
 struct Bezier;
+struct Curve;
 class Document;
 struct Result;
 }  // namespace twintailor
@@ -40,5 +41,9 @@ std::expected<std::vector<MovingCorner>, std::string> movableCorners(const Docum
 // switched on. A curve that comes from another panel (through an instance) or
 // from the other side of a mirror has none here.
 std::optional<OpRef<Bezier>> curveOf(const Document& doc, PanelId panel, const EdgeRef& edge);
+
+// The arc operation in `panel` that bends `edge` last, if one is switched on and no free curve comes
+// after it. As for curveOf, one from another panel or the other side of a mirror is not here.
+std::optional<OpRef<Curve>> arcOf(const Document& doc, PanelId panel, const EdgeRef& edge);
 
 } // namespace twintailor::session

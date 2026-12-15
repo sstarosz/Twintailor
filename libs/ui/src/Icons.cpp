@@ -80,11 +80,23 @@ void draw(Icon which, Pen& d) {
     }
     case Icon::Point: d.line({3, 16}, {21, 16}); d.dot({12, 16}, 3); d.line({12, 4}, {12, 10}); d.line({9, 7}, {15, 7}); break;
     case Icon::Dart: d.lines({{3, 6}, {9, 6}, {12, 20}, {15, 6}, {21, 6}}); d.dashed({12, 6}, {12, 16}); break;
-    case Icon::Curve: {
+    case Icon::Curve: {  // an arc, with the circle in its middle
         QPainterPath curve;
         curve.moveTo(4, 18);
-        curve.cubicTo(8, 5, 16, 5, 20, 18);
+        curve.arcTo(QRectF(4, 6, 16, 24), 180, -180);
         p.drawPath(curve);
+        p.drawEllipse(QPointF(12, 6), 1.8, 1.8);
+        break;
+    }
+    case Icon::FreeCurve: {  // a free curve, with its two handles
+        QPainterPath curve;
+        curve.moveTo(4, 18);
+        curve.cubicTo(6, 4, 18, 20, 20, 6);
+        p.drawPath(curve);
+        d.line({4, 18}, {6, 7});
+        d.line({20, 6}, {18, 17});
+        p.drawEllipse(QPointF(6, 7), 1.5, 1.5);
+        p.drawEllipse(QPointF(18, 17), 1.5, 1.5);
         break;
     }
     case Icon::Line: d.line({5, 19}, {19, 5}); p.drawEllipse(QPointF(5, 19), 2, 2); p.drawEllipse(QPointF(19, 5), 2, 2); break;
@@ -102,17 +114,6 @@ void draw(Icon which, Pen& d) {
         d.line({3, 7}, {11, 7}); d.line({13, 7}, {21, 7}); d.line({3, 17}, {21, 17});
         for (const double x : {6.0, 9.0, 15.0, 18.0}) d.dashed({x, 7}, {x, 17});
         break;
-    case Icon::Pull: {
-        QPainterPath hand;
-        hand.moveTo(8, 13); hand.lineTo(8, 5); hand.arcTo(QRectF(8, 3.5, 3, 3), 180, -180); hand.lineTo(11, 11);
-        hand.moveTo(11, 10); hand.lineTo(11, 4); hand.arcTo(QRectF(11, 2.5, 3, 3), 180, -180); hand.lineTo(14, 10);
-        hand.moveTo(14, 10); hand.lineTo(14, 5); hand.arcTo(QRectF(14, 3.5, 3, 3), 180, -180); hand.lineTo(17, 12);
-        hand.moveTo(17, 9); hand.arcTo(QRectF(17, 7.5, 3, 3), 180, -180); hand.lineTo(20, 14);
-        hand.cubicTo(20, 18, 17, 21, 13, 21); hand.lineTo(12, 21); hand.cubicTo(9.5, 21, 7.5, 19.5, 6.5, 18.3);
-        hand.lineTo(4, 15.5); hand.cubicTo(3.5, 14.5, 5.5, 12.5, 6.4, 13.5); hand.lineTo(8, 15);
-        p.drawPath(hand);
-        break;
-    }
     case Icon::Measure:  // a tape's strip with its marks
         p.drawRoundedRect(QRectF(2.5, 8, 19, 8), 1, 1);
         for (const double x : {6.0, 10.0, 14.0, 18.0}) d.line({x, 8}, {x, 12});
