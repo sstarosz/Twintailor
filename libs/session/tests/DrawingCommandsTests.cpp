@@ -66,6 +66,14 @@ TEST_CASE("a new panel is added with its starting shape and the first free name 
     EXPECT((editor.undo() && editor.document().panels().size() == 3), "each is one undo step");
 }
 
+TEST_CASE("a new ring is named ring1, as its tool and its layer call it")
+{
+    Editor editor;
+    const auto ring = editor.run(AddPanel{.shape = RingSector{.innerLength = 60_cm, .sweep = 360_deg, .depth = 40_cm}, .at = {}});
+    REQUIRE(ring);
+    EXPECT((editor.document().get(ring->panel).name == "ring1"), "a ring is called a ring");
+}
+
 TEST_CASE("an edge is made a free curve that starts as it is drawn; it is made one once")
 {
     Box start;

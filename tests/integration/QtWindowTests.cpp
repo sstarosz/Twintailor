@@ -5825,7 +5825,7 @@ TEST_CASE("a layer of another pattern that has the same number is shown as what 
         REQUIRE(name != nullptr);
         return name->text();
     };
-    EXPECT(cardOf(RingSector{.innerLength = 60_cm, .sweep = 180_deg, .depth = 30_cm}) == "Ring sector", "three numbers");
+    EXPECT(cardOf(RingSector{.innerLength = 60_cm, .sweep = 180_deg, .depth = 30_cm}) == "Ring", "three numbers");
     // The same numbers name a shape with two now: its card is made for it, and no third number is read.
     EXPECT(cardOf(Rect{.width = 40_cm, .height = 20_cm}) == "Rectangle", "two numbers");
     EXPECT(cardOf(Circle{.radius = 10_cm}) == "Circle", "and another two, called by their own name");
