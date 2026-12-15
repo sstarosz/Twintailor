@@ -294,7 +294,7 @@ KeptPlace fromTheNearerEnd(const Document& doc, const Result& before, PanelId pa
 } // namespace
 
 std::expected<AddPanel::Done, std::string> AddPanel::apply(Document& doc, const Result&) const {
-    const char* kind = std::holds_alternative<Rect>(shape) ? "panel" : std::holds_alternative<Circle>(shape) ? "circle" : "skirt";
+    const char* kind = std::holds_alternative<Rect>(shape) ? "panel" : std::holds_alternative<Circle>(shape) ? "circle" : "ring";
     const PanelId panel = doc.add(Panel{.name = name.empty() ? numberedName(doc, kind) : name, .at = at});
     const OpId first = std::visit([&](const auto& starting) { return OpId(doc.add(panel, starting)); }, shape);
     return Done{panel, first};

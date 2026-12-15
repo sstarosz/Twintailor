@@ -138,6 +138,8 @@ void Document::setConstruction(PanelId panel, bool construction) { entry(panel).
 
 void Document::setParticleDistance(PanelId panel, std::optional<double> cm) { entry(panel).panel.particleDistance = cm; }
 
+void Document::setWearOrder(PanelId panel, int order) { entry(panel).panel.wearOrder = order; }
+
 void Document::remove(PanelId panel) {
     if (drop(panels_, panel) == 0) unknown("panel");
     const auto there = [&](const SeamStretch& s) { return s.panel == panel; };

@@ -19,6 +19,7 @@
 #include <QLabel>
 #include <QLayout>
 #include <QLineEdit>
+#include <QMenu>
 #include <QMenuBar>
 #include <QMessageBox>
 #include <QMouseEvent>
@@ -3718,6 +3719,24 @@ TEST_CASE("Delete, Ctrl+C, Ctrl+V and Ctrl+D work in the 3D view on the selected
     EXPECT((w.doc().panels().size() == panels + 2 && w.window.helpLine().contains("Nothing is selected")), "with nothing selected it says so");
 }
 
+TEST_CASE("a wear order typed in the Attribute Editor is given to every selected panel, and one not whole is refused", "[qt]")
+{
+    Table w;
+    const PanelId plain = w.panel("plain");
+    const PanelId driven = w.panel("driven");
+    TableView* table = w.table();
+    click(table, table->toScreen(w.middle(plain)));
+    click(table, table->toScreen(w.middle(driven)), Qt::ControlModifier);
+    REQUIRE(w.window.selectedPanels().size() == 2);
+    auto* editor = w.window.attributes();
+    type(editor->wearOrder(), "1");
+    EXPECT((w.doc().get(plain).wearOrder == 1 && w.doc().get(driven).wearOrder == 1), "typing 1 puts both selected panels over cloth next to the body");
+    type(editor->wearOrder(), "1.5");
+    EXPECT((w.doc().get(driven).wearOrder == 1 && editor->wearOrder()->property("refused").toBool()), "half an order is refused, with the field marked");
+    w.window.shelf()->undo()->trigger();
+    EXPECT((w.doc().get(plain).wearOrder == 0 && w.doc().get(driven).wearOrder == 0), "one undo gives both back");
+}
+
 TEST_CASE("Shift- or Ctrl-click adds a panel to the selection or takes it out; a box selects the panels it touches", "[qt]")
 {
     Table w;
@@ -5806,7 +5825,7 @@ TEST_CASE("a layer of another pattern that has the same number is shown as what 
         REQUIRE(name != nullptr);
         return name->text();
     };
-    EXPECT(cardOf(RingSector{.innerLength = 60_cm, .sweep = 180_deg, .depth = 30_cm}) == "Ring sector", "three numbers");
+    EXPECT(cardOf(RingSector{.innerLength = 60_cm, .sweep = 180_deg, .depth = 30_cm}) == "Ring", "three numbers");
     // The same numbers name a shape with two now: its card is made for it, and no third number is read.
     EXPECT(cardOf(Rect{.width = 40_cm, .height = 20_cm}) == "Rectangle", "two numbers");
     EXPECT(cardOf(Circle{.radius = 10_cm}) == "Circle", "and another two, called by their own name");
@@ -8186,6 +8205,32 @@ TEST_CASE("the Pleats tool pleats the edge clicked; its card on the table sets t
 }
 
 // #100
+TEST_CASE("a card's apply button looks as its other buttons do, and turns amber under the pointer", "[qt]")
+{
+    Window w;
+    Document doc;
+    const PanelId front = doc.add(Panel{.name = "front"});
+    doc.add(front, Rect{.width = 33_cm, .height = 45_cm});
+    w.window.open(std::move(doc), "apply");
+    w.window.tick();
+    TableView* table = w.window.table();
+    w.window.shelf()->action(Tool::Pleats)->trigger();
+    click(table, table->toScreen({16.5, 45}));
+    settle(w);
+    auto* apply = table->pleatsCard()->findChild<QToolButton*>("pleatsApply");
+    REQUIRE(apply != nullptr);
+    const auto fill = [&] {
+        const QImage picture = apply->grab().toImage();
+        return QColor(picture.pixel(QPoint(apply->width() / 2, 4) * picture.devicePixelRatio()));
+    };
+    EXPECT((fill() == theme::panel), "away from the pointer it has the card's colour, as the others");
+    apply->setAttribute(Qt::WA_UnderMouse, true);
+    QHoverEvent over(QEvent::HoverEnter, QPointF(5, 5), apply->mapToGlobal(QPointF(5, 5)), QPointF(-1, -1));
+    QApplication::sendEvent(apply, &over);
+    EXPECT((fill() == theme::chosenFill), "under the pointer it is amber");
+    apply->setAttribute(Qt::WA_UnderMouse, false);
+}
+
 TEST_CASE("the Pleats card sets how every fold is pressed; the Crease tool on one fold of a pleat gives that fold a crease of its own, drawn with its angle", "[qt]")
 {
     Window w;
@@ -9271,6 +9316,18 @@ TEST_CASE("every kind of button is lit under the pointer (#135)", "[qt]")
     EXPECT((pointedAt(tabs, tabs->tabRect(1).center())), "a tab of the shelf");
     Outliner* outliner = w.window.outliner();
     EXPECT((pointedAt(outliner->viewport(), outliner->visualItemRect(outliner->topLevelItem(0)).center())), "a row of the Outliner");
+}
+
+TEST_CASE("the View menu ticks the cloth mesh as it ticks its other choices, and leaves showing the body to the Outliner", "[qt]")
+{
+    Window w;
+    QMenu* view = nullptr;
+    for (QAction* top : w.window.menuBar()->actions())
+        if (top->text() == "View") view = top->menu();
+    REQUIRE(view != nullptr);
+    QAction* mesh = w.window.shelf()->mesh();
+    EXPECT((view->actions().contains(mesh) && mesh->isCheckable() && !mesh->isIconVisibleInMenu()), "the cloth mesh has a tick in the menu, not its icon");
+    EXPECT((std::ranges::none_of(view->actions(), [](const QAction* a) { return a->text() == "Body"; })), "the body is shown or hidden on its row in the Outliner");
 }
 
 TEST_CASE("a layer's whole bar lights and takes a click, as its name does (#135)", "[qt]")

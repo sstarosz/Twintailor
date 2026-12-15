@@ -644,8 +644,17 @@ void Cloth::solve(const std::vector<Hinge>& hinges) {
         const double u3 = dot(p3 - p1, edge) / (along * along), u4 = dot(p4 - p1, edge) / (along * along);
         const std::array<Vec3, 4> push{g3 * (u3 - 1.0) + g4 * (u4 - 1.0), g3 * -u3 + g4 * -u4, g3, g4};
         const std::array<uint32_t, 4> who{hinge.a, hinge.b, hinge.left, hinge.right};
+        // The particles sewn to the side's two go with them, as one: the seam's threads have nothing to draw
+        // back, and the fold turns the cloth round nothing, as the four alone would.
+        const auto together = [&](uint32_t one, uint32_t sewn) {
+            const double light = lightness_[one];
+            if (sewn == none || light <= 0.0) return light;
+            const double other = lightness_[sewn];
+            return other > 0.0 ? light * other / (light + other) : 0.0;
+        };
+        const std::array<double, 4> light{together(hinge.a, hinge.sewnA), together(hinge.b, hinge.sewnB), lightness_[hinge.left], lightness_[hinge.right]};
         double whole = hinge.give;
-        for (std::size_t k = 0; k < 4; ++k) whole += lightness_[who[k]] * dot(push[k], push[k]);
+        for (std::size_t k = 0; k < 4; ++k) whole += light[k] * dot(push[k], push[k]);
         if (whole <= hinge.give || whole < 1e-12) continue;
         double by = -wrong / whole;
         // A crease turns its sides no faster with more sub-steps a step: by no more than mostTurnPerPass in
@@ -653,11 +662,10 @@ void Cloth::solve(const std::vector<Hinge>& hinges) {
         // back by that already; one held all the way, which does not give, is held back here.
         const double turns = std::abs(wrong * ((whole - hinge.give) / whole)), most = mostTurnPerPass * subSteps / substeps_;
         if (turns > most) by *= most / turns;
-        for (std::size_t k = 0; k < 4; ++k) at_[who[k]] = at_[who[k]] + push[k] * (by * lightness_[who[k]]);
-        // The particles sewn to the side's two go with them: the seam's threads have nothing to draw back.
+        for (std::size_t k = 0; k < 4; ++k) at_[who[k]] = at_[who[k]] + push[k] * (by * light[k]);
         if (hinge.sewnA != none) {
-            at_[hinge.sewnA] = at_[hinge.sewnA] + push[0] * (by * lightness_[who[0]]) * (lightness_[hinge.sewnA] > 0.0 ? 1.0 : 0.0);
-            at_[hinge.sewnB] = at_[hinge.sewnB] + push[1] * (by * lightness_[who[1]]) * (lightness_[hinge.sewnB] > 0.0 ? 1.0 : 0.0);
+            at_[hinge.sewnA] = at_[hinge.sewnA] + push[0] * (by * light[0]);
+            at_[hinge.sewnB] = at_[hinge.sewnB] + push[1] * (by * light[1]);
         }
     }
 }

@@ -237,7 +237,6 @@ MainWindow::MainWindow(session::Threading threading, QWidget* parent) : QMainWin
 
 void MainWindow::showBody(bool shown) {
     session_.setBodyPresent(shown);
-    if (bodyAction_) bodyAction_->setChecked(shown);
     outliner_->showBody(bodyNow());
     tick();
 }
@@ -503,7 +502,6 @@ void MainWindow::refresh() {
     if (choice) table_->setFocus();  // so Esc reaches it
     shelf_->undo()->setEnabled(session_.editor().canUndo() || table_->sewing());
     shelf_->redo()->setEnabled(session_.editor().canRedo());
-    if (bodyAction_) bodyAction_->setChecked(session_.bodyPresent());  // as the file that was opened has it
     if (seeThroughAction_) seeThroughAction_->setChecked(session_.bodySeeThrough());
     showUnsaved();
     if (pausedByChange()) say({});  // after a change that had nothing else to say, as undo
@@ -1209,13 +1207,25 @@ void MainWindow::connectParts() {
         // A number pulled past a limit stays at it.
         dragField(phase, session::SetParticleDistance{panel, Expr(std::clamp(value, finestParticleDistance, coarsestParticleDistance))});
     });
-    connect(outliner_, &Outliner::bodyShownChanged, this, &MainWindow::showBody);
-    connect(outliner_, &Outliner::bodySeeThroughChanged, this, &MainWindow::showBodySeeThrough);
-    // The eye or the activation of one of several selected panels does the same to them all.
+    // A wear order, the eye or the activation of one of several selected panels is given to them all.
     const auto withIt = [this](PanelId panel) {
         const std::vector<PanelId> chosen = drafting_.selection.panels();
         return std::ranges::contains(chosen, panel) ? chosen : std::vector<PanelId>{panel};
     };
+    connect(attributes_, &AttributeEditor::wearOrderTyped, this, [this, withIt](PanelId panel, const QString& text) {
+        onceShown([this, panel, text, panels = withIt(panel)] {
+            if (!std::ranges::all_of(panels, [this](PanelId each) { return session_.document().contains(each); })) return;
+            ValueField* field = selected() == panel ? attributes_->wearOrder() : nullptr;  // by now it may show another panel's
+            if (const std::optional<Expr> value = read(text, Unit::None, field)) answer(session_.run(session::SetWearOrder{panels, *value}), field);
+        });
+    });
+    connect(attributes_, &AttributeEditor::wearOrderDragged, this, [this, withIt](PanelId panel, double value, session::DragPhase phase) {
+        if (!session_.document().contains(panel)) return;
+        // A whole number, and one pulled past a limit stays at it.
+        dragField(phase, session::SetWearOrder{withIt(panel), Expr(std::clamp(std::round(value), 0.0, static_cast<double>(outermostWearOrder)))});
+    });
+    connect(outliner_, &Outliner::bodyShownChanged, this, &MainWindow::showBody);
+    connect(outliner_, &Outliner::bodySeeThroughChanged, this, &MainWindow::showBodySeeThrough);
     connect(outliner_, &Outliner::panelShownChanged, this, [this, withIt](PanelId panel, bool shown) {
         for (const PanelId each : withIt(panel)) session_.setPanelShown(each, shown);
         tick();
@@ -1294,11 +1304,6 @@ void MainWindow::buildMenus() {
         space_->frame();
     });
     view->addSeparator();
-    bodyAction_ = view->addAction("Body");
-    bodyAction_->setCheckable(true);
-    bodyAction_->setChecked(session_.bodyPresent());
-    bodyAction_->setToolTip("Hidden, the body is also taken out of the simulation.");
-    connect(bodyAction_, &QAction::triggered, this, &MainWindow::showBody);
     seeThroughAction_ = view->addAction("See-through body");
     seeThroughAction_->setObjectName("seeThroughBody");
     seeThroughAction_->setCheckable(true);
@@ -1338,6 +1343,8 @@ void MainWindow::buildMenus() {
     stitches->setToolTip("Draws the stitch lines of every seam on the table, and the numbers of its stretches, to see the whole picture.\n"
                          "Off, only the seam under the pointer, the selected seams and the one being sewn show theirs.");
     connect(stitches, &QAction::triggered, this, [this](bool on) { table_->setAllStitchesShown(on); });
+    // As every other choice of the menu, with a tick: an icon there would stand where the tick is.
+    shelf_->mesh()->setIconVisibleInMenu(false);
     view->addAction(shelf_->mesh());
     view->addSeparator();
     // For finding what is slow: the frames as this window and this screen have them.
