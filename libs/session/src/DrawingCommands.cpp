@@ -294,7 +294,7 @@ KeptPlace fromTheNearerEnd(const Document& doc, const Result& before, PanelId pa
 } // namespace
 
 std::expected<AddPanel::Done, std::string> AddPanel::apply(Document& doc, const Result&) const {
-    const char* kind = std::holds_alternative<Rect>(shape) ? "panel" : std::holds_alternative<Circle>(shape) ? "circle" : "skirt";
+    const char* kind = std::holds_alternative<Rect>(shape) ? "panel" : std::holds_alternative<Circle>(shape) ? "circle" : "ring";
     const PanelId panel = doc.add(Panel{.name = name.empty() ? numberedName(doc, kind) : name, .at = at});
     const OpId first = std::visit([&](const auto& starting) { return OpId(doc.add(panel, starting)); }, shape);
     return Done{panel, first};
@@ -648,6 +648,41 @@ std::expected<Nothing, std::string> BendLine::apply(Document& doc, const Result&
     return Nothing{};
 }
 
+std::expected<Nothing, std::string> ArcEdge::apply(Document& doc, const Result& before) const {
+    if (!doc.contains(panel) || !before[panel].contains(edge)) return std::unexpected("there is no such edge");
+    const EdgeRef drawn = drawnSide(doc, panel, edge).edge;
+    const std::optional<OpRef<Curve>> arc = arcOf(doc, panel, drawn);
+    // The edge as it is drawn here: a mirror reflects and reverses it, which leaves its bulge as it is.
+    const Pattern& shape = before[panel];
+    const Edge& now = shape.edge(edge);
+    const Vec2 start = shape.vertices[now.start].position, end = shape.vertices[now.end].position;
+    const Vec2 along = end - start;
+    const double chord = length(along);
+    if (chord < 1e-6) return std::unexpected("this edge has no length to bend");
+    const double bulgeNow = now.arc ? chord / 2.0 * std::tan(radians(now.arc->sweep) / 4.0) : 0.0;
+    double wanted = 0.0;
+    if (through) {
+        if (!arc) return std::unexpected("This edge is not bent by an arc layer of this panel: click it with the Curve tool first.");
+        // How far to the right of the edge, which is the way a positive bulge goes, the point is from its middle.
+        const Vec2 left = leftOf(normalized(along)), right{-left.x, -left.y};
+        wanted = tenth(dot(*through - (start + along * 0.5), right));
+    } else {
+        if (arc) return std::unexpected("this edge is curved already: drag the circle in its middle");
+        if (now.cubic) return std::unexpected("this edge is a free curve: shape it with its handles");
+        if (now.arc) return std::unexpected("this edge is round already: change the shape's numbers, or make it a free curve");
+        wanted = std::max(tenth(chord / 6.0 * gently), 0.1);  // to the right, out of the panel: the outline runs counter-clockwise
+    }
+    if (!arc) {
+        doc.add(panel, Curve{.edge = drawn, .bulge = Expr(wanted)});
+        return Nothing{};
+    }
+    const std::optional<double> field = asNumber(doc.get(*arc).bulge);
+    if (!field) return std::unexpected("Locked: this edge's bulge comes from a formula. Change the formula in its layer.");
+    // What a later layer does to the edge (a scale) is left to it: only the difference is made here.
+    doc.set(*arc, &Curve::bulge, Expr(*field + (wanted - bulgeNow)));
+    return Nothing{};
+}
+
 std::expected<CutPanel::Done, std::string> CutPanel::apply(Document& doc, const Result&) const {
     return Done{doc.add(panel, Cut{.along = line, .keep = keep})};
 }
@@ -693,7 +728,8 @@ std::expected<AddPleats::Done, std::string> AddPleats::apply(Document& doc, cons
     const Pattern& shape = before[panel];
     if (!shape.contains(drawn)) return std::unexpected("there is no such edge");
     const double width = shape.length(drawn);
-    const double count = std::max(1.0, std::round(width / 4_cm));
+    // Eight at first, as many as are usually wanted; fewer on an edge too short for eight 4 cm apart.
+    const double count = std::clamp(std::round(width / 4_cm), 1.0, 8.0);
     double depth = std::max(0.5_cm, std::round(width / count) / 2.0);  // half the room, to the nearest half centimetre
     // On a ring the cloth of the pleats takes it further round: no deeper than leaves it open, to the half centimetre below.
     if (const Edge& curved = shape.edge(drawn); curved.arc) {

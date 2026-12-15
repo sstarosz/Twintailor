@@ -87,13 +87,6 @@ std::optional<TableHandle> handleAt(const TableGizmo& gizmo, Vec2 at) {
     return nearest;
 }
 
-Vec2 moveBy(TableHandle handle, Vec2 pressed, Vec2 now) {
-    const Vec2 by = now - pressed;
-    if (handle == TableHandle::AlongX) return {by.x, 0.0};
-    if (handle == TableHandle::AlongY) return {0.0, by.y};
-    return by;
-}
-
 double turnBy(const TableGizmo& gizmo, Vec2 pressed, Vec2 now) {
     const Vec2 from = pressed - gizmo.centre, to = now - gizmo.centre;
     if (length(from) < 1e-12 || length(to) < 1e-12) return 0.0;

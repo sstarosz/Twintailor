@@ -35,7 +35,7 @@ template <class Visit> std::string_view describe(RingSector& op, Visit visit) {
     visit("Inner length", op.innerLength, Limits::moreThan(0.0), Unit::Length);
     visit("Sweep", op.sweep, Limits::moreThanUpTo(0.0, 360.0), Unit::Angle);
     visit("Depth", op.depth, Limits::moreThan(0.0), Unit::Length);
-    return "Ring sector";
+    return "Ring";
 }
 template <class Visit> std::string_view describe(Instance&, Visit) { return "Instance"; }
 template <class Visit> std::string_view describe(Curve& op, Visit visit) {
@@ -91,7 +91,7 @@ template <class Visit> std::string_view describe(SetLineLength& op, Visit visit)
     return "Set line length";
 }
 template <class Visit> std::string_view describe(Pleats& op, Visit visit) {
-    visit("Count", op.count, Limits::between(1.0, 200.0), Unit::None);
+    visit("Count", op.count, Limits::wholeBetween(1.0, 200.0), Unit::None);
     visit("Depth", op.depth, Limits::moreThan(0.0), Unit::Length);
     visit("Hip line down", op.hipDown, Limits::between(0.0, 1000.0), Unit::Length);
     visit("Hip line width", op.hipWidth, Limits::between(0.0, 10000.0), Unit::Length);
@@ -215,13 +215,14 @@ Limits Limits::moreThan(double low) { return {low, false, std::numeric_limits<do
 Limits Limits::moreThanUpTo(double low, double high) { return {low, false, high, true}; }
 Limits Limits::between(double low, double high) { return {low, true, high, true}; }
 Limits Limits::strictlyBetween(double low, double high) { return {low, false, high, false}; }
+Limits Limits::wholeBetween(double low, double high) { return {low, true, high, true, true}; }
 
 bool Limits::allows(double value) const {
     if (std::isnan(value)) return false;
     const double slack = 1e-9;            // so that 360 computed as 359.9999999999 or 360.0000000001 still passes
     if (lowIncluded ? value < low - slack : value <= low) return false;
     if (highIncluded ? value > high + slack : value >= high) return false;
-    return true;
+    return !whole || std::abs(value - std::round(value)) <= slack;
 }
 
 std::string Limits::rule() const {
@@ -229,6 +230,7 @@ std::string Limits::rule() const {
     std::string text;
     if (hasLow) text = std::format("must be {} {:g}", lowIncluded ? "at least" : "greater than", low);
     if (hasHigh) text += std::format("{} {} {:g}", hasLow ? " and" : "must be", highIncluded ? "at most" : "less than", high);
+    if (whole) text = text.empty() ? "must be a whole number" : "must be a whole number, " + text.substr(std::string_view("must be ").size());
     return text;
 }
 

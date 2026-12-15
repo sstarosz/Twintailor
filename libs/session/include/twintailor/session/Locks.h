@@ -4,7 +4,9 @@
 //
 //   if (std::string why = cornerLock(doc, shapes, panel, corner); !why.empty()) say(why);
 //   const std::vector<std::string> locks = cornerLocks(doc, shapes, panel);  // one for each corner drawn
+//   if (std::optional<std::string> why = bulgeLock(doc, panel, edge)) ...  // the edge has a bulge to drag
 
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -28,5 +30,9 @@ std::vector<std::string> cornerLocks(const Document& doc, const Result& shapes, 
 
 // Why a free curve's handle can't be dragged; empty if it can.
 std::string handleLock(const Document& doc, PanelId panel, const EdgeRef& edge, bool endHandle);
+
+// Why the circle in the middle of an edge an arc layer bends can't be dragged; empty if it can. None
+// when no arc layer of this panel bends it, and it has no such circle.
+std::optional<std::string> bulgeLock(const Document& doc, PanelId panel, const EdgeRef& edge);
 
 } // namespace twintailor::session

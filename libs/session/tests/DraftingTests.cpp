@@ -715,15 +715,20 @@ TEST_CASE("two selected edges are sewn when the Sew tool is chosen; one is curve
     EXPECT((done.refused && drafting.selection.edges.size() == 2), "refused, they stay selected");
     session.undo();
 
-    act = choose({right}, Tool::Curve);
+    act = choose({right}, Tool::FreeCurve);
     REQUIRE(act.has_value());
     done = drafting.handle(session, *act);
-    EXPECT(count<Bezier>(session.document(), row.a) == 1, "curved");
+    EXPECT(count<Bezier>(session.document(), row.a) == 1, "Free curve makes it a free curve");
     EXPECT((drafting.mode() == SelectionMode::Panel && drafting.tool == Tool::Select && drafting.selection.panel == row.a),
            "in the panel mode, where its handles are dragged");
     EXPECT(done.notice.contains("handles"), "and it says so");
-    done = drafting.handle(session, *choose({right}, Tool::Curve));
+    done = drafting.handle(session, *choose({right}, Tool::FreeCurve));
     EXPECT((count<Bezier>(session.document(), row.a) == 1 && drafting.mode() == SelectionMode::Panel), "a free curve already is only shown with its handles");
+    session.undo();
+
+    done = drafting.handle(session, *choose({right}, Tool::Curve));
+    EXPECT((count<Curve>(session.document(), row.a) == 1 && count<Bezier>(session.document(), row.a) == 0), "Curve bends it into an arc");
+    EXPECT((drafting.mode() == SelectionMode::Panel && done.notice.contains("circle")), "in the panel mode, where the circle in its middle is dragged, and it says so");
     session.undo();
 
     act = choose({{row.a, a.top()}}, Tool::Length);
@@ -881,13 +886,46 @@ TEST_CASE("bending a mirrored edge bends its original; a line may not cross the 
     Half half;
     Session session(half.doc, Threading::OneStepPerAdvance);
     Drafting drafting;
-    drafting.tool = Tool::Curve;
-    drafting.handle(session, BendEdge{half.panel, half.fold.image(half.rect.right())});
+    drafting.tool = Tool::FreeCurve;
+    drafting.handle(session, BendEdge{half.panel, half.fold.image(half.rect.right()), true});
     EXPECT((drafting.tool == Tool::Select && count<Bezier>(session.document(), half.panel) == 1 && last<Bezier>(session.document(), half.panel).edge == half.rect.right()), "the original edge is made a curve");
     EXPECT((session.editor().shapes()[half.panel].edge(half.fold.image(half.rect.right())).cubic.has_value()), "so both sides are curves");
 
     const Outcome across = drafting.handle(session, DrawLine{half.panel, OutlinePoint{half.rect.bottom(), 0.5, {}}, OutlinePoint{half.fold.image(half.rect.bottom()), 0.5, {}}});
     EXPECT((across.refused && !across.notice.empty() && count<LineBetween>(session.document(), half.panel) == 0), "a line from one half to the other is refused, with why");
+}
+
+TEST_CASE("Curve bends an edge into an arc, outwards; the circle in its middle drags it through the pointer, one undo step; on a mirrored edge the original bends")
+{
+    Half half;
+    Session session(half.doc, Threading::OneStepPerAdvance);
+    Drafting drafting;
+    drafting.tool = Tool::Curve;
+    const EdgeRef image = half.fold.image(half.rect.right());
+    drafting.handle(session, BendEdge{half.panel, image});
+    REQUIRE(count<Curve>(session.document(), half.panel) == 1);
+    const OpRef<Curve> arc(session.document().operations(half.panel).back());
+    const Pattern& bent = session.editor().shapes()[half.panel];
+    EXPECT((session.document().get(arc).edge == half.rect.right() && bent.edge(image).arc && bent.edge(half.rect.right()).arc), "the original edge is bent, and its image follows");
+    EXPECT((*asNumber(session.document().get(arc).bulge) > 0.0 && !encloses(bent, midpoint(bent, bent.edge(half.rect.right())))), "outwards, by a gentle bulge");
+
+    // The circle in the middle of the image dragged 2 cm further out: the image's own outward is away from the fold.
+    const Pattern& now = session.editor().shapes()[half.panel];
+    const Vec2 middle = midpoint(now, now.edge(image));
+    const Vec2 start = now.vertices[now.edge(image).start].position, end = now.vertices[now.edge(image).end].position;
+    const Vec2 out = normalized(Vec2{(end - start).y, -(end - start).x});  // right of the edge: out of the panel
+    const double was = *asNumber(session.document().get(arc).bulge);
+    const std::uint64_t steps = session.editor().step();
+    drafting.handle(session, MoveEdgeBend{half.panel, image, middle, DragPhase::Begin});
+    drafting.handle(session, MoveEdgeBend{half.panel, image, middle + out * 2.0, DragPhase::End});
+    EXPECT_NEAR((*asNumber(session.document().get(arc).bulge)), (was + 2.0), "2 cm further out bulges 2 cm more");
+    EXPECT((session.editor().step() == steps + 1), "one undo step");
+
+    // A bulge a formula gives is locked.
+    REQUIRE(tests::change(session, [&](Document& d) { d.set(arc, &Curve::bulge, Expr(d.add(Parameter{.name = "rise", .value = 3_cm}))); }).has_value());
+    const Outcome locked = drafting.handle(session, MoveEdgeBend{half.panel, image, middle, DragPhase::Begin});
+    drafting.handle(session, MoveEdgeBend{half.panel, image, middle + out * 2.0, DragPhase::End});
+    EXPECT((locked.notice.contains("formula") && !asNumber(session.document().get(arc).bulge)), "a bulge a formula gives stays, and says why");
 }
 
 TEST_CASE("bending an arc follows it; a whole circle has no ends to bend between")
@@ -900,12 +938,14 @@ TEST_CASE("bending an arc follows it; a whole circle has no ends to bend between
     Session session(doc, Threading::OneStepPerAdvance);
     Drafting drafting;
     const double arcBefore = session.editor().shapes()[slice].length(quarter.arc());
-    drafting.handle(session, BendEdge{slice, quarter.arc()});
+    const Outcome round = drafting.handle(session, BendEdge{slice, quarter.arc()});
+    EXPECT((round.refused && round.notice.contains("round already") && count<Curve>(session.document(), slice) == 0), "Curve leaves an arc as it is, and says why");
+    drafting.handle(session, BendEdge{slice, quarter.arc(), true});
     const Pattern& bent = session.editor().shapes()[slice];
     EXPECT((count<Bezier>(session.document(), slice) == 1 && bent.edge(quarter.arc()).cubic.has_value()), "an arc becomes a free curve");
     EXPECT((std::abs(bent.length(quarter.arc()) - arcBefore) < 0.02 * arcBefore), "that follows the arc it replaced");
 
-    const Outcome refused = drafting.handle(session, BendEdge{whole, circle.arc()});
+    const Outcome refused = drafting.handle(session, BendEdge{whole, circle.arc(), true});
     EXPECT((!refused.notice.empty() && count<Bezier>(session.document(), whole) == 0), "a whole circle is left as it is, and says why");
     drag(drafting, session, MoveCorner{whole, circle.start(), {}, DragPhase::Begin}, 3.0, 0.0);
     EXPECT((count<AdjustPoint>(session.document(), whole) == 0 && session.editor().shapes().ok()), "its only point stays put");
@@ -1064,7 +1104,7 @@ TEST_CASE("with the Measure along tool two clicks measure the way along the skin
     click(first);
     drafting.use(Tool::Measure);
     EXPECT(drafting.spotsSoFar().empty(), "another tool drops the spots clicked");
-    static_assert(measuring(Tool::Measure) && measuring(Tool::MeasureAlong) && !measuring(Tool::Pull));
+    static_assert(measuring(Tool::Measure) && measuring(Tool::MeasureAlong) && !measuring(Tool::Select));
     static_assert(clothDrag(Tool::MeasureAlong, true, true, true) == ClothDrag::Nothing);
 }
 
@@ -1641,7 +1681,7 @@ TEST_CASE("a handle dragged under a later Scale follows the pointer")
     const OpRef<Rect> rect = doc.add(box, Rect{.width = 20_cm, .height = 10_cm});
     Session session(doc, Threading::OneStepPerAdvance);
     Drafting drafting;
-    drafting.handle(session, BendEdge{box, rect.bottom()});
+    drafting.handle(session, BendEdge{box, rect.bottom(), true});
     const OpRef<Bezier> curve = *curveOf(session.document(), box, rect.bottom());
     const double before = *asNumber(session.document().get(curve).startHandle.x);
     EXPECT((tests::change(session, [&](Document& d) { d.add(box, Scale{.x = 2.0, .y = 1.0}); }).has_value()), "a Scale after the curve");

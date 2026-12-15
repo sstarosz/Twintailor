@@ -246,6 +246,12 @@ length. With no edge selected, Measure is the tape for the body (above).
   left, cuts short one that crosses it, and drops one that is outside; a split
   gives each piece its lines. Cut and Split are offered only the lines that go from
   one side to another.
+- **Curved edges**: the Curve tool (V) bends an edge into an arc with a click: a little,
+  outwards, with a small circle in its middle and how far it bulges written beside it. Drag
+  that circle with Select to shape the arc (its layer, Curve, has the same number, **Bulge**,
+  which can be a formula; then the circle is locked). On a symmetric panel the other half
+  follows. The Free curve tool (Shift+V) makes an edge a free curve instead, with two
+  handles to drag; an edge that is round already (a circle's) can only be made a free curve.
 - **Curved lines**: the Curve tool (V) takes a line too. A click bends it a little and
   shows a small circle in its middle; drag that circle with Select to shape the arc
   (the line's layer has the same number, **Bulge**, which can be a formula). A cut along
@@ -260,7 +266,7 @@ length. With no edge selected, Measure is the tape for the body (above).
   middle, right fixed) say which end stays, as for an edge. Every line shows its length. A line with
   an end inside the panel has nothing to move.
 - **Pleats**: the Pleats tool (Draft tab) takes a straight edge, as a skirt's top, or the inner edge of a ring. A click
-  spreads pleats evenly along it, about one every 4 cm, and a card by the edge sets them: how many,
+  spreads eight pleats evenly along it (fewer on an edge under 32 cm, about one every 4 cm), and a card by the edge sets them: how many,
   how deep (each pleat hides twice its depth of cloth), and which way they turn, an arrow for knife
   pleats laid each way along the edge, Box, or Inverted. A box pleat is two knife pleats laid away from
   each other: a box twice the depth wide stands in front, sewn to the band, and the cloth between two boxes
@@ -404,7 +410,7 @@ length. With no edge selected, Measure is the tape for the body (above).
   formula). Right-click a field that holds a formula and choose **Formula to
   number** to leave the number it comes to now; **Formulas to numbers** on the shelf
   does that to every field of the selected panel. A number pulled sideways in a layer
-  or on a seam's card stops at its limit.
+  or on a card on the table stops at its limit, and a count (of pleats) moves in whole numbers.
 - **Timeline**: every step of a panel can be changed, switched off, or looked
   back at. A layer switched off or on stays where it is on screen, to compare
   by clicking its eye again and again.
@@ -584,9 +590,8 @@ length. With no edge selected, Measure is the tape for the body (above).
 - **Dragging cloth in 3D**: while the cloth plays, a drag pulls it by the
   particle under the mouse, whatever the tool. Each pull is an undo step:
   Ctrl+Z puts the cloth back as it was before it. Paused, it stands still: with
-  Move (W) a drag on the selected panel moves it in space, drape and all, with
-  Select (Q) a drag does nothing, and the Pull tool (H) pulls the cloth, which
-  runs while it is held. The help line says which happens. Escape while the
+  Move (W) a drag on the selected panel moves it in space, drape and all, and
+  with Select (Q) a drag pulls the cloth, which runs while it is held. The help line says which happens. Escape while the
   cloth is held takes the pull back. The cloth under the hand passes through
   other cloth while you hold it: where a piece lies on the wrong side of
   another, or sticks through it, take hold of it there, lead it to the right
@@ -632,6 +637,8 @@ length. With no edge selected, Measure is the tape for the body (above).
   so a part of a garment simulated and then deactivated stays as it was.
   With several panels selected, the eye or the button of one of them does the
   same to them all: select a jacket's panels and hide them with one click.
+  H does it from the keyboard: it hides the selected panels in 3D, and when
+  all of them are hidden, shows them again.
 - **See-through body**: View > See-through body, or the button beside the eye
   on the body's row in the Outliner, draws the body as one sheet of dark glass.
   Cloth that has gone into the body, or is behind it, shows through, and can be
@@ -678,8 +685,8 @@ length. With no edge selected, Measure is the tape for the body (above).
   and seams, and the camera then turns about them. With nothing selected, and
   with View > Frame everything, the whole pattern or garment is framed.
 - **Gizmos as in Maya**, in the 3D view and on the table alike: Q selects
-  only, W moves (an arrow per axis, a square per plane, the middle across
-  the view), E turns (a ring per axis, one about the line of sight, and
+  only, W moves (in 3D an arrow per axis, a square per plane, the middle across
+  the view; on the table no gizmo: the panel itself is dragged), E turns (a ring per axis, one about the line of sight, and
   between them a ball that turns it freely, as Maya's trackball; on the
   table one ring), R scales along the panel's own x and y, or evenly by
   the square between them or the middle; its z is grey, since a panel has no
@@ -729,7 +736,7 @@ length. With no edge selected, Measure is the tape for the body (above).
 - **Selected edges** are thick and amber on the table, on one panel or on
   several. With two selected, the Sew tool's key (S) sews them as pieces lying
   side by side meet; if the wrong ends meet, twist the seam on its card. With
-  one selected, V curves it and shows its handles, M mirrors the panel across
+  one selected, V bends it and shows the circle in its middle, M mirrors the panel across
   it (a straight edge), and the Length tool on the shelf opens its length to
   type. Delete does not remove an edge.
 - **Selected seams** are wider on the table, their second side green, with amber dashed lines and rings, and amber in 3D; their rows are marked in
@@ -752,7 +759,7 @@ length. With no edge selected, Measure is the tape for the body (above).
 - **Selecting several panels**: Shift- or Ctrl-click adds a panel to the
   selection or, on a selected one, takes it out; a box dragged on empty table
   selects the panels it touches (Shift or Ctrl adds them to the ones
-  selected). Dragging one of the selected panels, or their move gizmo, moves
+  selected). Dragging one of the selected panels moves
   them all, and the rotate gizmo turns them all about the middle of the group;
   each is one undo step. A click on one of them selects it alone. The last one
   added is the one the docks show; the others are drawn as selected, and the
@@ -767,8 +774,7 @@ length. With no edge selected, Measure is the tape for the body (above).
   takes it out); a click on empty table, or a box over nothing, chooses nothing.
   The corner mode, above, takes the corners of any panels.
 - **Along one axis**: Shift held while a corner (or the selected corners), a
-  curve handle, or a panel (or the selected panels, by the panel or by the
-  middle of the move gizmo) is dragged keeps it on the table's x or y,
+  curve handle, or a panel (or the selected panels) is dragged keeps it on the table's x or y,
   whichever the pointer moved furthest along first; a dashed line in that
   axis's colour shows it, and the numbers beside the pointer end in "x only"
   or "y only". The other coordinate does not change at all. With Ctrl as well,
@@ -846,7 +852,9 @@ length. With no edge selected, Measure is the tape for the body (above).
 
 - **The window** is laid out as Maya is: a row of actions under the menu
   (new, open, save, undo, redo, play and pause, reset, cloth mesh), a shelf of tools to make
-  things (Draft, Sew, Simulate), a toolbox at the left edge (Select, Move,
+  things (Draft, Sew, Simulate; Draft in groups: shapes, what changes an edge
+  or a line, the folds, what repeats a whole panel, measuring the body, and
+  the panel's formulas and place), a toolbox at the left edge (Select, Move,
   Rotate, Scale, the selection modes, and the view layouts), the 3D
   view and the table side by side (or stacked, or either one alone), and dockable panels
   that fold and stack as tabs (tabs on top): the Outliner (which also shows
