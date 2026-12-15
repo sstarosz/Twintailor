@@ -234,9 +234,12 @@ Document tshirt() {
 }
 
 // Trousers: a front and a back for the right leg, each a rectangle shaped by
-// adding points, a crotch point on the inside edge moved out into the crotch
-// and a hip point on the side, with the waist and the hem given lengths of
-// their own (Set length), which a rectangle's width cannot say; a wider waist
+// adding points, a crotch point on the inside edge moved out into the crotch,
+// a seat point above it at the hip line, where the crotch curve begins, and a
+// hip point on the side, with the waist and the hem given lengths of their own
+// (Set length), which a rectangle's width cannot say. The centre is straight
+// from the waist down to the seat point, so that round the hips the cloth is
+// as wide as the hips and the ease, and no wider. A wider waist
 // moves only the side, the hips, the crotch and the hem stay. The left leg is
 // a mirrored instance of both, sewn as they are; the centre seams, each panel
 // to its mirror image, are sewn by hand. Right and left are the wearer's: the
@@ -251,18 +254,21 @@ void addTrousers(Document& doc) {
     const Param frontCrotch = doc.add(Parameter{.name = "front_crotch", .value = 5_cm});
     const Param backCrotch  = doc.add(Parameter{.name = "back_crotch", .value = 12_cm});
     const Expr quarter = (hips + ease) / 4;
-    const Expr hipDepth = 18_cm;  // from the waist down to the hips
+    const Expr hipDepth = 20_cm;  // from the waist down to the hips
 
     struct Leg {
         PanelId panel;
-        EdgeRef upperSide, lowerSide, inseam, rise;  // the side above and below the hip point
+        EdgeRef upperSide, lowerSide, inseam, rise, centre;  // the side above and below the hip point; the crotch curve and the centre above it
     };
-    // The side is rounded over the hips: two arcs that meet at the hip point in
-    // one line, so the outline has no corner there.
-    const auto round = [&](PanelId panel, const EdgeRef& upperSide, const EdgeRef& lowerSide) {
-        doc.add(panel, Curve{.edge = upperSide, .bulge = 1.6_cm});
-        doc.add(panel, Curve{.edge = lowerSide, .bulge = 0.4_cm});
-    };
+    // The side above the hips is a free curve: it leaves the hip point in one
+    // line with the straight side below, so the outline has no corner there,
+    // and heads for the waist from a third of the way up. An arc that met the
+    // side below in one line would bow out twice as far, and stand off the body
+    // as a bag over each hip. A wider waist brings the side in less.
+    const Expr comesIn = quarter - waist / 4;          // how far the side comes in from the hips to the waist
+    const Expr legNarrows = (quarter - ankle / 2) / 2;  // and from the hips to the hem
+    const Expr up = hipDepth / 4;                       // the handle at the hips
+    const Expr outward = legNarrows / (length - hipDepth) * up;
     // Seen from outside, the front has the side on its left and the inside of
     // the leg on its right, and the back the other way round. A rectangle's
     // right edge runs from the hem up, its left edge from the waist down.
@@ -270,26 +276,28 @@ void addTrousers(Document& doc) {
         const PanelId panel = doc.add(Panel{.name = "right front"});
         const OpRef<Rect> body = doc.add(panel, Rect{.width = quarter, .height = length});
         const OpRef<AddPoint> crotch = doc.add(panel, AddPoint{.at = {body.right(), (length - rise) / length}});
+        const OpRef<AddPoint> seat = doc.add(panel, AddPoint{.at = {crotch.after(body.right()), (rise - hipDepth) / rise}});
         const OpRef<AddPoint> hip = doc.add(panel, AddPoint{.at = {body.left(), hipDepth / length}});
         doc.add(panel, AdjustPoint{.corner = crotch.corner(), .dx = frontCrotch, .dy = 0_cm});
-        doc.add(panel, Curve{.edge = crotch.after(body.right()), .bulge = -2_cm});                                   // the crotch curve
+        doc.add(panel, Curve{.edge = crotch.after(body.right()), .bulge = -1.2_cm});  // the crotch curve
         doc.add(panel, SetLength{.edge = body.top(), .length = waist / 4, .keeping = SetLength::Keeping::Start});  // the centre front stays
         doc.add(panel, SetLength{.edge = body.bottom(), .length = ankle / 2});
-        round(panel, body.left(), hip.after(body.left()));
-        return Leg{.panel = panel, .upperSide = body.left(), .lowerSide = hip.after(body.left()), .inseam = body.right(), .rise = crotch.after(body.right())};
+        doc.add(panel, Bezier{.edge = body.left(), .startHandle = {comesIn / -3, hipDepth / -3}, .endHandle = {outward * -1, up}});
+        return Leg{.panel = panel, .upperSide = body.left(), .lowerSide = hip.after(body.left()), .inseam = body.right(), .rise = crotch.after(body.right()), .centre = seat.after(crotch.after(body.right()))};
     }();
     const Leg back = [&] {
         const PanelId panel = doc.add(Panel{.name = "right back"});
         const OpRef<Rect> body = doc.add(panel, Rect{.width = quarter, .height = length});
         const OpRef<AddPoint> crotch = doc.add(panel, AddPoint{.at = {body.left(), rise / length}});
+        const OpRef<AddPoint> seat = doc.add(panel, AddPoint{.at = {body.left(), hipDepth / rise}});
         const OpRef<AddPoint> hip = doc.add(panel, AddPoint{.at = {body.right(), (length - hipDepth) / length}});
         // A little lower than the front's, as patterns have it: the two inseams are then about as long.
         doc.add(panel, AdjustPoint{.corner = crotch.corner(), .dx = -backCrotch, .dy = -1.2_cm});
-        doc.add(panel, Curve{.edge = body.left(), .bulge = -2_cm});
+        doc.add(panel, Curve{.edge = seat.after(body.left()), .bulge = -2_cm});  // the crotch curve
         doc.add(panel, SetLength{.edge = body.top(), .length = waist / 4, .keeping = SetLength::Keeping::End});  // the centre back stays
         doc.add(panel, SetLength{.edge = body.bottom(), .length = ankle / 2});
-        round(panel, hip.after(body.right()), body.right());
-        return Leg{.panel = panel, .upperSide = hip.after(body.right()), .lowerSide = body.right(), .inseam = crotch.after(body.left()), .rise = body.left()};
+        doc.add(panel, Bezier{.edge = hip.after(body.right()), .startHandle = {outward, up}, .endHandle = {comesIn / 3, hipDepth / -3}});
+        return Leg{.panel = panel, .upperSide = hip.after(body.right()), .lowerSide = body.right(), .inseam = crotch.after(body.left()), .rise = seat.after(body.left()), .centre = body.left()};
     }();
     const auto sew = [&](PanelId a, const EdgeRef& edgeA, PanelId b, const EdgeRef& edgeB) { doc.add(Seam::between({a, edgeA}, {b, edgeB})); };
     sew(front.panel, front.upperSide, back.panel, back.upperSide);
@@ -302,8 +310,10 @@ void addTrousers(Document& doc) {
     doc.add(leftBack, Instance{.source = back.panel, .mirrored = true});
     doc.sewAsSource(leftFront);
     doc.sewAsSource(leftBack);
-    sew(front.panel, front.rise, leftFront, front.rise);  // the centre front
-    sew(back.panel, back.rise, leftBack, back.rise);      // the centre back
+    sew(front.panel, front.rise, leftFront, front.rise);      // the crotch, in front
+    sew(front.panel, front.centre, leftFront, front.centre);  // the centre front
+    sew(back.panel, back.rise, leftBack, back.rise);          // the crotch, behind
+    sew(back.panel, back.centre, leftBack, back.centre);      // the centre back
 
     // Each panel bent half round its leg, the fronts before the body and the
     // backs behind it, inside the arms, which hang beside the hips. The hem

@@ -335,16 +335,14 @@ TEST_CASE("the fitted shirt sample is taken in to the waist by its side seams an
     EXPECT((allSewn(shapes) && sidesApart(shapes) < 0.5), "and the sides match still");
 }
 
-// How far the outline turns where one arc ends and the next begins, in degrees.
+// How far the outline turns where one edge ends and the next begins, in degrees: the
+// heading of the first's last piece against that of the second's first, each in pieces
+// no further than 0.01 mm from the true curve.
 static double turnAt(const Pattern& pattern, const EdgeRef& before, const EdgeRef& after)
 {
-    const auto heading = [&](const Edge& edge, std::uint32_t at) {
-        const Vec2 point = pattern.vertices[at].position;
-        const double x = point.x - edge.arc->center.x, y = point.y - edge.arc->center.y;
-        return edge.arc->sweep > 0 ? std::atan2(x, -y) : std::atan2(-x, y);
-    };
-    const Edge &first = pattern.edge(before), &second = pattern.edge(after);
-    const double turn = heading(second, second.start) - heading(first, first.end);
+    const std::vector<Vec2> first = edgePoints(pattern, pattern.edge(before), 0.001_cm), second = edgePoints(pattern, pattern.edge(after), 0.001_cm);
+    const auto heading = [](Vec2 from, Vec2 to) { return std::atan2(to.y - from.y, to.x - from.x); };
+    const double turn = heading(second[0], second[1]) - heading(first[first.size() - 2], first.back());
     return std::abs(std::remainder(turn, 2.0 * std::numbers::pi)) * 180.0 / std::numbers::pi;
 }
 
@@ -354,10 +352,11 @@ TEST_CASE("the trousers sample: a front and a back for each leg, the waist and t
     const std::vector<PanelId> panels = doc.panels();
     REQUIRE(panels.size() == 4);
     const PanelId front = panels[0], back = panels[1], leftFront = panels[2];
-    // The front's layers: its rectangle, the crotch point, the hip point; the back's the same.
+    // The front's layers: its rectangle, the crotch point, the seat point where the crotch curve
+    // begins, the hip point; the back's the same.
     const OpRef<Rect> frontBody = layer<Rect>(doc, front, 0), backBody = layer<Rect>(doc, back, 0);
-    const OpRef<AddPoint> frontCrotch = layer<AddPoint>(doc, front, 1), frontHip = layer<AddPoint>(doc, front, 2);
-    const OpRef<AddPoint> backCrotch = layer<AddPoint>(doc, back, 1), backHip = layer<AddPoint>(doc, back, 2);
+    const OpRef<AddPoint> frontCrotch = layer<AddPoint>(doc, front, 1), frontSeat = layer<AddPoint>(doc, front, 2), frontHip = layer<AddPoint>(doc, front, 3);
+    const OpRef<AddPoint> backCrotch = layer<AddPoint>(doc, back, 1), backSeat = layer<AddPoint>(doc, back, 2), backHip = layer<AddPoint>(doc, back, 3);
     // The front has the side on its left and the inside of the leg on its right; the back the other way round.
     const EdgeRef frontUpperSide = frontBody.left(), frontLowerSide = frontHip.after(frontBody.left());
     const EdgeRef backUpperSide = backHip.after(backBody.right()), backLowerSide = backBody.right();
@@ -376,14 +375,18 @@ TEST_CASE("the trousers sample: a front and a back for each leg, the waist and t
     EXPECT_NEAR(f->position(frontCrotch.corner()).y, 64.0, "rise below the waist");
     EXPECT_NEAR(b->position(backCrotch.corner()).x, -12.0, "the back's back_crotch out");
     EXPECT_NEAR(b->position(backCrotch.corner()).y, 62.8, "and a little lower");
-    EXPECT_NEAR(f->position(frontHip.corner()).y, 74.0, "the hip line is 18 cm below the waist");
-    EXPECT((f->length(frontUpperSide) > std::hypot(6.0, 18.0) + 0.1), "the side above the hips is rounded");
+    EXPECT_NEAR(f->position(frontHip.corner()).y, 72.0, "the hip line is 20 cm below the waist");
+    EXPECT_NEAR(f->position(frontSeat.corner()).x, 25.0, "the centre front is straight down to the hip line, where the crotch curve begins");
+    EXPECT_NEAR(f->position(frontSeat.corner()).y, 72.0, "at the height of the hip point");
+    EXPECT_NEAR(b->position(backSeat.corner()).x, 0.0, "the centre back too");
+    EXPECT_NEAR(b->position(backSeat.corner()).y, 72.0, "at the same height");
+    EXPECT((f->length(frontUpperSide) > std::hypot(6.0, 20.0) + 0.05), "the side above the hips is rounded");
     EXPECT((turnAt(*f, frontUpperSide, frontLowerSide) < 1.5), "with no corner at the hips: under 1.5 degrees");
     EXPECT_NEAR(f->length(frontUpperSide), b->length(backUpperSide), "the sides above the hips match");
     EXPECT_NEAR(f->length(frontLowerSide), b->length(backLowerSide), "the sides below the hips match");
     EXPECT((std::abs(f->length(frontInseam) - b->length(backInseam)) < 0.05), "the inseams are within 0.5 mm");
     EXPECT((f->edge(frontRise).arc.has_value()), "the crotch curve is an arc");
-    EXPECT((shapes.seams.size() == 8), "eight seams: three on the right leg, the same three copied to the left, and the centre front and back");
+    EXPECT((shapes.seams.size() == 10), "ten seams: three on the right leg, the same three copied to the left, and in front and behind the crotch and the centre above it");
     EXPECT_NEAR(shapes[leftFront].length(frontBody.top()), 19.0, "the left front, a mirrored instance, has the same waist");
     EXPECT((shapes[leftFront].position(frontCrotch.corner()).x < shapes[leftFront].position(frontBody.topLeft()).x),
            "and its crotch on its left");

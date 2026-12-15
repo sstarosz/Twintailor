@@ -231,8 +231,24 @@ void expectTrousersToHang(const Document& doc) {
         for (const uint32_t i : mesh.panels[p].along(top)->points) waist += cloth.positions()[p][i].y, ++waistPoints;
     }
     waist /= static_cast<double>(waistPoints);
-    std::printf("      trousers: widest stitch %.2f cm, nearest to the body %.2f cm, waist at %.1f cm, hem down to %.1f cm, stretch %.1f%%, fastest %.1f cm/s\n",
-                widest, deepest, waist, lowest, 100 * worstStretch(mesh, cloth.positions()), cloth.fastest());
+    // How far the cloth stands off the body at its sides, from the hips up to the waist: at
+    // each height, the particles furthest to the left and to the right within a centimetre of it.
+    double offTheSides = 0.0;
+    for (double height = project::avatarHips; height <= project::avatarWaist - 6.0; height += 2.0) {
+        Vec3 left{1e9, 0, 0}, right{-1e9, 0, 0};
+        for (const std::vector<Vec3>& panel : cloth.positions())
+            for (const Vec3& at : panel) {
+                if (std::abs(at.y - height) >= 1.0) continue;
+                if (at.x < left.x) left = at;
+                if (at.x > right.x) right = at;
+            }
+        if (left.x > right.x) continue;  // no cloth at this height
+        offTheSides = std::max({offTheSides, distanceTo(body, left), distanceTo(body, right)});
+    }
+    std::printf("      trousers: widest stitch %.2f cm, nearest to the body %.2f cm, waist at %.1f cm, hem down to %.1f cm, stretch %.1f%%, fastest %.1f cm/s, "
+                "%.1f cm off the sides of the hips\n",
+                widest, deepest, waist, lowest, 100 * worstStretch(mesh, cloth.positions()), cloth.fastest(), offTheSides);
+    EXPECT((offTheSides < 2.0), "from the hips to the waist the sides lie within 2 cm of the body: no bags over the hips");
     EXPECT((cloth.sound() && !cloth.sewing()), "it is sewn, and every position is a number");
     EXPECT((widest < 0.5), "every stitch is closed, also at the crotch, where four corners are sewn into one point");
     EXPECT((deepest > 0.1), "no particle is inside the body");
@@ -592,12 +608,15 @@ TEST_CASE("the fitted shirt sample sews shut on the avatar, its darts closed, it
 TEST_CASE("trousers with only the right leg arranged, the left made as mirrored instances, hang as well")
 {
     // The sample without its left leg, which is then made as in the window:
-    // nothing of it is placed or sewn by hand but the two centre seams.
+    // nothing of it is placed or sewn by hand but the centre seams, in front
+    // and behind each the crotch curve and the straight centre above it.
     Document right = session::samples()[6].build();
     std::vector<PanelId> legs = right.panels();
     REQUIRE(legs.size() == 4);
     const PanelId front = legs[0], back = legs[1];
-    const EdgeRef frontRise = right.get(right.seams()[right.seams().size() - 2]).a.front().from.edge, backRise = right.get(right.seams().back()).a.front().from.edge;
+    const std::vector<SeamId> seams = right.seams();
+    const auto edgeOfSeam = [&](std::size_t fromLast) { return right.get(seams[seams.size() - fromLast]).a.front().from.edge; };
+    const EdgeRef frontRise = edgeOfSeam(4), frontCentre = edgeOfSeam(3), backRise = edgeOfSeam(2), backCentre = edgeOfSeam(1);
     right.remove(legs[2]);
     right.remove(legs[3]);
     REQUIRE((right.panels().size() == 2 && right.seams().size() == 3));
@@ -609,8 +628,10 @@ TEST_CASE("trousers with only the right leg arranged, the left made as mirrored 
     const std::vector<PanelId> made = drafting.selection.panels();
     REQUIRE(made.size() == 2);
     drafting.handle(table, session::SewEdges{{front, frontRise}, {made[0], frontRise}});
+    drafting.handle(table, session::SewEdges{{front, frontCentre}, {made[0], frontCentre}});
     drafting.handle(table, session::SewEdges{{back, backRise}, {made[1], backRise}});
-    REQUIRE(table.document().seams().size() == 8);
+    drafting.handle(table, session::SewEdges{{back, backCentre}, {made[1], backCentre}});
+    REQUIRE(table.document().seams().size() == 10);
     expectTrousersToHang(table.document());
 }
 
