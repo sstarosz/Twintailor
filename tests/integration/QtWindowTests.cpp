@@ -9291,6 +9291,29 @@ TEST_CASE("every kind of button is lit under the pointer (#135)", "[qt]")
     EXPECT((pointedAt(outliner->viewport(), outliner->visualItemRect(outliner->topLevelItem(0)).center())), "a row of the Outliner");
 }
 
+TEST_CASE("a layer's bar shows the number that says what it is, a size, and none for a point, a dart or a free curve", "[qt]")
+{
+    Window w;
+    Document doc;
+    const PanelId panel = doc.add(Panel{.name = "panel"});
+    const OpRef<Rect> rect = doc.add(panel, Rect{.width = 30_cm, .height = 40_cm});
+    const OpRef<AddPoint> point = doc.add(panel, AddPoint{.at = {rect.top(), 0.5}});
+    const OpRef<Dart> dart = doc.add(panel, Dart{.at = {rect.bottom(), 0.5}});
+    const OpRef<Bezier> curve = doc.add(panel, Bezier{.edge = rect.left(), .startHandle = {-3_cm, 5_cm}, .endHandle = {-3_cm, -5_cm}});
+    w.window.open(std::move(doc), "bars");
+    w.window.select(panel);
+    settle(w);
+    const auto summary = [&](OpId layer) {
+        QWidget* card = w.window.attributes()->findChild<QWidget*>(QString("layer%1").arg(layer.value));
+        REQUIRE(card != nullptr);
+        QLabel* label = card->findChild<QLabel*>("layerSummary");
+        REQUIRE(label != nullptr);
+        return label->text();
+    };
+    EXPECT((summary(rect) == QString::fromStdString("30 × " + formatValue(40.0, Unit::Length))), "a rectangle shows its size");
+    EXPECT((summary(point).isEmpty() && summary(dart).isEmpty() && summary(curve).isEmpty()), "a point, a dart and a free curve show no number");
+}
+
 TEST_CASE("a layer's whole bar lights and takes a click, as its name does (#135)", "[qt]")
 {
     Table w;
