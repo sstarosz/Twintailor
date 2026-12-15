@@ -8186,6 +8186,35 @@ TEST_CASE("the Pleats tool pleats the edge clicked; its card on the table sets t
 }
 
 // #100
+TEST_CASE("a number pulled on a card stops at its limits, and a count of pleats moves in whole numbers", "[qt]")
+{
+    Window w;
+    Document doc;
+    const PanelId front = doc.add(Panel{.name = "front"});
+    doc.add(front, Rect{.width = 33_cm, .height = 45_cm});
+    w.window.open(std::move(doc), "limits");
+    w.window.tick();
+    TableView* table = w.window.table();
+    PleatsCard& card = *table->pleatsCard();
+    w.window.shelf()->action(Tool::Pleats)->trigger();
+    click(table, table->toScreen({16.5, 45}));
+    settle(w);
+    REQUIRE(card.what().has_value());
+
+    dragField(*card.angleField(), 300.0);  // 60 degrees past folded flat
+    settle(w);
+    EXPECT((card.angleField()->text() == QString::fromStdString(formatValue(180.0, Unit::Angle)) && card.problem().isEmpty()), "the fold's angle stops at 180 degrees, with no problem");
+    dragField(*card.holdField(), -2000.0);
+    settle(w);
+    EXPECT((card.holdField()->text() == QString::fromStdString(formatValue(0.0, Unit::Fraction))), "and its hold at nothing");
+
+    const QString before = card.countField()->text();
+    dragField(*card.countField(), 30.0);  // a pleat and a half, at a twentieth of a pleat a pixel
+    settle(w);
+    const QString after = card.countField()->text();
+    EXPECT((after != before && !after.contains('.') && card.problem().isEmpty()), "the count is a whole number of pleats while it is pulled");
+}
+
 TEST_CASE("the Pleats card sets how every fold is pressed; the Crease tool on one fold of a pleat gives that fold a crease of its own, drawn with its angle", "[qt]")
 {
     Window w;

@@ -725,6 +725,7 @@ void AttributeEditor::rebuildLayers(const Document& doc, const Result& shapes) {
                 for (const Field& f : fields(operation)) {
                     grid->addWidget(new QLabel(QString::fromUtf8(f.label), box), line, 0);
                     auto* value = new ValueField(f.unit, box);
+                    value->setLimits(f.limits);
                     value->show(f.value, doc, shapes);
                     const FieldId id = f.id;
                     connect(value, &ValueField::typed, this, [this, op, id](const QString& text) { emit fieldTyped(op, id, text); });

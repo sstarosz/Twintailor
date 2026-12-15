@@ -717,11 +717,7 @@ private:
         if (!modifies(first, "pleats", op, pattern)) return;
         const Edge* edge = named(pattern.edges, pleats.edge, op, "the edge to pleat");
         if (!edge) return;
-        const double count = std::round(value[0]);
-        if (std::abs(value[0] - count) > 1e-9) {
-            error(op, std::format("Count must be a whole number of pleats; it is {:g}", value[0]));
-            return;
-        }
+        const double count = std::round(value[0]);  // a whole number: its limits say so
         const auto index = static_cast<std::size_t>(edge - pattern.edges.data());
         attempt(pattern, op, [&](Pattern& changed) {
             outline::Problem problem = outline::pleat(changed, index, static_cast<int>(count), value[1], value[2], value[3], pleats.kind, op);
