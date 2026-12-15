@@ -1056,7 +1056,7 @@ TEST_CASE("with the Measure along tool two clicks measure the way along the skin
     click(first);
     drafting.use(Tool::Measure);
     EXPECT(drafting.spotsSoFar().empty(), "another tool drops the spots clicked");
-    static_assert(measuring(Tool::Measure) && measuring(Tool::MeasureAlong) && !measuring(Tool::Pull));
+    static_assert(measuring(Tool::Measure) && measuring(Tool::MeasureAlong) && !measuring(Tool::Select));
     static_assert(clothDrag(Tool::MeasureAlong, true, true, true) == ClothDrag::Nothing);
 }
 

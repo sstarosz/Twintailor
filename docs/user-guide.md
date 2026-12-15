@@ -580,9 +580,8 @@ length. With no edge selected, Measure is the tape for the body (above).
 - **Dragging cloth in 3D**: while the cloth plays, a drag pulls it by the
   particle under the mouse, whatever the tool. Each pull is an undo step:
   Ctrl+Z puts the cloth back as it was before it. Paused, it stands still: with
-  Move (W) a drag on the selected panel moves it in space, drape and all, with
-  Select (Q) a drag does nothing, and the Pull tool (H) pulls the cloth, which
-  runs while it is held. The help line says which happens. Escape while the
+  Move (W) a drag on the selected panel moves it in space, drape and all, and
+  with Select (Q) a drag pulls the cloth, which runs while it is held. The help line says which happens. Escape while the
   cloth is held takes the pull back. The cloth under the hand passes through
   other cloth while you hold it: where a piece lies on the wrong side of
   another, or sticks through it, take hold of it there, lead it to the right
@@ -628,6 +627,8 @@ length. With no edge selected, Measure is the tape for the body (above).
   so a part of a garment simulated and then deactivated stays as it was.
   With several panels selected, the eye or the button of one of them does the
   same to them all: select a jacket's panels and hide them with one click.
+  H does it from the keyboard: it hides the selected panels in 3D, and when
+  all of them are hidden, shows them again.
 - **See-through body**: View > See-through body, or the button beside the eye
   on the body's row in the Outliner, draws the body as one sheet of dark glass.
   Cloth that has gone into the body, or is behind it, shows through, and can be

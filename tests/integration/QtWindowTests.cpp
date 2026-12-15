@@ -208,7 +208,7 @@ TEST_CASE("undo, play and reset sit in a row under the menu; the tools and view 
         EXPECT((shelf.toolbox()->actions().contains(shelf.action(tool)) && shownIn(shelf.action(tool)) == 1), std::string(nameOf(tool)) + " is in the toolbox only");
     for (ViewLayout layout : {ViewLayout::SpaceOnly, ViewLayout::TableOnly, ViewLayout::SideBySide, ViewLayout::Stacked})
         EXPECT((shelf.toolbox()->actions().contains(shelf.layout(layout))), "the toolbox chooses how the views share the window");
-    for (int tool = 0; tool <= static_cast<int>(Tool::Pull); ++tool)
+    for (int tool = 0; tool < static_cast<int>(Tool::Measure); ++tool)
         EXPECT((shownIn(shelf.action(static_cast<Tool>(tool))) == 1), std::string(nameOf(static_cast<Tool>(tool))) + " is shown in one place");
 }
 
@@ -1910,7 +1910,7 @@ TEST_CASE("in 3D the selected panel is carried by dragging it; draped cloth is p
     EXPECT((toText(w.doc()) == pattern), "pulling the cloth changes nothing in the document");
 }
 
-TEST_CASE("with the cloth paused a drag in 3D selects or carries; it is pulled while it plays, or with the Pull tool", "[qt]")
+TEST_CASE("with the cloth paused a drag in 3D with Move carries the panel, and with Select pulls the cloth; it is pulled while it plays, whatever the tool", "[qt]")
 {
     Window w;
     SpaceView& space = *w.window.space();
@@ -1922,7 +1922,7 @@ TEST_CASE("with the cloth paused a drag in 3D selects or carries; it is pulled w
     w.window.tick();
     const session::Session& session = w.window.session();
     REQUIRE((session.clothShown() && !session.simulating()));
-    EXPECT((w.window.helpLine().contains("Paused") && w.window.helpLine().contains("(H)")), "pausing says what a drag does now");
+    EXPECT((w.window.helpLine().contains("Paused") && w.window.helpLine().contains("Select (Q) pulls")), "pausing says what a drag does now");
 
     // Real mouse events on the surface the picture is drawn on. Without Vulkan
     // (as in CI) there is no surface: the view is then told what it would pass on.
@@ -1955,16 +1955,8 @@ TEST_CASE("with the cloth paused a drag in 3D selects or carries; it is pulled w
         return most;
     };
 
-    // Select (Q): the drag changes nothing.
     sim::Placement positions = session.cloth().positions;
     double time = session.cloth().time;
-    std::uint64_t version = session.editor().version();
-    drag();
-    EXPECT((!held && !session.simulating() && session.cloth().time == time), "with Select the paused cloth is not held and stays paused");
-    EXPECT((moved(positions) == 0.0 && session.editor().version() == version), "and nothing moved");
-    EXPECT((w.window.selected() == front), "the panel stays selected");
-    EXPECT((w.window.helpLine().contains("paused")), "and the help line says why");
-
     // Move (W): the selected panel is carried, drape and all.
     w.window.shelf()->action(Tool::Move)->trigger();
     w.window.tick();
@@ -1978,14 +1970,14 @@ TEST_CASE("with the cloth paused a drag in 3D selects or carries; it is pulled w
     w.window.tick();
     EXPECT((w.doc().get(front).arrangement == before && moved(positions) < 1e-9), "one undo puts panel and drape back");
 
-    // Pull (H): the paused cloth is pulled, and runs while it is held.
-    w.window.shelf()->action(Tool::Pull)->trigger();
+    // Select (Q): the paused cloth is pulled, and runs while it is held.
+    w.window.shelf()->action(Tool::Select)->trigger();
     w.window.tick();
     const std::string pattern = toText(w.doc());
     const sim::Placement unpulled = session.cloth().positions;
     time = session.cloth().time;
     drag();
-    EXPECT((held && session.cloth().time > time && moved(positions) > 1.0), "with Pull the cloth is held and runs");
+    EXPECT((held && session.cloth().time > time && moved(positions) > 1.0), "with Select the paused cloth is held and runs");
     EXPECT((!session.pulling() && !session.simulating() && toText(w.doc()) == pattern), "let go, it is paused again and the document is as it was");
     const sim::Placement pulled = session.cloth().positions;
     REQUIRE(w.window.shelf()->undo()->isEnabled());
@@ -2030,16 +2022,35 @@ TEST_CASE("with the cloth paused a drag in 3D selects or carries; it is pulled w
     drag();
     EXPECT((w.doc().get(back).arrangement.at.x > backBefore.at.x + 1.0 && !held && session.cloth().time == time), "through a see-through body Move carries the paused panel behind it");
     w.window.shelf()->undo()->trigger();
-    w.window.shelf()->action(Tool::Pull)->trigger();
+    w.window.shelf()->action(Tool::Select)->trigger();
     w.window.tick();
     drag();
-    EXPECT((held && session.cloth().time > time), "and Pull pulls it");
+    EXPECT((held && session.cloth().time > time), "and Select pulls it");
 
     w.window.shelf()->simulate()->setChecked(true);
     w.window.tick();
     w.window.shelf()->reset()->trigger();
     w.window.tick();
     EXPECT((!w.window.helpLine().contains("Playing")), "after Reset the help line no longer says that it plays");
+}
+
+TEST_CASE("H hides the selected panels in 3D, and H again shows them; there is no Pull tool", "[qt]")
+{
+    Table w;
+    w.window.activateWindow();
+    QApplication::processEvents();
+    REQUIRE(w.window.isActiveWindow());
+    const PanelId plain = w.panel("plain");
+    const session::Session& session = w.window.session();
+    w.window.select(plain);
+    w.table()->setFocus();
+    REQUIRE(session.panelShown(plain));
+    QTest::keyClick(w.table(), 'h');
+    EXPECT((!session.panelShown(plain)), "H hides the selected panel in 3D");
+    QTest::keyClick(w.table(), 'h');
+    EXPECT((session.panelShown(plain)), "and H again shows it");
+    for (int tool = 0; tool <= static_cast<int>(Tool::MeasureAlong); ++tool)
+        EXPECT((w.window.shelf()->action(static_cast<Tool>(tool))->shortcut() != QKeySequence(Qt::Key_H)), "no tool takes H");
 }
 
 TEST_CASE("a press on the cloth in 3D gives the spot a blue dot there and on the table, paused or playing, without a pull; it stays until another spot is pressed", "[qt]")
@@ -3171,7 +3182,7 @@ TEST_CASE("Space and the tool keys typed into a field are only typed: the cloth 
     REQUIRE(w.window.isActiveWindow());
     Shelf& shelf = *w.window.shelf();
     QString keys = " ";  // Space, then every tool's key
-    for (int tool = 0; tool <= static_cast<int>(Tool::Pull); ++tool) keys += shelf.action(static_cast<Tool>(tool))->shortcut().toString().toLower();
+    for (int tool = 0; tool < static_cast<int>(Tool::Measure); ++tool) keys += shelf.action(static_cast<Tool>(tool))->shortcut().toString().toLower();
     for (const session::SelectionMode mode : {session::SelectionMode::Corner, session::SelectionMode::Edge, session::SelectionMode::Seam, session::SelectionMode::Panel}) keys += shelf.action(mode)->shortcut().toString();
     REQUIRE((keys.contains('q') && keys.contains('s') && keys.contains('2') && keys.contains('3') && keys.contains('4') && keys.size() > 12));
 
@@ -6040,7 +6051,7 @@ TEST_CASE("Escape in the 3D view while the cloth is pulled takes the pull back",
     w.window.shelf()->simulate()->setChecked(true);
     for (int i = 0; i < 5; ++i) w.window.tick();
     w.window.shelf()->simulate()->setChecked(false);
-    w.window.shelf()->action(Tool::Pull)->trigger();
+    w.window.shelf()->action(Tool::Select)->trigger();
     w.window.tick();
     const session::Session& session = w.window.session();
     const std::uint64_t step = session.editor().step();

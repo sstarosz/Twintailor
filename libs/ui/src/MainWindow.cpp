@@ -727,7 +727,7 @@ void MainWindow::connectParts() {
         // What a drag on the cloth does changes with Play and Pause.
         if (on && session_.bodyProblem()) say(QString::fromStdString(*session_.bodyProblem()), true);
         else if (on) say(session_.bodyReady() ? playingHint : waitingHint);
-        else if (!followed && session_.clothShown()) say("Paused: in 3D, Move (W) moves the selected panel, drape and all; Pull (H) pulls the cloth.");
+        else if (!followed && session_.clothShown()) say("Paused: in 3D, Select (Q) pulls the cloth and Move (W) moves the selected panel, drape and all. H hides the selected panels.");
         else if (helpLine() == playingHint || helpLine() == waitingHint) say({});  // reset, or another garment: no cloth to drag
     });
     connect(shelf_->reset(), &QAction::triggered, this, [this] {
@@ -1305,6 +1305,17 @@ void MainWindow::buildMenus() {
         table_->fit();
         space_->frame();
     });
+    // H, as in Maya: the selected panels go from the 3D view, and come back when all of them were hidden.
+    item(view, "Hide or show the selected panels", QKeySequence(Qt::Key_H), this, [this] {
+        const std::vector<PanelId> panels = selectedPanels();
+        if (panels.empty()) {
+            say("Select a panel first: H hides it in 3D, and H again shows it.");
+            return;
+        }
+        const bool show = std::ranges::none_of(panels, [this](PanelId panel) { return session_.panelShown(panel); });
+        for (const PanelId panel : panels) session_.setPanelShown(panel, show);
+        tick();
+    })->setObjectName("hidePanels");
     view->addSeparator();
     bodyAction_ = view->addAction("Body");
     bodyAction_->setCheckable(true);
