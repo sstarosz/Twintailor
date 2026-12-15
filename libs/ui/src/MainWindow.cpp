@@ -237,7 +237,6 @@ MainWindow::MainWindow(session::Threading threading, QWidget* parent) : QMainWin
 
 void MainWindow::showBody(bool shown) {
     session_.setBodyPresent(shown);
-    if (bodyAction_) bodyAction_->setChecked(shown);
     outliner_->showBody(bodyNow());
     tick();
 }
@@ -503,7 +502,6 @@ void MainWindow::refresh() {
     if (choice) table_->setFocus();  // so Esc reaches it
     shelf_->undo()->setEnabled(session_.editor().canUndo() || table_->sewing());
     shelf_->redo()->setEnabled(session_.editor().canRedo());
-    if (bodyAction_) bodyAction_->setChecked(session_.bodyPresent());  // as the file that was opened has it
     if (seeThroughAction_) seeThroughAction_->setChecked(session_.bodySeeThrough());
     showUnsaved();
     if (pausedByChange()) say({});  // after a change that had nothing else to say, as undo
@@ -1294,11 +1292,6 @@ void MainWindow::buildMenus() {
         space_->frame();
     });
     view->addSeparator();
-    bodyAction_ = view->addAction("Body");
-    bodyAction_->setCheckable(true);
-    bodyAction_->setChecked(session_.bodyPresent());
-    bodyAction_->setToolTip("Hidden, the body is also taken out of the simulation.");
-    connect(bodyAction_, &QAction::triggered, this, &MainWindow::showBody);
     seeThroughAction_ = view->addAction("See-through body");
     seeThroughAction_->setObjectName("seeThroughBody");
     seeThroughAction_->setCheckable(true);
@@ -1338,6 +1331,8 @@ void MainWindow::buildMenus() {
     stitches->setToolTip("Draws the stitch lines of every seam on the table, and the numbers of its stretches, to see the whole picture.\n"
                          "Off, only the seam under the pointer, the selected seams and the one being sewn show theirs.");
     connect(stitches, &QAction::triggered, this, [this](bool on) { table_->setAllStitchesShown(on); });
+    // As every other choice of the menu, with a tick: an icon there would stand where the tick is.
+    shelf_->mesh()->setIconVisibleInMenu(false);
     view->addAction(shelf_->mesh());
     view->addSeparator();
     // For finding what is slow: the frames as this window and this screen have them.
