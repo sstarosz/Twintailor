@@ -69,6 +69,21 @@ TEST_CASE("a panel is made a base for instances, and given a particle distance w
     EXPECT((!editor.run(SetParticleDistance{start.panel, wide}) && editor.document().get(start.panel).particleDistance == 1.5), "a formula is not taken");
 }
 
+// #331
+TEST_CASE("panels are given a wear order together, a whole number within its limits")
+{
+    Box start;
+    const PanelId sleeve = start.doc.add(Panel{.name = "sleeve"});
+    Editor editor(start.doc);
+    REQUIRE(editor.run(SetWearOrder{{start.panel, sleeve}, Expr(1.0)}));
+    EXPECT((editor.document().get(start.panel).wearOrder == 1 && editor.document().get(sleeve).wearOrder == 1), "both are worn over cloth next to the body");
+    for (const double refused : {-1.0, 0.5, 10.0}) {
+        INFO(refused);
+        const auto answer = editor.run(SetWearOrder{{start.panel}, Expr(refused)});
+        EXPECT((!answer && answer.error().find("A whole number from 0") == 0 && editor.document().get(start.panel).wearOrder == 1), "is refused, and says what is taken");
+    }
+}
+
 // #307
 TEST_CASE("the fabric is given a thickness within its limits, and an undo takes it back")
 {

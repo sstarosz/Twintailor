@@ -147,6 +147,28 @@ AttributeEditor::AttributeEditor(QWidget* parent) : QScrollArea(parent) {
                                  {{TableField::X, "x", Unit::Length, 0, 0}, {TableField::Y, "y", Unit::Length, 0, 1}, {TableField::Angle, "Angle", Unit::Angle, 1, 0}},
                                  table_);
 
+    // Which cloth this panel is worn over: a jacket's panels over a shirt's.
+    wornSection_ = new Section("Worn", page_);
+    auto* worn = new QGridLayout(wornSection_->content());
+    worn->setContentsMargins(8, 6, 8, 6);
+    worn->setSpacing(4);
+    worn->addWidget(quietLabel("Order", wornSection_->content()), 0, 0);
+    wearOrder_ = new ValueField(Unit::None, wornSection_->content());
+    wearOrder_->setObjectName("wearOrder");
+    wearOrder_->setToolTip("0 is worn next to the body, 1 over it: give a jacket's panels 1 over a shirt's 0. "
+                           "A panel starts outside the cloth of every lower order. Several panels selected take it together.");
+    wearOrder_->setDragStep(0.05);
+    worn->addWidget(wearOrder_, 0, 1);
+    worn->setColumnStretch(1, 1);
+    connect(wearOrder_, &ValueField::typed, this, [this](const QString& text) {
+        if (panel_) emit wearOrderTyped(*panel_, text);
+    });
+    connect(wearOrder_, &ValueField::dragged, this, [this](double value, session::DragPhase phase) {
+        if (panel_) emit wearOrderDragged(*panel_, value, phase);
+    });
+    wornSection_->setOpen(false);
+    column->addWidget(wornSection_);
+
     // How fine this panel's cloth is. What the mesh came to is shown beneath.
     particlesSection_ = new Section("Particles", page_);
     auto* particles = new QGridLayout(particlesSection_->content());
@@ -297,6 +319,7 @@ void AttributeEditor::show(const Document& doc, const Result& shapes, std::optio
     }
     if (fabric) thickness_->show(Expr(fabric->thickness), doc, shapes);
     if (!panel) {
+        wornSection_->setVisible(false);
         particlesSection_->setVisible(false);
         if (seamsAlone) rebuildSeams(doc, shapes, std::nullopt, seams);
         else {
@@ -314,6 +337,8 @@ void AttributeEditor::show(const Document& doc, const Result& shapes, std::optio
     const std::array table{p.at.x, p.at.y, p.angle};
     for (std::size_t i = 0; i < table_.size(); ++i) table_[i]->show(Expr(table[i]), doc, shapes);
     // A base for instances is not cut from cloth: it has no particles.
+    wornSection_->setVisible(!p.construction);
+    wearOrder_->show(Expr(static_cast<double>(p.wearOrder)), doc, shapes);
     particlesSection_->setVisible(!p.construction);
     distance_->show(Expr(p.particleDistance.value_or(defaultParticleDistance)), doc, shapes);
 
@@ -388,11 +413,21 @@ bool appliedLast(const OpData& op) {
     return mirror && mirror->appliedLast;
 }
 
-// A layer's value at a glance: its first field with its unit, and a rectangle's two.
+// Whether a layer's first number says what the layer is: a shape's size, a length set, how many pleats, how far
+// a crease folds. The first number of a point, a dart, a curve or a line is where or how it starts, which says
+// little without the others.
+bool sizedByItsFirstNumber(const OpData& op) {
+    return std::holds_alternative<Rect>(op) || std::holds_alternative<Circle>(op) || std::holds_alternative<RingSector>(op) ||
+           std::holds_alternative<SetLength>(op) || std::holds_alternative<SetLineLength>(op) || std::holds_alternative<Scale>(op) ||
+           std::holds_alternative<Pleats>(op) || std::holds_alternative<Crease>(op);
+}
+
+// A layer's value at a glance: its first field with its unit, and a rectangle's two; nothing where that
+// number would say little.
 QString summaryOf(const OpData& op, const Result& shapes) {
     if (appliedLast(op)) return "on top";
     const std::vector<Field> all = fields(op);
-    if (all.empty()) return {};
+    if (all.empty() || !sizedByItsFirstNumber(op)) return {};
     const std::optional<double> value = valueOf(all[0].value, shapes);
     if (!value) return "?";
     if (std::holds_alternative<Rect>(op))

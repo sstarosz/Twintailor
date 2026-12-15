@@ -35,7 +35,7 @@ template <class Visit> std::string_view describe(RingSector& op, Visit visit) {
     visit("Inner length", op.innerLength, Limits::moreThan(0.0), Unit::Length);
     visit("Sweep", op.sweep, Limits::moreThanUpTo(0.0, 360.0), Unit::Angle);
     visit("Depth", op.depth, Limits::moreThan(0.0), Unit::Length);
-    return "Ring sector";
+    return "Ring";
 }
 template <class Visit> std::string_view describe(Instance&, Visit) { return "Instance"; }
 template <class Visit> std::string_view describe(Curve& op, Visit visit) {

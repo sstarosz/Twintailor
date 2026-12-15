@@ -455,7 +455,7 @@ private:
     }
 
     void apply(const RingSector&, const std::vector<double>& value, OpId op, bool first, Pattern& pattern) {
-        if (starts(first, "a ring sector", op)) pattern = outline::ringSector(op, value[0], value[1], value[2]);
+        if (starts(first, "a ring", op)) pattern = outline::ringSector(op, value[0], value[1], value[2]);
     }
 
     void apply(const Instance& instance, const std::vector<double>&, OpId op, bool first, Pattern& pattern) {
