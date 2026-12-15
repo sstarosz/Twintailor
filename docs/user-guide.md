@@ -256,7 +256,7 @@ length. With no edge selected, Measure is the tape for the body (above).
   middle, right fixed) say which end stays, as for an edge. Every line shows its length. A line with
   an end inside the panel has nothing to move.
 - **Pleats**: the Pleats tool (Draft tab) takes a straight edge, as a skirt's top, or the inner edge of a ring. A click
-  spreads pleats evenly along it, about one every 4 cm, and a card by the edge sets them: how many,
+  spreads eight pleats evenly along it (fewer on an edge under 32 cm, about one every 4 cm), and a card by the edge sets them: how many,
   how deep (each pleat hides twice its depth of cloth), and which way they turn, an arrow for knife
   pleats laid each way along the edge, Box, or Inverted. A box pleat is two knife pleats laid away from
   each other: a box twice the depth wide stands in front, sewn to the band, and the cloth between two boxes

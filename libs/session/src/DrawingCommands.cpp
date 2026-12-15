@@ -686,7 +686,8 @@ std::expected<AddPleats::Done, std::string> AddPleats::apply(Document& doc, cons
     const Pattern& shape = before[panel];
     if (!shape.contains(drawn)) return std::unexpected("there is no such edge");
     const double width = shape.length(drawn);
-    const double count = std::max(1.0, std::round(width / 4_cm));
+    // Eight at first, as many as are usually wanted; fewer on an edge too short for eight 4 cm apart.
+    const double count = std::clamp(std::round(width / 4_cm), 1.0, 8.0);
     double depth = std::max(0.5_cm, std::round(width / count) / 2.0);  // half the room, to the nearest half centimetre
     // On a ring the cloth of the pleats takes it further round: no deeper than leaves it open, to the half centimetre below.
     if (const Edge& curved = shape.edge(drawn); curved.arc) {
