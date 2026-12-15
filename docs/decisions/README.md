@@ -127,3 +127,4 @@ Write "reason not recorded" rather than guessing one.
 | 0099 | [A fold held less is round](0099-a-fold-held-less-is-round.md) | 13 December 2026 |
 | 0100 | [A seam sewn start to start folds towards its first side's front](0100-a-seam-sewn-start-to-start-folds-towards-its-first-side.md) | 13 December 2026 |
 | 0101 | [A crease alone keeps its two sides apart](0101-a-crease-alone-keeps-its-sides-apart.md) | 14 December 2026 (proposed) |
+| 0102 | [Particles spread evenly, and cloth kept from cloth by triangles](0102-even-particles-and-cloth-kept-from-cloth-by-triangles.md) | 15 December 2026 |

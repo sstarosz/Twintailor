@@ -1929,9 +1929,10 @@ TEST_CASE("with the cloth paused a drag in 3D selects or carries; it is pulled w
     QWidget* surface = space.findChild<QWidget*>("spacePicture");
     REQUIRE((surface != nullptr) == (space.drawing() == SpaceView::Drawing::Picture));
     bool held = false;  // whether the cloth was held at some point of the last drag
+    std::optional<render::PicturePoint> near;  // where the drag starts near: the front panel's middle unless set
     const auto drag = [&] {
         // Off the middle, so that the press is on the cloth and not on a gizmo.
-        const render::PicturePoint middle = frontPanel(w).second;
+        const render::PicturePoint middle = near ? *near : frontPanel(w).second;
         const double scale = space.inPicture({1, 1}).x;
         const QPointF from = onView(space, {middle.x - 30.0 * scale, middle.y + 30.0 * scale});
         held = false;
@@ -2009,7 +2010,10 @@ TEST_CASE("with the cloth paused a drag in 3D selects or carries; it is pulled w
     }
 
     // The back panel, behind the body, with the front one out of the way: reached only through a see-through body.
+    // Pressed higher up, on the chest: lower down, the front's pulls above can have carried the back's hem
+    // round the side, in front of the body, where nothing hides it.
     const PanelId back = w.panel("back");
+    near = render::PicturePoint{frontPanel(w).second.x, frontPanel(w).second.y - 60.0 * space.inPicture({1, 1}).x};
     Outliner& outliner = *w.window.outliner();
     REQUIRE(outliner.panelsShown().front() == front);
     const QTreeWidgetItem* row = outliner.topLevelItem(3)->child(0);

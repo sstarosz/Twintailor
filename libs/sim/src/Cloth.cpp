@@ -1031,6 +1031,9 @@ void Cloth::restOnBody(const DistanceField* field, double nearing, double standi
         if (!bodyInReach && at_[i].y >= standing) continue;  // nothing within reach
         const auto pushOut = [&](Vec3 outward, double depth) {
             at_[i] = at_[i] + outward * depth;
+            // Its room goes with it: held to where it was, it would be pulled back into the body pass after
+            // pass, and cloth stretched over the body would be held there, strained, until it jumped free.
+            if (roomFrom_.size() == at_.size()) roomFrom_[i] = roomFrom_[i] + outward * depth;
             const Vec3 moved = at_[i] - before_[i];
             const Vec3 sideways = moved - outward * dot(moved, outward);
             const double slid = length(sideways);

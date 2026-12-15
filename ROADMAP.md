@@ -287,7 +287,8 @@ Tools that help a pattern fit real body proportions, kept together.
 
 | Step | Size | Issues | Why |
 | --- | --- | --- | --- |
-| Cloth against cloth with triangles, not only particles: begun as the Triangles solver (beta), picked under Simulation; done when it is as good as Particles on every sample and Particles is taken out ([decision 0083](docs/decisions/0083-a-second-solver-beside-the-first.md)) | L | | Thin layers, no slipping through |
+| Cloth against cloth with triangles, not only particles: Triangles is the program's solver, on particles spread evenly ([decision 0102](docs/decisions/0102-even-particles-and-cloth-kept-from-cloth-by-triangles.md)); done when the pleated skirt has no more crossings than it had by Particles, a step is as fast as one by Particles was, and Particles is taken out with the list | L | | Thin layers, no slipping through |
+| A faster search for cloth near cloth: points in its grid, not boxes (tried: a step about 15 % faster, but one seam-fold test then misses by a few degrees), and searching again only round the cloth that moved | M | | Triangles as fast as Particles was |
 | A fabric per panel, and different stretch along and across the weave | M | | Linings, knits, bias cuts |
 | Bending from the angle between triangles | M | | Stiffness that does not depend on the mesh |
 | Friction between layers of cloth | S | | Layers that stay where they are put |
