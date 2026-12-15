@@ -2605,16 +2605,20 @@ void TableView::paintEvent(QPaintEvent*) {
                 continue;
             }
             // A crease in its own colour, as a pattern is marked: dashes for a fold towards the front, dashes and dots
-            // for one towards the back, its angle by it, or by each end of one that opens.
-            p.setPen(QPen(theme::crease, 1.8, internal.fold->angle > 0.0 ? Qt::DashLine : Qt::DashDotLine));
+            // for one towards the back, its angle by it. One that opens has its angle by its upper end and how much it
+            // opens by its lower end, the two numbers its card has: "160°" there would be a sum to work out.
+            p.setPen(QPen(theme::creaseColour(internal.fold->angle), 1.8, internal.fold->angle > 0.0 ? Qt::DashLine : Qt::DashDotLine));
             p.drawPolyline(shape);
-            const auto angleBy = [&](QPointF at, Vec2 place) { p.drawText(at + QPointF(5, -5), QString::fromStdString(formatValue(std::abs(foldAngleAt(internal, place)), Unit::Angle))); };
+            const auto words = [&](QPointF at, const std::string& text) { p.drawText(at + QPointF(5, -5), QString::fromStdString(text)); };
             if (internal.fold->opens != 0.0) {
                 const QPointF start = toScreen(internal.start), end = toScreen(internal.end);
-                angleBy(start + (end - start) * 0.12, internal.start);
-                angleBy(end + (start - end) * 0.12, internal.end);
+                const double atStart = std::abs(foldAngleAt(internal, internal.start)), atEnd = std::abs(foldAngleAt(internal, internal.end));
+                const bool startIsUpper = internal.fold->opens > 0.0 ? atStart >= atEnd : atStart <= atEnd;
+                const QPointF upper = startIsUpper ? start : end, lower = startIsUpper ? end : start;
+                words(upper + (lower - upper) * 0.12, formatValue(std::abs(internal.fold->angle), Unit::Angle));
+                words(lower + (upper - lower) * 0.12, "opens " + formatValue(internal.fold->opens, Unit::Angle));
             } else if (shape.size() >= 2) {
-                angleBy(shape[shape.size() / 2], internal.start);
+                words(shape[shape.size() / 2], formatValue(std::abs(internal.fold->angle), Unit::Angle));
             }
         }
         paintPleats(p, d.pattern, outline);
@@ -2876,12 +2880,18 @@ void TableView::paintPleats(QPainter& p, const Pattern& pattern, const QPolygonF
         // its angle by the pleated edge too.
         const bool room = QLineF(toScreen(lines.fold[2]), toScreen(lines.inner[2])).length() > QFontMetricsF(p.font()).horizontalAdvance(QString::fromStdString(formatValue(180.0, Unit::Angle))) + 10.0;
         const auto fold = [&](std::size_t which, const std::array<Vec2, 3>& line, Qt::PenStyle style) {
-            p.setPen(QPen(theme::crease, pleat.creased[which] ? 3.0 : 1.8, style));
+            p.setPen(QPen(theme::creaseColour(pleat.pressed[which].angle), pleat.creased[which] ? 3.0 : 1.8, style));
             through(line);
             if (!room && !pleat.creased[which]) return;
-            const auto angleBy = [&](Vec2 place) { p.drawText(toScreen(place) + QPointF(5, -5), QString::fromStdString(formatValue(std::abs(foldAngleAt(pleat, which, place)), Unit::Angle))); };
-            angleBy((line[1] + line[2]) * 0.5);
-            if (pleat.pressed[which].opens != 0.0) angleBy(line[0] + (line[1] - line[0]) * 0.12 + (line[2] - line[1]) * 0.12);
+            const auto words = [&](Vec2 place, const std::string& text) { p.drawText(toScreen(place) + QPointF(5, -5), QString::fromStdString(text)); };
+            // As a crease that opens: its angle by the pleated edge, and how much it opens further down.
+            const double opens = pleat.pressed[which].opens;
+            if (opens == 0.0) {
+                words((line[1] + line[2]) * 0.5, formatValue(std::abs(foldAngleAt(pleat, which, (line[1] + line[2]) * 0.5)), Unit::Angle));
+            } else {
+                words(line[0] + (line[1] - line[0]) * 0.12 + (line[2] - line[1]) * 0.12, formatValue(std::abs(pleat.pressed[which].angle), Unit::Angle));
+                words((line[1] + line[2]) * 0.5, "opens " + formatValue(opens, Unit::Angle));
+            }
         };
         if (lines.inPanel[0]) fold(0, lines.fold, Qt::DashDotLine);
         if (lines.inPanel[1]) fold(1, lines.inner, Qt::DashLine);
@@ -2955,7 +2965,7 @@ void TableView::paintSeamFolds(QPainter& p) const {
         QString angle = QString::fromStdString(formatValue(std::abs(seam.fold), Unit::Angle));
         if (seam.opens != 0.0) angle += QString::fromStdString(" opens " + formatValue(seam.opens, Unit::Angle));
         const double room = QFontMetricsF(p.font()).horizontalAdvance(angle) + 10.0;
-        p.setPen(QPen(fadedIfOff(theme::crease, seam.on), 2.0, seam.fold > 0.0 ? Qt::DashLine : Qt::DashDotLine, Qt::FlatCap));
+        p.setPen(QPen(fadedIfOff(theme::creaseColour(seam.fold), seam.on), 2.0, seam.fold > 0.0 ? Qt::DashLine : Qt::DashDotLine, Qt::FlatCap));
         for (const session::TableSeam::Part& part : seam.parts) {
             const QPolygonF line = onScreen(part.along);
             p.drawPolyline(line);

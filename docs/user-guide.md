@@ -268,7 +268,7 @@ length. With no edge selected, Measure is the tape for the body (above).
   12 pleats 3 cm deep is 105 cm of cloth. The table shades the cloth each pleat hides darker, so
   the light strips are what shows and the dark ones go behind; the half that goes back under the face is darkest and
   the half that comes forward again less dark. It draws each pleat's two folds as creases are marked, in the creases'
-  green with the angle by them: the fold that shows with dashes and dots and the inner fold, in the middle of the dark
+  colours with the angle by them: the fold that shows with dashes and dots and the inner fold, in the middle of the dark
   strip, with dashes; where the fold is laid is dotted, and a small arrow shows the way it turns. The pleats' layer in the Attribute Editor has the
   same numbers, which can be formulas, and the kind. Each pleat runs straight across the panel to
   the side across, which must be a straight edge parallel to the pleated one. Layers after the Pleats
@@ -368,8 +368,9 @@ length. With no edge selected, Measure is the tape for the body (above).
 - **Creases**: the Crease tool (Draft tab) takes an internal line, drawn with the Line tool: one click and the
   cloth is folded along it, flat onto itself towards the front of the panel, and a card opens beside the line
   with its numbers; a second click on the same line folds it the other way, towards the back. In the edge
-  mode (3) a double-click on a crease opens its card again. On the table a crease is green, so that it is not taken for a plain
-  line: a fold towards the front is drawn dashed and one
+  mode (3) a double-click on a crease opens its card again. On the table a crease has a colour of its own, so that it is not taken for a plain
+  line: lime for a fold towards the front and cyan for one towards the back, full at a half turn (180°) and
+  quieter, towards grey, the less it turns. A fold towards the front is also drawn dashed and one
   towards the back dash and dot, as on a pattern, with its angle by it. The card and the line's Crease layer in
   the Attribute Editor have the numbers, which can be formulas: **Angle**, from -180 to 180 degrees (180 folds the cloth flat
   onto itself, 90 is a right angle, 160 a lapel turned back, 0 no fold), **Hold**, from 0 to 100 % (100 % keeps the
@@ -378,7 +379,7 @@ length. With no edge selected, Measure is the tape for the body (above).
   for 4 mm cloth held 60 %; 0 % makes no crease), and **Opens**,
   how many degrees less the cloth turns at the line's lower end than at its upper end, evenly between (a level
   line's left end counts as the upper; a negative number turns it further at the lower end). A crease that
-  opens has its angle on the table by both ends. A crease
+  opens has on the table its angle by its upper end and "opens" with how much by its lower end, the two numbers of its card. A crease
   changes no outline: the panel is cut and sewn as it was. A line that runs from one side of the panel to
   another starts folded in 3D, the cloth beyond it as seen from the panel's anchor turned over, and stays so;
   a line that ends inside the panel, or is curved, folds the cloth along it only as far as the cloth goes by
@@ -487,7 +488,7 @@ length. With no edge selected, Measure is the tape for the body (above).
   runs down a fold, as a split down a pleat's inner fold or a collar's leaf over its stand. A seam sewn
   start to start, whose two panels' fronts face opposite ways, folds towards the front of its first side
   for a positive angle. The table marks a seam that folds as it marks a
-  crease, over the seam's blue in the creases' green: dashes for a fold towards the front, dashes and dots
+  crease, over the seam's blue in the creases' colours: dashes for a fold towards the front, dashes and dots
   for one towards the back, with the angle by it. Under it on the card are **Opens** and **Hold**, as a
   Crease has them: opens is how many degrees less the cloth is turned at the seam's lower end than at its
   upper end, and hold how firmly the fold is kept, from 0 to 100 %. A fold of -180° that opens 180° is folded

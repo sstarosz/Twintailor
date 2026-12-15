@@ -6807,13 +6807,13 @@ TEST_CASE("how far a seam folds the cloth is typed on its card: the stitches of 
         return std::ranges::count_if(w.window.session().mesh()->stitches, [&](const sim::Stitch& s) { return s.seam == seam && s.fold == 180.0; });
     };
     // The crease's colour within a few pixels of a place on the table, along the seam there.
-    const auto creaseDrawn = [&](QPointF at) {
+    const auto creaseDrawn = [&](QPointF at, const QColor& colour = theme::crease) {
         const QImage picture = w.table()->grab().toImage();
         const double ratio = picture.devicePixelRatio();
         const int x = static_cast<int>(std::lround(at.x() * ratio)), y = static_cast<int>(std::lround(at.y() * ratio));
         for (int down = y - 40; down <= y + 40; ++down)
             for (int across = x - 3; across <= x + 3; ++across)
-                if (picture.valid(across, down) && picture.pixelColor(across, down) == theme::crease) return true;
+                if (picture.valid(across, down) && picture.pixelColor(across, down) == colour) return true;
         return false;
     };
     EXPECT((fold(w.second)->text() == "0°" && folded(w.second) == 0), "a seam folds nothing until asked");
@@ -6830,6 +6830,12 @@ TEST_CASE("how far a seam folds the cloth is typed on its card: the stitches of 
     w.window.shelf()->undo()->trigger();
     w.window.tick();
     EXPECT((w.doc().get(w.second).fold == 0.0 && fold(w.second)->text() == "0°"), "one undo takes the fold back, on the card too");
+    type(fold(w.second), "-180");
+    w.window.tick();
+    EXPECT((creaseDrawn(w.onSecond(), theme::creaseBack) && !creaseDrawn(w.onSecond())), "a fold the other way is marked in the other end of the crease's colours");
+    type(fold(w.second), "90");
+    w.window.tick();
+    EXPECT((creaseDrawn(w.onSecond(), theme::creaseColour(90.0)) && !creaseDrawn(w.onSecond())), "and a fold of a quarter turn in a quieter one, between grey and the full turn's");
 }
 
 TEST_CASE("how far a seam's fold opens and how firmly it holds are typed on its card, as a crease's: the seam's stitches fold less and less towards its lower end", "[qt]")
