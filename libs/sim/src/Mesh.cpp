@@ -1,4 +1,5 @@
 #include "twintailor/sim/Mesh.h"
+#include <cstdlib>
 #include "twintailor/core/Evaluate.h"
 #include "twintailor/sim/Layout.h"
 
@@ -578,7 +579,8 @@ public:
                 rows_[row].push_back(static_cast<uint32_t>(i));
     }
     // The creases' pieces.
-    std::span<const std::pair<Vec2, Vec2>> creasePieces() const { return std::span(pieces_).subspan(outlinePieces_); }
+    std::span<const std::pair<Vec2, Vec2>> creasePieces() const { return std::span(pieces_); }
+    std::size_t outlinePieces() const { return outlinePieces_; }
     // Whether a piece of the outline or of a crease's line is nearer the place than `reach`.
     bool within(Vec2 p, double reach) const {
         return cells_.anyNear(p, reach, [&](uint32_t i) { return distanceToSegment(p, pieces_[i].first, pieces_[i].second) < reach; });
@@ -623,7 +625,11 @@ private:
 // Where a place lies and when it is tried come from the square it is in, counted from the panel's anchor:
 // so the same spot gets the same particle however the outline changes away from it, and a drape carried
 // over to a changed pattern keeps its particles there exactly (Cloth::continued).
-std::size_t spreadInside(std::vector<Vec2>& points, const Lines& lines, double distance, const Bounds& box, Vec2 anchor) {
+std::size_t spreadInside(std::vector<Vec2>& points, const Lines& lines, double distance, const Bounds& box, Vec2 anchor, const std::vector<char>& outlineSewn) {
+#pragma warning(suppress : 4996)
+    const char* rowsOnText = std::getenv("TT_ROWSON");
+    const int rowsOn = rowsOnText ? std::atoi(rowsOnText) : 0;
+    std::size_t pieceIndex = 0;
     const double apart = keptApart * distance, off = keptOff * distance, fromLines = std::max(keptFromLines * distance, apart);
     const std::size_t onLines = points.size();  // the outline's and the creases' particles
     constexpr uint64_t triesInASquare = 6;
@@ -651,6 +657,11 @@ std::size_t spreadInside(std::vector<Vec2>& points, const Lines& lines, double d
     // none: with rows along it, two panels sewn to each other went through each other beside their seam while
     // it was drawn shut, and stayed caught so.
     for (const auto& [a, b] : lines.creasePieces()) {
+        const std::size_t piece = pieceIndex++;
+        if (piece < lines.outlinePieces()) {
+            const bool isSewn = piece < outlineSewn.size() && outlineSewn[piece];
+            if (rowsOn == 0 || (rowsOn == 1 && !isSewn) || (rowsOn == 2 && isSewn)) continue;
+        }
         const Vec2 along = b - a;
         const double size = length(along);
         if (size < off) continue;  // the short end of a line: its neighbours have rows over it
@@ -789,6 +800,7 @@ PanelMesh meshPanel(PanelId panel, const Pattern& pattern, const Outline& outlin
     mesh.anchor = anchor;
     mesh.particleDistance = d;
     std::vector<Segment> boundary;
+    std::vector<char> boundarySewn;  // KNOB
 
     // Corners first. Corners in the same place are one particle: that is
     // what closes a full ring across its slit.
@@ -845,7 +857,7 @@ PanelMesh meshPanel(PanelId panel, const Pattern& pattern, const Outline& outlin
             }
         }
         along.points.push_back(cornerPoint[edge.end]);
-        for (std::size_t i = 1; i < along.points.size(); ++i) boundary.push_back({along.points[i - 1], along.points[i]});
+        for (std::size_t i = 1; i < along.points.size(); ++i) boundary.push_back({along.points[i - 1], along.points[i]}), boundarySewn.push_back(sewn.of({panel, edge.name}) ? 1 : 0);
         mesh.edges.push_back(std::move(along));
     }
     if (boundary.size() < 3) {
@@ -933,7 +945,7 @@ PanelMesh meshPanel(PanelId panel, const Pattern& pattern, const Outline& outlin
     // particles inside are smoothed twice, each time the triangles made again (Delaunay) where they lie
     // then.
     const Lines lines(mesh.points, boundary, folds, box, d);
-    const std::size_t firstFree = spreadInside(mesh.points, lines, d, box, anchor);
+    const std::size_t firstFree = spreadInside(mesh.points, lines, d, box, anchor, boundarySewn);
     const bool holesFilled = !folds.empty() && std::ranges::any_of(pattern.edges, &Edge::seam);
     try {
         mesh.triangles = triangulated(mesh.points, boundary, folds, holesFilled);
