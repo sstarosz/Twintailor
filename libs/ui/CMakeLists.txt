@@ -19,7 +19,6 @@ twintailor_library(ui
         src/AttributeEditor.cpp
         src/AvatarDialog.cpp
         src/CreaseCard.cpp
-        src/CutCard.cpp
         src/DartCard.cpp
         src/Icons.cpp
         src/LengthCard.cpp
@@ -42,7 +41,6 @@ twintailor_library(ui
         include/twintailor/ui/AttributeEditor.h
         include/twintailor/ui/AvatarDialog.h
         include/twintailor/ui/CreaseCard.h
-        include/twintailor/ui/CutCard.h
         include/twintailor/ui/DartCard.h
         include/twintailor/ui/LengthCard.h
         include/twintailor/ui/NameCard.h

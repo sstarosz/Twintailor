@@ -15,7 +15,6 @@
 #include <QFile>
 #include <QFileDialog>
 #include <QFocusEvent>
-#include <QEnterEvent>
 #include <QKeyEvent>
 #include <QLabel>
 #include <QLayout>
@@ -897,7 +896,7 @@ TEST_CASE("Point puts a corner on an edge; Curve bends an edge into an arc whose
     EXPECT((lastIs<Bezier>(w.doc(), plain) && w.window.shelf()->tool() == Tool::Select), "Free curve makes an edge a free curve, ready to drag its handles");
 }
 
-TEST_CASE("Line joins two places, on an edge or inside; Cut asks which side stays before it cuts, and shades what would go; Split makes two panels", "[qt]")
+TEST_CASE("Line joins two places, on an edge or inside; Cut takes a line, then a click on the piece that stays, and shades what would go; Split makes two panels", "[qt]")
 {
     Table w;
     TableView* table = w.table();
@@ -911,53 +910,44 @@ TEST_CASE("Line joins two places, on an edge or inside; Cut asks which side stay
     REQUIRE(lastIs<LineBetween>(w.doc(), plain));
     EXPECT((w.window.session().editor().shapes()[plain].vertices.size() == 6), "each end is a corner now, so that the line follows the panel");
 
-    // A click on a button of the cut's card, as the mouse makes it, and the pointer coming onto it.
-    CutCard& card = *table->cutCard();
-    const auto press = [&](QWidget* button) {
-        const QPointF at = button->rect().center();
-        send(button, QEvent::MouseButtonPress, at, Qt::LeftButton, Qt::LeftButton, {});
-        send(button, QEvent::MouseButtonRelease, at, Qt::LeftButton, Qt::NoButton, {});
-        QApplication::processEvents();
-    };
-    const auto hover = [&](QWidget* button) {
-        QEnterEvent entered(button->rect().center(), button->mapToGlobal(button->rect().center()), button->mapToGlobal(button->rect().center()));
-        QApplication::sendEvent(button, &entered);
-    };
+    // The pointer coming onto the table, as the mouse moves it with no button held.
+    const auto point = [&](QPointF at) { send(table, QEvent::MouseMove, at, Qt::NoButton, Qt::NoButton, {}); };
     const QPointF inLeftThird = table->toScreen(between(between(bottomLeft, topLeft, 0.5), between(bottomRight, topRight, 0.5), 0.15));
+    const QPointF inTheRest = table->toScreen(between(between(bottomLeft, topLeft, 0.5), between(bottomRight, topRight, 0.5), 0.7));
     const QPointF line = table->toScreen(between(between(bottomLeft, bottomRight, 1.0 / 3.0), between(topLeft, topRight, 1.0 / 3.0), 0.5));
     const std::size_t layers = w.doc().operations(plain).size();
+    const auto colourAt = [&](QPointF at) {
+        const QImage picture = table->grab().toImage();
+        return picture.pixelColor((at * picture.devicePixelRatio()).toPoint());
+    };
     choose(w, Tool::Cut);
+    const QColor plainCloth = colourAt(inLeftThird), plainRest = colourAt(inTheRest + QPointF(0.0, 20.0));
     click(table, line);
-    EXPECT((card.isVisible() && w.doc().operations(plain).size() == layers), "a click on the line opens the cut's card, and cuts nothing yet");
-    EXPECT((card.keepButton(Cut::Side::Left)->text() == "Keep left" || card.keepButton(Cut::Side::Left)->text() == "Keep right"), "each side is named by where it is on the screen");
-    const Cut::Side keepRight = card.keepButton(Cut::Side::Left)->text() == "Keep right" ? Cut::Side::Left : Cut::Side::Right;
-    EXPECT((card.keepButton(keepRight)->text() == "Keep right" && card.bothButton()->text() == "Keep both"), "a line up the panel has a left side and a right side, and both can be kept");
-    const QColor plainCloth = table->grab().toImage().pixelColor(inLeftThird.toPoint() * table->grab().toImage().devicePixelRatio());
-    hover(card.keepButton(keepRight));
-    EXPECT((card.pointedAt() == keepRight), "the pointer on Keep right is told");
-    const QImage shaded = table->grab().toImage();
-    EXPECT((shaded.pixelColor(inLeftThird.toPoint() * shaded.devicePixelRatio()) != plainCloth), "and the cloth that would go, the left third, is shaded");
-    press(card.keepButton(keepRight));
-    EXPECT((!card.isVisible() && lastIs<Cut>(w.doc(), plain) && std::abs(w.width(plain) - 20.0) < 0.1), "Keep right cuts the left third away");
+    EXPECT((w.doc().operations(plain).size() == layers), "a click on the line cuts nothing yet");
+    point(inTheRest);
+    EXPECT((colourAt(inLeftThird) != plainCloth && colourAt(inTheRest + QPointF(0.0, 20.0)) == plainRest),
+           "with the pointer right of the line, the cloth left of it, which would go, is shaded");
+    click(table, inTheRest);
+    EXPECT((lastIs<Cut>(w.doc(), plain) && std::abs(w.width(plain) - 20.0) < 0.1), "a click on the piece that stays cuts the left third away");
     w.window.shelf()->undo()->trigger();
 
     choose(w, Tool::Cut);
     click(table, line);
-    REQUIRE(card.isVisible());
+    point(inLeftThird);
+    click(table, inLeftThird);
+    EXPECT((lastIs<Cut>(w.doc(), plain) && std::abs(w.width(plain) - 10.0) < 0.1), "and a click on the left third keeps that");
+    w.window.shelf()->undo()->trigger();
+
+    choose(w, Tool::Cut);
+    click(table, line);
     QKeyEvent escape(QEvent::KeyPress, Qt::Key_Escape, Qt::NoModifier);
-    QApplication::sendEvent(&card, &escape);
-    EXPECT((!card.isVisible() && w.doc().operations(plain).size() == layers), "Esc closes it and cuts nothing");
+    QApplication::sendEvent(table, &escape);
+    click(table, inLeftThird);
+    EXPECT((w.doc().operations(plain).size() == layers), "Esc cuts nothing, and the next click on the cloth does not cut either");
     choose(w, Tool::Cut);
     click(table, line);
     click(table, table->toScreen(Vec2{-200.0, -200.0}));
-    EXPECT((!card.isVisible() && w.doc().operations(plain).size() == layers), "and so does a click elsewhere on the table");
-
-    choose(w, Tool::Cut);
-    click(table, line);
-    press(card.bothButton());
-    EXPECT((w.doc().panels().size() == 3), "Keep both splits the panel in two");
-    w.window.shelf()->undo()->trigger();
-    REQUIRE(w.doc().panels().size() == 2);
+    EXPECT((w.doc().operations(plain).size() == layers), "a click off the panel cuts nothing");
 
     choose(w, Tool::Split);
     click(table, table->toScreen(between(between(bottomLeft, bottomRight, 1.0 / 3.0), between(topLeft, topRight, 1.0 / 3.0), 0.5)));
@@ -1154,8 +1144,7 @@ TEST_CASE("the Curve tool bends a line, its handle is dragged, and Cut along it 
 
     choose(w, Tool::Cut);
     click(table, table->toScreen(Vec2{(topLeft.x + topRight.x) / 2, topLeft.y - 1.0}));
-    REQUIRE(table->cutCard()->isVisible());
-    table->cutCard()->keepButton(Cut::Side::Left)->click();
+    click(table, table->toScreen(Vec2{(topLeft.x + topRight.x) / 2, topLeft.y - 10.0}));
     REQUIRE(lastIs<Cut>(w.doc(), plain));
     const OpRef<Cut> cut(w.doc().operations(plain).back());
     EXPECT((shape().contains(cut.edge()) && shape().edge(cut.edge()).arc.has_value()), "cutting along the curved line leaves a curved edge");
