@@ -675,8 +675,8 @@ length. With no edge selected, Measure is the tape for the body (above).
   and seams, and the camera then turns about them. With nothing selected, and
   with View > Frame everything, the whole pattern or garment is framed.
 - **Gizmos as in Maya**, in the 3D view and on the table alike: Q selects
-  only, W moves (an arrow per axis, a square per plane, the middle across
-  the view), E turns (a ring per axis, one about the line of sight, and
+  only, W moves (in 3D an arrow per axis, a square per plane, the middle across
+  the view; on the table no gizmo: the panel itself is dragged), E turns (a ring per axis, one about the line of sight, and
   between them a ball that turns it freely, as Maya's trackball; on the
   table one ring), R scales along the panel's own x and y, or evenly by
   the square between them or the middle; its z is grey, since a panel has no
@@ -749,7 +749,7 @@ length. With no edge selected, Measure is the tape for the body (above).
 - **Selecting several panels**: Shift- or Ctrl-click adds a panel to the
   selection or, on a selected one, takes it out; a box dragged on empty table
   selects the panels it touches (Shift or Ctrl adds them to the ones
-  selected). Dragging one of the selected panels, or their move gizmo, moves
+  selected). Dragging one of the selected panels moves
   them all, and the rotate gizmo turns them all about the middle of the group;
   each is one undo step. A click on one of them selects it alone. The last one
   added is the one the docks show; the others are drawn as selected, and the
@@ -764,8 +764,7 @@ length. With no edge selected, Measure is the tape for the body (above).
   takes it out); a click on empty table, or a box over nothing, chooses nothing.
   The corner mode, above, takes the corners of any panels.
 - **Along one axis**: Shift held while a corner (or the selected corners), a
-  curve handle, or a panel (or the selected panels, by the panel or by the
-  middle of the move gizmo) is dragged keeps it on the table's x or y,
+  curve handle, or a panel (or the selected panels) is dragged keeps it on the table's x or y,
   whichever the pointer moved furthest along first; a dashed line in that
   axis's colour shows it, and the numbers beside the pointer end in "x only"
   or "y only". The other coordinate does not change at all. With Ctrl as well,

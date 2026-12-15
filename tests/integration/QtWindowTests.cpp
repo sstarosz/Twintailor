@@ -704,7 +704,7 @@ TEST_CASE("Q, W, E and R choose Select, Move, Rotate and Scale; only the last th
     space.key(QKeyCombination(Qt::Key_R));
     EXPECT((w.window.shelf()->tool() == Tool::Scale && space.gizmo()->mode == session::GizmoMode::Scale), "R: Scale");
     space.key(QKeyCombination(Qt::Key_W));
-    EXPECT((w.window.shelf()->tool() == Tool::Move && w.table()->gizmo()->mode == session::GizmoMode::Move), "W: Move");
+    EXPECT((w.window.shelf()->tool() == Tool::Move && !w.table()->gizmo() && space.gizmo()->mode == session::GizmoMode::Move), "W: Move, with its gizmo in 3D only");
     space.key(QKeyCombination(Qt::Key_Q));
     EXPECT((w.window.shelf()->tool() == Tool::Select && !space.gizmo() && !w.table()->gizmo()), "Q: back to Select, no gizmo");
 }
@@ -737,21 +737,6 @@ TEST_CASE("Shift held while a panel is dragged keeps it on the axis it first mov
     EXPECT((std::abs(x / step - std::round(x / step)) < 1e-6 && w.doc().get(plain).at.y == was.at.y), "with Ctrl as well, x is on the grid and y stays");
     w.window.shelf()->undo()->trigger();
 
-    // The gizmo goes with the panel while it is dragged, not only when the button is let go.
-    choose(w, Tool::Select);
-    choose(w, Tool::Move);
-    const Vec2 centreWas = table->gizmo()->centre;
-    const QPointF arrow = table->toScreen(session::handleEnd(*table->gizmo(), session::TableHandle::AlongX)) - QPointF(25.0, 0.0);
-    send(table, QEvent::MouseButtonPress, arrow, Qt::LeftButton, Qt::LeftButton, {});
-    send(table, QEvent::MouseMove, arrow + QPointF(60.0, 0.0), Qt::NoButton, Qt::LeftButton, {});
-    send(table, QEvent::MouseMove, arrow + QPointF(120.0, 0.0), Qt::NoButton, Qt::LeftButton, {});
-    REQUIRE(table->gizmoDrawn());
-    EXPECT((std::abs(table->gizmoDrawn()->centre.x - centreWas.x - 120.0 / table->scale()) < 0.06 && table->gizmoDrawn()->centre.y == centreWas.y),
-           "mid-drag, the gizmo has moved with the pointer along x");
-    EXPECT((std::abs(table->gizmoDrawn()->centre.x - table->gizmo()->centre.x) < 1e-9), "and it stands where the panel's gizmo does");
-    send(table, QEvent::MouseButtonRelease, arrow + QPointF(120.0, 0.0), Qt::LeftButton, Qt::NoButton, {});
-    w.window.shelf()->undo()->trigger();
-
     // A ring does not move while it turns the panel: the turn is measured about it.
     choose(w, Tool::Rotate);
     const QPointF pivotNow = table->toScreen(table->gizmo()->centre);
@@ -762,15 +747,14 @@ TEST_CASE("Shift held while a panel is dragged keeps it on the axis it first mov
     w.window.shelf()->undo()->trigger();
     choose(w, Tool::Move);
 
-    // The middle of the move gizmo is a free move: Shift holds it too.
+    // Move shows no gizmo on the table: the panel itself is dragged, and Shift holds it too.
     choose(w, Tool::Move);
-    REQUIRE(table->gizmo());
-    const QPointF middle = table->toScreen(table->gizmo()->centre);
-    drag(table, middle, by(middle, table, 3, 9), Qt::ShiftModifier);
-    EXPECT((w.doc().get(plain).at.x == was.at.x && std::abs(w.doc().get(plain).at.y - (was.at.y + 9)) < 0.2), "the gizmo's middle goes up only");
+    EXPECT((!table->gizmo()), "Move has no gizmo on the table");
+    drag(table, at, by(at, table, 3, 9), Qt::ShiftModifier);
+    EXPECT((w.doc().get(plain).at.x == was.at.x && std::abs(w.doc().get(plain).at.y - (was.at.y + 9)) < 0.2), "with Move, a drag of the panel up with Shift goes up only");
 }
 
-TEST_CASE("on the table the move gizmo's arrow moves a panel along x only, its ring turns it, its handle scales it", "[qt]")
+TEST_CASE("on the table Move drags the panel itself, the rotate ring turns it, the scale handle scales it", "[qt]")
 {
     Table w;
     const PanelId plain = w.panel("plain");
@@ -778,12 +762,12 @@ TEST_CASE("on the table the move gizmo's arrow moves a panel along x only, its r
     TableView* table = w.table();
 
     choose(w, Tool::Move);
-    REQUIRE(table->gizmo());
+    REQUIRE(!table->gizmo());
     const Panel was = w.doc().get(plain);
-    const QPointF onArrow = table->toScreen(session::handleEnd(*table->gizmo(), session::TableHandle::AlongX)) - QPointF(25.0, 0.0);
-    drag(table, onArrow, onArrow + QPointF(40.0, -30.0));
-    EXPECT((std::abs(w.doc().get(plain).at.x - (was.at.x + 40.0 / table->scale())) < 0.06), "the x arrow moves the panel along x");
-    EXPECT((w.doc().get(plain).at.y == was.at.y), "and not along y");
+    const QPointF onPanel = table->toScreen(w.middle(plain)) + QPointF(20.0, 15.0);
+    drag(table, onPanel, onPanel + QPointF(40.0, 0.0));
+    EXPECT((std::abs(w.doc().get(plain).at.x - (was.at.x + 40.0 / table->scale())) < 0.06), "a drag on the panel moves it");
+    EXPECT((w.doc().get(plain).at.y == was.at.y), "as far as the pointer went");
     w.window.shelf()->undo()->trigger();
     EXPECT((w.doc().get(plain).at.x == was.at.x), "the drag is one step to undo");
 
@@ -3866,15 +3850,11 @@ TEST_CASE("several selected panels are dragged together, as one undo step; a cli
     EXPECT((w.window.selectedPanels().size() == 2), "and stay selected");
     w.window.shelf()->undo()->trigger();
 
-    // The move gizmo moves them all, from the middle of the group.
+    // Move has no gizmo on the table: dragging one of them moves them all.
     choose(w, Tool::Move);
-    REQUIRE(table->gizmo());
-    EXPECT((std::abs(table->gizmo()->centre.x - 30.0) < 1e-6 && std::abs(table->gizmo()->centre.y - 5.0) < 1e-6), "the gizmo stands at the middle of the group");
-    const QPointF onArrow = table->toScreen(session::handleEnd(*table->gizmo(), session::TableHandle::AlongX)) - QPointF(25.0, 0.0);
-    drag(table, onArrow, onArrow + QPointF(40.0, -30.0));
-    EXPECT((std::abs(w.doc().get(a).at.x - aWas.at.x - 40.0 / table->scale()) < 0.06 && std::abs(w.doc().get(b).at.x - bWas.at.x - 40.0 / table->scale()) < 0.06 &&
-            w.doc().get(a).at.y == aWas.at.y && w.doc().get(b).at.y == bWas.at.y),
-           "its x arrow moves both along x only");
+    REQUIRE(!table->gizmo());
+    drag(table, at(a), by(at(a), table, 4, 0));
+    EXPECT((std::abs(w.doc().get(a).at.x - aWas.at.x - 4.0) < 0.2 && std::abs(w.doc().get(b).at.x - bWas.at.x - 4.0) < 0.2), "with Move, dragging one moves both");
     w.window.shelf()->undo()->trigger();
     choose(w, Tool::Select);
 
