@@ -268,7 +268,7 @@ void addTrousers(Document& doc) {
     // Each panel has a waist dart in the middle of its waist, deeper on the back, over the seat; the waist is
     // cut wider by the dart, so that sewn shut it is a quarter of the waist.
     const auto waistDart = [&](PanelId panel, const EdgeRef& waistEdge, const Expr& depth) {
-        const OpRef<Dart> made = doc.add(panel, Dart{.at = {waistEdge, 0.5}, .measured = AddPoint::Measured::Share, .width = dart, .depth = depth});
+        const OpRef<Dart> made = doc.add(panel, Dart{.at = {waistEdge, 0.5}, .measured = AddPoint::Measured::Share, .width = dart, .height = depth});
         doc.add(Seam::between({panel, made.firstLeg()}, {panel, made.secondLeg()}));
         return made;
     };
