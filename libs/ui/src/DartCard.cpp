@@ -173,7 +173,7 @@ DartCard::DartCard(QWidget* parent) : QFrame(parent) {
 void DartCard::open(const session::Outcome::DartField& what, const Shown& shown) {
     what_.reset();  // the texts are put in without saying they were typed
     const std::vector<Field> limited = fields(Dart{});  // a pull stops at what the layer takes
-    for (const auto& [field, id] : {std::pair{width_, what.width}, {depth_, what.depth}, {bow_, what.bow}, {fromEdge_, what.fromEdge}, {tail_, what.tail}, {lean_, what.lean}})
+    for (const auto& [field, id] : {std::pair{width_, what.width}, {height_, what.height}, {depth_, what.depth}, {bow_, what.bow}, {fromEdge_, what.fromEdge}, {tail_, what.tail}, {lean_, what.lean}})
         field->setLimits(limited.at(id.index).limits);
     width_->setText(shown.width);
     height_->setText(shown.height);
