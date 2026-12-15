@@ -163,6 +163,93 @@ TEST_CASE("panels are arranged in space")
     EXPECT((arc > 39.0 && arc <= 40.0 + 1e-9), "and its bottom edge is still 40 cm long");
 }
 
+TEST_CASE("a panel worn over another starts outside it, two layer gaps out, its shape kept; one next to the body stays where it is arranged")
+{
+    Document doc;
+    const PanelId shirt = doc.add(Panel{.name = "shirt front"});
+    doc.add(shirt, Rect{.width = 40_cm, .height = 60_cm});
+    const PanelId jacket = doc.add(Panel{.name = "jacket front"});
+    doc.add(jacket, Rect{.width = 36_cm, .height = 40_cm});
+    // The jacket arranged 9 cm behind the shirt, inside it, as an artist may put it.
+    doc.arrange(shirt, Arrangement{.placed = true, .at = {0, 110, 28}});
+    doc.arrange(jacket, Arrangement{.placed = true, .at = {0, 115, 19}});
+    const ClothMesh cloth = meshOf(doc, evaluate(doc), {.particleDistance = 2_cm});
+    const auto zOf = [](const std::vector<Vec3>& points) {
+        double low = points.front().z, high = low;
+        for (const Vec3& p : points) {
+            low = std::min(low, p.z);
+            high = std::max(high, p.z);
+        }
+        return std::pair{low, high};
+    };
+
+    const Placement both = arranged(doc, cloth);
+    EXPECT((zOf(both[1]).first == 19.0 && zOf(both[1]).second == 19.0), "with one wear order the jacket stays where it is arranged, inside the shirt");
+
+    doc.setWearOrder(jacket, 1);
+    const Placement worn = arranged(doc, cloth);
+    const double gap = 2.0 * cloth.panels[1].layerGap;
+    EXPECT((zOf(worn[0]).first == 28.0 && zOf(worn[0]).second == 28.0), "the shirt is next to the body: it stays");
+    EXPECT((std::abs(zOf(worn[1]).first - (28.0 + gap)) < 1e-6 && std::abs(zOf(worn[1]).second - (28.0 + gap)) < 1e-6), "the jacket starts outside the shirt, two layer gaps out");
+    EXPECT((worstStretch(cloth, worn) < 1e-9), "moved straight out, its shape kept");
+    EXPECT((doc.get(jacket).arrangement.at.z == 19.0), "its arrangement stays as it is");
+
+    doc.arrange(jacket, Arrangement{.placed = true, .at = {0, 115, 35}});
+    EXPECT((zOf(arranged(doc, cloth)[1]).first == 35.0), "a jacket arranged outside the shirt already stays where it is");
+    doc.arrange(jacket, Arrangement{.placed = true, .at = {60, 115, 19}});
+    EXPECT((zOf(arranged(doc, cloth)[1]).first == 19.0), "and so does one beside it, over no cloth of the shirt");
+}
+
+TEST_CASE("a sleeve worn over a sleeve, arranged turned and tilted in the same place, starts about two layer gaps out, not tens of cm")
+{
+    // A sleeve arranged turned to the side and tilted well up, as a raised arm's: moving it straight out from
+    // the body moves it far less out of the cloth under it than it goes.
+    Document doc;
+    const PanelId shirt = doc.add(Panel{.name = "shirt sleeve"});
+    doc.add(shirt, Rect{.width = 30_cm, .height = 40_cm});
+    const PanelId jacket = doc.add(Panel{.name = "jacket sleeve"});
+    doc.add(jacket, Rect{.width = 26_cm, .height = 36_cm});
+    const Arrangement sleeve{.placed = true, .at = {35, 104, -1}, .turn = 96, .tilt = -70, .roll = -3};
+    doc.arrange(shirt, sleeve);
+    doc.arrange(jacket, sleeve);
+    const ClothMesh cloth = meshOf(doc, evaluate(doc), {.particleDistance = 2_cm});
+    const Placement alone = arranged(doc, cloth);
+    doc.setWearOrder(jacket, 1);
+    const Placement worn = arranged(doc, cloth);
+    const double gap = cloth.panels[1].layerGap;
+    double least = 1e9, most = 0.0;
+    for (std::size_t k = 0; k < worn[1].size(); ++k) {
+        const double moved = length(worn[1][k] - alone[1][k]);
+        least = std::min(least, moved);
+        most = std::max(most, moved);
+    }
+    INFO("moved from " << least << " to " << most << " cm; a layer gap is " << gap << " cm");
+    EXPECT((least >= 1.9 * gap), "every particle of the jacket's sleeve is moved out of the shirt's, two layer gaps");
+    EXPECT((most <= 2.5 * gap), "and none much further: the sleeve stays where it was arranged");
+}
+
+TEST_CASE("a wrapped panel worn over a wrapped one starts round outside it, every particle")
+{
+    Document doc;
+    const PanelId skirt = doc.add(Panel{.name = "skirt"});
+    doc.add(skirt, Rect{.width = 60_cm, .height = 40_cm});
+    const PanelId coat = doc.add(Panel{.name = "coat"});
+    doc.add(coat, Rect{.width = 50_cm, .height = 30_cm});
+    // Each half round the body's middle line: the coat at a smaller radius, inside the skirt.
+    const double skirtRadius = 60.0 / pi, coatRadius = 50.0 / pi;
+    doc.arrange(skirt, Arrangement{.placed = true, .at = {0, 80, skirtRadius}, .wrap = 180});
+    doc.arrange(coat, Arrangement{.placed = true, .at = {0, 80, coatRadius}, .wrap = 180});
+    doc.setWearOrder(coat, 1);
+    const ClothMesh cloth = meshOf(doc, evaluate(doc), {.particleDistance = 2_cm});
+    const Placement worn = arranged(doc, cloth);
+    const auto radiusOf = [](Vec3 p) { return std::hypot(p.x, p.z); };
+    double outermostSkirt = 0.0, innermostCoat = 1e9;
+    for (const Vec3& p : worn[0]) outermostSkirt = std::max(outermostSkirt, radiusOf(p));
+    for (const Vec3& p : worn[1]) innermostCoat = std::min(innermostCoat, radiusOf(p));
+    EXPECT((innermostCoat >= outermostSkirt + cloth.panels[1].layerGap), "every particle of the coat is outside the skirt, more than a layer gap out");
+    EXPECT((innermostCoat < outermostSkirt + 3.0 * cloth.panels[1].layerGap), "and not much further");
+}
+
 TEST_CASE("a mirrored arrangement points every direction of the mirrored panel as in a mirror")
 {
     const Arrangement was{.placed = true, .at = {10, 120, 20}, .turn = 30, .tilt = 15, .roll = -40, .wrap = 90, .anchor = Vec2{4, 7}};

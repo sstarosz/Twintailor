@@ -32,6 +32,18 @@ TEST_CASE("a mirrored instance is a command that hands back the new panels and h
     EXPECT((editor.undo() && editor.document().panels().size() == 2 && editor.document().seams().size() == 1 && !editor.canUndo()), "all in one undo step");
 }
 
+TEST_CASE("an instance, a mirrored one and a copy are worn as their source is")
+{
+    Front start;
+    start.doc.setWearOrder(start.panel, 2);
+    Editor editor(start.doc);
+    for (const Follow how : {Follow::Instance, Follow::MirroredInstance, Follow::Copy}) {
+        const auto made = editor.run(DuplicatePanels{.panels = {start.panel}, .how = how});
+        REQUIRE((made.has_value() && made->panels.size() == 1));
+        EXPECT((editor.document().get(made->panels[0]).wearOrder == 2), "over the same cloth as its source");
+    }
+}
+
 TEST_CASE("panels are deleted by one command; what used them shows a problem, and undo brings all back")
 {
     Front start;

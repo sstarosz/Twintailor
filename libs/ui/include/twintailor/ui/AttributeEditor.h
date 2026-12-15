@@ -109,6 +109,7 @@ public:
     ValueField* spaceField(session::SpaceField field) const;
     ValueField* tableField(session::TableField field) const;
     ValueField* particleDistance() const { return distance_; }
+    ValueField* wearOrder() const { return wearOrder_; }
     QString meshShown() const;  // the words under the distance, empty if none
 
 signals:
@@ -134,6 +135,9 @@ signals:
     // The panel's particle distance, typed or dragged.
     void particleDistanceTyped(twintailor::PanelId panel, QString text);
     void particleDistanceDragged(twintailor::PanelId panel, double value, twintailor::session::DragPhase phase);
+    // The panel's wear order, typed or dragged: the window gives it to every selected panel.
+    void wearOrderTyped(twintailor::PanelId panel, QString text);
+    void wearOrderDragged(twintailor::PanelId panel, double value, twintailor::session::DragPhase phase);
     // A layer was opened or closed: show again.
     void layerOpened();
     // The name of an edge, corner or line a layer uses was clicked: choose another on the table.
@@ -198,12 +202,14 @@ private:
     QVBoxLayout* layerRows_;
     Section* spaceSection_;
     Section* tableSection_;
+    Section* wornSection_;
     Section* particlesSection_;
     Section* simulationSection_;
     Section* fabricSection_;
     QCheckBox* ground_;
     QComboBox* solver_;
     ValueField* thickness_;
+    ValueField* wearOrder_;
     ValueField* distance_;
     QLabel* meshCounts_;
     Section* seamsSection_;
