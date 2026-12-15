@@ -842,7 +842,9 @@ length. With no edge selected, Measure is the tape for the body (above).
 
 - **The window** is laid out as Maya is: a row of actions under the menu
   (new, open, save, undo, redo, play and pause, reset, cloth mesh), a shelf of tools to make
-  things (Draft, Sew, Simulate), a toolbox at the left edge (Select, Move,
+  things (Draft, Sew, Simulate; Draft in groups: shapes, what changes an edge
+  or a line, the folds, what repeats a whole panel, measuring the body, and
+  the panel's formulas and place), a toolbox at the left edge (Select, Move,
   Rotate, Scale, the selection modes, and the view layouts), the 3D
   view and the table side by side (or stacked, or either one alone), and dockable panels
   that fold and stack as tabs (tabs on top): the Outliner (which also shows

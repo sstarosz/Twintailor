@@ -213,6 +213,33 @@ TEST_CASE("undo, play and reset sit in a row under the menu; the tools and view 
         EXPECT((shownIn(shelf.action(static_cast<Tool>(tool))) == 1), std::string(nameOf(static_cast<Tool>(tool))) + " is shown in one place");
 }
 
+TEST_CASE("the Draft row is in groups: shapes, edges and lines, folds, whole panels, the body, the panel's formulas and place", "[qt]")
+{
+    Window w;
+    Shelf& shelf = *w.window.shelf();
+    QToolBar* draft = nullptr;
+    for (QToolBar* bar : w.window.findChildren<QToolBar*>())
+        if (bar->actions().contains(shelf.action(Tool::Rectangle))) draft = bar;
+    REQUIRE(draft != nullptr);
+    std::vector<std::vector<QAction*>> groups(1);
+    for (QAction* action : draft->actions()) {
+        if (action->isSeparator()) groups.emplace_back();
+        else groups.back().push_back(action);
+    }
+    const auto toolsOf = [&](std::initializer_list<Tool> tools) {
+        std::vector<QAction*> actions;
+        for (Tool tool : tools) actions.push_back(shelf.action(tool));
+        return actions;
+    };
+    REQUIRE(groups.size() == 6);
+    EXPECT((groups[0] == toolsOf({Tool::Rectangle, Tool::Circle, Tool::Ring})), "first the shapes");
+    EXPECT((groups[1] == toolsOf({Tool::Point, Tool::Curve, Tool::Line, Tool::Length, Tool::Cut, Tool::Split})), "then what changes an edge or a line");
+    EXPECT((groups[2] == toolsOf({Tool::Dart, Tool::Pleats, Tool::Crease})), "then the folds");
+    EXPECT((groups[3] == std::vector<QAction*>{shelf.action(Tool::Mirror), shelf.instance(), shelf.mirroredInstance()}), "then what repeats a whole panel: mirror and the instances");
+    EXPECT((groups[4] == toolsOf({Tool::Measure, Tool::MeasureAlong})), "then measuring the body");
+    EXPECT((groups[5] == std::vector<QAction*>{shelf.bake(), shelf.placeFromTable()}), "and last the panel's formulas and place");
+}
+
 TEST_CASE("the toolbox keeps the tools on top and the view layouts at the bottom; the two views share the middle in half", "[qt]")
 {
     Window w;
