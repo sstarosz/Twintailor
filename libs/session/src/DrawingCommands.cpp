@@ -677,7 +677,12 @@ std::expected<Nothing, std::string> ArcEdge::apply(Document& doc, const Result& 
 }
 
 std::expected<CutPanel::Done, std::string> CutPanel::apply(Document& doc, const Result&) const {
-    return Done{doc.add(panel, Cut{.along = line, .keep = keep})};
+    const OpRef<Cut> cut = doc.add(panel, Cut{.along = line, .keep = keep});
+    // A cut that cannot be made is refused, with why, and leaves no layer behind; what it breaks after it
+    // is allowed, as a problem there.
+    for (const Error& error : evaluate(doc).errors)
+        if (const OpId* where = std::get_if<OpId>(&error.where); where && *where == cut.id) return std::unexpected(error.message);
+    return Done{cut};
 }
 
 std::expected<FoldLine::Done, std::string> FoldLine::apply(Document& doc, const Result& before) const {
