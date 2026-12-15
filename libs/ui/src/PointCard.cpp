@@ -11,12 +11,31 @@
 #include <QVBoxLayout>
 #include <QWheelEvent>
 #include <algorithm>
+#include <optional>
+#include <string>
 
 #include "twintailor/core/Text.h"
 #include "twintailor/ui/Theme.h"
 #include "twintailor/ui/ValueField.h"
 
 namespace twintailor::ui {
+
+namespace {
+
+// "cm" beside the arrow that says which way the distance runs, the arrow on the side it points to: "← cm", "cm →".
+QString measuredTowards(const QString& arrow) { return arrow == "←" || arrow == "↑" ? arrow + " cm" : "cm " + arrow; }
+
+// The number a field's text starts with: "12.5 cm" is 12.5, "40 %" is 40. Nothing for a formula.
+std::optional<double> leadingNumber(const QString& text) {
+    const QString trimmed = text.trimmed();
+    qsizetype length = 0;
+    while (length < trimmed.size() && (trimmed[length].isDigit() || trimmed[length] == '.' || (length == 0 && (trimmed[0] == '-' || trimmed[0] == '+')))) ++length;
+    bool read = false;
+    const double value = trimmed.left(length).toDouble(&read);
+    return read ? std::optional(value) : std::nullopt;
+}
+
+} // namespace
 
 PointCard::PointCard(QWidget* parent) : QFrame(parent) {
     setObjectName("pointCard");
@@ -28,6 +47,7 @@ PointCard::PointCard(QWidget* parent) : QFrame(parent) {
         "#pointCard { background: transparent; }"
         "#pointCaption { color: %2; }"
         "#pointMovedCaption { color: %7; padding: 0 4px; }"
+        "#pointOtherMeasure { color: %2; padding: 0 8px; }"
         "#pointCard QFrame#pointNumber { background: %3; border: 1px solid %5; border-radius: 6px; }"
         "#pointNumber QLineEdit { background: transparent; color: %4; border: 0; padding: 5px 2px 5px 8px; font-size: 15px; font-weight: 500; selection-background-color: %5; selection-color: %3; }"
         "#pointNumber QLabel { color: %2; padding-right: 8px; }"
@@ -115,6 +135,10 @@ PointCard::PointCard(QWidget* parent) : QFrame(parent) {
     bar->addWidget(apply_);
     bar->addWidget(cancel_);
     column->addLayout(bar);
+    otherMeasure_ = new QLabel(this);
+    otherMeasure_->setObjectName("pointOtherMeasure");
+    otherMeasure_->setToolTip("The same place measured the other way: in cm when it is a share of the edge, as a share when it is in cm.");
+    column->addWidget(otherMeasure_);
 
     auto* moved = new QHBoxLayout;
     moved->setSpacing(6);
@@ -128,6 +152,9 @@ PointCard::PointCard(QWidget* parent) : QFrame(parent) {
     QFrame* upFrame = frameIn(moved);
     moveY_ = number(upFrame, Unit::Length, "pointMoveY", "How far the point is moved up or down from its place on the edge, in the panel's own directions.");
     upFrame->layout()->addWidget(new QLabel("y", upFrame));
+    // A move is a few cm: its fields need no more room than that, and the rest of the row stays empty.
+    for (QFrame* frame : {acrossFrame, upFrame}) frame->setFixedWidth(110);
+    moved->addStretch(1);
     column->addLayout(moved);
 
     problem_ = new QLabel(this);
@@ -139,6 +166,7 @@ PointCard::PointCard(QWidget* parent) : QFrame(parent) {
 
     for (const ValueField* field : {inCm_, asShare_})
         connect(field, &QLineEdit::textChanged, this, [this](const QString& text) {
+            showOtherMeasure();
             if (what_) emit edited(what_->place, text);
         });
     connect(moveX_, &QLineEdit::textChanged, this, [this](const QString& text) {
@@ -167,8 +195,8 @@ void PointCard::open(const session::Outcome::PointField& what, const Shown& show
 
 void PointCard::showNumbers(const Shown& shown) {
     edgeLength_ = shown.edgeLength;
-    if (!shown.fromStart.isEmpty()) measureButton(AddPoint::Measured::FromStart)->setText("cm " + shown.fromStart);
-    if (!shown.fromEnd.isEmpty()) measureButton(AddPoint::Measured::FromEnd)->setText("cm " + shown.fromEnd);
+    if (!shown.fromStart.isEmpty()) measureButton(AddPoint::Measured::FromStart)->setText(measuredTowards(shown.fromStart));
+    if (!shown.fromEnd.isEmpty()) measureButton(AddPoint::Measured::FromEnd)->setText(measuredTowards(shown.fromEnd));
     const bool share = shown.measured == AddPoint::Measured::Share;
     asShare_->setVisible(share);
     inCm_->setVisible(!share);
@@ -182,7 +210,21 @@ void PointCard::showNumbers(const Shown& shown) {
     quietly(placeField(), shown.place);
     quietly(moveX_, shown.moveX);
     quietly(moveY_, shown.moveY);
+    showOtherMeasure();
     showProblem({});
+}
+
+// Beside a share, the cm it comes to on the edge as it is; beside cm, the share. Nothing while the edge's length
+// is not known or the field holds a formula.
+void PointCard::showOtherMeasure() {
+    const std::optional<double> typed = leadingNumber(placeField()->text());
+    if (!typed || edgeLength_ <= 0.0) {
+        otherMeasure_->clear();
+        return;
+    }
+    const bool share = !asShare_->isHidden();
+    const std::string other = share ? formatValue(*typed / 100.0 * edgeLength_, Unit::Length) : formatValue(*typed / edgeLength_, Unit::Fraction);
+    otherMeasure_->setText(QString::fromStdString("= " + other));
 }
 
 double PointCard::placeWithin(double value) const {
