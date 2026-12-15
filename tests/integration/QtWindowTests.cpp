@@ -19,6 +19,7 @@
 #include <QLabel>
 #include <QLayout>
 #include <QLineEdit>
+#include <QMenu>
 #include <QMenuBar>
 #include <QMessageBox>
 #include <QMouseEvent>
@@ -9289,6 +9290,18 @@ TEST_CASE("every kind of button is lit under the pointer (#135)", "[qt]")
     EXPECT((pointedAt(tabs, tabs->tabRect(1).center())), "a tab of the shelf");
     Outliner* outliner = w.window.outliner();
     EXPECT((pointedAt(outliner->viewport(), outliner->visualItemRect(outliner->topLevelItem(0)).center())), "a row of the Outliner");
+}
+
+TEST_CASE("the View menu ticks the cloth mesh as it ticks its other choices, and leaves showing the body to the Outliner", "[qt]")
+{
+    Window w;
+    QMenu* view = nullptr;
+    for (QAction* top : w.window.menuBar()->actions())
+        if (top->text() == "View") view = top->menu();
+    REQUIRE(view != nullptr);
+    QAction* mesh = w.window.shelf()->mesh();
+    EXPECT((view->actions().contains(mesh) && mesh->isCheckable() && !mesh->isIconVisibleInMenu()), "the cloth mesh has a tick in the menu, not its icon");
+    EXPECT((std::ranges::none_of(view->actions(), [](const QAction* a) { return a->text() == "Body"; })), "the body is shown or hidden on its row in the Outliner");
 }
 
 TEST_CASE("a layer's whole bar lights and takes a click, as its name does (#135)", "[qt]")
