@@ -1,5 +1,4 @@
 #include "twintailor/sim/Mesh.h"
-#include <cstdlib>
 #include "twintailor/core/Evaluate.h"
 #include "twintailor/sim/Layout.h"
 
@@ -556,9 +555,11 @@ constexpr double keptApart = 0.73;
 // distance: nearer, the cloth would keep them apart from the particles there (Cloth.h).
 constexpr double keptOff = 0.6;
 // How far particles inside are kept from the outline's and the creases' particles, as a share of the
-// particle distance: as far as those are from each other. Nearer, a narrow strip between two creases, as a
-// pleat's layers are, gets more particles than its share of the cloth, and its layers hold to each other.
-constexpr double keptFromLines = 1.0;
+// particle distance: a little less than those are from each other. Nearer, a narrow strip between two creases,
+// as a pleat's layers are, gets more particles than its share of the cloth, and its layers hold to each other. As
+// far as those are apart, a strip three particles wide gets a single row inside: a straight line along it, which
+// the strip folds along, and folded so it no longer bends along its length.
+constexpr double keptFromLines = 0.85;
 // How many times the particles inside are smoothed, the triangles made again each time.
 constexpr int smoothings = 4;
 // How many rows of even triangles lie along each side of a crease's line.
@@ -577,8 +578,7 @@ public:
                 rows_[row].push_back(static_cast<uint32_t>(i));
     }
     // The creases' pieces.
-    std::span<const std::pair<Vec2, Vec2>> creasePieces() const { return std::span(pieces_); }
-    std::size_t outlinePieces() const { return outlinePieces_; }
+    std::span<const std::pair<Vec2, Vec2>> creasePieces() const { return std::span(pieces_).subspan(outlinePieces_); }
     // Whether a piece of the outline or of a crease's line is nearer the place than `reach`.
     bool within(Vec2 p, double reach) const {
         return cells_.anyNear(p, reach, [&](uint32_t i) { return distanceToSegment(p, pieces_[i].first, pieces_[i].second) < reach; });
@@ -647,26 +647,20 @@ std::size_t spreadInside(std::vector<Vec2>& points, const Lines& lines, double d
     for (std::size_t i = 0; i < points.size(); ++i) near.add(points[i], points[i], static_cast<uint32_t>(i));
     // First rows along every crease's line, as even triangles: the cloth folds there, and a fold leans as far
     // as the corners beside it stand from the line, so alike all along it lies evenly. Between two lines
-    // nearer than a few rows, as between the folds of a pleat, the rows share the space evenly.
-    std::size_t pieceIndex = 0;
-#pragma warning(suppress : 4996)
-    const char* outRowsText = std::getenv("TT_OUTROWS");
-#pragma warning(suppress : 4996)
-    const char* rowsText = std::getenv("TT_ROWS");
-    const int outRows = outRowsText ? std::atoi(outRowsText) : rowsBesideFolds, creaseRows = rowsText ? std::atoi(rowsText) : rowsBesideFolds;
+    // nearer than a few rows, as between the folds of a pleat, the rows share the space evenly. The outline has
+    // none: with rows along it, two panels sewn to each other went through each other beside their seam while
+    // it was drawn shut, and stayed caught so.
     for (const auto& [a, b] : lines.creasePieces()) {
-        const int rowsHere = pieceIndex++ < lines.outlinePieces() ? outRows : creaseRows;
-        if (rowsHere <= 0) continue;
         const Vec2 along = b - a;
         const double size = length(along);
         if (size < off) continue;  // the short end of a line: its neighbours have rows over it
         const Vec2 middle = (a + b) * 0.5, out = Vec2{-along.y, along.x} * (1.0 / size);
         const double even = size * std::numbers::sqrt3 / 2.0;
         for (const double side : {1.0, -1.0}) {
-            const double space = lines.across(middle, out * side, (2.0 * rowsHere + 1.0) * even);
+            const double space = lines.across(middle, out * side, (2.0 * rowsBesideFolds + 1.0) * even);
             const int slots = std::max(1, static_cast<int>(std::lround(space / even)));
             const double row = space / slots;
-            for (int k = 1; k <= std::min(rowsHere, slots - 1); ++k) {
+            for (int k = 1; k <= std::min(rowsBesideFolds, slots - 1); ++k) {
                 const Vec2 at = (k % 2 == 1 ? middle : a) + out * (side * row * k);
                 if (!lines.inside(at) || lines.within(at, off)) continue;
                 if (near.anyNear(at, fromLines, [&](uint32_t i) { return length(points[i] - at) < (i < onLines ? 0.9 * size : std::max(0.9 * row, off)); })) continue;

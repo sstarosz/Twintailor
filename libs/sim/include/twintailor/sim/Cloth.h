@@ -369,7 +369,6 @@ private:
 
     // Cloth against cloth.
     double apart_ = 0.0;       // how far apart particles are kept
-    std::vector<std::vector<uint32_t>> linked_;  // KNOB
     // Of each panel, its creases' lines in the flat pattern and how far from them a crease alone keeps its two
     // sides apart: particles there are not kept apart by their distance too (besideACrease in Cloth.cpp).
     struct Creases {
