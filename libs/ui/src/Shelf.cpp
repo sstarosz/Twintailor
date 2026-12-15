@@ -187,14 +187,19 @@ Shelf::Shelf(QWidget* parent) : QWidget(parent) {
         to->addSeparator();
     };
     // Each action is shown once. What every stage needs is in the two bars
-    // around the shelf; the tabs hold what is made in that stage.
+    // around the shelf; the tabs hold what is made in that stage. Draft is in
+    // groups: shapes; what changes an edge or a line; the folds that stand for
+    // several of those at once; what repeats a whole panel; the body; the panel's
+    // formulas and place.
     QToolBar* draft = row("Draft");
     tools(draft, {Tool::Rectangle, Tool::Circle, Tool::Ring});
-    tools(draft, {Tool::Point, Tool::Dart, Tool::Curve, Tool::Line, Tool::Length, Tool::Mirror, Tool::Pleats, Tool::Crease});
-    tools(draft, {Tool::Cut, Tool::Split});
-    tools(draft, {Tool::Measure, Tool::MeasureAlong});
+    tools(draft, {Tool::Point, Tool::Curve, Tool::Line, Tool::Length, Tool::Cut, Tool::Split});
+    tools(draft, {Tool::Dart, Tool::Pleats, Tool::Crease});
+    draft->addAction(action(Tool::Mirror));
     draft->addAction(instance_);
     draft->addAction(mirroredInstance_);
+    draft->addSeparator();
+    tools(draft, {Tool::Measure, Tool::MeasureAlong});
     draft->addAction(bake_);
     draft->addAction(placeFromTable_);
     QToolBar* sew = row("Sew");
