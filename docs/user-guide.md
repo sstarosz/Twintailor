@@ -242,6 +242,12 @@ length. With no edge selected, Measure is the tape for the body (above).
   left, cuts short one that crosses it, and drops one that is outside; a split
   gives each piece its lines. Cut and Split are offered only the lines that go from
   one side to another.
+- **Curved edges**: the Curve tool (V) bends an edge into an arc with a click: a little,
+  outwards, with a small circle in its middle and how far it bulges written beside it. Drag
+  that circle with Select to shape the arc (its layer, Curve, has the same number, **Bulge**,
+  which can be a formula; then the circle is locked). On a symmetric panel the other half
+  follows. The Free curve tool (Shift+V) makes an edge a free curve instead, with two
+  handles to drag; an edge that is round already (a circle's) can only be made a free curve.
 - **Curved lines**: the Curve tool (V) takes a line too. A click bends it a little and
   shows a small circle in its middle; drag that circle with Select to shape the arc
   (the line's layer has the same number, **Bulge**, which can be a formula). A cut along
@@ -725,7 +731,7 @@ length. With no edge selected, Measure is the tape for the body (above).
 - **Selected edges** are thick and amber on the table, on one panel or on
   several. With two selected, the Sew tool's key (S) sews them as pieces lying
   side by side meet; if the wrong ends meet, twist the seam on its card. With
-  one selected, V curves it and shows its handles, M mirrors the panel across
+  one selected, V bends it and shows the circle in its middle, M mirrors the panel across
   it (a straight edge), and the Length tool on the shelf opens its length to
   type. Delete does not remove an edge.
 - **Selected seams** are wider on the table, their second side green, with amber dashed lines and rings, and amber in 3D; their rows are marked in

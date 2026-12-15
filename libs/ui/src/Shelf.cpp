@@ -35,7 +35,8 @@ const auto toolInfo = std::to_array<ToolInfo>({
     {Tool::Ring, Icon::Ring, theme::text, "Ring", "G", "Click on the table."},
     {Tool::Point, Icon::Point, theme::text, "Point", "P", "Click an edge: a point goes there. Drag it to move it; double-click it to type how far it is from the corner."},
     {Tool::Dart, Icon::Dart, theme::text, "Dart", "", "Click an edge: a dart goes into it, sewn shut. Press inside a panel and drag: a dart with two tips is drawn from one tip to the other, leaning as you draw it; Ctrl: square to its edge, or 45°. A click inside puts one of the usual size. Then drag its points to correct it, or type its numbers in its card."},
-    {Tool::Curve, Icon::Curve, theme::text, "Curve", "V", "Click an edge or a line, then drag its handles."},
+    {Tool::Curve, Icon::Curve, theme::text, "Curve", "V", "Click an edge or a line: it bends into an arc. Drag the circle in its middle to shape it."},
+    {Tool::FreeCurve, Icon::FreeCurve, theme::text, "Free curve", "Shift+V", "Click an edge: it becomes a free curve. Drag its two handles to shape it."},
     {Tool::Line, Icon::Line, theme::text, "Line", "L", "Click where it starts, then where it ends."},
     {Tool::Length, Icon::Lengths, theme::text, "Length", "", "Click an edge or a line, then type its length: a waist and an ankle can differ, and so can a knee."},
     {Tool::Mirror, Icon::Mirror, theme::symmetry, "Mirror", "M", "Click a straight edge."},
@@ -190,7 +191,7 @@ Shelf::Shelf(QWidget* parent) : QWidget(parent) {
     // around the shelf; the tabs hold what is made in that stage.
     QToolBar* draft = row("Draft");
     tools(draft, {Tool::Rectangle, Tool::Circle, Tool::Ring});
-    tools(draft, {Tool::Point, Tool::Dart, Tool::Curve, Tool::Line, Tool::Length, Tool::Mirror, Tool::Pleats, Tool::Crease});
+    tools(draft, {Tool::Point, Tool::Dart, Tool::Curve, Tool::FreeCurve, Tool::Line, Tool::Length, Tool::Mirror, Tool::Pleats, Tool::Crease});
     tools(draft, {Tool::Cut, Tool::Split});
     tools(draft, {Tool::Measure, Tool::MeasureAlong});
     draft->addAction(instance_);

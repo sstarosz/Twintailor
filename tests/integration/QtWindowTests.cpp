@@ -853,7 +853,7 @@ TEST_CASE("Rectangle and Circle are dragged out and Ring is a click; each new pa
     EXPECT((w.doc().panels().size() == 4), "each is one undo step");
 }
 
-TEST_CASE("Point puts a corner on an edge; Curve makes an edge a curve with handles", "[qt]")
+TEST_CASE("Point puts a corner on an edge; Curve bends an edge into an arc whose circle is dragged; Free curve gives it handles", "[qt]")
 {
     Table w;
     TableView* table = w.table();
@@ -869,7 +869,19 @@ TEST_CASE("Point puts a corner on an edge; Curve makes an edge a curve with hand
 
     choose(w, Tool::Curve);
     click(table, table->toScreen(between(bottomRight, topRight, 0.5)));
-    EXPECT((lastIs<Bezier>(w.doc(), plain) && w.window.shelf()->tool() == Tool::Select), "a click on an edge makes it a curve, ready to drag its handles");
+    REQUIRE(lastIs<Curve>(w.doc(), plain));
+    EXPECT((w.window.shelf()->tool() == Tool::Select), "a click on an edge bends it into an arc, ready to drag its circle");
+    const OpRef<Curve> arc(w.doc().operations(plain).back());
+    const double was = *asNumber(w.doc().get(arc).bulge);
+    const QPointF middleOnTable = table->toScreen(between(bottomRight, topRight, 0.5) + Vec2{was, 0.0});  // the right edge bulges out, to the right
+    drag(table, middleOnTable, middleOnTable + QPointF(table->toScreen({3.0, 0.0}).x() - table->toScreen({0.0, 0.0}).x(), 0.0));
+    EXPECT((std::abs(*asNumber(w.doc().get(arc).bulge) - (was + 3.0)) < 0.15), "dragging the circle in its middle 3 cm out bulges it 3 cm more");
+    w.window.shelf()->undo()->trigger();
+    EXPECT((std::abs(*asNumber(w.doc().get(arc).bulge) - was) < 1e-9), "one undo takes the drag back");
+
+    choose(w, Tool::FreeCurve);
+    click(table, table->toScreen(between(bottomLeft, w.corner(plain, -1, 1), 0.5)));
+    EXPECT((lastIs<Bezier>(w.doc(), plain) && w.window.shelf()->tool() == Tool::Select), "Free curve makes an edge a free curve, ready to drag its handles");
 }
 
 TEST_CASE("Line joins two places, on an edge or inside; Cut takes away the side clicked; Split makes two panels", "[qt]")
@@ -5125,7 +5137,7 @@ TEST_CASE("every sample meshes; random clicks, drags and keys on both views and 
     const int rounds = qEnvironmentVariableIsSet("FUZZ") ? qEnvironmentVariableIntValue("FUZZ") : 60;
     const std::vector<QAction*> tools = [&] {
         std::vector<QAction*> found;
-        for (const Tool tool : {Tool::Select, Tool::Move, Tool::Rotate, Tool::Scale, Tool::Rectangle, Tool::Circle, Tool::Ring, Tool::Point, Tool::Curve,
+        for (const Tool tool : {Tool::Select, Tool::Move, Tool::Rotate, Tool::Scale, Tool::Rectangle, Tool::Circle, Tool::Ring, Tool::Point, Tool::Curve, Tool::FreeCurve,
                                 Tool::Line, Tool::Length, Tool::Mirror, Tool::Cut, Tool::Split, Tool::Sew})
             found.push_back(w.window.shelf()->action(tool));
         return found;
@@ -7173,7 +7185,7 @@ TEST_CASE("selected edges are sewn with the Sew tool's key; one is curved, given
     click(w.table(), w.at(15, 0));
     shelf.action(Tool::Curve)->trigger();
     EXPECT((layers() == 2 && w.window.selected() == w.left && shelf.tool() == Tool::Select), "V curves the selected edge");
-    EXPECT((shelf.action(session::SelectionMode::Panel)->isChecked() && w.window.helpLine().contains("handles")), "in the panel mode, where its handles are dragged");
+    EXPECT((shelf.action(session::SelectionMode::Panel)->isChecked() && w.window.helpLine().contains("circle")), "in the panel mode, where the circle in its middle is dragged");
     shelf.undo()->trigger();
 
     // With nothing selected the tool waits for its click, and the handles are there afterwards.

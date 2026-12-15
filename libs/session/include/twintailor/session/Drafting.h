@@ -152,9 +152,12 @@ struct DrawCircle {
 struct PlaceRing {
     Vec2 centre;  // where the ring's centre goes
 };
+// A click on an edge with the Curve tool: it bends into an arc, with a circle in its middle to drag.
+// With the Free curve tool (`free`) it becomes a free curve, with two handles.
 struct BendEdge {
     PanelId panel;
     EdgeRef edge;
+    bool free = false;
 };
 // A click on an internal line with the Curve tool: it bends a little, and its handle is shown.
 struct BendLineAt {
@@ -165,6 +168,13 @@ struct BendLineAt {
 struct MoveLineBend {
     PanelId panel;
     LineRef line;
+    Vec2 to;
+    DragPhase phase{};
+};
+// The circle in the middle of an edge an arc layer bends, dragged: the edge bulges through `to`, on the table.
+struct MoveEdgeBend {
+    PanelId panel;
+    EdgeRef edge;
     Vec2 to;
     DragPhase phase{};
 };
@@ -363,7 +373,7 @@ struct PlaceAgain {
 // taken back, and what is left of it, until the next Begin, does nothing.
 struct CancelDrag {};
 
-using Gesture = std::variant<SelectPanel, MovePanel, MoveCorner, MoveHandle, DrawRect, DrawCircle, PlaceRing, BendEdge, BendLineAt, MoveLineBend,
+using Gesture = std::variant<SelectPanel, MovePanel, MoveCorner, MoveHandle, DrawRect, DrawCircle, PlaceRing, BendEdge, BendLineAt, MoveLineBend, MoveEdgeBend,
                              DrawLine, EditLineLength, FoldAt, EditCrease, CutAway, SplitAt, MirrorAcross, PleatEdge, NameLength, EditLength, UseShapeLength, RotatePanel, SelectCorners, SewEdges, Sew, AddPointOn, AddDartOn, EditPoint,
                              ScalePanel, MoveInSpace, TurnInSpace, AddBeside, DeletePanel, DeleteSelection, CopySelection, DuplicateSelection, PastePanel, SelectPanels,
                              SewAsSource, SelectEdges, SelectSeams, ChooseMode, MeasureAt, PlaceAgain, CancelDrag>;
@@ -509,6 +519,7 @@ private:
     Outcome on(Session&, const BendEdge&);
     Outcome on(Session&, const BendLineAt&);
     Outcome on(Session&, const MoveLineBend&);
+    Outcome on(Session&, const MoveEdgeBend&);
     Outcome on(Session&, const AddPointOn&);
     Outcome on(Session&, const AddDartOn&);
     Outcome on(Session&, const DrawLine&);
