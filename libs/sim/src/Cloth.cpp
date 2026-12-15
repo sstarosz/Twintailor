@@ -5,6 +5,7 @@
 #include <bit>
 #include <cmath>
 #include <cstdint>
+#include <cstdlib>
 #include <limits>
 #include <map>
 #include <numeric>
@@ -246,8 +247,17 @@ Cloth::Cloth(const ClothMesh& mesh, const Placement& start, Behaviour behaviour)
     for (const Stitch& stitch : mesh.stitches) {
         if (stitch.panelA >= firstOf_.size() || stitch.panelB >= firstOf_.size()) continue;
         if (firstOf_[stitch.panelA] == none || firstOf_[stitch.panelB] == none) continue;
+#pragma warning(suppress : 4996)
+        if (std::getenv("TT_NODOWN") && stitch.under < 0.0) continue;  // KNOB
+#pragma warning(suppress : 4996)
+        if (std::getenv("TT_NOLAP") && stitch.lap != 0.0) continue;  // KNOB
         const uint32_t a = firstOf_[stitch.panelA] + stitch.pointA, b = firstOf_[stitch.panelB] + stitch.pointB;
         Thread thread{a, b, 0.0, stitch.seam};
+#pragma warning(suppress : 4996)
+        static const bool downPlain = std::getenv("TT_DOWNPLAIN") != nullptr;  // KNOB
+#pragma warning(suppress : 4996)
+        static const double downScale = std::getenv("TT_DOWNSCALE") ? std::atof(std::getenv("TT_DOWNSCALE")) : 1.0;  // KNOB
+        if (downPlain && stitch.under < 0.0) { thread.lap = -stitch.under * downScale; threads_.push_back(thread); continue; }  // KNOB
         if (stitch.under != 0.0) {
             thread.under = stitch.under;
             thread.lap = stitch.lap;
@@ -1008,7 +1018,9 @@ void Cloth::keepTrianglesApart() {
         for (std::size_t k = 0; k < 4; ++k) slid = slid + (at_[who[k]] - before_[who[k]]) * share[k];
         slid = slid - away * dot(slid, away);
         const double far = length(slid);
-        const Vec3 push = away * depth - (far > 1e-12 ? slid * (std::min(far, behaviour_.friction * depth) / far) : Vec3{});
+#pragma warning(suppress : 4996)
+        static const bool noFriction = std::getenv("TT_NOFRICTION") != nullptr;  // KNOB
+        const Vec3 push = away * depth - (far > 1e-12 && !noFriction ? slid * (std::min(far, behaviour_.friction * depth) / far) : Vec3{});
         for (std::size_t k = 0; k < 4; ++k) at_[who[k]] = at_[who[k]] + push * (light[k] * share[k] / whole);
     }
 }
@@ -1029,11 +1041,12 @@ void Cloth::restOnBody(const DistanceField* field, double nearing, double standi
         if (lightness_[i] == 0.0) continue;
         const bool bodyInReach = field && clearance_[i] < outOfReach;
         if (!bodyInReach && at_[i].y >= standing) continue;  // nothing within reach
-        const auto pushOut = [&](Vec3 outward, double depth) {
+        const auto pushOut = [&](Vec3 outward, double depth, bool roomFollows) {
             at_[i] = at_[i] + outward * depth;
-            // Its room goes with it: held to where it was, it would be pulled back into the body pass after
-            // pass, and cloth stretched over the body would be held there, strained, until it jumped free.
-            if (roomFrom_.size() == at_.size()) roomFrom_[i] = roomFrom_[i] + outward * depth;
+            // Out of the body its room goes with it: held to where it was, it would be pulled back in pass after
+            // pass, and cloth stretched over the body would be held there, strained, until it jumped free. Not
+            // off the floor, where cloth lies flat: there the room keeps cloth from slipping through cloth.
+            if (roomFollows && roomFrom_.size() == at_.size()) roomFrom_[i] = roomFrom_[i] + outward * depth;
             const Vec3 moved = at_[i] - before_[i];
             const Vec3 sideways = moved - outward * dot(moved, outward);
             const double slid = length(sideways);
@@ -1048,10 +1061,10 @@ void Cloth::restOnBody(const DistanceField* field, double nearing, double standi
             const bool clear = room > 0.0 && nearing * nearing * dot(moved, moved) < room * room;
             if (!clear) {
                 const Contact contact = field->contact(at_[i]);
-                if (contact.distance < fromBody()) pushOut(contact.outward, fromBody() - contact.distance);
+                if (contact.distance < fromBody()) pushOut(contact.outward, fromBody() - contact.distance, true);
             }
         }
-        if (at_[i].y < standing) pushOut({0.0, 1.0, 0.0}, standing - at_[i].y);
+        if (at_[i].y < standing) pushOut({0.0, 1.0, 0.0}, standing - at_[i].y, false);
     }
 }
 
@@ -1301,10 +1314,14 @@ void Cloth::step(const Body& body, Solver solver) {
                 if (wa + wb <= 0.0) continue;
                 const Vec3 apart = at_[thread.b] - thread.behind - at_[thread.a];
                 const double gap = length(apart);
-                if (gap < 1e-9 || gap <= thread.left) continue;
-                const Vec3 along = apart * ((gap - thread.left) / gap / (wa + wb));
+                const double held = thread.under == 0.0 ? std::max(thread.left, thread.lap) : thread.left;  // KNOB
+                if (gap < 1e-9 || gap <= held) continue;
+                const Vec3 along = apart * ((gap - held) / gap / (wa + wb));
                 at_[thread.a] = at_[thread.a] + along * wa;
                 at_[thread.b] = at_[thread.b] - along * wb;
+#pragma warning(suppress : 4996)
+                static const char* coupleKnob = std::getenv("TT_COUPLE");  // KNOB
+                if (coupleKnob && (*coupleKnob == '2' || !sewing()) && dot(thread.behind, thread.behind) > 1e-12) balanceTurn(thread, along * wa);  // KNOB
             }
             // Layers sewn through each other are put in their order before cloth is kept from cloth.
             if (pass == 0) keepLayersInOrder(sub == 0);
@@ -1478,6 +1495,12 @@ void Cloth::findBehind() {
         // after: the stitch pulls sideways at a particle that stands off the cloth, which turns the cloth
         // round, and all the folds of knife pleats turn it the same way. Sewn, the cloth is held by friction.
         thread.behind = thread.under > 0.0 || !sewing() ? thread.front * -thread.under : Vec3{};
+#pragma warning(suppress : 4996)
+        static const bool noBehind = std::getenv("TT_NOBEHIND") != nullptr;  // KNOB
+        if (noBehind && !sewing()) thread.behind = {};
+#pragma warning(suppress : 4996)
+        static const char* asTouching = std::getenv("TT_UNDERTOUCH") ? std::getenv("TT_UNDERTOUCH") : "1";  // KNOB
+        if (asTouching && thickness_ > 0.0 && (*asTouching == '2' || thread.under < 0.0)) thread.behind = thread.behind * ((thickness_ + 0.1) / thickness_);  // KNOB
         if (thread.lap == 0.0 || oneWay <= 0.0) continue;
         // In from the edge: towards the middle of the triangles at a, along the cloth.
         Vec3 in{};
@@ -1487,6 +1510,39 @@ void Cloth::findBehind() {
         }
         in = in - sum * (dot(in, sum) / (size * size));
         if (length(in) > 1e-9) thread.behind = thread.behind + in * (thread.lap / length(in));
+    }
+}
+
+// KNOB: a stitch pulls the cloth at a at the place behind it, not at a: the cloth round a is turned as much as
+// that pull turns it there, so that the stitch turns the garment round nothing.
+void Cloth::balanceTurn(const Thread& thread, Vec3 pull) {
+    const Vec3 turn = cross(thread.behind, pull);
+    std::array<uint32_t, 16> corners{};
+    std::size_t count = 0;
+    for (uint32_t f = thread.firstFace; f < thread.firstFace + thread.faces; ++f)
+        for (const uint32_t corner : throughFaces_[f])
+            if (count < corners.size() && std::find(corners.begin(), corners.begin() + static_cast<std::ptrdiff_t>(count), corner) == corners.begin() + static_cast<std::ptrdiff_t>(count)) corners[count++] = corner;
+    if (count < 3) return;
+    const Vec3 facing = normalized(thread.front);
+    Vec3 middle{};
+    for (std::size_t k = 0; k < count; ++k) middle = middle + at_[corners[k]];
+    middle = middle * (1.0 / static_cast<double>(count));
+    const Vec3 u = normalized(std::abs(facing.x) < 0.9 ? cross(facing, Vec3{1.0, 0.0, 0.0}) : cross(facing, Vec3{0.0, 1.0, 0.0}));
+    const Vec3 v = cross(facing, u);
+    double uu = 0.0, uv = 0.0, vv = 0.0;
+    std::array<std::array<double, 2>, 16> arm{};
+    for (std::size_t k = 0; k < count; ++k) {
+        const Vec3 lever = cross(at_[corners[k]] - middle, facing);
+        arm[k] = {dot(lever, u), dot(lever, v)};
+        uu += arm[k][0] * arm[k][0], uv += arm[k][0] * arm[k][1], vv += arm[k][1] * arm[k][1];
+    }
+    const double det = uu * vv - uv * uv;
+    if (std::abs(det) < 1e-12) return;
+    const double tu = dot(turn, u), tv = dot(turn, v);
+    const double su = (vv * tu - uv * tv) / det, sv = (uu * tv - uv * tu) / det;
+    for (std::size_t k = 0; k < count; ++k) {
+        const double force = arm[k][0] * su + arm[k][1] * sv;
+        at_[corners[k]] = at_[corners[k]] + facing * force;
     }
 }
 

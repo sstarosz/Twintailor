@@ -290,6 +290,7 @@ private:
     void solve(const std::vector<Hinge>& hinges);  // turns each crease's two sides towards its angle
     void solveSeamFolds();  // resists bending across a shut seam where its fold has opened to nothing, as inside a panel
     // Puts what is inside the body or under the floor outside, held back sideways by friction (of cloth not draped, and draped).
+    void balanceTurn(const Thread& thread, Vec3 pull);  // KNOB
     void restOnBody(const DistanceField* field, double nearing, double standing, const std::array<double, 2>& friction);
 
     // Cloth against cloth by triangles (Solver::Triangles).

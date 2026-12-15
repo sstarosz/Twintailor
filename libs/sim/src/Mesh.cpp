@@ -3,6 +3,7 @@
 #include "twintailor/sim/Layout.h"
 
 #include <algorithm>
+#include <cstdlib>
 #include <cmath>
 #include <exception>
 #include <limits>
@@ -552,8 +553,14 @@ private:
 // distance apart, as many as a triangular grid of that distance has.
 constexpr double keptApart = 0.73;
 // How far particles inside are kept from the outline and from creases' lines, as a share of the particle
-// distance: nearer, the cloth would keep them apart from the particles there (Cloth.h).
-constexpr double keptOff = 0.6;
+// distance: nearly as far as a row of even triangles stands from the next (0.87). Nearer, the strip of
+// triangles along an edge is narrow and folds over easily: a waistband's lower edge rolls under.
+static const double keptOff = [] { 
+#pragma warning(suppress : 4996)
+    const char* v = std::getenv("TT_OFF"); return v ? std::atof(v) : 0.67; }();  // KNOB
+static const double keptOffCreases = [] { 
+#pragma warning(suppress : 4996)
+    const char* v = std::getenv("TT_OFFC"); return v ? std::atof(v) : 0.65; }();  // KNOB
 // How far particles inside are kept from the outline's and the creases' particles, as a share of the
 // particle distance: a little less than those are from each other. Nearer, a narrow strip between two creases,
 // as a pleat's layers are, gets more particles than its share of the cloth, and its layers hold to each other. As
@@ -580,8 +587,8 @@ public:
     // The creases' pieces.
     std::span<const std::pair<Vec2, Vec2>> creasePieces() const { return std::span(pieces_); }
     // Whether a piece of the outline or of a crease's line is nearer the place than `reach`.
-    bool within(Vec2 p, double reach) const {
-        return cells_.anyNear(p, reach, [&](uint32_t i) { return distanceToSegment(p, pieces_[i].first, pieces_[i].second) < reach; });
+    bool within(Vec2 p, double reach, double creaseReach) const {
+        return cells_.anyNear(p, std::max(reach, creaseReach), [&](uint32_t i) { return distanceToSegment(p, pieces_[i].first, pieces_[i].second) < (i < outlinePieces_ ? reach : creaseReach); });
     }
     // How far from `from` the way `way` (of length 1) meets a piece, up to `reach`.
     double across(Vec2 from, Vec2 way, double reach) const {
@@ -624,7 +631,7 @@ private:
 // so the same spot gets the same particle however the outline changes away from it, and a drape carried
 // over to a changed pattern keeps its particles there exactly (Cloth::continued).
 std::size_t spreadInside(std::vector<Vec2>& points, const Lines& lines, double distance, const Bounds& box, Vec2 anchor) {
-    const double apart = keptApart * distance, off = keptOff * distance, fromLines = std::max(keptFromLines * distance, apart);
+    const double apart = keptApart * distance, off = keptOff * distance, offCreases = keptOffCreases * distance, fromLines = std::max(keptFromLines * distance, apart);
     const std::size_t onLines = points.size();  // the outline's and the creases' particles
     constexpr uint64_t triesInASquare = 6;
     struct Place {
@@ -639,7 +646,7 @@ std::size_t spreadInside(std::vector<Vec2>& points, const Lines& lines, double d
                 const uint64_t key = mixed(mixed(static_cast<uint64_t>(column)) ^ static_cast<uint64_t>(row)) ^ k;
                 const uint64_t first = mixed(key), second = mixed(first), third = mixed(second);
                 const Vec2 at = anchor + Vec2{(static_cast<double>(column) + shareOf(first)) * apart, (static_cast<double>(row) + shareOf(second)) * apart};
-                if (lines.inside(at) && !lines.within(at, off)) places.push_back({third, at});
+                if (lines.inside(at) && !lines.within(at, off, offCreases)) places.push_back({third, at});
                 if (places.size() > triesInASquare * mostPoints) return points.size();
             }
     std::ranges::sort(places, [](const Place& a, const Place& b) { return a.order < b.order; });
@@ -651,7 +658,7 @@ std::size_t spreadInside(std::vector<Vec2>& points, const Lines& lines, double d
     for (const auto& [a, b] : lines.creasePieces()) {
         const Vec2 along = b - a;
         const double size = length(along);
-        if (size < off) continue;  // the short end of a line: its neighbours have rows over it
+        if (size < offCreases) continue;  // the short end of a line: its neighbours have rows over it
         const Vec2 middle = (a + b) * 0.5, out = Vec2{-along.y, along.x} * (1.0 / size);
         const double even = size * std::numbers::sqrt3 / 2.0;
         for (const double side : {1.0, -1.0}) {
@@ -660,7 +667,7 @@ std::size_t spreadInside(std::vector<Vec2>& points, const Lines& lines, double d
             const double row = space / slots;
             for (int k = 1; k <= std::min(rowsBesideFolds, slots - 1); ++k) {
                 const Vec2 at = (k % 2 == 1 ? middle : a) + out * (side * row * k);
-                if (!lines.inside(at) || lines.within(at, off)) continue;
+                if (!lines.inside(at) || lines.within(at, off, offCreases)) continue;
                 if (near.anyNear(at, fromLines, [&](uint32_t i) { return length(points[i] - at) < (i < onLines ? 0.9 * size : std::max(0.9 * row, off)); })) continue;
                 near.add(at, at, static_cast<uint32_t>(points.size()));
                 points.push_back(at);
@@ -760,7 +767,7 @@ void smoothed(std::vector<Vec2>& points, std::size_t firstFree, const std::vecto
         if (weight <= 0.0) continue;
         const Vec2 middle = weighed * (1.0 / weight);
         const auto keepsAll = [&](Vec2 p) {
-            if (lines.within(p, keptOff * distance)) return false;
+            if (lines.within(p, keptOff * distance, keptOffCreases * distance)) return false;
             for (uint32_t k = firstTriangle[i]; k < firstTriangle[i + 1]; ++k) {
                 std::array<Vec2, 3> corners{};
                 for (std::size_t c = 0; c < 3; ++c) corners[c] = triangles[around[k]][c] == i ? p : points[triangles[around[k]][c]];
@@ -1164,7 +1171,9 @@ ClothMesh meshOfCreased(const Document& doc, const Result& shapes, MeshSettings 
     // waistband: the layers of a pleat, each as thick as the cloth, cannot all end at one line, and edge to
     // edge the ones pushed off it leave holes in the seam. Where a seam is sewn through pleats, the pleated
     // side's edge lies `lapsUnder` in from the other side's edge, a layer under it.
-    constexpr double lapsUnder = 0.3;  // cm
+    static const double lapsUnder = [] {
+#pragma warning(suppress : 4996)
+    const char* v = std::getenv("TT_LAP"); return v ? std::atof(v) : 0.3; }();  // KNOB
     struct Shows {
         SeamId seam;
         uint32_t panel, point;
