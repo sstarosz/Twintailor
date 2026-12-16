@@ -49,8 +49,8 @@ PointCard::PointCard(QWidget* parent) : QFrame(parent) {
         "#pointMovedCaption { color: %7; padding: 0 4px; }"
         "#pointOtherMeasure { color: %2; padding: 0 8px; }"
         "#pointCard QFrame#pointNumber { background: %3; border: 1px solid %5; border-radius: 6px; }"
-        "#pointNumber QLineEdit { background: transparent; color: %4; border: 0; padding: 5px 2px 5px 8px; font-size: 15px; font-weight: 500; selection-background-color: %5; selection-color: %3; }"
-        "#pointNumber QLabel { color: %2; padding-right: 8px; }"
+        "#pointNumber QLineEdit { background: transparent; color: %4; border: 0; padding: 5px 8px 5px 6px; font-size: 15px; font-weight: 500; selection-background-color: %5; selection-color: %3; }"
+        "#pointNumber QLabel { color: %2; padding-left: 8px; }"
         "#pointProblem { color: %6; background: %1; border-radius: 4px; padding: 3px 8px; }")
                       .arg(theme::panel.name(), theme::quiet.name(), theme::field.name(), theme::text.name(), theme::selected.name(), theme::error.name(), theme::formula.name()) +
                   theme::cardButtons("#pointCard", "#pointApply"));
@@ -83,9 +83,9 @@ PointCard::PointCard(QWidget* parent) : QFrame(parent) {
         // A pull changes the text, and the text is shown at once like anything typed.
         connect(field, &ValueField::dragged, this, [this, field, unit](double value, session::DragPhase) {
             const bool place = field == inCm_ || field == asShare_;
-            field->setText(QString::fromStdString(formatValue(place ? placeWithin(value) : value, unit)));
+            field->setText(fieldText(place ? placeWithin(value) : value, unit));
         });
-        qobject_cast<QHBoxLayout*>(frame->layout())->addWidget(field, 1);  // the number takes the room, a word after it what it needs
+        qobject_cast<QHBoxLayout*>(frame->layout())->addWidget(field, 1);  // the number takes the room, a word before it what it needs
         return field;
     };
 
@@ -147,11 +147,11 @@ PointCard::PointCard(QWidget* parent) : QFrame(parent) {
     movedCaption->setToolTip("How far the point is moved from its place on the edge. A drag of the point changes these.");
     moved->addWidget(movedCaption);
     QFrame* acrossFrame = frameIn(moved);
+    acrossFrame->layout()->addWidget(new QLabel("x", acrossFrame));  // what the number is comes first: "x 0 cm"
     moveX_ = number(acrossFrame, Unit::Length, "pointMoveX", "How far the point is moved across from its place on the edge, in the panel's own directions.");
-    acrossFrame->layout()->addWidget(new QLabel("x", acrossFrame));
     QFrame* upFrame = frameIn(moved);
+    upFrame->layout()->addWidget(new QLabel("y", upFrame));  // what the number is comes first: "x 0 cm"
     moveY_ = number(upFrame, Unit::Length, "pointMoveY", "How far the point is moved up or down from its place on the edge, in the panel's own directions.");
-    upFrame->layout()->addWidget(new QLabel("y", upFrame));
     moved->addStretch(1);
     column->addLayout(moved);
 
