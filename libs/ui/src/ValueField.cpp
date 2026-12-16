@@ -159,10 +159,17 @@ void ValueField::selectNumber() {
 void ValueField::paintEvent(QPaintEvent* event) {
     QLineEdit::paintEvent(event);
     if (!showsUnit()) return;
-    // At the field's right end, a gap in from its edge; the text is kept out of there (keepRoomForUnit).
+    // Right after the number, as it is read: "58 cm". A text too long for the field runs to the room kept at
+    // its right end (keepRoomForUnit), and the unit stands there.
+    QStyleOptionFrame option;
+    initStyleOption(&option);
+    const QRect text = style()->subElementRect(QStyle::SE_LineEditContents, &option, this).marginsRemoved(textMargins());
+    constexpr int lineEditMargin = 2;  // QLineEdit's own, between its contents' edge and the text
+    const int end = std::min(text.left() + lineEditMargin + fontMetrics().horizontalAdvance(displayText()), text.right());
     QPainter painter(this);
     painter.setPen(theme::quiet);
-    painter.drawText(rect().adjusted(0, 0, -unitGap, 0), Qt::AlignRight | Qt::AlignVCenter, unitWord());
+    const int space = unit_ == Unit::Angle ? 0 : fontMetrics().horizontalAdvance(' ');  // "30°", but "58 cm"
+    painter.drawText(QRect(end + space, 0, width(), height()), Qt::AlignLeft | Qt::AlignVCenter, unitWord());
 }
 
 // The value of the number that is typed in the field now: a plain number, alone or with the field's own unit. A

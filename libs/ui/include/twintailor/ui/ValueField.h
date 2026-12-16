@@ -1,7 +1,7 @@
 #pragma once
 // A field for one number or formula. Its text is the number alone, "26", and
-// its unit, "cm", "°" or "%", is written beside it at the field's right end,
-// where it cannot be typed over; a number typed with another unit, "4 mm",
+// its unit, "cm", "°" or "%", is written right after it, "26 cm", where it
+// cannot be typed over; a number typed with another unit, "4 mm",
 // is read in that unit. A formula shows as "= chest / 4" in teal, with its
 // value as the tooltip. A number is dragged left or right to change it (Shift: faster,
 // Alt: finer); a click opens it for typing, as does any click on a formula.

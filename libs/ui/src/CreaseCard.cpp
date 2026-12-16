@@ -28,8 +28,8 @@ CreaseCard::CreaseCard(QWidget* parent) : QFrame(parent) {
         "#creaseCard { background: transparent; }"
         "#creaseCaption { color: %2; }"
         "#creaseCard QFrame#creaseNumber { background: %3; border: 1px solid %5; border-radius: 6px; }"
-        "#creaseNumber QLineEdit { background: transparent; color: %4; border: 0; padding: 5px 2px 5px 8px; font-size: 15px; font-weight: 500; selection-background-color: %5; selection-color: %3; }"
-        "#creaseNumber QLabel { color: %2; padding-right: 8px; }"
+        "#creaseNumber QLineEdit { background: transparent; color: %4; border: 0; padding: 5px 8px 5px 6px; font-size: 15px; font-weight: 500; selection-background-color: %5; selection-color: %3; }"
+        "#creaseNumber QLabel { color: %2; padding-left: 8px; }"
         "#creaseProblem { color: %6; background: %1; border-radius: 4px; padding: 3px 8px; }")
                       .arg(theme::panel.name(), theme::quiet.name(), theme::field.name(), theme::text.name(), theme::selected.name(), theme::error.name()) +
                   theme::cardButtons("#creaseCard", "#creaseApply"));
@@ -57,8 +57,9 @@ CreaseCard::CreaseCard(QWidget* parent) : QFrame(parent) {
         field->installEventFilter(this);
         // A pull changes the text, and the text is shown at once like anything typed.
         connect(field, &ValueField::dragged, this, [field, unit](double value, session::DragPhase) { field->setText(fieldText(value, unit)); });
-        inside->addWidget(field, 1);
+        // What the number is comes first, as it is read: "wide 2 cm".
         inside->addWidget(new QLabel(word, frame));
+        inside->addWidget(field, 1);
         row->addWidget(frame);
         return field;
     };

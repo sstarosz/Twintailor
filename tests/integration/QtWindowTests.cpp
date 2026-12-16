@@ -393,32 +393,35 @@ TEST_CASE("values are typed with or without their unit; what does not read is re
     EXPECT((field->text().startsWith("=")), "and shown as one");
 }
 
-TEST_CASE("a number field holds the number alone, and its unit is written beside it, where it cannot be typed over; a number typed in another unit is read in it", "[qt]")
+TEST_CASE("a number field holds the number alone, and its unit is written right after it, where it cannot be typed over; a number typed in another unit is read in it", "[qt]")
 {
     Window w;
     const Param chest = w.parameter("chest");
     ValueField* field = w.window.parameters()->field(chest);
-    // How much of the field's right end, inside its frame, is drawn in the colour of a label: the unit, whole.
-    const auto unitDrawn = [&] {
+    // How much of a part of the field, inside its frame, is drawn in the colour of a label: from a share of its
+    // width to another.
+    const auto unitDrawn = [&](double from = 0.0, double to = 1.0) {
         const QImage picture = field->grab().toImage();
         const int frame = 4 * static_cast<int>(picture.devicePixelRatio());
         int drawn = 0;
         for (int y = frame; y < picture.height() - frame; ++y)
-            for (int x = picture.width() * 3 / 4; x < picture.width() - frame; ++x) {
+            for (int x = std::max(frame, static_cast<int>(picture.width() * from)); x < std::min(picture.width() - frame, static_cast<int>(picture.width() * to)); ++x) {
                 const QColor colour = picture.pixelColor(x, y);
                 drawn += std::abs(colour.red() - theme::quiet.red()) + std::abs(colour.green() - theme::quiet.green()) + std::abs(colour.blue() - theme::quiet.blue()) < 60 ? 1 : 0;
             }
         return drawn;
     };
     type(field, "104");
-    EXPECT((field->text() == "104" && unitDrawn() > 0), "the text is the number alone, and its unit is written at the field's right end");
+    EXPECT((field->text() == "104" && unitDrawn(0.0, 0.5) > 0 && unitDrawn(0.5, 1.0) == 0), "the text is the number alone, and its unit is written right after it: 104 cm");
     field->selectAll();
     EXPECT((field->selectedText() == "104"), "all of the text is the number: typing over it leaves the unit");
     type(field, "400 mm");
     EXPECT((asNumber(w.doc().get(chest).value) == 40.0 && field->text() == "40"), "400 mm typed is 40 cm, shown as 40 beside its cm");
     field->setFocus();
     field->setText("400 mm");
-    EXPECT((unitDrawn() == 0), "while a number with a unit of its own is typed, the field's unit is not written beside it");
+    // Past "400 mm", where "cm" would follow it.
+    const double past = (field->fontMetrics().horizontalAdvance("400 mm ") + 14.0) / field->width();
+    EXPECT((unitDrawn(past, 1.0) == 0), "while a number with a unit of its own is typed, the field's unit is not written beside it");
     QKeyEvent escape(QEvent::KeyPress, Qt::Key_Escape, Qt::NoModifier);
     QApplication::sendEvent(field, &escape);
     type(field, "= length + 30");
@@ -9053,6 +9056,11 @@ TEST_CASE("the Dart tool puts a diamond where the inside of the selected panel i
     EXPECT((card.tailField()->isVisible() && card.tailField()->text() == "-1" && card.fromEdgeField()->text() == "20"), "its card has its tail's own and how far in from the edge it is");
     EXPECT((card.widthField()->text() == "2" && card.heightField()->text() == "18" && card.depthField()->text() == "1"),
            "with its width, its height and its tip's own: the tip 10 cm from the widest place, the tail 8 cm");
+    for (const QLineEdit* field : {static_cast<QLineEdit*>(card.widthField()), static_cast<QLineEdit*>(card.heightField()), static_cast<QLineEdit*>(card.tailField())}) {
+        const QLabel* word = field->parentWidget()->findChild<QLabel*>();
+        REQUIRE(word != nullptr);
+        EXPECT((word->geometry().right() <= field->geometry().left()), "each of the card's words comes before its number: wide 2 cm, high 18 cm");
+    }
     {
         const QRectF dartBox = QRectF(table->toScreen(at(dart().start())), table->toScreen(at(dart().end()))).normalized().united(QRectF(table->toScreen(at(dart().tip())), table->toScreen(at(dart().tail()))).normalized());
         EXPECT((!QRectF(card.geometry()).intersects(dartBox)), "the card covers no part of the dart");
@@ -9201,6 +9209,13 @@ TEST_CASE("the Point tool adds one Point layer with no card; a double-click on t
     doubleClick({6.0, 44.8});
     REQUIRE(card.what().has_value());
     EXPECT((card.isVisible() && card.measureButton(Measured::FromEnd)->isChecked() && card.placeField()->text() == "6"), "a double-click on the point opens its card, with its place");
+    {
+        // Read from left to right: what the number is, the number, its unit.
+        const QWidget* frame = card.moveXField()->parentWidget();
+        const QLabel* word = frame->findChild<QLabel*>();
+        REQUIRE(word != nullptr);
+        EXPECT((word->text() == "x" && word->geometry().right() <= card.moveXField()->geometry().left()), "the word comes before its number: x 0 cm");
+    }
     EXPECT((card.measureButton(Measured::FromEnd)->text() == "cm →" && card.measureButton(Measured::FromStart)->text() == "← cm"),
            "each arrow says which way its distance runs on the screen, on the side it points to: from the left corner to the right, and from the right one to the left");
     // The table marks the point and draws its distance, in the colour of formulas, inside the panel.
