@@ -1297,6 +1297,41 @@ TEST_CASE("a length label is double-clicked as a person does it: the first click
     EXPECT((w.table()->lengthEditor() != nullptr), "the second click then opens a box on the table to type that length");
 }
 
+// #276
+TEST_CASE("the corner mode shows the lengths of the chosen panel, while a corner is dragged and after; a double-click on one types it", "[qt]")
+{
+    Table w;
+    TableView* table = w.table();
+    const PanelId plain = w.panel("plain");
+    w.window.shelf()->action(session::SelectionMode::Corner)->trigger();
+    const Vec2 topRight = w.corner(plain, 1, 1);
+    click(table, table->toScreen(topRight));
+    w.window.tick();
+    REQUIRE(w.window.selectedCorners().size() == 1);
+    table->grab();
+    EXPECT((!table->lengthLabels().empty()), "a chosen corner shows its panel's lengths");
+
+    const QPointF from = table->toScreen(topRight);
+    send(table, QEvent::MouseButtonPress, from, Qt::LeftButton, Qt::LeftButton, {});
+    for (int i = 1; i <= 5; ++i) send(table, QEvent::MouseMove, by(from, table, 0, i), Qt::NoButton, Qt::LeftButton, {});
+    table->grab();
+    EXPECT((!table->lengthLabels().empty()), "and while the corner is dragged");
+    send(table, QEvent::MouseButtonRelease, by(from, table, 0, 5), Qt::LeftButton, Qt::NoButton, {});
+    w.window.tick();
+    table->grab();
+    REQUIRE(!table->lengthLabels().empty());
+
+    const QPointF at = table->lengthLabels().front().first.center();
+    send(table, QEvent::MouseButtonPress, at, Qt::LeftButton, Qt::LeftButton, {});
+    send(table, QEvent::MouseButtonRelease, at, Qt::LeftButton, Qt::NoButton, {});
+    w.window.tick();
+    table->grab();
+    EXPECT((w.window.selectedCorners().size() == 1 && !table->lengthLabels().empty()), "one click on a label keeps the corner chosen, and the labels shown");
+    send(table, QEvent::MouseButtonDblClick, at, Qt::LeftButton, Qt::LeftButton, {});
+    send(table, QEvent::MouseButtonRelease, at, Qt::LeftButton, Qt::NoButton, {});
+    EXPECT((table->lengthEditor() != nullptr), "the second click opens a box on the table to type that length");
+}
+
 TEST_CASE("the Length tool on the shelf gives a clicked edge a length of its own; what it keeps is chosen in its layer", "[qt]")
 {
     Table w;
