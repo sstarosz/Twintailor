@@ -5451,7 +5451,8 @@ TEST_CASE("the status bar's help line gives way to the frame times, and both to 
     };
     at(2400);  // as wide as the owner's window
     EXPECT((times->width() >= times->sizeHint().width() && help->fontMetrics().horizontalAdvance(help->text()) <= help->width()), "with room, the frame times and the hint are shown whole");
-    at(1400);
+    // Room for the frame times, the pointer's place and half the hint, whatever the fonts' widths.
+    at(times->sizeHint().width() + pointer->sizeHint().width() + help->fontMetrics().horizontalAdvance(help->text()) / 2 + 100);
     EXPECT((times->width() >= times->sizeHint().width()), "with less room, the frame times are still whole");
     EXPECT((help->fontMetrics().horizontalAdvance(help->text()) > help->width()), "and the Select tool's hint is what is cut");
     at(1100);
