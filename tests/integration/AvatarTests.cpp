@@ -136,7 +136,6 @@ TEST_CASE("a band sewn shut, with a skirt sewn to it, closes every seam on a bod
         for (const Stitch& stitch : mesh.stitches)
             widest = std::max(widest, length(cloth.positions()[stitch.panelA][stitch.pointA] - cloth.positions()[stitch.panelB][stitch.pointB]));
         std::printf("      skirt %.0f cm wide: widest stitch %.2f cm\n", skirtWidth, widest);
-        for (const Stitch& stitch : mesh.stitches) { const double w = length(cloth.positions()[stitch.panelA][stitch.pointA] - cloth.positions()[stitch.panelB][stitch.pointB]); if (w > 0.5) { const Vec2 fa = mesh.panels[stitch.panelA].points[stitch.pointA], fb = mesh.panels[stitch.panelB].points[stitch.pointB]; const Vec3 q = cloth.positions()[stitch.panelA][stitch.pointA]; std::printf("DIAG open %.2f: %u (%.1f,%.1f) - %u (%.1f,%.1f) at (%.1f,%.1f,%.1f)\n", w, stitch.panelA, fa.x, fa.y, stitch.panelB, fb.x, fb.y, q.x, q.y, q.z); } }  // DIAG
         INFO("skirt " << skirtWidth << " cm wide");
         EXPECT((cloth.sound()), "every position is still a number");
         EXPECT((!cloth.sewing()), "the sewing is over");
@@ -804,6 +803,34 @@ TEST_CASE("the flared pleated skirt sample sews shut on the avatar and flares: i
     EXPECT(cloth.fastest() < 3.0, "and it has come to rest");
 }
 
+TEST_CASE("the flared pleated skirt sample with its pleats stitched down comes to rest on the avatar and does not turn round the waist")
+{
+    // Stitched down 10 cm the skirt went round the waist for good, some 50 degrees a second; stitched down as far
+    // as the pleats go, too. Its knife pleats all lie one way, and the body's friction, held back between the
+    // corrections of the stitches, pushed the skirt round a little in every step.
+    for (const double down : {10.0, 40.0}) {
+        Document doc = session::samples()[12].build();
+        for (const Param parameter : doc.parameters())
+            if (doc.get(parameter).name == "stitched_down") doc.set(parameter, Expr(down));
+        const ClothMesh mesh = meshOf(doc, evaluate(doc));
+        Cloth cloth(mesh, arranged(doc, mesh));
+        // Where a particle of the front's waist is round the body, in degrees.
+        const auto round = [&] {
+            const Vec3 p = cloth.positions()[1][0];
+            return std::atan2(p.z, p.x) * 180.0 / pi;
+        };
+        run(cloth, project::avatar(), 6.0);
+        const double sewn = round();
+        run(cloth, project::avatar(), 6.0);
+        const double turned = std::abs(std::remainder(round() - sewn, 360.0));
+        std::printf("      stitched down %.0f cm: turned %.1f degrees in 6 s after sewing, fastest %.2f cm/s\n", down, turned, cloth.fastest());
+        INFO("stitched down " << down << " cm");
+        EXPECT((cloth.sound() && !cloth.sewing()), "the sewing is over");
+        EXPECT(turned < 2.0, "the skirt does not turn round the waist");
+        EXPECT(cloth.fastest() < 1.0, "and it has come to rest");
+    }
+}
+
 TEST_CASE("the pleated skirt sample sews shut on the avatar and hangs with its pleats stitched down: shut from the waist to the hip line, folded under it, and still")
 {
     const Document doc = session::samples()[10].build();
@@ -824,13 +851,7 @@ TEST_CASE("the pleated skirt sample sews shut on the avatar and hangs with its p
             for (const Vec3& p : panel) nearest = std::min(nearest, distanceTo(body, p));
         return nearest;
     };
-    {  // DIAG
-        const PanelId frontD = doc.panels()[1];
-        const Vec2 endsD = shapes[frontD].position(OpRef<Rect>(doc.operations(frontD)[0]).topLeft());
-        std::size_t cD = 0;
-        for (std::size_t i = 0; i < mesh.panels[1].points.size(); ++i) if (length(mesh.panels[1].points[i] - endsD) < length(mesh.panels[1].points[cD] - endsD)) cD = i;
-        for (int s = 0; s < 24; ++s) { run(cloth, body, 0.5); const Vec3 q = cloth.positions()[1][cD]; std::printf("DIAG %.1f s: ends x %.1f z %.1f angle %.0f, fastest %.1f %s\n", 0.5 * (s + 1), q.x, q.z, std::atan2(q.z, -q.x) * 57.3, cloth.fastest(), cloth.sewing() ? "sewing" : ""); }
-    }
+    run(cloth, body, 12.0);
     double hem = 1e9;
     for (std::size_t panel = 1; panel < cloth.positions().size(); ++panel)
         for (const Vec3& p : cloth.positions()[panel]) hem = std::min(hem, p.y);
@@ -845,7 +866,6 @@ TEST_CASE("the pleated skirt sample sews shut on the avatar and hangs with its p
         const double up = cloth.positions()[stitch.panelB][stitch.pointB].y - cloth.positions()[stitch.panelA][stitch.pointA].y;
         ++lapped, least = std::min(least, up);
         inside += up > 0.03 ? 1 : 0;
-        if (up <= 0.03) { const Vec3 q = cloth.positions()[stitch.panelA][stitch.pointA]; const Vec2 fa = mesh.panels[stitch.panelA].points[stitch.pointA], fb = mesh.panels[stitch.panelB].points[stitch.pointB]; std::printf("DIAG lap %.2f: band %u (%.1f,%.1f) skirt %u (%.1f,%.1f) at (%.1f,%.1f,%.1f) under %.2f\n", up, stitch.panelA, fa.x, fa.y, stitch.panelB, fb.x, fb.y, q.x, q.y, q.z, stitch.under); }  // DIAG
     }
     std::printf("      %zu of %zu particles of the skirt's top lie inside the band, the least %.2f cm above its edge\n", inside, lapped, least);
     EXPECT((lapped >= 60 && inside == lapped), "the skirt's top lies inside the band: no hole shows in the seam");
@@ -986,8 +1006,9 @@ TEST_CASE("the pleated skirt sample's side seams stay shut on the avatar: next t
     std::printf("      side seams: widest stitch %.2f mm; %zu of the front's %zu triangles and the back's %zu beside them cross\n", widest * 10, crossing,
                 fronts.size(), backs.size());
     EXPECT(crossing <= 3, "next to no triangle of the front crosses one of the back beside a side seam: three of some hundred and fifty at most");
-    // At the band a side seam's corner lies inside a pleat the band's seam is sewn through: two layers of cloth 1 mm thick under what shows.
-    EXPECT(widest < 0.25, "the side seams' two edges stay within a millimetre of each other, and within the layers of a pleat at the band");
+    // At the band a side seam's corner lies inside a pleat the band's seam is sewn through: two layers of cloth 1 mm thick under what
+    // shows, each as far from the next as cloth keeps from cloth, 2 mm.
+    EXPECT(widest < 0.45, "the side seams' two edges stay within a millimetre of each other, and within the layers of a pleat at the band");
     }
 }
 

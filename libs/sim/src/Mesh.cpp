@@ -3,7 +3,6 @@
 #include "twintailor/sim/Layout.h"
 
 #include <algorithm>
-#include <cstdlib>
 #include <cmath>
 #include <exception>
 #include <limits>
@@ -552,15 +551,13 @@ private:
 // as evenly as particles kept this far apart can be, and then smoothed, they lie about the particle
 // distance apart, as many as a triangular grid of that distance has.
 constexpr double keptApart = 0.73;
-// How far particles inside are kept from the outline and from creases' lines, as a share of the particle
-// distance: nearly as far as a row of even triangles stands from the next (0.87). Nearer, the strip of
-// triangles along an edge is narrow and folds over easily: a waistband's lower edge rolls under.
-static const double keptOff = [] { 
-#pragma warning(suppress : 4996)
-    const char* v = std::getenv("TT_OFF"); return v ? std::atof(v) : 0.67; }();  // KNOB
-static const double keptOffCreases = [] { 
-#pragma warning(suppress : 4996)
-    const char* v = std::getenv("TT_OFFC"); return v ? std::atof(v) : 0.65; }();  // KNOB
+// How far particles inside are kept from the outline, as a share of the particle distance: nearly as far
+// as a row of even triangles stands from the next (0.87). Nearer, the strip of triangles along an edge is
+// narrow and folds over easily: a waistband's lower edge rolls under.
+constexpr double keptOff = 0.67;
+// And from creases' lines: nearer than from the outline, so that the narrow strips between a pleat's
+// creases keep a row inside. Without one a strip folds along a straight line of its sides.
+constexpr double keptOffCreases = 0.65;
 // How far particles inside are kept from the outline's and the creases' particles, as a share of the
 // particle distance: a little less than those are from each other. Nearer, a narrow strip between two creases,
 // as a pleat's layers are, gets more particles than its share of the cloth, and its layers hold to each other. As
@@ -1171,9 +1168,7 @@ ClothMesh meshOfCreased(const Document& doc, const Result& shapes, MeshSettings 
     // waistband: the layers of a pleat, each as thick as the cloth, cannot all end at one line, and edge to
     // edge the ones pushed off it leave holes in the seam. Where a seam is sewn through pleats, the pleated
     // side's edge lies `lapsUnder` in from the other side's edge, a layer under it.
-    static const double lapsUnder = [] {
-#pragma warning(suppress : 4996)
-    const char* v = std::getenv("TT_LAP"); return v ? std::atof(v) : 0.3; }();  // KNOB
+    constexpr double lapsUnder = 0.3;  // cm
     struct Shows {
         SeamId seam;
         uint32_t panel, point;

@@ -1701,7 +1701,7 @@ TEST_CASE("a strip whose pleats have a hip line, sewn to a band held still, hang
     EXPECT((crossings(mesh, cloth.positions()) == 0), "with no cloth through cloth: the layers the stitches hold lie in their order");
 }
 
-TEST_CASE("a seam sewn through the layers of a pleat holds each layer behind the back of the cloth that shows, a thickness apart, and no cloth passes through cloth there")
+TEST_CASE("a seam sewn through the layers of a pleat holds each layer behind the back of the cloth that shows, as far apart as cloth keeps from cloth, and no cloth passes through cloth there")
 {
     // 24 cm at the band with four pleats 3 cm deep, free under the band, of cloth 3 mm thick.
     Document doc;
@@ -1748,12 +1748,13 @@ TEST_CASE("a seam sewn through the layers of a pleat holds each layer behind the
         if (length(faces) < 0.8 * around) continue;
         ++through;
         const double out = dot(hangs[stitch.pointB] - hangs[stitch.pointA], faces) / length(faces);
-        behind += std::abs(out + stitch.under) < 0.1 ? 1 : 0;
+        // Layers 3 mm thick lie as far apart as cloth keeps from cloth: a millimetre more than they are thick.
+        behind += std::abs(out + stitch.under * 0.4 / 0.3) < 0.1 ? 1 : 0;
     }
     std::printf("      %zu of %zu layers lie behind the cloth that shows, as far as they are sewn; the cloth still moves %.2f cm/s; %zu triangles pass through each other\n", behind, through, cloth.fastest(),
                 crossings(mesh, cloth.positions()));
     EXPECT(cloth.openSeams().empty(), "the seam is closed, through the layers too");
-    EXPECT((through >= 8 && behind == through), "each layer is behind the back of the cloth that shows: one 3 mm, the next 6 mm");
+    EXPECT((through >= 8 && behind == through), "each layer is behind the back of the cloth that shows: one 4 mm, the next 8 mm");
     EXPECT((cloth.fastest() < 5.0), "and it hangs still");
     EXPECT((crossings(mesh, cloth.positions()) == 0), "with no cloth through cloth: beside the seam too the layers lie in their order");
 }

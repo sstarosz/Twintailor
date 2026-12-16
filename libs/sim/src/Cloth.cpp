@@ -5,7 +5,6 @@
 #include <bit>
 #include <cmath>
 #include <cstdint>
-#include <cstdlib>
 #include <limits>
 #include <map>
 #include <numeric>
@@ -135,6 +134,85 @@ std::vector<RoundFold> roundFoldsOf(const PanelMesh& panel, const std::vector<ch
     return folds;
 }
 
+constexpr double touchingBeyond = 0.1;  // cm: cloth pushes cloth away from this much further than it is thick
+// How far apart layers of cloth `thickness` thick lie on each other: as far as cloth keeps from cloth
+// (Cloth::keepTrianglesApart). A stitch through layers holds them that far apart too.
+constexpr double layersApart(double thickness) { return thickness + touchingBeyond; }
+
+// Finds, for a spot on a panel, the triangle of a mesh it lies in, and how
+// its three corners share it (weights adding up to one). Off the mesh, it is
+// the nearest triangle, and the weights carry on beyond it.
+class Locator {
+public:
+    explicit Locator(const PanelMesh& mesh) : mesh_(mesh) {
+        if (mesh.points.empty() || mesh.triangles.empty()) return;
+        box_ = *bounds(mesh.points);
+        // About two triangles to a cell.
+        const Vec2 size = box_.max - box_.min;
+        const double area = std::max(size.x * size.y, 1e-9);
+        cell_ = std::max(std::sqrt(area / static_cast<double>(mesh.triangles.size())) * 1.5, 1e-6);
+        columns_ = std::clamp(static_cast<int>(size.x / cell_) + 1, 1, 2000);
+        rows_ = std::clamp(static_cast<int>(size.y / cell_) + 1, 1, 2000);
+        cells_.resize(static_cast<std::size_t>(columns_) * rows_);
+        for (std::size_t t = 0; t < mesh.triangles.size(); ++t) {
+            const auto& corners = mesh.triangles[t];
+            Bounds around{mesh.points[corners[0]], mesh.points[corners[0]]};
+            for (const uint32_t c : corners) around.include(mesh.points[c]);
+            for (int row = rowOf(around.min.y); row <= rowOf(around.max.y); ++row)
+                for (int column = columnOf(around.min.x); column <= columnOf(around.max.x); ++column)
+                    cells_[static_cast<std::size_t>(row) * columns_ + column].push_back(static_cast<uint32_t>(t));
+        }
+    }
+
+    // A spot as the corners of a triangle share it.
+    struct Found {
+        std::array<uint32_t, 3> corners{};
+        std::array<double, 3> weight{1.0, 0.0, 0.0};
+        bool inside = false;  // in a triangle of the mesh, not beyond the nearest
+        // A value at the spot, from the values at the mesh's points.
+        constexpr Vec3 blend(const Vec3* values) const { return values[corners[0]] * weight[0] + values[corners[1]] * weight[1] + values[corners[2]] * weight[2]; }
+    };
+    Found find(Vec2 spot) const {
+        if (cells_.empty()) return {};
+        if (spot.x >= box_.min.x && spot.x <= box_.max.x && spot.y >= box_.min.y && spot.y <= box_.max.y)
+            for (const uint32_t t : cells_[static_cast<std::size_t>(rowOf(spot.y)) * columns_ + columnOf(spot.x)]) {
+                const std::array<double, 3> weight = weights(t, spot);
+                if (weight[0] >= -1e-9 && weight[1] >= -1e-9 && weight[2] >= -1e-9) return {mesh_.triangles[t], weight, true};
+            }
+        // Off the mesh (or in a hole): the triangle that comes nearest.
+        double nearest = 1e300;
+        uint32_t closest = 0;
+        for (std::size_t t = 0; t < mesh_.triangles.size(); ++t) {
+            const auto& c = mesh_.triangles[t];
+            const double away = std::min({distanceToSegment(spot, mesh_.points[c[0]], mesh_.points[c[1]]), distanceToSegment(spot, mesh_.points[c[1]], mesh_.points[c[2]]),
+                                          distanceToSegment(spot, mesh_.points[c[2]], mesh_.points[c[0]])});
+            if (away < nearest) {
+                nearest = away;
+                closest = static_cast<uint32_t>(t);
+            }
+        }
+        return {mesh_.triangles[closest], weights(closest, spot)};
+    }
+
+private:
+    int columnOf(double x) const { return std::clamp(static_cast<int>((x - box_.min.x) / cell_), 0, columns_ - 1); }
+    int rowOf(double y) const { return std::clamp(static_cast<int>((y - box_.min.y) / cell_), 0, rows_ - 1); }
+    // How the corners of a triangle share a point; all to the first for one with no area.
+    std::array<double, 3> weights(uint32_t t, Vec2 p) const {
+        const auto& c = mesh_.triangles[t];
+        const Vec2 a = mesh_.points[c[0]], b = mesh_.points[c[1]], d = mesh_.points[c[2]];
+        const double whole = cross(b - a, d - a);
+        if (std::abs(whole) < 1e-14) return {1.0, 0.0, 0.0};
+        const double second = cross(p - a, d - a) / whole, third = cross(b - a, p - a) / whole;
+        return {1.0 - second - third, second, third};
+    }
+    const PanelMesh& mesh_;
+    Bounds box_;
+    double cell_ = 1.0;
+    int columns_ = 0, rows_ = 0;
+    std::vector<std::vector<uint32_t>> cells_;
+};
+
 } // namespace
 
 Cloth::Cloth(const ClothMesh& mesh, const Placement& start, Behaviour behaviour) : behaviour_(behaviour) {
@@ -244,31 +322,43 @@ Cloth::Cloth(const ClothMesh& mesh, const Placement& start, Behaviour behaviour)
     out_.assign(mesh.panels.size(), 0);
     draped_.assign(at_.size(), 0);
     put_.assign(mesh.panels.size(), Put::Arranged);
+    // Particles are kept six tenths of a typical triangle side apart: close
+    // enough that neighbours in the mesh are left alone, far enough that one
+    // layer's particles cannot slip between another's. That holds a cloth as
+    // thick as a new document's; a thicker one is kept further apart by as much
+    // as it is thicker, a thinner one nearer.
+    for (std::size_t p = 0; p < mesh.panels.size(); ++p)
+        if (firstOf_[p] != none) thickness_ = std::max(thickness_, mesh.panels[p].thickness);
     for (const Stitch& stitch : mesh.stitches) {
         if (stitch.panelA >= firstOf_.size() || stitch.panelB >= firstOf_.size()) continue;
         if (firstOf_[stitch.panelA] == none || firstOf_[stitch.panelB] == none) continue;
-#pragma warning(suppress : 4996)
-        if (std::getenv("TT_NODOWN") && stitch.under < 0.0) continue;  // KNOB
-#pragma warning(suppress : 4996)
-        if (std::getenv("TT_NOLAP") && stitch.lap != 0.0) continue;  // KNOB
         const uint32_t a = firstOf_[stitch.panelA] + stitch.pointA, b = firstOf_[stitch.panelB] + stitch.pointB;
         Thread thread{a, b, 0.0, stitch.seam};
-#pragma warning(suppress : 4996)
-        static const bool downPlain = std::getenv("TT_DOWNPLAIN") != nullptr;  // KNOB
-#pragma warning(suppress : 4996)
-        static const double downScale = std::getenv("TT_DOWNSCALE") ? std::atof(std::getenv("TT_DOWNSCALE")) : 1.0;  // KNOB
-        if (downPlain && stitch.under < 0.0) { thread.lap = -stitch.under * downScale; threads_.push_back(thread); continue; }  // KNOB
+        thread.on = {a, a, a};
         if (stitch.under != 0.0) {
             thread.under = stitch.under;
-            thread.lap = stitch.lap;
+            // The layers between lie as far apart as cloth keeps from cloth (keepTrianglesApart): held nearer,
+            // the stitch and the cloth between would push each other to and fro for good.
+            thread.apart = thickness_ > 0.0 ? std::abs(stitch.under) / thickness_ * layersApart(thickness_) : 0.0;
+            const PanelMesh& flat = mesh.panels[stitch.panelA];
             thread.firstFace = static_cast<uint32_t>(throughFaces_.size());
-            for (const std::array<uint32_t, 3>& t : mesh.panels[stitch.panelA].triangles)
-                if (std::ranges::contains(t, stitch.pointA)) throughFaces_.push_back({firstOf_[stitch.panelA] + t[0], firstOf_[stitch.panelA] + t[1], firstOf_[stitch.panelA] + t[2]});
+            Vec2 in{};
+            for (const std::array<uint32_t, 3>& t : flat.triangles)
+                if (std::ranges::contains(t, stitch.pointA)) {
+                    throughFaces_.push_back({firstOf_[stitch.panelA] + t[0], firstOf_[stitch.panelA] + t[1], firstOf_[stitch.panelA] + t[2]});
+                    in = in + (flat.points[t[0]] + flat.points[t[1]] + flat.points[t[2]]) * (1.0 / 3.0) - flat.points[stitch.pointA];
+                }
             thread.faces = static_cast<uint32_t>(throughFaces_.size()) - thread.firstFace;
+            // Sewn in from the edge: to the place `lap` in from a, in the triangle that holds it.
+            if (stitch.lap > 0.0 && length(in) > 1e-9)
+                if (const Locator::Found place = Locator(flat).find(flat.points[stitch.pointA] + in * (stitch.lap / length(in))); place.inside) {
+                    for (std::size_t k = 0; k < 3; ++k) thread.on[k] = firstOf_[stitch.panelA] + place.corners[k];
+                    thread.share = place.weight;
+                }
         }
         threads_.push_back(thread);
     }
-    findBehind();
+    findFront();
     for (Thread& thread : threads_) thread.left = gapOf(thread);
     // What keepLayersInOrder looks at: the particles beside the second particle of each stitch through
     // layers with the triangles round its first, two triangles from it, and the sides at the one with the
@@ -375,13 +465,6 @@ Cloth::Cloth(const ClothMesh& mesh, const Placement& start, Behaviour behaviour)
             }
     }
 
-    // Particles are kept six tenths of a typical triangle side apart: close
-    // enough that neighbours in the mesh are left alone, far enough that one
-    // layer's particles cannot slip between another's. That holds a cloth as
-    // thick as a new document's; a thicker one is kept further apart by as much
-    // as it is thicker, a thinner one nearer.
-    for (std::size_t p = 0; p < mesh.panels.size(); ++p)
-        if (firstOf_[p] != none) thickness_ = std::max(thickness_, mesh.panels[p].thickness);
     checkTheSeams();
     findAlone();
     // Finer cloth takes more sub-steps, so that it holds its lengths as well as cloth at the default distance.
@@ -723,7 +806,6 @@ void Cloth::liftPlacedPanels(double floor) {
 namespace {
 
 constexpr int roomEvery = 3;            // sub-steps between two measurings of how near the cloth is
-constexpr double touchingBeyond = 0.1;  // cm: cloth pushes cloth away from this much further than it is thick
 constexpr double nearlyTouching = 0.2;  // cm: pairs this much further apart than touching may touch before the next measuring
 constexpr double lookedBeyond = 0.5;    // cm: how much further than touching the search for cloth nearby looks, at least
 constexpr double asNearAsFlat = 0.8;    // of how far apart two parts of a panel are in its pattern: they may come that near
@@ -996,7 +1078,8 @@ void Cloth::untangle() {
 // Pushes apart the pairs that are nearer than they may come, the lighter particles further, each by its share
 // of the place where the pair is nearest. Where they are pushed apart they also hold each other back
 // sideways, by friction. The particle a hand holds gives way as if it were free: a hand does not press
-// cloth through cloth.
+// cloth through cloth. How far each particle is pushed is kept, to be taken out of its speed (Cloth::step).
+
 void Cloth::keepTrianglesApart() {
     const auto lightnessOf = [&](uint32_t particle) { return held_ && held_->particle == particle ? held_->lightness : lightness_[particle]; };
     for (std::size_t n = 0; n < touchWho_.size(); ++n) {
@@ -1018,10 +1101,11 @@ void Cloth::keepTrianglesApart() {
         for (std::size_t k = 0; k < 4; ++k) slid = slid + (at_[who[k]] - before_[who[k]]) * share[k];
         slid = slid - away * dot(slid, away);
         const double far = length(slid);
-#pragma warning(suppress : 4996)
-        static const bool noFriction = std::getenv("TT_NOFRICTION") != nullptr;  // KNOB
-        const Vec3 push = away * depth - (far > 1e-12 && !noFriction ? slid * (std::min(far, behaviour_.friction * depth) / far) : Vec3{});
-        for (std::size_t k = 0; k < 4; ++k) at_[who[k]] = at_[who[k]] + push * (light[k] * share[k] / whole);
+        const Vec3 push = away * depth - (far > 1e-12 ? slid * (std::min(far, behaviour_.friction * depth) / far) : Vec3{});
+        for (std::size_t k = 0; k < 4; ++k) {
+            at_[who[k]] = at_[who[k]] + push * (light[k] * share[k] / whole);
+            pushedApart_[who[k]] = pushedApart_[who[k]] + away * (depth * light[k] * share[k] / whole);
+        }
     }
 }
 
@@ -1035,8 +1119,8 @@ void Cloth::keepInRoom() {
 }
 
 // Nothing may be inside the body or under the floor: cloth there is put outside, the nearest way out.
-void Cloth::restOnBody(const DistanceField* field, double nearing, double standing, const std::array<double, 2>& friction) {
-    // What is pushed out is also held back sideways, by friction.
+void Cloth::restOnBody(const DistanceField* field, double nearing, double standing) {
+    // What is pushed out is also held back sideways, by friction, after the sub-step's corrections (Cloth::step).
     for (std::size_t i = 0; i < at_.size(); ++i) {
         if (lightness_[i] == 0.0) continue;
         const bool bodyInReach = field && clearance_[i] < outOfReach;
@@ -1047,10 +1131,10 @@ void Cloth::restOnBody(const DistanceField* field, double nearing, double standi
             // pass, and cloth stretched over the body would be held there, strained, until it jumped free. Not
             // off the floor, where cloth lies flat: there the room keeps cloth from slipping through cloth.
             if (roomFollows && roomFrom_.size() == at_.size()) roomFrom_[i] = roomFrom_[i] + outward * depth;
-            const Vec3 moved = at_[i] - before_[i];
-            const Vec3 sideways = moved - outward * dot(moved, outward);
-            const double slid = length(sideways);
-            if (slid > 1e-12) at_[i] = at_[i] - sideways * (std::min(slid, friction[draped_[i]] * depth) / slid);
+            // Cloth inside the body is not resting on it: it is pushed out, and not held, so that it can get out.
+            if (depth > fromBody()) return;
+            pushedOut_[i] = pushedOut_[i] + outward * depth;
+            pressed_[i] += depth;
         };
         if (bodyInReach) {
             // Still clear of the body: since the step began it has not
@@ -1081,7 +1165,7 @@ void Cloth::keepLayersInOrder(bool lookAtAll) {
     constexpr double twoSteps = 2.0 * stepSeconds;
     if (layered_.empty() && layeredSides_.empty()) return;
     // Which stitches say an order just now: those that are shut, and not on a fold, where the cloth has no one
-    // back (findBehind) and no side to stay on.
+    // way (findFront) and no side to stay on.
     std::vector<char> says(threads_.size(), 0);
     for (std::size_t n = 0; n < threads_.size(); ++n) {
         const Thread& thread = threads_[n];
@@ -1268,7 +1352,7 @@ void Cloth::step(const Body& body, Solver solver) {
     const std::array<double, 2> weight{gravity * (sewing() ? heldWhileSewing : 1.0), gravity};
     const std::array<double, 2> friction{sewing() ? 0.0 : behaviour_.friction, behaviour_.friction};
     const bool byTriangles = solver == Solver::Triangles;
-    const double touching = thickness_ + touchingBeyond;  // how near cloth comes to cloth, by triangles
+    const double touching = layersApart(thickness_);  // how near cloth comes to cloth, by triangles
     share(edges_, behaviour_.stretch, h * h);
     share(folds_, bends(), h * h);
     share(seamFolds_, bends(), h * h);
@@ -1279,6 +1363,23 @@ void Cloth::step(const Body& body, Solver solver) {
     for (int sub = 0; sub < substeps_; ++sub) {
         // The search looks as far as the cloth can come nearer in a step, within reason.
         if (byTriangles && sub % roomEvery == 0) findRoom(touching, touching + lookedBeyond + std::min(2.4 * fastestNow * stepSeconds, 0.6));
+        if (byTriangles) pushedApart_.assign(at_.size(), Vec3{});
+        pushedOut_.assign(at_.size(), Vec3{});
+        pressed_.assign(at_.size(), 0.0);
+        // What the body and the floor pushed out is held back sideways by friction, as far as it was pushed in
+        // all, `times` over. Pressed from two sides, between an arm and the body, the pushes cancel out: then
+        // all its movement is held back.
+        const auto holdBack = [&](double times) {
+            for (std::size_t i = 0; i < at_.size(); ++i) {
+                const double depth = pressed_[i];
+                if (depth < 1e-12) continue;
+                const Vec3 pushed = pushedOut_[i], moved = at_[i] - before_[i];
+                const double way = length(pushed);
+                const Vec3 sideways = way > 0.5 * depth ? moved - pushed * (dot(moved, pushed) / (way * way)) : moved;
+                const double slid = length(sideways);
+                if (slid > 1e-12) at_[i] = at_[i] - sideways * (std::min(slid, times * friction[draped_[i]] * depth) / slid);
+            }
+        };
         // Move freely.
         for (std::size_t i = 0; i < at_.size(); ++i) {
             before_[i] = at_[i];
@@ -1304,24 +1405,49 @@ void Cloth::step(const Body& body, Solver solver) {
                 solveSeamFolds();
                 solve(hinges_);
             }
-            if (pass == 0) findBehind();
+            if (pass == 0) findFront();
             for (Thread& thread : threads_) {
                 if (!thread.holds) continue;
                 // A stitch is a thread being drawn in: it may be no longer than
-                // the thread has left, and it carries weight like any thread.
+                // the thread has left, and the layers between, and it carries weight like any thread.
                 if (pass == 0) thread.left = std::max(0.0, thread.left - seamSpeed * h);
-                const double wa = lightness_[thread.a], wb = lightness_[thread.b];
-                if (wa + wb <= 0.0) continue;
-                const Vec3 apart = at_[thread.b] - thread.behind - at_[thread.a];
+                const double held = thread.left + thread.apart;
+                const double wb = lightness_[thread.b];
+                if (thread.under == 0.0) {
+                    const double wa = lightness_[thread.a];
+                    if (wa + wb <= 0.0) continue;
+                    const Vec3 apart = at_[thread.b] - at_[thread.a];
+                    const double gap = length(apart);
+                    if (gap < 1e-9 || gap <= held) continue;
+                    const Vec3 along = apart * ((gap - held) / gap / (wa + wb));
+                    at_[thread.a] = at_[thread.a] + along * wa;
+                    at_[thread.b] = at_[thread.b] - along * wb;
+                    continue;
+                }
+                // Through layers, to a place on the cloth: the corners of the triangle it is in are pulled as much
+                // as they share it, and b as much the other way, so that the stitch pushes the cloth nowhere as
+                // a whole. b is drawn no further than the layers between are thick.
+                double whole = wb;
+                for (std::size_t k = 0; k < 3; ++k) whole += lightness_[thread.on[k]] * thread.share[k] * thread.share[k];
+                if (whole <= 0.0) continue;
+                const auto pull = [&](Vec3 by) {
+                    for (std::size_t k = 0; k < 3; ++k) at_[thread.on[k]] = at_[thread.on[k]] + by * (lightness_[thread.on[k]] * thread.share[k] / whole);
+                    at_[thread.b] = at_[thread.b] - by * (wb / whole);
+                };
+                // Sewn in from an edge (Stitch::lap), drawn in, it lies straight across the cloth, as long as the
+                // layers between are thick: held only as far, the edge sewn under slips out from under the other
+                // and a hole shows at every fold. A stitch-down is not held so: its fold pulled aside against the
+                // cloth it lies on turns knife pleats, all laid one way, round the waist.
+                const double facing = length(thread.front);
+                if ((thread.share[0] != 1.0 || thread.under > 0.0) && thread.left == 0.0 && facing > 1e-9) {
+                    const Vec3 across = thread.front * (1.0 / facing);
+                    const double meant = thread.under > 0.0 ? -thread.apart : thread.apart;
+                    pull((at_[thread.b] - sewnTo(thread) - across * meant) * facing);  // less on a fold, where the cloth faces no one way
+                }
+                const Vec3 apart = at_[thread.b] - sewnTo(thread);
                 const double gap = length(apart);
-                const double held = thread.under == 0.0 ? std::max(thread.left, thread.lap) : thread.left;  // KNOB
                 if (gap < 1e-9 || gap <= held) continue;
-                const Vec3 along = apart * ((gap - held) / gap / (wa + wb));
-                at_[thread.a] = at_[thread.a] + along * wa;
-                at_[thread.b] = at_[thread.b] - along * wb;
-#pragma warning(suppress : 4996)
-                static const char* coupleKnob = std::getenv("TT_COUPLE");  // KNOB
-                if (coupleKnob && (*coupleKnob == '2' || !sewing()) && dot(thread.behind, thread.behind) > 1e-12) balanceTurn(thread, along * wa);  // KNOB
+                pull(apart * ((gap - held) / gap));
             }
             // Layers sewn through each other are put in their order before cloth is kept from cloth.
             if (pass == 0) keepLayersInOrder(sub == 0);
@@ -1350,8 +1476,18 @@ void Cloth::step(const Body& body, Solver solver) {
                     b.x += dx * push * wb, b.y += dy * push * wb, b.z += dz * push * wb;
                 }
             }
-            restOnBody(field, nearing, standing, friction);
+            restOnBody(field, nearing, standing);
+            if (!byTriangles) {  // the old solver, kept to compare, holds back after each pass
+                holdBack(1.0);
+                pushedOut_.assign(at_.size(), Vec3{});
+                pressed_.assign(at_.size(), 0.0);
+            }
         }
+        // By triangles what the body and the floor pushed out is held back once, after everything else:
+        // between the corrections it would undo what the stitches and lengths asked for, they would redo it,
+        // and the two together pushed a garment round the body, stitched-down pleats round the waist. It holds
+        // back as much as it would after each of the two passes: cloth at rest on a leg stays.
+        if (byTriangles) holdBack(2.0);
         // The speed is whatever movement is left.
         const double keep = std::max(0.0, 1.0 - behaviour_.airDrag * h);
         for (std::size_t i = 0; i < at_.size(); ++i) {
@@ -1360,6 +1496,19 @@ void Cloth::step(const Body& body, Solver solver) {
                 continue;
             }
             speed_[i] = (at_[i] - before_[i]) * (keep / h);
+            // Cloth pushed away from cloth keeps none of that push as speed away from it (an inelastic contact):
+            // where a stitch or a fold holds it against other cloth, the two would else push each other to and
+            // fro for good, and the cloth would never rest. While seams are drawn shut it keeps its speed, as
+            // tangled cloth does: slowed, it would be left behind by its seam.
+            if (byTriangles && !sewing()) {
+                const Vec3 pushed = pushedApart_[i];
+                const double far = length(pushed);
+                if (far > 1e-12) {
+                    const Vec3 way = pushed * (1.0 / far);
+                    const double outward = dot(speed_[i], way);
+                    if (outward > 0.0) speed_[i] = speed_[i] - way * std::min(outward, far * keep / h);
+                }
+            }
             // Cloth that goes through cloth is pushed about by what holds it there: it keeps none of that as
             // speed. While seams are drawn shut it keeps its speed: slowed, it would be left behind by its seam.
             if (byTriangles && tangled_[i] && !sewing()) speed_[i] = {};
@@ -1472,11 +1621,17 @@ constexpr double givingUpAfter = 3.0;  // seconds after the last thread is drawn
 
 } // namespace
 
-double Cloth::gapOf(const Thread& thread) const { return length(at_[thread.b] - thread.behind - at_[thread.a]); }
+Vec3 Cloth::sewnTo(const Thread& thread) const {
+    if (thread.share[0] == 1.0) return at_[thread.a];
+    return at_[thread.on[0]] * thread.share[0] + at_[thread.on[1]] * thread.share[1] + at_[thread.on[2]] * thread.share[2];
+}
 
-// A stitch through layers holds its second particle behind the back of the cloth at its first. On a fold the
-// cloth has no one back: its triangles face opposite ways, and there the two particles meet.
-void Cloth::findBehind() {
+double Cloth::gapOf(const Thread& thread) const { return std::max(0.0, length(at_[thread.b] - sewnTo(thread)) - thread.apart); }
+
+// The way the cloth faces at the first particle of a stitch through layers. On a fold the cloth has no one
+// way: its triangles face opposite ways, and there it is shorter, down to nothing once they face as much one
+// way as the other, so that a place that is nearly a fold does not jump between the two.
+void Cloth::findFront() {
     for (Thread& thread : threads_) {
         if (thread.under == 0.0) continue;
         Vec3 sum{};
@@ -1486,63 +1641,9 @@ void Cloth::findBehind() {
             const Vec3 face = cross(at_[t[1]] - at_[t[0]], at_[t[2]] - at_[t[0]]);
             sum = sum + face, around += length(face);
         }
-        // Less far the more the triangles face different ways, and not at all once they face as much one way
-        // as the other: a place that is nearly a fold does not jump between the two.
         const double size = length(sum);
         const double oneWay = around > 1e-12 ? std::clamp((size / around - 0.4) / 0.4, 0.0, 1.0) : 0.0;
         thread.front = oneWay > 0.0 ? sum * (oneWay / size) : Vec3{};
-        // A fold held in front of the cloth it lies on meets it while seams are drawn shut, and is held off it
-        // after: the stitch pulls sideways at a particle that stands off the cloth, which turns the cloth
-        // round, and all the folds of knife pleats turn it the same way. Sewn, the cloth is held by friction.
-        thread.behind = thread.under > 0.0 || !sewing() ? thread.front * -thread.under : Vec3{};
-#pragma warning(suppress : 4996)
-        static const bool noBehind = std::getenv("TT_NOBEHIND") != nullptr;  // KNOB
-        if (noBehind && !sewing()) thread.behind = {};
-#pragma warning(suppress : 4996)
-        static const char* asTouching = std::getenv("TT_UNDERTOUCH") ? std::getenv("TT_UNDERTOUCH") : "1";  // KNOB
-        if (asTouching && thickness_ > 0.0 && (*asTouching == '2' || thread.under < 0.0)) thread.behind = thread.behind * ((thickness_ + 0.1) / thickness_);  // KNOB
-        if (thread.lap == 0.0 || oneWay <= 0.0) continue;
-        // In from the edge: towards the middle of the triangles at a, along the cloth.
-        Vec3 in{};
-        for (uint32_t f = thread.firstFace; f < thread.firstFace + thread.faces; ++f) {
-            const std::array<uint32_t, 3>& t = throughFaces_[f];
-            in = in + (at_[t[0]] + at_[t[1]] + at_[t[2]]) * (1.0 / 3.0) - at_[thread.a];
-        }
-        in = in - sum * (dot(in, sum) / (size * size));
-        if (length(in) > 1e-9) thread.behind = thread.behind + in * (thread.lap / length(in));
-    }
-}
-
-// KNOB: a stitch pulls the cloth at a at the place behind it, not at a: the cloth round a is turned as much as
-// that pull turns it there, so that the stitch turns the garment round nothing.
-void Cloth::balanceTurn(const Thread& thread, Vec3 pull) {
-    const Vec3 turn = cross(thread.behind, pull);
-    std::array<uint32_t, 16> corners{};
-    std::size_t count = 0;
-    for (uint32_t f = thread.firstFace; f < thread.firstFace + thread.faces; ++f)
-        for (const uint32_t corner : throughFaces_[f])
-            if (count < corners.size() && std::find(corners.begin(), corners.begin() + static_cast<std::ptrdiff_t>(count), corner) == corners.begin() + static_cast<std::ptrdiff_t>(count)) corners[count++] = corner;
-    if (count < 3) return;
-    const Vec3 facing = normalized(thread.front);
-    Vec3 middle{};
-    for (std::size_t k = 0; k < count; ++k) middle = middle + at_[corners[k]];
-    middle = middle * (1.0 / static_cast<double>(count));
-    const Vec3 u = normalized(std::abs(facing.x) < 0.9 ? cross(facing, Vec3{1.0, 0.0, 0.0}) : cross(facing, Vec3{0.0, 1.0, 0.0}));
-    const Vec3 v = cross(facing, u);
-    double uu = 0.0, uv = 0.0, vv = 0.0;
-    std::array<std::array<double, 2>, 16> arm{};
-    for (std::size_t k = 0; k < count; ++k) {
-        const Vec3 lever = cross(at_[corners[k]] - middle, facing);
-        arm[k] = {dot(lever, u), dot(lever, v)};
-        uu += arm[k][0] * arm[k][0], uv += arm[k][0] * arm[k][1], vv += arm[k][1] * arm[k][1];
-    }
-    const double det = uu * vv - uv * uv;
-    if (std::abs(det) < 1e-12) return;
-    const double tu = dot(turn, u), tv = dot(turn, v);
-    const double su = (vv * tu - uv * tv) / det, sv = (uu * tv - uv * tu) / det;
-    for (std::size_t k = 0; k < count; ++k) {
-        const double force = arm[k][0] * su + arm[k][1] * sv;
-        at_[corners[k]] = at_[corners[k]] + facing * force;
     }
 }
 
@@ -1597,83 +1698,7 @@ void Cloth::measureOpenSeams() {
 // A cloth made from an earlier one: carried over to a pattern that has
 // changed, or brought back as it was.
 
-namespace {
 
-// Finds, for a spot on a panel, the triangle of a mesh it lies in, and how
-// its three corners share it (weights adding up to one). Off the mesh, it is
-// the nearest triangle, and the weights carry on beyond it.
-class Locator {
-public:
-    explicit Locator(const PanelMesh& mesh) : mesh_(mesh) {
-        if (mesh.points.empty() || mesh.triangles.empty()) return;
-        box_ = *bounds(mesh.points);
-        // About two triangles to a cell.
-        const Vec2 size = box_.max - box_.min;
-        const double area = std::max(size.x * size.y, 1e-9);
-        cell_ = std::max(std::sqrt(area / static_cast<double>(mesh.triangles.size())) * 1.5, 1e-6);
-        columns_ = std::clamp(static_cast<int>(size.x / cell_) + 1, 1, 2000);
-        rows_ = std::clamp(static_cast<int>(size.y / cell_) + 1, 1, 2000);
-        cells_.resize(static_cast<std::size_t>(columns_) * rows_);
-        for (std::size_t t = 0; t < mesh.triangles.size(); ++t) {
-            const auto& corners = mesh.triangles[t];
-            Bounds around{mesh.points[corners[0]], mesh.points[corners[0]]};
-            for (const uint32_t c : corners) around.include(mesh.points[c]);
-            for (int row = rowOf(around.min.y); row <= rowOf(around.max.y); ++row)
-                for (int column = columnOf(around.min.x); column <= columnOf(around.max.x); ++column)
-                    cells_[static_cast<std::size_t>(row) * columns_ + column].push_back(static_cast<uint32_t>(t));
-        }
-    }
-
-    // A spot as the corners of a triangle share it.
-    struct Found {
-        std::array<uint32_t, 3> corners{};
-        std::array<double, 3> weight{1.0, 0.0, 0.0};
-        bool inside = false;  // in a triangle of the mesh, not beyond the nearest
-        // A value at the spot, from the values at the mesh's points.
-        constexpr Vec3 blend(const Vec3* values) const { return values[corners[0]] * weight[0] + values[corners[1]] * weight[1] + values[corners[2]] * weight[2]; }
-    };
-    Found find(Vec2 spot) const {
-        if (cells_.empty()) return {};
-        if (spot.x >= box_.min.x && spot.x <= box_.max.x && spot.y >= box_.min.y && spot.y <= box_.max.y)
-            for (const uint32_t t : cells_[static_cast<std::size_t>(rowOf(spot.y)) * columns_ + columnOf(spot.x)]) {
-                const std::array<double, 3> weight = weights(t, spot);
-                if (weight[0] >= -1e-9 && weight[1] >= -1e-9 && weight[2] >= -1e-9) return {mesh_.triangles[t], weight, true};
-            }
-        // Off the mesh (or in a hole): the triangle that comes nearest.
-        double nearest = 1e300;
-        uint32_t closest = 0;
-        for (std::size_t t = 0; t < mesh_.triangles.size(); ++t) {
-            const auto& c = mesh_.triangles[t];
-            const double away = std::min({distanceToSegment(spot, mesh_.points[c[0]], mesh_.points[c[1]]), distanceToSegment(spot, mesh_.points[c[1]], mesh_.points[c[2]]),
-                                          distanceToSegment(spot, mesh_.points[c[2]], mesh_.points[c[0]])});
-            if (away < nearest) {
-                nearest = away;
-                closest = static_cast<uint32_t>(t);
-            }
-        }
-        return {mesh_.triangles[closest], weights(closest, spot)};
-    }
-
-private:
-    int columnOf(double x) const { return std::clamp(static_cast<int>((x - box_.min.x) / cell_), 0, columns_ - 1); }
-    int rowOf(double y) const { return std::clamp(static_cast<int>((y - box_.min.y) / cell_), 0, rows_ - 1); }
-    // How the corners of a triangle share a point; all to the first for one with no area.
-    std::array<double, 3> weights(uint32_t t, Vec2 p) const {
-        const auto& c = mesh_.triangles[t];
-        const Vec2 a = mesh_.points[c[0]], b = mesh_.points[c[1]], d = mesh_.points[c[2]];
-        const double whole = cross(b - a, d - a);
-        if (std::abs(whole) < 1e-14) return {1.0, 0.0, 0.0};
-        const double second = cross(p - a, d - a) / whole, third = cross(b - a, p - a) / whole;
-        return {1.0 - second - third, second, third};
-    }
-    const PanelMesh& mesh_;
-    Bounds box_;
-    double cell_ = 1.0;
-    int columns_ = 0, rows_ = 0;
-    std::vector<std::vector<uint32_t>> cells_;
-};
-
-} // namespace
 
 Cloth Cloth::resumed(const ClothMesh& mesh, const Placement& positions, double time, bool sewn, const std::vector<uint32_t>& draped) {
     Cloth cloth(mesh, positions);

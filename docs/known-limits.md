@@ -22,9 +22,11 @@ What comes next is in the [roadmap](../ROADMAP.md).
     crossings (the old solver on the old mesh 60), the T-shirt body 1 (33), the
     fitted shirt 19 (69), the T-shirt and trousers and the trousers none (30
     and 6).
-  - The pleated skirt sample is worse: about 160 crossings against 18, most of
-    them where the waistband's top edge is folded over the skirt's; the
-    Waistband and skirt sample, which falls to the floor in a heap, 125 against
+  - The pleated skirt sample ends with no crossings (18 by Particles on the old
+    mesh), but a step on it takes about 30 ms against 23 ms, and a few small
+    places still show a pleat's inner layer just under the band, or cloth
+    through cloth at a side seam's top, where the band's seam is sewn through
+    the pleat's layers. The Waistband and skirt sample, which falls to the floor in a heap, 125 against
     none. At particles 1.2 cm apart the pleated skirt was arranged with 145 to
     277 crossings and draped badly (measured before the particles were spread
     evenly).
@@ -41,7 +43,8 @@ What comes next is in the [roadmap](../ROADMAP.md).
     through, a few crossings can stay where the two meet.
   - The body and the floor still win over cloth: cloth pressed between the
     body and other cloth can be pushed through that cloth.
-  - Layers rest a millimetre further apart than the fabric is thick.
+  - Layers rest a millimetre further apart than the fabric is thick, and a seam
+    sewn through layers holds them as far apart.
   - Which solver is used is not saved with the file and is no undo step; the
     program starts with Triangles.
 - The old Particles solver, still in the list to compare, keeps particles
@@ -49,11 +52,15 @@ What comes next is in the [roadmap](../ROADMAP.md).
   stops cloth only where the triangles happen to be small: two panels sewn to
   each other go through each other beside the seam, and the T-shirt's back
   crumples. Layers rest about 1 cm apart whatever the fabric's thickness.
-- A seam whose stitches hold a layer in front of the cloth (a pleat's fold on
-  its hip line) pulls at a place that stands off the cloth, which turns the
-  cloth round: every fold of knife pleats turns it the same way. Once the seams
-  are shut, the body's friction holds a skirt still; on a waist it barely
-  touches it can turn slowly round the body.
+- A seam drawn shut through the body (a band arranged above a skirt it is sewn
+  to, the skirt wider than the waist) leaves its cloth inside the body while
+  it is sewn. It is pushed out when the sewing is over: it jumps up to 15 cm
+  and the seam stays open for about two seconds.
+- A pleat's stitch-down, which holds a fold in front of the cloth on its hip
+  line, holds it no further off than the layers between are thick, but lets it
+  lie aside by as much, about 4 mm: held straight across the cloth like the
+  band's stitches, the folds of knife pleats, all laid one way, turn the skirt
+  round the waist.
 - A pleated skirt whose hem is cut on a slant after the pleats does not hang
   still: its pleats twitch now and then, up to about 7 cm/s for a moment.
 - A pleated edge lies 3 mm inside the cloth its seam sews it to, under it. How far is not a number of
