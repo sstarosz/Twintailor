@@ -570,8 +570,11 @@ private:
         }
         const OpRef<LineBetween> names(op);
         const InternalLine drawn{names.line(), start, end, names.start(), names.end(), value[4]};
-        if (!outline::lineStaysInside(pattern, drawn)) {
-            error(op, "the line leaves the panel: bend it less, or move its ends, so that it stays inside");
+        std::vector<OpId> darts;
+        for (const OpId other : doc_.operations(doc_.panelOf(op)))
+            if (std::holds_alternative<Dart>(doc_.get(other))) darts.push_back(other);
+        if (!outline::lineStaysInside(pattern, drawn, darts)) {
+            error(op, "the line leaves the panel, past its outline or over a hole in it: bend it less, or move its ends, so that it stays on the cloth");
             return;
         }
         pattern.points.push_back({names.start(), start, line.from, startOffset});

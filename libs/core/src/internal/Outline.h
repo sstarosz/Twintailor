@@ -6,6 +6,7 @@
 
 #include <cstddef>
 #include <optional>
+#include <span>
 #include <string>
 #include <vector>
 
@@ -55,8 +56,10 @@ void forEachPoint(Pattern& pattern, const Visit& visit) {
 // now. A line whose corner is gone stays where it was.
 void followCorners(Pattern& pattern);
 
-// Whether a line, with its curve, is inside the outline or on it all along.
-bool lineStaysInside(const Pattern& pattern, const InternalLine& line);
+// Whether a line, with its curve, is on the cloth all along: inside the outline or on it, and never over a
+// hole such as a ring's middle. The opening of a dart counts as cloth (a line may cross a dart, as a waist
+// line does): `darts` are the panel's Dart layers.
+bool lineStaysInside(const Pattern& pattern, const InternalLine& line, std::span<const OpId> darts);
 
 // Keeps each internal line, and the points at its ends, only where they are inside the
 // outline: a line wholly outside is dropped, one that crosses the outline is cut
