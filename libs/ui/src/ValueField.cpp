@@ -10,7 +10,6 @@
 #include <QRegularExpression>
 #include <QScreen>
 #include <QStyle>
-#include <QStyleOptionFrame>
 #include <algorithm>
 #include <charconv>
 #include <cmath>
@@ -111,7 +110,7 @@ QString ValueField::unitWord() const { return QString::fromStdString(std::string
 
 // The text never runs under the unit at the field's right end.
 void ValueField::keepRoomForUnit() {
-    const int room = unitWord().isEmpty() ? 0 : fontMetrics().horizontalAdvance(unitWord()) + unitGap;
+    const int room = unitWord().isEmpty() ? 0 : fontMetrics().horizontalAdvance(unitWord()) + unitGap;  // the edge's gap is the frame's
     if (textMargins().right() != room) setTextMargins(0, 0, room, 0);
 }
 
@@ -147,13 +146,10 @@ void ValueField::selectNumber() {
 void ValueField::paintEvent(QPaintEvent* event) {
     QLineEdit::paintEvent(event);
     if (!showsUnit()) return;
-    QStyleOptionFrame option;
-    initStyleOption(&option);
-    // The contents without the margin the unit is kept: the unit sits at their right end.
-    const QRect inside = style()->subElementRect(QStyle::SE_LineEditContents, &option, this).adjusted(0, 0, textMargins().right(), 0);
+    // At the field's right end, a gap in from its edge; the text is kept out of there (keepRoomForUnit).
     QPainter painter(this);
     painter.setPen(theme::quiet);
-    painter.drawText(inside.adjusted(0, 0, -2, 0), Qt::AlignRight | Qt::AlignVCenter, unitWord());
+    painter.drawText(rect().adjusted(0, 0, -unitGap, 0), Qt::AlignRight | Qt::AlignVCenter, unitWord());
 }
 
 // The value of the number that is typed in the field now: a plain number, alone or with the field's own unit. A

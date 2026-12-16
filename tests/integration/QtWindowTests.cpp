@@ -395,12 +395,13 @@ TEST_CASE("a number field holds the number alone, and its unit is written beside
     Window w;
     const Param chest = w.parameter("chest");
     ValueField* field = w.window.parameters()->field(chest);
-    // How much of the field's right end is drawn in the colour of a label: the unit, there and nowhere else.
+    // How much of the field's right end, inside its frame, is drawn in the colour of a label: the unit, whole.
     const auto unitDrawn = [&] {
         const QImage picture = field->grab().toImage();
+        const int frame = 4 * static_cast<int>(picture.devicePixelRatio());
         int drawn = 0;
-        for (int y = 0; y < picture.height(); ++y)
-            for (int x = picture.width() * 3 / 4; x < picture.width(); ++x) {
+        for (int y = frame; y < picture.height() - frame; ++y)
+            for (int x = picture.width() * 3 / 4; x < picture.width() - frame; ++x) {
                 const QColor colour = picture.pixelColor(x, y);
                 drawn += std::abs(colour.red() - theme::quiet.red()) + std::abs(colour.green() - theme::quiet.green()) + std::abs(colour.blue() - theme::quiet.blue()) < 60 ? 1 : 0;
             }
