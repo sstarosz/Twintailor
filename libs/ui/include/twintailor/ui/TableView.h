@@ -281,7 +281,7 @@ signals:
     void nameChosen(twintailor::Param parameter, const QString& name);
     void nameKept();
     void keepingChosen(twintailor::OpId operation, twintailor::SetLength::Keeping keeping);
-    // The table painted itself, which took that long (View > Frame times).
+    // The table painted itself, which took that long (View > Developer).
     void painted(double milliseconds);
     // sewingNow is another than it was.
     void sewingChanged();

@@ -1,0 +1,220 @@
+#include "twintailor/ui/DeveloperPanel.h"
+
+#include <QApplication>
+#include <QClipboard>
+#include <QGridLayout>
+#include <QHBoxLayout>
+#include <QLabel>
+#include <QMouseEvent>
+#include <QPainter>
+#include <QPushButton>
+#include <QToolTip>
+#include <QVBoxLayout>
+
+#include <algorithm>
+#include <format>
+#include <vector>
+
+#include "twintailor/ui/Theme.h"
+
+namespace twintailor::ui {
+
+namespace {
+
+// A colour for each part of a step, in sim::StepPart's order, told apart on the dark panel. They mean
+// nothing beyond this dock.
+const std::array<QColor, sim::stepParts> partColours{
+    QColor{130, 134, 142},  // Start
+    QColor{255, 107, 97},   // Search
+    QColor{240, 140, 60},   // Untangle
+    QColor{96, 110, 140},   // Move
+    QColor{191, 158, 242},  // Bends
+    QColor{255, 191, 69},   // Edges
+    QColor{198, 226, 92},   // Folds
+    QColor{115, 173, 255},  // Stitches
+    QColor{242, 128, 199},  // Cloth off cloth
+    QColor{57, 197, 187},   // Body and floor
+    QColor{110, 214, 140},  // Speed
+    QColor{200, 190, 150},  // Seams and hand-out
+};
+
+constexpr double aSixtieth = 1000.0 / 60.0;  // ms: a step that takes longer cannot keep up with the clock
+
+QString milliseconds(double value) {
+    return QString::fromStdString(value < 10.0 ? std::format("{:.2f} ms", value) : std::format("{:.1f} ms", value));
+}
+
+// 41200 as "41,200".
+QString count(std::size_t value) {
+    QString digits = QString::number(value);
+    for (qsizetype at = digits.size() - 3; at > 0; at -= 3) digits.insert(at, ',');
+    return digits;
+}
+
+QLabel* quiet(const QString& text, QWidget* parent) {
+    auto* label = new QLabel(text, parent);
+    label->setStyleSheet(theme::textColour(theme::quiet));
+    return label;
+}
+
+} // namespace
+
+// The kept steps as bars, oldest on the left, each made of its parts from the bottom up in StepPart's order.
+// A line marks a sixtieth of a second. The bar under the pointer gives that step's parts as a tooltip.
+class StepChart : public QWidget {
+public:
+    explicit StepChart(QWidget* parent) : QWidget(parent) {
+        setObjectName("stepChart");
+        setMouseTracking(true);
+        setMinimumSize(300, 140);
+        setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
+    }
+    void showSteps(std::vector<sim::StepTimes> steps) {
+        steps_ = std::move(steps);
+        update();
+    }
+
+protected:
+    void paintEvent(QPaintEvent*) override {
+        QPainter painter(this);
+        painter.fillRect(rect(), theme::field);
+        const QRectF area = plotArea();
+        const double top = topMilliseconds();
+        const double slot = area.width() / static_cast<double>(session::FrameTimes::keptSteps);
+        // The newest step stands at the right edge: five seconds of steps fill the width.
+        const double first = area.right() - slot * static_cast<double>(steps_.size());
+        for (std::size_t i = 0; i < steps_.size(); ++i) {
+            double bottom = area.bottom();
+            for (std::size_t part = 0; part < sim::stepParts; ++part) {
+                const double height = steps_[i].milliseconds[part] / top * area.height();
+                if (height <= 0.0) continue;
+                painter.fillRect(QRectF(first + slot * static_cast<double>(i), bottom - height, std::max(slot, 1.0), height), partColours[part]);
+                bottom -= height;
+            }
+        }
+        // A sixtieth of a second, and the scale.
+        painter.setPen(QPen(theme::text, 1.0, Qt::DashLine));
+        const double sixtieth = area.bottom() - aSixtieth / top * area.height();
+        painter.drawLine(QPointF(area.left(), sixtieth), QPointF(area.right(), sixtieth));
+        painter.setPen(theme::quiet);
+        painter.drawText(QRectF(0.0, sixtieth - 8.0, area.left() - 4.0, 16.0), Qt::AlignRight | Qt::AlignVCenter, "16.7 ms");
+        painter.drawText(QRectF(0.0, area.top() - 8.0, area.left() - 4.0, 16.0), Qt::AlignRight | Qt::AlignVCenter, milliseconds(top));
+        if (steps_.empty()) painter.drawText(area, Qt::AlignCenter, "No cloth steps yet: press Play.");
+    }
+    void mouseMoveEvent(QMouseEvent* event) override {
+        const QRectF area = plotArea();
+        const double slot = area.width() / static_cast<double>(session::FrameTimes::keptSteps);
+        const double fromRight = (area.right() - event->position().x()) / slot;
+        if (fromRight < 0.0 || fromRight >= static_cast<double>(steps_.size())) {
+            QToolTip::hideText();
+            return;
+        }
+        const sim::StepTimes& step = steps_[steps_.size() - 1 - static_cast<std::size_t>(fromRight)];
+        QString text = QString("Step of %1").arg(milliseconds(step.whole()));
+        for (std::size_t part = 0; part < sim::stepParts; ++part)
+            if (step.milliseconds[part] > 0.0)
+                text += QString("\n%1  %2").arg(QString::fromUtf8(sim::nameOf(static_cast<sim::StepPart>(part))), milliseconds(step.milliseconds[part]));
+        QToolTip::showText(event->globalPosition().toPoint(), text, this);
+    }
+
+private:
+    QRectF plotArea() const {
+        const double scale = fontMetrics().horizontalAdvance("100.0 ms") + 8.0;
+        return QRectF(scale, 8.0, std::max(1.0, width() - scale - 4.0), std::max(1.0, height() - 16.0));
+    }
+    // The height of the chart: room for a sixtieth of a second and for the slowest step kept.
+    double topMilliseconds() const {
+        double slowest = aSixtieth * 1.25;
+        for (const sim::StepTimes& step : steps_) slowest = std::max(slowest, step.whole() * 1.05);
+        return slowest;
+    }
+    std::vector<sim::StepTimes> steps_;
+};
+
+DeveloperPanel::DeveloperPanel(QWidget* parent) : QWidget(parent) {
+    setObjectName("developer");
+    // Laid out across: the frames and the chart of the steps on the left, as long as there is room for, and the
+    // table of the parts beside it.
+    auto* across = new QHBoxLayout(this);
+    across->setContentsMargins(8, 6, 8, 6);
+    across->setSpacing(16);
+    auto* column = new QVBoxLayout;
+    across->addLayout(column, 1);
+    frames_ = new QLabel(this);
+    frames_->setObjectName("frameTimes");
+    frames_->setWordWrap(true);
+    frames_->setTextInteractionFlags(Qt::TextSelectableByMouse);
+    column->addWidget(frames_);
+    column->addWidget(quiet("Cloth steps, the last five seconds:", this));
+    chart_ = new StepChart(this);
+    column->addWidget(chart_, 1);
+
+    auto* side = new QVBoxLayout;
+    across->addLayout(side);
+    auto* table = new QGridLayout;
+    table->setHorizontalSpacing(12);
+    table->setVerticalSpacing(2);
+    table->addWidget(quiet("Part of a step", this), 0, 1);
+    table->addWidget(quiet("mean", this), 0, 2, Qt::AlignRight);
+    table->addWidget(quiet("1 in 20 over", this), 0, 3, Qt::AlignRight);
+    table->addWidget(quiet("share", this), 0, 4, Qt::AlignRight);
+    const auto row = [&](int at, const QString& name, std::optional<QColor> colour) {
+        if (colour) {
+            auto* swatch = new QLabel(this);
+            swatch->setFixedSize(10, 10);
+            swatch->setStyleSheet(QString("background: %1;").arg(colour->name()));
+            table->addWidget(swatch, at, 0, Qt::AlignVCenter);
+        }
+        table->addWidget(new QLabel(name, this), at, 1);
+        Row made{.mean = new QLabel(this), .slowest = new QLabel(this), .share = new QLabel(this)};
+        table->addWidget(made.mean, at, 2, Qt::AlignRight);
+        table->addWidget(made.slowest, at, 3, Qt::AlignRight);
+        table->addWidget(made.share, at, 4, Qt::AlignRight);
+        return made;
+    };
+    // The top of the bars first, as they stand.
+    for (std::size_t part = sim::stepParts; part-- > 0;)
+        rows_[part] = row(static_cast<int>(sim::stepParts - part), QString::fromUtf8(sim::nameOf(static_cast<sim::StepPart>(part))), partColours[part]);
+    whole_ = row(static_cast<int>(sim::stepParts) + 1, "Whole step", std::nullopt);
+    table->setColumnStretch(1, 1);
+    side->addLayout(table);
+
+    latest_ = quiet({}, this);
+    latest_->setObjectName("latestStep");
+    latest_->setWordWrap(true);
+    side->addWidget(latest_);
+    auto* copy = new QPushButton("Copy as text", this);
+    copy->setObjectName("copyTimes");
+    copy->setToolTip("Puts the frames and every part of the cloth's steps on the clipboard, as lines of text.");
+    connect(copy, &QPushButton::clicked, this, [this] { QApplication::clipboard()->setText(QString::fromStdString(report_)); });
+    side->addWidget(copy, 0, Qt::AlignLeft);
+    side->addStretch(1);
+}
+
+void DeveloperPanel::showTimes(const session::FrameTimes& times, const std::optional<session::FrameTimes::Cloth>& cloth) {
+    frames_->setText(QString::fromStdString(times.text(cloth)));
+    chart_->showSteps(times.steps());
+    const session::FrameTimes::Times whole = times.ofSteps();
+    const auto show = [&](const Row& row, const session::FrameTimes::Times& t) {
+        const bool any = t.count > 0;
+        row.mean->setText(any ? milliseconds(t.mean) : "–");
+        row.slowest->setText(any ? milliseconds(t.slowest) : "–");
+        row.share->setText(any && whole.mean > 0.0 ? QString("%1 %").arg(100.0 * t.mean / whole.mean, 0, 'f', 0) : "–");
+    };
+    for (std::size_t part = 0; part < sim::stepParts; ++part) show(rows_[part], times.of(static_cast<sim::StepPart>(part)));
+    show(whole_, whole);
+    const std::vector<sim::StepTimes> steps = times.steps();
+    if (steps.empty()) {
+        latest_->setText("No cloth steps yet.");
+    } else {
+        const sim::StepTimes& last = steps.back();
+        latest_->setText(QString("Latest step: %1 particles, %2 sub-steps, %3 pairs of cloth near cloth looked at, %4 particles tangled.")
+                             .arg(count(last.particles))
+                             .arg(last.substeps)
+                             .arg(count(last.pairsLookedAt))
+                             .arg(count(last.tangled)));
+    }
+    report_ = times.report(cloth);
+}
+
+} // namespace twintailor::ui

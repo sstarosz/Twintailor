@@ -1,9 +1,11 @@
 // Unit tests of Cloth.cpp: the hand, pins, panels left out and pressed pleats.
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <cstdio>
 #include <limits>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -1834,4 +1836,39 @@ TEST_CASE("finer cloth stretches as little as coarser cloth under its own weight
     const double coarse = hangsBeyond(2_cm), fine = hangsBeyond(0.5_cm);
     std::printf("      hangs beyond its 30 cm: %.2f cm at 2 cm, %.2f cm at 0.5 cm\n", coarse, fine);
     EXPECT((fine < 1.5 * coarse + 0.1), "at 0.5 cm it hangs about as far past its length as at 2 cm");
+}
+
+TEST_CASE("a step says how long each of its parts took, and how much it looked at")
+{
+    // Two sheets lying flat, one 4 mm over the other: the search finds cloth near cloth.
+    Document doc;
+    for (const double height : {5.0, 5.4}) {
+        const PanelId panel = doc.add(Panel{.name = "sheet"});
+        doc.add(panel, Rect{.width = 20_cm, .height = 20_cm});
+        doc.arrange(panel, Arrangement{.placed = true, .at = {0, height, 0}, .tilt = 90});
+    }
+    const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = 2_cm});
+    Cloth cloth(mesh, arranged(doc, mesh));
+    EXPECT((cloth.lastStep().whole() == 0.0 && cloth.lastStep().particles == 0), "nothing is timed before the first step");
+
+    const auto began = std::chrono::steady_clock::now();
+    cloth.step(Body{});
+    const double took = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - began).count();
+    const StepTimes& step = cloth.lastStep();
+    EXPECT((std::ranges::all_of(step.milliseconds, [](double ms) { return ms >= 0.0; })), "no part takes less than no time");
+    EXPECT((step.whole() > 0.0 && step.whole() <= took), "the parts add up to no more than the step took on the clock");
+    EXPECT((step.of(StepPart::Search) > 0.0 && step.of(StepPart::Edges) > 0.0), "the search and the edges are timed");
+    EXPECT((step.particles == mesh.panels[0].points.size() + mesh.panels[1].points.size()), "it counts every particle");
+    EXPECT((step.substeps == cloth.substeps()), "and the sub-steps");
+    EXPECT((step.pairsLookedAt > 0), "and the pairs of cloth near cloth it looked at");
+
+    const auto again = std::chrono::steady_clock::now();
+    cloth.step(Body{});
+    const double next = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - again).count();
+    EXPECT((cloth.lastStep().whole() <= next), "the next step starts its times from nothing");
+
+    std::vector<std::string_view> names;
+    for (std::size_t part = 0; part < stepParts; ++part) names.push_back(nameOf(static_cast<StepPart>(part)));
+    std::ranges::sort(names);
+    EXPECT((std::ranges::adjacent_find(names) == names.end() && !std::ranges::contains(names, std::string_view())), "every part has a name of its own");
 }

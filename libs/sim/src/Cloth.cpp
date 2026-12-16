@@ -3,8 +3,10 @@
 #include <algorithm>
 #include <array>
 #include <bit>
+#include <chrono>
 #include <cmath>
 #include <cstdint>
+#include <functional>
 #include <limits>
 #include <map>
 #include <numeric>
@@ -952,10 +954,12 @@ void Cloth::findRoom(double touching, double reach) {
         lookThrough = tangled_[i] != 0 || !std::isfinite(room_[i]) || 4.0 * dot(gone, gone) > room_[i] * room_[i];
     }
     room_.assign(count, behaviour_.collidesWithItself ? searchedWithin_ - 2.0 * moved : std::numeric_limits<double>::infinity());
+    lap(StepPart::Search);
     if (lookThrough) {
         untangle();
         untangledAt_ = at_;
     }
+    lap(StepPart::Untangle);
     touchWho_.clear();
     touchShare_.clear();
     touchTouching_.clear();
@@ -1319,6 +1323,8 @@ void Cloth::keepFromTurning() {
 }
 
 void Cloth::step(const Body& body, Solver solver) {
+    lastStep_ = StepTimes{.particles = at_.size(), .substeps = substeps_};
+    lapFrom_ = std::chrono::steady_clock::now();
     const double h = stepSeconds / substeps_;
     const double standing = body.floor + fromBody();  // how high a particle is that rests on the floor
     liftPlacedPanels(body.floor);
@@ -1371,10 +1377,12 @@ void Cloth::step(const Body& body, Solver solver) {
     share(bends_, stiffness(), h * h);
     share(seamBends_, stiffness(), h * h);
     for (Hinge& hinge : hinges_) hinge.give = bends() / (4.0 * h * h) * (1.0 - hinge.hold) / std::max(hinge.hold, 1e-3);
+    lap(StepPart::Start);
     if (!byTriangles) findClosePairs(fastestNow);
     for (int sub = 0; sub < substeps_; ++sub) {
         // The search looks as far as the cloth can come nearer in a step, within reason.
         if (byTriangles && sub % roomEvery == 0) findRoom(touching, touching + lookedBeyond + std::min(2.4 * fastestNow * stepSeconds, 0.6));
+        lap(StepPart::Search);
         if (byTriangles) pushedApart_.assign(at_.size(), Vec3{});
         pushedOut_.assign(at_.size(), Vec3{});
         pressed_.assign(at_.size(), 0.0);
@@ -1406,16 +1414,22 @@ void Cloth::step(const Body& body, Solver solver) {
             const double far = length(left), most = leadSpeed * h;
             at = far > most ? at + left * (most / far) : held_->to;
         }
+        lap(StepPart::Move);
         // Then put right what that broke, twice over: lengths, folds and
         // stitches first, then the body and the floor, which always win.
         for (int pass = 0; pass < 2; ++pass) {
             // Bending first: it can squeeze triangles, and the lengths put that right in both passes.
-            if (pass == 0) solve(bends_);
+            if (pass == 0) {
+                solve(bends_);
+                lap(StepPart::Bends);
+            }
             solve(edges_);
+            lap(StepPart::Edges);
             if (pass == 0) {
                 solve(folds_);
                 solveSeamFolds();
                 solve(hinges_);
+                lap(StepPart::Folds);
             }
             if (pass == 0) findFront();
             for (Thread& thread : threads_) {
@@ -1463,6 +1477,7 @@ void Cloth::step(const Body& body, Solver solver) {
             }
             // Layers sewn through each other are put in their order before cloth is kept from cloth.
             if (pass == 0) keepLayersInOrder(sub == 0);
+            lap(StepPart::Stitches);
             // Cloth keeps clear of cloth. Most listed pairs are not touching: those cost one comparison.
             // By triangles: what the lengths, folds and stitches asked for is not followed through cloth, and
             // then cloth is pushed off cloth, which is never the way through.
@@ -1488,18 +1503,21 @@ void Cloth::step(const Body& body, Solver solver) {
                     b.x += dx * push * wb, b.y += dy * push * wb, b.z += dz * push * wb;
                 }
             }
+            lap(StepPart::ClothApart);
             restOnBody(field, nearing, standing);
             if (!byTriangles) {  // the old solver, kept to compare, holds back after each pass
                 holdBack(1.0);
                 pushedOut_.assign(at_.size(), Vec3{});
                 pressed_.assign(at_.size(), 0.0);
             }
+            lap(StepPart::Body);
         }
         // By triangles what the body and the floor pushed out is held back once, after everything else:
         // between the corrections it would undo what the stitches and lengths asked for, they would redo it,
         // and the two together pushed a garment round the body, stitched-down pleats round the waist. It holds
         // back as much as it would after each of the two passes: cloth at rest on a leg stays.
         if (byTriangles) holdBack(2.0);
+        lap(StepPart::Body);
         // The speed is whatever movement is left.
         const double keep = std::max(0.0, 1.0 - behaviour_.airDrag * h);
         for (std::size_t i = 0; i < at_.size(); ++i) {
@@ -1528,6 +1546,7 @@ void Cloth::step(const Body& body, Solver solver) {
             if (fast > topSpeed) speed_[i] = speed_[i] * (topSpeed / fast);
         }
         if (sewing()) keepFromTurning();
+        lap(StepPart::Speed);
     }
     time_ += stepSeconds;
     double furthest = 0.0;
@@ -1536,6 +1555,35 @@ void Cloth::step(const Body& body, Solver solver) {
     measureOpenSeams();
     checkTheSeams();
     show();
+    lap(StepPart::Seams);
+    lastStep_.pairsLookedAt = byTriangles ? near_.size() : close_.size();
+    lastStep_.tangled = static_cast<std::size_t>(std::ranges::count_if(tangled_, [](char t) { return t != 0; }));
+}
+
+void Cloth::lap(StepPart part) {
+    const std::chrono::steady_clock::time_point now = std::chrono::steady_clock::now();
+    lastStep_.milliseconds[static_cast<std::size_t>(part)] += std::chrono::duration<double, std::milli>(now - lapFrom_).count();
+    lapFrom_ = now;
+}
+
+double StepTimes::whole() const { return std::ranges::fold_left(milliseconds, 0.0, std::plus<>()); }
+
+std::string_view nameOf(StepPart part) {
+    switch (part) {
+    case StepPart::Start: return "Start";
+    case StepPart::Search: return "Search cloth near cloth";
+    case StepPart::Untangle: return "Untangle";
+    case StepPart::Move: return "Move";
+    case StepPart::Bends: return "Bends";
+    case StepPart::Edges: return "Edges";
+    case StepPart::Folds: return "Folds";
+    case StepPart::Stitches: return "Stitches";
+    case StepPart::ClothApart: return "Cloth off cloth";
+    case StepPart::Body: return "Body and floor";
+    case StepPart::Speed: return "Speed";
+    case StepPart::Seams: return "Seams and hand-out";
+    }
+    return "";
 }
 
 //----------------------------------------------------------------------------

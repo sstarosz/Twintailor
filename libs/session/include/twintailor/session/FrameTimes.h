@@ -1,14 +1,16 @@
 #pragma once
 // How long the window's frames take, as they are in the real window and on
-// the owner's screen (View > Frame times; #56): how far apart the pictures
-// each view shows are, and how long the work in a frame takes. The last
-// `kept` of each are kept, and give their mean and the time that one frame in
-// twenty is slower than, as the benchmarks judge a drag
-// (tests/benchmarks/Perf.h). The window measures; this only keeps the count,
-// and says how often the window should tick on its screen.
+// the owner's screen (View > Developer): how far apart the pictures each view
+// shows are, how long the work in a frame takes, and how long each part of the
+// cloth's steps took. The last `kept` of each kind of frame are kept, and the
+// last `keptSteps` steps, and give their mean and the time that one in twenty
+// is slower than, as the benchmarks judge a drag (tests/benchmarks/Perf.h).
+// The window measures; this only keeps the count, and says how often the
+// window should tick on its screen.
 //
 //   times.shown(FrameTimes::View::Table, clock.nsecsElapsed() / 1e6);
 //   times.took(FrameTimes::Work::Tick, milliseconds);
+//   times.stepped(news.steps, news.step);
 //   label->setText(QString::fromStdString(times.text(cloth)));
 //   timer->setInterval(FrameTimes::tickMilliseconds(screen->refreshRate()));
 
@@ -16,7 +18,11 @@
 #include <cstddef>
 #include <cstdint>
 #include <optional>
+#include <span>
 #include <string>
+#include <vector>
+
+#include "twintailor/sim/Cloth.h"
 
 namespace twintailor::session {
 
@@ -32,6 +38,8 @@ public:
 
     // How many of each are kept.
     static constexpr std::size_t kept = 60;
+    // How many of the cloth's steps are kept: five seconds of them at 60 a second.
+    static constexpr std::size_t keptSteps = 300;
     // Pictures further apart than this are not frames of one motion: the view
     // had nothing new to show in between.
     static constexpr double pause = 250.0;
@@ -56,6 +64,14 @@ public:
     Times of(View view) const;
     Times of(Work work) const;
 
+    // The cloth has taken `count` steps (ClothNews::steps), the latest of which took `step`. A count
+    // already told of is passed by: the window looks at the news more often than the cloth steps.
+    void stepped(std::uint64_t count, const sim::StepTimes& step);
+    Times of(sim::StepPart part) const;
+    Times ofSteps() const;  // whole steps
+    // The kept steps, oldest first.
+    std::vector<sim::StepTimes> steps() const;
+
     // What the cloth is doing, shown beside the frames.
     struct Cloth {
         double stepMilliseconds = 0.0;  // the latest step
@@ -66,6 +82,9 @@ public:
     // One line for the status bar, every number with its unit: the frames of
     // each view, the work of a frame, and the cloth if there is one.
     std::string text(const std::optional<Cloth>& cloth) const;
+    // Lines to copy into a report: text(), then each part of the cloth's steps, its mean, the time one step
+    // in twenty is slower than and its share of a step, and what the latest step looked at.
+    std::string report(const std::optional<Cloth>& cloth) const;
 
 private:
     // The latest times of one kind, oldest overwritten first; nothing is
@@ -83,6 +102,10 @@ private:
     std::array<Latest, 2> frames_;
     std::array<std::optional<double>, 2> lastShown_;
     std::array<Latest, 4> work_;
+    std::array<sim::StepTimes, keptSteps> steps_{};
+    std::size_t stepCount_ = 0;  // how many of steps_ are kept
+    std::size_t nextStep_ = 0;
+    std::optional<std::uint64_t> steppedCount_;
 };
 
 } // namespace twintailor::session

@@ -49,6 +49,7 @@ namespace twintailor::ui {
 
 class AttributeEditor;
 class AvatarDialog;
+class DeveloperPanel;
 class ParametersPanel;
 class SpaceView;
 class TableView;
@@ -216,7 +217,7 @@ private:
     void endChoosing();     // the preview goes, and the rest is as it was
     void stopChoosing();    // as Cancel, if an avatar is being chosen
     // Shows what came of a command or a change: the new state, or why not, in the
-    // help line and on `field`. With `since`, how long it took, for Frame times.
+    // help line and on `field`. With `since`, how long it took, for View > Developer.
     bool answer(const std::expected<void, std::string>& done, ValueField* field = nullptr, const QElapsedTimer* since = nullptr);
     template <class Done>
     bool answer(const std::expected<Done, std::string>& done, ValueField* field = nullptr, const QElapsedTimer* since = nullptr) {
@@ -296,12 +297,13 @@ private:
     QProgressBar* preparing_;
     QTimer* timer_;
     void paceTicks();  // the timer follows the screen's rate
-    // View > Frame times: what the frames take in this window, on this screen.
+    // View > Developer: what the frames take in this window, on this screen, and the cloth's steps.
     session::FrameTimes frameTimes_;
-    QLabel* frameTimesLine_;
+    DeveloperPanel* developer_;
+    QDockWidget* developerDock_;
     QElapsedTimer clock_;  // since the window was made: when each picture was shown
-    std::optional<double> frameTimesShownAt_;
-    void showFrameTimes();  // the line in the status bar, four times a second while it is shown
+    std::optional<double> developerShownAt_;
+    void showDeveloper();  // four times a second while it is shown
     std::vector<QDockWidget*> docks_;
 
     std::array<QString, 3> folders_;  // of the last file of each kind, in Files' order

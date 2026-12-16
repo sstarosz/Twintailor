@@ -20,6 +20,7 @@ twintailor_library(ui
         src/AvatarDialog.cpp
         src/CreaseCard.cpp
         src/DartCard.cpp
+        src/DeveloperPanel.cpp
         src/Icons.cpp
         src/LengthCard.cpp
         src/NameCard.cpp

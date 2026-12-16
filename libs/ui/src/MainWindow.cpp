@@ -53,6 +53,7 @@
 #include "twintailor/sim/ObjRead.h"
 #include "twintailor/ui/AttributeEditor.h"
 #include "twintailor/ui/AvatarDialog.h"
+#include "twintailor/ui/DeveloperPanel.h"
 #include "twintailor/ui/LengthCard.h"
 #include "twintailor/ui/Outliner.h"
 #include "twintailor/ui/ParametersPanel.h"
@@ -204,11 +205,18 @@ MainWindow::MainWindow(session::Threading threading, QWidget* parent) : QMainWin
     pointerAt_ = new QLabel(this);
     pointerAt_->setObjectName("pointerAt");
     pointerAt_->setStyleSheet(theme::textColour(theme::quiet));
-    frameTimesLine_ = new QLabel(this);
-    frameTimesLine_->setObjectName("frameTimes");
-    frameTimesLine_->setMinimumWidth(1);  // whole where there is room; cut, after the help line, where there is not
-    frameTimesLine_->setStyleSheet(theme::textColour(theme::quiet));
-    frameTimesLine_->hide();
+    // For finding what is slow; not one of the docks a user needs, so not in Windows.
+    developer_ = new DeveloperPanel(this);
+    developerDock_ = makeDock("Developer", developer_, this);
+    // Along the bottom: its chart of the steps is as long as the window is wide.
+    addDockWidget(Qt::BottomDockWidgetArea, developerDock_);
+    resizeDocks({developerDock_}, {320}, Qt::Vertical);
+    developerDock_->hide();
+    connect(developerDock_, &QDockWidget::visibilityChanged, this, [this](bool shown) {
+        if (!shown) return;
+        developerShownAt_.reset();  // at once, not at the next quarter second
+        showDeveloper();
+    });
     clock_.start();
     statusBar()->addWidget(help_, 1);
     preparing_ = new QProgressBar(this);
@@ -221,7 +229,6 @@ MainWindow::MainWindow(session::Threading threading, QWidget* parent) : QMainWin
     preparing_->setFixedHeight(fontMetrics().height());
     preparing_->hide();
     statusBar()->addPermanentWidget(preparing_);
-    statusBar()->addPermanentWidget(frameTimesLine_);
     statusBar()->addPermanentWidget(pointerAt_);
     statusBar()->setSizeGripEnabled(false);
     say(hintFor(Tool::Select));
@@ -372,7 +379,8 @@ void MainWindow::tick() {
             say(QString::fromStdString(*problem), true);
     showUnsaved();  // the cloth moves without a change of the document
     frameTimes_.took(session::FrameTimes::Work::Tick, static_cast<double>(took.nsecsElapsed()) / 1e6);
-    showFrameTimes();
+    frameTimes_.stepped(session_.cloth().steps, session_.cloth().step);
+    showDeveloper();
     paceTicks();
 }
 
@@ -385,22 +393,21 @@ void MainWindow::showPreparing(std::optional<double> done) {
     if (preparing_->isHidden() == done.has_value()) preparing_->setVisible(done.has_value());
 }
 
-void MainWindow::showFrameTimes() {
-    if (frameTimesLine_->isHidden()) return;
+void MainWindow::showDeveloper() {
+    if (developerDock_->isHidden()) return;
     const double now = static_cast<double>(clock_.nsecsElapsed()) / 1e6;
-    if (frameTimesShownAt_ && now - *frameTimesShownAt_ < 250.0) return;
-    frameTimesShownAt_ = now;
+    if (developerShownAt_ && now - *developerShownAt_ < 250.0) return;
+    developerShownAt_ = now;
     std::optional<session::FrameTimes::Cloth> cloth;
     if (session_.clothShown()) {
         std::size_t particles = 0;
         for (const sim::PanelMesh& panel : session_.cloth().mesh->panels) particles += panel.points.size();
-        cloth = session::FrameTimes::Cloth{.stepMilliseconds = session_.cloth().stepMilliseconds,
+        cloth = session::FrameTimes::Cloth{.stepMilliseconds = session_.cloth().step.whole(),
                                            .particles = particles,
                                            .running = session_.simulating(),
                                            .sewing = session_.cloth().sewing};
     }
-    frameTimesLine_->setText(QString::fromStdString(frameTimes_.text(cloth)));
-    frameTimesLine_->setToolTip(frameTimesLine_->text());
+    developer_->showTimes(frameTimes_, cloth);
 }
 
 // What the selected panel's cloth came to. Worked out again only when a new
@@ -1349,15 +1356,11 @@ void MainWindow::buildMenus() {
     shelf_->mesh()->setIconVisibleInMenu(false);
     view->addAction(shelf_->mesh());
     view->addSeparator();
-    // For finding what is slow: the frames as this window and this screen have them.
-    QAction* frameTimes = view->addAction("Frame times");
-    frameTimes->setObjectName("showFrameTimes");
-    frameTimes->setCheckable(true);
-    connect(frameTimes, &QAction::toggled, this, [this](bool on) {
-        frameTimesLine_->setVisible(on);
-        frameTimesShownAt_.reset();  // at once, not at the next quarter second
-        showFrameTimes();
-    });
+    // For finding what is slow: the frames as this window and this screen have them, and the cloth's steps.
+    QAction* developer = developerDock_->toggleViewAction();
+    developer->setObjectName("showDeveloper");
+    developer->setShortcut(QKeySequence("Ctrl+Shift+D"));
+    view->addAction(developer);
 
     QMenu* windows = menuBar()->addMenu("Windows");
     for (const QDockWidget* dock : docks_) windows->addAction(dock->toggleViewAction());

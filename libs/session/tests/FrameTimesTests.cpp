@@ -1,5 +1,7 @@
 // Unit tests of FrameTimes.cpp: how far apart a view's pictures are, how long
-// a frame's work takes, and the line the status bar shows.
+// a frame's work takes, the cloth's steps part by part, and the lines shown.
+
+#include <string>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -70,4 +72,46 @@ TEST_CASE("the window ticks once for every picture its screen shows")
     EXPECT((FrameTimes::tickMilliseconds(1000.0) == 2), "never faster than 2 ms");
     EXPECT((FrameTimes::tickMilliseconds(30.0) == 16), "never slower than 16 ms: the cloth and the docks still follow at 60 a second");
     EXPECT((FrameTimes::tickMilliseconds(0.0) == 16), "a screen that gives no rate is taken as 60 Hz");
+}
+
+namespace {
+
+sim::StepTimes aStep(double search, double edges) {
+    sim::StepTimes step{.particles = 2925, .substeps = 30, .pairsLookedAt = 41200, .tangled = 3};
+    step.milliseconds[static_cast<std::size_t>(sim::StepPart::Search)] = search;
+    step.milliseconds[static_cast<std::size_t>(sim::StepPart::Edges)] = edges;
+    return step;
+}
+
+} // namespace
+
+TEST_CASE("the cloth's steps are kept once each, part by part, the last five seconds of them")
+{
+    FrameTimes times;
+    EXPECT((times.steps().empty() && times.ofSteps().count == 0), "nothing is kept before a step");
+    times.stepped(1, aStep(20.0, 4.0));
+    times.stepped(1, aStep(20.0, 4.0));  // the same news, looked at again in the next frame
+    EXPECT((times.steps().size() == 1), "a step told of twice is kept once");
+    times.stepped(2, aStep(30.0, 4.0));
+    EXPECT_NEAR(times.of(sim::StepPart::Search).mean, 25.0, "the search's mean over the two steps");
+    EXPECT_NEAR(times.ofSteps().mean, 29.0, "and the whole step's");
+    EXPECT((times.of(sim::StepPart::Bends).mean == 0.0), "a part that took nothing has nothing");
+
+    for (std::uint64_t count = 3; count < 3 + FrameTimes::keptSteps; ++count) times.stepped(count, aStep(static_cast<double>(count), 1.0));
+    const std::vector<sim::StepTimes> kept = times.steps();
+    EXPECT((kept.size() == FrameTimes::keptSteps), "no more than five seconds of steps are kept");
+    EXPECT((kept.front().of(sim::StepPart::Search) == 3.0 && kept.back().of(sim::StepPart::Search) == 302.0), "oldest first, the first ones gone");
+}
+
+TEST_CASE("the report gives each part of a step its time and share, and what the latest step looked at")
+{
+    FrameTimes times;
+    EXPECT((times.report(std::nullopt).find("No cloth steps yet.") != std::string::npos), "with no steps it says so");
+    times.stepped(1, aStep(15.0, 5.0));
+    const std::string report = times.report(std::nullopt);
+    EXPECT((report.starts_with("3D still  ·  table still\n")), "it begins with the frames' line");
+    EXPECT((report.find("20.0 ms a step") != std::string::npos), "then the whole step");
+    EXPECT((report.find("Search cloth near cloth") != std::string::npos && report.find("75 %") != std::string::npos), "the search took three quarters of it");
+    EXPECT((report.find("Edges") != std::string::npos && report.find("25 %") != std::string::npos), "and the edges the rest");
+    EXPECT((report.find("2,925 particles, 30 sub-steps, 41,200 pairs") != std::string::npos), "and what the latest step looked at");
 }

@@ -55,6 +55,26 @@ TEST_CASE("stepped on request, the cloth moves one step at a time")
     EXPECT(lowest(news.positions) < 85.0 - 1.0, "and the sheet has fallen");
 }
 
+TEST_CASE("the news counts the steps and says how long the latest took, part by part")
+{
+    Document doc;
+    const auto mesh = aSheet(doc);
+    Simulation simulation(Threading::OneStepPerAdvance);
+    simulation.start(mesh, sim::arranged(doc, *mesh), sim::Body{});
+    ClothNews news;
+    simulation.fetch(news);
+    const std::uint64_t before = news.steps;
+    EXPECT((news.step.whole() == 0.0), "a cloth not stepped yet has no times");
+    simulation.run(true);
+    for (int i = 0; i < 3; ++i) simulation.advance();
+    simulation.fetch(news);
+    EXPECT((news.steps == before + 3), "three steps are counted");
+    EXPECT((news.step.whole() > 0.0 && news.step.particles == mesh->panels[0].points.size()), "and the latest is timed, with its particles");
+    simulation.stop();
+    simulation.fetch(news);
+    EXPECT((news.step.whole() == 0.0 && news.steps == before + 3), "with no cloth there are no times; the count stays");
+}
+
 TEST_CASE("told to step by triangles, a sheet dropped onto another rests on it as far away as the fabric is thick; by particles, further")
 {
     Document doc;

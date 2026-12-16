@@ -690,6 +690,11 @@ length. With no edge selected, Measure is the tape for the body (above).
   drape. It is part of the pattern: saved with it, and undone with Ctrl+Z.
 - **Floor grid**: View > Floor grid draws or hides the floor's grid in 3D. It
   is only a view: it changes nothing in the simulation, and is not saved.
+- **What is slow**: View > Developer (Ctrl+Shift+D) opens a dock with the
+  frames of the two views and the cloth's steps of the last five seconds,
+  each split into its parts, such as the search for cloth near cloth and the
+  edges. Copy as text puts the numbers on the clipboard, to add to a report
+  that something is slow ([benchmarks](benchmarks.md) says what each number is).
 
 ### Selecting and editing
 

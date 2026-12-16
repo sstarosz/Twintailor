@@ -78,14 +78,24 @@ read back here, which the real window does not do):
 A drag also reports its slowest 1 frame in 20 (held to twice the limit) and its
 worst frame, because what a drag feels like is its slow frames.
 
-**In the real window**, View > Frame times shows the same in the status bar,
-four times a second, over the last 60 of each: how far apart the 3D view's
-and the table's pictures are (a gap of more than a quarter second is a pause,
-not a frame), and how long a change of the document, the window's tick, the
-table's painting and the 3D view's drawing take, then the cloth's latest step,
-its particles and whether it runs, sews or is paused. These are the numbers to
-read on the 4K screen while dragging; the benchmarks run without a screen and
-read the 3D picture back, which the real window does not do.
+**In the real window**, View > Developer (Ctrl+Shift+D) opens a dock along the
+bottom of the window that shows the same, four times a second, over the last 60 of each: how far apart
+the 3D view's and the table's pictures are (a gap of more than a quarter second
+is a pause, not a frame), and how long a change of the document, the window's
+tick, the table's painting and the 3D view's drawing take, then the cloth's
+latest step, its particles and whether it runs, sews or is paused. These are
+the numbers to read on the 4K screen while dragging; the benchmarks run without
+a screen and read the 3D picture back, which the real window does not do.
+
+The same dock splits the cloth's steps of the last five seconds into their
+parts (`sim::StepPart`: the search for cloth near cloth, untangling, edges,
+bends, folds, stitches, cloth kept off cloth, the body, and the rest), as a bar
+for each step and a table of each part's mean, its slow one in twenty and its
+share of a step, with how many particles, sub-steps and pairs of cloth near
+cloth the latest step had. Copy as text puts it all on the clipboard. The cloth
+probe (`twintailor_cloth_probe`) prints the same parts, averaged over each
+case, without a window. Timing the parts costs a few dozen clock readings a
+sub-step.
 
 How it is kept fast:
 
