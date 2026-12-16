@@ -7397,6 +7397,26 @@ bool filled(QColor now, QColor before) { return now.red() > before.red() + 30 &&
 
 } // namespace
 
+// #142
+TEST_CASE("an instance stands out from the table: filled in violet, as strongly as the chosen panel", "[qt]")
+{
+    Window w;
+    Document doc;
+    const PanelId plain = doc.add(Panel{.name = "plain"});
+    doc.add(plain, Rect{.width = 30_cm, .height = 30_cm});
+    const PanelId copy = doc.add(Panel{.name = "copy", .at = {50, 0}});
+    doc.add(copy, Instance{.source = plain});
+    w.window.open(std::move(doc), "instance");
+    w.window.select(std::nullopt);
+    w.window.tick();
+    TableView* table = w.window.table();
+    table->fit();
+    const QColor inside = pixelAt(table, table->toScreen({65, 7}));
+    const QColor plainInside = pixelAt(table, table->toScreen({15, 7}));
+    EXPECT((inside.blue() >= theme::table.blue() + 30 && inside.blue() > inside.green() + 15), "the instance's inside is plainly violet on the dark table");
+    EXPECT((inside.blue() > plainInside.blue() + 10), "and stronger than a panel of its own");
+}
+
 // #278, #279
 TEST_CASE("while a box is held the table lights what letting go selects, in every mode", "[qt]")
 {

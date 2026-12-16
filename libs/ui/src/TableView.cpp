@@ -2669,7 +2669,8 @@ void TableView::paintEvent(QPaintEvent*) {
         const QColor line = fadedIfOff(isChosen ? theme::selected : d.instance ? theme::instance : QColor(196, 199, 206), d.active);
         // A panel a box would take is filled in the colour of what is lit.
         QColor fill = isTaken ? theme::offered : line;
-        fill.setAlpha(isTaken ? 75 : !d.active ? 10 : isChosen ? 40 : 22);
+        // An instance is filled as strongly as the chosen panel, so that it stands out from the dark table.
+        fill.setAlpha(isTaken ? 75 : !d.active ? 10 : isChosen || d.instance ? 40 : 22);
         // The fill without smoothing, and the outline over its edge with it:
         // smoothing a fill of millions of pixels takes tens of milliseconds
         // when the panel fills a 4K table.
