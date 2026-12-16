@@ -15,7 +15,9 @@
 #include <charconv>
 #include <cmath>
 #include <string>
+#include <variant>
 
+#include "twintailor/core/Document.h"
 #include "twintailor/core/Evaluate.h"
 #include "twintailor/core/Expr.h"
 #include "twintailor/core/Text.h"
@@ -43,6 +45,14 @@ double stepFor(Unit unit, double value) {
     if (unit == Unit::Fraction) return 0.001;
     if (unit == Unit::Angle) return 0.2;
     return std::abs(value) < 5.0 ? 0.01 : 0.1;
+}
+
+// Whether what is typed is a plain number, in the field's unit or another ("4 mm"), and not a formula.
+bool isPlainNumber(const QString& text, Unit unit) {
+    const Document none;  // no names to look up: a formula is not a plain number whatever it names
+    const std::variant<Expr, TextError> read = parseValue(text.toStdString(), unit, none);
+    const Expr* value = std::get_if<Expr>(&read);
+    return value != nullptr && asNumber(*value).has_value();
 }
 
 // The room at the field's right end for its unit, and between the unit and the text.
@@ -77,8 +87,9 @@ ValueField::ValueField(Unit unit, QWidget* parent) : QLineEdit(parent), unit_(un
     setFocusPolicy(Qt::TabFocus);
     keepRoomForUnit();
     connect(this, &QLineEdit::editingFinished, this, [this] {
-        if (text() != shown_) emit typed(text());
-        else mark(*this, "refused", false);  // what is shown, typed over something refused
+        if (text() == shown_) mark(*this, "refused", false);  // what is shown, typed over something refused
+        else if (numberOnly_ && !isPlainNumber(text(), unit_)) refuse("Type a number here, such as 2 or 4 mm: it cannot be a formula.");
+        else emit typed(text());
     });
 }
 
@@ -96,17 +107,27 @@ QSize ValueField::sizeHint() const {
 
 void ValueField::show(const Expr& value, const Document& doc, const Result& shapes) {
     if (hasFocus() && isModified()) return;  // the user is typing
+    numberOnly_ = false;
     const std::optional<double> number = asNumber(value);
-    const bool formula = !number.has_value();
+    const std::optional<double> worked = number ? std::nullopt : valueOf(value, shapes);
+    showText(fieldText(value, unit_, doc), number, worked, worked ? QString::fromStdString(formatValue(*worked, unit_)) : QString());
+}
+
+void ValueField::show(double value) {
+    if (hasFocus() && isModified()) return;  // the user is typing
+    numberOnly_ = true;
+    showText(fieldText(value, unit_), value, std::nullopt, QString());
+}
+
+void ValueField::showText(const QString& text, std::optional<double> number, std::optional<double> worked, const QString& tip) {
     number_ = number;
-    worked_ = formula ? valueOf(value, shapes) : std::nullopt;
-    shown_ = fieldText(value, unit_, doc);
-    const QString tip = formula && worked_ ? QString::fromStdString(formatValue(*worked_, unit_)) : QString();
+    worked_ = worked;
+    shown_ = text;
     // What is already shown is left alone: setting it again paints the field again.
     if (toolTip() != tip) setToolTip(tip);
-    if (text() != shown_) setText(shown_);
+    if (this->text() != shown_) setText(shown_);
     setModified(false);
-    mark(*this, "formula", formula);
+    mark(*this, "formula", !number.has_value());
     mark(*this, "refused", false);
     showCursor();
 }

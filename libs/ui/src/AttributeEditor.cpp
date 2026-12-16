@@ -158,6 +158,7 @@ AttributeEditor::AttributeEditor(QWidget* parent) : QScrollArea(parent) {
     wearOrder_->setToolTip("0 is worn next to the body, 1 over it: give a jacket's panels 1 over a shirt's 0. "
                            "A panel starts outside the cloth of every lower order. Several panels selected take it together.");
     wearOrder_->setDragStep(0.05);
+    wearOrder_->setLimits(Limits::wholeBetween(0.0, static_cast<double>(outermostWearOrder)));
     worn->addWidget(wearOrder_, 0, 1);
     worn->setColumnStretch(1, 1);
     connect(wearOrder_, &ValueField::typed, this, [this](const QString& text) {
@@ -179,6 +180,7 @@ AttributeEditor::AttributeEditor(QWidget* parent) : QScrollArea(parent) {
     distance_->setObjectName("particleDistance");
     distance_->setToolTip("Roughly how far apart this panel's cloth particles are. Smaller is finer and slower. Where a seam joins panels of different distances, the finer one is used.");
     distance_->setDragStep(0.05);
+    distance_->setLimits(Limits::between(finestParticleDistance, coarsestParticleDistance));
     particles->addWidget(distance_, 0, 1);
     particles->setColumnStretch(1, 1);
     connect(distance_, &ValueField::typed, this, [this](const QString& text) {
@@ -229,6 +231,7 @@ AttributeEditor::AttributeEditor(QWidget* parent) : QScrollArea(parent) {
     thickness_->setToolTip("How thick the fabric is: 1 mm is a cotton shirting, 3 mm a wool coating. The 3D view draws the cloth this thick; "
                            "layers of cloth that touch lie this far apart.");
     thickness_->setDragStep(0.01);
+    thickness_->setLimits(Limits::between(thinnestFabric, thickestFabric));
     fabric->addWidget(thickness_, 0, 1);
     fabric->setColumnStretch(1, 1);
     connect(thickness_, &ValueField::typed, this, &AttributeEditor::thicknessTyped);
@@ -317,7 +320,7 @@ void AttributeEditor::show(const Document& doc, const Result& shapes, std::optio
         const QSignalBlocker alsoQuiet(solver_);
         solver_->setCurrentIndex(static_cast<int>(simulation->solver));
     }
-    if (fabric) thickness_->show(Expr(fabric->thickness), doc, shapes);
+    if (fabric) thickness_->show(fabric->thickness);
     if (!panel) {
         wornSection_->setVisible(false);
         particlesSection_->setVisible(false);
@@ -333,14 +336,14 @@ void AttributeEditor::show(const Document& doc, const Result& shapes, std::optio
 
     const Arrangement& in = p.arrangement;
     const std::array space{in.at.x, in.at.y, in.at.z, in.turn, in.tilt, in.roll, in.wrap};
-    for (std::size_t i = 0; i < space_.size(); ++i) space_[i]->show(Expr(space[i]), doc, shapes);
+    for (std::size_t i = 0; i < space_.size(); ++i) space_[i]->show(space[i]);
     const std::array table{p.at.x, p.at.y, p.angle};
-    for (std::size_t i = 0; i < table_.size(); ++i) table_[i]->show(Expr(table[i]), doc, shapes);
+    for (std::size_t i = 0; i < table_.size(); ++i) table_[i]->show(table[i]);
     // A base for instances is not cut from cloth: it has no particles.
     wornSection_->setVisible(!p.construction);
-    wearOrder_->show(Expr(static_cast<double>(p.wearOrder)), doc, shapes);
+    wearOrder_->show(static_cast<double>(p.wearOrder));
     particlesSection_->setVisible(!p.construction);
-    distance_->show(Expr(p.particleDistance.value_or(defaultParticleDistance)), doc, shapes);
+    distance_->show(p.particleDistance.value_or(defaultParticleDistance));
 
     rebuildSeams(doc, shapes, *panel);
 }
@@ -975,9 +978,9 @@ void AttributeEditor::rebuildSeams(const Document& doc, const Result& shapes, st
     if (signature == shownSeams_) {
         for (std::size_t i = 0; i < rows.size() && i < seamCards_.size(); ++i) {
             if (seamCards_[i].lengths->text() != rows[i].lengths) seamCards_[i].lengths->setText(rows[i].lengths);
-            seamCards_[i].fold->show(Expr(rows[i].fold), doc, shapes);
-            seamCards_[i].opens->show(Expr(rows[i].opens), doc, shapes);
-            seamCards_[i].hold->show(Expr(rows[i].hold), doc, shapes);
+            seamCards_[i].fold->show(rows[i].fold);
+            seamCards_[i].opens->show(rows[i].opens);
+            seamCards_[i].hold->show(rows[i].hold);
             seamCards_[i].gathered = rows[i].gathered;
             seamCards_[i].about = rows[i].about;
         }
@@ -1060,7 +1063,7 @@ void AttributeEditor::rebuildSeams(const Document& doc, const Result& shapes, st
             pressing->addWidget(new QLabel(what, card), next, 0);
             auto* field = new ValueField(unit, card);
             field->setObjectName(objectName);
-            field->show(Expr(value), doc, shapes);
+            field->show(value);
             field->setToolTip(tip);
             connect(field, &ValueField::typed, this, [this, id, typed](const QString& text) { emit (this->*typed)(id, text); });
             connect(field, &ValueField::dragged, this, [this, id, which](double pulled, session::DragPhase phase) {

@@ -362,7 +362,7 @@ void MainWindow::tick() {
     space_->showTime(session_.clothShown() ? std::optional<double>(session_.cloth().time) : std::nullopt, session_.clothShown() && session_.cloth().sewing);
     showPreparing(session_.bodyProgress());
     outliner_->showBody(bodyNow());
-    outliner_->showPanelStates(session_.hiddenPanels(), session_.inactivePanels());
+    outliner_->showPanelStates(session_.hiddenPanels());
     outliner_->showSeamStates(session_.hiddenSeams());
     showMeshCounts();
     attributes_->showOpenSeams(session_.cloth().open);
@@ -742,8 +742,7 @@ void MainWindow::connectParts() {
         });
     });
     connect(attributes_, &AttributeEditor::thicknessDragged, this, [this](double value, session::DragPhase phase) {
-        // A number pulled past a limit stays at it.
-        dragField(phase, session::SetThickness{Expr(std::clamp(value, thinnestFabric, thickestFabric))});
+        dragField(phase, session::SetThickness{Expr(value)});  // the field holds a pull to its limits
     });
     connect(outliner_, &Outliner::panelChosen, this, [this](PanelId panel) { select(panel); });
     connect(outliner_, &Outliner::panelsPicked, this, [this](const std::vector<PanelId>& panels, session::Pick how) {
@@ -1195,8 +1194,7 @@ void MainWindow::connectParts() {
     });
     connect(attributes_, &AttributeEditor::particleDistanceDragged, this, [this](PanelId panel, double value, session::DragPhase phase) {
         if (!session_.document().contains(panel)) return;
-        // A number pulled past a limit stays at it.
-        dragField(phase, session::SetParticleDistance{panel, Expr(std::clamp(value, finestParticleDistance, coarsestParticleDistance))});
+        dragField(phase, session::SetParticleDistance{panel, Expr(value)});  // the field holds a pull to its limits
     });
     // A wear order, the eye or the activation of one of several selected panels is given to them all.
     const auto withIt = [this](PanelId panel) {
@@ -1212,8 +1210,7 @@ void MainWindow::connectParts() {
     });
     connect(attributes_, &AttributeEditor::wearOrderDragged, this, [this, withIt](PanelId panel, double value, session::DragPhase phase) {
         if (!session_.document().contains(panel)) return;
-        // A whole number, and one pulled past a limit stays at it.
-        dragField(phase, session::SetWearOrder{withIt(panel), Expr(std::clamp(std::round(value), 0.0, static_cast<double>(outermostWearOrder)))});
+        dragField(phase, session::SetWearOrder{withIt(panel), Expr(value)});  // the field holds a pull to whole numbers within its limits
     });
     connect(outliner_, &Outliner::bodyShownChanged, this, &MainWindow::showBody);
     connect(outliner_, &Outliner::bodySeeThroughChanged, this, &MainWindow::showBodySeeThrough);

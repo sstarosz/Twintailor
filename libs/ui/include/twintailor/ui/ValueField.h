@@ -20,6 +20,7 @@
 //   width->show(rect.width, doc, shapes);
 //   connect(width, &ValueField::typed, [&](QString text) { ... width->refuse(why); });
 //   connect(width, &ValueField::dragged, [&](double value, session::DragPhase phase) { ... });
+//   distance->show(2.0);  // a number only: no document is needed, and a formula typed is refused
 
 #include <QLineEdit>
 #include <optional>
@@ -46,6 +47,9 @@ public:
 
     // Shows a value; leaves the text alone while the user is typing in it.
     void show(const Expr& value, const Document& doc, const Result& shapes);
+    // Shows a number that is never a formula: a panel's place, its particle distance, a seam's fold. A formula
+    // typed into a field shown so is refused by the field itself, with why, and not reported.
+    void show(double value);
     // Marks what was typed as not taken, with why in words. While the number is pulled, the pull stops at
     // the last value that was taken: pulled further it stays there, pulled back it moves at once.
     void refuse(const QString& why);
@@ -94,6 +98,7 @@ private:
     friend void refuseWhatIsPulled(QWidget& card, const QString& why);
     double heldToLimits(double value, double grain) const;
     void showCursor();
+    void showText(const QString& text, std::optional<double> number, std::optional<double> worked, const QString& tip);
     std::optional<double> typedNumber() const;
     QString unitWord() const;
     bool showsUnit() const;
@@ -108,6 +113,7 @@ private:
     std::optional<double> dragStep_;
     Limits limits_ = Limits::any();
     bool dragWhileTyping_ = false;
+    bool numberOnly_ = false;  // last shown as a number that is never a formula
     struct Drag {
         double lastX;    // where the pointer was at the last move, in the field
         double start;    // the number when the button went down
