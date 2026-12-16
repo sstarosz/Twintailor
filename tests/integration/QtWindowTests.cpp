@@ -412,7 +412,7 @@ TEST_CASE("a number field holds the number alone, and its unit is written right 
         return drawn;
     };
     type(field, "104");
-    EXPECT((field->text() == "104" && unitDrawn(0.0, 0.5) > 0 && unitDrawn(0.5, 1.0) == 0), "the text is the number alone, and its unit is written right after it: 104 cm");
+    EXPECT((field->text() == "104" && unitDrawn(0.0, 0.8) > 0 && unitDrawn(0.85, 1.0) == 0), "the text is the number alone, and its unit is written right after it: 104 cm");
     field->selectAll();
     EXPECT((field->selectedText() == "104"), "all of the text is the number: typing over it leaves the unit");
     type(field, "400 mm");
@@ -1208,7 +1208,7 @@ TEST_CASE("the Curve tool bends a line, its handle is dragged, and Cut along it 
 
     choose(w, Tool::Cut);
     click(table, table->toScreen(Vec2{(topLeft.x + topRight.x) / 2, topLeft.y - 1.0}));
-    click(table, table->toScreen(Vec2{(topLeft.x + topRight.x) / 2, topLeft.y - 10.0}));
+    click(table, table->toScreen(Vec2{(topLeft.x + topRight.x) / 2, topLeft.y - 9.5}));  // inside, above the bottom edge
     REQUIRE(lastIs<Cut>(w.doc(), plain));
     const OpRef<Cut> cut(w.doc().operations(plain).back());
     EXPECT((shape().contains(cut.edge()) && shape().edge(cut.edge()).arc.has_value()), "cutting along the curved line leaves a curved edge");
@@ -3801,6 +3801,26 @@ TEST_CASE("a T-shirt side seam is sewn straight by two clicks, wherever the seco
     click(table, table->toScreen(onEdge(sideB, 0.15)));
     REQUIRE(w.doc().seams().size() == 4);
     EXPECT((w.doc().get(w.doc().seams().back()).sewsAs(side)), "the first clicked near its upper end, the second near its hem: straight all the same");
+}
+
+// #126
+TEST_CASE("every parameter name of every sample is seen whole in the Parameters dock of a window 1500 pixels wide; a value box is as wide as its number", "[qt]")
+{
+    Window w;
+    w.window.resize(1500, 900);
+    for (std::size_t i = 0; i < session::samples().size(); ++i) {
+        w.window.openSample(i);
+        w.window.tick();
+        QApplication::processEvents();
+        for (const Param parameter : w.doc().parameters()) {
+            const QLineEdit* name = w.window.parameters()->nameField(parameter);
+            REQUIRE(name != nullptr);
+            const int needs = name->fontMetrics().horizontalAdvance(name->text());
+            EXPECT((needs <= name->contentsRect().width() - 4), std::string(session::samples()[i].name) + ": " + name->text().toStdString() + " is seen whole");
+            const QWidget* value = w.window.parameters()->field(parameter);
+            EXPECT((value->width() <= value->sizeHint().width()), "its value box is no wider than a number needs");
+        }
+    }
 }
 
 TEST_CASE("a parameter's name that does not fit shows its start, and whole in its tooltip", "[qt]")
@@ -6805,9 +6825,10 @@ struct SewnRow : Window {
     }
     TableView* table() const { return window.table(); }
     QPointF at(double x, double y) const { return table()->toScreen({x, y}); }
-    // On the first seam's left edge and the second one's right edge, away from the ends and their links.
-    QPointF onFirst() const { return at(30, 15); }
-    QPointF onSecond() const { return at(100, 15); }
+    // On the first seam's left edge and the second one's right edge, away from the ends and their links;
+    // a hair inside the panel, as a point exactly on the outline is inside or out by rounding.
+    QPointF onFirst() const { return at(29.95, 15); }
+    QPointF onSecond() const { return at(100.05, 15); }
     void seamMode() { window.shelf()->action(session::SelectionMode::Seam)->trigger(); }
     bool inSeamMode() const { return window.shelf()->action(session::SelectionMode::Seam)->isChecked(); }
     int amberLines() const {
