@@ -645,7 +645,9 @@ length. With no edge selected, Measure is the tape for the body (above).
   With several panels selected, the eye or the button of one of them does the
   same to them all: select a jacket's panels and hide them with one click.
   H does it from the keyboard: it hides the selected panels in 3D, and when
-  all of them are hidden, shows them again.
+  all of them are hidden, shows them again. Shift+H deactivates the selected
+  panels, and activates them again when all of them are deactivated. The table
+  draws a deactivated panel faded.
 - **See-through body**: View > See-through body, or the button beside the eye
   on the body's row in the Outliner, draws the body as one sheet of dark glass.
   Cloth that has gone into the body, or is behind it, shows through, and can be

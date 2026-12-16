@@ -362,7 +362,7 @@ void MainWindow::tick() {
     space_->showTime(session_.clothShown() ? std::optional<double>(session_.cloth().time) : std::nullopt, session_.clothShown() && session_.cloth().sewing);
     showPreparing(session_.bodyProgress());
     outliner_->showBody(bodyNow());
-    outliner_->showPanelStates(session_.hiddenPanels());
+    outliner_->showPanelStates(session_.hiddenPanels(), session_.inactivePanels());
     outliner_->showSeamStates(session_.hiddenSeams());
     showMeshCounts();
     attributes_->showOpenSeams(session_.cloth().open);
@@ -472,7 +472,7 @@ void MainWindow::refresh() {
     if (settingChosen_ == Outliner::Setting::fabric) settings = doc.fabric();
     attributes_->show(doc, shapes, selected, viewUntil_, seams, settings);
     table_->show(doc, viewUntil_ ? past_ : shapes, selected, drafting_.selection.corners, drafting_.tool, drafting_.selection.others, seams, drafting_.mode(),
-                 drafting_.selection.edges, drafting_.selection.lines);
+                 drafting_.selection.edges, drafting_.selection.lines, session_.inactivePanels());
     showSpace();
     // A layer's reference being chosen: offer what that layer could use.
     if (picking_ && (!doc.contains(picking_->operation))) picking_.reset();
@@ -1220,6 +1220,7 @@ void MainWindow::connectParts() {
     });
     connect(outliner_, &Outliner::panelActiveChanged, this, [this, withIt](PanelId panel, bool active) {
         for (const PanelId each : withIt(panel)) session_.setPanelActive(each, active);
+        refresh();  // the table draws a deactivated panel faded
         tick();
     });
     connect(outliner_, &Outliner::seamShownChanged, this, [this](SeamId seam, bool shown) {
@@ -1302,6 +1303,18 @@ void MainWindow::buildMenus() {
         for (const PanelId panel : panels) session_.setPanelShown(panel, show);
         tick();
     })->setObjectName("hidePanels");
+    // Shift+H beside it: the selected panels take no part in the cloth, and take part again when all of them were out.
+    item(view, "Deactivate or activate the selected panels", QKeySequence(Qt::SHIFT | Qt::Key_H), this, [this] {
+        const std::vector<PanelId> panels = selectedPanels();
+        if (panels.empty()) {
+            say("Select a panel first: Shift+H deactivates it, and Shift+H again activates it.");
+            return;
+        }
+        const bool active = std::ranges::none_of(panels, [this](PanelId panel) { return session_.panelActive(panel); });
+        for (const PanelId panel : panels) session_.setPanelActive(panel, active);
+        refresh();  // the table draws a deactivated panel faded
+        tick();
+    })->setObjectName("deactivatePanels");
     view->addSeparator();
     seeThroughAction_ = view->addAction("See-through body");
     seeThroughAction_->setObjectName("seeThroughBody");

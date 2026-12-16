@@ -104,10 +104,12 @@ class TableView : public QWidget {
 public:
     explicit TableView(QWidget* parent = nullptr);
     // What to show, and with which tool: another tool than before drops what was half done.
-    // `selected` is the panel with handles and gizmo; `others` are panels selected with it.
+    // `selected` is the panel with handles and gizmo; `others` are panels selected with it. `inactive` are the
+    // deactivated panels (Session::inactivePanels), drawn faded.
     void show(const Document& doc, const Result& shapes, std::optional<PanelId> selected, const std::vector<session::PanelCorner>& corners, session::Tool tool,
               const std::vector<PanelId>& others = {}, const std::vector<SeamId>& seams = {},
-              session::SelectionMode mode = session::SelectionMode::Panel, const std::vector<PanelEdge>& edges = {}, const std::vector<PanelLine>& lines = {});
+              session::SelectionMode mode = session::SelectionMode::Panel, const std::vector<PanelEdge>& edges = {}, const std::vector<PanelLine>& lines = {},
+              const std::vector<PanelId>& inactive = {});
     // The cloth mesh to draw over the panels, or none. The table keeps a share of it.
     void setMesh(std::shared_ptr<const sim::ClothMesh> mesh);
     bool meshShown() const { return mesh_ != nullptr; }
@@ -338,6 +340,7 @@ private:
             friend bool operator==(const DrawnDart&, const DrawnDart&) = default;
         };
         std::vector<DrawnDart> darts;
+        bool active = true;  // deactivated: it takes no part in the cloth, and is drawn faded
         friend bool operator==(const Drawn&, const Drawn&) = default;
     };
 

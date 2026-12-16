@@ -2181,6 +2181,45 @@ TEST_CASE("H hides the selected panels in 3D, and H again shows them; there is n
         EXPECT((w.window.shelf()->action(static_cast<Tool>(tool))->shortcut() != QKeySequence(Qt::Key_H)), "no tool takes H");
 }
 
+// #77
+TEST_CASE("Shift+H deactivates the selected panels and the table draws them faded; Shift+H again activates them", "[qt]")
+{
+    Table w;
+    w.window.activateWindow();
+    QApplication::processEvents();
+    REQUIRE(w.window.isActiveWindow());
+    const PanelId plain = w.panel("plain");
+    const PanelId driven = w.panel("driven");
+    const session::Session& session = w.window.session();
+    w.table()->fit();
+    // How bright the table is just inside the plain panel's corner, where its outline is drawn.
+    const auto brightness = [&] {
+        QApplication::processEvents();
+        const QImage picture = w.table()->grab().toImage();
+        const QPointF at = w.table()->toScreen(w.corner(plain, -1, -1)) + QPointF(1, -1);
+        return qGray(picture.pixel((at * picture.devicePixelRatio()).toPoint()));
+    };
+    emit w.table()->gestured(session::SelectPanels{{plain, driven}, session::Pick::Replace});
+    w.window.tick();
+    emit w.table()->gestured(session::SelectPanels{{}, session::Pick::Replace});
+    w.window.tick();
+    const int bright = brightness();
+    emit w.table()->gestured(session::SelectPanels{{plain, driven}, session::Pick::Replace});
+    w.window.tick();
+    w.table()->setFocus();
+    QTest::keyClick(w.table(), Qt::Key_H, Qt::ShiftModifier);
+    EXPECT((!session.panelActive(plain) && !session.panelActive(driven)), "Shift+H deactivates both selected panels");
+    EXPECT((session.panelShown(plain)), "and does not hide them");
+    emit w.table()->gestured(session::SelectPanels{{}, session::Pick::Replace});
+    w.window.tick();
+    EXPECT(brightness() < bright - 30, "the table draws a deactivated panel faded");
+    emit w.table()->gestured(session::SelectPanels{{plain, driven}, session::Pick::Replace});
+    w.window.tick();
+    w.table()->setFocus();
+    QTest::keyClick(w.table(), Qt::Key_H, Qt::ShiftModifier);
+    EXPECT((session.panelActive(plain) && session.panelActive(driven)), "and Shift+H again activates them");
+}
+
 TEST_CASE("a press on the cloth in 3D gives the spot a blue dot there and on the table, paused or playing, without a pull; it stays until another spot is pressed", "[qt]")
 {
     Window w;

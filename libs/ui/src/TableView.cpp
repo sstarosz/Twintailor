@@ -203,7 +203,7 @@ TableView::TableView(QWidget* parent) : QWidget(parent) {
 
 void TableView::show(const Document& doc, const Result& shapes, std::optional<PanelId> selected, const std::vector<session::PanelCorner>& corners, Tool tool,
                      const std::vector<PanelId>& others, const std::vector<SeamId>& chosenSeams, session::SelectionMode mode,
-                     const std::vector<PanelEdge>& chosenEdges, const std::vector<PanelLine>& chosenLines) {
+                     const std::vector<PanelEdge>& chosenEdges, const std::vector<PanelLine>& chosenLines, const std::vector<PanelId>& inactive) {
     // Painted again only if something drawn here changed: a panel carried in
     // space, or a change in a dock that the table does not show, leaves it be.
     const std::vector<SeamId> chosenBefore = chosenSeams_;
@@ -244,6 +244,7 @@ void TableView::show(const Document& doc, const Result& shapes, std::optional<Pa
         for (const SymmetryAxis& axis : d.pattern.axes)
             d.axes.emplace_back(axis.start, axis.end);
         d.instance = doc.instanceOf(result.panel).has_value();
+        d.active = !std::ranges::contains(inactive, result.panel);
         d.pivot = session::middleOfPanels(doc, shapes, {result.panel}).value_or(panel.at);
         if (selected && *selected == result.panel && others.empty()) {
             d.cornerLocks = session::cornerLocks(doc, shapes, result.panel);
@@ -2652,10 +2653,11 @@ void TableView::paintEvent(QPaintEvent*) {
         const bool isChosen = isSelected(d.panel) && (selectedStay || (cornered && !pickingCorners()));
         const bool isTaken = panelled && std::ranges::contains(panelled->panels, d.panel);
         const QPolygonF outline = onScreen(outlinePoints(d.pattern));
-        const QColor line = isChosen ? theme::selected : d.instance ? theme::instance : QColor(196, 199, 206);
+        // A deactivated panel is faded towards the table, as a seam that is off.
+        const QColor line = fadedIfOff(isChosen ? theme::selected : d.instance ? theme::instance : QColor(196, 199, 206), d.active);
         // A panel a box would take is filled in the colour of what is lit.
         QColor fill = isTaken ? theme::offered : line;
-        fill.setAlpha(isTaken ? 75 : isChosen ? 40 : 22);
+        fill.setAlpha(isTaken ? 75 : !d.active ? 10 : isChosen ? 40 : 22);
         // The fill without smoothing, and the outline over its edge with it:
         // smoothing a fill of millions of pixels takes tens of milliseconds
         // when the panel fills a 4K table.
