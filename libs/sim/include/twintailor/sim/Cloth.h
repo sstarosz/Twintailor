@@ -224,7 +224,8 @@ private:
         // a, to no nearer than `apart`, the layers between: what keeps it on its side is keepLayersInOrder,
         // by `front`, the way the cloth at a faces (shorter the nearer a is to a fold), from the triangles at
         // a, `faces` of throughFaces_ from `firstFace`. A thread pulls only along itself: one that held b at a
-        // place off the cloth would pull the cloth sideways with nothing pulling back, and turn it.
+        // place off the cloth would pull the cloth sideways with nothing pulling back, and turn it. Drawn in,
+        // one sewn in from the edge, or one that holds b behind the cloth, lies straight across the cloth.
         double under = 0.0;
         double apart = 0.0;
         // Where on the cloth b is sewn to: a, or a place in from the edge at a (Stitch::lap), as shares of the
