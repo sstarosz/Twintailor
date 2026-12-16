@@ -896,7 +896,7 @@ TEST_CASE("Point puts a corner on an edge; Curve bends an edge into an arc whose
     EXPECT((lastIs<Bezier>(w.doc(), plain) && w.window.shelf()->tool() == Tool::Select), "Free curve makes an edge a free curve, ready to drag its handles");
 }
 
-TEST_CASE("Line joins two places, on an edge or inside; Cut takes a line, then a click on the piece that stays, and shades what would go; Split makes two panels", "[qt]")
+TEST_CASE("Line joins two places, on an edge or inside; Cut takes a line, then a click on the piece that stays, which lights up under the pointer; Split makes two panels", "[qt]")
 {
     Table w;
     TableView* table = w.table();
@@ -925,8 +925,8 @@ TEST_CASE("Line joins two places, on an edge or inside; Cut takes a line, then a
     click(table, line);
     EXPECT((w.doc().operations(plain).size() == layers), "a click on the line cuts nothing yet");
     point(inTheRest);
-    EXPECT((colourAt(inLeftThird) != plainCloth && colourAt(inTheRest + QPointF(0.0, 20.0)) == plainRest),
-           "with the pointer right of the line, the cloth left of it, which would go, is shaded");
+    EXPECT((colourAt(inTheRest + QPointF(0.0, 20.0)).lightness() > plainRest.lightness() && colourAt(inLeftThird).lightness() < plainCloth.lightness()),
+           "with the pointer right of the line, the piece under it, which stays, lights up, and the cloth left of it, which would go, is dimmed");
     click(table, inTheRest);
     EXPECT((lastIs<Cut>(w.doc(), plain) && std::abs(w.width(plain) - 20.0) < 0.1), "a click on the piece that stays cuts the left third away");
     w.window.shelf()->undo()->trigger();

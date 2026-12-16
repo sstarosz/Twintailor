@@ -2256,9 +2256,11 @@ void TableView::paintCutAway(QPainter& p) const {
     QPainterPath panel;
     panel.addPolygon(onScreen(outlinePoints(d->pattern)));
     panel.closeSubpath();
-    QColor shade = theme::error;
-    shade.setAlpha(90);
-    p.fillPath(panel.intersected(away), shade);
+    // The piece under the pointer is the one a click keeps: it lights up, and the one that would go is dimmed.
+    QColor stays = theme::selected;
+    stays.setAlpha(70);
+    p.fillPath(panel.subtracted(away), stays);
+    p.fillPath(panel.intersected(away), QColor(0, 0, 0, 140));
 }
 
 void TableView::paintDarts(QPainter& p) const {
