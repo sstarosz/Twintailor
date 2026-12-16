@@ -125,7 +125,7 @@ bool ValueField::showsUnit() const {
     static const QRegularExpression ownUnit(QString::fromUtf8(R"(([\d\s](cm|mm|deg)|°|%)$)"));
     const QString typed = text().trimmed();
     if (unitWord().isEmpty() || ownUnit.match(typed).hasMatch()) return false;
-    return !(unit_ == Unit::Fraction && !typed.isEmpty() && !typedNumber());
+    return unit_ != Unit::Fraction || typed.isEmpty() || typedNumber().has_value();
 }
 
 // How many letters of the text are the number, before its unit; none when the text is not a plain number.
