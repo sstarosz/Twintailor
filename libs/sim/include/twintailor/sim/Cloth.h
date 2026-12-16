@@ -325,7 +325,7 @@ private:
     std::vector<std::array<uint32_t, 3>> throughFaces_;  // the triangles at the first particle of each stitch through layers
     void checkTheSeams();
     void sewAgain();             // some threads are to be drawn in: sewing begins again
-    void keepClosedSeams();      // a stitch whose two sides are together is closed already
+    void keepClosedSeams(bool sewnBefore);  // a stitch whose two sides are together is closed already
     void markDraped();           // what takes part is draped
     void drape(uint32_t panel);  // one panel's cloth is draped
     void listOpenSeams();     // when sewing ends: those that are open now

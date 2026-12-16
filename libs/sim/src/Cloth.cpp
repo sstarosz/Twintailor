@@ -1664,9 +1664,21 @@ void Cloth::sewAgain() {
     open_.clear();
 }
 
-void Cloth::keepClosedSeams() {
-    for (Thread& thread : threads_)
-        if (gapOf(thread) <= closedWithin) thread.left = 0.0;
+// After cloth that had its seams sewn, a stitch counts as closed as near as one that is joined: sewing ends with
+// stitches a little open where the cloth round them holds them so, and drawn in again after every change, they
+// would sew the whole garment again: held up, it springs up the body.
+void Cloth::keepClosedSeams(bool sewnBefore) {
+    const double within = sewnBefore ? joinedWithin : closedWithin;
+    bool allClosed = true;
+    for (Thread& thread : threads_) {
+        if (gapOf(thread) <= within) thread.left = 0.0;
+        else if (thread.holds) allClosed = false;
+    }
+    if (sewnBefore && allClosed) {
+        seamsClosed_ = true;
+        markDraped();
+        return;
+    }
     checkTheSeams();
 }
 
@@ -1740,7 +1752,7 @@ Cloth Cloth::carried(const ClothMesh& mesh, const std::vector<Moved>& moved) con
     // The seams are drawn in anew, as continued() draws them: a stitch whose two sides are together is closed.
     for (Thread& thread : cloth.threads_) thread.left = cloth.gapOf(thread);
     cloth.sewAgain();
-    cloth.keepClosedSeams();
+    cloth.keepClosedSeams(!sewing());
     return cloth;
 }
 
@@ -1867,7 +1879,7 @@ Cloth Cloth::continued(const ClothMesh& mesh, const Placement& arrangedNow, cons
     cloth.waiting_ = std::move(waiting);
     for (const uint32_t panel : draped) cloth.drape(panel);
     cloth.put_ = std::move(put);
-    cloth.keepClosedSeams();
+    cloth.keepClosedSeams(!before.sewing());
     return cloth;
 }
 
