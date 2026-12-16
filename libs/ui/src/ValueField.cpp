@@ -7,6 +7,7 @@
 #include <QKeyEvent>
 #include <QMouseEvent>
 #include <QPainter>
+#include <QRegularExpression>
 #include <QScreen>
 #include <QStyle>
 #include <QStyleOptionFrame>
@@ -44,7 +45,17 @@ double stepFor(Unit unit, double value) {
     return std::abs(value) < 5.0 ? 0.01 : 0.1;
 }
 
+// The room at the field's right end for its unit, and between the unit and the text.
+constexpr int unitGap = 6;
+
 } // namespace
+
+QString fieldText(double value, Unit unit) { return QString::fromStdString(formatNumber(value, unit)); }
+
+QString fieldText(const Expr& value, Unit unit, const Document& doc) {
+    const std::optional<double> number = asNumber(value);
+    return number ? fieldText(*number, unit) : QString::fromStdString("= " + formatExpr(value, doc));
+}
 
 // A dragged number goes no further than the field's limits: to a limit it may be, or a grain short of one it may
 // not be. A count is the nearest whole number inside them.
@@ -64,6 +75,7 @@ ValueField::ValueField(Unit unit, QWidget* parent) : QLineEdit(parent), unit_(un
     // reaches the field, and a focused field types instead of dragging. The
     // field takes focus itself, on a click without a drag or on a formula.
     setFocusPolicy(Qt::TabFocus);
+    keepRoomForUnit();
     connect(this, &QLineEdit::editingFinished, this, [this] {
         if (text() != shown_) emit typed(text());
         else mark(*this, "refused", false);  // what is shown, typed over something refused
@@ -74,7 +86,7 @@ QSize ValueField::sizeHint() const {
     // As QLineEdit works out its own hint, with room for a number in place of its 17 'x'.
     ensurePolished();
     const QMargins text = textMargins(), contents = contentsMargins();
-    const int room = fontMetrics().horizontalAdvance(QStringLiteral("-000.0 cm")) + 4 + text.left() + text.right() + contents.left() + contents.right();
+    const int room = fontMetrics().horizontalAdvance(QStringLiteral("-000.00")) + 4 + text.left() + text.right() + contents.left() + contents.right();
     QStyleOptionFrame option;
     initStyleOption(&option);
     QSize hint = QLineEdit::sizeHint();
@@ -88,13 +100,8 @@ void ValueField::show(const Expr& value, const Document& doc, const Result& shap
     const bool formula = !number.has_value();
     number_ = number;
     worked_ = formula ? valueOf(value, shapes) : std::nullopt;
-    QString tip;
-    if (formula) {
-        shown_ = QString::fromStdString("= " + formatExpr(value, doc));
-        if (worked_) tip = QString::fromStdString(formatValue(*worked_, unit_));
-    } else {
-        shown_ = QString::fromStdString(formatValue(*number, unit_));
-    }
+    shown_ = fieldText(value, unit_, doc);
+    const QString tip = formula && worked_ ? QString::fromStdString(formatValue(*worked_, unit_)) : QString();
     // What is already shown is left alone: setting it again paints the field again.
     if (toolTip() != tip) setToolTip(tip);
     if (text() != shown_) setText(shown_);
@@ -111,10 +118,27 @@ void ValueField::showCursor() {
     else setCursor(number_ && !hasFocus() ? Qt::SizeHorCursor : Qt::IBeamCursor);
 }
 
-// What follows a number of the field's unit, as it is written: " cm", "°", " %"; nothing for a bare number.
-QString ValueField::unitWord() const {
-    const std::string written = formatValue(1.0, unit_);
-    return QString::fromStdString(written.substr(std::min(written.find_first_not_of("0123456789.-"), written.size())));
+// The field's unit as it is written beside the number: "cm", "°", "%"; nothing for a plain number.
+QString ValueField::unitWord() const { return QString::fromStdString(std::string(unitSymbol(unit_))); }
+
+// The text never runs under the unit at the field's right end.
+void ValueField::keepRoomForUnit() {
+    const int room = unitWord().isEmpty() ? 0 : fontMetrics().horizontalAdvance(unitWord()) + unitGap;  // the edge's gap is the frame's
+    if (textMargins().right() != room) setTextMargins(0, 0, room, 0);
+}
+
+void ValueField::changeEvent(QEvent* event) {
+    QLineEdit::changeEvent(event);
+    if (event->type() == QEvent::FontChange || event->type() == QEvent::StyleChange) keepRoomForUnit();
+}
+
+// The unit is shown beside the text, where it cannot be typed over, unless the text says its own unit ("4 mm") or
+// is a formula for a share, which is worked out as a fraction and not in per cent.
+bool ValueField::showsUnit() const {
+    static const QRegularExpression ownUnit(QString::fromUtf8(R"(([\d\s](cm|mm|deg)|°|%)$)"));
+    const QString typed = text().trimmed();
+    if (unitWord().isEmpty() || ownUnit.match(typed).hasMatch()) return false;
+    return unit_ != Unit::Fraction || typed.isEmpty() || typedNumber().has_value();
 }
 
 // How many letters of the text are the number, before its unit; none when the text is not a plain number.
@@ -132,19 +156,20 @@ void ValueField::selectNumber() {
     else selectAll();
 }
 
-// A number typed without its unit is shown with it, in the colour of a label: the unit is never gone from sight.
 void ValueField::paintEvent(QPaintEvent* event) {
     QLineEdit::paintEvent(event);
-    const QString typed = text();
-    const int number = numberLength();
-    if (unitWord().isEmpty() || number == 0 || typed.left(number).trimmed() != typed.trimmed()) return;
+    if (!showsUnit()) return;
+    // Right after the number, as it is read: "58 cm". A text too long for the field runs to the room kept at
+    // its right end (keepRoomForUnit), and the unit stands there.
     QStyleOptionFrame option;
     initStyleOption(&option);
-    const QRect inside = style()->subElementRect(QStyle::SE_LineEditContents, &option, this);
+    const QRect text = style()->subElementRect(QStyle::SE_LineEditContents, &option, this).marginsRemoved(textMargins());
+    constexpr int lineEditMargin = 2;  // QLineEdit's own, between its contents' edge and the text
+    const int end = std::min(text.left() + lineEditMargin + fontMetrics().horizontalAdvance(displayText()), text.right());
     QPainter painter(this);
     painter.setPen(theme::quiet);
-    // Qt draws the text two pixels in from the contents.
-    painter.drawText(inside.adjusted(2 + fontMetrics().horizontalAdvance(typed), 0, 0, 0), Qt::AlignLeft | Qt::AlignVCenter, unitWord());
+    const int space = unit_ == Unit::Angle ? 0 : fontMetrics().horizontalAdvance(' ');  // "30°", but "58 cm"
+    painter.drawText(QRect(end + space, 0, width(), height()), Qt::AlignLeft | Qt::AlignVCenter, unitWord());
 }
 
 // The value of the number that is typed in the field now: a plain number, alone or with the field's own unit. A

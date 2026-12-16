@@ -47,5 +47,10 @@ std::variant<Expr, TextError> parseValue(std::string_view text, Unit unit, const
 // formatValue(26, Unit::Length) -> "26 cm", (25, Angle) -> "25°",
 // (0.667, Fraction) -> "66.7 %". Reads back with parseExpr.
 std::string formatValue(double value, Unit unit);
+// The two parts of what formatValue writes, for a field that shows its unit beside the number:
+// formatNumber(0.667, Fraction) -> "66.7", unitSymbol(Fraction) -> "%"; a plain number has none.
+// The number reads back with parseValue in the same unit.
+std::string formatNumber(double value, Unit unit);
+std::string_view unitSymbol(Unit unit);
 
 } // namespace twintailor
