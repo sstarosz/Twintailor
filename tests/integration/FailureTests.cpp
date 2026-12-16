@@ -142,7 +142,9 @@ TEST_CASE("a body that cannot be worked out is said once; the cloth waits, and t
 {
     Square start;
     start.doc.setAvatar(body());
-    const NoMemoryElsewhere failing;
+    // Nothing of a megabyte or more: the body's grid is far larger, while the threads that mesh the panels
+    // side by side need less.
+    const NoMemoryElsewhere failing(std::size_t{1} << 20U);
     Session session(start.doc, Threading::OneStepPerAdvance);
     session.simulate(true);
     const std::optional<std::string> news = told(session);

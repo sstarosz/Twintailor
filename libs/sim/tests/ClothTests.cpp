@@ -1164,6 +1164,43 @@ TEST_CASE("a seam that cannot close is reported as left open, with how far apart
     EXPECT(cloth.openSeams().empty(), "the seam of a panel left out holds nothing, and is not open");
 }
 
+TEST_CASE("a stitch left a little open when sewing ended is not drawn in again after a change: the garment is not sewn again")
+{
+    // Two panels side by side, every particle pinned, their sewn edges 3 mm apart: sewing ends with the seam that
+    // little open, as cloth round a stitch can hold it. Sewn again after every change, a draped skirt was held up
+    // and its band sprang up the body.
+    Document doc;
+    const PanelId front = doc.add(Panel{.name = "front"});
+    const OpRef<Rect> frontRect = doc.add(front, Rect{.width = 20_cm, .height = 30_cm});
+    const PanelId back = doc.add(Panel{.name = "back"});
+    const OpRef<Rect> backRect = doc.add(back, Rect{.width = 20_cm, .height = 30_cm});
+    doc.add(Seam::between({front, frontRect.right()}, {back, backRect.left()}));
+    doc.arrange(front, Arrangement{.placed = true, .at = {0, 100, 0}});
+    doc.arrange(back, Arrangement{.placed = true, .at = {20.3, 100, 0}});
+    const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = 2_cm});
+    Cloth cloth(mesh, arranged(doc, mesh));
+    for (const uint32_t panel : {0u, 1u})
+        for (uint32_t point = 0; point < mesh.panels[panel].points.size(); ++point) cloth.pin(panel, point);
+    run(cloth, Body{}, 4.0);
+    REQUIRE(!cloth.sewing());
+
+    const Cloth carried = Cloth::continued(mesh, arranged(doc, mesh), cloth, mesh);
+    EXPECT((!carried.sewing() && carried.openSeams().empty()), "after a change the seam is as closed as it was");
+    const Cloth unfinished = Cloth::resumed(mesh, cloth.positions(), cloth.time(), false);
+    const Cloth carriedWhileSewing = Cloth::continued(mesh, arranged(doc, mesh), unfinished, mesh);
+    EXPECT(carriedWhileSewing.sewing(), "while it is still being sewn, it is sewn on");
+
+    // Draped cloth goes on moving after sewing has ended: a stitch pulled a little further open is still closed.
+    const uint32_t onTheSeam = mesh.panels[1].along(backRect.left())->points[3];
+    const Vec3 there = cloth.positions()[1][onTheSeam];
+    cloth.hold(1, onTheSeam, there + Vec3{0.6, 0, 0});
+    run(cloth, Body{}, 0.5);
+    cloth.letGo();
+    REQUIRE((!cloth.sewing() && cloth.openSeams().empty()));
+    const Cloth carriedLater = Cloth::continued(mesh, arranged(doc, mesh), cloth, mesh);
+    EXPECT((!carriedLater.sewing() && carriedLater.openSeams().empty()), "a stitch that opened after sewing ended is as closed as it was");
+}
+
 TEST_CASE("a seam left open is no longer reported once it closes")
 {
     Document doc;

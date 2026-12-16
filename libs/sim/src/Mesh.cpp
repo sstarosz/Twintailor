@@ -17,6 +17,7 @@
 
 #include "twintailor/core/Drawing.h"
 #include "Arranging.h"
+#include "Spread.h"
 
 namespace twintailor::sim {
 
@@ -635,17 +636,25 @@ std::size_t spreadInside(std::vector<Vec2>& points, const Lines& lines, double d
         uint64_t order;
         Vec2 at;
     };
-    std::vector<Place> places;
     const auto squareOf = [&](double offset) { return static_cast<int64_t>(std::floor(offset / apart)); };
-    for (int64_t row = squareOf(box.min.y - anchor.y); row <= squareOf(box.max.y - anchor.y); ++row)
-        for (int64_t column = squareOf(box.min.x - anchor.x); column <= squareOf(box.max.x - anchor.x); ++column)
+    // The rows of squares are tried side by side on the cores, and their places joined in the rows' order.
+    const int64_t firstRow = squareOf(box.min.y - anchor.y), lastRow = squareOf(box.max.y - anchor.y);
+    const int64_t firstColumn = squareOf(box.min.x - anchor.x), lastColumn = squareOf(box.max.x - anchor.x);
+    if (static_cast<double>(lastRow - firstRow + 1) * static_cast<double>(lastColumn - firstColumn + 1) > static_cast<double>(triesInASquare * mostPoints)) return points.size();  // more places than are ever kept
+    std::vector<std::vector<Place>> inRows(static_cast<std::size_t>(lastRow - firstRow + 1));
+    spread(inRows.size(), [&](std::size_t r) {
+        const int64_t row = firstRow + static_cast<int64_t>(r);
+        for (int64_t column = firstColumn; column <= lastColumn; ++column)
             for (uint64_t k = 0; k < triesInASquare; ++k) {
                 const uint64_t key = mixed(mixed(static_cast<uint64_t>(column)) ^ static_cast<uint64_t>(row)) ^ k;
                 const uint64_t first = mixed(key), second = mixed(first), third = mixed(second);
                 const Vec2 at = anchor + Vec2{(static_cast<double>(column) + shareOf(first)) * apart, (static_cast<double>(row) + shareOf(second)) * apart};
-                if (lines.inside(at) && !lines.within(at, off, offCreases)) places.push_back({third, at});
-                if (places.size() > triesInASquare * mostPoints) return points.size();
+                if (lines.inside(at) && !lines.within(at, off, offCreases)) inRows[r].push_back({third, at});
             }
+    });
+    std::vector<Place> places;
+    for (const std::vector<Place>& some : inRows) places.insert(places.end(), some.begin(), some.end());
+    if (places.size() > triesInASquare * mostPoints) return points.size();
     std::ranges::sort(places, [](const Place& a, const Place& b) { return a.order < b.order; });
     Cells near(box, apart / std::numbers::sqrt2);
     for (std::size_t i = 0; i < points.size(); ++i) near.add(points[i], points[i], static_cast<uint32_t>(i));
@@ -739,47 +748,52 @@ void smoothed(std::vector<Vec2>& points, std::size_t firstFree, const std::vecto
         for (const uint32_t corner : triangles[t]) around[filled[corner]++] = static_cast<uint32_t>(t);
 
     const double thinnest = 0.05 * distance * distance;  // twice the area of the thinnest triangle let be
-    std::vector<uint32_t> neighbours;
     std::vector<Vec2> moved(points);
-    for (std::size_t i = firstFree; i < points.size(); ++i) {
-        neighbours.clear();
-        for (uint32_t k = firstTriangle[i]; k < firstTriangle[i + 1]; ++k)
-            for (const uint32_t corner : triangles[around[k]])
-                if (corner != i && std::ranges::find(neighbours, corner) == neighbours.end()) neighbours.push_back(corner);
-        if (neighbours.size() < 3 || neighbours.size() != firstTriangle[i + 1] - firstTriangle[i]) continue;
-        // The middle of its own share of the cloth: its triangles' circumcentres, each weighed by its
-        // triangle's area (optimal Delaunay smoothing, close to Lloyd's relaxation). Particles moved there
-        // again and again take up equal shares: even, but in no pattern.
-        Vec2 weighed{};
-        double weight = 0.0;
-        for (uint32_t k = firstTriangle[i]; k < firstTriangle[i + 1]; ++k) {
-            const auto& t = triangles[around[k]];
-            const Vec2 a = points[t[0]], b = points[t[1]] - a, c = points[t[2]] - a;
-            const double twiceArea = cross(b, c);
-            if (twiceArea <= 0.0) continue;
-            const Vec2 centre = a + Vec2{c.y * dot(b, b) - b.y * dot(c, c), b.x * dot(c, c) - c.x * dot(b, b)} * (1.0 / (2.0 * twiceArea));
-            weighed = weighed + centre * twiceArea;
-            weight += twiceArea;
-        }
-        if (weight <= 0.0) continue;
-        const Vec2 middle = weighed * (1.0 / weight);
-        const auto keepsAll = [&](Vec2 p) {
-            if (lines.within(p, keptOff * distance, keptOffCreases * distance)) return false;
+    // Each particle moves by what was round it before any moved: stretches of them are moved side by side on the cores.
+    const std::size_t count = points.size() - std::min(firstFree, points.size());
+    const std::size_t stretches = std::min<std::size_t>(2 * threadsToUse(), count / 512 + 1);
+    spread(stretches, [&](std::size_t stretch) {
+        std::vector<uint32_t> neighbours;
+        for (std::size_t i = firstFree + count * stretch / stretches; i < firstFree + count * (stretch + 1) / stretches; ++i) {
+            neighbours.clear();
+            for (uint32_t k = firstTriangle[i]; k < firstTriangle[i + 1]; ++k)
+                for (const uint32_t corner : triangles[around[k]])
+                    if (corner != i && std::ranges::find(neighbours, corner) == neighbours.end()) neighbours.push_back(corner);
+            if (neighbours.size() < 3 || neighbours.size() != firstTriangle[i + 1] - firstTriangle[i]) continue;
+            // The middle of its own share of the cloth: its triangles' circumcentres, each weighed by its
+            // triangle's area (optimal Delaunay smoothing, close to Lloyd's relaxation). Particles moved there
+            // again and again take up equal shares: even, but in no pattern.
+            Vec2 weighed{};
+            double weight = 0.0;
             for (uint32_t k = firstTriangle[i]; k < firstTriangle[i + 1]; ++k) {
-                std::array<Vec2, 3> corners{};
-                for (std::size_t c = 0; c < 3; ++c) corners[c] = triangles[around[k]][c] == i ? p : points[triangles[around[k]][c]];
-                if (cross(corners[1] - corners[0], corners[2] - corners[0]) < thinnest) return false;
+                const auto& t = triangles[around[k]];
+                const Vec2 a = points[t[0]], b = points[t[1]] - a, c = points[t[2]] - a;
+                const double twiceArea = cross(b, c);
+                if (twiceArea <= 0.0) continue;
+                const Vec2 centre = a + Vec2{c.y * dot(b, b) - b.y * dot(c, c), b.x * dot(c, c) - c.x * dot(b, b)} * (1.0 / (2.0 * twiceArea));
+                weighed = weighed + centre * twiceArea;
+                weight += twiceArea;
             }
-            return true;
-        };
-        for (const double share : {1.0, 0.5, 0.25}) {
-            const Vec2 p = points[i] + (middle - points[i]) * share;
-            if (keepsAll(p)) {
-                moved[i] = p;
-                break;
+            if (weight <= 0.0) continue;
+            const Vec2 middle = weighed * (1.0 / weight);
+            const auto keepsAll = [&](Vec2 p) {
+                if (lines.within(p, keptOff * distance, keptOffCreases * distance)) return false;
+                for (uint32_t k = firstTriangle[i]; k < firstTriangle[i + 1]; ++k) {
+                    std::array<Vec2, 3> corners{};
+                    for (std::size_t c = 0; c < 3; ++c) corners[c] = triangles[around[k]][c] == i ? p : points[triangles[around[k]][c]];
+                    if (cross(corners[1] - corners[0], corners[2] - corners[0]) < thinnest) return false;
+                }
+                return true;
+            };
+            for (const double share : {1.0, 0.5, 0.25}) {
+                const Vec2 p = points[i] + (middle - points[i]) * share;
+                if (keepsAll(p)) {
+                    moved[i] = p;
+                    break;
+                }
             }
         }
-    }
+    });
     points = std::move(moved);
 }
 
@@ -1097,13 +1111,20 @@ ClothMesh meshOfCreased(const Document& doc, const Result& shapes, MeshSettings 
             if (side.closed) closed.push_back({result.panel, side.edge->name});
     }
     const SewnEdges sewn(doc, shapes, settings.particleDistance, refused, closed, tucks);
+    // Each panel is meshed by itself, so the panels are meshed side by side on the cores; they are kept in the
+    // order of the shapes.
+    std::vector<std::size_t> meshed;
     for (std::size_t i = 0; i < shapes.panels.size(); ++i) {
         const PanelResult& result = shapes.panels[i];
-        if (!doc.contains(result.panel) || doc.get(result.panel).construction) continue;
-        if (result.pattern.edges.empty()) continue;
-        cloth.panels.push_back(meshPanel(result.panel, result.pattern, outlines[i], sewn, doc.fabric().thickness, anchorOf(doc.get(result.panel).arrangement, result.pattern)));
-        cloth.panels.back().whole = doc.wholeOf(result.panel);
+        if (doc.contains(result.panel) && !doc.get(result.panel).construction && !result.pattern.edges.empty()) meshed.push_back(i);
     }
+    std::vector<PanelMesh> panels(meshed.size());
+    spread(meshed.size(), [&](std::size_t k) {
+        const PanelResult& result = shapes.panels[meshed[k]];
+        panels[k] = meshPanel(result.panel, result.pattern, outlines[meshed[k]], sewn, doc.fabric().thickness, anchorOf(doc.get(result.panel).arrangement, result.pattern));
+        panels[k].whole = doc.wholeOf(result.panel);
+    });
+    cloth.panels = std::move(panels);
 
     const auto indexOf = [&](PanelId panel) -> std::optional<uint32_t> {
         const PanelMesh* const found = cloth.find(panel);

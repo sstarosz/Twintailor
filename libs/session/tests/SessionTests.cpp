@@ -838,12 +838,14 @@ TEST_CASE("undone twice before the cloth has told of the first, each state keeps
     Skirt start;
     start.doc.setParticleDistance(start.panel, 0.7);  // enough particles that the cloth is not done at once
     Session session(start.doc, Threading::OwnThread);
-    // Frames until the cloth holds still.
+    // Frames until the cloth holds still. It counts as still only once it has told of something since: a cloth
+    // thread slow to begin, on a busy computer, tells nothing for a while and is not still.
     const auto settle = [&] {
-        std::uint64_t version = 0;
+        const std::uint64_t before = session.cloth().version;
+        std::uint64_t version = before;
         for (int still = 0, frame = 0; still < 20 && frame < 2000; ++frame) {
             session.update();
-            still = session.cloth().version == version ? still + 1 : 0;
+            still = session.cloth().version == version && version != before ? still + 1 : 0;
             version = session.cloth().version;
             std::this_thread::sleep_for(std::chrono::milliseconds(5));
         }
