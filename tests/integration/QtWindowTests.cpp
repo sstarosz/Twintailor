@@ -2219,6 +2219,24 @@ TEST_CASE("Shift+H deactivates the selected panels and the table draws them fade
     EXPECT((session.panelActive(plain) && session.panelActive(driven)), "and Shift+H again activates them");
 }
 
+// #207
+TEST_CASE("a length label on the table keeps clear of the panels' names: the right front of the T-shirt and trousers, selected and fitted", "[qt]")
+{
+    Window w;
+    w.window.openSample(7);
+    w.window.tick();
+    const PanelId front = w.panel("right front");
+    w.window.select(front);
+    w.window.tick();
+    TableView& table = *w.window.table();
+    table.fit();
+    table.grab();  // painted: the labels and names are where they are seen
+    REQUIRE((!table.lengthLabels().empty() && !table.nameBoxes().empty()));
+    for (const auto& [label, edge] : table.lengthLabels())
+        for (const auto& [name, panel] : table.nameBoxes())
+            EXPECT((!label.intersects(name)), "a length label is not drawn over " + w.doc().get(panel).name);
+}
+
 TEST_CASE("a press on the cloth in 3D gives the spot a blue dot there and on the table, paused or playing, without a pull; it stays until another spot is pressed", "[qt]")
 {
     Window w;

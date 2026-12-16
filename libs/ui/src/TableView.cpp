@@ -2648,6 +2648,7 @@ void TableView::paintEvent(QPaintEvent*) {
     const std::vector<const session::TableSeam*> pointed = pointedSeams();
     const auto twoSided = [&](const session::TableSeam& seam) { return drawnSelected(seam.seam) || std::ranges::contains(pointed, &seam); };
 
+    nameBoxes_.clear();
     for (const Drawn& d : drawn_) {
         // A box of corners in the panel mode leaves its panel chosen.
         const bool isChosen = isSelected(d.panel) && (selectedStay || (cornered && !pickingCorners()));
@@ -2749,7 +2750,10 @@ void TableView::paintEvent(QPaintEvent*) {
             QFont font = p.font();
             font.setBold(true);
             p.setFont(font);
-            p.drawText(toScreen({b->min.x, b->min.y}) + QPointF(4, 18), QString::fromStdString(d.name));
+            const QPointF at = toScreen({b->min.x, b->min.y}) + QPointF(4, 18);
+            const QString name = QString::fromStdString(d.name);
+            p.drawText(at, name);
+            nameBoxes_.emplace_back(QFontMetricsF(font).boundingRect(name).translated(at).adjusted(-2, -2, 2, 2), d.panel);
         }
     }
 
@@ -2801,7 +2805,7 @@ void TableView::paintEvent(QPaintEvent*) {
             const QPointF at = toScreen(midpoint(d->pattern, edge)), outward = stepAway(*this, d->pattern, edge);
             const QSizeF size = metrics.size(0, text) + QSizeF(8, 4);
             const double away = size.height() * 0.8 + std::abs(outward.x()) * size.width() * 0.5;
-            const QRectF box(at + outward * away - QPointF(size.width() / 2, size.height() / 2), size);
+            const QRectF box = clearOfNames(QRectF(at + outward * away - QPointF(size.width() / 2, size.height() / 2), size), outward);
             // Two edges lying on top of each other would print one label over the other.
             if (std::ranges::any_of(taken, [&](const QRectF& other) { return other.intersects(box); })) continue;
             taken.push_back(box);
@@ -2821,7 +2825,7 @@ void TableView::paintEvent(QPaintEvent*) {
             const QPointF aside = lineSideways(across);
             const QSizeF size = metrics.size(0, text) + QSizeF(8, 4);
             const double away = size.height() * 0.8 + std::abs(aside.x()) * size.width() * 0.5;
-            const QRectF box(at + aside * away - QPointF(size.width() / 2, size.height() / 2), size);
+            const QRectF box = clearOfNames(QRectF(at + aside * away - QPointF(size.width() / 2, size.height() / 2), size), aside);
             if (std::ranges::any_of(taken, [&](const QRectF& other) { return other.intersects(box); })) continue;
             taken.push_back(box);
             lineLabels_.emplace_back(box, l.line);
@@ -3180,6 +3184,14 @@ void TableView::paintEdges(QPainter& p, const std::optional<Held>& box) const {
             p.drawPolyline(onScreen(line.along));
         }
     }
+}
+
+// A label over a panel's name would hide it: the label steps further out the way it already stands from its
+// edge, a little at a time, until it is clear of every name, or as far as is sensible.
+QRectF TableView::clearOfNames(QRectF box, QPointF away) const {
+    const auto overName = [&] { return std::ranges::any_of(nameBoxes_, [&](const auto& name) { return name.first.intersects(box); }); };
+    for (int step = 0; step < 6 && overName(); ++step) box.translate(away * (box.height() / 2.0));
+    return box;
 }
 
 void TableView::paintEdgeLengths(QPainter& p, std::vector<QRectF>& taken, bool chosenIsLabelled) {

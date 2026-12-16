@@ -146,6 +146,8 @@ public:
     // labels were last painted, and the links between the ends of each seam.
     QString gridKey() const;
     const std::vector<std::pair<QRectF, EdgeRef>>& lengthLabels() const { return lengthLabels_; }
+    // For tests: where each panel's name was painted. A length label keeps clear of them.
+    const std::vector<std::pair<QRectF, PanelId>>& nameBoxes() const { return nameBoxes_; }
     // The lengths painted beside the edges of the other panels, and in the edge mode of all of them; and the
     // total of the selected edges, when there are several.
     const std::vector<std::pair<QRectF, PanelEdge>>& edgeLabels() const { return edgeLabels_; }
@@ -418,6 +420,7 @@ private:
     void paintEdges(QPainter& painter, const std::optional<Held>& box) const;
     // In the edge mode: the length of each selected edge beside it, and beside the last the total of them all.
     // The lengths of the edges of every panel, but where `chosenIsLabelled` the chosen panel's, which are drawn already.
+    QRectF clearOfNames(QRectF box, QPointF away) const;
     void paintEdgeLengths(QPainter& painter, std::vector<QRectF>& taken, bool chosenIsLabelled);
     void paintPointedSeams(QPainter& painter) const;
     // A seam that folds the cloth, as a crease is marked, over each of its parts in the crease's colour: dashes for
@@ -508,6 +511,7 @@ private:
     // Where the length labels were painted, for a double-click on one.
     std::vector<std::pair<QRectF, EdgeRef>> lengthLabels_;
     std::vector<std::pair<QRectF, LineRef>> lineLabels_;  // and of the distance between the ends of a line
+    std::vector<std::pair<QRectF, PanelId>> nameBoxes_;  // where the panels' names were painted
     std::optional<QRectF> edgeTotal_;  // where the total of the selected edges was painted: a click on it takes nothing
     std::vector<std::pair<QRectF, PanelEdge>> edgeLabels_;  // where the other lengths were painted: a click on one keeps the selection
     LengthCard* card_ = nullptr;
