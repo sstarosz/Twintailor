@@ -1,6 +1,6 @@
 #pragma once
-// What is slow, for whoever makes the program faster (View > Developer): the
-// frames of the two views and the work in a frame, then the cloth's steps of
+// What is slow, for whoever makes the program faster (View > Developer, a dock
+// along the bottom of the window, laid out across it): the frames of the two views and the work in a frame, then the cloth's steps of
 // the last five seconds as bars, each split into the parts it is worked out
 // in, and a table of each part's mean, the time one step in twenty is slower
 // than and its share of a step. A bar under the pointer gives that step's

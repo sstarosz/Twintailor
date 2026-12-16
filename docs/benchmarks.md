@@ -78,8 +78,8 @@ read back here, which the real window does not do):
 A drag also reports its slowest 1 frame in 20 (held to twice the limit) and its
 worst frame, because what a drag feels like is its slow frames.
 
-**In the real window**, View > Developer (Ctrl+Shift+D) opens a dock that
-shows the same, four times a second, over the last 60 of each: how far apart
+**In the real window**, View > Developer (Ctrl+Shift+D) opens a dock along the
+bottom of the window that shows the same, four times a second, over the last 60 of each: how far apart
 the 3D view's and the table's pictures are (a gap of more than a quarter second
 is a pause, not a frame), and how long a change of the document, the window's
 tick, the table's painting and the 3D view's drawing take, then the cloth's

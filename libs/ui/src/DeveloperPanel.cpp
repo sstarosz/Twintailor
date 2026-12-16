@@ -3,6 +3,7 @@
 #include <QApplication>
 #include <QClipboard>
 #include <QGridLayout>
+#include <QHBoxLayout>
 #include <QLabel>
 #include <QMouseEvent>
 #include <QPainter>
@@ -65,8 +66,8 @@ public:
     explicit StepChart(QWidget* parent) : QWidget(parent) {
         setObjectName("stepChart");
         setMouseTracking(true);
-        setMinimumHeight(140);
-        setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+        setMinimumSize(300, 140);
+        setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
     }
     void showSteps(std::vector<sim::StepTimes> steps) {
         steps_ = std::move(steps);
@@ -132,8 +133,13 @@ private:
 
 DeveloperPanel::DeveloperPanel(QWidget* parent) : QWidget(parent) {
     setObjectName("developer");
-    auto* column = new QVBoxLayout(this);
-    column->setContentsMargins(8, 6, 8, 6);
+    // Laid out across: the frames and the chart of the steps on the left, as long as there is room for, and the
+    // table of the parts beside it.
+    auto* across = new QHBoxLayout(this);
+    across->setContentsMargins(8, 6, 8, 6);
+    across->setSpacing(16);
+    auto* column = new QVBoxLayout;
+    across->addLayout(column, 1);
     frames_ = new QLabel(this);
     frames_->setObjectName("frameTimes");
     frames_->setWordWrap(true);
@@ -141,8 +147,10 @@ DeveloperPanel::DeveloperPanel(QWidget* parent) : QWidget(parent) {
     column->addWidget(frames_);
     column->addWidget(quiet("Cloth steps, the last five seconds:", this));
     chart_ = new StepChart(this);
-    column->addWidget(chart_);
+    column->addWidget(chart_, 1);
 
+    auto* side = new QVBoxLayout;
+    across->addLayout(side);
     auto* table = new QGridLayout;
     table->setHorizontalSpacing(12);
     table->setVerticalSpacing(2);
@@ -169,18 +177,18 @@ DeveloperPanel::DeveloperPanel(QWidget* parent) : QWidget(parent) {
         rows_[part] = row(static_cast<int>(sim::stepParts - part), QString::fromUtf8(sim::nameOf(static_cast<sim::StepPart>(part))), partColours[part]);
     whole_ = row(static_cast<int>(sim::stepParts) + 1, "Whole step", std::nullopt);
     table->setColumnStretch(1, 1);
-    column->addLayout(table);
+    side->addLayout(table);
 
     latest_ = quiet({}, this);
     latest_->setObjectName("latestStep");
     latest_->setWordWrap(true);
-    column->addWidget(latest_);
+    side->addWidget(latest_);
     auto* copy = new QPushButton("Copy as text", this);
     copy->setObjectName("copyTimes");
     copy->setToolTip("Puts the frames and every part of the cloth's steps on the clipboard, as lines of text.");
     connect(copy, &QPushButton::clicked, this, [this] { QApplication::clipboard()->setText(QString::fromStdString(report_)); });
-    column->addWidget(copy, 0, Qt::AlignLeft);
-    column->addStretch(1);
+    side->addWidget(copy, 0, Qt::AlignLeft);
+    side->addStretch(1);
 }
 
 void DeveloperPanel::showTimes(const session::FrameTimes& times, const std::optional<session::FrameTimes::Cloth>& cloth) {

@@ -208,8 +208,9 @@ MainWindow::MainWindow(session::Threading threading, QWidget* parent) : QMainWin
     // For finding what is slow; not one of the docks a user needs, so not in Windows.
     developer_ = new DeveloperPanel(this);
     developerDock_ = makeDock("Developer", developer_, this);
-    addDockWidget(Qt::RightDockWidgetArea, developerDock_);
-    tabifyDockWidget(attributesDock, developerDock_);  // the whole height for its table, a tab beside the Attribute Editor
+    // Along the bottom: its chart of the steps is as long as the window is wide.
+    addDockWidget(Qt::BottomDockWidgetArea, developerDock_);
+    resizeDocks({developerDock_}, {320}, Qt::Vertical);
     developerDock_->hide();
     connect(developerDock_, &QDockWidget::visibilityChanged, this, [this](bool shown) {
         if (!shown) return;
@@ -1359,9 +1360,6 @@ void MainWindow::buildMenus() {
     QAction* developer = developerDock_->toggleViewAction();
     developer->setObjectName("showDeveloper");
     developer->setShortcut(QKeySequence("Ctrl+Shift+D"));
-    connect(developer, &QAction::triggered, this, [this](bool on) {
-        if (on) developerDock_->raise();  // its tab in front
-    });
     view->addAction(developer);
 
     QMenu* windows = menuBar()->addMenu("Windows");

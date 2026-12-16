@@ -5569,6 +5569,10 @@ TEST_CASE("View > Developer shows how long the views' frames, a frame's work and
     const std::string shown = line->text().toStdString();
     INFO(shown);
     EXPECT((!dock->isHidden()), "switched on, the dock is shown");
+    EXPECT((w.window.dockWidgetArea(dock) == Qt::BottomDockWidgetArea), "along the bottom of the window");
+    auto* chart = dock->findChild<QWidget*>("stepChart");
+    REQUIRE(chart != nullptr);
+    EXPECT((chart->width() > 2 * chart->height()), "so that the chart of the steps is long");
     EXPECT((shown.find("table still") == std::string::npos && shown.find("  ·  table ") != std::string::npos && shown.find(" ms a frame") != std::string::npos),
            "how far apart the table's pictures are");
     EXPECT((shown.find("tick ") != std::string::npos && shown.find("table painting ") != std::string::npos), "what a frame's work takes");
