@@ -75,6 +75,25 @@ TEST_CASE("the news counts the steps and says how long the latest took, part by 
     EXPECT((news.step.whole() == 0.0 && news.steps == before + 3), "with no cloth there are no times; the count stays");
 }
 
+TEST_CASE("told to watch the particles, the news tells what each step saw of them; told to stop, it tells nothing")
+{
+    Document doc;
+    const auto mesh = aSheet(doc);
+    Simulation simulation(Threading::OneStepPerAdvance);
+    simulation.setWatched(sim::Watched::Stretch);
+    simulation.start(mesh, sim::arranged(doc, *mesh), sim::Body{});
+    simulation.run(true);
+    simulation.advance();
+    ClothNews news;
+    simulation.fetch(news);
+    EXPECT((news.watching == sim::Watched::Stretch), "it says what was watched");
+    EXPECT((news.watched.size() == 1 && news.watched[0].size() == mesh->panels[0].points.size()), "of every particle of a cloth started after it was asked");
+    simulation.setWatched(sim::Watched::Nothing);
+    simulation.advance();
+    simulation.fetch(news);
+    EXPECT((news.watching == sim::Watched::Nothing && news.watched.empty()), "nothing once it is told to watch nothing");
+}
+
 TEST_CASE("told to step by triangles, a sheet dropped onto another rests on it as far away as the fabric is thick; by particles, further")
 {
     Document doc;

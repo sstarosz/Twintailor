@@ -5585,8 +5585,36 @@ TEST_CASE("View > Developer shows how long the views' frames, a frame's work and
     dock->findChild<QPushButton*>("copyTimes")->click();
     const QString copied = QApplication::clipboard()->text();
     EXPECT((copied.contains("Cloth steps, the last ") && copied.contains("Search cloth near cloth")), "Copy as text puts every part on the clipboard");
+    auto* reset = dock->findChild<QPushButton*>("resetTimes");
+    REQUIRE(reset != nullptr);
+    reset->click();
+    INFO(dock->findChild<QLabel*>("frameTimes")->text().toStdString());
+    EXPECT((dock->findChild<QLabel*>("frameTimes")->text().startsWith("3D still")), "Reset forgets the frames kept, to time a new case from nothing");
+    EXPECT((dock->findChild<QLabel*>("latestStep")->text() == "No cloth steps yet."), "and the steps");
+
+    auto* watch = dock->findChild<QComboBox*>("watch");
+    auto* scale = dock->findChild<QLabel*>("watchScale");
+    REQUIRE((watch != nullptr && scale != nullptr));
+    EXPECT((w.window.session().clothWatched() == sim::Watched::Nothing), "the cloth has its own colours at first");
+    watch->setCurrentIndex(static_cast<int>(sim::Watched::Stretch));
+    emit watch->activated(watch->currentIndex());
+    EXPECT((w.window.session().clothWatched() == sim::Watched::Stretch), "chosen, the steps watch the stretch");
+    // The cloth runs on its own thread (the drag above paused it): a step that watched comes when it comes.
+    w.window.shelf()->simulate()->setChecked(true);
+    for (int i = 0; i < 2000 && w.window.session().cloth().watching != sim::Watched::Stretch; ++i) {
+        w.window.tick();
+        QTest::qWait(2);
+    }
+    QTest::qWait(300);  // the dock is written four times a second
+    w.window.tick();
+    INFO(scale->text().toStdString() << ", watching " << static_cast<int>(w.window.session().cloth().watching));
+    EXPECT((scale->text() == "10 % longer"), "and the scale says what the hottest colour is");
     developer->trigger();
     EXPECT((dock->isHidden()), "switched off, it is gone");
+    EXPECT((w.window.session().clothWatched() == sim::Watched::Nothing), "and the steps watch nothing, which costs them nothing");
+    developer->trigger();
+    EXPECT((w.window.session().clothWatched() == sim::Watched::Stretch), "shown again, they watch what is chosen");
+    developer->trigger();
     w.window.shelf()->simulate()->setChecked(false);
 }
 

@@ -72,6 +72,7 @@ struct Session::State {
     std::vector<Placed> clothPlaced;  // where each panel stood the last time the cloth was told
     BodyInUse bodyInUse;
     sim::Solver clothSolver = sim::Solver::Triangles;
+    sim::Watched clothWatched = sim::Watched::Nothing;
     struct Held {
         std::uint32_t panel, point;  // panel indexes cloth.mesh's panels
     };
@@ -373,6 +374,8 @@ void Session::setThreading(Threading threading) {
     state_->mesher.setThreading(threading);
     state_->simulation = std::make_unique<Simulation>(threading);
     state_->simulation->leaveOut(state_->scene.frozen);
+    state_->simulation->setSolver(state_->clothSolver);
+    state_->simulation->setWatched(state_->clothWatched);
     state_->cloth = {};
 }
 
@@ -568,6 +571,14 @@ void Session::setClothSolver(sim::Solver solver) {
     if (clothSolver() == solver) return;
     state_->clothSolver = solver;
     state_->simulation->setSolver(solver);
+}
+
+sim::Watched Session::clothWatched() const { return state_->clothWatched; }
+
+void Session::setClothWatched(sim::Watched watched) {
+    if (clothWatched() == watched) return;
+    state_->clothWatched = watched;
+    state_->simulation->setWatched(watched);
 }
 
 void Session::previewBody(std::shared_ptr<const BodySurface> body) {

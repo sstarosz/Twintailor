@@ -695,6 +695,13 @@ length. With no edge selected, Measure is the tape for the body (above).
   each split into its parts, such as the search for cloth near cloth and the
   edges. Copy as text puts the numbers on the clipboard, to add to a report
   that something is slow ([benchmarks](benchmarks.md) says what each number is).
+  A white line marked "new cloth" shows where another cloth starts: another
+  sample, the cloth dropped and draped again, or carried over an edit. Reset
+  forgets what was kept, to time a new case from nothing.
+  "Colour the cloth by" colours the cloth in 3D from blue to red by what each
+  step does to each particle: how many pairs of cloth near cloth the search
+  put it in, how far it was pushed off cloth or out of the body, how much it
+  is stretched, or whether it is tangled. It shows from the next step on.
 
 ### Selecting and editing
 

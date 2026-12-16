@@ -212,9 +212,17 @@ MainWindow::MainWindow(session::Threading threading, QWidget* parent) : QMainWin
     addDockWidget(Qt::BottomDockWidgetArea, developerDock_);
     resizeDocks({developerDock_}, {320}, Qt::Vertical);
     developerDock_->hide();
+    // The cloth is coloured only while the dock is shown: watching costs the steps a little.
     connect(developerDock_, &QDockWidget::visibilityChanged, this, [this](bool shown) {
+        session_.setClothWatched(shown ? developer_->chosenWatch() : sim::Watched::Nothing);
         if (!shown) return;
         developerShownAt_.reset();  // at once, not at the next quarter second
+        showDeveloper();
+    });
+    connect(developer_, &DeveloperPanel::watchChosen, this, [this](sim::Watched what) { session_.setClothWatched(what); });
+    connect(developer_, &DeveloperPanel::resetAsked, this, [this] {
+        frameTimes_.forget();
+        developerShownAt_.reset();  // at once
         showDeveloper();
     });
     clock_.start();
@@ -379,7 +387,7 @@ void MainWindow::tick() {
             say(QString::fromStdString(*problem), true);
     showUnsaved();  // the cloth moves without a change of the document
     frameTimes_.took(session::FrameTimes::Work::Tick, static_cast<double>(took.nsecsElapsed()) / 1e6);
-    frameTimes_.stepped(session_.cloth().steps, session_.cloth().step);
+    frameTimes_.stepped(session_.cloth().steps, session_.cloth().step, session_.cloth().cloth);
     showDeveloper();
     paceTicks();
 }
@@ -408,6 +416,8 @@ void MainWindow::showDeveloper() {
                                            .sewing = session_.cloth().sewing};
     }
     developer_->showTimes(frameTimes_, cloth);
+    const session::ClothNews& news = session_.cloth();
+    developer_->showScale(news.watching, sim::topOf(news.watching, news.watched));
 }
 
 // What the selected panel's cloth came to. Worked out again only when a new

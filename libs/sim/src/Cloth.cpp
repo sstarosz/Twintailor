@@ -1322,8 +1322,9 @@ void Cloth::keepFromTurning() {
     }
 }
 
-void Cloth::step(const Body& body, Solver solver) {
+void Cloth::step(const Body& body, Solver solver, Watched watch) {
     lastStep_ = StepTimes{.particles = at_.size(), .substeps = substeps_};
+    watching_.assign(watch == Watched::Nothing ? 0 : at_.size(), 0.0F);
     lapFrom_ = std::chrono::steady_clock::now();
     const double h = stepSeconds / substeps_;
     const double standing = body.floor + fromBody();  // how high a particle is that rests on the floor
@@ -1393,6 +1394,7 @@ void Cloth::step(const Body& body, Solver solver) {
             for (std::size_t i = 0; i < at_.size(); ++i) {
                 const double depth = pressed_[i];
                 if (depth < 1e-12) continue;
+                if (watch == Watched::PushedOutOfBody) watching_[i] += static_cast<float>(depth);
                 const Vec3 pushed = pushedOut_[i], moved = at_[i] - before_[i];
                 const double way = length(pushed);
                 const Vec3 sideways = way > 0.5 * depth ? moved - pushed * (dot(moved, pushed) / (way * way)) : moved;
@@ -1530,6 +1532,7 @@ void Cloth::step(const Body& body, Solver solver) {
             // where a stitch or a fold holds it against other cloth, the two would else push each other to and
             // fro for good, and the cloth would never rest. While seams are drawn shut it keeps its speed, as
             // tangled cloth does: slowed, it would be left behind by its seam.
+            if (watch == Watched::PushedOffCloth && byTriangles) watching_[i] += static_cast<float>(length(pushedApart_[i]));
             if (byTriangles && !sewing()) {
                 const Vec3 pushed = pushedApart_[i];
                 const double far = length(pushed);
@@ -1558,6 +1561,63 @@ void Cloth::step(const Body& body, Solver solver) {
     lap(StepPart::Seams);
     lastStep_.pairsLookedAt = byTriangles ? near_.size() : close_.size();
     lastStep_.tangled = static_cast<std::size_t>(std::ranges::count_if(tangled_, [](char t) { return t != 0; }));
+    finishWatching(watch, byTriangles);
+}
+
+// What is watched that is not added up over the sub-steps is read now; then all of it is handed out panel by panel.
+void Cloth::finishWatching(Watched watch, bool byTriangles) {
+    if (watch == Watched::Nothing) {
+        watched_.clear();
+        return;
+    }
+    switch (watch) {
+    case Watched::PairsLookedAt:
+        if (byTriangles) {
+            for (const std::array<uint32_t, 4>& who : near_)
+                for (const uint32_t particle : who) watching_[particle] += 1.0F;
+        } else {
+            for (const Pair& pair : close_) watching_[pair.a] += 1.0F, watching_[pair.b] += 1.0F;
+        }
+        break;
+    case Watched::Stretch:
+        for (const Link& edge : edges_) {
+            if (edge.rest <= 0.0) continue;
+            const auto stretch = static_cast<float>(length(at_[edge.b] - at_[edge.a]) / edge.rest - 1.0);
+            watching_[edge.a] = std::max(watching_[edge.a], stretch);
+            watching_[edge.b] = std::max(watching_[edge.b], stretch);
+        }
+        break;
+    case Watched::Tangled:
+        for (std::size_t i = 0; i < tangled_.size() && i < watching_.size(); ++i) watching_[i] = tangled_[i] != 0 ? 1.0F : 0.0F;
+        break;
+    default: break;  // added up during the step
+    }
+    watched_.resize(positions_.size());
+    for (std::size_t p = 0; p < positions_.size(); ++p) {
+        watched_[p].assign(positions_[p].size(), 0.0F);
+        if (firstOf_[p] != none) std::copy_n(watching_.begin() + firstOf_[p], positions_[p].size(), watched_[p].begin());
+    }
+}
+
+std::string_view nameOf(Watched what) {
+    switch (what) {
+    case Watched::Nothing: return "Nothing";
+    case Watched::PairsLookedAt: return "Pairs looked at";
+    case Watched::PushedOffCloth: return "Pushed off cloth";
+    case Watched::PushedOutOfBody: return "Pushed out of the body";
+    case Watched::Stretch: return "Stretch";
+    case Watched::Tangled: return "Tangled";
+    }
+    return "";
+}
+
+double topOf(Watched what, const std::vector<std::vector<float>>& values) {
+    if (what == Watched::Stretch) return 0.1;
+    if (what == Watched::Tangled) return 1.0;
+    double most = 0.0;
+    for (const std::vector<float>& panel : values)
+        for (const float value : panel) most = std::max(most, static_cast<double>(value));
+    return most;
 }
 
 void Cloth::lap(StepPart part) {

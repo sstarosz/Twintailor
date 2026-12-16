@@ -727,6 +727,37 @@ BodyShape shapeOf(const std::shared_ptr<const BodySurface>& body) {
 
 } // namespace
 
+namespace {
+
+// A panel's cloth coloured by what the steps watch: one surface for each colour of `heat`, with the
+// triangles whose hottest particle falls in it. A point of a layer shows particle k % particles(); one between
+// two particles, the hotter of them.
+void addWatched(Scene& scene, const Surface& surface, const std::vector<float>& values, double top) {
+    const std::size_t particles = surface.particles(), layered = surface.points.size() - surface.between.size();
+    const auto valueAt = [&](std::uint32_t point) {
+        if (point < layered) return values[point % particles];
+        const Surface::Between& between = surface.between[point - layered];
+        return std::max(values[between.from], values[between.to]);
+    };
+    std::array<std::vector<std::uint32_t>, heat.size()> byColour;
+    for (std::size_t t = 0; t + 2 < surface.triangles.size(); t += 3) {
+        const float hottest = std::max({valueAt(surface.triangles[t]), valueAt(surface.triangles[t + 1]), valueAt(surface.triangles[t + 2])});
+        const double share = top > 0.0 ? static_cast<double>(hottest) / top : 0.0;
+        const auto at = static_cast<std::size_t>(std::clamp(share * static_cast<double>(heat.size()), 0.0, static_cast<double>(heat.size() - 1)));
+        byColour[at].insert(byColour[at].end(), surface.triangles.begin() + static_cast<std::ptrdiff_t>(t), surface.triangles.begin() + static_cast<std::ptrdiff_t>(t) + 3);
+    }
+    for (std::size_t c = 0; c < heat.size(); ++c) {
+        if (byColour[c].empty()) continue;
+        Surface coloured = surface;
+        coloured.triangles = std::move(byColour[c]);
+        coloured.colour = Colour{heat[c].red, heat[c].green, heat[c].blue, surface.colour.alpha};
+        coloured.back = behind(coloured.colour);
+        scene.surfaces.push_back(std::move(coloured));
+    }
+}
+
+} // namespace
+
 Scene sceneOf(const session::Session& session, const SceneOptions& options, BodyShape* body) {
     Scene scene;
 
@@ -752,6 +783,10 @@ Scene sceneOf(const session::Session& session, const SceneOptions& options, Body
     const sim::Placement& positions = session.shownPositions();
     Lines wire{{}, {0.1F, 0.12F, 0.16F, 0.55F}};
     const std::vector<std::vector<Vec3>> normals = sim::clothNormals(mesh, positions);
+    // What the steps watch, if it is of the cloth shown now.
+    const session::ClothNews& news = session.cloth();
+    const bool watching = session.clothShown() && news.watching != sim::Watched::Nothing && news.watched.size() == positions.size();
+    const double top = watching ? sim::topOf(news.watching, news.watched) : 0.0;
     // The particles a shut stitch of a seam with a fold holds: the two sides share a normal there
     // (sim::clothNormals), and the cloth beside them is lit as each side lies. A seam with no fold, as a dart's
     // legs or a side seam, is lit across as cloth inside a panel is: it is no line.
@@ -789,7 +824,8 @@ Scene sceneOf(const session::Session& session, const SceneOptions& options, Body
         if (options.mesh)
             for (const auto& t : panel.triangles)
                 for (std::size_t side = 0; side < 3; ++side) wire.points.insert(wire.points.end(), {surface.points[t[side]], surface.points[t[(side + 1) % 3]]});
-        scene.surfaces.push_back(std::move(surface));
+        if (watching && news.watched[i].size() == positions[i].size()) addWatched(scene, surface, news.watched[i], top);
+        else scene.surfaces.push_back(std::move(surface));
     }
     if (options.floorGrid) addFloor(scene);
     if (!wire.points.empty()) scene.lines.push_back(std::move(wire));

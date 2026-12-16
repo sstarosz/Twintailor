@@ -43,6 +43,8 @@ struct ClothNews {
     std::string problem;                        // that error's words, if it was one (out of memory)
     sim::StepTimes step;                        // how long the latest step took to work out, part by part
     std::uint64_t steps = 0;                    // goes up with every step, of any cloth
+    sim::Watched watching = sim::Watched::Nothing;  // what the latest step was told to watch (Simulation::setWatched)
+    std::vector<std::vector<float>> watched;    // and what it told of each particle (sim::Cloth::watched); empty when nothing
     // The cloth hangs still, and no step is worked out for it until something is handed to it: through a
     // second none of it ended further than Simulation::stillWithin from where it was. Never while seams are
     // drawn shut or the cloth is held.
@@ -80,6 +82,8 @@ public:
     void setBody(sim::Body body);
     // How the steps are worked out from now on, for this cloth and every later one. The cloth stays as it is draped.
     void setSolver(sim::Solver solver);
+    // What the steps watch from now on (sim::Watched), for this cloth and every later one; the news tells it.
+    void setWatched(sim::Watched watched);
     // The panels that take no part (see sim::Cloth::leaveOut); the others do.
     // Kept for every cloth from now on, until told otherwise.
     void leaveOut(std::vector<PanelId> panels);
@@ -133,6 +137,7 @@ private:
     std::shared_ptr<const sim::ClothMesh> mesh_;
     sim::Body body_;
     sim::Solver solver_ = sim::Solver::Triangles;
+    sim::Watched watched_ = sim::Watched::Nothing;
     std::vector<PanelId> leftOut_;
     struct Held {
         std::uint32_t panel, point;

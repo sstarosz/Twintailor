@@ -2,19 +2,23 @@
 
 #include <QApplication>
 #include <QClipboard>
+#include <QComboBox>
 #include <QGridLayout>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QMouseEvent>
 #include <QPainter>
+#include <QPixmap>
 #include <QPushButton>
 #include <QToolTip>
 #include <QVBoxLayout>
 
 #include <algorithm>
+#include <cmath>
 #include <format>
 #include <vector>
 
+#include "twintailor/render/SceneOf.h"
 #include "twintailor/ui/Theme.h"
 
 namespace twintailor::ui {
@@ -51,6 +55,32 @@ QString count(std::size_t value) {
     return digits;
 }
 
+// The hottest colour's meaning, with its unit.
+QString topText(sim::Watched what, double top) {
+    switch (what) {
+    case sim::Watched::PairsLookedAt: return QString("%1 pairs").arg(count(static_cast<std::size_t>(std::lround(top))));
+    case sim::Watched::PushedOffCloth:
+    case sim::Watched::PushedOutOfBody: return QString::fromStdString(std::format("{:.2f} cm in a step", top));
+    case sim::Watched::Stretch: return QString::fromStdString(std::format("{:.0f} % longer", 100.0 * top));
+    case sim::Watched::Tangled: return "tangled";
+    case sim::Watched::Nothing: break;
+    }
+    return {};
+}
+
+// A strip of the colours of heat, coolest on the left.
+QPixmap heatStrip(int width, int height) {
+    QPixmap strip(width, height);
+    QPainter painter(&strip);
+    const auto colours = static_cast<int>(render::heat.size());
+    for (int c = 0; c < colours; ++c) {
+        const render::Colour& colour = render::heat[static_cast<std::size_t>(c)];
+        painter.fillRect(QRect(c * width / colours, 0, (c + 1) * width / colours - c * width / colours, height),
+                         QColor::fromRgbF(colour.red, colour.green, colour.blue));
+    }
+    return strip;
+}
+
 QLabel* quiet(const QString& text, QWidget* parent) {
     auto* label = new QLabel(text, parent);
     label->setStyleSheet(theme::textColour(theme::quiet));
@@ -69,8 +99,9 @@ public:
         setMinimumSize(300, 140);
         setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
     }
-    void showSteps(std::vector<sim::StepTimes> steps) {
+    void showSteps(std::vector<sim::StepTimes> steps, std::vector<std::size_t> clothStarts) {
         steps_ = std::move(steps);
+        clothStarts_ = std::move(clothStarts);
         update();
     }
 
@@ -91,6 +122,13 @@ protected:
                 painter.fillRect(QRectF(first + slot * static_cast<double>(i), bottom - height, std::max(slot, 1.0), height), partColours[part]);
                 bottom -= height;
             }
+        }
+        // Where another cloth starts: another sample, the cloth dropped and draped again, or carried over an edit.
+        painter.setPen(QPen(theme::text, 1.5));
+        for (const std::size_t start : clothStarts_) {
+            const double x = first + slot * static_cast<double>(start);
+            painter.drawLine(QPointF(x, area.top()), QPointF(x, area.bottom()));
+            painter.drawText(QPointF(x + 3.0, area.top() + fontMetrics().ascent()), "new cloth");
         }
         // A sixtieth of a second, and the scale.
         painter.setPen(QPen(theme::text, 1.0, Qt::DashLine));
@@ -129,6 +167,7 @@ private:
         return slowest;
     }
     std::vector<sim::StepTimes> steps_;
+    std::vector<std::size_t> clothStarts_;  // where in steps_ another cloth starts
 };
 
 DeveloperPanel::DeveloperPanel(QWidget* parent) : QWidget(parent) {
@@ -187,13 +226,51 @@ DeveloperPanel::DeveloperPanel(QWidget* parent) : QWidget(parent) {
     copy->setObjectName("copyTimes");
     copy->setToolTip("Puts the frames and every part of the cloth's steps on the clipboard, as lines of text.");
     connect(copy, &QPushButton::clicked, this, [this] { QApplication::clipboard()->setText(QString::fromStdString(report_)); });
-    side->addWidget(copy, 0, Qt::AlignLeft);
+    auto* reset = new QPushButton("Reset", this);
+    reset->setObjectName("resetTimes");
+    reset->setToolTip("Forgets the frames and steps kept so far, to time a new case from nothing.");
+    connect(reset, &QPushButton::clicked, this, &DeveloperPanel::resetAsked);
+    auto* buttons = new QHBoxLayout;
+    buttons->addWidget(copy);
+    buttons->addWidget(reset);
+    buttons->addStretch(1);
+    side->addLayout(buttons);
+
+    // What the cloth is coloured by in 3D, and its scale.
+    auto* colouring = new QHBoxLayout;
+    colouring->addWidget(quiet("Colour the cloth by", this));
+    watch_ = new QComboBox(this);
+    watch_->setObjectName("watch");
+    for (std::size_t what = 0; what < sim::watchedKinds; ++what) watch_->addItem(QString::fromUtf8(sim::nameOf(static_cast<sim::Watched>(what))));
+    watch_->setToolTip("Colours the cloth in 3D by what each step does to each particle, from blue (nothing) to red (the most of any).\n"
+                       "Pairs looked at: how many pairs of cloth near cloth the search put it in. Pushed off cloth, pushed out of the body: how far,\n"
+                       "in all, over a step. Stretch: its most stretched side, red from 10 % on. Tangled: cloth that goes through cloth.\n"
+                       "It shows from the next step on.");
+    connect(watch_, &QComboBox::activated, this, [this](int chosen) { emit watchChosen(static_cast<sim::Watched>(chosen)); });
+    colouring->addWidget(watch_, 1);
+    side->addLayout(colouring);
+    auto* scale = new QHBoxLayout;
+    auto* strip = new QLabel(this);
+    strip->setPixmap(heatStrip(120, 10));
+    scale->addWidget(quiet("0", this));
+    scale->addWidget(strip);
+    scale_ = quiet({}, this);
+    scale_->setObjectName("watchScale");
+    scale->addWidget(scale_, 1);
+    side->addLayout(scale);
     side->addStretch(1);
 }
 
+void DeveloperPanel::showScale(sim::Watched watching, double top) {
+    const QString text = watching == sim::Watched::Nothing ? QString("The cloth has its own colours.") : topText(watching, top);
+    if (scale_->text() != text) scale_->setText(text);
+}
+
+sim::Watched DeveloperPanel::chosenWatch() const { return static_cast<sim::Watched>(watch_->currentIndex()); }
+
 void DeveloperPanel::showTimes(const session::FrameTimes& times, const std::optional<session::FrameTimes::Cloth>& cloth) {
     frames_->setText(QString::fromStdString(times.text(cloth)));
-    chart_->showSteps(times.steps());
+    chart_->showSteps(times.steps(), times.clothStarts());
     const session::FrameTimes::Times whole = times.ofSteps();
     const auto show = [&](const Row& row, const session::FrameTimes::Times& t) {
         const bool any = t.count > 0;
