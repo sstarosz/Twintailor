@@ -2129,6 +2129,7 @@ void TableView::paintPointMeasure(QPainter& p) const {
         p.setPen(QPen(theme::formula, 1.5));
         p.drawLine(a, b);
         p.drawLine(from + in * 6.0, from + in * 18.0);  // where it is measured from
+        p.drawLine(place + in * 6.0, place + in * 18.0);  // and where it ends, as clearly
         p.drawLine(b, b - way * 8.0 + in * 4.0);        // and the arrow's head at the point's place
         p.drawLine(b, b - way * 8.0 - in * 4.0);
         const QRectF words = QRectF(p.fontMetrics().boundingRect(pointMeasure_->label)).adjusted(-4, -2, 4, 2);

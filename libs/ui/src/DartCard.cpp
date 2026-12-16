@@ -49,7 +49,6 @@ DartCard::DartCard(QWidget* parent) : QFrame(parent) {
     const auto number = [&](QHBoxLayout* row, const char* name, const char* word, const char* tip, Unit unit = Unit::Length) {
         auto* frame = new QFrame(this);
         frame->setObjectName("dartNumber");
-        frame->setMinimumWidth(unit == Unit::Angle ? 90 : 120);
         auto* inside = new QHBoxLayout(frame);
         inside->setContentsMargins(0, 0, 0, 0);
         inside->setSpacing(0);
@@ -63,7 +62,7 @@ DartCard::DartCard(QWidget* parent) : QFrame(parent) {
         connect(field, &ValueField::dragged, this, [field, unit](double value, session::DragPhase) { field->setText(QString::fromStdString(formatValue(value, unit))); });
         inside->addWidget(field, 1);
         inside->addWidget(new QLabel(word, frame));
-        row->addWidget(frame, 1);
+        row->addWidget(frame);
         return field;
     };
 
@@ -86,6 +85,7 @@ DartCard::DartCard(QWidget* parent) : QFrame(parent) {
     remove_->setText("Delete");
     remove_->setToolTip("Take the dart out of the panel, with its seam");
     remove_->setFocusPolicy(Qt::ClickFocus);
+    bar->addStretch(1);
     bar->addWidget(apply_);
     bar->addWidget(cancel_);
     bar->addWidget(remove_);
@@ -94,8 +94,9 @@ DartCard::DartCard(QWidget* parent) : QFrame(parent) {
     // Fine tuning: the tip, or the tail, further than the height puts it, or below 0 less far.
     auto* fine = new QHBoxLayout;
     fine->setSpacing(6);
-    depth_ = number(fine, "dartDepth", "tip +", "How much further the dart's tip goes than its height puts it; below 0, less far.\nPress on the number and pull sideways to change it. Shift: faster · Alt: finer");
-    tail_ = number(fine, "dartTail", "tail +", "How much further the dart's second tip, its tail, goes than its height puts it, towards the edge; below 0, less far.\nPress on the number and pull sideways to change it. Shift: faster · Alt: finer");
+    depth_ = number(fine, "dartDepth", "tip further", "How much further the dart's tip goes than its height puts it; below 0, less far.\nPress on the number and pull sideways to change it. Shift: faster · Alt: finer");
+    tail_ = number(fine, "dartTail", "tail further", "How much further the dart's second tip, its tail, goes than its height puts it, towards the edge; below 0, less far.\nPress on the number and pull sideways to change it. Shift: faster · Alt: finer");
+    fine->addStretch(1);
     column->addLayout(fine);
 
     inside_ = new QWidget(this);
@@ -104,6 +105,7 @@ DartCard::DartCard(QWidget* parent) : QFrame(parent) {
     inner->setSpacing(6);
     fromEdge_ = number(inner, "dartFromEdge", "from edge", "How far the dart's widest place is in from the edge it is measured from.\nPress on the number and pull sideways to change it. Shift: faster · Alt: finer");
     lean_ = number(inner, "dartLean", "lean", "How many degrees the dart is turned from square to its edge, towards the edge's end; below 0, towards its start.\nPress on the number and pull sideways to change it. Shift: faster · Alt: finer", Unit::Angle);
+    inner->addStretch(1);
     column->addWidget(inside_);
 
     auto* shape = new QHBoxLayout;
@@ -127,9 +129,11 @@ DartCard::DartCard(QWidget* parent) : QFrame(parent) {
     kind(Dart::Legs::Concave, "dartConcave", "Concave", "Legs that bow into the dart: less cloth is taken between the edge and the tip");
     kind(Dart::Legs::Convex, "dartConvex", "Convex", "Legs that bow out of the dart: more cloth is taken between the edge and the tip");
     bow_ = number(shape, "dartBow", "bow", "How far the middle of a concave or convex leg is from the straight line.\nPress on the number and pull sideways to change it. Shift: faster · Alt: finer");
+    shape->addStretch(1);
     column->addLayout(shape);
 
     problem_ = new QLabel(this);
+    problem_->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);  // a problem wraps; it does not widen the card
     problem_->setObjectName("dartProblem");
     problem_->setAlignment(Qt::AlignHCenter);
     problem_->setWordWrap(true);
@@ -166,7 +170,6 @@ DartCard::DartCard(QWidget* parent) : QFrame(parent) {
         dismiss();
         emit removed(dart);
     });
-    setFixedWidth(420);
     hide();
 }
 
@@ -199,6 +202,7 @@ void DartCard::dismiss() {
 }
 
 void DartCard::showProblem(const QString& problem) {
+    refuseWhatIsPulled(*this, problem);
     problem_->setText(problem);
     problem_->setVisible(!problem.isEmpty());
     apply_->setEnabled(problem.isEmpty());

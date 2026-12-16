@@ -25,6 +25,7 @@
 #include <QMouseEvent>
 #include <QProgressBar>
 #include <QPushButton>
+#include <QCursor>
 #include <QScreen>
 #include <QScrollArea>
 #include <QShortcut>
@@ -40,12 +41,14 @@
 #include <atomic>
 #include <chrono>
 #include <clocale>
+#include <array>
 #include <cmath>
 #include <cstdlib>
 #include <fstream>
 #include <new>
 #include <numbers>
 #include <random>
+#include <span>
 #include <thread>
 
 #include <catch2/catch_test_macros.hpp>
@@ -99,6 +102,9 @@ Application& application() {
     static char name[] = "twintailor_qt_window_tests";
     static char* argv[] = {name, nullptr};
     if (!qEnvironmentVariableIsSet("QT_QPA_PLATFORM")) qputenv("QT_QPA_PLATFORM", "offscreen");
+    // The off-screen platform finds no fonts of its own and draws every letter a square; with the screen's
+    // fonts, words and cards are as wide as the window has them.
+    if (!qEnvironmentVariableIsSet("QT_QPA_FONTDIR")) qputenv("QT_QPA_FONTDIR", "C:/Windows/Fonts");
     static Application& app = *new Application(argc, argv);
     static const bool themed = (theme::apply(app), true);
     (void)themed;
@@ -2984,18 +2990,68 @@ TEST_CASE("Add operation offers a shape for an empty panel, then changes; one ne
 namespace {
 
 // Presses a field, moves the mouse sideways in steps with the button held, and lets go.
-void dragField(QWidget& field, double pixels) {
-    const QPointF from(10.0, 5.0);
-    const auto send = [&](QEvent::Type type, QPointF at, Qt::MouseButton button, Qt::MouseButtons held) {
-        QMouseEvent event(type, at, field.mapToGlobal(at), button, held, Qt::NoModifier);
+// The mouse moved sideways in steps while its button is held on a field, as the system sends it: the pointer goes
+// with the mouse, unless the field hides it and holds it still, and then each move starts from where it is held.
+void pullField(QWidget& field, std::span<const double> steps, Qt::KeyboardModifiers keys = {}) {
+    QPoint pointer = field.mapToGlobal(QPoint(10, 5));
+    QCursor::setPos(field.screen(), pointer);
+    const auto send = [&](QEvent::Type type, QPoint at, Qt::MouseButton button, Qt::MouseButtons held) {
+        QMouseEvent event(type, field.mapFromGlobal(QPointF(at)), QPointF(at), button, held, keys);
         QApplication::sendEvent(&field, &event);
     };
-    send(QEvent::MouseButtonPress, from, Qt::LeftButton, Qt::LeftButton);
-    for (int step = 1; step <= 5; ++step) send(QEvent::MouseMove, from + QPointF(pixels * step / 5.0, 0.0), Qt::NoButton, Qt::LeftButton);
-    send(QEvent::MouseButtonRelease, from + QPointF(pixels, 0.0), Qt::LeftButton, Qt::NoButton);
+    send(QEvent::MouseButtonPress, pointer, Qt::LeftButton, Qt::LeftButton);
+    for (const double step : steps) {
+        const QPoint to = pointer + QPoint(static_cast<int>(std::lround(step)), 0);
+        send(QEvent::MouseMove, to, Qt::NoButton, Qt::LeftButton);
+        pointer = field.cursor().shape() == Qt::BlankCursor ? QCursor::pos() : to;
+    }
+    send(QEvent::MouseButtonRelease, pointer, Qt::LeftButton, Qt::NoButton);
+}
+
+void dragField(QWidget& field, double pixels) {
+    const std::array<double, 5> steps{pixels / 5.0, pixels / 5.0, pixels / 5.0, pixels / 5.0, pixels / 5.0};
+    pullField(field, steps);
 }
 
 } // namespace
+
+// #5
+TEST_CASE("a number dragged has no edge of the screen: the pointer is hidden and held still while the number moves, shows again where it was pressed, and it is one undo step", "[qt]")
+{
+    Table w;
+    ValueField& field = *w.window.parameters()->field(w.widthParameter);
+    const auto width = [&] { return *asNumber(w.doc().get(w.widthParameter).value); };
+    const double was = width();
+    dragField(field, 200.0);
+    const double perPixel = (width() - was) / 200.0;
+    REQUIRE(perPixel > 0.0);
+    w.window.shelf()->undo()->trigger();
+    REQUIRE(width() == was);
+
+    // Further than every screen together is wide, in steps of 100 pixels.
+    const QPoint pressed = field.mapToGlobal(QPoint(10, 5));
+    const auto send = [&](QEvent::Type type, QPoint at, Qt::MouseButton button, Qt::MouseButtons held) {
+        QMouseEvent event(type, field.mapFromGlobal(QPointF(at)), QPointF(at), button, held, Qt::NoModifier);
+        QApplication::sendEvent(&field, &event);
+    };
+    QCursor::setPos(field.screen(), pressed);
+    send(QEvent::MouseButtonPress, pressed, Qt::LeftButton, Qt::LeftButton);
+    send(QEvent::MouseMove, pressed + QPoint(100, 0), Qt::NoButton, Qt::LeftButton);
+    const QPoint held = QCursor::pos();
+    EXPECT((field.cursor().shape() == Qt::BlankCursor && held == pressed + QPoint(100, 0)), "once the number moves the pointer is hidden, held where it is");
+    const int screens = field.screen()->virtualGeometry().width();
+    int way = 100;
+    while (way <= screens + 1000) {
+        send(QEvent::MouseMove, QCursor::pos() + QPoint(100, 0), Qt::NoButton, Qt::LeftButton);
+        way += 100;
+    }
+    EXPECT((QCursor::pos() == held), "after each move the pointer is put back where it is held");
+    send(QEvent::MouseButtonRelease, QCursor::pos(), Qt::LeftButton, Qt::NoButton);
+    EXPECT((std::abs(width() - was - way * perPixel) <= perPixel * 2.0), "the number followed the whole way, further than the screens are wide");
+    EXPECT((field.cursor().shape() != Qt::BlankCursor && QCursor::pos() == held), "let go, the pointer shows again where it was held");
+    w.window.shelf()->undo()->trigger();
+    EXPECT((width() == was), "and one undo takes all of it back");
+}
 
 TEST_CASE("a change on the table, in a dock or in 3D, and undo, pause the cloth, and the help line says how to go on (#137)", "[qt]")
 {
@@ -5297,17 +5353,9 @@ TEST_CASE("the length in the bar is typed or dragged sideways, as in the Attribu
 
     // A press on the number and a pull sideways, as a hand does it: the number follows, and is shown at once.
     const auto pull = [&](int pixels, Qt::KeyboardModifiers keys = {}) {
-        const QPointF from = QPointF(field->width() / 2.0, field->height() / 2.0);
-        QMouseEvent press(QEvent::MouseButtonPress, from, field->mapToGlobal(from), Qt::LeftButton, Qt::LeftButton, keys);
-        QApplication::sendEvent(field, &press);
-        for (int i = 1; i <= 5; ++i) {
-            const QPointF at = from + QPointF(pixels * i / 5.0, 0);
-            QMouseEvent move(QEvent::MouseMove, at, field->mapToGlobal(at), Qt::NoButton, Qt::LeftButton, keys);
-            QApplication::sendEvent(field, &move);
-        }
-        const QPointF to = from + QPointF(pixels, 0);
-        QMouseEvent release(QEvent::MouseButtonRelease, to, field->mapToGlobal(to), Qt::LeftButton, Qt::NoButton, keys);
-        QApplication::sendEvent(field, &release);
+        const double fifth = pixels / 5.0;
+        const std::array<double, 5> steps{fifth, fifth, fifth, fifth, fifth};
+        pullField(*field, steps, keys);
     };
     pull(40);
     EXPECT_NEAR((bottom()), (34.0), "pulling right makes it more: a tenth of a centimetre a pixel");
@@ -5447,7 +5495,10 @@ TEST_CASE("the status bar's help line gives way to the frame times, and both to 
         EXPECT((pointer->width() >= pointer->sizeHint().width()), "the pointer's place is shown whole");
     };
     at(2400);  // as wide as the owner's window
-    EXPECT((times->width() >= times->sizeHint().width()), "with room, the frame times are shown whole");
+    EXPECT((times->width() >= times->sizeHint().width() && help->fontMetrics().horizontalAdvance(help->text()) <= help->width()), "with room, the frame times and the hint are shown whole");
+    // Room for the frame times, the pointer's place and half the hint, whatever the fonts' widths.
+    at(times->sizeHint().width() + pointer->sizeHint().width() + help->fontMetrics().horizontalAdvance(help->text()) / 2 + 100);
+    EXPECT((times->width() >= times->sizeHint().width()), "with less room, the frame times are still whole");
     EXPECT((help->fontMetrics().horizontalAdvance(help->text()) > help->width()), "and the Select tool's hint is what is cut");
     at(1100);
     EXPECT((times->toolTip() == times->text() && help->toolTip() == help->text()), "what is cut is whole in its tooltip");
@@ -8256,6 +8307,10 @@ TEST_CASE("a number pulled on a card stops at its limits, and a count of pleats 
     dragField(*card.holdField(), -2000.0);
     settle(w);
     EXPECT((card.holdField()->text() == QString::fromStdString(formatValue(0.0, Unit::Fraction))), "and its hold at nothing");
+    const std::array<double, 2> pastAndBack{-2000.0, 40.0};
+    pullField(*card.holdField(), pastAndBack);
+    settle(w);
+    EXPECT((card.holdField()->text() != QString::fromStdString(formatValue(0.0, Unit::Fraction))), "pulled far past nothing and back a little, the hold comes up at once: the way past the limit does not count");
 
     const QString before = card.countField()->text();
     dragField(*card.countField(), 30.0);  // a pleat and a half, at a twentieth of a pleat a pixel
@@ -8624,6 +8679,46 @@ TEST_CASE("a click in another number of a dart's card selects the number for typ
     clickOn(card.removeButton());
     settle(w);
     EXPECT((!card.isVisible() && w.doc().operations(back).size() == 1 && w.doc().seams().empty() && w.window.session().editor().shapes().ok()), "and of a dart that was kept, opened again by a double-click on its tip");
+}
+
+TEST_CASE("a number on a card is pulled by a press and a move, with no text cursor; a click without a move is for typing; a pull stops where the card would have a problem", "[qt]") {
+    Window w;
+    Document doc;
+    const PanelId back = doc.add(Panel{.name = "back"});
+    doc.add(back, Rect{.width = 40_cm, .height = 50_cm});
+    w.window.open(std::move(doc), "shirt");
+    w.window.tick();
+    TableView* table = w.window.table();
+    DartCard& card = *table->dartCard();
+    w.window.shelf()->action(Tool::Dart)->trigger();
+    click(table, table->toScreen({10.0, 0.0}));
+    settle(w);
+    REQUIRE(card.isVisible());
+    ValueField& depth = *card.depthField();
+    const auto dart = [&] { return w.doc().get(OpRef<Dart>(w.doc().operations(back).back())); };
+    clickOn(card.widthField());
+    REQUIRE(!depth.hasFocus());
+
+    const double before = *asNumber(dart().depth);
+    dragField(depth, 30.0);
+    settle(w);
+    EXPECT((*asNumber(dart().depth) > before), "a press and a move sideways pulls the number");
+    EXPECT((!depth.hasFocus() && depth.selectedText().isEmpty()), "and does not start typing in it: no text cursor, nothing selected");
+
+    clickOn(&depth);
+    EXPECT((depth.hasFocus() && !depth.selectedText().isEmpty()), "a click without a move is for typing: it selects the number");
+    clickOn(card.widthField());
+
+    // 40 cm wide, the dart cannot be 200 cm deep: the pull stops where the panel still takes it.
+    dragField(depth, 3000.0);
+    settle(w);
+    const double stopped = *asNumber(dart().depth);
+    EXPECT((stopped < 50.0 && card.problem().isEmpty() && depth.text() == QString::fromStdString(formatValue(stopped, Unit::Length))),
+           "pulled far beyond what the panel takes, the number stops at the last value taken, with no problem left");
+    const std::array<double, 2> pastAndBack{3000.0, -20.0};
+    pullField(depth, pastAndBack);
+    settle(w);
+    EXPECT((*asNumber(dart().depth) < stopped), "pulled past it and back a little, it comes down at once");
 }
 
 TEST_CASE("a card on the table never covers what it sets: a dart into each edge of a panel, one inside near each, a point on each, and a crease on a line near each, in wide and narrower windows", "[qt]") {
@@ -9015,8 +9110,8 @@ TEST_CASE("the Point tool adds one Point layer with no card; a double-click on t
     doubleClick({6.0, 44.8});
     REQUIRE(card.what().has_value());
     EXPECT((card.isVisible() && card.measureButton(Measured::FromEnd)->isChecked() && card.placeField()->text() == "6 cm"), "a double-click on the point opens its card, with its place");
-    EXPECT((card.measureButton(Measured::FromEnd)->text() == "cm →" && card.measureButton(Measured::FromStart)->text() == "cm ←"),
-           "each arrow says which way its distance runs on the screen: from the left corner to the right, and from the right one to the left");
+    EXPECT((card.measureButton(Measured::FromEnd)->text() == "cm →" && card.measureButton(Measured::FromStart)->text() == "← cm"),
+           "each arrow says which way its distance runs on the screen, on the side it points to: from the left corner to the right, and from the right one to the left");
     // The table marks the point and draws its distance, in the colour of formulas, inside the panel.
     const auto marked = [&] {
         const QImage picture = table->grab().toImage();
@@ -9041,6 +9136,8 @@ TEST_CASE("the Point tool adds one Point layer with no card; a double-click on t
     const QPoint opened = card.pos();
     card.placeField()->setText("8.3");
     EXPECT_NEAR(where().x, 8.3, "the point moves as its place is typed: 8.3 cm from the centre front");
+    const auto otherMeasure = [&] { return card.findChild<QLabel*>("pointOtherMeasure")->text(); };
+    EXPECT((otherMeasure() == QString::fromStdString("= " + formatValue(8.3 / 21.0, Unit::Fraction))), "beside the cm, the share of the edge they come to");
     card.moveYField()->setText("-3 cm");
     card.moveXField()->setText("4 cm");
     table->grab();
@@ -9049,6 +9146,8 @@ TEST_CASE("the Point tool adds one Point layer with no card; a double-click on t
     card.moveXField()->setText("0 cm");
     card.measureButton(Measured::Share)->click();
     EXPECT((w.doc().get(point()).measured == Measured::Share && std::abs(where().x - 8.3) < 1e-9), "as a share, the point stays where it is");
+    INFO("beside the share: " << otherMeasure().toStdString());
+    EXPECT((otherMeasure().startsWith("= 12.7") && otherMeasure().endsWith("cm")), "and beside the share, the cm it comes to from the edge's start, as the share shown rounds it");
     EXPECT((card.placeField()->text().contains("%") && card.measureButton(Measured::Share)->isChecked()), "and the card shows its share");
     // 12.7 of 21 cm from the start is 60.5 %; a pull of 40 px is 4 % more, 0.84 cm further from the start.
     dragField(*card.placeField(), 40.0);
@@ -9276,9 +9375,10 @@ TEST_CASE("the table draws a pleat's two folds: the one that shows, and the inne
     const int fold = marked(lines.fold, lines.inner), inner = marked(lines.inner, lines.laidOn);
     EXPECT((fold > 15), "the fold that shows is drawn down the pleat");
     EXPECT((inner > 15), "and so is the inner fold, in the middle of the cloth the pleat hides");
-    // Halfway down, in the middle of each half of the hidden cloth and on the face beside the fold.
+    // A third of the way down, clear of the words written halfway, in the middle of each half of the hidden
+    // cloth and on the face beside the fold.
     const auto lightAt = [&](Vec2 own) { return qGray(pixelAt(table, table->toScreen(own + at)).rgb()); };
-    const Vec2 down = (lines.fold[2] - lines.fold[0]) * 0.47;
+    const Vec2 down = (lines.fold[2] - lines.fold[0]) * 0.3;
     const int goesBack = lightAt((lines.fold[0] + lines.inner[0]) * 0.5 + down), comesForward = lightAt((lines.inner[0] + lines.laidOn[0]) * 0.5 + down);
     const int face = lightAt(lines.fold[0] + (lines.fold[0] - lines.inner[0]) * 0.5 + down);
     EXPECT((goesBack < comesForward && comesForward < face), "the cloth that goes back under the face is darkest, the cloth that comes forward again less dark, the face lightest");
@@ -9540,6 +9640,59 @@ TEST_CASE("a switched-off button looks switched off", "[qt]")
             EXPECT((ink(action->icon(), QIcon::Disabled) < 0.5 * ink(action->icon(), QIcon::Normal)), "faint when it cannot be clicked");
         }
     EXPECT((looked > 20), "every button of the bars was looked at");
+}
+
+TEST_CASE("every card on the table is wide enough for its words, and no wider: no button or label is squeezed, no number stretched", "[qt]")
+{
+    Window w;
+    // The words a widget shows that do not fit in it: a label cut short, or a button whose word is elided.
+    const auto squeezed = [](QWidget& card) {
+        card.show();
+        card.adjustSize();
+        QCoreApplication::processEvents();
+        std::vector<std::string> cut;
+        for (QWidget* part : card.findChildren<QWidget*>()) {
+            if (!part->isVisibleTo(&card) || (!qobject_cast<QLabel*>(part) && !qobject_cast<QAbstractButton*>(part))) continue;
+            if (const auto* label = qobject_cast<QLabel*>(part); label && label->wordWrap()) continue;
+            if (part->width() < part->sizeHint().width()) cut.push_back(part->objectName().toStdString() + " " + part->property("text").toString().toStdString());
+        }
+        // And no number takes more room than a number needs.
+        for (ValueField* field : card.findChildren<ValueField*>())
+            if (field->isVisibleTo(&card) && field->width() > field->sizeHint().width() * 3 / 2) cut.push_back(field->objectName().toStdString() + " is too wide");
+        card.hide();
+        return cut;
+    };
+    PleatsCard pleats(w.window.table());
+    DartCard dart(w.window.table());
+    CreaseCard crease(w.window.table());
+    LengthCard length(w.window.table());
+    PointCard point(w.window.table());
+    NameCard name(w.window.table());
+    for (QWidget* card : std::initializer_list<QWidget*>{&pleats, &dart, &crease, &length, &point, &name}) {
+        std::string said = card->objectName().toStdString() + ":";
+        for (const std::string& part : squeezed(*card)) said += " [" + part + "]";
+        INFO(said);
+        EXPECT((said.find('[') == std::string::npos), "nothing on the card is squeezed");
+    }
+}
+
+TEST_CASE("Formulas to numbers is drawn as f(x) turned into a number, not as the lock of a base shape", "[qt]")
+{
+    Table w;
+    w.window.select(w.panel("plain"));
+    settle(w);
+    // Where a picture is drawn, whatever its colour.
+    const auto shape = [](const QIcon& which) {
+        QImage picture = which.pixmap(QSize(32, 32)).toImage().convertToFormat(QImage::Format_ARGB32);
+        for (int y = 0; y < picture.height(); ++y)
+            for (int x = 0; x < picture.width(); ++x) picture.setPixel(x, y, qAlpha(picture.pixel(x, y)) > 96 ? 0xffffffff : 0);
+        return picture;
+    };
+    QToolButton* lock = nullptr;
+    for (QToolButton* button : w.window.findChildren<QToolButton*>())
+        if (button->toolTip() == "The base shape") lock = button;
+    REQUIRE(lock != nullptr);
+    EXPECT((shape(w.window.shelf()->bake()->icon()) != shape(lock->icon())), "the shelf's Formulas to numbers is not drawn as the base shape's lock");
 }
 
 TEST_CASE("the buttons of every card on the table look alike", "[qt]")
