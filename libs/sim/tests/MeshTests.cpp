@@ -315,7 +315,7 @@ TEST_CASE("a dart inside a panel is a hole in its mesh, with particles along its
         Document doc;
         const PanelId back = doc.add(Panel{.name = "back"});
         const OpRef<Rect> rect = doc.add(back, Rect{.width = 40_cm, .height = 30_cm});
-        const OpRef<Dart> dart = doc.add(back, Dart{.at = {rect.bottom(), 20_cm}, .width = 4_cm, .depth = 12_cm, .fromEdge = 14_cm, .tail = 10_cm});
+        const OpRef<Dart> dart = doc.add(back, Dart{.at = {rect.bottom(), 20_cm}, .width = 4_cm, .height = 22_cm, .depth = 1_cm, .fromEdge = 14_cm, .tail = -1_cm});
         doc.add(Seam{.a = {SeamStretch::whole({back, dart.firstTailLeg()}), SeamStretch::whole({back, dart.firstLeg()})},
                      .b = {SeamStretch::whole({back, dart.secondTailLeg()}, false), SeamStretch::whole({back, dart.secondLeg()}, false)}});
         if (creased) {

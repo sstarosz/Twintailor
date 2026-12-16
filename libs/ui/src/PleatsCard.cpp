@@ -67,8 +67,7 @@ PleatsCard::PleatsCard(QWidget* parent) : QFrame(parent) {
         });
         inside->addWidget(field, 1);
         inside->addWidget(new QLabel(word, frame));
-        frame->setMinimumWidth(100);
-        row->addWidget(frame, 1);
+        row->addWidget(frame);
         return field;
     };
     count_ = number(bar, Unit::None, "pleats", "pleatsCount", "How many pleats, spread evenly along the edge.\nPress on the number and pull sideways to change it.");
@@ -77,6 +76,12 @@ PleatsCard::PleatsCard(QWidget* parent) : QFrame(parent) {
                     "Press on the number and pull sideways to change it. Shift: faster · Alt: finer");
     count_->setDragStep(0.05);
 
+    // Which way they are laid, on a row of its own: with the numbers the card would be too wide.
+    auto* laid = new QHBoxLayout;
+    laid->setSpacing(6);
+    auto* laidCaption = new QLabel("Laid", this);
+    laidCaption->setObjectName("pleatsLaidCaption");
+    laid->addWidget(laidCaption);
     auto* group = new QButtonGroup(this);
     const auto kind = [&](Pleats::Kind which, const char* name, const char* tip) {
         auto* button = new QToolButton(this);
@@ -90,7 +95,7 @@ PleatsCard::PleatsCard(QWidget* parent) : QFrame(parent) {
             count_->setFocus();
         });
         kinds_[static_cast<std::size_t>(which)] = button;
-        bar->addWidget(button);
+        laid->addWidget(button);
     };
     kind(Pleats::Kind::TowardsStart, "pleatsTowardsStart", "Knife pleats, all laid this way");
     kind(Pleats::Kind::TowardsEnd, "pleatsTowardsEnd", "Knife pleats, all laid this way");
@@ -109,9 +114,12 @@ PleatsCard::PleatsCard(QWidget* parent) : QFrame(parent) {
     cancel_->setText("✕");
     cancel_->setToolTip("Take the pleats back · Esc");
     cancel_->setFocusPolicy(Qt::ClickFocus);
+    bar->addStretch(1);
     bar->addWidget(apply_);
     bar->addWidget(cancel_);
     column->addLayout(bar);
+    laid->addStretch(1);
+    column->addLayout(laid);
     auto* hips = new QHBoxLayout;
     hips->setSpacing(6);
     auto* hipCaption = new QLabel("Hip line", this);
@@ -123,6 +131,7 @@ PleatsCard::PleatsCard(QWidget* parent) : QFrame(parent) {
                       "How far down from the pleated edge the hip line is.\n0 cm: no hip line, and the pleats open towards the other side.");
     hipWidth_ = number(hips, Unit::Length, "wide folded", "pleatsHipWidth",
                        "How wide the panel is at the hip line with its pleats folded: for a skirt of two panels, half the hips.");
+    hips->addStretch(1);
     column->addLayout(hips);
     auto* stitches = new QHBoxLayout;
     stitches->setSpacing(6);
@@ -148,8 +157,10 @@ PleatsCard::PleatsCard(QWidget* parent) : QFrame(parent) {
                    "How firmly each fold keeps its angle.\n100 %: against the cloth's weight and the body. 0 %: not at all.");
     opens_ = number(folds, Unit::Angle, "opens", "pleatsOpens",
                     "How much less each fold is turned at the other side than at the pleated edge, evenly between.\n60: pressed at the waist and opening towards the hem.");
+    folds->addStretch(1);
     column->addLayout(folds);
     problem_ = new QLabel(this);
+    problem_->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);  // a problem wraps; it does not widen the card
     problem_->setObjectName("pleatsProblem");
     problem_->setAlignment(Qt::AlignHCenter);
     problem_->setWordWrap(true);
@@ -182,7 +193,6 @@ PleatsCard::PleatsCard(QWidget* parent) : QFrame(parent) {
     });
     connect(apply_, &QToolButton::clicked, this, &PleatsCard::keep);
     connect(cancel_, &QToolButton::clicked, this, &PleatsCard::cancel);
-    setFixedWidth(470);
     hide();
 }
 

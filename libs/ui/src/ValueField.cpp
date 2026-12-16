@@ -70,6 +70,18 @@ ValueField::ValueField(Unit unit, QWidget* parent) : QLineEdit(parent), unit_(un
     });
 }
 
+QSize ValueField::sizeHint() const {
+    // As QLineEdit works out its own hint, with room for a number in place of its 17 'x'.
+    ensurePolished();
+    const QMargins text = textMargins(), contents = contentsMargins();
+    const int room = fontMetrics().horizontalAdvance(QStringLiteral("-000.0 cm")) + 4 + text.left() + text.right() + contents.left() + contents.right();
+    QStyleOptionFrame option;
+    initStyleOption(&option);
+    QSize hint = QLineEdit::sizeHint();
+    hint.setWidth(style()->sizeFromContents(QStyle::CT_LineEdit, &option, QSize(room, hint.height()), this).width());
+    return hint;
+}
+
 void ValueField::show(const Expr& value, const Document& doc, const Result& shapes) {
     if (hasFocus() && isModified()) return;  // the user is typing
     const std::optional<double> number = asNumber(value);

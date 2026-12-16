@@ -2129,6 +2129,7 @@ void TableView::paintPointMeasure(QPainter& p) const {
         p.setPen(QPen(theme::formula, 1.5));
         p.drawLine(a, b);
         p.drawLine(from + in * 6.0, from + in * 18.0);  // where it is measured from
+        p.drawLine(place + in * 6.0, place + in * 18.0);  // and where it ends, as clearly
         p.drawLine(b, b - way * 8.0 + in * 4.0);        // and the arrow's head at the point's place
         p.drawLine(b, b - way * 8.0 - in * 4.0);
         const QRectF words = QRectF(p.fontMetrics().boundingRect(pointMeasure_->label)).adjusted(-4, -2, 4, 2);
@@ -2210,7 +2211,7 @@ void TableView::paintDarts(QPainter& p) const {
                 p.drawLine(toScreen(*dart.foot), middle);
             }
             if (&d != selected) continue;
-            // How wide and how deep.
+            // How wide and how high.
             const QPointF down = tip - middle;
             const double deep = std::hypot(down.x(), down.y());
             if (deep < 24.0) continue;  // too small on the screen to write on
@@ -2233,15 +2234,14 @@ void TableView::paintDarts(QPainter& p) const {
                 words(QString::fromStdString(formatValue(length(dart.end - dart.start), Unit::Length)), middle);
                 continue;
             }
-            words(depth, tip + in * 14.0);
-            const QPointF past = tip + in * 36.0;  // its lean, past its depth
-            // Inside the panel: how wide beside its widest place, how long the tail beyond it, how far in the
-            // widest place is from the edge, on the line from the foot, and how many degrees it leans, if it does.
+            // Inside the panel: how high from the tail to the tip, by the tip.
+            words(QString::fromStdString(formatValue(length(dart.tip - *dart.tail), Unit::Length)), tip + in * 14.0);
+            const QPointF past = tip + in * 36.0;  // its lean, past its height
+            // How wide beside its widest place, how far in the widest place is from the edge, on the line from
+            // the foot, and how many degrees it leans, if it does.
             const QPointF across = (end - start) / std::max(1e-6, std::hypot((end - start).x(), (end - start).y()));
             const QString wide = QString::fromStdString(formatValue(length(dart.end - dart.start), Unit::Length));
             words(wide, end + across * (p.fontMetrics().horizontalAdvance(wide) / 2.0 + 10.0));
-            const QPointF tail = toScreen(*dart.tail);
-            words(QString::fromStdString(formatValue(length(*dart.tail - widest), Unit::Length)), tail + across * 24.0);
             const Vec2 inward = normalized(widest - *dart.foot), onward{inward.y, -inward.x};
             // On the part of that line the dart leaves clear.
             const double clear = std::max(0.0, dot(*dart.tail - *dart.foot, inward));

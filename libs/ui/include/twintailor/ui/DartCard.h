@@ -1,6 +1,7 @@
 #pragma once
 // The card that opens on the table by a dart the Dart tool has just put in an edge, or one whose
-// corner is double-clicked: how wide it is at the edge and how deep, each a number with its unit, and
+// corner is double-clicked: how wide it is at the edge and how high, each a number with its unit, how
+// much further its tip goes than the height puts it (and its tail, inside the panel), and
 // whether its legs are straight, concave or convex, with how far a curved leg bows. Enter or apply
 // keeps it; Escape or cancel takes the changes back, and a click elsewhere keeps it. A number
 // that cannot be used is said on a line under it, and Enter waits until there is none.
@@ -14,7 +15,7 @@
 //   connect(card, &DartCard::legsChosen, [&](Dart::Legs legs) { ...; card->showLegs(legs); });
 //   connect(card, &DartCard::kept, [&] { ... });
 //   connect(card, &DartCard::cancelled, [&] { ... });
-//   card->open(what, {.width = "2 cm", .depth = "10 cm", .bow = "0.3 cm", .legs = Dart::Legs::Straight});
+//   card->open(what, {.width = "2 cm", .height = "10 cm", .depth = "0 cm", .bow = "0.3 cm", .legs = Dart::Legs::Straight});
 
 #include <QFrame>
 #include <array>
@@ -37,10 +38,11 @@ public:
     // What the card shows: the dart's numbers as text, and its kind of legs.
     struct Shown {
         QString width;
+        QString height;
         QString depth;
         QString bow;
         Dart::Legs legs{};
-        // Of a dart inside the panel: how far in from its edge it is, how long its tail, and its lean. Not set for a
+        // Of a dart inside the panel: how far in from its edge it is, how much further its tail goes, and its lean. Not set for a
         // dart into an edge, which has neither: the card leaves their fields out.
         std::optional<QString> fromEdge{};
         std::optional<QString> tail{};
@@ -66,6 +68,7 @@ public:
     // The dart being set, while the card is open.
     const std::optional<session::Outcome::DartField>& what() const { return what_; }
     ValueField* widthField() const { return width_; }
+    ValueField* heightField() const { return height_; }
     ValueField* depthField() const { return depth_; }
     ValueField* bowField() const { return bow_; }
     ValueField* fromEdgeField() const { return fromEdge_; }
@@ -89,9 +92,10 @@ protected:
 private:
     std::optional<session::Outcome::DartField> what_;
     ValueField* width_ = nullptr;
+    ValueField* height_ = nullptr;
     ValueField* depth_ = nullptr;
     ValueField* bow_ = nullptr;
-    QWidget* inside_ = nullptr;  // the row of a dart inside the panel
+    QWidget* inside_ = nullptr;  // the row of a dart inside the panel, and its tail beside the tip's depth
     ValueField* fromEdge_ = nullptr;
     ValueField* tail_ = nullptr;
     ValueField* lean_ = nullptr;
