@@ -727,6 +727,8 @@ BodyShape shapeOf(const std::shared_ptr<const BodySurface>& body) {
 
 } // namespace
 
+namespace {
+
 // A panel's cloth coloured by what the steps watch: one surface for each colour of `heat`, with the
 // triangles whose hottest particle falls in it. A point of a layer shows particle k % particles(); one between
 // two particles, the hotter of them.
@@ -753,6 +755,8 @@ void addWatched(Scene& scene, const Surface& surface, const std::vector<float>& 
         scene.surfaces.push_back(std::move(coloured));
     }
 }
+
+} // namespace
 
 Scene sceneOf(const session::Session& session, const SceneOptions& options, BodyShape* body) {
     Scene scene;
