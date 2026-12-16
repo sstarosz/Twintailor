@@ -292,6 +292,34 @@ TEST_CASE("the Attribute Editor opens without a horizontal scroll bar, in it or 
     EXPECT((!scrolls(&editor)), "nor does it with nothing selected");
 }
 
+// #36
+TEST_CASE("the Attribute Editor has no horizontal scroll bar with every section open, for every panel of every sample", "[qt]")
+{
+    Window w;
+    AttributeEditor& editor = *w.window.attributes();
+    const auto scrolls = [&](QScrollArea* area) {
+        return area->horizontalScrollBar()->isVisible() || area->widget()->minimumSizeHint().width() > area->viewport()->width();
+    };
+    QScrollArea* layers = editor.findChild<QScrollArea*>("layerScroll");
+    REQUIRE(layers != nullptr);
+    for (std::size_t i = 0; i < session::samples().size(); ++i) {
+        w.window.openSample(i);
+        w.window.tick();
+        for (const PanelId panel : w.doc().panels()) {
+            w.window.select(panel);
+            w.window.tick();
+            for (QPushButton* header : editor.findChildren<QPushButton*>("sectionHeader"))
+                if (!header->isChecked()) header->click();
+            // Opened sections are laid out, then the scroll area fits what they hold: two rounds of events.
+            QApplication::processEvents();
+            QApplication::processEvents();
+            const std::string which = std::string(session::samples()[i].name) + ", " + w.doc().get(panel).name;
+            EXPECT((!scrolls(&editor)), "the editor fits its width with every section open: " + which);
+            EXPECT((!scrolls(layers)), "and so does its list of layers: " + which);
+        }
+    }
+}
+
 TEST_CASE("Space starts and stops the simulation, from the 3D view as well; it keeps its state until Reset", "[qt]")
 {
     Window w;
