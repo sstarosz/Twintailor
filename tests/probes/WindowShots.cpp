@@ -1,0 +1,195 @@
+// Pictures of the window, made without a screen: each card on the table, as
+// it opens and after one of its numbers is pulled far, saved as PNG files to
+// look at a change of the window by eye. It checks nothing; one short run is a
+// test that the program still works.
+//
+//   twintailor_window_shots <folder>
+//
+// It runs the real window on Qt's off-screen platform with the system's fonts,
+// so nothing shows on the screen, and the mouse is moved only inside the
+// program.
+
+#include <QApplication>
+#include <QCursor>
+#include <QDir>
+#include <QMouseEvent>
+#include <QScreen>
+#include <array>
+#include <cmath>
+#include <cstdio>
+#include <exception>
+#include <functional>
+#include <span>
+#include <string>
+
+#include "twintailor/core/Document.h"
+#include "twintailor/core/Operations.h"
+#include "twintailor/session/Tools.h"
+#include "twintailor/ui/Application.h"
+#include "twintailor/ui/CreaseCard.h"
+#include "twintailor/ui/DartCard.h"
+#include "twintailor/ui/LengthCard.h"
+#include "twintailor/ui/MainWindow.h"
+#include "twintailor/ui/PleatsCard.h"
+#include "twintailor/ui/PointCard.h"
+#include "twintailor/ui/Shelf.h"
+#include "twintailor/ui/TableView.h"
+#include "twintailor/ui/Theme.h"
+#include "twintailor/ui/ValueField.h"
+
+using namespace twintailor;
+using namespace twintailor::ui;
+
+namespace {
+
+void send(QWidget* widget, QEvent::Type type, QPointF at, Qt::MouseButton button, Qt::MouseButtons held) {
+    QMouseEvent event(type, at, widget->mapToGlobal(at), button, held, Qt::NoModifier);
+    QApplication::sendEvent(widget, &event);
+}
+
+void click(QWidget* widget, QPointF at) {
+    send(widget, QEvent::MouseButtonPress, at, Qt::LeftButton, Qt::LeftButton);
+    send(widget, QEvent::MouseButtonRelease, at, Qt::LeftButton, Qt::NoButton);
+}
+
+void doubleClick(QWidget* widget, QPointF at) {
+    click(widget, at);
+    send(widget, QEvent::MouseButtonDblClick, at, Qt::LeftButton, Qt::LeftButton);
+    send(widget, QEvent::MouseButtonRelease, at, Qt::LeftButton, Qt::NoButton);
+}
+
+// The mouse moved sideways in steps while its button is held on a field: the
+// pointer goes with it, unless the field hides it and holds it still.
+void pull(QWidget& field, double pixels) {
+    QPoint pointer = field.mapToGlobal(QPoint(10, field.height() / 2));
+    QCursor::setPos(field.screen(), pointer);
+    const auto at = [&](QEvent::Type type, QPoint global, Qt::MouseButton button, Qt::MouseButtons held) {
+        QMouseEvent event(type, field.mapFromGlobal(QPointF(global)), QPointF(global), button, held, Qt::NoModifier);
+        QApplication::sendEvent(&field, &event);
+    };
+    at(QEvent::MouseButtonPress, pointer, Qt::LeftButton, Qt::LeftButton);
+    for (int step = 0; step < 20; ++step) {
+        const QPoint to = pointer + QPoint(static_cast<int>(std::lround(pixels / 20.0)), 0);
+        at(QEvent::MouseMove, to, Qt::NoButton, Qt::LeftButton);
+        pointer = field.cursor().shape() == Qt::BlankCursor ? QCursor::pos() : to;
+    }
+    at(QEvent::MouseButtonRelease, pointer, Qt::LeftButton, Qt::NoButton);
+}
+
+struct Shots {
+    MainWindow& window;
+    QDir folder;
+    int saved = 0;
+
+    void settle() {
+        window.tick();
+        for (int i = 0; i < 5; ++i) QApplication::processEvents();
+    }
+    void save(const QString& name) {
+        settle();
+        const QString file = folder.filePath(name + ".png");
+        if (window.grab().save(file)) ++saved;
+        std::printf("%s\n", file.toLocal8Bit().constData());
+        std::fflush(stdout);
+    }
+    // A panel of its own, its document opened in the window.
+    PanelId open(const std::function<void(Document&, PanelId)>& made) {
+        Document doc;
+        const PanelId panel = doc.add(Panel{.name = "front"});
+        made(doc, panel);
+        window.open(std::move(doc), "shots");
+        settle();
+        return panel;
+    }
+    void choose(Tool tool) {
+        window.shelf()->action(tool)->trigger();
+        settle();
+    }
+    // One case: what goes wrong in it is said, and the next goes on.
+    void scene(const char* name, const std::function<void()>& made) {
+        try {
+            made();
+        } catch (const std::exception& error) {
+            std::fprintf(stderr, "The %s could not be shown: %s\n", name, error.what());
+        }
+    }
+    // The card as it opened, then with its first number pulled far to the right.
+    void card(QWidget& card, const QString& name) {
+        save(name);
+            if (ValueField* first = card.findChild<ValueField*>()) {
+            pull(*first, 3000.0);
+            save(name + "-pulled-far");
+        }
+    }
+};
+
+} // namespace
+
+int main(int argc, char** argv) {
+    if (argc < 2) {
+        std::fprintf(stderr, "Give the folder to save the pictures in: twintailor_window_shots <folder>\n");
+        return 2;
+    }
+    if (!qEnvironmentVariableIsSet("QT_QPA_PLATFORM")) qputenv("QT_QPA_PLATFORM", "offscreen");
+    // The off-screen platform has no fonts of its own: without the system's, every letter is a box.
+    if (!qEnvironmentVariableIsSet("QT_QPA_FONTDIR")) qputenv("QT_QPA_FONTDIR", "C:/Windows/Fonts");
+    Application app(argc, argv);
+    theme::apply(app);
+    const QString where = QString::fromLocal8Bit(argv[1]);
+    if (!QDir().mkpath(where)) {
+        std::fprintf(stderr, "The folder %s cannot be made: give another.\n", argv[1]);
+        return 1;
+    }
+    MainWindow window{session::Threading::OneStepPerAdvance};
+    window.resize(1900, 1000);
+    window.show();
+    Shots shots{window, QDir(where)};
+    TableView& table = *window.table();
+
+    shots.scene("pleats", [&] {
+        shots.open([](Document& doc, PanelId panel) { doc.add(panel, Rect{.width = 33_cm, .height = 45_cm}); });
+        shots.choose(Tool::Pleats);
+        click(&table, table.toScreen({16.5, 45.0}));
+        shots.card(*table.pleatsCard(), "pleats");
+    });
+    shots.scene("dart on an edge", [&] {
+        shots.open([](Document& doc, PanelId panel) { doc.add(panel, Rect{.width = 40_cm, .height = 50_cm}); });
+        shots.choose(Tool::Dart);
+        click(&table, table.toScreen({10.0, 0.0}));
+        shots.card(*table.dartCard(), "dart-on-an-edge");
+    });
+    shots.scene("dart inside", [&] {
+        shots.open([](Document& doc, PanelId panel) { doc.add(panel, Rect{.width = 40_cm, .height = 50_cm}); });
+        window.select(window.session().document().panels().front());
+        shots.choose(Tool::Dart);
+        click(&table, table.toScreen({10.0, 20.0}));  // a click inside the panel puts a dart there, with a tail
+        shots.card(*table.dartCard(), "dart-inside");
+    });
+    shots.scene("crease", [&] {
+        shots.open([](Document& doc, PanelId panel) { doc.add(panel, Rect{.width = 30_cm, .height = 40_cm}); });
+        shots.choose(Tool::Line);
+        click(&table, table.toScreen({15.0, 0.0}));
+        click(&table, table.toScreen({15.0, 40.0}));
+        shots.choose(Tool::Crease);
+        click(&table, table.toScreen({15.0, 20.0}));
+        shots.card(*table.creaseCard(), "crease");
+    });
+    shots.scene("point", [&] {
+        shots.open([](Document& doc, PanelId panel) { doc.add(panel, Rect{.width = 30_cm, .height = 40_cm}); });
+        shots.choose(Tool::Point);
+        click(&table, table.toScreen({30.0, 20.0}));
+        shots.choose(Tool::Select);
+        doubleClick(&table, table.toScreen({30.0, 20.0}));  // a point opens its card on a double-click
+        shots.card(*table.pointCard(), "point");
+    });
+    shots.scene("length", [&] {
+        shots.open([](Document& doc, PanelId panel) { doc.add(panel, Rect{.width = 30_cm, .height = 40_cm}); });
+        shots.choose(Tool::Select);
+        window.select(window.session().document().panels().front());
+        doubleClick(&table, table.toScreen({15.0, 0.0}));
+        shots.card(*table.lengthCard(), "length");
+    });
+
+    std::printf("%d pictures saved.\n", shots.saved);
+    return shots.saved > 0 ? 0 : 1;
+}

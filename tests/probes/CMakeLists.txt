@@ -1,3 +1,30 @@
+# A program that makes pictures of the window without a screen: each card on
+# the table, to look at a change of the window by eye (WindowShots.cpp says how
+# to run it). Built when the window is.
+if(TARGET twintailor::ui)
+    find_package(Qt6 6.5 REQUIRED COMPONENTS Widgets)
+    add_executable(twintailor_window_shots WindowShots.cpp)
+    target_link_libraries(twintailor_window_shots PRIVATE twintailor::ui)
+    twintailor_warnings(twintailor_window_shots)
+    twintailor_avatars_beside(twintailor_window_shots)
+    # Qt's libraries next to it, so that it runs from the build folder as the program does.
+    if(WIN32 AND TARGET Qt6::windeployqt)
+        add_custom_command(TARGET twintailor_window_shots POST_BUILD
+            COMMAND Qt6::windeployqt --no-translations --no-compiler-runtime --no-opengl-sw $<TARGET_FILE:twintailor_window_shots>
+            COMMENT "Putting Qt's libraries next to twintailor_window_shots")
+    endif()
+    # The off-screen platform, which windeployqt leaves out: without it Qt stops before the window is made.
+    if(TARGET Qt6::QOffscreenIntegrationPlugin)
+        add_custom_command(TARGET twintailor_window_shots POST_BUILD
+            COMMAND ${CMAKE_COMMAND} -E make_directory "$<TARGET_FILE_DIR:twintailor_window_shots>/platforms"
+            COMMAND ${CMAKE_COMMAND} -E copy_if_different "$<TARGET_FILE:Qt6::QOffscreenIntegrationPlugin>" "$<TARGET_FILE_DIR:twintailor_window_shots>/platforms"
+            COMMENT "Putting Qt's off-screen platform next to twintailor_window_shots")
+    endif()
+    add_test(NAME "probes: the window shots program saves a picture of each card on the table"
+             COMMAND twintailor_window_shots ${CMAKE_CURRENT_BINARY_DIR}/window-shots-test)
+    set_tests_properties("probes: the window shots program saves a picture of each card on the table" PROPERTIES LABELS integration TIMEOUT 300)
+endif()
+
 # Programs that drape garments without a window and print how the cloth gets
 # on, to look at a change of the solver over many cases (ClothProbe.cpp says
 # how to run it). They check nothing; one short run is a test that the program
