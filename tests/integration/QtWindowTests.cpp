@@ -9036,6 +9036,22 @@ TEST_CASE("the Dart tool puts a diamond where the inside of the selected panel i
     w.window.select(back);
     settle(w);
     EXPECT((written() > plain + 60), "on the selected panel its width, its height and how far in it is are written by it");
+    {
+        // Between the tail and the widest place there is no number: what is drawn there in teal is the height's line.
+        const QPointF tail = table->toScreen(at(dart().tail())), widest = table->toScreen((at(dart().start()) + at(dart().end())) * 0.5);
+        const QImage picture = table->grab().toImage();
+        const double ratio = picture.devicePixelRatio();
+        int line = 0;
+        for (double t = 0.1; t < 0.4; t += 0.02) {
+            const QPointF on = tail + (widest - tail) * t;
+            for (int dx = -2; dx <= 2; ++dx) {
+                const QColor colour = picture.pixelColor(((on + QPointF(dx, 0.0)) * ratio).toPoint());
+                line += std::abs(colour.red() - theme::formula.red()) + std::abs(colour.green() - theme::formula.green()) + std::abs(colour.blue() - theme::formula.blue()) < 90 ? 1 : 0;
+            }
+        }
+        INFO("teal beside the height's line: " << line);
+        EXPECT((line >= 10), "its height is drawn as a measured line from the tail to the tip");
+    }
 
     drag(table, table->toScreen(at(dart().tail())), table->toScreen(at(dart().tail()) + Vec2{0.0, -3.0}));
     settle(w);

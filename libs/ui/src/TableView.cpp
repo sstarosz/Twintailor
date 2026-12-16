@@ -2302,14 +2302,22 @@ void TableView::paintDarts(QPainter& p) const {
                 words(QString::fromStdString(formatValue(length(dart.end - dart.start), Unit::Length)), middle);
                 continue;
             }
-            // Inside the panel: how high from the tail to the tip, by the tip.
-            words(QString::fromStdString(formatValue(length(dart.tip - *dart.tail), Unit::Length)), tip + in * 14.0);
-            const QPointF past = tip + in * 36.0;  // its lean, past its height
-            // How wide beside its widest place, how far in the widest place is from the edge, on the line from
-            // the foot, and how many degrees it leans, if it does.
+            // Inside the panel: its height and its width drawn as measured lines, from the tail to the tip and
+            // across its widest place, ticked at their ends, each with its number on it.
+            const QPointF tail = toScreen(*dart.tail);
             const QPointF across = (end - start) / std::max(1e-6, std::hypot((end - start).x(), (end - start).y()));
-            const QString wide = QString::fromStdString(formatValue(length(dart.end - dart.start), Unit::Length));
-            words(wide, end + across * (p.fontMetrics().horizontalAdvance(wide) / 2.0 + 10.0));
+            const auto measured = [&](QPointF from, QPointF to, QPointF side) {
+                p.drawLine(from, to);
+                p.drawLine(from - side * 5.0, from + side * 5.0);
+                p.drawLine(to - side * 5.0, to + side * 5.0);
+            };
+            measured(tail, tip, across);
+            measured(start, end, in);
+            words(QString::fromStdString(formatValue(length(dart.tip - *dart.tail), Unit::Length)), (middle + tip) / 2.0);
+            words(QString::fromStdString(formatValue(length(dart.end - dart.start), Unit::Length)), (start + middle) / 2.0);
+            const QPointF past = tip + in * 14.0;  // its lean, past its height
+            // How far in the widest place is from the edge, on the line from the foot, and how many degrees it
+            // leans, if it does.
             const Vec2 inward = normalized(widest - *dart.foot), onward{inward.y, -inward.x};
             // On the part of that line the dart leaves clear.
             const double clear = std::max(0.0, dot(*dart.tail - *dart.foot, inward));
