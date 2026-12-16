@@ -2937,6 +2937,43 @@ TEST_CASE("a change of a number updates the docks in place: seam cards, layer su
     EXPECT((w.window.outliner()->findItems("bodice", Qt::MatchExactly | Qt::MatchRecursive).size() == 1), "a rename shows in the Outliner");
 }
 
+// #333
+TEST_CASE("on and off are told apart in the Outliner: an off panel's row is drawn in the off colour, and its switch dim", "[qt]")
+{
+    Table w;
+    Outliner& outliner = *w.window.outliner();
+    const PanelId plain = w.panel("plain");
+    const PanelId driven = w.panel("driven");
+    const auto rowOf = [&](PanelId panel) -> const QTreeWidgetItem* {
+        const QTreeWidgetItem* panels = outliner.topLevelItem(3);
+        for (int i = 0; i < panels->childCount(); ++i)
+            if (panels->child(i)->text(0) == QString::fromStdString(w.doc().get(panel).name)) return panels->child(i);
+        FAIL("the panel has no row");
+    };
+    // How bright a switch is drawn: the mean grey of its icon's opaque pixels.
+    const auto brightness = [&](const QTreeWidgetItem* row, int column) {
+        const QImage picture = row->icon(column).pixmap(16, 16).toImage();
+        double sum = 0.0;
+        int count = 0;
+        for (int y = 0; y < picture.height(); ++y)
+            for (int x = 0; x < picture.width(); ++x)
+                if (const QRgb pixel = picture.pixel(x, y); qAlpha(pixel) > 128) sum += qGray(pixel), ++count;
+        REQUIRE(count > 0);
+        return sum / count;
+    };
+    emit outliner.panelActiveChanged(plain, false);
+    emit outliner.panelShownChanged(driven, false);
+    w.window.tick();
+    REQUIRE((!w.window.session().panelActive(plain) && !w.window.session().panelShown(driven)));
+    EXPECT((rowOf(plain)->foreground(0).color() == theme::switchedOff), "a deactivated panel's row is drawn in the off colour");
+    EXPECT((rowOf(driven)->foreground(0).color() == theme::switchedOff), "so is a hidden one's");
+    EXPECT((brightness(rowOf(plain), Outliner::activeColumn) + 40 < brightness(rowOf(driven), Outliner::activeColumn)), "an activation that is off is dimmer than one that is on");
+    EXPECT((brightness(rowOf(driven), Outliner::eyeColumn) + 40 < brightness(rowOf(plain), Outliner::eyeColumn)), "and so is an eye that is shut");
+    emit outliner.panelActiveChanged(plain, true);
+    w.window.tick();
+    EXPECT((rowOf(plain)->foreground(0).color() != theme::switchedOff), "activated again, its row is drawn as before");
+}
+
 TEST_CASE("a panel is renamed, made base only and deleted in the Outliner", "[qt]")
 {
     Window w;
