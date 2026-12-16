@@ -941,9 +941,21 @@ void Cloth::findRoom(double touching, double reach) {
         searchedAt_ = at_;
         searchedWithin_ = reach;
         moved = 0.0;
+        untangledAt_.clear();  // the pairs it lists anew are looked through
+    }
+    // Cloth goes through cloth only where it moved: untangle() looks again once some particle has gone half its
+    // room since it last looked, or once the search listed pairs anew, and every time while cloth goes through
+    // cloth or seams are drawn shut. Cloth at rest is seldom looked through.
+    bool lookThrough = sewing() || untangledAt_.size() != count || room_.size() != count || tangled_.size() != count;
+    for (std::size_t i = 0; i < count && !lookThrough; ++i) {
+        const Vec3 gone = at_[i] - untangledAt_[i];
+        lookThrough = tangled_[i] != 0 || !std::isfinite(room_[i]) || 4.0 * dot(gone, gone) > room_[i] * room_[i];
     }
     room_.assign(count, behaviour_.collidesWithItself ? searchedWithin_ - 2.0 * moved : std::numeric_limits<double>::infinity());
-    untangle();
+    if (lookThrough) {
+        untangle();
+        untangledAt_ = at_;
+    }
     touchWho_.clear();
     touchShare_.clear();
     touchTouching_.clear();
