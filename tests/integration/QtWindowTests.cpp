@@ -9626,6 +9626,25 @@ TEST_CASE("a switched-off button looks switched off", "[qt]")
     EXPECT((looked > 20), "every button of the bars was looked at");
 }
 
+TEST_CASE("Formulas to numbers is drawn as f(x) turned into a number, not as the lock of a base shape", "[qt]")
+{
+    Table w;
+    w.window.select(w.panel("plain"));
+    settle(w);
+    // Where a picture is drawn, whatever its colour.
+    const auto shape = [](const QIcon& which) {
+        QImage picture = which.pixmap(QSize(32, 32)).toImage().convertToFormat(QImage::Format_ARGB32);
+        for (int y = 0; y < picture.height(); ++y)
+            for (int x = 0; x < picture.width(); ++x) picture.setPixel(x, y, qAlpha(picture.pixel(x, y)) > 96 ? 0xffffffff : 0);
+        return picture;
+    };
+    QToolButton* lock = nullptr;
+    for (QToolButton* button : w.window.findChildren<QToolButton*>())
+        if (button->toolTip() == "The base shape") lock = button;
+    REQUIRE(lock != nullptr);
+    EXPECT((shape(w.window.shelf()->bake()->icon()) != shape(lock->icon())), "the shelf's Formulas to numbers is not drawn as the base shape's lock");
+}
+
 TEST_CASE("the buttons of every card on the table look alike", "[qt]")
 {
     Table w;
