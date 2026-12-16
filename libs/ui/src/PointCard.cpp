@@ -99,11 +99,6 @@ PointCard::PointCard(QWidget* parent) : QFrame(parent) {
     asShare_ = number(place, Unit::Fraction, "pointAsShare",
                       "How far along its edge the point is, as a share of the edge. It keeps its share when the edge gets longer.\n"
                       "Press on the number and pull sideways to change it. Shift: faster · Alt: finer");
-    // The place measured the other way, a quiet word in the place's frame after the number.
-    otherMeasure_ = new QLabel(place);
-    otherMeasure_->setObjectName("pointOtherMeasure");
-    otherMeasure_->setToolTip("The same place measured the other way: in cm when it is a share of the edge, as a share when it is in cm.");
-    place->layout()->addWidget(otherMeasure_);
 
     auto* group = new QButtonGroup(this);
     const auto measure = [&](AddPoint::Measured which, const char* name, const char* tip) {
@@ -217,13 +212,12 @@ void PointCard::showNumbers(const Shown& shown) {
 // is not known or the field holds a formula.
 void PointCard::showOtherMeasure() {
     const std::optional<double> typed = leadingNumber(placeField()->text());
-    if (!typed || edgeLength_ <= 0.0) {
-        otherMeasure_->clear();
-        return;
-    }
+    inCm_->setNote({});
+    asShare_->setNote({});
+    if (!typed || edgeLength_ <= 0.0) return;
     const bool share = !asShare_->isHidden();
     const std::string other = share ? formatValue(*typed / 100.0 * edgeLength_, Unit::Length) : formatValue(*typed / edgeLength_, Unit::Fraction);
-    otherMeasure_->setText(QString::fromStdString("= " + other));
+    placeField()->setNote(QString::fromStdString("(" + other + ")"));
 }
 
 double PointCard::placeWithin(double value) const {

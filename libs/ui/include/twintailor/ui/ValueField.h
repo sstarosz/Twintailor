@@ -64,7 +64,11 @@ public:
     // the text when it is not a plain number in the field's unit. A click into the field, Tab and a
     // double-click do this themselves.
     void selectNumber();
-    // As wide as "-000.00" and its unit beside it, and no wider, whatever it shows: a card is as wide as its numbers need,
+    // A few words written after the unit, quiet, where they cannot be typed over: the same value measured
+    // another way, "58 cm (49.4 %)". Empty for none.
+    void setNote(const QString& note);
+    const QString& note() const { return note_; }
+    // As wide as "-000.00" and its unit and note beside it, and no wider, whatever it shows: a card is as wide as its numbers need,
     // and does not change its width while a number is typed.
     QSize sizeHint() const override;
 
@@ -97,6 +101,7 @@ private:
     int numberLength() const;
 
     Unit unit_;
+    QString note_;
     QString shown_;                 // the text as last shown, to tell whether anything was typed
     std::optional<double> number_;  // the number shown; empty for a formula
     std::optional<double> worked_;  // what the formula shown comes to; empty for a number, and with a problem
