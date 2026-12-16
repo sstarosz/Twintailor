@@ -1424,7 +1424,10 @@ void MainWindow::typed(const session::PanelField& place, const QString& text, Va
 }
 
 std::optional<Expr> MainWindow::read(const QString& text, Unit unit, ValueField* field) {
-    const std::variant<Expr, TextError> value = parseValue(text.toStdString(), unit, session_.document());
+    std::variant<Expr, TextError> value = parseValue(text.toStdString(), unit, session_.document());
+    // A field that holds a number only takes no formula, whatever it names.
+    if (const Expr* typed = std::get_if<Expr>(&value); typed && field && field->numberOnly() && !asNumber(*typed))
+        value = TextError{.message = "Type a number here, such as 2 or 4 mm: it cannot be a formula."};
     if (const TextError* problem = std::get_if<TextError>(&value)) {
         const QString why = QString::fromStdString(problem->message);
         say(why, true);

@@ -31,7 +31,6 @@
 #include <QShortcut>
 #include <QStatusBar>
 #include <QTemporaryDir>
-#include <QSignalSpy>
 #include <QTest>
 #include <QTimer>
 #include <QTreeWidgetItemIterator>
@@ -3153,21 +3152,19 @@ void dragField(QWidget& field, double pixels) {
 } // namespace
 
 // #21
-TEST_CASE("a field that holds a number only shows it without a document, refuses a formula itself, and stops a pull at its limits", "[qt]")
+TEST_CASE("a field that holds a number only shows it without a document, takes no formula, and stops a pull at its limits", "[qt]")
 {
+    Window w;
     ValueField alone(Unit::Length);
     alone.show(2.5);
-    EXPECT((alone.text() == "2.5" && alone.property("formula").toBool() == false), "a plain number is shown with no document and no shapes");
-
-    Window w;
+    EXPECT((alone.text() == "2.5" && !alone.property("formula").toBool()), "a plain number is shown with no document and no shapes");
     const PanelId front = w.panel("front");
     w.window.select(front);
     w.window.tick();
     ValueField* distance = w.window.attributes()->particleDistance();
-    QSignalSpy reported(distance, &ValueField::typed);
     type(distance, "= 1 + 1");
-    EXPECT((!w.doc().get(front).particleDistance && distance->property("refused").toBool() && reported.isEmpty()), "a formula typed is refused by the field, and nothing is reported");
-    EXPECT(distance->toolTip().contains("cannot be a formula"), "the field says why");
+    EXPECT((!w.doc().get(front).particleDistance && distance->property("refused").toBool()), "a formula typed is refused, and the field marked");
+    EXPECT((distance->toolTip().contains("cannot be a formula") && w.window.helpLine().contains("cannot be a formula")), "why is said on the field and in the help line");
     type(distance, "15 mm");
     EXPECT((w.doc().get(front).particleDistance == 1.5), "a number typed in another unit is taken");
 

@@ -20,7 +20,7 @@
 //   width->show(rect.width, doc, shapes);
 //   connect(width, &ValueField::typed, [&](QString text) { ... width->refuse(why); });
 //   connect(width, &ValueField::dragged, [&](double value, session::DragPhase phase) { ... });
-//   distance->show(2.0);  // a number only: no document is needed, and a formula typed is refused
+//   distance->show(2.0);  // a number only: no document is needed
 
 #include <QLineEdit>
 #include <optional>
@@ -47,9 +47,10 @@ public:
 
     // Shows a value; leaves the text alone while the user is typing in it.
     void show(const Expr& value, const Document& doc, const Result& shapes);
-    // Shows a number that is never a formula: a panel's place, its particle distance, a seam's fold. A formula
-    // typed into a field shown so is refused by the field itself, with why, and not reported.
+    // Shows a number that is never a formula: a panel's place, its particle distance, a seam's fold. Whoever
+    // reads what is typed into a field shown so refuses a formula (numberOnly).
     void show(double value);
+    bool numberOnly() const { return numberOnly_; }
     // Marks what was typed as not taken, with why in words. While the number is pulled, the pull stops at
     // the last value that was taken: pulled further it stays there, pulled back it moves at once.
     void refuse(const QString& why);
