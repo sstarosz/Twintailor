@@ -72,8 +72,8 @@ Mover moverOf(const Document& doc, PanelId panel, const CornerRef& corner, bool 
 // nearer the line than that it only makes the dart deeper or less deep.
 void moveDart(Document& doc, const Pattern& shape, const OpRef<Dart>& layer, const CornerRef& corner, Vec2 by) {
     const Dart dart = doc.get(layer);
-    const std::optional<double> width = asNumber(dart.width), depth = asNumber(dart.depth), place = asNumber(dart.at.along);
-    if (!width || !depth || !place || !shape.contains(layer.start()) || !shape.contains(layer.end())) return;
+    const std::optional<double> width = asNumber(dart.width), height = asNumber(dart.height), depth = asNumber(dart.depth), place = asNumber(dart.at.along);
+    if (!width || !height || !depth || !place || !shape.contains(layer.start()) || !shape.contains(layer.end())) return;
     const Vec2 along = normalized(shape.position(layer.end()) - shape.position(layer.start()));
     constexpr double least = 0.1;
     const auto tenth = [](double cm) { return std::round(cm * 10.0) / 10.0; };
@@ -88,24 +88,27 @@ void moveDart(Document& doc, const Pattern& shape, const OpRef<Dart>& layer, con
         const Vec2 inward = normalized(fromFoot), onward{inward.y, -inward.x};  // square to the edge, and along it
         const std::optional<double> lean = asNumber(dart.lean);
         const double upright = lean ? std::cos(radians(*lean)) : 1.0;
+        // The height stays: a tip or a tail dragged changes its own depth or tail, which the height is added to.
+        const double half = Dart::toTail(*height, 0.0);
         if (corner == layer.tip()) {
             const Vec2 to = shape.position(layer.tip()) + by - widest;
             if (!lean || std::abs(dot(by, along)) < 1.0) {
-                doc.set(layer, &Dart::depth, Expr(std::max(least, tenth(*depth + dot(by, way)))));
+                doc.set(layer, &Dart::depth, Expr(tenth(std::max(least, half + *depth + dot(by, way)) - half)));
                 return;
             }
-            doc.set(layer, &Dart::depth, Expr(std::max(least, tenth(length(to)))));
+            doc.set(layer, &Dart::depth, Expr(tenth(std::max(least, length(to)) - half)));
             doc.set(layer, &Dart::lean, Expr(leanByHand(degrees(std::atan2(dot(to, onward), dot(to, inward))), false)));
             return;
         }
         if (corner == layer.tail() || corner == layer.tailAgain()) {
-            doc.set(layer, &Dart::tail, Expr(std::clamp(tenth(*tail - dot(by, way)), least, std::max(least, std::floor((*fromEdge - least) / upright * 10.0) / 10.0))));
+            const double toTail = std::clamp(half + *tail - dot(by, way), least, std::max(least, std::floor((*fromEdge - least) / upright * 10.0) / 10.0));
+            doc.set(layer, &Dart::tail, Expr(tenth(toTail - half)));
             return;
         }
         const double in = dot(by, inward), ahead = dot(by, onward);
         if (corner == layer.start() || corner == layer.end()) {
             doc.set(layer, &Dart::width, Expr(std::max(least, tenth(*width + (corner == layer.end() ? 2.0 : -2.0) * dot(by, along)))));
-            doc.set(layer, &Dart::fromEdge, Expr(std::max(std::ceil((*tail * upright + least) * 10.0 - 1e-9) / 10.0, tenth(*fromEdge + in))));
+            doc.set(layer, &Dart::fromEdge, Expr(std::max(std::ceil((Dart::toTail(*height, *tail) * upright + least) * 10.0 - 1e-9) / 10.0, tenth(*fromEdge + in))));
             return;
         }
         const EdgeRef after = layer.after(dart.at.edge);
@@ -122,7 +125,7 @@ void moveDart(Document& doc, const Pattern& shape, const OpRef<Dart>& layer, con
         doc.set(layer, &Dart::width, Expr(std::max(least, tenth(*width + wider))));
         return;
     }
-    doc.set(layer, &Dart::depth, Expr(std::max(least, tenth(*depth + dot(by, leftOf(along))))));
+    doc.set(layer, &Dart::depth, Expr(tenth(std::max(least, *height + *depth + dot(by, leftOf(along))) - *height)));
     // The edge as it was before the dart: what is left of it on either side, and the opening.
     const EdgeRef after = layer.after(dart.at.edge);
     const double whole = (shape.contains(dart.at.edge) ? shape.length(dart.at.edge) : 0.0) + *width + (shape.contains(after) ? shape.length(after) : 0.0);

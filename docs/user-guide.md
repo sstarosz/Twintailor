@@ -151,26 +151,27 @@ length. With no edge selected, Measure is the tape for the body (above).
 - **A dart**: the Dart tool puts a dart where an edge is clicked: a V taken out of the edge, in one
   Dart layer, with its two legs sewn to each other, so the cloth is drawn shut there and rises over a
   round of the body (a back waist over the seat, a shoulder, a bust). A card opens beside it: how
-  **wide** it is at the edge, how **deep** (how far its tip is from the edge), and its legs:
+  **wide** it is at the edge, how **high** (how far its tip is from the edge), **tip further** (how much
+  further the tip goes than the height puts it, 0 at first, for fine tuning; below 0 less far), and its legs:
   **Straight**, **Concave** (the legs bow into the dart, and less cloth is taken between the edge and
   the tip) or **Convex** (they bow out of it, and more is taken), with how far they **bow**. It
-  starts 2 cm wide and 10 cm deep with straight legs. Enter keeps it, Esc takes it back, and the
+  starts 2 cm wide and 10 cm high with straight legs. Enter keeps it, Esc takes it back, and the
   dart with its numbers and its seam is one undo step. On the table a dart has a dashed line from
   its opening to its tip, and on the selected panel a dashed line across its opening too, with its
-  depth and its width written on the two lines. **Delete** on its card takes the dart out with its
+  height and its width written on the two lines. **Delete** on its card takes the dart out with its
   seam, and so does the Delete key with one of its corners selected (press 1, click the corner). A
   click in a number of the card selects the number for typing, and its unit stays: type 8 and it
   is 8 cm. The card never lies over the dart: where the view's border is in the way it goes to
   another side of it.
   Drag its tip to move it: along the edge the dart goes with it, in or out it gets deeper or less
-  deep. Drag an end of its opening to make it wider or narrower. Double-click one of its corners to
+  deep (the height stays, and **tip further** takes the change). Drag an end of its opening to make it wider or narrower. Double-click one of its corners to
   open the card again. The dart keeps its place in cm from the corner of the edge it is nearer to, as
   a point does, and is square to the edge, so its legs are always the same length. A seam over the
   edge (a waistband) is divided at the dart into two seams, which sew the edge on either side of it
   and not its legs. On a mirrored panel the other half gets the dart too, sewn as well. The seam of
   a dart is drawn quietly: its two legs in the seam's colour, with no notches and no dashed line
   across the opening, and the seams beside it have no dashed line to the ends of the opening. The
-  legs of a dart have no length written by them: it follows from the width and the depth.
+  legs of a dart have no length written by them: it follows from the width and the height.
 - **A dart inside a panel**: with the Dart tool, press inside a panel, selected or not, and drag:
   the dart is drawn as a diamond from where you pressed to where you let go (the waist dart on a
   shirt's back), one tip at each, its widest place half way, and it is shown while you drag. It
@@ -185,16 +186,19 @@ length. With no edge selected, Measure is the tape for the body (above).
   under the dart, kept in cm from the nearer corner, and **From edge** says how far in the widest
   place is. For a click the edge is the one the dart stands most upright on (along the grain), so on a
   shirt's back it is the hem, not a sloping shoulder that is nearer, and the dart follows when the hem or the waist changes. A clicked dart starts
-  2 cm wide and 10 cm deep with a tail of 8 cm, or smaller where the panel has no room; a drawn one is 2 cm wide. Its card has
-  the same numbers as a dart into an edge and three more: **tail**, **from edge** and **lean**; the card opens
+  2 cm wide and 18 cm high, its tip 10 cm from its widest place and its tail 8 cm, or smaller where the panel has no room; a drawn one is 2 cm wide. Its
+  **height** is from the tail to the tip, half on each side of the widest place, so one number makes the
+  whole dart longer or shorter. **tip further** and **tail further** take the tip or the tail alone further (below 0, less
+  far), for fine tuning; a drawn dart has 0 in both. Its card has
+  the same numbers as a dart into an edge and three more: **tail further**, **from edge** and **lean**; the card opens
   beside the dart, where it covers neither the dart nor its image on a mirrored panel. Its four legs
   are sewn to each other from the tail to the tip in one seam. On the table it has a dashed middle
-  line, and on the selected panel a dotted line from its foot with how far in it is, and its width,
-  depth and tail beside it, and its lean past its tip if it leans. Drag the tip along the dart to
-  make it deeper or less deep; taken more than 1 cm to the side of the dart's middle line, the
+  line, and on the selected panel a dotted line from its foot with how far in it is, and its width
+  and its height beside it, and its lean past its tip if it leans. Drag the tip along the dart to
+  make it deeper or less deep (its **tip further** changes; the height stays); taken more than 1 cm to the side of the dart's middle line, the
   dart turns about its widest place to lean that way too. Dragged numbers are
   whole millimetres. Drag the
-  tail to make the tail longer or shorter; drag an end of the widest place across the dart to make it
+  tail to make the tail longer or shorter (its **tail further**); drag an end of the widest place across the dart to make it
   wider, or towards the edge or away from it to move the widest place; drag the foot along the edge to move the dart. A
   seam over the edge it is measured from stays one seam, and a mirrored panel gets the dart on both
   halves.
@@ -223,7 +227,8 @@ length. With no edge selected, Measure is the tape for the body (above).
   number on it (and a dashed line to the point, where it is moved off the edge). The number on the
   card is how far the point is from a corner of its edge, and the buttons beside it say how it is
   measured: two arrows for cm, each the way its distance runs along the edge (from the one corner or
-  from the other), and % for a share of the edge, which keeps its share instead. Choosing another
+  from the other), and % for a share of the edge, which keeps its share instead. A quiet line under
+  them gives the same place measured the other way: the share for cm, the cm for a share. Choosing another
   leaves the point where it is and counts the number over. A distance typed or pulled past a corner
   stops a millimetre before it. Under it, **Moved** x and y say how far the point is from its place
   on the edge. Each number can be a formula (`= neck_width / 2`). The point can be dragged while
@@ -407,6 +412,9 @@ length. With no edge selected, Measure is the tape for the body (above).
   number** to leave the number it comes to now; **Formulas to numbers** on the shelf
   does that to every field of the selected panel. A number pulled sideways in a layer
   or on a card on the table stops at its limit, and a count (of pleats) moves in whole numbers.
+  While a number is pulled the pointer is hidden and held still, so the pull meets no edge of
+  any screen; let go, the pointer shows again where it was. Pulled past a limit, the way
+  back starts at the limit.
 - **Timeline**: every step of a panel can be changed, switched off, or looked
   back at. A layer switched off or on stays where it is on screen, to compare
   by clicking its eye again and again.

@@ -489,10 +489,10 @@ TEST_CASE("a copy of a panel keeps its dart, on the copy's own edge")
     Document doc;
     const PanelId original = doc.add(Panel{.name = "original"});
     const OpRef<Rect> rect = doc.add(original, Rect{.width = 24_cm, .height = 20_cm});
-    const OpRef<Dart> dart = doc.add(original, Dart{.at = {rect.top(), 9_cm}, .width = 2_cm, .depth = 8_cm, .legs = Dart::Legs::Concave});
+    const OpRef<Dart> dart = doc.add(original, Dart{.at = {rect.top(), 9_cm}, .width = 2_cm, .height = 8_cm, .legs = Dart::Legs::Concave});
     const PanelCopy copy = doc.copy(original, Panel{.name = "copy"});
     EXPECT((doc.get(copy[dart]).at.edge == copy[rect].top() && doc.get(copy[dart]).legs == Dart::Legs::Concave), "the copy has a dart in its own top, the same kind");
-    doc.set(dart, &Dart::depth, Expr(5_cm));
+    doc.set(dart, &Dart::height, Expr(5_cm));
     const Result result = evaluate(doc);
     REQUIRE(result.ok());
     EXPECT_NEAR((result[original].position(dart.tip()).y), (15.0), "the original's is 5 cm deep");

@@ -268,7 +268,7 @@ void addTrousers(Document& doc) {
     // Each panel has a waist dart in the middle of its waist, deeper on the back, over the seat; the waist is
     // cut wider by the dart, so that sewn shut it is a quarter of the waist.
     const auto waistDart = [&](PanelId panel, const EdgeRef& waistEdge, const Expr& depth) {
-        const OpRef<Dart> made = doc.add(panel, Dart{.at = {waistEdge, 0.5}, .measured = AddPoint::Measured::Share, .width = dart, .depth = depth});
+        const OpRef<Dart> made = doc.add(panel, Dart{.at = {waistEdge, 0.5}, .measured = AddPoint::Measured::Share, .width = dart, .height = depth});
         doc.add(Seam::between({panel, made.firstLeg()}, {panel, made.secondLeg()}));
         return made;
     };
@@ -696,24 +696,26 @@ Document fittedShirt() {
     const auto dart = [&](const Half& on, const EdgeRef& edge, double share, double fromEdge) {
         return AddDart{.panel = on.panel, .at = {edge, share}, .fromEdge = fromEdge}.apply(doc, evaluate(doc)).value().dart;
     };
-    const auto waistDartOn = [&](const Half& on, Param width, Param fromCentre, double depth, double tail) {
+    const auto waistDartOn = [&](const Half& on, Param width, Param fromCentre, double height, double depth, double tail) {
         const OpRef<Dart> made = dart(on, on.body.bottom(), 0.4, 21.0);
         doc.set(made, &Dart::at, EdgePoint{on.body.bottom(), Expr(fromCentre)});
         doc.set(made, &Dart::fromEdge, Expr(waistHeight));
         doc.set(made, &Dart::width, Expr(width));
+        doc.set(made, &Dart::height, Expr(height));
         doc.set(made, &Dart::depth, Expr(depth));
         doc.set(made, &Dart::tail, Expr(tail));
     };
     // The front's tip is 5 cm under the bust, where the body is already much wider than the waist. The back's
     // is much wider and longer: the back is hollow at the waist, up to the shoulder blades.
-    waistDartOn(front, frontWaistDart, frontDartPlace, 7_cm, 12_cm);
-    waistDartOn(back, backWaistDart, backDartPlace, 21.7_cm, 17.7_cm);
+    // Its height is from the tail to the tip; the front's tip is 2.5 cm nearer its widest place than its tail, the back's 2 cm further.
+    waistDartOn(front, frontWaistDart, frontDartPlace, 19_cm, -2.5_cm, 2.5_cm);
+    waistDartOn(back, backWaistDart, backDartPlace, 39.4_cm, 2_cm, -2_cm);
     // 2 cm under the armhole, 16 cm deep, to the bust's point: it takes up what the armhole would gape by.
     const OpRef<Dart> bustDartMade = dart(front, front.upperSide, 0.7, 0.0);
     doc.set(bustDartMade, &Dart::at, EdgePoint{front.upperSide, Expr(2_cm + bustDart / 2)});
     doc.set(bustDartMade, &Dart::measured, AddPoint::Measured::FromEnd);
     doc.set(bustDartMade, &Dart::width, Expr(bustDart));
-    doc.set(bustDartMade, &Dart::depth, Expr(16_cm));
+    doc.set(bustDartMade, &Dart::height, Expr(16_cm));
 
     doc.arrange(front.panel, Arrangement{.placed = true, .at = {0, 107, 17}, .wrap = 150});
     doc.arrange(back.panel, Arrangement{.placed = true, .at = {0, 108, -17}, .turn = 180, .wrap = 150});
