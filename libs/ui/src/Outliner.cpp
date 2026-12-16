@@ -16,11 +16,14 @@ namespace twintailor::ui {
 
 namespace {
 
+// A switch that is on is drawn bright, one that is off dim, so that the two are told apart at a glance.
+QIcon switchIcon(bool on, Icon whenOn, Icon whenOff) { return on ? icon(whenOn, theme::text) : icon(whenOff, theme::switchedOff); }
+
 constexpr int panelRole = Qt::UserRole + 1;
 constexpr int baseOnlyRole = Qt::UserRole + 2;  // a panel kept as a base for instances, not cut from cloth
 constexpr int seamRole = Qt::UserRole + 3;
 constexpr int offRole = Qt::UserRole + 4;  // a seam that is switched off
-constexpr int failedRole = Qt::UserRole + 4;  // a panel with a problem in one of its steps
+constexpr int failedRole = Qt::UserRole + 5;  // a panel with a problem in one of its steps
 
 // What a panel is, for its icon: an instance follows another; a mirror makes two halves.
 Icon iconOf(const Document& doc, PanelId panel, QColor& colour) {
@@ -221,14 +224,14 @@ void Outliner::showState(QTreeWidgetItem* item) {
     if (!panel) return;
     const bool cut = !item->data(0, baseOnlyRole).toBool();  // a base only panel is not in 3D or in the cloth
     const bool shown = !std::ranges::contains(hidden_, *panel), active = !std::ranges::contains(inactive_, *panel);
-    item->setIcon(eyeColumn, cut ? icon(shown ? Icon::Eye : Icon::EyeShut, theme::quiet) : QIcon());
+    item->setIcon(eyeColumn, cut ? switchIcon(shown, Icon::Eye, Icon::EyeShut) : QIcon());
     item->setToolTip(eyeColumn, !cut ? QString() : shown ? "Shown in 3D. Click to hide it; it stays in the simulation." : "Hidden in 3D. Click to show it.");
-    item->setIcon(activeColumn, cut ? icon(active ? Icon::Active : Icon::Inactive, theme::quiet) : QIcon());
+    item->setIcon(activeColumn, cut ? switchIcon(active, Icon::Active, Icon::Inactive) : QIcon());
     item->setToolTip(activeColumn, !cut     ? QString()
                                    : active ? "Simulated. Click to deactivate it: it stays where it is and nothing touches it."
                                             : "Deactivated. Click to simulate it again.");
     if (item->data(0, failedRole).toBool()) item->setForeground(0, theme::error);
-    else if (cut && !active) item->setForeground(0, theme::quiet);
+    else if (cut && (!active || !shown)) item->setForeground(0, theme::switchedOff);
     else item->setData(0, Qt::ForegroundRole, QVariant());
 }
 
@@ -257,12 +260,12 @@ void Outliner::showSeamRows() {
         if (!seam) continue;
         const bool shown = !std::ranges::contains(hiddenSeams_, *seam);
         any = any || shown;
-        item->setIcon(eyeColumn, icon(shown ? Icon::Eye : Icon::EyeShut, theme::quiet));
+        item->setIcon(eyeColumn, switchIcon(shown, Icon::Eye, Icon::EyeShut));
         item->setToolTip(eyeColumn, shown ? "Its lines are shown in 3D while it is open or selected. Click to hide them." : "Hidden in 3D. Click to show it.");
-        item->setForeground(0, shown && !item->data(0, offRole).toBool() ? theme::seam : theme::quiet);
+        item->setForeground(0, shown && !item->data(0, offRole).toBool() ? theme::seam : theme::switchedOff);
     }
     const bool none = seams_->childCount() == 0;
-    seams_->setIcon(eyeColumn, none ? QIcon() : icon(any ? Icon::Eye : Icon::EyeShut, theme::quiet));
+    seams_->setIcon(eyeColumn, none ? QIcon() : switchIcon(any, Icon::Eye, Icon::EyeShut));
     seams_->setToolTip(eyeColumn, none ? QString() : any ? "Click to hide the lines of every seam in 3D." : "Every seam is hidden in 3D. Click to show them.");
 }
 
@@ -288,8 +291,8 @@ void Outliner::showBody(const Body& body) {
     // Working out how to collide with a new avatar takes a moment; the cloth waits for it.
     body_->setText(0, none ? QString("No body") : body.ready ? body.name : body.name + "  ·  preparing…");
     body_->setIcon(0, icon(Icon::Body, theme::quiet));
-    body_->setForeground(0, none || !body.shown ? theme::quiet : theme::text);
-    body_->setIcon(eyeColumn, none ? QIcon() : icon(body.shown ? Icon::Eye : Icon::EyeShut, theme::quiet));
+    body_->setForeground(0, none || !body.shown ? theme::switchedOff : theme::text);
+    body_->setIcon(eyeColumn, none ? QIcon() : switchIcon(body.shown, Icon::Eye, Icon::EyeShut));
     body_->setToolTip(eyeColumn, none ? QString() : body.shown ? "Shown. Click to hide it; hidden, it is also out of the simulation." : "Hidden. Click to show it.");
     body_->setIcon(seeThroughColumn, none ? QIcon() : icon(body.seeThrough ? Icon::SeeThrough : Icon::Solid, theme::quiet));
     body_->setToolTip(seeThroughColumn, none ? QString() : body.seeThrough ? "See-through. Click to make it solid." : "Solid. Click to see through it to the cloth inside.");

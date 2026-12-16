@@ -36,10 +36,11 @@
 #include "twintailor/sim/Mesh.h"
 #include "twintailor/ui/LengthCard.h"
 #include "twintailor/ui/NameCard.h"
-#include "twintailor/ui/Shelf.h"
 #include "twintailor/ui/Theme.h"
 
 namespace twintailor::ui {
+
+using session::Tool;
 
 namespace {
 
@@ -202,7 +203,7 @@ TableView::TableView(QWidget* parent) : QWidget(parent) {
 
 void TableView::show(const Document& doc, const Result& shapes, std::optional<PanelId> selected, const std::vector<session::PanelCorner>& corners, Tool tool,
                      const std::vector<PanelId>& others, const std::vector<SeamId>& chosenSeams, session::SelectionMode mode,
-                     const std::vector<PanelEdge>& chosenEdges, const std::vector<PanelLine>& chosenLines) {
+                     const std::vector<PanelEdge>& chosenEdges, const std::vector<PanelLine>& chosenLines, const std::vector<PanelId>& inactive) {
     // Painted again only if something drawn here changed: a panel carried in
     // space, or a change in a dock that the table does not show, leaves it be.
     const std::vector<SeamId> chosenBefore = chosenSeams_;
@@ -243,6 +244,7 @@ void TableView::show(const Document& doc, const Result& shapes, std::optional<Pa
         for (const SymmetryAxis& axis : d.pattern.axes)
             d.axes.emplace_back(axis.start, axis.end);
         d.instance = doc.instanceOf(result.panel).has_value();
+        d.active = !std::ranges::contains(inactive, result.panel);
         d.pivot = session::middleOfPanels(doc, shapes, {result.panel}).value_or(panel.at);
         if (selected && *selected == result.panel && others.empty()) {
             d.cornerLocks = session::cornerLocks(doc, shapes, result.panel);
@@ -2646,15 +2648,17 @@ void TableView::paintEvent(QPaintEvent*) {
     const std::vector<const session::TableSeam*> pointed = pointedSeams();
     const auto twoSided = [&](const session::TableSeam& seam) { return drawnSelected(seam.seam) || std::ranges::contains(pointed, &seam); };
 
+    nameBoxes_.clear();
     for (const Drawn& d : drawn_) {
         // A box of corners in the panel mode leaves its panel chosen.
         const bool isChosen = isSelected(d.panel) && (selectedStay || (cornered && !pickingCorners()));
         const bool isTaken = panelled && std::ranges::contains(panelled->panels, d.panel);
         const QPolygonF outline = onScreen(outlinePoints(d.pattern));
-        const QColor line = isChosen ? theme::selected : d.instance ? theme::instance : QColor(196, 199, 206);
+        // A deactivated panel is faded towards the table, as a seam that is off.
+        const QColor line = fadedIfOff(isChosen ? theme::selected : d.instance ? theme::instance : QColor(196, 199, 206), d.active);
         // A panel a box would take is filled in the colour of what is lit.
         QColor fill = isTaken ? theme::offered : line;
-        fill.setAlpha(isTaken ? 75 : isChosen ? 40 : 22);
+        fill.setAlpha(isTaken ? 75 : !d.active ? 10 : isChosen ? 40 : 22);
         // The fill without smoothing, and the outline over its edge with it:
         // smoothing a fill of millions of pixels takes tens of milliseconds
         // when the panel fills a 4K table.
@@ -2746,7 +2750,10 @@ void TableView::paintEvent(QPaintEvent*) {
             QFont font = p.font();
             font.setBold(true);
             p.setFont(font);
-            p.drawText(toScreen({b->min.x, b->min.y}) + QPointF(4, 18), QString::fromStdString(d.name));
+            const QPointF at = toScreen({b->min.x, b->min.y}) + QPointF(4, 18);
+            const QString name = QString::fromStdString(d.name);
+            p.drawText(at, name);
+            nameBoxes_.emplace_back(QFontMetricsF(font).boundingRect(name).translated(at).adjusted(-2, -2, 2, 2), d.panel);
         }
     }
 
@@ -2798,7 +2805,7 @@ void TableView::paintEvent(QPaintEvent*) {
             const QPointF at = toScreen(midpoint(d->pattern, edge)), outward = stepAway(*this, d->pattern, edge);
             const QSizeF size = metrics.size(0, text) + QSizeF(8, 4);
             const double away = size.height() * 0.8 + std::abs(outward.x()) * size.width() * 0.5;
-            const QRectF box(at + outward * away - QPointF(size.width() / 2, size.height() / 2), size);
+            const QRectF box = clearOfNames(QRectF(at + outward * away - QPointF(size.width() / 2, size.height() / 2), size), outward);
             // Two edges lying on top of each other would print one label over the other.
             if (std::ranges::any_of(taken, [&](const QRectF& other) { return other.intersects(box); })) continue;
             taken.push_back(box);
@@ -2818,7 +2825,7 @@ void TableView::paintEvent(QPaintEvent*) {
             const QPointF aside = lineSideways(across);
             const QSizeF size = metrics.size(0, text) + QSizeF(8, 4);
             const double away = size.height() * 0.8 + std::abs(aside.x()) * size.width() * 0.5;
-            const QRectF box(at + aside * away - QPointF(size.width() / 2, size.height() / 2), size);
+            const QRectF box = clearOfNames(QRectF(at + aside * away - QPointF(size.width() / 2, size.height() / 2), size), aside);
             if (std::ranges::any_of(taken, [&](const QRectF& other) { return other.intersects(box); })) continue;
             taken.push_back(box);
             lineLabels_.emplace_back(box, l.line);
@@ -3177,6 +3184,14 @@ void TableView::paintEdges(QPainter& p, const std::optional<Held>& box) const {
             p.drawPolyline(onScreen(line.along));
         }
     }
+}
+
+// A label over a panel's name would hide it: the label steps further out the way it already stands from its
+// edge, a little at a time, until it is clear of every name, or as far as is sensible.
+QRectF TableView::clearOfNames(QRectF box, QPointF away) const {
+    const auto overName = [&] { return std::ranges::any_of(nameBoxes_, [&](const auto& name) { return name.first.intersects(box); }); };
+    for (int step = 0; step < 6 && overName(); ++step) box.translate(away * (box.height() / 2.0));
+    return box;
 }
 
 void TableView::paintEdgeLengths(QPainter& p, std::vector<QRectF>& taken, bool chosenIsLabelled) {

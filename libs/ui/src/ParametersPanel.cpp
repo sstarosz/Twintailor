@@ -4,6 +4,7 @@
 #include <QEnterEvent>
 #include <QFocusEvent>
 #include <QGridLayout>
+#include <QSizePolicy>
 #include <QKeyEvent>
 #include <QLabel>
 #include <QLineEdit>
@@ -228,7 +229,8 @@ void ParametersPanel::show(const Document& doc, const Result& shapes) {
                 name->setModified(false);
             });
             auto* field = new ValueField(doc.get(parameter).unit, this);
-            field->setMinimumWidth(96);
+            // As wide as a number needs, and no wider: the name takes the rest of the row.
+            field->setSizePolicy(QSizePolicy::Fixed, field->sizePolicy().verticalPolicy());
             connect(field, &ValueField::typed, this, [this, parameter](const QString& text) { emit valueTyped(parameter, text); });
             connect(field, &ValueField::dragged, this, [this, parameter](double value, session::DragPhase phase) { emit valueDragged(parameter, value, phase); });
             QToolButton* copy = smallButton(Icon::Copy, theme::quiet, "Duplicate this parameter: the same value or formula under its name with \"_copy\".", this);

@@ -336,8 +336,9 @@ struct Scale {
 // T-shirt's shoulder, which has no setting of its own. It moves the two corners
 // of the edge along the edge's own direction until the edge is `length` long;
 // the edges that meet there follow, so a side edge slants. Curved edges: an arc
-// stays an arc through the same angle; a free curve cannot be given a length
-// (shape it with its handles). Lines drawn before it keep their places, as they
+// stays an arc through the same angle; a free curve keeps its handles where they
+// are beside its corners, and is refused only when the handles alone are longer
+// than asked. Lines drawn before it keep their places, as they
 // do for AdjustPoint, so put this before a Line.
 //
 // `keeping` says what stays where it is, "start" and "end" following the

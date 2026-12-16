@@ -413,7 +413,7 @@ TEST_CASE("a number field holds the number alone, and its unit is written right 
         return drawn;
     };
     type(field, "104");
-    EXPECT((field->text() == "104" && unitDrawn(0.0, 0.5) > 0 && unitDrawn(0.5, 1.0) == 0), "the text is the number alone, and its unit is written right after it: 104 cm");
+    EXPECT((field->text() == "104" && unitDrawn(0.0, 0.8) > 0 && unitDrawn(0.85, 1.0) == 0), "the text is the number alone, and its unit is written right after it: 104 cm");
     field->selectAll();
     EXPECT((field->selectedText() == "104"), "all of the text is the number: typing over it leaves the unit");
     type(field, "400 mm");
@@ -1209,7 +1209,7 @@ TEST_CASE("the Curve tool bends a line, its handle is dragged, and Cut along it 
 
     choose(w, Tool::Cut);
     click(table, table->toScreen(Vec2{(topLeft.x + topRight.x) / 2, topLeft.y - 1.0}));
-    click(table, table->toScreen(Vec2{(topLeft.x + topRight.x) / 2, topLeft.y - 10.0}));
+    click(table, table->toScreen(Vec2{(topLeft.x + topRight.x) / 2, topLeft.y - 9.5}));  // inside, above the bottom edge
     REQUIRE(lastIs<Cut>(w.doc(), plain));
     const OpRef<Cut> cut(w.doc().operations(plain).back());
     EXPECT((shape().contains(cut.edge()) && shape().edge(cut.edge()).arc.has_value()), "cutting along the curved line leaves a curved edge");
@@ -2181,6 +2181,63 @@ TEST_CASE("H hides the selected panels in 3D, and H again shows them; there is n
         EXPECT((w.window.shelf()->action(static_cast<Tool>(tool))->shortcut() != QKeySequence(Qt::Key_H)), "no tool takes H");
 }
 
+// #77
+TEST_CASE("Shift+H deactivates the selected panels and the table draws them faded; Shift+H again activates them", "[qt]")
+{
+    Table w;
+    w.window.activateWindow();
+    QApplication::processEvents();
+    REQUIRE(w.window.isActiveWindow());
+    const PanelId plain = w.panel("plain");
+    const PanelId driven = w.panel("driven");
+    const session::Session& session = w.window.session();
+    w.table()->fit();
+    // How bright the table is just inside the plain panel's corner, where its outline is drawn.
+    const auto brightness = [&] {
+        QApplication::processEvents();
+        const QImage picture = w.table()->grab().toImage();
+        const QPointF at = w.table()->toScreen(w.corner(plain, -1, -1)) + QPointF(1, -1);
+        return qGray(picture.pixel((at * picture.devicePixelRatio()).toPoint()));
+    };
+    emit w.table()->gestured(session::SelectPanels{{plain, driven}, session::Pick::Replace});
+    w.window.tick();
+    emit w.table()->gestured(session::SelectPanels{{}, session::Pick::Replace});
+    w.window.tick();
+    const int bright = brightness();
+    emit w.table()->gestured(session::SelectPanels{{plain, driven}, session::Pick::Replace});
+    w.window.tick();
+    w.table()->setFocus();
+    QTest::keyClick(w.table(), Qt::Key_H, Qt::ShiftModifier);
+    EXPECT((!session.panelActive(plain) && !session.panelActive(driven)), "Shift+H deactivates both selected panels");
+    EXPECT((session.panelShown(plain)), "and does not hide them");
+    emit w.table()->gestured(session::SelectPanels{{}, session::Pick::Replace});
+    w.window.tick();
+    EXPECT(brightness() < bright - 30, "the table draws a deactivated panel faded");
+    emit w.table()->gestured(session::SelectPanels{{plain, driven}, session::Pick::Replace});
+    w.window.tick();
+    w.table()->setFocus();
+    QTest::keyClick(w.table(), Qt::Key_H, Qt::ShiftModifier);
+    EXPECT((session.panelActive(plain) && session.panelActive(driven)), "and Shift+H again activates them");
+}
+
+// #207
+TEST_CASE("a length label on the table keeps clear of the panels' names: the right front of the T-shirt and trousers, selected and fitted", "[qt]")
+{
+    Window w;
+    w.window.openSample(7);
+    w.window.tick();
+    const PanelId front = w.panel("right front");
+    w.window.select(front);
+    w.window.tick();
+    TableView& table = *w.window.table();
+    table.fit();
+    table.grab();  // painted: the labels and names are where they are seen
+    REQUIRE((!table.lengthLabels().empty() && !table.nameBoxes().empty()));
+    for (const auto& [label, edge] : table.lengthLabels())
+        for (const auto& [name, panel] : table.nameBoxes())
+            EXPECT((!label.intersects(name)), "a length label is not drawn over " + w.doc().get(panel).name);
+}
+
 TEST_CASE("a press on the cloth in 3D gives the spot a blue dot there and on the table, paused or playing, without a pull; it stays until another spot is pressed", "[qt]")
 {
     Window w;
@@ -2899,6 +2956,43 @@ TEST_CASE("a change of a number updates the docks in place: seam cards, layer su
     EXPECT((w.window.outliner()->findItems("bodice", Qt::MatchExactly | Qt::MatchRecursive).size() == 1), "a rename shows in the Outliner");
 }
 
+// #333
+TEST_CASE("on and off are told apart in the Outliner: an off panel's row is drawn in the off colour, and its switch dim", "[qt]")
+{
+    Table w;
+    Outliner& outliner = *w.window.outliner();
+    const PanelId plain = w.panel("plain");
+    const PanelId driven = w.panel("driven");
+    const auto rowOf = [&](PanelId panel) -> const QTreeWidgetItem* {
+        const QTreeWidgetItem* panels = outliner.topLevelItem(3);
+        for (int i = 0; i < panels->childCount(); ++i)
+            if (panels->child(i)->text(0) == QString::fromStdString(w.doc().get(panel).name)) return panels->child(i);
+        FAIL("the panel has no row");
+    };
+    // How bright a switch is drawn: the mean grey of its icon's opaque pixels.
+    const auto brightness = [&](const QTreeWidgetItem* row, int column) {
+        const QImage picture = row->icon(column).pixmap(16, 16).toImage();
+        double sum = 0.0;
+        int count = 0;
+        for (int y = 0; y < picture.height(); ++y)
+            for (int x = 0; x < picture.width(); ++x)
+                if (const QRgb pixel = picture.pixel(x, y); qAlpha(pixel) > 128) sum += qGray(pixel), ++count;
+        REQUIRE(count > 0);
+        return sum / count;
+    };
+    emit outliner.panelActiveChanged(plain, false);
+    emit outliner.panelShownChanged(driven, false);
+    w.window.tick();
+    REQUIRE((!w.window.session().panelActive(plain) && !w.window.session().panelShown(driven)));
+    EXPECT((rowOf(plain)->foreground(0).color() == theme::switchedOff), "a deactivated panel's row is drawn in the off colour");
+    EXPECT((rowOf(driven)->foreground(0).color() == theme::switchedOff), "so is a hidden one's");
+    EXPECT((brightness(rowOf(plain), Outliner::activeColumn) + 40 < brightness(rowOf(driven), Outliner::activeColumn)), "an activation that is off is dimmer than one that is on");
+    EXPECT((brightness(rowOf(driven), Outliner::eyeColumn) + 40 < brightness(rowOf(plain), Outliner::eyeColumn)), "and so is an eye that is shut");
+    emit outliner.panelActiveChanged(plain, true);
+    w.window.tick();
+    EXPECT((rowOf(plain)->foreground(0).color() != theme::switchedOff), "activated again, its row is drawn as before");
+}
+
 TEST_CASE("a panel is renamed, made base only and deleted in the Outliner", "[qt]")
 {
     Window w;
@@ -3112,6 +3206,30 @@ void dragField(QWidget& field, double pixels) {
 }
 
 } // namespace
+
+// #21
+TEST_CASE("a field that holds a number only shows it without a document, takes no formula, and stops a pull at its limits", "[qt]")
+{
+    Window w;
+    ValueField alone(Unit::Length);
+    alone.show(2.5);
+    EXPECT((alone.text() == "2.5" && !alone.property("formula").toBool()), "a plain number is shown with no document and no shapes");
+    const PanelId front = w.panel("front");
+    w.window.select(front);
+    w.window.tick();
+    ValueField* distance = w.window.attributes()->particleDistance();
+    type(distance, "= 1 + 1");
+    EXPECT((!w.doc().get(front).particleDistance && distance->property("refused").toBool()), "a formula typed is refused, and the field marked");
+    EXPECT((distance->toolTip().contains("cannot be a formula") && w.window.helpLine().contains("cannot be a formula")), "why is said on the field and in the help line");
+    type(distance, "15 mm");
+    EXPECT((w.doc().get(front).particleDistance == 1.5), "a number typed in another unit is taken");
+
+    dragField(*distance, -3000.0);
+    EXPECT((w.doc().get(front).particleDistance == finestParticleDistance), "a pull stops at the finest distance");
+    ValueField* order = w.window.attributes()->wearOrder();
+    dragField(*order, 3000.0);
+    EXPECT((w.doc().get(front).wearOrder == outermostWearOrder), "a wear order pulled stops at the outermost, a whole number");
+}
 
 // #5
 TEST_CASE("a number dragged has no edge of the screen: the pointer is hidden and held still while the number moves, shows again where it was pressed, and it is one undo step", "[qt]")
@@ -3702,6 +3820,26 @@ TEST_CASE("a T-shirt side seam is sewn straight by two clicks, wherever the seco
     click(table, table->toScreen(onEdge(sideB, 0.15)));
     REQUIRE(w.doc().seams().size() == 4);
     EXPECT((w.doc().get(w.doc().seams().back()).sewsAs(side)), "the first clicked near its upper end, the second near its hem: straight all the same");
+}
+
+// #126
+TEST_CASE("every parameter name of every sample is seen whole in the Parameters dock of a window 1500 pixels wide; a value box is as wide as its number", "[qt]")
+{
+    Window w;
+    w.window.resize(1500, 900);
+    for (std::size_t i = 0; i < session::samples().size(); ++i) {
+        w.window.openSample(i);
+        w.window.tick();
+        QApplication::processEvents();
+        for (const Param parameter : w.doc().parameters()) {
+            const QLineEdit* name = w.window.parameters()->nameField(parameter);
+            REQUIRE(name != nullptr);
+            const int needs = name->fontMetrics().horizontalAdvance(name->text());
+            EXPECT((needs <= name->contentsRect().width() - 4), std::string(session::samples()[i].name) + ": " + name->text().toStdString() + " is seen whole");
+            const QWidget* value = w.window.parameters()->field(parameter);
+            EXPECT((value->width() <= value->sizeHint().width()), "its value box is no wider than a number needs");
+        }
+    }
 }
 
 TEST_CASE("a parameter's name that does not fit shows its start, and whole in its tooltip", "[qt]")
@@ -6742,9 +6880,10 @@ struct SewnRow : Window {
     }
     TableView* table() const { return window.table(); }
     QPointF at(double x, double y) const { return table()->toScreen({x, y}); }
-    // On the first seam's left edge and the second one's right edge, away from the ends and their links.
-    QPointF onFirst() const { return at(30, 15); }
-    QPointF onSecond() const { return at(100, 15); }
+    // On the first seam's left edge and the second one's right edge, away from the ends and their links;
+    // a hair inside the panel, as a point exactly on the outline is inside or out by rounding.
+    QPointF onFirst() const { return at(29.95, 15); }
+    QPointF onSecond() const { return at(100.05, 15); }
     void seamMode() { window.shelf()->action(session::SelectionMode::Seam)->trigger(); }
     bool inSeamMode() const { return window.shelf()->action(session::SelectionMode::Seam)->isChecked(); }
     int amberLines() const {

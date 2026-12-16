@@ -120,11 +120,9 @@ void AvatarDialog::chosen() {
 }
 
 void AvatarDialog::showChoice() {
-    const Document none;
-    const Result nothing;
     for (ValueField* field : {scale_, height_}) field->setModified(false);  // what is chosen replaces what was typed
-    scale_->show(Expr(choice_.rescale), none, nothing);
-    height_->show(Expr(fileHeight() * choice_.cmPerUnit()), none, nothing);
+    scale_->show(choice_.rescale);
+    height_->show(fileHeight() * choice_.cmPerUnit());
     const QSignalBlocker quiet(unit_);
     unit_->setCurrentIndex(unit_->findData(choice_.unit));
 }

@@ -194,7 +194,8 @@ MainWindow::MainWindow(session::Threading threading, QWidget* parent) : QMainWin
     addDockWidget(Qt::RightDockWidgetArea, attributesDock);
     // Docks stacked as tabs show their tabs on top, as Maya's do.
     setTabPosition(Qt::AllDockWidgetAreas, QTabWidget::North);
-    resizeDocks({outlinerDock, attributesDock}, {240, 300}, Qt::Horizontal);
+    // The left docks are as wide as the samples' longest parameter name beside its number needs.
+    resizeDocks({outlinerDock, attributesDock}, {270, 300}, Qt::Horizontal);
     docks_ = {outlinerDock, parametersDock, attributesDock};
 
     help_ = new QLabel(this);
@@ -489,7 +490,7 @@ void MainWindow::refresh() {
     if (settingChosen_ == Outliner::Setting::fabric) settings = doc.fabric();
     attributes_->show(doc, shapes, selected, viewUntil_, seams, settings);
     table_->show(doc, viewUntil_ ? past_ : shapes, selected, drafting_.selection.corners, drafting_.tool, drafting_.selection.others, seams, drafting_.mode(),
-                 drafting_.selection.edges, drafting_.selection.lines);
+                 drafting_.selection.edges, drafting_.selection.lines, session_.inactivePanels());
     showSpace();
     // A layer's reference being chosen: offer what that layer could use.
     if (picking_ && (!doc.contains(picking_->operation))) picking_.reset();
@@ -759,8 +760,7 @@ void MainWindow::connectParts() {
         });
     });
     connect(attributes_, &AttributeEditor::thicknessDragged, this, [this](double value, session::DragPhase phase) {
-        // A number pulled past a limit stays at it.
-        dragField(phase, session::SetThickness{Expr(std::clamp(value, thinnestFabric, thickestFabric))});
+        dragField(phase, session::SetThickness{Expr(value)});  // the field holds a pull to its limits
     });
     connect(outliner_, &Outliner::panelChosen, this, [this](PanelId panel) { select(panel); });
     connect(outliner_, &Outliner::panelsPicked, this, [this](const std::vector<PanelId>& panels, session::Pick how) {
@@ -1212,8 +1212,7 @@ void MainWindow::connectParts() {
     });
     connect(attributes_, &AttributeEditor::particleDistanceDragged, this, [this](PanelId panel, double value, session::DragPhase phase) {
         if (!session_.document().contains(panel)) return;
-        // A number pulled past a limit stays at it.
-        dragField(phase, session::SetParticleDistance{panel, Expr(std::clamp(value, finestParticleDistance, coarsestParticleDistance))});
+        dragField(phase, session::SetParticleDistance{panel, Expr(value)});  // the field holds a pull to its limits
     });
     // A wear order, the eye or the activation of one of several selected panels is given to them all.
     const auto withIt = [this](PanelId panel) {
@@ -1229,8 +1228,7 @@ void MainWindow::connectParts() {
     });
     connect(attributes_, &AttributeEditor::wearOrderDragged, this, [this, withIt](PanelId panel, double value, session::DragPhase phase) {
         if (!session_.document().contains(panel)) return;
-        // A whole number, and one pulled past a limit stays at it.
-        dragField(phase, session::SetWearOrder{withIt(panel), Expr(std::clamp(std::round(value), 0.0, static_cast<double>(outermostWearOrder)))});
+        dragField(phase, session::SetWearOrder{withIt(panel), Expr(value)});  // the field holds a pull to whole numbers within its limits
     });
     connect(outliner_, &Outliner::bodyShownChanged, this, &MainWindow::showBody);
     connect(outliner_, &Outliner::bodySeeThroughChanged, this, &MainWindow::showBodySeeThrough);
@@ -1240,6 +1238,7 @@ void MainWindow::connectParts() {
     });
     connect(outliner_, &Outliner::panelActiveChanged, this, [this, withIt](PanelId panel, bool active) {
         for (const PanelId each : withIt(panel)) session_.setPanelActive(each, active);
+        refresh();  // the table draws a deactivated panel faded
         tick();
     });
     connect(outliner_, &Outliner::seamShownChanged, this, [this](SeamId seam, bool shown) {
@@ -1322,6 +1321,18 @@ void MainWindow::buildMenus() {
         for (const PanelId panel : panels) session_.setPanelShown(panel, show);
         tick();
     })->setObjectName("hidePanels");
+    // Shift+H beside it: the selected panels take no part in the cloth, and take part again when all of them were out.
+    item(view, "Deactivate or activate the selected panels", QKeySequence(Qt::SHIFT | Qt::Key_H), this, [this] {
+        const std::vector<PanelId> panels = selectedPanels();
+        if (panels.empty()) {
+            say("Select a panel first: Shift+H deactivates it, and Shift+H again activates it.");
+            return;
+        }
+        const bool active = std::ranges::none_of(panels, [this](PanelId panel) { return session_.panelActive(panel); });
+        for (const PanelId panel : panels) session_.setPanelActive(panel, active);
+        refresh();  // the table draws a deactivated panel faded
+        tick();
+    })->setObjectName("deactivatePanels");
     view->addSeparator();
     seeThroughAction_ = view->addAction("See-through body");
     seeThroughAction_->setObjectName("seeThroughBody");
@@ -1427,7 +1438,10 @@ void MainWindow::typed(const session::PanelField& place, const QString& text, Va
 }
 
 std::optional<Expr> MainWindow::read(const QString& text, Unit unit, ValueField* field) {
-    const std::variant<Expr, TextError> value = parseValue(text.toStdString(), unit, session_.document());
+    std::variant<Expr, TextError> value = parseValue(text.toStdString(), unit, session_.document());
+    // A field that holds a number only takes no formula, whatever it names.
+    if (const Expr* typed = std::get_if<Expr>(&value); typed && field && field->numberOnly() && !asNumber(*typed))
+        value = TextError{.message = "Type a number here, such as 2 or 4 mm: it cannot be a formula."};
     if (const TextError* problem = std::get_if<TextError>(&value)) {
         const QString why = QString::fromStdString(problem->message);
         say(why, true);

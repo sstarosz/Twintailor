@@ -77,8 +77,8 @@ ValueField::ValueField(Unit unit, QWidget* parent) : QLineEdit(parent), unit_(un
     setFocusPolicy(Qt::TabFocus);
     keepRoomForUnit();
     connect(this, &QLineEdit::editingFinished, this, [this] {
-        if (text() != shown_) emit typed(text());
-        else mark(*this, "refused", false);  // what is shown, typed over something refused
+        if (text() == shown_) mark(*this, "refused", false);  // what is shown, typed over something refused
+        else emit typed(text());
     });
 }
 
@@ -96,17 +96,27 @@ QSize ValueField::sizeHint() const {
 
 void ValueField::show(const Expr& value, const Document& doc, const Result& shapes) {
     if (hasFocus() && isModified()) return;  // the user is typing
+    numberOnly_ = false;
     const std::optional<double> number = asNumber(value);
-    const bool formula = !number.has_value();
+    const std::optional<double> worked = number ? std::nullopt : valueOf(value, shapes);
+    showText(fieldText(value, unit_, doc), number, worked, worked ? QString::fromStdString(formatValue(*worked, unit_)) : QString());
+}
+
+void ValueField::show(double value) {
+    if (hasFocus() && isModified()) return;  // the user is typing
+    numberOnly_ = true;
+    showText(fieldText(value, unit_), value, std::nullopt, QString());
+}
+
+void ValueField::showText(const QString& text, std::optional<double> number, std::optional<double> worked, const QString& tip) {
     number_ = number;
-    worked_ = formula ? valueOf(value, shapes) : std::nullopt;
-    shown_ = fieldText(value, unit_, doc);
-    const QString tip = formula && worked_ ? QString::fromStdString(formatValue(*worked_, unit_)) : QString();
+    worked_ = worked;
+    shown_ = text;
     // What is already shown is left alone: setting it again paints the field again.
     if (toolTip() != tip) setToolTip(tip);
-    if (text() != shown_) setText(shown_);
+    if (this->text() != shown_) setText(shown_);
     setModified(false);
-    mark(*this, "formula", formula);
+    mark(*this, "formula", !number.has_value());
     mark(*this, "refused", false);
     showCursor();
 }

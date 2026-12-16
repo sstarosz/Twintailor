@@ -33,6 +33,7 @@ inline const QColor axisZ{110, 150, 240};
 
 inline const QColor text{230, 231, 234};
 inline const QColor quiet{154, 158, 167};  // labels and units: still 4.5:1 on the panels
+inline const QColor switchedOff{98, 102, 110};  // a row whose panel is hidden or deactivated, and its switch
 inline const QColor panel{32, 34, 38};
 inline const QColor header{43, 45, 50};
 inline const QColor field{20, 21, 23};
