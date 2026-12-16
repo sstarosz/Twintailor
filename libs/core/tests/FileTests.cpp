@@ -34,8 +34,8 @@ TEST_CASE("documents round-trip through text")
     OpRef<Bezier> curve = doc.add(half, Bezier{.edge = rect.top(), .startHandle = {5, -7.5}, .endHandle = {-5, 3}});
     doc.add(half, AdjustPoint{.corner = rect.bottomRight(), .dx = 4_cm, .dy = 0_cm});
     const OpRef<AddPoint> point = doc.add(half, AddPoint{.at = {rect.bottom(), waist / 200}});
-    const OpRef<Dart> dart = doc.add(half, Dart{.at = {rect.right(), waist / 8}, .measured = AddPoint::Measured::FromEnd, .width = 1.5_cm, .depth = ease, .legs = Dart::Legs::Convex, .bow = 0.4_cm});
-    const OpRef<Dart> inside = doc.add(half, Dart{.at = {rect.left(), 0.5}, .measured = AddPoint::Measured::Share, .width = 2_cm, .depth = 9_cm, .fromEdge = ease * 3, .tail = 5_cm, .lean = 12.0});
+    const OpRef<Dart> dart = doc.add(half, Dart{.at = {rect.right(), waist / 8}, .measured = AddPoint::Measured::FromEnd, .width = 1.5_cm, .height = ease, .legs = Dart::Legs::Convex, .bow = 0.4_cm});
+    const OpRef<Dart> inside = doc.add(half, Dart{.at = {rect.left(), 0.5}, .measured = AddPoint::Measured::Share, .width = 2_cm, .height = 14_cm, .depth = 2_cm, .fromEdge = ease * 3, .tail = -2_cm, .lean = 12.0});
     OpRef<LineBetween> line = lineOnEdges(doc, half, EdgePoint{rect.left(), 0.5}, EdgePoint{rect.right(), 0.25});
     OpRef<Cut> cut = doc.add(half, Cut{.along = line.line(), .keep = Cut::Side::Right});
     OpRef<Mirror> fold = doc.add(half, Mirror{.across = cut.farPart(rect.left())});
@@ -62,9 +62,9 @@ TEST_CASE("documents round-trip through text")
     EXPECT_NEAR((after[half].length(rect.bottom())), (before[half].length(rect.bottom())), "same shapes");
     EXPECT((again.get(point).at.edge == rect.bottom() && toText(again).find("AddPoint") != std::string::npos), "an added point survives");
     EXPECT((again.get(dart).measured == AddPoint::Measured::FromEnd && again.get(dart).legs == Dart::Legs::Convex && asNumber(again.get(dart).bow) == 0.4 &&
-            !asNumber(again.get(dart).depth) && text.find(" Dart ") != std::string::npos),
+            !asNumber(again.get(dart).height) && text.find(" Dart ") != std::string::npos),
            "a dart survives: where it is measured from, its kind of legs, its numbers and its formulas");
-    EXPECT((!asNumber(again.get(inside).fromEdge) && asNumber(again.get(inside).tail) == 5.0 && asNumber(again.get(inside).lean) == 12.0), "a dart inside the panel too: how far in from its edge, its tail and its lean");
+    EXPECT((!asNumber(again.get(inside).fromEdge) && asNumber(again.get(inside).tail) == -2.0 && asNumber(again.get(inside).lean) == 12.0), "a dart inside the panel too: how far in from its edge, its tail and its lean");
     EXPECT((asNumber(again.get(scale).y) == 0.9 && !asNumber(again.get(scale).x) && toText(again).find(" Scale ") != std::string::npos),
            "a scale survives, its formula too");
     EXPECT((again.get(waist).name == "waist \"low\"" && again.get(half).angle == 30.0 && !again.enabled(curve)), "names, placement and switched-off steps survive");
@@ -683,9 +683,13 @@ std::string today(std::string_view text) {
             line.insert(line.rfind(" 1 e "), " n 0 n 0");
             line.replace(line.size() - 2, 2, " 1 0");
         }
+        // A dart written with its depth and no height: its depth is its height now, and it has nothing more of
+        // its own; on its edge, it has no tail and no lean.
         if (const std::size_t dart = line.find(" Dart 1 4 "); dart != std::string::npos) {
-            line.replace(dart, 10, " Dart 1 7 ");
-            line.insert(line.rfind(" 1 e "), " n 0 n 8 n 0");
+            line.replace(dart, 10, " Dart 1 8 ");
+            const std::size_t bow = line.rfind(" n ", line.rfind(" 1 e ") - 1);
+            line.insert(bow, " n 0");
+            line.insert(line.rfind(" 1 e "), " n 0 n 0 n 0");
         }
         // Pleats written without how their folds are pressed are folded flat and held: three more values.
         if (const std::size_t pleats = line.find(" Pleats 1 5 "); pleats != std::string::npos) {
@@ -860,6 +864,23 @@ TEST_CASE("a point's place in cm from an end and its offset are saved and read; 
     EXPECT((evaluate(old).ok()), "and its panel has its shape");
     const std::variant<SavedScene, FileError> unknown = fromText("twintailor 4\nnext 4\npanel 1 \"a\" 0 0 0 0\nop 2 Rect 1 2 n 20 n 30 0 0\nop 3 AddPoint 1 3 n 5 n 0 n 0 1 e 2 3 0 1 7\nend\n");
     EXPECT((std::holds_alternative<FileError>(unknown)), "a way of measuring this version does not know is refused");
+}
+
+TEST_CASE("a dart saved with its depth and its tail as distances from its widest place opens with its tip and its tail where they were")
+{
+    // The dart as it was written before it had a height: 10 cm along, 2 cm wide, 12 cm to the tip, bow 0.3, 14 cm in,
+    // 8 cm to the tail, no lean.
+    const std::variant<SavedScene, FileError> read = fromText(
+        "twintailor 4\nnext 4\npanel 1 \"a\" 0 0 0 0\nop 2 Rect 1 2 n 20 n 30 0 0\nop 3 Dart 1 7 n 10 n 2 n 12 n 0.3 n 14 n 8 n 0 1 e 2 0 0 2 1 0\nend\n");
+    REQUIRE(std::holds_alternative<SavedScene>(read));
+    const Document& doc = std::get<SavedScene>(read).document;
+    const OpRef<Dart> dart(OpId{3});
+    EXPECT((asNumber(doc.get(dart).height) == 20.0 && asNumber(doc.get(dart).depth) == 2.0 && asNumber(doc.get(dart).tail) == -2.0), "its height is both distances; the tip has 2 cm more of its own");
+    const Result result = evaluate(doc);
+    INFO((result.errors.empty() ? std::string() : result.errors.front().message));
+    REQUIRE(result.ok());
+    EXPECT((length(result[PanelId{1}].position(dart.tip()) - Vec2{10.0, 26.0}) < 1e-9), "the tip 12 cm past the widest place");
+    EXPECT((length(result[PanelId{1}].position(dart.tail()) - Vec2{10.0, 6.0}) < 1e-9), "and the tail 8 cm before it");
 }
 
 TEST_CASE("the kept texts are written back to the letter")

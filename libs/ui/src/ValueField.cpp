@@ -2,10 +2,12 @@
 
 #include <QAction>
 #include <QContextMenuEvent>
+#include <QCursor>
 #include <QMenu>
 #include <QKeyEvent>
 #include <QMouseEvent>
 #include <QPainter>
+#include <QScreen>
 #include <QStyle>
 #include <QStyleOptionFrame>
 #include <algorithm>
@@ -44,6 +46,19 @@ double stepFor(Unit unit, double value) {
 
 } // namespace
 
+// A dragged number goes no further than the field's limits: to a limit it may be, or a grain short of one it may
+// not be. A count is the nearest whole number inside them.
+double ValueField::heldToLimits(double value, double grain) const {
+    if (std::isfinite(limits_.low)) value = std::max(value, limits_.lowIncluded ? limits_.low : limits_.low + grain);
+    if (std::isfinite(limits_.high)) value = std::min(value, limits_.highIncluded ? limits_.high : limits_.high - grain);
+    if (limits_.whole) {
+        const double least = limits_.lowIncluded ? std::ceil(limits_.low) : std::floor(limits_.low) + 1.0;
+        const double most = limits_.highIncluded ? std::floor(limits_.high) : std::ceil(limits_.high) - 1.0;
+        value = std::clamp(std::round(value), least, most);
+    }
+    return value;
+}
+
 ValueField::ValueField(Unit unit, QWidget* parent) : QLineEdit(parent), unit_(unit) {
     // A click must not give focus by itself: Qt gives it before the press
     // reaches the field, and a focused field types instead of dragging. The
@@ -53,6 +68,18 @@ ValueField::ValueField(Unit unit, QWidget* parent) : QLineEdit(parent), unit_(un
         if (text() != shown_) emit typed(text());
         else mark(*this, "refused", false);  // what is shown, typed over something refused
     });
+}
+
+QSize ValueField::sizeHint() const {
+    // As QLineEdit works out its own hint, with room for a number in place of its 17 'x'.
+    ensurePolished();
+    const QMargins text = textMargins(), contents = contentsMargins();
+    const int room = fontMetrics().horizontalAdvance(QStringLiteral("-000.0 cm")) + 4 + text.left() + text.right() + contents.left() + contents.right();
+    QStyleOptionFrame option;
+    initStyleOption(&option);
+    QSize hint = QLineEdit::sizeHint();
+    hint.setWidth(style()->sizeFromContents(QStyle::CT_LineEdit, &option, QSize(room, hint.height()), this).width());
+    return hint;
 }
 
 void ValueField::show(const Expr& value, const Document& doc, const Result& shapes) {
@@ -78,7 +105,11 @@ void ValueField::show(const Expr& value, const Document& doc, const Result& shap
 }
 
 // A number not being typed in shows that it can be dragged sideways.
-void ValueField::showCursor() { setCursor(number_ && !hasFocus() ? Qt::SizeHorCursor : Qt::IBeamCursor); }
+void ValueField::showCursor() {
+    // While the number is pulled the pointer stays hidden, whatever the number is set to meanwhile.
+    if (drag_ && drag_->heldAt) setCursor(Qt::BlankCursor);
+    else setCursor(number_ && !hasFocus() ? Qt::SizeHorCursor : Qt::IBeamCursor);
+}
 
 // What follows a number of the field's unit, as it is written: " cm", "°", " %"; nothing for a bare number.
 QString ValueField::unitWord() const {
@@ -136,16 +167,21 @@ std::optional<double> ValueField::typedNumber() const {
 
 void ValueField::mousePressEvent(QMouseEvent* event) {
     if (event->button() == Qt::LeftButton && dragWhileTyping_) {
-        // The field takes the focus by Tab only, so that a press elsewhere pulls it: here a press is for typing.
+        // The field takes the focus by Tab only, so that a press elsewhere pulls it. Whether this press is a
+        // pull or a click for typing is known when the mouse moves or the button comes up.
         clickedIn_ = !hasFocus();
+        if (const std::optional<double> number = typedNumber()) {
+            drag_ = Drag{.lastX = event->position().x(), .start = *number, .step = dragStep_ ? *dragStep_ : stepFor(unit_, *number), .pressedAt = event->position()};
+            event->accept();
+            return;
+        }
         if (clickedIn_) setFocus(Qt::MouseFocusReason);
-        if (const std::optional<double> number = typedNumber()) drag_ = Drag{event->position().x(), *number, dragStep_ ? *dragStep_ : stepFor(unit_, *number)};
-        QLineEdit::mousePressEvent(event);  // the cursor goes where it was clicked
+        QLineEdit::mousePressEvent(event);  // a formula is only typed
         return;
     }
     if (event->button() == Qt::LeftButton && !hasFocus()) {
         if (number_) {
-            drag_ = Drag{event->position().x(), *number_, dragStep_ ? *dragStep_ : stepFor(unit_, *number_)};
+            drag_ = Drag{.lastX = event->position().x(), .start = *number_, .step = dragStep_ ? *dragStep_ : stepFor(unit_, *number_), .pressedAt = event->position()};
             event->accept();
             return;
         }
@@ -159,16 +195,46 @@ void ValueField::mouseMoveEvent(QMouseEvent* event) {
         QLineEdit::mouseMoveEvent(event);
         return;
     }
-    const double pulled = event->position().x() - drag_->pressedX;  // right is more
-    if (!drag_->moving && std::abs(pulled) <= dragSlack) return;
-    const double step = drag_->step * (event->modifiers() & Qt::ShiftModifier ? 10.0 : event->modifiers() & Qt::AltModifier ? 0.1 : 1.0);
-    const double grain = drag_->step * 0.1;  // values land on a tenth of a step, whatever the keys
-    const double value = std::round((drag_->start + std::round(pulled) * step) / grain) * grain;
-    const bool first = !drag_->moving;
-    drag_->moving = true;
-    if (!first && value == drag_->value) return;
-    drag_->value = value;
+    Drag& drag = *drag_;
+    if (drag.heldAt) {
+        // The pointer is put back where it is held after each move: what it moved since is the mouse's way.
+        // The move that putting it back makes is no way at all.
+        drag.pulled += event->globalPosition().x() - drag.heldAt->x();
+        if (event->globalPosition().toPoint() != *drag.heldAt) QCursor::setPos(screen(), *drag.heldAt);
+    } else {
+        drag.pulled += event->position().x() - drag.lastX;
+        drag.lastX = event->position().x();
+    }
+    if (!drag.moving && std::abs(drag.pulled) <= dragSlack) return;
+    const double step = drag.step * (event->modifiers() & Qt::ShiftModifier ? 10.0 : event->modifiers() & Qt::AltModifier ? 0.1 : 1.0);
+    const double grain = drag.step * 0.1;  // values land on a tenth of a step, whatever the keys
+    const double free = std::round((drag.start + std::round(drag.pulled) * step) / grain) * grain;
+    const double value = heldToLimits(free, grain);
+    // Pulled past a limit, the way back starts at the limit: the mouse moved beyond it does not count.
+    if (free < limits_.low || free > limits_.high) drag.pulled = (value - drag.start) / step;
+    const bool first = !drag.moving;
+    drag.moving = true;
+    if (first) {
+        // From here the mouse moves the number, not the pointer: hidden and held, it meets no edge.
+        drag.heldAt = event->globalPosition().toPoint();
+        drag.shownBefore = cursor().shape();
+        QCursor::setPos(screen(), *drag.heldAt);
+        setCursor(Qt::BlankCursor);
+    }
+    if (!first && value == drag.value) return;
+    drag.value = value;
     emit dragged(value, first ? twintailor::session::DragPhase::Begin : twintailor::session::DragPhase::Continue);
+    // The field's owner refuses what it cannot take while the signal is answered: the pull stops at the last
+    // value taken, and the way beyond it does not count.
+    if (!drag_ || !drag_->refusedNow) {
+        if (drag_) drag_->taken = value;
+        return;
+    }
+    Drag& refused = *drag_;
+    refused.refusedNow = false;
+    refused.pulled = (refused.taken - refused.start) / step;
+    refused.value = refused.taken;
+    emit dragged(refused.taken, twintailor::session::DragPhase::Continue);
 }
 
 void ValueField::mouseReleaseEvent(QMouseEvent* event) {
@@ -182,19 +248,18 @@ void ValueField::mouseReleaseEvent(QMouseEvent* event) {
     }
     const Drag was = *drag_;
     drag_.reset();
-    if (dragWhileTyping_) {
-        if (was.moving) emit dragged(was.value, twintailor::session::DragPhase::End);
-        else QLineEdit::mouseReleaseEvent(event);
-        if (into && !was.moving) selectNumber();
-        return;
+    if (was.heldAt) {
+        QCursor::setPos(screen(), *was.heldAt);
+        setCursor(was.shownBefore);
     }
     if (was.moving) {
         emit dragged(was.value, twintailor::session::DragPhase::End);
-    } else {
-        // A click without a drag: type.
-        setFocus(Qt::MouseFocusReason);
-        selectNumber();
+        return;
     }
+    // A click without a pull: type.
+    setFocus(Qt::MouseFocusReason);
+    if (dragWhileTyping_ && !into) setCursorPosition(cursorPositionAt(was.pressedAt.toPoint()));
+    else selectNumber();
 }
 
 // A double-click selects the number with its unit, not the one word under the pointer: the unit alone is
@@ -268,8 +333,15 @@ void ValueField::focusOutEvent(QFocusEvent* event) {
 bool ValueField::refused() const { return property("refused").toBool(); }
 
 void ValueField::refuse(const QString& why) {
+    if (drag_ && drag_->moving) drag_->refusedNow = true;
     mark(*this, "refused", true);
     setToolTip(why);
+}
+
+void refuseWhatIsPulled(QWidget& card, const QString& why) {
+    if (why.isEmpty()) return;
+    for (ValueField* field : card.findChildren<ValueField*>())
+        if (field->drag_ && field->drag_->moving) field->refuse(why);
 }
 
 } // namespace twintailor::ui

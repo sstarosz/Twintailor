@@ -13,7 +13,7 @@ namespace {
 constexpr std::array<Offered, 17> everything{{
     {Offer::Rectangle, "Rectangle", "a width and a height", true},
     {Offer::Circle, "Circle", "a radius; a sweep below 360 makes a slice", true},
-    {Offer::RingSector, "Ring sector", "for a circle skirt: inner length, sweep, depth", true},
+    {Offer::RingSector, "Ring", "a whole ring or part of one, as for a circle skirt: inner length, sweep, depth", true},
     {Offer::Instance, "Instance", "the finished outline of another panel", true},
     {Offer::Curve, "Curve", "bend an edge into an arc", false},
     {Offer::FreeCurve, "Free curve", "shape an edge with two handles", false},
