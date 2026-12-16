@@ -73,6 +73,8 @@ TEST_CASE("values are shown with their units and read back")
     EXPECT((formatNumber(2.0 / 3.0, Unit::Fraction) == "66.7" && unitSymbol(Unit::Fraction) == "%"), "a field that shows its unit beside the number writes the number without it");
     EXPECT((formatNumber(15.524, Unit::Length) == "15.52" && unitSymbol(Unit::Length) == "cm" && unitSymbol(Unit::None).empty()), "a length in centimetres, and a plain number with no unit");
     EXPECT((formatValue(-0.0001, Unit::Length) == "0 cm"), "never minus nothing");
+    EXPECT((formatChange(180.0, 160.0, Unit::Angle) == "180° \u2212 20° = 160°"), "a change is written as the sum, with what it comes to: 180° − 20° = 160°");
+    EXPECT((formatChange(-180.0, -160.0, Unit::Angle) == "-180° + 20° = -160°"), "and the other way, with the sign of each number");
 
     Document doc;
     const auto read = [&](std::string_view text) {

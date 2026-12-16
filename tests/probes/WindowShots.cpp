@@ -12,6 +12,7 @@
 #include <QApplication>
 #include <QCursor>
 #include <QDir>
+#include <QKeyEvent>
 #include <QMouseEvent>
 #include <QScreen>
 #include <array>
@@ -173,6 +174,31 @@ int main(int argc, char** argv) {
         shots.choose(Tool::Crease);
         click(&table, table.toScreen({15.0, 20.0}));
         shots.card(*table.creaseCard(), "crease");
+    });
+    shots.scene("crease colours", [&] {
+        // Five creases from a full turn to the front, which opens, to a full turn to the back, on the panel as it is and
+        // selected, where they lie on the amber.
+        shots.open([](Document& doc, PanelId panel) { doc.add(panel, Rect{.width = 60_cm, .height = 40_cm}); });
+        constexpr std::array<double, 5> angles{180.0, 90.0, 20.0, -90.0, -180.0};
+        for (std::size_t i = 0; i < angles.size(); ++i) {
+            const double x = 10.0 * static_cast<double>(i + 1);
+            shots.choose(Tool::Line);
+            click(&table, table.toScreen({x, 0.0}));
+            click(&table, table.toScreen({x, 40.0}));
+            shots.choose(Tool::Crease);
+            click(&table, table.toScreen({x, 20.0}));
+            ValueField& angle = *table.creaseCard()->angleField();
+            angle.setText(fieldText(angles.at(i), Unit::Angle));
+            if (i == 0) table.creaseCard()->opensField()->setText(fieldText(20.0, Unit::Angle));  // the first opens: 180° − 20° = 160° at its other end
+            QKeyEvent enter(QEvent::KeyPress, Qt::Key_Return, Qt::NoModifier);
+            QApplication::sendEvent(&angle, &enter);
+            shots.settle();
+        }
+        shots.choose(Tool::Select);
+        window.select(std::nullopt);
+        shots.save("crease-colours");
+        window.select(window.session().document().panels().front());
+        shots.save("crease-colours-selected");
     });
     shots.scene("point", [&] {
         shots.open([](Document& doc, PanelId panel) { doc.add(panel, Rect{.width = 30_cm, .height = 40_cm}); });

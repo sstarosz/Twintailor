@@ -52,5 +52,8 @@ std::string formatValue(double value, Unit unit);
 // The number reads back with parseValue in the same unit.
 std::string formatNumber(double value, Unit unit);
 std::string_view unitSymbol(Unit unit);
+// How a value changes from `from` to `to`, written as the sum a person would do, so that the result is read and
+// not worked out: formatChange(180, 160, Angle) -> "180° − 20° = 160°", (-180, -160) -> "-180° + 20° = -160°".
+std::string formatChange(double from, double to, Unit unit);
 
 } // namespace twintailor

@@ -304,4 +304,9 @@ std::string formatValue(double value, Unit unit) {
     return formatNumber(value, unit) + (unit == Unit::Angle ? "" : " ") + std::string(symbol);
 }
 
+std::string formatChange(double from, double to, Unit unit) {
+    const double by = to - from;
+    return formatValue(from, unit) + (by < 0.0 ? " \u2212 " : " + ") + formatValue(std::abs(by), unit) + " = " + formatValue(to, unit);
+}
+
 } // namespace twintailor

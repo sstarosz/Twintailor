@@ -384,7 +384,7 @@ length. With no edge selected, Measure is the tape for the body (above).
   with its numbers; a second click on the same line folds it the other way, towards the back. In the edge
   mode (3) a double-click on a crease opens its card again. On the table a crease is green, so that it is not taken for a plain
   line: a fold towards the front is drawn dashed and one
-  towards the back dash and dot, as on a pattern, with its angle by it. The card and the line's Crease layer in
+  towards the back dash and dot, as on a pattern, with its angle by it, -90° for a fold of a quarter turn towards the back. The card and the line's Crease layer in
   the Attribute Editor have the numbers, which can be formulas: **Angle**, from -180 to 180 degrees (180 folds the cloth flat
   onto itself, 90 is a right angle, 160 a lapel turned back, 0 no fold), **Hold**, from 0 to 100 % (100 % keeps the
   fold against the cloth's weight and the body and presses it sharp; less lets the cloth give and makes the
@@ -392,7 +392,7 @@ length. With no edge selected, Measure is the tape for the body (above).
   for 4 mm cloth held 60 %; 0 % makes no crease), and **Opens**,
   how many degrees less the cloth turns at the line's lower end than at its upper end, evenly between (a level
   line's left end counts as the upper; a negative number turns it further at the lower end). A crease that
-  opens has its angle on the table by both ends. A crease
+  opens has on the table its angle by the end where it turns as its card says, and by the other end the sum, "180° − 20° = 160°", so that the angle there is read, not worked out. A crease
   changes no outline: the panel is cut and sewn as it was. A line that runs from one side of the panel to
   another starts folded in 3D, the cloth beyond it as seen from the panel's anchor turned over, and stays so;
   a line that ends inside the panel, or is curved, folds the cloth along it only as far as the cloth goes by
