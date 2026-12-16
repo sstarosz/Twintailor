@@ -227,8 +227,8 @@ length. With no edge selected, Measure is the tape for the body (above).
   number on it (and a dashed line to the point, where it is moved off the edge). The number on the
   card is how far the point is from a corner of its edge, and the buttons beside it say how it is
   measured: two arrows for cm, each the way its distance runs along the edge (from the one corner or
-  from the other), and % for a share of the edge, which keeps its share instead. A quiet line under
-  them gives the same place measured the other way: the share for cm, the cm for a share. Choosing another
+  from the other), and % for a share of the edge, which keeps its share instead. After the number, in
+  brackets, is the same place measured the other way: the share for cm, the cm for a share, "58 cm (49.4 %)". Choosing another
   leaves the point where it is and counts the number over. A distance typed or pulled past a corner
   stops a millimetre before it. Under it, **Moved** x and y say how far the point is from its place
   on the edge. Each number can be a formula (`= neck_width / 2`). The point can be dragged while
@@ -659,18 +659,25 @@ length. With no edge selected, Measure is the tape for the body (above).
   ever. Like the body's looks it is saved with the file, is no undo step, and
   pauses the cloth when it is switched. Choosing a panel or a seam shows that
   instead.
-- **Solver**, in the same place, is how the cloth is worked out. *Particles*
-  is the one the program starts with. *Triangles (beta)* is being tried beside
-  it: it keeps cloth from cloth by its triangles, so layers lie as far apart
-  as the fabric is thick, a millimetre more, whatever the particles' distance;
-  cloth that is not through cloth does not go through it, and cloth that is
-  through cloth is moved back out where no seam holds it there; cloth lying on cloth
-  is held by friction and comes to rest; and a hand that pulls cloth against
-  other cloth is stopped by it. Pick the other one at any time, also while the
-  cloth plays: the drape carries on from where it is, so the two can be
-  compared on the same garment. It is the program's, not the file's: it is
-  not saved, is no undo step, and a program started anew uses Particles. What
-  it cannot do yet is in the [known limits](known-limits.md#cloth).
+- **Solver**, in the same place, is how the cloth is worked out. *Triangles*
+  is the one the program starts with: it keeps cloth from cloth by its
+  triangles, so layers lie as far apart as the fabric is thick, a millimetre
+  more, whatever the particles' distance; cloth that is not through cloth does
+  not go through it, and cloth that is through cloth is moved back out where no
+  seam holds it there; cloth lying on cloth is held by friction and comes to
+  rest; and a hand that pulls cloth against other cloth is stopped by it.
+  *Particles (old)* is the first way, kept to compare: it keeps the particles
+  apart instead, and cloth slips through cloth between them. Pick the other one
+  at any time, also while the cloth plays: the drape carries on from where it
+  is, so the two can be compared on the same garment. It is the program's, not
+  the file's: it is not saved, is no undo step, and a program started anew uses
+  Triangles. What it cannot do yet is in the
+  [known limits](known-limits.md#cloth).
+- The cloth's particles are spread evenly over each panel, not in rows across
+  it: the triangles between them are all about as large, and none of them lies
+  the way the panel is cut, so a fold falls where the cloth folds and not along
+  a row. Along the outline and along every crease and pleat line the particles
+  stand in rows, so that an edge, a seam and a fold are straight.
 - **Fabric**: the row under the body in the Outliner. Choose it and the
   Attribute Editor shows the cloth every panel is cut from; for now, its
   **Thickness**: 1 mm (the default) is a cotton shirting, 3 to 4 mm a wool for

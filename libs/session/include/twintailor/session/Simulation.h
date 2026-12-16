@@ -131,7 +131,7 @@ private:
     std::optional<sim::Cloth> cloth_;
     std::shared_ptr<const sim::ClothMesh> mesh_;
     sim::Body body_;
-    sim::Solver solver_ = sim::Solver::Particles;
+    sim::Solver solver_ = sim::Solver::Triangles;
     std::vector<PanelId> leftOut_;
     struct Held {
         std::uint32_t panel, point;

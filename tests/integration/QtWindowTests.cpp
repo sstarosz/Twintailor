@@ -2037,9 +2037,10 @@ TEST_CASE("with the cloth paused a drag in 3D with Move carries the panel, and w
     QWidget* surface = space.findChild<QWidget*>("spacePicture");
     REQUIRE((surface != nullptr) == (space.drawing() == SpaceView::Drawing::Picture));
     bool held = false;  // whether the cloth was held at some point of the last drag
+    std::optional<render::PicturePoint> near;  // where the drag starts near: the front panel's middle unless set
     const auto drag = [&] {
         // Off the middle, so that the press is on the cloth and not on a gizmo.
-        const render::PicturePoint middle = frontPanel(w).second;
+        const render::PicturePoint middle = near ? *near : frontPanel(w).second;
         const double scale = space.inPicture({1, 1}).x;
         const QPointF from = onView(space, {middle.x - 30.0 * scale, middle.y + 30.0 * scale});
         held = false;
@@ -2109,7 +2110,10 @@ TEST_CASE("with the cloth paused a drag in 3D with Move carries the panel, and w
     }
 
     // The back panel, behind the body, with the front one out of the way: reached only through a see-through body.
+    // Pressed higher up, on the chest: lower down, the front's pulls above can have carried the back's hem
+    // round the side, in front of the body, where nothing hides it.
     const PanelId back = w.panel("back");
+    near = render::PicturePoint{frontPanel(w).second.x, frontPanel(w).second.y - 60.0 * space.inPicture({1, 1}).x};
     Outliner& outliner = *w.window.outliner();
     REQUIRE(outliner.panelsShown().front() == front);
     const QTreeWidgetItem* row = outliner.topLevelItem(3)->child(0);
@@ -5565,8 +5569,10 @@ TEST_CASE("the status bar's help line gives way to the frame times, and both to 
     pointer->setText("x -248.72 cm   y 56.09 cm");
     const auto at = [&](int width) {
         w.window.resize(width, 800);
-        w.window.statusBar()->layout()->activate();
+        // The frame times are written anew while events run, and a busy machine writes longer ones: the bar
+        // is laid out after the events, for the text it is checked with.
         QApplication::processEvents();
+        w.window.statusBar()->layout()->activate();
         INFO("width " << width << ": help " << help->geometry().left() << ".." << help->geometry().right() << ", times " << times->geometry().left()
                       << ".." << times->geometry().right() << ", pointer " << pointer->geometry().left() << ".." << pointer->geometry().right());
         EXPECT((help->geometry().right() < times->geometry().left() && times->geometry().right() < pointer->geometry().left()), "the three stand side by side");
@@ -7660,21 +7666,21 @@ TEST_CASE("the cloth's solver is picked from a list under Simulation in the Outl
     EXPECT(!solver->isVisibleTo(&attributes), "nothing of the simulation is shown until its row is chosen");
     w.window.outliner()->choose(Outliner::Setting::simulation);
     w.window.tick();
-    EXPECT((solver->isVisibleTo(&attributes) && solver->count() == 2 && solver->currentIndex() == 0 && session.clothSolver() == sim::Solver::Particles),
-           "choosing its row shows the list of two, on Particles");
-    solver->setCurrentIndex(1);
-    emit solver->activated(1);
+    EXPECT((solver->isVisibleTo(&attributes) && solver->count() == 2 && solver->currentIndex() == 1 && session.clothSolver() == sim::Solver::Triangles),
+           "choosing its row shows the list of two, on Triangles");
+    solver->setCurrentIndex(0);
+    emit solver->activated(0);
     w.window.tick();
-    EXPECT((session.clothSolver() == sim::Solver::Triangles && solver->currentIndex() == 1), "picking Triangles has the cloth stepped by triangles");
+    EXPECT((session.clothSolver() == sim::Solver::Particles && solver->currentIndex() == 0), "picking Particles has the cloth stepped by particles");
     EXPECT(!w.window.isWindowModified(), "which is no unsaved work");
     w.window.select(w.panel("front"));
     w.window.outliner()->choose(Outliner::Setting::simulation);
     w.window.tick();
-    EXPECT(solver->currentIndex() == 1, "shown again, the list still says Triangles");
-    solver->setCurrentIndex(0);
-    emit solver->activated(0);
+    EXPECT(solver->currentIndex() == 0, "shown again, the list still says Particles");
+    solver->setCurrentIndex(1);
+    emit solver->activated(1);
     w.window.tick();
-    EXPECT(session.clothSolver() == sim::Solver::Particles, "and Particles is picked back");
+    EXPECT(session.clothSolver() == sim::Solver::Triangles, "and Triangles is picked back");
 }
 
 // #250
@@ -9265,8 +9271,24 @@ TEST_CASE("the Point tool adds one Point layer with no card; a double-click on t
     const QPoint opened = card.pos();
     card.placeField()->setText("8.3");
     EXPECT_NEAR(where().x, 8.3, "the point moves as its place is typed: 8.3 cm from the centre front");
-    const auto otherMeasure = [&] { return card.findChild<QLabel*>("pointOtherMeasure")->text(); };
-    EXPECT((otherMeasure() == QString::fromStdString("= " + formatValue(8.3 / 21.0, Unit::Fraction))), "beside the cm, the share of the edge they come to");
+    const auto otherMeasure = [&] { return card.placeField()->note(); };
+    EXPECT((otherMeasure() == QString::fromStdString("(" + formatValue(8.3 / 21.0, Unit::Fraction) + ")")), "after the cm, in brackets, the share of the edge they come to");
+    {
+        // Written in the field after "8.3 cm", where nothing can be typed: grey past the number and its unit.
+        ValueField& field = *card.placeField();
+        const QImage picture = field.grab().toImage();
+        const double ratio = picture.devicePixelRatio();
+        const int from = static_cast<int>((field.fontMetrics().horizontalAdvance("8.3 cm ") + 12) * ratio);
+        int drawn = 0;
+        for (int y = 4; y < picture.height() - 4; ++y)
+            for (int x = from; x < picture.width() - 4; ++x) {
+                const QColor colour = picture.pixelColor(x, y);
+                drawn += std::abs(colour.red() - theme::quiet.red()) + std::abs(colour.green() - theme::quiet.green()) + std::abs(colour.blue() - theme::quiet.blue()) < 60 ? 1 : 0;
+            }
+        EXPECT((drawn > 0 && card.findChild<QLabel*>("pointOtherMeasure") == nullptr), "the share is written in the place's field after its unit, not a line under it: 8.3 cm (39.5 %)");
+        field.selectAll();
+        EXPECT((field.selectedText() == "8.3"), "and cannot be typed over: the text is the number alone");
+    }
     card.moveYField()->setText("-3 cm");
     card.moveXField()->setText("4 cm");
     table->grab();
@@ -9276,7 +9298,7 @@ TEST_CASE("the Point tool adds one Point layer with no card; a double-click on t
     card.measureButton(Measured::Share)->click();
     EXPECT((w.doc().get(point()).measured == Measured::Share && std::abs(where().x - 8.3) < 1e-9), "as a share, the point stays where it is");
     INFO("beside the share: " << otherMeasure().toStdString());
-    EXPECT((otherMeasure().startsWith("= 12.7") && otherMeasure().endsWith("cm")), "and beside the share, the cm it comes to from the edge's start, as the share shown rounds it");
+    EXPECT((otherMeasure().startsWith("(12.7") && otherMeasure().endsWith("cm)")), "and after the share, the cm it comes to from the edge's start, as the share shown rounds it");
     EXPECT((card.placeField()->unit() == Unit::Fraction && card.measureButton(Measured::Share)->isChecked()), "and the card shows its share");
     // 12.7 of 21 cm from the start is 60.5 %; a pull of 40 px is 4 % more, 0.84 cm further from the start.
     dragField(*card.placeField(), 40.0);

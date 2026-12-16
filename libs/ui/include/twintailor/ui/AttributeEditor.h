@@ -61,7 +61,7 @@ public:
     // The simulation's settings as they stand: what its section shows.
     struct SimulationNow {
         bool ground = true;
-        sim::Solver solver = sim::Solver::Particles;
+        sim::Solver solver = sim::Solver::Triangles;
         friend bool operator==(const SimulationNow&, const SimulationNow&) = default;
     };
     // The settings shown when no panel or seam is: the simulation's, or the fabric's.

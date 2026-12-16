@@ -4,29 +4,35 @@ What comes next is in the [roadmap](../ROADMAP.md).
 
 ## Cloth
 
-- Cloth keeps clear of cloth by keeping particles apart, so layers rest
-  about 1 cm apart, and cloth pulled open or moving very fast can slip
-  through. A thicker fabric adds what it has over 1 mm to that, a thinner one
-  takes it off: layers of any fabric rest further apart than they would. That
-  is the Particles solver, the one the program starts with.
-- The Triangles solver (Simulation > Solver) is a beta, and not yet better
-  everywhere:
-  - It is slower: 2 to 3 times a step on the samples at particles 2 cm apart
-    (more for a fabric 5 mm thick), and 5 times or more at 1.2 cm, where the cloth
-    no longer plays at the screen's pace. Cloth that moves fast is searched
-    for cloth nearby several times a step, and a step then takes many times
+- The Triangles solver, the one the program starts with, has these limits:
+  - It is slower than the old Particles solver was on the old mesh: 1.2 to 2
+    times a step on the samples at particles 2 cm apart (the T-shirt body 10 ms
+    against 8.5 ms, the T-shirt and trousers 40 ms against 21.5 ms, the fitted
+    shirt 47 ms against 30 ms), more for a fabric 5 mm thick, and 5 times or more
+    at 1.2 cm, where the cloth no longer plays at the screen's pace. Cloth that
+    moves is searched for cloth nearby about once a step, and that search is
+    about a third of the step; while seams are drawn shut a step takes many times
     longer for a moment.
-  - A fabric 5 mm thick can stay restless: the pleated skirt sample does at
-    particles 3 cm apart, and at 1.2 cm it does not sew shut and a step takes
-    about a second.
+  - A fabric 5 mm thick can stay restless: the pleated skirt sample did at
+    particles 3 cm apart, and at 1.2 cm it did not sew shut and a step took
+    about a second (measured before the particles were spread evenly).
   - Cloth that goes through cloth is moved back out, but not where a seam
     holds it there, pulled tight: within two triangles of a seam it stays.
-    After ten seconds at particles 2 cm apart the T-shirt sample keeps 20
-    crossings at its armholes (Particles 30), the T-shirt and trousers 2 to 8
-    (41), the T-shirt body 3 (26), the trousers 2 to 6 (5).
-  - The pleated skirt sample is not better: about 12 crossings against 6
-    with Particles. At particles 1.2 cm apart it is arranged with 145 to 277
-    crossings and drapes badly.
+    After six seconds at particles 2 cm apart the T-shirt sample keeps 12
+    crossings (the old solver on the old mesh 60), the T-shirt body 1 (33), the
+    fitted shirt 19 (69), the T-shirt and trousers and the trousers none (30
+    and 6).
+  - The pleated skirt sample ends with no crossings (18 by Particles on the old
+    mesh), but a step on it takes about 30 ms against 23 ms, and a few small
+    places still show a pleat's inner layer just under the band, or cloth
+    through cloth at a side seam's top, where the band's seam is sewn through
+    the pleat's layers. The Waistband and skirt sample, which falls to the floor in a heap, 125 against
+    none. At particles 1.2 cm apart the pleated skirt was arranged with 145 to
+    277 crossings and draped badly (measured before the particles were spread
+    evenly).
+  - The number of crossings changes much with small changes: the order in which
+    pairs are pushed apart, how often near cloth is looked for. The same
+    pleated skirt ended with 5 to 160 crossings in such trials.
   - While seams are drawn shut cloth is pushed off cloth but not held back
     from it, so cloth can still go through cloth then. A particle and what it
     is sewn to pass each other by, and so do a particle's neighbours in its
@@ -37,9 +43,24 @@ What comes next is in the [roadmap](../ROADMAP.md).
     through, a few crossings can stay where the two meet.
   - The body and the floor still win over cloth: cloth pressed between the
     body and other cloth can be pushed through that cloth.
-  - Layers rest a millimetre further apart than the fabric is thick.
+  - Layers rest a millimetre further apart than the fabric is thick, and a seam
+    sewn through layers holds them as far apart.
   - Which solver is used is not saved with the file and is no undo step; the
-    program starts with Particles.
+    program starts with Triangles.
+- The old Particles solver, still in the list to compare, keeps particles
+  about six tenths of their distance apart. On particles spread evenly that
+  stops cloth only where the triangles happen to be small: two panels sewn to
+  each other go through each other beside the seam, and the T-shirt's back
+  crumples. Layers rest about 1 cm apart whatever the fabric's thickness.
+- A seam drawn shut through the body (a band arranged above a skirt it is sewn
+  to, the skirt wider than the waist) leaves its cloth inside the body while
+  it is sewn. It is pushed out when the sewing is over: it jumps up to 15 cm
+  and the seam stays open for about two seconds.
+- A pleat's stitch-down, which holds a fold in front of the cloth on its hip
+  line, holds it no further off than the layers between are thick, but lets it
+  lie aside by as much, about 4 mm: held straight across the cloth like the
+  band's stitches, the folds of knife pleats, all laid one way, turn the skirt
+  round the waist.
 - A pleated skirt whose hem is cut on a slant after the pleats does not hang
   still: its pleats twitch now and then, up to about 7 cm/s for a moment.
 - A pleated edge lies 3 mm inside the cloth its seam sews it to, under it. How far is not a number of
