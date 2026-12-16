@@ -16,7 +16,9 @@ struct Edit {
 // What a change may do to the document's problems.
 enum class IfItBreaks {
     Refuse,  // a change that breaks something that works, or adds a problem, is not made
-    Allow,   // made anyway: adding or removing things, where a problem is the honest result
+    Allow,   // made anyway: adding or removing things, where a problem is the honest result; but a layer
+             // it adds that does not work itself is not added: an operation on the table that is refused adds no layer
+    Unfinished,  // made anyway, the layer it adds too: a layer from the list shows a problem until what it needs is chosen
 };
 
 // What a change touches. Moving a panel on the table or in space changes no

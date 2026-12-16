@@ -93,6 +93,14 @@ std::optional<std::string> refusal(const Result& after, const Document& changed,
     return "it would cause a problem";
 }
 
+// A layer the change adds that does not work itself is not added, whatever else the change may break: a line
+// across a hole, a cut that keeps nothing. What it breaks further on is the honest result of adding it.
+std::optional<std::string> newLayerFails(const Result& after, const Document& changed, const Document& from) {
+    for (const Error& error : after.errors)
+        if (const OpId* layer = std::get_if<OpId>(&error.where); layer && changed.contains(*layer) && !from.contains(*layer)) return inWords(error, changed);
+    return std::nullopt;
+}
+
 // The outlines of a document that is to be the one edited; without the memory
 // for them, std::bad_alloc, as for anything else there is no memory for.
 std::shared_ptr<const Result> outlinesOf(const Document& doc) {
@@ -142,8 +150,10 @@ std::expected<void, std::string> Editor::make(const Document& from, const std::s
     if (rules.touches == Touches::Shapes || (rules.touches == Touches::Measurements && usedMeasurementChanged(*before, next))) {
         shapes = std::make_shared<const Result>(evaluate(next));
         if (shapes->outOfMemory) return std::unexpected(noMemory);  // whatever the rules: there are no outlines
-        if (rules.ifItBreaks == IfItBreaks::Refuse)
-            if (std::optional<std::string> why = refusal(*shapes, next, *before, from)) return std::unexpected(std::move(*why));
+        std::optional<std::string> why;
+        if (rules.ifItBreaks == IfItBreaks::Refuse) why = refusal(*shapes, next, *before, from);
+        else if (rules.ifItBreaks == IfItBreaks::Allow) why = newLayerFails(*shapes, next, from);
+        if (why) return std::unexpected(std::move(*why));
         if (rules.grows != Grows::WhereDragged) keepSeamsInPlace(next, *before, *shapes, rules.grows);
     }
     placeNewPanels(next, *shapes);

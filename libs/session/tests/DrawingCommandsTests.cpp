@@ -74,6 +74,20 @@ TEST_CASE("a new ring is named ring1, as its tool and its layer call it")
     EXPECT((editor.document().get(ring->panel).name == "ring1"), "a ring is called a ring");
 }
 
+TEST_CASE("an operation on the table that is refused adds no layer: a line over a ring's hole")
+{
+    Document doc;
+    const PanelId panel = doc.add(Panel{.name = "ring"});
+    const OpRef<RingSector> ring = doc.add(panel, RingSector{.innerLength = 60_cm, .sweep = 360_deg, .depth = 20_cm});
+    Editor editor(doc);
+    const std::size_t layers = editor.document().operations(panel).size();
+    const auto across = editor.run(AddLine{panel, EdgePoint{ring.outer(), 0.25}, EdgePoint{ring.outer(), 0.75}});
+    EXPECT((!across.has_value() && !across.error().empty()), "a line from one side of the ring to the other is refused, with why");
+    EXPECT((editor.document().operations(panel).size() == layers && editor.shapes().errors.empty()), "and adds no layer: no point, no line, no problem");
+    const auto beside = editor.run(AddLine{panel, EdgePoint{ring.outer(), 0.1}, EdgePoint{ring.outer(), 0.2}});
+    EXPECT((beside.has_value()), "a line beside the hole is drawn");
+}
+
 TEST_CASE("an edge is made a free curve that starts as it is drawn; it is made one once")
 {
     Box start;
@@ -526,6 +540,24 @@ TEST_CASE("a line is drawn between two points of the outline and the panel cut a
     Editor mirrored(half.doc);
     const auto across = mirrored.run(AddLine{half.panel, EdgePoint{half.rect.bottom(), 0.5}, EdgePoint{half.fold.image(half.rect.bottom()), 0.5}});
     EXPECT((!across && across.error().find("mirror") != std::string::npos && !mirrored.canUndo()), "a line may not cross the mirror");
+}
+
+TEST_CASE("a cut that would keep nothing of the panel, or take nothing away, is refused, with why, and adds no layer")
+{
+    Box start;
+    Editor editor(start.doc);
+    const auto line = editor.run(AddLine{start.panel, EdgePoint{start.rect.bottom(), 0.5}, EdgePoint{start.rect.top(), 0.5}});
+    REQUIRE(line.has_value());
+    REQUIRE(editor.run(CutPanel{start.panel, line->line.line(), Cut::Side::Left}));
+    const std::size_t layers = editor.document().operations(start.panel).size();
+    // The line is the outline now: keeping its other side keeps nothing.
+    const auto again = editor.run(CutPanel{start.panel, line->line.line(), Cut::Side::Right});
+    EXPECT((!again && again.error().find("nothing of the panel") != std::string::npos), "the cut is refused, with why");
+    EXPECT((editor.document().operations(start.panel).size() == layers && editor.shapes().ok()), "and no Cut layer is added");
+    // Keeping the same side again takes nothing away: clicked again and again, it adds no layer.
+    const auto same = editor.run(CutPanel{start.panel, line->line.line(), Cut::Side::Left});
+    EXPECT((!same && same.error().find("takes nothing away") != std::string::npos), "a cut along the line on the edge that keeps the panel as it is is refused, with why");
+    EXPECT((editor.document().operations(start.panel).size() == layers), "and adds no Cut layer either");
 }
 
 // #308

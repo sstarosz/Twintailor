@@ -208,6 +208,20 @@ bool closedLoop(const Pattern& shape) {
 
 } // namespace
 
+TEST_CASE("a second cut along the same line, keeping the other side, would leave no cloth: it is refused and the first cut's piece stays")
+{
+    Document doc;
+    PanelId panel = doc.add(Panel{.name = "panel"});
+    OpRef<Rect> rect = doc.add(panel, Rect{.width = 40_cm, .height = 30_cm});
+    OpRef<Line> diagonal = doc.add(panel, Line{.from = rect.bottomLeft(), .angle = 45_deg});
+    doc.add(panel, Cut{.along = diagonal.line(), .keep = Cut::Side::Left});
+    OpRef<Cut> again = doc.add(panel, Cut{.along = diagonal.line(), .keep = Cut::Side::Right});
+
+    const Result result = evaluate(doc);
+    EXPECT((result.failed(again)), "the second cut is a problem");
+    EXPECT_NEAR((areaOf(result[panel])), (450.0), "the triangle of the first cut is left whole");
+}
+
 TEST_CASE("a quarter mirrored across two sides that meet is one whole outline, whichever half of the side the second mirror names")
 {
     for (const bool namingTheImage : {false, true}) {
