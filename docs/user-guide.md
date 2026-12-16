@@ -227,8 +227,8 @@ length. With no edge selected, Measure is the tape for the body (above).
   number on it (and a dashed line to the point, where it is moved off the edge). The number on the
   card is how far the point is from a corner of its edge, and the buttons beside it say how it is
   measured: two arrows for cm, each the way its distance runs along the edge (from the one corner or
-  from the other), and % for a share of the edge, which keeps its share instead. A quiet line under
-  them gives the same place measured the other way: the share for cm, the cm for a share. Choosing another
+  from the other), and % for a share of the edge, which keeps its share instead. After the number, in
+  brackets, is the same place measured the other way: the share for cm, the cm for a share, "58 cm (49.4 %)". Choosing another
   leaves the point where it is and counts the number over. A distance typed or pulled past a corner
   stops a millimetre before it. Under it, **Moved** x and y say how far the point is from its place
   on the edge. Each number can be a formula (`= neck_width / 2`). The point can be dragged while

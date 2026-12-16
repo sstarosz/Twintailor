@@ -121,9 +121,12 @@ void ValueField::showCursor() {
 // The field's unit as it is written beside the number: "cm", "°", "%"; nothing for a plain number.
 QString ValueField::unitWord() const { return QString::fromStdString(std::string(unitSymbol(unit_))); }
 
-// The text never runs under the unit at the field's right end.
+// The text never runs under the unit and the note, which stand at the field's right end when it is full.
 void ValueField::keepRoomForUnit() {
-    const int room = unitWord().isEmpty() ? 0 : fontMetrics().horizontalAdvance(unitWord()) + unitGap;  // the edge's gap is the frame's
+    const int space = fontMetrics().horizontalAdvance(' ');
+    const int unit = unitWord().isEmpty() ? 0 : space + fontMetrics().horizontalAdvance(unitWord());
+    const int note = note_.isEmpty() ? 0 : space + fontMetrics().horizontalAdvance(note_);
+    const int room = unit + note == 0 ? 0 : unit + note + unitGap;  // the edge's gap is the frame's
     if (textMargins().right() != room) setTextMargins(0, 0, room, 0);
 }
 
@@ -158,7 +161,7 @@ void ValueField::selectNumber() {
 
 void ValueField::paintEvent(QPaintEvent* event) {
     QLineEdit::paintEvent(event);
-    if (!showsUnit()) return;
+    if (!showsUnit() && note_.isEmpty()) return;
     // Right after the number, as it is read: "58 cm". A text too long for the field runs to the room kept at
     // its right end (keepRoomForUnit), and the unit stands there.
     QStyleOptionFrame option;
@@ -168,8 +171,22 @@ void ValueField::paintEvent(QPaintEvent* event) {
     const int end = std::min(text.left() + lineEditMargin + fontMetrics().horizontalAdvance(displayText()), text.right());
     QPainter painter(this);
     painter.setPen(theme::quiet);
-    const int space = unit_ == Unit::Angle ? 0 : fontMetrics().horizontalAdvance(' ');  // "30°", but "58 cm"
-    painter.drawText(QRect(end + space, 0, width(), height()), Qt::AlignLeft | Qt::AlignVCenter, unitWord());
+    const int space = fontMetrics().horizontalAdvance(' ');
+    int at = end;
+    if (showsUnit()) {
+        at += unit_ == Unit::Angle ? 0 : space;  // "30°", but "58 cm"
+        painter.drawText(QRect(at, 0, width(), height()), Qt::AlignLeft | Qt::AlignVCenter, unitWord());
+        at += fontMetrics().horizontalAdvance(unitWord());
+    }
+    if (!note_.isEmpty()) painter.drawText(QRect(at + space, 0, width(), height()), Qt::AlignLeft | Qt::AlignVCenter, note_);
+}
+
+void ValueField::setNote(const QString& note) {
+    if (note == note_) return;
+    note_ = note;
+    keepRoomForUnit();
+    updateGeometry();
+    update();
 }
 
 // The value of the number that is typed in the field now: a plain number, alone or with the field's own unit. A

@@ -135,10 +135,6 @@ PointCard::PointCard(QWidget* parent) : QFrame(parent) {
     bar->addWidget(apply_);
     bar->addWidget(cancel_);
     column->addLayout(bar);
-    otherMeasure_ = new QLabel(this);
-    otherMeasure_->setObjectName("pointOtherMeasure");
-    otherMeasure_->setToolTip("The same place measured the other way: in cm when it is a share of the edge, as a share when it is in cm.");
-    column->addWidget(otherMeasure_);
 
     auto* moved = new QHBoxLayout;
     moved->setSpacing(6);
@@ -216,13 +212,12 @@ void PointCard::showNumbers(const Shown& shown) {
 // is not known or the field holds a formula.
 void PointCard::showOtherMeasure() {
     const std::optional<double> typed = leadingNumber(placeField()->text());
-    if (!typed || edgeLength_ <= 0.0) {
-        otherMeasure_->clear();
-        return;
-    }
+    inCm_->setNote({});
+    asShare_->setNote({});
+    if (!typed || edgeLength_ <= 0.0) return;
     const bool share = !asShare_->isHidden();
     const std::string other = share ? formatValue(*typed / 100.0 * edgeLength_, Unit::Length) : formatValue(*typed / edgeLength_, Unit::Fraction);
-    otherMeasure_->setText(QString::fromStdString("= " + other));
+    placeField()->setNote(QString::fromStdString("(" + other + ")"));
 }
 
 double PointCard::placeWithin(double value) const {
