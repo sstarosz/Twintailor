@@ -131,7 +131,11 @@ std::optional<TableView::PointMeasure> pointMeasure(const session::Session& sess
     const CornerRef from = before.vertices[point.measured == AddPoint::Measured::FromEnd ? edge.end : edge.start].name;
     if (!shape.contains(from)) return std::nullopt;
     const Vec2 moved{valueOf(point.offset.x, shapes).value_or(0.0), valueOf(point.offset.y, shapes).value_or(0.0)};
-    return TableView::PointMeasure{what->panel, corner, shape.position(from), shape.position(corner) - moved, shownPoint(doc, what->layer).place};
+    // On the table a number has its unit with it, as every number there has.
+    const Unit unit = point.measured == AddPoint::Measured::Share ? Unit::Fraction : Unit::Length;
+    const std::optional<double> place = asNumber(point.at.along);
+    const QString label = place ? QString::fromStdString(formatValue(*place, unit)) : fieldText(point.at.along, unit, doc);
+    return TableView::PointMeasure{what->panel, corner, shape.position(from), shape.position(corner) - moved, label};
 }
 
 // A flag that is up for as long as this is there.

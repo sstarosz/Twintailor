@@ -9153,6 +9153,23 @@ TEST_CASE("the Point tool adds one Point layer with no card; a double-click on t
         return drawn;
     };
     EXPECT((marked() > 0), "the point is ringed and its distance from the corner drawn on the table");
+    {
+        // The arrow runs inside the panel under the top, from the left corner to the point; its number is under it.
+        const QPointF left = table->toScreen({0.0, 44.8}), place = table->toScreen({6.0, 44.8}), middle = (left + place) / 2.0;
+        const QImage picture = table->grab().toImage();
+        const double ratio = picture.devicePixelRatio(), half = std::min(60.0, (place.x() - left.x()) / 2.0 - 4.0);
+        double first = 1e9, last = -1e9;
+        for (double y = middle.y() + 19.0; y < middle.y() + 50.0; y += 1.0)
+            for (double x = middle.x() - half; x < middle.x() + half; x += 1.0) {
+                const QColor colour = picture.pixelColor((QPointF(x, y) * ratio).toPoint());
+                if (std::abs(colour.red() - theme::formula.red()) + std::abs(colour.green() - theme::formula.green()) + std::abs(colour.blue() - theme::formula.blue()) < 90) {
+                    first = std::min(first, x);
+                    last = std::max(last, x);
+                }
+            }
+        INFO("the number's teal runs " << (last - first) << " px; 6 alone is " << table->fontMetrics().horizontalAdvance("6"));
+        EXPECT((last - first > table->fontMetrics().horizontalAdvance("6 c")), "the number on the table has its unit with it: 6 cm");
+    }
     for (QWidget* part : card.findChildren<QLabel*>()) {
         if (part->isHidden()) continue;
         const QPointF inside = part->rect().center();
