@@ -575,6 +575,7 @@ void MainWindow::on(const session::Gesture& gesture) {
         const auto text = [&](const Expr& value, Unit unit = Unit::Length) { return fieldText(value, unit, session_.document()); };
         const bool inside = asNumber(dart.fromEdge) != 0.0;  // a formula too: only a plain 0 is a dart into the edge
         table_->openDart(*done.setDart, {.width = text(dart.width),
+                                         .height = text(dart.height),
                                          .depth = text(dart.depth),
                                          .bow = text(dart.bow),
                                          .legs = dart.legs,

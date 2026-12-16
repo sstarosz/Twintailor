@@ -89,10 +89,10 @@ TEST_CASE("a seam that sews a panel to itself alone, as a dart's legs, does not 
     const PanelId facing = doc.add(Panel{.name = "facing"});
     const OpRef<Rect> strip = doc.add(facing, Rect{.width = 40_cm, .height = 4_cm});
     doc.add(Seam::between({back, rect.left()}, {facing, strip.top()}));
-    const OpRef<Dart> dart = doc.add(back, Dart{.at = {rect.top(), 20_cm}, .width = 2_cm, .depth = 10_cm});
+    const OpRef<Dart> dart = doc.add(back, Dart{.at = {rect.top(), 20_cm}, .width = 2_cm, .height = 10_cm});
     doc.add(Seam::between({back, dart.firstLeg()}, {back, dart.secondLeg()}));
     const Pattern before = evaluate(doc)[back];
-    doc.set(dart, &Dart::depth, Expr(16_cm));
+    doc.set(dart, &Dart::height, Expr(16_cm));
     const Pattern after = evaluate(doc)[back];
     EXPECT((anchorAfterChange(doc, back, before, after, {20, 25}) == Vec2{20, 25}), "the dart made deeper, its legs' middles move, and the panel stays where its side seam holds it");
 }

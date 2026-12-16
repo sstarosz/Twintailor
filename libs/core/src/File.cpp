@@ -84,6 +84,27 @@ static_assert(std::is_same_v<std::variant_alternative_t<16, OpData>, Pleats>);
 static_assert(std::is_same_v<std::variant_alternative_t<17, OpData>, Crease>);
 static_assert(std::is_same_v<std::variant_alternative_t<18, OpData>, Dart>);
 
+// A dart as it was saved before it had a height, its values in that order: where, width, depth (to the tip,
+// from the edge or from the widest place), bow, and inside the panel from edge, tail and lean. The tip and
+// the tail stay where they were: the height is both distances, and what one has more than the other is
+// the tip's or the tail's own.
+Dart dartOfDepthAndTail(const std::vector<Expr>& saved) {
+    Dart dart{.at = {{}, saved[0]}, .width = saved[1], .bow = saved[3]};
+    const auto plain = [](const Expr& a, const Expr& b, auto how) { return asNumber(a) && asNumber(b) ? Expr(how(*asNumber(a), *asNumber(b))) : how(a, b); };
+    if (saved.size() < 7) {
+        dart.height = saved[2];
+        return dart;
+    }
+    dart.fromEdge = saved[4];
+    dart.lean = saved[6];
+    const Expr& depth = saved[2];
+    const Expr& tail = saved[5];
+    dart.height = plain(depth, tail, [](const auto& a, const auto& b) { return a + b; });
+    dart.depth = plain(depth, tail, [](const auto& a, const auto& b) { return (a - b) / 2.0; });
+    dart.tail = plain(tail, depth, [](const auto& a, const auto& b) { return (a - b) / 2.0; });
+    return dart;
+}
+
 // What an operation holds besides formulas and references: one number each, a dart two.
 // Written as extras() gives them, read back by setExtras().
 std::vector<long long> extras(const OpData& data) {
@@ -676,10 +697,17 @@ private:
         const bool pleatsPressedFlat = std::holds_alternative<Pleats>(*data) && formulas == 5;
         // A point saved without an offset is on its edge.
         const bool pointWithoutOffset = std::holds_alternative<AddPoint>(*data) && formulas + 2 == fields(*data).size();
-        // A dart saved without how far in it is from its edge is on the edge.
-        const bool dartOnItsEdge = std::holds_alternative<Dart>(*data) && formulas + 3 == fields(*data).size();
-        if (formulas != fields(*data).size() && !creaseWithoutOpening && !pleatsWithoutStitching && !pleatsPressedFlat && !pointWithoutOffset && !dartOnItsEdge) throw Problem{std::format("a {} has a different number of values", type)};
-        for (std::size_t i = 0; i < formulas; ++i) *fieldAt(*data, i) = readExpr(words);
+        // A dart saved without a height had its depth and its tail as distances from its widest place (from
+        // the edge, on the edge); without how far in it is from its edge, it is on the edge.
+        const bool dartWithoutHeight = std::holds_alternative<Dart>(*data) && (formulas + 1 == fields(*data).size() || formulas + 4 == fields(*data).size());
+        if (formulas != fields(*data).size() && !creaseWithoutOpening && !pleatsWithoutStitching && !pleatsPressedFlat && !pointWithoutOffset && !dartWithoutHeight) throw Problem{std::format("a {} has a different number of values", type)};
+        if (dartWithoutHeight) {
+            std::vector<Expr> saved(formulas);
+            for (Expr& value : saved) value = readExpr(words);
+            std::get<Dart>(*data) = dartOfDepthAndTail(saved);
+        } else {
+            for (std::size_t i = 0; i < formulas; ++i) *fieldAt(*data, i) = readExpr(words);
+        }
         if (pleatsWithoutStitching) std::get<Pleats>(*data).stitchedDown = std::get<Pleats>(*data).hipDown;
         const std::size_t slots = words.count();
         if (slots != references(*data).size()) throw Problem{std::format("a {} has a different number of references", type)};
