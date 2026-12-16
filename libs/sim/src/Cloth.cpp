@@ -1664,9 +1664,29 @@ void Cloth::sewAgain() {
     open_.clear();
 }
 
-void Cloth::keepClosedSeams() {
-    for (Thread& thread : threads_)
-        if (gapOf(thread) <= closedWithin) thread.left = 0.0;
+// How open sewing left the stitches, after cloth that had its seams sewn, and a little more, for a stitch carried to
+// particles a little apart: those of seams that would not close aside. Sewing ends with stitches a little open where
+// the cloth round them holds them so; drawn in again after every change, they would sew the whole garment again, and
+// held up as cloth being sewn is, it would spring up the body.
+double Cloth::closedAfterAChange() const {
+    if (sewing()) return closedWithin;
+    double widest = 0.0;
+    for (const Thread& thread : threads_)
+        if (thread.holds && std::ranges::find(open_, thread.seam, &OpenSeam::seam) == open_.end()) widest = std::max(widest, gapOf(thread));
+    return std::max(joinedWithin, widest + closedWithin);
+}
+
+void Cloth::keepClosedSeams(double within) {
+    bool allClosed = true;
+    for (Thread& thread : threads_) {
+        if (gapOf(thread) <= within) thread.left = 0.0;
+        else if (thread.holds) allClosed = false;
+    }
+    if (within > closedWithin && allClosed) {
+        seamsClosed_ = true;
+        markDraped();
+        return;
+    }
     checkTheSeams();
 }
 
@@ -1740,7 +1760,7 @@ Cloth Cloth::carried(const ClothMesh& mesh, const std::vector<Moved>& moved) con
     // The seams are drawn in anew, as continued() draws them: a stitch whose two sides are together is closed.
     for (Thread& thread : cloth.threads_) thread.left = cloth.gapOf(thread);
     cloth.sewAgain();
-    cloth.keepClosedSeams();
+    cloth.keepClosedSeams(closedAfterAChange());
     return cloth;
 }
 
@@ -1867,7 +1887,7 @@ Cloth Cloth::continued(const ClothMesh& mesh, const Placement& arrangedNow, cons
     cloth.waiting_ = std::move(waiting);
     for (const uint32_t panel : draped) cloth.drape(panel);
     cloth.put_ = std::move(put);
-    cloth.keepClosedSeams();
+    cloth.keepClosedSeams(before.closedAfterAChange());
     return cloth;
 }
 
