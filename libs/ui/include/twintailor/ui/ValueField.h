@@ -1,14 +1,20 @@
 #pragma once
-// A field for one number or formula, shown with its unit: "26 cm", "25°",
-// "66.7 %"; a formula shows as "= chest / 4" in teal, with its value as the
-// tooltip. A number is dragged left or right to change it (Shift: faster,
+// A field for one number or formula. Its text is the number alone, "26", and
+// its unit, "cm", "°" or "%", is written right after it, "26 cm", where it
+// cannot be typed over; a number typed with another unit, "4 mm",
+// is read in that unit. A formula shows as "= chest / 4" in teal, with its
+// value as the tooltip. A number is dragged left or right to change it (Shift: faster,
 // Alt: finer); a click opens it for typing, as does any click on a formula.
 // Enter takes what was typed and Escape puts the value back; both close the
-// field, so the next press drags again. The menu of a field that shows a
+// field, so the next press drags again. A drag stops at the field's limits,
+// and a count moves in whole numbers; a number typed past them is left to be
+// refused. The menu of a field that shows a
 // formula offers "Formula to number": the number the formula has now is typed.
 // What is typed is reported as text: whoever owns the document reads it
 // (parseValue) and says if it was not taken. A drag is reported as numbers,
-// in the field's unit, from its beginning to its end.
+// in the field's unit, from its beginning to its end. As in Maya, once the number
+// moves the pointer is hidden and held still, so a drag has no screen's edge; on
+// release it shows again where it was pressed.
 //
 //   auto* width = new ValueField(Unit::Length);
 //   width->show(rect.width, doc, shapes);
@@ -18,6 +24,7 @@
 #include <QLineEdit>
 #include <optional>
 
+#include "twintailor/core/Fields.h"
 #include "twintailor/core/Units.h"
 
 namespace twintailor {
@@ -39,20 +46,27 @@ public:
 
     // Shows a value; leaves the text alone while the user is typing in it.
     void show(const Expr& value, const Document& doc, const Result& shapes);
-    // Marks what was typed as not taken, with why in words.
+    // Marks what was typed as not taken, with why in words. While the number is pulled, the pull stops at
+    // the last value that was taken: pulled further it stays there, pulled back it moves at once.
     void refuse(const QString& why);
     bool refused() const;  // marked so, and not shown anew or put back since
     Unit unit() const { return unit_; }
     // How much a drag changes the number per pixel; by default it follows the number's size.
     void setDragStep(double perPixel) { dragStep_ = perPixel; }
-    // A field that is open for typing from the start (the length bar) is dragged as well: a press and
-    // a pull sideways changes the number in it (a click places the cursor, as in any field), taking
-    // the number that is typed in it now, if it is a plain number in the field's unit.
+    // The values the number takes (Fields.h): a drag stops at them. Every number, until it is set.
+    void setLimits(const Limits& limits) { limits_ = limits; }
+    // A field that is open for typing from the start (a card's) is dragged as well: a press and a pull
+    // sideways changes the number in it, with no text cursor, taking the number that is typed in it now,
+    // if it is a plain number in the field's unit. A click without a pull is for typing: from another
+    // field it selects the number, in the field being typed in it places the cursor.
     void setDragWhileTyping(bool on) { dragWhileTyping_ = on; }
-    // Selects the number without its unit, so that what is typed next takes its place and the unit stays;
-    // all of the text when it is not a plain number in the field's unit. A click into the field, Tab and a
+    // Selects the number without a unit typed after it, so that what is typed next takes its place; all of
+    // the text when it is not a plain number in the field's unit. A click into the field, Tab and a
     // double-click do this themselves.
     void selectNumber();
+    // As wide as "-000.00" and its unit beside it, and no wider, whatever it shows: a card is as wide as its numbers need,
+    // and does not change its width while a number is typed.
+    QSize sizeHint() const override;
 
 signals:
     // The user typed something different from what was shown.
@@ -70,11 +84,16 @@ protected:
     void contextMenuEvent(QContextMenuEvent* event) override;
     void focusInEvent(QFocusEvent* event) override;
     void focusOutEvent(QFocusEvent* event) override;
+    void changeEvent(QEvent* event) override;
 
 private:
+    friend void refuseWhatIsPulled(QWidget& card, const QString& why);
+    double heldToLimits(double value, double grain) const;
     void showCursor();
     std::optional<double> typedNumber() const;
     QString unitWord() const;
+    bool showsUnit() const;
+    void keepRoomForUnit();
     int numberLength() const;
 
     Unit unit_;
@@ -82,16 +101,32 @@ private:
     std::optional<double> number_;  // the number shown; empty for a formula
     std::optional<double> worked_;  // what the formula shown comes to; empty for a number, and with a problem
     std::optional<double> dragStep_;
+    Limits limits_ = Limits::any();
     bool dragWhileTyping_ = false;
     struct Drag {
-        double pressedX;
+        double lastX;    // where the pointer was at the last move, in the field
         double start;    // the number when the button went down
         double step;     // change per pixel
         bool moving = false;
-        double value = 0.0;  // the last value reported
+        double value = 0.0;   // the last value reported
+        double pulled = 0.0;  // pixels, right is more: the whole way the mouse went
+        std::optional<QPoint> heldAt{};  // on the screen, where the hidden pointer is held while the number moves
+        Qt::CursorShape shownBefore = Qt::ArrowCursor;  // the pointer over the field before it was hidden
+        QPointF pressedAt{};     // in the field, where a click places the text cursor
+        double taken = start;    // the last value reported and not refused
+        bool refusedNow = false;  // the value just reported was refused
     };
     std::optional<Drag> drag_;
     bool clickedIn_ = false;  // pressed while another widget had the focus
 };
+
+// What a field shows of a value: the number without its unit, which the field writes beside it, or a
+// formula after "=". For a field's text set by its owner, as a card sets it while a number is pulled.
+QString fieldText(double value, Unit unit);
+QString fieldText(const Expr& value, Unit unit, const Document& doc);
+
+// A card's problem, while one of its numbers is pulled, is a refusal of that number: the pull stops at the
+// last value taken. With no number pulled it does nothing.
+void refuseWhatIsPulled(QWidget& card, const QString& why);
 
 } // namespace twintailor::ui

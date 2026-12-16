@@ -455,7 +455,7 @@ private:
     }
 
     void apply(const RingSector&, const std::vector<double>& value, OpId op, bool first, Pattern& pattern) {
-        if (starts(first, "a ring sector", op)) pattern = outline::ringSector(op, value[0], value[1], value[2]);
+        if (starts(first, "a ring", op)) pattern = outline::ringSector(op, value[0], value[1], value[2]);
     }
 
     void apply(const Instance& instance, const std::vector<double>&, OpId op, bool first, Pattern& pattern) {
@@ -570,8 +570,11 @@ private:
         }
         const OpRef<LineBetween> names(op);
         const InternalLine drawn{names.line(), start, end, names.start(), names.end(), value[4]};
-        if (!outline::lineStaysInside(pattern, drawn)) {
-            error(op, "the line leaves the panel: bend it less, or move its ends, so that it stays inside");
+        std::vector<OpId> darts;
+        for (const OpId other : doc_.operations(doc_.panelOf(op)))
+            if (std::holds_alternative<Dart>(doc_.get(other))) darts.push_back(other);
+        if (!outline::lineStaysInside(pattern, drawn, darts)) {
+            error(op, "the line leaves the panel, past its outline or over a hole in it: bend it less, or move its ends, so that it stays on the cloth");
             return;
         }
         pattern.points.push_back({names.start(), start, line.from, startOffset});
@@ -672,43 +675,55 @@ private:
         // Where the middle of the opening is, and how long the edge is, in cm along it.
         const double length = pattern.length(dart.at.edge);
         const double middle = dart.measured == AddPoint::Measured::Share ? value[0] * length : dart.measured == AddPoint::Measured::FromStart ? value[0] : length - value[0];
-        const double bow = dart.legs == Dart::Legs::Straight ? 0.0 : dart.legs == Dart::Legs::Concave ? value[3] : -value[3];
+        const double width = value[1], height = value[2], bowBy = value[4];
+        const double bow = dart.legs == Dart::Legs::Straight ? 0.0 : dart.legs == Dart::Legs::Concave ? bowBy : -bowBy;
         const OpRef<Dart> names(op);
         const Edge& edge = pattern.edge(dart.at.edge);
-        if (const double fromEdge = value[4], tail = value[5], lean = value[6]; fromEdge > 1e-6) {
+        if (const double fromEdge = value[5], lean = value[7]; fromEdge > 1e-6) {
             // Inside the panel: a diamond, measured from its foot on the edge.
+            const double depth = Dart::toTip(height, value[3], true), tail = Dart::toTail(height, value[6]);
             if (middle < 1e-6 || middle > length - 1e-6) {
                 error(op, std::format("the dart is measured from a place that is not on its edge, which is {:g} cm long; put it between the edge's corners", length));
                 return;
             }
-            if (const double upright = std::cos(radians(lean)); tail * upright > fromEdge - 0.1 + 1e-9) {
-                error(op, std::format("the tail of the dart, {:g} cm, would reach the edge it is {:g} cm from: make the tail {:g} cm or less, or the dart further from the edge", tail, fromEdge,
-                                      std::floor(std::max(0.0, fromEdge - 0.1) / upright * 100.0) / 100.0));
+            if (depth < 0.1 - 1e-9 || tail < 0.1 - 1e-9) {
+                error(op, std::format("the dart's {} would be {:g} cm from its widest place, less than a millimetre: make Depth or Tail less negative, or the dart higher",
+                                      depth < 0.1 - 1e-9 ? "tip" : "tail", std::min(depth, tail)));
                 return;
             }
-            if (const double most = std::min(Dart::mostConcave(value[1], value[2]), Dart::mostConcave(value[1], tail)); dart.legs == Dart::Legs::Concave && value[3] > most + 1e-9) {
-                error(op, std::format("concave legs that bow {:g} cm would cross each other before a tip: make the bow {:.2f} cm or less, or the dart wider", value[3], std::floor(most * 100.0) / 100.0));
+            if (const double upright = std::cos(radians(lean)); tail * upright > fromEdge - 0.1 + 1e-9) {
+                error(op, std::format("the tail of the dart, {:g} cm from its widest place, would reach the edge it is {:g} cm from: make it {:g} cm or less, or the dart further from the edge", tail,
+                                      fromEdge, std::floor(std::max(0.0, fromEdge - 0.1) / upright * 100.0) / 100.0));
+                return;
+            }
+            if (const double most = std::min(Dart::mostConcave(width, depth), Dart::mostConcave(width, tail)); dart.legs == Dart::Legs::Concave && bowBy > most + 1e-9) {
+                error(op, std::format("concave legs that bow {:g} cm would cross each other before a tip: make the bow {:.2f} cm or less, or the dart wider", bowBy, std::floor(most * 100.0) / 100.0));
                 return;
             }
             attempt(pattern, op, [&](Pattern& changed) {
-                return outline::dartInside(changed, dart.at.edge, outline::alongAt(pattern, edge, middle), fromEdge, value[1], value[2], tail, lean, bow,
+                return outline::dartInside(changed, dart.at.edge, outline::alongAt(pattern, edge, middle), fromEdge, width, depth, tail, lean, bow,
                                            {names.start(), names.tip(), names.end(), names.foot(), names.tail(), names.tailAgain(), names.footAgain(), names.firstLeg(), names.secondLeg(),
                                             names.firstTailLeg(), names.secondTailLeg(), names.wayIn(), names.wayOut(), names.after(dart.at.edge)});
             });
             return;
         }
-        const double from = middle - value[1] / 2.0, to = middle + value[1] / 2.0;
+        const double depth = Dart::toTip(height, value[3], false);
+        if (depth < 0.1 - 1e-9) {
+            error(op, std::format("the dart's tip would be {:g} cm from its edge, less than a millimetre: make Depth less negative, or the dart higher", depth));
+            return;
+        }
+        const double from = middle - width / 2.0, to = middle + width / 2.0;
         if (from < 1e-6 || to > length - 1e-6) {
-            error(op, std::format("the dart, {:g} cm wide, does not fit on its edge there: it has {:g} cm of room; make it narrower, or move it away from the corner", value[1],
+            error(op, std::format("the dart, {:g} cm wide, does not fit on its edge there: it has {:g} cm of room; make it narrower, or move it away from the corner", width,
                                   std::max(0.0, 2.0 * std::min(middle, length - middle))));
             return;
         }
-        if (const double most = Dart::mostConcave(value[1], value[2]); dart.legs == Dart::Legs::Concave && value[3] > most + 1e-9) {
-            error(op, std::format("concave legs that bow {:g} cm would cross each other before the tip: make the bow {:.2f} cm or less, or the dart wider", value[3], std::floor(most * 100.0) / 100.0));
+        if (const double most = Dart::mostConcave(width, depth); dart.legs == Dart::Legs::Concave && bowBy > most + 1e-9) {
+            error(op, std::format("concave legs that bow {:g} cm would cross each other before the tip: make the bow {:.2f} cm or less, or the dart wider", bowBy, std::floor(most * 100.0) / 100.0));
             return;
         }
         attempt(pattern, op, [&](Pattern& changed) {
-            return outline::dart(changed, dart.at.edge, outline::alongAt(pattern, edge, from), outline::alongAt(pattern, edge, to), value[2], bow,
+            return outline::dart(changed, dart.at.edge, outline::alongAt(pattern, edge, from), outline::alongAt(pattern, edge, to), depth, bow,
                                  {names.start(), names.tip(), names.end(), names.firstLeg(), names.secondLeg(), names.after(dart.at.edge)});
         });
     }
@@ -717,11 +732,7 @@ private:
         if (!modifies(first, "pleats", op, pattern)) return;
         const Edge* edge = named(pattern.edges, pleats.edge, op, "the edge to pleat");
         if (!edge) return;
-        const double count = std::round(value[0]);
-        if (std::abs(value[0] - count) > 1e-9) {
-            error(op, std::format("Count must be a whole number of pleats; it is {:g}", value[0]));
-            return;
-        }
+        const double count = std::round(value[0]);  // a whole number: its limits say so
         const auto index = static_cast<std::size_t>(edge - pattern.edges.data());
         attempt(pattern, op, [&](Pattern& changed) {
             outline::Problem problem = outline::pleat(changed, index, static_cast<int>(count), value[1], value[2], value[3], pleats.kind, op);

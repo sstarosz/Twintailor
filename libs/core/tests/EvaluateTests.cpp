@@ -684,7 +684,7 @@ TEST_CASE("a dart 2.5 cm wide and 12 cm deep, 9 cm along a waist, has two legs o
     const PanelId panel = doc.add(Panel{.name = "back"});
     const OpRef<Rect> rect = doc.add(panel, Rect{.width = width, .height = 30_cm});
     // The top edge runs from the top-right corner (40, 30) to the top-left one.
-    const OpRef<Dart> dart = doc.add(panel, Dart{.at = {rect.top(), 9_cm}, .width = 2.5_cm, .depth = 12_cm});
+    const OpRef<Dart> dart = doc.add(panel, Dart{.at = {rect.top(), 9_cm}, .width = 2.5_cm, .height = 12_cm});
     Result result = evaluate(doc);
     REQUIRE(result.ok());
     const Pattern* back = &result[panel];
@@ -714,7 +714,7 @@ TEST_CASE("the legs of a concave dart bow into the dart and those of a convex on
     Document doc;
     const PanelId panel = doc.add(Panel{.name = "back"});
     const OpRef<Rect> rect = doc.add(panel, Rect{.width = 40_cm, .height = 30_cm});
-    const OpRef<Dart> dart = doc.add(panel, Dart{.at = {rect.top(), 20_cm}, .width = 4_cm, .depth = 12_cm, .bow = 0.4_cm});
+    const OpRef<Dart> dart = doc.add(panel, Dart{.at = {rect.top(), 20_cm}, .width = 4_cm, .height = 12_cm, .bow = 0.4_cm});
     // How far the middle of the first leg is from the dart's middle line, at x = 20.
     const auto out = [&] {
         const Result result = evaluate(doc);
@@ -753,7 +753,7 @@ TEST_CASE("a dart that does not fit on its edge, or whose tip would be outside t
     Document doc;
     const PanelId panel = doc.add(Panel{.name = "back"});
     const OpRef<Rect> rect = doc.add(panel, Rect{.width = 40_cm, .height = 30_cm});
-    const OpRef<Dart> dart = doc.add(panel, Dart{.at = {rect.top(), 1_cm}, .width = 2.5_cm, .depth = 12_cm});
+    const OpRef<Dart> dart = doc.add(panel, Dart{.at = {rect.top(), 1_cm}, .width = 2.5_cm, .height = 12_cm});
     Result result = evaluate(doc);
     EXPECT((result.failed(dart.id)), "1 cm from the corner a dart 2.5 cm wide does not fit");
     const auto says = [&](std::string_view words) { return std::ranges::any_of(result.errors, [&](const Error& error) { return error.message.find(words) != std::string::npos; }); };
@@ -761,15 +761,15 @@ TEST_CASE("a dart that does not fit on its edge, or whose tip would be outside t
     EXPECT((result[panel].edges.size() == 4u), "and the layer is left out");
 
     doc.set(dart, &Dart::at, EdgePoint{rect.top(), 20_cm});
-    doc.set(dart, &Dart::depth, Expr(31_cm));
+    doc.set(dart, &Dart::height, Expr(31_cm));
     result = evaluate(doc);
     EXPECT((result.failed(dart.id) && says("less deep")), "31 cm deep in a panel 30 cm tall, its tip would be outside: make it less deep");
-    doc.set(dart, &Dart::depth, Expr(12_cm));
+    doc.set(dart, &Dart::height, Expr(12_cm));
 
     doc.remove(dart);
     doc.add(panel, Curve{.edge = rect.top(), .bulge = -2_cm});
     const OpRef<Mirror> fold = doc.add(panel, Mirror{.across = rect.left()});
-    const OpRef<Dart> curved = doc.add(panel, Dart{.at = {rect.top(), 15_cm}, .width = 3_cm, .depth = 10_cm});
+    const OpRef<Dart> curved = doc.add(panel, Dart{.at = {rect.top(), 15_cm}, .width = 3_cm, .height = 10_cm});
     result = evaluate(doc);
     REQUIRE(result.ok());
     const Pattern& back = result[panel];
@@ -785,7 +785,7 @@ TEST_CASE("a dart 14 cm in from a hem is a diamond inside the panel: a hole with
     const PanelId panel = doc.add(Panel{.name = "back"});
     const OpRef<Rect> rect = doc.add(panel, Rect{.width = width, .height = 30_cm});
     // The bottom edge runs from the bottom-left corner (0, 0) to the bottom-right one.
-    const OpRef<Dart> dart = doc.add(panel, Dart{.at = {rect.bottom(), 10_cm}, .width = 3_cm, .depth = 12_cm, .fromEdge = 14_cm, .tail = 10_cm});
+    const OpRef<Dart> dart = doc.add(panel, Dart{.at = {rect.bottom(), 10_cm}, .width = 3_cm, .height = 22_cm, .depth = 1_cm, .fromEdge = 14_cm, .tail = -1_cm});
     Result result = evaluate(doc);
     REQUIRE(result.ok());
     const Pattern* back = &result[panel];
@@ -834,7 +834,7 @@ TEST_CASE("a dart inside a panel that leans is turned about the middle of its wi
     Document doc;
     const PanelId panel = doc.add(Panel{.name = "back"});
     const OpRef<Rect> rect = doc.add(panel, Rect{.width = 40_cm, .height = 40_cm});
-    const OpRef<Dart> dart = doc.add(panel, Dart{.at = {rect.bottom(), 20_cm}, .width = 2_cm, .depth = 10_cm, .fromEdge = 20_cm, .tail = 10_cm, .lean = 90.0});
+    const OpRef<Dart> dart = doc.add(panel, Dart{.at = {rect.bottom(), 20_cm}, .width = 2_cm, .height = 20_cm, .fromEdge = 20_cm, .lean = 90.0});
     // 90 degrees is past what a dart may lean; the layer says so.
     EXPECT((evaluate(doc).failed(dart.id)), "a lean of 90 degrees is refused: it is at most 80");
     doc.set(dart, &Dart::lean, Expr(30.0));
@@ -855,10 +855,31 @@ TEST_CASE("a dart inside a panel that leans is turned about the middle of its wi
     // Leaning, a longer tail has room: it comes nearer the hem only by its upright part.
     doc.set(dart, &Dart::lean, Expr(60.0));
     doc.set(dart, &Dart::fromEdge, Expr(6.0));
-    doc.set(dart, &Dart::tail, Expr(11.0));
-    EXPECT((evaluate(doc).ok()), "a tail of 11 cm, 6 cm in, has room when the dart leans 60 degrees: it comes 5.5 cm nearer the hem");
-    doc.set(dart, &Dart::tail, Expr(12.0));
+    doc.set(dart, &Dart::tail, Expr(1.0));
+    EXPECT((evaluate(doc).ok()), "a tail of 11 cm (1 cm past half the height), 6 cm in, has room when the dart leans 60 degrees: it comes 5.5 cm nearer the hem");
+    doc.set(dart, &Dart::tail, Expr(2.0));
     EXPECT((evaluate(doc).failed(dart.id)), "one of 12 cm would reach the hem");
+}
+
+TEST_CASE("a dart's height moves its tip and its tail together, half each way from its widest place; its depth and its tail move only their own")
+{
+    Document doc;
+    const PanelId panel = doc.add(Panel{.name = "back"});
+    const OpRef<Rect> rect = doc.add(panel, Rect{.width = 40_cm, .height = 50_cm});
+    const OpRef<Dart> dart = doc.add(panel, Dart{.at = {rect.bottom(), 20_cm}, .height = 20_cm, .fromEdge = 20_cm});
+    const auto at = [&](const CornerRef& corner) { return evaluate(doc)[panel].position(corner); };
+    EXPECT((length(at(dart.tip()) - Vec2{20.0, 30.0}) < 1e-9 && length(at(dart.tail()) - Vec2{20.0, 10.0}) < 1e-9), "20 cm high, the tip and the tail are 10 cm from the widest place");
+    doc.set(dart, &Dart::height, Expr(30_cm));
+    EXPECT((length(at(dart.tip()) - Vec2{20.0, 35.0}) < 1e-9 && length(at(dart.tail()) - Vec2{20.0, 5.0}) < 1e-9), "30 cm high, both move 5 cm further");
+    doc.set(dart, &Dart::depth, Expr(2_cm));
+    doc.set(dart, &Dart::tail, Expr(-3_cm));
+    EXPECT((length(at(dart.tip()) - Vec2{20.0, 37.0}) < 1e-9 && length(at(dart.tail()) - Vec2{20.0, 8.0}) < 1e-9), "a depth of 2 cm takes the tip 2 cm further, a tail of -3 cm the tail 3 cm back");
+    doc.set(dart, &Dart::tail, Expr(-15_cm));
+    EXPECT((evaluate(doc).failed(dart.id)), "a tail that would end past the widest place is refused");
+
+    const OpRef<Dart> into = doc.add(panel, Dart{.at = {rect.top(), 10_cm}, .height = 8_cm, .depth = 1_cm});
+    doc.set(dart, &Dart::tail, Expr(0_cm));
+    EXPECT_NEAR((at(into.tip()).y), (50.0 - 9.0), "into an edge, the height is from the edge to the tip, and the depth goes further");
 }
 
 TEST_CASE("a dart inside a panel whose tail would reach its edge, or that would reach out of the panel, is a problem that says what to do; a mirrored half has the dart too")
@@ -866,17 +887,18 @@ TEST_CASE("a dart inside a panel whose tail would reach its edge, or that would 
     Document doc;
     const PanelId panel = doc.add(Panel{.name = "back"});
     const OpRef<Rect> rect = doc.add(panel, Rect{.width = 20_cm, .height = 30_cm});
-    const OpRef<Dart> dart = doc.add(panel, Dart{.at = {rect.bottom(), 10_cm}, .width = 3_cm, .depth = 12_cm, .fromEdge = 14_cm, .tail = 14_cm});
+    const OpRef<Dart> dart = doc.add(panel, Dart{.at = {rect.bottom(), 10_cm}, .width = 3_cm, .height = 26_cm, .depth = -1_cm, .fromEdge = 14_cm, .tail = 1_cm});
     Result result = evaluate(doc);
     const auto says = [&](std::string_view words) { return std::ranges::any_of(result.errors, [&](const Error& error) { return error.message.find(words) != std::string::npos; }); };
     EXPECT((result.failed(dart.id) && says("would reach the edge") && says("13.9 cm or less")), "a tail as long as the dart is far from the hem would reach it: it says how long the tail may be");
     EXPECT((result[panel].edges.size() == 4u), "and the layer is left out");
 
-    doc.set(dart, &Dart::tail, Expr(10_cm));
-    doc.set(dart, &Dart::depth, Expr(17_cm));
+    // The tail 10 cm and the tip 17 cm from the widest place: half the height, 13 cm, and their own.
+    doc.set(dart, &Dart::tail, Expr(-3_cm));
+    doc.set(dart, &Dart::depth, Expr(4_cm));
     result = evaluate(doc);
     EXPECT((result.failed(dart.id) && says("reach out of the panel")), "17 cm deep from 14 cm in, in a panel 30 cm tall, the tip would be outside");
-    doc.set(dart, &Dart::depth, Expr(12_cm));
+    doc.set(dart, &Dart::depth, Expr(-1_cm));
     doc.set(dart, &Dart::legs, Dart::Legs::Concave);
     doc.set(dart, &Dart::bow, Expr(1_cm));
     result = evaluate(doc);
@@ -1707,6 +1729,28 @@ TEST_CASE("a line between corners says what is missing")
     CHECK(said(LineBetween{.from = elsewhere.topLeft(), .to = rect.topRight()}) == Said{"the corner the line starts from" + gone});
     CHECK(said(LineBetween{.from = rect.topLeft(), .to = elsewhere.topRight()}) == Said{"the corner the line ends at" + gone});
     CHECK(said(LineBetween{.from = rect.topLeft(), .to = rect.topLeft()}) == Said{"the line starts and ends at the same point"});
+}
+
+TEST_CASE("a line across a ring's hole leaves the cloth and is refused; a line beside the hole is not")
+{
+    Document doc;
+    const PanelId panel = doc.add(Panel{.name = "ring"});
+    const OpRef<RingSector> ring = doc.add(panel, RingSector{.innerLength = 60_cm, .sweep = 360_deg, .depth = 20_cm});
+    const OpRef<AddPoint> left = doc.add(panel, AddPoint{.at = {ring.outer(), 0.25}});
+    const OpRef<AddPoint> right = doc.add(panel, AddPoint{.at = {left.after(ring.outer()), 2.0 / 3.0}});
+    const OpRef<AddPoint> near = doc.add(panel, AddPoint{.at = {ring.outer(), 0.1}});
+    const OpRef<LineBetween> across = doc.add(panel, LineBetween{.from = left.corner(), .to = right.corner()});
+    const OpRef<LineBetween> beside = doc.add(panel, LineBetween{.from = near.corner(), .to = left.corner()});
+    const Result result = evaluate(doc);
+    EXPECT((result.failed(across)), "a line from one side of the ring to the other goes over the hole");
+    EXPECT((!result.failed(beside)), "a short line between two points of the outer edge stays in the cloth");
+
+    Document back;
+    const PanelId bodice = back.add(Panel{.name = "back"});
+    const OpRef<Rect> rect = back.add(bodice, Rect{.width = 40_cm, .height = 50_cm});
+    back.add(bodice, Dart{.at = {rect.bottom(), 10_cm}, .fromEdge = 20_cm});
+    const OpRef<LineBetween> waist = lineOnEdges(back, bodice, EdgePoint{rect.left(), 0.6}, EdgePoint{rect.right(), 0.4});
+    EXPECT((!evaluate(back).failed(waist)), "a line across a dart's opening is on the cloth, as a waist line across a dart is");
 }
 
 TEST_CASE("a cut keeps the lines inside what is left: one wholly outside goes, one across is cut short, one on the cut stays")

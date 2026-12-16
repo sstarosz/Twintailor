@@ -34,7 +34,7 @@ constexpr double& numberOf(Arrangement& place, SpaceField field) {
     return place.wrap;
 }
 
-// A plain number past a limit the field takes is that limit; past one it may not be, it is left to be refused.
+// A plain number past a limit the field takes is that limit, and a count is whole; past a limit it may not be, it is left to be refused.
 Expr heldToLimits(const OpData& operation, FieldId id, const Expr& value) {
     const std::optional<double> number = asNumber(value);
     if (!number) return value;
@@ -43,7 +43,7 @@ Expr heldToLimits(const OpData& operation, FieldId id, const Expr& value) {
         double held = *number;
         if (field.limits.lowIncluded) held = std::max(held, field.limits.low);
         if (field.limits.highIncluded) held = std::min(held, field.limits.high);
-        return held;
+        return field.limits.whole ? std::round(held) : held;
     }
     return value;
 }

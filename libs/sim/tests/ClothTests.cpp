@@ -1036,7 +1036,7 @@ TEST_CASE("a dart whose legs are sewn to each other is drawn shut: straight, con
         Document doc;
         const PanelId back = doc.add(Panel{.name = "back"});
         const OpRef<Rect> rect = doc.add(back, Rect{.width = 40_cm, .height = 30_cm});
-        const OpRef<Dart> dart = doc.add(back, Dart{.at = {rect.top(), 20_cm}, .width = 4_cm, .depth = 12_cm, .legs = legs, .bow = 0.5_cm});
+        const OpRef<Dart> dart = doc.add(back, Dart{.at = {rect.top(), 20_cm}, .width = 4_cm, .height = 12_cm, .legs = legs, .bow = 0.5_cm});
         doc.add(Seam::between({back, dart.firstLeg()}, {back, dart.secondLeg()}));
         // Tilted, so that its weight pulls it out of its own plane: a cloth that stays flat cannot close a dart without stretching.
         doc.arrange(back, Arrangement{.placed = true, .at = {0, 100, 0}, .tilt = 60});
@@ -1076,7 +1076,7 @@ TEST_CASE("a dart inside a panel whose legs are sewn to each other is drawn shut
         Document doc;
         const PanelId back = doc.add(Panel{.name = "back"});
         const OpRef<Rect> rect = doc.add(back, Rect{.width = 40_cm, .height = 50_cm});
-        const OpRef<Dart> dart = doc.add(back, Dart{.at = {rect.bottom(), 20_cm}, .width = 3_cm, .depth = 14_cm, .legs = legs, .bow = 0.3_cm, .fromEdge = 22_cm, .tail = 12_cm});
+        const OpRef<Dart> dart = doc.add(back, Dart{.at = {rect.bottom(), 20_cm}, .width = 3_cm, .height = 26_cm, .depth = 1_cm, .legs = legs, .bow = 0.3_cm, .fromEdge = 22_cm, .tail = -1_cm});
         doc.add(Seam{.a = {SeamStretch::whole({back, dart.firstTailLeg()}), SeamStretch::whole({back, dart.firstLeg()})},
                      .b = {SeamStretch::whole({back, dart.secondTailLeg()}, false), SeamStretch::whole({back, dart.secondLeg()}, false)}});
         // Tilted, so that its weight pulls it out of its own plane: a cloth that stays flat cannot close a dart without stretching.

@@ -7,6 +7,8 @@
 #include <format>
 #include <limits>
 #include <ranges>
+#include <span>
+#include <vector>
 
 #include "twintailor/core/Drawing.h"
 #include "twintailor/core/Find.h"
@@ -321,10 +323,55 @@ bool insideOrOn(const Pattern& pattern, const std::vector<Vec2>& loop, Vec2 p) {
 
 } // namespace
 
-bool lineStaysInside(const Pattern& pattern, const InternalLine& line) {
+namespace {
+
+// Whether a place is in the opening of one of these darts: inside the smallest convex shape round its corners.
+bool inADart(const Pattern& pattern, std::span<const OpId> darts, Vec2 p) {
+    for (const OpId id : darts) {
+        const OpRef<Dart> dart(id);
+        std::vector<Vec2> corners;
+        for (const CornerRef& corner : {dart.start(), dart.tip(), dart.end(), dart.tail(), dart.foot()})
+            if (pattern.contains(corner)) corners.push_back(pattern.position(corner));
+        if (corners.size() < 3) continue;
+        // The hull, counter-clockwise (Andrew's monotone chain), then the place on the left of every side.
+        std::ranges::sort(corners, [](Vec2 a, Vec2 b) { return a.x < b.x || (a.x == b.x && a.y < b.y); });
+        std::vector<Vec2> hull;
+        for (int pass = 0; pass < 2; ++pass) {
+            const std::size_t floor = hull.size();
+            for (const Vec2 c : corners) {
+                while (hull.size() >= floor + 2 && cross(hull.back() - hull[hull.size() - 2], c - hull[hull.size() - 2]) <= 0.0) hull.pop_back();
+                hull.push_back(c);
+            }
+            hull.pop_back();
+            std::ranges::reverse(corners);
+        }
+        if (hull.size() >= 3 && std::ranges::all_of(std::views::iota(std::size_t{0}, hull.size()), [&](std::size_t i) {
+                return cross(hull[(i + 1) % hull.size()] - hull[i], p - hull[i]) >= -1e-9;
+            }))
+            return true;
+    }
+    return false;
+}
+
+} // namespace
+
+bool lineStaysInside(const Pattern& pattern, const InternalLine& line, std::span<const OpId> darts) {
     const std::vector<Vec2> loop = outlinePoints(pattern);
     if (loop.size() < 3) return false;
-    return std::ranges::all_of(linePoints(line), [&](Vec2 p) { return insideOrOn(pattern, loop, p); });
+    const auto within = [&](Vec2 p) { return insideOrOn(pattern, loop, p) || inADart(pattern, darts, p); };
+    const std::vector<Vec2> shape = linePoints(line);
+    if (!std::ranges::all_of(shape, within)) return false;
+    // Its ends and bends can all be in the cloth while the line goes over a hole between them, as across a
+    // ring's middle: each piece between two places where it meets the outline is in the cloth at its middle.
+    for (std::size_t k = 0; k + 1 < shape.size(); ++k) {
+        std::vector<double> marks{0.0, 1.0};
+        for (std::size_t i = 0; i < loop.size(); ++i)
+            if (const std::optional<double> t = crossing(shape[k], shape[k + 1], loop[i], loop[(i + 1) % loop.size()])) marks.push_back(*t);
+        std::ranges::sort(marks);
+        for (std::size_t i = 0; i + 1 < marks.size(); ++i)
+            if (marks[i + 1] - marks[i] > 1e-6 && !within(shape[k] + (shape[k + 1] - shape[k]) * ((marks[i] + marks[i + 1]) / 2.0))) return false;
+    }
+    return true;
 }
 
 void keepLinesInside(Pattern& pattern) {
@@ -609,6 +656,22 @@ Problem fitPleats(Pattern& pattern) {
     return std::nullopt;
 }
 
+namespace {
+
+constexpr double leastArea = 0.01;  // square cm: less is a line, not cloth
+
+// The area a loop of edges closes, its curves followed; above 0 counter-clockwise.
+double areaInside(const Pattern& pattern, const std::vector<Edge>& loop) {
+    double twice = 0.0;
+    for (const Edge& edge : loop) {
+        const std::vector<Vec2> along = edgePoints(pattern, edge);
+        for (std::size_t i = 1; i < along.size(); ++i) twice += cross(along[i - 1], along[i]);
+    }
+    return twice / 2.0;
+}
+
+} // namespace
+
 Problem cut(Pattern& pattern, Vec2 from, Vec2 to, double bulge, bool keepLeft,
             const EdgeRef& cutEdge, const CornerRef& startCorner, const CornerRef& endCorner) {
     const std::optional<Place> fromPlace = locate(pattern, from);
@@ -652,6 +715,11 @@ Problem cut(Pattern& pattern, Vec2 from, Vec2 to, double bulge, bool keepLeft,
     }
     if (keepLeft) kept.insert(kept.begin(), added);
     else kept.push_back(added);
+
+    // A line that already is the outline (the same cut again, keeping the other side) leaves an outline that
+    // goes along it and back: no cloth.
+    if (kept.size() < 2 || std::abs(areaInside(pattern, kept)) < leastArea)
+        return "nothing of the panel is on the side this cut keeps; keep the other side, or move the line into the cloth";
 
     pattern.edges = std::move(kept);
     compact(pattern);

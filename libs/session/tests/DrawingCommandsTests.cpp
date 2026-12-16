@@ -66,6 +66,28 @@ TEST_CASE("a new panel is added with its starting shape and the first free name 
     EXPECT((editor.undo() && editor.document().panels().size() == 3), "each is one undo step");
 }
 
+TEST_CASE("a new ring is named ring1, as its tool and its layer call it")
+{
+    Editor editor;
+    const auto ring = editor.run(AddPanel{.shape = RingSector{.innerLength = 60_cm, .sweep = 360_deg, .depth = 40_cm}, .at = {}});
+    REQUIRE(ring);
+    EXPECT((editor.document().get(ring->panel).name == "ring1"), "a ring is called a ring");
+}
+
+TEST_CASE("an operation on the table that is refused adds no layer: a line over a ring's hole")
+{
+    Document doc;
+    const PanelId panel = doc.add(Panel{.name = "ring"});
+    const OpRef<RingSector> ring = doc.add(panel, RingSector{.innerLength = 60_cm, .sweep = 360_deg, .depth = 20_cm});
+    Editor editor(doc);
+    const std::size_t layers = editor.document().operations(panel).size();
+    const auto across = editor.run(AddLine{panel, EdgePoint{ring.outer(), 0.25}, EdgePoint{ring.outer(), 0.75}});
+    EXPECT((!across.has_value() && !across.error().empty()), "a line from one side of the ring to the other is refused, with why");
+    EXPECT((editor.document().operations(panel).size() == layers && editor.shapes().errors.empty()), "and adds no layer: no point, no line, no problem");
+    const auto beside = editor.run(AddLine{panel, EdgePoint{ring.outer(), 0.1}, EdgePoint{ring.outer(), 0.2}});
+    EXPECT((beside.has_value()), "a line beside the hole is drawn");
+}
+
 TEST_CASE("an edge is made a free curve that starts as it is drawn; it is made one once")
 {
     Box start;
@@ -145,7 +167,7 @@ TEST_CASE("a dart added 9 cm along a waist sewn to a band is 2 cm wide and 10 cm
     const OpRef<Dart> dart = added->dart;
     const Dart& made = editor.document().get(dart);
     EXPECT((made.at.edge == body.top() && made.measured == AddPoint::Measured::FromStart && asNumber(made.at.along) == 9.0), "its middle is 9 cm from the corner it is nearer to, to a tenth of a centimetre");
-    EXPECT((asNumber(made.width) == 2.0 && asNumber(made.depth) == 10.0 && made.legs == Dart::Legs::Straight), "2 cm wide and 10 cm deep, with straight legs");
+    EXPECT((asNumber(made.width) == 2.0 && asNumber(made.height) == 10.0 && asNumber(made.depth) == 0.0 && made.legs == Dart::Legs::Straight), "2 cm wide and 10 cm high, with straight legs");
     EXPECT((editor.shapes().ok()), "with no problem");
 
     REQUIRE(editor.document().seams().size() == 3);
@@ -167,7 +189,7 @@ TEST_CASE("a dart added 9 cm along a waist sewn to a band is 2 cm wide and 10 cm
 
     REQUIRE(editor.run(SetDartLegs{dart, Dart::Legs::Convex}));
     EXPECT((editor.document().get(dart).legs == Dart::Legs::Convex && editor.shapes()[seams[2]].lengthA > std::hypot(1.0, 10.0)), "made convex, its legs are longer, and still sewn");
-    REQUIRE(editor.run(SetField{OperationField{dart, FieldId{3}}, Expr(0.4_cm)}));
+    REQUIRE(editor.run(SetField{OperationField{dart, FieldId{4}}, Expr(0.4_cm)}));
     REQUIRE(editor.run(SetDartLegs{dart, Dart::Legs::Concave}));
     EXPECT((asNumber(editor.document().get(dart).bow) == 0.25 && editor.shapes().ok()), "made concave with a bow of 0.4 cm, its bow is 0.25 cm: the most its legs can bow without crossing");
     EXPECT((editor.undo() && editor.undo()), "(taken back)");
@@ -190,7 +212,7 @@ TEST_CASE("a dart added near a corner keeps the room it needs; on a short edge i
     const OpRef<Rect> small(editor.document().operations(tab).front());
     const auto narrow = editor.run(AddDart{tab, {small.top(), Expr(0.5)}});
     REQUIRE(narrow.has_value());
-    EXPECT((asNumber(editor.document().get(narrow->dart).width) == 0.5 && asNumber(editor.document().get(narrow->dart).depth) == 2.5 && editor.shapes().ok()), "on an edge of 2 cm it is 0.5 cm wide and 2.5 cm deep");
+    EXPECT((asNumber(editor.document().get(narrow->dart).width) == 0.5 && asNumber(editor.document().get(narrow->dart).height) == 2.5 && editor.shapes().ok()), "on an edge of 2 cm it is 0.5 cm wide and 2.5 cm high");
 }
 
 TEST_CASE("a dart put inside a panel is a diamond measured from the edge under it, its legs sewn from the tail to the tip; a seam over that edge stays one seam, which passes its foot")
@@ -259,7 +281,8 @@ TEST_CASE("a dart put inside a panel is a diamond measured from the edge under i
     const Dart& made = editor.document().get(dart);
     EXPECT((made.at.edge == body.bottom() && made.measured == AddPoint::Measured::FromStart && asNumber(made.at.along) == 10.0 && asNumber(made.fromEdge) == 20.0),
            "its foot is 10 cm from the corner it is nearer to and it is 20 cm in, each to a tenth of a centimetre");
-    EXPECT((asNumber(made.width) == 2.0 && asNumber(made.depth) == 10.0 && asNumber(made.tail) == 8.0 && made.legs == Dart::Legs::Straight), "2 cm wide, 10 cm deep with a tail of 8 cm, with straight legs");
+    EXPECT((asNumber(made.width) == 2.0 && asNumber(made.height) == 18.0 && asNumber(made.depth) == 1.0 && asNumber(made.tail) == -1.0 && made.legs == Dart::Legs::Straight),
+           "2 cm wide and 18 cm high, its tip 10 cm from its widest place and its tail 8 cm, with straight legs");
     EXPECT((editor.shapes().ok()), "with no problem");
 
     REQUIRE(editor.document().seams().size() == 2);
@@ -285,7 +308,9 @@ TEST_CASE("a dart put inside a panel is a diamond measured from the edge under i
     const auto tight = editor.run(AddDart{tab, {small.bottom(), Expr(0.5)}, 4.0});
     REQUIRE(tight.has_value());
     const Dart& little = editor.document().get(tight->dart);
-    EXPECT((asNumber(little.width) == 0.5 && asNumber(little.depth) == 2.5 && asNumber(little.tail) == 2.0 && editor.shapes().ok()), "in a panel 8 cm tall it is a quarter of the size: the panel has no room for more");
+    EXPECT((asNumber(little.width) == 0.5 && asNumber(little.height) == 4.5 && Dart::toTip(4.5, *asNumber(little.depth), true) == 2.5 && Dart::toTail(4.5, *asNumber(little.tail)) == 2.0 &&
+            editor.shapes().ok()),
+           "in a panel 8 cm tall it is a quarter of the size: the panel has no room for more");
 }
 
 TEST_CASE("a dart put inside the mirrored half of a panel is a dart of the drawn half; the legs of both are sewn, each from one place")
@@ -517,6 +542,24 @@ TEST_CASE("a line is drawn between two points of the outline and the panel cut a
     EXPECT((!across && across.error().find("mirror") != std::string::npos && !mirrored.canUndo()), "a line may not cross the mirror");
 }
 
+TEST_CASE("a cut that would keep nothing of the panel, or take nothing away, is refused, with why, and adds no layer")
+{
+    Box start;
+    Editor editor(start.doc);
+    const auto line = editor.run(AddLine{start.panel, EdgePoint{start.rect.bottom(), 0.5}, EdgePoint{start.rect.top(), 0.5}});
+    REQUIRE(line.has_value());
+    REQUIRE(editor.run(CutPanel{start.panel, line->line.line(), Cut::Side::Left}));
+    const std::size_t layers = editor.document().operations(start.panel).size();
+    // The line is the outline now: keeping its other side keeps nothing.
+    const auto again = editor.run(CutPanel{start.panel, line->line.line(), Cut::Side::Right});
+    EXPECT((!again && again.error().find("nothing of the panel") != std::string::npos), "the cut is refused, with why");
+    EXPECT((editor.document().operations(start.panel).size() == layers && editor.shapes().ok()), "and no Cut layer is added");
+    // Keeping the same side again takes nothing away: clicked again and again, it adds no layer.
+    const auto same = editor.run(CutPanel{start.panel, line->line.line(), Cut::Side::Left});
+    EXPECT((!same && same.error().find("takes nothing away") != std::string::npos), "a cut along the line on the edge that keeps the panel as it is is refused, with why");
+    EXPECT((editor.document().operations(start.panel).size() == layers), "and adds no Cut layer either");
+}
+
 // #308
 TEST_CASE("a cut along a line that ends on sewn edges keeps the seams on what is left of them")
 {
@@ -736,7 +779,7 @@ TEST_CASE("pleats are added along a straight edge, about one every 4 cm, each ha
 // #322
 TEST_CASE("pleats are added along the inner edge of a ring, no deeper than leaves the ring open; its hem, which bulges out, is refused")
 {
-    // Half a ring with 70 cm at the waist: 18 pleats, and 2 cm deep they would take it 365 degrees round.
+    // Half a ring with 70 cm at the waist: 8 pleats at first, and 4.5 cm deep they would take it 365 degrees round.
     Document doc;
     const PanelId panel = doc.add(Panel{.name = "skirt"});
     const OpRef<RingSector> ring = doc.add(panel, RingSector{.innerLength = 70_cm, .sweep = 180_deg, .depth = 60_cm});
@@ -744,7 +787,7 @@ TEST_CASE("pleats are added along the inner edge of a ring, no deeper than leave
     const auto added = editor.run(AddPleats{panel, ring.inner()});
     REQUIRE(added.has_value());
     const Pleats& pleats = editor.document().get(added->pleats);
-    EXPECT((asNumber(pleats.count) == 18.0 && asNumber(pleats.depth) == 1.5), "70 cm get 18 knife pleats, 1.5 cm deep and not 2");
+    EXPECT((asNumber(pleats.count) == 8.0 && asNumber(pleats.depth) == 4.0), "70 cm get 8 knife pleats, 4 cm deep and not 4.5");
     const Edge& waist = editor.shapes()[panel].edge(ring.inner());
     EXPECT((waist.arc && waist.arc->sweep < -300.0 && waist.arc->sweep > -350.0), "and the ring stays open");
     const auto hem = editor.run(AddPleats{panel, ring.outer()});

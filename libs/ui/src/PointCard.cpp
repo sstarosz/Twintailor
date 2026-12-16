@@ -11,12 +11,31 @@
 #include <QVBoxLayout>
 #include <QWheelEvent>
 #include <algorithm>
+#include <optional>
+#include <string>
 
 #include "twintailor/core/Text.h"
 #include "twintailor/ui/Theme.h"
 #include "twintailor/ui/ValueField.h"
 
 namespace twintailor::ui {
+
+namespace {
+
+// "cm" beside the arrow that says which way the distance runs, the arrow on the side it points to: "← cm", "cm →".
+QString measuredTowards(const QString& arrow) { return arrow == "←" || arrow == "↑" ? arrow + " cm" : "cm " + arrow; }
+
+// The number a field's text starts with: "12.5 cm" is 12.5, "40 %" is 40. Nothing for a formula.
+std::optional<double> leadingNumber(const QString& text) {
+    const QString trimmed = text.trimmed();
+    qsizetype length = 0;
+    while (length < trimmed.size() && (trimmed[length].isDigit() || trimmed[length] == '.' || (length == 0 && (trimmed[0] == '-' || trimmed[0] == '+')))) ++length;
+    bool read = false;
+    const double value = trimmed.left(length).toDouble(&read);
+    return read ? std::optional(value) : std::nullopt;
+}
+
+} // namespace
 
 PointCard::PointCard(QWidget* parent) : QFrame(parent) {
     setObjectName("pointCard");
@@ -28,9 +47,10 @@ PointCard::PointCard(QWidget* parent) : QFrame(parent) {
         "#pointCard { background: transparent; }"
         "#pointCaption { color: %2; }"
         "#pointMovedCaption { color: %7; padding: 0 4px; }"
+        "#pointOtherMeasure { color: %2; padding: 0 8px; }"
         "#pointCard QFrame#pointNumber { background: %3; border: 1px solid %5; border-radius: 6px; }"
-        "#pointNumber QLineEdit { background: transparent; color: %4; border: 0; padding: 5px 2px 5px 8px; font-size: 15px; font-weight: 500; selection-background-color: %5; selection-color: %3; }"
-        "#pointNumber QLabel { color: %2; padding-right: 8px; }"
+        "#pointNumber QLineEdit { background: transparent; color: %4; border: 0; padding: 5px 8px 5px 6px; font-size: 15px; font-weight: 500; selection-background-color: %5; selection-color: %3; }"
+        "#pointNumber QLabel { color: %2; padding-left: 8px; }"
         "#pointProblem { color: %6; background: %1; border-radius: 4px; padding: 3px 8px; }")
                       .arg(theme::panel.name(), theme::quiet.name(), theme::field.name(), theme::text.name(), theme::selected.name(), theme::error.name(), theme::formula.name()) +
                   theme::cardButtons("#pointCard", "#pointApply"));
@@ -50,8 +70,7 @@ PointCard::PointCard(QWidget* parent) : QFrame(parent) {
         auto* inside = new QHBoxLayout(frame);
         inside->setContentsMargins(0, 0, 0, 0);
         inside->setSpacing(0);
-        frame->setMinimumWidth(100);
-        row->addWidget(frame, 1);
+        row->addWidget(frame);
         return frame;
     };
     const auto number = [&](QFrame* frame, Unit unit, const char* name, const char* tip) {
@@ -64,9 +83,9 @@ PointCard::PointCard(QWidget* parent) : QFrame(parent) {
         // A pull changes the text, and the text is shown at once like anything typed.
         connect(field, &ValueField::dragged, this, [this, field, unit](double value, session::DragPhase) {
             const bool place = field == inCm_ || field == asShare_;
-            field->setText(QString::fromStdString(formatValue(place ? placeWithin(value) : value, unit)));
+            field->setText(fieldText(place ? placeWithin(value) : value, unit));
         });
-        qobject_cast<QHBoxLayout*>(frame->layout())->addWidget(field, 1);  // the number takes the room, a word after it what it needs
+        qobject_cast<QHBoxLayout*>(frame->layout())->addWidget(field, 1);  // the number takes the room, a word before it what it needs
         return field;
     };
 
@@ -112,9 +131,14 @@ PointCard::PointCard(QWidget* parent) : QFrame(parent) {
     cancel_->setText("✕");
     cancel_->setToolTip("Take the changes back · Esc");
     cancel_->setFocusPolicy(Qt::ClickFocus);
+    bar->addStretch(1);
     bar->addWidget(apply_);
     bar->addWidget(cancel_);
     column->addLayout(bar);
+    otherMeasure_ = new QLabel(this);
+    otherMeasure_->setObjectName("pointOtherMeasure");
+    otherMeasure_->setToolTip("The same place measured the other way: in cm when it is a share of the edge, as a share when it is in cm.");
+    column->addWidget(otherMeasure_);
 
     auto* moved = new QHBoxLayout;
     moved->setSpacing(6);
@@ -123,14 +147,16 @@ PointCard::PointCard(QWidget* parent) : QFrame(parent) {
     movedCaption->setToolTip("How far the point is moved from its place on the edge. A drag of the point changes these.");
     moved->addWidget(movedCaption);
     QFrame* acrossFrame = frameIn(moved);
+    acrossFrame->layout()->addWidget(new QLabel("x", acrossFrame));  // what the number is comes first: "x 0 cm"
     moveX_ = number(acrossFrame, Unit::Length, "pointMoveX", "How far the point is moved across from its place on the edge, in the panel's own directions.");
-    acrossFrame->layout()->addWidget(new QLabel("x", acrossFrame));
     QFrame* upFrame = frameIn(moved);
+    upFrame->layout()->addWidget(new QLabel("y", upFrame));  // what the number is comes first: "x 0 cm"
     moveY_ = number(upFrame, Unit::Length, "pointMoveY", "How far the point is moved up or down from its place on the edge, in the panel's own directions.");
-    upFrame->layout()->addWidget(new QLabel("y", upFrame));
+    moved->addStretch(1);
     column->addLayout(moved);
 
     problem_ = new QLabel(this);
+    problem_->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);  // a problem wraps; it does not widen the card
     problem_->setObjectName("pointProblem");
     problem_->setAlignment(Qt::AlignHCenter);
     problem_->setWordWrap(true);
@@ -139,6 +165,7 @@ PointCard::PointCard(QWidget* parent) : QFrame(parent) {
 
     for (const ValueField* field : {inCm_, asShare_})
         connect(field, &QLineEdit::textChanged, this, [this](const QString& text) {
+            showOtherMeasure();
             if (what_) emit edited(what_->place, text);
         });
     connect(moveX_, &QLineEdit::textChanged, this, [this](const QString& text) {
@@ -149,7 +176,6 @@ PointCard::PointCard(QWidget* parent) : QFrame(parent) {
     });
     connect(apply_, &QToolButton::clicked, this, &PointCard::keep);
     connect(cancel_, &QToolButton::clicked, this, &PointCard::cancel);
-    setFixedWidth(480);
     hide();
 }
 
@@ -167,8 +193,8 @@ void PointCard::open(const session::Outcome::PointField& what, const Shown& show
 
 void PointCard::showNumbers(const Shown& shown) {
     edgeLength_ = shown.edgeLength;
-    if (!shown.fromStart.isEmpty()) measureButton(AddPoint::Measured::FromStart)->setText("cm " + shown.fromStart);
-    if (!shown.fromEnd.isEmpty()) measureButton(AddPoint::Measured::FromEnd)->setText("cm " + shown.fromEnd);
+    if (!shown.fromStart.isEmpty()) measureButton(AddPoint::Measured::FromStart)->setText(measuredTowards(shown.fromStart));
+    if (!shown.fromEnd.isEmpty()) measureButton(AddPoint::Measured::FromEnd)->setText(measuredTowards(shown.fromEnd));
     const bool share = shown.measured == AddPoint::Measured::Share;
     asShare_->setVisible(share);
     inCm_->setVisible(!share);
@@ -182,7 +208,21 @@ void PointCard::showNumbers(const Shown& shown) {
     quietly(placeField(), shown.place);
     quietly(moveX_, shown.moveX);
     quietly(moveY_, shown.moveY);
+    showOtherMeasure();
     showProblem({});
+}
+
+// Beside a share, the cm it comes to on the edge as it is; beside cm, the share. Nothing while the edge's length
+// is not known or the field holds a formula.
+void PointCard::showOtherMeasure() {
+    const std::optional<double> typed = leadingNumber(placeField()->text());
+    if (!typed || edgeLength_ <= 0.0) {
+        otherMeasure_->clear();
+        return;
+    }
+    const bool share = !asShare_->isHidden();
+    const std::string other = share ? formatValue(*typed / 100.0 * edgeLength_, Unit::Length) : formatValue(*typed / edgeLength_, Unit::Fraction);
+    otherMeasure_->setText(QString::fromStdString("= " + other));
 }
 
 double PointCard::placeWithin(double value) const {
@@ -198,6 +238,7 @@ void PointCard::dismiss() {
 }
 
 void PointCard::showProblem(const QString& problem) {
+    refuseWhatIsPulled(*this, problem);
     problem_->setText(problem);
     problem_->setVisible(!problem.isEmpty());
     apply_->setEnabled(problem.isEmpty());

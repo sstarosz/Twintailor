@@ -38,6 +38,7 @@ NameCard::NameCard(QWidget* parent) : QFrame(parent) {
     field_->installEventFilter(this);
     column->addWidget(field_);
     problem_ = new QLabel(this);
+    problem_->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);  // a problem wraps; it does not widen the card
     problem_->setObjectName("nameProblem");
     problem_->setAlignment(Qt::AlignHCenter);
     problem_->setWordWrap(true);
@@ -46,7 +47,6 @@ NameCard::NameCard(QWidget* parent) : QFrame(parent) {
 
     connect(field_, &QLineEdit::textChanged, this, [this] { showProblem({}); });
     connect(field_, &QLineEdit::returnPressed, this, &NameCard::accept);
-    setFixedWidth(300);
     hide();
 }
 

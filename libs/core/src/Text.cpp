@@ -277,14 +277,31 @@ std::variant<Expr, TextError> parseValue(std::string_view text, Unit unit, const
     return read;
 }
 
-std::string formatValue(double value, Unit unit) {
+std::string formatNumber(double value, Unit unit) {
     switch (unit) {
-    case Unit::Length: return std::format("{} cm", rounded(value, 2));
-    case Unit::Angle: return std::format("{}{}", rounded(value, 1), degreeSign);
-    case Unit::Fraction: return std::format("{} %", rounded(value * 100.0, 1));
+    case Unit::Length: return rounded(value, 2);
+    case Unit::Angle: return rounded(value, 1);
+    case Unit::Fraction: return rounded(value * 100.0, 1);
     case Unit::None: return rounded(value, 3);
     }
     return rounded(value, 3);
+}
+
+std::string_view unitSymbol(Unit unit) {
+    switch (unit) {
+    case Unit::Length: return "cm";
+    case Unit::Angle: return degreeSign;
+    case Unit::Fraction: return "%";
+    case Unit::None: return "";
+    }
+    return "";
+}
+
+std::string formatValue(double value, Unit unit) {
+    // A degree sign sits on the number; a word or a per cent sign is a space apart.
+    const std::string_view symbol = unitSymbol(unit);
+    if (symbol.empty()) return formatNumber(value, unit);
+    return formatNumber(value, unit) + (unit == Unit::Angle ? "" : " ") + std::string(symbol);
 }
 
 } // namespace twintailor

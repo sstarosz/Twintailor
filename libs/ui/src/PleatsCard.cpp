@@ -11,7 +11,10 @@
 #include <QVBoxLayout>
 #include <QWheelEvent>
 #include <cmath>
+#include <utility>
+#include <vector>
 
+#include "twintailor/core/Fields.h"
 #include "twintailor/core/Text.h"
 #include "twintailor/ui/Theme.h"
 #include "twintailor/ui/ValueField.h"
@@ -29,8 +32,8 @@ PleatsCard::PleatsCard(QWidget* parent) : QFrame(parent) {
         "#pleatsCaption { color: %2; }"
         "#pleatsHipCaption { color: %7; padding: 0 4px; }"
         "#pleatsCard QFrame#pleatsNumber { background: %3; border: 1px solid %5; border-radius: 6px; }"
-        "#pleatsNumber QLineEdit { background: transparent; color: %4; border: 0; padding: 5px 2px 5px 8px; font-size: 15px; font-weight: 500; selection-background-color: %5; selection-color: %3; }"
-        "#pleatsNumber QLabel { color: %2; padding-right: 8px; }"
+        "#pleatsNumber QLineEdit { background: transparent; color: %4; border: 0; padding: 5px 8px 5px 6px; font-size: 15px; font-weight: 500; selection-background-color: %5; selection-color: %3; }"
+        "#pleatsNumber QLabel { color: %2; padding-left: 8px; }"
         "#pleatsProblem { color: %6; background: %1; border-radius: 4px; padding: 3px 8px; }")
                       .arg(theme::panel.name(), theme::quiet.name(), theme::field.name(), theme::text.name(), theme::selected.name(), theme::error.name(), theme::formula.name()) +
                   theme::cardButtons("#pleatsCard", "#pleatsApply"));
@@ -60,12 +63,12 @@ PleatsCard::PleatsCard(QWidget* parent) : QFrame(parent) {
         field->installEventFilter(this);
         // A pull changes the text, and the text is shown at once like anything typed.
         connect(field, &ValueField::dragged, this, [field, unit](double value, session::DragPhase) {
-            field->setText(QString::fromStdString(formatValue(unit == Unit::None ? std::round(value) : value, unit)));
+            field->setText(fieldText(unit == Unit::None ? std::round(value) : value, unit));
         });
-        inside->addWidget(field, 1);
+        // What the number is comes first, as it is read: "wide 2 cm".
         inside->addWidget(new QLabel(word, frame));
-        frame->setMinimumWidth(100);
-        row->addWidget(frame, 1);
+        inside->addWidget(field, 1);
+        row->addWidget(frame);
         return field;
     };
     count_ = number(bar, Unit::None, "pleats", "pleatsCount", "How many pleats, spread evenly along the edge.\nPress on the number and pull sideways to change it.");
@@ -74,6 +77,12 @@ PleatsCard::PleatsCard(QWidget* parent) : QFrame(parent) {
                     "Press on the number and pull sideways to change it. Shift: faster · Alt: finer");
     count_->setDragStep(0.05);
 
+    // Which way they are laid, on a row of its own: with the numbers the card would be too wide.
+    auto* laid = new QHBoxLayout;
+    laid->setSpacing(6);
+    auto* laidCaption = new QLabel("Laid", this);
+    laidCaption->setObjectName("pleatsLaidCaption");
+    laid->addWidget(laidCaption);
     auto* group = new QButtonGroup(this);
     const auto kind = [&](Pleats::Kind which, const char* name, const char* tip) {
         auto* button = new QToolButton(this);
@@ -87,7 +96,7 @@ PleatsCard::PleatsCard(QWidget* parent) : QFrame(parent) {
             count_->setFocus();
         });
         kinds_[static_cast<std::size_t>(which)] = button;
-        bar->addWidget(button);
+        laid->addWidget(button);
     };
     kind(Pleats::Kind::TowardsStart, "pleatsTowardsStart", "Knife pleats, all laid this way");
     kind(Pleats::Kind::TowardsEnd, "pleatsTowardsEnd", "Knife pleats, all laid this way");
@@ -106,9 +115,12 @@ PleatsCard::PleatsCard(QWidget* parent) : QFrame(parent) {
     cancel_->setText("✕");
     cancel_->setToolTip("Take the pleats back · Esc");
     cancel_->setFocusPolicy(Qt::ClickFocus);
+    bar->addStretch(1);
     bar->addWidget(apply_);
     bar->addWidget(cancel_);
     column->addLayout(bar);
+    laid->addStretch(1);
+    column->addLayout(laid);
     auto* hips = new QHBoxLayout;
     hips->setSpacing(6);
     auto* hipCaption = new QLabel("Hip line", this);
@@ -120,6 +132,7 @@ PleatsCard::PleatsCard(QWidget* parent) : QFrame(parent) {
                       "How far down from the pleated edge the hip line is.\n0 cm: no hip line, and the pleats open towards the other side.");
     hipWidth_ = number(hips, Unit::Length, "wide folded", "pleatsHipWidth",
                        "How wide the panel is at the hip line with its pleats folded: for a skirt of two panels, half the hips.");
+    hips->addStretch(1);
     column->addLayout(hips);
     auto* stitches = new QHBoxLayout;
     stitches->setSpacing(6);
@@ -145,8 +158,10 @@ PleatsCard::PleatsCard(QWidget* parent) : QFrame(parent) {
                    "How firmly each fold keeps its angle.\n100 %: against the cloth's weight and the body. 0 %: not at all.");
     opens_ = number(folds, Unit::Angle, "opens", "pleatsOpens",
                     "How much less each fold is turned at the other side than at the pleated edge, evenly between.\n60: pressed at the waist and opening towards the hem.");
+    folds->addStretch(1);
     column->addLayout(folds);
     problem_ = new QLabel(this);
+    problem_->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);  // a problem wraps; it does not widen the card
     problem_->setObjectName("pleatsProblem");
     problem_->setAlignment(Qt::AlignHCenter);
     problem_->setWordWrap(true);
@@ -179,12 +194,15 @@ PleatsCard::PleatsCard(QWidget* parent) : QFrame(parent) {
     });
     connect(apply_, &QToolButton::clicked, this, &PleatsCard::keep);
     connect(cancel_, &QToolButton::clicked, this, &PleatsCard::cancel);
-    setFixedWidth(470);
     hide();
 }
 
 void PleatsCard::open(const session::Outcome::PleatsField& what, const Shown& shown) {
     what_ = what;
+    const std::vector<Field> limited = fields(Pleats{});  // a pull stops at what the layer takes, and a count is whole
+    for (const auto& [field, id] : {std::pair{count_, what.count}, {depth_, what.depth}, {hipDown_, what.hipDown}, {hipWidth_, what.hipWidth},
+                                    {stitchedDown_, what.stitchedDown}, {angle_, what.angle}, {hold_, what.hold}, {opens_, what.opens}})
+        field->setLimits(limited.at(id.index).limits);
     {
         const QSignalBlocker quietCount(count_);
         const QSignalBlocker quietDepth(depth_);
@@ -222,6 +240,7 @@ void PleatsCard::dismiss() {
 }
 
 void PleatsCard::showProblem(const QString& problem) {
+    refuseWhatIsPulled(*this, problem);
     problem_->setText(problem);
     problem_->setVisible(!problem.isEmpty());
     apply_->setEnabled(problem.isEmpty());

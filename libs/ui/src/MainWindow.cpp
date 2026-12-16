@@ -107,10 +107,7 @@ QDockWidget* makeDock(const QString& title, QWidget* content, QMainWindow* windo
 // What a point's card shows of its layer.
 PointCard::Shown shownPoint(const Document& doc, OpRef<AddPoint> layer) {
     const AddPoint& point = doc.get(layer);
-    const auto text = [&](const Expr& value, Unit unit) {
-        const std::optional<double> number = asNumber(value);
-        return QString::fromStdString(number ? formatValue(*number, unit) : "= " + formatExpr(value, doc));
-    };
+    const auto text = [&](const Expr& value, Unit unit) { return fieldText(value, unit, doc); };
     const Pattern before = outlineBefore(doc, layer.id);
     return {.place = text(point.at.along, point.measured == AddPoint::Measured::Share ? Unit::Fraction : Unit::Length),
             .measured = point.measured,
@@ -134,7 +131,11 @@ std::optional<TableView::PointMeasure> pointMeasure(const session::Session& sess
     const CornerRef from = before.vertices[point.measured == AddPoint::Measured::FromEnd ? edge.end : edge.start].name;
     if (!shape.contains(from)) return std::nullopt;
     const Vec2 moved{valueOf(point.offset.x, shapes).value_or(0.0), valueOf(point.offset.y, shapes).value_or(0.0)};
-    return TableView::PointMeasure{what->panel, corner, shape.position(from), shape.position(corner) - moved, shownPoint(doc, what->layer).place};
+    // On the table a number has its unit with it, as every number there has.
+    const Unit unit = point.measured == AddPoint::Measured::Share ? Unit::Fraction : Unit::Length;
+    const std::optional<double> place = asNumber(point.at.along);
+    const QString label = place ? QString::fromStdString(formatValue(*place, unit)) : fieldText(point.at.along, unit, doc);
+    return TableView::PointMeasure{what->panel, corner, shape.position(from), shape.position(corner) - moved, label};
 }
 
 // A flag that is up for as long as this is there.
@@ -237,7 +238,6 @@ MainWindow::MainWindow(session::Threading threading, QWidget* parent) : QMainWin
 
 void MainWindow::showBody(bool shown) {
     session_.setBodyPresent(shown);
-    if (bodyAction_) bodyAction_->setChecked(shown);
     outliner_->showBody(bodyNow());
     tick();
 }
@@ -503,7 +503,6 @@ void MainWindow::refresh() {
     if (choice) table_->setFocus();  // so Esc reaches it
     shelf_->undo()->setEnabled(session_.editor().canUndo() || table_->sewing());
     shelf_->redo()->setEnabled(session_.editor().canRedo());
-    if (bodyAction_) bodyAction_->setChecked(session_.bodyPresent());  // as the file that was opened has it
     if (seeThroughAction_) seeThroughAction_->setChecked(session_.bodySeeThrough());
     showUnsaved();
     if (pausedByChange()) say({});  // after a change that had nothing else to say, as undo
@@ -553,9 +552,7 @@ void MainWindow::on(const session::Gesture& gesture) {
         const session::Outcome::LengthField& wanted = *done.typeLength;
         const Field field = fields(session_.document().get(wanted.operation))[wanted.field.index];
         const Expr value = wanted.parameter ? session_.document().get(*wanted.parameter).value : field.value;
-        const std::optional<double> number = asNumber(value);
-        const std::string now = number ? formatValue(*number, field.unit) : "= " + formatExpr(value, session_.document());
-        lengthText_ = QString::fromStdString(now);
+        lengthText_ = fieldText(value, field.unit, session_.document());
         table_->typeLength(wanted, lengthText_);
         const QString paused = played && !session_.simulating() ? QString(" ") + pausedHint : QString();
         if (done.notice.empty()) say(lengthStatus(wanted) + paused);  // a refusal's words stay
@@ -566,10 +563,7 @@ void MainWindow::on(const session::Gesture& gesture) {
     } else if (done.setPleats) {
         // The pleats were added in the typing edit: what is set on their card is part of it.
         const Pleats& pleats = session_.document().get(done.setPleats->layer);
-        const auto text = [&](const Expr& value, Unit unit) {
-            const std::optional<double> number = asNumber(value);
-            return QString::fromStdString(number ? formatValue(*number, unit) : "= " + formatExpr(value, session_.document()));
-        };
+        const auto text = [&](const Expr& value, Unit unit) { return fieldText(value, unit, session_.document()); };
         table_->openPleats(*done.setPleats, {.count = text(pleats.count, Unit::None),
                                              .depth = text(pleats.depth, Unit::Length),
                                              .hipDown = text(pleats.hipDown, Unit::Length),
@@ -582,12 +576,10 @@ void MainWindow::on(const session::Gesture& gesture) {
     } else if (done.setDart) {
         // The dart was added in the typing edit, or what is set on its card is one: all of it is one undo step.
         const Dart& dart = session_.document().get(done.setDart->layer);
-        const auto text = [&](const Expr& value, Unit unit = Unit::Length) {
-            const std::optional<double> number = asNumber(value);
-            return QString::fromStdString(number ? formatValue(*number, unit) : "= " + formatExpr(value, session_.document()));
-        };
+        const auto text = [&](const Expr& value, Unit unit = Unit::Length) { return fieldText(value, unit, session_.document()); };
         const bool inside = asNumber(dart.fromEdge) != 0.0;  // a formula too: only a plain 0 is a dart into the edge
         table_->openDart(*done.setDart, {.width = text(dart.width),
+                                         .height = text(dart.height),
                                          .depth = text(dart.depth),
                                          .bow = text(dart.bow),
                                          .legs = dart.legs,
@@ -597,10 +589,7 @@ void MainWindow::on(const session::Gesture& gesture) {
     } else if (done.setCrease) {
         // A crease the gesture made is in the typing edit: what is set on its card is one undo step with it.
         const Crease& crease = session_.document().get(done.setCrease->layer);
-        const auto text = [&](const Expr& value, Unit unit) {
-            const std::optional<double> number = asNumber(value);
-            return QString::fromStdString(number ? formatValue(*number, unit) : "= " + formatExpr(value, session_.document()));
-        };
+        const auto text = [&](const Expr& value, Unit unit) { return fieldText(value, unit, session_.document()); };
         table_->openCrease(*done.setCrease, {.angle = text(crease.angle, Unit::Angle), .hold = text(crease.hold, Unit::Fraction), .opens = text(crease.opens, Unit::Angle)});
     } else if (done.setPoint) {
         // What is set on the point's card is one typing edit.
@@ -727,7 +716,7 @@ void MainWindow::connectParts() {
         // What a drag on the cloth does changes with Play and Pause.
         if (on && session_.bodyProblem()) say(QString::fromStdString(*session_.bodyProblem()), true);
         else if (on) say(session_.bodyReady() ? playingHint : waitingHint);
-        else if (!followed && session_.clothShown()) say("Paused: in 3D, Move (W) moves the selected panel, drape and all; Pull (H) pulls the cloth.");
+        else if (!followed && session_.clothShown()) say("Paused: in 3D, Select (Q) pulls the cloth and Move (W) moves the selected panel, drape and all. H hides the selected panels.");
         else if (helpLine() == playingHint || helpLine() == waitingHint) say({});  // reset, or another garment: no cloth to drag
     });
     connect(shelf_->reset(), &QAction::triggered, this, [this] {
@@ -1305,12 +1294,18 @@ void MainWindow::buildMenus() {
         table_->fit();
         space_->frame();
     });
+    // H, as in Maya: the selected panels go from the 3D view, and come back when all of them were hidden.
+    item(view, "Hide or show the selected panels", QKeySequence(Qt::Key_H), this, [this] {
+        const std::vector<PanelId> panels = selectedPanels();
+        if (panels.empty()) {
+            say("Select a panel first: H hides it in 3D, and H again shows it.");
+            return;
+        }
+        const bool show = std::ranges::none_of(panels, [this](PanelId panel) { return session_.panelShown(panel); });
+        for (const PanelId panel : panels) session_.setPanelShown(panel, show);
+        tick();
+    })->setObjectName("hidePanels");
     view->addSeparator();
-    bodyAction_ = view->addAction("Body");
-    bodyAction_->setCheckable(true);
-    bodyAction_->setChecked(session_.bodyPresent());
-    bodyAction_->setToolTip("Hidden, the body is also taken out of the simulation.");
-    connect(bodyAction_, &QAction::triggered, this, &MainWindow::showBody);
     seeThroughAction_ = view->addAction("See-through body");
     seeThroughAction_->setObjectName("seeThroughBody");
     seeThroughAction_->setCheckable(true);
@@ -1350,6 +1345,8 @@ void MainWindow::buildMenus() {
     stitches->setToolTip("Draws the stitch lines of every seam on the table, and the numbers of its stretches, to see the whole picture.\n"
                          "Off, only the seam under the pointer, the selected seams and the one being sewn show theirs.");
     connect(stitches, &QAction::triggered, this, [this](bool on) { table_->setAllStitchesShown(on); });
+    // As every other choice of the menu, with a tick: an icon there would stand where the tick is.
+    shelf_->mesh()->setIconVisibleInMenu(false);
     view->addAction(shelf_->mesh());
     view->addSeparator();
     // For finding what is slow: the frames as this window and this screen have them.
@@ -1514,8 +1511,7 @@ void MainWindow::setDartLegs(Dart::Legs legs) {
     card.showProblem(done ? QString() : QString::fromStdString(done.error()));
     // A kind that was refused goes back to the one it has; a bow made smaller for concave legs is shown.
     const Dart& now = session_.document().get(layer);
-    const std::optional<double> bow = asNumber(now.bow);
-    card.showLegs(now.legs, QString::fromStdString(bow ? formatValue(*bow, Unit::Length) : "= " + formatExpr(now.bow, session_.document())));
+    card.showLegs(now.legs, fieldText(now.bow, Unit::Length, session_.document()));
     if (done) refresh();
 }
 

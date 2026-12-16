@@ -236,7 +236,10 @@ they are in `tests/integration/`.
   A note holds no name of a panel or of the user's files.
 - **A change is made on a copy of the document** and taken only if all of it
   can be done. It is refused, with why, if it adds a problem, unless its rules
-  say `IfItBreaks::Allow`. Moving panels is `Touches::PlacementOnly`, so
+  say `IfItBreaks::Allow`. Even then, an operation on the table that is refused
+  adds no layer: a layer the change adds that does not work itself refuses the
+  change. Only a layer added from the list (`IfItBreaks::Unfinished`) is added
+  with a problem, until what it needs is chosen. Moving panels is `Touches::PlacementOnly`, so
   nothing is evaluated again; a change to the measurements is
   `Touches::Measurements`, which evaluates again only if a formula used a
   measurement that is now another length or gone.

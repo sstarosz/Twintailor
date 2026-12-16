@@ -67,11 +67,11 @@ LengthCard::LengthCard(QWidget* parent) : QFrame(parent) {
     field_->installEventFilter(this);
     // A pull changes the text, and the text is shown at once like anything typed.
     connect(field_, &ValueField::dragged, this, [this](double value, session::DragPhase) {
-        field_->setText(QString::fromStdString(formatValue(value, Unit::Length)));
+        field_->setText(fieldText(value, Unit::Length));
     });
     inside->addWidget(field_, 1);
     number->setMinimumWidth(110);
-    bar->addWidget(number, 1);
+    bar->addWidget(number);
     scope_ = new QComboBox(this);
     scope_->setObjectName("lengthScope");
     scope_->setFocusPolicy(Qt::ClickFocus);
@@ -94,6 +94,7 @@ LengthCard::LengthCard(QWidget* parent) : QFrame(parent) {
     bar->addWidget(cancel_);
     column->addLayout(bar);
     problem_ = new QLabel(this);
+    problem_->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);  // a problem wraps; it does not widen the card
     problem_->setObjectName("lengthProblem");
     problem_->setAlignment(Qt::AlignHCenter);
     problem_->setWordWrap(true);
@@ -110,7 +111,6 @@ LengthCard::LengthCard(QWidget* parent) : QFrame(parent) {
         if (what_) emit scopeChosen(chosen == 0);
         field_->setFocus();
     });
-    setFixedWidth(392);
     hide();
 }
 
@@ -145,6 +145,7 @@ void LengthCard::dismiss() {
 }
 
 void LengthCard::showProblem(const QString& problem) {
+    refuseWhatIsPulled(*this, problem);
     problem_->setText(problem);
     problem_->setVisible(!problem.isEmpty());
     apply_->setEnabled(problem.isEmpty());

@@ -70,6 +70,8 @@ TEST_CASE("values are shown with their units and read back")
     EXPECT((formatValue(25.0, Unit::Angle) == "25°"), "an angle in degrees");
     EXPECT((formatValue(2.0 / 3.0, Unit::Fraction) == "66.7 %"), "a fraction in per cent");
     EXPECT((formatValue(0.5, Unit::None) == "0.5"), "a plain number as it is");
+    EXPECT((formatNumber(2.0 / 3.0, Unit::Fraction) == "66.7" && unitSymbol(Unit::Fraction) == "%"), "a field that shows its unit beside the number writes the number without it");
+    EXPECT((formatNumber(15.524, Unit::Length) == "15.52" && unitSymbol(Unit::Length) == "cm" && unitSymbol(Unit::None).empty()), "a length in centimetres, and a plain number with no unit");
     EXPECT((formatValue(-0.0001, Unit::Length) == "0 cm"), "never minus nothing");
 
     Document doc;

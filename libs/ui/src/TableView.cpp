@@ -237,9 +237,11 @@ void TableView::show(const Document& doc, const Result& shapes, std::optional<Pa
         d.pivot = session::middleOfPanels(doc, shapes, {result.panel}).value_or(panel.at);
         if (selected && *selected == result.panel && others.empty()) {
             d.cornerLocks = session::cornerLocks(doc, shapes, result.panel);
-            for (const Edge& e : d.pattern.edges)
+            for (const Edge& e : d.pattern.edges) {
                 d.handleLocks.push_back(e.cubic ? std::pair{session::handleLock(doc, result.panel, e.name, false), session::handleLock(doc, result.panel, e.name, true)}
                                                 : std::pair<std::string, std::string>{});
+                d.bulgeLocks.push_back(e.arc ? session::bulgeLock(doc, result.panel, e.name) : std::nullopt);
+            }
             d.lineLengths = session::lineLengthsOf(doc, shapes, result.panel);
         }
         for (const Vertex& tip : d.pattern.vertices) {
@@ -347,6 +349,7 @@ void TableView::cancel() {
     pointCard_->leave();   // and a point where it is
     dartCard_->leave();    // and a dart as it is
     creaseCard_->leave();  // and a crease
+    cutting_.reset();      // and nothing is cut
     drag_.reset();
     drawFrom_.reset();
     sewFrom_.reset();
@@ -452,7 +455,8 @@ bool TableView::pickingSeams() const { return mode_ == session::SelectionMode::S
 std::optional<session::TableGizmo> TableView::gizmo() const {
     const Drawn* d = chosen();
     const std::optional<session::GizmoMode> mode = session::gizmoOf(tool_);
-    if (!d || !mode || choosing_) return std::nullopt;
+    // Move has none on the table: the panel itself is dragged, and Shift holds it to an axis.
+    if (!d || !mode || *mode == session::GizmoMode::Move || choosing_) return std::nullopt;
     return session::TableGizmo{.mode = *mode, .centre = grouped() ? groupPivot_ : d->pivot, .angle = d->angle, .cmPerPixel = 1.0 / scale_};
 }
 
@@ -621,6 +625,19 @@ std::optional<TableView::Grab> TableView::grabAt(QPointF screen, std::string& lo
     for (const InnerPoint& point : d->pattern.points)
         if (distance(screen, toScreen(point.position)) < reach)
             return Grab{Grab::Kind::Corner, d->panel, point.name, {}, false, point.position, session::TableHandle::Middle};
+    // The circle in the middle of an edge an arc layer bends.
+    for (std::size_t i = 0; i < d->pattern.edges.size(); ++i) {
+        const std::optional<std::string>& why = d->bulgeLocks[i];
+        if (!why) continue;
+        const Edge& edge = d->pattern.edges[i];
+        const Vec2 middle = midpoint(d->pattern, edge);
+        if (distance(screen, toScreen(middle)) >= reach) continue;
+        if (!why->empty()) {
+            locked = *why;
+            return std::nullopt;
+        }
+        return Grab{Grab::Kind::Bend, d->panel, {}, edge.name, false, middle, session::TableHandle::Middle};
+    }
     // The middle of a line that can be bent: one drawn by the Line tool.
     for (const InternalLine& line : d->pattern.lines) {
         if (!line.startCorner) continue;
@@ -664,6 +681,16 @@ void TableView::mousePressEvent(QMouseEvent* event) {
     pleatsCard_->leave();  // the same for pleats being set: they stay as they are
     dartCard_->leave();    // and for a dart
     creaseCard_->leave();  // and for a crease
+    if (cutting_) {
+        // The click that chooses the piece that stays; off the panel it cuts nothing.
+        const Cutting cutting = *cutting_;
+        const std::optional<Cut::Side> keep = sideOfCut(event->position());
+        cutting_.reset();
+        if (keep) emit gestured(session::CutAway{cutting.panel, cutting.line, *keep});
+        else emit hinted({});
+        update();
+        return;
+    }
     if (!onThePointBeingSet(event->position())) pointCard_->leave();  // and for a point being set, unless it is the point that is pressed: it is dragged under its card
     if (choosing_) {
         // Only the candidates can be clicked while a layer's reference is chosen.
@@ -775,16 +802,7 @@ void TableView::dragTo(QPointF screen, bool snapping, bool oneAxis, bool release
         // The gizmo as it stood when it was taken hold of: what it stands on changes as it is dragged.
         if (!drag.gizmo) break;
         const session::TableGizmo& held = *drag.gizmo;
-        if (held.mode == session::GizmoMode::Move) {
-            // As a drag of the panel, along one axis only for an arrow.
-            const Vec2 by = session::moveBy(grab.handle, drag.pressedAt, at);
-            const Vec2 target = snapped(grab.thingWasAt + by, snapping);
-            double dx = grab.handle == session::TableHandle::AlongY ? 0.0 : roundTo(target.x - grab.thingWasAt.x, snapping ? 1e-6 : 0.1);
-            double dy = grab.handle == session::TableHandle::AlongX ? 0.0 : roundTo(target.y - grab.thingWasAt.y, snapping ? 1e-6 : 0.1);
-            if (grab.handle == session::TableHandle::Middle) holdToAxis(dx, dy);  // the arrows are held to their axis already
-            readout_ = moveSaid(dx, dy);
-            emit gestured(session::MovePanel{grab.panel, grab.thingWasAt + Vec2{dx, dy}, phase});
-        } else if (held.mode == session::GizmoMode::Rotate) {
+        if (held.mode == session::GizmoMode::Rotate) {
             double angle = drag.angleWas + session::turnBy(held, drag.pressedAt, at);
             angle = std::remainder(roundTo(angle, snapping ? 15.0 : 0.1), 360.0);
             readout_ = QString::fromStdString(formatValue(angle, Unit::Angle));
@@ -810,7 +828,8 @@ void TableView::dragTo(QPointF screen, bool snapping, bool oneAxis, bool release
         if (grab.kind == Grab::Kind::Panel) emit gestured(session::MovePanel{grab.panel, grab.thingWasAt + Vec2{dx, dy}, phase});
         if (grab.kind == Grab::Kind::Corner) emit gestured(session::MoveCorner{grab.panel, grab.corner, {dx, dy}, phase, drag.along});
         if (grab.kind == Grab::Kind::Handle) emit gestured(session::MoveHandle{grab.panel, grab.edge, grab.endHandle, {dx, dy}, phase});
-        if (grab.kind == Grab::Kind::Bend) emit gestured(session::MoveLineBend{grab.panel, grab.line, grab.thingWasAt + Vec2{dx, dy}, phase});
+        if (grab.kind == Grab::Kind::Bend && grab.line != LineRef{}) emit gestured(session::MoveLineBend{grab.panel, grab.line, grab.thingWasAt + Vec2{dx, dy}, phase});
+        if (grab.kind == Grab::Kind::Bend && grab.line == LineRef{}) emit gestured(session::MoveEdgeBend{grab.panel, grab.edge, grab.thingWasAt + Vec2{dx, dy}, phase});
     }
     }
     update();
@@ -845,6 +864,12 @@ void TableView::mouseMoveEvent(QMouseEvent* event) {
         if (side && handle.stretch < side->size() && (endHeld_->to || distance(event->position(), endHeld_->pressedOnScreen) >= 3.0))
             if (const Drawn* d = drawnOf((*side)[handle.stretch].panel)) endHeld_->to = outlinePlaceAt(*d, event->position());
         update();
+    } else if (cutting_) {
+        Cutting& cutting = *cutting_;
+        const std::optional<Cut::Side> was = cutting.keep;
+        cutting.keep = sideOfCut(event->position());
+        setCursor(cutting.keep ? Qt::PointingHandCursor : Qt::ArrowCursor);
+        if (was != cutting.keep) update();
     } else if (!selecting()) {
         offer_ = drawFrom_ ? std::nullopt : offerAt(event->position());
         setCursor(offer_ && (offer_->edge || offer_->place || offer_->line) ? Qt::PointingHandCursor : Qt::CrossCursor);
@@ -1136,6 +1161,7 @@ std::optional<TableView::Offer> TableView::offerAt(QPointF screen) const {
     double nearest = reach * 1.5;
     switch (tool_) {
     case Tool::Curve:
+    case Tool::FreeCurve:
     case Tool::Length:
     case Tool::Mirror:
     case Tool::Pleats:
@@ -1263,14 +1289,7 @@ std::optional<TableView::Offer> TableView::offerAt(QPointF screen) const {
                 const double off = pixelsFrom(screen, shape);
                 if (off >= nearest) continue;
                 nearest = off;
-                // The pointer's side of the line is cut away; looking along the line, left is where the turn is positive.
-                // For a curved line, the side of the piece of it nearest the pointer.
-                std::size_t piece = 0;
-                for (std::size_t k = 1; k + 1 < shape.size(); ++k)
-                    if (distanceToSegment(at, shape[k], shape[k + 1]) < distanceToSegment(at, shape[piece], shape[piece + 1])) piece = k;
-                const Vec2 from = shape[piece], to = shape[piece + 1];
-                const double side = (to.x - from.x) * (at.y - from.y) - (to.y - from.y) * (at.x - from.x);
-                best = Offer{.panel = d.panel, .line = line.name, .keep = side > 0 ? Cut::Side::Right : Cut::Side::Left};
+                best = Offer{.panel = d.panel, .line = line.name};
             }
         }
         if (!best && inside && tool_ == Tool::Cut) best = Offer{.panel = inside->panel, .note = "Draw a line across it first."};
@@ -1296,7 +1315,7 @@ void TableView::pressWithTool(QPointF screen, bool snapping) {
         if (!offer) break;
         if (offer->edge) {
             const PanelEdge side{offer->panel, *offer->edge};
-            if (tool_ == Tool::Curve) emit gestured(session::BendEdge{side.panel, side.edge});
+            if (tool_ == Tool::Curve || tool_ == Tool::FreeCurve) emit gestured(session::BendEdge{side.panel, side.edge, tool_ == Tool::FreeCurve});
             if (tool_ == Tool::Length) emit gestured(session::EditLength{side.panel, side.edge, true});
             if (tool_ == Tool::Mirror) emit gestured(session::MirrorAcross{side.panel, side.edge});
             if (tool_ == Tool::Pleats) emit gestured(session::PleatEdge{side.panel, side.edge});
@@ -1324,7 +1343,11 @@ void TableView::pressWithTool(QPointF screen, bool snapping) {
             if (tool_ == Tool::Curve) emit gestured(session::BendLineAt{offer->panel, *offer->line});
             if (tool_ == Tool::Length) emit gestured(session::EditLineLength{offer->panel, *offer->line});
             if (tool_ == Tool::Crease) emit gestured(session::FoldAt{offer->panel, *offer->line});
-            if (tool_ == Tool::Cut) emit gestured(session::CutAway{offer->panel, *offer->line, offer->keep});
+            if (tool_ == Tool::Cut) {
+                cutting_ = Cutting{offer->panel, *offer->line};
+                offer_.reset();
+                emit hinted("Click the piece that stays. Esc cuts nothing.");
+            }
             if (tool_ == Tool::Split) emit gestured(session::SplitAt{offer->panel, *offer->line});
         } else if (!offer->note.isEmpty()) {
             emit told(offer->note);
@@ -2120,6 +2143,7 @@ void TableView::paintPointMeasure(QPainter& p) const {
         p.setPen(QPen(theme::formula, 1.5));
         p.drawLine(a, b);
         p.drawLine(from + in * 6.0, from + in * 18.0);  // where it is measured from
+        p.drawLine(place + in * 6.0, place + in * 18.0);  // and where it ends, as clearly
         p.drawLine(b, b - way * 8.0 + in * 4.0);        // and the arrow's head at the point's place
         p.drawLine(b, b - way * 8.0 - in * 4.0);
         const QRectF words = QRectF(p.fontMetrics().boundingRect(pointMeasure_->label)).adjusted(-4, -2, 4, 2);
@@ -2186,6 +2210,60 @@ void TableView::placeCreaseCard() {
     placeBeside(*creaseCard_, toScreen(creaseCardPlace_->by), creaseCardPlace_->outward, creaseCardPlace_->clearOf);
 }
 
+std::optional<Cut::Side> TableView::sideOfCut(QPointF screen) const {
+    if (!cutting_) return std::nullopt;
+    const Cutting& cutting = *cutting_;
+    const Vec2 at = toTable(screen);
+    const Drawn* d = drawnOf(cutting.panel);
+    if (!d || under(at) != d) return std::nullopt;
+    const std::vector<Vec2> along = pointsOfLine(d->pattern, cutting.line);
+    if (along.size() < 2) return std::nullopt;
+    // Looking along the line, left is where the turn is positive; for a curved line, the side of the piece of
+    // it nearest the pointer.
+    std::size_t piece = 0;
+    for (std::size_t k = 1; k + 1 < along.size(); ++k)
+        if (distanceToSegment(at, along[k], along[k + 1]) < distanceToSegment(at, along[piece], along[piece + 1])) piece = k;
+    const Vec2 from = along[piece], to = along[piece + 1];
+    const double side = (to.x - from.x) * (at.y - from.y) - (to.y - from.y) * (at.x - from.x);
+    return side > 0 ? Cut::Side::Left : Cut::Side::Right;
+}
+
+void TableView::paintCutAway(QPainter& p) const {
+    if (!cutting_) return;
+    const Cutting& cutting = *cutting_;
+    const Drawn* d = drawnOf(cutting.panel);
+    const std::vector<Vec2> along = d ? pointsOfLine(d->pattern, cutting.line) : std::vector<Vec2>{};
+    if (along.size() < 2) return;
+    p.setPen(QPen(theme::offered, 2.0));
+    p.drawPolyline(onScreen(along));
+    const std::optional<Cut::Side> keep = cutting.keep;
+    if (!keep) return;
+    // The side that goes, as far as the panel reaches: the line drawn on past both ends, closed round on that
+    // side by a box larger than the panel, and cut down to the panel's outline.
+    const std::optional<Bounds> box = bounds(outlinePoints(d->pattern));
+    if (!box) return;
+    const double far = 2.0 * (box->max.x - box->min.x + box->max.y - box->min.y) + 1.0;
+    const Vec2 first = normalized(along[1] - along[0]), last = normalized(along.back() - along[along.size() - 2]);
+    const Vec2 ahead = normalized(along.back() - along.front());
+    const Vec2 goes = *keep == Cut::Side::Left ? Vec2{ahead.y, -ahead.x} : Vec2{-ahead.y, ahead.x};  // the side that is cut away
+    std::vector<Vec2> side{along.front() - first * far};
+    side.insert(side.end(), along.begin(), along.end());
+    side.push_back(along.back() + last * far);
+    side.push_back(along.back() + last * far + goes * far);
+    side.push_back(along.front() - first * far + goes * far);
+    QPainterPath away;
+    away.addPolygon(onScreen(side));
+    away.closeSubpath();
+    QPainterPath panel;
+    panel.addPolygon(onScreen(outlinePoints(d->pattern)));
+    panel.closeSubpath();
+    // The piece under the pointer is the one a click keeps: it lights up, and the one that would go is dimmed.
+    QColor stays = theme::selected;
+    stays.setAlpha(70);
+    p.fillPath(panel.subtracted(away), stays);
+    p.fillPath(panel.intersected(away), QColor(0, 0, 0, 140));
+}
+
 void TableView::paintDarts(QPainter& p) const {
     const Drawn* selected = chosen();
     for (const Drawn& d : drawn_)
@@ -2201,7 +2279,7 @@ void TableView::paintDarts(QPainter& p) const {
                 p.drawLine(toScreen(*dart.foot), middle);
             }
             if (&d != selected) continue;
-            // How wide and how deep.
+            // How wide and how high.
             const QPointF down = tip - middle;
             const double deep = std::hypot(down.x(), down.y());
             if (deep < 24.0) continue;  // too small on the screen to write on
@@ -2224,15 +2302,22 @@ void TableView::paintDarts(QPainter& p) const {
                 words(QString::fromStdString(formatValue(length(dart.end - dart.start), Unit::Length)), middle);
                 continue;
             }
-            words(depth, tip + in * 14.0);
-            const QPointF past = tip + in * 36.0;  // its lean, past its depth
-            // Inside the panel: how wide beside its widest place, how long the tail beyond it, how far in the
-            // widest place is from the edge, on the line from the foot, and how many degrees it leans, if it does.
-            const QPointF across = (end - start) / std::max(1e-6, std::hypot((end - start).x(), (end - start).y()));
-            const QString wide = QString::fromStdString(formatValue(length(dart.end - dart.start), Unit::Length));
-            words(wide, end + across * (p.fontMetrics().horizontalAdvance(wide) / 2.0 + 10.0));
+            // Inside the panel: its height and its width drawn as measured lines, from the tail to the tip and
+            // across its widest place, ticked at their ends, each with its number on it.
             const QPointF tail = toScreen(*dart.tail);
-            words(QString::fromStdString(formatValue(length(*dart.tail - widest), Unit::Length)), tail + across * 24.0);
+            const QPointF across = (end - start) / std::max(1e-6, std::hypot((end - start).x(), (end - start).y()));
+            const auto measured = [&](QPointF from, QPointF to, QPointF side) {
+                p.drawLine(from, to);
+                p.drawLine(from - side * 5.0, from + side * 5.0);
+                p.drawLine(to - side * 5.0, to + side * 5.0);
+            };
+            measured(tail, tip, across);
+            measured(start, end, in);
+            words(QString::fromStdString(formatValue(length(dart.tip - *dart.tail), Unit::Length)), (middle + tip) / 2.0);
+            words(QString::fromStdString(formatValue(length(dart.end - dart.start), Unit::Length)), (start + middle) / 2.0);
+            const QPointF past = tip + in * 14.0;  // its lean, past its height
+            // How far in the widest place is from the edge, on the line from the foot, and how many degrees it
+            // leans, if it does.
             const Vec2 inward = normalized(widest - *dart.foot), onward{inward.y, -inward.x};
             // On the part of that line the dart leaves clear.
             const double clear = std::max(0.0, dot(*dart.tail - *dart.foot, inward));
@@ -2754,9 +2839,24 @@ void TableView::paintEvent(QPaintEvent*) {
                 p.drawEllipse(toScreen(controls[which]), 3.5, 3.5);
             }
         }
-        // The handle in the middle of a line that can be bent.
+        // The handle in the middle of a line that can be bent, and of an edge an arc layer bends, with how far
+        // the edge bulges written beside it.
         p.setPen(QPen(theme::text, 1));
         p.setBrush(Qt::NoBrush);
+        for (std::size_t i = 0; i < d->pattern.edges.size(); ++i) {
+            const std::optional<std::string>& why = d->bulgeLocks[i];
+            const Edge& edge = d->pattern.edges[i];
+            if (!why || !edge.arc) continue;
+            const QPointF middle = toScreen(midpoint(d->pattern, edge));
+            const QColor colour = why->empty() ? theme::text : theme::formula;
+            p.setPen(QPen(colour, 1));
+            p.drawEllipse(middle, 3.5, 3.5);
+            const Vec2 start = d->pattern.vertices[edge.start].position, end = d->pattern.vertices[edge.end].position;
+            const double bulge = length(end - start) / 2.0 * std::tan(radians(edge.arc->sweep) / 4.0);
+            const QPointF outward = lineSideways(toScreen(end) - toScreen(start));
+            p.drawText(QRectF(middle + outward * 16.0 - QPointF(40, 9), QSizeF(80, 18)), Qt::AlignCenter, QString::fromStdString(formatValue(roundTo(bulge, 0.1), Unit::Length)));
+        }
+        p.setPen(QPen(theme::text, 1));
         for (const InternalLine& line : d->pattern.lines)
             if (line.startCorner) p.drawEllipse(toScreen(pointOnLine(line, 0.5)), 3.5, 3.5);
         for (std::size_t i = 0; i < d->pattern.vertices.size(); ++i) {
@@ -2774,6 +2874,7 @@ void TableView::paintEvent(QPaintEvent*) {
     if (pickingCorners()) paintCorners(p, cornersStay);
     if (cornered) paintTaken(p, *cornered);
     paintDarts(p);
+    paintCutAway(p);
     paintPointMeasure(p);
     paintGizmo(p);
 
@@ -3115,9 +3216,8 @@ void TableView::paintEdgeLengths(QPainter& p, std::vector<QRectF>& taken, bool c
 
 std::optional<session::TableGizmo> TableView::gizmoDrawn() const {
     // A ring or a scale handle that is dragged stays as it was taken hold of, so that the drag is measured
-    // from the same place; a move goes with the panel, so the gizmo follows the pointer.
-    const bool held = drag_ && drag_->gizmo && drag_->gizmo->mode != session::GizmoMode::Move;
-    return held ? drag_->gizmo : gizmo();
+    // from the same place.
+    return drag_ && drag_->gizmo ? drag_->gizmo : gizmo();
 }
 
 void TableView::paintGizmo(QPainter& p) const {
@@ -3141,13 +3241,10 @@ void TableView::paintGizmo(QPainter& p) const {
         const QPointF unit = (end - centre) / session::tableArrowPixels;  // one pixel along it
         const QPointF across(-unit.y(), unit.x());
         p.setPen(QPen(colour, 3.0));
-        p.drawLine(centre + unit * session::tableMiddlePixels, end - unit * (shown->mode == session::GizmoMode::Move ? 16.0 : 6.0));
+        p.drawLine(centre + unit * session::tableMiddlePixels, end - unit * 6.0);
         p.setPen(Qt::NoPen);
         p.setBrush(colour);
-        if (shown->mode == session::GizmoMode::Move)
-            p.drawPolygon(QPolygonF({end, end - unit * 19.0 + across * 7.0, end - unit * 19.0 - across * 7.0}));  // the head
-        else
-            p.drawPolygon(QPolygonF({end + (unit + across) * 6.0, end + (unit - across) * 6.0, end - (unit + across) * 6.0, end - (unit - across) * 6.0}));
+        p.drawPolygon(QPolygonF({end + (unit + across) * 6.0, end + (unit - across) * 6.0, end - (unit + across) * 6.0, end - (unit - across) * 6.0}));
         p.setBrush(Qt::NoBrush);
     }
     if (shown->mode == session::GizmoMode::Scale) {

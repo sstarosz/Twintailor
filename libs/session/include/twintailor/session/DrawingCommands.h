@@ -28,7 +28,7 @@ namespace twintailor::session {
 
 // A new panel with its starting shape: a rectangle has its bottom left corner at
 // `at` on the table, a circle or a ring its centre. With no name it gets the
-// first free one of its kind: "panel1", "circle1", "skirt1".
+// first free one of its kind: "panel1", "circle1", "ring1".
 struct AddPanel {
     static constexpr std::string_view logName = "AddPanel";
 
@@ -192,7 +192,26 @@ struct BendLine {
     std::expected<Done, std::string> apply(Document& doc, const Result& before) const;
 };
 
-// A panel cut along a line, keeping one side.
+// An edge bent into an arc, or its arc changed: the Bulge of the arc layer that bends it, made when
+// there is none. With a point (in the panel's own coordinates) the arc passes through it; without, a
+// straight edge gets a gentle bend outwards, `gently` times the usual one. On a symmetric panel the
+// original edge is bent, and its image follows. An edge that is round or a free curve already, a bulge a
+// formula gives, and a bend that breaks the panel are refused with why.
+struct ArcEdge {
+    static constexpr std::string_view logName = "ArcEdge";
+
+    PanelId panel;
+    EdgeRef edge;
+    std::optional<Vec2> through;
+    double gently = 1.0;
+
+    using Done = Nothing;
+    static constexpr ChangeRules rules() { return {.ifItBreaks = IfItBreaks::Refuse, .grows = Grows::WhereDragged}; }
+    std::expected<Done, std::string> apply(Document& doc, const Result& before) const;
+};
+
+// A panel cut along a line, keeping one side. Refused, with why, where the cut itself cannot be made (it would
+// keep nothing of the panel): no layer is added.
 struct CutPanel {
     static constexpr std::string_view logName = "CutPanel";
 
@@ -203,7 +222,8 @@ struct CutPanel {
     struct Done {
         OpRef<Cut> cut;
     };
-    static constexpr ChangeRules rules() { return {.ifItBreaks = IfItBreaks::Allow}; }
+    // The piece that stays is cut where it lies: it keeps its place on the table and in space.
+    static constexpr ChangeRules rules() { return {.ifItBreaks = IfItBreaks::Allow, .grows = Grows::WhereDragged}; }
     std::expected<Done, std::string> apply(Document& doc, const Result& before) const;
 };
 
@@ -238,7 +258,8 @@ struct SplitPanel {
     struct Done {
         PanelId part;
     };
-    static constexpr ChangeRules rules() { return {.ifItBreaks = IfItBreaks::Allow}; }
+    // The piece that stays is cut where it lies: it keeps its place on the table and in space.
+    static constexpr ChangeRules rules() { return {.ifItBreaks = IfItBreaks::Allow, .grows = Grows::WhereDragged}; }
     std::expected<Done, std::string> apply(Document& doc, const Result& before) const;
 };
 

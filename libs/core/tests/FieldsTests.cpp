@@ -82,6 +82,9 @@ TEST_CASE("every field states what values it accepts")
     EXPECT((fields(doc.get(OpId(rect)))[0].limits.rule() == "must be greater than 0"), "a width must be positive");
     EXPECT((fields(doc.get(OpId(line)))[0].limits.rule().empty()), "an angle may be anything");
     EXPECT((fields(doc.get(OpId(line)))[0].limits.allows(-45.0)), "including negative");
+    const Limits count = fields(Pleats{}).front().limits;
+    EXPECT((count.whole && count.allows(3.0) && !count.allows(2.5)), "a count of pleats is a whole number");
+    EXPECT((count.rule() == "must be a whole number, at least 1 and at most 200"), "and says so in its rule");
 
     // evaluate() enforces exactly these rules.
     EXPECT((evaluate(doc).ok()), "all within limits, negative angle included");

@@ -89,10 +89,13 @@ protected:
     void wheelEvent(QWheelEvent* event) override;
 
 private:
+    void showOtherMeasure();
+
     std::optional<session::Outcome::PointField> what_;
     QLabel* caption_ = nullptr;
     ValueField* inCm_ = nullptr;     // the place, when it is measured from an end
     ValueField* asShare_ = nullptr;  // the place, when it is a share of the edge
+    QLabel* otherMeasure_ = nullptr;  // the place measured the other way, in a quiet word beside it
     std::array<QToolButton*, 3> measures_{};  // in AddPoint::Measured's order
     ValueField* moveX_ = nullptr;
     ValueField* moveY_ = nullptr;

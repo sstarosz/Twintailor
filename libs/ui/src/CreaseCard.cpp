@@ -8,7 +8,10 @@
 #include <QToolButton>
 #include <QVBoxLayout>
 #include <QWheelEvent>
+#include <utility>
+#include <vector>
 
+#include "twintailor/core/Fields.h"
 #include "twintailor/core/Text.h"
 #include "twintailor/ui/Theme.h"
 #include "twintailor/ui/ValueField.h"
@@ -25,8 +28,8 @@ CreaseCard::CreaseCard(QWidget* parent) : QFrame(parent) {
         "#creaseCard { background: transparent; }"
         "#creaseCaption { color: %2; }"
         "#creaseCard QFrame#creaseNumber { background: %3; border: 1px solid %5; border-radius: 6px; }"
-        "#creaseNumber QLineEdit { background: transparent; color: %4; border: 0; padding: 5px 2px 5px 8px; font-size: 15px; font-weight: 500; selection-background-color: %5; selection-color: %3; }"
-        "#creaseNumber QLabel { color: %2; padding-right: 8px; }"
+        "#creaseNumber QLineEdit { background: transparent; color: %4; border: 0; padding: 5px 8px 5px 6px; font-size: 15px; font-weight: 500; selection-background-color: %5; selection-color: %3; }"
+        "#creaseNumber QLabel { color: %2; padding-left: 8px; }"
         "#creaseProblem { color: %6; background: %1; border-radius: 4px; padding: 3px 8px; }")
                       .arg(theme::panel.name(), theme::quiet.name(), theme::field.name(), theme::text.name(), theme::selected.name(), theme::error.name()) +
                   theme::cardButtons("#creaseCard", "#creaseApply"));
@@ -43,7 +46,6 @@ CreaseCard::CreaseCard(QWidget* parent) : QFrame(parent) {
     const auto number = [&](QHBoxLayout* row, const char* name, const char* word, const char* tip, Unit unit) {
         auto* frame = new QFrame(this);
         frame->setObjectName("creaseNumber");
-        frame->setMinimumWidth(100);
         auto* inside = new QHBoxLayout(frame);
         inside->setContentsMargins(0, 0, 0, 0);
         inside->setSpacing(0);
@@ -54,10 +56,11 @@ CreaseCard::CreaseCard(QWidget* parent) : QFrame(parent) {
         field->setToolTip(tip);
         field->installEventFilter(this);
         // A pull changes the text, and the text is shown at once like anything typed.
-        connect(field, &ValueField::dragged, this, [field, unit](double value, session::DragPhase) { field->setText(QString::fromStdString(formatValue(value, unit))); });
-        inside->addWidget(field, 1);
+        connect(field, &ValueField::dragged, this, [field, unit](double value, session::DragPhase) { field->setText(fieldText(value, unit)); });
+        // What the number is comes first, as it is read: "wide 2 cm".
         inside->addWidget(new QLabel(word, frame));
-        row->addWidget(frame, 1);
+        inside->addWidget(field, 1);
+        row->addWidget(frame);
         return field;
     };
 
@@ -76,6 +79,7 @@ CreaseCard::CreaseCard(QWidget* parent) : QFrame(parent) {
                     "How much less the cloth is turned at the line's lower end than at its upper end, evenly between.\n80: pressed at the waist and opening towards the hem.\n"
                     "Press on the number and pull sideways to change it. Shift: faster · Alt: finer",
                     Unit::Angle);
+    numbers->addStretch(1);
     column->addLayout(numbers);
 
     auto* bar = new QHBoxLayout;
@@ -101,6 +105,7 @@ CreaseCard::CreaseCard(QWidget* parent) : QFrame(parent) {
     column->addLayout(bar);
 
     problem_ = new QLabel(this);
+    problem_->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);  // a problem wraps; it does not widen the card
     problem_->setObjectName("creaseProblem");
     problem_->setAlignment(Qt::AlignHCenter);
     problem_->setWordWrap(true);
@@ -125,12 +130,15 @@ CreaseCard::CreaseCard(QWidget* parent) : QFrame(parent) {
         dismiss();
         emit removed(crease);
     });
-    setFixedWidth(390);
     hide();
 }
 
 void CreaseCard::open(const session::Outcome::CreaseField& what, const Shown& shown) {
     what_.reset();  // the texts are put in without saying they were typed
+    const std::vector<Field> limited = fields(Crease{});  // a pull stops at what the layer takes
+    angle_->setLimits(limited.at(what.angle.index).limits);
+    hold_->setLimits(limited.at(what.hold.index).limits);
+    opens_->setLimits(limited.at(what.opens.index).limits);
     angle_->setText(shown.angle);
     hold_->setText(shown.hold);
     opens_->setText(shown.opens);
@@ -151,6 +159,7 @@ void CreaseCard::dismiss() {
 }
 
 void CreaseCard::showProblem(const QString& problem) {
+    refuseWhatIsPulled(*this, problem);
     problem_->setText(problem);
     problem_->setVisible(!problem.isEmpty());
     apply_->setEnabled(problem.isEmpty());
