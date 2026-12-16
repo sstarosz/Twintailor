@@ -1,6 +1,6 @@
 // A program that drapes garments on the avatar without a window and prints how
-// the cloth gets on, second by second: how long a step takes, how fast the
-// cloth still moves, whether cloth has gone through cloth or into the body,
+// the cloth gets on, second by second: how long a step takes (and, at the end,
+// each part of a step: sim::StepPart), how fast the cloth still moves, whether cloth has gone through cloth or into the body,
 // whether the seams have closed and where the hem hangs. It is for looking at
 // a change of the solver over many cases in one go: every sample, a saved
 // file, and the same garment at other particle distances and thicknesses. It
@@ -502,6 +502,7 @@ Ending drape(const Request& request, Garment garment, std::optional<double> part
     double stepping = 0.0, slowest = 0.0, lineTime = 0.0, lineWorst = 0.0;
     int stepsTaken = 0;
     bool stopped = false;
+    std::array<double, sim::stepParts> parts{};  // ms, each part over all the steps
     const auto report = [&](double average, double worst) {
         const Look look = lookAt(cloth, mesh, *garment.body, request.crossings);
         const std::string crossings = request.crossings ? std::to_string(look.crossings) : std::string("-");
@@ -524,6 +525,7 @@ Ending drape(const Request& request, Garment garment, std::optional<double> part
         cloth.step(*garment.body, request.solver);
         const double took = millisecondsSince(start);
         stepping += took, lineTime += took, ++stepsTaken;
+        for (std::size_t part = 0; part < sim::stepParts; ++part) parts[part] += cloth.lastStep().milliseconds[part];
         slowest = std::max(slowest, took), lineWorst = std::max(lineWorst, took);
         stopped = millisecondsSince(drapeBegan) > 1000.0 * request.budget;
         if (step % stepsALine == 0 || step == steps || stopped || !cloth.sound()) {
@@ -536,6 +538,18 @@ Ending drape(const Request& request, Garment garment, std::optional<double> part
     const double average = stepping / std::max(stepsTaken, 1);
     if (!request.quiet) std::printf("  %s: %.2f s of cloth in %.1f s, %.1f ms a step on average (%.0f steps a second; the screen wants 60), slowest %.1f ms%s\n", label.c_str(), cloth.time(),
                 millisecondsSince(drapeBegan) / 1000.0, average, 1000.0 / std::max(average, 1e-9), slowest, stopped ? "; stopped: over the budget" : "");
+    if (!request.quiet && stepsTaken > 0) {
+        // The slowest part first: that is where to look.
+        std::array<std::size_t, sim::stepParts> order{};
+        for (std::size_t part = 0; part < sim::stepParts; ++part) order[part] = part;
+        std::ranges::sort(order, [&](std::size_t a, std::size_t b) { return parts[a] > parts[b]; });
+        std::printf("  a step on average, part by part:");
+        for (const std::size_t part : order)
+            if (parts[part] > 0.0)
+                std::printf(" %s %.2f ms (%.0f %%),", std::string(sim::nameOf(static_cast<sim::StepPart>(part))).c_str(), parts[part] / stepsTaken,
+                            100.0 * parts[part] / std::max(stepping, 1e-9));
+        std::printf("\n");
+    }
     if (request.crossings && look.lookedFor > 1000.0) std::printf("  (counting the crossings took %.1f s a line; --no-crossings leaves it out)\n", look.lookedFor / 1000.0);
     if (request.movers > 0 && stepsTaken > 0) printMovers(mesh, before, cloth.positions(), request.movers);
     std::string file = label;

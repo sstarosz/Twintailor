@@ -195,7 +195,7 @@ void Simulation::publish() {
     latest_.cloth = 0;  // of no cloth, so not handed out, until all of it is here: copying may fail
     latest_.failed = failed_;
     latest_.problem = problem_;
-    latest_.stepMilliseconds = stepMilliseconds_;
+    latest_.steps = steps_;
     latest_.resting = resting_ && cloth_.has_value();
     if (cloth_) {
         latest_.mesh = mesh_;
@@ -203,6 +203,7 @@ void Simulation::publish() {
         latest_.time = cloth_->time();
         latest_.sewing = cloth_->sewing();
         latest_.draped = cloth_->draped();
+        latest_.step = cloth_->lastStep();
         latest_.open = cloth_->openSeams();
     } else {
         latest_.mesh.reset();
@@ -210,6 +211,7 @@ void Simulation::publish() {
         latest_.time = 0.0;
         latest_.sewing = false;
         latest_.draped.clear();
+        latest_.step = {};
         latest_.open.clear();
     }
     latest_.cloth = made_;
@@ -247,9 +249,8 @@ bool Simulation::stepOnce() {
     if (!cloth_) return false;
     if (resting_) return true;
     carryOut([this] {
-        const auto began = std::chrono::steady_clock::now();
         cloth_->step(body_, solver_);
-        stepMilliseconds_ = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - began).count();
+        ++steps_;
         if (!cloth_->sound()) {
             drop("");  // failed, with no error's words
             return;

@@ -6,6 +6,7 @@
 //   sim::Cloth cloth(mesh, sim::arranged(doc, mesh));
 //   cloth.step(body);            // one sixtieth of a second later
 //   cloth.positions()            // where every particle is now
+//   cloth.lastStep().of(sim::StepPart::Search)  // how long that step's search took, in ms
 //
 // The method is XPBD with small steps: every step is cut into short
 // sub-steps, and in each the particles move freely and are then corrected so
@@ -49,8 +50,11 @@
 
 #include <algorithm>
 #include <array>
+#include <chrono>
+#include <cstddef>
 #include <cstdint>
 #include <optional>
+#include <string_view>
 #include <vector>
 
 #include "twintailor/core/Units.h"
@@ -85,6 +89,35 @@ struct OpenSeam {
     SeamId seam;
     double widest = 0.0;  // its longest stitch: how far apart it stayed, in cm
     friend bool operator==(const OpenSeam&, const OpenSeam&) = default;
+};
+
+// The parts a step is worked out in, for finding what is slow (Cloth::lastStep).
+enum class StepPart : std::uint8_t {
+    Start,       // the body's distance to each particle, what was put inside it brought out, each length's share
+    Search,      // which cloth could come near which: the pairs looked at in the sub-steps
+    Untangle,    // cloth that went through cloth is moved back out of it
+    Move,        // the particles move freely, and the hand leads the one it holds
+    Bends,       // flat cloth resists bending
+    Edges,       // the lengths of the triangles' sides
+    Folds,       // sharp folds, creases and seams' folds
+    Stitches,    // the seams' threads, and layers sewn through each other kept in their order
+    ClothApart,  // cloth is kept off cloth
+    Body,        // cloth is kept out of the body and off the floor, and held back by friction
+    Speed,       // the speed each particle is left with
+    Seams,       // which seams have closed, and the positions handed out
+};
+inline constexpr std::size_t stepParts = 12;
+std::string_view nameOf(StepPart part);  // in words, for a person
+
+// How long the latest step took, part by part, and how much it had to look at.
+struct StepTimes {
+    std::array<double, stepParts> milliseconds{};  // by StepPart
+    std::size_t particles = 0;
+    int substeps = 0;
+    std::size_t pairsLookedAt = 0;  // the pairs of cloth near cloth the latest search found (Solver::Triangles: a particle and a triangle, or two sides)
+    std::size_t tangled = 0;        // particles in cloth that goes through cloth
+    double of(StepPart part) const { return milliseconds[static_cast<std::size_t>(part)]; }
+    double whole() const;
 };
 
 class Cloth {
@@ -179,6 +212,8 @@ public:
     // How many sub-steps a step is cut into: 30 for cloth whose finest panel has particles 2 cm apart
     // (defaultParticleDistance), and more for finer cloth, in proportion, up to 960.
     int substeps() const { return substeps_; }
+    // How long the latest step took, part by part, on the clock. All zero before the first.
+    const StepTimes& lastStep() const { return lastStep_; }
 
 private:
     struct Link {
@@ -330,6 +365,11 @@ private:
     void drape(uint32_t panel);  // one panel's cloth is draped
     void listOpenSeams();     // when sewing ends: those that are open now
     void measureOpenSeams();  // the listed ones again; those that have closed leave the list
+
+    // Adds the time since the last lap to `part`. One clock reading: a step has a few dozen a sub-step.
+    void lap(StepPart part);
+    StepTimes lastStep_;
+    std::chrono::steady_clock::time_point lapFrom_;
 
     Behaviour behaviour_;
     int substeps_ = 30;  // substeps()

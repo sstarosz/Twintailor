@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <QApplication>
 #include <QCheckBox>
+#include <QClipboard>
 #include <QComboBox>
 #include <QContextMenuEvent>
 #include <QCoreApplication>
@@ -5539,13 +5540,14 @@ TEST_CASE("the window ticks once for every picture its screen shows, after it wa
     EXPECT((w.window.tickMilliseconds() == every), "and again when it is started again");
 }
 
-TEST_CASE("View > Frame times shows how long the views' frames, a frame's work and the cloth's step take; it is off at first", "[qt]")
+TEST_CASE("View > Developer shows how long the views' frames, a frame's work and each part of the cloth's steps take; it is off at first", "[qt]")
 {
     Window w;
-    auto* line = w.window.findChild<QLabel*>("frameTimes");
-    auto* frameTimes = w.window.findChild<QAction*>("showFrameTimes");
-    REQUIRE((line != nullptr && frameTimes != nullptr));
-    EXPECT((line->isHidden() && !frameTimes->isChecked()), "it is off at first, for users have no need of it");
+    auto* dock = w.window.findChild<QDockWidget*>("Developer");
+    auto* developer = w.window.findChild<QAction*>("showDeveloper");
+    REQUIRE((dock != nullptr && developer != nullptr));
+    EXPECT((dock->isHidden() && !developer->isChecked()), "it is off at first, for users have no need of it");
+    EXPECT((developer->shortcut() == QKeySequence("Ctrl+Shift+D")), "Ctrl+Shift+D switches it on");
 
     // The table drawn again and again, as during a drag; a panel dragged on it; the cloth running.
     w.window.shelf()->simulate()->setChecked(true);
@@ -5559,49 +5561,52 @@ TEST_CASE("View > Frame times shows how long the views' frames, a frame's work a
     const Panel& placed = w.doc().get(front);
     const QPointF middle = w.window.table()->toScreen({placed.at.x + (box->min.x + box->max.x) / 2, placed.at.y + box->min.y + (box->max.y - box->min.y) / 4});
     drag(w.window.table(), middle, middle + QPointF(30, 0));
-    frameTimes->trigger();
+    for (int i = 0; i < 90; ++i) w.window.tick();  // steps of the cloth, before the dock is shown: they are kept all the same
+    developer->trigger();
+    auto* line = dock->findChild<QLabel*>("frameTimes");
+    auto* latest = dock->findChild<QLabel*>("latestStep");
+    REQUIRE((line != nullptr && latest != nullptr));
     const std::string shown = line->text().toStdString();
     INFO(shown);
-    EXPECT((!line->isHidden()), "switched on, the line is in the status bar");
+    EXPECT((!dock->isHidden()), "switched on, the dock is shown");
     EXPECT((shown.find("table still") == std::string::npos && shown.find("  ·  table ") != std::string::npos && shown.find(" ms a frame") != std::string::npos),
            "how far apart the table's pictures are");
     EXPECT((shown.find("tick ") != std::string::npos && shown.find("table painting ") != std::string::npos), "what a frame's work takes");
     EXPECT((shown.find("change ") != std::string::npos), "a drag's change of the document too");
     EXPECT((shown.find("cloth step ") != std::string::npos && shown.find(" particles, ") != std::string::npos), "and the cloth's step and size");
-    frameTimes->trigger();
-    EXPECT((line->isHidden()), "switched off, it is gone");
+    EXPECT((latest->text().startsWith("Latest step: ") && latest->text().contains(" sub-steps")), "what the latest step looked at");
+    const auto labels = dock->findChildren<QLabel*>();
+    EXPECT((std::ranges::any_of(labels, [](const QLabel* l) { return l->text() == "Search cloth near cloth"; })), "each part of a step has its row");
+
+    dock->findChild<QPushButton*>("copyTimes")->click();
+    const QString copied = QApplication::clipboard()->text();
+    EXPECT((copied.contains("Cloth steps, the last ") && copied.contains("Search cloth near cloth")), "Copy as text puts every part on the clipboard");
+    developer->trigger();
+    EXPECT((dock->isHidden()), "switched off, it is gone");
     w.window.shelf()->simulate()->setChecked(false);
 }
 
-TEST_CASE("the status bar's help line gives way to the frame times, and both to the pointer's place; nothing overlaps", "[qt]")
+TEST_CASE("the status bar's help line gives way to the pointer's place; nothing overlaps", "[qt]")
 {
     Window w;
-    w.window.findChild<QAction*>("showFrameTimes")->trigger();
     auto* help = w.window.findChild<QLabel*>("helpLine");
-    auto* times = w.window.findChild<QLabel*>("frameTimes");
     auto* pointer = w.window.findChild<QLabel*>("pointerAt");
-    REQUIRE((help != nullptr && times != nullptr && pointer != nullptr));
+    REQUIRE((help != nullptr && pointer != nullptr));
     pointer->setText("x -248.72 cm   y 56.09 cm");
     const auto at = [&](int width) {
         w.window.resize(width, 800);
-        // The frame times are written anew while events run, and a busy machine writes longer ones: the bar
-        // is laid out after the events, for the text it is checked with.
         QApplication::processEvents();
         w.window.statusBar()->layout()->activate();
-        INFO("width " << width << ": help " << help->geometry().left() << ".." << help->geometry().right() << ", times " << times->geometry().left()
-                      << ".." << times->geometry().right() << ", pointer " << pointer->geometry().left() << ".." << pointer->geometry().right());
-        EXPECT((help->geometry().right() < times->geometry().left() && times->geometry().right() < pointer->geometry().left()), "the three stand side by side");
+        INFO("width " << width << ": help " << help->geometry().left() << ".." << help->geometry().right() << ", pointer " << pointer->geometry().left()
+                      << ".." << pointer->geometry().right());
+        EXPECT((help->geometry().right() < pointer->geometry().left()), "the two stand side by side");
         EXPECT((pointer->width() >= pointer->sizeHint().width()), "the pointer's place is shown whole");
     };
     at(2400);  // as wide as the owner's window
-    EXPECT((times->width() >= times->sizeHint().width() && help->fontMetrics().horizontalAdvance(help->text()) <= help->width()), "with room, the frame times and the hint are shown whole");
-    // Room for the frame times, the pointer's place and half the hint, whatever the fonts' widths.
-    at(times->sizeHint().width() + pointer->sizeHint().width() + help->fontMetrics().horizontalAdvance(help->text()) / 2 + 100);
-    EXPECT((times->width() >= times->sizeHint().width()), "with less room, the frame times are still whole");
-    EXPECT((help->fontMetrics().horizontalAdvance(help->text()) > help->width()), "and the Select tool's hint is what is cut");
-    at(1100);
-    EXPECT((times->toolTip() == times->text() && help->toolTip() == help->text()), "what is cut is whole in its tooltip");
-    w.window.findChild<QAction*>("showFrameTimes")->trigger();
+    EXPECT((help->fontMetrics().horizontalAdvance(help->text()) <= help->width()), "with room, the hint is shown whole");
+    at(pointer->sizeHint().width() + help->fontMetrics().horizontalAdvance(help->text()) / 2 + 100);
+    EXPECT((help->fontMetrics().horizontalAdvance(help->text()) > help->width()), "with less, the Select tool's hint is what is cut");
+    EXPECT((help->toolTip() == help->text()), "and it is whole in its tooltip");
 }
 
 // ---- Export ----

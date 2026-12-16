@@ -127,7 +127,7 @@ signals:
     void told(const QString& why);  // why the view cannot draw, and what to do
     // A key the view does not use itself (Q, W, E, R, Space, Delete, Ctrl+C ...): the window may.
     void keyed(QKeyCombination pressed);
-    // A new picture was drawn, which took that long (View > Frame times).
+    // A new picture was drawn, which took that long (View > Developer).
     void drawn(double milliseconds);
 
 private:

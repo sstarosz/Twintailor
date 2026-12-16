@@ -41,7 +41,8 @@ struct ClothNews {
     std::vector<sim::OpenSeam> open;            // the seams that could not close (sim::Cloth::openSeams)
     bool failed = false;                        // the cloth was dropped: it stopped being numbers (should never happen), or an error stopped it
     std::string problem;                        // that error's words, if it was one (out of memory)
-    double stepMilliseconds = 0.0;              // how long the latest step took to work out
+    sim::StepTimes step;                        // how long the latest step took to work out, part by part
+    std::uint64_t steps = 0;                    // goes up with every step, of any cloth
     // The cloth hangs still, and no step is worked out for it until something is handed to it: through a
     // second none of it ended further than Simulation::stillWithin from where it was. Never while seams are
     // drawn shut or the cloth is held.
@@ -145,7 +146,7 @@ private:
     bool resting_ = false;
     int stepsOfSecond_ = 0;  // steps since secondAgo_
     std::string problem_;  // the error that failed it
-    double stepMilliseconds_ = 0.0;
+    std::uint64_t steps_ = 0;  // ClothNews::steps
     sim::Placement secondAgo_;  // where the cloth was when the second being looked through began; empty before one has
     std::uint64_t made_ = 0;  // which of the asked cloths this is
 

@@ -1,5 +1,6 @@
 // Pictures of the window, made without a screen: each card on the table, as
-// it opens and after one of its numbers is pulled far, saved as PNG files to
+// it opens and after one of its numbers is pulled far, and the Developer dock
+// after two seconds of cloth, saved as PNG files to
 // look at a change of the window by eye. It checks nothing; one short run is a
 // test that the program still works.
 //
@@ -9,6 +10,7 @@
 // so nothing shows on the screen, and the mouse is moved only inside the
 // program.
 
+#include <QAction>
 #include <QApplication>
 #include <QCursor>
 #include <QDir>
@@ -214,6 +216,24 @@ int main(int argc, char** argv) {
         window.select(window.session().document().panels().front());
         doubleClick(&table, table.toScreen({15.0, 0.0}));
         shots.card(*table.lengthCard(), "length");
+    });
+
+    shots.scene("developer", [&] {
+        // Two sheets dropped one onto the other, two seconds of cloth, then View > Developer.
+        Document doc;
+        for (const double height : {60.0, 70.0}) {
+            const PanelId panel = doc.add(Panel{.name = "sheet"});
+            doc.add(panel, Rect{.width = 50_cm, .height = 50_cm});
+            doc.arrange(panel, Arrangement{.placed = true, .at = {0, height, 0}, .tilt = 80});
+        }
+        window.open(std::move(doc), "shots");
+        shots.settle();
+        window.shelf()->simulate()->setChecked(true);
+        for (int i = 0; i < 120; ++i) window.tick();
+        window.findChild<QAction*>("showDeveloper")->trigger();
+        shots.save("developer");
+        window.findChild<QAction*>("showDeveloper")->trigger();
+        window.shelf()->simulate()->setChecked(false);
     });
 
     std::printf("%d pictures saved.\n", shots.saved);
