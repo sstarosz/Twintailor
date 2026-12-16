@@ -902,7 +902,7 @@ TEST_CASE("Point puts a corner on an edge; Curve bends an edge into an arc whose
     EXPECT((lastIs<Bezier>(w.doc(), plain) && w.window.shelf()->tool() == Tool::Select), "Free curve makes an edge a free curve, ready to drag its handles");
 }
 
-TEST_CASE("Line joins two places, on an edge or inside; Cut takes away the side clicked; Split makes two panels", "[qt]")
+TEST_CASE("Line joins two places, on an edge or inside; Cut takes a line, then a click on the piece that stays, which lights up under the pointer and keeps its place; Split makes two panels", "[qt]")
 {
     Table w;
     TableView* table = w.table();
@@ -916,15 +916,57 @@ TEST_CASE("Line joins two places, on an edge or inside; Cut takes away the side 
     REQUIRE(lastIs<LineBetween>(w.doc(), plain));
     EXPECT((w.window.session().editor().shapes()[plain].vertices.size() == 6), "each end is a corner now, so that the line follows the panel");
 
+    // The pointer coming onto the table, as the mouse moves it with no button held.
+    const auto point = [&](QPointF at) { send(table, QEvent::MouseMove, at, Qt::NoButton, Qt::NoButton, {}); };
+    const QPointF inLeftThird = table->toScreen(between(between(bottomLeft, topLeft, 0.5), between(bottomRight, topRight, 0.5), 0.15));
+    const QPointF inTheRest = table->toScreen(between(between(bottomLeft, topLeft, 0.5), between(bottomRight, topRight, 0.5), 0.7));
+    const QPointF line = table->toScreen(between(between(bottomLeft, bottomRight, 1.0 / 3.0), between(topLeft, topRight, 1.0 / 3.0), 0.5));
+    const std::size_t layers = w.doc().operations(plain).size();
+    const auto colourAt = [&](QPointF at) {
+        const QImage picture = table->grab().toImage();
+        return picture.pixelColor((at * picture.devicePixelRatio()).toPoint());
+    };
     choose(w, Tool::Cut);
-    click(table, table->toScreen(between(between(bottomLeft, topLeft, 0.5), between(bottomRight, topRight, 0.5), 0.1)));
-    EXPECT((lastIs<Cut>(w.doc(), plain) && std::abs(w.width(plain) - 20.0) < 0.1), "a click left of the line cuts the left third away");
+    const QColor plainCloth = colourAt(inLeftThird), plainRest = colourAt(inTheRest + QPointF(0.0, 20.0));
+    click(table, line);
+    EXPECT((w.doc().operations(plain).size() == layers), "a click on the line cuts nothing yet");
+    point(inTheRest);
+    EXPECT((colourAt(inTheRest + QPointF(0.0, 20.0)).lightness() > plainRest.lightness() && colourAt(inLeftThird).lightness() < plainCloth.lightness()),
+           "with the pointer right of the line, the piece under it, which stays, lights up, and the cloth left of it, which would go, is dimmed");
+    click(table, inTheRest);
+    EXPECT((lastIs<Cut>(w.doc(), plain) && std::abs(w.width(plain) - 20.0) < 0.1), "a click on the piece that stays cuts the left third away");
+    {
+        const Vec2 now = w.corner(plain, 1, 1), was = topRight;
+        INFO("the top right corner was at " << was.x << ", " << was.y << " and is at " << now.x << ", " << now.y);
+        EXPECT((std::abs(now.x - was.x) < 0.01 && std::abs(now.y - was.y) < 0.01), "the piece that stays keeps its place on the table");
+    }
     w.window.shelf()->undo()->trigger();
+
+    choose(w, Tool::Cut);
+    click(table, line);
+    point(inLeftThird);
+    click(table, inLeftThird);
+    EXPECT((lastIs<Cut>(w.doc(), plain) && std::abs(w.width(plain) - 10.0) < 0.1), "and a click on the left third keeps that");
+    w.window.shelf()->undo()->trigger();
+
+    choose(w, Tool::Cut);
+    click(table, line);
+    QKeyEvent escape(QEvent::KeyPress, Qt::Key_Escape, Qt::NoModifier);
+    QApplication::sendEvent(table, &escape);
+    click(table, inLeftThird);
+    EXPECT((w.doc().operations(plain).size() == layers), "Esc cuts nothing, and the next click on the cloth does not cut either");
+    choose(w, Tool::Cut);
+    click(table, line);
+    click(table, table->toScreen(Vec2{-200.0, -200.0}));
+    EXPECT((w.doc().operations(plain).size() == layers), "a click off the panel cuts nothing");
 
     choose(w, Tool::Split);
     click(table, table->toScreen(between(between(bottomLeft, bottomRight, 1.0 / 3.0), between(topLeft, topRight, 1.0 / 3.0), 0.5)));
     EXPECT((w.doc().panels().size() == 3), "a click on the line splits the panel in two");
     EXPECT((std::abs(w.width(plain) + w.width(w.doc().panels().back()) - 30.0) < 0.1), "the two parts make the whole");
+    const Vec2 kept = w.corner(plain, -1, 1), part = w.corner(w.doc().panels().back(), 1, 1);
+    EXPECT((std::abs(kept.x - topLeft.x) < 0.01 && std::abs(kept.y - topLeft.y) < 0.01 && std::abs(part.x - topRight.x) < 0.01 && std::abs(part.y - topRight.y) < 0.01),
+           "both parts lie where they were cut");
 }
 
 // #304
@@ -1116,6 +1158,7 @@ TEST_CASE("the Curve tool bends a line, its handle is dragged, and Cut along it 
 
     choose(w, Tool::Cut);
     click(table, table->toScreen(Vec2{(topLeft.x + topRight.x) / 2, topLeft.y - 1.0}));
+    click(table, table->toScreen(Vec2{(topLeft.x + topRight.x) / 2, topLeft.y - 10.0}));
     REQUIRE(lastIs<Cut>(w.doc(), plain));
     const OpRef<Cut> cut(w.doc().operations(plain).back());
     EXPECT((shape().contains(cut.edge()) && shape().edge(cut.edge()).arc.has_value()), "cutting along the curved line leaves a curved edge");

@@ -222,7 +222,8 @@ struct CutPanel {
     struct Done {
         OpRef<Cut> cut;
     };
-    static constexpr ChangeRules rules() { return {.ifItBreaks = IfItBreaks::Allow}; }
+    // The piece that stays is cut where it lies: it keeps its place on the table and in space.
+    static constexpr ChangeRules rules() { return {.ifItBreaks = IfItBreaks::Allow, .grows = Grows::WhereDragged}; }
     std::expected<Done, std::string> apply(Document& doc, const Result& before) const;
 };
 
@@ -257,7 +258,8 @@ struct SplitPanel {
     struct Done {
         PanelId part;
     };
-    static constexpr ChangeRules rules() { return {.ifItBreaks = IfItBreaks::Allow}; }
+    // The piece that stays is cut where it lies: it keeps its place on the table and in space.
+    static constexpr ChangeRules rules() { return {.ifItBreaks = IfItBreaks::Allow, .grows = Grows::WhereDragged}; }
     std::expected<Done, std::string> apply(Document& doc, const Result& before) const;
 };
 
