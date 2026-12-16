@@ -411,6 +411,7 @@ private:
     std::vector<double> touchTouching_;              // and how near it may come
     std::vector<double> room_;                    // how far each particle may go from where it was when room was found
     std::vector<Vec3> roomFrom_;
+    std::vector<Vec3> untangledAt_;               // where the particles were when untangle() last looked
     std::vector<Vec3> pushedApart_;               // of each particle: how far cloth pushed it away from cloth in this sub-step
     std::vector<Vec3> pushedOut_;                 // and how far the body and the floor pushed it out
     std::vector<double> pressed_;                 // and how far in all, whichever way
