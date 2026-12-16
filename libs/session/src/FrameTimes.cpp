@@ -59,10 +59,11 @@ void FrameTimes::took(Work work, double milliseconds) { work_[indexOf(work)].add
 FrameTimes::Times FrameTimes::of(View view) const { return frames_[indexOf(view)].times(); }
 FrameTimes::Times FrameTimes::of(Work work) const { return work_[indexOf(work)].times(); }
 
-void FrameTimes::stepped(std::uint64_t count, const sim::StepTimes& step) {
-    if (steppedCount_ == count) return;
+void FrameTimes::stepped(std::uint64_t count, const sim::StepTimes& step, std::uint64_t cloth) {
+    if (count == 0 || steppedCount_ == count) return;  // no step yet, or one already told of
     steppedCount_ = count;
     steps_[nextStep_] = step;
+    clothOf_[nextStep_] = cloth;
     nextStep_ = (nextStep_ + 1) % keptSteps;
     stepCount_ = std::min(stepCount_ + 1, keptSteps);
 }
@@ -73,6 +74,20 @@ std::vector<sim::StepTimes> FrameTimes::steps() const {
     const std::size_t first = (nextStep_ + keptSteps - stepCount_) % keptSteps;
     for (std::size_t i = 0; i < stepCount_; ++i) oldestFirst.push_back(steps_[(first + i) % keptSteps]);
     return oldestFirst;
+}
+
+std::vector<std::size_t> FrameTimes::clothStarts() const {
+    std::vector<std::size_t> starts;
+    const std::size_t first = (nextStep_ + keptSteps - stepCount_) % keptSteps;
+    for (std::size_t i = 1; i < stepCount_; ++i)
+        if (clothOf_[(first + i) % keptSteps] != clothOf_[(first + i - 1) % keptSteps]) starts.push_back(i);
+    return starts;
+}
+
+void FrameTimes::forget() {
+    const std::optional<std::uint64_t> told = steppedCount_;
+    *this = FrameTimes{};
+    steppedCount_ = told;
 }
 
 FrameTimes::Times FrameTimes::of(sim::StepPart part) const {

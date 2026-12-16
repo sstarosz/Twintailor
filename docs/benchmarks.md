@@ -97,6 +97,12 @@ probe (`twintailor_cloth_probe`) prints the same parts, averaged over each
 case, without a window. Timing the parts costs a few dozen clock readings a
 sub-step.
 
+To see where on the cloth a part's work is, the dock's "Colour the cloth by"
+colours the cloth in 3D by what each step watched of each particle
+(`sim::Watched`): where the search found many pairs, where cloth was pushed off
+cloth or out of the body, the stretch, and what is tangled. Only while the
+dock is shown do the steps watch anything.
+
 How it is kept fast:
 
 - **A body is made ready to draw once.** Its triangles are handed to the

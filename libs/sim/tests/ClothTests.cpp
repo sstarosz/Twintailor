@@ -1872,3 +1872,42 @@ TEST_CASE("a step says how long each of its parts took, and how much it looked a
     std::ranges::sort(names);
     EXPECT((std::ranges::adjacent_find(names) == names.end() && !std::ranges::contains(names, std::string_view())), "every part has a name of its own");
 }
+
+TEST_CASE("a step watched for something tells it of each particle, panel by panel; unwatched it tells nothing")
+{
+    // Two sheets lying flat, one 4 mm over the other, fall onto the floor: cloth is near cloth and pushed off it.
+    Document doc;
+    for (const double height : {5.0, 5.4}) {
+        const PanelId panel = doc.add(Panel{.name = "sheet"});
+        doc.add(panel, Rect{.width = 20_cm, .height = 20_cm});
+        doc.arrange(panel, Arrangement{.placed = true, .at = {0, height, 0}, .tilt = 90});
+    }
+    const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = 2_cm});
+    Cloth cloth(mesh, arranged(doc, mesh));
+    const auto total = [&] {
+        double sum = 0.0;
+        for (const std::vector<float>& panel : cloth.watched())
+            for (const float value : panel) sum += value;
+        return sum;
+    };
+    cloth.step(Body{});
+    EXPECT((cloth.watched().empty()), "a step that watches nothing tells nothing");
+
+    cloth.step(Body{}, Solver::Triangles, Watched::PairsLookedAt);
+    REQUIRE(cloth.watched().size() == 2);
+    EXPECT((cloth.watched()[0].size() == mesh.panels[0].points.size() && cloth.watched()[1].size() == mesh.panels[1].points.size()),
+           "a number for every particle of each panel");
+    EXPECT((total() > 0.0), "the particles near the other sheet are in pairs");
+    const double most = std::max(std::ranges::max(cloth.watched()[0]), std::ranges::max(cloth.watched()[1]));
+    EXPECT_NEAR(topOf(Watched::PairsLookedAt, cloth.watched()), most, "the top of its colours is the most any particle has");
+
+    for (int i = 0; i < 30; ++i) cloth.step(Body{}, Solver::Triangles, Watched::PushedOutOfBody);
+    EXPECT((total() > 0.0), "the floor pushes the lower sheet out");
+    cloth.step(Body{}, Solver::Triangles, Watched::Stretch);
+    EXPECT((std::ranges::all_of(cloth.watched(), [](const std::vector<float>& p) { return std::ranges::all_of(p, [](float s) { return s > -1.0F && s < 0.5F; }); })),
+           "the stretch of a resting sheet is small");
+    EXPECT_NEAR(topOf(Watched::Stretch, cloth.watched()), 0.1, "the stretch's colours always run to 10 %");
+    cloth.step(Body{}, Solver::Triangles, Watched::Tangled);
+    EXPECT((total() == 0.0), "nothing goes through anything");
+}
+

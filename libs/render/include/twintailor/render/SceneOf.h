@@ -25,6 +25,10 @@
 // hidden panel is left out, with its side of every seam; a deactivated one is
 // seen through. The body can be see-through too, to show cloth inside it. A
 // body being chosen (Session::previewBody) is drawn in the avatar's place.
+// While the cloth's steps watch something (Session::setClothWatched, View >
+// Developer), the cloth is coloured by it instead, from cool to hot (`heat`):
+// each triangle by the most of its three particles, against the top that
+// sim::topOf gives.
 //
 //   render::Scene scene = render::sceneOf(session, {.selected = panel});
 //
@@ -36,6 +40,7 @@
 //   scene = render::sceneOf(session, {}, &body);
 //   box = render::extentOf(session, &body);
 
+#include <array>
 #include <cstdint>
 #include <memory>
 #include <optional>
@@ -86,6 +91,12 @@ struct BodyShape {
         bool closed = true;  // a loop; else a path from the first spot to the last
     };
     std::vector<Laid> tapes{};
+};
+
+// The colours of what the cloth's steps watch, from nothing to the top: each is an eighth of the way.
+inline constexpr std::array<Colour, 8> heat{
+    Colour{0.16F, 0.20F, 0.45F}, Colour{0.18F, 0.36F, 0.75F}, Colour{0.16F, 0.60F, 0.80F}, Colour{0.22F, 0.77F, 0.62F},
+    Colour{0.55F, 0.85F, 0.35F}, Colour{0.93F, 0.85F, 0.25F}, Colour{0.98F, 0.55F, 0.18F}, Colour{0.90F, 0.20F, 0.15F},
 };
 
 // With `body`, what it holds is used if it is of the body shown now, and is

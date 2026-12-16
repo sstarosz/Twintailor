@@ -2,6 +2,7 @@
 // a frame's work takes, the cloth's steps part by part, and the lines shown.
 
 #include <string>
+#include <vector>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -89,25 +90,46 @@ TEST_CASE("the cloth's steps are kept once each, part by part, the last five sec
 {
     FrameTimes times;
     EXPECT((times.steps().empty() && times.ofSteps().count == 0), "nothing is kept before a step");
-    times.stepped(1, aStep(20.0, 4.0));
-    times.stepped(1, aStep(20.0, 4.0));  // the same news, looked at again in the next frame
+    times.stepped(1, aStep(20.0, 4.0), 1);
+    times.stepped(1, aStep(20.0, 4.0), 1);  // the same news, looked at again in the next frame
     EXPECT((times.steps().size() == 1), "a step told of twice is kept once");
-    times.stepped(2, aStep(30.0, 4.0));
+    times.stepped(2, aStep(30.0, 4.0), 1);
     EXPECT_NEAR(times.of(sim::StepPart::Search).mean, 25.0, "the search's mean over the two steps");
     EXPECT_NEAR(times.ofSteps().mean, 29.0, "and the whole step's");
     EXPECT((times.of(sim::StepPart::Bends).mean == 0.0), "a part that took nothing has nothing");
 
-    for (std::uint64_t count = 3; count < 3 + FrameTimes::keptSteps; ++count) times.stepped(count, aStep(static_cast<double>(count), 1.0));
+    for (std::uint64_t count = 3; count < 3 + FrameTimes::keptSteps; ++count) times.stepped(count, aStep(static_cast<double>(count), 1.0), 1);
     const std::vector<sim::StepTimes> kept = times.steps();
     EXPECT((kept.size() == FrameTimes::keptSteps), "no more than five seconds of steps are kept");
     EXPECT((kept.front().of(sim::StepPart::Search) == 3.0 && kept.back().of(sim::StepPart::Search) == 302.0), "oldest first, the first ones gone");
+}
+
+TEST_CASE("where another cloth starts is marked among the steps; forgotten, nothing is kept and a step told of stays passed by")
+{
+    FrameTimes times;
+    times.stepped(0, aStep(0.0, 0.0), 3);  // news before any step, of a cloth dropped at once
+    times.stepped(1, aStep(10.0, 1.0), 4);
+    times.stepped(2, aStep(10.0, 1.0), 4);
+    times.stepped(3, aStep(10.0, 1.0), 7);  // another sample opened
+    times.stepped(4, aStep(10.0, 1.0), 7);
+    times.stepped(5, aStep(10.0, 1.0), 9);  // the pattern edited: the drape carried over
+    EXPECT((times.clothStarts() == std::vector<std::size_t>{2, 4}), "a mark where each new cloth's first step is");
+    EXPECT((times.steps().size() == 5), "the steps of all of them are kept");
+    times.took(FrameTimes::Work::Tick, 3.0);
+    times.forget();
+    EXPECT((times.steps().empty() && times.ofSteps().count == 0 && times.clothStarts().empty()), "forgotten, no step is kept");
+    EXPECT((times.of(FrameTimes::Work::Tick).count == 0), "nor any frame's work");
+    times.stepped(5, aStep(10.0, 1.0), 9);
+    EXPECT((times.steps().empty()), "the step told of before is not kept again");
+    times.stepped(6, aStep(10.0, 1.0), 9);
+    EXPECT((times.steps().size() == 1 && times.clothStarts().empty()), "the next one is, with no mark: it is the same cloth");
 }
 
 TEST_CASE("the report gives each part of a step its time and share, and what the latest step looked at")
 {
     FrameTimes times;
     EXPECT((times.report(std::nullopt).find("No cloth steps yet.") != std::string::npos), "with no steps it says so");
-    times.stepped(1, aStep(15.0, 5.0));
+    times.stepped(1, aStep(15.0, 5.0), 1);
     const std::string report = times.report(std::nullopt);
     EXPECT((report.starts_with("3D still  ·  table still\n")), "it begins with the frames' line");
     EXPECT((report.find("20.0 ms a step") != std::string::npos), "then the whole step");

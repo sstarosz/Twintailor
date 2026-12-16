@@ -1,6 +1,7 @@
 // Pictures of the window, made without a screen: each card on the table, as
 // it opens and after one of its numbers is pulled far, and the Developer dock
-// after two seconds of cloth, saved as PNG files to
+// after two seconds of cloth, also with the cloth coloured by the pairs its
+// search looked at, saved as PNG files to
 // look at a change of the window by eye. It checks nothing; one short run is a
 // test that the program still works.
 //
@@ -12,6 +13,7 @@
 
 #include <QAction>
 #include <QApplication>
+#include <QComboBox>
 #include <QCursor>
 #include <QDir>
 #include <QKeyEvent>
@@ -229,9 +231,19 @@ int main(int argc, char** argv) {
         window.open(std::move(doc), "shots");
         shots.settle();
         window.shelf()->simulate()->setChecked(true);
-        for (int i = 0; i < 120; ++i) window.tick();
+        for (int i = 0; i < 60; ++i) window.tick();
+        // The cloth dropped and draped again: a mark on the chart where the new cloth starts.
+        window.shelf()->reset()->trigger();
+        window.shelf()->simulate()->setChecked(true);
+        for (int i = 0; i < 60; ++i) window.tick();
         window.findChild<QAction*>("showDeveloper")->trigger();
         shots.save("developer");
+        // The cloth coloured by how many pairs of cloth near cloth each particle is in.
+        auto* watch = window.findChild<QComboBox*>("watch");
+        watch->setCurrentIndex(static_cast<int>(sim::Watched::PairsLookedAt));
+        emit watch->activated(watch->currentIndex());
+        for (int i = 0; i < 10; ++i) window.tick();
+        shots.save("developer-pairs");
         window.findChild<QAction*>("showDeveloper")->trigger();
         window.shelf()->simulate()->setChecked(false);
     });

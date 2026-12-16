@@ -10,7 +10,8 @@
 //
 //   times.shown(FrameTimes::View::Table, clock.nsecsElapsed() / 1e6);
 //   times.took(FrameTimes::Work::Tick, milliseconds);
-//   times.stepped(news.steps, news.step);
+//   times.stepped(news.steps, news.step, news.cloth);
+//   times.forget();  // to time a new case from nothing
 //   label->setText(QString::fromStdString(times.text(cloth)));
 //   timer->setInterval(FrameTimes::tickMilliseconds(screen->refreshRate()));
 
@@ -64,13 +65,19 @@ public:
     Times of(View view) const;
     Times of(Work work) const;
 
-    // The cloth has taken `count` steps (ClothNews::steps), the latest of which took `step`. A count
-    // already told of is passed by: the window looks at the news more often than the cloth steps.
-    void stepped(std::uint64_t count, const sim::StepTimes& step);
+    // The cloth has taken `count` steps (ClothNews::steps), the latest of which took `step`, of the cloth
+    // numbered `cloth` (ClothNews::cloth). A count already told of is passed by: the window looks at the
+    // news more often than the cloth steps. A count of 0 is news before any step, and is passed by too.
+    void stepped(std::uint64_t count, const sim::StepTimes& step, std::uint64_t cloth);
     Times of(sim::StepPart part) const;
     Times ofSteps() const;  // whole steps
     // The kept steps, oldest first.
     std::vector<sim::StepTimes> steps() const;
+    // Where in steps() a cloth starts that is not the one of the step before: another sample, the cloth
+    // dropped and draped again, or carried over an edit of the pattern.
+    std::vector<std::size_t> clothStarts() const;
+    // Everything kept is forgotten, to time a new case from nothing. A step already told of stays passed by.
+    void forget();
 
     // What the cloth is doing, shown beside the frames.
     struct Cloth {
@@ -103,6 +110,7 @@ private:
     std::array<std::optional<double>, 2> lastShown_;
     std::array<Latest, 4> work_;
     std::array<sim::StepTimes, keptSteps> steps_{};
+    std::array<std::uint64_t, keptSteps> clothOf_{};  // of each of steps_, the cloth it was a step of
     std::size_t stepCount_ = 0;  // how many of steps_ are kept
     std::size_t nextStep_ = 0;
     std::optional<std::uint64_t> steppedCount_;

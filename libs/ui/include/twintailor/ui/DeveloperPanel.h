@@ -6,8 +6,12 @@
 // than and its share of a step. A bar under the pointer gives that step's
 // parts. Copy as text puts all of it on the clipboard, to paste into a report.
 // It only shows what session::FrameTimes keeps.
+// Below the table, what to colour the cloth by in 3D (sim::Watched) is chosen,
+// and reported; its scale is shown beside it, from cool to hot.
 //
 //   developer->showTimes(frameTimes, cloth);  // a few times a second, while it is shown
+//   developer->showScale(news.watching, sim::topOf(news.watching, news.watched));
+//   connect(developer, &DeveloperPanel::watchChosen, ...);
 
 #include <QWidget>
 #include <array>
@@ -16,6 +20,7 @@
 
 #include "twintailor/session/FrameTimes.h"
 
+class QComboBox;
 class QLabel;
 
 namespace twintailor::ui {
@@ -23,13 +28,23 @@ namespace twintailor::ui {
 class StepChart;
 
 class DeveloperPanel : public QWidget {
+    Q_OBJECT
 public:
     explicit DeveloperPanel(QWidget* parent = nullptr);
 
     // `cloth` as FrameTimes::text takes it: empty when there is no cloth.
     void showTimes(const session::FrameTimes& times, const std::optional<session::FrameTimes::Cloth>& cloth);
+    // What the cloth is coloured by now, and what its hottest colour stands for.
+    void showScale(sim::Watched watching, double top);
+    sim::Watched chosenWatch() const;  // what is chosen to colour the cloth by
+
+signals:
+    void watchChosen(sim::Watched what);
+    void resetAsked();  // Reset: the times kept so far are to be forgotten
 
 private:
+    QComboBox* watch_;
+    QLabel* scale_;
     QLabel* frames_;
     StepChart* chart_;
     struct Row {

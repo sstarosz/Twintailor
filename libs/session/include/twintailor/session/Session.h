@@ -43,6 +43,7 @@ namespace twintailor::sim {
 struct ClothMesh;
 struct Obj;
 enum class Solver : char;
+enum class Watched : std::uint8_t;
 }  // namespace twintailor::sim
 
 namespace twintailor::session {
@@ -176,6 +177,10 @@ public:
     // from where it is. It is the program's for as long as it runs: not saved, and not undone.
     void setClothSolver(sim::Solver solver);
     sim::Solver clothSolver() const;
+    // What the cloth's steps tell of each particle (sim::Watched), for the 3D view to colour the cloth by:
+    // View > Developer. As the solver, the program's for as long as it runs: not saved, and not undone.
+    void setClothWatched(sim::Watched watched);
+    sim::Watched clothWatched() const;
     // A body shown in place of the avatar's while another is being chosen. It is
     // only drawn: the document, the cloth and what it collides with stay as they
     // are. Null: the avatar's own again. Opening a document ends it.

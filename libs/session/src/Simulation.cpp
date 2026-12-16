@@ -149,6 +149,10 @@ void Simulation::setSolver(sim::Solver solver) {
     hand([this, solver] { solver_ = solver; });
 }
 
+void Simulation::setWatched(sim::Watched watched) {
+    hand([this, watched] { watched_ = watched; });
+}
+
 void Simulation::leaveOut(std::vector<PanelId> panels) {
     hand([this, panels = std::move(panels)]() mutable {
         leftOut_ = std::move(panels);
@@ -204,6 +208,8 @@ void Simulation::publish() {
         latest_.sewing = cloth_->sewing();
         latest_.draped = cloth_->draped();
         latest_.step = cloth_->lastStep();
+        latest_.watching = watched_;
+        latest_.watched = cloth_->watched();
         latest_.open = cloth_->openSeams();
     } else {
         latest_.mesh.reset();
@@ -212,6 +218,8 @@ void Simulation::publish() {
         latest_.sewing = false;
         latest_.draped.clear();
         latest_.step = {};
+        latest_.watching = sim::Watched::Nothing;
+        latest_.watched.clear();
         latest_.open.clear();
     }
     latest_.cloth = made_;
@@ -249,7 +257,7 @@ bool Simulation::stepOnce() {
     if (!cloth_) return false;
     if (resting_) return true;
     carryOut([this] {
-        cloth_->step(body_, solver_);
+        cloth_->step(body_, solver_, watched_);
         ++steps_;
         if (!cloth_->sound()) {
             drop("");  // failed, with no error's words

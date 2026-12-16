@@ -372,6 +372,33 @@ TEST_CASE("a seam the cloth could not close is lined in red; selected it stays a
         EXPECT((lines.colour.red == 1.0f && lines.colour.green > 0.6f), "selected, in amber as any seam");
 }
 
+TEST_CASE("while the steps watch something, the cloth is coloured by it from cool to hot; watching nothing, it is cloth again")
+{
+    TwoPanels start;
+    session::Session session(start.doc, session::Threading::OneStepPerAdvance);
+    session.update();
+    session.setClothWatched(sim::Watched::Tangled);
+    session.simulate(true);
+    for (int i = 0; i < 5; ++i) session.update();
+    const auto isHeat = [](const Surface& s) {
+        return std::ranges::any_of(heat, [&](const Colour& c) { return c.red == s.colour.red && c.green == s.colour.green && c.blue == s.colour.blue; });
+    };
+    const Scene watched = sceneOf(session, {.body = false});
+    std::size_t triangles = 0;
+    for (const Surface& s : watched.surfaces) triangles += s.triangles.size();
+    EXPECT((!watched.surfaces.empty() && std::ranges::all_of(watched.surfaces, isHeat)), "every panel's cloth is in the colours of heat");
+    EXPECT((std::ranges::all_of(watched.surfaces, [](const Surface& s) { return s.panel.has_value(); })), "and is still picked as its panel");
+    EXPECT((std::ranges::all_of(watched.surfaces, [&](const Surface& s) { return s.colour.red == heat[0].red; })), "nothing is tangled: all of it the coolest colour");
+
+    session.setClothWatched(sim::Watched::Nothing);
+    session.update();
+    const Scene cloth = sceneOf(session, {.body = false});
+    EXPECT((cloth.surfaces.size() == 2 && std::ranges::none_of(cloth.surfaces, isHeat)), "watching nothing, each panel is one surface in the cloth's colour");
+    std::size_t clothTriangles = 0;
+    for (const Surface& s : cloth.surfaces) clothTriangles += s.triangles.size();
+    EXPECT((triangles == clothTriangles), "coloured, no triangle was lost or drawn twice");
+}
+
 TEST_CASE("a hidden panel is not drawn while the cloth still runs; a deactivated one is seen through")
 {
     TwoPanels start;

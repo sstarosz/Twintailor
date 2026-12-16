@@ -7,6 +7,8 @@
 //   cloth.step(body);            // one sixtieth of a second later
 //   cloth.positions()            // where every particle is now
 //   cloth.lastStep().of(sim::StepPart::Search)  // how long that step's search took, in ms
+//   cloth.step(body, sim::Solver::Triangles, sim::Watched::PairsLookedAt);
+//   cloth.watched()[panel][point]  // how many pairs of cloth near cloth that particle was in
 //
 // The method is XPBD with small steps: every step is cut into short
 // sub-steps, and in each the particles move freely and are then corrected so
@@ -109,6 +111,21 @@ enum class StepPart : std::uint8_t {
 inline constexpr std::size_t stepParts = 12;
 std::string_view nameOf(StepPart part);  // in words, for a person
 
+// What a step can tell of each particle, to see where on the cloth its work is (Cloth::watched).
+enum class Watched : std::uint8_t {
+    Nothing,
+    PairsLookedAt,    // how many pairs of cloth near cloth the latest search put it in: where the search is slow
+    PushedOffCloth,   // cm: how far cloth pushed it off cloth, over the step's sub-steps (Solver::Triangles only)
+    PushedOutOfBody,  // cm: how far the body and the floor pushed it out, over the step's sub-steps
+    Stretch,          // how much longer than cut its most stretched side of a triangle is: 0.1 is 10 %
+    Tangled,          // 1 where its cloth goes through other cloth, else 0
+};
+inline constexpr std::size_t watchedKinds = 6;
+std::string_view nameOf(Watched what);  // in words, for a person
+// What the hottest colour on the cloth stands for: the most any particle has, with the stretch from 0 to
+// 10 % and tangled from 0 to 1, so that their colours mean the same from step to step.
+double topOf(Watched what, const std::vector<std::vector<float>>& values);
+
 // How long the latest step took, part by part, and how much it had to look at.
 struct StepTimes {
     std::array<double, stepParts> milliseconds{};  // by StepPart
@@ -183,7 +200,8 @@ public:
     // Cloth under the floor, or carried or brought back into the body, is put
     // outside without gaining speed from it. A panel arranged inside the body
     // is pushed out as it falls.
-    void step(const Body& body, Solver solver = Solver::Triangles);
+    // With `watch`, what it tells of each particle is kept for watched(); it costs a little more.
+    void step(const Body& body, Solver solver = Solver::Triangles, Watched watch = Watched::Nothing);
 
     // Where the cloth is. resumed() takes such positions back.
     const Placement& positions() const { return positions_; }
@@ -214,6 +232,9 @@ public:
     int substeps() const { return substeps_; }
     // How long the latest step took, part by part, on the clock. All zero before the first.
     const StepTimes& lastStep() const { return lastStep_; }
+    // What the latest step was told to watch, of each panel's particles as positions() has them; empty when
+    // it watched nothing.
+    const std::vector<std::vector<float>>& watched() const { return watched_; }
 
 private:
     struct Link {
@@ -370,6 +391,9 @@ private:
     // Adds the time since the last lap to `part`. One clock reading: a step has a few dozen a sub-step.
     void lap(StepPart part);
     StepTimes lastStep_;
+    std::vector<std::vector<float>> watched_;
+    std::vector<float> watching_;  // of each particle, while a step adds up what is watched
+    void finishWatching(Watched watch, bool byTriangles);
     std::chrono::steady_clock::time_point lapFrom_;
 
     Behaviour behaviour_;

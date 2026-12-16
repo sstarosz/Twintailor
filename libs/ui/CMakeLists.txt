@@ -43,6 +43,7 @@ twintailor_library(ui
         include/twintailor/ui/AvatarDialog.h
         include/twintailor/ui/CreaseCard.h
         include/twintailor/ui/DartCard.h
+        include/twintailor/ui/DeveloperPanel.h
         include/twintailor/ui/LengthCard.h
         include/twintailor/ui/NameCard.h
         include/twintailor/ui/PleatsCard.h
