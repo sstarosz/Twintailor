@@ -1900,7 +1900,7 @@ TEST_CASE("double-clicking an edge that nothing sets gives it a length of its ow
     EXPECT((width.typeLength && width.typeLength->operation == OpId(square) && count<SetLength>(boxSession.document(), box) == 0), "an edge with a setting of its own still types that, and adds nothing");
 }
 
-TEST_CASE("an edge that cannot be given a length is refused with why, and no layer is left behind")
+TEST_CASE("an edge that cannot be given a length is refused with why, and no layer is left behind; a free curve can be given one")
 {
     Document doc;
     const PanelId panel = doc.add(Panel{.name = "panel"});
@@ -1911,11 +1911,11 @@ TEST_CASE("an edge that cannot be given a length is refused with why, and no lay
     Session session(doc, Threading::OneStepPerAdvance);
     Drafting drafting;
 
-    const Outcome curve = drafting.handle(session, EditLength{panel, rect.top()});
-    EXPECT((!curve.typeLength && curve.refused && !curve.notice.empty() && count<SetLength>(session.document(), panel) == 0), "a free curve says why");
     const Outcome round = drafting.handle(session, EditLength{disc, circle.arc()});
-    EXPECT((!round.typeLength && round.refused && !round.notice.empty() && count<SetLength>(session.document(), disc) == 0), "so does a whole circle");
+    EXPECT((!round.typeLength && round.refused && !round.notice.empty() && count<SetLength>(session.document(), disc) == 0), "a whole circle says why");
     EXPECT((session.editor().shapes().ok() && !session.editor().canUndo()), "nothing changed, nothing to undo");
+    const Outcome curve = drafting.handle(session, EditLength{panel, rect.top()});
+    EXPECT((curve.typeLength && !curve.refused && session.editor().shapes().ok()), "a free curve is given a length to type (#200)");
 }
 
 TEST_CASE("on a symmetric panel the length is given to the drawn side and keeps the fold where it is")
@@ -1965,13 +1965,12 @@ TEST_CASE("the Length tool gives an edge a length of its own even where its shap
     const Outcome ankle = drafting.handle(session, EditLength{panel, rect.bottom(), true});
     EXPECT((ankle.typeLength && count<SetLength>(session.document(), panel) == 2), "and the bottom can be given its own");
 
-    Document curved;
-    const PanelId bent = curved.add(Panel{.name = "bent"});
-    const OpRef<Rect> bentRect = curved.add(bent, Rect{.width = 20_cm, .height = 30_cm});
-    curved.add(bent, Bezier{.edge = bentRect.top(), .startHandle = {-2_cm, 3_cm}, .endHandle = {2_cm, 3_cm}});
-    Session bentSession(curved, Threading::OneStepPerAdvance);
+    Document round;
+    const PanelId disc = round.add(Panel{.name = "disc"});
+    const OpRef<Circle> circle = round.add(disc, Circle{.radius = 10_cm});
+    Session roundSession(round, Threading::OneStepPerAdvance);
     drafting.tool = Tool::Length;
-    const Outcome refused = drafting.handle(bentSession, EditLength{bent, bentRect.top(), true});
+    const Outcome refused = drafting.handle(roundSession, EditLength{disc, circle.arc(), true});
     EXPECT((refused.refused && drafting.tool == Tool::Length), "an edge that cannot have a length is refused, and the tool stays for another");
 }
 

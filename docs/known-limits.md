@@ -341,8 +341,10 @@ What comes next is in the [roadmap](../ROADMAP.md).
   the start or the end where it is (the anchors on the table, or the layer's
   "Keeps" list; on a half panel the table keeps the corner on the mirror
   itself). It works on straight edges and circular
-  arcs (an arc keeps its angle); a free curve, a whole circle and a full
-  ring's closing slit cannot be given a length, and the layer says so. Lines
+  arcs (an arc keeps its angle) and free curves (their handles move with their
+  corners); a free curve whose handles alone are longer than asked, a whole
+  circle and a full ring's closing slit cannot be given a length, and the
+  layer says so. Lines
   drawn before it keep their places, as they do for a moved corner. The ends
   of an edge whose length a formula sets cannot be dragged.
   On a rectangle, a double-click on its top types the width, which the

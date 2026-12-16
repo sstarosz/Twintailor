@@ -1558,6 +1558,33 @@ TEST_CASE("a set length keeps a half panel's fold where it is")
     EXPECT_NEAR((result[panel].length(fold.image(half.top()))), (15.0), "so both halves of the top are as long");
 }
 
+// #200
+TEST_CASE("a free curve is given a length: its corners slide along the line between them with their handles until it is as long as asked")
+{
+    Document doc;
+    const PanelId panel = doc.add(Panel{.name = "panel"});
+    const OpRef<Rect> rect = doc.add(panel, Rect{.width = 20_cm, .height = 30_cm});
+    const OpRef<Bezier> bezier = doc.add(panel, Bezier{.edge = rect.top(), .startHandle = {-2_cm, 3_cm}, .endHandle = {2_cm, 3_cm}});
+    const Result before = evaluate(doc);
+    const Vec2 startHandleWas = before[panel].edge(rect.top()).cubic->control1 - before[panel].position(rect.topRight());
+    const OpRef<SetLength> longer = doc.add(panel, SetLength{.edge = rect.top(), .length = 30_cm});
+    Result result = evaluate(doc);
+    REQUIRE(result.ok());
+    EXPECT((std::abs(result[panel].length(rect.top()) - 30.0) < 1e-6), "the curve is as long as asked");
+    EXPECT_NEAR((result[panel].position(rect.topRight()).y), (30.0), "its corners slide along the line between them");
+    const Vec2 startHandle = result[panel].edge(rect.top()).cubic->control1 - result[panel].position(rect.topRight());
+    EXPECT_NEAR((length(startHandle - startHandleWas)), (0.0), "and carry their handles with them");
+    EXPECT((std::abs(result[panel].position(rect.topRight()).x + result[panel].position(rect.topLeft()).x - 20.0) < 1e-6), "both ends moved by the same, keeping the middle");
+
+    doc.set(longer, &SetLength::length, 12_cm);
+    doc.set(longer, &SetLength::keeping, SetLength::Keeping::Start);
+    result = evaluate(doc);
+    REQUIRE(result.ok());
+    EXPECT((std::abs(result[panel].length(rect.top()) - 12.0) < 1e-6), "shorter too");
+    EXPECT_NEAR((result[panel].position(rect.topRight()).x), (20.0), "keeping its start where it was");
+    EXPECT((!result.failed(bezier.id)), "the free curve itself is as before");
+}
+
 TEST_CASE("a set length that cannot be done says why and changes nothing")
 {
     Document doc;
@@ -1565,9 +1592,9 @@ TEST_CASE("a set length that cannot be done says why and changes nothing")
     const OpRef<Rect> rect = doc.add(panel, Rect{.width = 20_cm, .height = 30_cm});
     const OpRef<Bezier> bezier = doc.add(panel, Bezier{.edge = rect.top(), .startHandle = {-2_cm, 3_cm}, .endHandle = {2_cm, 3_cm}});
     const double before = evaluate(doc)[panel].length(rect.top());
-    const OpRef<SetLength> onCurve = doc.add(panel, SetLength{.edge = rect.top(), .length = 30_cm});
+    const OpRef<SetLength> onCurve = doc.add(panel, SetLength{.edge = rect.top(), .length = 2_cm});
     Result result = evaluate(doc);
-    EXPECT((result.failed(onCurve.id) && !result.failed(bezier.id)), "a free curve cannot be given a length");
+    EXPECT((result.failed(onCurve.id) && !result.failed(bezier.id)), "a free curve whose handles alone are longer than asked cannot be given that length");
     EXPECT_NEAR((result[panel].length(rect.top())), (before), "and stays as it was");
     EXPECT_NEAR((result[panel].position(rect.topRight()).x), (20.0), "with its corners where they were");
 

@@ -130,10 +130,72 @@ Problem moveCorners(Pattern& pattern, const std::vector<CornerMove>& moves) {
     return std::nullopt;
 }
 
+namespace {
+
+// A free curve given a length: its corners slide along the line between them, carrying their handles, until the
+// curve is `wanted` long. Its length has no closed form, so the slide is found by halving. Moving the two ends
+// apart makes the curve longer and longer, while bringing them together makes it shorter only down to a least
+// length, about as long as its handles reach: the slide that is found is the one nearest to where the ends are.
+Problem setCurveLength(Pattern& pattern, std::size_t index, double wanted, double startShare) {
+    const Edge edge = pattern.edges[index];
+    const Vec2 start = startOf(pattern, edge), end = endOf(pattern, edge);
+    const double now = length(end - start);
+    if (now < tolerance) return "the edge has no length to stretch: its two corners are in the same place";
+    const Vec2 along = normalized(end - start);
+    const auto moves = [&](double growth) {
+        return std::vector<CornerMove>{{edge.start, along * (-growth * startShare)}, {edge.end, along * (growth * (1.0 - startShare))}};
+    };
+    const auto lengthWith = [&](double growth) {
+        Pattern trial = pattern;
+        if (moveCorners(trial, moves(growth))) return std::numeric_limits<double>::infinity();
+        return lengthOf(trial, trial.edges[index]);
+    };
+    constexpr int halvings = 80;
+    // The slide that makes the curve shortest between a and b, where its length falls and then rises.
+    const auto shortestBetween = [&](double a, double b) {
+        for (int i = 0; i < halvings; ++i) {
+            const double third = (b - a) / 3.0;
+            if (lengthWith(a + third) < lengthWith(b - third)) b -= third;
+            else a += third;
+        }
+        return (a + b) / 2.0;
+    };
+    // Between a and b the length only rises or only falls, and `wanted` lies between its ends.
+    const auto reaching = [&](double a, double b) {
+        const bool shortAtA = lengthWith(a) < wanted;
+        for (int i = 0; i < halvings; ++i) {
+            const double middle = (a + b) / 2.0;
+            if ((lengthWith(middle) < wanted) == shortAtA) a = middle;
+            else b = middle;
+        }
+        return (a + b) / 2.0;
+    };
+    const double closest = -now * (1.0 - 1e-6);  // the ends as near as they can come without meeting
+    double farthest = std::max(now, wanted);
+    for (int i = 0; i < 60 && lengthWith(farthest) < wanted; ++i) farthest *= 2.0;
+    const double was = lengthWith(0.0);
+    const double step = now * 1e-6;
+    double growth = 0.0;
+    if (wanted > was) {
+        // Longer: on from here if the length rises this way, else from the slide where it is least.
+        growth = reaching(lengthWith(step) >= was ? 0.0 : shortestBetween(0.0, farthest), farthest);
+    } else if (wanted < was) {
+        const bool fallsCloser = lengthWith(-step) < was;
+        const double least = fallsCloser ? shortestBetween(closest, 0.0) : shortestBetween(0.0, farthest);
+        if (lengthWith(least) > wanted + tolerance)
+            return std::format("this free curve cannot be shorter than {:.1f} cm with its handles as they are: shorten its handles first, or give it more length", lengthWith(least));
+        growth = reaching(least, 0.0);
+    }
+    return moveCorners(pattern, moves(growth));
+}
+
+} // namespace
+
 Problem setLength(Pattern& pattern, std::size_t index, double wanted, SetLength::Keeping keeping) {
     const Edge& edge = pattern.edges[index];
     if (edge.seam) return "this edge is the closing slit of a whole ring, which is not an edge of the cloth and has no length";
-    if (edge.cubic) return "a free curve cannot be given a length: shape it with its handles, or set the length of an edge next to it";
+    const double startShare = keeping == SetLength::Keeping::Start ? 0.0 : keeping == SetLength::Keeping::End ? 1.0 : 0.5;
+    if (edge.cubic) return setCurveLength(pattern, index, wanted, startShare);
     const std::optional<double> chord = chordFor(edge, wanted);
     if (!chord) return "a whole turn of a circle has no ends to move; change its radius instead";
     const Vec2 start = startOf(pattern, edge), end = endOf(pattern, edge);
@@ -142,11 +204,9 @@ Problem setLength(Pattern& pattern, std::size_t index, double wanted, SetLength:
     // The corners slide along the line between them. Start and end follow the outline.
     const Vec2 along = normalized(end - start);
     const double growth = *chord - now;
-    const double startShare = keeping == SetLength::Keeping::Start ? 0.0 : keeping == SetLength::Keeping::End ? 1.0 : 0.5;
-    const double endShare = 1.0 - startShare;
     return moveCorners(pattern, {
         {edge.start, along * (-growth * startShare)},
-        {edge.end, along * (growth * endShare)},
+        {edge.end, along * (growth * (1.0 - startShare))},
     });
 }
 
