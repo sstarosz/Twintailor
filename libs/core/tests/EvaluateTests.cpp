@@ -1731,6 +1731,28 @@ TEST_CASE("a line between corners says what is missing")
     CHECK(said(LineBetween{.from = rect.topLeft(), .to = rect.topLeft()}) == Said{"the line starts and ends at the same point"});
 }
 
+TEST_CASE("a line across a ring's hole leaves the cloth and is refused; a line beside the hole is not")
+{
+    Document doc;
+    const PanelId panel = doc.add(Panel{.name = "ring"});
+    const OpRef<RingSector> ring = doc.add(panel, RingSector{.innerLength = 60_cm, .sweep = 360_deg, .depth = 20_cm});
+    const OpRef<AddPoint> left = doc.add(panel, AddPoint{.at = {ring.outer(), 0.25}});
+    const OpRef<AddPoint> right = doc.add(panel, AddPoint{.at = {left.after(ring.outer()), 2.0 / 3.0}});
+    const OpRef<AddPoint> near = doc.add(panel, AddPoint{.at = {ring.outer(), 0.1}});
+    const OpRef<LineBetween> across = doc.add(panel, LineBetween{.from = left.corner(), .to = right.corner()});
+    const OpRef<LineBetween> beside = doc.add(panel, LineBetween{.from = near.corner(), .to = left.corner()});
+    const Result result = evaluate(doc);
+    EXPECT((result.failed(across)), "a line from one side of the ring to the other goes over the hole");
+    EXPECT((!result.failed(beside)), "a short line between two points of the outer edge stays in the cloth");
+
+    Document back;
+    const PanelId bodice = back.add(Panel{.name = "back"});
+    const OpRef<Rect> rect = back.add(bodice, Rect{.width = 40_cm, .height = 50_cm});
+    back.add(bodice, Dart{.at = {rect.bottom(), 10_cm}, .fromEdge = 20_cm});
+    const OpRef<LineBetween> waist = lineOnEdges(back, bodice, EdgePoint{rect.left(), 0.6}, EdgePoint{rect.right(), 0.4});
+    EXPECT((!evaluate(back).failed(waist)), "a line across a dart's opening is on the cloth, as a waist line across a dart is");
+}
+
 TEST_CASE("a cut keeps the lines inside what is left: one wholly outside goes, one across is cut short, one on the cut stays")
 {
     Document doc;

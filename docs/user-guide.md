@@ -253,6 +253,9 @@ length. With no edge selected, Measure is the tape for the body (above).
   which can be a formula; then the circle is locked). On a symmetric panel the other half
   follows. The Free curve tool (Shift+V) makes an edge a free curve instead, with two
   handles to drag; an edge that is round already (a circle's) can only be made a free curve.
+  A click on a line with the Cut tool cuts nothing yet: then click the piece that stays. While the
+  pointer is on one side of the line that piece, which stays, lights up and the other is dimmed. Esc or a click
+  off the panel cuts nothing. To keep both pieces, use Split.
 - **Curved lines**: the Curve tool (V) takes a line too. A click bends it a little and
   shows a small circle in its middle; drag that circle with Select to shape the arc
   (the line's layer has the same number, **Bulge**, which can be a formula). A cut along

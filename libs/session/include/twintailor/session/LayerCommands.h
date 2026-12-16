@@ -30,7 +30,7 @@ struct AddLayer {
     Offer offer{};
 
     using Done = Added;
-    static constexpr ChangeRules rules() { return {.ifItBreaks = IfItBreaks::Allow}; }
+    static constexpr ChangeRules rules() { return {.ifItBreaks = IfItBreaks::Unfinished}; }
     std::expected<Done, std::string> apply(Document& doc, const Result& before) const;
 };
 

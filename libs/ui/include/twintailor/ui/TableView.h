@@ -374,7 +374,6 @@ private:
         std::optional<session::ClickedPlace> place{};  // Point, Line: what a click would be about
         Vec2 placeAt{};                                // and where it is on the table
         std::optional<LineRef> line{};        // Cut, Split
-        Cut::Side keep = Cut::Side::Left;     // Cut: the side that stays
         QString note{};                       // shown by the pointer: "26.0 cm", "40 % along"
         double along = 0.0;                   // Sew: how far along the edge the pointer is
     };
@@ -523,6 +522,14 @@ private:
     DartCard* dartCard_ = nullptr;
     std::optional<CardPlace> dartCardPlace_;   // where the middle of the dart's opening was when its card opened
     CreaseCard* creaseCard_ = nullptr;
+    // The Cut tool's line, clicked, while the piece that stays is chosen with the next click; and the side the
+    // pointer is on, which would stay.
+    struct Cutting {
+        PanelId panel;
+        LineRef line;
+        std::optional<Cut::Side> keep{};
+    };
+    std::optional<Cutting> cutting_;
     std::optional<CardPlace> creaseCardPlace_;  // where the middle of the crease's line was when its card opened
     std::optional<PointMeasure> pointMeasure_;
     std::optional<session::Outcome::NameField> naming_;  // the length being asked a name for, while its bar is open
@@ -551,6 +558,9 @@ private:
     void placePointCard();   // beside where the point was when its card opened, away from its panel
     void placeDartCard();    // beside where the dart's opening was when its card opened, away from its panel
     void placeCreaseCard();  // beside where the middle of the crease's line was when its card opened
+    // The side of the line being cut that the pointer is on, inside the panel; none off it.
+    std::optional<Cut::Side> sideOfCut(QPointF screen) const;
+    void paintCutAway(QPainter& painter) const;  // the line being cut, and the cloth that would go shaded
     // Each dart's middle line, dashed from its opening to its tip; on the selected panel also how wide
     // and how deep it is.
     void paintDarts(QPainter& painter) const;

@@ -210,7 +210,8 @@ struct ArcEdge {
     std::expected<Done, std::string> apply(Document& doc, const Result& before) const;
 };
 
-// A panel cut along a line, keeping one side.
+// A panel cut along a line, keeping one side. Refused, with why, where the cut itself cannot be made (it would
+// keep nothing of the panel): no layer is added.
 struct CutPanel {
     static constexpr std::string_view logName = "CutPanel";
 
@@ -221,7 +222,8 @@ struct CutPanel {
     struct Done {
         OpRef<Cut> cut;
     };
-    static constexpr ChangeRules rules() { return {.ifItBreaks = IfItBreaks::Allow}; }
+    // The piece that stays is cut where it lies: it keeps its place on the table and in space.
+    static constexpr ChangeRules rules() { return {.ifItBreaks = IfItBreaks::Allow, .grows = Grows::WhereDragged}; }
     std::expected<Done, std::string> apply(Document& doc, const Result& before) const;
 };
 
@@ -256,7 +258,8 @@ struct SplitPanel {
     struct Done {
         PanelId part;
     };
-    static constexpr ChangeRules rules() { return {.ifItBreaks = IfItBreaks::Allow}; }
+    // The piece that stays is cut where it lies: it keeps its place on the table and in space.
+    static constexpr ChangeRules rules() { return {.ifItBreaks = IfItBreaks::Allow, .grows = Grows::WhereDragged}; }
     std::expected<Done, std::string> apply(Document& doc, const Result& before) const;
 };
 
