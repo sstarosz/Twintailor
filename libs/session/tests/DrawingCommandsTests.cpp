@@ -528,6 +528,24 @@ TEST_CASE("a line is drawn between two points of the outline and the panel cut a
     EXPECT((!across && across.error().find("mirror") != std::string::npos && !mirrored.canUndo()), "a line may not cross the mirror");
 }
 
+TEST_CASE("a cut that would keep nothing of the panel, or take nothing away, is refused, with why, and adds no layer")
+{
+    Box start;
+    Editor editor(start.doc);
+    const auto line = editor.run(AddLine{start.panel, EdgePoint{start.rect.bottom(), 0.5}, EdgePoint{start.rect.top(), 0.5}});
+    REQUIRE(line.has_value());
+    REQUIRE(editor.run(CutPanel{start.panel, line->line.line(), Cut::Side::Left}));
+    const std::size_t layers = editor.document().operations(start.panel).size();
+    // The line is the outline now: keeping its other side keeps nothing.
+    const auto again = editor.run(CutPanel{start.panel, line->line.line(), Cut::Side::Right});
+    EXPECT((!again && again.error().find("nothing of the panel") != std::string::npos), "the cut is refused, with why");
+    EXPECT((editor.document().operations(start.panel).size() == layers && editor.shapes().ok()), "and no Cut layer is added");
+    // Keeping the same side again takes nothing away: clicked again and again, it adds no layer.
+    const auto same = editor.run(CutPanel{start.panel, line->line.line(), Cut::Side::Left});
+    EXPECT((!same && same.error().find("takes nothing away") != std::string::npos), "a cut along the line on the edge that keeps the panel as it is is refused, with why");
+    EXPECT((editor.document().operations(start.panel).size() == layers), "and adds no Cut layer either");
+}
+
 // #308
 TEST_CASE("a cut along a line that ends on sewn edges keeps the seams on what is left of them")
 {

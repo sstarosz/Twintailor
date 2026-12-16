@@ -609,6 +609,22 @@ Problem fitPleats(Pattern& pattern) {
     return std::nullopt;
 }
 
+namespace {
+
+constexpr double leastArea = 0.01;  // square cm: less is a line, not cloth
+
+// The area a loop of edges closes, its curves followed; above 0 counter-clockwise.
+double areaInside(const Pattern& pattern, const std::vector<Edge>& loop) {
+    double twice = 0.0;
+    for (const Edge& edge : loop) {
+        const std::vector<Vec2> along = edgePoints(pattern, edge);
+        for (std::size_t i = 1; i < along.size(); ++i) twice += cross(along[i - 1], along[i]);
+    }
+    return twice / 2.0;
+}
+
+} // namespace
+
 Problem cut(Pattern& pattern, Vec2 from, Vec2 to, double bulge, bool keepLeft,
             const EdgeRef& cutEdge, const CornerRef& startCorner, const CornerRef& endCorner) {
     const std::optional<Place> fromPlace = locate(pattern, from);
@@ -652,6 +668,11 @@ Problem cut(Pattern& pattern, Vec2 from, Vec2 to, double bulge, bool keepLeft,
     }
     if (keepLeft) kept.insert(kept.begin(), added);
     else kept.push_back(added);
+
+    // A line that already is the outline (the same cut again, keeping the other side) leaves an outline that
+    // goes along it and back: no cloth.
+    if (kept.size() < 2 || std::abs(areaInside(pattern, kept)) < leastArea)
+        return "nothing of the panel is on the side this cut keeps; keep the other side, or move the line into the cloth";
 
     pattern.edges = std::move(kept);
     compact(pattern);

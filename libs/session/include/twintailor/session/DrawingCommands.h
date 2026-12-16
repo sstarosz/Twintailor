@@ -210,7 +210,8 @@ struct ArcEdge {
     std::expected<Done, std::string> apply(Document& doc, const Result& before) const;
 };
 
-// A panel cut along a line, keeping one side.
+// A panel cut along a line, keeping one side. Refused, with why, where the cut itself cannot be made (it would
+// keep nothing of the panel): no layer is added.
 struct CutPanel {
     static constexpr std::string_view logName = "CutPanel";
 
