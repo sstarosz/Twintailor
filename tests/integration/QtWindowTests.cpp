@@ -3851,6 +3851,28 @@ TEST_CASE("every parameter name of every sample is seen whole in the Parameters 
     }
 }
 
+TEST_CASE("a long list of parameters scrolls in the Parameters dock and leaves the Outliner its height", "[qt]")
+{
+    Window w;
+    w.window.resize(1500, 900);
+    w.window.tick();
+    QApplication::processEvents();
+    const int outlinerBefore = w.window.dock("Outliner")->height();
+
+    Document doc = w.doc();
+    for (int i = 0; i < 40; ++i) doc.add(Parameter{.name = "many_" + std::to_string(i), .value = 10_cm});
+    w.window.open(std::move(doc), "many parameters");
+    w.window.tick();
+    QApplication::processEvents();
+
+    EXPECT((w.window.dock("Outliner")->height() >= outlinerBefore - 1), "the Outliner keeps its height");
+    const auto* scroll = qobject_cast<const QScrollArea*>(w.window.dock("Parameters")->widget());
+    REQUIRE(scroll != nullptr);
+    QApplication::processEvents();  // the scroll area lays out what the dock holds after it
+    EXPECT((scroll->verticalScrollBar()->isVisible() && scroll->verticalScrollBar()->maximum() > 0), "the parameters scroll");
+    EXPECT((!scroll->horizontalScrollBar()->isVisible()), "and only up and down");
+}
+
 TEST_CASE("a parameter's name that does not fit shows its start, and whole in its tooltip", "[qt]")
 {
     Window w;
@@ -7454,11 +7476,18 @@ TEST_CASE("in the edge mode a click selects an edge, lit under the pointer, and 
     QAction* mode = shelf.action(session::SelectionMode::Edge);
     QWidget* button = shelf.toolbox()->widgetForAction(mode);
     EXPECT((button && button->isVisible() && mode->shortcut() == QKeySequence("3")), "in the toolbox, with key 3");
-    // The colour of the table in the middle of the left panel's top edge.
+    // The colour of the left panel's top edge in its middle: the brightest pixel within two of it up or down,
+    // as the line falls between pixels at some scales.
     const auto colour = [&] {
         QApplication::processEvents();
         const QImage picture = w.table()->grab().toImage();
-        return QColor(picture.pixel((w.at(15, 40) * picture.devicePixelRatio()).toPoint()));
+        const QPoint at = (w.at(15, 40) * picture.devicePixelRatio()).toPoint();
+        QColor brightest = QColor(picture.pixel(at));
+        for (int dy = -2; dy <= 2; ++dy) {
+            const QColor c = QColor(picture.pixel(at + QPoint(0, dy)));
+            if (c.red() + c.green() + c.blue() > brightest.red() + brightest.green() + brightest.blue()) brightest = c;
+        }
+        return brightest;
     };
 
     click(w.table(), w.at(15, 20));
