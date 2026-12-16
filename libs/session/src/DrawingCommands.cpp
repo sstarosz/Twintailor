@@ -683,12 +683,23 @@ std::expected<Nothing, std::string> ArcEdge::apply(Document& doc, const Result& 
     return Nothing{};
 }
 
-std::expected<CutPanel::Done, std::string> CutPanel::apply(Document& doc, const Result&) const {
+std::expected<CutPanel::Done, std::string> CutPanel::apply(Document& doc, const Result& before) const {
     const OpRef<Cut> cut = doc.add(panel, Cut{.along = line, .keep = keep});
     // A cut that cannot be made is refused, with why, and leaves no layer behind; what it breaks after it
     // is allowed, as a problem there.
-    for (const Error& error : evaluate(doc).errors)
+    const Result after = evaluate(doc);
+    for (const Error& error : after.errors)
         if (const OpId* where = std::get_if<OpId>(&error.where); where && *where == cut.id) return std::unexpected(error.message);
+    // Nor does a cut that takes nothing away, as along a line that lies on the panel's edge after an earlier cut.
+    const auto area = [](const std::vector<Vec2>& outline) {
+        double twice = 0.0;
+        for (std::size_t i = 0; i < outline.size(); ++i) twice += cross(outline[i], outline[(i + 1) % outline.size()]);
+        return std::abs(twice) / 2.0;
+    };
+    const PanelResult* was = findBy(before.panels, panel, &PanelResult::panel);
+    const PanelResult* now = findBy(after.panels, panel, &PanelResult::panel);
+    if (was && now && std::abs(area(outlinePoints(now->pattern)) - area(outlinePoints(was->pattern))) < 0.01)
+        return std::unexpected("this cut takes nothing away: the line is on the panel's edge. Click a line across the panel.");
     return Done{cut};
 }
 
