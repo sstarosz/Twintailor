@@ -74,6 +74,20 @@ TEST_CASE("a new ring is named ring1, as its tool and its layer call it")
     EXPECT((editor.document().get(ring->panel).name == "ring1"), "a ring is called a ring");
 }
 
+TEST_CASE("an operation on the table that is refused adds no layer: a line over a ring's hole")
+{
+    Document doc;
+    const PanelId panel = doc.add(Panel{.name = "ring"});
+    const OpRef<RingSector> ring = doc.add(panel, RingSector{.innerLength = 60_cm, .sweep = 360_deg, .depth = 20_cm});
+    Editor editor(doc);
+    const std::size_t layers = editor.document().operations(panel).size();
+    const auto across = editor.run(AddLine{panel, EdgePoint{ring.outer(), 0.25}, EdgePoint{ring.outer(), 0.75}});
+    EXPECT((!across.has_value() && !across.error().empty()), "a line from one side of the ring to the other is refused, with why");
+    EXPECT((editor.document().operations(panel).size() == layers && editor.shapes().errors.empty()), "and adds no layer: no point, no line, no problem");
+    const auto beside = editor.run(AddLine{panel, EdgePoint{ring.outer(), 0.1}, EdgePoint{ring.outer(), 0.2}});
+    EXPECT((beside.has_value()), "a line beside the hole is drawn");
+}
+
 TEST_CASE("an edge is made a free curve that starts as it is drawn; it is made one once")
 {
     Box start;
