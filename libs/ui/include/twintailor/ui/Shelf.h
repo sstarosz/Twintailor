@@ -27,21 +27,14 @@ class QToolBar;
 
 namespace twintailor::ui {
 
-// The tools and the selection modes are the session's (session/Tools.h): the
-// shelf only shows them.
+// The tools and the selection modes are the session's (session/Tools.h), with
+// their names and hints: the shelf only shows them.
 using session::SelectionMode;
 using session::Tool;
 
 // How the two views share the middle of the window: one alone, or both,
 // side by side or stacked.
 enum class ViewLayout { SpaceOnly, TableOnly, SideBySide, Stacked };
-
-// Its name and a few words on what to do with it, for the tooltip and the help line.
-const char* nameOf(Tool tool);
-const char* hintFor(Tool tool);
-// What a click takes in a selection mode, and the keys that go with it. `oneSeam`: in the seam mode one seam is
-// chosen, and what can be done with it is said.
-const char* hintFor(SelectionMode mode, bool oneSeam = false);
 
 class Shelf : public QWidget {
     Q_OBJECT

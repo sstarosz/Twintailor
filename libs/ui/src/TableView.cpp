@@ -36,10 +36,11 @@
 #include "twintailor/sim/Mesh.h"
 #include "twintailor/ui/LengthCard.h"
 #include "twintailor/ui/NameCard.h"
-#include "twintailor/ui/Shelf.h"
 #include "twintailor/ui/Theme.h"
 
 namespace twintailor::ui {
+
+using session::Tool;
 
 namespace {
 
