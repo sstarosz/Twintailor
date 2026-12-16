@@ -151,26 +151,27 @@ length. With no edge selected, Measure is the tape for the body (above).
 - **A dart**: the Dart tool puts a dart where an edge is clicked: a V taken out of the edge, in one
   Dart layer, with its two legs sewn to each other, so the cloth is drawn shut there and rises over a
   round of the body (a back waist over the seat, a shoulder, a bust). A card opens beside it: how
-  **wide** it is at the edge, how **deep** (how far its tip is from the edge), and its legs:
+  **wide** it is at the edge, how **high** (how far its tip is from the edge), **tip further** (how much
+  further the tip goes than the height puts it, 0 at first, for fine tuning; below 0 less far), and its legs:
   **Straight**, **Concave** (the legs bow into the dart, and less cloth is taken between the edge and
   the tip) or **Convex** (they bow out of it, and more is taken), with how far they **bow**. It
-  starts 2 cm wide and 10 cm deep with straight legs. Enter keeps it, Esc takes it back, and the
+  starts 2 cm wide and 10 cm high with straight legs. Enter keeps it, Esc takes it back, and the
   dart with its numbers and its seam is one undo step. On the table a dart has a dashed line from
   its opening to its tip, and on the selected panel a dashed line across its opening too, with its
-  depth and its width written on the two lines. **Delete** on its card takes the dart out with its
+  height and its width written on the two lines. **Delete** on its card takes the dart out with its
   seam, and so does the Delete key with one of its corners selected (press 1, click the corner). A
   click in a number of the card selects the number for typing, and its unit stays: type 8 and it
   is 8 cm. The card never lies over the dart: where the view's border is in the way it goes to
   another side of it.
   Drag its tip to move it: along the edge the dart goes with it, in or out it gets deeper or less
-  deep. Drag an end of its opening to make it wider or narrower. Double-click one of its corners to
+  deep (the height stays, and **tip further** takes the change). Drag an end of its opening to make it wider or narrower. Double-click one of its corners to
   open the card again. The dart keeps its place in cm from the corner of the edge it is nearer to, as
   a point does, and is square to the edge, so its legs are always the same length. A seam over the
   edge (a waistband) is divided at the dart into two seams, which sew the edge on either side of it
   and not its legs. On a mirrored panel the other half gets the dart too, sewn as well. The seam of
   a dart is drawn quietly: its two legs in the seam's colour, with no notches and no dashed line
   across the opening, and the seams beside it have no dashed line to the ends of the opening. The
-  legs of a dart have no length written by them: it follows from the width and the depth.
+  legs of a dart have no length written by them: it follows from the width and the height.
 - **A dart inside a panel**: with the Dart tool, press inside a panel, selected or not, and drag:
   the dart is drawn as a diamond from where you pressed to where you let go (the waist dart on a
   shirt's back), one tip at each, its widest place half way, and it is shown while you drag. It
@@ -185,16 +186,19 @@ length. With no edge selected, Measure is the tape for the body (above).
   under the dart, kept in cm from the nearer corner, and **From edge** says how far in the widest
   place is. For a click the edge is the one the dart stands most upright on (along the grain), so on a
   shirt's back it is the hem, not a sloping shoulder that is nearer, and the dart follows when the hem or the waist changes. A clicked dart starts
-  2 cm wide and 10 cm deep with a tail of 8 cm, or smaller where the panel has no room; a drawn one is 2 cm wide. Its card has
-  the same numbers as a dart into an edge and three more: **tail**, **from edge** and **lean**; the card opens
+  2 cm wide and 18 cm high, its tip 10 cm from its widest place and its tail 8 cm, or smaller where the panel has no room; a drawn one is 2 cm wide. Its
+  **height** is from the tail to the tip, half on each side of the widest place, so one number makes the
+  whole dart longer or shorter. **tip further** and **tail further** take the tip or the tail alone further (below 0, less
+  far), for fine tuning; a drawn dart has 0 in both. Its card has
+  the same numbers as a dart into an edge and three more: **tail further**, **from edge** and **lean**; the card opens
   beside the dart, where it covers neither the dart nor its image on a mirrored panel. Its four legs
   are sewn to each other from the tail to the tip in one seam. On the table it has a dashed middle
-  line, and on the selected panel a dotted line from its foot with how far in it is, and its width,
-  depth and tail beside it, and its lean past its tip if it leans. Drag the tip along the dart to
-  make it deeper or less deep; taken more than 1 cm to the side of the dart's middle line, the
+  line, and on the selected panel a dotted line from its foot with how far in it is, and its width
+  and its height beside it, and its lean past its tip if it leans. Drag the tip along the dart to
+  make it deeper or less deep (its **tip further** changes; the height stays); taken more than 1 cm to the side of the dart's middle line, the
   dart turns about its widest place to lean that way too. Dragged numbers are
   whole millimetres. Drag the
-  tail to make the tail longer or shorter; drag an end of the widest place across the dart to make it
+  tail to make the tail longer or shorter (its **tail further**); drag an end of the widest place across the dart to make it
   wider, or towards the edge or away from it to move the widest place; drag the foot along the edge to move the dart. A
   seam over the edge it is measured from stays one seam, and a mirrored panel gets the dart on both
   halves.
@@ -223,7 +227,8 @@ length. With no edge selected, Measure is the tape for the body (above).
   number on it (and a dashed line to the point, where it is moved off the edge). The number on the
   card is how far the point is from a corner of its edge, and the buttons beside it say how it is
   measured: two arrows for cm, each the way its distance runs along the edge (from the one corner or
-  from the other), and % for a share of the edge, which keeps its share instead. Choosing another
+  from the other), and % for a share of the edge, which keeps its share instead. A quiet line under
+  them gives the same place measured the other way: the share for cm, the cm for a share. Choosing another
   leaves the point where it is and counts the number over. A distance typed or pulled past a corner
   stops a millimetre before it. Under it, **Moved** x and y say how far the point is from its place
   on the edge. Each number can be a formula (`= neck_width / 2`). The point can be dragged while
@@ -242,6 +247,12 @@ length. With no edge selected, Measure is the tape for the body (above).
   left, cuts short one that crosses it, and drops one that is outside; a split
   gives each piece its lines. Cut and Split are offered only the lines that go from
   one side to another.
+- **Curved edges**: the Curve tool (V) bends an edge into an arc with a click: a little,
+  outwards, with a small circle in its middle and how far it bulges written beside it. Drag
+  that circle with Select to shape the arc (its layer, Curve, has the same number, **Bulge**,
+  which can be a formula; then the circle is locked). On a symmetric panel the other half
+  follows. The Free curve tool (Shift+V) makes an edge a free curve instead, with two
+  handles to drag; an edge that is round already (a circle's) can only be made a free curve.
 - **Curved lines**: the Curve tool (V) takes a line too. A click bends it a little and
   shows a small circle in its middle; drag that circle with Select to shape the arc
   (the line's layer has the same number, **Bulge**, which can be a formula). A cut along
@@ -256,7 +267,7 @@ length. With no edge selected, Measure is the tape for the body (above).
   middle, right fixed) say which end stays, as for an edge. Every line shows its length. A line with
   an end inside the panel has nothing to move.
 - **Pleats**: the Pleats tool (Draft tab) takes a straight edge, as a skirt's top, or the inner edge of a ring. A click
-  spreads pleats evenly along it, about one every 4 cm, and a card by the edge sets them: how many,
+  spreads eight pleats evenly along it (fewer on an edge under 32 cm, about one every 4 cm), and a card by the edge sets them: how many,
   how deep (each pleat hides twice its depth of cloth), and which way they turn, an arrow for knife
   pleats laid each way along the edge, Box, or Inverted. A box pleat is two knife pleats laid away from
   each other: a box twice the depth wide stands in front, sewn to the band, and the cloth between two boxes
@@ -400,7 +411,10 @@ length. With no edge selected, Measure is the tape for the body (above).
   formula). Right-click a field that holds a formula and choose **Formula to
   number** to leave the number it comes to now; **Formulas to numbers** on the shelf
   does that to every field of the selected panel. A number pulled sideways in a layer
-  or on a seam's card stops at its limit.
+  or on a card on the table stops at its limit, and a count (of pleats) moves in whole numbers.
+  While a number is pulled the pointer is hidden and held still, so the pull meets no edge of
+  any screen; let go, the pointer shows again where it was. Pulled past a limit, the way
+  back starts at the limit.
 - **Timeline**: every step of a panel can be changed, switched off, or looked
   back at. A layer switched off or on stays where it is on screen, to compare
   by clicking its eye again and again.
@@ -580,9 +594,8 @@ length. With no edge selected, Measure is the tape for the body (above).
 - **Dragging cloth in 3D**: while the cloth plays, a drag pulls it by the
   particle under the mouse, whatever the tool. Each pull is an undo step:
   Ctrl+Z puts the cloth back as it was before it. Paused, it stands still: with
-  Move (W) a drag on the selected panel moves it in space, drape and all, with
-  Select (Q) a drag does nothing, and the Pull tool (H) pulls the cloth, which
-  runs while it is held. The help line says which happens. Escape while the
+  Move (W) a drag on the selected panel moves it in space, drape and all, and
+  with Select (Q) a drag pulls the cloth, which runs while it is held. The help line says which happens. Escape while the
   cloth is held takes the pull back. The cloth under the hand passes through
   other cloth while you hold it: where a piece lies on the wrong side of
   another, or sticks through it, take hold of it there, lead it to the right
@@ -628,6 +641,8 @@ length. With no edge selected, Measure is the tape for the body (above).
   so a part of a garment simulated and then deactivated stays as it was.
   With several panels selected, the eye or the button of one of them does the
   same to them all: select a jacket's panels and hide them with one click.
+  H does it from the keyboard: it hides the selected panels in 3D, and when
+  all of them are hidden, shows them again.
 - **See-through body**: View > See-through body, or the button beside the eye
   on the body's row in the Outliner, draws the body as one sheet of dark glass.
   Cloth that has gone into the body, or is behind it, shows through, and can be
@@ -674,8 +689,8 @@ length. With no edge selected, Measure is the tape for the body (above).
   and seams, and the camera then turns about them. With nothing selected, and
   with View > Frame everything, the whole pattern or garment is framed.
 - **Gizmos as in Maya**, in the 3D view and on the table alike: Q selects
-  only, W moves (an arrow per axis, a square per plane, the middle across
-  the view), E turns (a ring per axis, one about the line of sight, and
+  only, W moves (in 3D an arrow per axis, a square per plane, the middle across
+  the view; on the table no gizmo: the panel itself is dragged), E turns (a ring per axis, one about the line of sight, and
   between them a ball that turns it freely, as Maya's trackball; on the
   table one ring), R scales along the panel's own x and y, or evenly by
   the square between them or the middle; its z is grey, since a panel has no
@@ -725,7 +740,7 @@ length. With no edge selected, Measure is the tape for the body (above).
 - **Selected edges** are thick and amber on the table, on one panel or on
   several. With two selected, the Sew tool's key (S) sews them as pieces lying
   side by side meet; if the wrong ends meet, twist the seam on its card. With
-  one selected, V curves it and shows its handles, M mirrors the panel across
+  one selected, V bends it and shows the circle in its middle, M mirrors the panel across
   it (a straight edge), and the Length tool on the shelf opens its length to
   type. Delete does not remove an edge.
 - **Selected seams** are wider on the table, their second side green, with amber dashed lines and rings, and amber in 3D; their rows are marked in
@@ -748,7 +763,7 @@ length. With no edge selected, Measure is the tape for the body (above).
 - **Selecting several panels**: Shift- or Ctrl-click adds a panel to the
   selection or, on a selected one, takes it out; a box dragged on empty table
   selects the panels it touches (Shift or Ctrl adds them to the ones
-  selected). Dragging one of the selected panels, or their move gizmo, moves
+  selected). Dragging one of the selected panels moves
   them all, and the rotate gizmo turns them all about the middle of the group;
   each is one undo step. A click on one of them selects it alone. The last one
   added is the one the docks show; the others are drawn as selected, and the
@@ -763,8 +778,7 @@ length. With no edge selected, Measure is the tape for the body (above).
   takes it out); a click on empty table, or a box over nothing, chooses nothing.
   The corner mode, above, takes the corners of any panels.
 - **Along one axis**: Shift held while a corner (or the selected corners), a
-  curve handle, or a panel (or the selected panels, by the panel or by the
-  middle of the move gizmo) is dragged keeps it on the table's x or y,
+  curve handle, or a panel (or the selected panels) is dragged keeps it on the table's x or y,
   whichever the pointer moved furthest along first; a dashed line in that
   axis's colour shows it, and the numbers beside the pointer end in "x only"
   or "y only". The other coordinate does not change at all. With Ctrl as well,
@@ -842,7 +856,9 @@ length. With no edge selected, Measure is the tape for the body (above).
 
 - **The window** is laid out as Maya is: a row of actions under the menu
   (new, open, save, undo, redo, play and pause, reset, cloth mesh), a shelf of tools to make
-  things (Draft, Sew, Simulate), a toolbox at the left edge (Select, Move,
+  things (Draft, Sew, Simulate; Draft in groups: shapes, what changes an edge
+  or a line, the folds, what repeats a whole panel, measuring the body, and
+  the panel's formulas and place), a toolbox at the left edge (Select, Move,
   Rotate, Scale, the selection modes, and the view layouts), the 3D
   view and the table side by side (or stacked, or either one alone), and dockable panels
   that fold and stack as tabs (tabs on top): the Outliner (which also shows

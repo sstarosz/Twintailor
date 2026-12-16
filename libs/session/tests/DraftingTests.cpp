@@ -386,13 +386,14 @@ TEST_CASE("the Dart tool puts a dart where an edge is clicked, sewn shut, and as
     EXPECT((OpId(dart) == session.document().operations(back).back() && clicked.setDart->panel == back), "the dart added is the one to set");
     EXPECT((drafting.tool == Tool::Select && !clicked.notice.empty()), "the tool has done its work, and the help line says what to do next");
     const std::vector<Field> numbers = fields(session.document().get(dart));
-    EXPECT((numbers[clicked.setDart->width.index].label == "Width" && numbers[clicked.setDart->depth.index].label == "Depth" && numbers[clicked.setDart->bow.index].label == "Bow"),
-           "with the fields of its width, its depth and its bow");
+    EXPECT((numbers[clicked.setDart->width.index].label == "Width" && numbers[clicked.setDart->height.index].label == "Height" && numbers[clicked.setDart->depth.index].label == "Depth" &&
+            numbers[clicked.setDart->bow.index].label == "Bow"),
+           "with the fields of its width, its height, its tip's own depth and its bow");
     EXPECT((session.document().seams().size() == 1), "its legs are sewn to each other");
 
     const Edit typing = drafting.typingIn(session);
     REQUIRE(session.run(typing, SetField{OperationField{dart, clicked.setDart->width}, Expr(2.5_cm)}));
-    REQUIRE(session.run(typing, SetField{OperationField{dart, clicked.setDart->depth}, Expr(12_cm)}));
+    REQUIRE(session.run(typing, SetField{OperationField{dart, clicked.setDart->height}, Expr(12_cm)}));
     REQUIRE(session.run(typing, SetDartLegs{dart, Dart::Legs::Concave}));
     drafting.commitTyping(session);
     const Pattern& shape = session.editor().shapes()[back];
@@ -417,15 +418,18 @@ TEST_CASE("a dart's tip dragged makes it deeper and takes it along its edge; an 
     const PanelId back = doc.add(Panel{.name = "back"});
     const OpRef<Rect> rect = doc.add(back, Rect{.width = 40_cm, .height = 30_cm});
     // The top runs from (40, 30) to (0, 30): 9 cm along it is x = 31.
-    const OpRef<Dart> dart = doc.add(back, Dart{.at = {rect.top(), 9_cm}, .width = 2_cm, .depth = 10_cm});
+    const OpRef<Dart> dart = doc.add(back, Dart{.at = {rect.top(), 9_cm}, .width = 2_cm, .height = 10_cm});
     Session session(doc, Threading::OneStepPerAdvance);
     Drafting drafting;
     const auto at = [&](const CornerRef& corner) { return session.editor().shapes()[back].position(corner); };
     const auto made = [&]() -> const Dart& { return session.document().get(dart); };
+    // How far the tip is from the edge: the height, and the tip's own depth beyond it.
+    const auto deep = [&] { return Dart::toTip(*asNumber(made().height), *asNumber(made().depth), false); };
 
     drag(drafting, session, MoveCorner{back, dart.tip(), {}, DragPhase::Begin}, -3.0, -2.0);
     EXPECT((session.document().operations(back).size() == 2), "the tip dragged 3 cm left and 2 cm down: no layer is added");
-    EXPECT_NEAR(*asNumber(made().depth), 12.0, "the dart is 2 cm deeper");
+    EXPECT_NEAR(deep(), 12.0, "the dart is 2 cm deeper");
+    EXPECT((asNumber(made().height) == 10.0 && asNumber(made().depth) == 2.0), "its height stays; the tip's own depth takes the 2 cm");
     EXPECT_NEAR(*asNumber(made().at.along), 12.0, "and 3 cm further along its edge");
     EXPECT_NEAR(at(dart.tip()).x, 28.0, "the tip is where it was dragged to");
     EXPECT_NEAR(at(dart.tip()).y, 18.0, "12 cm under the waist");
@@ -439,8 +443,8 @@ TEST_CASE("a dart's tip dragged makes it deeper and takes it along its edge; an 
     drag(drafting, session, MoveCorner{back, dart.tip(), {}, DragPhase::Begin}, 50.0, 50.0);
     EXPECT((session.editor().shapes().ok()), "dragged far past the corner and out of the panel, the dart is no problem");
     EXPECT_NEAR(*asNumber(made().at.along), 1.6, "it stops where it has room: half its width and a millimetre from the corner");
-    EXPECT_NEAR(*asNumber(made().depth), 0.1, "and is a millimetre deep at the least");
-    EXPECT((session.undo() && asNumber(made().depth) == 12.0), "one undo takes a drag back");
+    EXPECT_NEAR(deep(), 0.1, "and is a millimetre deep at the least");
+    EXPECT((session.undo() && deep() == 12.0), "one undo takes a drag back");
 }
 
 TEST_CASE("the Dart tool puts a diamond where the inside of a panel is clicked and asks for its numbers; its tip, its tail, an end of its widest place and its foot dragged change the one layer")
@@ -459,14 +463,15 @@ TEST_CASE("the Dart tool puts a diamond where the inside of a panel is clicked a
         const Outcome drawn = drawing.handle(other, AddDartOn{.panel = back, .at = {}, .inside = Vec2{10.0, 14.0}, .toward = Vec2{10.0, 26.0}});
         REQUIRE(drawn.setDart.has_value());
         const Dart& made = other.document().get(drawn.setDart->layer);
-        EXPECT((asNumber(made.fromEdge) == 20.0 && asNumber(made.depth) == 6.0 && asNumber(made.tail) == 6.0), "a dart drawn from one place to another has its tips there: 20 cm in, 6 cm deep, with a tail of 6 cm");
+        EXPECT((asNumber(made.fromEdge) == 20.0 && asNumber(made.height) == 12.0 && asNumber(made.depth) == 0.0 && asNumber(made.tail) == 0.0),
+               "a dart drawn from one place to another has its tips there: 20 cm in, 12 cm high, half each way, with nothing more of the tip's or the tail's own");
         EXPECT((asNumber(made.width) == 2.0 && asNumber(made.lean) == 0.0 && other.editor().shapes().ok()), "2 cm wide, square to the hem, and its card opens");
         other.undo();
         const Outcome leaning = drawing.handle(other, AddDartOn{.panel = back, .at = {}, .inside = Vec2{10.0, 10.0}, .toward = Vec2{18.0, 22.0}});
         REQUIRE(leaning.setDart.has_value());
         const Dart& turned = other.document().get(leaning.setDart->layer);
-        EXPECT((asNumber(turned.lean) == 33.7 && asNumber(turned.fromEdge) == 16.0 && asNumber(turned.depth) == 7.2 && other.editor().shapes().ok()),
-               "drawn 8 cm across and 12 cm up it leans 33.7 degrees from square to the hem, towards the hem's end, 16 cm in and 7.2 cm deep");
+        EXPECT((asNumber(turned.lean) == 33.7 && asNumber(turned.fromEdge) == 16.0 && asNumber(turned.height) == 14.4 && other.editor().shapes().ok()),
+               "drawn 8 cm across and 12 cm up it leans 33.7 degrees from square to the hem, towards the hem's end, 16 cm in and 14.4 cm high");
         other.undo();
         const Outcome held = drawing.handle(other, AddDartOn{.panel = back, .at = {}, .inside = Vec2{10.0, 10.0}, .toward = Vec2{18.0, 22.0}, .snapping = true});
         REQUIRE(held.setDart.has_value());
@@ -486,19 +491,22 @@ TEST_CASE("the Dart tool puts a diamond where the inside of a panel is clicked a
     drafting.commitTyping(session);
     const auto at = [&](const CornerRef& corner) { return session.editor().shapes()[back].position(corner); };
     const auto made = [&]() -> const Dart& { return session.document().get(dart); };
+    // How far the tip and the tail are from the widest place: half the height, and each one's own beyond it.
+    const auto deep = [&] { return Dart::toTip(*asNumber(made().height), *asNumber(made().depth), true); };
+    const auto tail = [&] { return Dart::toTail(*asNumber(made().height), *asNumber(made().tail)); };
     REQUIRE((session.editor().shapes().ok() && session.document().seams().size() == 1));
     EXPECT((length(at(dart.tip()) - Vec2{10.0, 30.0}) < 1e-9 && length(at(dart.tail()) - Vec2{10.0, 12.0}) < 1e-9), "its widest place is where the click was: the tip 10 cm over it, the tail 8 cm under");
 
     drag(drafting, session, MoveCorner{back, dart.tip(), {}, DragPhase::Begin}, 0.0, 2.0);
     EXPECT((session.document().operations(back).size() == 2), "the tip dragged 2 cm up: no layer is added");
-    EXPECT_NEAR(*asNumber(made().depth), 12.0, "the dart is 2 cm deeper");
+    EXPECT_NEAR(deep(), 12.0, "the dart is 2 cm deeper");
     EXPECT((asNumber(made().lean) == 0.0 && asNumber(made().at.along) == 10.0), "square to the hem as it was, where it was along the hem");
 
     drag(drafting, session, MoveCorner{back, dart.tail(), {}, DragPhase::Begin}, 5.0, -3.0);
-    EXPECT_NEAR(*asNumber(made().tail), 11.0, "the tail dragged 3 cm down is 3 cm longer");
+    EXPECT_NEAR(tail(), 11.0, "the tail dragged 3 cm down is 3 cm longer");
     EXPECT_NEAR(at(dart.tail()).x, 10.0, "and stays under the tip, wherever the mouse went");
     drag(drafting, session, MoveCorner{back, dart.tail(), {}, DragPhase::Begin}, 0.0, -30.0);
-    EXPECT_NEAR(*asNumber(made().tail), 19.9, "dragged past the hem it stops a millimetre from it");
+    EXPECT_NEAR(tail(), 19.9, "dragged past the hem it stops a millimetre from it");
     EXPECT((session.editor().shapes().ok()), "with no problem");
 
     drag(drafting, session, MoveCorner{back, dart.end(), {}, DragPhase::Begin}, 0.5, 4.0);
@@ -515,10 +523,10 @@ TEST_CASE("the Dart tool puts a diamond where the inside of a panel is clicked a
     // Its widest place is at (10, 24) and its tip 12 cm over that.
     drag(drafting, session, MoveCorner{back, dart.tip(), {}, DragPhase::Begin}, 3.0, -1.0);
     EXPECT((asNumber(made().lean) == 15.3), "the tip dragged 3 cm right and 1 cm down leans the dart 15.3 degrees, towards the end of the hem");
-    EXPECT_NEAR(*asNumber(made().depth), 11.4, "and it is as deep as the tip is far from its widest place, to a millimetre");
+    EXPECT_NEAR(deep(), 11.4, "and it is as deep as the tip is far from its widest place, to a millimetre");
     drag(drafting, session, MoveCorner{back, dart.tip(), {}, DragPhase::Begin}, 1.2, 2.0);
     EXPECT((asNumber(made().lean) == 15.3), "the tip pulled out along the dart, under 1 cm to the side of its middle line, leaves the lean as it is");
-    EXPECT_NEAR(*asNumber(made().depth), 13.6, "and only makes it deeper");
+    EXPECT_NEAR(deep(), 13.6, "and only makes it deeper");
     EXPECT((session.undo()), "taken back");
     EXPECT((length(at(dart.tip()) - Vec2{13.0, 35.0}) < 0.1 && asNumber(made().at.along) == 10.0), "the tip is where it was dragged to, to a millimetre, and the foot stays");
     EXPECT_NEAR(cross(at(dart.tail()) - Vec2{10.0, 24.0}, at(dart.tip()) - Vec2{10.0, 24.0}), 0.0, "the tail is on the same line, the other way");
@@ -707,15 +715,20 @@ TEST_CASE("two selected edges are sewn when the Sew tool is chosen; one is curve
     EXPECT((done.refused && drafting.selection.edges.size() == 2), "refused, they stay selected");
     session.undo();
 
-    act = choose({right}, Tool::Curve);
+    act = choose({right}, Tool::FreeCurve);
     REQUIRE(act.has_value());
     done = drafting.handle(session, *act);
-    EXPECT(count<Bezier>(session.document(), row.a) == 1, "curved");
+    EXPECT(count<Bezier>(session.document(), row.a) == 1, "Free curve makes it a free curve");
     EXPECT((drafting.mode() == SelectionMode::Panel && drafting.tool == Tool::Select && drafting.selection.panel == row.a),
            "in the panel mode, where its handles are dragged");
     EXPECT(done.notice.contains("handles"), "and it says so");
-    done = drafting.handle(session, *choose({right}, Tool::Curve));
+    done = drafting.handle(session, *choose({right}, Tool::FreeCurve));
     EXPECT((count<Bezier>(session.document(), row.a) == 1 && drafting.mode() == SelectionMode::Panel), "a free curve already is only shown with its handles");
+    session.undo();
+
+    done = drafting.handle(session, *choose({right}, Tool::Curve));
+    EXPECT((count<Curve>(session.document(), row.a) == 1 && count<Bezier>(session.document(), row.a) == 0), "Curve bends it into an arc");
+    EXPECT((drafting.mode() == SelectionMode::Panel && done.notice.contains("circle")), "in the panel mode, where the circle in its middle is dragged, and it says so");
     session.undo();
 
     act = choose({{row.a, a.top()}}, Tool::Length);
@@ -873,13 +886,46 @@ TEST_CASE("bending a mirrored edge bends its original; a line may not cross the 
     Half half;
     Session session(half.doc, Threading::OneStepPerAdvance);
     Drafting drafting;
-    drafting.tool = Tool::Curve;
-    drafting.handle(session, BendEdge{half.panel, half.fold.image(half.rect.right())});
+    drafting.tool = Tool::FreeCurve;
+    drafting.handle(session, BendEdge{half.panel, half.fold.image(half.rect.right()), true});
     EXPECT((drafting.tool == Tool::Select && count<Bezier>(session.document(), half.panel) == 1 && last<Bezier>(session.document(), half.panel).edge == half.rect.right()), "the original edge is made a curve");
     EXPECT((session.editor().shapes()[half.panel].edge(half.fold.image(half.rect.right())).cubic.has_value()), "so both sides are curves");
 
     const Outcome across = drafting.handle(session, DrawLine{half.panel, OutlinePoint{half.rect.bottom(), 0.5, {}}, OutlinePoint{half.fold.image(half.rect.bottom()), 0.5, {}}});
     EXPECT((across.refused && !across.notice.empty() && count<LineBetween>(session.document(), half.panel) == 0), "a line from one half to the other is refused, with why");
+}
+
+TEST_CASE("Curve bends an edge into an arc, outwards; the circle in its middle drags it through the pointer, one undo step; on a mirrored edge the original bends")
+{
+    Half half;
+    Session session(half.doc, Threading::OneStepPerAdvance);
+    Drafting drafting;
+    drafting.tool = Tool::Curve;
+    const EdgeRef image = half.fold.image(half.rect.right());
+    drafting.handle(session, BendEdge{half.panel, image});
+    REQUIRE(count<Curve>(session.document(), half.panel) == 1);
+    const OpRef<Curve> arc(session.document().operations(half.panel).back());
+    const Pattern& bent = session.editor().shapes()[half.panel];
+    EXPECT((session.document().get(arc).edge == half.rect.right() && bent.edge(image).arc && bent.edge(half.rect.right()).arc), "the original edge is bent, and its image follows");
+    EXPECT((*asNumber(session.document().get(arc).bulge) > 0.0 && !encloses(bent, midpoint(bent, bent.edge(half.rect.right())))), "outwards, by a gentle bulge");
+
+    // The circle in the middle of the image dragged 2 cm further out: the image's own outward is away from the fold.
+    const Pattern& now = session.editor().shapes()[half.panel];
+    const Vec2 middle = midpoint(now, now.edge(image));
+    const Vec2 start = now.vertices[now.edge(image).start].position, end = now.vertices[now.edge(image).end].position;
+    const Vec2 out = normalized(Vec2{(end - start).y, -(end - start).x});  // right of the edge: out of the panel
+    const double was = *asNumber(session.document().get(arc).bulge);
+    const std::uint64_t steps = session.editor().step();
+    drafting.handle(session, MoveEdgeBend{half.panel, image, middle, DragPhase::Begin});
+    drafting.handle(session, MoveEdgeBend{half.panel, image, middle + out * 2.0, DragPhase::End});
+    EXPECT_NEAR((*asNumber(session.document().get(arc).bulge)), (was + 2.0), "2 cm further out bulges 2 cm more");
+    EXPECT((session.editor().step() == steps + 1), "one undo step");
+
+    // A bulge a formula gives is locked.
+    REQUIRE(tests::change(session, [&](Document& d) { d.set(arc, &Curve::bulge, Expr(d.add(Parameter{.name = "rise", .value = 3_cm}))); }).has_value());
+    const Outcome locked = drafting.handle(session, MoveEdgeBend{half.panel, image, middle, DragPhase::Begin});
+    drafting.handle(session, MoveEdgeBend{half.panel, image, middle + out * 2.0, DragPhase::End});
+    EXPECT((locked.notice.contains("formula") && !asNumber(session.document().get(arc).bulge)), "a bulge a formula gives stays, and says why");
 }
 
 TEST_CASE("bending an arc follows it; a whole circle has no ends to bend between")
@@ -892,12 +938,14 @@ TEST_CASE("bending an arc follows it; a whole circle has no ends to bend between
     Session session(doc, Threading::OneStepPerAdvance);
     Drafting drafting;
     const double arcBefore = session.editor().shapes()[slice].length(quarter.arc());
-    drafting.handle(session, BendEdge{slice, quarter.arc()});
+    const Outcome round = drafting.handle(session, BendEdge{slice, quarter.arc()});
+    EXPECT((round.refused && round.notice.contains("round already") && count<Curve>(session.document(), slice) == 0), "Curve leaves an arc as it is, and says why");
+    drafting.handle(session, BendEdge{slice, quarter.arc(), true});
     const Pattern& bent = session.editor().shapes()[slice];
     EXPECT((count<Bezier>(session.document(), slice) == 1 && bent.edge(quarter.arc()).cubic.has_value()), "an arc becomes a free curve");
     EXPECT((std::abs(bent.length(quarter.arc()) - arcBefore) < 0.02 * arcBefore), "that follows the arc it replaced");
 
-    const Outcome refused = drafting.handle(session, BendEdge{whole, circle.arc()});
+    const Outcome refused = drafting.handle(session, BendEdge{whole, circle.arc(), true});
     EXPECT((!refused.notice.empty() && count<Bezier>(session.document(), whole) == 0), "a whole circle is left as it is, and says why");
     drag(drafting, session, MoveCorner{whole, circle.start(), {}, DragPhase::Begin}, 3.0, 0.0);
     EXPECT((count<AdjustPoint>(session.document(), whole) == 0 && session.editor().shapes().ok()), "its only point stays put");
@@ -1056,7 +1104,7 @@ TEST_CASE("with the Measure along tool two clicks measure the way along the skin
     click(first);
     drafting.use(Tool::Measure);
     EXPECT(drafting.spotsSoFar().empty(), "another tool drops the spots clicked");
-    static_assert(measuring(Tool::Measure) && measuring(Tool::MeasureAlong) && !measuring(Tool::Pull));
+    static_assert(measuring(Tool::Measure) && measuring(Tool::MeasureAlong) && !measuring(Tool::Select));
     static_assert(clothDrag(Tool::MeasureAlong, true, true, true) == ClothDrag::Nothing);
 }
 
@@ -1633,7 +1681,7 @@ TEST_CASE("a handle dragged under a later Scale follows the pointer")
     const OpRef<Rect> rect = doc.add(box, Rect{.width = 20_cm, .height = 10_cm});
     Session session(doc, Threading::OneStepPerAdvance);
     Drafting drafting;
-    drafting.handle(session, BendEdge{box, rect.bottom()});
+    drafting.handle(session, BendEdge{box, rect.bottom(), true});
     const OpRef<Bezier> curve = *curveOf(session.document(), box, rect.bottom());
     const double before = *asNumber(session.document().get(curve).startHandle.x);
     EXPECT((tests::change(session, [&](Document& d) { d.add(box, Scale{.x = 2.0, .y = 1.0}); }).has_value()), "a Scale after the curve");

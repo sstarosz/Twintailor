@@ -138,6 +138,16 @@ TEST_CASE("a number pulled past a limit of a layer's field stays at the limit; t
            "a limit the field may not be, as a depth of nothing, is no place to stop at");
 }
 
+TEST_CASE("a count pulled to a fraction is the nearest whole number")
+{
+    Front start;
+    const OpId pleats = start.doc.add(start.panel, Pleats{.edge = start.rect.bottom(), .count = 3, .depth = 1_cm}).id;
+    Editor editor(start.doc);
+    const OperationField count{pleats, FieldId{0}};
+    REQUIRE(editor.run(SetField{.field = count, .value = 4.4, .pulled = true}));
+    EXPECT((asNumber(fields(editor.document().get(pleats)).front().value) == 4.0), "pulled to 4.4 pleats, there are 4");
+}
+
 TEST_CASE("a parameter is duplicated with its formula and kind, named with _copy, numbered if that is taken (#342)")
 {
     Front start;

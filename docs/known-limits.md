@@ -245,6 +245,9 @@ What comes next is in the [roadmap](../ROADMAP.md).
 
 ## Editing
 
+- A number pulled is followed by holding the hidden pointer still. Over remote desktop, or
+  where the system does not let a program move the pointer, the pull stops at the edge of
+  the screen.
 - Edges are selected on the table only: the 3D view neither selects nor shows
   them. Where two edges lie on one another, as of panels that touch on the
   table, a click takes one of them; a box takes both, and moving a panel
@@ -367,8 +370,8 @@ What comes next is in the [roadmap](../ROADMAP.md).
   the dart is switched on. Where that seam was deleted by hand, the dart switched on gets it anew.
 - The numbers of a dragged dart are whole millimetres; Ctrl, which snaps a dragged corner to the
   grid, does not make them rounder than that.
-- A number pulled sideways in a layer's field or on a seam's card stops at the limits the field has of
-  itself (a Hold at 100 %). Past what depends on the rest of the pattern (a point farther along an edge than the edge is
+- A number pulled sideways in a layer's field or on a card stops at the limits the field has of
+  itself (a Hold at 100 %, a fold at 180°). Past what depends on the rest of the pattern (a point farther along an edge than the edge is
   long), past a limit it may not be (a length of 0) and, for a parameter, past what a layer using it
   allows, the change is refused or the layer shows a problem.
 - A Cut or a Split through a dart inside a panel is refused: neither piece could keep its part of
