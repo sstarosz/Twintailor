@@ -10,6 +10,7 @@
 #include <QRegularExpression>
 #include <QScreen>
 #include <QStyle>
+#include <QStyleOptionFrame>
 #include <algorithm>
 #include <charconv>
 #include <cmath>
@@ -85,7 +86,7 @@ QSize ValueField::sizeHint() const {
     // As QLineEdit works out its own hint, with room for a number in place of its 17 'x'.
     ensurePolished();
     const QMargins text = textMargins(), contents = contentsMargins();
-    const int room = fontMetrics().horizontalAdvance(QStringLiteral("-000.0 cm")) + 4 + text.left() + text.right() + contents.left() + contents.right();
+    const int room = fontMetrics().horizontalAdvance(QStringLiteral("-000.00")) + 4 + text.left() + text.right() + contents.left() + contents.right();
     QStyleOptionFrame option;
     initStyleOption(&option);
     QSize hint = QLineEdit::sizeHint();

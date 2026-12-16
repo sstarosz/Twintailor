@@ -8342,7 +8342,7 @@ TEST_CASE("a number pulled on a card stops at its limits, and a count of pleats 
     const std::array<double, 2> pastAndBack{-2000.0, 40.0};
     pullField(*card.holdField(), pastAndBack);
     settle(w);
-    EXPECT((card.holdField()->text() != QString::fromStdString(formatValue(0.0, Unit::Fraction))), "pulled far past nothing and back a little, the hold comes up at once: the way past the limit does not count");
+    EXPECT((card.holdField()->text() != fieldText(0.0, Unit::Fraction)), "pulled far past nothing and back a little, the hold comes up at once: the way past the limit does not count");
 
     const QString before = card.countField()->text();
     dragField(*card.countField(), 30.0);  // a pleat and a half, at a twentieth of a pleat a pixel

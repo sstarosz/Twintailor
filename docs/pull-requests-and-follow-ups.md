@@ -58,3 +58,15 @@ follows `.github/pull_request_template.md`:
 - A pull request that makes a new choice adds its record to
   [`decisions/`](decisions/README.md); one that changes a rule changes
   [`architecture.md`](architecture.md).
+
+## Pull requests: pictures of what the window shows
+
+A pull request that changes what the window shows carries pictures: before
+and after, or one picture when something is new. They are made off screen by
+`twintailor_window_shots <folder>` (`tests/probes`), which saves a picture of
+each card on the table as it opens and with its first number pulled far; add
+a scene to it when the change is somewhere it does not look yet. The pictures
+go on the `pictures` branch, one folder per pull request (`432/before-....png`,
+`432/after-....png`), not on the pull request's own branch, and the body shows
+them with links like
+`https://github.com/sstarosz/Twintailor/blob/pictures/432/after-dart-inside.png?raw=true`.

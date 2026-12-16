@@ -64,7 +64,7 @@ public:
     // the text when it is not a plain number in the field's unit. A click into the field, Tab and a
     // double-click do this themselves.
     void selectNumber();
-    // As wide as "-000.0 cm" and no wider, whatever it shows: a card is as wide as its numbers need,
+    // As wide as "-000.00" and its unit beside it, and no wider, whatever it shows: a card is as wide as its numbers need,
     // and does not change its width while a number is typed.
     QSize sizeHint() const override;
 
