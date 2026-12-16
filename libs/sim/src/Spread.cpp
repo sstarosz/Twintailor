@@ -33,8 +33,19 @@ struct Job {
 // are the library's one piece of state that outlives a call; it is kept for speed (see Spread.h).
 class Workers {
 public:
+    // Out of memory while the threads are started, those started are told to go before they are waited for:
+    // else waiting for them would never end.
     Workers() {
-        for (std::size_t k = 1; k < threadsToUse(); ++k) threads_.emplace_back([this] { serve(); });
+        try {
+            for (std::size_t k = 1; k < threadsToUse(); ++k) threads_.emplace_back([this] { serve(); });
+        } catch (...) {
+            {
+                const std::scoped_lock hold(lock_);
+                quit_ = true;
+            }
+            wake_.notify_all();
+            throw;
+        }
     }
     ~Workers() {
         {
