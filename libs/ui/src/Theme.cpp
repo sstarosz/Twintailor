@@ -1,7 +1,5 @@
 #include "twintailor/ui/Theme.h"
 
-#include <algorithm>
-#include <cmath>
 #include <QApplication>
 #include <QPalette>
 #include <QStyleFactory>
@@ -52,15 +50,6 @@ void apply(QApplication& app) {
         QTreeView::item:hover:!selected { background: %7; }
     )")
                           .arg(header.name(), selectedFill.name(), selected.name(), edge.name(), formula.name(), error.name(), hovered.name(), quiet.name(), text.name()));
-}
-
-QColor creaseColour(double angle) {
-    const double share = std::clamp(std::abs(angle) / 180.0, 0.0, 1.0);
-    const QColor& full = angle < 0.0 ? creaseBack : crease;
-    // Never quite grey: a crease of a few degrees is still a crease.
-    const double strength = 0.3 + 0.7 * share;
-    const auto mixed = [&](int from, int to) { return static_cast<int>(std::lround(from + (to - from) * strength)); };
-    return {mixed(quiet.red(), full.red()), mixed(quiet.green(), full.green()), mixed(quiet.blue(), full.blue())};
 }
 
 QString textColour(const QColor& colour) { return QString("color: %1").arg(colour.name()); }

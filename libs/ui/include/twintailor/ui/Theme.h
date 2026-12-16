@@ -4,7 +4,6 @@
 // teal = driven by a formula, violet = an instance, pink = symmetry,
 // blue = a seam, and green its second side where the two are told apart,
 // amber = selected, orange = a seam whose edges differ in length,
-// lime to cyan = a crease, by how far and which way it turns the cloth,
 // a plain deep blue dot = the spot of the cloth pressed last in 3D.
 // The teal is #39C5BB: formulas are what the program is about.
 //
@@ -26,8 +25,7 @@ inline const QColor seamSecond{110, 214, 140};  // a seam's second side, while i
 inline const QColor selected{255, 191, 69};
 inline const QColor error{255, 107, 97};
 inline const QColor uneven{240, 140, 60};  // sewn edges of different lengths: one side is gathered
-inline const QColor crease{198, 226, 92};  // a line the cloth folds along, a Crease's or a pleat's, and its angle: a full turn towards the front
-inline const QColor creaseBack{96, 214, 232};  // the same, a full turn towards the back
+inline const QColor crease{198, 226, 92};  // a line the cloth folds along, a Crease's or a pleat's, and its angle
 inline const QColor clothSpot{26, 64, 242};  // the spot of the cloth pressed last in 3D, as the 3D view's dot
 inline const QColor axisX{230, 99, 99};
 inline const QColor axisY{120, 209, 120};
@@ -59,9 +57,6 @@ inline const QColor cardBand{26, 27, 30};
 inline const QColor cardBandOpen{35, 37, 41};
 
 void apply(QApplication& app);
-// The colour of a crease that turns the cloth `angle` degrees: from `creaseBack` at -180 through a quiet grey
-// at 0 to `crease` at 180, so that a crease's way and size are seen across the table without reading its number.
-QColor creaseColour(double angle);
 // The style sheet that writes a widget's words in this colour.
 QString textColour(const QColor& colour);
 // How every button of a card on the table looks, for the card's own style sheet, which the window's cannot

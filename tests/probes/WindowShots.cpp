@@ -176,7 +176,7 @@ int main(int argc, char** argv) {
         shots.card(*table.creaseCard(), "crease");
     });
     shots.scene("crease colours", [&] {
-        // Five creases from a full turn to the front to a full turn to the back, on the panel as it is and
+        // Five creases from a full turn to the front, which opens, to a full turn to the back, on the panel as it is and
         // selected, where they lie on the amber.
         shots.open([](Document& doc, PanelId panel) { doc.add(panel, Rect{.width = 60_cm, .height = 40_cm}); });
         constexpr std::array<double, 5> angles{180.0, 90.0, 20.0, -90.0, -180.0};
@@ -189,6 +189,7 @@ int main(int argc, char** argv) {
             click(&table, table.toScreen({x, 20.0}));
             ValueField& angle = *table.creaseCard()->angleField();
             angle.setText(fieldText(angles.at(i), Unit::Angle));
+            if (i == 0) table.creaseCard()->opensField()->setText(fieldText(20.0, Unit::Angle));  // the first opens: 180° − 20° = 160° at its other end
             QKeyEvent enter(QEvent::KeyPress, Qt::Key_Return, Qt::NoModifier);
             QApplication::sendEvent(&angle, &enter);
             shots.settle();

@@ -1028,6 +1028,21 @@ TEST_CASE("the Crease tool folds the cloth along a line with a click, and along 
     REQUIRE(fold().has_value());
     EXPECT((std::abs(fold()->angle - 180.0) < 1e-9), "a click on the line folds the cloth along it, flat towards the front");
     EXPECT((w.window.shelf()->tool() == Tool::Crease), "the tool stays, for the next line");
+    {
+        // Crease-coloured pixels right of the line, in a band across it: its angle is written there or not.
+        const QImage picture = table->grab().toImage();
+        const double ratio = picture.devicePixelRatio();
+        const auto written = [&](Vec2 place) {
+            const QPointF on = table->toScreen(place);
+            int drawn = 0;
+            for (double y = on.y() - 24.0; y <= on.y() + 24.0; y += 1.0)
+                for (double x = on.x() + 4.0; x <= on.x() + 45.0; x += 1.0) drawn += picture.pixelColor((QPointF(x, y) * ratio).toPoint()) == theme::crease ? 1 : 0;
+            return drawn;
+        };
+        const Vec2 bottom = between(bottomLeft, bottomRight, 0.5), top = between(topLeft, topRight, 0.5);
+        EXPECT((written(between(bottom, top, 0.35)) > 0 && written(top) == 0 && written(bottom) == 0),
+               "its angle is written by the line, off its ends, where the edges have their lengths");
+    }
 
     click(table, table->toScreen(middle));
     EXPECT((fold() && std::abs(fold()->angle + 180.0) < 1e-9 && lastIs<Crease>(w.doc(), plain) && w.doc().operations(plain).size() == creaseLayers), "a second click turns the same layer to fold the other way");
@@ -6973,13 +6988,13 @@ TEST_CASE("how far a seam folds the cloth is typed on its card: the stitches of 
         return std::ranges::count_if(w.window.session().mesh()->stitches, [&](const sim::Stitch& s) { return s.seam == seam && s.fold == 180.0; });
     };
     // The crease's colour within a few pixels of a place on the table, along the seam there.
-    const auto creaseDrawn = [&](QPointF at, const QColor& colour = theme::crease) {
+    const auto creaseDrawn = [&](QPointF at) {
         const QImage picture = w.table()->grab().toImage();
         const double ratio = picture.devicePixelRatio();
         const int x = static_cast<int>(std::lround(at.x() * ratio)), y = static_cast<int>(std::lround(at.y() * ratio));
         for (int down = y - 40; down <= y + 40; ++down)
             for (int across = x - 3; across <= x + 3; ++across)
-                if (picture.valid(across, down) && picture.pixelColor(across, down) == colour) return true;
+                if (picture.valid(across, down) && picture.pixelColor(across, down) == theme::crease) return true;
         return false;
     };
     EXPECT((fold(w.second)->text() == "0" && folded(w.second) == 0), "a seam folds nothing until asked");
@@ -6996,12 +7011,6 @@ TEST_CASE("how far a seam folds the cloth is typed on its card: the stitches of 
     w.window.shelf()->undo()->trigger();
     w.window.tick();
     EXPECT((w.doc().get(w.second).fold == 0.0 && fold(w.second)->text() == "0"), "one undo takes the fold back, on the card too");
-    type(fold(w.second), "-180");
-    w.window.tick();
-    EXPECT((creaseDrawn(w.onSecond(), theme::creaseBack) && !creaseDrawn(w.onSecond())), "a fold the other way is marked in the other end of the crease's colours");
-    type(fold(w.second), "90");
-    w.window.tick();
-    EXPECT((creaseDrawn(w.onSecond(), theme::creaseColour(90.0)) && !creaseDrawn(w.onSecond())), "and a fold of a quarter turn in a quieter one, between grey and the full turn's");
 }
 
 TEST_CASE("how far a seam's fold opens and how firmly it holds are typed on its card, as a crease's: the seam's stitches fold less and less towards its lower end", "[qt]")
