@@ -1187,6 +1187,16 @@ TEST_CASE("a stitch left a little open when sewing ended is not drawn in again a
     const Cloth unfinished = Cloth::resumed(mesh, cloth.positions(), cloth.time(), false);
     const Cloth carriedWhileSewing = Cloth::continued(mesh, arranged(doc, mesh), unfinished, mesh);
     EXPECT(carriedWhileSewing.sewing(), "while it is still being sewn, it is sewn on");
+
+    // Draped cloth goes on moving after sewing has ended: a stitch pulled a little further open is still closed.
+    const uint32_t onTheSeam = mesh.panels[1].along(backRect.left())->points[3];
+    const Vec3 there = cloth.positions()[1][onTheSeam];
+    cloth.hold(1, onTheSeam, there + Vec3{0.6, 0, 0});
+    run(cloth, Body{}, 0.5);
+    cloth.letGo();
+    REQUIRE((!cloth.sewing() && cloth.openSeams().empty()));
+    const Cloth carriedLater = Cloth::continued(mesh, arranged(doc, mesh), cloth, mesh);
+    EXPECT((!carriedLater.sewing() && carriedLater.openSeams().empty()), "a stitch that opened after sewing ended is as closed as it was");
 }
 
 TEST_CASE("a seam left open is no longer reported once it closes")
