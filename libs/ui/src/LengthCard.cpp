@@ -67,7 +67,7 @@ LengthCard::LengthCard(QWidget* parent) : QFrame(parent) {
     field_->installEventFilter(this);
     // A pull changes the text, and the text is shown at once like anything typed.
     connect(field_, &ValueField::dragged, this, [this](double value, session::DragPhase) {
-        field_->setText(QString::fromStdString(formatValue(value, Unit::Length)));
+        field_->setText(fieldText(value, Unit::Length));
     });
     inside->addWidget(field_, 1);
     number->setMinimumWidth(110);

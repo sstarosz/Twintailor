@@ -107,10 +107,7 @@ QDockWidget* makeDock(const QString& title, QWidget* content, QMainWindow* windo
 // What a point's card shows of its layer.
 PointCard::Shown shownPoint(const Document& doc, OpRef<AddPoint> layer) {
     const AddPoint& point = doc.get(layer);
-    const auto text = [&](const Expr& value, Unit unit) {
-        const std::optional<double> number = asNumber(value);
-        return QString::fromStdString(number ? formatValue(*number, unit) : "= " + formatExpr(value, doc));
-    };
+    const auto text = [&](const Expr& value, Unit unit) { return fieldText(value, unit, doc); };
     const Pattern before = outlineBefore(doc, layer.id);
     return {.place = text(point.at.along, point.measured == AddPoint::Measured::Share ? Unit::Fraction : Unit::Length),
             .measured = point.measured,
@@ -551,9 +548,7 @@ void MainWindow::on(const session::Gesture& gesture) {
         const session::Outcome::LengthField& wanted = *done.typeLength;
         const Field field = fields(session_.document().get(wanted.operation))[wanted.field.index];
         const Expr value = wanted.parameter ? session_.document().get(*wanted.parameter).value : field.value;
-        const std::optional<double> number = asNumber(value);
-        const std::string now = number ? formatValue(*number, field.unit) : "= " + formatExpr(value, session_.document());
-        lengthText_ = QString::fromStdString(now);
+        lengthText_ = fieldText(value, field.unit, session_.document());
         table_->typeLength(wanted, lengthText_);
         const QString paused = played && !session_.simulating() ? QString(" ") + pausedHint : QString();
         if (done.notice.empty()) say(lengthStatus(wanted) + paused);  // a refusal's words stay
@@ -564,10 +559,7 @@ void MainWindow::on(const session::Gesture& gesture) {
     } else if (done.setPleats) {
         // The pleats were added in the typing edit: what is set on their card is part of it.
         const Pleats& pleats = session_.document().get(done.setPleats->layer);
-        const auto text = [&](const Expr& value, Unit unit) {
-            const std::optional<double> number = asNumber(value);
-            return QString::fromStdString(number ? formatValue(*number, unit) : "= " + formatExpr(value, session_.document()));
-        };
+        const auto text = [&](const Expr& value, Unit unit) { return fieldText(value, unit, session_.document()); };
         table_->openPleats(*done.setPleats, {.count = text(pleats.count, Unit::None),
                                              .depth = text(pleats.depth, Unit::Length),
                                              .hipDown = text(pleats.hipDown, Unit::Length),
@@ -580,10 +572,7 @@ void MainWindow::on(const session::Gesture& gesture) {
     } else if (done.setDart) {
         // The dart was added in the typing edit, or what is set on its card is one: all of it is one undo step.
         const Dart& dart = session_.document().get(done.setDart->layer);
-        const auto text = [&](const Expr& value, Unit unit = Unit::Length) {
-            const std::optional<double> number = asNumber(value);
-            return QString::fromStdString(number ? formatValue(*number, unit) : "= " + formatExpr(value, session_.document()));
-        };
+        const auto text = [&](const Expr& value, Unit unit = Unit::Length) { return fieldText(value, unit, session_.document()); };
         const bool inside = asNumber(dart.fromEdge) != 0.0;  // a formula too: only a plain 0 is a dart into the edge
         table_->openDart(*done.setDart, {.width = text(dart.width),
                                          .depth = text(dart.depth),
@@ -595,10 +584,7 @@ void MainWindow::on(const session::Gesture& gesture) {
     } else if (done.setCrease) {
         // A crease the gesture made is in the typing edit: what is set on its card is one undo step with it.
         const Crease& crease = session_.document().get(done.setCrease->layer);
-        const auto text = [&](const Expr& value, Unit unit) {
-            const std::optional<double> number = asNumber(value);
-            return QString::fromStdString(number ? formatValue(*number, unit) : "= " + formatExpr(value, session_.document()));
-        };
+        const auto text = [&](const Expr& value, Unit unit) { return fieldText(value, unit, session_.document()); };
         table_->openCrease(*done.setCrease, {.angle = text(crease.angle, Unit::Angle), .hold = text(crease.hold, Unit::Fraction), .opens = text(crease.opens, Unit::Angle)});
     } else if (done.setPoint) {
         // What is set on the point's card is one typing edit.
@@ -1520,8 +1506,7 @@ void MainWindow::setDartLegs(Dart::Legs legs) {
     card.showProblem(done ? QString() : QString::fromStdString(done.error()));
     // A kind that was refused goes back to the one it has; a bow made smaller for concave legs is shown.
     const Dart& now = session_.document().get(layer);
-    const std::optional<double> bow = asNumber(now.bow);
-    card.showLegs(now.legs, QString::fromStdString(bow ? formatValue(*bow, Unit::Length) : "= " + formatExpr(now.bow, session_.document())));
+    card.showLegs(now.legs, fieldText(now.bow, Unit::Length, session_.document()));
     if (done) refresh();
 }
 

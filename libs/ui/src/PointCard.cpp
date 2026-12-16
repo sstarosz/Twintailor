@@ -64,7 +64,7 @@ PointCard::PointCard(QWidget* parent) : QFrame(parent) {
         // A pull changes the text, and the text is shown at once like anything typed.
         connect(field, &ValueField::dragged, this, [this, field, unit](double value, session::DragPhase) {
             const bool place = field == inCm_ || field == asShare_;
-            field->setText(QString::fromStdString(formatValue(place ? placeWithin(value) : value, unit)));
+            field->setText(fieldText(place ? placeWithin(value) : value, unit));
         });
         qobject_cast<QHBoxLayout*>(frame->layout())->addWidget(field, 1);  // the number takes the room, a word after it what it needs
         return field;

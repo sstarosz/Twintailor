@@ -63,7 +63,7 @@ PleatsCard::PleatsCard(QWidget* parent) : QFrame(parent) {
         field->installEventFilter(this);
         // A pull changes the text, and the text is shown at once like anything typed.
         connect(field, &ValueField::dragged, this, [field, unit](double value, session::DragPhase) {
-            field->setText(QString::fromStdString(formatValue(unit == Unit::None ? std::round(value) : value, unit)));
+            field->setText(fieldText(unit == Unit::None ? std::round(value) : value, unit));
         });
         inside->addWidget(field, 1);
         inside->addWidget(new QLabel(word, frame));

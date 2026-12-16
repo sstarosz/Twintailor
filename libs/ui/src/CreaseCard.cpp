@@ -57,7 +57,7 @@ CreaseCard::CreaseCard(QWidget* parent) : QFrame(parent) {
         field->setToolTip(tip);
         field->installEventFilter(this);
         // A pull changes the text, and the text is shown at once like anything typed.
-        connect(field, &ValueField::dragged, this, [field, unit](double value, session::DragPhase) { field->setText(QString::fromStdString(formatValue(value, unit))); });
+        connect(field, &ValueField::dragged, this, [field, unit](double value, session::DragPhase) { field->setText(fieldText(value, unit)); });
         inside->addWidget(field, 1);
         inside->addWidget(new QLabel(word, frame));
         row->addWidget(frame, 1);
