@@ -427,6 +427,15 @@ TEST_CASE("a number field holds the number alone, and its unit is written right 
     QApplication::sendEvent(field, &escape);
     type(field, "= length + 30");
     EXPECT((field->text().startsWith("=") && unitDrawn() > 0), "a formula is in centimetres too, and says so");
+    field->setFixedWidth(400);  // room for the formula and what it comes to, whatever the font
+    // Past where " cm" would end after the formula: "= length + 30 (134 cm)" goes on there.
+    const double formulaEnd = field->fontMetrics().horizontalAdvance(field->text()) + 8.0;
+    const double unitEnd = (formulaEnd + field->fontMetrics().horizontalAdvance(" cm") + 4.0) / field->width();
+    const double valueEnd = (formulaEnd + field->fontMetrics().horizontalAdvance(" (" + field->toolTip() + ")") + 12.0) / field->width();
+    EXPECT((unitDrawn(unitEnd, valueEnd) > 0 && unitDrawn(valueEnd, 1.0) == 0), "what a formula comes to is written right after it, in brackets: = length + 30 (134 cm)");
+    field->setFocus();
+    field->setText("= length");
+    EXPECT((unitDrawn(unitEnd, 1.0) == 0), "while another formula is typed, only its unit is written beside it");
 }
 
 TEST_CASE("an open layer's fields show their units; a change that breaks the panel is refused", "[qt]")
