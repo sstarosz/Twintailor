@@ -1588,13 +1588,13 @@ TEST_CASE("how the cloth's steps are worked out is the program's: chosen, it is 
     Skirt start;
     Session session(start.doc, Threading::OneStepPerAdvance);
     session.update();
-    EXPECT(session.clothSolver() == sim::Solver::Particles, "a session steps by particles to begin with");
+    EXPECT(session.clothSolver() == sim::Solver::Triangles, "a session steps by triangles to begin with");
     session.simulate(true);
     for (int i = 0; i < 30; ++i) session.update();
     const double time = session.cloth().time;
     const bool unsaved = session.unsaved();
-    session.setClothSolver(sim::Solver::Triangles);
-    EXPECT((session.clothSolver() == sim::Solver::Triangles && session.unsaved() == unsaved), "chosen, it is by triangles, and no more is unsaved than was");
+    session.setClothSolver(sim::Solver::Particles);
+    EXPECT((session.clothSolver() == sim::Solver::Particles && session.unsaved() == unsaved), "chosen, it is by particles, and no more is unsaved than was");
     for (int i = 0; i < 30; ++i) session.update();
     EXPECT((session.cloth().mesh && !session.cloth().failed && session.cloth().time > time), "the cloth that was draped carries on");
 }

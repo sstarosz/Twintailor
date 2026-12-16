@@ -31,22 +31,19 @@
 // One held less in thick cloth is round (PanelMesh::roundOf): the cloth turns
 // over a band beside the line, and its two layers stand apart at the fold.
 //
-// Cloth is kept from passing through cloth by keeping its particles apart:
-// no two may come closer than about six tenths of the mesh's particle
-// distance, unless they are that close in the flat pattern or sewn together.
-// That holds a cloth 1 mm thick; a thicker cloth (PanelMesh::thickness) is
-// kept further apart by as much as it is thicker, a thinner one nearer. Layers therefore
-// rest that far apart, and cloth that is stretched open or moving very fast
-// can still slip through.
+// Cloth is kept from passing through cloth triangle against triangle
+// (Solver::Triangles): two layers rest as far apart as the cloth is thick
+// (PanelMesh::thickness) and 1 mm, whatever the particles' distance, held back
+// sideways by friction; and what the lengths, the stitches and the hand ask
+// for moves no particle further at a time than part of the way to the nearest
+// cloth, so that cloth which is not through cloth does not go through it.
+// What a stitch holds, and a particle's neighbours in its panel, are passed by.
 //
-// A second way to work out a step is beside it (Solver::Triangles), still being
-// tried. It differs in how cloth is kept from cloth: triangle against triangle,
-// as far apart as the cloth is thick whatever the particles' distance, held
-// back sideways by friction; and what the lengths, the stitches and the hand
-// ask for moves no particle further at a time than part of the way to the
-// nearest cloth, so that cloth which is not through cloth does not go through
-// it. What a stitch holds, and a particle's neighbours in its panel, are
-// passed by.
+// The first way is beside it (Solver::Particles), to compare: particles are
+// kept about six tenths of the particle distance apart, and a thicker cloth
+// further by as much as it is thicker. That stops cloth only where the mesh's
+// triangles are about equal, and cloth that is stretched open or moving very
+// fast slips through.
 //
 // Lengths are cm, time is seconds, weight is grams.
 
@@ -67,8 +64,8 @@ class DistanceField;
 
 // How a step is worked out. A cloth can change from one to the other between any two steps.
 enum class Solver : char {
-    Particles,  // particles kept apart from particles, as far as their distance asks
-    Triangles,  // triangles kept apart from triangles, as far as the cloth is thick; still being tried
+    Particles,  // particles kept apart from particles, as far as their distance asks; the first way, to compare
+    Triangles,  // triangles kept apart from triangles, as far as the cloth is thick
 };
 
 // How the cloth behaves beyond what the document says of its fabric (Fabric, PanelMesh::thickness).
@@ -153,7 +150,7 @@ public:
     // Cloth under the floor, or carried or brought back into the body, is put
     // outside without gaining speed from it. A panel arranged inside the body
     // is pushed out as it falls.
-    void step(const Body& body, Solver solver = Solver::Particles);
+    void step(const Body& body, Solver solver = Solver::Triangles);
 
     // Where the cloth is. resumed() takes such positions back.
     const Placement& positions() const { return positions_; }
@@ -222,13 +219,21 @@ private:
         double left = 0.0;  // how much thread is still to be drawn in
         SeamId seam;
         bool holds = true;  // false while a panel it sews is left out
-        // A stitch through layers (Stitch::under): where b is held, from a. It is `under` behind the back of
-        // the cloth at a, by the triangles there, `faces` of throughFaces_ from `firstFace`; negative, b is
-        // held that far in front of it. `front` is the way the cloth at a faces, shorter the nearer a is to a fold.
+        // A stitch through layers (Stitch::under): b is held behind the back of the cloth at a, `under` cm,
+        // as many layers as that is fabric thicknesses; negative, in front of it. The thread pulls b towards
+        // a, to no nearer than `apart`, the layers between: what keeps it on its side is keepLayersInOrder,
+        // by `front`, the way the cloth at a faces (shorter the nearer a is to a fold), from the triangles at
+        // a, `faces` of throughFaces_ from `firstFace`. A thread pulls only along itself: one that held b at a
+        // place off the cloth would pull the cloth sideways with nothing pulling back, and turn it. Drawn in,
+        // one sewn in from the edge, or one that holds b behind the cloth, lies straight across the cloth.
         double under = 0.0;
-        double lap = 0.0;  // and b is held that far in from the edge at a (Stitch::lap)
+        double apart = 0.0;
+        // Where on the cloth b is sewn to: a, or a place in from the edge at a (Stitch::lap), as shares of the
+        // corners of the triangle it is in.
+        std::array<uint32_t, 3> on{};
+        std::array<double, 3> share{1.0, 0.0, 0.0};
         uint32_t firstFace = 0, faces = 0;
-        Vec3 behind{}, front{};
+        Vec3 front{};
     };
     // Cloth beside a particle that a stitch through layers holds under other cloth: `particle`, a neighbour of
     // the stitch's second particle, stays on that side of `face`, a triangle near its first.
@@ -293,7 +298,7 @@ private:
     void solve(const std::vector<Hinge>& hinges);  // turns each crease's two sides towards its angle
     void solveSeamFolds();  // resists bending across a shut seam where its fold has opened to nothing, as inside a panel
     // Puts what is inside the body or under the floor outside, held back sideways by friction (of cloth not draped, and draped).
-    void restOnBody(const DistanceField* field, double nearing, double standing, const std::array<double, 2>& friction);
+    void restOnBody(const DistanceField* field, double nearing, double standing);
 
     // Cloth against cloth by triangles (Solver::Triangles).
     void findRoom(double touching, double reach);   // how far each particle may go for now, and what could touch
@@ -307,8 +312,9 @@ private:
     void findClosePairs(double fastestNow);
 
     // The seams.
-    double gapOf(const Thread& thread) const;  // how far the second of the two it sews is from where it is held
-    void findBehind();  // where each stitch through layers holds its second particle
+    Vec3 sewnTo(const Thread& thread) const;  // the place on the cloth its second particle is sewn to
+    double gapOf(const Thread& thread) const;  // how much further the second of the two it sews is from there than the layers between
+    void findFront();  // the way the cloth faces at each stitch through layers
     // Puts the cloth beside the stitches through layers back on its side of the cloth it is sewn under or
     // over. Every pair is looked at once a step (`lookAtAll`), then only those that lay over each other.
     void keepLayersInOrder(bool lookAtAll);
@@ -405,6 +411,9 @@ private:
     std::vector<double> touchTouching_;              // and how near it may come
     std::vector<double> room_;                    // how far each particle may go from where it was when room was found
     std::vector<Vec3> roomFrom_;
+    std::vector<Vec3> pushedApart_;               // of each particle: how far cloth pushed it away from cloth in this sub-step
+    std::vector<Vec3> pushedOut_;                 // and how far the body and the floor pushed it out
+    std::vector<double> pressed_;                 // and how far in all, whichever way
 
     // The seams.
     bool seamsClosed_ = false;

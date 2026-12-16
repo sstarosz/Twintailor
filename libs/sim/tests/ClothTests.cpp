@@ -394,9 +394,14 @@ TEST_CASE("a crease turns the cloth towards the front of its panel for a positiv
         for (uint32_t i = 0; i < flat.points.size(); ++i)
             if (flat.points[i].y <= line + 1e-6) cloth.pin(0, i);
         run(cloth, Body{}, 3.0);
-        // Which way the panel's front faces, from its first triangle as it was arranged.
+        // Which way the panel's front faces, from a triangle of the held half as it was arranged: the free
+        // half may be arranged folded already.
         const Placement start = arranged(doc, mesh);
-        const std::array<uint32_t, 3>& t = flat.triangles[0];
+        const auto held = std::ranges::find_if(flat.triangles, [&](const std::array<uint32_t, 3>& corners) {
+            return std::ranges::all_of(corners, [&](uint32_t corner) { return flat.points[corner].y <= line + 1e-6; });
+        });
+        REQUIRE(held != flat.triangles.end());
+        const std::array<uint32_t, 3>& t = *held;
         const Vec3 facing = normalized(cross(start[0][t[1]] - start[0][t[0]], start[0][t[2]] - start[0][t[0]]));
         double front = 0.0, depth = 0.0;
         std::size_t count = 0;
@@ -740,11 +745,12 @@ TEST_CASE("cloth does not pass through cloth")
         for (const Vec3& p : cloth.positions()[panel]) sum += p.y;
         return sum / cloth.positions()[panel].size();
     };
-    std::printf("      two sheets: closest particles %.2f cm apart (%.2f without), upper rests %.2f cm above the lower, fastest %.2f cm/s\n", closest(with),
-                closest(without), meanHeight(with, 1) - meanHeight(with, 0), with.fastest());
+    std::printf("      two sheets: closest particles %.2f cm apart (%.2f without), upper rests %.2f cm above the lower, fastest %.2f cm/s, %zu crossings\n",
+                closest(with), closest(without), meanHeight(with, 1) - meanHeight(with, 0), with.fastest(), crossings(mesh, with.positions()));
     EXPECT((with.sound() && with.fastest() < 2.0), "both sheets come to rest");
-    EXPECT((closest(with) > 1.1), "no particle of one is closer than the cloth's thickness to the other");
-    EXPECT((meanHeight(with, 1) - meanHeight(with, 0) > 0.8), "the upper sheet lies on the lower one");
+    EXPECT((crossings(mesh, with.positions()) == 0), "no cloth of one goes through the other");
+    EXPECT((closest(with) > Fabric{}.thickness), "no particle of one is closer than the cloth's thickness to the other");
+    EXPECT((meanHeight(with, 1) - meanHeight(with, 0) > Fabric{}.thickness), "the upper sheet lies on the lower one");
     EXPECT((closest(without) < 0.5), "switched off, the sheets end up in the same place");
     EXPECT((worstStretch(mesh, with.positions()) < 0.03), "and neither is stretched");
 
@@ -764,10 +770,11 @@ TEST_CASE("cloth does not pass through cloth")
     for (const Stitch& stitch : loop.stitches) sewn[stitch.pointA] = sewn[stitch.pointB] = 1;
     for (std::size_t i = 0; i < now.size(); ++i)
         for (std::size_t j = i + 1; j < now.size(); ++j)
-            if (!sewn[i] && !sewn[j] && std::hypot(pattern[i].x - pattern[j].x, pattern[i].y - pattern[j].y) > 3.0 && length(now[i] - now[j]) < 1.0) ++tooClose;
+            if (!sewn[i] && !sewn[j] && std::hypot(pattern[i].x - pattern[j].x, pattern[i].y - pattern[j].y) > 3.0 && length(now[i] - now[j]) < Fabric{}.thickness) ++tooClose;
     double widest = 0.0;
     for (const Stitch& stitch : loop.stitches) widest = std::max(widest, length(now[stitch.pointA] - now[stitch.pointB]));
-    std::printf("      folded loop: widest stitch %.2f cm, %g pairs of far-apart particles closer than 1 cm\n", widest, tooClose);
+    std::printf("      folded loop: widest stitch %.2f cm, %g pairs of far-apart particles closer than the cloth is thick, %zu crossings\n", widest, tooClose,
+                crossings(loop, folded.positions()));
     EXPECT((folded.sound() && widest < 0.1), "its seam closes");
     EXPECT((tooClose == 0), "and its two layers stay apart");
 }
@@ -788,17 +795,20 @@ TEST_CASE("layers of cloth that touch rest further apart in a thicker fabric, by
         const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = 2_cm});
         Cloth cloth(mesh, arranged(doc, mesh));
         run(cloth, Body{}, 3.0);
-        double above = 0.0;
-        for (const Vec3& a : cloth.positions()[1]) {
-            double nearest = 1e9;
-            for (const Vec3& b : cloth.positions()[0]) nearest = std::min(nearest, length(a - b));
-            above += nearest;
-        }
+        // The height most of a sheet lies at, its middle one: part of the upper sheet may hang over the lower one's
+        // edge. The particles of the two lie beside each other, not over each other, so their distance would
+        // say more of the mesh than of the fabric.
+        const auto height = [&](std::size_t panel) {
+            std::vector<double> heights;
+            for (const Vec3& p : cloth.positions()[panel]) heights.push_back(p.y);
+            std::ranges::sort(heights);
+            return heights[heights.size() / 2];
+        };
         struct Rested {
             double apart;
             bool still;
         };
-        return Rested{above / static_cast<double>(cloth.positions()[1].size()), cloth.sound() && cloth.fastest() < 2.0};
+        return Rested{height(1) - height(0), cloth.sound() && cloth.fastest() < 2.0};
     };
     const auto thin = settle(0.02), thick = settle(0.8);
     std::printf("      upper sheet on the lower: %.2f cm from it in a fabric of 0.2 mm, %.2f cm in one of 8 mm\n", thin.apart, thick.apart);
@@ -925,7 +935,7 @@ TEST_CASE("a cloth draped by particles carries on by triangles from where it is"
     const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = 2_cm});
     Cloth cloth(mesh, arranged(doc, mesh));
     for (uint32_t point : mesh.panels[0].along(rect.top())->points) cloth.pin(0, point);
-    run(cloth, Body{}, 6.0);
+    run(cloth, Body{}, 6.0, Solver::Particles);
     const Placement draped = cloth.positions();
     const double time = cloth.time();
     run(cloth, Body{}, 2.0, Solver::Triangles);
@@ -1529,8 +1539,24 @@ TEST_CASE("a hand pulling a pleat's fold sideways by 2 cm parts it from the clot
         return best;
     };
     const uint32_t fold = nearestTo({lines.fold[0].x, 15.0});
-    const uint32_t inner = nearestTo({lines.inner[0].x, flat.points[fold].y}), laidOn = nearestTo({lines.laidOn[0].x, flat.points[fold].y});
-    const auto open = [&] { return length(cloth.positions()[stripAt][fold] - cloth.positions()[stripAt][laidOn]); };
+    const uint32_t inner = nearestTo({lines.inner[0].x, flat.points[fold].y});
+    // The line the fold is laid on, at the fold's height: a place of the cloth, where the triangle round it is now. The
+    // particle nearest it may lie a centimetre off the line, and that is more than is measured here.
+    const Vec2 laidOn{lines.laidOn[0].x, flat.points[fold].y};
+    const auto around = std::ranges::find_if(flat.triangles, [&](const std::array<uint32_t, 3>& t) {
+        const Vec2 a = flat.points[t[0]], b = flat.points[t[1]], c = flat.points[t[2]];
+        return cross(b - a, laidOn - a) >= 0.0 && cross(c - b, laidOn - b) >= 0.0 && cross(a - c, laidOn - c) >= 0.0;
+    });
+    REQUIRE(around != flat.triangles.end());
+    const auto laidOnNow = [&] {
+        const std::array<uint32_t, 3>& t = *around;
+        const Vec2 a = flat.points[t[0]], b = flat.points[t[1]], c = flat.points[t[2]];
+        const double whole = cross(b - a, c - a), u = cross(c - b, laidOn - b) / whole, v = cross(a - c, laidOn - c) / whole;
+        const Placement& now = cloth.positions();
+        return now[stripAt][t[0]] * u + now[stripAt][t[1]] * v + now[stripAt][t[2]] * (1.0 - u - v);
+    };
+    // Sideways, the way the hand pulls: across the cloth the fold lies layers away from the line whatever the hand does.
+    const auto open = [&] { return std::abs(cloth.positions()[stripAt][fold].x - laidOnNow().x); };
     const double hanging = open();
     // Towards the inner fold, back over its pleat: the other way the strip, which hangs free, follows the hand whole.
     const Vec3 from = cloth.positions()[stripAt][fold];
@@ -1675,7 +1701,7 @@ TEST_CASE("a strip whose pleats have a hip line, sewn to a band held still, hang
     EXPECT((crossings(mesh, cloth.positions()) == 0), "with no cloth through cloth: the layers the stitches hold lie in their order");
 }
 
-TEST_CASE("a seam sewn through the layers of a pleat holds each layer behind the back of the cloth that shows, a thickness apart, and no cloth passes through cloth there")
+TEST_CASE("a seam sewn through the layers of a pleat holds each layer behind the back of the cloth that shows, as far apart as cloth keeps from cloth, and no cloth passes through cloth there")
 {
     // 24 cm at the band with four pleats 3 cm deep, free under the band, of cloth 3 mm thick.
     Document doc;
@@ -1722,12 +1748,13 @@ TEST_CASE("a seam sewn through the layers of a pleat holds each layer behind the
         if (length(faces) < 0.8 * around) continue;
         ++through;
         const double out = dot(hangs[stitch.pointB] - hangs[stitch.pointA], faces) / length(faces);
-        behind += std::abs(out + stitch.under) < 0.1 ? 1 : 0;
+        // Layers 3 mm thick lie as far apart as cloth keeps from cloth: a millimetre more than they are thick.
+        behind += std::abs(out + stitch.under * 0.4 / 0.3) < 0.1 ? 1 : 0;
     }
     std::printf("      %zu of %zu layers lie behind the cloth that shows, as far as they are sewn; the cloth still moves %.2f cm/s; %zu triangles pass through each other\n", behind, through, cloth.fastest(),
                 crossings(mesh, cloth.positions()));
     EXPECT(cloth.openSeams().empty(), "the seam is closed, through the layers too");
-    EXPECT((through >= 8 && behind == through), "each layer is behind the back of the cloth that shows: one 3 mm, the next 6 mm");
+    EXPECT((through >= 8 && behind == through), "each layer is behind the back of the cloth that shows: one 4 mm, the next 8 mm");
     EXPECT((cloth.fastest() < 5.0), "and it hangs still");
     EXPECT((crossings(mesh, cloth.positions()) == 0), "with no cloth through cloth: beside the seam too the layers lie in their order");
 }
