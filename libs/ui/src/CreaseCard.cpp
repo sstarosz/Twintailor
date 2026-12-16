@@ -158,6 +158,7 @@ void CreaseCard::dismiss() {
 }
 
 void CreaseCard::showProblem(const QString& problem) {
+    refuseWhatIsPulled(*this, problem);
     problem_->setText(problem);
     problem_->setVisible(!problem.isEmpty());
     apply_->setEnabled(problem.isEmpty());
