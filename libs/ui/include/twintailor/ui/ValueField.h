@@ -10,7 +10,9 @@
 // formula offers "Formula to number": the number the formula has now is typed.
 // What is typed is reported as text: whoever owns the document reads it
 // (parseValue) and says if it was not taken. A drag is reported as numbers,
-// in the field's unit, from its beginning to its end.
+// in the field's unit, from its beginning to its end. As in Maya, once the number
+// moves the pointer is hidden and held still, so a drag has no screen's edge; on
+// release it shows again where it was pressed.
 //
 //   auto* width = new ValueField(Unit::Length);
 //   width->show(rect.width, doc, shapes);
@@ -42,7 +44,8 @@ public:
 
     // Shows a value; leaves the text alone while the user is typing in it.
     void show(const Expr& value, const Document& doc, const Result& shapes);
-    // Marks what was typed as not taken, with why in words.
+    // Marks what was typed as not taken, with why in words. While the number is pulled, the pull stops at
+    // the last value that was taken: pulled further it stays there, pulled back it moves at once.
     void refuse(const QString& why);
     bool refused() const;  // marked so, and not shown anew or put back since
     Unit unit() const { return unit_; }
@@ -50,9 +53,10 @@ public:
     void setDragStep(double perPixel) { dragStep_ = perPixel; }
     // The values the number takes (Fields.h): a drag stops at them. Every number, until it is set.
     void setLimits(const Limits& limits) { limits_ = limits; }
-    // A field that is open for typing from the start (the length bar) is dragged as well: a press and
-    // a pull sideways changes the number in it (a click places the cursor, as in any field), taking
-    // the number that is typed in it now, if it is a plain number in the field's unit.
+    // A field that is open for typing from the start (a card's) is dragged as well: a press and a pull
+    // sideways changes the number in it, with no text cursor, taking the number that is typed in it now,
+    // if it is a plain number in the field's unit. A click without a pull is for typing: from another
+    // field it selects the number, in the field being typed in it places the cursor.
     void setDragWhileTyping(bool on) { dragWhileTyping_ = on; }
     // Selects the number without its unit, so that what is typed next takes its place and the unit stays;
     // all of the text when it is not a plain number in the field's unit. A click into the field, Tab and a
@@ -80,6 +84,7 @@ protected:
     void focusOutEvent(QFocusEvent* event) override;
 
 private:
+    friend void refuseWhatIsPulled(QWidget& card, const QString& why);
     double heldToLimits(double value, double grain) const;
     void showCursor();
     std::optional<double> typedNumber() const;
@@ -94,14 +99,24 @@ private:
     Limits limits_ = Limits::any();
     bool dragWhileTyping_ = false;
     struct Drag {
-        double pressedX;
+        double lastX;    // where the pointer was at the last move, in the field
         double start;    // the number when the button went down
         double step;     // change per pixel
         bool moving = false;
-        double value = 0.0;  // the last value reported
+        double value = 0.0;   // the last value reported
+        double pulled = 0.0;  // pixels, right is more: the whole way the mouse went
+        std::optional<QPoint> heldAt{};  // on the screen, where the hidden pointer is held while the number moves
+        Qt::CursorShape shownBefore = Qt::ArrowCursor;  // the pointer over the field before it was hidden
+        QPointF pressedAt{};     // in the field, where a click places the text cursor
+        double taken = start;    // the last value reported and not refused
+        bool refusedNow = false;  // the value just reported was refused
     };
     std::optional<Drag> drag_;
     bool clickedIn_ = false;  // pressed while another widget had the focus
 };
+
+// A card's problem, while one of its numbers is pulled, is a refusal of that number: the pull stops at the
+// last value taken. With no number pulled it does nothing.
+void refuseWhatIsPulled(QWidget& card, const QString& why);
 
 } // namespace twintailor::ui
