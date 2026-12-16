@@ -899,7 +899,7 @@ TEST_CASE("Point puts a corner on an edge; Curve bends an edge into an arc whose
     EXPECT((lastIs<Bezier>(w.doc(), plain) && w.window.shelf()->tool() == Tool::Select), "Free curve makes an edge a free curve, ready to drag its handles");
 }
 
-TEST_CASE("Line joins two places, on an edge or inside; Cut takes a line, then a click on the piece that stays, which lights up under the pointer; Split makes two panels", "[qt]")
+TEST_CASE("Line joins two places, on an edge or inside; Cut takes a line, then a click on the piece that stays, which lights up under the pointer and keeps its place; Split makes two panels", "[qt]")
 {
     Table w;
     TableView* table = w.table();
@@ -932,6 +932,11 @@ TEST_CASE("Line joins two places, on an edge or inside; Cut takes a line, then a
            "with the pointer right of the line, the piece under it, which stays, lights up, and the cloth left of it, which would go, is dimmed");
     click(table, inTheRest);
     EXPECT((lastIs<Cut>(w.doc(), plain) && std::abs(w.width(plain) - 20.0) < 0.1), "a click on the piece that stays cuts the left third away");
+    {
+        const Vec2 now = w.corner(plain, 1, 1), was = topRight;
+        INFO("the top right corner was at " << was.x << ", " << was.y << " and is at " << now.x << ", " << now.y);
+        EXPECT((std::abs(now.x - was.x) < 0.01 && std::abs(now.y - was.y) < 0.01), "the piece that stays keeps its place on the table");
+    }
     w.window.shelf()->undo()->trigger();
 
     choose(w, Tool::Cut);
@@ -956,6 +961,9 @@ TEST_CASE("Line joins two places, on an edge or inside; Cut takes a line, then a
     click(table, table->toScreen(between(between(bottomLeft, bottomRight, 1.0 / 3.0), between(topLeft, topRight, 1.0 / 3.0), 0.5)));
     EXPECT((w.doc().panels().size() == 3), "a click on the line splits the panel in two");
     EXPECT((std::abs(w.width(plain) + w.width(w.doc().panels().back()) - 30.0) < 0.1), "the two parts make the whole");
+    const Vec2 kept = w.corner(plain, -1, 1), part = w.corner(w.doc().panels().back(), 1, 1);
+    EXPECT((std::abs(kept.x - topLeft.x) < 0.01 && std::abs(kept.y - topLeft.y) < 0.01 && std::abs(part.x - topRight.x) < 0.01 && std::abs(part.y - topRight.y) < 0.01),
+           "both parts lie where they were cut");
 }
 
 // #304
