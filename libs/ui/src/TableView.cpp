@@ -2701,8 +2701,8 @@ void TableView::paintEvent(QPaintEvent*) {
                 continue;
             }
             // A crease in its own colour, as a pattern is marked: dashes for a fold towards the front, dashes and dots
-            // for one towards the back, its angle by it with its sign. Off the line's ends and its middle, where the
-            // edges and the line have their lengths. One that opens has its angle by the end where it turns as its
+            // for one towards the back, its angle by it with its sign, three quarters of the way up. Off the line's
+            // ends and its middle, where the edges and the line have their lengths. One that opens has its angle by the end where it turns as its
             // card says, and by the other end the sum, "180° − 20° = 160°", so that the angle there is read.
             p.setPen(QPen(theme::crease, 1.8, internal.fold->angle > 0.0 ? Qt::DashLine : Qt::DashDotLine));
             p.drawPolyline(shape);
@@ -2710,7 +2710,8 @@ void TableView::paintEvent(QPaintEvent*) {
             const auto words = [&](double share, const std::string& text) { angles.emplace_back(placeAlong(shape, share).at, QString::fromStdString(text)); };
             const double angle = internal.fold->angle;
             if (internal.fold->opens == 0.0) {
-                words(0.35, formatValue(angle, Unit::Angle));
+                // Three quarters of the way up the screen: high on the line, but clear of its upper end.
+                words(shape.front().y() >= shape.back().y() ? 0.75 : 0.25, formatValue(angle, Unit::Angle));
                 continue;
             }
             const double atStart = foldAngleAt(internal, internal.start), atEnd = foldAngleAt(internal, internal.end);

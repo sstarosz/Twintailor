@@ -1029,19 +1029,19 @@ TEST_CASE("the Crease tool folds the cloth along a line with a click, and along 
     EXPECT((std::abs(fold()->angle - 180.0) < 1e-9), "a click on the line folds the cloth along it, flat towards the front");
     EXPECT((w.window.shelf()->tool() == Tool::Crease), "the tool stays, for the next line");
     {
-        // Crease-coloured pixels right of the line, in a band across it: its angle is written there or not.
+        // Crease-coloured pixels right of the line, from `above` to `below` pixels round a place on it: its angle is written there or not.
         const QImage picture = table->grab().toImage();
         const double ratio = picture.devicePixelRatio();
-        const auto written = [&](Vec2 place) {
+        const auto written = [&](Vec2 place, double above, double below) {
             const QPointF on = table->toScreen(place);
             int drawn = 0;
-            for (double y = on.y() - 24.0; y <= on.y() + 24.0; y += 1.0)
+            for (double y = on.y() - above; y <= on.y() + below; y += 1.0)
                 for (double x = on.x() + 4.0; x <= on.x() + 45.0; x += 1.0) drawn += picture.pixelColor((QPointF(x, y) * ratio).toPoint()) == theme::crease ? 1 : 0;
             return drawn;
         };
         const Vec2 bottom = between(bottomLeft, bottomRight, 0.5), top = between(topLeft, topRight, 0.5);
-        EXPECT((written(between(bottom, top, 0.35)) > 0 && written(top) == 0 && written(bottom) == 0),
-               "its angle is written by the line, off its ends, where the edges have their lengths");
+        EXPECT((written(between(bottom, top, 0.75), 24.0, 0.0) > 0 && written(top, 24.0, -1.0) == 0 && written(bottom, 24.0, 24.0) == 0 && written(middle, 4.0, 4.0) == 0),
+               "its angle is written by the line three quarters of the way up, inside the panel, off its ends, where the edges have their lengths");
     }
 
     click(table, table->toScreen(middle));
