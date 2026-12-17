@@ -494,6 +494,7 @@ void AttributeEditor::rebuildLayers(const Document& doc, const Result& shapes) {
         page_->setUpdatesEnabled(false);
         shownLayers_ = signature;
         rows_.clear();
+        if (hoveredLayer_ && !std::ranges::contains(order, *hoveredLayer_)) hoverLayer(std::nullopt);  // its card goes
         made_ = made;
         onTop_.clear();
         for (const OpId op : order)
@@ -537,6 +538,7 @@ void AttributeEditor::rebuildLayers(const Document& doc, const Result& shapes) {
             // Every layer is a card: a little lighter when it shows its fields.
             auto* box = new QFrame(layerPage_);
             box->setObjectName(QString("layer%1").arg(op.value));
+            box->installEventFilter(this);  // pointed at, the table lights what the layer does
             box->setStyleSheet(cardStyle("#" + box->objectName(), showsFields, viewed_ && *viewed_ == op));
             auto* boxColumn = new QVBoxLayout(box);
             boxColumn->setContentsMargins(0, 0, 0, showsFields ? 8 : 0);
@@ -1109,6 +1111,12 @@ void AttributeEditor::removeSeam(SeamId seam) { emit seamRemoved(seam); }
 
 void AttributeEditor::switchSeam(SeamId seam, bool on) { emit seamSwitched(seam, on); }
 
+void AttributeEditor::hoverLayer(std::optional<OpId> layer) {
+    if (layer == hoveredLayer_) return;
+    hoveredLayer_ = layer;
+    emit layerHovered(layer);
+}
+
 void AttributeEditor::hover(std::optional<SeamId> seam) {
     if (seam == hovered_) return;
     hovered_ = seam;
@@ -1184,6 +1192,11 @@ void AttributeEditor::endDrag(bool drop) {
 }
 
 bool AttributeEditor::eventFilter(QObject* watched, QEvent* event) {
+    if (const LayerRow* row = findBy(rows_, watched, &LayerRow::card)) {
+        if (event->type() == QEvent::Enter) hoverLayer(row->layer);
+        if (event->type() == QEvent::Leave && hoveredLayer_ == row->layer) hoverLayer(std::nullopt);
+        return false;
+    }
     for (std::size_t i = 0; i < seamCards_.size() && i < seams_.size(); ++i) {
         const SeamCard& seam = seamCards_[i];
         if (seam.card == watched) {

@@ -162,11 +162,13 @@ signals:
     void seamDragged(const twintailor::session::FoldSeam& fold, twintailor::session::DragPhase phase);  // one of the three pulled
     // The pointer is on a seam's card, or (empty) has left it.
     void seamHovered(std::optional<twintailor::SeamId> seam);
+    // The pointer is on a layer's card, or (empty) has left it: the table lights what the layer does.
+    void layerHovered(std::optional<twintailor::OpId> layer);
     // An operation chosen from the "+ Add operation" list.
     void operationOffered(twintailor::PanelId panel, twintailor::session::Offer offer);
 
 protected:
-    bool eventFilter(QObject* watched, QEvent* event) override;  // dragging a layer by its name, pointing at a seam's card
+    bool eventFilter(QObject* watched, QEvent* event) override;  // dragging a layer by its name, pointing at a seam's or a layer's card
 
 private:
     void rebuildLayers(const Document& doc, const Result& shapes);
@@ -174,6 +176,8 @@ private:
     void rebuildSeams(const Document& doc, const Result& shapes, std::optional<PanelId> own, const std::vector<SeamId>& selected = {});
     void hover(std::optional<SeamId> seam);  // reported when it changes
     std::optional<SeamId> hovered_;
+    void hoverLayer(std::optional<OpId> layer);  // reported when it changes
+    std::optional<OpId> hoveredLayer_;
     // Where a layer dragged with its middle at height `y` (in the layers' coordinates) would go:
     // its place among the operations, and the layer it would sit just above.
     struct Drop {

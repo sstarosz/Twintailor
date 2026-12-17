@@ -437,6 +437,10 @@ length. With no edge selected, Measure is the tape for the body (above).
   beside the field typed in, or by the pointer on the table, as well as in the
   help line. The words stay until the next thing is said; a click on them puts
   them away.
+- **What a layer does**: with the pointer on a layer's card in the Attribute
+  Editor, the table lights what it does: the corner an Adjust point moves, the
+  edge a Curve bends, the line a Line draws, a mirror's other half. A layer
+  that names nothing, as Scale, lights its whole panel.
 - **A layer's problem**: a step that cannot be done, as one whose edge an
   earlier step took away, has a red name and a warning sign. Pointing at it
   says why.

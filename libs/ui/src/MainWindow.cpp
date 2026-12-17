@@ -512,6 +512,7 @@ void MainWindow::refresh() {
     attributes_->show(doc, shapes, selected, viewUntil_, seams, settings);
     table_->show(doc, viewUntil_ ? past_ : shapes, selected, drafting_.selection.corners, drafting_.tool, drafting_.selection.others, seams, drafting_.mode(),
                  drafting_.selection.edges, drafting_.selection.lines, session_.inactivePanels());
+    lightPointedLayer();
     showSpace();
     // A layer's reference being chosen: offer what that layer could use.
     if (picking_ && (!doc.contains(picking_->operation))) picking_.reset();
@@ -705,6 +706,15 @@ void MainWindow::noteProblem(const QString& why, const QWidget& over, QPoint at)
     problemNote_->move(place);
     problemNote_->raise();
     problemNote_->show();
+}
+
+void MainWindow::lightPointedLayer() {
+    const Document& doc = session_.document();
+    if (!layerPointed_ || !doc.contains(*layerPointed_)) {
+        table_->lightLayer({});
+        return;
+    }
+    table_->lightLayer(session::litBy(doc, viewUntil_ ? past_ : session_.editor().shapes(), *layerPointed_));
 }
 
 void MainWindow::say(const QString& words, bool problem) {
@@ -1004,6 +1014,10 @@ void MainWindow::connectParts() {
     showAllSteps_->setEnabled(false);
     connect(showAllSteps_, &QShortcut::activated, attributes_, &AttributeEditor::showAllSteps);
     connect(attributes_, &AttributeEditor::seamHovered, table_, &TableView::lightSeam);
+    connect(attributes_, &AttributeEditor::layerHovered, this, [this](std::optional<OpId> layer) {
+        layerPointed_ = layer;
+        lightPointedLayer();
+    });
     // The seam's second side walked from its other end.
     connect(attributes_, &AttributeEditor::seamTurned, this, [this](SeamId seam) {
         if (!session_.document().contains(seam)) return;
