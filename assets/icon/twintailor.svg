@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1254" height="1254" viewBox="0 0 1254 1254" role="img" aria-labelledby="title">
+  <title id="title">Twintailor hummingbird</title>
+  <defs>
+    <linearGradient id="tail-shade" gradientUnits="userSpaceOnUse" x1="0" y1="700" x2="0" y2="1120">
+      <stop stop-color="#008397"/>
+      <stop offset=".55" stop-color="#00a5bd"/>
+      <stop offset="1" stop-color="#00bfd4"/>
+    </linearGradient>
+  </defs>
+
+  <g id="body">
+    <path fill="#00c1d6" d="M715 311 789 267 864 290 873 331 818 392 799 548
+      C775 587 745 626 712 665
+      C570 835 509 1005 496 1175
+      C486.5 1083 477 992 469.5 900
+      C464.7 837 468.4 773 492 710
+      C522 637 578 563 631 490
+      L648 418Z"/>
+    <path id="tail-fold" fill="url(#tail-shade)" d="M799 548
+      C722 600 638 656 573 708
+      C470 864 496 1019 496 1175
+      C509 1005 570 835 712 665
+      C745 626 775 587 799 548Z"/>
+    <path id="pink-accent" fill="#fb2e7c" d="M799 548
+      C741 592 691 637 649 681
+      C534 846 492.6 1010 496 1175
+      C509 1005 570 835 712 665
+      C745 626 775 587 799 548Z"/>
+    <path id="beak" fill="#00bbd0" d="M862 291 1095 210 873 331 863 317Z"/>
+    <path id="crown" fill="#50d5e5" d="M715 311 789 267 864 290 873 331
+      C849 320 790 317 715 311Z"/>
+  </g>
+
+  <g id="wings">
+    <path id="lower-wing" fill="#017c90" d="M230 530 321 512 303 493 429 452 692 454 337 668Z"/>
+    <path id="crease" fill="#013f48" d="M304 495 692 454 332 525Z"/>
+    <path id="back-fold" fill="#01798e" d="M180 341 326 302 356 383 219 366Z"/>
+    <path id="upper-wing-and-breast" fill="#51d4e5" d="M248 81 646 419 715 311 799 548 691 455 541 444 351 385 351 379Z"/>
+    <path id="middle-wing" fill="#01b0ca" d="M180 341 691 455 307 497Z"/>
+  </g>
+</svg>

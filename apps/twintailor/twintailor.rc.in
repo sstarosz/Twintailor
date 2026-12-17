@@ -1,0 +1,32 @@
+// What Windows shows for twintailor.exe: its icon (also the window's, which Qt takes from IDI_ICON1) and, in the
+// file's properties, its name and version. CMake fills in the version from CMakeLists.txt.
+#include <winver.h>
+
+IDI_ICON1 ICON "@PROJECT_SOURCE_DIR@/assets/icon/twintailor.ico"
+
+VS_VERSION_INFO VERSIONINFO
+FILEVERSION @PROJECT_VERSION_MAJOR@,@PROJECT_VERSION_MINOR@,@PROJECT_VERSION_PATCH@,0
+PRODUCTVERSION @PROJECT_VERSION_MAJOR@,@PROJECT_VERSION_MINOR@,@PROJECT_VERSION_PATCH@,0
+FILEFLAGSMASK VS_FFI_FILEFLAGSMASK
+FILEFLAGS 0
+FILEOS VOS_NT_WINDOWS32
+FILETYPE VFT_APP
+FILESUBTYPE VFT2_UNKNOWN
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "040904B0"
+        BEGIN
+            VALUE "FileDescription", "Twintailor"
+            VALUE "FileVersion", "@PROJECT_VERSION@"
+            VALUE "InternalName", "twintailor"
+            VALUE "OriginalFilename", "twintailor.exe"
+            VALUE "ProductName", "Twintailor"
+            VALUE "ProductVersion", "@PROJECT_VERSION@"
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x409, 1200
+    END
+END

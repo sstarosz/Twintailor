@@ -306,19 +306,9 @@ std::expected<CurveEdge::Done, std::string> CurveEdge::apply(Document& doc, cons
     if (curveOf(doc, panel, drawn)) return std::unexpected("this edge is a free curve already: shape it with its handles");
     const Pattern& shape = before[panel];
     if (!shape.contains(drawn)) return std::unexpected("there is no such edge");
-    // Handles a third of the way along the edge: it starts out straight.
-    const Edge& straight = shape.edge(drawn);
-    const Vec2 start = shape.vertices[straight.start].position, end = shape.vertices[straight.end].position;
-    const auto tenth = [](double v) { return std::round(v * 10.0) / 10.0; };
-    Vec2 first{tenth((end.x - start.x) / 3.0), tenth((end.y - start.y) / 3.0)};
-    Vec2 second{-first.x, -first.y};
-    if (straight.arc) {
-        // An arc becomes a free curve that follows it, so bending it starts from what is drawn.
-        const std::optional<CubicCurve> follow = cubicFromArc(shape, straight);
-        if (!follow) return std::unexpected("a whole circle has no ends to bend between. Make it a slice, or cut it first.");
-        first = {tenth(follow->control1.x - start.x), tenth(follow->control1.y - start.y)};
-        second = {tenth(follow->control2.x - end.x), tenth(follow->control2.y - end.y)};
-    }
+    const auto handles = startingHandles(shape, shape.edge(drawn));
+    if (!handles) return std::unexpected(handles.error());
+    const auto [first, second] = *handles;
     return Done{doc.add(panel, Bezier{.edge = drawn, .startHandle = {Expr(first.x), Expr(first.y)}, .endHandle = {Expr(second.x), Expr(second.y)}})};
 }
 

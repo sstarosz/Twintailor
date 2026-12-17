@@ -1,10 +1,12 @@
 #include "Drags.h"
 
 #include <algorithm>
+#include <cmath>
 #include <iterator>
 #include <utility>
 
 #include "twintailor/core/Document.h"
+#include "twintailor/core/Drawing.h"
 #include "twintailor/core/Evaluate.h"
 #include "twintailor/session/CornerCommands.h"
 #include "twintailor/session/Locks.h"
@@ -61,6 +63,19 @@ std::optional<OpRef<Curve>> arcOf(const Document& doc, PanelId panel, const Edge
         if (const Bezier* bezier = std::get_if<Bezier>(&doc.get(op)); bezier && bezier->edge == edge) found.reset();  // the last one wins
     }
     return found;
+}
+
+std::expected<std::pair<Vec2, Vec2>, std::string> startingHandles(const Pattern& shape, const Edge& edge) {
+    const Vec2 start = shape.vertices[edge.start].position, end = shape.vertices[edge.end].position;
+    const auto tenth = [](double v) { return std::round(v * 10.0) / 10.0; };
+    if (edge.arc) {
+        const std::optional<CubicCurve> follow = cubicFromArc(shape, edge);
+        if (!follow) return std::unexpected("a whole circle has no ends to bend between. Make it a slice, or cut it first.");
+        return std::pair{Vec2{tenth(follow->control1.x - start.x), tenth(follow->control1.y - start.y)},
+                         Vec2{tenth(follow->control2.x - end.x), tenth(follow->control2.y - end.y)}};
+    }
+    const Vec2 first{tenth((end.x - start.x) / 3.0), tenth((end.y - start.y) / 3.0)};
+    return std::pair{first, Vec2{-first.x, -first.y}};
 }
 
 } // namespace twintailor::session

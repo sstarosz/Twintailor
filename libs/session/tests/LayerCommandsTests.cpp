@@ -1,6 +1,7 @@
 // Unit tests of LayerCommands.cpp: what adding, removing, switching and moving
 // layers, their choices and baking do to the work.
 
+#include <cmath>
 #include <string>
 
 #include <catch2/catch_test_macros.hpp>
@@ -203,4 +204,23 @@ TEST_CASE("the first edge chosen for a Set length from the list gives it that ed
     EXPECT((editor.shapes().ok() && length() == 40.0 && width(editor, start.panel) == before), "choosing the edge leaves the outline as it was");
     REQUIRE(editor.run(SetReference{added->operation, *added->toChoose, Reference(start.rect.top())}));
     EXPECT((length() == 40.0), "another edge chosen later keeps the length the layer has");
+}
+
+// #337
+TEST_CASE("the first edge chosen for a free curve from the list gives it handles where they can be seen, as the Curve tool does")
+{
+    Layered start;
+    Editor editor(start.doc);
+    const auto added = editor.run(AddLayer{start.panel, Offer::FreeCurve});
+    REQUIRE((added.has_value() && added->toChoose.has_value()));
+    REQUIRE(editor.run(SetReference{added->operation, *added->toChoose, Reference(start.rect.bottom())}));
+    const auto curve = [&] { return std::get<Bezier>(editor.document().get(added->operation)); };
+    const auto x = [](const Offset& handle) { return asNumber(handle.x).value_or(0.0); };
+    const auto y = [](const Offset& handle) { return asNumber(handle.y).value_or(0.0); };
+    const double third = width(editor, start.panel) / 3.0;
+    EXPECT((std::abs(x(curve().startHandle) - third) < 0.05 && y(curve().startHandle) == 0.0 && std::abs(x(curve().endHandle) + third) < 0.05),
+           "its handles start a third of the way along the edge, away from its corners");
+    EXPECT((editor.shapes().ok() && std::abs(width(editor, start.panel) - 3.0 * third) < 1e-9), "and the edge stays straight");
+    REQUIRE(editor.run(SetReference{added->operation, *added->toChoose, Reference(start.rect.left())}));
+    EXPECT((std::abs(x(curve().startHandle) - third) < 0.05), "another edge chosen later keeps the handles the curve has");
 }

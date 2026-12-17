@@ -93,5 +93,12 @@ if(NOT output MATCHES "Twintailor ${pattern} \\(([0-9a-f]+|unknown)\\)")
     message(FATAL_ERROR "The installed program says '${output}', not version ${VERSION}.")
 endif()
 
+# Windows shows the same version in the file's properties.
+execute_process(COMMAND powershell -NoProfile -Command "(Get-Item '${FOLDER}/twintailor.exe').VersionInfo.ProductVersion"
+                OUTPUT_VARIABLE properties OUTPUT_STRIP_TRAILING_WHITESPACE)
+if(NOT properties STREQUAL VERSION)
+    message(FATAL_ERROR "The installed program's file properties say version '${properties}', not ${VERSION}.")
+endif()
+
 list(LENGTH shipped count)
 message(STATUS "The package is complete: ${count} files, ${output}")

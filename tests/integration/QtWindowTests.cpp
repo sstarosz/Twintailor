@@ -1257,6 +1257,39 @@ TEST_CASE("the Curve tool bends a line, its handle is dragged, and Cut along it 
     EXPECT((shape().contains(cut.edge()) && shape().edge(cut.edge()).arc.has_value()), "cutting along the curved line leaves a curved edge");
 }
 
+// #337
+TEST_CASE("a corner with a free curve's handle on it is dragged by its corner, and the handle beside it is still taken", "[qt]")
+{
+    Table w;
+    TableView* table = w.table();
+    const PanelId plain = w.panel("plain");
+    w.window.select(plain);
+    const OpRef<Rect> rect(first<Rect>(w.doc(), plain));
+    const auto shape = [&]() -> const Pattern& { return w.window.session().editor().shapes()[plain]; };
+    const auto onTable = [&](Vec2 inPanel) { return table->toScreen(inPanel + w.doc().get(plain).at); };
+    const Vec2 topLeft = w.corner(plain, -1, 1), topRight = w.corner(plain, 1, 1);
+
+    choose(w, Tool::FreeCurve);
+    click(table, table->toScreen(between(topLeft, topRight, 0.5)));
+    REQUIRE(shape().edge(rect.top()).cubic.has_value());
+    // The top runs from right to left: its first handle belongs to the top right corner. It is pulled to 6 pixels
+    // from it, within reach of a press on the corner.
+    const auto firstHandle = [&] { return shape().edge(rect.top()).cubic->control1; };
+    const QPointF corner = table->toScreen(topRight);
+    drag(table, onTable(firstHandle()), corner + QPointF(-6, 0));
+    REQUIRE(std::abs(onTable(firstHandle()).x() - (corner.x() - 6)) < 1.0);
+
+    drag(table, corner, by(corner, table, 4, 0));
+    EXPECT_NEAR((w.corner(plain, 1, 1).x), (topRight.x + 4.0), "a press on the corner drags the corner, not the handle beside it");
+    w.window.shelf()->undo()->trigger();
+    REQUIRE(std::abs(w.corner(plain, 1, 1).x - topRight.x) < 1e-6);
+
+    const QPointF handle = onTable(firstHandle());
+    drag(table, handle + QPointF(-1, 0), handle + QPointF(-1, 0) + QPointF(0, -20));
+    EXPECT((std::abs(w.corner(plain, 1, 1).x - topRight.x) < 1e-6 && onTable(firstHandle()).y() < handle.y() - 15),
+           "a press nearer to the handle than to the corner takes the handle");
+}
+
 TEST_CASE("after a split the handle of the line, which is now the edge, follows the pointer and stays where it is put", "[qt]")
 {
     Table w;

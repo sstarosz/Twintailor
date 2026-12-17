@@ -613,19 +613,30 @@ std::optional<TableView::Grab> TableView::grabAt(QPointF screen, std::string& lo
         if (const std::optional<session::TableHandle> handle = session::handleAt(*shown, toTable(screen)))
             return Grab{Grab::Kind::Gizmo, d->panel, {}, {}, false, d->place, *handle};
     if (grouped()) return std::nullopt;  // no corners or handles to take hold of: the panels go together
+    // A free curve's handle is taken only when it is nearer than every corner: a handle on or next to its corner
+    // leaves the corner to be dragged.
+    double nearestCorner = reach;
+    for (const Vertex& vertex : d->pattern.vertices)
+        if (!vertex.seam) nearestCorner = std::min(nearestCorner, distance(screen, toScreen(vertex.position)));
+    std::optional<std::pair<std::size_t, bool>> handle;
+    double nearestHandle = nearestCorner;
     for (std::size_t i = 0; i < d->pattern.edges.size(); ++i) {
         const Edge& edge = d->pattern.edges[i];
         if (!edge.cubic) continue;
-        for (const bool end : {false, true}) {
-            const Vec2 at = end ? edge.cubic->control2 : edge.cubic->control1;
-            if (distance(screen, toScreen(at)) >= reach) continue;
-            const std::string& why = end ? d->handleLocks[i].second : d->handleLocks[i].first;
-            if (!why.empty()) {
-                locked = why;
-                return std::nullopt;
-            }
-            return Grab{Grab::Kind::Handle, d->panel, {}, edge.name, end, at, session::TableHandle::Middle};
+        for (const bool end : {false, true})
+            if (const double off = distance(screen, toScreen(end ? edge.cubic->control2 : edge.cubic->control1)); off < nearestHandle)
+                nearestHandle = off, handle = std::pair{i, end};
+    }
+    if (handle) {
+        const auto [i, end] = *handle;
+        const Edge& edge = d->pattern.edges[i];
+        const std::string& why = end ? d->handleLocks[i].second : d->handleLocks[i].first;
+        if (!why.empty()) {
+            locked = why;
+            return std::nullopt;
         }
+        const CubicCurve& cubic = *edge.cubic;  // only a free curve's edges have handles to be near
+        return Grab{Grab::Kind::Handle, d->panel, {}, edge.name, end, end ? cubic.control2 : cubic.control1, session::TableHandle::Middle};
     }
     for (std::size_t i = 0; i < d->pattern.vertices.size(); ++i) {
         const Vertex& vertex = d->pattern.vertices[i];
