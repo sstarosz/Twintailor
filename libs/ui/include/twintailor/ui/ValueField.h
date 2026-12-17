@@ -9,10 +9,11 @@
 // field, so the next press drags again. A drag stops at the field's limits,
 // and a count moves in whole numbers; a number typed past them is left to be
 // refused. The menu of a field that shows a
-// formula offers "Use the number only": the number the formula has now is typed;
+// formula offers "Formula to number": the number the formula has now is typed;
 // and "Use a parameter" lists the parameters of the field's unit: one chosen is typed.
-// Over a field that uses a parameter, the help line says what a number typed there
-// changes, and how many fields use the parameter; the tooltip holds the formula whole.
+// The tooltip holds the formula whole, and over a field that is a parameter alone
+// says that a number typed there changes the parameter.
+// A text too long for the field, as a card's long parameter name, is shown whole in its tooltip.
 // What is typed is reported as text: whoever owns the document reads it
 // (parseValue) and says if it was not taken. A drag is reported as numbers,
 // in the field's unit, from its beginning to its end. As in Maya, once the number
@@ -80,6 +81,7 @@ public:
     // As wide as "-000.00" and its unit and note beside it, and no wider, whatever it shows: a card is as wide as its numbers need,
     // and does not change its width while a number is typed.
     QSize sizeHint() const override;
+    bool event(QEvent* event) override;
 
 signals:
     // The user typed something different from what was shown.

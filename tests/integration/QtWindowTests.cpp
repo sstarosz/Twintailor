@@ -32,6 +32,7 @@
 #include <QScrollArea>
 #include <QShortcut>
 #include <QStatusBar>
+#include <QToolTip>
 #include <QTemporaryDir>
 #include <QTest>
 #include <QTimer>
@@ -3544,7 +3545,7 @@ TEST_CASE("a layer's number pulled past its limit reads the limit, with no probl
     EXPECT((!hold->refused() && !w.window.helpLine().contains("Not changed")), "and nothing is said to be wrong");
 }
 
-TEST_CASE("Use the number only takes a formula out of a field, and Ctrl+Z gives it back (#343)", "[qt]")
+TEST_CASE("Formula to number takes a formula out of a field, and Ctrl+Z gives it back (#343)", "[qt]")
 {
     Window w;
     Document doc;
@@ -3577,7 +3578,27 @@ TEST_CASE("Use the number only takes a formula out of a field, and Ctrl+Z gives 
 }
 
 // #457
-TEST_CASE("a field driven by a parameter holds its name whole in the tooltip, says in the help line what a number typed there changes and how many fields use it, and its menu puts another parameter in", "[qt]")
+TEST_CASE("a card's field too narrow for a long parameter name shows it whole in its tooltip, before the card's own words", "[qt]")
+{
+    application();
+    ValueField field(Unit::Length);
+    field.setToolTip("Type a length.");
+    field.resize(60, 24);
+    field.QWidget::show();
+    field.setText("= shoulder_seam_length / 2");
+    const auto tipOver = [&] {
+        QHelpEvent asked(QEvent::ToolTip, QPoint(10, 5), field.mapToGlobal(QPoint(10, 5)));
+        QApplication::sendEvent(&field, &asked);
+        const QString shown = QToolTip::isVisible() ? QToolTip::text() : field.toolTip();
+        QToolTip::hideText();
+        return shown;
+    };
+    EXPECT((tipOver() == "= shoulder_seam_length / 2\nType a length."), "cut by the field, the formula is in the tooltip whole, then the card's words");
+    field.setText("12");
+    EXPECT((tipOver() == "Type a length."), "a number that fits leaves the card's words alone");
+}
+
+TEST_CASE("a field driven by a parameter holds its name whole in the tooltip with what a number typed there changes, the Parameters dock says how many fields use each, and the field's menu puts another parameter in", "[qt]")
 {
     Window w;
     Document doc;
@@ -3595,12 +3616,12 @@ TEST_CASE("a field driven by a parameter holds its name whole in the tooltip, sa
     ValueField* height = w.window.attributes()->field(rect, FieldId{1});
     REQUIRE((width != nullptr && height != nullptr));
 
-    EXPECT((width->toolTip().contains("shoulder_seam_length") && width->toolTip().contains("14 cm")), "the tooltip holds the 20-letter name whole, and what it comes to");
-    QStatusTipEvent over(width->statusTip());
-    QApplication::sendEvent(width, &over);
-    const QString said = w.window.statusBar()->currentMessage();
-    EXPECT((said.contains("changes the parameter shoulder_seam_length") && said.contains("2 fields")), "over it, the help line says a number typed there changes the parameter, which 2 fields use");
-    EXPECT((height->statusTip().contains("formula of neck_width") && height->statusTip().contains("this field alone")), "over a formula of a parameter, that a number takes the formula out of this field alone");
+    EXPECT((width->toolTip() == "= shoulder_seam_length (14 cm)\nA number typed here changes shoulder_seam_length."), "the tooltip holds the 20-letter name whole, what it comes to, and what a number typed changes");
+    EXPECT((height->toolTip() == "= neck_width / 4 (4 cm)"), "a formula over a parameter is only shown whole");
+    EXPECT((width->statusTip().isEmpty()), "the help line is left alone");
+    QStringList uses;
+    for (const QLabel* label : w.window.parameters()->findChildren<QLabel*>("parameterUses")) uses << label->text();
+    EXPECT((uses == QStringList{"2 uses", "1 use", "unused"}), "the Parameters dock says how many fields use each parameter");
 
     const auto menuOf = [&](ValueField* field) {
         QContextMenuEvent asked(QContextMenuEvent::Mouse, QPoint(10, 5), field->mapToGlobal(QPoint(10, 5)));

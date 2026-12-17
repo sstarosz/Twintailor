@@ -1,5 +1,5 @@
 #pragma once
-// The document's parameters: a name and a value with its unit each, a
+// The document's parameters: a name, how many fields use it, and a value with its unit each, a
 // formula in teal, a button to duplicate one and a bin to remove it, and a
 // parameter's problem in red under it. Below them the measurements of the body, if any: a name, how far
 // round, how the tape lies and a bin each; one that is to be placed again on a
@@ -90,6 +90,7 @@ private:
     struct Row {
         Param parameter;
         NameField* name = nullptr;
+        QLabel* uses = nullptr;  // how many fields use it: "2 uses"
         ValueField* field = nullptr;
         QLabel* problem = nullptr;
     };

@@ -15,6 +15,7 @@
 
 #include "twintailor/core/Document.h"
 #include "twintailor/core/Evaluate.h"
+#include "twintailor/core/Fields.h"
 #include "twintailor/core/Find.h"
 #include "twintailor/core/Measurement.h"
 #include "twintailor/core/Text.h"
@@ -239,16 +240,20 @@ void ParametersPanel::show(const Document& doc, const Result& shapes) {
             QToolButton* bin = smallButton(Icon::Delete, theme::quiet, "Remove this parameter. Formulas that use it show a problem until they are changed.", this);
             bin->setObjectName("removeParameter");
             connect(bin, &QToolButton::clicked, this, [this, parameter] { remove(parameter); });
+            auto* uses = new QLabel(this);
+            uses->setObjectName("parameterUses");
+            uses->setStyleSheet(theme::textColour(theme::quiet));
             auto* problem = new QLabel(this);
             problem->setWordWrap(true);
             problem->setStyleSheet(theme::textColour(theme::error));
             problem->hide();
             grid_->addWidget(name, row, 0);
-            grid_->addWidget(field, row, 1);
-            grid_->addWidget(copy, row, 2);
-            grid_->addWidget(bin, row, 3);
-            grid_->addWidget(problem, row + 1, 0, 1, 4);
-            rows_.push_back({parameter, name, field, problem});
+            grid_->addWidget(uses, row, 1);
+            grid_->addWidget(field, row, 2);
+            grid_->addWidget(copy, row, 3);
+            grid_->addWidget(bin, row, 4);
+            grid_->addWidget(problem, row + 1, 0, 1, 5);
+            rows_.push_back({parameter, name, uses, field, problem});
             row += 2;
         }
     }
@@ -257,6 +262,14 @@ void ParametersPanel::show(const Document& doc, const Result& shapes) {
         row.name->showName(name);
         row.name->setToolTip(name + "\nThe name formulas use: letters, digits and underscores, starting with a letter.");
         row.field->show(doc.get(row.parameter).value, doc, shapes);
+        // How many fields a change of it changes: of layers, and other parameters.
+        const std::size_t using_ = fieldsUsing(doc, row.parameter);
+        const QString uses = using_ == 0 ? QString("unused") : QString("%1 %2").arg(using_).arg(using_ == 1 ? "use" : "uses");
+        if (row.uses->text() != uses) {
+            row.uses->setText(uses);
+            row.uses->setToolTip(using_ == 0 ? QString("No field uses %1.").arg(name)
+                                             : QString("%1 %2 use %3: a change of it changes them all.").arg(using_).arg(using_ == 1 ? "field" : "fields").arg(name));
+        }
         QString words;
         for (const Error& error : shapes.errors)
             if (const Param* where = std::get_if<Param>(&error.where); where && *where == row.parameter) words = QString::fromStdString(error.message);

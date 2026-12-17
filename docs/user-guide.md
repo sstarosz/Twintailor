@@ -419,12 +419,12 @@ length. With no edge selected, Measure is the tape for the body (above).
   an edit that would break something is refused and says why. A name too long
   for the Parameters dock shows its start, and whole in its tooltip. The button
   beside a parameter duplicates it (`neck_depth_copy`, with the same value or
-  formula). Right-click a field that holds a formula and choose **Use the number
-  only** to leave the number it comes to now, or **Use another parameter** to put
-  one of the same kind in its place; **Formulas to numbers** on the shelf
-  does that to every field of the selected panel. Over a field that holds a
-  parameter the help line says that a number typed there changes the parameter,
-  and how many fields use it; the tooltip holds the formula whole. A number pulled sideways in a layer
+  formula), and beside its value it says how many fields use it (`2 uses`, or `unused`).
+  Right-click a field that holds a formula and choose **Formula to number** to leave
+  the number it comes to now, or **Use another parameter** to put one of the same
+  kind in its place; **Formulas to numbers** on the shelf does that to every field
+  of the selected panel. The tooltip of a field holds its formula whole, on a card
+  too where the field cuts it, and says when a number typed there changes a parameter. A number pulled sideways in a layer
   or on a card on the table stops at its limit, and a count (of pleats) moves in whole numbers.
   While a number is pulled the pointer is hidden and held still, so the pull meets no edge of
   any screen; let go, the pointer shows again where it was. Pulled past a limit, the way

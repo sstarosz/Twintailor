@@ -11,6 +11,7 @@
 #include <QScreen>
 #include <QStyle>
 #include <QStyleOptionFrame>
+#include <QToolTip>
 #include <algorithm>
 #include <charconv>
 #include <cmath>
@@ -19,7 +20,6 @@
 #include "twintailor/core/Evaluate.h"
 #include "twintailor/core/Document.h"
 #include "twintailor/core/Expr.h"
-#include "twintailor/core/Fields.h"
 #include "twintailor/core/Text.h"
 #include "twintailor/session/Drafting.h"
 #include "twintailor/ui/Theme.h"
@@ -102,30 +102,17 @@ void ValueField::show(const Expr& value, const Document& doc, const Result& shap
     const std::optional<double> number = asNumber(value);
     const std::optional<double> worked = number ? std::nullopt : valueOf(value, shapes);
     const QString text = fieldText(value, unit_, doc);
-    // The formula whole, which a narrow field may cut, and what it comes to.
-    showText(text, number, worked, number ? QString() : text + (worked ? " (" + QString::fromStdString(formatValue(*worked, unit_)) + ")" : QString()));
     parameters_.clear();
     for (const Param parameter : doc.parameters())
         if (doc.get(parameter).unit == unit_) parameters_ << QString::fromStdString(doc.get(parameter).name);
     const std::optional<Param> alone = asParameter(value);
     parameter_ = alone ? QString::fromStdString(doc.get(*alone).name) : QString();
-    // What a number typed here changes: the parameter itself, when the field is nothing but its name.
-    QString says;
-    if (alone) {
-        const std::size_t using_ = fieldsUsing(doc, *alone);
-        says = QString("A number typed here changes the parameter %1, and with it the %2 %3 that use it. To change this field alone, choose Use the number only on its menu.")
-                   .arg(parameter_)
-                   .arg(using_)
-                   .arg(using_ == 1 ? "field" : "fields");
-    } else if (!number) {
-        QStringList used;
-        for (const Param parameter : doc.parameters())
-            if (refersTo(value, parameter)) used << QString::fromStdString(doc.get(parameter).name);
-        if (!used.isEmpty())
-            says = QString("This field follows a formula of %1. A number typed here takes the formula out of this field alone; change %1 in Parameters to change every field that uses it.")
-                       .arg(used.join(", "));
-    }
-    if (statusTip() != says) setStatusTip(says);
+    // The formula whole, which a narrow field may cut, and what it comes to; and what a number typed changes,
+    // when that is the parameter itself.
+    QString tip;
+    if (!number) tip = text + (worked ? " (" + QString::fromStdString(formatValue(*worked, unit_)) + ")" : QString());
+    if (alone) tip += "\nA number typed here changes " + parameter_ + ".";
+    showText(text, number, worked, tip);
 }
 
 void ValueField::show(double value) {
@@ -133,7 +120,6 @@ void ValueField::show(double value) {
     numberOnly_ = true;
     parameters_.clear();
     parameter_.clear();
-    if (!statusTip().isEmpty()) setStatusTip({});
     showText(fieldText(value, unit_), value, std::nullopt, QString());
 }
 
@@ -176,6 +162,19 @@ void ValueField::keepRoomForUnit() {
     const int note = note_.isEmpty() ? 0 : space + fontMetrics().horizontalAdvance(note_);
     const int room = unit + note == 0 ? 0 : unit + note + unitGap;  // the edge's gap is the frame's
     if (textMargins().right() != room) setTextMargins(0, 0, room, 0);
+}
+
+bool ValueField::event(QEvent* event) {
+    if (event->type() == QEvent::ToolTip) {
+        const QString whole = text();
+        const int room = contentsRect().width() - textMargins().left() - textMargins().right() - 4;  // QLineEdit's own margin
+        if (fontMetrics().horizontalAdvance(whole) > room && !toolTip().startsWith(whole)) {
+            const auto* help = static_cast<QHelpEvent*>(event);
+            QToolTip::showText(help->globalPos(), toolTip().isEmpty() ? whole : whole + "\n" + toolTip(), this);
+            return true;
+        }
+    }
+    return QLineEdit::event(event);
 }
 
 void ValueField::changeEvent(QEvent* event) {
@@ -394,7 +393,7 @@ void ValueField::contextMenuEvent(QContextMenuEvent* event) {
     QMenu* menu = createStandardContextMenu();
     menu->setAttribute(Qt::WA_DeleteOnClose);
     if (worked_) {
-        auto* plain = new QAction("Use the number only", menu);
+        auto* plain = new QAction("Formula to number", menu);
         plain->setObjectName("formulaToNumber");
         connect(plain, &QAction::triggered, this, [this, value = *worked_] {
             setText(shown_);  // nothing typed before is left to be taken as the field closes
