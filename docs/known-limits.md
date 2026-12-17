@@ -274,11 +274,11 @@ What comes next is in the [roadmap](../ROADMAP.md).
   table, a click takes one of them; a box takes both, and moving a panel
   reaches the other.
 
-- A corner can be dragged, or a value typed, so that an outline crosses itself.
-  Nothing refuses it: the panel has no cloth until the shape is put right. Its
-  drape waits for that, but it is not saved with the file, and after an undo or
-  redo to a state where the panel has no cloth it starts flat when mended. A
-  wrap changed while the panel has no cloth is not bent into the waiting drape.
+- A panel that has no cloth for a while (its creases cross, say) keeps its
+  drape waiting until the shape is put right, but the waiting drape is not saved
+  with the file, and after an undo or redo to a state where the panel has no
+  cloth it starts flat when mended. A wrap changed while the panel has no cloth
+  is not bent into the waiting drape.
 - A drag taken back with Escape (or a typed length, taken back) does not bring
   back what could be redone before it began.
 - A typed value or a drag that would break a panel or parameter that works is
@@ -345,7 +345,7 @@ What comes next is in the [roadmap](../ROADMAP.md).
   corners); a free curve whose handles alone are longer than asked, a whole
   circle and a full ring's closing slit cannot be given a length, and the
   layer says so. Lines
-  drawn before it keep their places, as they do for a moved corner. The ends
+  drawn before it follow the corners they end on, as they do for a moved corner. The ends
   of an edge whose length a formula sets cannot be dragged.
   On a rectangle, a double-click on its top types the width, which the
   bottom shares, until "Edge only" is chosen. Scaling a
@@ -437,7 +437,7 @@ What comes next is in the [roadmap](../ROADMAP.md).
 - A skirt of opening creases on a band settles from the waist onto the hips on the avatar, as the skirt of the
   Pleats layer does, and its hem is uneven by the closing seam.
 - Creases that cross each other, or a crease crossing a pleat's line, are not meshed: the panel shows "no mesh",
-  as for an outline that crosses itself.
+  until they are put right.
 - A crease laid folded in 3D must run from one side of the panel to another and be straight. One that ends inside
   or is curved is held by the cloth alone, and a crease put on cloth that is draped already turns it only as
   far as the cloth lets it. A pleated panel (a Pleats layer) is not laid folded along its creases.

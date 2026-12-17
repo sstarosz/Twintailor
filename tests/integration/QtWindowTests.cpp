@@ -17,6 +17,7 @@
 #include <QFileDialog>
 #include <QFocusEvent>
 #include <QKeyEvent>
+#include <QImage>
 #include <QLabel>
 #include <QLayout>
 #include <QLineEdit>
@@ -189,7 +190,11 @@ template <class T> OpId first(const Document& doc, PanelId panel) {
 TEST_CASE("the window opens with its shelf, docks and two views", "[qt]")
 {
     Window w;
-    EXPECT((w.window.shelf()->tabCount() == 3), "the shelf has its Draft, Sew and Simulate tabs");
+    EXPECT((w.window.shelf()->tabCount() == 2), "the shelf has its Draft and Sew tabs");
+    // #32
+    const QList<QAction*> row = w.window.shelf()->actionRow()->actions();
+    EXPECT((row.indexOf(w.window.shelf()->resetSelected()) == row.indexOf(w.window.shelf()->reset()) + 1), "Reset the selected panels sits beside Reset, under the menu");
+    EXPECT((w.window.shelf()->resetSelected()->icon().pixmap(24).toImage() != w.window.shelf()->reset()->icon().pixmap(24).toImage()), "and the two have pictures of their own");
     for (const char* name : {"Outliner", "Parameters", "Attribute Editor"}) EXPECT((w.window.dock(name) != nullptr), std::string("there is a dock ") + name);
     EXPECT((w.window.outliner()->panelsShown().size() == 2), "the Outliner lists the sample's two panels");
     EXPECT((w.window.parameters()->field(w.parameter("chest"))->text() == "96"), "a parameter shows its unit");
@@ -1525,6 +1530,32 @@ TEST_CASE("a length is typed on the table with a live preview; Enter keeps it an
     // A click elsewhere on the table leaves the bar like Escape.
     click(table, table->toScreen({-1000, -1000}));
     EXPECT((table->lengthEditor() == nullptr && std::abs(shape().length(rect.bottom()) - 25.0) < 1e-9), "a click elsewhere leaves it, as it was");
+}
+
+// #190
+TEST_CASE("a free curve's length is shown on the table as it is typed, before Enter, and Escape takes it back", "[qt]")
+{
+    Window w;
+    Document doc;
+    const PanelId panel = doc.add(Panel{.name = "curved"});
+    const OpRef<Rect> rect = doc.add(panel, Rect{.width = 30_cm, .height = 30_cm});
+    doc.add(panel, Bezier{.edge = rect.top(), .startHandle = {-5_cm, 8_cm}, .endHandle = {5_cm, 8_cm}});
+    w.window.open(std::move(doc), "curve");
+    w.window.select(panel);
+    w.window.tick();
+    TableView* table = w.window.table();
+    table->fit();
+    const auto shape = [&]() -> const Pattern& { return w.window.session().editor().shapes()[panel]; };
+    const double was = shape().length(rect.top());
+    const Vec2 middle = midpoint(shape(), shape().edge(rect.top())) + w.doc().get(panel).at;
+    send(table, QEvent::MouseButtonDblClick, table->toScreen(middle), Qt::LeftButton, Qt::LeftButton, {});
+    send(table, QEvent::MouseButtonRelease, table->toScreen(middle), Qt::LeftButton, Qt::NoButton, {});
+    REQUIRE(table->lengthEditor() != nullptr);
+    table->lengthEditor()->setText("45");  // each edit is reported at once
+    EXPECT_NEAR((shape().length(rect.top())), (45.0), "the curve is drawn as long as what is typed, before Enter");
+    QKeyEvent escape(QEvent::KeyPress, Qt::Key_Escape, Qt::NoModifier);
+    QApplication::sendEvent(table->lengthEditor(), &escape);
+    EXPECT_NEAR((shape().length(rect.top())), (was), "Escape puts it back as it was");
 }
 
 TEST_CASE("something else done while a length is typed closes the bar, and each stays an undo step of its own", "[qt]")
@@ -7849,9 +7880,11 @@ TEST_CASE("a formula typed with a measurement's name follows it when the body is
     const MeasurementId waist = w.doc().measurements().front();
     const Param made = w.parameter("chest");
 
-    type(panel.field(made), "= measure1 / 2 + 1");
-    EXPECT(panel.field(made)->text() == "= measure1 / 2 + 1", "taken, and shown as the formula it is");
-    EXPECT_NEAR((w.window.session().editor().shapes()[made]), (w.doc().get(waist).length / 2 + 1), "worth half the way round, and one");
+    // The measurement is round the avatar's chest, so the T-shirt keeps a shape that can be sewn: half of it would make
+    // its outline cross itself, which is refused.
+    type(panel.field(made), "= measure1 + 30");
+    EXPECT(panel.field(made)->text() == "= measure1 + 30", "taken, and shown as the formula it is");
+    EXPECT_NEAR((w.window.session().editor().shapes()[made]), (w.doc().get(waist).length + 30), "worth the way round, and 30 cm");
 
     // On a body of another shape the measurement is placed again, and the parameter follows.
     QTemporaryDir folder(QCoreApplication::applicationDirPath() + "/twintailor-measure-XXXXXX");
@@ -7868,7 +7901,7 @@ TEST_CASE("a formula typed with a measurement's name follows it when the body is
     space.release(Qt::LeftButton);
     w.window.tick();
     EXPECT_NEAR(w.doc().get(waist).length, 80.0, "round a cube of 20 cm");
-    EXPECT_NEAR((w.window.session().editor().shapes()[made]), (41.0), "the parameter follows");
+    EXPECT_NEAR((w.window.session().editor().shapes()[made]), (110.0), "the parameter follows");
 }
 
 // #212

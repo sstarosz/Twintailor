@@ -372,6 +372,41 @@ std::optional<double> crossing(Vec2 a, Vec2 b, Vec2 c, Vec2 d) {
 
 } // namespace
 
+bool crossesItself(const Pattern& pattern) {
+    const std::vector<Vec2> points = outlinePoints(pattern, 0.05_cm);
+    const std::size_t count = points.size();
+    if (count < 4) return false;
+    // Two pieces cross when each one's ends lie on either side of the other: pieces that only touch, at an end or
+    // along a slit that runs in and back out (a dart's), do not.
+    constexpr double touching = 1e-7;
+    const auto side = [](Vec2 a, Vec2 b, Vec2 c) { return cross(b - a, c - a); };
+    const auto across = [&](double one, double other) { return (one > touching && other < -touching) || (one < -touching && other > touching); };
+    struct Piece {
+        std::size_t index;
+        double left, right;
+    };
+    std::vector<Piece> pieces(count);
+    for (std::size_t i = 0; i < count; ++i) {
+        const Vec2 a = points[i], b = points[(i + 1) % count];
+        pieces[i] = {i, std::min(a.x, b.x), std::max(a.x, b.x)};
+    }
+    // Swept from left to right: only pieces whose spans across x overlap are compared.
+    std::ranges::sort(pieces, {}, &Piece::left);
+    for (std::size_t i = 0; i < count; ++i)
+        for (std::size_t j = i + 1; j < count && pieces[j].left <= pieces[i].right; ++j) {
+            const std::size_t first = pieces[i].index, second = pieces[j].index;
+            const std::size_t gap = first > second ? first - second : second - first;
+            if (gap == 1 || gap == count - 1) continue;  // neighbours share an end
+            const Vec2 a = points[first], b = points[(first + 1) % count], c = points[second], d = points[(second + 1) % count];
+            if (across(side(a, b, c), side(a, b, d)) && across(side(c, d, a), side(c, d, b))) return true;
+        }
+    return false;
+}
+
+namespace {
+
+} // namespace
+
 namespace {
 
 // Whether a point is inside the outline `loop` of the pattern, or on it.

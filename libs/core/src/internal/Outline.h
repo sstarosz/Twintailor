@@ -52,6 +52,10 @@ void forEachPoint(Pattern& pattern, const Visit& visit) {
     }
 }
 
+// Whether the outline runs over itself: two of its edges cross. Edges that only touch, as at a corner or
+// along a dart's slit, do not.
+bool crossesItself(const Pattern& pattern);
+
 // Puts the ends of lines drawn between corners on those corners, where they are
 // now. A line whose corner is gone stays where it was.
 void followCorners(Pattern& pattern);

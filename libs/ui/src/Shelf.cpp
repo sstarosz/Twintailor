@@ -188,8 +188,6 @@ Shelf::Shelf(QWidget* parent) : QWidget(parent) {
     sew->addAction(action(Tool::Sew));
     sew->addAction(action(Tool::SewSeveral));
     sew->addAction(sewAsSource_);
-    QToolBar* simulate = row("Simulate");
-    simulate->addAction(resetSelected_);
     connect(tabs_, &QTabBar::currentChanged, rows_, &QStackedWidget::setCurrentIndex);
 
     // Under the menu, whichever tab is shown. More can be added at the end:
@@ -204,6 +202,7 @@ Shelf::Shelf(QWidget* parent) : QWidget(parent) {
     actionRow_->addSeparator();
     actionRow_->addAction(simulate_);
     actionRow_->addAction(reset_);
+    actionRow_->addAction(resetSelected_);
     actionRow_->addSeparator();
     actionRow_->addAction(mesh_);
 

@@ -783,7 +783,7 @@ TEST_CASE("a draped panel's change of wrap is applied: it bends where it hangs, 
     EXPECT((session.cloth().time == time), "and the cloth did not start again");
 }
 
-TEST_CASE("a corner dragged past the opposite side and back leaves the drape as it was")
+TEST_CASE("a corner dragged past the opposite side stops at the last good shape, and the drape stays as it was")
 {
     Document doc;
     const PanelId panel = doc.add(Panel{.name = "cloth"});
@@ -797,9 +797,10 @@ TEST_CASE("a corner dragged past the opposite side and back leaves the drape as 
     const std::vector<Vec3> draped = session.cloth().positions.at(0);
 
     const Edit drag = session.begin();
-    REQUIRE(session.preview(drag, MoveCorners{{{panel, rect.topRight()}}, {-60.0, 0.0}}));
+    const auto across = session.preview(drag, MoveCorners{{{panel, rect.topRight()}}, {-60.0, 0.0}});
+    EXPECT((!across && across.error().contains("cross itself")), "the outline would cross itself: the drag is refused, and says why");
     session.update();
-    REQUIRE(!session.mesh()->panels.at(0).problem.empty());
+    EXPECT((session.mesh()->panels.at(0).problem.empty()), "the panel keeps its cloth");
     REQUIRE(session.preview(drag, MoveCorners{{{panel, rect.topRight()}}, {0.0, 0.0}}));
     session.update();
     session.commit(drag);

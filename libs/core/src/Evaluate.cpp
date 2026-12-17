@@ -377,6 +377,7 @@ private:
     // With `stopBefore`, only the operations above that one are run, and no
     // waiting mirror: the result is what that operation gets to work on.
     Pattern build(PanelId panel, std::optional<OpId> stopBefore = std::nullopt) {
+        const std::size_t reported = result_.errors.size();
         Pattern pattern;
         bool first = true;
         std::vector<OpId> waiting;
@@ -402,6 +403,15 @@ private:
         for (const OpId op : waiting) {
             apply(std::get<Mirror>(doc_.get(op)), {}, op, first, pattern);
             first = false;
+        }
+        // Whether the outline crosses itself is looked at once, at the end. When it does, which is rare, the panel is
+        // built again with each layer looked at, so that the layer that made it is refused and named.
+        if (!layerByLayer_ && outline::crossesItself(pattern)) {
+            result_.errors.resize(reported);
+            layerByLayer_ = true;
+            Pattern checked = build(panel);
+            layerByLayer_ = false;
+            return checked;
         }
         outline::trueTheLines(pattern);
         return pattern;
@@ -437,6 +447,9 @@ private:
         Pattern changed = pattern;
         outline::Problem problem = change(changed);
         if (!problem) problem = outline::fitPleats(changed);
+        // An outline that crosses itself is no piece of cloth. One that already did is the earlier layer's doing.
+        if (!problem && layerByLayer_ && outline::crossesItself(changed) && !outline::crossesItself(pattern))
+            problem = "the outline would cross itself: change this layer's numbers so that no edge runs over another";
         if (problem) error(op, *problem);
         else pattern = std::move(changed);
     }
@@ -778,7 +791,8 @@ private:
     std::vector<PanelState> panels_;
     Result result_;
     int quiet_ = 0;  // above zero: operation problems are not recorded
-    const std::vector<EdgeRef>* foldedAlong_ = nullptr;  // while a layer is applied: the edges its panel is mirrored across at the end
+    const std::vector<EdgeRef>* foldedAlong_ = nullptr;
+    bool layerByLayer_ = false;  // the panel being built is looked at after each layer for an outline that crosses itself  // while a layer is applied: the edges its panel is mirrored across at the end
     int depth_ = 0;  // how many offcuts deep the current build is
 };
 

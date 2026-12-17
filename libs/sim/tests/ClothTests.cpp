@@ -1376,25 +1376,21 @@ TEST_CASE("a panel that has no cloth for a while takes its drape back when it ha
     Document doc;
     const PanelId panel = doc.add(Panel{.name = "cloth"});
     const OpRef<Rect> rect = doc.add(panel, Rect{.width = 30_cm, .height = 30_cm});
-    const OpRef<AdjustPoint> corner = doc.add(panel, AdjustPoint{.corner = rect.topRight(), .dx = 0_cm, .dy = 0_cm});
     doc.arrange(panel, Arrangement{.placed = true, .at = {0, 20, 0}, .tilt = 80, .anchor = Vec2{15, 15}});
     const ClothMesh whole = meshOf(doc, evaluate(doc), {.particleDistance = 2_cm});
     Cloth draped(whole, arranged(doc, whole));
     run(draped, Body{}, 3.0);
 
     // The corner dragged past the opposite side: the outline crosses itself.
-    doc.set(corner, &AdjustPoint::dx, Expr(-45));
-    const ClothMesh crossed = meshOf(doc, evaluate(doc), {.particleDistance = 2_cm});
+    const ClothMesh crossed = meshOf(doc, testing::crossed(doc, panel, rect.topRight(), {-45, 0}), {.particleDistance = 2_cm});
     REQUIRE((crossed.panels[0].triangles.empty() && !crossed.panels[0].problem.empty()));
     Cloth waiting = Cloth::continued(crossed, arranged(doc, crossed), draped, whole);
     EXPECT(waiting.positions()[0].empty(), "while it cannot be meshed it has no cloth");
     run(waiting, Body{}, 0.5);
     // Further, still crossed: it waits through any number of changes.
-    doc.set(corner, &AdjustPoint::dx, Expr(-50));
-    const ClothMesh further = meshOf(doc, evaluate(doc), {.particleDistance = 2_cm});
+    const ClothMesh further = meshOf(doc, testing::crossed(doc, panel, rect.topRight(), {-50, 0}), {.particleDistance = 2_cm});
     const Cloth still = Cloth::continued(further, arranged(doc, further), waiting, crossed);
 
-    doc.set(corner, &AdjustPoint::dx, Expr(0));
     const ClothMesh mended = meshOf(doc, evaluate(doc), {.particleDistance = 2_cm});
     const Cloth back = Cloth::continued(mended, arranged(doc, mended), still, further);
     REQUIRE(back.positions()[0].size() == draped.positions()[0].size());
