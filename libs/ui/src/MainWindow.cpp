@@ -501,6 +501,14 @@ void MainWindow::refresh() {
     const std::vector<PanelId> chosen = drafting_.selection.panels();
     shelf_->resetSelected()->setEnabled(!chosen.empty());
     shelf_->sewAsSource()->setEnabled(std::ranges::any_of(chosen, [&](PanelId panel) { return doc.contains(panel) && doc.instanceOf(panel); }));
+    // Each selected panel is mirrored at the end, where it can be split.
+    const auto mirroredLast = [&](PanelId panel) {
+        return doc.contains(panel) && std::ranges::any_of(doc.operations(panel), [&](OpId op) {
+                   const Mirror* mirror = std::get_if<Mirror>(&doc.get(op));
+                   return mirror && mirror->appliedLast && doc.enabled(op);
+               });
+    };
+    shelf_->splitAtMirror()->setEnabled(!chosen.empty() && std::ranges::all_of(chosen, mirroredLast));
     parameters_->show(doc, shapes);
     // Looking back only at a step of the selected panel.
     if (viewUntil_ && (!selected || !doc.contains(*viewUntil_) || !(doc.panelOf(*viewUntil_) == *selected))) viewUntil_.reset();
@@ -1260,6 +1268,7 @@ void MainWindow::connectParts() {
     // Instances and their seams are made for every selected panel; the rest of the shelf acts on the shown one.
     connect(shelf_, &Shelf::instanceRequested, this, [this] { on(session::DuplicateSelection{session::Follow::Instance}); });
     connect(shelf_, &Shelf::mirroredInstanceRequested, this, [this] { on(session::DuplicateSelection{session::Follow::MirroredInstance}); });
+    connect(shelf_, &Shelf::splitAtMirrorRequested, this, [this] { on(session::DuplicateSelection{session::Follow::SplitAtMirror}); });
     connect(shelf_, &Shelf::sewAsSourceRequested, this, [this] { on(session::SewAsSource{}); });
     connect(shelf_, &Shelf::bakeRequested, this, [this] {
         const std::optional<PanelId> panel = drafting_.selection.panel;

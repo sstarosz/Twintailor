@@ -265,7 +265,8 @@ TEST_CASE("the Draft row is in groups: shapes, edges and lines, folds, whole pan
     EXPECT((groups[0] == toolsOf({Tool::Rectangle, Tool::Circle, Tool::Ring})), "first the shapes");
     EXPECT((groups[1] == toolsOf({Tool::Point, Tool::Curve, Tool::FreeCurve, Tool::Line, Tool::Length, Tool::Cut, Tool::Split})), "then what changes an edge or a line");
     EXPECT((groups[2] == toolsOf({Tool::Dart, Tool::Pleats, Tool::Crease})), "then the folds");
-    EXPECT((groups[3] == std::vector<QAction*>{shelf.action(Tool::Mirror), shelf.instance(), shelf.mirroredInstance()}), "then what repeats a whole panel: mirror and the instances");
+    EXPECT((groups[3] == std::vector<QAction*>{shelf.action(Tool::Mirror), shelf.instance(), shelf.mirroredInstance(), shelf.splitAtMirror()}),
+           "then what repeats a whole panel: mirror and the instances, and splitting a mirrored panel into one");
     EXPECT((groups[4] == toolsOf({Tool::Measure, Tool::MeasureAlong})), "then measuring the body");
     EXPECT((groups[5] == std::vector<QAction*>{shelf.bake(), shelf.placeFromTable()}), "and last the panel's formulas and place");
 }
@@ -3297,6 +3298,31 @@ TEST_CASE("the shelf gives a mirrored instance and bakes the selected panel", "[
     EXPECT((asNumber(width.value) && *asNumber(width.value) == 35.0), "the width formula is baked into its number");
     w.window.shelf()->undo()->trigger();
     EXPECT((!asNumber(fields(w.doc().get(rect))[0].value)), "undo brings the formula back");
+}
+
+// #338
+TEST_CASE("the shelf splits a mirrored panel at its mirror, only when one is selected: the other half is selected, and one undo makes it whole", "[qt]")
+{
+    Window w;
+    Document doc;
+    const PanelId front = doc.add(Panel{.name = "front"});
+    const OpRef<Rect> rect = doc.add(front, Rect{.width = 25_cm, .height = 60_cm});
+    const OpRef<Mirror> mirror = doc.add(front, Mirror{.across = rect.left()});
+    const PanelId band = doc.add(Panel{.name = "band", .at = {80, 0}});
+    doc.add(band, Rect{.width = 30_cm, .height = 4_cm});
+    w.window.open(doc, "split");
+    QAction* split = w.window.shelf()->splitAtMirror();
+    w.window.select(band);
+    EXPECT((!split->isEnabled()), "a panel that is not mirrored cannot be split");
+    w.window.select(front);
+    REQUIRE(split->isEnabled());
+    split->trigger();
+    REQUIRE(w.window.selected().has_value());
+    const PanelId other = *w.window.selected();
+    EXPECT((!(other == front) && w.doc().instanceOf(other) && w.doc().instanceOf(other)->mirrored && !w.doc().enabled(mirror.id)), "the other half is a mirrored instance, selected");
+    EXPECT((!split->isEnabled()), "and neither half is mirrored any more");
+    w.window.shelf()->undo()->trigger();
+    EXPECT((w.doc().panels().size() == 2 && w.doc().enabled(mirror.id)), "undo makes the front whole again");
 }
 
 TEST_CASE("the shelf instances every selected panel with its seams, and sews an instance as its source later", "[qt]")
