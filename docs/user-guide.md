@@ -488,16 +488,16 @@ length. With no edge selected, Measure is the tape for the body (above).
   Only what you drag over is taken, past corners too, the way you drag: from
   20 % of one edge to half of the next. Its ends snap to corners and the
   middles of edges, and its length shows by the pointer.
-- **Seams of other panels are faint**: a seam is drawn in full only while it
-  touches a selected panel, is selected or under the pointer, or in the seam
-  mode and while sewing; the others are thin and faint, with no notches or
-  links, so that a whole outfit's seams do not cover the panels. View > Every
-  seam in full draws them all.
-- **Uneven seams are orange**: a seam whose two sides differ in length by half
-  a millimetre or more is orange on the table, and says by its longer side how
-  much longer it is ("+2 cm"): that side is gathered onto the other. Where its
-  sides are told apart in blue and green (selected, under the pointer), the
-  words stay by the longer side.
+- **Seams are quiet**: a seam is drawn in blue, with its notches, only while
+  it touches a selected panel, is selected or under the pointer, or in the
+  seam mode and while sewing; the others are plain white edges, so that a
+  whole outfit's seams do not cover the panels. The dashed lines from one side
+  of a seam to the other show only for the selected seams and the one under
+  the pointer. View > Every seam in full draws all of it for every seam.
+- **An uneven seam says which side is longer**: a seam in blue whose two sides
+  differ in length by half a millimetre or more says by its longer side, in
+  orange, how much longer it is ("+2 cm"): that side is gathered onto the
+  other.
 - **Which way a seam runs**: a short notch across each sewn edge, a fifth of
   the way from where it starts. The seam under the pointer and
   the selected seams show their second side in green; a selected seam's dashed

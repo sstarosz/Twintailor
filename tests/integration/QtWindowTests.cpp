@@ -7458,14 +7458,16 @@ TEST_CASE("stitch lines show only with View > Every seam in full, then every sea
 }
 
 // #335
-TEST_CASE("with one panel selected the seams of the others are faint; the pointer on one, the seam mode or View > Every seam in full draws it in full", "[qt]")
+TEST_CASE("with one panel selected the seams of the others are faint; the pointer on one, the seam mode or View > Every seam in full draws it in full; only the seam pointed at shows what meets", "[qt]")
 {
     SewnRow w;
     w.window.select(w.left);
     w.table()->grab();
     EXPECT((w.table()->drawnInFull(w.first) && !w.table()->drawnInFull(w.second)), "the selected panel's seam in full, the other faint");
+    EXPECT((!w.table()->drawsLinksOf(w.first) && !w.table()->drawsLinksOf(w.second)), "and no lines across the table from one side of a seam to the other");
     send(w.table(), QEvent::MouseMove, w.onSecond(), Qt::NoButton, Qt::NoButton, {});
     EXPECT(w.table()->drawnInFull(w.second), "the pointer on the faint seam draws it in full");
+    EXPECT((w.table()->drawsLinksOf(w.second) && !w.table()->drawsLinksOf(w.first)), "with its lines from one side to the other, and only its own");
     send(w.table(), QEvent::MouseMove, w.at(65, 20), Qt::NoButton, Qt::NoButton, {});
     EXPECT(!w.table()->drawnInFull(w.second), "and faint again once it leaves");
     w.seamMode();

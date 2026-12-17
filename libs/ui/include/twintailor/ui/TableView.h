@@ -137,12 +137,14 @@ public:
     bool lengthsShown() const { return lengthsShown_; }
     bool gridShown() const { return gridShown_; }
     // Whether every seam is drawn in full, with which way it runs, what meets, a stitch line every 2 cm and the
-    // numbers of its stretches (View > Every seam in full). Otherwise a seam is drawn in full only while it
-    // touches a selected panel, is selected or under the pointer, or seams are picked or sewn; the others are
-    // drawn faint, and only the full ones say how much longer one side is.
+    // numbers of its stretches (View > Every seam in full). Otherwise a seam is drawn in its colour, with which
+    // way it runs, only while it touches a selected panel, is selected or under the pointer, or seams are picked
+    // or sewn; the others are plain edges, and only the seams in colour say how much longer one side is. What
+    // meets, the dashed lines between the two sides, only the selected seams and the one under the pointer show.
     void setAllSeamsShown(bool shown);
     bool allSeamsShown() const { return allSeamsShown_; }
     bool drawnInFull(SeamId seam) const;
+    bool drawsLinksOf(SeamId seam) const;
     // For tests: what the uneven seams drawn in full say, beside their longer side, as "+2 cm".
     const std::vector<std::pair<SeamId, QString>>& longerSides() const { return longerSides_; }
     // For tests: the stitch lines drawn now.

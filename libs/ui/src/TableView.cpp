@@ -544,6 +544,11 @@ bool TableView::drawnInFull(SeamId seam) const {
     return drawn && drawnInFull(*drawn, pointedSeams());
 }
 
+bool TableView::drawsLinksOf(SeamId seam) const {
+    const session::TableSeam* drawn = findBy(seams_, seam, &session::TableSeam::seam);
+    return drawn && (allSeamsShown_ || isLit(seam) || seamNear_ == seam || std::ranges::contains(pointedSeams(), drawn));
+}
+
 bool TableView::drawnInFull(const session::TableSeam& seam, std::span<const session::TableSeam* const> pointed) const {
     if (allSeamsShown_ || isLit(seam.seam) || pickingSeams() || sewing() || seamNear_ == seam.seam) return true;
     return std::ranges::contains(pointed, &seam) || std::ranges::any_of(seam.parts, [&](const session::TableSeam::Part& part) { return isSelected(part.panel); });
@@ -2774,7 +2779,7 @@ void TableView::paintEvent(QPaintEvent*) {
         const bool isTaken = panelled && std::ranges::contains(panelled->panels, d.panel);
         const QPolygonF outline = onScreen(outlinePoints(d.pattern));
         // A deactivated panel is faded towards the table, as a seam that is off.
-        const QColor line = fadedIfOff(isChosen ? theme::selected : d.instance ? theme::instance : QColor(196, 199, 206), d.active);
+        const QColor line = fadedIfOff(isChosen ? theme::selected : d.instance ? theme::instance : theme::text, d.active);
         // A panel a box would take is filled in the colour of what is lit.
         QColor fill = isTaken ? theme::offered : line;
         // An instance is filled as strongly as the chosen panel, so that it stands out from the dark table.
@@ -2787,7 +2792,7 @@ void TableView::paintEvent(QPaintEvent*) {
         p.setBrush(fill);
         p.drawPolygon(outline);
         p.setRenderHint(QPainter::Antialiasing, true);
-        p.setPen(QPen(line, isChosen ? 2.5 : 1.8, Qt::SolidLine, Qt::SquareCap));
+        p.setPen(QPen(line, isChosen ? 3.0 : 2.5, Qt::SolidLine, Qt::SquareCap));
         p.setBrush(Qt::NoBrush);
         if (std::ranges::none_of(d.pattern.edges, &Edge::seam)) strokeSegments(p, outline, true);
         else  // a slit is not drawn: the other edges, each by itself
@@ -2861,10 +2866,9 @@ void TableView::paintEvent(QPaintEvent*) {
                     if (drawnSelected(seam.seam) != lit || seam.on != on || !drawnAsSewn(seam.seam)) continue;
                     for (const session::TableSeam::Part& part : seam.parts)
                         if (part.panel == d.panel) {
-                            // An uneven seam is orange, but where its two sides are told apart, in blue and green.
-                            QColor colour = seam.longerBy != 0.0 && !twoSided(seam) ? fadedIfOff(theme::uneven, on) : seamColour(part.sideB, twoSided(seam), on);
-                            if (!inFull(seam)) colour.setAlpha(90);
-                            p.setPen(QPen(colour, lit ? 6 : inFull(seam) ? 4 : 2, Qt::SolidLine, Qt::SquareCap));
+                            // A seam not worked on is left a plain edge of the outline: colours only where they are looked at.
+                            if (!inFull(seam)) continue;
+                            p.setPen(QPen(seamColour(part.sideB, twoSided(seam), on), lit ? 6 : 4, Qt::SolidLine, Qt::SquareCap));
                             strokeSegments(p, onScreen(part.along), false);
                         }
                 }
@@ -2887,7 +2891,8 @@ void TableView::paintEvent(QPaintEvent*) {
             if (!lit && on) link.setAlpha(150);
             p.setPen(QPen(link, lit ? 1.5 : 1.0, Qt::DashLine));
             for (const session::TableSeam& seam : seams_)
-                if (drawnSelected(seam.seam) == lit && seam.on == on && drawnAsSewn(seam.seam) && inFull(seam))
+                // Only for the seams looked at: from every seam of a panel they cross the table to the other panels.
+                if (drawnSelected(seam.seam) == lit && seam.on == on && drawnAsSewn(seam.seam) && (allSeamsShown_ || twoSided(seam) || seamNear_ == seam.seam))
                     for (const auto& [from, to] : seam.links) p.drawLine(toScreen(from), toScreen(to));
         }
     // The pieces sewn to each other and the stitch lines of those looked at, the light of the one under the pointer,
