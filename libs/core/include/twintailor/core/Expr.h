@@ -40,6 +40,8 @@ std::optional<double> asNumber(const Expr& expr);
 // The parameter, if the formula is nothing but its name: then a number typed for
 // the field can be the parameter's value, and the link stays.
 std::optional<Param> asParameter(const Expr& expr);
+// Whether the formula uses the parameter anywhere in it: `waist / 4 + 1` uses waist.
+bool refersTo(const Expr& expr, Param parameter);
 
 Expr operator+(const Expr& a, const Expr& b);
 Expr operator-(const Expr& a, const Expr& b);

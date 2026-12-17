@@ -32,6 +32,7 @@
 #include <QScrollArea>
 #include <QShortcut>
 #include <QStatusBar>
+#include <QToolTip>
 #include <QTemporaryDir>
 #include <QTest>
 #include <QTimer>
@@ -3574,6 +3575,74 @@ TEST_CASE("Formula to number takes a formula out of a field, and Ctrl+Z gives it
     EXPECT((!plainOn(w.window.attributes()->field(rect, FieldId{0}))), "a number has no formula to take out");
     w.window.shelf()->undo()->trigger();
     EXPECT((!width().has_value()), "undo gives the formula back");
+}
+
+// #457
+TEST_CASE("a card's field too narrow for a long parameter name shows it whole in its tooltip, before the card's own words", "[qt]")
+{
+    application();
+    ValueField field(Unit::Length);
+    field.setToolTip("Type a length.");
+    field.resize(60, 24);
+    field.QWidget::show();
+    field.setText("= shoulder_seam_length / 2");
+    const auto tipOver = [&] {
+        QHelpEvent asked(QEvent::ToolTip, QPoint(10, 5), field.mapToGlobal(QPoint(10, 5)));
+        QApplication::sendEvent(&field, &asked);
+        const QString shown = QToolTip::isVisible() ? QToolTip::text() : field.toolTip();
+        QToolTip::hideText();
+        return shown;
+    };
+    EXPECT((tipOver() == "= shoulder_seam_length / 2\nType a length."), "cut by the field, the formula is in the tooltip whole, then the card's words");
+    field.setText("12");
+    EXPECT((tipOver() == "Type a length."), "a number that fits leaves the card's words alone");
+}
+
+TEST_CASE("a field driven by a parameter holds its name whole in the tooltip with what a number typed there changes, the Parameters dock says how many fields use each, and the field's menu puts another parameter in", "[qt]")
+{
+    Window w;
+    Document doc;
+    const Param seam = doc.add(Parameter{.name = "shoulder_seam_length", .value = 14_cm});
+    const Param neck = doc.add(Parameter{.name = "neck_width", .value = 16_cm});
+    doc.add(Parameter{.name = "sleeve_angle", .value = 20, .unit = Unit::Angle});
+    const PanelId band = doc.add(Panel{.name = "band"});
+    const OpId rect = doc.add(band, Rect{.width = seam, .height = Expr(neck) / 4}).id;
+    doc.add(doc.add(Panel{.name = "yoke"}), Rect{.width = seam, .height = 6_cm});
+    w.window.open(doc, "band");
+    w.window.select(band);
+    w.window.attributes()->openLayer(rect);
+    settle(w);
+    ValueField* width = w.window.attributes()->field(rect, FieldId{0});
+    ValueField* height = w.window.attributes()->field(rect, FieldId{1});
+    REQUIRE((width != nullptr && height != nullptr));
+
+    EXPECT((width->toolTip() == "= shoulder_seam_length (14 cm)\nA number typed here changes shoulder_seam_length."), "the tooltip holds the 20-letter name whole, what it comes to, and what a number typed changes");
+    EXPECT((height->toolTip() == "= neck_width / 4 (4 cm)"), "a formula over a parameter is only shown whole");
+    EXPECT((width->statusTip().isEmpty()), "the help line is left alone");
+    QStringList uses;
+    for (const QLabel* label : w.window.parameters()->findChildren<QLabel*>("parameterUses")) uses << label->text();
+    EXPECT((uses == QStringList{"2 uses", "1 use", "unused"}), "the Parameters dock says how many fields use each parameter");
+
+    const auto menuOf = [&](ValueField* field) {
+        QContextMenuEvent asked(QContextMenuEvent::Mouse, QPoint(10, 5), field->mapToGlobal(QPoint(10, 5)));
+        QApplication::sendEvent(field, &asked);
+        QWidget* menu = QApplication::activePopupWidget();
+        REQUIRE(menu != nullptr);
+        return menu;
+    };
+    QWidget* menu = menuOf(width);
+    const QMenu* others = menu->findChild<QMenu*>("useParameter");
+    REQUIRE(others != nullptr);
+    QStringList offered;
+    for (const QAction* action : others->actions()) offered << action->text();
+    EXPECT((offered == QStringList{"neck_width"}), "Use another parameter offers the other lengths, not the angle");
+    others->actions().front()->trigger();
+    menu->close();
+    settle(w);
+    EXPECT((asParameter(fields(w.doc().get(rect))[0].value) == neck), "chosen, neck_width drives the width");
+    w.window.shelf()->undo()->trigger();
+    settle(w);
+    EXPECT((asParameter(fields(w.doc().get(rect))[0].value) == seam), "and Ctrl+Z puts shoulder_seam_length back");
 }
 
 TEST_CASE("a parameter is duplicated by the button beside it, as one undo step (#342)", "[qt]")

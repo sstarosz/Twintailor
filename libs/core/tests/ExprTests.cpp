@@ -46,6 +46,15 @@ TEST_CASE("a formula that is nothing but a parameter's name says which parameter
     EXPECT((std::holds_alternative<Expr>(parsed) && asParameter(std::get<Expr>(parsed)) == hem), "typed by its name, it is hem");
 }
 
+TEST_CASE("a formula says whether it uses a parameter anywhere in it")
+{
+    Document doc;
+    const Param waist = doc.add(Parameter{.name = "waist", .value = 70});
+    const Param hip = doc.add(Parameter{.name = "hip", .value = 90});
+    EXPECT((refersTo(Expr(waist) / 4 + 1, waist) && refersTo(max(Expr(hip), Expr(waist) * 2), waist)), "waist / 4 + 1 uses waist, and so does a max over it");
+    EXPECT((!refersTo(Expr(hip) / 4, waist) && !refersTo(Expr(30), waist)), "a formula of hip, or a number, does not");
+}
+
 TEST_CASE("negative numbers stay numbers")
 {
     EXPECT((asNumber(-Expr(7.5)).has_value() && *asNumber(-Expr(7.5)) == -7.5), "-7.5 is a plain number");

@@ -203,9 +203,10 @@ MainWindow::MainWindow(session::Threading threading, QWidget* parent) : QMainWin
     addDockWidget(Qt::RightDockWidgetArea, attributesDock);
     // Docks stacked as tabs show their tabs on top, as Maya's do.
     setTabPosition(Qt::AllDockWidgetAreas, QTabWidget::North);
-    // The left docks are as wide as the samples' longest parameter name beside its number needs, with the
-    // scroll bar of a long list of parameters.
-    resizeDocks({outlinerDock, attributesDock}, {280 + parametersScroll->verticalScrollBar()->sizeHint().width(), 300}, Qt::Horizontal);
+    // The left docks are as wide as the samples' longest parameter name beside its number needs, with how
+    // many fields use it and the scroll bar of a long list of parameters.
+    const int uses = std::max(fontMetrics().horizontalAdvance("unused"), fontMetrics().horizontalAdvance("88 uses")) + 6;
+    resizeDocks({outlinerDock, attributesDock}, {280 + uses + parametersScroll->verticalScrollBar()->sizeHint().width(), 300}, Qt::Horizontal);
     docks_ = {outlinerDock, parametersDock, attributesDock};
 
     help_ = new QLabel(this);

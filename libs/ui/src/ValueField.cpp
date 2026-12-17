@@ -11,12 +11,14 @@
 #include <QScreen>
 #include <QStyle>
 #include <QStyleOptionFrame>
+#include <QToolTip>
 #include <algorithm>
 #include <charconv>
 #include <cmath>
 #include <string>
 
 #include "twintailor/core/Evaluate.h"
+#include "twintailor/core/Document.h"
 #include "twintailor/core/Expr.h"
 #include "twintailor/core/Text.h"
 #include "twintailor/session/Drafting.h"
@@ -99,12 +101,25 @@ void ValueField::show(const Expr& value, const Document& doc, const Result& shap
     numberOnly_ = false;
     const std::optional<double> number = asNumber(value);
     const std::optional<double> worked = number ? std::nullopt : valueOf(value, shapes);
-    showText(fieldText(value, unit_, doc), number, worked, worked ? QString::fromStdString(formatValue(*worked, unit_)) : QString());
+    const QString text = fieldText(value, unit_, doc);
+    parameters_.clear();
+    for (const Param parameter : doc.parameters())
+        if (doc.get(parameter).unit == unit_) parameters_ << QString::fromStdString(doc.get(parameter).name);
+    const std::optional<Param> alone = asParameter(value);
+    parameter_ = alone ? QString::fromStdString(doc.get(*alone).name) : QString();
+    // The formula whole, which a narrow field may cut, and what it comes to; and what a number typed changes,
+    // when that is the parameter itself.
+    QString tip;
+    if (!number) tip = text + (worked ? " (" + QString::fromStdString(formatValue(*worked, unit_)) + ")" : QString());
+    if (alone) tip += "\nA number typed here changes " + parameter_ + ".";
+    showText(text, number, worked, tip);
 }
 
 void ValueField::show(double value) {
     if (hasFocus() && isModified()) return;  // the user is typing
     numberOnly_ = true;
+    parameters_.clear();
+    parameter_.clear();
     showText(fieldText(value, unit_), value, std::nullopt, QString());
 }
 
@@ -147,6 +162,19 @@ void ValueField::keepRoomForUnit() {
     const int note = note_.isEmpty() ? 0 : space + fontMetrics().horizontalAdvance(note_);
     const int room = unit + note == 0 ? 0 : unit + note + unitGap;  // the edge's gap is the frame's
     if (textMargins().right() != room) setTextMargins(0, 0, room, 0);
+}
+
+bool ValueField::event(QEvent* event) {
+    if (event->type() == QEvent::ToolTip) {
+        const QString whole = text();
+        const int room = contentsRect().width() - textMargins().left() - textMargins().right() - 4;  // QLineEdit's own margin
+        if (fontMetrics().horizontalAdvance(whole) > room && !toolTip().startsWith(whole)) {
+            const auto* help = static_cast<QHelpEvent*>(event);
+            QToolTip::showText(help->globalPos(), toolTip().isEmpty() ? whole : whole + "\n" + toolTip(), this);
+            return true;
+        }
+    }
+    return QLineEdit::event(event);
 }
 
 void ValueField::changeEvent(QEvent* event) {
@@ -376,6 +404,25 @@ void ValueField::contextMenuEvent(QContextMenuEvent* event) {
         QAction* first = menu->actions().value(0);
         menu->insertAction(first, plain);
         menu->insertSeparator(first);
+    }
+    // Another parameter in its place: its name is typed, as if it were typed by hand.
+    if (!numberOnly_ && !parameters_.isEmpty()) {
+        auto* choose = new QMenu(parameter_.isEmpty() ? "Use a parameter" : "Use another parameter", menu);
+        choose->setObjectName("useParameter");
+        for (const QString& name : parameters_) {
+            if (name == parameter_) continue;
+            const QAction* use = choose->addAction(name);
+            connect(use, &QAction::triggered, this, [this, name] {
+                setText(shown_);
+                setModified(false);
+                emit typed("= " + name);
+            });
+        }
+        if (!choose->isEmpty()) {
+            QAction* first = menu->actions().value(0);
+            menu->insertMenu(first, choose);
+            if (!worked_) menu->insertSeparator(first);
+        }
     }
     menu->popup(event->globalPos());
 }
