@@ -563,6 +563,7 @@ void MainWindow::on(const session::Gesture& gesture) {
     took.start();
     const bool played = session_.simulating();
     const session::Outcome done = drafting_.handle(session_, gesture);
+    if (std::holds_alternative<session::PastePanel>(gesture) && done.refused) table_->cancel();  // nothing to carry
     if (!done.notice.empty()) say(QString::fromStdString(done.notice), done.refused);
     else if ((std::holds_alternative<session::MoveCorner>(gesture) || std::holds_alternative<session::MovePanel>(gesture)) && helpLine() != pausedHint) say({});
     // What can be done with the seam just chosen.

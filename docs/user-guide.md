@@ -779,7 +779,8 @@ length. With no edge selected, Measure is the tape for the body (above).
   ones added with the Point tool; Ctrl+C remembers the panels, Ctrl+V pastes
   copies with their
   middle under the pointer, each in its place in the group (a copy follows the
-  same parameters and is turned on the table as its panel is), Ctrl+D
+  same parameters and is turned on the table as its panel is); on the table they follow the pointer until a
+  click puts them down, and Escape takes them back. Ctrl+D
   duplicates the selected panels just right of them.
   Each is one undo step. The table's origin is drawn
   with its grid: the x axis in red, the y axis in green. The keys work while

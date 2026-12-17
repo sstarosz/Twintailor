@@ -4101,10 +4101,17 @@ TEST_CASE("Ctrl+C remembers a panel, Ctrl+V pastes it under the pointer, Ctrl+D 
     const PanelId pasted = w.doc().panels().back();
     EXPECT((w.window.selected() == pasted), "the pasted panel is selected");
     EXPECT((std::abs(w.middle(pasted).x - 200.0) < 0.1 && std::abs(w.middle(pasted).y - 150.0) < 0.1), "with its middle under the pointer");
+    // #138
+    moveOver(table, table->toScreen({230, 170}));
+    EXPECT((std::abs(w.middle(pasted).x - 230.0) < 0.1 && std::abs(w.middle(pasted).y - 170.0) < 0.1), "it follows the pointer");
+    click(table, table->toScreen({230, 170}));
+    moveOver(table, table->toScreen({260, 170}));
+    EXPECT((std::abs(w.middle(pasted).x - 230.0) < 0.1 && w.window.selected() == pasted), "a click puts it down, and it stays selected");
     moveOver(table, table->toScreen({-100, 150}));
     pressKey(table, Qt::Key_V, Qt::ControlModifier);
     REQUIRE(w.doc().panels().size() == 4);
     EXPECT((std::abs(w.middle(w.doc().panels().back()).x + 100.0) < 0.1), "pasting again puts another copy where the pointer is now");
+    click(table, table->toScreen({-100, 150}));
 
     type(w.window.parameters()->field(w.widthParameter), "30 cm");
     EXPECT((w.width(driven) == 30.0 && w.width(pasted) == 30.0), "the copy follows the parameter, as the original does");
@@ -4112,6 +4119,15 @@ TEST_CASE("Ctrl+C remembers a panel, Ctrl+V pastes it under the pointer, Ctrl+D 
     w.window.shelf()->undo()->trigger();  // the parameter
     w.window.shelf()->undo()->trigger();  // the second paste
     EXPECT((w.doc().panels().size() == 3), "each paste is one undo step");
+
+    moveOver(table, table->toScreen({-100, 150}));
+    pressKey(table, Qt::Key_V, Qt::ControlModifier);
+    REQUIRE(w.doc().panels().size() == 4);
+    moveOver(table, table->toScreen({-80, 150}));
+    pressKey(table, Qt::Key_Escape);
+    EXPECT((w.doc().panels().size() == 3), "Escape while it follows the pointer takes the paste back");
+    moveOver(table, table->toScreen({-60, 150}));
+    EXPECT((w.doc().panels().size() == 3), "and nothing follows the pointer any more");
 
     click(table, table->toScreen(w.middle(driven)));
     pressKey(table, Qt::Key_D, Qt::ControlModifier);

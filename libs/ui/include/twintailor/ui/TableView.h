@@ -597,6 +597,7 @@ private:
     std::optional<session::TableHandle> gizmoOffered_;  // the gizmo's handle the pointer is over, to light it
     QString readout_;                 // what a drag is doing: "+1.5, -2.0 cm", "30.0°"
     QPointF pointer_;
+    bool pasting_ = false;  // pasted panels follow the pointer until a click puts them down
     bool pointerInside_ = false;  // the pointer has moved over the table and not left it since
 
     // A layer's reference being chosen: what can be clicked, where it is on the table (a corner is one

@@ -361,6 +361,7 @@ void TableView::cancel() {
     dartCard_->leave();    // and a dart as it is
     creaseCard_->leave();  // and a crease
     cutting_.reset();      // and nothing is cut
+    pasting_ = false;
     drag_.reset();
     drawFrom_.reset();
     sewFrom_.reset();
@@ -539,8 +540,8 @@ void TableView::keyPressEvent(QKeyEvent* event) {
         emit choosingDropped();
     } else if (event->key() == Qt::Key_Escape) {
         // What is held or half done is dropped; with nothing of that, the panel mode comes back.
-        const bool back = !drag_ && !endHeld_ && picking();
-        if (drag_) emit gestured(session::CancelDrag{});
+        const bool back = !drag_ && !endHeld_ && !pasting_ && picking();
+        if (drag_ || pasting_) emit gestured(session::CancelDrag{});
         cancel();
         if (back) emit gestured(session::ChooseMode{session::SelectionMode::Panel});
     } else if (event->key() == Qt::Key_F) {  // as in Maya
@@ -561,7 +562,9 @@ bool TableView::edit(const QKeyEvent& event) {
     if (event.key() == Qt::Key_Delete || event.key() == Qt::Key_Backspace) emit gestured(session::DeleteSelection{});
     else if (event.matches(QKeySequence::Copy)) emit gestured(session::CopySelection{});
     else if (event.matches(QKeySequence::Paste)) {
-        // Where the pointer is; with the pointer away from the table there is no place, so beside the original.
+        // Where the pointer is, and they follow it until a click puts them down; with the pointer away from the
+        // table there is no place, so beside the original.
+        pasting_ = pointerInside_;
         emit gestured(session::PastePanel{pointerInside_ ? std::optional<Vec2>(toTable(pointer_)) : std::nullopt});
     } else if (event.key() == Qt::Key_D && event.modifiers() == Qt::ControlModifier) {
         emit gestured(session::DuplicateSelection{});
@@ -679,6 +682,11 @@ void TableView::mousePressEvent(QMouseEvent* event) {
     panFrom_ = event->position();
     pointer_ = event->position();
     if (event->button() != Qt::LeftButton) return;
+    if (pasting_) {
+        pasting_ = false;
+        emit gestured(session::PastePanel{toTable(event->position()), session::DragPhase::End});
+        return;
+    }
     if (typing_) {
         if (const std::optional<SetLength::Keeping> keeps = anchorAt(event->position())) {
             emit keepingChosen(typing_->operation, *keeps);  // what is shown follows what the document took (showKeeping)
@@ -853,6 +861,10 @@ void TableView::dragTo(QPointF screen, bool snapping, bool oneAxis, bool release
 void TableView::mouseMoveEvent(QMouseEvent* event) {
     pointer_ = event->position();
     pointerInside_ = true;
+    if (pasting_ && !(event->buttons() & (Qt::RightButton | Qt::MiddleButton))) {
+        emit gestured(session::PastePanel{toTable(event->position()), session::DragPhase::Continue});
+        return;
+    }
     if (event->buttons() & (Qt::RightButton | Qt::MiddleButton)) {
         const QPointF moved = event->position() - panFrom_;
         centre_ = {centre_.x - moved.x() / scale_, centre_.y + moved.y() / scale_};
