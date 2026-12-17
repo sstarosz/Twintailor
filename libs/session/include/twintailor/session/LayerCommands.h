@@ -72,7 +72,8 @@ struct MoveLayer {
 };
 
 // What a layer uses (an edge, a corner, a line, a panel) set to another. The first edge chosen for a
-// Set length from the list gives it that edge's own length.
+// Set length from the list gives it that edge's own length; for a free curve from the list, handles
+// where they can be seen, as the Curve tool gives.
 struct SetReference {
     static constexpr std::string_view logName = "SetReference";
 

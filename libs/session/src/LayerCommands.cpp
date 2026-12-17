@@ -5,6 +5,7 @@
 #include <optional>
 #include <variant>
 
+#include "Drags.h"
 #include "Offering.h"
 #include "twintailor/core/Document.h"
 #include "twintailor/core/Evaluate.h"
@@ -51,10 +52,24 @@ std::expected<Nothing, std::string> SetReference::apply(Document& doc, const Res
     // choosing it leaves the outline as it was; a length typed before is kept.
     const SetLength* set = std::get_if<SetLength>(&doc.get(layer));
     const bool first = set && set->edge == EdgeRef{} && asNumber(set->length) == unchosenLength;
+    // A free curve from the list has no edge either, and handles on its corners, hidden under them. The first edge
+    // chosen gives it the handles the Curve tool gives, where they can be seen; handles typed before are kept.
+    const Bezier* curve = std::get_if<Bezier>(&doc.get(layer));
+    const auto zero = [](const Expr& e) { return asNumber(e) == 0.0; };
+    const bool hidden = curve && curve->edge == EdgeRef{} && zero(curve->startHandle.x) && zero(curve->startHandle.y) &&
+                        zero(curve->endHandle.x) && zero(curve->endHandle.y);
     doc.set(layer, reference, value);
-    if (const EdgeRef* edge = std::get_if<EdgeRef>(&value); first && edge)
-        if (const Pattern before = outlineBefore(doc, layer); before.contains(*edge))
-            doc.set(OpRef<SetLength>(layer), &SetLength::length, Expr(before.length(*edge)));
+    const EdgeRef* edge = std::get_if<EdgeRef>(&value);
+    if (!edge || !(first || hidden)) return Nothing{};
+    const Pattern before = outlineBefore(doc, layer);
+    if (!before.contains(*edge)) return Nothing{};
+    if (first) doc.set(OpRef<SetLength>(layer), &SetLength::length, Expr(before.length(*edge)));
+    if (hidden)
+        if (const auto handles = startingHandles(before, before.edge(*edge))) {
+            const auto [start, end] = *handles;
+            doc.set(OpRef<Bezier>(layer), &Bezier::startHandle, Offset{Expr(start.x), Expr(start.y)});
+            doc.set(OpRef<Bezier>(layer), &Bezier::endHandle, Offset{Expr(end.x), Expr(end.y)});
+        }
     return Nothing{};
 }
 
