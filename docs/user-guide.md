@@ -128,18 +128,6 @@ length. With no edge selected, Measure is the tape for the body (above).
   which a rectangle's top and bottom cannot say, or a T-shirt's shoulder.
   Added from a panel's list of layers, it starts at the length of the edge
   you choose for it, so the outline stays as it was.
-- **Placing a corner exactly**: double-click a corner and a card by it says
-  where it is on the table, x and y. What you type puts it there, a number or
-  a formula of the parameters; Enter keeps it as one undo step and Esc takes it
-  back. A corner a formula places opens no card: the help line names the
-  formula, also in the corner mode.
-- **A move typed during a drag**: while a panel, a corner, a curve handle or a
-  bend is dragged on the table, two boxes by the pointer show how far it has
-  gone across (x) and up (y), the one a number goes into lit. Type a number and
-  it goes exactly that many cm across; Tab goes to y (and back), so 5, Tab, 15
-  is 5 cm across and 15 cm up. Once a number is typed the pointer no longer
-  moves it, and the box not typed is 0. Enter or letting go ends the drag there;
-  Backspace takes a digit back and Esc the whole drag. A minus goes left or down.
   The Length tool (Draft tab): click an edge, then type its length in a bar
   on the table. A double-click on an edge's length label opens the same bar;
   on an edge nothing sets it adds a Set length layer as long as the edge is
@@ -160,6 +148,11 @@ length. With no edge selected, Measure is the tape for the body (above).
   for an edge that runs up; in a row beside it where the edge is short on the
   screen): a click on one says which end stays where it is, and the end
   that stays is marked on the edge.
+- **Placing a corner exactly**: double-click a corner, in the panel mode or the
+  corner mode, and a card by it says where it is on the table, x and y. What
+  you type puts it there, a number or a formula of the parameters; Enter keeps
+  it as one undo step and Esc takes it back. A corner a formula places opens no
+  card: the help line names the formula.
 - **A dart**: the Dart tool puts a dart where an edge is clicked: a V taken out of the edge, in one
   Dart layer, with its two legs sewn to each other, so the cloth is drawn shut there and rises over a
   round of the body (a back waist over the seat, a shoulder, a bust). A card opens beside it: how

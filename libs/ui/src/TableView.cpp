@@ -298,11 +298,6 @@ void TableView::show(const Document& doc, const Result& shapes, std::optional<Pa
 }
 
 bool TableView::event(QEvent* event) {
-    // Tab, while a move is typed, goes from x to y: it would otherwise take the focus to the next widget.
-    if (event->type() == QEvent::KeyPress) {
-        const auto* key = static_cast<QKeyEvent*>(event);
-        if ((key->key() == Qt::Key_Tab || key->key() == Qt::Key_Backtab) && typeDistance(*key)) return true;
-    }
     const bool handled = QWidget::event(event);
     // The pointer, a key or leaving the table can change the seam a click would make.
     if (event->type() != QEvent::Paint) tellSewing();
@@ -545,7 +540,6 @@ void TableView::keyReleaseEvent(QKeyEvent* event) {
 void TableView::keyPressEvent(QKeyEvent* event) {
     keyOverBox(*event, true);
     if (sewingKey(*event)) return;
-    if (typeDistance(*event)) return;
     if (event->key() == Qt::Key_Escape && choosing_) {
         choose(std::nullopt);
         emit choosingDropped();
@@ -567,63 +561,6 @@ void TableView::keyPressEvent(QKeyEvent* event) {
     }
     // While a click is wanted or a drag is in the hands there is no editing.
     else if (choosing_ || drag_ || !edit(*event)) QWidget::keyPressEvent(event);
-}
-
-bool TableView::typeDistance(const QKeyEvent& event) {
-    if (!drag_ || !drag_->moved) return false;
-    const Grab::Kind kind = drag_->grab.kind;
-    if (kind == Grab::Kind::Box || kind == Grab::Kind::Gizmo) return false;
-    Drag& drag = *drag_;
-    QString& typed = drag.typed.at(drag.typing);
-    const QString text = event.text();
-    const bool digit = text.size() == 1 && (text[0].isDigit() || text[0] == '.' || text[0] == ',' || (text[0] == '-' && typed.isEmpty()));
-    const bool enter = event.key() == Qt::Key_Return || event.key() == Qt::Key_Enter;
-    const bool anyTyped = !drag.typed[0].isEmpty() || !drag.typed[1].isEmpty();
-    if (digit) typed += text[0] == ',' ? QChar('.') : text[0];
-    else if (event.key() == Qt::Key_Tab || event.key() == Qt::Key_Backtab) drag.typing = 1 - drag.typing;
-    else if (event.key() == Qt::Key_Backspace && !typed.isEmpty()) typed.chop(1);
-    else if (!enter || !anyTyped) return false;
-    // The pointer stays where it is: the number says how far, the pointer which way.
-    const bool oneAxis = drag_->along != session::Along::Both;
-    dragTo(pointer_, false, oneAxis, enter);
-    if (enter) {
-        drag_.reset();
-        readout_.clear();
-        update();
-    }
-    return true;
-}
-
-void TableView::paintMoveBoxes(QPainter& p) const {
-    const Drag& drag = *drag_;
-    const bool typing = !drag.typed[0].isEmpty() || !drag.typed[1].isEmpty();
-    const QFontMetricsF metrics(p.font());
-    const double pad = 5.0, gap = 8.0, high = metrics.height() + 2.0 * pad;
-    QPointF at = pointer_ + QPointF(16, 14);
-    p.save();
-    for (std::size_t axis = 0; axis < 2; ++axis) {
-        const double gone = axis == 0 ? drag.by.x : drag.by.y;
-        const bool lit = typing ? drag.typing == axis : axis == 0;  // where a digit goes
-        // What is typed, as typed; otherwise how far the pointer took it.
-        const QString number = typing ? drag.typed.at(axis) : QString::fromStdString(formatValue(gone, Unit::Length));
-        const QString label = axis == 0 ? "x" : "y";
-        const QString shown = typing ? number + (lit ? "|" : "") + " cm" : number;
-        const double wide = metrics.horizontalAdvance(label) + gap + std::max(metrics.horizontalAdvance(shown), 40.0) + 2.0 * pad;
-        const QRectF box(at, QSizeF(wide, high));
-        p.setPen(QPen(lit ? theme::selected : theme::quiet, lit ? 2.0 : 1.0));
-        p.setBrush(theme::field);
-        p.drawRoundedRect(box, 5.0, 5.0);
-        p.setPen(axis == 0 ? theme::axisX : theme::axisY);
-        p.drawText(box.adjusted(pad, 0, 0, 0), Qt::AlignVCenter | Qt::AlignLeft, label);
-        p.setPen(typing ? theme::text : theme::quiet);
-        p.drawText(box.adjusted(pad + metrics.horizontalAdvance(label) + gap, 0, -pad, 0), Qt::AlignVCenter | Qt::AlignLeft, shown);
-        at.rx() += wide + gap;
-    }
-    const QString held = drag.along == session::Along::X ? "  x only" : drag.along == session::Along::Y ? "  y only" : "";
-    const QString how = typing ? "Enter keeps · Tab: x or y · Esc cancels" : "Type a number to move exactly · Tab: x or y";
-    p.setPen(theme::quiet);
-    p.drawText(pointer_ + QPointF(16, 14 + high + metrics.ascent() + 4.0), how + held);
-    p.restore();
 }
 
 bool TableView::edit(const QKeyEvent& event) {
@@ -927,13 +864,7 @@ void TableView::dragTo(QPointF screen, bool snapping, bool oneAxis, bool release
         double dx = roundTo(target.x - grab.thingWasAt.x, snapping ? 1e-6 : 0.1);
         double dy = roundTo(target.y - grab.thingWasAt.y, snapping ? 1e-6 : 0.1);
         holdToAxis(dx, dy);
-        // Typed while it is held: exactly so far across and up, wherever the pointer is.
-        if (!drag.typed[0].isEmpty() || !drag.typed[1].isEmpty()) {
-            dx = drag.typed[0].toDouble();  // "-" or "" alone is 0
-            dy = drag.typed[1].toDouble();
-        }
-        drag.by = {dx, dy};
-        readout_ = moveSaid(dx, dy);  // said in the boxes by the pointer
+        readout_ = moveSaid(dx, dy);
         if (grab.kind == Grab::Kind::Panel) emit gestured(session::MovePanel{grab.panel, grab.thingWasAt + Vec2{dx, dy}, phase});
         if (grab.kind == Grab::Kind::Corner) emit gestured(session::MoveCorner{grab.panel, grab.corner, {dx, dy}, phase, drag.along});
         if (grab.kind == Grab::Kind::Handle) emit gestured(session::MoveHandle{grab.panel, grab.edge, grab.endHandle, {dx, dy}, phase});
@@ -3072,9 +3003,7 @@ void TableView::paintEvent(QPaintEvent*) {
             if (alongX) p.drawLine(QPointF(0, was.y()), QPointF(width(), was.y()));
             else p.drawLine(QPointF(was.x(), 0), QPointF(was.x(), height()));
         }
-        const bool moves = drag_->moved && drag_->grab.kind != Grab::Kind::Box && drag_->grab.kind != Grab::Kind::Gizmo;
-        if (moves) paintMoveBoxes(p);
-        else if (!readout_.isEmpty()) {
+        if (!readout_.isEmpty()) {
             p.setPen(theme::offered);
             p.drawText(pointer_ + QPointF(14, 22), readout_);
         }

@@ -266,8 +266,6 @@ What comes next is in the [roadmap](../ROADMAP.md).
 
 ## Editing
 
-- A number typed during a drag sets how far a move goes across or up; the rotate and scale gizmos and the
-  3D view's gizmos take no typed number yet: an angle or a factor is typed in the Attribute Editor.
 - A number pulled is followed by holding the hidden pointer still. Over remote desktop, or
   where the system does not let a program move the pointer, the pull stops at the edge of
   the screen.

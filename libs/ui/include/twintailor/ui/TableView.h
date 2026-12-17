@@ -319,13 +319,6 @@ private:
     void frameOn(const Bounds& box);  // this much of the table in view
     // Delete, copy, paste and duplicate; false for any other key.
     bool edit(const QKeyEvent& event);
-    // While a panel, a corner, a handle or a bend is dragged: digits type how far it goes across (x) or up
-    // (y), Tab goes from one to the other, and Enter ends the drag there. False for any other key, and when
-    // nothing that moves is dragged.
-    bool typeDistance(const QKeyEvent& event);
-    // Beside the pointer while something is moved: how far across and up, each in a box, the one being
-    // typed lit, and under them how to type them.
-    void paintMoveBoxes(QPainter& painter) const;
 
     // A panel as drawn: its outline turned and moved to its place on the table.
     struct Drawn {
@@ -383,11 +376,6 @@ private:
         // selects it alone.
         std::optional<session::Pick> onClick;
         bool adds = false;  // a box: Shift or Ctrl is down, so what it takes joins what is selected
-        // How far it goes across and up, in cm, typed while it is held; both empty: as far as the pointer. Once
-        // one is typed the pointer no longer moves it, and the other is 0 until it is typed too.
-        std::array<QString, 2> typed{};
-        std::size_t typing = 0;  // the one typed into: 0 across, 1 up
-        Vec2 by{};               // how far it has gone, as last sent
     };
 
     // What a drawing tool would act on, under the pointer.
