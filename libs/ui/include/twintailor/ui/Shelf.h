@@ -68,6 +68,7 @@ public:
     // window enables them while one is selected.
     QAction* instance() const { return instance_; }
     QAction* mirroredInstance() const { return mirroredInstance_; }
+    QAction* splitAtMirror() const { return splitAtMirror_; }
     QAction* bake() const { return bake_; }
     QAction* placeFromTable() const { return placeFromTable_; }
     // In the Sew tab: the window enables it while an instance is selected.
@@ -78,6 +79,7 @@ signals:
     void placeFromTableRequested();
     void instanceRequested();
     void mirroredInstanceRequested();
+    void splitAtMirrorRequested();
     // The selected instances sewn as the panels they follow are.
     void sewAsSourceRequested();
     // Every formula of the panel replaced by the number it comes to now.
@@ -111,6 +113,7 @@ private:
     QAction* mesh_;
     QAction* instance_;
     QAction* mirroredInstance_;
+    QAction* splitAtMirror_;
     QAction* bake_;
     QAction* placeFromTable_;
     QAction* sewAsSource_;

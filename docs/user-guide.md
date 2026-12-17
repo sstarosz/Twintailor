@@ -537,6 +537,15 @@ length. With no edge selected, Measure is the tape for the body (above).
   table, "off" on its card, marked on its row, saved with the file, and chosen
   like any other seam. Panels still grow away from it, and an instance gets it switched
   off.
+- **Split at the mirror**: a panel drafted whole with a mirror (a shirt
+  front) becomes two halves that open at the middle, as a jacket or a shirt
+  with a placket needs. Select it and press "Split at the mirror" (Draft tab,
+  beside "Mirrored instance"): its mirror is switched off, and a mirrored
+  instance lies where the mirrored half was, on the table and in the 3D view.
+  What was sewn to the mirrored half is sewn to the instance; a seam over both
+  halves, as a back neck sewn to a collar, is sewn to both. The middle is sewn
+  to nothing. The instance follows every change of the half; undo makes the
+  panel whole again.
 - **Instances come sewn**: an instance (or mirrored instance) is sewn as its
   source is, in the same undo step: a seam within the source is made within
   the instance, and a seam to a neighbour is made once the neighbour has an

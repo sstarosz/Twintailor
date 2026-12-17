@@ -133,17 +133,21 @@ Shelf::Shelf(QWidget* parent) : QWidget(parent) {
     instance_->setToolTip("Instance  ·  a panel that follows the selected one entirely, sewn as it is.\nSeveral selected panels get one each.");
     mirroredInstance_ = new QAction(icon(Icon::Mirror, theme::instance), "Mirrored instance", this);
     mirroredInstance_->setToolTip("Mirrored instance  ·  follows the selected panel, flipped left to right, sewn as it is.\nSeveral selected panels get one each.");
+    splitAtMirror_ = new QAction(icon(Icon::Mirror, theme::symmetry), "Split at the mirror", this);
+    splitAtMirror_->setToolTip("Split at the mirror  ·  the selected mirrored panel becomes its half and a mirrored instance of it,\n"
+                               "as two fronts that open at the middle. What was sewn to the mirrored half is sewn to the instance.");
     bake_ = new QAction(icon(Icon::FormulaToNumber, theme::formula), "Formulas to numbers", this);
     bake_->setToolTip("Formulas to numbers  ·  every formula of the selected panel becomes the number it comes to now,\nso that it follows no parameter. Useful on a copy.");
     placeFromTable_ = new QAction(icon(Icon::Reset, theme::quiet), "Place in space from the table", this);
     placeFromTable_->setToolTip("Place in space from the table  ·  put the selected panel in space where the table has it, as when it was new");
     sewAsSource_ = new QAction(icon(Icon::Instance, theme::seam), "Sew as source", this);
     sewAsSource_->setToolTip("Sew as source  ·  sew the selected instances as the panels they follow are sewn,\nfor seams made after the instances were");
-    for (QAction* panelAction : {instance_, mirroredInstance_, bake_, placeFromTable_, sewAsSource_}) panelAction->setEnabled(false);
+    for (QAction* panelAction : {instance_, mirroredInstance_, splitAtMirror_, bake_, placeFromTable_, sewAsSource_}) panelAction->setEnabled(false);
     connect(sewAsSource_, &QAction::triggered, this, &Shelf::sewAsSourceRequested);
     connect(placeFromTable_, &QAction::triggered, this, &Shelf::placeFromTableRequested);
     connect(instance_, &QAction::triggered, this, &Shelf::instanceRequested);
     connect(mirroredInstance_, &QAction::triggered, this, &Shelf::mirroredInstanceRequested);
+    connect(splitAtMirror_, &QAction::triggered, this, &Shelf::splitAtMirrorRequested);
     connect(bake_, &QAction::triggered, this, &Shelf::bakeRequested);
 
     layoutGroup_ = new QActionGroup(this);
@@ -180,6 +184,7 @@ Shelf::Shelf(QWidget* parent) : QWidget(parent) {
     draft->addAction(action(Tool::Mirror));
     draft->addAction(instance_);
     draft->addAction(mirroredInstance_);
+    draft->addAction(splitAtMirror_);
     draft->addSeparator();
     tools(draft, {Tool::Measure, Tool::MeasureAlong});
     draft->addAction(bake_);

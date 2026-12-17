@@ -166,7 +166,7 @@ What comes next is in the [roadmap](../ROADMAP.md).
   seam, beside it or along a hem. A line drawn inside a panel shows on the cloth only while its panel is
   selected.
 - The Fitted shirt sample (12) has no placket, and each half is a
-  mirrored piece, not two fronts. Its collar is as long as its number `collar` says, not as the neckline is:
+  mirrored piece, not two fronts ("Split at the mirror" makes two of it, without the placket). Its collar is as long as its number `collar` says, not as the neckline is:
   after a change of `neck_width`, `front_neck_drop` or `back_neck_drop`, type the new length (the seam eases
   in 2 cm or so). The stand's ends are sewn to each other at the centre front, where the shirt does not
   open: the collar cannot be worn open. The stand and the leaf start as rings round the sample's avatar's
@@ -243,6 +243,9 @@ What comes next is in the [roadmap](../ROADMAP.md).
   instance by adding the layer, or given another source, is not sewn by itself:
   press "Sew as source". A seam over more than two panels (a collar round a
   front and a back) is not copied to instances: sew theirs by hand.
+- "Split at the mirror" splits at the panel's last mirror only. In the 3D view the instance stands as the half's
+  mirror image across the body's middle (x = 0): exact for a front whose mirror line is at the middle; a panel
+  mirrored along another line gets its instance away from it, to be placed by hand. Instances of the split panel lose its mirror with it.
 - While a cloth is first sewn it slides on the body without friction and
   weighs almost nothing. Draped cloth keeps both, so a seam added to it has to
   close against them.

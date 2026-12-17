@@ -23,7 +23,9 @@ namespace twintailor::session {
 
 // How a panel added next to another relates to it: a copy of its own, or
 // something that follows the source (an instance, or its mirror image).
-enum class Follow { Copy, Instance, MirroredInstance };
+// SplitAtMirror is a mirrored instance that takes over the half the source's
+// last mirror made: a front drafted as one mirrored panel becomes two fronts.
+enum class Follow { Copy, Instance, MirroredInstance, SplitAtMirror };
 
 // A new panel like each of `panels`. A group keeps its shape (mirrored
 // instances are laid out as its mirror image), with the middle of its box at
@@ -34,6 +36,13 @@ enum class Follow { Copy, Instance, MirroredInstance };
 // is at least a quarter of its width from the middle; everything else stands
 // where the table has it. This is the new panel's first place: it does not
 // follow the source's later moves.
+//
+// SplitAtMirror switches the source's last mirror off and lays the mirrored
+// instance where the mirrored half was, on the table and in space (across
+// x = 0, where a front's middle is); the half stays where it was. What was sewn
+// to the mirrored half is sewn to the instance, a stretch over both halves in
+// two parts; the line of the mirror is sewn to nothing. A source with no mirror
+// applied last is refused.
 struct DuplicatePanels {
     static constexpr std::string_view logName = "DuplicatePanels";
 
@@ -45,7 +54,10 @@ struct DuplicatePanels {
         std::vector<PanelId> panels;  // the new ones, in the order of their sources
         std::size_t seams = 0;        // how many they were sewn with
     };
-    static constexpr ChangeRules rules() { return {.ifItBreaks = IfItBreaks::Allow}; }
+    // A split half is where its whole was: it does not grow away from the seams it gave to the instance.
+    constexpr ChangeRules rules() const {
+        return {.ifItBreaks = IfItBreaks::Allow, .grows = how == Follow::SplitAtMirror ? Grows::WhereDragged : Grows::AwayFromSeams};
+    }
     std::expected<Done, std::string> apply(Document& doc, const Result& before) const;
 };
 
