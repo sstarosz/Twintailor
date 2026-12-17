@@ -150,6 +150,9 @@ public:
     SpaceView* space() const { return space_; }
     QDockWidget* dock(const QString& name) const;
     QString helpLine() const;
+    // Why the last change was refused, beside what it was about: the field typed in, or the pointer on the
+    // table. Hidden until a change is refused, and again at the next thing said or a click on it.
+    QLabel* problemNote() const { return problemNote_; }
     ViewLayout viewLayout() const { return layout_; }
     // Every press of a mouse button in the program: what is typed is taken first.
     bool eventFilter(QObject* watched, QEvent* event) override;
@@ -296,6 +299,8 @@ private:
     SpaceView* space_;
     QSplitter* views_;
     QLabel* help_;
+    QLabel* problemNote_;
+    void noteProblem(const QString& why, const QWidget& over, QPoint at);  // problemNote_ shown at `at` in `over`
     QLabel* pointerAt_;  // where the pointer is on the table
     QProgressBar* preparing_;
     QTimer* timer_;

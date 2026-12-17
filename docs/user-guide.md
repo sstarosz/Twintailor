@@ -432,6 +432,11 @@ length. With no edge selected, Measure is the tape for the body (above).
 - **Timeline**: every step of a panel can be changed, switched off, or looked
   back at. A layer switched off or on stays where it is on screen, to compare
   by clicking its eye again and again.
+- **Why a change was not made**: a number that is refused, or a drag on the
+  table that cannot be done (a corner a formula places), says why in red
+  beside the field typed in, or by the pointer on the table, as well as in the
+  help line. The words stay until the next thing is said; a click on them puts
+  them away.
 - **What a layer does**: with the pointer on a layer's card in the Attribute
   Editor, the table lights what it does: the corner an Adjust point moves, the
   edge a Curve bends, the line a Line draws, a mirror's other half. A layer

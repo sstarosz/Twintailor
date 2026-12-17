@@ -209,6 +209,13 @@ MainWindow::MainWindow(session::Threading threading, QWidget* parent) : QMainWin
     resizeDocks({outlinerDock, attributesDock}, {280 + uses + parametersScroll->verticalScrollBar()->sizeHint().width(), 300}, Qt::Horizontal);
     docks_ = {outlinerDock, parametersDock, attributesDock};
 
+    problemNote_ = new QLabel(this);
+    problemNote_->setObjectName("problemNote");
+    problemNote_->setWordWrap(true);
+    problemNote_->setStyleSheet(QString("QLabel { color: %1; background: %2; border: 1px solid %1; border-radius: 5px; padding: 4px 7px; }")
+                                    .arg(theme::error.name(), theme::header.name()));
+    problemNote_->hide();
+
     help_ = new QLabel(this);
     help_->setObjectName("helpLine");
     // The help line gives way to the numbers beside it: cut at its own edge, not
@@ -455,7 +462,10 @@ bool MainWindow::answer(const std::expected<void, std::string>& done, ValueField
         say("Not changed: " + why, true);
         const QPointer<ValueField> marked = field;
         refresh();  // first: showing a field takes its mark off
-        if (marked) marked->refuse(why);
+        if (marked) {
+            marked->refuse(why);
+            noteProblem(why, *marked, QPoint(0, marked->height() - 14));
+        }
         return false;
     }
     if (helpLine() != pausedHint) say({});  // a drag's next step leaves that said
@@ -568,7 +578,10 @@ void MainWindow::on(const session::Gesture& gesture) {
     const session::Outcome done = drafting_.handle(session_, gesture);
     if (std::holds_alternative<session::PastePanel>(gesture) && done.refused) table_->cancel();  // nothing to carry
     if (!done.notice.empty()) say(QString::fromStdString(done.notice), done.refused);
-    else if ((std::holds_alternative<session::MoveCorner>(gesture) || std::holds_alternative<session::MovePanel>(gesture)) && helpLine() != pausedHint) say({});
+    // A drag's next step leaves the words of the last; not why the drag was refused, which stay till it ends.
+    else if ((std::holds_alternative<session::MoveCorner>(gesture) || std::holds_alternative<session::MovePanel>(gesture)) && helpLine() != pausedHint &&
+             !problemNote_->isVisible())
+        say({});
     // What can be done with the seam just chosen.
     if (std::holds_alternative<session::SelectSeams>(gesture) && drafting_.mode() == session::SelectionMode::Seam && done.notice.empty() && helpLine() != pausedHint)
         say(hintFor(drafting_.mode(), drafting_.selection.seams.size() == 1));
@@ -576,6 +589,8 @@ void MainWindow::on(const session::Gesture& gesture) {
     refresh();
     frameTimes_.took(session::FrameTimes::Work::Change, static_cast<double>(took.nsecsElapsed()) / 1e6);
     if (done.openLayer) attributes_->openLayer(*done.openLayer);
+    // Refused on the table: the words by the pointer, where the person is looking.
+    if (done.refused && !done.notice.empty() && sender() == table_) noteProblem(QString::fromStdString(done.notice), *table_, table_->pointer().toPoint());
     if (done.typeLength) {
         // The length is a field of a layer, but it is typed on the table, where the edge is: the
         // Attribute Editor is the back end of this, not the way to work.
@@ -678,6 +693,21 @@ void MainWindow::stopPicking() {
 
 bool MainWindow::pausedByChange() const { return shelf_->simulate()->isChecked() && !session_.simulating() && session_.clothShown(); }
 
+void MainWindow::noteProblem(const QString& why, const QWidget& over, QPoint at) {
+    if (why.isEmpty() || !over.isVisible()) return;
+    problemNote_->setText(why);
+    problemNote_->setFixedWidth(std::min(problemNote_->fontMetrics().horizontalAdvance(why) + 20, 360));
+    problemNote_->adjustSize();
+    // Below and right of the place, kept inside the window.
+    QPoint place = over.mapTo(this, at) + QPoint(12, 14);
+    place.setX(std::clamp(place.x(), 0, std::max(0, width() - problemNote_->width())));
+    if (place.y() + problemNote_->height() > height()) place.setY(over.mapTo(this, at).y() - problemNote_->height() - 6);
+    place.setY(std::clamp(place.y(), 0, std::max(0, height() - problemNote_->height())));
+    problemNote_->move(place);
+    problemNote_->raise();
+    problemNote_->show();
+}
+
 void MainWindow::lightPointedLayer() {
     const Document& doc = session_.document();
     if (!layerPointed_ || !doc.contains(*layerPointed_)) {
@@ -688,6 +718,7 @@ void MainWindow::lightPointedLayer() {
 }
 
 void MainWindow::say(const QString& words, bool problem) {
+    problemNote_->hide();  // what was refused before is said no more
     QString line = words;
     if (pausedByChange()) {
         shelf_->simulate()->setChecked(false);
@@ -850,7 +881,10 @@ void MainWindow::connectParts() {
         if (choosing_) return;
         if (const std::optional<Vec2> flat = render::flatOf(session_.shownMesh(), hit)) drafting_.clothSpot = session::ClothSpot{hit.panel, *flat};
     });
-    connect(table_, &TableView::told, this, [this](const QString& why) { say(why, true); });
+    connect(table_, &TableView::told, this, [this](const QString& why) {
+        say(why, true);
+        noteProblem(why, *table_, table_->pointer().toPoint());
+    });
     // Not at once: it may come out of the middle of showing something, whose words it is to follow.
     connect(space_, &SpaceView::told, this, [this](const QString& why) { say(why, true); }, Qt::QueuedConnection);
     connect(table_, &TableView::hinted, this, [this](const QString& next) {
@@ -1448,6 +1482,10 @@ void MainWindow::buildMenus() {
 // A button of a dock or of the toolbar takes no focus, so a click on it would leave the field
 // typed in as it is, and change the pattern under it.
 bool MainWindow::eventFilter(QObject* watched, QEvent* event) {
+    if (watched == problemNote_ && event->type() == QEvent::MouseButtonPress) {
+        problemNote_->hide();
+        return true;  // the click goes no further, to the table under it
+    }
     if (event->type() == QEvent::MouseButtonPress && !failed_ && !QApplication::activePopupWidget()) {  // a field's own menu leaves it
         const auto* typing = qobject_cast<QLineEdit*>(QApplication::focusWidget());
         const auto* pressed = qobject_cast<QWidget*>(watched);
@@ -1490,7 +1528,10 @@ std::optional<Expr> MainWindow::read(const QString& text, Unit unit, ValueField*
     if (const TextError* problem = std::get_if<TextError>(&value)) {
         const QString why = QString::fromStdString(problem->message);
         say(why, true);
-        if (field) field->refuse(why);
+        if (field) {
+            field->refuse(why);
+            noteProblem(why, *field, QPoint(0, field->height() - 14));
+        }
         return std::nullopt;
     }
     return std::get<Expr>(value);

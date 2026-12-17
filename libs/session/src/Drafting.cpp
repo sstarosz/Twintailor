@@ -786,7 +786,7 @@ Outcome Drafting::on(Session& session, const MoveCorner& g) {
     if (g.phase == DragPhase::Begin) {
         const auto movable = movableCorners(session.document(), session.editor().shapes(), grabbed, Vec2{});
         draggingCorners_ = movable.has_value();
-        if (!movable) outcome.notice = movable.error();  // a formula places them
+        if (!movable) refuse(outcome, movable.error());  // a formula places them
     }
     if (!draggingCorners_) return outcome;
     // Held to one axis, the other coordinate is not moved at all, whatever the pointer does.
