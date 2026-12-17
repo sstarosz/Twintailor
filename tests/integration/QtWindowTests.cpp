@@ -1,6 +1,8 @@
 // The Qt window, used through its own widgets the way a person would, without
 // a screen (QT_QPA_PLATFORM=offscreen): what the document became is checked.
 
+#include <catch2/reporters/catch_reporter_event_listener.hpp>
+#include <catch2/reporters/catch_reporter_registrars.hpp>
 #include <QAbstractButton>
 #include <QAction>
 #include <algorithm>
@@ -97,9 +99,8 @@ QT_END_NAMESPACE
 
 namespace {
 
-// One application for the whole run, as Qt wants. It is never deleted: on
-// the off-screen platform, closing it after mouse events were sent crashes
-// as the program ends (seen with Qt 6.2), after every test has passed.
+// One application for the whole run, as Qt wants. EndsTheApplication deletes it
+// when the run ends.
 Application& application() {
     static int argc = 1;
     static char name[] = "twintailor_qt_window_tests";
@@ -124,6 +125,21 @@ Application& application() {
     (void)driverKept;
     return app;
 }
+
+// Deletes the application when every test has run, while all of Qt is still loaded. Left to the end of the
+// program, Qt's platform without a screen crashed in its own clean-up once lists had been opened (#268), after
+// the run had passed, so that CTest did not see it. Ended here, a crash fails the run.
+class EndsTheApplication : public Catch::EventListenerBase {
+public:
+    using Catch::EventListenerBase::EventListenerBase;
+    void testRunEnded(const Catch::TestRunStats&) override {
+        if (!QApplication::instance()) return;  // no test made it: listing the tests, say
+        QApplication::processEvents();
+        QApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+        delete QApplication::instance();
+    }
+};
+CATCH_REGISTER_LISTENER(EndsTheApplication)
 
 // The window with the T-shirt body open, the cloth stepping once a tick.
 struct Window {
@@ -6135,10 +6151,13 @@ TEST_CASE("no card of the Attribute Editor is wider than the dock; what a length
                    "the corner without the layer it comes from");
             EXPECT((list->itemData(1, Qt::ToolTipRole).toString().contains(" of ")), "which the tooltip says");
         }
-        // Asked of the list that opens, not by opening it: each window opened off screen is one more thing to
-        // close, and Qt's platform without a screen crashed as the program ended after many of them.
-        for (QComboBox* list : layers->findChildren<QComboBox*>())
-            EXPECT((list->view()->minimumWidth() >= list->view()->sizeHintForColumn(0)), "opened, the list shows its entries whole");
+        // Each list opened, as a person opens it.
+        for (QComboBox* list : layers->findChildren<QComboBox*>()) {
+            list->showPopup();
+            QApplication::processEvents();
+            EXPECT((list->view()->isVisible() && list->view()->width() >= list->view()->sizeHintForColumn(0)), "opened, the list shows its entries whole");
+            list->hidePopup();
+        }
     }
     EXPECT((setLengths >= 4), "the trousers' set lengths were among them");
 }
