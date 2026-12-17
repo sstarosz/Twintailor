@@ -45,6 +45,48 @@ using session::Tool;
 
 namespace {
 
+// A thick smoothed line is slow when it is long and drawn as one polygon or
+// polyline, or with round caps: 10 ms for the four sides of a panel that fills
+// a 4K table. The same segments drawn one by one with square caps (which also
+// fill the outer corner where two meet) cost a twentieth of that. A pen with
+// round caps is drawn so as well, flat, with a dot at each end and where the
+// line turns: a long curved edge 6 px wide at 4K costs 0.3 ms that way, against
+// 2.5 ms as a polyline and 1.4 ms as segments with round caps.
+void strokeSegments(QPainter& painter, const QPolygonF& points, bool closed) {
+    QVector<QLineF> segments;
+    segments.reserve(points.size());
+    for (qsizetype i = 1; i < points.size(); ++i) segments.append(QLineF(points[i - 1], points[i]));
+    if (closed && points.size() > 2) segments.append(QLineF(points.back(), points.front()));
+    const QPen pen = painter.pen();
+    if (pen.capStyle() != Qt::RoundCap || pen.style() != Qt::SolidLine || segments.isEmpty()) {
+        painter.drawLines(segments);
+        return;
+    }
+    QPen flat = pen;
+    flat.setCapStyle(Qt::FlatCap);
+    painter.setPen(flat);
+    painter.drawLines(segments);
+    // Where one segment meets the next at more than a few degrees, a flat cap leaves a notch on the outer side.
+    QVector<QPointF> dots;
+    if (!closed) dots << segments.front().p1() << segments.back().p2();
+    const auto turns = [](const QLineF& in, const QLineF& out) {
+        const double lengths = in.length() * out.length();
+        if (lengths <= 0.0) return false;
+        const double cosine = (in.dx() * out.dx() + in.dy() * out.dy()) / lengths;
+        return cosine < 0.985;  // about 10 degrees
+    };
+    for (qsizetype i = 1; i < segments.size(); ++i)
+        if (turns(segments[i - 1], segments[i])) dots << segments[i].p1();
+    if (closed && segments.size() > 2 && turns(segments.back(), segments.front())) dots << segments.front().p1();
+    const QBrush brushBefore = painter.brush();
+    painter.setPen(Qt::NoPen);
+    painter.setBrush(pen.brush());
+    const double radius = pen.widthF() / 2.0;
+    for (const QPointF& dot : dots) painter.drawEllipse(dot, radius, radius);
+    painter.setBrush(brushBefore);
+    painter.setPen(pen);
+}
+
 constexpr double reach = 10.0;   // how close, in pixels, the pointer must be to take hold of something
 
 double distance(QPointF a, QPointF b) { return std::hypot(a.x() - b.x(), a.y() - b.y()); }
@@ -1765,7 +1807,7 @@ void TableView::paintTool(QPainter& p) const {
     const auto paintSides = [&](const session::TableSeam& seam, double width) {
         for (const session::TableSeam::Part& part : seam.parts) {
             p.setPen(QPen(part.sideB ? theme::seamSecond : theme::seam, width, Qt::SolidLine, Qt::RoundCap));
-            p.drawPolyline(onScreen(part.along));
+            strokeSegments(p, onScreen(part.along), false);
         }
     };
     if (sewing_ && preview) {
@@ -1831,7 +1873,7 @@ void TableView::paintTool(QPainter& p) const {
             if (const Drawn* d = drawnOf(dragged->panel)) {
                 const bool second = (sewing_ && sewing_->second) || sewFrom_.has_value();
                 p.setPen(QPen(second ? theme::seamSecond : theme::seam, 6, Qt::SolidLine, Qt::RoundCap));
-                for (const session::TableSeam::Part& part : placedSeam({*dragged}, {}).parts) p.drawPolyline(onScreen(part.along));
+                for (const session::TableSeam::Part& part : placedSeam({*dragged}, {}).parts) strokeSegments(p, onScreen(part.along), false);
                 p.setPen(theme::offered);
                 p.drawText(pointer_ + QPointF(14, 22), QString::fromStdString(formatValue(lengthOf(d->pattern, *dragged), Unit::Length)));
             }
@@ -1859,8 +1901,8 @@ void TableView::paintTool(QPainter& p) const {
         p.setPen(QPen(theme::offered, 6, Qt::SolidLine, Qt::RoundCap));
         // With edges chosen to sew, the edge under the pointer is in the preview already, in its side's colour.
         const bool inPreview = preview && (sewing_ || sewFrom_);
-        if (offer_->edge && !inPreview) p.drawPolyline(polyline(*d, *offer_->edge));
-        if (offer_->line) p.drawPolyline(onScreen(pointsOfLine(d->pattern, *offer_->line)));
+        if (offer_->edge && !inPreview) strokeSegments(p, polyline(*d, *offer_->edge), false);
+        if (offer_->line) strokeSegments(p, onScreen(pointsOfLine(d->pattern, *offer_->line)), false);
         if (offer_->place) {
             p.setPen(Qt::NoPen);
             p.setBrush(theme::offered);
@@ -1928,7 +1970,7 @@ void TableView::paintChoice(QPainter& p) const {
         }
         p.setBrush(Qt::NoBrush);
         p.setPen(QPen(lit ? theme::offered : faint, lit ? 6 : 3, Qt::SolidLine, Qt::RoundCap));
-        p.drawPolyline(onScreen(shape));
+        strokeSegments(p, onScreen(shape), false);
     }
 }
 
@@ -2527,18 +2569,6 @@ namespace {
 
 // The dot of the spot of the cloth pressed last in 3D, in pixels: as big as the 3D view's.
 constexpr double spotRadius = 6.6;
-
-// A thick smoothed line is slow when it is long and drawn as one polygon or
-// polyline, or with round caps: 10 ms for the four sides of a panel that fills
-// a 4K table. The same segments drawn one by one with square caps (which also
-// fill the outer corner where two meet) cost a twentieth of that.
-void strokeSegments(QPainter& painter, const QPolygonF& points, bool closed) {
-    QVector<QLineF> segments;
-    segments.reserve(points.size());
-    for (qsizetype i = 1; i < points.size(); ++i) segments.append(QLineF(points[i - 1], points[i]));
-    if (closed && points.size() > 2) segments.append(QLineF(points.back(), points.front()));
-    painter.drawLines(segments);
-}
 
 // A colour as a seam that is off has it: faded towards the table's colour, and solid, so that the panel's outline
 // does not shine through it.
@@ -3244,11 +3274,11 @@ void TableView::paintEdges(QPainter& p, const std::optional<Held>& box) const {
     for (const session::TableLine& line : lines_) {
         if ((!box || box->adds) && std::ranges::contains(chosenLines_, line.line)) {
             p.setPen(QPen(theme::selected, 4, Qt::SolidLine, Qt::RoundCap));
-            p.drawPolyline(onScreen(line.along));
+            strokeSegments(p, onScreen(line.along), false);
         }
         if (pointedLine_ == line.line || (boxed && std::ranges::contains(boxed->lines, line.line))) {
             p.setPen(QPen(offered, 9, Qt::SolidLine, Qt::RoundCap));
-            p.drawPolyline(onScreen(line.along));
+            strokeSegments(p, onScreen(line.along), false);
         }
     }
 }
