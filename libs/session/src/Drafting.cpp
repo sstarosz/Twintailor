@@ -725,11 +725,6 @@ Outcome Drafting::on(Session& session, const PlaceAgain& g) {
 
 Along axisOf(Vec2 by) { return std::abs(by.x) >= std::abs(by.y) ? Along::X : Along::Y; }
 
-Vec2 movedExactly(Vec2 by, double distance) {
-    const double gone = length(by);
-    return gone < 1e-9 ? Vec2{} : by * (distance / gone);
-}
-
 Outcome Drafting::on(Session& session, const RotatePanel& g) {
     Outcome outcome;
     if (const Carried* carried = carries(session.document(), g.panel, g.phase))

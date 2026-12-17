@@ -298,6 +298,11 @@ void TableView::show(const Document& doc, const Result& shapes, std::optional<Pa
 }
 
 bool TableView::event(QEvent* event) {
+    // Tab, while a move is typed, goes from x to y: it would otherwise take the focus to the next widget.
+    if (event->type() == QEvent::KeyPress) {
+        const auto* key = static_cast<QKeyEvent*>(event);
+        if ((key->key() == Qt::Key_Tab || key->key() == Qt::Key_Backtab) && typeDistance(*key)) return true;
+    }
     const bool handled = QWidget::event(event);
     // The pointer, a key or leaving the table can change the seam a click would make.
     if (event->type() != QEvent::Paint) tellSewing();
@@ -568,13 +573,16 @@ bool TableView::typeDistance(const QKeyEvent& event) {
     if (!drag_ || !drag_->moved) return false;
     const Grab::Kind kind = drag_->grab.kind;
     if (kind == Grab::Kind::Box || kind == Grab::Kind::Gizmo) return false;
-    QString& typed = drag_->typed;
+    Drag& drag = *drag_;
+    QString& typed = drag.typed.at(drag.typing);
     const QString text = event.text();
     const bool digit = text.size() == 1 && (text[0].isDigit() || text[0] == '.' || text[0] == ',' || (text[0] == '-' && typed.isEmpty()));
     const bool enter = event.key() == Qt::Key_Return || event.key() == Qt::Key_Enter;
+    const bool anyTyped = !drag.typed[0].isEmpty() || !drag.typed[1].isEmpty();
     if (digit) typed += text[0] == ',' ? QChar('.') : text[0];
+    else if (event.key() == Qt::Key_Tab || event.key() == Qt::Key_Backtab) drag.typing = 1 - drag.typing;
     else if (event.key() == Qt::Key_Backspace && !typed.isEmpty()) typed.chop(1);
-    else if (!enter || typed.isEmpty()) return false;
+    else if (!enter || !anyTyped) return false;
     // The pointer stays where it is: the number says how far, the pointer which way.
     const bool oneAxis = drag_->along != session::Along::Both;
     dragTo(pointer_, false, oneAxis, enter);
@@ -584,6 +592,38 @@ bool TableView::typeDistance(const QKeyEvent& event) {
         update();
     }
     return true;
+}
+
+void TableView::paintMoveBoxes(QPainter& p) const {
+    const Drag& drag = *drag_;
+    const bool typing = !drag.typed[0].isEmpty() || !drag.typed[1].isEmpty();
+    const QFontMetricsF metrics(p.font());
+    const double pad = 5.0, gap = 8.0, high = metrics.height() + 2.0 * pad;
+    QPointF at = pointer_ + QPointF(16, 14);
+    p.save();
+    for (std::size_t axis = 0; axis < 2; ++axis) {
+        const double gone = axis == 0 ? drag.by.x : drag.by.y;
+        const bool lit = typing ? drag.typing == axis : axis == 0;  // where a digit goes
+        // What is typed, as typed; otherwise how far the pointer took it.
+        const QString number = typing ? drag.typed.at(axis) : QString::fromStdString(formatValue(gone, Unit::Length));
+        const QString label = axis == 0 ? "x" : "y";
+        const QString shown = typing ? number + (lit ? "|" : "") + " cm" : number;
+        const double wide = metrics.horizontalAdvance(label) + gap + std::max(metrics.horizontalAdvance(shown), 40.0) + 2.0 * pad;
+        const QRectF box(at, QSizeF(wide, high));
+        p.setPen(QPen(lit ? theme::selected : theme::quiet, lit ? 2.0 : 1.0));
+        p.setBrush(theme::field);
+        p.drawRoundedRect(box, 5.0, 5.0);
+        p.setPen(axis == 0 ? theme::axisX : theme::axisY);
+        p.drawText(box.adjusted(pad, 0, 0, 0), Qt::AlignVCenter | Qt::AlignLeft, label);
+        p.setPen(typing ? theme::text : theme::quiet);
+        p.drawText(box.adjusted(pad + metrics.horizontalAdvance(label) + gap, 0, -pad, 0), Qt::AlignVCenter | Qt::AlignLeft, shown);
+        at.rx() += wide + gap;
+    }
+    const QString held = drag.along == session::Along::X ? "  x only" : drag.along == session::Along::Y ? "  y only" : "";
+    const QString how = typing ? "Enter keeps · Tab: x or y · Esc cancels" : "Type a number to move exactly · Tab: x or y";
+    p.setPen(theme::quiet);
+    p.drawText(pointer_ + QPointF(16, 14 + high + metrics.ascent() + 4.0), how + held);
+    p.restore();
 }
 
 bool TableView::edit(const QKeyEvent& event) {
@@ -779,17 +819,6 @@ void TableView::mousePressEvent(QMouseEvent* event) {
         // A corner is clicked or dragged; anywhere else it is a click or a box. Which is told on release.
         Grab grab{Grab::Kind::Box, PanelId{}, {}, {}, false, at, session::TableHandle::Middle};
         if (pickingCorners()) {
-            const std::optional<session::TableGizmo> arrows = cornerArrows();
-            const std::optional<session::TableHandle> arrow = arrows ? session::handleAt(*arrows, at) : std::nullopt;
-            if (arrow && *arrow != session::TableHandle::Middle) {
-                // An arrow of the chosen corner: it is dragged along that axis alone.
-                const session::PanelCorner& corner = corners_.front();
-                drag_ = Drag{Grab{Grab::Kind::Corner, corner.panel, corner.corner, {}, false, arrows->centre, *arrow}, at, event->position(), 0.0, false, std::nullopt};
-                drag_->along = *arrow == session::TableHandle::AlongX ? session::Along::X : session::Along::Y;
-                offered_.reset();
-                update();
-                return;
-            }
             if (const std::optional<session::TableCorner> corner = session::cornerAt(allCorners_, at, reach / scale_, selected_))
                 grab = Grab{Grab::Kind::Corner, corner->panel, corner->corner, {}, false, corner->at, session::TableHandle::Middle};
             // A length label keeps the corners chosen, as it keeps the panel in the panel mode: its double-click types it.
@@ -854,9 +883,7 @@ void TableView::dragTo(QPointF screen, bool snapping, bool oneAxis, bool release
     // Shift: what is dragged goes along the axis the pointer first moved furthest along, and stays
     // where it is until it has. Letting go of Shift frees it again.
     const auto holdToAxis = [&](double& dx, double& dy) {
-        // A corner's arrow holds it to its axis, with or without Shift.
-        const bool byArrow = drag.grab.kind == Grab::Kind::Corner && drag.grab.handle != session::TableHandle::Middle;
-        if (!oneAxis && !byArrow) drag.along = session::Along::Both;
+        if (!oneAxis) drag.along = session::Along::Both;
         else if (drag.along == session::Along::Both && distance(screen, drag.pressedOnScreen) >= axisChosenAfter)
             drag.along = session::axisOf(at - drag.pressedAt);
         if (oneAxis && drag.along == session::Along::Both) dx = dy = 0.0;
@@ -900,18 +927,13 @@ void TableView::dragTo(QPointF screen, bool snapping, bool oneAxis, bool release
         double dx = roundTo(target.x - grab.thingWasAt.x, snapping ? 1e-6 : 0.1);
         double dy = roundTo(target.y - grab.thingWasAt.y, snapping ? 1e-6 : 0.1);
         holdToAxis(dx, dy);
-        // A distance typed while it is held: exactly so far, the way the pointer went.
-        bool read = false;
-        const double typed = drag.typed.toDouble(&read);
-        if (read) {
-            double wayX = at.x - drag.pressedAt.x, wayY = at.y - drag.pressedAt.y;
-            holdToAxis(wayX, wayY);
-            const Vec2 exactly = session::movedExactly({wayX, wayY}, typed);
-            dx = exactly.x;
-            dy = exactly.y;
+        // Typed while it is held: exactly so far across and up, wherever the pointer is.
+        if (!drag.typed[0].isEmpty() || !drag.typed[1].isEmpty()) {
+            dx = drag.typed[0].toDouble();  // "-" or "" alone is 0
+            dy = drag.typed[1].toDouble();
         }
-        readout_ = moveSaid(dx, dy);
-        if (!drag.typed.isEmpty()) readout_ += "  typed " + drag.typed + " cm · Enter";
+        drag.by = {dx, dy};
+        readout_ = moveSaid(dx, dy);  // said in the boxes by the pointer
         if (grab.kind == Grab::Kind::Panel) emit gestured(session::MovePanel{grab.panel, grab.thingWasAt + Vec2{dx, dy}, phase});
         if (grab.kind == Grab::Kind::Corner) emit gestured(session::MoveCorner{grab.panel, grab.corner, {dx, dy}, phase, drag.along});
         if (grab.kind == Grab::Kind::Handle) emit gestured(session::MoveHandle{grab.panel, grab.edge, grab.endHandle, {dx, dy}, phase});
@@ -970,16 +992,11 @@ void TableView::mouseMoveEvent(QMouseEvent* event) {
         dragTo(event->position(), event->modifiers() & Qt::ControlModifier, event->modifiers() & Qt::ShiftModifier, false);
     } else if (pickingCorners()) {
         const std::optional<QPointF> was = offered_;
-        const std::optional<session::TableHandle> wasHandle = gizmoOffered_;
-        const std::optional<session::TableGizmo> arrows = cornerArrows();
-        const std::optional<session::TableHandle> arrow = arrows ? session::handleAt(*arrows, toTable(event->position())) : std::nullopt;
-        gizmoOffered_ = arrow && *arrow != session::TableHandle::Middle ? arrow : std::nullopt;
-        const std::optional<session::TableCorner> corner =
-            gizmoOffered_ ? std::nullopt : session::cornerAt(allCorners_, toTable(event->position()), reach / scale_, selected_);
+        const std::optional<session::TableCorner> corner = session::cornerAt(allCorners_, toTable(event->position()), reach / scale_, selected_);
         offered_ = corner ? std::optional<QPointF>(toScreen(corner->at)) : std::nullopt;
-        if (corner || gizmoOffered_) setCursor(Qt::PointingHandCursor);
+        if (corner) setCursor(Qt::PointingHandCursor);
         else unsetCursor();
-        if (was != offered_ || wasHandle != gizmoOffered_) update();
+        if (was != offered_) update();
     } else if (pickingEdges()) {
         // An edge first; a line inside a panel, a pleat's fold too, where no edge is near.
         const std::optional<PanelEdge> was = pointedEdge_;
@@ -3012,7 +3029,6 @@ void TableView::paintEvent(QPaintEvent*) {
             if (!vertex.seam) paintCorner(p, toScreen(vertex.position), false, false);
     }
     if (pickingCorners()) paintCorners(p, cornersStay);
-    if (pickingCorners()) paintCornerArrows(p);
     if (cornered) paintTaken(p, *cornered);
     paintDarts(p);
     paintCutAway(p);
@@ -3056,7 +3072,9 @@ void TableView::paintEvent(QPaintEvent*) {
             if (alongX) p.drawLine(QPointF(0, was.y()), QPointF(width(), was.y()));
             else p.drawLine(QPointF(was.x(), 0), QPointF(was.x(), height()));
         }
-        if (!readout_.isEmpty()) {
+        const bool moves = drag_->moved && drag_->grab.kind != Grab::Kind::Box && drag_->grab.kind != Grab::Kind::Gizmo;
+        if (moves) paintMoveBoxes(p);
+        else if (!readout_.isEmpty()) {
             p.setPen(theme::offered);
             p.drawText(pointer_ + QPointF(14, 22), readout_);
         }
@@ -3363,42 +3381,6 @@ void TableView::paintEdgeLengths(QPainter& p, std::vector<QRectF>& taken, bool c
         p.setPen(theme::selected);
         p.drawText(box, Qt::AlignCenter, text);
     }
-}
-
-std::optional<session::TableGizmo> TableView::cornerArrows() const {
-    if (!pickingCorners() || corners_.size() != 1) return std::nullopt;
-    const session::PanelCorner& chosenCorner = corners_.front();
-    const Drawn* d = drawnOf(chosenCorner.panel);
-    if (!d) return std::nullopt;
-    for (std::size_t i = 0; i < d->cornerLocks.size() && i < d->pattern.vertices.size(); ++i)
-        if (d->pattern.vertices[i].name == chosenCorner.corner && !d->cornerLocks[i].empty()) return std::nullopt;
-    for (const session::TableCorner& corner : allCorners_)
-        if (corner.panel == chosenCorner.panel && corner.corner == chosenCorner.corner)
-            return session::TableGizmo{.mode = session::GizmoMode::Move, .centre = corner.at, .angle = 0.0, .cmPerPixel = 1.0 / scale_};
-    return std::nullopt;
-}
-
-void TableView::paintCornerArrows(QPainter& p) const {
-    const std::optional<session::TableGizmo> arrows = cornerArrows();
-    if (!arrows) return;
-    const bool dragged = drag_ && drag_->grab.kind == Grab::Kind::Corner && drag_->grab.handle != session::TableHandle::Middle;
-    const std::optional<session::TableHandle> lit = dragged ? std::optional(drag_->grab.handle) : gizmoOffered_;
-    const QPointF centre = toScreen(arrows->centre);
-    p.save();
-    for (const session::TableHandle along : {session::TableHandle::AlongX, session::TableHandle::AlongY}) {
-        const QColor colour = lit == along ? theme::selected : along == session::TableHandle::AlongX ? theme::axisX : theme::axisY;
-        const QPointF end = toScreen(session::handleEnd(*arrows, along));
-        const QPointF unit = (end - centre) / session::tableArrowPixels;  // one pixel along it
-        const QPointF across(-unit.y(), unit.x());
-        // From just outside the corner's own mark, so that the corner is still taken where it is drawn.
-        p.setPen(QPen(colour, 3.0));
-        p.setBrush(Qt::NoBrush);
-        p.drawLine(centre + unit * session::tableMiddlePixels, end - unit * 10.0);
-        p.setPen(Qt::NoPen);
-        p.setBrush(colour);
-        p.drawPolygon(QPolygonF({end, end - unit * 12.0 + across * 6.0, end - unit * 12.0 - across * 6.0}));
-    }
-    p.restore();
 }
 
 std::optional<session::TableGizmo> TableView::gizmoDrawn() const {

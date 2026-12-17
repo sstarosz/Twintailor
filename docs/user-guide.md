@@ -132,14 +132,14 @@ length. With no edge selected, Measure is the tape for the body (above).
   where it is on the table, x and y. What you type puts it there, a number or
   a formula of the parameters; Enter keeps it as one undo step and Esc takes it
   back. A corner a formula places opens no card: the help line names the
-  formula. In the corner mode one chosen corner has an x arrow (red) and a y
-  arrow (green): dragged by an arrow, it goes along that axis only, as with Shift.
-- **A distance typed during a drag**: while a panel, a corner, a curve handle
-  or a bend is dragged on the table, type a number: it goes that many cm the way
-  the pointer went (along the held axis with Shift or a corner's arrow), and the
-  readout by the pointer shows the number. Enter ends the drag there, and so
-  does letting go; Backspace takes a digit back and Esc the whole drag. A minus
-  goes the other way.
+  formula, also in the corner mode.
+- **A move typed during a drag**: while a panel, a corner, a curve handle or a
+  bend is dragged on the table, two boxes by the pointer show how far it has
+  gone across (x) and up (y), the one a number goes into lit. Type a number and
+  it goes exactly that many cm across; Tab goes to y (and back), so 5, Tab, 15
+  is 5 cm across and 15 cm up. Once a number is typed the pointer no longer
+  moves it, and the box not typed is 0. Enter or letting go ends the drag there;
+  Backspace takes a digit back and Esc the whole drag. A minus goes left or down.
   The Length tool (Draft tab): click an edge, then type its length in a bar
   on the table. A double-click on an edge's length label opens the same bar;
   on an edge nothing sets it adds a Set length layer as long as the edge is

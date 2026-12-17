@@ -103,9 +103,6 @@ enum class Along { Both, X, Y };
 // The axis a drag has gone furthest along (X when it went further sideways than up or down;
 // a tie is X). It is for a window to decide once, when a drag with Shift has gone far enough.
 Along axisOf(Vec2 by);
-// A drag's move made as long as a distance typed while it is held, the way the drag goes; nothing
-// while it has not gone anywhere. A negative distance goes the other way.
-Vec2 movedExactly(Vec2 by, double distance);
 
 struct MoveCorner {
     PanelId panel;

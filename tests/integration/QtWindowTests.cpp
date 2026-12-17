@@ -1365,20 +1365,26 @@ TEST_CASE("a length label is double-clicked as a person does it: the first click
 }
 
 // #241
-TEST_CASE("a number typed during a drag sets the distance exactly: a corner and a panel dragged right, then 12.5 and Enter, are 12.5 cm right, as one undo step", "[qt]")
+TEST_CASE("a number typed during a drag sets the move exactly: boxes for x and y show by the pointer; 12.5 and Enter is 12.5 cm right; 5, Tab, 15 is 5 across and 15 up; one undo step each", "[qt]")
 {
     Table w;
     TableView* table = w.table();
     const PanelId plain = w.panel("plain");
-    const auto type = [&](const QString& text) {
-        for (const QChar c : text) {
-            QKeyEvent pressed(QEvent::KeyPress, c.isDigit() ? Qt::Key_0 + c.digitValue() : Qt::Key_Period, Qt::NoModifier, QString(c));
-            QApplication::sendEvent(table, &pressed);
-        }
-    };
-    const auto enter = [&] {
-        QKeyEvent pressed(QEvent::KeyPress, Qt::Key_Return, Qt::NoModifier);
+    const auto key = [&](Qt::Key which, const QString& text = {}) {
+        QKeyEvent pressed(QEvent::KeyPress, which, Qt::NoModifier, text);
         QApplication::sendEvent(table, &pressed);
+    };
+    const auto type = [&](const QString& text) {
+        for (const QChar c : text) key(c.isDigit() ? static_cast<Qt::Key>(Qt::Key_0 + c.digitValue()) : Qt::Key_Period, QString(c));
+    };
+    // The lit box's frame, in the colour of what is selected, by the pointer.
+    const auto boxLitBy = [&](QPointF pointer) {
+        const QImage picture = table->grab().toImage();
+        const double ratio = picture.devicePixelRatio();
+        for (double y = pointer.y() + 8.0; y < pointer.y() + 60.0; y += 1.0)
+            for (double x = pointer.x() + 10.0; x < pointer.x() + 120.0; x += 1.0)
+                if (picture.pixelColor((QPointF(x, y) * ratio).toPoint()) == theme::selected) return true;
+        return false;
     };
 
     w.window.shelf()->action(session::SelectionMode::Corner)->trigger();
@@ -1386,10 +1392,11 @@ TEST_CASE("a number typed during a drag sets the distance exactly: a corner and 
     const QPointF from = table->toScreen(was);
     send(table, QEvent::MouseButtonPress, from, Qt::LeftButton, Qt::LeftButton, {});
     for (int i = 1; i <= 3; ++i) send(table, QEvent::MouseMove, by(from, table, i, 0), Qt::NoButton, Qt::LeftButton, {});
+    EXPECT(boxLitBy(by(from, table, 3, 0)), "while the corner is dragged, a box for x is lit by the pointer: a number typed goes there");
     type("12.5");
     w.window.tick();
     EXPECT((std::abs(w.corner(plain, 1, 1).x - was.x - 12.5) < 1e-9), "while the number is typed, the corner shows where it will be");
-    enter();
+    key(Qt::Key_Return);
     send(table, QEvent::MouseButtonRelease, by(from, table, 3, 0), Qt::LeftButton, Qt::NoButton, {});
     w.window.tick();
     const Vec2 now = w.corner(plain, 1, 1);
@@ -1397,6 +1404,19 @@ TEST_CASE("a number typed during a drag sets the distance exactly: a corner and 
     w.window.shelf()->undo()->trigger();
     w.window.tick();
     EXPECT((length(w.corner(plain, 1, 1) - was) < 1e-9), "one undo puts it back");
+
+    send(table, QEvent::MouseButtonPress, from, Qt::LeftButton, Qt::LeftButton, {});
+    for (int i = 1; i <= 3; ++i) send(table, QEvent::MouseMove, by(from, table, i, i), Qt::NoButton, Qt::LeftButton, {});
+    type("5");
+    key(Qt::Key_Tab);
+    type("15");
+    key(Qt::Key_Return);
+    send(table, QEvent::MouseButtonRelease, by(from, table, 3, 3), Qt::LeftButton, Qt::NoButton, {});
+    w.window.tick();
+    const Vec2 both = w.corner(plain, 1, 1);
+    EXPECT((std::abs(both.x - was.x - 5.0) < 1e-9 && std::abs(both.y - was.y - 15.0) < 1e-9), "5, Tab, 15 and Enter puts it 5 cm across and 15 cm up");
+    w.window.shelf()->undo()->trigger();
+    w.window.tick();
 
     w.window.shelf()->action(session::SelectionMode::Panel)->trigger();
     const Vec2 placed = w.doc().get(plain).at;
@@ -1410,48 +1430,23 @@ TEST_CASE("a number typed during a drag sets the distance exactly: a corner and 
 }
 
 // #204
-TEST_CASE("in the corner mode one chosen corner has an x and a y arrow; dragged on the x arrow, it goes across only, without Shift; several corners have none; a double-click on a corner opens its card", "[qt]")
+TEST_CASE("in the corner mode a double-click on a corner opens its card; with Shift it is two clicks", "[qt]")
 {
     Table w;
     TableView* table = w.table();
     const PanelId plain = w.panel("plain");
     w.window.shelf()->action(session::SelectionMode::Corner)->trigger();
-    const Vec2 topRight = w.corner(plain, 1, 1);
-    click(table, table->toScreen(topRight));
+    const QPointF corner = table->toScreen(w.corner(plain, 1, 1));
+    const QPointF other = table->toScreen(w.corner(plain, 1, -1));
+    click(table, other);
     w.window.tick();
-    REQUIRE(w.window.selectedCorners().size() == 1);
-    const std::optional<session::TableGizmo> arrows = table->cornerArrows();
-    REQUIRE(arrows.has_value());
-    EXPECT((length(arrows->centre - topRight) < 1e-9), "the chosen corner has arrows, standing on it");
-    {
-        const QImage picture = table->grab().toImage();
-        const QPointF middle = (table->toScreen(arrows->centre) + table->toScreen(session::handleEnd(*arrows, session::TableHandle::AlongX))) / 2.0;
-        EXPECT((picture.pixelColor((middle * picture.devicePixelRatio()).toPoint()) == theme::axisX), "its x arrow is drawn in the colour of x");
-    }
+    send(table, QEvent::MouseButtonPress, corner, Qt::LeftButton, Qt::LeftButton, Qt::ShiftModifier);
+    send(table, QEvent::MouseButtonRelease, corner, Qt::LeftButton, Qt::NoButton, Qt::ShiftModifier);
+    send(table, QEvent::MouseButtonDblClick, corner, Qt::LeftButton, Qt::LeftButton, Qt::ShiftModifier);
+    send(table, QEvent::MouseButtonRelease, corner, Qt::LeftButton, Qt::NoButton, Qt::ShiftModifier);
+    w.window.tick();
+    EXPECT((!table->cornerCard()->isVisible()), "with Shift, two quick clicks open no card");
 
-    // Along the arrow and a good way up: the corner goes across only.
-    const QPointF on = (table->toScreen(arrows->centre) * 0.4 + table->toScreen(session::handleEnd(*arrows, session::TableHandle::AlongX)) * 0.6);
-    const Vec2 was = w.corner(plain, 1, 1);
-    send(table, QEvent::MouseButtonPress, on, Qt::LeftButton, Qt::LeftButton, {});
-    for (int i = 1; i <= 5; ++i) send(table, QEvent::MouseMove, by(on, table, i, i), Qt::NoButton, Qt::LeftButton, {});
-    send(table, QEvent::MouseButtonRelease, by(on, table, 5, 5), Qt::LeftButton, Qt::NoButton, {});
-    w.window.tick();
-    const Vec2 now = w.corner(plain, 1, 1);
-    EXPECT((std::abs(now.x - was.x - 5.0) < 0.11 && std::abs(now.y - was.y) < 1e-9), "dragged on the x arrow, the corner goes 5 cm across and none up");
-    EXPECT((w.window.selectedCorners().size() == 1), "and stays chosen");
-
-    w.window.shelf()->undo()->trigger();
-    w.window.tick();
-    click(table, table->toScreen(topRight));
-    w.window.tick();
-    const Vec2 bottomRight = w.corner(plain, 1, -1);
-    send(table, QEvent::MouseButtonPress, table->toScreen(bottomRight), Qt::LeftButton, Qt::LeftButton, Qt::ShiftModifier);
-    send(table, QEvent::MouseButtonRelease, table->toScreen(bottomRight), Qt::LeftButton, Qt::NoButton, Qt::ShiftModifier);
-    w.window.tick();
-    REQUIRE(w.window.selectedCorners().size() == 2);
-    EXPECT((!table->cornerArrows()), "two chosen corners have no arrows");
-
-    const QPointF corner = table->toScreen(topRight);
     click(table, corner);
     send(table, QEvent::MouseButtonDblClick, corner, Qt::LeftButton, Qt::LeftButton, {});
     send(table, QEvent::MouseButtonRelease, corner, Qt::LeftButton, Qt::NoButton, {});

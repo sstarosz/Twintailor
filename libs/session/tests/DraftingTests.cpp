@@ -1509,29 +1509,6 @@ TEST_CASE("the axis a drag went furthest along")
     EXPECT((axisOf({3.0, 3.0}) == Along::X), "a tie is x");
 }
 
-// #241
-TEST_CASE("a corner dragged right, then 12.5 typed and Enter, is 12.5 cm right of where it was, as one undo step")
-{
-    EXPECT((length(movedExactly({3.2, 0.0}, 12.5) - Vec2{12.5, 0.0}) < 1e-12), "a distance typed goes the way the drag went");
-    EXPECT((length(movedExactly({3.0, 4.0}, 10.0) - Vec2{6.0, 8.0}) < 1e-12), "slanted too");
-    EXPECT((length(movedExactly({2.0, 0.0}, -4.0) - Vec2{-4.0, 0.0}) < 1e-12), "a negative distance goes back");
-    EXPECT((length(movedExactly({}, 12.5)) == 0.0), "a drag that has gone nowhere has no way to go");
-
-    Document doc;
-    const PanelId box = doc.add(Panel{.name = "box"});
-    const OpRef<Rect> rect = doc.add(box, Rect{.width = 20_cm, .height = 10_cm});
-    Session session(doc, Threading::OneStepPerAdvance);
-    Drafting drafting;
-    const Vec2 was = session.editor().shapes()[box].position(rect.topRight());
-    // The pointer went 3.2 cm right; then 12.5 is typed and Enter ends the drag there.
-    drafting.handle(session, MoveCorner{box, rect.topRight(), {}, DragPhase::Begin});
-    drafting.handle(session, MoveCorner{box, rect.topRight(), {3.2, 0.0}, DragPhase::Continue});
-    drafting.handle(session, MoveCorner{box, rect.topRight(), movedExactly({3.2, 0.0}, 12.5), DragPhase::End});
-    const Vec2 now = session.editor().shapes()[box].position(rect.topRight());
-    EXPECT((std::abs(now.x - was.x - 12.5) < 1e-9 && now.y == was.y), "the corner is 12.5 cm right of where it was");
-    EXPECT((session.undo() && length(session.editor().shapes()[box].position(rect.topRight()) - was) < 1e-9), "one undo puts it back");
-}
-
 TEST_CASE("selected corners move together, as one undo step")
 {
     Document doc;

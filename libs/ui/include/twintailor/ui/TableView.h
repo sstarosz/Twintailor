@@ -277,9 +277,6 @@ public:
     // The gizmo as it is painted now: while its handle is dragged, one that moves goes with the panel
     // and one that turns or scales stays where it was taken hold of. For tests.
     std::optional<session::TableGizmo> gizmoDrawn() const;
-    // In the corner mode, the arrows of the one corner chosen: the table's x and y, each dragged to move the
-    // corner along it alone. Empty with several corners chosen, or one a formula places. For tests.
-    std::optional<session::TableGizmo> cornerArrows() const;
 
 signals:
     void gestured(const twintailor::session::Gesture& gesture);
@@ -322,9 +319,13 @@ private:
     void frameOn(const Bounds& box);  // this much of the table in view
     // Delete, copy, paste and duplicate; false for any other key.
     bool edit(const QKeyEvent& event);
-    // While a panel, a corner, a handle or a bend is dragged: digits type how far it goes, the way the drag
-    // goes, and Enter ends the drag there. False for any other key, and when nothing that moves is dragged.
+    // While a panel, a corner, a handle or a bend is dragged: digits type how far it goes across (x) or up
+    // (y), Tab goes from one to the other, and Enter ends the drag there. False for any other key, and when
+    // nothing that moves is dragged.
     bool typeDistance(const QKeyEvent& event);
+    // Beside the pointer while something is moved: how far across and up, each in a box, the one being
+    // typed lit, and under them how to type them.
+    void paintMoveBoxes(QPainter& painter) const;
 
     // A panel as drawn: its outline turned and moved to its place on the table.
     struct Drawn {
@@ -382,7 +383,11 @@ private:
         // selects it alone.
         std::optional<session::Pick> onClick;
         bool adds = false;  // a box: Shift or Ctrl is down, so what it takes joins what is selected
-        QString typed;      // how far it goes, in cm, typed while it is held; empty: as far as the pointer
+        // How far it goes across and up, in cm, typed while it is held; both empty: as far as the pointer. Once
+        // one is typed the pointer no longer moves it, and the other is 0 until it is typed too.
+        std::array<QString, 2> typed{};
+        std::size_t typing = 0;  // the one typed into: 0 across, 1 up
+        Vec2 by{};               // how far it has gone, as last sent
     };
 
     // What a drawing tool would act on, under the pointer.
@@ -429,7 +434,6 @@ private:
     bool isFilled(PanelId panel, const CornerRef& corner) const;
     // Every panel's corners, in the corner mode; the selected ones filled if they stay selected.
     void paintCorners(QPainter& painter, bool selectedStay) const;
-    void paintCornerArrows(QPainter& painter) const;
     // The selected edges, and over them the one a click would take, or those a box would.
     void paintEdges(QPainter& painter, const std::optional<Held>& box) const;
     // In the edge mode: the length of each selected edge beside it, and beside the last the total of them all.
