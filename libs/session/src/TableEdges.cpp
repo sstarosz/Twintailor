@@ -1,9 +1,13 @@
 #include "twintailor/session/TableEdges.h"
 
+#include <algorithm>
+#include <variant>
+
 #include "OnTable.h"
 #include "twintailor/core/Document.h"
 #include "twintailor/core/Drawing.h"
 #include "twintailor/core/Evaluate.h"
+#include "twintailor/core/Fields.h"
 #include "twintailor/core/Pattern.h"
 
 namespace twintailor::session {
@@ -66,6 +70,37 @@ std::vector<TableLine> tableLines(const Document& doc, const Result& shapes) {
 }
 
 std::optional<PanelLine> lineAt(std::span<const TableLine> lines, Vec2 at, double reach) { return nearestOf(lines, &TableLine::line, at, reach); }
+
+LitByLayer litBy(const Document& doc, const Result& shapes, OpId layer) {
+    if (!doc.contains(layer)) return {};
+    const PanelId panel = doc.panelOf(layer);
+    const std::vector<ReferenceField> named = references(doc.get(layer));
+    // Named by the layer: the same edge or corner, whichever layers it came through since.
+    const auto refersTo = [&]<class Ref>(const Ref& ref) {
+        return std::ranges::any_of(named, [&](const ReferenceField& field) {
+            const Ref* to = std::get_if<Ref>(&field.value);
+            return to && to->op == ref.op && to->role == ref.role;
+        });
+    };
+    const auto byLayer = [&]<class Ref>(const Ref& ref) { return ref.op == layer || std::ranges::contains(ref.via, layer) || refersTo(ref); };
+    LitByLayer lit;
+    for (TableEdge& edge : tableEdges(doc, shapes))
+        if (edge.side.panel == panel && byLayer(edge.side.edge)) lit.edges.push_back(std::move(edge));
+    for (TableLine& line : tableLines(doc, shapes)) {
+        const LineRef& ref = line.line.line;
+        const bool drawnOrNamed = ref.op == layer || std::ranges::any_of(named, [&](const ReferenceField& field) {
+            const LineRef* to = std::get_if<LineRef>(&field.value);
+            return to && *to == ref;
+        });
+        if (line.line.panel == panel && drawnOrNamed) lit.lines.push_back(std::move(line));
+    }
+    for (const TableCorner& corner : tableCorners(doc, shapes))
+        if (corner.panel == panel && byLayer(corner.corner)) lit.corners.push_back(corner);
+    if (lit.edges.empty() && lit.lines.empty() && lit.corners.empty())
+        for (TableEdge& edge : tableEdges(doc, shapes))
+            if (edge.side.panel == panel) lit.edges.push_back(std::move(edge));
+    return lit;
+}
 
 std::vector<PanelLine> linesIn(std::span<const TableLine> lines, Vec2 corner, Vec2 opposite) { return boxed(lines, &TableLine::line, corner, opposite); }
 

@@ -104,3 +104,27 @@ TEST_CASE("every line inside a panel lies on the table where its panel is, a ple
     EXPECT((linesIn(lines, {45, 0}, {46, 10}) == std::vector<PanelLine>{{two.b, across.line()}}), "a box across the line takes it");
     EXPECT(linesIn(lines, {45, 6}, {55, 9}).empty(), "a box beside it, nothing");
 }
+
+TEST_CASE("a layer pointed at lights what it does on the table: the corner an Adjust point moves, the edge a Curve bends, a mirror's other half")
+{
+    Two two;
+    const OpId moved = two.doc.add(two.a, AdjustPoint{.corner = two.first.topRight(), .dx = 2_cm, .dy = 0_cm}).id;
+    const OpId bent = two.doc.add(two.a, Curve{.edge = two.first.bottom(), .bulge = 3_cm}).id;
+    const OpId mirror = two.doc.add(two.b, Mirror{.across = two.second.right()}).id;
+    const OpId scaled = two.doc.add(two.a, Scale{.x = 1.1, .y = 1.0}).id;
+    const Result shapes = evaluate(two.doc);
+
+    const LitByLayer corner = litBy(two.doc, shapes, moved);
+    EXPECT((corner.edges.empty() && corner.lines.empty() && corner.corners.size() == 1 && corner.corners.front().corner == two.first.topRight()),
+           "an Adjust point lights its corner and nothing else");
+
+    const LitByLayer edge = litBy(two.doc, shapes, bent);
+    EXPECT((edge.corners.empty() && edge.edges.size() == 1 && edge.edges.front().side == PanelEdge{two.a, two.first.bottom()}), "a Curve lights its edge");
+
+    const LitByLayer half = litBy(two.doc, shapes, mirror);
+    EXPECT((!half.edges.empty() && std::ranges::all_of(half.edges, [&](const TableEdge& e) { return e.side.panel == two.b; })), "a mirror lights edges of its own panel only");
+    EXPECT((std::ranges::any_of(half.edges, [&](const TableEdge& e) { return std::ranges::contains(e.side.edge.via, mirror); })), "among them its other half");
+
+    EXPECT((litBy(two.doc, shapes, scaled).edges.size() == 4), "Scale names nothing: the whole panel is lit");
+    EXPECT((litBy(two.doc, shapes, OpId{999}).edges.empty()), "an unknown layer lights nothing");
+}

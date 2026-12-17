@@ -270,6 +270,7 @@ private:
     void connectParts();
     void buildMenus();
     void showSpace();  // the 3D view as the window has it now, if it is seen
+    void lightPointedLayer();  // the table lights what the layer pointed at in the Attribute Editor does
     Outliner::Body bodyNow() const;
     void showMeshCounts();
     // What a gesture on the table changes: decided by the rules both windows share.
@@ -332,6 +333,7 @@ private:
     // Looking back: the selected panel shown on the table as of this step, and
     // what it was then. Nothing is reshaped on the table meanwhile.
     std::optional<OpId> viewUntil_;
+    std::optional<OpId> layerPointed_;  // the layer whose card the pointer is on
     Result past_;  // where the panel carried in space was when the drag began
     // The layer reference being chosen by a click on the table, if one is.
     struct Picking {

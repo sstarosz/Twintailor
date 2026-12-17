@@ -178,6 +178,9 @@ public:
     // The seam whose card the pointer is on in a dock: its edges and links are
     // drawn brighter. Empty: none.
     void lightSeam(std::optional<SeamId> seam);
+    // What a layer pointed at in a dock does: drawn lit over the panels until it is lit again with nothing.
+    void lightLayer(session::LitByLayer lit);
+    const session::LitByLayer& litLayer() const { return litLayer_; }
     // The edges drawn so, and those of the seam a click on the table would take.
     std::vector<std::vector<Vec2>> pointedSeamEdges() const;
     // Where the ring is that shows which corner or handle a press would take hold of.
@@ -429,6 +432,7 @@ private:
     QRectF clearOfNames(QRectF box, QPointF away) const;
     void paintEdgeLengths(QPainter& painter, std::vector<QRectF>& taken, bool chosenIsLabelled);
     void paintPointedSeams(QPainter& painter) const;
+    void paintLitLayer(QPainter& painter) const;
     // A seam that folds the cloth, as a crease is marked, over each of its parts in the crease's colour: dashes for
     // a fold towards the front, dashes and dots for one towards the back, its angle by each part long enough on the
     // screen for it to be read.
@@ -507,6 +511,7 @@ private:
     session::SelectionMode mode_ = session::SelectionMode::Panel;
     std::optional<SeamId> hovered_;  // the seam a click would take
     std::optional<SeamId> lit_;      // the seam pointed at in a dock (lightSeam)
+    session::LitByLayer litLayer_;   // what the layer pointed at in a dock does (lightLayer)
     std::vector<session::TableCorner> allCorners_;  // every corner, in the corner mode only
     std::vector<session::TableEdge> edges_;         // every edge, in the edge mode only
     std::vector<PanelEdge> chosenEdges_;
