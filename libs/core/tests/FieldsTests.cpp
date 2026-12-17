@@ -1,6 +1,7 @@
 // Unit tests of Fields.cpp: operations seen without knowing their type: fields, limits, references.
 
 #include <stdexcept>
+#include <utility>
 #include <variant>
 #include <vector>
 
@@ -48,8 +49,11 @@ TEST_CASE("how many fields use a parameter: of layers, and of other parameters")
     const PanelId skirt = doc.add(Panel{.name = "skirt"});
     doc.add(skirt, Rect{.width = Expr(waist) / 2, .height = Expr(waist) - 10_cm});
     doc.add(skirt, Rect{.width = hip, .height = 4_cm});
-    EXPECT((fieldsUsing(doc, waist) == 3), "a rectangle's width and height, and the parameter front, use waist");
-    EXPECT((fieldsUsing(doc, hip) == 1), "one width uses hip");
+    const std::vector<std::pair<Param, std::size_t>> uses = fieldsUsing(doc);
+    REQUIRE(uses.size() == 3);
+    EXPECT((uses[0] == std::pair{waist, std::size_t{3}}), "a rectangle's width and height, and the parameter front, use waist");
+    EXPECT((uses[1] == std::pair{hip, std::size_t{1}}), "one width uses hip");
+    EXPECT((uses[2].second == 0), "and nothing uses front");
 }
 
 TEST_CASE("views can tell what drives an edge")

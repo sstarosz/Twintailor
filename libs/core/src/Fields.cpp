@@ -5,6 +5,7 @@
 #include <cmath>
 #include <format>
 #include <limits>
+#include <optional>
 #include <type_traits>
 
 #include "twintailor/core/Document.h"
@@ -332,14 +333,19 @@ std::vector<Field> fields(const OpData& operation) {
     return result;
 }
 
-std::size_t fieldsUsing(const Document& doc, Param parameter) {
-    std::size_t using_ = 0;
+std::vector<std::pair<Param, std::size_t>> fieldsUsing(const Document& doc) {
+    std::vector<std::pair<Param, std::size_t>> uses;
+    for (const Param parameter : doc.parameters()) uses.emplace_back(parameter, 0);
+    // One walk of every formula: a document's lookups by handle are each a search.
+    const auto count = [&](const Expr& value, std::optional<Param> owner) {
+        for (auto& [parameter, using_] : uses)
+            if (parameter != owner && refersTo(value, parameter)) ++using_;
+    };
     for (const PanelId panel : doc.panels())
         for (const OpId op : doc.operations(panel))
-            for (const Field& field : fields(doc.get(op))) using_ += refersTo(field.value, parameter) ? 1 : 0;
-    for (const Param other : doc.parameters())
-        if (other != parameter && refersTo(doc.get(other).value, parameter)) ++using_;
-    return using_;
+            for (const Field& field : fields(doc.get(op))) count(field.value, std::nullopt);
+    for (const Param parameter : doc.parameters()) count(doc.get(parameter).value, parameter);
+    return uses;
 }
 
 std::vector<Dimension> dimensions(const OpData& operation, OpId id) {

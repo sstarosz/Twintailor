@@ -9,6 +9,7 @@
 #include <cstddef>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "twintailor/core/Ids.h"
@@ -50,9 +51,9 @@ struct Field {
 
 std::string_view label(const OpData& operation);  // "Rectangle"
 std::vector<Field> fields(const OpData& operation);
-// How many fields use the parameter in their formula: of every panel's layers, and the values of the other
-// parameters. What changes when it changes.
-std::size_t fieldsUsing(const Document& doc, Param parameter);
+// How many fields use each parameter in their formula: of every panel's layers, and the values of the other
+// parameters. What changes when it changes. Each parameter of the document once, in its order.
+std::vector<std::pair<Param, std::size_t>> fieldsUsing(const Document& doc);
 
 // ---- References: the edge, corner, line or panel an operation works on ----
 //
