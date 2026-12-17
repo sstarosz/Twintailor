@@ -39,6 +39,19 @@ TEST_CASE("operations can be edited without knowing their type")
     EXPECT_THROWS([&] { doc.set(untyped, FieldId{2}, 1_cm); }, std::out_of_range, "no third field");
 }
 
+TEST_CASE("how many fields use a parameter: of layers, and of other parameters")
+{
+    Document doc;
+    const Param waist = doc.add(Parameter{.name = "waist", .value = 70_cm});
+    const Param hip = doc.add(Parameter{.name = "hip", .value = 90_cm});
+    doc.add(Parameter{.name = "front", .value = Expr(waist) / 4});
+    const PanelId skirt = doc.add(Panel{.name = "skirt"});
+    doc.add(skirt, Rect{.width = Expr(waist) / 2, .height = Expr(waist) - 10_cm});
+    doc.add(skirt, Rect{.width = hip, .height = 4_cm});
+    EXPECT((fieldsUsing(doc, waist) == 3), "a rectangle's width and height, and the parameter front, use waist");
+    EXPECT((fieldsUsing(doc, hip) == 1), "one width uses hip");
+}
+
 TEST_CASE("views can tell what drives an edge")
 {
     Document doc;

@@ -17,7 +17,9 @@
 #include <string>
 
 #include "twintailor/core/Evaluate.h"
+#include "twintailor/core/Document.h"
 #include "twintailor/core/Expr.h"
+#include "twintailor/core/Fields.h"
 #include "twintailor/core/Text.h"
 #include "twintailor/session/Drafting.h"
 #include "twintailor/ui/Theme.h"
@@ -99,12 +101,39 @@ void ValueField::show(const Expr& value, const Document& doc, const Result& shap
     numberOnly_ = false;
     const std::optional<double> number = asNumber(value);
     const std::optional<double> worked = number ? std::nullopt : valueOf(value, shapes);
-    showText(fieldText(value, unit_, doc), number, worked, worked ? QString::fromStdString(formatValue(*worked, unit_)) : QString());
+    const QString text = fieldText(value, unit_, doc);
+    // The formula whole, which a narrow field may cut, and what it comes to.
+    showText(text, number, worked, number ? QString() : text + (worked ? " (" + QString::fromStdString(formatValue(*worked, unit_)) + ")" : QString()));
+    parameters_.clear();
+    for (const Param parameter : doc.parameters())
+        if (doc.get(parameter).unit == unit_) parameters_ << QString::fromStdString(doc.get(parameter).name);
+    const std::optional<Param> alone = asParameter(value);
+    parameter_ = alone ? QString::fromStdString(doc.get(*alone).name) : QString();
+    // What a number typed here changes: the parameter itself, when the field is nothing but its name.
+    QString says;
+    if (alone) {
+        const std::size_t using_ = fieldsUsing(doc, *alone);
+        says = QString("A number typed here changes the parameter %1, and with it the %2 %3 that use it. To change this field alone, choose Use the number only on its menu.")
+                   .arg(parameter_)
+                   .arg(using_)
+                   .arg(using_ == 1 ? "field" : "fields");
+    } else if (!number) {
+        QStringList used;
+        for (const Param parameter : doc.parameters())
+            if (refersTo(value, parameter)) used << QString::fromStdString(doc.get(parameter).name);
+        if (!used.isEmpty())
+            says = QString("This field follows a formula of %1. A number typed here takes the formula out of this field alone; change %1 in Parameters to change every field that uses it.")
+                       .arg(used.join(", "));
+    }
+    if (statusTip() != says) setStatusTip(says);
 }
 
 void ValueField::show(double value) {
     if (hasFocus() && isModified()) return;  // the user is typing
     numberOnly_ = true;
+    parameters_.clear();
+    parameter_.clear();
+    if (!statusTip().isEmpty()) setStatusTip({});
     showText(fieldText(value, unit_), value, std::nullopt, QString());
 }
 
@@ -365,7 +394,7 @@ void ValueField::contextMenuEvent(QContextMenuEvent* event) {
     QMenu* menu = createStandardContextMenu();
     menu->setAttribute(Qt::WA_DeleteOnClose);
     if (worked_) {
-        auto* plain = new QAction("Formula to number", menu);
+        auto* plain = new QAction("Use the number only", menu);
         plain->setObjectName("formulaToNumber");
         connect(plain, &QAction::triggered, this, [this, value = *worked_] {
             setText(shown_);  // nothing typed before is left to be taken as the field closes
@@ -376,6 +405,25 @@ void ValueField::contextMenuEvent(QContextMenuEvent* event) {
         QAction* first = menu->actions().value(0);
         menu->insertAction(first, plain);
         menu->insertSeparator(first);
+    }
+    // Another parameter in its place: its name is typed, as if it were typed by hand.
+    if (!numberOnly_ && !parameters_.isEmpty()) {
+        auto* choose = new QMenu(parameter_.isEmpty() ? "Use a parameter" : "Use another parameter", menu);
+        choose->setObjectName("useParameter");
+        for (const QString& name : parameters_) {
+            if (name == parameter_) continue;
+            const QAction* use = choose->addAction(name);
+            connect(use, &QAction::triggered, this, [this, name] {
+                setText(shown_);
+                setModified(false);
+                emit typed("= " + name);
+            });
+        }
+        if (!choose->isEmpty()) {
+            QAction* first = menu->actions().value(0);
+            menu->insertMenu(first, choose);
+            if (!worked_) menu->insertSeparator(first);
+        }
     }
     menu->popup(event->globalPos());
 }

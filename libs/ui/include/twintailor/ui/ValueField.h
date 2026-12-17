@@ -9,7 +9,10 @@
 // field, so the next press drags again. A drag stops at the field's limits,
 // and a count moves in whole numbers; a number typed past them is left to be
 // refused. The menu of a field that shows a
-// formula offers "Formula to number": the number the formula has now is typed.
+// formula offers "Use the number only": the number the formula has now is typed;
+// and "Use a parameter" lists the parameters of the field's unit: one chosen is typed.
+// Over a field that uses a parameter, the help line says what a number typed there
+// changes, and how many fields use the parameter; the tooltip holds the formula whole.
 // What is typed is reported as text: whoever owns the document reads it
 // (parseValue) and says if it was not taken. A drag is reported as numbers,
 // in the field's unit, from its beginning to its end. As in Maya, once the number
@@ -23,6 +26,7 @@
 //   distance->show(2.0);  // a number only: no document is needed
 
 #include <QLineEdit>
+#include <QStringList>
 #include <optional>
 
 #include "twintailor/core/Fields.h"
@@ -112,6 +116,8 @@ private:
     QString shown_;                 // the text as last shown, to tell whether anything was typed
     std::optional<double> number_;  // the number shown; empty for a formula
     std::optional<double> worked_;  // what the formula shown comes to; empty for a number, and with a problem
+    QStringList parameters_;        // the names of the parameters of the field's unit, for its menu
+    QString parameter_;             // the parameter the field shows alone, as "= chest"; empty for any other value
     std::optional<double> dragStep_;
     Limits limits_ = Limits::any();
     bool dragWhileTyping_ = false;

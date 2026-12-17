@@ -3544,7 +3544,7 @@ TEST_CASE("a layer's number pulled past its limit reads the limit, with no probl
     EXPECT((!hold->refused() && !w.window.helpLine().contains("Not changed")), "and nothing is said to be wrong");
 }
 
-TEST_CASE("Formula to number takes a formula out of a field, and Ctrl+Z gives it back (#343)", "[qt]")
+TEST_CASE("Use the number only takes a formula out of a field, and Ctrl+Z gives it back (#343)", "[qt]")
 {
     Window w;
     Document doc;
@@ -3574,6 +3574,54 @@ TEST_CASE("Formula to number takes a formula out of a field, and Ctrl+Z gives it
     EXPECT((!plainOn(w.window.attributes()->field(rect, FieldId{0}))), "a number has no formula to take out");
     w.window.shelf()->undo()->trigger();
     EXPECT((!width().has_value()), "undo gives the formula back");
+}
+
+// #457
+TEST_CASE("a field driven by a parameter holds its name whole in the tooltip, says in the help line what a number typed there changes and how many fields use it, and its menu puts another parameter in", "[qt]")
+{
+    Window w;
+    Document doc;
+    const Param seam = doc.add(Parameter{.name = "shoulder_seam_length", .value = 14_cm});
+    const Param neck = doc.add(Parameter{.name = "neck_width", .value = 16_cm});
+    doc.add(Parameter{.name = "sleeve_angle", .value = 20, .unit = Unit::Angle});
+    const PanelId band = doc.add(Panel{.name = "band"});
+    const OpId rect = doc.add(band, Rect{.width = seam, .height = Expr(neck) / 4}).id;
+    doc.add(doc.add(Panel{.name = "yoke"}), Rect{.width = seam, .height = 6_cm});
+    w.window.open(doc, "band");
+    w.window.select(band);
+    w.window.attributes()->openLayer(rect);
+    settle(w);
+    ValueField* width = w.window.attributes()->field(rect, FieldId{0});
+    ValueField* height = w.window.attributes()->field(rect, FieldId{1});
+    REQUIRE((width != nullptr && height != nullptr));
+
+    EXPECT((width->toolTip().contains("shoulder_seam_length") && width->toolTip().contains("14 cm")), "the tooltip holds the 20-letter name whole, and what it comes to");
+    QStatusTipEvent over(width->statusTip());
+    QApplication::sendEvent(width, &over);
+    const QString said = w.window.statusBar()->currentMessage();
+    EXPECT((said.contains("changes the parameter shoulder_seam_length") && said.contains("2 fields")), "over it, the help line says a number typed there changes the parameter, which 2 fields use");
+    EXPECT((height->statusTip().contains("formula of neck_width") && height->statusTip().contains("this field alone")), "over a formula of a parameter, that a number takes the formula out of this field alone");
+
+    const auto menuOf = [&](ValueField* field) {
+        QContextMenuEvent asked(QContextMenuEvent::Mouse, QPoint(10, 5), field->mapToGlobal(QPoint(10, 5)));
+        QApplication::sendEvent(field, &asked);
+        QWidget* menu = QApplication::activePopupWidget();
+        REQUIRE(menu != nullptr);
+        return menu;
+    };
+    QWidget* menu = menuOf(width);
+    const QMenu* others = menu->findChild<QMenu*>("useParameter");
+    REQUIRE(others != nullptr);
+    QStringList offered;
+    for (const QAction* action : others->actions()) offered << action->text();
+    EXPECT((offered == QStringList{"neck_width"}), "Use another parameter offers the other lengths, not the angle");
+    others->actions().front()->trigger();
+    menu->close();
+    settle(w);
+    EXPECT((asParameter(fields(w.doc().get(rect))[0].value) == neck), "chosen, neck_width drives the width");
+    w.window.shelf()->undo()->trigger();
+    settle(w);
+    EXPECT((asParameter(fields(w.doc().get(rect))[0].value) == seam), "and Ctrl+Z puts shoulder_seam_length back");
 }
 
 TEST_CASE("a parameter is duplicated by the button beside it, as one undo step (#342)", "[qt]")

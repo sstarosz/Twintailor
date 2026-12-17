@@ -6,6 +6,7 @@
 //       show(field.label, field.value);
 //   doc.set(op, field.id, newValue);
 
+#include <cstddef>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -15,6 +16,8 @@
 #include "twintailor/core/Units.h"
 
 namespace twintailor {
+
+class Document;
 
 // The values a formula field accepts. This is the contract for the field:
 // evaluate() refuses an operation whose field breaks it, and a view can show
@@ -47,6 +50,9 @@ struct Field {
 
 std::string_view label(const OpData& operation);  // "Rectangle"
 std::vector<Field> fields(const OpData& operation);
+// How many fields use the parameter in their formula: of every panel's layers, and the values of the other
+// parameters. What changes when it changes.
+std::size_t fieldsUsing(const Document& doc, Param parameter);
 
 // ---- References: the edge, corner, line or panel an operation works on ----
 //
@@ -62,7 +68,6 @@ struct ReferenceField {
 
 std::vector<ReferenceField> references(const OpData& operation);
 
-class Document;
 
 // An operation by its place in its panel and its label: "2. Curve".
 std::string layerName(OpId operation, const Document& doc);

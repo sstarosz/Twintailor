@@ -332,6 +332,16 @@ std::vector<Field> fields(const OpData& operation) {
     return result;
 }
 
+std::size_t fieldsUsing(const Document& doc, Param parameter) {
+    std::size_t using_ = 0;
+    for (const PanelId panel : doc.panels())
+        for (const OpId op : doc.operations(panel))
+            for (const Field& field : fields(doc.get(op))) using_ += refersTo(field.value, parameter) ? 1 : 0;
+    for (const Param other : doc.parameters())
+        if (other != parameter && refersTo(doc.get(other).value, parameter)) ++using_;
+    return using_;
+}
+
 std::vector<Dimension> dimensions(const OpData& operation, OpId id) {
     // Field positions follow the order in describe() above.
     if (std::holds_alternative<Rect>(operation)) {

@@ -40,6 +40,13 @@ std::optional<Param> asParameter(const Expr& expr) {
     return std::nullopt;
 }
 
+bool refersTo(const Expr& expr, Param parameter) {
+    const ExprNode& node = ExprAccess::node(expr);
+    if (node.kind == Kind::Parameter) return node.parameter == parameter;
+    const auto under = [&](const std::shared_ptr<const ExprNode>& child) { return child && refersTo(ExprAccess::make(*child), parameter); };
+    return under(node.a) || under(node.b);
+}
+
 Expr operator+(const Expr& a, const Expr& b) { return binary(Kind::Add, a, b); }
 Expr operator-(const Expr& a, const Expr& b) { return binary(Kind::Subtract, a, b); }
 Expr operator*(const Expr& a, const Expr& b) { return binary(Kind::Multiply, a, b); }
