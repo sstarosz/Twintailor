@@ -180,6 +180,8 @@ public:
     void lightSeam(std::optional<SeamId> seam);
     // The edges drawn so, and those of the seam a click on the table would take.
     std::vector<std::vector<Vec2>> pointedSeamEdges() const;
+    // Where the pointer was last on the table, in the table's pixels.
+    QPointF pointer() const { return pointer_; }
     // Where the ring is that shows which corner or handle a press would take hold of.
     std::optional<QPointF> ringed() const { return offered_; }
     // The edge a click would take in the edge mode; or the line inside a panel, a pleat's fold too, where no edge is near.

@@ -509,10 +509,25 @@ TEST_CASE("an open layer's fields show their units; a change that breaks the pan
 
     const OpId rect = first<Rect>(w.doc(), front);
     w.window.attributes()->openLayer(rect);
+    settle(w);
+    // In sight, as a field typed in is.
+    for (QWidget* up = w.window.attributes()->field(rect, FieldId{0}); up; up = up->parentWidget())
+        if (auto* scroll = qobject_cast<QScrollArea*>(up)) scroll->ensureWidgetVisible(w.window.attributes()->field(rect, FieldId{0}));
+    settle(w);
     type(w.window.attributes()->field(rect, FieldId{0}), "-5");
     EXPECT((asNumber(std::get<Rect>(w.doc().get(rect)).width) != -5.0), "a width below nothing is refused");
     EXPECT((w.window.helpLine().startsWith("Not changed")), "and the help line says so");
+    // #347
+    const QLabel* note = w.window.problemNote();
+    const QWidget* width = w.window.attributes()->field(rect, FieldId{0});
+    EXPECT((note->isVisible() && note->text() == w.window.helpLine().mid(QString("Not changed: ").size())), "the sentence is shown beside the field too");
+    const QRect field(width->mapTo(&w.window, QPoint(0, 0)), width->size()), words = note->geometry();
+    EXPECT((words.top() >= field.top() && words.top() - field.bottom() < 30 && words.left() < field.right() && words.right() > field.left()),
+           "right under it, kept inside the window");
+    type(w.window.attributes()->field(rect, FieldId{0}), "30");
+    EXPECT((!note->isVisible()), "the next change takes it away");
 }
+
 
 TEST_CASE("placement is typed in space; the views can be laid out", "[qt]")
 {
@@ -616,6 +631,34 @@ void drag(TableView* table, QPointF from, QPointF to, Qt::KeyboardModifiers keys
 QPointF by(QPointF at, TableView* table, double xCm, double yCm) { return at + QPointF(xCm * table->scale(), -yCm * table->scale()); }
 
 } // namespace
+
+// #347
+TEST_CASE("a corner that a formula drives, pulled on the table, says why it stays beside the pointer; a click on the words puts them away and selects nothing else", "[qt]")
+{
+    Window w;
+    Document doc;
+    const Param wide = doc.add(Parameter{.name = "wide", .value = 20_cm});
+    const PanelId front = doc.add(Panel{.name = "front"});
+    const OpRef<Rect> rect = doc.add(front, Rect{.width = wide, .height = 30_cm});
+    w.window.open(doc, "front");
+    w.window.select(front);
+    w.window.shelf()->action(session::SelectionMode::Corner)->trigger();
+    settle(w);
+    TableView* table = w.window.table();
+    const Vec2 corner = evaluate(w.doc())[front].vertices[1].position;  // the bottom right, which `wide` places
+    const QPointF at = table->toScreen(corner + w.doc().get(front).at);
+    drag(table, at, at + QPointF(30, 0));
+    settle(w);
+    const QLabel* note = w.window.problemNote();
+    REQUIRE(note->isVisible());
+    EXPECT((note->text() == w.window.helpLine() && !note->text().isEmpty()), "the help line's words, by the pointer");
+    const QPointF pointer = table->mapTo(&w.window, table->pointer().toPoint());
+    EXPECT((QLineF(pointer, note->geometry().topLeft()).length() < 60), "just beside where it let go");
+    QMouseEvent press(QEvent::MouseButtonPress, QPointF(5, 5), note->mapToGlobal(QPointF(5, 5)), Qt::LeftButton, Qt::LeftButton, Qt::NoModifier);
+    QApplication::sendEvent(const_cast<QLabel*>(note), &press);
+    EXPECT((!note->isVisible() && w.window.selectedPanels() == std::vector<PanelId>{front}), "a click on it puts it away, and the panel stays chosen");
+    (void)rect;
+}
 
 TEST_CASE("a panel is dragged on the table as one undo step; Ctrl puts it on the grid", "[qt]")
 {

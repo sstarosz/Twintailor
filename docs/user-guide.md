@@ -432,6 +432,11 @@ length. With no edge selected, Measure is the tape for the body (above).
 - **Timeline**: every step of a panel can be changed, switched off, or looked
   back at. A layer switched off or on stays where it is on screen, to compare
   by clicking its eye again and again.
+- **Why a change was not made**: a number that is refused, or a drag on the
+  table that cannot be done (a corner a formula places), says why in red
+  beside the field typed in, or by the pointer on the table, as well as in the
+  help line. The words stay until the next thing is said; a click on them puts
+  them away.
 - **A layer's problem**: a step that cannot be done, as one whose edge an
   earlier step took away, has a red name and a warning sign. Pointing at it
   says why.
