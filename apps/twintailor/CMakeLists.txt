@@ -8,7 +8,8 @@ endif()
 find_package(Qt6 6.5 REQUIRED COMPONENTS Widgets)
 
 add_executable(twintailor WIN32 main.cpp)
-# On Windows the program carries its icon and its version (assets/icon/make-icon.py draws the icon).
+# On Windows the program carries its icon and its version. assets/icon/twintailor.png is the picture the icon
+# is made from, kept to make it again in other sizes.
 if(WIN32)
     configure_file(twintailor.rc.in twintailor.rc @ONLY)
     target_sources(twintailor PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/twintailor.rc")
