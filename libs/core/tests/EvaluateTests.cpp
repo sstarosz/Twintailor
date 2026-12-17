@@ -1734,6 +1734,37 @@ TEST_CASE("a line follows the corners it hangs on when they change")
     EXPECT((result.ok() && joined(result)), "a wider panel moves a corner and the lines go with it");
 }
 
+// #199
+TEST_CASE("lines drawn before a corner moves still end on the outline: from edge to edge, and at an angle")
+{
+    Document doc;
+    const PanelId panel = doc.add(Panel{.name = "panel"});
+    const OpRef<Rect> rect = doc.add(panel, Rect{.width = 40_cm, .height = 20_cm});
+    const OpRef<AddPoint> low = doc.add(panel, AddPoint{.at = {rect.bottom(), 0.5}});
+    const OpRef<AddPoint> high = doc.add(panel, AddPoint{.at = {rect.top(), 0.25}});
+    const OpRef<LineBetween> across = doc.add(panel, LineBetween{.from = low.corner(), .to = high.corner()});
+    const OpRef<Line> slant = doc.add(panel, Line{.from = rect.bottomLeft(), .angle = 45_deg});
+    const auto onOutline = [&](const Pattern& shape, Vec2 point) {
+        const std::optional<OutlinePoint> nearest = nearestOnOutline(shape, point);
+        return nearest && length(nearest->position - point) < 1e-6;
+    };
+    const auto ends = [&](const Result& r) {
+        const Pattern& shape = r[panel];
+        return onOutline(shape, shape.line(across.line()).start) && onOutline(shape, shape.line(across.line()).end) &&
+               onOutline(shape, shape.line(slant.line()).start) && onOutline(shape, shape.line(slant.line()).end);
+    };
+    REQUIRE((evaluate(doc).ok() && ends(evaluate(doc))));
+
+    const OpId taller = doc.add(panel, SetLength{.edge = rect.left(), .length = 30_cm, .keeping = SetLength::Keeping::Start}).id;
+    Result result = evaluate(doc);
+    EXPECT((result.ok() && ends(result)), "a length set after the lines leaves every end on the outline");
+    doc.remove(taller);
+
+    doc.add(panel, AdjustPoint{.corner = rect.topRight(), .dx = 0_cm, .dy = 8_cm});
+    result = evaluate(doc);
+    EXPECT((result.ok() && ends(result)), "and so does a corner moved after them");
+}
+
 TEST_CASE("a line between corners says what is missing")
 {
     Document doc;

@@ -345,7 +345,7 @@ What comes next is in the [roadmap](../ROADMAP.md).
   corners); a free curve whose handles alone are longer than asked, a whole
   circle and a full ring's closing slit cannot be given a length, and the
   layer says so. Lines
-  drawn before it keep their places, as they do for a moved corner. The ends
+  drawn before it follow the corners they end on, as they do for a moved corner. The ends
   of an edge whose length a formula sets cannot be dragged.
   On a rectangle, a double-click on its top types the width, which the
   bottom shares, until "Edge only" is chosen. Scaling a
