@@ -116,6 +116,7 @@ void ValueField::showText(const QString& text, std::optional<double> number, std
     if (toolTip() != tip) setToolTip(tip);
     if (this->text() != shown_) setText(shown_);
     setModified(false);
+    keepRoomForUnit();  // what a formula comes to may be wider than the unit
     mark(*this, "formula", !number.has_value());
     mark(*this, "refused", false);
     showCursor();
@@ -131,10 +132,18 @@ void ValueField::showCursor() {
 // The field's unit as it is written beside the number: "cm", "°", "%"; nothing for a plain number.
 QString ValueField::unitWord() const { return QString::fromStdString(std::string(unitSymbol(unit_))); }
 
+// What stands, quiet, right after the text: what a formula comes to, "= shoulder_drop (12 cm)", while it is
+// shown and not typed over; else the unit of a number, "58 cm".
+QString ValueField::beside() const {
+    if (worked_ && text() == shown_) return "(" + QString::fromStdString(formatValue(*worked_, unit_)) + ")";
+    return showsUnit() ? unitWord() : QString();
+}
+
 // The text never runs under the unit and the note, which stand at the field's right end when it is full.
 void ValueField::keepRoomForUnit() {
     const int space = fontMetrics().horizontalAdvance(' ');
-    const int unit = unitWord().isEmpty() ? 0 : space + fontMetrics().horizontalAdvance(unitWord());
+    const int besideWidth = std::max(fontMetrics().horizontalAdvance(unitWord()), fontMetrics().horizontalAdvance(beside()));
+    const int unit = besideWidth == 0 ? 0 : space + besideWidth;
     const int note = note_.isEmpty() ? 0 : space + fontMetrics().horizontalAdvance(note_);
     const int room = unit + note == 0 ? 0 : unit + note + unitGap;  // the edge's gap is the frame's
     if (textMargins().right() != room) setTextMargins(0, 0, room, 0);
@@ -171,7 +180,8 @@ void ValueField::selectNumber() {
 
 void ValueField::paintEvent(QPaintEvent* event) {
     QLineEdit::paintEvent(event);
-    if (!showsUnit() && note_.isEmpty()) return;
+    const QString quiet = beside();
+    if (quiet.isEmpty() && note_.isEmpty()) return;
     // Right after the number, as it is read: "58 cm". A text too long for the field runs to the room kept at
     // its right end (keepRoomForUnit), and the unit stands there.
     QStyleOptionFrame option;
@@ -183,10 +193,10 @@ void ValueField::paintEvent(QPaintEvent* event) {
     painter.setPen(theme::quiet);
     const int space = fontMetrics().horizontalAdvance(' ');
     int at = end;
-    if (showsUnit()) {
-        at += unit_ == Unit::Angle ? 0 : space;  // "30°", but "58 cm"
-        painter.drawText(QRect(at, 0, width(), height()), Qt::AlignLeft | Qt::AlignVCenter, unitWord());
-        at += fontMetrics().horizontalAdvance(unitWord());
+    if (!quiet.isEmpty()) {
+        at += unit_ == Unit::Angle && !worked_ ? 0 : space;  // "30°", but "58 cm" and "= turn (30°)"
+        painter.drawText(QRect(at, 0, width(), height()), Qt::AlignLeft | Qt::AlignVCenter, quiet);
+        at += fontMetrics().horizontalAdvance(quiet);
     }
     if (!note_.isEmpty()) painter.drawText(QRect(at + space, 0, width(), height()), Qt::AlignLeft | Qt::AlignVCenter, note_);
 }

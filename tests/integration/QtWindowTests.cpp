@@ -292,6 +292,34 @@ TEST_CASE("the Attribute Editor opens without a horizontal scroll bar, in it or 
     EXPECT((!scrolls(&editor)), "nor does it with nothing selected");
 }
 
+// #36
+TEST_CASE("the Attribute Editor has no horizontal scroll bar with every section open, for every panel of every sample", "[qt]")
+{
+    Window w;
+    AttributeEditor& editor = *w.window.attributes();
+    const auto scrolls = [&](QScrollArea* area) {
+        return area->horizontalScrollBar()->isVisible() || area->widget()->minimumSizeHint().width() > area->viewport()->width();
+    };
+    QScrollArea* layers = editor.findChild<QScrollArea*>("layerScroll");
+    REQUIRE(layers != nullptr);
+    for (std::size_t i = 0; i < session::samples().size(); ++i) {
+        w.window.openSample(i);
+        w.window.tick();
+        for (const PanelId panel : w.doc().panels()) {
+            w.window.select(panel);
+            w.window.tick();
+            for (QPushButton* header : editor.findChildren<QPushButton*>("sectionHeader"))
+                if (!header->isChecked()) header->click();
+            // Opened sections are laid out, then the scroll area fits what they hold: two rounds of events.
+            QApplication::processEvents();
+            QApplication::processEvents();
+            const std::string which = std::string(session::samples()[i].name) + ", " + w.doc().get(panel).name;
+            EXPECT((!scrolls(&editor)), "the editor fits its width with every section open: " + which);
+            EXPECT((!scrolls(layers)), "and so does its list of layers: " + which);
+        }
+    }
+}
+
 TEST_CASE("Space starts and stops the simulation, from the 3D view as well; it keeps its state until Reset", "[qt]")
 {
     Window w;
@@ -427,6 +455,15 @@ TEST_CASE("a number field holds the number alone, and its unit is written right 
     QApplication::sendEvent(field, &escape);
     type(field, "= length + 30");
     EXPECT((field->text().startsWith("=") && unitDrawn() > 0), "a formula is in centimetres too, and says so");
+    field->setFixedWidth(400);  // room for the formula and what it comes to, whatever the font
+    // Past where " cm" would end after the formula: "= length + 30 (134 cm)" goes on there.
+    const double formulaEnd = field->fontMetrics().horizontalAdvance(field->text()) + 8.0;
+    const double unitEnd = (formulaEnd + field->fontMetrics().horizontalAdvance(" cm") + 4.0) / field->width();
+    const double valueEnd = (formulaEnd + field->fontMetrics().horizontalAdvance(" (" + field->toolTip() + ")") + 12.0) / field->width();
+    EXPECT((unitDrawn(unitEnd, valueEnd) > 0 && unitDrawn(valueEnd, 1.0) == 0), "what a formula comes to is written right after it, in brackets: = length + 30 (134 cm)");
+    field->setFocus();
+    field->setText("= length");
+    EXPECT((unitDrawn(unitEnd, 1.0) == 0), "while another formula is typed, only its unit is written beside it");
 }
 
 TEST_CASE("an open layer's fields show their units; a change that breaks the panel is refused", "[qt]")
@@ -1286,6 +1323,41 @@ TEST_CASE("a length label is double-clicked as a person does it: the first click
     send(w.table(), QEvent::MouseButtonDblClick, at, Qt::LeftButton, Qt::LeftButton, {});
     send(w.table(), QEvent::MouseButtonRelease, at, Qt::LeftButton, Qt::NoButton, {});
     EXPECT((w.table()->lengthEditor() != nullptr), "the second click then opens a box on the table to type that length");
+}
+
+// #276
+TEST_CASE("the corner mode shows the lengths of the chosen panel, while a corner is dragged and after; a double-click on one types it", "[qt]")
+{
+    Table w;
+    TableView* table = w.table();
+    const PanelId plain = w.panel("plain");
+    w.window.shelf()->action(session::SelectionMode::Corner)->trigger();
+    const Vec2 topRight = w.corner(plain, 1, 1);
+    click(table, table->toScreen(topRight));
+    w.window.tick();
+    REQUIRE(w.window.selectedCorners().size() == 1);
+    table->grab();
+    EXPECT((!table->lengthLabels().empty()), "a chosen corner shows its panel's lengths");
+
+    const QPointF from = table->toScreen(topRight);
+    send(table, QEvent::MouseButtonPress, from, Qt::LeftButton, Qt::LeftButton, {});
+    for (int i = 1; i <= 5; ++i) send(table, QEvent::MouseMove, by(from, table, 0, i), Qt::NoButton, Qt::LeftButton, {});
+    table->grab();
+    EXPECT((!table->lengthLabels().empty()), "and while the corner is dragged");
+    send(table, QEvent::MouseButtonRelease, by(from, table, 0, 5), Qt::LeftButton, Qt::NoButton, {});
+    w.window.tick();
+    table->grab();
+    REQUIRE(!table->lengthLabels().empty());
+
+    const QPointF at = table->lengthLabels().front().first.center();
+    send(table, QEvent::MouseButtonPress, at, Qt::LeftButton, Qt::LeftButton, {});
+    send(table, QEvent::MouseButtonRelease, at, Qt::LeftButton, Qt::NoButton, {});
+    w.window.tick();
+    table->grab();
+    EXPECT((w.window.selectedCorners().size() == 1 && !table->lengthLabels().empty()), "one click on a label keeps the corner chosen, and the labels shown");
+    send(table, QEvent::MouseButtonDblClick, at, Qt::LeftButton, Qt::LeftButton, {});
+    send(table, QEvent::MouseButtonRelease, at, Qt::LeftButton, Qt::NoButton, {});
+    EXPECT((table->lengthEditor() != nullptr), "the second click opens a box on the table to type that length");
 }
 
 TEST_CASE("the Length tool on the shelf gives a clicked edge a length of its own; what it keeps is chosen in its layer", "[qt]")
@@ -3840,6 +3912,28 @@ TEST_CASE("every parameter name of every sample is seen whole in the Parameters 
             EXPECT((value->width() <= value->sizeHint().width()), "its value box is no wider than a number needs");
         }
     }
+}
+
+TEST_CASE("a long list of parameters scrolls in the Parameters dock and leaves the Outliner its height", "[qt]")
+{
+    Window w;
+    w.window.resize(1500, 900);
+    w.window.tick();
+    QApplication::processEvents();
+    const int outlinerBefore = w.window.dock("Outliner")->height();
+
+    Document doc = w.doc();
+    for (int i = 0; i < 40; ++i) doc.add(Parameter{.name = "many_" + std::to_string(i), .value = 10_cm});
+    w.window.open(std::move(doc), "many parameters");
+    w.window.tick();
+    QApplication::processEvents();
+
+    EXPECT((w.window.dock("Outliner")->height() >= outlinerBefore - 1), "the Outliner keeps its height");
+    const auto* scroll = qobject_cast<const QScrollArea*>(w.window.dock("Parameters")->widget());
+    REQUIRE(scroll != nullptr);
+    QApplication::processEvents();  // the scroll area lays out what the dock holds after it
+    EXPECT((scroll->verticalScrollBar()->isVisible() && scroll->verticalScrollBar()->maximum() > 0), "the parameters scroll");
+    EXPECT((!scroll->horizontalScrollBar()->isVisible()), "and only up and down");
 }
 
 TEST_CASE("a parameter's name that does not fit shows its start, and whole in its tooltip", "[qt]")
@@ -7331,6 +7425,26 @@ bool filled(QColor now, QColor before) { return now.red() > before.red() + 30 &&
 
 } // namespace
 
+// #142
+TEST_CASE("an instance stands out from the table: filled in violet, as strongly as the chosen panel", "[qt]")
+{
+    Window w;
+    Document doc;
+    const PanelId plain = doc.add(Panel{.name = "plain"});
+    doc.add(plain, Rect{.width = 30_cm, .height = 30_cm});
+    const PanelId copy = doc.add(Panel{.name = "copy", .at = {50, 0}});
+    doc.add(copy, Instance{.source = plain});
+    w.window.open(std::move(doc), "instance");
+    w.window.select(std::nullopt);
+    w.window.tick();
+    TableView* table = w.window.table();
+    table->fit();
+    const QColor inside = pixelAt(table, table->toScreen({65, 7}));
+    const QColor plainInside = pixelAt(table, table->toScreen({15, 7}));
+    EXPECT((inside.blue() >= theme::table.blue() + 30 && inside.blue() > inside.green() + 15), "the instance's inside is plainly violet on the dark table");
+    EXPECT((inside.blue() > plainInside.blue() + 10), "and stronger than a panel of its own");
+}
+
 // #278, #279
 TEST_CASE("while a box is held the table lights what letting go selects, in every mode", "[qt]")
 {
@@ -7445,11 +7559,18 @@ TEST_CASE("in the edge mode a click selects an edge, lit under the pointer, and 
     QAction* mode = shelf.action(session::SelectionMode::Edge);
     QWidget* button = shelf.toolbox()->widgetForAction(mode);
     EXPECT((button && button->isVisible() && mode->shortcut() == QKeySequence("3")), "in the toolbox, with key 3");
-    // The colour of the table in the middle of the left panel's top edge.
+    // The colour of the left panel's top edge in its middle: the brightest pixel within two of it up or down,
+    // as the line falls between pixels at some scales.
     const auto colour = [&] {
         QApplication::processEvents();
         const QImage picture = w.table()->grab().toImage();
-        return QColor(picture.pixel((w.at(15, 40) * picture.devicePixelRatio()).toPoint()));
+        const QPoint at = (w.at(15, 40) * picture.devicePixelRatio()).toPoint();
+        QColor brightest = QColor(picture.pixel(at));
+        for (int dy = -2; dy <= 2; ++dy) {
+            const QColor c = QColor(picture.pixel(at + QPoint(0, dy)));
+            if (c.red() + c.green() + c.blue() > brightest.red() + brightest.green() + brightest.blue()) brightest = c;
+        }
+        return brightest;
     };
 
     click(w.table(), w.at(15, 20));

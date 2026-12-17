@@ -25,6 +25,8 @@
 #include <QProgressBar>
 #include <QPushButton>
 #include <QScreen>
+#include <QScrollArea>
+#include <QScrollBar>
 #include <QSettings>
 #include <QShortcut>
 #include <QSplitter>
@@ -187,15 +189,22 @@ MainWindow::MainWindow(session::Threading threading, QWidget* parent) : QMainWin
     parameters_ = new ParametersPanel(this);
     attributes_ = new AttributeEditor(this);
     QDockWidget* outlinerDock = makeDock("Outliner", outliner_, this);
-    QDockWidget* parametersDock = makeDock("Parameters", parameters_, this);
+    // A long list of parameters scrolls in its own dock rather than taking the Outliner's height.
+    auto* parametersScroll = new QScrollArea(this);
+    parametersScroll->setWidgetResizable(true);
+    parametersScroll->setFrameShape(QFrame::NoFrame);
+    parametersScroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    parametersScroll->setWidget(parameters_);
+    QDockWidget* parametersDock = makeDock("Parameters", parametersScroll, this);
     QDockWidget* attributesDock = makeDock("Attribute Editor", attributes_, this);
     addDockWidget(Qt::LeftDockWidgetArea, outlinerDock);
     splitDockWidget(outlinerDock, parametersDock, Qt::Vertical);
     addDockWidget(Qt::RightDockWidgetArea, attributesDock);
     // Docks stacked as tabs show their tabs on top, as Maya's do.
     setTabPosition(Qt::AllDockWidgetAreas, QTabWidget::North);
-    // The left docks are as wide as the samples' longest parameter name beside its number needs.
-    resizeDocks({outlinerDock, attributesDock}, {270, 300}, Qt::Horizontal);
+    // The left docks are as wide as the samples' longest parameter name beside its number needs, with the
+    // scroll bar of a long list of parameters.
+    resizeDocks({outlinerDock, attributesDock}, {280 + parametersScroll->verticalScrollBar()->sizeHint().width(), 300}, Qt::Horizontal);
     docks_ = {outlinerDock, parametersDock, attributesDock};
 
     help_ = new QLabel(this);

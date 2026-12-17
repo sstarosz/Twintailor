@@ -730,9 +730,13 @@ void TableView::mousePressEvent(QMouseEvent* event) {
     if (picking()) {
         // A corner is clicked or dragged; anywhere else it is a click or a box. Which is told on release.
         Grab grab{Grab::Kind::Box, PanelId{}, {}, {}, false, at, session::TableHandle::Middle};
-        if (pickingCorners())
+        if (pickingCorners()) {
             if (const std::optional<session::TableCorner> corner = session::cornerAt(allCorners_, at, reach / scale_, selected_))
                 grab = Grab{Grab::Kind::Corner, corner->panel, corner->corner, {}, false, corner->at, session::TableHandle::Middle};
+            // A length label keeps the corners chosen, as it keeps the panel in the panel mode: its double-click types it.
+            else if (std::ranges::any_of(lengthLabels_, [&](const auto& label) { return label.first.contains(event->position()); }))
+                return;
+        }
         drag_ = Drag{grab, at, event->position(), 0.0, false, std::nullopt};
         drag_->adds = event->modifiers() & (Qt::ShiftModifier | Qt::ControlModifier);
         offered_.reset();
@@ -1096,6 +1100,13 @@ void TableView::mouseDoubleClickEvent(QMouseEvent* event) {
             return;
         }
     }
+    // In the corner mode a double-click on a length of the chosen panel types it.
+    if (pickingCorners() && selected_)
+        for (const auto& [box, edge] : lengthLabels_)
+            if (box.contains(at)) {
+                emit gestured(session::EditLength{*selected_, edge});
+                return;
+            }
     // On corners or seams, two quick clicks are two clicks.
     if (picking()) {
         mousePressEvent(event);
@@ -2658,7 +2669,8 @@ void TableView::paintEvent(QPaintEvent*) {
         const QColor line = fadedIfOff(isChosen ? theme::selected : d.instance ? theme::instance : QColor(196, 199, 206), d.active);
         // A panel a box would take is filled in the colour of what is lit.
         QColor fill = isTaken ? theme::offered : line;
-        fill.setAlpha(isTaken ? 75 : !d.active ? 10 : isChosen ? 40 : 22);
+        // An instance is filled as strongly as the chosen panel, so that it stands out from the dark table.
+        fill.setAlpha(isTaken ? 75 : !d.active ? 10 : isChosen || d.instance ? 40 : 22);
         // The fill without smoothing, and the outline over its edge with it:
         // smoothing a fill of millions of pixels takes tens of milliseconds
         // when the panel fills a 4K table.
@@ -2795,7 +2807,7 @@ void TableView::paintEvent(QPaintEvent*) {
     lengthLabels_.clear();
     lineLabels_.clear();
     std::vector<QRectF> taken;
-    const bool ownLabels = chosen() && (!picking() || typing_);
+    const bool ownLabels = chosen() && (!picking() || pickingCorners() || typing_);
     if (const Drawn* d = chosen(); ownLabels) {
         const QFontMetricsF metrics(p.font());
         for (const session::EdgeLength& l : d->lengths) {
