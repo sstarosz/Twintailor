@@ -1,7 +1,7 @@
 #pragma once
 // The shelf, as in Maya, and the two bars that go with it. It owns every
 // action, and shows each one in one place only:
-//   - the shelf: tabs of tools that make something (Draft, Sew, Simulate);
+//   - the shelf: tabs of tools that make something (Draft, Sew);
 //   - the action row, under the menu: new, open, save, undo, redo, play,
 //     pause, reset, and the room for more of what is wanted whichever tab is
 //     shown;
@@ -56,7 +56,7 @@ public:
     QAction* redo() const { return redo_; }
     QAction* simulate() const { return simulate_; }  // checkable: running or paused
     QAction* reset() const { return reset_; }
-    // In the Simulate tab: drops the cloth of the selected panels only. The window enables it while a panel is selected.
+    // Beside Reset, under the menu: drops the cloth of the selected panels only. The window enables it while a panel is selected.
     QAction* resetSelected() const { return resetSelected_; }
     QAction* layout(ViewLayout which) const;
     QAction* mesh() const { return mesh_; }  // checkable: the cloth mesh drawn over the panels

@@ -17,6 +17,7 @@
 #include <QFileDialog>
 #include <QFocusEvent>
 #include <QKeyEvent>
+#include <QImage>
 #include <QLabel>
 #include <QLayout>
 #include <QLineEdit>
@@ -189,7 +190,11 @@ template <class T> OpId first(const Document& doc, PanelId panel) {
 TEST_CASE("the window opens with its shelf, docks and two views", "[qt]")
 {
     Window w;
-    EXPECT((w.window.shelf()->tabCount() == 3), "the shelf has its Draft, Sew and Simulate tabs");
+    EXPECT((w.window.shelf()->tabCount() == 2), "the shelf has its Draft and Sew tabs");
+    // #32
+    const QList<QAction*> row = w.window.shelf()->actionRow()->actions();
+    EXPECT((row.indexOf(w.window.shelf()->resetSelected()) == row.indexOf(w.window.shelf()->reset()) + 1), "Reset the selected panels sits beside Reset, under the menu");
+    EXPECT((w.window.shelf()->resetSelected()->icon().pixmap(24).toImage() != w.window.shelf()->reset()->icon().pixmap(24).toImage()), "and the two have pictures of their own");
     for (const char* name : {"Outliner", "Parameters", "Attribute Editor"}) EXPECT((w.window.dock(name) != nullptr), std::string("there is a dock ") + name);
     EXPECT((w.window.outliner()->panelsShown().size() == 2), "the Outliner lists the sample's two panels");
     EXPECT((w.window.parameters()->field(w.parameter("chest"))->text() == "96"), "a parameter shows its unit");

@@ -133,15 +133,17 @@ void draw(Icon which, Pen& d) {
     } break;
     case Icon::Play: d.filled({{7, 4}, {7, 20}, {20, 12}}); break;
     case Icon::Pause: p.fillRect(QRectF(6, 4, 4.5, 16), d.colour); p.fillRect(QRectF(13.5, 4, 4.5, 16), d.colour); break;
-    case Icon::Reset: {
+    case Icon::Reset: {  // the reset arrow round two panels: all the cloth
         QPainterPath around; around.moveTo(7, 5.8); around.arcTo(QRectF(4, 4, 16, 16), 125, 305); p.drawPath(around);
         d.lines({{4, 4}, {4, 9}, {9, 9}});
+        p.drawRect(QRectF(8.5, 10, 3, 5));
+        p.drawRect(QRectF(12.5, 10, 3, 5));
         break;
     }
-    case Icon::ResetSelected: {  // the reset arrow round a panel
+    case Icon::ResetSelected: {  // the reset arrow round one panel, filled in the colour of what is selected
         QPainterPath around; around.moveTo(7, 5.8); around.arcTo(QRectF(4, 4, 16, 16), 125, 305); p.drawPath(around);
         d.lines({{4, 4}, {4, 9}, {9, 9}});
-        p.drawRect(QRectF(9.5, 9.5, 5, 5));
+        p.fillRect(QRectF(9.5, 9.5, 5, 5), theme::selected);
         break;
     }
     case Icon::Body: p.drawEllipse(QPointF(12, 5), 3, 3); d.lines({{8, 10}, {16, 10}, {15, 21}, {9, 21}, {8, 10}}); break;

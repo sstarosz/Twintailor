@@ -558,7 +558,7 @@ length. With no edge selected, Measure is the tape for the body (above).
   is an undo step: Ctrl+Z brings the drape back as it hung, and redo takes it
   off again. Undo and redo show the cloth as it was at that point of the
   history, so going back to a change made right after a Reset shows no cloth.
-  **Reset the selected panels** (Simulate tab, while a panel is selected) drops
+  **Reset the selected panels** (beside Reset, while a panel is selected) drops
   the cloth of the selected panels only: they are back where they are arranged,
   and the other panels keep their drape, at rest. The seams between them are
   drawn closed again. It is an undo step too. Select every panel and it is a
@@ -880,8 +880,8 @@ length. With no edge selected, Measure is the tape for the body (above).
 ### The window
 
 - **The window** is laid out as Maya is: a row of actions under the menu
-  (new, open, save, undo, redo, play and pause, reset, cloth mesh), a shelf of tools to make
-  things (Draft, Sew, Simulate; Draft in groups: shapes, what changes an edge
+  (new, open, save, undo, redo, play and pause, reset, reset the selected panels, cloth mesh), a shelf of tools to make
+  things (Draft, Sew; Draft in groups: shapes, what changes an edge
   or a line, the folds, what repeats a whole panel, measuring the body, and
   the panel's formulas and place), a toolbox at the left edge (Select, Move,
   Rotate, Scale, the selection modes, and the view layouts), the 3D
