@@ -1527,6 +1527,32 @@ TEST_CASE("a length is typed on the table with a live preview; Enter keeps it an
     EXPECT((table->lengthEditor() == nullptr && std::abs(shape().length(rect.bottom()) - 25.0) < 1e-9), "a click elsewhere leaves it, as it was");
 }
 
+// #190
+TEST_CASE("a free curve's length is shown on the table as it is typed, before Enter, and Escape takes it back", "[qt]")
+{
+    Window w;
+    Document doc;
+    const PanelId panel = doc.add(Panel{.name = "curved"});
+    const OpRef<Rect> rect = doc.add(panel, Rect{.width = 30_cm, .height = 30_cm});
+    doc.add(panel, Bezier{.edge = rect.top(), .startHandle = {-5_cm, 8_cm}, .endHandle = {5_cm, 8_cm}});
+    w.window.open(std::move(doc), "curve");
+    w.window.select(panel);
+    w.window.tick();
+    TableView* table = w.window.table();
+    table->fit();
+    const auto shape = [&]() -> const Pattern& { return w.window.session().editor().shapes()[panel]; };
+    const double was = shape().length(rect.top());
+    const Vec2 middle = midpoint(shape(), shape().edge(rect.top())) + w.doc().get(panel).at;
+    send(table, QEvent::MouseButtonDblClick, table->toScreen(middle), Qt::LeftButton, Qt::LeftButton, {});
+    send(table, QEvent::MouseButtonRelease, table->toScreen(middle), Qt::LeftButton, Qt::NoButton, {});
+    REQUIRE(table->lengthEditor() != nullptr);
+    table->lengthEditor()->setText("45");  // each edit is reported at once
+    EXPECT_NEAR((shape().length(rect.top())), (45.0), "the curve is drawn as long as what is typed, before Enter");
+    QKeyEvent escape(QEvent::KeyPress, Qt::Key_Escape, Qt::NoModifier);
+    QApplication::sendEvent(table->lengthEditor(), &escape);
+    EXPECT_NEAR((shape().length(rect.top())), (was), "Escape puts it back as it was");
+}
+
 TEST_CASE("something else done while a length is typed closes the bar, and each stays an undo step of its own", "[qt]")
 {
     Table w;
