@@ -956,7 +956,7 @@ void AttributeEditor::rebuildSeams(const Document& doc, const Result& shapes, st
             row.about = QString::fromStdString("Broken: " + sewn->problem + ".\nIt comes back if the edge does.\n") + row.about;
         } else if (sewn) {
             const double mineLong = swap ? sewn->lengthB : sewn->lengthA, otherLong = swap ? sewn->lengthA : sewn->lengthB;
-            if (std::abs(mineLong - otherLong) < 0.05) {
+            if (!sewn->uneven()) {
                 row.lengths = QString::fromStdString(formatValue(mineLong, Unit::Length));
                 row.gathered = "even";
             } else {

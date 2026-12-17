@@ -7,6 +7,7 @@
 //   shapes[waist];                           // a parameter's value
 
 #include <algorithm>
+#include <cmath>
 #include <cstddef>
 #include <optional>
 #include <string>
@@ -74,6 +75,8 @@ struct SeamResult {
     std::vector<SewnPart> partsB;
 
     bool sewn() const { return problem.empty(); }
+    // Whether its two sides differ in length by half a millimetre or more: one side is gathered onto the other.
+    bool uneven() const { return sewn() && std::abs(lengthA - lengthB) >= 0.05; }
     // Whether a part of it is on the edge.
     bool sews(const PanelEdge& edge) const {
         const auto there = [&](const SewnPart& part) { return part.edge == edge; };

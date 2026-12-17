@@ -52,6 +52,17 @@ TEST_CASE("a seam on the table has its two sewn edges where the panels are, and 
     EXPECT((!(sewn.seams()[0].links[0].second == wentTo)), "one side turned round, each end goes to the other end");
 }
 
+// #335
+TEST_CASE("an uneven seam on the table says how much longer its first side is; an even one says nothing")
+{
+    Sewn sewn;
+    EXPECT((sewn.seams()[0].longerBy == 0.0), "two sides 10 cm long are even");
+    sewn.doc.set(sewn.second, &Rect::height, 12_cm);
+    EXPECT_NEAR(sewn.seams()[0].longerBy, -2.0, 1e-9);
+    sewn.doc.set(sewn.second, &Rect::height, Expr(10.04));
+    EXPECT((sewn.seams()[0].longerBy == 0.0), "less than half a millimetre is even, as the seam's card says");
+}
+
 TEST_CASE("a seam sewn from one place, as a dart's legs from its tip, has no links; a seam beside it has no link to an end of the opening")
 {
     Document doc;

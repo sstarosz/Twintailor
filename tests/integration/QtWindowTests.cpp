@@ -7437,7 +7437,7 @@ TEST_CASE("a chosen seam shows its card in the Attribute Editor, where it is twi
     EXPECT((w.window.attributes()->findChild<QWidget*>("layerScroll")->isVisible() && w.card(w.first)->isVisible()), "a panel shows its layers and seams again");
 }
 
-TEST_CASE("stitch lines show only with View > All stitch lines, then every seam's; the seam under the pointer and the selected seams show none", "[qt]")
+TEST_CASE("stitch lines show only with View > Every seam in full, then every seam's; the seam under the pointer and the selected seams show none", "[qt]")
 {
     SewnRow w;
     EXPECT(w.table()->stitchLines().empty(), "none to begin with");
@@ -7448,13 +7448,59 @@ TEST_CASE("stitch lines show only with View > All stitch lines, then every seam'
     click(w.table(), w.onSecond());
     send(w.table(), QEvent::MouseMove, w.at(65, 20), Qt::NoButton, Qt::NoButton, {});
     EXPECT((w.table()->stitchLines().empty()), "selected, none either");
-    QAction* all = w.window.findChild<QAction*>("allStitchLines");
+    QAction* all = w.window.findChild<QAction*>("everySeamInFull");
     REQUIRE(all != nullptr);
     all->trigger();
     EXPECT((w.table()->stitchLines().size() == 38), "every seam's: a stitch line every 2 cm of their 40");
     w.table()->grab();  // painted with them and the notches
     all->trigger();
     EXPECT((w.table()->stitchLines().empty()), "off again, none");
+}
+
+// #335
+TEST_CASE("with one panel selected the seams of the others are faint; the pointer on one, the seam mode or View > Every seam in full draws it in full", "[qt]")
+{
+    SewnRow w;
+    w.window.select(w.left);
+    w.table()->grab();
+    EXPECT((w.table()->drawnInFull(w.first) && !w.table()->drawnInFull(w.second)), "the selected panel's seam in full, the other faint");
+    send(w.table(), QEvent::MouseMove, w.onSecond(), Qt::NoButton, Qt::NoButton, {});
+    EXPECT(w.table()->drawnInFull(w.second), "the pointer on the faint seam draws it in full");
+    send(w.table(), QEvent::MouseMove, w.at(65, 20), Qt::NoButton, Qt::NoButton, {});
+    EXPECT(!w.table()->drawnInFull(w.second), "and faint again once it leaves");
+    w.seamMode();
+    EXPECT(w.table()->drawnInFull(w.second), "in the seam mode every seam is in full, to be picked");
+    w.window.shelf()->action(session::SelectionMode::Panel)->trigger();
+    w.window.select(w.left);
+    QAction* all = w.window.findChild<QAction*>("everySeamInFull");
+    REQUIRE(all != nullptr);
+    all->trigger();
+    EXPECT(w.table()->drawnInFull(w.second), "View > Every seam in full draws all");
+    all->trigger();
+}
+
+// #335
+TEST_CASE("an uneven seam says by its longer side how much longer it is, only while it is drawn in full; an even one says nothing", "[qt]")
+{
+    Window w;
+    Document doc;
+    const PanelId front = doc.add(Panel{.name = "front"}), back = doc.add(Panel{.name = "back", .at = {50, 0}});
+    const OpRef<Rect> a = doc.add(front, Rect{.width = 30_cm, .height = 40_cm}), b = doc.add(back, Rect{.width = 30_cm, .height = 42_cm});
+    const SeamId uneven = doc.add(Seam::between({front, a.right()}, {back, b.left()}));
+    const SeamId even = doc.add(Seam::between({front, a.top()}, {back, b.top()}));  // 30 cm to 30 cm
+    w.window.open(std::move(doc), "uneven");
+    w.window.select(front);
+    w.window.table()->grab();
+    const auto said = [&](SeamId seam) {
+        for (const auto& [which, words] : w.window.table()->longerSides())
+            if (which == seam) return words;
+        return QString();
+    };
+    std::printf("      the seam of 40 cm to 42 cm says \"%s\"\n", said(uneven).toStdString().c_str());
+    EXPECT((said(uneven) == "+2 cm" && said(even).isEmpty()), "the back's side is 2 cm longer than the front's; the tops are even");
+    w.window.select(std::nullopt);
+    w.window.table()->grab();
+    EXPECT((w.window.table()->longerSides().empty()), "with no panel selected they are faint and say nothing");
 }
 
 // #9

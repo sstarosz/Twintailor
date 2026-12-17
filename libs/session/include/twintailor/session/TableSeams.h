@@ -49,6 +49,9 @@ struct TableSeam {
     bool on = true;  // Seam::on
     double fold = 0.0;  // Seam::fold, in degrees
     double opens = 0.0;  // Seam::opens, in degrees
+    // How much longer its first side is than its second, in cm, when it is uneven (SeamResult::uneven):
+    // negative when the second is longer. 0 for an even seam and a broken one.
+    double longerBy = 0.0;
     // Sewn from one place: its two sides start, or end, at one place on the
     // table, as a dart's legs at its tip. Which way they run shows without marks.
     bool fromOnePlace = false;
