@@ -257,13 +257,15 @@ void ParametersPanel::show(const Document& doc, const Result& shapes) {
             row += 2;
         }
     }
-    for (const Row& row : rows_) {
+    const std::vector<std::pair<Param, std::size_t>> counted = fieldsUsing(doc);  // in the order of the rows
+    for (std::size_t i = 0; i < rows_.size(); ++i) {
+        const Row& row = rows_[i];
         const QString name = QString::fromStdString(doc.get(row.parameter).name);
         row.name->showName(name);
         row.name->setToolTip(name + "\nThe name formulas use: letters, digits and underscores, starting with a letter.");
         row.field->show(doc.get(row.parameter).value, doc, shapes);
         // How many fields a change of it changes: of layers, and other parameters.
-        const std::size_t using_ = fieldsUsing(doc, row.parameter);
+        const std::size_t using_ = counted[i].second;
         const QString uses = using_ == 0 ? QString("unused") : QString("%1 %2").arg(using_).arg(using_ == 1 ? "use" : "uses");
         if (row.uses->text() != uses) {
             row.uses->setText(uses);

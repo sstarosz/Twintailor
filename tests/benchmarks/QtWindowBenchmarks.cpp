@@ -24,6 +24,7 @@
 #include <QMouseEvent>
 #include <QWheelEvent>
 #include <chrono>
+#include <cmath>
 #include <memory>
 #include <thread>
 #include <vector>
@@ -34,6 +35,7 @@
 #include "twintailor/render/SceneOf.h"
 #include "twintailor/session/Samples.h"
 #include "twintailor/session/Simulation.h"
+#include "twintailor/session/TableEdges.h"
 #include "twintailor/sim/AvatarImport.h"
 #include "twintailor/sim/Mesh.h"
 #include "twintailor/ui/AttributeEditor.h"
@@ -366,6 +368,28 @@ void atFourK(MainWindow& window, perf::Report& report) {
     const Run filled = cornerRun("4K, zoomed in");
     report.frames("4K: frames while dragging a corner, panel fills the table", 16.0, filled.frames);
     reportHalves(report, "4K, panel fills the table", filled.halves, 16.0);
+    // Zoomed in, the edge under the pointer is drawn wide, round at its ends, across much of the table.
+    {
+        TableView* table = window.table();
+        session::SelectionMode before = session::SelectionMode::Panel;
+        for (const session::SelectionMode mode : {session::SelectionMode::Corner, session::SelectionMode::Edge, session::SelectionMode::Seam, session::SelectionMode::Panel})
+            if (window.shelf()->action(mode)->isChecked()) before = mode;
+        window.shelf()->action(session::SelectionMode::Edge)->trigger();
+        frame(window);
+        const std::vector<session::TableEdge> edges = session::tableEdges(window.session().document(), window.session().editor().shapes());
+        const auto longest = std::ranges::max_element(edges, {}, [](const session::TableEdge& edge) {
+            double length = 0.0;
+            for (std::size_t i = 1; i < edge.along.size(); ++i) length += std::hypot(edge.along[i].x - edge.along[i - 1].x, edge.along[i].y - edge.along[i - 1].y);
+            return length;
+        });
+        if (longest != edges.end()) mouse(table, QEvent::MouseMove, table->toScreen(longest->along[longest->along.size() / 2]), Qt::NoButton);
+        frame(window);
+        report.expect(table->pointedEdge().has_value(), "4K, zoomed in: an edge is under the pointer");
+        report.record("4K, zoomed in: the table paints itself, an edge under the pointer", 8.0, perf::bestMilliseconds([&] { table->render(&image); }, 10));
+        mouse(table, QEvent::MouseMove, QPointF(2, 2), Qt::NoButton);
+        window.shelf()->action(before)->trigger();
+        frame(window);
+    }
     window.setThreading(session::Threading::OneStepPerAdvance);
     window.resize(1600, 900);
     window.shelf()->layout(ViewLayout::SideBySide)->trigger();
