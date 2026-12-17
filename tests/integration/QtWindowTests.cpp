@@ -76,6 +76,7 @@
 #include "twintailor/ui/Outliner.h"
 #include "twintailor/ui/ParametersPanel.h"
 #include "twintailor/ui/PleatsCard.h"
+#include "twintailor/ui/CornerCard.h"
 #include "twintailor/ui/PointCard.h"
 #include "twintailor/ui/SpaceView.h"
 #include "twintailor/ui/TableView.h"
@@ -1361,6 +1362,57 @@ TEST_CASE("a length label is double-clicked as a person does it: the first click
     send(w.table(), QEvent::MouseButtonDblClick, at, Qt::LeftButton, Qt::LeftButton, {});
     send(w.table(), QEvent::MouseButtonRelease, at, Qt::LeftButton, Qt::NoButton, {});
     EXPECT((w.table()->lengthEditor() != nullptr), "the second click then opens a box on the table to type that length");
+}
+
+// #204
+TEST_CASE("in the corner mode one chosen corner has an x and a y arrow; dragged on the x arrow, it goes across only, without Shift; several corners have none; a double-click on a corner opens its card", "[qt]")
+{
+    Table w;
+    TableView* table = w.table();
+    const PanelId plain = w.panel("plain");
+    w.window.shelf()->action(session::SelectionMode::Corner)->trigger();
+    const Vec2 topRight = w.corner(plain, 1, 1);
+    click(table, table->toScreen(topRight));
+    w.window.tick();
+    REQUIRE(w.window.selectedCorners().size() == 1);
+    const std::optional<session::TableGizmo> arrows = table->cornerArrows();
+    REQUIRE(arrows.has_value());
+    EXPECT((length(arrows->centre - topRight) < 1e-9), "the chosen corner has arrows, standing on it");
+    {
+        const QImage picture = table->grab().toImage();
+        const QPointF middle = (table->toScreen(arrows->centre) + table->toScreen(session::handleEnd(*arrows, session::TableHandle::AlongX))) / 2.0;
+        EXPECT((picture.pixelColor((middle * picture.devicePixelRatio()).toPoint()) == theme::axisX), "its x arrow is drawn in the colour of x");
+    }
+
+    // Along the arrow and a good way up: the corner goes across only.
+    const QPointF on = (table->toScreen(arrows->centre) * 0.4 + table->toScreen(session::handleEnd(*arrows, session::TableHandle::AlongX)) * 0.6);
+    const Vec2 was = w.corner(plain, 1, 1);
+    send(table, QEvent::MouseButtonPress, on, Qt::LeftButton, Qt::LeftButton, {});
+    for (int i = 1; i <= 5; ++i) send(table, QEvent::MouseMove, by(on, table, i, i), Qt::NoButton, Qt::LeftButton, {});
+    send(table, QEvent::MouseButtonRelease, by(on, table, 5, 5), Qt::LeftButton, Qt::NoButton, {});
+    w.window.tick();
+    const Vec2 now = w.corner(plain, 1, 1);
+    EXPECT((std::abs(now.x - was.x - 5.0) < 0.11 && std::abs(now.y - was.y) < 1e-9), "dragged on the x arrow, the corner goes 5 cm across and none up");
+    EXPECT((w.window.selectedCorners().size() == 1), "and stays chosen");
+
+    w.window.shelf()->undo()->trigger();
+    w.window.tick();
+    click(table, table->toScreen(topRight));
+    w.window.tick();
+    const Vec2 bottomRight = w.corner(plain, 1, -1);
+    send(table, QEvent::MouseButtonPress, table->toScreen(bottomRight), Qt::LeftButton, Qt::LeftButton, Qt::ShiftModifier);
+    send(table, QEvent::MouseButtonRelease, table->toScreen(bottomRight), Qt::LeftButton, Qt::NoButton, Qt::ShiftModifier);
+    w.window.tick();
+    REQUIRE(w.window.selectedCorners().size() == 2);
+    EXPECT((!table->cornerArrows()), "two chosen corners have no arrows");
+
+    const QPointF corner = table->toScreen(topRight);
+    click(table, corner);
+    send(table, QEvent::MouseButtonDblClick, corner, Qt::LeftButton, Qt::LeftButton, {});
+    send(table, QEvent::MouseButtonRelease, corner, Qt::LeftButton, Qt::NoButton, {});
+    w.window.tick();
+    EXPECT((table->cornerCard()->isVisible() && table->cornerCard()->what() && table->cornerCard()->what()->panel == plain), "a double-click on a corner opens its card");
+    table->cornerCard()->cancel();
 }
 
 // #276
@@ -9199,10 +9251,10 @@ TEST_CASE("a number on a card is pulled by a press and a move, with no text curs
     EXPECT((*asNumber(dart().depth) < stopped), "pulled past it and back a little, it comes down at once");
 }
 
-TEST_CASE("a card on the table never covers what it sets: a dart into each edge of a panel, one inside near each, a point on each, and a crease on a line near each, in wide and narrower windows", "[qt]") {
+TEST_CASE("a card on the table never covers what it sets: a dart into each edge of a panel, one inside near each, a point on each, a crease on a line near each, and each corner, in wide and narrower windows", "[qt]") {
     for (const QSize window : {QSize(2400, 1300), QSize(1900, 1000), QSize(1700, 900)})
         for (const int edge : {0, 1, 2, 3})
-            for (const int kind : {0, 1, 2, 3}) {
+            for (const int kind : {0, 1, 2, 3, 4}) {
                 Window w;
                 w.window.resize(window);
                 Document doc;
@@ -9219,6 +9271,22 @@ TEST_CASE("a card on the table never covers what it sets: a dart into each edge 
                 w.window.open(std::move(doc), "shirt");
                 w.window.tick();
                 TableView* table = w.window.table();
+                const std::array<Vec2, 4> shapeCorners{Vec2{0.0, 0.0}, Vec2{60.0, 0.0}, Vec2{60.0, 60.0}, Vec2{0.0, 60.0}};
+                if (kind == 4) {
+                    // A corner of the shape is placed on its card: it opens on a double-click.
+                    const QPointF at = table->toScreen(shapeCorners[edge]);
+                    w.window.select(back);
+                    click(table, at);
+                    send(table, QEvent::MouseButtonDblClick, at, Qt::LeftButton, Qt::LeftButton, {});
+                    send(table, QEvent::MouseButtonRelease, at, Qt::LeftButton, Qt::NoButton, {});
+                    settle(w);
+                    const QWidget* card = table->cornerCard();
+                    INFO("corner " << edge << ", the window " << window.width() << " wide");
+                    REQUIRE(card->isVisible());
+                    EXPECT((!QRectF(card->geometry()).intersects(QRectF(at - QPointF(9, 9), at + QPointF(9, 9)))), "the card covers no part of what it sets");
+                    EXPECT((table->rect().contains(card->geometry())), "and is all in the view");
+                    continue;
+                }
                 w.window.shelf()->action(kind == 2 ? Tool::Point : kind == 3 ? Tool::Crease : Tool::Dart)->trigger();
                 click(table, table->toScreen(kind == 1 || kind == 3 ? within[edge] : on[edge]));
                 settle(w);
@@ -9553,6 +9621,73 @@ TEST_CASE("a choice from a list in a layer leaves the layers and the dock scroll
     EXPECT((w.doc().get(newest).legs == Dart::Legs::Convex), "the dart's legs are convex");
     EXPECT((bar->value() == scrolled && dock->value() == dockScrolled), "the layers are scrolled where they were, and the dock");
     EXPECT((list()->hasFocus()), "and the list of the same layer has the focus");
+}
+
+// #204
+TEST_CASE("a double-click on a corner opens a card with where it is on the table; x typed moves it across only; Enter keeps it as one undo step; Escape takes it back; a corner a formula places says why", "[qt]")
+{
+    Window w;
+    Document doc;
+    const Param width = doc.add(Parameter{.name = "width", .value = 20_cm});
+    const PanelId front = doc.add(Panel{.name = "front", .at = {10, 5}});
+    const OpRef<Rect> rect = doc.add(front, Rect{.width = 20_cm, .height = 10_cm});
+    const PanelId driven = doc.add(Panel{.name = "driven", .at = {60, 5}});
+    const OpRef<Rect> drivenRect = doc.add(driven, Rect{.width = width, .height = 10_cm});
+    doc.add(driven, AdjustPoint{.corner = drivenRect.topRight(), .dx = width / 10, .dy = 0_cm});
+    w.window.open(std::move(doc), "shirt");
+    w.window.tick();
+    TableView* table = w.window.table();
+    CornerCard& card = *table->cornerCard();
+    const auto onTable = [&] { return w.window.session().editor().shapes()[front].position(rect.topRight()) + Vec2{10, 5}; };
+    const auto doubleClick = [&](Vec2 at) {
+        const QPointF on = table->toScreen(at);
+        click(table, on);
+        send(table, QEvent::MouseButtonDblClick, on, Qt::LeftButton, Qt::LeftButton, {});
+        send(table, QEvent::MouseButtonRelease, on, Qt::LeftButton, Qt::NoButton, {});
+        settle(w);
+    };
+    const auto key = [&](QWidget* field, Qt::Key which) {
+        QKeyEvent pressed(QEvent::KeyPress, which, Qt::NoModifier);
+        QApplication::sendEvent(field, &pressed);
+        settle(w);
+    };
+
+    w.window.select(front);
+    doubleClick({30.0, 15.0});
+    REQUIRE(card.what().has_value());
+    EXPECT((card.isVisible() && card.xField()->text() == "30" && card.yField()->text() == "15" && card.xField()->hasFocus()),
+           "a double-click on the corner opens its card with where it is on the table, x ready to type");
+    const std::size_t layers = w.doc().operations(front).size();
+    card.xField()->setText("32.5");
+    settle(w);
+    EXPECT((std::abs(onTable().x - 32.5) < 1e-9 && std::abs(onTable().y - 15.0) < 1e-9), "x typed moves the corner across only, as it is typed");
+    card.xField()->setText("34");
+    settle(w);
+    EXPECT((std::abs(onTable().x - 34.0) < 1e-9 && w.doc().operations(front).size() == layers + 1), "typed again, it is where the new number says, by one layer");
+    card.yField()->setText("abc");
+    settle(w);
+    EXPECT((!card.problem().isEmpty() && std::abs(onTable().x - 34.0) < 1e-9), "a word that is no length is said, and the corner stays");
+    key(card.yField(), Qt::Key_Return);
+    EXPECT((card.isVisible()), "and Enter waits until it is put right");
+    card.yField()->setText("width");
+    settle(w);
+    EXPECT((card.problem().isEmpty() && std::abs(onTable().y - 20.0) < 1e-9), "a formula of the parameters puts it where the formula comes to now");
+    key(card.yField(), Qt::Key_Return);
+    EXPECT((!card.isVisible()), "Enter keeps it");
+    w.window.shelf()->undo()->trigger();
+    settle(w);
+    EXPECT((std::abs(onTable().x - 30.0) < 1e-9 && std::abs(onTable().y - 15.0) < 1e-9 && w.doc().operations(front).size() == layers), "one undo puts it back");
+
+    doubleClick({30.0, 15.0});
+    REQUIRE(card.isVisible());
+    card.xField()->setText("40");
+    settle(w);
+    key(card.xField(), Qt::Key_Escape);
+    EXPECT((!card.isVisible() && std::abs(onTable().x - 30.0) < 1e-9 && w.doc().operations(front).size() == layers), "Escape takes it back");
+
+    w.window.select(driven);
+    doubleClick({82.0, 15.0});
+    EXPECT((!card.isVisible() && w.window.helpLine().contains("width")), "a corner a formula places opens no card, and the help line names the formula");
 }
 
 // #134

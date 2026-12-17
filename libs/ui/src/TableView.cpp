@@ -37,6 +37,7 @@
 #include "twintailor/ui/LengthCard.h"
 #include "twintailor/ui/NameCard.h"
 #include "twintailor/ui/Theme.h"
+#include "twintailor/ui/ValueField.h"
 
 namespace twintailor::ui {
 
@@ -184,6 +185,9 @@ TableView::TableView(QWidget* parent) : QWidget(parent) {
     pointCard_ = new PointCard(this);
     connect(pointCard_, &PointCard::kept, this, qOverload<>(&TableView::update));
     connect(pointCard_, &PointCard::cancelled, this, qOverload<>(&TableView::update));
+    cornerCard_ = new CornerCard(this);
+    connect(cornerCard_, &CornerCard::kept, this, qOverload<>(&TableView::update));
+    connect(cornerCard_, &CornerCard::cancelled, this, qOverload<>(&TableView::update));
     connect(nameCard_, &NameCard::chosen, this, [this](const QString& name) {
         if (naming_) emit nameChosen(naming_->parameter, name);
     });
@@ -358,6 +362,7 @@ void TableView::cancel() {
     nameCard_->keep();  // the name it has stays
     pleatsCard_->leave();  // and the pleats as they are
     pointCard_->leave();   // and a point where it is
+    cornerCard_->leave();  // and a corner
     dartCard_->leave();    // and a dart as it is
     creaseCard_->leave();  // and a crease
     cutting_.reset();      // and nothing is cut
@@ -722,6 +727,7 @@ void TableView::mousePressEvent(QMouseEvent* event) {
         return;
     }
     if (!onThePointBeingSet(event->position())) pointCard_->leave();  // and for a point being set, unless it is the point that is pressed: it is dragged under its card
+    cornerCard_->leave();  // and a corner being placed
     if (choosing_) {
         // Only the candidates can be clicked while a layer's reference is chosen.
         if (const std::optional<Reference> picked = choiceAt(event->position())) emit referencePicked(*picked);
@@ -750,6 +756,17 @@ void TableView::mousePressEvent(QMouseEvent* event) {
         // A corner is clicked or dragged; anywhere else it is a click or a box. Which is told on release.
         Grab grab{Grab::Kind::Box, PanelId{}, {}, {}, false, at, session::TableHandle::Middle};
         if (pickingCorners()) {
+            const std::optional<session::TableGizmo> arrows = cornerArrows();
+            const std::optional<session::TableHandle> arrow = arrows ? session::handleAt(*arrows, at) : std::nullopt;
+            if (arrow && *arrow != session::TableHandle::Middle) {
+                // An arrow of the chosen corner: it is dragged along that axis alone.
+                const session::PanelCorner& corner = corners_.front();
+                drag_ = Drag{Grab{Grab::Kind::Corner, corner.panel, corner.corner, {}, false, arrows->centre, *arrow}, at, event->position(), 0.0, false, std::nullopt};
+                drag_->along = *arrow == session::TableHandle::AlongX ? session::Along::X : session::Along::Y;
+                offered_.reset();
+                update();
+                return;
+            }
             if (const std::optional<session::TableCorner> corner = session::cornerAt(allCorners_, at, reach / scale_, selected_))
                 grab = Grab{Grab::Kind::Corner, corner->panel, corner->corner, {}, false, corner->at, session::TableHandle::Middle};
             // A length label keeps the corners chosen, as it keeps the panel in the panel mode: its double-click types it.
@@ -814,7 +831,9 @@ void TableView::dragTo(QPointF screen, bool snapping, bool oneAxis, bool release
     // Shift: what is dragged goes along the axis the pointer first moved furthest along, and stays
     // where it is until it has. Letting go of Shift frees it again.
     const auto holdToAxis = [&](double& dx, double& dy) {
-        if (!oneAxis) drag.along = session::Along::Both;
+        // A corner's arrow holds it to its axis, with or without Shift.
+        const bool byArrow = drag.grab.kind == Grab::Kind::Corner && drag.grab.handle != session::TableHandle::Middle;
+        if (!oneAxis && !byArrow) drag.along = session::Along::Both;
         else if (drag.along == session::Along::Both && distance(screen, drag.pressedOnScreen) >= axisChosenAfter)
             drag.along = session::axisOf(at - drag.pressedAt);
         if (oneAxis && drag.along == session::Along::Both) dx = dy = 0.0;
@@ -917,11 +936,16 @@ void TableView::mouseMoveEvent(QMouseEvent* event) {
         dragTo(event->position(), event->modifiers() & Qt::ControlModifier, event->modifiers() & Qt::ShiftModifier, false);
     } else if (pickingCorners()) {
         const std::optional<QPointF> was = offered_;
-        const std::optional<session::TableCorner> corner = session::cornerAt(allCorners_, toTable(event->position()), reach / scale_, selected_);
+        const std::optional<session::TableHandle> wasHandle = gizmoOffered_;
+        const std::optional<session::TableGizmo> arrows = cornerArrows();
+        const std::optional<session::TableHandle> arrow = arrows ? session::handleAt(*arrows, toTable(event->position())) : std::nullopt;
+        gizmoOffered_ = arrow && *arrow != session::TableHandle::Middle ? arrow : std::nullopt;
+        const std::optional<session::TableCorner> corner =
+            gizmoOffered_ ? std::nullopt : session::cornerAt(allCorners_, toTable(event->position()), reach / scale_, selected_);
         offered_ = corner ? std::optional<QPointF>(toScreen(corner->at)) : std::nullopt;
-        if (corner) setCursor(Qt::PointingHandCursor);
+        if (corner || gizmoOffered_) setCursor(Qt::PointingHandCursor);
         else unsetCursor();
-        if (was != offered_) update();
+        if (was != offered_ || wasHandle != gizmoOffered_) update();
     } else if (pickingEdges()) {
         // An edge first; a line inside a panel, a pleat's fold too, where no edge is near.
         const std::optional<PanelEdge> was = pointedEdge_;
@@ -1130,7 +1154,14 @@ void TableView::mouseDoubleClickEvent(QMouseEvent* event) {
                 emit gestured(session::EditLength{*selected_, edge});
                 return;
             }
-    // On corners or seams, two quick clicks are two clicks.
+    // In the corner mode a double-click on a corner asks for its place, as in the panel mode; with Shift or
+    // Ctrl it is two clicks, which choose more corners.
+    if (pickingCorners() && !(event->modifiers() & (Qt::ShiftModifier | Qt::ControlModifier)))
+        if (const std::optional<session::TableCorner> corner = session::cornerAt(allCorners_, toTable(at), reach / scale_, selected_)) {
+            emit gestured(session::EditPoint{corner->panel, corner->corner});
+            return;
+        }
+    // On seams, and on corners with Shift or Ctrl, two quick clicks are two clicks.
     if (picking()) {
         mousePressEvent(event);
         return;
@@ -2159,6 +2190,24 @@ void TableView::openPoint(const session::Outcome::PointField& what, PointCard::S
     update();
 }
 
+void TableView::openCorner(const session::Outcome::CornerField& what) {
+    // By the corner, on the side away from the panel, as the point's card is.
+    cornerCardPlace_ = CardPlace{what.at, QPointF(0, -1)};
+    if (const Drawn* d = drawnOf(what.panel); d && d->pattern.contains(what.corner)) {
+        for (const Edge& edge : d->pattern.edges)
+            if (d->pattern.vertices[edge.end].name == what.corner) cornerCardPlace_->outward = stepAway(*this, d->pattern, edge);
+    }
+    cornerCardPlace_->clearOf.push_back(Bounds{what.at, what.at});  // the card does not cover the corner
+    cornerCard_->open(what, fieldText(what.at.x, Unit::Length), fieldText(what.at.y, Unit::Length));
+    placeCornerCard();
+    update();
+}
+
+void TableView::placeCornerCard() {
+    if (!cornerCard_->what() || !cornerCard_->isVisible() || !cornerCardPlace_) return;
+    placeBeside(*cornerCard_, toScreen(cornerCardPlace_->by), cornerCardPlace_->outward, cornerCardPlace_->clearOf);
+}
+
 void TableView::showPointMeasure(std::optional<PointMeasure> measure) {
     if (measure == pointMeasure_) return;
     pointMeasure_ = std::move(measure);
@@ -2929,6 +2978,7 @@ void TableView::paintEvent(QPaintEvent*) {
             if (!vertex.seam) paintCorner(p, toScreen(vertex.position), false, false);
     }
     if (pickingCorners()) paintCorners(p, cornersStay);
+    if (pickingCorners()) paintCornerArrows(p);
     if (cornered) paintTaken(p, *cornered);
     paintDarts(p);
     paintCutAway(p);
@@ -2983,6 +3033,7 @@ void TableView::paintEvent(QPaintEvent*) {
     placeNameCard();
     placePleatsCard();
     placePointCard();
+    placeCornerCard();
     placeDartCard();
     placeCreaseCard();
     emit painted(static_cast<double>(took.nsecsElapsed()) / 1e6);
@@ -3278,6 +3329,42 @@ void TableView::paintEdgeLengths(QPainter& p, std::vector<QRectF>& taken, bool c
         p.setPen(theme::selected);
         p.drawText(box, Qt::AlignCenter, text);
     }
+}
+
+std::optional<session::TableGizmo> TableView::cornerArrows() const {
+    if (!pickingCorners() || corners_.size() != 1) return std::nullopt;
+    const session::PanelCorner& chosenCorner = corners_.front();
+    const Drawn* d = drawnOf(chosenCorner.panel);
+    if (!d) return std::nullopt;
+    for (std::size_t i = 0; i < d->cornerLocks.size() && i < d->pattern.vertices.size(); ++i)
+        if (d->pattern.vertices[i].name == chosenCorner.corner && !d->cornerLocks[i].empty()) return std::nullopt;
+    for (const session::TableCorner& corner : allCorners_)
+        if (corner.panel == chosenCorner.panel && corner.corner == chosenCorner.corner)
+            return session::TableGizmo{.mode = session::GizmoMode::Move, .centre = corner.at, .angle = 0.0, .cmPerPixel = 1.0 / scale_};
+    return std::nullopt;
+}
+
+void TableView::paintCornerArrows(QPainter& p) const {
+    const std::optional<session::TableGizmo> arrows = cornerArrows();
+    if (!arrows) return;
+    const bool dragged = drag_ && drag_->grab.kind == Grab::Kind::Corner && drag_->grab.handle != session::TableHandle::Middle;
+    const std::optional<session::TableHandle> lit = dragged ? std::optional(drag_->grab.handle) : gizmoOffered_;
+    const QPointF centre = toScreen(arrows->centre);
+    p.save();
+    for (const session::TableHandle along : {session::TableHandle::AlongX, session::TableHandle::AlongY}) {
+        const QColor colour = lit == along ? theme::selected : along == session::TableHandle::AlongX ? theme::axisX : theme::axisY;
+        const QPointF end = toScreen(session::handleEnd(*arrows, along));
+        const QPointF unit = (end - centre) / session::tableArrowPixels;  // one pixel along it
+        const QPointF across(-unit.y(), unit.x());
+        // From just outside the corner's own mark, so that the corner is still taken where it is drawn.
+        p.setPen(QPen(colour, 3.0));
+        p.setBrush(Qt::NoBrush);
+        p.drawLine(centre + unit * session::tableMiddlePixels, end - unit * 10.0);
+        p.setPen(Qt::NoPen);
+        p.setBrush(colour);
+        p.drawPolygon(QPolygonF({end, end - unit * 12.0 + across * 6.0, end - unit * 12.0 - across * 6.0}));
+    }
+    p.restore();
 }
 
 std::optional<session::TableGizmo> TableView::gizmoDrawn() const {

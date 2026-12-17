@@ -203,7 +203,8 @@ struct AddDartOn {
 // A double-click on a corner that a Point layer made: the outcome asks for the point's place in cm
 // or as a share, and how far it is moved from there (setPoint). On a corner of a dart it asks for the
 // dart's numbers (setDart). Changing them in the typing edit (typingIn), then commitTyping, is one
-// undo step. Any other corner has nothing to ask for.
+// undo step. Any other corner asks where it is to be on the table (setCorner), moved there by
+// MoveCorners in the typing edit; one that a formula places is refused, saying why.
 struct EditPoint {
     PanelId panel;
     CornerRef corner;
@@ -432,6 +433,12 @@ struct Outcome {
         FieldId moveY;
     };
     std::optional<PointField> setPoint{};
+    struct CornerField {        // EditPoint on any other corner: for the window to ask where it is to be
+        PanelId panel;
+        CornerRef corner;       // the one double-clicked
+        Vec2 at;                // where it is on the table as it is asked
+    };
+    std::optional<CornerField> setCorner{};
     struct DartField {          // AddDartOn, EditPoint: the dart that was added or chosen, for the window to ask for its numbers
         OpRef<Dart> layer;
         PanelId panel;          // the panel it is in, where the window shows it

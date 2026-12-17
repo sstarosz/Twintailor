@@ -38,6 +38,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <expected>
 #include <new>
 #include <variant>
 
@@ -81,7 +82,7 @@ QString inFolder(const QString& folder, const QString& name) { return folder.isE
 // Whether a field is the length bar's or one of a card's on the table, which show what is typed in them already and
 // decide themselves when they are left.
 bool onTheTable(const TableView& table, const QWidget* typing) {
-    return typing && (typing == table.lengthEditor() || table.pleatsCard()->isAncestorOf(typing) || table.pointCard()->isAncestorOf(typing) ||
+    return typing && (typing == table.lengthEditor() || table.pleatsCard()->isAncestorOf(typing) || table.pointCard()->isAncestorOf(typing) || table.cornerCard()->isAncestorOf(typing) ||
                       table.dartCard()->isAncestorOf(typing) || table.creaseCard()->isAncestorOf(typing));
 }
 
@@ -623,6 +624,9 @@ void MainWindow::on(const session::Gesture& gesture) {
         // What is set on the point's card is one typing edit.
         table_->openPoint(*done.setPoint, shownPoint(session_.document(), done.setPoint->layer));
         table_->showPointMeasure(pointMeasure(session_, table_->pointCard()->what()));
+    } else if (done.setCorner) {
+        // What is typed on the corner's card is one typing edit.
+        table_->openCorner(*done.setCorner);
     } else if ((lengthGesture && !table_->lengthEditor()) || std::holds_alternative<session::NameLength>(gesture) || std::holds_alternative<session::PleatEdge>(gesture) ||
                std::holds_alternative<session::AddDartOn>(gesture) || std::holds_alternative<session::FoldAt>(gesture) || std::holds_alternative<session::EditCrease>(gesture)) {
         drafting_.commitTyping(session_);  // nothing to type, name or set: the gesture was refused, or has nothing to say
@@ -1181,6 +1185,22 @@ void MainWindow::connectParts() {
         say({});
         refresh();
     });
+    // A corner is placed on its card in one undo step.
+    const CornerCard* corner = table_->cornerCard();
+    connect(corner, &CornerCard::edited, this, [this](const QString& x, const QString& y) { setCorner(x, y); });
+    connect(corner, &CornerCard::kept, this, [this] {
+        drafting_.commitTyping(session_);
+        say({});
+        refresh();
+    });
+    connect(corner, &CornerCard::cancelled, this, [this] {
+        drafting_.cancelTyping(session_);  // all of the edit goes, and is forgotten: it must not be left to redo
+        const session::Drafting::Selection chosen = drafting_.selection;
+        drafting_.forget(session_.document());
+        drafting_.selection = chosen;
+        say({});
+        refresh();
+    });
     connect(attributes_, &AttributeEditor::placeTyped, this, [this](session::PanelField place, const QString& text) {
         onceShown([this, place, text] {
             const auto* inSpace = std::get_if<session::SpaceField>(&place.field);
@@ -1582,6 +1602,29 @@ void MainWindow::setPointMeasure(AddPoint::Measured measured) {
     if (done) refresh();
 }
 
+void MainWindow::setCorner(const QString& x, const QString& y) {
+    CornerCard& card = *table_->cornerCard();
+    if (!card.what() || !session_.document().contains(card.what()->panel)) return;
+    // Each number may be a formula of the parameters; the corner goes where they come to now.
+    const auto numberOf = [&](const QString& text) -> std::expected<double, std::string> {
+        const std::variant<Expr, TextError> parsed = parseValue(text.toStdString(), Unit::Length, session_.document());
+        if (const TextError* problem = std::get_if<TextError>(&parsed)) return std::unexpected(problem->message);
+        const std::optional<double> value = valueOf(std::get<Expr>(parsed), session_.editor().shapes());
+        if (!value) return std::unexpected(std::string("Type a length, such as 12 cm."));
+        return *value;
+    };
+    const std::expected<double, std::string> across = numberOf(x);
+    const std::expected<double, std::string> up = numberOf(y);
+    if (!across || !up) {
+        card.showProblem(QString::fromStdString(!across ? across.error() : up.error()));
+        return;
+    }
+    const session::Outcome::CornerField& what = *card.what();
+    const auto done = session_.preview(drafting_.typingIn(session_), session::MoveCorners{{session::PanelCorner{what.panel, what.corner}}, Vec2{*across, *up} - what.at});
+    card.showProblem(done ? QString() : QString::fromStdString(done.error()));  // refused: the corner is as it was
+    if (done) refresh();
+}
+
 void MainWindow::closeTypingIfOver() {
     // The point's card stays while its point is there: a drag of the point under it, or an undo, ends
     // what was typed as a step of its own, and the card goes on.
@@ -1596,6 +1639,10 @@ void MainWindow::closeTypingIfOver() {
     }
     if (const auto& crease = table_->creaseCard()->what(); crease && (!session_.document().contains(crease->layer) || drafting_.typingEnded(session_))) {
         table_->creaseCard()->dismiss();
+        drafting_.commitTyping(session_);
+    }
+    if (const auto& corner = table_->cornerCard()->what(); corner && (!session_.document().contains(corner->panel) || drafting_.typingEnded(session_))) {
+        table_->cornerCard()->dismiss();
         drafting_.commitTyping(session_);
     }
     if (const auto& pleats = table_->pleatsCard()->what(); pleats && (!session_.document().contains(pleats->layer) || drafting_.typingEnded(session_))) {

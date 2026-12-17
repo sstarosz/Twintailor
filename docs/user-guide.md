@@ -128,6 +128,12 @@ length. With no edge selected, Measure is the tape for the body (above).
   which a rectangle's top and bottom cannot say, or a T-shirt's shoulder.
   Added from a panel's list of layers, it starts at the length of the edge
   you choose for it, so the outline stays as it was.
+- **Placing a corner exactly**: double-click a corner and a card by it says
+  where it is on the table, x and y. What you type puts it there, a number or
+  a formula of the parameters; Enter keeps it as one undo step and Esc takes it
+  back. A corner a formula places opens no card: the help line names the
+  formula. In the corner mode one chosen corner has an x arrow (red) and a y
+  arrow (green): dragged by an arrow, it goes along that axis only, as with Shift.
   The Length tool (Draft tab): click an edge, then type its length in a bar
   on the table. A double-click on an edge's length label opens the same bar;
   on an edge nothing sets it adds a Set length layer as long as the edge is
