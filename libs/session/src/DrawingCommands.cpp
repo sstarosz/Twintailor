@@ -752,8 +752,20 @@ std::expected<AddPleats::Done, std::string> AddPleats::apply(Document& doc, cons
         const double room = curved.arc->radius * radians(350.0 - std::abs(curved.arc->sweep));
         depth = std::clamp(std::floor(room / (2.0 * count) * 2.0) / 2.0, 0.5_cm, depth);
     }
-    // No hip line yet; given one, the panel is as wide there as at the edge until told otherwise.
-    return Done{doc.add(panel, Pleats{.edge = drawn, .count = Expr(count), .depth = Expr(depth), .hipWidth = Expr(width)})};
+    // A hip line as a skirt's usually is: 18 cm down, or a third of the way across a shorter panel, and 1.25
+    // times as wide there as the edge, so that the pleats get shallower over the hips and stay closed below them.
+    // Pleats that fan out on a ring have none.
+    double hipDown = 0.0;
+    const Edge& pleated = shape.edge(drawn);
+    if (!pleated.arc) {
+        const Vec2 start = shape.vertices[pleated.start].position, end = shape.vertices[pleated.end].position;
+        const Vec2 inward = leftOf(normalized(end - start));
+        double reach = 0.0;
+        for (const Vertex& corner : shape.vertices) reach = std::max(reach, dot(corner.position - start, inward));
+        hipDown = std::round(std::min(18_cm, reach / 3.0) * 2.0) / 2.0;
+    }
+    const double hipWidth = std::round(1.25 * width * 2.0) / 2.0;  // to the half centimetre
+    return Done{doc.add(panel, Pleats{.edge = drawn, .count = Expr(count), .depth = Expr(depth), .hipDown = Expr(hipDown), .hipWidth = Expr(hipWidth)})};
 }
 
 } // namespace twintailor::session

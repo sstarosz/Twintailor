@@ -312,7 +312,8 @@ length. With no edge selected, Measure is the tape for the body (above).
   hangs, free to open where something pulls it open.
   For a skirt, the card's second row, Hip line, fits the pleats to the hips: how far down the hip
   line is and how wide the panel is there with its pleats folded (half the hips, for a skirt of two
-  panels). The table draws the hip line in teal with that width, and the 3D view draws it in teal on
+  panels). New pleats start with one as a skirt usually has it: 18 cm down (a third of the way across a
+  shorter panel) and 1.25 times as wide as the pleated edge; pleats on a ring have none. The table draws the hip line in teal with that width, and the 3D view draws it in teal on
   the cloth while the panel is selected, to see whether it sits on the hips. The pleats grow shallower down to it,
   where the panel is that wide, and stay so to the hem; their lines bend there. A front 33 cm at the
   waist with 12 pleats 3 cm deep, 18 cm down and 45 cm wide there: each pleat hides (105 - 45) / 12 =

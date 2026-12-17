@@ -8662,7 +8662,7 @@ TEST_CASE("the Pleats tool pleats the edge clicked; its card on the table sets t
     card.countField()->setText("12");
     card.depthField()->setText("3 cm");
     EXPECT_NEAR(top(), 105.0, "the pleats change as they are typed: 33 cm with 12 pleats hiding 6 cm each is 105 cm of cloth");
-    EXPECT((card.hipDownField()->text() == "0" && card.hipWidthField()->text() == "33"), "no hip line yet, and the width there guessed as the edge's");
+    EXPECT((card.hipDownField()->text() == "15" && card.hipWidthField()->text() == "41.5"), "a hip line a third down the 45 cm panel, 1.25 times as wide as the edge");
     // Fitted to hips 18 cm down, 45 cm wide there: each pleat hides (105 - 45) / 12 = 5 cm there, 2.5 cm deep.
     card.hipDownField()->setText("18 cm");
     card.hipWidthField()->setText("45 cm");
