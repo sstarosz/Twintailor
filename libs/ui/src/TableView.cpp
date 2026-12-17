@@ -380,6 +380,12 @@ bool TableView::isFilled(PanelId panel, const CornerRef& corner) const { return 
 
 bool TableView::isLit(SeamId seam) const { return std::ranges::contains(chosenSeams_, seam); }
 
+void TableView::lightLayer(session::LitByLayer lit) {
+    if (lit.edges == litLayer_.edges && lit.lines == litLayer_.lines && lit.corners == litLayer_.corners) return;
+    litLayer_ = std::move(lit);
+    update();
+}
+
 void TableView::lightSeam(std::optional<SeamId> seam) {
     if (seam == lit_) return;
     lit_ = seam;
@@ -2876,6 +2882,7 @@ void TableView::paintEvent(QPaintEvent*) {
         }
     paintSeamFolds(p);
     paintEdges(p, holding);
+    paintLitLayer(p);
 
     // The spot of the cloth pressed last in 3D, where it lies on its flat panel: a plain blue dot, as the 3D view
     // draws it on the cloth, over the seams.
@@ -3161,6 +3168,18 @@ void TableView::paintTaken(QPainter& p, const session::SelectCorners& takes) con
     for (const auto& [panel, corner] : takes.corners)
         if (const Drawn* d = drawnOf(panel); d && d->pattern.contains(corner))
             p.drawEllipse(toScreen(d->pattern.position(corner)), 9, 9);  // ringed, as under the pointer
+}
+
+void TableView::paintLitLayer(QPainter& p) const {
+    // Wide and see-through, as an edge under the pointer is, so that what is drawn under it still shows.
+    QColor lit = theme::offered;
+    lit.setAlpha(170);
+    p.setBrush(Qt::NoBrush);
+    p.setPen(QPen(lit, 7, Qt::SolidLine, Qt::RoundCap));
+    for (const session::TableEdge& edge : litLayer_.edges) strokeSegments(p, onScreen(edge.along), false);
+    for (const session::TableLine& line : litLayer_.lines) strokeSegments(p, onScreen(line.along), false);
+    p.setPen(QPen(theme::offered, 3));
+    for (const session::TableCorner& corner : litLayer_.corners) p.drawEllipse(toScreen(corner.at), 9, 9);
 }
 
 void TableView::paintPointedSeams(QPainter& p) const {

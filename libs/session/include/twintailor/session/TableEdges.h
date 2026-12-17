@@ -6,6 +6,7 @@
 //   if (const std::optional<PanelEdge> edge = edgeAt(edges, pointer, reach)) drafting.handle(session, SelectEdges{{*edge}});
 //   const std::vector<TableLine> lines = tableLines(doc, shapes);
 //   if (const std::optional<PanelLine> line = lineAt(lines, pointer, reach)) drafting.handle(session, SelectEdges{.lines = {*line}});
+//   const LitByLayer lit = litBy(doc, shapes, pointedLayer);  // drawn lit on the table
 
 #include <optional>
 #include <span>
@@ -13,6 +14,7 @@
 
 #include "twintailor/core/Ids.h"
 #include "twintailor/core/Math.h"
+#include "twintailor/session/TableCorners.h"
 
 namespace twintailor {
 class Document;
@@ -53,5 +55,16 @@ std::optional<PanelLine> lineAt(std::span<const TableLine> lines, Vec2 at, doubl
 
 // The lines a box between two opposite corners takes: those it holds or crosses.
 std::vector<PanelLine> linesIn(std::span<const TableLine> lines, Vec2 corner, Vec2 opposite);
+
+// What a layer does, where the table has it, lit while the layer is pointed at in the Attribute Editor: what
+// it made, if anything (a Rectangle's edges, an Add point's corner, a Line's line, a mirror's other half);
+// else what it names (the corner an Adjust point moves, the piece of an edge a Curve bends), with their mirror
+// images; else, as for Scale, every edge of its panel. Empty for a layer that is unknown.
+struct LitByLayer {
+    std::vector<TableEdge> edges;
+    std::vector<TableLine> lines;
+    std::vector<TableCorner> corners;
+};
+LitByLayer litBy(const Document& doc, const Result& shapes, OpId layer);
 
 } // namespace twintailor::session

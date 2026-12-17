@@ -3561,6 +3561,44 @@ TEST_CASE("a layer's number pulled past its limit reads the limit, with no probl
     EXPECT((!hold->refused() && !w.window.helpLine().contains("Not changed")), "and nothing is said to be wrong");
 }
 
+// #340
+TEST_CASE("the pointer on a layer's card lights on the table what the layer does, until it leaves the card", "[qt]")
+{
+    Window w;
+    Document doc;
+    const PanelId front = doc.add(Panel{.name = "front"});
+    const OpRef<Rect> rect = doc.add(front, Rect{.width = 20_cm, .height = 30_cm});
+    const OpId moved = doc.add(front, AdjustPoint{.corner = rect.topRight(), .dx = 2_cm, .dy = 0_cm}).id;
+    const OpId bent = doc.add(front, Curve{.edge = rect.bottom(), .bulge = 3_cm}).id;
+    w.window.open(doc, "front");
+    w.window.select(front);
+    settle(w);
+    const auto cardOf = [&](OpId layer) { return w.window.attributes()->findChild<QWidget*>(QString("layer%1").arg(layer.value)); };
+    const auto point = [&](QWidget* card) {
+        QEnterEvent in(QPointF(10, 5), QPointF(10, 5), card->mapToGlobal(QPointF(10, 5)));
+        QApplication::sendEvent(card, &in);
+        settle(w);
+    };
+    const auto leave = [&](QWidget* card) {
+        QEvent out(QEvent::Leave);
+        QApplication::sendEvent(card, &out);
+        settle(w);
+    };
+    REQUIRE((cardOf(moved) != nullptr && cardOf(bent) != nullptr));
+    const session::LitByLayer& lit = w.window.table()->litLayer();
+
+    point(cardOf(moved));
+    EXPECT((lit.corners.size() == 1 && lit.corners.front().corner == rect.topRight() && lit.edges.empty()), "on the Adjust point's card, its corner is lit and nothing else");
+    leave(cardOf(moved));
+    EXPECT((lit.corners.empty() && lit.edges.empty()), "off the card, nothing is lit");
+
+    point(cardOf(bent));
+    EXPECT((lit.edges.size() == 1 && lit.edges.front().side == PanelEdge{front, rect.bottom()}), "on the Curve's card, its edge is lit");
+    w.window.shelf()->action(session::SelectionMode::Edge)->trigger();  // a change of the window keeps it lit
+    settle(w);
+    EXPECT((lit.edges.size() == 1), "it stays lit while the pointer is on the card");
+}
+
 TEST_CASE("Formula to number takes a formula out of a field, and Ctrl+Z gives it back (#343)", "[qt]")
 {
     Window w;
