@@ -202,10 +202,9 @@ TEST_CASE("bad outlines are reported, not thrown")
     Document doc;
     PanelId bow = doc.add(Panel{.name = "bow"});
     OpRef<Rect> rect = doc.add(bow, Rect{.width = 20_cm, .height = 20_cm});
-    doc.add(bow, AdjustPoint{.corner = rect.topRight(), .dx = -30_cm, .dy = 0_cm});  // dragged across the opposite side
     PanelId fine = doc.add(Panel{.name = "fine"});
     doc.add(fine, Rect{.width = 10_cm, .height = 10_cm});
-    const ClothMesh cloth = meshOf(doc, evaluate(doc));
+    const ClothMesh cloth = meshOf(doc, testing::crossed(doc, bow, rect.topRight(), {-30, 0}));  // dragged across the opposite side
     EXPECT((cloth.panels.size() == 2), "both panels are listed");
     EXPECT((!cloth.find(bow)->problem.empty() && cloth.find(bow)->triangles.empty()), "the self-crossing one says why it has no triangles");
     EXPECT((cloth.find(fine)->problem.empty()), "the other is unaffected");

@@ -1765,6 +1765,35 @@ TEST_CASE("lines drawn before a corner moves still end on the outline: from edge
     EXPECT((result.ok() && ends(result)), "and so does a corner moved after them");
 }
 
+// #190
+TEST_CASE("a layer that makes the outline cross itself is an error of that layer, and the panel keeps its last good shape")
+{
+    Document doc;
+    const PanelId panel = doc.add(Panel{.name = "panel"});
+    const OpRef<Rect> rect = doc.add(panel, Rect{.width = 40_cm, .height = 20_cm});
+    const OpId across = doc.add(panel, AdjustPoint{.corner = rect.topRight(), .dx = -60_cm, .dy = 0_cm}).id;
+    Result result = evaluate(doc);
+    REQUIRE(result.failed(across));
+    const auto said = [&](const Result& r, OpId op) {
+        return std::ranges::any_of(r.errors, [&](const Error& e) { return e.where == std::variant<Param, OpId>(op) && e.message.contains("cross itself"); });
+    };
+    EXPECT((said(result, across)), "a corner dragged across the panel: the outline would cross itself, says the layer");
+    EXPECT((result[panel].position(rect.topRight()) == Vec2{40, 20}), "and the corner stays where it was");
+
+    doc.set(OpRef<AdjustPoint>(across), &AdjustPoint::dx, -30_cm);
+    result = evaluate(doc);
+    EXPECT((result.ok()), "a corner moved within the panel is no crossing");
+
+    Document curve;
+    const PanelId curved = curve.add(Panel{.name = "curved"});
+    const OpRef<Rect> box = curve.add(curved, Rect{.width = 20_cm, .height = 30_cm});
+    curve.add(curved, Bezier{.edge = box.top(), .startHandle = {-2_cm, -30_cm}, .endHandle = {2_cm, -30_cm}});
+    REQUIRE(evaluate(curve).ok());
+    const OpId shorter = curve.add(curved, SetLength{.edge = box.left(), .length = 12_cm, .keeping = SetLength::Keeping::End}).id;
+    result = evaluate(curve);
+    EXPECT((said(result, shorter)), "a length that pulls a free curve through the edge below it is refused too");
+}
+
 TEST_CASE("a line between corners says what is missing")
 {
     Document doc;

@@ -10,12 +10,24 @@
 #include <utility>
 #include <vector>
 
+#include "twintailor/core/Evaluate.h"
+#include "twintailor/core/Find.h"
 #include "twintailor/sim/Body.h"
 #include "twintailor/sim/Cloth.h"
 #include "twintailor/sim/Layout.h"
 #include "twintailor/sim/Mesh.h"
 
 namespace twintailor::sim::testing {
+
+// The document's outlines with one corner moved by `by` after the layers ran: an outline that crosses itself,
+// which no layer may make, for what meshing and the cloth do with one.
+inline Result crossed(const Document& doc, PanelId panel, const CornerRef& corner, Vec2 by) {
+    Result shapes = evaluate(doc);
+    for (PanelResult& result : shapes.panels)
+        if (result.panel == panel)
+            if (Vertex* vertex = findBy(result.pattern.vertices, corner, &Vertex::name)) vertex->position = vertex->position + by;
+    return shapes;
+}
 
 // Every side of every triangle is used by one triangle (outline) or two (inside).
 inline bool watertight(const PanelMesh& mesh) {

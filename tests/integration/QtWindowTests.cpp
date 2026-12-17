@@ -7849,9 +7849,11 @@ TEST_CASE("a formula typed with a measurement's name follows it when the body is
     const MeasurementId waist = w.doc().measurements().front();
     const Param made = w.parameter("chest");
 
-    type(panel.field(made), "= measure1 / 2 + 1");
-    EXPECT(panel.field(made)->text() == "= measure1 / 2 + 1", "taken, and shown as the formula it is");
-    EXPECT_NEAR((w.window.session().editor().shapes()[made]), (w.doc().get(waist).length / 2 + 1), "worth half the way round, and one");
+    // The measurement is round the avatar's chest, so the T-shirt keeps a shape that can be sewn: half of it would make
+    // its outline cross itself, which is refused.
+    type(panel.field(made), "= measure1 + 30");
+    EXPECT(panel.field(made)->text() == "= measure1 + 30", "taken, and shown as the formula it is");
+    EXPECT_NEAR((w.window.session().editor().shapes()[made]), (w.doc().get(waist).length + 30), "worth the way round, and 30 cm");
 
     // On a body of another shape the measurement is placed again, and the parameter follows.
     QTemporaryDir folder(QCoreApplication::applicationDirPath() + "/twintailor-measure-XXXXXX");
@@ -7868,7 +7870,7 @@ TEST_CASE("a formula typed with a measurement's name follows it when the body is
     space.release(Qt::LeftButton);
     w.window.tick();
     EXPECT_NEAR(w.doc().get(waist).length, 80.0, "round a cube of 20 cm");
-    EXPECT_NEAR((w.window.session().editor().shapes()[made]), (41.0), "the parameter follows");
+    EXPECT_NEAR((w.window.session().editor().shapes()[made]), (110.0), "the parameter follows");
 }
 
 // #212
