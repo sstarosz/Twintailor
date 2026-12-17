@@ -56,10 +56,10 @@ std::optional<PanelLine> lineAt(std::span<const TableLine> lines, Vec2 at, doubl
 // The lines a box between two opposite corners takes: those it holds or crosses.
 std::vector<PanelLine> linesIn(std::span<const TableLine> lines, Vec2 corner, Vec2 opposite);
 
-// What a layer does, where the table has it, lit while the layer is pointed at in the Attribute Editor: the
-// edges, lines and corners of its panel that it made, that came through it (as a mirror's other half does), or
-// that it refers to (the corner an Adjust point moves, the edge a Curve bends). A layer that names none of them,
-// as Scale, works on the whole panel: every edge of it. Empty for a layer that is unknown.
+// What a layer does, where the table has it, lit while the layer is pointed at in the Attribute Editor: what
+// it made, if anything (a Rectangle's edges, an Add point's corner, a Line's line, a mirror's other half);
+// else what it names (the corner an Adjust point moves, the piece of an edge a Curve bends), with their mirror
+// images; else, as for Scale, every edge of its panel. Empty for a layer that is unknown.
 struct LitByLayer {
     std::vector<TableEdge> edges;
     std::vector<TableLine> lines;
