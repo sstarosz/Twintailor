@@ -1048,6 +1048,13 @@ Outcome Drafting::on(Session& session, const DuplicateSelection& g) {
 
 Outcome Drafting::on(Session& session, const PastePanel& g) {
     Outcome outcome;
+    if (g.phase != DragPhase::Begin) {
+        // The copies follow the pointer from where they were pasted.
+        if (!carried_ || !g.at) return outcome;
+        const MovePanels follow{carried_->panels, *g.at - carried_->at};
+        taken(session.preview(dragIn(session), follow), outcome);
+        return outcome;
+    }
     if (copied_.empty()) {
         refuse(outcome, "Nothing has been copied. Select a panel and press Ctrl+C first.");
         return outcome;
@@ -1060,7 +1067,16 @@ Outcome Drafting::on(Session& session, const PastePanel& g) {
                                           : "The panels that were copied are gone. Select a panel and press Ctrl+C again.");
         return outcome;
     }
-    add(session, DuplicatePanels{.panels = copied_, .how = Follow::Copy, .at = g.at}, outcome);
+    const DuplicatePanels paste{.panels = copied_, .how = Follow::Copy, .at = g.at};
+    if (!g.at) {
+        add(session, paste, outcome);
+        return outcome;
+    }
+    const std::expected<DuplicatePanels::Done, std::string> made = session.run(dragIn(session), paste);
+    if (!taken(made, outcome)) return outcome;
+    selection = {made->panels.front(), {}, {made->panels.begin() + 1, made->panels.end()}};
+    if (made->seams > 0) outcome.notice = sewnAsOn(made->seams, paste.panels.size(), session.document().get(paste.panels.front()).name);
+    carried_ = Carried{made->panels.front(), made->panels, *g.at, 0.0};
     return outcome;
 }
 

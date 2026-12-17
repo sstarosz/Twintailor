@@ -348,9 +348,13 @@ struct DuplicateSelection {
 struct SewAsSource {};
 // The copied panels, copied again as a group with its middle at `at` on the
 // table, each keeping its place in the group; with no place (the 3D view has
-// none), just right of the originals. The copies are selected.
+// none), just right of the originals, and done. The copies are selected. Pasted
+// at a place they follow it, as a drag does: Begin makes them, Continue moves
+// their middle to `at`, End puts them down, and a CancelDrag takes them back
+// unmade. One undo step.
 struct PastePanel {
     std::optional<Vec2> at;
+    DragPhase phase{};
 };
 
 // A click on the body in 3D with a Measure tool. With Measure the spot is

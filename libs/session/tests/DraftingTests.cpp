@@ -2206,6 +2206,34 @@ TEST_CASE("a copied panel is pasted with its middle at the pointer and follows t
     EXPECT_NEAR(session.editor().shapes()[pasted].length(OpRef<Rect>(session.document().operations(pasted)[0]).bottom()), 30.0, "and so does the copy");
 }
 
+// #138
+TEST_CASE("pasted copies follow the pointer until they are put down, as one undo step, and a cancel takes them back unmade")
+{
+    Document doc;
+    const PanelId front = doc.add(Panel{.name = "front"});
+    doc.add(front, Rect{.width = 20_cm, .height = 10_cm});
+    Session session(doc, Threading::OneStepPerAdvance);
+    Drafting drafting;
+    drafting.handle(session, SelectPanel{front});
+    drafting.handle(session, CopySelection{});
+    const auto middle = [&](PanelId panel) { return session.document().get(panel).at + Vec2{10.0, 5.0}; };
+
+    drafting.handle(session, PastePanel{Vec2{100, 40}, DragPhase::Begin});
+    REQUIRE(session.document().panels().size() == 2);
+    const PanelId pasted = session.document().panels()[1];
+    drafting.handle(session, PastePanel{Vec2{130, 60}, DragPhase::Continue});
+    EXPECT_NEAR(middle(pasted).x, 130.0, "the copy follows the pointer in x");
+    EXPECT_NEAR(middle(pasted).y, 60.0, "and in y");
+    drafting.handle(session, PastePanel{Vec2{140, 70}, DragPhase::End});
+    EXPECT_NEAR(middle(pasted).x, 140.0, "and is put down where it is let go");
+    EXPECT((session.undo() && session.document().panels().size() == 1 && !session.editor().canUndo()), "pasting and carrying it is one undo step");
+
+    drafting.handle(session, PastePanel{Vec2{100, 40}, DragPhase::Begin});
+    drafting.handle(session, PastePanel{Vec2{130, 60}, DragPhase::Continue});
+    drafting.handle(session, CancelDrag{});
+    EXPECT((session.document().panels().size() == 1 && !session.editor().canUndo()), "a cancel takes the copy back, and leaves no undo step");
+}
+
 TEST_CASE("pasting without a place goes beside the original; a copied panel that is gone is refused")
 {
     Document doc;

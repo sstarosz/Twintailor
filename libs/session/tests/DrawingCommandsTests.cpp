@@ -748,6 +748,19 @@ TEST_CASE("a free curve that is switched off counts as absent: its handles are n
            "the new curve is the one that is shaped");
 }
 
+// #348
+TEST_CASE("pleats on a long panel get a hip line 18 cm down, as a skirt's usually is")
+{
+    Document doc;
+    const PanelId panel = doc.add(Panel{.name = "skirt"});
+    const OpRef<Rect> rect = doc.add(panel, Rect{.width = 40_cm, .height = 65_cm});
+    Editor editor(doc);
+    const auto added = editor.run(AddPleats{panel, rect.top()});
+    REQUIRE(added.has_value());
+    const Pleats& pleats = editor.document().get(added->pleats);
+    EXPECT((asNumber(pleats.hipDown) == 18.0 && asNumber(pleats.hipWidth) == 50.0 && editor.shapes().ok()), "18 cm down, and 50 cm wide there for a 40 cm waist");
+}
+
 TEST_CASE("pleats are added along a straight edge, about one every 4 cm, each half as deep as its room; a curved edge is refused")
 {
     Document doc;
@@ -762,6 +775,9 @@ TEST_CASE("pleats are added along a straight edge, about one every 4 cm, each ha
     const Pleats& pleats = editor.document().get(added->pleats);
     EXPECT((asNumber(pleats.count) == 8.0 && asNumber(pleats.depth) == 2.0 && pleats.kind == Pleats::Kind::TowardsEnd), "33 cm get 8 knife pleats 2 cm deep");
     EXPECT_NEAR((editor.shapes()[panel].length(rect.top())), (33.0 + 8 * 4.0), "the top is as long as the cloth they take");
+    // #348
+    EXPECT((asNumber(pleats.hipDown) == 15.0 && asNumber(pleats.hipWidth) == 41.5 && editor.shapes().ok()),
+           "a hip line a third of the way down the 45 cm panel, 1.25 times as wide as the 33 cm edge, the pleats shallower there");
 
     const auto curved = editor.run(AddPleats{yoke, band.bottom()});
     EXPECT((!curved && curved.error().find("straight") != std::string::npos && layers<Pleats>(editor.document(), yoke) == 0), "a curved edge is refused, with why");
@@ -790,6 +806,7 @@ TEST_CASE("pleats are added along the inner edge of a ring, no deeper than leave
     EXPECT((asNumber(pleats.count) == 8.0 && asNumber(pleats.depth) == 4.0), "70 cm get 8 knife pleats, 4 cm deep and not 4.5");
     const Edge& waist = editor.shapes()[panel].edge(ring.inner());
     EXPECT((waist.arc && waist.arc->sweep < -300.0 && waist.arc->sweep > -350.0), "and the ring stays open");
+    EXPECT((asNumber(pleats.hipDown) == 0.0), "pleats that fan out on a ring have no hip line");
     const auto hem = editor.run(AddPleats{panel, ring.outer()});
     EXPECT((!hem && hem.error().find("curve into its panel") != std::string::npos && layers<Pleats>(editor.document(), panel) == 1), "the hem is refused, with why");
 }
