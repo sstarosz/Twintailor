@@ -37,6 +37,7 @@
 #include "twintailor/ui/LengthCard.h"
 #include "twintailor/ui/NameCard.h"
 #include "twintailor/ui/Theme.h"
+#include "twintailor/ui/ValueField.h"
 
 namespace twintailor::ui {
 
@@ -184,6 +185,9 @@ TableView::TableView(QWidget* parent) : QWidget(parent) {
     pointCard_ = new PointCard(this);
     connect(pointCard_, &PointCard::kept, this, qOverload<>(&TableView::update));
     connect(pointCard_, &PointCard::cancelled, this, qOverload<>(&TableView::update));
+    cornerCard_ = new CornerCard(this);
+    connect(cornerCard_, &CornerCard::kept, this, qOverload<>(&TableView::update));
+    connect(cornerCard_, &CornerCard::cancelled, this, qOverload<>(&TableView::update));
     connect(nameCard_, &NameCard::chosen, this, [this](const QString& name) {
         if (naming_) emit nameChosen(naming_->parameter, name);
     });
@@ -358,6 +362,7 @@ void TableView::cancel() {
     nameCard_->keep();  // the name it has stays
     pleatsCard_->leave();  // and the pleats as they are
     pointCard_->leave();   // and a point where it is
+    cornerCard_->leave();  // and a corner
     dartCard_->leave();    // and a dart as it is
     creaseCard_->leave();  // and a crease
     cutting_.reset();      // and nothing is cut
@@ -722,6 +727,7 @@ void TableView::mousePressEvent(QMouseEvent* event) {
         return;
     }
     if (!onThePointBeingSet(event->position())) pointCard_->leave();  // and for a point being set, unless it is the point that is pressed: it is dragged under its card
+    cornerCard_->leave();  // and a corner being placed
     if (choosing_) {
         // Only the candidates can be clicked while a layer's reference is chosen.
         if (const std::optional<Reference> picked = choiceAt(event->position())) emit referencePicked(*picked);
@@ -1130,7 +1136,14 @@ void TableView::mouseDoubleClickEvent(QMouseEvent* event) {
                 emit gestured(session::EditLength{*selected_, edge});
                 return;
             }
-    // On corners or seams, two quick clicks are two clicks.
+    // In the corner mode a double-click on a corner asks for its place, as in the panel mode; with Shift or
+    // Ctrl it is two clicks, which choose more corners.
+    if (pickingCorners() && !(event->modifiers() & (Qt::ShiftModifier | Qt::ControlModifier)))
+        if (const std::optional<session::TableCorner> corner = session::cornerAt(allCorners_, toTable(at), reach / scale_, selected_)) {
+            emit gestured(session::EditPoint{corner->panel, corner->corner});
+            return;
+        }
+    // On seams, and on corners with Shift or Ctrl, two quick clicks are two clicks.
     if (picking()) {
         mousePressEvent(event);
         return;
@@ -2159,6 +2172,24 @@ void TableView::openPoint(const session::Outcome::PointField& what, PointCard::S
     update();
 }
 
+void TableView::openCorner(const session::Outcome::CornerField& what) {
+    // By the corner, on the side away from the panel, as the point's card is.
+    cornerCardPlace_ = CardPlace{what.at, QPointF(0, -1)};
+    if (const Drawn* d = drawnOf(what.panel); d && d->pattern.contains(what.corner)) {
+        for (const Edge& edge : d->pattern.edges)
+            if (d->pattern.vertices[edge.end].name == what.corner) cornerCardPlace_->outward = stepAway(*this, d->pattern, edge);
+    }
+    cornerCardPlace_->clearOf.push_back(Bounds{what.at, what.at});  // the card does not cover the corner
+    cornerCard_->open(what, fieldText(what.at.x, Unit::Length), fieldText(what.at.y, Unit::Length));
+    placeCornerCard();
+    update();
+}
+
+void TableView::placeCornerCard() {
+    if (!cornerCard_->what() || !cornerCard_->isVisible() || !cornerCardPlace_) return;
+    placeBeside(*cornerCard_, toScreen(cornerCardPlace_->by), cornerCardPlace_->outward, cornerCardPlace_->clearOf);
+}
+
 void TableView::showPointMeasure(std::optional<PointMeasure> measure) {
     if (measure == pointMeasure_) return;
     pointMeasure_ = std::move(measure);
@@ -2983,6 +3014,7 @@ void TableView::paintEvent(QPaintEvent*) {
     placeNameCard();
     placePleatsCard();
     placePointCard();
+    placeCornerCard();
     placeDartCard();
     placeCreaseCard();
     emit painted(static_cast<double>(took.nsecsElapsed()) / 1e6);

@@ -332,6 +332,36 @@ TEST_CASE("selected corners stay with their panel: work on another panel lets go
 }
 
 // #134
+// #204
+TEST_CASE("a double-click on a shape's corner asks where it is to be on the table; typed, it is there in one undo step; one a formula places says why")
+{
+    Document doc;
+    const Param width = doc.add(Parameter{.name = "width", .value = 20_cm});
+    const PanelId front = doc.add(Panel{.name = "front", .at = {100, 50}});
+    const OpRef<Rect> rect = doc.add(front, Rect{.width = 20_cm, .height = 10_cm});
+    const PanelId driven = doc.add(Panel{.name = "driven"});
+    const OpRef<Rect> drivenRect = doc.add(driven, Rect{.width = width, .height = 10_cm});
+    doc.add(driven, AdjustPoint{.corner = drivenRect.topRight(), .dx = width / 10, .dy = 0_cm});
+    Session session(doc, Threading::OneStepPerAdvance);
+    Drafting drafting;
+
+    const Outcome asked = drafting.handle(session, EditPoint{front, rect.topRight()});
+    REQUIRE(asked.setCorner.has_value());
+    const Vec2 was = session.editor().shapes()[front].position(rect.topRight()) + Vec2{100, 50};
+    EXPECT((asked.setCorner->panel == front && asked.setCorner->corner == rect.topRight() && length(asked.setCorner->at - was) < 1e-9 && !asked.notice.empty()),
+           "it asks for the corner, saying where it is on the table now");
+    const Edit typing = drafting.typingIn(session);
+    REQUIRE(session.preview(typing, MoveCorners{{PanelCorner{front, rect.topRight()}}, Vec2{125, 64} - asked.setCorner->at}));
+    REQUIRE(session.preview(typing, MoveCorners{{PanelCorner{front, rect.topRight()}}, Vec2{123.5, 62} - asked.setCorner->at}));
+    drafting.commitTyping(session);
+    const Vec2 now = session.editor().shapes()[front].position(rect.topRight()) + Vec2{100, 50};
+    EXPECT((std::abs(now.x - 123.5) < 1e-9 && std::abs(now.y - 62.0) < 1e-9), "typed again, it is where it was typed last");
+    EXPECT((session.undo() && length(session.editor().shapes()[front].position(rect.topRight()) + Vec2{100, 50} - was) < 1e-9), "one undo puts it back");
+
+    const Outcome locked = drafting.handle(session, EditPoint{driven, drivenRect.topRight()});
+    EXPECT((locked.refused && !locked.setCorner && locked.notice.find("width") != std::string::npos), "a corner a formula places is refused, naming the formula");
+}
+
 TEST_CASE("the Point tool adds one Point layer in cm from the nearer corner; a double-click asks for its place; set, then dragged, it is still one layer")
 {
     Document doc;
@@ -363,7 +393,7 @@ TEST_CASE("the Point tool adds one Point layer in cm from the nearer corner; a d
     EXPECT((session.document().operations(front).size() == 2), "dragged, the panel still has the rectangle and the one Point layer");
     EXPECT((asNumber(session.document().get(point).offset.y) == -1.0), "whose offset is 1 cm down");
 
-    EXPECT((!drafting.handle(session, EditPoint{front, rect.topLeft()}).setPoint), "a shape's own corner has nothing to ask for");
+    EXPECT((!drafting.handle(session, EditPoint{front, rect.topLeft()}).setPoint), "a shape's own corner has no place on an edge to ask for");
 
     EXPECT((session.undo() && asNumber(session.document().get(point).offset.y) == 0.0), "undo takes the drag back");
     EXPECT((session.undo() && asNumber(session.document().get(point).at.along) != 8.3 && session.document().operations(front).size() == 2), "once more what was typed for it");

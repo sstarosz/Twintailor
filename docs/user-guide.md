@@ -148,6 +148,11 @@ length. With no edge selected, Measure is the tape for the body (above).
   for an edge that runs up; in a row beside it where the edge is short on the
   screen): a click on one says which end stays where it is, and the end
   that stays is marked on the edge.
+- **Placing a corner exactly**: double-click a corner, in the panel mode or the
+  corner mode, and a card by it says where it is on the table, x and y. What
+  you type puts it there, a number or a formula of the parameters; Enter keeps
+  it as one undo step and Esc takes it back. A corner a formula places opens no
+  card: the help line names the formula.
 - **A dart**: the Dart tool puts a dart where an edge is clicked: a V taken out of the edge, in one
   Dart layer, with its two legs sewn to each other, so the cloth is drawn shut there and rises over a
   round of the body (a back waist over the seat, a shoulder, a bust). A card opens beside it: how

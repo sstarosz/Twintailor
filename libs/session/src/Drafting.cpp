@@ -536,7 +536,20 @@ Outcome Drafting::on(Session& session, const EditPoint& g) {
         outcome.setDart = dartField(OpRef<Dart>(made), g.panel);
         return outcome;
     }
-    if (!doc.contains(made) || !std::holds_alternative<AddPoint>(doc.get(made)) || !(doc.panelOf(made) == g.panel)) return outcome;
+    if (!doc.contains(made) || !std::holds_alternative<AddPoint>(doc.get(made)) || !(doc.panelOf(made) == g.panel)) {
+        // Any other corner is placed where it is typed to be on the table, unless a formula places it.
+        const Pattern& shape = session.editor().shapes()[g.panel];
+        if (!shape.contains(g.corner)) return outcome;
+        if (const auto movable = movableCorners(doc, session.editor().shapes(), {PanelCorner{g.panel, g.corner}}, Vec2{}); !movable) {
+            refuse(outcome, movable.error().empty() ? "This corner cannot be moved." : movable.error());
+            return outcome;
+        }
+        show(doc, g.panel);
+        const Panel& placed = doc.get(g.panel);
+        outcome.notice = "Type where the corner is to be on the table, x and y. Enter keeps it, Esc takes the changes back.";
+        outcome.setCorner = Outcome::CornerField{g.panel, g.corner, turned(shape.position(g.corner), placed.angle) + placed.at};
+        return outcome;
+    }
     show(doc, g.panel);
     outcome.notice = "Type how far the point is from the corner, or choose the other corner or a share of the edge. Enter keeps it, Esc takes the changes back.";
     outcome.setPoint = Outcome::PointField{OpRef<AddPoint>(made), g.panel, FieldId{0}, FieldId{1}, FieldId{2}};

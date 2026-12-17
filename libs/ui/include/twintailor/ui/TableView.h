@@ -84,6 +84,7 @@ class QPainter;
 #include "twintailor/ui/PleatsCard.h"
 #include "twintailor/ui/CreaseCard.h"
 #include "twintailor/ui/DartCard.h"
+#include "twintailor/ui/CornerCard.h"
 #include "twintailor/ui/PointCard.h"
 
 namespace twintailor {
@@ -232,6 +233,11 @@ public:
     // card's signals; a click elsewhere on the table keeps what was set.
     void openPoint(const session::Outcome::PointField& what, PointCard::Shown shown);
     PointCard* pointCard() const { return pointCard_; }
+    // Any other corner that is double-clicked is asked where it is to be on the table, x and y, in a card
+    // (see CornerCard) beside where it was when the card opened. The window answers the card's signals; a
+    // click elsewhere on the table keeps what was typed.
+    void openCorner(const session::Outcome::CornerField& what);
+    CornerCard* cornerCard() const { return cornerCard_; }
     // A dart just added, or one whose corner is double-clicked, is asked for its numbers and its kind of
     // legs, in a card (see DartCard) beside its opening, which stays where it opened. The window answers
     // the card's signals; a click elsewhere on the table keeps the dart.
@@ -526,6 +532,8 @@ private:
         std::vector<Bounds> clearOf{};
     };
     std::optional<CardPlace> pointCardPlace_;  // where the point was when its card opened
+    CornerCard* cornerCard_ = nullptr;
+    std::optional<CardPlace> cornerCardPlace_;  // where the corner was when its card opened
     DartCard* dartCard_ = nullptr;
     std::optional<CardPlace> dartCardPlace_;   // where the middle of the dart's opening was when its card opened
     CreaseCard* creaseCard_ = nullptr;
@@ -563,6 +571,7 @@ private:
     void placeNameCard();  // under the label of the edge being named
     void placePleatsCard();  // beside the edge being pleated, away from its panel
     void placePointCard();   // beside where the point was when its card opened, away from its panel
+    void placeCornerCard();  // beside where the corner was when its card opened, away from its panel
     void placeDartCard();    // beside where the dart's opening was when its card opened, away from its panel
     void placeCreaseCard();  // beside where the middle of the crease's line was when its card opened
     // The side of the line being cut that the pointer is on, inside the panel; none off it.

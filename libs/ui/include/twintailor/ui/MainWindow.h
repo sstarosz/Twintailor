@@ -252,6 +252,8 @@ private:
     void setDartLegs(Dart::Legs legs);
     void setCrease(FieldId id, const QString& text);
     void setPointMeasure(AddPoint::Measured measured);
+    // A corner moved to where its card says on the table, in the typing edit.
+    void setCorner(const QString& x, const QString& y);
     bool gesturing_ = false;                       // a gesture is being handled: the bar may be reopened on something else
     // A bar or a card on the table goes when what it sets was undone or removed, or something else was done.
     void closeTypingIfOver();
