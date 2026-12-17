@@ -322,6 +322,9 @@ private:
     void frameOn(const Bounds& box);  // this much of the table in view
     // Delete, copy, paste and duplicate; false for any other key.
     bool edit(const QKeyEvent& event);
+    // While a panel, a corner, a handle or a bend is dragged: digits type how far it goes, the way the drag
+    // goes, and Enter ends the drag there. False for any other key, and when nothing that moves is dragged.
+    bool typeDistance(const QKeyEvent& event);
 
     // A panel as drawn: its outline turned and moved to its place on the table.
     struct Drawn {
@@ -379,6 +382,7 @@ private:
         // selects it alone.
         std::optional<session::Pick> onClick;
         bool adds = false;  // a box: Shift or Ctrl is down, so what it takes joins what is selected
+        QString typed;      // how far it goes, in cm, typed while it is held; empty: as far as the pointer
     };
 
     // What a drawing tool would act on, under the pointer.

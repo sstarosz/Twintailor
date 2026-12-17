@@ -540,6 +540,7 @@ void TableView::keyReleaseEvent(QKeyEvent* event) {
 void TableView::keyPressEvent(QKeyEvent* event) {
     keyOverBox(*event, true);
     if (sewingKey(*event)) return;
+    if (typeDistance(*event)) return;
     if (event->key() == Qt::Key_Escape && choosing_) {
         choose(std::nullopt);
         emit choosingDropped();
@@ -561,6 +562,28 @@ void TableView::keyPressEvent(QKeyEvent* event) {
     }
     // While a click is wanted or a drag is in the hands there is no editing.
     else if (choosing_ || drag_ || !edit(*event)) QWidget::keyPressEvent(event);
+}
+
+bool TableView::typeDistance(const QKeyEvent& event) {
+    if (!drag_ || !drag_->moved) return false;
+    const Grab::Kind kind = drag_->grab.kind;
+    if (kind == Grab::Kind::Box || kind == Grab::Kind::Gizmo) return false;
+    QString& typed = drag_->typed;
+    const QString text = event.text();
+    const bool digit = text.size() == 1 && (text[0].isDigit() || text[0] == '.' || text[0] == ',' || (text[0] == '-' && typed.isEmpty()));
+    const bool enter = event.key() == Qt::Key_Return || event.key() == Qt::Key_Enter;
+    if (digit) typed += text[0] == ',' ? QChar('.') : text[0];
+    else if (event.key() == Qt::Key_Backspace && !typed.isEmpty()) typed.chop(1);
+    else if (!enter || typed.isEmpty()) return false;
+    // The pointer stays where it is: the number says how far, the pointer which way.
+    const bool oneAxis = drag_->along != session::Along::Both;
+    dragTo(pointer_, false, oneAxis, enter);
+    if (enter) {
+        drag_.reset();
+        readout_.clear();
+        update();
+    }
+    return true;
 }
 
 bool TableView::edit(const QKeyEvent& event) {
@@ -877,7 +900,18 @@ void TableView::dragTo(QPointF screen, bool snapping, bool oneAxis, bool release
         double dx = roundTo(target.x - grab.thingWasAt.x, snapping ? 1e-6 : 0.1);
         double dy = roundTo(target.y - grab.thingWasAt.y, snapping ? 1e-6 : 0.1);
         holdToAxis(dx, dy);
+        // A distance typed while it is held: exactly so far, the way the pointer went.
+        bool read = false;
+        const double typed = drag.typed.toDouble(&read);
+        if (read) {
+            double wayX = at.x - drag.pressedAt.x, wayY = at.y - drag.pressedAt.y;
+            holdToAxis(wayX, wayY);
+            const Vec2 exactly = session::movedExactly({wayX, wayY}, typed);
+            dx = exactly.x;
+            dy = exactly.y;
+        }
         readout_ = moveSaid(dx, dy);
+        if (!drag.typed.isEmpty()) readout_ += "  typed " + drag.typed + " cm · Enter";
         if (grab.kind == Grab::Kind::Panel) emit gestured(session::MovePanel{grab.panel, grab.thingWasAt + Vec2{dx, dy}, phase});
         if (grab.kind == Grab::Kind::Corner) emit gestured(session::MoveCorner{grab.panel, grab.corner, {dx, dy}, phase, drag.along});
         if (grab.kind == Grab::Kind::Handle) emit gestured(session::MoveHandle{grab.panel, grab.edge, grab.endHandle, {dx, dy}, phase});
