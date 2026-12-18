@@ -61,6 +61,29 @@ TEST_CASE("a change that is allowed to break something is made")
     EXPECT(!editor.shapes().ok(), "and the problem shows in the outlines");
 }
 
+// #192
+TEST_CASE("an exact copy takes no layer of its own, saying to change its source; it is still moved, and its layers are removed")
+{
+    OnePanel start;
+    const PanelId copy = start.doc.add(Panel{.name = "band copy"});
+    const OpRef<Instance> instance = start.doc.add(copy, Instance{.source = start.panel, .exact = true});
+    const OpRef<AdjustPoint> had = start.doc.add(copy, AdjustPoint{.corner = start.rect.topLeft(), .dx = 1_cm, .dy = 0_cm});
+    Editor editor(start.doc);
+    const auto grown = editor.change([&](Document& doc) { doc.add(copy, AdjustPoint{.corner = start.rect.topRight(), .dx = 2_cm, .dy = 0_cm}); });
+    EXPECT((!grown && grown.error().find("band copy is an exact copy of band") != std::string::npos && grown.error().find("untick Exact copy") != std::string::npos),
+           "a new layer is refused, saying whose copy it is and what to do");
+    EXPECT((editor.document().operations(copy).size() == 2), "and the copy is as it was");
+    EXPECT((editor.change([&](Document& doc) { doc.place(copy, Vec2{50, 0}); }).has_value()), "it is still placed on the table");
+    EXPECT((editor.change([&](Document& doc) { doc.remove(had); }).has_value()), "a layer it had can be taken away");
+    EXPECT((editor.change([&](Document& doc) { doc.add(start.panel, AdjustPoint{.corner = start.rect.topRight(), .dx = 2_cm, .dy = 0_cm}); }).has_value()),
+           "its source is drafted further, and the copy follows");
+    EXPECT((editor.change([&](Document& doc) {
+               doc.set(instance, &Instance::exact, false);
+               doc.add(copy, AdjustPoint{.corner = start.rect.topRight(), .dx = 2_cm, .dy = 0_cm});
+           }).has_value()),
+           "unticked, the copy takes layers of its own");
+}
+
 TEST_CASE("a verb that throws is refused with its words")
 {
     OnePanel start;

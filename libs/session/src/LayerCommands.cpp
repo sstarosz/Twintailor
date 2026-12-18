@@ -132,8 +132,9 @@ std::expected<Nothing, std::string> SetMirrorLast::apply(Document& doc, const Re
     return Nothing{};
 }
 
-std::expected<Nothing, std::string> SetInstanceMirrored::apply(Document& doc, const Result&) const {
+std::expected<Nothing, std::string> SetInstance::apply(Document& doc, const Result&) const {
     doc.set(layer, &Instance::mirrored, mirrored);
+    doc.set(layer, &Instance::exact, exact);
     return Nothing{};
 }
 

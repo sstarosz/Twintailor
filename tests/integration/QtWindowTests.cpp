@@ -2735,6 +2735,13 @@ TEST_CASE("an open layer offers its choices: the side a cut keeps, a mirror appl
     REQUIRE(mirrored != nullptr);
     mirrored->click();
     EXPECT((std::get<Instance>(w.doc().get(follows)).mirrored), "the instance follows its source mirrored");
+    auto* exact = editor.findChild<QCheckBox*>("exactCopy");
+    REQUIRE(exact != nullptr);
+    EXPECT((!exact->isChecked()), "a new instance is no exact copy: it can be drafted further");
+    exact->click();
+    EXPECT((std::get<Instance>(w.doc().get(follows)).exact && std::get<Instance>(w.doc().get(follows)).mirrored), "ticked, it is an exact copy, and still mirrored");
+    w.window.shelf()->undo()->trigger();
+    EXPECT((!std::get<Instance>(w.doc().get(follows)).exact), "and undo takes it back");
     auto* source = editor.findChild<QComboBox*>("panelReference");
     REQUIRE(source != nullptr);
     const int otherRow = source->findText("other");

@@ -1121,8 +1121,8 @@ void MainWindow::connectParts() {
     connect(attributes_, &AttributeEditor::mirrorLastChanged, this, [this](OpId layer, bool last) {
         answer(session_.run(session::SetMirrorLast{OpRef<Mirror>(layer), last}));
     });
-    connect(attributes_, &AttributeEditor::instanceMirroredChanged, this, [this](OpId layer, bool mirrored) {
-        answer(session_.run(session::SetInstanceMirrored{OpRef<Instance>(layer), mirrored}));
+    connect(attributes_, &AttributeEditor::instanceChanged, this, [this](OpId layer, bool mirrored, bool exact) {
+        answer(session_.run(session::SetInstance{OpRef<Instance>(layer), mirrored, exact}));
     });
     connect(attributes_, &AttributeEditor::layerMoved, this, [this](OpId layer, std::size_t to) {
         // A layer dragged to where it cannot go is quietly left where it is.

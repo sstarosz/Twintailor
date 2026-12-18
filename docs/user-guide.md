@@ -566,6 +566,12 @@ length. With no edge selected, Measure is the tape for the body (above).
   halves, as a back neck sewn to a collar, is sewn to both. The middle is sewn
   to nothing. The instance follows every change of the half; undo makes the
   panel whole again.
+- **An instance drafted further, or an exact copy**: a new instance can be drafted
+  further like any panel: its corners are dragged, and points, darts and lines
+  added, even where its source is shaped by formulas. Tick **Exact copy** in its
+  Instance layer (Attribute Editor) to keep it as its source is: a change of its
+  shape is then refused, saying to change the source, and its corners are
+  locked. It is still moved, turned and sewn.
 - **Instances lie as their sources**: an instance is turned on the table as its
   source is, a mirrored instance the mirrored way, and laid just right of the
   sources, clear of them. When the source is scaled with the gizmo, its

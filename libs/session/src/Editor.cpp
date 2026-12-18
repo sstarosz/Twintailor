@@ -4,8 +4,11 @@
 #include <exception>
 #include <format>
 #include <new>
+#include <optional>
+#include <string>
 #include <type_traits>
 #include <utility>
+#include <vector>
 
 #include "twintailor/core/Drawing.h"
 #include "twintailor/core/Evaluate.h"
@@ -101,6 +104,21 @@ std::optional<std::string> newLayerFails(const Result& after, const Document& ch
     return std::nullopt;
 }
 
+// Why a change is refused that gives an exact copy a layer of its own: it is changed only in its source.
+std::optional<std::string> exactCopyGrows(const Document& changed, const Document& from) {
+    for (const PanelId panel : changed.panels()) {
+        if (!from.contains(panel)) continue;
+        const std::vector<OpId> layers = changed.operations(panel);
+        const Instance* instance = layers.empty() ? nullptr : std::get_if<Instance>(&changed.get(layers.front()));
+        if (!instance || !instance->exact) continue;
+        const std::vector<OpId> before = from.operations(panel);
+        if (std::ranges::all_of(layers, [&](OpId layer) { return std::ranges::contains(before, layer); })) continue;
+        const std::string source = changed.contains(instance->source) ? changed.get(instance->source).name : std::string("its source");
+        return std::format("{} is an exact copy of {}. Change {}, or untick Exact copy in its Instance layer to draft it further.", changed.get(panel).name, source, source);
+    }
+    return std::nullopt;
+}
+
 // The outlines of a document that is to be the one edited; without the memory
 // for them, std::bad_alloc, as for anything else there is no memory for.
 std::shared_ptr<const Result> outlinesOf(const Document& doc) {
@@ -146,6 +164,7 @@ std::expected<void, std::string> Editor::make(const Document& from, const std::s
     } catch (const std::exception& problem) {
         return std::unexpected(std::string(problem.what()));
     }
+    if (std::optional<std::string> why = exactCopyGrows(next, from)) return std::unexpected(std::move(*why));
     std::shared_ptr<const Result> shapes = before;
     if (rules.touches == Touches::Shapes || (rules.touches == Touches::Measurements && usedMeasurementChanged(*before, next))) {
         shapes = std::make_shared<const Result>(evaluate(next));

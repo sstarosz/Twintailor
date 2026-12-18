@@ -152,7 +152,7 @@ signals:
     void dartLegsChosen(twintailor::OpId layer, twintailor::Dart::Legs legs);
     void lengthKeepingChosen(twintailor::OpId layer, twintailor::SetLength::Keeping keeping);
     void mirrorLastChanged(twintailor::OpId layer, bool last);
-    void instanceMirroredChanged(twintailor::OpId layer, bool mirrored);
+    void instanceChanged(twintailor::OpId layer, bool mirrored, bool exact);
     void seamTurned(twintailor::SeamId seam);
     void seamRemoved(twintailor::SeamId seam);
     void seamSwitched(twintailor::SeamId seam, bool on);

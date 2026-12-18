@@ -129,3 +129,4 @@ Write "reason not recorded" rather than guessing one.
 | 0101 | [A crease alone keeps its two sides apart](0101-a-crease-alone-keeps-its-sides-apart.md) | 14 December 2026 (proposed) |
 | 0102 | [A wear order says which cloth starts outside](0102-a-wear-order-says-which-cloth-starts-outside.md) | 14 December 2026 (proposed) |
 | 0103 | [Particles spread evenly, and cloth kept from cloth by triangles](0103-even-particles-and-cloth-kept-from-cloth-by-triangles.md) | 15 December 2026 |
+| 0104 | [An instance is drafted further, unless it is an exact copy](0104-an-instance-is-drafted-further-unless-an-exact-copy.md) | 18 December 2026 |

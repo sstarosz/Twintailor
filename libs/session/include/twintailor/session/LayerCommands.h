@@ -150,12 +150,13 @@ struct SetMirrorLast {
     std::expected<Done, std::string> apply(Document& doc, const Result& before) const;
 };
 
-// Whether an instance is the mirror image of its source.
-struct SetInstanceMirrored {
-    static constexpr std::string_view logName = "SetInstanceMirrored";
+// Whether an instance is the mirror image of its source, and whether it is an exact copy of it.
+struct SetInstance {
+    static constexpr std::string_view logName = "SetInstance";
 
     OpRef<Instance> layer;
     bool mirrored{};
+    bool exact{};
 
     using Done = Nothing;
     static constexpr ChangeRules rules() { return {}; }

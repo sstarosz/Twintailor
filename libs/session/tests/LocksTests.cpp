@@ -115,9 +115,33 @@ TEST_CASE("a formula adjustment locks the corner it moves: not while it is off, 
     doc.remove(later);
 
     const OpRef<AdjustPoint> earlier = doc.add(source, AdjustPoint{.corner = rect.topRight(), .dx = move, .dy = 0_cm});
-    EXPECT((locked(source) && locked(follower)), "a source's adjustment moves it and what follows it");
+    EXPECT((locked(source) && !locked(follower)), "a source's adjustment locks it, not its instance: a drag there adds a layer to the instance");
     doc.setEnabled(earlier, false);
     EXPECT((!locked(source) && !locked(follower)), "switched off, neither");
+}
+
+// #192
+TEST_CASE("an instance's corner can be dragged though a formula shapes its source; on an exact copy every corner and handle is locked")
+{
+    Document doc;
+    const Param waist = doc.add(Parameter{.name = "waist", .value = 70_cm});
+    const PanelId source = doc.add(Panel{.name = "front"});
+    const OpRef<Rect> rect = doc.add(source, Rect{.width = waist / 2, .height = 30_cm});
+    doc.add(source, AdjustPoint{.corner = rect.bottomRight(), .dx = waist / 10, .dy = 0_cm});
+    const PanelId copy = doc.add(Panel{.name = "back"});
+    const OpRef<Instance> instance = doc.add(copy, Instance{.source = source});
+    const auto lockOf = [&](PanelId panel, const CornerRef& corner) { return session::cornerLock(doc, evaluate(doc), panel, corner); };
+
+    EXPECT((!lockOf(source, rect.topRight()).empty() && !lockOf(source, rect.bottomRight()).empty()), "on the source, the formulas lock their corners");
+    EXPECT((lockOf(copy, rect.topRight()).empty() && lockOf(copy, rect.bottomRight()).empty()), "on its instance they lock nothing: it can be drafted further");
+    const OpRef<AdjustPoint> own = doc.add(copy, AdjustPoint{.corner = rect.topLeft(), .dx = waist / 20, .dy = 0_cm});
+    EXPECT((!lockOf(copy, rect.topLeft()).empty()), "a formula in the instance's own layers locks as in any panel");
+    doc.remove(own);
+
+    doc.set(instance, &Instance::exact, true);
+    const std::string said = lockOf(copy, rect.bottomLeft());
+    EXPECT((said.find("exact copy of front") != std::string::npos), "on an exact copy every corner is locked, and it says whose copy it is");
+    EXPECT((session::handleLock(doc, copy, rect.top(), false).find("exact copy") != std::string::npos), "and so is every handle");
 }
 
 TEST_CASE("a piece cut off is locked by what moved its corner before the cut, not after")
