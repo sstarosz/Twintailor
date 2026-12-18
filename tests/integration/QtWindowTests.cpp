@@ -7328,7 +7328,7 @@ TEST_CASE("in the seam mode a click on a sewn edge chooses the seam, lit in both
 
     const std::pair<Vec2, Vec2> link = w.table()->seamLinks().front();
     click(w.table(), w.table()->toScreen((link.first + link.second) * 0.5));
-    EXPECT(w.window.selectedSeams() == std::vector<SeamId>{w.first}, "its dotted link chooses it too");
+    EXPECT(w.window.selectedSeams().empty(), "its dotted link is not drawn while the seam is not looked at, and a click there chooses nothing");
 
     w.window.shelf()->action(session::SelectionMode::Panel)->trigger();
     click(w.table(), w.at(65, 20));
@@ -7437,7 +7437,7 @@ TEST_CASE("a chosen seam shows its card in the Attribute Editor, where it is twi
     EXPECT((w.window.attributes()->findChild<QWidget*>("layerScroll")->isVisible() && w.card(w.first)->isVisible()), "a panel shows its layers and seams again");
 }
 
-TEST_CASE("stitch lines show only with View > All stitch lines, then every seam's; the seam under the pointer and the selected seams show none", "[qt]")
+TEST_CASE("stitch lines show only with View > Every seam in full, then every seam's; the seam under the pointer and the selected seams show none", "[qt]")
 {
     SewnRow w;
     EXPECT(w.table()->stitchLines().empty(), "none to begin with");
@@ -7448,13 +7448,78 @@ TEST_CASE("stitch lines show only with View > All stitch lines, then every seam'
     click(w.table(), w.onSecond());
     send(w.table(), QEvent::MouseMove, w.at(65, 20), Qt::NoButton, Qt::NoButton, {});
     EXPECT((w.table()->stitchLines().empty()), "selected, none either");
-    QAction* all = w.window.findChild<QAction*>("allStitchLines");
+    QAction* all = w.window.findChild<QAction*>("everySeamInFull");
     REQUIRE(all != nullptr);
     all->trigger();
     EXPECT((w.table()->stitchLines().size() == 38), "every seam's: a stitch line every 2 cm of their 40");
     w.table()->grab();  // painted with them and the notches
     all->trigger();
     EXPECT((w.table()->stitchLines().empty()), "off again, none");
+}
+
+// #335
+TEST_CASE("with one panel selected the seams of the others are faint; the pointer on one, the seam mode or View > Every seam in full draws it in full; only the seam pointed at shows what meets", "[qt]")
+{
+    SewnRow w;
+    w.window.select(w.left);
+    w.table()->grab();
+    EXPECT((w.table()->drawnInFull(w.first) && !w.table()->drawnInFull(w.second)), "the selected panel's seam in full, the other faint");
+    EXPECT((!w.table()->drawsLinksOf(w.first) && !w.table()->drawsLinksOf(w.second)), "and no lines across the table from one side of a seam to the other");
+    send(w.table(), QEvent::MouseMove, w.onSecond(), Qt::NoButton, Qt::NoButton, {});
+    EXPECT(w.table()->drawnInFull(w.second), "the pointer on the faint seam draws it in full");
+    EXPECT((w.table()->drawsLinksOf(w.second) && !w.table()->drawsLinksOf(w.first)), "with its lines from one side to the other, and only its own");
+    // Where a line from one side to the other would be, it is not drawn: the pointer there takes no seam.
+    const auto [from, to] = w.table()->seamLinks().front();
+    send(w.table(), QEvent::MouseMove, w.table()->toScreen((from + to) * 0.5 + Vec2{0, 12}), Qt::NoButton, Qt::NoButton, {});
+    send(w.table(), QEvent::MouseMove, w.table()->toScreen((from + to) * 0.5), Qt::NoButton, Qt::NoButton, {});
+    EXPECT((!w.table()->drawsLinksOf(w.first) && !w.table()->drawsLinksOf(w.second)), "and draws no line across the table");
+    send(w.table(), QEvent::MouseMove, w.at(65, 20), Qt::NoButton, Qt::NoButton, {});
+    EXPECT(!w.table()->drawnInFull(w.second), "and faint again once it leaves");
+    w.seamMode();
+    EXPECT(w.table()->drawnInFull(w.second), "in the seam mode every seam is in full, to be picked");
+    w.window.shelf()->action(session::SelectionMode::Panel)->trigger();
+    w.window.select(w.left);
+    QAction* all = w.window.findChild<QAction*>("everySeamInFull");
+    REQUIRE(all != nullptr);
+    all->trigger();
+    EXPECT(w.table()->drawnInFull(w.second), "View > Every seam in full draws all");
+    all->trigger();
+}
+
+// #335
+// #335
+TEST_CASE("a panel is filled solid: the grid does not show through it", "[qt]")
+{
+    SewnRow w;
+    w.window.select(std::nullopt);
+    const QImage table = w.table()->grab().toImage();
+    const QPoint onGrid = w.table()->toScreen({10, 20}).toPoint(), offGrid = w.table()->toScreen({10, 20}).toPoint() + QPoint(4, 0);
+    std::printf("      on a grid line %s, beside it %s\n", table.pixelColor(onGrid).name().toStdString().c_str(), table.pixelColor(offGrid).name().toStdString().c_str());
+    EXPECT((table.pixelColor(onGrid) == table.pixelColor(offGrid)), "inside the left panel, a grid line's place is the panel's colour");
+}
+
+// #335
+TEST_CASE("an uneven seam says by its longer side how much longer it is, only while it is drawn in full; an even one says nothing", "[qt]")
+{
+    Window w;
+    Document doc;
+    const PanelId front = doc.add(Panel{.name = "front"}), back = doc.add(Panel{.name = "back", .at = {50, 0}});
+    const OpRef<Rect> a = doc.add(front, Rect{.width = 30_cm, .height = 40_cm}), b = doc.add(back, Rect{.width = 30_cm, .height = 42_cm});
+    const SeamId uneven = doc.add(Seam::between({front, a.right()}, {back, b.left()}));
+    const SeamId even = doc.add(Seam::between({front, a.top()}, {back, b.top()}));  // 30 cm to 30 cm
+    w.window.open(std::move(doc), "uneven");
+    w.window.select(front);
+    w.window.table()->grab();
+    const auto said = [&](SeamId seam) {
+        for (const auto& [which, words] : w.window.table()->longerSides())
+            if (which == seam) return words;
+        return QString();
+    };
+    std::printf("      the seam of 40 cm to 42 cm says \"%s\"\n", said(uneven).toStdString().c_str());
+    EXPECT((said(uneven) == "+2 cm" && said(even).isEmpty()), "the back's side is 2 cm longer than the front's; the tops are even");
+    w.window.select(std::nullopt);
+    w.window.table()->grab();
+    EXPECT((w.window.table()->longerSides().empty()), "with no panel selected they are faint and say nothing");
 }
 
 // #9

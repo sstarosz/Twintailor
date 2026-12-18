@@ -4,7 +4,7 @@
 // which of them a click or a box takes.
 //
 //   const std::vector<TableSeam> seams = tableSeams(doc, shapes);
-//   if (const std::optional<SeamId> seam = seamAt(seams, pointer, reach)) drafting.handle(session, SelectSeams{{*seam}});
+//   if (const std::optional<SeamId> seam = seamAt(seams, pointer, reach, Links::Drawn)) drafting.handle(session, SelectSeams{{*seam}});
 
 #include <functional>
 #include <optional>
@@ -49,6 +49,9 @@ struct TableSeam {
     bool on = true;  // Seam::on
     double fold = 0.0;  // Seam::fold, in degrees
     double opens = 0.0;  // Seam::opens, in degrees
+    // How much longer its first side is than its second, in cm, when it is uneven (SeamResult::uneven):
+    // negative when the second is longer. 0 for an even seam and a broken one.
+    double longerBy = 0.0;
     // Sewn from one place: its two sides start, or end, at one place on the
     // table, as a dart's legs at its tip. Which way they run shows without marks.
     bool fromOnePlace = false;
@@ -69,8 +72,10 @@ using EdgeOnTable = std::function<std::vector<Vec2>(const PanelEdge&)>;
 TableSeam tableSeamOf(const EdgeOnTable& edgeAt, const std::vector<SewnPart>& a, const std::vector<SewnPart>& b);
 
 // The seam a click at `at` takes, within `reach` cm: the one with the nearest
-// sewn part, or, where no part is that close, with the nearest link.
-std::optional<SeamId> seamAt(std::span<const TableSeam> seams, Vec2 at, double reach);
+// sewn part, or, where no part is that close and the links are drawn, with the
+// nearest link. A link that is not drawn takes nothing.
+enum class Links { Drawn, NotDrawn };
+std::optional<SeamId> seamAt(std::span<const TableSeam> seams, Vec2 at, double reach, Links links);
 
 // The seams a box between two opposite corners takes: those with a sewn part in
 // it or crossing it. Links, which may cross the whole table, do not count.

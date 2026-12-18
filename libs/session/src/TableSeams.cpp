@@ -175,6 +175,7 @@ std::vector<TableSeam> tableSeams(const Document& doc, const Result& shapes) {
         placed.on = seam.on;
         placed.fold = seam.fold;
         placed.opens = seam.opens;
+        if (sewn && sewn->uneven()) placed.longerBy = sewn->lengthA - sewn->lengthB;
         seams.push_back(std::move(placed));
     }
     // The ends of each opening that a seam sewn from one place closes, and the foot of each dart inside a panel,
@@ -200,15 +201,16 @@ std::vector<TableSeam> tableSeams(const Document& doc, const Result& shapes) {
     return seams;
 }
 
-std::optional<SeamId> seamAt(std::span<const TableSeam> seams, Vec2 at, double reach) {
+std::optional<SeamId> seamAt(std::span<const TableSeam> seams, Vec2 at, double reach, Links links) {
     std::optional<SeamId> byPart, byLink;
     double partOff = reach, linkOff = reach;
     for (const TableSeam& seam : seams) {
         for (const TableSeam::Part& part : seam.parts)
             for (std::size_t i = 1; i < part.along.size(); ++i)
                 if (const double off = distanceToSegment(at, part.along[i - 1], part.along[i]); off < partOff) partOff = off, byPart = seam.seam;
-        for (const auto& [from, to] : seam.links)
-            if (const double off = distanceToSegment(at, from, to); off < linkOff) linkOff = off, byLink = seam.seam;
+        if (links == Links::Drawn)
+            for (const auto& [from, to] : seam.links)
+                if (const double off = distanceToSegment(at, from, to); off < linkOff) linkOff = off, byLink = seam.seam;
     }
     return byPart ? byPart : byLink;
 }

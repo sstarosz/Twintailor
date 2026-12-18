@@ -533,23 +533,38 @@ void TableView::setLengthsShown(bool shown) {
     update();
 }
 
-void TableView::setAllStitchesShown(bool shown) {
-    if (shown == allStitchesShown_) return;
-    allStitchesShown_ = shown;
+void TableView::setAllSeamsShown(bool shown) {
+    if (shown == allSeamsShown_) return;
+    allSeamsShown_ = shown;
     update();
+}
+
+bool TableView::drawnInFull(SeamId seam) const {
+    const session::TableSeam* drawn = findBy(seams_, seam, &session::TableSeam::seam);
+    return drawn && drawnInFull(*drawn, pointedSeams());
+}
+
+bool TableView::drawsLinksOf(SeamId seam) const {
+    const session::TableSeam* drawn = findBy(seams_, seam, &session::TableSeam::seam);
+    return drawn && (allSeamsShown_ || isLit(seam) || seamNear_ == seam || std::ranges::contains(pointedSeams(), drawn));
+}
+
+bool TableView::drawnInFull(const session::TableSeam& seam, std::span<const session::TableSeam* const> pointed) const {
+    if (allSeamsShown_ || isLit(seam.seam) || pickingSeams() || sewing() || seamNear_ == seam.seam) return true;
+    return std::ranges::contains(pointed, &seam) || std::ranges::any_of(seam.parts, [&](const session::TableSeam::Part& part) { return isSelected(part.panel); });
 }
 
 std::vector<const session::TableSeam*> TableView::stitchedSeams() const {
     const std::vector<const session::TableSeam*> pointed = pointedSeams();
     std::vector<const session::TableSeam*> stitched;
     for (const session::TableSeam& seam : seams_)
-        if (drawnAsSewn(seam.seam) && (allStitchesShown_ || isLit(seam.seam) || std::ranges::contains(pointed, &seam))) stitched.push_back(&seam);
+        if (drawnAsSewn(seam.seam) && (allSeamsShown_ || isLit(seam.seam) || std::ranges::contains(pointed, &seam))) stitched.push_back(&seam);
     return stitched;
 }
 
 std::vector<std::pair<Vec2, Vec2>> TableView::stitchLines() const {
     std::vector<std::pair<Vec2, Vec2>> lines;
-    if (!allStitchesShown_) return lines;
+    if (!allSeamsShown_) return lines;
     for (const session::TableSeam* seam : stitchedSeams()) lines.insert(lines.end(), seam->stitches.begin(), seam->stitches.end());
     if (const std::optional<session::TableSeam> preview = sewPreview()) lines.insert(lines.end(), preview->stitches.begin(), preview->stitches.end());
     return lines;
@@ -627,8 +642,9 @@ bool TableView::edit(const QKeyEvent& event) {
 
 void TableView::leaveEvent(QEvent*) {
     pointerInside_ = false;
-    if (!hovered_ && !pointedEdge_ && !pointedLine_) return;
+    if (!hovered_ && !pointedEdge_ && !pointedLine_ && !seamNear_) return;
     hovered_.reset();
+    seamNear_.reset();
     pointedEdge_.reset();
     pointedLine_.reset();
     update();
@@ -991,7 +1007,7 @@ void TableView::mouseMoveEvent(QMouseEvent* event) {
         const std::optional<QPointF> wasOffered = offered_;
         const std::optional<SeamHandle> handle = seamHandleAt(event->position());
         offered_ = handle ? std::optional<QPointF>(handle->at) : std::nullopt;
-        hovered_ = handle ? std::nullopt : session::seamAt(seams_, toTable(event->position()), reach / scale_);
+        hovered_ = handle ? std::nullopt : session::seamAt(seams_, toTable(event->position()), reach / scale_, linksDrawn());
         if (handle && handle->kind != SeamHandle::Kind::Notch) setCursor(Qt::OpenHandCursor);
         else if (handle || hovered_) setCursor(Qt::PointingHandCursor);
         else unsetCursor();
@@ -1007,7 +1023,9 @@ void TableView::mouseMoveEvent(QMouseEvent* event) {
         gizmoOffered_ = onGizmo ? std::optional(grab->handle) : std::nullopt;
         if (grab) setCursor(Qt::PointingHandCursor);
         else unsetCursor();
-        if (was != offered_ || wasHandle != gizmoOffered_) update();
+        const std::optional<SeamId> wasNear = seamNear_;
+        seamNear_ = session::seamAt(seams_, toTable(event->position()), reach / scale_, session::Links::NotDrawn);
+        if (was != offered_ || wasHandle != gizmoOffered_ || wasNear != seamNear_) update();
     }
     emit pointerAt(toTable(event->position()));
 }
@@ -1120,7 +1138,7 @@ void TableView::clickOn(Vec2 at, bool adding) {
         else if (const std::optional<PanelLine> line = session::lineAt(lines_, at, reach / scale_)) emit gestured(session::SelectEdges{{}, one, {*line}});
         else if (!adding) emit gestured(session::SelectEdges{{}, session::Pick::Replace});  // a click away from every edge and line
     } else if (pickingSeams()) {
-        if (const std::optional<SeamId> seam = session::seamAt(seams_, at, reach / scale_)) emit gestured(session::SelectSeams{{*seam}, one});
+        if (const std::optional<SeamId> seam = session::seamAt(seams_, at, reach / scale_, linksDrawn())) emit gestured(session::SelectSeams{{*seam}, one});
         else if (!adding) emit gestured(session::SelectSeams{{}, session::Pick::Replace});  // a click away from every seam
     } else if (!adding) {
         emit gestured(session::SelectPanel{std::nullopt});  // a click on the empty table, or away from every corner
@@ -2584,6 +2602,12 @@ QColor fadedIfOff(const QColor& full, bool on) {
     return {faded(full.red(), theme::table.red()), faded(full.green(), theme::table.green()), faded(full.blue(), theme::table.blue())};
 }
 
+// `colour` laid over `under` as if it let `share` of itself through, as one solid colour.
+QColor solidOver(const QColor& under, const QColor& colour, double share) {
+    const auto mixed = [&](int below, int above) { return static_cast<int>(std::lround(below + (above - below) * share)); };
+    return {mixed(under.red(), colour.red()), mixed(under.green(), colour.green()), mixed(under.blue(), colour.blue())};
+}
+
 // A seam is blue; where its two sides are told apart (it is pointed at or selected, or being sewn), its second
 // side is green.
 QColor seamColour(bool sideB, bool twoSides, bool on) { return fadedIfOff(sideB && twoSides ? theme::seamSecond : theme::seam, on); }
@@ -2748,6 +2772,11 @@ void TableView::paintEvent(QPaintEvent*) {
     const auto drawnSelected = [&](SeamId seam) { return selectedStay && isLit(seam); };
     const std::vector<const session::TableSeam*> pointed = pointedSeams();
     const auto twoSided = [&](const session::TableSeam& seam) { return drawnSelected(seam.seam) || std::ranges::contains(pointed, &seam); };
+    // A seam of panels not being worked on is drawn faint, so that a whole outfit's seams do not cover its panels.
+    std::vector<bool> full;
+    full.reserve(seams_.size());
+    for (const session::TableSeam& seam : seams_) full.push_back(drawnInFull(seam, pointed));
+    const auto inFull = [&](const session::TableSeam& seam) { return full[static_cast<std::size_t>(&seam - seams_.data())]; };
 
     nameBoxes_.clear();
     for (const Drawn& d : drawn_) {
@@ -2756,11 +2785,10 @@ void TableView::paintEvent(QPaintEvent*) {
         const bool isTaken = panelled && std::ranges::contains(panelled->panels, d.panel);
         const QPolygonF outline = onScreen(outlinePoints(d.pattern));
         // A deactivated panel is faded towards the table, as a seam that is off.
-        const QColor line = fadedIfOff(isChosen ? theme::selected : d.instance ? theme::instance : QColor(196, 199, 206), d.active);
+        const QColor line = fadedIfOff(isChosen ? theme::selected : d.instance ? theme::instance : theme::text, d.active);
         // A panel a box would take is filled in the colour of what is lit.
-        QColor fill = isTaken ? theme::offered : line;
-        // An instance is filled as strongly as the chosen panel, so that it stands out from the dark table.
-        fill.setAlpha(isTaken ? 75 : !d.active ? 10 : isChosen || d.instance ? 40 : 22);
+        // Solid, over the grid: an instance as strongly as the chosen panel, so that it stands out from the dark table.
+        const QColor fill = solidOver(theme::table, isTaken ? theme::offered : line, isTaken ? 0.3 : !d.active ? 0.05 : isChosen || d.instance ? 0.2 : 0.13);
         // The fill without smoothing, and the outline over its edge with it:
         // smoothing a fill of millions of pixels takes tens of milliseconds
         // when the panel fills a 4K table.
@@ -2769,7 +2797,7 @@ void TableView::paintEvent(QPaintEvent*) {
         p.setBrush(fill);
         p.drawPolygon(outline);
         p.setRenderHint(QPainter::Antialiasing, true);
-        p.setPen(QPen(line, isChosen ? 2.5 : 1.8, Qt::SolidLine, Qt::SquareCap));
+        p.setPen(QPen(line, isChosen ? 3.0 : 2.5, Qt::SolidLine, Qt::SquareCap));
         p.setBrush(Qt::NoBrush);
         if (std::ranges::none_of(d.pattern.edges, &Edge::seam)) strokeSegments(p, outline, true);
         else  // a slit is not drawn: the other edges, each by itself
@@ -2843,6 +2871,8 @@ void TableView::paintEvent(QPaintEvent*) {
                     if (drawnSelected(seam.seam) != lit || seam.on != on || !drawnAsSewn(seam.seam)) continue;
                     for (const session::TableSeam::Part& part : seam.parts)
                         if (part.panel == d.panel) {
+                            // A seam not worked on is left a plain edge of the outline: colours only where they are looked at.
+                            if (!inFull(seam)) continue;
                             p.setPen(QPen(seamColour(part.sideB, twoSided(seam), on), lit ? 6 : 4, Qt::SolidLine, Qt::SquareCap));
                             strokeSegments(p, onScreen(part.along), false);
                         }
@@ -2866,7 +2896,8 @@ void TableView::paintEvent(QPaintEvent*) {
             if (!lit && on) link.setAlpha(150);
             p.setPen(QPen(link, lit ? 1.5 : 1.0, Qt::DashLine));
             for (const session::TableSeam& seam : seams_)
-                if (drawnSelected(seam.seam) == lit && seam.on == on && drawnAsSewn(seam.seam))
+                // Only for the seams looked at: from every seam of a panel they cross the table to the other panels.
+                if (drawnSelected(seam.seam) == lit && seam.on == on && drawnAsSewn(seam.seam) && (allSeamsShown_ || twoSided(seam) || seamNear_ == seam.seam))
                     for (const auto& [from, to] : seam.links) p.drawLine(toScreen(from), toScreen(to));
         }
     // The pieces sewn to each other and the stitch lines of those looked at, the light of the one under the pointer,
@@ -2877,10 +2908,11 @@ void TableView::paintEvent(QPaintEvent*) {
         for (const bool on : {false, true}) {
             std::vector<const session::TableSeam*> alike;
             for (const session::TableSeam& seam : seams_)
-                if (twoSided(seam) == two && seam.on == on && drawnAsSewn(seam.seam)) alike.push_back(&seam);
+                if (twoSided(seam) == two && seam.on == on && drawnAsSewn(seam.seam) && inFull(seam)) alike.push_back(&seam);
             paintSeamWays(p, alike, two, on);
         }
     paintSeamFolds(p);
+    paintLongerSides(p, full);
     paintEdges(p, holding);
     paintLitLayer(p);
 
@@ -3216,6 +3248,34 @@ void TableView::paintSeamFolds(QPainter& p) const {
     }
 }
 
+void TableView::paintLongerSides(QPainter& p, const std::vector<bool>& full) const {
+    longerSides_.clear();
+    p.setPen(theme::uneven);
+    for (std::size_t which = 0; which < seams_.size(); ++which) {
+        const session::TableSeam& seam = seams_[which];
+        if (seam.longerBy == 0.0 || !seam.on || !full[which] || !drawnAsSewn(seam.seam)) continue;
+        // By the middle of the longest part of the longer side: that side is gathered onto the other.
+        const bool longerIsB = seam.longerBy < 0.0;
+        const QPolygonF* beside = nullptr;
+        double longest = 0.0;
+        std::vector<QPolygonF> lines;
+        for (const session::TableSeam::Part& part : seam.parts)
+            if (part.sideB == longerIsB) lines.push_back(onScreen(part.along));
+        for (const QPolygonF& line : lines) {
+            double length = 0.0;
+            for (qsizetype i = 1; i < line.size(); ++i) length += QLineF(line[i - 1], line[i]).length();
+            if (!beside || length > longest) {
+                beside = &line;
+                longest = length;
+            }
+        }
+        if (!beside || beside->size() < 2) continue;
+        const QString said = QString::fromStdString("+" + formatValue(std::abs(seam.longerBy), Unit::Length));
+        writeFoldAngle(p, placeAlong(*beside, 0.5).at, said);
+        longerSides_.emplace_back(seam.seam, said);
+    }
+}
+
 void TableView::paintSeamWays(QPainter& p, std::span<const session::TableSeam* const> seams, bool twoSides, bool on) const {
     using Part = session::TableSeam::Part;
     if (seams.empty()) return;
@@ -3233,7 +3293,7 @@ void TableView::paintSeamWays(QPainter& p, std::span<const session::TableSeam* c
 }
 
 void TableView::paintMatching(QPainter& p, const session::TableSeam& seam, bool twoSides, bool on, double width) const {
-    if (allStitchesShown_) {
+    if (allSeamsShown_) {
         QColor thin = seamColour(false, twoSides, on);
         thin.setAlpha(150);
         p.setPen(QPen(thin, 1.0));

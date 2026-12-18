@@ -1454,13 +1454,13 @@ void MainWindow::buildMenus() {
     lengths->setChecked(table_->lengthsShown());
     lengths->setToolTip("Writes the length of every edge of every panel beside it. Off, only the chosen panel and the selected edges show theirs.");
     connect(lengths, &QAction::triggered, this, [this](bool on) { table_->setLengthsShown(on); });
-    QAction* stitches = view->addAction("All stitch lines");
-    stitches->setObjectName("allStitchLines");
-    stitches->setCheckable(true);
-    stitches->setChecked(table_->allStitchesShown());
-    stitches->setToolTip("Draws the stitch lines of every seam on the table, and the numbers of its stretches, to see the whole picture.\n"
-                         "Off, only the seam under the pointer, the selected seams and the one being sewn show theirs.");
-    connect(stitches, &QAction::triggered, this, [this](bool on) { table_->setAllStitchesShown(on); });
+    QAction* seams = view->addAction("Every seam in full");
+    seams->setObjectName("everySeamInFull");
+    seams->setCheckable(true);
+    seams->setChecked(table_->allSeamsShown());
+    seams->setToolTip("Draws every seam on the table in full: which way it runs, what meets, its stitch lines and the numbers of its stretches.\n"
+                      "Off, seams of panels that are not selected are faint, and stitch lines show only on the seam under the pointer and the selected seams.");
+    connect(seams, &QAction::triggered, this, [this](bool on) { table_->setAllSeamsShown(on); });
     // As every other choice of the menu, with a tick: an icon there would stand where the tick is.
     shelf_->mesh()->setIconVisibleInMenu(false);
     view->addAction(shelf_->mesh());

@@ -136,11 +136,17 @@ public:
     void setLengthsShown(bool shown);
     bool lengthsShown() const { return lengthsShown_; }
     bool gridShown() const { return gridShown_; }
-    // Whether every seam, and the one being sewn, shows a stitch line every 2 cm and the numbers of its stretches
-    // (View > All stitch lines), or none of them, and only the numbers of the seam under the pointer, the selected
-    // seams and the one being sewn.
-    void setAllStitchesShown(bool shown);
-    bool allStitchesShown() const { return allStitchesShown_; }
+    // Whether every seam is drawn in full, with which way it runs, what meets, a stitch line every 2 cm and the
+    // numbers of its stretches (View > Every seam in full). Otherwise a seam is drawn in its colour, with which
+    // way it runs, only while it touches a selected panel, is selected or under the pointer, or seams are picked
+    // or sewn; the others are plain edges, and only the seams in colour say how much longer one side is. What
+    // meets, the dashed lines between the two sides, only the selected seams and the one under the pointer show.
+    void setAllSeamsShown(bool shown);
+    bool allSeamsShown() const { return allSeamsShown_; }
+    bool drawnInFull(SeamId seam) const;
+    bool drawsLinksOf(SeamId seam) const;
+    // For tests: what the uneven seams drawn in full say, beside their longer side, as "+2 cm".
+    const std::vector<std::pair<SeamId, QString>>& longerSides() const { return longerSides_; }
     // For tests: the stitch lines drawn now.
     std::vector<std::pair<Vec2, Vec2>> stitchLines() const;
     // For tests: the grid's step as written in the corner, where the length
@@ -443,7 +449,7 @@ private:
     // second side's in green; `on`: else faded.
     void paintSeamWays(QPainter& painter, std::span<const session::TableSeam* const> seams, bool twoSides, bool on) const;
     // Which pieces of a seam's sides are sewn to each other, where there are several: every other piece darker, as
-    // wide as `width`, and each piece's number on both sides. With View > All stitch lines, its stitch lines too.
+    // wide as `width`, and each piece's number on both sides. With View > Every seam in full, its stitch lines too.
     void paintMatching(QPainter& painter, const session::TableSeam& seam, bool twoSides, bool on, double width) const;
     // The seams that show their stitch lines: every one, or those pointed at and the selected ones.
     std::vector<const session::TableSeam*> stitchedSeams() const;
@@ -489,7 +495,11 @@ private:
     double gridStep() const;
     bool gridShown_ = true;
     bool lengthsShown_ = true;
-    bool allStitchesShown_ = false;
+    bool allSeamsShown_ = false;
+    mutable std::vector<std::pair<SeamId, QString>> longerSides_;
+    void paintLongerSides(QPainter& p, const std::vector<bool>& full) const;
+    session::Links linksDrawn() const { return allSeamsShown_ ? session::Links::Drawn : session::Links::NotDrawn; }  // `full`: whether each seam is drawn in full
+    bool drawnInFull(const session::TableSeam& seam, std::span<const session::TableSeam* const> pointed) const;
     // The table's floor: the background and the grid. Drawn once and painted
     // again as long as the view does not move. Its hundreds of lines cost more
     // than everything else on the table together (16 ms on a 4K table), and
@@ -513,6 +523,7 @@ private:
     session::SelectionMode mode_ = session::SelectionMode::Panel;
     std::optional<SeamId> hovered_;  // the seam a click would take
     std::optional<SeamId> lit_;      // the seam pointed at in a dock (lightSeam)
+    std::optional<SeamId> seamNear_;  // in the panel mode, the seam under the pointer: drawn in full
     session::LitByLayer litLayer_;   // what the layer pointed at in a dock does (lightLayer)
     std::vector<session::TableCorner> allCorners_;  // every corner, in the corner mode only
     std::vector<session::TableEdge> edges_;         // every edge, in the edge mode only

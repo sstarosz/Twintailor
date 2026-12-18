@@ -1177,6 +1177,7 @@ TEST_CASE("seams follow their edges")
     EXPECT((r.ok() && r.seams.size() == 1 && r[seam].sewn()), "the seam is sewn");
     EXPECT_NEAR((r[seam].lengthA), (80.0), "one side is the band");
     EXPECT_NEAR((r[seam].lengthB), (120.0), "the other is gathered onto it");
+    EXPECT(r[seam].uneven(), "its sides differ in length: it is uneven");
 
     doc.set(waist, Expr(90));
     EXPECT_NEAR((evaluate(doc)[seam].lengthA), (90.0), "it follows the parameter");

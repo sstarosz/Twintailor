@@ -52,6 +52,17 @@ TEST_CASE("a seam on the table has its two sewn edges where the panels are, and 
     EXPECT((!(sewn.seams()[0].links[0].second == wentTo)), "one side turned round, each end goes to the other end");
 }
 
+// #335
+TEST_CASE("an uneven seam on the table says how much longer its first side is; an even one says nothing")
+{
+    Sewn sewn;
+    EXPECT((sewn.seams()[0].longerBy == 0.0), "two sides 10 cm long are even");
+    sewn.doc.set(sewn.second, &Rect::height, 12_cm);
+    EXPECT_NEAR(sewn.seams()[0].longerBy, -2.0, 1e-9);
+    sewn.doc.set(sewn.second, &Rect::height, Expr(10.04));
+    EXPECT((sewn.seams()[0].longerBy == 0.0), "less than half a millimetre is even, as the seam's card says");
+}
+
 TEST_CASE("a seam sewn from one place, as a dart's legs from its tip, has no links; a seam beside it has no link to an end of the opening")
 {
     Document doc;
@@ -82,14 +93,15 @@ TEST_CASE("a click takes the seam with the nearest sewn edge, or where none is n
 {
     const Sewn sewn;
     const std::vector<TableSeam> seams = sewn.seams();
-    EXPECT((seamAt(seams, {20.4, 5.0}, 1.0) == sewn.sides), "beside the one edge");
-    EXPECT((seamAt(seams, {39.5, 5.0}, 1.0) == sewn.sides), "and beside the other");
-    EXPECT((seamAt(seams, {50.0, -0.6}, 1.0) == sewn.ends), "another seam's edge");
-    EXPECT((!seamAt(seams, {10.0, 5.0}, 1.0)), "inside a panel, away from its seams, nothing");
-    EXPECT((!seamAt(seams, {-3.0, 5.0}, 1.0)), "farther than the reach, nothing");
+    EXPECT((seamAt(seams, {20.4, 5.0}, 1.0, Links::Drawn) == sewn.sides), "beside the one edge");
+    EXPECT((seamAt(seams, {39.5, 5.0}, 1.0, Links::Drawn) == sewn.sides), "and beside the other");
+    EXPECT((seamAt(seams, {50.0, -0.6}, 1.0, Links::Drawn) == sewn.ends), "another seam's edge");
+    EXPECT((!seamAt(seams, {10.0, 5.0}, 1.0, Links::Drawn)), "inside a panel, away from its seams, nothing");
+    EXPECT((!seamAt(seams, {-3.0, 5.0}, 1.0, Links::Drawn)), "farther than the reach, nothing");
     const auto [from, to] = seams[0].links[0];
-    EXPECT((seamAt(seams, (from + to) * 0.5, 0.3) == sewn.sides), "halfway along a link");
-    EXPECT((seamAt(seams, {20.0, 8.0}, 5.0) == sewn.sides), "an edge in reach is taken before a link that is nearer");
+    EXPECT((seamAt(seams, (from + to) * 0.5, 0.3, Links::Drawn) == sewn.sides), "halfway along a link");
+    EXPECT((!seamAt(seams, (from + to) * 0.5, 0.3, Links::NotDrawn)), "but not where the links are not drawn: a line that is not there takes nothing");
+    EXPECT((seamAt(seams, {20.0, 8.0}, 5.0, Links::Drawn) == sewn.sides), "an edge in reach is taken before a link that is nearer");
 }
 
 TEST_CASE("a box takes the seams whose sewn edge it holds or crosses, not those it only reaches by a link")
@@ -111,7 +123,7 @@ TEST_CASE("a broken seam keeps the edge that is there, without links")
     const std::vector<TableSeam> seams = sewn.seams();
     REQUIRE((seams.size() == 2 && seams[0].parts.size() == 1));
     EXPECT((seams[0].parts[0].panel == sewn.a && seams[0].links.empty() && seams[0].stitches.empty()), "the first panel's edge alone, with no links or stitch lines");
-    EXPECT((seamAt(seams, {20.0, 5.0}, 1.0) == sewn.sides), "and it can still be chosen");
+    EXPECT((seamAt(seams, {20.0, 5.0}, 1.0, Links::Drawn) == sewn.sides), "and it can still be chosen");
 }
 
 TEST_CASE("a seam that folds the cloth says on the table how far")
@@ -133,7 +145,7 @@ TEST_CASE("a seam switched off lies on the table as before, says that it is off,
     const std::vector<TableSeam> seams = sewn.seams();
     EXPECT((!seams[0].on && seams[1].on), "the one is off");
     EXPECT((seams[0].parts.size() == 2 && seams[0].links.size() == 2), "with both edges and its links");
-    EXPECT((seamAt(seams, {20.0, 5.0}, 1.0) == sewn.sides), "and a click takes it");
+    EXPECT((seamAt(seams, {20.0, 5.0}, 1.0, Links::Drawn) == sewn.sides), "and a click takes it");
 }
 
 TEST_CASE("a seam of one edge to two lies along its parts, with a link where the two meet and stitch lines that do not cross; on panels apart, a link at the end of each edge and at the start of the next; a part of an edge lies only where it is sewn")
