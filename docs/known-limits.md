@@ -231,6 +231,8 @@ What comes next is in the [roadmap](../ROADMAP.md).
 - There is no zip, button stand or other closure: a garment is sewn shut where it would open, as the
   Pleated skirt sample is at the wearer's right side. A waistband has no overlap for a hook or a
   button: add it to the band's length by hand.
+- An exact copy refuses only new layers of its own: the layers it had when Exact copy was ticked stay,
+  and are changed or removed in the Attribute Editor. Exact copy is set only there, not on the table.
 - An instance's seams are copied when it is made, or by "Sew as source"; they
   do not follow later changes: a seam removed, reversed, switched off or moved on the source
   stays as it was on the instances. A plain and a mirrored instance are never

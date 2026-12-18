@@ -99,12 +99,14 @@ struct RingSector {
 // Starting operation: the finished outline of another panel. The instance
 // follows its source entirely; operations added after it apply on top.
 // Edges and corners keep the names they have in the source, so
-// sourceRect.top() also names the top edge here.
+// sourceRect.top() also names the top edge here. An exact copy takes no new
+// layers of its own: it stays as its source is (decision 0104).
 //
 //   Instance{.source = leftSleeve, .mirrored = true}
 struct Instance {
     PanelId source;
     bool mirrored = false;  // flipped left-to-right
+    bool exact = false;     // an exact copy: its shape is changed only in its source
 
     struct Names {
         OpId id;

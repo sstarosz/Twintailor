@@ -759,8 +759,15 @@ void AttributeEditor::rebuildLayers(const Document& doc, const Result& shapes) {
                     mirrored->setObjectName("mirrored");
                     mirrored->setChecked(instance->mirrored);
                     mirrored->setToolTip("Follows the source flipped left to right, as the other sleeve does.");
-                    connect(mirrored, &QCheckBox::clicked, this, [this, op](bool ticked) { chooseFromDocument(); emit instanceMirroredChanged(op, ticked); });
+                    const bool exactNow = instance->exact, mirroredNow = instance->mirrored;
+                    connect(mirrored, &QCheckBox::clicked, this, [this, op, exactNow](bool ticked) { chooseFromDocument(); emit instanceChanged(op, ticked, exactNow); });
                     grid->addWidget(mirrored, line++, 0, 1, 2);
+                    auto* exact = new QCheckBox("Exact copy", box);
+                    exact->setObjectName("exactCopy");
+                    exact->setChecked(instance->exact);
+                    exact->setToolTip("Stays as its source is: its shape is changed only in the source. Unticked: it can be drafted further.");
+                    connect(exact, &QCheckBox::clicked, this, [this, op, mirroredNow](bool ticked) { chooseFromDocument(); emit instanceChanged(op, mirroredNow, ticked); });
+                    grid->addWidget(exact, line++, 0, 1, 2);
                 }
                 for (const Field& f : fields(operation)) {
                     grid->addWidget(new QLabel(QString::fromUtf8(f.label), box), line, 0);

@@ -102,8 +102,8 @@ TEST_CASE("the choices of a cut, a mirror and an instance are set by commands")
     const bool before = holdsLeft();
     REQUIRE(editor.run(SetCutSide{cut, Cut::Side::Right}));
     EXPECT((holdsLeft() != before), "the other side is kept");
-    REQUIRE(editor.run(SetInstanceMirrored{follows, true}));
-    EXPECT((editor.document().get(follows).mirrored), "mirrored");
+    REQUIRE(editor.run(SetInstance{follows, true, true}));
+    EXPECT((editor.document().get(follows).mirrored && editor.document().get(follows).exact), "mirrored, and an exact copy");
     REQUIRE(editor.run(SetMirrorLast{mirror, false}));
     EXPECT((!editor.document().get(mirror).appliedLast), "applied in its place");
 }

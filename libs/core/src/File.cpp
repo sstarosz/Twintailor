@@ -108,7 +108,7 @@ Dart dartOfDepthAndTail(const std::vector<Expr>& saved) {
 // What an operation holds besides formulas and references: one number each, a dart two.
 // Written as extras() gives them, read back by setExtras().
 std::vector<long long> extras(const OpData& data) {
-    if (const Instance* instance = std::get_if<Instance>(&data)) return {instance->mirrored ? 1 : 0};
+    if (const Instance* instance = std::get_if<Instance>(&data)) return {instance->mirrored ? 1 : 0, instance->exact ? 1 : 0};
     if (const Offcut* offcut = std::get_if<Offcut>(&data)) return {static_cast<long long>(OpId(offcut->of).value)};
     if (const Cut* cut = std::get_if<Cut>(&data)) return {cut->keep == Cut::Side::Right ? 1 : 0};
     if (const Mirror* mirror = std::get_if<Mirror>(&data)) return {mirror->appliedLast ? 1 : 0};
@@ -134,7 +134,10 @@ bool setExtras(OpData& data, const std::vector<long long>& values) {
         dart->measured = static_cast<AddPoint::Measured>(values[0]);
         dart->legs = static_cast<Dart::Legs>(values[1]);
     }
-    if (Instance* instance = std::get_if<Instance>(&data)) instance->mirrored = values[0] != 0;
+    if (Instance* instance = std::get_if<Instance>(&data)) {
+        instance->mirrored = values[0] != 0;
+        instance->exact = values[1] != 0;
+    }
     if (Offcut* offcut = std::get_if<Offcut>(&data)) offcut->of = OpRef<Cut>(OpId{static_cast<uint32_t>(values[0])});
     if (Cut* cut = std::get_if<Cut>(&data)) cut->keep = values[0] != 0 ? Cut::Side::Right : Cut::Side::Left;
     if (Mirror* mirror = std::get_if<Mirror>(&data)) mirror->appliedLast = values[0] != 0;

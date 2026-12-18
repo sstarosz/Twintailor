@@ -46,7 +46,7 @@ TEST_CASE("documents round-trip through text")
     PanelId rest = doc.add(Panel{.name = "rest", .construction = true});
     doc.add(rest, Offcut{.of = cut});
     PanelId twin = doc.add(Panel{.name = "twin"});
-    doc.add(twin, Instance{.source = half, .mirrored = true});
+    const OpRef<Instance> twinOf = doc.add(twin, Instance{.source = half, .mirrored = true, .exact = true});
     PanelId ring = doc.add(Panel{.name = "ring"});
     OpRef<RingSector> sector = doc.add(ring, RingSector{.innerLength = waist, .sweep = 180_deg, .depth = 50_cm});
     doc.add(Seam{.a = {SeamStretch::whole({half, fold.image(rect.top())})}, .b = {SeamStretch::whole({ring, sector.inner()})}});
@@ -67,6 +67,7 @@ TEST_CASE("documents round-trip through text")
     EXPECT((!asNumber(again.get(inside).fromEdge) && asNumber(again.get(inside).tail) == -2.0 && asNumber(again.get(inside).lean) == 12.0), "a dart inside the panel too: how far in from its edge, its tail and its lean");
     EXPECT((asNumber(again.get(scale).y) == 0.9 && !asNumber(again.get(scale).x) && toText(again).find(" Scale ") != std::string::npos),
            "a scale survives, its formula too");
+    EXPECT((again.get(twinOf).mirrored && again.get(twinOf).exact), "an instance is still mirrored, and still an exact copy");
     EXPECT((again.get(waist).name == "waist \"low\"" && again.get(half).angle == 30.0 && !again.enabled(curve)), "names, placement and switched-off steps survive");
     EXPECT((again.get(half).particleDistance == 1.5 && !again.get(rest).particleDistance), "a panel's own particle distance survives, and none stays none");
     EXPECT((again.get(half).arrangement == doc.get(half).arrangement && !again.get(rest).arrangement.placed), "arrangement in space survives, with its anchor");
@@ -546,10 +547,10 @@ op 23 SetLength 1 1 / p 1 n 4 1 e 18 2 0 1 2
 op 24 SetLength 1 1 / p 6 n 2 1 e 18 0 0 1 0
 panel 28 "left front" 0 121 -0 0
 arrange 11.5 52 22 0 0 0 180
-op 29 Instance 1 0 1 P 9 1 1
+op 29 Instance 1 0 1 P 9 2 1 0
 panel 30 "left back" 0 158 -0 0
 arrange 11.5 52 -23 180 0 0 180
-op 31 Instance 1 0 1 P 17 1 1
+op 31 Instance 1 0 1 P 17 2 1 0
 seam 25 9 e 10 3 0 17 e 18 1 1 20 0
 seam 26 9 e 10 3 1 12 17 e 18 1 0 0
 seam 27 9 e 10 1 0 17 e 18 3 1 19 0
@@ -593,7 +594,7 @@ panel 14 "rest" 1 0 0 0
 op 15 Offcut 1 0 0 1 11
 panel 16 "twin" 0 80 0 0
 arrange 82.7 26.55 45 0 0 0 0 2.700000000000001 26.55
-op 17 Instance 1 0 1 P 5 1 0
+op 17 Instance 1 0 1 P 5 2 0 0
 panel 18 "ring" 0 160 0 0
 arrange -40 162.27255188602635 75 0 0 0 0 0 -37.72744811397366
 op 19 RingSector 1 3 p 1 p 2 n 50 0 0
@@ -1045,7 +1046,7 @@ op 9 Mirror 1 0 1 e 4 3 1 8 1 0
 op 10 AdjustPoint 0 2 n 1 n 2 1 c 4 0 1 9 0
 op 11 SetLength 1 1 n 5 1 e 0 0 0 1 2
 panel 12 "twin" 1 0 0 0
-op 13 Instance 1 0 1 P 3 1 1
+op 13 Instance 1 0 1 P 3 2 1 0
 panel 14 "rest" 0 0 0 0
 op 15 Offcut 1 0 0 1 8
 seam 16 1 3 e 4 2 1 9 0 e 4 2 1 9 1 1 1 12 e 4 0 0 0 e 4 0 0 1 1
