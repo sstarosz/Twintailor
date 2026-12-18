@@ -969,7 +969,9 @@ void MainWindow::connectParts() {
                 answer(session_.run(session::SetField{parameter, *value}), field);
         });
     });
-    connect(parameters_, &ParametersPanel::addRequested, this, [this] { answer(session_.run(session::AddParameter{})); });
+    connect(parameters_, &ParametersPanel::addRequested, this, [this](Unit unit) {
+        answer(session_.run(session::AddParameter{.value = unit == Unit::Fraction ? Expr(0.5) : Expr(10_cm), .unit = unit}));
+    });
     connect(parameters_, &ParametersPanel::duplicateRequested, this, [this](Param parameter) {
         if (session_.document().contains(parameter)) answer(session_.run(session::AddParameter{.copyOf = parameter}));
     });

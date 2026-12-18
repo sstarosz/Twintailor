@@ -8,6 +8,7 @@
 #include <QKeyEvent>
 #include <QLabel>
 #include <QLineEdit>
+#include <QMenu>
 #include <QToolButton>
 #include <QVBoxLayout>
 #include <algorithm>
@@ -95,7 +96,12 @@ ParametersPanel::ParametersPanel(QWidget* parent) : QWidget(parent) {
     auto* column = new QVBoxLayout(this);
     column->setContentsMargins(6, 4, 6, 6);
     QToolButton* add = smallButton(Icon::Plus, theme::text, "Add a parameter", this);
-    connect(add, &QToolButton::clicked, this, &ParametersPanel::addRequested);
+    auto* kinds = new QMenu(add);
+    kinds->setObjectName("parameterKinds");
+    connect(kinds->addAction("A length, in cm"), &QAction::triggered, this, [this] { emit addRequested(Unit::Length); });
+    connect(kinds->addAction("A share, in %"), &QAction::triggered, this, [this] { emit addRequested(Unit::Fraction); });
+    // popup, not exec: the click returns at once, so that a value typed before it is taken first.
+    connect(add, &QToolButton::clicked, this, [add, kinds] { kinds->popup(add->mapToGlobal(QPoint(0, add->height()))); });
     auto* top = new QHBoxLayout();
     top->addStretch(1);
     top->addWidget(add);

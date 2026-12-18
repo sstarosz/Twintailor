@@ -324,12 +324,13 @@ TEST_CASE("a parameter's unit is saved, and a length needs none")
     const Param waist = doc.add(Parameter{.name = "waist", .value = 70_cm});
     const Param angle = doc.add(Parameter{.name = "hem_angle", .value = 25_deg, .unit = Unit::Angle});
     const Param fullness = doc.add(Parameter{.name = "fullness", .value = 0.5, .unit = Unit::None});
+    const Param share = doc.add(Parameter{.name = "share", .value = 0.3, .unit = Unit::Fraction});
     const std::string text = toText(doc);
     EXPECT((text.find("unit length") == std::string::npos && text.find("unit angle") != std::string::npos), "only a unit that is not a length is written");
     const std::variant<SavedScene, FileError> read = fromText(text);
     REQUIRE(std::holds_alternative<SavedScene>(read));
     const Document& again = std::get<SavedScene>(read).document;
-    EXPECT((again.get(waist).unit == Unit::Length && again.get(angle).unit == Unit::Angle && again.get(fullness).unit == Unit::None), "every unit reads back");
+    EXPECT((again.get(waist).unit == Unit::Length && again.get(angle).unit == Unit::Angle && again.get(fullness).unit == Unit::None && again.get(share).unit == Unit::Fraction), "every unit reads back, a share too");
     std::string wrong = text;
     wrong.replace(wrong.find("unit angle"), 10, "unit furlong");
     EXPECT((std::holds_alternative<FileError>(fromText(wrong))), "an unknown unit is a problem in words, not a guess");
