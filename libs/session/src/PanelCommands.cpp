@@ -198,6 +198,7 @@ std::expected<DuplicatePanels::Done, std::string> DuplicatePanels::apply(Documen
                                                                : groupPlaces(doc, before, panels, at, how);
     const std::string suffix = how == Follow::Copy ? " copy" : how == Follow::Instance ? " instance" : " mirrored";
     Done done;
+    std::vector<PanelCopy> copies;
     for (std::size_t i = 0; i < panels.size(); ++i) {
         const PanelId source = panels[i];
         const std::string name = firstFreeName(doc, doc.get(source).name + suffix);
@@ -211,7 +212,8 @@ std::expected<DuplicatePanels::Done, std::string> DuplicatePanels::apply(Documen
             like.name = name;
             like.at = places[i];
             like.arrangement = {};
-            done.panels.push_back(doc.copy(source, std::move(like)));
+            copies.push_back(doc.copy(source, std::move(like)));
+            done.panels.push_back(copies.back());
         } else {
             // Worn as its source is: a jacket's other front is a jacket's too.
             const PanelId panel = doc.add(Panel{.name = name, .at = places[i], .wearOrder = doc.get(source).wearOrder});
@@ -221,10 +223,11 @@ std::expected<DuplicatePanels::Done, std::string> DuplicatePanels::apply(Documen
             done.panels.push_back(panel);
         }
     }
-    // Only when they are all there can they be sewn to each other. A copy is not an instance: it gets none.
-    // A split's instance has the seams of its half already.
-    if (how != Follow::SplitAtMirror)
-        for (const PanelId panel : done.panels) done.seams += doc.sewAsSource(panel).size();
+    // Only when they are all there can they be sewn to each other: copies as their originals are, instances as
+    // their sources are. A split's instance has the seams of its half already.
+    if (how == Follow::Copy) done.seams = doc.sewAsOriginals(copies).size();
+    else if (how != Follow::SplitAtMirror)
+        for (const PanelId panel : done.panels) done.seams += doc.sewAsSource(panel).added.size();
     return done;
 }
 

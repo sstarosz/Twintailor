@@ -376,7 +376,7 @@ TEST_CASE("the seams an instance got from its source survive saving and opening"
     doc.add(Seam{.a = {SeamStretch::whole({tube, rect.left()})}, .b = {SeamStretch::whole({tube, rect.right()})}});
     const PanelId other = doc.add(Panel{.name = "other"});
     doc.add(other, Instance{.source = tube, .mirrored = true});
-    const std::vector<SeamId> added = doc.sewAsSource(other);
+    const std::vector<SeamId> added = doc.sewAsSource(other).added;
     REQUIRE(added.size() == 1);
 
     const std::string text = toText(doc);
@@ -387,7 +387,7 @@ TEST_CASE("the seams an instance got from its source survive saving and opening"
     REQUIRE(again.contains(added.front()));
     const Seam& copy = again.get(added.front());
     EXPECT((copy == Seam{.a = {SeamStretch::whole({other, rect.left()})}, .b = {SeamStretch::whole({other, rect.right()})}}), "the copy is an ordinary seam");
-    EXPECT((evaluate(again)[added.front()].sewn() && again.sewAsSource(other).empty()), "sewn, and known to be there");
+    EXPECT((evaluate(again)[added.front()].sewn() && again.sewAsSource(other).added.empty()), "sewn, and known to be there");
 }
 
 TEST_CASE("a measurement's ease survives saving and opening, and one with none writes nothing more")

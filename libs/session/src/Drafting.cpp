@@ -978,9 +978,10 @@ Outcome Drafting::on(Session& session, const UseShapeLength& g) {
 
 namespace {
 
-// "2 seams sewn as on front.": what was sewn for as many `panels` as follow, `source` being the first one's.
-std::string sewnAsOn(std::size_t seams, std::size_t panels, const std::string& source) {
-    return std::format("{} {} sewn as on {}.", seams, seams == 1 ? "seam" : "seams", panels == 1 ? source : "the panels they follow");
+// "2 seams sewn as on front.": what was sewn for as many `panels` as follow or copy (`how`) others, `source`
+// being the first one's.
+std::string sewnAsOn(std::size_t seams, std::size_t panels, const std::string& source, Follow how = Follow::Instance) {
+    return std::format("{} {} sewn as on {}.", seams, seams == 1 ? "seam" : "seams", panels == 1 ? source : how == Follow::Copy ? "the panels they copy" : "the panels they follow");
 }
 
 } // namespace
@@ -989,7 +990,7 @@ std::vector<PanelId> Drafting::add(Session& session, const DuplicatePanels& comm
     const std::expected<DuplicatePanels::Done, std::string> made = session.run(command);
     if (!taken(made, outcome)) return {};
     selection = {made->panels.front(), {}, {made->panels.begin() + 1, made->panels.end()}};
-    if (made->seams > 0) outcome.notice = sewnAsOn(made->seams, command.panels.size(), session.document().get(command.panels.front()).name);
+    if (made->seams > 0) outcome.notice = sewnAsOn(made->seams, command.panels.size(), session.document().get(command.panels.front()).name, command.how);
     return made->panels;
 }
 
@@ -1101,7 +1102,7 @@ Outcome Drafting::on(Session& session, const PastePanel& g) {
     const std::expected<DuplicatePanels::Done, std::string> made = session.run(dragIn(session), paste);
     if (!taken(made, outcome)) return outcome;
     selection = {made->panels.front(), {}, {made->panels.begin() + 1, made->panels.end()}};
-    if (made->seams > 0) outcome.notice = sewnAsOn(made->seams, paste.panels.size(), session.document().get(paste.panels.front()).name);
+    if (made->seams > 0) outcome.notice = sewnAsOn(made->seams, paste.panels.size(), session.document().get(paste.panels.front()).name, Follow::Copy);
     carried_ = Carried{made->panels.front(), made->panels, *g.at, 0.0};
     return outcome;
 }
@@ -1127,6 +1128,9 @@ Outcome Drafting::on(Session& session, const SewAsSource&) const {
         return outcome;
     }
     outcome.notice = sewnAsOn(sewn->seams, instances.size(), session.document().get(followed).name);
+    if (sewn->left > 0)
+        outcome.notice += std::format(" {} left out: the instance's edge is sewn to something else already. Remove that seam first to sew it as the source is.",
+                                      sewn->left == 1 ? "One seam is" : std::format("{} seams are", sewn->left));
     return outcome;
 }
 

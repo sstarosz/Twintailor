@@ -2631,6 +2631,46 @@ TEST_CASE("instances of several selected panels are sewn to each other, in one u
     EXPECT((session.undo() && session.document().panels().size() == 3 && session.document().seams().size() == 1), "one undo step");
 }
 
+// #72
+TEST_CASE("copies of two sewn panels come sewn to each other in the same undo step; a seam to a panel not copied is not copied")
+{
+    Row row;
+    const OpRef<Rect> a(row.doc.operations(row.a).front()), b(row.doc.operations(row.b).front()), c(row.doc.operations(row.c).front());
+    row.doc.add(Seam::between({row.a, a.right()}, {row.b, b.left()}));
+    row.doc.add(Seam::between({row.b, b.right()}, {row.c, c.left()}));
+    Session session(row.doc, Threading::OneStepPerAdvance);
+    Drafting drafting;
+    drafting.handle(session, SelectPanels{{row.a, row.b}, Pick::Replace});
+
+    const Outcome made = drafting.handle(session, DuplicateSelection{});
+    const Document& doc = session.document();
+    REQUIRE((doc.panels().size() == 5 && doc.seams().size() == 3));
+    const PanelId first = doc.panels()[3], second = doc.panels()[4];
+    const Seam& sewn = doc.get(doc.seams().back());
+    const OpRef<Rect> firstRect(doc.operations(first).front()), secondRect(doc.operations(second).front());
+    EXPECT((sewn == Seam::between({first, firstRect.right()}, {second, secondRect.left()})), "the copies are sewn to each other, edge to edge as the originals");
+    EXPECT((made.notice == "1 seam sewn as on the panels they copy."), "and the help line says so");
+    EXPECT((session.editor().shapes().seams.back().sewn()), "the seam can be sewn");
+    EXPECT((session.undo() && session.document().panels().size() == 3 && session.document().seams().size() == 2), "one undo takes the copies and their seam");
+}
+
+// #70
+TEST_CASE("Sew as source says how many seams it left because the instance's edge is sewn to something else")
+{
+    Row row;
+    const OpRef<Rect> a(row.doc.operations(row.a).front()), c(row.doc.operations(row.c).front());
+    row.doc.add(Seam::between({row.a, a.left()}, {row.a, a.right()}));
+    const PanelId tube = row.doc.add(Panel{.name = "tube"});
+    row.doc.add(tube, Instance{.source = row.a});
+    row.doc.add(Seam::between({tube, a.right()}, {row.c, c.left()}));
+    Session session(row.doc, Threading::OneStepPerAdvance);
+    Drafting drafting;
+    drafting.handle(session, SelectPanel{tube});
+    const Outcome done = drafting.handle(session, SewAsSource{});
+    EXPECT((done.notice.find("One seam is left out: the instance's edge is sewn to something else already.") != std::string::npos && session.document().seams().size() == 2),
+           "the edge sewn by hand is not sewn twice, and the help line says so");
+}
+
 TEST_CASE("mirrored instances of a group are laid out as its mirror image")
 {
     Document start;

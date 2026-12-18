@@ -1136,7 +1136,7 @@ TEST_CASE("a mirrored pair of instances is sewn as its sources are, through ever
         return panel;
     };
     mirroredOf(front);
-    const std::vector<SeamId> added = doc.sewAsSource(mirroredOf(back));
+    const std::vector<SeamId> added = doc.sewAsSource(mirroredOf(back)).added;
     REQUIRE(added.size() == 1);
 
     // The corners a seam brings together: the start of one side meets the start of the other, the end the end.

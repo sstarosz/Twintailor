@@ -136,7 +136,7 @@ TEST_CASE("an instance's seam is copied off from a source's seam that is off")
     doc.add(off);
     const PanelId other = doc.add(Panel{.name = "other"});
     doc.add(other, Instance{.source = tube});
-    const std::vector<SeamId> added = doc.sewAsSource(other);
+    const std::vector<SeamId> added = doc.sewAsSource(other).added;
     REQUIRE(added.size() == 1);
     EXPECT(!doc.get(added.front()).on, "sewn as its source is");
 }

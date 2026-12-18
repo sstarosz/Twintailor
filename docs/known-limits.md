@@ -238,7 +238,8 @@ What comes next is in the [roadmap](../ROADMAP.md).
   of the panels its own source is sewn to (a back right that follows the front
   left, not the front right, is not found). Of several instances still free,
   the newest is taken. An edge of an instance that you have sewn by hand to
-  something else gets the source's seam as well. Ticking "Mirrored" on one of
+  something else does not get the source's seam (the help line says how many
+  were left out), even where the two seams sew different parts of the edge. Ticking "Mirrored" on one of
   two sewn instances later twists their seams (reverse them). A panel made an
   instance by adding the layer, or given another source, is not sewn by itself:
   press "Sew as source". A seam over more than two panels (a collar round a
@@ -319,8 +320,9 @@ What comes next is in the [roadmap](../ROADMAP.md).
   work on one panel only: the shown one, or the single panel selected. They
   cannot be stretched one way together (the help line says so). In the 3D
   view a gizmo carries the shown panel only. The instance buttons and "Sew as
-  source" work on all the selected panels. A paste or Ctrl+D does not copy
-  seams, nor a panel's place and wrap in space. An instance of a turned panel
+  source" work on all the selected panels. A paste or Ctrl+D copies the seams
+  among the copied panels only: a seam to a panel left out is not copied. It does
+  not copy a panel's place and wrap in space. An instance of a turned panel
   is not turned.
 - The move and rotate gizmos work along the axes of space (or of the table),
   not the panel's own; only the scale gizmo follows the panel's own axes.
