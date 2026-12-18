@@ -1321,6 +1321,29 @@ TEST_CASE("a seam is hidden and shown again, and forgotten when it is gone")
     EXPECT(session.hiddenSeams().empty(), "another document starts with all shown");
 }
 
+// #332
+TEST_CASE("a measurement is hidden and shown again, which is work to save, and forgotten when it is gone")
+{
+    Skirt start;
+    const MeasurementId waist = start.doc.add(Measurement{.name = "waist", .spots = {SurfaceSpot{4, 0.25, 0.5}}, .length = 68.0});
+    Session session(start.doc, Threading::OneStepPerAdvance);
+    session.update();
+    const std::uint64_t version = session.sceneVersion();
+    EXPECT((session.measurementShown(waist) && !session.unsaved()), "shown to begin with");
+    session.setMeasurementShown(waist, false);
+    EXPECT((!session.measurementShown(waist) && session.sceneVersion() > version), "hidden is something to draw again");
+    EXPECT((session.unsaved() && !session.editor().canUndo()), "and to save, with the document untouched");
+    EXPECT((session.state().hiddenMeasurements == std::vector<MeasurementId>{waist}), "the file says it is hidden");
+    session.setMeasurementShown(waist, true);
+    EXPECT(!session.unsaved(), "shown again, it is as it was saved");
+    session.setMeasurementShown(waist, false);
+    REQUIRE(tests::change(session, [&](Document& doc) { doc.remove(waist); }, {.touches = Touches::Measurements}));
+    session.update();
+    EXPECT(session.hiddenMeasurements().empty(), "a measurement that is gone is forgotten");
+    session.setMeasurementShown(waist, false);
+    EXPECT(session.hiddenMeasurements().empty(), "and cannot be hidden");
+}
+
 //----------------------------------------------------------------------------
 // Another document, what is saved, and the export.
 

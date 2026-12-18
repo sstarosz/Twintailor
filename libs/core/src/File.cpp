@@ -237,6 +237,7 @@ void write(std::string& out, const SceneState& state) {
     for (PanelId panel : state.frozen) add(out, "frozen {}\n", panel.value);
     for (PanelId panel : state.hidden) add(out, "hidden {}\n", panel.value);
     for (SeamId seam : state.hiddenSeams) add(out, "hiddenseam {}\n", seam.value);
+    for (MeasurementId measurement : state.hiddenMeasurements) add(out, "hiddenmeasure {}\n", measurement.value);
     if (state.bodyHidden) out += "body hidden\n";
     if (state.bodySeeThrough) out += "body seethrough\n";
     if (state.groundOff) out += "ground off\n";
@@ -586,6 +587,7 @@ private:
             {"frozen", &Reader::readFrozen},
             {"hidden", &Reader::readHidden},
             {"hiddenseam", &Reader::readHiddenSeam},
+            {"hiddenmeasure", &Reader::readHiddenMeasurement},
             {"body", &Reader::readBody},
             {"ground", &Reader::readGround},
             {"drape", &Reader::readDrape},
@@ -829,6 +831,12 @@ private:
         const SeamId id{words.id()};
         if (!doc_.contains(id)) throw Problem{"this names a seam that is not in the file"};
         state_.hiddenSeams.push_back(id);
+    }
+
+    void readHiddenMeasurement(Words& words) {
+        const MeasurementId id{words.id()};
+        if (!doc_.contains(id)) throw Problem{"this names a measurement that is not in the file"};
+        state_.hiddenMeasurements.push_back(id);
     }
 
     void readBody(Words& words) {

@@ -30,7 +30,7 @@ namespace twintailor::session {
 
 namespace {
 
-// Takes out what names a panel or seam the document no longer has; how many went.
+// Takes out what names something the document no longer has; how many went.
 template <class Id>
 std::size_t eraseGone(std::vector<Id>& list, const Document& doc) {
     return std::erase_if(list, [&](Id id) { return !doc.contains(id); });
@@ -487,7 +487,7 @@ bool keep(std::vector<Id>& list, Id id, bool in) {
 
 } // namespace
 
-// ---- Panels hidden and deactivated, seams hidden ---------------------------------
+// ---- Panels hidden and deactivated, seams and measurements hidden ---------------------------------
 
 void Session::setPanelShown(PanelId panel, bool shown) {
     if (!document().contains(panel) || !keep(state_->scene.hidden, panel, !shown)) return;
@@ -519,10 +519,20 @@ void Session::setSeamShown(SeamId seam, bool shown) {
 bool Session::seamShown(SeamId seam) const { return !std::ranges::contains(state_->scene.hiddenSeams, seam); }
 const std::vector<SeamId>& Session::hiddenSeams() const { return state_->scene.hiddenSeams; }
 
-// A panel or seam that is gone takes with it what was set for it: its id may be given out again.
+void Session::setMeasurementShown(MeasurementId measurement, bool shown) {
+    if (!document().contains(measurement) || !keep(state_->scene.hiddenMeasurements, measurement, !shown)) return;
+    note(shown ? "Show a measurement" : "Hide a measurement");
+    ++state_->sceneVersion;
+}
+
+bool Session::measurementShown(MeasurementId measurement) const { return !std::ranges::contains(state_->scene.hiddenMeasurements, measurement); }
+const std::vector<MeasurementId>& Session::hiddenMeasurements() const { return state_->scene.hiddenMeasurements; }
+
+// A panel, seam or measurement that is gone takes with it what was set for it: its id may be given out again.
 void Session::forgetTheGone() {
     if (eraseGone(state_->scene.hidden, document()) > 0) ++state_->sceneVersion;
     if (eraseGone(state_->scene.hiddenSeams, document()) > 0) ++state_->sceneVersion;
+    if (eraseGone(state_->scene.hiddenMeasurements, document()) > 0) ++state_->sceneVersion;
     if (eraseGone(state_->scene.frozen, document()) > 0) {
         state_->simulation->leaveOut(state_->scene.frozen);
         ++state_->sceneVersion;
@@ -631,6 +641,7 @@ SceneState Session::state() const {
     eraseGone(state.frozen, document());  // a panel just removed, not yet forgotten
     eraseGone(state.hidden, document());
     eraseGone(state.hiddenSeams, document());
+    eraseGone(state.hiddenMeasurements, document());
     if (!clothShown()) return state;
     const ClothNews& cloth = state_->cloth;
     SavedDrape drape{.time = cloth.time, .sewing = cloth.sewing, .panels = {}};
@@ -718,7 +729,8 @@ bool Session::unsaved() const {
     const SceneState& now = state_->scene;
     const SceneState& saved = state_->saved.scene;
     return editor_.unsaved() || now.bodyHidden != saved.bodyHidden || now.bodySeeThrough != saved.bodySeeThrough || now.groundOff != saved.groundOff || !same(now.frozen, saved.frozen) ||
-           !same(now.hidden, saved.hidden) || !same(now.hiddenSeams, saved.hiddenSeams) || clothShown() != state_->saved.cloth || state_->clothMoved;
+           !same(now.hidden, saved.hidden) || !same(now.hiddenSeams, saved.hiddenSeams) ||
+           !same(now.hiddenMeasurements, saved.hiddenMeasurements) || clothShown() != state_->saved.cloth || state_->clothMoved;
 }
 
 void Session::markSaved() {

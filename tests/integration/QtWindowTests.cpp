@@ -8242,6 +8242,22 @@ TEST_CASE("with the Measure tool a click on the body measures round it; the list
     w.window.tick();
     EXPECT((w.doc().measurements().size() == 1 && panel.nameField(second) == nullptr), "the bin removes it");
 
+    // Its eye in the Outliner, under Measurements (#332).
+    const std::size_t drawn = loops();
+    const bool couldUndo = w.window.session().editor().canUndo();
+    Outliner& outliner = *w.window.outliner();
+    QTreeWidgetItem* group = outliner.topLevelItem(5);
+    REQUIRE((group->text(0) == "Measurements" && group->childCount() == 1 && group->child(0)->text(0) == "waist"));
+    emit outliner.measurementShownChanged(waist, false);
+    EXPECT((loops() == drawn - 1 && space.scene()->labels.empty()), "hidden with its eye, its tape and its length are not drawn, also while Measure is chosen");
+    EXPECT((group->child(0)->toolTip(Outliner::eyeColumn).startsWith("Hidden") && w.window.session().editor().canUndo() == couldUndo), "the eye says so, and it is no undo step");
+    EXPECT((w.window.session().unsaved() && w.window.session().state().hiddenMeasurements == std::vector<MeasurementId>{waist}), "and the file will say it is hidden");
+    emit panel.measurementPointed(waist);
+    EXPECT((loops() == drawn), "it shows while its row is pointed at");
+    emit panel.measurementPointed(std::nullopt);
+    emit outliner.measurementShownChanged(waist, true);
+    EXPECT((loops() == drawn && !group->child(0)->toolTip(Outliner::eyeColumn).startsWith("Hidden")), "and it is shown again");
+
     // The room to leave: a share or a number of cm, typed beside the length.
     const double measured = w.doc().get(waist).length;
     const auto typeEase = [&](const char* text) {
@@ -8544,13 +8560,71 @@ TEST_CASE("the tapes stay drawn on the body, with their lengths, whichever tool 
     measurements->trigger();
     w.window.tick();
     EXPECT((space.scene()->lines.size() == bare && space.scene()->labels.empty()), "turned off in the View menu, there is none");
-    shelf.action(Tool::Measure)->trigger();
-    w.window.tick();
-    EXPECT(space.scene()->labels.size() == 1, "but measuring shows them, to see what is being measured");
-    shelf.action(Tool::Select)->trigger();
+    EXPECT((!measurements->isChecked() && w.window.session().hiddenMeasurements().size() == 1), "which is the eye of every one of them shut");
     measurements->trigger();
     w.window.tick();
-    EXPECT(space.scene()->labels.size() == 1, "turned on again, they are back");
+    EXPECT((space.scene()->labels.size() == 1 && measurements->isChecked()), "turned on again, they are back");
+}
+
+// #332
+TEST_CASE("a measurement's eye in the Outliner hides its tape, and the eye on Measurements hides them all; the selection stays", "[qt]")
+{
+    Window w;
+    SpaceView& space = *w.window.space();
+    Outliner& outliner = *w.window.outliner();
+    QAction* menu = w.window.findChild<QAction*>("measurements");
+    QTreeWidgetItem* group = outliner.topLevelItem(5);
+    REQUIRE((group != nullptr && group->text(0) == "Measurements"));
+    EXPECT((group->childCount() == 0 && group->icon(Outliner::eyeColumn).isNull() && !menu->isEnabled()), "with nothing measured there is nothing to hide");
+
+    w.window.shelf()->action(Tool::Measure)->trigger();
+    for (const Vec3 place : {Vec3{0.0, 102.0, 12.0}, Vec3{0.0, 118.0, 12.0}}) {
+        const std::optional<render::PicturePoint> at = render::pictureOf(space.view(), place);
+        REQUIRE(at.has_value());
+        space.press(onView(space, *at), Qt::LeftButton, {});
+        space.release(Qt::LeftButton);
+        w.window.tick();
+    }
+    const std::vector<MeasurementId> made = w.doc().measurements();
+    REQUIRE(made.size() == 2);
+    w.window.shelf()->action(Tool::Select)->trigger();
+    const PanelId front = w.panel("front");
+    w.window.select(front);
+    w.window.tick();
+    EXPECT((group->childCount() == 2 && group->text(1) == "2" && group->child(0)->text(0) == "measure1"), "each has a row under Measurements");
+    group->setExpanded(true);
+    const auto pressEye = [&](QTreeWidgetItem* row) {
+        REQUIRE(row != nullptr);
+        outliner.scrollToItem(row);
+        const QPointF at(outliner.columnViewportPosition(Outliner::eyeColumn) + outliner.columnWidth(Outliner::eyeColumn) / 2.0,
+                         outliner.visualItemRect(row).center().y());
+        REQUIRE(outliner.viewport()->rect().contains(at.toPoint()));
+        send(outliner.viewport(), QEvent::MouseButtonPress, at, Qt::LeftButton, Qt::LeftButton, {});
+        send(outliner.viewport(), QEvent::MouseButtonRelease, at, Qt::LeftButton, Qt::NoButton, {});
+        w.window.tick();
+    };
+    const auto tapes = [&] { return space.scene()->labels.size(); };
+    REQUIRE(tapes() == 2);
+
+    pressEye(group->child(0));
+    EXPECT((!w.window.session().measurementShown(made[0]) && tapes() == 1), "that measurement's tape is gone");
+    EXPECT(w.window.selected() == front, "and the selection is as it was");
+    EXPECT(menu->isChecked(), "View > Measurements is ticked while any is shown");
+    pressEye(group);
+    EXPECT((tapes() == 0 && group->isExpanded() && !menu->isChecked()), "with any shown, the eye on Measurements hides them all, without folding the list away");
+    pressEye(group->child(1));
+    EXPECT((tapes() == 1 && menu->isChecked()), "one can be shown by itself");
+    pressEye(group);
+    pressEye(group);
+    EXPECT((tapes() == 2 && w.window.session().hiddenMeasurements().empty()), "with all hidden, it shows them");
+
+    pressEye(group->child(0));
+    w.window.select(w.panel("back"));
+    w.window.tick();
+    EXPECT(group->child(0)->toolTip(Outliner::eyeColumn).startsWith("Hidden"), "its row still says so after the rows are made again");
+    emit w.window.parameters()->measurementRemoved(made[0]);
+    w.window.tick();
+    EXPECT((group->childCount() == 1 && group->child(0)->text(0) == "measure2"), "a measurement that is removed leaves the list");
 }
 
 TEST_CASE("Measure with one edge selected names its length; typed on the table or in Parameters it is the parameter that changes", "[qt]")

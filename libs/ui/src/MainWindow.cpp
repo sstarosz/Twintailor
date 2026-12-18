@@ -334,7 +334,7 @@ void MainWindow::showSpace() {
                   .seams = choosing ? std::vector<SeamId>{} : drafting_.selection.seams,
                   .seeThroughBody = !choosing && session_.bodySeeThrough(),
                   .markInstances = markInstancesAction_->isChecked(),
-                  .measures = !choosing && (measurementsAction_->isChecked() || session::measuring(drafting_.tool)),
+                  .measures = !choosing,
                   .spotsSoFar = choosing ? std::vector<SurfaceSpot>{} : drafting_.spotsSoFar(),
                   .litMeasurement = choosing ? std::nullopt : litMeasurement_,
                   .sewing = choosing ? std::nullopt : table_->sewingNow(),
@@ -418,6 +418,11 @@ void MainWindow::tick() {
     outliner_->showBody(bodyNow());
     outliner_->showPanelStates(session_.hiddenPanels(), session_.inactivePanels());
     outliner_->showSeamStates(session_.hiddenSeams());
+    outliner_->showMeasurementStates(session_.hiddenMeasurements());
+    // The menu's item is the eye on "Measurements": ticked while any is shown.
+    const std::size_t measured = session_.document().measurements().size();
+    measurementsAction_->setEnabled(measured > 0);
+    measurementsAction_->setChecked(session_.hiddenMeasurements().size() < std::max<std::size_t>(measured, 1));
     showMeshCounts();
     attributes_->showOpenSeams(session_.cloth().open);
     if (autosave_)
@@ -1397,6 +1402,10 @@ void MainWindow::connectParts() {
         session_.setSeamShown(seam, shown);
         tick();
     });
+    connect(outliner_, &Outliner::measurementShownChanged, this, [this](MeasurementId measurement, bool shown) {
+        session_.setMeasurementShown(measurement, shown);
+        tick();
+    });
 }
 
 //----------------------------------------------------------------------------
@@ -1501,8 +1510,11 @@ void MainWindow::buildMenus() {
     measurementsAction_->setObjectName("measurements");
     measurementsAction_->setCheckable(true);
     measurementsAction_->setChecked(true);
-    measurementsAction_->setToolTip("Draws the measurements' tapes on the body in 3D, with their lengths. While a measuring tool is chosen they show whatever this says.");
-    connect(measurementsAction_, &QAction::triggered, this, [this] { showSpace(); });
+    measurementsAction_->setToolTip("Shows or hides the tape of every measurement on the body in 3D, as the eye on Measurements in the Outliner does. Each measurement's own eye is there too.");
+    connect(measurementsAction_, &QAction::triggered, this, [this](bool shown) {
+        for (const MeasurementId measurement : session_.document().measurements()) session_.setMeasurementShown(measurement, shown);
+        tick();
+    });
     markInstancesAction_ = view->addAction("Instances in violet");
     markInstancesAction_->setObjectName("markInstances");
     markInstancesAction_->setCheckable(true);

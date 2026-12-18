@@ -48,13 +48,14 @@ struct Indexed {
     std::int32_t base{};
     Colour colour, back;
     bool lit{}, nearestOnly{};
+    bool ofBody{};                     // it shows no panel: it hides a line whatever the line's `behind`
     const OnTheCard* shape = nullptr;  // its own buffers; none: the shared ones
 };
 // Lines to draw.
 struct Plain {
     std::uint32_t count{}, first{};
     Colour colour;
-    float width{}, lift{};
+    float width{}, lift{}, behind{};
 };
 
 // Geometry handed to the card: the buffers it is in, and what to draw from them.
@@ -239,13 +240,15 @@ void Renderer::Inside::record(const vk::raii::CommandBuffer& commands, const Vie
     commands.bindPipeline(vk::PipelineBindPoint::eGraphics, *pass.lines);
     commands.bindVertexBuffers(0, {*scene.vertices.buffer}, {vk::DeviceSize{0}});  // the scene's lines are all in its shared buffer
     Push forLines = push;
-    for (const Plain& d : scene.lines) {
+    const auto drawLines = [&](const Plain& d, float shows) {
         forLines.colour = d.colour;
+        forLines.colour.alpha *= shows;
         forLines.toLight = {eye.x, eye.y, eye.z, d.lift};
         commands.setLineWidth(std::clamp(d.width, 1.0F, card.widestLine));
         commands.pushConstants<Push>(*layout, stages, 0, forLines);
         commands.draw(d.count, 1, d.first, 0);
-    }
+    };
+    for (const Plain& d : scene.lines) drawLines(d, 1.0F);
     // Then what lets light through, over everything it is in front of.
     for (const Indexed& d : scene.surfaces)
         if (d.colour.alpha < 1.0F && !d.nearestOnly) drawSurface(pass.seeThrough, scene, d);
@@ -255,11 +258,25 @@ void Renderer::Inside::record(const vk::raii::CommandBuffer& commands, const Vie
             drawSurface(pass.depthOnly, scene, d);
             drawSurface(pass.surfaces, scene, d);
         }
+    const auto startDepthAgain = [&] {
+        commands.clearAttachments(vk::ClearAttachment(vk::ImageAspectFlagBits::eDepth, 0, vk::ClearValue(vk::ClearDepthStencilValue(1.0F, 0))),
+                                  vk::ClearRect(vk::Rect2D({0, 0}, extent), 0, 1));
+    };
+    if (std::ranges::any_of(scene.lines, [](const Plain& d) { return d.behind > 0.0F; })) {
+        // Faintly over the panels, with the body alone in the depth so that it still hides them. Where a line shows
+        // already it is drawn in its own colour once more, which changes nothing.
+        startDepthAgain();
+        for (const Indexed& d : scene.surfaces)
+            if (d.ofBody) drawSurface(pass.depthOnly, scene, d);
+        commands.bindPipeline(vk::PipelineBindPoint::eGraphics, *pass.lines);
+        commands.bindVertexBuffers(0, {*scene.vertices.buffer}, {vk::DeviceSize{0}});
+        for (const Plain& d : scene.lines)
+            if (d.behind > 0.0F) drawLines(d, d.behind);
+    }
     if (!overlay.surfaces.empty()) {
         // In front of everything drawn so far: the depth starts again, so the
         // overlay hides only its own parts behind each other.
-        commands.clearAttachments(vk::ClearAttachment(vk::ImageAspectFlagBits::eDepth, 0, vk::ClearValue(vk::ClearDepthStencilValue(1.0F, 0))),
-                                  vk::ClearRect(vk::Rect2D({0, 0}, extent), 0, 1));
+        startDepthAgain();
         for (const Indexed& d : overlay.surfaces) drawSurface(pass.surfaces, overlay, d);
     }
     commands.endRenderPass();
@@ -358,21 +375,21 @@ void Renderer::Inside::fill(Sent& into, std::span<const Surface> surfaces, std::
     for (const Surface& s : surfaces) {
         if (s.shownTriangles().empty() || s.shownPoints().empty()) continue;
         if (s.shape) {
-            into.surfaces.push_back({static_cast<std::uint32_t>(s.shape->triangles.size()), 0, 0, s.colour, s.back.value_or(s.colour), s.lit, s.nearestOnly,
+            into.surfaces.push_back({static_cast<std::uint32_t>(s.shape->triangles.size()), 0, 0, s.colour, s.back.value_or(s.colour), s.lit, s.nearestOnly, !s.panel,
                                      &onTheCard(s.shape)});
             continue;
         }
         writeVertices(vertex + vertexAt, s.points, s.normals);
         std::ranges::copy(s.triangles, index + indexAt);
         into.surfaces.push_back({static_cast<std::uint32_t>(s.triangles.size()), indexAt, static_cast<std::int32_t>(vertexAt), s.colour,
-                                 s.back.value_or(s.colour), s.lit, s.nearestOnly, nullptr});
+                                 s.back.value_or(s.colour), s.lit, s.nearestOnly, !s.panel, nullptr});
         vertexAt += static_cast<std::uint32_t>(s.points.size());
         indexAt += static_cast<std::uint32_t>(s.triangles.size());
     }
     for (const Lines& l : lines) {
         if (l.points.size() < 2) continue;
         writeVertices(vertex + vertexAt, l.points, {});  // a line's shader reads no normal
-        into.lines.push_back({static_cast<std::uint32_t>(l.points.size() / 2 * 2), vertexAt, l.colour, l.width, l.lift});
+        into.lines.push_back({static_cast<std::uint32_t>(l.points.size() / 2 * 2), vertexAt, l.colour, l.width, l.lift, l.behind});
         vertexAt += static_cast<std::uint32_t>(l.points.size());
     }
 }

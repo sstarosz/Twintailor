@@ -213,6 +213,33 @@ TEST_CASE("a lifted line shows on a surface it lies just behind, but not through
     EXPECT(!shows(-5.0f, 0.5f), "what is well behind stays hidden");
 }
 
+// #332
+TEST_CASE("a tape behind a panel is drawn with the faint style, and the body hides it whole")
+{
+    if (!renderer()) SKIP("No Vulkan on this machine: " << whyNoVulkan());
+    const Colour yellow{1.0f, 1.0f, 0.0f}, grey{0.5f, 0.5f, 0.5f};
+    // The strongest yellow (its red over its blue) across the middle of the picture: 1 for the line whole, 0 for none of it.
+    const auto shows = [&](std::optional<PanelId> panel, float depth, float behind, float alpha = 1.0f) {
+        Scene scene;
+        Surface sheet = square(60.0f, 0.0f, {grey.red, grey.green, grey.blue, alpha});
+        sheet.lit = false;
+        sheet.panel = panel;
+        scene.surfaces.push_back(sheet);
+        scene.lines.push_back({.points = {{-20.0f, 100.0f, depth}, {20.0f, 100.0f, depth}}, .colour = yellow, .behind = behind});
+        const auto picture = draw(scene, 160, 120);
+        REQUIRE(picture);
+        float most = 0.0f;
+        for (int y = 56; y <= 64; ++y) most = std::max(most, picture->at(86, y).red - picture->at(86, y).blue);
+        return most;
+    };
+    const PanelId panel{1};
+    EXPECT_NEAR(std::round(shows(panel, -5.0f, 0.4f) * 50.0f) / 50.0f, 0.4f, "behind a panel, as much of it as it says");
+    EXPECT(shows(panel, -5.0f, 0.0f) < 0.02f, "none, unless it says so");
+    EXPECT(shows(panel, 5.0f, 0.4f) > 0.98f, "in front of the panel it is whole");
+    EXPECT(shows(std::nullopt, -5.0f, 0.4f) < 0.02f, "the body hides it whole");
+    EXPECT(shows(std::nullopt, 5.0f, 0.4f) > 0.98f, "and shows it whole in front");
+}
+
 TEST_CASE("a wider line covers more of the picture, where the card draws wider lines")
 {
     if (!renderer()) SKIP("No Vulkan on this machine: " << whyNoVulkan());

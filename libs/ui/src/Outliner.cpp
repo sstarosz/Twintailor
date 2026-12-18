@@ -23,6 +23,7 @@ constexpr int panelRole = Qt::UserRole + 1;
 constexpr int baseOnlyRole = Qt::UserRole + 2;  // a panel kept as a base for instances, not cut from cloth
 constexpr int seamRole = Qt::UserRole + 3;
 constexpr int offRole = Qt::UserRole + 4;  // a seam that is switched off
+constexpr int measurementRole = Qt::UserRole + 6;
 constexpr int failedRole = Qt::UserRole + 5;  // a panel with a problem in one of its steps
 
 // What a panel is, for its icon: an instance follows another; a mirror makes two halves.
@@ -61,6 +62,9 @@ Outliner::Outliner(QWidget* parent) : QTreeWidget(parent) {
     seams_ = new QTreeWidgetItem(this, {"Seams"});
     seams_->setIcon(0, icon(Icon::Sew, theme::seam));
     seams_->setForeground(0, theme::seam);
+    measurements_ = new QTreeWidgetItem(this, {"Measurements"});
+    measurements_->setIcon(0, icon(Icon::Measure, theme::quiet));
+    measurements_->setToolTip(0, "The lengths measured on the body. Their names and numbers are under Parameters.");
     panels_->setExpanded(true);
     connect(this, &QTreeWidget::currentItemChanged, this, [this](QTreeWidgetItem* item) {
         if (showing_) return;
@@ -109,6 +113,14 @@ Outliner::Outliner(QWidget* parent) : QTreeWidget(parent) {
             menu.exec(viewport()->mapToGlobal(where));
             return;
         }
+        if (const std::optional<MeasurementId> measurement = measurementOf(item)) {
+            QMenu menu(this);
+            QAction* shown = menu.addAction("Shown in 3D", [this, measurement](bool on) { emit measurementShownChanged(*measurement, on); });
+            shown->setCheckable(true);
+            shown->setChecked(!std::ranges::contains(hiddenMeasurements_, *measurement));
+            menu.exec(viewport()->mapToGlobal(where));
+            return;
+        }
         const std::optional<PanelId> panel = panelOf(item);
         if (!panel) return;
         QMenu menu(this);
@@ -142,6 +154,11 @@ std::optional<SeamId> Outliner::seamOf(const QTreeWidgetItem* item) {
     return SeamId{item->data(0, seamRole).toUInt()};
 }
 
+std::optional<MeasurementId> Outliner::measurementOf(const QTreeWidgetItem* item) {
+    if (!item || !item->data(0, measurementRole).isValid()) return std::nullopt;
+    return MeasurementId{item->data(0, measurementRole).toUInt()};
+}
+
 void Outliner::keyPressEvent(QKeyEvent* event) {
     if (event->key() == Qt::Key_Delete && state() != EditingState) {
         if (const std::optional<PanelId> panel = panelOf(currentItem())) {
@@ -173,6 +190,14 @@ bool Outliner::pressButton(const QMouseEvent* event) {
         }
         if (const std::optional<SeamId> seam = seamOf(item)) {
             emit seamShownChanged(*seam, std::ranges::contains(hiddenSeams_, *seam));
+            return true;
+        }
+        if (item == measurements_ && measurements_->childCount() > 0) {
+            toggleAllMeasurements();
+            return true;
+        }
+        if (const std::optional<MeasurementId> measurement = measurementOf(item)) {
+            emit measurementShownChanged(*measurement, std::ranges::contains(hiddenMeasurements_, *measurement));
             return true;
         }
     }
@@ -276,6 +301,41 @@ void Outliner::showSeamStates(const std::vector<SeamId>& hidden) {
     showSeamRows();
 }
 
+void Outliner::toggleAllMeasurements() {
+    // Read first: what is reported changes the rows.
+    std::vector<MeasurementId> measurements;
+    for (int i = 0; i < measurements_->childCount(); ++i)
+        if (const std::optional<MeasurementId> measurement = measurementOf(measurements_->child(i))) measurements.push_back(*measurement);
+    const std::vector<MeasurementId> hidden = hiddenMeasurements_;
+    const bool show = std::ranges::all_of(measurements, [&](MeasurementId measurement) { return std::ranges::contains(hidden, measurement); });
+    for (const MeasurementId measurement : measurements)
+        if (std::ranges::contains(hidden, measurement) == show) emit measurementShownChanged(measurement, show);
+}
+
+void Outliner::showMeasurementRows() {
+    bool any = false;
+    for (int i = 0; i < measurements_->childCount(); ++i) {
+        QTreeWidgetItem* item = measurements_->child(i);
+        const std::optional<MeasurementId> measurement = measurementOf(item);
+        if (!measurement) continue;
+        const bool shown = !std::ranges::contains(hiddenMeasurements_, *measurement);
+        any = any || shown;
+        item->setIcon(eyeColumn, switchIcon(shown, Icon::Eye, Icon::EyeShut));
+        item->setToolTip(eyeColumn, shown ? "Its tape is shown on the body in 3D. Click to hide it; formulas use it as before." : "Hidden in 3D. Click to show it.");
+        item->setForeground(0, shown ? theme::text : theme::switchedOff);
+    }
+    const bool none = measurements_->childCount() == 0;
+    measurements_->setIcon(eyeColumn, none ? QIcon() : switchIcon(any, Icon::Eye, Icon::EyeShut));
+    measurements_->setToolTip(eyeColumn, none ? QString() : any ? "Click to hide the tape of every measurement in 3D." : "Every measurement is hidden in 3D. Click to show them.");
+}
+
+void Outliner::showMeasurementStates(const std::vector<MeasurementId>& hidden) {
+    if (hidden == hiddenMeasurements_) return;
+    hiddenMeasurements_ = hidden;
+    const QSignalBlocker quiet(this);
+    showMeasurementRows();
+}
+
 void Outliner::setBaseOnly(PanelId panel, bool on) { emit baseOnlyChanged(panel, on); }
 
 void Outliner::rename(PanelId panel, const QString& name) {
@@ -342,6 +402,7 @@ void Outliner::show(const Document& doc, const Result& shapes, std::optional<Pan
         signature += "|s" + std::to_string(id.value) + edgesOf(sewn.a) + edgesOf(sewn.b) + panelsOf(sewn.a) + panelsOf(sewn.b);
         if (!sewn.on) signature += "o";
     }
+    for (const MeasurementId id : doc.measurements()) signature += "|m" + std::to_string(id.value) + doc.get(id).name;
     // Rows the user has been typing in, or has selected, are not as the document has them.
     // Of several seams, the one chosen last is the current row.
     const std::optional<SeamId> current = chosen.empty() ? std::nullopt : std::optional(chosen.back());
@@ -356,6 +417,7 @@ void Outliner::show(const Document& doc, const Result& shapes, std::optional<Pan
     showing_ = true;
     qDeleteAll(panels_->takeChildren());
     qDeleteAll(seams_->takeChildren());
+    qDeleteAll(measurements_->takeChildren());
     for (const PanelId panel : doc.panels()) {
         QColor colour;
         const Icon picture = iconOf(doc, panel, colour);
@@ -387,6 +449,13 @@ void Outliner::show(const Document& doc, const Result& shapes, std::optional<Pan
     seams_->setText(1, QString::number(doc.seams().size()));
     seams_->setForeground(1, theme::quiet);
     showSeamRows();
+    for (const MeasurementId id : doc.measurements()) {
+        auto* item = new QTreeWidgetItem(measurements_, {QString::fromStdString(doc.get(id).name)});
+        item->setData(0, measurementRole, id.value);
+    }
+    measurements_->setText(1, QString::number(doc.measurements().size()));
+    measurements_->setForeground(1, theme::quiet);
+    showMeasurementRows();
     if (!selected && !current) setCurrentItem(setting ? rowOf(*setting) : nullptr);
     showing_ = false;
 }

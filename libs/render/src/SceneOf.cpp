@@ -43,6 +43,7 @@ constexpr float seamWidth = 2.0F, selectedSeamWidth = 4.0F;      // a seam's edg
 constexpr Colour tapeColour{0.16F, 0.86F, 0.72F};
 constexpr Colour tapeTextColour{1.0F, 1.0F, 1.0F};
 constexpr float tapeWidth = 3.5F, litTapeWidth = 5.5F;
+constexpr float tapeUnderCloth = 0.35F;  // how much of a tape shows through the cloth over it
 constexpr Colour hipLineColour{0.22F, 0.77F, 0.73F};  // the table's teal of a line a formula drives
 constexpr float hipLineWidth = 2.5F;
 constexpr Colour drawnLineColour{0.36F, 0.38F, 0.43F};  // the table's grey of a line drawn in a panel, deeper: it is seen against pale cloth
@@ -323,7 +324,7 @@ void addClothSpot(Scene& scene, const session::Session& session, const session::
 
 // The lines of a tape: its loop, or its path.
 void addTape(Scene& scene, const BodyShape::Laid& laid, Colour colour, float width) {
-    Lines lines{.points = {}, .colour = colour, .width = width, .lift = seamLift};
+    Lines lines{.points = {}, .colour = colour, .width = width, .lift = seamLift, .behind = tapeUnderCloth};
     const std::size_t pieces = laid.closed ? laid.round.size() : laid.round.size() - std::min<std::size_t>(laid.round.size(), 1);
     for (std::size_t i = 0; i < pieces; ++i) lines.points.insert(lines.points.end(), {laid.round[i], laid.round[(i + 1) % laid.round.size()]});
     if (!lines.points.empty()) scene.lines.push_back(std::move(lines));
@@ -371,7 +372,7 @@ Label labelOf(const BodyShape& body, const BodyShape::Laid& laid, double length,
     return label;
 }
 
-// A line round the body for every measurement asked for that is placed on it, with its length
+// A line round the body for every measurement asked for and not hidden that is placed on it, with its length
 // written beside it and a dot on each spot of one along the skin; and the spots clicked so far
 // for a tape along the skin.
 void addTapes(Scene& scene, const session::Session& session, const SceneOptions& options, BodyShape& body) {
@@ -379,7 +380,7 @@ void addTapes(Scene& scene, const session::Session& session, const SceneOptions&
     for (const MeasurementId id : doc.measurements()) {
         const Measurement& measured = doc.get(id);
         const bool lit = options.litMeasurement == id;
-        if (!measured.placed() || (!options.measures && !lit)) continue;
+        if (!measured.placed() || !(lit || (options.measures && session.measurementShown(id)))) continue;
         const BodyShape::Laid& laid = laidOn(body, measured.spots, measured.lie);
         const Colour colour = lit ? selectedColour : tapeColour;
         addTape(scene, laid, colour, (lit ? litTapeWidth : tapeWidth) * static_cast<float>(options.pixel));
