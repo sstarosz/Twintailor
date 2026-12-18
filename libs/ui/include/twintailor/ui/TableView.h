@@ -69,6 +69,7 @@ class QPainter;
 #include <optional>
 #include <span>
 #include <string>
+#include <variant>
 #include <vector>
 
 #include "twintailor/core/Document.h"
@@ -192,6 +193,11 @@ public:
     std::vector<std::vector<Vec2>> pointedSeamEdges() const;
     // Where the pointer was last on the table, in the table's pixels.
     QPointF pointer() const { return pointer_; }
+    // Where an edge's middle, a corner or a line's middle is on the table, in the table's pixels: where a
+    // refusal about it is said. None when it is not drawn.
+    std::optional<QPointF> placeOf(const std::variant<PanelEdge, session::PanelCorner, PanelLine>& about) const;
+    // What is written in red under a panel: the problems of its layers.
+    std::vector<QString> problemsUnder(PanelId panel) const;
     // Where the ring is that shows which corner or handle a press would take hold of.
     std::optional<QPointF> ringed() const { return offered_; }
     // The edge a click would take in the edge mode; or the line inside a panel, a pleat's fold too, where no edge is near.
@@ -366,6 +372,7 @@ private:
         };
         std::vector<DrawnDart> darts;
         bool active = true;  // deactivated: it takes no part in the cloth, and is drawn faded
+        std::vector<QString> problems;  // what is wrong with its layers, each with its layer's name, written under it
         friend bool operator==(const Drawn&, const Drawn&) = default;
     };
 

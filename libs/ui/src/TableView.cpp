@@ -19,12 +19,15 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <concepts>
 #include <optional>
+#include <type_traits>
 #include <utility>
 #include <vector>
 
 #include "twintailor/core/Drawing.h"
 #include "twintailor/core/Evaluate.h"
+#include "twintailor/core/Fields.h"
 #include "twintailor/core/Find.h"
 #include "twintailor/core/Text.h"
 #include "twintailor/session/Drafting.h"
@@ -318,6 +321,9 @@ void TableView::show(const Document& doc, const Result& shapes, std::optional<Pa
             if (d.pattern.contains(tail) && d.pattern.contains(foot)) d.darts.back().tail = d.pattern.position(tail), d.darts.back().foot = d.pattern.position(foot);
         }
         d.lengths = session::lengthsOf(doc, shapes, result.panel);
+        for (const Error& error : shapes.errors)
+            if (const OpId* layer = std::get_if<OpId>(&error.where); layer && doc.contains(*layer) && doc.panelOf(*layer) == result.panel)
+                d.problems.push_back(QString::fromStdString(layerName(*layer, doc) + ": " + error.message));
         drawn_.push_back(std::move(d));
     }
     seams_ = session::tableSeams(doc, shapes);
@@ -2410,6 +2416,31 @@ void TableView::paintShapeMeasure(QPainter& p) const {
     p.drawText(box, Qt::AlignCenter, label);
 }
 
+std::vector<QString> TableView::problemsUnder(PanelId panel) const {
+    const Drawn* d = drawnOf(panel);
+    return d ? d->problems : std::vector<QString>{};
+}
+
+std::optional<QPointF> TableView::placeOf(const std::variant<PanelEdge, session::PanelCorner, PanelLine>& about) const {
+    return std::visit(
+        [&](const auto& place) -> std::optional<QPointF> {
+            const Drawn* d = drawnOf(place.panel);
+            if (!d) return std::nullopt;
+            using Place = std::decay_t<decltype(place)>;
+            if constexpr (std::same_as<Place, PanelEdge>) {
+                if (!d->pattern.contains(place.edge)) return std::nullopt;
+                return toScreen(midpoint(d->pattern, d->pattern.edge(place.edge)));
+            } else if constexpr (std::same_as<Place, session::PanelCorner>) {
+                if (!d->pattern.contains(place.corner)) return std::nullopt;
+                return toScreen(d->pattern.position(place.corner));
+            } else {
+                if (!d->pattern.contains(place.line)) return std::nullopt;
+                return toScreen(pointOnLine(d->pattern.line(place.line), 0.5));
+            }
+        },
+        about);
+}
+
 void TableView::placeShapeCard() {
     if (!shapeCard_->what() || !shapeCard_->isVisible() || !shapeCardPlace_) return;
     placeBeside(*shapeCard_, toScreen(shapeCardPlace_->by), shapeCardPlace_->outward, shapeCardPlace_->clearOf);
@@ -2893,6 +2924,16 @@ void TableView::paintEvent(QPaintEvent*) {
                                QString::fromStdString("No mesh: " + mesh->problem));
                 }
         }
+        // What is wrong with its layers, in red under the panel, where it is looked at.
+        if (!d.problems.empty())
+            if (const std::optional<Bounds> b = bounds(d.pattern)) {
+                const QPointF under = toScreen({b->min.x, b->min.y});
+                const double wide = std::max(220.0, (b->max.x - b->min.x) * scale_);
+                p.setPen(theme::error);
+                QString said;
+                for (const QString& problem : d.problems) said += (said.isEmpty() ? "⚠ " : "\n⚠ ") + problem;
+                p.drawText(QRectF(under.x(), under.y() + 22.0, wide, 400.0), Qt::AlignLeft | Qt::AlignTop | Qt::TextWordWrap, said);
+            }
         // The creases' angles are written after all the lines, so that no line runs over a label.
         std::vector<std::pair<QPointF, QString>> angles;
         for (const InternalLine& internal : d.pattern.lines) {

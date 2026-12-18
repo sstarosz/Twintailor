@@ -2,9 +2,12 @@
 
 #include <algorithm>
 #include <cmath>
+#include <concepts>
 #include <expected>
 #include <format>
+#include <optional>
 #include <string>
+#include <type_traits>
 #include <utility>
 #include <variant>
 #include <vector>
@@ -58,8 +61,29 @@ std::vector<PanelId> selectedInOrder(const Document& doc, const Drafting::Select
 
 } // namespace
 
+namespace {
+
+// The edge, corner or line a gesture names, if it names one: what a refusal of it is about.
+std::optional<std::variant<PanelEdge, PanelCorner, PanelLine>> placeNamed(const Gesture& gesture) {
+    return std::visit(
+        [](const auto& g) -> std::optional<std::variant<PanelEdge, PanelCorner, PanelLine>> {
+            if constexpr (requires { requires std::same_as<std::remove_cvref_t<decltype(g.panel)>, PanelId>; }) {
+                if constexpr (requires { requires std::same_as<std::remove_cvref_t<decltype(g.edge)>, EdgeRef>; }) return PanelEdge{g.panel, g.edge};
+                else if constexpr (requires { requires std::same_as<std::remove_cvref_t<decltype(g.corner)>, CornerRef>; }) return PanelCorner{g.panel, g.corner};
+                else if constexpr (requires { requires std::same_as<std::remove_cvref_t<decltype(g.line)>, LineRef>; }) return PanelLine{g.panel, g.line};
+                else if constexpr (requires { requires std::same_as<std::remove_cvref_t<decltype(g.at)>, OutlinePoint>; }) return PanelEdge{g.panel, g.at.edge};
+                else return std::nullopt;
+            } else {
+                return std::nullopt;
+            }
+        },
+        gesture);
+}
+
+} // namespace
+
 Outcome Drafting::handle(Session& session, const Gesture& gesture) {
-    const Outcome outcome = std::visit(
+    Outcome outcome = std::visit(
         [&](const auto& g) {
             if constexpr (requires { g.phase; }) {
                 // Each drag is an edit of its own, from its beginning to its end.
@@ -76,6 +100,7 @@ Outcome Drafting::handle(Session& session, const Gesture& gesture) {
         },
         gesture);
     if (selection.panel) selection.seams.clear(), selection.edges.clear(), selection.lines.clear();  // whatever selected a panel lets go of them
+    if (outcome.refused && !outcome.refusedAt) outcome.refusedAt = placeNamed(gesture);
     return outcome;
 }
 

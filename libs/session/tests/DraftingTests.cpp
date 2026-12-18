@@ -1000,6 +1000,12 @@ TEST_CASE("two edges are sewn once; a locked corner says why, and a length that 
     const Outcome locked = drafting.handle(session, MoveCorner{front, frontRect.bottomRight(), {}, DragPhase::Begin});
     EXPECT((count<AdjustPoint>(session.document(), front) == 0 && locked.notice.find("width") != std::string::npos), "a corner a formula places is locked, and says which parameter");
     EXPECT(locked.refused, "a refusal, which the window shows where the corner is (#347)");
+    EXPECT((locked.refusedAt && std::get<PanelCorner>(*locked.refusedAt) == PanelCorner{front, frontRect.bottomRight()}), "it says which corner it is about");
+    drafting.handle(session, BendEdge{front, frontRect.top()});
+    const Outcome bent = drafting.handle(session, MirrorAcross{front, frontRect.top()});
+    EXPECT((bent.refused && bent.refusedAt && std::get<PanelEdge>(*bent.refusedAt) == PanelEdge{front, frontRect.top()}),
+           "a mirror across a curved edge is refused, and it says which edge it is about");
+    session.undo();
 
     const Outcome typed = drafting.handle(session, EditLength{back, backRect.bottom()});
     EXPECT((typed.typeLength && typed.typeLength->operation == OpId(backRect)), "a rectangle's width is a setting to type");
