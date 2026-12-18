@@ -497,7 +497,8 @@ private:
     bool lengthsShown_ = true;
     bool allSeamsShown_ = false;
     mutable std::vector<std::pair<SeamId, QString>> longerSides_;
-    void paintLongerSides(QPainter& p, const std::vector<bool>& full) const;  // `full`: whether each seam is drawn in full
+    void paintLongerSides(QPainter& p, const std::vector<bool>& full) const;
+    session::Links linksDrawn() const { return allSeamsShown_ ? session::Links::Drawn : session::Links::NotDrawn; }  // `full`: whether each seam is drawn in full
     bool drawnInFull(const session::TableSeam& seam, std::span<const session::TableSeam* const> pointed) const;
     // The table's floor: the background and the grid. Drawn once and painted
     // again as long as the view does not move. Its hundreds of lines cost more

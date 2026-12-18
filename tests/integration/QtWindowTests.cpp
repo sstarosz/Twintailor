@@ -7328,7 +7328,7 @@ TEST_CASE("in the seam mode a click on a sewn edge chooses the seam, lit in both
 
     const std::pair<Vec2, Vec2> link = w.table()->seamLinks().front();
     click(w.table(), w.table()->toScreen((link.first + link.second) * 0.5));
-    EXPECT(w.window.selectedSeams() == std::vector<SeamId>{w.first}, "its dotted link chooses it too");
+    EXPECT(w.window.selectedSeams().empty(), "its dotted link is not drawn while the seam is not looked at, and a click there chooses nothing");
 
     w.window.shelf()->action(session::SelectionMode::Panel)->trigger();
     click(w.table(), w.at(65, 20));
@@ -7468,6 +7468,11 @@ TEST_CASE("with one panel selected the seams of the others are faint; the pointe
     send(w.table(), QEvent::MouseMove, w.onSecond(), Qt::NoButton, Qt::NoButton, {});
     EXPECT(w.table()->drawnInFull(w.second), "the pointer on the faint seam draws it in full");
     EXPECT((w.table()->drawsLinksOf(w.second) && !w.table()->drawsLinksOf(w.first)), "with its lines from one side to the other, and only its own");
+    // Where a line from one side to the other would be, it is not drawn: the pointer there takes no seam.
+    const auto [from, to] = w.table()->seamLinks().front();
+    send(w.table(), QEvent::MouseMove, w.table()->toScreen((from + to) * 0.5 + Vec2{0, 12}), Qt::NoButton, Qt::NoButton, {});
+    send(w.table(), QEvent::MouseMove, w.table()->toScreen((from + to) * 0.5), Qt::NoButton, Qt::NoButton, {});
+    EXPECT((!w.table()->drawsLinksOf(w.first) && !w.table()->drawsLinksOf(w.second)), "and draws no line across the table");
     send(w.table(), QEvent::MouseMove, w.at(65, 20), Qt::NoButton, Qt::NoButton, {});
     EXPECT(!w.table()->drawnInFull(w.second), "and faint again once it leaves");
     w.seamMode();
@@ -7479,6 +7484,18 @@ TEST_CASE("with one panel selected the seams of the others are faint; the pointe
     all->trigger();
     EXPECT(w.table()->drawnInFull(w.second), "View > Every seam in full draws all");
     all->trigger();
+}
+
+// #335
+// #335
+TEST_CASE("a panel is filled solid: the grid does not show through it", "[qt]")
+{
+    SewnRow w;
+    w.window.select(std::nullopt);
+    const QImage table = w.table()->grab().toImage();
+    const QPoint onGrid = w.table()->toScreen({10, 20}).toPoint(), offGrid = w.table()->toScreen({10, 20}).toPoint() + QPoint(4, 0);
+    std::printf("      on a grid line %s, beside it %s\n", table.pixelColor(onGrid).name().toStdString().c_str(), table.pixelColor(offGrid).name().toStdString().c_str());
+    EXPECT((table.pixelColor(onGrid) == table.pixelColor(offGrid)), "inside the left panel, a grid line's place is the panel's colour");
 }
 
 // #335

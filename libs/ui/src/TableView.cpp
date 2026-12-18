@@ -1007,7 +1007,7 @@ void TableView::mouseMoveEvent(QMouseEvent* event) {
         const std::optional<QPointF> wasOffered = offered_;
         const std::optional<SeamHandle> handle = seamHandleAt(event->position());
         offered_ = handle ? std::optional<QPointF>(handle->at) : std::nullopt;
-        hovered_ = handle ? std::nullopt : session::seamAt(seams_, toTable(event->position()), reach / scale_);
+        hovered_ = handle ? std::nullopt : session::seamAt(seams_, toTable(event->position()), reach / scale_, linksDrawn());
         if (handle && handle->kind != SeamHandle::Kind::Notch) setCursor(Qt::OpenHandCursor);
         else if (handle || hovered_) setCursor(Qt::PointingHandCursor);
         else unsetCursor();
@@ -1024,7 +1024,7 @@ void TableView::mouseMoveEvent(QMouseEvent* event) {
         if (grab) setCursor(Qt::PointingHandCursor);
         else unsetCursor();
         const std::optional<SeamId> wasNear = seamNear_;
-        seamNear_ = session::seamAt(seams_, toTable(event->position()), reach / scale_);
+        seamNear_ = session::seamAt(seams_, toTable(event->position()), reach / scale_, session::Links::NotDrawn);
         if (was != offered_ || wasHandle != gizmoOffered_ || wasNear != seamNear_) update();
     }
     emit pointerAt(toTable(event->position()));
@@ -1138,7 +1138,7 @@ void TableView::clickOn(Vec2 at, bool adding) {
         else if (const std::optional<PanelLine> line = session::lineAt(lines_, at, reach / scale_)) emit gestured(session::SelectEdges{{}, one, {*line}});
         else if (!adding) emit gestured(session::SelectEdges{{}, session::Pick::Replace});  // a click away from every edge and line
     } else if (pickingSeams()) {
-        if (const std::optional<SeamId> seam = session::seamAt(seams_, at, reach / scale_)) emit gestured(session::SelectSeams{{*seam}, one});
+        if (const std::optional<SeamId> seam = session::seamAt(seams_, at, reach / scale_, linksDrawn())) emit gestured(session::SelectSeams{{*seam}, one});
         else if (!adding) emit gestured(session::SelectSeams{{}, session::Pick::Replace});  // a click away from every seam
     } else if (!adding) {
         emit gestured(session::SelectPanel{std::nullopt});  // a click on the empty table, or away from every corner
@@ -2602,6 +2602,12 @@ QColor fadedIfOff(const QColor& full, bool on) {
     return {faded(full.red(), theme::table.red()), faded(full.green(), theme::table.green()), faded(full.blue(), theme::table.blue())};
 }
 
+// `colour` laid over `under` as if it let `share` of itself through, as one solid colour.
+QColor solidOver(const QColor& under, const QColor& colour, double share) {
+    const auto mixed = [&](int below, int above) { return static_cast<int>(std::lround(below + (above - below) * share)); };
+    return {mixed(under.red(), colour.red()), mixed(under.green(), colour.green()), mixed(under.blue(), colour.blue())};
+}
+
 // A seam is blue; where its two sides are told apart (it is pointed at or selected, or being sewn), its second
 // side is green.
 QColor seamColour(bool sideB, bool twoSides, bool on) { return fadedIfOff(sideB && twoSides ? theme::seamSecond : theme::seam, on); }
@@ -2781,9 +2787,8 @@ void TableView::paintEvent(QPaintEvent*) {
         // A deactivated panel is faded towards the table, as a seam that is off.
         const QColor line = fadedIfOff(isChosen ? theme::selected : d.instance ? theme::instance : theme::text, d.active);
         // A panel a box would take is filled in the colour of what is lit.
-        QColor fill = isTaken ? theme::offered : line;
-        // An instance is filled as strongly as the chosen panel, so that it stands out from the dark table.
-        fill.setAlpha(isTaken ? 75 : !d.active ? 10 : isChosen || d.instance ? 40 : 22);
+        // Solid, over the grid: an instance as strongly as the chosen panel, so that it stands out from the dark table.
+        const QColor fill = solidOver(theme::table, isTaken ? theme::offered : line, isTaken ? 0.3 : !d.active ? 0.05 : isChosen || d.instance ? 0.2 : 0.13);
         // The fill without smoothing, and the outline over its edge with it:
         // smoothing a fill of millions of pixels takes tens of milliseconds
         // when the panel fills a 4K table.
