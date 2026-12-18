@@ -91,10 +91,8 @@ void ParametersPanel::showMeasurements(const Document& doc) {
             made.row = new PointedRow([this, id](bool on) { emit measurementPointed(on ? std::optional(id) : std::nullopt); }, this);
             auto* across = new QHBoxLayout(made.row);
             across->setContentsMargins(0, 0, 0, 0);
-            across->setSpacing(2);
             made.name = new NameField(made.row);
             made.name->setObjectName("measurementName");
-            made.name->setMinimumWidth(made.name->fontMetrics().horizontalAdvance("ankle") + 16);  // a short name fits beside all the rest, with the dock as wide as it starts
             made.name->setFrame(false);
             connect(made.name, &QLineEdit::editingFinished, this, [this, id, name = made.name] {
                 if (name->isModified()) emit measurementRenamed(id, name->text().trimmed());
@@ -119,16 +117,13 @@ void ParametersPanel::showMeasurements(const Document& doc) {
             made.place->setAutoRaise(true);  // flat until pointed at, as the buttons beside it
             made.place->setToolTip("The avatar has another shape: click, then click the body where this is measured");
             connect(made.place, &QToolButton::clicked, this, [this, id] { emit placeRequested(id); });
-            made.eye = smallButton(Icon::Eye, theme::text, {}, made.row);
-            connect(made.eye, &QToolButton::clicked, this, [this, id] { emit measurementShownChanged(id, std::ranges::contains(hiddenMeasurements_, id)); });
             made.bin = smallButton(Icon::Delete, theme::quiet, "Remove this measurement", made.row);
             connect(made.bin, &QToolButton::clicked, this, [this, id] { emit measurementRemoved(id); });
             across->addWidget(made.name, 1);
-            for (QWidget* widget : std::initializer_list<QWidget*>{made.length, made.ease, made.lie, made.place, made.eye, made.bin}) across->addWidget(widget);
+            for (QWidget* widget : std::initializer_list<QWidget*>{made.length, made.ease, made.lie, made.place, made.bin}) across->addWidget(widget);
             measured_->addWidget(made.row);
             measures_.push_back(made);
         }
-        showEyes();
     }
     measuredTitle_->setVisible(!measures_.empty());
     for (const MeasureRow& row : measures_) {
@@ -145,21 +140,6 @@ void ParametersPanel::showMeasurements(const Document& doc) {
         row.lie->setVisible(measured.placed() && !along);  // a tape along the skin has no other way to lie
         row.place->setVisible(!measured.placed());
     }
-}
-
-void ParametersPanel::showEyes() {
-    for (const MeasureRow& row : measures_) {
-        const bool shown = !std::ranges::contains(hiddenMeasurements_, row.measurement);
-        row.eye->setIcon(shown ? icon(Icon::Eye, theme::text) : icon(Icon::EyeShut, theme::switchedOff));
-        row.eye->setToolTip(shown ? "Its tape is drawn on the body in 3D. Click to hide it; formulas use its length as before."
-                                  : "Hidden in 3D, except while the pointer is on this row. Click to show it.");
-    }
-}
-
-void ParametersPanel::showMeasurementStates(const std::vector<MeasurementId>& hidden) {
-    if (hidden == hiddenMeasurements_) return;
-    hiddenMeasurements_ = hidden;
-    showEyes();
 }
 
 QLineEdit* ParametersPanel::nameField(MeasurementId measurement) const {
@@ -185,11 +165,6 @@ QComboBox* ParametersPanel::lieChoice(MeasurementId measurement) const {
 QToolButton* ParametersPanel::placeButton(MeasurementId measurement) const {
     const MeasureRow* row = findBy(measures_, measurement, &MeasureRow::measurement);
     return row ? row->place : nullptr;
-}
-
-QToolButton* ParametersPanel::eyeButton(MeasurementId measurement) const {
-    const MeasureRow* row = findBy(measures_, measurement, &MeasureRow::measurement);
-    return row ? row->eye : nullptr;
 }
 
 QToolButton* ParametersPanel::removeButton(MeasurementId measurement) const {

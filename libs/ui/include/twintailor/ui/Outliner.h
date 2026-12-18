@@ -1,6 +1,6 @@
 #pragma once
 // The scene as a tree, as Maya's Outliner: the simulation, the body, the fabric,
-// the panels, the seams. Choosing the simulation's or the fabric's row is
+// the panels, the seams, the measurements. Choosing the simulation's or the fabric's row is
 // reported: the Attribute Editor then shows its settings.
 // A panel's icon says what it is: mirrored (pink), an instance (violet).
 // The body's row has two buttons, also in its menu: an eye, to hide the body
@@ -16,7 +16,8 @@
 // A panel's row has two buttons, also in its menu: an eye, to hide it in 3D,
 // and one to deactivate it (take it out of the simulation). A base only panel
 // has neither. A seam's row has an eye that hides its lines in 3D, and the eye
-// on "Seams" does so for all of them. A click on a button leaves the selection
+// on "Seams" does so for all of them. A measurement's row and "Measurements"
+// have the same eyes, for the tapes on the body. A click on a button leaves the selection
 // as it was.
 //
 //   outliner->show(doc, shapes, selected, others, {.name = "avatarV1.obj"});
@@ -62,6 +63,7 @@ public:
     // Which panels are hidden in 3D and which are deactivated: their rows say so.
     void showPanelStates(const std::vector<PanelId>& hidden, const std::vector<PanelId>& inactive);
     void showSeamStates(const std::vector<SeamId>& hidden);  // which seams have no lines in 3D
+    void showMeasurementStates(const std::vector<MeasurementId>& hidden);  // which measurements have no tape in 3D
     // The columns of the buttons: the eye (the body's and the panels') and activation,
     // which on the body's row is where it is made see-through.
     static constexpr int eyeColumn = 2, activeColumn = 3, seeThroughColumn = activeColumn;
@@ -99,6 +101,7 @@ signals:
     void panelShownChanged(twintailor::PanelId panel, bool shown);
     void panelActiveChanged(twintailor::PanelId panel, bool active);
     void seamShownChanged(twintailor::SeamId seam, bool shown);
+    void measurementShownChanged(twintailor::MeasurementId measurement, bool shown);
 
 protected:
     void keyPressEvent(QKeyEvent* event) override;
@@ -110,6 +113,7 @@ protected:
 private:
     static std::optional<PanelId> panelOf(const QTreeWidgetItem* item);
     static std::optional<SeamId> seamOf(const QTreeWidgetItem* item);
+    static std::optional<MeasurementId> measurementOf(const QTreeWidgetItem* item);
     // A press on one of a row's buttons: does what it says. False: not on one.
     bool pressButton(const QMouseEvent* event);
     // A press with Ctrl or Shift on a panel's row: reports the panels picked. False: not one.
@@ -119,9 +123,12 @@ private:
     void showSeamRows();                    // the seams' eyes, and the one on "Seams"
     // The eye on "Seams": hides every seam, or shows them all when all are hidden.
     void toggleAllSeams();
+    void showMeasurementRows();    // the measurements' eyes, and the one on "Measurements"
+    void toggleAllMeasurements();  // the eye on "Measurements", as the one on "Seams"
 
     std::vector<PanelId> hidden_, inactive_;
     std::vector<SeamId> hiddenSeams_;
+    std::vector<MeasurementId> hiddenMeasurements_;
     bool onButton_ = false;  // the button held went down on a row's button, or picked panels: the tree hears nothing of it
 
     Body bodyNow_{.shown = false, .ready = false};  // unlike any body, so that the first one is shown
@@ -130,6 +137,7 @@ private:
     QTreeWidgetItem* body_;
     QTreeWidgetItem* panels_;
     QTreeWidgetItem* seams_;
+    QTreeWidgetItem* measurements_;
     bool showing_ = false;  // set while the tree is filled, so that it reports nothing
     std::string shown_;     // what the rows were made from: they are made again only when it changes
 };

@@ -44,8 +44,6 @@ class ParametersPanel : public QWidget {
 public:
     explicit ParametersPanel(QWidget* parent = nullptr);
     void show(const Document& doc, const Result& shapes);
-    // Which measurements are hidden in 3D, as the eye in their rows says.
-    void showMeasurementStates(const std::vector<MeasurementId>& hidden);
     ValueField* field(Param parameter) const;  // for tests and for refusals
     QLineEdit* nameField(Param parameter) const;
     QString problemShown(Param parameter) const;  // empty if none
@@ -56,7 +54,6 @@ public:
     QComboBox* lieChoice(MeasurementId measurement) const;
     QLineEdit* easeField(MeasurementId measurement) const;
     QToolButton* placeButton(MeasurementId measurement) const;
-    QToolButton* eyeButton(MeasurementId measurement) const;
     QToolButton* removeButton(MeasurementId measurement) const;
 
 signals:
@@ -73,13 +70,11 @@ signals:
     void measurementEased(twintailor::MeasurementId measurement, QString text);
     void placeRequested(twintailor::MeasurementId measurement);
     void measurementRemoved(twintailor::MeasurementId measurement);
-    void measurementShownChanged(twintailor::MeasurementId measurement, bool shown);
     // The measurement whose row the pointer is on; none: on no row.
     void measurementPointed(std::optional<twintailor::MeasurementId> measurement);
 
 private:
     void showMeasurements(const Document& doc);
-    void showEyes();
     QGridLayout* grid_;
     QVBoxLayout* measured_;
     QLabel* measuredTitle_ = nullptr;
@@ -91,11 +86,9 @@ private:
         NameField* ease = nullptr;
         QComboBox* lie = nullptr;
         QToolButton* place = nullptr;
-        QToolButton* eye = nullptr;
         QToolButton* bin = nullptr;
     };
     std::vector<MeasureRow> measures_;
-    std::vector<MeasurementId> hiddenMeasurements_;
     struct Row {
         Param parameter;
         NameField* name = nullptr;

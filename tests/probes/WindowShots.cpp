@@ -39,7 +39,7 @@
 #include "twintailor/ui/DartCard.h"
 #include "twintailor/ui/LengthCard.h"
 #include "twintailor/ui/MainWindow.h"
-#include "twintailor/ui/ParametersPanel.h"
+#include "twintailor/ui/Outliner.h"
 #include "twintailor/ui/PleatsCard.h"
 #include "twintailor/ui/PointCard.h"
 #include "twintailor/ui/ShapeCard.h"
@@ -280,8 +280,9 @@ int main(int argc, char** argv) {
         const std::vector<MeasurementId> measurements = window.session().document().measurements();
         if (measurements.empty()) throw std::runtime_error("the sample with the leg's measurements did not open");
         for (int i = 0; i < 400 && !window.session().bodyReady(); ++i) window.tick();
+        window.outliner()->topLevelItem(5)->setExpanded(true);
         shots.save("tapes");
-        window.parameters()->eyeButton(measurements.back())->click();
+        emit window.outliner()->measurementShownChanged(measurements.back(), false);
         shots.save("tapes-one-hidden");
     });
 

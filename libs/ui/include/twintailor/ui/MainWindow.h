@@ -325,7 +325,7 @@ private:
     QAction* exportAction_ = nullptr;
     QAction* seeThroughAction_ = nullptr;
     QAction* floorGridAction_ = nullptr;
-    QAction* measurementsAction_ = nullptr;  // checked: the measurements' tapes and lengths are drawn on the body
+    QAction* measurementsAction_ = nullptr;  // checked while any measurement is shown on the body
     std::optional<Outliner::Setting> settingChosen_;  // its settings are what the Attribute Editor shows
     QAction* markInstancesAction_ = nullptr;  // checked: instances are violet in 3D
     std::uint64_t problemsSaid_ = 0;  // how many times the help line has said that something cannot be
