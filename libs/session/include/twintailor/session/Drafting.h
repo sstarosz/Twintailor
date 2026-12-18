@@ -141,6 +141,8 @@ struct SelectCorners {
     std::vector<PanelCorner> corners;
     Pick how;
 };
+// A shape drawn with the Rectangle, Circle or Ring tool: a new panel, in the typing edit, and its card asks for
+// its numbers (Outcome::setShape). Escape on the card takes the panel back.
 struct DrawRect {
     Vec2 at;  // the bottom-left corner, on the table
     double width{}, height{};
@@ -460,7 +462,18 @@ struct Outcome {
         bool ofPleat = false;   // a fold of a pleat: the pleat sets which way it turns, only the angle's size counts
     };
     std::optional<CreaseField> setCrease{};
+    struct ShapeField {         // DrawRect, DrawCircle, PlaceRing: the panel just drawn, for the window to ask for its numbers
+        OpId layer;             // its starting layer (a Rect, Circle or RingSector), every field of which the card shows
+        PanelId panel;
+    };
+    std::optional<ShapeField> setShape{};
 };
+
+// A circle's size typed as its diameter: the radius the layer keeps is half of it. A number stays a number,
+// a formula is divided by 2.
+Expr radiusFor(const Expr& diameter);
+// The diameter shown for a radius: twice it, a number as a number.
+Expr diameterOf(const Expr& radius);
 
 class Drafting {
 public:

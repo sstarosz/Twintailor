@@ -224,6 +224,9 @@ TableView::TableView(QWidget* parent) : QWidget(parent) {
     creaseCard_ = new CreaseCard(this);
     connect(creaseCard_, &CreaseCard::kept, this, qOverload<>(&TableView::update));
     connect(creaseCard_, &CreaseCard::cancelled, this, qOverload<>(&TableView::update));
+    shapeCard_ = new ShapeCard(this);
+    connect(shapeCard_, &ShapeCard::kept, this, qOverload<>(&TableView::update));
+    connect(shapeCard_, &ShapeCard::cancelled, this, qOverload<>(&TableView::update));
     pointCard_ = new PointCard(this);
     connect(pointCard_, &PointCard::kept, this, qOverload<>(&TableView::update));
     connect(pointCard_, &PointCard::cancelled, this, qOverload<>(&TableView::update));
@@ -413,6 +416,7 @@ void TableView::cancel() {
     cornerCard_->leave();  // and a corner
     dartCard_->leave();    // and a dart as it is
     creaseCard_->leave();  // and a crease
+    shapeCard_->leave();   // and a shape just drawn
     cutting_.reset();      // and nothing is cut
     pasting_ = false;
     drag_.reset();
@@ -780,6 +784,7 @@ void TableView::mousePressEvent(QMouseEvent* event) {
     pleatsCard_->leave();  // the same for pleats being set: they stay as they are
     dartCard_->leave();    // and for a dart
     creaseCard_->leave();  // and for a crease
+    shapeCard_->leave();   // and for a shape just drawn
     if (cutting_) {
         // The click that chooses the piece that stays; off the panel it cuts nothing.
         const Cutting cutting = *cutting_;
@@ -2347,6 +2352,24 @@ void TableView::openCrease(const session::Outcome::CreaseField& what, const Crea
     update();
 }
 
+void TableView::openShape(const session::Outcome::ShapeField& what, const ShapeCard::Shown& shown, bool hangsDown) {
+    shapeCardPlace_ = CardPlace{toTable(pointer_), QPointF(0, 1)};
+    if (const Drawn* d = drawnOf(what.panel)) {
+        if (const std::optional<Bounds> box = bounds(d->pattern)) {
+            shapeCardPlace_->by = hangsDown ? Vec2{(box->min.x + box->max.x) / 2.0, box->max.y} : Vec2{(box->min.x + box->max.x) / 2.0, box->min.y};
+            shapeCardPlace_->outward = hangsDown ? QPointF(0, -1) : QPointF(0, 1);
+            shapeCardPlace_->clearOf.push_back(*box);
+        }
+    }
+    shapeCard_->open(what, shown);
+    placeShapeCard();
+}
+
+void TableView::placeShapeCard() {
+    if (!shapeCard_->what() || !shapeCard_->isVisible() || !shapeCardPlace_) return;
+    placeBeside(*shapeCard_, toScreen(shapeCardPlace_->by), shapeCardPlace_->outward, shapeCardPlace_->clearOf);
+}
+
 void TableView::placeCreaseCard() {
     if (!creaseCard_->what() || !creaseCard_->isVisible() || !creaseCardPlace_) return;
     placeBeside(*creaseCard_, toScreen(creaseCardPlace_->by), creaseCardPlace_->outward, creaseCardPlace_->clearOf);
@@ -3086,6 +3109,7 @@ void TableView::paintEvent(QPaintEvent*) {
     placeCornerCard();
     placeDartCard();
     placeCreaseCard();
+    placeShapeCard();
     emit painted(static_cast<double>(took.nsecsElapsed()) / 1e6);
 }
 

@@ -392,8 +392,21 @@ Outcome Drafting::on(Session& session, const Sew& g) {
 }
 
 void Drafting::draw(Session& session, const AddPanel& command, Outcome& outcome) {
-    const auto made = session.run(command);
-    if (taken(made, outcome)) selection = {made->panel, {}, {}};
+    // In the typing edit: what is set on the shape's card is one undo step with the panel.
+    const auto made = session.run(typingIn(session), command);
+    if (!taken(made, outcome)) return;
+    selection = {made->panel, {}, {}};
+    outcome.setShape = Outcome::ShapeField{made->shape, made->panel};
+}
+
+Expr radiusFor(const Expr& diameter) {
+    if (const std::optional<double> number = asNumber(diameter)) return *number / 2.0;
+    return diameter / 2;
+}
+
+Expr diameterOf(const Expr& radius) {
+    if (const std::optional<double> number = asNumber(radius)) return *number * 2.0;
+    return radius * 2;
 }
 
 Outcome Drafting::on(Session& session, const DrawRect& g) {

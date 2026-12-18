@@ -83,7 +83,7 @@ QString inFolder(const QString& folder, const QString& name) { return folder.isE
 // decide themselves when they are left.
 bool onTheTable(const TableView& table, const QWidget* typing) {
     return typing && (typing == table.lengthEditor() || table.pleatsCard()->isAncestorOf(typing) || table.pointCard()->isAncestorOf(typing) || table.cornerCard()->isAncestorOf(typing) ||
-                      table.dartCard()->isAncestorOf(typing) || table.creaseCard()->isAncestorOf(typing));
+                      table.dartCard()->isAncestorOf(typing) || table.creaseCard()->isAncestorOf(typing) || table.shapeCard()->isAncestorOf(typing));
 }
 
 // The pointer that says "wait", for as long as this is there.
@@ -118,6 +118,23 @@ PointCard::Shown shownPoint(const Document& doc, OpRef<AddPoint> layer) {
             .moveX = text(point.offset.x, Unit::Length),
             .moveY = text(point.offset.y, Unit::Length),
             .edgeLength = before.contains(point.at.edge) ? before.length(point.at.edge) : 0.0};
+}
+
+// What a shape's card shows of its starting layer: every number, in the layer's order, a circle's radius as its
+// diameter when `diameter`.
+ShapeCard::Shown shownShape(const Document& doc, OpId layer, bool diameter) {
+    const OpData& shape = doc.get(layer);
+    const bool circle = std::holds_alternative<Circle>(shape);
+    ShapeCard::Shown shown{.caption = QString::fromUtf8(label(shape)), .numbers = {}, .canBeDiameter = circle, .diameter = circle && diameter};
+    for (const Field& field : fields(shape)) {
+        const bool asDiameter = shown.diameter && field.id == FieldId{0};  // the radius
+        shown.numbers.push_back({.field = field.id,
+                                 .word = asDiameter ? QString("diameter") : QString::fromUtf8(field.label).toLower(),
+                                 .text = fieldText(asDiameter ? session::diameterOf(field.value) : field.value, field.unit, doc),
+                                 .unit = field.unit,
+                                 .limits = field.limits});
+    }
+    return shown;
 }
 
 // What the table marks of the point whose card is open: nothing when none is.
@@ -645,6 +662,11 @@ void MainWindow::on(const session::Gesture& gesture) {
         const Crease& crease = session_.document().get(done.setCrease->layer);
         const auto text = [&](const Expr& value, Unit unit) { return fieldText(value, unit, session_.document()); };
         table_->openCrease(*done.setCrease, {.angle = text(crease.angle, Unit::Angle), .hold = text(crease.hold, Unit::Fraction), .opens = text(crease.opens, Unit::Angle)});
+    } else if (done.setShape) {
+        // The panel was drawn in the typing edit: what is set on its card is one undo step with it. A ring hangs
+        // down from where it was placed.
+        const bool ring = std::holds_alternative<RingSector>(session_.document().get(done.setShape->layer));
+        table_->openShape(*done.setShape, shownShape(session_.document(), done.setShape->layer, false), ring);
     } else if (done.setPoint) {
         // What is set on the point's card is one typing edit.
         table_->openPoint(*done.setPoint, shownPoint(session_.document(), done.setPoint->layer));
@@ -653,7 +675,8 @@ void MainWindow::on(const session::Gesture& gesture) {
         // What is typed on the corner's card is one typing edit.
         table_->openCorner(*done.setCorner);
     } else if ((lengthGesture && !table_->lengthEditor()) || std::holds_alternative<session::NameLength>(gesture) || std::holds_alternative<session::PleatEdge>(gesture) ||
-               std::holds_alternative<session::AddDartOn>(gesture) || std::holds_alternative<session::FoldAt>(gesture) || std::holds_alternative<session::EditCrease>(gesture)) {
+               std::holds_alternative<session::AddDartOn>(gesture) || std::holds_alternative<session::FoldAt>(gesture) || std::holds_alternative<session::EditCrease>(gesture) ||
+               std::holds_alternative<session::DrawRect>(gesture) || std::holds_alternative<session::DrawCircle>(gesture) || std::holds_alternative<session::PlaceRing>(gesture)) {
         drafting_.commitTyping(session_);  // nothing to type, name or set: the gesture was refused, or has nothing to say
     }
     gesturing_ = false;
@@ -1225,6 +1248,27 @@ void MainWindow::connectParts() {
         if (session_.document().contains(layer)) answer(session_.run(session::RemoveLayer{layer}));
         refresh();
     });
+    // A shape just drawn is set on its card in one undo step with it; Esc takes it back, panel and all.
+    const ShapeCard* shape = table_->shapeCard();
+    connect(shape, &ShapeCard::edited, this, [this](FieldId id, const QString& text) { setShape(id, text); });
+    connect(shape, &ShapeCard::diameterChosen, this, [this](bool diameter) {
+        ShapeCard& card = *table_->shapeCard();
+        if (!card.what() || !session_.document().contains(card.what()->layer)) return;
+        const QString problem = card.problem();
+        card.showNumbers(shownShape(session_.document(), card.what()->layer, diameter));
+        card.showProblem(problem);
+    });
+    connect(shape, &ShapeCard::kept, this, [this] {
+        drafting_.commitTyping(session_);
+        say({});
+        refresh();
+    });
+    connect(shape, &ShapeCard::cancelled, this, [this] {
+        drafting_.cancelTyping(session_);  // the panel goes with what was typed, and is forgotten: it must not be left to redo
+        drafting_.forget(session_.document());
+        say({});
+        refresh();
+    });
     // A point is set on its card in one undo step.
     const PointCard* point = table_->pointCard();
     connect(point, &PointCard::edited, this, [this](FieldId id, const QString& text) { setPoint(id, text); });
@@ -1625,6 +1669,23 @@ void MainWindow::setCrease(FieldId id, const QString& text) {
     if (done) refresh();
 }
 
+void MainWindow::setShape(FieldId id, const QString& text) {
+    ShapeCard& card = *table_->shapeCard();
+    if (!card.what() || !session_.document().contains(card.what()->layer)) return;
+    const OpId layer = card.what()->layer;
+    const std::variant<Expr, TextError> parsed = parseValue(text.toStdString(), unitOf(layer, id), session_.document());
+    if (const TextError* problem = std::get_if<TextError>(&parsed)) {
+        card.showProblem(QString::fromStdString(problem->message));
+        return;
+    }
+    // A circle's diameter is kept as its radius, half of it.
+    const bool asDiameter = card.diameter() && id == FieldId{0} && std::holds_alternative<Circle>(session_.document().get(layer));
+    const Expr value = asDiameter ? session::radiusFor(std::get<Expr>(parsed)) : std::get<Expr>(parsed);
+    const auto done = session_.run(drafting_.typingIn(session_), session::SetField{session::OperationField{layer, id}, value});
+    card.showProblem(done ? QString() : QString::fromStdString(done.error()));  // refused: the shape is as it was
+    if (done) refresh();
+}
+
 void MainWindow::setDartLegs(Dart::Legs legs) {
     DartCard& card = *table_->dartCard();
     if (!card.what() || !session_.document().contains(card.what()->layer)) return;
@@ -1704,6 +1765,10 @@ void MainWindow::closeTypingIfOver() {
     }
     if (const auto& crease = table_->creaseCard()->what(); crease && (!session_.document().contains(crease->layer) || drafting_.typingEnded(session_))) {
         table_->creaseCard()->dismiss();
+        drafting_.commitTyping(session_);
+    }
+    if (const auto& shape = table_->shapeCard()->what(); shape && (!session_.document().contains(shape->layer) || drafting_.typingEnded(session_))) {
+        table_->shapeCard()->dismiss();
         drafting_.commitTyping(session_);
     }
     if (const auto& corner = table_->cornerCard()->what(); corner && (!session_.document().contains(corner->panel) || drafting_.typingEnded(session_))) {

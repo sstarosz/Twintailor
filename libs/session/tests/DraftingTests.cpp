@@ -1052,6 +1052,54 @@ TEST_CASE("Drafting keeps the tool in use; a drawing tool that has done its work
     EXPECT((drafting.tool == Tool::Rotate), "selecting keeps the tool");
 }
 
+// #240
+TEST_CASE("a shape drawn with the Rectangle, Circle or Ring tool asks for its numbers on its card; what is set there is one undo step with it, and Esc takes it back")
+{
+    Document doc;
+    Session session(doc, Threading::OneStepPerAdvance);
+    Drafting drafting;
+    const auto set = [&](OpId layer, FieldId field, const Expr& value) {
+        return session.run(drafting.typingIn(session), SetField{OperationField{layer, field}, value}).has_value();
+    };
+
+    const Outcome rect = drafting.handle(session, DrawRect{{0, 0}, 12, 7});
+    REQUIRE(rect.setShape.has_value());
+    REQUIRE(std::holds_alternative<Rect>(session.document().get(rect.setShape->layer)));
+    EXPECT((rect.setShape->panel == *drafting.selection.panel), "the rectangle's card is for the panel just drawn");
+    EXPECT((set(rect.setShape->layer, FieldId{0}, 30.0) && set(rect.setShape->layer, FieldId{1}, 20.0)), "its width and height are its first two numbers");
+    const Rect& made = session.document().get(OpRef<Rect>(rect.setShape->layer));
+    EXPECT((asNumber(made.width) == 30.0 && asNumber(made.height) == 20.0), "a rectangle 30 by 20 cm");
+    drafting.commitTyping(session);
+    EXPECT((session.undo() && session.document().panels().empty()), "one undo takes the rectangle and its numbers back");
+
+    const Outcome circle = drafting.handle(session, DrawCircle{{0, 0}, 8});
+    REQUIRE(circle.setShape.has_value());
+    EXPECT((set(circle.setShape->layer, FieldId{0}, radiusFor(Expr(30.0))) && set(circle.setShape->layer, FieldId{1}, 180.0)), "its radius and sweep are its numbers");
+    const Circle& round = session.document().get(OpRef<Circle>(circle.setShape->layer));
+    EXPECT((asNumber(round.radius) == 15.0 && asNumber(round.sweep) == 180.0), "a diameter of 30 cm gives a radius of 15 cm");
+    EXPECT((asNumber(diameterOf(round.radius)) == 30.0), "and the radius is shown as the diameter it was typed as");
+    drafting.cancelTyping(session);
+    EXPECT((session.document().panels().empty() && !session.editor().canRedo()), "Esc takes the circle back, with nothing left to redo");
+
+    const Outcome ring = drafting.handle(session, PlaceRing{{0, 0}});
+    REQUIRE(ring.setShape.has_value());
+    EXPECT((set(ring.setShape->layer, FieldId{0}, 68.0) && set(ring.setShape->layer, FieldId{1}, 270.0) && set(ring.setShape->layer, FieldId{2}, 55.0)),
+           "a ring's inner length, sweep and depth are its numbers");
+    const RingSector& sector = session.document().get(OpRef<RingSector>(ring.setShape->layer));
+    EXPECT((asNumber(sector.innerLength) == 68.0 && asNumber(sector.sweep) == 270.0 && asNumber(sector.depth) == 55.0), "each sets the ring's own field");
+    EXPECT((!set(ring.setShape->layer, FieldId{2}, -5.0) && asNumber(session.document().get(OpRef<RingSector>(ring.setShape->layer)).depth) == 55.0),
+           "a depth below 0 is refused, and the ring stays as it was");
+}
+
+TEST_CASE("a diameter typed as a formula is halved for the radius, and doubled again to be shown")
+{
+    Document doc;
+    const Param hip = doc.add(Parameter{.name = "hip", .value = 90.0, .unit = Unit::Length});
+    const Result shapes = evaluate(doc);
+    EXPECT_NEAR((*valueOf(radiusFor(Expr(hip) / 3), shapes)), (15.0), "a third of the hip across is 15 cm from the centre");
+    EXPECT_NEAR((*valueOf(diameterOf(Expr(hip) / 6), shapes)), (30.0), "and a sixth of it from the centre is 30 cm across");
+}
+
 // #250
 TEST_CASE("with the Measure tool a click on the body measures it; a measurement placed again keeps its name")
 {

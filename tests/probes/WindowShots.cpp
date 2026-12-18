@@ -37,6 +37,7 @@
 #include "twintailor/ui/MainWindow.h"
 #include "twintailor/ui/PleatsCard.h"
 #include "twintailor/ui/PointCard.h"
+#include "twintailor/ui/ShapeCard.h"
 #include "twintailor/ui/Shelf.h"
 #include "twintailor/ui/TableView.h"
 #include "twintailor/ui/Theme.h"
@@ -169,6 +170,21 @@ int main(int argc, char** argv) {
         shots.choose(Tool::Dart);
         click(&table, table.toScreen({10.0, 20.0}));  // a click inside the panel puts a dart there, with a tail
         shots.card(*table.dartCard(), "dart-inside");
+    });
+    shots.scene("circle", [&] {
+        shots.open([](Document& doc, PanelId panel) { doc.add(panel, Rect{.width = 20_cm, .height = 20_cm}); });
+        shots.choose(Tool::Circle);
+        const QPointF centre = table.toScreen({60.0, 20.0});
+        send(&table, QEvent::MouseButtonPress, centre, Qt::LeftButton, Qt::LeftButton);
+        send(&table, QEvent::MouseMove, table.toScreen({75.0, 20.0}), Qt::NoButton, Qt::LeftButton);
+        send(&table, QEvent::MouseButtonRelease, table.toScreen({75.0, 20.0}), Qt::LeftButton, Qt::NoButton);
+        shots.card(*table.shapeCard(), "circle");
+    });
+    shots.scene("ring", [&] {
+        shots.open([](Document& doc, PanelId panel) { doc.add(panel, Rect{.width = 20_cm, .height = 20_cm}); });
+        shots.choose(Tool::Ring);
+        click(&table, table.toScreen({80.0, 40.0}));
+        shots.card(*table.shapeCard(), "ring");
     });
     shots.scene("crease", [&] {
         shots.open([](Document& doc, PanelId panel) { doc.add(panel, Rect{.width = 30_cm, .height = 40_cm}); });

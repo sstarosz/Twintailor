@@ -254,6 +254,7 @@ private:
     void setDart(FieldId id, const QString& text);
     void setDartLegs(Dart::Legs legs);
     void setCrease(FieldId id, const QString& text);
+    void setShape(FieldId id, const QString& text);
     void setPointMeasure(AddPoint::Measured measured);
     // A corner moved to where its card says on the table, in the typing edit.
     void setCorner(const QString& x, const QString& y);

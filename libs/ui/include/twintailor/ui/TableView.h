@@ -83,6 +83,7 @@ class QPainter;
 #include "twintailor/session/Tools.h"
 #include "twintailor/ui/PleatsCard.h"
 #include "twintailor/ui/CreaseCard.h"
+#include "twintailor/ui/ShapeCard.h"
 #include "twintailor/ui/DartCard.h"
 #include "twintailor/ui/CornerCard.h"
 #include "twintailor/ui/PointCard.h"
@@ -259,6 +260,11 @@ public:
     // stays where it opened. The window answers the card's signals; a click elsewhere on the table keeps it.
     void openCrease(const session::Outcome::CreaseField& what, const CreaseCard::Shown& shown);
     CreaseCard* creaseCard() const { return creaseCard_; }
+    // A shape just drawn with the Rectangle, Circle or Ring tool is asked for its numbers in a card (see
+    // ShapeCard) under it, or over it where it `hangsDown` from where it was placed (a ring), so that it grows
+    // away from the card. The card stays where it opened while the shape changes. The window answers its edits.
+    void openShape(const session::Outcome::ShapeField& what, const ShapeCard::Shown& shown, bool hangsDown);
+    ShapeCard* shapeCard() const { return shapeCard_; }
     // The point whose card is open, for the table to mark: its corner ringed, and how its place is
     // measured drawn inside the panel, an arrow from the corner it is measured from to its place on
     // the edge with the number beside it, and a dashed line from there to the point where it is moved.
@@ -555,6 +561,7 @@ private:
     DartCard* dartCard_ = nullptr;
     std::optional<CardPlace> dartCardPlace_;   // where the middle of the dart's opening was when its card opened
     CreaseCard* creaseCard_ = nullptr;
+    ShapeCard* shapeCard_ = nullptr;
     // The Cut tool's line, clicked, while the piece that stays is chosen with the next click; and the side the
     // pointer is on, which would stay.
     struct Cutting {
@@ -563,6 +570,7 @@ private:
         std::optional<Cut::Side> keep{};
     };
     std::optional<Cutting> cutting_;
+    std::optional<CardPlace> shapeCardPlace_;  // by the shape as it was drawn
     std::optional<CardPlace> creaseCardPlace_;  // where the middle of the crease's line was when its card opened
     std::optional<PointMeasure> pointMeasure_;
     std::optional<session::Outcome::NameField> naming_;  // the length being asked a name for, while its bar is open
@@ -591,6 +599,7 @@ private:
     void placePointCard();   // beside where the point was when its card opened, away from its panel
     void placeCornerCard();  // beside where the corner was when its card opened, away from its panel
     void placeDartCard();    // beside where the dart's opening was when its card opened, away from its panel
+    void placeShapeCard();   // where the shape's card opened
     void placeCreaseCard();  // beside where the middle of the crease's line was when its card opened
     // The side of the line being cut that the pointer is on, inside the panel; none off it.
     std::optional<Cut::Side> sideOfCut(QPointF screen) const;

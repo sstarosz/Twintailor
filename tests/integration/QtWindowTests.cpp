@@ -81,6 +81,7 @@
 #include "twintailor/ui/PleatsCard.h"
 #include "twintailor/ui/CornerCard.h"
 #include "twintailor/ui/PointCard.h"
+#include "twintailor/ui/ShapeCard.h"
 #include "twintailor/ui/SpaceView.h"
 #include "twintailor/ui/TableView.h"
 #include "twintailor/ui/Theme.h"
@@ -9209,6 +9210,106 @@ TEST_CASE("the Pleats tool pleats the inner edge of a ring clicked: the pleats f
     EXPECT((card.problem().isEmpty() && shape().pleats.size() == 6), "and fewer are made again");
 }
 
+// #240
+TEST_CASE("a rectangle drawn opens its card: 30, Tab, 20, Enter gives a rectangle 30 by 20 cm in one undo step, and Esc leaves nothing", "[qt]")
+{
+    Table w;
+    TableView* table = w.table();
+    ShapeCard& card = *table->shapeCard();
+    const std::size_t before = w.doc().panels().size();
+    const auto typeIn = [&](ValueField& field, const QString& keys) {
+        for (QChar key : keys) press(field, static_cast<Qt::Key>(key.unicode()), QString(key));
+    };
+    const auto draw = [&] {
+        choose(w, Tool::Rectangle);
+        drag(table, table->toScreen({300, 300}), table->toScreen({312, 307}));
+        settle(w);
+    };
+
+    draw();
+    REQUIRE(w.doc().panels().size() == before + 1);
+    const PanelId drawn = w.doc().panels().back();
+    REQUIRE(card.isVisible());
+    EXPECT((card.numbers() == 2 && card.numberField(0)->text() == "12" && card.numberField(1)->text() == "7" && card.numberField(0)->hasFocus()),
+           "the card shows the width and height as drawn, the width ready to type");
+    EXPECT((!card.diameterButton()->isVisible()), "a rectangle has no diameter to choose");
+    const QRectF shape(table->toScreen({300, 307}), table->toScreen({312, 300}));
+    EXPECT((!QRectF(card.geometry()).intersects(shape) && table->rect().contains(card.geometry())), "the card covers none of the shape, and is all in the view");
+    const QPoint opened = card.pos();
+    typeIn(*card.numberField(0), "30");
+    EXPECT_NEAR(w.width(drawn), 30.0, "the shape follows what is typed");
+    press(*card.numberField(0), Qt::Key_Tab);
+    REQUIRE(card.numberField(1)->hasFocus());
+    typeIn(*card.numberField(1), "20");
+    table->grab();
+    EXPECT((card.pos() == opened), "the card stays where it opened while the shape grows");
+    press(*card.numberField(1), Qt::Key_Return);
+    const Rect& rect = std::get<Rect>(w.doc().get(w.doc().operations(drawn).front()));
+    EXPECT((!card.isVisible() && asNumber(rect.width) == 30.0 && asNumber(rect.height) == 20.0), "Enter keeps a rectangle 30 by 20 cm");
+    w.window.shelf()->undo()->trigger();
+    settle(w);
+    EXPECT((w.doc().panels().size() == before), "one undo takes the rectangle and its numbers back");
+
+    draw();
+    REQUIRE(card.isVisible());
+    typeIn(*card.numberField(0), "30");
+    press(*card.numberField(0), Qt::Key_Escape);
+    settle(w);
+    EXPECT((!card.isVisible() && w.doc().panels().size() == before && !w.window.shelf()->redo()->isEnabled()), "Esc leaves nothing, and nothing to redo");
+
+    draw();
+    REQUIRE(card.isVisible());
+    card.numberField(1)->setText("-3");
+    EXPECT((!card.problem().isEmpty() && asNumber(std::get<Rect>(w.doc().get(w.doc().operations(w.doc().panels().back()).front())).height) == 7.0),
+           "a height below 0 is refused and said on the card");
+    click(table, table->toScreen({200, 200}));
+    settle(w);
+    EXPECT((!card.isVisible() && w.doc().panels().size() == before + 1), "a click elsewhere keeps the rectangle as it was last taken");
+}
+
+TEST_CASE("a circle's card takes its diameter or its radius, and its sweep; a ring's its inner length, sweep and depth", "[qt]")
+{
+    Table w;
+    TableView* table = w.table();
+    ShapeCard& card = *table->shapeCard();
+    choose(w, Tool::Circle);
+    drag(table, table->toScreen({400, 300}), table->toScreen({410, 300}));
+    settle(w);
+    REQUIRE(card.isVisible());
+    const PanelId circle = w.doc().panels().back();
+    const auto radius = [&] { return asNumber(std::get<Circle>(w.doc().get(w.doc().operations(circle).front())).radius); };
+    EXPECT((card.numbers() == 2 && card.radiusButton()->isChecked() && card.numberField(0)->text() == "10" && card.numberField(1)->text() == "360"),
+           "its radius as drawn and its sweep, the radius chosen");
+    clickOn(card.diameterButton());
+    EXPECT((card.diameter() && card.numberField(0)->text() == "20" && radius() == 10.0), "Diameter shows twice the radius, and changes nothing");
+    card.numberField(0)->setText("30");
+    EXPECT((radius() == 15.0), "a diameter of 30 cm is a radius of 15 cm");
+    clickOn(card.radiusButton());
+    EXPECT((card.numberField(0)->text() == "15" && radius() == 15.0), "and Radius shows it as the radius again");
+    card.numberField(1)->setText("180");
+    EXPECT((asNumber(std::get<Circle>(w.doc().get(w.doc().operations(circle).front())).sweep) == 180.0), "the sweep makes it a half circle");
+    press(*card.numberField(1), Qt::Key_Return);
+    EXPECT((!card.isVisible()), "Enter keeps it");
+
+    // A ring hangs down from where it is placed: in the upper part of the view, so that there is room over it.
+    choose(w, Tool::Ring);
+    click(table, QPointF(table->width() / 2.0, table->height() / 3.0));
+    settle(w);
+    REQUIRE(card.isVisible());
+    const PanelId ring = w.doc().panels().back();
+    const std::optional<Bounds> box = bounds(w.window.session().editor().shapes()[ring]);
+    const Vec2 at = w.doc().get(ring).at;
+    const QRectF drawn(table->toScreen(Vec2{box->min.x, box->max.y} + at), table->toScreen(Vec2{box->max.x, box->min.y} + at));
+    INFO("card " << card.x() << "," << card.y() << " " << card.width() << "x" << card.height() << ", ring from " << drawn.top() << " to " << drawn.bottom());
+    EXPECT((card.geometry().bottom() <= drawn.top() + 1), "the card of a ring, which hangs down, is over it");
+    EXPECT((card.numbers() == 3 && !card.diameterButton()->isVisible()), "a ring has three numbers and no diameter");
+    card.numberField(0)->setText("68");
+    card.numberField(1)->setText("270");
+    card.numberField(2)->setText("55");
+    const RingSector& made = std::get<RingSector>(w.doc().get(w.doc().operations(ring).front()));
+    EXPECT((asNumber(made.innerLength) == 68.0 && asNumber(made.sweep) == 270.0 && asNumber(made.depth) == 55.0), "they set its inner length, sweep and depth");
+}
+
 TEST_CASE("the Dart tool puts a dart where an edge is clicked, sewn shut, and its card sets how wide and deep it is and its kind of legs; its numbers are drawn on the table; a drag of its tip moves it",
           "[qt]")
 {
@@ -10577,7 +10678,12 @@ TEST_CASE("every card on the table is wide enough for its words, and no wider: n
     LengthCard length(w.window.table());
     PointCard point(w.window.table());
     NameCard name(w.window.table());
-    for (QWidget* card : std::initializer_list<QWidget*>{&pleats, &dart, &crease, &length, &point, &name}) {
+    // A circle's card, which has the most on it: its radius with the choice of diameter, and its sweep.
+    ShapeCard shape(w.window.table());
+    shape.open({}, {.caption = "Circle",
+                    .numbers = {{.field = FieldId{0}, .word = "radius", .text = "12.5", .unit = Unit::Length}, {.field = FieldId{1}, .word = "sweep", .text = "360", .unit = Unit::Angle}},
+                    .canBeDiameter = true});
+    for (QWidget* card : std::initializer_list<QWidget*>{&pleats, &dart, &crease, &length, &point, &name, &shape}) {
         std::string said = card->objectName().toStdString() + ":";
         for (const std::string& part : squeezed(*card)) said += " [" + part + "]";
         INFO(said);

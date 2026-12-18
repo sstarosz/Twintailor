@@ -362,6 +362,10 @@ What comes next is in the [roadmap](../ROADMAP.md).
   moved ends, and a whole circle can only be scaled evenly. A Scale set by a
   formula is not dragged (the gizmo says so); type it in the Attribute
   Editor.
+- A shape's card opens only as the shape is drawn. Afterwards its numbers are changed in its layer, or
+  an edge's length on the table; nothing on the table opens the card again. Numbers cannot be typed
+  during the drag, only once it ends, and a click with the Rectangle or Circle tool, with no drag, still
+  makes nothing. The card stays where it opened: a shape typed much bigger can grow under it.
 - Q, W, E and R replace the Rectangle tool's old key R; Rectangle is chosen
   from the shelf.
 - Hiding or deactivating is not an undo step; a panel or seam deleted and
