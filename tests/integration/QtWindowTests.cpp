@@ -10959,3 +10959,67 @@ TEST_CASE("a whole ring shows no slit and no corner at its ends; a half ring kee
     EXPECT((clickCorners(whole) == 0), "no corner there");
     EXPECT((clickCorners(half) == 4), "four corners");
 }
+
+// #340
+TEST_CASE("the pencil on a layer's bar renames it in the name's place, in one undo step; its kind stays beside the name, and a layer that uses it says the name", "[qt]")
+{
+    Window w;
+    const PanelId front = w.panel("front");
+    w.window.select(front);
+    settle(w);
+    const OpId rect = first<Rect>(w.doc(), front);
+    const OpId armhole = first<Curve>(w.doc(), front);
+    emit w.window.attributes()->layerRenamed(rect, "");
+    settle(w);
+    const auto part = [&]<class Part>(const char* called, Part*) {
+        auto* found = w.window.attributes()->findChild<QWidget*>(QString("layer%1").arg(rect.value))->findChild<Part*>(called);
+        REQUIRE(found != nullptr);
+        return found;
+    };
+    const auto name = [&] { return part("layerName", static_cast<QPushButton*>(nullptr)); };
+    const auto box = [&] { return part("layerOwnName", static_cast<QLineEdit*>(nullptr)); };
+    const auto pencil = [&] { return part("rename", static_cast<QToolButton*>(nullptr)); };
+    const auto typeName = [&](const char* words, Qt::Key last) {
+        w.window.activateWindow();
+        QApplication::processEvents();
+        const int height = name()->parentWidget()->height();
+        clickOn(pencil());
+        settle(w);
+        EXPECT((box()->parentWidget()->height() == height), "the bar keeps its height, so no layer below it moves");
+        EXPECT((box()->isVisible() && box()->hasFocus() && !name()->isVisible() && !pencil()->isVisible()), "the box is in the name's place, ready to type in");
+        QTest::keyClicks(box(), words);
+        QTest::keyClick(box(), last);
+        settle(w);
+        EXPECT((!box()->isVisible() && name()->isVisible() && pencil()->isVisible()), "and the name is back after it");
+    };
+    EXPECT((!box()->isVisible() && name()->accessibleDescription().isEmpty()), "no box until the pencil is clicked, and a layer with no name says its kind once");
+
+    typeName("Front block", Qt::Key_Escape);
+    EXPECT((w.doc().name(rect).empty()), "Escape leaves the name as it was");
+    typeName("Front block", Qt::Key_Return);
+    EXPECT((w.doc().name(rect) == "Front block"), "Enter takes the name");
+    EXPECT((name()->accessibleDescription() == "Rectangle" && name()->toolTip().startsWith("Front block (Rectangle)")), "its kind stands beside the name and in the tooltip");
+    auto* user = w.window.attributes()->findChild<QWidget*>(QString("layer%1").arg(armhole.value));
+    REQUIRE(user != nullptr);
+    EXPECT((std::ranges::any_of(user->findChildren<QPushButton*>(), [](const QPushButton* button) { return button->toolTip().contains("of 1. Front block"); })),
+           "a layer that uses it says the name");
+    w.window.shelf()->undo()->trigger();
+    EXPECT((w.doc().name(rect).empty()), "one undo takes the name away");
+    settle(w);
+
+    // The mirror is used by no other layer: its card changes for its name alone.
+    const OpId mirror = first<Mirror>(w.doc(), front);
+    emit w.window.attributes()->layerRenamed(mirror, "Centre front");
+    settle(w);
+    auto* card = w.window.attributes()->findChild<QWidget*>(QString("layer%1").arg(mirror.value));
+    REQUIRE(card != nullptr);
+    EXPECT((card->findChild<QPushButton*>("layerName")->toolTip().startsWith("Centre front (")), "a name nothing else uses is shown on its card");
+
+    // Not every change comes from a click: the rows are made again under the box.
+    clickOn(pencil());
+    QTest::keyClicks(box(), "Block");
+    w.window.attributes()->switchLayer(armhole, false);
+    settle(w);
+    EXPECT((!w.doc().enabled(armhole) && w.doc().name(rect) == "Block"), "a name being typed is taken when the rows are made again");
+    EXPECT((!box()->isVisible() && name()->toolTip().startsWith("Block (Rectangle)")), "and shown on the new row");
+}

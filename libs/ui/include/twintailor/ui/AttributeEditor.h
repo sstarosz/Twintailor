@@ -4,7 +4,8 @@
 // on top, the base shape last). Every layer is open, showing its fields; a
 // click on its name closes it. A seam's card is closed, one line as a layer's
 // bar, and a click there opens it to fold the cloth at the seam. The eye
-// switches a layer off, dragging a name moves it, the bin removes it,
+// switches a layer off, dragging a name moves it, the pencil names it (its kind
+// then stands small beside the name), the bin removes it,
 // Alt+click on a name shows the panel as it was
 // at that step (Escape shows all steps again). A seam that is broken or left
 // open says so in red in few words, a layer with a problem has a red name and
@@ -121,6 +122,8 @@ signals:
     void thicknessTyped(QString text);
     void thicknessDragged(double value, twintailor::session::DragPhase phase);
     void layerSwitched(twintailor::OpId layer, bool on);
+    // A name typed for a layer on its bar; empty: called by its kind again.
+    void layerRenamed(twintailor::OpId layer, QString name);
     // A layer dragged to a place among the panel's operations (oldest first).
     void layerMoved(twintailor::OpId layer, std::size_t to);
     void layerRemoved(twintailor::OpId layer);

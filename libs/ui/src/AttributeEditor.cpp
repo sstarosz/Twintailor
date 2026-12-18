@@ -13,8 +13,10 @@
 #include <QGuiApplication>
 #include <QHBoxLayout>
 #include <QLabel>
+#include <QLineEdit>
 #include <QMenu>
 #include <QMouseEvent>
+#include <QPainter>
 #include <QPropertyAnimation>
 #include <QPushButton>
 #include <QScrollBar>
@@ -37,6 +39,7 @@
 #include "twintailor/ui/ValueField.h"
 #include "Icons.h"
 #include "Lists.h"
+#include "NameField.h"
 #include "Retire.h"
 #include "Section.h"
 
@@ -65,20 +68,37 @@ void openSeamCard(QFrame& card, QFrame& head, QWidget& folding, bool open) {
     folding.setVisible(open);
 }
 
-// A button whose words are cut with "…" where its place is too narrow for them.
+// A button whose words are cut with "…" where its place is too narrow for them. A note, if any, stands
+// small and quiet at its right end, in the room the words leave.
 class ElidedButton : public QPushButton {
 public:
-    ElidedButton(const QString& words, QWidget* parent) : QPushButton(words, parent), words_(words) {}
+    ElidedButton(const QString& words, QWidget* parent, const QString& note = {}) : QPushButton(words, parent), words_(words), note_(note) {
+        setAccessibleDescription(note);
+    }
 
 protected:
     void resizeEvent(QResizeEvent* event) override {
         QPushButton::resizeEvent(event);
-        const int beside = (icon().isNull() ? 0 : iconSize().width() + 4) + 8;  // the picture and the margins
-        setText(fontMetrics().elidedText(words_, Qt::ElideRight, width() - beside));
+        setText(fontMetrics().elidedText(words_, Qt::ElideRight, width() - besideTheWords()));
+    }
+    void paintEvent(QPaintEvent* event) override {
+        QPushButton::paintEvent(event);
+        if (note_.isEmpty()) return;
+        QFont small = font();
+        small.setPixelSize(fontInfo().pixelSize() * 5 / 6);
+        const QFontMetrics metrics(small);
+        const int gap = 8, room = width() - besideTheWords() - fontMetrics().horizontalAdvance(words_) - gap;
+        if (room < metrics.horizontalAdvance("Mmm…")) return;  // too little to read: the tooltip has it
+        QPainter painter(this);
+        painter.setFont(small);
+        painter.setPen(theme::quiet);
+        painter.drawText(rect().adjusted(0, 0, -4, 0), Qt::AlignRight | Qt::AlignVCenter, metrics.elidedText(note_, Qt::ElideRight, room));
     }
 
 private:
-    QString words_;
+    int besideTheWords() const { return (icon().isNull() ? 0 : iconSize().width() + 4) + 8; }  // the picture and the margins
+
+    QString words_, note_;
 };
 
 // A name before what it names, quieter than it.
@@ -488,7 +508,7 @@ void AttributeEditor::rebuildLayers(const Document& doc, const Result& shapes) {
     std::string signature = std::to_string(panel_->value) + "@" + (viewed_ ? std::to_string(viewed_->value) : "-");
     for (const OpId op : order)
         signature += "," + std::to_string(op.value) + ":" + std::to_string(doc.get(op).index()) + (doc.enabled(op) ? "+" : "-") + (isOpen(op) ? "o" : "c") +
-                     problemOf(op).toStdString() + choicesOf(doc.get(op), doc);
+                     problemOf(op).toStdString() + "|" + doc.name(op) + choicesOf(doc.get(op), doc);
     if (signature != shownLayers_) {
         // Everything is made, laid out and then painted at once, so that the rows never show blank.
         page_->setUpdatesEnabled(false);
@@ -557,14 +577,17 @@ void AttributeEditor::rebuildLayers(const Document& doc, const Result& shapes) {
             eye->setEnabled(op != base);
             connect(eye, &QToolButton::clicked, this, [this, op, on] { emit layerSwitched(op, !on); });
             const QColor colour = !problem.isEmpty() ? theme::error : appliedLast(operation) ? theme::symmetry : on && !afterViewed ? theme::text : theme::quiet;
-            auto* name = new ElidedButton(QString::fromUtf8(label(operation)), box);
+            // Its own name if it has one, with its kind small beside it; or its kind alone.
+            const QString kindName = QString::fromUtf8(label(operation));
+            const QString ownName = QString::fromStdString(doc.name(op));
+            auto* name = new ElidedButton(ownName.isEmpty() ? kindName : ownName, box, ownName.isEmpty() ? QString() : kindName);
             name->setIcon(icon(iconOf(operation), colour));
             name->setObjectName("layerName");
             name->setFlat(true);
             name->setStyleSheet(QString("text-align: left; color: %1; %2").arg(colour.name(), on ? "" : "text-decoration: line-through;"));
             const QString how = "Click: close or open.  Alt+click: show the panel as it was at this step.  Drag: move the layer.";
             // What is wrong first; then the whole name, which the button may be too narrow for.
-            const QString said = QString::fromUtf8(label(operation)) + "\n" + how;
+            const QString said = (ownName.isEmpty() ? kindName : ownName + " (" + kindName + ")") + "\n" + how;
             name->setToolTip(problem.isEmpty() ? said : problem + "\n" + said);
             // The name gives way before the buttons beside it, so a narrow dock needs no scroll bar.
             name->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
@@ -598,12 +621,40 @@ void AttributeEditor::rebuildLayers(const Document& doc, const Result& shapes) {
             bin->setObjectName("remove");
             bin->setEnabled(op != base);
             connect(bin, &QToolButton::clicked, this, [this, op] { removeLayer(op); });
+            // The pencil puts a box in the name's place on the bar; Enter or a click elsewhere takes what was
+            // typed, Escape leaves the name as it was.
+            QToolButton* pencil = smallButton(Icon::Rename, theme::quiet, "Rename this layer. With an empty name it is called " + kindName + ".", box);
+            pencil->setObjectName("rename");
+            auto* naming = new NameField(box);
+            naming->setObjectName("layerOwnName");
+            naming->setPlaceholderText(kindName);
+            naming->showName(ownName);
+            naming->hide();
+            const auto editName = [name, summary, pencil, naming](bool editing) {
+                for (QWidget* shown : {static_cast<QWidget*>(name), static_cast<QWidget*>(summary), static_cast<QWidget*>(pencil)}) shown->setVisible(!editing);
+                naming->setVisible(editing);
+            };
+            connect(pencil, &QToolButton::clicked, this, [editName, naming, head] {
+                head->setFixedHeight(head->height());  // the box is a little lower than the name: no layer below moves
+                editName(true);
+                naming->setFocus();
+                naming->selectAll();
+            });
+            connect(naming, &QLineEdit::editingFinished, this, [this, op, editName, naming, ownName] {
+                const bool typed = naming->isModified();
+                const QString wanted = naming->text();
+                naming->setText(ownName);  // not modified any more: hiding the box reports nothing again
+                editName(false);
+                if (typed) emit layerRenamed(op, wanted);
+            });
             row->addWidget(name, 1);
+            row->addWidget(naming, 1);
             row->addWidget(summary);
+            row->addWidget(pencil);
             row->addWidget(bin);
             row->addWidget(eye);  // top right, where the eye of a layer is expected
             // A click on one that is switched off is not a click on the bar.
-            for (QToolButton* button : {bin, eye}) button->setAttribute(Qt::WA_NoMousePropagation);
+            for (QToolButton* button : {pencil, bin, eye}) button->setAttribute(Qt::WA_NoMousePropagation);
             if (showsFields) {
                 auto* grid = new QGridLayout();
                 grid->setContentsMargins(26, 2, 4, 0);  // as a seam card's; wider, a card would not fit a dock that scrolls
@@ -794,7 +845,7 @@ void AttributeEditor::rebuildLayers(const Document& doc, const Result& shapes) {
         verticalScrollBar()->setValue(scrolledDock);
         if (!focusedRow.isEmpty() && !focusedField.isEmpty())
             if (const QWidget* row = layerPage_->findChild<QWidget*>(focusedRow, Qt::FindDirectChildrenOnly))
-                if (auto* field = row->findChild<QWidget*>(focusedField)) field->setFocus();
+                if (auto* field = row->findChild<QWidget*>(focusedField); field && !field->isHidden()) field->setFocus();
         page_->setUpdatesEnabled(true);
     } else {
         // Same rows: only the values change, and the open fields keep what is being typed.

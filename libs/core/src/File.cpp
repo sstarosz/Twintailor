@@ -288,6 +288,8 @@ std::string toText(const Document& doc, const SceneState& state) {
             const std::vector<long long> more = extras(data);
             add(out, " {}", more.size());
             for (long long value : more) add(out, " {}", value);
+            // A layer with no name of its own says nothing: it is called by its kind.
+            if (const std::string& name = doc.name(op); !name.empty()) add(out, " {}", quoted(name));
             out += '\n';
         }
     }
@@ -720,7 +722,8 @@ private:
         std::vector<long long> more(words.count());
         for (long long& value : more) value = words.whole();
         if (!setExtras(*data, more)) throw Problem{std::format("a {} has a different number of settings, or one that is not allowed", type)};
-        DocumentAccess::restore(doc_, *panel_, id, std::move(*data), enabled);
+        std::string name = words.done() ? std::string{} : words.word();
+        DocumentAccess::restore(doc_, *panel_, id, std::move(*data), enabled, std::move(name));
     }
 
     void readSeam(Words& words) {

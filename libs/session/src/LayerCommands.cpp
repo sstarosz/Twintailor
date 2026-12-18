@@ -2,7 +2,10 @@
 
 #include <algorithm>
 #include <cmath>
+#include <format>
 #include <optional>
+#include <string>
+#include <string_view>
 #include <variant>
 
 #include "Drags.h"
@@ -22,6 +25,16 @@ std::expected<Nothing, std::string> RemoveLayer::apply(Document& doc, const Resu
     const bool dart = std::holds_alternative<Dart>(doc.get(layer));
     doc.remove(layer);
     if (dart) unsewDart(doc, before, layer);
+    return Nothing{};
+}
+
+std::expected<Nothing, std::string> RenameLayer::apply(Document& doc, const Result&) const {
+    constexpr std::string_view spaces = " \t";
+    const std::size_t first = name.find_first_not_of(spaces);
+    std::string trimmed = first == std::string::npos ? std::string{} : name.substr(first, name.find_last_not_of(spaces) - first + 1);
+    constexpr std::size_t longest = 60;
+    if (trimmed.size() > longest) return std::unexpected(std::format("A layer's name is at most {} letters. Type a shorter one.", longest));
+    doc.rename(layer, std::move(trimmed));
     return Nothing{};
 }
 

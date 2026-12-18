@@ -10,6 +10,7 @@
 #include "Lines.h"
 #include "twintailor/core/Drawing.h"
 #include "twintailor/core/Evaluate.h"
+#include "twintailor/core/Fields.h"
 #include "twintailor/session/Editor.h"
 
 using namespace twintailor;
@@ -53,6 +54,21 @@ TEST_CASE("a layer is added as the list offers it, and says what is still to be 
     REQUIRE(editor.run(SetReference{curve->operation, *curve->toChoose, Reference(start.rect.bottom())}));
     EXPECT((editor.shapes().ok()), "chosen, there is no problem");
     EXPECT((editor.undo() && editor.undo() && editor.document().operations(start.panel).size() == 3), "one undo step each");
+}
+
+// #340
+TEST_CASE("a layer is named for what it is for in one undo step; spaces are dropped, and nothing typed gives back its kind")
+{
+    Layered start;
+    Editor editor(start.doc);
+    REQUIRE(editor.run(RenameLayer{start.up, "  shoulder point "}));
+    EXPECT((editor.document().name(start.up) == "shoulder point"), "named, without the spaces around it");
+    EXPECT((editor.undo() && editor.document().name(start.up).empty()), "one undo takes the name away");
+    REQUIRE(editor.run(RenameLayer{start.up, "shoulder point"}));
+    REQUIRE(editor.run(RenameLayer{start.up, "   "}));
+    EXPECT((editor.document().name(start.up).empty()), "nothing typed: called by its kind again");
+    const auto tooLong = editor.run(RenameLayer{start.up, std::string(61, 'a')});
+    EXPECT((!tooLong && tooLong.error().find("at most 60") != std::string::npos), "a name too long is refused, and says how long it may be");
 }
 
 TEST_CASE("a layer is switched off and on, and removed; a problem that leaves is shown, not refused")

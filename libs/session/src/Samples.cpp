@@ -2,6 +2,7 @@
 
 #include <cmath>
 #include <numbers>
+#include <string>
 #include <utility>
 #include <vector>
 
@@ -15,6 +16,13 @@
 namespace twintailor::session {
 
 namespace {
+
+// A layer called for what it is for, as a pattern maker says it ("Neck point"), not by its kind.
+template <class Op>
+OpRef<Op> named(Document& doc, OpRef<Op> layer, std::string name) {
+    doc.rename(OpId(layer), std::move(name));
+    return layer;
+}
 
 // A waistband and a rectangle skirt that share the waist: the skirt is a copy
 // of the band whose height is skirt_length, and whose width still refers to
@@ -156,16 +164,16 @@ Shirt addTshirtBody(Document& doc) {
 
     const auto half = [&](const char* name, Param neckDrop) {
         const PanelId panel = doc.add(Panel{.name = name});
-        const OpRef<Rect> body = doc.add(panel, Rect{.width = quarter, .height = length});
+        const OpRef<Rect> body = named(doc, doc.add(panel, Rect{.width = quarter, .height = length}), "Quarter of the chest");
         // The top runs from the side to the centre; the side from the hem up.
-        const OpRef<AddPoint> neck = doc.add(panel, AddPoint{.at = {body.top(), (quarter - neckWidth) / quarter}});
-        const OpRef<AddPoint> underarm = doc.add(panel, AddPoint{.at = {body.right(), (length - armholeDepth) / length}});
-        doc.add(panel, AdjustPoint{.corner = body.topRight(), .dx = -3_cm, .dy = -shoulderDrop});  // the shoulder slopes
+        const OpRef<AddPoint> neck = named(doc, doc.add(panel, AddPoint{.at = {body.top(), (quarter - neckWidth) / quarter}}), "Neck point");
+        const OpRef<AddPoint> underarm = named(doc, doc.add(panel, AddPoint{.at = {body.right(), (length - armholeDepth) / length}}), "Underarm point");
+        named(doc, doc.add(panel, AdjustPoint{.corner = body.topRight(), .dx = -3_cm, .dy = -shoulderDrop}), "Shoulder slope");
         const EdgeRef armhole = underarm.after(body.right());
-        doc.add(panel, Curve{.edge = armhole, .bulge = -2_cm});
-        doc.add(panel, AdjustPoint{.corner = body.topLeft(), .dx = 0_cm, .dy = -neckDrop});         // the neckline drops
-        doc.add(panel, Bezier{.edge = neck.after(body.top()), .startHandle = {0_cm, -neckDrop * 0.6}, .endHandle = {neckWidth / 2, 0_cm}});
-        return BodyHalf{.panel = panel, .body = body, .fold = doc.add(panel, Mirror{.across = body.left()}), .armhole = armhole};
+        named(doc, doc.add(panel, Curve{.edge = armhole, .bulge = -2_cm}), "Armhole");
+        named(doc, doc.add(panel, AdjustPoint{.corner = body.topLeft(), .dx = 0_cm, .dy = -neckDrop}), "Neckline drop");
+        named(doc, doc.add(panel, Bezier{.edge = neck.after(body.top()), .startHandle = {0_cm, -neckDrop * 0.6}, .endHandle = {neckWidth / 2, 0_cm}}), "Neckline");
+        return BodyHalf{.panel = panel, .body = body, .fold = named(doc, doc.add(panel, Mirror{.across = body.left()}), "Centre fold"), .armhole = armhole};
     };
     const BodyHalf front = half("front", frontNeckDrop);
     const BodyHalf back = half("back", backNeckDrop);
@@ -198,11 +206,11 @@ void addSleeves(Document& doc, const Shirt& shirt) {
     const Param opening   = doc.add(Parameter{.name = "sleeve_opening", .value = 29_cm});
 
     const PanelId     left = doc.add(Panel{.name = "left sleeve"});
-    const OpRef<Rect> half = doc.add(left, Rect{.width = bicep / 2, .height = length});
-    doc.add(left, AdjustPoint{.corner = half.topLeft(), .dx = 0_cm, .dy = capHeight});
-    doc.add(left, Bezier{.edge = half.top(), .startHandle = {-bicep / 4, 0_cm}, .endHandle = {bicep / 4, 0_cm}});
-    doc.add(left, AdjustPoint{.corner = half.bottomRight(), .dx = (opening - bicep) / 2, .dy = 0_cm});
-    const OpRef<Mirror> fold = doc.add(left, Mirror{.across = half.left()});
+    const OpRef<Rect> half = named(doc, doc.add(left, Rect{.width = bicep / 2, .height = length}), "Half the bicep");
+    named(doc, doc.add(left, AdjustPoint{.corner = half.topLeft(), .dx = 0_cm, .dy = capHeight}), "Cap height");
+    named(doc, doc.add(left, Bezier{.edge = half.top(), .startHandle = {-bicep / 4, 0_cm}, .endHandle = {bicep / 4, 0_cm}}), "Sleeve cap");
+    named(doc, doc.add(left, AdjustPoint{.corner = half.bottomRight(), .dx = (opening - bicep) / 2, .dy = 0_cm}), "Sleeve opening");
+    const OpRef<Mirror> fold = named(doc, doc.add(left, Mirror{.across = half.left()}), "Centre fold");
     doc.add(Seam::between({left, half.right()}, {left, fold.image(half.right())}));  // under the arm
 
     const PanelId right = doc.add(Panel{.name = "right sleeve"});
@@ -268,7 +276,7 @@ void addTrousers(Document& doc) {
     // Each panel has a waist dart in the middle of its waist, deeper on the back, over the seat; the waist is
     // cut wider by the dart, so that sewn shut it is a quarter of the waist.
     const auto waistDart = [&](PanelId panel, const EdgeRef& waistEdge, const Expr& depth) {
-        const OpRef<Dart> made = doc.add(panel, Dart{.at = {waistEdge, 0.5}, .measured = AddPoint::Measured::Share, .width = dart, .height = depth});
+        const OpRef<Dart> made = named(doc, doc.add(panel, Dart{.at = {waistEdge, 0.5}, .measured = AddPoint::Measured::Share, .width = dart, .height = depth}), "Waist dart");
         doc.add(Seam::between({panel, made.firstLeg()}, {panel, made.secondLeg()}));
         return made;
     };
@@ -286,32 +294,32 @@ void addTrousers(Document& doc) {
     // right edge runs from the hem up, its left edge from the waist down.
     const Leg front = [&] {
         const PanelId panel = doc.add(Panel{.name = "right front"});
-        const OpRef<Rect> body = doc.add(panel, Rect{.width = quarter, .height = length});
-        const OpRef<AddPoint> crotch = doc.add(panel, AddPoint{.at = {body.right(), (length - rise) / length}});
-        const OpRef<AddPoint> seat = doc.add(panel, AddPoint{.at = {crotch.after(body.right()), (rise - hipDepth) / rise}});
-        const OpRef<AddPoint> hip = doc.add(panel, AddPoint{.at = {body.left(), hipDepth / length}});
-        doc.add(panel, AdjustPoint{.corner = crotch.corner(), .dx = frontCrotch, .dy = 0_cm});
-        doc.add(panel, Curve{.edge = crotch.after(body.right()), .bulge = -1.2_cm});  // the crotch curve
-        doc.add(panel, SetLength{.edge = body.top(), .length = waist / 4 + dart, .keeping = SetLength::Keeping::Start});  // the centre front stays
+        const OpRef<Rect> body = named(doc, doc.add(panel, Rect{.width = quarter, .height = length}), "Quarter of the hips");
+        const OpRef<AddPoint> crotch = named(doc, doc.add(panel, AddPoint{.at = {body.right(), (length - rise) / length}}), "Crotch point");
+        const OpRef<AddPoint> seat = named(doc, doc.add(panel, AddPoint{.at = {crotch.after(body.right()), (rise - hipDepth) / rise}}), "Seat point");
+        const OpRef<AddPoint> hip = named(doc, doc.add(panel, AddPoint{.at = {body.left(), hipDepth / length}}), "Hip point");
+        named(doc, doc.add(panel, AdjustPoint{.corner = crotch.corner(), .dx = frontCrotch, .dy = 0_cm}), "Crotch extension");
+        named(doc, doc.add(panel, Curve{.edge = crotch.after(body.right()), .bulge = -1.2_cm}), "Crotch curve");
+        named(doc, doc.add(panel, SetLength{.edge = body.top(), .length = waist / 4 + dart, .keeping = SetLength::Keeping::Start}), "Waist");  // the centre front stays
         const OpRef<Dart> waistShaped = waistDart(panel, body.top(), 8_cm);
-        doc.add(panel, SetLength{.edge = body.bottom(), .length = ankle / 2});
-        doc.add(panel, Bezier{.edge = body.left(), .startHandle = {comesIn / -3, hipDepth / -3}, .endHandle = {outward * -1, up}});
+        named(doc, doc.add(panel, SetLength{.edge = body.bottom(), .length = ankle / 2}), "Hem");
+        named(doc, doc.add(panel, Bezier{.edge = body.left(), .startHandle = {comesIn / -3, hipDepth / -3}, .endHandle = {outward * -1, up}}), "Side above the hips");
         return Leg{.panel = panel, .upperSide = body.left(), .lowerSide = hip.after(body.left()), .inseam = body.right(), .rise = crotch.after(body.right()), .centre = seat.after(crotch.after(body.right())),
                    .waist = body.top(), .waistAfterDart = waistShaped.after(body.top())};
     }();
     const Leg back = [&] {
         const PanelId panel = doc.add(Panel{.name = "right back"});
-        const OpRef<Rect> body = doc.add(panel, Rect{.width = quarter, .height = length});
-        const OpRef<AddPoint> crotch = doc.add(panel, AddPoint{.at = {body.left(), rise / length}});
-        const OpRef<AddPoint> seat = doc.add(panel, AddPoint{.at = {body.left(), hipDepth / rise}});
-        const OpRef<AddPoint> hip = doc.add(panel, AddPoint{.at = {body.right(), (length - hipDepth) / length}});
+        const OpRef<Rect> body = named(doc, doc.add(panel, Rect{.width = quarter, .height = length}), "Quarter of the hips");
+        const OpRef<AddPoint> crotch = named(doc, doc.add(panel, AddPoint{.at = {body.left(), rise / length}}), "Crotch point");
+        const OpRef<AddPoint> seat = named(doc, doc.add(panel, AddPoint{.at = {body.left(), hipDepth / rise}}), "Seat point");
+        const OpRef<AddPoint> hip = named(doc, doc.add(panel, AddPoint{.at = {body.right(), (length - hipDepth) / length}}), "Hip point");
         // A little lower than the front's, as patterns have it: the two inseams are then about as long.
-        doc.add(panel, AdjustPoint{.corner = crotch.corner(), .dx = -backCrotch, .dy = -1.4_cm});
-        doc.add(panel, Curve{.edge = seat.after(body.left()), .bulge = -2_cm});  // the crotch curve
-        doc.add(panel, SetLength{.edge = body.top(), .length = waist / 4 + dart, .keeping = SetLength::Keeping::End});  // the centre back stays
+        named(doc, doc.add(panel, AdjustPoint{.corner = crotch.corner(), .dx = -backCrotch, .dy = -1.4_cm}), "Crotch extension");
+        named(doc, doc.add(panel, Curve{.edge = seat.after(body.left()), .bulge = -2_cm}), "Crotch curve");
+        named(doc, doc.add(panel, SetLength{.edge = body.top(), .length = waist / 4 + dart, .keeping = SetLength::Keeping::End}), "Waist");  // the centre back stays
         const OpRef<Dart> waistShaped = waistDart(panel, body.top(), 12_cm);
-        doc.add(panel, SetLength{.edge = body.bottom(), .length = ankle / 2});
-        doc.add(panel, Bezier{.edge = hip.after(body.right()), .startHandle = {outward, up}, .endHandle = {comesIn / 3, hipDepth / -3}});
+        named(doc, doc.add(panel, SetLength{.edge = body.bottom(), .length = ankle / 2}), "Hem");
+        named(doc, doc.add(panel, Bezier{.edge = hip.after(body.right()), .startHandle = {outward, up}, .endHandle = {comesIn / 3, hipDepth / -3}}), "Side above the hips");
         return Leg{.panel = panel, .upperSide = hip.after(body.right()), .lowerSide = body.right(), .inseam = crotch.after(body.left()), .rise = seat.after(body.left()), .centre = body.left(),
                    .waist = body.top(), .waistAfterDart = waistShaped.after(body.top())};
     }();
@@ -340,8 +348,10 @@ void addTrousers(Document& doc) {
     // band, a mirrored instance, is sewn to the left leg as the right band is to the right one.
     const PanelId rightBand = doc.add(Panel{.name = "right waistband"});
     const Expr narrowsBy = 4_cm;  // the band's top is so much shorter than its bottom, round the whole waist
-    const OpRef<RingSector> bandRing = doc.add(rightBand, RingSector{.innerLength = (waist - narrowsBy) / 2,
-                                                                   .sweep = narrowsBy / 2 / band * (180.0 / std::numbers::pi), .depth = band});
+    const OpRef<RingSector> bandRing = named(doc,
+                                             doc.add(rightBand, RingSector{.innerLength = (waist - narrowsBy) / 2,
+                                                                           .sweep = narrowsBy / 2 / band * (180.0 / std::numbers::pi), .depth = band}),
+                                             "Half the waist");
     const auto bandFrom = [&](double from, double to) { return SeamStretch{rightBand, {bandRing.outer(), from}, {bandRing.outer(), to}, false}; };
     doc.add(Seam{.a = {bandFrom(1.0, 0.5)}, .b = {SeamStretch::whole({front.panel, front.waist}), SeamStretch::whole({front.panel, front.waistAfterDart})}});
     doc.add(Seam{.a = {bandFrom(0.5, 0.0)}, .b = {SeamStretch::whole({back.panel, back.waist}), SeamStretch::whole({back.panel, back.waistAfterDart})}});
@@ -665,20 +675,20 @@ Document fittedShirt() {
     const auto half = [&](const char* name, Param neckDrop, const Expr& longer) {
         const PanelId panel = doc.add(Panel{.name = name});
         const Expr height = length + longer;
-        const OpRef<Rect> body = doc.add(panel, Rect{.width = quarter, .height = height});
+        const OpRef<Rect> body = named(doc, doc.add(panel, Rect{.width = quarter, .height = height}), "Quarter of the bust");
         // The top runs from the side to the centre; the side from the hem up.
-        const OpRef<AddPoint> neck = doc.add(panel, AddPoint{.at = {body.top(), (quarter - neckWidth) / quarter}});
-        const OpRef<AddPoint> underarm = doc.add(panel, AddPoint{.at = {body.right(), (height - armholeDepth) / height}});
-        const OpRef<AddPoint> atWaist = doc.add(panel, AddPoint{.at = {body.right(), waistHeight}, .measured = AddPoint::Measured::FromStart});
-        doc.add(panel, AdjustPoint{.corner = atWaist.corner(), .dx = -sideIn, .dy = 0_cm});                                  // in at the waist
-        doc.add(panel, AdjustPoint{.corner = body.bottomRight(), .dx = (hem - bust) / 4, .dy = 0_cm});                 // to the hem's width
-        doc.add(panel, AdjustPoint{.corner = body.topRight(), .dx = -(quarter - shoulderWidth / 2), .dy = -shoulderDrop});  // the shoulder's tip
+        const OpRef<AddPoint> neck = named(doc, doc.add(panel, AddPoint{.at = {body.top(), (quarter - neckWidth) / quarter}}), "Neck point");
+        const OpRef<AddPoint> underarm = named(doc, doc.add(panel, AddPoint{.at = {body.right(), (height - armholeDepth) / height}}), "Underarm point");
+        const OpRef<AddPoint> atWaist = named(doc, doc.add(panel, AddPoint{.at = {body.right(), waistHeight}, .measured = AddPoint::Measured::FromStart}), "Waist point");
+        named(doc, doc.add(panel, AdjustPoint{.corner = atWaist.corner(), .dx = -sideIn, .dy = 0_cm}), "Waist shaping");
+        named(doc, doc.add(panel, AdjustPoint{.corner = body.bottomRight(), .dx = (hem - bust) / 4, .dy = 0_cm}), "Hem width");
+        named(doc, doc.add(panel, AdjustPoint{.corner = body.topRight(), .dx = -(quarter - shoulderWidth / 2), .dy = -shoulderDrop}), "Shoulder tip");
         const EdgeRef armhole = underarm.after(body.right());
-        doc.add(panel, Curve{.edge = armhole, .bulge = -3_cm});
-        doc.add(panel, AdjustPoint{.corner = body.topLeft(), .dx = 0_cm, .dy = -neckDrop});                            // the neckline drops
+        named(doc, doc.add(panel, Curve{.edge = armhole, .bulge = -3_cm}), "Armhole");
+        named(doc, doc.add(panel, AdjustPoint{.corner = body.topLeft(), .dx = 0_cm, .dy = -neckDrop}), "Neckline drop");
         const EdgeRef neckline = neck.after(body.top());
-        doc.add(panel, Bezier{.edge = neckline, .startHandle = {0_cm, -neckDrop * 0.6}, .endHandle = {neckWidth / 2, 0_cm}});
-        return Half{.panel = panel, .body = body, .fold = doc.add(panel, Mirror{.across = body.left()}), .lowerSide = body.right(), .upperSide = atWaist.after(body.right()), .armhole = armhole, .neckline = neckline};
+        named(doc, doc.add(panel, Bezier{.edge = neckline, .startHandle = {0_cm, -neckDrop * 0.6}, .endHandle = {neckWidth / 2, 0_cm}}), "Neckline");
+        return Half{.panel = panel, .body = body, .fold = named(doc, doc.add(panel, Mirror{.across = body.left()}), "Centre fold"), .lowerSide = body.right(), .upperSide = atWaist.after(body.right()), .armhole = armhole, .neckline = neckline};
     };
     const Half front = half("front", frontNeckDrop, Expr(bustDart));
     const Half back = half("back", backNeckDrop, Expr(0_cm));
@@ -704,6 +714,7 @@ Document fittedShirt() {
         doc.set(made, &Dart::height, Expr(height));
         doc.set(made, &Dart::depth, Expr(depth));
         doc.set(made, &Dart::tail, Expr(tail));
+        doc.rename(made, "Waist dart");
     };
     // The front's tip is 5 cm under the bust, where the body is already much wider than the waist. The back's
     // is much wider and longer: the back is hollow at the waist, up to the shoulder blades.
@@ -716,6 +727,7 @@ Document fittedShirt() {
     doc.set(bustDartMade, &Dart::measured, AddPoint::Measured::FromEnd);
     doc.set(bustDartMade, &Dart::width, Expr(bustDart));
     doc.set(bustDartMade, &Dart::height, Expr(16_cm));
+    doc.rename(bustDartMade, "Bust dart");
 
     doc.arrange(front.panel, Arrangement{.placed = true, .at = {0, 107, 17}, .wrap = 150});
     doc.arrange(back.panel, Arrangement{.placed = true, .at = {0, 108, -17}, .turn = 180, .wrap = 150});
@@ -730,15 +742,15 @@ Document fittedShirt() {
     const Param cuffHeight   = doc.add(Parameter{.name = "cuff", .value = 5_cm});
 
     const PanelId     leftSleeve = doc.add(Panel{.name = "left sleeve"});
-    const OpRef<Rect> sleeve     = doc.add(leftSleeve, Rect{.width = bicep / 2, .height = sleeveLength});
-    doc.add(leftSleeve, AdjustPoint{.corner = sleeve.topLeft(), .dx = 0_cm, .dy = capHeight});
-    doc.add(leftSleeve, Bezier{.edge = sleeve.top(), .startHandle = {-bicep / 4, 0_cm}, .endHandle = {bicep / 4, 0_cm}});
-    doc.add(leftSleeve, AdjustPoint{.corner = sleeve.bottomRight(), .dx = (wrist - bicep) / 2, .dy = 0_cm});
-    const OpRef<Mirror> sleeveFold = doc.add(leftSleeve, Mirror{.across = sleeve.left()});
+    const OpRef<Rect> sleeve     = named(doc, doc.add(leftSleeve, Rect{.width = bicep / 2, .height = sleeveLength}), "Half the bicep");
+    named(doc, doc.add(leftSleeve, AdjustPoint{.corner = sleeve.topLeft(), .dx = 0_cm, .dy = capHeight}), "Cap height");
+    named(doc, doc.add(leftSleeve, Bezier{.edge = sleeve.top(), .startHandle = {-bicep / 4, 0_cm}, .endHandle = {bicep / 4, 0_cm}}), "Sleeve cap");
+    named(doc, doc.add(leftSleeve, AdjustPoint{.corner = sleeve.bottomRight(), .dx = (wrist - bicep) / 2, .dy = 0_cm}), "Wrist");
+    const OpRef<Mirror> sleeveFold = named(doc, doc.add(leftSleeve, Mirror{.across = sleeve.left()}), "Centre fold");
     doc.add(Seam::between({leftSleeve, sleeve.right()}, {leftSleeve, sleeveFold.image(sleeve.right())}));  // under the arm
 
     const PanelId     leftCuff = doc.add(Panel{.name = "left cuff"});
-    const OpRef<Rect> cuff     = doc.add(leftCuff, Rect{.width = wrist, .height = cuffHeight});
+    const OpRef<Rect> cuff     = named(doc, doc.add(leftCuff, Rect{.width = wrist, .height = cuffHeight}), "Cuff band");
     doc.add(Seam::between({leftCuff, cuff.left()}, {leftCuff, cuff.right()}));
     doc.add(Seam{.a = {SeamStretch::whole({leftCuff, cuff.top()})},
                  .b = {SeamStretch::whole({leftSleeve, sleeve.bottom()}, false), SeamStretch::whole({leftSleeve, sleeveFold.image(sleeve.bottom())}, false)}});
@@ -780,18 +792,18 @@ Document fittedShirt() {
     const Param leafDepth    = doc.add(Parameter{.name = "collar_leaf", .value = 4.5_cm});  // at the back
     const Param leafPoint    = doc.add(Parameter{.name = "collar_point", .value = 7_cm});   // at its points
     const PanelId     stand     = doc.add(Panel{.name = "collar stand", .particleDistance = 1.0});
-    const OpRef<Rect> standBand = doc.add(stand, Rect{.width = collarLength, .height = standHeight});
+    const OpRef<Rect> standBand = named(doc, doc.add(stand, Rect{.width = collarLength, .height = standHeight}), "Stand band");
     doc.add(Seam{.a = {SeamStretch::whole({stand, standBand.bottom()})},
                  .b = {SeamStretch::whole({front.panel, front.neckline}, false), SeamStretch::whole({back.panel, back.fold.image(back.neckline)}, false),
                        SeamStretch::whole({back.panel, back.neckline}, false), SeamStretch::whole({front.panel, front.fold.image(front.neckline)}, false)}});
     const PanelId     leaf     = doc.add(Panel{.name = "collar", .particleDistance = 1.0});
-    const OpRef<Rect> leafBand = doc.add(leaf, Rect{.width = collarLength, .height = leafDepth});
+    const OpRef<Rect> leafBand = named(doc, doc.add(leaf, Rect{.width = collarLength, .height = leafDepth}), "Collar band");
     const Param leafCurve = doc.add(Parameter{.name = "collar_curve", .value = 4_cm});
-    doc.add(leaf, AddPoint{.at = {leafBand.top(), 0.5}, .offset = {0_cm, leafCurve}});
-    doc.add(leaf, AdjustPoint{.corner = leafBand.topLeft(), .dx = leafCurve * -0.7, .dy = leafPoint - leafDepth});
-    doc.add(leaf, AdjustPoint{.corner = leafBand.topRight(), .dx = leafCurve * 0.7, .dy = leafPoint - leafDepth});
+    named(doc, doc.add(leaf, AddPoint{.at = {leafBand.top(), 0.5}, .offset = {0_cm, leafCurve}}), "Collar middle");
+    named(doc, doc.add(leaf, AdjustPoint{.corner = leafBand.topLeft(), .dx = leafCurve * -0.7, .dy = leafPoint - leafDepth}), "Left collar point");
+    named(doc, doc.add(leaf, AdjustPoint{.corner = leafBand.topRight(), .dx = leafCurve * 0.7, .dy = leafPoint - leafDepth}), "Right collar point");
     // A curve bows three quarters as far as its two handles stand off its ends.
-    doc.add(leaf, Bezier{.edge = leafBand.bottom(), .startHandle = {collarLength / 3, leafCurve * 4 / 3}, .endHandle = {collarLength / -3, leafCurve * 4 / 3}});
+    named(doc, doc.add(leaf, Bezier{.edge = leafBand.bottom(), .startHandle = {collarLength / 3, leafCurve * 4 / 3}, .endHandle = {collarLength / -3, leafCurve * 4 / 3}}), "Collar neckline");
     doc.add(Seam{.a = {SeamStretch::whole({stand, standBand.top()})}, .b = {SeamStretch::whole({leaf, leafBand.bottom()})}, .fold = 170});
     doc.add(Seam{.a = {SeamStretch::whole({stand, standBand.right()})}, .b = {SeamStretch::whole({stand, standBand.left()}, false)}});
     doc.arrange(stand, Arrangement{.placed = true, .at = {0, 140, -6.9}, .turn = 180, .tilt = -15, .wrap = 300});

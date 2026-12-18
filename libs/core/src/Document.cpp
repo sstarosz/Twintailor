@@ -339,6 +339,7 @@ void Document::set(OpId operation, ReferenceId reference, const Reference& value
 void Document::remove(OpId operation) { drop(entry(panelOf(operation)).operations, operation); }
 
 void Document::setEnabled(OpId operation, bool enabled) { entry(operation).enabled = enabled; }
+void Document::rename(OpId operation, std::string name) { entry(operation).name = std::move(name); }
 
 void Document::move(OpId operation, std::size_t index) {
     std::vector<OperationEntry>& ops = entry(panelOf(operation)).operations;
@@ -397,6 +398,7 @@ PanelId Document::panelOf(OpId operation) const {
 }
 
 bool Document::enabled(OpId operation) const { return known(findOperation(panels_, operation), "operation").enabled; }
+const std::string& Document::name(OpId operation) const { return known(findOperation(panels_, operation), "operation").name; }
 
 std::optional<Instance> Document::instanceOf(PanelId panel) const {
     const std::vector<OperationEntry>& operations = known(find(panels_, panel), "panel").operations;

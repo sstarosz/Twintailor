@@ -58,6 +58,19 @@ struct SwitchLayer {
     std::expected<Done, std::string> apply(Document& doc, const Result& before) const;
 };
 
+// A layer named for what it is for ("Neck point"), shown on its card and where it is used: "Point of
+// 3. Neck point". Spaces around it are dropped; nothing typed gives it back its kind's name.
+struct RenameLayer {
+    static constexpr std::string_view logName = "RenameLayer";
+
+    OpId layer;
+    std::string name;
+
+    using Done = Nothing;
+    static constexpr ChangeRules rules() { return {}; }
+    std::expected<Done, std::string> apply(Document& doc, const Result& before) const;
+};
+
 // A layer moved to place `to` among its panel's layers, the oldest being 0. The
 // starting shape stays first.
 struct MoveLayer {

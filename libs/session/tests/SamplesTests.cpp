@@ -16,6 +16,7 @@
 #include "twintailor/core/Document.h"
 #include "twintailor/core/Drawing.h"
 #include "twintailor/core/Evaluate.h"
+#include "twintailor/core/Fields.h"
 #include "twintailor/core/Operations.h"
 #include "twintailor/core/Text.h"
 #include "twintailor/session/Samples.h"
@@ -33,6 +34,32 @@ TEST_CASE("every sample is whole: no problem in its layers, and every parameter 
         for (const MeasurementId measurement : doc.measurements())
             EXPECT((canBeTypedInFormulas(doc.get(measurement).name)), "a measurement is named so that it can be typed in a formula: " + doc.get(measurement).name);
     }
+}
+
+// #340
+TEST_CASE("the garment samples call their layers for what they are for, and say it where a layer is used")
+{
+    for (const session::Sample& sample : session::samples()) {
+        const std::string name = sample.name;
+        if (!name.contains("T-shirt") && !name.contains("Trousers") && !name.contains("Fitted shirt")) continue;
+        INFO(name);
+        const Document doc = sample.build();
+        std::size_t named = 0, all = 0;
+        for (const PanelId panel : doc.panels())
+            for (const OpId layer : doc.operations(panel)) {
+                if (std::holds_alternative<Instance>(doc.get(layer))) continue;  // an instance is called by its source
+                ++all;
+                if (!doc.name(layer).empty()) ++named;
+            }
+        EXPECT((named == all), "every layer drafted on its own has a name");
+    }
+    const auto body = std::ranges::find_if(session::samples(), [](const session::Sample& sample) { return std::string(sample.name).contains("T-shirt body"); });
+    REQUIRE(body != session::samples().end());
+    const Document shirt = body->build();
+    const PanelId front = shirt.panels().front();
+    bool armhole = false;
+    for (const OpId layer : shirt.operations(front)) armhole = armhole || layerName(layer, shirt).ends_with(". Armhole");
+    EXPECT(armhole, "the T-shirt's armhole is called so, by its place and its name");
 }
 
 // Sets the parameter of that name, as one typed in the dock would.

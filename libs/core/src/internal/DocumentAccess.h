@@ -27,8 +27,8 @@ struct DocumentAccess {
         used(doc, id.value);
     }
     // The panel must have been restored already.
-    static void restore(Document& doc, PanelId panel, OpId id, OpData data, bool enabled) {
-        doc.entry(panel).operations.push_back({id, std::move(data), enabled});
+    static void restore(Document& doc, PanelId panel, OpId id, OpData data, bool enabled, std::string name) {
+        doc.entry(panel).operations.push_back({id, std::move(data), enabled, std::move(name)});
         used(doc, id.value);
     }
     static void restore(Document& doc, SeamId id, Seam seam) {

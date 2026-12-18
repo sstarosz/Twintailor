@@ -145,6 +145,11 @@ TEST_CASE("references can be read, named and set without knowing the type")
     EXPECT((shortName(CornerRef{}, doc).empty()), "of nothing there is nothing to say");
     EXPECT((nameOf(Reference(line.line()), doc) == "line of 4. Angled line"), "a line");
     EXPECT((layerName(line, doc) == "4. Angled line"), "an operation by its place and its label");
+    doc.rename(OpId(rect), "front block");
+    EXPECT((layerName(rect, doc) == "1. front block" && nameOf(Reference(rect.topLeft()), doc) == "top-left corner of 1. front block"),
+           "a layer named for what it is for is called by its name, where it is used too");
+    doc.rename(OpId(rect), "");
+    EXPECT((layerName(rect, doc) == "1. Rectangle"), "with no name it is called by its kind again");
     EXPECT((nameOf(Reference(cut.edge()), doc) == "cut edge of 5. Cut"), "an edge made by a cut");
     EXPECT((nameOf(references(doc.get(OpId(instance)))[0].value, doc) == "sleeve"), "a panel");
 

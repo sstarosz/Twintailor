@@ -282,7 +282,8 @@ void remapReferences(OpData& operation, const std::vector<std::pair<OpId, OpId>>
 std::string layerName(OpId operation, const Document& doc) {
     const std::vector<OpId> siblings = doc.operations(doc.panelOf(operation));
     const auto place = std::ranges::find(siblings, operation) - siblings.begin();
-    return std::format("{}. {}", place + 1, label(doc.get(operation)));
+    const std::string& own = doc.name(operation);
+    return std::format("{}. {}", place + 1, own.empty() ? label(doc.get(operation)) : std::string_view(own));
 }
 
 std::string edgeName(const EdgeRef& edge, const Document& doc) {

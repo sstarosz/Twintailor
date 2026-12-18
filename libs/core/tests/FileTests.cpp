@@ -96,6 +96,22 @@ TEST_CASE("documents round-trip through text")
     EXPECT((bad("twintailor 1\npanel 1 \"a\" 0 0 0 0\npanel 1 \"b\" 0 0 0 0\n")), "an id used twice is refused");
 }
 
+// #340
+TEST_CASE("a layer's own name is saved and read back; a layer with none says nothing of it")
+{
+    Document doc;
+    const PanelId panel = doc.add(Panel{.name = "front"});
+    const OpRef<Rect> rect = doc.add(panel, Rect{.width = 20_cm, .height = 10_cm});
+    const OpRef<Curve> curve = doc.add(panel, Curve{.edge = rect.top(), .bulge = 1_cm});
+    doc.rename(OpId(curve), "neck \"low\" curve");
+    const std::string text = toText(doc);
+    const std::variant<SavedScene, FileError> read = fromText(text);
+    REQUIRE(std::holds_alternative<SavedScene>(read));
+    const Document& again = std::get<SavedScene>(read).document;
+    EXPECT((again.name(curve) == "neck \"low\" curve"), "the name reads back, quotes and all");
+    EXPECT((again.name(rect).empty()), "a layer with no name has none");
+}
+
 TEST_CASE("the avatar is saved in the file: one file holds the whole scene")
 {
     Document doc;
