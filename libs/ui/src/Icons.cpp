@@ -228,6 +228,7 @@ void draw(Icon which, Pen& d) {
         QPainterPath shackle; shackle.moveTo(8, 11); shackle.lineTo(8, 7); shackle.arcTo(QRectF(8, 3, 8, 8), 180, -180); shackle.lineTo(16, 11); p.drawPath(shackle);
     } break;
     case Icon::Plus: d.line({12, 5}, {12, 19}); d.line({5, 12}, {19, 12}); break;
+    case Icon::Rename: d.lines({{4, 20}, {5, 15}, {16, 4}, {20, 8}, {9, 19}, {4, 20}}); d.line({13, 7}, {17, 11}); break;  // a pencil
     case Icon::Copy: p.drawRoundedRect(QRectF(8, 8, 12, 12), 1, 1); d.lines({{4, 16}, {4, 4}, {16, 4}}); break;
     case Icon::Instance: p.drawRect(QRectF(4, 4, 10, 10)); p.drawRect(QRectF(10, 10, 10, 10)); break;
     case Icon::Delete: d.line({4, 7}, {20, 7}); d.lines({{9, 7}, {9, 4}, {15, 4}, {15, 7}}); d.lines({{6, 7}, {7, 20}, {17, 20}, {18, 7}}); break;

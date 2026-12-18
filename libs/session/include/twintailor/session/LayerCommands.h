@@ -58,8 +58,8 @@ struct SwitchLayer {
     std::expected<Done, std::string> apply(Document& doc, const Result& before) const;
 };
 
-// A layer named for what it is for ("neck point"), shown on its card and where it is used: "Point of
-// 3. neck point". Spaces around it are dropped; nothing typed gives it back its kind's name.
+// A layer named for what it is for ("Neck point"), shown on its card and where it is used: "Point of
+// 3. Neck point". Spaces around it are dropped; nothing typed gives it back its kind's name.
 struct RenameLayer {
     static constexpr std::string_view logName = "RenameLayer";
 

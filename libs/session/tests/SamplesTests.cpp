@@ -58,7 +58,7 @@ TEST_CASE("the garment samples call their layers for what they are for, and say 
     const Document shirt = body->build();
     const PanelId front = shirt.panels().front();
     bool armhole = false;
-    for (const OpId layer : shirt.operations(front)) armhole = armhole || layerName(layer, shirt).ends_with(". armhole");
+    for (const OpId layer : shirt.operations(front)) armhole = armhole || layerName(layer, shirt).ends_with(". Armhole");
     EXPECT(armhole, "the T-shirt's armhole is called so, by its place and its name");
 }
 

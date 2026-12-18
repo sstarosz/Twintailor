@@ -30,8 +30,10 @@
 
 #include "twintailor/core/Document.h"
 #include "twintailor/core/Operations.h"
+#include "twintailor/session/Samples.h"
 #include "twintailor/session/Tools.h"
 #include "twintailor/ui/Application.h"
+#include "twintailor/ui/AttributeEditor.h"
 #include "twintailor/ui/CreaseCard.h"
 #include "twintailor/ui/DartCard.h"
 #include "twintailor/ui/LengthCard.h"
@@ -238,6 +240,16 @@ int main(int argc, char** argv) {
         window.select(window.session().document().panels().front());
         doubleClick(&table, table.toScreen({15.0, 0.0}));
         shots.card(*table.lengthCard(), "length");
+    });
+
+    shots.scene("layer names", [&] {
+        // The layers of the T-shirt sample, named for what they are for with their kinds beside them, then one renamed.
+        for (const session::Sample& sample : session::samples())
+            if (std::string(sample.name).contains("T-shirt body")) window.open(sample.build(), "shots");
+        window.select(window.session().document().panels().front());
+        shots.save("layer-names");
+        window.attributes()->findChild<QToolButton*>("rename")->click();
+        shots.save("layer-being-renamed");
     });
 
     shots.scene("developer", [&] {

@@ -269,7 +269,7 @@ public:
     // Switches an operation off or on. One that is off stays in the list but
     // is skipped when the panel is built.
     void setEnabled(OpId operation, bool enabled);
-    // Names an operation for what it is for ("neck point"); empty: it is called by its kind.
+    // Names an operation for what it is for ("Neck point"); empty: it is called by its kind.
     void rename(OpId operation, std::string name);
     // Moves an operation to position `index` within its own panel.
     void move(OpId operation, std::size_t index);
