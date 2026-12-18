@@ -564,6 +564,11 @@ length. With no edge selected, Measure is the tape for the body (above).
   halves, as a back neck sewn to a collar, is sewn to both. The middle is sewn
   to nothing. The instance follows every change of the half; undo makes the
   panel whole again.
+- **Instances lie as their sources**: an instance is turned on the table as its
+  source is, a mirrored instance the mirrored way, and laid just right of the
+  sources, clear of them. When the source is scaled with the gizmo, its
+  instances grow with it about the middle of their own box, on the table and in
+  space, as the source does.
 - **Instances come sewn**: an instance (or mirrored instance) is sewn as its
   source is, in the same undo step: a seam within the source is made within
   the instance, and a seam to a neighbour is made once the neighbour has an

@@ -322,8 +322,9 @@ What comes next is in the [roadmap](../ROADMAP.md).
   view a gizmo carries the shown panel only. The instance buttons and "Sew as
   source" work on all the selected panels. A paste or Ctrl+D copies the seams
   among the copied panels only: a seam to a panel left out is not copied. It does
-  not copy a panel's place and wrap in space. An instance of a turned panel
-  is not turned.
+  not copy a panel's place and wrap in space. An instance is turned on the
+  table as its source is when it is made; it does not follow a later turn of
+  the source.
 - The move and rotate gizmos work along the axes of space (or of the table),
   not the panel's own; only the scale gizmo follows the panel's own axes.
   On draped cloth the 3D gizmo stands at one spot of the panel (its anchor's,

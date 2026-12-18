@@ -161,6 +161,22 @@ std::expected<Nothing, std::string> ScalePanels::apply(Document& doc, const Resu
         if (moves) doc.place(part.panel, at);
         if (anchored) doc.arrange(part.panel, arranged);
     }
+    // A panel that follows a scaled one (an instance) grows with it, and stays where it is as the scaled one does:
+    // the middle of its box keeps its place on the table and in space.
+    for (const PanelId other : doc.panels()) {
+        if (std::ranges::contains(parts, other, &ScalePart::panel)) continue;
+        const std::optional<Bounds> was = bounds(before[other]), now = bounds(after[other]);
+        if (!was || !now) continue;
+        const Vec2 moved = now->middle() - was->middle();
+        if (std::abs(moved.x) < 1e-9 && std::abs(moved.y) < 1e-9) continue;
+        const Panel placed = doc.get(other);
+        doc.place(other, placed.at - turned(moved, placed.angle));
+        if (placed.arrangement.anchor) {
+            Arrangement arranged = placed.arrangement;
+            arranged.anchor = *arranged.anchor + moved;
+            doc.arrange(other, arranged);
+        }
+    }
     return Nothing{};
 }
 

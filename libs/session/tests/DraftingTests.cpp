@@ -2671,6 +2671,62 @@ TEST_CASE("Sew as source says how many seams it left because the instance's edge
            "the edge sewn by hand is not sewn twice, and the help line says so");
 }
 
+// #127
+TEST_CASE("instances of turned panels are turned as their sources, a mirrored one the mirrored way, and laid clear of them")
+{
+    for (const Follow how : {Follow::Instance, Follow::MirroredInstance}) {
+        Document start;
+        const PanelId wide = start.add(Panel{.name = "wide", .at = {0, 0}, .angle = 30.0});
+        start.add(wide, Rect{.width = 30_cm, .height = 10_cm});
+        const PanelId tall = start.add(Panel{.name = "tall", .at = {40, 0}, .angle = -20.0});
+        start.add(tall, Rect{.width = 8_cm, .height = 25_cm});
+        Session session(start, Threading::OneStepPerAdvance);
+        Drafting drafting;
+        drafting.handle(session, SelectPanels{{wide, tall}, Pick::Replace});
+        drafting.handle(session, DuplicateSelection{how});
+        const Document& doc = session.document();
+        REQUIRE(doc.panels().size() == 4);
+        const PanelId first = doc.panels()[2], second = doc.panels()[3];
+        const double sign = how == Follow::MirroredInstance ? -1.0 : 1.0;
+        INFO((how == Follow::MirroredInstance ? "mirrored" : "plain"));
+        EXPECT((doc.get(first).angle == 30.0 * sign && doc.get(second).angle == -20.0 * sign), "each is turned as its source, a mirrored one the other way");
+        const auto box = [&](PanelId panel) {
+            const Panel& placed = doc.get(panel);
+            const Bounds own = *bounds(turned(session.editor().shapes()[panel], placed.angle));
+            return Bounds{own.min + placed.at, own.max + placed.at};
+        };
+        Bounds sources = box(wide);
+        sources.include(box(tall).min);
+        sources.include(box(tall).max);
+        EXPECT((box(first).min.x > sources.max.x && box(second).min.x > sources.max.x), "both lie right of the sources, clear of them");
+        EXPECT((std::abs(box(first).max.x - box(first).min.x - (box(wide).max.x - box(wide).min.x)) < 1e-9), "each as wide as its source as it lies");
+    }
+}
+
+// #117
+TEST_CASE("an instance of a panel scaled with the gizmo grows with it and keeps the middle of its box, on the table and in space")
+{
+    Document start;
+    const PanelId source = start.add(Panel{.name = "source"});
+    start.add(source, Rect{.width = 20_cm, .height = 10_cm});
+    const PanelId follower = start.add(Panel{.name = "follower", .at = {50, 5}, .angle = 90.0});
+    start.add(follower, Instance{.source = source});
+    start.arrange(follower, Arrangement{.placed = true, .at = {10, 100, 0}, .anchor = Vec2{4, 2}});
+    Session session(start, Threading::OneStepPerAdvance);
+    Drafting drafting;
+    const auto middle = [&] {
+        const Panel& placed = session.document().get(follower);
+        return placed.at + turned(bounds(session.editor().shapes()[follower])->middle(), placed.angle);
+    };
+    const Vec2 before = middle();
+    drafting.handle(session, ScalePanel{source, 1.0, 1.0, DragPhase::Begin});
+    drafting.handle(session, ScalePanel{source, 1.5, 1.5, DragPhase::End});
+    REQUIRE(std::abs(bounds(session.editor().shapes()[follower])->max.x - 30.0) < 1e-9);
+    EXPECT((length(middle() - before) < 1e-9), "the middle of the instance's box is where it was on the table");
+    const std::optional<Vec2> anchor = session.document().get(follower).arrangement.anchor;
+    EXPECT((anchor && length(*anchor - Vec2{4 + 5, 2 + 2.5}) < 1e-9), "its anchor moves with the middle of its box, so that in space it stays");
+}
+
 TEST_CASE("mirrored instances of a group are laid out as its mirror image")
 {
     Document start;
