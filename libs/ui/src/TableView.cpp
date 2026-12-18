@@ -165,6 +165,7 @@ Pattern placedOnTable(const Pattern& own, double angle, Vec2 place) {
     for (InnerPoint& point : pattern.points) point.position = moved(point.position);
     for (InternalLine& line : pattern.lines) {
         line.start = moved(line.start), line.end = moved(line.end);
+        if (line.cubic) line.cubic->control1 = moved(line.cubic->control1), line.cubic->control2 = moved(line.cubic->control2);
         for (Vec2& p : line.flat) p = moved(p);
     }
     for (SymmetryAxis& axis : pattern.axes) axis.start = moved(axis.start), axis.end = moved(axis.end);
@@ -683,6 +684,55 @@ QString signedCm(double v) { return (v >= 0 ? "+" : "") + QString::number(v, 'f'
 
 } // namespace
 
+std::vector<TableView::Grab> TableView::lineEnds() const {
+    if (!pickingEdges() || chosenLines_.size() != 1 || !chosenEdges_.empty()) return {};
+    const auto& [panel, name] = chosenLines_.front();
+    const Drawn* d = drawnOf(panel);
+    if (!d || !d->pattern.contains(name)) return {};
+    const InternalLine& line = d->pattern.line(name);
+    if (!line.startCorner || !line.endCorner) return {};  // drawn at an angle: its layer says where it ends
+    return {Grab{Grab::Kind::LineEnd, panel, *line.startCorner, {}, false, line.start, session::TableHandle::Middle, name},
+            Grab{Grab::Kind::LineEnd, panel, *line.endCorner, {}, true, line.end, session::TableHandle::Middle, name}};
+}
+
+std::optional<TableView::Grab> TableView::lineEndAt(QPointF screen) const {
+    for (const Grab& end : lineEnds())
+        if (distance(screen, toScreen(end.thingWasAt)) < reach) return end;
+    return std::nullopt;
+}
+
+session::ClickedPlace TableView::lineEndGoes(Drag& drag, QPointF screen, Vec2 free) const {
+    const Pattern& was = drag.patternWas;
+    drag.onto.reset();
+    std::optional<CornerRef> nearest;
+    double best = reach;
+    const auto near = [&](const CornerRef& name, Vec2 at) {
+        if (const double off = distance(screen, toScreen(at)); off < best) best = off, nearest = name, drag.onto = at;
+    };
+    for (const Vertex& vertex : was.vertices)
+        if (!vertex.seam) near(vertex.name, vertex.position);
+    // Not its own ends, nor a point that hangs on them: it would go along.
+    const auto itsOwn = [&](const InnerPoint* point) {
+        for (std::size_t steps = 0; point && steps <= was.points.size(); ++steps) {
+            if (point->name.op == drag.grab.line.op) return true;
+            const auto anchor = point->anchor ? std::ranges::find(was.points, *point->anchor, &InnerPoint::name) : was.points.end();
+            point = anchor == was.points.end() ? nullptr : &*anchor;
+        }
+        return false;
+    };
+    for (const InnerPoint& point : was.points)
+        if (!itsOwn(&point)) near(point.name, point.position);
+    if (nearest) return *nearest;
+    if (std::optional<OutlinePoint> edge = nearestOnOutline(was, toTable(screen)); edge && distance(screen, toScreen(edge->position)) < reach) {
+        edge->along = roundTo(edge->along, 0.001);
+        if (edge->along > 0.0 && edge->along < 1.0) {
+            drag.onto = edge->position;
+            return *edge;
+        }
+    }
+    return free;
+}
+
 std::optional<TableView::Grab> TableView::grabAt(QPointF screen, std::string& locked) const {
     locked.clear();
     const Drawn* d = chosen();
@@ -745,7 +795,7 @@ std::optional<TableView::Grab> TableView::grabAt(QPointF screen, std::string& lo
     // The middle of a line that can be bent: one drawn by the Line tool.
     for (const InternalLine& line : d->pattern.lines) {
         if (!line.startCorner) continue;
-        const Vec2 middle = pointOnLine(line, 0.5);
+        const Vec2 middle = topOfLine(line);
         if (distance(screen, toScreen(middle)) < reach)
             return Grab{Grab::Kind::Bend, d->panel, {}, {}, false, middle, session::TableHandle::Middle, line.name};
     }
@@ -837,6 +887,7 @@ void TableView::mousePressEvent(QMouseEvent* event) {
             else if (std::ranges::any_of(lengthLabels_, [&](const auto& label) { return label.first.contains(event->position()); }))
                 return;
         }
+        if (const std::optional<Grab> end = lineEndAt(event->position())) grab = *end;
         drag_ = Drag{grab, at, event->position(), 0.0, false, std::nullopt};
         drag_->adds = event->modifiers() & (Qt::ShiftModifier | Qt::ControlModifier);
         offered_.reset();
@@ -888,6 +939,17 @@ void TableView::dragTo(QPointF screen, bool snapping, bool oneAxis, bool release
     Drag& drag = *drag_;
     if (!drag.moved && !released && distance(screen, drag.pressedOnScreen) < 3.0) return;  // a click, so far
     if (released && !drag.moved) return;
+    if (!drag.moved) {
+        // The end of a line dragged by itself can be put on a corner or an edge; among other corners it moves as they do.
+        Grab& grab = drag.grab;
+        const Drawn* d = drawnOf(grab.panel);
+        const bool withOthers = corners_.size() > 1 && isFilled(grab.panel, grab.corner);
+        if (grab.kind == Grab::Kind::Corner && d && !withOthers)
+            for (const InternalLine& line : d->pattern.lines)
+                if (line.startCorner == grab.corner || line.endCorner == grab.corner)
+                    if (std::ranges::contains(d->pattern.points, grab.corner, &InnerPoint::name)) grab.kind = Grab::Kind::LineEnd, grab.line = line.name, grab.endHandle = line.endCorner == grab.corner;
+        if (grab.kind == Grab::Kind::LineEnd && d) drag.patternWas = d->pattern;
+    }
     const session::DragPhase phase = released ? session::DragPhase::End : drag.moved ? session::DragPhase::Continue : session::DragPhase::Begin;
     drag.moved = true;
     const Vec2 at = toTable(screen);
@@ -942,6 +1004,14 @@ void TableView::dragTo(QPointF screen, bool snapping, bool oneAxis, bool release
         readout_ = moveSaid(dx, dy);
         if (grab.kind == Grab::Kind::Panel) emit gestured(session::MovePanel{grab.panel, grab.thingWasAt + Vec2{dx, dy}, phase});
         if (grab.kind == Grab::Kind::Corner) emit gestured(session::MoveCorner{grab.panel, grab.corner, {dx, dy}, phase, drag.along});
+        if (grab.kind == Grab::Kind::LineEnd) {
+            const Vec2 free = grab.thingWasAt + Vec2{dx, dy};
+            // Held to an axis it goes only along it.
+            const session::ClickedPlace to = oneAxis ? session::ClickedPlace(free) : lineEndGoes(drag, screen, free);
+            if (oneAxis) drag.onto.reset();
+            if (drag.onto) readout_ = std::holds_alternative<CornerRef>(to) ? "onto this corner" : "onto this edge";
+            emit gestured(session::MoveLineEndTo{grab.panel, grab.line, grab.endHandle ? LineBetween::Corner::End : LineBetween::Corner::Start, to, phase});
+        }
         if (grab.kind == Grab::Kind::Handle) emit gestured(session::MoveHandle{grab.panel, grab.edge, grab.endHandle, {dx, dy}, phase});
         if (grab.kind == Grab::Kind::Bend && grab.line != LineRef{}) emit gestured(session::MoveLineBend{grab.panel, grab.line, grab.thingWasAt + Vec2{dx, dy}, phase});
         if (grab.kind == Grab::Kind::Bend && grab.line == LineRef{}) emit gestured(session::MoveEdgeBend{grab.panel, grab.edge, grab.thingWasAt + Vec2{dx, dy}, phase});
@@ -1007,11 +1077,15 @@ void TableView::mouseMoveEvent(QMouseEvent* event) {
         // An edge first; a line inside a panel, a pleat's fold too, where no edge is near.
         const std::optional<PanelEdge> was = pointedEdge_;
         const std::optional<PanelLine> wasLine = pointedLine_;
-        pointedEdge_ = session::edgeAt(edges_, toTable(event->position()), reach / scale_);
-        pointedLine_ = pointedEdge_ ? std::nullopt : session::lineAt(lines_, toTable(event->position()), reach / scale_);
-        if (pointedEdge_ || pointedLine_) setCursor(Qt::PointingHandCursor);
+        // The ends of the one line selected are held first.
+        const std::optional<QPointF> wasOffered = offered_;
+        const std::optional<Grab> end = lineEndAt(event->position());
+        offered_ = end ? std::optional<QPointF>(toScreen(end->thingWasAt)) : std::nullopt;
+        pointedEdge_ = end ? std::nullopt : session::edgeAt(edges_, toTable(event->position()), reach / scale_);
+        pointedLine_ = end || pointedEdge_ ? std::nullopt : session::lineAt(lines_, toTable(event->position()), reach / scale_);
+        if (end || pointedEdge_ || pointedLine_) setCursor(Qt::PointingHandCursor);
         else unsetCursor();
-        if (was != pointedEdge_ || wasLine != pointedLine_) update();
+        if (was != pointedEdge_ || wasLine != pointedLine_ || wasOffered != offered_) update();
     } else if (pickingSeams()) {
         // A handle of the selected seam is ringed; else the seam a click would take is lit.
         const std::optional<SeamId> was = hovered_;
@@ -1100,6 +1174,9 @@ void TableView::mouseReleaseEvent(QMouseEvent* event) {
     } else if (drag.moved) {
         // Shift let go a moment before the button must not make the corner jump at the last event.
         dragTo(event->position(), event->modifiers() & Qt::ControlModifier, shift || drag.along != session::Along::Both, true);
+    } else if (drag.grab.kind == Grab::Kind::LineEnd) {
+        drag_.reset();
+        clickOn(drag.pressedAt, adding);  // a click on it is one on the line or the edge there
     } else if (drag.grab.kind == Grab::Kind::Corner) {
         drag_.reset();
         // A click on a corner selects it. In the corner mode Ctrl adds too, as it does to edges and seams.
@@ -2435,7 +2512,7 @@ std::optional<QPointF> TableView::placeOf(const std::variant<PanelEdge, session:
                 return toScreen(d->pattern.position(place.corner));
             } else {
                 if (!d->pattern.contains(place.line)) return std::nullopt;
-                return toScreen(pointOnLine(d->pattern.line(place.line), 0.5));
+                return toScreen(topOfLine(d->pattern.line(place.line)));
             }
         },
         about);
@@ -3065,7 +3142,7 @@ void TableView::paintEvent(QPaintEvent*) {
             const auto line = std::ranges::find(d->pattern.lines, l.line, &InternalLine::name);
             if (line == d->pattern.lines.end()) continue;
             const QString text = lengthText(l.length, l.formula, l.named);
-            const QPointF at = toScreen(pointOnLine(*line, 0.5)), across = toScreen(line->end) - toScreen(line->start);
+            const QPointF at = toScreen(topOfLine(*line)), across = toScreen(line->end) - toScreen(line->start);
             const QPointF aside = lineSideways(across);
             const QSizeF size = metrics.size(0, text) + QSizeF(8, 4);
             const double away = size.height() * 0.8 + std::abs(aside.x()) * size.width() * 0.5;
@@ -3124,7 +3201,16 @@ void TableView::paintEvent(QPaintEvent*) {
         }
         p.setPen(QPen(theme::text, 1));
         for (const InternalLine& line : d->pattern.lines)
-            if (line.startCorner) p.drawEllipse(toScreen(pointOnLine(line, 0.5)), 3.5, 3.5);
+            if (line.startCorner) {
+                const Vec2 top = topOfLine(line), way = line.end - line.start;
+                const QPointF at = toScreen(top);
+                p.drawEllipse(at, 3.5, 3.5);
+                if (std::abs(line.bulge) < 0.05) continue;
+                // How far it rises, and how far along the line where that is not the middle, on the side away from its length.
+                QString said = QString::fromStdString(formatValue(roundTo(std::abs(line.bulge), 0.1), Unit::Length));
+                if (line.cubic) said += " at " + QString::fromStdString(formatValue(roundTo(dot(top - line.start, way) / dot(way, way), 0.01), Unit::Fraction));
+                p.drawText(QRectF(at - lineSideways(toScreen(line.end) - toScreen(line.start)) * 16.0 - QPointF(60, 9), QSizeF(120, 18)), Qt::AlignCenter, said);
+            }
         for (std::size_t i = 0; i < d->pattern.vertices.size(); ++i) {
             const Vertex& vertex = d->pattern.vertices[i];
             if (!vertex.seam) paintCorner(p, toScreen(vertex.position), cornersStay && isFilled(d->panel, vertex.name), !d->cornerLocks[i].empty());
@@ -3138,6 +3224,7 @@ void TableView::paintEvent(QPaintEvent*) {
             if (!vertex.seam) paintCorner(p, toScreen(vertex.position), false, false);
     }
     if (pickingCorners()) paintCorners(p, cornersStay);
+    for (const Grab& end : lineEnds()) paintCorner(p, toScreen(end.thingWasAt), false, false);
     if (cornered) paintTaken(p, *cornered);
     paintDarts(p);
     paintCutAway(p);
@@ -3172,6 +3259,10 @@ void TableView::paintEvent(QPaintEvent*) {
         } else if (drag_->grab.kind != Grab::Kind::Panel && drag_->grab.kind != Grab::Kind::Gizmo) {
             p.setPen(QPen(theme::quiet, 1.5));
             p.drawEllipse(toScreen(drag_->grab.thingWasAt), 5, 5);  // where it was
+            if (drag_->onto) {
+                p.setPen(QPen(theme::offered, 2.5));
+                p.drawEllipse(toScreen(*drag_->onto), 9, 9);  // the corner or the edge the end of a line goes to
+            }
         }
         if (drag_->along != session::Along::Both) {
             // The line it is held to, in the colour of its axis: through the corner, or through where a panel was taken hold of.

@@ -711,6 +711,11 @@ std::string today(std::string_view text) {
             line.insert(bow, " n 0");
             line.insert(line.rfind(" 1 e "), " n 0 n 0 n 0");
         }
+        // A line written without where its bulge is highest is highest in its middle: one more value.
+        if (const std::size_t between = line.find(" LineBetween 1 5 "); between != std::string::npos) {
+            line.replace(between, 17, " LineBetween 1 6 ");
+            line.insert(line.rfind(" 2 c "), " n 0.5");
+        }
         // Pleats written without how their folds are pressed are folded flat and held: three more values.
         if (const std::size_t pleats = line.find(" Pleats 1 5 "); pleats != std::string::npos) {
             line.replace(pleats, 12, " Pleats 1 8 ");
@@ -1059,7 +1064,7 @@ arrange 0.1 100 1e+21 90 -5 180 60 7.5 0.6666666666666666
 op 4 Rect 1 2 + p 1 p 2 n 60 0 0
 op 5 AddPoint 1 3 n 0.5 n 0 n 0 1 e 4 3 0 1 0
 op 6 AddPoint 1 3 n 0.25 n 0 n 0 1 e 4 1 0 1 0
-op 7 LineBetween 1 5 n 0 n 0 n 0 n 0 n 0 2 c 5 0 0 c 6 0 0 0
+op 7 LineBetween 1 6 n 0 n 0 n 0 n 0 n 0 n 0.5 2 c 5 0 0 c 6 0 0 0
 op 8 Cut 1 0 1 l 7 1 1
 op 9 Mirror 1 0 1 e 4 3 1 8 1 0
 op 10 AdjustPoint 0 2 n 1 n 2 1 c 4 0 1 9 0

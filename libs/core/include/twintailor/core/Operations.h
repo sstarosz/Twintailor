@@ -179,8 +179,9 @@ struct EdgePoint {
 // corners too: start() and end() name them, so that a later line can start where
 // this one ends. The line goes where its corners go. It is straight, or an arc that
 // rises `bulge` above the straight line between its ends (positive to the right of
-// the direction from the start to the end, as for Curve); a Cut along a curved line
-// leaves a curved edge. Like Line, it changes nothing by itself; a Cut can follow it
+// the direction from the start to the end, as for Curve), highest `bulgeAt` of the way
+// from the start to the end: an arc when that is the middle, else a free curve that leans
+// to one end. A Cut along a curved line leaves a curved edge. Like Line, it changes nothing by itself; a Cut can follow it
 // when both ends are on the outline.
 //
 //   OpRef<LineBetween> dart = doc.add(front, LineBetween{.from = body.bottomLeft(), .to = body.topRight(), .toOffset = {-4_cm, 0_cm}});
@@ -191,6 +192,7 @@ struct LineBetween {
     CornerRef to;
     Offset toOffset;
     Expr bulge;
+    Expr bulgeAt = 0.5;  // a share of the straight way from the start to the end
 
     enum class Corner : uint16_t { Start, End };
 

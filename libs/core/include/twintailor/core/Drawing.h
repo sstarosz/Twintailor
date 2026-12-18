@@ -36,6 +36,10 @@ std::vector<Vec2> linePoints(const InternalLine& line, double tolerance = 0.01_c
 // panel. A handle there bends the line as drawn.
 Vec2 pointOnLine(const InternalLine& line, double t);
 
+// The place of an internal line that is furthest from the straight way between its ends,
+// where a handle bends it: its middle when it is straight or an arc.
+Vec2 topOfLine(const InternalLine& line);
+
 // The point halfway along an edge, on the edge itself.
 Vec2 midpoint(const Pattern& pattern, const Edge& edge);
 

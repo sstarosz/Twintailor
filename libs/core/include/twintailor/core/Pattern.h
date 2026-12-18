@@ -83,7 +83,8 @@ struct InternalLine {
     Vec2 end;
     std::optional<CornerRef> startCorner{};
     std::optional<CornerRef> endCorner{};
-    double bulge = 0.0;  // an arc rising this far to the right of start -> end; zero is straight
+    double bulge = 0.0;  // how far it rises to the right of start -> end; zero is straight
+    std::optional<CubicCurve> cubic{};  // its shape when it is highest nearer one end; without it, an arc
     std::vector<Vec2> flat{};  // empty, or its points from start to end on the flat panel when trued
     std::optional<Fold> fold{};  // set by a Crease layer: the cloth is pressed along the line
     friend bool operator==(const InternalLine&, const InternalLine&) = default;

@@ -1991,6 +1991,97 @@ TEST_CASE("a cut along a curved line leaves the line as it was, on both pieces")
     }
 }
 
+TEST_CASE("a line's bulge is highest where its Bulge at says: a quarter of the way along the line")
+{
+    Document doc;
+    const PanelId panel = doc.add(Panel{.name = "panel"});
+    const OpRef<Rect> rect = doc.add(panel, Rect{.width = 40_cm, .height = 20_cm});
+    const OpRef<LineBetween> line = doc.add(panel, LineBetween{.from = rect.bottomLeft(), .fromOffset = {4_cm, 10_cm}, .to = rect.bottomLeft(), .toOffset = {36_cm, 10_cm}, .bulge = 3_cm, .bulgeAt = 0.25});
+    const auto lowest = [&] { return topOfLine(evaluate(doc)[panel].line(line.line())); };
+    EXPECT_NEAR((lowest().y), (7.0), "it rises as far as its bulge, to the right of its way");
+    EXPECT_NEAR((lowest().x), (12.0), "a quarter of the way from its start to its end");
+    EXPECT(evaluate(doc)[panel].line(line.line()).cubic.has_value(), "as a free curve");
+    EXPECT(std::ranges::min(linePoints(evaluate(doc)[panel].line(line.line())), {}, &Vec2::y).y > 7.0 - 1e-9, "no part of it lower than its top");
+
+    // From side to side of the panel, whatever it is highest at and up to half as high as it is long: it stays in it.
+    Document across;
+    const PanelId sheet = across.add(Panel{.name = "sheet"});
+    const OpRef<Rect> whole = across.add(sheet, Rect{.width = 40_cm, .height = 60_cm});
+    const OpRef<LineBetween> side = across.add(sheet, LineBetween{.from = whole.topLeft(), .to = whole.topRight()});
+    for (const double rise : {1.0, 8.0, 20.0})
+        for (const double at : {0.1, 0.2, 0.35, 0.49, 0.51, 0.7, 0.9}) {
+            INFO(rise << " cm at " << at);
+            across.set(side, &LineBetween::bulge, Expr(rise));
+            across.set(side, &LineBetween::bulgeAt, Expr(at));
+            const Result now = evaluate(across);
+            REQUIRE(now.ok());
+            CHECK(length(topOfLine(now[sheet].line(side.line())) - Vec2{40.0 * at, 60.0 - rise}) < 1e-9);
+        }
+
+    doc.set(line, &LineBetween::toOffset, Offset{20_cm, 10_cm});
+    EXPECT_NEAR((lowest().x), (8.0), "still a quarter of the way when an end is moved");
+    doc.set(line, &LineBetween::bulgeAt, Expr(0.5));
+    EXPECT(!evaluate(doc)[panel].line(line.line()).cubic, "in the middle it is an arc of a circle");
+    doc.set(line, &LineBetween::bulgeAt, Expr(0.05));
+    EXPECT(evaluate(doc).failed(line), "nearer an end than a tenth of the way is a problem of its layer");
+}
+
+TEST_CASE("a line highest near one end leans alike whatever is done after it: moved corners, a scale, a mirrored instance, a cut across it and a split along it")
+{
+    Document doc;
+    const PanelId panel = doc.add(Panel{.name = "panel"});
+    const OpRef<Rect> rect = doc.add(panel, Rect{.width = 40_cm, .height = 20_cm});
+    const auto drawn = lineOnEdges(doc, panel, EdgePoint{rect.left(), 0.5}, EdgePoint{rect.right(), 0.5});
+    doc.set(drawn.line, &LineBetween::bulge, Expr(4_cm));
+    doc.set(drawn.line, &LineBetween::bulgeAt, Expr(0.3));
+    const LineRef line = drawn.line.line();
+    const auto lowest = [&](const Document& of, PanelId piece) { return topOfLine(evaluate(of)[piece].line(line)); };
+
+    Document moved = doc;
+    moved.add(panel, AdjustPoint{.corner = drawn.first.corner(), .dx = -10_cm});
+    moved.add(panel, AdjustPoint{.corner = drawn.second.corner(), .dx = 10_cm});
+    EXPECT_NEAR((lowest(moved, panel).x), (-10.0 + 0.3 * 60.0), "corners moved after it keep the share of the way");
+    EXPECT_NEAR((lowest(moved, panel).y), (6.0), "and how far it rises");
+
+    Document scaled = doc;
+    scaled.add(panel, Scale{.x = 2.0, .y = 1.5});
+    EXPECT_NEAR((evaluate(scaled)[panel].line(line).bulge), (6.0), "a scale makes it rise as much more as the panel is higher");
+    const InternalLine stretched = evaluate(scaled)[panel].line(line);
+    EXPECT_NEAR((topOfLine(stretched).x - stretched.start.x), (0.3 * 80.0), "at the same share of the way");
+
+    Document twins = doc;
+    const PanelId twin = twins.add(Panel{.name = "twin"});
+    twins.add(twin, Instance{.source = panel, .mirrored = true});
+    EXPECT_NEAR((lowest(twins, twin).x), (-lowest(doc, panel).x), "a mirrored instance leans the other way on the table");
+
+    Document split = doc;
+    const OpRef<Cut> cut = split.add(panel, Cut{.along = line, .keep = Cut::Side::Left});
+    const PanelId rest = split.add(Panel{.name = "rest"});
+    split.add(rest, Offcut{.of = cut});
+    const Result halves = evaluate(split);
+    REQUIRE(halves.ok());
+    EXPECT((halves[panel].edge(cut.edge()).cubic && halves[rest].edge(cut.edge()).cubic), "a split along it leaves both pieces the free curve");
+    EXPECT_NEAR((halves[panel].length(cut.edge())), (halves[rest].length(cut.edge())), "as long as each other");
+    const auto area = [](const Pattern& shape) {
+        const std::vector<Vec2> loop = outlinePoints(shape);
+        double twice = 0.0;
+        for (std::size_t i = 0; i < loop.size(); ++i) twice += cross(loop[i], loop[(i + 1) % loop.size()]);
+        return twice / 2.0;
+    };
+    EXPECT_NEAR((area(halves[panel]) + area(halves[rest])), (800.0), "and together the panel there was");
+
+    // Cut short by an upright cut 10 cm from the left, and then the panel is cut along what is left of it.
+    Document across = doc;
+    const auto upright = lineOnEdges(across, panel, EdgePoint{rect.bottom(), 0.25}, EdgePoint{rect.top(), 0.75});
+    across.add(panel, Cut{.along = upright.line.line(), .keep = Cut::Side::Right});
+    const std::vector<Vec2> whole = linePoints(evaluate(doc)[panel].line(line));
+    const InternalLine left = evaluate(across)[panel].line(line);
+    EXPECT_NEAR((std::min(left.start.x, left.end.x)), (10.0), "a cut across it cuts it short");
+    EXPECT(std::abs(std::ranges::min(linePoints(left), {}, &Vec2::y).y - std::ranges::min(whole, {}, &Vec2::y).y) < 1e-3, "along the same curve");
+    const OpRef<Cut> along = across.add(panel, Cut{.along = line, .keep = Cut::Side::Left});
+    EXPECT((evaluate(across).ok() && evaluate(across)[panel].contains(along.edge())), "and what is left of it can be cut along");
+}
+
 TEST_CASE("a line that leaves the panel is a problem of its layer, and is not drawn")
 {
     Document doc;

@@ -51,6 +51,18 @@ bool wholeTurn(const Edge& edge);
 // outward on a counter-clockwise outline. Empty when bulge is zero.
 std::optional<Arc> arcFromBulge(Vec2 a, Vec2 b, double bulge);
 
+// A free curve that rises as much, highest `at` (0.1 to 0.9) of the straight way from a to b. It stays
+// between its ends as the arc does, so that a line from side to side of a panel stays in it. Empty when bulge is zero.
+std::optional<CubicCurve> cubicFromBulge(Vec2 a, Vec2 b, double bulge, double at);
+
+// The point `t` of the way along a free curve from a to b, and the piece of it from `from` to `to`.
+Vec2 pointAt(Vec2 a, const CubicCurve& curve, Vec2 b, double t);
+CubicCurve pieceOf(Vec2 a, const CubicCurve& curve, Vec2 b, double from, double to);
+
+// A free curve from a to b as it is when its ends go to newA and newB: as far along the straight way
+// between them, and as high above it, as an arc keeps its bulge.
+CubicCurve carriedAlong(Vec2 a, const CubicCurve& curve, Vec2 b, Vec2 newA, Vec2 newB);
+
 // The arc from a to b that turns through `sweep` degrees (positive is
 // counter-clockwise). Empty when a and b coincide or the sweep is not a
 // proper arc (zero, or a whole turn).

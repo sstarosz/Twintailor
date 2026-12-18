@@ -343,8 +343,10 @@ What comes next is in the [roadmap](../ROADMAP.md).
   about: core says only which layer it is. Why a seam is broken or left open is said only in its card's
   tooltip. A refusal is said by its edge, corner or line only when the gesture named one; a drag of a
   panel, a seam or several corners is said by the pointer.
-- Lines inside a panel: they are straight or an arc (no free curve yet), and a line cannot be
-  sewn to, given a length, or have its own length shown yet. A line must stay inside the
+- Lines inside a panel: they are straight or have one bulge (no S-shaped curve yet), and a line cannot be
+  sewn to, given a length, or have its own length shown yet. A line highest nearer one end is not trued
+  across pressed pleats, as an arc is. The point an end of a line leaves when it is dragged elsewhere stays
+  on its edge, since something else may use it: delete it if it is not wanted. A line must stay inside the
   panel as it is where the line is drawn: one that leaves it is a problem of its layer. A mirrored panel (a mirror applied last) takes no line end inside it
   yet; its corners and edges take lines. Mirror does not copy lines. A line made with
   Line (an angle) stays where it was drawn when a corner moves. Files written before
