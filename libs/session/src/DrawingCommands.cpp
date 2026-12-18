@@ -36,6 +36,8 @@ DrawnPoint onDrawnSide(const Document& doc, PanelId panel, const EdgePoint& show
     return {{drawn.edge, number ? Expr(1.0 - *number) : Expr(1.0) - shown.along}, drawn.through};
 }
 
+constexpr const char* acrossTheMirror =
+    "a line can't cross the mirror of a symmetric panel. Draw it on one half, or switch off \"Applied last\" on the mirror.";
 constexpr const char* mirroredPanelTakesNoPoint =
     "A mirrored panel takes no line end inside it yet. Start or end the line on an edge or a corner, or switch off \"Applied last\" on its mirror.";
 
@@ -573,7 +575,7 @@ std::expected<AddLine::Done, std::string> AddLine::apply(Document& doc, const Re
         }
     }
     if (ends[0].through != ends[1].through)
-        return std::unexpected("a line can't cross the mirror of a symmetric panel. Draw it on one half, or switch off \"Applied last\" on the mirror.");
+        return std::unexpected(acrossTheMirror);
     if (ends[0].corner && ends[1].corner && *ends[0].corner == *ends[1].corner) return std::unexpected("a line needs two different ends");
 
     // Two places on one edge: the one further along gets its corner first, and the other is measured from the
@@ -614,6 +616,72 @@ std::expected<AddLine::Done, std::string> AddLine::apply(Document& doc, const Re
     return Done{line};
 }
 
+namespace {
+
+std::size_t placeAmong(const std::vector<OpId>& layers, OpId layer) { return static_cast<std::size_t>(std::ranges::find(layers, layer) - layers.begin()); }
+
+} // namespace
+
+std::expected<Nothing, std::string> MoveLineEnd::apply(Document& doc, const Result& before) const {
+    if (!doc.contains(panel) || !before[panel].contains(line)) return std::unexpected("there is no such line");
+    const LineBetween* between = doc.contains(line.op) ? std::get_if<LineBetween>(&doc.get(line.op)) : nullptr;
+    if (!between) return std::unexpected("This line was drawn by another layer, which says where it ends. Change that layer instead.");
+    const bool atStart = end == LineBetween::Corner::Start;
+    const OpRef<LineBetween> layer(line.op);
+    if (!(doc.panelOf(layer) == panel)) return std::unexpected("This line comes from the panel " + doc.get(doc.panelOf(layer)).name + ". Change that panel instead.");
+    const Offset was = atStart ? between->fromOffset : between->toOffset;
+    const std::optional<double> x = asNumber(was.x), y = asNumber(was.y);
+    if (!x || !y) return std::unexpected("Locked: where this line ends comes from a formula. Change the formula in its layer.");
+    const auto put = [&](Document& into, std::optional<CornerRef> corner, Offset offset) {
+        if (corner) into.set(layer, atStart ? &LineBetween::from : &LineBetween::to, *corner);
+        into.set(layer, atStart ? &LineBetween::fromOffset : &LineBetween::toOffset, std::move(offset));
+    };
+    const InternalLine& drawn = before[panel].line(line);
+
+    if (const Vec2* inside = std::get_if<Vec2>(&to)) {
+        const Vec2 by = *inside - (atStart ? drawn.start : drawn.end);
+        put(doc, std::nullopt, {Expr(tenth(*x + by.x)), Expr(tenth(*y + by.y))});
+        return Nothing{};
+    }
+    const std::vector<OpId> layers = doc.operations(panel);
+    const std::size_t own = placeAmong(layers, layer);
+    if (const CornerRef* shown = std::get_if<CornerRef>(&to)) {
+        const DrawnCorner corner = drawnSide(doc, panel, *shown);
+        if (!corner.through.empty()) return std::unexpected(acrossTheMirror);
+        if (corner.corner == layer.start() || corner.corner == layer.end()) return std::unexpected("a line needs two different ends");
+        put(doc, corner.corner, {});
+        // A corner that a later layer makes is not there yet where the line is drawn.
+        if (const std::size_t maker = placeAmong(layers, corner.corner.op); maker < layers.size() && maker > own) doc.move(layer, maker);
+        return Nothing{};
+    }
+    const DrawnPoint shown = onDrawnSide(doc, panel, std::get<EdgePoint>(to));
+    if (!shown.through.empty()) return std::unexpected(acrossTheMirror);
+    if (const std::optional<double> along = asNumber(shown.at.along); along && (*along <= 0.0 || *along >= 1.0))
+        return std::unexpected("a place on an edge lies between its two corners. Use the corner itself for an end.");
+    const KeptPlace kept = fromTheNearerEnd(doc, before, panel, shown.at);
+    const Pattern& whole = before[panel];
+    if (!whole.contains(shown.at.edge)) return std::unexpected("there is no such edge");
+    const double share = asNumber(shown.at.along).value_or(0.5);
+    const Vec2 wanted = placeOf(whole, OnEdge{shown.at.edge, whole.length(shown.at.edge, share) / whole.length(shown.at.edge)});
+    // The new corner goes just before the line. Where a layer after the line made that edge, or moves it, the
+    // corner goes after that layer instead, and the line with it.
+    Document last = doc;
+    for (const bool lineGoesLast : {false, true}) {
+        Document made = doc;
+        const OpRef<AddPoint> point = made.add(panel, AddPoint{.at = kept.at, .measured = kept.measured});
+        if (lineGoesLast) made.move(layer, made.operations(panel).size() - 1);
+        else made.move(point, own);
+        put(made, point.corner(), {});
+        const Result after = evaluate(made);
+        moveSeamEndsOntoPieces(made, before, after);
+        last = std::move(made);
+        const Pattern& shape = after[panel];
+        if (!after.failed(point) && !after.failed(layer) && shape.contains(line) && length((atStart ? shape.line(line).start : shape.line(line).end) - wanted) < 0.1) break;
+    }
+    doc = std::move(last);
+    return Nothing{};
+}
+
 std::expected<Nothing, std::string> BendLine::apply(Document& doc, const Result& before) const {
     if (!doc.contains(panel) || !before[panel].contains(line)) return std::unexpected("there is no such line");
     const LineBetween* between = doc.contains(line.op) ? std::get_if<LineBetween>(&doc.get(line.op)) : nullptr;
@@ -629,6 +697,12 @@ std::expected<Nothing, std::string> BendLine::apply(Document& doc, const Result&
         // How far to the right of the line, which is the way a positive bulge goes, the point is from its middle.
         const Vec2 left = leftOf(normalized(along)), right{-left.x, -left.y};
         wanted = tenth(dot(*through - (drawn.start + along * 0.5), right));
+        // And how far along the line it is, unless a formula says so; not nearer an end than a tenth of the way.
+        if (const std::optional<double> at = asNumber(between->bulgeAt); at && wanted != 0.0) {
+            const auto shareOf = [&](Vec2 p) { return dot(p - drawn.start, along) / (chord * chord); };
+            const double now = drawn.bulge == 0.0 ? *at : shareOf(topOfLine(drawn));
+            doc.set(OpRef<LineBetween>(line.op), &LineBetween::bulgeAt, Expr(std::clamp(std::round((*at + shareOf(*through) - now) * 100.0) / 100.0, 0.1, 0.9)));
+        }
     } else {
         if (std::abs(drawn.bulge) > 1e-9) return std::unexpected("this line is curved already: drag the handle in its middle");
         wanted = std::max(tenth(chord / 6.0 * gently), 0.1);

@@ -60,6 +60,7 @@ template <class Visit> std::string_view describe(LineBetween& op, Visit visit) {
     visit("End offset x", op.toOffset.x, Limits::any(), Unit::Length);
     visit("End offset y", op.toOffset.y, Limits::any(), Unit::Length);
     visit("Bulge", op.bulge, Limits::any(), Unit::Length);
+    visit("Bulge at", op.bulgeAt, Limits::between(0.1, 0.9), Unit::Fraction);
     return "Line";
 }
 template <class Visit> std::string_view describe(Offcut&, Visit) { return "Offcut"; }

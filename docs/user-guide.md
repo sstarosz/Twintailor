@@ -256,8 +256,11 @@ length. With no edge selected, Measure is the tape for the body (above).
   where it starts and where it ends: on a corner, on the end of another line, on an
   edge (a corner is made there, as the Point tool does), or anywhere inside the
   panel. A line can start where the one before it ended. Each end is a corner plus
-  how far from it (x and y, zero on the corner), all in the line's layer; an end
-  inside the panel is dragged with Select. The lines go with their corners when
+  how far from it (x and y, zero on the corner), all in the line's layer. An end
+  inside the panel is dragged with Select: let go near a corner, the end of another line or an edge
+  (a ring shows it), it is on that one from then on and follows it; elsewhere it stays as far from
+  its corner as you put it. An end that is on a corner is dragged in the edge mode: click the line,
+  and its two ends are squares to drag. A drag of them with the panel selected moves the corner. The lines go with their corners when
   they move or the panel changes. A cut keeps the lines that are inside what is
   left, cuts short one that crosses it, and drops one that is outside; a split
   gives each piece its lines. Cut and Split are offered only the lines that go from
@@ -274,8 +277,10 @@ length. With no edge selected, Measure is the tape for the body (above).
   pointer is on one side of the line that piece, which stays, lights up and the other is dimmed. Esc or a click
   off the panel cuts nothing. To keep both pieces, use Split.
 - **Curved lines**: the Curve tool (V) takes a line too. A click bends it a little and
-  shows a small circle in its middle; drag that circle with Select to shape the arc
-  (the line's layer has the same number, **Bulge**, which can be a formula). A cut along
+  shows a small circle in its middle; drag that circle with Select to shape the curve: how far it
+  rises, and how far along the line it is highest, to a tenth of the way from either end. Both are written beside the
+  circle ("8 cm at 25 %"; only the first when it is highest in the middle, where it is an arc of a circle). The line's layer has the same numbers,
+  **Bulge** and **Bulge at**, which can be formulas. A cut along
   a curved line leaves a curved edge, and a split gives both pieces that curve: an
   armhole, a neckline or a curved hem. A line has to stay inside the panel: the handle stops
   where the arc would leave it, and a line that does leave (by a typed bulge, or a panel made

@@ -237,6 +237,13 @@ Problem setLineLength(Pattern& pattern, const LineRef& line, double wanted, SetL
     });
 }
 
+namespace {
+
+// How far the top of a line is to the right of the straight way from its start to its end.
+double riseOf(const InternalLine& line) { return -cross(normalized(line.end - line.start), topOfLine(line) - line.start); }
+
+} // namespace
+
 Problem scale(Pattern& pattern, double x, double y) {
     const bool evenly = std::abs(x - y) < 1e-12;
     if (!evenly && std::ranges::any_of(pattern.edges, [](const Edge& e) { return wholeTurn(e); }))
@@ -246,10 +253,12 @@ Problem scale(Pattern& pattern, double x, double y) {
     const Vec2 middle = box->middle();
     std::vector<double> sweeps;  // each curved line turns through the same angle between its moved ends
     for (const InternalLine& line : pattern.lines) {
-        const std::optional<Arc> arc = arcFromBulge(line.start, line.end, line.bulge);
+        const std::optional<Arc> arc = line.cubic ? std::nullopt : arcFromBulge(line.start, line.end, line.bulge);
         sweeps.push_back(arc ? arc->sweep : 0.0);
     }
     forEachPoint(pattern, [&](Vec2& p) { p = {middle.x + (p.x - middle.x) * x, middle.y + (p.y - middle.y) * y}; });
+    for (InternalLine& line : pattern.lines)
+        if (line.cubic) line.bulge = riseOf(line);
     for (std::size_t i = 0; i < sweeps.size(); ++i)
         if (sweeps[i] != 0.0) pattern.lines[i].bulge = length(pattern.lines[i].end - pattern.lines[i].start) / 2.0 * std::tan(radians(sweeps[i]) / 4.0);
     for (InnerPoint& point : pattern.points) point.offset = {point.offset.x * x, point.offset.y * y};  // the end of a line stays as far from its corner, scaled too
@@ -351,8 +360,11 @@ void followCorners(Pattern& pattern) {
         if (point.anchor && pattern.contains(*point.anchor)) point.position = pattern.position(*point.anchor) + point.offset;
     const auto where = [&](const CornerRef& corner, Vec2 now) { return pattern.contains(corner) ? pattern.position(corner) : now; };
     for (InternalLine& line : pattern.lines) {
-        if (line.startCorner) line.start = where(*line.startCorner, line.start);
-        if (line.endCorner) line.end = where(*line.endCorner, line.end);
+        const Vec2 start = line.startCorner ? where(*line.startCorner, line.start) : line.start;
+        const Vec2 end = line.endCorner ? where(*line.endCorner, line.end) : line.end;
+        if (line.cubic) line.cubic = carriedAlong(line.start, *line.cubic, line.end, start, end);
+        line.start = start;
+        line.end = end;
     }
 }
 
@@ -485,11 +497,24 @@ void keepLinesInside(Pattern& pattern) {
             continue;
         }
         const auto pieces = static_cast<double>(shape.size() - 1);
+        // Where the curve itself, not the straight piece that stands in for it, crosses the side a-b: found by
+        // halving the piece, so that the end it gets is on the outline and can be cut from.
+        const auto onTheCurve = [&](double piece, double across, Vec2 a, Vec2 b) {
+            const auto side = [&](double t) { return cross(b - a, pointOnLine(line, t) - a); };
+            double low = piece / pieces, high = (piece + 1.0) / pieces;
+            const bool lowIsNegative = side(low) < 0.0, highIsNegative = side(high) < 0.0;
+            if (shape.size() == 2 || lowIsNegative == highIsNegative) return (piece + across) / pieces;
+            for (int step = 0; step < 50; ++step) {
+                const double middle = (low + high) / 2.0;
+                ((side(middle) < 0.0) == lowIsNegative ? low : high) = middle;
+            }
+            return (low + high) / 2.0;
+        };
         std::vector<double> marks{0.0, 1.0};
         for (std::size_t k = 0; k + 1 < shape.size(); ++k)
             for (std::size_t i = 0; i < loop.size(); ++i)
                 if (const std::optional<double> t = crossing(shape[k], shape[k + 1], loop[i], loop[(i + 1) % loop.size()]))
-                    marks.push_back((static_cast<double>(k) + *t) / pieces);
+                    marks.push_back(onTheCurve(static_cast<double>(k), *t, loop[i], loop[(i + 1) % loop.size()]));
         std::ranges::sort(marks);
         // The longest stretch of the line that is inside the outline.
         double from = 0.0, to = 0.0;
@@ -503,8 +528,9 @@ void keepLinesInside(Pattern& pattern) {
             continue;
         }
         const Vec2 start = pointOnLine(line, from), end = pointOnLine(line, to);
-        // What is left of a curved line is part of the same circle.
-        if (const std::optional<Arc> arc = arcFromBulge(line.start, line.end, line.bulge); arc && (from > 1e-9 || to < 1.0 - 1e-9))
+        // What is left of a curved line is part of the same curve, or of the same circle.
+        if (line.cubic) line.cubic = pieceOf(line.start, *line.cubic, line.end, from, to);
+        else if (const std::optional<Arc> arc = arcFromBulge(line.start, line.end, line.bulge); arc && (from > 1e-9 || to < 1.0 - 1e-9))
             line.bulge = length(end - start) / 2.0 * std::tan(radians(arc->sweep * (to - from)) / 4.0);
         // A trimmed end is where the cut left it, no longer where its anchor puts it.
         const auto trimmed = [&](const std::optional<CornerRef>& name, Vec2 now) {
@@ -515,6 +541,7 @@ void keepLinesInside(Pattern& pattern) {
         if (to < 1.0 - 1e-9) trimmed(line.endCorner, end);
         line.start = start;
         line.end = end;
+        if (line.cubic) line.bulge = riseOf(line);
         kept.push_back(std::move(line));
     }
     pattern.lines = std::move(kept);
@@ -690,7 +717,7 @@ void trueTheLines(Pattern& pattern) {
     const bool pressed = anyPressed(pattern);
     for (InternalLine& line : pattern.lines) {
         line.flat.clear();
-        if (!pressed) continue;
+        if (!pressed || line.cubic) continue;  // a free curve stays as it is drawn, as a hem that is one does
         const std::optional<Trued> shape = trued(pattern, linePoints(line), line.bulge != 0.0 ? std::optional(line.bulge) : std::nullopt);
         if (!shape) continue;
         for (std::size_t i = 0; i + 1 < shape->flat.size(); ++i) {
@@ -767,13 +794,13 @@ double areaInside(const Pattern& pattern, const std::vector<Edge>& loop) {
 
 } // namespace
 
-Problem cut(Pattern& pattern, Vec2 from, Vec2 to, double bulge, bool keepLeft,
+Problem cut(Pattern& pattern, const InternalLine& line, bool keepLeft,
             const EdgeRef& cutEdge, const CornerRef& startCorner, const CornerRef& endCorner) {
-    const std::optional<Place> fromPlace = locate(pattern, from);
+    const std::optional<Place> fromPlace = locate(pattern, line.start);
     if (!fromPlace) return "the line no longer starts on the outline";
     const uint32_t start = splitAt(pattern, *fromPlace, startCorner);
 
-    const std::optional<Place> toPlace = locate(pattern, to);
+    const std::optional<Place> toPlace = locate(pattern, line.end);
     if (!toPlace) return "the line no longer ends on the outline";
     const uint32_t end = splitAt(pattern, *toPlace, endCorner);
 
@@ -795,7 +822,8 @@ Problem cut(Pattern& pattern, Vec2 from, Vec2 to, double bulge, bool keepLeft,
     added.start = keepLeft ? start : end;
     added.end = keepLeft ? end : start;
     // A curved line leaves a curved edge: walked the other way round, the same curve bulges the other way.
-    added.arc = arcFromBulge(pattern.vertices[added.start].position, pattern.vertices[added.end].position, keepLeft ? bulge : -bulge);
+    if (line.cubic) added.cubic = keepLeft ? *line.cubic : CubicCurve{line.cubic->control2, line.cubic->control1};
+    else added.arc = arcFromBulge(pattern.vertices[added.start].position, pattern.vertices[added.end].position, keepLeft ? line.bulge : -line.bulge);
     // A hole in the panel (a dart inside it) is what the outline walks round between going in by a slit and
     // coming out by the next. A cut through one would leave neither piece its dart whole.
     const std::vector<Vec2> along = edgePoints(pattern, added);
@@ -1114,6 +1142,10 @@ Problem pleat(Pattern& pattern, std::size_t index, int count, double depth, doub
         };
         for (InnerPoint& point : pattern.points) carry(point.position);
         for (InternalLine& line : pattern.lines) {
+            if (line.cubic) {
+                if (past(line.start)) line.cubic->control1 = carried(line.cubic->control1);
+                if (past(line.end)) line.cubic->control2 = carried(line.cubic->control2);
+            }
             carry(line.start);
             carry(line.end);
         }

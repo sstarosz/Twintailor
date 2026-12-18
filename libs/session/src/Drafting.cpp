@@ -892,6 +892,26 @@ Outcome Drafting::on(Session& session, const MoveLineBend& g) {
     return outcome;
 }
 
+Outcome Drafting::on(Session& session, const MoveLineEndTo& g) {
+    Outcome outcome;
+    const Document& doc = session.document();
+    if (!doc.contains(g.panel)) return outcome;
+    if (g.phase == DragPhase::Begin) {
+        // Locked where it ends by a formula, or drawn by another layer or panel: the first step says why, and the rest do nothing.
+        const LineBetween* between = doc.contains(g.line.op) && doc.panelOf(g.line.op) == g.panel ? std::get_if<LineBetween>(&doc.get(g.line.op)) : nullptr;
+        const Offset* const offset = !between ? nullptr : g.end == LineBetween::Corner::Start ? &between->fromOffset : &between->toOffset;
+        draggingHandle_ = offset && asNumber(offset->x) && asNumber(offset->y);
+        if (mode_ != SelectionMode::Edge) {
+            show(doc, g.panel);
+            selection.corners = {{g.panel, cornerOf(g.line.op, g.end)}};
+        }
+    } else if (!draggingHandle_) {
+        return outcome;
+    }
+    taken(session.preview(dragIn(session), MoveLineEnd{g.panel, g.line, g.end, lineEnd(doc, g.panel, g.to)}), outcome);
+    return outcome;
+}
+
 Outcome Drafting::on(Session& session, const MoveEdgeBend& g) {
     Outcome outcome;
     const Document& doc = session.document();

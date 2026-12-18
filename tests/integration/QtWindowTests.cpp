@@ -1213,6 +1213,47 @@ TEST_CASE("a line starts anywhere inside a panel, a second one starts from where
     EXPECT_NEAR((fromCorner()), (7.5), "one undo puts it back");
 }
 
+// #336
+TEST_CASE("an end of a line is dragged onto a corner, off it again in the edge mode, and onto an edge", "[qt]")
+{
+    Table w;
+    TableView* table = w.table();
+    const PanelId plain = w.panel("plain");
+    const Vec2 bottomLeft = w.corner(plain, -1, -1), topRight = w.corner(plain, 1, 1);
+    const OpRef<Rect> rect(first<Rect>(w.doc(), plain));
+    const auto onTable = [&](Vec2 own) { return table->toScreen(own - w.window.session().editor().shapes()[plain].position(rect.bottomLeft()) + bottomLeft); };
+    choose(w, Tool::Line);
+    click(table, table->toScreen(bottomLeft + Vec2{7.5, 5.0}));
+    click(table, table->toScreen(bottomLeft + Vec2{12.0, 6.0}));
+    REQUIRE(lastIs<LineBetween>(w.doc(), plain));
+    const OpRef<LineBetween> line(w.doc().operations(plain).back());
+    const auto drawn = [&] { return w.window.session().editor().shapes()[plain].line(line.line()); };
+    const std::size_t layers = w.doc().operations(plain).size();
+
+    choose(w, Tool::Select);
+    w.window.select(plain);
+    drag(table, onTable(drawn().end), table->toScreen(topRight) + QPointF(3, 2));
+    EXPECT((w.doc().get(line).to == rect.topRight() && drawn().end == w.window.session().editor().shapes()[plain].position(rect.topRight())),
+           "let go near a corner, the end is on it and refers to it");
+    w.window.shelf()->undo()->trigger();
+    EXPECT((w.doc().get(line).to != rect.topRight()), "one undo takes it back");
+    w.window.shelf()->redo()->trigger();
+
+    // On a corner of the outline a drag there moves the corner; with the line selected it is the line's end.
+    w.window.shelf()->action(session::SelectionMode::Edge)->trigger();
+    click(table, onTable((drawn().start + drawn().end) * 0.5));
+    const Vec2 corner = w.window.session().editor().shapes()[plain].position(rect.topRight());
+    drag(table, onTable(drawn().end), by(onTable(drawn().end), table, -8, -6));
+    EXPECT((w.window.session().editor().shapes()[plain].position(rect.topRight()) == corner), "the corner stays");
+    EXPECT((std::abs(drawn().end.x - (corner.x - 8.0)) < 0.11 && std::abs(drawn().end.y - (corner.y - 6.0)) < 0.11), "and the line ends where it was let go");
+    EXPECT((w.doc().operations(plain).size() == layers), "and no layer is added");
+
+    const Vec2 onTheRight{corner.x, corner.y - 5.0};
+    drag(table, onTable(drawn().end), onTable(onTheRight) + QPointF(-4, 0));
+    EXPECT((std::abs(drawn().end.x - corner.x) < 1e-6 && std::abs(drawn().end.y - onTheRight.y) < 0.11), "near an edge it goes onto the edge");
+    EXPECT((w.doc().operations(plain).size() == layers + 1), "which gets a corner there, once for the whole drag");
+}
+
 TEST_CASE("the Length tool takes a line: its label is shown, the distance between its ends is typed, and the sides bend", "[qt]")
 {
     Table w;
