@@ -13,6 +13,7 @@
 #include <QGuiApplication>
 #include <QHBoxLayout>
 #include <QLabel>
+#include <QLineEdit>
 #include <QMenu>
 #include <QMouseEvent>
 #include <QPropertyAnimation>
@@ -557,14 +558,17 @@ void AttributeEditor::rebuildLayers(const Document& doc, const Result& shapes) {
             eye->setEnabled(op != base);
             connect(eye, &QToolButton::clicked, this, [this, op, on] { emit layerSwitched(op, !on); });
             const QColor colour = !problem.isEmpty() ? theme::error : appliedLast(operation) ? theme::symmetry : on && !afterViewed ? theme::text : theme::quiet;
-            auto* name = new ElidedButton(QString::fromUtf8(label(operation)), box);
+            // Its own name if it has one, or its kind.
+            const QString kindName = QString::fromUtf8(label(operation));
+            const QString ownName = QString::fromStdString(doc.name(op));
+            auto* name = new ElidedButton(ownName.isEmpty() ? kindName : ownName, box);
             name->setIcon(icon(iconOf(operation), colour));
             name->setObjectName("layerName");
             name->setFlat(true);
             name->setStyleSheet(QString("text-align: left; color: %1; %2").arg(colour.name(), on ? "" : "text-decoration: line-through;"));
             const QString how = "Click: close or open.  Alt+click: show the panel as it was at this step.  Drag: move the layer.";
             // What is wrong first; then the whole name, which the button may be too narrow for.
-            const QString said = QString::fromUtf8(label(operation)) + "\n" + how;
+            const QString said = (ownName.isEmpty() ? kindName : ownName + " (" + kindName + ")") + "\n" + how;
             name->setToolTip(problem.isEmpty() ? said : problem + "\n" + said);
             // The name gives way before the buttons beside it, so a narrow dock needs no scroll bar.
             name->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
@@ -610,6 +614,17 @@ void AttributeEditor::rebuildLayers(const Document& doc, const Result& shapes) {
                 grid->setSpacing(4);
                 grid->setColumnStretch(1, 1);  // what is chosen or typed has the room the names leave
                 int line = 0;
+                // A name for what the layer is for; empty, it is called by its kind.
+                grid->addWidget(new QLabel("Name", box), line, 0);
+                auto* naming = new QLineEdit(ownName, box);
+                naming->setObjectName("layerOwnName");
+                naming->setPlaceholderText(kindName);
+                naming->setToolTip("A name for what this layer is for, such as \"neck point\". It is shown on the card and where the layer is used. Empty: the layer is called " + kindName + ".");
+                connect(naming, &QLineEdit::editingFinished, this, [this, op, naming] {
+                    if (naming->isModified()) emit layerRenamed(op, naming->text());
+                    naming->setModified(false);
+                });
+                grid->addWidget(naming, line++, 1);
                 for (const ReferenceField& reference : references(operation)) {
                     grid->addWidget(new QLabel(QString::fromUtf8(reference.label), box), line, 0);
                     const QString used = QString::fromStdString(nameOf(reference.value, doc));

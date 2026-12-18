@@ -70,7 +70,8 @@ struct ReferenceField {
 std::vector<ReferenceField> references(const OpData& operation);
 
 
-// An operation by its place in its panel and its label: "2. Curve".
+// An operation by its place in its panel and its own name, or its label when it has none: "2. Curve",
+// "3. neck point".
 std::string layerName(OpId operation, const Document& doc);
 
 // What a reference points at, in words: "top edge of 1. Rectangle",

@@ -456,6 +456,11 @@ length. With no edge selected, Measure is the tape for the body (above).
   Editor, the table lights what it does: the corner an Adjust point moves, the
   edge a Curve bends, the line a Line draws, a mirror's other half. A layer
   that names nothing, as Scale, lights its whole panel.
+- **A layer's name**: type a name for what a layer is for ("neck point") in
+  **Name** at the top of its open card. The card is called by it, and a layer
+  that uses one of its edges or corners says it: "top edge of 1. front block".
+  Clear it to call the layer by its kind again. The garment samples name their
+  layers so.
 - **A layer's problem**: a step that cannot be done, as one whose edge an
   earlier step took away, has a red name and a warning sign. Pointing at it
   says why.

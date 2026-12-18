@@ -1048,6 +1048,9 @@ void MainWindow::connectParts() {
         refresh();  // shows the old name again
     });
     connect(attributes_, &AttributeEditor::layerSwitched, this, [this](OpId layer, bool on) { answer(session_.run(session::SwitchLayer{layer, on})); });
+    connect(attributes_, &AttributeEditor::layerRenamed, this, [this](OpId layer, const QString& name) {
+        answer(session_.run(session::RenameLayer{layer, name.toStdString()}));
+    });
     connect(attributes_, &AttributeEditor::layerOpened, this, [this] { refresh(); });
     // Escape comes back from looking at an earlier step; it is only taken while looking back.
     showAllSteps_ = new QShortcut(QKeySequence(Qt::Key_Escape), this);

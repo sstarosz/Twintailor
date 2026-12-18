@@ -121,6 +121,8 @@ signals:
     void thicknessTyped(QString text);
     void thicknessDragged(double value, twintailor::session::DragPhase phase);
     void layerSwitched(twintailor::OpId layer, bool on);
+    // A name typed for a layer, under its open card; empty: called by its kind again.
+    void layerRenamed(twintailor::OpId layer, QString name);
     // A layer dragged to a place among the panel's operations (oldest first).
     void layerMoved(twintailor::OpId layer, std::size_t to);
     void layerRemoved(twintailor::OpId layer);

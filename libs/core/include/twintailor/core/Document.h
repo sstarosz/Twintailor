@@ -269,6 +269,8 @@ public:
     // Switches an operation off or on. One that is off stays in the list but
     // is skipped when the panel is built.
     void setEnabled(OpId operation, bool enabled);
+    // Names an operation for what it is for ("neck point"); empty: it is called by its kind.
+    void rename(OpId operation, std::string name);
     // Moves an operation to position `index` within its own panel.
     void move(OpId operation, std::size_t index);
 
@@ -323,6 +325,7 @@ public:
     std::vector<MeasurementId> measurements() const;
     PanelId panelOf(OpId operation) const;
     bool enabled(OpId operation) const;
+    const std::string& name(OpId operation) const;  // empty: none of its own
     // What the panel follows: its first operation that is switched on, if that is
     // an Instance. None: the panel has a shape of its own.
     std::optional<Instance> instanceOf(PanelId panel) const;
@@ -356,6 +359,7 @@ private:
         OpId id;
         OpData data;
         bool enabled = true;
+        std::string name{};
     };
     struct PanelEntry {
         PanelId id;

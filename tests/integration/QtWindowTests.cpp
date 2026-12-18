@@ -10959,3 +10959,37 @@ TEST_CASE("a whole ring shows no slit and no corner at its ends; a half ring kee
     EXPECT((clickCorners(whole) == 0), "no corner there");
     EXPECT((clickCorners(half) == 4), "four corners");
 }
+
+// #340
+TEST_CASE("a layer is renamed under its open card in one undo step, and its name is shown on its card and where it is used", "[qt]")
+{
+    Window w;
+    const PanelId front = w.panel("front");
+    w.window.select(front);
+    settle(w);
+    const OpId rect = first<Rect>(w.doc(), front);
+    const OpId armhole = first<Curve>(w.doc(), front);
+    QWidget* card = w.window.attributes()->findChild<QWidget*>(QString("layer%1").arg(rect.value));
+    REQUIRE(card != nullptr);
+    auto* field = card->findChild<QLineEdit*>("layerOwnName");
+    REQUIRE(field != nullptr);
+    const std::string was = w.doc().name(rect);  // the sample names it
+    EXPECT((field->text() == QString::fromStdString(was) && field->placeholderText() == "Rectangle"), "it shows its name, and its kind faintly for when it has none");
+    field->setFocus();
+    field->setText("front block");
+    field->setModified(true);  // as typed
+    QKeyEvent pressed(QEvent::KeyPress, Qt::Key_Return, Qt::NoModifier);
+    QApplication::sendEvent(field, &pressed);
+    settle(w);
+    EXPECT((w.doc().name(rect) == "front block"), "the name is taken");
+    card = w.window.attributes()->findChild<QWidget*>(QString("layer%1").arg(rect.value));
+    REQUIRE(card != nullptr);
+    EXPECT((card->findChild<QPushButton*>("layerName")->toolTip().startsWith("front block (Rectangle)")), "its card is called by it, and says its kind");
+    QWidget* user = w.window.attributes()->findChild<QWidget*>(QString("layer%1").arg(armhole.value));
+    REQUIRE(user != nullptr);
+    bool named = false;
+    for (const QPushButton* button : user->findChildren<QPushButton*>()) named = named || button->toolTip().contains("of 1. front block");
+    EXPECT(named, "a layer that uses it names it so");
+    w.window.shelf()->undo()->trigger();
+    EXPECT((w.doc().name(rect) == was), "one undo gives back the name it had");
+}
