@@ -418,6 +418,7 @@ void MainWindow::tick() {
     outliner_->showBody(bodyNow());
     outliner_->showPanelStates(session_.hiddenPanels(), session_.inactivePanels());
     outliner_->showSeamStates(session_.hiddenSeams());
+    parameters_->showMeasurementStates(session_.hiddenMeasurements());
     showMeshCounts();
     attributes_->showOpenSeams(session_.cloth().open);
     if (autosave_)
@@ -1004,6 +1005,10 @@ void MainWindow::connectParts() {
     connect(parameters_, &ParametersPanel::measurementRemoved, this, [this](MeasurementId measurement) {
         if (session_.document().contains(measurement)) answer(session_.run(session::RemoveMeasurement{measurement}));
     });
+    connect(parameters_, &ParametersPanel::measurementShownChanged, this, [this](MeasurementId measurement, bool shown) {
+        session_.setMeasurementShown(measurement, shown);
+        tick();
+    });
     connect(parameters_, &ParametersPanel::measurementPointed, this, [this](std::optional<MeasurementId> measurement) {
         litMeasurement_ = measurement;
         showSpace();
@@ -1495,7 +1500,7 @@ void MainWindow::buildMenus() {
     measurementsAction_->setObjectName("measurements");
     measurementsAction_->setCheckable(true);
     measurementsAction_->setChecked(true);
-    measurementsAction_->setToolTip("Draws the measurements' tapes on the body in 3D, with their lengths. While a measuring tool is chosen they show whatever this says.");
+    measurementsAction_->setToolTip("Draws the measurements' tapes on the body in 3D, with their lengths. While a measuring tool is chosen they show whatever this says. One is hidden with the eye in its row under Parameters.");
     connect(measurementsAction_, &QAction::triggered, this, [this] { showSpace(); });
     markInstancesAction_ = view->addAction("Instances in violet");
     markInstancesAction_->setObjectName("markInstances");

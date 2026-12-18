@@ -86,6 +86,7 @@ struct Lines {
     Colour colour{};
     float width = 1.0F;  // in picture pixels; one where the card draws no wider (Renderer::widestLine)
     float lift = 0.0F;   // drawn this many cm nearer the eye, on the same spot of the picture, so that a surface they lie on does not cut them
+    float behind = 0.0F;  // how much of them shows where a panel hides them, of 1; the body hides them whole whatever this says
 };
 
 // Where words stand against the place they are for, on the screen.

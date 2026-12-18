@@ -45,6 +45,7 @@ struct SceneState {
     std::vector<PanelId> frozen;  // panels deactivated: they take no part in the cloth
     std::vector<PanelId> hidden;  // panels not drawn in space
     std::vector<SeamId> hiddenSeams;
+    std::vector<MeasurementId> hiddenMeasurements{};  // whose tapes are not drawn on the body
     bool bodyHidden = false;  // and so out of the simulation
     bool bodySeeThrough = false;
     bool groundOff = false;  // no floor: the cloth may go below y = 0

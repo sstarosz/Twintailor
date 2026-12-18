@@ -61,7 +61,9 @@ along the skin, which has no other way to lie), or removed; all of these are
 undo steps. Its tape is drawn on the body in teal, with its length written beside it in
 white, whichever tool is chosen; a tape along the skin has a dot on each spot it
 goes through. The one whose row the pointer is on is amber. **View > Measurements** turns
-all of them off (a Measure tool shows them while it is chosen, to see what is being measured). A click on the
+all of them off (a Measure tool shows them while it is chosen, to see what is being measured). The **eye** in a
+measurement's row hides that one alone, with its length and dots, and is saved with the file; formulas use it as before,
+and it shows while the pointer is on its row. Where cloth lies over a tape the tape is drawn faint. A click on the
 body works through the cloth on it; with the body hidden there is nothing to
 click. Escape, in the 3D view, goes back to Select.
 

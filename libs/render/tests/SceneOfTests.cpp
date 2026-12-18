@@ -998,6 +998,12 @@ TEST_CASE("a measurement's tape is drawn round the body when asked for, the one 
     EXPECT(sceneOf(session, {}).lines.size() == without, "none unless asked for");
     EXPECT(sceneOf(session, {.litMeasurement = id}).lines.size() == without + 1, "the one pointed at on its own");
     EXPECT(sceneOf(session, {.body = false, .measures = true}).lines.size() == without, "with no body shown, none");
+    // #332
+    EXPECT((all.lines.back().behind > 0.0F && all.lines.back().behind < 0.6F && all.lines.front().behind == 0.0F), "where cloth lies over it a tape is drawn faint; the floor's grid is not drawn there");
+    session.setMeasurementShown(id, false);
+    const Scene hidden = sceneOf(session, {.measures = true}, &body);
+    EXPECT((hidden.lines.size() == without && hidden.labels.empty()), "hidden, it has no line and no words");
+    EXPECT(sceneOf(session, {.litMeasurement = id}).lines.size() == without + 1, "but shows while its row is pointed at");
 }
 
 // #251

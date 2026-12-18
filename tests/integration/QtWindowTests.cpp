@@ -8201,6 +8201,19 @@ TEST_CASE("with the Measure tool a click on the body measures round it; the list
     w.window.tick();
     EXPECT((w.doc().measurements().size() == 1 && panel.nameField(second) == nullptr), "the bin removes it");
 
+    // The eye in its row (#332).
+    const std::size_t drawn = loops();
+    const bool couldUndo = w.window.session().editor().canUndo();
+    panel.eyeButton(waist)->click();
+    EXPECT((loops() == drawn - 1 && space.scene()->labels.empty()), "hidden with its eye, its tape and its length are not drawn, also while Measure is chosen");
+    EXPECT((panel.eyeButton(waist)->toolTip().startsWith("Hidden") && w.window.session().editor().canUndo() == couldUndo), "the eye says so");
+    EXPECT((w.window.session().unsaved() && w.window.session().state().hiddenMeasurements == std::vector<MeasurementId>{waist}), "and the file will say it is hidden");
+    emit panel.measurementPointed(waist);
+    EXPECT((loops() == drawn), "it shows while its row is pointed at");
+    emit panel.measurementPointed(std::nullopt);
+    panel.eyeButton(waist)->click();
+    EXPECT((loops() == drawn && !panel.eyeButton(waist)->toolTip().startsWith("Hidden")), "a second click shows it again");
+
     // The room to leave: a share or a number of cm, typed beside the length.
     const double measured = w.doc().get(waist).length;
     const auto typeEase = [&](const char* text) {

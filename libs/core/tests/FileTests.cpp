@@ -215,9 +215,11 @@ TEST_CASE("how the scene was left is saved beside the pattern")
     const PanelId front = doc.add(Panel{.name = "front"}), back = doc.add(Panel{.name = "back"});
     const OpRef<Rect> a = doc.add(front, Rect{.width = 30_cm, .height = 40_cm}), b = doc.add(back, Rect{.width = 30_cm, .height = 40_cm});
     const SeamId seam = doc.add(Seam::between({front, a.right()}, {back, b.left()}));
+    const MeasurementId waist = doc.add(Measurement{.name = "waist", .spots = {SurfaceSpot{4, 0.25, 0.5}}, .length = 68.0});
     const SceneState left{.frozen = {back},
                           .hidden = {front, back},
                           .hiddenSeams = {seam},
+                          .hiddenMeasurements = {waist},
                           .bodyHidden = true,
                           .bodySeeThrough = true,
                           .drape = SavedDrape{.time = 2.0 / 3.0,
@@ -252,8 +254,8 @@ TEST_CASE("how the scene was left is saved beside the pattern")
     EXPECT((problem("drape 1 0 1\ncloth 1 0 0 1 0\nd 0 0 nan 0 0\n").line == 5), "a place that is not a number");
     EXPECT((problem("cloth 1 0 0 0 0\n").line == 3), "cloth with no drape before it");
     EXPECT((problem("d 0 0 0 0 0\n").line == 3 && problem("f 0 0 0\n").line == 3), "or particles and triangles with no cloth");
-    EXPECT((problem("frozen 9\n").line == 3 && problem("hidden 9\n").line == 3 && problem("hiddenseam 9\n").line == 3),
-           "a panel or seam that is not in the file");
+    EXPECT((problem("frozen 9\n").line == 3 && problem("hidden 9\n").line == 3 && problem("hiddenseam 9\n").line == 3 && problem("hiddenmeasure 9\n").line == 3),
+           "a panel, a seam or a measurement that is not in the file");
     EXPECT((problem("body upsidedown\n").line == 3), "a way of showing the body that is not known");
 }
 

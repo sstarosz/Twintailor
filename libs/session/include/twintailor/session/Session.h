@@ -191,10 +191,10 @@ public:
     const std::shared_ptr<const BodySurface>& sharedBody() const;
     const BodySurface& shownBody() const { return *sharedBody(); }
 
-    // ---- Panels hidden and deactivated, seams hidden ----
+    // ---- Panels hidden and deactivated, seams and measurements hidden ----
     // None of this changes the document, is an undo step or starts a drape
-    // again; it is saved with the file (state()). It is forgotten for a panel or
-    // seam that is gone.
+    // again; it is saved with the file (state()). It is forgotten for a panel,
+    // seam or measurement that is gone.
     // A hidden panel is not drawn in 3D; it takes part in the cloth as before.
     void setPanelShown(PanelId panel, bool shown);
     bool panelShown(PanelId panel) const;
@@ -208,6 +208,10 @@ public:
     void setSeamShown(SeamId seam, bool shown);
     bool seamShown(SeamId seam) const;
     const std::vector<SeamId>& hiddenSeams() const;
+    // A hidden measurement has no tape on the body in 3D; formulas use it as before.
+    void setMeasurementShown(MeasurementId measurement, bool shown);
+    bool measurementShown(MeasurementId measurement) const;
+    const std::vector<MeasurementId>& hiddenMeasurements() const;
 
     // ---- The cloth in motion ----
     // Lets the cloth fall, or holds it where it is. It starts the first time,

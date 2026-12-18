@@ -683,7 +683,7 @@ What comes next is in the [roadmap](../ROADMAP.md).
   with the length it had, until it is placed.
 - The lengths and the dots on the body are drawn in front of everything, so
   where cloth lies over a tape the number and the dots still show over the
-  cloth (the line itself is hidden by it). They are left out only where the
+  cloth, as strong as elsewhere (the line itself is faint there). They are left out only where the
   body itself faces away. It reads in centimetres, to a
   millimetre.
 - The tapes and their lengths are drawn in the 3D view only; the 2D table has

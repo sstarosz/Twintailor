@@ -26,6 +26,7 @@
 #include <exception>
 #include <functional>
 #include <span>
+#include <stdexcept>
 #include <string>
 
 #include "twintailor/core/Document.h"
@@ -38,6 +39,7 @@
 #include "twintailor/ui/DartCard.h"
 #include "twintailor/ui/LengthCard.h"
 #include "twintailor/ui/MainWindow.h"
+#include "twintailor/ui/ParametersPanel.h"
 #include "twintailor/ui/PleatsCard.h"
 #include "twintailor/ui/PointCard.h"
 #include "twintailor/ui/ShapeCard.h"
@@ -250,6 +252,22 @@ int main(int argc, char** argv) {
         shots.save("layer-names");
         window.attributes()->findChild<QToolButton*>("rename")->click();
         shots.save("layer-being-renamed");
+    });
+
+    shots.scene("tapes", [&] {
+        // The stockings sample: the leg's measurements, faint where the stocking lies over them; then one hidden with its eye.
+        for (QAction* sample : window.findChildren<QAction*>())
+            if (sample->text().contains("stocking", Qt::CaseInsensitive)) {
+                sample->trigger();
+                break;
+            }
+        shots.settle();
+        const std::vector<MeasurementId> measurements = window.session().document().measurements();
+        if (measurements.empty()) throw std::runtime_error("the sample with the leg's measurements did not open");
+        for (int i = 0; i < 400 && !window.session().bodyReady(); ++i) window.tick();
+        shots.save("tapes");
+        window.parameters()->eyeButton(measurements.back())->click();
+        shots.save("tapes-one-hidden");
     });
 
     shots.scene("developer", [&] {
