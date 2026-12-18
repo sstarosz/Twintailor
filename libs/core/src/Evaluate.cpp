@@ -540,7 +540,7 @@ private:
             return;
         }
         const InternalLine line = whole.line(cut->along);
-        outline::Problem problem = outline::cut(whole, line.start, line.end, line.bulge, cut->keep != Cut::Side::Left,
+        outline::Problem problem = outline::cut(whole, line, cut->keep != Cut::Side::Left,
                                                 offcut.of.edge(), offcut.of.start(), offcut.of.end());
         if (!problem) problem = outline::fitPleats(whole);
         if (problem) error(op, *problem);
@@ -611,7 +611,8 @@ private:
             return;
         }
         const OpRef<LineBetween> names(op);
-        const InternalLine drawn{names.line(), start, end, names.start(), names.end(), value[4]};
+        InternalLine drawn{names.line(), start, end, names.start(), names.end(), value[4]};
+        if (std::abs(value[5] - 0.5) > 1e-9) drawn.cubic = outline::cubicFromBulge(start, end, value[4], value[5]);
         std::vector<OpId> darts;
         for (const OpId other : doc_.operations(doc_.panelOf(op)))
             if (std::holds_alternative<Dart>(doc_.get(other))) darts.push_back(other);
@@ -633,7 +634,7 @@ private:
         const InternalLine line = pattern.line(cut.along);
         const OpRef<Cut> names(op);
         attempt(pattern, op, [&](Pattern& changed) {
-            return outline::cut(changed, line.start, line.end, line.bulge, cut.keep == Cut::Side::Left, names.edge(), names.start(), names.end());
+            return outline::cut(changed, line, cut.keep == Cut::Side::Left, names.edge(), names.start(), names.end());
         });
     }
 

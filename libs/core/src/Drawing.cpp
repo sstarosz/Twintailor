@@ -47,6 +47,7 @@ std::vector<Vec2> outlinePoints(const Pattern& pattern, double tolerance) {
 Vec2 pointOnLine(const InternalLine& line, double t) {
     if (t <= 0.0) return line.start;
     if (t >= 1.0) return line.end;
+    if (line.cubic) return outline::pointAt(line.start, *line.cubic, line.end, t);
     const std::optional<Arc> arc = outline::arcFromBulge(line.start, line.end, line.bulge);
     if (!arc) return line.start + (line.end - line.start) * t;
     const Vec2 from = line.start - arc->center;
@@ -54,10 +55,24 @@ Vec2 pointOnLine(const InternalLine& line, double t) {
     return arc->center + Vec2{std::cos(angle), std::sin(angle)} * arc->radius;
 }
 
+Vec2 topOfLine(const InternalLine& line) {
+    if (!line.cubic) return pointOnLine(line, 0.5);
+    // Where the curve runs along the straight way: with r the part before over the part after, first + 2 (second - first) r - second r^2 = 0.
+    const Vec2 along = normalized(line.end - line.start);
+    const double first = cross(along, line.cubic->control1 - line.start), second = cross(along, line.cubic->control2 - line.start);
+    const double between = second - first, root = std::sqrt(std::max(between * between + first * second, 0.0));
+    for (const double up : {between + root, between - root}) {
+        const double t = std::abs(up + second) > 1e-12 ? up / (up + second) : 0.5;  // r / (1 + r), with r = up / second
+        if (t > 0.0 && t < 1.0) return pointOnLine(line, t);
+    }
+    return pointOnLine(line, 0.5);
+}
+
 std::vector<Vec2> linePoints(const InternalLine& line, double tolerance) {
     if (!line.flat.empty()) return line.flat;
     Edge shape;
-    shape.arc = outline::arcFromBulge(line.start, line.end, line.bulge);
+    if (line.cubic) shape.cubic = line.cubic;
+    else shape.arc = outline::arcFromBulge(line.start, line.end, line.bulge);
     const int pieces = piecesFor(shape, tolerance);
     std::vector<Vec2> points;
     for (int i = 0; i <= pieces; ++i) points.push_back(pointOnLine(line, static_cast<double>(i) / pieces));

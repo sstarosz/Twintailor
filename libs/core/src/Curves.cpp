@@ -198,6 +198,39 @@ std::optional<Arc> arcFromBulge(Vec2 a, Vec2 b, double bulge) {
     return Arc{middle + left * (radius - bulge), std::abs(radius), degrees(4.0 * std::atan(2.0 * bulge / chord))};
 }
 
+std::optional<CubicCurve> cubicFromBulge(Vec2 a, Vec2 b, double bulge, double at) {
+    const std::optional<Arc> arc = arcFromBulge(a, b, bulge);
+    if (!arc) return std::nullopt;
+    if (at > 0.5) return cubicFromBulge(b, a, -bulge, 1.0 - at).transform([](const CubicCurve& turned) { return CubicCurve{turned.control2, turned.control1}; });
+    const double chord = length(b - a), half = radians(std::abs(arc->sweep)) / 2.0;
+    // How far along the straight way the arc's own first handle is, as a share of it; here nearer the start, as the top is.
+    const double first = 2.0 * at * 4.0 / 3.0 * std::tan(half / 2.0) * arc->radius * std::cos(half) / chord;
+    // The top is `t` of the way along the curve: in the middle for an arc, and less far from it than the top is along the
+    // straight way, so that both handles rise to the same side and neither lies before the start or past the end.
+    const double t = 0.5 + 0.35 * (at - 0.5), u = 1.0 - t;
+    const double second = (at - t * t * t - 3.0 * t * u * u * first) / (3.0 * t * t * u);
+    // As high as puts the top there, `bulge` from the straight way.
+    const double firstHigh = (2.0 * u - t) / (3.0 * t * u * u), secondHigh = (2.0 * t - u) / (3.0 * t * t * u);
+    const Vec2 right = leftOf(normalized(b - a)) * -bulge;
+    return CubicCurve{a + (b - a) * first + right * firstHigh, a + (b - a) * second + right * secondHigh};
+}
+
+Vec2 pointAt(Vec2 a, const CubicCurve& curve, Vec2 b, double t) { return Cubic{a, curve.control1, curve.control2, b}.at(t); }
+
+CubicCurve pieceOf(Vec2 a, const CubicCurve& curve, Vec2 b, double from, double to) {
+    const Cubic whole{a, curve.control1, curve.control2, b};
+    const double third = (to - from) / 3.0;
+    return {whole.at(from) + whole.speed(from) * third, whole.at(to) - whole.speed(to) * third};
+}
+
+CubicCurve carriedAlong(Vec2 a, const CubicCurve& curve, Vec2 b, Vec2 newA, Vec2 newB) {
+    const double chord = length(b - a);
+    if (chord < tolerance || length(newB - newA) < tolerance) return curve;
+    const Vec2 along = normalized(b - a), newLeft = leftOf(normalized(newB - newA));
+    const auto moved = [&](Vec2 p) { return newA + (newB - newA) * (dot(p - a, along) / chord) + newLeft * cross(along, p - a); };
+    return {moved(curve.control1), moved(curve.control2)};
+}
+
 bool wholeTurn(double sweep) { return std::abs(sweep) > 360.0 - 1e-6; }
 
 bool wholeTurn(const Edge& e) { return e.arc && (e.start == e.end || wholeTurn(e.arc->sweep)); }

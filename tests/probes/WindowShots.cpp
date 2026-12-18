@@ -234,6 +234,21 @@ int main(int argc, char** argv) {
         doubleClick(&table, table.toScreen({30.0, 20.0}));  // a point opens its card on a double-click
         shots.card(*table.pointCard(), "point");
     });
+    shots.scene("line", [&] {
+        // One line highest near its start and one an arc, with their numbers; then one selected, its ends to be dragged.
+        shots.open([](Document& doc, PanelId panel) {
+            const OpRef<Rect> rect = doc.add(panel, Rect{.width = 50_cm, .height = 40_cm});
+            doc.add(panel, LineBetween{.from = rect.topLeft(), .to = rect.topRight(), .toOffset = {0_cm, -10_cm}, .bulge = 8_cm, .bulgeAt = 0.25});
+            doc.add(panel, LineBetween{.from = rect.bottomLeft(), .fromOffset = {5_cm, 12_cm}, .to = rect.bottomRight(), .toOffset = {-5_cm, 12_cm}, .bulge = 4_cm});
+        });
+        shots.choose(Tool::Select);
+        window.select(window.session().document().panels().front());
+        shots.save("line-curves");
+        window.shelf()->action(session::SelectionMode::Edge)->trigger();
+        click(&table, table.toScreen({25.0, 8.0}));
+        shots.save("line-selected");
+        window.shelf()->action(session::SelectionMode::Panel)->trigger();
+    });
     shots.scene("length", [&] {
         shots.open([](Document& doc, PanelId panel) { doc.add(panel, Rect{.width = 30_cm, .height = 40_cm}); });
         shots.choose(Tool::Select);

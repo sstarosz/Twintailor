@@ -378,14 +378,14 @@ private:
 
     // What the pointer would take hold of on the selected panel.
     struct Grab {
-        enum class Kind { Panel, Corner, Handle, Gizmo, Box, Bend } kind;
+        enum class Kind { Panel, Corner, Handle, Gizmo, Box, Bend, LineEnd } kind;
         PanelId panel;
         CornerRef corner{};
         EdgeRef edge{};
-        bool endHandle = false;
+        bool endHandle = false;  // Handle, LineEnd: the one at the end, not the start
         Vec2 thingWasAt{};  // where the panel's place, the corner or the handle was
         session::TableHandle handle = session::TableHandle::Middle;  // the gizmo's handle taken hold of
-        LineRef line{};  // Bend: the internal line whose middle was taken hold of; with none, `edge`'s
+        LineRef line{};  // LineEnd: the line it is an end of. Bend: the internal line whose middle was taken hold of; with none, `edge`'s
     };
     struct Drag {
         Grab grab;
@@ -399,6 +399,8 @@ private:
         // a click (no drag) then does is told on release: Toggle takes the panel out (Shift or Ctrl), Replace
         // selects it alone.
         std::optional<session::Pick> onClick;
+        Pattern patternWas{};  // LineEnd: the panel as it was, whose corners and edges the end can be put on
+        std::optional<Vec2> onto{};  // LineEnd: the corner or place on an edge it would be put on now
         bool adds = false;  // a box: Shift or Ctrl is down, so what it takes joins what is selected
     };
 
@@ -502,6 +504,12 @@ private:
     // The gizmo's handle, a curve handle or a corner of the selected panel under a screen point;
     // `locked` says why when it is one that cannot be dragged.
     std::optional<Grab> grabAt(QPointF screen, std::string& locked) const;
+    // The two ends of the line selected in the edge mode, when it is the only thing selected there: to be dragged.
+    std::vector<Grab> lineEnds() const;
+    std::optional<Grab> lineEndAt(QPointF screen) const;
+    // Where an end of a line dragged to a screen point goes: a corner, the end of another line or a place on an
+    // edge that is near, else `free`.
+    session::ClickedPlace lineEndGoes(Drag& drag, QPointF screen, Vec2 free) const;
     std::optional<EdgeRef> edgeAt(QPointF screen) const;
     // The edge whose length is painted where the point is, when it is not the chosen panel's own label.
     std::optional<PanelEdge> edgeLabelAt(QPointF screen) const;

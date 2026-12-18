@@ -174,8 +174,26 @@ struct AddLine {
     std::expected<Done, std::string> apply(Document& doc, const Result& before) const;
 };
 
-// An internal line made to bulge, or straightened: its Bulge field. With a point (in the
-// panel's own coordinates) the arc passes through it; without, a straight line gets a
+// One end of an internal line put somewhere else. On a corner, the end of another line or a place on an
+// edge (which gets a corner, as with AddLine) the end is that corner's from then on and follows it; at a
+// place inside the panel it stays with the corner it had, that far from it. Where the corner is made by a
+// later layer, the line's layer goes below that one if it can. A line another operation drew, an end whose
+// place a formula gives, and a place across the mirror of a symmetric panel are refused with why.
+struct MoveLineEnd {
+    static constexpr std::string_view logName = "MoveLineEnd";
+
+    PanelId panel;
+    LineRef line;
+    LineBetween::Corner end{};
+    LineEnd to;
+
+    using Done = Nothing;
+    static constexpr ChangeRules rules() { return {.ifItBreaks = IfItBreaks::Refuse, .grows = Grows::WhereDragged}; }
+    std::expected<Done, std::string> apply(Document& doc, const Result& before) const;
+};
+
+// An internal line made to bulge, or straightened: its Bulge field, and Bulge at, where along the line it
+// is highest. With a point (in the panel's own coordinates) the top of the curve goes there; without, a straight line gets a
 // gentle bend, `gently` times the usual one. A line another operation drew, one whose
 // bulge a formula gives, and a bend that would take the line out of the panel are
 // refused with why.

@@ -696,6 +696,8 @@ private:
         const std::size_t formulas = words.count();
         // A crease saved without its opening opens by nothing.
         const bool creaseWithoutOpening = std::holds_alternative<Crease>(*data) && formulas + 1 == fields(*data).size();
+        // A line saved without where its bulge is highest is an arc.
+        const bool lineOfAnArc = std::holds_alternative<LineBetween>(*data) && formulas + 1 == fields(*data).size();
         // Pleats saved without how far down they are stitched were stitched down to the hip line.
         const bool pleatsWithoutStitching = std::holds_alternative<Pleats>(*data) && formulas == 4;
         // Pleats saved without how their folds are pressed were folded flat and held, all the way.
@@ -705,7 +707,7 @@ private:
         // A dart saved without a height had its depth and its tail as distances from its widest place (from
         // the edge, on the edge); without how far in it is from its edge, it is on the edge.
         const bool dartWithoutHeight = std::holds_alternative<Dart>(*data) && (formulas + 1 == fields(*data).size() || formulas + 4 == fields(*data).size());
-        if (formulas != fields(*data).size() && !creaseWithoutOpening && !pleatsWithoutStitching && !pleatsPressedFlat && !pointWithoutOffset && !dartWithoutHeight) throw Problem{std::format("a {} has a different number of values", type)};
+        if (formulas != fields(*data).size() && !creaseWithoutOpening && !lineOfAnArc && !pleatsWithoutStitching && !pleatsPressedFlat && !pointWithoutOffset && !dartWithoutHeight) throw Problem{std::format("a {} has a different number of values", type)};
         if (dartWithoutHeight) {
             std::vector<Expr> saved(formulas);
             for (Expr& value : saved) value = readExpr(words);

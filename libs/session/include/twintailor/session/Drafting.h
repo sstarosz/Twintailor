@@ -174,11 +174,20 @@ struct BendLineAt {
     PanelId panel;
     LineRef line;
 };
-// The handle in the middle of an internal line dragged: the line bulges through `to`, on the table.
+// The handle of an internal line's curve dragged: the line is highest at `to`, on the table.
 struct MoveLineBend {
     PanelId panel;
     LineRef line;
     Vec2 to;
+    DragPhase phase{};
+};
+// An end of an internal line dragged to a place: onto a corner, the end of another line or an edge it is
+// that one's from then on; inside the panel it goes there.
+struct MoveLineEndTo {
+    PanelId panel;
+    LineRef line;
+    LineBetween::Corner end{};
+    std::variant<CornerRef, OutlinePoint, Vec2> to;  // a ClickedPlace
     DragPhase phase{};
 };
 // The circle in the middle of an edge an arc layer bends, dragged: the edge bulges through `to`, on the table.
@@ -388,7 +397,7 @@ struct PlaceAgain {
 // taken back, and what is left of it, until the next Begin, does nothing.
 struct CancelDrag {};
 
-using Gesture = std::variant<SelectPanel, MovePanel, MoveCorner, MoveHandle, DrawRect, DrawCircle, DrawRing, BendEdge, BendLineAt, MoveLineBend, MoveEdgeBend,
+using Gesture = std::variant<SelectPanel, MovePanel, MoveCorner, MoveHandle, DrawRect, DrawCircle, DrawRing, BendEdge, BendLineAt, MoveLineBend, MoveLineEndTo, MoveEdgeBend,
                              DrawLine, EditLineLength, FoldAt, EditCrease, CutAway, SplitAt, MirrorAcross, PleatEdge, NameLength, EditLength, UseShapeLength, RotatePanel, SelectCorners, SewEdges, Sew, AddPointOn, AddDartOn, EditPoint, EditShape,
                              ScalePanel, MoveInSpace, TurnInSpace, AddBeside, DeletePanel, DeleteSelection, CopySelection, DuplicateSelection, PastePanel, SelectPanels,
                              SewAsSource, SelectEdges, SelectSeams, ChooseMode, MeasureAt, PlaceAgain, CancelDrag>;
@@ -557,6 +566,7 @@ private:
     Outcome on(Session&, const BendEdge&);
     Outcome on(Session&, const BendLineAt&);
     Outcome on(Session&, const MoveLineBend&);
+    Outcome on(Session&, const MoveLineEndTo&);
     Outcome on(Session&, const MoveEdgeBend&);
     Outcome on(Session&, const AddPointOn&);
     Outcome on(Session&, const AddDartOn&);

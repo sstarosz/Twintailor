@@ -2,6 +2,9 @@
 
 **Date:** 3 December 2026, with the owner
 **Issues/PRs:** #235
+**Changed by:** #336: a sixth number, **Bulge at**, says how far along the line it is highest. In the middle it
+is the arc below; nearer one end it is a free curve with one bulge, and a cut along it leaves that curve. The handle
+sets both.
 
 ## Context
 

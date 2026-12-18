@@ -34,6 +34,10 @@ void forEachPoint(Pattern& pattern, const Visit& visit) {
     for (InternalLine& line : pattern.lines) {
         visit(line.start);
         visit(line.end);
+        if (line.cubic) {
+            visit(line.cubic->control1);
+            visit(line.cubic->control2);
+        }
         for (Vec2& p : line.flat) visit(p);
     }
     for (SymmetryAxis& axis : pattern.axes) {
@@ -109,12 +113,11 @@ Problem setLineLength(Pattern& pattern, const LineRef& line, double wanted, SetL
 // its box. A whole turn of a circle can only be scaled evenly.
 Problem scale(Pattern& pattern, double x, double y);
 
-// Cuts along the line from -> to (both on the outline), straight or an arc that
-// rises `bulge` to the right of that direction, and keeps the part on the left
-// of that direction, or on the right. The cut edge is the line's shape. Each
+// Cuts along a line whose ends are both on the outline, and keeps the part on the
+// left of the way from its start to its end, or on the right. The cut edge is the line's shape. Each
 // pleat stays, with the lines on the kept side (Pleat::lines), none for one
 // wholly on the part cut away.
-Problem cut(Pattern& pattern, Vec2 from, Vec2 to, double bulge, bool keepLeft,
+Problem cut(Pattern& pattern, const InternalLine& line, bool keepLeft,
             const EdgeRef& cutEdge, const CornerRef& startCorner, const CornerRef& endCorner);
 
 // Adds a corner `along` the way along an edge (0 its start, 1 its end),

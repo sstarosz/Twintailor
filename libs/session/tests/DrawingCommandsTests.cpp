@@ -459,6 +459,88 @@ TEST_CASE("a line with both ends on one edge: moving one end leaves the other wh
     EXPECT_NEAR(length(editor.shapes()[start.panel].position(drawn.from) - editor.shapes()[start.panel].position(drawn.to)), 15.0, "and the further stays: 15 cm apart");
 }
 
+// #336
+TEST_CASE("an end of a line put on another corner refers to that corner and follows it, also when a later layer made the corner")
+{
+    Box start;
+    Editor editor(start.doc);
+    const auto line = editor.run(AddLine{start.panel, start.rect.bottomLeft(), Vec2{8.0, 5.0}});
+    REQUIRE(line.has_value());
+    const auto point = editor.run(AddCorner{start.panel, {start.rect.top(), 0.5}});  // below the line's layer
+    REQUIRE(point.has_value());
+    const auto end = [&] { return editor.shapes()[start.panel].line(line->line.line()).end; };
+    const auto put = [&](LineEnd to) { return editor.run(MoveLineEnd{start.panel, line->line.line(), LineBetween::Corner::End, std::move(to)}); };
+
+    REQUIRE(put(start.rect.topRight()));
+    EXPECT((editor.document().get(line->line).to == start.rect.topRight() && end() == editor.shapes()[start.panel].position(start.rect.topRight())), "on a corner of the shape it is that corner's, with no offset");
+    REQUIRE(editor.run(MoveCorners{.corners = {{start.panel, start.rect.topRight()}}, .by = {3.0, 1.0}}));
+    EXPECT((length(end() - editor.shapes()[start.panel].position(start.rect.topRight())) < 1e-9), "and goes where the corner goes");
+
+    REQUIRE(put(point->corner));
+    EXPECT((editor.shapes().ok() && length(end() - editor.shapes()[start.panel].position(point->corner)) < 1e-9), "on the point a later layer made, with the line's layer now below it");
+    REQUIRE(put(Vec2{6.0, 4.0}));
+    EXPECT((editor.document().get(line->line).to == point->corner && length(end() - Vec2{6.0, 4.0}) < 0.051), "inside the panel it keeps its corner, with an offset");
+    EXPECT(!put(start.rect.bottomLeft()).has_value(), "its other end's corner is refused: the line would have no length");
+    EXPECT(!put(line->line.start()).has_value(), "and so is its own start");
+}
+
+// #336
+TEST_CASE("an end of a line put on an edge gets a corner there, and what is cut and creased along the line stays so")
+{
+    Box start;
+    Editor editor(start.doc);
+    const auto line = editor.run(AddLine{start.panel, EdgePoint{start.rect.left(), 0.5}, EdgePoint{start.rect.right(), 0.5}});
+    REQUIRE(line.has_value());
+    REQUIRE(editor.run(FoldLine{start.panel, line->line.line()}));
+    REQUIRE(editor.run(MoveLineEnd{start.panel, line->line.line(), LineBetween::Corner::Start, EdgePoint{start.rect.bottom(), 0.25}}));
+    const InternalLine& now = editor.shapes()[start.panel].line(line->line.line());
+    EXPECT((editor.shapes().ok() && length(now.start - Vec2{5.0, 0.0}) < 1e-9), "a quarter along the bottom, with nothing broken");
+    EXPECT((now.fold && std::holds_alternative<AddPoint>(editor.document().get(editor.document().get(line->line).from.op))), "on a point of its own, and the crease on the line goes with it");
+    EXPECT((editor.undo() && editor.document().get(line->line).from.op != now.name.op && std::abs(editor.shapes()[start.panel].line(line->line.line()).start.x) < 1e-9), "in one undo step");
+}
+
+// #336
+TEST_CASE("an end of a line that a formula places, and one put across the mirror of a symmetric panel, stay where they are and say why")
+{
+    Box start;
+    const Param far = start.doc.add(Parameter{.name = "far", .value = 4_cm});
+    const OpRef<LineBetween> driven = start.doc.add(start.panel, LineBetween{.from = start.rect.bottomLeft(), .fromOffset = {far, 2_cm}, .to = start.rect.topRight()});
+    Editor editor(start.doc);
+    const auto locked = editor.run(MoveLineEnd{start.panel, driven.line(), LineBetween::Corner::Start, start.rect.topLeft()});
+    REQUIRE(!locked.has_value());
+    EXPECT(locked.error().find("formula") != std::string::npos, "a formula's end is locked");
+
+    Box half;
+    const OpRef<LineBetween> drawn = half.doc.add(half.panel, LineBetween{.from = half.rect.bottomLeft(), .to = half.rect.topLeft(), .toOffset = {5_cm, -3_cm}});
+    const OpRef<Mirror> mirror = half.doc.add(half.panel, Mirror{.across = half.rect.right(), .appliedLast = true});
+    Editor symmetric(half.doc);
+    CornerRef image = half.rect.topLeft();
+    image.via.push_back(mirror.id);
+    REQUIRE(symmetric.shapes()[half.panel].contains(image));
+    const auto across = symmetric.run(MoveLineEnd{half.panel, drawn.line(), LineBetween::Corner::End, image});
+    REQUIRE(!across.has_value());
+    EXPECT(across.error().find("mirror") != std::string::npos, "the other half is across the mirror");
+}
+
+// #336
+TEST_CASE("a bend goes where the pointer takes it along the line too, and a formula for where it is highest stays")
+{
+    Box start;
+    const Param share = start.doc.add(Parameter{.name = "share", .value = 0.3, .unit = Unit::Fraction});
+    const OpRef<LineBetween> line = start.doc.add(start.panel, LineBetween{.from = start.rect.bottomLeft(), .fromOffset = {0_cm, 5_cm}, .to = start.rect.bottomRight(), .toOffset = {0_cm, 5_cm}});
+    const OpRef<LineBetween> driven = start.doc.add(start.panel, LineBetween{.from = start.rect.bottomLeft(), .fromOffset = {0_cm, 5_cm}, .to = start.rect.bottomRight(), .toOffset = {0_cm, 5_cm}, .bulgeAt = share});
+    Editor editor(start.doc);
+    const auto top = [&](OpRef<LineBetween> of) { return topOfLine(editor.shapes()[start.panel].line(of.line())); };
+    REQUIRE(editor.run(BendLine{start.panel, line.line(), Vec2{5.0, 3.0}}));
+    EXPECT((length(top(line) - Vec2{5.0, 3.0}) < 1e-9), "highest a quarter of the way along, at the pointer");
+    REQUIRE(editor.run(BendLine{start.panel, line.line(), Vec2{12.0, 2.0}}));
+    EXPECT((length(top(line) - Vec2{12.0, 2.0}) < 1e-9), "and again from there");
+    REQUIRE(editor.run(BendLine{start.panel, line.line(), Vec2{0.5, 3.0}}));
+    EXPECT_NEAR(top(line).x, 2.0, "no nearer an end than a tenth of the way");
+    REQUIRE(editor.run(BendLine{start.panel, driven.line(), Vec2{15.0, 3.0}}));
+    EXPECT((length(top(driven) - Vec2{6.0, 3.0}) < 1e-9), "where a formula says is highest is kept, and only the bulge changes");
+}
+
 TEST_CASE("a point beside another on one edge stays where it is when the other is moved")
 {
     Box start;
