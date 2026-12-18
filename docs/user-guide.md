@@ -148,14 +148,16 @@ length. With no edge selected, Measure is the tape for the body (above).
   for an edge that runs up; in a row beside it where the edge is short on the
   screen): a click on one says which end stays where it is, and the end
   that stays is marked on the edge.
-- **A shape's numbers as it is drawn**: a rectangle or a circle dragged out, or a ring placed with a
-  click, opens a card under it (over a ring, which hangs down) with all its numbers: a rectangle's
-  **width** and **height**; a circle's **radius**, or its **diameter** (the r and ⌀ buttons; the layer
-  keeps the radius, half of a diameter typed), and its **sweep**; a ring's **inner length**, **sweep**
-  and **depth**. The first number is ready to type, Tab goes to the next, and the shape follows what is
+- **A shape's numbers as it is drawn**: a rectangle, a circle or a ring dragged out (a ring from its
+  centre to its outer edge: half a turn hanging down, its inner edge a quarter of the way out) opens a
+  card under it (over a ring) with all its numbers: a rectangle's **width** and **height**; a circle's
+  **radius**, **diameter** or **circumference** (the r, ⌀ and C buttons; the layer keeps the radius, and
+  the table marks the size being typed), and its **sweep**; a ring's **inner length**, **sweep** and
+  **depth**. The first number is ready to type, Tab goes to the next, and the shape follows what is
   typed. Each takes a number or a formula of the parameters, or a pull sideways. Enter (or the tick) keeps
   the shape with its numbers as one undo step; Esc (or the cross) takes it back, the panel too; a click
-  elsewhere keeps it. Later the numbers are in the shape's layer, and an edge's length on the table.
+  elsewhere keeps it. A double-click inside the shape later opens its card again: what is typed there is
+  one undo step, and Esc leaves the shape as it was.
 - **Placing a corner exactly**: double-click a corner, in the panel mode or the
   corner mode, and a card by it says where it is on the table, x and y. What
   you type puts it there, a number or a formula of the parameters; Enter keeps

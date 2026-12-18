@@ -19,6 +19,7 @@
 #include <QKeyEvent>
 #include <QMouseEvent>
 #include <QScreen>
+#include <QToolButton>
 #include <array>
 #include <cmath>
 #include <cstdio>
@@ -174,16 +175,19 @@ int main(int argc, char** argv) {
     shots.scene("circle", [&] {
         shots.open([](Document& doc, PanelId panel) { doc.add(panel, Rect{.width = 20_cm, .height = 20_cm}); });
         shots.choose(Tool::Circle);
-        const QPointF centre = table.toScreen({60.0, 20.0});
+        const QPointF centre = table.toScreen({10.0, 12.0});  // over the panel, where the view is
         send(&table, QEvent::MouseButtonPress, centre, Qt::LeftButton, Qt::LeftButton);
-        send(&table, QEvent::MouseMove, table.toScreen({75.0, 20.0}), Qt::NoButton, Qt::LeftButton);
-        send(&table, QEvent::MouseButtonRelease, table.toScreen({75.0, 20.0}), Qt::LeftButton, Qt::NoButton);
+        send(&table, QEvent::MouseMove, table.toScreen({16.0, 12.0}), Qt::NoButton, Qt::LeftButton);
+        send(&table, QEvent::MouseButtonRelease, table.toScreen({16.0, 12.0}), Qt::LeftButton, Qt::NoButton);
+        table.shapeCard()->diameterButton()->click();  // the diameter marked across the circle
         shots.card(*table.shapeCard(), "circle");
     });
     shots.scene("ring", [&] {
         shots.open([](Document& doc, PanelId panel) { doc.add(panel, Rect{.width = 20_cm, .height = 20_cm}); });
         shots.choose(Tool::Ring);
-        click(&table, table.toScreen({80.0, 40.0}));
+        send(&table, QEvent::MouseButtonPress, table.toScreen({10.0, 16.0}), Qt::LeftButton, Qt::LeftButton);
+        send(&table, QEvent::MouseMove, table.toScreen({18.0, 16.0}), Qt::NoButton, Qt::LeftButton);
+        send(&table, QEvent::MouseButtonRelease, table.toScreen({18.0, 16.0}), Qt::LeftButton, Qt::NoButton);
         shots.card(*table.shapeCard(), "ring");
     });
     shots.scene("crease", [&] {

@@ -44,9 +44,9 @@ ShapeCard::ShapeCard(QWidget* parent) : QFrame(parent) {
 
     row_ = new QHBoxLayout;
     row_->setSpacing(6);
-    // A circle's radius, or its diameter: which of the two its first number is.
+    // A circle's radius, its diameter or its circumference: which of the three its first number is.
     auto* group = new QButtonGroup(this);
-    const auto choice = [&](const char* name, const char* text, const char* tip, bool diameter) {
+    const auto choice = [&](const char* name, const char* text, const char* tip, session::RoundSize size) {
         auto* button = new QToolButton(this);
         button->setObjectName(name);
         button->setText(text);
@@ -54,10 +54,10 @@ ShapeCard::ShapeCard(QWidget* parent) : QFrame(parent) {
         button->setCheckable(true);
         button->setFocusPolicy(Qt::ClickFocus);
         group->addButton(button);
-        connect(button, &QToolButton::clicked, this, [this, diameter] {
-            if (!what_ || diameter_ == diameter) return;
-            diameter_ = diameter;
-            emit diameterChosen(diameter);
+        connect(button, &QToolButton::clicked, this, [this, size] {
+            if (!what_ || size_ == size) return;
+            size_ = size;
+            emit sizeChosen(size);
             if (!fields_.empty()) {
                 fields_.front()->setFocus();
                 fields_.front()->selectNumber();
@@ -66,8 +66,10 @@ ShapeCard::ShapeCard(QWidget* parent) : QFrame(parent) {
         row_->addWidget(button);
         return button;
     };
-    radius_ = choice("shapeRadius", "r", "Type the radius: from the centre to the edge", false);
-    diameterButton_ = choice("shapeDiameter", "⌀", "Type the diameter: across the whole circle. The layer keeps half of it as the radius", true);
+    radius_ = choice("shapeRadius", "r", "Type the radius: from the centre to the edge", session::RoundSize::Radius);
+    diameterButton_ = choice("shapeDiameter", "⌀", "Type the diameter: across the whole circle. The layer keeps half of it as the radius", session::RoundSize::Diameter);
+    circumferenceButton_ = choice("shapeCircumference", "C", "Type the circumference: the length once round the whole circle. The layer keeps it divided by 2π as the radius",
+                                  session::RoundSize::Circumference);
     row_->addStretch(1);
     column->addLayout(row_);
 
@@ -143,14 +145,16 @@ void ShapeCard::open(const session::Outcome::ShapeField& what, const Shown& show
         fields_.push_back(field);
         ids_.push_back(number.field);
     }
-    // The radius and diameter come right after the first number.
-    row_->removeWidget(radius_);
-    row_->removeWidget(diameterButton_);
-    row_->insertWidget(1, radius_);
-    row_->insertWidget(2, diameterButton_);
-    radius_->setVisible(shown.canBeDiameter);
-    diameterButton_->setVisible(shown.canBeDiameter);
-    caption_->setText(shown.caption + " · Enter keeps · Esc takes it back");
+    // The radius, diameter and circumference come right after the first number.
+    int place = 1;
+    for (QToolButton* size : {radius_, diameterButton_, circumferenceButton_}) {
+        row_->removeWidget(size);
+        row_->insertWidget(place++, size);
+        size->setVisible(shown.round);
+    }
+    // A shape opened again takes back only what was typed since.
+    caption_->setText(shown.caption + (shown.justDrawn ? " · Enter keeps · Esc takes it back" : " · Enter keeps · Esc leaves it as it was"));
+    cancel_->setToolTip(shown.justDrawn ? "Take the shape back · Esc" : "Leave it as it was · Esc");
     put(shown);
     what_ = what;
     showProblem({});
@@ -172,9 +176,12 @@ void ShapeCard::showNumbers(const Shown& shown) {
 }
 
 void ShapeCard::put(const Shown& shown) {
-    diameter_ = shown.canBeDiameter && shown.diameter;
-    radius_->setChecked(!diameter_);
-    diameterButton_->setChecked(diameter_);
+    size_ = shown.round ? shown.size : session::RoundSize::Radius;
+    justDrawn_ = shown.justDrawn;
+    round_ = shown.round;
+    radius_->setChecked(size_ == session::RoundSize::Radius);
+    diameterButton_->setChecked(size_ == session::RoundSize::Diameter);
+    circumferenceButton_->setChecked(size_ == session::RoundSize::Circumference);
     for (std::size_t place = 0; place < fields_.size() && place < shown.numbers.size(); ++place) {
         words_[place]->setText(shown.numbers[place].word);
         fields_[place]->setLimits(shown.numbers[place].limits);

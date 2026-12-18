@@ -399,14 +399,24 @@ void Drafting::draw(Session& session, const AddPanel& command, Outcome& outcome)
     outcome.setShape = Outcome::ShapeField{made->shape, made->panel};
 }
 
-Expr radiusFor(const Expr& diameter) {
-    if (const std::optional<double> number = asNumber(diameter)) return *number / 2.0;
-    return diameter / 2;
+Expr radiusFrom(const Expr& size, RoundSize typed) {
+    const std::optional<double> number = asNumber(size);
+    switch (typed) {
+    case RoundSize::Radius: return size;
+    case RoundSize::Diameter: return number ? Expr(*number / 2.0) : size / 2;
+    case RoundSize::Circumference: return number ? Expr(*number / (2.0 * pi)) : size / (Expr(pi) * 2);
+    }
+    return size;
 }
 
-Expr diameterOf(const Expr& radius) {
-    if (const std::optional<double> number = asNumber(radius)) return *number * 2.0;
-    return radius * 2;
+Expr sizeOf(const Expr& radius, RoundSize shown) {
+    const std::optional<double> number = asNumber(radius);
+    switch (shown) {
+    case RoundSize::Radius: return radius;
+    case RoundSize::Diameter: return number ? Expr(*number * 2.0) : radius * 2;
+    case RoundSize::Circumference: return number ? Expr(*number * 2.0 * pi) : radius * 2 * Expr(pi);
+    }
+    return radius;
 }
 
 Outcome Drafting::on(Session& session, const DrawRect& g) {
@@ -423,10 +433,27 @@ Outcome Drafting::on(Session& session, const DrawCircle& g) {
     return outcome;
 }
 
-Outcome Drafting::on(Session& session, const PlaceRing& g) {
+Outcome Drafting::on(Session& session, const DrawRing& g) {
     Outcome outcome;
     tool = Tool::Select;
-    draw(session, AddPanel{.shape = RingSector{.innerLength = 70_cm, .sweep = 180_deg, .depth = 60_cm}, .at = g.centre}, outcome);
+    // Half centimetres, as the drag gives them.
+    const double depth = std::max(0.5, std::round(g.radius * 0.75 * 2.0) / 2.0);
+    const double inner = std::max(0.5, g.radius - depth);
+    const double innerLength = std::max(0.5, std::round(inner * pi * 2.0) / 2.0);
+    draw(session, AddPanel{.shape = RingSector{.innerLength = Expr(innerLength), .sweep = 180_deg, .depth = Expr(depth)}, .at = g.centre}, outcome);
+    return outcome;
+}
+
+Outcome Drafting::on(Session& session, const EditShape& g) {
+    Outcome outcome;
+    const Document& doc = session.document();
+    if (!doc.contains(g.panel)) return outcome;
+    const std::vector<OpId> layers = doc.operations(g.panel);
+    if (layers.empty()) return outcome;
+    const OpData& first = doc.get(layers.front());
+    if (!std::holds_alternative<Rect>(first) && !std::holds_alternative<Circle>(first) && !std::holds_alternative<RingSector>(first)) return outcome;
+    selection = {g.panel, {}, {}};
+    outcome.setShape = Outcome::ShapeField{layers.front(), g.panel};
     return outcome;
 }
 

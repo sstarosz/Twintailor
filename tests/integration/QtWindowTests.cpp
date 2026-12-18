@@ -985,7 +985,7 @@ TEST_CASE("on the table Move drags the panel itself, the rotate ring turns it, t
     EXPECT((w.doc().operations(plain).size() == layers && w.width(plain) == 30.0), "undo takes the layer away");
 }
 
-TEST_CASE("Rectangle and Circle are dragged out and Ring is a click; each new panel is selected", "[qt]")
+TEST_CASE("Rectangle, Circle and Ring are dragged out; each new panel is selected", "[qt]")
 {
     Table w;
     TableView* table = w.table();
@@ -1006,8 +1006,8 @@ TEST_CASE("Rectangle and Circle are dragged out and Ring is a click; each new pa
     EXPECT((std::abs(w.width(w.doc().panels().back()) - 20.0) < 1.1), "a circle is dragged from its centre out to its radius");
 
     choose(w, Tool::Ring);
-    click(table, table->toScreen({500, 300}));
-    EXPECT((w.doc().panels().size() == 5 && first<RingSector>(w.doc(), w.doc().panels().back()) == w.doc().operations(w.doc().panels().back()).front()), "Ring places a skirt with a click");
+    drag(table, table->toScreen({500, 300}), table->toScreen({540, 300}));
+    EXPECT((w.doc().panels().size() == 5 && first<RingSector>(w.doc(), w.doc().panels().back()) == w.doc().operations(w.doc().panels().back()).front()), "Ring is dragged from its centre out to its outer edge");
     w.window.shelf()->undo()->trigger();
     EXPECT((w.doc().panels().size() == 4), "each is one undo step");
 }
@@ -9267,7 +9267,7 @@ TEST_CASE("a rectangle drawn opens its card: 30, Tab, 20, Enter gives a rectangl
     EXPECT((!card.isVisible() && w.doc().panels().size() == before + 1), "a click elsewhere keeps the rectangle as it was last taken");
 }
 
-TEST_CASE("a circle's card takes its diameter or its radius, and its sweep; a ring's its inner length, sweep and depth", "[qt]")
+TEST_CASE("a circle's card takes its radius, diameter or circumference, and its sweep; a ring dragged out takes its inner length, sweep and depth", "[qt]")
 {
     Table w;
     TableView* table = w.table();
@@ -9280,10 +9280,20 @@ TEST_CASE("a circle's card takes its diameter or its radius, and its sweep; a ri
     const auto radius = [&] { return asNumber(std::get<Circle>(w.doc().get(w.doc().operations(circle).front())).radius); };
     EXPECT((card.numbers() == 2 && card.radiusButton()->isChecked() && card.numberField(0)->text() == "10" && card.numberField(1)->text() == "360"),
            "its radius as drawn and its sweep, the radius chosen");
+    EXPECT((card.circumferenceButton()->isVisible()), "the circumference can be chosen too");
     clickOn(card.diameterButton());
-    EXPECT((card.diameter() && card.numberField(0)->text() == "20" && radius() == 10.0), "Diameter shows twice the radius, and changes nothing");
+    EXPECT((card.roundSize() == session::RoundSize::Diameter && card.numberField(0)->text() == "20" && radius() == 10.0), "Diameter shows twice the radius, and changes nothing");
+    table->grab();  // the diameter is marked across the circle
     card.numberField(0)->setText("30");
     EXPECT((radius() == 15.0), "a diameter of 30 cm is a radius of 15 cm");
+    clickOn(card.circumferenceButton());
+    EXPECT((card.roundSize() == session::RoundSize::Circumference && card.numberField(0)->text().toDouble() > 94.2 && card.numberField(0)->text().toDouble() < 94.3),
+           "Circumference shows the length once round, 2π times the radius");
+    table->grab();  // the circle itself is marked
+    card.numberField(0)->setText("100");
+    EXPECT((std::abs(*radius() - 100.0 / (2.0 * pi)) < 1e-9), "a circumference of 100 cm is a radius of 15.92 cm");
+    clickOn(card.radiusButton());
+    card.numberField(0)->setText("15");
     clickOn(card.radiusButton());
     EXPECT((card.numberField(0)->text() == "15" && radius() == 15.0), "and Radius shows it as the radius again");
     card.numberField(1)->setText("180");
@@ -9291,9 +9301,14 @@ TEST_CASE("a circle's card takes its diameter or its radius, and its sweep; a ri
     press(*card.numberField(1), Qt::Key_Return);
     EXPECT((!card.isVisible()), "Enter keeps it");
 
-    // A ring hangs down from where it is placed: in the upper part of the view, so that there is room over it.
+    // A ring is dragged from its centre to its outer edge, and hangs down: in the upper part of the view, so that
+    // there is room over it.
     choose(w, Tool::Ring);
-    click(table, QPointF(table->width() / 2.0, table->height() / 3.0));
+    const QPointF centre(table->width() / 2.0, table->height() / 3.0);
+    click(table, centre);
+    settle(w);
+    EXPECT((card.isHidden()), "a click with the Ring tool, with no drag, makes nothing");
+    drag(table, centre, by(centre, table, 20, 0));
     settle(w);
     REQUIRE(card.isVisible());
     const PanelId ring = w.doc().panels().back();
@@ -9303,11 +9318,53 @@ TEST_CASE("a circle's card takes its diameter or its radius, and its sweep; a ri
     INFO("card " << card.x() << "," << card.y() << " " << card.width() << "x" << card.height() << ", ring from " << drawn.top() << " to " << drawn.bottom());
     EXPECT((card.geometry().bottom() <= drawn.top() + 1), "the card of a ring, which hangs down, is over it");
     EXPECT((card.numbers() == 3 && !card.diameterButton()->isVisible()), "a ring has three numbers and no diameter");
+    EXPECT((std::abs(box->max.x - box->min.x - 40.0) < 0.2), "it is as wide as twice the drag: the drag went to its outer edge");
     card.numberField(0)->setText("68");
     card.numberField(1)->setText("270");
     card.numberField(2)->setText("55");
     const RingSector& made = std::get<RingSector>(w.doc().get(w.doc().operations(ring).front()));
     EXPECT((asNumber(made.innerLength) == 68.0 && asNumber(made.sweep) == 270.0 && asNumber(made.depth) == 55.0), "they set its inner length, sweep and depth");
+}
+
+TEST_CASE("a double-click inside a rectangle drawn before opens its card again: what is typed is one undo step, and Esc leaves it as it was", "[qt]")
+{
+    Table w;
+    TableView* table = w.table();
+    ShapeCard& card = *table->shapeCard();
+    choose(w, Tool::Rectangle);
+    drag(table, table->toScreen({300, 300}), table->toScreen({312, 307}));
+    settle(w);
+    REQUIRE(card.isVisible());
+    const PanelId drawn = w.doc().panels().back();
+    press(*card.numberField(0), Qt::Key_Return);
+    settle(w);
+    REQUIRE(card.isHidden());
+    const auto doubleClick = [&](QPointF at) {
+        click(table, at);
+        send(table, QEvent::MouseButtonDblClick, at, Qt::LeftButton, Qt::LeftButton, {});
+        send(table, QEvent::MouseButtonRelease, at, Qt::LeftButton, Qt::NoButton, {});
+        settle(w);
+    };
+
+    doubleClick(table->toScreen({306, 303.5}));
+    REQUIRE(card.isVisible());
+    EXPECT((card.what()->panel == drawn && card.numberField(0)->text() == "12" && card.numberField(1)->text() == "7"), "the card shows its width and height");
+    card.numberField(0)->setText("25");
+    EXPECT_NEAR(w.width(drawn), 25.0, "the shape follows what is typed");
+    press(*card.numberField(0), Qt::Key_Escape);
+    settle(w);
+    EXPECT((card.isHidden() && w.width(drawn) == 12.0 && w.doc().contains(drawn)), "Esc leaves the rectangle as it was, and there");
+
+    doubleClick(table->toScreen({306, 303.5}));
+    REQUIRE(card.isVisible());
+    card.numberField(1)->setText("9");
+    press(*card.numberField(1), Qt::Key_Return);
+    settle(w);
+    const auto height = [&] { return asNumber(std::get<Rect>(w.doc().get(w.doc().operations(drawn).front())).height); };
+    EXPECT((card.isHidden() && height() == 9.0), "Enter keeps the new height");
+    w.window.shelf()->undo()->trigger();
+    settle(w);
+    EXPECT((height() == 7.0 && w.doc().contains(drawn)), "one undo takes the height back, and leaves the rectangle");
 }
 
 TEST_CASE("the Dart tool puts a dart where an edge is clicked, sewn shut, and its card sets how wide and deep it is and its kind of legs; its numbers are drawn on the table; a drag of its tip moves it",
@@ -10678,11 +10735,11 @@ TEST_CASE("every card on the table is wide enough for its words, and no wider: n
     LengthCard length(w.window.table());
     PointCard point(w.window.table());
     NameCard name(w.window.table());
-    // A circle's card, which has the most on it: its radius with the choice of diameter, and its sweep.
+    // A circle's card, which has the most on it: its radius with the choice of diameter or circumference, and its sweep.
     ShapeCard shape(w.window.table());
     shape.open({}, {.caption = "Circle",
                     .numbers = {{.field = FieldId{0}, .word = "radius", .text = "12.5", .unit = Unit::Length}, {.field = FieldId{1}, .word = "sweep", .text = "360", .unit = Unit::Angle}},
-                    .canBeDiameter = true});
+                    .round = true});
     for (QWidget* card : std::initializer_list<QWidget*>{&pleats, &dart, &crease, &length, &point, &name, &shape}) {
         std::string said = card->objectName().toStdString() + ":";
         for (const std::string& part : squeezed(*card)) said += " [" + part + "]";

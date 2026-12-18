@@ -120,17 +120,20 @@ PointCard::Shown shownPoint(const Document& doc, OpRef<AddPoint> layer) {
             .edgeLength = before.contains(point.at.edge) ? before.length(point.at.edge) : 0.0};
 }
 
-// What a shape's card shows of its starting layer: every number, in the layer's order, a circle's radius as its
-// diameter when `diameter`.
-ShapeCard::Shown shownShape(const Document& doc, OpId layer, bool diameter) {
+// What a shape's card shows of its starting layer: every number, in the layer's order, a circle's radius as the
+// size it is typed as.
+ShapeCard::Shown shownShape(const Document& doc, OpId layer, session::RoundSize size, bool justDrawn) {
     const OpData& shape = doc.get(layer);
     const bool circle = std::holds_alternative<Circle>(shape);
-    ShapeCard::Shown shown{.caption = QString::fromUtf8(label(shape)), .numbers = {}, .canBeDiameter = circle, .diameter = circle && diameter};
+    ShapeCard::Shown shown{.caption = QString::fromUtf8(label(shape)), .numbers = {}, .round = circle, .size = circle ? size : session::RoundSize::Radius, .justDrawn = justDrawn};
     for (const Field& field : fields(shape)) {
-        const bool asDiameter = shown.diameter && field.id == FieldId{0};  // the radius
+        const bool radius = circle && field.id == FieldId{0};
+        const QString word = !radius || shown.size == session::RoundSize::Radius ? QString::fromUtf8(field.label).toLower()
+                             : shown.size == session::RoundSize::Diameter       ? QString("diameter")
+                                                                                 : QString("circumference");
         shown.numbers.push_back({.field = field.id,
-                                 .word = asDiameter ? QString("diameter") : QString::fromUtf8(field.label).toLower(),
-                                 .text = fieldText(asDiameter ? session::diameterOf(field.value) : field.value, field.unit, doc),
+                                 .word = word,
+                                 .text = fieldText(radius ? session::sizeOf(field.value, shown.size) : field.value, field.unit, doc),
                                  .unit = field.unit,
                                  .limits = field.limits});
     }
@@ -666,7 +669,8 @@ void MainWindow::on(const session::Gesture& gesture) {
         // The panel was drawn in the typing edit: what is set on its card is one undo step with it. A ring hangs
         // down from where it was placed.
         const bool ring = std::holds_alternative<RingSector>(session_.document().get(done.setShape->layer));
-        table_->openShape(*done.setShape, shownShape(session_.document(), done.setShape->layer, false), ring);
+        const bool justDrawn = !std::holds_alternative<session::EditShape>(gesture);
+        table_->openShape(*done.setShape, shownShape(session_.document(), done.setShape->layer, session::RoundSize::Radius, justDrawn), ring);
     } else if (done.setPoint) {
         // What is set on the point's card is one typing edit.
         table_->openPoint(*done.setPoint, shownPoint(session_.document(), done.setPoint->layer));
@@ -676,7 +680,7 @@ void MainWindow::on(const session::Gesture& gesture) {
         table_->openCorner(*done.setCorner);
     } else if ((lengthGesture && !table_->lengthEditor()) || std::holds_alternative<session::NameLength>(gesture) || std::holds_alternative<session::PleatEdge>(gesture) ||
                std::holds_alternative<session::AddDartOn>(gesture) || std::holds_alternative<session::FoldAt>(gesture) || std::holds_alternative<session::EditCrease>(gesture) ||
-               std::holds_alternative<session::DrawRect>(gesture) || std::holds_alternative<session::DrawCircle>(gesture) || std::holds_alternative<session::PlaceRing>(gesture)) {
+               std::holds_alternative<session::DrawRect>(gesture) || std::holds_alternative<session::DrawCircle>(gesture) || std::holds_alternative<session::DrawRing>(gesture)) {
         drafting_.commitTyping(session_);  // nothing to type, name or set: the gesture was refused, or has nothing to say
     }
     gesturing_ = false;
@@ -1248,14 +1252,16 @@ void MainWindow::connectParts() {
         if (session_.document().contains(layer)) answer(session_.run(session::RemoveLayer{layer}));
         refresh();
     });
-    // A shape just drawn is set on its card in one undo step with it; Esc takes it back, panel and all.
+    // A shape just drawn is set on its card in one undo step with it; Esc takes it back, panel and all. Opened again,
+    // what is typed there is one undo step, and Esc leaves it as it was.
     const ShapeCard* shape = table_->shapeCard();
     connect(shape, &ShapeCard::edited, this, [this](FieldId id, const QString& text) { setShape(id, text); });
-    connect(shape, &ShapeCard::diameterChosen, this, [this](bool diameter) {
+    connect(shape, &ShapeCard::sizeChosen, this, [this](session::RoundSize size) {
         ShapeCard& card = *table_->shapeCard();
         if (!card.what() || !session_.document().contains(card.what()->layer)) return;
         const QString problem = card.problem();
-        card.showNumbers(shownShape(session_.document(), card.what()->layer, diameter));
+        card.showNumbers(shownShape(session_.document(), card.what()->layer, size, card.isJustDrawn()));
+        table_->update();  // the size the table marks
         card.showProblem(problem);
     });
     connect(shape, &ShapeCard::kept, this, [this] {
@@ -1678,9 +1684,9 @@ void MainWindow::setShape(FieldId id, const QString& text) {
         card.showProblem(QString::fromStdString(problem->message));
         return;
     }
-    // A circle's diameter is kept as its radius, half of it.
-    const bool asDiameter = card.diameter() && id == FieldId{0} && std::holds_alternative<Circle>(session_.document().get(layer));
-    const Expr value = asDiameter ? session::radiusFor(std::get<Expr>(parsed)) : std::get<Expr>(parsed);
+    // A circle's diameter or circumference is kept as its radius.
+    const bool round = id == FieldId{0} && std::holds_alternative<Circle>(session_.document().get(layer));
+    const Expr value = round ? session::radiusFrom(std::get<Expr>(parsed), card.roundSize()) : std::get<Expr>(parsed);
     const auto done = session_.run(drafting_.typingIn(session_), session::SetField{session::OperationField{layer, id}, value});
     card.showProblem(done ? QString() : QString::fromStdString(done.error()));  // refused: the shape is as it was
     if (done) refresh();

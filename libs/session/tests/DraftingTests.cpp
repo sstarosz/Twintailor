@@ -1074,14 +1074,14 @@ TEST_CASE("a shape drawn with the Rectangle, Circle or Ring tool asks for its nu
 
     const Outcome circle = drafting.handle(session, DrawCircle{{0, 0}, 8});
     REQUIRE(circle.setShape.has_value());
-    EXPECT((set(circle.setShape->layer, FieldId{0}, radiusFor(Expr(30.0))) && set(circle.setShape->layer, FieldId{1}, 180.0)), "its radius and sweep are its numbers");
+    EXPECT((set(circle.setShape->layer, FieldId{0}, radiusFrom(Expr(30.0), RoundSize::Diameter)) && set(circle.setShape->layer, FieldId{1}, 180.0)), "its radius and sweep are its numbers");
     const Circle& round = session.document().get(OpRef<Circle>(circle.setShape->layer));
     EXPECT((asNumber(round.radius) == 15.0 && asNumber(round.sweep) == 180.0), "a diameter of 30 cm gives a radius of 15 cm");
-    EXPECT((asNumber(diameterOf(round.radius)) == 30.0), "and the radius is shown as the diameter it was typed as");
+    EXPECT((asNumber(sizeOf(round.radius, RoundSize::Diameter)) == 30.0), "and the radius is shown as the diameter it was typed as");
     drafting.cancelTyping(session);
     EXPECT((session.document().panels().empty() && !session.editor().canRedo()), "Esc takes the circle back, with nothing left to redo");
 
-    const Outcome ring = drafting.handle(session, PlaceRing{{0, 0}});
+    const Outcome ring = drafting.handle(session, DrawRing{{0, 0}, 80});
     REQUIRE(ring.setShape.has_value());
     EXPECT((set(ring.setShape->layer, FieldId{0}, 68.0) && set(ring.setShape->layer, FieldId{1}, 270.0) && set(ring.setShape->layer, FieldId{2}, 55.0)),
            "a ring's inner length, sweep and depth are its numbers");
@@ -1096,8 +1096,48 @@ TEST_CASE("a diameter typed as a formula is halved for the radius, and doubled a
     Document doc;
     const Param hip = doc.add(Parameter{.name = "hip", .value = 90.0, .unit = Unit::Length});
     const Result shapes = evaluate(doc);
-    EXPECT_NEAR((*valueOf(radiusFor(Expr(hip) / 3), shapes)), (15.0), "a third of the hip across is 15 cm from the centre");
-    EXPECT_NEAR((*valueOf(diameterOf(Expr(hip) / 6), shapes)), (30.0), "and a sixth of it from the centre is 30 cm across");
+    EXPECT_NEAR((*valueOf(radiusFrom(Expr(hip) / 3, RoundSize::Diameter), shapes)), (15.0), "a third of the hip across is 15 cm from the centre");
+    EXPECT_NEAR((*valueOf(sizeOf(Expr(hip) / 6, RoundSize::Diameter), shapes)), (30.0), "and a sixth of it from the centre is 30 cm across");
+}
+
+TEST_CASE("a circumference typed is the length once round: the radius is it divided by two pi, a formula as well")
+{
+    Document doc;
+    const Param waist = doc.add(Parameter{.name = "waist", .value = 70.0, .unit = Unit::Length});
+    const Result shapes = evaluate(doc);
+    EXPECT_NEAR((*asNumber(radiusFrom(Expr(100.0), RoundSize::Circumference))), (100.0 / (2.0 * pi)), "100 cm round is 15.92 cm from the centre");
+    EXPECT_NEAR((*asNumber(sizeOf(radiusFrom(Expr(100.0), RoundSize::Circumference), RoundSize::Circumference))), (100.0), "and is shown as the 100 cm it was typed as");
+    EXPECT_NEAR((*valueOf(radiusFrom(Expr(waist), RoundSize::Circumference), shapes)), (70.0 / (2.0 * pi)), "a circle as long round as the waist");
+    EXPECT_NEAR((*valueOf(sizeOf(Expr(waist), RoundSize::Circumference), shapes)), (140.0 * pi), "and the waist as a radius is 2 pi waists round");
+    EXPECT((asNumber(radiusFrom(Expr(12.0), RoundSize::Radius)) == 12.0), "a radius is kept as typed");
+}
+
+TEST_CASE("a ring dragged from its centre is as wide as the drag; a double-click inside a drawn shape opens its card again")
+{
+    Session session;
+    Drafting drafting;
+    const Outcome ring = drafting.handle(session, DrawRing{{10, 50}, 80});
+    REQUIRE(ring.setShape.has_value());
+    drafting.commitTyping(session);
+    const Pattern& shape = session.editor().shapes()[ring.setShape->panel];
+    double farthest = 0.0;
+    for (const Vertex& corner : shape.vertices) farthest = std::max(farthest, length(corner.position));
+    EXPECT((std::abs(farthest - 80.0) < 0.1), "its outer edge is as far from the centre as the drag went, to the half centimetre its inner length is rounded to");
+    const RingSector& sector = session.document().get(OpRef<RingSector>(ring.setShape->layer));
+    EXPECT((asNumber(sector.sweep) == 180.0 && asNumber(sector.depth) == 60.0), "half a turn, three quarters of it cloth");
+
+    const Outcome again = drafting.handle(session, EditShape{ring.setShape->panel});
+    REQUIRE(again.setShape.has_value());
+    EXPECT((again.setShape->layer == ring.setShape->layer && again.setShape->panel == ring.setShape->panel), "the ring's card opens on its starting layer");
+    EXPECT((session.run(drafting.typingIn(session), SetField{OperationField{again.setShape->layer, FieldId{2}}, Expr(40.0)}).has_value()), "a number set there");
+    drafting.cancelTyping(session);
+    EXPECT((asNumber(session.document().get(OpRef<RingSector>(ring.setShape->layer)).depth) == 60.0), "Esc gives back the ring as it was before the card opened");
+    EXPECT((session.undo() && session.document().panels().empty()), "and one undo takes the ring away: opening its card was no step of its own");
+
+    const Outcome rect = drafting.handle(session, DrawRect{{0, 0}, 12, 7});
+    drafting.commitTyping(session);
+    const PanelId copy = session.run(DuplicatePanels{{rect.setShape->panel}, Follow::Instance}).value().panels.front();
+    EXPECT((!drafting.handle(session, EditShape{copy}).setShape), "an instance has no shape's card: its shape is its source's");
 }
 
 // #250

@@ -490,6 +490,7 @@ private:
     bool isLit(SeamId seam) const;
     void paintGizmo(QPainter& painter) const;
     void paintPointMeasure(QPainter& painter) const;
+    void paintShapeMeasure(QPainter& painter) const;
     bool onThePointBeingSet(QPointF screen) const;
     // The gizmo's handle, a curve handle or a corner of the selected panel under a screen point;
     // `locked` says why when it is one that cannot be dragged.
