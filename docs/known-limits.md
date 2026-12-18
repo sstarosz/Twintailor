@@ -1,4 +1,4 @@
-# Known limits of 0.1
+# Known limits of 0.2
 
 What comes next is in the [roadmap](../ROADMAP.md).
 
@@ -344,7 +344,7 @@ What comes next is in the [roadmap](../ROADMAP.md).
   tooltip. A refusal is said by its edge, corner or line only when the gesture named one; a drag of a
   panel, a seam or several corners is said by the pointer.
 - Lines inside a panel: they are straight or have one bulge (no S-shaped curve yet), and a line cannot be
-  sewn to, given a length, or have its own length shown yet. A line highest nearer one end is not trued
+  sewn to yet. A line highest nearer one end is not trued
   across pressed pleats, as an arc is. The point an end of a line leaves when it is dragged elsewhere stays
   on its edge, since something else may use it: delete it if it is not wanted. A line must stay inside the
   panel as it is where the line is drawn: one that leaves it is a problem of its layer. A mirrored panel (a mirror applied last) takes no line end inside it

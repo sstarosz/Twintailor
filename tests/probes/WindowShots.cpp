@@ -31,6 +31,7 @@
 
 #include "twintailor/core/Document.h"
 #include "twintailor/core/Operations.h"
+#include "twintailor/session/Simulation.h"
 #include "twintailor/session/Samples.h"
 #include "twintailor/session/Tools.h"
 #include "twintailor/ui/Application.h"
@@ -284,6 +285,21 @@ int main(int argc, char** argv) {
         shots.save("tapes");
         emit window.outliner()->measurementShownChanged(measurements.back(), false);
         shots.save("tapes-one-hidden");
+    });
+
+    shots.scene("window", [&] {
+        // The picture of the README (docs/images/window.png): a sample sewn and draped on its avatar.
+        for (QAction* sample : window.findChildren<QAction*>())
+            if (sample->text().contains("12. Fitted shirt")) {
+                sample->trigger();
+                break;
+            }
+        shots.settle();
+        for (int i = 0; i < 400 && !window.session().bodyReady(); ++i) window.tick();
+        window.shelf()->simulate()->setChecked(true);
+        for (int i = 0; i < 600 && window.session().cloth().time < 8.0; ++i) window.tick();
+        window.shelf()->simulate()->setChecked(false);
+        shots.save("window");
     });
 
     shots.scene("developer", [&] {

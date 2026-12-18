@@ -6,16 +6,15 @@ number like #54 is a GitHub issue, and the milestones "0.2", "0.3" and
 "0.x" (after 0.3) on GitHub hold the issues of each version. GitHub says what
 is open; this file says why and in which order.
 
-## Where it stands (6 December 2026)
+## Where it stands (19 December 2026)
 
 Patterns, formulas, seams, instances, the drape on an avatar, and the Qt
-window with its Vulkan 3D view all work. A skirt, a T-shirt body and a pair of
-trousers can be made.
+window with its Vulkan 3D view all work. A pleated skirt, a shirt with a
+collar, trousers with a waistband and stockings can be made, and taken out of
+the program as an OBJ file.
 
-0.1.0 is tagged: a zip to download, under the MIT licence, and a garment can
-be taken out of the program as an OBJ file. 0.2 is about drafting on the
-table, with a school uniform as its goal; placing on the body and the cloth
-follow in 0.3.
+0.2.0, drafting on the table, is ready to be tagged: every issue of its
+milestone is closed. Placing on the body and the cloth follow in 0.3.
 
 ## 0.1 - the first release
 
@@ -122,6 +121,15 @@ draped on one avatar from one set of measurements, each piece a sample, and
 the steps it needed are done. The tie, the belt, the boots, buttons and gold
 edges come after 0.3 (#243 to #247).
 
+**What became of that:** on 17 December 2026 the uniform stopped being a
+condition of 0.2. It stays my own test of how real the cloth looks, and the
+samples of its pieces are closed as issues (#225 to #228): the stockings, the
+pleated skirt and the fitted shirt are samples, the jacket and the whole uniform
+are not, and the shirt has no placket. Moved to 0.3: a colour for each panel (#303), a curve through several
+points (#236), a band along an edge (#233), one snapping for every tool (#398),
+which cloth stays inside while it drapes (#331), the right-click menu (#239) and
+an exact distance during a drag (#463).
+
 ### Done
 
 - **A drape that stays put:** any change pauses the cloth; draped cloth keeps
@@ -169,7 +177,7 @@ offset that holds the real number); the bodice was copied four times, so a
 change is made four times; curves are found by trial; and a layer does not
 show what it changes. These come first, before new operations.
 
-### Still to come, in order
+### The steps, as they were planned
 
 Steps in different lanes can be built at the same time.
 
