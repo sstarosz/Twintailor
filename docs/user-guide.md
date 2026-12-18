@@ -444,9 +444,11 @@ length. With no edge selected, Measure is the tape for the body (above).
   by clicking its eye again and again.
 - **Why a change was not made**: a number that is refused, or a drag on the
   table that cannot be done (a corner a formula places), says why in red
-  beside the field typed in, or by the pointer on the table, as well as in the
-  help line. The words stay until the next thing is said; a click on them puts
-  them away.
+  beside the field typed in, or on the table by the edge, corner or line it is
+  about (by the pointer when it is about none), as well as in the help line. The
+  words stay until the next thing is said; a click on them puts them away. A
+  layer that cannot be done says why in red under its panel on the table, with
+  the layer's name, for as long as it cannot.
 - **What a layer does**: with the pointer on a layer's card in the Attribute
   Editor, the table lights what it does: the corner an Adjust point moves, the
   edge a Curve bends, the line a Line draws, a mirror's other half. A layer

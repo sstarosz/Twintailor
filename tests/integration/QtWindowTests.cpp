@@ -635,7 +635,7 @@ QPointF by(QPointF at, TableView* table, double xCm, double yCm) { return at + Q
 } // namespace
 
 // #347
-TEST_CASE("a corner that a formula drives, pulled on the table, says why it stays beside the pointer; a click on the words puts them away and selects nothing else", "[qt]")
+TEST_CASE("a corner that a formula drives, pulled on the table, says why it stays beside the corner; a click on the words puts them away and selects nothing else", "[qt]")
 {
     Window w;
     Document doc;
@@ -653,13 +653,29 @@ TEST_CASE("a corner that a formula drives, pulled on the table, says why it stay
     settle(w);
     const QLabel* note = w.window.problemNote();
     REQUIRE(note->isVisible());
-    EXPECT((note->text() == w.window.helpLine() && !note->text().isEmpty()), "the help line's words, by the pointer");
-    const QPointF pointer = table->mapTo(&w.window, table->pointer().toPoint());
-    EXPECT((QLineF(pointer, note->geometry().topLeft()).length() < 60), "just beside where it let go");
+    EXPECT((note->text() == w.window.helpLine() && !note->text().isEmpty()), "the help line's words, by the corner");
+    const QPointF there = table->mapTo(&w.window, at.toPoint());
+    EXPECT((QLineF(there, note->geometry().topLeft()).length() < 40), "just beside the corner it is about, not where the pointer let go");
     QMouseEvent press(QEvent::MouseButtonPress, QPointF(5, 5), note->mapToGlobal(QPointF(5, 5)), Qt::LeftButton, Qt::LeftButton, Qt::NoModifier);
     QApplication::sendEvent(const_cast<QLabel*>(note), &press);
     EXPECT((!note->isVisible() && w.window.selectedPanels() == std::vector<PanelId>{front}), "a click on it puts it away, and the panel stays chosen");
     (void)rect;
+}
+
+TEST_CASE("a layer that cannot be done says why in red under its panel, with the layer's name", "[qt]")
+{
+    Window w;
+    Document doc;
+    const PanelId front = doc.add(Panel{.name = "front"});
+    const OpRef<Rect> rect = doc.add(front, Rect{.width = 20_cm, .height = 30_cm});
+    const OpRef<SetLength> wrong = doc.add(front, SetLength{.edge = rect.top(), .length = -5_cm});
+    w.window.open(doc, "front");
+    settle(w);
+    TableView* table = w.window.table();
+    const std::vector<QString> said = table->problemsUnder(front);
+    REQUIRE(said.size() == 1);
+    EXPECT((said.front().startsWith(QString::fromStdString(layerName(wrong, w.doc())))), "it says which layer, by its name");
+    table->grab();  // drawn under the panel
 }
 
 TEST_CASE("a panel is dragged on the table as one undo step; Ctrl puts it on the grid", "[qt]")

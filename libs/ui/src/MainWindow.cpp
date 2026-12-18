@@ -617,8 +617,11 @@ void MainWindow::on(const session::Gesture& gesture) {
     refresh();
     frameTimes_.took(session::FrameTimes::Work::Change, static_cast<double>(took.nsecsElapsed()) / 1e6);
     if (done.openLayer) attributes_->openLayer(*done.openLayer);
-    // Refused on the table: the words by the pointer, where the person is looking.
-    if (done.refused && !done.notice.empty() && sender() == table_) noteProblem(QString::fromStdString(done.notice), *table_, table_->pointer().toPoint());
+    // Refused on the table: the words by the edge, corner or line it is about, or by the pointer, where the person is looking.
+    if (done.refused && !done.notice.empty() && sender() == table_) {
+        const std::optional<QPointF> about = done.refusedAt ? table_->placeOf(*done.refusedAt) : std::nullopt;
+        noteProblem(QString::fromStdString(done.notice), *table_, about.value_or(table_->pointer()).toPoint());
+    }
     if (done.typeLength) {
         // The length is a field of a layer, but it is typed on the table, where the edge is: the
         // Attribute Editor is the back end of this, not the way to work.

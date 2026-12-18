@@ -333,8 +333,10 @@ What comes next is in the [roadmap](../ROADMAP.md).
   which on a ring or a cut panel may be near an edge), and the scale gizmo's
   handles keep the directions the panel is arranged in, not the drape's. The scale gizmo's z handle does nothing; seen from the
   front it points at the eye and is too short to show.
-- Why a layer has a problem, or a seam is broken or left open, is said only in
-  its card's tooltip.
+- Why a layer has a problem is written under its panel on the table, not at the edge or corner it is
+  about: core says only which layer it is. Why a seam is broken or left open is said only in its card's
+  tooltip. A refusal is said by its edge, corner or line only when the gesture named one; a drag of a
+  panel, a seam or several corners is said by the pointer.
 - Lines inside a panel: they are straight or an arc (no free curve yet), and a line cannot be
   sewn to, given a length, or have its own length shown yet. A line must stay inside the
   panel as it is where the line is drawn: one that leaves it is a problem of its layer. A mirrored panel (a mirror applied last) takes no line end inside it
