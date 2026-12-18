@@ -60,8 +60,8 @@ auto idsOf(const Entries& entries) {
 
 // ---- PanelCopy --------------------------------------------------------------
 
-PanelCopy::PanelCopy(PanelId panel, std::vector<std::pair<OpId, OpId>> operations)
-    : panel_(panel), operations_(std::move(operations)) {}
+PanelCopy::PanelCopy(PanelId source, PanelId panel, std::vector<std::pair<OpId, OpId>> operations)
+    : source_(source), panel_(panel), operations_(std::move(operations)) {}
 
 OpId PanelCopy::operator[](OpId original) const {
     return orThrow(findBy(operations_, original, &std::pair<OpId, OpId>::first),
@@ -123,7 +123,7 @@ PanelCopy Document::copy(PanelId source, Panel description) {
 
     const PanelId id{nextId_++};
     panels_.push_back({id, std::move(description), std::move(operations)});
-    return PanelCopy(id, std::move(mapping));
+    return PanelCopy(source, id, std::move(mapping));
 }
 
 void Document::rename(PanelId panel, std::string name) { entry(panel).panel.name = std::move(name); }
@@ -222,7 +222,7 @@ void Document::remove(SeamId seam) {
     if (drop(seams_, seam) == 0) unknown("seam");
 }
 
-std::vector<SeamId> Document::sewAsSource(PanelId instance) {
+SewnAsSource Document::sewAsSource(PanelId instance) {
     const std::optional<Instance> follows = instanceOf(instance);  // throws if unknown
     if (!follows) return {};
     const PanelId source = follows->source;
@@ -240,7 +240,29 @@ std::vector<SeamId> Document::sewAsSource(PanelId instance) {
         });
     };
 
-    std::vector<SeamId> added;
+    // The instance's edges sewn by hand: by a seam that is no copy of one of the source's. A copy of the source's
+    // seams is not added to them, or the edge would be sewn twice.
+    const auto copyOfSourceSeam = [&](const Seam& seam) {
+        const auto fits = [&](PanelId have, PanelId want) { return have == instance ? want == source : have == want || alike(have, want); };
+        return std::ranges::any_of(seams_, [&](const SeamEntry& e) {
+            return e.seam.sews(source) && sameSeam(seam, follows->mirrored ? mirrored(e.seam) : e.seam, fits);
+        });
+    };
+    std::vector<EdgeRef> byHand;
+    for (const SeamEntry& e : seams_) {
+        if (!e.seam.sews(instance) || copyOfSourceSeam(e.seam)) continue;
+        for (const std::vector<SeamStretch>* side : {&e.seam.a, &e.seam.b})
+            for (const SeamStretch& stretch : *side)
+                if (stretch.panel == instance) byHand.insert(byHand.end(), {stretch.from.edge, stretch.to.edge});
+    }
+    const auto sewnElsewhere = [&](const Seam& copy) {
+        for (const std::vector<SeamStretch>* side : {&copy.a, &copy.b})
+            for (const SeamStretch& stretch : *side)
+                if (stretch.panel == instance && (std::ranges::contains(byHand, stretch.from.edge) || std::ranges::contains(byHand, stretch.to.edge))) return true;
+        return false;
+    };
+
+    SewnAsSource done;
     const std::vector<SeamEntry> before = seams_;  // adding to seams_ moves it
     for (const SeamEntry& entry : before) {
         if (!entry.seam.sews(source)) continue;
@@ -262,6 +284,37 @@ std::vector<SeamId> Document::sewAsSource(PanelId instance) {
             if (partner == newestFirst.end()) continue;
             copy = moved(copy, neighbour, partner->id);
         }
+        if (sewnElsewhere(copy)) {
+            ++done.left;
+            continue;
+        }
+        done.added.push_back(add(std::move(copy)));
+    }
+    return done;
+}
+
+std::vector<SeamId> Document::sewAsOriginals(std::span<const PanelCopy> copies) {
+    const auto copyOf = [&](PanelId original) { return std::ranges::find(copies, original, &PanelCopy::source); };
+    // An edge named in the copy as it is in the original; one of another panel (an instance's source) stays.
+    const auto inCopy = [](const PanelCopy& copy, EdgeRef edge) {
+        const auto remap = [&](OpId& id) {
+            if (const auto* pair = findBy(copy.operations_, id, &std::pair<OpId, OpId>::first)) id = pair->second;
+        };
+        remap(edge.op);
+        for (OpId& id : edge.via) remap(id);
+        return edge;
+    };
+    std::vector<SeamId> added;
+    const std::vector<SeamEntry> before = seams_;  // adding to seams_ moves it
+    for (const SeamEntry& entry : before) {
+        const std::vector<PanelId> panels = panelsOf(entry.seam);
+        if (!std::ranges::all_of(panels, [&](PanelId panel) { return copyOf(panel) != copies.end(); })) continue;
+        Seam copy = entry.seam;
+        for (std::vector<SeamStretch>* side : {&copy.a, &copy.b})
+            for (SeamStretch& stretch : *side) {
+                const PanelCopy& to = *copyOf(stretch.panel);
+                stretch = {to.panel(), {inCopy(to, stretch.from.edge), stretch.from.at}, {inCopy(to, stretch.to.edge), stretch.to.at}, stretch.forwards};
+            }
         added.push_back(add(std::move(copy)));
     }
     return added;

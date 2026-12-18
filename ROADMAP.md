@@ -200,7 +200,7 @@ the shirt for 3, 6, 7, 8 and 9; the jacket for 10 and 11; the uniform for all.
 
 | Step | Size | Issues |
 | --- | --- | --- |
-| A card on the table for each drawing tool, and a number typed during a drag | M | #242, #241, #240, #133, #21, #22, #38 |
+| A card on the table for each drawing tool (**done** for Rectangle, Circle and Ring, #240), and a number typed during a drag | M | #242, #241, #240, #133, #21, #22, #38 |
 | Exact moves: a gizmo on the chosen corner, its place typed in cm | M | #204, #203 |
 | A right-click menu on edges, corners and panels | M | #239 |
 | An outline that would cross itself is refused (**done**, #190) | M | #190 |

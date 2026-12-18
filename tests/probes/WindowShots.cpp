@@ -19,6 +19,7 @@
 #include <QKeyEvent>
 #include <QMouseEvent>
 #include <QScreen>
+#include <QToolButton>
 #include <array>
 #include <cmath>
 #include <cstdio>
@@ -37,6 +38,7 @@
 #include "twintailor/ui/MainWindow.h"
 #include "twintailor/ui/PleatsCard.h"
 #include "twintailor/ui/PointCard.h"
+#include "twintailor/ui/ShapeCard.h"
 #include "twintailor/ui/Shelf.h"
 #include "twintailor/ui/TableView.h"
 #include "twintailor/ui/Theme.h"
@@ -169,6 +171,24 @@ int main(int argc, char** argv) {
         shots.choose(Tool::Dart);
         click(&table, table.toScreen({10.0, 20.0}));  // a click inside the panel puts a dart there, with a tail
         shots.card(*table.dartCard(), "dart-inside");
+    });
+    shots.scene("circle", [&] {
+        shots.open([](Document& doc, PanelId panel) { doc.add(panel, Rect{.width = 20_cm, .height = 20_cm}); });
+        shots.choose(Tool::Circle);
+        const QPointF centre = table.toScreen({10.0, 12.0});  // over the panel, where the view is
+        send(&table, QEvent::MouseButtonPress, centre, Qt::LeftButton, Qt::LeftButton);
+        send(&table, QEvent::MouseMove, table.toScreen({16.0, 12.0}), Qt::NoButton, Qt::LeftButton);
+        send(&table, QEvent::MouseButtonRelease, table.toScreen({16.0, 12.0}), Qt::LeftButton, Qt::NoButton);
+        table.shapeCard()->diameterButton()->click();  // the diameter marked across the circle
+        shots.card(*table.shapeCard(), "circle");
+    });
+    shots.scene("ring", [&] {
+        shots.open([](Document& doc, PanelId panel) { doc.add(panel, Rect{.width = 20_cm, .height = 20_cm}); });
+        shots.choose(Tool::Ring);
+        send(&table, QEvent::MouseButtonPress, table.toScreen({10.0, 16.0}), Qt::LeftButton, Qt::LeftButton);
+        send(&table, QEvent::MouseMove, table.toScreen({18.0, 16.0}), Qt::NoButton, Qt::LeftButton);
+        send(&table, QEvent::MouseButtonRelease, table.toScreen({18.0, 16.0}), Qt::LeftButton, Qt::NoButton);
+        shots.card(*table.shapeCard(), "ring");
     });
     shots.scene("crease", [&] {
         shots.open([](Document& doc, PanelId panel) { doc.add(panel, Rect{.width = 30_cm, .height = 40_cm}); });

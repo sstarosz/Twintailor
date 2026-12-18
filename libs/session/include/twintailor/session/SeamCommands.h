@@ -88,8 +88,9 @@ struct RemoveSeam {
 };
 
 // Instances sewn as the panels they follow are sewn, for seams made on a source
-// after its instance (Document::sewAsSource). Panels that follow none are left.
-// Refused, saying why, if there is nothing to add.
+// after its instance (Document::sewAsSource). Panels that follow none are left,
+// and so is an instance's edge sewn to something else already (Done::left).
+// Refused, saying why, if there is nothing to add and nothing was left out.
 struct SewInstances {
     static constexpr std::string_view logName = "SewInstances";
 
@@ -97,6 +98,7 @@ struct SewInstances {
 
     struct Done {
         std::size_t seams = 0;  // how many were added
+        std::size_t left = 0;   // how many were not, as the instance's edge is sewn to something else
     };
     static constexpr ChangeRules rules() { return {.ifItBreaks = IfItBreaks::Allow}; }
     std::expected<Done, std::string> apply(Document& doc, const Result& before) const;

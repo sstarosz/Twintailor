@@ -63,9 +63,8 @@ constexpr const char* hintFor(Tool tool) {
     case Tool::Rectangle:
         return "Drag on the table.";
     case Tool::Circle:
-        return "Drag from the centre out.";
     case Tool::Ring:
-        return "Click on the table.";
+        return "Drag from the centre out.";
     case Tool::Point:
         return "Click an edge: a point goes there. Drag it to move it; double-click it to type how far it is from the corner.";
     case Tool::Dart:

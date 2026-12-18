@@ -148,6 +148,16 @@ length. With no edge selected, Measure is the tape for the body (above).
   for an edge that runs up; in a row beside it where the edge is short on the
   screen): a click on one says which end stays where it is, and the end
   that stays is marked on the edge.
+- **A shape's numbers as it is drawn**: a rectangle, a circle or a ring dragged out (a ring from its
+  centre to its outer edge: half a turn hanging down, its inner edge a quarter of the way out) opens a
+  card under it (over a ring) with all its numbers: a rectangle's **width** and **height**; a circle's
+  **radius**, **diameter** or **circumference** (the r, ⌀ and C buttons; the layer keeps the radius, and
+  the table marks the size being typed), and its **sweep**; a ring's **inner length**, **sweep** and
+  **depth**. The first number is ready to type, Tab goes to the next, and the shape follows what is
+  typed. Each takes a number or a formula of the parameters, or a pull sideways. Enter (or the tick) keeps
+  the shape with its numbers as one undo step; Esc (or the cross) takes it back, the panel too; a click
+  elsewhere keeps it. A double-click inside the shape later opens its card again: what is typed there is
+  one undo step, and Esc leaves the shape as it was.
 - **Placing a corner exactly**: double-click a corner, in the panel mode or the
   corner mode, and a card by it says where it is on the table, x and y. What
   you type puts it there, a number or a formula of the parameters; Enter keeps
@@ -556,6 +566,11 @@ length. With no edge selected, Measure is the tape for the body (above).
   halves, as a back neck sewn to a collar, is sewn to both. The middle is sewn
   to nothing. The instance follows every change of the half; undo makes the
   panel whole again.
+- **Instances lie as their sources**: an instance is turned on the table as its
+  source is, a mirrored instance the mirrored way, and laid just right of the
+  sources, clear of them. When the source is scaled with the gizmo, its
+  instances grow with it about the middle of their own box, on the table and in
+  space, as the source does.
 - **Instances come sewn**: an instance (or mirrored instance) is sewn as its
   source is, in the same undo step: a seam within the source is made within
   the instance, and a seam to a neighbour is made once the neighbour has an
@@ -820,7 +835,9 @@ length. With no edge selected, Measure is the tape for the body (above).
   middle under the pointer, each in its place in the group (a copy follows the
   same parameters and is turned on the table as its panel is); on the table they follow the pointer until a
   click puts them down, and Escape takes them back. Ctrl+D
-  duplicates the selected panels just right of them.
+  duplicates the selected panels just right of them. Copies come sewn to each
+  other as their originals are (a front and a back, a dart's legs); a seam to a
+  panel that was not copied is not.
   Each is one undo step. The table's origin is drawn
   with its grid: the x axis in red, the y axis in green. The keys work while
   the table (or the 3D view) has the focus, so typing in a field or in the

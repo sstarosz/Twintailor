@@ -33,6 +33,7 @@ twintailor_library(ui
         src/ParametersPanel.cpp
         src/Run.cpp
         src/Section.cpp
+        src/ShapeCard.cpp
         src/Shelf.cpp
         src/SpaceView.cpp
         src/TableView.cpp
@@ -53,6 +54,7 @@ twintailor_library(ui
         include/twintailor/ui/MainWindow.h
         include/twintailor/ui/Outliner.h
         include/twintailor/ui/ParametersPanel.h
+        include/twintailor/ui/ShapeCard.h
         include/twintailor/ui/Shelf.h
         include/twintailor/ui/SpaceView.h
         include/twintailor/ui/TableView.h

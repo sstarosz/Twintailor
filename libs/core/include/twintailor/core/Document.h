@@ -21,6 +21,7 @@
 #include <cstdint>
 #include <memory>
 #include <optional>
+#include <span>
 #include <string>
 #include <type_traits>
 #include <utility>
@@ -189,12 +190,13 @@ struct Seam {
     friend bool operator==(const Seam&, const Seam&) = default;
 };
 
-// What Document::copy returns: the new panel, plus where each original
-// operation went. skirt[bandRect] is bandRect's copy inside skirt.
+// What Document::copy returns: the new panel, the panel it copies, plus where
+// each original operation went. skirt[bandRect] is bandRect's copy inside skirt.
 class PanelCopy {
 public:
-    PanelCopy(PanelId panel, std::vector<std::pair<OpId, OpId>> operations);
+    PanelCopy(PanelId source, PanelId panel, std::vector<std::pair<OpId, OpId>> operations);
 
+    PanelId source() const { return source_; }
     PanelId panel() const { return panel_; }
     operator PanelId() const { return panel_; }
 
@@ -203,8 +205,17 @@ public:
     OpRef<T> operator[](OpRef<T> original) const { return OpRef<T>((*this)[OpId(original)]); }
 
 private:
+    friend class Document;  // remaps a seam's edges into the copy, where an edge of another panel stays
+    PanelId source_;
     PanelId panel_;
     std::vector<std::pair<OpId, OpId>> operations_;  // original -> copy
+};
+
+// What Document::sewAsSource did: the seams it added, and how many of the source's seams it left out because
+// the instance's edge is sewn to something else already.
+struct SewnAsSource {
+    std::vector<SeamId> added;
+    std::size_t left = 0;
 };
 
 class Document {
@@ -275,11 +286,16 @@ public:
     // the instance to that panel's newest instance of the same kind (plain, or
     // mirrored) that has no copy of it yet; with none, nothing is added, and the
     // seam comes when this is called for that instance. A copy that is there
-    // already is not added again. The copies are ordinary seams: a later change
+    // already is not added again, and an instance's edge sewn to something its
+    // source's edge is not sewn to is left as it is (counted in `left`). The copies are ordinary seams: a later change
     // of the source's seams does not change them. A seam over more than two
-    // panels is not followed. Returns the seams added; none if the panel is not
-    // an instance.
-    std::vector<SeamId> sewAsSource(PanelId instance);
+    // panels is not followed. Adds nothing if the panel is not an instance.
+    SewnAsSource sewAsSource(PanelId instance);
+    // Sews copies of panels as their originals are sewn to each other: a seam
+    // all of whose stretches are on originals of `copies` (within one panel too,
+    // as a dart's legs) is added again on the copies, its edges named as the
+    // copies name them. A seam to a panel that was not copied is not followed.
+    std::vector<SeamId> sewAsOriginals(std::span<const PanelCopy> copies);
 
     // ---- The fabric --------------------------------------------------------
     void set(Fabric fabric);

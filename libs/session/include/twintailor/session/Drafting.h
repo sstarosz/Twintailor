@@ -141,6 +141,8 @@ struct SelectCorners {
     std::vector<PanelCorner> corners;
     Pick how;
 };
+// A shape drawn with the Rectangle, Circle or Ring tool: a new panel, in the typing edit, and its card asks for
+// its numbers (Outcome::setShape). Escape on the card takes the panel back.
 struct DrawRect {
     Vec2 at;  // the bottom-left corner, on the table
     double width{}, height{};
@@ -149,8 +151,16 @@ struct DrawCircle {
     Vec2 centre;  // on the table
     double radius{};
 };
-struct PlaceRing {
-    Vec2 centre;  // where the ring's centre goes
+// A ring is dragged from its centre to its outer edge: half a turn, hanging down, its inner radius a quarter of
+// the outer one.
+struct DrawRing {
+    Vec2 centre;  // on the table
+    double radius{};  // of its outer edge
+};
+// A double-click inside a panel drawn with the Rectangle, Circle or Ring tool opens its card again (setShape).
+// What is set there is one undo step; on any other panel it does nothing.
+struct EditShape {
+    PanelId panel;
 };
 // A click on an edge with the Curve tool: it bends into an arc, with a circle in its middle to drag.
 // With the Free curve tool (`free`) it becomes a free curve, with two handles.
@@ -378,8 +388,8 @@ struct PlaceAgain {
 // taken back, and what is left of it, until the next Begin, does nothing.
 struct CancelDrag {};
 
-using Gesture = std::variant<SelectPanel, MovePanel, MoveCorner, MoveHandle, DrawRect, DrawCircle, PlaceRing, BendEdge, BendLineAt, MoveLineBend, MoveEdgeBend,
-                             DrawLine, EditLineLength, FoldAt, EditCrease, CutAway, SplitAt, MirrorAcross, PleatEdge, NameLength, EditLength, UseShapeLength, RotatePanel, SelectCorners, SewEdges, Sew, AddPointOn, AddDartOn, EditPoint,
+using Gesture = std::variant<SelectPanel, MovePanel, MoveCorner, MoveHandle, DrawRect, DrawCircle, DrawRing, BendEdge, BendLineAt, MoveLineBend, MoveEdgeBend,
+                             DrawLine, EditLineLength, FoldAt, EditCrease, CutAway, SplitAt, MirrorAcross, PleatEdge, NameLength, EditLength, UseShapeLength, RotatePanel, SelectCorners, SewEdges, Sew, AddPointOn, AddDartOn, EditPoint, EditShape,
                              ScalePanel, MoveInSpace, TurnInSpace, AddBeside, DeletePanel, DeleteSelection, CopySelection, DuplicateSelection, PastePanel, SelectPanels,
                              SewAsSource, SelectEdges, SelectSeams, ChooseMode, MeasureAt, PlaceAgain, CancelDrag>;
 
@@ -460,7 +470,20 @@ struct Outcome {
         bool ofPleat = false;   // a fold of a pleat: the pleat sets which way it turns, only the angle's size counts
     };
     std::optional<CreaseField> setCrease{};
+    struct ShapeField {         // DrawRect, DrawCircle, DrawRing, EditShape: the panel drawn, for the window to ask for its numbers
+        OpId layer;             // its starting layer (a Rect, Circle or RingSector), every field of which the card shows
+        PanelId panel;
+    };
+    std::optional<ShapeField> setShape{};
 };
+
+// What a circle's size is typed as: the radius it keeps, the diameter, twice it, or the circumference, the
+// length once round it.
+enum class RoundSize : uint8_t { Radius, Diameter, Circumference };
+// The radius a circle keeps for a size typed as `typed`. A number stays a number, a formula is divided.
+Expr radiusFrom(const Expr& size, RoundSize typed);
+// The size shown for a radius, as `shown`: a number as a number.
+Expr sizeOf(const Expr& radius, RoundSize shown);
 
 class Drafting {
 public:
@@ -527,7 +550,7 @@ private:
     Outcome on(Session&, const SelectCorners&);
     Outcome on(Session&, const DrawRect&);
     Outcome on(Session&, const DrawCircle&);
-    Outcome on(Session&, const PlaceRing&);
+    Outcome on(Session&, const DrawRing&);
     Outcome on(Session&, const BendEdge&);
     Outcome on(Session&, const BendLineAt&);
     Outcome on(Session&, const MoveLineBend&);
@@ -547,6 +570,7 @@ private:
     Outcome on(Session&, const EditLength&);
     Outcome on(Session&, const EditLineLength&);
     Outcome on(Session&, const EditPoint&);
+    Outcome on(Session&, const EditShape&);
     Outcome on(Session&, const UseShapeLength&);
     Outcome on(Session&, const MoveInSpace&);
     Outcome on(Session&, const TurnInSpace&);

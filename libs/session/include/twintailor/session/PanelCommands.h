@@ -29,7 +29,9 @@ enum class Follow { Copy, Instance, MirroredInstance, SplitAtMirror };
 
 // A new panel like each of `panels`. A group keeps its shape (mirrored
 // instances are laid out as its mirror image), with the middle of its box at
-// `at`, or just right of where it is. Instances are sewn as their sources are,
+// `at`, or just right of where it is. Copies are sewn to each other as their
+// originals are, a dart's legs too (Document::sewAsOriginals); a seam to a panel
+// that is not copied is not. Instances are sewn as their sources are,
 // as far as there is something to sew them to (Document::sewAsSource). A
 // mirrored instance of a panel at one side of the body also stands in space as
 // its mirror image across x = 0, if the source has a place there and its anchor

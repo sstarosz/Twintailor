@@ -21,11 +21,18 @@ std::string firstFreeName(const Document& doc, const std::string& wanted) {
     return taken(wanted) ? firstFreeNumbered(wanted + " ", 2, taken) : wanted;
 }
 
-// The box a panel that follows `source` takes up about its own origin: a copy
-// is turned on the table as its source is, an instance is not.
+// The angle on the table of a panel that follows `source`: a copy and an instance are turned as the source is, a
+// mirrored instance the mirrored way, as its outline is the source's flipped about x = 0.
+double angleOfOneLike(const Document& doc, PanelId source, Follow how) {
+    const double angle = doc.get(source).angle;
+    return how == Follow::MirroredInstance && angle != 0.0 ? -angle : angle;
+}
+
+// The box a panel that follows `source` takes up about its own origin, turned as it is on the table.
 std::optional<Bounds> boxOfOneLike(const Document& doc, const Result& shapes, PanelId source, Follow how) {
-    const Pattern& outline = shapes[source];
-    return how == Follow::Copy ? bounds(turned(outline, doc.get(source).angle)) : bounds(outline);
+    const std::optional<Bounds> box = bounds(turned(shapes[source], doc.get(source).angle));
+    if (!box || how != Follow::MirroredInstance) return box;
+    return Bounds{{-box->max.x, box->min.y}, {-box->min.x, box->max.y}};
 }
 
 // Where one panel that follows `source` goes: just right of it, with room to
@@ -34,9 +41,8 @@ Vec2 besideSource(const Document& doc, const Result& shapes, PanelId source, Fol
     const Panel& from = doc.get(source);
     double x = from.at.x + 30_cm;
     if (const std::optional<Bounds> box = boxOfOneLike(doc, shapes, source, how)) {
-        const double newLeft = how == Follow::MirroredInstance ? -box->max.x : box->min.x;
         const std::optional<Bounds> placed = bounds(turned(shapes[source], from.angle));
-        x = from.at.x + (placed ? placed->max.x : box->max.x) + 12_cm - newLeft;
+        x = from.at.x + (placed ? placed->max.x : box->max.x) + 12_cm - box->min.x;
     }
     return {x, from.at.y};
 }
@@ -46,9 +52,10 @@ Vec2 besideSource(const Document& doc, const Result& shapes, PanelId source, Fol
 // where it is. Mirrored instances are laid out as the mirror image of the
 // group, so that each stands to the others as its source does, flipped.
 std::vector<Vec2> groupPlaces(const Document& doc, const Result& shapes, const std::vector<PanelId>& sources, const std::optional<Vec2>& at, Follow how) {
+    // The group as the sources lie on the table; mirrored instances lie as its mirror image.
     const auto onTable = [&](PanelId source) {
         const Vec2 from = doc.get(source).at;
-        const Bounds own = boxOfOneLike(doc, shapes, source, how).value_or(Bounds{});
+        const Bounds own = boxOfOneLike(doc, shapes, source, Follow::Copy).value_or(Bounds{});
         return Bounds{from + own.min, from + own.max};
     };
     Bounds group = onTable(sources.front());
@@ -198,6 +205,7 @@ std::expected<DuplicatePanels::Done, std::string> DuplicatePanels::apply(Documen
                                                                : groupPlaces(doc, before, panels, at, how);
     const std::string suffix = how == Follow::Copy ? " copy" : how == Follow::Instance ? " instance" : " mirrored";
     Done done;
+    std::vector<PanelCopy> copies;
     for (std::size_t i = 0; i < panels.size(); ++i) {
         const PanelId source = panels[i];
         const std::string name = firstFreeName(doc, doc.get(source).name + suffix);
@@ -211,20 +219,22 @@ std::expected<DuplicatePanels::Done, std::string> DuplicatePanels::apply(Documen
             like.name = name;
             like.at = places[i];
             like.arrangement = {};
-            done.panels.push_back(doc.copy(source, std::move(like)));
+            copies.push_back(doc.copy(source, std::move(like)));
+            done.panels.push_back(copies.back());
         } else {
             // Worn as its source is: a jacket's other front is a jacket's too.
-            const PanelId panel = doc.add(Panel{.name = name, .at = places[i], .wearOrder = doc.get(source).wearOrder});
+            const PanelId panel = doc.add(Panel{.name = name, .at = places[i], .angle = angleOfOneLike(doc, source, how), .wearOrder = doc.get(source).wearOrder});
             doc.add(panel, Instance{.source = source, .mirrored = how == Follow::MirroredInstance});
             if (how == Follow::MirroredInstance)
                 if (const std::optional<Arrangement> image = mirrorImageInSpace(doc, before, source)) doc.arrange(panel, *image);
             done.panels.push_back(panel);
         }
     }
-    // Only when they are all there can they be sewn to each other. A copy is not an instance: it gets none.
-    // A split's instance has the seams of its half already.
-    if (how != Follow::SplitAtMirror)
-        for (const PanelId panel : done.panels) done.seams += doc.sewAsSource(panel).size();
+    // Only when they are all there can they be sewn to each other: copies as their originals are, instances as
+    // their sources are. A split's instance has the seams of its half already.
+    if (how == Follow::Copy) done.seams = doc.sewAsOriginals(copies).size();
+    else if (how != Follow::SplitAtMirror)
+        for (const PanelId panel : done.panels) done.seams += doc.sewAsSource(panel).added.size();
     return done;
 }
 

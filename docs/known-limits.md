@@ -238,7 +238,8 @@ What comes next is in the [roadmap](../ROADMAP.md).
   of the panels its own source is sewn to (a back right that follows the front
   left, not the front right, is not found). Of several instances still free,
   the newest is taken. An edge of an instance that you have sewn by hand to
-  something else gets the source's seam as well. Ticking "Mirrored" on one of
+  something else does not get the source's seam (the help line says how many
+  were left out), even where the two seams sew different parts of the edge. Ticking "Mirrored" on one of
   two sewn instances later twists their seams (reverse them). A panel made an
   instance by adding the layer, or given another source, is not sewn by itself:
   press "Sew as source". A seam over more than two panels (a collar round a
@@ -319,9 +320,11 @@ What comes next is in the [roadmap](../ROADMAP.md).
   work on one panel only: the shown one, or the single panel selected. They
   cannot be stretched one way together (the help line says so). In the 3D
   view a gizmo carries the shown panel only. The instance buttons and "Sew as
-  source" work on all the selected panels. A paste or Ctrl+D does not copy
-  seams, nor a panel's place and wrap in space. An instance of a turned panel
-  is not turned.
+  source" work on all the selected panels. A paste or Ctrl+D copies the seams
+  among the copied panels only: a seam to a panel left out is not copied. It does
+  not copy a panel's place and wrap in space. An instance is turned on the
+  table as its source is when it is made; it does not follow a later turn of
+  the source.
 - The move and rotate gizmos work along the axes of space (or of the table),
   not the panel's own; only the scale gizmo follows the panel's own axes.
   On draped cloth the 3D gizmo stands at one spot of the panel (its anchor's,
@@ -362,6 +365,12 @@ What comes next is in the [roadmap](../ROADMAP.md).
   moved ends, and a whole circle can only be scaled evenly. A Scale set by a
   formula is not dragged (the gizmo says so); type it in the Attribute
   Editor.
+- A shape's card opens again only by a double-click inside the shape in the panel mode, and only on the
+  panel it was drawn as: an instance or a copy shows its numbers in its source's or its own layer. Numbers
+  cannot be typed during the drag, only once it ends, and a click with the Rectangle, Circle or Ring tool,
+  with no drag, makes nothing. A ring's drag sets only its outer radius: its inner edge is a quarter of the
+  way out, and it is always half a turn until the card changes it. The card stays where it opened: a shape
+  typed much bigger can grow under it.
 - Q, W, E and R replace the Rectangle tool's old key R; Rectangle is chosen
   from the shelf.
 - Hiding or deactivating is not an undo step; a panel or seam deleted and

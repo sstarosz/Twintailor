@@ -224,6 +224,9 @@ TableView::TableView(QWidget* parent) : QWidget(parent) {
     creaseCard_ = new CreaseCard(this);
     connect(creaseCard_, &CreaseCard::kept, this, qOverload<>(&TableView::update));
     connect(creaseCard_, &CreaseCard::cancelled, this, qOverload<>(&TableView::update));
+    shapeCard_ = new ShapeCard(this);
+    connect(shapeCard_, &ShapeCard::kept, this, qOverload<>(&TableView::update));
+    connect(shapeCard_, &ShapeCard::cancelled, this, qOverload<>(&TableView::update));
     pointCard_ = new PointCard(this);
     connect(pointCard_, &PointCard::kept, this, qOverload<>(&TableView::update));
     connect(pointCard_, &PointCard::cancelled, this, qOverload<>(&TableView::update));
@@ -413,6 +416,7 @@ void TableView::cancel() {
     cornerCard_->leave();  // and a corner
     dartCard_->leave();    // and a dart as it is
     creaseCard_->leave();  // and a crease
+    shapeCard_->leave();   // and a shape just drawn
     cutting_.reset();      // and nothing is cut
     pasting_ = false;
     drag_.reset();
@@ -780,6 +784,7 @@ void TableView::mousePressEvent(QMouseEvent* event) {
     pleatsCard_->leave();  // the same for pleats being set: they stay as they are
     dartCard_->leave();    // and for a dart
     creaseCard_->leave();  // and for a crease
+    shapeCard_->leave();   // and for a shape just drawn
     if (cutting_) {
         // The click that chooses the piece that stays; off the panel it cuts nothing.
         const Cutting cutting = *cutting_;
@@ -1069,6 +1074,9 @@ void TableView::mouseReleaseEvent(QMouseEvent* event) {
         } else if (tool_ == Tool::Circle) {
             const double radius = roundTo(std::hypot(to.x - from.x, to.y - from.y), step);
             if (radius >= 1.0) emit gestured(session::DrawCircle{from, radius});
+        } else if (tool_ == Tool::Ring) {
+            const double radius = roundTo(std::hypot(to.x - from.x, to.y - from.y), step);
+            if (radius >= 2.0) emit gestured(session::DrawRing{from, radius});
         }
         return;
     }
@@ -1216,6 +1224,8 @@ void TableView::mouseDoubleClickEvent(QMouseEvent* event) {
     }
     if (grouped()) return;
     if (const std::optional<EdgeRef> edge = edgeAt(at)) emit gestured(session::EditLength{*selected_, *edge});
+    // Inside a panel drawn as a rectangle, circle or ring, its card opens again.
+    else if (const Drawn* d = under(toTable(at))) emit gestured(session::EditShape{d->panel});
 }
 
 //----------------------------------------------------------------------------
@@ -1427,12 +1437,8 @@ void TableView::pressWithTool(QPointF screen, bool snapping) {
     const Vec2 at = toTable(screen);
     switch (tool_) {
     case Tool::Rectangle: drawFrom_ = snapped(at, snapping); break;
-    case Tool::Circle: drawFrom_ = snapped({roundTo(at.x, 0.5), roundTo(at.y, 0.5)}, snapping); break;
-    case Tool::Ring: {
-        const Vec2 centre = snapped({roundTo(at.x, 0.5), roundTo(at.y, 0.5)}, snapping);
-        emit gestured(session::PlaceRing{centre});
-        break;
-    }
+    case Tool::Circle:
+    case Tool::Ring: drawFrom_ = snapped({roundTo(at.x, 0.5), roundTo(at.y, 0.5)}, snapping); break;
     default: {
         const std::optional<Offer> offer = offerAt(screen);
         offer_.reset();
@@ -1819,6 +1825,15 @@ void TableView::paintTool(QPainter& p) const {
             p.drawRect(QRectF(toScreen(*drawFrom_), toScreen(to)).normalized());
             p.drawText(pointer_ + QPointF(14, 22), QString::number(std::abs(to.x - drawFrom_->x), 'f', 1) + " × " +
                                                         QString::number(std::abs(to.y - drawFrom_->y), 'f', 1) + " cm");
+        } else if (tool_ == Tool::Ring) {
+            // Half a turn hanging down from the centre, its inner edge a quarter of the way out, as DrawRing makes it.
+            const double radius = std::hypot(to.x - drawFrom_->x, to.y - drawFrom_->y);
+            constexpr int steps = 48;
+            QPolygonF ring;
+            for (int i = 0; i <= steps; ++i) ring << toScreen(*drawFrom_ + unitAt(-pi + pi * i / steps) * radius);
+            for (int i = steps; i >= 0; --i) ring << toScreen(*drawFrom_ + unitAt(-pi + pi * i / steps) * radius * 0.25);
+            p.drawPolygon(ring);
+            p.drawText(pointer_ + QPointF(14, 22), "outer radius " + QString::fromStdString(formatValue(roundTo(radius, 0.5), Unit::Length)));
         } else {
             const double radius = std::hypot(to.x - drawFrom_->x, to.y - drawFrom_->y);
             p.drawEllipse(toScreen(*drawFrom_), radius * scale_, radius * scale_);
@@ -2345,6 +2360,59 @@ void TableView::openCrease(const session::Outcome::CreaseField& what, const Crea
     creaseCard_->open(what, shown);
     placeCreaseCard();
     update();
+}
+
+void TableView::openShape(const session::Outcome::ShapeField& what, const ShapeCard::Shown& shown, bool hangsDown) {
+    shapeCardPlace_ = CardPlace{toTable(pointer_), QPointF(0, 1)};
+    if (const Drawn* d = drawnOf(what.panel)) {
+        if (const std::optional<Bounds> box = bounds(d->pattern)) {
+            shapeCardPlace_->by = hangsDown ? Vec2{(box->min.x + box->max.x) / 2.0, box->max.y} : Vec2{(box->min.x + box->max.x) / 2.0, box->min.y};
+            shapeCardPlace_->outward = hangsDown ? QPointF(0, -1) : QPointF(0, 1);
+            shapeCardPlace_->clearOf.push_back(*box);
+        }
+    }
+    shapeCard_->open(what, shown);
+    placeShapeCard();
+}
+
+void TableView::paintShapeMeasure(QPainter& p) const {
+    // A circle's size as its card has it typed: the radius, the diameter or the length once round.
+    const std::optional<session::Outcome::ShapeField>& what = shapeCard_->what();
+    if (!what || !shapeCard_->isVisible() || !shapeCard_->isRound()) return;
+    const Drawn* d = drawnOf(what->panel);
+    const CornerRef start = OpRef<Circle>(what->layer).start();
+    if (!d || !d->pattern.contains(start)) return;
+    const Vec2 centre = d->place, edge = d->pattern.position(start);
+    const double radius = length(edge - centre);
+    if (radius * scale_ < 4.0) return;
+    const session::RoundSize size = shapeCard_->roundSize();
+    const QPointF middle = toScreen(centre), out = toScreen(edge);
+    p.setBrush(Qt::NoBrush);
+    p.setPen(QPen(theme::formula, 2.0));
+    QString label;
+    QPointF place;
+    if (size == session::RoundSize::Circumference) {
+        p.drawEllipse(middle, radius * scale_, radius * scale_);
+        label = "C " + QString::fromStdString(formatValue(2.0 * pi * radius, Unit::Length));
+        place = middle - QPointF(0.0, radius * scale_ + 14.0);
+    } else {
+        const QPointF from = size == session::RoundSize::Diameter ? middle * 2.0 - out : middle;
+        p.drawLine(from, out);
+        p.drawEllipse(middle, 3.0, 3.0);
+        label = size == session::RoundSize::Diameter ? "⌀ " + QString::fromStdString(formatValue(2.0 * radius, Unit::Length))
+                                                     : "r " + QString::fromStdString(formatValue(radius, Unit::Length));
+        place = (from + out) / 2.0;
+    }
+    const QRectF words = QRectF(p.fontMetrics().boundingRect(label)).adjusted(-4, -2, 4, 2);
+    QRectF box = words;
+    box.moveCenter(place);
+    p.fillRect(box, theme::table);
+    p.drawText(box, Qt::AlignCenter, label);
+}
+
+void TableView::placeShapeCard() {
+    if (!shapeCard_->what() || !shapeCard_->isVisible() || !shapeCardPlace_) return;
+    placeBeside(*shapeCard_, toScreen(shapeCardPlace_->by), shapeCardPlace_->outward, shapeCardPlace_->clearOf);
 }
 
 void TableView::placeCreaseCard() {
@@ -3033,6 +3101,7 @@ void TableView::paintEvent(QPaintEvent*) {
     paintDarts(p);
     paintCutAway(p);
     paintPointMeasure(p);
+    paintShapeMeasure(p);
     paintGizmo(p);
 
     if (choosing_) paintChoice(p);
@@ -3086,6 +3155,7 @@ void TableView::paintEvent(QPaintEvent*) {
     placeCornerCard();
     placeDartCard();
     placeCreaseCard();
+    placeShapeCard();
     emit painted(static_cast<double>(took.nsecsElapsed()) / 1e6);
 }
 

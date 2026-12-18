@@ -1052,6 +1052,94 @@ TEST_CASE("Drafting keeps the tool in use; a drawing tool that has done its work
     EXPECT((drafting.tool == Tool::Rotate), "selecting keeps the tool");
 }
 
+// #240
+TEST_CASE("a shape drawn with the Rectangle, Circle or Ring tool asks for its numbers on its card; what is set there is one undo step with it, and Esc takes it back")
+{
+    Document doc;
+    Session session(doc, Threading::OneStepPerAdvance);
+    Drafting drafting;
+    const auto set = [&](OpId layer, FieldId field, const Expr& value) {
+        return session.run(drafting.typingIn(session), SetField{OperationField{layer, field}, value}).has_value();
+    };
+
+    const Outcome rect = drafting.handle(session, DrawRect{{0, 0}, 12, 7});
+    REQUIRE(rect.setShape.has_value());
+    REQUIRE(std::holds_alternative<Rect>(session.document().get(rect.setShape->layer)));
+    EXPECT((rect.setShape->panel == *drafting.selection.panel), "the rectangle's card is for the panel just drawn");
+    EXPECT((set(rect.setShape->layer, FieldId{0}, 30.0) && set(rect.setShape->layer, FieldId{1}, 20.0)), "its width and height are its first two numbers");
+    const Rect& made = session.document().get(OpRef<Rect>(rect.setShape->layer));
+    EXPECT((asNumber(made.width) == 30.0 && asNumber(made.height) == 20.0), "a rectangle 30 by 20 cm");
+    drafting.commitTyping(session);
+    EXPECT((session.undo() && session.document().panels().empty()), "one undo takes the rectangle and its numbers back");
+
+    const Outcome circle = drafting.handle(session, DrawCircle{{0, 0}, 8});
+    REQUIRE(circle.setShape.has_value());
+    EXPECT((set(circle.setShape->layer, FieldId{0}, radiusFrom(Expr(30.0), RoundSize::Diameter)) && set(circle.setShape->layer, FieldId{1}, 180.0)), "its radius and sweep are its numbers");
+    const Circle& round = session.document().get(OpRef<Circle>(circle.setShape->layer));
+    EXPECT((asNumber(round.radius) == 15.0 && asNumber(round.sweep) == 180.0), "a diameter of 30 cm gives a radius of 15 cm");
+    EXPECT((asNumber(sizeOf(round.radius, RoundSize::Diameter)) == 30.0), "and the radius is shown as the diameter it was typed as");
+    drafting.cancelTyping(session);
+    EXPECT((session.document().panels().empty() && !session.editor().canRedo()), "Esc takes the circle back, with nothing left to redo");
+
+    const Outcome ring = drafting.handle(session, DrawRing{{0, 0}, 80});
+    REQUIRE(ring.setShape.has_value());
+    EXPECT((set(ring.setShape->layer, FieldId{0}, 68.0) && set(ring.setShape->layer, FieldId{1}, 270.0) && set(ring.setShape->layer, FieldId{2}, 55.0)),
+           "a ring's inner length, sweep and depth are its numbers");
+    const RingSector& sector = session.document().get(OpRef<RingSector>(ring.setShape->layer));
+    EXPECT((asNumber(sector.innerLength) == 68.0 && asNumber(sector.sweep) == 270.0 && asNumber(sector.depth) == 55.0), "each sets the ring's own field");
+    EXPECT((!set(ring.setShape->layer, FieldId{2}, -5.0) && asNumber(session.document().get(OpRef<RingSector>(ring.setShape->layer)).depth) == 55.0),
+           "a depth below 0 is refused, and the ring stays as it was");
+}
+
+TEST_CASE("a diameter typed as a formula is halved for the radius, and doubled again to be shown")
+{
+    Document doc;
+    const Param hip = doc.add(Parameter{.name = "hip", .value = 90.0, .unit = Unit::Length});
+    const Result shapes = evaluate(doc);
+    EXPECT_NEAR((*valueOf(radiusFrom(Expr(hip) / 3, RoundSize::Diameter), shapes)), (15.0), "a third of the hip across is 15 cm from the centre");
+    EXPECT_NEAR((*valueOf(sizeOf(Expr(hip) / 6, RoundSize::Diameter), shapes)), (30.0), "and a sixth of it from the centre is 30 cm across");
+}
+
+TEST_CASE("a circumference typed is the length once round: the radius is it divided by two pi, a formula as well")
+{
+    Document doc;
+    const Param waist = doc.add(Parameter{.name = "waist", .value = 70.0, .unit = Unit::Length});
+    const Result shapes = evaluate(doc);
+    EXPECT_NEAR((*asNumber(radiusFrom(Expr(100.0), RoundSize::Circumference))), (100.0 / (2.0 * pi)), "100 cm round is 15.92 cm from the centre");
+    EXPECT_NEAR((*asNumber(sizeOf(radiusFrom(Expr(100.0), RoundSize::Circumference), RoundSize::Circumference))), (100.0), "and is shown as the 100 cm it was typed as");
+    EXPECT_NEAR((*valueOf(radiusFrom(Expr(waist), RoundSize::Circumference), shapes)), (70.0 / (2.0 * pi)), "a circle as long round as the waist");
+    EXPECT_NEAR((*valueOf(sizeOf(Expr(waist), RoundSize::Circumference), shapes)), (140.0 * pi), "and the waist as a radius is 2 pi waists round");
+    EXPECT((asNumber(radiusFrom(Expr(12.0), RoundSize::Radius)) == 12.0), "a radius is kept as typed");
+}
+
+TEST_CASE("a ring dragged from its centre is as wide as the drag; a double-click inside a drawn shape opens its card again")
+{
+    Session session;
+    Drafting drafting;
+    const Outcome ring = drafting.handle(session, DrawRing{{10, 50}, 80});
+    REQUIRE(ring.setShape.has_value());
+    drafting.commitTyping(session);
+    const Pattern& shape = session.editor().shapes()[ring.setShape->panel];
+    double farthest = 0.0;
+    for (const Vertex& corner : shape.vertices) farthest = std::max(farthest, length(corner.position));
+    EXPECT((std::abs(farthest - 80.0) < 0.1), "its outer edge is as far from the centre as the drag went, to the half centimetre its inner length is rounded to");
+    const RingSector& sector = session.document().get(OpRef<RingSector>(ring.setShape->layer));
+    EXPECT((asNumber(sector.sweep) == 180.0 && asNumber(sector.depth) == 60.0), "half a turn, three quarters of it cloth");
+
+    const Outcome again = drafting.handle(session, EditShape{ring.setShape->panel});
+    REQUIRE(again.setShape.has_value());
+    EXPECT((again.setShape->layer == ring.setShape->layer && again.setShape->panel == ring.setShape->panel), "the ring's card opens on its starting layer");
+    EXPECT((session.run(drafting.typingIn(session), SetField{OperationField{again.setShape->layer, FieldId{2}}, Expr(40.0)}).has_value()), "a number set there");
+    drafting.cancelTyping(session);
+    EXPECT((asNumber(session.document().get(OpRef<RingSector>(ring.setShape->layer)).depth) == 60.0), "Esc gives back the ring as it was before the card opened");
+    EXPECT((session.undo() && session.document().panels().empty()), "and one undo takes the ring away: opening its card was no step of its own");
+
+    const Outcome rect = drafting.handle(session, DrawRect{{0, 0}, 12, 7});
+    drafting.commitTyping(session);
+    const PanelId copy = session.run(DuplicatePanels{{rect.setShape->panel}, Follow::Instance}).value().panels.front();
+    EXPECT((!drafting.handle(session, EditShape{copy}).setShape), "an instance has no shape's card: its shape is its source's");
+}
+
 // #250
 TEST_CASE("with the Measure tool a click on the body measures it; a measurement placed again keeps its name")
 {
@@ -2581,6 +2669,102 @@ TEST_CASE("instances of several selected panels are sewn to each other, in one u
     EXPECT((std::abs(doc.get(first).at.x - 72.0) < 1e-9 && std::abs(doc.get(second).at.x - 112.0) < 1e-9), "laid out as their sources are");
     EXPECT((drafting.selection.panels() == std::vector<PanelId>{first, second}), "and selected");
     EXPECT((session.undo() && session.document().panels().size() == 3 && session.document().seams().size() == 1), "one undo step");
+}
+
+// #72
+TEST_CASE("copies of two sewn panels come sewn to each other in the same undo step; a seam to a panel not copied is not copied")
+{
+    Row row;
+    const OpRef<Rect> a(row.doc.operations(row.a).front()), b(row.doc.operations(row.b).front()), c(row.doc.operations(row.c).front());
+    row.doc.add(Seam::between({row.a, a.right()}, {row.b, b.left()}));
+    row.doc.add(Seam::between({row.b, b.right()}, {row.c, c.left()}));
+    Session session(row.doc, Threading::OneStepPerAdvance);
+    Drafting drafting;
+    drafting.handle(session, SelectPanels{{row.a, row.b}, Pick::Replace});
+
+    const Outcome made = drafting.handle(session, DuplicateSelection{});
+    const Document& doc = session.document();
+    REQUIRE((doc.panels().size() == 5 && doc.seams().size() == 3));
+    const PanelId first = doc.panels()[3], second = doc.panels()[4];
+    const Seam& sewn = doc.get(doc.seams().back());
+    const OpRef<Rect> firstRect(doc.operations(first).front()), secondRect(doc.operations(second).front());
+    EXPECT((sewn == Seam::between({first, firstRect.right()}, {second, secondRect.left()})), "the copies are sewn to each other, edge to edge as the originals");
+    EXPECT((made.notice == "1 seam sewn as on the panels they copy."), "and the help line says so");
+    EXPECT((session.editor().shapes().seams.back().sewn()), "the seam can be sewn");
+    EXPECT((session.undo() && session.document().panels().size() == 3 && session.document().seams().size() == 2), "one undo takes the copies and their seam");
+}
+
+// #70
+TEST_CASE("Sew as source says how many seams it left because the instance's edge is sewn to something else")
+{
+    Row row;
+    const OpRef<Rect> a(row.doc.operations(row.a).front()), c(row.doc.operations(row.c).front());
+    row.doc.add(Seam::between({row.a, a.left()}, {row.a, a.right()}));
+    const PanelId tube = row.doc.add(Panel{.name = "tube"});
+    row.doc.add(tube, Instance{.source = row.a});
+    row.doc.add(Seam::between({tube, a.right()}, {row.c, c.left()}));
+    Session session(row.doc, Threading::OneStepPerAdvance);
+    Drafting drafting;
+    drafting.handle(session, SelectPanel{tube});
+    const Outcome done = drafting.handle(session, SewAsSource{});
+    EXPECT((done.notice.find("One seam is left out: the instance's edge is sewn to something else already.") != std::string::npos && session.document().seams().size() == 2),
+           "the edge sewn by hand is not sewn twice, and the help line says so");
+}
+
+// #127
+TEST_CASE("instances of turned panels are turned as their sources, a mirrored one the mirrored way, and laid clear of them")
+{
+    for (const Follow how : {Follow::Instance, Follow::MirroredInstance}) {
+        Document start;
+        const PanelId wide = start.add(Panel{.name = "wide", .at = {0, 0}, .angle = 30.0});
+        start.add(wide, Rect{.width = 30_cm, .height = 10_cm});
+        const PanelId tall = start.add(Panel{.name = "tall", .at = {40, 0}, .angle = -20.0});
+        start.add(tall, Rect{.width = 8_cm, .height = 25_cm});
+        Session session(start, Threading::OneStepPerAdvance);
+        Drafting drafting;
+        drafting.handle(session, SelectPanels{{wide, tall}, Pick::Replace});
+        drafting.handle(session, DuplicateSelection{how});
+        const Document& doc = session.document();
+        REQUIRE(doc.panels().size() == 4);
+        const PanelId first = doc.panels()[2], second = doc.panels()[3];
+        const double sign = how == Follow::MirroredInstance ? -1.0 : 1.0;
+        INFO((how == Follow::MirroredInstance ? "mirrored" : "plain"));
+        EXPECT((doc.get(first).angle == 30.0 * sign && doc.get(second).angle == -20.0 * sign), "each is turned as its source, a mirrored one the other way");
+        const auto box = [&](PanelId panel) {
+            const Panel& placed = doc.get(panel);
+            const Bounds own = *bounds(turned(session.editor().shapes()[panel], placed.angle));
+            return Bounds{own.min + placed.at, own.max + placed.at};
+        };
+        Bounds sources = box(wide);
+        sources.include(box(tall).min);
+        sources.include(box(tall).max);
+        EXPECT((box(first).min.x > sources.max.x && box(second).min.x > sources.max.x), "both lie right of the sources, clear of them");
+        EXPECT((std::abs(box(first).max.x - box(first).min.x - (box(wide).max.x - box(wide).min.x)) < 1e-9), "each as wide as its source as it lies");
+    }
+}
+
+// #117
+TEST_CASE("an instance of a panel scaled with the gizmo grows with it and keeps the middle of its box, on the table and in space")
+{
+    Document start;
+    const PanelId source = start.add(Panel{.name = "source"});
+    start.add(source, Rect{.width = 20_cm, .height = 10_cm});
+    const PanelId follower = start.add(Panel{.name = "follower", .at = {50, 5}, .angle = 90.0});
+    start.add(follower, Instance{.source = source});
+    start.arrange(follower, Arrangement{.placed = true, .at = {10, 100, 0}, .anchor = Vec2{4, 2}});
+    Session session(start, Threading::OneStepPerAdvance);
+    Drafting drafting;
+    const auto middle = [&] {
+        const Panel& placed = session.document().get(follower);
+        return placed.at + turned(bounds(session.editor().shapes()[follower])->middle(), placed.angle);
+    };
+    const Vec2 before = middle();
+    drafting.handle(session, ScalePanel{source, 1.0, 1.0, DragPhase::Begin});
+    drafting.handle(session, ScalePanel{source, 1.5, 1.5, DragPhase::End});
+    REQUIRE(std::abs(bounds(session.editor().shapes()[follower])->max.x - 30.0) < 1e-9);
+    EXPECT((length(middle() - before) < 1e-9), "the middle of the instance's box is where it was on the table");
+    const std::optional<Vec2> anchor = session.document().get(follower).arrangement.anchor;
+    EXPECT((anchor && length(*anchor - Vec2{4 + 5, 2 + 2.5}) < 1e-9), "its anchor moves with the middle of its box, so that in space it stays");
 }
 
 TEST_CASE("mirrored instances of a group are laid out as its mirror image")

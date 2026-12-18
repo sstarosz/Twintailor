@@ -139,8 +139,18 @@ These are goals. Where the program falls short of them is in
 - When a change is built and tested, commit, push the branch and open the pull
   request without asking. Never merge: the owner does
   ([decision 0045](docs/decisions/0045-claude-opens-pull-requests-the-owner-merges.md)).
-  Ask before filing issues, writing benchmark baselines, tagging or forcing a
-  push.
+  Ask before filing issues, writing benchmark baselines or tagging. Never
+  force a push.
+- Branches are named `feature/<topic>`, `fix/<topic>`, `perf/<topic>` or
+  `refactor/<topic>`, never a tool's default name. Several small issues go in
+  one pull request, one commit each.
+- Work on the branch in the owner's own folder, not in another worktree, so
+  that the owner can build it and try it. Never commit the owner's own
+  changes.
+- Each pull request also gets its program built in the
+  `NonDestructiveClothCad-issues` worktree (the pull request's commit checked
+  out there) and copied to `out\pr-<number>\`, so that the owner can try it
+  while their own copy runs. The report gives that `twintailor.exe` path.
 - Report briefly: what changed, how to use it, what is limited, what was and
   was not verified. Plain words; English is not the owner's first language.
 - When something is a real limitation, write it down
