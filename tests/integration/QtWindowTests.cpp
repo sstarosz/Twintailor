@@ -6641,7 +6641,38 @@ QToolButton* addParameterButton(Window& w) {
     FAIL("no button adds a parameter");
 }
 
+// The kind '+' offers: the menu it opened is closed and the kind chosen.
+void addKind(Window& w, const QString& kind) {
+    auto* kinds = w.window.parameters()->findChild<QMenu*>("parameterKinds");
+    REQUIRE(kinds != nullptr);
+    EXPECT((kinds->isVisible()), "'+' asks what kind of parameter it is");
+    for (QAction* action : kinds->actions())
+        if (action->text() == kind) {
+            kinds->close();
+            action->trigger();
+            QApplication::processEvents();
+            return;
+        }
+    FAIL("'+' offers no such kind");
+}
+
 } // namespace
+
+// #344
+TEST_CASE("a parameter is made in Parameters as a length or a share, and shows its unit", "[qt]")
+{
+    Window w;
+    const std::size_t parameters = w.doc().parameters().size();
+    clickOn(addParameterButton(w));
+    addKind(w, "A share, in %");
+    REQUIRE(w.doc().parameters().size() == parameters + 1);
+    const Param share = w.doc().parameters().back();
+    EXPECT((w.doc().get(share).unit == Unit::Fraction), "a share is made");
+    EXPECT((w.window.parameters()->field(share)->unit() == Unit::Fraction && w.window.parameters()->field(share)->text() == "50"), "and shown in %: half is 50");
+    clickOn(addParameterButton(w));
+    addKind(w, "A length, in cm");
+    EXPECT((w.doc().get(w.doc().parameters().back()).unit == Unit::Length), "a length is made too");
+}
 
 TEST_CASE("a number typed in a layer is taken before a click on another layer's eye or bin does anything", "[qt]")
 {
@@ -6684,7 +6715,7 @@ TEST_CASE("rows made again while a number is typed in one report it afterwards, 
     const Param chest = w.parameter("chest");
     const std::size_t parameters = w.doc().parameters().size();
     startTyping(w, w.window.parameters()->field(chest), "104");
-    emit w.window.parameters()->addRequested();
+    emit w.window.parameters()->addRequested(Unit::Length);
     QApplication::processEvents();
     EXPECT((w.doc().parameters().size() == parameters + 1 && asNumber(w.doc().get(chest).value) == 104.0), "a parameter is added and the chest taken");
 }
@@ -6696,6 +6727,7 @@ TEST_CASE("a parameter typed but not entered is kept when '+' or a bin is clicke
     const std::size_t parameters = w.doc().parameters().size();
     startTyping(w, w.window.parameters()->field(chest), "104");
     clickOn(addParameterButton(w));
+    addKind(w, "A length, in cm");
     EXPECT((w.doc().parameters().size() == parameters + 1), "'+' adds a parameter");
     EXPECT((asNumber(w.doc().get(chest).value) == 104.0), "and the chest typed before it is kept");
 

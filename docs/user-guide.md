@@ -426,7 +426,10 @@ length. With no edge selected, Measure is the tape for the body (above).
   parameter in the Opens of every crease changes them together.
 - **Parameters and formulas**: `waist / 4 + ease`, with limits per field, and
   the lengths measured on the body ("Measuring the body" above);
-  an edit that would break something is refused and says why. A name too long
+  an edit that would break something is refused and says why. **+** in Parameters
+  asks what the new one is: a length in cm, or a share in % (a point's place along
+  its edge, a pleat's fold). A share put alone where a length goes, or a length
+  where a share goes, is a problem of the layer that says which it takes. A name too long
   for the Parameters dock shows its start, and whole in its tooltip. The button
   beside a parameter duplicates it (`neck_depth_copy`, with the same value or
   formula), and beside its value it says how many fields use it (`2 uses`, or `unused`).

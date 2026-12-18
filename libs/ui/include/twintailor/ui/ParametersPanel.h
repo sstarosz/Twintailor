@@ -4,8 +4,8 @@
 // parameter's problem in red under it. Below them the measurements of the body, if any: a name, how far
 // round, how the tape lies and a bin each; one that is to be placed again on a
 // new body says so and has a button for that. A formula uses a measurement by
-// its name, as it uses a parameter. Typing and clicking are only
-// reported.
+// its name, as it uses a parameter. '+' asks whether a new parameter is a length
+// or a share. Typing and clicking are only reported.
 //
 //   parameters->show(doc, shapes);
 //   connect(parameters, &ParametersPanel::valueTyped, ...);
@@ -15,6 +15,7 @@
 #include <vector>
 
 #include "twintailor/core/Ids.h"
+#include "twintailor/core/Units.h"
 
 class QComboBox;
 class QGridLayout;
@@ -61,7 +62,8 @@ signals:
     void renamed(twintailor::Param parameter, QString name);
     void removeRequested(twintailor::Param parameter);
     void duplicateRequested(twintailor::Param parameter);
-    void addRequested();
+    // '+' asks what the new parameter is: a length in cm or a share in %.
+    void addRequested(twintailor::Unit unit);
     void measurementRenamed(twintailor::MeasurementId measurement, QString name);
     void lieChosen(twintailor::MeasurementId measurement, twintailor::TapeLie lie);
     // What was typed as the room to leave: "2 cm", "-3 %", or nothing.

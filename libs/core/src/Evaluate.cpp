@@ -7,6 +7,8 @@
 #include <new>
 #include <optional>
 #include <ranges>
+#include <string>
+#include <string_view>
 #include <utility>
 
 #include "twintailor/core/Drawing.h"
@@ -26,6 +28,17 @@ namespace {
 using Value = std::expected<double, std::string>;
 
 Value fail(std::string why) { return std::unexpected(std::move(why)); }
+
+// What a unit measures, as a person says it: "a share".
+std::string_view kindOf(Unit unit) {
+    switch (unit) {
+    case Unit::Length: return "a length";
+    case Unit::Angle: return "an angle";
+    case Unit::Fraction: return "a share";
+    case Unit::None: return "a number";
+    }
+    return "a number";
+}
 
 // A number that can be worked with and saved: a file holds no infinity.
 Value finite(double number) {
@@ -301,6 +314,19 @@ private:
             ExprAccess::node(e), [&](Param p) { return valueOf(p); }, [&](MeasurementId m) { return measured(m); });
     }
 
+    // A field that is one parameter alone of the other kind of the two: a share where a length goes, or a
+    // length where a share goes. Only these two are told apart, since a parameter is made as one of them;
+    // an angle or a number is taken anywhere, and a formula makes what it makes.
+    std::optional<std::string> wrongKind(const Field& field) const {
+        const std::optional<Param> alone = asParameter(field.value);
+        if (!alone || !doc_.contains(*alone)) return std::nullopt;
+        const Parameter& parameter = doc_.get(*alone);
+        const auto lengthOrShare = [](Unit unit) { return unit == Unit::Length || unit == Unit::Fraction; };
+        if (parameter.unit == field.unit || !lengthOrShare(parameter.unit) || !lengthOrShare(field.unit)) return std::nullopt;
+        return std::format("{} takes {}, and {} is {}: use a parameter that is {}, or a formula", field.label, kindOf(field.unit), parameter.name, kindOf(parameter.unit),
+                           kindOf(field.unit));
+    }
+
     // The values of an operation's formula fields, in fields() order, checked
     // against each field's limits. Nothing (with errors on the operation) if
     // any field has no value or breaks its limits.
@@ -311,6 +337,9 @@ private:
             const Value v = eval(field.value);
             if (!v) {
                 error(op, std::format("{} {}", field.label, v.error()));
+                usable = false;
+            } else if (const std::optional<std::string> why = wrongKind(field)) {
+                error(op, *why);
                 usable = false;
             } else if (!field.limits.allows(*v)) {
                 error(op, std::format("{} {}; it is {:g}", field.label, field.limits.rule(), *v));

@@ -202,6 +202,12 @@ What comes next is in the [roadmap](../ROADMAP.md).
 - Cloth does not resist folding across a seam as it does inside a panel, and a
   pressed seam is shaded round like any other fold.
 
+## Parameters
+
+- A parameter's kind (a length or a share) is chosen when it is made and cannot be changed; make a new
+  one. Only a parameter alone in a field is checked for its kind: a formula such as `hem / waist` is taken
+  as it is. Angles and plain numbers are not told apart from lengths: they come only with the samples.
+
 ## Seams
 
 - Where a stretch of a seam starts and ends is a share of an edge (shown as

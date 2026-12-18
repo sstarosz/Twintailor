@@ -23,6 +23,27 @@
 
 using namespace twintailor;
 
+// #344
+TEST_CASE("a share parameter of 30 % places a point at 0.3 of its edge; a length parameter there is a problem that says which kind it takes")
+{
+    Document doc;
+    const Param along = doc.add(Parameter{.name = "along", .value = 0.3, .unit = Unit::Fraction});
+    const Param waist = doc.add(Parameter{.name = "waist", .value = 70_cm, .unit = Unit::Length});
+    const PanelId panel = doc.add(Panel{.name = "front"});
+    const OpRef<Rect> rect = doc.add(panel, Rect{.width = 20_cm, .height = 10_cm});
+    const OpRef<AddPoint> point = doc.add(panel, AddPoint{.at = {.edge = rect.bottom(), .along = along}});
+    const Result shapes = evaluate(doc);
+    REQUIRE(shapes.ok());
+    EXPECT_NEAR((shapes[panel].position(point.corner()).x), (6.0), "0.3 of the 20 cm bottom is 6 cm from its start");
+
+    doc.set(point, &AddPoint::at, EdgePoint{.edge = rect.bottom(), .along = waist});
+    const Result wrong = evaluate(doc);
+    REQUIRE(wrong.errors.size() == 1);
+    EXPECT((wrong.errors.front().message.find("takes a share, and waist is a length") != std::string::npos), "it says the field takes a share and the parameter is a length");
+    doc.set(point, &AddPoint::at, EdgePoint{.edge = rect.bottom(), .along = Expr(10.0) / waist});
+    EXPECT((evaluate(doc).ok()), "a formula of a length makes what it makes: it is no problem");
+}
+
 TEST_CASE("parameter may be defined before the one it uses")
 {
     Document doc;
@@ -320,7 +341,7 @@ TEST_CASE("operation after a cut that removed its edge is an error")
 TEST_CASE("split is a cut plus its offcut")
 {
     Document doc;
-    Param position = doc.add(Parameter{.name = "position", .value = 0.25});
+    Param position = doc.add(Parameter{.name = "position", .value = 0.25, .unit = Unit::Fraction});
     PanelId kept = doc.add(Panel{.name = "kept"});
     OpRef<Rect> rect = doc.add(kept, Rect{.width = 40_cm, .height = 20_cm});
     // A level line, `position` of the way down the left edge. It runs left to
