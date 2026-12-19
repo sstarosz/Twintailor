@@ -295,7 +295,7 @@ int main(int argc, char** argv) {
     shots.scene("window", [&] {
         // The picture of the README (docs/images/window.png): a sample sewn and draped on its avatar.
         for (QAction* sample : window.findChildren<QAction*>())
-            if (sample->text().contains("12. Fitted shirt")) {
+            if (sample->text().contains("14. Fitted shirt and trousers")) {
                 sample->trigger();
                 break;
             }

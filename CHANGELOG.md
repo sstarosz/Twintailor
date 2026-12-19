@@ -75,9 +75,9 @@ Files saved by 0.1 open in 0.2. Files saved by 0.2 do not open in 0.1.
   each. H hides the selected panels and Shift+H deactivates them.
 - F frames what is selected. View > Developer shows what each part of a cloth
   step costs.
-- Five new samples: a T-shirt with sleeves, thigh-high stockings, a pleated
-  skirt, a fitted shirt with a collar, and a flared pleated skirt. The trousers
-  fit round the hips and have a waistband and darts.
+- Six new samples: a T-shirt with sleeves, thigh-high stockings, a pleated
+  skirt, a fitted shirt with a collar, alone and over trousers, and a flared
+  pleated skirt. The trousers fit round the hips and have a waistband and darts.
 
 ### Safer
 

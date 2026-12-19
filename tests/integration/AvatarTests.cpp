@@ -279,13 +279,14 @@ TEST_CASE("the trousers sample sews shut on the avatar and hangs from the waist"
     expectTrousersToHang(session::samples()[6].build());
 }
 
-TEST_CASE("the T-shirt and trousers sample sews shut on the avatar, the shirt over the trousers")
+// A shirt worn over the sample's trousers, sewn on the avatar. The shirt's front and back are the first two
+// panels; `trousers` is the index of the trousers' first: their four panels, then their two waistbands.
+static void expectTheShirtOverTheTrousers(const Document& doc, std::size_t trousers)
 {
-    const Document doc = session::samples()[7].build();
     const Result shapes = evaluate(doc);
     REQUIRE(shapes.ok());
     const ClothMesh mesh = meshOf(doc, shapes, {.particleDistance = 2_cm});
-    REQUIRE(mesh.panels.size() == 8);  // the shirt's two, then the trousers' four and their two waistbands
+    REQUIRE(mesh.panels.size() == trousers + 6);
     Cloth cloth(mesh, arranged(doc, mesh));
     const Body& body = project::avatar();
     run(cloth, body, 6.0);
@@ -294,14 +295,14 @@ TEST_CASE("the T-shirt and trousers sample sews shut on the avatar, the shirt ov
         widest = std::max(widest, length(cloth.positions()[stitch.panelA][stitch.pointA] - cloth.positions()[stitch.panelB][stitch.pointB]));
     for (std::size_t p = 0; p < 2; ++p)
         for (const Vec3& at : cloth.positions()[p]) hem = std::min(hem, at.y);
-    for (std::size_t p = 2; p < 6; ++p)
+    for (std::size_t p = trousers; p < trousers + 4; ++p)
         for (const Vec3& at : cloth.positions()[p]) waistband = std::max(waistband, at.y);
     // Where the two lie on each other: is the shirt's particle further from the body than the trousers' nearest one?
     std::size_t over = 0, under = 0;
     for (std::size_t p = 0; p < 2; ++p)
         for (const Vec3& at : cloth.positions()[p]) {
             const Vec3* nearest = nullptr;
-            for (std::size_t q = 2; q < 6; ++q)
+            for (std::size_t q = trousers; q < trousers + 4; ++q)
                 for (const Vec3& other : cloth.positions()[q])
                     if (!nearest || length(other - at) < length(*nearest - at)) nearest = &other;
             if (length(*nearest - at) < 3.0) ++(distanceTo(body, at) > distanceTo(body, *nearest) ? over : under);
@@ -314,6 +315,16 @@ TEST_CASE("the T-shirt and trousers sample sews shut on the avatar, the shirt ov
     EXPECT((over > 9 * under && over > 50), "the shirt lies over the trousers");
     EXPECT((cloth.fastest() < 5.0), "it has settled");
     EXPECT((waistband > project::avatarHips + 10.0), "the trousers hang from the waist");
+}
+
+TEST_CASE("the T-shirt and trousers sample sews shut on the avatar, the shirt over the trousers")
+{
+    expectTheShirtOverTheTrousers(session::samples()[7].build(), 2);
+}
+
+TEST_CASE("the fitted shirt and trousers sample sews shut on the avatar, the shirt over the trousers")
+{
+    expectTheShirtOverTheTrousers(session::samples()[13].build(), 8);  // after the shirt's sleeves, cuffs and collar
 }
 
 TEST_CASE("the thigh-high stockings sample sews shut round the legs and stays up")
