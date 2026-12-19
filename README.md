@@ -105,6 +105,7 @@ Details, other setups and releases: [building](docs/building.md).
 | [User guide](docs/user-guide.md) | Everything the program does |
 | [Known limits](docs/known-limits.md) | What it cannot do yet |
 | [Roadmap](ROADMAP.md) | What comes next |
+| [Modules](docs/modules.md) | The parts of the program and their codes |
 | [Building](docs/building.md) | Building, testing, releasing |
 | [Architecture](docs/architecture.md) | The parts of the code and the rules that stay true |
 | [Decisions](docs/decisions/README.md) | Why things are the way they are |

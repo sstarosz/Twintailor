@@ -93,7 +93,7 @@ they are in `tests/integration/`.
 
 - `Editor.h` is compiled by `src/Editor.cpp` alone and tested by
   `tests/EditorTests.cpp` alone. There is no `EditorUndo.cpp` beside them.
-- A long source stays one file, with a comment over each part. If it does two
+- A long source stays one file. If it does two
   jobs, they become two headers, each with its source and its tests.
 - A header with nothing to compile has no source. A source whose tests need
   files has them in `tests/integration/`, under the same name

@@ -13,8 +13,8 @@ window with its Vulkan 3D view all work. A pleated skirt, a shirt with a
 collar, trousers with a waistband and stockings can be made, and taken out of
 the program as an OBJ file.
 
-0.2.0, drafting on the table, is ready to be tagged: every issue of its
-milestone is closed. Placing on the body and the cloth follow in 0.3.
+0.2.0, drafting on the table, came out on 19 December 2026, the first public
+release. Fabrics, placing on the body and the cloth follow in 0.3.
 
 ## 0.1 - the first release
 
@@ -216,46 +216,46 @@ the shirt for 3, 6, 7, 8 and 9; the jacket for 10 and 11; the uniform for all.
 | The window tests stop crashing as the program ends, and the Attribute Editor is tested with every section open | S | #165, #268, #36 |
 | The program's icon and version (**done**, #161); easy speed wins in painting the table | S | #161, #58, #59 |
 
-## 0.3 - placing and cloth
+## 0.3 - fabrics, placing and cloth
 
-**The aim:** a garment drafted in 0.2 goes onto the body without detours,
-and the cloth is quick and can be held and tuned. These are the steps of the
-old 0.2 that are not about drafting. What users of 0.1 and 0.2 report comes
-first and may push steps out.
+**The aim:** choose a cloth, put the panels on the body, shape the drape by
+hand, and do it at a good speed. Beside that, every module
+([modules](docs/modules.md)) gets small improvements, planned in its meta issue.
+Planned on 19 December 2026. The issues that were in the milestone before that
+are gone through with this plan, and each one stays or moves.
 
-### Placing and fitting
+### Major features
 
-| # | Step | Size | Issues |
+In this order. Each starts with one page that says which garment it is for and
+what can be done with it.
+
+| | Feature | What the artist can do | Modules |
 | --- | --- | --- | --- |
-| 1 | Alignment points on the avatar (chest, waist, hips, sides, shoulders, arms, legs): one click puts a panel there instead of seven numbers | M | #90 |
-| 2 | Pins: click particles in 3D to hold them while the rest drapes. Freeze a panel: it keeps still and cloth rests on it | S | #211 |
-| 3 | Several panels selected in the 3D view and the Outliner, as on the table; the scale gizmo's point chosen | M | #89, #139 |
-| 4 | A deactivated panel in front does not stop the cloth behind it being pulled | S | #76 |
-| 5 | A copy or an instance of a draped panel starts with its source's drape, mirrored for a mirrored instance. A copy keeps its wrap and turn in space | M | #91, #128 |
-| 6 | Stretch shown as colour on the cloth, to see where a garment is tight, and a word when the pieces do not fit though their seams closed | M | #129 |
-| 7 | Avatars that are not one closed surface (game characters, scans); the avatar can be removed, and read again with other settings without loading it again; a detailed avatar does not make the file huge | M | #119, #146, #148 |
+| A | **Fabrics** | Give each panel a fabric, with weight, stretch, stiffness, friction, colour and texture, and see it in a better 3D view | FAB, SOL, V3D, IO |
+| B | **Placing on the body** | Click a place on the body and the panel lies round that part, also an arm, a neck or a foot | PLC, AVT |
+| C | **Hold and freeze the cloth** | Pin points of the cloth, and freeze a panel that others still rest on | DRP, SOL |
+| D | **Faster cloth** | Play a whole outfit, and finer cloth, without waiting | SOL, MSH |
 
-### A cloth that is pleasant to work with
+### Must have
 
-| # | Step | Size | Issues |
-| --- | --- | --- | --- |
-| 8 | The solver on several threads: finer meshes at the same speed | M | #104, #29 |
-| 9 | **Partly done:** the fabric has a row of its own in the Outliner; its thickness is saved in the file and undone, the 3D view draws the cloth that thick, layers that touch follow it (#307), and a thicker fabric bends less easily (#315). Still to come: presets (cotton, denim, jersey, silk) and weight, stretch, bend and friction of their own, saved in the file; the thickness given to an exported file | M | #307 |
-| 10 | Cloth resists folding across a seam as it does inside a panel | S | #74 |
-| 11 | The particle distance of all, or the selected, panels at once; dragging it does not mesh again on every move | S | #24, #23 |
-| 12 | Back to the start of the simulation with the pattern kept, easy to find | S | #136 |
-| 13 | The cloth's faults: one particle moving fast for ever; the trousers' widened ankle bunching between the legs; a panel changed on the table showing in 3D more slowly than it did | M | #206, #208, #221 |
-| 14 | Layers of cloth that stay apart (the targets of 0.2 worn together) | L | #248 |
+- Sewing onto a line inside a panel, so that the Trousers sample gets pockets
+  (SEAM).
+- Running out of memory never closes the program (FIL).
+- Seams that follow symmetry: a right sleeve sewn to the right front and back
+  has its mirrored instance sewn on the left, and every later change follows
+  (SYM).
+- A panel may start inside the body: the cloth is brought out gently, and never
+  thrown (SOL).
 
-### Seams, the window and taking a garment out
+### Beside them
 
-| # | Step | Size | Issues |
-| --- | --- | --- | --- |
-| 15 | Tell seams apart: rows in the Outliner that name their edges (uneven seams on the table are step 9 of 0.2) | S | #12 |
-| 16 | The window opens as it was left; one key folds the docks away; the window is checked with a screen too | S | #37, #27, #34 |
-| 17 | A panel with no cloth says why without the cloth mesh shown; a 3D view that can no longer draw says so | S | #158, #156 |
-| 18 | Export options for OBJ: panels as separate objects or one, seams welded or not; only the selected panels | M | #124, #125 |
-| 19 | Sew in the 3D view as on the table | M | #352 |
+- One snapping for all tools on the table (TBL).
+- Size sets: one garment in S, M and L (PAR).
+- A better model of operations, designed first: pleats, darts and lines that
+  work the same way and can be edited after any later step (OPS).
+
+Not decided: panels that follow each other, as a collar as long as its neckline.
+Zips, buttons and plackets wait for 0.4.
 
 ## After 0.3
 
@@ -297,7 +297,6 @@ Tools that help a pattern fit real body proportions, kept together.
 | --- | --- | --- | --- |
 | Cloth against cloth with triangles, not only particles: Triangles is the program's solver, on particles spread evenly ([decision 0103](docs/decisions/0103-even-particles-and-cloth-kept-from-cloth-by-triangles.md)); done when the pleated skirt has no more crossings than it had by Particles, a step is as fast as one by Particles was, and Particles is taken out with the list | L | | Thin layers, no slipping through |
 | A faster search for cloth near cloth: points in its grid, not boxes (tried: a step about 15 % faster, but one seam-fold test then misses by a few degrees), and searching again only round the cloth that moved | M | | Triangles as fast as Particles was |
-| A fabric per panel, and different stretch along and across the weave | M | | Linings, knits, bias cuts |
 | Bending from the angle between triangles | M | | Stiffness that does not depend on the mesh |
 | Friction between layers of cloth | S | | Layers that stay where they are put |
 | Gathers: cloth that hardly resists being pushed shorter, so a longer edge gathers onto a shorter one | M | #16 | Tried in 0.1.1: seams closed tighter (0.06 cm), but every cloth step took about a quarter longer, because buckling cloth moves and touches itself more |
@@ -308,13 +307,10 @@ Tools that help a pattern fit real body proportions, kept together.
 
 | Step | Size | Issues | Why |
 | --- | --- | --- | --- |
-| Fabric colour and a texture per panel | M | | Seeing the garment, not grey cloth |
-| Smooth edges in the 3D view (multisampling) | S | | |
 | A better avatar: the one shipped with 0.1 was generated by AI and its topology is poor | M | | Even triangles to collide with, and a body worth showing |
 | An avatar from measurements; poses | L | | Fit for a person, not for one mesh |
 | Seam allowance and export of outlines (SVG, DXF, PDF at 1:1) | M | | Getting a pattern out to paper or a cutter |
 | A panel placed back to front is exported the right way out | S | #123 | The other program shows it with flipped normals |
-| Grading: a table of sizes for the parameters | M | | The parametric model makes this nearly free |
 | An installer, and a signed program, so Windows does not warn | M | | A zip and an unknown publisher are enough for 0.1 |
 
 ## Later

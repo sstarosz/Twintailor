@@ -1,8 +1,526 @@
 # Known limits of 0.2
 
-What comes next is in the [roadmap](../ROADMAP.md).
+What comes next is in the [roadmap](../ROADMAP.md). The limits are grouped by
+module; the codes are explained in [modules](modules.md), and each is also a
+label on GitHub.
 
-## Cloth
+## PAR: parameters and formulas
+
+- A parameter's kind (a length or a share) is chosen when it is made and cannot be changed; make a new
+  one. Only a parameter alone in a field is checked for its kind: a formula such as `hem / waist` is taken
+  as it is. Angles and plain numbers are not told apart from lengths: they come only with the samples.
+- A typed formula may hold at most 200 numbers, names, brackets and minus
+  signs. Put a part of a longer one in a parameter of its own.
+- A length is named one edge at a time (Measure with one edge selected); a line inside a panel is not
+  named this way, though one whose length is typed as a parameter's name is typed as that parameter. The
+  name is asked for in a bar on the table, `length1` and on if it is kept. An edge whose
+  length was typed as a parameter's name by hand (a rectangle's width `= width`) is named already, on both
+  sides that share it; to name one side alone, give it "Edge only" first.
+- A length that is a parameter's name is changed only as that parameter: on the table it cannot be given a
+  plain number again (do it in its layer, in the Attribute Editor). The corners at its ends are not dragged.
+- One panel cannot yet follow another panel's edges (a collar as long as the neckline, a sleeve's cap as long
+  as the armholes); that comes with the band along an edge.
+
+## SHP: shapes and lines
+
+- A point's distance from its corner is drawn on the table only while its card is open (a
+  double-click on the point); on a curved edge the arrow is drawn straight. A drag of a point
+  changes its Point layer's offset only while no later layer moves corners or depends on it: after
+  a Scale, a Set length, a cut, pleats or a mirror in place, and where another point was put later
+  on an edge this point ends and is not dragged with it, it adds an Adjust point, as a drag of any
+  other corner does; the
+  card's **Moved** does not show that Adjust point. A point, or a line's end, put beside another point on
+  one edge is measured from the corner on its other side, so that it stays where it is when the first is moved.
+  Put between two such points it is measured from the nearer one, and moves with it. A point cannot
+  be moved past another on its edge: the layer of the one behind then says that it is past the edge, until either
+  is moved back. A point in a file saved before is a share of its edge until its measure is changed.
+- Lines inside a panel: they are straight or have one bulge (no S-shaped curve yet), and a line cannot be
+  sewn to yet. A line highest nearer one end is not trued
+  across pressed pleats, as an arc is. The point an end of a line leaves when it is dragged elsewhere stays
+  on its edge, since something else may use it: delete it if it is not wanted. A line must stay inside the
+  panel as it is where the line is drawn: one that leaves it is a problem of its layer. A mirrored panel (a mirror applied last) takes no line end inside it
+  yet; its corners and edges take lines. Mirror does not copy lines. A line made with
+  Line (an angle) stays where it was drawn when a corner moves. Files written before
+  this form of LineBetween are not read.
+- A line's length (the distance between its ends) works for a line whose two ends are corners of the outline; a distance between a point inside the panel and another, one measured along a curve, and one that places a point from a distance are not there yet.
+- Set length moves the two corners of an edge along the edge until it has
+  the length; the edges beside it slant. It keeps both ends moving evenly, or
+  the start or the end where it is (the anchors on the table, or the layer's
+  "Keeps" list; on a half panel the table keeps the corner on the mirror
+  itself). It works on straight edges and circular
+  arcs (an arc keeps its angle) and free curves (their handles move with their
+  corners); a free curve whose handles alone are longer than asked, a whole
+  circle and a full ring's closing slit cannot be given a length, and the
+  layer says so. Lines
+  drawn before it follow the corners they end on, as they do for a moved corner. The ends
+  of an edge whose length a formula sets cannot be dragged.
+  On a rectangle, a double-click on its top types the width, which the
+  bottom shares, until "Edge only" is chosen. Scaling a
+  panel that has a Set length adds a Scale layer instead of changing the
+  rectangle's numbers.
+- A shape's card opens again only by a double-click inside the shape in the panel mode, and only on the
+  panel it was drawn as: an instance or a copy shows its numbers in its source's or its own layer. Numbers
+  cannot be typed during the drag, only once it ends, and a click with the Rectangle, Circle or Ring tool,
+  with no drag, makes nothing. A ring's drag sets only its outer radius: its inner edge is a quarter of the
+  way out, and it is always half a turn until the card changes it. The card stays where it opened: a shape
+  typed much bigger can grow under it.
+
+## OPS: operations
+
+### Darts
+
+- A dart inside a panel divides the edge it is measured from at its foot: the edge has a corner
+  there, its length is written in two parts, and a new seam over it is sewn along both parts (the
+  Sew tool with several edges). A seam that was there before the dart stays one seam.
+- A dart inside a panel is measured from one edge, chosen when it is made (the one it stands
+  most upright on, or for one drawn by hand the one it is most nearly square to). It cannot be
+  measured from a line, from a corner or from two edges at once. It leans up to 80 degrees from
+  square to that edge. Ctrl squares it, or leans it 45 degrees, only while it is drawn: its tip
+  dragged afterwards turns it freely.
+- Only the four corners of a dart inside a panel are checked against the outline: one whose legs
+  reach over an armhole, a line or another dart is not refused.
+- A corner of the mirrored image of a dart cannot be dragged; drag the dart on the drawn half.
+- The corners of a dart are not moved one by one: a drag of one changes the dart's numbers (its
+  depth, width, tail, lean), so the dart stays symmetric about its middle line. A dart with one leg
+  longer, or with its widest place off the middle, cannot be made yet.
+- A dart deleted or switched off in the layers leaves the seam over its edge as the two seams the
+  dart divided it into, side by side on the whole edge; they are not made one seam again. A dart
+  switched off keeps the seam of its legs: it stays in the Seams list, grey, and sews nothing until
+  the dart is switched on. Where that seam was deleted by hand, the dart switched on gets it anew.
+- The numbers of a dragged dart are whole millimetres; Ctrl, which snaps a dragged corner to the
+  grid, does not make them rounder than that.
+- A Cut or a Split through a dart inside a panel is refused: neither piece could keep its part of
+  the dart. Keep the line clear of the dart.
+- A dart into an edge is square to its edge: it cannot lean, because its two legs would not be the
+  same length, and a real one that leans has its edge trued for that. Only a dart inside a panel leans. Its tip
+  can be moved off by an Adjust point added in the layers by hand; the legs are then sewn at the same
+  share of each.
+- The dart is cut out of the pattern, a dart inside a panel as a hole. Its cloth is not kept folded inside the garment, as a sewn
+  dart's is, and there is no choice of which way it is pressed.
+- A dart's place is measured from the corner of its edge that was nearer when it was made. The card
+  does not change that, or type the place: drag the tip, or type "From the start" in the Attribute
+  Editor.
+- Only the tip is checked against the outline: a dart whose legs reach over another edge, or over
+  another dart, is not refused.
+- Concave legs can bow only as far as lets them meet at the tip without crossing; the card makes a
+  larger bow that much. A bow given by a formula that is too large is a problem of the layer.
+- A seam that a dart divided stays in two when the dart is switched off or removed. Undo takes the
+  dart back whole.
+- A dart added to a panel does not sew itself in the panel's instances: sew the legs there by hand.
+- In 3D a dart is drawn as a seam like any other.
+
+### Creases
+
+- Only creases of 160 degrees or more that run across the edge (within about 12 degrees of a right angle) are
+  counted as laying cloth over itself when a seam is sewn
+  ([decision 0073](decisions/0073-a-seam-over-creased-cloth-is-as-long-as-the-cloth-shows.md)). A fold of
+  90 degrees, one at a slant, or a crease that has opened past that where it meets the edge (a seam across the
+  middle of a skirt) is sewn at the edge's flat length, so the edge is pulled to a band as short as what shows.
+  A fold parallel to the seam (a collar over its stand, a cuff folded in half) is not affected.
+- Cloth pressed by creases stretches a little by itself, up to 6 % in a pleat pinned by its top, and up to
+  10 % at the edge of one sewn to a band.
+- A skirt of creases that stay shut the whole height is as narrow at the hem as at the waist: on the avatar a
+  72 cm tube does not hang on the hips whatever the hold, and ends between the thighs. A skirt needs creases
+  that open towards the hem (**Opens**).
+- Creases are made one at a time: the Crease tool makes one that does not open, and a school skirt of 24 knife
+  pleats is 48 lines and 48 creases, each with its Opens set on its card or in the Attribute Editor.
+- A crease opens evenly over its whole line: it cannot stay shut down to the hips and open below. A cut that
+  shortens the line fits the whole opening into what is left of it.
+- A skirt of opening creases on a band settles from the waist onto the hips on the avatar, as the skirt of the
+  Pleats layer does, and its hem is uneven by the closing seam.
+- Creases that cross each other, or a crease crossing a pleat's line, are not meshed: the panel shows "no mesh",
+  until they are put right.
+- A crease laid folded in 3D must run from one side of the panel to another and be straight. One that ends inside
+  or is curved is held by the cloth alone, and a crease put on cloth that is draped already turns it only as
+  far as the cloth lets it. A pleated panel (a Pleats layer) is not laid folded along its creases.
+- Folds pressed by creases come to rest when each fold is two particle distances wide or more. A narrower
+  fold can twitch: a knife pleat of 3 cm folds at 2 cm goes on moving at up to 12 cm/s. A smaller particle
+  distance on that panel lets it rest
+  ([decision 0101](decisions/0101-a-crease-alone-keeps-its-sides-apart.md)).
+- The cloth beyond a crease holds its shape as the cloth does: a long flap of soft cloth sags beyond a crease
+  turned 90 degrees, as the cloth does anywhere. Nothing stiffens it yet (an interlining).
+- Which way a crease folds is by the panel's front and back, and a click on the table folds towards the front;
+  the table cannot show the back, so a fold towards the back is told by its dash and dot.
+- The angle is a little short of the full turn at a fold of 180 degrees, so that two layers lie a layer
+  apart with the crease between them: the crease is round, about 3 mm of cloth.
+
+### Pleats
+
+- A pleat's stitch-down, which holds a fold in front of the cloth on its hip
+  line, holds it no further off than the layers between are thick, but lets it
+  lie aside by as much, about 4 mm: held straight across the cloth like the
+  band's stitches, the folds of knife pleats, all laid one way, turn the skirt
+  round the waist.
+- A pleated skirt whose hem is cut on a slant after the pleats does not hang
+  still: its pleats twitch now and then, up to about 7 cm/s for a moment.
+- Pleats on a straight edge need the side across to be, where the Pleats layer comes, a straight edge
+  parallel to it: a panel is pleated before its hem is curved or cut, not after. Layers after the pleats
+  may shape the hem and the sides, and each pleat's lines then run on, square to the pleated edge, to the
+  first edge they meet. A layer after the pleats that moves the pleated edge itself, as a curve on it or
+  a length that moves one of its corners, is refused: put it above the Pleats layer. A cut leaves every
+  pleat to what is left, with the lines on its side, so that the pieces of a split fold as the whole did.
+- A hem shaped after pressed pleats is trued: the line drawn is the line the hem has with the pleats
+  folded, so on the flat pattern the face's hem is steeper than the line between its ends
+  ([decision 0065](decisions/0065-a-hem-shaped-after-pressed-pleats-is-trued.md)), and so is a line drawn
+  across them below the hip line ([decision 0066](decisions/0066-a-line-drawn-after-pressed-pleats-is-trued.md)).
+  Not trued: a hem made a free curve, a cut or a line that crosses a pleat above its hip line, and the
+  piece a cut removes, which keeps the drawn line and so does not fit the trued hem exactly. A trued
+  line's handle, in its middle, stays on the line as drawn: on the sample's skirt that is on its zigzag,
+  but across a few wide pleats it can be off it by as much as the zigzag rises across one pleat. A line is only a mark: a ribbon on it is not cloth of its own yet, and it gives the
+  pleats no stiffness. An edge is trued to the straight line or the
+  arc between its ends, so a hem that rises smoothly round the body, as the Pleated skirt sample's from
+  the wearer's left side to the right, is a straight slant on each half: up to 5 mm off a smooth wave,
+  with a slight point at each side seam.
+- After a split of a pleated panel the two cut edges are sewn back by hand with the Sew tool
+  ([decision 0067](decisions/0067-a-split-through-pleats-leaves-them-to-both-pieces.md)). A seam follows
+  a whole edge across a split. A point the Point or Line tool puts on a sewn edge leaves the seam whole
+  ([decision 0097](decisions/0097-a-point-leaves-a-seam-whole.md)); one that other means put (a sample written
+  in code) leaves it sewing only the part before the point. A seam that ends part way along an edge, past a
+  point on it, keeps that end as a share of the part after the point, so moving the point moves the seam's end
+  too. A seam is not broken in two at a point: to leave part of it open, its end is dragged, and a second part
+  is sewn by hand. The ends of two lines that meet across a seam are not held together. A pleat a split
+  goes through is stitched down and sewn through at a seam on the pleated edge only while a seam that is
+  on sews its two pieces to each other, and it lies as its neighbours do only if that seam folds the cloth
+  (its fold, 180°). A split that is not down the pleat's inner fold cuts one of its layers in two: that
+  layer is not sewn through at the seam on the pleated edge. The two pieces are laid one by one, not folded
+  into each other, so the cloth starts with some triangles through each other there. In cloth 5 mm thick
+  the hems of pleats twitch now and then, a few cm/s.
+- Every pleat of a layer has the same depth and turns the same way, spread evenly along the whole
+  edge. Pleats on part of an edge, or of different depths, are separate panels sewn together.
+- In 3D a pleat is two creases folded right back, and the cloth folds along them as along any crease:
+  it keeps its folds, about 85 % of a full turn, and is otherwise free, so the pleats open where
+  something pulls them open. With a hip line the fold is also sewn to the line it is laid on, from the
+  pleated edge to the hip line. Box pleats can still pass through themselves near the pleated edge, and one
+  box can end up through the next along its whole length.
+- A skirt with stitched-down pleats comes to rest slowly: the Pleated skirt sample still moves up to
+  2 cm a second after 10 seconds. A few pairs of triangles still pass through each other on the sample:
+  with Triangles 8 in its fabric of 1 mm, none of them between its red piece and the rest; with Particles
+  1, and from 4 to 37 in fabrics from 0.3 to 5 mm, where the pleat its split goes through can end on the
+  wrong side of the rest (seen at 0.3, 0.5 and 0.8 mm). The skirt shows a ridge across it at the hip line,
+  where the stitches end. Box pleats stitched down still pass through themselves (see above).
+- A seam on a pleated edge is sewn through each pleat only at that edge
+  ([decision 0078](decisions/0078-a-seam-on-a-pleated-edge-is-sewn-through-the-pleats.md)). Beside the
+  stitches the layers are kept in their order, the cloth that shows in front, two triangles from each
+  stitch; further from it they are kept apart as all cloth is, by more than the fabric is thick, so a
+  pleat is a little thicker there than at the seam. Keeping that order costs time: a step of the Pleated
+  skirt sample takes 19 ms where it took 11. A fold that is stitched down is held two layers in front of
+  the cloth it lies on, but no more than 2 mm: in a thicker fabric it lies nearer than its layers are thick. A pleat near the side of its panel is sewn through only as far as the panel goes, not
+  under the next panel. The last few millimetres of a pleat's layers can be left unsewn, where they
+  end too near another particle of the edge for one of their own. A corner of a panel that lies inside a
+  pleat is held two thicknesses under the cloth that shows, so a side seam that ends there is that far open
+  at the band. In cloth 5 mm thick with a hip line near the band, a few of these stitches can stay open.
+- The stitches that hold a pleat down are not seams: the table draws them, but they are not listed, the
+  3D view does not draw them, and one that stays open is not marked. They start at the pleated edge and every pleat of a layer is stitched as far:
+  stitches that start lower, or differ from pleat to pleat, need the stitch tool, which is to come.
+- Pleats in a file saved before Stitched down was a number are opened stitched down to their hip line,
+  as they draped then.
+- A round fold (Hold less than 100 %, in thick cloth) is as smooth as the mesh is fine: a loop with a radius of
+  0.8 cm is bumpy with particles 1 cm apart, and wants 0.7 cm or less, which makes the cloth slower. Hold
+  sets how round a fold is and how firmly it is kept together; the radius has no number of its own. In
+  thin cloth, or with particles far apart, a fold held less is sharp as one held all the way: its radius
+  is under half the distance the layers keep. At an end on a sewn edge a fold is sharp, also where nothing
+  is sewn across it there.
+- A pleated panel's particles are as far apart as any other panel's. A pleat shallower than that has
+  no particle between its folds and folds badly: give the panel a smaller particle distance.
+- A pleated panel is arranged with its pleats folded all the way: as wide as its pleated edge from top
+  to bottom with no hip line, as wide as its hips with one, until its stitches draw the top in. Wrapped all the way round a body that is wider than that, as a 72 cm skirt round
+  the hips, it starts inside the body and the cloth can be thrown about. Wrap it less, so that it stands
+  clear, and let its seam draw it shut.
+- Pleats fan out only on an arc that curves into its panel and has, across the panel, an arc about the
+  same centre, as the inner edge of a ring has its hem
+  ([decision 0093](decisions/0093-pleats-on-an-arc-fan-out.md)). Not on the hem of a ring, not on a free
+  curve, and not on a straight top of a panel that is wider at the hem: such a skirt is drawn as a ring.
+  Where the hem was cut or curved before the Pleats layer, the layer is refused and says why.
+- Pleats that fan out have no hip line: the ring's sweep sets how wide the skirt is at the hips.
+- A ring with its pleats goes at most 359 degrees round, so a full circle cannot be pleated: make it of
+  two halves, as the Flared pleated skirt sample is.
+- A hem or a line shaped after pleats that fan out is not trued: worn, the hem of a ring cut on a slant
+  after its pleats is not the line drawn.
+- A very full fan (the Flared pleated skirt sample with `flare` at 120 degrees) stands out stiffly while
+  its folds are pressed flat all the way, and its layers cross here and there; so they do with pleats
+  deeper than about 3 cm. Opens on the Pleats layer lets the folds open towards the hem.
+- How a pleat's folds are pressed (Angle, Hold, Opens on the Pleats layer, or a Crease on one fold,
+  [decision 0094](decisions/0094-a-pleats-folds-are-lines-a-crease-can-take.md)):
+  - The seam on the pleated edge sews the pleats folded flat whatever the Angle is. An Angle much under
+    180 pulls against it: on the Flared pleated skirt sample 150 degrees is fine, at 120 the waist is
+    stretched (54 %) and layers cross, at 90 a seam stays a little open. Use Opens for folds that are
+    pressed at the waist and soft below: 60 degrees hangs clean, 120 with a few crossings, 180 restless.
+  - A Hold under 1 lets the layers of a pleat pass through each other: about 400 crossings on that
+    sample at 0.5 and under, against none at 1.
+  - A Crease on a fold cannot turn it the other way, and has no card on the table: its numbers are typed
+    in the Attribute Editor. The first click only makes the layer, with the numbers the fold had.
+  - A fold is named by its pleat's number from the edge's start. With fewer pleats a Crease on a pleat
+    that is gone shows a problem and does nothing; pleats are not renumbered to keep it.
+  - The line a fold is laid on has no name, and stitches are one number for all pleats of a layer.
+  - Pleats always start folded shut in 3D and open in the first moments, also ones not pressed at all.
+- A fanned skirt narrower at the hips than the body is not pushed out before it is sewn: the Flared
+  pleated skirt sample with `flare` under about 40 degrees starts inside the hips, one side seam stays
+  a little open and layers cross. Give it more flare.
+- A fanned panel is laid as a cone round the body only when it is wrapped further than its folded cloth
+  goes round; wrapped less it is laid flat and folded, and between the two the shapes are mixed, so a
+  small change of Wrap near that point changes how the panel starts.
+- The Flared pleated skirt sample slides from the waist onto the hips as the Pleated skirt sample does,
+  and its waist is stretched there.
+- From the pleated edge to the hip line the pleats widen in a straight line. A body that bulges out
+  over that line, as a belly and hips do between the waist and their widest, pushes the skirt up into
+  ridges: put the hip line higher, or make the width there larger.
+- At least 1 cm of cloth shows between two folds, at the pleated edge and at the hip line, and a pleat
+  is at least 0.5 cm deep, box pleats included: their boxes cannot touch. An inverted box pleat is at most a
+  quarter of the room each pleat has deep: deeper, the folds of two neighbours would lie on each other under
+  the cloth in front, and that does not drape. Folds closer than that need
+  particles a few millimetres apart all over the panel, and draping that took minutes.
+- A pleated panel is placed by the middle of its width at each height; its anchor sets only the height.
+
+### Split and scale
+
+- A Scale layer scales about the middle of the outline's box as it is at
+  that layer. On a symmetric panel it scales the drawn half, before the
+  mirror: the whole stays symmetric, and the gizmo moves the panel so that its
+  middle stays where it was on the table. An
+  arc stretched more one way than the other stays a circular arc between its
+  moved ends, and a whole circle can only be scaled evenly. A Scale set by a
+  formula is not dragged (the gizmo says so); type it in the Attribute
+  Editor.
+- A panel made by Split is empty while the cut it comes from is switched off.
+  Switched on again, its cloth starts anew where the panel is arranged; Undo
+  brings the old drape back.
+
+## SYM: symmetry and instances
+
+- An exact copy refuses only new layers of its own: the layers it had when Exact copy was ticked stay,
+  and are changed or removed in the Attribute Editor. Exact copy is set only there, not on the table.
+- An instance's seams are copied when it is made, or by "Sew as source"; they
+  do not follow later changes: a seam removed, reversed, switched off or moved on the source
+  stays as it was on the instances. A plain and a mirrored instance are never
+  sewn together this way. An instance's seam is found only towards instances
+  of the panels its own source is sewn to (a back right that follows the front
+  left, not the front right, is not found). Of several instances still free,
+  the newest is taken. An edge of an instance that you have sewn by hand to
+  something else does not get the source's seam (the help line says how many
+  were left out), even where the two seams sew different parts of the edge. Ticking "Mirrored" on one of
+  two sewn instances later twists their seams (reverse them). A panel made an
+  instance by adding the layer, or given another source, is not sewn by itself:
+  press "Sew as source". A seam over more than two panels (a collar round a
+  front and a back) is not copied to instances: sew theirs by hand.
+- "Split at the mirror" splits at the panel's last mirror only. In the 3D view the instance stands as the half's
+  mirror image across the body's middle (x = 0): exact for a front whose mirror line is at the middle; a panel
+  mirrored along another line gets its instance away from it, to be placed by hand. Instances of the split panel lose its mirror with it.
+- A mirror folds along the whole straight side its edge is part of, not along
+  one piece of it. The corners between the pieces go, and a seam or layer that
+  used one of them or one of the pieces shows a problem.
+- A corner on the line a panel is mirrored across moves only along it, by a drag or by a typed
+  number, while the mirror is applied last. Any other corner of the panel does not cross the line,
+  which goes on past the mirrored edge both ways: a drag stops 0.1 cm before it, and a typed number
+  that would take the corner over it is refused. With "Applied last" off the corner belongs to the
+  whole panel and moves any way. The help line does not name the line while the corner is dragged.
+  Only a move of a corner is held: a length set on an edge may still turn the line or carry a corner
+  over it, a curve may bulge over it, and a shape may be drawn over it.
+
+## LAY: layers
+
+- A typed value or a drag that would break a panel or parameter that works is
+  refused. In a panel that already has a problem, a change that mends one step
+  and breaks another is taken, if there are no more problems than before.
+- Why a layer has a problem is written under its panel on the table, not at the edge or corner it is
+  about: core says only which layer it is. Why a seam is broken or left open is said only in its card's
+  tooltip. A refusal is said by its edge, corner or line only when the gesture named one; a drag of a
+  panel, a seam or several corners is said by the pointer.
+
+## SEAM: seams
+
+- A pleated edge lies 3 mm inside the cloth its seam sews it to, under it. How far is not a number of
+  the seam and is not drawn on the table; nor is the sewing through a pleat's layers, of which the table
+  shows only the parts of the edge that show. Other seams are sewn edge to edge: no seam has an
+  allowance. Which side lies under is told by the pleats: with pleats on both sides the seam is edge to
+  edge. Where a fold and the cloth it lies on meet at one place of the band, in cloth 3 mm thick or more,
+  one of the two can be less than a millimetre in.
+- Where a stretch of a seam starts and ends is a share of an edge (shown as
+  %): not a distance in cm from a corner, a notch, or a formula.
+- A seam sews the outline: not an internal line (a pocket on a front, a yoke
+  line).
+- Which way a seam runs, the numbers of its pieces and its stitch lines are
+  drawn on the table only; the 3D view shows a seam's lines while it is open,
+  and the seam being sewn with its threads.
+- Only edges of one panel that meet are put in the order round the outline.
+  Edges on different panels are sewn in the order clicked, so the edges of a
+  side that goes across panels are clicked in order round the seam.
+- A seam is sewn straight on the rule that every panel lies on the table
+  front side up. A panel meant to be seen from its back (a lining, a facing)
+  has no mark that says so: its edges are turned by hand, with a click on a
+  chosen edge (the edges added after the first of a side follow that first).
+- The 3D view shows the seam being sewn on the panels as they are now:
+  arranged flat, or draped. Panels not yet arranged round the body may lie
+  so that a straight seam's threads cross all the same.
+- A seam's card lists its stretches in its tooltip only, and has no button to
+  open it for changing: Shift+S on the table does that. A seam is changed on
+  the table only when it is the one seam selected.
+- The bar at a stretch's end moves that end along its own panel's outline
+  only. Where two stretches of a side meet, the bar taken is the end of the
+  first; the start of the next is taken after it has been moved off.
+- A band is not made and sewn in one go: draw it, then sew it (#233).
+- There is no zip, button stand or other closure: a garment is sewn shut where it would open, as the
+  Pleated skirt sample is at the wearer's right side. A waistband has no overlap for a hook or a
+  button: add it to the band's length by hand.
+- A seam's fold opens from the seam's upper end on the table to its lower end, never the other way, and
+  along a seam of several stretches on different panels by the count of its stitches. A seam cut in two by
+  a line's end opens over each piece anew. A seam with no fold at all still folds as the cloth pleases:
+  nothing keeps it from folding to a ridge (#74). A seam sewn start to start, whose two
+  fronts face opposite ways, folds towards the front of its first side; the table and the seam's card do
+  not say which side that is. The table marks a seam that folds; the 3D view does not, and the
+  arrangement does not lay panels folded at a seam.
+- Where three or more panel corners are sewn into one point (a band's side
+  seam meeting a skirt), the stitches there pull against each other and that
+  corner stays up to about 0.8 cm open. Pulling such a corner shut at once
+  was tried and taken back: it held a band that a seam had pulled through
+  the body in that wrong place, instead of letting it slide free.
+- A seam is clicked on the table, in the seam mode, but not in 3D. Pointing at
+  a seam's card lights its edges on the table, not in 3D. Where an edge is sewn
+  in two seams, a click on it takes the one made first; the other is clicked on
+  its other edge or its link.
+
+## TBL: the table
+
+- Edges are selected on the table only: the 3D view neither selects nor shows
+  them. Where two edges lie on one another, as of panels that touch on the
+  table, a click takes one of them; a box takes both, and moving a panel
+  reaches the other.
+- Delete on a corner works only for corners added with the Point tool; any
+  other corner is part of a shape, and the help line names the layer to
+  change or remove. Deleting a panel that an instance or a seam uses
+  is allowed: they show a problem until it is put right, and undo brings the
+  panel back. In 3D, Delete takes whole panels and Paste has no place on
+  the table, so the copies go beside the originals.
+- Several selected panels are selected, moved, turned, scaled evenly, copied,
+  pasted, duplicated and deleted together, but the docks, corners and lengths
+  work on one panel only: the shown one, or the single panel selected. They
+  cannot be stretched one way together (the help line says so). In the 3D
+  view a gizmo carries the shown panel only. The instance buttons and "Sew as
+  source" work on all the selected panels. A paste or Ctrl+D copies the seams
+  among the copied panels only: a seam to a panel left out is not copied. It does
+  not copy a panel's place and wrap in space. An instance is turned on the
+  table as its source is when it is made; it does not follow a later turn of
+  the source.
+- The lengths of every edge are drawn for all panels at rest; with very many edges they may crowd, and one
+  that would lie over another label is left out. They are left out while a drag moves something. A line's
+  length is shown for the chosen panel only. Painting them makes the table about half a millisecond slower
+  on the T-shirt (benchmark "phase (T-shirt): the table paints itself"); View > Lengths on the table turns them off.
+
+## AVT: avatar
+
+- The avatar must be one closed surface.
+- How an avatar's file was read (unit, scale, axes) is chosen when it is
+  loaded: to change it, load the file again. The guess of which way the body
+  faces is only a convention.
+- A very detailed avatar is heavy. With models of 1.5 to 2 million triangles
+  the dialog opens after 0.3 to 0.8 s (longer the first time a file is read
+  from disk), each change in it takes 0.1 to 0.2 s, the cloth can collide with
+  the body 1 to 2 s after OK, and the pattern's file is 80 to 155 MB and takes
+  a second or two to save or open. A model reduced to some tens of thousands
+  of triangles avoids all of it.
+- The body is always an avatar read from an OBJ file. A pattern keeps its
+  points and triangles, not its materials or textures, and does not follow
+  later changes of the OBJ file: load it again. The samples read the avatar
+  beside the program; without it a sample opens on the body that is shown,
+  and with no body the cloth falls to the floor. Working out how to collide
+  with another avatar takes about a tenth of a second for one like the shipped
+  one and a second or two for millions of triangles, after loading it and after
+  undo; it uses all of the processor's cores but one.
+  The avatar that comes with the program was generated by AI, and its mesh
+  is uneven.
+- After an avatar could not be made ready for the cloth (out of memory), the
+  cloth waits until another avatar is put on or the program is started again.
+
+## MEA: measuring
+
+- A measurement is the way round, or along the skin: no straight distance
+  between two spots.
+- A tape along the skin takes the shortest way over the surface, wherever it
+  joins: between the thighs or under an arm it can cross from one limb to the
+  other if the mesh is joined there. Click a spot on the way to keep it on one.
+- A tape along the skin is as short as it can be inside the strip of triangles it
+  first runs through, which is within a small part of a per cent on a fine
+  mesh, and a little more on a coarse one.
+- A measurement that is to be placed again on a new body is used in formulas
+  with the length it had, until it is placed.
+- The lengths and the dots on the body are drawn in front of everything, so
+  where cloth lies over a tape the number and the dots still show over the
+  cloth, as strong as elsewhere (the line itself is faint there). They are left out only where the
+  body itself faces away. It reads in centimetres, to a
+  millimetre.
+- The tapes and their lengths are drawn in the 3D view only; the 2D table has
+  no body to lay them on.
+- A level tape near the armpits goes round the arms too, where they join the
+  body.
+- A tape laid across takes the shortest way round through the spot: on the
+  trunk it may run aslant. Click level there.
+- Which spot a measurement is on cannot be changed except by Place, which only
+  a measurement that has none offers; else remove it and measure again.
+- On an avatar of 2 million triangles a tape along the skin takes about a
+  second; a tape across takes about half a second
+  to lay, and as long again for each measurement the first time they are drawn
+  after the file is opened.
+
+## PLC: placing on the body
+
+- A panel under the floor is lifted by itself: panels sewn to it are not lifted
+  with it, and its seams draw it to them again.
+- Only a panel that tapers gently is wrapped by its width at each height. A
+  stocking with a slanted top, or any panel whose width somewhere changes by
+  more than a centimetre in each centimetre, is wrapped about one radius from its
+  widest part: its narrow parts go less far round. Level top and bottom edges
+  keep a stocking tapered.
+- The move and rotate gizmos work along the axes of space (or of the table),
+  not the panel's own; only the scale gizmo follows the panel's own axes.
+  On draped cloth the 3D gizmo stands at one spot of the panel (its anchor's,
+  which on a ring or a cut panel may be near an edge), and the scale gizmo's
+  handles keep the directions the panel is arranged in, not the drape's. The scale gizmo's z handle does nothing; seen from the
+  front it points at the eye and is too short to show.
+- Only a mirrored instance made by the button (or "Add beside") is placed in
+  space from its source, and only once. A plain instance, a copy, a panel made
+  an instance by adding the layer and a mirrored instance of a panel on the
+  body's middle (its anchor less than a quarter of its width to a side) stand
+  where the table has them.
+- A panel grows away from its sewn edges that kept their length. If every
+  sewn edge changed (only side seams, and the panel got longer) it grows about
+  the middle of those edges; a turn of the outline itself is not followed.
+- A wear order (Worn > Order) only puts cloth in order where it starts. While
+  it drapes, cloth is kept from cloth the same way whatever its order, so a
+  jacket pulled hard against a shirt can still go through it, and the shirt
+  is not kept inside the jacket.
+- A panel worn over other cloth starts with each particle moved out as far
+  as it needs, along the way the cloth under it faces, and the moves smoothed
+  over the panel: so the panel is bent a little at the start (a front moved
+  12 cm out of a shirt is no longer flat beside its sleeve's seam). Panels
+  sewn together are smoothed each on its own, so a seam between two outer
+  panels can start a little open. Cloth more than 15 cm under the other is
+  taken as cloth on the other side of the body and left where it is, and no
+  particle is moved further than 15 cm and two layer gaps.
+- Which side of the cloth underneath is "out" is guessed: the side that
+  faces away from the upright line through x = 0, z = 0 (the middle of a body
+  made on the program's axes), or up for cloth lying level. On an avatar that
+  stands elsewhere, or for cloth on a raised arm, the guess can be wrong.
+- A wrapped panel worn over other cloth is moved out all round, and so is
+  wider round at the start than its outline. Its seams pull it back in, and
+  while they do it can go through the cloth it was moved outside. Arrange
+  outer cloth near where it is worn.
+- An instance takes its source's wear order when it is made; a later change of
+  the source's is not followed. Select both to change them together.
+- A new panel stands where the table has it only within ±100 cm across and
+  0-200 cm up around the body; further out it wraps round, a step further
+  forward each time, and may then stand in front of another panel.
+
+## MSH: cloth mesh
+
+- After a panel grows by much (about a third), the new strip of its cloth can
+  look jagged, with sides several times too long, until the cloth is played; it
+  settles within a second.
+- While a corner is dragged, the 3D view shows the mesh a frame or a few
+  behind the outline (more with fine particles).
+- A panel far too large for its particle distance (a mistyped width) has no
+  cloth: it is not shown in 3D, and the table says why only with Cloth mesh
+  switched on.
+
+## SOL: cloth solver
 
 - The Triangles solver, the one the program starts with, has these limits:
   - It is slower than the old Particles solver was on the old mesh: 1.2 to 2
@@ -56,19 +574,6 @@ What comes next is in the [roadmap](../ROADMAP.md).
   to, the skirt wider than the waist) leaves its cloth inside the body while
   it is sewn. It is pushed out when the sewing is over: it jumps up to 15 cm
   and the seam stays open for about two seconds.
-- A pleat's stitch-down, which holds a fold in front of the cloth on its hip
-  line, holds it no further off than the layers between are thick, but lets it
-  lie aside by as much, about 4 mm: held straight across the cloth like the
-  band's stitches, the folds of knife pleats, all laid one way, turn the skirt
-  round the waist.
-- A pleated skirt whose hem is cut on a slant after the pleats does not hang
-  still: its pleats twitch now and then, up to about 7 cm/s for a moment.
-- A pleated edge lies 3 mm inside the cloth its seam sews it to, under it. How far is not a number of
-  the seam and is not drawn on the table; nor is the sewing through a pleat's layers, of which the table
-  shows only the parts of the edge that show. Other seams are sewn edge to edge: no seam has an
-  allowance. Which side lies under is told by the pleats: with pleats on both sides the seam is edge to
-  edge. Where a fold and the cloth it lies on meet at one place of the band, in cloth 3 mm thick or more,
-  one of the two can be less than a millimetre in.
 - Of a step by Triangles, the search for cloth near cloth, the measuring of
   how near each pair is and the search for cloth that goes through cloth are
   spread over the processor's cores; the rest of a step runs on one. By
@@ -89,13 +594,34 @@ What comes next is in the [roadmap](../ROADMAP.md).
 - A particle that two things push to and fro between the parts of a step (a stitch and the body, say)
   moves about 2 mm there and back, 30 times a step. It is not seen and not counted as moving: how fast
   the cloth moves is measured over a whole step.
-- In 3D the cloth's two sides are drawn half its thickness out from its
-  particles, along the cloth's normals; nothing keeps them apart. Where cloth
-  folds tighter than it is thick, the sides of the fold cross. The band along
-  a panel's edges is drawn at seams too, inside the seam. Clicking the cloth
-  finds its particles whichever side is clicked.
 - Cloth thicker than 6 mm keeps half its thickness from the body; thinner
   cloth keeps 3 mm.
+- Keeping flat cloth stiff costs about a sixth of a step's time. Some garments
+  on the body cross themselves in more places than they would without it (the
+  T-shirt samples most), and the Fitted shirt sample keeps moving a few
+  cm a second where it hangs.
+- A panel arranged inside the body is pushed out fast as the cloth falls, as is
+  cloth that finds itself in the body because the body was hidden and shown
+  again, or because the panel grew into it. Only cloth that is moved there, or
+  brought back there by undo or a file, is put outside at rest. Moved deep
+  into the body (more than about 4 cm), it may come out higher up than it went
+  in, and stretched cloth springs back.
+- With the ground off, cloth stops at 10 m below the floor, not at once, and
+  nothing is lifted to stand above y = 0.
+- Cloth does not resist folding across a seam as it does inside a panel, and a
+  pressed seam is shaded round like any other fold.
+- While a cloth is first sewn it slides on the body without friction and
+  weighs almost nothing. Draped cloth keeps both, so a seam added to it has to
+  close against them.
+  A stitch pulls its two ends together firmly, so where pieces do not fit the
+  cloth usually stretches, even into the body, and the seam closes: no seam is
+  then reported as open. Only a seam still open when the cloth gives up (3
+  seconds after the thread is drawn in) is reported; one that opens later is
+  not. After a change of the pattern or a move in space, a seam whose sides are
+  apart is drawn in again.
+
+## FAB: fabrics
+
 - One fabric for everything. Only its thickness can be set; its weight,
   stretch and friction are fixed. A thicker fabric bends less easily, by the
   square of how much thicker it is than 1 mm (5 mm bends 25 times less
@@ -105,10 +631,13 @@ What comes next is in the [roadmap](../ROADMAP.md).
 - How stiff flat cloth is follows its thickness too and cannot be set apart
   from it: 1 mm is a cotton shirting, so a soft wool or a silk of the same
   thickness stands as flat as cotton does.
-- Keeping flat cloth stiff costs about a sixth of a step's time. Some garments
-  on the body cross themselves in more places than they would without it (the
-  T-shirt samples most), and the Fitted shirt sample keeps moving a few
-  cm a second where it hangs.
+- The simulation's settings hold the ground only, and the fabric's its
+  thickness only: gravity, the rest of the fabric and the collision with
+  itself are fixed. Hiding the body in the Outliner also takes it
+  out of the simulation; that will become a setting of its own.
+
+## DRP: working with the drape
+
 - Pulling the cloth holds one particle; the cloth runs while it is held and
   stops again when it is let go, if it was paused.
 - The cloth under the hand, 4 cm round that particle along the cloth and
@@ -117,54 +646,124 @@ What comes next is in the [roadmap](../ROADMAP.md).
   a piece larger than that is brought over in several pulls, and a hand that
   leads far stretches the cloth it holds. The hand cannot push other cloth
   aside. The body still stops the cloth under the hand.
-- The blue dot of the spot of the cloth pressed last is drawn over everything
-  in 3D, also where other cloth or the body is in front of it. A click on the
-  table does not move it, and nothing takes it away but a press elsewhere on
-  the cloth or its panel deleted.
 - Reset the selected panels drops their cloth and leaves the others' drape, at
   rest. The seams between a reset panel and the others are drawn closed again
   from where the panels are, so a reset panel arranged far from them may pull
   the draped ones a little before it settles.
 - Every change pauses the cloth, also one it does not see, such as a new name
   for a panel or a new parameter.
-- A panel arranged inside the body is pushed out fast as the cloth falls, as is
-  cloth that finds itself in the body because the body was hidden and shown
-  again, or because the panel grew into it. Only cloth that is moved there, or
-  brought back there by undo or a file, is put outside at rest. Moved deep
-  into the body (more than about 4 cm), it may come out higher up than it went
-  in, and stretched cloth springs back.
-- With the ground off, cloth stops at 10 m below the floor, not at once, and
-  nothing is lifted to stand above y = 0.
-- The simulation's settings hold the ground only, and the fabric's its
-  thickness only: gravity, the rest of the fabric and the collision with
-  itself are fixed. Hiding the body in the Outliner also takes it
-  out of the simulation; that will become a setting of its own.
-- A panel under the floor is lifted by itself: panels sewn to it are not lifted
-  with it, and its seams draw it to them again.
 - A panel cannot be frozen so that it keeps still while cloth rests on it: a
   deactivated panel is touched by nothing.
-- Only a panel that tapers gently is wrapped by its width at each height. A
-  stocking with a slanted top, or any panel whose width somewhere changes by
-  more than a centimetre in each centimetre, is wrapped about one radius from its
-  widest part: its narrow parts go less far round. Level top and bottom edges
-  keep a stocking tapered.
 - Moving a draped panel's place carries its drape rigidly. A change of its
   wrap bends it, each particle keeping its distance from where the panel was
   arranged; cloth that hangs far from there may go into the body or other
   cloth until the simulation runs (press Reset to start flat on the curve).
-- After a panel grows by much (about a third), the new strip of its cloth can
-  look jagged, with sides several times too long, until the cloth is played; it
-  settles within a second.
-- Undo and redo bring back the drape of the newest 64 states that they can
-  come to.
 - Play is an undo step, so Play after an undo ends what could be redone, as
   any change does: to look at the cloth and then redo, redo first.
-- The avatar's armpits pinch a top without sleeves (sample 6) at its
-  underarm points: a few edges there stretch up to about 30 %. The T-shirt
-  with sleeves (sample 9) is pinched there too.
+- A panel that has no cloth for a while (its creases cross, say) keeps its
+  drape waiting until the shape is put right, but the waiting drape is not saved
+  with the file, and after an undo or redo to a state where the panel has no
+  cloth it starts flat when mended. A wrap changed while the panel has no cloth
+  is not bent into the waiting drape.
+- Hiding or deactivating is not an undo step; a panel or seam deleted and
+  brought back by undo is shown and active.
+  A panel activated again where cloth has moved into it is pushed apart from it
+  at once, which can jolt.
+
+## V3D: the 3D view
+
+- In 3D the cloth's two sides are drawn half its thickness out from its
+  particles, along the cloth's normals; nothing keeps them apart. Where cloth
+  folds tighter than it is thick, the sides of the fold cross. The band along
+  a panel's edges is drawn at seams too, inside the seam. Clicking the cloth
+  finds its particles whichever side is clicked.
+- The blue dot of the spot of the cloth pressed last is drawn over everything
+  in 3D, also where other cloth or the body is in front of it. A click on the
+  table does not move it, and nothing takes it away but a press elsewhere on
+  the cloth or its panel deleted.
 - A closed seam shows nothing on the cloth in the 3D view but its fold: there is no stitching along a
   seam, beside it or along a hem. A line drawn inside a panel shows on the cloth only while its panel is
   selected.
+- Where the graphics card draws no wide lines, the seams' lines in 3D are one
+  pixel wide.
+- The round nose of a fold pressed sharp is only drawn, in the 3D view: the simulation turns the cloth along one line of
+  particles, and Export OBJ writes it so, which another program shows as a sharp edge. A closed seam has no
+  nose, only the light turns round it. Where particles lie close beside a fold, its nose can be a little
+  uneven.
+- F in 3D frames the selected panels and seams. Edges and lines selected on the
+  table are not shown in 3D, so with only those selected it frames everything.
+- The see-through body shows cloth inside or behind it, not the body inside
+  the cloth: draped cloth hides what it covers. Only the body's nearest side
+  shows (not the torso behind an arm). A deactivated panel and the body are
+  tinted as if the body were in front, whichever is. Like hiding the body, it
+  is saved in the file and is not an undo step.
+- The 3D view draws without smoothing of edges (no multisampling) and one
+  picture at a time (the processor waits for each before the next). The tests
+  draw into a window only on Windows with a graphics card, and into one that is
+  never shown: what appears on a screen is checked by hand.
+
+## UI: the window
+
+- A number pulled is followed by holding the hidden pointer still. Over remote desktop, or
+  where the system does not let a program move the pointer, the pull stops at the edge of
+  the screen.
+- Q, W, E and R replace the Rectangle tool's old key R; Rectangle is chosen
+  from the shelf.
+- A number pulled sideways in a layer's field or on a card stops at the limits the field has of
+  itself (a Hold at 100 %, a fold at 180°). Past what depends on the rest of the pattern (a point farther along an edge than the edge is
+  long), past a limit it may not be (a length of 0) and, for a parameter, past what a layer using it
+  allows, the change is refused or the layer shows a problem.
+
+## FIL: files and safety
+
+- Undo and redo bring back the drape of the newest 64 states that they can
+  come to.
+- A drag taken back with Escape (or a typed length, taken back) does not bring
+  back what could be redone before it began.
+- The saved cloth is the one drape that is shown. The drapes kept for undo are
+  not saved, nor is the undo history; an opened cloth is at rest. If a later
+  version meshes a panel differently, its cloth is carried over, as after a
+  change of the pattern, and may move a little.
+- Because the cloth is part of the file, a running simulation always shows
+  "*", also when it has come to rest.
+- Running out of memory is not told everywhere. While an OBJ file is exported,
+  while the cloth of an opened file is hung on its panels, and while the cloth
+  or the views follow a change, the program still writes the recovery copy and
+  closes.
+- A crash can still lose the change that is being made or copied, and the
+  motion of cloth that was playing or being pulled. With a very detailed avatar
+  the first copy after it is put on, and after each save, takes a second or two.
+- A recovery copy is offered when the program starts, one at a time.
+- A crash that is not an error the program raises (memory used wrongly, a
+  fault in a driver, a power cut) still ends it without a word: there is the
+  recovery copy of the last change, and a crash report.
+- Not every crash leaves a dump in its report: none for a program ended from
+  outside (Task Manager, a power cut), nor where Windows ends it at once, as for
+  some kinds of damaged memory, nor if a driver takes over the catching of
+  crashes.
+- A program ended from outside gets a crash report all the same. One that stops
+  while it starts, before its recovery folder is there, gets none.
+- A file saved by 0.1 that was cut short between two lines (a copy or a
+  download that broke off) opens with what is left in it, without a word, unless
+  the cut is inside the avatar or the draped cloth.
+
+## IO: import and export
+
+- An exported file has one normal for each particle: on a crease it faces out of the fold, so another
+  program shades the cloth round the fold across the uneven triangles beside it, which can show as teeth
+  along a pressed fold, where the 3D view draws it round with points of its own.
+- The exported OBJ is the cloth alone, without thickness or seam allowance,
+  and with no materials file (`.mtl`). Panels are not welded: the two sides of
+  a seam are separate points, which lie together only where the seam closed. A
+  panel that shows its back on the outside in the 3D view is inside out in the
+  file too. Panels that overlap on the table overlap in the UVs. All panels
+  shown are written; a selection cannot be exported on its own.
+
+## SMP: samples and guide
+
+- The avatar's armpits pinch a top without sleeves (sample 6) at its
+  underarm points: a few edges there stretch up to about 30 %. The T-shirt
+  with sleeves (sample 9) is pinched there too.
 - The Fitted shirt sample (12) has no placket, and each half is a
   mirrored piece, not two fronts ("Split at the mirror" makes two of it, without the placket). Its collar is as long as its number `collar` says, not as the neckline is:
   after a change of `neck_width`, `front_neck_drop` or `back_neck_drop`, type the new length (the seam eases
@@ -199,575 +798,5 @@ What comes next is in the [roadmap](../ROADMAP.md).
   `cap_height`, the two may differ in length, and one is eased onto the other.
   Draped from the start with a `sleeve_length` of 14 or 16 cm, its cloth does
   not come to rest.
-- Cloth does not resist folding across a seam as it does inside a panel, and a
-  pressed seam is shaded round like any other fold.
-
-## Parameters
-
-- A parameter's kind (a length or a share) is chosen when it is made and cannot be changed; make a new
-  one. Only a parameter alone in a field is checked for its kind: a formula such as `hem / waist` is taken
-  as it is. Angles and plain numbers are not told apart from lengths: they come only with the samples.
-
-## Seams
-
-- Where a stretch of a seam starts and ends is a share of an edge (shown as
-  %): not a distance in cm from a corner, a notch, or a formula.
-- A seam sews the outline: not an internal line (a pocket on a front, a yoke
-  line).
-- Which way a seam runs, the numbers of its pieces and its stitch lines are
-  drawn on the table only; the 3D view shows a seam's lines while it is open,
-  and the seam being sewn with its threads.
-- Only edges of one panel that meet are put in the order round the outline.
-  Edges on different panels are sewn in the order clicked, so the edges of a
-  side that goes across panels are clicked in order round the seam.
-- A seam is sewn straight on the rule that every panel lies on the table
-  front side up. A panel meant to be seen from its back (a lining, a facing)
-  has no mark that says so: its edges are turned by hand, with a click on a
-  chosen edge (the edges added after the first of a side follow that first).
-- The 3D view shows the seam being sewn on the panels as they are now:
-  arranged flat, or draped. Panels not yet arranged round the body may lie
-  so that a straight seam's threads cross all the same.
-- A seam's card lists its stretches in its tooltip only, and has no button to
-  open it for changing: Shift+S on the table does that. A seam is changed on
-  the table only when it is the one seam selected.
-- The bar at a stretch's end moves that end along its own panel's outline
-  only. Where two stretches of a side meet, the bar taken is the end of the
-  first; the start of the next is taken after it has been moved off.
-- A band is not made and sewn in one go: draw it, then sew it (#233).
-- There is no zip, button stand or other closure: a garment is sewn shut where it would open, as the
-  Pleated skirt sample is at the wearer's right side. A waistband has no overlap for a hook or a
-  button: add it to the band's length by hand.
-- An exact copy refuses only new layers of its own: the layers it had when Exact copy was ticked stay,
-  and are changed or removed in the Attribute Editor. Exact copy is set only there, not on the table.
-- An instance's seams are copied when it is made, or by "Sew as source"; they
-  do not follow later changes: a seam removed, reversed, switched off or moved on the source
-  stays as it was on the instances. A plain and a mirrored instance are never
-  sewn together this way. An instance's seam is found only towards instances
-  of the panels its own source is sewn to (a back right that follows the front
-  left, not the front right, is not found). Of several instances still free,
-  the newest is taken. An edge of an instance that you have sewn by hand to
-  something else does not get the source's seam (the help line says how many
-  were left out), even where the two seams sew different parts of the edge. Ticking "Mirrored" on one of
-  two sewn instances later twists their seams (reverse them). A panel made an
-  instance by adding the layer, or given another source, is not sewn by itself:
-  press "Sew as source". A seam over more than two panels (a collar round a
-  front and a back) is not copied to instances: sew theirs by hand.
-- "Split at the mirror" splits at the panel's last mirror only. In the 3D view the instance stands as the half's
-  mirror image across the body's middle (x = 0): exact for a front whose mirror line is at the middle; a panel
-  mirrored along another line gets its instance away from it, to be placed by hand. Instances of the split panel lose its mirror with it.
-- While a cloth is first sewn it slides on the body without friction and
-  weighs almost nothing. Draped cloth keeps both, so a seam added to it has to
-  close against them.
-  A stitch pulls its two ends together firmly, so where pieces do not fit the
-  cloth usually stretches, even into the body, and the seam closes: no seam is
-  then reported as open. Only a seam still open when the cloth gives up (3
-  seconds after the thread is drawn in) is reported; one that opens later is
-  not. After a change of the pattern or a move in space, a seam whose sides are
-  apart is drawn in again.
-- Where three or more panel corners are sewn into one point (a band's side
-  seam meeting a skirt), the stitches there pull against each other and that
-  corner stays up to about 0.8 cm open. Pulling such a corner shut at once
-  was tried and taken back: it held a band that a seam had pulled through
-  the body in that wrong place, instead of letting it slide free.
-- A seam is clicked on the table, in the seam mode, but not in 3D. Pointing at
-  a seam's card lights its edges on the table, not in 3D. Where an edge is sewn
-  in two seams, a click on it takes the one made first; the other is clicked on
-  its other edge or its link.
-- Where the graphics card draws no wide lines, the seams' lines in 3D are one
-  pixel wide.
-
-## Editing
-
-- A number pulled is followed by holding the hidden pointer still. Over remote desktop, or
-  where the system does not let a program move the pointer, the pull stops at the edge of
-  the screen.
-- Edges are selected on the table only: the 3D view neither selects nor shows
-  them. Where two edges lie on one another, as of panels that touch on the
-  table, a click takes one of them; a box takes both, and moving a panel
-  reaches the other.
-
-- A panel that has no cloth for a while (its creases cross, say) keeps its
-  drape waiting until the shape is put right, but the waiting drape is not saved
-  with the file, and after an undo or redo to a state where the panel has no
-  cloth it starts flat when mended. A wrap changed while the panel has no cloth
-  is not bent into the waiting drape.
-- A drag taken back with Escape (or a typed length, taken back) does not bring
-  back what could be redone before it began.
-- A typed value or a drag that would break a panel or parameter that works is
-  refused. In a panel that already has a problem, a change that mends one step
-  and breaks another is taken, if there are no more problems than before.
-- A mirror folds along the whole straight side its edge is part of, not along
-  one piece of it. The corners between the pieces go, and a seam or layer that
-  used one of them or one of the pieces shows a problem.
-- A point's distance from its corner is drawn on the table only while its card is open (a
-  double-click on the point); on a curved edge the arrow is drawn straight. A drag of a point
-  changes its Point layer's offset only while no later layer moves corners or depends on it: after
-  a Scale, a Set length, a cut, pleats or a mirror in place, and where another point was put later
-  on an edge this point ends and is not dragged with it, it adds an Adjust point, as a drag of any
-  other corner does; the
-  card's **Moved** does not show that Adjust point. A point, or a line's end, put beside another point on
-  one edge is measured from the corner on its other side, so that it stays where it is when the first is moved.
-  Put between two such points it is measured from the nearer one, and moves with it. A point cannot
-  be moved past another on its edge: the layer of the one behind then says that it is past the edge, until either
-  is moved back. A point in a file saved before is a share of its edge until its measure is changed.
-- A corner on the line a panel is mirrored across moves only along it, by a drag or by a typed
-  number, while the mirror is applied last. Any other corner of the panel does not cross the line,
-  which goes on past the mirrored edge both ways: a drag stops 0.1 cm before it, and a typed number
-  that would take the corner over it is refused. With "Applied last" off the corner belongs to the
-  whole panel and moves any way. The help line does not name the line while the corner is dragged.
-  Only a move of a corner is held: a length set on an edge may still turn the line or carry a corner
-  over it, a curve may bulge over it, and a shape may be drawn over it.
-- Delete on a corner works only for corners added with the Point tool; any
-  other corner is part of a shape, and the help line names the layer to
-  change or remove. Deleting a panel that an instance or a seam uses
-  is allowed: they show a problem until it is put right, and undo brings the
-  panel back. In 3D, Delete takes whole panels and Paste has no place on
-  the table, so the copies go beside the originals.
-- Several selected panels are selected, moved, turned, scaled evenly, copied,
-  pasted, duplicated and deleted together, but the docks, corners and lengths
-  work on one panel only: the shown one, or the single panel selected. They
-  cannot be stretched one way together (the help line says so). In the 3D
-  view a gizmo carries the shown panel only. The instance buttons and "Sew as
-  source" work on all the selected panels. A paste or Ctrl+D copies the seams
-  among the copied panels only: a seam to a panel left out is not copied. It does
-  not copy a panel's place and wrap in space. An instance is turned on the
-  table as its source is when it is made; it does not follow a later turn of
-  the source.
-- The move and rotate gizmos work along the axes of space (or of the table),
-  not the panel's own; only the scale gizmo follows the panel's own axes.
-  On draped cloth the 3D gizmo stands at one spot of the panel (its anchor's,
-  which on a ring or a cut panel may be near an edge), and the scale gizmo's
-  handles keep the directions the panel is arranged in, not the drape's. The scale gizmo's z handle does nothing; seen from the
-  front it points at the eye and is too short to show.
-- Why a layer has a problem is written under its panel on the table, not at the edge or corner it is
-  about: core says only which layer it is. Why a seam is broken or left open is said only in its card's
-  tooltip. A refusal is said by its edge, corner or line only when the gesture named one; a drag of a
-  panel, a seam or several corners is said by the pointer.
-- Lines inside a panel: they are straight or have one bulge (no S-shaped curve yet), and a line cannot be
-  sewn to yet. A line highest nearer one end is not trued
-  across pressed pleats, as an arc is. The point an end of a line leaves when it is dragged elsewhere stays
-  on its edge, since something else may use it: delete it if it is not wanted. A line must stay inside the
-  panel as it is where the line is drawn: one that leaves it is a problem of its layer. A mirrored panel (a mirror applied last) takes no line end inside it
-  yet; its corners and edges take lines. Mirror does not copy lines. A line made with
-  Line (an angle) stays where it was drawn when a corner moves. Files written before
-  this form of LineBetween are not read.
 - The Thigh-high stockings sample stays up on the avatar with a negative ease of 3 %; at 9 %, which a real stocking has, it slides down 4 cm and some edges stretch to more than double (cloth that is stretched to fit has no limit of its own yet: more complex material properties, 0.3). Its tilt is one for the whole leg, which leans forward above the knee.
 - The Thigh-high stockings sample has no foot. A foot can be drafted (the heel and the toe are corners cut off along curved lines, the instep and the sides are arcs: a test drafts it as two flat pieces, each the mirror of the other, sewn all round), but it cannot be put on: a foot is a tube that bends a right angle at the ankle, and a panel can only be bent round one vertical axis. Flat in the plane at each side of the leg, the pieces do not wrap round it and stretch several times over. It needs a way to place a panel round a bent limb (arrangement points as Marvelous Designer has them, or a panel placed along the limb's axis), or a leg and a foot as two tubes sewn at the ankle with a hole in the leg's panel for the other.
-- A line's length (the distance between its ends) works for a line whose two ends are corners of the outline; a distance between a point inside the panel and another, one measured along a curve, and one that places a point from a distance are not there yet.
-- Set length moves the two corners of an edge along the edge until it has
-  the length; the edges beside it slant. It keeps both ends moving evenly, or
-  the start or the end where it is (the anchors on the table, or the layer's
-  "Keeps" list; on a half panel the table keeps the corner on the mirror
-  itself). It works on straight edges and circular
-  arcs (an arc keeps its angle) and free curves (their handles move with their
-  corners); a free curve whose handles alone are longer than asked, a whole
-  circle and a full ring's closing slit cannot be given a length, and the
-  layer says so. Lines
-  drawn before it follow the corners they end on, as they do for a moved corner. The ends
-  of an edge whose length a formula sets cannot be dragged.
-  On a rectangle, a double-click on its top types the width, which the
-  bottom shares, until "Edge only" is chosen. Scaling a
-  panel that has a Set length adds a Scale layer instead of changing the
-  rectangle's numbers.
-- A Scale layer scales about the middle of the outline's box as it is at
-  that layer. On a symmetric panel it scales the drawn half, before the
-  mirror: the whole stays symmetric, and the gizmo moves the panel so that its
-  middle stays where it was on the table. An
-  arc stretched more one way than the other stays a circular arc between its
-  moved ends, and a whole circle can only be scaled evenly. A Scale set by a
-  formula is not dragged (the gizmo says so); type it in the Attribute
-  Editor.
-- A shape's card opens again only by a double-click inside the shape in the panel mode, and only on the
-  panel it was drawn as: an instance or a copy shows its numbers in its source's or its own layer. Numbers
-  cannot be typed during the drag, only once it ends, and a click with the Rectangle, Circle or Ring tool,
-  with no drag, makes nothing. A ring's drag sets only its outer radius: its inner edge is a quarter of the
-  way out, and it is always half a turn until the card changes it. The card stays where it opened: a shape
-  typed much bigger can grow under it.
-- Q, W, E and R replace the Rectangle tool's old key R; Rectangle is chosen
-  from the shelf.
-- Hiding or deactivating is not an undo step; a panel or seam deleted and
-  brought back by undo is shown and active.
-  A panel activated again where cloth has moved into it is pushed apart from it
-  at once, which can jolt.
-- A panel made by Split is empty while the cut it comes from is switched off.
-  Switched on again, its cloth starts anew where the panel is arranged; Undo
-  brings the old drape back.
-- A typed formula may hold at most 200 numbers, names, brackets and minus
-  signs. Put a part of a longer one in a parameter of its own.
-
-## Darts
-
-- A dart inside a panel divides the edge it is measured from at its foot: the edge has a corner
-  there, its length is written in two parts, and a new seam over it is sewn along both parts (the
-  Sew tool with several edges). A seam that was there before the dart stays one seam.
-- A dart inside a panel is measured from one edge, chosen when it is made (the one it stands
-  most upright on, or for one drawn by hand the one it is most nearly square to). It cannot be
-  measured from a line, from a corner or from two edges at once. It leans up to 80 degrees from
-  square to that edge. Ctrl squares it, or leans it 45 degrees, only while it is drawn: its tip
-  dragged afterwards turns it freely.
-- Only the four corners of a dart inside a panel are checked against the outline: one whose legs
-  reach over an armhole, a line or another dart is not refused.
-- A corner of the mirrored image of a dart cannot be dragged; drag the dart on the drawn half.
-- The corners of a dart are not moved one by one: a drag of one changes the dart's numbers (its
-  depth, width, tail, lean), so the dart stays symmetric about its middle line. A dart with one leg
-  longer, or with its widest place off the middle, cannot be made yet.
-- A dart deleted or switched off in the layers leaves the seam over its edge as the two seams the
-  dart divided it into, side by side on the whole edge; they are not made one seam again. A dart
-  switched off keeps the seam of its legs: it stays in the Seams list, grey, and sews nothing until
-  the dart is switched on. Where that seam was deleted by hand, the dart switched on gets it anew.
-- The numbers of a dragged dart are whole millimetres; Ctrl, which snaps a dragged corner to the
-  grid, does not make them rounder than that.
-- A number pulled sideways in a layer's field or on a card stops at the limits the field has of
-  itself (a Hold at 100 %, a fold at 180°). Past what depends on the rest of the pattern (a point farther along an edge than the edge is
-  long), past a limit it may not be (a length of 0) and, for a parameter, past what a layer using it
-  allows, the change is refused or the layer shows a problem.
-- A Cut or a Split through a dart inside a panel is refused: neither piece could keep its part of
-  the dart. Keep the line clear of the dart.
-- A dart into an edge is square to its edge: it cannot lean, because its two legs would not be the
-  same length, and a real one that leans has its edge trued for that. Only a dart inside a panel leans. Its tip
-  can be moved off by an Adjust point added in the layers by hand; the legs are then sewn at the same
-  share of each.
-- The dart is cut out of the pattern, a dart inside a panel as a hole. Its cloth is not kept folded inside the garment, as a sewn
-  dart's is, and there is no choice of which way it is pressed.
-- A dart's place is measured from the corner of its edge that was nearer when it was made. The card
-  does not change that, or type the place: drag the tip, or type "From the start" in the Attribute
-  Editor.
-- Only the tip is checked against the outline: a dart whose legs reach over another edge, or over
-  another dart, is not refused.
-- Concave legs can bow only as far as lets them meet at the tip without crossing; the card makes a
-  larger bow that much. A bow given by a formula that is too large is a problem of the layer.
-- A seam that a dart divided stays in two when the dart is switched off or removed. Undo takes the
-  dart back whole.
-- A dart added to a panel does not sew itself in the panel's instances: sew the legs there by hand.
-- In 3D a dart is drawn as a seam like any other.
-
-## Creases
-
-- Only creases of 160 degrees or more that run across the edge (within about 12 degrees of a right angle) are
-  counted as laying cloth over itself when a seam is sewn
-  ([decision 0073](decisions/0073-a-seam-over-creased-cloth-is-as-long-as-the-cloth-shows.md)). A fold of
-  90 degrees, one at a slant, or a crease that has opened past that where it meets the edge (a seam across the
-  middle of a skirt) is sewn at the edge's flat length, so the edge is pulled to a band as short as what shows.
-  A fold parallel to the seam (a collar over its stand, a cuff folded in half) is not affected.
-- Cloth pressed by creases stretches a little by itself, up to 6 % in a pleat pinned by its top, and up to
-  10 % at the edge of one sewn to a band.
-- A skirt of creases that stay shut the whole height is as narrow at the hem as at the waist: on the avatar a
-  72 cm tube does not hang on the hips whatever the hold, and ends between the thighs. A skirt needs creases
-  that open towards the hem (**Opens**).
-- Creases are made one at a time: the Crease tool makes one that does not open, and a school skirt of 24 knife
-  pleats is 48 lines and 48 creases, each with its Opens set on its card or in the Attribute Editor.
-- A crease opens evenly over its whole line: it cannot stay shut down to the hips and open below. A cut that
-  shortens the line fits the whole opening into what is left of it.
-- A skirt of opening creases on a band settles from the waist onto the hips on the avatar, as the skirt of the
-  Pleats layer does, and its hem is uneven by the closing seam.
-- Creases that cross each other, or a crease crossing a pleat's line, are not meshed: the panel shows "no mesh",
-  until they are put right.
-- A crease laid folded in 3D must run from one side of the panel to another and be straight. One that ends inside
-  or is curved is held by the cloth alone, and a crease put on cloth that is draped already turns it only as
-  far as the cloth lets it. A pleated panel (a Pleats layer) is not laid folded along its creases.
-- Folds pressed by creases come to rest when each fold is two particle distances wide or more. A narrower
-  fold can twitch: a knife pleat of 3 cm folds at 2 cm goes on moving at up to 12 cm/s. A smaller particle
-  distance on that panel lets it rest
-  ([decision 0101](decisions/0101-a-crease-alone-keeps-its-sides-apart.md)).
-- The cloth beyond a crease holds its shape as the cloth does: a long flap of soft cloth sags beyond a crease
-  turned 90 degrees, as the cloth does anywhere. Nothing stiffens it yet (an interlining).
-- Which way a crease folds is by the panel's front and back, and a click on the table folds towards the front;
-  the table cannot show the back, so a fold towards the back is told by its dash and dot.
-- The angle is a little short of the full turn at a fold of 180 degrees, so that two layers lie a layer
-  apart with the crease between them: the crease is round, about 3 mm of cloth.
-
-## Pleats
-
-- Pleats on a straight edge need the side across to be, where the Pleats layer comes, a straight edge
-  parallel to it: a panel is pleated before its hem is curved or cut, not after. Layers after the pleats
-  may shape the hem and the sides, and each pleat's lines then run on, square to the pleated edge, to the
-  first edge they meet. A layer after the pleats that moves the pleated edge itself, as a curve on it or
-  a length that moves one of its corners, is refused: put it above the Pleats layer. A cut leaves every
-  pleat to what is left, with the lines on its side, so that the pieces of a split fold as the whole did.
-- A hem shaped after pressed pleats is trued: the line drawn is the line the hem has with the pleats
-  folded, so on the flat pattern the face's hem is steeper than the line between its ends
-  ([decision 0065](decisions/0065-a-hem-shaped-after-pressed-pleats-is-trued.md)), and so is a line drawn
-  across them below the hip line ([decision 0066](decisions/0066-a-line-drawn-after-pressed-pleats-is-trued.md)).
-  Not trued: a hem made a free curve, a cut or a line that crosses a pleat above its hip line, and the
-  piece a cut removes, which keeps the drawn line and so does not fit the trued hem exactly. A trued
-  line's handle, in its middle, stays on the line as drawn: on the sample's skirt that is on its zigzag,
-  but across a few wide pleats it can be off it by as much as the zigzag rises across one pleat. A line is only a mark: a ribbon on it is not cloth of its own yet, and it gives the
-  pleats no stiffness. An edge is trued to the straight line or the
-  arc between its ends, so a hem that rises smoothly round the body, as the Pleated skirt sample's from
-  the wearer's left side to the right, is a straight slant on each half: up to 5 mm off a smooth wave,
-  with a slight point at each side seam.
-- After a split of a pleated panel the two cut edges are sewn back by hand with the Sew tool
-  ([decision 0067](decisions/0067-a-split-through-pleats-leaves-them-to-both-pieces.md)). A seam follows
-  a whole edge across a split. A point the Point or Line tool puts on a sewn edge leaves the seam whole
-  ([decision 0097](decisions/0097-a-point-leaves-a-seam-whole.md)); one that other means put (a sample written
-  in code) leaves it sewing only the part before the point. A seam that ends part way along an edge, past a
-  point on it, keeps that end as a share of the part after the point, so moving the point moves the seam's end
-  too. A seam is not broken in two at a point: to leave part of it open, its end is dragged, and a second part
-  is sewn by hand. The ends of two lines that meet across a seam are not held together. A pleat a split
-  goes through is stitched down and sewn through at a seam on the pleated edge only while a seam that is
-  on sews its two pieces to each other, and it lies as its neighbours do only if that seam folds the cloth
-  (its fold, 180°). A split that is not down the pleat's inner fold cuts one of its layers in two: that
-  layer is not sewn through at the seam on the pleated edge. The two pieces are laid one by one, not folded
-  into each other, so the cloth starts with some triangles through each other there. In cloth 5 mm thick
-  the hems of pleats twitch now and then, a few cm/s.
-- A seam's fold opens from the seam's upper end on the table to its lower end, never the other way, and
-  along a seam of several stretches on different panels by the count of its stitches. A seam cut in two by
-  a line's end opens over each piece anew. A seam with no fold at all still folds as the cloth pleases:
-  nothing keeps it from folding to a ridge (#74). A seam sewn start to start, whose two
-  fronts face opposite ways, folds towards the front of its first side; the table and the seam's card do
-  not say which side that is. The table marks a seam that folds; the 3D view does not, and the
-  arrangement does not lay panels folded at a seam.
-- Every pleat of a layer has the same depth and turns the same way, spread evenly along the whole
-  edge. Pleats on part of an edge, or of different depths, are separate panels sewn together.
-- In 3D a pleat is two creases folded right back, and the cloth folds along them as along any crease:
-  it keeps its folds, about 85 % of a full turn, and is otherwise free, so the pleats open where
-  something pulls them open. With a hip line the fold is also sewn to the line it is laid on, from the
-  pleated edge to the hip line. Box pleats can still pass through themselves near the pleated edge, and one
-  box can end up through the next along its whole length.
-- A skirt with stitched-down pleats comes to rest slowly: the Pleated skirt sample still moves up to
-  2 cm a second after 10 seconds. A few pairs of triangles still pass through each other on the sample:
-  with Triangles 8 in its fabric of 1 mm, none of them between its red piece and the rest; with Particles
-  1, and from 4 to 37 in fabrics from 0.3 to 5 mm, where the pleat its split goes through can end on the
-  wrong side of the rest (seen at 0.3, 0.5 and 0.8 mm). The skirt shows a ridge across it at the hip line,
-  where the stitches end. Box pleats stitched down still pass through themselves (see above).
-- A seam on a pleated edge is sewn through each pleat only at that edge
-  ([decision 0078](decisions/0078-a-seam-on-a-pleated-edge-is-sewn-through-the-pleats.md)). Beside the
-  stitches the layers are kept in their order, the cloth that shows in front, two triangles from each
-  stitch; further from it they are kept apart as all cloth is, by more than the fabric is thick, so a
-  pleat is a little thicker there than at the seam. Keeping that order costs time: a step of the Pleated
-  skirt sample takes 19 ms where it took 11. A fold that is stitched down is held two layers in front of
-  the cloth it lies on, but no more than 2 mm: in a thicker fabric it lies nearer than its layers are thick. A pleat near the side of its panel is sewn through only as far as the panel goes, not
-  under the next panel. The last few millimetres of a pleat's layers can be left unsewn, where they
-  end too near another particle of the edge for one of their own. A corner of a panel that lies inside a
-  pleat is held two thicknesses under the cloth that shows, so a side seam that ends there is that far open
-  at the band. In cloth 5 mm thick with a hip line near the band, a few of these stitches can stay open.
-- The stitches that hold a pleat down are not seams: the table draws them, but they are not listed, the
-  3D view does not draw them, and one that stays open is not marked. They start at the pleated edge and every pleat of a layer is stitched as far:
-  stitches that start lower, or differ from pleat to pleat, need the stitch tool, which is to come.
-- Pleats in a file saved before Stitched down was a number are opened stitched down to their hip line,
-  as they draped then.
-- An exported file has one normal for each particle: on a crease it faces out of the fold, so another
-  program shades the cloth round the fold across the uneven triangles beside it, which can show as teeth
-  along a pressed fold, where the 3D view draws it round with points of its own.
-- A round fold (Hold less than 100 %, in thick cloth) is as smooth as the mesh is fine: a loop with a radius of
-  0.8 cm is bumpy with particles 1 cm apart, and wants 0.7 cm or less, which makes the cloth slower. Hold
-  sets how round a fold is and how firmly it is kept together; the radius has no number of its own. In
-  thin cloth, or with particles far apart, a fold held less is sharp as one held all the way: its radius
-  is under half the distance the layers keep. At an end on a sewn edge a fold is sharp, also where nothing
-  is sewn across it there.
-- The round nose of a fold pressed sharp is only drawn, in the 3D view: the simulation turns the cloth along one line of
-  particles, and Export OBJ writes it so, which another program shows as a sharp edge. A closed seam has no
-  nose, only the light turns round it. Where particles lie close beside a fold, its nose can be a little
-  uneven.
-- A pleated panel's particles are as far apart as any other panel's. A pleat shallower than that has
-  no particle between its folds and folds badly: give the panel a smaller particle distance.
-- A pleated panel is arranged with its pleats folded all the way: as wide as its pleated edge from top
-  to bottom with no hip line, as wide as its hips with one, until its stitches draw the top in. Wrapped all the way round a body that is wider than that, as a 72 cm skirt round
-  the hips, it starts inside the body and the cloth can be thrown about. Wrap it less, so that it stands
-  clear, and let its seam draw it shut.
-- Pleats fan out only on an arc that curves into its panel and has, across the panel, an arc about the
-  same centre, as the inner edge of a ring has its hem
-  ([decision 0093](decisions/0093-pleats-on-an-arc-fan-out.md)). Not on the hem of a ring, not on a free
-  curve, and not on a straight top of a panel that is wider at the hem: such a skirt is drawn as a ring.
-  Where the hem was cut or curved before the Pleats layer, the layer is refused and says why.
-- Pleats that fan out have no hip line: the ring's sweep sets how wide the skirt is at the hips.
-- A ring with its pleats goes at most 359 degrees round, so a full circle cannot be pleated: make it of
-  two halves, as the Flared pleated skirt sample is.
-- A hem or a line shaped after pleats that fan out is not trued: worn, the hem of a ring cut on a slant
-  after its pleats is not the line drawn.
-- A very full fan (the Flared pleated skirt sample with `flare` at 120 degrees) stands out stiffly while
-  its folds are pressed flat all the way, and its layers cross here and there; so they do with pleats
-  deeper than about 3 cm. Opens on the Pleats layer lets the folds open towards the hem.
-- How a pleat's folds are pressed (Angle, Hold, Opens on the Pleats layer, or a Crease on one fold,
-  [decision 0094](decisions/0094-a-pleats-folds-are-lines-a-crease-can-take.md)):
-  - The seam on the pleated edge sews the pleats folded flat whatever the Angle is. An Angle much under
-    180 pulls against it: on the Flared pleated skirt sample 150 degrees is fine, at 120 the waist is
-    stretched (54 %) and layers cross, at 90 a seam stays a little open. Use Opens for folds that are
-    pressed at the waist and soft below: 60 degrees hangs clean, 120 with a few crossings, 180 restless.
-  - A Hold under 1 lets the layers of a pleat pass through each other: about 400 crossings on that
-    sample at 0.5 and under, against none at 1.
-  - A Crease on a fold cannot turn it the other way, and has no card on the table: its numbers are typed
-    in the Attribute Editor. The first click only makes the layer, with the numbers the fold had.
-  - A fold is named by its pleat's number from the edge's start. With fewer pleats a Crease on a pleat
-    that is gone shows a problem and does nothing; pleats are not renumbered to keep it.
-  - The line a fold is laid on has no name, and stitches are one number for all pleats of a layer.
-  - Pleats always start folded shut in 3D and open in the first moments, also ones not pressed at all.
-- A fanned skirt narrower at the hips than the body is not pushed out before it is sewn: the Flared
-  pleated skirt sample with `flare` under about 40 degrees starts inside the hips, one side seam stays
-  a little open and layers cross. Give it more flare.
-- A fanned panel is laid as a cone round the body only when it is wrapped further than its folded cloth
-  goes round; wrapped less it is laid flat and folded, and between the two the shapes are mixed, so a
-  small change of Wrap near that point changes how the panel starts.
-- The Flared pleated skirt sample slides from the waist onto the hips as the Pleated skirt sample does,
-  and its waist is stretched there.
-- From the pleated edge to the hip line the pleats widen in a straight line. A body that bulges out
-  over that line, as a belly and hips do between the waist and their widest, pushes the skirt up into
-  ridges: put the hip line higher, or make the width there larger.
-- At least 1 cm of cloth shows between two folds, at the pleated edge and at the hip line, and a pleat
-  is at least 0.5 cm deep, box pleats included: their boxes cannot touch. An inverted box pleat is at most a
-  quarter of the room each pleat has deep: deeper, the folds of two neighbours would lie on each other under
-  the cloth in front, and that does not drape. Folds closer than that need
-  particles a few millimetres apart all over the panel, and draping that took minutes.
-- A pleated panel is placed by the middle of its width at each height; its anchor sets only the height.
-
-## Placing panels
-
-- Only a mirrored instance made by the button (or "Add beside") is placed in
-  space from its source, and only once. A plain instance, a copy, a panel made
-  an instance by adding the layer and a mirrored instance of a panel on the
-  body's middle (its anchor less than a quarter of its width to a side) stand
-  where the table has them.
-- A panel grows away from its sewn edges that kept their length. If every
-  sewn edge changed (only side seams, and the panel got longer) it grows about
-  the middle of those edges; a turn of the outline itself is not followed.
-- A wear order (Worn > Order) only puts cloth in order where it starts. While
-  it drapes, cloth is kept from cloth the same way whatever its order, so a
-  jacket pulled hard against a shirt can still go through it, and the shirt
-  is not kept inside the jacket.
-- A panel worn over other cloth starts with each particle moved out as far
-  as it needs, along the way the cloth under it faces, and the moves smoothed
-  over the panel: so the panel is bent a little at the start (a front moved
-  12 cm out of a shirt is no longer flat beside its sleeve's seam). Panels
-  sewn together are smoothed each on its own, so a seam between two outer
-  panels can start a little open. Cloth more than 15 cm under the other is
-  taken as cloth on the other side of the body and left where it is, and no
-  particle is moved further than 15 cm and two layer gaps.
-- Which side of the cloth underneath is "out" is guessed: the side that
-  faces away from the upright line through x = 0, z = 0 (the middle of a body
-  made on the program's axes), or up for cloth lying level. On an avatar that
-  stands elsewhere, or for cloth on a raised arm, the guess can be wrong.
-- A wrapped panel worn over other cloth is moved out all round, and so is
-  wider round at the start than its outline. Its seams pull it back in, and
-  while they do it can go through the cloth it was moved outside. Arrange
-  outer cloth near where it is worn.
-- An instance takes its source's wear order when it is made; a later change of
-  the source's is not followed. Select both to change them together.
-- A new panel stands where the table has it only within ±100 cm across and
-  0-200 cm up around the body; further out it wraps round, a step further
-  forward each time, and may then stand in front of another panel.
-
-## Avatar
-
-- The avatar must be one closed surface.
-- How an avatar's file was read (unit, scale, axes) is chosen when it is
-  loaded: to change it, load the file again. The guess of which way the body
-  faces is only a convention.
-- A very detailed avatar is heavy. With models of 1.5 to 2 million triangles
-  the dialog opens after 0.3 to 0.8 s (longer the first time a file is read
-  from disk), each change in it takes 0.1 to 0.2 s, the cloth can collide with
-  the body 1 to 2 s after OK, and the pattern's file is 80 to 155 MB and takes
-  a second or two to save or open. A model reduced to some tens of thousands
-  of triangles avoids all of it.
-- The body is always an avatar read from an OBJ file. A pattern keeps its
-  points and triangles, not its materials or textures, and does not follow
-  later changes of the OBJ file: load it again. The samples read the avatar
-  beside the program; without it a sample opens on the body that is shown,
-  and with no body the cloth falls to the floor. Working out how to collide
-  with another avatar takes about a tenth of a second for one like the shipped
-  one and a second or two for millions of triangles, after loading it and after
-  undo; it uses all of the processor's cores but one.
-  The avatar that comes with the program was generated by AI, and its mesh
-  is uneven.
-- After an avatar could not be made ready for the cloth (out of memory), the
-  cloth waits until another avatar is put on or the program is started again.
-
-## Measuring
-
-- A measurement is the way round, or along the skin: no straight distance
-  between two spots.
-- A tape along the skin takes the shortest way over the surface, wherever it
-  joins: between the thighs or under an arm it can cross from one limb to the
-  other if the mesh is joined there. Click a spot on the way to keep it on one.
-- A tape along the skin is as short as it can be inside the strip of triangles it
-  first runs through, which is within a small part of a per cent on a fine
-  mesh, and a little more on a coarse one.
-- A measurement that is to be placed again on a new body is used in formulas
-  with the length it had, until it is placed.
-- The lengths and the dots on the body are drawn in front of everything, so
-  where cloth lies over a tape the number and the dots still show over the
-  cloth, as strong as elsewhere (the line itself is faint there). They are left out only where the
-  body itself faces away. It reads in centimetres, to a
-  millimetre.
-- The tapes and their lengths are drawn in the 3D view only; the 2D table has
-  no body to lay them on.
-- A level tape near the armpits goes round the arms too, where they join the
-  body.
-- A tape laid across takes the shortest way round through the spot: on the
-  trunk it may run aslant. Click level there.
-- Which spot a measurement is on cannot be changed except by Place, which only
-  a measurement that has none offers; else remove it and measure again.
-- On an avatar of 2 million triangles a tape along the skin takes about a
-  second; a tape across takes about half a second
-  to lay, and as long again for each measurement the first time they are drawn
-  after the file is opened.
-
-- A length is named one edge at a time (Measure with one edge selected); a line inside a panel is not
-  named this way, though one whose length is typed as a parameter's name is typed as that parameter. The
-  name is asked for in a bar on the table, `length1` and on if it is kept. An edge whose
-  length was typed as a parameter's name by hand (a rectangle's width `= width`) is named already, on both
-  sides that share it; to name one side alone, give it "Edge only" first.
-- A length that is a parameter's name is changed only as that parameter: on the table it cannot be given a
-  plain number again (do it in its layer, in the Attribute Editor). The corners at its ends are not dragged.
-- One panel cannot yet follow another panel's edges (a collar as long as the neckline, a sleeve's cap as long
-  as the armholes); that comes with the band along an edge.
-- The lengths of every edge are drawn for all panels at rest; with very many edges they may crowd, and one
-  that would lie over another label is left out. They are left out while a drag moves something. A line's
-  length is shown for the chosen panel only. Painting them makes the table about half a millisecond slower
-  on the T-shirt (benchmark "phase (T-shirt): the table paints itself"); View > Lengths on the table turns them off.
-
-## 3D view
-
-- F in 3D frames the selected panels and seams. Edges and lines selected on the
-  table are not shown in 3D, so with only those selected it frames everything.
-- The see-through body shows cloth inside or behind it, not the body inside
-  the cloth: draped cloth hides what it covers. Only the body's nearest side
-  shows (not the torso behind an arm). A deactivated panel and the body are
-  tinted as if the body were in front, whichever is. Like hiding the body, it
-  is saved in the file and is not an undo step.
-- While a corner is dragged, the 3D view shows the mesh a frame or a few
-  behind the outline (more with fine particles).
-- A panel far too large for its particle distance (a mistyped width) has no
-  cloth: it is not shown in 3D, and the table says why only with Cloth mesh
-  switched on.
-- The 3D view draws without smoothing of edges (no multisampling) and one
-  picture at a time (the processor waits for each before the next). The tests
-  draw into a window only on Windows with a graphics card, and into one that is
-  never shown: what appears on a screen is checked by hand.
-
-## Files and recovery
-
-- The saved cloth is the one drape that is shown. The drapes kept for undo are
-  not saved, nor is the undo history; an opened cloth is at rest. If a later
-  version meshes a panel differently, its cloth is carried over, as after a
-  change of the pattern, and may move a little.
-- Because the cloth is part of the file, a running simulation always shows
-  "*", also when it has come to rest.
-- Running out of memory is not told everywhere. While an OBJ file is exported,
-  while the cloth of an opened file is hung on its panels, and while the cloth
-  or the views follow a change, the program still writes the recovery copy and
-  closes.
-- A crash can still lose the change that is being made or copied, and the
-  motion of cloth that was playing or being pulled. With a very detailed avatar
-  the first copy after it is put on, and after each save, takes a second or two.
-- A recovery copy is offered when the program starts, one at a time.
-- A crash that is not an error the program raises (memory used wrongly, a
-  fault in a driver, a power cut) still ends it without a word: there is the
-  recovery copy of the last change, and a crash report.
-- Not every crash leaves a dump in its report: none for a program ended from
-  outside (Task Manager, a power cut), nor where Windows ends it at once, as for
-  some kinds of damaged memory, nor if a driver takes over the catching of
-  crashes.
-- A program ended from outside gets a crash report all the same. One that stops
-  while it starts, before its recovery folder is there, gets none.
-- A file saved by 0.1 that was cut short between two lines (a copy or a
-  download that broke off) opens with what is left in it, without a word, unless
-  the cut is inside the avatar or the draped cloth.
-
-## Export
-
-- The exported OBJ is the cloth alone, without thickness or seam allowance,
-  and with no materials file (`.mtl`). Panels are not welded: the two sides of
-  a seam are separate points, which lie together only where the seam closed. A
-  panel that shows its back on the outside in the 3D view is inside out in the
-  file too. Panels that overlap on the table overlap in the UVs. All panels
-  shown are written; a selection cannot be exported on its own.

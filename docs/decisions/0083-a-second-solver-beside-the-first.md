@@ -64,4 +64,4 @@ The present one stays until the new one is better; then it goes.
   `clothSolver`, `AttributeEditor::SimulationNow::solver`, `solverList` and `solverChosen`,
   `MainWindow::setClothSolver`.
 - The cloth probe takes `--triangles`, so that a change to either solver is measured on both.
-- What `Triangles` cannot do yet is in [known-limits](../known-limits.md#cloth).
+- What `Triangles` cannot do yet is in [known-limits](../known-limits.md#sol-cloth-solver).

@@ -31,7 +31,10 @@ of what you built), keep the change small and note it for later:
    `python scratch/make_issues.py --status`.
 5. A pull request that finishes an issue says `Closes #N`; one that only
    moves it forward says `Refs #N` and what is still open on it.
-6. A limit users must know is also written in
+6. A new issue gets the code of its module as a label, and a line in the list of
+   that module's meta issue ([modules](modules.md)). An issue for a new feature
+   says who would use it and when.
+7. A limit users must know is also written in
    [`known-limits.md`](known-limits.md)
    or `ROADMAP.md`; the issue is for the work to remove it.
 7. A cleanup that is small, inside the code you already changed and covered
@@ -42,14 +45,14 @@ of what you built), keep the change small and note it for later:
 Every pull request is opened with labels and a milestone, and its description
 follows `.github/pull_request_template.md`:
 
-    gh pr create --milestone 0.1 --label Enhancement --label Render --label Qt ...
+    gh pr create --milestone 0.3 --label Enhancement --label SEAM --label V3D ...
 
-- **Labels** are the repo's own (`gh label list`); never make a new one. Start
-  from the labels of the issues it closes, then make them true of the change:
-  its kind (`Bug`, `Enhancement`, `Documentation`), `Performance` or `UI/UX`
-  where they apply, and each part it changes (`Core`, `Sim`, `Session`,
-  `Render`, `Qt`). `Tests` is for work about the tests themselves, not for the
-  tests every change brings.
+- **Labels** are the repo's own (`gh label list`). Start from the labels of
+  the issues it closes, then make them true of the change: its kind (`Bug`,
+  `Enhancement`, `Documentation`), `Performance` where it applies, and the code
+  of each module it changes (`SEAM`, `SOL`; [modules](modules.md)). The library
+  labels (`Core`, `Sim`, `Session`, `Render`, `Qt`), `Tests` and `UI/UX` are for
+  old issues only. A new label is made only with a new module.
 - **Milestone** is that of the issues it closes or moves forward (`0.2`,
   `0.3`, `0.x`); with no issue, the one `ROADMAP.md` puts the work in. If that
   is not clear, ask.
@@ -70,3 +73,8 @@ go on the `pictures` branch, one folder per pull request (`432/before-....png`,
 `432/after-....png`), not on the pull request's own branch, and the body shows
 them with links like
 `https://github.com/sstarosz/Twintailor/blob/pictures/432/after-dart-inside.png?raw=true`.
+
+A new feature also has its picture in `CHANGELOG.md`, beside the line that tells
+of it, with the same kind of link: the changelog's section becomes the text of
+the GitHub release, where a path inside the repository does not work. A short GIF
+is better where the feature is a movement; nothing makes one by itself yet.

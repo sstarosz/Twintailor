@@ -46,4 +46,4 @@ panels, so the order has to be said of panels.
   nothing more is computed.
 - With orders set, each change of the pattern searches the cloth under each outer panel: a grid of
   5 cm cells, every particle of the outer panels against the cloth within 15 cm.
-- The limits are in [known limits](../known-limits.md#placing-panels).
+- The limits are in [known limits](../known-limits.md#plc-placing-on-the-body).
