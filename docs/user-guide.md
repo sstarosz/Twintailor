@@ -754,7 +754,7 @@ length. With no edge selected, Measure is the tape for the body (above).
   is, so the two can be compared on the same garment. It is the program's, not
   the file's: it is not saved, is no undo step, and a program started anew uses
   Triangles. What it cannot do yet is in the
-  [known limits](known-limits.md#cloth).
+  [known limits](known-limits.md#sol-cloth-solver).
 - The cloth's particles are spread evenly over each panel, not in rows across
   it: the triangles between them are all about as large, and none of them lies
   the way the panel is cut, so a fold falls where the cloth folds and not along

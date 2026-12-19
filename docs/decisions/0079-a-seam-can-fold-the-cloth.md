@@ -35,4 +35,4 @@ The owner: the fold should be the seam's, an angle among the seam's settings.
 - One angle for the whole seam, held firmly: no hold and no opening along the seam, as a Crease has.
 - The arrangement does not lay panels folded at a seam; the sample's pieces are placed where they lie folded.
 - A pleat a split goes through is still not stitched down across the two panels, nor sewn through at the band.
-- See [known-limits](../known-limits.md#pleats).
+- See [known-limits](../known-limits.md#seam-seams).

@@ -62,6 +62,8 @@ These are goals. Where the program falls short of them is in
 
 ## Look before you add
 
+- Before building a feature, write down who would use it and when. Without a use
+  case it is not built.
 - Before writing a helper, search for one that exists.
 - Before adding a gesture, an operation, a verb, a setter or a public type,
   say which existing one cannot carry it. A field on an existing struct is
@@ -86,7 +88,8 @@ These are goals. Where the program falls short of them is in
   name the issue it guards.
 - A comment that states behaviour uses the same words as the test that checks
   it, so that searching one finds the other.
-- Messages to the user are whole sentences that say what to do next.
+- Messages to the user are one short sentence that says what to do next; more
+  goes in the tooltip.
 - No macros (the tests' `EXPECT`, `EXPECT_NEAR`, `EXPECT_THROWS` are the only
   ones), no global state (the cloth solver may break this and the other rules
   of style where that makes it faster,
@@ -172,6 +175,8 @@ These are goals. Where the program falls short of them is in
 
 ## How-tos
 
+- [Modules](docs/modules.md): the codes used for labels, meta issues and known
+  limits.
 - [Adding an operation](docs/adding-an-operation.md): every place it must
   appear.
 - [Pull requests and follow-ups](docs/pull-requests-and-follow-ups.md):
