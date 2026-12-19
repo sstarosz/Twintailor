@@ -10723,7 +10723,7 @@ TEST_CASE("a fabric's colour changes on the table and in 3D while it is moved in
     EXPECT((w.doc().get(FabricId{}).front == before && inSpace().green < 0.9F), "and one undo takes it back");
 }
 
-TEST_CASE("a white cloth is white on the table, and the lines drawn on it are dark enough to be seen", "[qt]")
+TEST_CASE("a white cloth is white on the table, a line drawn on it is dark enough to be seen, and a crease has its own colour", "[qt]")
 {
     Window w;
     Document doc;
@@ -10749,7 +10749,10 @@ TEST_CASE("a white cloth is white on the table, and the lines drawn on it are da
         return least;
     };
     EXPECT(darkest({0.0, 0.0}, {40.0, 40.0}) < 160, "a plain line is seen");
-    EXPECT(darkest({0.0, 40.0}, {40.0, 0.0}) < 160, "and a crease");
+    bool crease = false;
+    for (double t = 0.1; t < 0.2; t += 0.002)
+        for (int dx = -2; dx <= 2; ++dx) crease |= at(table->toScreen({40.0 * t, 40.0 - 40.0 * t}) + QPointF(dx, 0.0)) == theme::crease;
+    EXPECT(crease, "a crease is the colour it is on any cloth");
 }
 
 TEST_CASE("the table draws a pleat's two folds: the one that shows, and the inner fold in the middle of the cloth the pleat hides, which is darkest where it goes back", "[qt]")

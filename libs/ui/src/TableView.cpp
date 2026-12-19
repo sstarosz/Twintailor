@@ -3080,7 +3080,7 @@ void TableView::paintEvent(QPaintEvent*) {
             // for one towards the back, its angle by it with its sign, three quarters of the way up. Off the line's
             // ends and its middle, where the edges and the line have their lengths. One that opens has its angle by the end where it turns as its
             // card says, and by the other end the sum, "180° − 20° = 160°", so that the angle there is read.
-            p.setPen(QPen(readableOn(cloth, theme::crease), 1.8, internal.fold->angle > 0.0 ? Qt::DashLine : Qt::DashDotLine));
+            p.setPen(QPen(theme::crease, 1.8, internal.fold->angle > 0.0 ? Qt::DashLine : Qt::DashDotLine));
             p.drawPolyline(shape);
             if (shape.size() < 2) continue;
             const auto words = [&](double share, const std::string& text) { angles.emplace_back(placeAlong(shape, share).at, QString::fromStdString(text)); };
@@ -3396,9 +3396,8 @@ void TableView::paintPleats(QPainter& p, const Pattern& pattern, const QPolygonF
         // its angle by the pleated edge too.
         const bool room = QLineF(toScreen(lines.fold[2]), toScreen(lines.inner[2])).length() > QFontMetricsF(p.font()).horizontalAdvance(QString::fromStdString(formatValue(180.0, Unit::Angle))) + 10.0;
         const auto fold = [&](std::size_t which, const std::array<Vec2, 3>& line, Qt::PenStyle style) {
-            p.setPen(QPen(readableOn(which == 0 ? cloth : hidden, theme::crease), pleat.creased[which] ? 3.0 : 1.8, style));
+            p.setPen(QPen(theme::crease, pleat.creased[which] ? 3.0 : 1.8, style));
             through(line);
-            p.setPen(theme::crease);
             if (!room && !pleat.creased[which]) return;
             // Its angle with its sign; one that opens has its angle by the pleated edge and further down the sum,
             // "180° − 20° = 160°", with what it comes to where the fold ends.

@@ -19,7 +19,8 @@ shirt over thicker trousers, could not be made.
   added is copied into the pattern. Groups of them come when there are more.
 - A panel has its fabric's colour in 3D and on the table. What a panel is, chosen or an instance, is
   said on the table by its outline alone. The colour is the true one, also a pale one: a line that
-  could not be seen on it is drawn darker, and words stand on a dark plate.
+  could not be seen on it is drawn darker, and words stand on a dark plate. A crease keeps its own
+  colour on every cloth.
 - A colour shows on the cloth while it is being picked.
 
 ## Why

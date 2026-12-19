@@ -775,8 +775,8 @@ length. With no edge selected, Measure is the tape for the body (above).
     to pick another: the cloth changes in 3D and on the table while you move
     through the colours. OK keeps the new one, one undo step; Cancel brings the
     old one back. The arrow beside **Back** makes it the darker shade again.
-    Panels have the front's colour in 3D and on the table, where lines are drawn
-    darker on a pale cloth. A selected panel is amber in 3D, and shows its own
+    Panels have the front's colour in 3D and on the table, where thin lines are
+    drawn darker on a pale cloth, and creases keep their colour. A selected panel is amber in 3D, and shows its own
     colour again when nothing is selected.
   - The Pleated skirt sample (File > Samples) has two: navy, and red for one
     pleat.
