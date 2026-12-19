@@ -12,7 +12,7 @@
 //
 // The method is XPBD with small steps: every step is cut into short
 // sub-steps, and in each the particles move freely and are then corrected so
-// that edges keep their length, the cloth resists bending, stitches close and
+// that triangles keep their shape as far as their fabric does not stretch, the cloth resists bending, stitches close and
 // nothing is inside the body. It is stable for any setting, and the same
 // input always gives the same motion.
 //
@@ -56,6 +56,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <optional>
+#include <span>
 #include <string_view>
 #include <vector>
 
@@ -76,7 +77,7 @@ enum class Solver : char {
 
 // How the cloth behaves beyond what the document says of each panel's fabric (Fabric, PanelMesh).
 struct Behaviour {
-    double stretch = 1e-7;     // how easily it stretches: 0 not at all, larger is stretchier
+    double stretch = 1e-7;     // how easily cloth stretches that is being sewn, or whose fabric does not: 0 not at all
     double bend = 5e-3;        // how easily a new document's fabric folds: smaller is stiffer, like card; a stiffer fabric folds less easily
     double fromBody = 0.3_cm;  // how far its particles stay from the body and the floor; half the cloth's thickness if that is more
     double airDrag = 1.5;      // how quickly motion dies away, per second
@@ -239,6 +240,21 @@ private:
         double rest = 0.0;
         double shareA = 0.0, shareB = 0.0;  // how much of a correction each end takes; set at the start of every step
     };
+    // Four triangles with no particle in common, worked out at once, kept as they were cut as far as their
+    // fabric does not stretch: 1 cm along the warp and 1 cm along the weft stay that long and square to each
+    // other. Where 1 cm of warp now leads is the sides from the first corner to the second and to the third,
+    // each times its `warp`, and so for the weft. What gives is one over how hard a triangle is to stretch; the
+    // shares, and the two sums for the bias, are set at the start of every step.
+    struct Weave {
+        static constexpr std::size_t lanes = 4;
+        using Four = std::array<float, lanes>;
+        std::array<std::array<uint32_t, lanes>, 3> particles{};
+        std::size_t used = 0;  // the last may hold fewer than four; the rest repeat its first and are not written
+        std::array<Four, 2> warp{}, weft{};
+        Four warpGives{}, weftGives{}, biasGives{};
+        std::array<Four, 3> warpShare{}, weftShare{}, light{};
+        Four square{}, sheared{};
+    };
     // The two triangles beside a side of the cloth that is no crease, brought back into one plane as they
     // were cut, as hard to bend as the fabric is: the side's two particles and the two far corners. The sum
     // of their places, each by its `curve`, is nothing while they lie flat, however stretched or turned, and
@@ -345,7 +361,9 @@ private:
     static constexpr double stiffnessOf(double microNewtonMetres) { return microNewtonMetres * 10.0; }
     void liftPlacedPanels(double floor);  // those put under the floor since the last step
     void share(std::vector<Link>& links, double stepSquared, bool bending) const;
-    void solve(const std::vector<Link>& links);
+    void share(std::vector<Weave>& weaves, double stepSquared) const;
+    void solve(std::span<const Weave> weaves);
+    void solve(std::span<const Link> links);
     void share(std::vector<Bend>& bends, double stepSquared) const;
     void solve(const std::vector<Bend>& bends);  // brings each pair of triangles nearer to one plane
     void solve(const std::vector<Hinge>& hinges);  // turns each crease's two sides towards its angle
@@ -419,6 +437,16 @@ private:
 
     // What holds the particles together.
     std::vector<Link> edges_, folds_;
+    std::vector<Weave> weaves_;  // every triangle of cloth that stretches, four at a time
+    // Of each panel, where its edges_ and weaves_ end. Its triangles are kept as they were cut by the one or the
+    // other: cloth that is being sewn, or that does not stretch, keeps their sides as long as they were cut. The
+    // threads pull far harder than anything does on cloth that is worn, and would distort it.
+    struct Kept {
+        std::size_t edges = 0, weaves = 0;
+        bool stretches = false;
+    };
+    std::vector<Kept> kept_;
+    void keepShape();
     std::vector<Bend> bends_;    // the same sides as folds_
     std::vector<Hinge> hinges_;  // creases: where the cloth is pressed, which folds_ and bends_ leave out
     // Across a seam whose fold has faded out, between two neighbouring stitches: the far corners of the

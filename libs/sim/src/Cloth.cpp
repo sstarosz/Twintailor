@@ -15,6 +15,8 @@
 #include <utility>
 #include <vector>
 
+#include <emmintrin.h>
+
 #include "Arranging.h"
 #include "Spread.h"
 #include "Touching.h"
@@ -30,6 +32,9 @@ constexpr double stepSeconds = 1.0 / 60.0;  // how far Cloth::step moves time on
 // takes more, in proportion (Cloth::substeps), up to the most.
 constexpr int subSteps = 30;
 constexpr int mostSubSteps = 960;
+// g/s2 for each % a fabric stretches (Fabric::stretchWarp): the pull it is measured with, over the part longer it
+// gets. On the bias the threads only turn, and cloth is four times as easy to shear as to stretch so.
+constexpr double stretchPull = 98.07 * 1000.0 * 100.0, biasPull = 98.07 * 1000.0 * 5.0 / 4.0;
 constexpr double closedWithin = 0.2;        // cm: a stitch this short is closed
 
 // How far from a crease's line, in particle distances, particles on its two sides are left to the crease: it alone
@@ -220,6 +225,7 @@ private:
 Cloth::Cloth(const ClothMesh& mesh, const Placement& start, Behaviour behaviour) : behaviour_(behaviour) {
     firstOf_.assign(mesh.panels.size(), none);
     creasesOf_.resize(mesh.panels.size());
+    kept_.resize(mesh.panels.size());
     positions_.resize(mesh.panels.size());
     for (const PanelMesh& panel : mesh.panels) stiffness_.push_back(stiffnessOf(panel.stiffness));
     // Each side of a triangle that no other shares, by its two particles: from, to and the triangle's far corner.
@@ -265,6 +271,10 @@ Cloth::Cloth(const ClothMesh& mesh, const Placement& start, Behaviour behaviour)
         // triangles also resists bending, unless it is a crease: their far
         // corners are kept apart, and they are kept in one plane.
         const auto link = [&](std::vector<Link>& links, uint32_t a, uint32_t b) { links.push_back({first + a, first + b, length(panel.points[b] - panel.points[a])}); };
+        const bool stretches = std::max({panel.stretchWarp, panel.stretchWeft, panel.stretchBias}) > 0.0;
+        const std::ptrdiff_t firstWeave = std::ssize(weaves_);
+        const double grain = panel.grain * std::numbers::pi / 180.0;
+        const Vec2 warp{-std::sin(grain), std::cos(grain)}, weft{std::cos(grain), std::sin(grain)};
         std::map<std::pair<uint32_t, uint32_t>, uint32_t> farCorner;
         // A crease's side, by its two particles: its angle and hold; and the triangle first seen along it.
         std::map<std::pair<uint32_t, uint32_t>, const sim::Hinge*> creased;
@@ -274,6 +284,26 @@ Cloth::Cloth(const ClothMesh& mesh, const Placement& start, Behaviour behaviour)
             const Vec2 a = panel.points[t[0]], b = panel.points[t[1]], c = panel.points[t[2]];
             const double area = std::abs(cross(b - a, c - a)) / 2.0;
             faces_.push_back({first + t[0], first + t[1], first + t[2]});
+            if (const double twice = cross(b - a, c - a); stretches && std::abs(twice) > 1e-9) {
+                // With the four begun last that has room and none of its particles.
+                const std::array<uint32_t, 3>& who = faces_.back();
+                const auto takes = [&](const Weave& weave) {
+                    return weave.used < Weave::lanes && std::ranges::none_of(weave.particles, [&](const auto& corner) {
+                        return std::ranges::any_of(corner.begin(), corner.begin() + static_cast<std::ptrdiff_t>(weave.used), [&](uint32_t particle) { return std::ranges::contains(who, particle); });
+                    });
+                };
+                const auto recent = weaves_.end() - std::min<std::ptrdiff_t>(std::ssize(weaves_) - firstWeave, 32);
+                auto weave = std::find_if(recent, weaves_.end(), takes);
+                if (weave == weaves_.end()) weave = weaves_.emplace(weaves_.end());
+                for (std::size_t lane = weave->used++; lane < Weave::lanes; ++lane) {
+                    for (std::size_t k = 0; k < 3; ++k) weave->particles[k][lane] = who[k];
+                    weave->warp[0][lane] = static_cast<float>(cross(a - c, warp) / twice), weave->warp[1][lane] = static_cast<float>(cross(b - a, warp) / twice);
+                    weave->weft[0][lane] = static_cast<float>(cross(a - c, weft) / twice), weave->weft[1][lane] = static_cast<float>(cross(b - a, weft) / twice);
+                    weave->warpGives[lane] = static_cast<float>(panel.stretchWarp / (stretchPull * area));
+                    weave->weftGives[lane] = static_cast<float>(panel.stretchWeft / (stretchPull * area));
+                    weave->biasGives[lane] = static_cast<float>(panel.stretchBias / (biasPull * area));
+                }
+            }
             for (const uint32_t corner : t) mass[corner] += area * (panel.weight / 10000.0) / 3.0;  // g/m2 to g/cm2
             for (int i = 0; i < 3; ++i) {
                 const uint32_t from = t[i], to = t[(i + 1) % 3], far = t[(i + 2) % 3];
@@ -317,6 +347,7 @@ Cloth::Cloth(const ClothMesh& mesh, const Placement& start, Behaviour behaviour)
                 }
             }
         }
+        kept_[p] = {edges_.size(), weaves_.size(), stretches};
         for (const double m : mass) lightness_.push_back(m > 0.0 ? 1.0 / m : 0.0);
     }
     show();
@@ -672,8 +703,111 @@ void Cloth::solve(const std::vector<Bend>& bends) {
     }
 }
 
+// Each triangle is put right twice in a sub-step, and gives each time: twice as compliant, it gives as much
+// as its fabric does.
+void Cloth::share(std::vector<Weave>& weaves, double stepSquared) const {
+    const double twice = 2.0 / stepSquared;
+    for (Weave& weave : weaves)
+        for (std::size_t lane = 0; lane < Weave::lanes; ++lane) {
+            const std::array<double, 3> warp{-weave.warp[0][lane] - weave.warp[1][lane], weave.warp[0][lane], weave.warp[1][lane]};
+            const std::array<double, 3> weft{-weave.weft[0][lane] - weave.weft[1][lane], weave.weft[0][lane], weave.weft[1][lane]};
+            double alongWarp = weave.warpGives[lane] * twice, alongWeft = weave.weftGives[lane] * twice, square = weave.biasGives[lane] * twice, sheared = 0.0;
+            std::array<double, 3> light{};
+            for (std::size_t k = 0; k < 3; ++k) {
+                light[k] = lightness_[weave.particles[k][lane]];
+                alongWarp += light[k] * warp[k] * warp[k];
+                alongWeft += light[k] * weft[k] * weft[k];
+                square += light[k] * (warp[k] * warp[k] + weft[k] * weft[k]);
+                sheared += 2.0 * light[k] * warp[k] * weft[k];
+            }
+            // Pinned at all its corners, a triangle moves none of them, whatever it is divided by.
+            for (std::size_t k = 0; k < 3; ++k) {
+                weave.light[k][lane] = static_cast<float>(light[k]);
+                weave.warpShare[k][lane] = alongWarp > 0.0 ? static_cast<float>(light[k] * warp[k] / alongWarp) : 0.0F;
+                weave.weftShare[k][lane] = alongWeft > 0.0 ? static_cast<float>(light[k] * weft[k] / alongWeft) : 0.0F;
+            }
+            weave.square[lane] = square > 0.0 ? static_cast<float>(square) : 1.0F;
+            weave.sheared[lane] = static_cast<float>(sheared);
+        }
+}
+
+namespace {
+
+// Four vectors at once.
+struct Vec3x4 {
+    __m128 x, y, z;
+};
+Vec3x4 operator+(const Vec3x4& a, const Vec3x4& b) { return {_mm_add_ps(a.x, b.x), _mm_add_ps(a.y, b.y), _mm_add_ps(a.z, b.z)}; }
+Vec3x4 operator-(const Vec3x4& a, const Vec3x4& b) { return {_mm_sub_ps(a.x, b.x), _mm_sub_ps(a.y, b.y), _mm_sub_ps(a.z, b.z)}; }
+Vec3x4 operator*(const Vec3x4& a, __m128 by) { return {_mm_mul_ps(a.x, by), _mm_mul_ps(a.y, by), _mm_mul_ps(a.z, by)}; }
+__m128 dot(const Vec3x4& a, const Vec3x4& b) { return _mm_add_ps(_mm_add_ps(_mm_mul_ps(a.x, b.x), _mm_mul_ps(a.y, b.y)), _mm_mul_ps(a.z, b.z)); }
+
+} // namespace
+
+// The sides are read in full precision and worked on in half of it: what they are put right by is small.
+void Cloth::solve(std::span<const Weave> weaves) {
+    Vec3* const at = at_.data();
+    const auto four = [](const Weave::Four& values) { return _mm_loadu_ps(values.data()); };
+    const __m128 one = _mm_set1_ps(1.0F);
+    for (const Weave& weave : weaves) {
+        const auto side = [&](std::size_t corner) {
+            std::array<Weave::Four, 3> from{};
+            for (std::size_t lane = 0; lane < Weave::lanes; ++lane) {
+                const Vec3 way = at[weave.particles[corner][lane]] - at[weave.particles[0][lane]];
+                from[0][lane] = static_cast<float>(way.x), from[1][lane] = static_cast<float>(way.y), from[2][lane] = static_cast<float>(way.z);
+            }
+            return Vec3x4{four(from[0]), four(from[1]), four(from[2])};
+        };
+        Vec3x4 toB = side(1), toC = side(2);
+        std::array<Vec3x4, 3> off{};
+        {
+            const Vec3x4 warp = toB * four(weave.warp[0]) + toC * four(weave.warp[1]);
+            // 1 - 1 / length, near enough to stay within -1 and 1 however short or long it is.
+            const __m128 squared = dot(warp, warp);
+            const Vec3x4 over = warp * _mm_div_ps(_mm_sub_ps(squared, one), _mm_add_ps(squared, one));
+            for (std::size_t k = 0; k < 3; ++k) off[k] = over * four(weave.warpShare[k]);
+            toB = toB - (off[1] - off[0]), toC = toC - (off[2] - off[0]);
+        }
+        {
+            const Vec3x4 weft = toB * four(weave.weft[0]) + toC * four(weave.weft[1]);
+            const __m128 squared = dot(weft, weft);
+            const Vec3x4 over = weft * _mm_div_ps(_mm_sub_ps(squared, one), _mm_add_ps(squared, one));
+            std::array<Vec3x4, 3> more{};
+            for (std::size_t k = 0; k < 3; ++k) more[k] = over * four(weave.weftShare[k]), off[k] = off[k] + more[k];
+            toB = toB - (more[1] - more[0]), toC = toC - (more[2] - more[0]);
+        }
+        const Vec3x4 warp = toB * four(weave.warp[0]) + toC * four(weave.warp[1]), weft = toB * four(weave.weft[0]) + toC * four(weave.weft[1]);
+        const __m128 shear = dot(warp, weft);
+        const __m128 by = _mm_div_ps(shear, _mm_add_ps(four(weave.square), _mm_mul_ps(four(weave.sheared), shear)));
+        const Vec3x4 alongWarp = warp * by, alongWeft = weft * by;
+        const Vec3x4 atB = (alongWeft * four(weave.warp[0]) + alongWarp * four(weave.weft[0])), atC = (alongWeft * four(weave.warp[1]) + alongWarp * four(weave.weft[1]));
+        off[0] = off[0] - (atB + atC) * four(weave.light[0]);
+        off[1] = off[1] + atB * four(weave.light[1]);
+        off[2] = off[2] + atC * four(weave.light[2]);
+        for (std::size_t k = 0; k < 3; ++k) {
+            std::array<Weave::Four, 3> moved{};
+            _mm_storeu_ps(moved[0].data(), off[k].x), _mm_storeu_ps(moved[1].data(), off[k].y), _mm_storeu_ps(moved[2].data(), off[k].z);
+            for (std::size_t lane = 0; lane < weave.used; ++lane) {
+                Vec3& particle = at[weave.particles[k][lane]];
+                particle = particle - Vec3{moved[0][lane], moved[1][lane], moved[2][lane]};
+            }
+        }
+    }
+}
+
+void Cloth::keepShape() {
+    Kept from;
+    for (std::size_t p = 0; p < kept_.size(); ++p) {
+        const Kept to = kept_[p];
+        if (to.edges <= from.edges) continue;  // a panel with no cloth
+        if (to.stretches && (!sewing() || draped_[firstOf_[p]] != 0)) solve(std::span(weaves_).subspan(from.weaves, to.weaves - from.weaves));
+        else solve(std::span(edges_).subspan(from.edges, to.edges - from.edges));
+        from = to;
+    }
+}
+
 // Moves the two ends of every link so that it is its rest length again.
-void Cloth::solve(const std::vector<Link>& links) {
+void Cloth::solve(std::span<const Link> links) {
     Vec3* const at = at_.data();
     for (const Link& link : links) {
         const Link l = link;  // read once: the writes below cannot change it
@@ -1379,6 +1513,7 @@ void Cloth::step(const Body& body, Solver solver, Watched watch) {
     const bool byTriangles = solver == Solver::Triangles;
     const double touching = layersApart(thickness_);  // how near cloth comes to cloth, by triangles
     share(edges_, h * h, false);
+    share(weaves_, h * h);
     share(folds_, h * h, true);
     share(seamFolds_, h * h, true);
     share(bends_, h * h);
@@ -1431,7 +1566,7 @@ void Cloth::step(const Body& body, Solver solver, Watched watch) {
                 solve(bends_);
                 lap(StepPart::Bends);
             }
-            solve(edges_);
+            keepShape();
             lap(StepPart::Edges);
             if (pass == 0) {
                 solve(folds_);

@@ -178,9 +178,25 @@ AttributeEditor::AttributeEditor(QWidget* parent) : QScrollArea(parent) {
     panelFabric_->setToolTip("The fabric of this panel. Several panels selected take it together. Add fabrics in the Outliner.");
     takeWheelOnlyWithFocus(*panelFabric_);
     fitItsPlace(*panelFabric_);
-    ofPanel->addWidget(panelFabric_, 0, 0);
+    ofPanel->addWidget(panelFabric_, 0, 0, 1, 2);
     connect(panelFabric_, &QComboBox::activated, this, [this](int chosen) {
         if (panel_) emit panelFabricChosen(*panel_, chosen > 0 ? std::optional(fabrics_[static_cast<std::size_t>(chosen) - 1]) : std::nullopt);
+    });
+    QLabel* grainName = quietLabel("Grain", panelFabricSection_->content());
+    grainName->setToolTip("Which way the fabric's warp runs in this panel: 0° is straight up in the panel, 90° across it, 45° on the bias. "
+                          "View > Grain on the table shows it as an arrow. Several panels selected take it together.");
+    ofPanel->addWidget(grainName, 1, 0);
+    grain_ = new ValueField(Unit::Angle, panelFabricSection_->content());
+    grain_->setObjectName("panelGrain");
+    grain_->setDragStep(1.0);
+    grain_->setLimits(Limits::between(-180.0, 180.0));
+    ofPanel->addWidget(grain_, 1, 1);
+    ofPanel->setColumnStretch(1, 1);
+    connect(grain_, &ValueField::typed, this, [this](const QString& text) {
+        if (panel_) emit grainTyped(*panel_, text);
+    });
+    connect(grain_, &ValueField::dragged, this, [this](double value, session::DragPhase phase) {
+        if (panel_) emit grainDragged(*panel_, value, phase);
     });
     column->addWidget(panelFabricSection_);
 
@@ -301,6 +317,11 @@ AttributeEditor::AttributeEditor(QWidget* parent) : QScrollArea(parent) {
         {"Weight", "What a square metre weighs: 70 g/m² is a silk, 200 a shirt, 350 a denim.", 2.0},
         {"Stiffness", "How hard the fabric is to bend: 1 µN·m is a silk or a jersey, 5 a shirt, 9 a wool suiting, 27 a denim.", 0.1},
         {"Friction", "How firmly it holds on the body, the floor and other cloth: 0 slides freely, 0.2 is a silk, 0.4 a denim.", 0.005},
+        {"Stretch, warp", "How much longer it gets pulled along its warp, the threads that run with the grain, by 100 gf for each cm of its width "
+                          "(E100 of the FAST test): 1 % is a shirt, 15 % a jersey, 0 does not stretch.", 0.1},
+        {"Stretch, weft", "The same along its weft, the threads across the grain: 2 % is a shirt, 30 % a jersey.", 0.1},
+        {"Stretch, bias", "How much longer it gets pulled between the two, lightly: 5 gf for each cm (EB5 of the FAST test). "
+                          "0.6 % is a denim, 1 % a shirt, 5 % a silk or a jersey. The more, the softer it falls where it is cut on the bias.", 0.05},
     }};
     for (std::size_t i = 0; i < fabricNumbers.size(); ++i) {
         const FabricNumber& which = fabricNumbers[i];
@@ -420,6 +441,7 @@ void AttributeEditor::show(const Document& doc, const Result& shapes, std::optio
     const twintailor::Panel& p = doc.get(*panel);  // QFrame has a Panel of its own
     rebuildLayers(doc, shapes);
     showPanelFabric(doc, *panel);
+    grain_->show(doc.grainOf(*panel));
 
     const Arrangement& in = p.arrangement;
     const std::array space{in.at.x, in.at.y, in.at.z, in.turn, in.tilt, in.roll, in.wrap};

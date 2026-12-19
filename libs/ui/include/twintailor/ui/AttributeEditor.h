@@ -116,6 +116,7 @@ public:
     ValueField* tableField(session::TableField field) const;
     ValueField* particleDistance() const { return distance_; }
     ValueField* wearOrder() const { return wearOrder_; }
+    ValueField* grain() const { return grain_; }
     QString meshShown() const;  // the words under the distance, empty if none
 
 signals:
@@ -151,6 +152,8 @@ signals:
     void particleDistanceTyped(twintailor::PanelId panel, QString text);
     void particleDistanceDragged(twintailor::PanelId panel, double value, twintailor::session::DragPhase phase);
     // The panel's wear order, typed or dragged: the window gives it to every selected panel.
+    void grainTyped(twintailor::PanelId panel, QString text);
+    void grainDragged(twintailor::PanelId panel, double value, twintailor::session::DragPhase phase);
     void wearOrderTyped(twintailor::PanelId panel, QString text);
     void wearOrderDragged(twintailor::PanelId panel, double value, twintailor::session::DragPhase phase);
     // A layer was opened or closed: show again.
@@ -229,6 +232,7 @@ private:
     Section* simulationSection_;
     Section* panelFabricSection_;
     QComboBox* panelFabric_;
+    ValueField* grain_;
     std::vector<FabricId> fabrics_;  // the list's entries after the first
     std::vector<std::pair<QString, FabricColour>> fabricEntries_;  // what the list was made from
     Section* lookSection_;

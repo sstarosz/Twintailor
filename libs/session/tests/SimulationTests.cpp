@@ -28,6 +28,14 @@ std::shared_ptr<const sim::ClothMesh> aSheet(Document& doc, double width = 30) {
     return std::make_shared<const sim::ClothMesh>(sim::meshOf(doc, evaluate(doc), {.particleDistance = 3_cm}));
 }
 
+// Half of the particles are lower: one that hangs over an edge says nothing of how the sheet rests.
+double middleHeight(const std::vector<Vec3>& particles) {
+    std::vector<double> heights;
+    for (const Vec3& p : particles) heights.push_back(p.y);
+    std::ranges::sort(heights);
+    return heights[heights.size() / 2];
+}
+
 double lowest(const sim::Placement& positions) {
     double low = 1e9;
     for (const auto& panel : positions)
@@ -113,7 +121,7 @@ TEST_CASE("told to step by triangles, a sheet dropped onto another rests on it a
         for (int i = 0; i < 120; ++i) simulation.advance();
         ClothNews news;
         simulation.fetch(news);
-        return lowest({news.positions[1]}) - lowest({news.positions[0]});
+        return middleHeight(news.positions[1]) - middleHeight(news.positions[0]);
     };
     const double byTriangles = restsAbove(sim::Solver::Triangles), byParticles = restsAbove(sim::Solver::Particles);
     std::printf("      the upper sheet rests %.2f cm above the lower by triangles, %.2f cm by particles\n", byTriangles, byParticles);

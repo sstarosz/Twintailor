@@ -82,6 +82,7 @@ struct Request {
     double budget = 120.0;                      // seconds of the clock a case may take before it is stopped
     std::vector<std::optional<double>> particles{std::nullopt};  // cm; none: as the garment has them
     std::vector<std::optional<double>> thickness{std::nullopt};  // mm; none: as the garment has it
+    std::optional<double> grain;  // of every panel, in degrees; none: as the garment has it
     std::vector<std::optional<std::size_t>> fabrics{std::nullopt};  // which of the ready fabrics all panels are cut from; none: as the garment has them
     bool crossings = true;
     sim::Solver solver = sim::Solver::Triangles;
@@ -155,6 +156,7 @@ void printUse() {
         "  --particles a,b     particle distances in cm, one case each\n"
         "  --thickness a,b     fabric thicknesses in mm, one case each\n"
         "  --fabrics a,b       cut all panels from a ready fabric, by its place in their list from 1, one case each\n"
+        "  --grain degrees     turn the grain of all panels: 45 cuts them on the bias\n"
         "  --no-crossings      do not count cloth through cloth (it takes a while on fine cloth)\n"
         "  --by-particles      step the old way, cloth kept from cloth by particles (sim::Solver::Particles)\n"
         "  --quiet             print only the table of how each case ended\n"
@@ -191,7 +193,8 @@ std::optional<Request> requestFrom(int argc, char** argv) {
                 if (number < 1.0 || number > static_cast<double>(session::readyFabrics().size())) throw std::invalid_argument("--fabrics needs numbers from 1 to " + std::to_string(session::readyFabrics().size()) + ".");
                 request.fabrics.emplace_back(static_cast<std::size_t>(number) - 1);
             }
-        } else if (arg == "--no-crossings") request.crossings = false;
+        } else if (arg == "--grain") request.grain = std::stod(std::string(value()));
+        else if (arg == "--no-crossings") request.crossings = false;
         else if (arg == "--by-particles") request.solver = sim::Solver::Particles;
         else if (arg == "--quiet") request.quiet = true;
         else if (arg == "--csv") request.csv = value();
@@ -484,6 +487,10 @@ Ending drape(const Request& request, Garment garment, std::optional<double> part
     if (ready) {
         for (const FabricId each : garment.document.fabrics()) garment.document.set(each, session::readyFabrics()[*ready]);
         label += ", " + session::readyFabrics()[*ready].name;
+    }
+    if (request.grain) {
+        for (const PanelId panel : garment.document.panels()) garment.document.setGrain(panel, garment.document.cutAs(panel) ? std::nullopt : request.grain);
+        label += ", grain " + std::to_string(*request.grain).substr(0, 4);
     }
     if (thickness) {
         Fabric fabric = garment.document.get(garment.document.fabrics().front());

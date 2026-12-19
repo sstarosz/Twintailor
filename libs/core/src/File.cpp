@@ -273,6 +273,7 @@ std::string toText(const Document& doc, const SceneState& state) {
             add(out, "fabric {} {} {} {} {} {}", id.value, quoted(fabric.name), fabric.thickness, fabric.front.red, fabric.front.green, fabric.front.blue);
             if (fabric.back) add(out, " back {} {} {}", fabric.back->red, fabric.back->green, fabric.back->blue);
             add(out, " physics {} {} {}", fabric.weight, fabric.stiffness, fabric.friction);
+            add(out, " stretch {} {} {}", fabric.stretchWarp, fabric.stretchWeft, fabric.stretchBias);
             out += '\n';
         }
     for (PanelId id : doc.panels()) {
@@ -288,6 +289,7 @@ std::string toText(const Document& doc, const SceneState& state) {
         // Next to the body says nothing: it is what a panel is unless told.
         if (panel.wearOrder != 0) add(out, "worn {}\n", panel.wearOrder);
         if (panel.fabric) add(out, "panelfabric {}\n", panel.fabric->value);
+        if (panel.grain) add(out, "grain {}\n", *panel.grain);
         for (OpId op : doc.operations(id)) {
             const OpData& data = doc.get(op);
             add(out, "op {} {} {:d}", op.value, typeNames[data.index()], doc.enabled(op));
@@ -577,6 +579,13 @@ private:
         const long long version = words.whole();
         if (version < 1 || version > formatVersion) throw Problem{"this file was written by a newer version"};
         version_ = version;
+        if (version_ < 5) doc_.set(FabricId{}, unstretched(Fabric{}));
+    }
+
+    // Before a fabric had a stretch of its own, none did.
+    static Fabric unstretched(Fabric fabric) {
+        fabric.stretchWarp = fabric.stretchWeft = fabric.stretchBias = 0.0;
+        return fabric;
     }
 
     // A line after the first, by the word it begins with.
@@ -589,6 +598,7 @@ private:
             {"arrange", &Reader::readArrangement},
             {"worn", &Reader::readWearOrder},
             {"panelfabric", &Reader::readPanelFabric},
+            {"grain", &Reader::readGrain},
             {"op", &Reader::readOperation},
             {"seam", &Reader::readSeam},
             {"measure", &Reader::readMeasurement},
@@ -827,7 +837,7 @@ private:
     void readFabric(Words& words) {
         // Before a pattern could have several, its one fabric was saved as its thickness alone.
         const std::optional<FabricId> id = version_ < 5 ? std::nullopt : std::optional(FabricId{words.chosen()});
-        Fabric fabric;
+        Fabric fabric = unstretched({});
         if (id) {
             if (id->value != 0) fresh(id->value);
             fabric.name = words.word();
@@ -845,6 +855,7 @@ private:
             const std::string what = words.word();
             if (what == "back") fabric.back = readColour(words);
             else if (what == "physics") fabric.weight = words.real(), fabric.stiffness = words.real(), fabric.friction = words.real();
+            else if (what == "stretch") fabric.stretchWarp = words.real(), fabric.stretchWeft = words.real(), fabric.stretchBias = words.real();
             else throw Problem{"a fabric is followed by a word this program does not know"};
         }
         checkFabric(fabric);
@@ -871,6 +882,11 @@ private:
         const FabricId fabric{words.chosen()};
         if (!doc_.contains(fabric)) throw Problem{"a panel is cut from a fabric that is not in the file"};
         doc_.setFabric(*panel_, fabric);
+    }
+
+    void readGrain(Words& words) {
+        if (!panel_) throw Problem{"a grain comes before any panel"};
+        doc_.setGrain(*panel_, words.real());
     }
 
     // ---- How the scene was left ----
