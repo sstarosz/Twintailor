@@ -867,6 +867,15 @@ TEST_CASE("a cut that one side of a seam has and the other is too near a cut of 
     EXPECT((twoPlaces == 0), "each particle of the band is sewn to one place of the cloth that shows beside a fold");
 }
 
+TEST_CASE("each panel's cloth is as thick as the fabric it is cut from")
+{
+    Document doc;
+    const PanelId thin = doc.add(Panel{.name = "thin"}), thick = doc.add(Panel{.name = "thick", .fabric = doc.add(Fabric{.thickness = 0.4})});
+    for (const PanelId panel : {thin, thick}) doc.add(panel, Rect{.width = 10_cm, .height = 10_cm});
+    const ClothMesh cloth = meshOf(doc, evaluate(doc), {.particleDistance = 2_cm});
+    EXPECT((cloth.find(thin)->thickness == 0.1 && cloth.find(thick)->thickness == 0.4), "1 mm and 4 mm");
+}
+
 TEST_CASE("the edge of a pleated piece laps under what its seam sews it to: every stitch of that seam holds it in from the other edge, a layer under it; a seam with no pleats is sewn edge to edge")
 {
     Document doc;

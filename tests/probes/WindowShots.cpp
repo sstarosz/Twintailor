@@ -324,11 +324,7 @@ int main(int argc, char** argv) {
 
     shots.scene("fabrics", [&] {
         // The pleated skirt sewn and draped, its red pleat's fabric chosen.
-        for (QAction* sample : window.findChildren<QAction*>())
-            if (sample->text().contains("Pleated skirt")) {
-                sample->trigger();
-                break;
-            }
+        window.openSample(10);  // not from the menu, which asks about the unsaved work of the scene before
         shots.settle();
         for (int i = 0; i < 400 && !window.session().bodyReady(); ++i) window.tick();
         window.shelf()->simulate()->setChecked(true);

@@ -12,7 +12,6 @@
 
 Files saved by 0.2 open in 0.3. Files saved by 0.3 do not open in 0.2.
 
-
 ## 0.2.0
 
 Drafting on the table: darts, pleats, creases, curved lines, and seams sewn

@@ -524,6 +524,16 @@ static bool near(double a, double b) { return std::abs(a - b) < 1e-6; }
 
 // #228
 // #322
+TEST_CASE("the pleated skirt sample is navy with one pleat in red")
+{
+    const Document doc = session::samples()[10].build();
+    std::vector<std::string> red;
+    for (const PanelId panel : doc.panels())
+        if (doc.fabricOf(panel) != doc.fabrics().front()) red.push_back(doc.get(panel).name);
+    EXPECT((red == std::vector<std::string>{"red pleat"}), "one panel is not cut from the first fabric");
+    EXPECT(doc.get(doc.fabrics().back()).front.red > 150, "it is cut from a red one");
+}
+
 TEST_CASE("the flared pleated skirt sample: each half is a piece of a ring whose pleats fan out, half the waist folded, and a larger flare gives a longer hem from the same waist")
 {
     Document doc = session::samples()[12].build();
