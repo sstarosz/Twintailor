@@ -64,8 +64,9 @@ These are goals. Where the program falls short of them is in
 
 - Before building a feature, write down who would use it and when. Without a use
   case it is not built.
-- Where it is possible, a new feature is used in a sample (File > Samples), so
-  that the samples show what the program can do.
+- Where it is possible, a new feature is used in a sample (File > Samples): in
+  one that exists where it fits, or in a new one, so that the samples show what
+  the program can do.
 - Before writing a helper, search for one that exists.
 - Before adding a gesture, an operation, a verb, a setter or a public type,
   say which existing one cannot carry it. A field on an existing struct is
