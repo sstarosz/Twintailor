@@ -145,7 +145,7 @@ std::expected<Nothing, std::string> ColourFabric::apply(Document& doc, const Res
 
 std::expected<Nothing, std::string> SetFabricNumber::apply(Document& doc, const Result&) const {
     const FabricNumber& limits = *std::ranges::find(fabricNumbers, number, &FabricNumber::number);
-    if (!(value >= limits.least && value <= limits.most))
+    if (!limits.allows(value))
         return std::unexpected(std::format("Between {:g} and {:g}{}{}.", limits.least, limits.most, limits.unit.empty() ? "" : " ", limits.unit));
     Fabric changed = doc.get(fabric);
     changed.*number = value;

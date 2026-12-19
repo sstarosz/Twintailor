@@ -120,6 +120,8 @@ struct FabricNumber {
     Of number;
     std::string_view name, unit;
     double least, most;
+    // No for what is no number.
+    constexpr bool allows(double value) const { return value >= least && value <= most; }
 };
 inline constexpr std::array<FabricNumber, 4> fabricNumbers{{
     {&Fabric::thickness, "thickness", "cm", 0.01, 1.0},

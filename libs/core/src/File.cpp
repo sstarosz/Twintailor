@@ -856,7 +856,7 @@ private:
     // The window writes no number outside its limits, so one that is has been damaged.
     static void checkFabric(const Fabric& fabric) {
         for (const FabricNumber& number : fabricNumbers)
-            if (!(fabric.*number.number >= number.least && fabric.*number.number <= number.most))
+            if (!number.allows(fabric.*number.number))
                 throw Problem{std::format("the fabric's {} must be between {:g} and {:g} {}", number.name, number.least, number.most, number.unit)};
     }
 

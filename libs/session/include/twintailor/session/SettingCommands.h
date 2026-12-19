@@ -177,8 +177,8 @@ struct SetFabricNumber {
     static constexpr std::string_view logName = "SetFabricNumber";
 
     FabricId fabric;
-    FabricNumber::Of number;
-    double value;
+    FabricNumber::Of number = &Fabric::thickness;
+    double value = 0.0;
 
     using Done = Nothing;
     static constexpr ChangeRules rules() { return {}; }
