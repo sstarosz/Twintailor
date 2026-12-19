@@ -87,6 +87,9 @@ struct Panel {
     // What it is cut from; none: what the panel it follows or was split from is cut from, else the document's
     // first fabric (Document::fabricOf).
     std::optional<FabricId> fabric{};
+    // Degrees counter-clockwise from straight up in the flat panel: the way its fabric's warp runs. None: as in
+    // the panel it follows (mirrored with it) or was split from, else straight up (Document::grainOf).
+    std::optional<double> grain{};
 };
 
 // What a panel's wear order may be.
@@ -109,6 +112,10 @@ struct Fabric {
     double weight = 200.0;   // g/m²
     double stiffness = 5.0;  // µN·m: how hard it is to bend (its bending rigidity)
     double friction = 0.35;  // against the body, the floor and other cloth: 0 slides freely
+    // How much longer it gets, in %, pulled along its warp, along its weft, and on the bias between them (which
+    // shears it): with 100 gf for each cm of width along the threads and 5 gf on the bias, as the FAST
+    // laboratory tests do (E100 and EB5). 0: not at all.
+    double stretchWarp = 1.0, stretchWeft = 2.0, stretchBias = 1.2;
     FabricColour front{};
     std::optional<FabricColour> back{};  // none: a darker shade of the front
     friend bool operator==(const Fabric&, const Fabric&) = default;
@@ -123,11 +130,14 @@ struct FabricNumber {
     // No for what is no number.
     constexpr bool allows(double value) const { return value >= least && value <= most; }
 };
-inline constexpr std::array<FabricNumber, 4> fabricNumbers{{
+inline constexpr std::array<FabricNumber, 7> fabricNumbers{{
     {&Fabric::thickness, "thickness", "cm", 0.01, 1.0},
     {&Fabric::weight, "weight", "g/m²", 10.0, 2000.0},
     {&Fabric::stiffness, "stiffness", "µN·m", 0.01, 1000.0},
     {&Fabric::friction, "friction", "", 0.0, 1.0},
+    {&Fabric::stretchWarp, "stretch along the warp", "%", 0.0, 200.0},
+    {&Fabric::stretchWeft, "stretch along the weft", "%", 0.0, 200.0},
+    {&Fabric::stretchBias, "bias stretch", "%", 0.0, 50.0},
 }};
 
 // A place on a panel's outline: an edge, and how far along it by length (0 at
@@ -273,6 +283,7 @@ public:
     void setWearOrder(PanelId panel, int order);
     // What the panel is cut from; none: see Panel::fabric.
     void setFabric(PanelId panel, std::optional<FabricId> fabric);
+    void setGrain(PanelId panel, std::optional<double> grain);  // Panel::grain
     void remove(PanelId panel);
 
     // ---- Operations --------------------------------------------------------
@@ -356,6 +367,7 @@ public:
     std::vector<MeasurementId> measurements() const;
     std::vector<FabricId> fabrics() const;  // at least one
     FabricId fabricOf(PanelId panel) const;
+    double grainOf(PanelId panel) const;  // Panel::grain, its own or what it follows; from -180 to 180
     PanelId panelOf(OpId operation) const;
     bool enabled(OpId operation) const;
     const std::string& name(OpId operation) const;  // empty: none of its own

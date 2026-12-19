@@ -39,6 +39,7 @@ does not keep, so they stay when the branch changes.
   `.twintail` file, on the avatar.
 - `--fabrics 1,2` cuts all panels from each of the ready fabrics, by its place
   in their list, one case each.
+- `--grain 45` cuts all panels on the bias.
 - `--particles 1,2`, `--thickness 1,3` and `--set name=a,b` give the same
   garment other particle distances, thicknesses and values of a parameter,
   one case each. `--help` lists everything.

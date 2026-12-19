@@ -733,6 +733,7 @@ bool MainWindow::editInSpace(QKeyCombination pressed) {
 void MainWindow::takeBackTheDrag() {
     drafting_.handle(session_, session::CancelDrag{});
     if (pulled_) session_.cancel(*pulled_);  // pulling the cloth is an edit of the window's own
+    if (numberDragged_) session_.cancel(*numberDragged_);  // and so is turning a grain
     table_->cancel();
     space_->cancel();
 }
@@ -1425,6 +1426,18 @@ void MainWindow::connectParts() {
     connect(attributes_, &AttributeEditor::panelFabricChosen, this, [this, withIt](PanelId panel, std::optional<FabricId> fabric) {
         if (session_.document().contains(panel)) answer(session_.run(session::SetPanelFabric{withIt(panel), fabric}));
     });
+    connect(attributes_, &AttributeEditor::grainTyped, this, [this, withIt](PanelId panel, const QString& text) {
+        onceShown([this, panel, text, panels = withIt(panel)] {
+            if (!std::ranges::all_of(panels, [this](PanelId each) { return session_.document().contains(each); })) return;
+            ValueField* field = selected() == panel ? attributes_->grain() : nullptr;  // by now it may show another panel's
+            if (const std::optional<Expr> value = read(text, Unit::Angle, field)) answer(session_.run(session::SetGrain{panels, *asNumber(*value)}), field);
+        });
+    });
+    const auto turnGrain = [this, withIt](PanelId panel, double degrees, session::DragPhase phase) {
+        if (session_.document().contains(panel)) dragField(phase, session::SetGrain{withIt(panel), degrees});
+    };
+    connect(attributes_, &AttributeEditor::grainDragged, this, turnGrain);
+    connect(table_, &TableView::grainDragged, this, turnGrain);
     connect(attributes_, &AttributeEditor::wearOrderTyped, this, [this, withIt](PanelId panel, const QString& text) {
         onceShown([this, panel, text, panels = withIt(panel)] {
             if (!std::ranges::all_of(panels, [this](PanelId each) { return session_.document().contains(each); })) return;
@@ -1579,6 +1592,12 @@ void MainWindow::buildMenus() {
     lengths->setChecked(table_->lengthsShown());
     lengths->setToolTip("Writes the length of every edge of every panel beside it. Off, only the chosen panel and the selected edges show theirs.");
     connect(lengths, &QAction::triggered, this, [this](bool on) { table_->setLengthsShown(on); });
+    QAction* grain = view->addAction("Grain on the table");
+    grain->setObjectName("tableGrain");
+    grain->setCheckable(true);
+    grain->setChecked(table_->grainShown());
+    grain->setToolTip("Draws an arrow on every panel along its fabric's warp. Select a panel and drag an end of its arrow to turn it; Ctrl holds it to every 15°.");
+    connect(grain, &QAction::triggered, this, [this](bool on) { table_->setGrainShown(on); });
     QAction* seams = view->addAction("Every seam in full");
     seams->setObjectName("everySeamInFull");
     seams->setCheckable(true);

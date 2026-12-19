@@ -347,7 +347,7 @@ void addTrousers(Document& doc) {
     // front has the centre front on its right, as the front has: its lower edge is sewn from there, its
     // first half to the front and its second to the back. Two seams, one to each panel, so that the left
     // band, a mirrored instance, is sewn to the left leg as the right band is to the right one.
-    const PanelId rightBand = doc.add(Panel{.name = "right waistband"});
+    const PanelId rightBand = doc.add(Panel{.name = "right waistband", .grain = 90.0});
     const Expr narrowsBy = 4_cm;  // the band's top is so much shorter than its bottom, round the whole waist
     const OpRef<RingSector> bandRing = named(doc,
                                              doc.add(rightBand, RingSector{.innerLength = (waist - narrowsBy) / 2,
@@ -476,6 +476,7 @@ void addStockings(Document& doc) {
 
 Document stockings() {
     Document doc;
+    doc.set(FabricId{}, Fabric{.name = "Cotton Single Jersey", .thickness = 0.07, .weight = 145.0, .stiffness = 0.65, .friction = 0.4, .stretchWarp = 15.0, .stretchWeft = 30.0, .stretchBias = 6.0, .front = {150, 158, 160}});
     addStockings(doc);
     return doc;
 }
@@ -516,7 +517,7 @@ Document pleatedSkirt() {
     const Param ribbonWidth = doc.add(Parameter{.name = "ribbon_width", .value = 2_cm});
     const Param redPleat = doc.add(Parameter{.name = "red_pleat", .value = 2, .unit = Unit::None});
 
-    const PanelId band = doc.add(Panel{.name = "waistband"});
+    const PanelId band = doc.add(Panel{.name = "waistband", .grain = 90.0});
     const OpRef<Rect> bandRect = doc.add(band, Rect{.width = waist, .height = 4_cm});
     const PanelId front = doc.add(Panel{.name = "skirt front"});
     const OpRef<Rect> frontRect = doc.add(front, Rect{.width = waist / 2, .height = length + slant});
@@ -550,7 +551,7 @@ Document pleatedSkirt() {
     const OpRef<AddPoint> seamTop = doc.add(front, AddPoint{.at = {frontRect.top(), (Expr(redPleat) - 0.5) / pleats}});
     const OpRef<Line> seam = doc.add(front, Line{.from = seamTop.corner(), .angle = 270_deg});
     const OpRef<Cut> redCut = doc.add(front, Cut{.along = seam.line(), .keep = Cut::Side::Right});
-    const auto suiting = [](const char* name, FabricColour front) { return Fabric{.name = name, .thickness = 0.06, .weight = 210.0, .stiffness = 9.0, .front = front}; };
+    const auto suiting = [](const char* name, FabricColour front) { return Fabric{.name = name, .thickness = 0.06, .weight = 210.0, .stiffness = 9.0, .stretchWarp = 2.0, .stretchWeft = 3.0, .stretchBias = 4.0, .front = front}; };
     doc.set(FabricId{}, suiting("Navy Wool Suiting", {32, 42, 78}));
     const PanelId red = doc.add(Panel{.name = "red pleat", .fabric = doc.add(suiting("Red Wool Suiting", {176, 28, 40}))});
     doc.add(red, Offcut{.of = redCut});
@@ -609,7 +610,7 @@ Document flaredPleatedSkirt() {
     const Param stitchedDown = doc.add(Parameter{.name = "stitched_down", .value = 0_cm});
     const Param foldOpens = doc.add(Parameter{.name = "fold_opens", .value = 0_deg, .unit = Unit::Angle});
 
-    const PanelId band = doc.add(Panel{.name = "waistband"});
+    const PanelId band = doc.add(Panel{.name = "waistband", .grain = 90.0});
     const OpRef<Rect> bandRect = doc.add(band, Rect{.width = waist, .height = 4_cm});
     const PanelId front = doc.add(Panel{.name = "skirt front"});
     const OpRef<RingSector> frontRing = doc.add(front, RingSector{.innerLength = waist / 2, .sweep = flare, .depth = length});
@@ -756,7 +757,7 @@ FittedShirt addFittedShirt(Document& doc) {
     const OpRef<Mirror> sleeveFold = named(doc, doc.add(leftSleeve, Mirror{.across = sleeve.left()}), "Centre fold");
     doc.add(Seam::between({leftSleeve, sleeve.right()}, {leftSleeve, sleeveFold.image(sleeve.right())}));  // under the arm
 
-    const PanelId     leftCuff = doc.add(Panel{.name = "left cuff"});
+    const PanelId     leftCuff = doc.add(Panel{.name = "left cuff", .grain = 90.0});
     const OpRef<Rect> cuff     = named(doc, doc.add(leftCuff, Rect{.width = wrist, .height = cuffHeight}), "Cuff band");
     doc.add(Seam::between({leftCuff, cuff.left()}, {leftCuff, cuff.right()}));
     doc.add(Seam{.a = {SeamStretch::whole({leftCuff, cuff.top()})},
@@ -798,12 +799,12 @@ FittedShirt addFittedShirt(Document& doc) {
     const Param standHeight  = doc.add(Parameter{.name = "collar_stand", .value = 3_cm});
     const Param leafDepth    = doc.add(Parameter{.name = "collar_leaf", .value = 4.5_cm});  // at the back
     const Param leafPoint    = doc.add(Parameter{.name = "collar_point", .value = 7_cm});   // at its points
-    const PanelId     stand     = doc.add(Panel{.name = "collar stand", .particleDistance = 1.0});
+    const PanelId     stand     = doc.add(Panel{.name = "collar stand", .particleDistance = 1.0, .grain = 90.0});
     const OpRef<Rect> standBand = named(doc, doc.add(stand, Rect{.width = collarLength, .height = standHeight}), "Stand band");
     doc.add(Seam{.a = {SeamStretch::whole({stand, standBand.bottom()})},
                  .b = {SeamStretch::whole({front.panel, front.neckline}, false), SeamStretch::whole({back.panel, back.fold.image(back.neckline)}, false),
                        SeamStretch::whole({back.panel, back.neckline}, false), SeamStretch::whole({front.panel, front.fold.image(front.neckline)}, false)}});
-    const PanelId     leaf     = doc.add(Panel{.name = "collar", .particleDistance = 1.0});
+    const PanelId     leaf     = doc.add(Panel{.name = "collar", .particleDistance = 1.0, .grain = 90.0});
     const OpRef<Rect> leafBand = named(doc, doc.add(leaf, Rect{.width = collarLength, .height = leafDepth}), "Collar band");
     const Param leafCurve = doc.add(Parameter{.name = "collar_curve", .value = 4_cm});
     named(doc, doc.add(leaf, AddPoint{.at = {leafBand.top(), 0.5}, .offset = {0_cm, leafCurve}}), "Collar middle");
@@ -842,7 +843,7 @@ Document fittedShirtAndTrousers() {
     }
     const std::vector<PanelId> ofShirt = doc.panels();
     addTrousers(doc);
-    const FabricId denim = doc.add(Fabric{.name = "Classic Cotton Denim", .thickness = 0.08, .weight = 350.0, .stiffness = 27.0, .friction = 0.4, .front = {52, 76, 118}, .back = FabricColour{172, 184, 200}});
+    const FabricId denim = doc.add(Fabric{.name = "Classic Cotton Denim", .thickness = 0.08, .weight = 350.0, .stiffness = 27.0, .friction = 0.4, .stretchWarp = 1.5, .stretchWeft = 3.0, .stretchBias = 0.6, .front = {52, 76, 118}, .back = FabricColour{172, 184, 200}});
     for (const PanelId panel : doc.panels())
         if (!std::ranges::contains(ofShirt, panel) && doc.fabricOf(panel) != denim) doc.setFabric(panel, denim);
     return doc;

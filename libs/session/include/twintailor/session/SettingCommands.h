@@ -159,6 +159,19 @@ struct SetPanelFabric {
     std::expected<Done, std::string> apply(Document& doc, const Result& before) const;
 };
 
+// The way the warp runs in the panels (Panel::grain), in degrees from -180 to 180. A panel that follows another
+// of them, or was split from it, takes it from that one, mirrored where it is.
+struct SetGrain {
+    static constexpr std::string_view logName = "SetGrain";
+
+    std::vector<PanelId> panels;
+    double degrees = 0.0;
+
+    using Done = Nothing;
+    static constexpr ChangeRules rules() { return {}; }
+    std::expected<Done, std::string> apply(Document& doc, const Result& before) const;
+};
+
 struct ColourFabric {
     static constexpr std::string_view logName = "ColourFabric";
 

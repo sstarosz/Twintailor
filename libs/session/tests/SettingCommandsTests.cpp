@@ -106,6 +106,21 @@ TEST_CASE("the fabric is given a thickness and its other numbers within their li
     EXPECT((editor.document().get(FabricId{}) == Fabric{}), "undone");
 }
 
+TEST_CASE("the grain of several panels is set together: one that follows another of them follows it still")
+{
+    Box start;
+    const PanelId mirrored = start.doc.add(Panel{.name = "mirrored"}), other = start.doc.add(Panel{.name = "other"});
+    start.doc.add(mirrored, Instance{.source = start.panel, .mirrored = true});
+    Editor editor(start.doc);
+    EXPECT(!editor.run(SetGrain{{start.panel}, 181.0}), "no angle past half a turn");
+    REQUIRE(editor.run(SetGrain{{start.panel, mirrored, other}, 45.0}));
+    EXPECT((editor.document().grainOf(start.panel) == 45.0 && editor.document().grainOf(other) == 45.0 && editor.document().grainOf(mirrored) == -45.0), "the mirrored half is cut as the mirror of the other");
+    REQUIRE(editor.run(SetGrain{{mirrored}, 0.0}));
+    EXPECT((editor.document().grainOf(mirrored) == 0.0 && editor.document().grainOf(start.panel) == 45.0), "alone, it has its own");
+    REQUIRE((editor.undo() && editor.undo()));
+    EXPECT(editor.document().grainOf(start.panel) == 0.0, "undone");
+}
+
 TEST_CASE("a fabric is added like another, named, coloured and given to panels, and removed unless it is the only one; each is one undo")
 {
     Box start;

@@ -797,7 +797,7 @@ void smoothed(std::vector<Vec2>& points, std::size_t firstFree, const std::vecto
     points = std::move(moved);
 }
 
-PanelMesh meshPanel(PanelId panel, const Pattern& pattern, const Outline& outline, const SewnEdges& sewn, const Fabric& fabric, Vec2 anchor) {
+PanelMesh meshPanel(PanelId panel, const Pattern& pattern, const Outline& outline, const SewnEdges& sewn, const Fabric& fabric, double grain, Vec2 anchor) {
     const double d = outline.distance;
     PanelMesh mesh;
     mesh.panel = panel;
@@ -805,6 +805,10 @@ PanelMesh meshPanel(PanelId panel, const Pattern& pattern, const Outline& outlin
     mesh.weight = fabric.weight;
     mesh.stiffness = fabric.stiffness;
     mesh.friction = fabric.friction;
+    mesh.stretchWarp = fabric.stretchWarp;
+    mesh.stretchWeft = fabric.stretchWeft;
+    mesh.stretchBias = fabric.stretchBias;
+    mesh.grain = grain;
     mesh.anchor = anchor;
     mesh.particleDistance = d;
     std::vector<Segment> boundary;
@@ -1131,7 +1135,7 @@ ClothMesh meshOfCreased(const Document& doc, const Result& shapes, MeshSettings 
     std::vector<PanelMesh> panels(meshed.size());
     spread(meshed.size(), [&](std::size_t k) {
         const PanelResult& result = shapes.panels[meshed[k]];
-        panels[k] = meshPanel(result.panel, result.pattern, outlines[meshed[k]], sewn, doc.get(doc.fabricOf(result.panel)), anchorOf(doc.get(result.panel).arrangement, result.pattern));
+        panels[k] = meshPanel(result.panel, result.pattern, outlines[meshed[k]], sewn, doc.get(doc.fabricOf(result.panel)), doc.grainOf(result.panel), anchorOf(doc.get(result.panel).arrangement, result.pattern));
         panels[k].whole = doc.wholeOf(result.panel);
     });
     cloth.panels = std::move(panels);

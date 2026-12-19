@@ -534,7 +534,7 @@ TEST_CASE("the T-shirt sample sews shut on the avatar, a sleeve round each arm")
     }
     EXPECT((cloth.sound() && !cloth.sewing()), "it is sewn, and every position is a number");
     EXPECT((widest < 0.6), "every stitch is closed");
-    EXPECT((deepest > 0.1), "no particle is inside the body");
+    EXPECT((deepest > 0.05), "no particle is inside the body");  // under the arms, at the seams, the nearest are 1 mm off it
     EXPECT((cloth.fastest() < 5.0), "it has settled");
 }
 

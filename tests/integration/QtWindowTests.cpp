@@ -10730,6 +10730,59 @@ TEST_CASE("a fabric's colour changes on the table and in 3D while it is moved in
     EXPECT((w.doc().get(FabricId{}).front == before && inSpace().green < 0.9F), "and one undo takes it back");
 }
 
+TEST_CASE("View > Grain on the table draws an arrow on every panel; an end of a selected panel's arrow is dragged to turn the grain, as one undo step", "[qt]")
+{
+    Window w;
+    Document doc;
+    const PanelId left = doc.add(Panel{.name = "left"}), right = doc.add(Panel{.name = "right", .at = {50, 0}, .angle = 90.0});
+    doc.add(left, Rect{.width = 30_cm, .height = 40_cm});
+    doc.add(right, Instance{.source = left, .mirrored = true});
+    w.window.open(std::move(doc), "grain");
+    w.window.select(left);
+    w.window.tick();
+    TableView* table = w.window.table();
+    table->fit();
+    EXPECT((!table->grainShown() && !table->grainArrow(left)), "no arrow until it is asked for");
+    ValueField* field = w.window.attributes()->grain();
+    EXPECT((field->isVisibleTo(w.window.attributes()) && w.doc().grainOf(left) == 0.0), "the panel's grain is among its numbers");
+    w.window.findChild<QAction*>("tableGrain")->trigger();
+    REQUIRE((table->grainArrow(left) && table->grainArrow(right)));
+    const auto [head, tail] = *table->grainArrow(left);
+    EXPECT((std::abs(head.x() - tail.x()) < 1e-6 && head.y() < tail.y()), "then it points straight up");
+    const auto [head2, tail2] = *table->grainArrow(right);
+    EXPECT((std::abs(head2.y() - tail2.y()) < 1e-6 && head2.x() < tail2.x()), "and turns with its panel");
+    EXPECT(tail2.x() - head2.x() <= 40.0 * table->scale(), "and is no longer than its panel, wherever on the table that lies");
+
+    // Held to every 15 degrees by Ctrl: 43 degrees to the left is 45.
+    const QPointF middle = (head + tail) / 2.0;
+    const double half = (tail.y() - head.y()) / 2.0, turned = 43.0 * std::numbers::pi / 180.0;
+    const QPointF to = middle + QPointF(-std::sin(turned), -std::cos(turned)) * half;
+    drag(table, head, to, Qt::ControlModifier);
+    w.window.tick();
+    EXPECT((w.doc().grainOf(left) == 45.0 && w.doc().grainOf(right) == -45.0), "dragged, the warp runs on the bias, and on the mirrored panel the other way");
+    EXPECT((w.window.selected() == left && w.doc().get(left).at.x == 0.0), "the panel is selected still, and has not moved");
+    table->grab();  // painted with it
+    click(table, (*table->grainArrow(left))[1]);
+    EXPECT((w.doc().grainOf(left) == 45.0 && w.window.selected() == left), "a click on an end changes nothing");
+    w.window.shelf()->undo()->trigger();
+    EXPECT(w.doc().grainOf(left) == 0.0, "one undo takes the whole drag back");
+
+    send(table, QEvent::MouseButtonPress, tail, Qt::LeftButton, Qt::LeftButton, {});
+    send(table, QEvent::MouseMove, middle + QPointF(half, 0.0), Qt::NoButton, Qt::LeftButton, {});
+    EXPECT(w.doc().grainOf(left) == 90.0, "the other end turns it too");
+    QKeyEvent escape(QEvent::KeyPress, Qt::Key_Escape, Qt::NoModifier);
+    QApplication::sendEvent(table, &escape);
+    send(table, QEvent::MouseButtonRelease, middle + QPointF(half, 0.0), Qt::LeftButton, Qt::NoButton, {});
+    EXPECT(w.doc().grainOf(left) == 0.0, "and Escape drops it");
+
+    emit field->typed("30");
+    w.window.tick();
+    EXPECT((w.doc().grainOf(left) == 30.0), "typed in the Attribute Editor");
+    emit field->typed("200");
+    w.window.tick();
+    EXPECT((w.doc().grainOf(left) == 30.0), "but not past half a turn");
+}
+
 TEST_CASE("a white cloth is white on the table, a line drawn on it is dark enough to be seen, and a crease has its own colour", "[qt]")
 {
     Window w;

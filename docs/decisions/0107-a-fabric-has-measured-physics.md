@@ -33,5 +33,5 @@ ready fabrics looked different and all fell as a cotton.
 
 ## What follows
 
-- Stretch, and a direction of the cloth (its grain), come next: until then a jersey does not give.
+- Stretch, and a direction of the cloth (its grain), came next: [0108](0108-cloth-stretches-along-its-grain.md).
 - The cloth solver still keeps all layers as far apart as the thickest fabric.

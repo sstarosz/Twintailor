@@ -689,6 +689,9 @@ op 3 Rect 1 2 / p 1 n 2 n 4 0 0
 end
 )file";
 
+// The first fabric of an earlier file as it is written today: no cloth stretched then.
+constexpr std::string_view fabricThen = "\nfabric 0 \"Cotton Poplin\" 0.1 209 212 219 physics 200 5 0.35 stretch 0 0 0";
+
 // A text of an earlier version as it is written today, but for its seams, whose lines are written anew (see
 // "a seam of version 2 opens as one whole edge to another").
 // A point of an earlier version is at a share of its edge with no offset: two more values, and how it is measured.
@@ -724,6 +727,7 @@ std::string today(std::string_view text) {
         now += line;
         at = end;
     }
+    if (const std::size_t panel = now.find("\npanel "); panel != std::string::npos) now.insert(panel, fabricThen);
     return now + "end\n";
 }
 // The text without its seam lines.
@@ -916,6 +920,7 @@ TEST_CASE("the kept texts are written back to the letter")
     }
     std::string ended = endedBandText;
     ended.replace(0, 12, "twintailor 5");
+    ended.insert(ended.find("\npanel "), fabricThen);
     const SavedScene read = scene(endedBandText);
     CHECK(toText(read.document, read.state) == ended);
 }
@@ -1005,6 +1010,7 @@ TEST_CASE("a seam switched off is saved as off and read back; one without the wo
     EXPECT((!read.document.get(SeamId{5}).on && evaluate(read.document)[SeamId{5}].sewn()), "off, and its edges are there");
     std::string written = off;
     written.replace(0, 12, "twintailor 5");
+    written.insert(written.find("\npanel "), fabricThen);
     const std::size_t line = written.find("seam 5");
     written.replace(line, written.find(" off") - line, "seam 5 1 1 e 2 1 0 0 e 2 1 0 1 1 1 3 e 4 3 0 1 e 4 3 0 0 0");
     EXPECT(toText(read.document, read.state) == written, "written back to the letter, as today");
@@ -1190,11 +1196,11 @@ TEST_CASE("the fabric's thickness is saved with the pattern; a file that says no
     const std::variant<SavedScene, FileError> thick = fromText(lines("fabric 0.4" + std::string(1, 10)));
     REQUIRE(std::holds_alternative<SavedScene>(thick));
     const Document& read = std::get<SavedScene>(thick).document;
-    EXPECT((read.fabrics().size() == 1 && read.get(read.fabrics().front()) == Fabric{.thickness = 0.4, .stiffness = 80.0}), "read from a file that has one fabric, saved as its thickness: as stiff as it was, by the square of that");
+    EXPECT((read.fabrics().size() == 1 && read.get(read.fabrics().front()) == Fabric{.thickness = 0.4, .stiffness = 80.0, .stretchWarp = 0.0, .stretchWeft = 0.0, .stretchBias = 0.0}), "read from a file that has one fabric, saved as its thickness: as stiff as it was, by the square of that, and it does not stretch");
 
     const std::variant<SavedScene, FileError> plain = fromText(lines(""));
     REQUIRE(std::holds_alternative<SavedScene>(plain));
-    EXPECT((std::get<SavedScene>(plain).document.get(FabricId{}) == Fabric{}), "an earlier file has the thickness a new document has");
+    EXPECT((std::get<SavedScene>(plain).document.get(FabricId{}) == Fabric{.stretchWarp = 0.0, .stretchWeft = 0.0, .stretchBias = 0.0}), "an earlier file has the thickness a new document has, and cloth that does not stretch");
     EXPECT(toText(Document{}).find("fabric") == std::string::npos, "and a document with it writes nothing");
     EXPECT(std::holds_alternative<FileError>(fromText(lines("fabric 5" + std::string(1, 10)))), "a thickness past the limits is refused");
 }
@@ -1202,7 +1208,7 @@ TEST_CASE("the fabric's thickness is saved with the pattern; a file that says no
 TEST_CASE("fabrics are saved with their names, physics and colours, and each panel with the one it is cut from")
 {
     Document doc;
-    doc.set(FabricId{}, Fabric{.name = "Navy \"wool\"", .thickness = 0.3, .weight = 320.0, .stiffness = 12.5, .friction = 0.45, .front = {30, 40, 80}});
+    doc.set(FabricId{}, Fabric{.name = "Navy \"wool\"", .thickness = 0.3, .weight = 320.0, .stiffness = 12.5, .friction = 0.45, .stretchWarp = 1.5, .stretchWeft = 0.0, .stretchBias = 4.5, .front = {30, 40, 80}});
     const FabricId red = doc.add(Fabric{.name = "Red", .front = {180, 20, 30}, .back = FabricColour{255, 255, 255}});
     const PanelId plain = doc.add(Panel{.name = "plain"});
     const PanelId pleat = doc.add(Panel{.name = "pleat", .fabric = red});
@@ -1224,8 +1230,23 @@ TEST_CASE("fabrics are saved with their names, physics and colours, and each pan
     EXPECT(refused("fabric 3 \"a\" 0.1 256 0 0\n"), "a colour past 255 is refused");
     EXPECT(refused("fabric 3 \"a\" 0.1 1 2 3 physics 1 5 0.3\n"), "a weight past its limits is refused");
     EXPECT(refused("fabric 3 \"a\" 0.1 1 2 3 physics 200 5 nan\n"), "and a friction that is no number");
+    EXPECT(refused("fabric 3 \"a\" 0.1 1 2 3 physics 200 5 0.3 stretch 1 2 51\n"), "a bias stretch past its limits is refused");
     EXPECT(refused("fabric 0 \"a\" 0.1 1 2 3\nfabric 0 \"b\" 0.1 1 2 3\n"), "two fabrics with one id are refused");
     EXPECT(refused("panel 4 \"a\" 0 0 0 0\npanelfabric 9\n"), "a panel cut from a fabric that is not there is refused");
+}
+
+TEST_CASE("a panel's grain is saved and read back; a panel with none of its own writes nothing")
+{
+    Document doc;
+    const PanelId bias = doc.add(Panel{.name = "bias", .grain = -45.0});
+    const PanelId plain = doc.add(Panel{.name = "plain"});
+    const std::string text = toText(doc);
+    const std::variant<SavedScene, FileError> opened = fromText(text);
+    REQUIRE(std::holds_alternative<SavedScene>(opened));
+    const Document& read = std::get<SavedScene>(opened).document;
+    EXPECT((read.get(bias).grain == -45.0 && !read.get(plain).grain && toText(read) == text), "as it was, and written the same again");
+    EXPECT(std::holds_alternative<FileError>(fromText("twintailor 5\ngrain 45\nend\n")), "a grain of no panel is refused");
+    EXPECT(std::holds_alternative<FileError>(fromText("twintailor 5\npanel 4 \"a\" 0 0 0 0\ngrain inf\nend\n")), "and one that is no angle");
 }
 
 TEST_CASE("how far down pleats are stitched is saved; pleats written before it was a number are read stitched down to their hip line, as they were")

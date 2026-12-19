@@ -138,6 +138,11 @@ public:
     void setLengthsShown(bool shown);
     bool lengthsShown() const { return lengthsShown_; }
     bool gridShown() const { return gridShown_; }
+    // An arrow on every panel along its fabric's warp (View > Grain on the table).
+    bool grainShown() const { return grainShown_; }
+    void setGrainShown(bool shown);
+    // The arrow's two ends on the screen, the one the warp points at first; none while it is not shown.
+    std::optional<std::array<QPointF, 2>> grainArrow(PanelId panel) const;
     // Whether every seam is drawn in full, with which way it runs, what meets, a stitch line every 2 cm and the
     // numbers of its stretches (View > Every seam in full). Otherwise a seam is drawn in its colour, with which
     // way it runs, only while it touches a selected panel, is selected or under the pointer, or seams are picked
@@ -303,6 +308,8 @@ public:
 
 signals:
     void gestured(const twintailor::session::Gesture& gesture);
+    // An end of a panel's grain arrow dragged: Panel::grain as it is now.
+    void grainDragged(twintailor::PanelId panel, double degrees, twintailor::session::DragPhase phase);
     void pointerAt(twintailor::Vec2 tablePoint);
     void told(const QString& why);     // why what was pressed cannot be dragged
     void hinted(const QString& next);  // what to do next, in a tool of two clicks
@@ -353,6 +360,7 @@ private:
         FabricColour cloth{};  // its fabric's front
         Vec2 place;       // the panel's place on the table
         double angle = 0; // its angle on the table, degrees
+        double grain = 0; // Document::grainOf
         Vec2 pivot;       // where it turns about: the centre of its own box, on the table
         // Selected panel only: why a corner (by vertex) or a handle (by edge,
         // start then end) cannot be dragged; empty when it can.
@@ -518,6 +526,17 @@ private:
     double gridStep() const;
     bool gridShown_ = true;
     bool lengthsShown_ = true;
+    bool grainShown_ = false;
+    // An end of the arrow held, and the grain it has been turned to.
+    struct GrainHeld {
+        PanelId panel;
+        bool tail = false;
+        std::optional<double> to{};
+    };
+    std::optional<GrainHeld> grainHeld_;
+    std::optional<GrainHeld> grainEndAt(QPointF screen) const;
+    void turnGrain(GrainHeld& held, QPointF to, bool snapping);
+    void paintGrain(QPainter& p) const;
     bool allSeamsShown_ = false;
     mutable std::vector<std::pair<SeamId, QString>> longerSides_;
     void paintLongerSides(QPainter& p, const std::vector<bool>& full) const;
