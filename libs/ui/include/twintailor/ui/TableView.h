@@ -350,6 +350,7 @@ private:
         Pattern pattern;  // in table coordinates
         std::vector<std::pair<Vec2, Vec2>> axes;
         bool instance = false;
+        FabricColour cloth{};  // its fabric's front
         Vec2 place;       // the panel's place on the table
         double angle = 0; // its angle on the table, degrees
         Vec2 pivot;       // where it turns about: the centre of its own box, on the table

@@ -131,3 +131,4 @@ Write "reason not recorded" rather than guessing one.
 | 0103 | [Particles spread evenly, and cloth kept from cloth by triangles](0103-even-particles-and-cloth-kept-from-cloth-by-triangles.md) | 15 December 2026 |
 | 0104 | [An instance is drafted further, unless it is an exact copy](0104-an-instance-is-drafted-further-unless-an-exact-copy.md) | 18 December 2026 |
 | 0105 | [Modules have codes, and each has a meta issue](0105-modules-have-codes.md) | 19 December 2026 |
+| 0106 | [Each panel is cut from a fabric of the pattern's list](0106-each-panel-is-cut-from-a-fabric.md) | 19 December 2026 |

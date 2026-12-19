@@ -90,7 +90,7 @@ TEST_CASE("documents round-trip through text")
     EXPECT((bad("")), "an empty file is refused");
     EXPECT((bad("hello")), "so is another kind of file");
     EXPECT((bad("clothcad 1\n")), "and one of the name the program had before");
-    EXPECT((bad("twintailor 5\n")), "and a newer version");
+    EXPECT((bad("twintailor 6\n")), "and a newer version");
     std::variant<SavedScene, FileError> broken = fromText("twintailor 1\npanel 1 \"a\" 0 0 0 0\nop 2 Rect 1 2 n 5 oops 0 0\n");
     EXPECT((std::holds_alternative<FileError>(broken) && std::get<FileError>(broken).line == 3), "a bad line is reported by number");
     EXPECT((bad("twintailor 1\npanel 1 \"a\" 0 0 0 0\npanel 1 \"b\" 0 0 0 0\n")), "an id used twice is refused");
@@ -694,7 +694,7 @@ end
 // A point of an earlier version is at a share of its edge with no offset: two more values, and how it is measured.
 // A dart written without how far in it is from its edge is on the edge, with the tail a new dart has: two more values.
 std::string today(std::string_view text) {
-    std::string now = "twintailor 4";
+    std::string now = "twintailor 5";
     for (std::size_t at = text.find('\n'); at < text.size();) {
         const std::size_t end = std::min(text.find('\n', at + 1), text.size());
         std::string line(text.substr(at, end - at));  // from its line break on
@@ -752,7 +752,7 @@ TEST_CASE("a file says that Twintailor wrote it, and one that does opens")
     const Result shapes = evaluate(doc);
     REQUIRE(shapes.errors.empty());
     EXPECT_NEAR((shapes[PanelId{2}].length(OpRef<Rect>(OpId{3}).top())), (38.0), "half the waist");
-    EXPECT((toText(doc).starts_with("twintailor 4\n")), "a file is written under the program's name");
+    EXPECT((toText(doc).starts_with("twintailor 5\n")), "a file is written under the program's name");
 }
 
 TEST_CASE("the kept trousers open, with their lengths, seams and avatar")
@@ -915,7 +915,7 @@ TEST_CASE("the kept texts are written back to the letter")
         CHECK(withoutSeams(toText(read.document, read.state)) == withoutSeams(today(text)));
     }
     std::string ended = endedBandText;
-    ended.replace(0, 12, "twintailor 4");
+    ended.replace(0, 12, "twintailor 5");
     const SavedScene read = scene(endedBandText);
     CHECK(toText(read.document, read.state) == ended);
 }
@@ -948,7 +948,7 @@ TEST_CASE("a saved file cut short between two lines is not opened, and says that
 
 TEST_CASE("a file of a version this program does not know says that it is newer")
 {
-    const std::variant<SavedScene, FileError> opened = fromText("twintailor 5\nend\n");
+    const std::variant<SavedScene, FileError> opened = fromText("twintailor 6\nend\n");
     REQUIRE(std::holds_alternative<FileError>(opened));
     EXPECT((std::get<FileError>(opened).message.find("newer") != std::string::npos), "and nothing is read of it");
 }
@@ -1004,7 +1004,7 @@ TEST_CASE("a seam switched off is saved as off and read back; one without the wo
     REQUIRE(read.document.contains(SeamId{5}));
     EXPECT((!read.document.get(SeamId{5}).on && evaluate(read.document)[SeamId{5}].sewn()), "off, and its edges are there");
     std::string written = off;
-    written.replace(0, 12, "twintailor 4");
+    written.replace(0, 12, "twintailor 5");
     const std::size_t line = written.find("seam 5");
     written.replace(line, written.find(" off") - line, "seam 5 1 1 e 2 1 0 0 e 2 1 0 1 1 1 3 e 4 3 0 1 e 4 3 0 0 0");
     EXPECT(toText(read.document, read.state) == written, "written back to the letter, as today");
@@ -1055,7 +1055,7 @@ TEST_CASE("a file is written to the letter")
                                                            .triangles = {{0, 1, 2}}}}}};
 
     const std::string written = toText(doc, state);
-    const std::string expected = R"(twintailor 4
+    const std::string expected = R"(twintailor 5
 next 17
 parameter 1 "waist \"w\"" n 70.1
 parameter 2 "share" - * min max neg p 1 n 1e-07 abs / p 1 n 3 n 1e+05 n 1e+20 unit fraction
@@ -1115,7 +1115,7 @@ TEST_CASE("a formula deeper than any typed one saves and opens, and a far deeper
 // #250
 TEST_CASE("measurements are saved with their spots; one to be placed again is saved without")
 {
-    const std::string text = "twintailor 4\nnext 3\nmeasure 1 \"waist\" level 68.25 0 0.25 0.5\nmeasure 2 \"upper arm\" across 27\n"
+    const std::string text = "twintailor 5\nnext 3\nmeasure 1 \"waist\" level 68.25 0 0.25 0.5\nmeasure 2 \"upper arm\" across 27\n"
                              "avatar \"a\" 3 1\nv 0 0 0\nv 1 0 0\nv 0 1 0\nt 0 1 2\nend\n";
     const std::variant<SavedScene, FileError> read = fromText(text);
     REQUIRE(std::holds_alternative<SavedScene>(read));
@@ -1167,7 +1167,7 @@ TEST_CASE("the ground switched off is saved with the scene; a file that says not
 // #250
 TEST_CASE("a measurement along the skin is saved with all its spots, and a tape that has the wrong number of them is refused")
 {
-    const std::string text = "twintailor 4" + std::string(1, 10) + "next 3" + std::string(1, 10) +
+    const std::string text = "twintailor 5" + std::string(1, 10) + "next 3" + std::string(1, 10) +
                              "measure 1 \"hip to knee\" along 38.5 0 0.25 0.5 7 0.1 0.2" + std::string(1, 10) +
                              "measure 2 \"leg\" along 80" + std::string(1, 10) + "end" + std::string(1, 10);
     const std::variant<SavedScene, FileError> read = fromText(text);
@@ -1189,14 +1189,41 @@ TEST_CASE("the fabric's thickness is saved with the pattern; a file that says no
     const auto lines = [](const std::string& middle) { return "twintailor 3" + std::string(1, 10) + middle + "end" + std::string(1, 10); };
     const std::variant<SavedScene, FileError> thick = fromText(lines("fabric 0.4" + std::string(1, 10)));
     REQUIRE(std::holds_alternative<SavedScene>(thick));
-    EXPECT((std::get<SavedScene>(thick).document.fabric() == Fabric{.thickness = 0.4}), "read");
-    EXPECT(toText(std::get<SavedScene>(thick).document).find("fabric 0.4") != std::string::npos, "and written again");
+    const Document& read = std::get<SavedScene>(thick).document;
+    EXPECT((read.fabrics().size() == 1 && read.get(read.fabrics().front()) == Fabric{.thickness = 0.4}), "read from a file that has one fabric, saved as its thickness");
 
     const std::variant<SavedScene, FileError> plain = fromText(lines(""));
     REQUIRE(std::holds_alternative<SavedScene>(plain));
-    EXPECT((std::get<SavedScene>(plain).document.fabric() == Fabric{}), "an earlier file has the thickness a new document has");
+    EXPECT((std::get<SavedScene>(plain).document.get(FabricId{}) == Fabric{}), "an earlier file has the thickness a new document has");
     EXPECT(toText(Document{}).find("fabric") == std::string::npos, "and a document with it writes nothing");
     EXPECT(std::holds_alternative<FileError>(fromText(lines("fabric 5" + std::string(1, 10)))), "a thickness past the limits is refused");
+}
+
+TEST_CASE("fabrics are saved with their names, thicknesses and colours, and each panel with the one it is cut from")
+{
+    Document doc;
+    doc.set(FabricId{}, Fabric{.name = "Navy \"wool\"", .thickness = 0.3, .front = {30, 40, 80}});
+    const FabricId red = doc.add(Fabric{.name = "Red", .front = {180, 20, 30}, .back = FabricColour{255, 255, 255}});
+    const PanelId plain = doc.add(Panel{.name = "plain"});
+    const PanelId pleat = doc.add(Panel{.name = "pleat", .fabric = red});
+    const PanelId first = doc.add(Panel{.name = "first", .fabric = FabricId{}});
+    const std::string text = toText(doc);
+    const std::variant<SavedScene, FileError> opened = fromText(text);
+    REQUIRE(std::holds_alternative<SavedScene>(opened));
+    const Document& read = std::get<SavedScene>(opened).document;
+    EXPECT((read.fabrics() == doc.fabrics() && read.get(FabricId{}) == doc.get(FabricId{}) && read.get(red) == doc.get(red)), "the fabrics are as they were");
+    EXPECT((!read.get(plain).fabric && read.get(pleat).fabric == red && read.get(first).fabric == FabricId{}), "and so is what each panel is cut from");
+    EXPECT(toText(read) == text, "and it is written the same again");
+
+    doc.remove(FabricId{});
+    const std::variant<SavedScene, FileError> without = fromText(toText(doc));
+    REQUIRE(std::holds_alternative<SavedScene>(without));
+    EXPECT((std::get<SavedScene>(without).document.fabrics() == std::vector{red}), "the fabric a new document has stays removed");
+
+    const auto refused = [](const std::string& lines) { return std::holds_alternative<FileError>(fromText("twintailor 5\n" + lines + "end\n")); };
+    EXPECT(refused("fabric 3 \"a\" 0.1 256 0 0\n"), "a colour past 255 is refused");
+    EXPECT(refused("fabric 0 \"a\" 0.1 1 2 3\nfabric 0 \"b\" 0.1 1 2 3\n"), "two fabrics with one id are refused");
+    EXPECT(refused("panel 4 \"a\" 0 0 0 0\ncutfrom 9\n"), "a panel cut from a fabric that is not there is refused");
 }
 
 TEST_CASE("how far down pleats are stitched is saved; pleats written before it was a number are read stitched down to their hip line, as they were")

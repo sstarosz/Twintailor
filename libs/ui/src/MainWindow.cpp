@@ -321,6 +321,21 @@ void MainWindow::chooseSetting(Outliner::Setting setting) {
     refresh();
 }
 
+std::optional<FabricId> MainWindow::chosenFabric() const {
+    const FabricId* fabric = settingChosen_ ? std::get_if<FabricId>(&*settingChosen_) : nullptr;
+    return fabric ? std::optional(*fabric) : std::nullopt;
+}
+
+void MainWindow::addFabric(const Fabric& fabric) {
+    const auto added = session_.run(session::AddFabric{fabric});
+    if (!added) {
+        say(QString::fromStdString(added.error()), true);
+        return;
+    }
+    chooseSetting(added->fabric);
+    say("Select panels and choose the new fabric under Cut from.");
+}
+
 void MainWindow::showSpace() {
     if (!space_->isVisible()) return;
     // While an avatar is chosen: no gizmo and nothing marked, and the new body is solid.
@@ -519,6 +534,7 @@ void MainWindow::refresh() {
     std::erase_if(drafting_.selection.edges, [&](const PanelEdge& edge) { return !doc.contains(edge.panel); });
     std::erase_if(drafting_.selection.corners, [&](const session::PanelCorner& corner) { return !doc.contains(corner.panel); });
     if (!drafting_.selection.panels().empty() || !seams.empty() || !drafting_.selection.corners.empty() || !drafting_.selection.edges.empty()) settingChosen_.reset();
+    if (const std::optional<FabricId> fabric = chosenFabric(); fabric && !doc.contains(*fabric)) settingChosen_.reset();
     shelf_->setMode(drafting_.mode());
     outliner_->show(doc, shapes, selected, drafting_.selection.others, bodyNow(), seams, settingChosen_);
     exportAction_->setEnabled(session_.hasGarment());
@@ -540,8 +556,8 @@ void MainWindow::refresh() {
     showAllSteps_->setEnabled(viewUntil_.has_value());
     if (viewUntil_) past_ = evaluateUpTo(doc, *viewUntil_);
     std::optional<AttributeEditor::Settings> settings;
-    if (settingChosen_ == Outliner::Setting::simulation) settings = AttributeEditor::SimulationNow{.ground = session_.groundPresent(), .solver = session_.clothSolver()};
-    if (settingChosen_ == Outliner::Setting::fabric) settings = doc.fabric();
+    if (settingChosen_ && std::holds_alternative<Outliner::Simulation>(*settingChosen_)) settings = AttributeEditor::SimulationNow{.ground = session_.groundPresent(), .solver = session_.clothSolver()};
+    if (const std::optional<FabricId> fabric = chosenFabric()) settings = doc.get(*fabric);
     attributes_->show(doc, shapes, selected, viewUntil_, seams, settings);
     table_->show(doc, viewUntil_ ? past_ : shapes, selected, drafting_.selection.corners, drafting_.tool, drafting_.selection.others, seams, drafting_.mode(),
                  drafting_.selection.edges, drafting_.selection.lines, session_.inactivePanels());
@@ -853,13 +869,30 @@ void MainWindow::connectParts() {
     connect(attributes_, &AttributeEditor::groundChosen, this, &MainWindow::setGround);
     connect(attributes_, &AttributeEditor::solverChosen, this, &MainWindow::setClothSolver);
     connect(attributes_, &AttributeEditor::thicknessTyped, this, [this](const QString& text) {
-        onceShown([this, text] {
+        onceShown([this, text, fabric = chosenFabric()] {
             ValueField* field = attributes_->thickness();
-            if (const std::optional<Expr> value = read(text, Unit::Length, field)) answer(session_.run(session::SetThickness{*value}), field);
+            if (!fabric || !session_.document().contains(*fabric)) return;
+            if (const std::optional<Expr> value = read(text, Unit::Length, field)) answer(session_.run(session::SetThickness{*fabric, *value}), field);
         });
     });
     connect(attributes_, &AttributeEditor::thicknessDragged, this, [this](double value, session::DragPhase phase) {
-        dragField(phase, session::SetThickness{Expr(value)});  // the field holds a pull to its limits
+        if (const std::optional<FabricId> fabric = chosenFabric()) dragField(phase, session::SetThickness{*fabric, Expr(value)});  // the field holds a pull to its limits
+    });
+    connect(attributes_, &AttributeEditor::coloursChosen, this, [this](FabricColour front, std::optional<FabricColour> back) {
+        if (const std::optional<FabricId> fabric = chosenFabric()) answer(session_.run(session::ColourFabric{*fabric, front, back}));
+    });
+    connect(outliner_, &Outliner::fabricAdded, this, &MainWindow::addFabric);
+    connect(outliner_, &Outliner::fabricCopyRequested, this, [this](FabricId fabric) {
+        if (session_.document().contains(fabric)) addFabric(Fabric(session_.document().get(fabric)));
+    });
+    connect(outliner_, &Outliner::fabricRenamed, this, [this](FabricId fabric, const QString& name) {
+        if (!session_.document().contains(fabric)) return;
+        const std::string wanted = name.trimmed().toStdString();
+        if (wanted != session_.document().get(fabric).name) answer(session_.run(session::RenameFabric{fabric, wanted}));
+        else refresh();  // without the spaces round it
+    });
+    connect(outliner_, &Outliner::fabricDeleteRequested, this, [this](FabricId fabric) {
+        if (session_.document().contains(fabric)) answer(session_.run(session::RemoveFabric{fabric}));
     });
     connect(outliner_, &Outliner::panelChosen, this, [this](PanelId panel) { select(panel); });
     connect(outliner_, &Outliner::panelsPicked, this, [this](const std::vector<PanelId>& panels, session::Pick how) {
@@ -1376,6 +1409,9 @@ void MainWindow::connectParts() {
         const std::vector<PanelId> chosen = drafting_.selection.panels();
         return std::ranges::contains(chosen, panel) ? chosen : std::vector<PanelId>{panel};
     };
+    connect(attributes_, &AttributeEditor::panelFabricChosen, this, [this, withIt](PanelId panel, std::optional<FabricId> fabric) {
+        if (session_.document().contains(panel)) answer(session_.run(session::CutFrom{withIt(panel), fabric}));
+    });
     connect(attributes_, &AttributeEditor::wearOrderTyped, this, [this, withIt](PanelId panel, const QString& text) {
         onceShown([this, panel, text, panels = withIt(panel)] {
             if (!std::ranges::all_of(panels, [this](PanelId each) { return session_.document().contains(each); })) return;

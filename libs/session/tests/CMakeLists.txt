@@ -20,6 +20,7 @@ twintailor_unit_tests(session SOURCES
     OnTableTests.cpp
     PanelCommandsTests.cpp
     PlacingCommandsTests.cpp
+    ReadyFabricsTests.cpp
     SeamCommandsTests.cpp
     SamplesTests.cpp
     SessionTests.cpp

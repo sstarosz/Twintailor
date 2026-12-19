@@ -294,6 +294,18 @@ QIcon icon(Icon which, QColor colour) {
     return made;
 }
 
+QIcon swatch(QColor colour) {
+    QPixmap picture(64, 64);
+    picture.fill(Qt::transparent);
+    QPainter painter(&picture);
+    painter.setRenderHint(QPainter::Antialiasing);
+    painter.setPen(QPen(theme::quiet, 4));
+    painter.setBrush(colour);
+    painter.drawRoundedRect(QRectF(8, 8, 48, 48), 8, 8);
+    painter.end();
+    return picture;
+}
+
 QToolButton* smallButton(Icon which, QColor colour, const QString& tip, QWidget* parent) {
     auto* button = new QToolButton(parent);
     button->setIcon(icon(which, colour));

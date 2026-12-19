@@ -46,13 +46,14 @@ namespace twintailor {
 namespace {
 
 // A file's first line is what wrote it and the version of its format, as
-// "twintailor 4". From version 2 on the last line is lastLine: a file without it
+// "twintailor 5". From version 2 on the last line is lastLine: a file without it
 // has lost its end. From version 3 on a seam is its stretches; before, it was
 // one whole edge to another. From version 4 on a point says how its place is
-// measured and has an offset; before, it was at a share of its edge, on it.
+// measured and has an offset; before, it was at a share of its edge, on it. From
+// version 5 on a pattern may have several fabrics, each with a name and colours.
 // Older versions are read as they are.
 constexpr std::string_view programWord = "twintailor";
-constexpr long long formatVersion = 4;
+constexpr long long formatVersion = 5;
 constexpr std::string_view lastLine = "end";
 
 // The operation types by the names they have in a file, in OpData's order.
@@ -265,6 +266,14 @@ std::string toText(const Document& doc, const SceneState& state) {
         if (parameter.unit != Unit::Length) add(out, " unit {}", unitNames[std::to_underlying(parameter.unit)]);
         out += '\n';
     }
+    // The one fabric of a new document says nothing.
+    if (const std::vector<FabricId> fabrics = doc.fabrics(); fabrics != std::vector{FabricId{}} || doc.get(fabrics.front()) != Fabric{})
+        for (FabricId id : fabrics) {
+            const Fabric& fabric = doc.get(id);
+            add(out, "fabric {} {} {} {} {} {}", id.value, quoted(fabric.name), fabric.thickness, fabric.front.red, fabric.front.green, fabric.front.blue);
+            if (fabric.back) add(out, " back {} {} {}", fabric.back->red, fabric.back->green, fabric.back->blue);
+            out += '\n';
+        }
     for (PanelId id : doc.panels()) {
         const Panel& panel = doc.get(id);
         add(out, "panel {} {} {:d} {} {} {}", id.value, quoted(panel.name), panel.construction, panel.at.x, panel.at.y, panel.angle);
@@ -277,6 +286,7 @@ std::string toText(const Document& doc, const SceneState& state) {
         }
         // Next to the body says nothing: it is what a panel is unless told.
         if (panel.wearOrder != 0) add(out, "worn {}\n", panel.wearOrder);
+        if (panel.fabric) add(out, "cutfrom {}\n", panel.fabric->value);
         for (OpId op : doc.operations(id)) {
             const OpData& data = doc.get(op);
             add(out, "op {} {} {:d}", op.value, typeNames[data.index()], doc.enabled(op));
@@ -313,8 +323,6 @@ std::string toText(const Document& doc, const SceneState& state) {
         if (seam.hold != 1.0) add(out, " hold {}", seam.hold);
         out += seam.on ? "\n" : " off\n";
     }
-    // The fabric says nothing when it is the one a new document has.
-    if (doc.fabric() != Fabric{}) add(out, "fabric {}\n", doc.fabric().thickness);
     // A measurement that is to be placed again has no triangle.
     for (MeasurementId id : doc.measurements()) {
         const Measurement& measured = doc.get(id);
@@ -579,6 +587,7 @@ private:
             {"panel", &Reader::readPanel},
             {"arrange", &Reader::readArrangement},
             {"worn", &Reader::readWearOrder},
+            {"cutfrom", &Reader::readPanelFabric},
             {"op", &Reader::readOperation},
             {"seam", &Reader::readSeam},
             {"measure", &Reader::readMeasurement},
@@ -814,12 +823,44 @@ private:
         doc_.set(id, std::move(measured));
     }
 
-    // The fabric's thickness. The window writes none outside its limits, so one that is has been damaged.
+    // The window writes no thickness outside its limits, so one that is has been damaged.
     void readFabric(Words& words) {
+        // Before a pattern could have several, its one fabric was saved as its thickness alone.
+        const std::optional<FabricId> id = version_ < 5 ? std::nullopt : std::optional(FabricId{words.chosen()});
+        Fabric fabric;
+        if (id) {
+            if (id->value != 0) fresh(id->value);
+            fabric.name = words.word();
+        }
         const double thickness = words.real();
         if (thickness < thinnestFabric || thickness > thickestFabric)
             throw Problem{std::format("the fabric's thickness must be between {:g} and {:g} cm", thinnestFabric, thickestFabric)};
-        doc_.set(Fabric{.thickness = thickness});
+        fabric.thickness = thickness;
+        if (!id) {
+            doc_.set(FabricId{}, std::move(fabric));
+            return;
+        }
+        fabric.front = readColour(words);
+        if (!words.done()) {
+            if (words.word() != "back") throw Problem{"a fabric is followed by a word this program does not know"};
+            fabric.back = readColour(words);
+        }
+        if (!std::exchange(fabricsRead_, true)) DocumentAccess::clearFabrics(doc_);
+        else if (doc_.contains(*id)) throw Problem{std::format("the id {} is used twice", id->value)};
+        DocumentAccess::restore(doc_, *id, std::move(fabric));
+    }
+
+    static FabricColour readColour(Words& words) {
+        FabricColour colour;
+        for (uint8_t* part : {&colour.red, &colour.green, &colour.blue}) *part = static_cast<uint8_t>(words.count(255));
+        return colour;
+    }
+
+    void readPanelFabric(Words& words) {
+        if (!panel_) throw Problem{"a fabric is chosen before any panel"};
+        const FabricId fabric{words.chosen()};
+        if (!doc_.contains(fabric)) throw Problem{"a panel is cut from a fabric that is not in the file"};
+        doc_.setFabric(*panel_, fabric);
     }
 
     // ---- How the scene was left ----
@@ -932,6 +973,7 @@ private:
     std::vector<uint32_t> seen_;      // every id read so far
     std::optional<PanelId> panel_;    // the panel the "op" lines belong to
     std::size_t lineNumber_ = 0;
+    bool fabricsRead_ = false;        // a fabric of the file has taken the place of a new document's
     long long version_ = 0;           // as the first line says; 0 until it has been read
     bool ended_ = false;              // the last line has come
 };

@@ -89,14 +89,41 @@ TEST_CASE("the fabric is given a thickness within its limits, and an undo takes 
 {
     Box start;
     Editor editor(start.doc);
-    REQUIRE(editor.run(SetThickness{0.4_cm}));
-    EXPECT((editor.document().fabric().thickness == 0.4), "a wool");
-    const auto thick = editor.run(SetThickness{2_cm});
-    EXPECT((!thick && thick.error().find("Between") == 0 && editor.document().fabric().thickness == 0.4), "too thick");
+    REQUIRE(editor.run(SetThickness{FabricId{}, 0.4_cm}));
+    EXPECT((editor.document().get(FabricId{}).thickness == 0.4), "a wool");
+    const auto thick = editor.run(SetThickness{FabricId{}, 2_cm});
+    EXPECT((!thick && thick.error().find("Between") == 0 && editor.document().get(FabricId{}).thickness == 0.4), "too thick");
     const Param wide = start.doc.add(Parameter{.name = "wide", .value = 0.2});
-    EXPECT((!editor.run(SetThickness{wide}) && editor.document().fabric().thickness == 0.4), "a formula is not taken");
+    EXPECT((!editor.run(SetThickness{FabricId{}, wide}) && editor.document().get(FabricId{}).thickness == 0.4), "a formula is not taken");
     REQUIRE(editor.undo());
-    EXPECT((editor.document().fabric() == Fabric{}), "undone");
+    EXPECT((editor.document().get(FabricId{}) == Fabric{}), "undone");
+}
+
+TEST_CASE("a fabric is added like another, named, coloured and given to panels, and removed unless it is the only one; each is one undo")
+{
+    Box start;
+    Editor editor(start.doc);
+    EXPECT(!editor.run(RemoveFabric{FabricId{}}), "the only fabric is not removed");
+    const auto outlines = editor.shapesVersion();
+    const auto added = editor.run(AddFabric{Fabric{}});
+    REQUIRE(added);
+    const FabricId red = added->fabric;
+    EXPECT(editor.document().get(red).name == "Cotton Poplin 2", "it has the first free name");
+    EXPECT(editor.document().fabricOf(start.panel) == FabricId{}, "no panel is cut from it yet");
+    REQUIRE(editor.run(RenameFabric{red, "Red"}));
+    EXPECT(!editor.run(RenameFabric{red, "  "}), "a name of spaces is refused");
+    REQUIRE(editor.run(ColourFabric{red, {200, 20, 30}, FabricColour{255, 255, 255}}));
+    EXPECT((editor.document().get(red) == Fabric{.name = "Red", .front = {200, 20, 30}, .back = FabricColour{255, 255, 255}}), "named and coloured");
+    EXPECT(editor.shapesVersion() == outlines, "none of it makes the outlines, or the cloth, again");
+
+    REQUIRE(editor.run(CutFrom{{start.panel}, red}));
+    EXPECT(editor.document().fabricOf(start.panel) == red, "the panel is cut from it");
+    REQUIRE(editor.run(RemoveFabric{red}));
+    EXPECT(editor.document().fabricOf(start.panel) == FabricId{}, "removed, the panel is cut from the one that is left");
+    REQUIRE(editor.undo());
+    EXPECT(editor.document().fabricOf(start.panel) == red, "undone, from the red one again");
+    REQUIRE(editor.run(CutFrom{{start.panel}, std::nullopt}));
+    EXPECT(!editor.document().get(start.panel).fabric, "and the choice can be taken back");
 }
 
 TEST_CASE("a parameter is added with the first free name, renamed to one that formulas can use, and removed")

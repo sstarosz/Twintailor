@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.3.0 (in development)
+
+- **Fabrics**: a list of fabrics in the Outliner, with five ready ones by name
+  (Cotton Poplin, Wool Suiting, Silk Satin, Classic Cotton Denim, Cotton Single
+  Jersey), and a fabric for each panel. Each has a colour for its front and its
+  back, the same in 3D and on the table, and a thickness. The Pleated skirt
+  sample is navy with one red pleat.
+  ![The Pleated skirt sample, navy with one red pleat, and its two fabrics in the
+  Outliner](https://github.com/sstarosz/Twintailor/blob/pictures/PRNUM/fabrics.png?raw=true)
+
+Files saved by 0.2 open in 0.3. Files saved by 0.3 do not open in 0.2.
+
+
 ## 0.2.0
 
 Drafting on the table: darts, pleats, creases, curved lines, and seams sewn

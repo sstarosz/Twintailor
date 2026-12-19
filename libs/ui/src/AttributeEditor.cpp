@@ -5,6 +5,7 @@
 
 #include <QApplication>
 #include <QCheckBox>
+#include <QColorDialog>
 #include <QComboBox>
 #include <QEasingCurve>
 #include <QFrame>
@@ -167,6 +168,23 @@ AttributeEditor::AttributeEditor(QWidget* parent) : QScrollArea(parent) {
                                  {{TableField::X, "x", Unit::Length, 0, 0}, {TableField::Y, "y", Unit::Length, 0, 1}, {TableField::Angle, "Angle", Unit::Angle, 1, 0}},
                                  table_);
 
+    cutFromSection_ = new Section("Cut from", page_);
+    auto* cutFrom = new QGridLayout(cutFromSection_->content());
+    cutFrom->setContentsMargins(8, 6, 8, 6);
+    cutFrom->setSpacing(4);
+    cutFrom->addWidget(quietLabel("Fabric", cutFromSection_->content()), 0, 0);
+    panelFabric_ = new QComboBox(cutFromSection_->content());
+    panelFabric_->setObjectName("panelFabric");
+    panelFabric_->setToolTip("What this panel is cut from. Several panels selected take it together. Add fabrics in the Outliner.");
+    takeWheelOnlyWithFocus(*panelFabric_);
+    fitItsPlace(*panelFabric_);
+    cutFrom->addWidget(panelFabric_, 0, 1);
+    cutFrom->setColumnStretch(1, 1);
+    connect(panelFabric_, &QComboBox::activated, this, [this](int chosen) {
+        if (panel_) emit panelFabricChosen(*panel_, chosen > 0 ? std::optional(fabrics_[static_cast<std::size_t>(chosen) - 1]) : std::nullopt);
+    });
+    column->addWidget(cutFromSection_);
+
     // Which cloth this panel is worn over: a jacket's panels over a shirt's.
     wornSection_ = new Section("Worn", page_);
     auto* worn = new QGridLayout(wornSection_->content());
@@ -240,13 +258,37 @@ AttributeEditor::AttributeEditor(QWidget* parent) : QScrollArea(parent) {
     simulationSection_->setVisible(false);
     column->addWidget(simulationSection_);
 
-    // The fabric's, shown when its row is chosen in the Outliner.
-    fabricSection_ = new Section("Fabric", page_);
-    auto* fabric = new QGridLayout(fabricSection_->content());
+    // A fabric's, shown when its row is chosen in the Outliner.
+    lookSection_ = new Section("Look", page_);
+    auto* look = new QGridLayout(lookSection_->content());
+    look->setContentsMargins(8, 6, 8, 6);
+    look->setSpacing(4);
+    look->addWidget(quietLabel("Front", lookSection_->content()), 0, 0);
+    front_ = new QPushButton(lookSection_->content());
+    front_->setObjectName("fabricFront");
+    front_->setToolTip("The colour of the fabric's front, in 3D and on the table. Click to pick another.");
+    look->addWidget(front_, 0, 1);
+    look->addWidget(quietLabel("Back", lookSection_->content()), 1, 0);
+    back_ = new QPushButton(lookSection_->content());
+    back_->setObjectName("fabricBack");
+    back_->setToolTip("The colour of the fabric's back. Until one is picked, it is a darker shade of the front.");
+    look->addWidget(back_, 1, 1);
+    backAsFront_ = smallButton(Icon::Reset, theme::text, "Make the back a darker shade of the front again", lookSection_->content());
+    backAsFront_->setObjectName("fabricBackAsFront");
+    look->addWidget(backAsFront_, 1, 2);
+    look->setColumnStretch(1, 1);
+    connect(front_, &QPushButton::clicked, this, [this] { pickColour(false); });
+    connect(back_, &QPushButton::clicked, this, [this] { pickColour(true); });
+    connect(backAsFront_, &QToolButton::clicked, this, [this] { emit coloursChosen(look_.front, std::nullopt); });
+    lookSection_->setVisible(false);
+    column->addWidget(lookSection_);
+
+    physicsSection_ = new Section("Physics", page_);
+    auto* fabric = new QGridLayout(physicsSection_->content());
     fabric->setContentsMargins(8, 6, 8, 6);
     fabric->setSpacing(4);
-    fabric->addWidget(quietLabel("Thickness", fabricSection_->content()), 0, 0);
-    thickness_ = new ValueField(Unit::Length, fabricSection_->content());
+    fabric->addWidget(quietLabel("Thickness", physicsSection_->content()), 0, 0);
+    thickness_ = new ValueField(Unit::Length, physicsSection_->content());
     thickness_->setObjectName("fabricThickness");
     thickness_->setToolTip("How thick the fabric is: 1 mm is a cotton shirting, 3 mm a wool coating. The 3D view draws the cloth this thick; "
                            "layers of cloth that touch lie this far apart.");
@@ -256,8 +298,8 @@ AttributeEditor::AttributeEditor(QWidget* parent) : QScrollArea(parent) {
     fabric->setColumnStretch(1, 1);
     connect(thickness_, &ValueField::typed, this, &AttributeEditor::thicknessTyped);
     connect(thickness_, &ValueField::dragged, this, &AttributeEditor::thicknessDragged);
-    fabricSection_->setVisible(false);
-    column->addWidget(fabricSection_);
+    physicsSection_->setVisible(false);
+    column->addWidget(physicsSection_);
 
     seamsSection_ = new Section("Seams", page_);
     seamRows_ = new QVBoxLayout(seamsSection_->content());
@@ -329,18 +371,22 @@ void AttributeEditor::show(const Document& doc, const Result& shapes, std::optio
     const bool seamsAlone = !panel && !seams.empty();
     const bool settingsAlone = !panel && !seamsAlone && settings.has_value();
     page_->setVisible(panel || seamsAlone || settingsAlone);
-    for (Section* section : {spaceSection_, tableSection_, layersSection_}) section->setVisible(panel.has_value());
+    for (Section* section : {cutFromSection_, spaceSection_, tableSection_, layersSection_}) section->setVisible(panel.has_value());
     const SimulationNow* simulation = settingsAlone ? std::get_if<SimulationNow>(&*settings) : nullptr;
     const Fabric* fabric = settingsAlone ? std::get_if<Fabric>(&*settings) : nullptr;
     simulationSection_->setVisible(simulation != nullptr);
-    fabricSection_->setVisible(fabric != nullptr);
+    lookSection_->setVisible(fabric != nullptr);
+    physicsSection_->setVisible(fabric != nullptr);
     if (simulation) {
         const QSignalBlocker quiet(ground_);
         ground_->setChecked(simulation->ground);
         const QSignalBlocker alsoQuiet(solver_);
         solver_->setCurrentIndex(static_cast<int>(simulation->solver));
     }
-    if (fabric) thickness_->show(fabric->thickness);
+    if (fabric) {
+        thickness_->show(fabric->thickness);
+        showLook(*fabric);
+    }
     if (!panel) {
         wornSection_->setVisible(false);
         particlesSection_->setVisible(false);
@@ -353,6 +399,7 @@ void AttributeEditor::show(const Document& doc, const Result& shapes, std::optio
     }
     const twintailor::Panel& p = doc.get(*panel);  // QFrame has a Panel of its own
     rebuildLayers(doc, shapes);
+    showPanelFabric(doc, *panel);
 
     const Arrangement& in = p.arrangement;
     const std::array space{in.at.x, in.at.y, in.at.z, in.turn, in.tilt, in.roll, in.wrap};
@@ -366,6 +413,56 @@ void AttributeEditor::show(const Document& doc, const Result& shapes, std::optio
     distance_->show(p.particleDistance.value_or(defaultParticleDistance));
 
     rebuildSeams(doc, shapes, *panel);
+}
+
+void AttributeEditor::showLook(const Fabric& fabric) {
+    look_ = fabric;
+    const auto say = [](QPushButton* button, const FabricColour& colour) {
+        const QColor shown(colour.red, colour.green, colour.blue);
+        button->setIcon(swatch(shown));
+        button->setText(shown.name());
+    };
+    say(front_, fabric.front);
+    if (fabric.back) say(back_, *fabric.back);
+    else {
+        back_->setIcon(QIcon());
+        back_->setText("Darker front");
+    }
+    backAsFront_->setVisible(fabric.back.has_value());
+}
+
+void AttributeEditor::pickColour(bool ofBack) {
+    const FabricColour from = ofBack ? look_.back.value_or(look_.front) : look_.front;
+    auto* dialog = new QColorDialog(QColor(from.red, from.green, from.blue), this);
+    dialog->setAttribute(Qt::WA_DeleteOnClose);
+    dialog->setWindowTitle(QString::fromStdString(look_.name) + (ofBack ? ": back" : ": front"));
+    connect(dialog, &QColorDialog::colorSelected, this, [this, ofBack](const QColor& picked) {
+        const FabricColour colour{static_cast<std::uint8_t>(picked.red()), static_cast<std::uint8_t>(picked.green()), static_cast<std::uint8_t>(picked.blue())};
+        if (ofBack) emit coloursChosen(look_.front, colour);
+        else emit coloursChosen(colour, look_.back);
+    });
+    dialog->open();  // the window waits for it, so it is still this fabric that is shown
+}
+
+void AttributeEditor::showPanelFabric(const Document& doc, PanelId panel) {
+    fabrics_ = doc.fabrics();
+    const auto nameOf = [&](FabricId fabric) { return QString::fromStdString(doc.get(fabric).name); };
+    const auto swatchOf = [&](FabricId fabric) {
+        const FabricColour& front = doc.get(fabric).front;
+        return swatch({front.red, front.green, front.blue});
+    };
+    // What it is cut from while nothing is chosen for it, and why.
+    const std::optional<PanelId> from = doc.cutAs(panel);
+    const FabricId without = from ? doc.fabricOf(*from) : fabrics_.front();
+    const QSignalBlocker quiet(panelFabric_);
+    panelFabric_->clear();
+    panelFabric_->addItem(swatchOf(without), nameOf(without) + (from ? ", as " + QString::fromStdString(doc.get(*from).name) : QString(", the first fabric")));
+    int chosen = 0;
+    for (const FabricId fabric : fabrics_) {
+        panelFabric_->addItem(swatchOf(fabric), nameOf(fabric));
+        if (doc.get(panel).fabric == fabric) chosen = panelFabric_->count() - 1;
+    }
+    panelFabric_->setCurrentIndex(chosen);
 }
 
 void AttributeEditor::showMesh(std::optional<MeshCounts> counts) {

@@ -27,7 +27,6 @@ namespace {
 
 // The meaning of colours, as on the table.
 constexpr Colour bodyColour{0.55F, 0.56F, 0.6F};
-constexpr Colour clothColour{0.82F, 0.83F, 0.86F};
 constexpr Colour selectedColour{1.0F, 0.75F, 0.27F};
 constexpr Colour instanceColour{0.75F, 0.62F, 0.95F};
 // The table's seam blue, deeper: it is seen against pale cloth, not the dark table.
@@ -66,6 +65,10 @@ std::vector<Point> pointsOf(std::span<const Vec3> places) {
     points.reserve(places.size());
     for (const Vec3& place : places) points.push_back(pointOf(place));
     return points;
+}
+
+constexpr Colour colourOf(FabricColour fabric) {
+    return {static_cast<float>(fabric.red) / 255.0F, static_cast<float>(fabric.green) / 255.0F, static_cast<float>(fabric.blue) / 255.0F};
 }
 
 // A panel's back: its colour, darker and cooler, so that which way it faces
@@ -810,13 +813,20 @@ Scene sceneOf(const session::Session& session, const SceneOptions& options, Body
                               });
         const bool selected = (options.selected && *options.selected == panel.panel) || std::ranges::contains(options.others, panel.panel);
         Surface surface;
-        surface.colour = selected ? selectedColour : instance && options.markInstances ? instanceColour : clothColour;
+        // A panel taken out of the document is still in the mesh until that is made again.
+        const Fabric fabric = doc.contains(panel.panel) ? doc.get(doc.fabricOf(panel.panel)) : Fabric{};
+        const bool marked = selected || (instance && options.markInstances);
+        surface.colour = selected ? selectedColour : marked ? instanceColour : colourOf(fabric.front);
         // Seen through, the cloth's two sides are one sheet of glass, as the see-through body is.
         if (!session.panelActive(panel.panel)) {
             surface.colour.alpha = inactiveAlpha;
             surface.nearestOnly = true;
         }
         surface.back = behind(surface.colour);
+        if (fabric.back && !marked) {
+            surface.back = colourOf(*fabric.back);
+            surface.back->alpha = surface.colour.alpha;
+        }
         surface.panel = panel.panel;
         if (selected)
             for (const Vec3& p : positions[i]) include(scene.chosen, p);

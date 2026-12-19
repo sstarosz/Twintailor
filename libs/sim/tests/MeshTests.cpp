@@ -603,7 +603,7 @@ TEST_CASE("a pleat stitched down to its hip line is two creases bent at the hip 
         for (const Stitch& stitch : cloth.stitches) {
             const std::optional<double> fold = downTheLine(lines.fold[0], lines.fold[1], mesh.points[stitch.pointB]);
             const std::optional<double> under = downTheLine(lines.laidOn[0], lines.laidOn[1], mesh.points[stitch.pointA]);
-            if (fold && under && std::abs(*fold - *under) < 1e-6 && std::abs(stitch.under + 2.0 * doc.fabric().thickness) < 1e-9) ++stitched;
+            if (fold && under && std::abs(*fold - *under) < 1e-6 && std::abs(stitch.under + 2.0 * doc.get(FabricId{}).thickness) < 1e-9) ++stitched;
         }
     }
     EXPECT(creased, "the fold turns the cloth right back towards its back, the inner fold towards its front, above the hip line and under it");
@@ -652,7 +652,7 @@ TEST_CASE("a pleat a split goes through is stitched down from one piece to the o
             const Vec2 on = cutOff.points[stitch.pointB], under = rest.points[stitch.pointA];
             ++down8;
             asFarDown = asFarDown && std::abs(on.x - lines.fold[0].x) < 1e-6 && std::abs(under.x - lines.laidOn[0].x) < 1e-6 && std::abs(on.y - under.y) < 1e-6 && on.y > 12.0 - 1e-6 &&
-                        std::abs(stitch.under + 2.0 * doc.fabric().thickness) < 1e-9;
+                        std::abs(stitch.under + 2.0 * doc.get(FabricId{}).thickness) < 1e-9;
             continue;
         }
         if (stitch.panelA != pieceIs || stitch.panelB != restIs) continue;
@@ -660,7 +660,7 @@ TEST_CASE("a pleat a split goes through is stitched down from one piece to the o
         if (stitch.seam == waist && stitch.under != 0.0) {
             ++layers;
             // The layer in the rest lies two thicknesses under the piece's face, as far from the fold as from the line it is laid on.
-            inPlace = inPlace && std::abs(stitch.under - 2.0 * doc.fabric().thickness) < 1e-9 && std::abs(std::abs(on.x - lines.fold[0].x) - std::abs(under.x - lines.laidOn[0].x)) < 1e-6;
+            inPlace = inPlace && std::abs(stitch.under - 2.0 * doc.get(FabricId{}).thickness) < 1e-9 && std::abs(std::abs(on.x - lines.fold[0].x) - std::abs(under.x - lines.laidOn[0].x)) < 1e-6;
         }
     }
     std::printf("      split pleat: %zu stitches hold it down across the two pieces, %zu sew the layer in the other piece to the band's seam\n", down8, layers);
@@ -805,7 +805,7 @@ TEST_CASE("a seam along a pleated edge is sewn through the layers of each pleat:
     const PanelMesh& mesh = *cloth.find(panel);
     REQUIRE(mesh.problem.empty());
     const auto skirt = static_cast<uint32_t>(&mesh - cloth.panels.data());
-    const double thickness = doc.fabric().thickness;
+    const double thickness = doc.get(FabricId{}).thickness;
     std::size_t through = 0, hidden = 0, sewn = 0;
     bool inPlace = true;
     for (const Pleat& pleat : shapes[panel].pleats) {
@@ -870,7 +870,7 @@ TEST_CASE("a cut that one side of a seam has and the other is too near a cut of 
 TEST_CASE("the edge of a pleated piece laps under what its seam sews it to: every stitch of that seam holds it in from the other edge, a layer under it; a seam with no pleats is sewn edge to edge")
 {
     Document doc;
-    doc.set(Fabric{.thickness = 0.1});
+    doc.set(FabricId{}, Fabric{.thickness = 0.1});
     const PanelId panel = doc.add(Panel{.name = "skirt"});
     const OpRef<Rect> rect = doc.add(panel, Rect{.width = 24_cm, .height = 20_cm});
     doc.add(panel, Pleats{.edge = rect.top(), .count = 4, .depth = 3_cm});

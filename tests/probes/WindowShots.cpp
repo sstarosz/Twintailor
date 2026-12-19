@@ -5,7 +5,7 @@
 // look at a change of the window by eye. It checks nothing; one short run is a
 // test that the program still works.
 //
-//   twintailor_window_shots <folder>
+//   twintailor_window_shots <folder> [scene]   the one scene of that name, or all
 //
 // It runs the real window on Qt's off-screen platform with the system's fonts,
 // so nothing shows on the screen, and the mouse is moved only inside the
@@ -21,6 +21,7 @@
 #include <QScreen>
 #include <QToolButton>
 #include <QWheelEvent>
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstdio>
@@ -94,6 +95,7 @@ void pull(QWidget& field, double pixels) {
 struct Shots {
     MainWindow& window;
     QDir folder;
+    std::string only;  // empty: every scene
     int saved = 0;
 
     void settle() {
@@ -122,6 +124,7 @@ struct Shots {
     }
     // One case: what goes wrong in it is said, and the next goes on.
     void scene(const char* name, const std::function<void()>& made) {
+        if (!only.empty() && only != name) return;
         try {
             made();
         } catch (const std::exception& error) {
@@ -158,7 +161,7 @@ int main(int argc, char** argv) {
     MainWindow window{session::Threading::OneStepPerAdvance};
     window.resize(1900, 1000);
     window.show();
-    Shots shots{window, QDir(where)};
+    Shots shots{window, QDir(where), argc > 2 ? argv[2] : ""};
     TableView& table = *window.table();
 
     shots.scene("pleats", [&] {
@@ -317,6 +320,27 @@ int main(int argc, char** argv) {
             QApplication::sendEvent(&table, &out);
         }
         shots.save("window");
+    });
+
+    shots.scene("fabrics", [&] {
+        // The pleated skirt sewn and draped, its red pleat's fabric chosen.
+        for (QAction* sample : window.findChildren<QAction*>())
+            if (sample->text().contains("Pleated skirt")) {
+                sample->trigger();
+                break;
+            }
+        shots.settle();
+        for (int i = 0; i < 400 && !window.session().bodyReady(); ++i) window.tick();
+        window.shelf()->simulate()->setChecked(true);
+        for (int i = 0; i < 2000 && window.session().cloth().time < 6.0; ++i) window.tick();
+        window.shelf()->simulate()->setChecked(false);
+        window.space()->frame();
+        window.chooseSetting(window.session().document().fabrics().back());
+        shots.save("fabrics");
+        const Document& doc = window.session().document();
+        const std::vector<PanelId> panels = doc.panels();
+        window.select(*std::ranges::find(panels, "red pleat", [&](PanelId panel) { return doc.get(panel).name; }));
+        shots.save("fabric of a panel");
     });
 
     shots.scene("developer", [&] {

@@ -246,7 +246,7 @@ TEST_CASE("a fold held less than all the way in thick cloth is round: the cloth 
     // turned at the fold's own line.
     const auto folded = [](double hold) {
         Document doc;
-        doc.set(Fabric{.thickness = 0.4});
+        doc.set(FabricId{}, Fabric{.thickness = 0.4});
         const PanelId panel = doc.add(Panel{.name = "sheet"});
         const OpRef<Rect> rect = doc.add(panel, Rect{.width = 30_cm, .height = 30_cm});
         const LineOnEdges across = lineOnEdges(doc, panel, {rect.left(), 0.5}, {rect.right(), 0.5});
@@ -650,7 +650,7 @@ TEST_CASE("a thicker fabric bends less easily: hung over a bar, a 5 mm cloth fol
     // A strip 6 cm wide and 60 cm long laid across a bar 2 cm thick, 100 cm up, its middle on the bar.
     const auto hung = [](double thickness) {
         Document doc;
-        doc.set(Fabric{.thickness = thickness});
+        doc.set(FabricId{}, Fabric{.thickness = thickness});
         const PanelId panel = doc.add(Panel{.name = "strip"});
         doc.add(panel, Rect{.width = 6_cm, .height = 60_cm});
         doc.arrange(panel, Arrangement{.placed = true, .at = {0, 102, 0}, .tilt = 90});
@@ -685,7 +685,7 @@ TEST_CASE("a flap of cloth held at one end sags as a beam of its fabric's stiffn
     static constexpr double overhang = 4.0;  // cm past the held part
     const auto drop = [](double thickness, double particleDistance) {
         Document doc;
-        doc.set(Fabric{.thickness = thickness});
+        doc.set(FabricId{}, Fabric{.thickness = thickness});
         const PanelId panel = doc.add(Panel{.name = "flap"});
         doc.add(panel, Rect{.width = 12_cm, .height = 8_cm});
         doc.arrange(panel, Arrangement{.placed = true, .at = {0, 100, 0}, .tilt = 90});
@@ -787,7 +787,7 @@ TEST_CASE("layers of cloth that touch rest further apart in a thicker fabric, by
     // A sheet dropped onto another lying on the floor, in a fabric 0.2 mm thick and in one 8 mm thick.
     const auto settle = [](double thickness) {
         Document doc;
-        doc.set(Fabric{.thickness = thickness});
+        doc.set(FabricId{}, Fabric{.thickness = thickness});
         PanelId lower = doc.add(Panel{.name = "lower"});
         doc.add(lower, Rect{.width = 40_cm, .height = 40_cm});
         PanelId upper = doc.add(Panel{.name = "upper"});
@@ -831,7 +831,7 @@ TEST_CASE("stepped by triangles, a sheet dropped onto another rests on it as far
     };
     const auto settle = [](double thickness, double particles) {
         Document doc;
-        doc.set(Fabric{.thickness = thickness});
+        doc.set(FabricId{}, Fabric{.thickness = thickness});
         PanelId lower = doc.add(Panel{.name = "lower"});
         doc.add(lower, Rect{.width = 40_cm, .height = 40_cm});
         PanelId upper = doc.add(Panel{.name = "upper"});
@@ -1740,7 +1740,7 @@ TEST_CASE("a seam sewn through the layers of a pleat holds each layer behind the
 {
     // 24 cm at the band with four pleats 3 cm deep, free under the band, of cloth 3 mm thick.
     Document doc;
-    doc.set(Fabric{.thickness = 0.3});
+    doc.set(FabricId{}, Fabric{.thickness = 0.3});
     const PanelId band = doc.add(Panel{.name = "band"});
     const OpRef<Rect> bandRect = doc.add(band, Rect{.width = 24_cm, .height = 3_cm});
     doc.arrange(band, Arrangement{.placed = true, .at = {0, 150, 0}});

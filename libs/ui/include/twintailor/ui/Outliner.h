@@ -1,6 +1,6 @@
 #pragma once
-// The scene as a tree, as Maya's Outliner: the simulation, the body, the fabric,
-// the panels, the seams, the measurements. Choosing the simulation's or the fabric's row is
+// The scene as a tree, as Maya's Outliner: the simulation, the body, the fabrics,
+// the panels, the seams, the measurements. Choosing the simulation's or a fabric's row is
 // reported: the Attribute Editor then shows its settings.
 // A panel's icon says what it is: mirrored (pink), an instance (violet).
 // The body's row has two buttons, also in its menu: an eye, to hide the body
@@ -19,6 +19,8 @@
 // on "Seams" does so for all of them. A measurement's row and "Measurements"
 // have the same eyes, for the tapes on the body. A click on a button leaves the selection
 // as it was.
+// The plus on "Fabrics", also in its menu, offers the ready fabrics. A fabric's
+// row says how many panels are cut from it, and is renamed, copied and deleted as a panel's is.
 //
 //   outliner->show(doc, shapes, selected, others, {.name = "avatarV1.obj"});
 //   connect(outliner, &Outliner::panelChosen, ...);
@@ -26,6 +28,7 @@
 #include <QTreeWidget>
 #include <optional>
 #include <string>
+#include <variant>
 #include <vector>
 
 #include "twintailor/core/Ids.h"
@@ -33,6 +36,7 @@
 
 namespace twintailor {
 class Document;
+struct Fabric;
 struct Result;
 }  // namespace twintailor
 
@@ -53,8 +57,10 @@ public:
         friend bool operator==(const Body&, const Body&) = default;
     };
     // The rows of settings, which are not a thing in the scene: chosen, the Attribute Editor shows them.
-    enum class Setting { simulation, fabric };
-    Q_ENUM(Setting)
+    struct Simulation {
+        friend bool operator==(Simulation, Simulation) = default;
+    };
+    using Setting = std::variant<Simulation, FabricId>;
     // `selected` is the current row and `others` the panels selected with it: all their rows are lit.
     // `setting`: its row is the one chosen, when no panel or seam is.
     void show(const Document& doc, const Result& shapes, std::optional<PanelId> selected, const std::vector<PanelId>& others, const Body& body, const std::vector<SeamId>& chosen = {},
@@ -71,10 +77,14 @@ public:
 
     // For tests and the window: the panels in the order shown.
     std::vector<PanelId> panelsShown() const;
+    std::vector<FabricId> fabricsShown() const;
+    QString rowName(FabricId fabric) const;
     std::vector<PanelId> panelsLit() const;  // those whose rows are lit as selected, in the order shown
     void choose(PanelId panel);                   // as a click on its row
     void choose(Setting setting) { emit settingChosen(setting); }  // as a click on its row
     void rename(PanelId panel, const QString& name);  // as typing a name into its row
+    void rename(FabricId fabric, const QString& name);
+    void remove(FabricId fabric) { emit fabricDeleteRequested(fabric); }
     void copy(PanelId panel) { emit copyRequested(panel); }      // as "Copy" in its menu
     void remove(PanelId panel) { emit deleteRequested(panel); }  // as "Delete" in its menu
     void setBaseOnly(PanelId panel, bool on);                    // as ticking "Base only" in its menu
@@ -85,6 +95,10 @@ public:
 
 signals:
     void settingChosen(twintailor::ui::Outliner::Setting setting);
+    void fabricAdded(const twintailor::Fabric& fabric);
+    void fabricCopyRequested(twintailor::FabricId fabric);
+    void fabricRenamed(twintailor::FabricId fabric, QString name);
+    void fabricDeleteRequested(twintailor::FabricId fabric);
     void panelChosen(twintailor::PanelId panel);
     // Ctrl-click (Toggle, one panel) or Shift-click (Add, the rows from the current one to the clicked, which is last).
     void panelsPicked(std::vector<twintailor::PanelId> panels, twintailor::session::Pick how);
@@ -112,6 +126,7 @@ protected:
 
 private:
     static std::optional<PanelId> panelOf(const QTreeWidgetItem* item);
+    static std::optional<FabricId> fabricOf(const QTreeWidgetItem* item);
     static std::optional<SeamId> seamOf(const QTreeWidgetItem* item);
     static std::optional<MeasurementId> measurementOf(const QTreeWidgetItem* item);
     // A press on one of a row's buttons: does what it says. False: not on one.
@@ -119,7 +134,8 @@ private:
     // A press with Ctrl or Shift on a panel's row: reports the panels picked. False: not one.
     bool pressToPick(const QMouseEvent* event);
     void showState(QTreeWidgetItem* item);  // a panel row's buttons and colour
-    QTreeWidgetItem* rowOf(Setting setting) const { return setting == Setting::fabric ? fabric_ : simulation_; }
+    QTreeWidgetItem* rowOf(Setting setting) const;
+    void offerFabrics(QPoint where);  // the menu of the ready ones, at a place on the screen
     void showSeamRows();                    // the seams' eyes, and the one on "Seams"
     // The eye on "Seams": hides every seam, or shows them all when all are hidden.
     void toggleAllSeams();
@@ -133,7 +149,7 @@ private:
 
     Body bodyNow_{.shown = false, .ready = false};  // unlike any body, so that the first one is shown
     QTreeWidgetItem* simulation_;
-    QTreeWidgetItem* fabric_;
+    QTreeWidgetItem* fabrics_;
     QTreeWidgetItem* body_;
     QTreeWidgetItem* panels_;
     QTreeWidgetItem* seams_;

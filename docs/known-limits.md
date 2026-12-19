@@ -622,8 +622,15 @@ label on GitHub.
 
 ## FAB: fabrics
 
-- One fabric for everything. Only its thickness can be set; its weight,
-  stretch and friction are fixed. A thicker fabric bends less easily, by the
+- Fabrics differ in their colours and thickness only: their weight, stretch and
+  friction are fixed, and the same for all. So the ready fabrics look different
+  but all fall as a cotton does.
+- The cloth keeps all its layers as far apart as the thickest fabric of the
+  garment is thick, also where two thin panels touch, and bends every panel as
+  that one. The 3D view draws each panel as thick as its own fabric.
+- A selected panel is amber in 3D, not its fabric's colour, and the table darkens
+  pale colours. A fabric has no texture.
+- A thicker fabric bends less easily, by the
   square of how much thicker it is than 1 mm (5 mm bends 25 times less
   easily), whatever it is woven from; being no heavier, a thick fabric here
   hangs stiffer than a real one of that thickness. A stiff cloth swings for
@@ -631,8 +638,7 @@ label on GitHub.
 - How stiff flat cloth is follows its thickness too and cannot be set apart
   from it: 1 mm is a cotton shirting, so a soft wool or a silk of the same
   thickness stands as flat as cotton does.
-- The simulation's settings hold the ground only, and the fabric's its
-  thickness only: gravity, the rest of the fabric and the collision with
+- The simulation's settings hold the ground only: gravity and the collision with
   itself are fixed. Hiding the body in the Outliner also takes it
   out of the simulation; that will become a setting of its own.
 

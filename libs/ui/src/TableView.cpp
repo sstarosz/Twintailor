@@ -293,7 +293,7 @@ void TableView::show(const Document& doc, const Result& shapes, std::optional<Pa
     for (const PanelResult& result : shapes.panels) {
         if (!doc.contains(result.panel) || result.pattern.vertices.empty()) continue;
         const Panel& panel = doc.get(result.panel);
-        Drawn d{result.panel, panel.name, placedOnTable(result.pattern, panel.angle, panel.at), {}, false, panel.at, panel.angle, {}, {}, {}, {}};
+        Drawn d{result.panel, panel.name, placedOnTable(result.pattern, panel.angle, panel.at), {}, false, doc.get(doc.fabricOf(result.panel)).front, panel.at, panel.angle, {}, {}, {}, {}};
         for (const SymmetryAxis& axis : d.pattern.axes)
             d.axes.emplace_back(axis.start, axis.end);
         d.instance = doc.instanceOf(result.panel).has_value();
@@ -2784,6 +2784,15 @@ QColor solidOver(const QColor& under, const QColor& colour, double share) {
     return {mixed(under.red(), colour.red()), mixed(under.green(), colour.green()), mixed(under.blue(), colour.blue())};
 }
 
+// A fabric's colour as the table fills a panel with it: the same as in 3D, but a pale one is darkened until the
+// lines, names and lengths drawn over it, all light, still read.
+QColor onTheTable(FabricColour cloth) {
+    constexpr double brightest = 70.0;  // of 255
+    const QColor full(cloth.red, cloth.green, cloth.blue);
+    const double bright = 0.299 * full.red() + 0.587 * full.green() + 0.114 * full.blue();
+    return bright <= brightest ? full : solidOver(Qt::black, full, brightest / bright);
+}
+
 // A seam is blue; where its two sides are told apart (it is pointed at or selected, or being sewn), its second
 // side is green.
 QColor seamColour(bool sideB, bool twoSides, bool on) { return fadedIfOff(sideB && twoSides ? theme::seamSecond : theme::seam, on); }
@@ -2962,9 +2971,10 @@ void TableView::paintEvent(QPaintEvent*) {
         const QPolygonF outline = onScreen(outlinePoints(d.pattern));
         // A deactivated panel is faded towards the table, as a seam that is off.
         const QColor line = fadedIfOff(isChosen ? theme::selected : d.instance ? theme::instance : theme::text, d.active);
-        // A panel a box would take is filled in the colour of what is lit.
-        // Solid, over the grid: an instance as strongly as the chosen panel, so that it stands out from the dark table.
-        const QColor fill = solidOver(theme::table, isTaken ? theme::offered : line, isTaken ? 0.3 : !d.active ? 0.05 : isChosen || d.instance ? 0.2 : 0.13);
+        // A panel a box would take is lit.
+        // Solid, over the grid: its fabric's colour. What the panel is (chosen, an instance) is the outline's to say.
+        const QColor cloth = fadedIfOff(onTheTable(d.cloth), d.active);
+        const QColor fill = isTaken ? solidOver(cloth, theme::offered, 0.35) : cloth;
         // The fill without smoothing, and the outline over its edge with it:
         // smoothing a fill of millions of pixels takes tens of milliseconds
         // when the panel fills a 4K table.

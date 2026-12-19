@@ -39,6 +39,12 @@ struct DocumentAccess {
         doc.measurements_.push_back({id, std::move(measurement)});
         used(doc, id.value);
     }
+    static void restore(Document& doc, FabricId id, Fabric fabric) {
+        doc.fabrics_.push_back({id, std::move(fabric)});
+        used(doc, id.value);
+    }
+    // The fabric a new document has makes way for those of a file.
+    static void clearFabrics(Document& doc) { doc.fabrics_.clear(); }
 };
 
 } // namespace twintailor
