@@ -24,7 +24,7 @@
 // little as at 2 cm, at four times the work per particle.
 //
 // Bending is resisted twice over. Cloth is cut flat and is as hard to bend out
-// of that as its fabric is stiff (Behaviour::bendingStiffness): a box pleat's
+// of that as its fabric is stiff (Fabric::stiffness): a box pleat's
 // face stands flat, and a flap held at one end sags as a beam of that
 // stiffness does. That push is weak where the cloth is folded right back, so
 // the far corners of two triangles are kept apart too (Behaviour::bend), which
@@ -74,13 +74,10 @@ enum class Solver : char {
     Triangles,  // triangles kept apart from triangles, as far as the cloth is thick
 };
 
-// How the cloth behaves beyond what the document says of its fabric (Fabric, PanelMesh::thickness).
+// How the cloth behaves beyond what the document says of each panel's fabric (Fabric, PanelMesh).
 struct Behaviour {
-    double weight = 0.02;      // grams per square cm; 0.02 is a 200 g/m2 cotton
     double stretch = 1e-7;     // how easily it stretches: 0 not at all, larger is stretchier
-    double bend = 5e-3;        // how easily a cloth 1 mm thick folds: smaller is stiffer, like card; a thicker fabric bends less easily
-    double bendingStiffness = 50.0;  // g cm2/s2: how hard flat cloth 1 mm thick is to bend, the moment over each cm of width for a curve of 1 cm radius
-    double friction = 0.35;    // against the body and the floor: 0 slides freely
+    double bend = 5e-3;        // how easily a new document's fabric folds: smaller is stiffer, like card; a stiffer fabric folds less easily
     double fromBody = 0.3_cm;  // how far its particles stay from the body and the floor; half the cloth's thickness if that is more
     double airDrag = 1.5;      // how quickly motion dies away, per second
     bool collidesWithItself = true;  // whether cloth is kept from passing through cloth
@@ -337,19 +334,19 @@ private:
     double fromBody() const { return std::max(behaviour_.fromBody, thickness_ / 2.0); }
     // How much thicker the cloth is than what its particles' distance apart holds: a new document's fabric.
     double thickerThanHeld() const { return thickness_ - Fabric{}.thickness; }
-    // How much harder to bend the cloth is than a new document's fabric: the square of how much thicker it is.
-    double stiffer() const {
-        const double thicker = std::max(thickness_, thinnestFabric) / Fabric{}.thickness;
-        return thicker * thicker;
+    // How stiff the cloth is between two particles, in g cm2/s2: its panel's, and across a seam what two
+    // fabrics in a row are together.
+    double stiffnessBetween(uint32_t a, uint32_t b) const {
+        const double one = stiffness_[panelOf_[a]], other = stiffness_[panelOf_[b]];
+        return one == other ? one : 2.0 * one * other / (one + other);
     }
-    // How easily the cloth folds, and how stiff it is flat: Behaviour::bend and Behaviour::bendingStiffness,
-    // for its thickness.
-    double bends() const { return behaviour_.bend / stiffer(); }
-    double stiffness() const { return behaviour_.bendingStiffness * stiffer(); }
+    // How easily it folds there: Behaviour::bend, for its stiffness.
+    double bendsBetween(uint32_t a, uint32_t b) const { return behaviour_.bend / (stiffnessBetween(a, b) / stiffnessOf(Fabric{}.stiffness)); }
+    static constexpr double stiffnessOf(double microNewtonMetres) { return microNewtonMetres * 10.0; }
     void liftPlacedPanels(double floor);  // those put under the floor since the last step
-    void share(std::vector<Link>& links, double compliance, double stepSquared) const;
+    void share(std::vector<Link>& links, double stepSquared, bool bending) const;
     void solve(const std::vector<Link>& links);
-    void share(std::vector<Bend>& bends, double stiffness, double stepSquared) const;
+    void share(std::vector<Bend>& bends, double stepSquared) const;
     void solve(const std::vector<Bend>& bends);  // brings each pair of triangles nearer to one plane
     void solve(const std::vector<Hinge>& hinges);  // turns each crease's two sides towards its angle
     void solveSeamFolds();  // resists bending across a shut seam where its fold has opened to nothing, as inside a panel
@@ -414,6 +411,8 @@ private:
     std::vector<double> clearance_;  // how far the body was when this step began, if within reach
     std::vector<Vec3> stepFrom_;     // where it was when this step began
     std::vector<uint32_t> panelOf_;  // its panel
+    std::vector<double> friction_;   // its fabric's
+    std::vector<double> stiffness_;  // of each panel's fabric, in g cm2/s2
     std::vector<Vec2> flat_;         // where it is in its panel's flat pattern
     std::vector<char> alone_;        // cloth against cloth passes it by (a stitch holds it, or its panel is left out)
     std::vector<uint8_t> draped_;    // one: it keeps its weight and friction while seams are drawn closed

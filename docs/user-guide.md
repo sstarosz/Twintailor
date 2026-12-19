@@ -779,17 +779,34 @@ length. With no edge selected, Measure is the tape for the body (above).
     drawn darker on a pale cloth, and creases keep their colour. A selected panel is amber in 3D, and shows its own
     colour again when nothing is selected.
   - The Pleated skirt sample (File > Samples) has two: navy, and red for one
-    pleat.
-- **Physics** of a fabric, in the same place: for now, its
-  **Thickness**: 1 mm (the default) is a cotton shirting, 3 to 4 mm a wool for
-  a pleated uniform skirt; it can be from 0.1 mm to 1 cm. Type it, or pull the
-  number sideways. The 3D view draws the cloth this thick: its front and back
+    pleat. In Fitted shirt and trousers the shirt is poplin, the trousers denim.
+- **Physics** of a fabric, in the same place: four numbers that say how it
+  falls. Type one, or pull it sideways; point at its name to read what is usual.
+  Each panel falls by the numbers of its own fabric, and the cloth carries on
+  from its drape. They are part of the pattern: saved with it, and undone with
+  Ctrl+Z. The numbers of the ready fabrics:
+
+  | Fabric | Thickness | Weight | Stiffness | Friction |
+  | --- | --- | --- | --- | --- |
+  | Cotton Poplin | 0.1 cm | 200 g/m² | 5 µN·m | 0.35 |
+  | Wool Suiting | 0.06 cm | 210 g/m² | 9 µN·m | 0.35 |
+  | Silk Satin | 0.02 cm | 70 g/m² | 1 µN·m | 0.2 |
+  | Classic Cotton Denim | 0.08 cm | 350 g/m² | 27 µN·m | 0.4 |
+  | Cotton Single Jersey | 0.07 cm | 145 g/m² | 0.65 µN·m | 0.4 |
+
+- **Weight** is what a square metre weighs, and **Stiffness** how hard the
+  fabric is to bend, as textile laboratories measure it (bending rigidity). A
+  fabric that is stiff for its weight, as denim, falls in few wide folds; a soft
+  one, as jersey, in many small ones. Twice as heavy and twice as stiff it falls
+  the same.
+- **Friction** is how firmly it holds on the body, the floor and other cloth: at
+  0 it slides freely. Where two fabrics touch, it is halfway between theirs.
+- **Thickness** can be from 0.1 mm to 1 cm. The 3D view draws the cloth this thick: its front and back
   lie the thickness apart, joined by a band along every edge of a panel, so a
   hem in wool shows a thicker edge than one in silk. Layers of cloth that touch
-  rest further apart in a thicker fabric, by as much as it is thicker. A thicker fabric bends less easily:
-  hung over a bar, a wool folds round over a wider curve than a cotton, which
-  falls close round it, and a pleat's face stands flatter in it. The cloth carries on from its
-  drape. It is part of the pattern: saved with it, and undone with Ctrl+Z.
+  rest further apart in a thicker fabric, by as much as it is thicker. It does
+  not change how stiff the fabric is: that is a number of its own. A pattern
+  saved before version 0.3 keeps the stiffness its thickness gave it.
 - **Floor grid**: View > Floor grid draws or hides the floor's grid in 3D. It
   is only a view: it changes nothing in the simulation, and is not saved.
 - **What is slow**: View > Developer (Ctrl+Shift+D) opens a dock with the

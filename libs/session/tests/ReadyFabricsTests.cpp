@@ -19,6 +19,6 @@ TEST_CASE("the ready fabrics begin with the one a new document has, and no two s
     EXPECT((ready.front() == Document{}.get(FabricId{})), "the first is a new document's");
     for (const Fabric& fabric : ready) {
         EXPECT((std::ranges::count(ready, fabric.name, &Fabric::name) == 1), "one of its name: " + fabric.name);
-        EXPECT((fabric.thickness >= thinnestFabric && fabric.thickness <= thickestFabric), "as thick as a fabric can be");
+        for (const FabricNumber& each : fabricNumbers) EXPECT((fabric.*each.number >= each.least && fabric.*each.number <= each.most), "its numbers are within their limits");
     }
 }

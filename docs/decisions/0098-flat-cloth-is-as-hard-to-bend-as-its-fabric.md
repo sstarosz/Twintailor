@@ -1,5 +1,7 @@
 # 0098. Flat cloth is as hard to bend as its fabric
 
+**Changed by [0107](0107-a-fabric-has-measured-physics.md):** the stiffness is the fabric's own number.
+
 **Date:** 12 December 2026, with the owner
 **Issues/PRs:** none
 

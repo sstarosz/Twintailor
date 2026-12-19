@@ -797,11 +797,14 @@ void smoothed(std::vector<Vec2>& points, std::size_t firstFree, const std::vecto
     points = std::move(moved);
 }
 
-PanelMesh meshPanel(PanelId panel, const Pattern& pattern, const Outline& outline, const SewnEdges& sewn, double thickness, Vec2 anchor) {
+PanelMesh meshPanel(PanelId panel, const Pattern& pattern, const Outline& outline, const SewnEdges& sewn, const Fabric& fabric, Vec2 anchor) {
     const double d = outline.distance;
     PanelMesh mesh;
     mesh.panel = panel;
-    mesh.thickness = thickness;
+    mesh.thickness = fabric.thickness;
+    mesh.weight = fabric.weight;
+    mesh.stiffness = fabric.stiffness;
+    mesh.friction = fabric.friction;
     mesh.anchor = anchor;
     mesh.particleDistance = d;
     std::vector<Segment> boundary;
@@ -917,7 +920,7 @@ PanelMesh meshPanel(PanelId panel, const Pattern& pattern, const Outline& outlin
             last = next;
         }
     }
-    mesh.layerGap = 0.6 * d + thickness - Fabric{}.thickness;  // as far apart as the cloth keeps its layers (Cloth.cpp)
+    mesh.layerGap = 0.6 * d + fabric.thickness - Fabric{}.thickness;  // as far apart as the cloth keeps its layers (Cloth.cpp)
 
     // How large the mesh would be.
     const Bounds box = *bounds(mesh.points);
@@ -1128,7 +1131,7 @@ ClothMesh meshOfCreased(const Document& doc, const Result& shapes, MeshSettings 
     std::vector<PanelMesh> panels(meshed.size());
     spread(meshed.size(), [&](std::size_t k) {
         const PanelResult& result = shapes.panels[meshed[k]];
-        panels[k] = meshPanel(result.panel, result.pattern, outlines[meshed[k]], sewn, doc.get(doc.fabricOf(result.panel)).thickness, anchorOf(doc.get(result.panel).arrangement, result.pattern));
+        panels[k] = meshPanel(result.panel, result.pattern, outlines[meshed[k]], sewn, doc.get(doc.fabricOf(result.panel)), anchorOf(doc.get(result.panel).arrangement, result.pattern));
         panels[k].whole = doc.wholeOf(result.panel);
     });
     cloth.panels = std::move(panels);

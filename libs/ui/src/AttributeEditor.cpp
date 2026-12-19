@@ -290,17 +290,34 @@ AttributeEditor::AttributeEditor(QWidget* parent) : QScrollArea(parent) {
     auto* fabric = new QGridLayout(physicsSection_->content());
     fabric->setContentsMargins(8, 6, 8, 6);
     fabric->setSpacing(4);
-    fabric->addWidget(quietLabel("Thickness", physicsSection_->content()), 0, 0);
-    thickness_ = new ValueField(Unit::Length, physicsSection_->content());
-    thickness_->setObjectName("fabricThickness");
-    thickness_->setToolTip("How thick the fabric is: 1 mm is a cotton shirting, 3 mm a wool coating. The 3D view draws the cloth this thick; "
-                           "layers of cloth that touch lie this far apart.");
-    thickness_->setDragStep(0.01);
-    thickness_->setLimits(Limits::between(thinnestFabric, thickestFabric));
-    fabric->addWidget(thickness_, 0, 1);
+    struct Said {
+        const char* name;
+        const char* tip;
+        double dragStep;
+    };
+    static constexpr std::array<Said, fabricNumbers.size()> said{{
+        {"Thickness", "How thick the fabric is: 0.2 mm is a silk, 1 mm a denim, 3 mm a wool coating. The 3D view draws the cloth this thick; "
+                      "layers of cloth that touch lie this far apart.", 0.01},
+        {"Weight", "What a square metre weighs: 70 g/m² is a silk, 200 a shirt, 350 a denim.", 2.0},
+        {"Stiffness", "How hard the fabric is to bend: 1 µN·m is a silk or a jersey, 5 a shirt, 9 a wool suiting, 27 a denim.", 0.1},
+        {"Friction", "How firmly it holds on the body, the floor and other cloth: 0 slides freely, 0.2 is a silk, 0.4 a denim.", 0.005},
+    }};
+    for (std::size_t i = 0; i < fabricNumbers.size(); ++i) {
+        const FabricNumber& which = fabricNumbers[i];
+        QLabel* name = quietLabel(said[i].name, physicsSection_->content());
+        name->setToolTip(QString::fromUtf8(said[i].tip));  // a field's own tooltip is its formula
+        fabric->addWidget(name, static_cast<int>(i), 0);
+        const bool length = which.unit == unitSymbol(Unit::Length);
+        auto* field = fabricFields_[i] = new ValueField(length ? Unit::Length : Unit::None, physicsSection_->content());
+        field->setObjectName(QString("fabric") + said[i].name);
+        if (!length) field->setNote(QString::fromUtf8(which.unit.data(), static_cast<qsizetype>(which.unit.size())));
+        field->setDragStep(said[i].dragStep);
+        field->setLimits(Limits::between(which.least, which.most));
+        fabric->addWidget(field, static_cast<int>(i), 1);
+        connect(field, &ValueField::typed, this, [this, number = which.number](const QString& text) { emit fabricTyped(number, text); });
+        connect(field, &ValueField::dragged, this, [this, number = which.number](double value, session::DragPhase phase) { emit fabricDragged(number, value, phase); });
+    }
     fabric->setColumnStretch(1, 1);
-    connect(thickness_, &ValueField::typed, this, &AttributeEditor::thicknessTyped);
-    connect(thickness_, &ValueField::dragged, this, &AttributeEditor::thicknessDragged);
     physicsSection_->setVisible(false);
     column->addWidget(physicsSection_);
 
@@ -387,7 +404,7 @@ void AttributeEditor::show(const Document& doc, const Result& shapes, std::optio
         solver_->setCurrentIndex(static_cast<int>(simulation->solver));
     }
     if (fabric) {
-        thickness_->show(fabric->thickness);
+        for (std::size_t i = 0; i < fabricNumbers.size(); ++i) fabricFields_[i]->show(fabric->*fabricNumbers[i].number);
         showLook(*fabric);
     }
     if (!panel) {
@@ -496,6 +513,10 @@ ValueField* AttributeEditor::field(OpId layer, FieldId id) const {
 }
 
 ValueField* AttributeEditor::spaceField(session::SpaceField field) const { return space_[static_cast<std::size_t>(field)]; }
+
+ValueField* AttributeEditor::fabricField(FabricNumber::Of number) const {
+    return fabricFields_[static_cast<std::size_t>(std::ranges::find(fabricNumbers, number, &FabricNumber::number) - fabricNumbers.begin())];
+}
 
 ValueField* AttributeEditor::tableField(session::TableField field) const { return table_[static_cast<std::size_t>(field)]; }
 

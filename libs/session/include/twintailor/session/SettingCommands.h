@@ -172,13 +172,13 @@ struct ColourFabric {
     std::expected<Done, std::string> apply(Document& doc, const Result& before) const;
 };
 
-// How thick a fabric is (Fabric::thickness): a plain number from thinnestFabric
-// to thickestFabric, in cm. The cloth carries on with it, its drape kept.
-struct SetThickness {
-    static constexpr std::string_view logName = "SetThickness";
+// One of fabricNumbers, within its limits. The cloth carries on with it, its drape kept.
+struct SetFabricNumber {
+    static constexpr std::string_view logName = "SetFabricNumber";
 
     FabricId fabric;
-    Expr thickness;
+    FabricNumber::Of number = &Fabric::thickness;
+    double value = 0.0;
 
     using Done = Nothing;
     static constexpr ChangeRules rules() { return {}; }

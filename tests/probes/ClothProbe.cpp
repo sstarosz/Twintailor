@@ -58,6 +58,7 @@
 #include "twintailor/core/File.h"
 #include "twintailor/core/SceneState.h"
 #include "twintailor/render/Renderer.h"
+#include "twintailor/session/ReadyFabrics.h"
 #include "twintailor/session/Samples.h"
 #include "twintailor/sim/Body.h"
 #include "twintailor/sim/Cloth.h"
@@ -81,6 +82,7 @@ struct Request {
     double budget = 120.0;                      // seconds of the clock a case may take before it is stopped
     std::vector<std::optional<double>> particles{std::nullopt};  // cm; none: as the garment has them
     std::vector<std::optional<double>> thickness{std::nullopt};  // mm; none: as the garment has it
+    std::vector<std::optional<std::size_t>> fabrics{std::nullopt};  // which of the ready fabrics all panels are cut from; none: as the garment has them
     bool crossings = true;
     sim::Solver solver = sim::Solver::Triangles;
     bool quiet = false;  // only the table at the end
@@ -152,6 +154,7 @@ void printUse() {
         "  --budget S          stop a case after S seconds of the clock (120)\n"
         "  --particles a,b     particle distances in cm, one case each\n"
         "  --thickness a,b     fabric thicknesses in mm, one case each\n"
+        "  --fabrics a,b       cut all panels from a ready fabric, by its place in their list from 1, one case each\n"
         "  --no-crossings      do not count cloth through cloth (it takes a while on fine cloth)\n"
         "  --by-particles      step the old way, cloth kept from cloth by particles (sim::Solver::Particles)\n"
         "  --quiet             print only the table of how each case ended\n"
@@ -182,7 +185,13 @@ std::optional<Request> requestFrom(int argc, char** argv) {
         else if (arg == "--budget") request.budget = std::stod(std::string(value()));
         else if (arg == "--particles") request.particles = optionalsOf(numbersIn(value()));
         else if (arg == "--thickness") request.thickness = optionalsOf(numbersIn(value()));
-        else if (arg == "--no-crossings") request.crossings = false;
+        else if (arg == "--fabrics") {
+            request.fabrics.clear();
+            for (const double number : numbersIn(value())) {
+                if (number < 1.0 || number > static_cast<double>(session::readyFabrics().size())) throw std::invalid_argument("--fabrics needs numbers from 1 to " + std::to_string(session::readyFabrics().size()) + ".");
+                request.fabrics.emplace_back(static_cast<std::size_t>(number) - 1);
+            }
+        } else if (arg == "--no-crossings") request.crossings = false;
         else if (arg == "--by-particles") request.solver = sim::Solver::Particles;
         else if (arg == "--quiet") request.quiet = true;
         else if (arg == "--csv") request.csv = value();
@@ -453,7 +462,7 @@ SavedDrape savedDrapeOf(const sim::ClothMesh& mesh, const sim::Cloth& cloth) {
 
 // One garment at one particle distance, thickness and value of the parameter that is set, for as long as asked or the budget allows.
 // With a renderer, the sheet also gets the case as the 3D view draws it.
-Ending drape(const Request& request, Garment garment, std::optional<double> particles, std::optional<double> thickness, std::optional<double> value, Csv& csv, render::Renderer* renderer) {
+Ending drape(const Request& request, Garment garment, std::optional<double> particles, std::optional<std::size_t> ready, std::optional<double> thickness, std::optional<double> value, Csv& csv, render::Renderer* renderer) {
     std::string label = garment.name;
     if (value) {
         const std::vector<Param> all = garment.document.parameters();
@@ -472,8 +481,14 @@ Ending drape(const Request& request, Garment garment, std::optional<double> part
         for (const PanelId panel : garment.document.panels()) garment.document.setParticleDistance(panel, *particles);
         label += ", particles " + std::to_string(*particles).substr(0, 4) + " cm";
     }
+    if (ready) {
+        for (const FabricId each : garment.document.fabrics()) garment.document.set(each, session::readyFabrics()[*ready]);
+        label += ", " + session::readyFabrics()[*ready].name;
+    }
     if (thickness) {
-        garment.document.set(FabricId{}, Fabric{.thickness = *thickness / 10.0});
+        Fabric fabric = garment.document.get(garment.document.fabrics().front());
+        fabric.thickness = *thickness / 10.0;
+        garment.document.set(garment.document.fabrics().front(), std::move(fabric));
         label += ", " + std::to_string(*thickness).substr(0, 4) + " mm thick";
     }
     const Clock::time_point began = Clock::now();
@@ -645,8 +660,9 @@ int main(int argc, char** argv) {
                 return 2;
             }
             for (const std::optional<double> particles : request->particles)
-                for (const std::optional<double> thickness : request->thickness)
-                    for (const std::optional<double> value : request->values) endings.push_back(drape(*request, *garment, particles, thickness, value, csv, renderer.get()));
+                for (const std::optional<std::size_t> ready : request->fabrics)
+                    for (const std::optional<double> thickness : request->thickness)
+                        for (const std::optional<double> value : request->values) endings.push_back(drape(*request, *garment, particles, ready, thickness, value, csv, renderer.get()));
         }
         printEndings(endings, request->crossings);
         if (!request->sheet.empty()) {

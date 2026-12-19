@@ -272,6 +272,7 @@ std::string toText(const Document& doc, const SceneState& state) {
             const Fabric& fabric = doc.get(id);
             add(out, "fabric {} {} {} {} {} {}", id.value, quoted(fabric.name), fabric.thickness, fabric.front.red, fabric.front.green, fabric.front.blue);
             if (fabric.back) add(out, " back {} {} {}", fabric.back->red, fabric.back->green, fabric.back->blue);
+            add(out, " physics {} {} {}", fabric.weight, fabric.stiffness, fabric.friction);
             out += '\n';
         }
     for (PanelId id : doc.panels()) {
@@ -823,7 +824,6 @@ private:
         doc_.set(id, std::move(measured));
     }
 
-    // The window writes no thickness outside its limits, so one that is has been damaged.
     void readFabric(Words& words) {
         // Before a pattern could have several, its one fabric was saved as its thickness alone.
         const std::optional<FabricId> id = version_ < 5 ? std::nullopt : std::optional(FabricId{words.chosen()});
@@ -832,22 +832,32 @@ private:
             if (id->value != 0) fresh(id->value);
             fabric.name = words.word();
         }
-        const double thickness = words.real();
-        if (thickness < thinnestFabric || thickness > thickestFabric)
-            throw Problem{std::format("the fabric's thickness must be between {:g} and {:g} cm", thinnestFabric, thickestFabric)};
-        fabric.thickness = thickness;
+        fabric.thickness = words.real();
+        // Before a fabric had a stiffness of its own it followed from the thickness.
+        fabric.stiffness *= std::pow(fabric.thickness / Fabric{}.thickness, 2);
         if (!id) {
+            checkFabric(fabric);
             doc_.set(FabricId{}, std::move(fabric));
             return;
         }
         fabric.front = readColour(words);
-        if (!words.done()) {
-            if (words.word() != "back") throw Problem{"a fabric is followed by a word this program does not know"};
-            fabric.back = readColour(words);
+        while (!words.done()) {
+            const std::string what = words.word();
+            if (what == "back") fabric.back = readColour(words);
+            else if (what == "physics") fabric.weight = words.real(), fabric.stiffness = words.real(), fabric.friction = words.real();
+            else throw Problem{"a fabric is followed by a word this program does not know"};
         }
+        checkFabric(fabric);
         if (!std::exchange(fabricsRead_, true)) DocumentAccess::clearFabrics(doc_);
         else if (doc_.contains(*id)) throw Problem{std::format("the id {} is used twice", id->value)};
         DocumentAccess::restore(doc_, *id, std::move(fabric));
+    }
+
+    // The window writes no number outside its limits, so one that is has been damaged.
+    static void checkFabric(const Fabric& fabric) {
+        for (const FabricNumber& number : fabricNumbers)
+            if (!number.allows(fabric.*number.number))
+                throw Problem{std::format("the fabric's {} must be between {:g} and {:g} {}", number.name, number.least, number.most, number.unit)};
     }
 
     static FabricColour readColour(Words& words) {

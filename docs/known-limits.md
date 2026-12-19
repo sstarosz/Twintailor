@@ -622,22 +622,20 @@ label on GitHub.
 
 ## FAB: fabrics
 
-- Fabrics differ in their colours and thickness only: their weight, stretch and
-  friction are fixed, and the same for all. So the ready fabrics look different
-  but all fall as a cotton does.
+- A fabric does not stretch: how little it gives is fixed, the same for all and
+  in every direction. A jersey falls soft, but does not cling or give as a knit
+  does. It is as hard to bend along the panel as across it.
+- Particles 2 cm apart cannot show the small folds of a soft fabric: a silk and a
+  poplin look alike in a pleated skirt. Finer particles show more, and are slower.
+- The ready fabrics' weight, thickness and stiffness are near measured ones; their
+  friction is an estimate, and Cotton Poplin's thickness and weight are those the
+  program has always had, a heavy one.
 - The cloth keeps all its layers as far apart as the thickest fabric of the
-  garment is thick, also where two thin panels touch, and bends every panel as
-  that one. The 3D view draws each panel as thick as its own fabric.
+  garment is thick, also where two thin panels touch. The 3D view draws each panel as thick as its own fabric.
 - A selected panel is amber in 3D, not its fabric's colour. A fabric has no
   texture. Picking a colour pauses the cloth, as every change of the pattern does.
-- A thicker fabric bends less easily, by the
-  square of how much thicker it is than 1 mm (5 mm bends 25 times less
-  easily), whatever it is woven from; being no heavier, a thick fabric here
-  hangs stiffer than a real one of that thickness. A stiff cloth swings for
-  some seconds before it hangs still. No pins in the window.
-- How stiff flat cloth is follows its thickness too and cannot be set apart
-  from it: 1 mm is a cotton shirting, so a soft wool or a silk of the same
-  thickness stands as flat as cotton does.
+- A stiff cloth swings for some seconds before it hangs still. No pins in the
+  window.
 - The simulation's settings hold the ground only: gravity and the collision with
   itself are fixed. Hiding the body in the Outliner also takes it
   out of the simulation; that will become a setting of its own.
