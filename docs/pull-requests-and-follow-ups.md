@@ -73,3 +73,8 @@ go on the `pictures` branch, one folder per pull request (`432/before-....png`,
 `432/after-....png`), not on the pull request's own branch, and the body shows
 them with links like
 `https://github.com/sstarosz/Twintailor/blob/pictures/432/after-dart-inside.png?raw=true`.
+
+A new feature also has its picture in `CHANGELOG.md`, beside the line that tells
+of it, with the same kind of link: the changelog's section becomes the text of
+the GitHub release, where a path inside the repository does not work. A short GIF
+is better where the feature is a movement; nothing makes one by itself yet.

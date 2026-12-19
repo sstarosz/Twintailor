@@ -64,6 +64,8 @@ These are goals. Where the program falls short of them is in
 
 - Before building a feature, write down who would use it and when. Without a use
   case it is not built.
+- Where it is possible, a new feature is used in a sample (File > Samples), so
+  that the samples show what the program can do.
 - Before writing a helper, search for one that exists.
 - Before adding a gesture, an operation, a verb, a setter or a public type,
   say which existing one cannot carry it. A field on an existing struct is
@@ -76,18 +78,12 @@ These are goals. Where the program falls short of them is in
 
 - Names are plain words for what a thing is (`placedNow`, `carriedFrom_`,
   `nearness_`), not abbreviations or pattern names. Members end in `_`.
-- Each header opens with a few lines on what it is for and a short usage
-  example.
 - One header, one source, one test file: `X.h`, `X.cpp`, `XTests.cpp`, never
   `XRead.cpp` and `XWrite.cpp` beside them. A source that does two jobs becomes
   two headers. The exceptions are in
   [`docs/architecture.md`](docs/architecture.md#inside-a-library).
-- Comments say why, or what a reader cannot see from the code. They say what
-  is, never what changed ("now", "no longer", "instead of before"): the
-  history is in git. No issue or PR numbers in source comments; a test may
-  name the issue it guards.
-- A comment that states behaviour uses the same words as the test that checks
-  it, so that searching one finds the other.
+- **Comments are the exception.** See [conventions](docs/conventions.md#comments).
+  They go stale and mislead the next reader, human or agent.
 - Messages to the user are one short sentence that says what to do next; more
   goes in the tooltip.
 - No macros (the tests' `EXPECT`, `EXPECT_NEAR`, `EXPECT_THROWS` are the only
@@ -150,6 +146,9 @@ These are goals. Where the program falls short of them is in
 - Work on the branch in the owner's own folder, not in another worktree, so
   that the owner can build it and try it. Never commit the owner's own
   changes.
+- A pull request that changes what the window shows has pictures of it in its
+  description, and a new feature has one in `CHANGELOG.md`
+  ([pictures](docs/pull-requests-and-follow-ups.md#pull-requests-pictures-of-what-the-window-shows)).
 - Each pull request also gets its program built in the
   `NonDestructiveClothCad-issues` worktree (the pull request's commit checked
   out there) and copied to `out\pr-<number>\`, so that the owner can try it
