@@ -1203,7 +1203,7 @@ TEST_CASE("the pleated skirt sample with its hem cut on a slant after the pleats
 TEST_CASE("the pleated skirt sample in a wool 5 mm thick sews shut on the avatar and settles, with nothing in the body")
 {
     Document doc = session::samples()[10].build();
-    doc.set(Fabric{.thickness = 0.5});
+    doc.set(FabricId{}, Fabric{.thickness = 0.5});
     const Result shapes = evaluate(doc);
     REQUIRE(shapes.ok());
     const ClothMesh mesh = meshOf(doc, shapes);

@@ -109,13 +109,47 @@ std::expected<Nothing, std::string> SetWearOrder::apply(Document& doc, const Res
     return Nothing{};
 }
 
+std::expected<AddFabric::Done, std::string> AddFabric::apply(Document& doc, const Result&) const {
+    const auto taken = [&](const std::string& name) { return std::ranges::any_of(doc.fabrics(), [&](FabricId each) { return doc.get(each).name == name; }); };
+    Fabric another = fabric;
+    if (taken(another.name)) another.name = firstFreeNumbered(another.name + " ", 2, taken);
+    return Done{doc.add(std::move(another))};
+}
+
+std::expected<Nothing, std::string> RenameFabric::apply(Document& doc, const Result&) const {
+    if (name.find_first_not_of(" \t") == std::string::npos) return std::unexpected("A fabric needs a name.");
+    Fabric renamed = doc.get(fabric);
+    renamed.name = name;
+    doc.set(fabric, std::move(renamed));
+    return Nothing{};
+}
+
+std::expected<Nothing, std::string> RemoveFabric::apply(Document& doc, const Result&) const {
+    if (doc.fabrics().size() == 1) return std::unexpected("A pattern needs a fabric. Add another one first.");
+    doc.remove(fabric);
+    return Nothing{};
+}
+
+std::expected<Nothing, std::string> SetPanelFabric::apply(Document& doc, const Result&) const {
+    for (const PanelId panel : panels) doc.setFabric(panel, fabric);
+    return Nothing{};
+}
+
+std::expected<Nothing, std::string> ColourFabric::apply(Document& doc, const Result&) const {
+    Fabric coloured = doc.get(fabric);
+    coloured.front = front;
+    coloured.back = back;
+    doc.set(fabric, std::move(coloured));
+    return Nothing{};
+}
+
 std::expected<Nothing, std::string> SetThickness::apply(Document& doc, const Result&) const {
     const std::optional<double> cm = asNumber(thickness);
     if (!cm || *cm < thinnestFabric || *cm > thickestFabric)
         return std::unexpected("Between " + formatValue(thinnestFabric, Unit::Length) + " and " + formatValue(thickestFabric, Unit::Length) + ".");
-    Fabric fabric = doc.fabric();
-    fabric.thickness = *cm;
-    doc.set(fabric);
+    Fabric changed = doc.get(fabric);
+    changed.thickness = *cm;
+    doc.set(fabric, std::move(changed));
     return Nothing{};
 }
 

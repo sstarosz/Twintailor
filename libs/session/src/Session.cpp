@@ -62,6 +62,7 @@ struct Session::State {
     SceneState scene;
     std::uint64_t sceneVersion = 1;
     std::vector<Measurement> measured;  // the measurements the scene was last of
+    std::vector<std::pair<FabricColour, std::optional<FabricColour>>> coloured;  // and each panel's colours, front and back
     std::uint64_t measuredAt = 0;       // the document's version when they were looked at
 
     // The cloth in motion.
@@ -399,13 +400,22 @@ void Session::followShapes(bool now) {
         }
         state_->shownStep = editor_.step();
     }
-    // The tapes on the body are part of the scene. They change only with the document.
+    // The tapes on the body and the fabrics' colours are part of the scene. They change only with the document.
     if (editor_.version() != state_->measuredAt) {
         state_->measuredAt = editor_.version();
         std::vector<Measurement> measured;
         for (const MeasurementId id : document().measurements()) measured.push_back(document().get(id));
         if (measured != state_->measured) {
             state_->measured = std::move(measured);
+            ++state_->sceneVersion;
+        }
+        std::vector<std::pair<FabricColour, std::optional<FabricColour>>> coloured;
+        for (const PanelId panel : document().panels()) {
+            const Fabric& fabric = document().get(document().fabricOf(panel));
+            coloured.emplace_back(fabric.front, fabric.back);
+        }
+        if (coloured != state_->coloured) {
+            state_->coloured = std::move(coloured);
             ++state_->sceneVersion;
         }
     }

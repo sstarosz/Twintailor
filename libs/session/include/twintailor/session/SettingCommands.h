@@ -1,6 +1,6 @@
 #pragma once
 // Commands that set what the work holds: parameters, a layer's fields, a panel's
-// settings and numbers of its place, the fabric and the avatar (Commands.h).
+// settings and numbers of its place, the fabrics and the avatar (Commands.h).
 //
 //   session.run(SetField{.field = waist, .value = 80_cm});
 
@@ -12,6 +12,7 @@
 #include <variant>
 #include <vector>
 
+#include "twintailor/core/Document.h"
 #include "twintailor/core/Expr.h"
 #include "twintailor/core/Ids.h"
 #include "twintailor/core/Units.h"
@@ -19,7 +20,6 @@
 
 namespace twintailor {
 struct Avatar;
-class Document;
 struct Result;
 }  // namespace twintailor
 
@@ -111,11 +111,73 @@ struct SetWearOrder {
     std::expected<Done, std::string> apply(Document& doc, const Result& before) const;
 };
 
-// How thick the fabric is (Fabric::thickness): a plain number from thinnestFabric
+// A fabric, its name numbered if it is taken. No panel is cut from it yet.
+struct AddFabric {
+    static constexpr std::string_view logName = "AddFabric";
+
+    Fabric fabric;
+
+    struct Done {
+        FabricId fabric;
+    };
+    static constexpr ChangeRules rules() { return {.touches = Touches::PlacementOnly}; }
+    std::expected<Done, std::string> apply(Document& doc, const Result& before) const;
+};
+
+// A name of spaces only is refused.
+struct RenameFabric {
+    static constexpr std::string_view logName = "RenameFabric";
+
+    FabricId fabric;
+    std::string name;
+
+    using Done = Nothing;
+    static constexpr ChangeRules rules() { return {.touches = Touches::PlacementOnly}; }
+    std::expected<Done, std::string> apply(Document& doc, const Result& before) const;
+};
+
+// The only fabric is refused.
+struct RemoveFabric {
+    static constexpr std::string_view logName = "RemoveFabric";
+
+    FabricId fabric;
+
+    using Done = Nothing;
+    static constexpr ChangeRules rules() { return {}; }
+    std::expected<Done, std::string> apply(Document& doc, const Result& before) const;
+};
+
+// What the panels are cut from; none: what they follow is cut from (Panel::fabric).
+struct SetPanelFabric {
+    static constexpr std::string_view logName = "SetPanelFabric";
+
+    std::vector<PanelId> panels;
+    std::optional<FabricId> fabric;
+
+    using Done = Nothing;
+    static constexpr ChangeRules rules() { return {}; }
+    std::expected<Done, std::string> apply(Document& doc, const Result& before) const;
+};
+
+struct ColourFabric {
+    static constexpr std::string_view logName = "ColourFabric";
+
+    FabricId fabric;
+    FabricColour front;
+    std::optional<FabricColour> back;
+
+    using Done = Nothing;
+    // The outlines stay, so the cloth is not made again.
+    static constexpr ChangeRules rules() { return {.touches = Touches::PlacementOnly}; }
+    std::expected<Done, std::string> apply(Document& doc, const Result& before) const;
+};
+
+// How thick a fabric is (Fabric::thickness): a plain number from thinnestFabric
 // to thickestFabric, in cm. The cloth carries on with it, its drape kept.
 struct SetThickness {
     static constexpr std::string_view logName = "SetThickness";
 
+    FabricId fabric;
     Expr thickness;
 
     using Done = Nothing;

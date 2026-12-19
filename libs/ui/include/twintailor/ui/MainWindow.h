@@ -239,6 +239,8 @@ private:
     // What was typed into a field that measures `unit`; empty, with the field marked, if it does not read.
     std::optional<Expr> read(const QString& text, Unit unit, ValueField* field);
     void refresh();
+    std::optional<FabricId> chosenFabric() const;  // the one whose row is chosen in the Outliner
+    void addFabric(const Fabric& fabric);
     // A length typed on the table, as it is typed: shown at once, in the edit the length is typed in
     // (Drafting::typingIn), so that Escape takes all of it back and Enter keeps it.
     void previewLength(OpId layer, FieldId id, const QString& text);
@@ -320,6 +322,7 @@ private:
     session::Drafting drafting_;  // the tool, the selection, and the drags in progress
     std::optional<ChoosingAvatar> choosing_;
     std::optional<session::Edit> numberDragged_, pulled_;  // while a number or the cloth is dragged
+    std::optional<session::Edit> coloured_;                // while a fabric's colour is being picked
     std::optional<MeasurementId> litMeasurement_;          // whose row the pointer is on, in Parameters
     std::shared_ptr<const Avatar> shownAvatar_;  // the document's, as last shown
     QAction* exportAction_ = nullptr;

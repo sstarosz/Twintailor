@@ -48,7 +48,8 @@ using DocumentCommand = std::variant<SetField, MoveCorners, DuplicatePanels, Del
                                      MovePanels, TurnPanels, ScalePanels, MovePanelInSpace, TurnPanelInSpace, PlaceFromTable, AddPanel, CurveEdge,
                                      MoveCurveHandle, AddCorner, AddDart, AddLine, MoveLineEnd, BendLine, ArcEdge, FoldLine, CutPanel, SplitPanel, AddMirror, AddPleats, AddLayer, RemoveLayer, SwitchLayer, RenameLayer,
                                      MoveLayer, SetReference, SetCutSide, SetPointMeasure, SetPleatKind, SetDartLegs, SetMirrorLast, SetInstance, BakePanel, AddSeam, SetSeam,
-                                     SwitchSeam, FoldSeam, RemoveSeam, SewInstances, RenamePanel, SetConstruction, SetParticleDistance, SetWearOrder, SetThickness, AddParameter, RenameParameter,
+                                     SwitchSeam, FoldSeam, RemoveSeam, SewInstances, RenamePanel, SetConstruction, SetParticleDistance, SetWearOrder, AddFabric, RenameFabric, RemoveFabric,
+                                     SetPanelFabric, ColourFabric, SetThickness, AddParameter, RenameParameter,
                                      RemoveParameter, SetAvatar, AddMeasurement, PlaceMeasurement, RenameMeasurement, EaseMeasurement, RemoveMeasurement>;
 
 template <class C>

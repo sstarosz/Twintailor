@@ -549,7 +549,8 @@ Document pleatedSkirt() {
     const OpRef<AddPoint> seamTop = doc.add(front, AddPoint{.at = {frontRect.top(), (Expr(redPleat) - 0.5) / pleats}});
     const OpRef<Line> seam = doc.add(front, Line{.from = seamTop.corner(), .angle = 270_deg});
     const OpRef<Cut> redCut = doc.add(front, Cut{.along = seam.line(), .keep = Cut::Side::Right});
-    const PanelId red = doc.add(Panel{.name = "red pleat"});
+    doc.set(FabricId{}, Fabric{.name = "Navy Wool Suiting", .front = {32, 42, 78}});
+    const PanelId red = doc.add(Panel{.name = "red pleat", .fabric = doc.add(Fabric{.name = "Red Wool Suiting", .front = {176, 28, 40}})});
     doc.add(red, Offcut{.of = redCut});
 
     doc.add(Seam::between({band, bandRect.left()}, {band, bandRect.right()}));

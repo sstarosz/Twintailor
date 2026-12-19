@@ -82,6 +82,9 @@ struct Panel {
     // 0 (a jacket over a shirt), and so on. A panel starts outside the cloth of
     // every lower wear order (sim::arranged); panels of one garment share one.
     int wearOrder = 0;
+    // What it is cut from; none: what the panel it follows or was split from is cut from, else the document's
+    // first fabric (Document::fabricOf).
+    std::optional<FabricId> fabric{};
 };
 
 // What a panel's wear order may be.
@@ -92,11 +95,17 @@ inline constexpr double defaultParticleDistance = 2.0;
 inline constexpr double finestParticleDistance = 0.5;
 inline constexpr double coarsestParticleDistance = 5.0;
 
-// The cloth the garment is cut from, one for every panel. A thicker cloth
-// keeps its layers further apart where it touches itself or other cloth
-// (sim/Cloth.h), bends less easily, and the 3D view draws it that thick.
+struct FabricColour {
+    uint8_t red = 209, green = 212, blue = 219;
+    friend bool operator==(FabricColour, FabricColour) = default;
+};
+
+// A cloth panels are cut from.
 struct Fabric {
-    double thickness = 0.1;  // cm: 1 mm is a cotton shirting, 3 mm a wool coating
+    std::string name = "Cotton Poplin";
+    double thickness = 0.1;  // cm
+    FabricColour front{};
+    std::optional<FabricColour> back{};  // none: a darker shade of the front
     friend bool operator==(const Fabric&, const Fabric&) = default;
 };
 
@@ -245,6 +254,8 @@ public:
     void setParticleDistance(PanelId panel, std::optional<double> cm);
     // Which cloth the panel is worn over (Panel::wearOrder).
     void setWearOrder(PanelId panel, int order);
+    // What the panel is cut from; none: see Panel::fabric.
+    void setFabric(PanelId panel, std::optional<FabricId> fabric);
     void remove(PanelId panel);
 
     // ---- Operations --------------------------------------------------------
@@ -299,8 +310,12 @@ public:
     // copies name them. A seam to a panel that was not copied is not followed.
     std::vector<SeamId> sewAsOriginals(std::span<const PanelCopy> copies);
 
-    // ---- The fabric --------------------------------------------------------
-    void set(Fabric fabric);
+    // ---- Fabrics -----------------------------------------------------------
+    FabricId add(Fabric fabric);
+    void set(FabricId fabric, Fabric value);
+    // Panels cut from it have no choice of their own afterwards. Throws
+    // std::invalid_argument for the only fabric: a document always has one.
+    void remove(FabricId fabric);
 
     // ---- The avatar --------------------------------------------------------
     // The body the garment is made on; none: no body. It is never changed once
@@ -317,12 +332,13 @@ public:
 
     // ---- Reading -----------------------------------------------------------
     const std::shared_ptr<const Avatar>& avatar() const { return avatar_; }
-    const Fabric& fabric() const { return fabric_; }
     std::vector<Param> parameters() const;
     std::vector<PanelId> panels() const;
     std::vector<OpId> operations(PanelId panel) const;  // in order
     std::vector<SeamId> seams() const;
     std::vector<MeasurementId> measurements() const;
+    std::vector<FabricId> fabrics() const;  // at least one
+    FabricId fabricOf(PanelId panel) const;
     PanelId panelOf(OpId operation) const;
     bool enabled(OpId operation) const;
     const std::string& name(OpId operation) const;  // empty: none of its own
@@ -333,18 +349,23 @@ public:
     // panel itself if it is not a piece. The pieces of one panel lie in its flat coordinates, and share its
     // edges' names.
     PanelId wholeOf(PanelId panel) const;
+    // The panel whose fabric this one has while none is chosen for it: an instance's source, or the panel a
+    // piece was split from. None: the document's first fabric.
+    std::optional<PanelId> cutAs(PanelId panel) const;
 
     bool contains(Param parameter) const;
     bool contains(PanelId panel) const;
     bool contains(OpId operation) const;
     bool contains(SeamId seam) const;
     bool contains(MeasurementId measurement) const;
+    bool contains(FabricId fabric) const;
 
     const Parameter& get(Param parameter) const;
     const Panel& get(PanelId panel) const;
     const OpData& get(OpId operation) const;
     const Seam& get(SeamId seam) const;
     const Measurement& get(MeasurementId measurement) const;
+    const Fabric& get(FabricId fabric) const;
     template <OperationType T>
     const T& get(OpRef<T> operation) const { return std::get<T>(get(OpId(operation))); }
 
@@ -375,7 +396,12 @@ private:
         MeasurementId id;
         Measurement measurement;
     };
+    struct FabricEntry {
+        FabricId id;
+        Fabric fabric;
+    };
 
+    std::optional<PanelId> splitFrom(PanelId panel) const;
     // These throw std::out_of_range for a handle the document doesn't hold.
     OpId append(PanelId panel, OpData data);
     ParameterEntry& entry(Param parameter);
@@ -387,7 +413,7 @@ private:
     std::vector<SeamEntry> seams_;
     std::vector<MeasurementEntry> measurements_;
     std::shared_ptr<const Avatar> avatar_;
-    Fabric fabric_;
+    std::vector<FabricEntry> fabrics_{FabricEntry{}};
     uint32_t nextId_ = 1;
 };
 

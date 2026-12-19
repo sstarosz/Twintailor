@@ -5,6 +5,7 @@
 
 #include <QApplication>
 #include <QCheckBox>
+#include <QColorDialog>
 #include <QComboBox>
 #include <QEasingCurve>
 #include <QFrame>
@@ -34,6 +35,7 @@
 #include "twintailor/core/Fields.h"
 #include "twintailor/core/Find.h"
 #include "twintailor/core/Text.h"
+#include "twintailor/render/SceneOf.h"
 #include "twintailor/sim/Cloth.h"
 #include "twintailor/ui/Theme.h"
 #include "twintailor/ui/ValueField.h"
@@ -167,6 +169,21 @@ AttributeEditor::AttributeEditor(QWidget* parent) : QScrollArea(parent) {
                                  {{TableField::X, "x", Unit::Length, 0, 0}, {TableField::Y, "y", Unit::Length, 0, 1}, {TableField::Angle, "Angle", Unit::Angle, 1, 0}},
                                  table_);
 
+    panelFabricSection_ = new Section("Fabric", page_);
+    auto* ofPanel = new QGridLayout(panelFabricSection_->content());
+    ofPanel->setContentsMargins(8, 6, 8, 6);
+    ofPanel->setSpacing(4);
+    panelFabric_ = new QComboBox(panelFabricSection_->content());
+    panelFabric_->setObjectName("panelFabric");
+    panelFabric_->setToolTip("The fabric of this panel. Several panels selected take it together. Add fabrics in the Outliner.");
+    takeWheelOnlyWithFocus(*panelFabric_);
+    fitItsPlace(*panelFabric_);
+    ofPanel->addWidget(panelFabric_, 0, 0);
+    connect(panelFabric_, &QComboBox::activated, this, [this](int chosen) {
+        if (panel_) emit panelFabricChosen(*panel_, chosen > 0 ? std::optional(fabrics_[static_cast<std::size_t>(chosen) - 1]) : std::nullopt);
+    });
+    column->addWidget(panelFabricSection_);
+
     // Which cloth this panel is worn over: a jacket's panels over a shirt's.
     wornSection_ = new Section("Worn", page_);
     auto* worn = new QGridLayout(wornSection_->content());
@@ -240,13 +257,41 @@ AttributeEditor::AttributeEditor(QWidget* parent) : QScrollArea(parent) {
     simulationSection_->setVisible(false);
     column->addWidget(simulationSection_);
 
-    // The fabric's, shown when its row is chosen in the Outliner.
-    fabricSection_ = new Section("Fabric", page_);
-    auto* fabric = new QGridLayout(fabricSection_->content());
+    // A fabric's, shown when its row is chosen in the Outliner.
+    lookSection_ = new Section("Look", page_);
+    auto* look = new QGridLayout(lookSection_->content());
+    look->setContentsMargins(8, 6, 8, 6);
+    look->setSpacing(4);
+    look->addWidget(quietLabel("Front", lookSection_->content()), 0, 0);
+    front_ = new QPushButton(lookSection_->content());
+    front_->setObjectName("fabricFront");
+    front_->setToolTip("The colour of the fabric's front, in 3D and on the table. Click to pick another.");
+    front_->setFixedSize(64, 36);
+    front_->setAccessibleName("Front colour");
+    look->addWidget(front_, 0, 1);
+    look->addWidget(quietLabel("Back", lookSection_->content()), 1, 0);
+    back_ = new QPushButton(lookSection_->content());
+    back_->setObjectName("fabricBack");
+    back_->setToolTip("The colour of the fabric's back. Until one is picked, it is a darker shade of the front.");
+    back_->setFixedSize(64, 36);
+    back_->setAccessibleName("Back colour");
+    look->addWidget(back_, 1, 1);
+    backAsFront_ = smallButton(Icon::Reset, theme::text, "Make the back a darker shade of the front again", lookSection_->content());
+    backAsFront_->setObjectName("fabricBackAsFront");
+    look->addWidget(backAsFront_, 1, 2);
+    look->setColumnStretch(3, 1);
+    connect(front_, &QPushButton::clicked, this, [this] { pickColour(false); });
+    connect(back_, &QPushButton::clicked, this, [this] { pickColour(true); });
+    connect(backAsFront_, &QToolButton::clicked, this, [this] { emit coloursChosen(look_.front, std::nullopt); });
+    lookSection_->setVisible(false);
+    column->addWidget(lookSection_);
+
+    physicsSection_ = new Section("Physics", page_);
+    auto* fabric = new QGridLayout(physicsSection_->content());
     fabric->setContentsMargins(8, 6, 8, 6);
     fabric->setSpacing(4);
-    fabric->addWidget(quietLabel("Thickness", fabricSection_->content()), 0, 0);
-    thickness_ = new ValueField(Unit::Length, fabricSection_->content());
+    fabric->addWidget(quietLabel("Thickness", physicsSection_->content()), 0, 0);
+    thickness_ = new ValueField(Unit::Length, physicsSection_->content());
     thickness_->setObjectName("fabricThickness");
     thickness_->setToolTip("How thick the fabric is: 1 mm is a cotton shirting, 3 mm a wool coating. The 3D view draws the cloth this thick; "
                            "layers of cloth that touch lie this far apart.");
@@ -256,8 +301,8 @@ AttributeEditor::AttributeEditor(QWidget* parent) : QScrollArea(parent) {
     fabric->setColumnStretch(1, 1);
     connect(thickness_, &ValueField::typed, this, &AttributeEditor::thicknessTyped);
     connect(thickness_, &ValueField::dragged, this, &AttributeEditor::thicknessDragged);
-    fabricSection_->setVisible(false);
-    column->addWidget(fabricSection_);
+    physicsSection_->setVisible(false);
+    column->addWidget(physicsSection_);
 
     seamsSection_ = new Section("Seams", page_);
     seamRows_ = new QVBoxLayout(seamsSection_->content());
@@ -329,18 +374,22 @@ void AttributeEditor::show(const Document& doc, const Result& shapes, std::optio
     const bool seamsAlone = !panel && !seams.empty();
     const bool settingsAlone = !panel && !seamsAlone && settings.has_value();
     page_->setVisible(panel || seamsAlone || settingsAlone);
-    for (Section* section : {spaceSection_, tableSection_, layersSection_}) section->setVisible(panel.has_value());
+    for (Section* section : {panelFabricSection_, spaceSection_, tableSection_, layersSection_}) section->setVisible(panel.has_value());
     const SimulationNow* simulation = settingsAlone ? std::get_if<SimulationNow>(&*settings) : nullptr;
     const Fabric* fabric = settingsAlone ? std::get_if<Fabric>(&*settings) : nullptr;
     simulationSection_->setVisible(simulation != nullptr);
-    fabricSection_->setVisible(fabric != nullptr);
+    lookSection_->setVisible(fabric != nullptr);
+    physicsSection_->setVisible(fabric != nullptr);
     if (simulation) {
         const QSignalBlocker quiet(ground_);
         ground_->setChecked(simulation->ground);
         const QSignalBlocker alsoQuiet(solver_);
         solver_->setCurrentIndex(static_cast<int>(simulation->solver));
     }
-    if (fabric) thickness_->show(fabric->thickness);
+    if (fabric) {
+        thickness_->show(fabric->thickness);
+        showLook(*fabric);
+    }
     if (!panel) {
         wornSection_->setVisible(false);
         particlesSection_->setVisible(false);
@@ -353,6 +402,7 @@ void AttributeEditor::show(const Document& doc, const Result& shapes, std::optio
     }
     const twintailor::Panel& p = doc.get(*panel);  // QFrame has a Panel of its own
     rebuildLayers(doc, shapes);
+    showPanelFabric(doc, *panel);
 
     const Arrangement& in = p.arrangement;
     const std::array space{in.at.x, in.at.y, in.at.z, in.turn, in.tilt, in.roll, in.wrap};
@@ -366,6 +416,56 @@ void AttributeEditor::show(const Document& doc, const Result& shapes, std::optio
     distance_->show(p.particleDistance.value_or(defaultParticleDistance));
 
     rebuildSeams(doc, shapes, *panel);
+}
+
+void AttributeEditor::showLook(const Fabric& fabric) {
+    look_ = fabric;
+    const auto fill = [](QPushButton* button, const FabricColour& colour) {
+        const QString style = QString("QPushButton { background: %1; border: 1px solid %2; border-radius: 4px; } QPushButton:hover, QPushButton:focus { border: 2px solid %3; }")
+                                  .arg(QColor(colour.red, colour.green, colour.blue).name(), theme::quiet.name(), theme::offered.name());
+        if (button->styleSheet() != style) button->setStyleSheet(style);
+    };
+    fill(front_, fabric.front);
+    fill(back_, render::backOf(fabric));
+    backAsFront_->setEnabled(fabric.back.has_value());  // not hidden: the row would move
+}
+
+void AttributeEditor::pickColour(bool ofBack) {
+    const FabricColour from = ofBack ? render::backOf(look_) : look_.front;
+    auto* dialog = new QColorDialog(QColor(from.red, from.green, from.blue), this);
+    dialog->setAttribute(Qt::WA_DeleteOnClose);
+    dialog->setWindowTitle(QString::fromStdString(look_.name) + (ofBack ? ": back" : ": front"));
+    // Shown on the cloth as it is moved. One picked at once, with no move before it, has none to keep.
+    connect(dialog, &QColorDialog::currentColorChanged, this, [this, ofBack](const QColor& moved) {
+        const FabricColour colour{static_cast<std::uint8_t>(moved.red()), static_cast<std::uint8_t>(moved.green()), static_cast<std::uint8_t>(moved.blue())};
+        if (ofBack) emit coloursMoved(look_.front, colour);
+        else emit coloursMoved(colour, look_.back);
+    });
+    connect(dialog, &QColorDialog::finished, this, [this](int result) { emit colourPicked(result == QDialog::Accepted); });
+    dialog->open();  // the window waits for it, so it is still this fabric that is shown
+}
+
+void AttributeEditor::showPanelFabric(const Document& doc, PanelId panel) {
+    fabrics_ = doc.fabrics();
+    // What it is cut from while nothing is chosen for it, and why.
+    const std::optional<PanelId> from = doc.cutAs(panel);
+    const FabricId without = from ? doc.fabricOf(*from) : fabrics_.front();
+    const auto entryOf = [&](FabricId fabric) { return std::pair{QString::fromStdString(doc.get(fabric).name), doc.get(fabric).front}; };
+    std::vector entries{entryOf(without)};
+    entries.front().first += from ? ", as " + QString::fromStdString(doc.get(*from).name) : QString(", the first fabric");
+    int chosen = 0;
+    for (const FabricId fabric : fabrics_) {
+        if (doc.get(panel).fabric == fabric) chosen = static_cast<int>(entries.size());
+        entries.push_back(entryOf(fabric));
+    }
+    const QSignalBlocker quiet(panelFabric_);
+    // Shown again at every step of a drag: the entries and their pictures are made only when they change.
+    if (entries != fabricEntries_) {
+        panelFabric_->clear();
+        for (const auto& [name, front] : entries) panelFabric_->addItem(swatch({front.red, front.green, front.blue}), name);
+        fabricEntries_ = std::move(entries);
+    }
+    panelFabric_->setCurrentIndex(chosen);
 }
 
 void AttributeEditor::showMesh(std::optional<MeshCounts> counts) {

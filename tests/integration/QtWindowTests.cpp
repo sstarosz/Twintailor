@@ -9,6 +9,7 @@
 #include <QApplication>
 #include <QCheckBox>
 #include <QClipboard>
+#include <QColorDialog>
 #include <QComboBox>
 #include <QContextMenuEvent>
 #include <QCoreApplication>
@@ -100,6 +101,9 @@ Q_GUI_EXPORT void qt_handleWheelEvent(QWindow* window, const QPointF& local, con
 QT_END_NAMESPACE
 
 namespace {
+
+// A panel's inside filled in amber, the selection's colour, over what it was before.
+bool filled(QColor now, QColor before) { return now != before && now.red() - now.blue() > before.red() - before.blue() + 50; }
 
 // One application for the whole run, as Qt wants. EndsTheApplication deletes it
 // when the run ends.
@@ -1088,8 +1092,8 @@ TEST_CASE("Line joins two places, on an edge or inside; Cut takes a line, then a
     click(table, line);
     EXPECT((w.doc().operations(plain).size() == layers), "a click on the line cuts nothing yet");
     point(inTheRest);
-    EXPECT((colourAt(inTheRest + QPointF(0.0, 20.0)).lightness() > plainRest.lightness() && colourAt(inLeftThird).lightness() < plainCloth.lightness()),
-           "with the pointer right of the line, the piece under it, which stays, lights up, and the cloth left of it, which would go, is dimmed");
+    EXPECT((filled(colourAt(inTheRest + QPointF(0.0, 20.0)), plainRest) && colourAt(inLeftThird).lightness() < plainCloth.lightness()),
+           "with the pointer right of the line, the piece under it, which stays, turns amber, and the cloth left of it, which would go, is dimmed");
     click(table, inTheRest);
     EXPECT((lastIs<Cut>(w.doc(), plain) && std::abs(w.width(plain) - 20.0) < 0.1), "a click on the piece that stays cuts the left third away");
     {
@@ -2474,11 +2478,11 @@ TEST_CASE("Shift+H deactivates the selected panels and the table draws them fade
     const PanelId driven = w.panel("driven");
     const session::Session& session = w.window.session();
     w.table()->fit();
-    // How bright the table is just inside the plain panel's corner, where its outline is drawn.
+    // How bright the table is just inside the plain panel's corner.
     const auto brightness = [&] {
         QApplication::processEvents();
         const QImage picture = w.table()->grab().toImage();
-        const QPointF at = w.table()->toScreen(w.corner(plain, -1, -1)) + QPointF(1, -1);
+        const QPointF at = w.table()->toScreen(w.corner(plain, -1, -1)) + QPointF(8, -8);
         return qGray(picture.pixel((at * picture.devicePixelRatio()).toPoint()));
     };
     emit w.table()->gestured(session::SelectPanels{{plain, driven}, session::Pick::Replace});
@@ -7884,13 +7888,11 @@ QColor pixelAt(TableView* table, QPointF at) {
 // Amber, the selection's colour, and the paler colour of what is lit.
 bool amber(QColor c) { return c.red() > 200 && c.green() > 140 && c.blue() < 100; }
 bool lit(QColor c) { return c.red() > 150 && c.green() > 130 && c.red() > c.blue() + 25; }
-// A panel's inside filled in that colour, over what it was before.
-bool filled(QColor now, QColor before) { return now.red() > before.red() + 30 && now.red() > now.blue() + 15; }
 
 } // namespace
 
 // #142
-TEST_CASE("an instance stands out from the table: filled in violet, as strongly as the chosen panel", "[qt]")
+TEST_CASE("an instance stands out from the table: outlined in violet, and filled with its cloth's colour as any panel", "[qt]")
 {
     Window w;
     Document doc;
@@ -7905,8 +7907,9 @@ TEST_CASE("an instance stands out from the table: filled in violet, as strongly 
     table->fit();
     const QColor inside = pixelAt(table, table->toScreen({65, 7}));
     const QColor plainInside = pixelAt(table, table->toScreen({15, 7}));
-    EXPECT((inside.blue() >= theme::table.blue() + 30 && inside.blue() > inside.green() + 15), "the instance's inside is plainly violet on the dark table");
-    EXPECT((inside.blue() > plainInside.blue() + 10), "and stronger than a panel of its own");
+    EXPECT(inside.green() >= theme::table.green() + 30, "the instance's inside is plainly lighter than the dark table");
+    EXPECT(inside == plainInside, "and the colour of the panel it follows, which is cut from the same cloth");
+    EXPECT(pixelAt(table, table->toScreen({65, 0})) == theme::instance, "its outline is violet");
 }
 
 // #278, #279
@@ -8405,7 +8408,7 @@ TEST_CASE("the ground is set under Simulation in the Outliner, and the floor gri
     EXPECT(!ground->isVisibleTo(&attributes), "nothing of the simulation is shown until its row is chosen");
     const std::size_t floorLines = w.window.space()->scene()->lines.size();
 
-    w.window.outliner()->choose(Outliner::Setting::simulation);
+    w.window.outliner()->choose(Outliner::Simulation{});
     w.window.tick();
     EXPECT((ground->isVisibleTo(&attributes) && ground->isChecked() && session.groundPresent()), "choosing its row shows the ground, on");
     EXPECT(!w.window.selected(), "and no panel is selected by that");
@@ -8432,7 +8435,7 @@ TEST_CASE("the ground is set under Simulation in the Outliner, and the floor gri
     REQUIRE(w.window.openFile(path));
     w.window.tick();
     EXPECT((!session.groundPresent() && !w.window.isWindowModified()), "the file brings it back off, saved");
-    w.window.outliner()->choose(Outliner::Setting::simulation);
+    w.window.outliner()->choose(Outliner::Simulation{});
     w.window.tick();
     EXPECT((ground->isVisibleTo(&attributes) && !ground->isChecked()), "and the box says so");
 
@@ -8452,7 +8455,7 @@ TEST_CASE("the cloth's solver is picked from a list under Simulation in the Outl
     AttributeEditor& attributes = *w.window.attributes();
     QComboBox* solver = attributes.solverList();
     EXPECT(!solver->isVisibleTo(&attributes), "nothing of the simulation is shown until its row is chosen");
-    w.window.outliner()->choose(Outliner::Setting::simulation);
+    w.window.outliner()->choose(Outliner::Simulation{});
     w.window.tick();
     EXPECT((solver->isVisibleTo(&attributes) && solver->count() == 2 && solver->currentIndex() == 1 && session.clothSolver() == sim::Solver::Triangles),
            "choosing its row shows the list of two, on Triangles");
@@ -8462,7 +8465,7 @@ TEST_CASE("the cloth's solver is picked from a list under Simulation in the Outl
     EXPECT((session.clothSolver() == sim::Solver::Particles && solver->currentIndex() == 0), "picking Particles has the cloth stepped by particles");
     EXPECT(!w.window.isWindowModified(), "which is no unsaved work");
     w.window.select(w.panel("front"));
-    w.window.outliner()->choose(Outliner::Setting::simulation);
+    w.window.outliner()->choose(Outliner::Simulation{});
     w.window.tick();
     EXPECT(solver->currentIndex() == 0, "shown again, the list still says Particles");
     solver->setCurrentIndex(1);
@@ -9666,6 +9669,7 @@ TEST_CASE("the Dart tool puts a dart where an edge is clicked, sewn shut, and it
 TEST_CASE("the Dart tool draws a dart inside a panel from where it is pressed to where it is let go, with the dart shown on the way; the panel need not be selected", "[qt]") {
     Window w;
     Document doc;
+    doc.set(FabricId{}, Fabric{.front = {32, 42, 78}});  // on a dark cloth lines have their own colours
     const PanelId back = doc.add(Panel{.name = "back"});
     doc.add(back, Rect{.width = 40_cm, .height = 50_cm});
     w.window.open(std::move(doc), "shirt");
@@ -10550,17 +10554,17 @@ TEST_CASE("a pleat kind that is refused leaves the Kind list on the kind the ple
     EXPECT((shown == w.window.shelf()->action(Tool::Pleats)->icon().pixmap(16, 16).toImage()), "the Pleats layer has the Pleats tool's icon");
 }
 // #307
-TEST_CASE("the fabric's thickness is typed under Fabric in the Outliner, drawn in 3D, refused past its limits, and undone", "[qt]")
+TEST_CASE("a fabric's thickness is typed once its row is chosen in the Outliner, drawn in 3D, refused past its limits, and undone", "[qt]")
 {
     Window w;
     AttributeEditor& attributes = *w.window.attributes();
     ValueField* thickness = attributes.thickness();
     EXPECT(!thickness->isVisibleTo(&attributes), "nothing of the fabric is shown until its row is chosen");
-    w.window.outliner()->choose(Outliner::Setting::simulation);
+    w.window.outliner()->choose(Outliner::Simulation{});
     w.window.tick();
     EXPECT((!thickness->isVisibleTo(&attributes) && attributes.groundBox()->isVisibleTo(&attributes)), "the simulation's row shows the ground, not the fabric");
 
-    w.window.outliner()->choose(Outliner::Setting::fabric);
+    w.window.outliner()->choose(FabricId{});
     w.window.tick();
     EXPECT((thickness->isVisibleTo(&attributes) && !attributes.groundBox()->isVisibleTo(&attributes) &&
             thickness->text() == fieldText(Fabric{}.thickness, Unit::Length)),
@@ -10575,15 +10579,180 @@ TEST_CASE("the fabric's thickness is typed under Fabric in the Outliner, drawn i
     EXPECT(std::abs(drawnThick() - 0.1) < 1e-4, "the 3D view draws the cloth 1 mm thick");
     type(thickness, "0.4");
     w.window.tick();
-    EXPECT((w.doc().fabric().thickness == 0.4 && w.window.isWindowModified()), "typing 0.4 makes the fabric 4 mm thick, which is unsaved work");
+    EXPECT((w.doc().get(FabricId{}).thickness == 0.4 && w.window.isWindowModified()), "typing 0.4 makes the fabric 4 mm thick, which is unsaved work");
     for (int i = 0; i < 5; ++i) w.window.tick();  // the mesh follows a few frames late
     EXPECT(std::abs(drawnThick() - 0.4) < 1e-4, "and the 3D view draws it 4 mm thick");
     type(thickness, "3");
-    EXPECT((w.doc().fabric().thickness == 0.4 && thickness->refused()), "a thickness past the limits is refused, with the field marked");
+    EXPECT((w.doc().get(FabricId{}).thickness == 0.4 && thickness->refused()), "a thickness past the limits is refused, with the field marked");
     w.window.shelf()->undo()->trigger();
     w.window.tick();
-    EXPECT((w.doc().fabric() == Fabric{} && thickness->text() == fieldText(Fabric{}.thickness, Unit::Length)),
+    EXPECT((w.doc().get(FabricId{}) == Fabric{} && thickness->text() == fieldText(Fabric{}.thickness, Unit::Length)),
            "undo gives the default back, and the field shows it");
+}
+
+TEST_CASE("fabrics are added from the ready ones with the plus, chosen for the selected panels, coloured, renamed and deleted, and the table shows their colours", "[qt]")
+{
+    Window w;
+    Document doc;
+    const PanelId left = doc.add(Panel{.name = "left", .at = {0, 10}}), right = doc.add(Panel{.name = "right", .at = {50, 10}});
+    for (const PanelId panel : {left, right}) doc.add(panel, Rect{.width = 30_cm, .height = 40_cm});
+    const PanelId follows = doc.add(Panel{.name = "follows", .at = {100, 10}});
+    doc.add(follows, Instance{.source = right});
+    w.window.open(std::move(doc), "two");
+    w.window.tick();
+    Outliner* outliner = w.window.outliner();
+    AttributeEditor& attributes = *w.window.attributes();
+
+    const QTreeWidgetItem* fabrics = outliner->findItems("Fabrics", Qt::MatchExactly).value(0);
+    REQUIRE(fabrics != nullptr);
+    const QRect row = outliner->visualItemRect(fabrics);
+    const QPoint plus(outliner->columnViewportPosition(Outliner::eyeColumn) + outliner->columnWidth(Outliner::eyeColumn) / 2, row.center().y());
+    QTest::mouseClick(outliner->viewport(), Qt::LeftButton, Qt::NoModifier, plus);
+    auto* ready = outliner->findChild<QMenu*>("readyFabrics");
+    REQUIRE(ready != nullptr);
+    QStringList names;
+    for (const QAction* action : ready->actions()) names += action->text();
+    EXPECT((names == QStringList{"Cotton Poplin", "Wool Suiting", "Silk Satin", "Classic Cotton Denim", "Cotton Single Jersey"}), "the plus offers the ready fabrics by name");
+    ready->actions().at(1)->trigger();
+    ready->close();
+    w.window.tick();
+    REQUIRE(w.doc().fabrics().size() == 2);
+    const FabricId wool = w.doc().fabrics().back();
+    EXPECT((w.doc().get(wool).name == "Wool Suiting" && outliner->fabricsShown() == w.doc().fabrics()), "the chosen one is in the pattern and has a row");
+    EXPECT((attributes.frontColour()->isVisibleTo(&attributes) && attributes.thickness()->isVisibleTo(&attributes) && !attributes.panelFabric()->isVisibleTo(&attributes)),
+           "and its look and physics are shown");
+
+    // A colour is picked in the dialog the button opens.
+    const auto pick = [&](QPushButton* button, const QColor& colour) {
+        button->click();
+        auto* dialog = attributes.findChild<QColorDialog*>();
+        REQUIRE(dialog != nullptr);
+        dialog->setCurrentColor(colour);
+        dialog->accept();
+        QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+    };
+    pick(attributes.frontColour(), QColor(160, 20, 30));
+    EXPECT((w.doc().get(wool).front == FabricColour{160, 20, 30} && !w.doc().get(wool).back), "the front takes the picked colour, and the back follows it");
+    pick(attributes.backColour(), QColor(10, 20, 30));
+    EXPECT((w.doc().get(wool).back == FabricColour{10, 20, 30} && w.doc().get(wool).front == FabricColour{160, 20, 30}), "until it has its own");
+    auto* asFront = attributes.findChild<QToolButton*>("fabricBackAsFront");
+    const QRect place = attributes.backColour()->geometry();
+    EXPECT(asFront->isEnabled(), "which can be taken back");
+    asFront->click();
+    QCoreApplication::processEvents();
+    EXPECT((!w.doc().get(wool).back && !asFront->isEnabled() && asFront->isVisibleTo(&attributes)), "once: then there is nothing to take back");
+    EXPECT(attributes.backColour()->geometry() == place, "and no button has moved");
+
+    outliner->choose(left);
+    emit outliner->panelsPicked({right}, session::Pick::Toggle);
+    QComboBox* list = attributes.panelFabric();
+    EXPECT((list->isVisibleTo(&attributes) && list->currentIndex() == 0 && list->itemText(0) == "Cotton Poplin, the first fabric"), "a panel with no choice says it has the first fabric");
+    emit list->activated(2);
+    w.window.tick();
+    EXPECT((w.doc().fabricOf(left) == wool && w.doc().fabricOf(right) == wool && w.doc().fabricOf(follows) == wool), "both selected panels are cut from the wool, and the instance follows its source");
+    outliner->choose(follows);
+    EXPECT(list->itemText(0) == "Wool Suiting, as right", "which its list says");
+
+    w.window.chooseSetting(wool);  // no panel is selected
+    TableView* table = w.window.table();
+    const QImage picture = table->grab().toImage();
+    const QColor drawn = picture.pixelColor((table->toScreen({7.0, 17.0}) * picture.devicePixelRatio()).toPoint());
+    EXPECT(drawn == QColor(160, 20, 30), "the table fills the panel with the fabric's colour");
+
+    outliner->rename(wool, "Red wool");
+    EXPECT(w.doc().get(wool).name == "Red wool", "typed in its row, the name is the fabric's");
+    outliner->rename(wool, "  ");
+    EXPECT((w.doc().get(wool).name == "Red wool" && outliner->rowName(wool) == "Red wool"), "an empty name is refused, and the row shows the old one");
+    outliner->remove(wool);
+    w.window.tick();
+    EXPECT((w.doc().fabrics().size() == 1 && w.doc().fabricOf(left) == FabricId{}), "deleted, its panels are cut from the first fabric");
+    outliner->remove(FabricId{});
+    EXPECT((w.doc().fabrics().size() == 1 && w.window.helpLine().contains("needs a fabric")), "the only fabric is kept, and the window says why");
+    w.window.shelf()->undo()->trigger();
+    EXPECT(w.doc().fabricOf(left) == wool, "undo brings the wool back to its panels");
+}
+
+TEST_CASE("a fabric's colour changes on the table and in 3D while it is moved in the dialog, with no simulation; Cancel brings the old one back, and OK is one undo step", "[qt]")
+{
+    Window w;
+    Document doc;
+    const PanelId panel = doc.add(Panel{.name = "sheet"});
+    doc.add(panel, Rect{.width = 20_cm, .height = 20_cm});
+    doc.arrange(panel, Arrangement{.placed = true, .at = {0, 150, 0}});
+    w.window.open(std::move(doc), "sheet");
+    w.window.tick();
+    w.window.shelf()->simulate()->setChecked(true);
+    for (int i = 0; i < 5; ++i) w.window.tick();
+    w.window.shelf()->simulate()->setChecked(false);
+    w.window.tick();
+    REQUIRE(w.window.session().clothShown());
+    w.window.chooseSetting(FabricId{});
+    const FabricColour before = w.doc().get(FabricId{}).front;
+    const auto inSpace = [&] {
+        w.window.tick();
+        const std::shared_ptr<const render::Scene> scene = w.window.space()->scene();
+        return std::ranges::find(scene->surfaces, std::optional(panel), &render::Surface::panel)->colour;
+    };
+    const auto openPicker = [&] {
+        w.window.attributes()->frontColour()->click();
+        return w.window.attributes()->findChild<QColorDialog*>();
+    };
+
+    QColorDialog* dialog = openPicker();
+    REQUIRE(dialog != nullptr);
+    dialog->setCurrentColor(QColor(255, 0, 0));
+    EXPECT((inSpace().red == 1.0F && inSpace().green == 0.0F), "the 3D view has the colour the pointer is on");
+    dialog->setCurrentColor(QColor(0, 0, 255));
+    EXPECT((inSpace().blue == 1.0F && inSpace().red == 0.0F), "and the next one");
+    TableView* table = w.window.table();
+    const QImage picture = table->grab().toImage();
+    const QColor drawn = picture.pixelColor((table->toScreen({7.0, 7.0}) * picture.devicePixelRatio()).toPoint());
+    EXPECT((drawn == QColor(0, 0, 255)), "on the table too");
+    dialog->reject();
+    QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+    EXPECT((w.doc().get(FabricId{}).front == before && inSpace().red < 0.9F && inSpace().green > 0.5F), "Cancel brings the old colour back everywhere");
+
+    dialog = openPicker();
+    REQUIRE(dialog != nullptr);
+    dialog->setCurrentColor(QColor(255, 0, 0));
+    dialog->setCurrentColor(QColor(0, 255, 0));
+    dialog->accept();
+    QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+    EXPECT((w.doc().get(FabricId{}).front == FabricColour{0, 255, 0}), "OK keeps the last one");
+    w.window.shelf()->undo()->trigger();
+    EXPECT((w.doc().get(FabricId{}).front == before && inSpace().green < 0.9F), "and one undo takes it back");
+}
+
+TEST_CASE("a white cloth is white on the table, a line drawn on it is dark enough to be seen, and a crease has its own colour", "[qt]")
+{
+    Window w;
+    Document doc;
+    doc.set(FabricId{}, Fabric{.front = {255, 255, 255}});
+    const PanelId panel = doc.add(Panel{.name = "sheet"});
+    const OpRef<Rect> rect = doc.add(panel, Rect{.width = 40_cm, .height = 40_cm});
+    doc.add(panel, LineBetween{.from = rect.bottomLeft(), .to = rect.topRight()});
+    const OpRef<LineBetween> folded = doc.add(panel, LineBetween{.from = rect.topLeft(), .to = rect.bottomRight()});
+    doc.add(panel, Crease{.line = folded.line()});
+    w.window.open(std::move(doc), "white");
+    w.window.select(std::nullopt);
+    w.window.tick();
+    TableView* table = w.window.table();
+    table->fit();
+    const QImage picture = table->grab().toImage();
+    const auto at = [&](QPointF place) { return picture.pixelColor((place * picture.devicePixelRatio()).toPoint()); };
+    EXPECT((at(table->toScreen({20.0, 10.0})) == QColor(255, 255, 255)), "the cloth is as white as it is in 3D");
+    // The darkest pixel across each line, over a stretch of it longer than a dash and its gap.
+    const auto darkest = [&](Vec2 from, Vec2 to) {
+        int least = 255;
+        for (double t = 0.1; t < 0.2; t += 0.002)
+            for (int dx = -2; dx <= 2; ++dx) least = std::min(least, qGray(at(table->toScreen(from + (to - from) * t) + QPointF(dx, 0.0)).rgb()));
+        return least;
+    };
+    EXPECT(darkest({0.0, 0.0}, {40.0, 40.0}) < 160, "a plain line is seen");
+    bool crease = false;
+    for (double t = 0.1; t < 0.2; t += 0.002)
+        for (int dx = -2; dx <= 2; ++dx) crease |= at(table->toScreen({40.0 * t, 40.0 - 40.0 * t}) + QPointF(dx, 0.0)) == theme::crease;
+    EXPECT(crease, "a crease is the colour it is on any cloth");
 }
 
 TEST_CASE("the table draws a pleat's two folds: the one that shows, and the inner fold in the middle of the cloth the pleat hides, which is darkest where it goes back", "[qt]")

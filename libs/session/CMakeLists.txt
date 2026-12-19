@@ -26,6 +26,7 @@ twintailor_library(session
         src/PanelCommands.cpp
         src/PlacingCommands.cpp
         src/Samples.cpp
+        src/ReadyFabrics.cpp
         src/SeamCommands.cpp
         src/Session.cpp
         src/SettingCommands.cpp

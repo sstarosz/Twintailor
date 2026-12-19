@@ -36,6 +36,12 @@ struct MeasurementId {
     friend bool operator==(MeasurementId, MeasurementId) = default;
 };
 
+// 0 is the fabric a new document has; the others count with the rest.
+struct FabricId {
+    uint32_t value = 0;
+    friend bool operator==(FabricId, FabricId) = default;
+};
+
 // A named edge or corner: the operation that created it plus that
 // operation's own role enum (Rect::Edge::Top, ...), stored as a number.
 // Later operations and queries refer to these, never to indices or strings.

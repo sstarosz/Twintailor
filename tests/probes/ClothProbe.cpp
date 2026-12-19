@@ -473,7 +473,7 @@ Ending drape(const Request& request, Garment garment, std::optional<double> part
         label += ", particles " + std::to_string(*particles).substr(0, 4) + " cm";
     }
     if (thickness) {
-        garment.document.set(Fabric{.thickness = *thickness / 10.0});
+        garment.document.set(FabricId{}, Fabric{.thickness = *thickness / 10.0});
         label += ", " + std::to_string(*thickness).substr(0, 4) + " mm thick";
     }
     const Clock::time_point began = Clock::now();

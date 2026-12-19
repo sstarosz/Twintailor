@@ -350,9 +350,46 @@ void Document::move(OpId operation, std::size_t index) {
     else std::ranges::rotate(target, it, it + 1);
 }
 
-// ---- The avatar -------------------------------------------------------------
+// ---- Fabrics ----------------------------------------------------------------
 
-void Document::set(Fabric fabric) { fabric_ = fabric; }
+FabricId Document::add(Fabric fabric) {
+    const FabricId id{nextId_++};
+    fabrics_.push_back({id, std::move(fabric)});
+    return id;
+}
+
+void Document::set(FabricId fabric, Fabric value) { known(find(fabrics_, fabric), "fabric").fabric = std::move(value); }
+
+void Document::remove(FabricId fabric) {
+    static_cast<void>(get(fabric));
+    if (fabrics_.size() == 1) throw std::invalid_argument("twintailor::Document: the only fabric cannot be removed");
+    drop(fabrics_, fabric);
+    for (PanelEntry& p : panels_)
+        if (p.panel.fabric == fabric) p.panel.fabric.reset();
+}
+
+void Document::setFabric(PanelId panel, std::optional<FabricId> fabric) {
+    if (fabric) static_cast<void>(get(*fabric));
+    entry(panel).panel.fabric = fabric;
+}
+
+std::vector<FabricId> Document::fabrics() const { return idsOf(fabrics_); }
+
+bool Document::contains(FabricId fabric) const { return find(fabrics_, fabric) != nullptr; }
+
+const Fabric& Document::get(FabricId fabric) const { return known(find(fabrics_, fabric), "fabric").fabric; }
+
+FabricId Document::fabricOf(PanelId panel) const {
+    for (std::size_t depth = 0; depth < panels_.size(); ++depth) {  // panels that follow each other in a loop end the chain
+        if (const std::optional<FabricId>& own = get(panel).fabric) return *own;
+        const std::optional<PanelId> from = cutAs(panel);
+        if (!from) break;
+        panel = *from;
+    }
+    return fabrics_.front().id;
+}
+
+// ---- The avatar -------------------------------------------------------------
 
 void Document::setAvatar(std::shared_ptr<const Avatar> avatar) {
     // A spot means the same place only on a body with the same triangles.
@@ -407,13 +444,23 @@ std::optional<Instance> Document::instanceOf(PanelId panel) const {
     return std::get<Instance>(first->data);
 }
 
+std::optional<PanelId> Document::splitFrom(PanelId panel) const {
+    const std::vector<OperationEntry>& operations = known(find(panels_, panel), "panel").operations;
+    const Offcut* offcut = operations.empty() ? nullptr : std::get_if<Offcut>(&operations.front().data);
+    if (!offcut || !contains(offcut->of.id)) return std::nullopt;
+    return panelOf(offcut->of.id);
+}
+
+std::optional<PanelId> Document::cutAs(PanelId panel) const {
+    if (const std::optional<Instance> instance = instanceOf(panel)) return contains(instance->source) ? std::optional(instance->source) : std::nullopt;
+    return splitFrom(panel);
+}
+
 PanelId Document::wholeOf(PanelId panel) const {
     for (std::size_t depth = 0; depth < panels_.size(); ++depth) {  // panels cut from each other in a loop end the chain
-        const std::vector<OperationEntry>& operations = known(find(panels_, panel), "panel").operations;
-        if (operations.empty()) break;
-        const Offcut* offcut = std::get_if<Offcut>(&operations.front().data);
-        if (!offcut || !contains(offcut->of.id)) break;
-        panel = panelOf(offcut->of.id);
+        const std::optional<PanelId> from = splitFrom(panel);
+        if (!from) break;
+        panel = *from;
     }
     return panel;
 }

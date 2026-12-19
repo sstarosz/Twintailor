@@ -11,7 +11,7 @@
 // open says so in red in few words, a layer with a problem has a red name and
 // a warning sign, and the card's tooltip says why: no card changes its height,
 // so the eye of a layer stays where it is on screen. With seams selected and
-// no panel, it shows those seams' cards alone; with the simulation or the
+// no panel, it shows those seams' cards alone; with the simulation or a
 // fabric chosen and neither, its settings. Everything typed, clicked or pointed
 // at is only reported.
 //
@@ -35,6 +35,7 @@ class QFrame;
 class QLabel;
 class QPropertyAnimation;
 class QPushButton;
+class QToolButton;
 class QVBoxLayout;
 
 namespace twintailor {
@@ -65,7 +66,7 @@ public:
         sim::Solver solver = sim::Solver::Triangles;
         friend bool operator==(const SimulationNow&, const SimulationNow&) = default;
     };
-    // The settings shown when no panel or seam is: the simulation's, or the fabric's.
+    // The settings shown when no panel or seam is: the simulation's, or a fabric's.
     using Settings = std::variant<SimulationNow, Fabric>;
     // `viewed`: the step the panel is shown as of, if not the last. `seams`: the
     // selected ones, shown when there is no panel. `settings`: shown when there is neither.
@@ -73,7 +74,10 @@ public:
               const std::vector<SeamId>& seams = {}, const std::optional<Settings>& settings = std::nullopt);
     QCheckBox* groundBox() const { return ground_; }  // for tests; hidden unless the simulation's settings are shown
     QComboBox* solverList() const { return solver_; }  // its entries in the order of sim::Solver
-    ValueField* thickness() const { return thickness_; }  // hidden unless the fabric's settings are shown
+    ValueField* thickness() const { return thickness_; }  // hidden unless a fabric's settings are shown
+    QPushButton* frontColour() const { return front_; }  // hidden as the thickness is
+    QPushButton* backColour() const { return back_; }
+    QComboBox* panelFabric() const { return panelFabric_; }  // first "none chosen", then the document's fabrics
     // How many particles, triangles and stitches the selected panel's cloth
     // has now; none while it has no mesh. The mesh follows the shape a few
     // frames late, so this is shown on its own.
@@ -118,6 +122,13 @@ signals:
     void groundChosen(bool on);
     // How the cloth's steps are worked out, picked from the list.
     void solverChosen(sim::Solver solver);
+    // The selected panel's fabric was picked; none: that of the panel it follows, or the first.
+    void panelFabricChosen(twintailor::PanelId panel, std::optional<twintailor::FabricId> fabric);
+    // The shown fabric's colours, while the dialog is open, and then whether they are kept (OK) or not (Cancel).
+    void coloursMoved(twintailor::FabricColour front, std::optional<twintailor::FabricColour> back);
+    void colourPicked(bool kept);
+    // Its colours, set at once; `back` none: a darker shade of the front.
+    void coloursChosen(twintailor::FabricColour front, std::optional<twintailor::FabricColour> back);
     // The fabric's thickness, typed or dragged.
     void thicknessTyped(QString text);
     void thicknessDragged(double value, twintailor::session::DragPhase phase);
@@ -175,6 +186,9 @@ protected:
 
 private:
     void rebuildLayers(const Document& doc, const Result& shapes);
+    void pickColour(bool ofBack);
+    void showLook(const Fabric& fabric);
+    void showPanelFabric(const Document& doc, PanelId panel);
     // The cards of the seams that touch `own`; with none, of the selected ones.
     void rebuildSeams(const Document& doc, const Result& shapes, std::optional<PanelId> own, const std::vector<SeamId>& selected = {});
     void hover(std::optional<SeamId> seam);  // reported when it changes
@@ -212,7 +226,16 @@ private:
     Section* wornSection_;
     Section* particlesSection_;
     Section* simulationSection_;
-    Section* fabricSection_;
+    Section* panelFabricSection_;
+    QComboBox* panelFabric_;
+    std::vector<FabricId> fabrics_;  // the list's entries after the first
+    std::vector<std::pair<QString, FabricColour>> fabricEntries_;  // what the list was made from
+    Section* lookSection_;
+    Section* physicsSection_;
+    QPushButton* front_;
+    QPushButton* back_;
+    QToolButton* backAsFront_;
+    Fabric look_;  // the one whose colours are shown
     QCheckBox* ground_;
     QComboBox* solver_;
     ValueField* thickness_;

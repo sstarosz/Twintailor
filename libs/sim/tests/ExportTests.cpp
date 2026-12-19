@@ -324,7 +324,7 @@ TEST_CASE("a mirrored instance placed as its source's mirror image faces the mir
 TEST_CASE("an exported skirt with pleats cut across by a curved hem is one clean surface: no stretched face, three different vertices to each, none twice, no edge on more than two")
 {
     Document doc;
-    doc.set(Fabric{.thickness = 0.3_cm});
+    doc.set(FabricId{}, Fabric{.thickness = 0.3_cm});
     const PanelId panel = doc.add(Panel{.name = "skirt"});
     const OpRef<Rect> rect = doc.add(panel, Rect{.width = 140_cm, .height = 34.6_cm});
     doc.add(panel, Pleats{.edge = rect.top(), .count = 14, .depth = 1.82_cm, .hipDown = 15.93_cm, .hipWidth = 163_cm, .kind = Pleats::Kind::Box});

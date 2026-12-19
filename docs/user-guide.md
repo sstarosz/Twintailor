@@ -760,8 +760,27 @@ length. With no edge selected, Measure is the tape for the body (above).
   the way the panel is cut, so a fold falls where the cloth folds and not along
   a row. Along the outline and along every crease and pleat line the particles
   stand in rows, so that an edge, a seam and a fold are straight.
-- **Fabric**: the row under the body in the Outliner. Choose it and the
-  Attribute Editor shows the cloth every panel is cut from; for now, its
+- **Fabrics**: the cloths the panels are cut from, listed under the body in the
+  Outliner, each with its colour and how many panels are cut from it. A new
+  pattern has one, Cotton Poplin. The plus on **Fabrics** adds a ready one by
+  name: Cotton Poplin, Wool Suiting, Silk Satin, Classic Cotton Denim or Cotton
+  Single Jersey. It is copied into the pattern, so changing it changes no other
+  file. Double-click a fabric to rename it; right-click it to copy or delete it.
+  - **Give panels a fabric**: select one or more panels and choose it under
+    **Fabric** in the Attribute Editor. A panel with no choice is cut from the
+    first fabric in the list; an instance, or a piece split off a panel, from
+    what the panel it comes from is cut from, until you choose another.
+  - **Look**: choose the fabric's row. **Front** and **Back** are its colours;
+    the back is a darker shade of the front until you pick one. Click a colour
+    to pick another: the cloth changes in 3D and on the table while you move
+    through the colours. OK keeps the new one, one undo step; Cancel brings the
+    old one back. The arrow beside **Back** makes it the darker shade again.
+    Panels have the front's colour in 3D and on the table, where thin lines are
+    drawn darker on a pale cloth, and creases keep their colour. A selected panel is amber in 3D, and shows its own
+    colour again when nothing is selected.
+  - The Pleated skirt sample (File > Samples) has two: navy, and red for one
+    pleat.
+- **Physics** of a fabric, in the same place: for now, its
   **Thickness**: 1 mm (the default) is a cotton shirting, 3 to 4 mm a wool for
   a pleated uniform skirt; it can be from 0.1 mm to 1 cm. Type it, or pull the
   number sideways. The 3D view draws the cloth this thick: its front and back
@@ -973,7 +992,7 @@ length. With no edge selected, Measure is the tape for the body (above).
   that fold and stack as tabs (tabs on top): the Outliner (which also shows
   or hides the body, or makes it see-through) and Parameters on the left, the Attribute
   Editor on the right (a panel's operations as layers, and how fine its cloth is; or the
-  simulation's or the fabric's settings).
+  simulation's or a fabric's settings).
   Its 3D view is drawn by the graphics card, with Vulkan.
 
 ## Export

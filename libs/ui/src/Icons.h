@@ -25,6 +25,9 @@ enum class Icon {
 // With a grey, faint picture for a button that is switched off.
 QIcon icon(Icon which, QColor colour = theme::text);
 
+// A fabric's colour, for its row or entry in a list.
+QIcon swatch(QColor colour);
+
 // A small button in a row of a dock: its picture alone, flat until the pointer is on it, with its words in the
 // tooltip.
 QToolButton* smallButton(Icon which, QColor colour, const QString& tip, QWidget* parent);

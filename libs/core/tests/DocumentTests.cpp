@@ -445,6 +445,36 @@ TEST_CASE("the avatar is part of the document: a copy shares it, and putting on 
 }
 
 // #250
+TEST_CASE("a panel with no fabric chosen is cut from what it follows is cut from, else from the document's first fabric")
+{
+    Document doc;
+    EXPECT((doc.fabrics() == std::vector{FabricId{}} && doc.get(FabricId{}) == Fabric{}), "a new document has one fabric");
+    const PanelId front = doc.add(Panel{.name = "front"});
+    const OpRef<Rect> rect = doc.add(front, Rect{.width = 20_cm, .height = 10_cm});
+    const PanelId instance = doc.add(Panel{.name = "instance"});
+    doc.add(instance, Instance{.source = front});
+    const OpRef<Line> line = doc.add(front, Line{.from = rect.topLeft(), .angle = 300_deg});
+    const PanelId piece = doc.add(Panel{.name = "piece"});
+    doc.add(piece, Offcut{.of = doc.add(front, Cut{.along = line.line(), .keep = Cut::Side::Left})});
+    const auto allFrom = [&](FabricId fabric) { return doc.fabricOf(front) == fabric && doc.fabricOf(instance) == fabric && doc.fabricOf(piece) == fabric; };
+    EXPECT(allFrom(FabricId{}), "all are cut from it");
+
+    const FabricId red = doc.add(Fabric{.name = "Red"}), blue = doc.add(Fabric{.name = "Blue"});
+    doc.setFabric(front, red);
+    EXPECT(allFrom(red), "an instance and a split off piece follow their source");
+    doc.setFabric(instance, blue);
+    EXPECT((doc.fabricOf(instance) == blue && doc.fabricOf(front) == red), "until they have a fabric of their own");
+    const PanelCopy copy = doc.copy(front, doc.get(front));
+    EXPECT(doc.fabricOf(copy) == red, "a copy has the fabric it is given");
+
+    doc.remove(red);
+    EXPECT((!doc.contains(red) && doc.fabricOf(front) == FabricId{} && doc.fabricOf(instance) == blue), "a removed fabric leaves its panels with the first one");
+    doc.remove(FabricId{});
+    EXPECT((doc.fabricOf(front) == blue), "which may be removed too, and the next is first");
+    EXPECT_THROWS([&] { doc.remove(blue); }, std::invalid_argument, "but not the only one");
+    EXPECT_THROWS([&] { doc.setFabric(front, red); }, std::out_of_range, "a fabric that is gone cannot be chosen");
+}
+
 TEST_CASE("a measurement is kept through a body of the same triangles, and is to be placed again on another")
 {
     Document doc;

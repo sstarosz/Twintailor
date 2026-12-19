@@ -60,6 +60,29 @@ struct TwoPanels {
 
 } // namespace
 
+TEST_CASE("each panel has its fabric's colours: the back's own, or a darker shade of the front")
+{
+    TwoPanels start;
+    const FabricId red = start.doc.add(Fabric{.name = "Red", .front = {204, 0, 51}});
+    start.doc.setFabric(start.copy, red);
+    session::Session session(start.doc, session::Threading::OneStepPerAdvance);
+    session.update();
+    const auto near = [](const Colour& colour, double r, double g, double b) {
+        return std::abs(colour.red - r) < 0.01 && std::abs(colour.green - g) < 0.01 && std::abs(colour.blue - b) < 0.01;
+    };
+    const auto cloth = [](const Scene& scene, PanelId panel) { return *std::ranges::find(scene.surfaces, std::optional(panel), &Surface::panel); };
+    const Scene plain = sceneOf(session, {});
+    EXPECT(near(cloth(plain, start.copy).colour, 0.8, 0.0, 0.2), "the panel cut from red is red");
+    EXPECT(near(cloth(plain, start.front).colour, 0.82, 0.83, 0.86), "the other has the first fabric's colour");
+    EXPECT(cloth(plain, start.copy).back->red < 0.6, "the back is darker");
+    REQUIRE(session.run(session::ColourFabric{red, {204, 0, 51}, FabricColour{255, 255, 255}}));
+    session.update();
+    const Scene twoSided = sceneOf(session, {});
+    EXPECT(near(*cloth(twoSided, start.copy).back, 1.0, 1.0, 1.0), "or the colour it is given");
+    const Scene chosen = sceneOf(session, {.selected = start.copy});
+    EXPECT(cloth(chosen, start.copy).back->blue < 0.5, "a selected panel is amber on both sides");
+}
+
 TEST_CASE("the scene has the body, every panel and the floor")
 {
     TwoPanels start;
@@ -467,7 +490,7 @@ TEST_CASE("cloth is drawn as thick as its fabric: two sides the thickness apart,
 {
     const auto drawn = [](double thickness) {
         Document doc;
-        doc.set(Fabric{.thickness = thickness});
+        doc.set(FabricId{}, Fabric{.thickness = thickness});
         const PanelId panel = doc.add(Panel{.name = "front"});
         doc.add(panel, Rect{.width = 40_cm, .height = 60_cm});
         doc.arrange(panel, Arrangement{.placed = true, .at = {0, 100, 0}});
@@ -517,7 +540,7 @@ struct CreasedSheet {
 
 CreasedSheet creasedSheet(Crease crease, double thickness = Fabric{}.thickness) {
     Document doc;
-    doc.set(Fabric{.thickness = thickness});
+    doc.set(FabricId{}, Fabric{.thickness = thickness});
     const PanelId panel = doc.add(Panel{.name = "sheet"});
     const OpRef<Rect> rect = doc.add(panel, Rect{.width = 30_cm, .height = 30_cm});
     const LineOnEdges down = lineOnEdges(doc, panel, {rect.top(), 0.5}, {rect.bottom(), 0.5});

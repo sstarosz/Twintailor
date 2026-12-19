@@ -52,6 +52,8 @@
 
 namespace twintailor {
 struct BodySurface;
+struct Fabric;
+struct FabricColour;
 }  // namespace twintailor
 
 namespace twintailor::session {
@@ -98,6 +100,9 @@ inline constexpr std::array<Colour, 8> heat{
     Colour{0.16F, 0.20F, 0.45F}, Colour{0.18F, 0.36F, 0.75F}, Colour{0.16F, 0.60F, 0.80F}, Colour{0.22F, 0.77F, 0.62F},
     Colour{0.55F, 0.85F, 0.35F}, Colour{0.93F, 0.85F, 0.25F}, Colour{0.98F, 0.55F, 0.18F}, Colour{0.90F, 0.20F, 0.15F},
 };
+
+// The colour a fabric's back is drawn in: its own, or the darker shade of its front.
+FabricColour backOf(const Fabric& fabric);
 
 // With `body`, what it holds is used if it is of the body shown now, and is
 // made again, into it, if not.
