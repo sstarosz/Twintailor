@@ -337,7 +337,7 @@ void TableView::show(const Document& doc, const Result& shapes, std::optional<Pa
     for (const PanelResult& result : shapes.panels) {
         if (!doc.contains(result.panel) || result.pattern.vertices.empty()) continue;
         const Panel& panel = doc.get(result.panel);
-        Drawn d{result.panel, panel.name, placedOnTable(result.pattern, panel.angle, panel.at), {}, false, doc.get(doc.fabricOf(result.panel)).front, panel.at, panel.angle, {}, {}, {}, {}};
+        Drawn d{result.panel, panel.name, placedOnTable(result.pattern, panel.angle, panel.at), {}, false, doc.get(doc.fabricOf(result.panel)).front, panel.at, panel.angle, doc.grainOf(result.panel), {}, {}, {}, {}};
         for (const SymmetryAxis& axis : d.pattern.axes)
             d.axes.emplace_back(axis.start, axis.end);
         d.instance = doc.instanceOf(result.panel).has_value();
@@ -476,8 +476,9 @@ void TableView::cancel() {
     sewing_.reset();
     alongOutline_.reset();
     dartDrawn_.reset();
-    if (endHeld_) unsetCursor();
+    if (endHeld_ || grainHeld_) unsetCursor();
     endHeld_.reset();
+    grainHeld_.reset();
     lineFrom_.reset();
     offer_.reset();
     offered_.reset();
@@ -588,6 +589,52 @@ void TableView::setLengthsShown(bool shown) {
     update();
 }
 
+void TableView::setGrainShown(bool shown) {
+    if (shown == grainShown_) return;
+    grainShown_ = shown;
+    update();
+}
+
+std::optional<std::array<QPointF, 2>> TableView::grainArrow(PanelId panel) const {
+    const Drawn* d = grainShown_ ? drawnOf(panel) : nullptr;
+    if (!d) return std::nullopt;
+    const double turned = (d->angle + d->grain) * std::numbers::pi / 180.0;
+    // As long as fits along the grain in the panel, but never too short for its two ends to be taken apart.
+    Bounds box{d->pivot, d->pivot};
+    for (const Vertex& corner : d->pattern.vertices) box.include(corner.position);
+    const Vec2 size = box.max - box.min;
+    const double fits = std::min(size.x / std::max(std::abs(std::sin(turned)), 1e-6), size.y / std::max(std::abs(std::cos(turned)), 1e-6));
+    const double half = std::clamp(0.35 * scale_ * fits, isSelected(panel) ? 24.0 : 6.0, 120.0);
+    const QPointF middle = toScreen(d->pivot), up(-std::sin(turned) * half, -std::cos(turned) * half);
+    return std::array{middle + up, middle - up};
+}
+
+std::optional<TableView::GrainHeld> TableView::grainEndAt(QPointF screen) const {
+    if (tool_ != Tool::Select || picking()) return std::nullopt;
+    for (const Drawn& d : drawn_) {
+        if (!isSelected(d.panel)) continue;
+        const std::optional<std::array<QPointF, 2>> ends = grainArrow(d.panel);
+        if (!ends) return std::nullopt;
+        for (const bool tail : {false, true})
+            if (distance(screen, (*ends)[tail ? 1 : 0]) <= reach) return GrainHeld{d.panel, tail};
+    }
+    return std::nullopt;
+}
+
+void TableView::turnGrain(GrainHeld& held, QPointF to, bool snapping) {
+    const Drawn* d = drawnOf(held.panel);
+    if (!d) return;
+    QPointF way = to - toScreen(d->pivot);
+    if (held.tail) way = -way;
+    if (std::hypot(way.x(), way.y()) < 3.0) return;  // too near the middle to say a way
+    const double turned = std::atan2(-way.x(), -way.y()) * 180.0 / std::numbers::pi - d->angle;
+    const double grain = std::remainder(roundTo(turned, snapping ? 15.0 : 1.0), 360.0);
+    if (held.to == grain) return;
+    const session::DragPhase phase = held.to ? session::DragPhase::Continue : session::DragPhase::Begin;
+    held.to = grain;
+    emit grainDragged(held.panel, grain, phase);
+}
+
 void TableView::setAllSeamsShown(bool shown) {
     if (shown == allSeamsShown_) return;
     allSeamsShown_ = shown;
@@ -663,8 +710,8 @@ void TableView::keyPressEvent(QKeyEvent* event) {
         emit choosingDropped();
     } else if (event->key() == Qt::Key_Escape) {
         // What is held or half done is dropped; with nothing of that, the panel mode comes back.
-        const bool back = !drag_ && !endHeld_ && !pasting_ && picking();
-        if (drag_ || pasting_) emit gestured(session::CancelDrag{});
+        const bool back = !drag_ && !endHeld_ && !grainHeld_ && !pasting_ && picking();
+        if (drag_ || pasting_ || grainHeld_) emit gestured(session::CancelDrag{});
         cancel();
         if (back) emit gestured(session::ChooseMode{session::SelectionMode::Panel});
     } else if (event->key() == Qt::Key_F) {  // as in Maya
@@ -938,6 +985,13 @@ void TableView::mousePressEvent(QMouseEvent* event) {
         update();
         return;
     }
+    if (const std::optional<GrainHeld> end = grainEndAt(event->position())) {
+        grainHeld_ = end;
+        offered_.reset();
+        setCursor(Qt::ClosedHandCursor);
+        update();
+        return;
+    }
     const bool shift = event->modifiers() & Qt::ShiftModifier;
     const bool additive = shift || (event->modifiers() & Qt::ControlModifier);
     std::optional<session::Pick> onClick;
@@ -1090,6 +1144,9 @@ void TableView::mouseMoveEvent(QMouseEvent* event) {
             dartDrawn_->snapping = event->modifiers() & Qt::ControlModifier;
         }
         update();
+    } else if (grainHeld_ && (event->buttons() & Qt::LeftButton)) {
+        turnGrain(*grainHeld_, event->position(), event->modifiers() & Qt::ControlModifier);
+        update();
     } else if (endHeld_ && (event->buttons() & Qt::LeftButton)) {
         // The held end goes to the place on its panel's outline nearest the pointer, once the pointer has moved.
         const SeamHandle& handle = endHeld_->handle;
@@ -1144,13 +1201,16 @@ void TableView::mouseMoveEvent(QMouseEvent* event) {
     } else {
         // Ring what the pointer would take hold of, or light the gizmo's handle.
         std::string locked;
-        const std::optional<Grab> grab = grabAt(event->position(), locked);
+        const std::optional<GrainHeld> grain = grainEndAt(event->position());
+        const std::optional<Grab> grab = grain ? std::nullopt : grabAt(event->position(), locked);
         const std::optional<QPointF> was = offered_;
         const std::optional<session::TableHandle> wasHandle = gizmoOffered_;
         const bool onGizmo = grab && grab->kind == Grab::Kind::Gizmo;
         offered_ = grab && !onGizmo ? std::optional<QPointF>(toScreen(grab->thingWasAt)) : std::nullopt;
+        if (grain) offered_ = (*grainArrow(grain->panel))[grain->tail ? 1 : 0];
         gizmoOffered_ = onGizmo ? std::optional(grab->handle) : std::nullopt;
-        if (grab) setCursor(Qt::PointingHandCursor);
+        if (grain) setCursor(Qt::OpenHandCursor);
+        else if (grab) setCursor(Qt::PointingHandCursor);
         else unsetCursor();
         const std::optional<SeamId> wasNear = seamNear_;
         seamNear_ = session::seamAt(seams_, toTable(event->position()), reach / scale_, session::Links::NotDrawn);
@@ -1160,6 +1220,14 @@ void TableView::mouseMoveEvent(QMouseEvent* event) {
 }
 
 void TableView::mouseReleaseEvent(QMouseEvent* event) {
+    if (event->button() == Qt::LeftButton && grainHeld_) {
+        const GrainHeld held = *grainHeld_;
+        grainHeld_.reset();
+        unsetCursor();
+        if (held.to) emit grainDragged(held.panel, *held.to, session::DragPhase::End);
+        update();
+        return;
+    }
     if (event->button() == Qt::LeftButton && endHeld_) {
         // A grip let go where it was dragged: the seam changed in one step. Let go where it was taken, nothing changes.
         const std::optional<Seam> moved = seamAsHeld();
@@ -3289,6 +3357,7 @@ void TableView::paintEvent(QPaintEvent*) {
     paintCutAway(p);
     paintPointMeasure(p);
     paintShapeMeasure(p);
+    paintGrain(p);
     paintGizmo(p);
 
     if (choosing_) paintChoice(p);
@@ -3693,6 +3762,33 @@ std::optional<session::TableGizmo> TableView::gizmoDrawn() const {
     // A ring or a scale handle that is dragged stays as it was taken hold of, so that the drag is measured
     // from the same place.
     return drag_ && drag_->gizmo ? drag_->gizmo : gizmo();
+}
+
+void TableView::paintGrain(QPainter& p) const {
+    if (!grainShown_) return;
+    for (const Drawn& d : drawn_) {
+        const std::optional<std::array<QPointF, 2>> ends = grainArrow(d.panel);
+        if (!ends) return;
+        const auto& [head, tail] = *ends;
+        const QLineF line(tail, head);
+        const QPointF along = (head - tail) / std::max(line.length(), 1.0), across(-along.y(), along.x());
+        const double barb = std::min(8.0, line.length() / 4.0);
+        QPainterPath arrow;
+        arrow.moveTo(tail);
+        arrow.lineTo(head);
+        for (const auto& [end, way] : {std::pair{head, along}, std::pair{tail, -along}}) {
+            arrow.moveTo(end - way * barb + across * barb * 0.6);
+            arrow.lineTo(end);
+            arrow.lineTo(end - way * barb - across * barb * 0.6);
+        }
+        // Light on a dark edge, so that it is seen on any cloth.
+        p.setBrush(Qt::NoBrush);
+        p.setPen(QPen(theme::table, 4.5, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+        p.drawPath(arrow);
+        p.setPen(QPen(isSelected(d.panel) ? theme::selected : theme::text, 2.0, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+        p.drawPath(arrow);
+        if (isSelected(d.panel)) writeOnPlate(p, head + QPointF(12.0, 4.0), QString::fromStdString(formatValue(d.grain, Unit::Angle)));
+    }
 }
 
 void TableView::paintGizmo(QPainter& p) const {

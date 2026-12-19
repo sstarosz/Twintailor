@@ -475,6 +475,30 @@ TEST_CASE("a panel with no fabric chosen is cut from what it follows is cut from
     EXPECT_THROWS([&] { doc.setFabric(front, red); }, std::out_of_range, "a fabric that is gone cannot be chosen");
 }
 
+TEST_CASE("a panel with no grain of its own has that of what it follows, turned the other way where it is mirrored; else it is straight up")
+{
+    Document doc;
+    const PanelId front = doc.add(Panel{.name = "front"});
+    const OpRef<Rect> rect = doc.add(front, Rect{.width = 20_cm, .height = 10_cm});
+    const PanelId same = doc.add(Panel{.name = "same"}), mirrored = doc.add(Panel{.name = "mirrored"}), back = doc.add(Panel{.name = "back"});
+    doc.add(same, Instance{.source = front});
+    doc.add(mirrored, Instance{.source = front, .mirrored = true});
+    doc.add(back, Instance{.source = mirrored, .mirrored = true});
+    const OpRef<Line> line = doc.add(front, Line{.from = rect.topLeft(), .angle = 300_deg});
+    const PanelId piece = doc.add(Panel{.name = "piece"});
+    doc.add(piece, Offcut{.of = doc.add(front, Cut{.along = line.line(), .keep = Cut::Side::Left})});
+    EXPECT((doc.grainOf(front) == 0.0 && doc.grainOf(mirrored) == 0.0), "straight up");
+
+    doc.setGrain(front, 30.0);
+    EXPECT((doc.grainOf(front) == 30.0 && doc.grainOf(same) == 30.0 && doc.grainOf(piece) == 30.0), "an instance and a split off piece follow");
+    EXPECT((doc.grainOf(mirrored) == -30.0 && doc.grainOf(back) == 30.0), "a mirror turns it the other way, and a second one back");
+    doc.setGrain(mirrored, 10.0);
+    EXPECT((doc.grainOf(mirrored) == 10.0 && doc.grainOf(back) == -10.0 && doc.grainOf(front) == 30.0), "until it has one of its own");
+    EXPECT(doc.grainOf(doc.copy(front, doc.get(front))) == 30.0, "a copy has it too");
+    doc.setGrain(mirrored, std::nullopt);
+    EXPECT(doc.grainOf(mirrored) == -30.0, "taken away, it follows again");
+}
+
 TEST_CASE("a measurement is kept through a body of the same triangles, and is to be placed again on another")
 {
     Document doc;

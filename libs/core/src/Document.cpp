@@ -1,6 +1,7 @@
 #include "twintailor/core/Document.h"
 
 #include <algorithm>
+#include <cmath>
 #include <format>
 #include <functional>
 #include <ranges>
@@ -387,6 +388,20 @@ FabricId Document::fabricOf(PanelId panel) const {
         panel = *from;
     }
     return fabrics_.front().id;
+}
+
+void Document::setGrain(PanelId panel, std::optional<double> grain) { entry(panel).panel.grain = grain; }
+
+double Document::grainOf(PanelId panel) const {
+    bool mirrored = false;
+    for (std::size_t depth = 0; depth < panels_.size(); ++depth) {  // as fabricOf
+        if (const std::optional<double>& own = get(panel).grain) return std::remainder(mirrored ? -*own : *own, 360.0);
+        const std::optional<PanelId> from = cutAs(panel);
+        if (!from) break;
+        if (const std::optional<Instance> instance = instanceOf(panel)) mirrored = mirrored != instance->mirrored;
+        panel = *from;
+    }
+    return 0.0;
 }
 
 // ---- The avatar -------------------------------------------------------------

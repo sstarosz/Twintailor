@@ -622,9 +622,15 @@ label on GitHub.
 
 ## FAB: fabrics
 
-- A fabric does not stretch: how little it gives is fixed, the same for all and
-  in every direction. A jersey falls soft, but does not cling or give as a knit
-  does. It is as hard to bend along the panel as across it.
+- A fabric is as hard to bend along its warp as across it.
+- A fabric stretches in proportion to the pull, however far: a real one gets
+  stiffer the further it is stretched or sheared, and stops.
+- On the bias cloth gives less than its number says: a strip of a fabric of 4 %
+  gets 2.7 % longer at 1 and at 2 cm between particles. Along the warp and the
+  weft it is as measured.
+- Cloth does not stretch while its seams are being sewn, only once they are closed.
+- The ready fabrics' stretch along warp and weft is an estimate, and so is Silk
+  Satin's on the bias; the others' bias stretch is near a measured one.
 - Particles 2 cm apart cannot show the small folds of a soft fabric: a silk and a
   poplin look alike in a pleated skirt. Finer particles show more, and are slower.
 - The ready fabrics' weight, thickness and stiffness are near measured ones; their
@@ -802,5 +808,5 @@ label on GitHub.
   `cap_height`, the two may differ in length, and one is eased onto the other.
   Draped from the start with a `sleeve_length` of 14 or 16 cm, its cloth does
   not come to rest.
-- The Thigh-high stockings sample stays up on the avatar with a negative ease of 3 %; at 9 %, which a real stocking has, it slides down 4 cm and some edges stretch to more than double (cloth that is stretched to fit has no limit of its own yet: more complex material properties, 0.3). Its tilt is one for the whole leg, which leans forward above the knee.
+- The Thigh-high stockings sample stays up on the avatar with a negative ease of 3 %; at 9 %, which a real stocking has, it slides down 4 cm and some edges stretch to more than double (tried again in a jersey that stretches: it still slides 4 cm, over the heel). Its tilt is one for the whole leg, which leans forward above the knee.
 - The Thigh-high stockings sample has no foot. A foot can be drafted (the heel and the toe are corners cut off along curved lines, the instep and the sides are arcs: a test drafts it as two flat pieces, each the mirror of the other, sewn all round), but it cannot be put on: a foot is a tube that bends a right angle at the ankle, and a panel can only be bent round one vertical axis. Flat in the plane at each side of the leg, the pieces do not wrap round it and stretch several times over. It needs a way to place a panel round a bent limb (arrangement points as Marvelous Designer has them, or a panel placed along the limb's axis), or a leg and a foot as two tubes sewn at the ankle with a hole in the leg's panel for the other.

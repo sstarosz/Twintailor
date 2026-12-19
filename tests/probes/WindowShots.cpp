@@ -339,6 +339,22 @@ int main(int argc, char** argv) {
         shots.save("fabric of a panel");
     });
 
+    shots.scene("grain", [&] {
+        // The fitted shirt and trousers: the collar's grain runs along it, and the denim's numbers.
+        window.openSample(13);
+        shots.settle();
+        window.findChild<QAction*>("tableGrain")->trigger();
+        const Document& doc = window.session().document();
+        const std::vector<PanelId> panels = doc.panels();
+        window.select(*std::ranges::find(panels, "collar", [&](PanelId panel) { return doc.get(panel).name; }));
+        QKeyEvent closer(QEvent::KeyPress, Qt::Key_F, Qt::NoModifier);
+        QApplication::sendEvent(window.table(), &closer);
+        shots.save("grain");
+        window.findChild<QAction*>("tableGrain")->trigger();
+        window.chooseSetting(doc.fabrics().back());
+        shots.save("fabric stretch");
+    });
+
     shots.scene("developer", [&] {
         // Two sheets dropped one onto the other, two seconds of cloth, then View > Developer.
         Document doc;

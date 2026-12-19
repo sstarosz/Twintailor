@@ -770,6 +770,13 @@ length. With no edge selected, Measure is the tape for the body (above).
     **Fabric** in the Attribute Editor. A panel with no choice is cut from the
     first fabric in the list; an instance, or a piece split off a panel, from
     what the panel it comes from is cut from, until you choose another.
+  - **Grain**, under the panel's fabric: which way the fabric's warp, its lengthwise
+    threads, runs in the panel. 0° is straight up in the panel, 90° across it (as
+    in a waistband, a cuff or a collar), 45° on the bias. An instance or a piece
+    split off follows its source, and a mirrored one is turned the other way.
+    View > Grain on the table, off until you ask for it, draws an arrow on every
+    panel along its warp: select a panel and drag an end of its arrow to turn it;
+    Ctrl holds it to every 15°, Esc drops it.
   - **Look**: choose the fabric's row. **Front** and **Back** are its colours;
     the back is a darker shade of the front until you pick one. Click a colour
     to pick another: the cloth changes in 3D and on the table while you move
@@ -779,26 +786,35 @@ length. With no edge selected, Measure is the tape for the body (above).
     drawn darker on a pale cloth, and creases keep their colour. A selected panel is amber in 3D, and shows its own
     colour again when nothing is selected.
   - The Pleated skirt sample (File > Samples) has two: navy, and red for one
-    pleat. In Fitted shirt and trousers the shirt is poplin, the trousers denim.
-- **Physics** of a fabric, in the same place: four numbers that say how it
+    pleat. In Fitted shirt and trousers the shirt is poplin, the
+    trousers denim, and the Thigh-high stockings are jersey.
+- **Physics** of a fabric, in the same place: the numbers that say how it
   falls. Type one, or pull it sideways; point at its name to read what is usual.
   Each panel falls by the numbers of its own fabric, and the cloth carries on
   from its drape. They are part of the pattern: saved with it, and undone with
   Ctrl+Z. The numbers of the ready fabrics:
 
-  | Fabric | Thickness | Weight | Stiffness | Friction |
-  | --- | --- | --- | --- | --- |
-  | Cotton Poplin | 0.1 cm | 200 g/m² | 5 µN·m | 0.35 |
-  | Wool Suiting | 0.06 cm | 210 g/m² | 9 µN·m | 0.35 |
-  | Silk Satin | 0.02 cm | 70 g/m² | 1 µN·m | 0.2 |
-  | Classic Cotton Denim | 0.08 cm | 350 g/m² | 27 µN·m | 0.4 |
-  | Cotton Single Jersey | 0.07 cm | 145 g/m² | 0.65 µN·m | 0.4 |
+  | Fabric | Thickness | Weight | Stiffness | Friction | Stretch: warp | weft | bias |
+  | --- | --- | --- | --- | --- | --- | --- | --- |
+  | Cotton Poplin | 0.1 cm | 200 g/m² | 5 µN·m | 0.35 | 1 % | 2 % | 1.2 % |
+  | Wool Suiting | 0.06 cm | 210 g/m² | 9 µN·m | 0.35 | 2 % | 3 % | 4 % |
+  | Silk Satin | 0.02 cm | 70 g/m² | 1 µN·m | 0.2 | 1 % | 2 % | 5 % |
+  | Classic Cotton Denim | 0.08 cm | 350 g/m² | 27 µN·m | 0.4 | 1.5 % | 3 % | 0.6 % |
+  | Cotton Single Jersey | 0.07 cm | 145 g/m² | 0.65 µN·m | 0.4 | 15 % | 30 % | 6 % |
 
 - **Weight** is what a square metre weighs, and **Stiffness** how hard the
   fabric is to bend, as textile laboratories measure it (bending rigidity). A
   fabric that is stiff for its weight, as denim, falls in few wide folds; a soft
   one, as jersey, in many small ones. Twice as heavy and twice as stiff it falls
   the same.
+- **Stretch** is how much longer the fabric gets when it is pulled, as the FAST
+  laboratory test measures it. Along the **warp** and the **weft** it is pulled by
+  100 gf for each cm of width (E100 on a data sheet); on the **bias**, halfway
+  between them, by 5 gf (EB5). Pulled half as hard it gets half as much longer;
+  at 0 it does not stretch. A woven fabric gives little along its threads and
+  much on the bias, which is why a skirt cut on the bias clings and falls softly.
+  A pattern saved before version 0.3 has fabrics that do not stretch, so it
+  falls as it did.
 - **Friction** is how firmly it holds on the body, the floor and other cloth: at
   0 it slides freely. Where two fabrics touch, it is halfway between theirs.
 - **Thickness** can be from 0.1 mm to 1 cm. The 3D view draws the cloth this thick: its front and back

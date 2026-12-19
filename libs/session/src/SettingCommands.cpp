@@ -135,6 +135,15 @@ std::expected<Nothing, std::string> SetPanelFabric::apply(Document& doc, const R
     return Nothing{};
 }
 
+std::expected<Nothing, std::string> SetGrain::apply(Document& doc, const Result&) const {
+    if (!(std::abs(degrees) <= 180.0)) return std::unexpected("Between -180° and 180°.");
+    for (const PanelId panel : panels) {
+        const std::optional<PanelId> from = doc.cutAs(panel);
+        doc.setGrain(panel, from && std::ranges::contains(panels, *from) ? std::nullopt : std::optional(degrees));
+    }
+    return Nothing{};
+}
+
 std::expected<Nothing, std::string> ColourFabric::apply(Document& doc, const Result&) const {
     Fabric coloured = doc.get(fabric);
     coloured.front = front;

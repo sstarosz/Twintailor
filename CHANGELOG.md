@@ -14,6 +14,11 @@
   and trousers sample has a poplin shirt over denim trousers.
   ![A T-shirt in each of the five ready
   fabrics](https://github.com/sstarosz/Twintailor/blob/pictures/fabric-physics/t-shirt.png?raw=true)
+- **Stretch and grain**: a fabric stretches along its warp, its weft and on the
+  bias, each a number of its own, and each panel has a grain that says which way
+  the warp runs. View > Grain on the table shows it as an arrow to turn.
+  ![The collar of the Fitted shirt and trousers sample with its grain
+  arrow](https://github.com/sstarosz/Twintailor/blob/pictures/fabric-stretch/grain.png?raw=true)
 
 Files saved by 0.2 open in 0.3. Files saved by 0.3 do not open in 0.2.
 

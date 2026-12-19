@@ -753,6 +753,43 @@ TEST_CASE("each panel bends as its own fabric does, whatever the others are cut 
     EXPECT((std::abs(both - usual) < 0.05 * usual), "twice as heavy and twice as stiff it sags as far: its own numbers alone count");
 }
 
+// How much longer a strip 40 cm long and 8 cm wide gets hanging from its upper end, in %.
+static double longerOf(const Fabric& fabric, double grain, double particles = 2_cm) {
+    Document doc;
+    doc.set(FabricId{}, fabric);
+    const PanelId strip = doc.add(Panel{.name = "strip", .grain = grain});
+    doc.add(strip, Rect{.width = 8_cm, .height = 40_cm});
+    doc.arrange(strip, Arrangement{.placed = true, .at = {0, 150, 0}});
+    const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = particles});
+    Cloth cloth(mesh, arranged(doc, mesh));
+    const std::vector<Vec2>& flat = mesh.panels[0].points;
+    double top = -1e9, low = 1e9;
+    for (const Vec2 p : flat) top = std::max(top, p.y);
+    for (uint32_t i = 0; i < flat.size(); ++i)
+        if (flat[i].y > top - 1e-6) cloth.pin(0, i);
+    run(cloth, Body{}, 6.0);
+    double high = -1e9;
+    for (const Vec3& p : cloth.positions()[0]) high = std::max(high, p.y), low = std::min(low, p.y);
+    return (high - low - 40.0) / 40.0 * 100.0;
+}
+
+TEST_CASE("a strip stretches along its warp, its weft and its bias by as much as its fabric was measured to")
+{
+    // It carries half its own weight of 2 kg/m2, 3.92 N for each metre of its width: a 25th of the 98.07 N/m
+    // the threads are measured with, and 0.8 of the 4.9 N/m the bias is.
+    const Fabric knit{.weight = 2000.0, .stretchWarp = 50.0, .stretchWeft = 100.0, .stretchBias = 0.0};
+    const Fabric woven{.weight = 2000.0, .stretchWarp = 0.0, .stretchWeft = 0.0, .stretchBias = 5.0};
+    const double warp = longerOf(knit, 0.0), weft = longerOf(knit, 90.0), straight = longerOf(woven, 0.0), bias = longerOf(woven, 45.0), other = longerOf(woven, -45.0);
+    const double fine = longerOf(knit, 90.0, 1_cm);
+    std::printf("      a strip gets %.2f%% longer along the warp, %.2f%% along the weft (%.2f%% at 1 cm), %.2f%% on the straight, %.2f%% and %.2f%% on the bias\n", warp, weft, fine, straight, bias, other);
+    EXPECT((std::abs(warp - 2.0) < 0.4), "along the warp, a 25th of 50%");
+    EXPECT((std::abs(weft - 4.0) < 0.6), "turned a quarter, a 25th of the weft's 100%");
+    EXPECT((std::abs(fine - 4.0) < 0.6), "with finer particles as much");
+    EXPECT((straight < 0.5), "a woven cloth that gives on the bias alone does not give along its threads");
+    EXPECT((bias > 2.4 && bias < 4.2), "on the bias, near 0.8 of its 5%: less, as its pinned end cannot narrow and flat triangles whose threads do not give are stiffer than cloth");
+    EXPECT((std::abs(other - bias) < 0.3), "on either bias alike");
+}
+
 TEST_CASE("cloth slides down a slope of the body as freely as its own fabric does")
 {
     // Two squares laid on a steep ball, one on each side, of fabrics that differ in their friction alone.
