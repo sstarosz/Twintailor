@@ -116,6 +116,9 @@ struct Fabric {
     // shears it): with 100 gf for each cm of width along the threads and 5 gf on the bias, as the FAST
     // laboratory tests do (E100 and EB5). 0: not at all.
     double stretchWarp = 1.0, stretchWeft = 2.0, stretchBias = 1.2;
+    // How much of what bends it is lost to the friction of its threads, in %, swinging once a second (its loss
+    // factor there). 0: it swings until the air stops it.
+    double damping = 30.0;
     FabricColour front{};
     std::optional<FabricColour> back{};  // none: a darker shade of the front
     friend bool operator==(const Fabric&, const Fabric&) = default;
@@ -130,7 +133,7 @@ struct FabricNumber {
     // No for what is no number.
     constexpr bool allows(double value) const { return value >= least && value <= most; }
 };
-inline constexpr std::array<FabricNumber, 7> fabricNumbers{{
+inline constexpr std::array<FabricNumber, 8> fabricNumbers{{
     {&Fabric::thickness, "thickness", "cm", 0.01, 1.0},
     {&Fabric::weight, "weight", "g/m²", 10.0, 2000.0},
     {&Fabric::stiffness, "stiffness", "µN·m", 0.01, 1000.0},
@@ -138,6 +141,7 @@ inline constexpr std::array<FabricNumber, 7> fabricNumbers{{
     {&Fabric::stretchWarp, "stretch along the warp", "%", 0.0, 200.0},
     {&Fabric::stretchWeft, "stretch along the weft", "%", 0.0, 200.0},
     {&Fabric::stretchBias, "bias stretch", "%", 0.0, 50.0},
+    {&Fabric::damping, "damping", "%", 0.0, 200.0},
 }};
 
 // A place on a panel's outline: an edge, and how far along it by length (0 at

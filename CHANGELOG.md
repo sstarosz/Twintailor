@@ -19,6 +19,10 @@
   the warp runs. View > Grain on the table shows it as an arrow to turn.
   ![The collar of the Fitted shirt and trousers sample with its grain
   arrow](https://github.com/sstarosz/Twintailor/blob/pictures/fabric-stretch/grain.png?raw=true)
+- **Damping**: a fabric has a number for how fast it stops swinging by itself, so
+  a garment comes to rest sooner, a denim one most of all.
+  ![How fast the Flared pleated skirt moves in each of the five ready fabrics,
+  before and after](https://github.com/sstarosz/Twintailor/blob/pictures/fabric-damping/speed.png?raw=true)
 
 Files saved by 0.2 open in 0.3. Files saved by 0.3 do not open in 0.2.
 

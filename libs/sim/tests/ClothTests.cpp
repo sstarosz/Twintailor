@@ -790,6 +790,48 @@ TEST_CASE("a strip stretches along its warp, its weft and its bias by as much as
     EXPECT((std::abs(other - bias) < 0.3), "on either bias alike");
 }
 
+TEST_CASE("a stiff flap let go from level stops swinging sooner the more its fabric damps, and sags the same in the end")
+{
+    // How far its free end goes up and down in its second second, and how far it hangs below the held one after eight.
+    struct Swung {
+        double wide = 0.0, sags = 0.0;
+    };
+    const auto swing = [](double damping) {
+        Document doc;
+        doc.set(FabricId{}, Fabric{.weight = 350.0, .stiffness = 80.0, .damping = damping});
+        const PanelId panel = doc.add(Panel{.name = "flap"});
+        doc.add(panel, Rect{.width = 12_cm, .height = 12_cm});
+        doc.arrange(panel, Arrangement{.placed = true, .at = {0, 100, 0}, .tilt = 90});
+        const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = 1_cm});
+        Cloth cloth(mesh, arranged(doc, mesh));
+        const PanelMesh& flat = mesh.panels[0];
+        for (uint32_t point = 0; point < flat.points.size(); ++point)
+            if (flat.points[point].y > 8.0 - 1e-6) cloth.pin(0, point);
+        Body nothing;
+        nothing.floor = noGround;
+        const auto freeEnd = [&] {
+            double sum = 0.0;
+            int count = 0;
+            for (uint32_t point = 0; point < flat.points.size(); ++point)
+                if (flat.points[point].y < 1e-6) sum += cloth.positions()[0][point].y, ++count;
+            return sum / std::max(count, 1);
+        };
+        run(cloth, nothing, 1.0);
+        double low = 1e9, high = -1e9;
+        for (int step = 0; step < 60; ++step) {
+            cloth.step(nothing);
+            low = std::min(low, freeEnd()), high = std::max(high, freeEnd());
+        }
+        run(cloth, nothing, 6.0);
+        return Swung{.wide = high - low, .sags = 100.0 - freeEnd()};
+    };
+    const Swung loose = swing(0.0), some = swing(40.0), much = swing(200.0);
+    std::printf("      in its second second a flap swings %.3f cm with no damping, %.3f cm with 40%%, %.3f cm with 200%%; it sags %.3f, %.3f and %.3f cm\n",
+                loose.wide, some.wide, much.wide, loose.sags, some.sags, much.sags);
+    EXPECT((some.wide < 0.8 * loose.wide && much.wide < some.wide), "each swings less than the one before");
+    EXPECT((std::abs(some.sags - loose.sags) < 0.02 * loose.sags && std::abs(much.sags - loose.sags) < 0.02 * loose.sags), "and all sag as far");
+}
+
 TEST_CASE("cloth slides down a slope of the body as freely as its own fabric does")
 {
     // Two squares laid on a steep ball, one on each side, of fabrics that differ in their friction alone.

@@ -808,6 +808,7 @@ PanelMesh meshPanel(PanelId panel, const Pattern& pattern, const Outline& outlin
     mesh.stretchWarp = fabric.stretchWarp;
     mesh.stretchWeft = fabric.stretchWeft;
     mesh.stretchBias = fabric.stretchBias;
+    mesh.damping = fabric.damping;
     mesh.grain = grain;
     mesh.anchor = anchor;
     mesh.particleDistance = d;

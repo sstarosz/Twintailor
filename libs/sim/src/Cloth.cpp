@@ -227,7 +227,10 @@ Cloth::Cloth(const ClothMesh& mesh, const Placement& start, Behaviour behaviour)
     creasesOf_.resize(mesh.panels.size());
     kept_.resize(mesh.panels.size());
     positions_.resize(mesh.panels.size());
-    for (const PanelMesh& panel : mesh.panels) stiffness_.push_back(stiffnessOf(panel.stiffness));
+    for (const PanelMesh& panel : mesh.panels) {
+        stiffness_.push_back(stiffnessOf(panel.stiffness));
+        slowness_.push_back(panel.damping / 100.0 / (2.0 * std::numbers::pi));  // a loss factor at one swing a second
+    }
     // Each side of a triangle that no other shares, by its two particles: from, to and the triangle's far corner.
     std::map<std::pair<uint32_t, uint32_t>, std::array<uint32_t, 3>> outline;
     // How far short of its whole turn a fold leans: folded, the two layers lie a layer apart and the
@@ -688,9 +691,30 @@ Cloth::Bend Cloth::bendOf(const std::array<uint32_t, 4>& particles, const std::a
 // that the sum is nothing, which gives by one over that (XPBD's compliance).
 void Cloth::share(std::vector<Bend>& bends, double stepSquared) const {
     for (Bend& bend : bends) {
-        double whole = bend.area / (3.0 * std::max(stiffnessBetween(bend.particles[2], bend.particles[3]), 1e-12) * stepSquared);
-        for (std::size_t k = 0; k < 4; ++k) whole += lightness_[bend.particles[k]] * bend.curve[k] * bend.curve[k];
+        const double gives = bend.area / (3.0 * std::max(stiffnessBetween(bend.particles[2], bend.particles[3]), 1e-12) * stepSquared);
+        double moved = 0.0;
+        for (std::size_t k = 0; k < 4; ++k) moved += lightness_[bend.particles[k]] * bend.curve[k] * bend.curve[k];
+        const double whole = gives + moved;
+        const double slowness = (slowness_[panelOf_[bend.particles[2]]] + slowness_[panelOf_[bend.particles[3]]]) / 2.0;
+        bend.slows = slowness > 0.0 && moved > 0.0 ? 1.0 / (moved + gives * std::sqrt(stepSquared) / slowness) : 0.0;
         for (std::size_t k = 0; k < 4; ++k) bend.share[k] = whole > 0.0 ? bendPart * lightness_[bend.particles[k]] * bend.curve[k] / whole : 0.0;
+    }
+}
+
+// It acts on the speed left at the end of a sub-step, which is nothing in cloth at rest, so that how far the
+// cloth sags is its stiffness's alone. Inside the corrections what gravity has just added would be slowed too.
+// Only a bend that grows or goes is slowed: one that turns as a whole keeps its speed, so that a fold standing
+// on the floor still falls over.
+void Cloth::slowBending() {
+    const Vec3* const at = at_.data();
+    Vec3* const speed = speed_.data();
+    for (const Bend& bend : bends_) {
+        if (bend.slows <= 0.0) continue;
+        const std::array<uint32_t, 4> who = bend.particles;
+        const Vec3 rate = speed[who[0]] * bend.curve[0] + speed[who[1]] * bend.curve[1] + speed[who[2]] * bend.curve[2] + speed[who[3]] * bend.curve[3];
+        const Vec3 off = at[who[0]] * bend.curve[0] + at[who[1]] * bend.curve[1] + at[who[2]] * bend.curve[2] + at[who[3]] * bend.curve[3];
+        const Vec3 taken = off * (bend.slows * dot(rate, off) / std::max(dot(off, off), 1e-18));
+        for (std::size_t k = 0; k < 4; ++k) speed[who[k]] = speed[who[k]] - taken * (lightness_[who[k]] * bend.curve[k]);
     }
 }
 
@@ -1690,6 +1714,7 @@ void Cloth::step(const Body& body, Solver solver, Watched watch) {
             if (fast > topSpeed) speed_[i] = speed_[i] * (topSpeed / fast);
         }
         if (sewing()) keepFromTurning();
+        else slowBending();  // cloth being sewn keeps its speed: slowed, its seams would close later
         lap(StepPart::Speed);
     }
     time_ += stepSeconds;

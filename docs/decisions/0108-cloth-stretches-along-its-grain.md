@@ -38,4 +38,4 @@ not give, and a skirt cut on the bias fell as one cut straight.
 
 - On the bias cloth gives about two thirds of its number, and stretches in proportion however far it is pulled
   ([known limits](../known-limits.md#fab-fabrics)).
-- How fast cloth stops swinging, and a stiffness of its own along warp and weft, come next.
+- How fast cloth stops swinging is in [0109](0109-cloth-loses-its-swing-as-it-bends.md); a stiffness of its own along warp and weft comes next.

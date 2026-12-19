@@ -265,7 +265,9 @@ private:
         std::array<double, 4> curve{};
         std::array<double, 4> share{};
         double area = 0.0;
+        double slows = 0.0;  // how much of the speed it bends with is taken in a sub-step (Fabric::damping), set with the shares
     };
+    void slowBending();  // takes from the cloth's speed what the friction of its threads does as it bends
     // The Bend of two triangles with a side in common, as they were cut: `left` is the side's two ends and
     // the far corner of one, `right` the same ends and the far corner of the other, each in its own panel's
     // flat pattern.
@@ -431,6 +433,7 @@ private:
     std::vector<uint32_t> panelOf_;  // its panel
     std::vector<double> friction_;   // its fabric's
     std::vector<double> stiffness_;  // of each panel's fabric, in g cm2/s2
+    std::vector<double> slowness_;   // and its damping, in seconds: bending at one a second it pushes back as if bent by this much
     std::vector<Vec2> flat_;         // where it is in its panel's flat pattern
     std::vector<char> alone_;        // cloth against cloth passes it by (a stitch holds it, or its panel is left out)
     std::vector<uint8_t> draped_;    // one: it keeps its weight and friction while seams are drawn closed
