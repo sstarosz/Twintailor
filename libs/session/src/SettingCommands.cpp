@@ -143,12 +143,12 @@ std::expected<Nothing, std::string> ColourFabric::apply(Document& doc, const Res
     return Nothing{};
 }
 
-std::expected<Nothing, std::string> SetThickness::apply(Document& doc, const Result&) const {
-    const std::optional<double> cm = asNumber(thickness);
-    if (!cm || *cm < thinnestFabric || *cm > thickestFabric)
-        return std::unexpected("Between " + formatValue(thinnestFabric, Unit::Length) + " and " + formatValue(thickestFabric, Unit::Length) + ".");
+std::expected<Nothing, std::string> SetFabricNumber::apply(Document& doc, const Result&) const {
+    const FabricNumber& limits = *std::ranges::find(fabricNumbers, number, &FabricNumber::number);
+    if (!(value >= limits.least && value <= limits.most))
+        return std::unexpected(std::format("Between {:g} and {:g}{}{}.", limits.least, limits.most, limits.unit.empty() ? "" : " ", limits.unit));
     Fabric changed = doc.get(fabric);
-    changed.thickness = *cm;
+    changed.*number = value;
     doc.set(fabric, std::move(changed));
     return Nothing{};
 }

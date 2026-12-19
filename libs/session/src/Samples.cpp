@@ -1,5 +1,6 @@
 #include "twintailor/session/Samples.h"
 
+#include <algorithm>
 #include <cmath>
 #include <numbers>
 #include <string>
@@ -549,8 +550,9 @@ Document pleatedSkirt() {
     const OpRef<AddPoint> seamTop = doc.add(front, AddPoint{.at = {frontRect.top(), (Expr(redPleat) - 0.5) / pleats}});
     const OpRef<Line> seam = doc.add(front, Line{.from = seamTop.corner(), .angle = 270_deg});
     const OpRef<Cut> redCut = doc.add(front, Cut{.along = seam.line(), .keep = Cut::Side::Right});
-    doc.set(FabricId{}, Fabric{.name = "Navy Wool Suiting", .front = {32, 42, 78}});
-    const PanelId red = doc.add(Panel{.name = "red pleat", .fabric = doc.add(Fabric{.name = "Red Wool Suiting", .front = {176, 28, 40}})});
+    const auto suiting = [](const char* name, FabricColour front) { return Fabric{.name = name, .thickness = 0.06, .weight = 210.0, .stiffness = 9.0, .front = front}; };
+    doc.set(FabricId{}, suiting("Navy Wool Suiting", {32, 42, 78}));
+    const PanelId red = doc.add(Panel{.name = "red pleat", .fabric = doc.add(suiting("Red Wool Suiting", {176, 28, 40}))});
     doc.add(red, Offcut{.of = redCut});
 
     doc.add(Seam::between({band, bandRect.left()}, {band, bandRect.right()}));
@@ -838,7 +840,11 @@ Document fittedShirtAndTrousers() {
         doc.arrange(panel, raised);
         doc.setWearOrder(panel, 1);  // worn over the trousers
     }
+    const std::vector<PanelId> ofShirt = doc.panels();
     addTrousers(doc);
+    const FabricId denim = doc.add(Fabric{.name = "Classic Cotton Denim", .thickness = 0.08, .weight = 350.0, .stiffness = 27.0, .friction = 0.4, .front = {52, 76, 118}, .back = FabricColour{172, 184, 200}});
+    for (const PanelId panel : doc.panels())
+        if (!std::ranges::contains(ofShirt, panel) && doc.fabricOf(panel) != denim) doc.setFabric(panel, denim);
     return doc;
 }
 

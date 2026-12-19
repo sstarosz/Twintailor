@@ -85,16 +85,23 @@ TEST_CASE("panels are given a wear order together, a whole number within its lim
 }
 
 // #307
-TEST_CASE("the fabric is given a thickness within its limits, and an undo takes it back")
+TEST_CASE("the fabric is given a thickness and its other numbers within their limits, and an undo takes it back")
 {
     Box start;
     Editor editor(start.doc);
-    REQUIRE(editor.run(SetThickness{FabricId{}, 0.4_cm}));
+    REQUIRE(editor.run(SetFabricNumber{FabricId{}, &Fabric::thickness, 0.4}));
     EXPECT((editor.document().get(FabricId{}).thickness == 0.4), "a wool");
-    const auto thick = editor.run(SetThickness{FabricId{}, 2_cm});
+    const auto thick = editor.run(SetFabricNumber{FabricId{}, &Fabric::thickness, 2.0});
     EXPECT((!thick && thick.error().find("Between") == 0 && editor.document().get(FabricId{}).thickness == 0.4), "too thick");
-    const Param wide = start.doc.add(Parameter{.name = "wide", .value = 0.2});
-    EXPECT((!editor.run(SetThickness{FabricId{}, wide}) && editor.document().get(FabricId{}).thickness == 0.4), "a formula is not taken");
+    for (const FabricNumber& each : fabricNumbers) {
+        const Fabric before = editor.document().get(FabricId{});
+        EXPECT((!editor.run(SetFabricNumber{FabricId{}, each.number, each.most * 1.01}) && editor.document().get(FabricId{}) == before), "no number past its most");
+        REQUIRE(editor.run(SetFabricNumber{FabricId{}, each.number, each.most}));
+        Fabric expected = before;
+        expected.*each.number = each.most;
+        EXPECT((editor.document().get(FabricId{}) == expected), "its most is taken, and nothing else changes");
+        REQUIRE(editor.undo());
+    }
     REQUIRE(editor.undo());
     EXPECT((editor.document().get(FabricId{}) == Fabric{}), "undone");
 }

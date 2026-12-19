@@ -10558,7 +10558,7 @@ TEST_CASE("a fabric's thickness is typed once its row is chosen in the Outliner,
 {
     Window w;
     AttributeEditor& attributes = *w.window.attributes();
-    ValueField* thickness = attributes.thickness();
+    ValueField* thickness = attributes.fabricField(&Fabric::thickness);
     EXPECT(!thickness->isVisibleTo(&attributes), "nothing of the fabric is shown until its row is chosen");
     w.window.outliner()->choose(Outliner::Simulation{});
     w.window.tick();
@@ -10588,6 +10588,13 @@ TEST_CASE("a fabric's thickness is typed once its row is chosen in the Outliner,
     w.window.tick();
     EXPECT((w.doc().get(FabricId{}) == Fabric{} && thickness->text() == fieldText(Fabric{}.thickness, Unit::Length)),
            "undo gives the default back, and the field shows it");
+
+    for (const auto& [number, text, value] : {std::tuple{&Fabric::weight, "350", 350.0}, std::tuple{&Fabric::stiffness, "27.5", 27.5}, std::tuple{&Fabric::friction, "0.4", 0.4}}) {
+        ValueField* field = attributes.fabricField(number);
+        type(field, text);
+        w.window.tick();
+        EXPECT((w.doc().get(FabricId{}).*number == value && !field->refused()), "its weight, stiffness and friction are typed beside it");
+    }
 }
 
 TEST_CASE("fabrics are added from the ready ones with the plus, chosen for the selected panels, coloured, renamed and deleted, and the table shows their colours", "[qt]")
@@ -10619,7 +10626,7 @@ TEST_CASE("fabrics are added from the ready ones with the plus, chosen for the s
     REQUIRE(w.doc().fabrics().size() == 2);
     const FabricId wool = w.doc().fabrics().back();
     EXPECT((w.doc().get(wool).name == "Wool Suiting" && outliner->fabricsShown() == w.doc().fabrics()), "the chosen one is in the pattern and has a row");
-    EXPECT((attributes.frontColour()->isVisibleTo(&attributes) && attributes.thickness()->isVisibleTo(&attributes) && !attributes.panelFabric()->isVisibleTo(&attributes)),
+    EXPECT((attributes.frontColour()->isVisibleTo(&attributes) && attributes.fabricField(&Fabric::thickness)->isVisibleTo(&attributes) && !attributes.panelFabric()->isVisibleTo(&attributes)),
            "and its look and physics are shown");
 
     // A colour is picked in the dialog the button opens.

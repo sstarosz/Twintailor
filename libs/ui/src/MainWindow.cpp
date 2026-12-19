@@ -868,15 +868,15 @@ void MainWindow::connectParts() {
     connect(outliner_, &Outliner::settingChosen, this, &MainWindow::chooseSetting);
     connect(attributes_, &AttributeEditor::groundChosen, this, &MainWindow::setGround);
     connect(attributes_, &AttributeEditor::solverChosen, this, &MainWindow::setClothSolver);
-    connect(attributes_, &AttributeEditor::thicknessTyped, this, [this](const QString& text) {
-        onceShown([this, text, fabric = chosenFabric()] {
-            ValueField* field = attributes_->thickness();
+    connect(attributes_, &AttributeEditor::fabricTyped, this, [this](FabricNumber::Of number, const QString& text) {
+        onceShown([this, number, text, fabric = chosenFabric()] {
+            ValueField* field = attributes_->fabricField(number);
             if (!fabric || !session_.document().contains(*fabric)) return;
-            if (const std::optional<Expr> value = read(text, Unit::Length, field)) answer(session_.run(session::SetThickness{*fabric, *value}), field);
+            if (const std::optional<Expr> value = read(text, field->unit(), field)) answer(session_.run(session::SetFabricNumber{*fabric, number, *asNumber(*value)}), field);
         });
     });
-    connect(attributes_, &AttributeEditor::thicknessDragged, this, [this](double value, session::DragPhase phase) {
-        if (const std::optional<FabricId> fabric = chosenFabric()) dragField(phase, session::SetThickness{*fabric, Expr(value)});  // the field holds a pull to its limits
+    connect(attributes_, &AttributeEditor::fabricDragged, this, [this](FabricNumber::Of number, double value, session::DragPhase phase) {
+        if (const std::optional<FabricId> fabric = chosenFabric()) dragField(phase, session::SetFabricNumber{*fabric, number, value});  // the field holds a pull to its limits
     });
     connect(attributes_, &AttributeEditor::coloursChosen, this, [this](FabricColour front, std::optional<FabricColour> back) {
         if (const std::optional<FabricId> fabric = chosenFabric()) answer(session_.run(session::ColourFabric{*fabric, front, back}));

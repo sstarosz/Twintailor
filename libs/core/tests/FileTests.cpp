@@ -1190,7 +1190,7 @@ TEST_CASE("the fabric's thickness is saved with the pattern; a file that says no
     const std::variant<SavedScene, FileError> thick = fromText(lines("fabric 0.4" + std::string(1, 10)));
     REQUIRE(std::holds_alternative<SavedScene>(thick));
     const Document& read = std::get<SavedScene>(thick).document;
-    EXPECT((read.fabrics().size() == 1 && read.get(read.fabrics().front()) == Fabric{.thickness = 0.4}), "read from a file that has one fabric, saved as its thickness");
+    EXPECT((read.fabrics().size() == 1 && read.get(read.fabrics().front()) == Fabric{.thickness = 0.4, .stiffness = 80.0}), "read from a file that has one fabric, saved as its thickness: as stiff as it was, by the square of that");
 
     const std::variant<SavedScene, FileError> plain = fromText(lines(""));
     REQUIRE(std::holds_alternative<SavedScene>(plain));
@@ -1199,10 +1199,10 @@ TEST_CASE("the fabric's thickness is saved with the pattern; a file that says no
     EXPECT(std::holds_alternative<FileError>(fromText(lines("fabric 5" + std::string(1, 10)))), "a thickness past the limits is refused");
 }
 
-TEST_CASE("fabrics are saved with their names, thicknesses and colours, and each panel with the one it is cut from")
+TEST_CASE("fabrics are saved with their names, physics and colours, and each panel with the one it is cut from")
 {
     Document doc;
-    doc.set(FabricId{}, Fabric{.name = "Navy \"wool\"", .thickness = 0.3, .front = {30, 40, 80}});
+    doc.set(FabricId{}, Fabric{.name = "Navy \"wool\"", .thickness = 0.3, .weight = 320.0, .stiffness = 12.5, .friction = 0.45, .front = {30, 40, 80}});
     const FabricId red = doc.add(Fabric{.name = "Red", .front = {180, 20, 30}, .back = FabricColour{255, 255, 255}});
     const PanelId plain = doc.add(Panel{.name = "plain"});
     const PanelId pleat = doc.add(Panel{.name = "pleat", .fabric = red});
@@ -1222,6 +1222,8 @@ TEST_CASE("fabrics are saved with their names, thicknesses and colours, and each
 
     const auto refused = [](const std::string& lines) { return std::holds_alternative<FileError>(fromText("twintailor 5\n" + lines + "end\n")); };
     EXPECT(refused("fabric 3 \"a\" 0.1 256 0 0\n"), "a colour past 255 is refused");
+    EXPECT(refused("fabric 3 \"a\" 0.1 1 2 3 physics 1 5 0.3\n"), "a weight past its limits is refused");
+    EXPECT(refused("fabric 3 \"a\" 0.1 1 2 3 physics 200 5 nan\n"), "and a friction that is no number");
     EXPECT(refused("fabric 0 \"a\" 0.1 1 2 3\nfabric 0 \"b\" 0.1 1 2 3\n"), "two fabrics with one id are refused");
     EXPECT(refused("panel 4 \"a\" 0 0 0 0\npanelfabric 9\n"), "a panel cut from a fabric that is not there is refused");
 }

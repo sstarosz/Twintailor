@@ -997,7 +997,7 @@ TEST_CASE("a new thickness of the fabric reaches the cloth, which stays draped; 
 {
     Hung hung;
     Session& session = hung.session;
-    REQUIRE(session.run(SetThickness{FabricId{}, 0.4_cm}));
+    REQUIRE(session.run(SetFabricNumber{FabricId{}, &Fabric::thickness, 0.4}));
     session.update();
     EXPECT((session.shownMesh().panels.front().thickness == 0.4), "the cloth's mesh has the new thickness");
     EXPECT((session.clothShown() && session.cloth().time >= hung.time), "and the cloth carries on from its drape: it does not start again");

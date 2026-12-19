@@ -17,12 +17,14 @@
 // hold. They never compute geometry.
 
 #include <algorithm>
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
 #include <optional>
 #include <span>
 #include <string>
+#include <string_view>
 #include <type_traits>
 #include <utility>
 #include <vector>
@@ -104,14 +106,27 @@ struct FabricColour {
 struct Fabric {
     std::string name = "Cotton Poplin";
     double thickness = 0.1;  // cm
+    double weight = 200.0;   // g/m²
+    double stiffness = 5.0;  // µN·m: how hard it is to bend (its bending rigidity)
+    double friction = 0.35;  // against the body, the floor and other cloth: 0 slides freely
     FabricColour front{};
     std::optional<FabricColour> back{};  // none: a darker shade of the front
     friend bool operator==(const Fabric&, const Fabric&) = default;
 };
 
-// What a fabric's thickness may be, in cm.
-inline constexpr double thinnestFabric = 0.01;
-inline constexpr double thickestFabric = 1.0;
+// A number of a fabric's physics: its unit, and what it may be.
+struct FabricNumber {
+    using Of = double Fabric::*;
+    Of number;
+    std::string_view name, unit;
+    double least, most;
+};
+inline constexpr std::array<FabricNumber, 4> fabricNumbers{{
+    {&Fabric::thickness, "thickness", "cm", 0.01, 1.0},
+    {&Fabric::weight, "weight", "g/m²", 10.0, 2000.0},
+    {&Fabric::stiffness, "stiffness", "µN·m", 0.01, 1000.0},
+    {&Fabric::friction, "friction", "", 0.0, 1.0},
+}};
 
 // A place on a panel's outline: an edge, and how far along it by length (0 at
 // its start, 1 at its end). It moves with the edge when the panel changes.

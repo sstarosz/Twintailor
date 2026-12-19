@@ -101,8 +101,11 @@ struct PanelMesh {
     // Roughly how far apart its particles are, in cm (Panel::particleDistance, or MeshSettings'). Finer cloth
     // takes more sub-steps (Cloth::substeps).
     double particleDistance = defaultParticleDistance;
-    // How thick its cloth is (Fabric::thickness), in cm.
+    // Its fabric's, as Fabric has them.
     double thickness = Fabric{}.thickness;
+    double weight = Fabric{}.weight;
+    double stiffness = Fabric{}.stiffness;
+    double friction = Fabric{}.friction;
 
     // How many thicknesses of its cloth the radius is that a fold held by nothing would turn with.
     static constexpr double roundestFold = 5.0;

@@ -221,6 +221,7 @@ Cloth::Cloth(const ClothMesh& mesh, const Placement& start, Behaviour behaviour)
     firstOf_.assign(mesh.panels.size(), none);
     creasesOf_.resize(mesh.panels.size());
     positions_.resize(mesh.panels.size());
+    for (const PanelMesh& panel : mesh.panels) stiffness_.push_back(stiffnessOf(panel.stiffness));
     // Each side of a triangle that no other shares, by its two particles: from, to and the triangle's far corner.
     std::map<std::pair<uint32_t, uint32_t>, std::array<uint32_t, 3>> outline;
     // How far short of its whole turn a fold leans: folded, the two layers lie a layer apart and the
@@ -247,6 +248,7 @@ Cloth::Cloth(const ClothMesh& mesh, const Placement& start, Behaviour behaviour)
         firstOf_[p] = first;
         at_.insert(at_.end(), start[p].begin(), start[p].end());
         panelOf_.insert(panelOf_.end(), panel.points.size(), static_cast<uint32_t>(p));
+        friction_.insert(friction_.end(), panel.points.size(), panel.friction);
         flat_.insert(flat_.end(), panel.points.begin(), panel.points.end());
         positions_[p] = start[p];
         creasesOf_[p] = {panel.creases, besideACrease * panel.particleDistance};
@@ -272,7 +274,7 @@ Cloth::Cloth(const ClothMesh& mesh, const Placement& start, Behaviour behaviour)
             const Vec2 a = panel.points[t[0]], b = panel.points[t[1]], c = panel.points[t[2]];
             const double area = std::abs(cross(b - a, c - a)) / 2.0;
             faces_.push_back({first + t[0], first + t[1], first + t[2]});
-            for (const uint32_t corner : t) mass[corner] += area * behaviour_.weight / 3.0;
+            for (const uint32_t corner : t) mass[corner] += area * (panel.weight / 10000.0) / 3.0;  // g/m2 to g/cm2
             for (int i = 0; i < 3; ++i) {
                 const uint32_t from = t[i], to = t[(i + 1) % 3], far = t[(i + 2) % 3];
                 const auto side = std::minmax(from, to);
@@ -624,8 +626,10 @@ void putOutside(const DistanceField& field, Vec3& at, double distance) {
 // How a correction to a link is shared between its two ends: by their
 // lightness, less a little for a compliant link, which gives instead. Worked
 // out once per step, so that the many solves in it need no division.
-void Cloth::share(std::vector<Link>& links, double compliance, double stepSquared) const {
+// `bending`: the link gives as the cloth folds, else as it stretches.
+void Cloth::share(std::vector<Link>& links, double stepSquared, bool bending) const {
     for (Link& link : links) {
+        const double compliance = bending ? bendsBetween(link.a, link.b) : behaviour_.stretch;
         const double wa = lightness_[link.a], wb = lightness_[link.b];
         const double whole = wa + wb + compliance / stepSquared;
         link.shareA = wa + wb > 0.0 ? wa / whole : 0.0;
@@ -651,9 +655,9 @@ Cloth::Bend Cloth::bendOf(const std::array<uint32_t, 4>& particles, const std::a
 
 // A Bend's energy is half of 3 times the stiffness over its area, times the square of the sum: a constraint
 // that the sum is nothing, which gives by one over that (XPBD's compliance).
-void Cloth::share(std::vector<Bend>& bends, double stiffness, double stepSquared) const {
+void Cloth::share(std::vector<Bend>& bends, double stepSquared) const {
     for (Bend& bend : bends) {
-        double whole = bend.area / (3.0 * std::max(stiffness, 1e-12) * stepSquared);
+        double whole = bend.area / (3.0 * std::max(stiffnessBetween(bend.particles[2], bend.particles[3]), 1e-12) * stepSquared);
         for (std::size_t k = 0; k < 4; ++k) whole += lightness_[bend.particles[k]] * bend.curve[k] * bend.curve[k];
         for (std::size_t k = 0; k < 4; ++k) bend.share[k] = whole > 0.0 ? bendPart * lightness_[bend.particles[k]] * bend.curve[k] / whole : 0.0;
     }
@@ -1117,7 +1121,9 @@ void Cloth::keepTrianglesApart() {
         for (std::size_t k = 0; k < 4; ++k) slid = slid + (at_[who[k]] - before_[who[k]]) * share[k];
         slid = slid - away * dot(slid, away);
         const double far = length(slid);
-        const Vec3 push = away * depth - (far > 1e-12 ? slid * (std::min(far, behaviour_.friction * depth) / far) : Vec3{});
+        // The first particle is of the one cloth and the last of the other, whichever way the two meet.
+        const double friction = (friction_[who[0]] + friction_[who[3]]) / 2.0;
+        const Vec3 push = away * depth - (far > 1e-12 ? slid * (std::min(far, friction * depth) / far) : Vec3{});
         for (std::size_t k = 0; k < 4; ++k) {
             at_[who[k]] = at_[who[k]] + push * (light[k] * share[k] / whole);
             pushedApart_[who[k]] = pushedApart_[who[k]] + away * (depth * light[k] * share[k] / whole);
@@ -1369,15 +1375,15 @@ void Cloth::step(const Body& body, Solver solver, Watched watch) {
     // it stays where it is while a new seam closes. The two of each are picked
     // by Cloth::draped_: not draped, and draped.
     const std::array<double, 2> weight{gravity * (sewing() ? heldWhileSewing : 1.0), gravity};
-    const std::array<double, 2> friction{sewing() ? 0.0 : behaviour_.friction, behaviour_.friction};
+    const std::array<double, 2> holds{sewing() ? 0.0 : 1.0, 1.0};
     const bool byTriangles = solver == Solver::Triangles;
     const double touching = layersApart(thickness_);  // how near cloth comes to cloth, by triangles
-    share(edges_, behaviour_.stretch, h * h);
-    share(folds_, bends(), h * h);
-    share(seamFolds_, bends(), h * h);
-    share(bends_, stiffness(), h * h);
-    share(seamBends_, stiffness(), h * h);
-    for (Hinge& hinge : hinges_) hinge.give = bends() / (4.0 * h * h) * (1.0 - hinge.hold) / std::max(hinge.hold, 1e-3);
+    share(edges_, h * h, false);
+    share(folds_, h * h, true);
+    share(seamFolds_, h * h, true);
+    share(bends_, h * h);
+    share(seamBends_, h * h);
+    for (Hinge& hinge : hinges_) hinge.give = bendsBetween(hinge.left, hinge.right) / (4.0 * h * h) * (1.0 - hinge.hold) / std::max(hinge.hold, 1e-3);
     lap(StepPart::Start);
     if (!byTriangles) findClosePairs(fastestNow);
     for (int sub = 0; sub < substeps_; ++sub) {
@@ -1399,7 +1405,7 @@ void Cloth::step(const Body& body, Solver solver, Watched watch) {
                 const double way = length(pushed);
                 const Vec3 sideways = way > 0.5 * depth ? moved - pushed * (dot(moved, pushed) / (way * way)) : moved;
                 const double slid = length(sideways);
-                if (slid > 1e-12) at_[i] = at_[i] - sideways * (std::min(slid, times * friction[draped_[i]] * depth) / slid);
+                if (slid > 1e-12) at_[i] = at_[i] - sideways * (std::min(slid, times * holds[draped_[i]] * friction_[i] * depth) / slid);
             }
         };
         // Move freely.

@@ -37,6 +37,8 @@ does not keep, so they stay when the branch changes.
   degrees on every fold line; one more has six inverted box pleats 1 cm deep.
 - a sample's number (`11` is the pleated skirt), `all`, or a saved
   `.twintail` file, on the avatar.
+- `--fabrics 1,2` cuts all panels from each of the ready fabrics, by its place
+  in their list, one case each.
 - `--particles 1,2`, `--thickness 1,3` and `--set name=a,b` give the same
   garment other particle distances, thicknesses and values of a parameter,
   one case each. `--help` lists everything.

@@ -20,6 +20,7 @@
 
 #include <QPointer>
 #include <QScrollArea>
+#include <array>
 #include <optional>
 #include <variant>
 
@@ -74,8 +75,8 @@ public:
               const std::vector<SeamId>& seams = {}, const std::optional<Settings>& settings = std::nullopt);
     QCheckBox* groundBox() const { return ground_; }  // for tests; hidden unless the simulation's settings are shown
     QComboBox* solverList() const { return solver_; }  // its entries in the order of sim::Solver
-    ValueField* thickness() const { return thickness_; }  // hidden unless a fabric's settings are shown
-    QPushButton* frontColour() const { return front_; }  // hidden as the thickness is
+    ValueField* fabricField(FabricNumber::Of number) const;  // hidden unless a fabric's settings are shown
+    QPushButton* frontColour() const { return front_; }  // hidden as a fabric's numbers are
     QPushButton* backColour() const { return back_; }
     QComboBox* panelFabric() const { return panelFabric_; }  // first "none chosen", then the document's fabrics
     // How many particles, triangles and stitches the selected panel's cloth
@@ -129,9 +130,9 @@ signals:
     void colourPicked(bool kept);
     // Its colours, set at once; `back` none: a darker shade of the front.
     void coloursChosen(twintailor::FabricColour front, std::optional<twintailor::FabricColour> back);
-    // The fabric's thickness, typed or dragged.
-    void thicknessTyped(QString text);
-    void thicknessDragged(double value, twintailor::session::DragPhase phase);
+    // One of the shown fabric's numbers, typed or dragged.
+    void fabricTyped(twintailor::FabricNumber::Of number, QString text);
+    void fabricDragged(twintailor::FabricNumber::Of number, double value, twintailor::session::DragPhase phase);
     void layerSwitched(twintailor::OpId layer, bool on);
     // A name typed for a layer on its bar; empty: called by its kind again.
     void layerRenamed(twintailor::OpId layer, QString name);
@@ -238,7 +239,7 @@ private:
     Fabric look_;  // the one whose colours are shown
     QCheckBox* ground_;
     QComboBox* solver_;
-    ValueField* thickness_;
+    std::array<ValueField*, fabricNumbers.size()> fabricFields_{};  // in the order of fabricNumbers
     ValueField* wearOrder_;
     ValueField* distance_;
     QLabel* meshCounts_;

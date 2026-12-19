@@ -9,6 +9,11 @@
   sample is navy with one red pleat.
   ![The Pleated skirt sample, navy with one red pleat, and its two fabrics in the
   Outliner](https://github.com/sstarosz/Twintailor/blob/pictures/508/fabrics.png?raw=true)
+- **Fabrics fall differently**: each has a weight, a stiffness and a friction
+  beside its thickness, in the units textile laboratories use. The Fitted shirt
+  and trousers sample has a poplin shirt over denim trousers.
+  ![A T-shirt in each of the five ready
+  fabrics](https://github.com/sstarosz/Twintailor/blob/pictures/fabric-physics/t-shirt.png?raw=true)
 
 Files saved by 0.2 open in 0.3. Files saved by 0.3 do not open in 0.2.
 
