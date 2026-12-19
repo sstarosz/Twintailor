@@ -8,7 +8,7 @@
   back, the same in 3D and on the table, and a thickness. The Pleated skirt
   sample is navy with one red pleat.
   ![The Pleated skirt sample, navy with one red pleat, and its two fabrics in the
-  Outliner](https://github.com/sstarosz/Twintailor/blob/pictures/PRNUM/fabrics.png?raw=true)
+  Outliner](https://github.com/sstarosz/Twintailor/blob/pictures/508/fabrics.png?raw=true)
 
 Files saved by 0.2 open in 0.3. Files saved by 0.3 do not open in 0.2.
 
