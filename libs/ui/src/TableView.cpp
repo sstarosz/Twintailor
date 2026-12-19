@@ -3027,8 +3027,11 @@ void TableView::paintEvent(QPaintEvent*) {
                     if (!edge.seam) strokeSegments(p, onScreen(edgePoints(d.pattern, edge)), false);
         };
         if (meant) {
-            p.setPen(casingOf(thick));
+            // Without smoothing, which is most of what a line costs.
+            p.setRenderHint(QPainter::Antialiasing, false);
+            p.setPen(QPen(theme::table, thick + 3.0, Qt::SolidLine, Qt::SquareCap));
             strokeOutline();
+            p.setRenderHint(QPainter::Antialiasing, true);
         }
         p.setPen(QPen(line, thick, Qt::SolidLine, Qt::SquareCap));
         strokeOutline();
