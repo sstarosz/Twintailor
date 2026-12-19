@@ -148,8 +148,8 @@ struct RemoveFabric {
 };
 
 // What the panels are cut from; none: what they follow is cut from (Panel::fabric).
-struct CutFrom {
-    static constexpr std::string_view logName = "CutFrom";
+struct SetPanelFabric {
+    static constexpr std::string_view logName = "SetPanelFabric";
 
     std::vector<PanelId> panels;
     std::optional<FabricId> fabric;

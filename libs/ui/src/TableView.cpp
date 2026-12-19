@@ -116,13 +116,20 @@ AlongLine placeAlong(const QPolygonF& line, double share) {
 }
 // A fold's angle written beside a place on its line, above and to the right of it, on a box of the table's colour,
 // so that a longer label ("180° − 20° = 160°") is read over the lines it crosses. In the pen's colour.
-void writeFoldAngle(QPainter& p, QPointF at, const QString& text) {
+void writeOnPlate(QPainter& p, QPointF at, const QString& text) {
     const QFontMetricsF metrics(p.font());
     QRectF box(at + QPointF(5.0, -5.0 - metrics.ascent()), QSizeF(metrics.horizontalAdvance(text), metrics.height()));
     box.adjust(-3.0, -1.0, 3.0, 1.0);
     p.fillRect(box, theme::table);
     p.drawText(box, Qt::AlignCenter, text);
 }
+// The same, with the middle of the words at `middle`.
+void writeAround(QPainter& p, QPointF middle, const QString& text) {
+    const QFontMetricsF metrics(p.font());
+    writeOnPlate(p, middle + QPointF(-5.0 - metrics.horizontalAdvance(text) / 2.0, 5.0 + metrics.ascent() - metrics.height() / 2.0), text);
+}
+// What is said by the pointer, under it to the right.
+void writeByPointer(QPainter& p, QPointF pointer, const QString& text) { writeOnPlate(p, pointer + QPointF(9.0, 27.0), text); }
 // Where a seam's part shows which way it runs: a notch across it a fifth of the way from where it starts. None on
 // a part under 12 pixels on the screen.
 std::optional<AlongLine> notchOf(const QPolygonF& line) {
@@ -193,6 +200,43 @@ bool hasCrease(const Pattern& pattern, LineRef name) {
         if (line.name == name) return line.fold.has_value();
     return std::ranges::any_of(pattern.pleats, [&](const Pleat& pleat) { return std::ranges::contains(pleat.folds, name); });
 }
+
+
+// A colour as a seam that is off has it: faded towards the table's colour, and solid, so that the panel's outline
+// does not shine through it.
+QColor fadedIfOff(const QColor& full, bool on) {
+    if (on) return full;
+    const auto faded = [](int own, int table) { return (own * 2 + table * 3) / 5; };
+    return {faded(full.red(), theme::table.red()), faded(full.green(), theme::table.green()), faded(full.blue(), theme::table.blue())};
+}
+
+// `colour` laid over `under` as if it let `share` of itself through, as one solid colour.
+QColor solidOver(const QColor& under, const QColor& colour, double share) {
+    const auto mixed = [&](int below, int above) { return static_cast<int>(std::lround(below + (above - below) * share)); };
+    return {mixed(under.red(), colour.red()), mixed(under.green(), colour.green()), mixed(under.blue(), colour.blue())};
+}
+
+// `colour` as it is drawn over `cloth`: itself where it can be read there, else so much darker over a pale cloth,
+// or lighter over a dark one, that it can. Their contrast is
+// then 3 to 1, WCAG's least for what is drawn.
+QColor readableOn(const QColor& cloth, const QColor& colour) {
+    constexpr double contrast = 3.0;
+    const auto linear = [](const QColor& c) { return std::array{std::pow(c.redF(), 2.2F), std::pow(c.greenF(), 2.2F), std::pow(c.blueF(), 2.2F)}; };
+    const auto bright = [](const std::array<float, 3>& c) { return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; };
+    std::array<float, 3> own = linear(colour);
+    const double under = bright(linear(cloth)) + 0.05, over = bright(own) + 0.05;
+    if (std::max(under, over) / std::min(under, over) >= contrast) return colour;
+    const bool pale = under > 0.23;  // as far from white as from black
+    const double wanted = std::clamp(pale ? under / contrast : under * contrast, 0.05, 1.05);
+    for (float& part : own) {
+        const double changed = pale ? part * (wanted - 0.05) / (over - 0.05) : part + (1.0 - part) * (wanted - over) / (1.05 - over);
+        part = std::pow(static_cast<float>(std::clamp(changed, 0.0, 1.0)), 1.0F / 2.2F);
+    }
+    return QColor::fromRgbF(own[0], own[1], own[2], colour.alphaF());
+}
+
+// Under a line whose colour says something and so stays as it is: a dark edge on both sides of it.
+QPen casingOf(double width) { return {theme::table, width + 3.0, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin}; }
 
 } // namespace
 
@@ -1906,8 +1950,8 @@ void TableView::paintTool(QPainter& p) const {
         p.setPen(QPen(theme::offered, 2));
         if (tool_ == Tool::Rectangle) {
             p.drawRect(QRectF(toScreen(*drawFrom_), toScreen(to)).normalized());
-            p.drawText(pointer_ + QPointF(14, 22), QString::number(std::abs(to.x - drawFrom_->x), 'f', 1) + " × " +
-                                                        QString::number(std::abs(to.y - drawFrom_->y), 'f', 1) + " cm");
+            writeByPointer(p, pointer_, QString::number(std::abs(to.x - drawFrom_->x), 'f', 1) + " × " +
+                                            QString::number(std::abs(to.y - drawFrom_->y), 'f', 1) + " cm");
         } else if (tool_ == Tool::Ring) {
             // Half a turn hanging down from the centre, its inner edge a quarter of the way out, as DrawRing makes it.
             const double radius = std::hypot(to.x - drawFrom_->x, to.y - drawFrom_->y);
@@ -1916,11 +1960,11 @@ void TableView::paintTool(QPainter& p) const {
             for (int i = 0; i <= steps; ++i) ring << toScreen(*drawFrom_ + unitAt(-pi + pi * i / steps) * radius);
             for (int i = steps; i >= 0; --i) ring << toScreen(*drawFrom_ + unitAt(-pi + pi * i / steps) * radius * 0.25);
             p.drawPolygon(ring);
-            p.drawText(pointer_ + QPointF(14, 22), "outer radius " + QString::fromStdString(formatValue(roundTo(radius, 0.5), Unit::Length)));
+            writeByPointer(p, pointer_, "outer radius " + QString::fromStdString(formatValue(roundTo(radius, 0.5), Unit::Length)));
         } else {
             const double radius = std::hypot(to.x - drawFrom_->x, to.y - drawFrom_->y);
             p.drawEllipse(toScreen(*drawFrom_), radius * scale_, radius * scale_);
-            p.drawText(pointer_ + QPointF(14, 22), "radius " + QString::fromStdString(formatValue(roundTo(radius, 0.5), Unit::Length)));
+            writeByPointer(p, pointer_, "radius " + QString::fromStdString(formatValue(roundTo(radius, 0.5), Unit::Length)));
         }
     }
     // The seam as a click would make it: its notches, its pieces and their numbers, drawn over the edges below, the
@@ -1970,7 +2014,7 @@ void TableView::paintTool(QPainter& p) const {
         if (end.stretch >= side.size()) return;
         if (const Drawn* d = drawnOf(side[end.stretch].panel)) {
             p.setPen(theme::offered);
-            p.drawText(pointer_ + QPointF(14, 22), QString::fromStdString(formatValue(lengthOf(d->pattern, side[end.stretch]), Unit::Length)));
+            writeByPointer(p, pointer_, QString::fromStdString(formatValue(lengthOf(d->pattern, side[end.stretch]), Unit::Length)));
         }
     };
     if (const std::optional<Seam> held = seamAsHeld(); held && preview && endHeld_) {
@@ -1997,13 +2041,15 @@ void TableView::paintTool(QPainter& p) const {
                 p.setPen(QPen(second ? theme::seamSecond : theme::seam, 6, Qt::SolidLine, Qt::RoundCap));
                 for (const session::TableSeam::Part& part : placedSeam({*dragged}, {}).parts) strokeSegments(p, onScreen(part.along), false);
                 p.setPen(theme::offered);
-                p.drawText(pointer_ + QPointF(14, 22), QString::fromStdString(formatValue(lengthOf(d->pattern, *dragged), Unit::Length)));
+                writeByPointer(p, pointer_, QString::fromStdString(formatValue(lengthOf(d->pattern, *dragged), Unit::Length)));
             }
     if (lineFrom_)
         if (drawnOf(lineFrom_->panel)) {
             const QPointF from = toScreen(lineFrom_->at);
-            p.setPen(QPen(theme::offered, 2, Qt::DashLine));
-            p.drawLine(from, offer_ && offer_->place ? toScreen(offer_->placeAt) : pointer_);
+            for (const QPen& pen : {casingOf(2.0), QPen(theme::offered, 2, Qt::DashLine)}) {
+                p.setPen(pen);
+                p.drawLine(from, offer_ && offer_->place ? toScreen(offer_->placeAt) : pointer_);
+            }
             p.setBrush(theme::offered);
             p.drawEllipse(from, 5, 5);
             p.setBrush(Qt::NoBrush);
@@ -2020,11 +2066,13 @@ void TableView::paintTool(QPainter& p) const {
         return;
     }
     if (const Drawn* d = drawnOf(offer_->panel)) {
-        p.setPen(QPen(theme::offered, 6, Qt::SolidLine, Qt::RoundCap));
         // With edges chosen to sew, the edge under the pointer is in the preview already, in its side's colour.
         const bool inPreview = preview && (sewing_ || sewFrom_);
-        if (offer_->edge && !inPreview) strokeSegments(p, polyline(*d, *offer_->edge), false);
-        if (offer_->line) strokeSegments(p, onScreen(pointsOfLine(d->pattern, *offer_->line)), false);
+        for (const QPen& pen : {casingOf(6.0), QPen(theme::offered, 6, Qt::SolidLine, Qt::RoundCap)}) {
+            p.setPen(pen);
+            if (offer_->edge && !inPreview) strokeSegments(p, polyline(*d, *offer_->edge), false);
+            if (offer_->line) strokeSegments(p, onScreen(pointsOfLine(d->pattern, *offer_->line)), false);
+        }
         if (offer_->place) {
             p.setPen(Qt::NoPen);
             p.setBrush(theme::offered);
@@ -2033,7 +2081,7 @@ void TableView::paintTool(QPainter& p) const {
     }
     if (!offer_->note.isEmpty()) {
         p.setPen(offer_->edge || offer_->place || offer_->line ? theme::offered : theme::quiet);
-        p.drawText(pointer_ + QPointF(14, 22), offer_->note);
+        writeByPointer(p, pointer_, offer_->note);
     }
     paintPreview();
 }
@@ -2091,8 +2139,10 @@ void TableView::paintChoice(QPainter& p) const {
             continue;
         }
         p.setBrush(Qt::NoBrush);
-        p.setPen(QPen(lit ? theme::offered : faint, lit ? 6 : 3, Qt::SolidLine, Qt::RoundCap));
-        strokeSegments(p, onScreen(shape), false);
+        for (const QPen& pen : {casingOf(lit ? 6.0 : 3.0), QPen(lit ? theme::offered : faint, lit ? 6 : 3, Qt::SolidLine, Qt::RoundCap)}) {
+            p.setPen(pen);
+            strokeSegments(p, onScreen(shape), false);
+        }
     }
 }
 
@@ -2371,6 +2421,7 @@ void TableView::paintPointMeasure(QPainter& p) const {
     const Drawn* d = drawnOf(pointMeasure_->panel);
     if (!d || !d->pattern.contains(pointMeasure_->corner)) return;
     const auto onScreen = [&](Vec2 own) { return toScreen(turned(own, d->angle) + d->place); };
+    const QColor measure = readableOn(clothOf(*d), theme::formula);
     const QPointF from = onScreen(pointMeasure_->from), place = onScreen(pointMeasure_->place), point = toScreen(d->pattern.position(pointMeasure_->corner));
     p.setBrush(Qt::NoBrush);
     const QPointF along = place - from;
@@ -2380,7 +2431,7 @@ void TableView::paintPointMeasure(QPainter& p) const {
         QPointF in(-way.y(), way.x());
         if (pointCardPlace_ && QPointF::dotProduct(in, pointCardPlace_->outward) > 0.0) in = -in;
         const QPointF a = from + in * 12.0, b = place + in * 12.0;
-        p.setPen(QPen(theme::formula, 1.5));
+        p.setPen(QPen(measure, 1.5));
         p.drawLine(a, b);
         p.drawLine(from + in * 6.0, from + in * 18.0);  // where it is measured from
         p.drawLine(place + in * 6.0, place + in * 18.0);  // and where it ends, as clearly
@@ -2391,13 +2442,14 @@ void TableView::paintPointMeasure(QPainter& p) const {
         QRectF box = words;
         box.moveCenter(middle);
         p.fillRect(box, theme::table);
+        p.setPen(theme::formula);
         p.drawText(box, Qt::AlignCenter, pointMeasure_->label);
     }
     if (distance(place, point) > 2.0) {
-        p.setPen(QPen(theme::formula, 1.0, Qt::DashLine));
+        p.setPen(QPen(measure, 1.0, Qt::DashLine));
         p.drawLine(place, point);
     }
-    p.setPen(QPen(theme::formula, 2.0));
+    p.setPen(QPen(measure, 2.0));
     p.drawEllipse(point, 9.0, 9.0);
 }
 
@@ -2471,7 +2523,7 @@ void TableView::paintShapeMeasure(QPainter& p) const {
     const session::RoundSize size = shapeCard_->roundSize();
     const QPointF middle = toScreen(centre), out = toScreen(edge);
     p.setBrush(Qt::NoBrush);
-    p.setPen(QPen(theme::formula, 2.0));
+    p.setPen(QPen(readableOn(clothOf(*d), theme::formula), 2.0));
     QString label;
     QPointF place;
     if (size == session::RoundSize::Circumference) {
@@ -2490,6 +2542,7 @@ void TableView::paintShapeMeasure(QPainter& p) const {
     QRectF box = words;
     box.moveCenter(place);
     p.fillRect(box, theme::table);
+    p.setPen(theme::formula);
     p.drawText(box, Qt::AlignCenter, label);
 }
 
@@ -2552,8 +2605,10 @@ void TableView::paintCutAway(QPainter& p) const {
     const Drawn* d = drawnOf(cutting.panel);
     const std::vector<Vec2> along = d ? pointsOfLine(d->pattern, cutting.line) : std::vector<Vec2>{};
     if (along.size() < 2) return;
-    p.setPen(QPen(theme::offered, 2.0));
-    p.drawPolyline(onScreen(along));
+    for (const QPen& pen : {casingOf(2.0), QPen(theme::offered, 2.0)}) {
+        p.setPen(pen);
+        p.drawPolyline(onScreen(along));
+    }
     const std::optional<Cut::Side> keep = cutting.keep;
     if (!keep) return;
     // The side that goes, as far as the panel reaches: the line drawn on past both ends, closed round on that
@@ -2588,12 +2643,12 @@ void TableView::paintDarts(QPainter& p) const {
         for (const Drawn::DrawnDart& dart : d.darts) {
             const QPointF start = toScreen(dart.start), end = toScreen(dart.end), tip = toScreen(dart.tip), middle = (start + end) / 2.0;
             p.setBrush(Qt::NoBrush);
-            p.setPen(QPen(theme::quiet, 1.0, Qt::DashLine));
+            p.setPen(QPen(theme::quiet, 1.0, Qt::DashLine));  // in its opening, where there is no cloth
             p.drawLine(middle, tip);
             if (dart.tail) p.drawLine(middle, toScreen(*dart.tail));
             // From the foot of a dart inside the panel to the middle of its widest place: where it is measured from.
             if (dart.tail && dart.foot && &d == selected) {
-                p.setPen(QPen(theme::quiet, 1.0, Qt::DotLine));
+                p.setPen(QPen(readableOn(clothOf(d), theme::quiet), 1.0, Qt::DotLine));
                 p.drawLine(toScreen(*dart.foot), middle);
             }
             if (&d != selected) continue;
@@ -2658,9 +2713,9 @@ void TableView::paintDarts(QPainter& p) const {
     const Vec2 in = normalized(widest - under->foot.position), ahead{in.y, -in.x};
     const Vec2 way = in * std::cos(radians(under->lean)) + ahead * std::sin(radians(under->lean)), across{-way.y, way.x};
     p.setBrush(Qt::NoBrush);
-    p.setPen(QPen(theme::quiet, 1.0, Qt::DotLine));
+    p.setPen(QPen(readableOn(clothOf(*d), theme::quiet), 1.0, Qt::DotLine));
     p.drawLine(toScreen(under->foot.position), toScreen(widest));
-    p.setPen(QPen(theme::formula, 1.5));
+    p.setPen(QPen(readableOn(clothOf(*d), theme::formula), 1.5));
     p.drawPolygon(QPolygonF({toScreen(widest - way * under->tail), toScreen(widest + across), toScreen(widest + way * under->depth), toScreen(widest - across)}));
 }
 
@@ -2684,8 +2739,8 @@ void TableView::paintLengthEdit(QPainter& p) {
     const Drawn* d = chosen();
     if (!typing_ || !card_->isVisible() || !d) return;
     // The outline as it was, dashed, where the preview has moved it.
-    QColor faint = theme::quiet;
-    faint.setAlpha(150);
+    QColor faint = readableOn(clothOf(*d), theme::quiet);
+    faint.setAlpha(190);
     p.setBrush(Qt::NoBrush);
     p.setPen(QPen(faint, 1.0, Qt::DashLine));
     for (const Edge& edge : ghost_.edges) {
@@ -2769,29 +2824,6 @@ namespace {
 
 // The dot of the spot of the cloth pressed last in 3D, in pixels: as big as the 3D view's.
 constexpr double spotRadius = 6.6;
-
-// A colour as a seam that is off has it: faded towards the table's colour, and solid, so that the panel's outline
-// does not shine through it.
-QColor fadedIfOff(const QColor& full, bool on) {
-    if (on) return full;
-    const auto faded = [](int own, int table) { return (own * 2 + table * 3) / 5; };
-    return {faded(full.red(), theme::table.red()), faded(full.green(), theme::table.green()), faded(full.blue(), theme::table.blue())};
-}
-
-// `colour` laid over `under` as if it let `share` of itself through, as one solid colour.
-QColor solidOver(const QColor& under, const QColor& colour, double share) {
-    const auto mixed = [&](int below, int above) { return static_cast<int>(std::lround(below + (above - below) * share)); };
-    return {mixed(under.red(), colour.red()), mixed(under.green(), colour.green()), mixed(under.blue(), colour.blue())};
-}
-
-// A fabric's colour as the table fills a panel with it: the same as in 3D, but a pale one is darkened until the
-// lines, names and lengths drawn over it, all light, still read.
-QColor onTheTable(FabricColour cloth) {
-    constexpr double brightest = 70.0;  // of 255
-    const QColor full(cloth.red, cloth.green, cloth.blue);
-    const double bright = 0.299 * full.red() + 0.587 * full.green() + 0.114 * full.blue();
-    return bright <= brightest ? full : solidOver(Qt::black, full, brightest / bright);
-}
 
 // A seam is blue; where its two sides are told apart (it is pointed at or selected, or being sewn), its second
 // side is green.
@@ -2882,6 +2914,8 @@ void paintCorner(QPainter& painter, QPointF at, bool selected, bool locked) {
 
 } // namespace
 
+QColor TableView::clothOf(const Drawn& d) { return fadedIfOff(QColor(d.cloth.red, d.cloth.green, d.cloth.blue), d.active); }
+
 void TableView::paintFloor(QPainter& painter) {
     const qreal ratio = devicePixelRatioF();
     const bool current = !floor_.image.isNull() && floor_.size == size() && floor_.ratio == ratio && floor_.centre.x == centre_.x && floor_.centre.y == centre_.y &&
@@ -2970,11 +3004,12 @@ void TableView::paintEvent(QPaintEvent*) {
         const bool isTaken = panelled && std::ranges::contains(panelled->panels, d.panel);
         const QPolygonF outline = onScreen(outlinePoints(d.pattern));
         // A deactivated panel is faded towards the table, as a seam that is off.
-        const QColor line = fadedIfOff(isChosen ? theme::selected : d.instance ? theme::instance : theme::text, d.active);
+        const QColor cloth = clothOf(d);
+        const bool meant = isChosen || d.instance;
+        const QColor line = fadedIfOff(isChosen ? theme::selected : d.instance ? theme::instance : readableOn(cloth, theme::text), d.active);
         // A panel a box would take is lit.
         // Solid, over the grid: its fabric's colour. What the panel is (chosen, an instance) is the outline's to say.
-        const QColor cloth = fadedIfOff(onTheTable(d.cloth), d.active);
-        const QColor fill = isTaken ? solidOver(cloth, theme::offered, 0.35) : cloth;
+        const QColor fill = isTaken ? solidOver(cloth, theme::selected, 0.45) : cloth;
         // The fill without smoothing, and the outline over its edge with it:
         // smoothing a fill of millions of pixels takes tens of milliseconds
         // when the panel fills a 4K table.
@@ -2983,12 +3018,20 @@ void TableView::paintEvent(QPaintEvent*) {
         p.setBrush(fill);
         p.drawPolygon(outline);
         p.setRenderHint(QPainter::Antialiasing, true);
-        p.setPen(QPen(line, isChosen ? 3.0 : 2.5, Qt::SolidLine, Qt::SquareCap));
         p.setBrush(Qt::NoBrush);
-        if (std::ranges::none_of(d.pattern.edges, &Edge::seam)) strokeSegments(p, outline, true);
-        else  // a slit is not drawn: the other edges, each by itself
-            for (const Edge& edge : d.pattern.edges)
-                if (!edge.seam) strokeSegments(p, onScreen(edgePoints(d.pattern, edge)), false);
+        const double thick = isChosen ? 3.0 : 2.5;
+        const auto strokeOutline = [&] {
+            if (std::ranges::none_of(d.pattern.edges, &Edge::seam)) strokeSegments(p, outline, true);
+            else  // a slit is not drawn: the other edges, each by itself
+                for (const Edge& edge : d.pattern.edges)
+                    if (!edge.seam) strokeSegments(p, onScreen(edgePoints(d.pattern, edge)), false);
+        };
+        if (meant) {
+            p.setPen(casingOf(thick));
+            strokeOutline();
+        }
+        p.setPen(QPen(line, thick, Qt::SolidLine, Qt::SquareCap));
+        strokeOutline();
         // The cloth mesh: triangle sides, or why there are none.
         if (const sim::PanelMesh* mesh = mesh_ ? mesh_->find(d.panel) : nullptr) {
             std::vector<QPointF> at;
@@ -3001,7 +3044,7 @@ void TableView::paintEvent(QPaintEvent*) {
                 for (int i = 0; i < 3; ++i)
                     if (t[i] < t[(i + 1) % 3]) sides.append(QLineF(at[t[i]], at[t[(i + 1) % 3]]));  // a side inside two triangles once
             p.setRenderHint(QPainter::Antialiasing, false);
-            p.setPen(QPen(QColor(200, 205, 215, 70), 1));
+            p.setPen(QPen(readableOn(cloth, QColor(200, 205, 215, 70)), 1));
             p.drawLines(sides);
             p.setRenderHint(QPainter::Antialiasing, true);
             if (!mesh->problem.empty())
@@ -3026,7 +3069,7 @@ void TableView::paintEvent(QPaintEvent*) {
         for (const InternalLine& internal : d.pattern.lines) {
             const QPolygonF shape = onScreen(linePoints(internal));
             if (!internal.fold) {
-                p.setPen(QPen(theme::quiet, 1.2, Qt::DashLine));
+                p.setPen(QPen(readableOn(cloth, theme::quiet), 1.2, Qt::DashLine));
                 p.drawPolyline(shape);
                 continue;
             }
@@ -3034,7 +3077,7 @@ void TableView::paintEvent(QPaintEvent*) {
             // for one towards the back, its angle by it with its sign, three quarters of the way up. Off the line's
             // ends and its middle, where the edges and the line have their lengths. One that opens has its angle by the end where it turns as its
             // card says, and by the other end the sum, "180° − 20° = 160°", so that the angle there is read.
-            p.setPen(QPen(theme::crease, 1.8, internal.fold->angle > 0.0 ? Qt::DashLine : Qt::DashDotLine));
+            p.setPen(QPen(readableOn(cloth, theme::crease), 1.8, internal.fold->angle > 0.0 ? Qt::DashLine : Qt::DashDotLine));
             p.drawPolyline(shape);
             if (shape.size() < 2) continue;
             const auto words = [&](double share, const std::string& text) { angles.emplace_back(placeAlong(shape, share).at, QString::fromStdString(text)); };
@@ -3050,15 +3093,15 @@ void TableView::paintEvent(QPaintEvent*) {
             words(startAsCard ? 0.75 : 0.25, formatChange(angle, startAsCard ? atEnd : atStart, Unit::Angle));
         }
         p.setPen(theme::crease);
-        for (const auto& [at, text] : angles) writeFoldAngle(p, at, text);
-        paintPleats(p, d.pattern, outline);
+        for (const auto& [at, text] : angles) writeOnPlate(p, at, text);
+        paintPleats(p, d.pattern, outline, cloth);
         // The end of a line that is off the outline; one on it is the outline's corner already.
         p.setPen(Qt::NoPen);
-        p.setBrush(theme::quiet);
+        p.setBrush(readableOn(cloth, theme::quiet));
         for (const InnerPoint& point : d.pattern.points)
             if (const std::optional<OutlinePoint> near = nearestOnOutline(d.pattern, point.position); !near || length(near->position - point.position) > 1e-5)
                 p.drawEllipse(toScreen(point.position), 3.0, 3.0);
-        p.setPen(QPen(theme::symmetry, 1.5, Qt::DashLine));
+        p.setPen(QPen(readableOn(cloth, theme::symmetry), 1.5, Qt::DashLine));
         for (const auto& [from, to] : d.axes) p.drawLine(toScreen(from), toScreen(to));
         // Seams that are off first and the selected ones last, so that those lie over any other seam on an edge.
         for (const bool lit : {false, true})
@@ -3178,6 +3221,7 @@ void TableView::paintEvent(QPaintEvent*) {
 
     // The selected panel's handles and corners.
     if (const Drawn* d = chosen(); d && selecting() && !picking() && !choosing_ && !grouped()) {
+        const QColor cloth = clothOf(*d);
         for (std::size_t i = 0; i < d->pattern.edges.size(); ++i) {
             const Edge& edge = d->pattern.edges[i];
             if (!edge.cubic) continue;
@@ -3185,7 +3229,7 @@ void TableView::paintEvent(QPaintEvent*) {
             const std::array controls{edge.cubic->control1, edge.cubic->control2};
             for (std::size_t which = 0; which < ends.size(); ++which) {
                 const bool locked = !(which ? d->handleLocks[i].second : d->handleLocks[i].first).empty();
-                const QColor colour = locked ? theme::formula : theme::text;
+                const QColor colour = readableOn(cloth, locked ? theme::formula : theme::text);
                 p.setPen(QPen(colour, 1));
                 p.drawLine(toScreen(ends[which]), toScreen(controls[which]));
                 p.setBrush(colour);
@@ -3202,16 +3246,17 @@ void TableView::paintEvent(QPaintEvent*) {
             if (!why || !edge.arc) continue;
             const QPointF middle = toScreen(midpoint(d->pattern, edge));
             const QColor colour = why->empty() ? theme::text : theme::formula;
-            p.setPen(QPen(colour, 1));
+            p.setPen(QPen(readableOn(cloth, colour), 1));
             p.drawEllipse(middle, 3.5, 3.5);
             const Vec2 start = d->pattern.vertices[edge.start].position, end = d->pattern.vertices[edge.end].position;
             const double bulge = length(end - start) / 2.0 * std::tan(radians(edge.arc->sweep) / 4.0);
             const QPointF outward = lineSideways(toScreen(end) - toScreen(start));
-            p.drawText(QRectF(middle + outward * 16.0 - QPointF(40, 9), QSizeF(80, 18)), Qt::AlignCenter, QString::fromStdString(formatValue(roundTo(bulge, 0.1), Unit::Length)));
+            p.setPen(colour);
+            writeAround(p, middle + outward * 16.0, QString::fromStdString(formatValue(roundTo(bulge, 0.1), Unit::Length)));
         }
-        p.setPen(QPen(theme::text, 1));
         for (const InternalLine& line : d->pattern.lines)
             if (line.startCorner) {
+                p.setPen(QPen(readableOn(cloth, theme::text), 1));
                 const Vec2 top = topOfLine(line), way = line.end - line.start;
                 const QPointF at = toScreen(top);
                 p.drawEllipse(at, 3.5, 3.5);
@@ -3219,7 +3264,8 @@ void TableView::paintEvent(QPaintEvent*) {
                 // How far it rises, and how far along the line where that is not the middle, on the side away from its length.
                 QString said = QString::fromStdString(formatValue(roundTo(std::abs(line.bulge), 0.1), Unit::Length));
                 if (line.cubic) said += " at " + QString::fromStdString(formatValue(roundTo(dot(top - line.start, way) / dot(way, way), 0.01), Unit::Fraction));
-                p.drawText(QRectF(at - lineSideways(toScreen(line.end) - toScreen(line.start)) * 16.0 - QPointF(60, 9), QSizeF(120, 18)), Qt::AlignCenter, said);
+                p.setPen(theme::text);
+                writeAround(p, at - lineSideways(toScreen(line.end) - toScreen(line.start)) * 16.0, said);
             }
         for (std::size_t i = 0; i < d->pattern.vertices.size(); ++i) {
             const Vertex& vertex = d->pattern.vertices[i];
@@ -3285,7 +3331,7 @@ void TableView::paintEvent(QPaintEvent*) {
         }
         if (!readout_.isEmpty()) {
             p.setPen(theme::offered);
-            p.drawText(pointer_ + QPointF(14, 22), readout_);
+            writeByPointer(p, pointer_, readout_);
         }
     }
     paintLengthEdit(p);
@@ -3301,8 +3347,9 @@ void TableView::paintEvent(QPaintEvent*) {
     emit painted(static_cast<double>(took.nsecsElapsed()) / 1e6);
 }
 
-void TableView::paintPleats(QPainter& p, const Pattern& pattern, const QPolygonF& outline) const {
-    const QColor mark(196, 199, 206);
+void TableView::paintPleats(QPainter& p, const Pattern& pattern, const QPolygonF& outline, const QColor& cloth) const {
+    const QColor hidden = solidOver(cloth, Qt::black, 0.38);  // between the two shades of the cloth a pleat hides
+    const QColor mark = readableOn(hidden, QColor(196, 199, 206));
     // A piece split from a pleated panel has every pleat, to fold as the whole does: what is past its outline is the
     // other piece's.
     p.save();
@@ -3327,13 +3374,8 @@ void TableView::paintPleats(QPainter& p, const Pattern& pattern, const QPolygonF
     // The hip line, with how wide the panel is there folded.
     for (const HipLine& hips : hipLinesOf(pattern)) {
         const QLineF line(toScreen(hips.from), toScreen(hips.to));
-        p.setPen(QPen(theme::formula, 1.5, Qt::DashDotLine));
+        p.setPen(QPen(readableOn(cloth, theme::formula), 1.5, Qt::DashDotLine));
         p.drawLine(line);
-        const QString text = QString::fromStdString("hip line · " + formatValue(hips.folded, Unit::Length) + " folded");
-        const QFontMetricsF metrics(p.font());
-        const QPointF left = line.p1().x() <= line.p2().x() ? line.p1() : line.p2();
-        p.setPen(theme::formula);
-        p.drawText(left + QPointF(8.0, -6.0 - metrics.descent()), text);
     }
     p.setBrush(Qt::NoBrush);
     for (const Pleat& pleat : pattern.pleats) {
@@ -3351,12 +3393,13 @@ void TableView::paintPleats(QPainter& p, const Pattern& pattern, const QPolygonF
         // its angle by the pleated edge too.
         const bool room = QLineF(toScreen(lines.fold[2]), toScreen(lines.inner[2])).length() > QFontMetricsF(p.font()).horizontalAdvance(QString::fromStdString(formatValue(180.0, Unit::Angle))) + 10.0;
         const auto fold = [&](std::size_t which, const std::array<Vec2, 3>& line, Qt::PenStyle style) {
-            p.setPen(QPen(theme::crease, pleat.creased[which] ? 3.0 : 1.8, style));
+            p.setPen(QPen(readableOn(which == 0 ? cloth : hidden, theme::crease), pleat.creased[which] ? 3.0 : 1.8, style));
             through(line);
+            p.setPen(theme::crease);
             if (!room && !pleat.creased[which]) return;
             // Its angle with its sign; one that opens has its angle by the pleated edge and further down the sum,
             // "180° − 20° = 160°", with what it comes to where the fold ends.
-            const auto words = [&](Vec2 place, const std::string& text) { writeFoldAngle(p, toScreen(place), QString::fromStdString(text)); };
+            const auto words = [&](Vec2 place, const std::string& text) { writeOnPlate(p, toScreen(place), QString::fromStdString(text)); };
             const double angle = pleat.pressed[which].angle;
             if (pleat.pressed[which].opens == 0.0) {
                 words((line[1] + line[2]) * 0.5, formatValue(angle, Unit::Angle));
@@ -3367,7 +3410,7 @@ void TableView::paintPleats(QPainter& p, const Pattern& pattern, const QPolygonF
         };
         if (lines.inPanel[0]) fold(0, lines.fold, Qt::DashDotLine);
         if (lines.inPanel[1]) fold(1, lines.inner, Qt::DashLine);
-        p.setPen(QPen(theme::quiet, 1.2, Qt::DotLine));
+        p.setPen(QPen(readableOn(cloth, theme::quiet), 1.2, Qt::DotLine));
         if (lines.inPanel[2]) through(lines.laidOn);
         // Where it is stitched down: a thread along its fold in the seams' colour, with a bar where it ends.
         const std::vector<PleatStitches> stitches = lines.inPanel[0] ? stitchesOf(pleat) : std::vector<PleatStitches>{};
@@ -3397,6 +3440,13 @@ void TableView::paintPleats(QPainter& p, const Pattern& pattern, const QPolygonF
         p.drawLine(to, to + back + side);
         p.drawLine(to, to + back - side);
     }
+    // The hip line's words last, so that no fold runs over them.
+    p.setPen(theme::formula);
+    for (const HipLine& hips : hipLinesOf(pattern)) {
+        const QPointF from = toScreen(hips.from), to = toScreen(hips.to);
+        writeOnPlate(p, (from.x() <= to.x() ? from : to) + QPointF(3.0, -1.0 - QFontMetricsF(p.font()).descent()),
+                     QString::fromStdString("hip line · " + formatValue(hips.folded, Unit::Length) + " folded"));
+    }
     p.restore();
 }
 
@@ -3419,9 +3469,11 @@ void TableView::paintLitLayer(QPainter& p) const {
     QColor lit = theme::offered;
     lit.setAlpha(170);
     p.setBrush(Qt::NoBrush);
-    p.setPen(QPen(lit, 7, Qt::SolidLine, Qt::RoundCap));
-    for (const session::TableEdge& edge : litLayer_.edges) strokeSegments(p, onScreen(edge.along), false);
-    for (const session::TableLine& line : litLayer_.lines) strokeSegments(p, onScreen(line.along), false);
+    for (const QPen& pen : {casingOf(7.0), QPen(lit, 7, Qt::SolidLine, Qt::RoundCap)}) {
+        p.setPen(pen);
+        for (const session::TableEdge& edge : litLayer_.edges) strokeSegments(p, onScreen(edge.along), false);
+        for (const session::TableLine& line : litLayer_.lines) strokeSegments(p, onScreen(line.along), false);
+    }
     p.setPen(QPen(theme::offered, 3));
     for (const session::TableCorner& corner : litLayer_.corners) p.drawEllipse(toScreen(corner.at), 9, 9);
 }
@@ -3455,7 +3507,7 @@ void TableView::paintSeamFolds(QPainter& p) const {
             p.drawPolyline(line);
             double length = 0.0;
             for (qsizetype i = 1; i < line.size(); ++i) length += QLineF(line[i - 1], line[i]).length();
-            if (length > room) writeFoldAngle(p, placeAlong(line, 0.35).at, angle);  // off the middle, where the edge has its length
+            if (length > room) writeOnPlate(p, placeAlong(line, 0.35).at, angle);  // off the middle, where the edge has its length
         }
     }
 }
@@ -3483,7 +3535,7 @@ void TableView::paintLongerSides(QPainter& p, const std::vector<bool>& full) con
         }
         if (!beside || beside->size() < 2) continue;
         const QString said = QString::fromStdString("+" + formatValue(std::abs(seam.longerBy), Unit::Length));
-        writeFoldAngle(p, placeAlong(*beside, 0.5).at, said);
+        writeOnPlate(p, placeAlong(*beside, 0.5).at, said);
         longerSides_.emplace_back(seam.seam, said);
     }
 }
@@ -3551,25 +3603,27 @@ void TableView::paintEdges(QPainter& p, const std::optional<Held>& box) const {
     // The one a click would take is wide and see-through, so that a selected edge shows under it.
     QColor offered = theme::offered;
     offered.setAlpha(150);
+    const auto cased = [&](const QPen& own, const std::vector<Vec2>& along) {
+        for (const QPen& pen : {casingOf(own.widthF()), own}) {
+            p.setPen(pen);
+            strokeSegments(p, onScreen(along), false);
+        }
+    };
     for (const session::TableEdge& edge : edges_) {
         if ((!box || box->adds) && std::ranges::contains(chosenEdges_, edge.side)) {
-            p.setPen(QPen(theme::selected, 5, Qt::SolidLine, Qt::SquareCap));
-            strokeSegments(p, onScreen(edge.along), false);
+            cased(QPen(theme::selected, 5, Qt::SolidLine, Qt::SquareCap), edge.along);
         }
         if (pointedEdge_ == edge.side || (boxed && std::ranges::contains(boxed->edges, edge.side))) {
-            p.setPen(QPen(offered, 9, Qt::SolidLine, Qt::RoundCap));
-            strokeSegments(p, onScreen(edge.along), false);
+            cased(QPen(offered, 9, Qt::SolidLine, Qt::RoundCap), edge.along);
         }
     }
     // The lines inside the panels as the edges: the selected ones amber, the one a click would take lit over them.
     for (const session::TableLine& line : lines_) {
         if ((!box || box->adds) && std::ranges::contains(chosenLines_, line.line)) {
-            p.setPen(QPen(theme::selected, 4, Qt::SolidLine, Qt::RoundCap));
-            strokeSegments(p, onScreen(line.along), false);
+            cased(QPen(theme::selected, 4, Qt::SolidLine, Qt::RoundCap), line.along);
         }
         if (pointedLine_ == line.line || (boxed && std::ranges::contains(boxed->lines, line.line))) {
-            p.setPen(QPen(offered, 9, Qt::SolidLine, Qt::RoundCap));
-            strokeSegments(p, onScreen(line.along), false);
+            cased(QPen(offered, 9, Qt::SolidLine, Qt::RoundCap), line.along);
         }
     }
 }
@@ -3609,7 +3663,7 @@ void TableView::paintEdgeLengths(QPainter& p, std::vector<QRectF>& taken, bool c
                 taken.push_back(box);
                 edgeLabels_.emplace_back(box, PanelEdge{d.panel, l.edge});
                 p.setPen(Qt::NoPen);
-                p.setBrush(QColor(20, 21, 23, selected ? 235 : 170));
+                p.setBrush(QColor(20, 21, 23, selected ? 235 : 215));
                 p.drawRoundedRect(box, 3, 3);
                 p.setPen(selected ? theme::selectedText : l.formula.empty() ? theme::quiet : theme::formula);
                 p.drawText(box, Qt::AlignCenter, text);

@@ -116,13 +116,13 @@ TEST_CASE("a fabric is added like another, named, coloured and given to panels, 
     EXPECT((editor.document().get(red) == Fabric{.name = "Red", .front = {200, 20, 30}, .back = FabricColour{255, 255, 255}}), "named and coloured");
     EXPECT(editor.shapesVersion() == outlines, "none of it makes the outlines, or the cloth, again");
 
-    REQUIRE(editor.run(CutFrom{{start.panel}, red}));
+    REQUIRE(editor.run(SetPanelFabric{{start.panel}, red}));
     EXPECT(editor.document().fabricOf(start.panel) == red, "the panel is cut from it");
     REQUIRE(editor.run(RemoveFabric{red}));
     EXPECT(editor.document().fabricOf(start.panel) == FabricId{}, "removed, the panel is cut from the one that is left");
     REQUIRE(editor.undo());
     EXPECT(editor.document().fabricOf(start.panel) == red, "undone, from the red one again");
-    REQUIRE(editor.run(CutFrom{{start.panel}, std::nullopt}));
+    REQUIRE(editor.run(SetPanelFabric{{start.panel}, std::nullopt}));
     EXPECT(!editor.document().get(start.panel).fabric, "and the choice can be taken back");
 }
 

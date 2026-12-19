@@ -122,9 +122,12 @@ signals:
     void groundChosen(bool on);
     // How the cloth's steps are worked out, picked from the list.
     void solverChosen(sim::Solver solver);
-    // What the selected panel is cut from was picked; none: what it follows is cut from, or the first.
+    // The selected panel's fabric was picked; none: that of the panel it follows, or the first.
     void panelFabricChosen(twintailor::PanelId panel, std::optional<twintailor::FabricId> fabric);
-    // The shown fabric's colours, picked; `back` none: a darker shade of the front.
+    // The shown fabric's colours, while the dialog is open, and then whether they are kept (OK) or not (Cancel).
+    void coloursMoved(twintailor::FabricColour front, std::optional<twintailor::FabricColour> back);
+    void colourPicked(bool kept);
+    // Its colours, set at once; `back` none: a darker shade of the front.
     void coloursChosen(twintailor::FabricColour front, std::optional<twintailor::FabricColour> back);
     // The fabric's thickness, typed or dragged.
     void thicknessTyped(QString text);
@@ -223,7 +226,7 @@ private:
     Section* wornSection_;
     Section* particlesSection_;
     Section* simulationSection_;
-    Section* cutFromSection_;
+    Section* panelFabricSection_;
     QComboBox* panelFabric_;
     std::vector<FabricId> fabrics_;  // the list's entries after the first
     std::vector<std::pair<QString, FabricColour>> fabricEntries_;  // what the list was made from

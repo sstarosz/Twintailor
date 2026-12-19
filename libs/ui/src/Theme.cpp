@@ -57,14 +57,16 @@ QString textColour(const QColor& colour) { return QString("color: %1").arg(colou
 QString cardButtons(const QString& card, const QString& apply) {
     // A chosen button is amber. The apply button looks as the others do, and turns amber under the pointer:
     // amber that is always on would read as chosen. One that is switched off is neither.
-    return QString("%1 QToolButton { background: %3; color: %4; border: 1px solid %5; border-radius: 6px; min-width: 30px; min-height: 30px; font-size: 15px; padding: 0 8px; }"
+    // Its words lie on the cloth, which may be as pale as they are.
+    return QString("%1 > QLabel { background: %12; border-radius: 4px; padding: 2px 4px; }"
+                   "%1 QToolButton { background: %3; color: %4; border: 1px solid %5; border-radius: 6px; min-width: 30px; min-height: 30px; font-size: 15px; padding: 0 8px; }"
                    "%1 QToolButton:checked { background: %6; color: %7; border-color: %7; }"
                    "%1 QToolButton:disabled, %1 QToolButton%2:disabled { background: %3; color: %8; border-color: %5; }"
                    "%1 QToolButton:hover { background: %9; border-color: %8; }"
                    "%1 QToolButton:checked:hover { background: %10; border-color: %11; }"
                    "%1 QToolButton%2:hover { background: %6; color: %7; border-color: %7; }")
         .arg(card, apply, panel.name(), text.name(), cardEdgeOpen.name(), chosenFill.name(), selected.name(), quiet.name())
-        .arg(hovered.name(), chosenHovered.name(), selectedText.name());
+        .arg(hovered.name(), chosenHovered.name(), selectedText.name(), table.name());
 }
 
 } // namespace twintailor::ui::theme

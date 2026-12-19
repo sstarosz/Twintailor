@@ -102,6 +102,9 @@ QT_END_NAMESPACE
 
 namespace {
 
+// A panel's inside filled in amber, the selection's colour, over what it was before.
+bool filled(QColor now, QColor before) { return now != before && now.red() - now.blue() > before.red() - before.blue() + 50; }
+
 // One application for the whole run, as Qt wants. EndsTheApplication deletes it
 // when the run ends.
 Application& application() {
@@ -1089,8 +1092,8 @@ TEST_CASE("Line joins two places, on an edge or inside; Cut takes a line, then a
     click(table, line);
     EXPECT((w.doc().operations(plain).size() == layers), "a click on the line cuts nothing yet");
     point(inTheRest);
-    EXPECT((colourAt(inTheRest + QPointF(0.0, 20.0)).lightness() > plainRest.lightness() && colourAt(inLeftThird).lightness() < plainCloth.lightness()),
-           "with the pointer right of the line, the piece under it, which stays, lights up, and the cloth left of it, which would go, is dimmed");
+    EXPECT((filled(colourAt(inTheRest + QPointF(0.0, 20.0)), plainRest) && colourAt(inLeftThird).lightness() < plainCloth.lightness()),
+           "with the pointer right of the line, the piece under it, which stays, turns amber, and the cloth left of it, which would go, is dimmed");
     click(table, inTheRest);
     EXPECT((lastIs<Cut>(w.doc(), plain) && std::abs(w.width(plain) - 20.0) < 0.1), "a click on the piece that stays cuts the left third away");
     {
@@ -2475,11 +2478,11 @@ TEST_CASE("Shift+H deactivates the selected panels and the table draws them fade
     const PanelId driven = w.panel("driven");
     const session::Session& session = w.window.session();
     w.table()->fit();
-    // How bright the table is just inside the plain panel's corner, where its outline is drawn.
+    // How bright the table is just inside the plain panel's corner.
     const auto brightness = [&] {
         QApplication::processEvents();
         const QImage picture = w.table()->grab().toImage();
-        const QPointF at = w.table()->toScreen(w.corner(plain, -1, -1)) + QPointF(1, -1);
+        const QPointF at = w.table()->toScreen(w.corner(plain, -1, -1)) + QPointF(8, -8);
         return qGray(picture.pixel((at * picture.devicePixelRatio()).toPoint()));
     };
     emit w.table()->gestured(session::SelectPanels{{plain, driven}, session::Pick::Replace});
@@ -7885,8 +7888,6 @@ QColor pixelAt(TableView* table, QPointF at) {
 // Amber, the selection's colour, and the paler colour of what is lit.
 bool amber(QColor c) { return c.red() > 200 && c.green() > 140 && c.blue() < 100; }
 bool lit(QColor c) { return c.red() > 150 && c.green() > 130 && c.red() > c.blue() + 25; }
-// A panel's inside filled in that colour, over what it was before.
-bool filled(QColor now, QColor before) { return now.red() > before.red() + 30 && now.red() > now.blue() + 15; }
 
 } // namespace
 
@@ -9668,6 +9669,7 @@ TEST_CASE("the Dart tool puts a dart where an edge is clicked, sewn shut, and it
 TEST_CASE("the Dart tool draws a dart inside a panel from where it is pressed to where it is let go, with the dart shown on the way; the panel need not be selected", "[qt]") {
     Window w;
     Document doc;
+    doc.set(FabricId{}, Fabric{.front = {32, 42, 78}});  // on a dark cloth lines have their own colours
     const PanelId back = doc.add(Panel{.name = "back"});
     doc.add(back, Rect{.width = 40_cm, .height = 50_cm});
     w.window.open(std::move(doc), "shirt");
@@ -10633,8 +10635,13 @@ TEST_CASE("fabrics are added from the ready ones with the plus, chosen for the s
     EXPECT((w.doc().get(wool).front == FabricColour{160, 20, 30} && !w.doc().get(wool).back), "the front takes the picked colour, and the back follows it");
     pick(attributes.backColour(), QColor(10, 20, 30));
     EXPECT((w.doc().get(wool).back == FabricColour{10, 20, 30} && w.doc().get(wool).front == FabricColour{160, 20, 30}), "until it has its own");
-    attributes.findChild<QToolButton*>("fabricBackAsFront")->click();
-    EXPECT(!w.doc().get(wool).back, "which can be taken back");
+    auto* asFront = attributes.findChild<QToolButton*>("fabricBackAsFront");
+    const QRect place = attributes.backColour()->geometry();
+    EXPECT(asFront->isEnabled(), "which can be taken back");
+    asFront->click();
+    QCoreApplication::processEvents();
+    EXPECT((!w.doc().get(wool).back && !asFront->isEnabled() && asFront->isVisibleTo(&attributes)), "once: then there is nothing to take back");
+    EXPECT(attributes.backColour()->geometry() == place, "and no button has moved");
 
     outliner->choose(left);
     emit outliner->panelsPicked({right}, session::Pick::Toggle);
@@ -10663,6 +10670,86 @@ TEST_CASE("fabrics are added from the ready ones with the plus, chosen for the s
     EXPECT((w.doc().fabrics().size() == 1 && w.window.helpLine().contains("needs a fabric")), "the only fabric is kept, and the window says why");
     w.window.shelf()->undo()->trigger();
     EXPECT(w.doc().fabricOf(left) == wool, "undo brings the wool back to its panels");
+}
+
+TEST_CASE("a fabric's colour changes on the table and in 3D while it is moved in the dialog, with no simulation; Cancel brings the old one back, and OK is one undo step", "[qt]")
+{
+    Window w;
+    Document doc;
+    const PanelId panel = doc.add(Panel{.name = "sheet"});
+    doc.add(panel, Rect{.width = 20_cm, .height = 20_cm});
+    doc.arrange(panel, Arrangement{.placed = true, .at = {0, 150, 0}});
+    w.window.open(std::move(doc), "sheet");
+    w.window.tick();
+    w.window.shelf()->simulate()->setChecked(true);
+    for (int i = 0; i < 5; ++i) w.window.tick();
+    w.window.shelf()->simulate()->setChecked(false);
+    w.window.tick();
+    REQUIRE(w.window.session().clothShown());
+    w.window.chooseSetting(FabricId{});
+    const FabricColour before = w.doc().get(FabricId{}).front;
+    const auto inSpace = [&] {
+        w.window.tick();
+        const std::shared_ptr<const render::Scene> scene = w.window.space()->scene();
+        return std::ranges::find(scene->surfaces, std::optional(panel), &render::Surface::panel)->colour;
+    };
+    const auto openPicker = [&] {
+        w.window.attributes()->frontColour()->click();
+        return w.window.attributes()->findChild<QColorDialog*>();
+    };
+
+    QColorDialog* dialog = openPicker();
+    REQUIRE(dialog != nullptr);
+    dialog->setCurrentColor(QColor(255, 0, 0));
+    EXPECT((inSpace().red == 1.0F && inSpace().green == 0.0F), "the 3D view has the colour the pointer is on");
+    dialog->setCurrentColor(QColor(0, 0, 255));
+    EXPECT((inSpace().blue == 1.0F && inSpace().red == 0.0F), "and the next one");
+    TableView* table = w.window.table();
+    const QImage picture = table->grab().toImage();
+    const QColor drawn = picture.pixelColor((table->toScreen({7.0, 7.0}) * picture.devicePixelRatio()).toPoint());
+    EXPECT((drawn == QColor(0, 0, 255)), "on the table too");
+    dialog->reject();
+    QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+    EXPECT((w.doc().get(FabricId{}).front == before && inSpace().red < 0.9F && inSpace().green > 0.5F), "Cancel brings the old colour back everywhere");
+
+    dialog = openPicker();
+    REQUIRE(dialog != nullptr);
+    dialog->setCurrentColor(QColor(255, 0, 0));
+    dialog->setCurrentColor(QColor(0, 255, 0));
+    dialog->accept();
+    QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+    EXPECT((w.doc().get(FabricId{}).front == FabricColour{0, 255, 0}), "OK keeps the last one");
+    w.window.shelf()->undo()->trigger();
+    EXPECT((w.doc().get(FabricId{}).front == before && inSpace().green < 0.9F), "and one undo takes it back");
+}
+
+TEST_CASE("a white cloth is white on the table, and the lines drawn on it are dark enough to be seen", "[qt]")
+{
+    Window w;
+    Document doc;
+    doc.set(FabricId{}, Fabric{.front = {255, 255, 255}});
+    const PanelId panel = doc.add(Panel{.name = "sheet"});
+    const OpRef<Rect> rect = doc.add(panel, Rect{.width = 40_cm, .height = 40_cm});
+    doc.add(panel, LineBetween{.from = rect.bottomLeft(), .to = rect.topRight()});
+    const OpRef<LineBetween> folded = doc.add(panel, LineBetween{.from = rect.topLeft(), .to = rect.bottomRight()});
+    doc.add(panel, Crease{.line = folded.line()});
+    w.window.open(std::move(doc), "white");
+    w.window.select(std::nullopt);
+    w.window.tick();
+    TableView* table = w.window.table();
+    table->fit();
+    const QImage picture = table->grab().toImage();
+    const auto at = [&](QPointF place) { return picture.pixelColor((place * picture.devicePixelRatio()).toPoint()); };
+    EXPECT((at(table->toScreen({20.0, 10.0})) == QColor(255, 255, 255)), "the cloth is as white as it is in 3D");
+    // The darkest pixel across each line, over a stretch of it longer than a dash and its gap.
+    const auto darkest = [&](Vec2 from, Vec2 to) {
+        int least = 255;
+        for (double t = 0.1; t < 0.2; t += 0.002)
+            for (int dx = -2; dx <= 2; ++dx) least = std::min(least, qGray(at(table->toScreen(from + (to - from) * t) + QPointF(dx, 0.0)).rgb()));
+        return least;
+    };
+    EXPECT(darkest({0.0, 0.0}, {40.0, 40.0}) < 160, "a plain line is seen");
+    EXPECT(darkest({0.0, 40.0}, {40.0, 0.0}) < 160, "and a crease");
 }
 
 TEST_CASE("the table draws a pleat's two folds: the one that shows, and the inner fold in the middle of the cloth the pleat hides, which is darkest where it goes back", "[qt]")

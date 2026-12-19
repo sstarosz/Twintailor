@@ -130,7 +130,7 @@ std::expected<Nothing, std::string> RemoveFabric::apply(Document& doc, const Res
     return Nothing{};
 }
 
-std::expected<Nothing, std::string> CutFrom::apply(Document& doc, const Result&) const {
+std::expected<Nothing, std::string> SetPanelFabric::apply(Document& doc, const Result&) const {
     for (const PanelId panel : panels) doc.setFabric(panel, fabric);
     return Nothing{};
 }

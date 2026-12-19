@@ -333,7 +333,7 @@ void MainWindow::addFabric(const Fabric& fabric) {
         return;
     }
     chooseSetting(added->fabric);
-    say("Select panels and choose the new fabric under Cut from.");
+    say("Select panels and choose the new one under Fabric.");
 }
 
 void MainWindow::showSpace() {
@@ -881,6 +881,19 @@ void MainWindow::connectParts() {
     connect(attributes_, &AttributeEditor::coloursChosen, this, [this](FabricColour front, std::optional<FabricColour> back) {
         if (const std::optional<FabricId> fabric = chosenFabric()) answer(session_.run(session::ColourFabric{*fabric, front, back}));
     });
+    connect(attributes_, &AttributeEditor::coloursMoved, this, [this](FabricColour front, std::optional<FabricColour> back) {
+        const std::optional<FabricId> fabric = chosenFabric();
+        if (!fabric) return;
+        if (!coloured_ || !session_.editing(*coloured_)) coloured_ = session_.begin();
+        answer(session_.preview(*coloured_, session::ColourFabric{*fabric, front, back}));
+    });
+    connect(attributes_, &AttributeEditor::colourPicked, this, [this](bool kept) {
+        if (!coloured_) return;
+        if (kept) session_.commit(*coloured_);
+        else session_.cancel(*coloured_);
+        coloured_.reset();
+        refresh();
+    });
     connect(outliner_, &Outliner::fabricAdded, this, &MainWindow::addFabric);
     connect(outliner_, &Outliner::fabricCopyRequested, this, [this](FabricId fabric) {
         if (session_.document().contains(fabric)) addFabric(Fabric(session_.document().get(fabric)));
@@ -1410,7 +1423,7 @@ void MainWindow::connectParts() {
         return std::ranges::contains(chosen, panel) ? chosen : std::vector<PanelId>{panel};
     };
     connect(attributes_, &AttributeEditor::panelFabricChosen, this, [this, withIt](PanelId panel, std::optional<FabricId> fabric) {
-        if (session_.document().contains(panel)) answer(session_.run(session::CutFrom{withIt(panel), fabric}));
+        if (session_.document().contains(panel)) answer(session_.run(session::SetPanelFabric{withIt(panel), fabric}));
     });
     connect(attributes_, &AttributeEditor::wearOrderTyped, this, [this, withIt](PanelId panel, const QString& text) {
         onceShown([this, panel, text, panels = withIt(panel)] {

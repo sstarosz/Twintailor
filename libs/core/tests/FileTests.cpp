@@ -1223,7 +1223,7 @@ TEST_CASE("fabrics are saved with their names, thicknesses and colours, and each
     const auto refused = [](const std::string& lines) { return std::holds_alternative<FileError>(fromText("twintailor 5\n" + lines + "end\n")); };
     EXPECT(refused("fabric 3 \"a\" 0.1 256 0 0\n"), "a colour past 255 is refused");
     EXPECT(refused("fabric 0 \"a\" 0.1 1 2 3\nfabric 0 \"b\" 0.1 1 2 3\n"), "two fabrics with one id are refused");
-    EXPECT(refused("panel 4 \"a\" 0 0 0 0\ncutfrom 9\n"), "a panel cut from a fabric that is not there is refused");
+    EXPECT(refused("panel 4 \"a\" 0 0 0 0\npanelfabric 9\n"), "a panel cut from a fabric that is not there is refused");
 }
 
 TEST_CASE("how far down pleats are stitched is saved; pleats written before it was a number are read stitched down to their hip line, as they were")

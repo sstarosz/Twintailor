@@ -286,7 +286,7 @@ std::string toText(const Document& doc, const SceneState& state) {
         }
         // Next to the body says nothing: it is what a panel is unless told.
         if (panel.wearOrder != 0) add(out, "worn {}\n", panel.wearOrder);
-        if (panel.fabric) add(out, "cutfrom {}\n", panel.fabric->value);
+        if (panel.fabric) add(out, "panelfabric {}\n", panel.fabric->value);
         for (OpId op : doc.operations(id)) {
             const OpData& data = doc.get(op);
             add(out, "op {} {} {:d}", op.value, typeNames[data.index()], doc.enabled(op));
@@ -587,7 +587,7 @@ private:
             {"panel", &Reader::readPanel},
             {"arrange", &Reader::readArrangement},
             {"worn", &Reader::readWearOrder},
-            {"cutfrom", &Reader::readPanelFabric},
+            {"panelfabric", &Reader::readPanelFabric},
             {"op", &Reader::readOperation},
             {"seam", &Reader::readSeam},
             {"measure", &Reader::readMeasurement},

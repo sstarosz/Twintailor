@@ -322,6 +322,7 @@ private:
     session::Drafting drafting_;  // the tool, the selection, and the drags in progress
     std::optional<ChoosingAvatar> choosing_;
     std::optional<session::Edit> numberDragged_, pulled_;  // while a number or the cloth is dragged
+    std::optional<session::Edit> coloured_;                // while a fabric's colour is being picked
     std::optional<MeasurementId> litMeasurement_;          // whose row the pointer is on, in Parameters
     std::shared_ptr<const Avatar> shownAvatar_;  // the document's, as last shown
     QAction* exportAction_ = nullptr;

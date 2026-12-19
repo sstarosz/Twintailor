@@ -609,7 +609,8 @@ private:
     // Each pleat of a panel: the cloth it hides darker, its visible fold dashed, the line it is laid on
     // dotted, and an arrow from the one to the other a little in from the pleated edge; the hip line, if
     // the pleats have one, in teal, with how wide the panel is there folded.
-    void paintPleats(QPainter& p, const Pattern& pattern, const QPolygonF& outline) const;
+    void paintPleats(QPainter& p, const Pattern& pattern, const QPolygonF& outline, const QColor& cloth) const;
+    static QColor clothOf(const Drawn& d);  // its fabric's front, faded when the panel is off
     void placeEditor();  // by the label of the edge being typed, once the labels have places
     void placeNameCard();  // under the label of the edge being named
     void placePleatsCard();  // beside the edge being pleated, away from its panel

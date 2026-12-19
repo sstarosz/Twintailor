@@ -767,14 +767,17 @@ length. With no edge selected, Measure is the tape for the body (above).
   Single Jersey. It is copied into the pattern, so changing it changes no other
   file. Double-click a fabric to rename it; right-click it to copy or delete it.
   - **Give panels a fabric**: select one or more panels and choose it under
-    **Cut from** in the Attribute Editor. A panel with no choice is cut from the
+    **Fabric** in the Attribute Editor. A panel with no choice is cut from the
     first fabric in the list; an instance, or a piece split off a panel, from
     what the panel it comes from is cut from, until you choose another.
   - **Look**: choose the fabric's row. **Front** and **Back** are its colours;
-    the back is a darker shade of the front until you pick one. Panels have the
-    front's colour in 3D and on the table. The table darkens a pale colour, so
-    that the lines and numbers over it can be read. A selected panel is amber in
-    3D, and shows its own colour again when nothing is selected.
+    the back is a darker shade of the front until you pick one. Click a colour
+    to pick another: the cloth changes in 3D and on the table while you move
+    through the colours. OK keeps the new one, one undo step; Cancel brings the
+    old one back. The arrow beside **Back** makes it the darker shade again.
+    Panels have the front's colour in 3D and on the table, where lines are drawn
+    darker on a pale cloth. A selected panel is amber in 3D, and shows its own
+    colour again when nothing is selected.
   - The Pleated skirt sample (File > Samples) has two: navy, and red for one
     pleat.
 - **Physics** of a fabric, in the same place: for now, its

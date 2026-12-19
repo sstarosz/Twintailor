@@ -762,6 +762,13 @@ void addWatched(Scene& scene, const Surface& surface, const std::vector<float>& 
 
 } // namespace
 
+FabricColour backOf(const Fabric& fabric) {
+    if (fabric.back) return *fabric.back;
+    const Colour shade = behind(colourOf(fabric.front));
+    const auto byte = [](float part) { return static_cast<std::uint8_t>(std::lround(part * 255.0F)); };
+    return {byte(shade.red), byte(shade.green), byte(shade.blue)};
+}
+
 Scene sceneOf(const session::Session& session, const SceneOptions& options, BodyShape* body) {
     Scene scene;
 
