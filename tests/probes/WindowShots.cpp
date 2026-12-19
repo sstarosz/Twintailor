@@ -20,19 +20,21 @@
 #include <QMouseEvent>
 #include <QScreen>
 #include <QToolButton>
+#include <QWheelEvent>
 #include <array>
 #include <cmath>
 #include <cstdio>
 #include <exception>
 #include <functional>
+#include <optional>
 #include <span>
 #include <stdexcept>
 #include <string>
 
 #include "twintailor/core/Document.h"
 #include "twintailor/core/Operations.h"
-#include "twintailor/session/Simulation.h"
 #include "twintailor/session/Samples.h"
+#include "twintailor/session/Simulation.h"
 #include "twintailor/session/Tools.h"
 #include "twintailor/ui/Application.h"
 #include "twintailor/ui/AttributeEditor.h"
@@ -45,6 +47,7 @@
 #include "twintailor/ui/PointCard.h"
 #include "twintailor/ui/ShapeCard.h"
 #include "twintailor/ui/Shelf.h"
+#include "twintailor/ui/SpaceView.h"
 #include "twintailor/ui/TableView.h"
 #include "twintailor/ui/Theme.h"
 #include "twintailor/ui/ValueField.h"
@@ -285,6 +288,8 @@ int main(int argc, char** argv) {
         shots.save("tapes");
         emit window.outliner()->measurementShownChanged(measurements.back(), false);
         shots.save("tapes-one-hidden");
+        // As it was opened, so that the next sample does not ask about unsaved work.
+        emit window.outliner()->measurementShownChanged(measurements.back(), true);
     });
 
     shots.scene("window", [&] {
@@ -297,8 +302,20 @@ int main(int argc, char** argv) {
         shots.settle();
         for (int i = 0; i < 400 && !window.session().bodyReady(); ++i) window.tick();
         window.shelf()->simulate()->setChecked(true);
-        for (int i = 0; i < 600 && window.session().cloth().time < 8.0; ++i) window.tick();
+        for (int i = 0; i < 2000 && window.session().cloth().time < 8.0; ++i) window.tick();
         window.shelf()->simulate()->setChecked(false);
+        window.space()->frame();
+        // The table on the back, and out until its neighbours show too.
+        window.select(window.session().document().panels().at(1));
+        shots.settle();
+        QKeyEvent f(QEvent::KeyPress, Qt::Key_F, Qt::NoModifier);
+        QApplication::sendEvent(&table, &f);
+        window.select(std::nullopt);
+        const QPointF middle(table.width() / 2.0, table.height() / 2.0);
+        for (int i = 0; i < 4; ++i) {
+            QWheelEvent out(middle, table.mapToGlobal(middle), {}, QPoint(0, -120), Qt::NoButton, Qt::NoModifier, Qt::NoScrollPhase, false);
+            QApplication::sendEvent(&table, &out);
+        }
         shots.save("window");
     });
 
