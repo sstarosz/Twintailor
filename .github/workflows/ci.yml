@@ -24,10 +24,14 @@
 # (they say why in the log); the window's tests run without a screen.
 name: CI
 
+# A change of documents alone is not built. CHANGELOG.md and THIRD-PARTY.md are
+# not in the lists, because the tests and the package read them.
 on:
   pull_request:
+    paths-ignore: ['docs/**', '.github/*.md', CLAUDE.md, README.md, ROADMAP.md]
   push:
     branches: [main]
+    paths-ignore: ['docs/**', '.github/*.md', CLAUDE.md, README.md, ROADMAP.md]
   workflow_dispatch:
   # release.yml builds a tag's release with this same job.
   workflow_call:

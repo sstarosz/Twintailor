@@ -86,7 +86,10 @@ another version of Qt needs it, and `THIRD-PARTY.md`, brought up to date.
 
 Every pull request and every push to `main` is built and tested by GitHub
 Actions (`.github/workflows/ci.yml`): Windows, MSVC, Release, Qt 6.12 and
-the Vulkan SDK, then the unit and integration tests.
+the Vulkan SDK, then the unit and integration tests. A change of documents
+alone is not built: nothing in it can break the program. `CHANGELOG.md` and
+`THIRD-PARTY.md` are built all the same, because the tests and the package read
+them.
 To run the same tests locally:
 
     ctest --preset x64-win-msvc2026-ci
