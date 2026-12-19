@@ -692,9 +692,9 @@ Cloth::Bend Cloth::bendOf(const std::array<uint32_t, 4>& particles, const std::a
 void Cloth::share(std::vector<Bend>& bends, double stepSquared) const {
     for (Bend& bend : bends) {
         const double gives = bend.area / (3.0 * std::max(stiffnessBetween(bend.particles[2], bend.particles[3]), 1e-12) * stepSquared);
-        double moved = 0.0;
-        for (std::size_t k = 0; k < 4; ++k) moved += lightness_[bend.particles[k]] * bend.curve[k] * bend.curve[k];
-        const double whole = gives + moved;
+        double whole = gives;
+        for (std::size_t k = 0; k < 4; ++k) whole += lightness_[bend.particles[k]] * bend.curve[k] * bend.curve[k];
+        const double moved = whole - gives;
         const double slowness = (slowness_[panelOf_[bend.particles[2]]] + slowness_[panelOf_[bend.particles[3]]]) / 2.0;
         bend.slows = slowness > 0.0 && moved > 0.0 ? 1.0 / (moved + gives * std::sqrt(stepSquared) / slowness) : 0.0;
         for (std::size_t k = 0; k < 4; ++k) bend.share[k] = whole > 0.0 ? bendPart * lightness_[bend.particles[k]] * bend.curve[k] / whole : 0.0;
