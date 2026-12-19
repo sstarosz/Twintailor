@@ -641,8 +641,12 @@ Document flaredPleatedSkirt() {
 // 1.5 cm longer than the two armholes it is sewn into, which the seam eases in; that is so for the numbers
 // the sample has, not by a formula. So is the collar's length to the neckline's: `collar` is a number of its
 // own, a little longer than the neckline, which the seam eases in.
-Document fittedShirt() {
-    Document doc;
+struct FittedShirt {
+    PanelId front, back;
+    Param ease, length, hem;
+};
+
+FittedShirt addFittedShirt(Document& doc) {
     const Param bust          = doc.add(Parameter{.name = "bust", .value = 88_cm});
     const Param hem           = doc.add(Parameter{.name = "hem", .value = 78_cm});   // round the body where the hem lies, over the hips
     const Param ease          = doc.add(Parameter{.name = "ease", .value = 8_cm});
@@ -808,6 +812,32 @@ Document fittedShirt() {
     doc.add(Seam{.a = {SeamStretch::whole({stand, standBand.right()})}, .b = {SeamStretch::whole({stand, standBand.left()}, false)}});
     doc.arrange(stand, Arrangement{.placed = true, .at = {0, 140, -6.9}, .turn = 180, .tilt = -15, .wrap = 300});
     doc.arrange(leaf, Arrangement{.placed = true, .at = {0, 138, -8.9}, .turn = 180, .tilt = -15, .roll = 180, .wrap = 240});
+    return FittedShirt{.front = front.panel, .back = back.panel, .ease = ease, .length = length, .hem = hem};
+}
+
+Document fittedShirt() {
+    Document doc;
+    addFittedShirt(doc);
+    return doc;
+}
+
+// The fitted shirt worn over the trousers. Its hem is wider than on its own, to go round them, and its front and
+// back stand further from the body than the trousers do, so that the shirt comes to lie on them.
+Document fittedShirtAndTrousers() {
+    Document doc;
+    const FittedShirt shirt = addFittedShirt(doc);
+    // Both garments have an "ease" and a "length": the shirt's say whose they are.
+    doc.rename(shirt.ease, "shirt_ease");
+    doc.rename(shirt.length, "shirt_length");
+    doc.set(shirt.hem, 86_cm);
+    for (const PanelId panel : {shirt.front, shirt.back}) {
+        Arrangement raised = doc.get(panel).arrangement;
+        raised.at.z = raised.at.z > 0 ? 36 : -37;
+        raised.wrap = 140;
+        doc.arrange(panel, raised);
+        doc.setWearOrder(panel, 1);  // worn over the trousers
+    }
+    addTrousers(doc);
     return doc;
 }
 
@@ -829,6 +859,7 @@ const std::vector<Sample>& samples() {
         {"11. Pleated skirt", pleatedSkirt, avatar},
         {"12. Fitted shirt", fittedShirt, avatar},
         {"13. Flared pleated skirt", flaredPleatedSkirt, avatar},
+        {"14. Fitted shirt and trousers", fittedShirtAndTrousers, avatar},
     };
     return all;
 }

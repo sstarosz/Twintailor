@@ -234,6 +234,7 @@ length. With no edge selected, Measure is the tape for the body (above).
   sewn to the stand's top and turned down over it by that seam's fold of 170°, open at the centre front, `collar_leaf` deep at the back and `collar_point` at
   its points. The leaf's sewn edge is curved, `collar_curve` deep at the back, so that its free edge is longer
   than the stand and it can lie down on the shoulders; with 0 it is cut straight and bunches up. Both have particles 1 cm apart, finer than the body's.
+  The Fitted shirt and trousers sample wears it over the Trousers sample's: its hem is wider, to go round them.
 - **A point on an edge**: the Point tool (P) puts a corner where an edge is clicked, in one
   Point layer; drag it with Select to move it, which changes the same layer. The layer keeps the
   point's place in cm from the corner of the edge it is nearer to (to a millimetre): a neck point

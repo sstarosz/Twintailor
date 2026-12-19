@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.25)
-project(Twintailor VERSION 0.1.0 LANGUAGES CXX)
+project(Twintailor VERSION 0.2.0 LANGUAGES CXX)
 
 # Dependencies come from vcpkg (see vcpkg.json and CMakePresets.json). What
 # each folder holds and may use: docs/architecture.md.

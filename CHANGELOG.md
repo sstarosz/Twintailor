@@ -1,5 +1,105 @@
 # Changelog
 
+## 0.2.0
+
+Drafting on the table: darts, pleats, creases, curved lines, and seams sewn
+where you click. A cloth that stays draped while you work, and keeps its layers
+apart.
+
+### Start
+
+Windows 10 or 11 (x64) and a graphics card with a Vulkan 1.1 driver. Unpack
+the zip (right-click, Extract All) and open `twintailor.exe` in it. There is no
+installer. You do not need the zip whose name ends in `-symbols`: it is for
+finding the cause of a crash.
+
+The program is not signed, so Windows warns about an unknown publisher:
+"Windows protected your PC". Choose "More info", then "Run anyway".
+
+Files saved by 0.1 open in 0.2. Files saved by 0.2 do not open in 0.1.
+
+### Drafting on the table
+
+- **Darts**: a V into an edge, with straight, concave or convex legs, sewn shut,
+  and a diamond inside a panel with two tips.
+- **Pleats**: knife, box and inverted box pleats along a straight edge, stitched
+  down as far as you say, and pleats on the inner edge of a ring that fan out.
+- **Creases**: a line the cloth is pressed along, with an angle and a hold. A
+  seam can fold the cloth too.
+- **Lines** between any two places of a panel, straight or curved. Their ends
+  are dragged onto a corner or an edge, and they follow corners that move.
+- **Points and curves**: a point is one layer, measured in cm or as a share of
+  its edge. Curve bends an edge into an arc, Free curve gives it two handles.
+- **Modes** for panels, corners, edges and seams: each is selected, dragged and
+  deleted where it lies.
+- **Cards and numbers on the table**: a shape, a dart, a pleat or a seam shows
+  its numbers where it acts. A number is typed or pulled sideways.
+- **Halves and copies**: split a mirrored panel into a half and its mirrored
+  instance, draft an instance further or keep it an exact copy. Copies come sewn
+  as their originals.
+- **Layers** can be named, and pointing at one lights what it does on the table.
+  A refused change says why beside the field or by the pointer.
+
+### Measurements and parameters
+
+- **Measure the body** round or along the skin with a click, and use the length
+  in formulas by its name. The tapes are drawn on the body.
+- **An edge's length can be named** and changed as that name. Every edge shows
+  its length.
+- **A parameter is a length or a share**, can be duplicated, and says how many
+  fields use it.
+
+### Sewing
+
+- Sew edge to edge, several edges to several, or part of an edge, and choose
+  which way a seam runs. Seams are seen, changed, switched off and deleted on the
+  table.
+- A seam follows its edge across a split, and a point put on the edge leaves it
+  whole.
+- A seam whose sides differ in length is orange and says by how much.
+
+### Cloth
+
+- **Layers stay apart by the thickness of the fabric**, which is a number of its
+  own. A new solver keeps cloth from cloth by its triangles; the old one is
+  still in the list under Simulation.
+- **A change pauses the cloth**, and draped cloth is not disturbed by it. Reset
+  can take the selected panels only.
+- Particles are spread evenly, and flat cloth is as hard to bend as its fabric.
+- **Wear order**: says which cloth starts outside, as a jacket over a shirt.
+- Select pulls the paused cloth. The ground can be switched off.
+
+### The window
+
+- The Outliner lists the measurements with the panels and seams, with an eye for
+  each. H hides the selected panels and Shift+H deactivates them.
+- F frames what is selected. View > Developer shows what each part of a cloth
+  step costs.
+- Six new samples: a T-shirt with sleeves, thigh-high stockings, a pleated
+  skirt, a fitted shirt with a collar, alone and over trousers, and a flared
+  pleated skirt. The trousers fit round the hips and have a waistband and darts.
+
+### Safer
+
+- Running out of memory, a file cut short and a power cut during a save no
+  longer lose work, and an outline that would cross itself is refused.
+
+### Known limits
+
+- One fabric for everything: only its thickness can be set. No pins.
+- A thick fabric or particles finer than 2 cm make the cloth slow, and cloth can
+  still go through cloth beside a seam that is pulled tight.
+- Cloth worn over other cloth is put in order only where it starts. While it
+  drapes, a jacket pulled hard can still go through a shirt.
+- A garment is sewn shut where it would open: no zips or buttons.
+- The fitted shirt does not drape well at every size, and its collar can end
+  rolled after a change of its numbers.
+- A line inside a panel cannot be sewn to.
+- The exported OBJ is the cloth alone: no thickness, no seam allowance, no
+  materials.
+
+All of them: <https://github.com/sstarosz/Twintailor/blob/main/docs/known-limits.md>
+
 ## 0.1.0
 
 The first release of Twintailor: a pattern CAD for clothing in which nothing
