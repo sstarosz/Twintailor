@@ -446,21 +446,23 @@ void AttributeEditor::pickColour(bool ofBack) {
 
 void AttributeEditor::showPanelFabric(const Document& doc, PanelId panel) {
     fabrics_ = doc.fabrics();
-    const auto nameOf = [&](FabricId fabric) { return QString::fromStdString(doc.get(fabric).name); };
-    const auto swatchOf = [&](FabricId fabric) {
-        const FabricColour& front = doc.get(fabric).front;
-        return swatch({front.red, front.green, front.blue});
-    };
     // What it is cut from while nothing is chosen for it, and why.
     const std::optional<PanelId> from = doc.cutAs(panel);
     const FabricId without = from ? doc.fabricOf(*from) : fabrics_.front();
-    const QSignalBlocker quiet(panelFabric_);
-    panelFabric_->clear();
-    panelFabric_->addItem(swatchOf(without), nameOf(without) + (from ? ", as " + QString::fromStdString(doc.get(*from).name) : QString(", the first fabric")));
+    const auto entryOf = [&](FabricId fabric) { return std::pair{QString::fromStdString(doc.get(fabric).name), doc.get(fabric).front}; };
+    std::vector entries{entryOf(without)};
+    entries.front().first += from ? ", as " + QString::fromStdString(doc.get(*from).name) : QString(", the first fabric");
     int chosen = 0;
     for (const FabricId fabric : fabrics_) {
-        panelFabric_->addItem(swatchOf(fabric), nameOf(fabric));
-        if (doc.get(panel).fabric == fabric) chosen = panelFabric_->count() - 1;
+        if (doc.get(panel).fabric == fabric) chosen = static_cast<int>(entries.size());
+        entries.push_back(entryOf(fabric));
+    }
+    const QSignalBlocker quiet(panelFabric_);
+    // Shown again at every step of a drag: the entries and their pictures are made only when they change.
+    if (entries != fabricEntries_) {
+        panelFabric_->clear();
+        for (const auto& [name, front] : entries) panelFabric_->addItem(swatch({front.red, front.green, front.blue}), name);
+        fabricEntries_ = std::move(entries);
     }
     panelFabric_->setCurrentIndex(chosen);
 }

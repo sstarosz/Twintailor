@@ -226,6 +226,7 @@ private:
     Section* cutFromSection_;
     QComboBox* panelFabric_;
     std::vector<FabricId> fabrics_;  // the list's entries after the first
+    std::vector<std::pair<QString, FabricColour>> fabricEntries_;  // what the list was made from
     Section* lookSection_;
     Section* physicsSection_;
     QPushButton* front_;
