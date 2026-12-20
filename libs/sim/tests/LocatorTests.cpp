@@ -1,6 +1,6 @@
 #include <catch2/catch_test_macros.hpp>
 
-#include "../src/Locator.h"
+#include "Locator.h"
 #include "Expect.h"
 
 using namespace twintailor;

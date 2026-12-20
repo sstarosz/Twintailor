@@ -39,7 +39,8 @@
 #include <span>
 #include <vector>
 
-#include "../Drape.h"
+#include "Drape.h"
+#include "Touching.h"
 #include "twintailor/core/Math.h"
 #include "twintailor/sim/Layout.h"
 #include "twintailor/sim/Mesh.h"
@@ -322,21 +323,25 @@ private:
     double thickness_ = 0.0;   // how thick the cloth is (PanelMesh::thickness): its thickest panel's
     std::vector<std::array<uint32_t, 3>> faces_;  // every triangle, by its particles
     std::vector<std::array<uint32_t, 2>> sides_;  // every side of a triangle
-    std::vector<std::array<uint32_t, 4>> near_;   // the pairs within the search: a particle and a triangle, or two sides
-    std::vector<char> nearSides_;                 // which of the two each is
-    std::vector<std::array<uint32_t, 4>> nearFaces_;  // of two sides, the triangles of the first and of the second; `none` where there is none
-    std::vector<double> nearApart_;               // how far apart each is now, as findRoom() measured it; less than 0: not measured
-    std::vector<std::array<double, 4>> nearShare_;  // and where each is nearest (Touching.h)
-    std::vector<double> nearTouching_;            // how near each may come: no nearer than the fabric is thick, or than the pair is in the flat pattern
+    std::vector<Vec3> flatAt_;                    // the pattern of each panel, to measure in
+    std::optional<Nearby> nearby_;                // the search for what is near what; none until one is made, and after leaveOut()
+    std::vector<double> nearestAt_;               // of each particle: how near other cloth was then, or how far the search looked
+    std::vector<double> apartAt_;                 // of each pair the search found: how far apart it was
+    std::vector<uint32_t> maybe_;                 // findRoom()'s, kept so that it makes no new ones each time: the pairs measured again,
+    std::vector<Nearest> measured_;               // and what that gave
     std::vector<Vec3> searchedAt_;                // where the particles were at the search
     double searchedWithin_ = 0.0;                 // how far it looked
     double typicalSide_ = 0.0;                    // how long a side of a triangle is in the pattern, on average
     std::vector<std::array<uint32_t, 2>> sideFaces_;  // of each side, the one or two triangles it is a side of
     double eagerness_ = 1.0;                      // how much of its way out tangled cloth is moved: less while it does not come out
     std::vector<char> tangled_;                   // of each particle: whether cloth it is part of goes through other cloth just now
-    std::vector<std::array<uint32_t, 4>> touchWho_;  // the pairs that could touch before room is found again
-    std::vector<std::array<double, 4>> touchShare_;  // where each of them is nearest (Touching.h)
-    std::vector<double> touchTouching_;              // and how near it may come
+    // The pairs that could touch before room is found again, where each is nearest and how near it may come.
+    struct Touching {
+        std::array<uint32_t, 4> who{};
+        std::array<double, 4> share{};
+        double least = 0.0;
+    };
+    std::vector<Touching> touching_;
     std::vector<double> room_;                    // how far each particle may go from where it was when room was found
     std::vector<Vec3> roomFrom_;
     std::vector<Vec3> untangledAt_;               // where the particles were when untangle() last looked

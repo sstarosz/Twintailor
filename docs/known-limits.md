@@ -524,8 +524,8 @@ label on GitHub.
   - While a garment is sewn a step can take longer than the screen's 60 a second
     allow: over the first two seconds of cloth, at particles 2 cm apart, it takes
     9 ms on average for the trousers, 18 ms for the T-shirt and trousers and
-    20 ms for the pleated skirt, on a processor with 8 cores. About 40 % of that
-    is the search for cloth near other cloth. Finer particles and a fabric
+    20 ms for the pleated skirt, on a processor with 8 cores. These were measured before the
+    search for cloth near cloth was made faster (decision 0113): a step now takes a fifth to a third less. Finer particles and a fabric
     5 mm thick take longer.
   - A garment of one large panel gains little from more cores: its lengths are
     worked out on one.
@@ -566,8 +566,8 @@ label on GitHub.
   cores; the rest of a step is spread over them.
 - Finer cloth is slower than its count of particles says: so that it stretches as little as cloth at 2 cm,
   a step takes more sub-steps, twice as many at 1 cm and four times at 0.5 cm, and the finest panel sets
-  them for the whole cloth. The T-shirt and trousers sample takes about 32 ms a step at 2 cm, 240 ms at
-  1 cm and 2.3 s at 0.5 cm.
+  them for the whole cloth. The T-shirt and trousers sample takes about 16 ms a step at 2 cm and 150 ms
+  at 1 cm over its first two seconds.
 - A cloth that ends a second no further than half a millimetre from where it began it rests: it is not
   stepped until something is done to it (an edit, a pull, another body, Play pressed again).
   Cloth that creeps slower than that, a garment slipping down a few centimetres a minute, stops where it

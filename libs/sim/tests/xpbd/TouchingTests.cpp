@@ -7,13 +7,15 @@
 #include <cstdint>
 #include <limits>
 #include <random>
+#include <span>
 #include <string>
 #include <tuple>
+#include <utility>
 #include <vector>
 
 #include <catch2/catch_test_macros.hpp>
 
-#include "../../src/xpbd/Touching.h"
+#include "xpbd/Touching.h"
 #include "Expect.h"
 
 using namespace twintailor;
@@ -52,7 +54,12 @@ struct Crumpled {
         sheet.assign(at.size(), 0);
         leftOut.assign(at.size(), 0);
     }
-    [[nodiscard]] std::vector<Touch> found(double reach) const { return touchesWithin(at, faces, sides, {flat, sheet, 1.5, {}, {}}, leftOut, reach); }
+    [[nodiscard]] std::vector<Touch> found(double reach) const 
+    {
+        Nearby nearby(faces, sides, {flat, sheet, 1.5, {}, {}}, leftOut);
+        const std::span<const Touch> near = nearby.within(at, reach);
+        return {near.begin(), near.end()};
+    }
     [[nodiscard]] std::vector<Touch> foundInTurn(double reach) const
     {
         const auto apart = [&](std::initializer_list<uint32_t> ones, std::initializer_list<uint32_t> others) {
@@ -124,6 +131,30 @@ TEST_CASE("the search lists what it finds in the same order each time")
                                        : touch.which[0] == touch.who[0] && cloth.faces[touch.which[1]] == std::array{touch.who[1], touch.who[2], touch.who[3]};
         REQUIRE(right);
     }
+}
+
+TEST_CASE("what is sewn together passes by each other's neighbours")
+{
+    const Crumpled cloth(22);
+    // The first particle sewn to one a turn of the roll further on, where the cloth lies on it.
+    constexpr uint32_t further = 13;
+    std::vector<uint32_t> sewnFirst(cloth.at.size() + 1, 2), sewnTo{further, 0};
+    sewnFirst.front() = 0;
+    std::fill_n(sewnFirst.begin() + 1, further, 1U);
+    Nearby nearby(cloth.faces, cloth.sides, {cloth.flat, cloth.sheet, 1.5, sewnFirst, sewnTo}, cloth.leftOut);
+    const std::span<const Touch> found = nearby.within(cloth.at, 1.5);
+    const auto nextTo = [&](uint32_t i, uint32_t to) { return dot(cloth.flat[i] - cloth.flat[to], cloth.flat[i] - cloth.flat[to]) < 1.5 * 1.5; };
+    std::vector<Touch> expected = cloth.foundInTurn(1.5);
+    std::erase_if(expected, [&](const Touch& touch) {
+        const std::size_t firsts = touch.sides ? 2 : 1;
+        for (std::size_t a = 0; a < firsts; ++a)
+            for (std::size_t b = firsts; b < 4; ++b)
+                for (const auto& [one, other] : {std::pair{0U, further}, std::pair{further, 0U}})
+                    if ((touch.who[a] == one && nextTo(touch.who[b], other)) || (touch.who[b] == one && nextTo(touch.who[a], other))) return true;
+        return false;
+    });
+    EXPECT((expected.size() < cloth.foundInTurn(1.5).size()), "some pairs are passed by for the stitch");
+    EXPECT((sorted({found.begin(), found.end()}) == sorted(expected)), "those, and no others");
 }
 
 TEST_CASE("a place that is no number stops neither the search nor what is near elsewhere")

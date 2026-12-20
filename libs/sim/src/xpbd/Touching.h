@@ -3,7 +3,8 @@
 // own use. Two triangles are nearest at a corner of one and the face of the other, or at a side of each, so
 // those are the pairs: a particle with a triangle, and a side with a side.
 //
-//   std::vector<Touch> near = touchesWithin(at, faces, sides, {flat, panelOf, 2.0}, leftOut, 0.5);
+//   Nearby nearby(faces, sides, {flat, panelOf, 2.0}, leftOut);
+//   std::span<const Touch> near = nearby.within(at, 0.5);
 //   const Nearest nearest = nearestOf(near[0], at);   // nearest.apart: how far apart the two are
 //
 // Lengths are cm.
@@ -21,7 +22,9 @@ namespace twintailor::sim::xpbd {
 struct Touch {
     std::array<uint32_t, 4> who{};
     bool sides = false;
-    std::array<uint32_t, 2> which{};  // found by touchesWithin(): the places of the two in its lists of particles, triangles and sides
+    std::array<uint32_t, 2> which{};  // found by Nearby: the places of the two in its lists of particles, triangles and sides
+    double apart = 0.0;               // and how far apart the two were then
+    std::uint64_t cell = 0;           // and the place in space where they met, for the order of the list
     friend bool operator==(const Touch& a, const Touch& b) { return a.who == b.who && a.sides == b.sides; }
 };
 
@@ -44,10 +47,51 @@ struct InPattern {
     std::span<const uint32_t> sewnFirst, sewnTo;
 };
 
-// Every pair nearer than `reach` that the mesh itself does not hold apart (the two have a particle in
-// common, or particles that are neighbours in the pattern) and that has no particle that is `leftOut`.
-// The list is the caller's thread's, and is good until that thread asks again.
-const std::vector<Touch>& touchesWithin(std::span<const Vec3> at, std::span<const std::array<uint32_t, 3>> faces, std::span<const std::array<uint32_t, 2>> sides,
-                                 const InPattern& pattern, std::span<const char> leftOut, double reach);
+// The search for what is near what in one cloth. What the mesh itself holds apart (the two have a particle in common,
+// or particles that are neighbours in the pattern) is passed by, and so is what has a particle that is `leftOut`.
+// That does not change as the cloth moves, so it is worked out once.
+class Nearby {
+public:
+    Nearby() = default;
+    Nearby(std::vector<std::array<uint32_t, 3>> faces, std::vector<std::array<uint32_t, 2>> sides, const InPattern& pattern, std::span<const char> leftOut);
+    // Every pair nearer than `reach`: particles with triangles, particle by particle, then sides with sides, side by side,
+    // each with what is near it from one end of space to the other. Pushed apart in the order of the mesh, garments worn
+    // over one another ended up through each other more often. The list is good until the next search.
+    std::span<const Touch> within(std::span<const Vec3> at, double reach);
+    std::span<const Touch> all() const { return touches_; }  // what the latest search found
+
+private:
+    struct Eight {
+        std::array<std::array<float, 8>, 3> low, high;
+        uint32_t met(const std::array<float, 3>& from, const std::array<float, 3>& to) const;
+    };
+    struct Groups {
+        std::vector<uint32_t> things;  // eight to a group; `none` after the last
+        std::vector<Eight> boxes;      // the groups of things, then the groups of those, and so on
+        std::vector<uint32_t> levels;  // where each of those begins, and where the last ends
+        void gather(std::span<const Vec3> middles);
+        template <class BoxOf> void enclose(const BoxOf& boxOf);
+        template <class Each> void eachMet(const std::array<float, 3>& from, const std::array<float, 3>& to, uint32_t first, const Each& each) const;
+        std::size_t size() const { return things.size() / 8; }
+    };
+    // Of a group, which of the eight are passed by, a bit for each.
+    struct Passed {
+        uint32_t group = 0, which = 0;
+    };
+    struct PassedBy {
+        std::vector<uint32_t> first;  // of each place in the groups that ask
+        std::vector<Passed> passed;
+    };
+    template <class Each> void eachPair(const Groups& asking, const Groups& asked, const PassedBy& passedBy, float reach, const Each& each);
+
+    std::vector<std::array<uint32_t, 3>> faces_;
+    std::vector<std::array<uint32_t, 2>> sides_;
+    std::vector<char> leftOut_;
+    Groups byParticle_, byFace_, bySide_;
+    PassedBy facesPassedBy_, sidesPassedBy_;
+    std::vector<std::vector<Touch>> found_;  // by each stretch of the search
+    std::vector<Touch> touches_;
+    std::vector<std::size_t> next_;  // of each particle, then of each side, where its pairs begin in the list
+};
 
 } // namespace twintailor::sim::xpbd
