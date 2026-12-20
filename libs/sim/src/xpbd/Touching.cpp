@@ -271,7 +271,7 @@ template <class Each> void Nearby::eachPair(const Groups& asking, const Groups& 
     found_.resize(std::max(found_.size(), stretchesOf(asking.size())));
     inStretches(asking.size(), [&](std::size_t from, std::size_t to, std::size_t stretch) {
         std::vector<Touch>& found = found_[stretch];
-        for (uint32_t group = static_cast<uint32_t>(from); group < to; ++group) {
+        for (auto group = static_cast<uint32_t>(from); group < to; ++group) {
             const Eight& eight = asking.boxes[group];
             struct Asking {
                 uint32_t place = 0;
