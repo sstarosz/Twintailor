@@ -21,7 +21,8 @@ namespace twintailor::sim {
 struct Touch {
     std::array<uint32_t, 4> who{};
     bool sides = false;
-    friend bool operator==(const Touch&, const Touch&) = default;
+    std::array<uint32_t, 2> which{};  // of two sides found by touchesWithin(), their places in its list
+    friend bool operator==(const Touch& a, const Touch& b) { return a.who == b.who && a.sides == b.sides; }
 };
 
 // Where the two of a Touch are nearest: the sum of each particle's place times its share is the step from
@@ -45,7 +46,8 @@ struct InPattern {
 
 // Every pair nearer than `reach` that the mesh itself does not hold apart (the two have a particle in
 // common, or particles that are neighbours in the pattern) and that has no particle that is `leftOut`.
-std::vector<Touch> touchesWithin(std::span<const Vec3> at, std::span<const std::array<uint32_t, 3>> faces, std::span<const std::array<uint32_t, 2>> sides,
+// The list is the caller's thread's, and is good until that thread asks again.
+const std::vector<Touch>& touchesWithin(std::span<const Vec3> at, std::span<const std::array<uint32_t, 3>> faces, std::span<const std::array<uint32_t, 2>> sides,
                                  const InPattern& pattern, std::span<const char> leftOut, double reach);
 
 } // namespace twintailor::sim

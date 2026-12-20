@@ -1151,11 +1151,7 @@ void Cloth::findRoom(double touching, double reach) {
                 nearSides_.push_back(touch.sides ? 1 : 0);
                 // The triangles of two sides: where a side of one goes through a triangle of the other is looked for there.
                 if (touch.sides) {
-                    const auto facesOf = [&](uint32_t a, uint32_t b) {
-                        const std::array<uint32_t, 2> side{std::min(a, b), std::max(a, b)};
-                        return sideFaces_[static_cast<std::size_t>(std::ranges::lower_bound(sides_, side) - sides_.begin())];
-                    };
-                    const std::array<uint32_t, 2> first = facesOf(who[0], who[1]), second = facesOf(who[2], who[3]);
+                    const std::array<uint32_t, 2>&first = sideFaces_[touch.which[0]], &second = sideFaces_[touch.which[1]];
                     nearFaces_.push_back({first[0], first[1], second[0], second[1]});
                 } else {
                     nearFaces_.push_back({none, none, none, none});
