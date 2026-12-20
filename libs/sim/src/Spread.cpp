@@ -35,15 +35,21 @@ struct Job {
 std::atomic<int> keptAwake{0};
 
 // Waking a thread takes as long as a small piece of work: for this long one that has nothing to do looks again and
-// again before it sleeps, and for as long as there is a CoresAwake.
+// again before it sleeps. While there is a CoresAwake it does not sleep after that, but lets any other thread that
+// wants its core go first: without that, programs beside a running cloth wait for cores that do nothing.
 constexpr std::chrono::microseconds awake{60};
 
 // Waits without sleeping until `come`, or until it is time to sleep.
 template <class Come>
 void lookFor(const Come& come) {
     const auto until = std::chrono::steady_clock::now() + awake;
-    while (!come() && (keptAwake.load(std::memory_order_relaxed) > 0 || std::chrono::steady_clock::now() < until))
+    while (!come()) {
+        if (std::chrono::steady_clock::now() >= until) {
+            if (keptAwake.load(std::memory_order_relaxed) == 0) return;
+            std::this_thread::yield();
+        }
         for (int k = 0; k < 16 && !come(); ++k) _mm_pause();
+    }
 }
 
 // The program's workers: threads that wait for a job, work on it beside the caller, and wait again. They
