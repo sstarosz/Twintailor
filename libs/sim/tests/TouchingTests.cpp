@@ -134,5 +134,5 @@ TEST_CASE("a place that is no number stops neither the search nor what is near e
     without.leftOut[5] = without.leftOut[77] = 1;
     std::vector<Touch> found = cloth.found(0.7);
     std::erase_if(found, [](const Touch& touch) { return std::ranges::any_of(touch.who, [](uint32_t i) { return i == 5 || i == 77; }); });
-    EXPECT((!found.empty() && found == without.found(0.7)), "the rest is found as if the two were left out");
+    EXPECT((!found.empty() && sorted(found) == sorted(without.found(0.7))), "the rest is found as if the two were left out");
 }

@@ -30,5 +30,8 @@ folds worked out two or four numbers at a time, which gained about 1 % for harde
 
 ## What follows
 
+- The search finds the same pairs as before, but the hashed grid's chance collisions changed the order of a few, and
+  that order is gone. A garment that is on the edge can settle another way: of a band with a skirt sewn to it, one
+  stitch stays over 1 cm open at 4 of 16 widths, 3 of them the same as before and one new.
 - A garment of one large panel gains little: its lengths are still on one core.
 - The stitches of a garment with many seams, and the search, are the next to look at.

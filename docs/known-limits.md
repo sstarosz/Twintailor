@@ -369,7 +369,9 @@ label on GitHub.
   not say which side that is. The table marks a seam that folds; the 3D view does not, and the
   arrangement does not lay panels folded at a seam.
 - A skirt sewn to a waistband gets its weight back when its seams have closed, and some stitches are then pulled
-  open by 1 to 12 cm. They mostly close again in a second or two; at some widths one stays open.
+  open by 1 to 12 cm. They mostly close again in a second or two; at some widths one stays open: 1 to 2 cm
+  at 4 of 16 widths from 98 to 116 cm, tried with particles 2 cm apart. Which widths they are changes with the
+  order in which the solver goes through the pairs of cloth that is near.
 - Where three or more panel corners are sewn into one point (a band's side
   seam meeting a skirt), the stitches there pull against each other and that
   corner stays up to about 0.8 cm open. Pulling such a corner shut at once
