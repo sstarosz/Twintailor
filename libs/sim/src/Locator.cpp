@@ -1,0 +1,66 @@
+#include "Locator.h"
+
+#include <algorithm>
+#include <cmath>
+#include <cstddef>
+
+#include "twintailor/core/Math.h"
+
+namespace twintailor::sim {
+
+Locator::Locator(const PanelMesh& mesh) : mesh_(mesh) {
+    if (mesh.points.empty() || mesh.triangles.empty()) return;
+    box_ = *bounds(mesh.points);
+    // About two triangles to a cell.
+    const Vec2 size = box_.max - box_.min;
+    const double area = std::max(size.x * size.y, 1e-9);
+    cell_ = std::max(std::sqrt(area / static_cast<double>(mesh.triangles.size())) * 1.5, 1e-6);
+    columns_ = std::clamp(static_cast<int>(size.x / cell_) + 1, 1, 2000);
+    rows_ = std::clamp(static_cast<int>(size.y / cell_) + 1, 1, 2000);
+    cells_.resize(static_cast<std::size_t>(columns_) * rows_);
+    for (std::size_t t = 0; t < mesh.triangles.size(); ++t) {
+        const auto& corners = mesh.triangles[t];
+        Bounds around{mesh.points[corners[0]], mesh.points[corners[0]]};
+        for (const uint32_t c : corners) around.include(mesh.points[c]);
+        for (int row = rowOf(around.min.y); row <= rowOf(around.max.y); ++row)
+            for (int column = columnOf(around.min.x); column <= columnOf(around.max.x); ++column)
+                cells_[static_cast<std::size_t>(row) * columns_ + column].push_back(static_cast<uint32_t>(t));
+    }
+}
+
+Locator::Found Locator::find(Vec2 spot) const {
+    if (cells_.empty()) return {};
+    if (spot.x >= box_.min.x && spot.x <= box_.max.x && spot.y >= box_.min.y && spot.y <= box_.max.y)
+        for (const uint32_t t : cells_[static_cast<std::size_t>(rowOf(spot.y)) * columns_ + columnOf(spot.x)]) {
+            const std::array<double, 3> weight = weights(t, spot);
+            if (weight[0] >= -1e-9 && weight[1] >= -1e-9 && weight[2] >= -1e-9) return {mesh_.triangles[t], weight, true};
+        }
+    // Off the mesh (or in a hole): the triangle that comes nearest.
+    double nearest = 1e300;
+    uint32_t closest = 0;
+    for (std::size_t t = 0; t < mesh_.triangles.size(); ++t) {
+        const auto& c = mesh_.triangles[t];
+        const double away = std::min({distanceToSegment(spot, mesh_.points[c[0]], mesh_.points[c[1]]), distanceToSegment(spot, mesh_.points[c[1]], mesh_.points[c[2]]),
+                                      distanceToSegment(spot, mesh_.points[c[2]], mesh_.points[c[0]])});
+        if (away < nearest) {
+            nearest = away;
+            closest = static_cast<uint32_t>(t);
+        }
+    }
+    return {mesh_.triangles[closest], weights(closest, spot)};
+}
+
+int Locator::columnOf(double x) const { return std::clamp(static_cast<int>((x - box_.min.x) / cell_), 0, columns_ - 1); }
+
+int Locator::rowOf(double y) const { return std::clamp(static_cast<int>((y - box_.min.y) / cell_), 0, rows_ - 1); }
+
+std::array<double, 3> Locator::weights(uint32_t triangle, Vec2 spot) const {
+    const auto& c = mesh_.triangles[triangle];
+    const Vec2 a = mesh_.points[c[0]], b = mesh_.points[c[1]], d = mesh_.points[c[2]];
+    const double whole = cross(b - a, d - a);
+    if (std::abs(whole) < 1e-14) return {1.0, 0.0, 0.0};
+    const double second = cross(spot - a, d - a) / whole, third = cross(b - a, spot - a) / whole;
+    return {1.0 - second - third, second, third};
+}
+
+} // namespace twintailor::sim

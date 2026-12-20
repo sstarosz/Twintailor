@@ -5,10 +5,12 @@ twintailor_unit_tests(sim SOURCES
     ClothTests.cpp
     ExportTests.cpp
     LayoutTests.cpp
+    LocatorTests.cpp
     MeasureTests.cpp
     MeshTests.cpp
     NormalsTests.cpp
     ObjReadTests.cpp
     SpreadTests.cpp
-    TouchingTests.cpp
+    StepTests.cpp
+    xpbd/TouchingTests.cpp
 )

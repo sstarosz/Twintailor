@@ -8,9 +8,9 @@
 
 #include <immintrin.h>
 
-#include "Spread.h"
+#include "../Spread.h"
 
-namespace twintailor::sim {
+namespace twintailor::sim::xpbd {
 
 namespace {
 
@@ -310,4 +310,4 @@ const std::vector<Touch>& touchesWithin(std::span<const Vec3> at, std::span<cons
     return touches;
 }
 
-} // namespace twintailor::sim
+} // namespace twintailor::sim::xpbd

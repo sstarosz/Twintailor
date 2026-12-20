@@ -14,7 +14,7 @@ said that the new one was better. The two shared one step, and every part of it 
 - A solver that is added later does not share its step with another one. Each has a place of its own, with its own
   code and its own memory, and none knows of another. What they share is what goes in and comes out: what holds the
   garment together, the body, and where the cloth is.
-- The present solver is moved into such a place next, in a change of its own.
+- The present solver has such a place: [the cloth and its solver](../architecture.md#the-cloth-and-its-solver).
 
 ## Why
 

@@ -117,6 +117,23 @@ they are in `tests/integration/`.
 - The small headers of plain values (`Ids.h`, `Math.h`, `Units.h`, `Tools.h`,
   `Threading.h`, `ChangeRules.h`) are included: every caller needs them.
 
+### The cloth and its solver
+
+`sim::Cloth` is one garment's cloth through its life: it is carried over when the
+pattern changes, brought back by undo, and keeps the drape of a panel that has no
+mesh for a while. How a step is worked out is a solver's, and each solver has a
+folder of its own in `libs/sim/src/`, with its own code and memory
+([decision 0112](decisions/0112-each-solver-has-a-place-of-its-own.md)). The one
+there is now is `xpbd::Solver`.
+
+- A solver is given the `ClothMesh`, a `Drape` (where each panel starts, how fast,
+  and whether it is draped already), the `Behaviour` and, at each step, the
+  `Body`. It gives back where the cloth is and what `Step.h` names: the times of a
+  step and what can be watched.
+- A solver never includes another solver's files, nor `Cloth.h`. What it may use
+  of `libs/sim/src/` is what knows no solver: `Drape`, `Locator`, `Spread`.
+- Only `Cloth.cpp` names a solver.
+
 ## How data flows
 
     Document ──evaluate──▶ Result (2D outlines, problems)

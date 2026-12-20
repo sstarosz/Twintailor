@@ -15,7 +15,7 @@
 
 #include "twintailor/core/Math.h"
 
-namespace twintailor::sim {
+namespace twintailor::sim::xpbd {
 
 // A particle and a triangle (who[0], and who[1..3]), or two sides (who[0..1] and who[2..3]).
 struct Touch {
@@ -50,4 +50,4 @@ struct InPattern {
 const std::vector<Touch>& touchesWithin(std::span<const Vec3> at, std::span<const std::array<uint32_t, 3>> faces, std::span<const std::array<uint32_t, 2>> sides,
                                  const InPattern& pattern, std::span<const char> leftOut, double reach);
 
-} // namespace twintailor::sim
+} // namespace twintailor::sim::xpbd
