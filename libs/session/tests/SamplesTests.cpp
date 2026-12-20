@@ -84,7 +84,7 @@ static OpRef<Op> layer(const Document& doc, PanelId panel, std::size_t at)
     return OpRef<Op>(layers[at]);
 }
 
-TEST_CASE("the waistband and skirt sample shares the waist: a wider waist widens both panels, and the skirt keeps its length")
+TEST_CASE("the waistband and skirt sample shares the waist: a wider waist widens both panels, the skirt gathered into the band, and the skirt keeps its length")
 {
     Document doc = session::samples()[0].build();
     const std::vector<PanelId> panels = doc.panels();
@@ -96,41 +96,46 @@ TEST_CASE("the waistband and skirt sample shares the waist: a wider waist widens
     REQUIRE(shapes.ok());
     EXPECT_NEAR(shapes[waistband].length(band.top()), 70.0, "the waistband is as long as the waist");
     EXPECT_NEAR(shapes[waistband].length(band.left()), 4.0, "and 4 cm high");
-    EXPECT_NEAR(shapes[skirt].length(skirtRect.top()), 70.0, "the skirt, a copy of the band, is as wide as the waist");
+    EXPECT_NEAR(shapes[skirt].length(skirtRect.top()), 70.0 * 1.6, "the skirt, a copy of the band, is as wide as the waist and its gathers");
     EXPECT_NEAR(shapes[skirt].length(skirtRect.left()), 60.0, "and as long as skirt_length");
+    EXPECT((doc.seams().size() == 3), "the band and the skirt are each sewn shut, and the skirt to the band");
+    for (const SeamId seam : doc.seams()) EXPECT((shapes[seam].sewn()), "every seam is sewn");
 
     setParameter(doc, "waist", 80_cm);
     shapes = evaluate(doc);
     REQUIRE(shapes.ok());
     EXPECT_NEAR(shapes[waistband].length(band.top()), 80.0, "with an 80 cm waist the waistband is 80 cm");
-    EXPECT_NEAR(shapes[skirt].length(skirtRect.top()), 80.0, "and so is the skirt's top, since the copy still refers to the waist");
+    EXPECT_NEAR(shapes[skirt].length(skirtRect.top()), 80.0 * 1.6, "and the skirt's top widens with it, since the copy still refers to the waist");
     EXPECT_NEAR(shapes[skirt].length(skirtRect.left()), 60.0, "the skirt stays 60 cm long");
 }
 
-TEST_CASE("the circle skirt sample fits its waistband at every fullness: the radius changes, the waist edge stays as long as the band")
+TEST_CASE("the circle skirt sample fits its waistband at every fullness: the radius changes, the two halves' waist edges stay as long as the band")
 {
     Document doc = session::samples()[1].build();
     const std::vector<PanelId> panels = doc.panels();
-    REQUIRE(panels.size() == 2);
-    const PanelId waistband = panels[0], skirt = panels[1];
+    REQUIRE(panels.size() == 3);
+    const PanelId waistband = panels[0];
     const OpRef<Rect> band = layer<Rect>(doc, waistband, 0);
-    const OpRef<RingSector> ring = layer<RingSector>(doc, skirt, 0);
+    const auto ring = [&](PanelId half) { return layer<RingSector>(doc, half, 0); };
 
     for (const double fullness : {1.0, 0.75, 0.5, 0.25}) {
         setParameter(doc, "fullness", fullness);
         const Result shapes = evaluate(doc);
         INFO("fullness " << fullness);
         REQUIRE(shapes.ok());
-        EXPECT_NEAR(shapes[skirt].length(ring.inner()), shapes[waistband].length(band.top()), "the skirt's waist edge is as long as the waistband");
-        EXPECT_NEAR(shapes[skirt].length(ring.startSide()), 60.0, "its side is as long as skirt_length");
-        EXPECT_NEAR(shapes[skirt].edge(ring.inner()).arc->radius, 70.0 / (2 * std::numbers::pi * fullness), "its inner radius is worked out from the waist and the fullness");
+        for (const PanelId half : {panels[1], panels[2]}) {
+            EXPECT_NEAR(shapes[half].length(ring(half).inner()), shapes[waistband].length(band.top()) / 2, "each half's waist edge is half the waistband");
+            EXPECT_NEAR(shapes[half].length(ring(half).startSide()), 60.0, "its side is as long as skirt_length");
+            EXPECT_NEAR(shapes[half].edge(ring(half).inner()).arc->radius, 70.0 / (2 * std::numbers::pi * fullness), "its inner radius is worked out from the waist and the fullness");
+        }
+        for (const SeamId seam : doc.seams()) EXPECT((shapes[seam].sewn()), "every seam is sewn");
     }
 
     setParameter(doc, "waist", 80_cm);
     const Result shapes = evaluate(doc);
     REQUIRE(shapes.ok());
     EXPECT_NEAR(shapes[waistband].length(band.top()), 80.0, "with an 80 cm waist the waistband is 80 cm");
-    EXPECT_NEAR(shapes[skirt].length(ring.inner()), 80.0, "and the skirt still fits it");
+    EXPECT_NEAR(shapes[panels[2]].length(ring(panels[2]).inner()), 40.0, "and the skirt still fits it");
 }
 
 TEST_CASE("the asymmetric hem sample is a cut that can be changed: too steep it runs out through the waist, at 25 degrees it slants the hem, and it follows the waist")
