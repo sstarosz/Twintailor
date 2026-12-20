@@ -1,7 +1,7 @@
 # 0111. The cloth's panels are worked on side by side
 
 **Date:** 20 December 2026, with the owner
-**Issues/PRs:** #498
+**Issues/PRs:** #497
 
 ## Context
 
