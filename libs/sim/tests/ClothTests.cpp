@@ -2074,6 +2074,24 @@ TEST_CASE("a step says how long each of its parts took, and how much it looked a
     EXPECT((std::ranges::adjacent_find(names) == names.end() && !std::ranges::contains(names, std::string_view())), "every part has a name of its own");
 }
 
+TEST_CASE("a copy of a cloth goes on by itself, from where the cloth was")
+{
+    Document doc;
+    const PanelId panel = doc.add(Panel{.name = "sheet"});
+    doc.add(panel, Rect{.width = 20_cm, .height = 20_cm});
+    doc.arrange(panel, Arrangement{.placed = true, .at = {0, 60, 0}});
+    const ClothMesh mesh = meshOf(doc, evaluate(doc), {.particleDistance = 2_cm});
+    const Body nothing;
+    Cloth cloth(mesh, arranged(doc, mesh));
+    for (int i = 0; i < 5; ++i) cloth.step(nothing);
+    const Placement then = cloth.positions();
+    Cloth copy = cloth;
+    cloth.step(nothing);
+    EXPECT(copy.positions() == then, "a step of the cloth leaves the copy where it was");
+    copy.step(nothing);
+    EXPECT(copy.positions() == cloth.positions(), "and a step of the copy takes it to the same place");
+}
+
 TEST_CASE("a step watched for something tells it of each particle, panel by panel; unwatched it tells nothing")
 {
     // Two sheets lying flat, one 4 mm over the other, fall onto the floor: cloth is near cloth and pushed off it.

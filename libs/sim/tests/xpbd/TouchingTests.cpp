@@ -13,11 +13,12 @@
 
 #include <catch2/catch_test_macros.hpp>
 
-#include "../src/Touching.h"
+#include "../../src/xpbd/Touching.h"
 #include "Expect.h"
 
 using namespace twintailor;
 using namespace twintailor::sim;
+using namespace twintailor::sim::xpbd;
 
 namespace {
 

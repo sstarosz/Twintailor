@@ -8,12 +8,15 @@ twintailor_library(sim
         src/Cloth.cpp
         src/Export.cpp
         src/Layout.cpp
+        src/Locator.cpp
         src/Measure.cpp
         src/Mesh.cpp
         src/Normals.cpp
         src/ObjRead.cpp
         src/Spread.cpp
-        src/Touching.cpp
+        src/Step.cpp
+        src/xpbd/Solver.cpp
+        src/xpbd/Touching.cpp
     DEPENDS twintailor::core
     PRIVATE_DEPENDS CDT::CDT Threads::Threads
 )
