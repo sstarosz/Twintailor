@@ -35,7 +35,8 @@ before: trousers 23.0 to 9.3 ms, T-shirt and trousers 46.9 to 18.2 ms, pleated s
 ## What follows
 
 - The search finds the same pairs as before, but the hashed grid's chance collisions changed the order of a few, and
-  that order is gone. A garment that is on the edge can settle another way: of a band with a skirt sewn to it, one
-  stitch stays over 1 cm open at 4 of 16 widths, 3 of them the same as before and one new.
+  that order is gone. A garment on the edge can settle another way. One test was: it sewed a skirt to a band the wrong
+  way round, so that the seam could close only through the body, and whether it did was chance. Sewn the right way it
+  closes at all of 16 widths, with either order.
 - A garment of one large panel gains little: its lengths are still on one core.
 - The stitches of a garment with many seams, and the search, are the next to look at.

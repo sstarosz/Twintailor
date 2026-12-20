@@ -368,11 +368,6 @@ label on GitHub.
   fronts face opposite ways, folds towards the front of its first side; the table and the seam's card do
   not say which side that is. The table marks a seam that folds; the 3D view does not, and the
   arrangement does not lay panels folded at a seam.
-- A skirt sewn to a waistband gets its weight back when its seams have closed, and some stitches are then pulled
-  open by 1 to 12 cm. They mostly close again in a second or two; at some widths one stays open: 1 to 2 cm
-  at 4 of 16 widths from 98 to 116 cm, tried with particles 2 cm apart. Which widths they are changes with the
-  order in which the solver goes through the pairs of cloth that is near. The two sides of a stitch may each move as
-  far as the cloth near it lets it, and where one may move further the stitch is pulled open.
 - Where three or more panel corners are sewn into one point (a band's side
   seam meeting a skirt), the stitches there pull against each other and that
   corner stays up to about 0.8 cm open. Pulling such a corner shut at once
@@ -575,14 +570,12 @@ label on GitHub.
   stops cloth only where the triangles happen to be small: two panels sewn to
   each other go through each other beside the seam, and the T-shirt's back
   crumples. Layers rest about 1 cm apart whatever the fabric's thickness.
-- A seam drawn shut through the body (a band arranged above a skirt it is sewn
-  to, the skirt wider than the waist) leaves its cloth inside the body while
-  it is sewn. It is pushed out when the sewing is over: it jumps up to 15 cm
-  and the seam stays open for about two seconds.
-- Of a step by Triangles, the search for cloth near cloth, the measuring of
-  how near each pair is and the search for cloth that goes through cloth are
-  spread over the processor's cores; the rest of a step runs on one. By
-  Particles a step runs on one core.
+- A seam that can close only through the body is drawn through it: a skirt sewn to a band the wrong way round, the
+  band's left to the skirt's right, with the body between. Its cloth stays in the body while it is sewn, jumps out up
+  to 15 cm when the sewing is over, and stitches can stay open. Nothing says that the seam is the wrong way round but
+  its marks on the table.
+- What joins panels (stitches, the folds of seams, layers, cloth off cloth) is worked out on one of the processor's
+  cores; the rest of a step by Triangles is spread over them. By Particles the search for cloth near cloth is not.
 - Finer cloth is slower than its count of particles says: so that it stretches as little as cloth at 2 cm,
   a step takes more sub-steps, twice as many at 1 cm and four times at 0.5 cm, and the finest panel sets
   them for the whole cloth. The T-shirt and trousers sample takes about 32 ms a step at 2 cm, 240 ms at
