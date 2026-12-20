@@ -1033,6 +1033,12 @@ void inStretches(std::size_t count, const Work& work) {
 }
 // As many lists as inStretches() has stretches for so many things.
 std::size_t stretchesOf(std::size_t count) { return std::min<std::size_t>(2 * threadsToUse(), count / 2048 + 1); }
+// The lists emptied, with their memory kept, and enough of them for so many things.
+template <class T>
+void emptied(std::vector<std::vector<T>>& lists, std::size_t count) {
+    for (std::vector<T>& list : lists) list.clear();
+    if (lists.size() < stretchesOf(count)) lists.resize(stretchesOf(count));
+}
 
 } // namespace
 
@@ -1156,10 +1162,7 @@ void SelfContact::moveOut(Particles& cloth, bool sewing) {
     tangled_.assign(cloth.at.size(), 0);
     const std::span<const Touch> near = pairs();
     if (near.empty()) return;
-    struct Through {
-        uint32_t a, b, face;  // the side a-b goes through the triangle
-    };
-    std::vector<std::vector<Through>> throughIn(stretchesOf(near.size()));  // what each stretch of the pairs finds
+    emptied(throughIn_, near.size());
     const auto facesOf = [&](uint32_t a, uint32_t b) -> const std::array<uint32_t, 2>& {
         const std::array<uint32_t, 2> side{std::min(a, b), std::max(a, b)};
         return sideFaces_[static_cast<std::size_t>(std::ranges::lower_bound(sides_, side) - sides_.begin())];
@@ -1177,7 +1180,7 @@ void SelfContact::moveOut(Particles& cloth, bool sewing) {
         return point;
     };
     inStretches(near.size(), [&](std::size_t from, std::size_t to, std::size_t stretch) {
-        std::vector<Through>& found = throughIn[stretch];
+        std::vector<Through>& found = throughIn_[stretch];
         for (std::size_t n = from; n < to; ++n) {
             if (!near[n].sides) continue;
             // Where a side of one goes through a triangle of the other is looked for at the triangles they are sides of.
@@ -1188,22 +1191,22 @@ void SelfContact::moveOut(Particles& cloth, bool sewing) {
                 if (face != none && goesThrough(who[2], who[3], face)) found.push_back({who[2], who[3], face});
         }
     });
-    std::vector<Through> through;
-    for (const std::vector<Through>& found : throughIn) through.insert(through.end(), found.begin(), found.end());
-    if (through.empty()) {
+    through_.clear();
+    for (const std::vector<Through>& found : throughIn_) through_.insert(through_.end(), found.begin(), found.end());
+    if (through_.empty()) {
         eagerness_ = 1.0;
         return;
     }
     const auto key = [](const Through& one) { return std::array<uint32_t, 3>{one.a, one.b, one.face}; };
-    std::ranges::sort(through, {}, key);
-    through.erase(std::ranges::unique(through, {}, key).begin(), through.end());
+    std::ranges::sort(through_, {}, key);
+    through_.erase(std::ranges::unique(through_, {}, key).begin(), through_.end());
     // Cloth that does not come out (a seam holds it through other cloth, pulled tight) is moved less and
     // less, and left alone in the end: moved against what holds it, it would never rest. While seams are
     // drawn shut, after a hand lets go and once nothing is tangled, it is moved at full strength again.
     if (sewing) eagerness_ = 1.0;
     else eagerness_ *= lessEager;
-    std::vector<Vec3> out(cloth.at.size());
-    for (const Through& one : through) {
+    wayOut_.assign(cloth.at.size(), {});
+    for (const Through& one : through_) {
         const std::array<uint32_t, 3>& t = faces_[one.face];
         // What a hand leads through other cloth is not moved back out while it is held.
         if (!cloth.led.empty() && (cloth.led[one.a] || cloth.led[one.b] || cloth.led[t[0]] || cloth.led[t[1]] || cloth.led[t[2]])) continue;
@@ -1230,15 +1233,15 @@ void SelfContact::moveOut(Particles& cloth, bool sewing) {
         const double much = length(shorter);
         if (much < 1e-9) continue;
         shorter = shorter * (1.0 / much);
-        out[one.a] = out[one.a] + shorter;
-        out[one.b] = out[one.b] + shorter;
-        for (const uint32_t corner : t) out[corner] = out[corner] - shorter;
+        wayOut_[one.a] = wayOut_[one.a] + shorter;
+        wayOut_[one.b] = wayOut_[one.b] + shorter;
+        for (const uint32_t corner : t) wayOut_[corner] = wayOut_[corner] - shorter;
     }
     const double most = outAtATime * typicalSide_ * eagerness_;
     for (std::size_t i = 0; i < cloth.at.size(); ++i) {
         if (cloth.lightness[i] == 0.0) continue;
-        const double asked = length(out[i]);
-        if (asked > 1e-9) cloth.at[i] = cloth.at[i] + out[i] * (most / std::max(asked, 1.0));
+        const double asked = length(wayOut_[i]);
+        if (asked > 1e-9) cloth.at[i] = cloth.at[i] + wayOut_[i] * (most / std::max(asked, 1.0));
     }
 }
 
@@ -1378,10 +1381,10 @@ void Solver::keepLayersInOrder(bool lookAtAll) {
     if (layered_.empty() && layeredSides_.empty()) return;
     // Which stitches say an order just now: those that are shut, and not on a fold, where the cloth has no one
     // way (findFront) and no side to stay on.
-    std::vector<char> says(threads_.size(), 0);
+    says_.assign(threads_.size(), 0);
     for (std::size_t n = 0; n < threads_.size(); ++n) {
         const Thread& thread = threads_[n];
-        if (thread.under != 0.0 && thread.holds && gapOf(thread) <= joinedWithin && length(thread.front) >= 0.9) says[n] = 1;
+        if (thread.under != 0.0 && thread.holds && gapOf(thread) <= joinedWithin && length(thread.front) >= 0.9) says_[n] = 1;
     }
     constexpr double partBack = 0.75;  // of the way back into order at a time: all of it at once, the cloth does not rest
     const auto moved = [&](uint32_t particle, Vec3 by) { cloth_.at[particle] = cloth_.at[particle] + by; };
@@ -1390,7 +1393,7 @@ void Solver::keepLayersInOrder(bool lookAtAll) {
     constexpr double nearly = 0.3;  // cm, and of a side: this near to lying over each other out of order, a pair is looked at every time
     // Whether the two sides lie over each other, or nearly; out of order, they are moved apart if `moves` says so.
     const auto sides = [&](const LayeredSides& one, bool moves) {
-        if (!says[one.thread]) return false;
+        if (!says_[one.thread]) return false;
         const Thread& thread = threads_[one.thread];
         // Towards the front of the cloth at the stitch for a layer held under it, towards its back for one held over.
         const Vec3 up = thread.front * ((thread.under > 0.0 ? 1.0 : -1.0) / length(thread.front));
@@ -1420,7 +1423,7 @@ void Solver::keepLayersInOrder(bool lookAtAll) {
     };
     // The same of a particle and a triangle.
     const auto particle = [&](const Layered& one, bool moves) {
-        if (!says[one.thread]) return false;
+        if (!says_[one.thread]) return false;
         const Thread& thread = threads_[one.thread];
         const Vec3 p0 = cloth_.at[one.face[0]], p1 = cloth_.at[one.face[1]], p2 = cloth_.at[one.face[2]];
         const Vec3 front = cross(p1 - p0, p2 - p0);
@@ -1455,14 +1458,14 @@ void Solver::keepLayersInOrder(bool lookAtAll) {
     if (lookAtAll) {
         // A garment has tens of thousands of pairs and a few hundred that are near: those are found on all the cores,
         // where nothing is moved, and only they are then moved, one after another.
-        const auto near = [](const auto& pairs, const auto& look, std::vector<uint32_t>& now) {
-            std::vector<std::vector<uint32_t>> found(stretchesOf(pairs.size()));
+        const auto near = [this](const auto& pairs, const auto& look, std::vector<uint32_t>& now) {
+            emptied(nearIn_, pairs.size());
             inStretches(pairs.size(), [&](std::size_t from, std::size_t to, std::size_t stretch) {
                 for (std::size_t n = from; n < to; ++n)
-                    if (look(pairs[n], false)) found[stretch].push_back(static_cast<uint32_t>(n));
+                    if (look(pairs[n], false)) nearIn_[stretch].push_back(static_cast<uint32_t>(n));
             });
             now.clear();
-            for (const std::vector<uint32_t>& some : found) now.insert(now.end(), some.begin(), some.end());
+            for (const std::vector<uint32_t>& some : nearIn_) now.insert(now.end(), some.begin(), some.end());
             std::erase_if(now, [&](uint32_t n) { return !look(pairs[n], true); });
         };
         near(layeredSides_, sides, layeredSidesNow_);

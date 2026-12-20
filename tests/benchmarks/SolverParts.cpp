@@ -6,10 +6,13 @@
 //   twintailor_solver_parts out/parts 11 --only stitches
 //   twintailor_solver_parts out/parts --keep             from now on compare with this run
 //
+// "memory" is how often a part asks for memory in a step, after it has run once.
+//
 // The parts are the functions Solver::step calls. Run one after another they must be a step to the last bit: the
 // program looks at that too, and fails if they are not.
 
 #include <algorithm>
+#include <atomic>
 #include <chrono>
 #include <cstdint>
 #include <cstdio>
@@ -19,6 +22,7 @@
 #include <fstream>
 #include <functional>
 #include <memory>
+#include <new>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -30,6 +34,16 @@
 #include "twintailor/sim/Layout.h"
 #include "twintailor/sim/Mesh.h"
 #include "xpbd/Solver.h"
+
+// How often memory is asked for, by any thread: a step should not.
+static std::atomic<long> asked = 0;
+void* operator new(std::size_t size) {
+    ++asked;
+    if (void* at = std::malloc(size == 0 ? 1 : size)) return at;
+    throw std::bad_alloc();
+}
+void operator delete(void* at) noexcept { std::free(at); }
+void operator delete(void* at, std::size_t) noexcept { std::free(at); }
 
 namespace twintailor::sim::xpbd {
 
@@ -107,19 +121,30 @@ struct SolverParts {
         double once = 0.0;   // ms
         int times = 0;       // a step
         int sub = 0;         // the sub-step it was timed in
+        long asks = 0;       // for memory, once it has run before
         std::vector<double> result;
     };
 
-    static double best(const Solver& moment, const Now& now, const Work& work, int runs) {
+    static void time(Measured& here, const Solver& moment, const Now& now, const Work& work, int runs) {
         Solver scratch = moment;
         double least = 1e300;
         for (int run = 0; run < runs; ++run) {
             scratch = moment;
+            const long before = asked;
             const auto from = std::chrono::steady_clock::now();
             work(scratch, now);
             least = std::min(least, std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - from).count());
+            here.asks = asked - before;
         }
-        return least;
+        here.once = least;
+    }
+
+    // How often a whole step asks for memory, once the cloth runs.
+    static long asksOf(Solver solver, const Body& body) {
+        for (int step = 0; step < 5; ++step) solver.step(body, Watched::Nothing);
+        const long before = asked;
+        solver.step(body, Watched::Nothing);
+        return asked - before;
     }
 
     // Goes through a step part by part, and times each where it comes halfway through the sub-steps, or the first time
@@ -141,7 +166,7 @@ struct SolverParts {
                 const bool timed = (here.times == 1 || sub == halfway || (sub > halfway && here.sub < halfway)) && (only.empty() || part.name.contains(only));
                 if (timed) {
                     here.sub = sub;
-                    here.once = best(solver, now, part.work, runs);
+                    time(here, solver, now, part.work, runs);
                 }
                 part.work(solver, now);
                 if (timed) here.result = resultOf(solver, part.changes);
@@ -203,11 +228,13 @@ std::vector<Measured> load(const std::filesystem::path& path) {
 }
 
 void print(const std::vector<Measured>& parts, const std::vector<Measured>& before) {
-    std::printf("  %-24s %9s %6s %10s %10s %7s  %s\n", "part", "once, us", "times", "ms a step", "before", "", "what it did");
+    std::printf("  %-24s %9s %6s %7s %10s %10s %7s  %s\n", "part", "once, us", "times", "memory", "ms a step", "before", "", "what it did");
     double all = 0.0, allBefore = 0.0;
+    long asks = 0;
     for (const Measured& part : parts) {
         const double now = part.once * part.times;
         all += now;
+        asks += part.asks * part.times;
         const auto old = std::ranges::find(before, part.name, &Measured::name);
         std::string against;
         if (old != before.end()) {
@@ -219,9 +246,9 @@ void print(const std::vector<Measured>& parts, const std::vector<Measured>& befo
             against = std::format("{:10.2f} {:6.0f}%  {}", then, then > 0.0 ? 100.0 * now / then : 100.0,
                                   part.result.empty() ? "" : old->result.size() != part.result.size() ? "another cloth" : furthest == 0.0 ? "the same" : std::format("differs by up to {:.2g}", furthest));
         }
-        std::printf("  %-24s %9.1f %6d %10.2f %s\n", part.name.c_str(), part.once * 1000.0, part.times, now, against.c_str());
+        std::printf("  %-24s %9.1f %6d %7ld %10.2f %s\n", part.name.c_str(), part.once * 1000.0, part.times, part.asks * part.times, now, against.c_str());
     }
-    std::printf("  %-24s %9s %6s %10.2f %s\n\n", "together", "", "", all, before.empty() ? "" : std::format("{:10.2f} {:6.0f}%", allBefore, 100.0 * all / allBefore).c_str());
+    std::printf("  %-24s %9s %6s %7ld %10.2f %s\n\n", "together", "", "", asks, all, before.empty() ? "" : std::format("{:10.2f} {:6.0f}%", allBefore, 100.0 * all / allBefore).c_str());
 }
 
 } // namespace
@@ -271,7 +298,7 @@ int main(int argc, char** argv) {
             const std::optional<std::vector<Measured>> parts = SolverParts::measure(solver, project::avatar(), only, runs);
             if (!parts) return std::fprintf(stderr, "The parts are not what Solver::step does: bring SolverParts::all up to date.\n"), 1;
             const std::vector<Measured> before = load(folder / (name + ".parts"));
-            std::printf("%s, %s after %.1f s, %zu particles\n", std::string(session::samples()[static_cast<std::size_t>(sample - 1)].name).c_str(), moment.name, moment.steps / 60.0, solver.lastStep().particles);
+            std::printf("%s, %s after %.1f s, %zu particles; a step asks for memory %ld times\n", std::string(session::samples()[static_cast<std::size_t>(sample - 1)].name).c_str(), moment.name, moment.steps / 60.0, solver.lastStep().particles, SolverParts::asksOf(solver, project::avatar()));
             print(*parts, before);
             if (only.empty() && (keep || before.empty())) save(folder / (name + ".parts"), *parts);
         }

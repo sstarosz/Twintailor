@@ -125,6 +125,13 @@ private:
     std::vector<Vec3> untangledAt_;               // where the particles were when untangle() last looked
     std::vector<char> tangled_;                   // of each particle: whether cloth it is part of goes through other cloth just now
     double eagerness_ = 1.0;                      // how much of its way out tangled cloth is moved: less while it does not come out
+    // moveOut()'s, kept so that it makes no new ones each time:
+    struct Through {
+        uint32_t a, b, face;  // the side a-b goes through the triangle
+    };
+    std::vector<std::vector<Through>> throughIn_;  // what each stretch of the pairs finds
+    std::vector<Through> through_;                // all of it
+    std::vector<Vec3> wayOut_;                    // of each particle
     std::vector<uint32_t> maybe_;                 // measureRoom()'s, kept so that it makes no new ones each time: the pairs measured again,
     std::vector<Nearest> measured_;               // and what that gave
     // The pairs that could touch before room is found again, where each is nearest and how near it may come.
@@ -321,6 +328,8 @@ private:
     void keepFromTurning();
     std::vector<Layered> layered_;
     std::vector<LayeredSides> layeredSides_;
+    std::vector<char> says_;                       // of each thread: whether it says an order just now
+    std::vector<std::vector<uint32_t>> nearIn_;    // what each stretch of the pairs finds
     std::vector<uint32_t> layeredNow_, layeredSidesNow_;  // those of the two that lie over each other, or nearly, this step
     std::vector<std::array<uint32_t, 3>> throughFaces_;  // the triangles at the first particle of each stitch through layers
     void checkTheSeams();
