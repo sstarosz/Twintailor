@@ -1,14 +1,15 @@
 #include "Touching.h"
 
 #include <algorithm>
+#include <bit>
 #include <cmath>
 #include <limits>
 #include <numeric>
 #include <utility>
 
-#include <immintrin.h>
+#include <emmintrin.h>
 
-#include "../Spread.h"
+#include "Spread.h"
 
 namespace twintailor::sim::xpbd {
 
@@ -69,126 +70,18 @@ struct Box {
 constexpr Vec3 lowest(Vec3 a, Vec3 b) { return {std::min(a.x, b.x), std::min(a.y, b.y), std::min(a.z, b.z)}; }
 constexpr Vec3 highest(Vec3 a, Vec3 b) { return {std::max(a.x, b.x), std::max(a.y, b.y), std::max(a.z, b.z)}; }
 
-// What lies in each cell of a grid over all the things. A thing no larger than a cell lies in the cell of its lowest
-// corner only, and a search looks one cell further that way; a larger one lies in every cell it reaches into, and
-// a search meets it more than once. The cells of a row lie one after another in memory, and
-// each thing in them beside its box in half precision, a little larger: a search reads a few rows from one end to the
-// other, and looks further only at those that can be near.
-class Cells {
-public:
-    void fill(double cell, std::span<const Box> boxes, std::span<const char> skipped) {
-        Box all{{1e300, 1e300, 1e300}, {-1e300, -1e300, -1e300}};
-        std::size_t things = 0;
-        for (std::size_t i = 0; i < boxes.size(); ++i)
-            if (!skipped[i] && isSomewhere(boxes[i])) {
-                all = {lowest(all.low, boxes[i].low), highest(all.high, boxes[i].high)};
-                ++things;
-            }
-        first_.assign(1, 0);
-        across_ = {0, 0, 0};
-        if (things == 0) return;
-        inOrder_ = 1.0 / cell;
-        // The grid is gone through as a whole each time it is filled: it has about a cell for each
-        // thing, however far apart the cloth lies.
-        const Vec3 size = all.high - all.low;
-        const double most = static_cast<double>(things) + 64.0;
-        while ((size.x / cell + 1.0) * (size.y / cell + 1.0) * (size.z / cell + 1.0) > most) cell *= 1.1;
-        perCm_ = 1.0 / cell;
-        start_ = all.low;
-        for (std::size_t k = 0; k < 3; ++k) across_[k] = static_cast<std::int64_t>(along(size, k) * perCm_) + 1;
-        lying_.clear();
-        for (std::size_t i = 0; i < boxes.size(); ++i) {
-            if (skipped[i] || !isSomewhere(boxes[i])) continue;
-            const Vec3 extent = boxes[i].high - boxes[i].low;
-            const bool small = std::max({extent.x, extent.y, extent.z}) * perCm_ <= 1.0;
-            eachRow(boxes[i].low, small ? boxes[i].low : boxes[i].high, 0, [&](std::size_t from, std::size_t to) {
-                for (std::size_t c = from; c < to; ++c) lying_.push_back({static_cast<uint32_t>(c), static_cast<uint32_t>(i)});
-            });
-        }
-        first_.assign(static_cast<std::size_t>(across_[0] * across_[1] * across_[2]) + 1, 0);
-        for (const Lying& one : lying_) ++first_[one.cell + 1];
-        std::partial_sum(first_.begin(), first_.end(), first_.begin());
-        things_.resize(lying_.size());
-        next_.assign(first_.begin(), first_.end() - 1);
-        for (const Lying& one : lying_) things_[next_[one.cell]++] = {under(boxes[one.what].low), one.what, over(boxes[one.what].high), 0};
-    }
-    // Everything in the cells that a box reaches into whose own box reaches into it too, or nearly.
-    template <class Each> void around(Vec3 low, Vec3 high, const Each& each) const {
-        if (first_.size() < 2 || !isSomewhere({low, high})) return;
-        const std::array<float, 3> less = under(low), more = over(high);
-        const __m128 lows = _mm_setr_ps(less[0], less[1], less[2], 0.0F), highs = _mm_setr_ps(more[0], more[1], more[2], 0.0F);
-        eachRow(low, high, 1, [&](std::size_t from, std::size_t to) {
-            for (const Thing *thing = things_.data() + first_[from], *end = things_.data() + first_[to]; thing != end; ++thing) {
-                const __m128 meets = _mm_and_ps(_mm_cmple_ps(_mm_loadu_ps(thing->low.data()), highs), _mm_cmpge_ps(_mm_loadu_ps(thing->high.data()), lows));
-                if ((_mm_movemask_ps(meets) & 7) == 7) each(thing->what);
-            }
-        });
-    }
+// The nearest number of half precision, and one further: never above, or below, the number itself.
+float under(double x) { return static_cast<float>(x) - std::abs(static_cast<float>(x)) * 2e-7F - 1e-30F; }
+float over(double x) { return static_cast<float>(x) + std::abs(static_cast<float>(x)) * 2e-7F + 1e-30F; }
 
-    // Where a thing comes in the order a search lists what it finds: by the first cell that both reach into.
-    std::array<double, 4> turnOf(Vec3 low, const Box& box, uint32_t what) const {
-        std::array<double, 4> turn{0.0, 0.0, 0.0, static_cast<double>(what)};
-        for (std::size_t k = 0; k < 3; ++k) turn[k] = std::floor(std::max(along(low, k), along(box.low, k)) * inOrder_);
-        return turn;
-    }
+constexpr uint32_t none = 0xffffffff;
 
-private:
-    struct Lying {
-        uint32_t cell, what;
-    };
-    // Two lots of four numbers, each read at once; the fourth of each is not compared.
-    struct Thing {
-        std::array<float, 3> low;
-        uint32_t what;
-        std::array<float, 3> high;
-        uint32_t unused;
-    };
-    static double along(Vec3 v, std::size_t k) { return k == 0 ? v.x : k == 1 ? v.y : v.z; }
-    static bool isSomewhere(const Box& box) { return std::isfinite(dot(box.low, box.low)) && std::isfinite(dot(box.high, box.high)); }
-    // The nearest number of half precision, and one further: never above, or below, the number itself.
-    static float under(double x) { return static_cast<float>(x) - std::abs(static_cast<float>(x)) * 2e-7F - 1e-30F; }
-    static float over(double x) { return static_cast<float>(x) + std::abs(static_cast<float>(x)) * 2e-7F + 1e-30F; }
-    static std::array<float, 3> under(Vec3 v) { return {under(v.x), under(v.y), under(v.z)}; }
-    static std::array<float, 3> over(Vec3 v) { return {over(v.x), over(v.y), over(v.z)}; }
-    // The cells a box reaches into, and so many before them, a row at a time: from one to before another.
-    template <class Each> void eachRow(Vec3 low, Vec3 high, std::int64_t before, const Each& each) const {
-        std::array<std::int64_t, 3> from{}, to{};
-        for (std::size_t k = 0; k < 3; ++k) {
-            // Counted from the grid's corner, so that cutting off what is behind the point rounds down.
-            const double end = (along(high, k) - along(start_, k)) * perCm_, last = static_cast<double>(across_[k]);
-            if (end < 0.0) return;
-            from[k] = std::max<std::int64_t>(static_cast<std::int64_t>(std::clamp((along(low, k) - along(start_, k)) * perCm_, 0.0, last)) - before, 0);
-            to[k] = std::min(static_cast<std::int64_t>(std::min(end, last)), across_[k] - 1);
-        }
-        for (std::int64_t x = from[0]; x <= to[0]; ++x)
-            for (std::int64_t y = from[1]; y <= to[1]; ++y) {
-                const std::int64_t row = (x * across_[1] + y) * across_[2];
-                each(static_cast<std::size_t>(row + from[2]), static_cast<std::size_t>(row + to[2]) + 1);
-            }
-    }
-    double perCm_ = 1.0, inOrder_ = 1.0;  // one over the size of a cell, and of those the order goes by
-    Vec3 start_{};
-    std::array<std::int64_t, 3> across_{};
-    std::vector<uint32_t> first_, next_;
-    std::vector<Lying> lying_;
-    std::vector<Thing> things_;
-};
-
-// What a search needs besides what it is asked, kept for the next: cloth that falls is searched several times a step,
-// and a search took megabytes anew each time.
-struct Kept {
-    // Of one stretch of the searches: of each thing the last search that met it, counted over all it has made.
-    struct Stretch {
-        std::vector<uint32_t> metBy;
-        uint32_t searches = 0;
-        std::vector<Touch> found;
-    };
-    std::vector<Stretch> stretches;
-    std::vector<Box> boxes;
-    std::vector<char> skipped;
-    Cells cells;
-    std::vector<Touch> touches;
-};
+// Calls work(from, to, stretch) for stretches of the things 0 ... count - 1, spread over the cores.
+std::size_t stretchesOf(std::size_t count) { return std::min<std::size_t>(4 * threadsToUse(), count / 32 + 1); }
+template <class Work> void inStretches(std::size_t count, const Work& work) {
+    const std::size_t stretches = stretchesOf(count);
+    spread(stretches, [&](std::size_t which) { work(count * which / stretches, count * (which + 1) / stretches, which); });
+}
 
 } // namespace
 
@@ -206,108 +99,274 @@ Nearest nearestOf(const Touch& touch, std::span<const Vec3> at) {
     return nearest;
 }
 
-const std::vector<Touch>& touchesWithin(std::span<const Vec3> at, std::span<const std::array<uint32_t, 3>> faces, std::span<const std::array<uint32_t, 2>> sides,
-                                 const InPattern& pattern, std::span<const char> leftOut, double reach) {
-    thread_local Kept kept;
-    Kept& mine = kept;  // the same for the workers, who have one of their own
-    std::vector<Touch>& touches = mine.touches;
-    touches.clear();
-    if (faces.empty() || sides.empty() || reach <= 0.0) return touches;
-    // Cells as large as a typical side, or as the reach if that is more: a part lies in a few cells.
-    double all = 0.0;
-    for (const std::array<uint32_t, 2>& side : sides) all += length(at[side[1]] - at[side[0]]);
-    const double cell = std::max(reach, all / static_cast<double>(sides.size()));
-    const Vec3 further{reach, reach, reach};
-    // The searches are spread over the cores, a stretch of them at a time. Each stretch lists what it finds,
-    // and the lists are joined in the stretches' order: the pairs come out in the same order however many
-    // cores there are.
-    const auto inStretches = [&](std::size_t searches, std::size_t things, const auto& search) {
-        const std::size_t stretches = std::min<std::size_t>(2 * threadsToUse(), searches / 256 + 1);
-        if (mine.stretches.size() < stretches) mine.stretches.resize(stretches);
-        spread(stretches, [&](std::size_t which) {
-            Kept::Stretch& stretch = mine.stretches[which];
-            const std::size_t from = searches * which / stretches, to = searches * (which + 1) / stretches;
-            if (stretch.metBy.size() < things || stretch.searches > std::numeric_limits<uint32_t>::max() - (to - from) - 1) {
-                stretch.metBy.assign(std::max(things, stretch.metBy.size()), 0);
-                stretch.searches = 0;
+// Boxes round things, in groups of eight that are compared at once; round each group a box too, those again in
+// groups of eight, and so on up to one group. Which things are in a group is settled once, by where they lie in the
+// pattern: cloth that is together there stays together however it hangs, and only the boxes are new in each search.
+void Nearby::Groups::gather(std::span<const Vec3> middles) {
+    things.resize(middles.size());
+    std::ranges::iota(things, uint32_t{0});
+    const auto part = [&](const auto& again, std::size_t from, std::size_t to) -> void {
+        if (to - from <= 8) return;
+        Box all{middles[things[from]], middles[things[from]]};
+        for (std::size_t i = from; i < to; ++i) all = {lowest(all.low, middles[things[i]]), highest(all.high, middles[things[i]])};
+        const Vec3 size = all.high - all.low;
+        std::size_t whole = 8;  // full groups on the left, of whatever size makes up this one
+        while (whole * 8 < to - from) whole *= 8;
+        const std::size_t half = from + std::max<std::size_t>((to - from) / 2 / whole, 1) * whole;
+        double Vec3::*const along = size.z >= size.x && size.z >= size.y ? &Vec3::z : size.x >= size.y ? &Vec3::x : &Vec3::y;
+        const auto at = [&](std::size_t i) { return things.begin() + static_cast<std::ptrdiff_t>(i); };
+        std::ranges::nth_element(at(from), at(half), at(to), {}, [&](uint32_t thing) { return std::pair{middles[thing].*along, thing}; });
+        again(again, from, half);
+        again(again, half, to);
+    };
+    part(part, 0, things.size());
+    levels.assign(1, 0);
+    std::size_t groups = (things.size() + 7) / 8;
+    things.resize(groups * 8, none);
+    while (true) {
+        levels.push_back(levels.back() + static_cast<uint32_t>(groups));
+        if (groups <= 1) break;
+        groups = (groups + 7) / 8;
+    }
+    boxes.resize(levels.back());
+}
+
+template <class BoxOf> void Nearby::Groups::enclose(const BoxOf& boxOf) {
+    constexpr float far = std::numeric_limits<float>::infinity();
+    constexpr Eight nothing{{{{far, far, far, far, far, far, far, far}, {far, far, far, far, far, far, far, far}, {far, far, far, far, far, far, far, far}}},
+                            {{{-far, -far, -far, -far, -far, -far, -far, -far}, {-far, -far, -far, -far, -far, -far, -far, -far}, {-far, -far, -far, -far, -far, -far, -far, -far}}}};
+    inStretches(size(), [&](std::size_t from, std::size_t to, std::size_t) {
+        for (std::size_t group = from; group < to; ++group) {
+            boxes[group] = nothing;
+            for (std::size_t i = 0; i < 8; ++i) {
+                const uint32_t thing = things[8 * group + i];
+                if (thing == none) break;
+                const Box box = boxOf(thing);
+                if (!std::isfinite(dot(box.low, box.low)) || !std::isfinite(dot(box.high, box.high))) continue;
+                boxes[group].low[0][i] = under(box.low.x), boxes[group].low[1][i] = under(box.low.y), boxes[group].low[2][i] = under(box.low.z);
+                boxes[group].high[0][i] = over(box.high.x), boxes[group].high[1][i] = over(box.high.y), boxes[group].high[2][i] = over(box.high.z);
             }
-            stretch.found.clear();
+        }
+    });
+    for (std::size_t level = 1; level + 1 < levels.size(); ++level)
+        for (uint32_t group = levels[level]; group < levels[level + 1]; ++group) {
+            boxes[group] = nothing;
+            const uint32_t first = levels[level - 1] + 8 * (group - levels[level]);
+            for (uint32_t i = 0; i < 8 && first + i < levels[level]; ++i)
+                for (std::size_t k = 0; k < 3; ++k) {
+                    boxes[group].low[k][i] = std::ranges::min(boxes[first + i].low[k]);
+                    boxes[group].high[k][i] = std::ranges::max(boxes[first + i].high[k]);
+                }
+        }
+}
+
+// Which of the eight a box reaches into, a bit for each.
+uint32_t Nearby::Eight::met(const std::array<float, 3>& from, const std::array<float, 3>& to) const {
+    __m128 one = _mm_castsi128_ps(_mm_set1_epi32(-1)), other = one;
+    for (std::size_t k = 0; k < 3; ++k) {
+        const __m128 least = _mm_set1_ps(from[k]), most = _mm_set1_ps(to[k]);
+        one = _mm_and_ps(one, _mm_and_ps(_mm_cmple_ps(_mm_loadu_ps(low[k].data()), most), _mm_cmpge_ps(_mm_loadu_ps(high[k].data()), least)));
+        other = _mm_and_ps(other, _mm_and_ps(_mm_cmple_ps(_mm_loadu_ps(low[k].data() + 4), most), _mm_cmpge_ps(_mm_loadu_ps(high[k].data() + 4), least)));
+    }
+    return static_cast<uint32_t>(_mm_movemask_ps(one) | (_mm_movemask_ps(other) << 4));
+}
+
+// Every group from `first` on that a box reaches into, in their order.
+template <class Each> void Nearby::Groups::eachMet(const std::array<float, 3>& from, const std::array<float, 3>& to, uint32_t first, const Each& each) const {
+    const auto down = [&](const auto& again, std::size_t level, uint32_t group) -> void {
+        if (level == 0) return each(group);
+        for (uint32_t met = boxes[levels[level] + group].met(from, to); met != 0; met &= met - 1) {
+            const uint32_t under = 8 * group + static_cast<uint32_t>(std::countr_zero(met));
+            if (((under + 1) << (3 * (level - 1))) > first) again(again, level - 1, under);
+        }
+    };
+    if (!boxes.empty()) down(down, levels.size() - 2, 0);
+}
+
+Nearby::Nearby(std::vector<std::array<uint32_t, 3>> faces, std::vector<std::array<uint32_t, 2>> sides, const InPattern& pattern, std::span<const char> leftOut)
+    : faces_(std::move(faces)), sides_(std::move(sides)), leftOut_(leftOut.begin(), leftOut.end()) {
+    const std::size_t count = pattern.flat.size();
+    const auto spot = [&](uint32_t i) { return Vec3{pattern.flat[i].x, pattern.flat[i].y, 1e4 * pattern.sheet[i]}; };  // sheet by sheet
+    const auto middles = [&](const auto& things) {
+        std::vector<Vec3> made;
+        made.reserve(things.size());
+        for (const auto& corners : things) {
+            Vec3 all{};
+            for (const uint32_t i : corners) all = all + spot(i);
+            made.push_back(all * (1.0 / static_cast<double>(corners.size())));
+        }
+        return made;
+    };
+    std::vector<std::array<uint32_t, 1>> particles(count);
+    for (uint32_t i = 0; i < count; ++i) particles[i] = {i};
+    byParticle_.gather(middles(particles));
+    byFace_.gather(middles(faces_));
+    bySide_.gather(middles(sides_));
+
+    // The particles next to each in the mesh: those near it in its sheet's pattern, and those of what it is sewn to.
+    std::vector<std::vector<uint32_t>> nextTo(count);
+    std::vector<uint32_t> across(count);
+    std::ranges::iota(across, uint32_t{0});
+    std::ranges::sort(across, {}, [&](uint32_t i) { return std::pair{pattern.sheet[i], pattern.flat[i].x}; });
+    for (std::size_t n = 0; n < count; ++n) {
+        const uint32_t a = across[n];
+        nextTo[a].push_back(a);
+        for (std::size_t m = n + 1; m < count; ++m) {
+            const uint32_t b = across[m];
+            const Vec2 apart = pattern.flat[b] - pattern.flat[a];
+            if (pattern.sheet[a] != pattern.sheet[b] || apart.x >= pattern.neighbours) break;
+            if (dot(apart, apart) >= pattern.neighbours * pattern.neighbours) continue;
+            nextTo[a].push_back(b);
+            nextTo[b].push_back(a);
+        }
+    }
+    if (!pattern.sewnFirst.empty()) {
+        const auto sewnTo = [&](uint32_t i) { return pattern.sewnTo.subspan(pattern.sewnFirst[i], pattern.sewnFirst[i + 1] - pattern.sewnFirst[i]); };
+        std::vector<std::vector<uint32_t>> all = nextTo;
+        for (uint32_t i = 0; i < count; ++i) {
+            for (const uint32_t other : sewnTo(i)) all[i].insert(all[i].end(), nextTo[other].begin(), nextTo[other].end());
+            for (const uint32_t other : nextTo[i]) {
+                const std::span<const uint32_t> sewn = sewnTo(other);
+                all[i].insert(all[i].end(), sewn.begin(), sewn.end());
+            }
+        }
+        nextTo = std::move(all);
+    }
+    const auto passBy = [&](const Groups& asking, const auto& askingCorners, const Groups& asked, const auto& askedCorners) {
+        std::vector<std::vector<uint32_t>> places(count);  // of each particle, where what it is a corner of stands in `asked`
+        for (uint32_t place = 0; place < asked.things.size(); ++place)
+            if (asked.things[place] != none)
+                for (const uint32_t i : askedCorners[asked.things[place]]) places[i].push_back(place);
+        std::vector<std::vector<Passed>> made(asking.things.size());
+        inStretches(asking.things.size(), [&](std::size_t from, std::size_t to, std::size_t) {
+            std::vector<uint32_t> near;
             for (std::size_t n = from; n < to; ++n) {
-                const uint32_t now = ++stretch.searches;
-                const auto metBefore = [&](uint32_t thing) { return std::exchange(stretch.metBy[thing], now) == now; };
-                const std::size_t before = stretch.found.size();
-                const Vec3 low = search(static_cast<uint32_t>(n), metBefore, stretch.found);
-                if (stretch.found.size() - before > 1)
-                    std::ranges::sort(stretch.found.begin() + static_cast<std::ptrdiff_t>(before), stretch.found.end(), {},
-                                      [&](const Touch& touch) { return mine.cells.turnOf(low, mine.boxes[touch.which[1]], touch.which[1]); });
+                if (asking.things[n] == none) continue;
+                near.clear();
+                for (const uint32_t corner : askingCorners[asking.things[n]])
+                    for (const uint32_t other : nextTo[corner]) near.insert(near.end(), places[other].begin(), places[other].end());
+                std::ranges::sort(near);
+                for (const uint32_t place : near) {
+                    if (made[n].empty() || made[n].back().group != place / 8) made[n].push_back({place / 8, 0});
+                    made[n].back().which |= 1U << (place % 8);
+                }
             }
         });
-        for (std::size_t which = 0; which < stretches; ++which) touches.insert(touches.end(), mine.stretches[which].found.begin(), mine.stretches[which].found.end());
+        PassedBy all;
+        for (const std::vector<Passed>& one : made) {
+            all.first.push_back(static_cast<uint32_t>(all.passed.size()));
+            all.passed.insert(all.passed.end(), one.begin(), one.end());
+        }
+        all.first.push_back(static_cast<uint32_t>(all.passed.size()));
+        return all;
     };
-    const auto nextDoor = [&](uint32_t a, uint32_t b) {
-        if (a == b) return true;
-        if (pattern.sheet[a] != pattern.sheet[b]) return false;
-        const Vec2 apart = pattern.flat[a] - pattern.flat[b];
-        return dot(apart, apart) < pattern.neighbours * pattern.neighbours;
-    };
-    const auto neighbours = [&](uint32_t a, uint32_t b) {
-        if (nextDoor(a, b)) return true;
-        if (pattern.sewnFirst.empty()) return false;
-        for (uint32_t n = pattern.sewnFirst[a]; n < pattern.sewnFirst[a + 1]; ++n)
-            if (nextDoor(pattern.sewnTo[n], b)) return true;
-        for (uint32_t n = pattern.sewnFirst[b]; n < pattern.sewnFirst[b + 1]; ++n)
-            if (nextDoor(a, pattern.sewnTo[n])) return true;
-        return false;
-    };
+    facesPassedBy_ = passBy(byParticle_, particles, byFace_, faces_);
+    sidesPassedBy_ = passBy(bySide_, sides_, bySide_, sides_);
+}
 
-    // A particle with the triangles near it.
-    std::vector<Box>& boxes = mine.boxes;
-    std::vector<char>& skipped = mine.skipped;
-    Cells& cells = mine.cells;
-    boxes.resize(faces.size());
-    skipped.resize(faces.size());
-    for (std::size_t f = 0; f < faces.size(); ++f) {
-        const std::array<uint32_t, 3>& t = faces[f];
-        skipped[f] = leftOut[t[0]] != 0 || leftOut[t[1]] != 0 || leftOut[t[2]] != 0 ? 1 : 0;
-        boxes[f] = {lowest(lowest(at[t[0]], at[t[1]]), at[t[2]]), highest(highest(at[t[0]], at[t[1]]), at[t[2]])};
-    }
-    cells.fill(cell, boxes, skipped);
-    inStretches(at.size(), faces.size(), [&](uint32_t p, const auto& metBefore, std::vector<Touch>& found) {
-        const Vec3 low = at[p] - further;
-        if (leftOut[p]) return low;
-        cells.around(low, at[p] + further, [&](uint32_t f) {
-            if (metBefore(f)) return;
-            const std::array<uint32_t, 3>& t = faces[f];
-            if (neighbours(p, t[0]) || neighbours(p, t[1]) || neighbours(p, t[2])) return;
-            const Touch touch{{p, t[0], t[1], t[2]}, false, {p, f}};
-            if (nearestOf(touch, at).apart < reach) found.push_back(touch);
-        });
-        return low;
+// Each thing of `asking` with the things of `asked` whose boxes are within reach, but those it passes by. With
+// itself, each pair once.
+template <class Each> void Nearby::eachPair(const Groups& asking, const Groups& asked, const PassedBy& passedBy, float reach, const Each& each) {
+    const bool itself = &asking == &asked;
+    found_.resize(std::max(found_.size(), stretchesOf(asking.size())));
+    inStretches(asking.size(), [&](std::size_t from, std::size_t to, std::size_t stretch) {
+        std::vector<Touch>& found = found_[stretch];
+        for (uint32_t group = static_cast<uint32_t>(from); group < to; ++group) {
+            const Eight& eight = asking.boxes[group];
+            struct Asking {
+                uint32_t place = 0;
+                const Passed* passed = nullptr;
+                std::array<float, 3> low{}, high{};
+            };
+            std::array<Asking, 8> ones;
+            std::size_t many = 0;
+            constexpr float far = std::numeric_limits<float>::infinity();
+            std::array<float, 3> low{far, far, far}, high{-far, -far, -far};
+            for (uint32_t i = 0; i < 8; ++i) {
+                if (!(eight.low[0][i] <= eight.high[0][i])) continue;
+                Asking& one = ones[many++];
+                one.place = 8 * group + i;
+                one.passed = passedBy.passed.data() + passedBy.first[one.place];
+                for (std::size_t k = 0; k < 3; ++k) {
+                    one.low[k] = under(static_cast<double>(eight.low[k][i]) - reach), one.high[k] = over(static_cast<double>(eight.high[k][i]) + reach);
+                    low[k] = std::min(low[k], one.low[k]), high[k] = std::max(high[k], one.high[k]);
+                }
+            }
+            if (many == 0) continue;
+            asked.eachMet(low, high, itself ? group : 0, [&](uint32_t other) {
+                for (std::size_t n = 0; n < many; ++n) {
+                    Asking& one = ones[n];
+                    uint32_t met = asked.boxes[other].met(one.low, one.high);
+                    if (itself && other == group) met &= ~((2U << (one.place % 8)) - 1U);
+                    if (met == 0) continue;
+                    const Passed* const last = passedBy.passed.data() + passedBy.first[one.place + 1];
+                    while (one.passed != last && one.passed->group < other) ++one.passed;
+                    if (one.passed != last && one.passed->group == other) met &= ~one.passed->which;
+                    for (; met != 0; met &= met - 1) each(asking.things[one.place], asked.things[8 * other + static_cast<uint32_t>(std::countr_zero(met))], found);
+                }
+            });
+        }
     });
+}
 
-    // A side with the sides near it, each pair once.
-    boxes.resize(sides.size());
-    skipped.resize(sides.size());
-    for (std::size_t s = 0; s < sides.size(); ++s) {
-        skipped[s] = leftOut[sides[s][0]] != 0 || leftOut[sides[s][1]] != 0 ? 1 : 0;
-        boxes[s] = {lowest(at[sides[s][0]], at[sides[s][1]]), highest(at[sides[s][0]], at[sides[s][1]])};
-    }
-    cells.fill(cell, boxes, skipped);
-    inStretches(sides.size(), sides.size(), [&](uint32_t s, const auto& metBefore, std::vector<Touch>& found) {
-        const Vec3 low = boxes[s].low - further;
-        if (skipped[s]) return low;
-        const std::array<uint32_t, 2>& one = sides[s];
-        cells.around(low, boxes[s].high + further, [&](uint32_t o) {
-            if (o <= s || metBefore(o)) return;
-            const std::array<uint32_t, 2>& other = sides[o];
-            if (neighbours(one[0], other[0]) || neighbours(one[0], other[1]) || neighbours(one[1], other[0]) || neighbours(one[1], other[1]))
-                return;
-            const Touch touch{{one[0], one[1], other[0], other[1]}, true, {s, o}};
-            if (nearestOf(touch, at).apart < reach) found.push_back(touch);
-        });
-        return low;
+std::span<const Touch> Nearby::within(std::span<const Vec3> at, double reach) {
+    touches_.clear();
+    if (faces_.empty() || sides_.empty() || reach <= 0.0) return touches_;
+    constexpr double nowhere = std::numeric_limits<double>::quiet_NaN();
+    const auto boxRound = [&](const auto& corners) {
+        Box box{at[corners[0]], at[corners[0]]};
+        for (const uint32_t i : corners) {
+            if (leftOut_[i] != 0) return Box{{nowhere, nowhere, nowhere}, {nowhere, nowhere, nowhere}};
+            box = {lowest(box.low, at[i]), highest(box.high, at[i])};
+        }
+        return box;
+    };
+    byParticle_.enclose([&](uint32_t i) { return boxRound(std::array{i}); });
+    byFace_.enclose([&](uint32_t f) { return boxRound(faces_[f]); });
+    bySide_.enclose([&](uint32_t s) { return boxRound(sides_[s]); });
+
+    const float further = over(reach);
+    double all = 0.0;
+    for (const std::array<uint32_t, 2>& side : sides_) all += length(at[side[1]] - at[side[0]]);
+    const double perCm = 1.0 / std::max(reach, all / static_cast<double>(sides_.size()));
+    const auto take = [&](Touch touch, std::vector<Touch>& found) {
+        touch.apart = nearestOf(touch, at).apart;
+        if (!(touch.apart < reach)) return;
+        const std::array<uint32_t, 4>& who = touch.who;
+        const Vec3 one = (touch.sides ? lowest(at[who[0]], at[who[1]]) : at[who[0]]) - Vec3{reach, reach, reach};
+        const Vec3 other = touch.sides ? lowest(at[who[2]], at[who[3]]) : lowest(lowest(at[who[1]], at[who[2]]), at[who[3]]);
+        const Vec3 corner = highest(one, other) * perCm;
+        constexpr double middle = 1 << 20;  // 21 bits for each of the three
+        for (const double along : {corner.x, corner.y, corner.z})
+            touch.cell = touch.cell << 21 | static_cast<std::uint64_t>(std::clamp(std::floor(along) + middle, 0.0, 2.0 * middle - 1.0));
+        found.push_back(touch);
+    };
+    for (std::vector<Touch>& found : found_) found.clear();
+    eachPair(byParticle_, byFace_, facesPassedBy_, further, [&](uint32_t p, uint32_t f, std::vector<Touch>& found) {
+        take({{p, faces_[f][0], faces_[f][1], faces_[f][2]}, false, {p, f}}, found);
     });
-    return touches;
+    eachPair(bySide_, bySide_, sidesPassedBy_, further, [&](uint32_t a, uint32_t b, std::vector<Touch>& found) {
+        const auto [s, o] = std::minmax(a, b);
+        take({{sides_[s][0], sides_[s][1], sides_[o][0], sides_[o][1]}, true, {s, o}}, found);
+    });
+    // Put in order by the first of each pair, then those of each first among themselves.
+    const auto firstOf = [&](const Touch& touch) { return touch.which[0] + (touch.sides ? at.size() : 0); };
+    const std::size_t firsts = at.size() + sides_.size();
+    next_.assign(firsts + 1, 0);
+    for (const std::vector<Touch>& found : found_)
+        for (const Touch& touch : found) ++next_[firstOf(touch) + 1];
+    std::partial_sum(next_.begin(), next_.end(), next_.begin());
+    touches_.resize(next_.back());
+    for (const std::vector<Touch>& found : found_)
+        for (const Touch& touch : found) touches_[next_[firstOf(touch)]++] = touch;  // ends as where the next one's begin
+    inStretches(firsts, [&](std::size_t from, std::size_t to, std::size_t) {
+        for (std::size_t first = from; first < to; ++first) {
+            const std::size_t begin = first == 0 ? 0 : next_[first - 1];
+            if (next_[first] - begin > 1)
+                std::ranges::sort(std::span(touches_).subspan(begin, next_[first] - begin), {}, [](const Touch& touch) { return std::pair{touch.cell, touch.which[1]}; });
+        }
+    });
+    return touches_;
 }
 
 } // namespace twintailor::sim::xpbd

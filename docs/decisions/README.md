@@ -138,3 +138,4 @@ Write "reason not recorded" rather than guessing one.
 | 0110 | [Cloth bends by its warp and its weft](0110-cloth-bends-by-its-warp-and-its-weft.md) | 20 December 2026 |
 | 0111 | [The cloth's panels are worked on side by side](0111-the-cloth-s-panels-are-worked-on-side-by-side.md) | 20 December 2026 |
 | 0112 | [The Particles solver is gone, and each solver has a place of its own](0112-each-solver-has-a-place-of-its-own.md) | 20 December 2026 |
+| 0113 | [The search for cloth near cloth knows each piece's neighbours beforehand](0113-the-search-knows-each-piece-s-neighbours.md) | 20 December 2026 |
