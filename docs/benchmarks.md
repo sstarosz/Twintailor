@@ -103,7 +103,10 @@ two moments (being sewn, and worn) once and keeps them in the folder; after that
 it runs each part many times from exactly that moment, which takes seconds. It
 says how long a part took before and takes now, and whether it still does the
 same to the cloth. What it compares with is the first run in that folder, or the
-last one with `--keep`.
+last one with `--keep`. "memory" is how often a part asks for memory in a step once the cloth
+runs: it should be 0. For each garment it also says how long its solver takes to
+make, and its first two steps: what Play waits for when the cloth was not made
+ready before.
 
 To see where on the cloth a part's work is, the dock's "Colour the cloth by"
 colours the cloth in 3D by what each step watched of each particle
