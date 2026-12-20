@@ -26,15 +26,21 @@ double topOf(Watched what, const std::vector<std::vector<float>>& values) {
     return most;
 }
 
+double StepTimes::search() const {
+    double all = 0.0;
+    for (const StepPart part : searchParts) all += of(part);
+    return all;
+}
+
 double StepTimes::whole() const { return std::ranges::fold_left(milliseconds, 0.0, std::plus<>()); }
 
 std::string_view nameOf(StepPart part) {
     switch (part) {
     case StepPart::Start: return "Start";
-    case StepPart::Boxes: return "Cloth near cloth: boxes";
-    case StepPart::Search: return "Cloth near cloth: pairs";
-    case StepPart::Order: return "Cloth near cloth: order";
-    case StepPart::Room: return "Room to move";
+    case StepPart::Boxes: return "Search: boxes";
+    case StepPart::Search: return "Search: pairs";
+    case StepPart::Order: return "Search: order";
+    case StepPart::Room: return "Search: room to move";
     case StepPart::Untangle: return "Untangle";
     case StepPart::Move: return "Move";
     case StepPart::Bends: return "Bends";

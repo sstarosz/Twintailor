@@ -77,7 +77,9 @@ float over(double x) { return static_cast<float>(x) + std::abs(static_cast<float
 constexpr uint32_t none = 0xffffffff;
 
 // Calls work(from, to, stretch) for stretches of the things 0 ... count - 1, spread over the cores.
-std::size_t stretchesOf(std::size_t count) { return std::min<std::size_t>(4 * threadsToUse(), count / 32 + 1); }
+// Short ones: where cloth is crumpled one thing has many times as much near it as another, and the cores that got the
+// others would wait.
+std::size_t stretchesOf(std::size_t count) { return std::min<std::size_t>(12 * threadsToUse(), count / 8 + 1); }
 template <class Work> void inStretches(std::size_t count, const Work& work) {
     const std::size_t stretches = stretchesOf(count);
     spread(stretches, [&](std::size_t which) { work(count * which / stretches, count * (which + 1) / stretches, which); });

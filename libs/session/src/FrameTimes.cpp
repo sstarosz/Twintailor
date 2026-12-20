@@ -97,6 +97,13 @@ FrameTimes::Times FrameTimes::of(sim::StepPart part) const {
     return timesOf(times);
 }
 
+FrameTimes::Times FrameTimes::ofSearch() const {
+    std::vector<double> times;
+    times.reserve(stepCount_);
+    for (std::size_t i = 0; i < stepCount_; ++i) times.push_back(steps_[i].search());
+    return timesOf(times);
+}
+
 FrameTimes::Times FrameTimes::ofSteps() const {
     std::vector<double> times;
     times.reserve(stepCount_);
@@ -128,11 +135,14 @@ std::string FrameTimes::report(const std::optional<Cloth>& cloth) const {
     const Times whole = ofSteps();
     if (whole.count == 0) return lines + "No cloth steps yet.\n";
     lines += std::format("Cloth steps, the last {}: {} a step, 1 in 20 over {}\n", whole.count, milliseconds(whole.mean), milliseconds(whole.slowest));
+    const auto add = [&](const std::string& name, const Times& t) {
+        const double share = whole.mean > 0.0 ? 100.0 * t.mean / whole.mean : 0.0;
+        lines += std::format("  {:<24} {:>9}  1 in 20 over {:>9}  {:>3.0f} %\n", name, milliseconds(t.mean), milliseconds(t.slowest), share);
+    };
     for (std::size_t part = 0; part < sim::stepParts; ++part) {
         const auto which = static_cast<sim::StepPart>(part);
-        const Times t = of(which);
-        const double share = whole.mean > 0.0 ? 100.0 * t.mean / whole.mean : 0.0;
-        lines += std::format("  {:<24} {:>9}  1 in 20 over {:>9}  {:>3.0f} %\n", sim::nameOf(which), milliseconds(t.mean), milliseconds(t.slowest), share);
+        if (which == sim::searchParts.front()) add("Search cloth near cloth", ofSearch());
+        add(std::string(std::ranges::contains(sim::searchParts, which) ? "  " : "") + std::string(sim::nameOf(which)), of(which));
     }
     const sim::StepTimes& latest = steps_[(nextStep_ + keptSteps - 1) % keptSteps];
     lines += std::format("Latest step: {} particles, {} sub-steps, {} pairs of cloth near cloth looked at, {} particles tangled\n", count(latest.particles),

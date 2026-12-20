@@ -152,6 +152,7 @@ protected:
         }
         const sim::StepTimes& step = steps_[steps_.size() - 1 - static_cast<std::size_t>(fromRight)];
         QString text = QString("Step of %1").arg(milliseconds(step.whole()));
+        if (step.search() > 0.0) text += QString("\nSearch cloth near cloth  %1").arg(milliseconds(step.search()));
         for (std::size_t part = 0; part < sim::stepParts; ++part)
             if (step.milliseconds[part] > 0.0)
                 text += QString("\n%1  %2").arg(QString::fromUtf8(sim::nameOf(static_cast<sim::StepPart>(part))), milliseconds(step.milliseconds[part]));
@@ -215,9 +216,14 @@ DeveloperPanel::DeveloperPanel(QWidget* parent) : QWidget(parent) {
         return made;
     };
     // The top of the bars first, as they stand.
-    for (std::size_t part = sim::stepParts; part-- > 0;)
-        rows_[part] = row(static_cast<int>(sim::stepParts - part), QString::fromUtf8(sim::nameOf(static_cast<sim::StepPart>(part))), partColours[part]);
-    whole_ = row(static_cast<int>(sim::stepParts) + 1, "Whole step", std::nullopt);
+    int at = 1;
+    for (std::size_t part = sim::stepParts; part-- > 0;) {
+        const auto which = static_cast<sim::StepPart>(part);
+        if (which == sim::searchParts.back()) search_ = row(at++, "Search cloth near cloth", std::nullopt);
+        const bool inSearch = std::ranges::contains(sim::searchParts, which);
+        rows_[part] = row(at++, (inSearch ? "    " : "") + QString::fromUtf8(sim::nameOf(which)), partColours[part]);
+    }
+    whole_ = row(at, "Whole step", std::nullopt);
     table->setColumnStretch(1, 1);
     side->addLayout(table);
 
@@ -282,6 +288,7 @@ void DeveloperPanel::showTimes(const session::FrameTimes& times, const std::opti
         row.share->setText(any && whole.mean > 0.0 ? QString("%1 %").arg(100.0 * t.mean / whole.mean, 0, 'f', 0) : "–");
     };
     for (std::size_t part = 0; part < sim::stepParts; ++part) show(rows_[part], times.of(static_cast<sim::StepPart>(part)));
+    show(search_, times.ofSearch());
     show(whole_, whole);
     const std::vector<sim::StepTimes> steps = times.steps();
     if (steps.empty()) {

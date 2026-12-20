@@ -46,6 +46,8 @@ enum class StepPart : std::uint8_t {
     Seams,       // which seams have closed, and the positions handed out
 };
 inline constexpr std::size_t stepParts = 15;
+// Together the search for cloth near cloth, one after the other in StepPart.
+inline constexpr std::array searchParts{StepPart::Boxes, StepPart::Search, StepPart::Order, StepPart::Room};
 std::string_view nameOf(StepPart part);  // in words, for a person
 
 // What a step can tell of each particle, to see where on the cloth its work is (Cloth::watched).
@@ -71,6 +73,7 @@ struct StepTimes {
     std::size_t pairsLookedAt = 0;  // the pairs of cloth near cloth the latest search found: a particle and a triangle, or two sides
     std::size_t tangled = 0;        // particles in cloth that goes through cloth
     double of(StepPart part) const { return milliseconds[static_cast<std::size_t>(part)]; }
+    double search() const;  // all of searchParts
     double whole() const;
 };
 

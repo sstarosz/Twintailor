@@ -6180,11 +6180,12 @@ TEST_CASE("View > Developer shows how long the views' frames, a frame's work and
     EXPECT((shown.find("cloth step ") != std::string::npos && shown.find(" particles, ") != std::string::npos), "and the cloth's step and size");
     EXPECT((latest->text().startsWith("Latest step: ") && latest->text().contains(" sub-steps")), "what the latest step looked at");
     const auto labels = dock->findChildren<QLabel*>();
-    EXPECT((std::ranges::any_of(labels, [](const QLabel* l) { return l->text() == "Cloth near cloth: pairs"; })), "each part of a step has its row");
+    EXPECT((std::ranges::any_of(labels, [](const QLabel* l) { return l->text().trimmed() == "Search: pairs"; })), "each part of a step has its row");
+    EXPECT((std::ranges::any_of(labels, [](const QLabel* l) { return l->text() == "Search cloth near cloth"; })), "and the parts of the search one together");
 
     dock->findChild<QPushButton*>("copyTimes")->click();
     const QString copied = QApplication::clipboard()->text();
-    EXPECT((copied.contains("Cloth steps, the last ") && copied.contains("Cloth near cloth: pairs")), "Copy as text puts every part on the clipboard");
+    EXPECT((copied.contains("Cloth steps, the last ") && copied.contains("Search cloth near cloth") && copied.contains("Search: pairs")), "Copy as text puts every part on the clipboard");
     auto* reset = dock->findChild<QPushButton*>("resetTimes");
     REQUIRE(reset != nullptr);
     reset->click();

@@ -53,6 +53,7 @@ private:
         QLabel* share;
     };
     std::array<Row, sim::stepParts> rows_{};
+    Row search_{};  // sim::searchParts together, above them
     Row whole_{};
     QLabel* latest_;
     std::string report_;  // what Copy as text copies
