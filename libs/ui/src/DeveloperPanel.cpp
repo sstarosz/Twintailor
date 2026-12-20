@@ -46,7 +46,7 @@ const std::array<QColor, sim::stepParts> partColours{
 };
 
 const QColor searchColour{226, 82, 78};  // sim::searchParts together
-const QString searchName = "Search cloth near cloth";
+constexpr auto searchName = "Search cloth near cloth";
 
 constexpr double aSixtieth = 1000.0 / 60.0;  // ms: a step that takes longer cannot keep up with the clock
 
@@ -246,7 +246,7 @@ DeveloperPanel::DeveloperPanel(QWidget* parent) : QWidget(parent) {
     whole_ = row(at, new QLabel("Whole step", this), std::nullopt);
     table->setColumnStretch(0, 1);
     const auto showSearchParts = [this, fold](bool shown) {
-        fold->setText(searchName + (shown ? "  ▾" : "  ▸"));
+        fold->setText(QString(searchName) + (shown ? "  ▾" : "  ▸"));
         for (const sim::StepPart part : sim::searchParts) {
             const Row& of = rows_[static_cast<std::size_t>(part)];
             for (QWidget* widget : {of.name, static_cast<QWidget*>(of.mean), static_cast<QWidget*>(of.slowest), static_cast<QWidget*>(of.share)}) widget->setVisible(shown);
